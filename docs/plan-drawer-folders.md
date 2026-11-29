@@ -184,3 +184,10 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
 - **Artist, Producer, Collective, Label:** the full drawer: reach it from phone, web and anywhere (via the self-hosted
   server and Compass's connection service), cloud sync, version control, and the storage optimisation.
 - **Collective and Label:** plus locally hosted shared folders.
+- **Organising is paid (owner, 2026-11-29):** "if they want to organize their cover arts and all files related to their
+  projects that are more than just songs and covers (so basically just what untitled offers) they have to pay."
+  Free and Listener see the drawer as a view of their songs and covers (project › version › Tracks with the songs'
+  audio, and the cover). Adding to Materials (extra cover art, CDs, Vinyls, Kits, Marketing, Project Files, Web Links),
+  custom folders, importing non-song files, Create version… and custom icons need Artist or above, with a one-line
+  upgrade prompt when tried. Anything already filed in 2.0.129 stays visible, movable, exportable and deletable.
+  Everything that was free before the drawer (Track Menu audio folders and DAW files, Creator, covers) stays free.
