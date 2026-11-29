@@ -895,6 +895,7 @@ body.dg-alt :is(#list .row, #main .acard[data-id], .dischead, #covwrap .bigcov) 
 .cdj-hinge { position: absolute; left: 2%; top: 3%; bottom: 3%; width: 5%; border-radius: 2px; background: linear-gradient(90deg, rgba(255,255,255,.55), rgba(255,255,255,.15)); }
 .cdj-gloss { position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.35), transparent 38%, transparent 70%, rgba(255,255,255,.1)); pointer-events: none; }
 .lib-top { align-items: flex-start; } .lib-tabs { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.store-sw { display: flex; justify-content: center; margin: 0 0 14px; }
 .seg-big button { font-size: 17px; padding: 9px 22px; }
 .lib-sub { display: flex; gap: 2px; padding-left: 4px; } .lib-sub button { padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--ink3); } .lib-sub button:hover { color: var(--ink); background: var(--hover); } .lib-sub button.on { color: var(--ink); background: var(--panel2); }
 .alb-sec + .alb-sec { margin-top: 26px; } .alb-h { display: flex; align-items: center; gap: 8px; margin: 10px 6px 0; font-size: 18px; } .alb-seal { display: inline-flex; color: #1db954; } .alb-n { color: var(--ink3); font-size: 13px; font-weight: 400; } .alb-mv { margin-left: 2px; opacity: .6; } .alb-sec:has(.alb-mv[aria-expanded="false"]) .alb-h { opacity: .8; } .alb-h:hover .alb-mv { opacity: 1; } .alb-empty { margin: 8px 6px 0; }
@@ -2256,7 +2257,7 @@ html[data-flatbtn] :is(.shead-l, .linkbtn, .lib-sub button, .colmore):hover { ba
 .alb-h[draggable="true"] { cursor: grab; } .alb-h[draggable="true"]:active { cursor: grabbing; }
 
 /* Marketplace: coming soon, big and bold, sized to the page */
-.mk-soon { min-height: calc(100vh - 220px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--ink); }
+.mk-soon { min-height: calc(100vh - 290px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--ink); }
 .mk-soon h1 { margin: 0; font-family: Arial Black, Arial, sans-serif; font-weight: 900; font-size: clamp(40px, 9vw, 150px); line-height: .9; letter-spacing: -.01em; white-space: nowrap; }
 .mk-soon p { margin: .5em 0 0; font-family: Arial Black, Arial, sans-serif; font-weight: 900; font-size: clamp(13px, 2.3vw, 34px); letter-spacing: .01em; }
 /* ---------- Social (bh-social): the feed (left) and messages (right), each can fill the page ---------- */
@@ -4969,6 +4970,11 @@ function normalize() {
   delete S.cd.style; delete S.cd.label; delete S.cd.skip;
   S.tracks.forEach(t => { if (t.artist === 'Artist Name') t.artist = ''; });
   S.cx = { open: false, page: 'album', colId: null, ...(S.cx || {}), open: false };
+  /* the Marketplace is the other side of the Music Store page: old sidebar order / hidden items and old links move over */
+  if (S.view === 'market') { S.view = 'store'; S.storeSide = 'market'; }
+  if (S.navOrder && S.navOrder.includes('market')) { S.navOrder = S.navOrder.includes('store') ? S.navOrder.filter(v => v !== 'market') : S.navOrder.map(v => v === 'market' ? 'store' : v); }
+  if (S.navVis && 'market' in S.navVis) { if (S.navVis.market && S.navVis.store === false) S.navVis.store = true; delete S.navVis.market; }
+  if (S.storeSide !== 'market') S.storeSide = 'music';
   if (!['library', 'collection', 'cd', 'store', 'market', 'launcher', 'settings'].includes(S.view)) S.view = 'library';
   if (!['projects', 'tracks', 'mine', 'archived', 'cds', 'stats', 'artists'].includes(S.libTab)) S.libTab = 'projects';
   S.cds = Array.isArray(S.cds) ? S.cds : [];
@@ -5850,10 +5856,10 @@ function sideFit(np, na) { const side = $('#side'), H = (side && side.clientHeig
   UI.sideFitKey = p + ':' + a; return [Math.max(3, p) * 3, Math.max(3, a) * 3]; }
 addEventListener('resize', () => { clearTimeout(sideFit.t); sideFit.t = setTimeout(() => { const k = UI.sideFitKey; sideFit(sideProjects().length, sideAlbumCount()); if (UI.sideFitKey !== k) renderSide(); }, 150); });
 /* the sidebar menu (owner): right-click it to tick which items show. The CD Creator is off until ticked; Settings always shows. Settings › Reset menu puts it back */
-const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'Feed'], ['store', 'Music Store'], ['market', 'Marketplace'], ['cd', 'Creator'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
+const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'Feed'], ['store', 'Music Store'], ['cd', 'Creator'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
 const NAV_FIXED = new Set(['library', 'settings']); /* always in the menu */
 const navShown = v => NAV_FIXED.has(v) || (S.navVis && v in S.navVis ? !!S.navVis[v] : v !== 'cd');
-const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', market: 'grid', cd: 'disc', settings: 'gear', 'plugin:soundboard': 'vol' };
+const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', cd: 'disc', settings: 'gear', 'plugin:soundboard': 'vol' };
 /* bh-libfilters: the menu's pages as tick boxes, for the setup's Your menu step and Settings › Sidebar. Unticked pages leave the sidebar
    but still open from links and buttons elsewhere. Kept in S.navVis, like the menu's right-click list. */
 const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in the menu">${NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => { const fx = NAV_FIXED.has(v), on = navShown(v);
@@ -5877,7 +5883,7 @@ window.addEventListener('wheel', e => {
   act('nav', btns[i], e); WHN.at = performance.now(); WHN.acc = 0; /* the cooldown runs from when the page has drawn, so a busy page can't let the rest of a burst through */
 }, { passive: false });
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'Feed', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['market', 'grid', 'Marketplace'], ['cd', 'disc', 'Creator'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'Feed', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -6088,7 +6094,7 @@ function renderMain() { const vk = S.view + ':' + (S.view === 'collection' ? S.c
   renderMainX(); if (snap) requestAnimationFrame(() => flipPlay(snap)); else if (from && from !== S.view || !same) pageIn(from); }
 const PAGES = new Map();
 function playSync(root) { playMarks(root); } // a kept page shows what's playing now (its songs and play buttons)
-function renderMainX() { requestAnimationFrame(applySlides); if (S.view === 'cd' && renderMain.lastView && renderMain.lastView !== 'cd') UI.cdFrom = { view: renderMain.lastView, colId: renderMain.lastCol }; if (S.view !== 'cd') { renderMain.lastView = S.view; renderMain.lastCol = S.colId; } /* every render places the sliding keys */
+function renderMainX() { if (S.view === 'market') { S.view = 'store'; S.storeSide = 'market'; } /* an old link to the Marketplace opens that side of the Music Store */ requestAnimationFrame(applySlides); if (S.view === 'cd' && renderMain.lastView && renderMain.lastView !== 'cd') UI.cdFrom = { view: renderMain.lastView, colId: renderMain.lastCol }; if (S.view !== 'cd') { renderMain.lastView = S.view; renderMain.lastCol = S.colId; } /* every render places the sliding keys */
   acctChip();
   const m = $('#main'); m.dataset.cd = S.view === 'cd' ? 'page' : ''; document.body.dataset.view = S.view;
   const vkey = S.view + ':' + (S.view === 'collection' ? S.colId : S.view === 'library' ? S.libTab : '');
@@ -6112,8 +6118,7 @@ function renderMainX() { requestAnimationFrame(applySlides); if (S.view === 'cd'
   else if (S.view === 'collection') renderProject(m);
   else if (S.view === 'cd') renderCD(m);
   else if (S.view === 'cdplayer') renderCDPlayer(m);
-  else if (S.view === 'store') renderStore(m);
-  else if (S.view === 'market') renderMarket(m);
+  else if (S.view === 'store') renderStoreHub(m);
   else if (S.view === 'social') renderSocial(m); /* bh-social */
   else if (S.view === 'launcher') renderLauncher(m);
   else if (S.view === 'plugin:soundboard') { m.innerHTML = !plugOn('soundboard') ? '<p class="faint pad">The soundboard is off. Turn it on in Settings › Plug-ins.</p>' : UI.sbWin ? sbWinCard() : ''; }
@@ -12323,10 +12328,15 @@ function renderArtistStore(m) {
 /* Music Store: everything here comes from the Compass release site (the token server's public Store list) */
 const STORE_API = 'https://compass-tokens.compassmusicplayer.workers.dev';
 const srvFrontSaved = () => { try { return JSON.parse(localStorage.getItem('compass.storeFront')) || {}; } catch (e) { return {}; } }; /* offline: the Store keeps the last header set on the release site */
+/* the artist's badge (founder / verified, the same seal posts and profiles use) next to their name on every Store album. The list from the server carries only the @handle,
+   so each artist's profile is fetched once (socPerson) and the page is drawn again when one arrives. */
+const srvHandle = r => String((r && r.artist_user) || '').toLowerCase() || (FOUNDER_HANDLES.includes(String((r && r.artist) || '').toLowerCase().replace(/[^a-z0-9]/g, '')) ? String(r.artist).toLowerCase().replace(/[^a-z0-9]/g, '') : '');
+const srvBadge = (r, sz = 14) => { const h = typeof r === 'string' ? r : srvHandle(r); return h ? whoBadge(UI.soc.people[h] || { handle: h }, sz, 'in') : ''; };
+function srvPeople() { const hs = [...new Set((UI.srv || []).map(srvHandle).filter(Boolean))].filter(h => !UI.soc.people[h]); if (!hs.length) return; Promise.all(hs.map(h => socPerson(h))).then(() => { if (S.view === 'store' && !UI.vw) renderMain(); }).catch(() => { }); }
 async function storeLoad(force) {
   if (UI.srvBusy || (UI.srv && !force && Date.now() - UI.srvAt < 60000)) return; UI.srvBusy = true;
   try { const r = await fetch(STORE_API + '/v1/store'); const j = await r.json(); UI.srv = j.releases || []; UI.srvFront = j.front || {}; UI.srvErr = null; try { localStorage.setItem('compass.storeFront', JSON.stringify(UI.srvFront)); } catch (e) {} } catch (e) { UI.srvErr = "Couldn't reach the Music Store. Check your connection."; if (!UI.srv) UI.srv = []; if (!UI.srvFront) UI.srvFront = srvFrontSaved(); }
-  UI.srvAt = Date.now(); UI.srvBusy = false; if (S.view === 'store' && !UI.srvErr) await Promise.race([Promise.all(imgWarmView('store', 2)), new Promise(r => setTimeout(r, 400))]); /* the first covers decoded before the cards show */ if (S.view === 'store') renderMain();
+  UI.srvAt = Date.now(); UI.srvBusy = false; srvPeople(); if (S.view === 'store' && !UI.srvErr) await Promise.race([Promise.all(imgWarmView('store', 2)), new Promise(r => setTimeout(r, 400))]); /* the first covers decoded before the cards show */ if (S.view === 'store') renderMain();
 }
 /* paid checkout (bh-charts): the server gives a short-lived buy link for this account; the browser shows the security check (Turnstile
    cannot run in this file:// page) and then Stripe Checkout. The copy arrives through the usual library refresh: this checks every 5 seconds
@@ -12506,7 +12516,7 @@ function renderStore(m) {
   if (UI.ag && !UI.srvOpen) return renderArtistPage(m); /* bh-artist-desk */
   if (!UI.srv) { storeLoad(); m.innerHTML = `<header class="head"><div><h1>${esc(srvFrontSaved().pageTitle || 'Music Store')}</h1><p class="faint">Loading…</p></div></header>`; return; }
   storeLoad(); const R = UI.srv, open = UI.srvOpen && R.find(r => r.id === UI.srvOpen);
-  const card = (r, n) => `<div class="scard" style="--n:${n}" data-act="srv-open" data-id="${r.id}" role="button" tabindex="0"><div class="acard-art"><span class="srv-art-i" style="${srvCover(r)}"${r.cover ? lodAttr(STORE_API + r.cover, 200) : ''}></span></div><b>${esc(r.title)}</b><span class="faint small">${esc(r.artist)}${(r.songs || []).length ? ' · ' + plural(r.songs.length, 'song') : ''}</span><span class="sprice">${srvOwned(r) ? seal(13) + ' Owned' : srvPrice(r)}</span></div>`;
+  const card = (r, n) => `<div class="scard" style="--n:${n}" data-act="srv-open" data-id="${r.id}" role="button" tabindex="0"><div class="acard-art"><span class="srv-art-i" style="${srvCover(r)}"${r.cover ? lodAttr(STORE_API + r.cover, 200) : ''}></span></div><b>${esc(r.title)}</b><span class="faint small">${esc(r.artist)}${srvBadge(r, 13)}${(r.songs || []).length ? ' · ' + plural(r.songs.length, 'song') : ''}</span><span class="sprice">${srvOwned(r) ? seal(13) + ' Owned' : srvPrice(r)}</span></div>`;
   if (open) { // product page: the case with its disc on the left, buying on the right
     const own = srvOwned(open), songs = open.songs || [], soldOut = open.size && open.minted >= open.size, left = open.size ? Math.max(0, open.size - open.minted) : null;
     const more = R.filter(r => r.id !== open.id && sameArt(r.artist, open.artist)).slice(0, 4);
@@ -12527,7 +12537,7 @@ function renderStore(m) {
         <div class="srv-buy">
           <small class="srv-kind">${open.size ? 'Limited edition · digital album' : 'Digital album'}</small>
           <h1>${esc(open.title)}</h1>
-          <button class="srv-by" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}" title="${open.artist_user ? esc(open.artist) + '’s artist page' : 'More from ' + esc(open.artist)}">${esc(open.artist)}</button>
+          <button class="srv-by" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}" title="${open.artist_user ? esc(open.artist) + '’s artist page' : 'More from ' + esc(open.artist)}">${esc(open.artist)}</button>${srvBadge(open, 16)}
           <div class="srv-price">${open.free ? 'Free' : usd((open.price || 0) / 100) + ' <small>USD</small>'}</div>
           <p class="srv-fine">${seal(13)} Verified copy, numbered${open.size ? ` · ${left} of ${open.size} left` : ''}</p>
           ${btn}
@@ -12542,14 +12552,14 @@ function renderStore(m) {
   if (UI.srvArtist) { // the artist's page: everything they have in the Store
     const A = UI.srvArtist, rel = R.filter(r => sameArt(r.artist, A)), name = (rel[0] && rel[0].artist) || A;
     m.innerHTML = `<nav class="srv-crumbs"><button data-act="srv-back">Music Store</button>${ico('chevR', 12)}<span>${esc(name)}</span></nav>
-      <header class="srv-ah">${artAv(name, 'art-big')}<div><small class="faint">Artist</small><h1>${esc(name)}</h1><p class="faint">${(u => u ? '@' + esc(u) + ' · ' : '')((rel.find(r => r.artist_user) || {}).artist_user)}${plural(rel.length, 'release')} in the Store</p><div class="crow" style="margin-top:10px">${followBtn(name, (rel.find(r => r.artist_user) || {}).artist_user)}${(rel.find(r => r.artist_user) || {}).artist_user ? `<button class="btn sm" data-act="art-profile" data-k="${esc(rel.find(r => r.artist_user).artist_user)}">${ico('user', 13)} Compass profile</button>` : ''}</div></div></header>
+      <header class="srv-ah">${artAv(name, 'art-big')}<div><small class="faint">Artist</small><h1>${esc(name)}${srvBadge(rel[0] || { artist: name }, 22)}</h1><p class="faint">${(u => u ? '@' + esc(u) + ' · ' : '')((rel.find(r => r.artist_user) || {}).artist_user)}${plural(rel.length, 'release')} in the Store</p><div class="crow" style="margin-top:10px">${followBtn(name, (rel.find(r => r.artist_user) || {}).artist_user)}${(rel.find(r => r.artist_user) || {}).artist_user ? `<button class="btn sm" data-act="art-profile" data-k="${esc(rel.find(r => r.artist_user).artist_user)}">${ico('user', 13)} Compass profile</button>` : ''}</div></div></header>
       ${rel.length ? `<div class="sgrid">${rel.map(card).join('')}</div>` : '<p class="faint">No releases from this artist in the Store.</p>'}`;
     return;
   }
   const F = UI.srvFront || {}, hero = (F.featured && R.find(r => r.id === F.featured)) || R[0]; // the Store front is set on the release site
   m.innerHTML = `<header class="head"><div><h1>${esc(F.pageTitle || 'Music Store')}</h1><p class="faint">${esc(F.pageSub || 'New releases from artists on Compass.')}</p></div></header>
     ${UI.srvErr ? `<p class="faint">${UI.srvErr} <button class="linkbtn" data-act="srv-retry">Try again</button></p>` : ''}
-    ${hero ? `<section class="shero ${F.ink === 'dark' ? 'dark' : ''} ${F.align === 'center' ? 'center' : ''}" style="${F.image ? `background:url('${STORE_API + F.image}') center/cover` : srvCover(hero)};--shade:${F.shade >= 0 ? F.shade / 100 : .75}"><div><small>${esc(F.kicker || 'New release')}</small><h2>${esc(F.title || hero.title)}</h2><p>${esc(F.sub || hero.artist)}</p><div class="crow"><button class="btn primary" data-act="srv-open" data-id="${hero.id}">${esc(F.button || 'View album')}</button></div></div></section>` : ''}
+    ${hero ? `<section class="shero ${F.ink === 'dark' ? 'dark' : ''} ${F.align === 'center' ? 'center' : ''}" style="${F.image ? `background:url('${STORE_API + F.image}') center/cover` : srvCover(hero)};--shade:${F.shade >= 0 ? F.shade / 100 : .75}"><div><small>${esc(F.kicker || 'New release')}</small><h2>${esc(F.title || hero.title)}</h2><p>${esc(F.sub || hero.artist)}${!F.sub || F.sub === hero.artist ? srvBadge(hero, 15) : ''}</p><div class="crow"><button class="btn primary" data-act="srv-open" data-id="${hero.id}">${esc(F.button || 'View album')}</button></div></div></section>` : ''}
     
     ${R.length ? `<h3 class="srow-h">Releases</h3><div class="sgrid">${R.map(card).join('')}</div>` : UI.srvErr ? '' : '<div class="empty"><p><b>The Store is empty</b></p><p class="faint">New albums from artists on Compass Music Player appear here.</p></div>'}`;
 }
@@ -12567,6 +12577,12 @@ function resaleHTML() {
       <div class="crow"><b class="rprice">${money(l.price)}</b>${l.seller === ME() ? `<button class="btn sm" data-act="res-unlist" data-k="${l.id}">Remove</button>` : `<button class="btn sm primary" data-act="res-buy" data-k="${l.id}">Buy</button>`}</div></div>`; };
   return `<h3 class="srow-h">Second-hand albums</h3><p class="faint small" style="margin:-4px 0 10px">Albums people are reselling. Every sale pays the artist.</p>
     ${L.length ? `<div class="sgrid">${L.map(card).join('')}</div>` : '<p class="faint">No albums for resale. Open an album you own and choose Sell.</p>'}`;
+}
+/* the Music Store page has two sides: Music (the Store) and Marketplace. The switch sits top centre on each side's front; screens inside (an album, an artist) keep their own back buttons. */
+const storeSw = () => `<div class="store-sw">${seg('storeside', [['music', 'Music'], ['market', 'Marketplace']], S.storeSide === 'market' ? 'market' : 'music', 'store-side', 'seg-big')}</div>`;
+function renderStoreHub(m) {
+  if (S.storeSide === 'market') { renderMarket(m); m.insertAdjacentHTML('afterbegin', storeSw()); return; }
+  renderStore(m); if (!UI.srvOpen && !UI.srvArtist && !UI.ag) m.insertAdjacentHTML('afterbegin', storeSw());
 }
 /* ---------- Marketplace (in progress): beats, kits and loops, laid out like a beat store ---------- */
 function renderMarket(m) {
@@ -18461,6 +18477,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'ctx-delcol': delAsk(col(id)); break;
     case 'nav': closeDrawer(); UI.cdVwBack = null; if (UI.vw && el.dataset.view !== S.view) { UI.vw.fromCp = false; UI.vw.idleOpen = false; closeViewer(); } /* another page: the CD Player's full viewer closes with it (it stayed open behind, and the CD Creator then worked on that disc and gave it a tab). Coming back, the CD Player opens it again if you use the full viewer */ if (el.dataset.view === 'store' && UI.ag) { spLeave(); UI.ag = null; UI.srvOpen = null; UI.srvArtist = null; } /* the sidebar leaves an artist page */ UI.sel.clear(); UI.selAnchor = null; if (el.dataset.view === 'cd' && !(S.cd.home === false && cdOk(col(S.cd.colId)))) S.cd.home = true; /* the CD Creator comes back to the open project, where you left it */ S.view = el.dataset.view; if (S.view === 'cdplayer') { const pc = S.playing && playingCol(), at = pc ? cpList().findIndex(x => x.id === pc.id || (x.linkTo || x.copyOf) === pc.id) : -1; if (at >= 0) { UI.cpGrid = false; UI.cpI = at; } else UI.cpGrid = true; } /* the CD Player button: the playing song's CD while music plays, otherwise every disc */ if (S.view === 'library' && SIDE_TABS.has(S.libTab)) S.libTab = S.libLast && !SIDE_TABS.has(S.libLast) ? S.libLast : 'projects'; /* Library always opens the library, never Stats or Archive */ refresh(); break;
     case 'col': closeDrawer(); S.view = 'collection'; S.colId = id; UI.sel.clear(); UI.selAnchor = null; /* a project opens with no song picked */ refresh(); cdPrepare(col(id)); /* its CD is made ready in the background */ break;
+    case 'store-side': S.storeSide = k === 'market' ? 'market' : 'music'; UI.srvOpen = null; UI.srvArtist = null; if (UI.ag) { spLeave(); UI.ag = null; } save(); refresh(); break;
     case 'libtab': S.libTab = k; UI.libArtist = null; UI.udDir = null; S.libQ = ''; refresh(); break;
     case 'ptab': S.projTab = k; UI.cdSel = null; refresh(); if (k === 'cd') requestAnimationFrame(() => { const ps = $('#ps'); if (ps) ps.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); break;
     case 'newcol': { closeDrawer(); const from = { view: S.view, colId: S.colId }, c = newProject(); S.cols.push(c); S.view = 'collection'; S.colId = c.id; refresh(); UI.mCover = null; openModal('proj', c.id, { isNew: true, from }); break; }
