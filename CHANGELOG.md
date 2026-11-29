@@ -12,6 +12,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.135 · 2026-11-29
+
+- One Content Drawer everywhere: the Creator's old built-in drawer is gone, and Ctrl+Space opens the same drawer there too.
+- Quick Drawer: a small square window in the CD, vinyl and cover art editors. It shows your pictures, cover art first, with search; drag one onto your design.
+- The drawer opens where you're working: an album opens its Master, a CD opens its CD files, a song opens its own folder. "Go to current" jumps back.
+- Creator is in the sidebar and lights up while you're in it. The parts bar shows only in 3D, is smaller, and folds away.
+
 ## 2.0.134 · 2026-11-29
 
 - Feed is now called Social, on the computer, phone and web.
