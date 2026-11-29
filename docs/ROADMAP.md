@@ -218,3 +218,8 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 - **Content Drawer pop-out window** (spec in docs/plan-drawer-folders.md) and **Now Playing widget and own window** (Advanced view).
 - **Update dialog:** says "Alpha 0.2.<n>" (verLabel in main.js), plus the real 0.x version switch and the updater's reset.
 - Build with Actions › Build Windows installer (never under 20 MB). Then publish the installer and the feed together.
+
+## Gapless playback on phone and web (owner, 2026-11-29)
+- The desktop app already plays gapless (since 1.3.0: preloadNext loads the next song into a second player). It's always on, with no setting.
+- Phone and web (mobile.js) play from one <audio>, so there's a gap. Add a second player that preloads the next song and swaps at the end.
+- Add a Settings switch on every client: "Gapless playback: no silence between tracks. Uses more data." On by default on desktop and Wi-Fi; the phone remembers its own choice.
