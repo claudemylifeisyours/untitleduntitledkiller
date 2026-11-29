@@ -671,7 +671,7 @@ html #sheet > div, html #np { animation: none; } html #np { transform-origin: 50
 .shw-sw i { transition: transform var(--d-slow) var(--spring), background var(--d-med); } .shw-sw { transition: background var(--d-med) var(--ease-out); }
 nav::before { content: ''; position: absolute; left: 0; top: 0; width: var(--iw, 0px); height: var(--ih, 0px); transform: translate(var(--ix, 0px), var(--iy, 0px)); border-radius: 16px; background: color-mix(in srgb, var(--ink) 11%, transparent); opacity: 0; pointer-events: none; z-index: -1; } /* the bar's highlight slides to the page you pick */
 nav.nt-on::before { opacity: 1; } nav.nt-go::before { transition: transform var(--d-slow) var(--spring), opacity var(--d-fast); } nav.nt-on button.on { background: none; }
-/* ---------- bh-artist-web: the artist page, profiles (X and Instagram), the artist page editor ---------- */
+/* ---------- bh-artist-web: the Artist profile, profiles (X and Instagram), the Artist profile editor ---------- */
 :root { --vpl: 16px; --vpr: 16px; }
 @media (min-width: 900px) { :root { --vpl: max(28px, calc((100vw - var(--side)) / 2 - 560px)); --vpr: var(--vpl); } html.side-off { --vpl: max(56px, calc((100vw - var(--side)) / 2 - 560px)); } }
 .ap, .pf, .aed, #sheet .pfe, #sheet .aed-ts { --hl: var(--acc); } html[data-skin="dk"] :is(.ap, .pf, .aed, #sheet .pfe, #sheet .aed-ts) { --hl: #78bcff; } html[data-skin="dk"][data-tone="light"] :is(.ap, .pf, .aed, #sheet .pfe, #sheet .aed-ts) { --hl: #1f6fd6; }
@@ -732,6 +732,25 @@ html[data-tone="light"] .ap-hero { -webkit-mask-image: linear-gradient(180deg, #
 .ap-bio { margin: 0 0 14px; font-size: 16.5px; line-height: 1.5; white-space: pre-line; color: var(--ink); overflow-wrap: anywhere; }
 .ap-ab ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; } .ap-ab li { display: flex; align-items: center; gap: 10px; color: var(--ink2); font-size: 15.5px; min-width: 0; } .ap-ab li svg { flex: none; color: var(--ink3); width: 18px; height: 18px; }
 .ap-ab li b { color: var(--ink); } .ap-ab a, .ap-lnk { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--apacc); overflow-wrap: anywhere; }
+/* one Artist profile: rows of covers, play keys on the albums you own, the Social profile card, the Edit mode's extra fields */
+.ap-kp small { top: calc(100% - 5px); } .ap-acts { gap: clamp(12px, 4vw, 34px); } .ap-acts .rkey { width: 52px; height: 52px; }
+.ap-rows { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 14px; margin: 0 -2px; scroll-snap-type: x proximity; scrollbar-width: thin; } .ap-rows > .ap-alb { flex: none; width: 150px; scroll-snap-align: start; }
+.ap-alb { display: block; } .ap-albw { position: relative; } .ap-ac-b, .ap-albt { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); font: inherit; cursor: pointer; } .ap-albt { margin-top: 8px; } .ap-albt b { display: flex; align-items: center; gap: 5px; font-size: 15.5px; line-height: 1.25; } .ap-albt small { display: flex; align-items: center; gap: 5px; color: var(--ink2); font-size: 13.5px; margin-top: 2px; }
+.ap-ac-b:active .ap-ac { transform: scale(.98); } .ap-cdc .ap-ac { border-radius: 50%; }
+.rplay.ap-pk { position: absolute; right: 8px; bottom: 8px; width: 42px; height: 42px; z-index: 1; } .rplay.ap-pk svg { width: 20px; height: 20px; }
+.ap-row { position: relative; } .rplay.ap-pk.sm { right: auto; bottom: auto; left: 13px; top: 50%; margin-top: -17px; width: 34px; height: 34px; } .rplay.ap-pk.sm svg { width: 15px; height: 15px; }
+.ap-soc { margin: 32px 0 0; padding: 18px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 12px; }
+.ap-soc-k { font-size: 12.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.ap-soc-id { display: flex; align-items: center; gap: 14px; } .ap-soc-av { width: 72px; height: 72px; flex: none; border-radius: 50%; background: var(--panel2) center / cover; display: grid; place-items: center; font-size: 28px; font-weight: 800; color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.ap-soc-id b { display: flex; align-items: center; gap: 6px; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; } .ap-soc-id small { display: block; margin-top: 2px; color: var(--ink2); font-size: 15px; }
+.ap-soc .soc-lks { display: grid; gap: 8px; } .ap-soc .soc-lk { display: flex; align-items: center; gap: 9px; color: var(--ink2); } .ap-soc .soc-lk a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--apacc, var(--hl)); overflow-wrap: anywhere; }
+.ap-soc-b { display: flex; flex-wrap: wrap; gap: 8px; } .ap-soc-c { margin: 0; color: var(--ink2); font-size: 15.5px; } .ap-soc-c b { color: var(--ink); font-size: 17px; } .ap-soc .ap-bio { margin: 0; }
+.aed .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .aed .two > * { min-width: 0; } .aed .two input { width: 100%; min-width: 0; } @media (max-width: 640px) { .aed .two { grid-template-columns: minmax(0, 1fr); gap: 0; } } .aed-av { width: 84px; height: 84px; flex: none; border-radius: 50%; background: var(--panel2) center / cover; display: grid; place-items: center; font-size: 30px; font-weight: 800; box-shadow: 0 0 0 1px var(--line); }
+.aed textarea { width: 100%; min-height: 88px; padding: 12px; border-radius: 12px; background: var(--panel2); color: var(--ink); border: 1px solid var(--line); font: 16px/1.4 Arial, Helvetica, sans-serif; resize: vertical; }
+@media (min-width: 900px) {
+  .ap-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 40px; align-items: start; } .ap-soc { position: sticky; top: 76px; }
+  .ap-head { text-align: left; } .ap-head .ap-name { margin: 0; } .ap-head .ap-tag { margin-left: 0; } .ap-acts { justify-content: flex-start; }
+}
 @media (min-width: 900px) {
   .ap-hero { height: min(60vh, 540px); } .ap-noimg .ap-hero { height: min(54vh, 470px); } .ap-cov { width: 250px; top: 56px; }
   .ap-bar, .pf-bar { padding: 14px 18px; } .ap-fb { width: 44px; height: 44px; }
@@ -831,7 +850,7 @@ html[data-tone="light"] .ap-hero { -webkit-mask-image: linear-gradient(180deg, #
 .pfe .fld { margin-top: 14px; } .pfe textarea, .aed textarea { width: 100%; min-height: 88px; padding: 12px 14px; border-radius: 12px; background: var(--panel2); color: var(--ink); border: 0; outline: 0; font: 16px/1.45 Arial, Helvetica, sans-serif; resize: vertical; text-transform: none; letter-spacing: 0; }
 .pfe .inrow:focus-within, .pfe textarea:focus, .aed .inrow:focus-within { box-shadow: 0 0 0 2px var(--hl); }
 .pfe .lab { margin-top: 16px; } .pfe .msg { margin-top: 12px; }
-/* ---------- the artist page editor (You › Artist profile) ---------- */
+/* ---------- the Artist profile editor (You › Artist profile) ---------- */
 .aed { max-width: 760px; } .aed .acc-box > b { font-size: 16.5px; display: block; } .aed .acc-box > p { font-size: 14.5px; } .aed-f { margin-top: 14px; } .aed .aed-note { margin: 10px 0 0; font-size: 14px; }
 .aed-warn { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, #ffb020 18%, var(--panel)); border: 1px solid color-mix(in srgb, #ffb020 55%, var(--line)); font-weight: 700; }
 .aed-hero { position: relative; margin-top: 12px; height: 200px; border-radius: 14px; background: var(--panel2) center / cover no-repeat; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
@@ -1073,7 +1092,7 @@ async function nameFromList() { const r = await fsReq(':runQuery', { method: 'PO
    desktop separately, so usernames, pictures and roles drifted apart) fills in whatever the server profile lacks, once per account. */
 async function apiM(method, path, body) { const u = auth.currentUser; const r = await fetch(path, { method, headers: { ...(u ? { Authorization: 'Bearer ' + await u.getIdToken() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.status = r.status; e.code = j.code || null; throw e; } return j; }
 const PROF_SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard', 'classic'];
-/* Instagram and TikTok (031) on profiles and artist pages */
+/* Instagram and TikTok (031) on profiles and Artist profiles */
 function socLinksM(o, tag) { if (!o) return ''; const sv = d => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
   const one = (h, url, d, n) => h ? '<' + tag + ' class="soc-lk">' + sv(d) + '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + n + '">@' + esc(h) + '</a></' + tag + '>' : '';
   return one(o.instagram, 'https://www.instagram.com/' + encodeURIComponent(o.instagram || '') + '/', 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM17.3 6.7h.01', 'Instagram')
@@ -1246,7 +1265,7 @@ function render() { wmPage(false); /* bh-web-messages: leaves the Messages page'
   if (st.bmk) return renderBookmarks(); /* bh-social-x: #/bookmarks */
   if (st.artist) return renderArtist(); /* bh-artist-web: #/artist/<handle> */
   if (st.uview) return renderUser(); /* #/u/<handle> */
-  if (st.openRouted && st.open) return renderAlbum(); /* #/album/<id>, from an artist page or a profile */
+  if (st.openRouted && st.open) return renderAlbum(); /* #/album/<id>, from an Artist profile or a profile */
   if (st.acct) return renderAccount();
   if (st.proj) return renderProject(st.proj);
   if (st.open) return renderAlbum();
@@ -3288,8 +3307,8 @@ function mwPaint() { const m = $('#mini'); if (!m || m.hidden) return; const p =
 new MutationObserver(() => requestAnimationFrame(mwDraw)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'data-tone'] });
 PBW.wide.addEventListener('change', () => { requestAnimationFrame(mwDraw); const n = $('#np'); if (PBW.wide.matches && n && !n.hidden) { n.hidden = true; n.innerHTML = ''; n.dataset.remote = ''; openNP(); } });
 /* ---------- end bh-playerbar ---------- */
-/* ===== bh-artist-web: artist pages, profiles like X and Instagram, and the artist page editor (start) =====
-   Routes (pushed with history.pushState, so the browser's back works too): #/artist/<handle> the artist page (/artist/<handle> redirects
+/* ===== bh-artist-web: Artist profiles, profiles like X and Instagram, and the Artist profile editor (start) =====
+   Routes (pushed with history.pushState, so the browser's back works too): #/artist/<handle> the Artist profile (/artist/<handle> redirects
    here; public, works signed out), #/u/<handle> a profile, #/album/<id> a Store album opened from one of them.
    The social profile (You) is the parent; its artist profile is optional and switched on there (You › Artist profile). */
 const AI = {
@@ -3345,7 +3364,7 @@ addEventListener('popstate', rOn); addEventListener('hashchange', rOn);
 V.addEventListener('scroll', () => apBarPaint(), { passive: true });
 function apBarPaint() { const b = V.querySelector('.ap-bar, .pf-bar'); if (!b) return; const h = V.querySelector('.ap-hero, .pf-ban'); b.classList.toggle('solid', !h || V.scrollTop > Math.max(40, h.offsetHeight - 90)); }
 
-/* ---------- the artist page ---------- */
+/* ---------- the Artist profile ---------- */
 function artData(h) { const C = st.artC = st.artC || {}, key = auth.currentUser ? auth.currentUser.uid : '', c = C[h];
   if (c && (c.key === key || c.busy)) return c; /* signed in or out: asked again, so Follow knows if you follow them */
   const n = C[h] = { key, busy: true, data: c ? c.data : null, err: null };
@@ -3354,36 +3373,53 @@ function artData(h) { const C = st.artC = st.artC || {}, key = auth.currentUser 
 function mineSoon(then) { if (!auth.currentUser || st.mine || st.mineTried) return; st.mineTried = true; loadMine().catch(() => { }).then(then); } /* your albums: what plays, what is "in your library" */
 const apBar = ar => '<div class="ap-bar"><button class="ap-fb" id="apback" aria-label="Back" title="Back">' + I.chevL + '</button><b class="ap-bt">' + (ar ? esc(ar.name) : '') + '</b>' + (ar ? '<button class="ap-fb" id="apshare" aria-label="Share" title="Share">' + I.share + '</button><button class="ap-fb" id="apmore" aria-label="More" title="More">' + I.more + '</button>' : '') + '</div>';
 function renderArtist() { const h = st.artist, c = artData(h), ar = c.data; mineSoon(() => { if (st.artist === h) render(); });
-  if (!ar) { V.innerHTML = '<div class="ap ap-nodata">' + apBar(null) + (c.err ? '<div class="empty"><p><b>' + (c.err.status === 404 ? 'No artist page here' : 'This page didn’t load') + '</b></p><p>' + esc(c.err.status === 404 ? 'Nobody on Compass has the artist page @' + h + '.' : c.err.message) + '</p><button class="btn" id="apstore">Go to the Store</button></div>' : '<div class="empty">Loading…</div>') + '</div>';
+  if (!ar) { V.innerHTML = '<div class="ap ap-nodata">' + apBar(null) + (c.err ? '<div class="empty"><p><b>' + (c.err.status === 404 ? 'No Artist profile here' : 'This page didn’t load') + '</b></p><p>' + esc(c.err.status === 404 ? 'Nobody on Compass has the Artist profile @' + h + '.' : c.err.message) + '</p><button class="btn" id="apstore">Go to the Store</button></div>' : '<div class="empty">Loading…</div>') + '</div>';
     $('#apback').onclick = rBack; const s = $('#apstore'); if (s) s.onclick = () => rHome('store'); apBarPaint(); return; }
   const P = ar.page || {}, S = P.sections || {}, acc = hexOk(P.accent) ? P.accent : '', R = ar.releases || [], L = ar.latest || R[0] || null, pos = Math.max(0, Math.min(100, P.heroPos == null ? 30 : +P.heroPos || 0)); const HU = (!(PBW.wide && PBW.wide.matches) && ar.heroPhone) || ar.hero, hpos = HU === ar.hero ? pos : 50; /* phones: the phone picture when there is one */
   const hero = HU ? '<i class="ap-ph" data-dcno="' + esc(absU(HU)) + '" style="' + bgu(HU) + ';background-position:50% ' + hpos + '%"></i>' : L ? '<i class="ap-ph ap-blur" style="' + bgu(L.cover || coverUrl(L.id)) + '"></i><span class="ap-cov" style="' + bgu(L.cover || coverUrl(L.id)) + '" role="img" aria-label="' + esc(L.title) + '"></span>' : '<i class="ap-ph ap-none"></i>';
-  const fo = ar.following, fLab = ar.self ? 'Edit page' : fo === 'ok' ? 'Following' : fo === 'pending' ? 'Requested' : 'Follow', top = S.top === false ? [] : (ar.top || []), cds = (ar.cds || []).length;
+  const fo = ar.following, fLab = ar.self ? 'Edit' : fo === 'ok' ? 'Following' : fo === 'pending' ? 'Requested' : 'Follow', top = S.top === false ? [] : (ar.top || []), cds = (ar.cds || []).length;
   let x = '<div class="ap' + (HU ? '' : ' ap-noimg') + '"' + (acc ? ' style="--apacc:' + acc + '"' : '') + '>' + apBar(ar) + '<div class="ap-hero">' + hero + '</div>'
     + '<div class="ap-head"><h1 class="ap-name">' + esc(ar.name) + whoB(ar, 26, 'Verified artist') + '</h1>' + (P.tagline ? '<p class="ap-tag">' + esc(P.tagline) + '</p>' : '')
     + '<div class="ap-acts"><span class="ap-k"><button class="rkey" id="apcd" aria-label="CD Player: ' + esc(ar.name) + '’s CDs" title="' + (cds ? 'CD Player: ' + cds + (cds === 1 ? ' CD' : ' CDs') : 'No CDs yet') + '"' + (cds ? '' : ' aria-disabled="true"') + '>' + icn(I.mp, 28) + '</button><small>CD Player</small></span>'
-    + '<button class="rplay ap-play" id="applay" aria-label="Play" title="Play">' + icn(I.play, 30) + '</button>'
+    + '<span class="ap-k"><button class="rkey" id="apshuf" aria-label="Shuffle" title="Shuffle the top songs">' + icn(EI.shuffle, 26) + '</button><small>Shuffle</small></span>'
+    + '<span class="ap-k ap-kp"><button class="rplay ap-play" id="applay" aria-label="Play" title="Play">' + icn(I.play, 30) + '</button><small id="applbl">Play</small></span>'
     + '<span class="ap-k"><button class="rkey' + (fo === 'ok' ? ' on' : '') + '" id="apfol" aria-label="' + fLab + '" title="' + fLab + '"' + (ar.self ? '' : ' aria-pressed="' + !!fo + '"') + (ar.profile || ar.self ? '' : ' aria-disabled="true"') + '>' + (ar.self ? AI.pen : fo ? AI.following : AI.follow) + '</button><small>' + fLab + '</small></span></div>'
     + (ar.profile ? '<p class="ap-fc">' + nfmt(ar.followers) + (ar.followers === 1 ? ' follower' : ' followers') + '</p>' : '') + '</div>';
   const lat = S.latest !== false && L ? '<section class="ap-sec ap-lat"><h2 class="ap-h">' + (P.featured && L.id === P.featured ? 'Featured' : 'Latest release') + '</h2><button class="ap-latest" data-aalb="' + esc(L.id) + '"><span class="ap-lc" style="' + bgu(L.cover || coverUrl(L.id)) + '"></span><span class="ap-lt"><small>' + esc(dateLong(L.created).toUpperCase()) + '</small><b>' + esc(L.title) + '</b><span>' + (L.songs || []).length + ((L.songs || []).length === 1 ? ' song' : ' songs') + '</span>' + (ownTok(L.id) ? '<em>' + I.seal + ' In your library</em>' : '<em>' + (L.free ? 'Free' : money(L.price)) + ' in the Store</em>') + '</span>' + I.chevR + '</button></section>' : '';
-  const tps = top.length ? '<section class="ap-sec ap-tops"><h2 class="ap-h">Top Songs</h2><div class="ap-top">' + top.map((t, i) => '<div class="ap-row" data-apr="' + i + '"><button class="ap-rb" data-aps="' + i + '" aria-label="' + (ownTok(t.release) ? 'Play ' : 'Open the album of ') + esc(t.title) + '"><span class="ap-rc" style="' + bgu(t.cover || coverUrl(t.release)) + '"><i class="ap-eq"></i></span><span class="ap-rt"><b>' + esc(t.title) + '</b><small>' + esc(t.album) + (t.year ? ' · ' + t.year : '') + '</small></span></button><button class="ap-more" data-apm="' + i + '" aria-label="More for ' + esc(t.title) + '" title="More">' + I.more + '</button></div>').join('') + '</div></section>' : '';
+  const tps = top.length ? '<section class="ap-sec ap-tops"><h2 class="ap-h">Top Songs</h2><div class="ap-top">' + top.map((t, i) => '<div class="ap-row" data-apr="' + i + '"><button class="ap-rb" data-aps="' + i + '" aria-label="' + (ownTok(t.release) ? 'Play ' : 'Open the album of ') + esc(t.title) + '"><span class="ap-rc" style="' + bgu(t.cover || coverUrl(t.release)) + '"><i class="ap-eq"></i></span><span class="ap-rt"><b>' + esc(t.title) + '</b><small>' + esc(t.album) + (t.year ? ' · ' + t.year : '') + '</small></span></button>' + (ownTok(t.release) ? '<button class="rplay ap-pk sm" data-apkr="' + i + '" aria-label="Play ' + esc(t.title) + '" title="Play">' + icn(I.play, 15) + '</button>' : '') + '<button class="ap-more" data-apm="' + i + '" aria-label="More for ' + esc(t.title) + '" title="More">' + I.more + '</button></div>').join('') + '</div></section>' : '';
+  x += '<div class="ap-cols"><div class="ap-colm">';
   if (lat || tps) x += '<div class="ap-main' + (lat && tps ? '' : ' one') + '">' + lat + tps + '</div>';
-  if (S.albums !== false && R.length) x += '<section class="ap-sec"><h2 class="ap-h">Albums</h2><div class="ap-albs">' + R.map(r => '<button class="ap-alb" data-aalb="' + esc(r.id) + '"><span class="ap-ac" style="' + bgu(r.cover || coverUrl(r.id)) + '"></span><b>' + esc(r.title) + (ownTok(r.id) ? ' ' + I.seal : '') + '</b><small>' + new Date(r.created).getFullYear() + ' · ' + (r.songs || []).length + ((r.songs || []).length === 1 ? ' song' : ' songs') + '</small></button>').join('') + '</div></section>';
+  const albCard = (r, sub) => '<div class="ap-alb"><div class="ap-albw"><button class="ap-ac-b" data-aalb="' + esc(r.id) + '" aria-label="Open ' + esc(r.title) + '"><span class="ap-ac" style="' + bgu(r.cover || coverUrl(r.id)) + '"></span></button>' + apPk(r) + '</div><button class="ap-albt" data-aalb="' + esc(r.id) + '"><b>' + esc(r.title) + (ownTok(r.id) ? ' ' + I.seal : '') + '</b><small>' + esc(sub || ((r.created ? new Date(r.created).getFullYear() + ' · ' : '') + (r.songs || []).length + ((r.songs || []).length === 1 ? ' song' : ' songs'))) + '</small></button></div>';
+  const rowSec = (title, list, card) => list.length ? '<section class="ap-sec"><h2 class="ap-h">' + title + '</h2><div class="ap-rows">' + list.map(r => card(r)).join('') + '</div></section>' : '';
+  if (S.albums !== false && R.length) { const albs = R.filter(r => (r.songs || []).length >= 7), sing = R.filter(r => (r.songs || []).length < 7); /* no release type on the server yet: seven songs or more is an album */ x += rowSec('Albums', albs, r => albCard(r)) + rowSec('Singles & EPs', sing, r => albCard(r)); }
+  if (S.cds !== false && cds) x += rowSec('CDs', (ar.releases || []).filter(r => (ar.cds || []).indexOf(r.id) >= 0), r => '<div class="ap-alb ap-cdc"><button class="ap-ac-b" data-acd="' + esc(r.id) + '" aria-label="Open ' + esc(r.title) + ' in the CD Player"><span class="ap-ac" style="' + bgu(r.cover || coverUrl(r.id)) + '"></span></button><button class="ap-albt" data-acd="' + esc(r.id) + '"><b>' + esc(r.title) + '</b><small>' + icn(I.mp, 14) + ' CD Player</small></button></div>');
   if (S.about !== false && (ar.profile || ar.bio || ar.location || ar.website || ar.instagram || ar.tiktok)) { const web = safeHref(ar.website);
     x += '<section class="ap-sec ap-about"><h2 class="ap-h">About</h2><div class="ap-ab">' + (ar.bio ? '<p class="ap-bio">' + esc(ar.bio) + '</p>' : '') + '<ul>' + (ar.location ? '<li>' + AI.pin + '<span>' + esc(ar.location) + '</span></li>' : '') + (web ? '<li>' + AI.link + '<a href="' + esc(web) + '" target="_blank" rel="noopener noreferrer">' + esc(webShort(web)) + '</a></li>' : '') + socLinksM(ar, 'li')
       + (ar.profile ? '<li>' + AI.people + '<span><b>' + nfmt(ar.followers) + '</b> ' + (ar.followers === 1 ? 'follower' : 'followers') + '</span></li>' : '') + (ar.profile ? '<li>' + icn(I.user, 18) + '<button class="ap-lnk" data-auser="' + esc(ar.handle) + '">@' + esc(ar.handle) + '</button></li>' : '') + '</ul></div></section>'; }
+  x += rowSec('Appears on', ar.appears || [], r => albCard(r, 'by ' + (r.artist || '')));
+  x += '</div>' + apSocial(ar) + '</div>';
   V.innerHTML = x + '</div>'; apWire(ar); apPaint(); apBarPaint(); }
+const apPk = r => ownTok(r.id) ? '<button class="rplay ap-pk" data-apk="' + esc(r.id) + '" aria-label="Play ' + esc(r.title) + '" title="Play">' + icn(I.play, 20) + '</button>' : ''; /* albums you own play from here; the others open their Store page */
+function apSocial(ar) { const sc = ar.social; if (!sc || !sc.handle) return ''; const fo = ar.following;
+  return '<aside class="ap-soc" aria-label="Social profile"><span class="ap-soc-k">Social profile</span><div class="ap-soc-id"><span class="ap-soc-av" style="' + (sc.avatar ? bgu(sc.avatar) : '') + '">' + (sc.avatar ? '' : esc((sc.name || sc.handle).slice(0, 1).toUpperCase())) + '</span><div><b>' + esc(sc.name || '@' + sc.handle) + whoB(sc, 20) + '</b><small>@' + esc(sc.handle) + '</small></div></div>'
+    + '<div class="ap-soc-b">' + (ar.self ? '' : '<button class="btn sm' + (fo ? ' ghost' : '') + '" id="apsfol">' + (fo === 'ok' ? 'Following' : fo === 'pending' ? 'Requested' : 'Follow') + '</button><button class="btn ghost sm" id="apsmsg">' + icn(I.chat || I.user, 16) + ' Message</button>') + '<button class="btn ghost sm" data-auser="' + esc(sc.handle) + '">' + icn(I.user, 16) + ' Social profile</button></div>'
+    + '<p class="ap-soc-c"><b>' + nfmt(ar.followers) + '</b> ' + (ar.followers === 1 ? 'follower' : 'followers') + '</p>' + (sc.bio ? '<p class="ap-bio">' + esc(sc.bio) + '</p>' : '') + (socLinksM(sc, 'div') ? '<div class="soc-lks">' + socLinksM(sc, 'div') + '</div>' : '') + '</aside>'; }
+async function apMessage(ar) { if (!auth.currentUser) return signIn(); rHome('messages'); setTimeout(() => { wmStart(ar.handle).catch(e => toast(e.message || 'Couldn’t start the chat')); }, 350); }
+async function apPlayAlb(ar, id) { const t = ownTok(id); if (!t) return apAlbum(ar, id); if (Q.rel === id && Q.i >= 0) { if (A.paused) A.play().catch(() => { }); else A.pause(); return; } playAlbum(t, 0); }
+const apShuffle = ar => apPlay(ar, null, true); /* the top songs you own, in a shuffled order (nothing owned: the album to get, like Play) */
 function apWire(ar) { $('#apback').onclick = rBack; $('#apshare').onclick = () => shareLink(location.origin + '/artist/' + encodeURIComponent(ar.handle), ar.name + ' on Compass'); $('#apmore').onclick = () => apMore(ar);
-  $('#apcd').onclick = () => apCDs(ar); $('#applay').onclick = () => apPlay(ar); $('#apfol').onclick = () => ar.self ? apEdit() : apFollow(ar);
+  $('#apcd').onclick = () => apCDs(ar); $('#applay').onclick = () => apPlay(ar); $('#apshuf').onclick = () => apShuffle(ar);
+  { const f = $('#apsfol'); if (f) f.onclick = () => apFollow(ar); const m = $('#apsmsg'); if (m) m.onclick = () => apMessage(ar); }
+  V.querySelectorAll('[data-apk]').forEach(b => b.onclick = () => apPlayAlb(ar, b.dataset.apk)); V.querySelectorAll('[data-apkr]').forEach(b => b.onclick = () => apSong(ar, +b.dataset.apkr)); V.querySelectorAll('[data-acd]').forEach(b => b.onclick = () => apCDs(ar, b.dataset.acd)); $('#apfol').onclick = () => ar.self ? apEdit() : apFollow(ar);
   V.querySelectorAll('[data-aalb]').forEach(b => b.onclick = () => apAlbum(ar, b.dataset.aalb));
   V.querySelectorAll('[data-aps]').forEach(b => b.onclick = () => apSong(ar, +b.dataset.aps));
   V.querySelectorAll('[data-apm]').forEach(b => b.onclick = () => apSongMore(ar, +b.dataset.apm)); }
 function apAlbum(ar, id) { st.albFrom = ar.name; rGo('#/album/' + encodeURIComponent(id)); }
 function apMore(ar) { const url = location.origin + '/artist/' + encodeURIComponent(ar.handle);
-  sheet(ar.name, [{ label: 'Share artist page', icon: I.share, run: () => shareLink(url, ar.name + ' on Compass') }, { label: 'Copy link', icon: AI.link, run: () => navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast(url)) },
+  sheet(ar.name, [{ label: 'Share Artist profile', icon: I.share, run: () => shareLink(url, ar.name + ' on Compass') }, { label: 'Copy link', icon: AI.link, run: () => navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast(url)) },
     ...((ar.cds || []).length ? [{ label: 'CD Player', icon: icn(I.mp, 20), run: () => apCDs(ar) }] : []), ...(ar.profile ? [{ label: 'Profile @' + ar.handle, icon: I.user, run: () => rGo('#/u/' + encodeURIComponent(ar.handle)) }] : []),
-    ...(ar.self ? [{ label: 'Edit artist page', icon: AI.pen, run: apEdit }] : [])]); }
-function apEdit() { rClear(); st.acct = true; st.pset = false; st.aed = true; st.aedS = null; render(); V.scrollTop = 0; }
+    ...(ar.self ? [{ label: 'Edit Artist profile', icon: AI.pen, run: apEdit }] : [])]); }
+function apEdit() { rClear(); st.acct = true; st.pset = false; st.aed = true; st.aedS = null; st.aedFrom = st.artist || (st.prof && st.prof.username) || null; render(); V.scrollTop = 0; } /* Edit on the Artist profile: its settings, back to the profile */
 async function apFollow(ar) { if (!auth.currentUser) return signIn();
   if (!ar.profile) return toast(ar.name + ' hasn’t set up a Compass profile yet, so there is nobody to follow.');
   const go = async del => { const b = $('#apfol'); if (b) b.disabled = true;
@@ -3394,21 +3430,21 @@ async function apFollow(ar) { if (!auth.currentUser) return signIn();
   return go(!!ar.following); }
 /* Play: the top songs from albums you own (opened); without any, the album in the Store */
 const apOwnedTop = ar => (ar.top || []).filter(t => ownTok(t.release));
-async function apPlay(ar, at) { const T = apOwnedTop(ar), rel = 'a:' + ar.handle;
+async function apPlay(ar, at, shuf) { const T = apOwnedTop(ar), rel = 'a:' + ar.handle;
   if (!T.length) { const r = (ar.top && ar.top[0] && ar.top[0].release) || (ar.latest && ar.latest.id) || ((ar.releases || [])[0] || {}).id; if (!r) return toast(ar.name + ' has no songs yet'); toast(auth.currentUser ? 'Get the album to play it' : 'Sign in and get the album to play it'); return apAlbum(ar, r); }
-  if (at == null && Q.rel === rel && Q.i >= 0 && Q.list[Q.i]) { if (A.paused) A.play().catch(() => { }); else A.pause(); return; }
+  if (!shuf && at == null && Q.rel === rel && Q.i >= 0 && Q.list[Q.i]) { if (A.paused) A.play().catch(() => { }); else A.pause(); return; }
   if (at != null && Q.rel === rel && Q.list.length === T.length && Q.list[at] && Q.list[at].file === T[at].song) return playAt(at);
   try { const urls = {}; await Promise.all([...new Set(T.map(t => t.release))].map(id => api('/v1/stream', { release: id }).then(j => { urls[id] = j.urls || {}; })));
     const list = T.map(t => { const tk = ownTok(t.release), files = tk.files.filter(n => !isImg(n)), cv = t.cover || coverUrl(t.release); return { n: t.title, url: urls[t.release][t.song], file: t.song, rel: t.release, id: 'r:' + t.release + ':' + Math.max(0, files.indexOf(t.song)), art: bgu(cv), cover: location.origin + cv }; });
     if (!list.some(x => x.url)) return toast('These songs can’t play right now');
-    Q = { rel, t: { title: 'Top Songs', artist: ar.name, art: list[0].art, cover: list[0].cover }, list, i: -1 }; playAt(Math.max(0, at || 0)); }
+    if (shuf) list.sort(() => Math.random() - .5); Q = { rel, t: { title: 'Top Songs', artist: ar.name, art: list[0].art, cover: list[0].cover }, list, i: -1 }; playAt(shuf ? 0 : Math.max(0, at || 0)); }
   catch (e) { toast(e.message); } }
 function apSong(ar, i) { const t = (ar.top || [])[i]; if (!t) return; if (!ownTok(t.release)) return apAlbum(ar, t.release); apPlay(ar, apOwnedTop(ar).indexOf(t)); }
 function apSongMore(ar, i) { const t = (ar.top || [])[i]; if (!t) return; const own = !!ownTok(t.release);
   sheet(t.title, [own ? { label: 'Play', icon: I.play, run: () => apSong(ar, i) } : { label: 'Get the album', icon: I.store, run: () => apAlbum(ar, t.release) }, { label: 'Go to the album', icon: I.lib, run: () => apAlbum(ar, t.release) },
-    ...((ar.cds || []).includes(t.release) ? [{ label: 'Open the CD', icon: icn(I.mp, 20), run: () => apCDs(ar, t.release) }] : []), { label: 'Share artist page', icon: I.share, run: () => shareLink(location.origin + '/artist/' + encodeURIComponent(ar.handle), ar.name + ' on Compass') }]); }
+    ...((ar.cds || []).includes(t.release) ? [{ label: 'Open the CD', icon: icn(I.mp, 20), run: () => apCDs(ar, t.release) }] : []), { label: 'Share Artist profile', icon: I.share, run: () => shareLink(location.origin + '/artist/' + encodeURIComponent(ar.handle), ar.name + ' on Compass') }]); }
 function apPaint() { const b = $('#applay'); if (!b || !st.artist) return; const rel = 'a:' + st.artist, cur = Q.i >= 0 ? Q.list[Q.i] : null, on = !!cur && Q.rel === rel && !A.paused;
-  if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = icn(on ? I.pause : I.play, 30); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.title = on ? 'Pause' : 'Play'; }
+  if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = icn(on ? I.pause : I.play, 30); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.title = on ? 'Pause' : 'Play'; const l = $('#applbl'); if (l) l.textContent = on ? 'Pause' : 'Play'; }
   const c = st.artC && st.artC[st.artist], ar = c && c.data; if (!ar) return;
   V.querySelectorAll('.ap-row').forEach(r => { const t = (ar.top || [])[+r.dataset.apr], hit = !!cur && !!t && cur.file === t.song && (Q.rel === rel ? cur.rel === t.release : Q.rel === t.release); r.classList.toggle('on', hit); r.classList.toggle('paused', hit && A.paused); }); }
 
@@ -3469,14 +3505,14 @@ function pfRender(o) { const tabs = [['posts', 'Posts'], ['replies', 'Replies'],
     + (o.bio ? '<p class="pf-bio">' + esc(o.bio) + '</p>' : '')
     + '<p class="pf-meta">' + (o.location ? '<span>' + AI.pin + esc(o.location) + '</span>' : '') + (web ? '<span>' + AI.link + '<a href="' + esc(web) + '" target="_blank" rel="noopener noreferrer">' + esc(webShort(web)) + '</a></span>' : '') + socLinksM(o, 'span') + (joined ? '<span>' + AI.cal + 'Joined ' + esc(joined) + '</span>' : '') + '</p>'
     + '<p class="pf-cnt"><button data-ptab="following"><b>' + nfmt(c.following) + '</b> Following</button><button data-ptab="followers"><b>' + nfmt(c.followers) + '</b> ' + (c.followers === 1 ? 'Follower' : 'Followers') + '</button>' + (c.friends != null ? '<button data-ptab="friends"><b>' + nfmt(c.friends) + '</b> ' + (c.friends === 1 ? 'Friend' : 'Friends') + '</button>' : '') + '</p>'
-    + (o.artist_on && o.handle ? '<button class="pf-art" data-artist="' + esc(o.handle) + '"><span class="pf-artic">' + icn(I.mp, 26) + '</span><span><small>Artist page</small><b>' + esc(o.artist || o.name || o.handle) + '</b></span>' + I.chevR + '</button>' : '')
+    + (o.artist_on && o.handle ? '<button class="pf-art" data-artist="' + esc(o.handle) + '"><span class="pf-artic">' + icn(I.mp, 26) + '</span><span><small>Artist profile</small><b>' + esc(o.artist || o.name || o.handle) + '</b></span>' + I.chevR + '</button>' : '')
     + (o.me ? pfArtBox(o) : '')
     + (o.limited ? '<div class="pf-empty"><b>' + (o.blocked ? 'You blocked @' + esc(o.handle) : 'This profile is private') + '</b><p>' + (o.blocked ? '' : 'Follow @' + esc(o.handle) + ' to see their posts and albums.') + '</p></div></div>'
       : '<div class="pf-tabs" role="tablist">' + tabs.map(([k, l]) => '<button role="tab" data-ptab="' + k + '" aria-selected="' + (st.ptab === k) + '">' + l + '</button>').join('') + '</div><div class="pf-tab" id="pftab" role="tabpanel"></div></div>');
   V.innerHTML = x; st.pfo = o; pfWire(o); pfTabPaint(); apBarPaint(); }
 function pfArtBox(o) { const on = !!o.artist_on;
-  return '<div class="acc-box pf-ap"><div class="cs-row"><div><b>Artist profile</b><p>' + (on ? 'On · ' + esc(o.artist || '') + '. Your artist page shows your music, your CDs, top songs and albums.' : 'Off. Switch it on to get an artist page: a big picture, Play, your CDs, top songs, albums and About.') + '</p></div><button class="cs-sw" id="apsw" role="switch" aria-checked="' + on + '" aria-label="Artist profile"></button></div>'
-    + '<div class="pf-apb"><button class="btn ghost sm" id="apedit">' + icn(AI.pen, 17) + ' Edit artist page</button>' + (on && o.handle ? '<button class="btn ghost sm" data-artist="' + esc(o.handle) + '">View artist page</button>' : '') + '</div></div>'; }
+  return '<div class="acc-box pf-ap"><div class="cs-row"><div><b>Artist profile</b><p>' + (on ? 'On · ' + esc(o.artist || '') + '. Your Artist profile shows your music, your CDs, top songs and albums.' : 'Off. Switch it on to get an Artist profile: a big picture, Play, your CDs, top songs, albums and About.') + '</p></div><button class="cs-sw" id="apsw" role="switch" aria-checked="' + on + '" aria-label="Artist profile"></button></div>'
+    + '<div class="pf-apb"><button class="btn ghost sm" id="apedit">' + icn(AI.pen, 17) + ' Edit Artist profile</button>' + (on && o.handle ? '<button class="btn ghost sm" data-artist="' + esc(o.handle) + '">View Artist profile</button>' : '') + '</div></div>'; }
 const pfEmpty = (t, p) => '<div class="pf-empty"><b>' + esc(t) + '</b>' + (p ? '<p>' + esc(p) + '</p>' : '') + '</div>';
 function pplData(h, k, more) { const C = st.pplC = st.pplC || {}, key = h + ':' + k; let c = C[key]; if (c && !more) return c; if (!c) c = C[key] = { busy: true, users: [], next: null, err: null };
   c.busy = true; api('/v1/u/' + encodeURIComponent(h) + '/' + k + '?limit=50' + (more && c.next ? '&cursor=' + encodeURIComponent(c.next) : '')).then(j => { c.users = c.users.concat(j.users || []); c.next = j.next || null; c.err = null; }).catch(e => { c.err = e; })
@@ -3605,7 +3641,7 @@ function pfWire(o) { V.querySelectorAll('[data-ptab]').forEach(b => b.onclick = 
     $('#avpick').onclick = () => pickFile(f => pfPic('avatar', f)); $('#banpick').onclick = () => pickFile(f => pfPic('banner', f)); $('#apsw').onclick = () => apSwitch(!st.prof.artist_on); $('#apedit').onclick = apEdit; return; }
   $('#pfback').onclick = rBack; const url = location.origin + '/app#/u/' + encodeURIComponent(o.handle);
   $('#pfshare').onclick = () => shareLink(url, (o.name || '@' + o.handle) + ' on Compass');
-  $('#pfmore').onclick = () => sheet(o.name || '@' + o.handle, [{ label: 'Share profile', icon: I.share, run: () => shareLink(url, (o.name || '@' + o.handle) + ' on Compass') }, ...(o.artist_on ? [{ label: 'Artist page', icon: icn(I.mp, 20), run: () => rGo('#/artist/' + encodeURIComponent(o.handle)) }] : [])]);
+  $('#pfmore').onclick = () => sheet(o.name || '@' + o.handle, [{ label: 'Share profile', icon: I.share, run: () => shareLink(url, (o.name || '@' + o.handle) + ' on Compass') }, ...(o.artist_on ? [{ label: 'Artist profile', icon: icn(I.mp, 20), run: () => rGo('#/artist/' + encodeURIComponent(o.handle)) }] : [])]);
   const f = $('#pffol'); if (f) f.onclick = () => pfFollow(o); }
 async function pfFollow(o) { if (!auth.currentUser) return signIn();
   const go = async del => { const b = $('#pffol'); if (b) b.disabled = true;
@@ -3658,7 +3694,7 @@ function renderPSet() { const u = auth.currentUser, i = st.cinfo || {};
   $('#out').onclick = () => auth.signOut().then(() => { st.acct = false; st.pset = false; st.prof = null; render(); });
   if (!st.cinfo) api('/v1/cloud').then(x => { st.cinfo = x; if (st.acct && st.pset) render(); }).catch(() => { }); }
 
-/* ---------- your artist profile: switch it on, the artist name (once a year), and the artist page editor ---------- */
+/* ---------- your artist profile: switch it on, the artist name (once a year), and the Artist profile editor ---------- */
 function apMeSet(j) { st.meArt = j; Object.assign(st.prof, { artist_on: !!j.artist_on, artist: j.artist || '', artist_next: j.artist_next || null }); profKeep(st.prof);
   const h = st.prof.username; if (h) { if (st.artC) delete st.artC[h]; if (st.pubC) delete st.pubC[h]; } }
 async function apSwitch(on) { const P = st.prof; if (!P.username) { toast('Pick a username first'); return pfEditSheet(); }
@@ -3667,28 +3703,33 @@ async function apSwitch(on) { const P = st.prof; if (!P.username) { toast('Pick 
   try { apMeSet(await apiM('PUT', '/v1/me/artist', { artist_on: on })); toast(on ? 'Your artist profile is on' : 'Your artist profile is off'); } catch (e) { toast(e.message); }
   if (st.acct && !st.aed) render(); }
 const ACCS = ['#78bcff', '#ff5a5f', '#ffb020', '#3ccf7a', '#b07cff', '#ff7ac6', '#eef3fa'];
-const PAGE0 = { tagline: '', accent: '', heroPos: 30, featured: '', top: [], sections: { latest: true, top: true, albums: true, about: true }, cdbg: { kind: 'gradient', color: '#0f131a', color2: '#06080c' } };
+const PAGE0 = { tagline: '', accent: '', heroPos: 30, featured: '', top: [], sections: { latest: true, top: true, albums: true, cds: true, about: true }, cdbg: { kind: 'gradient', color: '#0f131a', color2: '#06080c' } };
 async function aedLoad() { if (aedLoad.busy) return; aedLoad.busy = true; const h = st.prof.username; let me = null, rels = [], err = null;
   try { me = await apiM('GET', '/v1/me/artist'); } catch (e) { err = e; }
   if (h) { try { rels = (await api('/v1/artist/' + encodeURIComponent(h))).releases || []; } catch (e) { } }
   aedLoad.busy = false;
   if (!me) st.aedS = { err: err || new Error('Your artist profile didn’t load') };
   else { const pg = Object.assign(JSON.parse(JSON.stringify(PAGE0)), JSON.parse(JSON.stringify(me.page || {}))); pg.sections = Object.assign({}, PAGE0.sections, pg.sections); pg.cdbg = Object.assign({}, PAGE0.cdbg, pg.cdbg); pg.top = Array.isArray(pg.top) ? pg.top : [];
-    st.aedS = { me, rels, hero: me.hero || null, heroPhone: me.heroPhone || null, cdbg: me.cdbg || null, d: { artist_on: !!me.artist_on, artist: me.artist || '', page: pg }, msg: null }; }
+    st.aedS = { me, rels, hero: me.hero || null, heroPhone: me.heroPhone || null, cdbg: me.cdbg || null, avatar: me.avatar || null, d: { artist_on: !!me.artist_on, artist: me.artist || '', bio: me.bio || '', location: me.location || '', website: me.website || '', instagram: me.instagram ? '@' + me.instagram : '', tiktok: me.tiktok ? '@' + me.tiktok : '', page: pg }, msg: null }; }
   if (st.acct && st.aed) render(); }
-function aedClose() { st.aed = false; st.aedS = null; st.aedNeed = false; render(); V.scrollTop = 0; }
+function aedClose() { const f = st.aedFrom; st.aed = false; st.aedS = null; st.aedNeed = false; st.aedFrom = null; if (f) { st.acct = false; rGo('#/artist/' + encodeURIComponent(f)); return; } render(); V.scrollTop = 0; }
 const aedRe = () => { const y = V.scrollTop; renderArtEd(); V.scrollTop = y; };
-function renderArtEd() { const P = st.prof, S = st.aedS, back = '<button class="back" id="aedback">' + I.chevL + ' Profile</button>';
+function renderArtEd() { const P = st.prof, S = st.aedS, back = '<button class="back" id="aedback">' + I.chevL + (st.aedFrom ? ' Artist profile' : ' Profile') + '</button>';
   if (!S || S.err) { V.innerHTML = back + (S ? '<div class="empty"><p><b>Your artist profile didn’t load</b></p><p>' + esc(S.err.message) + '</p><button class="btn" id="aedretry">Try again</button></div>' : '<div class="empty">Loading…</div>'); $('#aedback').onclick = aedClose; if (S) $('#aedretry').onclick = () => { st.aedS = null; render(); }; else aedLoad(); return; }
   const d = S.d, g = d.page, sec = g.sections, cb = g.cdbg, next = S.me.artist_next, rels = S.rels, songs = [];
   rels.forEach(r => (r.songs || []).forEach(f => songs.push({ r: r.id, s: f, t: song(f), a: r.title, cover: r.cover || coverUrl(r.id) })));
   const r0 = rels.find(r => r.id === g.featured) || rels[0], heroBg = S.hero ? bgu(S.hero) + ';background-position:50% ' + g.heroPos + '%' : r0 ? bgu(r0.cover || coverUrl(r0.id)) : '';
   V.innerHTML = back + '<div class="aed"><h1 class="pf-sh">Artist profile</h1>' + (st.aedNeed && !d.artist ? '<p class="aed-warn">Give your artist profile a name, switch it on and save.</p>' : '')
-    + (P.username ? '' : '<p class="aed-warn">Pick a username first (Edit profile): your artist page lives at /artist/your-username.</p>')
-    + '<div class="acc-box"><div class="cs-row"><div><b>Artist profile</b><p>' + (d.artist_on ? 'On: anyone can open your artist page' + (P.username ? ' at /artist/' + esc(P.username) : '') + '.' : 'Off: you have no artist page. Your profile stays as it is.') + '</p></div><button class="cs-sw" id="aedon" role="switch" aria-checked="' + d.artist_on + '" aria-label="Artist profile on"></button></div>'
+    + (P.username ? '' : '<p class="aed-warn">Pick a username first (Edit profile): your Artist profile lives at /artist/your-username.</p>')
+    + '<div class="acc-box"><div class="cs-row"><div><b>Artist profile</b><p>' + (d.artist_on ? 'On: anyone can open your Artist profile' + (P.username ? ' at /artist/' + esc(P.username) : '') + '.' : 'Off: you have no Artist profile. Your profile stays as it is.') + '</p></div><button class="cs-sw" id="aedon" role="switch" aria-checked="' + d.artist_on + '" aria-label="Artist profile on"></button></div>'
     + '<label class="fld aed-f">Artist name<span class="inrow"><input id="aedname" maxlength="50" value="' + esc(d.artist) + '" placeholder="The name on your releases" autocomplete="off"></span></label>'
     + '<p class="aed-note">The Store shows this name on your releases. It can change once a year.' + (next ? ' <b>Your next change: ' + esc(dateLong(next)) + '.</b>' : S.me.artist ? ' You can change it now.' : ' Your first name is free to set now.') + '</p></div>'
-    + '<div class="acc-box"><b>Hero picture</b><p>The big picture at the top of your artist page. Without one, your newest cover is shown, large and blurred.</p><div class="aed-hero' + (S.hero ? '' : ' none') + '" id="aedhero" style="' + heroBg + '"><span class="aed-hn">' + esc(d.artist || P.name || '') + '</span></div>'
+    + '<div class="acc-box"><b>Picture and about</b><p>The Artist profile has its own picture, bio and links. Your Social profile keeps its own: changing one never changes the other.</p>'
+    + '<div class="aed-row"><span class="aed-av" id="aedav" style="' + (S.avatar ? bgu(S.avatar) : '') + '">' + (S.avatar ? '' : esc((d.artist || P.name || '?').slice(0, 1).toUpperCase())) + '</span><button class="btn ghost sm" id="aedavc">' + AI.cam + (S.avatar ? ' Change picture' : ' Add picture') + '</button>' + (S.avatar ? '<button class="btn ghost sm" id="aedavx">Remove</button>' : '') + '</div>'
+    + '<label class="fld aed-f">Bio<textarea id="aedbio" maxlength="160" rows="3" placeholder="Who you are, in a few lines">' + esc(d.bio) + '</textarea></label>'
+    + '<div class="two"><label class="fld aed-f">From<span class="inrow"><input id="aedloc" maxlength="30" value="' + esc(d.location) + '" placeholder="City" autocomplete="off"></span></label><label class="fld aed-f">Website<span class="inrow"><input id="aedweb" maxlength="100" value="' + esc(d.website) + '" placeholder="https://" autocomplete="off"></span></label></div>'
+    + '<div class="two"><label class="fld aed-f">Instagram<span class="inrow"><input id="aedig" maxlength="80" value="' + esc(d.instagram) + '" placeholder="@name" autocomplete="off"></span></label><label class="fld aed-f">TikTok<span class="inrow"><input id="aedtt" maxlength="80" value="' + esc(d.tiktok) + '" placeholder="@name" autocomplete="off"></span></label></div></div>'
+    + '<div class="acc-box"><b>Hero picture</b><p>The big picture at the top of your Artist profile. Without one, your newest cover is shown, large and blurred.</p><div class="aed-hero' + (S.hero ? '' : ' none') + '" id="aedhero" style="' + heroBg + '"><span class="aed-hn">' + esc(d.artist || P.name || '') + '</span></div>'
     + '<div class="aed-row"><button class="btn ghost sm" id="aedheroc">' + AI.cam + (S.hero ? ' Change picture' : ' Add picture') + '</button>' + (S.hero ? '<button class="btn ghost sm" id="aedherox">Remove</button>' : '') + '</div>'
     + '<div class="aed-row"><b style="flex:1 1 100%">Phone picture</b>' + (S.heroPhone ? '<span class="aed-hm" style="' + bgu(S.heroPhone) + '"></span>' : '') + '<button class="btn ghost sm" id="aedhmc">' + AI.cam + (S.heroPhone ? ' Change' : ' Add a tall picture for phones') + '</button>' + (S.heroPhone ? '<button class="btn ghost sm" id="aedhmx">Remove</button>' : '') + '</div>'
     + (S.hero ? '<label class="fld aed-f">Focus · top to bottom<input type="range" id="aedpos" min="0" max="100" step="1" value="' + g.heroPos + '" aria-label="Hero picture focus, top to bottom"></label>' : '') + '</div>'
@@ -3698,12 +3739,12 @@ function renderArtEd() { const P = st.prof, S = st.aedS, back = '<button class="
     + '<div class="acc-box"><b>Featured release</b><p>The release card under your name.</p><select class="aed-sel" id="aedfeat" aria-label="Featured release"><option value="">Newest release (automatic)</option>' + rels.map(r => '<option value="' + esc(r.id) + '"' + (g.featured === r.id ? ' selected' : '') + '>' + esc(r.title) + '</option>').join('') + '</select></div>'
     + '<div class="acc-box"><div class="cs-row"><div><b>Top Songs</b><p>' + (g.top.length ? g.top.length + ' of 10 picked, shown in this order.' : 'Automatic: the first songs of your most-owned albums. Choose up to 10 to pick them yourself.') + '</p></div><button class="btn ghost sm" id="aedtopc"' + (songs.length ? '' : ' disabled') + '>Choose</button></div>'
     + (g.top.length ? '<ol class="aed-top">' + g.top.map((x, i) => { const s = songs.find(y => y.r === x.r && y.s === x.s); return '<li><span class="aed-tc" style="' + (s ? bgu(s.cover) : '') + '"></span><span class="aed-tt"><b>' + esc(s ? s.t : song(x.s)) + '</b><small>' + esc(s ? s.a : x.r) + '</small></span><button class="ib" data-tup="' + i + '" aria-label="Move up"' + (i ? '' : ' disabled') + '>' + AI.up + '</button><button class="ib" data-tx="' + i + '" aria-label="Remove">' + I.x + '</button></li>'; }).join('') + '</ol>' : '') + '</div>'
-    + '<div class="acc-box"><b>Sections</b><p>What your artist page shows.</p>' + [['latest', 'Latest release'], ['top', 'Top Songs'], ['albums', 'Albums'], ['about', 'About']].map(([k, l]) => '<div class="cs-row aed-sec"><span>' + l + '</span><button class="cs-sw" data-sec="' + k + '" role="switch" aria-checked="' + (sec[k] !== false) + '" aria-label="' + l + '"></button></div>').join('') + '</div>'
+    + '<div class="acc-box"><b>Sections</b><p>What your Artist profile shows.</p>' + [['latest', 'Latest release'], ['top', 'Top Songs'], ['albums', 'Albums, Singles & EPs'], ['cds', 'CDs'], ['about', 'About']].map(([k, l]) => '<div class="cs-row aed-sec"><span>' + l + '</span><button class="cs-sw" data-sec="' + k + '" role="switch" aria-checked="' + (sec[k] !== false) + '" aria-label="' + l + '"></button></div>').join('') + '</div>'
     + '<div class="acc-box"><b>CD Player background</b><p>Behind your CDs when people open your CD Player.</p><div class="chips aed-kind">' + [['color', 'Colour'], ['gradient', 'Gradient'], ['image', 'Picture']].map(([k, l]) => '<button class="chip' + (cb.kind === k ? ' on' : '') + '" data-kind="' + k + '" aria-pressed="' + (cb.kind === k) + '">' + l + '</button>').join('') + '</div>'
     + '<div class="aed-cdp" id="aedcdp"><span class="aed-cdd"></span></div>'
     + (cb.kind === 'image' ? '<div class="aed-row"><button class="btn ghost sm" id="aedcdc">' + AI.cam + (S.cdbg ? ' Change picture' : ' Add picture') + '</button>' + (S.cdbg ? '<button class="btn ghost sm" id="aedcdx">Remove</button>' : '') + '</div>' + (S.cdbg ? '' : '<p class="aed-note">Until you add one, the colours below are used.</p>') : '')
     + (cb.kind === 'image' && S.cdbg ? '' : '<div class="aed-cols"><label>' + (cb.kind === 'color' ? 'Colour' : 'From') + '<input type="color" id="aedc1" value="' + cb.color + '"></label>' + (cb.kind === 'color' ? '' : '<label>To<input type="color" id="aedc2" value="' + cb.color2 + '"></label>') + '</div>') + '</div>'
-    + '<div class="aed-foot"><button class="btn" id="aedsave">Save</button>' + (P.username ? '<button class="btn ghost" id="aedview">View artist page</button>' : '') + '</div><div class="msg' + (S.msg ? ' ' + S.msg.c : '') + '" id="aedmsg" role="alert">' + esc(S.msg ? S.msg.t : '') + '</div></div>';
+    + '<div class="aed-foot"><button class="btn" id="aedsave">Save</button>' + (P.username ? '<button class="btn ghost" id="aedview">View Artist profile</button>' : '') + '</div><div class="msg' + (S.msg ? ' ' + S.msg.c : '') + '" id="aedmsg" role="alert">' + esc(S.msg ? S.msg.t : '') + '</div></div>';
   aedWire(); aedCdPaint(); }
 function aedCdPaint() { const el = $('#aedcdp'), S = st.aedS; if (!el || !S) return; const bg = cdBgOf({ page: S.d.page, cdbgImage: S.cdbg }); if (bg.img) el.dataset.dcno = absU(bg.img); el.style.background = bg.css; el.classList.toggle('lt', !bg.dark); }
 function aedWire() { const S = st.aedS, d = S.d, g = d.page, on = (id, ev, f) => { const e = $('#' + id); if (e) e[ev] = f; };
@@ -3712,6 +3753,8 @@ function aedWire() { const S = st.aedS, d = S.d, g = d.page, on = (id, ev, f) =>
   on('aedname', 'oninput', e => { d.artist = e.target.value; const n = V.querySelector('.aed-hn'); if (n) n.textContent = d.artist || st.prof.name || ''; });
   on('aedpos', 'oninput', e => { g.heroPos = +e.target.value; const h = $('#aedhero'); if (h) h.style.backgroundPosition = '50% ' + g.heroPos + '%'; });
   on('aedtag', 'oninput', e => { g.tagline = e.target.value; });
+  on('aedbio', 'oninput', e => { d.bio = e.target.value; }); on('aedloc', 'oninput', e => { d.location = e.target.value; }); on('aedweb', 'oninput', e => { d.website = e.target.value; }); on('aedig', 'oninput', e => { d.instagram = e.target.value; }); on('aedtt', 'oninput', e => { d.tiktok = e.target.value; });
+  on('aedavc', 'onclick', () => pickFile(f => aedPic('avatar', f))); on('aedavx', 'onclick', () => aedPicDel('avatar'));
   on('aedacc', 'oninput', e => { g.accent = e.target.value; const p = e.target.parentNode; p.style.background = g.accent; V.querySelectorAll('.aed-acc .on').forEach(x => x.classList.remove('on')); p.classList.add('on'); });
   on('aedfeat', 'onchange', e => { g.featured = e.target.value; });
   on('aedc1', 'oninput', e => { g.cdbg.color = e.target.value; aedCdPaint(); }); on('aedc2', 'oninput', e => { g.cdbg.color2 = e.target.value; aedCdPaint(); });
@@ -3738,18 +3781,20 @@ async function picBlob(file, max) { const bm = await createImageBitmap(file), k 
   const make = (t, q) => new Promise(r => cv.toBlob(r, t, q)); let q = .86, b = null;
   for (let i = 0; i < 6; i++) { b = await make('image/webp', q); if (!b || b.type !== 'image/webp') b = await make('image/jpeg', q); if (b && b.size < 2.9e6) break; q -= .12; } return b; }
 async function aedPic(kind, f) { const S = st.aedS, key = kind === 'herom' ? 'heroPhone' : kind;
-  let b = null; if (kind === 'hero' || kind === 'herom') { const cv = await picCrop(f, kind === 'hero' ? { w: 2400, h: 900, title: 'Size your hero picture (wide screens)' } : { w: 1080, h: 1350, title: 'Size your hero picture for phones' }); if (!cv) return;
+  let b = null; if (kind === 'hero' || kind === 'herom' || kind === 'avatar') { const cv = await picCrop(f, kind === 'hero' ? { w: 2400, h: 900, title: 'Size your hero picture (wide screens)' } : kind === 'avatar' ? { w: 600, h: 600, round: true, title: 'Size your Artist profile picture' } : { w: 1080, h: 1350, title: 'Size your hero picture for phones' }); if (!cv) return;
     for (const q of [.86, .74, .6, .48]) { b = await new Promise(r => cv.toBlob(r, 'image/webp', q)); if (!b || b.type !== 'image/webp') b = await new Promise(r => cv.toBlob(r, 'image/jpeg', q)); if (b && b.size < 2.9e6) break; } }
-  toast(kind === 'cdbg' ? 'Saving the background…' : 'Saving your hero picture…');
+  toast(kind === 'cdbg' ? 'Saving the background…' : kind === 'avatar' ? 'Saving your picture…' : 'Saving your hero picture…');
   try { if (!b) b = await picBlob(f, kind === 'hero' ? 2400 : 2000); const u = auth.currentUser; if (!b) throw new Error('That picture could not be read');
     const r = await fetch('/v1/me/artist/' + kind, { method: 'PUT', headers: { Authorization: 'Bearer ' + await u.getIdToken(), 'Content-Type': b.type }, body: b }), j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Error ' + r.status); S[key] = j.url || null; S.me[key] = j.url || null; apMeSet(S.me); toast(kind === 'cdbg' ? 'Background picture saved' : 'Hero picture saved'); }
+    if (!r.ok) throw new Error(j.error || 'Error ' + r.status); S[key] = j.url || null; S.me[key] = j.url || null; apMeSet(S.me); toast(kind === 'cdbg' ? 'Background picture saved' : kind === 'avatar' ? 'Artist picture saved' : 'Hero picture saved'); }
   catch (e) { report('artist-' + kind, e); toast('Couldn’t save the picture: ' + (e.message || e)); }
   if (st.aed && st.aedS === S) aedRe(); }
 async function aedPicDel(kind) { const S = st.aedS, key = kind === 'herom' ? 'heroPhone' : kind; try { await apiM('DELETE', '/v1/me/artist/' + kind); S[key] = null; S.me[key] = null; apMeSet(S.me); toast('Picture removed'); } catch (e) { toast(e.message); } if (st.aed && st.aedS === S) aedRe(); }
 async function aedSave() { const S = st.aedS, d = S.d, b = $('#aedsave'), m = $('#aedmsg'), name = d.artist.trim().replace(/\\s+/g, ' '); b.disabled = true; m.className = 'msg'; m.textContent = 'Saving…'; let nameErr = null;
   if (name !== (S.me.artist || '')) { try { apMeSet(S.me = Object.assign(S.me, await apiM('PUT', '/v1/me/artist', { artist: name }))); } catch (e) { nameErr = e; } } /* the name first: a refused name (once a year) still saves the rest */
-  try { const j = await apiM('PUT', '/v1/me/artist', { artist_on: !!d.artist_on, page: d.page }); S.me = Object.assign(S.me, j); apMeSet(S.me); d.artist = nameErr ? d.artist : (j.artist || ''); d.artist_on = !!j.artist_on; if (j.page) { d.page = Object.assign(d.page, j.page); } st.aedNeed = false;
+  try { const body = { artist_on: !!d.artist_on, page: d.page }, was = { bio: S.me.bio || '', location: S.me.location || '', website: S.me.website || '', instagram: S.me.instagram ? '@' + S.me.instagram : '', tiktok: S.me.tiktok ? '@' + S.me.tiktok : '' };
+    Object.keys(was).forEach(k => { const v = String(d[k] || '').trim(); if (v !== was[k]) body[k] = v; }); /* only what changed is sent */
+    const j = await apiM('PUT', '/v1/me/artist', body); S.me = Object.assign(S.me, j); apMeSet(S.me); d.artist = nameErr ? d.artist : (j.artist || ''); d.artist_on = !!j.artist_on; if (j.page) { d.page = Object.assign(d.page, j.page); } st.aedNeed = false;
     S.msg = nameErr ? { c: 'bad', t: nameErr.message + ' Everything else was saved.' } : { c: 'ok', t: 'Saved' }; }
   catch (e) { S.msg = { c: 'bad', t: (nameErr ? nameErr.message + ' ' : '') + e.message }; }
   if (st.aed && st.aedS === S) aedRe(); }
