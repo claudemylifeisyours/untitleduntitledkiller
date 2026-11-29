@@ -12,6 +12,12 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.130 · 2026-11-29
+
+- Songs that are only on your computer now say where they are ("Only on <computer>. Not in your cloud.") when that computer is off. While it's on, they stream as before.
+- When your cloud is full, Download shows "Get cloud storage" instead of asking your computer to upload. Saving for offline is for songs in your cloud.
+- Your cloud's free week no longer runs out: songs upload until 5 GB, and names, covers and tracklists always sync.
+
 ## 2.0.129 · 2026-11-29
 
 - Content Drawer: every project gets a Master folder, and right-click › Create version… adds more (like Deluxe).
