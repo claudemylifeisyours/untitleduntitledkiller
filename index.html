@@ -1521,11 +1521,7 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
    the canvas's bottom with a folder tree, an asset grid and a details footer. Docked (Dock in Layout), the print sheet's scroll area ends above it. */
 .ps-drawer { position: absolute; z-index: 7; left: 12px; bottom: 12px; color: var(--pt, var(--ink)); font-size: 13px; }
 .ps-drawer .cdr-box { display: none; }
-.cdr-launch { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px; background: var(--p2, var(--panel)); border: 1px solid var(--p0, var(--line)); box-shadow: 0 10px 26px -14px rgba(0,0,0,.55); color: var(--pt, var(--ink)); font-size: 13px; white-space: nowrap; }
-.cdr-launch b { font-weight: 700; } .cdr-launch:hover { background: var(--p3); }
-.cdr-launch kbd { font: 11px/1 var(--f); padding: 3px 5px; border-radius: 5px; background: var(--p3); color: var(--pt2); border: 1px solid var(--p0); }
 .ps-drawer.open { left: 8px; right: 8px; bottom: 8px; }
-.ps-drawer.open .cdr-launch { display: none; }
 .ps-drawer.open .cdr-box { display: grid; grid-template-rows: 40px minmax(0, 1fr); height: var(--cdr-h, 300px); position: relative; border-radius: 12px; background: var(--p2); border: 1px solid var(--p0); box-shadow: 0 -12px 40px -18px rgba(0,0,0,.6), 0 2px 8px rgba(0,0,0,.18); overflow: hidden; outline: none; }
 .cdr-grip { position: absolute; left: 0; right: 0; top: 0; height: 6px; cursor: ns-resize; z-index: 3; }
 .cdr-grip::after { content: ''; position: absolute; left: 50%; top: 2px; width: 40px; height: 3px; margin-left: -20px; border-radius: 3px; background: var(--pt3); opacity: 0; }
@@ -1539,7 +1535,6 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-crumb { flex: 0 1 auto; min-width: 34px; max-width: 240px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border-radius: 6px; color: var(--pt2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
 .cdr-crumb.on { flex: none; color: var(--pt); font-weight: 700; } .cdr-crumb:hover { background: var(--p4); color: var(--pt); }
 .cdr-sep { flex: none; display: grid; color: var(--pt3); }
-.cdr-dock.on { background: var(--p5); }
 .cdr-body { position: relative; display: grid; grid-template-columns: min(var(--cdr-tw, 240px), 60%) minmax(0, 1fr); min-height: 0; }
 .cdr-split { position: absolute; top: 0; bottom: 0; left: 240px; width: 9px; margin-left: -5px; z-index: 4; cursor: col-resize; touch-action: none; } .cdr-split::after { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--accent, #78bcff); opacity: 0; transition: opacity .12s; } .cdr-split::before { content: ''; position: absolute; left: 3px; top: 50%; width: 3px; height: 34px; margin-top: -17px; border-radius: 3px; background: var(--pt3, #8a95a6); opacity: .55; } .cdr-split:hover::before, .cdr-split.on::before { opacity: .95; } .cdr-split:hover::after, .cdr-split:focus-visible::after, .cdr-split.on::after { opacity: .85; } .cdr-split:focus-visible { outline: none; }
 .cdr-tree { overflow: auto; padding: 6px 4px; border-right: 1px solid var(--p0); background: color-mix(in srgb, var(--p1) 35%, var(--p2)); scrollbar-width: thin; }
@@ -1599,7 +1594,6 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 body.cdr-dragging, body.cdr-dragging * { cursor: grabbing !important; }
 .cdr-tip { position: fixed; z-index: 310; max-width: 300px; display: grid; gap: 2px; padding: 8px 10px; border-radius: 9px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 14px 34px -12px rgba(0,0,0,.6); font: 12.5px/1.4 var(--f); pointer-events: none; }
 .cdr-tip span { color: var(--ink2); } .cdr-tip em { margin-right: 4px; font-style: normal; font-weight: 700; color: var(--ink); }
-.ps-canvas.cdr-on > .ps-faces { bottom: calc(var(--cdr-h) + 20px); }
 /* owner: the Content Drawer's button sat on top of the view tabs, then cut them off: it is in the status bar now, and the tabs have the whole
    canvas width. When they don't fit in one row even with tighter buttons, they wrap to a second row (psfFit), centred. */
 .ps-faces.psf-wrap { flex-wrap: wrap; justify-content: center; row-gap: 2px; overflow: visible; left: 12px; right: 12px; transform: none; width: fit-content; margin-inline: auto; } /* the whole width to wrap in, still centred */
@@ -1608,15 +1602,15 @@ body.cdr-dragging, body.cdr-dragging * { cursor: grabbing !important; }
    were unreadable over a red cover), so the panel colour sits on the Creator's solid ground (--sxsolid) */
 .ps-faces, .ps-drawer.open .cdr-box, .cdr-pop, .ps-xl .psxl:not(.on) { background: linear-gradient(var(--p2, var(--panel)), var(--p2, var(--panel))), var(--sxsolid); }
 .ps-faces.psf-wrap .psf-div { height: 30px; }
-.pss-b.pss-cdr { display: inline-flex; align-items: center; gap: 7px; flex: none; } .pss-cdr .ic { flex: none; }
+/* the parts bar (3D case only): compact pills, foldable to a slim tab with the current part's name */
+.ps-faces { gap: 2px; padding: 3px; border-radius: 10px; } .ps-faces button { height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; } .ps-faces.psf-tight button { padding: 0 7px; }
+.ps-faces .psf-g { gap: 1px; } .ps-faces .psf-div { height: 16px; margin: 0 3px; }
+.ps-faces .psf-fold { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; } .ps-faces .psf-fold .ic { transition: transform .15s; } .ps-faces .psf-fold.is .ic { transform: rotate(180deg); }
+.ps-faces.psf-folded { padding: 2px; } .ps-faces.psf-folded .psf-fold { color: var(--pt, var(--ink)); }
+.pss-b.pss-qd { display: inline-flex; align-items: center; gap: 7px; flex: none; } .pss-qd .ic { flex: none; }
 .ps-status { container: pss / inline-size; }
-@container pss (max-width: 1000px) { .pss-cdr kbd { display: none; } } /* a narrower bar: the button keeps its name; Ctrl+Space is in its tooltip */
-.pss-cdr kbd { font: 600 11px/1 var(--f); padding: 3px 5px; border-radius: 5px; background: var(--p3); color: var(--pt2); border: 1px solid var(--p0); }
-.pss-cdr.on { color: var(--pt); background: var(--p3); }
+.pss-qd.on { color: var(--pt); background: var(--p3); }
 .ps-status .pss-info { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-body:has(#psdrawerp.psu-hosted) .pss-cdr, body:has(#psdrawerp.psu-hosted) .pss-cdr + .pso-sep { display: none; } /* the drawer is a panel in the dock: no button */
-.ps-canvas.cdr-docked > .ps-scroll { bottom: calc(var(--cdr-h) + 16px); }
-.ps-canvas.cdr-docked:has(> .ps-scroll) > .ps-faces { bottom: calc(var(--cdr-h) + 28px + var(--ps-sb)); }
 /* the drawer fits its own width (the canvas narrows with the window and the side panels) */
 .ps-drawer.open .cdr-box { container: cdr / inline-size; }
 @container cdr (max-width: 860px) { .cdr-body { grid-template-columns: min(var(--cdr-tw, 200px), 60%) minmax(0, 1fr); } .cdr-title { display: none; } .cdr-size input { width: 64px; } }
@@ -1627,6 +1621,21 @@ body:has(#psdrawerp.psu-hosted) .pss-cdr, body:has(#psdrawerp.psu-hosted) .pss-c
 .dwhost .ps-drawer { position: static; display: block; height: 100%; font-size: 14px; }
 .dwhost .ps-drawer.open .cdr-box { height: 100%; grid-template-rows: 48px minmax(0, 1fr); border-radius: 16px; background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid); border: 1px solid var(--line); box-shadow: 0 10px 30px -14px var(--shadow); }
 .dwhost .cdr-head { background: linear-gradient(var(--panel2), var(--panel2)), var(--sxsolid); }
+/* the Quick Drawer: the editors' small picture picker. A solid window in every style (the panel colour sits on --sxsolid, so Crystal and Aero's glass is not see-through), light and dark. */
+#qdrawer { position: fixed; z-index: 60; width: 280px; height: 280px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; color: var(--ink); font: 13px/1.3 var(--f); background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid); border: 1px solid var(--line); box-shadow: 0 14px 36px -12px var(--shadow, rgba(0,0,0,.6)), 0 2px 8px rgba(0,0,0,.2); --cdr-tile: 62px; }
+#qdrawer .qd-h { display: flex; align-items: center; gap: 6px; height: 30px; margin: -2px -2px 0; padding: 0 2px 0 4px; cursor: move; user-select: none; touch-action: none; }
+#qdrawer .qd-h b { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; white-space: nowrap; }
+#qdrawer .qd-b { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 600 12.5px var(--f); cursor: pointer; white-space: nowrap; }
+#qdrawer .qd-b:hover, #qdrawer .qd-x:hover { background: var(--panel3); }
+#qdrawer .qd-x { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--ink); cursor: pointer; }
+#qdrawer .qd-q { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--field, var(--bg)); color: var(--ink2); }
+#qdrawer .qd-q:focus-within { border-color: var(--ink2); } #qdrawer .qd-q input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: 14px var(--f); outline: none; }
+#qdrawer .qd-p { flex: none; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); font-size: 12px; }
+#qdrawer .qd-grid { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; scrollbar-width: thin; }
+#qdrawer .qd-a { padding: 4px; gap: 3px; cursor: grab; } #qdrawer .qd-a .cdr-th { height: var(--cdr-tile); }
+#qdrawer .qd-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--ink); }
+#qdrawer .qd-empty { grid-column: 1 / -1; margin: 10px 4px; color: var(--ink2); font-size: 13px; }
+#qdrawer .qd-a:hover { background: var(--panel3); } #qdrawer .qd-a:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .dwhost .cdr-head .pso-btn, .dwhost .cdr-bar .pso-btn { height: 32px; font-size: 13.5px; }
 .dwhost .cdr-nav { width: 32px; height: 32px; }
 .dwhost .cdr-title { font-size: 15px; } .dwhost .cdr-crumb { height: 30px; font-size: 14px; }
@@ -1634,7 +1643,6 @@ body:has(#psdrawerp.psu-hosted) .pss-cdr, body:has(#psdrawerp.psu-hosted) .pss-c
 .dwhost .cdr-q { height: 32px; } .dwhost .cdr-q input { font-size: 14px; }
 .dwhost .cdr-n { font-size: 14px; } .dwhost .cdr-ty { font-size: 12.5px; }
 .dwhost .cdr-foot { height: 52px; font-size: 13.5px; } .dwhost .cdr-hint { font-size: 13px; }
-.dwhost #cdrpartf, .dwhost .cdr-dock { display: none; }
 .dw-pl { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--panel3); }
 .dw-pb { color: var(--ink2); } .dw-pb.on { background: var(--ink); color: var(--onink); } .dw-pb:hover:not(.on) { background: var(--panel2); }
 .cdr-au .cdr-aui { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.72); color: #fff; }
@@ -1669,6 +1677,13 @@ body.dw-bottom { --mf-bot: calc(var(--dw-h, 320px) + 24px) !important; } /* the 
 body.dw-nobar:not(.dw-bottom) #main { padding-bottom: 40px; }
 body.dw-islgap #main { padding-top: 84px !important; } /* the island sits in its own band at the top right until it is moved */
 .dwhost.dwside .cdr-head [data-act="cdr-import"] { display: none; } /* Add › Import is in the menu: the path gets the room */
+/* the sidebar column is narrow: the buttons share the first line and the path gets a line of its own (middle steps fold to the ellipsis, the current folder keeps its full name) */
+.dwhost.dwside .ps-drawer.open .cdr-box, .ps.psui .dwhost.dwside .ps-drawer.open .cdr-box { grid-template-rows: auto minmax(0, 1fr); }
+.dwhost.dwside .cdr-head { flex-wrap: wrap; row-gap: 2px; padding: 6px 8px; height: auto; }
+.dwhost.dwside .cdr-title { display: none; } .dwhost.dwside .cdr-head .grow, .dwhost.dwside .cdr-head .pso-sep { display: none; }
+.dwhost.dwside .cdr-crumbs { order: 9; flex: 1 0 100%; min-width: 0; }
+.dwhost.dwside .cdr-crumb { min-width: 0; max-width: 120px; } .dwhost.dwside .cdr-crumbs > .cdr-crumb:first-child { max-width: none; flex: none; } .dwhost.dwside .cdr-crumb.on { flex: 1 0 auto; max-width: 100%; }
+.dwhost.dwside .dw-pl { margin-left: auto; } .dwhost.dwside .cdr-here { margin-left: 0; }
 .dw-hero[aria-pressed="true"] { background: var(--panel3); }
 /* the island: small (cover, song, prev, play, next, a thin progress bar) and open (the Now Playing card) */
 #dwisl { position: fixed; z-index: 45; width: 340px; max-width: calc(100vw - 16px); color: var(--ink); font: 14px/1.3 var(--f); background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 44px -14px var(--shadow), inset 0 1px 0 var(--hi, transparent); user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
@@ -1702,7 +1717,6 @@ body.dw-moving, body.dw-moving * { cursor: grabbing !important; }
 .dwi-row { display: flex; align-items: center; gap: 2px; }
 .dwi-dev { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--panel3); color: var(--ink); font-size: 13px; font-weight: 600; min-width: 0; } .dwi-dev span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dwi-dev:hover, .dwi-dev.lit { background: var(--ink); color: var(--onink); }
-@media (max-width: 980px) { .cdr-launch kbd { display: none; } }
 canvas.cd2dx { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; } /* selection handles over the whole canvas area */
 body.cd-panning, body.cd-panning .ps-canvas, body.cd-panning .ps-canvas canvas { cursor: grabbing !important; }
 /* bh-blank-panels: a CD panel's Insert is the parent row; its layers sit indented under it (a group's members one step further) */
@@ -3649,9 +3663,6 @@ html[data-form="phone"] #bar.pb :is(.pbw-c, .pbw-on, .pbw-head, .pbw-tip, .pbw-t
 .psu-col[data-side="R"] > .psu-vsplit { left: -4px; } .psu-col[data-side="L"] > .psu-vsplit { right: -4px; }
 .psu-vsplit:hover, .psu-vsplit.on { background: color-mix(in srgb, var(--acc, #78bcff) 55%, transparent); }
 /* the Content Drawer (bh-drawer) as a panel: always open, filling the panel; its launcher, grip, Dock in Layout and close give way to the panel's */
-.psu-body > #psdrawerp.psu-hosted { position: static; left: auto; right: auto; bottom: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.psu-body > #psdrawerp.psu-hosted .cdr-launch, #psdrawerp.psu-hosted .cdr-grip, #psdrawerp.psu-hosted .cdr-dock, #psdrawerp.psu-hosted .cdr-head > [data-act="cdr-toggle"], #psdrawerp.psu-hosted .cdr-title { display: none; }
-.psu-body > #psdrawerp.psu-hosted .cdr-box { display: grid; grid-template-rows: 40px minmax(0, 1fr); flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
 /* icon strips (a collapsed column) and their fly-out */
 .psu-col.ic { align-items: stretch; }
 .psu-icg { display: flex; flex-direction: column; gap: 2px; padding: 4px 3px; border-bottom: 1px solid var(--p0); }
@@ -3999,9 +4010,7 @@ body:has(#ps.psui) :is(#ctx, #ctxsub) .ctx-i.has-sub.open { box-shadow: inset 3p
 .ps.psui .ps-canvas.psu-rul > .ps-scroll { padding-left: 58px; padding-top: 58px; }
 /* the Content Drawer: 14px tree and names, 32px rows, readable tags and path bar */
 .ps.psui .ps-drawer { font-size: var(--rd-b); }
-.ps.psui .cdr-launch { height: 38px; font-size: var(--rd-b); } .ps.psui .cdr-launch kbd { font: 600 var(--rd-s)/1 var(--f); padding: 4px 6px; color: var(--pt2); }
-@media (max-width: 1400px) { .ps.psui .cdr-launch kbd { display: none; } } /* a smaller window: the launcher keeps its name; Ctrl+Space is in its tooltip */
-.ps.psui .ps-drawer.open .cdr-box, .ps.psui #psdrawerp.psu-hosted .cdr-box { grid-template-rows: 46px minmax(0, 1fr); }
+.ps.psui .ps-drawer.open .cdr-box { grid-template-rows: 46px minmax(0, 1fr); }
 .ps.psui .cdr-head { gap: 8px; }
 .ps.psui .cdr-title { font-size: var(--rd-m); }
 .ps.psui :is(.cdr-head, .cdr-bar) .pso-btn { height: 30px; font-size: var(--rd-b); }
@@ -5861,13 +5870,13 @@ addEventListener('resize', () => { clearTimeout(sideFit.t); sideFit.t = setTimeo
 /* the sidebar menu (owner): right-click it to tick which items show. The CD Creator is off until ticked; Settings always shows. Settings › Reset menu puts it back */
 const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'Social'], ['store', 'Music Store'], ['cd', 'Creator'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
 const NAV_FIXED = new Set(['library', 'settings']); /* always in the menu */
-const navShown = v => NAV_FIXED.has(v) || (S.navVis && v in S.navVis ? !!S.navVis[v] : v !== 'cd');
+const navShown = v => NAV_FIXED.has(v) || (v === 'cd' && typeof cdActive === 'function' && cdActive()) || (S.navVis && v in S.navVis ? !!S.navVis[v] : true); /* the Creator is in the menu by default, and always while it is open */
 const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', cd: 'disc', settings: 'gear', 'plugin:soundboard': 'vol' };
 /* bh-libfilters: the menu's pages as tick boxes, for the setup's Your menu step and Settings › Sidebar. Unticked pages leave the sidebar
    but still open from links and buttons elsewhere. Kept in S.navVis, like the menu's right-click list. */
 const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in the menu">${NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => { const fx = NAV_FIXED.has(v), on = navShown(v);
   return `<button class="navpk-i" role="checkbox" aria-checked="${on}" data-act="nav-vis" data-k="${v}" ${fx ? 'disabled title="Always in the menu"' : `title="${on ? 'Hide' : 'Show'} ${esc(l)} in the menu"`}><i class="navpk-box" aria-hidden="true">${on ? ico('check', 13) : ''}</i>${ico(NAV_ICO[v] || 'list', 17)}<span><b>${esc(l)}</b>${fx ? '<small>Always on</small>' : ''}</span></button>`; }).join('')}</div>`;
-const navLit = (v) => (S.view === v && !(v === 'library' && SIDE_TABS.has(S.libTab))) || (v === 'library' && S.view === 'cd' && !navShown('cd')) || (v === 'library' && S.view === 'collection'); /* a project page is inside the Library, so Library stays lit (owner) */
+const navLit = (v) => (v === 'cd' ? cdActive() : (S.view === v && !(v === 'library' && SIDE_TABS.has(S.libTab)) && !(v === 'library' && cdActive()))) || (v === 'library' && S.view === 'collection' && !cdActive()); /* a project page is inside the Library, so Library stays lit (owner) */
 function navMenu(x, y, extra) { const items = NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => ({ label: l, act: 'nav-vis', k: v, icon: navShown(v) ? 'check' : null, disabled: NAV_FIXED.has(v) }));
   ctxMenu(x, y, [...(extra || []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis ? [{ sep: 1 }, { label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : [])]); }
 /* Ctrl + wheel anywhere cycles the sidebar pages (bh-wheelnav). Bubble phase on window: anything that uses Ctrl + wheel itself (canvas zoom, 3D, drawer tile size...) calls preventDefault first and this stands down. One notch = one page: deltaY is gathered and a short cooldown follows. */
@@ -8430,8 +8439,7 @@ function cdGridHTML(c) {
     <div class="ps-tools" id="pstools"></div>
     <div class="ps-docs ${cdTabs(c).length > 2 ? 'many' : ''}" role="tablist">${(() => { const T = cdTabs(c), cur = cdTabCur(c); return T.map(k => { const o = tabOf(k), x = col(o.id), f = tabFmt(o); return `<button class="psd ${k === cur ? 'on' : ''}" role="tab" aria-selected="${k === cur}" data-act="cd-tab" data-id="${esc(k)}" title="${esc(x.name)} (${f})">${ico(o.a ? 'image' : 'disc', 13)}<span>${esc(x.name)}</span><small class="cd-tabk">(${f})</small>${T.length > 1 ? `<i class="psd-close" data-act="cd-tabx" data-id="${esc(k)}" role="button" aria-label="Close ${esc(x.name)} (${f})" title="Close ${esc(x.name)} (${f})${k === cur ? ` (${MOD}W)` : ''}">${ico('x', 11)}</i>` : ''}</button>`; }).join(''); })()}${cdTabMenu(c).length ? `<button class="psd-add" data-act="cd-tabadd" title="Open a document, or make a new vinyl or cover art" aria-label="Open a document, or make a new vinyl or cover art" aria-haspopup="menu">${ico('plus', 13)}</button>` : ''}
       <span class="grow"></span><div class="psd-view" ${art ? 'hidden' : ''}>${seg('cdv', c3Off() ? [['2d', '<span class="lf">Print sheet</span><span class="lsh">Sheet</span>']] : [['3d', '<span class="lf">3D case</span><span class="lsh">3D</span>'], ['2d', '<span class="lf">Print sheet</span><span class="lsh">Sheet</span>']], three ? '3d' : '2d', 'cd-view')}</div></div>
-    <div class="ps-canvas" id="cdview">${three ? '<div class="vw-bgl" id="psbg" aria-hidden="true"></div>' : ''}<div class="ps-faces" id="psfaces" role="toolbar" aria-label="Case parts"></div>${three ? '' : '<div class="ps-scroll" id="psscroll"><canvas id="cd2d"></canvas></div>'}
-      <section class="ps-drawer" id="psdrawerp" aria-label="Content Drawer"></section></div>
+    <div class="ps-canvas" id="cdview">${three ? '<div class="vw-bgl" id="psbg" aria-hidden="true"></div>' : ''}<div class="ps-faces" id="psfaces" role="toolbar" aria-label="Case parts"></div>${three ? '' : '<div class="ps-scroll" id="psscroll"><canvas id="cd2d"></canvas></div>'}</div>
     <div class="ps-status" id="psstatus"></div>
     <aside class="ps-dock">
       <section class="ps-panel props"><header class="ps-ph"><b>Properties</b></header><div class="ps-pb" id="cdpanel"></div></section>
@@ -8692,7 +8700,7 @@ function drwAssets(c, count) {
   [(S.cd.designs || {})[c.id], ...((S.cd.alts || {})[c.id] || [])].forEach(d => sheets(d).forEach(sd => ((sd && sd.layers) || []).forEach(l => { if (l && l.type === 'img' && l.src) add(l.src, l.name || 'Image', 'design'); })));
   return out;
 }
-function drwLoad(src) { if (DRW.tried.has(src)) return; DRW.tried.add(src); DB.get(src).then(b => { if (!b || srcs[src]) return; srcs[src] = URL.createObjectURL(b); clearTimeout(drwLoad.t); drwLoad.t = setTimeout(renderPsDrawer, 80); }).catch(() => { }); }
+function drwLoad(src) { if (DRW.tried.has(src)) return; DRW.tried.add(src); DB.get(src).then(b => { if (!b || srcs[src]) return; srcs[src] = URL.createObjectURL(b); clearTimeout(drwLoad.t); drwLoad.t = setTimeout(() => { renderPsDrawer(); if (typeof qdPaint === 'function') qdPaint(); }, 80); }).catch(() => { }); }
 const drwLoc = (cid, fid) => cid ? (fid ? cid + '/' + fid : cid) : '';
 function drwParse(loc) { loc = String(loc || ''); if (loc.startsWith('T:')) { const K = drwKinds().find(k => 'T:' + k[0] === loc); return { c: null, fid: null, kind: K ? K[0] : null }; } const [cid, fid] = loc.split('/'), c = cid ? col(cid) : null; return { c: c && cdOk(c) ? c : null, fid: fid || null }; }
 /* bh-cover-stickers: the drawer's top level is the Creator's folder types, in this order (owner): Projects, Albums, Album Covers, CDs, Vinyls.
@@ -8959,7 +8967,7 @@ function drwView() {
   const filed = drwAssets(P.c).filter(a => drwIn(P.c, a) === (P.fid || null)), more = DRW_SYS[P.fid] ? drwTypeAssets(P.c, P.fid).filter(a => !filed.some(b => b.src === a.src)) : [], virt = drwVAssets(P.c, P.fid).filter(a => ![...filed, ...more].some(b => b.src === a.src));
   return { projects: [], folders: drwKids(P.c, P.fid), assets: [...virt, ...filed, ...more] };
 }
-const drwOpenNow = () => DRW.open == null ? !!S.cd.drawerDock && S.cd.drawer !== false : DRW.open;
+const drwOpenNow = () => !!DRW.open; /* the one app-wide drawer (#dwhost): open while DW.open */
 const drwGlyph = (a, sz) => a.type === 'daw' ? dawTile(a.L.daw, a.L.exe) : a.type === 'link' ? ((l, v) => `<span class="cdr-svc" style="--b:${v[1]}">${esc(v[2])}</span>`)(0, DRW_SVC[((drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src) || {}).svc] || DRW_SVC.other) : a.type === 'ver' ? ico('music', sz) : a.type === 'file' ? ico('folder', sz) : /^(cdd|vnd)$/.test(a.type) && !drwThumb(a) ? ico('disc', sz) : '';
 const drwThumb = a => /^(daw|link|ver|file)$/.test(a.type) ? '' : /^(cdd|vnd)$/.test(a.type) ? drwDesThumb(a) : a.type === 'audio' ? artOf(a.c) || '' : (a.type === 'cover' && srcs['thumb:' + a.src.slice(4)]) || srcs[a.src];
 const drwPartsTxt = a => (a.it.parts || []).map(p => DRW_PART[p][2]).join(', ');
@@ -8970,7 +8978,7 @@ function drwShell() {
       <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button><button class="pso-btn" data-act="cdr-more" id="cdrmore" aria-haspopup="menu" title="Storage tools" aria-label="Storage tools" hidden>${ico('dots', 13)}</button>
       <span class="pso-sep"></span><button class="cdr-nav" data-act="cdr-back" id="cdrback" aria-label="Back" title="Back (Alt+Left)">${ico('chevL', 14)}</button><button class="cdr-nav" data-act="cdr-fwd" id="cdrfwd" aria-label="Forward" title="Forward (Alt+Right)">${ico('chevR', 14)}</button>
       <nav class="cdr-crumbs" id="cdrcrumbs" aria-label="Folder path"></nav>
-      <button class="pso-btn cdr-dock" data-act="cdr-dock" id="cdrdock"></button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close (Ctrl+Space)">${ico('x', 14)}</button></header>
+      <button class="pso-btn cdr-here" data-act="cdr-here" id="cdrhere" hidden title="Go to what you are working on: the project's current version, the song, or the CD, vinyl or cover art you are editing">${ico('target', 13)}Go to current</button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close (Ctrl+Space)">${ico('x', 14)}</button></header>
     <div class="cdr-body"><nav class="cdr-tree" id="cdrtree" role="tree" aria-label="Folders"></nav><div class="cdr-split" id="cdrsplit" role="separator" aria-orientation="vertical" aria-label="Folder tree width" tabindex="0" title="Drag to change the width of the folder tree (double-click to reset, or use the arrow keys)"></div>
       <div class="cdr-main"><div class="cdr-bar">
         <button class="pso-btn" data-act="cdr-filters" id="cdrfilt" aria-haspopup="menu">${ico('filter', 13)}<span>Filters</span>${ico('chevD', 12)}</button>
@@ -8983,13 +8991,9 @@ function drwShell() {
   </div>`;
 }
 function drwState() {
-  const root = $('#psdrawerp'); if (!root) return; const open = drwOpenNow(), dock = !!S.cd.drawerDock, cv = root.closest('.ps-canvas');
-  const H = Math.round(Math.max(180, Math.min(S.cd.drawerH || 300, ((cv && cv.clientHeight) || 700) - 64)));
-  root.classList.toggle('open', open); root.classList.toggle('dock', dock);
-  if (cv) { cv.classList.toggle('cdr-on', open); cv.classList.toggle('cdr-docked', open && dock); cv.style.setProperty('--cdr-h', H + 'px'); }
+  const root = $('#psdrawerp'); if (!root) return; root.classList.toggle('open', drwOpenNow());
   root.style.setProperty('--cdr-tile', (S.cd.drawerTile || 84) + 'px'); if (S.cd.drawerTreeW >= 120) root.style.setProperty('--cdr-tw', Math.min(560, Math.round(S.cd.drawerTreeW)) + 'px'); else root.style.removeProperty('--cdr-tw'); drwSplitPos();
-  const l = $('#psstatus .pss-cdr'); if (l) { l.setAttribute('aria-expanded', String(open)); l.classList.toggle('on', open); l.title = (open ? 'Close' : 'Open') + ' the Content Drawer (Ctrl+Space)'; }
-  const d = $('#cdrdock'); if (d && d.dataset.dock !== String(dock)) { d.dataset.dock = String(dock); d.innerHTML = ico('dock', 13) + (dock ? 'Undock' : 'Dock in Layout'); d.classList.toggle('on', dock); d.setAttribute('aria-pressed', String(dock)); d.title = dock ? 'Undock: the drawer closes when you click elsewhere' : 'Dock in Layout: keep the drawer open'; }
+  const h = $('#cdrhere'); if (h) { const on = !!dwHere(); if (h.hidden === on) h.hidden = !on; } /* "Go to current": only with something to go to */
 }
 function renderPsDrawer() {
   const root = $('#psdrawerp'), c = cdCol(); if (!root || !c) return;
@@ -9003,8 +9007,9 @@ function renderPsDrawer() {
 function drwPaint() { drwPaintHead(); drwPaintTree(); drwPaintBar(); drwPaintGrid(); drwPaintFoot(); drwPaintPop(); }
 function drwPaintHead() {
   { const mb = $('#cdrmore'); if (mb) mb.hidden = !drwPaid(); } /* the storage tools are only there for Artist and up: no locked button for anyone else */
-  const el = $('#cdrcrumbs'); if (!el) return; const cr = drwCrumbs(DRW.loc);
-  const html = cr.map((x, i) => `${i ? `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>` : ''}<button class="cdr-crumb ${i === cr.length - 1 ? 'on' : ''}" data-act="cdr-go" data-k="${esc(x.loc)}" data-drop="${esc(x.loc)}" ${i === cr.length - 1 ? 'aria-current="location"' : ''}>${i ? x.ic || '' : ico('folder', 12)}${esc(x.name)}</button>`).join('');
+  const el = $('#cdrcrumbs'); if (!el) return; let cr = drwCrumbs(DRW.loc);
+  if (typeof dwMounted === 'function' && dwMounted() && dwPlace() === 'side' && cr.length > 3) { const mid = cr.slice(1, -2); cr = [cr[0], { loc: mid[mid.length - 1].loc, name: '…', fold: mid.map(x => x.name).join(' › ') }, ...cr.slice(-2)]; } /* the narrow column: the middle steps fold into … (it goes to the last of them), the current folder keeps its full name */
+  const html = cr.map((x, i) => `${i ? `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>` : ''}<button class="cdr-crumb ${i === cr.length - 1 ? 'on' : ''}"${x.fold ? ` title="${esc(x.fold)}"` : ''} data-act="cdr-go" data-k="${esc(x.loc)}" data-drop="${esc(x.loc)}" ${i === cr.length - 1 ? 'aria-current="location"' : ''}>${i ? x.ic || '' : ico('folder', 12)}${esc(x.name)}</button>`).join('');
   if (el._h !== html) { el.innerHTML = html; el._h = html; }
   const b = $('#cdrback'), f = $('#cdrfwd'); if (b) b.disabled = !DRW.back.length; if (f) f.disabled = !DRW.fwd.length;
 }
@@ -9024,7 +9029,7 @@ function drwPaintBar() {
   const q = $('#cdrq'); if (q && document.activeElement !== q && q.value !== DRW.q) q.value = DRW.q;
   const z = $('#cdrsize'); if (z) z.value = S.cd.drawerTile || 84;
   const f = $('#cdrfilt'); if (f) { const n = DRW.filt.length; f.classList.toggle('on', n > 0); f.querySelector('span').textContent = n ? 'Filters (' + n + ')' : 'Filters'; }
-  const p = $('#cdrpartf'), sh = DRW_PART[S.cd.sheet]; if (p) { p.innerHTML = ico('disc', 13) + 'For this part: ' + esc(sh ? sh[2] : SHEETS[S.cd.sheet].short); p.classList.toggle('on', DRW.part); p.setAttribute('aria-pressed', String(DRW.part)); p.title = 'Show only the assets designated to ' + (SHEETS[S.cd.sheet] || {}).name + ', or tagged with its name'; }
+  const p = $('#cdrpartf'), sh = DRW_PART[S.cd.sheet]; if (!cdActive() && DRW.part) DRW.part = false; /* "For this part" belongs to the Creator */ if (p) { p.style.display = cdActive() ? '' : 'none'; p.innerHTML = ico('disc', 13) + 'For this part: ' + esc(sh ? sh[2] : SHEETS[S.cd.sheet].short); p.classList.toggle('on', DRW.part); p.setAttribute('aria-pressed', String(DRW.part)); p.title = 'Show only the assets designated to ' + (SHEETS[S.cd.sheet] || {}).name + ', or tagged with its name'; }
   const ch = $('#cdrchips'); if (ch) { const lab = k => k.startsWith('type:') ? DRW_TYPE[k.slice(5)][1] : k.startsWith('pf:') ? (k === 'pf:all' ? 'Project files' : 'Project files: ' + (DRW_PFS.find(x => 'pf:' + x[0] === k) || [, k.slice(3)])[1]) : 'Tag: ' + k.slice(4);
     const html = DRW.filt.map(k => `<button class="cdr-chip on" data-act="cdr-filt" data-k="${esc(k)}" title="Remove this filter">${esc(lab(k))}${ico('x', 10)}</button>`).join('') + (DRW.filt.length > 1 ? `<button class="cdr-chip clear" data-act="cdr-filt" data-k="">Clear all filters</button>` : '');
     ch.hidden = !DRW.filt.length; if (ch._h !== html) { ch.innerHTML = html; ch._h = html; } }
@@ -9064,7 +9069,7 @@ function drwPaintFoot() {
       + `<div class="cdr-fx"><div class="cdr-fl"><span class="cdr-fh">Tags</span><button class="cdr-mini" data-act="cdr-tags" data-c="${a.c.id}" data-src="${esc(a.src)}">${ico('tag', 11)}Edit tags</button>${tags.map(t => `<span class="cdr-chip">${esc(t)}<button data-act="cdr-untag" data-c="${a.c.id}" data-src="${esc(a.src)}" data-k="${esc(t)}" aria-label="Remove the tag ${esc(t)}" title="Remove the tag">${ico('x', 10)}</button></span>`).join('') || '<small>None</small>'}</div>`
       + `<div class="cdr-fl"><span class="cdr-fh">Parts</span><button class="cdr-mini" data-act="cdr-assign" data-c="${a.c.id}" data-src="${esc(a.src)}" aria-haspopup="menu">${ico('disc', 11)}Assign to part</button>${parts.map(p => `<span class="cdr-chip part">${esc(DRW_PART[p][2])}</span>`).join('') || '<small>None</small>'}</div></div>`
       + (oth ? `<button class="pso-btn primary cdr-place" data-act="cdr-open" data-c="${a.c.id}" data-src="${esc(a.src)}" title="${sv ? 'Save a copy of this file (or double-click the asset)' : 'Open it (or double-click the asset)'}">${ico(sv ? 'down' : a.type === 'vnd' || a.type === 'cdd' ? 'disc' : 'link', 13)}${sv ? 'Save a copy' : a.type === 'link' ? 'Open link' : /^(cdd|vnd)$/.test(a.type) ? 'Open in Creator' : 'Open'}</button>`
-        : `<button class="pso-btn primary cdr-place" data-act="cdr-place" data-c="${a.c.id}" data-src="${esc(a.src)}" ${dwMounted() ? '' : S.cd.lock ? 'disabled' : ''} title="${dwMounted() ? 'Play it, or use it as a cover (or double-click the asset)' : 'Add it as an image layer (or double-click the asset)'}">${ico(a.type === 'audio' ? 'play' : 'plus', 13)}${esc(dwPlaceLabel(a, sh))}</button>`);
+        : `<button class="pso-btn primary cdr-place" data-act="cdr-place" data-c="${a.c.id}" data-src="${esc(a.src)}" ${dwOut() ? '' : S.cd.lock ? 'disabled' : ''} title="${dwOut() ? 'Play it, or use it as a cover (or double-click the asset)' : 'Add it as an image layer (or double-click the asset)'}">${ico(a.type === 'audio' ? 'play' : 'plus', 13)}${esc(dwPlaceLabel(a, sh))}</button>`);
     if (!np && !drwMetaTxt(a.src)) drwMeta(a.src).then(() => { const m = $('#cdrmeta'), b = drwSelAsset(); if (m && b && b.src === a.src) m.textContent = drwMetaTxt(a.src) || 'Size unknown'; });
   } else html = `<span class="cdr-count">${plural(n, 'item')}${T ? ' · 1 selected' : ''}</span><span class="cdr-hint">${dwMounted() ? 'Drag a song onto a tracklist, disc, Undesignated or project, and an image onto a cover. Right-click for more.' : 'Double-click an asset, or drag it onto the canvas or a part, to place it. Right-click for more.'}</span>`;
   if (el._h !== html) { el.innerHTML = html; el._h = html; }
@@ -9095,17 +9100,14 @@ function drwTagSet(c, src, fn) { if (!c) return; const it = drwItem(c, src); it.
 function drwSelect(T) {
   DRW.sel = T; drwMarkSel(); drwPaintFoot();
 }
-function drwSetOpen(on, anim) {
-  DRW.open = on; if (S.cd.drawerDock) { S.cd.drawer = on; save(); } drwTipHide(); renderPsDrawer(); const box = $('#psdrawer');
-  if (on && box) { if (anim && !motionOff()) box.animate([{ transform: 'translateY(28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }); if (!box.contains(document.activeElement)) box.focus({ preventScroll: true }); }
-  if (!on) { const l = $('#psstatus .pss-cdr'); if (l && $('#psdrawerp').contains(document.activeElement)) l.focus({ preventScroll: true }); }
-}
-const drwToggle = () => { if (S.cd.lock) return; drwSetOpen(!drwOpenNow(), true); };
-function drwGo(loc, hist = true) {
+function drwSetOpen(on) { dwOpen(on); }
+const drwToggle = () => dwToggle();
+function drwGo(loc, hist = true, quiet = false) {
   if (loc === DRW.loc) return; if (hist) { DRW.back.push(DRW.loc); DRW.back = DRW.back.slice(-50); DRW.fwd = []; } DRW.loc = loc; DRW.sel = null;
   const P = drwParse(loc); if (P.kind) DRW.exp.add('T:' + P.kind); if (P.c && P.fid && DRW_SYS[P.fid]) { drwTypeFolder(DRW_SYS[P.fid][0], P.c, true); DRW.exp.add('T:' + DRW_SYS[P.fid][0]); } else if (P.c) DRW.exp.add('T:projects');
   if (P.c) { DRW.exp.add(P.c.id); let f = drwFolder(P.c, P.fid), n = 0; while (f && f.p && n++ < 70) { DRW.exp.add(drwLoc(P.c.id, f.p)); f = drwFolder(P.c, f.p); } }
-  drwPaint(); const g = $('#cdrgrid'); if (g) g.scrollTop = 0;
+  if (P.c && P.fid && P.fid[0] === '~') DW.ver[P.c.id] = P.fid.split('.')[0]; /* the version you are in: "current" for the next opening */
+  if (quiet) return; drwPaint(); const g = $('#cdrgrid'); if (g) g.scrollTop = 0;
 }
 function drwNewFolder(loc) {
   if (!drwPaid()) return drwNeed('Making your own folders');
@@ -9174,7 +9176,7 @@ function drwMove(T, loc, xy) {
     f.p = D2.fid || null; f.name = drwUniq(c, f.p, f.name, f.id); drwChanged(c); return toast('Moved ' + f.name + ' to ' + name); }
 }
 function drwPlace(a, sheet = S.cd.sheet, x = null, y = null) {
-  if (a && (a.type === 'audio' || dwMounted())) return dwUse(a); /* bh-drawer-everywhere: outside the Creator an asset is played or used as a cover */
+  if (a && (a.type === 'audio' || dwOut())) return dwUse(a); /* bh-drawer-everywhere: outside the Creator an asset is played or used as a cover */
   if (!a || !srcs[a.src]) return; if (S.cd.lock) return toast('The CD design is locked'); const sh = SHEETS[sheet];
   if (!sh || !sheetKeys().includes(sheet)) return toast((DRW_PART[sheet] || [, 'That part'])[1] + ' is not part of this ' + (artOn(cdCol()) ? 'cover art' : vinOn(cdCol()) ? 'vinyl' : 'CD') + ' design');
   if (sheet !== S.cd.sheet) { if (S.cd.view === '3d') S.cd.sheet = sheet; else cdAct('cd-sheet', { dataset: { k: sheet } }); }
@@ -9204,7 +9206,7 @@ function drwMenu(t) {
     if (T.kind !== 'a') return drwFolderMenu(T.kind, c, T.k);
     const a = drwFind(c, T.k); if (!a) return null; const at = drwLoc(c.id, drwAt(a)), oth = /^(daw|link|ver|file)$/.test(a.type);
     if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here */
-    return [{ head: a.name }, oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: 'Enter', disabled: dwMounted() ? false : !!S.cd.lock }, { sep: 1 },
+    return [{ head: a.name }, oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
       { label: 'New Folder', act: 'cdr-newf', k: at, icon: 'folder' }, { label: 'Import…', act: 'cdr-import', k: at, icon: 'import' }, { sep: 1 },
       { label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }, { label: /^(upload|file|link)$/.test(a.type) ? 'Delete' : a.type === 'daw' ? 'Unlink' : 'Remove from Drawer', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 },
       { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, { sep: 1 },
@@ -9218,7 +9220,7 @@ function drwAct(a, el) {
   const k = el && el.dataset ? el.dataset.k : undefined, T = drwTarget(el), c = T && col(T.c), A = T && T.kind === 'a' && c ? drwFind(c, T.k) : null;
   switch (a) {
     case 'cdr-toggle': drwToggle(); break;
-    case 'cdr-dock': S.cd.drawerDock = !S.cd.drawerDock; if (S.cd.drawerDock) { S.cd.drawer = true; DRW.open = true; } save(); renderPsDrawer(); if (S.cd.view === '2d') requestAnimationFrame(() => typeof draw2D === 'function' && draw2D()); break;
+    case 'cdr-here': { const h = dwHere(); if (h) drwGo(h.loc); if (h && h.sel) { DRW.sel = h.sel; drwMarkSel(); drwPaintFoot(); } break; }
     case 'cdr-go': DRW.ctx = null; drwGo(k || ''); break;
     case 'cdr-exp': if (DRW.exp.has(k)) DRW.exp.delete(k); else DRW.exp.add(k); drwPaintTree(); break;
     case 'cdr-back': if (DRW.back.length) { DRW.fwd.push(DRW.loc); drwGo(DRW.back.pop(), false); } break;
@@ -9274,7 +9276,6 @@ function drwOpenTile(t) { if (!t) return; const kind = t.dataset.kind, c = col(t
 document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('#cdrgrid .cdr-a'); if (!t || e.target.closest('input')) return; e.preventDefault(); drwOpenTile(t); });
 /* keys: Ctrl+Space shows or hides the drawer; with the drawer focused, F2 renames, Delete deletes, Enter opens, Alt+arrows go back and forward, Esc closes */
 addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.code === 'Space' && !e.altKey && !e.shiftKey && typeof cdActive === 'function' && cdActive() && $('#psdrawerp') && !UI.modal && !UI.vw) { e.preventDefault(); e.stopImmediatePropagation(); closeCtx(); drwToggle(); return; }
   const root = $('#psdrawerp'), ae = document.activeElement; if (!root || !drwOpenNow() || !root.contains(ae) || UI.modal || $('#ctx')) return;
   if (ae.id === 'cdricq') { if (e.key === 'Escape') { e.preventDefault(); DRW.iconT = null; drwPaintPop(); $('#psdrawer').focus({ preventScroll: true }); } e.stopImmediatePropagation(); return; }
   if (ae.id === 'cdrtagin') { if (e.key === 'Enter') { e.preventDefault(); const T = DRW.tagT, c = T && col(T.c), v = ae.value.split(',').map(drwTag).filter(Boolean); ae.value = ''; if (c && v.length) drwTagSet(c, T.k, L => [...L, ...v]); } else if (e.key === 'Escape') { e.preventDefault(); DRW.tagT = null; drwPaintPop(); $('#psdrawer').focus({ preventScroll: true }); } e.stopImmediatePropagation(); return; }
@@ -9290,7 +9291,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Enter' && tile) drwOpenTile(tile);
   else if (e.altKey && e.key === 'ArrowLeft') drwAct('cdr-back', {});
   else if (e.altKey && e.key === 'ArrowRight') drwAct('cdr-fwd', {});
-  else if (e.key === 'Escape') { if (DRW.iconT) { DRW.iconT = null; drwPaintPop(); } else if (DRW.tagT) { DRW.tagT = null; drwPaintPop(); } else if (!S.cd.drawerDock) drwSetOpen(false); else return; }
+  else if (e.key === 'Escape') { if (DRW.iconT) { DRW.iconT = null; drwPaintPop(); } else if (DRW.tagT) { DRW.tagT = null; drwPaintPop(); } else drwSetOpen(false); }
   else return;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
@@ -9301,19 +9302,18 @@ addEventListener('pointerdown', e => {
   const t = e.target; if (!(t instanceof Element)) return; const root = $('#psdrawerp'); if (!root) return;
   if (DRW.tagT && !t.closest('#cdrpop, [data-act="cdr-tags"], #ctx, #ctxsub')) { DRW.tagT = null; drwPaintPop(); }
   if (DRW.iconT && !t.closest('#cdricp, #ctx, #ctxsub, #modal')) { DRW.iconT = null; drwPaintPop(); }
-  if (drwOpenNow() && !S.cd.drawerDock && !dwMounted() && !root.contains(t) && !t.closest('#ctx, #ctxsub, #modal, #scrim, .toast, #psfaces, .pss-cdr')) drwSetOpen(false); /* the parts bar sits above the drawer and works with it */
 }, true);
 /* drag assets and folders: onto a folder (tree, tile or path) to move them; an asset onto the canvas or a part button to place it */
 function drwDropAt(x, y, kind, type) {
   const el = document.elementFromPoint(x, y); if (!el) return null; const root = $('#psdrawerp');
   if (root && root.contains(el)) { const d = el.closest('[data-drop]'); return d && root.contains(d) ? { kind: 'folder', loc: d.dataset.drop, el: d } : null; }
   if (kind !== 'a') return null;
-  if (!dwInCreator() || !el.closest('#ps')) { const o = dwDropOut(el, x, y, type); if (o) return o; } /* bh-drawer-everywhere: a tracklist, project or cover in the open page */ const pb = el.closest('#psfaces button[data-k]'); if (pb && SHEETS[pb.dataset.k]) return { kind: 'part', k: pb.dataset.k, el: pb };
+  if (el.closest('#qdrawer')) return null; if (!cdActive() || !el.closest('#ps')) { const o = dwDropOut(el, x, y, type); if (o) return o; } /* bh-drawer-everywhere: a tracklist, project or cover in the open page */ const pb = el.closest('#psfaces button[data-k]'); if (pb && SHEETS[pb.dataset.k]) return { kind: 'part', k: pb.dataset.k, el: pb };
   if (el.closest('#cdview')) return { kind: 'canvas', el }; return null;
 }
 /* a pressed tile, tree row or path step takes the focus without scrolling its list (a scroll would close the menu a right-click opens) */
 document.addEventListener('mousedown', e => { const t = e.target.closest && e.target.closest('#psdrawerp .cdr-a, #psdrawerp .cdr-tl, #psdrawerp .cdr-crumb'); if (!t || e.target.closest('input')) return; e.preventDefault(); t.focus({ preventScroll: true }); }, true);
-document.addEventListener('pointerdown', e => { if (e.button !== 0) return; const t = e.target.closest && e.target.closest('#cdrgrid .cdr-a'); if (!t || t.dataset.kind === 'p' || e.target.closest('input')) return; DRW.press = { el: t, x: e.clientX, y: e.clientY, on: false }; });
+document.addEventListener('pointerdown', e => { if (e.button !== 0) return; const t = e.target.closest && e.target.closest('#cdrgrid .cdr-a, #qdgrid .cdr-a'); if (!t || t.dataset.kind === 'p' || e.target.closest('input')) return; DRW.press = { el: t, x: e.clientX, y: e.clientY, on: false }; });
 addEventListener('pointermove', e => {
   const P = DRW.press; if (!P) return; if (!(e.buttons & 1)) { DRW.press = null; return; }
   if (!P.on) { if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 6) return; P.on = true; drwTipHide(); const img = P.el.querySelector('img'), g = document.createElement('div'); g.className = 'cdr-ghost';
@@ -9369,41 +9369,60 @@ document.addEventListener('pointerover', e => {
 }, true);
 document.addEventListener('scroll', e => { if (e.target && e.target.id === 'cdrgrid') drwTipHide(); }, true);
 /* ---------- bh-drawer-everywhere (stage 1): the Content Drawer on every page, and the player island ----------
-   The drawer is the Creator's own (#psdrawerp, renderPsDrawer, the c.drawer data): outside the Creator it is mounted in #dwhost, either as the
+   There is ONE drawer (#psdrawerp, renderPsDrawer, the c.drawer data), mounted in #dwhost on every page, the Creator included (the Creator's early
+   in-canvas drawer is gone; its folders, tags, parts and assets are this same store). It is mounted in #dwhost, either as the
    sidebar's column (default: it takes the sidebar's place; closing brings the sidebar back) or docked at the bottom, where it takes the player
    bar's place and the player becomes a small island (top right, draggable, click to open the Now Playing card). Ctrl+Space and the buttons
    (sidebar footer, player bar, project page) open it anywhere. The placement, the island's spot and "Player island" are kept in S.prefs
    (dwPlace, dwIsl {r, t}, island, dwH). A project's songs are audio assets; a song dragged out of the drawer lands on a tracklist, disc,
-   Undesignated or project (bh-drag's handlers), and an image on a cover. The Creator keeps its own in-canvas drawer. A window of its own is stage 2 (the shell). */
+   Undesignated or project (bh-drag's handlers), and an image on a cover. In the Creator an image is placed on the canvas or a part (drwPlace); the Quick Drawer (qd*) is the small picker for the editors. When it opens from closed it goes
+   where you are (dwHere): the project's current version, a song's track folder, Materials › CDs / Vinyls / Cover Art in the Creator. A window of its own is stage 2 (the shell). */
 Object.assign(IC, { dwside: 'M4 4h16v16H4zM10 4v16' });
-const DW = { open: false, exp: false, key: '', movedAt: 0 };
+const DW = { open: false, exp: false, key: '', movedAt: 0, ver: {}, pre: null };
 const dwOn = () => !(typeof CDW !== 'undefined' && CDW.child) && !(typeof PHONE !== 'undefined' && PHONE);
 const dwPlace = () => S.prefs && S.prefs.dwPlace === 'bottom' ? 'bottom' : 'side';
-const dwInCreator = () => !!document.querySelector('#main #psdrawerp');
+/* the drawer acts on the page when it stands beside the Creator or not: outside the Creator an image is used as a cover and a song plays, inside it places on the canvas */
+const dwOut = () => dwMounted() && !cdActive();
 const dwMounted = () => !!document.querySelector('#dwhost #psdrawerp');
 const dwIslOn = () => dwOn() && !!(S.prefs.island || (DW.open && dwPlace() === 'bottom'));
 const dwH = () => Math.round(Math.max(200, Math.min(+S.prefs.dwH || 320, innerHeight - 140)));
-const dwPlaceLabel = (a, sh) => a.type === 'audio' ? (S.cur === a.src.slice(4) && S.playing ? 'Pause' : 'Play') : dwMounted() ? 'Use as cover' : 'Place on ' + (sh || SHEETS[S.cd.sheet]).name;
+const dwPlaceLabel = (a, sh) => a.type === 'audio' ? (S.cur === a.src.slice(4) && S.playing ? 'Pause' : 'Play') : dwOut() ? 'Use as cover' : 'Place on ' + (sh || SHEETS[S.cd.sheet]).name;
 function dwHost() {
   let h = $('#dwhost'); const pl = dwPlace(), par = pl === 'side' ? $('#app') : document.body;
   if (!h) { h = document.createElement('div'); h.id = 'dwhost'; }
   if (h.parentNode !== par) par.appendChild(h);
   h.className = 'dwhost dw' + pl; return h;
 }
+/* where you are, in drawer terms: { loc, sel? } or null (anywhere else: the drawer stays where it was). A song's track menu (open, or just used), a selected song,
+   the Creator (CD: Materials › CDs and that CD's files; vinyl: Materials › Vinyls; cover art: Materials › Cover Art), a project page (its current version). */
+function dwTrackLoc(id) {
+  const c = S.cols.find(x => !isFolder(x) && cdOk(x) && [...(x.tracks || []), ...(x.cuts || [])].includes(id)); if (!c) return null; const e = drwEnc(id), v = DW.ver[c.id] || '~m';
+  const f = [v + '.tr.' + e, '~m.tr.' + e, '~m.tr.un.' + e].find(x => drwNode(c, x)); return f ? { loc: drwLoc(c.id, f) } : null;
+}
+function dwHere() {
+  const P = DW.pre; if (P) return P; /* taken before a menu closed */
+  const tm = UI.tmT && $('#ctx') && Date.now() - UI.tmT.at < 3600000 ? UI.tmT.id : null, tk = tm && dwTrackLoc(tm); if (tk) return tk;
+  if (typeof cdActive === 'function' && cdActive()) { const c = cdCol();
+    if (c) { const vin = artOn(c) ? 0 : vinOn(c) ? 1 : 0, art = artOn(c), f = art ? '~m.mt.cv' : vin ? '~m.mt.vy' : '~m.mt.cd', r = { loc: drwLoc(c.id, f) };
+      if (!art) { const cur = cdDesign(c), x = drwDesigns(c, !!vin).find(y => y.d === cur) || drwDesigns(c, !!vin)[0]; if (x) r.sel = { kind: 'a', c: c.id, k: x.src }; }
+      return r; } }
+  const row = $('#main .row.picked[data-id]'), tp = row && dwTrackLoc(row.dataset.id); if (tp) return tp;
+  const pc = S.view === 'collection' && col(S.colId); if (pc && !isFolder(pc) && cdOk(pc)) { const v = DW.ver[pc.id]; return { loc: drwLoc(pc.id, v && drwNode(pc, v) ? v : '~m') }; }
+  return null;
+}
 function dwOpen(on) {
-  if (!dwOn() || dwInCreator()) return; on = !!on;
+  if (!dwOn()) return; on = !!on;
   if (on && !cdCol()) return toast('Make a project first: the Content Drawer files things by project');
-  DW.open = on; const h = dwHost();
-  if (on) { if (!h.querySelector('#psdrawerp')) h.innerHTML = '<section class="ps-drawer open" id="psdrawerp" aria-label="Content Drawer"></section>'; DRW.open = true; const pc = S.view === 'collection' && col(S.colId); if (pc && !isFolder(pc) && drwParse(DRW.loc).c !== pc) DRW.loc = pc.id; /* on a project page it opens on that project */ }
+  const was = DW.open, here = on && !was ? dwHere() : null; DW.pre = null; DW.open = on; const h = dwHost();
+  if (on) { if (!h.querySelector('#psdrawerp')) h.innerHTML = '<section class="ps-drawer open" id="psdrawerp" aria-label="Content Drawer"></section>'; DRW.open = true; if (here) { drwGo(here.loc, true, true); if (here.sel) DRW.sel = here.sel; } } /* closed before: it opens where you are; already open: it stays put */
   else { drwTipHide(); const p = $('#cdrpop'); if (p) p.remove(); DRW.tagT = null; h.remove(); DRW.open = null; }
   dwSync();
-  if (on) { renderPsDrawer(); const box = $('#psdrawer'); if (box) box.focus({ preventScroll: true }); }
+  if (on) { renderPsDrawer(); const box = $('#psdrawer'); if (box) box.focus({ preventScroll: true }); if (here && here.sel) { const t = $('#cdrgrid .cdr-a.cdr-sel'); if (t) t.scrollIntoView({ block: 'nearest' }); } }
 }
-const dwToggle = () => { if (!dwOn()) return; if (dwInCreator()) return drwToggle(); if (UI.modal || UI.vw) return; dwOpen(!DW.open); };
+const dwToggle = () => { if (!dwOn()) return; if (UI.modal || UI.vw) return; dwOpen(!DW.open); };
 function dwSetPlace(k) { k = k === 'bottom' ? 'bottom' : 'side'; if (dwPlace() === k) return; S.prefs.dwPlace = k; save(); if (DW.open) { dwHost(); dwSync(); renderPsDrawer(); } else dwSync(); }
 function dwSync() {
   if (!dwOn()) return;
-  if (DW.open && dwInCreator()) { DW.open = false; const h = $('#dwhost'); if (h) h.remove(); DRW.open = null; renderPsDrawer(); } /* the Creator has its own drawer */
   const pl = dwPlace(), B = document.body.classList, open = DW.open, isl = dwIslOn();
   B.toggle('dw-side', open && pl === 'side'); B.toggle('dw-bottom', open && pl === 'bottom'); B.toggle('dw-nobar', isl); B.toggle('dw-islgap', isl);
   document.documentElement.style.setProperty('--dw-h', dwH() + 'px');
@@ -9413,16 +9432,75 @@ function dwSync() {
 function dwDecorate() {
   const hd = $('#dwhost .cdr-head'); if (!hd) return; const pl = dwPlace();
   const html = [['side', 'Sidebar', 'Show the drawer in the sidebar’s place'], ['bottom', 'Bottom', 'Dock the drawer at the bottom, in the player bar’s place']].map(([k, n, tip]) => `<button class="cdr-nav dw-pb ${pl === k ? 'on' : ''}" data-act="dw-place" data-k="${k}" aria-pressed="${pl === k}" aria-label="${n}" title="${tip}">${ico(k === 'side' ? 'dwside' : 'dock', 14)}</button>`).join('');
-  let g = hd.querySelector('.dw-pl'); if (!g) { g = document.createElement('span'); g.className = 'dw-pl'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Placement'); hd.insertBefore(g, hd.querySelector('.cdr-dock')); }
+  let g = hd.querySelector('.dw-pl'); if (!g) { g = document.createElement('span'); g.className = 'dw-pl'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Placement'); hd.insertBefore(g, hd.querySelector('.cdr-here')); }
   if (g._h !== html) { g.innerHTML = html; g._h = html; }
 }
 { const base = renderPsDrawer; renderPsDrawer = function () { const r = base.apply(this, arguments); if (dwMounted()) dwDecorate(); return r; }; }
-{ const base = drwSetOpen; drwSetOpen = function (on) { if (dwMounted()) return dwOpen(on); return base.apply(this, arguments); }; }
 { const base = refresh; refresh = function () { const r = base.apply(this, arguments); try { dwSync(); if (DW.open && dwMounted()) renderPsDrawer(); } catch (e) { } return r; }; }
 { const base = renderBar; renderBar = function () { const r = base.apply(this, arguments); try { dwBarBtn(); dwIslPaint(); } catch (e) { } return r; }; }
 { const base = renderSide; renderSide = function () { const r = base.apply(this, arguments); const f = $('#side .sfoot'); if (f && !f.querySelector('[data-act="dw-toggle"]')) f.insertAdjacentHTML('afterbegin', `<button class="credbtn ${DW.open ? 'on' : ''}" data-act="dw-toggle" aria-label="Content Drawer" title="Content Drawer (Ctrl+Space)">${ico('folder', 15)}</button>`); return r; }; }
 function dwBarBtn() { const v = $('#bar .volw'); if (v && !v.querySelector('[data-act="dw-toggle"]')) v.insertAdjacentHTML('afterbegin', `<button class="ico ${DW.open ? 'lit' : ''}" data-act="dw-toggle" aria-label="Content Drawer" title="Content Drawer (Ctrl+Space)" aria-pressed="${DW.open}">${ico('folder', 17)}</button>`); }
-{ const m = $('#main'); if (m) new MutationObserver(() => { if (DW.open && dwInCreator()) dwSync(); }).observe(m, { childList: true }); }
+
+/* ===== the Quick Drawer (owner, 2026-11-29): the editors' small picture picker, in place of the Creator's early built-in drawer =====
+   A small square window (280 × 280) over the Creator (CD, vinyl and cover art). It shows the current project's pictures as icons, cover art first,
+   then its logo, artist picture, imported and design images; it is searchable and dynamic (it follows the project and the tab you are editing).
+   Drag a picture onto the canvas or a part button, or double-click it, to place it: the same drwPlace and drag code the full drawer uses. The
+   window is moved by its title and its spot is remembered (S.prefs.qd). One button opens the full Content Drawer where you are (dwHere). */
+const QD = { q: '', drag: null };
+const QD_TYPES = ['cover', 'logo', 'artist', 'upload', 'design']; /* in this order: the cover art first */
+const qdOn = () => !!UI.qd && typeof cdActive === 'function' && cdActive() && !!cdCol();
+function qdAssets(c) {
+  const q = QD.q.trim().toLowerCase().split(/\s+/).filter(Boolean), all = drwAssets(c).filter(a => QD_TYPES.includes(a.type) && drwThumb(a));
+  return all.map((a, i) => [QD_TYPES.indexOf(a.type), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2])
+    .filter(a => !q.length || q.every(w => (a.name + ' ' + DRW_TYPE[a.type][2] + ' ' + (a.it.tags || []).join(' ')).toLowerCase().includes(w)));
+}
+function qdPlaceWin(el) {
+  const W = el.offsetWidth || 280, H = el.offsetHeight || 280, P = S.prefs.qd, cv = $('#cdview'), r = cv ? cv.getBoundingClientRect() : { left: 20, top: 80 };
+  let x = P && Number.isFinite(P.x) ? P.x : r.left + 14, y = P && Number.isFinite(P.y) ? P.y : (r.top || 80) + 14; /* top left of the canvas: clear of the parts bar at the bottom centre */
+  el.style.left = Math.round(Math.max(4, Math.min(innerWidth - W - 4, x))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(innerHeight - H - 4, y))) + 'px';
+}
+function qdPaint() {
+  const el = $('#qdrawer'), c = cdCol(); if (!el || !c) return; const list = qdAssets(c), g = $('#qdgrid'), all = !QD.q.trim();
+  const html = list.map(a => `<div class="cdr-a qd-a" role="option" tabindex="0" aria-selected="false" data-kind="a" data-type="${a.type}" data-c="${a.c.id}" data-k="${esc(a.src)}" title="${esc(a.name)} · ${esc(DRW_TYPE[a.type][2])}. Drag it onto the design, or double-click to place it.">`
+    + `<span class="cdr-th"><img src="${drwThumb(a)}" alt="" draggable="false"></span><span class="qd-n">${esc(a.name)}</span></div>`).join('')
+    || `<p class="qd-empty">${all ? `${esc(c.name)} has no pictures yet. Import some in the Content Drawer.` : 'No picture matches that.'}</p>`;
+  if (g._h !== html) { g.innerHTML = html; g._h = html; }
+  const n = $('#qdproj'); if (n && n.textContent !== c.name) n.textContent = c.name;
+}
+function qdSync() {
+  const on = qdOn(); let el = $('#qdrawer');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('section'); el.id = 'qdrawer'; el.className = 'qd'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Quick Drawer');
+    el.innerHTML = `<header class="qd-h"><b>${ico('image', 14)}Quick Drawer</b>${dwOn() ? `<button class="qd-b" data-act="dw-qd-full" aria-label="Open the Content Drawer here" title="Open the full Content Drawer, in the same folder">${ico('folder', 13)}<span>Full drawer</span></button>` : ''}<button class="qd-x" data-act="dw-qd" aria-label="Close the Quick Drawer" title="Close">${ico('x', 14)}</button></header>`
+      + `<label class="qd-q">${ico('search', 13)}<input id="qdq" type="search" placeholder="Search pictures" aria-label="Search pictures" autocomplete="off" spellcheck="false"></label><div class="qd-p" id="qdproj"></div><div class="qd-grid" id="qdgrid" role="listbox" aria-label="Pictures"></div>`;
+    document.body.appendChild(el); const i = $('#qdq'); i.value = QD.q; i.addEventListener('input', () => { QD.q = i.value; qdPaint(); }); qdPlaceWin(el);
+  }
+  qdPaint(); const b = $('#psstatus .pss-qd'); if (b) { b.classList.toggle('on', true); b.setAttribute('aria-expanded', 'true'); }
+}
+function qdToggle(on) {
+  UI.qd = on === undefined ? !UI.qd : !!on; if (UI.qd && !cdActive()) UI.qd = false; qdSync();
+  const b = $('#psstatus .pss-qd'); if (b) { b.classList.toggle('on', !!UI.qd); b.setAttribute('aria-expanded', String(!!UI.qd)); b.title = (UI.qd ? 'Close' : 'Open') + ' the Quick Drawer: find a picture and drop it into your design. Ctrl+Space opens the full Content Drawer.'; }
+  if (UI.qd) { const i = $('#qdq'); if (i) i.focus({ preventScroll: true }); }
+}
+function qdFull() { /* the full drawer, in the folder you are working in */
+  const h = dwHere(), was = DW.open; dwOpen(true); if (!was || !h || !DW.open) return;
+  drwGo(h.loc); if (h.sel) { DRW.sel = h.sel; drwMarkSel(); drwPaintFoot(); }
+}
+document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('#qdgrid .cdr-a'); if (!t) return; e.preventDefault(); const a = drwFind(col(t.dataset.c), t.dataset.k); if (a) drwPlace(a); });
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!(t instanceof Element) || !t.closest('#qdrawer')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (t.id === 'qdq' && t.value) { t.value = ''; QD.q = ''; qdPaint(); } else qdToggle(false); }
+  else if (e.key === 'Enter' && t.classList.contains('cdr-a')) { e.preventDefault(); const a = drwFind(col(t.dataset.c), t.dataset.k); if (a) drwPlace(a); }
+}, true);
+document.addEventListener('pointerdown', e => { /* the window moves by its title */
+  const h = e.target instanceof Element && e.target.closest('#qdrawer .qd-h'); if (!h || e.button !== 0 || e.target.closest('button')) return; const r = $('#qdrawer').getBoundingClientRect(); QD.drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; e.preventDefault();
+});
+addEventListener('pointermove', e => { const D = QD.drag, el = $('#qdrawer'); if (!D || !el) return; el.style.left = Math.round(Math.max(4, Math.min(innerWidth - el.offsetWidth - 4, e.clientX - D.dx))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(innerHeight - el.offsetHeight - 4, e.clientY - D.dy))) + 'px'; });
+addEventListener('pointerup', () => { const D = QD.drag, el = $('#qdrawer'); QD.drag = null; if (!D || !el) return; S.prefs.qd = { x: Math.round(el.getBoundingClientRect().left), y: Math.round(el.getBoundingClientRect().top) }; saveSoon(true); });
+addEventListener('resize', () => { try { const el = $('#qdrawer'); if (el) { const r = el.getBoundingClientRect(); S.prefs.qd = { x: r.left, y: r.top }; qdPlaceWin(el); } } catch (e) { } });
+{ const base = refresh; refresh = function () { const r = base.apply(this, arguments); try { qdSync(); } catch (e) { } return r; }; }
+{ const base = renderCdPanel; renderCdPanel = function () { const r = base.apply(this, arguments); try { qdSync(); } catch (e) { } return r; }; }
 
 /* ---- dragging out of the drawer: songs and images ---- */
 function dwDropOut(el, x, y, type) {
@@ -9522,6 +9600,8 @@ function dwAct(a, el) {
     case 'dw-exp': dwExp(!DW.exp); break;
     case 'dw-pin': { const c = dwCard(); S.prefs.dwCard = { ...c, pin: !c.pin }; save(); DW.key = ''; dwIslPaint(); toast(S.prefs.dwCard.pin ? 'Card pinned here' : 'Card unpinned'); break; }
     case 'dw-menu': dwMenu(el); break;
+    case 'dw-qd': qdToggle(); break;
+    case 'dw-qd-full': qdFull(); break;
     case 'dw-viz': { const c = el.dataset.id && col(el.dataset.id); if (c) { dwExp(false); act('cd-vis', { dataset: { id: c.id } }); } break; }
     case 'dw-show': case 'dw-open': { closeCtx(); const id = el.dataset.id; if (col(id)) act('col', { dataset: { id } }); break; }
   }
@@ -9551,7 +9631,7 @@ addEventListener('click', e => {
   e.stopPropagation(); dwAct(a.dataset.act, a);
 }, true);
 addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.code === 'Space' && !e.altKey && !e.shiftKey && dwOn() && !dwInCreator() && !UI.modal && !UI.vw) { e.preventDefault(); e.stopImmediatePropagation(); closeCtx(); dwToggle(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'Space' && !e.altKey && !e.shiftKey && dwOn() && !UI.modal && !UI.vw) { e.preventDefault(); e.stopImmediatePropagation(); if (!DW.open) DW.pre = dwHere(); closeCtx(); dwToggle(); DW.pre = null; return; } /* a song's track menu closes first, its song is where the drawer goes */
   if (e.key === 'Escape' && DW.exp && !dwPinned() && !$('#ctx') && !UI.modal) { e.preventDefault(); e.stopImmediatePropagation(); dwExp(false); }
 }, true);
 addEventListener('resize', () => { try { dwIslPlace(); dwSync(); } catch (e) { } });
@@ -9657,16 +9737,16 @@ function renderPsLayers() {
 }
 /* quick buttons under the case: jump straight to a part of the case (the 3D view turns to it) */
 const PS_FACES = [['front', 'Panel'], ['inside', 'Panel back'], ['tray', 'Back tray'], ['trayIn', 'Under tray'], ['disc', 'Disc']];
-function renderPsFaces() { const el = $('#psfaces'); if (!el) return; if (artOn(cdCol())) { el.hidden = true; if (el.innerHTML) el.innerHTML = ''; return; } el.hidden = false; /* cover art: one square, no parts */ const three = S.cd.view === '3d', iso = three ? UI.cdIso : null, all = cdAll(), one = !all && !iso; /* 3D: a face button shows that part alone; Assembled, the whole model */
+function renderPsFaces() { const el = $('#psfaces'); if (!el) return; if (artOn(cdCol()) || S.cd.view !== '3d') { el.hidden = true; if (el.innerHTML) el.innerHTML = ''; return; } el.hidden = false; /* cover art: one square, no parts; the print sheet has no parts bar either (owner): it is the 3D case's */ const three = S.cd.view === '3d', iso = three ? UI.cdIso : null, all = cdAll(), one = !all && !iso; /* 3D: a face button shows that part alone; Assembled, the whole model */
   const vin = vinOn(cdCol()), fs = (vin ? VIN_FACES : PS_FACES).slice(); if (three) fs.splice(vin ? fs.findIndex(f => f[0] === 'vLabelA') : fs.findIndex(f => f[0] === 'disc'), 0, vin ? ['vOut', ISO_OUT.vOut] : ['cdOut', ISO_OUT.cdOut]);
-  const vb = (k, l, on, tip) => `<button class="psf-v ${on ? 'on' : ''}" data-act="cd-pview" data-k="${k}" aria-pressed="${on}" title="${tip}">${l}</button>`;
-  const views = vb('one', three ? 'Assembled' : 'Single sheet', one, three ? (vin ? 'Assembled: the jacket, inner sleeve and record put together' : 'Assembled: the whole case put together') : 'Single sheet: edit one print sheet at a time')
-    + vb('all', 'All parts', all, three ? 'All parts: every part laid out at once. Click a part to edit it.' : 'All parts: every print sheet laid out together. Click a sheet to edit it.');
+  const views = `<button class="psf-v psf-tog ${all ? 'on' : ''}" data-act="cd-pview" data-k="${all ? 'one' : 'all'}" aria-pressed="${all}" title="${all ? 'All parts laid out at once. Click for the assembled model.' : (vin ? 'Assembled: the jacket, inner sleeve and record put together. Click to lay every part out.' : 'Assembled: the whole case put together. Click to lay every part out.')}">${all ? 'All parts' : 'Assembled'}</button>`;
   const parts = fs.map(([k, l]) => { const on = three ? iso === k : !all && S.cd.sheet === k, sel = !on && S.cd.sheet === k && !ISO_OUT[k];
     const tip = three ? (ISO_OUT[k] ? (vin ? 'Record out: the record part way out of the jacket' : 'Disc out: the disc part way out of the open case') : iso === k ? l + ' is shown alone. Press again or Esc for the whole model.' : 'Show ' + l + ' alone, facing you') : 'Edit the ' + l + ' sheet';
     return `<button class="${on ? 'on' : ''}${sel ? ' sel' : ''}" data-act="cd-face" data-k="${k}" aria-pressed="${on}" title="${tip}">${l}</button>`; }).join('');
   const cur = fs.find(([k]) => three ? iso === k : !all && S.cd.sheet === k), more = `<button class="psf-more ${cur ? 'on' : ''}" data-act="cd-facemenu" aria-haspopup="menu" title="Choose a part">${cur ? cur[1] : 'Parts'}${ico('down', 12)}</button>`; /* a narrow canvas: the parts in a menu */
-  const html = `<div class="psf-g" role="group" aria-label="Views">${views}</div><span class="psf-div" aria-hidden="true"></span><div class="psf-g psf-p" role="group" aria-label="Parts">${parts}${more}</div>`;
+  const fold = !!S.prefs.psfFold, now = iso ? ((fs.find(([k]) => k === iso) || [0, 'Part'])[1]) : all ? 'All parts' : 'Assembled', chev = `<button class="psf-fold ${fold ? 'is' : ''}" data-act="cd-psffold" aria-expanded="${!fold}" title="${fold ? 'Show the parts bar' : 'Fold the parts bar'}">${ico('chevD', 12)}${fold ? `<span>${esc(now)}</span>` : ''}</button>`;
+  el.classList.toggle('psf-folded', fold);
+  const html = fold ? chev : `${chev}<div class="psf-g" role="group" aria-label="Views">${views}</div><span class="psf-div" aria-hidden="true"></span><div class="psf-g psf-p" role="group" aria-label="Parts">${parts}${more}</div>`;
   if (el.innerHTML !== html) { el.innerHTML = html; psfFit(); } clearTimeout(psfFit.t2); psfFit.t2 = setTimeout(psfFit, 300); /* again once panels and fonts have settled */ if (C3 && C3.xA) c3XLabels(); }
 /* the parts bar fits the canvas, centred across its whole width (the Content Drawer's button is in the status bar): full buttons, then tighter ones,
    then two rows, and only past that the parts fold into a menu, so every part stays in reach (owner: Side A and Side B were cut off). An anchored
@@ -9709,8 +9789,8 @@ function renderPsStatus() { renderPsFaces();
   const el = $('#psstatus'), c = cdCol(); if (!el || !c) return;
   const three = S.cd.view === '3d', sh = SHEETS[S.cd.sheet], ts = colTracks(c), sec = totalSec(ts) + Math.max(0, ts.length - 1) * 2;
   const z = three ? Math.round(44 / ((C3 && C3.tz) || 44) * 100) : Math.round((S.cd.zoom || 1) * 100);
-  const dOpen = !!$('#psdrawerp') && drwOpenNow(); /* owner: the Content Drawer's button lives here, at the left of the status bar, not over the view tabs */
-  el.innerHTML = `${$('#psdrawerp') ? `<button class="pss-b txt pss-cdr ${dOpen ? 'on' : ''}" data-act="cdr-toggle" aria-expanded="${dOpen}" aria-controls="psdrawer" title="${dOpen ? 'Close' : 'Open'} the Content Drawer (Ctrl+Space)">${ico('folder', 14)}<span>Content Drawer</span><kbd>Ctrl+Space</kbd></button><span class="pso-sep"></span>` : ''}${three ? '' : `<button class="pss-b txt ${S.cd.grid ? 'on' : ''}" data-act="cd-grid" title="Grid (${MOD}')">Grid</button><button class="pss-b txt ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap (${MOD};). Hold Alt while dragging to flip it.">Snap</button><button class="pss-b txt ${sgOn() ? 'on' : ''}" data-act="cd-sguides" title="Smart guides: pink lines when a layer lines up with another layer or the panel, and equal gaps">Smart guides</button><span class="pso-sep"></span>`}<button class="pss-b" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${MOD}-)">${ico('minus', 12)}</button><span class="pss-z">${z}%</span><button class="pss-b" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${MOD}+)">${ico('plus', 12)}</button>${three ? '' : '<button class="pss-b txt" data-act="cd-zoom" data-k="fit" title="Fit on Screen (' + MOD + '0)">Fit</button>'}
+  const qOpen = !!UI.qd; /* the Quick Drawer's button lives here, at the left of the status bar, not over the view tabs (the Creator's own drawer is gone: Ctrl+Space opens the app-wide Content Drawer) */
+  el.innerHTML = `<button class="pss-b txt pss-qd ${qOpen ? 'on' : ''}" data-act="dw-qd" aria-expanded="${qOpen}" aria-controls="qdrawer" title="${qOpen ? 'Close' : 'Open'} the Quick Drawer: find a picture and drop it into your design. Ctrl+Space opens the full Content Drawer.">${ico('image', 14)}<span>Quick Drawer</span></button><span class="pso-sep"></span>${three ? '' : `<button class="pss-b txt ${S.cd.grid ? 'on' : ''}" data-act="cd-grid" title="Grid (${MOD}')">Grid</button><button class="pss-b txt ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap (${MOD};). Hold Alt while dragging to flip it.">Snap</button><button class="pss-b txt ${sgOn() ? 'on' : ''}" data-act="cd-sguides" title="Smart guides: pink lines when a layer lines up with another layer or the panel, and equal gaps">Smart guides</button><span class="pso-sep"></span>`}<button class="pss-b" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${MOD}-)">${ico('minus', 12)}</button><span class="pss-z">${z}%</span><button class="pss-b" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${MOD}+)">${ico('plus', 12)}</button>${three ? '' : '<button class="pss-b txt" data-act="cd-zoom" data-k="fit" title="Fit on Screen (' + MOD + '0)">Fit</button>'}
     <span class="pso-sep"></span><span class="pss-info" title="${three ? (vinOn(c) ? '12 in LP jacket, inner sleeve and record' : `${S.cd.caseType === 'slim' ? 'Slim jewel case' : 'Jewel case'}, ${S.cd.tray} tray`) : `${isArtD(design(c)) ? sh.size + ', no bleed' : `${sh.size} trim + ${bleedTxt(design(c))} bleed`} · 300 dpi`}">${three ? (vinOn(c) ? '12 in LP jacket, inner sleeve and record' : `${S.cd.caseType === 'slim' ? 'Slim jewel case' : 'Jewel case'}, ${S.cd.tray} tray`) : `${isArtD(design(c)) ? sh.size + ', no bleed' : `${sh.size} trim + ${bleedTxt(design(c))} bleed`} · 300 dpi`}</span><span class="grow"></span>`;
 }
 function renderFontDrop() {
@@ -9815,6 +9895,7 @@ function cdAct(a, el) {
       if (all) { if (!cdAll()) cdAllSet(true); else if (three) cdPvApply(); }
       else if (three && UI.cdIso) cdIsoSet(null); else if (cdAll()) cdAllSet(false); else if (three) { C3.tx = 0; C3.ty = Math.round(C3.ry / (Math.PI * 2)) * Math.PI * 2; C3.tz = 44; C3.px = C3.py = 0; } /* Assembled again: the default view */
       if (!three) draw2D(); renderPsFaces(); renderPsTools(); setTimeout(renderPsStatus, 400); break; }
+    case 'cd-psffold': S.prefs.psfFold = !S.prefs.psfFold; save(); renderPsFaces(); break; /* fold the parts bar to a slim tab (remembered) */
     case 'cd-facemenu': { const r = el.getBoundingClientRect(), three = S.cd.view === '3d' && !!C3, vin = vinOn(c), fs = (vin ? VIN_FACES : PS_FACES).slice(); if (three) fs.splice(vin ? fs.findIndex(f => f[0] === 'vLabelA') : fs.findIndex(f => f[0] === 'disc'), 0, vin ? ['vOut', ISO_OUT.vOut] : ['cdOut', ISO_OUT.cdOut]);
       const items = [{ head: three ? 'Show one part' : 'Edit a sheet' }, ...fs.map(([k, l]) => ({ label: l, act: 'cd-face', k, icon: (three ? UI.cdIso === k : !cdAll() && S.cd.sheet === k) ? 'check' : null }))]; ctxMenu(r.left, r.top - 8 - (items.length * 34 + 14), items); break; } /* the parts bar on a narrow canvas */
     case 'cd-xpick': UI.fontOpen = false; S.cd.sheet = k; UI.cdSel = { sheet: k, id: null }; renderCdPanel(); break; /* a part's name in All parts (3D): its sheet, the view stays */
@@ -9993,7 +10074,7 @@ const PSU = { bodies: {}, host: {}, maxF: 6, z: 26, ver: 0, fly: null };
 const CIE = { v: 1 }; /* Compass Image Editor: the core's API; filled in by the parts below (see docs/plan-3d-editor.md) */
 /* the panels. host: an existing panel moved in (its own code renders it) */
 const PSU_P = {
-  props: { t: 'Properties', ic: 'psProps', host: 1 }, layers: { t: 'Layers', ic: 'psLayers', key: 'F7', host: 1 }, content: { t: 'Content Drawer', ic: 'folder', key: 'Ctrl+Space' },
+  props: { t: 'Properties', ic: 'psProps', host: 1 }, layers: { t: 'Layers', ic: 'psLayers', key: 'F7', host: 1 },
   history: { t: 'History', ic: 'psHist' }, color: { t: 'Color', ic: 'psColor', key: 'F6' }, swatches: { t: 'Swatches', ic: 'psSw' },
   char: { t: 'Character', ic: 'psChar' }, para: { t: 'Paragraph', ic: 'psPara' }, nav: { t: 'Navigator', ic: 'psNav' }, info: { t: 'Info', ic: 'psInfo', key: 'F8' }
 };
@@ -10002,7 +10083,7 @@ const PSU_WS = {
   essentials: ['Essentials', () => ({ L: { w: 250, g: [] }, R: { w: 300, g: [psuG(['color', 'swatches'], .8), psuG(['props', 'adjust'], 1.25), psuG(['layers', 'history'], 1.2)] }, F: [] })],
   painting: ['Painting', () => ({ L: { w: 230, g: [psuG(['nav'], .8), psuG(['history', 'info'], 1)] }, R: { w: 290, g: [psuG(['color', 'swatches'], 1), psuG(['layers'], 1.3), psuG(['props', 'adjust'], .9)] }, F: [] })],
   type: ['Typography', () => ({ L: { w: 250, g: [] }, R: { w: 300, g: [psuG(['char', 'para'], 1.25), psuG(['props', 'swatches'], 1), psuG(['layers', 'history'], 1.1)] }, F: [] })],
-  three: ['3D', () => ({ L: { w: 330, g: [psuG(['content'], 1.5), psuG(['nav', 'history', 'info'], 1)] }, R: { w: 300, g: [psuG(['color', 'swatches'], .7), psuG(['props', 'adjust'], 1.1), psuG(['layers'], 1)] }, F: [] })]
+  three: ['3D', () => ({ L: { w: 330, g: [psuG(['nav'], .8), psuG(['history', 'info'], 1)] }, R: { w: 300, g: [psuG(['color', 'swatches'], .7), psuG(['props', 'adjust'], 1.1), psuG(['layers'], 1)] }, F: [] })]
 };
 function psuPreset(k) { const p = PSU_WS[k] || PSU_WS.essentials, w = p[1](); w.v = 1; w.preset = PSU_WS[k] ? k : 'essentials'; psuFix(w); return w; }
 /* the saved layout, checked: known panels, each once; no empty groups; at most 6 floating windows */
@@ -10026,7 +10107,7 @@ function psuMount() {
   ps.insertAdjacentHTML('afterbegin', `<nav class="psu-menu" id="psumenu" role="menubar" aria-label="Menu bar">${PSU_MENUS.map(([k, l]) => `<button class="psu-mi" role="menuitem" aria-haspopup="menu" data-act="cd-ps-menu" data-k="${k}">${l}</button>`).join('')}<button class="psu-ws" data-act="cd-ps-menu" data-k="ws" aria-haspopup="menu" title="Workspace">${ico('grid', 13)}<span id="psuwsn">${esc((PSU_WS[ws.preset] || PSU_WS.essentials)[0])}</span>${ico('down', 11)}</button></nav>`);
   ps.insertAdjacentHTML('beforeend', '<div class="psu-park" aria-hidden="true"></div>');
   const park = ps.querySelector(':scope > .psu-park');
-  PSU.host = { props: [$('#cdpanel')], layers: [$('#pslayers'), $('#pslfoot')], content: [] }; /* the Content Drawer stays in the canvas unless the Content Drawer panel is in the workspace (psuDrwHost) */
+  PSU.host = { props: [$('#cdpanel')], layers: [$('#pslayers'), $('#pslfoot')] };
   Object.values(PSU.host).flat().forEach(n => { if (n) park.appendChild(n); });
   if (dock) dock.remove();
   psuLayout();
@@ -10039,13 +10120,7 @@ function psuBody(pid) {
   return b; }
 function psuTabsHTML(g) { return `<header class="psu-tabs" data-g="${g.id}" role="tablist">${g.tabs.map(p => `<button class="psu-tab ${p === g.on ? 'on' : ''}" role="tab" aria-selected="${p === g.on}" data-ptab="${p}" data-g="${g.id}" title="${PSU_P[p].t}${PSU_P[p].key ? ' (' + PSU_P[p].key + ')' : ''}. Drag to move; double-click to collapse">${PSU_P[p].t}</button>`).join('')}<span class="grow"></span><button class="psu-gm" data-act="cd-ps-gmenu" data-k="${g.id}" aria-label="Panel menu" title="Panel menu">${ico('dots', 14)}</button></header>`; }
 const psuIcons = (g, flyOn) => `<div class="psu-icg" data-g="${g.id}">${g.tabs.map(p => `<button class="psu-icb ${flyOn === p ? 'on' : ''}" data-act="cd-ps-fly" data-k="${p}" title="${PSU_P[p].t}${PSU_P[p].key ? ' (' + PSU_P[p].key + ')' : ''}" aria-label="${PSU_P[p].t}">${ico(PSU_P[p].ic, 18)}</button>`).join('')}</div>`;
-function psuFill(sec, g) { g.tabs.forEach(p => { const b = psuBody(p); b.hidden = p !== g.on; sec.appendChild(b); if (p === 'content') psuDrwHost(b); }); }
-/* bh-drawer's Content Drawer as a panel: its root (#psdrawerp) moves into the panel and stays open there (its launcher, grip, Dock in Layout
-   and close button give way to the panel's own); with the panel closed it goes back to the canvas, where Ctrl+Space opens it as before */
-function psuDrwHost(b) { const d = $('#psdrawerp'); if (!d) return; if (d.parentNode !== b) b.appendChild(d); d.classList.add('psu-hosted'); const cv = $('#cdview'); if (cv) cv.classList.remove('cdr-on', 'cdr-docked'); DRW.open = true; }
-function psuDrwHome() { const d = $('#psdrawerp'), cv = $('#cdview'); if (!d || !cv || d.parentNode === cv) return; d.classList.remove('psu-hosted'); cv.appendChild(d); DRW.open = false; renderPsDrawer(); }
-{ const base = drwSetOpen; drwSetOpen = function (on) { const d = $('#psdrawerp'); if (!on && d && d.classList.contains('psu-hosted')) { const ev = window.event; if (ev && (ev.type === 'pointerdown' || (ev.type === 'keydown' && ev.key === 'Escape'))) return; /* a click elsewhere or Esc doesn't close a panel */
-    if (psuVis('content')) psuClose('content'); else psuOpen('content'); return; } return base.apply(this, arguments); }; }
+function psuFill(sec, g) { g.tabs.forEach(p => { const b = psuBody(p); b.hidden = p !== g.on; sec.appendChild(b); }); }
 function psuLayout() {
   const ps = $('#ps.psui'); if (!ps) return; const w = psuWs(), park = ps.querySelector(':scope > .psu-park'), narrow = ps.clientWidth > 0 && ps.clientWidth < 900; PSU.narrow = narrow;
   Object.values(PSU.bodies).forEach(b => park.appendChild(b));
@@ -10067,7 +10142,7 @@ function psuLayout() {
     el.style.width = (f.w || 280) + 'px'; if (!f.anch) { el.style.left = (f.x || 0) + 'px'; el.style.top = (f.y || 0) + 'px'; if (f.h) el.style.height = f.h + 'px'; }
     ps.appendChild(el);
   });
-  if (!psuWhere('content')) psuDrwHome(); else if ($('#psdrawerp.psu-hosted')) { DRW.open = true; renderPsDrawer(); } /* painted once it is in the page */ psuAnchor(); psuClampAll(); const n = $('#psuwsn'); if (n) n.textContent = (PSU_WS[w.preset] || PSU_WS.essentials)[0];
+  psuAnchor(); psuClampAll(); const n = $('#psuwsn'); if (n) n.textContent = (PSU_WS[w.preset] || PSU_WS.essentials)[0];
   psuRenderAll();
 }
 function psuFlyBuild(ps, col, g) {
@@ -10094,8 +10169,7 @@ function psuOpen(pid, quiet) {
   const last = w.last[pid], lg = last && psuGrpLoc(last.g);
   if (lg) { lg.g.tabs.push(pid); lg.g.on = pid; lg.g.min = false; }
   else if (last && last.kind === 'F' && w.F.length < PSU.maxF) w.F.push({ id: uid(), tabs: [pid], on: pid, x: last.x ?? 120, y: last.y ?? 90, w: last.w || 280, h: last.h || 320 });
-  else if (!last && pid === 'content' && w.F.length < PSU.maxF) { const ps = $('#ps'), cv = $('#cdview'); if (ps && cv) { const pr = ps.getBoundingClientRect(), r = cv.getBoundingClientRect(), h = Math.min(360, r.height - 40); /* the drawer is wide: a window along the bottom of the canvas */
-      w.F.push({ id: uid(), tabs: [pid], on: pid, x: r.left - pr.left + 12, y: r.bottom - pr.top - h - 12, w: Math.max(420, Math.min(760, r.width - 24)), h }); } else w.R.g.push(psuG([pid], 1)); }
+
   else { const s = last && (last.kind === 'L' || last.kind === 'R') ? last.kind : 'R'; w[s].g.push(psuG([pid], 1)); }
   psuFix(w); save(); psuLayout(); if (!quiet) psuRender(pid); }
 function psuClose(pid) { const w = psuWs(), at = psuWhere(pid); if (!at) return; const f = at.kind === 'F' ? at.g : null; w.last[pid] = { kind: at.kind, g: at.g.id, ...(f ? { x: f.x, y: f.y, w: f.w, h: f.h } : {}) };
@@ -19536,6 +19610,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' && a && a.classList.contains('has-sub')) { e.preventDefault(); ctxOpenSub(a, true); }
   else if ((e.key === 'ArrowLeft' || e.key === 'Escape') && a && a.closest('#ctxsub')) { e.preventDefault(); e.stopImmediatePropagation(); const b = $(`#ctx [data-sub="${$('#ctxsub').dataset.of}"]`); ctxCloseSub(); if (b) b.focus(); }
 }, true);
+document.addEventListener('pointerdown', () => { UI.tmT = null; }, true); document.addEventListener('contextmenu', () => { UI.tmT = null; }, true); /* a track menu sets it again, after these */
 function closeCtx() { ctxCloseSub(); const m = $('#ctx'); if (m) m.remove(); }
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl+';
 function layerMenu(L) {
@@ -19582,7 +19657,7 @@ function dawLinkItems(tid) { const here = dawsHere(), missing = DAWS.filter(d =>
     { sep: 1 }, { label: 'DAW not listed? Add it here', act: 'daw-add-go', icon: 'plus' }]; }
 function cdCardMenu(id) { return [{ head: (col(id) || {}).name }, { label: 'Edit CD', act: 'cdh-open', id, icon: 'edit' }, { label: 'Main cover…', act: 'cdh-maincover', id, icon: 'image' }, ...(col(id) && !col(id).cdOnly ? [{ sep: 1 }, ...famMenu(col(id)), { sep: 1 }] : []), ...(grpOf(id) ? [{ label: 'Remove from ' + grpOf(id).name, act: 'grp-out', id, icon: 'back' }] : []), { label: 'Open in viewer', act: 'cdh-view', id, icon: 'cube' }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { sep: 1 }, { label: 'Export video…', act: 'cdh-video', id, icon: 'video' }, { label: 'Export 3D…', act: 'ctx-export3d', id, icon: 'cube' }, { label: 'Export disc…', act: 'ctx-disc', id, icon: 'save' }, ...cdDelItems(id)]; }
 const cdDelItems = id => { const c = col(id); if (!c || (!c.cdOnly && isMine(c) && isVerified(c))) return []; /* alternates and copies are always yours to delete */ return [{ sep: 1 }, c.cdOnly ? { label: 'Delete CD', act: 'cdx-del', id, icon: 'trash', danger: 1 } : { label: isMine(c) ? 'Delete album…' : 'Delete project…', act: 'ctx-delcol', id, icon: 'trash', danger: 1 }]; }; // verified digital albums can't be deleted here
-function trackMenu(t, inCol) { const base = trackMenuBase(t, inCol).filter(x => !(isVerifiedRO(ownerCol(t)) && x && (RO_TRK_ACTS.has(x.act) || x.act === 'proj-open' || x.label === 'Status' || /^(Move|Duplicate|Link DAW)/.test(x.label || '')))), mi = modItems('song', t.id); return mi.length ? [...base, { sep: 1 }, ...mi] : base; }
+function trackMenu(t, inCol) { if (t && t.id) UI.tmT = { id: t.id, at: Date.now() }; /* the drawer opens on this song while its menu is open (dwHere) */ const base = trackMenuBase(t, inCol).filter(x => !(isVerifiedRO(ownerCol(t)) && x && (RO_TRK_ACTS.has(x.act) || x.act === 'proj-open' || x.label === 'Status' || /^(Move|Duplicate|Link DAW)/.test(x.label || '')))), mi = modItems('song', t.id); return mi.length ? [...base, { sep: 1 }, ...mi] : base; }
 function trackMenuBase(t, inCol) { /* grouped like Untitled's song menu (bh-trackmenu): the project name on top · play, DAW, queue · Details, Rename, Edit · Export, Move, Duplicate, Add to, Song folder, Status, Versions · undesignated, remove, delete. The same names and order on the web and phone */
   const on = S.cur === t.id && S.playing, L = (t.links || [])[t.linkDef] || (t.links || [])[0], dupT = targetsMenu([t.id], 'dup-to'), addT = targetsMenu([t.id], 'bulk-copy', ''), here = S.view === 'collection' ? col(S.colId) : null;
   const so = instOf(t).map(trk)[0], inI = !inCol && instIn(here, t.id), edI = !!here && dgEditable(here); /* bh-instrumentals */
@@ -21056,7 +21131,7 @@ function artAct(a, el) { const c = cdCol(), k = el && el.dataset ? el.dataset.k 
   switch (b) {
     case 'cd-artnew': if (!artHas(c) && !cdNoEdit(c)) { UI.sx.tool = null; cdOpenTab(c.id, 'a'); save(); toast('New cover art for ' + c.name + ' (3000 × 3000 px), in its own tab.'); } return true;
     case 'cd-artopen': if (artHas(c)) { UI.sx.tool = sx ? 'cover' : UI.sx.tool; cdOpenTab(c.id, 'a'); } return true;
-    case 'cd-artdrw': if (artHas(c)) artPngSave(c).then(() => { const loc = drwTypeLoc('acov', c.id); if ($('#ps.psui') && psuWhere('content')) psuOpen('content'); else drwSetOpen(true); drwGo(loc); }); return true;
+    case 'cd-artdrw': if (artHas(c)) artPngSave(c).then(() => { const loc = drwTypeLoc('acov', c.id); drwSetOpen(true); drwGo(loc); }); return true;
     case 'cd-artlay': artGo(c, () => { if (typeof H !== 'undefined') H.t = 0; sxLayoutApply(k); if (sx) sxPanel(); else { renderCdPanel(); if (S.cd.view !== '3d') draw2D(); } }); return true;
     case 'cd-artplace': if (artHas(c)) { artPlace(c, k); if (sx) sxPanel(); } return true;
     case 'cd-artadv': if (artHas(c)) artAdvSet(c, !artAdvOn(c)).then(() => { if (sx) sxPanel(); }); return true;

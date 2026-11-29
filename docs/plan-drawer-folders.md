@@ -246,3 +246,13 @@ The row of pills under a project's tracklist (today: "Undesignated · 0" and "In
   which folders are there. With no folders linked, the deck shows one empty, hollow (dashed outline) pill reading
   **"Link folder"**. After you add one, a small **+** pill stays at the end to add another, until there are 6; then the
   + goes away.
+## One drawer, opens where you are: as built (2026-11-29, branch drawer-one)
+- **The Creator's built-in drawer is gone** (its in-canvas panel, the status bar launcher, its Ctrl+Space handling, Dock in Layout, and the Content Drawer panel in the Creator workspace). Ctrl+Space in the Creator opens the app-wide
+  Content Drawer (#dwhost). Same store as before (c.drawer: folders, tags, parts, assets), so nothing was lost. In the Creator an image placed from the drawer goes on the canvas or a part (drwPlace); outside it is used as a cover.
+  "For this part" shows in the drawer only while the Creator is open.
+- **Quick Drawer** (qd* in index.html): a 280 × 280 floating window opened from the status bar's Quick Drawer button, over the CD, vinyl and cover art editors. Thumbnails of the project's pictures (covers first, then logo, artist
+  picture, imported and design images), a search box, drag to the canvas or a part, double-click to place (the full drawer's own drag code). Moved by its title, spot kept in S.prefs.qd. "Full drawer" opens the Content Drawer in the
+  same folder as "Go to current". Solid in every look (panel colour on --sxsolid).
+- **Dynamic opening** (dwHere): a closed drawer opens on a song's track folder (its track menu open, or a song selected), in the Creator on Materials › CDs / Vinyls / Cover Art (the CD's or vinyl's own file picked), on a project page on the
+  project's current version (Master, or the version you were last in: DW.ver), anywhere else where it was last. An open drawer stays put. The header's "Go to current" goes there, hidden when there is nothing current.
+- Tests: desktop/test/make-fixture.js (a fresh data folder with a project, 3 songs, a cover, a CD and a vinyl; the suites use it when COMPASS_CFG is not set), quick-drawer.e2e.js, content-drawer.e2e.js (rewritten).
