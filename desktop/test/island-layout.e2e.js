@@ -29,7 +29,7 @@ function wav(hz, secs = 30, sr = 8000) { const n = Math.round(secs * sr), b = Bu
       S.cols.unshift(a); out.a = a.id; S.prefs.dwPlace = 'side'; S.prefs.island = true; delete S.prefs.dwCard; delete S.prefs.dwW; S.cd.lock = false; S.prefs.idleCd = 30; applyPrefs(); save(); refresh(); return out; }, B64);
     await sleep(800);
     await ev(async P => { UI.playColId = P.a; playTrack(P['Second Song'], col(P.a).tracks.slice()); await new Promise(r => setTimeout(r, 900)); }, P);
-    const covers = ir => ev(ir => [...document.querySelectorAll('#main button, #main input, #main select, #main a[href], #main [data-act], #main [role="tab"]')].filter(e => !e.closest('#dwisl') && e.offsetWidth && e.offsetHeight).map(e => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.width < 900 && r.x < ir.r - 1 && ir.x < r.right - 1 && r.y < ir.b - 1 && ir.y < r.bottom - 1).map(({ e }) => (e.dataset.act || e.className || e.tagName).toString().slice(0, 40)), ir);
+    const covers = ir => ev(ir => [...document.querySelectorAll('#main button, #main input, #main select, #main a[href], #main [data-act], #main [role="tab"]')].filter(e => !e.closest('#dwisl') && !e.closest('#sxplay') /* the island takes the Creator player's place on purpose (owner) */ && e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden').map(e => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.width < 900 && r.x < ir.r - 1 && ir.x < r.right - 1 && r.y < ir.b - 1 && ir.y < r.bottom - 1).map(({ e }) => (e.dataset.act || e.className || e.tagName).toString().slice(0, 40)), ir);
     for (const T of ['dark', 'light']) {
       await tone(T); console.log('\n== ' + T);
       console.log('No top strip, the island floats over the page');
