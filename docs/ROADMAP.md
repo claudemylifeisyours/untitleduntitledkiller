@@ -177,3 +177,12 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 - The app is in alpha. From 2.0.133 the version shows as **"Alpha 0.2.<n>"** (2.0.133 → Alpha 0.2.133). The internal
   version number stays 2.0.<n> so the updater keeps working (it only offers a higher number); only the label changes.
 - The next build shows the Alpha label (owner meant a build, not a git branch).
+
+## Themes, next (owner, 2026-11-29) — after the theme trim lands
+- **Soundboard theme** restyled after an old **dial-up / rotary telephone**: the receiver-and-dial look, beige or black
+  bakelite, a rotary dial motif, coiled-cord details.
+- **Pudding Cap (experiment):** a theme styled after **pudding keycaps** (mechanical keyboard caps: a solid top over a
+  translucent, glowing base). Buttons are **3D keycaps**. **Dark = chocolate, light = vanilla.**
+- **Theme sounds (new):** a theme can bring its own sound set. Pudding Cap's clicks sound like **mechanical keyboard
+  switches** under pudding caps (a thocky press and release), made with the existing sounds system. They respect the
+  Sounds switches in Settings, and only play while that theme is in use.
