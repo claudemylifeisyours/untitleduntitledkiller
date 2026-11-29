@@ -71,6 +71,10 @@ Built after the folder tree lands. It is an online feature, so it needs the work
 - **Admin panel:** list shared folders (name, owner, member count, storage, last activity); see members; remove a
   member; take a folder down; ban an account from sharing. File contents are never shown (they're encrypted).
 - **Phone and web:** "Shared with me" and playing/downloading work there too; editing follows desktop.
+- **Notifications split (owner, 2026-11-29):** the Notifications tab gets a two-sided switch, like Projects | Albums:
+  **Feed** (likes, follows, replies, as now) and **Projects** (shared with you, member joined/left, files added, ownership
+  offers, and in phase 3 commits and merges). Each side has its own unread count. Built in this phase, because sharing
+  makes the first project notifications. Phone and web get the same switch.
 
 ## Stage 3: source control, main and branches (owner asked; Claude recommends yes, without full copies)
 Owner: "duplication of projects with branches and mains is recommended for true source control? tho it will take more storage"
@@ -82,6 +86,11 @@ Owner: "duplication of projects with branches and mains is recommended for true 
   changed the same thing. Deleting a branch frees only the files nothing else uses.
 - **History:** every save is a snapshot with who and when. Restore any file or the whole project to any snapshot.
   Snapshots older than the plan's limit are thinned (daily, then weekly) to cap storage.
+- **Any file or folder can have branches (owner):** not only whole projects. A single mix, a cover, a track folder or
+  Materials can each get "New branch". The drawer shows a branch badge and a picker on anything that has more than one.
+- **Commit:** a member saves changes on a branch with a short note ("louder vocals"). Every commit, merge and new branch
+  shows up for the collaboration's members under **Notifications › Projects**: who, what, which file or folder, the note,
+  and a click that opens it in the drawer (on that branch).
 - **Versions vs branches:** a version (Master, Deluxe) is a release edition that lives on. A branch is work in progress that
   merges back into main. Each version has its own main.
 - **Protect main** (owner's choice per collaboration): editors work on branches, and only the parent (or people the parent
