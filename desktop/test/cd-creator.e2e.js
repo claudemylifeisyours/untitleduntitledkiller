@@ -9,6 +9,7 @@ const D = path.join(__dirname, '..'), SHOTS = process.env.SHOTS || '', sleep = m
 const EXE = process.env.ELECTRON || path.join(D, 'node_modules/electron/dist/electron');
 let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes++; console.log('  ok  ' + what); } else { fails++; console.log('  FAIL ' + what + (info !== undefined ? '  ' + JSON.stringify(info) : '')); } };
 (async () => {
+  if (!process.env.COMPASS_CFG) process.env.COMPASS_CFG = await require('./make-fixture').fresh(); /* the shared profile may be empty: a fresh one with a project, 3 songs, a cover, a CD and a vinyl */
   const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
   const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
   await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { }); await sleep(6000);
@@ -126,11 +127,11 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await M.click(sb.cx, sb.cy, { button: 'right' }); await sleep(200); ok(await w.locator('#ctx').count() === 1, 'a plain right click still opens the menu');
     await K.press('Escape'); await sleep(100); if (await w.locator('#ctx').count()) await ev(() => closeCtx());
 
-    console.log('Parts bar, content drawer and scroll bars');
-    const geo = await ev(() => { const s = $('#psscroll'), r = s.getBoundingClientRect(), bar = r.top + s.clientHeight, f = $('#psfaces').getBoundingClientRect(), d = $('#psdrawerp').getBoundingClientRect(), th = getComputedStyle(s, '::-webkit-scrollbar-thumb').backgroundColor;
-      return { sbH: s.offsetHeight - s.clientHeight, sbW: s.offsetWidth - s.clientWidth, bar, faces: f.bottom, drawer: d.bottom, thumb: th, hasX: s.scrollWidth > s.clientWidth }; });
+    console.log('Parts bar and scroll bars (the Content Drawer is the app-wide one now: it is not in the canvas)');
+    const geo = await ev(() => { const s = $('#psscroll'), r = s.getBoundingClientRect(), bar = r.top + s.clientHeight, f = $('#psfaces').getBoundingClientRect(), th = getComputedStyle(s, '::-webkit-scrollbar-thumb').backgroundColor;
+      return { sbH: s.offsetHeight - s.clientHeight, sbW: s.offsetWidth - s.clientWidth, bar, faces: f.bottom, thumb: th, hasX: s.scrollWidth > s.clientWidth }; });
     ok(geo.hasX && geo.sbH > 0 && geo.sbH <= 12 && geo.sbW <= 12, 'thin scroll bars', geo);
-    ok(geo.faces <= geo.bar - 11.5 && geo.drawer <= geo.bar - 11.5, 'the parts bar and the drawer sit 12px above the scroll bar', geo);
+    ok(geo.faces <= geo.bar - 11.5, 'the parts bar sits 12px above the scroll bar', geo);
     await shot('cd-scrollbar-light');
     await ev(() => { S.prefs.theme = 'dark'; applyPrefs(); draw2D(); }); await sleep(400); await shot('cd-scrollbar-dark');
     await ev(() => { S.prefs.theme = 'light'; applyPrefs(); draw2D(); }); await sleep(300);

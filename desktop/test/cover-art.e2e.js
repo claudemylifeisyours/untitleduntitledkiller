@@ -18,13 +18,14 @@ const EXE = process.env.ELECTRON || path.join(D, 'node_modules/electron/dist/ele
 let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes++; console.log('  ok  ' + what); } else { fails++; console.log('  FAIL ' + what + (info !== undefined ? '  ' + JSON.stringify(info) : '')); } };
 /* a data folder the app may write to without asking (the Covers' copied PSDs go there) */
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'compass-art-')), DATA = path.join(TMP, 'data');
-if (process.env.COMPASS_CFG) { const f = path.join(process.env.COMPASS_CFG, 'Tamed Player', 'data-folders.json'); let L = []; try { L = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { } fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(f, JSON.stringify([...L, DATA])); }
 const launch = async () => {
   const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
   const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
   await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { }); await sleep(6000); return { app, w, errs };
 };
 (async () => {
+  if (!process.env.COMPASS_CFG) process.env.COMPASS_CFG = await require('./make-fixture').fresh();
+  if (process.env.COMPASS_CFG) { const f = path.join(process.env.COMPASS_CFG, 'Tamed Player', 'data-folders.json'); let L = []; try { L = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { } fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(f, JSON.stringify([...L, DATA])); }
   let { app, w, errs } = await launch(); const allErrs = [];
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
   const ev = (f, a) => w.evaluate(f, a), K = () => w.keyboard, M = () => w.mouse;
@@ -216,12 +217,12 @@ const launch = async () => {
     pg2 = await pngOf(); ok(pg2.n === 1 && pg2.R.src === pg.R.src && pg2.R.fp !== pg.R.fp && pg2.size !== pg.size, 'saving a changed cover the same day replaces that day’s file', { a: pg.R, b: pg2.R });
     await ev(id => { S.cd.artPng[id].day = '2026-01-01'; const L = S.cd.designs[id].art.art.layers.find(l => l.sm === 'title'); L.text = 'Changed again'; save(); }, id); await ev(() => saveNow()); await wait(id => S.cd.artPng[id].day !== '2026-01-01', id, 20000);
     pg2 = await pngOf(); ok(pg2.n === 2 && pg2.R.src !== pg.R.src, 'on another day a changed cover adds a new dated file', pg2.names);
-    await ev(id => { S.cd.drawerDock = true; S.cd.drawer = true; DRW.open = true; DRW.loc = ''; renderPsDrawer(); }, id); await sleep(500);
+    await ev(() => { dwOpen(true); drwGo(''); }); await sleep(500); /* the one app-wide Content Drawer (the Creator has no drawer of its own) */
     ok(await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.k).join() === 'T:projects,T:albums,T:acov,T:cds,T:vinyls'), 'the Content Drawer opens on its types: Projects, Albums, Album Covers, CDs, Vinyls');
     await w.locator('#cdrgrid .cdr-a[data-k="T:acov"]').dblclick(); await sleep(300); await w.locator(`#cdrgrid .cdr-a[data-k="${id}/tyacov"]`).dblclick(); await sleep(500);
     ok(await ev(() => [...$$('#cdrcrumbs .cdr-crumb')].map(b => b.textContent).join(' / ')) === `Content Drawer / Album Covers / ${name}` && await ev(() => $$('#cdrgrid .cdr-a[data-kind="a"]').length) === 2, 'Album Covers › <project> holds the saved PNGs');
     await shot('drawer-album-covers');
-    await ev(() => { S.cd.drawerDock = false; DRW.open = false; renderPsDrawer(); });
+    await ev(() => dwOpen(false));
     ok(await ev(id => { const c = col(id); return S.cd.designs[id].art.art.layers.length > 0; }, id), 'the cover art keeps its own layers');
 
     console.log('Design file, cloud sync');

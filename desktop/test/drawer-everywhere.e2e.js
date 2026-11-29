@@ -15,6 +15,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
   b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / sr * hz * 2 * Math.PI) * 9000), 44 + i * 2); return b; }
 
 (async () => {
+  if (!process.env.COMPASS_CFG) process.env.COMPASS_CFG = await require('./make-fixture').fresh(); /* the shared profile may be empty: a fresh one with a project, 3 songs, a cover, a CD and a vinyl */
   const launch = () => _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
   const app = await launch(), errs = []; const w = await app.firstWindow(); w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
   await sleep(6000);
@@ -59,7 +60,9 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok((await rect('#main .pact .dw-hero'))?.vis === true, 'the project page has a visible Content Drawer button');
     await w.locator('#main .pact .dw-hero').click(); await sleep(500);
     st = await state(); ok(st.open && st.side, 'the project page button opens the drawer'); ok(await ev(() => document.querySelector('#main .pact .dw-hero').getAttribute('aria-pressed') !== null), 'and shows its state');
-    ok(await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-type="audio"][data-c="${id}"]`), P.a), 'the drawer opens on this project and lists its songs as audio assets');
+    ok(await ev(id => DRW.loc === id + '/~m' && [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].some(n => n.textContent === 'Tracks'), P.a), 'the drawer opens on this project (its Master folder: dynamic opening)');
+    await ev(id => drwGo(id), P.a); await sleep(300);
+    ok(await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-type="audio"][data-c="${id}"]`), P.a), 'the project folder lists its songs as audio assets');
     ok(await ev(() => /Night Drive/.test(document.querySelector('#cdrcrumbs').textContent)), 'the path bar shows the project');
     await press('Control+Space'); ok(!(await state()).open, 'Ctrl+Space closes it again on a project page');
     await press('Control+Space'); ok((await state()).open, 'and opens it again');

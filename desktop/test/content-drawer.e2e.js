@@ -1,17 +1,18 @@
-// CD Creator Content Drawer end-to-end test in the real Electron app, with real mouse clicks, drags and keys: opening and closing
-// (launcher, Ctrl+Space, click away, Dock in Layout), project folders and subfolders, moving assets by dragging, import, tags, part
-// designation, filters and search, placing assets (double-click, drag onto the canvas, drag onto a part button), rename (F2), delete,
-// the tooltip, thumbnail size, saving across a reload and the cloud library (libDoc, project keys, fingerprint, merge from another device).
+// The Content Drawer end to end in the real Electron app, with real mouse clicks, drags and keys, in the Creator (the one app-wide drawer: the Creator's
+// early built-in drawer is gone): opening and closing (Ctrl+Space), project folders and subfolders, moving assets by dragging, import, tags, part
+// designation, filters and search, placing assets (double-click, drag onto the canvas, drag onto a part button), rename (F2), delete, the tooltip,
+// thumbnail size, saving across a reload and the cloud library (libDoc, project keys, fingerprint, merge from another device).
+// The Quick Drawer and where the drawer opens are in quick-drawer.e2e.js.
 // Run (Linux):  xvfb-run -a node desktop/test/content-drawer.e2e.js
-// Env: ELECTRON (electron binary), PLAYWRIGHT (module path), COMPASS_CFG (a copy of an app data folder holding at least one CD with a cover;
-// used as XDG_CONFIG_HOME, so it must contain "Tamed Player"; the test changes it), SHOTS (folder for screenshots, optional).
-// Build first: cd desktop && node make-page.js
+// Env: ELECTRON (electron binary), PLAYWRIGHT (module path), COMPASS_CFG (an app data folder used as XDG_CONFIG_HOME, so it must contain
+// "Tamed Player"; default: a fresh one from make-fixture.js), SHOTS (folder for screenshots, optional). Build first: cd desktop && node make-page.js
 const path = require('path'), fs = require('fs'), os = require('os');
 const { _electron } = require(process.env.PLAYWRIGHT || 'playwright');
 const D = path.join(__dirname, '..'), SHOTS = process.env.SHOTS || '', sleep = ms => new Promise(r => setTimeout(r, ms));
 const EXE = process.env.ELECTRON || path.join(D, 'node_modules/electron/dist/electron');
 let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes++; console.log('  ok  ' + what); } else { fails++; console.log('  FAIL ' + what + (info !== undefined ? '  ' + JSON.stringify(info) : '')); } };
 (async () => {
+  if (!process.env.COMPASS_CFG) process.env.COMPASS_CFG = await require('./make-fixture').fresh();
   const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
   const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
   await w.setViewportSize({ width: 1500, height: 950 }).catch(() => { }); await sleep(6000);
@@ -26,33 +27,34 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const png = await ev(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 120; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 320, 120); x.fillStyle = '#1060d0'; x.font = 'bold 64px Arial'; x.fillText('LOGO', 70, 85); return c.toDataURL('image/png').split(',')[1]; });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cdr-')), file = path.join(tmp, 'Band Logo.png'); fs.writeFileSync(file, Buffer.from(png, 'base64'));
   try {
-    const cid = await ev(() => { const c = cdList().find(x => S.cols.includes(x) && (x.covers || []).length); if (!c) return null; delete c.drawer; S.cd.drawerDock = false; S.cd.drawer = true; S.cd.drawerTile = 84; DRW.open = null; DRW.loc = ''; DRW.back = []; DRW.fwd = []; DRW.q = ''; DRW.filt = []; DRW.part = false; save(); return c.id; });
+    const cid = await ev(() => { const c = cdList().find(x => S.cols.includes(x) && (x.covers || []).length); if (!c) return null; delete c.drawer; S.cd.drawerTile = 84; DRW.open = null; DRW.loc = ''; DRW.back = []; DRW.fwd = []; DRW.q = ''; DRW.filt = []; DRW.part = false; save(); return c.id; });
     ok(!!cid, 'there is a project with a cover'); if (!cid) throw new Error('no project');
     await openCreator(cid);
     const cover = await ev(id => 'art:' + col(id).covers[0].id, cid);
 
-    console.log('Opening and closing');
-    ok(await ev(() => !$('#psdrawerp').classList.contains('open') && !!$('#psstatus .pss-cdr').offsetWidth && !$('#psdrawerp .cdr-launch')), 'an undocked drawer starts closed; its button is in the status bar, not over the canvas');
+    await ev(() => { S.prefs.dwPlace = 'bottom'; save(); }); /* docked at the bottom its header keeps the Import button (in the sidebar column it is in the Add menu) */
+    console.log('One drawer, opening and closing');
+    ok(await ev(() => !$('#ps #psdrawerp') && !$('.pss-cdr') && !$('.cdr-launch') && !$('#ps .ps-drawer') && !$('#cdrdock')), 'the Creator has no drawer of its own: no launcher, no drawer in the canvas, no Dock in Layout');
+    ok(await ev(() => !$('#dwhost') && !!$('#psstatus .pss-qd')), 'the app-wide drawer starts closed; the status bar has the Quick Drawer button');
     await shot('drawer-closed');
-    await w.locator('#psstatus .pss-cdr').click(); await sleep(400);
-    ok(await ev(() => $('#psdrawerp').classList.contains('open') && $('#psdrawer').offsetHeight > 150), 'the launcher opens the drawer');
+    await K.press('Control+Space'); await sleep(500);
+    ok(await ev(() => !!$('#dwhost #psdrawerp.open') && $('#psdrawer').offsetHeight > 150), 'Ctrl+Space in the Creator opens the app-wide Content Drawer');
+    ok(await ev(id => DRW.loc === id + '/~m.mt.cd', cid), 'and it opens on this CD (Materials > CDs): dynamic opening');
+    await ev(() => drwGo('')); await sleep(300);
     const types = await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.kind + ':' + t.dataset.k).join());
-    ok(types === 't:T:projects,t:T:albums,t:T:acov,t:T:cds,t:T:vinyls', 'it opens on the Creator’s folder types, in order: Projects, Albums, Album Covers, CDs, Vinyls (bh-cover-stickers)', types);
+    ok(types === 't:T:projects,t:T:albums,t:T:acov,t:T:cds,t:T:vinyls', 'its top level is the folder types, in order: Projects, Albums, Album Covers, CDs, Vinyls (bh-cover-stickers)', types);
     ok(await ev(() => [...$$('#cdrgrid .cdr-a .cdr-n')].map(t => t.textContent).join() === 'Projects,Albums,Album Covers,CDs,Vinyls' && DRW_KINDS.some(k => k[0] === 'mkt') && !drwKinds().some(k => k[0] === 'mkt')), 'their names; Marketing is kept for later and not shown');
     await tile('t', 'T:projects').dblclick(); await sleep(300);
     const first = await ev(() => [...$$('#cdrgrid .cdr-a')].slice(0, 2).map(t => t.dataset.kind + ':' + t.dataset.k));
     ok(first[0] === 'p:' + cid && first[1] && first[1].startsWith('p:'), 'Projects holds one folder per project, the one being edited first', first);
     ok(await ev(id => { const r = $$('#cdrtree .cdr-tn'); return r[0].dataset.drop === '' && r[1].dataset.drop === 'T:projects' && r[2].dataset.drop === id; }, cid), 'the folder tree lists the drawer, Projects, then the edited project first');
-    const cvb = await w.locator('#cd2d').boundingBox();
-    await M.click(cvb.x + cvb.width / 2, cvb.y + 40); await sleep(300);
-    ok(await ev(() => !$('#psdrawerp').classList.contains('open')), 'a click on the canvas closes the undocked drawer');
-    await M.click(cvb.x + cvb.width / 2, cvb.y + 40); await K.press('Control+Space'); await sleep(400);
-    ok(await ev(() => $('#psdrawerp').classList.contains('open')), 'Ctrl+Space opens it');
-    await K.press('Control+Space'); await sleep(300);
-    ok(await ev(() => !$('#psdrawerp').classList.contains('open')), 'Ctrl+Space closes it');
-    await K.press('Control+Space'); await sleep(300);
+    await K.press('Control+Space'); await sleep(400);
+    ok(await ev(() => !$('#dwhost') && !$('#psdrawerp')), 'Ctrl+Space closes it');
+    await K.press('Control+Space'); await sleep(400);
+    ok(await ev(() => !!$('#dwhost #psdrawerp.open')), 'and opens it again');
 
     console.log('Folders');
+    await ev(() => drwGo('T:projects')); await sleep(300); /* reopening went to the CD (dynamic opening) */
     await tile('p', cid).dblclick(); await sleep(300);
     ok(await ev(id => DRW.loc === id, cid), 'double-clicking a project folder opens it');
     ok(await tile('a', cover).count() === 1, 'the project folder holds the project cover');
@@ -159,7 +161,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await w.evaluate(u => S.cd.sheet === 'front' && design(cdCol()).front.layers.some(l => l.src === u), up), 'dragging an asset onto a part button places it on that part');
     await shot('drawer-placed');
 
-    console.log('Tooltip, size, rename, delete, dock');
+    console.log('Tooltip, size, rename, delete');
     { const L = w.locator(`#cdrgrid .cdr-a[data-k="${up}"]`); await L.scrollIntoViewIfNeeded(); await sleep(250); await L.hover(); await sleep(900); }
     const tip = await w.evaluate(() => { const t = $('#cdrtip'); return t ? t.textContent : ''; });
     ok(/Band Logo/.test(tip) && /320 × 120 px/.test(tip) && /brand mark/.test(tip) && /Disc, Back/.test(tip), 'hovering shows name, dimensions, tags and parts', tip);
@@ -176,16 +178,9 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await w.evaluate(cv => !!$(`#cdrgrid .cdr-a[data-k="${cv}"]`), cover), 'Restore Removed Assets brings it back');
     await w.locator(`#cdrgrid .cdr-a[data-k="${up}"]`).click(); await K.press('Delete'); await sleep(300); await w.locator('#modal [data-act="confirm-ok"]').click(); await sleep(400);
     ok(await w.evaluate(([id, u]) => !col(id).drawer.ups.length && !$(`#cdrgrid .cdr-a[data-k="${u}"]`) && !!srcs[u], [cid, up]), 'Delete removes an imported image; layers that use it keep it');
-    await w.locator('#cdrdock').click(); await sleep(300);
-    const dk = await w.evaluate(() => ({ dock: S.cd.drawerDock, sb: parseFloat(getComputedStyle($('#psscroll')).bottom), h: $('#psdrawer').offsetHeight }));
-    ok(dk.dock && dk.sb >= dk.h, 'Dock in Layout keeps the print sheet’s scroll area above the drawer', dk);
-    await shot('drawer-docked');
-    const cb2 = await w.locator('#cd2d').boundingBox(); await M.click(cb2.x + 30, cb2.y + 30); await sleep(300);
-    ok(await w.evaluate(() => $('#psdrawerp').classList.contains('open')), 'a docked drawer stays open on a click elsewhere');
-    await w.locator('#cdrdock').click(); await sleep(200); await M.click(cb2.x + 30, cb2.y + 30); await sleep(300);
-    ok(await w.evaluate(() => !$('#psdrawerp').classList.contains('open') && !S.cd.drawerDock), 'undocked, it closes again on a click elsewhere');
+    await shot('drawer-in-creator');
     console.log('Vinyl');
-    await w.evaluate(() => { cdAct('cd-fmt', { dataset: { k: 'vinyl' } }); S.cd.view = '2d'; refresh(); }); /* the vinyl opens as its own tab (bh-vinsplit), in 3D since 2.0.105: this step works on the flat sheet */ await sleep(700); await K.press('Control+Space'); await sleep(400);
+    await w.evaluate(() => { cdAct('cd-fmt', { dataset: { k: 'vinyl' } }); S.cd.view = '2d'; refresh(); }); /* the vinyl opens as its own tab (bh-vinsplit), in 3D since 2.0.105: this step works on the flat sheet */ await sleep(700); await ev(() => { if (!DW.open) dwOpen(true); drwGo(cdCol().id); }); await sleep(400); /* the drawer is already open: it stays where it is, so go to the project */
     { const vis = await w.locator('#psfaces button[data-k="vLabelA"]').isVisible().catch(() => false); /* a narrow canvas folds the vinyl parts into the Parts menu */
       if (vis) await w.locator('#psfaces button[data-k="vLabelA"]').click(); else { await w.locator('#psfaces .psf-more').click(); await sleep(250); await w.locator('#ctx [data-act="cd-face"][data-k="vLabelA"]').click(); } } await sleep(400);
     { const b = await w.locator('#cd2d').boundingBox(); /* the visible art above the open drawer and the parts bar */ await drag(await mid(w.locator(`#cdrgrid .cdr-a[data-k="${cover}"]`)), { x: b.x + b.width / 2, y: b.y + Math.min(b.height * .25, 120) }); }
