@@ -32,7 +32,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
   const noOverflow = async () => ev(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.body.scrollWidth <= innerWidth + 1);
   let [IW, IH] = await resize(1500, 950);
   try {
-    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
+    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; delete S.prefs.dwCard; S.cd.lock = false; applyPrefs(); save(); });
     /* two projects with real songs: Night Drive (Intro, Second Song) and Bonus Disc (Alt Take) */
     const B64 = [440, 550, 660].map(h => wav(h).toString('base64'));
     const P = await ev(async b64 => { const blob = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type: 'audio/wav' }), out = {};
@@ -92,7 +92,36 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     await w.locator('#dwisl .dwi-info').click(); await sleep(500);
     ok(await ev(() => document.querySelector('#dwisl').classList.contains('open') && !!document.querySelector('#dwisl .dwi-big')), 'clicking the island opens the Now Playing card');
     const card = await rect('#dwisl'), big = await rect('#dwisl .dwi-big');
-    ok(card && big && Math.abs(big.w - big.h) < 2 && big.w > 150, 'a big square cover', big); ok(card && card.b < IH && card.r <= IW && card.y >= 0, 'the card fits the window', card);
+    ok(card && big && Math.abs(big.w - big.h) < 2 && big.w > 150, 'a big square cover', big); ok(card && card.w > card.h && Math.abs(card.w - 520) < 4 && card.h > 170 && card.h < 230, 'the card is a horizontal rectangle, about 520 x 200', card);
+    ok(await ev(() => { const c = document.querySelector('#dwisl .dwi-big').getBoundingClientRect(), t = document.querySelector('#dwisl .dwi-tt').getBoundingClientRect(), bar = document.querySelector('#dwisl .dwi-bar').getBoundingClientRect(), pp = document.querySelector('#dwisl .dwi-big-pp').getBoundingClientRect(), row = document.querySelector('#dwisl .dwi-row').getBoundingClientRect(); return c.right <= t.left && c.right <= bar.left && t.top < bar.top && bar.bottom < pp.top && pp.bottom < row.top + 2; }), 'cover on the left; title, progress, transport and the small row stack on the right');
+    ok(await ev(() => !!document.querySelector('#dwisl [data-act="dw-pin"]') && !!document.querySelector('#dwisl .dwi-grip')), 'the card has a pin button and a grip');
+
+    console.log('The Message button: only with unread messages, with its own corner');
+    await ev(() => { UI.socBadge = 0; S.msgFloat = false; mfSync(); }); await sleep(200);
+    ok(await ev(() => document.querySelector('#msgfab').hidden === true), 'with no unread messages the Message button is gone');
+    ok(await ev(() => document.body.classList.contains('mf-zone')), 'its corner stays reserved for it even then');
+    ok(await ev(() => !!document.querySelector('#side .navbtn[data-view="social"]') && /^\s*Social/.test(document.querySelector('#side .navbtn[data-view="social"]').textContent)), 'Social (the way to Messages) is in the sidebar, named Social');
+    await ev(() => { UI.socBadge = 3; mfSync(); }); await sleep(250);
+    ok(await ev(() => !document.querySelector('#msgfab').hidden && /Message/.test(document.querySelector('#msgfab').textContent)), 'with unread messages the button shows');
+    ok(await ev(() => (document.querySelector('#msgfab .soc-badge') || {}).textContent === '3'), 'and carries a badge with the count');
+    { const bc = await ev(() => { const b = document.querySelector('#msgfab .soc-badge'), c = getComputedStyle(b); return { bg: c.backgroundColor, col: c.color }; }); ok(bc.bg !== 'rgba(0, 0, 0, 0)' && bc.bg !== 'transparent', 'the badge is a solid pill, not transparent', bc); }
+    await ev(() => { UI.socBadge = 250; mfSync(); }); await sleep(250);
+    ok(await ev(() => (document.querySelector('#msgfab .soc-badge') || {}).textContent === '99+'), 'the badge is capped at 99+');
+    await ev(() => { const u = document.createElement('div'); u.className = 'upw'; u.id = 'tst-upw'; u.style.cssText = 'position:fixed;right:18px;width:300px;height:120px'; document.body.appendChild(u); S.prefs.dwCard = { hx: 'r', dx: 8, hy: 'b', dy: 8, pin: false }; dwIslPlace(); }); await sleep(300);
+    { const R = await ev(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => !!a && !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+        return { fab: r('#msgfab'), card: r('#dwisl'), upw: r('#tst-upw'), dr: r('#dwhost'), toCard: hit(r('#msgfab'), r('#dwisl')), toUpw: hit(r('#msgfab'), r('#tst-upw')), toDrawer: hit(r('#msgfab'), r('#dwhost')) }; });
+      ok(R.fab && R.card && !R.toCard, 'the card, even dropped in the bottom right corner, never covers the Message button', R);
+      ok(R.fab && R.upw && !R.toUpw, 'the download/export stack stacks above the button, not over it', R);
+      ok(R.fab && R.dr && !R.toDrawer, 'the bottom-docked drawer does not cover it', R); }
+    await ev(() => { document.querySelector('#tst-upw').remove(); delete S.prefs.dwCard; dwIslPlace(); });
+    { const idle = await ev(() => { const c = getComputedStyle(document.querySelector('#msgfab')), b = getComputedStyle(document.querySelector('#msgfab'), '::before'); return { bg: c.backgroundColor, bi: c.backgroundImage, sh: c.boxShadow, o: b.opacity }; });
+      ok(/rgba\(0, 0, 0, 0\)|transparent/.test(idle.bg) && idle.bi === 'none' && idle.sh === 'none' && idle.o === '0', 'normally its background is transparent: no fill, no shadow, no halo', idle);
+      const f = await rect('#msgfab'); await M.move(f.x + f.w / 2, f.y + f.h / 2); await sleep(400);
+      const hov = await ev(() => { const c = getComputedStyle(document.querySelector('#msgfab')), b = getComputedStyle(document.querySelector('#msgfab'), '::before'); return { bg: c.backgroundColor, bi: c.backgroundImage, sh: c.boxShadow, o: b.opacity, bf: b.backdropFilter || b.webkitBackdropFilter, hsh: b.boxShadow }; });
+      ok((hov.bi !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(hov.bg)) && hov.sh !== 'none' && hov.o === '1' && /blur/.test(hov.bf || '') && hov.hsh !== 'none', 'on hover it gets a fill, a drop shadow and a blurred halo around it', hov);
+      await shot('message-button-hover'); await M.move(300, 300); await sleep(300); }
+    await ev(() => { UI.socBadge = 0; mfSync(); });
+ ok(card && card.b < IH && card.r <= IW && card.y >= 0, 'the card fits the window', card);
     ok(await ev(() => !!document.querySelector('#dwisl .dwi-tt b') && !!document.querySelector('#dwisl .dwi-dots') && !!document.querySelector('#dwisl .dwi-bar .js-fill') && !!document.querySelector('#dwisl .js-cur') && !!document.querySelector('#dwisl .js-rem') && !!document.querySelector('#dwisl input[data-vol]') && !!document.querySelector('#dwisl [data-act="hub-devs"]')), 'title, artist, ⋯ menu, progress with elapsed and remaining, big controls, volume and Devices');
     ok(await ev(() => ['pb-shuf', 'rep', 'pb-queue', 'eq', 'dw-viz'].every(a => !!document.querySelector(`#dwisl [data-act="${a}"]`))), 'shuffle, repeat, queue, equalizer and CD visualizer are in a small row');
     await shot('island-expanded-dark');
@@ -106,12 +135,28 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     await w.locator('#dwisl .dwi-info').click(); await sleep(400); await M.click(700, 400); await sleep(400);
     ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a click outside folds it back');
 
-    console.log('Dragging the island');
-    await sleep(600); const i0 = await rect('#dwisl'), from = { x: i0.x + 60, y: i0.y + 24 };
+    console.log('Dragging and pinning the card');
+    const mini = await rect('#dwisl'); ok(mini && mini.r > IW - 90 && mini.y < 40, 'the small island stays at the top right', mini);
+    await M.move(mini.x + 60, mini.y + 24); await M.down(); await M.move(mini.x + 20, mini.y + 60, { steps: 4 }); await M.move(mini.x - 300, mini.y + 160, { steps: 8 }); await M.up(); await sleep(400);
+    ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')) && Math.abs(((await rect('#dwisl')).x) - mini.x) < 3, 'the minimized island does not move');
+    await w.locator('#dwisl .dwi-info').click(); await sleep(500);
+    await sleep(600); const i0 = await rect('#dwisl'), from = { x: i0.x + 8, y: i0.y + 100 };
     await M.move(from.x, from.y); await M.down(); await M.move(from.x - 40, from.y + 40, { steps: 4 }); await M.move(from.x - 420, from.y + 160, { steps: 10 }); await M.up(); await sleep(500);
-    const i1 = await rect('#dwisl'); ok(Math.abs((i1.x - i0.x) + 420) < 6 && Math.abs((i1.y - i0.y) - 160) < 6, 'the island follows the pointer when dragged anywhere in the app', { i0, i1 });
-    ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a drag does not open the card');
-    const saved = await ev(() => S.prefs.dwIsl); ok(saved && Number.isFinite(saved.r) && Number.isFinite(saved.t), 'its spot is kept in the preferences', saved);
+    const i1a = await rect('#dwisl'); ok(Math.abs((i1a.x - i0.x) + 420) < 6 && Math.abs((i1a.y - i0.y) - 160) < 6, 'the card follows the pointer when dragged by its edge to anywhere in the app', { i0, i1a });
+    ok(await ev(() => document.querySelector('#dwisl').classList.contains('open')), 'a drag does not fold the card');
+    const saved = await ev(() => S.prefs.dwCard); ok(saved && Number.isFinite(saved.dx) && Number.isFinite(saved.dy), 'its spot is kept in the preferences', saved);
+    { const g = await rect('#dwisl .dwi-grip'); await M.move(g.x + 8, g.y + 12); await M.down(); await M.move(g.x - 20, g.y + 30, { steps: 4 }); await M.move(g.x - 60, g.y + 60, { steps: 4 }); await M.up(); await sleep(400);
+      const i1b = await rect('#dwisl'); ok(Math.abs((i1b.x - i1a.x) + 68) < 8 && Math.abs((i1b.y - i1a.y) - 48) < 8, 'the grip drags it too', { i1a, i1b }); await ev(() => { S.prefs.dwCard = { ...S.prefs.dwCard }; }); }
+    { const E = await rect('#dwisl'); await M.move(E.x + 8, E.y + 100); await M.down(); await M.move(E.x + 2, E.y + 100, { steps: 3 }); await M.move(-6, E.y + 100, { steps: 6 }); await M.up(); await sleep(400);
+      const e1 = await rect('#dwisl'); ok(Math.abs(e1.x - 8) < 2, 'it snaps to the left edge when dropped within 16 px of it', e1);
+      await M.move(e1.x + 8, e1.y + 100); await M.down(); await M.move(e1.x + 20, e1.y + 100, { steps: 3 }); await M.move(e1.x + 300, e1.y + 100, { steps: 6 }); await M.up(); await sleep(400); }
+    const i1c = await rect('#dwisl'); const pos = { x: i1c.x, y: i1c.y };
+    await w.locator('#dwisl [data-act="dw-pin"]').click(); await sleep(400);
+    ok(await ev(() => S.prefs.dwCard.pin === true && document.querySelector('#dwisl [data-act="dw-pin"]').getAttribute('aria-pressed') === 'true'), 'the pin button pins the card');
+    await M.click(700, 400); await sleep(400); ok(await ev(() => document.querySelector('#dwisl').classList.contains('open')), 'a click outside does not fold a pinned card');
+    await goLibrary(); await ev(async id => { act('col', { dataset: { id } }); await new Promise(r => setTimeout(r, 600)); }, P.a);
+    { const k = await rect('#dwisl'); ok(k && k.vis && Math.abs(k.x - pos.x) < 3 && Math.abs(k.y - pos.y) < 3 && await ev(() => document.querySelector('#dwisl').classList.contains('open')), 'it stays open, in place, while the page changes', { k, pos }); }
+    const i1 = i1c;
     await ev(() => { save(); }); await sleep(1500);
 
     console.log('Placement and island kept across a reload');
@@ -119,12 +164,14 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok(await ev(() => S.prefs.dwPlace) === 'bottom', 'the placement is remembered after a reload');
     ok((await state()).open === false && await sideShown(), 'the drawer itself starts closed');
     await goLibrary(); await press('Control+Space'); st = await state(); ok(st.open && st.bottom, 'it opens where it was last', st);
-    const i2 = await rect('#dwisl'); ok(i2 && Math.abs(i2.x - i1.x) < 3 && Math.abs(i2.y - i1.y) < 3, 'the island is where it was dragged to', { i1, i2 });
+    const i2 = await rect('#dwisl'); ok(i2 && Math.abs(i2.x - i1.x) < 3 && Math.abs(i2.y - i1.y) < 3 && await ev(() => S.prefs.dwCard.pin === true && document.querySelector('#dwisl').classList.contains('open')), 'after a reload the card is open, pinned and where it was dragged to', { i1, i2 });
     const [W3, H3] = await resize(1100, 760, true);
-    const i3 = await rect('#dwisl'); ok(i3 && i3.x >= 0 && i3.r <= W3 && i3.y >= 0 && i3.b <= H3, 'when the window shrinks the island is clamped into it', { i3, W3, H3 });
+    const i3 = await rect('#dwisl'); ok(i3 && i3.x >= 0 && i3.r <= W3 && i3.y >= 0 && i3.b <= H3, 'when the window shrinks the card is clamped into it', { i3, W3, H3 });
     ok(await noOverflow(), 'nothing is cut off in a 1100 px window (Bottom)');
     [IW, IH] = await resize(1500, 950);
-    await ev(() => { delete S.prefs.dwIsl; save(); dwSync(); }); await sleep(300);
+    await w.locator('#dwisl [data-act="dw-exp"]').click(); await sleep(500);
+    { const m = await rect('#dwisl'); ok(m && !(await ev(() => document.querySelector('#dwisl').classList.contains('open'))) && m.r > IW - 90 && m.y < 40, 'minimizing sends it back to the top right', m); ok(await ev(() => !S.prefs.dwCard.pin && Number.isFinite(S.prefs.dwCard.dx)), 'and lets go of the pin but remembers the spot'); }
+    await ev(() => { delete S.prefs.dwCard; save(); dwSync(); }); await sleep(300);
     await press('Control+Space'); st = await state(); ok(!st.open && !st.bottom, 'closing the bottom drawer lets go of the space');
     ok(await ev(() => { const b = document.querySelector('#bar'); return !!b && b.offsetWidth > 300; }) && !(await rect('#dwisl')), 'the player bar comes back and the island goes');
 

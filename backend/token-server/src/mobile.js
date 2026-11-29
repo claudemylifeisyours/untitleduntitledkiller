@@ -2642,13 +2642,13 @@ function songVersions(c, t) { const vc = verCan(c), cur = dswCur(t), day = ts =>
     .concat([{ sep: 1 }], vc ? [{ label: 'Add new version…', icon: DSWI.plus, run: () => { dswOpen(c, t, 'info'); DSW.repl = false; const f = $('#dsw-file'); if (f) f.click(); } }] : [], [{ label: 'Manage versions…', icon: DSWI.sheet, run: () => dswOpen(c, t, 'info') }])); }
 /* source tags (bh-srctag): a song saved from someone's chat message or post (in Compass Music Player on a computer) keeps who sent it in
    t.from { kind, handle, artist, name, chatId, msgId, postId, threadId, at }: ids and a name only, never the message's words. Its chip shows
-   their artist name, else @username. Tap it: where it came from, View profile, Remove tag. Messages and Feed threads are in
+   their artist name, else @username. Tap it: where it came from, View profile, Remove tag. Messages and Social threads are in
    Compass Music Player on a computer, so the way to the message is there; a post opens their profile, where it is. Blocks either way
    (you blocked them, or no such profile for you): the name shows, the profile doesn't open. */
 const SRCK = ['dm', 'group', 'channel', 'post', 'reply'], SRCP = {};
 const srcOf = t => t && t.from && typeof t.from === 'object' && SRCK.indexOf(t.from.kind) >= 0 ? t.from : null;
 const srcName = f => { const P = f.handle && SRCP[f.handle]; return (P && P.artist_on && P.artist) || f.artist || (f.handle ? '@' + f.handle : f.name || 'Someone'); };
-const srcWhere = f => ({ dm: 'Sent to you in a message', group: 'Sent in a group', channel: 'Posted in a channel', reply: 'From a reply in the Feed', post: f.threadId ? 'From a thread in the Feed' : 'From a post in the Feed' })[f.kind];
+const srcWhere = f => ({ dm: 'Sent to you in a message', group: 'Sent in a group', channel: 'Posted in a channel', reply: 'From a reply in Social', post: f.threadId ? 'From a thread in Social' : 'From a post in Social' })[f.kind];
 const srcTracks = () => (st.cloud && st.cloud.tracks) || [];
 function srcChip(t, cls) { const f = srcOf(t); if (!f) return ''; srcWarm(f.handle); const nm = srcName(f), P = (f.handle && SRCP[f.handle]) || {}, av = P.avatar || '';
   return '<span class="srcchip' + (cls ? ' ' + cls : '') + '" role="button" tabindex="0" data-srcchip="' + esc(t.id) + '" data-cls="' + esc(cls || '') + '" data-h="' + esc(f.handle || '') + '" title="' + esc(srcWhere(f)) + '" aria-label="' + esc('From ' + nm + '. ' + srcWhere(f)) + '"><i class="srcav"' + (av ? ' style="background-image:url(&quot;' + esc(av) + '&quot;)"' : '') + '>' + (av ? '' : esc(nm.replace(/^@/, '').slice(0, 1).toUpperCase())) + '</i><span>' + esc(nm) + '</span></span>'; }
