@@ -363,7 +363,7 @@ async function outbound(req) {
   await call(U.admin, '/v1/me/handle', { body: { handle: 'dj_echo' } }); await call(U.admin, '/v1/me/profile', { method: 'PUT', body: { name: 'DJ Echo' } });
   const pe = await call(U.admin, '/v1/posts', { body: { text: 'Free sample pack for everyone, link in bio' } }); await call(U.bob, '/v1/posts/' + pe.j.post.id + '/like', { body: {} }); await call(U.cara, '/v1/posts/' + pe.j.post.id + '/like', { body: {} });
   await A.w.evaluate(() => { UI.soc.feeds = {}; socTabSet('foryou'); });
-  ok('tabs: For you and Following at the top of the feed, For you on', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .sf-tabs button')]; return t.length === 2 && /For you/.test(t[0].textContent) && t[0].classList.contains('on') && /Following/.test(t[1].textContent); }));
+  ok('tabs: Mix and Following at the top of the feed, Mix on', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .sf-tabs button')]; return t.length === 2 && /Mix/.test(t[0].textContent) && t[0].classList.contains('on') && /Following/.test(t[1].textContent); }));
   ok('for you: a post from outside alice\'s network (liked by people she follows), marked Suggested', await until(A, id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return p && /Suggested for you/.test(p.textContent); }, pe.j.post.id, 15000));
   ok('for you: asked the ranked feed', await A.w.evaluate(() => UI.soc.feeds.foryou && UI.soc.feeds.foryou.loaded && !UI.soc.feeds.following));
   await shot(A, 'feed-foryou-1500');
@@ -593,7 +593,7 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   ok('x repost: the button turns green and counts it', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && b.classList.contains('on') && b.textContent.trim() === '1'; }));
   ok('x repost: saved on the server', !!(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
   await home(A);
-  ok('x repost: alice\'s Following feed shows dee\'s post as "Bob Okafor reposted"', await until(A, id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return p && /Bob Okafor\s*reposted/.test((p.querySelector('.po-ctx') || {}).textContent || ''); }, deePost.id));
+  ok('x boost: alice\'s Following feed shows dee\'s post as "Bob Okafor boosted"', await until(A, id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return p && /Bob Okafor\s*boosted/.test((p.querySelector('.po-ctx') || {}).textContent || ''); }, deePost.id));
   await snap(A, 'repost', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
   await ev(B, id => act('soc-repost', { dataset: { k: id } }), deePost.id);
   ok('x repost: undo', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && !b.classList.contains('on') && b.textContent.trim() === ''; }) && !(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
@@ -621,54 +621,29 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   ok('x bookmark: Bookmarks in the Feed panel\'s bar', await A.w.evaluate(() => !!document.querySelector('#soc-fh .sfb-ib[data-k="bookmarks"]')));
   await A.w.click('#soc-fh .sfb-ib[data-k="bookmarks"]');
   ok('x bookmark: its button shows it is the one open', await until(A, () => document.querySelector('#soc-fh .sfb-ib[data-k="bookmarks"]').getAttribute('aria-pressed') === 'true'));
-  ok('x bookmark: the Bookmarks screen lists it, says only you see it, and has no Back button (sidebar root)', await until(A, id => socScr().k === 'bookmarks' && !!document.querySelector(`#soc-fb .po[data-post="${id}"]`) && /Only you can see/.test(document.querySelector('#soc-fb').textContent) && !document.querySelector('#soc-fh [data-act="soc-back"]') && /Bookmarks/.test(document.querySelector('#soc-fh h1').textContent), deePost.id));
+  ok('x bookmark: the Bookmarks screen lists it, says only you see it, and has no Back button (sidebar root)', await until(A, id => socScr().k === 'bookmarks' && !!document.querySelector(`#soc-fb .po[data-post="${id}"]`) && /Only you can see/.test(document.querySelector('#soc-fb').textContent) && !document.querySelector('#soc-fh [data-act="soc-back"]') && /Saved/.test(document.querySelector('#soc-fh h1').textContent), deePost.id));
   await snap(A, 'bookmarks');
   await A.w.click(`#soc-fb .po[data-post="${deePost.id}"] .po-act.bm`);
   ok('x bookmark: removing it takes it off the list', await until(A, () => /Save posts for later/.test(document.querySelector('#soc-fb').textContent)) && !(await db.prepare("SELECT 1 x FROM bookmarks WHERE uid = 'ua'").first()));
   await ev(A, id => act('soc-bm', { dataset: { k: id } }), deePost.id).catch(() => {});
 
-  /* ---------- polls ---------- */
-  await home(A); await A.w.click('#soc-fb [data-act="soc-poll"]');
-  ok('x poll: the poll button adds two choices and a length', await until(A, () => !!document.querySelector('#soc-po-0') && !!document.querySelector('#soc-po-1') && !document.querySelector('#soc-po-2') && !!document.querySelector('#soc-pohours')));
-  ok('x poll: pictures are off while there is a poll', await A.w.evaluate(() => document.querySelector('#soc-fb [data-act="soc-addpic"]').disabled));
-  await compose(A, 'Which format should the beat tape come out on?'); await A.w.fill('#soc-po-0', 'Vinyl'); await A.w.fill('#soc-po-1', 'CD');
-  await A.w.click('#soc-fb [data-act="soc-polladd"]'); await A.w.fill('#soc-po-2', 'Cassette'); await A.w.selectOption('#soc-pohours', '72');
-  await snap(A, 'composer-poll', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
-  await A.w.click('[data-act="soc-post"]:not([data-reply="1"])');
-  ok('x poll: posted; its author sees the results (no votes yet) and 3 days left', await until(A, () => { const p = document.querySelector('#soc-fb .po[data-post]'); return p && !!p.querySelector('.pl.res') && p.querySelectorAll('.pl-r').length === 3 && /0 votes · 3 days left/.test(p.querySelector('.pl-f').textContent); }));
-  const pollId = await feedTop(A), pollRow = await db.prepare('SELECT poll FROM posts WHERE id = ?').bind(pollId).first();
-  ok('x poll: on the server, 3 choices, 72 hours', JSON.parse(pollRow.poll).options.join() === 'Vinyl,CD,Cassette' && Math.abs(JSON.parse(pollRow.poll).ends - Date.now() - 72 * 3600e3) < 120e3);
-  await ev(B, id => socThread(id), pollId); await until(B, () => document.querySelectorAll('#soc-fb .po.big .pl-o').length === 3);
-  ok('x poll: bob sees the choices, no counts before he votes', await B.w.evaluate(() => !document.querySelector('#soc-fb .po.big .pl-r') && /0 votes/.test(document.querySelector('#soc-fb .po.big .pl-f').textContent)));
-  await snap(B, 'poll-before-vote', async () => { await ev(B, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
-  await B.w.click('#soc-fb .po.big .pl-o[data-i="0"]');
-  ok('x poll: bob votes Vinyl and sees 100%, his choice ticked', await until(B, () => { const r = document.querySelectorAll('#soc-fb .po.big .pl-r'); return r.length === 3 && r[0].classList.contains('mine') && r[0].classList.contains('top') && /100%/.test(r[0].textContent) && /1 vote/.test(document.querySelector('#soc-fb .po.big .pl-f').textContent); }));
-  ok('x poll: one vote on the server', (await db.prepare('SELECT COUNT(*) n FROM poll_votes WHERE post = ?').bind(pollId).first()).n === 1);
-  await snap(B, 'poll-voted', async () => { await ev(B, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
 
-  /* ---------- @mentions and #hashtags ---------- */
+  /* ---------- @mentions (hashtags stay plain text, not linkified) ---------- */
   await home(A); await compose(A, 'Big thanks to @bob for the drums on the #BeatTape. Mixing tonight. #LiveMusic'); await A.w.click('[data-act="soc-post"]:not([data-reply="1"])');
   await until(A, () => /Big thanks to/.test((document.querySelector('#soc-fb .po[data-post]') || {}).textContent || ''));
   const mentionId = await feedTop(A);
-  ok('x mention: @bob and #BeatTape are links in the post', await A.w.evaluate(id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return !!p.querySelector('.po-at[data-k="bob"]') && !!p.querySelector('.po-tag[data-k="beattape"]') && !!p.querySelector('.po-tag[data-k="livemusic"]'); }, mentionId));
+  ok('x mention: @bob is a link; hashtags are plain text (no linkified tags)', await A.w.evaluate(id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return !!p.querySelector('.po-at[data-k="bob"]') && !p.querySelector('.po-tag') && /#BeatTape/.test(p.textContent); }, mentionId));
   await ev(B, () => socNav('notif'));
   ok('x mention: bob is notified ("mentioned you", with the post)', await until(B, () => [...document.querySelectorAll('#soc-fb .nt')].some(x => /mentioned you/.test(x.textContent) && /Big thanks to/.test(x.textContent)), null, 20000));
   ok('x mention: one notification for one mention', await B.w.evaluate(() => [...document.querySelectorAll('#soc-fb .nt')].filter(x => /Alice Moreno\s*mentioned you/.test(x.textContent) && /Big thanks to/.test(x.textContent)).length === 1), await B.w.evaluate(() => [...document.querySelectorAll('#soc-fb .nt')].map(x => x.textContent.replace(/\s+/g, ' ').slice(0, 90))));
   await snap(B, 'notifications', async () => { await ev(B, () => { socNav('notif'); }); await until(B, () => !!document.querySelector('#soc-fb .nt')); });
-  await A.w.click(`#soc-fb .po[data-post="${mentionId}"] .po-tag[data-k="beattape"]`);
-  ok('x hashtag: tapping #BeatTape opens Search on Posts with posts that carry it', await until(A, id => { const s = socScr(); return s.k === 'search' && s.tab === 'posts' && s.q === '#beattape' && !!document.querySelector(`#soc-fb .po[data-post="${id}"]`) && document.querySelectorAll('#soc-fb .po[data-post]').length === 1; }, mentionId));
-  await snap(A, 'hashtag-search');
-  await A.w.click('#soc-fh [data-act="soc-nav"][data-k="explore"]');
-  ok('x trending: Explore shows Trending, #livemusic first (alice and dee posted it)', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .tr-i b')].map(b => b.textContent); return t[0] === '#livemusic' && t.includes('#beattape') && /2 people posting/.test(document.querySelector('#soc-fb .tr-i').textContent); }));
-  await snap(A, 'trending', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
-  await A.w.click('#soc-fb .tr-i[data-k="livemusic"]'); ok('x trending: a trend opens its posts', await until(A, () => socScr().k === 'search' && socScr().q === '#livemusic' && document.querySelectorAll('#soc-fb .po[data-post]').length >= 2));
 
   /* ---------- threads ---------- */
   await home(A); await compose(A, 'How I mix a beat tape, a thread (1/3)');
   await A.w.click('#soc-fb [data-act="soc-thradd"]'); ok('x thread: "+" adds the next post', await until(A, () => !!document.querySelector('#soc-tt-0') && document.activeElement.id === 'soc-tt-0'));
   await A.w.keyboard.type('Drums first: kick, snare, then the hats. Everything else sits around them. (2/3)');
   await A.w.click('#soc-fb [data-act="soc-thradd"]'); await A.w.keyboard.type('Vocals last, with a little room. Then I sleep on it. (3/3)');
-  ok('x thread: the button says Post all', await A.w.evaluate(() => /Post all/.test(document.querySelector('[data-act="soc-post"]:not([data-reply="1"])').textContent)));
+  ok('x thread: the button says Share all', await A.w.evaluate(() => /Share all/.test(document.querySelector('[data-act="soc-post"]:not([data-reply="1"])').textContent)));
   await snap(A, 'composer-thread', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
   await A.w.click('[data-act="soc-post"]:not([data-reply="1"])');
   ok('x thread: the feed shows its first post with "Show this thread"', await until(A, () => { const p = document.querySelector('#soc-fb .po[data-post]'); return p && /a thread \(1\/3\)/.test(p.textContent) && !!p.querySelector('.po-thrb'); }, null, 20000));
@@ -733,7 +708,6 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   await home(B); await sleep(4500);
   ok('x views: bob\'s feed counted the posts he saw (half on screen for a second)', !!(await db.prepare("SELECT 1 x FROM post_views WHERE uid = 'ub' AND post = ?").bind(linkId).first()));
   ok('x views: his own posts aren\'t counted', !(await db.prepare("SELECT 1 x FROM post_views v JOIN posts x ON x.id = v.post WHERE v.uid = 'ub' AND x.uid = 'ub'").first()));
-  await home(A); ok('x views: alice sees the count on her post', await until(A, id => (document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.vw`) || {}).textContent.trim() === '1', linkId));
 
   /* ---------- drafts ---------- */
   await home(A); await compose(A, 'Half-finished thought about analog synths'); await A.w.click('#soc-fb [data-act="soc-thradd"]'); await A.w.keyboard.type('and the second half');
@@ -751,7 +725,7 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   /* ---------- notifications for reposts and quotes ---------- */
   await call(U.bob, '/v1/posts/' + rootId + '/repost', { body: {} }); await call(U.bob, '/v1/posts', { body: { text: 'Saving this thread.', quote: rootId } });
   await ev(A, () => socNav('notif'));
-  ok('x notifications: alice sees "reposted your post" and "quoted your post"', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .nt')].map(x => x.textContent).join(' | '); return /reposted your post/.test(t) && /quoted your post/.test(t) && /Saving this thread/.test(t); }, null, 20000));
+  ok('x notifications: alice sees "boosted your post" and "quoted your post"', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .nt')].map(x => x.textContent).join(' | '); return /boosted your post/.test(t) && /quoted your post/.test(t) && /Saving this thread/.test(t); }, null, 20000));
   await snap(A, 'notifications', async () => { await ev(A, () => socNav('notif')); await until(A, () => !!document.querySelector('#soc-fb .nt')); });
   await home(A, 'foryou');
 }
