@@ -12,6 +12,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.144 · 2026-11-29
+
+- Smoother everywhere: one set of soft, springy motions across the app, on computers, phones and the web. Settings › Reduce animations (or your system's reduce motion) turns it off.
+- Pages settle in softly when you switch, menus spring open from where you clicked, and windows open over a frosted-glass backdrop.
+- A page's cards come in one after another only when it opens, never again on a redraw.
+- Phone: tabs slide, projects slide in and out, sheets spring up and can be dragged down to close, and Now Playing springs up from the bottom.
+
 ## 2.0.143 · 2026-11-29
 
 - The Content Drawer docks anywhere: Left, Right, Bottom, or floating as a free panel. Pick from the placement key in its header.
