@@ -14,4 +14,8 @@ const get = async p => { const r = await mf.dispatchFetch('http://x' + p); retur
 { const r = await get('/dl/app/store/movie/02%20Missing.wav'); ok('a missing file is 404', r.s === 404, r); }
 { const r = await get('/dl/..%2Fsecret.txt'); ok('climbing out of dl/ is refused', r.s !== 200 && r.t !== 'no', r); }
 { const r = await get('/dl/app//secret.txt'); ok('a double slash is refused', r.s !== 200, r); }
+await R2.put('dl/app/index.html', 'NEW'); await R2.put('dl/apps/2.0.9/index.html', 'OLD');
+{ const r = await get('/dl/app/index.html?v=2.0.9&t=1'); ok('a versioned request gets that version (mid-publish safe)', r.s === 200 && r.t === 'OLD', r); }
+{ const r = await get('/dl/app/index.html?v=2.0.10'); ok('a version not kept falls back to the current file', r.s === 200 && r.t === 'NEW', r); }
+{ const r = await get('/dl/app/index.html?v=../x'); ok('a bad version is ignored', r.s === 200 && r.t === 'NEW', r); }
 await mf.dispose(); console.log(fails ? `${fails} FAILED` : 'all dl tests passed'); process.exit(fails ? 1 : 0);

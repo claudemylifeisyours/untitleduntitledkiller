@@ -126,7 +126,10 @@ async function route(req, env, ctx) {
   if ((p === '/download' || p === '/download/' || p === '/') && req.method === 'GET') return new Response(downloadPage(await downloadInfo(REPO, macRelease, env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...PAGE_HDRS } }); /* the download site: Windows and Mac */
   if (p.startsWith('/download/') && req.method === 'GET') return downloadApp(p.slice(10), env); /* Get desktop app: the newest Windows installer or Mac .dmg */
   { let dp = p; try { dp = decodeURIComponent(p); } catch (e) { } const dm = dp.match(/^\/dl\/([A-Za-z0-9][A-Za-z0-9 ._()\/-]*)$/); /* names with spaces and brackets too (store songs like "01 Movie Intro.wav"), the same names the app's updater accepts */ if (dm && !dm[1].includes('..') && !dm[1].includes('//') && (req.method === 'GET' || req.method === 'HEAD')) { /* Compass's own download + update store (installer, update feed, hotfix page files, icon): served from R2, never from GitHub, so the app never uses the repo as a CDN and no outage or suspension can break it */
-    const key = 'dl/' + dm[1], o = env.FILES && await env.FILES.get(key); if (!o) return new Response('Not found', { status: 404 });
+    /* live app files are also kept per version (dl/apps/<version>/...): the updater asks for ?v=<version>, so a check that lands
+       while a new version is being uploaded still gets a matching set (owner hit "A downloaded file did not match" mid-publish) */
+    let o = null, key = 'dl/' + dm[1]; { let v = ''; try { v = new URL(req.url).searchParams.get('v') || ''; } catch (e) { } if (env.FILES && /^app\//.test(dm[1]) && /^\d+(\.\d+){1,3}$/.test(v)) o = await env.FILES.get('dl/apps/' + v + '/' + dm[1].slice(4)); }
+    if (!o) o = env.FILES && await env.FILES.get(key); if (!o) return new Response('Not found', { status: 404 });
     const isExe = /\.(exe|dmg|zip|blockmap)$/.test(dm[1]), feed = dm[1].endsWith('latest.json');
     const h = new Headers({ 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'content-length': String(o.size), 'cache-control': feed ? 'public, max-age=60' : isExe ? 'public, max-age=600' : 'public, max-age=300', 'access-control-allow-origin': '*' });
     if (isExe) h.set('content-disposition', 'attachment; filename=\"' + dm[1].split('/').pop() + '\"');
