@@ -2242,7 +2242,7 @@ async function qSync() { if (qBusy || Q.i < 0 || !Q.rel || !Q.list[Q.i]) return;
   } finally { qBusy = false; } }
 const qWant = (ids, have, rl) => ids.map(tById).filter(t => t && (have[tkey(t)] !== false || rl));
 async function qPoll() { if (!auth.currentUser || Q.i < 0 || !/^(p|pd|pi|pu|ud):/.test(Q.rel || '') ) return; try { const info = await api('/v1/cloud'); if (info && info.libraryAt && st.cinfo && info.libraryAt !== st.cinfo.libraryAt) { await loadCloud(); if (st.proj || st.open) { try { render(); } catch (e) { } } } } catch (e) { } await qSync(); } /* a change from the computer or another device: the stamp moved, so the list is read again */
-setInterval(qPoll, 8000); document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
+setInterval(qPoll, 30000); /* every 30 s while open; also right before each next song and when the tab comes back */ document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
 async function edToLib(batch) { /* no computer has saved a library yet: the web keeps the list itself */
   const lib = await api('/v1/cloud/library'); if (!lib.empty && lib.by !== 'web') { ED.web = false; return edCall('POST', '/v1/cloud/edits', { ops: batch }); } /* a computer saved one meanwhile: the log from now on */
   const L = lib.empty ? { cols: [], tracks: [] } : lib; delete L.empty; batch.forEach(o => edApply(L, o)); Object.assign(L, { app: 'Compass', v: 2, by: 'web', at: Date.now() }); await edCall('PUT', '/v1/cloud/library', L); }
