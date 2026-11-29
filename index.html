@@ -4972,7 +4972,7 @@ function normalize() {
   if (!['library', 'collection', 'cd', 'store', 'market', 'launcher', 'settings'].includes(S.view)) S.view = 'library';
   if (!['projects', 'tracks', 'mine', 'archived', 'cds', 'stats', 'artists'].includes(S.libTab)) S.libTab = 'projects';
   S.cds = Array.isArray(S.cds) ? S.cds : [];
-  S.trash = Array.isArray(S.trash) ? S.trash.filter(x => x && Date.now() - x.at < 30 * DAY) : [];
+  S.trash = Array.isArray(S.trash) ? S.trash.filter(x => { const keep = x && Date.now() - x.at < 30 * DAY; if (!keep && x && x.kind === 'dfile' && x.up) { try { DB.del(x.up.src); } catch (e) { } } return keep; }) : [];
   if (S.rep === true) S.rep = 'all'; if (!['all', 'one'].includes(S.rep)) S.rep = false;
   S.side = { sort: 'custom', type: 'all', rel: 'all', ...(S.side || {}) };
   S.cols.forEach(c => { if (c.store && !c.release) c.release = { digital: 9.99, cd: null, at: Date.now() }; delete c.store; delete c.own; });
@@ -5516,7 +5516,7 @@ function trashProject(c) {
 }
 function trashTrack(t) {
   if (!t) return; if (S.cur === t.id) { Engine.pause(); S.cur = null; S.playing = false; }
-  S.trash.unshift({ kind: 'track', at: Date.now(), t: JSON.parse(JSON.stringify(t)), cols: S.cols.filter(c => c.tracks.includes(t.id)).map(c => [c.id, c.tracks.indexOf(t.id)]) });
+  S.trash.unshift({ kind: 'track', at: Date.now(), t: JSON.parse(JSON.stringify(t)), cols: S.cols.filter(c => c.tracks.includes(t.id)).map(c => [c.id, c.tracks.indexOf(t.id)]), dfiles: drwTakeFiles(t) /* bh-drawer-cloud: its dropped DAW copies wait with it */ });
   S.tracks = S.tracks.filter(x => x !== t); S.cols.forEach(c => c.tracks = c.tracks.filter(x => x !== t.id)); if (S.editId === t.id) closeDrawer();
   instForget(t.id); /* bh-instrumentals: its links go with it */
 }
@@ -5565,15 +5565,15 @@ async function dedupeSongs(quiet) { /* merges true duplicates: same audio (size 
   if (n) { save(); refresh(); if (!quiet) toast(`Merged ${plural(n, 'duplicate song')}`); } return n;
 }
 function restoreTrash(i) {
-  const x = S.trash[i]; if (!x) return; S.trash.splice(i, 1);
+  const x = S.trash[i]; if (!x) return; if (/^d(file|folder)$/.test(x.kind)) { if (trashRestoreDrawer(x)) { S.trash.splice(i, 1); save(); refresh(); renderPsDrawer(); } return; } S.trash.splice(i, 1);
   if (x.kind === 'project') { const c = x.c; delete c.parent; c.kids = (c.kids || []).filter(id => col(id) && !col(id).parent); c.kids.forEach(id => { col(id).parent = c.id; }); /* projects now in another folder stay there */ S.cols.push(c); (x.ts || []).forEach(t => { if (!trk(t.id)) { S.tracks.push(t); DB.get(keyOf(t)).then(b => { if (b) { srcs[keyOf(t)] = URL.createObjectURL(b); refresh(); } }); } }); if (x.design) S.cd.designs[c.id] = x.design; if (x.alts) (S.cd.alts = S.cd.alts || {})[c.id] = x.alts; toast('Restored ' + c.name); }
-  else { const t = x.t; S.tracks.push(t); x.cols.forEach(([cid, idx]) => { const c = col(cid); if (c && !c.tracks.includes(t.id)) c.tracks.splice(Math.min(idx, c.tracks.length), 0, t.id); }); DB.get(t.id).then(b => { if (b) srcs[t.id] = URL.createObjectURL(b); refresh(); }); toast('Restored ' + t.title); }
+  else { const t = x.t; S.tracks.push(t); drwGiveFiles(x.dfiles); x.cols.forEach(([cid, idx]) => { const c = col(cid); if (c && !c.tracks.includes(t.id)) c.tracks.splice(Math.min(idx, c.tracks.length), 0, t.id); }); DB.get(t.id).then(b => { if (b) srcs[t.id] = URL.createObjectURL(b); refresh(); }); toast('Restored ' + t.title); }
   save(); refresh();
 }
 function purgeTrash(i) {
-  const x = S.trash[i]; if (!x) return; S.trash.splice(i, 1);
+  const x = S.trash[i]; if (!x) return; S.trash.splice(i, 1); if (/^d(file|folder)$/.test(x.kind)) { trashPurgeDrawer(x); save(); refresh(); return; }
   if (x.kind === 'project') { (x.c.covers || []).forEach(cv => { if (!S.cols.some(c => (c.covers || []).some(k => k.id === cv.id))) DB.del('art:' + cv.id); }); (x.ts || []).forEach(t => { if (trk(t.id)) return; tombSong(t.id); DB.del(t.id); (t.versions || []).forEach(v => DB.del(v.id)); }); }
-  else { tombSong(x.t.id); DB.del(x.t.id); (x.t.versions || []).forEach(v => DB.del(v.id)); }
+  else { tombSong(x.t.id); DB.del(x.t.id); (x.t.versions || []).forEach(v => DB.del(v.id)); (x.dfiles || []).forEach(d => trashPurgeDrawer({ kind: 'dfile', up: d.up })); }
   save(); refresh();
 }
 /* "Name's Version": an editable project made from a digital album */
@@ -6457,6 +6457,7 @@ function openModal(kind, id, x = {}) {
         ${block('')}
         ${G.map(g => `<details class="tm-grp" open><summary>${ico('folder', 14)} <b>${esc(g.name)}</b><span class="grow"></span><button class="linkbtn" data-act="tm-gren" data-id="${t.id}" data-k="${g.id}">Rename</button><button class="linkbtn" data-act="tm-gdel" data-id="${t.id}" data-k="${g.id}">Remove</button></summary>${block(g.id)}</details>`).join('')}</div>
       <div class="cov-foot">${window.tpDesktop && tpDesktop.proj ? `<button class="btn" data-act="tm-link" data-id="${t.id}">${ico('link', 14)} Link a project file</button>` : ''}<button class="btn" data-act="tm-ver-add" data-id="${t.id}">${ico('plus', 14)} Add a version</button><button class="btn" data-act="tm-gnew" data-id="${t.id}">${ico('folder', 14)} New folder</button><span class="grow"></span><button class="btn primary" data-act="close-modal">Done</button></div>`;
+  } else if (kind === 'dtool') { h = drwToolHTML(); /* bh-drawer-cloud: Clear duplicates, Clean up */
   } else if (kind === 'ficon') { h = ficonHTML(id); /* bh-folders: the folder icon window */
   } else if (kind === 'folddel') { h = folderDelHTML(id);
   } else if (kind === 'covers') {
@@ -8473,6 +8474,114 @@ const DRW_VREF = /^~[\w.-]{1,160}$/; /* a preset folder's id (see drwVKids) */
 const DRW_ICU = /^data:image\/png;base64,[A-Za-z0-9+\/=]{1,30000}$/; /* a custom folder icon: a small PNG, drawn only as an <img> */
 const DRW_NOPATH = 'Copy saved, use Link project file… to open it in your DAW'; /* a DAW file dropped on the drawer has no path on this computer (the app can't read one) */
 const DRW = { iconT: null, icq: '', open: null, loc: '', back: [], fwd: [], sel: null, ctx: null, q: '', filt: [], part: false, exp: new Set(), cur: null, meta: {}, tried: new Set(), tagT: null, press: null };
+/* ===== bh-drawer-cloud: plan, cloud sync of the drawer's files, and the storage tools =====
+   (docs/plan-drawer-folders.md › Final tier rules.) The plan is the WORKER's answer (GET /v1/cloud: tier, drawerSync), cached in S.plan with the
+   account it belongs to, so the drawer still knows it offline. The app never decides it, and the worker refuses drawer uploads (dr:<id>) below Artist.
+   The worker's ENFORCE_PLANS switch (default OFF) decides whether any of this is gated; while off it says yes to every account.
+   Free and Listener: the drawer is a view of the songs and covers, plus everything filed before. Cover images are free on every plan.
+   Artist and up: custom folders, Materials, project and design files, links, versions, folder icons, cloud sync and the storage tools.
+   Losing the plan only stops syncing: local files, folders and links stay and keep working. */
+const drwPlan = () => { const P = S.plan, u = UI.acct && UI.acct.signedIn && UI.acct.uid; return P && (!u || P.uid === u) ? P : null; }; /* the last answer for this account (signed out: the last one there was) */
+const drwPaid = () => { const P = drwPlan(); return P ? !!P.sync : true; }; /* no answer yet: the full drawer. The worker's ENFORCE_PLANS switch is off by default and then answers "yes" for everyone, so nobody sees a prompt until plans are enforced */
+function drwNeed(what) { toast(what + ' needs an Artist plan or higher.'); return false; }
+function drwPlanSet(d) {
+  const uid = UI.acct && UI.acct.uid; if (!d || typeof d !== 'object' || !uid || typeof d.drawerSync !== 'boolean') return; const old = S.plan;
+  S.plan = { uid, tier: String(d.tier || 'free').slice(0, 20), sync: d.drawerSync, at: Date.now() };
+  if (!old || old.uid !== uid || old.sync !== d.drawerSync) { saveSoon(); try { renderPsDrawer(); storagePaint(); } catch (e) { } }
+}
+async function drwPlanLoad() { const C = CLD(); if (!C) return; try { const r = await C.json('GET', '/v1/cloud'); if (r && r.ok) drwPlanSet(r.data); } catch (e) { } }
+const drwCK = src => 'dr:' + String(src).replace(/^cdimg:/, ''); /* a drawer source file's name in the cloud */
+const cloudDb = k => /^dr:/.test(k) ? 'cdimg:' + k.slice(3) : k; /* and back to its name on this computer */
+/* what goes up in the library list: below Artist, only what the drawer held before the paid features (no source files, links, versions or icons) */
+function drwForCloud(D) { if (drwPaid() || !D || !Array.isArray(D.ups)) return D; const fs = new Set(D.ups.filter(u => u.file).map(u => u.src)), items = {};
+  for (const [k, v] of Object.entries(D.items || {})) if (!fs.has(k) && !/^wl:/.test(k)) items[k] = v; const { vers, links, icons, ...r } = D; return { ...r, ups: D.ups.filter(u => !u.file), items }; }
+/* the list that came down is newer than what this computer keeps: below Artist nothing local is dropped */
+function drwKeepLocal(d, prev) { if (!prev || !Array.isArray(prev.ups)) return d; const have = new Set(d.ups.map(u => u.src));
+  prev.ups.filter(u => u.file && !have.has(u.src)).forEach(u => { d.ups.push(u); if (prev.items && prev.items[u.src]) d.items[u.src] = prev.items[u.src]; });
+  for (const k of ['vers', 'links', 'icons']) if (prev[k] && !d[k]) d[k] = prev[k]; for (const [k, v] of Object.entries(prev.items || {})) if (/^wl:/.test(k) && !d.items[k]) d.items[k] = v; return d; }
+async function drwFetchFiles(C) { /* source files another computer uploaded: fetched here (Artist and up) */
+  const miss = []; for (const c of S.cols) { if (!c.drawer) continue; for (const u of drwOf(c).ups) if (u.file && !srcs[u.src] && !(await DB.get(u.src))) miss.push(u.src); } if (!miss.length) return;
+  const h = await C.json('POST', '/v1/cloud/have', { keys: miss.map(drwCK) }), there = new Set((h && h.ok && h.data.have) || []);
+  for (const src of miss) { if (!there.has(drwCK(src))) continue; const f = await C.get(drwCK(src)).catch(() => null); if (f && f.ok) { const b = new Blob([f.data], { type: f.type }); await DB.put(src, b); srcs[src] = URL.createObjectURL(b); } } }
+function drwCloudDrop(list) { const C = CLD(); if (!C || !list.length) return; C.json('POST', '/v1/cloud/remove', { keys: list.flatMap(x => [x.src, drwCK(x.src)]).filter(k => /^[A-Za-z0-9:_.-]{1,120}$/.test(k)) }).then(r => { if (r && r.ok && S.cloud) S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; }).catch(() => { }); }
+/* ---- storage tools (Artist and up) ---- */
+const DRW_BIG = 25 * 1024 * 1024;
+const drwHex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+const drwSha = async b => drwHex(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
+const drwCols = () => S.cols.filter(c => !isFolder(c) && !c.example && c.drawer);
+function drwSheetLayers(c) { const out = [], sh = d => d && typeof d === 'object' ? [...Object.values(d), ...Object.values(d.vinyl && typeof d.vinyl === 'object' ? d.vinyl : {})] : [];
+  [(S.cd.designs || {})[c.id], ...((S.cd.alts || {})[c.id] || [])].forEach(d => sh(d).forEach(sd => ((sd && sd.layers) || []).forEach(l => { if (l && l.type === 'img') out.push(l); }))); return out; }
+function drwUsedSrcs(c) { const s = new Set(); drwSheetLayers(c).forEach(l => { if (l.src) s.add(l.src); if (l.mask && l.mask.src) s.add(l.mask.src); }); if (c.logo) s.add(c.logo); S.tracks.forEach(t => (t.links || []).forEach(L => { if (L.file) s.add(L.file); })); return s; }
+/* a file out of the drawer into Recently deleted (its bytes stay on this computer for the 30 days) */
+function drwTrashUp(c, u) { const D = drwOf(c, true), it = D.items[u.src]; D.ups = D.ups.filter(x => x.src !== u.src); delete D.items[u.src]; D.at = Date.now();
+  S.trash.unshift({ kind: 'dfile', at: Date.now(), cid: c.id, cname: c.name, up: { ...u }, item: it ? JSON.parse(JSON.stringify(it)) : null }); }
+function drwTrashFolder(c, f) { const D = drwOf(c, true), ic = D.icons && D.icons[f.id]; D.folders = D.folders.filter(x => x.id !== f.id); if (D.icons) delete D.icons[f.id]; D.at = Date.now();
+  S.trash.unshift({ kind: 'dfolder', at: Date.now(), cid: c.id, cname: c.name, f: { ...f }, icon: ic || null }); }
+/* the files a deleted song took with it (the DAW copies the drawer kept for its project links) */
+function drwTakeFiles(t) { const fs = new Set((t.links || []).map(L => L.file).filter(Boolean)), out = []; if (!fs.size) return out;
+  S.cols.forEach(c => { const D = c.drawer; if (!D || !Array.isArray(D.ups)) return; D.ups.filter(u => fs.has(u.src)).forEach(u => { out.push({ cid: c.id, up: { ...u }, item: D.items && D.items[u.src] ? JSON.parse(JSON.stringify(D.items[u.src])) : null }); D.ups = D.ups.filter(x => x !== u); if (D.items) delete D.items[u.src]; D.at = Date.now(); }); }); return out; }
+function drwGiveFiles(list) { (list || []).forEach(x => { const c = col(x.cid); if (!c) return; const D = drwOf(c, true); if (!D.ups.some(u => u.src === x.up.src)) D.ups.push(x.up); if (x.item) D.items[x.up.src] = x.item; D.at = Date.now(); DB.get(x.up.src).then(b => { if (b) srcs[x.up.src] = URL.createObjectURL(b); }); }); }
+const trashName = x => x.kind === 'project' ? x.c.name : x.kind === 'dfile' ? x.up.name : x.kind === 'dfolder' ? x.f.name : x.t.title;
+const trashKind = x => x.kind === 'project' ? (KINDS[x.c.type] || 'Project') : x.kind === 'dfile' ? 'Drawer file · ' + (x.cname || '') : x.kind === 'dfolder' ? 'Drawer folder · ' + (x.cname || '') : 'Song';
+function trashRestoreDrawer(x) { const c = col(x.cid); if (!c) { toast('Its project is gone, so it can’t go back.'); return false; } const D = drwOf(c, true);
+  if (x.kind === 'dfile') { if (!D.ups.some(u => u.src === x.up.src)) D.ups.push(x.up); if (x.item) D.items[x.up.src] = x.item; DB.get(x.up.src).then(b => { if (b) { srcs[x.up.src] = URL.createObjectURL(b); renderPsDrawer(); } }); }
+  else { if (!D.folders.some(f => f.id === x.f.id)) D.folders.push(x.f); if (x.icon) (D.icons = D.icons || {})[x.f.id] = x.icon; }
+  D.at = Date.now(); toast('Restored ' + trashName(x)); return true; }
+function trashPurgeDrawer(x) { if (x.kind === 'dfile') { const keep = S.cols.some(c => c.drawer && drwOf(c).ups.some(u => u.src === x.up.src)); if (!keep) { DB.del(x.up.src); drwCloudDrop([x.up]); } } }
+/* the drawer's files, their sizes and their hashes */
+async function drwFiles() { const out = []; for (const c of drwCols()) for (const u of drwOf(c).ups) { const b = await DB.get(u.src); if (b) out.push({ c, u, b, size: b.size || 0 }); } return out; }
+async function drwScanDups() { const groups = [], by = new Map();
+  for (const f of await drwFiles()) { if (!f.size) continue; const h = f.c.id + ':' + await drwSha(f.b); by.set(h, [...(by.get(h) || []), f]); }
+  for (const L of by.values()) if (L.length > 1) groups.push({ c: L[0].c, keep: L[0], dups: L.slice(1) }); return groups; }
+function drwDupApply(groups) { let n = 0, saved = 0;
+  for (const g of groups) { const c = g.c, D = drwOf(c, true), k = D.ups.find(x => x.src === g.keep.u.src);
+    for (const d of g.dups) { const du = D.ups.find(x => x.src === d.u.src); if (!du || !k) continue; /* the copy's users now use the one we keep */
+      S.tracks.forEach(t => (t.links || []).forEach(L => { if (L.file === du.src) L.file = k.src; })); if (c.logo === du.src) c.logo = k.src;
+      drwSheetLayers(c).forEach(l => { if (l.src === du.src) l.src = k.src; if (l.mask && l.mask.src === du.src) l.mask.src = k.src; });
+      const di = D.items[du.src], ki = drwItem(c, k.src); if (di) { if (!ki.f && di.f) ki.f = di.f; if (!di.hid) delete ki.hid; const tg = [...new Set([...(ki.tags || []), ...(di.tags || [])])], pt = [...new Set([...(ki.parts || []), ...(di.parts || [])])]; if (tg.length) ki.tags = tg; if (pt.length) ki.parts = pt; }
+      if (du.file) k.file = 1; drwTrashUp(c, du); n++; saved += d.size; } }
+  return { n, saved }; }
+async function drwScanClean() { const rows = [], files = await drwFiles(), used = new Map(drwCols().map(c => [c.id, drwUsedSrcs(c)]));
+  for (const f of files) { const it = drwOf(f.c).items[f.u.src] || {}, isUsed = used.get(f.c.id).has(f.u.src) || it.f || (it.tags || []).length || (it.parts || []).length;
+    if (f.size >= DRW_BIG) rows.push({ t: 'big', c: f.c, u: f.u, size: f.size, label: f.u.name, sub: 'Big file · ' + f.c.name });
+    else if (!isUsed) rows.push({ t: 'unused', c: f.c, u: f.u, size: f.size, label: f.u.name, sub: 'Not used by anything · ' + f.c.name }); }
+  for (const c of drwCols()) { const D = drwOf(c); D.folders.filter(f => !DRW_SYS[f.id] && !D.folders.some(x => x.p === f.id) && !Object.values(D.items).some(v => v.f === f.id)).forEach(f => rows.push({ t: 'empty', c, f, size: 0, label: f.name, sub: 'Empty folder · ' + c.name })); }
+  let cache = 0; for (const c of S.cols) for (const cv of c.covers || []) { const b = await DB.get('thumb:' + cv.id); if (b) cache += b.size || 0; } if (cache) rows.push({ t: 'cache', size: cache, label: 'Preview pictures', sub: 'Local cache · made again when needed' });
+  return rows; }
+async function drwCleanApply(rows) { let n = 0, out = 0; const gone = [];
+  for (const r of rows) { if (r.t === 'empty') { drwTrashFolder(r.c, r.f); n++; } else if (r.t === 'cache') { for (const c of S.cols) for (const cv of c.covers || []) { await DB.del('thumb:' + cv.id); Reflect.deleteProperty(srcs, 'thumb:' + cv.id); } out += r.size; }
+    else { drwTrashUp(r.c, r.u); gone.push(r.u); n++; out += r.size; } }
+  drwCloudDrop(gone); save(); renderPsDrawer(); return { n, bytes: out }; }
+/* automatic compression: lossless only. Pictures (PNG) are written again and kept only when smaller and every pixel is the same. Audio (WAV and AIFF
+   to FLAC) is NOT done: no MIT or BSD FLAC encoder could be vendored. Each file is looked at once. */
+async function drwPngLess(b) { try { const bm = await createImageBitmap(b), cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; const x = cv.getContext('2d'); x.drawImage(bm, 0, 0); bm.close();
+    const o = await new Promise(r => cv.toBlob(r, 'image/png')); if (!o || o.size >= b.size * .97) return null;
+    const a = x.getImageData(0, 0, cv.width, cv.height).data, bm2 = await createImageBitmap(o), c2 = document.createElement('canvas'); c2.width = bm2.width; c2.height = bm2.height; const y = c2.getContext('2d'); y.drawImage(bm2, 0, 0); bm2.close(); const z = y.getImageData(0, 0, c2.width, c2.height).data;
+    if (a.length !== z.length) return null; for (let i = 0; i < a.length; i++) if (a[i] !== z[i]) return null; return o; } catch (e) { return null; } }
+async function drwCompress() { if (!drwPaid() || S.drwAuto === false || drwCompress.busy) return 0; drwCompress.busy = true; let saved = 0; const seen = S.drwOpt = S.drwOpt || {};
+  try { for (const c of drwCols()) for (const u of drwOf(c).ups) { if (u.file || seen[u.src]) continue; const b = await DB.get(u.src); if (!b) continue; seen[u.src] = 1; if (b.type !== 'image/png' || b.size < 20000) continue;
+      const o = await drwPngLess(b); if (!o) continue; await DB.put(u.src, o); if (srcs[u.src]) try { URL.revokeObjectURL(srcs[u.src]); } catch (e) { } srcs[u.src] = URL.createObjectURL(o); saved += b.size - o.size; }
+    if (saved) { S.drwSaved = (S.drwSaved || 0) + saved; save(); renderPsDrawer(); } } finally { drwCompress.busy = false; } return saved; }
+async function drwSizes() { let local = 0, n = 0; for (const c of drwCols()) for (const u of drwOf(c).ups) { const b = await DB.get(u.src); if (b) { local += b.size || 0; n++; } } UI.drwSz = { local, n, at: Date.now() }; return UI.drwSz; }
+function drwToolMenu(x, y) { if (!drwPaid()) return; ctxMenu(x, y, [{ head: 'Storage tools' }, { label: 'Automatic compression: ' + (S.drwAuto === false ? 'Off' : 'On'), act: 'dt-auto', icon: 'save' }, { label: 'Clear duplicates…', act: 'dt-open', k: 'dups', icon: 'copy' }, { label: 'Clean up…', act: 'dt-open', k: 'clean', icon: 'trash' }]); }
+function drwStoreHTML() { const z = UI.drwSz, mine = `<p class="faint small" style="margin:0 0 8px">${z ? `${bytes(z.local)} in ${plural(z.n, 'drawer file')} on this computer.` : ''}</p>`;
+  if (!drwPaid()) return z ? `<div class="cap"><div class="cap-h"><b>Content Drawer</b></div>${mine}</div>` : ''; /* everyone sees the drawer's true size; only paid plans see the tools */
+  return `<div class="cap" id="drwtools"><div class="cap-h"><b>Content Drawer</b></div><p class="faint small" style="margin:0 0 8px">${z ? `${bytes(z.local)} in ${plural(z.n, 'drawer file')} on this computer. ` : ''}${S.drwSaved ? `Saved ${bytes(S.drwSaved)} by compression so far. ` : ''}Everything removed waits in Recently deleted for 30 days.</p>
+    <div class="crow"><button class="btn sm" data-act="dt-auto">Automatic compression: ${S.drwAuto === false ? 'Off' : 'On'}</button><button class="btn sm" data-act="dt-open" data-k="dups">Clear duplicates…</button><button class="btn sm" data-act="dt-open" data-k="clean">Clean up…</button></div></div>`; }
+function drwToolHTML() { const T = UI.dt || {}, rows = T.rows || [];
+  if (T.kind === 'dups') { const tot = rows.reduce((a, g) => a + g.dups.reduce((b, d) => b + d.size, 0), 0), n = rows.reduce((a, g) => a + g.dups.length, 0);
+    return `<div class="cov-head"><h2>Clear duplicates</h2><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div><div class="cov-body">${T.busy ? '<p class="faint">Looking…</p>' : n ? `<p class="faint small">${plural(n, 'copy', 'copies')} of files you already have (same contents) would go to Recently deleted, saving ${bytes(tot)}. One of each stays, and every folder and track that used a copy uses it.</p>
+      <div class="dt-list">${rows.map(g => g.dups.map(d => `<div class="cm-row"><span class="cm-t"><b>${esc(d.u.name)}</b><small>${esc(g.c.name)} · a copy of ${esc(g.keep.u.name)} · ${bytes(d.size)}</small></span></div>`).join('')).join('')}</div>` : '<p>No duplicates. Every file in your drawers is different.</p>'}</div>
+      <div class="cov-foot">${n ? `<button class="btn primary" data-act="dt-go">Clear ${plural(n, 'copy', 'copies')}</button>` : ''}<button class="btn" data-act="close-modal">Close</button></div>`; }
+  const sel = T.sel || new Set(), tot = rows.reduce((a, r, i) => a + (sel.has(i) ? r.size : 0), 0), h = { big: 'Big files', unused: 'Files nothing uses', empty: 'Empty folders', cache: 'Local cache' };
+  return `<div class="cov-head"><h2>Clean up</h2><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div><div class="cov-body">${T.busy ? '<p class="faint">Looking…</p>' : rows.length ? `<p class="faint small">Tick what to remove. Files and folders wait in Recently deleted for 30 days.</p>
+    ${['big', 'unused', 'empty', 'cache'].map(k => rows.some(r => r.t === k) ? `<h4 class="tm-sub">${h[k]}</h4>` + rows.map((r, i) => r.t !== k ? '' : `<label class="cm-row dt-row"><input type="checkbox" data-act="dt-tick" data-k="${i}" ${sel.has(i) ? 'checked' : ''}><span class="cm-t"><b>${esc(r.label)}</b><small>${esc(r.sub)}</small></span><span class="faint">${r.size ? bytes(r.size) : ''}</span></label>`).join('') : '').join('')}` : '<p>Nothing to clean up.</p>'}</div>
+    <div class="cov-foot">${rows.length ? `<button class="btn primary" data-act="dt-go" ${sel.size ? '' : 'disabled'}>Clean ${sel.size ? plural(sel.size, 'item') + (tot ? ' · ' + bytes(tot) : '') : ''}</button>` : ''}<button class="btn" data-act="close-modal">Close</button></div>`; }
+async function drwToolOpen(kind) { if (!drwPaid()) return; UI.dt = { kind, busy: true, rows: [], sel: new Set() }; openModal('dtool'); try { UI.dt.rows = kind === 'dups' ? await drwScanDups() : await drwScanClean(); } catch (e) { UI.dt.rows = []; } UI.dt.busy = false; if (UI.modal && UI.modal.kind === 'dtool') openModal('dtool'); }
+async function drwToolGo() { const T = UI.dt; if (!T || T.busy || !drwPaid()) return; let msg;
+  if (T.kind === 'dups') { const r = drwDupApply(T.rows); drwCloudDrop(T.rows.flatMap(g => g.dups.map(d => d.u))); save(); renderPsDrawer(); msg = r.n ? `Cleared ${plural(r.n, 'copy', 'copies')}. Saved ${bytes(r.saved)}. They wait in Recently deleted for 30 days.` : 'Nothing to clear.'; }
+  else { const r = await drwCleanApply([...T.sel].map(i => T.rows[i]).filter(Boolean)); msg = `Cleaned ${plural(r.n, 'item')}${r.bytes ? ', saved ' + bytes(r.bytes) : ''}. They wait in Recently deleted for 30 days.`; }
+  closeModal(); toast(msg); refresh(); storagePaint(); }
 const drwTag = s => String(s || '').toLowerCase().replace(/[\s_]+/g, ' ').replace(/[^\p{L}\p{N} .&+-]/gu, '').trim().slice(0, 24);
 /* the stored shape, checked (it can come from the cloud) */
 function drwClean(D) {
@@ -8626,7 +8735,7 @@ function drwDesigns(c, vin) {
 const drwDesOf = a => drwDesigns(a.c, a.type === 'vnd').find(x => x.src === a.src) || null;
 const drwDesThumb = a => { const x = drwDesOf(a); return (x && x.d.$ && x.d.$.cover && srcs['art:' + x.d.$.cover]) || artFull(a.c) || ''; };
 const drwNoPath = a => !!a && a.type === 'daw' && !!(a.L && a.L.file); /* a dropped DAW file: only a copy is kept, the DAW can't open it from here */
-function drwVAll(c) { const out = [], seen = new Set(), walk = id => { drwVAssets(c, id).forEach(a => { if (!seen.has(a.src)) { seen.add(a.src); out.push(a); } }); drwVKids(c, id).forEach(k => walk(k.id)); }; walk(null); return out; } /* a version shares its songs: each file once, under the Master first */
+function drwVAll(c, from) { const out = [], seen = new Set(), walk = id => { drwVAssets(c, id).forEach(a => { if (!seen.has(a.src)) { seen.add(a.src); out.push(a); } }); drwVKids(c, id).forEach(k => walk(k.id)); }; walk(from || null); return out; } /* a version shares its songs: each file once, under the Master first */
 const drwAt = a => a.vf !== undefined ? a.vf : drwIn(a.c, a); /* the folder an asset is shown in */
 function drwCount(c, fid) { const sub = drwSub(c, fid), have = new Set(); let n = 0; drwAssets(c, true).forEach(a => { if (sub.has(drwIn(c, a))) { n++; have.add(a.src); } }); sub.forEach(id => { if (id && id[0] === '~') drwVAssets(c, id).forEach(a => { if (!have.has(a.src)) { have.add(a.src); n++; } }); }); return n; }
 /* the Project files filter: which kind of project file an asset is, from the folder it is in (null: not a project file) */
@@ -8644,7 +8753,7 @@ function drwNewVersion(c, name) {
   if (/^master$/i.test(name) || D.vers.some(v => v.name.toLowerCase() === name.toLowerCase())) { toast('This project already has a version called ' + name); return null; }
   const v = { id: uid(), name, tracks: [...(c.tracks || [])] }; D.vers.push(v); DRW.exp.add(c.id); DRW.exp.add('T:projects'); drwChanged(c); return v; /* its Tracks start as the master's list; the songs are shared, not copied */
 }
-function drwVersionUI(c) { askText('Version name', 'Deluxe').then(n => { if (n == null) return; const v = drwNewVersion(c, n); if (v) { drwGo(drwLoc(c.id, '~' + v.id)); toast('Created ' + c.name + ' (' + v.name + ')'); } }); }
+function drwVersionUI(c) { if (!drwPaid()) return drwNeed('Creating a version'); askText('Version name', 'Deluxe').then(n => { if (n == null) return; const v = drwNewVersion(c, n); if (v) { drwGo(drwLoc(c.id, '~' + v.id)); toast('Created ' + c.name + ' (' + v.name + ')'); } }); }
 function drwDelVersion(c, f) {
   askSure('Delete ' + f.name + '?', 'Its folders go. The songs stay in the project, and files you added to it move up to the project folder.', 'Delete version').then(ok => { if (!ok) return; const D = drwOf(c, true); D.vers = (D.vers || []).filter(v => v.id !== f.ver);
     if (D.icons) Object.keys(D.icons).forEach(k => { if (k.startsWith('~' + f.ver + '.') || k === '~' + f.ver) delete D.icons[k]; });
@@ -8685,24 +8794,26 @@ function drwPfOf(c, fid) {
   const m = r.match(/^(~[\w-]+\.mt)(?:\.(cv|mk|cd|vy|kt|pf))?/); if (!m) return fid || null; if (m[2] === 'kt') return fid || null;
   return m[1] + '.' + (m[2] === 'cv' || m[2] === 'mk' ? m[2] + '.pf' : 'pf');
 }
+const drwImgFree = fid => !fid || fid === 'tyalbm' || fid === 'tyacov' || /^~[\w-]+\.mt(\.cv)?$/.test(fid); /* where a picture can go on any plan: the project folder, Albums and Covers, Materials and Cover Art */
 async function drwDrop(files, c, fid) {
-  files = [...files]; if (!c || !files.length) return; const T = drwTrackOf(c, fid), imgs = new Map(); let n = 0, odd = 0;
+  files = [...files]; if (!c || !files.length) return; const T = drwTrackOf(c, fid), imgs = new Map(); let n = 0, odd = 0, denied = 0;
   for (const f of files) { const nm = f.name || 'File', daw = drwDawOf(nm);
     if (daw && T) { const np = await drwLinkFile(c, T, daw, f); n++; toast(np ? nm + ': ' + DRW_NOPATH : 'Added ' + nm + ' to ' + dispTitle(T.t) + ' › Project Files'); continue; }
-    if (isImg(f)) { const to = /^~[\w-]+\.mt$/.test(fid || '') ? fid + '.cv' : fid; imgs.set(to || '', [...(imgs.get(to || '') || []), f]); continue; }
-    if (daw || DRW_DESIGN.test(nm)) { const to = drwPfOf(c, fid); await drwAddFile(c, to, f, nm, null, true); n++; toast('Added ' + nm + ' to ' + drwLocName(drwLoc(c.id, to))); continue; }
+    if (isImg(f)) { const to = /^~[\w-]+\.mt$/.test(fid || '') ? fid + '.cv' : fid; if (!drwPaid() && !drwImgFree(to)) { drwNeed('Filing pictures here'); denied = 1; continue; } imgs.set(to || '', [...(imgs.get(to || '') || []), f]); continue; } /* cover pictures are free on every plan; the rest of Materials and your own folders are Artist and up */
+    if (daw || DRW_DESIGN.test(nm)) { if (!drwPaid()) { drwNeed('Project and design files'); denied = 1; continue; } const to = drwPfOf(c, fid); await drwAddFile(c, to, f, nm, null, true); n++; toast('Added ' + nm + ' to ' + drwLocName(drwLoc(c.id, to))); continue; }
     if (T && T.part !== 'i' && (AUD.test(nm) || /^audio\//.test(f.type || ''))) { n += await drwAddAudio(c, T, [f]); continue; }
     if (T && T.part === 'i' && (AUD.test(nm) || /^audio\//.test(f.type || ''))) { n += await drwAddInstrumental(c, T, [f]); continue; }
     odd++; }
   for (const [to, L] of imgs) { await drwImport(L, c, to || null); n++; }
-  if (!n && odd) toast('That kind of file can’t go in the Content Drawer. Drop images, DAW projects or design files.');
+  if (!n && odd && !denied) toast('That kind of file can’t go in the Content Drawer. Drop images, DAW projects or design files.');
 }
 /* web links */
 function drwNewLink(c, fid, url, name) {
+  if (!drwPaid()) { drwNeed('Web links'); return null; }
   url = String(url || '').trim(); if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url; let u; try { u = new URL(url); } catch (e) { } if (!u || !/^https?:$/.test(u.protocol)) { toast('Enter a web address that starts with http:// or https://'); return null; }
   const svc = drwSvcOf(u.href), D = drwOf(c, true); D.links = D.links || []; const l = { id: uid(), name: String(name || '').trim().slice(0, 60) || DRW_SVC[svc][0] + ' link', url: u.href.slice(0, 1000), svc }; D.links.push(l); if (fid) drwItem(c, 'wl:' + l.id).f = fid; drwChanged(c); return l;
 }
-function drwLinkUI(c, fid) { askText('Link address', 'https://', 400).then(u => { if (u == null) return; askText('Name', DRW_SVC[drwSvcOf(/^[a-z]+:/i.test(u) ? u : 'https://' + u)][0] + ' link').then(n => { if (n == null) return; const l = drwNewLink(c, fid, u, n); if (l) { if (DRW.loc !== drwLoc(c.id, fid)) drwGo(drwLoc(c.id, fid)); DRW.sel = { kind: 'a', c: c.id, k: 'wl:' + l.id }; drwMarkSel(); toast('Added ' + l.name); } }); }); }
+function drwLinkUI(c, fid) { if (!drwPaid()) return drwNeed('Web links'); askText('Link address', 'https://', 400).then(u => { if (u == null) return; askText('Name', DRW_SVC[drwSvcOf(/^[a-z]+:/i.test(u) ? u : 'https://' + u)][0] + ' link').then(n => { if (n == null) return; const l = drwNewLink(c, fid, u, n); if (l) { if (DRW.loc !== drwLoc(c.id, fid)) drwGo(drwLoc(c.id, fid)); DRW.sel = { kind: 'a', c: c.id, k: 'wl:' + l.id }; drwMarkSel(); toast('Added ' + l.name); } }); }); }
 function drwOpenUrl(url) { if (/^https?:\/\//i.test(url || '')) { try { window.open(url, '_blank', 'noopener'); } catch (e) { } } }
 /* a stored file saved out to the computer (the only way to get a dropped file back out) */
 function drwSaveOut(src, name) { DB.get(src).then(async b => { if (!b) return toast('That file is not on this computer yet'); let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view'); await dl.save({ filename: name, data: b }); }).catch(() => toast('Couldn’t save that file')); }
@@ -8771,7 +8882,7 @@ function drwAllTags() { const t = new Set(); drwProjects().forEach(c => Object.v
 /* what the grid shows: project folders (top), or a folder's subfolders and assets; with a search or filter, every match under the folder */
 function drwView() {
   const P = drwParse(DRW.loc);
-  if (drwFiltering()) { const out = []; (P.c ? [P.c] : drwProjects()).forEach(c => { const keep = P.c ? drwSub(c, P.fid) : null, base = drwAssets(c), have = new Set(base.map(a => a.src)); [...base, ...drwVAll(c).filter(a => !have.has(a.src))].forEach(a => { if ((!keep || keep.has(drwAt(a))) && drwMatch(a)) out.push(a); }); }); return { projects: [], folders: [], assets: out, flat: true }; }
+  if (drwFiltering()) { const out = []; (P.c ? [P.c] : drwProjects()).forEach(c => { const keep = P.c ? drwSub(c, P.fid) : null, got = new Set(); /* bh-drawer-cloud: inside a version the files shown are the version's own (they were only found under the Master) */ [...drwAssets(c), ...drwVAll(c, P.c && P.fid && P.fid[0] === '~' ? P.fid : null)].forEach(a => { if (!got.has(a.src) && (!keep || keep.has(drwAt(a))) && drwMatch(a)) { got.add(a.src); out.push(a); } }); }); return { projects: [], folders: [], assets: out, flat: true }; }
   if (!P.c) return P.kind ? { projects: drwProjects(), kind: P.kind, folders: [], assets: [] } : { types: drwKinds(), projects: [], folders: [], assets: [] };
   const filed = drwAssets(P.c).filter(a => drwIn(P.c, a) === (P.fid || null)), more = DRW_SYS[P.fid] ? drwTypeAssets(P.c, P.fid).filter(a => !filed.some(b => b.src === a.src)) : [], virt = drwVAssets(P.c, P.fid).filter(a => ![...filed, ...more].some(b => b.src === a.src));
   return { projects: [], folders: drwKids(P.c, P.fid), assets: [...virt, ...filed, ...more] };
@@ -8784,7 +8895,7 @@ function drwShell() {
   return `<div class="cdr-box" id="psdrawer" role="region" aria-label="Content Drawer" tabindex="-1">
     <div class="cdr-grip" title="Drag to resize the Content Drawer"></div>
     <header class="cdr-head"><b class="cdr-title">${ico('folder', 14)}Content Drawer</b>
-      <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button>
+      <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button><button class="pso-btn" data-act="cdr-more" id="cdrmore" aria-haspopup="menu" title="Storage tools" aria-label="Storage tools" hidden>${ico('dots', 13)}</button>
       <span class="pso-sep"></span><button class="cdr-nav" data-act="cdr-back" id="cdrback" aria-label="Back" title="Back (Alt+Left)">${ico('chevL', 14)}</button><button class="cdr-nav" data-act="cdr-fwd" id="cdrfwd" aria-label="Forward" title="Forward (Alt+Right)">${ico('chevR', 14)}</button>
       <nav class="cdr-crumbs" id="cdrcrumbs" aria-label="Folder path"></nav>
       <button class="pso-btn cdr-dock" data-act="cdr-dock" id="cdrdock"></button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close (Ctrl+Space)">${ico('x', 14)}</button></header>
@@ -8819,6 +8930,7 @@ function renderPsDrawer() {
 }
 function drwPaint() { drwPaintHead(); drwPaintTree(); drwPaintBar(); drwPaintGrid(); drwPaintFoot(); drwPaintPop(); }
 function drwPaintHead() {
+  { const mb = $('#cdrmore'); if (mb) mb.hidden = !drwPaid(); } /* the storage tools are only there for Artist and up: no locked button for anyone else */
   const el = $('#cdrcrumbs'); if (!el) return; const cr = drwCrumbs(DRW.loc);
   const html = cr.map((x, i) => `${i ? `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>` : ''}<button class="cdr-crumb ${i === cr.length - 1 ? 'on' : ''}" data-act="cdr-go" data-k="${esc(x.loc)}" data-drop="${esc(x.loc)}" ${i === cr.length - 1 ? 'aria-current="location"' : ''}>${i ? x.ic || '' : ico('folder', 12)}${esc(x.name)}</button>`).join('');
   if (el._h !== html) { el.innerHTML = html; el._h = html; }
@@ -8924,6 +9036,7 @@ function drwGo(loc, hist = true) {
   drwPaint(); const g = $('#cdrgrid'); if (g) g.scrollTop = 0;
 }
 function drwNewFolder(loc) {
+  if (!drwPaid()) return drwNeed('Making your own folders');
   const P = drwParse(loc), c = P.c || cdCol(); if (!c) return; const D = drwOf(c, true), f = { id: uid(), name: drwUniq(c, P.c ? P.fid : null, 'New Folder'), p: P.c ? P.fid : null };
   D.folders.push(f); const here = drwLoc(c.id, f.p); if (DRW.loc !== here) drwGo(here); DRW.exp.add(here); DRW.sel = { kind: 'f', c: c.id, k: drwLoc(c.id, f.id) }; drwChanged(c);
   drwRename(DRW.sel);
@@ -9040,6 +9153,11 @@ function drwAct(a, el) {
     case 'cdr-fwd': if (DRW.fwd.length) { DRW.back.push(DRW.loc); drwGo(DRW.fwd.pop(), false); } break;
     case 'cdr-sel': DRW.ctx = null; drwSelect({ kind: el.dataset.kind, c: el.dataset.c, k: el.dataset.k }); break;
     case 'cdr-add': { const r = el.getBoundingClientRect(), P = drwParse(DRW.loc), here = P.c ? DRW.loc : (cdCol() || {}).id; DRW.ctx = null; ctxMenu(r.left, r.bottom + 4, [{ head: 'Add to ' + drwLocName(here) }, { label: 'New Folder', act: 'cdr-newf', k: here, icon: 'folder' }, { label: 'Import Images…', act: 'cdr-import', k: here, icon: 'import' }]); break; }
+    case 'cdr-more': { const r = el.getBoundingClientRect(); drwToolMenu(r.left, r.bottom + 4); break; }
+    case 'dt-open': drwToolOpen(k); break;
+    case 'dt-auto': { if (!drwPaid()) break; S.drwAuto = S.drwAuto === false; save(); toast('Automatic compression is ' + (S.drwAuto === false ? 'off' : 'on')); if (S.drwAuto !== false) drwCompress().then(n => { if (n) toast('Saved ' + bytes(n)); storagePaint(); }); storagePaint(); break; }
+    case 'dt-tick': { const T = UI.dt; if (T) { const i = +k; T.sel.has(i) ? T.sel.delete(i) : T.sel.add(i); openModal('dtool'); } break; }
+    case 'dt-go': drwToolGo(); break;
     case 'cdr-newf': drwNewFolder(k != null ? k : DRW.loc); break;
     case 'cdr-import': drwImportPick(k != null ? k : DRW.loc); break;
     case 'cdr-filters': { const r = el.getBoundingClientRect(), on = x => DRW.filt.includes(x) ? 'check' : null, tags = [...new Set([...DRW_TAGS, ...drwAllTags()])];
@@ -9057,7 +9175,7 @@ function drwAct(a, el) {
     case 'cdr-addaudio': { const P = drwParse(k), TT = P.c && drwTrackOf(P.c, P.fid); if (!TT) break; const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*'; i.multiple = true; i.onchange = () => drwAddAudio(P.c, TT, [...i.files]); i.click(); break; }
     case 'cdr-addinst': { const P = drwParse(k), TT = P.c && drwTrackOf(P.c, P.fid); if (!TT || TT.part !== 'i') break; const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*'; i.multiple = true; i.onchange = () => drwAddInstrumental(P.c, TT, [...i.files]); i.click(); break; }
     case 'cdr-trkup': case 'cdr-trkdn': { const P = drwParse(k), f = P.c && drwFolder(P.c, P.fid); if (f && f.k === 'trk') drwMoveTrack(P.c, f, a === 'cdr-trkup' ? -1 : 1); break; }
-    case 'cdr-icon': { const P = drwParse(k); if (P.c) { DRW.iconT = { c: P.c.id, fid: P.fid }; DRW.icq = ''; DRW.tagT = null; drwPaintPop(); const i = $('#cdricq'); if (i) i.focus(); } break; }
+    case 'cdr-icon': { if (!drwPaid()) { drwNeed('Changing a folder icon'); break; } const P = drwParse(k); if (P.c) { DRW.iconT = { c: P.c.id, fid: P.fid }; DRW.icq = ''; DRW.tagT = null; drwPaintPop(); const i = $('#cdricq'); if (i) i.focus(); } break; }
     case 'cdr-icx': DRW.iconT = null; drwPaintPop(); break;
     case 'cdr-icset': { const IT = DRW.iconT, cc = IT && col(IT.c); if (cc && IC[k]) { drwSetIcon(cc, IT.fid, { n: k }); DRW.iconT = null; drwPaintPop(); toast('Folder icon changed'); } break; }
     case 'cdr-icimg': { const IT = DRW.iconT, cc = IT && col(IT.c); if (cc && srcs[el.dataset.src]) drwIconFrom(srcs[el.dataset.src]).then(u => { if (u) { drwSetIcon(cc, IT.fid, { u }); DRW.iconT = null; drwPaintPop(); toast('Folder icon changed'); } else toast('Couldn’t use that image'); }); break; }
@@ -9751,7 +9869,7 @@ async function cdKitExport() { const c = cdCol(), K = UI.kit; if (!c || !K) retu
       z.file(`${all.indexOf(k) + 1} ${SHEETS[k].name}.${ext}`, await new Promise(r => cv.toBlob(r, jpg ? 'image/jpeg' : 'image/png', .95))); }
     if (edit) z.file(slug(c.name) + '.compasscd', await cdEditableBlob(c));
     const blob = await z.generateAsync({ type: 'blob' }), nm = `${c.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'CD'} - ${vinOn(c) ? 'vinyl' : 'CD'} kit${K.guides === 'on' ? ' (guides)' : ''}.zip`;
-    try { await drwAddFile(c, '~m.mt.kt', blob, nm, null, true); } catch (e) { } /* bh-drawer-folders: the kit is kept in the project's Materials › Kits */
+    try { if (drwPaid()) await drwAddFile(c, '~m.mt.kt', blob, nm, null, true); } catch (e) { } /* bh-drawer-folders: the kit is kept in the project's Materials › Kits */
     try { await dl.save({ filename: nm, data: blob }); toast('CD kit saved: ' + plural(keys.length, 'panel') + (edit ? ' and the editable file' : '')); } catch (e) { if (e && e.code !== 'declined') toast("Couldn't save the CD kit"); }
   } catch (e) { toast("Couldn't export the CD kit: " + (e.message || e)); } }
 /* ==== bh-psui:js:start ==== */
@@ -15161,7 +15279,7 @@ const cloudPick = () => !(S.cloud && S.cloud.scope === 'all'); // default: only 
 const cloudCols = () => !(S.cloud && S.cloud.on) ? [] : cloudPick() ? S.cols.filter(c => c.cloud) : S.cols.filter(c => !c.noCloud && !c.offList); // projects whose songs and files go up (Keep on this computer only = noCloud)
 const cloudTracks = () => { if (!cloudPick()) return S.tracks; const ids = new Set(cloudCols().flatMap(c => [...(c.tracks || []), ...(c.cuts || []), ...(c.inst || [])])); /* bh-addlib: undesignated songs too; bh-instrumentals: and instrumentals */ cutDirs().forEach(f => f.ids.forEach(id => ids.add(id))); cutLoose().forEach(id => ids.add(id)); /* Library › Undesignated folders */ return S.tracks.filter(t => ids.has(t.id)); };
 function cloudKeys() { // every stored file the synced part of the library uses
-  const k = new Set(), cols = cloudCols(), colIds = new Set(cols.map(c => c.id)); cloudTracks().forEach(t => { k.add(t.id); (t.versions || []).forEach(v => k.add(v.id)); }); cols.forEach(c => { (c.covers || []).forEach(cv => k.add('art:' + cv.id)); if (c.logo) k.add(c.logo); const b = c.look && c.look.bg; if (b && b.img) k.add(b.img); drwOf(c).ups.forEach(u => k.add(u.src)); /* bh-drawer: images imported into the Content Drawer */ });
+  const k = new Set(), cols = cloudCols(), colIds = new Set(cols.map(c => c.id)); cloudTracks().forEach(t => { k.add(t.id); (t.versions || []).forEach(v => k.add(v.id)); }); cols.forEach(c => { (c.covers || []).forEach(cv => k.add('art:' + cv.id)); if (c.logo) k.add(c.logo); const b = c.look && c.look.bg; if (b && b.img) k.add(b.img); drwOf(c).ups.forEach(u => { if (!u.file) k.add(u.src); else if (drwPaid()) k.add(drwCK(u.src)); }); /* bh-drawer: images imported into the Content Drawer; its source files (DAW, design) go up as dr:<id> for Artist and up only (bh-drawer-cloud) */ });
   designsAll(id => !cloudPick() || colIds.has(id)).forEach(d => sheetsOf(d).forEach(sd => (sd.layers || []).forEach(l => { if (l.src && /^cdimg:/.test(l.src)) k.add(l.src); if (l.mask && /^cdimg:/.test(l.mask.src || '')) k.add(l.mask.src); /* bh-psui: layer masks */ }))); (S.cd.fonts || []).forEach(f => k.add('cdfont:' + f.id));
   S.cols.filter(c => !c.noCloud).forEach(c => (c.covers || []).forEach(cv => k.add('art:' + cv.id))); // covers for every project, except those kept on this computer (bh-connect)
   return [...k].filter(x => /^[A-Za-z0-9:_.-]{1,120}$/.test(x));
@@ -15170,7 +15288,7 @@ function cloudKeys() { // every stored file the synced part of the library uses
 async function libPut(C) { const body = JSON.stringify(libDoc()), sig = (() => { const t = body.replace(/"(at|savedAt|updated|sent)":\d+,?/g, ''); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return t.length + ':' + h; })();
   if (S.cloud && S.cloud.libSig === sig) return { ok: true, data: { same: true } }; const r = await C.json('PUT', '/v1/cloud/library', body); if (r && r.ok && S.cloud) { S.cloud.libSig = sig; saveSoon(); } return r; }
 const libDoc = () => { const files = new Set(cloudCols().map(c => c.id)); // every project's metadata always goes up; songs and files only for the chosen ones
-  return { app: 'Compass', v: 2, at: Date.now(), cols: S.cols.filter(c => !c.example && !c.offList).map(c => ({ ...c, inCloud: c.remote ? !!c.inCloud : files.has(c.id), local: !!c.noCloud && !c.remote, vinyl3d: c.remote ? c.vinyl3d : S.cloud && S.cloud.fp3dv && S.cloud.fp3dv[c.id] && vinMain(c) ? S.cloud.fp3dv[c.id] : undefined })), /* vinyl3d: its vinyl is in the cloud (cd3dv:<id>) */ tracks: S.tracks, cd: { designs: S.cd.designs || {}, fmts: S.cd.fmts || {}, fonts: S.cd.fonts || [] }, lookPresets: S.lookPresets || [], cutDirs: cutDirs(), cutLoose: cutLoose() }; }; /* cutDirs, cutLoose: Library › Undesignated (bh-instrumentals) */
+  return { app: 'Compass', v: 2, at: Date.now(), cols: S.cols.filter(c => !c.example && !c.offList).map(c => ({ ...c, ...(c.drawer ? { drawer: drwForCloud(c.drawer) } : {}), inCloud: c.remote ? !!c.inCloud : files.has(c.id), local: !!c.noCloud && !c.remote, vinyl3d: c.remote ? c.vinyl3d : S.cloud && S.cloud.fp3dv && S.cloud.fp3dv[c.id] && vinMain(c) ? S.cloud.fp3dv[c.id] : undefined })), /* vinyl3d: its vinyl is in the cloud (cd3dv:<id>) */ tracks: S.tracks, cd: { designs: S.cd.designs || {}, fmts: S.cd.fmts || {}, fonts: S.cd.fonts || [] }, lookPresets: S.lookPresets || [], cutDirs: cutDirs(), cutLoose: cutLoose() }; }; /* cutDirs, cutLoose: Library › Undesignated (bh-instrumentals) */
 /* per-project sync state: a fingerprint of what syncs (details, songs, covers, CD design; not play counts) at the last sync */
 function cloudFp(c) {
   if (!c) return ''; const strip = t => { const { plays, listened, lastPlayed, ...r } = t; return r; };
@@ -15184,7 +15302,7 @@ function cloudBadge0(c) {
   const cloud = '<path d="M6.6 18.5a4.1 4.1 0 0 1-.35-8.19 5.9 5.9 0 0 1 11.3-1.5 4.85 4.85 0 0 1-.45 9.69z"/>';
   return `<span class="cb-wrap" data-id="${c.id}"><button class="cbadge ${ok && !up ? 'ok' : ''} ${busy && !up ? 'busy' : ''} ${up ? 'filling' : ''}" data-act="cloud-badge" data-id="${c.id}" title="${busy ? 'Syncing…' : ok ? `This ${kind} is synced to the cloud. Click to see when it last synced and how much space it takes up.` : `This ${kind} is saved to your local drive. Sync now to access it anywhere from the cloud.`}" aria-label="${ok ? 'Synced to the cloud' : 'Sync now'}">${up ? cloudFillSvg(c.id, cloud) : `<svg viewBox="0 0 24 24" width="16" height="16" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${cloud}</svg>`}</button>${up ? cloudProgLabel(c) : ''}</span>`;
 }
-const cloudName = k => { if (/^s:/.test(k)) return cloudName(k.slice(2)) + ' (for phones)'; /* bh-stream */ const t = S.tracks.find(x => x.id === k || (x.versions || []).some(v => v.id === k)); if (t) return dispTitle(t); if (/^art:/.test(k)) return 'Cover art'; if (/^cdimg:/.test(k)) return 'CD art'; if (/^cdfont:/.test(k)) return 'Font'; return 'File'; };
+const cloudName = k => { if (/^dr:/.test(k)) return 'Drawer file'; if (/^s:/.test(k)) return cloudName(k.slice(2)) + ' (for phones)'; /* bh-stream */ const t = S.tracks.find(x => x.id === k || (x.versions || []).some(v => v.id === k)); if (t) return dispTitle(t); if (/^art:/.test(k)) return 'Cover art'; if (/^cdimg:/.test(k)) return 'CD art'; if (/^cdfont:/.test(k)) return 'Font'; return 'File'; };
 function cloudProgHTML() { const P = UI.cloudProg; if (!P) return ''; const pct = Math.min(100, Math.round(P.done / P.total * 100));
   return `<span class="cprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Uploading to the cloud"><span class="cprog-bar"><i style="width:${pct}%"></i></span><small>${pct}% · ${P.n} of ${P.of}${P.name ? ' · ' + esc(P.name) : ''}</small></span>`; }
 /* upload widget, bottom right: each file as it goes up, with its own bar. A file goes up in one piece, so its bar is
@@ -15246,7 +15364,7 @@ const bytesTxt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 
 async function cloudDownload(c, quiet) {
   const C = CLD(); if (!C) { toast('Sign in to download this project'); acctPop(); return; } if (!c || cloudDownload.busy) return; cloudDownload.busy = true;
   try {
-    const keys = []; for (const k of projKeys(c)) { if (srcs[k] || await DB.get(k)) continue; keys.push(k); }
+    const keys = [], fsrc = new Set(drwOf(c).ups.filter(u => u.file).map(u => u.src)); for (const k of projKeys(c)) { if (fsrc.has(k) || srcs[k] || await DB.get(k)) continue; keys.push(k); } /* drawer source files come by their own (dr:) path */
     if (!keys.length) { c.remote = false; Reflect.deleteProperty(c, 'dlWant'); save(); refresh(); if (!quiet) toast(c.name + ' is on this computer'); return; }
     const h = await C.json('POST', '/v1/cloud/have', { keys }); const there = new Set((h.ok && h.data.have) || []), got = keys.filter(k => there.has(k));
     if (got.length) { upStart(got.map(k => ({ k, name: cloudName(k), size: 0 }))); UP.label = 'Downloading';
@@ -15504,27 +15622,28 @@ async function cloudSync(loud) {
   const C = CLD(); if (!C || !(S.cloud && S.cloud.on) || cloudSync.busy) return; cloudSync.busy = true; UI.cloudMsg = 'Syncing…'; cloudPaint(); cloudBadgePaint();
   try {
     await cloudPull(); // bring in anything added on another device first
+    await drwPlanLoad(); if (drwPaid()) { await drwFetchFiles(C).catch(() => { }); await drwCompress().catch(() => { }); } /* bh-drawer-cloud */
     try { const q = await C.json('GET', '/v1/cloud/requests'); const rq = (q.ok && q.data.requests) || []; const mineIds = rq.filter(x => { const c = col(x.id); return c && !c.remote; }).map(x => x.id);
       if (mineIds.length) { mineIds.forEach(id => { col(id).cloud = true; }); await C.json('PUT', '/v1/cloud/requests', JSON.stringify(rq.filter(x => !mineIds.includes(x.id)))); } } catch (e) { } // another device asked for these
     { const r0 = await libPut(C); if (!r0.ok) throw new Error(r0.error); } // the list first: other devices see the projects (and watch them fill in) right away
     const keys = cloudKeys(), have = new Set(); for (let i = 0; i < keys.length; i += 2000) { const r = await C.json('POST', '/v1/cloud/have', { keys: keys.slice(i, i + 2000) }); if (!r.ok) throw new Error(r.error); r.data.have.forEach(x => have.add(x)); }
     const todo = keys.filter(k => !have.has(k)); let n = 0;
-    const sizes = {}; for (const k of todo) { try { const b = await DB.get(k); sizes[k] = b ? b.size || 0 : 0; } catch (e) { sizes[k] = 0; } }
+    const sizes = {}; for (const k of todo) { try { const b = await DB.get(cloudDb(k)); sizes[k] = b ? b.size || 0 : 0; } catch (e) { sizes[k] = 0; } }
     const prio = k => /^(art|cdimg|cdfont):/.test(k) ? 0 : 1, real = todo.filter(k => sizes[k] > 0).sort((a, b) => prio(a) - prio(b) || sizes[a] - sizes[b]); // cover art and CD art first, then songs (small first)
     UI.cloudProg = real.length ? { n: 0, of: real.length, done: 0, total: real.reduce((a, k) => a + sizes[k], 0) || 1, name: '', sizes, doneK: new Set() } : null;
     if (real.length) upStart(real.map(k => ({ k, name: cloudName(k), size: sizes[k] })));
     const queue = [...real]; let stop = null; const fails = [];
     if (C.onProgress && !cloudSync.hooked) { cloudSync.hooked = true; C.onProgress((k, d, t) => upProg(k, d / Math.max(1, t))); } // big files report each part
-    const worker = async () => { while (queue.length && !stop) { const k = queue.shift(); const b = await DB.get(k); if (!b) { UI.cloudProg.done += sizes[k] || 0; upStep(k, 'skip'); continue; }
+    const worker = async () => { while (queue.length && !stop) { const k = queue.shift(); const b = await DB.get(cloudDb(k)); if (!b) { UI.cloudProg.done += sizes[k] || 0; upStep(k, 'skip'); continue; }
       n++; if (loud || real.length > 3) UI.cloudMsg = `Saving to the cloud · ${n} of ${real.length}`; UI.cloudProg.n = n; UI.cloudProg.name = cloudName(k); cloudPaint(); cloudBadgePaint(); upStep(k, 'up');
       let r; try { const data = new Uint8Array(await b.arrayBuffer()); r = b.size > 40e6 && C.big ? await C.big(k, data, b.type) : await C.put(k, data, b.type); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
-      if (!r || !r.ok) { const why = (r && r.error) || 'Upload failed'; upStep(k, 'err'); fails.push([cloudName(k), why]); if (/full|ended|plan/i.test(why)) stop = why; continue; } // one bad file doesn't stop the rest; a full cloud does
+      if (!r || !r.ok) { const why = (r && r.error) || 'Upload failed'; if (/^dr:/.test(k) && /Artist tier/.test(why)) { upStep(k, 'skip'); drwPlanLoad(); continue; } /* the worker says this account isn't on Artist or up: not an error to show, and the plan is read again */ upStep(k, 'err'); fails.push([cloudName(k), why]); if (/full|ended|plan/i.test(why)) stop = why; continue; } // one bad file doesn't stop the rest; a full cloud does
       UI.cloudProg.done += b.size || 0; UI.cloudProg.doneK.add(k); upStep(k, 'done'); cloudBadgePaint(); strmQueue([k]); /* bh-stream */ } };
     await Promise.all([1, 2, 3, 4].map(worker)); // four at a time
     UI.cloudFails = fails;
     S.cols.filter(c => c.remote && c.dlWant).forEach(c => setTimeout(() => cloudDownload(c, true), 500)); // asked for earlier: see if it's up there now
     const r = await libPut(C); if (!r.ok) throw new Error(r.error);
-    S.cloud.at = Date.now(); S.cloud.info = r.data; const F = UI.cloudFails || []; if (UI.store) UI.store.at = 0; setTimeout(() => storageCheck(), 500);
+    S.cloud.at = Date.now(); S.cloud.info = r.data; drwPlanSet(r.data); const F = UI.cloudFails || []; if (UI.store) UI.store.at = 0; setTimeout(() => storageCheck(), 500);
     S.cloud.fp = Object.fromEntries(cloudCols().filter(c => !F.length || !colTracks(c).some(t => F.some(f => f[0] === dispTitle(t)))).map(c => [c.id, cloudFp(c)])); save();
     setTimeout(() => cloud3D(C, loud), loud ? 300 : 1500); // then each project's 3D case for the phone (shown when you pressed Sync now)
     setTimeout(() => strmBackfill(), 45e3); /* bh-stream: songs already up there without a copy for phones */
@@ -15795,7 +15914,7 @@ async function cloudPull() { // projects, songs and albums made on another devic
   const C = CLD(); if (!C) return 0; const E = await webEditsPull(C); /* edits made in the web app come in first */ const r = await C.json('GET', '/v1/cloud/library'); if (!r.ok || r.data.empty) { await webEditsFinish(C, E); return 0; } const L = cloudClean(r.data); let added = 0, drwGot = 0; L.tracks = (Array.isArray(L.tracks) ? L.tracks : []).filter(cloudTrackOk); L.cols = (Array.isArray(L.cols) ? L.cols : []).filter(cloudColOk);
   const haveT = new Set(S.tracks.map(t => t.id)), haveC = new Map(S.cols.map(c => [c.id, c])), gone = new Set([...(S.trash || []).flatMap(x => [(x.t && x.t.id) || (x.c && x.c.id), ...(x.ts || []).map(t => t.id)]), ...(S.goneT || [])]); /* deleted or merged songs don't come back */
   for (const t of L.tracks || []) if (!haveT.has(t.id) && !gone.has(t.id)) { S.tracks.push(t); added++; }
-  for (const c of L.cols || []) { const mine = haveC.get(c.id); if (!mine) { if (!gone.has(c.id)) { const n = { ...c, remote: true, inCloud: c.inCloud !== false }; Reflect.deleteProperty(n, 'cloud'); Reflect.deleteProperty(n, 'savedAt'); if (n.drawer) { const d = drwClean(n.drawer); if (d) n.drawer = d; else Reflect.deleteProperty(n, 'drawer'); } S.cols.push(n); added++; } } else { if (mine.remote) mine.inCloud = c.inCloud !== false; if (c.drawer && (+c.drawer.at || 0) > (+(mine.drawer && mine.drawer.at) || 0)) { const d = drwClean(c.drawer); if (d) { mine.drawer = d; drwGot = 1; } } /* bh-drawer: Content Drawer folders, tags and parts changed on another device */ for (const id of c.tracks || []) if (!mine.tracks.includes(id) && !E.skip.has(c.id + '|' + id) && S.tracks.some(t => t.id === id)) { mine.tracks.push(id); added++; } } } // from another device: on this one it's "remote" until you download it
+  for (const c of L.cols || []) { const mine = haveC.get(c.id); if (!mine) { if (!gone.has(c.id)) { const n = { ...c, remote: true, inCloud: c.inCloud !== false }; Reflect.deleteProperty(n, 'cloud'); Reflect.deleteProperty(n, 'savedAt'); if (n.drawer) { const d = drwClean(n.drawer); if (d) n.drawer = d; else Reflect.deleteProperty(n, 'drawer'); } S.cols.push(n); added++; } } else { if (mine.remote) mine.inCloud = c.inCloud !== false; if (c.drawer && (+c.drawer.at || 0) > (+(mine.drawer && mine.drawer.at) || 0)) { const d = drwClean(c.drawer); if (d) { mine.drawer = drwPaid() ? d : drwKeepLocal(d, mine.drawer); drwGot = 1; } } /* bh-drawer: Content Drawer folders, tags and parts changed on another device */ for (const id of c.tracks || []) if (!mine.tracks.includes(id) && !E.skip.has(c.id + '|' + id) && S.tracks.some(t => t.id === id)) { mine.tracks.push(id); added++; } } } // from another device: on this one it's "remote" until you download it
   { const gone = new Set(Array.isArray(S.cutDirsGone) ? S.cutDirsGone : []); for (const f of Array.isArray(L.cutDirs) ? L.cutDirs : []) if (f && typeof f.id === 'string' && f.id.length < 60 && !gone.has(f.id) && !cutDirs().some(x => x.id === f.id)) { cutDirs().push({ id: f.id, name: String(f.name || 'Folder').slice(0, 120), ids: (Array.isArray(f.ids) ? f.ids : []).filter(x => typeof x === 'string'), at: +f.at || Date.now() }); added++; } } /* bh-instrumentals: Library › Undesignated folders made on another device */
   for (const [id, d] of Object.entries((L.cd && typeof L.cd.designs === 'object' && L.cd.designs) || {})) if (d && typeof d === 'object' && !/^(__proto__|constructor|prototype)$/.test(id) && !(S.cd.designs = S.cd.designs || {})[id]) S.cd.designs[id] = d;
   for (const c of S.cols.filter(x => x.remote)) for (const cv of c.covers || []) { const k = 'art:' + cv.id; if (srcs[k] || await DB.get(k)) continue; const f = await C.get(k); if (!f || !f.ok) continue; const b = new Blob([f.data], { type: f.type }); await DB.put(k, b); srcs[k] = URL.createObjectURL(b); await makeThumb(cv.id, b).catch(() => {}); } // covers only
@@ -15867,7 +15986,7 @@ function cloudRow() {
   const scope = c.on ? setRow('What syncs', cloudPick() ? `Only what you choose: ${plural(cloudCols().length, 'project')} so far. Add more from a project's cloud badge or ··· menu.` : 'Full sync: your whole data folder (every project, album and CD design) stays in the cloud.', seg('cloudscope', [['pick', 'Chosen'], ['all', 'Full sync']], cloudPick() ? 'pick' : 'all', 'cloud-scope')) : '';
   return `<div id="cloudrow">${setRow('Cloud library', desc, c.on ? `<div class="crow"><button class="btn sm" data-act="cloud-now">Sync now</button><button class="btn sm" data-act="cloud-off">Turn off</button></div>` : `<button class="btn sm primary" data-act="cloud-on">Turn on</button>`)}${scope}</div>`;
 }
-async function acctLoad() { if (!(window.tpDesktop && tpDesktop.account)) return; try { UI.acct = await tpDesktop.account.status(); } catch (e) { UI.acct = null; } if (UI.acct && UI.acct.signedIn && !UI.acctProfile) { if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => { if (!UI.modal) openModal('onboard'); }, 1500); } if (UI.acct && !UI.acct.signedIn) UI.acctProfile = null; acctChip(); if (UI.acct && UI.acct.signedIn) { tokSync(); cloudStart(); hubStart(); } else hubStop(); if (S.view === 'settings') renderMain(); }
+async function acctLoad() { if (!(window.tpDesktop && tpDesktop.account)) return; try { UI.acct = await tpDesktop.account.status(); } catch (e) { UI.acct = null; } if (UI.acct && UI.acct.signedIn) setTimeout(drwPlanLoad, 800); /* bh-drawer-cloud: the plan, from the worker */ if (UI.acct && UI.acct.signedIn && !UI.acctProfile) { if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => { if (!UI.modal) openModal('onboard'); }, 1500); } if (UI.acct && !UI.acct.signedIn) UI.acctProfile = null; acctChip(); if (UI.acct && UI.acct.signedIn) { tokSync(); cloudStart(); hubStart(); } else hubStop(); if (S.view === 'settings') renderMain(); }
 const myArtist = () => (S.concept.artist && S.concept.artist !== 'Artist Name' ? S.concept.artist.trim() : '');
 async function acctSignIn() {
   toast('Finish signing in in your browser…'); UI.acctBusy = true; if (S.view === 'settings') renderMain();
@@ -16327,7 +16446,7 @@ function storageHTML() {
   const big = S.cols.filter(c => !isFolder(c) && !c.example && !c.remote).map(c => [c, projBytes(c)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
   return `<div class="cap"><div class="cap-h"><b>This computer</b><button class="btn sm" data-act="storage-refresh">Refresh</button></div>${local}</div>
     <div class="cap"><div class="cap-h"><b>Cloud</b>${CLD() ? '<button class="btn sm" data-act="cm-open">Manage cloud projects</button>' : ''}</div>${cloud}</div>
-    ${projStoreHTML()}`;
+    ${drwStoreHTML()}${projStoreHTML()}`;
 }
 Object.assign(IC, { laptop: 'M4 5h16v10H4zM2 19h20', cloud2: 'M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9z', both: 'M8 10.5a2.8 2.8 0 0 1-.3-5.6A4 4 0 0 1 15.5 4.6a3 3 0 0 1 .5 5.9zM5 13h14v5H5zM3 21h18' });
 function projStoreHTML() { // every project: where it lives (cloud, this computer, both) and how big it is
@@ -16377,13 +16496,14 @@ function cmHTML() { const M = UI.cm || {}, q = (M.q || '').toLowerCase().trim(),
 function cmPaint() { const el = $('#cmbox'); if (el) { const q = $('#cm-q'), at = q && document.activeElement === q ? q.selectionStart : null; el.innerHTML = cmHTML(); if (at != null) { const n = $('#cm-q'); n.focus(); n.setSelectionRange(at, at); } } }
 async function cmRemove(c, everywhere) { const C = CLD(); if (!C) return; const F = (UI.cm && UI.cm.files) || new Map();
   const others = new Set(S.cols.filter(o => o !== c && cloudCols().includes(o)).flatMap(o => [...projKeys(o)])); // files another project in the cloud still uses stay
-  const keys = [...projKeys(c)].filter(k => (everywhere || !/^art:/.test(k)) && !others.has(k) && (!F.size || F.has(k))); keys.push('cd3d:' + c.id, 'cd3dv:' + c.id); if (S.cloud.fp3d) Reflect.deleteProperty(S.cloud.fp3d, c.id); if (S.cloud.fp3dv) Reflect.deleteProperty(S.cloud.fp3dv, c.id); // its 3D case (and vinyl) go too
+  const keys = [...projKeys(c)].filter(k => (everywhere || !/^art:/.test(k)) && !others.has(k) && (!F.size || F.has(k))); keys.push('cd3d:' + c.id, 'cd3dv:' + c.id); drwOf(c).ups.forEach(u => { if (u.file) keys.push(drwCK(u.src)); }); if (S.cloud.fp3d) Reflect.deleteProperty(S.cloud.fp3d, c.id); if (S.cloud.fp3dv) Reflect.deleteProperty(S.cloud.fp3dv, c.id); // its 3D case (and vinyl) go too
   const r = await C.json('POST', '/v1/cloud/remove', { keys }); if (!r.ok) throw new Error(r.error || "Couldn't remove it from the cloud");
   keys.forEach(k => F.delete(k)); if (S.cloud) S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; return r.data.freed || 0; }
 document.addEventListener('input', e => { if (e.target.id === 'cm-q') { UI.cm.q = e.target.value; cmPaint(); } });
 document.addEventListener('change', e => { if (e.target.id === 'cm-sort') { UI.cm.sort = e.target.value; cmPaint(); } });
 function storagePaint() { const el = $('#storecard'); if (el) el.innerHTML = '<h2>Storage</h2>' + storageHTML(); }
 function renderSettings(m) {
+  if (!UI.drwSz || Date.now() - UI.drwSz.at > 6e4) drwSizes().then(() => storagePaint()).catch(() => { }); /* the drawer's true size */
   const P = S.prefs;
   if (UI.te) { m.innerHTML = `<div class="te">${teHTML()}</div>`; return; } /* the App theme editor: a screen inside Settings, with its back button */
   m.innerHTML = `<header class="head"><div><h1>Settings</h1></div></header>
@@ -16471,7 +16591,7 @@ function renderSettings(m) {
       ${window.tpDesktop ? setRow('Experimental build', 'Receive test versions early. They may contain bugs. Your projects are kept in either case.', sw('expBuild', S.prefs.expBuild, 'Experimental build')) : ''}
     </section>
     <section class="set-card box"><h2>Recently deleted</h2><p class="faint small" style="margin:0 0 8px">Kept for 30 days.</p>
-      ${S.trash.length ? S.trash.slice(0, UI.trashAll ? Infinity : 5).map((x, i) => setRow(esc(x.kind === 'project' ? x.c.name : x.t.title), `${x.kind === 'project' ? (KINDS[x.c.type] || 'Project') : 'Song'} · deleted ${new Date(x.at).toLocaleDateString()} · ${Math.max(0, 30 - Math.floor((Date.now() - x.at) / DAY))} days left`, `<div class="crow"><button class="btn sm" data-act="trash-restore" data-k="${i}">Restore</button><button class="btn sm" data-act="trash-purge" data-k="${i}">Delete now</button></div>`)).join('') + `<div class="crow" style="margin-top:8px">${S.trash.length > 5 ? `<button class="btn sm" data-act="trash-more">${UI.trashAll ? 'Show fewer' : `Show all ${S.trash.length}`}</button>` : ''}<button class="btn sm" data-act="trash-empty">${ico('trash', 13)} Delete all</button></div>` : '<p class="faint small">Nothing deleted.</p>'}
+      ${S.trash.length ? S.trash.slice(0, UI.trashAll ? Infinity : 5).map((x, i) => setRow(esc(trashName(x)), `${trashKind(x)} · deleted ${new Date(x.at).toLocaleDateString()} · ${Math.max(0, 30 - Math.floor((Date.now() - x.at) / DAY))} days left`, `<div class="crow"><button class="btn sm" data-act="trash-restore" data-k="${i}">Restore</button><button class="btn sm" data-act="trash-purge" data-k="${i}">Delete now</button></div>`)).join('') + `<div class="crow" style="margin-top:8px">${S.trash.length > 5 ? `<button class="btn sm" data-act="trash-more">${UI.trashAll ? 'Show fewer' : `Show all ${S.trash.length}`}</button>` : ''}<button class="btn sm" data-act="trash-empty">${ico('trash', 13)} Delete all</button></div>` : '<p class="faint small">Nothing deleted.</p>'}
     </section>
     <section class="set-card box danger"><h2>Erase all data</h2>
       ${setRow('Erase everything on this device', 'Every project, song, cover and setting. Back up first.', `<button class="btn sm" data-act="wipe">${ico('trash', 14)} Erase</button>`)}
@@ -18228,7 +18348,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
       try { const freed = await cmRemove(c, true); trashProject(c); save(); cloudMeta(); toast(`Deleted ${c.name}. Freed ${bytes(freed)} in the cloud.`); } catch (e) { toast(e.message); } openModal('cloudmgr'); cmPaint(); refresh(); }); break; }
     case 'up-hide': { S.prefs.upHide = true; save(); closeCtx(); const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); toast('Transfer status hidden. Turn it back on in Settings.'); if (S.view === 'settings') renderMain(); break; }
     case 'up-close': { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); UP.items = []; break; }
-    case 'storage-refresh': UI.store = null; storageCheck(true); break;
+    case 'storage-refresh': UI.store = null; storageCheck(true); drwSizes().then(() => storagePaint()); drwPlanLoad(); break;
     case 'exp-go': { const id2 = UI.modal && UI.modal.id; closeModal(); if (id2) exportDisc(id2, k); break; }
     case 'ctx-replaudio': UI.replFor = id; $('#replaudio').click(); break;
     case 'ctx-addver': S.editId = id; $('#verfile').click(); break;

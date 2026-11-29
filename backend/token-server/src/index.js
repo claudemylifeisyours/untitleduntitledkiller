@@ -15,7 +15,7 @@
 // Signed in = a Firebase ID token in "Authorization: Bearer ...".
 
 import { adminPage } from './admin.js';
-import { account as cloudAccount, limitOf, canUpload, TRIAL_MS } from './cloud.js';
+import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
 import { mobilePage } from './mobile.js';
 import { cloudRoute } from './cloud.js';
 import { profilesRoute } from './profiles.js';
@@ -260,17 +260,20 @@ async function route(req, env, ctx) {
       else { await env.FILES.delete(`releases/${id}/${name}`); if (name === cover) cover = null; files = files.filter(f => f !== name); }
       await env.DB.prepare('UPDATE releases SET files = ?, cover = ?, updated = ? WHERE id = ?').bind(JSON.stringify(files), cover, Date.now(), id).run(); return json({ ok: true, files, cover });
     }
-    // accounts: albums they own, and their cloud plan (never their files)
+    // accounts: albums they own, and their cloud plan (never their files; the drawer list shows names and sizes only)
+    const drawerList = async (env, uid) => { const u = await drawerUsage(env, uid), list = []; let cursor;
+      for (let i = 0; i < 5 && list.length < 200; i++) { const l = await env.FILES.list({ prefix: `users/${uid}/files/dr:`, cursor, limit: 200 }); for (const o of l.objects) if (o.size > 0 && list.length < 200) list.push([o.key.slice(`users/${uid}/files/`.length), o.size]); if (!l.truncated) break; cursor = l.cursor; }
+      return { ...u, list }; };
     const uidOk = u => /^[A-Za-z0-9]{6,128}$/.test(String(u || ''));
     { const am = p.match(/^\/v1\/admin\/account\/([^/]+)$/); if (am && m === 'GET') {
       const uid = decodeURIComponent(am[1]); if (!uidOk(uid)) return fail(400, 'That account ID looks wrong');
       const toks = (await env.DB.prepare('SELECT t.id, t.release, t.no, t.origin, t.minted, t.redeemed, r.title, r.artist, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(uid).all()).results;
       const c = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first();
-      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), note: c.plan_note || '', libraryAt: c.library_at } : null });
+      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env) } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
     } }
     if (p === '/v1/admin/accounts' && m === 'GET') { // every account with a cloud record: plan, space used, last library save (the release site adds names and emails from Firestore)
       const rows = (await env.DB.prepare('SELECT uid, plan, bytes, limit_bytes, trial_start, plan_until, library_at FROM cloud_users ORDER BY COALESCE(library_at, trial_start) DESC LIMIT 5000').all()).results;
-      return json({ accounts: rows.map(c => ({ uid: c.uid, plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), libraryAt: c.library_at || null, since: c.trial_start || null })) });
+      return json({ accounts: rows.map(c => ({ uid: c.uid, plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), libraryAt: c.library_at || null, since: c.trial_start || null, tier: tierOf(c) })) });
     }
     if (p === '/v1/admin/grant' && m === 'POST') {
       if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
@@ -284,13 +287,20 @@ async function route(req, env, ctx) {
       // a bought copy taken back: its sale stops counting (src/charts.js classifySale sees the copy is gone)
       return json({ ok: true });
     }
+    /* take down one drawer file (a dr: key) of an account: the file goes, its space comes back. Only drawer files, never the rest of their cloud. */
+    if (p === '/v1/admin/drawer/remove' && m === 'POST') {
+      if (!env.FILES) return fail(503, 'Storage is not enabled'); if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
+      const k = String(body.key || ''); if (!/^dr:[A-Za-z0-9_.-]{1,100}$/.test(k)) return fail(400, 'That is not a drawer file');
+      const freed = await removeOnce(env, [`users/${body.uid}/files/${k}`]); if (freed) await giveBack(env, String(body.uid), freed);
+      return json({ ok: true, freed, drawer: await drawerList(env, String(body.uid)) });
+    }
     if (p === '/v1/admin/plan' && m === 'POST') {
       if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
       const uid = String(body.uid), plan = String(body.plan || ''), now = Date.now(); await cloudAccount(env, uid);
       if (plan === 'trial') await env.DB.prepare("UPDATE cloud_users SET plan = 'trial', trial_start = ?, limit_bytes = NULL, plan_until = NULL, plan_note = ? WHERE uid = ?").bind(now, String(body.note || '').slice(0, 120), uid).run();
       else {
         if (!/^[a-z0-9-]{2,30}$/.test(plan)) return fail(400, 'Pick a plan');
-        const gb = +body.gb; if (!(gb > 0 && gb <= 100000)) return fail(400, 'Storage must be more than 0 GB');
+        const gb = body.gb == null || body.gb === '' ? TIER_GB[plan] : +body.gb; /* a tier brings its size from docs/plan-pricing.md unless one is given */ if (!(gb > 0 && gb <= 100000)) return fail(400, 'Storage must be more than 0 GB');
         const until = body.until == null || body.until === '' ? null : +body.until; if (until != null && !(until > now)) return fail(400, 'The end date has to be in the future');
         await env.DB.prepare('UPDATE cloud_users SET plan = ?, limit_bytes = ?, plan_until = ?, plan_note = ? WHERE uid = ?').bind(plan, Math.round(gb * 1024 ** 3), until, String(body.note || '').slice(0, 120), uid).run();
       }

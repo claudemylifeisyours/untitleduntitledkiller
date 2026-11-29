@@ -159,6 +159,14 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   ok('expired plan refuses uploads', (await mf.dispatchFetch('http://x/v1/cloud/file/s2', { method: 'PUT', headers: { authorization: 'Bearer dev:' + uid + ':x@example.com' }, body: 'AB' })).status === 402);
   ok('restart the trial', (await call('/v1/admin/plan', { ...A, body: { uid, plan: 'trial' } })).s === 200 && (await call('/v1/admin/account/' + uid, A)).j.cloud.plan === 'trial');
   ok('bad account ID is refused', (await call('/v1/admin/account/' + encodeURIComponent('../x'), A)).s === 400); }
+{ // bh-drawer-cloud, plan rules OFF (ENFORCE_PLANS not set: the default): every signed-in account gets the full drawer; the trial check is untouched
+  const A = { as: 'a1:admin@example.com' }, uid = 'drawoff123', me = { authorization: 'Bearer dev:' + uid + ':x@example.com' }, put = (k, b) => mf.dispatchFetch('http://x/v1/cloud/file/' + k, { method: 'PUT', headers: me, body: b });
+  const cl = async () => (await mf.dispatchFetch('http://x/v1/cloud', { headers: me })).json();
+  { const c = await cl(); ok('plan rules off: a free-trial account is told drawer sync is allowed, and that rules are off', c.plan === 'trial' && c.tier === 'free' && c.drawerSync === true && c.enforced === false); }
+  ok('plan rules off: a free account uploads a drawer file (dr:)', (await put('dr:off1', 'DAWFILE')).status === 200 && (await mf.dispatchFetch('http://x/v1/cloud/mpu', { method: 'POST', headers: me, body: JSON.stringify({ key: 'dr:offbig', size: 6e6 }) })).status === 200);
+  ok('plan rules off: the admin sees the switch as off', (await call('/v1/admin/account/' + uid, A)).j.enforced === false);
+  await db.prepare('UPDATE cloud_users SET trial_start = 0 WHERE uid = ?').bind(uid).run();
+  ok('plan rules off: the existing trial check still stops uploads after the free week', (await put('dr:off2', 'X')).status === 402 && (await put('song77', 'X')).status === 402); }
 { // CD design kit: panels baked to images, uploaded with the release and served to the Store
   const put = (path, data, type) => mf.dispatchFetch('http://x' + path, { method: 'PUT', headers: { authorization: 'Bearer dev:a1:admin@example.com', 'content-type': type }, body: data });
   ok('non-admin cannot upload a CD panel', (await mf.dispatchFetch('http://x/v1/admin/cdkit/movie/front', { method: 'PUT', headers: { authorization: 'Bearer dev:u1:fan@example.com' }, body: 'x' })).status === 403);
