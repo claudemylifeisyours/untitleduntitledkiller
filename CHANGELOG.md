@@ -12,6 +12,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.149 · 2026-11-29
+
+- Creator project screen: CDs come first, then Vinyls and Covers. Drag a section's heading to put them in any order, and drag covers to reorder them.
+- Music Store album cards no longer show the artist badge next to the name; the green verified seal already says it.
+
 ## 2.0.148 · 2026-11-29
 
 - Animation style in Settings: Liquid Glass (the springy glass motion) or Plain (simple, still changes). Sliding highlights can be turned off on their own, and Reduce animations stops them too.

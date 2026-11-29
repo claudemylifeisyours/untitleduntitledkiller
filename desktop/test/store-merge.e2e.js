@@ -52,7 +52,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
       const mk = (id, artist, u) => ({ id, title: 'T ' + id, artist, artist_user: u, free: 1, price: 0, songs: ['a.mp3'], cover: null, created: 1 });
       UI.srv = [mk('r1', 'Vera', 'vera'), mk('r2', 'No Body', 'nobody'), mk('r3', 'sxteen ways', null)]; UI.srvAt = Date.now(); UI.srvFront = {}; UI.srvOpen = null; UI.srvArtist = null; act('nav', { dataset: { view: 'store' } }); refresh(); }); await sleep(900);
     const bd = await ev(() => $$('#main .scard').map(c => ({ t: c.querySelector('b').textContent, v: !!c.querySelector('.pb-verified'), f: !!c.querySelector('.pb-founder') })));
-    ok(bd.length === 3 && bd[0].v && !bd[1].v && !bd[1].f && bd[2].f, "a verified artist's album card shows the badge, a founder the red one, others none", bd);
+    ok(bd.length === 3 && bd.every(x => !x.v && !x.f), "album cards show no artist badge (owner: the verified seal already says it); the artist page still does", bd);
     ok(await ev(() => !!$('#main .shero .pb')), 'the New Releases hero shows the artist badge too');
     await ev(() => { UI.srvOpen = 'r1'; refresh(); }); await sleep(900);
     ok(await ev(() => !!$('#main .srv-by + .pb-verified')), 'the album screen shows the badge next to the artist');
