@@ -108,3 +108,12 @@ After each phase: an audit pass (bugs + quality-of-life), fix what it finds, shi
   sortable columns, a ribbon/toolbar, address bar, multi-select with Shift/Ctrl, keyboard shortcuts, preview pane. GitHub-style
   branch picker, history/commits list, compare (diff) two snapshots, and who changed what.
 - Remember the choice per person, switchable from the drawer header.
+
+## Drawer as a page, right dock, pin (owner, 2026-11-29) — next after the phase 1 audit
+"allow for content drawer to be added to the side menu as its own page (by default) and even docked to the right side of any page (persistent) and pin it to keep it persistent to keep it when cycling between pages."
+- **Its own page:** "Content Drawer" is a sidebar item by default (it can be hidden or moved like the others). The page is
+  the drawer full size: tree, grid and the Advanced/Simple view later.
+- **Right dock:** a third placement next to Sidebar and Bottom, on the right side of any page. It is persistent, so the
+  width is remembered and it stays docked until closed.
+- **Pin:** a pin button in the drawer header. Pinned, the drawer stays open in its placement while you switch pages
+  (sidebar clicks, Ctrl+scroll). Unpinned, it closes when you change page.
