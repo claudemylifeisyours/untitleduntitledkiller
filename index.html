@@ -15243,6 +15243,8 @@ async function cloudSize(c) { // bytes this project's files take up
   let n = 0; for (const k of keys) { try { const b = await DB.get(k); if (b) n += b.size || 0; } catch (e) { } } return n;
 }
 const bytesTxt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+const cloudIsFull = () => { const i = (S.cloud && S.cloud.info) || {}; return (i.limit > 0 && i.bytes >= i.limit) || i.canUpload === false; }; /* free accounts: past 5 GB songs stay on the computer */
+const onlyOnMsg = () => { const d = ((HUB.snap && HUB.snap.devices) || []).filter(x => x.kind === 'desktop' && !x.self && x.name).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.lastSeen || 0) - (a.lastSeen || 0))[0]; return 'Only on ' + (d ? d.name : 'your computer') + '. Not in your cloud. Get cloud storage in Settings.'; };
 async function cloudDownload(c, quiet) {
   const C = CLD(); if (!C) { toast('Sign in to download this project'); acctPop(); return; } if (!c || cloudDownload.busy) return; cloudDownload.busy = true;
   try {
@@ -15254,13 +15256,16 @@ async function cloudDownload(c, quiet) {
       upEnd(); }
     const left = keys.filter(k => !there.has(k) && !/^art:/.test(k));
     if (!left.length) { c.remote = false; Reflect.deleteProperty(c, 'dlWant'); save(); refresh(); if (!quiet) toast('Downloaded ' + c.name); return; }
+    // cloud full: the songs stay on the computer that has them, so there is nothing to ask for
+    { const r = await C.json('GET', '/v1/cloud').catch(() => null); if (r && r.ok && S.cloud) { S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; save(); }
+      if (cloudIsFull()) { Reflect.deleteProperty(c, 'dlWant'); save(); refresh(); if (!quiet) { toast(onlyOnMsg()); act('nav', { dataset: { view: 'settings' } }); setTimeout(() => { const e = $('#cloudcard'); if (e) e.scrollIntoView({ block: 'center' }); }, 150); } return; } } // "Get cloud storage" = Settings > Cloud library
     // not in the cloud yet: ask the computer that has it to upload it on its next sync
     c.dlWant = Date.now(); save(); refresh();
     const q = await C.json('GET', '/v1/cloud/requests'); const rq = ((q.ok && q.data.requests) || []).filter(x => x.id !== c.id); rq.push({ id: c.id, at: Date.now() }); await C.json('PUT', '/v1/cloud/requests', JSON.stringify(rq));
     if (!quiet) toast(`Asked the computer that has ${c.name} to upload it. It downloads here once it's in the cloud.`);
   } catch (e) { if (!quiet) toast("Couldn't download: " + (e.message || e)); } finally { cloudDownload.busy = false; }
 }
-const dlBadge = c => `<button class="dlbadge ${c.dlWant ? 'want' : ''}" data-act="cloud-dl" data-id="${c.id}" title="${c.dlWant ? 'Waiting for the computer that has it to upload it' : 'Not on this computer. Download it from the cloud (or from the computer that has it).'}" aria-label="Download ${esc(c.name)}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v10M7.5 10.5 12 15l4.5-4.5M6 19h12"/></svg></button>`;
+const dlBadge = c => `<button class="dlbadge ${c.dlWant ? 'want' : ''}" data-act="cloud-dl" data-id="${c.id}" title="${cloudIsFull() && !c.dlWant ? 'Only on the computer that has it. Your cloud is full: get cloud storage in Settings.' : c.dlWant ? 'Waiting for the computer that has it to upload it' : 'Not on this computer. Download it from the cloud (or from the computer that has it).'}" aria-label="Download ${esc(c.name)}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v10M7.5 10.5 12 15l4.5-4.5M6 19h12"/></svg></button>`;
 /* ---------- link sharing (bh-share): a song or a whole project gets a link that plays in any browser ----------
    The audio plays from your cloud, so anything not up there yet is uploaded first ("Upload and share").
    The server keeps the link (/v1/shares); the page at <server>/s/<id> plays it. openShare(kind, id) opens the window
@@ -15505,7 +15510,8 @@ async function cloudSync(loud) {
   try {
     await cloudPull(); // bring in anything added on another device first
     try { const q = await C.json('GET', '/v1/cloud/requests'); const rq = (q.ok && q.data.requests) || []; const mineIds = rq.filter(x => { const c = col(x.id); return c && !c.remote; }).map(x => x.id);
-      if (mineIds.length) { mineIds.forEach(id => { col(id).cloud = true; }); await C.json('PUT', '/v1/cloud/requests', JSON.stringify(rq.filter(x => !mineIds.includes(x.id)))); } } catch (e) { } // another device asked for these
+      if (mineIds.length) { let full = false; try { const r = await C.json('GET', '/v1/cloud'); if (r && r.ok) { S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; full = cloudIsFull(); } } catch (e) { }
+        mineIds.forEach(id => { if (full) col(id).cloudFull = Date.now(); /* cloud full: mark it, drop the request and stop; it is not asked again */ else { col(id).cloud = true; Reflect.deleteProperty(col(id), 'cloudFull'); } }); await C.json('PUT', '/v1/cloud/requests', JSON.stringify(rq.filter(x => !mineIds.includes(x.id)))); } } catch (e) { } // another device asked for these
     { const r0 = await libPut(C); if (!r0.ok) throw new Error(r0.error); } // the list first: other devices see the projects (and watch them fill in) right away
     const keys = cloudKeys(), have = new Set(); for (let i = 0; i < keys.length; i += 2000) { const r = await C.json('POST', '/v1/cloud/have', { keys: keys.slice(i, i + 2000) }); if (!r.ok) throw new Error(r.error); r.data.have.forEach(x => have.add(x)); }
     const todo = keys.filter(k => !have.has(k)); let n = 0;
