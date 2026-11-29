@@ -1671,7 +1671,7 @@ body.dw-islgap #main { padding-top: 84px !important; } /* the island sits in its
 .dw-hero[aria-pressed="true"] { background: var(--panel3); }
 /* the island: small (cover, song, prev, play, next, a thin progress bar) and open (the Now Playing card) */
 #dwisl { position: fixed; z-index: 45; width: 340px; max-width: calc(100vw - 16px); color: var(--ink); font: 14px/1.3 var(--f); background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 44px -14px var(--shadow), inset 0 1px 0 var(--hi, transparent); user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
-#dwisl.open { width: 336px; border-radius: 32px; max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; }
+#dwisl.open { width: 520px; border-radius: 22px; max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; } /* the Now Playing card: a horizontal rectangle, about 520 x 200 */
 body.dw-moving, body.dw-moving * { cursor: grabbing !important; }
 .dwi-s { position: relative; display: flex; align-items: center; gap: 4px; padding: 8px 10px 12px 8px; cursor: grab; }
 .dwi-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; text-align: left; color: inherit; border-radius: 14px; }
@@ -1684,22 +1684,22 @@ body.dw-moving, body.dw-moving * { cursor: grabbing !important; }
 .dwi-pr { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 4px; border-radius: 4px; background: var(--panel3); cursor: pointer; }
 .dwi-pr::after { content: ''; position: absolute; inset: -6px 0; }
 .dwi-pr .js-fill { display: block; width: 0; height: 100%; border-radius: 4px; background: var(--accent, #78bcff); }
-.dwi-x { display: flex; flex-direction: column; gap: 12px; padding: 8px 24px 22px; cursor: grab; }
-.dwi-top { display: flex; justify-content: center; margin: 0 -16px -6px; }
-.dwi-big { display: block; width: min(100%, 36vh); aspect-ratio: 1; margin: 0 auto; border-radius: 20px; background-color: var(--field); box-shadow: 0 20px 36px -18px var(--shadow); }
-.dwi-tl { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .dwi-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.dwi-tt b { font-size: 20px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dwi-tt span { font-size: 15px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dwi-dots { background: var(--panel3); }
-.dwi-sk { display: flex; flex-direction: column; gap: 6px; }
+.dwi-x { position: relative; display: grid; grid-template-columns: minmax(96px, 168px) minmax(0, 1fr); gap: 16px; padding: 16px; cursor: grab; }
+.dwi-big { display: block; width: 100%; aspect-ratio: 1; align-self: start; border-radius: 16px; background-color: var(--field); box-shadow: 0 16px 30px -16px var(--shadow); }
+.dwi-r { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.dwi-tl { display: flex; align-items: center; gap: 4px; } .dwi-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dwi-tt b { font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dwi-tt span { font-size: 14px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwi-x .dwi-b { width: 32px; height: 32px; } .dwi-dots { background: var(--panel3); } .dwi-grip { flex: none; width: 22px; height: 32px; display: grid; place-items: center; color: var(--ink2); cursor: grab; } .dwi-pin.lit { background: var(--panel3); }
+.dwi-sk { display: flex; flex-direction: column; gap: 3px; }
 .dwi-bar { position: relative; display: block; height: 10px; border-radius: 10px; background: var(--panel3); cursor: pointer; }
 .dwi-bar::after { content: ''; position: absolute; inset: -8px 0; }
 .dwi-bar .js-fill { display: block; width: 0; height: 100%; border-radius: 10px; background: var(--dwg, linear-gradient(90deg, #ff9eb5, #9ae6a2, #b79cff)); background-size: 286px 100%; }
-.dwi-ts { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); }
-.dwi-ctl { display: flex; justify-content: center; align-items: center; gap: 26px; }
-.dwi-big-b { width: 56px; height: 56px; } .dwi-x .dwi-big-pp { width: 68px; height: 68px; }
-.dwi-vol { display: flex; align-items: center; gap: 10px; color: var(--ink2); } .dwi-vol input { flex: 1; min-width: 0; accent-color: var(--ink); height: 20px; }
-.dwi-row { display: flex; justify-content: space-between; padding: 0 4px; }
-.dwi-dev { align-self: center; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; background: var(--panel3); color: var(--ink); font-size: 14.5px; font-weight: 600; max-width: 100%; } .dwi-dev span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwi-ts { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink2); }
+.dwi-cv { display: flex; align-items: center; gap: 10px; } .dwi-ctl { display: flex; align-items: center; gap: 10px; }
+.dwi-x .dwi-big-b { width: 38px; height: 38px; } .dwi-x .dwi-big-pp { width: 46px; height: 46px; }
+.dwi-vol { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--ink2); } .dwi-vol input { flex: 1; min-width: 0; accent-color: var(--ink); height: 20px; }
+.dwi-row { display: flex; align-items: center; gap: 2px; }
+.dwi-dev { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--panel3); color: var(--ink); font-size: 13px; font-weight: 600; min-width: 0; } .dwi-dev span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dwi-dev:hover, .dwi-dev.lit { background: var(--ink); color: var(--onink); }
 @media (max-width: 980px) { .cdr-launch kbd { display: none; } }
 canvas.cd2dx { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; } /* selection handles over the whole canvas area */
@@ -2520,17 +2520,20 @@ body.soc-dragging .soc [data-pane] { transition: outline-color .15s; }
 .pfa-sgc { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; background: center/cover no-repeat var(--panel3); color: var(--ink3); }
 /* the floating Message button and its panel */
 .msgfab { position: fixed; z-index: 70; right: 18px; bottom: var(--mf-bot, 96px); height: 48px; display: inline-flex; align-items: center; gap: 9px; padding: 0 20px 0 16px; border-radius: 99px; font: 800 15px Arial, Helvetica, sans-serif;
-  color: var(--b-ink, var(--ink)); background: var(--b-bg, var(--panel2)); border: 1px solid var(--b-edge, var(--line)); box-shadow: inset 0 1px 0 var(--b-hi, transparent), 0 12px 26px -12px var(--b-drop, var(--shadow)); transition: transform .15s; }
+  color: var(--b-ink, var(--ink)); background: transparent; border: 1px solid transparent; box-shadow: none; transition: transform .15s, box-shadow .15s, background-color .15s, border-color .15s; }
+.msgfab::before { content: ''; position: absolute; inset: -14px -16px; z-index: -1; border-radius: 99px; opacity: 0; pointer-events: none; transition: opacity .15s; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); background: color-mix(in srgb, var(--bg, #000) 38%, transparent); box-shadow: 0 18px 40px -10px var(--shadow), 0 0 0 1px var(--line); }
+.msgfab:hover::before, .msgfab:focus-visible::before, .msgfab.on::before { opacity: 1; }
+.msgfab:hover, .msgfab:focus-visible, .msgfab.on { background: var(--b-bg, var(--panel2)); background-color: var(--sxsolid, var(--panel)); border-color: var(--b-edge, var(--line)); box-shadow: inset 0 1px 0 var(--b-hi, transparent), 0 10px 24px -10px var(--b-drop, var(--shadow)); } /* quiet until hovered or focused: then a blurred, shadowed halo lifts it off whatever is behind */
 .msgfab:hover { transform: translateY(-1px); } .msgfab:active { transform: scale(.97); } .msgfab[hidden] { display: none; }
 .msgfab.on { color: var(--s-ink, var(--onink)); background: var(--s-bg, var(--ink)); border-color: var(--s-edge, transparent); }
-.msgfab .soc-badge { margin-left: 1px; }
-body:has(> #msgfab:not([hidden])) :is(.upw, .cp-crfab) { bottom: calc(var(--mf-bot, 96px) + 60px); } /* above the Message button, never under it */
-body:where(:has(> #msgfab:not([hidden]))) .toast:not(.near) { bottom: calc(var(--mf-bot, 96px) + 60px); }
-body:where(:has(> #msgfab:not([hidden]))).has-upw .toast:not(.near) { bottom: calc(var(--mf-bot, 96px) + 72px + var(--upwh, 170px)); }
-body:has(> #msgfab:not([hidden])) #errpop.corner { padding-bottom: calc(var(--mf-bot, 96px) + 60px); }
-body:has(.cp-crfab) .upw { bottom: 168px; } body:has(> #msgfab:not([hidden])):has(.cp-crfab) .upw { bottom: calc(var(--mf-bot, 96px) + 116px); } /* All discs: the widget sits above the Creator button */ .eqpop.open { z-index: 75; } /* the open equalizer sits over the Message button and the transfer widget in the corner */
-body:has(.cp-crfab) #errpop.corner { padding-bottom: 168px; } body:has(> #msgfab:not([hidden])):has(.cp-crfab) #errpop.corner { padding-bottom: calc(var(--mf-bot, 96px) + 116px); }
-body:where(:has(> #msgfab:not([hidden])):has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bot, 96px) + 116px); }
+.msgfab { --soc-acc: var(--accent, #78bcff); } .msgfab .soc-badge { margin-left: 1px; }
+body.mf-zone:has(> #msgfab) :is(.upw, .cp-crfab) { bottom: calc(var(--mf-bot, 96px) + 60px); } /* above the Message button, never under it */
+body:where(.mf-zone) .toast:not(.near) { bottom: calc(var(--mf-bot, 96px) + 60px); }
+body:where(.mf-zone).has-upw .toast:not(.near) { bottom: calc(var(--mf-bot, 96px) + 72px + var(--upwh, 170px)); }
+body.mf-zone:has(> #msgfab) #errpop.corner { padding-bottom: calc(var(--mf-bot, 96px) + 60px); }
+body:has(.cp-crfab) .upw { bottom: 168px; } body.mf-zone:has(> #msgfab):has(.cp-crfab) .upw { bottom: calc(var(--mf-bot, 96px) + 116px); } /* All discs: the widget sits above the Creator button */ .eqpop.open { z-index: 75; } /* the open equalizer sits over the Message button and the transfer widget in the corner */
+body:has(.cp-crfab) #errpop.corner { padding-bottom: 168px; } body.mf-zone:has(> #msgfab):has(.cp-crfab) #errpop.corner { padding-bottom: calc(var(--mf-bot, 96px) + 116px); }
+body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bot, 96px) + 116px); }
 .msgfloat { position: fixed; z-index: 69; right: 18px; bottom: calc(var(--mf-bot, 96px) + 60px); width: min(400px, calc(100vw - 280px)); height: min(640px, calc(100vh - var(--mf-bot, 96px) - 124px)); display: flex; flex-direction: column; overflow: hidden;
   border-radius: 18px; background: var(--isl, var(--panel)); background-color: color-mix(in srgb, var(--panel) 86%, var(--sxsolid, #0f131a)); border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, transparent), 0 30px 70px -20px rgba(0,0,0,.65); animation: mfIn .18s var(--ease2, ease-out);
   -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); } /* frosted, so the page behind (e.g. the song list's buttons) never reads through the glass */
@@ -5850,7 +5853,7 @@ function sideFit(np, na) { const side = $('#side'), H = (side && side.clientHeig
   UI.sideFitKey = p + ':' + a; return [Math.max(3, p) * 3, Math.max(3, a) * 3]; }
 addEventListener('resize', () => { clearTimeout(sideFit.t); sideFit.t = setTimeout(() => { const k = UI.sideFitKey; sideFit(sideProjects().length, sideAlbumCount()); if (UI.sideFitKey !== k) renderSide(); }, 150); });
 /* the sidebar menu (owner): right-click it to tick which items show. The CD Creator is off until ticked; Settings always shows. Settings › Reset menu puts it back */
-const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'Feed'], ['store', 'Music Store'], ['market', 'Marketplace'], ['cd', 'Creator'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
+const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'Social'], ['store', 'Music Store'], ['market', 'Marketplace'], ['cd', 'Creator'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
 const NAV_FIXED = new Set(['library', 'settings']); /* always in the menu */
 const navShown = v => NAV_FIXED.has(v) || (S.navVis && v in S.navVis ? !!S.navVis[v] : v !== 'cd');
 const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', market: 'grid', cd: 'disc', settings: 'gear', 'plugin:soundboard': 'vol' };
@@ -5877,7 +5880,7 @@ window.addEventListener('wheel', e => {
   act('nav', btns[i], e); WHN.at = performance.now(); WHN.acc = 0; /* the cooldown runs from when the page has drawn, so a busy page can't let the rest of a burst through */
 }, { passive: false });
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'Feed', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['market', 'grid', 'Marketplace'], ['cd', 'disc', 'Creator'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'Social', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['market', 'grid', 'Marketplace'], ['cd', 'disc', 'Creator'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -9397,7 +9400,7 @@ function dwSync() {
   if (!dwOn()) return;
   if (DW.open && dwInCreator()) { DW.open = false; const h = $('#dwhost'); if (h) h.remove(); DRW.open = null; renderPsDrawer(); } /* the Creator has its own drawer */
   const pl = dwPlace(), B = document.body.classList, open = DW.open, isl = dwIslOn();
-  B.toggle('dw-side', open && pl === 'side'); B.toggle('dw-bottom', open && pl === 'bottom'); B.toggle('dw-nobar', isl); B.toggle('dw-islgap', isl && !(S.prefs.dwIsl && Number.isFinite(S.prefs.dwIsl.r)));
+  B.toggle('dw-side', open && pl === 'side'); B.toggle('dw-bottom', open && pl === 'bottom'); B.toggle('dw-nobar', isl); B.toggle('dw-islgap', isl);
   document.documentElement.style.setProperty('--dw-h', dwH() + 'px');
   dwIslPaint();
 }
@@ -9450,35 +9453,57 @@ function dwIslS(X) {
     + `<span class="dwi-pr" data-seek role="slider" aria-label="Position in the song"><i class="js-fill"></i></span></div>`;
 }
 function dwIslX(X) {
-  const t = X.t, pc = X.pc, cv = pc && coverObj(pc), cc = cv && Array.isArray(cv.colors) ? cv.colors.map(dwCss).filter(Boolean) : [], g = cc.length >= 2 ? cc.slice(0, 3) : ['#ff9eb5', '#9ae6a2', '#b79cff'];
-  const gr = `linear-gradient(90deg, ${g.length === 2 ? g.join(', ') : g.join(', ')})`, rep = S.rep === 'one' ? 'Repeat this song' : S.rep === 'all' ? 'Repeat album' : 'Repeat off', vc = X.pc || (UI.playColId && col(UI.playColId)) || (typeof playingCol === 'function' && playingCol());
-  return `<div class="dwi-x" style="--dwg:${gr}"><div class="dwi-top"><button class="ico dwi-b" data-act="dw-exp" aria-expanded="true" aria-label="Close the player" title="Close (Esc)">${ico('chevD', 17)}</button></div>`
-    + `<span class="dwi-big" style="${X.cov}"></span>`
-    + `<div class="dwi-tl"><span class="dwi-tt"><b title="${t ? esc(dispTitle(t)) : ''}">${t ? esc(dispTitle(t)) : 'Nothing playing'}</b><span>${t ? esc(dispArtist(t)) : 'Pick a song'}</span></span><button class="ico dwi-b dwi-dots" data-act="dw-menu" aria-haspopup="menu" aria-label="More" title="More">${ico('dots', 20)}</button></div>`
+  const t = X.t, pc = X.pc, cv = pc && coverObj(pc), cc = cv && Array.isArray(cv.colors) ? cv.colors.map(dwCss).filter(Boolean) : [], g = cc.length >= 2 ? cc.slice(0, 3) : ['#ff9eb5', '#9ae6a2', '#b79cff'], pin = dwPinned();
+  const gr = `linear-gradient(90deg, ${g.join(', ')})`, rep = S.rep === 'one' ? 'Repeat this song' : S.rep === 'all' ? 'Repeat album' : 'Repeat off', vc = X.pc || (UI.playColId && col(UI.playColId)) || (typeof playingCol === 'function' && playingCol());
+  return `<div class="dwi-x" style="--dwg:${gr}"><span class="dwi-big" style="${X.cov}"></span><div class="dwi-r">`
+    + `<div class="dwi-tl"><span class="dwi-tt"><b title="${t ? esc(dispTitle(t)) : ''}">${t ? esc(dispTitle(t)) : 'Nothing playing'}</b><span>${t ? esc(dispArtist(t)) : 'Pick a song'}</span></span>`
+    + `<span class="dwi-grip" title="Drag to move the card" aria-hidden="true">${ico('grip', 16)}</span>`
+    + `<button class="ico dwi-b dwi-dots" data-act="dw-menu" aria-haspopup="menu" aria-label="More" title="More">${ico('dots', 18)}</button>`
+    + `<button class="ico dwi-b dwi-pin ${pin ? 'lit' : ''}" data-act="dw-pin" aria-pressed="${pin}" aria-label="${pin ? 'Unpin the card' : 'Pin the card here'}" title="${pin ? 'Pinned here: stays open on every page. Click to unpin' : 'Pin it here and keep it open'}">${ico('pin', 17)}</button>`
+    + `<button class="ico dwi-b" data-act="dw-exp" aria-expanded="true" aria-label="Minimize the player" title="Minimize (Esc)">${ico('chevD', 17)}</button></div>`
     + `<div class="dwi-sk"><span class="dwi-bar" data-seek role="slider" aria-label="Position in the song"><i class="js-fill"></i></span><span class="dwi-ts mono"><span class="js-cur">0:00</span><span class="js-rem">-0:00</span></span></div>`
-    + `<div class="dwi-ctl"><button class="ico dwi-b dwi-big-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 30)}</button><button class="pbtn dwi-pp dwi-big-pp" data-act="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${ico(S.playing ? 'pause' : 'play', 30)}</button><button class="ico dwi-b dwi-big-b" data-act="next" aria-label="Next" title="Next">${ico('next', 30)}</button></div>`
-    + `<div class="dwi-vol"><span aria-hidden="true">${ico('mute', 15)}</span><input type="range" min="0" max="1" step="0.01" value="${S.vol}" data-vol aria-label="Volume"><span aria-hidden="true">${ico('vol', 15)}</span></div>`
-    + `<div class="dwi-row"><button class="ico dwi-b ${S.shuf ? 'lit' : ''}" data-act="pb-shuf" aria-label="Shuffle" title="${S.shuf ? 'Shuffle on' : 'Shuffle off'}" aria-pressed="${!!S.shuf}">${ico('shuffle', 17)}</button>`
-    + `<button class="ico dwi-b rep ${S.rep ? 'lit' : ''}" data-act="rep" aria-label="${rep}" title="${rep}" aria-pressed="${!!S.rep}">${ico('repeat', 17)}${S.rep === 'one' ? '<i class="rep1">1</i>' : ''}</button>`
-    + `<button class="ico dwi-b" data-act="pb-queue" aria-haspopup="menu" aria-label="Queue" title="Up next">${ico('list', 17)}</button>`
-    + `<button class="ico dwi-b ${S.eq && S.eq.on ? 'lit' : ''}" data-act="eq" aria-label="Equalizer" title="Equalizer">${ico('eq', 17)}</button>`
-    + `<button class="ico dwi-b" data-act="dw-viz" ${vc && !isFolder(vc) ? `data-id="${vc.id}"` : 'disabled'} aria-label="CD visualizer" title="CD visualizer">${ico('disc', 17)}</button></div>`
-    + `<button class="dwi-dev ${X.R ? 'lit' : ''}" data-act="hub-devs" aria-label="Devices" title="Play on another device">${ico('devices', 16)}<span>${X.R ? 'Playing on another device' : 'Devices'}</span></button></div>`;
+    + `<div class="dwi-cv"><div class="dwi-ctl"><button class="ico dwi-b dwi-big-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 22)}</button><button class="pbtn dwi-pp dwi-big-pp" data-act="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${ico(S.playing ? 'pause' : 'play', 22)}</button><button class="ico dwi-b dwi-big-b" data-act="next" aria-label="Next" title="Next">${ico('next', 22)}</button></div>`
+    + `<div class="dwi-vol"><span aria-hidden="true">${ico('mute', 14)}</span><input type="range" min="0" max="1" step="0.01" value="${S.vol}" data-vol aria-label="Volume"><span aria-hidden="true">${ico('vol', 14)}</span></div></div>`
+    + `<div class="dwi-row"><button class="ico dwi-b ${S.shuf ? 'lit' : ''}" data-act="pb-shuf" aria-label="Shuffle" title="${S.shuf ? 'Shuffle on' : 'Shuffle off'}" aria-pressed="${!!S.shuf}">${ico('shuffle', 16)}</button>`
+    + `<button class="ico dwi-b rep ${S.rep ? 'lit' : ''}" data-act="rep" aria-label="${rep}" title="${rep}" aria-pressed="${!!S.rep}">${ico('repeat', 16)}${S.rep === 'one' ? '<i class="rep1">1</i>' : ''}</button>`
+    + `<button class="ico dwi-b" data-act="pb-queue" aria-haspopup="menu" aria-label="Queue" title="Up next">${ico('list', 16)}</button>`
+    + `<button class="ico dwi-b ${S.eq && S.eq.on ? 'lit' : ''}" data-act="eq" aria-label="Equalizer" title="Equalizer">${ico('eq', 16)}</button>`
+    + `<button class="ico dwi-b" data-act="dw-viz" ${vc && !isFolder(vc) ? `data-id="${vc.id}"` : 'disabled'} aria-label="CD visualizer" title="CD visualizer">${ico('disc', 16)}</button>`
+    + `<button class="dwi-dev ${X.R ? 'lit' : ''}" data-act="hub-devs" aria-label="Devices" title="Play on another device">${ico('devices', 15)}<span>${X.R ? 'Playing on another device' : 'Devices'}</span></button></div></div></div>`;
 }
 function dwIslPaint() {
   let el = $('#dwisl'); const on = dwIslOn() && !UI.vw;
   if (!on) { if (el) el.remove(); DW.exp = false; DW.key = ''; return; }
-  const X = dwIslCtx(), key = [DW.exp, X.t && X.t.id, !!S.playing, S.rep, !!S.shuf, S.vol > 0, X.u, !!X.R, !!(S.eq && S.eq.on), X.t && dispTitle(X.t)].join('|');
+  const X = dwIslCtx(), key = [DW.exp, dwPinned(), X.t && X.t.id, !!S.playing, S.rep, !!S.shuf, S.vol > 0, X.u, !!X.R, !!(S.eq && S.eq.on), X.t && dispTitle(X.t)].join('|');
+  if (!el && !DW.pinInit) { DW.pinInit = 1; if (dwPinned()) DW.exp = true; }
   if (!el) { el = document.createElement('div'); el.id = 'dwisl'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Player island'); document.body.appendChild(el); DW.key = ''; }
   el.classList.toggle('open', DW.exp);
   if (DW.key !== key) { DW.key = key; el.innerHTML = DW.exp ? dwIslX(X) : dwIslS(X); tick.still = false; tick(); }
   dwIslPlace();
 }
-function dwIslPlace() { /* right and top offsets, clamped to the window; the stored spot is only changed by dragging */
-  const el = $('#dwisl'); if (!el) return; const p = S.prefs.dwIsl || {}, w = el.offsetWidth, h = el.offsetHeight;
-  el.style.right = Math.max(8, Math.min(innerWidth - w - 8, Number.isFinite(p.r) ? p.r : 64)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, Number.isFinite(p.t) ? p.t : 12)) + 'px'; /* by default: top right, left of the account button */
+/* The card's spot: S.prefs.dwCard = { hx: 'l'|'r', dx, hy: 't'|'b', dy, pin } (distance from the nearest side and top/bottom, so a card docked to an edge stays on it when the window changes). The small island is never moved: it is always at the top right. */
+const DWC_SNAP = 16, DWC_GAP = 8, DWC_DEF = { hx: 'r', dx: 64, hy: 't', dy: 12 };
+const dwCard = () => { const c = S.prefs.dwCard; return c && typeof c === 'object' ? c : {}; };
+const dwPinned = () => !!dwCard().pin;
+function dwZone() { /* the bottom-right corner that belongs to the Message button: nothing else sits in it */
+  const bot = document.body.classList.contains('dw-bottom') ? dwH() + 24 : (UI.mfBot || 18); return { l: innerWidth - 18 - 210, t: innerHeight - bot - 48 - 12 };
 }
-function dwExp(on) { DW.exp = !!on; DW.key = ''; dwIslPaint(); const b = $('#dwisl [data-act="dw-exp"]'); if (b) b.focus({ preventScroll: true }); }
+function dwIslPlace() {
+  const el = $('#dwisl'); if (!el) return; const w = el.offsetWidth, h = el.offsetHeight, M = DWC_GAP;
+  if (!el.classList.contains('open')) { el.style.left = 'auto'; el.style.bottom = 'auto'; el.style.right = DWC_DEF.dx + 'px'; el.style.top = Math.max(M, Math.min(innerHeight - h - M, DWC_DEF.dy)) + 'px'; return; } /* minimized: top right, left of the account button */
+  const c = { ...DWC_DEF, ...dwCard() }; let x = c.hx === 'l' ? c.dx : innerWidth - w - c.dx, y = c.hy === 'b' ? innerHeight - h - c.dy : c.dy;
+  const bot = document.body.classList.contains('dw-bottom') && DW.open ? dwH() + 16 : 0, Z = dwZone();
+  x = Math.max(M, Math.min(innerWidth - w - M, x)); y = Math.max(M, Math.min(innerHeight - h - M - bot, y));
+  if (x + w > Z.l && y + h > Z.t) y = Math.max(M, Z.t - h); /* never over the Message button's corner: it moves up out of it */
+  el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+}
+function dwCardSave() { /* from where the card is now: snap to the window's edges within 16 px, then remember it against the nearest side */
+  const el = $('#dwisl'); if (!el) return; const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight, M = DWC_GAP; let x = r.left, y = r.top;
+  if (x < DWC_SNAP) x = M; if (W - r.right < DWC_SNAP) x = W - r.width - M; if (y < DWC_SNAP) y = M; if (H - r.bottom < DWC_SNAP) y = H - r.height - M;
+  const hx = x + r.width / 2 < W / 2 ? 'l' : 'r', hy = y + r.height / 2 < H / 2 ? 't' : 'b';
+  S.prefs.dwCard = { ...dwCard(), hx, dx: Math.round(hx === 'l' ? x : W - r.width - x), hy, dy: Math.round(hy === 't' ? y : H - r.height - y) }; save(); dwIslPlace();
+}
+function dwExp(on) { DW.exp = !!on; if (!on && dwPinned()) { S.prefs.dwCard = { ...dwCard(), pin: false }; save(); } /* minimizing lets go of the pin; the spot is remembered */ DW.key = ''; dwIslPaint(); const b = $('#dwisl [data-act="dw-exp"]'); if (b) b.focus({ preventScroll: true }); }
 function dwMenu(el) {
   const r = el.getBoundingClientRect(), c = (typeof playingCol === 'function' && playingCol()) || (UI.playColId && col(UI.playColId));
   ctxMenu(r.right - 250, r.bottom + 6, [{ head: 'Player' }, ...(c ? [{ label: 'Go to ' + c.name, act: 'dw-show', id: c.id, icon: 'disc' }] : []), { label: DW.open ? 'Close the Content Drawer' : 'Open the Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' },
@@ -9490,6 +9515,7 @@ function dwAct(a, el) {
     case 'dw-place': dwSetPlace(el.dataset.k); break;
     case 'dw-island': closeCtx(); S.prefs.island = !S.prefs.island; if (!S.prefs.island) DW.exp = false; save(); dwSync(); toast(S.prefs.island ? 'Player island on' : 'Player bar back'); break;
     case 'dw-exp': dwExp(!DW.exp); break;
+    case 'dw-pin': { const c = dwCard(); S.prefs.dwCard = { ...c, pin: !c.pin }; save(); DW.key = ''; dwIslPaint(); toast(S.prefs.dwCard.pin ? 'Card pinned here' : 'Card unpinned'); break; }
     case 'dw-menu': dwMenu(el); break;
     case 'dw-viz': { const c = el.dataset.id && col(el.dataset.id); if (c) { dwExp(false); act('cd-vis', { dataset: { id: c.id } }); } break; }
     case 'dw-show': case 'dw-open': { closeCtx(); const id = el.dataset.id; if (col(id)) act('col', { dataset: { id } }); break; }
@@ -9498,18 +9524,18 @@ function dwAct(a, el) {
 let dwPress = null;
 document.addEventListener('pointerdown', e => {
   const isl = e.target.closest && e.target.closest('#dwisl');
-  if (DW.exp && !isl && !e.target.closest('#ctx, #ctxsub')) dwExp(false); /* a click outside folds the card back */
-  if (!isl || e.button !== 0 || e.target.closest('input, [data-seek], button:not([data-act="dw-exp"])')) return;
-  const r = isl.getBoundingClientRect(); dwPress = { x: e.clientX, y: e.clientY, r0: innerWidth - r.right, t0: r.top, on: false };
+  if (DW.exp && !isl && !dwPinned() && !e.target.closest('#ctx, #ctxsub')) dwExp(false); /* a click outside folds the card back, unless it is pinned */
+  if (!isl || !isl.classList.contains('open') || e.button !== 0 || e.target.closest('input, [data-seek], button')) return; /* only the open card moves: by its edge, its cover or its grip */
+  const r = isl.getBoundingClientRect(); dwPress = { x: e.clientX, y: e.clientY, x0: r.left, y0: r.top, w: r.width, h: r.height, on: false };
 }, true);
 document.addEventListener('pointermove', e => {
   const P = dwPress; if (!P) return; if (!(e.buttons & 1)) { dwPress = null; return; }
   if (!P.on) { if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 5) return; P.on = true; document.body.classList.add('dw-moving'); }
-  DW.movedAt = Date.now(); S.prefs.dwIsl = { r: Math.round(P.r0 - (e.clientX - P.x)), t: Math.round(P.t0 + (e.clientY - P.y)) }; dwIslPlace();
+  DW.movedAt = Date.now(); const el = $('#dwisl'); if (el) { el.style.right = 'auto'; el.style.left = Math.max(0, Math.min(innerWidth - P.w, P.x0 + e.clientX - P.x)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - P.h, P.y0 + e.clientY - P.y)) + 'px'; }
 });
 document.addEventListener('pointerup', () => {
   const P = dwPress; dwPress = null; if (!P || !P.on) return; document.body.classList.remove('dw-moving'); DW.movedAt = Date.now();
-  const el = $('#dwisl'); if (el) { const r = el.getBoundingClientRect(); S.prefs.dwIsl = { r: Math.round(innerWidth - r.right), t: Math.round(r.top) }; } save(); dwSync();
+  dwCardSave(); dwSync();
 });
 addEventListener('click', e => {
   const t = e.target; if (!(t instanceof Element)) return; const isl = t.closest('#dwisl');
@@ -9521,7 +9547,7 @@ addEventListener('click', e => {
 }, true);
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.code === 'Space' && !e.altKey && !e.shiftKey && dwOn() && !dwInCreator() && !UI.modal && !UI.vw) { e.preventDefault(); e.stopImmediatePropagation(); closeCtx(); dwToggle(); return; }
-  if (e.key === 'Escape' && DW.exp && !$('#ctx') && !UI.modal) { e.preventDefault(); e.stopImmediatePropagation(); dwExp(false); }
+  if (e.key === 'Escape' && DW.exp && !dwPinned() && !$('#ctx') && !UI.modal) { e.preventDefault(); e.stopImmediatePropagation(); dwExp(false); }
 }, true);
 addEventListener('resize', () => { try { dwIslPlace(); dwSync(); } catch (e) { } });
 function renderCdPanel() { if (!$('#ps')) return; renderPsTools(); renderPsOpts(); renderPsProps(); renderPsLayers(); renderPsDrawer(); renderPsStatus(); renderFontDrop(); applySlides(); }
@@ -12620,8 +12646,8 @@ function renderSocial(m) {
   socApplyLay(); socHeads(); socFit(); socTickStart(); if (socIn()) { sbLibSync(); socNotifCount(); }
 }
 function socFrame(key) { const L = socLay();
-  return `<section class="soc" data-key="${esc(key)}" data-full="${esc(S.socFull || '')}" data-mode="${L.mode}" data-first="${L.first}" aria-label="Feed">
-    <div class="soc-canvas"><div class="soc-col soc-feed" data-pane="feed"><header class="soc-h sfb" id="soc-fh" draggable="true"><div class="sfb-l" id="soc-fhl"></div>${socSearchBoxHTML()}<nav class="sfb-r" id="soc-fhr" aria-label="Feed"></nav></header><div class="soc-scroll" id="soc-fs"><div id="soc-fb"></div></div></div>
+  return `<section class="soc" data-key="${esc(key)}" data-full="${esc(S.socFull || '')}" data-mode="${L.mode}" data-first="${L.first}" aria-label="Social">
+    <div class="soc-canvas"><div class="soc-col soc-feed" data-pane="feed"><header class="soc-h sfb" id="soc-fh" draggable="true"><div class="sfb-l" id="soc-fhl"></div>${socSearchBoxHTML()}<nav class="sfb-r" id="soc-fhr" aria-label="Social"></nav></header><div class="soc-scroll" id="soc-fs"><div id="soc-fb"></div></div></div>
     <div class="soc-col soc-msg" data-pane="msg" id="soc-mslot"></div></div></section>`; /* bh-feed-earth: the X-style sidebar is gone; its parts live in the Feed panel's bar */
 }
 /* the gap the floating player bar needs at the bottom */
@@ -12633,7 +12659,7 @@ function socHeads() {
   const fullBtn = which => `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show feed and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with the feed' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
   socFeedHead();
   const M = UI.soc.m, ready = M && M.st === 'ready', unread = ready ? M.chats.reduce((n, c) => n + (c.muted ? 0 : c.unread || 0), 0) : 0;
-  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}<span class="t">Encrypted</span></span><span class="grow"></span>${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open in the Feed page" aria-label="Open in the Feed page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
+  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}<span class="t">Encrypted</span></span><span class="grow"></span>${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open in the Social page" aria-label="Open in the Social page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
   socCorner();
 }
 /* bh-feed-earth: the Feed panel's bar. On the feed's own screens: the Library's segmented switch (Home, Explore, Notifications);
@@ -12649,7 +12675,7 @@ function socFeedHead() {
   const badge = n => n ? `<em class="soc-badge">${n > 99 ? '99+' : n}</em>` : '';
   const sub = back || cur === 'bookmarks'; /* a screen opened from the feed, or Bookmarks: its title, and the switch as icons so Home, Explore and Notifications stay one click away */
   L.innerHTML = (back ? `<button class="soc-back" data-act="soc-back" aria-label="Back">${ico('chevL', 16)}<span>Back</span></button>` : '') + (sub ? `<h1>${title}</h1>` : '')
-    + `<div class="seg sfb-seg${sub ? ' ic' : ''}" data-slide="socnav" role="group" aria-label="Feed sections"><i class="thumb"></i>${[['home', 'home', 'Home'], ['explore', 'explore', 'Explore'], ['notif', 'bell', 'Notifications', nb]].map(([k, ic, l, n]) => `<button class="${cur === k ? 'on' : ''}" data-act="soc-nav" data-k="${k}" aria-pressed="${cur === k}" title="${l}" aria-label="${l}${n ? `, ${n} new` : ''}">${ico(ic, 16)}<span>${l}</span>${badge(n)}</button>`).join('')}</div>`;
+    + `<div class="seg sfb-seg${sub ? ' ic' : ''}" data-slide="socnav" role="group" aria-label="Social sections"><i class="thumb"></i>${[['home', 'home', 'Home'], ['explore', 'explore', 'Explore'], ['notif', 'bell', 'Notifications', nb]].map(([k, ic, l, n]) => `<button class="${cur === k ? 'on' : ''}" data-act="soc-nav" data-k="${k}" aria-pressed="${cur === k}" title="${l}" aria-label="${l}${n ? `, ${n} new` : ''}">${ico(ic, 16)}<span>${l}</span>${badge(n)}</button>`).join('')}</div>`;
   const ib = (k, icon, label, on, n, act = 'soc-nav') => `<button class="btn sfb-ib${on ? ' on' : ''}${k === 'search' ? ' sfb-q' : ''}" data-act="${act}" data-k="${k}" title="${label}" aria-label="${label}${n ? `, ${n} new` : ''}"${on != null ? ` aria-pressed="${!!on}"` : ''}>${ico(icon, 17)}${badge(n)}</button>`;
   R.innerHTML = ib('search', 'search', 'Search people and posts', null, 0, 'soc-searchgo') + (socIn() && socMe() ? ib('post', 'compose', 'Write a post') : '') + ib('bookmarks', 'savedpost', 'Saved', cur === 'bookmarks')
     + ib('profile', 'user', 'Your profile') /* owner: no Messages icon here; Messages has its own panel */ + ib('more', 'more', 'More: panels, refresh, settings') + '<span class="sfb-gap" aria-hidden="true"></span>'
@@ -13292,7 +13318,7 @@ function socNav(k, el) {
   if (k === 'post') { if (S.socFull === 'msg') S.socFull = ''; UI.soc.stack = []; save(); socApplyLay(); socPaintFeed(); if (fs) fs.scrollTop = 0; const t = $('#soc-text'); if (t) t.focus(); else if (!socIn()) toast('Sign in to post'); return; }
   const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: innerWidth - 300, top: 200, bottom: 200 }, L = socLay();
   if (k === 'more') return ctxMenu(r.right - 250, r.bottom + 6, [{ head: 'Panels' }, { label: 'Side by side', act: 'soc-lay', k: 'side', icon: L.mode === 'side' && !S.socFull ? 'check' : 'grid' }, { label: 'Stacked', act: 'soc-lay', k: 'stack', icon: L.mode === 'stack' && !S.socFull ? 'check' : 'list' }, { label: 'Swap feed and messages', act: 'soc-lay', k: 'swap', icon: 'flip' },
-    { label: 'Feed fills the page', act: 'soc-lay', k: 'feed', icon: S.socFull === 'feed' ? 'check' : 'fullscr' }, { label: 'Messages fill the page', act: 'soc-lay', k: 'msg', icon: S.socFull === 'msg' ? 'check' : 'fullscr' }, { sep: 1 }, { label: 'Refresh the feed', act: 'soc-reload', icon: 'refresh' }, { label: 'Settings', act: 'nav', k: 'settings', icon: 'gear' }]);
+    { label: 'Social fills the page', act: 'soc-lay', k: 'feed', icon: S.socFull === 'feed' ? 'check' : 'fullscr' }, { label: 'Messages fill the page', act: 'soc-lay', k: 'msg', icon: S.socFull === 'msg' ? 'check' : 'fullscr' }, { sep: 1 }, { label: 'Refresh the feed', act: 'soc-reload', icon: 'refresh' }, { label: 'Settings', act: 'nav', k: 'settings', icon: 'gear' }]);
   if (k === 'me') return ctxMenu(r.right - 220, r.bottom + 6, [{ label: 'Your profile', act: 'soc-nav', k: 'profile', icon: 'user' }, { label: 'Settings', act: 'soc-gosettings', icon: 'gear' }, { sep: 1 }, { label: 'Sign out', act: 'acct-out', icon: 'x' }]);
 }
 function socLaySet(k) { const L = socLay();
@@ -13509,12 +13535,12 @@ function sbStatsHTML(s) {
     <div class="sgs-h"><h3>Plays per day</h3><span class="grow"></span><div class="seg sgs-seg">${[7, 30].map(n => `<button class="${s.days === n ? 'on' : ''}" data-act="sb-days" data-k="${n}">${n} days</button>`).join('')}</div></div>
     <div class="sgs-ch" role="img" aria-label="Plays per day over the last ${d.days} days">${d.daily.map(x => `<div class="sgs-b" title="${esc(new Date(x.day + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}: ${plural(x.plays, 'play')}, ${plural(x.saves, 'library add')}"><i style="height:${Math.round(x.plays / max * 100)}%"></i><span>${x.plays || ''}</span></div>`).join('')}</div>
     <div class="sgs-ax"><span>${esc(new Date(d.daily[0].day + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</span><span>Today</span></div>
-    <h3 class="sgs-h3">Where people listened (last ${d.days} days)</h3><div class="sgs-src">${[['feed', 'Feed'], ['profile', 'Profiles'], ['thread', 'The post'], ['library', 'Libraries']].map(([k, l]) => `<div><span>${l}</span><i><b style="width:${tot ? Math.round((src[k] || 0) / tot * 100) : 0}%"></b></i><em>${src[k] || 0}</em></div>`).join('')}</div>
+    <h3 class="sgs-h3">Where people listened (last ${d.days} days)</h3><div class="sgs-src">${[['feed', 'Social'], ['profile', 'Profiles'], ['thread', 'The post'], ['library', 'Libraries']].map(([k, l]) => `<div><span>${l}</span><i><b style="width:${tot ? Math.round((src[k] || 0) / tot * 100) : 0}%"></b></i><em>${src[k] || 0}</em></div>`).join('')}</div>
     <p class="faint sgs-note">A play counts once someone has listened for 30 seconds (or to the whole song when it's shorter), at most once a day per person. Your own plays don't count. Who listened stays private: you see totals only. Everyone sees the play count.</p>`;
 }
 function sbArtStats(P) { /* the artist profile tab: every song with its numbers */
   const L = P.songs; if (!L) return ''; return `<h4 class="pfa-h">Your songs <span class="faint small">last ${P.sdays || 7} days</span><span class="grow"></span><span class="seg sgs-seg">${[7, 30].map(n => `<button class="${(P.sdays || 7) === n ? 'on' : ''}" data-act="sb-pfdays" data-k="${n}">${n} days</button>`).join('')}</span></h4>
-    ${L.length ? `<div class="pfa-songs">${L.map(x => `<div class="pfa-sg">${x.cover ? `<span class="pfa-sgc" style="background-image:url('${socCss(socPic(x.cover))}')"></span>` : `<span class="pfa-sgc">${ico('music', 18)}</span>`}<b>${esc(x.title || 'Song')}</b><span title="Plays (last ${P.sdays || 7} days)">${x.plays.toLocaleString()} plays <small>${x.recent} recent</small></span><span>${plural(x.listeners, 'listener')}</span><span>${plural(x.saves, 'library add')}</span><span>${plural(x.likes, 'like')}</span><button class="btn sm" data-act="sb-statsgo" data-k="${esc(x.id)}">Details</button></div>`).join('')}</div>` : '<p class="faint small">Songs you post in the Feed show their plays here.</p>'}`;
+    ${L.length ? `<div class="pfa-songs">${L.map(x => `<div class="pfa-sg">${x.cover ? `<span class="pfa-sgc" style="background-image:url('${socCss(socPic(x.cover))}')"></span>` : `<span class="pfa-sgc">${ico('music', 18)}</span>`}<b>${esc(x.title || 'Song')}</b><span title="Plays (last ${P.sdays || 7} days)">${x.plays.toLocaleString()} plays <small>${x.recent} recent</small></span><span>${plural(x.listeners, 'listener')}</span><span>${plural(x.saves, 'library add')}</span><span>${plural(x.likes, 'like')}</span><button class="btn sm" data-act="sb-statsgo" data-k="${esc(x.id)}">Details</button></div>`).join('')}</div>` : '<p class="faint small">Songs you post in the Social show their plays here.</p>'}`;
 }
 { const a0 = pfArtLoad; pfArtLoad = async function () { const P = UI.pf; const r = a0.apply(this, arguments); if (P && !P.h && socIn()) { const q = await srvJson('GET', '/v1/me/songs?days=' + (P.sdays || 7)).catch(() => null); if (UI.pf === P) { P.songs = q && q.ok ? q.data.songs : null; pfPaint(); } } return r; }; }
 { const h0 = pfArtHTML; pfArtHTML = function (P) { const h = h0.apply(this, arguments); return P && P.art && P.art.artist_on && P.songs ? h.replace('<h4 class="pfa-h">Artist name</h4>', sbArtStats(P) + '<h4 class="pfa-h">Artist name</h4>') : h; }; }
@@ -13630,9 +13656,10 @@ function mfEls() { let f = $('#msgfab'); if (!f) { f = document.createElement('b
   const p = document.createElement('section'); p.id = 'msgfloat'; p.className = 'msgfloat'; p.hidden = true; p.setAttribute('aria-label', 'Messages'); document.body.appendChild(p); } return [f, $('#msgfloat')]; }
 function mfSync() {
   if (typeof CDW !== 'undefined' && CDW.child) return; const [f, p] = mfEls(); const onSoc = S.view === 'social' && !!$('#main > .soc'), blocked = !!UI.modal || !!UI.vw || (S.view === 'cd' && !S.cd.home) || document.documentElement.dataset.form === 'phone';
-  const showFab = !blocked && !(onSoc && S.socFull !== 'feed'), open = showFab && !onSoc && !!S.msgFloat;
+  const n = UI.socBadge || 0, can = !blocked && !(onSoc && S.socFull !== 'feed'), showFab = can && (n > 0 || (!onSoc && !!S.msgFloat)), open = showFab && !onSoc && !!S.msgFloat; /* only with unread messages (or while its panel is open); the corner is reserved either way */
+  if (document.body.classList.contains('mf-zone') !== can) document.body.classList.toggle('mf-zone', can);
   if (f.hidden !== !showFab) f.hidden = !showFab; if (p.hidden !== !open) p.hidden = !open; f.classList.toggle('on', open); f.setAttribute('aria-expanded', String(open));
-  const n = UI.socBadge || 0, key = n + ':' + open; if (f.dataset.k !== key) { f.dataset.k = key; f.innerHTML = `${ico(open ? 'x' : 'mail', 19)}<span>${open ? 'Close' : 'Message'}</span>${n && !open ? `<em class="soc-badge">${n > 99 ? '99+' : n}</em>` : ''}`; f.title = open ? 'Close messages (Esc)' : 'Messages'; }
+  const key = n + ':' + open; if (f.dataset.k !== key) { f.dataset.k = key; f.innerHTML = `${ico(open ? 'x' : 'mail', 19)}<span>${open ? 'Close' : 'Message'}</span>${n && !open ? `<em class="soc-badge">${n > 99 ? '99+' : n}</em>` : ''}`; f.title = open ? 'Close messages (Esc)' : 'Messages'; }
   const bar = $('#bar'), br = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null, bot = br && br.height ? Math.max(14, Math.round(innerHeight - br.top + 12)) : 18; if (UI.mfBot !== bot) { UI.mfBot = bot; document.documentElement.style.setProperty('--mf-bot', bot + 'px'); }
   if (open && msgBoxEl().parentElement !== p) { p.appendChild(msgBoxEl()); socHeads(); msgPaint(); if (socIn()) msgInit(); socTickStart(); }
 }
@@ -13680,7 +13707,7 @@ async function sbAct(a, el, e) {
    memory. New messages (decrypted here) and likes, replies and follows pop up as cards in the corner. */
 Object.assign(IC, { clip: 'M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9' });
 const socFeedTabs = () => { const t = S.socTab === 'following' ? 'following' : 'foryou';
-  return `<div class="sf-top"><nav class="sf-tabs" role="tablist" aria-label="Feed">${[['foryou', 'Mix'], ['following', 'Following']].map(([k, l]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}" data-act="soc-tab" data-k="${k}">${l}</button>`).join('')}</nav>
+  return `<div class="sf-top"><nav class="sf-tabs" role="tablist" aria-label="Social">${[['foryou', 'Mix'], ['following', 'Following']].map(([k, l]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}" data-act="soc-tab" data-k="${k}">${l}</button>`).join('')}</nav>
     ${t === 'following' ? `<div class="sf-filt" role="group" aria-label="Show">${[['', 'Everyone'], ['friends', 'Friends']].map(([k, l]) => `<button class="${!!S.socFriends === !!k ? 'on' : ''}" aria-pressed="${!!S.socFriends === !!k}" data-act="soc-ffilt" data-k="${k}">${k ? ico('people', 14) + ' ' : ''}${l}</button>`).join('')}</div>` : ''}</div>`; };
 function socTabSet(tab, friends) { S.socTab = tab; if (friends != null) S.socFriends = !!friends; save(); UI.soc.stack = []; const fs = $('#soc-fs'); if (fs) fs.scrollTop = 0; socPaintFeed(); socFeedEnsure(); }
 /* following someone: Following / Requested / Follow back / Follow; unfollowing asks first */
@@ -16639,7 +16666,7 @@ function renderSettings(m) {
     <section class="set-card box" id="ntcard"><h2>Notifications</h2>
       ${setRow('Message notifications', 'New messages pop up in the corner, with Reply, Open and Mute. Not for the chat you have open.', sw('msgToasts', P.msgToasts !== false, 'Message notifications'))}
       ${setRow('Likes, replies and follows', 'They pop up in the corner too.', sw('socToasts', P.socToasts !== false, 'Social notifications'))}
-      ${setRow('Do not disturb', 'No pop-ups at all. The counts on Feed still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
+      ${setRow('Do not disturb', 'No pop-ups at all. The counts on Social still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
       ${typeof callSetRows === 'function' ? callSetRows(P) : ''}
       ${setRow('Name me on forwards', 'When someone forwards your messages, the copy says Forwarded from you. Off: it says only Forwarded. Your app puts this choice inside each message.', `<button class="switch" role="switch" aria-checked="${!(msgM() && msgM().fwdNobody)}" aria-label="Name me on forwards" data-act="msg-tg-fwdset"></button>`)}
     </section>
