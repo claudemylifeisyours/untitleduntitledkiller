@@ -195,3 +195,9 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
   your cover arts project file unless you have a paid plan." Cover art images (Materials › Cover Art, any number) are
   free on every plan. Their project files (.psd, .ai, .afdesign, .xcf, .procreate, Canva/Picsart/Adobe links, Cover Art ›
   Project Files) need Artist or above.
+
+## In one line (owner, 2026-11-29)
+- **Free** (mostly on phones) and **Listener:** make projects and shareable local albums. **Listener** also gets the basic
+  cloud features (the cloud library/locker in docs/plan-pricing.md).
+- **Paid (Artist and up):** everything cloud-syncing in the Content Drawer, self-hosted server file hosting, and the rest
+  of GitHub for music.
