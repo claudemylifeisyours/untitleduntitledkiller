@@ -204,7 +204,10 @@ export async function mpuCleanup(env, now = Date.now()) {
   for (const u of old) { try { await env.FILES.resumeMultipartUpload(`users/${u.uid}/files/${u.key}`, u.upload_id).abort(); } catch (e) { } if (await mpuRelease(env, u.uid, u.upload_id)) n++; }
   return n;
 }
-export const canUpload = a => a.plan === 'trial' ? Date.now() < a.trial_start + TRIAL_MS : !a.plan_until || Date.now() < a.plan_until;
+// Owner, 2026-11-29: the free week's time limit is switched off until release (December). The 5 GB size still applies.
+// Turn it back on with TRIAL_ENFORCED = true when plan enforcement starts (docs/plan-drawer-folders.md › Not enforced yet).
+export const TRIAL_ENFORCED = false;
+export const canUpload = a => a.plan === 'trial' ? !TRIAL_ENFORCED || Date.now() < a.trial_start + TRIAL_MS : !a.plan_until || Date.now() < a.plan_until;
 
 export const CLOUD_SCOPES = ['pick', 'all'], SETTING_BY = ['web', 'phone', 'desktop'];
 async function readSettings(env, base) { const o = await env.FILES.get(base + 'settings.json'); let d = null; try { d = o ? JSON.parse(await o.text()) : null; } catch (e) { d = null; }
@@ -214,7 +217,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
   const a = await account(env, user.uid), base = `users/${user.uid}/`;
   const fresh = async () => { const r = await env.DB.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind(user.uid).first(); if (r) a.bytes = r.bytes; };
-  const info = () => ({ bytes: a.bytes, limit: limitOf(a), plan: a.plan, trialEnds: a.plan === 'trial' ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a), libraryAt: a.library_at });
+  const info = () => ({ bytes: a.bytes, limit: limitOf(a), plan: a.plan, trialEnds: a.plan === 'trial' && TRIAL_ENFORCED ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a), libraryAt: a.library_at });
   if (p === '/v1/cloud' && m === 'GET') return json(info());
   if (p === '/v1/cloud/library' && m === 'GET') { const o = await env.FILES.get(base + 'library.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } }) : json({ empty: true }); }
   if (p === '/v1/cloud/library' && m === 'PUT') {

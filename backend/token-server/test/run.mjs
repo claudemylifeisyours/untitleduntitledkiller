@@ -139,7 +139,7 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   ok('requests start empty', (await (await go('/v1/cloud/requests')).json()).requests.length === 0);
   ok('a device asks for a project', (await go('/v1/cloud/requests', { method: 'PUT', body: JSON.stringify([{ id: 'p1', at: 1 }]) })).status === 200 && (await (await go('/v1/cloud/requests')).json()).requests[0].id === 'p1');
   await db.prepare('UPDATE cloud_users SET trial_start = ? WHERE uid = ?').bind(Date.now() - 8 * 864e5, 'c1').run();
-  ok('after the trial week uploads stop', (await go('/v1/cloud/file/song2', { method: 'PUT', body: 'X' })).status === 402); }
+  ok('after the trial week uploads still work while the trial limit is off (until release)', (await go('/v1/cloud/file/song2', { method: 'PUT', body: 'X' })).status !== 402); }
 { // accounts from the release site: give and take back albums, set cloud plans (never files)
   const A = { as: 'a1:admin@example.com' }, uid = 'acct12345';
   ok('non-admin cannot look up accounts', (await call('/v1/admin/account/' + uid, { as: 'u1:fan@example.com' })).s === 403);
