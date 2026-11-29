@@ -274,8 +274,10 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
   <section class="card" id="a-view" hidden>
       <div class="acct-h"><b id="a-who"></b><span class="faint" id="a-mail"></span><code id="a-uid"></code></div><div class="faint small" id="a-roles"></div>
       ${sec('ac-albums', 'Albums', '<div id="a-toks"></div><div class="inline mt"><select id="a-rel" aria-label="Album to give"></select><button class="sm" id="a-give">Give album</button></div><div class="msg" id="a-tmsg"></div>', { flat: true, open: true })}
-      ${sec('ac-plan', 'Cloud plan', '<div class="row3"><label>Plan<select id="a-plan"><option value="trial">Free trial (5 GB, 1 week, starts over)</option><option value="supporter">Supporter (500 GB, always)</option><option value="custom">Custom</option></select></label><label class="side">Storage (GB)<input id="a-gb" type="number" min="1" step="1"></label><label class="side">Ends (empty = never)<input id="a-until" type="date"></label></div>'
-        + '<label class="mt">Note<input id="a-note" placeholder="early supporter"></label><div class="inline mt"><button class="primary sm" id="a-plan-save">Save plan</button><span class="faint small" id="a-plan-now"></span></div><div class="msg" id="a-pmsg"></div>', { flat: true })}
+      ${sec('ac-plan', 'Plan and cloud space', '<div class="row3"><label>Plan<select id="a-plan"><option value="trial">Free trial (5 GB, 1 week, starts over)</option><option value="listener">Listener (100 GB)</option><option value="artist">Artist (500 GB)</option><option value="producer">Producer (1 TB)</option><option value="collective">Collective (3 TB)</option><option value="label">Label (10 TB)</option><option value="supporter">Supporter (500 GB, always; Artist level)</option><option value="custom">Custom (Artist level)</option></select></label><label class="side">Storage (GB)<input id="a-gb" type="number" min="1" step="1"></label><label class="side">Ends (empty = never)<input id="a-until" type="date"></label></div>'
+        + '<label class="mt">Note<input id="a-note" placeholder="early supporter"></label><div class="inline mt"><button class="primary sm" id="a-plan-save">Save plan</button><span class="faint small" id="a-plan-now"></span></div><div class="msg" id="a-pmsg"></div>'
+        + '<label class="inline mt"><input type="checkbox" id="a-pro"> Music Player Pro (bought or subscribed): removes the sync restrictions. The cloud space of the plan still applies.</label><div class="msg" id="a-promsg"></div>', { flat: true })}
+      ${sec('ac-drawer', 'Content Drawer in the cloud', '<div class="faint small" id="a-dr-rule"></div><div class="faint small" id="a-dr-sum"></div><div id="a-dr-list"></div><div class="msg" id="a-dr-msg"></div>', { flat: true })}
       ${sec('ac-sends', 'Send to phone', '<p class="hint" style="margin-top:0">Songs this person sent from the app to their phone, waiting to be downloaded. They are kept 7 days, then deleted. Nothing here counts against cloud storage.</p><div id="a-sends" class="faint small">Looking…</div><div class="inline mt"><button class="sm" id="a-sends-clear">Clear pending sends</button><span class="msg" id="a-sends-msg" role="status"></span></div>')}
       ${sec('ac-name', 'Username', '<div class="inline"><input id="a-name" placeholder="new username" autocomplete="off" aria-label="New username"><button class="sm" id="a-rename">Change username</button></div><div class="msg" id="a-nmsg"></div>', { flat: true })}</section></section>
 <!-- ======== Profiles ======== -->
@@ -744,9 +746,22 @@ async function findAcct(q) {
     document.querySelectorAll('#a-toks [data-tok]').forEach(b => b.onclick = async () => { const t = A.tokens.find(x => x.id === b.dataset.tok); if (!confirm('Take ' + t.title + ' #' + t.no + ' back from this account? It loses the verified badge.')) return; try { await api('/v1/admin/revoke', { method: 'POST', body: JSON.stringify({ token: t.id }) }); msg('#a-tmsg', t.title + ' taken back', true); findAcct(uid); } catch (e) { msg('#a-tmsg', e.message); } });
     const mine = new Set(A.tokens.map(t => t.release)); $('#a-rel').innerHTML = rels.filter(r => !mine.has(r.id)).map(r => '<option value="' + r.id + '">' + esc(r.title) + ' · ' + esc(r.artist) + (r.size ? ' (' + Math.max(0, r.size - r.minted) + ' left)' : '') + '</option>').join('') || '<option value="">They have every release</option>';
     const C = A.cloud; $('#a-plan-now').textContent = C ? (C.plan === 'trial' ? 'Free trial' : C.plan[0].toUpperCase() + C.plan.slice(1)) + ' · ' + gb(C.bytes) + ' of ' + gb(C.limit) + ' used · ' + (C.until ? (C.until > Date.now() ? 'ends ' : 'ended ') + day(C.until) : 'never ends') + (C.note ? ' · ' + C.note : '') : 'Cloud library not in use.';
-    $('#a-plan').value = !C || C.plan === 'trial' ? 'trial' : C.plan === 'supporter' ? 'supporter' : 'custom'; planForm(C); $('#a-note').value = C ? C.note : ''; accSums(); sendsLoad(uid);
+    drawerPaint(A.drawer, A.enforced); $('#a-pro').checked = !!(C && C.pro);
+    $('#a-plan').value = !C || C.plan === 'trial' ? 'trial' : [...$('#a-plan').options].some(o => o.value === C.plan) ? C.plan : 'custom'; planForm(C); $('#a-note').value = C ? C.note : ''; accSums(); sendsLoad(uid);
   } catch (e) { $('#a-view').hidden = true; acct = null; msg('#amsg', e.message); }
 }
+const sz = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1024 ** 3 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024 ** 3).toFixed(2) + ' GB';
+function drawerPaint(D, enforced) { D = D || { bytes: 0, files: 0, list: [] };
+  $('#a-dr-rule').textContent = enforced ? 'Plan rules are ON: drawer sync and the storage tools need Artist or higher.' : 'Plan rules are OFF (ENFORCE_PLANS is not set on the worker): every signed-in account gets the full drawer. Set ENFORCE_PLANS=1 on the worker to turn them on.';
+  $('#a-dr-sum').textContent = D.files ? D.files + ' file' + (D.files === 1 ? '' : 's') + ' · ' + sz(D.bytes) + ' of drawer files in the cloud. Names are scrambled ids; contents are never shown here.' : 'No drawer files in the cloud.';
+  $('#a-dr-list').innerHTML = (D.list || []).map(function (f) { return '<div class="tok"><span><code>' + esc(f[0]) + '</code> <span class="faint small">' + sz(f[1]) + '</span></span><button class="sm" data-drk="' + esc(f[0]) + '">Take down</button></div>'; }).join('');
+  document.querySelectorAll('#a-dr-list [data-drk]').forEach(function (b) { b.onclick = async function () { if (!confirm('Take this drawer file down? It is deleted from their cloud and their storage is freed. Their computer keeps its copy.')) return;
+    try { const r = await api('/v1/admin/drawer/remove', { method: 'POST', body: JSON.stringify({ uid: acct.uid, key: b.dataset.drk }) }); drawerPaint(r.drawer); msg('#a-dr-msg', 'Taken down', true); } catch (e) { msg('#a-dr-msg', e.message); } }; }); }
+const PLAN_GB = { listener: 100, artist: 500, producer: 1024, collective: 3072, label: 10240, supporter: 500 };
+function planForm(C) { const k = $('#a-plan').value; $('#a-gb').disabled = k !== 'custom'; $('#a-until').disabled = k === 'trial';
+  $('#a-gb').value = PLAN_GB[k] ? PLAN_GB[k] : k === 'trial' ? 5 : C && C.plan !== 'trial' ? Math.round(C.limit / 1024 ** 3) : 50;
+  $('#a-until').value = k !== 'trial' && C && C.until && C.plan !== 'trial' && C.plan === k ? new Date(C.until).toISOString().slice(0, 10) : ''; }
+$('#a-pro').onchange = async function () { try { await api('/v1/admin/pro', { method: 'POST', body: JSON.stringify({ uid: acct.uid, pro: $('#a-pro').checked }) }); msg('#a-promsg', 'Saved', true); } catch (e) { msg('#a-promsg', e.message); $('#a-pro').checked = !$('#a-pro').checked; } };
 /* Send to phone (bh-sendphone): what is waiting for this account and its last 7 days */
 async function sendsLoad(uid) { const box = $('#a-sends'); box.textContent = 'Looking…'; msg('#a-sends-msg', '');
   try { const j = await api('/v1/admin/sends/' + encodeURIComponent(uid)); if (!acct || acct.uid !== uid) return;
@@ -756,9 +771,6 @@ async function sendsLoad(uid) { const box = $('#a-sends'); box.textContent = 'Lo
   catch (e) { box.textContent = e.message; } }
 $('#a-sends-clear').onclick = async () => { if (!acct || !confirm('Clear everything waiting to be downloaded for this account? Their phone will not get these songs.')) return;
   try { const r = await api('/v1/admin/sends/clear', { method: 'POST', body: JSON.stringify({ uid: acct.uid }) }); msg('#a-sends-msg', 'Cleared ' + r.cleared + ' song' + (r.cleared === 1 ? '' : 's'), true); sendsLoad(acct.uid); } catch (e) { msg('#a-sends-msg', e.message); } };
-function planForm(C) { const k = $('#a-plan').value; $('#a-gb').disabled = $('#a-until').disabled = k !== 'custom';
-  $('#a-gb').value = k === 'supporter' ? 500 : k === 'trial' ? 5 : C && C.plan !== 'trial' ? Math.round(C.limit / 1024 ** 3) : 50;
-  $('#a-until').value = k === 'custom' && C && C.until && C.plan !== 'trial' ? new Date(C.until).toISOString().slice(0, 10) : ''; }
 $('#a-plan').onchange = () => planForm(acct && acct.A.cloud);
 const findNew = () => { ['#a-nmsg', '#a-tmsg', '#a-pmsg'].forEach(i => msg(i, '')); findAcct($('#a-q').value); };
 /* every account: Firestore profiles (name, username, email) joined with cloud records from the server, newest first; click one to open it */
@@ -785,7 +797,7 @@ $('#z-go').onclick = async () => { if ($('#z-ok').value.trim() !== 'RESET') retu
 $('#a-rename').onclick = async () => { try { const n = await setName(acct.uid, $('#a-name').value); $('#a-name').value = ''; msg('#a-nmsg', 'Username is now @' + n + '. Their app shows it next time it loads the profile.', true); findAcct(acct.uid); loadNames(); } catch (e) { msg('#a-nmsg', e.message); } };
 $('#a-give').onclick = async () => { const rel = $('#a-rel').value; if (!rel) return; try { const r = await api('/v1/admin/grant', { method: 'POST', body: JSON.stringify({ uid: acct.uid, release: rel }) }); msg('#a-tmsg', r.already ? 'They already had it' : 'Given: copy #' + r.no, true); load().then(() => findAcct(acct.uid)); } catch (e) { msg('#a-tmsg', e.message); } };
 $('#a-plan-save').onclick = async () => { const k = $('#a-plan').value, u = $('#a-until').value;
-  try { await api('/v1/admin/plan', { method: 'POST', body: JSON.stringify({ uid: acct.uid, plan: k, gb: +$('#a-gb').value, until: k === 'custom' && u ? new Date(u + 'T23:59:59').getTime() : null, note: $('#a-note').value }) }); msg('#a-pmsg', 'Plan saved', true); findAcct(acct.uid); } catch (e) { msg('#a-pmsg', e.message); } };
+  try { await api('/v1/admin/plan', { method: 'POST', body: JSON.stringify({ uid: acct.uid, plan: k, gb: +$('#a-gb').value, until: k !== 'trial' && u ? new Date(u + 'T23:59:59').getTime() : null, note: $('#a-note').value }) }); msg('#a-pmsg', 'Plan saved', true); findAcct(acct.uid); } catch (e) { msg('#a-pmsg', e.message); } };
 
 /* ---------- Store front editor: live preview drawn like the app, banner upload, and a template image ---------- */
 let front = {};

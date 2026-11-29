@@ -205,6 +205,18 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
   server switch, `ENFORCE_PLANS`, OFF until release work in December, when the owner revisits it. While off, everyone
   gets the full drawer. The library-list sync after the trial is left as is until then.
 
+## Phase 1b as built (2026-11-29)
+- **One plan store:** `cloud_users.plan` (trial = Free, listener, artist, producer, collective, label; the old supporter and custom count as Artist level) plus a `pro` flag
+  (Music Player Pro, bought or subscribed; passes the drawer gate whatever the tier). Both are set in the admin Accounts page. The app only reads them (GET /v1/cloud: tier, pro,
+  drawerSync, enforced) and caches the answer for offline use.
+- **One switch:** `ENFORCE_PLANS` (worker variable, default OFF). Off: everyone gets the full drawer and the free week never runs out. On: drawer uploads (`dr:<id>` keys) are
+  refused below Artist unless `pro`, and the trial's one-week limit applies. The 5 GB cap is unchanged.
+- **Cloud:** source files (DAW, design) go up as `dr:<id>`; images and the folder list keep their old path. Below the gate the library list carries no source files, links,
+  versions or icons. Losing the gate only stops syncing; nothing local is removed.
+- **Storage tools:** ⋯ in the drawer header and Settings › Storage. Clear duplicates (same project, sha256), Clean up (big files over 25 MB, unused files, empty folders, preview
+  cache), lossless PNG rewrite (pixels checked). Everything removed waits in Recently deleted for 30 days. **Not built:** WAV/AIFF to FLAC (no MIT/BSD encoder vendored),
+  duplicates across projects, JPEG/WebP recompression.
+
 ## One drawer, opens where you are (owner, 2026-11-29) — next after phase 1b
 - **Remove the Creator's early built-in drawer.** The app-wide Content Drawer replaces it everywhere, including in the
   Creator (placing assets on the canvas, dragging onto parts, tags and part designation keep working through the one drawer).
