@@ -5,6 +5,7 @@
 // zips always get the original, and an MP3 original is saved as a WAV made in the browser (src/wav.js).
 import { wavBytes, mp3Rate, toWav } from './wav.js';
 import { E2E_PAGE } from './e2e-page.js'; // bh-web-messages: shared/e2e.js as a page script (window.CompassE2E), made by scripts/e2e-page.mjs
+import { LYRIC_PAGE, LYRIC_CSS } from './lyric-page.js'; // Songwriting: shared/lyrics.js + the offline rhyme help + page/songwriting.js (the writing screen) as page scripts, made by scripts/lyric-page.mjs
 import { inkGuardJS } from './inkguard.js'; // bh-contrast: text checks the background it sits on
 export const mobilePage = cfg => `<!doctype html><html lang="en" data-skin="crystal" data-tone="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -970,6 +971,10 @@ nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-sh
 .wm-card { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 10px 8px 10px 12px; border-radius: 18px; background-color: var(--bg); background-image: var(--bgimg); border: 1px solid var(--line); box-shadow: 0 16px 40px -12px rgba(0,0,0,.6); color: var(--ink); animation: up .22s ease-out; }
 .wm-cm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; } .wm-cm .wm-av { width: 44px; height: 44px; font-size: 18px; } .wm-cm span { min-width: 0; } .wm-cm b, .wm-cm small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .wm-cm small { color: var(--ink2); font-size: 15px; } .wm-cx { width: 34px; height: 34px; }
 /* ---------- bh-web-messages (end) ---------- */
+/* ---------- Songwriting: the tab bar and the writing screen (page/songwriting.css) ---------- */
+@media (max-width: 899.98px) { nav { grid-template-columns: repeat(5, 1fr); } nav [data-go="library"] { grid-column: 1; } nav [data-go="songwriting"] { grid-column: 2; } nav [data-go="cd"] { grid-column: 3; } nav [data-go="store"] { grid-column: 4 / span 2; } } /* the disc stays in the exact middle; Library and Songwriting sit to its left, Store to its right */
+nav [data-go="songwriting"] svg { width: 26px; height: 26px; } @media (min-width: 900px) { nav [data-go="songwriting"] svg { width: 22px; height: 22px; } }
+${LYRIC_CSS}
 </style></head><body>
 <main id="view"></main>
 <div id="mini" hidden></div>
@@ -978,6 +983,7 @@ nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-sh
 <audio id="audio" preload="metadata"></audio>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>${E2E_PAGE}</script>
+<script>${LYRIC_PAGE}</script>
 <script>var __name = __name || (f => f); /* the worker bundler wraps copied functions in __name(...) */
 /* bh-stream: WAV downloads (src/wav.js) */
 ${wavBytes.toString()}
@@ -992,6 +998,7 @@ firebase.initializeApp(${JSON.stringify(cfg)});
 const auth = firebase.auth(), $ = s => document.querySelector(s), A = $('#audio'), V = $('#view');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const I = { // 2D icons
+  feather: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5zM16 8L2 22M17.5 15H9"/></svg>',
   mp: '<svg width="44" height="44" viewBox="0 0 100 100" aria-hidden="true"><path d="M50.73 81.62 L49.15 80.91 L47.57 80.14 L46.00 79.31 L44.43 78.42 L42.87 77.47 L41.33 76.47 L39.81 75.41 L38.31 74.30 L36.83 73.13 L35.38 71.92 L33.96 70.67 L32.57 69.37 L31.22 68.04 L29.90 66.67 L28.63 65.26 L27.40 63.82 L26.22 62.35 L25.08 60.86 L24.00 59.35 L22.97 57.82 L22.00 56.27 L21.08 54.70 L20.22 53.13 L19.42 51.55 L18.69 49.97 L18.02 48.39 L17.41 46.81 L16.88 45.24 L16.41 43.68 L16.01 42.13 L15.67 40.60 L15.41 39.09 L15.22 37.59 L15.10 36.13 L15.06 34.69 L15.08 33.29 L15.18 31.91 L15.34 30.58 L15.58 29.28 L15.89 28.03 L16.27 26.83 L16.72 25.67 L17.23 24.56 L17.82 23.50 L18.47 22.49 L19.18 21.55 L19.96 20.66 L20.79 19.83 L21.69 19.06 L22.65 18.36 L23.66 17.72 L24.73 17.15 L25.84 16.64 L27.01 16.21 L28.23 15.84 L29.48 15.54 L30.79 15.31 L32.13 15.16 L33.50 15.07 L34.91 15.06 L36.36 15.12 L37.83 15.25 L39.32 15.45 L40.84 15.72 M49.27 18.38 L50.85 19.09 L52.43 19.86 L54.00 20.69 L55.57 21.58 L57.13 22.53 L58.67 23.53 L60.19 24.59 L61.69 25.70 L63.17 26.87 L64.62 28.08 L66.04 29.33 L67.43 30.63 L68.78 31.96 L70.10 33.33 L71.37 34.74 L72.60 36.18 L73.78 37.65 L74.92 39.14 L76.00 40.65 L77.03 42.18 L78.00 43.73 L78.92 45.30 L79.78 46.87 L80.58 48.45 L81.31 50.03 L81.98 51.61 L82.59 53.19 L83.12 54.76 L83.59 56.32 L83.99 57.87 L84.33 59.40 L84.59 60.91 L84.78 62.41 L84.90 63.87 L84.94 65.31 L84.92 66.71 L84.82 68.09 L84.66 69.42 L84.42 70.72 L84.11 71.97 L83.73 73.17 L83.28 74.33 L82.77 75.44 L82.18 76.50 L81.53 77.51 L80.82 78.45 L80.04 79.34 L79.21 80.17 L78.31 80.94 L77.35 81.64 L76.34 82.28 L75.27 82.85 L74.16 83.36 L72.99 83.79 L71.77 84.16 L70.52 84.46 L69.21 84.69 L67.87 84.84 L66.50 84.93 L65.09 84.94 L63.64 84.88 L62.17 84.75 L60.68 84.55 L59.16 84.28" fill="none" stroke="currentColor" stroke-width="6.6" stroke-linecap="butt"/><ellipse cx="50.00" cy="50.00" rx="4.4" ry="2.9" transform="rotate(45 50.00 50.00)" fill="currentColor"/></svg>', // the Compass Music Player logo (same as the desktop)
   logo: '<svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><circle cx="32" cy="32" r="22"/><path d="M41 23 35.5 35.5 23 41l5.5-12.5z" fill="currentColor" stroke="none"/><circle cx="32" cy="32" r="3" fill="var(--bg)" stroke="none"/></svg>',
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -1213,13 +1220,13 @@ function cdHide() { cdArtOff(); const c = $('#cd'); if (!c || c.hidden) return; 
 function getAppSheet() { const ua = navigator.userAgent || '', mac = /Mac/.test(ua) && !/iPhone|iPad/.test(ua), win = /Win/.test(ua), go = k => { location.href = '/download/' + k; };
   sheet('Get Compass Music Player', [{ label: 'Windows' + (win ? ' (this computer)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('windows') }, { label: 'Mac with Apple silicon (M1 or later)' + (mac ? ' (likely this Mac)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-arm') }, { label: 'Mac with Intel', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-intel') }, { label: 'The Mac version is a test build: the first time, right-click the app and choose Open.', disabled: true }]); }
 (function () { const b = document.getElementById('getapp'); if (!b) return; b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Get desktop app</span>'; b.onclick = getAppSheet; b.hidden = false; })();
-function renderNav() { const t = [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ['cd', I.mp, ''], ['store', I.store, 'Store'], ['messages', I.chat || '', 'Messages'] /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; /* computer screens: Settings in the sidebar (owner) */
+function renderNav() { const t = [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ['songwriting', I.feather, 'Songwriting'], ['cd', I.mp, ''], ['store', I.store, 'Store'], ['messages', I.chat || '', 'Messages'] /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; /* computer screens: Settings in the sidebar (owner) */
   $('#nav').innerHTML = t.map(([k, ic, l]) => '<button data-go="' + k + '" class="' + (k === 'cd' ? 'mid' : '') + (k === navAt() ? ' on' : '') + '" aria-label="' + (l || 'CD Player') + '">' + ic + '<span>' + (l || 'CD Player') + '</span></button>').join(''); wmBadge(); /* bh-web-messages */ }
 /* computer screens: hide or show the sidebar (remembered), like the desktop app's arrow */
 (function sideToggle() { const b = document.getElementById('sidex'); if (!b) return; if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) { document.documentElement.classList.add('is-phone'); document.documentElement.classList.remove('side-off'); b.hidden = true; return; } /* phones never get the wide sidebar toggle */ const paint = () => { const off = document.documentElement.classList.contains('side-off'); b.innerHTML = off ? I.chevR : I.chevL; b.setAttribute('aria-label', off ? 'Show sidebar' : 'Hide sidebar'); b.title = off ? 'Show sidebar' : 'Hide sidebar'; };
   let off = false; try { off = localStorage.getItem('sideOff') === '1'; } catch (e) {} document.documentElement.classList.toggle('side-off', off); paint();
   b.onclick = () => { const now = !document.documentElement.classList.contains('side-off'); document.documentElement.classList.toggle('side-off', now); try { localStorage.setItem('sideOff', now ? '1' : '0'); } catch (e) {} paint(); dispatchEvent(new Event('resize')); }; })();
-function render() { wmPage(false); /* bh-web-messages: leaves the Messages page's layout unless it is shown below */ renderNav(); mini();
+function render() { if (SW.w && !(st.tab === 'songwriting' && !st.acct && !st.cset && !st.uview && !st.artist && !st.bmk && !st.proj && !st.open)) swLeave(); /* Songwriting: leaving its tab closes the sheet (it is kept and reopens) */ wmPage(false); /* bh-web-messages: leaves the Messages page's layout unless it is shown below */ renderNav(); mini();
   if (st.cset && auth.currentUser) return renderCloudSet();
   if (st.bmk) return renderBookmarks(); /* bh-social-x: #/bookmarks */
   if (st.artist) return renderArtist(); /* bh-artist-web: #/artist/<handle> */
@@ -1228,6 +1235,7 @@ function render() { wmPage(false); /* bh-web-messages: leaves the Messages page'
   if (st.acct) return renderAccount();
   if (st.proj) return renderProject(st.proj);
   if (st.open) return renderAlbum();
+  if (st.tab === 'songwriting') return swRender(); /* Songwriting: the feather-pen tab */
   if (st.tab === 'messages') return wmRender(); /* bh-web-messages */
   if (st.tab === 'store') return renderStore();
   if (st.tab === 'search') return renderSearch();
@@ -2385,14 +2393,16 @@ function drawerMenu(c, kind) { const isI = kind === 'inst', can = verCan(c), nam
 function insAdd(c) { const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = 'audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.aif,.aiff'; f.onchange = () => { if (f.files && f.files.length) { st.drOpen = st.drOpen || {}; st.drOpen['inst:' + c.id] = true; edAddFiles(c, f.files, undefined, true); } }; f.click(); }
 function drPlay(c, kind, i) { const isI = kind === 'inst', ids = isI ? insIds(c) : cutIds(c), rel = (isI ? 'pi:' : 'pu:') + c.id, t = tById(ids[i]); if (!t) return;
   if (qOn(rel, t)) return A.paused ? A.play() : restartNow(); playIds(c, ids, i, rel, c.name + ' · ' + (isI ? 'Instrumentals' : 'Undesignated')); }
-function drRowMenu(c, t, kind) { const isI = kind === 'inst', can = verCan(c), ids = isI ? insIds(c) : cutIds(c), rel = (isI ? 'pi:' : 'pu:') + c.id, on = qOn(rel, t) && !A.paused, rows = [];
-  rows.push({ label: on ? 'Pause' : 'Play', icon: on ? I.pause : I.play, run: () => on ? A.pause() : drPlay(c, kind, ids.indexOf(t.id)) }, { label: 'Add to queue', icon: DSWI.queue || PMI.queue, run: () => songQueue(c, t) }, { sep: 1 }, { label: 'Details…', icon: DSWI.sheet, run: () => dswOpen(c, t) });
-  const L = insRows(c, t); if (L.length) rows.push({ sep: 1 }, ...L);
-  if (can) { rows.push({ sep: 1 }, { label: 'Move to tracklist', icon: DSWI.up, run: () => drOut(c, t, kind) });
-    if ((c.discs || []).length > 1) edGroups(c, colTracks(c), true).forEach(g => rows.push({ label: 'Move to ' + g.name, icon: I.cd, run: () => drOut(c, t, kind, g.id) }));
-    if (isI) rows.push({ label: 'Move to undesignated', icon: I.x, run: () => { edOp({ op: 'moveFromInst', colId: c.id, trackId: t.id, to: 'cuts' }); renderProject(c.id); toast('Moved to undesignated'); } });
-    else rows.push({ label: 'Move to instrumentals', icon: PMI.link, run: () => insIn(c, t) });
-    rows.push({ label: 'Remove from project', icon: I.x, run: () => { edOp({ op: 'removeTrack', colId: c.id, trackId: t.id }); renderProject(c.id); toast('Removed ' + t.title + '. It stays in your songs.'); } }); }
+function drRowMenu(c, t, kind) { const isI = kind === 'inst', can = verCan(c), ids = isI ? insIds(c) : cutIds(c), rel = (isI ? 'pi:' : 'pu:') + c.id, on = qOn(rel, t) && !A.paused, rows = [], more = [];
+  rows.push({ label: on ? 'Pause' : 'Play', icon: on ? I.pause : I.play, run: () => on ? A.pause() : drPlay(c, kind, ids.indexOf(t.id)) }, { label: 'Add to queue', icon: DSWI.queue || PMI.queue, run: () => songQueue(c, t) }, { label: 'Open in Songwriting', icon: SWI.feather, run: () => swOpenTrack(c, t) });
+  more.push({ label: 'Details…', icon: DSWI.sheet, run: () => dswOpen(c, t) });
+  const L = insRows(c, t); if (L.length) more.push({ sep: 1 }, ...L);
+  if (can) { more.push({ sep: 1 }, { label: 'Move to tracklist', icon: DSWI.up, run: () => drOut(c, t, kind) });
+    if ((c.discs || []).length > 1) edGroups(c, colTracks(c), true).forEach(g => more.push({ label: 'Move to ' + g.name, icon: I.cd, run: () => drOut(c, t, kind, g.id) }));
+    if (isI) more.push({ label: 'Move to undesignated', icon: SWI.inbox, run: () => { edOp({ op: 'moveFromInst', colId: c.id, trackId: t.id, to: 'cuts' }); renderProject(c.id); toast('Moved to undesignated'); } });
+    else more.push({ label: 'Move to instrumentals', icon: SWI.piano, run: () => insIn(c, t) });
+    more.push({ label: 'Remove from project', icon: I.x, run: () => { edOp({ op: 'removeTrack', colId: c.id, trackId: t.id }); renderProject(c.id); toast('Removed ' + t.title + '. It stays in your songs.'); } }); }
+  rows.push({ label: 'More', icon: I.more, right: subR(), run: () => songMore(t, more, () => drRowMenu(c, t, kind)) });
   const so = insOf(t).map(tById)[0]; sheet(so ? t.title + ' (' + so.title + ')' : t.title + (isI ? ' · Instrumentals' : ' · Undesignated'), rows); } /* a linked instrumental's menu is headed "Name (Song)" */
 function drOut(c, t, kind, disc) { if (kind === 'inst') { edOp({ op: 'moveFromInst', colId: c.id, trackId: t.id, to: 'tracks', ...(disc ? { disc } : {}) }); renderProject(c.id); toast('Moved to the tracklist'); } else cutsOut(c, t.id, disc); }
 function cutsWire(c) { /* both drawers: open and close, hold or right-click for options, tap a song to play that drawer alone, ⋯ for its menu */
@@ -2455,16 +2465,17 @@ function udWire() { const ls = st.udLists || {};
   V.querySelectorAll('[data-uddirmore]').forEach(b => b.onclick = () => udDirMenu(udDirs().find(x => x.id === b.dataset.uddirmore)));
   V.querySelectorAll('.ud-dirb[data-udopen]').forEach(b => b.oncontextmenu = e => { e.preventDefault(); udDirMenu(udDirs().find(x => x.id === b.dataset.udopen)); });
   V.querySelectorAll('[data-udnew]').forEach(b => b.onclick = async () => { const v = await fAsk('New folder', 'New folder', 'Create'); const n = v == null ? '' : String(v).trim().slice(0, 120); if (!n) return; edOp({ op: 'newCutFolder', folderId: edId(), name: udUniq(st.cloud, n) }); render(); toast('Made ' + n); }); }
-function udSongMenu(t, c) { const home = c || udHomeL(st.cloud, t.id), f = udDirOf(t.id), can = !!auth.currentUser, rows = [], others = ((st.cloud && st.cloud.cols) || []).filter(o => verCan(o) && o !== home);
-  rows.push({ label: 'Play', icon: I.play, run: () => { const b = V.querySelector('[data-tid="' + CSS.escape(t.id) + '"] [data-udplay]'); if (b) b.click(); } });
-  if (home) rows.push({ label: 'Details…', icon: DSWI.sheet, run: () => dswOpen(home, t) });
-  const L = insRows(home, t); if (L.length) rows.push({ sep: 1 }, ...L);
-  if (can) { rows.push({ sep: 1 });
-    if (home && verCan(home)) rows.push({ label: 'Move to tracklist', icon: DSWI.up, run: () => { edOp({ op: 'undesToProject', trackId: t.id, colId: home.id }); render(); toast('Moved to the tracklist of ' + home.name); } }, { label: 'Move to instrumentals', icon: PMI.link, run: () => { edOp({ op: 'moveToInst', colId: home.id, trackId: t.id }); edOp({ op: 'undesRemove', trackId: t.id }); render(); toast('Moved to the instrumentals of ' + home.name); } });
-    if (others.length) rows.push({ label: 'Move to project', icon: DSWI.move, right: subR(), run: () => sheet('Move ' + t.title + ' to', others.map(o => ({ label: o.name, icon: I.lib, run: () => { edOp({ op: 'undesToProject', trackId: t.id, colId: o.id }); render(); toast('Moved to ' + o.name); } }))) });
-    rows.push({ label: 'Move to folder', icon: PMI.folder, right: subR(f ? f.name : ''), run: () => sheet('Move to folder', [...udDirs().map(x => ({ label: x.name, on: x === f, icon: PMI.folder, run: () => { edOp({ op: 'moveToCutFolder', trackId: t.id, folderId: x.id }); render(); toast('Moved to ' + x.name); } })), ...(f ? [{ label: 'Out of ' + f.name, icon: DSWI.x, run: () => { edOp({ op: 'moveToCutFolder', trackId: t.id, folderId: null }); render(); toast('Moved out of ' + f.name); } }] : []), { sep: 1 },
+function udSongMenu(t, c) { const home = c || udHomeL(st.cloud, t.id), f = udDirOf(t.id), can = !!auth.currentUser, rows = [], more = [], others = ((st.cloud && st.cloud.cols) || []).filter(o => verCan(o) && o !== home);
+  rows.push({ label: 'Play', icon: I.play, run: () => { const b = V.querySelector('[data-tid="' + CSS.escape(t.id) + '"] [data-udplay]'); if (b) b.click(); } }, { label: 'Open in Songwriting', icon: SWI.feather, run: () => swOpenTrack(home, t) });
+  if (home) more.push({ label: 'Details…', icon: DSWI.sheet, run: () => dswOpen(home, t) });
+  const L = insRows(home, t); if (L.length) more.push({ sep: 1 }, ...L);
+  if (can) { more.push({ sep: 1 });
+    if (home && verCan(home)) more.push({ label: 'Move to tracklist', icon: DSWI.up, run: () => { edOp({ op: 'undesToProject', trackId: t.id, colId: home.id }); render(); toast('Moved to the tracklist of ' + home.name); } }, { label: 'Move to instrumentals', icon: SWI.piano, run: () => { edOp({ op: 'moveToInst', colId: home.id, trackId: t.id }); edOp({ op: 'undesRemove', trackId: t.id }); render(); toast('Moved to the instrumentals of ' + home.name); } });
+    if (others.length) more.push({ label: 'Move to project', icon: DSWI.move, right: subR(), run: () => sheet('Move ' + t.title + ' to', others.map(o => ({ label: o.name, icon: I.lib, run: () => { edOp({ op: 'undesToProject', trackId: t.id, colId: o.id }); render(); toast('Moved to ' + o.name); } }))) });
+    more.push({ label: 'Move to folder', icon: PMI.folder, right: subR(f ? f.name : ''), run: () => sheet('Move to folder', [...udDirs().map(x => ({ label: x.name, on: x === f, icon: PMI.folder, run: () => { edOp({ op: 'moveToCutFolder', trackId: t.id, folderId: x.id }); render(); toast('Moved to ' + x.name); } })), ...(f ? [{ label: 'Out of ' + f.name, icon: DSWI.x, run: () => { edOp({ op: 'moveToCutFolder', trackId: t.id, folderId: null }); render(); toast('Moved out of ' + f.name); } }] : []), { sep: 1 },
       { label: 'New folder…', icon: EI.plus, run: async () => { const v = await fAsk('New folder', 'New folder', 'Create'); const n = v == null ? '' : String(v).trim().slice(0, 120); if (!n) return; edOp({ op: 'newCutFolder', folderId: edId(), name: udUniq(st.cloud, n), trackIds: [t.id] }); render(); toast('Moved to ' + n); } }]) });
-    rows.push({ label: 'Remove from Undesignated', icon: DSWI.x, run: () => { edOp({ op: 'undesRemove', trackId: t.id }); render(); toast('Removed from Undesignated. The song stays in your songs.'); } }); }
+    more.push({ label: 'Remove from Undesignated', icon: DSWI.x, run: () => { edOp({ op: 'undesRemove', trackId: t.id }); render(); toast('Removed from Undesignated. The song stays in your songs.'); } }); }
+  rows.push({ label: 'More', icon: I.more, right: subR(), run: () => songMore(t, more, () => udSongMenu(t, c)) });
   sheet((home ? home.name : 'Not in a project') + ' · Undesignated', rows); }
 function udDirMenu(f) { if (!f) return; const n = udDirIds(f).length, can = !!auth.currentUser;
   sheet(f.name, [{ label: 'Open', icon: PMI.folder, run: () => { st.udDir = f.id; render(); } }, ...(n ? [{ label: 'Play', icon: I.play, run: () => playIds(null, udDirIds(f), 0, 'ud:' + f.id, f.name) }] : []), ...(can ? [{ sep: 1 },
@@ -2699,25 +2710,28 @@ function srcSheet(t) { const f = srcOf(t); if (!f) return; const nm = srcName(f)
 /* a tap on a chip opens its sheet, not the row's play or rename (capture: before the row's own handlers) */
 ['click', 'keydown'].forEach(ev => document.addEventListener(ev, e => { const c = e.target instanceof Element && e.target.closest('[data-srcchip]'); if (!c || (ev === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); e.stopPropagation(); const t = srcTracks().find(x => x.id === c.dataset.srcchip); if (t) srcSheet(t); }, true));
 ['dblclick', 'contextmenu'].forEach(ev => document.addEventListener(ev, e => { const c = e.target instanceof Element && e.target.closest('[data-srcchip]'); if (!c) return; e.preventDefault(); e.stopPropagation(); if (ev === 'contextmenu') { const t = srcTracks().find(x => x.id === c.dataset.srcchip); if (t) srcSheet(t); } }, true));
-function songMenu(c, t) { if (!c || !t) return; const can = edCan(c), ready = dswReady(t), d = dawOf(t), on = songOn(c, t) && !A.paused, cur = dswCur(t), rows = [];
+function songMenu(c, t) { if (!c || !t) return; const can = edCan(c), ready = dswReady(t), d = dawOf(t), on = songOn(c, t) && !A.paused, cur = dswCur(t), rows = [], more = [];
   if (srcOf(t)) rows.push({ label: 'From ' + srcName(srcOf(t)), icon: I.user, run: () => srcSheet(t) }, { sep: 1 }); /* bh-srctag: who sent it, at the top */
+  /* the everyday items stay on top (Play, Add to queue, Open in Songwriting, Versions, Export, Add to ›); everything else is under More › */
   if (ready) rows.push({ label: on ? 'Pause' : 'Play', icon: on ? I.pause : I.play, run: () => on ? A.pause() : songOn(c, t) && A.paused ? A.play() : playCol(c, colTracks(c).indexOf(t)) });
-  if (d) rows.push({ label: 'Open in ' + d.name, icon: d.icon, run: () => dawSheet(t) });
   if (ready) rows.push({ label: 'Add to queue', icon: DSWI.queue, run: () => songQueue(c, t) });
-  rows.push({ sep: 1 }, { label: 'Details…', icon: DSWI.sheet, run: () => dswOpen(c, t) });
-  if (can) rows.push({ label: 'Rename', icon: EI.pen, run: () => edRename(c, t.id) });
-  rows.push({ sep: 1 });
-  if (ready && (st.have || {})[tkey(t)] !== false) rows.push({ label: 'Export', icon: I.dl, run: () => downloadCol(c, [t]) }); else if (ready && cloudFullNow()) rows.push({ label: 'Get cloud storage', icon: I.dl, run: getStorageSheet });
-  if (can && songMoveRows(c, t).length) rows.push({ label: 'Move', icon: DSWI.move, right: subR(), run: () => songMove(c, t) });
-  if (can) rows.push({ label: 'Duplicate', icon: DSWI.copy, right: subR(), run: () => songDupSheet(c, t) });
-  if (ready || (can && edOther(c).length)) rows.push({ label: 'Add to', icon: DSWI.plus, right: subR(), run: () => songAddSheet(c, t) });
-  if (can) rows.push({ label: 'Status', icon: DSWI.st, right: subR(TST[t.status || 'demo']), run: () => songStatus(c, t) });
+  rows.push({ label: 'Open in Songwriting', icon: SWI.feather, run: () => swOpenTrack(c, t) });
   rows.push({ label: 'Versions', icon: DSWI.vers, right: subR(cur.orig ? 'Original' : cur.name), run: () => songVersions(c, t) });
-  { const L = insRows(c, t); if (L.length) rows.push({ sep: 1 }, ...L); } /* bh-instrumentals: Play song / instrumental, Link…, Unlink… */
-  const vc = verCan(c); if (vc || can) rows.push({ sep: 1 }); /* on phones too (verCan): Move to undesignated / instrumentals */
-  if (vc && (c.tracks || []).includes(t.id)) rows.push({ label: 'Move to undesignated', icon: I.x, run: () => cutsIn(c, t) }, { label: 'Move to instrumentals', icon: PMI.link, run: () => insIn(c, t) });
-  if (can) rows.push({ label: 'Remove from project', icon: I.x, run: () => { edOp({ op: 'removeTrack', colId: c.id, trackId: t.id }); renderProject(c.id); toast('Removed ' + t.title); } });
-  if (srcOf(t) && auth.currentUser) rows.push({ label: 'Remove tag', icon: I.x, run: () => srcRemove(t) });
+  if (ready && (st.have || {})[tkey(t)] !== false) rows.push({ label: 'Export', icon: I.dl, run: () => downloadCol(c, [t]) }); else if (ready && cloudFullNow()) rows.push({ label: 'Get cloud storage', icon: SWI.cloud, run: getStorageSheet });
+  if (ready || (can && edOther(c).length)) rows.push({ label: 'Add to', icon: DSWI.plus, right: subR(), run: () => songAddSheet(c, t) });
+  if (d) more.push({ label: 'Open in ' + d.name, icon: d.icon, run: () => dawSheet(t) });
+  more.push({ label: 'Details…', icon: DSWI.sheet, run: () => dswOpen(c, t) });
+  if (can) more.push({ label: 'Rename', icon: EI.pen, run: () => edRename(c, t.id) });
+  if (can && songMoveRows(c, t).length) more.push({ label: 'Move', icon: DSWI.move, right: subR(), run: () => songMove(c, t) });
+  if (can) more.push({ label: 'Duplicate', icon: DSWI.copy, right: subR(), run: () => songDupSheet(c, t) });
+  if (can) more.push({ label: 'Status', icon: DSWI.st, right: subR(TST[t.status || 'demo']), run: () => songStatus(c, t) });
+  { const L = insRows(c, t); if (L.length) more.push({ sep: 1 }, ...L); } /* bh-instrumentals: Play song / instrumental, Link…, Unlink… */
+  const vc = verCan(c); if (vc || can) more.push({ sep: 1 }); /* on phones too (verCan): Move to undesignated / instrumentals */
+  if (vc && (c.tracks || []).includes(t.id)) more.push({ label: 'Move to undesignated', icon: SWI.inbox, run: () => cutsIn(c, t) }, { label: 'Move to instrumentals', icon: SWI.piano, run: () => insIn(c, t) });
+  if (can) more.push({ label: 'Remove from project', icon: I.x, run: () => { edOp({ op: 'removeTrack', colId: c.id, trackId: t.id }); renderProject(c.id); toast('Removed ' + t.title); } });
+  if (srcOf(t) && auth.currentUser) more.push({ label: 'Remove tag', icon: I.x, run: () => srcRemove(t) });
+  while (more.length && more[more.length - 1].sep) more.pop(); while (more.length && more[0].sep) more.shift();
+  if (more.length) rows.push({ label: 'More', icon: I.more, right: subR(), run: () => songMore(t, more, () => songMenu(c, t)) });
   while (rows.length && rows[rows.length - 1].sep) rows.pop(); while (rows.length && rows[0].sep) rows.shift();
   const so = insOf(t).map(tById)[0]; sheet(so ? t.title + ' (' + so.title + ')' : c.name, rows.filter((r, k) => !(r.sep && rows[k - 1] && rows[k - 1].sep))); }
 function edProjMenu(c) { const can = edCan(c), rows = [];
@@ -2726,7 +2740,7 @@ function edProjMenu(c) { const can = edCan(c), rows = [];
   rows.push({ label: 'Export', icon: I.dl, run: () => sheet('Export ' + c.name, [{ label: 'Project (zip)', icon: I.dl, run: () => downloadCol(c) }, { label: 'Cover', icon: I.dl, run: () => coverDownload(c) }]) });
   if (can) rows.push({ label: 'Add tracks', icon: EI.plus, run: () => { const f = $('#pwfile'); if (f) f.click(); } }, { label: 'Change cover', icon: EI.img, run: () => edCoverOpen(c) }, { label: 'Add disc', icon: I.cd, run: () => edAddDisc(c) }); /* bh-addlib */
   rows.push({ label: 'Open CD Player', icon: I.mp.replace('width="44" height="44"', 'width="20" height="20"'), run: () => openCD(discFor('col:' + c.id)) });
-  if (verCan(c)) rows.push({ label: 'Move to Undesignated…', icon: I.x, run: () => projUndes(c) }); /* bh-instrumentals */
+  if (verCan(c)) rows.push({ label: 'Move to Undesignated…', icon: SWI.inbox, run: () => projUndes(c) }); /* bh-instrumentals */
   if (can) rows.push({ label: 'Delete project', icon: EI.trash, run: () => edDelete(c) });
   sheet(c.name, rows); }
 /* the project's settings: type, logo, the undesignated drawer, the Untitled link (what used to sit in the long ⋯ list) */
@@ -3307,7 +3321,7 @@ async function shareLink(url, title) { try { if (navigator.share) { await naviga
 let rLast = null;
 function routeParse() { const p = (location.hash || '').replace(/^#\\/?/, '').split('/'), k = p[0] || ''; let v = ''; try { v = decodeURIComponent(p[1] || ''); } catch (e) { }
   const hd = v.trim().replace(/^@+/, '').toLowerCase();
-  st.artist = k === 'artist' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.uview = k === 'u' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.bmk = k === 'bookmarks'; /* bh-social-x */
+  st.artist = k === 'artist' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.uview = k === 'u' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.bmk = k === 'bookmarks'; /* bh-social-x */ if (k === 'lyrics' && /^[a-z0-9]{14}$/.test(v)) { st.tab = 'songwriting'; SW.pending = v; } /* a shared lyric sheet's link */
   if (k === 'album' && v) { st.open = v; st.openRouted = true; } else if (st.openRouted) { st.open = null; st.openRouted = false; }
   rLast = location.hash || ''; }
 function route() { routeParse(); render(); V.scrollTop = (st.scrolls || {})[rLast] || 0; apBarPaint(); }
@@ -4522,6 +4536,56 @@ auth.onAuthStateChanged(async u => { if (!u) { wmSockClose(); WM = null; WMU = 0
   try { history.replaceState(null, '', location.pathname); } catch (e) { } st.tab = 'messages'; })();
 /* ===== bh-web-messages (end) ===== */
 auth.onAuthStateChanged(u => { if (u) { setTimeout(hubStart, 0); setTimeout(buyReturn, 0); } else hubStop(); st.mine = null; st.cloud = null; st.prof = null; st.folder = null; st.mineTried = false; st.pset = false; st.aed = false; st.aedS = null; st.postC = null; st.bmC = null; render(); if (u) loadProfile().then(p => { render(); const k = 'compass.askedName.' + u.uid; let asked = false; try { asked = !!localStorage.getItem(k); } catch (e) { } if (!p.username && !st.profErr && !asked) { try { localStorage.setItem(k, '1'); } catch (e) { } st.acct = true; render(); } }); });
+/* ===== Songwriting (docs/plan-songwriting.md): the feather-pen tab. The writing screen itself is page/songwriting.js (window.CompassWriter), shared with the desktop app. ===== */
+var SW = { w: null, pending: '', openSong: null, last: '' };
+var SWI = { feather: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5zM16 8L2 22M17.5 15H9"/></svg>',
+  piano: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM8 5v14M13 5v14M18 5v14M6 5v7M11 5v7M16 5v7"/></svg>',
+  inbox: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5"/></svg>',
+  cloud: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.7-7.9A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9z"/></svg>' };
+function swHost() {
+  if (SW.host) return SW.host;
+  return SW.host = {
+    transport: 'ws', embedded: false,
+    get me() { const u = auth.currentUser || {}; return { uid: u.uid || '', name: u.displayName || '' }; },
+    fetch: async (path, init) => { const u = auth.currentUser, h = { ...((init && init.headers) || {}) }; if (u) h.Authorization = 'Bearer ' + await u.getIdToken(); return fetch(path, { ...(init || {}), headers: h }); },
+    toast: t => toast(t),
+    library: swLibrary,
+    beatUrl: async it => { await plinks([it.key]); return (st.plinks || {})[it.key] || ''; },
+    pauseMain: () => { try { A.pause(); } catch (e) { } },
+    askText: (t, v, ok) => fAsk(t, v || '', ok || 'OK'),
+    ask: q => fDialog('Are you sure?', '<p class="faint" style="margin:6px 0 0;line-height:1.4">' + esc(q) + '</p>', [{ label: 'Cancel', value: false }, { label: 'OK', value: true, cls: 'cvm-done', main: 1 }]).then(v => !!v),
+    shareLink: id => location.origin + '/app#/lyrics/' + id,
+    onBack: () => { if (SW.w) SW.w.showList(); }
+  };
+}
+/* the library, as beats: instrumentals first, then songs (only the ones this device can play) */
+function swLibrary() {
+  const T = (st.cloud && st.cloud.tracks) || [], inst = new Set(((st.cloud && st.cloud.cols) || []).flatMap(c => insIds(c))), have = st.have || {}; T.forEach(t => { if (insOf(t).length) inst.add(t.id); });
+  const art = id => { const c = ((st.cloud && st.cloud.cols) || []).find(x => (x.tracks || []).includes(id) || (x.inst || []).includes(id)); return c && c.artists && c.artists[0] || ''; };
+  const L = T.filter(t => have[tkey(t)] !== false).map(t => ({ id: t.id, key: tkey(t), title: t.title || 'Untitled', artist: art(t.id), inst: inst.has(t.id) }));
+  return [...L.filter(x => x.inst), ...L.filter(x => !x.inst)];
+}
+function swLeave() { if (SW.w) { SW.last = SW.w.mode === 'edit' && SW.w.docMeta ? SW.w.docMeta.id : ''; try { SW.w.destroy(); } catch (e) { } SW.w = null; } }
+function swRender() {
+  if (!auth.currentUser) { V.innerHTML = header('Songwriting') + '<div class="signin"><h1>Songwriting</h1><p>Sign in to write lyrics over a beat, alone or together.</p><button class="btn" id="si">Sign in with Google</button></div>'; $('#si').onclick = signIn; return; }
+  if (SW.w && V.querySelector('.sw') && !SW.openSong && !SW.pending) return; /* already showing: a re-render must not close the sheet you are writing */
+  if (!window.CompassWriter) { V.innerHTML = header('Songwriting') + '<div class="empty">Songwriting could not load. Reload the page.</div>'; return; }
+  swLeave(); V.innerHTML = ''; V.scrollTop = 0; const w = SW.w = window.CompassWriter.mount(V, swHost());
+  if (SW.openSong) { const o = SW.openSong; SW.openSong = null; w.openForSong(o); }
+  else if (SW.pending) { const id = SW.pending; SW.pending = ''; w.openDoc(id); }
+  else if (SW.last) { const id = SW.last; SW.last = ''; w.openDoc(id); }
+  else w.showList();
+}
+/* Open in Songwriting: this song's lyrics, made if it has none */
+function swOpenTrack(c, t) {
+  if (!auth.currentUser) return toast('Sign in to write lyrics');
+  cdHide(); rClear(); st.pset = false; st.aed = false; st.acct = false; st.proj = null; st.open = null; st.folder = null; st.tab = 'songwriting';
+  SW.openSong = { song: t.id, project: c ? c.id : '', version: t.ver && (t.versions || []).some(v => v.id === t.ver) ? t.ver : '', title: (t.title || 'Untitled') + ' lyrics' }; SW.last = ''; render();
+}
+function swHashInit() { const m = /^#[/]lyrics[/]([a-z0-9]{14})/.exec(location.hash || ''); if (m) { st.tab = 'songwriting'; SW.pending = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } } }
+/* the phone track menu's "More ›": everything that is not an everyday action */
+function songMore(t, more, back) { sheet(t.title, [{ label: 'Back', icon: I.chevL, run: back }, { sep: 1 }, ...more.filter((r, k) => !(r.sep && (k === 0 || (more[k - 1] && more[k - 1].sep))))]); }
+swHashInit();
 routeParse(); if (st.artist || st.openRouted) st.tab = 'store'; /* bh-artist-web: opened from a link to #/artist/<handle> (or #/u/<handle>) */
 render();
 </script></body></html>`;

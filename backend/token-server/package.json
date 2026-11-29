@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "key": "node scripts/make-key.mjs",
-    "test": "node scripts/e2e-page.mjs --check && node test/run.mjs && node test/charts.mjs && node test/panel.mjs && node test/messages.mjs && node test/chats2.mjs && node test/msg-admin.mjs && node test/hub.mjs && node test/untitled.mjs && node test/artists.mjs && node test/posts.mjs && node test/social2.mjs && node test/calls.mjs && node test/feed2.mjs && node test/hardening.mjs && node test/drawer-plans.mjs && node test/lyrics.mjs && node --test test/rank.test.mjs test/messages-unit.test.mjs test/inkguard.test.mjs test/untitled.test.mjs test/untitled-match.test.mjs test/local-only.test.mjs ../../shared/e2e.test.js ../../shared/lyrics.test.js",
+    "test": "node scripts/e2e-page.mjs --check && node scripts/lyric-page.mjs --check && node test/run.mjs && node test/charts.mjs && node test/panel.mjs && node test/messages.mjs && node test/chats2.mjs && node test/msg-admin.mjs && node test/hub.mjs && node test/untitled.mjs && node test/artists.mjs && node test/posts.mjs && node test/social2.mjs && node test/calls.mjs && node test/feed2.mjs && node test/hardening.mjs && node test/drawer-plans.mjs && node test/lyrics.mjs && node --test test/rank.test.mjs test/messages-unit.test.mjs test/inkguard.test.mjs test/untitled.test.mjs test/untitled-match.test.mjs test/local-only.test.mjs ../../shared/e2e.test.js ../../shared/lyrics.test.js ../../shared/rhyme.test.js",
     "db:local": "wrangler d1 execute compass-ledger --local --file schema.sql",
     "db:remote": "wrangler d1 execute compass-ledger --remote --file schema.sql",
     "deploy": "wrangler deploy"

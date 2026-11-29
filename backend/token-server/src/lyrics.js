@@ -84,7 +84,8 @@ export function checkOp(op, ctx, doc) {
     }
     case 'cr': { if (!com) return null; if (op.v === null) return op; if (!doc.get('c:' + op.k.slice(3))) return null; return put({ r: op.v && op.v.r !== false, by: ctx.uid, nm: ctx.name, at: now }); }
     case 'g': {
-      if (!com) return null; const v = op.v; if (cur) return null; // a suggestion is made once; accepting or rejecting is a different key
+      if (!com) return null; const v = op.v; if (cur) return v === null && cur.by === ctx.uid && !doc.get('gs:' + op.k.slice(2)) ? op : null; // a suggestion is made once (its author may withdraw it while it waits); accepting or rejecting is a different key
+      if (v === null) return null;
       if (!v || !validKey(v.k) || !validAnchor(v.a) || !validAnchor(v.b) || !validAnchor(v.o)) return null; const ins = typeof v.ins === 'string' ? v.ins.slice(0, 2000) : ''; if (!ins && !v.a) return null;
       return put({ k: v.k, a: v.a || '', b: v.b || '', o: v.o || '', ins, q: str(v.q, 200), by: ctx.uid, nm: ctx.name, at: now });
     }
