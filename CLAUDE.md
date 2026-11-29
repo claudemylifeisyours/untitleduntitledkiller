@@ -33,4 +33,5 @@
 
 ## Usage and agents (owner, 2026-11-29)
 - Owner-reported bugs: fix with ONE agent at a time, on Sonnet at low effort (or directly, if small). No parallel fan-outs for bug fixing.
+- Never more than 3 agents running at once (owner, 2026-11-29).
 - Keep usage down: run only the test suites that cover the change, keep screenshots to the key spots, short replies.
