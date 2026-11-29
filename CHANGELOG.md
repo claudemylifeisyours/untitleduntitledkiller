@@ -12,6 +12,12 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.131 · 2026-11-29
+
+- Send to phone: new songs you add go to your phone by themselves, as plain downloads that play offline. Not synced, not in the cloud, and they don't use your storage.
+- Send any song, a whole project or a selection by hand with Send to phone in its menu. With more than one phone, pick which one.
+- Turn automatic sending off in Settings. On the phone, sent songs show under Library › On this phone, with "Sent from <computer>".
+
 ## 2.0.130 · 2026-11-29
 
 - Songs that are only on your computer now say where they are ("Only on <computer>. Not in your cloud.") when that computer is off. While it's on, they stream as before.
