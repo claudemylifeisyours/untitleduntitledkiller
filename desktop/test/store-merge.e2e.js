@@ -60,7 +60,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => !!$('#main .srv-ah h1 .pb-verified')), 'the artist screen shows the badge next to the name');
     await ev(() => { UI.srvArtist = null; refresh(); });
     console.log('Switch contrast');
-    /* the active label against its pill, the other label against the switch's track: both sides, Movie / Crystal / Aero, light and dark */
+    /* the active label against its pill, the other label against the switch's track: both sides, Movie / Crystal / the Red, Green and Unnamed themes, light and dark */
     const probe = () => ev(() => {
       const num = s => (s.match(/rgba?\([^)]*\)/g) || []).map(c => c.match(/[\d.]+/g).map(Number)).map(a => ({ r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 }));
       const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
@@ -76,7 +76,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
       const ink = b => { const c = num(getComputedStyle(b).color)[0]; return { r: c.r, g: c.g, b: c.b, a: c.a }; };
       return { on: cr(over(ink(on), onBg), onBg), off: cr(over(ink(off), segBg), segBg), onC: getComputedStyle(on).color, offC: getComputedStyle(off).color };
     });
-    for (const [sk, tn] of [['dk', 'dark'], ['dk', 'light'], ['crystal', 'dark'], ['crystal', 'light'], ['aero', 'dark'], ['aero', 'light']]) for (const sd of ['music', 'market']) {
+    for (const [sk, tn] of [['dk', 'dark'], ['dk', 'light'], ['crystal', 'dark'], ['crystal', 'light'], ['glassred', 'dark'], ['glassred', 'light'], ['nightshift', 'dark'], ['nightshift', 'light'], ['unnamed', 'dark'], ['unnamed', 'light']]) for (const sd of ['music', 'market']) {
       await ev(([sk, tn, sd]) => { S.prefs.skin = sk; S.prefs.myTheme = null; S.prefs.theme = tn; S.storeSide = sd; save(); applyPrefs(); act('nav', { dataset: { view: 'store' } }); refresh(); }, [sk, tn, sd]); await sleep(1200);
       const c = await probe(); ok(c.on >= 3.5 && c.off >= 3.5, `switch labels are readable: ${sk} ${tn}, ${sd} side (active ${c.on.toFixed(1)}:1, other ${c.off.toFixed(1)}:1)`, c);
       if (shots && sk === 'dk' && tn === 'dark') await w.screenshot({ path: path.join(shots, 'switch-' + sd + '-dark.png'), clip: { x: 600, y: 0, width: 600, height: 100 } });

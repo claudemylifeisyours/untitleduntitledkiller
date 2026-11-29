@@ -1,5 +1,5 @@
 /* Compass Soundboard inside Compass Music Player: Compass's own look.
-   Compass sends its current style (Crystal, Movie, Chrome, Visualizer, Night Shift, Aluminum, Glass Red, Space Cadet or Classic), light or dark, and its color and button tokens (bridge.js puts
+   Compass sends its current style (Crystal, Movie, Green Dickhead, Red Bitch, Unnamed Bitch or Classic), light or dark, and its color and button tokens (bridge.js puts
    them on :root), so the board follows every change live. The values below are only the start-up fallback (Movie, dark).
    Arial, large text, rounded panels, Compass's 3D buttons with the silver (or the style's own) main button.
    The Dial Board and Drum Pad keep their own desk-phone and pad looks. */
@@ -19,14 +19,9 @@
 :root[data-tone="light"] { color-scheme: light; --red: #d93636; --wave-dim: rgba(255,255,255,.66); --dlg: linear-gradient(160deg, #ffffff, #eef1f4); }
 :root[data-skin="crystal"] { --dlg: linear-gradient(160deg, color-mix(in srgb, var(--cg1) 42%, #10131b), color-mix(in srgb, var(--cg2) 52%, #0a0c11)); }
 :root[data-skin="crystal"][data-tone="light"] { --dlg: linear-gradient(160deg, color-mix(in srgb, var(--cg1) 16%, #ffffff), color-mix(in srgb, var(--cg2) 12%, #f3f5f8)); }
-:root[data-skin="chrome"] { --dlg: linear-gradient(180deg, #1c222b, #0e1116); }
-:root[data-skin="chrome"][data-tone="light"] { --dlg: linear-gradient(180deg, #ffffff, #e3e7ec); }
-:root[data-skin="visualizer"] { --dlg: linear-gradient(180deg, #111c2e, #05080f); } :root[data-skin="visualizer"][data-tone="light"] { --dlg: linear-gradient(180deg, #ffffff, #e4eef7); }
 :root[data-skin="nightshift"] { --dlg: #181818; } :root[data-skin="nightshift"][data-tone="light"] { --dlg: #ffffff; }
-:root[data-skin="aluminum"] { --dlg: linear-gradient(180deg, #2d3035, #222428); } :root[data-skin="aluminum"][data-tone="light"] { --dlg: linear-gradient(180deg, #ffffff, #f3f5f8); }
 :root[data-skin="glassred"] { --dlg: #2c2c2e; } :root[data-skin="glassred"][data-tone="light"] { --dlg: #ffffff; }
-:root[data-skin="cadet"] { --dlg: linear-gradient(180deg, #211e2d, #16141f); } :root[data-skin="cadet"][data-tone="light"] { --dlg: linear-gradient(180deg, #ffffff, #eceef3); }
-:root[data-skin="aero"] { --dlg: linear-gradient(180deg, #1c4385, #0b1d41); } :root[data-skin="aero"][data-tone="light"] { --dlg: linear-gradient(180deg, #ffffff, #e3f1ff); }
+:root[data-skin="unnamed"] { --dlg: #141417; } :root[data-skin="unnamed"][data-tone="light"] { --dlg: #ffffff; }
 :root[data-skin="classic"] { --dlg: var(--panel); }
 
 html, body { background: transparent; font-family: var(--f); color: var(--ink); }
