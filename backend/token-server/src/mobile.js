@@ -1804,7 +1804,7 @@ function npPaint(full) { const n = $('#np'); if (!n.hidden && hubRemote()) retur
     $('#npdl').onclick = () => { const it = Q.list[Q.i]; if (it.k) return saveSong(it.k, safeName(it.n || 'song'), it.ext).then(() => toast('Downloaded')).catch(e => toast(e.message)); /* bh-stream: the original, never the streaming copy */ saveFile(it.url, it.file ? it.file.split(/[\\/]/).pop() : (it.n || 'song').replace(/[\\/:*?"<>|]/g, '') + '.' + (it.ext || 'mp3')).then(() => toast('Downloaded')).catch(e => toast(e.message)); }; }
   $('#npn').textContent = Q.list[Q.i].n; $('#npa').textContent = [Q.t.artist, Q.t.title].filter(Boolean).join(' · '); { const pp = n.querySelector('.npb .pp'), h = A.paused ? I.play : I.pause; if (pp.innerHTML !== h) pp.innerHTML = h; }
   tlSet($('#nptl'), t, d); }
-A.onplay = A.onpause = () => { mini(); cdSync(); npPaint(); markPlaying(); }; A.onloadedmetadata = () => npPaint(); A.onended = () => { if (Q.rep === 'one') { A.currentTime = 0; A.play().catch(() => {}); return; } if (Q.i + 1 >= Q.list.length && Q.rep === 'all') return playAt(0); playAt(Q.i + 1); }; /* repeat comes with playback moved from the desktop (bh-connect3) */ A.ontimeupdate = () => { mwPaint(); /* bh-playerbar */ const c = $('#cdcap'); if (c) c.innerHTML = cap(); cdSync(); npPaint();
+A.onplay = A.onpause = () => { mini(); cdSync(); npPaint(); markPlaying(); }; A.onloadedmetadata = () => npPaint(); A.onended = async () => { if (Q.rep === 'one') { A.currentTime = 0; A.play().catch(() => {}); return; } try { await Promise.race([qPoll(), new Promise(r => setTimeout(r, 1200))]); } catch (e) { } /* a change to the list lands before the next song is chosen */ if (Q.i + 1 >= Q.list.length && Q.rep === 'all') return playAt(0); playAt(Q.i + 1); }; /* repeat comes with playback moved from the desktop (bh-connect3) */ A.ontimeupdate = () => { mwPaint(); /* bh-playerbar */ const c = $('#cdcap'); if (c) c.innerHTML = cap(); cdSync(); npPaint();
   if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && A.duration && isFinite(A.duration)) { try { navigator.mediaSession.setPositionState({ duration: A.duration, position: Math.min(A.currentTime, A.duration), playbackRate: A.playbackRate || 1 }); } catch (e) { } } };
 
 /* ---------- downloads: save songs to this phone ---------- */
@@ -2215,8 +2215,34 @@ function edApply(L, o) { L.cols = L.cols || []; L.tracks = L.tracks || []; if (F
 async function edLoad(lib) { /* called by loadCloud: the cloud list, plus edits the computer hasn't applied yet, plus ones not sent yet */
   ED.web = !!(lib.empty || lib.by === 'web'); let q = []; try { q = JSON.parse(localStorage.getItem(edKey()) || '[]'); } catch (e) { } ED.q = Array.isArray(q) ? q : [];
   if (!ED.web) { try { const r = await api('/v1/cloud/edits'); (r.ops || []).forEach(o => edApply(st.cloud, o)); } catch (e) { report('edits-read', e); } }
-  ED.q.forEach(o => edApply(st.cloud, o)); if (ED.q.length) edFlush(); setTimeout(addFromLink, 0); /* bh-addlib: /app?add=<share id> */ }
-function edOp(o) { o.id = 'w' + edId() + edId(); o.at = Date.now(); edApply(st.cloud, o); ED.q.push(o); edKeep(); edFlush(); return o; }
+  ED.q.forEach(o => edApply(st.cloud, o)); if (ED.q.length) edFlush(); qSync(); setTimeout(addFromLink, 0); /* bh-addlib: /app?add=<share id> */ }
+function edOp(o) { o.id = 'w' + edId() + edId(); o.at = Date.now(); edApply(st.cloud, o); ED.q.push(o); edKeep(); edFlush(); qSync(); return o; }
+/* the playing queue follows the list it came from (a project, a solo disc, a drawer, a folder): a change made here or synced from another device rebuilds what plays next; the song playing keeps playing, songs added by hand stay, shuffle stays shuffled */
+function qSrcIds(rel) { const m = /^(p|pd|pi|pu|ud):(.*)$/.exec(rel || ''); if (!m) return null; const k = m[1], r = m[2];
+  if (k === 'ud') { const f = udDirs().find(x => x.id === r); return f ? udDirIds(f) : null; }
+  const cid = k === 'pd' ? r.split(':')[0] : r, c = colOf(cid); if (!c) return null;
+  if (k === 'p') return albT(c).map(t => t.id); if (k === 'pi') return insIds(c); if (k === 'pu') return cutIds(c);
+  const g = edGroups(c, colTracks(c), true).find(x => x.id === r.slice(cid.length + 1)); return g ? g.list.map(t => t.id) : null; }
+let qBusy = false;
+async function qSync() { if (qBusy || Q.i < 0 || !Q.rel || !Q.list[Q.i]) return; const q0 = Q, ids = qSrcIds(Q.rel); if (!ids) return;
+  const c = colOf(/^pd:/.test(Q.rel) ? Q.rel.split(':')[1] : Q.rel.slice(Q.rel.indexOf(':') + 1)), rl = relayable(c), have = (st.have = st.have || {});
+  const same = () => { const a = Q.list.filter(x => !x.hand).map(x => x.id), w = qWant(ids, have, rl).map(t => t.id); return a.length === w.length && (Q.shuf ? w.every(x => a.includes(x)) : w.every((x, i) => x === a[i])); };
+  if (same()) return; qBusy = true;
+  try { const tr = ids.map(tById).filter(Boolean), ks = tr.map(tkey).filter(k => !(k in have));
+    if (ks.length) try { const r = await api('/v1/cloud/have', { keys: ks }), h = new Set(r.have || []); ks.forEach(k => { have[k] = h.has(k); }); } catch (e) { }
+    try { await plinks(qWant(ids, have, rl).map(tkey)); } catch (e) { }
+    if (Q !== q0 || Q.i < 0) return; const now = qSrcIds(Q.rel) || ids, W = qWant(now, have, rl), cur = Q.list[Q.i], old = Q.list.filter(x => !x.hand), at = old.indexOf(cur), byId = new Map(old.map(x => [x.id, x]));
+    const mk = t => byId.get(t.id) || (k => { const url = have[k] === false ? null : (st.plinks || {})[k] || null; return { n: t.title, k, id: t.id, url, ext: t.ext, relay: !url }; })(tkey(t));
+    const hand = Q.list.filter((x, j) => x.hand && x !== cur && j > Q.i); let L;
+    if (Q.shuf) { const w = new Set(W.map(t => t.id)); L = Q.list.filter(x => x === cur || (!x.hand && w.has(x.id))); const add = W.filter(t => !L.some(x => x.id === t.id)).map(mk), from = L.indexOf(cur) + 1;
+      add.forEach(x => { L.splice(from + Math.floor(Math.random() * (L.length - from + 1)), 0, x); }); L = L.filter(x => !hand.includes(x)); Q.orig = W.map(mk); if (!Q.orig.includes(cur)) Q.orig.splice(Math.max(0, Math.min(Q.orig.length, at)), 0, cur); }
+    else { L = W.map(mk); if (!L.includes(cur) && !cur.hand) L.splice(Math.max(0, Math.min(L.length, at)), 0, cur); } /* the song that took its place plays next */
+    if (cur.hand && !L.includes(cur)) L.unshift(cur);
+    const ci = L.indexOf(cur); L.splice(ci + 1, 0, ...hand); Q.list = L; Q.i = ci; if (DSW.qadd) DSW.qadd = { i: Q.i, n: hand.length }; { try { mini(); npPaint(); if (st.open || st.proj) markPlaying(); } catch (e) { } }
+  } finally { qBusy = false; } }
+const qWant = (ids, have, rl) => ids.map(tById).filter(t => t && (have[tkey(t)] !== false || rl));
+async function qPoll() { if (!auth.currentUser || Q.i < 0 || !/^(p|pd|pi|pu|ud):/.test(Q.rel || '') ) return; try { const info = await api('/v1/cloud'); if (info && info.libraryAt && st.cinfo && info.libraryAt !== st.cinfo.libraryAt) { await loadCloud(); if (st.proj || st.open) { try { render(); } catch (e) { } } } } catch (e) { } await qSync(); } /* a change from the computer or another device: the stamp moved, so the list is read again */
+setInterval(qPoll, 8000); document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
 async function edToLib(batch) { /* no computer has saved a library yet: the web keeps the list itself */
   const lib = await api('/v1/cloud/library'); if (!lib.empty && lib.by !== 'web') { ED.web = false; return edCall('POST', '/v1/cloud/edits', { ops: batch }); } /* a computer saved one meanwhile: the log from now on */
   const L = lib.empty ? { cols: [], tracks: [] } : lib; delete L.empty; batch.forEach(o => edApply(L, o)); Object.assign(L, { app: 'Compass', v: 2, by: 'web', at: Date.now() }); await edCall('PUT', '/v1/cloud/library', L); }
@@ -2609,9 +2635,9 @@ const PMI = { link: dswSvg('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14
 async function colQueue(c) { const T = albT(c).filter(t => (st.have || {})[tkey(t)] !== false); if (!T.length) return toast('Nothing in ' + c.name + ' can play here yet');
   if (Q.i < 0 || !Q.list[Q.i]) { toast('Playing ' + c.name); return playCol(c, 0, true); }
   try { await plinks(T.map(tkey)); } catch (e) { return toast(e.message); } const n = DSW.qadd && DSW.qadd.i === Q.i ? DSW.qadd.n : 0;
-  Q.list.splice(Q.i + 1 + n, 0, ...T.map(t => ({ n: t.title, k: tkey(t), url: st.plinks[tkey(t)], ext: t.ext }))); DSW.qadd = { i: Q.i, n: n + T.length }; toast('Added ' + c.name + ' to the queue'); }
+  Q.list.splice(Q.i + 1 + n, 0, ...T.map(t => ({ n: t.title, k: tkey(t), url: st.plinks[tkey(t)], ext: t.ext, hand: 1 }))); DSW.qadd = { i: Q.i, n: n + T.length }; toast('Added ' + c.name + ' to the queue'); }
 async function songQueue(c, t) { if (Q.i < 0 || !Q.list[Q.i]) { toast('Playing ' + t.title); return (c.tracks || []).includes(t.id) ? playCol(c, colTracks(c).indexOf(t)) : insPlay(t.id); } try { await plinks([tkey(t)]); } catch (e) { return toast(e.message); } const n = DSW.qadd && DSW.qadd.i === Q.i ? DSW.qadd.n : 0;
-  Q.list.splice(Q.i + 1 + n, 0, { n: t.title, k: tkey(t), url: st.plinks[tkey(t)], ext: t.ext }); DSW.qadd = { i: Q.i, n: n + 1 }; toast('Added ' + t.title + ' to the queue'); }
+  Q.list.splice(Q.i + 1 + n, 0, { n: t.title, k: tkey(t), url: st.plinks[tkey(t)], ext: t.ext, hand: 1 }); DSW.qadd = { i: Q.i, n: n + 1 }; toast('Added ' + t.title + ' to the queue'); }
 const songTrack = (t, x) => Object.assign({ id: t.id, title: t.title, artist: t.artist || '', ext: t.ext, dur: t.dur || 0, size: t.size || 0, added: t.added || Date.now() }, x || {});
 function songMoveRows(c, t) { const here = edDiscOf(c, t.id), mv = [];
   if ((c.discs || []).length > 1) edGroups(c, colTracks(c), true).filter(g => g.id !== here).forEach(g => mv.push({ label: g.name, icon: I.cd, run: () => { edMoveDisc(c, t.id, g.id); renderProject(c.id); dswRe(); } }));
