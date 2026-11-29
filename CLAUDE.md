@@ -7,6 +7,12 @@
 - End each reply with the count, e.g. "Batch: 4/30", and keep the list of items in `docs/batch.md`.
 - The owner can turn batch mode off ("batch mode off"): then each change ships when it's done.
 
+## Versions (owner, 2026-11-29)
+- Show versions as **"Alpha 0.2.<n>"** from now on (2.0.133 = Alpha 0.2.133). Each update adds 1 to n. A big step (e.g. a full
+  new installer with major features) can move to 0.3.0; **1.0.0 is the public release**; after that, Beta/Alpha labels go.
+- Until the next full installer, the internal number stays 2.0.<n> (the updater only offers a higher number). With that
+  installer, switch the internal number to 0.x for real and teach the updater the reset.
+
 ## Naming
 - The app is **Compass Music Player** (Compass is the company). When text means the app ("Compass Music Player is up to date"), use the full name, never plain "Compass". Company things keep Compass: Compass account, server, profile, tokens, logo.
 - Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
