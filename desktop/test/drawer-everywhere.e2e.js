@@ -57,9 +57,11 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
 
     console.log('A project page');
     await ev(async id => { act('col', { dataset: { id } }); await new Promise(r => setTimeout(r, 700)); }, P.a);
-    ok((await rect('#main .pact .dw-hero'))?.vis === true, 'the project page has a visible Content Drawer button');
-    await w.locator('#main .pact .dw-hero').click(); await sleep(500);
-    st = await state(); ok(st.open && st.side, 'the project page button opens the drawer'); ok(await ev(() => document.querySelector('#main .pact .dw-hero').getAttribute('aria-pressed') !== null), 'and shows its state');
+    ok((await rect('#main .pact .qd-hero'))?.vis === true, 'the project page has a visible folder button (quick view)');
+    await w.locator('#main .pact .qd-hero').click(); await sleep(400);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'qdraw' && [...document.querySelectorAll('#modal .qd-fold b')].map(b => b.textContent).join() === 'Cover Art,Songs'), 'it opens the quick view: Cover Art and Songs');
+    await w.locator('#modal [data-act="qd-full"]').click(); await sleep(500);
+    st = await state(); ok(st.open && st.side && !(await ev(() => !!UI.modal)), 'Open Content Drawer in it opens the drawer');
     ok(await ev(id => DRW.loc === id + '/~m' && [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].some(n => n.textContent === 'Tracks'), P.a), 'the drawer opens on this project (its Master folder: dynamic opening)');
     await ev(id => drwGo(id), P.a); await sleep(300);
     ok(await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-type="audio"][data-c="${id}"]`), P.a), 'the project folder lists its songs as audio assets');

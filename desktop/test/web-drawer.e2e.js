@@ -20,7 +20,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
   await ctx.addInitScript(() => { try { localStorage.setItem('compass.walk', '1'); localStorage.setItem('compass.askedName.ua', '1'); } catch (e) { } });
   await ctx.route('https://www.gstatic.com/**', r => r.fulfill({ contentType: 'application/javascript', body: r.request().url().includes('app-compat') ? fb : '' }));
   const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(base + '/app'); await p.waitForFunction(() => typeof renderProject === 'function' && typeof st === 'object', null, { timeout: 30000 }); await sleep(1500);
+  await p.goto(base + '/app'); await p.waitForFunction(() => { try { return typeof renderProject === 'function' && typeof st === 'object' && !!HUB; } catch (e) { return false; } }, null, { timeout: 30000 }); await sleep(1500);
   const ev = (fn, a) => p.evaluate(fn, a);
   /* a project like the owner's: three discs, one song each; songs count as in the cloud; play, download, CD and share are recorded, not run */
   await ev(() => { st.cloud = st.cloud || {}; st.cloud.tracks = [{ id: 't1', title: 'Sex Money Music' }, { id: 't2', title: 'all hands on' }, { id: 't3', title: 'i know who you are' }];
@@ -46,7 +46,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
   ok('drawer: opens with Cover Art and Songs', root.join() === 'Cover Art,Songs', root);
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'drawer-root.png') });
   await p.click('#sheet [data-pdw="songs"]'); await sleep(200);
-  ok('drawer › Songs: the three songs', await ev(() => [...document.querySelectorAll('#sheet .pdw [data-pds] b')].map(b => b.textContent).join('|')) === 'Sex Money Music|all hands on|i know who you are');
+  ok('drawer › Songs: the three songs, as tiles on a 3-wide grid', await ev(() => getComputedStyle(document.querySelector('#sheet .pdw-grid')).gridTemplateColumns.split(' ').length === 3) && await ev(() => [...document.querySelectorAll('#sheet .pdw [data-pds] b')].map(b => b.textContent).join('|')) === 'Sex Money Music|all hands on|i know who you are');
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'drawer-songs.png') });
   await p.click('#sheet [data-pds="1"]'); ok('drawer › Songs: tap plays that song and closes the drawer', await ev(() => window.__did.join() === 'play:p1:1' && document.querySelector('#sheet').hidden));
   await p.click('#pdw'); await p.click('#sheet [data-pdw="songs"]'); await p.click('#sheet [data-pdd="2"]');
