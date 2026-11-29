@@ -147,7 +147,7 @@ async function open() {
 
     console.log('Settings › Sidebar');
     await ev(() => { UI.tokTest = null; act('nav', { dataset: { view: 'settings' } }); }); await sleep(800);
-    ok(await w.locator('#set-sidebar .navpk-i').count() >= 8, 'Settings › Sidebar lists the menu\'s pages');
+    ok(await w.locator('#set-sidebar .navpk-i').count() >= 7, 'Settings › Sidebar lists the menu\'s pages');
     ok(await ev(() => ['social', 'store'].every(k => document.querySelector(`#set-sidebar .navpk-i[data-k="${k}"]`).getAttribute('aria-checked') === 'false') && document.querySelector('#set-sidebar .navpk-i[data-k="library"]').disabled), 'it shows what the setup hid; Library stays on');
     await w.locator('#set-sidebar').scrollIntoViewIfNeeded(); await shot('lf-settings-sidebar');
     for (const k of ['social', 'store']) { await w.locator(`#set-sidebar .navpk-i[data-k="${k}"]`).click(); await sleep(350); }

@@ -193,6 +193,6 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     await go(V.c + '/~' + V.v + '.mt'); ok(await ev(() => drwView().assets.length) === 1, 'and inside the version’s Materials');
     await ev(() => { DRW.filt = []; });
     ok(errs.length === 0, 'no page errors', errs);
-  } catch (e) { fails++; console.log('  FAIL crashed: ' + (e.stack || e)); }
+  } catch (e) { fails++; console.log('  FAIL crashed: ' + (e.stack || e)); try { console.log('  popup: ' + await w.evaluate(() => (document.querySelector('#errpop') || {}).textContent)); } catch (x) { } console.log('  page errors: ' + JSON.stringify(errs)); }
   console.log('\n' + passes + ' passed, ' + fails + ' failed'); await app.close().catch(() => { }); process.exit(fails ? 1 : 0);
 })();
