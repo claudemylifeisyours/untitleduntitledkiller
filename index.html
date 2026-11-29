@@ -1731,6 +1731,46 @@ body.dw-moving, body.dw-moving * { cursor: grabbing !important; }
 .dwi-row { display: flex; align-items: center; gap: 2px; }
 .dwi-dev { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--panel3); color: var(--ink); font-size: 13px; font-weight: 600; min-width: 0; } .dwi-dev span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dwi-dev:hover, .dwi-dev.lit { background: var(--ink); color: var(--onink); }
+/* the Now Playing card, part 2 (owner, 2026-11-29): Simple / Advanced, the tracklist and the CD deck. Springy, soft motion; all of it off for reduced motion. */
+#dwisl { --spr: cubic-bezier(.2, .9, .25, 1.15); }
+#dwisl.open.simple { width: 380px; }
+#dwisl.morph { transition: width .55s var(--spr), height .55s var(--spr); }
+#dwisl.swap .dwi-top > * { animation: dwiIn .5s var(--spr) both; } @keyframes dwiIn { from { opacity: 0; transform: scale(.975); filter: blur(7px); } }
+.dwi-b.dwi-t { color: var(--ink2); } .dwi-b.dwi-t.lit { color: var(--accent, #78bcff); background: var(--panel3); }
+.dwi-b.dwi-t svg { transition: transform .5s var(--spr); } .dwi-b.dwi-t.lit .dwi-flip { transform: scaleY(-1); }
+.dwi-dev.ico-only { width: 32px; padding: 0; justify-content: center; } .dwi-x .dwi-row { gap: 2px; } .dwi-row .dwi-sp { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+.dwi-c { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 12px; cursor: grab; }
+.dwi-c1 { display: flex; align-items: center; gap: 12px; } .dwi-c1 .dwi-cov { width: 60px; height: 60px; border-radius: 14px; }
+.dwi-c1 .dwi-tt { flex: 1; min-width: 0; } .dwi-c .dwi-b { width: 32px; height: 32px; } .dwi-c .dwi-big-pp { width: 44px; height: 44px; }
+.dwi-c3 { display: flex; align-items: center; justify-content: space-between; gap: 4px; } .dwi-c3 .dwi-ctl { gap: 6px; } .dwi-c3 .dwi-sd { width: 68px; display: flex; gap: 2px; } .dwi-c3 .dwi-sd.r { justify-content: flex-end; }
+.dwi-c .dwi-bar { height: 8px; }
+.dwi-w { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .6s var(--spr), visibility 0s .6s; }
+#dwisl:not(.open) .dwi-w { display: none; }
+#dwisl.lst .dwi-lw, #dwisl.dck .dwi-dkw { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .6s var(--spr), visibility 0s; }
+.dwi-in { min-height: 0; overflow: hidden; }
+.dwi-list, .dwi-deck { opacity: 0; transition: transform .65s var(--spr), opacity .4s ease; }
+.dwi-list { transform: translateY(-18px) scale(.985); transform-origin: top; } .dwi-deck { transform: translateY(-70%); }
+#dwisl.lst .dwi-list, #dwisl.dck .dwi-deck { opacity: 1; transform: none; }
+.dwi-list { margin: 0 8px; border-top: 1px solid var(--line); padding: 6px 0 8px; max-height: 280px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--panel3) transparent; cursor: default; }
+.dwi-lh { display: flex; align-items: baseline; gap: 8px; padding: 4px 10px 6px; color: var(--ink2); font-size: 12.5px; } .dwi-lh b { color: var(--ink); font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dwi-lh span { margin-left: auto; white-space: nowrap; }
+.dwi-tr { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 4px 10px; border-radius: 10px; text-align: left; color: var(--ink); font-size: 14px; transition: background .25s, color .25s; }
+.dwi-tr:hover { background: var(--panel3); } .dwi-tr .n { flex: none; width: 22px; text-align: center; color: var(--ink2); font-size: 12.5px; display: grid; place-items: center; }
+.dwi-tr .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; } .dwi-tr .tt b, .dwi-tr .tt i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; } .dwi-tr .tt b { font-weight: 600; } .dwi-tr .tt i { font-size: 12.5px; color: var(--ink2); }
+.dwi-tr .d { flex: none; color: var(--ink2); font-size: 12.5px; }
+.dwi-tr.cur { background: var(--panel3); box-shadow: inset 3px 0 0 var(--accent, #78bcff); } .dwi-tr.cur .tt b, .dwi-tr.cur .n { color: var(--accent, #78bcff); font-weight: 800; }
+.dwi-deck { margin: 0 8px; padding: 10px 6px 12px; border-top: 1px solid var(--line); background: linear-gradient(var(--panel2), var(--panel2)); border-radius: 0 0 14px 14px; cursor: default; }
+.dwi-dh { display: flex; align-items: center; gap: 8px; padding: 0 8px 8px; font-size: 12.5px; color: var(--ink2); } .dwi-dh b { color: var(--ink); font-size: 14px; } .dwi-dh::before { content: ''; flex: none; width: 34px; height: 4px; border-radius: 4px; background: var(--ink3, var(--line)); margin-right: 4px; }
+.dwi-dr { display: flex; gap: 12px; overflow-x: auto; padding: 4px 8px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--panel3) transparent; }
+.dwi-dc { flex: none; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start; color: var(--ink); border-radius: 12px; padding: 2px; }
+.dwi-dc .dsk { position: relative; width: 64px; height: 64px; border-radius: 50%; background-color: var(--field); box-shadow: 0 8px 14px -8px var(--shadow), inset 0 0 0 1px var(--line); transition: transform .5s var(--spr); }
+.dwi-dc .dsk::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, rgba(255,255,255,.28), transparent 18%, rgba(255,255,255,.12) 40%, transparent 58%, rgba(255,255,255,.22) 78%, transparent); mix-blend-mode: soft-light; pointer-events: none; }
+.dwi-dc .dsk::after { content: ''; position: absolute; left: 50%; top: 50%; width: 17px; height: 17px; margin: -8.5px; border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 3px rgba(255,255,255,.35), inset 0 1px 3px var(--shadow); }
+.dwi-dc:hover .dsk, .dwi-dc:focus-visible .dsk { transform: translateY(-4px) scale(1.07) rotate(-8deg); }
+.dwi-dc .nm { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; }
+.dwi-dc.cur .nm { color: var(--accent, #78bcff); } .dwi-dc.cur .dsk { box-shadow: 0 8px 14px -8px var(--shadow), 0 0 0 3px var(--accent, #78bcff); } .dwi-dc.cur.playing .dsk { animation: dwiSpin 6s linear infinite; }
+@keyframes dwiSpin { to { transform: rotate(360deg); } }
+.dwi-dr .dwi-none { padding: 12px 8px; color: var(--ink2); font-size: 13.5px; }
+.reduce-motion #dwisl *, .reduce-motion #dwisl { transition: none !important; animation: none !important; } @media (prefers-reduced-motion: reduce) { #dwisl *, #dwisl { transition: none !important; animation: none !important; } }
 canvas.cd2dx { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; } /* selection handles over the whole canvas area */
 body.cd-panning, body.cd-panning .ps-canvas, body.cd-panning .ps-canvas canvas { cursor: grabbing !important; }
 /* bh-blank-panels: a CD panel's Insert is the parent row; its layers sit indented under it (a group's members one step further) */
@@ -9585,34 +9625,86 @@ function dwIslS(X) {
     + `<button class="ico dwi-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 17)}</button>${pp}<button class="ico dwi-b" data-act="next" aria-label="Next" title="Next">${ico('next', 17)}</button>`
     + `<span class="dwi-pr" data-seek role="slider" aria-label="Position in the song"><i class="js-fill"></i></span></div>`;
 }
-function dwIslX(X) {
-  const t = X.t, pc = X.pc, cv = pc && coverObj(pc), cc = cv && Array.isArray(cv.colors) ? cv.colors.map(dwCss).filter(Boolean) : [], g = cc.length >= 2 ? cc.slice(0, 3) : ['#ff9eb5', '#9ae6a2', '#b79cff'], pin = dwPinned();
+Object.assign(IC, { npexp: 'M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4', npgo: 'M7 17L17 7M9 7h8v8', npdeck: 'M12 3a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM12 8.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8M4 20h16', popout: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' });
+/* The Now Playing card has two looks (S.prefs.npMode): Advanced (the full card, the default) and Simple (cover, song, progress, prev/play/next, the tracklist key and the go-to-project key).
+   Both can open the tracklist (what is queued, in the live queue's order) and the CD deck (a drawer of your projects as small discs) below them. */
+const dwMode = () => S.prefs.npMode === 'simple' ? 'simple' : 'advanced';
+const dwProj = () => { const c = (UI.playColId && col(UI.playColId)) || (typeof playingCol === 'function' && playingCol()) || null; return c && !isFolder(c) ? c : null; };
+const dwGoB = (c, sz) => `<button class="ico dwi-b dwi-t" data-act="dw-goto" ${c ? `data-id="${c.id}"` : 'disabled'} aria-label="${c ? 'Go to ' + esc(c.name) : 'Go to the project (nothing from a project is playing)'}" title="${c ? 'Go to ' + esc(c.name) : 'Go to the project: nothing from a project is playing'}">${ico('npgo', sz)}</button>`;
+const dwListB = sz => `<button class="ico dwi-b dwi-t ${DW.list ? 'lit' : ''}" data-act="dw-list" aria-expanded="${!!DW.list}" aria-label="Tracklist" title="Show the tracklist: what is playing, song by song"><span class="dwi-flip" style="display:grid">${ico('npexp', sz)}</span></button>`;
+const dwDeckB = sz => `<button class="ico dwi-b dwi-t ${DW.deck ? 'lit' : ''}" data-act="dw-deck" aria-expanded="${!!DW.deck}" aria-label="CD deck" title="CD deck: pick a project or album to play">${ico('npdeck', sz)}</button>`;
+const dwTop = (X, big) => { const t = X.t; return `<div class="dwi-tl"><span class="dwi-tt"><b title="${t ? esc(dispTitle(t)) : ''}">${t ? esc(dispTitle(t)) : 'Nothing playing'}</b><span>${t ? esc(dispArtist(t)) : 'Pick a song'}</span></span>`
+    + (big ? `<span class="dwi-grip" title="Drag to move the card" aria-hidden="true">${ico('grip', 16)}</span>` : '')
+    + `<button class="ico dwi-b dwi-dots" data-act="dw-menu" aria-haspopup="menu" aria-label="More" title="More">${ico('dots', 18)}</button>`
+    + `<button class="ico dwi-b dwi-pin ${dwPinned() ? 'lit' : ''}" data-act="dw-pin" aria-pressed="${dwPinned()}" aria-label="${dwPinned() ? 'Unpin the card' : 'Pin the card here'}" title="${dwPinned() ? 'Pinned here: stays open on every page. Click to unpin' : 'Pin it here and keep it open'}">${ico('pin', 17)}</button>`
+    + `<button class="ico dwi-b" data-act="dw-exp" aria-expanded="true" aria-label="Minimize the player" title="Minimize (Esc)">${ico('chevD', 17)}</button></div>`; };
+const dwPP = (cls, sz) => `<button class="pbtn dwi-pp ${cls}" data-act="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${ico(S.playing ? 'pause' : 'play', sz)}</button>`;
+function dwIslC(X) { /* the Simple card */
+  const cv = X.pc && coverObj(X.pc), cc = cv && Array.isArray(cv.colors) ? cv.colors.map(dwCss).filter(Boolean) : [], g = cc.length >= 2 ? cc.slice(0, 3) : ['#ff9eb5', '#9ae6a2', '#b79cff'];
+  return `<div class="dwi-c" style="--dwg:linear-gradient(90deg, ${g.join(', ')})"><div class="dwi-c1"><span class="dwi-cov" style="${X.cov}"></span>${dwTop(X, false)}</div>`
+    + `<div class="dwi-sk"><span class="dwi-bar" data-seek role="slider" aria-label="Position in the song"><i class="js-fill"></i></span><span class="dwi-ts mono"><span class="js-cur">0:00</span><span class="js-rem">-0:00</span></span></div>`
+    + `<div class="dwi-c3"><span class="dwi-sd">${dwListB(17)}${dwGoB(X.proj, 17)}</span><div class="dwi-ctl"><button class="ico dwi-b dwi-big-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 20)}</button>${dwPP('dwi-big-pp', 22)}<button class="ico dwi-b dwi-big-b" data-act="next" aria-label="Next" title="Next">${ico('next', 20)}</button></div><span class="dwi-sd r">${dwDeckB(17)}</span></div></div>`;
+}
+function dwIslX(X) { /* the Advanced card */
+  const pc = X.pc, cv = pc && coverObj(pc), cc = cv && Array.isArray(cv.colors) ? cv.colors.map(dwCss).filter(Boolean) : [], g = cc.length >= 2 ? cc.slice(0, 3) : ['#ff9eb5', '#9ae6a2', '#b79cff'];
   const gr = `linear-gradient(90deg, ${g.join(', ')})`, rep = S.rep === 'one' ? 'Repeat this song' : S.rep === 'all' ? 'Repeat album' : 'Repeat off', vc = X.pc || (UI.playColId && col(UI.playColId)) || (typeof playingCol === 'function' && playingCol());
   return `<div class="dwi-x" style="--dwg:${gr}"><span class="dwi-big" style="${X.cov}"></span><div class="dwi-r">`
-    + `<div class="dwi-tl"><span class="dwi-tt"><b title="${t ? esc(dispTitle(t)) : ''}">${t ? esc(dispTitle(t)) : 'Nothing playing'}</b><span>${t ? esc(dispArtist(t)) : 'Pick a song'}</span></span>`
-    + `<span class="dwi-grip" title="Drag to move the card" aria-hidden="true">${ico('grip', 16)}</span>`
-    + `<button class="ico dwi-b dwi-dots" data-act="dw-menu" aria-haspopup="menu" aria-label="More" title="More">${ico('dots', 18)}</button>`
-    + `<button class="ico dwi-b dwi-pin ${pin ? 'lit' : ''}" data-act="dw-pin" aria-pressed="${pin}" aria-label="${pin ? 'Unpin the card' : 'Pin the card here'}" title="${pin ? 'Pinned here: stays open on every page. Click to unpin' : 'Pin it here and keep it open'}">${ico('pin', 17)}</button>`
-    + `<button class="ico dwi-b" data-act="dw-exp" aria-expanded="true" aria-label="Minimize the player" title="Minimize (Esc)">${ico('chevD', 17)}</button></div>`
+    + dwTop(X, true)
     + `<div class="dwi-sk"><span class="dwi-bar" data-seek role="slider" aria-label="Position in the song"><i class="js-fill"></i></span><span class="dwi-ts mono"><span class="js-cur">0:00</span><span class="js-rem">-0:00</span></span></div>`
-    + `<div class="dwi-cv"><div class="dwi-ctl"><button class="ico dwi-b dwi-big-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 22)}</button><button class="pbtn dwi-pp dwi-big-pp" data-act="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${ico(S.playing ? 'pause' : 'play', 22)}</button><button class="ico dwi-b dwi-big-b" data-act="next" aria-label="Next" title="Next">${ico('next', 22)}</button></div>`
+    + `<div class="dwi-cv"><div class="dwi-ctl"><button class="ico dwi-b dwi-big-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 22)}</button>${dwPP('dwi-big-pp', 22)}<button class="ico dwi-b dwi-big-b" data-act="next" aria-label="Next" title="Next">${ico('next', 22)}</button></div>`
     + `<div class="dwi-vol"><span aria-hidden="true">${ico('mute', 14)}</span><input type="range" min="0" max="1" step="0.01" value="${S.vol}" data-vol aria-label="Volume"><span aria-hidden="true">${ico('vol', 14)}</span></div></div>`
     + `<div class="dwi-row"><button class="ico dwi-b ${S.shuf ? 'lit' : ''}" data-act="pb-shuf" aria-label="Shuffle" title="${S.shuf ? 'Shuffle on' : 'Shuffle off'}" aria-pressed="${!!S.shuf}">${ico('shuffle', 16)}</button>`
     + `<button class="ico dwi-b rep ${S.rep ? 'lit' : ''}" data-act="rep" aria-label="${rep}" title="${rep}" aria-pressed="${!!S.rep}">${ico('repeat', 16)}${S.rep === 'one' ? '<i class="rep1">1</i>' : ''}</button>`
     + `<button class="ico dwi-b" data-act="pb-queue" aria-haspopup="menu" aria-label="Queue" title="Up next">${ico('list', 16)}</button>`
-    + `<button class="ico dwi-b ${S.eq && S.eq.on ? 'lit' : ''}" data-act="eq" aria-label="Equalizer" title="Equalizer">${ico('eq', 16)}</button>`
+    + dwGoB(X.proj, 16) /* in the equalizer's place: the equalizer is in the player bar and this card's ⋯ menu */
     + `<button class="ico dwi-b" data-act="dw-viz" ${vc && !isFolder(vc) ? `data-id="${vc.id}"` : 'disabled'} aria-label="CD visualizer" title="CD visualizer">${ico('disc', 16)}</button>`
-    + `<button class="dwi-dev ${X.R ? 'lit' : ''}" data-act="hub-devs" aria-label="Devices" title="Play on another device">${ico('devices', 15)}<span>${X.R ? 'Playing on another device' : 'Devices'}</span></button></div></div></div>`;
+    + `<span class="dwi-sp">${dwListB(16)}${dwDeckB(16)}<button class="dwi-dev ico-only ${X.R ? 'lit' : ''}" data-act="hub-devs" aria-label="Devices" title="${X.R ? 'Playing on another device' : 'Play on another device'}">${ico('devices', 15)}</button></span></div></div></div>`;
 }
+/* the tracklist: what is queued, in the live queue's order (the project's songs when the queue is empty), the playing one marked */
+function dwListIds(proj) { let q = (S.queue || []).filter(trk); if (!q.length && proj) q = playTracks(proj).map(t => t.id).filter(trk); if (!q.length && S.cur && trk(S.cur)) q = [S.cur]; return q.slice(0, 400); }
+function dwListHTML(proj) {
+  const ids = dwListIds(proj);
+  return `<div class="dwi-lh"><b>${esc(proj ? proj.name : 'Playing now')}</b><span>${ids.length} song${ids.length === 1 ? '' : 's'}</span></div>` + ids.map((id, i) => { const t = trk(id), cur = id === S.cur;
+    return `<button class="dwi-tr ${cur ? 'cur' : ''}" data-act="dw-song" data-id="${esc(id)}" ${cur ? 'aria-current="true"' : ''} title="${cur ? (S.playing ? 'Pause' : 'Play') : 'Play'} ${esc(dispTitle(t))}"><span class="n">${cur ? ico(S.playing ? 'pause' : 'play', 13) : i + 1}</span><span class="tt"><b>${esc(dispTitle(t))}</b><i>${esc(dispArtist(t))}</i></span><span class="d mono">${fmt(verDur(t))}</span></button>`; }).join('');
+}
+/* the CD deck: your projects and albums as small discs with their art */
+function dwDeckCols(proj) { const all = S.cols.filter(c => !isFolder(c) && !c.remote && playTracks(c).length).slice(0, 120); return proj && all.includes(proj) ? [proj, ...all.filter(c => c !== proj)] : all; }
+function dwDeckHTML(proj) {
+  const cs = dwDeckCols(proj);
+  return `<div class="dwi-dh"><b>CD deck</b><span>Pick a project or album to play</span></div><div class="dwi-dr">` + (cs.length ? cs.map(c => { const u = artOf(c), h = [...c.name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7), cur = proj && c.id === proj.id;
+    return `<button class="dwi-dc ${cur ? 'cur' : ''} ${cur && S.playing ? 'playing' : ''}" data-act="dw-disc" data-id="${c.id}" aria-label="Play ${esc(c.name)}" title="Play ${esc(c.name)}"><span class="dsk" style="${u ? `background-image:url(${u});background-size:cover;background-position:center` : `background-image:linear-gradient(135deg,hsl(${h} 45% 46%),hsl(${(h + 50) % 360} 45% 26%))`}"></span><span class="nm">${esc(c.name)}</span></button>`; }).join('') : '<span class="dwi-none">No projects with songs yet</span>') + `</div>`;
+}
+function dwLayers(el) { /* paint the tracklist and the deck, then set their open state (the wrappers stay put, so the CSS animates them) */
+  const open = el.classList.contains('open'), pj = dwProj();
+  if (open && DW.list) { const L = el.querySelector('.dwi-list'), h = dwListHTML(pj), was = el.classList.contains('lst'), first = !was || DW.lcur !== S.cur;
+    if (DW.lh !== h) { const top = L.scrollTop; DW.lh = h; L.innerHTML = h; L.scrollTop = top; }
+    if (first) { DW.lcur = S.cur; const r = L.querySelector('.dwi-tr.cur'); if (r) { const to = Math.max(0, r.offsetTop - L.offsetTop - L.clientHeight / 2 + r.offsetHeight / 2); if (motionOff() || !was) L.scrollTop = to; else L.scrollTo({ top: to, behavior: 'smooth' }); } } }
+  if (open && DW.deck) { const D = el.querySelector('.dwi-deck'), h = dwDeckHTML(pj); if (DW.dh !== h) { const sl = (D.querySelector('.dwi-dr') || {}).scrollLeft || 0; DW.dh = h; D.innerHTML = h; D.querySelector('.dwi-dr').scrollLeft = sl; } }
+  el.classList.toggle('lst', open && !!DW.list); el.classList.toggle('dck', open && !!DW.deck);
+  el.querySelector('.dwi-lw').setAttribute('aria-hidden', String(!(open && DW.list))); el.querySelector('.dwi-dkw').setAttribute('aria-hidden', String(!(open && DW.deck)));
+  for (const [a, on] of [['dw-list', DW.list], ['dw-deck', DW.deck]]) $$(`#dwisl [data-act="${a}"]`).forEach(b => { b.classList.toggle('lit', !!on); b.setAttribute('aria-expanded', String(!!on)); });
+}
+function dwToggleLayer(k) { DW[k] = !DW[k]; const el = $('#dwisl'); if (el && el.classList.contains('open')) dwLayers(el); }
 function dwIslPaint() {
   let el = $('#dwisl'); const on = dwIslOn() && !UI.vw;
-  if (!on) { if (el) el.remove(); DW.exp = false; DW.key = ''; return; }
-  const X = dwIslCtx(), key = [DW.exp, dwPinned(), X.t && X.t.id, !!S.playing, S.rep, !!S.shuf, S.vol > 0, X.u, !!X.R, !!(S.eq && S.eq.on), X.t && dispTitle(X.t)].join('|');
+  if (!on) { if (el) { if (DW.ro) DW.ro.disconnect(); el.remove(); } DW.exp = false; DW.list = DW.deck = false; DW.key = DW.lh = DW.dh = ''; return; }
+  const X = dwIslCtx(); X.proj = dwProj(); const mode = dwMode();
+  const key = [DW.exp, mode, dwPinned(), X.t && X.t.id, !!S.playing, S.rep, !!S.shuf, S.vol > 0, X.u, !!X.R, !!(S.eq && S.eq.on), X.t && dispTitle(X.t), X.proj && X.proj.id + X.proj.name].join('|');
   if (!el && !DW.pinInit) { DW.pinInit = 1; if (dwPinned()) DW.exp = true; }
-  if (!el) { el = document.createElement('div'); el.id = 'dwisl'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Player island'); document.body.appendChild(el); DW.key = ''; }
-  el.classList.toggle('open', DW.exp);
-  if (DW.key !== key) { DW.key = key; el.innerHTML = DW.exp ? dwIslX(X) : dwIslS(X); tick.still = false; tick(); }
-  dwIslPlace();
+  if (!el) { el = document.createElement('div'); el.id = 'dwisl'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Player island');
+    el.innerHTML = '<div class="dwi-top"></div><div class="dwi-w dwi-lw" aria-hidden="true"><div class="dwi-in"><div class="dwi-list"></div></div></div><div class="dwi-w dwi-dkw" aria-hidden="true"><div class="dwi-in"><div class="dwi-deck"></div></div></div>';
+    document.body.appendChild(el); DW.key = DW.lh = DW.dh = '';
+    if (window.ResizeObserver) { DW.ro = new ResizeObserver(() => { if (!(dwPress && dwPress.on)) dwIslPlace(); }); DW.ro.observe(el); } } /* the card grows and shrinks with the tracklist and the deck, and stays inside the window while it does */
+  el.classList.toggle('open', DW.exp); el.classList.toggle('simple', DW.exp && mode === 'simple');
+  if (DW.key !== key) { DW.key = key; el.querySelector('.dwi-top').innerHTML = DW.exp ? (mode === 'simple' ? dwIslC(X) : dwIslX(X)) : dwIslS(X); tick.still = false; tick(); }
+  dwLayers(el); dwIslPlace();
+}
+function dwSetMode(m) { /* Simple <-> Advanced: the card's width and height glide to the new look */
+  m = m === 'simple' ? 'simple' : 'advanced'; if (dwMode() === m) return; S.prefs.npMode = m; save();
+  const el = $('#dwisl'); if (!el || !el.classList.contains('open') || motionOff()) { DW.key = ''; dwIslPaint(); return; }
+  const w0 = el.offsetWidth, h0 = el.offsetHeight; DW.key = ''; el.classList.add('swap'); dwIslPaint(); const w1 = el.offsetWidth, h1 = el.offsetHeight;
+  el.style.width = w0 + 'px'; el.style.height = h0 + 'px'; void el.offsetWidth; el.classList.add('morph'); el.style.width = w1 + 'px'; el.style.height = h1 + 'px';
+  clearTimeout(DW.mt); DW.mt = setTimeout(() => { el.classList.remove('morph', 'swap'); el.style.width = ''; el.style.height = ''; dwIslPlace(); }, 700);
 }
 /* The card's spot: S.prefs.dwCard = { hx: 'l'|'r', dx, hy: 't'|'b', dy, pin } (distance from the nearest side and top/bottom, so a card docked to an edge stays on it when the window changes). The small island is never moved: it is always at the top right. */
 const DWC_SNAP = 16, DWC_GAP = 8, DWC_DEF = { hx: 'r', dx: 64, hy: 't', dy: 12 };
@@ -9636,11 +9728,16 @@ function dwCardSave() { /* from where the card is now: snap to the window's edge
   const hx = x + r.width / 2 < W / 2 ? 'l' : 'r', hy = y + r.height / 2 < H / 2 ? 't' : 'b';
   S.prefs.dwCard = { ...dwCard(), hx, dx: Math.round(hx === 'l' ? x : W - r.width - x), hy, dy: Math.round(hy === 't' ? y : H - r.height - y) }; save(); dwIslPlace();
 }
-function dwExp(on) { DW.exp = !!on; if (!on && dwPinned()) { S.prefs.dwCard = { ...dwCard(), pin: false }; save(); } /* minimizing lets go of the pin; the spot is remembered */ DW.key = ''; dwIslPaint(); const b = $('#dwisl [data-act="dw-exp"]'); if (b) b.focus({ preventScroll: true }); }
+function dwExp(on) { DW.exp = !!on; if (!on) DW.list = DW.deck = false; if (!on && dwPinned()) { S.prefs.dwCard = { ...dwCard(), pin: false }; save(); } /* minimizing lets go of the pin; the spot is remembered */ DW.key = ''; dwIslPaint(); const b = $('#dwisl [data-act="dw-exp"]'); if (b) b.focus({ preventScroll: true }); }
 function dwMenu(el) {
-  const r = el.getBoundingClientRect(), c = (typeof playingCol === 'function' && playingCol()) || (UI.playColId && col(UI.playColId));
-  ctxMenu(r.right - 250, r.bottom + 6, [{ head: 'Player' }, ...(c ? [{ label: 'Go to ' + c.name, act: 'dw-show', id: c.id, icon: 'disc' }] : []), { label: DW.open ? 'Close the Content Drawer' : 'Open the Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' },
-    ...(S.prefs.island && !(DW.open && dwPlace() === 'bottom') ? [{ sep: 1 }, { label: 'Back to the player bar', act: 'dw-island', icon: 'x' }] : [])]);
+  const r = el.getBoundingClientRect(), c = dwProj(), m = dwMode();
+  ctxMenu(r.right - 250, r.bottom + 6, [{ head: 'Player' }, ...(c ? [{ label: 'Go to ' + c.name, act: 'dw-show', id: c.id, icon: 'npgo' }] : []),
+    { label: DW.list ? 'Hide the tracklist' : 'Show the tracklist', act: 'dw-list', icon: 'npexp' }, { label: DW.deck ? 'Close the CD deck' : 'Open the CD deck', act: 'dw-deck', icon: 'npdeck' },
+    { label: 'Equalizer', act: 'dw-eq', icon: 'eq' }, { sep: 1 },
+    { head: 'Card' }, { label: 'Simple', act: 'dw-mode', k: 'simple', icon: m === 'simple' ? 'check' : null }, { label: 'Advanced', act: 'dw-mode', k: 'advanced', icon: m === 'advanced' ? 'check' : null },
+    { label: 'Pop out', icon: 'popout', disabled: true, tip: 'Needs the next installer' }, { sep: 1 },
+    { label: DW.open ? 'Close the Content Drawer' : 'Open the Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' },
+    ...(S.prefs.island && !(DW.open && dwPlace() === 'bottom') ? [{ label: 'Back to the player bar', act: 'dw-island', icon: 'x' }] : [])]);
 }
 function dwAct(a, el) {
   switch (a) {
@@ -9650,6 +9747,13 @@ function dwAct(a, el) {
     case 'dw-exp': dwExp(!DW.exp); break;
     case 'dw-pin': { const c = dwCard(); S.prefs.dwCard = { ...c, pin: !c.pin }; save(); DW.key = ''; dwIslPaint(); toast(S.prefs.dwCard.pin ? 'Card pinned here' : 'Card unpinned'); break; }
     case 'dw-menu': dwMenu(el); break;
+    case 'dw-mode': closeCtx(); dwSetMode(el.dataset.k); if (UI.view === 'settings' || S.view === 'settings') refresh(); break;
+    case 'dw-list': closeCtx(); dwToggleLayer('list'); break;
+    case 'dw-deck': closeCtx(); dwToggleLayer('deck'); break;
+    case 'dw-goto': { const c = el.dataset.id && col(el.dataset.id); if (c) act('col', { dataset: { id: c.id } }); break; }
+    case 'dw-eq': closeCtx(); UI.eqOpen = true; $('#eqpop').classList.add('open'); renderEq(); break; /* the equalizer, from the card's ⋯ menu (the card replaced its own equalizer key with go-to-project) */
+    case 'dw-song': { const id = el.dataset.id; if (!trk(id)) break; if (id === S.cur) { if (!hubCtl('toggle')) toggle(); } else playTrack(id); break; }
+    case 'dw-disc': { const c = col(el.dataset.id); if (!c) break; if (UI.playColId === c.id && S.cur && playTracks(c).some(t => t.id === S.cur)) { if (!S.playing && !hubCtl('toggle')) toggle(); } else act('play-col', { dataset: { id: c.id } }); break; }
     case 'dw-qd': qdToggle(); break;
     case 'dw-qd-full': qdFull(); break;
     case 'dw-viz': { const c = el.dataset.id && col(el.dataset.id); if (c) { dwExp(false); act('cd-vis', { dataset: { id: c.id } }); } break; }
@@ -9660,7 +9764,7 @@ let dwPress = null;
 document.addEventListener('pointerdown', e => {
   const isl = e.target.closest && e.target.closest('#dwisl');
   if (DW.exp && !isl && !dwPinned() && !e.target.closest('#ctx, #ctxsub')) dwExp(false); /* a click outside folds the card back, unless it is pinned */
-  if (!isl || !isl.classList.contains('open') || e.button !== 0 || e.target.closest('input, [data-seek], button')) return; /* only the open card moves: by its edge, its cover or its grip */
+  if (!isl || !isl.classList.contains('open') || e.button !== 0 || e.target.closest('input, [data-seek], button, .dwi-list, .dwi-dr')) return; /* only the open card moves: by its edge, its cover or its grip */
   const r = isl.getBoundingClientRect(); dwPress = { x: e.clientX, y: e.clientY, x0: r.left, y0: r.top, w: r.width, h: r.height, on: false };
 }, true);
 document.addEventListener('pointermove', e => {
@@ -16809,6 +16913,7 @@ function renderSettings(m) {
     </section>
     <section class="set-card box"><h2>General</h2>
       ${setRow('Autoplay next song', '', sw('autoNext', P.autoNext, 'Autoplay next song'))}
+      ${setRow('Now Playing card', 'Simple is a small card: cover, song, progress, previous, play and next, and keys for the tracklist and the project. Advanced has volume, shuffle, repeat, the queue and more. Switch it any time from the card\'s ··· menu. The equalizer is in the player bar and the card\'s ··· menu.', seg('setnpmode', [['simple', 'Simple'], ['advanced', 'Advanced']], dwMode(), 'pref-npmode'))}
       ${setRow('Transfer status', 'The box at the bottom right that shows downloads, uploads and saves while they run.', sw('upShow', S.prefs.upHide === false, 'Transfer status'))}
       ${/* bh-onboard */ setRow('Setup walkthrough', 'The short setup new users see the first time. Start it again at any time: it changes only what you choose in it and removes nothing.', `<button class="btn sm" data-act="ob-again">${ico('repeat', 13)} Start again</button>`)}
       ${setRow('Playback sync', 'Off by default: each device plays its own music independently. Turn it on to share playback with your phone and browsers: each shows what the other plays and can control it. Songs that are only on this computer stay available to your phone either way.', sw('hubSync', P.hubSync === true, 'Playback sync'))}
@@ -18213,6 +18318,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'look-bg': { const mid = UI.modal && UI.modal.id; lookSet(mid, L => { L.bg = { ...(L.bg || {}), kind: k }; }); save(); openModal('look', mid); if (k === 'image' && !lookBg(mid).img) act('look-img', { dataset: {} }); break; }
     case 'look-img': { const mid = id || (UI.modal && UI.modal.id), i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async () => { const f = i.files[0]; if (!f) return; const key = 'bg:' + (mid || 'app'); try { await DB.put(key, f); } catch (e) { return toast("Couldn't save that image"); } if (srcs[key]) URL.revokeObjectURL(srcs[key]); srcs[key] = URL.createObjectURL(f); lookSet(mid, L => { L.bg = { ...(L.bg || {}), kind: 'image', img: key }; }); save(); if (UI.modal && UI.modal.kind === 'look') openModal('look', mid); }; i.click(); break; }
     case 'pref-playcol': S.prefs.playColor = k; save(); refresh(); break;
+    case 'pref-npmode': dwSetMode(k); refresh(); break;
     case 'side-secmenu': { const r = el.getBoundingClientRect(); sideSecMenu(k, r.left, r.bottom + 4); break; }
     case 'side-secview': { const x = sideSec(); x.view[k] = (x.view[k] || (k === 'albums' ? 'grid' : 'list')) === 'grid' ? 'list' : 'grid'; save(); renderSide(); break; }
     case 'side-secmove': { const x = sideSec(); x.order = x.order.slice().reverse(); save(); renderSide(); break; }
@@ -19676,7 +19782,7 @@ function ctxItemHTML(it, i) {
   const icon = it.svg ? `<i class="daw-i" style="--s:14px">${it.svg}</i>` : it.icon ? ico(it.icon, 14) : '<span class="ctx-ic"></span>', kbd = it.kbd ? `<kbd>${esc(it.kbd)}</kbd>` : '';
   if (it.cover != null) return `<button role="menuitem" class="ctx-i ctx-tile" data-act="${it.act}" data-id="${esc(it.id)}" title="${esc(it.label)}${it.has ? '' : ' · start a CD'}"><span class="ctx-cov" style="${it.cover}"${it.covAt || ''}>${it.has ? '' : `<i>${ico('plus', 12)}</i>`}</span><span class="ctx-tn">${esc(it.label)}</span></button>`;
   if (it.sub) return `<button role="menuitem" aria-haspopup="menu" class="ctx-i has-sub" data-sub="${i}" ${it.sub.length ? '' : 'disabled'}>${icon}<span>${esc(it.label)}</span>${kbd}${ico('chevR', 12)}</button>`;
-  return `<button role="menuitem" class="ctx-i ${it.danger ? 'danger' : ''}" data-act="${it.act}" ${it.k != null ? `data-k="${esc(it.k)}"` : ''} ${it.id ? `data-id="${esc(it.id)}"` : ''} ${it.confirm ? `data-confirm="${esc(it.confirm)}"` : ''} ${it.disabled ? 'disabled' : ''}>${icon}<span>${esc(it.label)}</span>${kbd}</button>`;
+  return `<button role="menuitem" class="ctx-i ${it.danger ? 'danger' : ''}" data-act="${it.act}" ${it.k != null ? `data-k="${esc(it.k)}"` : ''} ${it.id ? `data-id="${esc(it.id)}"` : ''} ${it.confirm ? `data-confirm="${esc(it.confirm)}"` : ''} ${it.disabled ? 'disabled' : ''} ${it.tip ? `title="${esc(it.tip)}"` : ''}>${icon}<span>${esc(it.label)}</span>${kbd}</button>`;
 }
 function ctxOpenSub(btn, focus) {
   const it = (UI.ctxItems || [])[+btn.dataset.sub]; if (!it || !it.sub) return; let s = $('#ctxsub');

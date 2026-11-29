@@ -286,3 +286,11 @@ The row of pills under a project's tracklist (today: "Undesignated · 0" and "In
   (`D.keep`; the project folder keeps everything under it) keeps it downloaded; everything else shows the cloud mark, can be cleared from this computer (⋯ › Clear local cache) and downloads when opened
   (`drwPull`). Another computer fetches only kept folders' files by itself. Pictures a design uses are never cleared. Free plan: unchanged. Single files: Export… (no per-file keep).
 - Test: desktop/test/drawer-sendto.e2e.js. No worker change: light copies and the keep switch travel in the library list's drawer data (`lk`, `keep`).
+
+## Now Playing card as a widget and as its own window: what the shell needs (2026-11-29, next full installer)
+The Now Playing card (Simple / Advanced, tracklist, CD deck) is built inside the app. Two more places for it need `main.js` and `preload.js`, so they ship only with a full installer build (not a Hotfix):
+- **Desktop widget:** a frameless, always-on-top, transparent `BrowserWindow` (no taskbar entry, `skipTaskbar`, `alwaysOnTop: 'floating'`), sized to the card (Simple 380 px wide, Advanced 520 px; height follows the tracklist and CD deck), draggable by its cover and grip, its spot remembered per display.
+- **Own window:** a normal resizable window with the card filling it (the same page in a `?card=1` mode that renders only `#dwisl`, always open).
+- **Both mirror playback over IPC.** The main window stays the one player. `preload.js` adds `tpDesktop.card` with `open(kind)` (`'widget'` or `'window'`), `close()`, `state(cb)` (receives `{ cur, playing, pos, dur, vol, rep, shuf, queue, proj, mode }`) and `send(cmd)` (`toggle`, `prev`, `next`, `seek`, `play-song`, `play-col`, `goto-col`, `mode`). `main.js` relays between the player window and the card windows (`card:state` out, `card:cmd` in) and closes them with the app.
+- **In the app:** the card's ⋯ menu already has Pop out, disabled with the tooltip "Needs the next installer". When `tpDesktop.card` exists, enable it, hide the island card while a window is open, and offer Widget / Window there.
+- Light and dark follow the app's theme (sent with the state); reduced motion is respected in both.

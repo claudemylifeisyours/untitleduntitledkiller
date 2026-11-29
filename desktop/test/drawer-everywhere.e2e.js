@@ -128,7 +128,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     await ev(() => { UI.socBadge = 0; mfSync(); });
  ok(card && card.b < IH && card.r <= IW && card.y >= 0, 'the card fits the window', card);
     ok(await ev(() => !!document.querySelector('#dwisl .dwi-tt b') && !!document.querySelector('#dwisl .dwi-dots') && !!document.querySelector('#dwisl .dwi-bar .js-fill') && !!document.querySelector('#dwisl .js-cur') && !!document.querySelector('#dwisl .js-rem') && !!document.querySelector('#dwisl input[data-vol]') && !!document.querySelector('#dwisl [data-act="hub-devs"]')), 'title, artist, ⋯ menu, progress with elapsed and remaining, big controls, volume and Devices');
-    ok(await ev(() => ['pb-shuf', 'rep', 'pb-queue', 'eq', 'dw-viz'].every(a => !!document.querySelector(`#dwisl [data-act="${a}"]`))), 'shuffle, repeat, queue, equalizer and CD visualizer are in a small row');
+    ok(await ev(() => ['pb-shuf', 'rep', 'pb-queue', 'dw-goto', 'dw-viz'].every(a => !!document.querySelector(`#dwisl [data-act="${a}"]`))), 'shuffle, repeat, queue, go-to-project (the equalizer moved to the ⋯ menu) and CD visualizer are in a small row');
     await shot('island-expanded-dark');
     await w.locator('#dwisl [data-act="pb-shuf"]').click(); await sleep(300); ok(await ev(() => !!S.shuf), 'shuffle works from the card'); await w.locator('#dwisl [data-act="pb-shuf"]').click(); await sleep(300);
     await w.locator('#dwisl [data-act="rep"]').click(); await sleep(300); ok(await ev(() => !!S.rep), 'repeat works from the card'); await ev(() => { S.rep = false; renderBar(); });
