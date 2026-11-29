@@ -12,6 +12,10 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.147 · 2026-11-29
+
+- Check for updates no longer shows a floating note: the update key spins while it checks, and the answer comes in one window.
+
 ## 2.0.146 · 2026-11-29
 
 - Ctrl+Z with nothing to undo (or redo), and pinning a project, no longer show a note over the page.
