@@ -5405,6 +5405,7 @@ const trackBytes = t => (t.size || 0) + (t.versions || []).reduce((a, v) => a + 
 const projBytes = c => colTracks(c).reduce((a, t) => a + trackBytes(t), 0);
 function sideProjects() {
   const P = S.side; let a = S.cols.filter(c => !isFolder(c) && !isMine(c) && !c.archived);
+  if (P.pinOnly) a = a.filter(c => c.pinned);
   if (P.type !== 'all') a = a.filter(c => c.type === P.type);
   if (P.rel === 'released') a = a.filter(c => c.released); else if (P.rel === 'upcoming') a = a.filter(c => !c.released && c.targetDate); else if (P.rel === 'nodate') a = a.filter(c => !c.targetDate);
   const by = { name: (x, y) => x.name.localeCompare(y.name), artist: (x, y) => (projArtist(x) || '~').localeCompare(projArtist(y) || '~') || x.name.localeCompare(y.name), release: (x, y) => (x.targetDate || '9999').localeCompare(y.targetDate || '9999'), added: (x, y) => (y.created || 0) - (x.created || 0), songs: (x, y) => y.tracks.length - x.tracks.length, size: (x, y) => projBytes(y) - projBytes(x) };
@@ -5412,7 +5413,7 @@ function sideProjects() {
 }
 function sideMenu(x, y) {
   const P = S.side, ck = (on, label, act, k) => ({ label, act, k, icon: on ? 'check' : null });
-  ctxMenu(x, y, [{ head: 'Sort projects' }, ...[['custom', 'Custom'], ['artist', 'Artist'], ['name', 'Name'], ['release', 'Release date'], ['added', 'Recently added'], ['songs', 'Most songs'], ['size', 'File size']].map(([k, l]) => ck(P.sort === k, l, 'side-sort', k)),
+  ctxMenu(x, y, [{ head: 'Show' }, ck(!P.pinOnly, 'All projects', 'side-pinonly', ''), ck(!!P.pinOnly, 'Pinned projects only', 'side-pinonly', '1'), { sep: 1 }, { head: 'Sort projects' }, ...[['custom', 'Custom'], ['artist', 'Artist'], ['name', 'Name'], ['release', 'Release date'], ['added', 'Recently added'], ['songs', 'Most songs'], ['size', 'File size']].map(([k, l]) => ck(P.sort === k, l, 'side-sort', k)),
     { sep: 1 }, { head: 'Type' }, ...[['all', 'All types'], ...Object.entries(KINDS).filter(([k]) => k !== 'folder')].map(([k, l]) => ck(P.type === k, l, 'side-type', k)),
     { sep: 1 }, { head: 'Release' }, ...[['all', 'Any release'], ['released', 'Released'], ['upcoming', 'Upcoming'], ['nodate', 'No date']].map(([k, l]) => ck(P.rel === k, l, 'side-rel', k))]);
 }
@@ -5851,10 +5852,10 @@ function sideSections() {
     const view = sec.view[k] || (k === 'albums' ? 'grid' : 'list'), vbtn = `<button class="ico" data-act="side-secview" data-k="${k}" aria-label="Show ${SEC_NAME[k]} as ${view === 'grid' ? 'a list' : 'a grid'}" title="Show as ${view === 'grid' ? 'a list' : 'a grid'}">${ico(view === 'grid' ? 'list' : 'grid', 15)}</button>`;
     let head, inner;
     if (k === 'projects') {
-      const ps = [...(S.side.sort === 'artist' ? [] : sideFolders()), ...sideProjects()], lim = alone ? 60 : view === 'grid' ? sideFit(ps.length, sideAlbumCount())[0] : 6, one = ps.length > 1 && new Set(ps.slice(0, lim).filter(c => !isFolder(c)).map(projArtist)).size < 2; let last = null;
-      head = `<div class="shead"><button class="shead-l" data-act="side-projects" draggable="true" data-secdrag="projects" title="All projects · drag to move, right-click for options">Projects</button>${vbtn}<button class="ico ${S.side.sort !== 'custom' || S.side.type !== 'all' || S.side.rel !== 'all' ? 'on' : ''}" data-act="side-menu" aria-label="Sort and filter projects" title="Sort and filter">${ico('eq', 15)}</button><button class="ico" data-act="newcol" aria-label="New project" title="New project">${ico('plus', 16)}</button></div>`;
+      const ps = [...(S.side.sort === 'artist' ? [] : sideFolders().filter(f => !S.side.pinOnly || f.pinned)), ...sideProjects()], lim = alone ? 60 : view === 'grid' ? sideFit(ps.length, sideAlbumCount())[0] : 6, one = ps.length > 1 && new Set(ps.slice(0, lim).filter(c => !isFolder(c)).map(projArtist)).size < 2; let last = null;
+      head = `<div class="shead"><button class="shead-l" data-act="side-projects" draggable="true" data-secdrag="projects" title="All projects · drag to move, right-click for options">Projects</button>${vbtn}<button class="ico ${S.side.sort !== 'custom' || S.side.type !== 'all' || S.side.rel !== 'all' || S.side.pinOnly ? 'on' : ''}" data-act="side-menu" aria-label="Sort and filter projects" title="Sort and filter">${ico('eq', 15)}</button><button class="ico" data-act="newcol" aria-label="New project" title="New project">${ico('plus', 16)}</button></div>`;
       inner = ps.length ? body(k, ps, view, lim, ps.length > lim ? `<button class="colmore" data-act="side-projects">See all ${ps.length}</button>` : '', c => { const a = projArtist(c), grp = S.side.sort === 'artist' && a !== last ? `<p class="sgrp">${esc(a || 'No artist')}</p>` : ''; last = a; return grp + row(c, [KINDS[c.type], S.side.sort === 'artist' || one ? '' : a].filter(Boolean).join(' · '), true); })
-        : `<p class="faint pad small">${S.cols.some(c => !isFolder(c) && !isMine(c)) ? 'No matching projects.' : 'No projects.'}</p>`;
+        : `<p class="faint pad small">${S.side.pinOnly ? 'No pinned projects. Right-click a project › Pin to show it here.' : S.cols.some(c => !isFolder(c) && !isMine(c)) ? 'No matching projects.' : 'No projects.'}</p>`;
     } else {
       const lp = c => Math.max(0, ...colTracks(c).map(t => t.lastPlayed || 0)), da = S.cols.filter(c => isMine(c) && !isFolder(c) && !c.archived).sort((a, b) => lp(b) - lp(a)), lim = alone ? 60 : view === 'grid' ? sideFit(sideProjects().length, da.length)[1] : 6;
       head = `<div class="shead"><button class="shead-l" data-act="side-mine" draggable="true" data-secdrag="albums" title="All albums · drag to move, right-click for options">Albums</button>${vbtn}</div>`;
@@ -19293,6 +19294,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'side-menu': { const r = el.getBoundingClientRect(); sideMenu(r.left, r.bottom + 4); break; }
     case 'side-sort': S.side.sort = k; save(); renderSide(); applySlides(); break;
     case 'side-type': S.side.type = k; save(); renderSide(); applySlides(); break;
+    case 'side-pinonly': S.side.pinOnly = k === '1'; save(); renderSide(); applySlides(); break; /* owner: the sidebar can show only pinned projects */
     case 'side-rel': S.side.rel = k; save(); renderSide(); applySlides(); break;
     case 'ctx-myver': if (S.ledger && col(id) && !Ledger.canExport(col(id))) { toast(lockMsg(col(id))); break; } myVersion(id); break;
     case 'ctx-unfold': outOfFolder(id); break;
