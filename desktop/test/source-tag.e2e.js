@@ -135,7 +135,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   await shot(A, 'srctag-msg-origin', false);
 
   /* ---------- 4. the tag stays: duplicate, add to a project, move, the cloud list ---------- */
-  const keep = await ev(A, async id => { const t = trk(id), proj = S.cols.filter(c => !isFolder(c) && !isMine(c) && !c.archived && !c.example); const [p1, p2] = proj; if (!p1 || !p2) return { err: 'no projects', n: proj.length };
+  const keep = await ev(A, async id => { const t = trk(id), proj = S.cols.filter(c => !isFolder(c) && !isMine(c) && !c.archived && !c.example); while (proj.length < 2) { const x = newProject('Extra ' + proj.length); S.cols.push(x); proj.push(x); } /* the shared fixture has one project: this needs two */ const [p1, p2] = proj; if (!p1 || !p2) return { err: 'no projects', n: proj.length };
     await dupTracks([id]); const copy = S.tracks[S.tracks.length - 1];
     S.view = 'library'; sendTracks([id], p1.id, false); S.view = 'collection'; S.colId = p1.id; sendTracks([id], p2.id, true); S.colId = p2.id; refresh(); await new Promise(r => setTimeout(r, 400));
     const doc = libDoc(), up = doc.tracks.find(x => x.id === id);

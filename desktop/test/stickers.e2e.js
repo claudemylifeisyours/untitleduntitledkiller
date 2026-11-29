@@ -21,7 +21,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const ev = (f, a) => w.evaluate(f, a), M = w.mouse, K = w.keyboard;
   const stk = () => ev(() => JSON.parse(JSON.stringify(stkOf(cdCol()))));
   try {
-    const id = await ev(() => { const c = cdList().find(x => S.cols.includes(x) && !x.example && !cdNoEdit(x) && cdOk(x) && x.cover && S.cd.designs && S.cd.designs[x.id] && !vinHas(x)); return c ? c.id : null; });
+    const id = await ev(() => { const c = cdList().find(x => S.cols.includes(x) && !x.example && !cdNoEdit(x) && cdOk(x) && x.cover && S.cd.designs && S.cd.designs[x.id]); return c ? c.id : null; });
     ok(!!id, 'there is an editable jewel-case CD', id); if (!id) throw new Error('no project');
     await ev(async id => { const t = ms => new Promise(r => setTimeout(r, ms)); S.prefs.theme = 'dark'; applyPrefs(); S.prefs.uiMode = 'advanced'; S.prefs.uiModeBy = {}; S.prefs.sxSeen = 1; S.cd.lock = false; S.cd.caseType = 'jewel'; S.cd.tray = 'clear';
       act('nav', { dataset: { view: 'cd' } }); await t(700); S.cd.home = false; cdOpenTab(id, false); await t(2200); S.cd.designs[id].stickers = []; psuOpen('stickers'); await t(600); }, id);
