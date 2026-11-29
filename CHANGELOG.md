@@ -29,6 +29,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Content Drawer: opening a file (Open in Creator, Play, a project file) takes you there and closes the drawer, unless the drawer is pinned.
 - Content Drawer can be added to the sidebar (right-click the sidebar, or Settings › Sidebar).
 - Renaming a project or folder on its page: Enter saves, Esc puts the old name back.
+- Player bar: hover the cover for a play/pause key. The Updates, downloads and uploads key (bottom left) shows the converter's progress while it works.
 
 ## 2.0.147 · 2026-11-29
 

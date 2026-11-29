@@ -32,13 +32,13 @@ footer { margin-top: 48px; color: var(--ink2); font-size: 15px; display: flex; f
 <h1>Your music, on CD and vinyl.</h1>
 <p class="lead">Play your library, open your albums as 3D CDs and vinyl, design them in the Creator, and get new music from the Music Store. Free for Windows and Mac.</p>
 <div class="main" id="main">
-  <a class="btn primary" id="dl" href="/download/windows">${ICON.win} Download for Windows</a>
+  <a class="btn primary" id="dl" href="/download/windows">${ICON.win} Download for Windows${win ? ' · ' + win : ''}</a>
   <span class="note" id="dlnote">${win}</span>
 </div>
 <div class="cards">
-  <section class="card" data-os="win"><h2>${ICON.win} Windows</h2><p>Windows 10 and 11, 64-bit. ${win}</p><a class="btn" href="/download/windows">Download</a></section>
-  <section class="card" data-os="mac-arm"><h2>${ICON.mac} Mac with Apple silicon</h2><p>M1, M2, M3 and newer. ${mac}</p><a class="btn" href="/download/mac-arm">Download</a></section>
-  <section class="card" data-os="mac-intel"><h2>${ICON.mac} Mac with Intel</h2><p>Intel Macs. ${mac}</p><a class="btn" href="/download/mac-intel">Download</a></section>
+  <section class="card" data-os="win"><h2>${ICON.win} Windows</h2><p>Windows 10 and 11, 64-bit. ${win}</p><a class="btn" href="/download/windows">Download${win ? ' ' + win : ''}</a></section>
+  <section class="card" data-os="mac-arm"><h2>${ICON.mac} Mac with Apple silicon</h2><p>M1, M2, M3 and newer. ${mac}</p><a class="btn" href="/download/mac-arm">Download${mac ? ' ' + mac : ''}</a></section>
+  <section class="card" data-os="mac-intel"><h2>${ICON.mac} Mac with Intel</h2><p>Intel Macs. ${mac}</p><a class="btn" href="/download/mac-intel">Download${mac ? ' ' + mac : ''}</a></section>
 </div>
 <details id="macopen"><summary>Opening it on a Mac the first time</summary><p class="note">This test build isn't notarized by Apple yet, so macOS asks once before opening it.</p><ol>
   <li>Open the downloaded file and drag Compass Music Player into Applications, then open it. macOS says it can't verify it: choose Done (not Move to Trash).</li>
@@ -56,7 +56,7 @@ footer { margin-top: 48px; color: var(--ink2); font-size: 15px; display: flex; f
   var ua = navigator.userAgent || '', phone = /iPhone|iPad|iPod|Android|Mobile/i.test(ua), mac = !phone && (/Macintosh|Mac OS X/i.test(ua) || /Mac/i.test(navigator.platform || '')), dl = document.getElementById('dl'), note = document.getElementById('dlnote'), pick = 'win';
   function done(arm) { pick = mac ? (arm === false ? 'mac-intel' : 'mac-arm') : 'win';
     var card = document.querySelector('.card[data-os="' + pick + '"]'); if (card) card.classList.add('on');
-    if (mac) { dl.href = '/download/' + pick; dl.innerHTML = ${JSON.stringify(ICON.mac)} + (pick === 'mac-arm' ? ' Download for Mac (Apple silicon)' : ' Download for Mac (Intel)'); note.textContent = ${JSON.stringify(mac)}; document.getElementById('macopen').open = true; } }
+    if (mac) { dl.href = '/download/' + pick; dl.innerHTML = ${JSON.stringify(ICON.mac)} + (pick === 'mac-arm' ? ' Download for Mac (Apple silicon)' : ' Download for Mac (Intel)') + (${JSON.stringify(mac)} ? ' · ' + ${JSON.stringify(mac)} : ''); note.textContent = ${JSON.stringify(mac)}; document.getElementById('macopen').open = true; } }
   if (phone) { dl.href = '/app'; dl.textContent = 'Open Compass Music Player on your phone'; note.textContent = 'The desktop app is for Windows and Mac: open this page on your computer to download it.'; return; }
   if (!mac) return done();
   try { if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) return navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (h) { done(h.architecture !== 'x86'); }, function () { done(); }); } catch (e) { }
@@ -73,7 +73,7 @@ const ICON = {
 const alphaLabel = v => { const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || '')); return m ? (m[1] === '2' && m[2] === '0' ? 'Alpha 0.2.' + m[3] : 'Alpha ' + m[0]) : String(v || ''); };
 /* versions for the page: Windows from the updater's latest.json, Mac from the newest mac-v* release (both cached 10 minutes) */
 export async function downloadInfo(repo, macRelease, env) {
-  const cache = caches.default, key = new Request('https://compass-cache.invalid/download-info-v3');
+  const cache = caches.default, key = new Request('https://compass-cache.invalid/download-info-v4');
   try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch (e) { }
   const out = {};
   try { const o = env && env.FILES && await env.FILES.get('dl/latest.json'); if (o) { const j = JSON.parse(await o.text()); out.win = j.version || j.installerVersion || ''; /* the installer updates itself to this on first open */ } } catch (e) { } /* Compass's own copy first */
