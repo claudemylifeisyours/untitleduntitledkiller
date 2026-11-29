@@ -202,3 +202,13 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 
 ## Songwriting (owner, 2026-11-29) — after group projects and open verses
 - See docs/plan-songwriting.md: a clean lyric editor with a beat underneath (Rhymers Block feel, none of its extras), lyrics and memos kept in the Content Drawer, assigned to songs (song folder + Track Menu), sent along with full song projects and open verses.
+
+## Communities (owner, 2026-11-29) — a Social tab after the current helper jobs
+- A **Communities** tab in Social, next to Home, Explore and Notifications (desktop, phone and web).
+- A community is a public or private space around an artist, a scene, a genre or a crew. It has:
+  - a name, a picture, a banner and rules;
+  - members, admins and moderators;
+  - its own post timeline. Song posts, CDs and covers work there as in Social.
+- **For you:** join, leave, request to join (private), invite people, pin posts, and a member list with roles. Moderators can remove posts and members.
+- **Finding communities:** your communities first, then suggested ones (artists you follow, your genres) and search.
+- **Admin panel:** list communities, members and reports, and take down a community or a post.
