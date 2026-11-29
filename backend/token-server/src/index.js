@@ -15,6 +15,7 @@
 // Signed in = a Firebase ID token in "Authorization: Bearer ...".
 
 import { adminPage } from './admin.js';
+import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
 import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
 import { mobilePage } from './mobile.js';
 import { cloudRoute } from './cloud.js';
@@ -48,7 +49,7 @@ const devHostOk = req => { let h = ''; try { h = new URL(req.url).hostname; } ca
 async function firebaseUser(req, env) {
   const h = req.headers.get('authorization') || '', t = h.startsWith('Bearer ') ? h.slice(7) : '';
   if (!t) return null;
-  if (env.DEV_AUTH === '1' && t.startsWith('dev:') && devHostOk(req)) { const [, uid, email = ''] = t.split(':'); return { uid, email }; } // local tests only; refused on a real domain even if DEV_AUTH leaks into production
+  if (env.DEV_AUTH === '1' && t.startsWith('dev:') && devHostOk(req)) { const [, uid, email = '', at = ''] = t.split(':'); return { uid, email, authTime: at ? +at : Math.floor(Date.now() / 1000) }; } // local tests only; refused on a real domain even if DEV_AUTH leaks into production
   const [hd, pl, sg] = t.split('.'); if (!sg) return null;
   let head, body; try { head = JSON.parse(new TextDecoder().decode(unb64u(hd))); body = JSON.parse(new TextDecoder().decode(unb64u(pl))); } catch (e) { return null; }
   const now = Date.now() / 1000, proj = env.FIREBASE_PROJECT;
@@ -60,7 +61,7 @@ async function firebaseUser(req, env) {
   const jwk = googleKeys.find(k => k.kid === head.kid); if (!jwk) return null;
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64u(sg), new TextEncoder().encode(hd + '.' + pl));
-  return ok ? { uid: body.sub, email: (body.email_verified && body.email) || '' } : null;
+  return ok ? { uid: body.sub, email: (body.email_verified && body.email) || '', authTime: +body.auth_time || 0 } : null; // authTime: when this person last signed in (seconds); the Partner publish check wants a recent one
 }
 const isAdmin = (u, env) => !!u && !!u.email && String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).includes(u.email.toLowerCase());
 
@@ -78,7 +79,8 @@ const HSTS = 'max-age=31536000; includeSubDomains';
 async function releaseSeen(req, env, id) {
   const rel = await env.DB.prepare('SELECT listed, cover FROM releases WHERE id = ?').bind(id).first(); if (!rel) return null; if (rel.listed) return rel;
   const u = await firebaseUser(req, env); if (!u) return null; if (isAdmin(u, env)) return rel;
-  return (await env.DB.prepare('SELECT 1 FROM tokens WHERE owner = ? AND release = ?').bind(u.uid, id).first()) ? rel : null;
+  if (await env.DB.prepare('SELECT 1 FROM tokens WHERE owner = ? AND release = ?').bind(u.uid, id).first()) return rel;
+  return (await ownsRelease(env, u, id)) ? rel : null; // the creator sees their own draft (src/partner.js)
 }
 const SAFE_HDRS = { 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" };
 async function streamLink(env, rel, name, uid) { const body = b64u(new TextEncoder().encode(JSON.stringify({ r: rel, n: name, u: uid, e: Date.now() + 6 * 3600e3 }))); return '/v1/s/' + body + '.' + b64u(await crypto.subtle.sign('HMAC', await mac(env), new TextEncoder().encode(body))); }
@@ -148,7 +150,7 @@ async function route(req, env, ctx) {
   // the public Store: listed releases and their covers
   if (p === '/v1/store' && m === 'GET') { const pay = payConfig(env); // SELECT *: the Store keeps working before migration 020 adds checkout
     const rows = (await env.DB.prepare('SELECT * FROM releases WHERE listed = 1 ORDER BY created DESC').all()).results, names = await artistNames(env, rows.map(r => r.artist_user)); for (const r of rows) if (names[r.artist_user]) r.artist = names[r.artist_user]; const fr = await env.DB.prepare("SELECT value FROM settings WHERE key = 'front'").first().catch(() => null);
-    return json({ front: fr ? JSON.parse(fr.value) : {}, pay: { on: pay.on, turnstile: pay.on ? pay.siteKey : null }, releases: rows.map(({ id, title, artist, free, price, size, minted, cover, files, description, created, updated, cdkit, artist_user, theme, checkout }) => ({ id, title, artist, free, price, size, minted, cover: cover ? '/v1/store/' + id + '/cover?v=' + (updated || 0) : null, description, created, updated, artist_user, theme, songs: JSON.parse(files || '[]'), checkout: !!(pay.on && checkout && !free && price > 0), cdkit: (() => { try { const k = JSON.parse(cdkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })() })) }); }
+    return json({ front: fr ? JSON.parse(fr.value) : {}, pay: { on: pay.on, turnstile: pay.on ? pay.siteKey : null }, releases: rows.map(({ id, title, artist, free, price, size, minted, cover, files, description, created, updated, cdkit, vinylkit, family, edition, artist_user, theme, checkout }) => ({ id, family: family || null, edition: edition || null, title, artist, free, price, size, minted, cover: cover ? '/v1/store/' + id + '/cover?v=' + (updated || 0) : null, description, created, updated, artist_user, theme, songs: JSON.parse(files || '[]'), checkout: !!(pay.on && checkout && !free && price > 0), cdkit: (() => { try { const k = JSON.parse(cdkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })(), vinylkit: (() => { try { const k = JSON.parse(vinylkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })() })) }); }
   { const kc = p.match(/^\/v1\/store\/([^/]+)\/cd\/([a-zA-Z]{2,12})$/); if (kc && m === 'GET') { // a baked panel of a release's CD design
     if (!(await releaseSeen(req, env, decodeURIComponent(kc[1])))) return fail(404, 'No CD design'); const glb = kc[2] === 'model', obj = env.FILES && await env.FILES.get(`releases/${decodeURIComponent(kc[1])}/cd/${kc[2]}.${glb ? 'glb' : 'png'}`); if (!obj) return fail(404, 'No CD design');
     return new Response(obj.body, { headers: { 'content-type': glb ? 'model/gltf-binary' : 'image/png', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } }); } }
@@ -158,6 +160,7 @@ async function route(req, env, ctx) {
 
   { const ch = await chartsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, mint, hit, clientIp, slowDown, PAGE_HDRS }); if (ch) return ch; } // checkout, Stripe webhook, buy page, sales (src/charts.js); each checks sign-in itself
   { const ar = await artistsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env) }); if (ar) return ar; } // artist pages (src/artists.js)
+  { const pa = await partnerRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env), releaseSeen }); if (pa) return pa; } // Partners and creators' releases (src/partner.js); each route checks sign-in, ownership or admin itself
   { const se = await searchRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env) }); if (se) return se; } // search (src/search.js)
   { const fx = await feed2Route(req, env, { json, fail, signedIn: () => firebaseUser(req, env), waitUntil }); if (fx) return fx; } // the X side of the feed (src/feed2.js); before posts
   { const po = await postsRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), waitUntil }); if (po) return po; } // posts and the feed (src/posts.js); before profiles, which owns the rest of /v1/u/ and /v1/pub/
