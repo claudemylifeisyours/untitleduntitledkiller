@@ -169,7 +169,7 @@ async function outbound(req) {
   ok('server: the picture is stored encrypted (no PNG/WebP header)', blobs.length === 1 && !/PNG|WEBP|RIFF/.test(blobText.slice(0, 64)), blobs.length);
   /* bob: a request (he doesn't follow alice) */
   ok('bob: the chat lands in Requests', await until(B, () => /Requests\s*1/.test((document.querySelector('#soc-ml .sm-tabs') || {}).textContent || ''), null, 20000));
-  ok('bob: the sidebar shows a count on Feed (the request plus his new notifications)', await until(B, () => { const t = (document.querySelector('#side .navbtn[data-view="social"] em') || {}).textContent; return UI.socBadge === 1 && +t === 1 + (UI.socNotifN || 0); }));
+  ok('bob: the sidebar shows a count on Social (the request plus his new notifications)', await until(B, () => { const t = (document.querySelector('#side .navbtn[data-view="social"] em') || {}).textContent; return UI.socBadge === 1 && +t === 1 + (UI.socNotifN || 0); }));
   await B.w.click('#soc-ml [data-act="msg-box"][data-k="requests"]');
   ok('bob: the request preview is decrypted on his computer', await until(B, () => /You: |Cover idea|pineapple/.test((document.querySelector('#soc-ml .sm-row') || {}).textContent || '')));
   await B.w.click('#soc-ml .sm-row');
@@ -284,7 +284,7 @@ async function outbound(req) {
   ok('card: a new message pops up in the corner, decrypted, with name and avatar', await until(A, () => { const c = document.querySelector('#ntstack .ntc-msg'); return c && /Are you around later\?/.test(c.textContent) && /Bob/.test(c.textContent) && !!c.querySelector('.po-av'); }, null, 15000));
   ok('card: Reply, Open, Mute this chat and dismiss', await A.w.evaluate(() => ['msg-ntreply', 'msg-ntopen', 'msg-ntmute', 'msg-ntx'].every(a => !!document.querySelector(`#ntstack .ntc-msg [data-act="${a}"]`))));
   ok('card: above the player bar, bottom right', await A.w.evaluate(() => { const c = document.querySelector('#ntstack .ntc').getBoundingClientRect(), b = document.querySelector('#bar'), bar = b && getComputedStyle(b).display !== 'none' && b.getBoundingClientRect().height ? b.getBoundingClientRect() : { top: innerHeight }; return c.bottom <= bar.top && c.right > innerWidth - 60; }));
-  ok('badge: the Feed item counts the unread message', await until(A, () => +((document.querySelector('#side .navbtn[data-view="social"] em') || {}).textContent || 0) >= 1));
+  ok('badge: the Social item counts the unread message', await until(A, () => +((document.querySelector('#side .navbtn[data-view="social"] em') || {}).textContent || 0) >= 1));
   await shot(A, 'card-message-1500');
   await A.w.click('#ntstack [data-act="msg-ntreply"]'); ok('card: Reply opens a box right there', await until(A, () => !!document.querySelector('#ntstack .ntc-r input')));
   await A.w.keyboard.type('Yes, after 8!'); await A.w.keyboard.press('Enter');
@@ -310,7 +310,7 @@ async function outbound(req) {
   await shot(A, 'settings-notifications-1500');
   await A.w.click('#ntcard [data-k="msgToasts"]'); ok('settings: Message notifications switch off', await A.w.evaluate(() => S.prefs.msgToasts === false && document.querySelector('#ntcard [data-k="msgToasts"]').getAttribute('aria-checked') === 'false'));
   await bobSays('nobody sees this card'); await tick(A); await sleep(1500); ok('settings: off means no card (the count still shows)', await A.w.evaluate(() => !document.querySelector('#ntstack .ntc') && !!document.querySelector('#side .navbtn[data-view="social"] em')));
-  ok('sidebar: the Feed count is a "new" badge, and a sidebar redraw keeps it (bh-feed-earth)', await A.w.evaluate(() => { const n0 = document.querySelector('#side .navbtn[data-view="social"] em').textContent; renderSide(); const e = document.querySelector('#side .navbtn[data-view="social"] em'), cs = e && getComputedStyle(e);
+  ok('sidebar: the Social count is a "new" badge, and a sidebar redraw keeps it (bh-feed-earth)', await A.w.evaluate(() => { const n0 = document.querySelector('#side .navbtn[data-view="social"] em').textContent; renderSide(); const e = document.querySelector('#side .navbtn[data-view="social"] em'), cs = e && getComputedStyle(e);
     return !!e && e.textContent === n0 && +n0 === socNavCount() && e.classList.contains('new') && parseFloat(cs.borderTopLeftRadius) >= 9 && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && /new/.test(e.getAttribute('aria-label')); }));
   ok('sidebar: Library\'s count is a small quiet badge, not a loose number', await A.w.evaluate(() => { const e = document.querySelector('#side .navbtn[data-view="library"] em'); if (!e) return true; const cs = getComputedStyle(e); return parseFloat(cs.borderTopLeftRadius) >= 9 && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && !e.classList.contains('new'); }));
   await A.w.click('#ntcard [data-k="msgToasts"]'); ok('settings: back on', await A.w.evaluate(() => S.prefs.msgToasts === true));
@@ -326,7 +326,7 @@ async function outbound(req) {
   await A.w.evaluate(() => act('nav', { dataset: { view: 'library' } })); await A.w.evaluate(async () => { UI.socNotifAt = 0; await socNotifCount(); });
   await call(U.cara, '/v1/posts/' + srvPost.id + '/like', { body: {} }); await tick(A);
   ok('card: a like pops up too, without Reply', await until(A, () => { const c = document.querySelector('#ntstack .ntc-soc'); return c && /liked your post/.test(c.textContent) && /Cara/.test(c.textContent) && !c.querySelector('[data-act="msg-ntreply"]'); }, null, 15000));
-  ok('badge: messages and notifications add up on the Feed item', await A.w.evaluate(() => +(document.querySelector('#side .navbtn[data-view="social"] em') || {}).textContent === (UI.socBadge || 0) + (UI.socNotifN || 0) && UI.socNotifN >= 1));
+  ok('badge: messages and notifications add up on the Social item', await A.w.evaluate(() => +(document.querySelector('#side .navbtn[data-view="social"] em') || {}).textContent === (UI.socBadge || 0) + (UI.socNotifN || 0) && UI.socNotifN >= 1));
   await shot(A, 'card-like-1500');
   ok('card: solid enough to read on any glass (bh-feed-earth: at least 90% opaque, full-strength text)', await A.w.evaluate(() => { const c = document.querySelector('#ntstack .ntc-soc'), m = getComputedStyle(c).backgroundColor.match(/[\d.]+/g).map(Number), s = getComputedStyle(c.querySelector('.ntc-s') || c); return (m.length === 3 || m[3] >= .9) && s.color === getComputedStyle(c).color; }), await A.w.evaluate(() => { const c = document.querySelector('#ntstack .ntc-soc'); if (!c) return 'no card'; const s = c.querySelector('.ntc-s') || c; return [getComputedStyle(c).backgroundColor, getComputedStyle(c).color, getComputedStyle(s).color, document.documentElement.dataset.skin || '', document.documentElement.dataset.tone || '']; }));
   await A.w.click('#ntstack .ntc-soc [data-act="msg-ntopen"]'); ok('card: Open on a like opens the post', await until(A, id => S.view === 'social' && socScr().k === 'post' && socScr().id === id, srvPost.id, 15000));
@@ -535,9 +535,12 @@ async function outbound(req) {
   ok('panels: the arrangement is remembered', await A.w.evaluate(() => S.socLay.mode === 'side' && S.socLay.first === 'feed'));
 
   /* ---------- the floating Message button ---------- */
-  ok('message button: hidden while Messages shows on the Feed page', await A.w.evaluate(() => document.querySelector('#msgfab').hidden));
+  ok('message button: hidden while Messages shows on the Social page', await A.w.evaluate(() => document.querySelector('#msgfab').hidden));
   await A.w.evaluate(() => socLaySet('feed')); await sleep(400);
-  ok('message button: shown on the Feed page when Messages is hidden', await A.w.evaluate(() => !document.querySelector('#msgfab').hidden && /Message/.test(document.querySelector('#msgfab').textContent)));
+  ok('message button: with unread messages it shows on the Social page when Messages is hidden, with the count in a badge', await A.w.evaluate(() => { const had = UI.socBadge; UI.socBadge = Math.max(1, had || 0); mfSync(); const f = document.querySelector('#msgfab'), b = f.querySelector('.soc-badge'); return !f.hidden && /Message/.test(f.textContent) && !!b && +b.textContent === UI.socBadge; }));
+  ok('message button: with no unread messages it is gone (Messages stay in the Social page)', await A.w.evaluate(() => { const had = UI.socBadge; UI.socBadge = 0; mfSync(); const gone = document.querySelector('#msgfab').hidden; UI.socBadge = Math.max(1, had || 1); mfSync(); return gone; }));
+  ok('sidebar: the item is called Social, not Feed', await A.w.evaluate(() => { const t = document.querySelector('#side .navbtn[data-view="social"]').textContent; return /Social/.test(t) && !/Feed/.test(t); }));
+  ok('message button: its box clears the player card, the download stack and the bottom drawer', await A.w.evaluate(() => { mfSync(); const r = s => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => !!a && !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], f = r('#msgfab'); return !!f && !hit(f, r('#dwisl')) && !hit(f, r('.upw')) && !hit(f, r('#dwhost')); }));
   await A.w.click('#msgfab'); await sleep(400);
   ok('message button: there it brings Messages back into the page', await A.w.evaluate(() => !S.socFull && document.querySelector('#msgfab').hidden && !!document.querySelector('#soc-mslot #soc-mb')));
   await go(A, 'library'); await sleep(600);
@@ -557,7 +560,7 @@ async function outbound(req) {
   await A.w.evaluate(() => { S.cd.home = false; S.view = 'cd'; refresh(); }); await sleep(900);
   ok('message button: hidden in the CD Creator editor', await A.w.evaluate(() => document.querySelector('#msgfab').hidden));
   await A.w.evaluate(() => { S.cd.home = true; act('nav', { dataset: { view: 'social' } }); }); await sleep(800);
-  ok('message button: back on the Feed page, Messages is in the page again', await A.w.evaluate(() => document.querySelector('#msgfab').hidden && document.querySelector('#msgfloat').hidden && !!document.querySelector('#soc-mslot #soc-mb')));
+  ok('message button: back on the Social page, Messages is in the page again', await A.w.evaluate(() => document.querySelector('#msgfab').hidden && document.querySelector('#msgfloat').hidden && !!document.querySelector('#soc-mslot #soc-mb')));
   await A.w.evaluate(() => { S.msgFloat = false; save(); });
   /* before the database update (022/023) the feed says so, whether the server answers 503 or the older "Server error" */
   for (const err of ["The feed isn't available yet", 'Server error']) {

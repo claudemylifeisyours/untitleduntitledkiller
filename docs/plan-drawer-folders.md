@@ -231,3 +231,28 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
   cover art). A very simple drawer in a **small square window** that shows **icons of image assets** (cover art first).
   Find a picture and drop it into what you're making. **Dynamic** (opens on the current project's images, like the full
   drawer) and **searchable**. A button in it opens the full Content Drawer at the same place.
+
+## Folder deck (owner, 2026-11-29) — next after "one drawer" lands
+The row of pills under a project's tracklist (today: "Undesignated · 0" and "Instrumentals · 0") becomes the **folder deck**.
+- Each pill is a **toggle**: click to open its folder's contents right there under the tracklist, click again to close.
+  Remembered per project.
+- Each pill is **linked to a Content Drawer folder**: Undesignated → that version's Tracks › Undesignated, Instrumentals →
+  the instrumentals folder. What you change in one shows in the other.
+- **Customisable:** right-click a pill (or a "+" at the end of the deck) to swap it for, or add, any other drawer folder of
+  that project (Materials › Cover Art, Marketing, a custom folder…). Up to **6** pills. Reorder by dragging; remove with ×.
+  Undesignated and Instrumentals are the default two.
+- The count after the name is the number of items in the folder. Dragging files onto a pill files them into that folder.
+- **Details (owner):** never show the words "folder deck" in the app. Right-clicking anywhere on the deck lets you choose
+  which folders are there. With no folders linked, the deck shows one empty, hollow (dashed outline) pill reading
+  **"Link folder"**. After you add one, a small **+** pill stays at the end to add another, until there are 6; then the
+  + goes away.
+## One drawer, opens where you are: as built (2026-11-29, branch drawer-one)
+- **The Creator's built-in drawer is gone** (its in-canvas panel, the status bar launcher, its Ctrl+Space handling, Dock in Layout, and the Content Drawer panel in the Creator workspace). Ctrl+Space in the Creator opens the app-wide
+  Content Drawer (#dwhost). Same store as before (c.drawer: folders, tags, parts, assets), so nothing was lost. In the Creator an image placed from the drawer goes on the canvas or a part (drwPlace); outside it is used as a cover.
+  "For this part" shows in the drawer only while the Creator is open.
+- **Quick Drawer** (qd* in index.html): a 280 × 280 floating window opened from the status bar's Quick Drawer button, over the CD, vinyl and cover art editors. Thumbnails of the project's pictures (covers first, then logo, artist
+  picture, imported and design images), a search box, drag to the canvas or a part, double-click to place (the full drawer's own drag code). Moved by its title, spot kept in S.prefs.qd. "Full drawer" opens the Content Drawer in the
+  same folder as "Go to current". Solid in every look (panel colour on --sxsolid).
+- **Dynamic opening** (dwHere): a closed drawer opens on a song's track folder (its track menu open, or a song selected), in the Creator on Materials › CDs / Vinyls / Cover Art (the CD's or vinyl's own file picked), on a project page on the
+  project's current version (Master, or the version you were last in: DW.ver), anywhere else where it was last. An open drawer stays put. The header's "Go to current" goes there, hidden when there is nothing current.
+- Tests: desktop/test/make-fixture.js (a fresh data folder with a project, 3 songs, a cover, a CD and a vinyl; the suites use it when COMPASS_CFG is not set), quick-drawer.e2e.js, content-drawer.e2e.js (rewritten).

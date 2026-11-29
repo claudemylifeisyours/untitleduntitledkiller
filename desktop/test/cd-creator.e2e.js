@@ -9,6 +9,7 @@ const D = path.join(__dirname, '..'), SHOTS = process.env.SHOTS || '', sleep = m
 const EXE = process.env.ELECTRON || path.join(D, 'node_modules/electron/dist/electron');
 let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes++; console.log('  ok  ' + what); } else { fails++; console.log('  FAIL ' + what + (info !== undefined ? '  ' + JSON.stringify(info) : '')); } };
 (async () => {
+  if (!process.env.COMPASS_CFG) process.env.COMPASS_CFG = await require('./make-fixture').fresh(); /* the shared profile may be empty: a fresh one with a project, 3 songs, a cover, a CD and a vinyl */
   const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
   const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
   await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { }); await sleep(6000);
@@ -126,14 +127,31 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await M.click(sb.cx, sb.cy, { button: 'right' }); await sleep(200); ok(await w.locator('#ctx').count() === 1, 'a plain right click still opens the menu');
     await K.press('Escape'); await sleep(100); if (await w.locator('#ctx').count()) await ev(() => closeCtx());
 
-    console.log('Parts bar, content drawer and scroll bars');
-    const geo = await ev(() => { const s = $('#psscroll'), r = s.getBoundingClientRect(), bar = r.top + s.clientHeight, f = $('#psfaces').getBoundingClientRect(), d = $('#psdrawerp').getBoundingClientRect(), th = getComputedStyle(s, '::-webkit-scrollbar-thumb').backgroundColor;
-      return { sbH: s.offsetHeight - s.clientHeight, sbW: s.offsetWidth - s.clientWidth, bar, faces: f.bottom, drawer: d.bottom, thumb: th, hasX: s.scrollWidth > s.clientWidth }; });
+    console.log('Parts bar and scroll bars (the Content Drawer is the app-wide one now: it is not in the canvas)');
+    const geo = await ev(() => { const s = $('#psscroll'), r = s.getBoundingClientRect(), bar = r.top + s.clientHeight, f = $('#psfaces').getBoundingClientRect(), th = getComputedStyle(s, '::-webkit-scrollbar-thumb').backgroundColor;
+      return { sbH: s.offsetHeight - s.clientHeight, sbW: s.offsetWidth - s.clientWidth, bar, faces: f.bottom, thumb: th, hasX: s.scrollWidth > s.clientWidth }; });
     ok(geo.hasX && geo.sbH > 0 && geo.sbH <= 12 && geo.sbW <= 12, 'thin scroll bars', geo);
-    ok(geo.faces <= geo.bar - 11.5 && geo.drawer <= geo.bar - 11.5, 'the parts bar and the drawer sit 12px above the scroll bar', geo);
+    ok(geo.faces <= geo.bar - 11.5, 'the parts bar sits 12px above the scroll bar', geo);
     await shot('cd-scrollbar-light');
     await ev(() => { S.prefs.theme = 'dark'; applyPrefs(); draw2D(); }); await sleep(400); await shot('cd-scrollbar-dark');
     await ev(() => { S.prefs.theme = 'light'; applyPrefs(); draw2D(); }); await sleep(300);
+
+    console.log('Parts bar: 3D case only, compact, foldable');
+    ok(await ev(() => S.cd.view === '2d' && $('#psfaces').hidden && !$('#psfaces').innerHTML), 'the parts bar is hidden on the print sheet');
+    { const has = await ev(async () => { if (c3Off()) return false; cdAct('cd-view', { dataset: { k: '3d' } }); for (let i = 0; i < 80 && !(C3 && !C3.building && C3.r.domElement.isConnected); i++) await new Promise(r => setTimeout(r, 100)); return !!C3; });
+      if (!has) console.log('  (3D is off here: skipped)');
+      else { await sleep(800); await ev(() => { S.prefs.psfFold = false; renderPsFaces(); });
+        const g = () => ev(() => { const f = $('#psfaces'), r = f.getBoundingClientRect(), cv = $('#cdview').getBoundingClientRect(); return { hidden: f.hidden, folded: f.classList.contains('psf-folded'), h: Math.round(r.height), w: Math.round(r.width), mid: Math.abs((r.left + r.right) / 2 - (cv.left + cv.right) / 2) < 40, low: r.bottom > cv.bottom - 60, btns: [...f.querySelectorAll('button')].map(b => b.textContent.trim()), toggle: f.querySelectorAll('.psf-tog').length, fold: S.prefs.psfFold }; });
+        let b = await g(); ok(!b.hidden && !b.folded && b.mid && b.low && b.toggle === 1 && (b.btns.includes('Assembled') || b.btns.includes('All parts')), 'shown in the 3D case at the lower centre, with one Assembled / All parts toggle', b);
+        ok(b.h <= 32, 'compact: small pills', b.h); await shot('cd-parts-bar-3d');
+        await w.locator('#psfaces .psf-fold').click(); await sleep(300); b = await g();
+        ok(b.folded && b.fold === true && b.btns.length === 1 && b.w < 220, 'the chevron folds it to a slim tab showing the current part', b);
+        await ev(() => save()); await sleep(1200); await w.reload().catch(() => { }); await sleep(7000); await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { });
+        await ev(async () => { const t = ms => new Promise(r => setTimeout(r, ms)); S.prefs.uiMode = 'advanced'; act('nav', { dataset: { view: 'cd' } }); await t(800); S.cd.home = false; cdOpenTab(cdList()[0].id, false); await t(1500); if (S.cd.view !== '3d') cdAct('cd-view', { dataset: { k: '3d' } }); await t(2500); });
+        b = await g(); ok(b.folded && !b.hidden, 'the folded state survives a reload', b);
+        await w.locator('#psfaces .psf-fold').click(); await sleep(300); b = await g(); ok(!b.folded && b.btns.length > 3 && b.fold === false, 'a click on the tab expands it again', b);
+        await ev(() => { cdAct('cd-view', { dataset: { k: '2d' } }); }); await sleep(800);
+        ok(await ev(() => $('#psfaces').hidden), 'back on the print sheet it is hidden again'); } }
 
     console.log('Typeable slider values');
     I = await setup(); await row(I.A).locator('.psl-m').click();

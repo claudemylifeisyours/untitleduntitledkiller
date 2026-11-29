@@ -12,6 +12,12 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.134 · 2026-11-29
+
+- Feed is now called Social, on the computer, phone and web.
+- The Message button shows up only when you have unread messages, with a count. It has the bottom-right corner to itself, so it never covers anything, and it glows when you point at it. Messages is always in Social too.
+- The Now Playing card is a wide rectangle now. Drag it anywhere, it snaps to the edges, and pin it to keep it open as you change pages. Minimize sends it back to the small island at the top right.
+
 ## 2.0.133 · 2026-11-29
 
 - Music Store and Marketplace are one page now: Music Store in the sidebar, with a Music | Marketplace switch at the top.

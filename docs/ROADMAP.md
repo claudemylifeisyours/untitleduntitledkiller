@@ -159,9 +159,9 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
   Store; official ones marked with the artist's verified badge; community ones credited and reportable (admin panel).
 
 ## Themes trimmed (owner, 2026-11-29) — next job when an agent slot frees
-- Keep only: **Classic**, **Movie** (id dk), **Glass Red → renamed "Red Bitch"**, **Night Shift → renamed "Green Dickhead"**,
+- Keep only: **Classic** (Compass logo icon), **Crystal** (Compass logo on a crystallized gradient: official theme), **Movie** (id dk), **Glass Red → renamed "Red Bitch"**, **Night Shift → renamed "Green Dickhead"**,
   plus the Soundboard plug-in's own theme, and a **new theme "Unnamed Bitch"** in the style of the Untitled app (its
-  look and feel in our own build: no Untitled logo, name or assets; our own circular icon). Delete Crystal, Chrome, Visualizer, Aluminum, Space Cadet and Aero (desktop,
+  look and feel in our own build: no Untitled logo, name or assets; our own circular icon). Delete Chrome, Visualizer, Aluminum, Space Cadet and Aero (desktop,
   phone/web, profile skins). People on a deleted theme move to Movie.
 - Owner was told the brand names (Apple Music, Spotify) and their logos are trademarks; the owner picked their own names.
 - Theme icons are **circular**. Movie's icon is the sxteen ways "Movie" album cover. The others get our own circular icons.
@@ -176,4 +176,15 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 ## Version label (owner, 2026-11-29)
 - The app is in alpha. From 2.0.133 the version shows as **"Alpha 0.2.<n>"** (2.0.133 → Alpha 0.2.133). The internal
   version number stays 2.0.<n> so the updater keeps working (it only offers a higher number); only the label changes.
-- Git branch `alpha-0.2.133` marks this point.
+- The next build shows the Alpha label (owner meant a build, not a git branch).
+
+## Themes, next (owner, 2026-11-29) — after the theme trim lands
+- **Soundboard theme** restyled after an old **dial-up / rotary telephone**: the receiver-and-dial look, beige or black
+  bakelite, a rotary dial motif, coiled-cord details.
+- **Pudding Cap (official Compass theme, owner):** got through the **Marketplace** (that part comes later; until then it's
+  available like the other themes). Its own circular icon with the **Compass logo** (a pudding keycap with the logo on
+  top, in chocolate/vanilla). Look: a theme styled after **pudding keycaps** (mechanical keyboard caps: a solid top over a
+  translucent, glowing base). Buttons are **3D keycaps**. **Dark = chocolate, light = vanilla.**
+- **Theme sounds (new):** a theme can bring its own sound set. Pudding Cap's clicks sound like **mechanical keyboard
+  switches** under pudding caps (a thocky press and release), made with the existing sounds system. They respect the
+  Sounds switches in Settings, and only play while that theme is in use.
