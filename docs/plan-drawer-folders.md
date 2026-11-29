@@ -275,3 +275,14 @@ The row of pills under a project's tracklist (today: "Undesignated · 0" and "In
 - **Single files can't be kept on their own.** To keep one item offline, **Export** it to a folder on your drive (right-click
   › Export…).
 - Free plan: unchanged (the drawer is local only).
+
+## Send to, light copies, keep on this computer: as built (2026-11-29, branch drawer-sendto)
+- **Send to…** (file menu, Ctrl/Cmd-click for several) opens a picker (modal `dsend`): search, recent places (`S.prefs.dwRecent`), projects › versions › folders. A place in the same project and version
+  moves the file; another project or version copies it (a "Move instead" box turns that into a move). Imported files and DAW/design files only: covers, logos and songs keep their own rules.
+- **Dragging** a file onto another project or version copies it; inside one project and version it still moves.
+- **Light copies:** a copy is a new `ups` entry with `lk` (the stored file it reads). The DB layer follows `lk` (`drwRoot`), so nothing else changed. Writing to either side (DB.put), renaming either side (`drwSplit`)
+  makes a real copy; deleting the stored file hands its bytes to a copy (`DB.handOver`). A link mark shows on both sides until then. cloudKeys, Storage, compression and Clear duplicates count the stored file once.
+- **Cloud by default (paid plans, same gate):** `cloudKeys` also takes every project's drawer files (not noCloud). `S.drwUp` notes which are safely up there. Right-click a folder › Keep on this computer
+  (`D.keep`; the project folder keeps everything under it) keeps it downloaded; everything else shows the cloud mark, can be cleared from this computer (⋯ › Clear local cache) and downloads when opened
+  (`drwPull`). Another computer fetches only kept folders' files by itself. Pictures a design uses are never cleared. Free plan: unchanged. Single files: Export… (no per-file keep).
+- Test: desktop/test/drawer-sendto.e2e.js. No worker change: light copies and the keep switch travel in the library list's drawer data (`lk`, `keep`).
