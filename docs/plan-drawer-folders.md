@@ -3,6 +3,12 @@
 Owner: "content drawer needs true track sorting. projects will be organized with preset folders."
 Folder names below are Claude's proposal (the owner said "you can come up with the folder naming conventions").
 
+## Cloud first (owner, 2026-11-29: "content drawer is completely cloud based")
+- Everything in the Content Drawer lives in the person's Compass cloud: files, folders, icons, links, versions. The same
+  drawer opens on desktop, web and phone. The computer keeps a local copy only as a cache (fast, works offline, syncs
+  back when online). Deleting the cache loses nothing.
+- Signing in is needed to use the drawer. Files count against the account's cloud storage.
+
 ## The tree
 
 ```
