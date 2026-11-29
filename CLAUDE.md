@@ -19,7 +19,7 @@
 - Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
 
 ## Badges
-- Verified (and founder) badges always show next to the artist on albums in the Music Store: cards, hero, album and artist screens (owner, 2026-11-29).
+- Verified (and founder) badges show next to the artist on the Music Store's hero, album and artist screens. Not on album cards: the green verified seal on a card already says it (owner, 2026-11-29, later).
 
 ## Pages vs screens
 - A page is anything opened from the sidebar (Library, CD Player's All discs, Launcher, Store, Marketplace, Settings). Pages never get a back-to-Library button; the sidebar is the way out.
