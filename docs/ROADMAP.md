@@ -165,3 +165,15 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
   phone/web, profile skins). People on a deleted theme move to Movie.
 - Owner was told the brand names (Apple Music, Spotify) and their logos are trademarks; the owner picked their own names.
 - Theme icons are **circular**. Movie's icon is the sxteen ways "Movie" album cover. The others get our own circular icons.
+
+## Easter eggs and cheat codes (owner, 2026-11-29) — for release
+- Hidden easter eggs across the app, like the dizzy effect in the Music Store (spin a CD too fast).
+- **Cheat codes** that unlock **digital** items (albums, themes, CDs, stickers…) and **games**.
+- Games launch from Compass Music Player: **Library › a new section "Other"** lists unlocked games.
+- Codes are checked on Compass's server (so they can't be pulled out of the app and shared as a list), one unlock per
+  account, with an admin panel page to make, limit and turn off codes and see who used them.
+
+## Version label (owner, 2026-11-29)
+- The app is in alpha. From 2.0.133 the version shows as **"Alpha 0.2.<n>"** (2.0.133 → Alpha 0.2.133). The internal
+  version number stays 2.0.<n> so the updater keeps working (it only offers a higher number); only the label changes.
+- Git branch `alpha-0.2.133` marks this point.
