@@ -12,6 +12,15 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.143 · 2026-11-29
+
+- The Content Drawer docks anywhere: Left, Right, Bottom, or floating as a free panel. Pick from the placement key in its header.
+- Drag the drawer's header to move it: drop zones light up at the left, right and bottom edges, and dropping anywhere else floats it. Esc cancels.
+- Resize a docked drawer by its inner edge (double-click resets it). Move the floating drawer by its header and resize it from any edge or corner. Each placement remembers its size.
+- The page makes room beside a left or right drawer, so nothing is covered, and the player bar, island and Message button stay clear of it.
+- Pin here (in the placement menu) reopens the drawer where you left it when the app starts.
+- Pop out to its own window is coming with the next installer.
+
 ## 2.0.142 · 2026-11-29
 
 - The Now Playing card has two looks, Simple and Advanced. Switch in the card's ⋯ menu or in Settings; it's remembered.
