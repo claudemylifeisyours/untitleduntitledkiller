@@ -30,3 +30,7 @@
 
 ## Bug tracker
 - https://claude.ai/artifact/VL6gMpzvNqRXFckRY3D1fF (source: docs/tracker/bugs.json + docs/tracker/template.html, built by docs/tracker/build.py into docs/bug-tracker.html). Before updating it, read the live page and copy any reported bugs (by: "report") into bugs.json; then rebuild and republish the same file.
+
+## Usage and agents (owner, 2026-11-29)
+- Owner-reported bugs: fix with ONE agent at a time, on Sonnet at low effort (or directly, if small). No parallel fan-outs for bug fixing.
+- Keep usage down: run only the test suites that cover the change, keep screenshots to the key spots, short replies.
