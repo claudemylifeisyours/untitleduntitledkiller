@@ -238,3 +238,12 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
   - Some printed vinyl parts are a single one-sided plane, e.g. the inner sleeve. Seen from the side or behind, they vanish or flash white at the edges.
   - Give every such part a back. By default it shows the front texture mirrored. The Creator lets you place an image on the back of each part (a "Back" side per part, like the CD panels).
   - Also: the jacket's top and bottom edge strips are light beige and share a depth with the covers, so they flicker white. Inset them slightly and colour them dark or from the cover.
+
+## Playlist import (owner, 2026-11-29) — metadata only; no audio download from YouTube
+- Paste a YouTube playlist link in the Converter, and it makes a **project**: title, artist, tracklist in order, and cover. The cover comes from the video thumbnail at full size, or from a "Search for cover art" step during project setup.
+- Audio comes from the user's own files: they drop them on the project and they match to the tracklist by title.
+- The app does not download audio or video from YouTube, because that is against YouTube's terms. Publishing a project makes it a local album (keep it, share it, or post it); posting is subject to owners' copyright takedowns.
+
+## The Stream (owner, 2026-11-29) — later update
+- A SoundCloud-style stream of posted songs and albums. It **replaces Explore in Social** and can also be a menu page.
+- Owners can request copyright and DMCA takedowns; admin panel tools are needed.
