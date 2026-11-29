@@ -66,3 +66,7 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
   - **Save to files** (mostly people without a subscription): saved only on **that device**. No sync.
   - **Save to cloud library:** saved to the account's cloud and synced to all their devices (needs cloud storage on
     the plan).
+- **Saving music to your library (owner, 2026-11-29):** local or cloud. On free, songs upload to the cloud until
+  **5 GB**, then stop uploading. Their **metadata** (names, covers, tracklists) **always syncs**, so people see
+  everything on every device but can only play the songs that fit. That gap is the push to get cloud storage. (Live now:
+  the 5 GB cap holds, the free week's time limit is off until release, and the library list always syncs.)
