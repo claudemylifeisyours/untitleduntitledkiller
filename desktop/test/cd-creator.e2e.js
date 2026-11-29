@@ -136,6 +136,23 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await ev(() => { S.prefs.theme = 'dark'; applyPrefs(); draw2D(); }); await sleep(400); await shot('cd-scrollbar-dark');
     await ev(() => { S.prefs.theme = 'light'; applyPrefs(); draw2D(); }); await sleep(300);
 
+    console.log('Parts bar: 3D case only, compact, foldable');
+    ok(await ev(() => S.cd.view === '2d' && $('#psfaces').hidden && !$('#psfaces').innerHTML), 'the parts bar is hidden on the print sheet');
+    { const has = await ev(async () => { if (c3Off()) return false; cdAct('cd-view', { dataset: { k: '3d' } }); for (let i = 0; i < 80 && !(C3 && !C3.building && C3.r.domElement.isConnected); i++) await new Promise(r => setTimeout(r, 100)); return !!C3; });
+      if (!has) console.log('  (3D is off here: skipped)');
+      else { await sleep(800); await ev(() => { S.prefs.psfFold = false; renderPsFaces(); });
+        const g = () => ev(() => { const f = $('#psfaces'), r = f.getBoundingClientRect(), cv = $('#cdview').getBoundingClientRect(); return { hidden: f.hidden, folded: f.classList.contains('psf-folded'), h: Math.round(r.height), w: Math.round(r.width), mid: Math.abs((r.left + r.right) / 2 - (cv.left + cv.right) / 2) < 40, low: r.bottom > cv.bottom - 60, btns: [...f.querySelectorAll('button')].map(b => b.textContent.trim()), toggle: f.querySelectorAll('.psf-tog').length, fold: S.prefs.psfFold }; });
+        let b = await g(); ok(!b.hidden && !b.folded && b.mid && b.low && b.toggle === 1 && (b.btns.includes('Assembled') || b.btns.includes('All parts')), 'shown in the 3D case at the lower centre, with one Assembled / All parts toggle', b);
+        ok(b.h <= 32, 'compact: small pills', b.h); await shot('cd-parts-bar-3d');
+        await w.locator('#psfaces .psf-fold').click(); await sleep(300); b = await g();
+        ok(b.folded && b.fold === true && b.btns.length === 1 && b.w < 220, 'the chevron folds it to a slim tab showing the current part', b);
+        await ev(() => save()); await sleep(1200); await w.reload().catch(() => { }); await sleep(7000); await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { });
+        await ev(async () => { const t = ms => new Promise(r => setTimeout(r, ms)); S.prefs.uiMode = 'advanced'; act('nav', { dataset: { view: 'cd' } }); await t(800); S.cd.home = false; cdOpenTab(cdList()[0].id, false); await t(1500); if (S.cd.view !== '3d') cdAct('cd-view', { dataset: { k: '3d' } }); await t(2500); });
+        b = await g(); ok(b.folded && !b.hidden, 'the folded state survives a reload', b);
+        await w.locator('#psfaces .psf-fold').click(); await sleep(300); b = await g(); ok(!b.folded && b.btns.length > 3 && b.fold === false, 'a click on the tab expands it again', b);
+        await ev(() => { cdAct('cd-view', { dataset: { k: '2d' } }); }); await sleep(800);
+        ok(await ev(() => $('#psfaces').hidden), 'back on the print sheet it is hidden again'); } }
+
     console.log('Typeable slider values');
     I = await setup(); await row(I.A).locator('.psl-m').click();
     const rv = k => w.locator(`#cdpanel input[data-rv="${k}"]`);

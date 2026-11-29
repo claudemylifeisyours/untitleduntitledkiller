@@ -109,11 +109,11 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await shot('drawer-tags');
 
     console.log('Filters and search');
-    await w.locator('#psfaces button[data-k="front"]').click(); await sleep(400);
+    await w.evaluate(() => cdAct('cd-sheet', { dataset: { k: 'front' } })); await sleep(400); /* the parts bar is the 3D case's: on the print sheet a part is picked by the sheet itself */
     ok(await ev(() => $('#psdrawerp').classList.contains('open') && S.cd.sheet === 'front'), 'the parts bar works with the drawer open');
     await w.locator('#cdrpartf').click(); await sleep(200);
     ok(await ev(() => $$('#cdrgrid .cdr-a').length === 0 && !!$('#cdrgrid .cdr-empty')), 'For this part: Front shows nothing yet');
-    await w.locator('#psfaces button[data-k="disc"]').click(); await sleep(400);
+    await w.evaluate(() => cdAct('cd-sheet', { dataset: { k: 'disc' } })); await sleep(400);
     ok(await ev(u => $$('#cdrgrid .cdr-a').length === 1 && !!$(`#cdrgrid .cdr-a[data-k="${u}"]`), up), 'on the Disc it shows the asset designated to the disc (subfolders included)');
     ok(await ev(() => /Disc/.test($('#cdrpartf').textContent)), 'the filter names the part being edited');
     await w.locator('#cdrpartf').click(); await sleep(200);
@@ -157,8 +157,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const ex = (cb.width * .3) / p2d - 3.175, ey = 60 / p2d - 3.175;
     ok(dropped && Math.abs(dropped.x - ex) < 3 && Math.abs(dropped.y - ey) < 3, 'dragging an asset onto the canvas places it where it is dropped', { got: dropped && [dropped.x, dropped.y], want: [ex, ey] });
     ok(await w.evaluate(() => $('#psdrawerp').classList.contains('open')), 'the drawer stays open after a drag onto the canvas');
-    await drag(await mid(w.locator(`#cdrgrid .cdr-a[data-k="${up}"]`)), await mid(w.locator('#psfaces button[data-k="front"]')));
-    ok(await w.evaluate(u => S.cd.sheet === 'front' && design(cdCol()).front.layers.some(l => l.src === u), up), 'dragging an asset onto a part button places it on that part');
+    ok(await w.evaluate(() => !!$('#psfaces').hidden), 'the print sheet has no parts bar (it is the 3D case\u2019s)');
     await shot('drawer-placed');
 
     console.log('Tooltip, size, rename, delete');
@@ -181,8 +180,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await shot('drawer-in-creator');
     console.log('Vinyl');
     await w.evaluate(() => { cdAct('cd-fmt', { dataset: { k: 'vinyl' } }); S.cd.view = '2d'; refresh(); }); /* the vinyl opens as its own tab (bh-vinsplit), in 3D since 2.0.105: this step works on the flat sheet */ await sleep(700); await ev(() => { if (!DW.open) dwOpen(true); drwGo(cdCol().id); }); await sleep(400); /* the drawer is already open: it stays where it is, so go to the project */
-    { const vis = await w.locator('#psfaces button[data-k="vLabelA"]').isVisible().catch(() => false); /* a narrow canvas folds the vinyl parts into the Parts menu */
-      if (vis) await w.locator('#psfaces button[data-k="vLabelA"]').click(); else { await w.locator('#psfaces .psf-more').click(); await sleep(250); await w.locator('#ctx [data-act="cd-face"][data-k="vLabelA"]').click(); } } await sleep(400);
+    await w.evaluate(() => cdAct('cd-sheet', { dataset: { k: 'vLabelA' } })); await sleep(400);
     { const b = await w.locator('#cd2d').boundingBox(); /* the visible art above the open drawer and the parts bar */ await drag(await mid(w.locator(`#cdrgrid .cdr-a[data-k="${cover}"]`)), { x: b.x + b.width / 2, y: b.y + Math.min(b.height * .25, 120) }); }
     ok(await w.evaluate(cv => S.cd.sheet === 'vLabelA' && design(cdCol()).vLabelA.layers.some(l => l.src === cv), cover), 'on a vinyl design an asset is placed on the record label');
     await rclick(w.locator(`#cdrgrid .cdr-a[data-k="${cover}"]`)); await menu(/^Assign to Part/).hover(); await sleep(300); await w.locator('#ctxsub .ctx-i', { hasText: /^Label A$/ }).click(); await sleep(250);

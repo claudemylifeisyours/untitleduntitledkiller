@@ -1601,6 +1601,11 @@ body.cdr-dragging, body.cdr-dragging * { cursor: grabbing !important; }
    were unreadable over a red cover), so the panel colour sits on the Creator's solid ground (--sxsolid) */
 .ps-faces, .ps-drawer.open .cdr-box, .cdr-pop, .ps-xl .psxl:not(.on) { background: linear-gradient(var(--p2, var(--panel)), var(--p2, var(--panel))), var(--sxsolid); }
 .ps-faces.psf-wrap .psf-div { height: 30px; }
+/* the parts bar (3D case only): compact pills, foldable to a slim tab with the current part's name */
+.ps-faces { gap: 2px; padding: 3px; border-radius: 10px; } .ps-faces button { height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; } .ps-faces.psf-tight button { padding: 0 7px; }
+.ps-faces .psf-g { gap: 1px; } .ps-faces .psf-div { height: 16px; margin: 0 3px; }
+.ps-faces .psf-fold { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; } .ps-faces .psf-fold .ic { transition: transform .15s; } .ps-faces .psf-fold.is .ic { transform: rotate(180deg); }
+.ps-faces.psf-folded { padding: 2px; } .ps-faces.psf-folded .psf-fold { color: var(--pt, var(--ink)); }
 .pss-b.pss-qd { display: inline-flex; align-items: center; gap: 7px; flex: none; } .pss-qd .ic { flex: none; }
 .ps-status { container: pss / inline-size; }
 .pss-qd.on { color: var(--pt); background: var(--p3); }
@@ -1671,6 +1676,13 @@ body.dw-bottom { --mf-bot: calc(var(--dw-h, 320px) + 24px) !important; } /* the 
 body.dw-nobar:not(.dw-bottom) #main { padding-bottom: 40px; }
 body.dw-islgap #main { padding-top: 84px !important; } /* the island sits in its own band at the top right until it is moved */
 .dwhost.dwside .cdr-head [data-act="cdr-import"] { display: none; } /* Add › Import is in the menu: the path gets the room */
+/* the sidebar column is narrow: the buttons share the first line and the path gets a line of its own (middle steps fold to the ellipsis, the current folder keeps its full name) */
+.dwhost.dwside .ps-drawer.open .cdr-box, .ps.psui .dwhost.dwside .ps-drawer.open .cdr-box { grid-template-rows: auto minmax(0, 1fr); }
+.dwhost.dwside .cdr-head { flex-wrap: wrap; row-gap: 2px; padding: 6px 8px; height: auto; }
+.dwhost.dwside .cdr-title { display: none; } .dwhost.dwside .cdr-head .grow, .dwhost.dwside .cdr-head .pso-sep { display: none; }
+.dwhost.dwside .cdr-crumbs { order: 9; flex: 1 0 100%; min-width: 0; }
+.dwhost.dwside .cdr-crumb { min-width: 0; max-width: 120px; } .dwhost.dwside .cdr-crumbs > .cdr-crumb:first-child { max-width: none; flex: none; } .dwhost.dwside .cdr-crumb.on { flex: 1 0 auto; max-width: 100%; }
+.dwhost.dwside .dw-pl { margin-left: auto; } .dwhost.dwside .cdr-here { margin-left: 0; }
 .dw-hero[aria-pressed="true"] { background: var(--panel3); }
 /* the island: small (cover, song, prev, play, next, a thin progress bar) and open (the Now Playing card) */
 #dwisl { position: fixed; z-index: 45; width: 340px; max-width: calc(100vw - 16px); color: var(--ink); font: 14px/1.3 var(--f); background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 44px -14px var(--shadow), inset 0 1px 0 var(--hi, transparent); user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
@@ -8987,8 +8999,9 @@ function renderPsDrawer() {
 function drwPaint() { drwPaintHead(); drwPaintTree(); drwPaintBar(); drwPaintGrid(); drwPaintFoot(); drwPaintPop(); }
 function drwPaintHead() {
   { const mb = $('#cdrmore'); if (mb) mb.hidden = !drwPaid(); } /* the storage tools are only there for Artist and up: no locked button for anyone else */
-  const el = $('#cdrcrumbs'); if (!el) return; const cr = drwCrumbs(DRW.loc);
-  const html = cr.map((x, i) => `${i ? `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>` : ''}<button class="cdr-crumb ${i === cr.length - 1 ? 'on' : ''}" data-act="cdr-go" data-k="${esc(x.loc)}" data-drop="${esc(x.loc)}" ${i === cr.length - 1 ? 'aria-current="location"' : ''}>${i ? x.ic || '' : ico('folder', 12)}${esc(x.name)}</button>`).join('');
+  const el = $('#cdrcrumbs'); if (!el) return; let cr = drwCrumbs(DRW.loc);
+  if (typeof dwMounted === 'function' && dwMounted() && dwPlace() === 'side' && cr.length > 3) { const mid = cr.slice(1, -2); cr = [cr[0], { loc: mid[mid.length - 1].loc, name: '…', fold: mid.map(x => x.name).join(' › ') }, ...cr.slice(-2)]; } /* the narrow column: the middle steps fold into … (it goes to the last of them), the current folder keeps its full name */
+  const html = cr.map((x, i) => `${i ? `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>` : ''}<button class="cdr-crumb ${i === cr.length - 1 ? 'on' : ''}"${x.fold ? ` title="${esc(x.fold)}"` : ''} data-act="cdr-go" data-k="${esc(x.loc)}" data-drop="${esc(x.loc)}" ${i === cr.length - 1 ? 'aria-current="location"' : ''}>${i ? x.ic || '' : ico('folder', 12)}${esc(x.name)}</button>`).join('');
   if (el._h !== html) { el.innerHTML = html; el._h = html; }
   const b = $('#cdrback'), f = $('#cdrfwd'); if (b) b.disabled = !DRW.back.length; if (f) f.disabled = !DRW.fwd.length;
 }
@@ -9434,8 +9447,8 @@ function qdAssets(c) {
     .filter(a => !q.length || q.every(w => (a.name + ' ' + DRW_TYPE[a.type][2] + ' ' + (a.it.tags || []).join(' ')).toLowerCase().includes(w)));
 }
 function qdPlaceWin(el) {
-  const W = el.offsetWidth || 280, H = el.offsetHeight || 280, P = S.prefs.qd, cv = $('#cdview'), r = cv ? cv.getBoundingClientRect() : { left: 20, bottom: innerHeight - 40 };
-  let x = P && Number.isFinite(P.x) ? P.x : r.left + 14, y = P && Number.isFinite(P.y) ? P.y : r.bottom - H - 44;
+  const W = el.offsetWidth || 280, H = el.offsetHeight || 280, P = S.prefs.qd, cv = $('#cdview'), r = cv ? cv.getBoundingClientRect() : { left: 20, top: 80 };
+  let x = P && Number.isFinite(P.x) ? P.x : r.left + 14, y = P && Number.isFinite(P.y) ? P.y : (r.top || 80) + 14; /* top left of the canvas: clear of the parts bar at the bottom centre */
   el.style.left = Math.round(Math.max(4, Math.min(innerWidth - W - 4, x))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(innerHeight - H - 4, y))) + 'px';
 }
 function qdPaint() {
@@ -9693,16 +9706,16 @@ function renderPsLayers() {
 }
 /* quick buttons under the case: jump straight to a part of the case (the 3D view turns to it) */
 const PS_FACES = [['front', 'Panel'], ['inside', 'Panel back'], ['tray', 'Back tray'], ['trayIn', 'Under tray'], ['disc', 'Disc']];
-function renderPsFaces() { const el = $('#psfaces'); if (!el) return; if (artOn(cdCol())) { el.hidden = true; if (el.innerHTML) el.innerHTML = ''; return; } el.hidden = false; /* cover art: one square, no parts */ const three = S.cd.view === '3d', iso = three ? UI.cdIso : null, all = cdAll(), one = !all && !iso; /* 3D: a face button shows that part alone; Assembled, the whole model */
+function renderPsFaces() { const el = $('#psfaces'); if (!el) return; if (artOn(cdCol()) || S.cd.view !== '3d') { el.hidden = true; if (el.innerHTML) el.innerHTML = ''; return; } el.hidden = false; /* cover art: one square, no parts; the print sheet has no parts bar either (owner): it is the 3D case's */ const three = S.cd.view === '3d', iso = three ? UI.cdIso : null, all = cdAll(), one = !all && !iso; /* 3D: a face button shows that part alone; Assembled, the whole model */
   const vin = vinOn(cdCol()), fs = (vin ? VIN_FACES : PS_FACES).slice(); if (three) fs.splice(vin ? fs.findIndex(f => f[0] === 'vLabelA') : fs.findIndex(f => f[0] === 'disc'), 0, vin ? ['vOut', ISO_OUT.vOut] : ['cdOut', ISO_OUT.cdOut]);
-  const vb = (k, l, on, tip) => `<button class="psf-v ${on ? 'on' : ''}" data-act="cd-pview" data-k="${k}" aria-pressed="${on}" title="${tip}">${l}</button>`;
-  const views = vb('one', three ? 'Assembled' : 'Single sheet', one, three ? (vin ? 'Assembled: the jacket, inner sleeve and record put together' : 'Assembled: the whole case put together') : 'Single sheet: edit one print sheet at a time')
-    + vb('all', 'All parts', all, three ? 'All parts: every part laid out at once. Click a part to edit it.' : 'All parts: every print sheet laid out together. Click a sheet to edit it.');
+  const views = `<button class="psf-v psf-tog ${all ? 'on' : ''}" data-act="cd-pview" data-k="${all ? 'one' : 'all'}" aria-pressed="${all}" title="${all ? 'All parts laid out at once. Click for the assembled model.' : (vin ? 'Assembled: the jacket, inner sleeve and record put together. Click to lay every part out.' : 'Assembled: the whole case put together. Click to lay every part out.')}">${all ? 'All parts' : 'Assembled'}</button>`;
   const parts = fs.map(([k, l]) => { const on = three ? iso === k : !all && S.cd.sheet === k, sel = !on && S.cd.sheet === k && !ISO_OUT[k];
     const tip = three ? (ISO_OUT[k] ? (vin ? 'Record out: the record part way out of the jacket' : 'Disc out: the disc part way out of the open case') : iso === k ? l + ' is shown alone. Press again or Esc for the whole model.' : 'Show ' + l + ' alone, facing you') : 'Edit the ' + l + ' sheet';
     return `<button class="${on ? 'on' : ''}${sel ? ' sel' : ''}" data-act="cd-face" data-k="${k}" aria-pressed="${on}" title="${tip}">${l}</button>`; }).join('');
   const cur = fs.find(([k]) => three ? iso === k : !all && S.cd.sheet === k), more = `<button class="psf-more ${cur ? 'on' : ''}" data-act="cd-facemenu" aria-haspopup="menu" title="Choose a part">${cur ? cur[1] : 'Parts'}${ico('down', 12)}</button>`; /* a narrow canvas: the parts in a menu */
-  const html = `<div class="psf-g" role="group" aria-label="Views">${views}</div><span class="psf-div" aria-hidden="true"></span><div class="psf-g psf-p" role="group" aria-label="Parts">${parts}${more}</div>`;
+  const fold = !!S.prefs.psfFold, now = iso ? ((fs.find(([k]) => k === iso) || [0, 'Part'])[1]) : all ? 'All parts' : 'Assembled', chev = `<button class="psf-fold ${fold ? 'is' : ''}" data-act="cd-psffold" aria-expanded="${!fold}" title="${fold ? 'Show the parts bar' : 'Fold the parts bar'}">${ico('chevD', 12)}${fold ? `<span>${esc(now)}</span>` : ''}</button>`;
+  el.classList.toggle('psf-folded', fold);
+  const html = fold ? chev : `${chev}<div class="psf-g" role="group" aria-label="Views">${views}</div><span class="psf-div" aria-hidden="true"></span><div class="psf-g psf-p" role="group" aria-label="Parts">${parts}${more}</div>`;
   if (el.innerHTML !== html) { el.innerHTML = html; psfFit(); } clearTimeout(psfFit.t2); psfFit.t2 = setTimeout(psfFit, 300); /* again once panels and fonts have settled */ if (C3 && C3.xA) c3XLabels(); }
 /* the parts bar fits the canvas, centred across its whole width (the Content Drawer's button is in the status bar): full buttons, then tighter ones,
    then two rows, and only past that the parts fold into a menu, so every part stays in reach (owner: Side A and Side B were cut off). An anchored
@@ -9851,6 +9864,7 @@ function cdAct(a, el) {
       if (all) { if (!cdAll()) cdAllSet(true); else if (three) cdPvApply(); }
       else if (three && UI.cdIso) cdIsoSet(null); else if (cdAll()) cdAllSet(false); else if (three) { C3.tx = 0; C3.ty = Math.round(C3.ry / (Math.PI * 2)) * Math.PI * 2; C3.tz = 44; C3.px = C3.py = 0; } /* Assembled again: the default view */
       if (!three) draw2D(); renderPsFaces(); renderPsTools(); setTimeout(renderPsStatus, 400); break; }
+    case 'cd-psffold': S.prefs.psfFold = !S.prefs.psfFold; save(); renderPsFaces(); break; /* fold the parts bar to a slim tab (remembered) */
     case 'cd-facemenu': { const r = el.getBoundingClientRect(), three = S.cd.view === '3d' && !!C3, vin = vinOn(c), fs = (vin ? VIN_FACES : PS_FACES).slice(); if (three) fs.splice(vin ? fs.findIndex(f => f[0] === 'vLabelA') : fs.findIndex(f => f[0] === 'disc'), 0, vin ? ['vOut', ISO_OUT.vOut] : ['cdOut', ISO_OUT.cdOut]);
       const items = [{ head: three ? 'Show one part' : 'Edit a sheet' }, ...fs.map(([k, l]) => ({ label: l, act: 'cd-face', k, icon: (three ? UI.cdIso === k : !cdAll() && S.cd.sheet === k) ? 'check' : null }))]; ctxMenu(r.left, r.top - 8 - (items.length * 34 + 14), items); break; } /* the parts bar on a narrow canvas */
     case 'cd-xpick': UI.fontOpen = false; S.cd.sheet = k; UI.cdSel = { sheet: k, id: null }; renderCdPanel(); break; /* a part's name in All parts (3D): its sheet, the view stays */

@@ -77,8 +77,14 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => !!document.querySelector('#qdrawer')), 'the Quick Drawer stays open after a drop');
     await tl(F.cover).dblclick(); await sleep(500);
     ok(await sheetLayers(F.cover, sh0) >= 1, 'double-clicking a picture places it too');
-    await drag(await mid(tl(logo)), await mid(w.locator('#psfaces button[data-k="front"]')));
-    ok(await ev(u => S.cd.sheet === 'front' && design(cdCol()).front.layers.some(l => l.src === u), logo), 'dragging a picture onto a part button places it on that part');
+    ok(await ev(() => !!document.querySelector('#psfaces').hidden), 'no parts bar on the print sheet');
+    const has3d = await ev(async () => { if (c3Off()) return false; cdAct('cd-view', { dataset: { k: '3d' } }); for (let i = 0; i < 80 && !(C3 && !C3.building && C3.r.domElement.isConnected); i++) await new Promise(r => setTimeout(r, 100)); return !!C3; });
+    if (!has3d) console.log('  (3D is off here: part-button drop skipped)');
+    else { await sleep(800); const pb = w.locator('#psfaces button[data-k="front"]');
+      if (await pb.count()) { await drag(await mid(tl(logo)), await mid(pb));
+        ok(await ev(u => S.cd.sheet === 'front' && design(cdCol()).front.layers.some(l => l.src === u), logo), 'in the 3D case, dragging a picture onto a part button places it on that part'); }
+      else ok(false, 'the 3D case has a parts bar'); }
+    await ev(() => cdAct('cd-view', { dataset: { k: '2d' } })); await sleep(700);
     ok(await ev(() => !document.querySelector('#dwhost')), 'placing never needed the full drawer');
     await shot('quick-drawer-placed');
 
