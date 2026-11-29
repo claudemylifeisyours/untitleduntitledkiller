@@ -12,6 +12,22 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.145 · 2026-11-29
+
+- Pages use the full height again: the player island floats instead of taking a strip across the top. Drag the island or its card anywhere and it snaps to the corners or the middle of the top and bottom.
+- A Content Drawer docked on the right owns that side top to bottom; the player bar, island, card and notes stay to its left, in small windows too.
+- While a window is open (like your profile), the player island stays on top so you can change songs without closing it.
+- The idle CD visualizer only comes up while music plays in the project or album you're in, with nothing else open, and opening the drawer or any window closes it.
+- Content Drawer folder styles: Artist, Producer (drum kits, samples, loops, MIDI, presets, plugins, templates, beats, stems, sessions) or Manager / Label (an Artists folder with each artist's projects and songs). Pick one in Settings › Content Drawer.
+- A project's files sit in folders by kind (Songs, Cover Art, CD designs and more); Show all files is there when you want everything at once. CDs and Vinyls have a folder per design with its images and 3D model.
+- Digital albums are no longer in the Content Drawer; local albums are under Albums › Local albums.
+- Social profiles have an Artist page key, and an artist's picture opens their page. Add your Instagram and TikTok to your profile; they show on your profile and artist page.
+- Listening stats moved to Social. The sidebar's Content Drawer key says Content Drawer, and Library no longer shows a count.
+- Messages: chat folders are one sorting key with a menu instead of a row of chips.
+- No more red can't-drop cursor while you drag songs.
+- Fixed: blank buttons (Go to current and others), the folder key off centre beside Play, the artist name's grey shadow, Waveform/Classic showing in the island's menu, and Open Content Drawer on digital albums.
+- Downloads: fresh installs always update, even with song files that have spaces in their names.
+
 ## 2.0.144 · 2026-11-29
 
 - Smoother everywhere: one set of soft, springy motions across the app, on computers, phones and the web. Settings › Reduce animations (or your system's reduce motion) turns it off.
