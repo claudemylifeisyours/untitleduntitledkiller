@@ -12,6 +12,20 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.125 · 2026-11-29
+
+- Sign-in works again, so the Feed and Messages load.
+
+## 2.0.124 · 2026-11-29
+
+- Feed: the Messages button is gone from the top bar; Messages has its own panel.
+- Creator: the font list is solid again instead of see-through over the sliders.
+- Creator: the Content Drawer button no longer covers the view tabs (Front, Back, Spine…).
+
+## 2.0.123 · 2026-11-29
+
+- The CD Player button starts the album at Disc 1, track 1 again, instead of on the disc of a paused song. A song from the album that is playing right now keeps playing.
+
 ## 2.0.122 · 2026-11-29
 
 - Export from anywhere: every one of your songs has Export (MP3, WAV or the original file) and Export settings… in its ⋯ and right-click menus, in All songs, projects, drawers, the CD Player and the viewer. Pick the format, MP3 quality and file name once in Export settings or Settings › Exported files.
