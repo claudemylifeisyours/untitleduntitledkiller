@@ -15,6 +15,7 @@
 // Signed in = a Firebase ID token in "Authorization: Bearer ...".
 
 import { adminPage } from './admin.js';
+import { artistsSite } from './artists-site.js'; // Music Store for Artists: /artists
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
 import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
 import { mobilePage } from './mobile.js';
@@ -146,6 +147,7 @@ async function route(req, env, ctx) {
       if (R) { const obj = await env.FILES.get(key, { range: { offset: R.start, length: R.end - R.start + 1 } }); return new Response(obj.body, { status: 206, headers: { ...hd, 'content-range': `bytes ${R.start}-${R.end}/${size}`, 'content-length': String(R.end - R.start + 1) } }); } }
     const obj = await env.FILES.get(key); if (!obj) return fail(404, 'File not found');
     return new Response(obj.body, { headers: { 'content-type': safeType(obj.httpMetadata && obj.httpMetadata.contentType), ...SAFE_HDRS, 'content-length': String(obj.size), 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' } }); } }
+  if ((p === '/artists' || p === '/artists/') && m === 'GET') return new Response(artistsSite({ apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT }, env.DEV_AUTH === '1'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS } }); // the website for artists (src/artists-site.js)
   if (p === '/admin' || p === '/admin/') return new Response(adminPage({ apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT }, env.DEV_AUTH === '1'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS } });
   // the public Store: listed releases and their covers
   if (p === '/v1/store' && m === 'GET') { const pay = payConfig(env); // SELECT *: the Store keeps working before migration 020 adds checkout

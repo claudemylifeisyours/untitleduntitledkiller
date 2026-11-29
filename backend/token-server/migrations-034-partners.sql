@@ -14,3 +14,6 @@ ALTER TABLE releases ADD COLUMN down_note TEXT;
 CREATE INDEX IF NOT EXISTS releases_owner ON releases(owner_uid);
 CREATE INDEX IF NOT EXISTS releases_family ON releases(family);
 CREATE INDEX IF NOT EXISTS releases_partner ON releases(partner_id);
+
+-- Partner applications (the Music Store for Artists site, /artists): an account on the Artist plan or higher asks; an admin approves or turns it down in the admin panel.
+CREATE TABLE IF NOT EXISTS partner_apps (uid TEXT PRIMARY KEY, created INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', decided_at INTEGER, decided_by TEXT);

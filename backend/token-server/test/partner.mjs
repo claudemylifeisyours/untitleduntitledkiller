@@ -83,8 +83,29 @@ await db.prepare("UPDATE profiles SET handle = 'sxteenways' WHERE uid = 'o333333
 ok('the account linked to the artist edits Movie (legacy owner by artist_user)', (await call('/v1/me/releases/sxteen-ways-movie', { as: owner, body: { description: 'hi' } })).s === 200);
 ok('and adds a vinyl to Movie', (await call('/v1/me/releases/sxteen-ways-movie/kit/vinyl/vFront', { as: owner, method: 'PUT', body: { data: PNG } })).s === 200);
 ok('but is not a partner, so cannot make a brand new release', (await call('/v1/me/releases', { as: owner, body: { title: 'N', artist: 'N' } })).s === 403);
+// applications: the Artist plan or higher, an admin decides
+const APPLICANT = 'q4444444:app@example.com';
+ok('a free account cannot apply', (await call('/v1/me/partner/apply', { as: APPLICANT, body: { note: 'hi' } })).s === 403 && (await call('/v1/me/partner', { as: APPLICANT })).j.canApply === false);
+await call('/v1/admin/plan', { as: ADMIN, body: { uid: 'q4444444', plan: 'artist' } });
+ok('an Artist plan account can apply', (await call('/v1/me/partner', { as: APPLICANT })).j.canApply === true && (await call('/v1/me/partner/apply', { as: APPLICANT, body: { note: 'I make beats' } })).s === 200);
+ok('a second application waits for a decision', (await call('/v1/me/partner/apply', { as: APPLICANT, body: {} })).s === 409);
+ok('only admins see applications', (await call('/v1/admin/partner-apps', { as: APPLICANT })).s === 403 && (await call('/v1/admin/partner-apps/q4444444/approve', { as: APPLICANT, body: {} })).s === 403);
+const apps = await call('/v1/admin/partner-apps', { as: ADMIN }); ok('admin sees the application with the plan', apps.j.apps[0].uid === 'q4444444' && apps.j.apps[0].status === 'pending' && apps.j.apps[0].plan === 'artist' && apps.j.apps[0].note === 'I make beats', apps.j);
+ok('approving makes a partner', (await call('/v1/admin/partner-apps/q4444444/approve', { as: ADMIN, body: {} })).s === 200 && /^ptn_/.test((await call('/v1/me/partner', { as: APPLICANT })).j.partnerId));
+ok('a decided application cannot be decided again', (await call('/v1/admin/partner-apps/q4444444/reject', { as: ADMIN, body: {} })).s === 404);
+// sales: copies, copies bought, revenue = price x copies bought, per day
+const SELL = 'r5555555:s@example.com'; await call('/v1/admin/partners', { as: ADMIN, body: { uid: 'r5555555' } });
+const sr = (await call('/v1/me/releases', { as: SELL, body: { title: 'Sold Out', artist: 'Sam', price: 300 } })).j.release; await call(`/v1/me/releases/${sr.id}/cover`, { as: SELL, body: { data: PNG } }); await call(`/v1/me/releases/${sr.id}/file`, { as: SELL, body: { name: '01 a.wav', data: b64(100) } });
+await db.prepare("UPDATE releases SET listed = 1 WHERE id = ?").bind(sr.id).run(); const T0 = Date.now() - 864e5;
+for (const [i, o] of ['purchase', 'purchase', 'free', 'gift'].entries()) await db.prepare("INSERT INTO tokens (id, release, owner, no, origin, minted) VALUES (?, ?, ?, ?, ?, ?)").bind('tok_t' + i, sr.id, 'buyer' + i, i + 1, o, T0 + i).run();
+const sl = await call('/v1/me/sales', { as: SELL }); ok('sales: 4 copies, 2 bought, revenue is price x 2', sl.j.releases[0].copies === 4 && sl.j.releases[0].sold === 2 && sl.j.releases[0].cents === 600 && sl.j.total.cents === 600 && sl.j.days.length === 1 && sl.j.days[0].cents === 600, sl.j);
+ok('sales only show my releases', (await call('/v1/me/sales', { as: FRIEND })).j.releases.length === 0);
+// the website
+const site = await mf.dispatchFetch('http://x/artists'); const html = await site.text();
+ok('the Artists site is served as a page', site.status === 200 && /Music Store for Artists/.test(html) && /frame-ancestors/.test(site.headers.get('content-security-policy') || '') && /text\/html/.test(site.headers.get('content-type')));
+{ const sc = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x => x[1]).sort((a, b) => b.length - a.length)[0]; let good = true; try { new Function(sc); } catch (e) { good = e.message; } ok('its script parses', good === true, good); }
 // admin: list, takedown, restore, revoke
-const L = await call('/v1/admin/partners', { as: ADMIN }); ok('admin sees the partner and what they published', L.j.partners[0].releases.some(r => r.id === id), L.j);
+const L = await call('/v1/admin/partners', { as: ADMIN }); ok('admin sees the partner and what they published', L.j.partners.find(x => x.uid === 'p1111111').releases.some(r => r.id === id), L.j);
 ok('only admins take down', (await call(`/v1/admin/partner-release/${id}/takedown`, { as: PT, body: {} })).s === 403);
 ok('admin takes it down', (await call(`/v1/admin/partner-release/${id}/takedown`, { as: ADMIN, body: { note: 'test' } })).s === 200 && !(await call('/v1/store')).j.releases.some(r => r.id === id));
 ok('the creator cannot publish it again', (await call(`/v1/me/releases/${id}/publish`, { as: PT, body: { verifier: VER } })).s === 400);

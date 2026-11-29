@@ -6,7 +6,10 @@
 // (ptn_xxxxxxxx) are set from the admin panel only.
 //
 //   GET    /v1/me/partner                              am I a partner? my partner ID, and whether my PIN is set / locked
+//   POST   /v1/me/partner/apply {note?}                ask to become a Partner (Artist plan or higher); an admin decides
+//   GET    /v1/me/sales                                copies and revenue of my releases, per release and per day (price x copies bought)
 //   GET    /v1/me/releases                             the releases I made (drafts too)
+//   GET    /v1/admin/partner-apps  |  POST /v1/admin/partner-apps/:uid/(approve|reject)   applications                    (admin)
 //   POST   /v1/me/releases {title, artist?, description?, price?, free?, size?, id?, from?, edition?}
 //                                                      a new draft. Partner only; or, with from (a release of mine) and edition 'deluxe'|'sequel',
 //                                                      a new release in that release's family (any creator of it)
@@ -32,6 +35,7 @@
 import { pinCheck, overLimit, MAX_PIN_TRIES } from './messages.js';
 import { hit } from './limits.js';
 import { checkUpc, checkIsrcs } from './charts.js';
+import { tierAtLeast } from './cloud.js';
 
 export const FRESH_SECS = 300; // a publish needs a sign-in no older than this
 const ID = /^[a-z0-9-]{3,64}$/, KEY = /^[a-zA-Z]{2,12}$/, CTRL = /[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/;
@@ -80,8 +84,16 @@ function publishProblem(r) {
   return '';
 }
 
+/* make an account a partner: the ID (ptn_xxxxxxxx) is made here, once, and never changes; a revoke keeps the row and a new grant brings the same ID back */
+async function grantPartner(env, user, uid, note) {
+  const DB = env.DB; let row = await DB.prepare('SELECT * FROM partners WHERE uid = ?').bind(uid).first();
+  if (row) await DB.prepare("UPDATE partners SET revoked_at = NULL, revoked_by = NULL, granted_by = ?, note = COALESCE(NULLIF(?, ''), note) WHERE uid = ?").bind(user.email || user.uid, note || '', uid).run();
+  else for (let i = 0; i < 6 && !row; i++) { const pid = 'ptn_' + rand(8); try { await DB.prepare('INSERT INTO partners (uid, partner_id, granted_at, granted_by, note) VALUES (?, ?, ?, ?, ?)').bind(uid, pid, Date.now(), user.email || user.uid, note || '').run(); row = { partner_id: pid }; } catch (e) { if (i === 5) throw e; } }
+  row = await DB.prepare('SELECT * FROM partners WHERE uid = ?').bind(uid).first(); await audit(env, user, 'partner-grant', uid, { partner_id: row.partner_id }); return row;
+}
+
 export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, releaseSeen }) {
-  const mine = p === '/v1/me/partner' || p === '/v1/me/releases' || p.startsWith('/v1/me/releases/'), adm = p.startsWith('/v1/admin/partners') || p.startsWith('/v1/admin/partner-release/'), pub = /^\/v1\/store\/[^/]+\/vinyl\/[a-zA-Z]{2,12}$/.test(p);
+  const mine = p === '/v1/me/partner' || p === '/v1/me/partner/apply' || p === '/v1/me/sales' || p === '/v1/me/releases' || p.startsWith('/v1/me/releases/'), adm = p.startsWith('/v1/admin/partners') || p.startsWith('/v1/admin/partner-apps') || p.startsWith('/v1/admin/partner-release/'), pub = /^\/v1\/store\/[^/]+\/vinyl\/[a-zA-Z]{2,12}$/.test(p);
   if (!mine && !adm && !pub) return null;
   const DB = env.DB; let _b; const jbody = async () => _b !== undefined ? _b : (_b = await req.json().then(v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}).catch(() => ({})));
   const big = (max) => { const cl = +(req.headers.get('content-length') || 0); return cl > max; };
@@ -113,13 +125,16 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
       if (!uid && h) { const pr = await DB.prepare('SELECT uid FROM profiles WHERE handle = ?').bind(h).first(); if (!pr) return fail(404, `@${h} has no profile yet: that account must open its profile once`); uid = pr.uid; }
       if (!/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return fail(400, 'Give a username (handle) or an account ID');
       const note = clean(b.note || '', 200); if (note === null) return fail(400, 'That note has characters that are not allowed');
-      let row = await DB.prepare('SELECT * FROM partners WHERE uid = ?').bind(uid).first(), now = Date.now();
-      if (row) { await DB.prepare('UPDATE partners SET revoked_at = NULL, revoked_by = NULL, granted_by = ?, note = COALESCE(NULLIF(?, \'\'), note) WHERE uid = ?').bind(user.email || user.uid, note, uid).run(); } // the same partner ID comes back
-      else for (let i = 0; i < 6 && !row; i++) { // the partner ID is made here, once, and never changes
-        const pid = 'ptn_' + rand(8); try { await DB.prepare('INSERT INTO partners (uid, partner_id, granted_at, granted_by, note) VALUES (?, ?, ?, ?, ?)').bind(uid, pid, now, user.email || user.uid, note || '').run(); row = { partner_id: pid }; } catch (e) { if (i === 5) throw e; } }
-      row = await DB.prepare('SELECT * FROM partners WHERE uid = ?').bind(uid).first(); await audit(env, user, 'partner-grant', uid, { partner_id: row.partner_id });
-      return json({ ok: true, uid, partner_id: row.partner_id });
+      const row = await grantPartner(env, user, uid, note); return json({ ok: true, uid, partner_id: row.partner_id });
     }
+    if (p === '/v1/admin/partner-apps' && m === 'GET') {
+      const rows = (await DB.prepare("SELECT a.*, pr.handle, pr.name, pr.artist, c.plan FROM partner_apps a LEFT JOIN profiles pr ON pr.uid = a.uid LEFT JOIN cloud_users c ON c.uid = a.uid ORDER BY (a.status = 'pending') DESC, a.created DESC LIMIT 300").all()).results;
+      return json({ apps: rows.map(r => ({ uid: r.uid, handle: r.handle || null, name: r.name || '', artist: r.artist || '', plan: r.plan || 'free', note: r.note || '', status: r.status, created: r.created, decided_at: r.decided_at || null, decided_by: r.decided_by || null })) });
+    }
+    { const ap = p.match(/^\/v1\/admin\/partner-apps\/([A-Za-z0-9_-]{6,128})\/(approve|reject)$/); if (ap && m === 'POST') {
+      const a = await DB.prepare("SELECT * FROM partner_apps WHERE uid = ? AND status = 'pending'").bind(ap[1]).first(); if (!a) return fail(404, 'No pending application from that account');
+      if (ap[2] === 'approve') await grantPartner(env, user, ap[1], 'applied on the Artists site');
+      await DB.prepare('UPDATE partner_apps SET status = ?, decided_at = ?, decided_by = ? WHERE uid = ?').bind(ap[2] === 'approve' ? 'approved' : 'rejected', Date.now(), user.email || user.uid, ap[1]).run(); await audit(env, user, 'partner-app-' + ap[2], ap[1]); return json({ ok: true }); } }
     { const rv = p.match(/^\/v1\/admin\/partners\/([A-Za-z0-9_-]{6,128})\/revoke$/); if (rv && m === 'POST') {
       const r = await DB.prepare('UPDATE partners SET revoked_at = ?, revoked_by = ? WHERE uid = ? AND revoked_at IS NULL').bind(Date.now(), user.email || user.uid, rv[1]).run(); if (!r.meta.changes) return fail(404, 'That account is not an active partner');
       await audit(env, user, 'partner-revoke', rv[1]); return json({ ok: true }); } }
@@ -134,7 +149,27 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
   /* ---------- me ---------- */
   if (p === '/v1/me/partner' && m === 'GET') {
     const pt = await partnerOf(env, user.uid), bk = await DB.prepare('SELECT tries, locked FROM key_backups WHERE uid = ?').bind(user.uid).first().catch(() => null);
-    return json({ partner: !!pt, partnerId: pt ? pt.partner_id : null, admin, pin: { set: !!bk, locked: !!(bk && (bk.locked || bk.tries >= MAX_PIN_TRIES)), triesLeft: bk ? (bk.locked ? 0 : MAX_PIN_TRIES - bk.tries) : 0 }, freshSecs: FRESH_SECS });
+    const ap = await DB.prepare('SELECT status, created FROM partner_apps WHERE uid = ?').bind(user.uid).first(), cu = await DB.prepare('SELECT plan, plan_until FROM cloud_users WHERE uid = ?').bind(user.uid).first().catch(() => null);
+    return json({ partner: !!pt, partnerId: pt ? pt.partner_id : null, admin, canApply: tierAtLeast(cu, 'artist'), application: ap ? { status: ap.status, at: ap.created } : null, pin: { set: !!bk, locked: !!(bk && (bk.locked || bk.tries >= MAX_PIN_TRIES)), triesLeft: bk ? (bk.locked ? 0 : MAX_PIN_TRIES - bk.tries) : 0 }, freshSecs: FRESH_SECS });
+  }
+  if (p === '/v1/me/partner/apply' && m === 'POST') {
+    if (await partnerOf(env, user.uid)) return fail(409, 'You are already a Partner');
+    const cu = await DB.prepare('SELECT plan, plan_until FROM cloud_users WHERE uid = ?').bind(user.uid).first().catch(() => null); if (!tierAtLeast(cu, 'artist')) return fail(403, 'Partner applications are open to accounts on the Artist plan or higher');
+    if (await hit(env, user.uid + ':partnerapp', 5, 864e5)) return fail(429, 'Slow down a little'); const note = clean((await jbody()).note || '', 500); if (note === null) return fail(400, 'That note has characters that are not allowed');
+    const old = await DB.prepare('SELECT status FROM partner_apps WHERE uid = ?').bind(user.uid).first(); if (old && old.status === 'pending') return fail(409, 'Your application is waiting for a decision');
+    await DB.prepare("INSERT INTO partner_apps (uid, created, note, status) VALUES (?, ?, ?, 'pending') ON CONFLICT(uid) DO UPDATE SET created = excluded.created, note = excluded.note, status = 'pending', decided_at = NULL, decided_by = NULL").bind(user.uid, Date.now(), note).run();
+    return json({ ok: true });
+  }
+  if (p === '/v1/me/sales' && m === 'GET') { // copies and revenue of the releases I made. Revenue is price x copies bought (origin 'purchase'); free copies, codes and gifts are counted as copies only
+    const rels = (await DB.prepare("SELECT id, title, price, free, size, listed, created FROM releases WHERE owner_uid = ? OR (owner_uid IS NULL AND artist_user IS NOT NULL AND artist_user = (SELECT handle FROM profiles WHERE uid = ?)) ORDER BY created DESC").bind(user.uid, user.uid).all()).results;
+    if (!rels.length) return json({ releases: [], days: [], total: { copies: 0, sold: 0, cents: 0 } });
+    const ids = rels.map(r => r.id), ph = ids.map(() => '?').join(','), since = Date.now() - 90 * 864e5;
+    const by = (await DB.prepare(`SELECT release, COUNT(*) copies, SUM(origin = 'purchase') sold FROM tokens WHERE release IN (${ph}) GROUP BY release`).bind(...ids).all()).results, per = Object.fromEntries(by.map(x => [x.release, x]));
+    const day = (await DB.prepare(`SELECT release, strftime('%Y-%m-%d', minted / 1000, 'unixepoch') d, COUNT(*) copies, SUM(origin = 'purchase') sold FROM tokens WHERE release IN (${ph}) AND minted >= ? GROUP BY release, d ORDER BY d`).bind(...ids, since).all()).results;
+    const price = Object.fromEntries(rels.map(r => [r.id, r.free ? 0 : r.price])), days = {};
+    for (const x of day) { const d = days[x.d] || (days[x.d] = { day: x.d, copies: 0, sold: 0, cents: 0 }); d.copies += x.copies; d.sold += x.sold || 0; d.cents += (x.sold || 0) * price[x.release]; }
+    const out = rels.map(r => { const t = per[r.id] || {}; return { id: r.id, title: r.title, listed: !!r.listed, price: r.price, free: !!r.free, copies: t.copies || 0, sold: t.sold || 0, cents: (t.sold || 0) * price[r.id] }; });
+    return json({ releases: out, days: Object.values(days), total: out.reduce((a, r) => ({ copies: a.copies + r.copies, sold: a.sold + r.sold, cents: a.cents + r.cents }), { copies: 0, sold: 0, cents: 0 }) });
   }
   if (p === '/v1/me/releases' && m === 'GET') {
     const rows = admin && new URL(req.url).searchParams.get('all') === '1' ? (await DB.prepare('SELECT * FROM releases ORDER BY created DESC').all()).results
@@ -204,7 +239,7 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
       if (typeof b.verifier !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(b.verifier)) return json({ error: 'Enter your PIN', code: 'pin_needed' }, 400);
       const bk = await DB.prepare('SELECT * FROM key_backups WHERE uid = ?').bind(user.uid).first(); if (!bk) return json({ error: 'Set a PIN first (Social › Messages), then publish', code: 'no_pin' }, 428);
       const r = await pinCheck(env, user.uid, b.verifier, bk);
-      if (!r.ok) { await audit(env, user, 'partner-pin-fail', id); return json({ error: r.noTry || r.locked ? 'Too many wrong PINs. The PIN is locked.' : 'Wrong PIN', triesLeft: r.triesLeft, locked: !!r.locked, code: r.locked ? 'pin_locked' : 'pin_wrong' }, r.noTry ? 423 : 403); }
+      if (!r.ok) { await audit(env, user, 'partner-pin-fail', id); return json({ error: r.noTry || r.locked ? 'Too many wrong PINs. The PIN is locked.' : `Wrong PIN. ${r.triesLeft} ${r.triesLeft === 1 ? 'try' : 'tries'} left.`, triesLeft: r.triesLeft, locked: !!r.locked, code: r.locked ? 'pin_locked' : 'pin_wrong' }, r.noTry ? 423 : 403); }
     }
     await touch({ listed: 1 }); await audit(env, user, 'release-publish', id, { partner: pt ? pt.partner_id : null }); return json({ ok: true, release: relOut(rel) });
   }

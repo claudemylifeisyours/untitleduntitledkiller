@@ -1,0 +1,205 @@
+// Music Store for Artists (/artists): the website where an artist makes and edits their Music Store releases, sees sales, adds a vinyl, and Partners publish.
+// Sign in with the Compass account (Google, like /admin). The page only draws controls; every call is checked on the server (src/partner.js: creator or admin only).
+// Compass Movie theme: dark gunmetal (#06080c ground, #0f131a panels, #eef3fa text, #78bcff accent), chrome buttons with a silver main button, Arial; light mode is Movie's silver.
+import { E2E_PAGE } from './e2e-page.js'; // window.CompassE2E: the PIN check value is made here in the browser; the PIN itself never leaves the page
+
+const CSS = String.raw`
+:root { --bg: #06080c; --panel: #0f131a; --panel2: #151b25; --line: #2a3340; --ink: #eef3fa; --ink2: #b9c4d3; --ink3: #8d9aac; --acc: #78bcff; --bad: #ff8b8b; --ok: #6fe0a0;
+  --btn1: #3a4352; --btn2: #1d232e; --btnl: #5a6577; --btnk: #eef3fa; --pb1: #f4f7fb; --pb2: #aab4c2; --pbk: #0b0f16; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #dfe3e9; --panel: #f3f5f8; --panel2: #e6e9ee; --line: #b5bdc9; --ink: #10151d; --ink2: #3a4452; --ink3: #5d6878; --acc: #0b5fc4; --bad: #b3261e; --ok: #11713f;
+  --btn1: #fbfcfd; --btn2: #c4cad3; --btnl: #8f99a8; --btnk: #10151d; --pb1: #5f6b7c; --pb2: #2c3440; --pbk: #ffffff; } }
+:root[data-theme="light"] { --bg: #dfe3e9; --panel: #f3f5f8; --panel2: #e6e9ee; --line: #b5bdc9; --ink: #10151d; --ink2: #3a4452; --ink3: #5d6878; --acc: #0b5fc4; --bad: #b3261e; --ok: #11713f;
+  --btn1: #fbfcfd; --btn2: #c4cad3; --btnl: #8f99a8; --btnk: #10151d; --pb1: #5f6b7c; --pb2: #2c3440; --pbk: #ffffff; }
+* { box-sizing: border-box; } html { color-scheme: dark light; } body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Arial, Helvetica, sans-serif; }
+a { color: var(--acc); } h1, h2, h3 { margin: 0; } h1 { font-size: 30px; } h2 { font-size: 20px; } h3 { font-size: 17px; margin: 22px 0 8px; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 60px; } header.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 6px 0 18px; } header.top .grow, .grow { flex: 1; }
+.brand { display: flex; align-items: center; gap: 12px; } .brand b { font-size: 20px; } .brand small { display: block; color: var(--ink3); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 0 0 16px; } .faint { color: var(--ink3); } .small { font-size: 14px; }
+button, .btn { font: inherit; font-weight: 700; color: var(--btnk); background: linear-gradient(180deg, var(--btn1), var(--btn2)); border: 1px solid var(--btnl); border-radius: 10px; padding: 9px 16px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 2px 4px rgba(0,0,0,.35); min-height: 42px; }
+button:hover { filter: brightness(1.1); } button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+button.main { color: var(--pbk); background: linear-gradient(180deg, var(--pb1), var(--pb2)); border-color: var(--btnl); } button.sm { padding: 5px 11px; min-height: 36px; font-size: 14px; } button:disabled { opacity: .5; cursor: default; } button.danger { color: var(--bad); }
+input, select, textarea { font: inherit; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; width: 100%; min-height: 42px; } textarea { resize: vertical; min-height: 96px; }
+label { display: block; font-weight: 700; margin: 12px 0 4px; } .chk { display: flex; align-items: center; gap: 8px; } .chk input { width: 20px; min-height: 20px; height: 20px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .gap { margin-top: 14px; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); font-size: 13px; font-weight: 700; color: var(--ink2); } .badge.ok { color: var(--ok); border-color: var(--ok); } .badge.bad { color: var(--bad); border-color: var(--bad); } .badge.acc { color: var(--acc); border-color: var(--acc); }
+.msg { min-height: 22px; margin: 8px 0 0; font-weight: 700; color: var(--ok); } .msg.bad { color: var(--bad); } .busy { padding: 10px 14px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); } th { color: var(--ink3); font-size: 13px; text-transform: uppercase; letter-spacing: .05em; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; } .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; } .stat b { display: block; font-size: 26px; } .stat span { color: var(--ink3); font-size: 14px; }
+.chart { width: 100%; height: 150px; display: block; } .chart rect { fill: var(--acc); } .chart text { fill: var(--ink3); font-size: 11px; } .chart line { stroke: var(--line); }
+.rel { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .rel:last-child { border-bottom: 0; } .th { width: 56px; height: 56px; border-radius: 8px; flex: none; background: var(--panel2) center/cover; border: 1px solid var(--line); } .rel .t { flex: 1; min-width: 0; } .rel .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: start; } .cv { aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2) center/cover; margin-bottom: 10px; width: 100%; }
+ol.songs { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } ol.songs li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel2); } ol.songs li:last-child { border-bottom: 0; } ol.songs .n { width: 26px; color: var(--ink3); font-weight: 700; } ol.songs .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmt { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); margin-bottom: 10px; } .fmt > div:first-child { min-width: 140px; }
+.crumb { margin: 0 0 12px; } .crumb a { cursor: pointer; font-weight: 700; } [hidden] { display: none !important; }
+@media (max-width: 700px) { .edit, .two, .stats { grid-template-columns: 1fr; } }
+`;
+
+const JS = String.raw`
+var CFG = window.__CFG, DEV = window.__DEV, $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+var auth;
+if (DEV) { // local tests only: the Worker runs with DEV_AUTH=1 and takes a dev:<uid>:<email> token
+  var L = [], mk = function (u) { return u && u.uid ? { uid: u.uid, email: u.email, getIdToken: function () { return Promise.resolve('dev:' + u.uid + ':' + u.email); }, reauthenticateWithPopup: function () { return Promise.resolve(); } } : null; }, saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem('cpDevUser') || 'null'); } catch (e) { }
+  auth = { currentUser: mk(saved), onAuthStateChanged: function (f) { L.push(f); setTimeout(function () { f(auth.currentUser); }, 0); }, signOut: function () { try { sessionStorage.removeItem('cpDevUser'); } catch (e) { } auth.currentUser = null; L.forEach(function (f) { f(null); }); return Promise.resolve(); },
+    devSignIn: function (uid, email) { var u = { uid: uid, email: email }; try { sessionStorage.setItem('cpDevUser', JSON.stringify(u)); } catch (e) { } auth.currentUser = mk(u); L.forEach(function (f) { f(auth.currentUser); }); } };
+} else { firebase.initializeApp(CFG); auth = firebase.auth(); }
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+var usd = function (c) { return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+async function api(path, opt) { opt = opt || {}; var t = await auth.currentUser.getIdToken(); var r = await fetch(path, { method: opt.method || (opt.body !== undefined ? 'POST' : 'GET'), headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: opt.body !== undefined ? JSON.stringify(opt.body) : undefined });
+  var j = await r.json().catch(function () { return {}; }); if (!r.ok) { var e = new Error(j.error || 'Something went wrong (' + r.status + ')'); e.code = j.code; e.data = j; throw e; } return j; }
+var say = function (t, bad) { var e = $('#msg'); if (e) { e.textContent = t || ''; e.className = 'msg' + (bad ? ' bad' : ''); } };
+var busy = function (t) { var e = $('#busy'); if (e) { e.textContent = t || ''; e.hidden = !t; } $$('#view button, #view input, #view select, #view textarea').forEach(function (b) { b.disabled = !!t; }); };
+var dataUrl = function (b) { return new Promise(function (res, rej) { var f = new FileReader(); f.onload = function () { res(String(f.result)); }; f.onerror = function () { rej(new Error("Couldn't read that file")); }; f.readAsDataURL(b); }); };
+var AUDIO = /\.(wav|mp3|m4a|aac|flac|ogg|opus|aif|aiff)$/i, song = function (n) { return n.replace(/\.[^.]+$/, '').replace(/^\d+\s*[-.]?\s*/, ''); };
+var ME = null, RELS = [], SALES = null, OPEN = null, PUB = null, REN = -1;
+
+auth.onAuthStateChanged(function (u) { $('#signin').hidden = !!u; $('#app').hidden = !u; $('#who').textContent = u ? (u.email || u.uid) : ''; if (u) boot(); });
+$('#go').onclick = function () { DEV ? auth.devSignIn($('#dev-uid').value.trim(), $('#dev-email').value.trim()) : auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function (e) { $('#smsg').textContent = e.message; }); };
+$('#out').onclick = function () { auth.signOut(); };
+$('#theme').onclick = function () { var d = document.documentElement, cur = d.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); d.dataset.theme = cur === 'light' ? 'dark' : 'light'; try { localStorage.setItem('artistsTheme', d.dataset.theme); } catch (e) { } };
+try { var th = localStorage.getItem('artistsTheme'); if (th) document.documentElement.dataset.theme = th; } catch (e) { }
+
+async function boot() { try { ME = await api('/v1/me/partner'); var l = await api('/v1/me/releases'); RELS = l.releases || []; SALES = await api('/v1/me/sales'); } catch (e) { $('#view').innerHTML = '<div class="card"><b>Could not load.</b> ' + esc(e.message) + '</div>'; return; } route(); }
+addEventListener('hashchange', route);
+function route() { var h = location.hash.replace(/^#\/?/, '').split('/'); if (h[0] === 'r' && h[1]) { OPEN = decodeURIComponent(h[1]); return drawEdit(); } if (h[0] === 'new') return drawNew(); OPEN = null; PUB = null; drawHome(); }
+var go = function (h) { if (location.hash === h) route(); else location.hash = h; };
+async function reload() { var l = await api('/v1/me/releases'); RELS = l.releases || []; SALES = await api('/v1/me/sales'); }
+
+/* ---------- home: status, sales, releases ---------- */
+function statusCard() {
+  if (ME.partner) return '<div class="card"><div class="row"><b>You are a Partner</b><span class="badge ok">' + esc(ME.partnerId) + '</span><span class="faint small">You can publish new releases to the Music Store. Each publish asks for your PIN.</span></div></div>';
+  var a = ME.application;
+  if (a && a.status === 'pending') return '<div class="card"><b>Your Partner application is waiting.</b> <span class="faint">Compass will decide soon. You can still edit your own releases.</span></div>';
+  if (ME.canApply) return '<div class="card"><b>Become a Partner</b><p class="faint" style="margin:6px 0 10px">Partners put new releases in the Music Store without a verification step. Tell us a little about your music.' + (a && a.status === 'rejected' ? ' Your last application was turned down; you can apply again.' : '') + '</p><label for="app-note">About you (optional)</label><textarea id="app-note" maxlength="500"></textarea><div class="row gap"><button class="main" data-a="apply">Apply</button></div></div>';
+  return '<div class="card"><b>Partners</b><p class="faint" style="margin:6px 0 0">Partner applications are open to accounts on the Artist plan or higher. You can still edit releases that are yours.</p></div>';
+}
+function chart() {
+  var d = SALES.days || [], map = {}; d.forEach(function (x) { map[x.day] = x; }); var days = [], t = new Date(); for (var i = 29; i >= 0; i--) { var k = new Date(t.getTime() - i * 864e5).toISOString().slice(0, 10); days.push(map[k] || { day: k, copies: 0, sold: 0, cents: 0 }); }
+  var useCents = days.some(function (x) { return x.cents > 0; }), val = function (x) { return useCents ? x.cents : x.copies; }, mx = Math.max.apply(null, days.map(val).concat([1])), W = 600, H = 150, bw = W / 30;
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + (useCents ? 'Revenue' : 'Copies') + ' per day, last 30 days"><line x1="0" x2="' + W + '" y1="125" y2="125"/>' + days.map(function (x, i) { var h = Math.round(val(x) / mx * 105); return '<rect x="' + (i * bw + 2) + '" y="' + (125 - h) + '" width="' + (bw - 4) + '" height="' + Math.max(h, val(x) ? 2 : 0) + '" rx="2"><title>' + x.day + ': ' + (useCents ? usd(x.cents) : x.copies + ' copies') + '</title></rect>'; }).join('') + '<text x="0" y="145">' + days[0].day.slice(5) + '</text><text x="' + W + '" y="145" text-anchor="end">' + days[29].day.slice(5) + '</text><text x="0" y="12">' + (useCents ? usd(mx) : mx + ' copies') + '</text></svg><div class="faint small">' + (useCents ? 'Revenue per day' : 'Copies per day') + ', last 30 days</div>';
+}
+function drawHome() {
+  var T = SALES.total, per = {}; SALES.releases.forEach(function (r) { per[r.id] = r; });
+  $('#view').innerHTML = statusCard() + '<div class="msg" id="msg"></div>'
+    + '<div class="card"><h2>Sales</h2><div class="stats gap"><div class="stat"><b>' + T.copies + '</b><span>Copies in libraries</span></div><div class="stat"><b>' + T.sold + '</b><span>Copies bought</span></div><div class="stat"><b>' + usd(T.cents) + '</b><span>Revenue (price × copies bought)</span></div></div>' + chart()
+    + (SALES.releases.length ? '<table class="gap"><thead><tr><th>Release</th><th class="n">Copies</th><th class="n">Bought</th><th class="n">Revenue</th></tr></thead><tbody>' + SALES.releases.map(function (r) { return '<tr><td>' + esc(r.title) + '</td><td class="n">' + r.copies + '</td><td class="n">' + r.sold + '</td><td class="n">' + usd(r.cents) + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>'
+    + '<div class="card"><div class="row"><h2 class="grow">Your releases</h2>' + (ME.partner ? '<button class="main" data-a="new">New release</button>' : '') + '</div>'
+    + (RELS.length ? RELS.map(function (r) { return '<div class="rel"><span class="th" style="' + (r.cover ? 'background-image:url(&quot;' + esc(r.cover) + '&quot;)' : '') + '"></span><span class="t"><b>' + esc(r.title) + '</b><span class="faint small">' + esc(r.artist) + (r.edition ? ' · ' + esc(r.edition) : '') + (r.vinylkit ? ' · Vinyl' : '') + (r.cdkit ? ' · CD' : '') + '</span></span>' + (r.down ? '<span class="badge bad">Taken down</span>' : r.listed ? '<span class="badge ok">In the Store</span>' : '<span class="badge">Draft</span>') + '<button class="sm" data-a="open" data-id="' + esc(r.id) + '">Edit</button></div>'; }).join('') : '<p class="faint">' + (ME.partner ? 'Nothing yet. Make your first release.' : 'You have no releases yet.') + '</p>') + '</div>';
+}
+document.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b || b.disabled) return; var a = b.dataset.a, id = b.dataset.id, k = b.dataset.k; ACT[a] && ACT[a](id, k, b); });
+
+/* ---------- new release ---------- */
+function drawNew() { var who = ''; $('#view').innerHTML = '<p class="crumb"><a data-a="home">Music Store for Artists</a> › New release</p><div class="card"><h2>New release</h2><p class="faint">It starts as a draft. Add the cover and songs, then publish it.</p><label for="n-title">Title</label><input id="n-title" maxlength="200" autocomplete="off"><label for="n-artist">Artist name</label><input id="n-artist" maxlength="200" autocomplete="off" value="' + esc(who) + '">'
+  + '<div class="msg" id="msg"></div><div class="row gap"><button class="main" data-a="create">Create the draft</button><button data-a="home">Cancel</button></div></div>';
+  var f = RELS[0]; if (f && !$('#n-artist').value) $('#n-artist').value = f.artist; $('#n-title').focus(); }
+
+/* ---------- edit ---------- */
+function rel() { return RELS.filter(function (r) { return r.id === OPEN; })[0]; }
+function kitRow(kind, K, label, hint) { return '<div class="fmt"><div><b>' + label + '</b><div class="faint small">' + (K ? K.keys.length + ' panel' + (K.keys.length === 1 ? '' : 's') + ' attached' : 'None yet') + '</div></div><div class="grow small faint">' + hint + '</div><button class="sm" data-a="kit" data-k="' + kind + '">' + (K ? 'Replace' : 'Add') + ' ' + (kind === 'cd' ? 'CD' : 'vinyl') + '</button>' + (K ? '<button class="sm danger" data-a="kitx" data-k="' + kind + '">Remove</button>' : '') + '<input type="file" id="kit-' + kind + '" accept="image/png,image/jpeg,.zip,application/zip" multiple hidden></div>'; }
+function drawEdit() {
+  var r = rel(); if (!r) { $('#view').innerHTML = '<div class="card">That release is not here. <a data-a="home">Back</a></div>'; return; }
+  var audio = (r.files || []).filter(function (f) { return AUDIO.test(f); }), fam = RELS.filter(function (x) { return x.id !== r.id && r.family && (x.family === r.family || x.id === r.family); }), root = r.family && RELS.filter(function (x) { return x.id === r.family; })[0];
+  var editions = (root && root.id !== r.id ? [root] : []).concat(fam.filter(function (x) { return !root || x.id !== root.id; }));
+  $('#view').innerHTML = '<p class="crumb"><a data-a="home">Music Store for Artists</a> › ' + esc(r.title) + '</p>'
+    + '<div class="row"><h1 class="grow">' + esc(r.title) + '</h1>' + (r.down ? '<span class="badge bad">Taken down</span>' : r.listed ? '<span class="badge ok">In the Store</span>' : '<span class="badge">Draft</span>') + '</div>'
+    + (r.down ? '<p class="msg bad">Compass took this release down' + (r.down.note ? ': ' + esc(r.down.note) : '') + '. Contact support to put it back.</p>' : '')
+    + '<div class="busy" id="busy" role="status" hidden></div><div class="msg" id="msg" role="status"></div>'
+    + '<div class="card edit"><div><div class="cv" style="' + (r.cover ? 'background-image:url(&quot;' + esc(r.cover) + '&quot;)' : '') + '"></div><button class="sm" data-a="cover">' + (r.cover ? 'Change cover' : 'Add cover') + '</button><input type="file" id="cover-f" accept="image/jpeg,image/png,image/webp" hidden></div>'
+    + '<div><label for="e-title">Title</label><input id="e-title" maxlength="200" value="' + esc(r.title) + '"><label for="e-artist">Artist name</label><input id="e-artist" maxlength="200" value="' + esc(r.artist) + '">'
+    + '<div class="two"><div><label for="e-price">Price (USD)</label><input id="e-price" inputmode="decimal" value="' + (r.free ? '' : (r.price / 100).toFixed(2)) + '"' + (r.free ? ' disabled' : '') + '></div><div><label for="e-size">Copies (empty = unlimited)</label><input id="e-size" inputmode="numeric" value="' + (r.size == null ? '' : r.size) + '"></div></div>'
+    + '<label class="chk"><input type="checkbox" id="e-free"' + (r.free ? ' checked' : '') + '> Free</label><label for="e-desc">Description</label><textarea id="e-desc" maxlength="2000">' + esc(r.description) + '</textarea><div class="row gap"><button class="main" data-a="save">Save details</button></div></div></div>'
+    + '<div class="card"><h2>Songs <span class="faint small">' + audio.length + '</span></h2><p class="faint small">Add bonus tracks any time. Songs are WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF.</p><ol class="songs gap">'
+    + (audio.map(function (n, i) { return '<li>' + (REN === i ? '<input id="ren" maxlength="150" value="' + esc(song(n)) + '" aria-label="Song title"><button class="sm main" data-a="rensave" data-id="' + i + '">Save</button><button class="sm" data-a="ren" data-id="-1">Cancel</button>'
+      : '<span class="n">' + (i + 1) + '</span><span class="t">' + esc(song(n)) + '</span><button class="sm" data-a="up" data-id="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up">Up</button><button class="sm" data-a="down" data-id="' + i + '"' + (i < audio.length - 1 ? '' : ' disabled') + ' aria-label="Move down">Down</button><button class="sm" data-a="ren" data-id="' + i + '">Rename</button><button class="sm danger" data-a="del" data-id="' + i + '">Remove</button>') + '</li>'; }).join('') || '<li class="faint">No songs yet.</li>')
+    + '</ol><div class="row gap"><button class="sm" data-a="songs">Add songs</button><input type="file" id="songs-f" accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus,.aif,.aiff,audio/*" multiple hidden></div></div>'
+    + '<div class="card"><h2>Formats</h2><p class="faint small">Digital comes with every release. Add a CD, a vinyl or both: buyers and owners see them in the Store and the CD Player. Upload the panels you export from the CD Creator (Export kit: PNG or JPEG files, or the kit .zip).</p>'
+    + kitRow('cd', r.cdkit, 'CD', 'Booklet front, booklet inside, tray card, under the tray, disc face.') + kitRow('vinyl', r.vinylkit, 'Vinyl', 'Sleeve front, back and spine, inner sleeve (both sides), label side A and B.') + '</div>'
+    + '<div class="card"><h2>Family</h2><p class="faint small">' + (editions.length ? 'Editions of this album: ' + editions.map(function (x) { return '<a data-a="open" data-id="' + esc(x.id) + '">' + esc(x.title) + '</a>'; }).join(', ') + '. ' : '') + 'A deluxe or a sequel starts as a new draft with this release\'s cover and details.</p><div class="row gap"><button class="sm" data-a="fam" data-k="deluxe">Make a deluxe</button><button class="sm" data-a="fam" data-k="sequel">New sequel</button></div></div>'
+    + '<div class="card"><h2>Music Store</h2>' + pubBox(r) + '</div>';
+  var c = $('#cover-f'); if (c) c.onchange = function () { var f = c.files[0]; c.value = ''; if (f) doCover(f); };
+  var s = $('#songs-f'); if (s) s.onchange = function () { var fs = Array.prototype.slice.call(s.files); s.value = ''; if (fs.length) doSongs(fs); };
+  ['cd', 'vinyl'].forEach(function (kd) { var k = $('#kit-' + kd); if (k) k.onchange = function () { var fs = Array.prototype.slice.call(k.files); k.value = ''; if (fs.length) doKit(kd, fs); }; });
+  var fr = $('#e-free'); if (fr) fr.onchange = function () { $('#e-price').disabled = fr.checked; };
+}
+function pubBox(r) {
+  if (r.down) return '<p class="faint">Taken down by Compass.</p>';
+  if (r.listed) return '<div class="row"><span class="badge ok">In the Store</span><button data-a="unlist">Take it out of the Store</button></div>';
+  var del = !(r.minted > 0) ? '<button class="sm danger" data-a="rm">Delete this draft</button>' : '';
+  if (!ME.partner) return '<p class="faint">Only Partners can put a release in the Store.' + (ME.canApply ? ' Apply on the home page.' : '') + '</p><div class="row">' + del + '</div>';
+  if (!PUB) return '<div class="row"><button class="main" data-a="pub">Put it in the Store</button>' + del + '</div>';
+  return '<b>Confirm it is you</b><p class="faint small">Enter your PIN (the one for Messages). If it has been a few minutes, you will be asked to sign in with Google again first.</p><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="max-width:220px"><div class="msg bad" id="pinmsg">' + esc(PUB.err || '') + '</div><div class="row gap"><button class="main" data-a="pubgo">Put it in the Store</button><button data-a="pubx">Cancel</button></div>';
+}
+
+/* ---------- actions ---------- */
+async function guard(label, fn) { busy(label); try { await fn(); } catch (e) { busy(''); say(e.message, true); return; } busy(''); }
+var ACT = {
+  home: function () { go('#/'); }, new: function () { go('#/new'); }, open: function (id) { go('#/r/' + encodeURIComponent(id)); },
+  apply: function (id, k, b) { b.disabled = true; api('/v1/me/partner/apply', { body: { note: ($('#app-note') || {}).value || '' } }).then(function () { return boot(); }).catch(function (e) { say(e.message, true); b.disabled = false; }); },
+  create: function () { var t = $('#n-title').value.trim(), a = $('#n-artist').value.trim(); if (!t || !a) return say('Give it a title and an artist name', true);
+    guard('Making the draft…', async function () { var r = await api('/v1/me/releases', { body: { title: t, artist: a } }); await reload(); go('#/r/' + encodeURIComponent(r.release.id)); }); },
+  save: function () { var r = rel(), free = $('#e-free').checked, c = Math.round(parseFloat(($('#e-price').value || '0').replace(/[$,\s]/g, '')) * 100), sz = $('#e-size').value.trim();
+    if (!free && !(c > 0)) return say('Set a price, or tick Free', true); if (sz && !(+sz >= 1)) return say('Copies is a number, or empty for unlimited', true);
+    guard('Saving…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id), { body: { title: $('#e-title').value, artist: $('#e-artist').value, description: $('#e-desc').value, free: free, price: free ? 0 : c, size: sz ? +sz : null } }); await reload(); drawEdit(); say('Saved'); }); },
+  cover: function () { $('#cover-f').click(); }, songs: function () { $('#songs-f').click(); }, kit: function (id, k) { $('#kit-' + k).click(); },
+  up: function (i) { move(+i, -1); }, down: function (i) { move(+i, 1); },
+  ren: function (i) { REN = +i; drawEdit(); var x = $('#ren'); if (x) { x.focus(); x.select(); } },
+  rensave: function (i) { var r = rel(), from = (r.files || []).filter(function (f) { return AUDIO.test(f); })[+i], t = ($('#ren').value || '').replace(/[\\/]/g, '').trim(); if (!from || !t) return; var pre = (from.match(/^\d+\s*[-.]?\s*/) || [''])[0], to = pre + t + (from.match(/\.[^.]+$/) || [''])[0]; REN = -1;
+    if (to === from) return drawEdit(); guard('Renaming…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/file/rename', { body: { from: from, to: to } }); await reload(); drawEdit(); }); },
+  del: function (i) { var r = rel(), name = (r.files || []).filter(function (f) { return AUDIO.test(f); })[+i]; if (!name || !confirm('Remove "' + song(name) + '" from this release?')) return; guard('Removing…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/file/delete', { body: { name: name } }); await reload(); drawEdit(); }); },
+  kitx: function (id, k) { if (!confirm('Remove the ' + (k === 'cd' ? 'CD' : 'vinyl') + ' design from this release?')) return; var r = rel(); guard('Removing…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/kit/' + k, { method: 'DELETE' }); await reload(); drawEdit(); }); },
+  fam: function (id, k) { var r = rel(); guard('Making the ' + k + '…', async function () { var d = await api('/v1/me/releases', { body: { from: r.id, edition: k } }); await reload(); go('#/r/' + encodeURIComponent(d.release.id)); }); },
+  pub: function () { PUB = { err: '' }; drawEdit(); var x = $('#pin'); if (x) x.focus(); }, pubx: function () { PUB = null; drawEdit(); }, pubgo: function () { publish(); },
+  unlist: function () { var r = rel(); guard('Taking it out…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/unlist', { body: {} }); await reload(); drawEdit(); say('It is out of the Store'); }); },
+  rm: function () { var r = rel(); if (!confirm('Delete this draft and its files?')) return; guard('Deleting…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id), { method: 'DELETE' }); await reload(); go('#/'); }); }
+};
+function move(i, d) { var r = rel(), au = (r.files || []).filter(function (f) { return AUDIO.test(f); }), j = i + d; if (j < 0 || j >= au.length) return; var t = au[i]; au[i] = au[j]; au[j] = t; var n = 0;
+  guard('Saving the order…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/tracklist', { body: { order: (r.files || []).map(function (f) { return AUDIO.test(f) ? au[n++] : f; }) } }); await reload(); drawEdit(); }); }
+async function doCover(f) { if (f.size > 8e6) return say('Keep the cover under 8 MB', true); var r = rel(); guard('Uploading the cover…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/cover', { body: { data: await dataUrl(f) } }); await reload(); drawEdit(); say('Cover saved'); }); }
+async function uploadSong(id, f) { var base = '/v1/me/releases/' + encodeURIComponent(id), P = 5 * 1024 * 1024;
+  if (f.size <= 8e6) return api(base + '/file', { body: { name: f.name, data: (await dataUrl(f)).split(',')[1] } });
+  var st = await api(base + '/mpu', { body: { name: f.name } }), parts = [], total = Math.ceil(f.size / P);
+  try { for (var n = 1; n <= total; n++) { busy(f.name + ': part ' + n + ' of ' + total + '…'); var pr = await api(base + '/mpu/' + n, { body: { name: f.name, uploadId: st.uploadId, data: (await dataUrl(f.slice((n - 1) * P, n * P))).split(',')[1] } }); parts.push({ partNumber: pr.partNumber, etag: pr.etag }); }
+    await api(base + '/mpu/done', { body: { name: f.name, uploadId: st.uploadId, parts: parts } }); } catch (e) { await api(base + '/mpu/abort', { body: { name: f.name, uploadId: st.uploadId } }).catch(function () { }); throw e; } }
+async function doSongs(files) { var r = rel(), list = files.filter(function (f) { return AUDIO.test(f.name); }); if (!list.length) return say('Choose song files (WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF)', true);
+  list.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+  guard('Uploading…', async function () { for (var i = 0; i < list.length; i++) { busy('Uploading ' + list[i].name + ' (' + (i + 1) + ' of ' + list.length + ')…'); await uploadSong(r.id, list[i]); } await reload(); drawEdit(); say(list.length + ' song' + (list.length === 1 ? '' : 's') + ' added'); }); }
+
+/* the CD Creator's kit files are named like "3 Sleeve front.png" (or the panel key, like vFront.png); a zip is opened and read the same way */
+var NAMES = { cd: { front: 'front', 'booklet front': 'front', inside: 'inside', 'booklet inside': 'inside', tray: 'tray', 'tray card': 'tray', trayin: 'trayIn', 'under the tray': 'trayIn', disc: 'disc', 'disc face': 'disc' },
+  vinyl: { vfront: 'vFront', 'sleeve front': 'vFront', vback: 'vBack', 'sleeve back': 'vBack', vspine: 'vSpine', 'sleeve spine': 'vSpine', vinner: 'vInner', 'inner sleeve': 'vInner', vinnerb: 'vInnerB', 'inner sleeve back': 'vInnerB', vlabela: 'vLabelA', 'label, side a': 'vLabelA', vlabelb: 'vLabelB', 'label, side b': 'vLabelB' } };
+var panelKey = function (kind, name) { var b = name.split('/').pop().replace(/\.[a-z0-9]+$/i, '').replace(/^\s*\d+\s*[-.]?\s*/, '').replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase(); return NAMES[kind][b] || null; };
+async function toPng(blob) { var bmp = await createImageBitmap(blob), sc = Math.min(1, 2048 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); // the Store needs a screen-size picture, not a print file
+  return new Promise(function (r) { cv.toBlob(r, 'image/png'); }); }
+async function doKit(kind, files) {
+  var r = rel(), panels = {}, skipped = [];
+  guard('Reading the files…', async function () {
+    var all = []; for (var i = 0; i < files.length; i++) { var f = files[i]; if (/\.zip$/i.test(f.name)) { var z = await JSZip.loadAsync(f); var names = Object.keys(z.files).filter(function (n) { return !z.files[n].dir && /\.(png|jpe?g)$/i.test(n) && !/__MACOSX/.test(n); }); for (var j = 0; j < names.length; j++) all.push([names[j], await z.files[names[j]].async('blob')]); } else if (/\.(png|jpe?g)$/i.test(f.name)) all.push([f.name, f]); }
+    all.forEach(function (x) { var k = panelKey(kind, x[0]); if (k) panels[k] = x[1]; else skipped.push(x[0].split('/').pop()); });
+    var keys = Object.keys(panels); if (!keys.length) throw new Error('No panels found. Name the files like the CD Creator does (for vinyl: Sleeve front, Sleeve back, Sleeve spine, Inner sleeve, Inner sleeve back, Label side A, Label side B).');
+    var base = '/v1/me/releases/' + encodeURIComponent(r.id) + '/kit/' + kind; await api(base, { method: 'DELETE' }).catch(function () { });
+    for (var n = 0; n < keys.length; n++) { busy('Uploading ' + keys[n] + ' (' + (n + 1) + ' of ' + keys.length + ')…'); await api(base + '/' + keys[n], { method: 'PUT', body: { data: await dataUrl(await toPng(panels[keys[n]])) } }); }
+    await api(base, { body: { bleed: kind === 'vinyl' ? 3.175 : 3.175, fmt: kind === 'vinyl' ? 'vinyl' : 'cd100', caseType: 'jewel' } }); await reload(); drawEdit(); say((kind === 'vinyl' ? 'Vinyl' : 'CD') + ' design attached: ' + keys.length + ' panel' + (keys.length === 1 ? '' : 's') + (skipped.length ? '. Not used: ' + skipped.join(', ') : '')); }); }
+
+/* publish: the PIN is turned into a check value here (the PIN never leaves this page); a stale sign-in asks for Google again first */
+async function publish() {
+  var r = rel(), pin = ($('#pin') || {}).value || '', fail = function (t) { PUB.err = t; var m = $('#pinmsg'); if (m) m.textContent = t; };
+  if (!/^\d{4,12}$/.test(pin)) return fail('Enter your PIN (4 to 12 digits)');
+  busy('Checking…'); var path = '/v1/me/releases/' + encodeURIComponent(r.id) + '/publish';
+  try { var bi = await api('/v1/msg/backup'); if (!bi.exists) { busy(''); return fail('Set a PIN first: open Social › Messages in Compass Music Player and turn on messages'); }
+    var verifier = await window.CompassE2E.pinVerifier(pin, bi.vsalt, bi.iter), res;
+    try { res = await api(path, { body: { verifier: verifier } }); }
+    catch (e) { if (e.code !== 'recent_signin') throw e; busy('Sign in with Google again…'); await auth.currentUser.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider()); await auth.currentUser.getIdToken(true); busy('Checking…'); res = await api(path, { body: { verifier: verifier } }); }
+    PUB = null; await reload(); busy(''); drawEdit(); say('It is in the Music Store'); }
+  catch (e) { busy(''); fail(e.message || "Couldn't put it in the Store. Try again."); }
+}
+`;
+
+export const artistsSite = (cfg, dev = false) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Store for Artists</title><style>${CSS}</style></head><body>
+<div id="signin" class="wrap" hidden><div class="card" style="max-width:520px;margin:60px auto"><div class="brand"><div><b>Music Store for Artists</b><small>Compass Music Player</small></div></div><p class="faint">Make and edit your Music Store releases, add a vinyl, and see your sales. Sign in with your Compass account.</p>
+${dev ? '<p class="msg bad">Local test mode: sign in as any account.</p><label for="dev-uid">Account ID</label><input id="dev-uid" value="artist1" autocomplete="off"><label for="dev-email">Email</label><input id="dev-email" value="artist@example.com" autocomplete="off">' : ''}
+<div class="row gap"><button class="main" id="go">Sign in${dev ? '' : ' with Google'}</button></div><div class="msg bad" id="smsg"></div></div></div>
+<div id="app" class="wrap" hidden><header class="top"><div class="brand"><div><b>Music Store for Artists</b><small>Compass Music Player</small></div></div><span class="grow"></span><span class="faint small" id="who"></span><button class="sm" id="theme">Light / dark</button><button class="sm" id="out">Sign out</button></header><main id="view"><div class="card faint">Loading…</div></main></div>
+${dev ? '' : '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>'}<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>${E2E_PAGE}</script>
+<script>window.__CFG = ${JSON.stringify(cfg).replace(/</g, '\\u003c')}; window.__DEV = ${dev ? 'true' : 'false'};</script><script>${JS}</script></body></html>`;
