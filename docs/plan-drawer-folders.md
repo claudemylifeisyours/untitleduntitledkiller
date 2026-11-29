@@ -231,3 +231,14 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
   cover art). A very simple drawer in a **small square window** that shows **icons of image assets** (cover art first).
   Find a picture and drop it into what you're making. **Dynamic** (opens on the current project's images, like the full
   drawer) and **searchable**. A button in it opens the full Content Drawer at the same place.
+
+## Folder deck (owner, 2026-11-29) — next after "one drawer" lands
+The row of pills under a project's tracklist (today: "Undesignated · 0" and "Instrumentals · 0") becomes the **folder deck**.
+- Each pill is a **toggle**: click to open its folder's contents right there under the tracklist, click again to close.
+  Remembered per project.
+- Each pill is **linked to a Content Drawer folder**: Undesignated → that version's Tracks › Undesignated, Instrumentals →
+  the instrumentals folder. What you change in one shows in the other.
+- **Customisable:** right-click a pill (or a "+" at the end of the deck) to swap it for, or add, any other drawer folder of
+  that project (Materials › Cover Art, Marketing, a custom folder…). Up to **6** pills. Reorder by dragging; remove with ×.
+  Undesignated and Instrumentals are the default two.
+- The count after the name is the number of items in the folder. Dragging files onto a pill files them into that folder.
