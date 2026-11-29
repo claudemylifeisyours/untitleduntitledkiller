@@ -160,7 +160,8 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 
 ## Themes trimmed (owner, 2026-11-29) — next job when an agent slot frees
 - Keep only: **Classic**, **Movie** (id dk), **Glass Red → renamed "Red Bitch"**, **Night Shift → renamed "Green Dickhead"**,
-  plus the Soundboard plug-in's own theme. Delete Crystal, Chrome, Visualizer, Aluminum, Space Cadet and Aero (desktop,
+  plus the Soundboard plug-in's own theme, and a **new theme "Unnamed Bitch"** in the style of the Untitled app (its
+  look and feel in our own build: no Untitled logo, name or assets; our own circular icon). Delete Crystal, Chrome, Visualizer, Aluminum, Space Cadet and Aero (desktop,
   phone/web, profile skins). People on a deleted theme move to Movie.
 - Owner was told the brand names (Apple Music, Spotify) and their logos are trademarks; the owner picked their own names.
 - Theme icons are **circular**. Movie's icon is the sxteen ways "Movie" album cover. The others get our own circular icons.
