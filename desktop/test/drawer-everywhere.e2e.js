@@ -19,7 +19,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
   const app = await launch(), errs = []; const w = await app.firstWindow(); w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
   await sleep(6000);
   /* the window's size (the app's Interface size: Auto scales a small window down, so the page is at least about 1176 CSS px wide) */
-  const resize = async (wd, h, big) => { await ev(b => { S.prefs.scale = b ? '1.1' : 'auto'; applyScale(); }, !!big); await app.evaluate(({ BrowserWindow }, [a, b]) => { const x = BrowserWindow.getAllWindows()[0]; x.setMinimumSize(300, 300); x.setContentSize(a, b); }, [wd, h]); await sleep(900); return ev(() => [innerWidth, innerHeight]); };
+  const resize = async (wd, h, big) => { await ev(b => { S.prefs.scale = b ? '1.1' : 'auto'; applyScale(); }, !!big); await app.evaluate(({ BrowserWindow }, [a, b]) => { const x = BrowserWindow.getAllWindows()[0]; x.setMinimumSize(300, 300); x.setContentSize(a, b); }, [wd, h]); await sleep(1600); return ev(() => [innerWidth, innerHeight]); };
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
   const ev = (f, a) => w.evaluate(f, a), M = w.mouse, K = w.keyboard;
   const rect = sel => ev(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom, vis: !!(e.offsetWidth || e.offsetHeight) && getComputedStyle(e).visibility !== 'hidden' }; }, sel);
@@ -73,6 +73,11 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     const isl = await rect('#dwisl'); ok(isl && isl.vis && isl.r > IW - 90 && isl.y < 40, 'the player turns into an island at the top right', isl);
     ok(await ev(() => { const l = document.querySelector('#list'); const r = l && l.getBoundingClientRect(); const d = document.querySelector('#dwhost').getBoundingClientRect(); return !!r && r.top < d.top; }), 'the tracklist is above the drawer, not under it');
     ok(await noOverflow(), 'no horizontal scroll');
+    { const X = await ev(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => !!a && !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+        const foot = r('#side .sfoot'), heads = [...document.querySelectorAll('#side .shead, #side .ssec-body')].map(e => { const b = e.getBoundingClientRect(); return e.offsetHeight ? [b.left, b.top, b.right, b.bottom] : null; }).filter(Boolean);
+        const sb = r('#side'); return { footIn: !!foot && foot[3] <= sb[3] + 1, foot, sidebarOver: heads.filter(h => hit(foot, h)).length, msg: r('#msgfab'), dr: r('#dwhost'), msgOver: hit(r('#msgfab'), r('#dwhost')) }; });
+      ok(X.foot && X.footIn && X.sidebarOver === 0, 'the sidebar footer does not cover a section heading or list (drawer docked at the bottom)', X);
+      ok(!X.msg || !X.msgOver, 'the Message button does not cover the drawer', X); }
     ok(!(await ev(() => !!document.querySelector('#dwhost [data-act="dw-place"][data-k="window"], #dwhost [data-act*="window"]'))), 'no own-window button yet (stage 2)');
     await shot('drawer-bottom-island');
 
@@ -102,7 +107,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a click outside folds it back');
 
     console.log('Dragging the island');
-    const i0 = await rect('#dwisl'), from = { x: i0.x + 60, y: i0.y + 24 };
+    await sleep(600); const i0 = await rect('#dwisl'), from = { x: i0.x + 60, y: i0.y + 24 };
     await M.move(from.x, from.y); await M.down(); await M.move(from.x - 40, from.y + 40, { steps: 4 }); await M.move(from.x - 420, from.y + 160, { steps: 10 }); await M.up(); await sleep(500);
     const i1 = await rect('#dwisl'); ok(Math.abs((i1.x - i0.x) + 420) < 6 && Math.abs((i1.y - i0.y) - 160) < 6, 'the island follows the pointer when dragged anywhere in the app', { i0, i1 });
     ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a drag does not open the card');

@@ -1655,6 +1655,8 @@ body.dw-bottom .app { padding-bottom: calc(var(--dw-h, 320px) + 16px); }
 body.dw-bottom #main { padding-bottom: 16px !important; }
 body.dw-bottom .eqpop { bottom: calc(var(--dw-h, 320px) + 24px); z-index: 46; }
 body.dw-nobar #bar { display: none !important; }
+body.dw-bottom { --mf-bot: calc(var(--dw-h, 320px) + 24px) !important; } /* the Message button and its pills sit above the drawer */
+.side .snav, .side .brand, .side .sfoot { flex: none; } .side { overflow-y: auto; scrollbar-width: none; } .side .ssec:not(.first), .side .ssec.alone { min-height: 84px; } .side .ssec.first:not(.alone) { min-height: 56px; } .side .ssec > .shead { flex: none; } .side .sfoot { position: relative; z-index: 1; margin-top: auto; } /* the lists scroll above the footer at any height */
 body.dw-nobar:not(.dw-bottom) #main { padding-bottom: 40px; }
 body.dw-islgap #main { padding-top: 84px !important; } /* the island sits in its own band at the top right until it is moved */
 .dwhost.dwside .cdr-head [data-act="cdr-import"] { display: none; } /* Add › Import is in the menu: the path gets the room */
@@ -9029,7 +9031,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointermove', e => {
   const P = dwPress; if (!P) return; if (!(e.buttons & 1)) { dwPress = null; return; }
   if (!P.on) { if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 5) return; P.on = true; document.body.classList.add('dw-moving'); }
-  S.prefs.dwIsl = { r: Math.round(P.r0 - (e.clientX - P.x)), t: Math.round(P.t0 + (e.clientY - P.y)) }; dwIslPlace();
+  DW.movedAt = Date.now(); S.prefs.dwIsl = { r: Math.round(P.r0 - (e.clientX - P.x)), t: Math.round(P.t0 + (e.clientY - P.y)) }; dwIslPlace();
 });
 document.addEventListener('pointerup', () => {
   const P = dwPress; dwPress = null; if (!P || !P.on) return; document.body.classList.remove('dw-moving'); DW.movedAt = Date.now();
