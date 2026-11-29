@@ -75,7 +75,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     const db = await rect('#dwhost'), bar = await rect('#bar'); ok(db && Math.abs(db.b - (IH - 8)) < 3 && db.w > 1300 && db.h > 250, 'it sits at the bottom across the app', db);
     ok(!bar || !bar.vis, 'it takes the playback deck’s place: the player bar is hidden');
     ok(await sideShown(), 'the sidebar is back in this placement');
-    const isl = await rect('#dwisl'); ok(isl && isl.vis && isl.r > IW - 90 && isl.y < 40, 'the player turns into an island at the top right', isl);
+    const isl = await rect('#dwisl'); ok(isl && isl.vis && isl.r <= IW && isl.y < 40, 'the player turns into an island in the top row', isl);
     ok(await ev(() => { const l = document.querySelector('#list'); const r = l && l.getBoundingClientRect(); const d = document.querySelector('#dwhost').getBoundingClientRect(); return !!r && r.top < d.top; }), 'the tracklist is above the drawer, not under it');
     ok(await noOverflow(), 'no horizontal scroll');
     { const X = await ev(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => !!a && !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
@@ -141,9 +141,9 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a click outside folds it back');
 
     console.log('Dragging and pinning the card');
-    const mini = await rect('#dwisl'); ok(mini && mini.r > IW - 90 && mini.y < 40, 'the small island stays at the top right', mini);
+    const mini = await rect('#dwisl'); ok(mini && mini.r <= IW && mini.y < 40, 'the small island stays in the top row', mini);
     await M.move(mini.x + 60, mini.y + 24); await M.down(); await M.move(mini.x + 20, mini.y + 60, { steps: 4 }); await M.move(mini.x - 300, mini.y + 160, { steps: 8 }); await M.up(); await sleep(400);
-    ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')) && Math.abs(((await rect('#dwisl')).x) - mini.x) < 3, 'the minimized island does not move');
+    ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')) && Math.abs(((await rect('#dwisl')).x) - mini.x) > 50, 'the minimized island can be dragged like the card');
     await w.locator('#dwisl .dwi-info').click(); await sleep(500);
     await sleep(600); const i0 = await rect('#dwisl'), from = { x: i0.x + 8, y: i0.y + 100 };
     await M.move(from.x, from.y); await M.down(); await M.move(from.x - 40, from.y + 40, { steps: 4 }); await M.move(from.x - 420, from.y + 160, { steps: 10 }); await M.up(); await sleep(500);
@@ -175,7 +175,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok(await noOverflow(), 'nothing is cut off in a 1100 px window (Bottom)');
     [IW, IH] = await resize(1500, 950);
     await w.locator('#dwisl [data-act="dw-exp"]').click(); await sleep(500);
-    { const m = await rect('#dwisl'); ok(m && !(await ev(() => document.querySelector('#dwisl').classList.contains('open'))) && m.r > IW - 90 && m.y < 40, 'minimizing sends it back to the top right', m); ok(await ev(() => !S.prefs.dwCard.pin && Number.isFinite(S.prefs.dwCard.dx)), 'and lets go of the pin but remembers the spot'); }
+    { const m = await rect('#dwisl'); ok(m && !(await ev(() => document.querySelector('#dwisl').classList.contains('open'))) && m.r <= IW && m.y >= 0, 'minimizing keeps the island on screen (where you left it)', m); ok(await ev(() => !S.prefs.dwCard.pin && Number.isFinite(S.prefs.dwCard.dx)), 'and lets go of the pin but remembers the spot'); }
     await ev(() => { delete S.prefs.dwCard; save(); dwSync(); }); await sleep(300);
     await press('Control+Space'); st = await state(); ok(!st.open && !st.bottom, 'closing the bottom drawer lets go of the space');
     ok(await ev(() => { const b = document.querySelector('#bar'); return !!b && b.offsetWidth > 300; }) && !(await rect('#dwisl')), 'the player bar comes back and the island goes');
