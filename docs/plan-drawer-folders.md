@@ -242,3 +242,7 @@ The row of pills under a project's tracklist (today: "Undesignated · 0" and "In
   that project (Materials › Cover Art, Marketing, a custom folder…). Up to **6** pills. Reorder by dragging; remove with ×.
   Undesignated and Instrumentals are the default two.
 - The count after the name is the number of items in the folder. Dragging files onto a pill files them into that folder.
+- **Details (owner):** never show the words "folder deck" in the app. Right-clicking anywhere on the deck lets you choose
+  which folders are there. With no folders linked, the deck shows one empty, hollow (dashed outline) pill reading
+  **"Link folder"**. After you add one, a small **+** pill stays at the end to add another, until there are 6; then the
+  + goes away.
