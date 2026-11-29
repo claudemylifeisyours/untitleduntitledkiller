@@ -4955,7 +4955,7 @@ function normalize() {
   S.eq = { on: false, preset: 'flat', g: [0, 0, 0, 0, 0], ...(S.eq || {}) };
   S.an = S.an && typeof S.an === 'object' ? S.an : {};
   S.docPrefs = { bits: 24, rate: 'orig', align: 'auto', bars: false, acid: true, name: true, target: '', range: 80, ...(S.docPrefs || {}) };
-  S.prefs = { theme: 'system', reduceMotion: false, autoNext: true, clickToPlay: true, gradient: true, album3d: true, famDeluxe: true, famSequel: true, defType: 'album', embedArt: true, ...(S.prefs || {}) };
+  S.prefs = { theme: 'system', reduceMotion: false, autoNext: true, clickToPlay: true, gradient: true, album3d: true, famDeluxe: true, famSequel: true, wheelNav: true, defType: 'album', embedArt: true, ...(S.prefs || {}) };
   if ('wash' in S.prefs) { if (!('gradientSet' in S.prefs)) S.prefs.gradient = S.prefs.wash !== false; delete S.prefs.wash; }
   S.cd = { colId: null, view: '3d', sheet: 'front', caseType: 'jewel', tray: 'clear', mode: 'orbit', open: false, discOut: false, designs: {}, ...(S.cd || {}) }; srvTmpDrop(); famMigrate(); // Store stand-ins are never kept; 1.27.0 folder families become trees
   delete S.cd.style; delete S.cd.label; delete S.cd.skip;
@@ -5789,6 +5789,21 @@ const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in 
 const navLit = (v) => (S.view === v && !(v === 'library' && SIDE_TABS.has(S.libTab))) || (v === 'library' && S.view === 'cd' && !navShown('cd')) || (v === 'library' && S.view === 'collection'); /* a project page is inside the Library, so Library stays lit (owner) */
 function navMenu(x, y, extra) { const items = NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => ({ label: l, act: 'nav-vis', k: v, icon: navShown(v) ? 'check' : null, disabled: NAV_FIXED.has(v) }));
   ctxMenu(x, y, [...(extra || []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis ? [{ sep: 1 }, { label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : [])]); }
+/* Ctrl + wheel anywhere cycles the sidebar pages (bh-wheelnav). Bubble phase on window: anything that uses Ctrl + wheel itself (canvas zoom, 3D, drawer tile size...) calls preventDefault first and this stands down. One notch = one page: deltaY is gathered and a short cooldown follows. */
+const WHN = { acc: 0, at: 0, last: 0 };
+window.addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey)) return; if (e.defaultPrevented) return; /* Electron's own Ctrl+wheel page zoom is stopped below, once this handles it */
+  if (S.prefs && S.prefs.wheelNav === false) return;
+  const t = e.target instanceof Element ? e.target : document.body;
+  if (UI.modal || $('#ctx') || $('#ctxsub') || t.closest('input,textarea,select,[contenteditable="true"],dialog[open]') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') || (document.activeElement && document.activeElement.isContentEditable)) return;
+  const btns = [...document.querySelectorAll('#side .snav .navbtn[data-view]')]; if (btns.length < 2) return;
+  e.preventDefault(); const now = performance.now(), d = e.deltaMode ? e.deltaY * 40 : e.deltaY;
+  if (now - WHN.last > 400) WHN.acc = 0; WHN.last = now; if (now - WHN.at < 180) return;
+  WHN.acc += d; if (Math.abs(WHN.acc) < 40) return; const dir = WHN.acc > 0 ? 1 : -1; WHN.acc = 0; WHN.at = now;
+  let i = btns.findIndex(b => b.classList.contains('on')); if (i < 0) i = btns.findIndex(b => b.dataset.view === S.view);
+  i = i < 0 ? (dir > 0 ? 0 : btns.length - 1) : (i + dir + btns.length) % btns.length;
+  act('nav', btns[i], e); WHN.at = performance.now(); WHN.acc = 0; /* the cooldown runs from when the page has drawn, so a busy page can't let the rest of a burst through */
+}, { passive: false });
 function renderSide() {
   const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'Feed', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['market', 'grid', 'Marketplace'], ['cd', 'disc', 'Creator'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
@@ -16120,6 +16135,7 @@ function renderSettings(m) {
     </section>
     <section class="set-card box" id="set-sidebar"><h2>Sidebar</h2>
       <p class="set-navnote">Pages in the menu. Hidden pages still open from links. Drag items in the menu to reorder them.</p>${navPickHTML()}
+      ${setRow('Ctrl + scroll wheel switches pages', 'Hold Ctrl and turn the wheel anywhere in the window to go to the next or previous page in the menu. It steps aside wherever Ctrl + wheel zooms or does something else.', sw('wheelNav', S.prefs.wheelNav !== false, 'Ctrl + scroll wheel switches pages'))}
       <div class="crow set-navfoot"><button class="btn sm" data-act="nav-reset">${ico('undo', 13)} Reset menu</button></div>
     </section>
     <section class="set-card box"><h2>Families</h2>
