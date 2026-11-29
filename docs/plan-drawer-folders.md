@@ -86,3 +86,7 @@ Owner: "duplication of projects with branches and mains is recommended for true 
   merges back into main. Each version has its own main.
 - **Protect main** (owner's choice per collaboration): editors work on branches, and only the parent (or people the parent
   picks) can merge into main. This is the "source control" for music.
+
+## How it's built (owner, 2026-11-29: "begin in phases. after each phase audit for bugs and quality of life improvements")
+Phase 1 folder tree → Phase 2 sharing → Phase 3 branches and history. One agent at a time.
+After each phase: an audit pass (bugs + quality-of-life), fix what it finds, ship, then start the next phase.
