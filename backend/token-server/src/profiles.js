@@ -22,7 +22,7 @@
 // Helpers for other modules (messaging): getProfileByHandle, getProfile, isFollowing, isBlocked, relation.
 
 const HANDLE = /^[a-z0-9_.]{2,20}$/;
-const ROLES = ['listener', 'artist', 'producer', 'manager'], SKINS = ['crystal', 'dk', 'chrome', 'visualizer', 'nightshift', 'aluminum', 'glassred', 'cadet', 'aero', 'classic'], TONES = ['light', 'dark'], VIS = ['public', 'followers', 'me'];
+const ROLES = ['listener', 'artist', 'producer', 'manager'], SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'classic'], SKINS_GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'] /* deleted styles: an old app may still send one; it is kept as Movie */, TONES = ['light', 'dark'], VIS = ['public', 'followers', 'me'];
 const MAX_JSON = 8 * 1024, PICS = { avatar: { dir: 'avatars', max: 300 * 1024, w: [200, 800], ratio: 1 }, banner: { dir: 'banners', max: 900 * 1024, w: [750, 3000], ratio: 3 } };
 const ADMIN_HANDLE = 'sxteenways';
 import { artistNext } from './artists.js';
@@ -126,7 +126,7 @@ const FIELDS = {
     if (!Array.isArray(v) || v.length > ROLES.length || !v.every(r => ROLES.includes(r))) return { error: 'Roles must be a list of: ' + ROLES.join(', ') };
     return { value: ROLES.filter(r => v.includes(r)).join(',') };
   },
-  skin: oneOf('Style', SKINS), tone: oneOf('Light or dark', TONES),
+  skin: v => SKINS_GONE.includes(v) ? { value: 'dk' } : oneOf('Style', SKINS)(v), tone: oneOf('Light or dark', TONES),
   private: v => typeof v === 'boolean' ? { value: v ? 1 : 0 } : { error: 'Private must be true or false' },
   show_collection: v => typeof v === 'boolean' ? { value: v ? 1 : 0 } : { error: 'show_collection must be true or false' },
 };
@@ -165,7 +165,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
   async function ownJson(row) {
     const c = await counts(row);
     return { uid: row.uid, handle: row.handle || null, name: row.name, bio: row.bio, location: row.location, website: row.website, birth: row.birth || null, birth_vis: row.birth_vis, joined: row.joined,
-      avatar: pic(row.avatar), banner: pic(row.banner), verified: !!row.verified, founder: isFounder(row.handle), private: !!row.private, roles: row.roles ? row.roles.split(',') : [], artist: row.artist, skin: row.skin || null, tone: row.tone || null,
+      avatar: pic(row.avatar), banner: pic(row.banner), verified: !!row.verified, founder: isFounder(row.handle), private: !!row.private, roles: row.roles ? row.roles.split(',') : [], artist: row.artist, skin: SKINS_GONE.includes(row.skin) ? 'dk' : row.skin || null, /* a profile saved on a deleted style reads as Movie */ tone: row.tone || null,
       show_collection: !!row.show_collection, updated: row.updated, counts: countsOut(c), requests: c.requests,
       artist_on: !!row.artist_on, artist_next: artistNext(row) }; // 021: the artist profile is switched on here; its page settings are at /v1/me/artist
   }

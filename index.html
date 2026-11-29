@@ -1991,6 +1991,7 @@ button { transition: transform .22s cubic-bezier(.3,1.6,.5,1); } button.pressed 
 .cdkey { color: #cfd4da; } .cdkey .cdkey-logo { width: 28px; height: 28px; filter: drop-shadow(0 1px 0 rgba(0,0,0,.8)) drop-shadow(0 -1px 0 rgba(255,255,255,.12)); transition: transform .6s cubic-bezier(.2,.8,.3,1); } .cdkey:hover .cdkey-logo { transform: rotate(-30deg); }
 [data-tone="light"] .cdkey, :root[data-theme="light"]:not([data-skin]) .cdkey { color: #3a3f46; } [data-tone="light"] .cdkey .cdkey-logo, :root[data-theme="light"]:not([data-skin]) .cdkey .cdkey-logo { filter: drop-shadow(0 1px 0 rgba(255,255,255,.95)) drop-shadow(0 -1px 0 rgba(0,0,0,.18)); }
 
+
 /* ===== Crystal: liquid glass. The open (or playing) project's colors fill the whole app; everything floats on frosted glass. ===== */
 html[data-crystal] { --cg1: #5b6b8a; --cg2: #2c3346;
   --bg: transparent; --panel: rgba(18,20,28,.34); --panel2: rgba(255,255,255,.08); --panel3: rgba(255,255,255,.14); --line: rgba(255,255,255,.13); --line2: rgba(255,255,255,.2); --field: rgba(0,0,0,.22); --hover: rgba(255,255,255,.08); --sel: rgba(255,255,255,.16);
@@ -2014,13 +2015,15 @@ html[data-crystal] :is(.ctx, .pop, .eqpop, .acct-pop, .share-pop, .fontpop) { ba
 html[data-crystal][data-tone="light"] :is(.ctx, .pop, .eqpop, .acct-pop, .share-pop, .fontpop) { background: var(--isl), rgba(255,255,255,.78); }
 html[data-crystal] .pwash { display: none; }
 html[data-crystal] body[data-view="cdplayer"] #main { background: none; }
-
 /* the Themes window */
 .th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .th-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 16px; background: var(--panel2); border: 1px solid var(--line); } .th-card.on { border-color: var(--accent, var(--ink)); box-shadow: 0 0 0 1px var(--accent, var(--ink)) inset; }
 .th-card b { font-size: 15px; } .th-card small { font-size: 12px; color: var(--ink3); } .th-card p { margin: 2px 0 8px; font-size: 12.5px; color: var(--ink2); line-height: 1.45; min-height: 3em; }
-.th-sw { position: relative; display: grid; grid-template-columns: 2fr 1fr 1fr; height: 70px; border-radius: 12px; overflow: hidden; margin-bottom: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-.th-sw i:nth-child(1) { background: linear-gradient(160deg, var(--a), color-mix(in srgb, var(--a) 60%, #000)); } .th-sw i:nth-child(2) { background: linear-gradient(180deg, #fff, var(--b) 50%, color-mix(in srgb, var(--b) 70%, #000)); } .th-sw i:nth-child(3) { background: var(--c); }
+.th-sw { position: relative; display: block; width: 72px; height: 72px; flex: none; border-radius: 50%; overflow: hidden; margin: 0 0 6px; background: radial-gradient(circle closest-side, var(--c) 0 16%, transparent 17%), linear-gradient(135deg, var(--a) 0 50%, var(--b) 50% 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), 0 2px 8px rgba(0,0,0,.28); } /* every theme icon is a circle (owner): the theme's colours as a disc; Movie's is the sxteen ways Movie cover */
+.th-sw svg { position: absolute; inset: 14%; width: 72%; height: 72%; } /* PLACEHOLDER before 1.0: brand marks inside the circle, see THEME_GLYPH */
+.th-sw[data-ic="crystal"]::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,.6) 0 9%, transparent 9% 28%, rgba(255,255,255,.2) 28% 40%, transparent 40% 62%, rgba(255,255,255,.3) 62% 70%, transparent 70%), linear-gradient(60deg, transparent 0 45%, rgba(40,50,110,.28) 45% 58%, transparent 58%); }
+.th-sw svg.th-lg { position: absolute; inset: 22%; width: 56%; height: 56%; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.th-sw[data-ic="dk"] { background: url(data:image/jpeg;base64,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) center / cover; }
 .th-card.locked .th-sw { filter: grayscale(.5) brightness(.7); }
 /* bh-themeed: your own app theme on top of its style (set as variables on <html> by applyMyTheme) */
 html[data-mybg] body { background: var(--my-bgimg) fixed !important; } html[data-mybg] .cgbg { display: none !important; }
@@ -2041,7 +2044,7 @@ html[data-myr] :is(.box, .set-card, #modal, .th-card, .te-pv, .te-warn, .te-fpic
 .te-card h2 { font-size: 14px !important; }
 .te-name { width: 240px !important; font-size: 15px; }
 .te-which select { font-size: 15px; min-width: 220px; }
-.te-baserow { flex-wrap: wrap; } .te-baserow .set-ctl { flex: 1 1 100%; justify-content: flex-start; margin: 0; } .te-baserow .seg button { font-size: 14px; }
+.te-baserow { flex-wrap: wrap; } .te-baserow .set-ctl { flex: 1 1 100%; justify-content: flex-start; margin: 0; } .te-baserow .seg button { font-size: 14px; } .te-baserow .th-pick { justify-content: flex-start; }
 .te-fbtn { min-width: 230px; justify-content: space-between; font-size: 17px; font-weight: 600; } .te-fbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
 .te-fpick { margin: 0 0 12px; padding: 10px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
 .te-fpick .search { max-width: none; height: 44px; font-size: 16px; }
@@ -2077,7 +2080,7 @@ html[data-tone="light"] .te-warn.bad > .ic { color: #c62828; } html[data-tone="l
 .pf-alb { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; } .pf-a, .pf-t { display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 0; color: inherit; padding: 0; min-width: 0; }
 .pf-cov { display: block; aspect-ratio: 1; border-radius: 8px; overflow: hidden; } .pf-cov img, .pf-cov .acard-ph { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-a b, .pf-t b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pf-a small, .pf-t small { font-size: 11.5px; color: var(--ink3); }
-.pf-th { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } .pf-t .th-sw { height: 46px; margin: 0 0 4px; width: 100%; } .th-card .th-sw { width: 100%; } .pf-t.on .th-sw { box-shadow: 0 0 0 2px var(--accent, var(--ink)); }
+.pf-th { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } .pf-t { align-items: center; text-align: center; } .pf-t .th-sw { width: 60px; height: 60px; margin: 0 0 6px; } .pf-t.on .th-sw { box-shadow: 0 0 0 2px var(--accent, var(--ink)); }
 /* ===== bh-onboard: first-run setup walkthrough (start) ===== above the app (60), under windows (scrim 70, modal 71), toasts and menus */
 .obw { position: fixed; inset: 0; z-index: 65; pointer-events: none; } .obw[hidden] { display: none; }
 .ob-dim { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: auto; background: rgba(3,5,9,.62); }
@@ -2100,6 +2103,7 @@ html[data-tone="light"] .ob-dim { background: rgba(22,28,40,.45); }
 .ob-count, .ob-found { font-size: 14px; color: var(--ink2); }
 .ob-path { min-width: 0; flex: 1 1 200px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--ob-edge); background: var(--field, transparent); font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
 .ob-url { font-weight: 700; } .ob-url > span { white-space: nowrap; }
+.th-pick { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-end; } .th-pick .pf-t { width: 92px; cursor: pointer; } .th-pick .pf-t b { max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
 .ob-th { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; } .ob-th .pf-t b { font-size: 14px; color: var(--ink); } .ob-th .pf-t { cursor: pointer; border-radius: 12px; }
 .ob-card .seg { max-width: 100%; }
 .ob-opts { display: grid; gap: 10px; margin: 4px 0 2px; }
@@ -2322,7 +2326,7 @@ body[data-view="social"] #main { overflow: hidden; padding-top: 16px; padding-bo
 .pb { cursor: help; } .pb svg { display: block; } .po-seal.pb.in { margin-left: 5px; vertical-align: -3px; } .pfx-seal.pb { margin-left: 8px; vertical-align: -2px; }
 :root:is([data-tone="light"], [data-theme="light"]) .pb-verified .seal-f { fill: #16943a; }
 :root:is([data-tone="light"], [data-theme="light"]) .pb-founder .seal-f { fill: #c81424; }
-html[data-look="glassred"] .pb-founder .seal-f, html[data-look="visualizer"] .pb-founder .seal-f { stroke: #fff; stroke-width: 1.5px; paint-order: stroke; } /* red on red: a white edge */
+html[data-look="glassred"] .pb-founder .seal-f { stroke: #fff; stroke-width: 1.5px; paint-order: stroke; } /* red on red: a white edge */
 .po-menu { margin: -6px -6px -6px 0; }
 .po-rto { font-size: 14px; margin-top: 2px; }
 .po-text { font-size: 16.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 3px; color: var(--ink); }
@@ -3075,99 +3079,6 @@ button.ds-chip:hover { filter: brightness(1.08); } .ds-chip .ic { color: inherit
 .shr-links { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .shr-ln { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--field); border: 1px solid var(--line); } .shr-ln.off { opacity: .65; }
 .shr-ln > span { flex: 1; min-width: 0; } .shr-ln b { display: block; font-size: 15px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .shr-ln small { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .shr-ln .btn { flex: none; }
-
-/* ===== Chrome: polished chrome and brushed metal (gunmetal in dark, bright polished chrome in light). It builds on Movie
-   (data-skin="dk") and adds data-chrome. Buttons are chrome trim with a hard specular line; play and pause keys are red
-   alarm-light domes (clear red plastic, an inner glow, a highlight) that pulse like a beacon while playing; the Compass
-   Silver disc (a brushed silver platter, the Compass mark round the hub, a clean centre hole) is the disc art. ===== */
-html[data-chrome] {
-  --bg: #07090c; --panel: #11151b; --panel2: #1a1f27; --panel3: #262c36; --line: rgba(214,226,244,.12); --line2: rgba(214,226,244,.2);
-  --ink: #f3f6fa; --ink2: rgba(240,244,250,.88); --ink3: rgba(232,238,246,.74); --onink: #0a0d12; --field: #0a0c10; --hover: #1d222b; --sel: #2a313c;
-  --accent: #9fd0ff; --shadow: rgba(0,0,0,.72);
-  --brush: repeating-linear-gradient(90deg, rgba(255,255,255,.017) 0 1px, rgba(255,255,255,0) 1px 3px);
-  --isl: var(--brush), linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.035) 34%, rgba(255,255,255,0) 62%, rgba(255,255,255,.05)), #12161c;
-  --isl-edge: rgba(214,226,244,.24); --isl-hi: rgba(255,255,255,.3); --isl-lo: rgba(0,0,0,.6);
-  /* chrome trim: bright top, a hard horizon line, dark bottom with a reflected rim */
-  --b-bg: linear-gradient(180deg, #7b8490 0%, #4a525d 16%, #2a3038 48%, #171b20 50%, #22272e 78%, #3f4650 100%); --b-ink: #f3f6fa; --b-edge: #040507; --b-hi: rgba(255,255,255,.5); --b-drop: rgba(0,0,0,.7);
-  --s-bg: linear-gradient(180deg, #ffffff 0%, #f1f4f7 18%, #c5ccd5 48%, #949daa 50%, #c9d0d8 76%, #ffffff 100%); --s-ink: #0b0f15; --s-edge: #5b636e; --s-ledge: #2c3138;
-  --sb1: #1c2027; --sb2: #090b0e;
-  /* the red alarm-light dome */
-  --rd-bg: radial-gradient(56% 32% at 50% 19%, rgba(255,255,255,.92), rgba(255,255,255,.28) 62%, rgba(255,255,255,0) 100%), radial-gradient(circle at 50% 78%, rgba(255,170,140,.85), rgba(255,80,50,0) 52%), radial-gradient(circle at 50% 44%, #ff4436 0%, #dd1b12 42%, #9c0805 80%, #640302 100%);
-  --rd-rim: #3d0807; --rd-bezel: #9aa3ae; --rd-glow: rgba(255,48,32,.62);
-  --csd-hole: radial-gradient(circle closest-side, transparent 0 13.5%, #000 14.2% 98.6%, transparent 100%);
-  --csd-bg: var(--csd-mark, none) center / 66% 66% no-repeat,
-    radial-gradient(circle closest-side, transparent 0 13.8%, rgba(0,0,0,.34) 14.2% 15.2%, transparent 15.6% 94%, rgba(0,0,0,.22) 97%, rgba(0,0,0,.42) 100%),
-    repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.08) 0 1px, rgba(0,0,0,.05) 1px 2px),
-    conic-gradient(from 22deg, #f6f8fb, #98a1ad 11%, #fdfeff 23%, #b3bbc6 36%, #eef1f5 49%, #8b94a0 61%, #f8fafc 74%, #a6afba 87%, #f6f8fb);
-}
-html[data-chrome][data-tone="light"] {
-  --bg: #dce0e6; --panel: #f4f6f8; --panel2: #e6e9ee; --panel3: #d4d9e0; --line: rgba(28,38,54,.16); --line2: rgba(28,38,54,.26);
-  --ink: #090d13; --ink2: rgba(9,13,19,.86); --ink3: rgba(9,13,19,.74); --onink: #ffffff; --field: #fbfcfd; --hover: #e7eaee; --sel: #d3d9e1;
-  --accent: #1456b8; --shadow: rgba(28,40,60,.3); --scrim: rgba(20,28,40,.42);
-  --brush: repeating-linear-gradient(90deg, rgba(255,255,255,.32) 0 1px, rgba(255,255,255,0) 1px 3px);
-  --isl: var(--brush), linear-gradient(180deg, #ffffff 0%, #f3f5f8 38%, #e0e4ea 100%);
-  --isl-edge: #a3acb8; --isl-hi: #ffffff; --isl-lo: rgba(50,60,75,.24);
-  --b-bg: linear-gradient(180deg, #ffffff 0%, #f6f8fa 22%, #d3d9e0 48%, #b2bac4 50%, #dde2e8 80%, #ffffff 100%); --b-ink: #0a0e14; --b-edge: #77808c; --b-hi: #ffffff; --b-drop: rgba(28,40,60,.42);
-  --s-bg: linear-gradient(180deg, #8a939f 0%, #4b535e 22%, #2b3139 48%, #15191e 50%, #2b3139 80%, #59616c 100%); --s-ink: #ffffff; --s-edge: #0c0f13; --s-ledge: #05070a;
-  --sb1: #f6f7f9; --sb2: #c3cad3; --rd-bezel: #8b95a1; --rd-glow: rgba(235,30,18,.5);
-}
-html[data-chrome] body { background: radial-gradient(1200px 640px at 50% -18%, rgba(205,220,240,.13), transparent 62%), var(--brush), linear-gradient(180deg, #0d1015, #050608) fixed; }
-html[data-chrome][data-tone="light"] body { background: radial-gradient(1200px 640px at 50% -18%, rgba(255,255,255,.95), transparent 62%), var(--brush), linear-gradient(180deg, #eef1f4, #c6ccd4) fixed; }
-html[data-chrome] .side { background: var(--brush), linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 22%), linear-gradient(170deg, var(--sb1), var(--sb2)); }
-/* chrome trim keys: a crisp specular line on top and a dark outer rim, like a car's chrome */
-html[data-chrome] :is(.btn, .tbtn, .pso-btn, .cdimp-o, .cp-b, .cp-mode, .cp-arr) { box-shadow: inset 0 1px 0 var(--b-hi), inset 0 -1px 0 rgba(255,255,255,.12), inset 0 -2px 3px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.28), 0 3px 7px -2px var(--b-drop); }
-html[data-chrome][data-tone="light"] :is(.btn, .tbtn, .pso-btn, .cdimp-o, .cp-b, .cp-mode, .cp-arr) { box-shadow: inset 0 1px 0 #fff, inset 0 -2px 2px rgba(60,75,95,.16), 0 1px 0 #6f7884, 0 3px 6px -2px var(--b-drop); }
-html[data-chrome] .btn.primary, html[data-chrome] .pso-btn.primary { text-shadow: 0 1px 0 rgba(255,255,255,.7); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.25), 0 2px 0 var(--s-ledge), 0 5px 10px -3px var(--shadow); }
-html[data-chrome][data-tone="light"] .btn.primary, html[data-chrome][data-tone="light"] .pso-btn.primary { text-shadow: 0 -1px 0 rgba(0,0,0,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 3px rgba(0,0,0,.4), 0 2px 0 var(--s-ledge), 0 5px 10px -3px var(--shadow); }
-html[data-chrome][data-tone="light"] .seg > button.on, html[data-chrome][data-tone="light"] .chip.on { text-shadow: 0 -1px 0 rgba(0,0,0,.5); }
-html[data-chrome] .switch::after { background: linear-gradient(180deg, #ffffff 0%, #eef1f4 45%, #b9c1ca 52%, #e3e7ec 100%); }
-html[data-chrome] .modal { box-shadow: inset 0 1px 0 var(--isl-hi), inset 0 -1px 0 var(--isl-lo), 0 0 0 1px rgba(0,0,0,.5), 0 24px 60px -20px var(--shadow); }
-html[data-chrome][data-tone="light"] .modal { box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 var(--isl-lo), 0 0 0 1px rgba(40,50,65,.18), 0 24px 60px -24px var(--shadow); }
-html[data-chrome] body[data-view="cdplayer"] #main { background: radial-gradient(110% 80% at 50% 26%, color-mix(in srgb, var(--cpg1, #222) 22%, #10141a), color-mix(in srgb, var(--cpg2, #111) 10%, #080a0d) 60%, #050608); }
-html[data-chrome][data-tone="light"] body[data-view="cdplayer"] #main { background: radial-gradient(110% 80% at 50% 26%, color-mix(in srgb, var(--cpg1, #ccc) 12%, #f6f7f9), color-mix(in srgb, var(--cpg2, #bbb) 7%, #dde1e6) 62%, #c9cfd7); }
-
-/* play and pause: red alarm-light domes. Only the play/pause toggles; every other button stays chrome */
-html[data-chrome][data-skin] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .row:hover .rowplay) {
-  background: var(--rd-bg) !important; color: #fff !important; border: 1px solid var(--rd-rim) !important; text-shadow: 0 1px 1px rgba(80,0,0,.7) !important;
-  box-shadow: inset 0 -4px 7px rgba(70,0,0,.5), inset 0 1px 2px rgba(255,210,200,.55), 0 0 0 2px var(--rd-bezel), 0 0 0 3px rgba(0,0,0,.45), 0 5px 12px -3px rgba(60,0,0,.6) !important; }
-html[data-chrome][data-skin] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .row:hover .rowplay) svg { filter: drop-shadow(0 1px 1px rgba(90,0,0,.75)); }
-html[data-chrome][data-skin] :is(.vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .row:hover .rowplay) { border-radius: 50%; box-shadow: inset 0 -3px 5px rgba(70,0,0,.5), inset 0 1px 1px rgba(255,210,200,.55), 0 0 0 1.5px var(--rd-bezel), 0 2px 6px -2px rgba(60,0,0,.6) !important; }
-html[data-chrome][data-skin] .row.live:not(:hover) .rowplay { background: transparent !important; box-shadow: none !important; } html[data-chrome][data-skin] .row.live:not(:hover) .rowplay .eqb i { background: #ff4a3d; box-shadow: 0 0 6px rgba(255,50,35,.55); } html[data-chrome][data-skin] .row.live:hover .rowplay .eqb i { background: #fff; } /* the playing song shows alarm-red bars, not a red key: red keys are only for play and pause (owner) */ html[data-chrome][data-skin] .list .row.playing .meta b { color: var(--ink) !important; } /* bright title in Chrome: the cover-tinted colour was too dim on chrome */
-html[data-chrome] :is(.pbtn, .playbig, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl .ico) { position: relative; } /* room for the beacon glow (the card keys are placed already) */
-/* a row's play key when the row is not hovered or playing: the same red plastic, unlit (it lights up on hover and while playing) */
-html[data-chrome][data-skin] .row:not(:hover):not(.live) .rowplay.nonum { border-radius: 50%; color: rgba(255,236,232,.92); border: 1px solid var(--rd-rim); background: radial-gradient(56% 32% at 50% 19%, rgba(255,255,255,.42), rgba(255,255,255,0) 100%), radial-gradient(circle at 50% 46%, #a3241c 0%, #6e0f0a 60%, #3e0604 100%); box-shadow: inset 0 -2px 4px rgba(40,0,0,.5), 0 0 0 1.5px var(--rd-bezel); }
-html[data-chrome][data-skin][data-tone="light"] .row:not(:hover):not(.live) .rowplay.nonum { background: radial-gradient(56% 32% at 50% 19%, rgba(255,255,255,.6), rgba(255,255,255,0) 100%), radial-gradient(circle at 50% 46%, #c8473d 0%, #9a1d15 60%, #6b0b07 100%); }
-html[data-chrome][data-skin] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .row:hover .rowplay):hover:not(:disabled) { filter: brightness(1.08) saturate(1.06); }
-html[data-chrome][data-skin] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .rowplay):is(:active, .is-pressed, .pressed):not(:disabled) { filter: brightness(.9); box-shadow: inset 0 3px 8px rgba(50,0,0,.75), inset 0 -1px 2px rgba(255,150,130,.4), 0 0 0 2px var(--rd-bezel), 0 0 0 3px rgba(0,0,0,.45) !important; }
-html[data-chrome][data-skin] .btn.cp-load:disabled { filter: saturate(.35); opacity: .55; }
-html[data-chrome][data-skin] .viewer.vw-light .vw-bar .vw-ib.play { background: var(--rd-bg) !important; color: #fff !important; }
-html[data-chrome][data-skin] .cp-isl .vwl-ctl :is([data-act="vw-pp"], [data-act="cp-tpp"]) { color: #fff !important; }
-html[data-chrome][data-flatbtn] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .row:hover .rowplay) { background: radial-gradient(circle at 50% 40%, #f0281d, #b50d07) !important; box-shadow: 0 0 0 1px var(--rd-rim), var(--d-btn2) !important; }
-/* the beacon: a soft red glow pulses round a play key while it shows Pause (only that key; still with reduced motion) */
-html[data-chrome] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .rowplay)::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 16px 4px var(--rd-glow), 0 0 5px 1px var(--rd-glow); }
-html[data-chrome] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"]):has(path[d="M7 5h4v14H7zM13 5h4v14h-4z"])::after, html[data-chrome] .row.live:hover .rowplay::after { animation: chBeacon 1.8s ease-in-out infinite; opacity: .55; }
-@keyframes chBeacon { 0%, 100% { opacity: .55; } 25% { opacity: .3; } 50% { opacity: 1; } }
-.reduce-motion :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .ds-play, .cp-load, .vwl-ctl .ico, .rowplay)::after { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { html[data-chrome] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .ds-play, .cp-load, .vwl-ctl .ico, .rowplay)::after { animation: none !important; } }
-
-/* the Compass Silver disc: brushed silver platter, the dark Compass mark round the hub, a clean centre hole (no plate) */
-html[data-chrome] .ds-disc.cmark { border-radius: 50% !important; background: var(--csd-bg) !important; -webkit-mask: var(--csd-hole); mask: var(--csd-hole); }
-html[data-chrome] .ds-cd { filter: drop-shadow(0 12px 18px rgba(0,0,0,.45)) drop-shadow(0 0 1px rgba(0,0,0,.5)); }
-html[data-chrome] .cdkey .cdkey-logo { display: none; }
-html[data-chrome] .cdkey::before { content: ''; width: 38px; height: 38px; border-radius: 50%; background: var(--csd-bg); -webkit-mask: var(--csd-hole); mask: var(--csd-hole); filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); transition: transform .6s cubic-bezier(.2,.8,.3,1); }
-html[data-chrome] .cdkey:hover::before { transform: rotate(-40deg); }
-html[data-chrome][data-tone="light"] .cdkey::before { filter: drop-shadow(0 0 .6px rgba(0,0,0,.55)) drop-shadow(0 1px 2px rgba(30,40,55,.4)); }
-/* a project without a cover: the silver disc on a brushed plate (drawn in its background, so it fits any frame) */
-html[data-chrome] .acard-ph:not(.plus) { --csd-fr: #2a3038; --csd-fr2: #12151a;
-  background: radial-gradient(circle closest-side, var(--csd-fr) 0 10.6%, rgba(0,0,0,.4) 10.8% 11.6%, transparent 11.8% 73%, rgba(0,0,0,.25) 76.4%, rgba(0,0,0,.55) 77.6%, var(--csd-fr) 78.2%, var(--csd-fr2) 100%),
-    var(--csd-mark, none) center / 52% 52% no-repeat,
-    repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.08) 0 1px, rgba(0,0,0,.05) 1px 2px),
-    conic-gradient(from 22deg, #f6f8fb, #98a1ad 11%, #fdfeff 23%, #b3bbc6 36%, #eef1f5 49%, #8b94a0 61%, #f8fafc 74%, #a6afba 87%, #f6f8fb) !important; }
-html[data-chrome][data-tone="light"] .acard-ph:not(.plus) { --csd-fr: #eef1f4; --csd-fr2: #c3c9d1; }
-html[data-chrome] .acard-ph:not(.plus) ~ .acard-disc { display: none; }
-/* on a disc model the placeholder is the whole silver disc: no hub plate, no rainbow */
-html[data-chrome] .m3-dart .acard-ph:not(.plus) { background: var(--csd-mark, none) center / 66% 66% no-repeat, radial-gradient(circle closest-side, transparent 0 94%, rgba(0,0,0,.22) 97%, rgba(0,0,0,.42) 100%), repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.08) 0 1px, rgba(0,0,0,.05) 1px 2px), conic-gradient(from 22deg, #f6f8fb, #98a1ad 11%, #fdfeff 23%, #b3bbc6 36%, #eef1f5 49%, #8b94a0 61%, #f8fafc 74%, #a6afba 87%, #f6f8fb) !important; }
-html[data-chrome] .m3-disc:has(.acard-ph:not(.plus)) :is(.m3-hub, .m3-sheen) { display: none; }
 /* ---------- sealed digital albums: a new copy arrives wrapped; its owner clicks Open album once (that is when the sale counts) ---------- */
 .sealwrap { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: linear-gradient(125deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0) 58%, rgba(255,255,255,.13) 72%, rgba(255,255,255,0) 86%), linear-gradient(180deg, rgba(6,8,12,.42), rgba(6,8,12,.62)); box-shadow: inset 0 0 0 1px rgba(238,243,250,.26), inset 0 1px 0 rgba(255,255,255,.35); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
 .sealwrap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 15%; margin-top: -7.5%; background: linear-gradient(180deg, #fbfcfd 0%, #e2e7ec 46%, #b9c1cb 52%, #dfe4e9 100%); box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 -1px 0 rgba(255,255,255,.5), 0 6px 14px -6px rgba(0,0,0,.6); opacity: .92; } /* the silver band round the case */
@@ -3189,49 +3100,6 @@ body.reduce-motion .sealwrap { transition: none !important; } body.reduce-motion
    light version. Play and pause keys carry the style's accent; every other button stays in the style's neutral material.
    Nothing moves on its own: only the pressed button animates. Shared parts use the --lk-* and --pk-* tokens below. ===== */
 html[data-look][data-skin] { --pk-rim: transparent; --pk-icf: none; --lk-nav-ink: var(--ink); --lk-play: var(--accent); }
-
-/* --- Visualizer: deep midnight glass with aqua light; glossy pill keys and a big round glass play key --- */
-html[data-look="visualizer"][data-skin] {
-  --bg: #04070d; --panel: #0a111c; --panel2: #111b2a; --panel3: #1a2739; --line: rgba(120,200,255,.12); --line2: rgba(120,200,255,.2);
-  --ink: #eef7ff; --ink2: rgba(226,242,255,.86); --ink3: rgba(214,236,255,.74); --onink: #031018; --field: #050a12; --hover: #0f1a29; --sel: #16263a;
-  --accent: #5fdcff; --shadow: rgba(0,0,0,.75); --scrim: rgba(0,6,14,.6);
-  --isl: linear-gradient(180deg, rgba(150,215,255,.13) 0%, rgba(150,215,255,.04) 46%, rgba(0,0,0,0) 50%, rgba(40,170,230,.05) 100%), rgba(8,14,24,.95);
-  --isl-edge: rgba(120,205,255,.22); --isl-hi: rgba(200,235,255,.28); --isl-lo: rgba(0,0,0,.6);
-  --b-bg: linear-gradient(180deg, #4a5d7a 0%, #24324a 48%, #0f1828 52%, #17243a 100%); --b-ink: #eaf6ff; --b-edge: #01040a; --b-hi: rgba(190,230,255,.42); --b-drop: rgba(0,0,0,.7);
-  --s-bg: linear-gradient(180deg, #f4fbff 0%, #cfe6f5 48%, #9fc3dc 52%, #d6ebf8 100%); --s-ink: #03111d; --s-edge: #4f7591; --s-ledge: #1d3a52;
-  --sb1: #0c1626; --sb2: #03060b;
-  --lk-body: radial-gradient(1300px 520px at 50% 118%, rgba(20,150,220,.24), transparent 62%), radial-gradient(900px 500px at 85% -15%, rgba(60,120,255,.14), transparent 60%), linear-gradient(180deg, #08101e, #020409);
-  --lk-side: linear-gradient(180deg, rgba(160,215,255,.1), rgba(160,215,255,0) 24%), linear-gradient(170deg, #0d1828, #03060c);
-  --lk-bar: linear-gradient(180deg, rgba(170,225,255,.16) 0%, rgba(170,225,255,.05) 48%, rgba(0,0,0,0) 50%, rgba(0,0,0,.25) 100%), linear-gradient(180deg, #111c2e, #05080f);
-  --lk-nav: linear-gradient(180deg, rgba(130,215,255,.3) 0%, rgba(50,150,220,.14) 48%, rgba(20,90,150,.2) 52%, rgba(40,150,220,.22) 100%);
-  --lk-nav-sh: inset 0 1px 0 rgba(200,240,255,.38), inset 0 0 0 1px rgba(90,205,255,.3), 0 0 12px -3px rgba(70,200,255,.45);
-  --lk-fill: linear-gradient(90deg, #1aa6e0, #7af2ff); --lk-on: linear-gradient(180deg, #0f7fbf, #47d4ff); --lk-on-edge: #0a5a8c; --lk-bars: #5fdcff;
-  --cp-a: #07101c; --cp-b: #040810; --cp-c: #020409;
-  --pk-bg: radial-gradient(64% 36% at 50% 17%, rgba(255,255,255,.9), rgba(255,255,255,.22) 64%, rgba(255,255,255,0) 100%), radial-gradient(circle at 50% 82%, rgba(140,245,255,.85), rgba(60,220,255,0) 55%), radial-gradient(circle at 50% 46%, #3cc6f0 0%, #137fc0 50%, #08427a 82%, #052a50 100%);
-  --pk-ink: #ffffff; --pk-ts: 0 1px 2px rgba(0,25,55,.9), 0 0 6px rgba(0,40,80,.55); --pk-rim: #021a33; --pk-flat: radial-gradient(circle at 50% 40%, #33c4f0, #0a64a8); --pk-icf: drop-shadow(0 1px 1px rgba(0,30,60,.8));
-  --pk-sh: inset 0 -4px 7px rgba(0,20,50,.5), inset 0 1px 2px rgba(220,250,255,.6), 0 0 0 2px #0b1524, 0 0 0 3px rgba(120,220,255,.45), 0 0 18px 1px rgba(70,210,255,.38), 0 6px 14px -4px rgba(0,0,0,.6);
-  --pk-sh-s: inset 0 -3px 5px rgba(0,20,50,.5), inset 0 1px 1px rgba(220,250,255,.6), 0 0 0 1.5px rgba(120,220,255,.5), 0 0 10px rgba(70,210,255,.35);
-  --pk-press: inset 0 3px 8px rgba(0,15,40,.75), 0 0 0 2px #0b1524, 0 0 0 3px rgba(120,220,255,.45);
-}
-html[data-look="visualizer"][data-skin][data-tone="light"] {
-  --bg: #dfe8f1; --panel: #f4f8fc; --panel2: #e6eef6; --panel3: #d4e0ec; --line: rgba(20,60,100,.14); --line2: rgba(20,60,100,.24);
-  --ink: #06121e; --ink2: rgba(6,18,30,.84); --ink3: rgba(6,18,30,.72); --onink: #ffffff; --field: #fbfdff; --hover: #e4edf6; --sel: #d3e2f0;
-  --accent: #0a64a0; --shadow: rgba(20,50,90,.28); --scrim: rgba(10,30,55,.4);
-  --isl: linear-gradient(180deg, #ffffff 0%, #f2f8fc 48%, #e4eef7 52%, #eff6fb 100%); --isl-edge: #a9bfd3; --isl-hi: #ffffff; --isl-lo: rgba(30,70,110,.18);
-  --b-bg: linear-gradient(180deg, #ffffff 0%, #eaf3fa 48%, #cfe0ee 52%, #e8f2fa 100%); --b-ink: #06121e; --b-edge: #8aa5bd; --b-hi: #ffffff; --b-drop: rgba(20,60,100,.3);
-  --s-bg: linear-gradient(180deg, #4b5f7e 0%, #23324b 48%, #0f1a2c 52%, #1c2b44 100%); --s-ink: #ffffff; --s-edge: #050a14; --s-ledge: #02050a;
-  --sb1: #eef4fa; --sb2: #c9d8e7;
-  --lk-body: radial-gradient(1300px 520px at 50% 118%, rgba(40,170,230,.22), transparent 62%), linear-gradient(180deg, #edf3f9, #d2dde8);
-  --lk-side: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,0) 24%), linear-gradient(170deg, #eef4fa, #c9d8e7);
-  --lk-bar: linear-gradient(180deg, #ffffff 0%, #eef5fb 48%, #d9e6f1 52%, #e9f1f8 100%);
-  --lk-nav: linear-gradient(180deg, #ffffff 0%, #dff0fb 48%, #c3e1f4 52%, #d9eefa 100%);
-  --lk-nav-sh: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(20,140,210,.45), 0 2px 6px -2px rgba(20,80,130,.4); --lk-nav-ink: #04263f;
-  --lk-fill: linear-gradient(90deg, #0b86c6, #2fc6f0); --lk-on: linear-gradient(180deg, #0b78b8, #33c2f0); --lk-on-edge: #075c8f; --lk-bars: #0a7fc0;
-  --cp-a: #f1f6fb; --cp-b: #dbe6f0; --cp-c: #c9d7e5;
-  --pk-sh: inset 0 -4px 7px rgba(0,20,50,.45), inset 0 1px 2px rgba(220,250,255,.6), 0 0 0 2px #8aa5bd, 0 0 0 3px rgba(255,255,255,.9), 0 0 14px rgba(30,170,230,.3), 0 6px 14px -4px rgba(10,40,80,.45);
-  --pk-sh-s: inset 0 -3px 5px rgba(0,20,50,.45), inset 0 1px 1px rgba(220,250,255,.6), 0 0 0 1.5px #8aa5bd, 0 2px 6px -2px rgba(10,40,80,.45);
-  --pk-press: inset 0 3px 8px rgba(0,15,40,.7), 0 0 0 2px #8aa5bd;
-}
 
 /* --- Night Shift: flat near-black and charcoal, one vivid green for play, the active item and progress; no 3D --- */
 html[data-look="nightshift"][data-skin] {
@@ -3264,52 +3132,6 @@ html[data-look="nightshift"][data-skin][data-tone="light"] {
   --lk-fill: #19b553; --lk-on: #1ed760; --lk-on-edge: #19b553; --lk-bars: #0f9442;
   --cp-a: #f6f6f6; --cp-b: #ececec; --cp-c: #e0e0e0;
   --pk-sh: 0 6px 16px -8px rgba(0,0,0,.4);
-}
-
-/* --- Aluminum: brushed aluminium bars, a blue-grey source list, striped white rows, blue selection and a little LCD --- */
-html[data-look="aluminum"][data-skin] {
-  --bg: #1b1d20; --panel: #232529; --panel2: #2c2f34; --panel3: #383b41; --line: rgba(255,255,255,.1); --line2: rgba(255,255,255,.17);
-  --ink: #f4f5f7; --ink2: rgba(244,245,247,.86); --ink3: rgba(244,245,247,.74); --onink: #000000; --field: #15171a; --hover: #2a2f38; --sel: #2f6fd6;
-  --accent: #86b6ff; --shadow: rgba(0,0,0,.65); --scrim: rgba(0,0,0,.55);
-  --brush: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, rgba(0,0,0,.04) 1px 2px, rgba(255,255,255,0) 2px 4px);
-  --isl: linear-gradient(180deg, #2d3035, #222428); --isl-edge: #474b52; --isl-hi: rgba(255,255,255,.12); --isl-lo: rgba(0,0,0,.5);
-  --b-bg: linear-gradient(180deg, #62666d 0%, #474b51 48%, #35383d 52%, #404449 100%); --b-ink: #f2f3f5; --b-edge: #0f1012; --b-hi: rgba(255,255,255,.3); --b-drop: rgba(0,0,0,.6);
-  --s-bg: linear-gradient(180deg, #ffffff 0%, #ececec 48%, #d2d2d2 52%, #e6e6e6 100%); --s-ink: #111111; --s-edge: #6d6d6d; --s-ledge: #3a3a3a;
-  --sb1: #2a2e35; --sb2: #1d2026;
-  --lk-body: linear-gradient(180deg, #202226, #17191b);
-  --lk-side: linear-gradient(180deg, #2c3038, #1d2026);
-  --lk-bar: var(--brush), linear-gradient(180deg, #55585e 0%, #3c3f44 50%, #2a2c30 100%);
-  --lk-nav: linear-gradient(180deg, #5a95e6 0%, #3b78d6 50%, #2a63c2 100%); --lk-nav-sh: inset 0 1px 0 rgba(255,255,255,.35), 0 1px 2px rgba(0,0,0,.5); --lk-nav-ink: #ffffff;
-  --lk-row: linear-gradient(180deg, #4a87e0 0%, #326fd0 100%); --lk-stripe: rgba(255,255,255,.04); --lk-rowhover: rgba(90,150,235,.16);
-  --lk-lcd: linear-gradient(180deg, #2b333b, #1b2127); --lk-lcd-edge: #07090b; --lk-lcd-ink: #e6eef5;
-  --lk-fill: linear-gradient(180deg, #8fbcff, #3f7fe0); --lk-on: linear-gradient(180deg, #2a68cc, #5c9cf0); --lk-on-edge: #1d4f9e; --lk-bars: #86b6ff;
-  --cp-a: #26282c; --cp-b: #1c1e21; --cp-c: #141517;
-  --pk-bg: radial-gradient(62% 34% at 50% 18%, rgba(255,255,255,.95), rgba(255,255,255,.3) 65%, rgba(255,255,255,0) 100%), radial-gradient(circle at 50% 52%, #93a8c2 0%, #5f7695 55%, #3c5172 100%);
-  --pk-ink: #ffffff; --pk-ts: 0 -1px 0 rgba(10,25,50,.7); --pk-rim: #2a3850; --pk-flat: linear-gradient(180deg, #8399b6, #48607f); --pk-icf: drop-shadow(0 1px 1px rgba(10,25,50,.75));
-  --pk-sh: inset 0 -3px 6px rgba(10,25,50,.45), inset 0 1px 1px rgba(255,255,255,.8), 0 0 0 2px #8c9299, 0 0 0 3px rgba(0,0,0,.45), 0 4px 10px -4px rgba(0,0,0,.6);
-  --pk-sh-s: inset 0 -2px 4px rgba(10,25,50,.45), inset 0 1px 1px rgba(255,255,255,.8), 0 0 0 1.5px #8c9299;
-  --pk-press: inset 0 3px 7px rgba(10,20,40,.7), 0 0 0 2px #8c9299;
-}
-html[data-look="aluminum"][data-skin][data-tone="light"] {
-  --bg: #eceef1; --panel: #ffffff; --panel2: #eef1f5; --panel3: #dde2e9; --line: rgba(0,0,0,.12); --line2: rgba(0,0,0,.2);
-  --ink: #000000; --ink2: rgba(0,0,0,.8); --ink3: rgba(0,0,0,.7); --onink: #ffffff; --field: #ffffff; --hover: #e3ecfa; --sel: #3d80df;
-  --accent: #1b5bc4; --shadow: rgba(0,0,0,.22); --scrim: rgba(30,35,45,.38);
-  --brush: repeating-linear-gradient(90deg, rgba(255,255,255,.3) 0 1px, rgba(0,0,0,.03) 1px 2px, rgba(255,255,255,0) 2px 4px);
-  --isl: linear-gradient(180deg, #ffffff, #f3f5f8); --isl-edge: #aab0b8; --isl-hi: #ffffff; --isl-lo: rgba(0,0,0,.12);
-  --b-bg: linear-gradient(180deg, #ffffff 0%, #f1f1f1 48%, #dcdcdc 52%, #ebebeb 100%); --b-ink: #111111; --b-edge: #8e8e8e; --b-hi: #ffffff; --b-drop: rgba(0,0,0,.25);
-  --s-bg: linear-gradient(180deg, #8a8f96 0%, #5d636b 48%, #44494f 52%, #5a6067 100%); --s-ink: #ffffff; --s-edge: #2c3035; --s-ledge: #1d2024;
-  --sb1: #e3e9f1; --sb2: #ccd6e2;
-  --lk-body: linear-gradient(180deg, #fbfbfc, #f0f1f3);
-  --lk-side: linear-gradient(180deg, #e2e8f0, #cdd7e3);
-  --lk-bar: var(--brush), linear-gradient(180deg, #eeeeee 0%, #d4d4d4 50%, #bebebe 100%);
-  --lk-nav: linear-gradient(180deg, #6aa0e8 0%, #3f7ed8 50%, #2c67c6 100%); --lk-nav-sh: inset 0 1px 0 rgba(255,255,255,.45), 0 1px 1px rgba(20,50,100,.4);
-  --lk-row: linear-gradient(180deg, #5b95e6 0%, #3a78d6 100%); --lk-stripe: #edf3fd; --lk-rowhover: #dce8fa;
-  --lk-lcd: linear-gradient(180deg, #f5f7ec, #dfe3d0); --lk-lcd-edge: #8d917f; --lk-lcd-ink: #15180e;
-  --lk-fill: linear-gradient(180deg, #6fa3ef, #2c69cc); --lk-on: linear-gradient(180deg, #2c69cc, #5f9cf0); --lk-on-edge: #1d4f9e; --lk-bars: #1b5bc4;
-  --cp-a: #f7f8fa; --cp-b: #e6e8eb; --cp-c: #d3d6da;
-  --pk-sh: inset 0 -3px 6px rgba(10,25,50,.4), inset 0 1px 1px rgba(255,255,255,.85), 0 0 0 2px #a3a9b1, 0 0 0 3px rgba(0,0,0,.2), 0 4px 10px -4px rgba(0,0,0,.4);
-  --pk-sh-s: inset 0 -2px 4px rgba(10,25,50,.4), inset 0 1px 1px rgba(255,255,255,.85), 0 0 0 1.5px #a3a9b1;
-  --pk-press: inset 0 3px 7px rgba(10,20,40,.6), 0 0 0 2px #a3a9b1;
 }
 
 /* --- Glass Red: clean white (or true dark), frosted see-through bars, a pink-red accent, big bold titles, soft rounded cards --- */
@@ -3345,104 +3167,38 @@ html[data-look="glassred"][data-skin][data-tone="light"] {
   --pk-sh: 0 6px 16px -6px rgba(250,45,72,.55);
 }
 
-/* --- Space Cadet: white and pale-grey armour plates, a violet stripe, lime and violet lights, a touch of space-black --- */
-html[data-look="cadet"][data-skin] {
-  --bg: #0b0a12; --panel: #17151f; --panel2: #211e2d; --panel3: #2c2840; --line: rgba(200,190,255,.13); --line2: rgba(200,190,255,.22);
-  --ink: #f5f3ff; --ink2: rgba(245,243,255,.86); --ink3: rgba(240,236,255,.74); --onink: #0b0a12; --field: #0e0c17; --hover: #1d1a2a; --sel: #2a2540;
-  --accent: #b6f24e; --shadow: rgba(0,0,0,.7); --scrim: rgba(6,4,14,.6);
-  --isl: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.02) 60%), #16141f; --isl-edge: rgba(190,175,255,.22); --isl-hi: rgba(255,255,255,.14); --isl-lo: rgba(0,0,0,.5);
-  --b-bg: linear-gradient(180deg, #45405c 0%, #2c283e 52%, #211e30 100%); --b-ink: #f5f3ff; --b-edge: #06050c; --b-hi: rgba(255,255,255,.26); --b-drop: rgba(0,0,0,.65);
-  --s-bg: linear-gradient(180deg, #ffffff 0%, #eef0f5 55%, #cfd3de 100%); --s-ink: #0e0b1a; --s-edge: #6d6888; --s-ledge: #3b3655;
-  --sb1: #1c1928; --sb2: #0f0d17;
-  --lk-body: radial-gradient(1.4px 1.4px at 12% 22%, rgba(255,255,255,.7), transparent) 0 0 / 360px 300px, radial-gradient(1px 1px at 70% 64%, rgba(220,210,255,.6), transparent) 0 0 / 260px 240px, radial-gradient(900px 520px at 100% -10%, rgba(130,90,255,.2), transparent 60%), radial-gradient(800px 480px at -10% 110%, rgba(160,240,60,.1), transparent 60%), linear-gradient(180deg, #110f1c, #07060c);
-  --lk-side: linear-gradient(180deg, #1d1a29, #100e18);
-  --lk-bar: linear-gradient(180deg, #1f1c2c, #120f1c);
-  --lk-nav: linear-gradient(180deg, #8f63ff 0%, #6c3fe6 100%); --lk-nav-sh: inset 0 1px 0 rgba(255,255,255,.35), inset -4px 0 0 #b6f24e, 0 2px 8px -2px rgba(108,63,230,.6); --lk-nav-ink: #ffffff;
-  --lk-fill: linear-gradient(90deg, #8f63ff, #b6f24e); --lk-on: linear-gradient(180deg, #9be22d, #c6f55a); --lk-on-edge: #5ea80c; --lk-bars: #b6f24e;
-  --cp-a: #15121f; --cp-b: #0d0b15; --cp-c: #07060c;
-  --pk-bg: radial-gradient(60% 34% at 50% 18%, rgba(255,255,255,.88), rgba(255,255,255,.2) 65%, rgba(255,255,255,0) 100%), radial-gradient(circle at 50% 52%, #ccf766 0%, #96df22 55%, #62ab0e 100%);
-  --pk-ink: #10210a; --pk-rim: #3c6b06; --pk-flat: #a6ea34; --pk-icf: drop-shadow(0 1px 0 rgba(255,255,255,.45));
-  --pk-sh: inset 0 -4px 7px rgba(30,70,0,.45), inset 0 1px 2px rgba(255,255,255,.7), 0 0 0 3px #8a5cff, 0 0 0 4px rgba(10,5,30,.55), 0 6px 14px -4px rgba(0,0,0,.6);
-  --pk-sh-s: inset 0 -2px 4px rgba(30,70,0,.45), inset 0 1px 1px rgba(255,255,255,.7), 0 0 0 2px #8a5cff;
-  --pk-press: inset 0 3px 7px rgba(20,50,0,.6), 0 0 0 3px #8a5cff;
+/* --- Unnamed Bitch (owner): calm and modern. Near-black or soft white, one lilac accent, round pill keys. Original colours and shapes only. --- */
+html[data-look="unnamed"][data-skin] {
+  --bg: #0b0b0d; --panel: #141417; --panel2: #1c1c21; --panel3: #26262c; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16);
+  --ink: #f6f6f8; --ink2: rgba(246,246,248,.84); --ink3: rgba(246,246,248,.72); --onink: #0b0b0d; --field: #1a1a1f; --hover: #1e1e24; --sel: #26262c;
+  --accent: #b9a4ff; --shadow: rgba(0,0,0,.6); --scrim: rgba(0,0,0,.64);
+  --isl: #141417; --isl-edge: rgba(255,255,255,.07); --isl-hi: transparent; --isl-lo: transparent;
+  --b-bg: #202026; --b-ink: #f6f6f8; --b-edge: rgba(255,255,255,.1); --b-hi: transparent; --b-drop: rgba(0,0,0,.4);
+  --s-bg: #f6f6f8; --s-ink: #0b0b0d; --s-edge: #f6f6f8; --s-ledge: #bdbdc6;
+  --sb1: #0b0b0d; --sb2: #0b0b0d;
+  --lk-body: #0b0b0d;
+  --lk-side: #0b0b0d; --lk-bar: rgba(16,16,19,.86);
+  --lk-nav: #1e1e24; --lk-nav-sh: inset 3px 0 0 #b9a4ff;
+  --lk-fill: #b9a4ff; --lk-on: #b9a4ff; --lk-on-edge: #b9a4ff; --lk-bars: #b9a4ff;
+  --cp-a: #141417; --cp-b: #0f0f12; --cp-c: #0b0b0d;
+  --pk-bg: #f6f6f8; --pk-ink: #0b0b0d; --pk-flat: #f6f6f8;
+  --pk-sh: 0 8px 24px -10px rgba(0,0,0,.7); --pk-sh-s: none; --pk-press: inset 0 2px 6px rgba(0,0,0,.2);
 }
-html[data-look="cadet"][data-skin][data-tone="light"] {
-  --bg: #eceef4; --panel: #ffffff; --panel2: #f1f2f7; --panel3: #e2e4ec; --line: rgba(40,30,80,.13); --line2: rgba(40,30,80,.22);
-  --ink: #0e0b1a; --ink2: rgba(14,11,26,.84); --ink3: rgba(14,11,26,.72); --onink: #ffffff; --field: #f7f8fb; --hover: #ecebf6; --sel: #e3defa;
-  --accent: #5a2ed0; --shadow: rgba(40,30,80,.24); --scrim: rgba(20,14,45,.36);
-  --isl: linear-gradient(180deg, #ffffff 0%, #f8f9fb 60%, #eceef3 100%); --isl-edge: #c2c6d3; --isl-hi: #ffffff; --isl-lo: rgba(40,30,80,.12);
-  --b-bg: linear-gradient(180deg, #ffffff 0%, #f3f4f8 55%, #dfe2ea 100%); --b-ink: #0e0b1a; --b-edge: #a6abbb; --b-hi: #ffffff; --b-drop: rgba(40,30,80,.28);
-  --s-bg: linear-gradient(180deg, #2e2a44 0%, #18152b 55%, #0c0a18 100%); --s-ink: #ffffff; --s-edge: #05040c; --s-ledge: #000000;
-  --sb1: #ffffff; --sb2: #e6e8ef;
-  --lk-body: radial-gradient(900px 500px at 100% -10%, rgba(140,100,255,.15), transparent 60%), radial-gradient(800px 480px at -10% 110%, rgba(150,230,40,.13), transparent 60%), linear-gradient(180deg, #f5f6fa, #e5e7ef);
-  --lk-side: linear-gradient(180deg, #ffffff, #e8eaf0);
-  --lk-bar: linear-gradient(180deg, #ffffff, #eceef3);
-  --lk-nav-sh: inset 0 1px 0 rgba(255,255,255,.35), inset -4px 0 0 #9be22d, 0 2px 8px -2px rgba(90,46,208,.45);
-  --lk-fill: linear-gradient(90deg, #6a3ce0, #8f63ff); --lk-on: linear-gradient(180deg, #8fdc1e, #b9f04a); --lk-on-edge: #5c9e0d; --lk-bars: #5a2ed0;
-  --cp-a: #f8f8fc; --cp-b: #e9ebf2; --cp-c: #dadde7;
-  --pk-sh: inset 0 -4px 7px rgba(30,70,0,.4), inset 0 1px 2px rgba(255,255,255,.75), 0 0 0 3px #7a4cf0, 0 0 0 4px rgba(255,255,255,.9), 0 6px 14px -4px rgba(40,30,80,.45);
-  --pk-press: inset 0 3px 7px rgba(20,50,0,.55), 0 0 0 3px #7a4cf0;
-}
-
-/* --- Aero (owner): Frutiger Aero in dark navy, white and baby blue. A sky with bubbles and a white swoosh, glossy glass panels
-   with a light top half, glossy pill keys and a round baby-blue glass play key. Dark is a navy night sky; light is a bright day sky. --- */
-html[data-look="aero"][data-skin] {
-  --bg: #0a1a3a; --panel: #0f2550; --panel2: #15306a; --panel3: #1d3d80; --line: rgba(168,216,255,.17); --line2: rgba(168,216,255,.28);
-  --ink: #ffffff; --ink2: rgba(236,246,255,.88); --ink3: rgba(222,238,255,.78); --onink: #0a1a3a; --field: #081633; --hover: #15306a; --sel: #1d4185;
-  --accent: #a8d8ff; --shadow: rgba(0,6,24,.7); --scrim: rgba(4,12,32,.6);
-  --isl: linear-gradient(180deg, rgba(255,255,255,.17) 0%, rgba(255,255,255,.06) 48%, rgba(255,255,255,0) 50%, rgba(168,216,255,.07) 100%), rgba(13,35,80,.92);
-  --isl-edge: rgba(168,216,255,.32); --isl-hi: rgba(255,255,255,.42); --isl-lo: rgba(0,0,0,.45);
-  --b-bg: linear-gradient(180deg, #5f88cb 0%, #3160aa 48%, #1c4083 52%, #2b549c 100%); --b-ink: #ffffff; --b-edge: #06122b; --b-hi: rgba(255,255,255,.55); --b-drop: rgba(0,8,30,.7);
-  --s-bg: linear-gradient(180deg, #ffffff 0%, #eef8ff 48%, #c4e4ff 52%, #e6f4ff 100%); --s-ink: #0a1a3a; --s-edge: #6f9fd0; --s-ledge: #2f5aa3;
-  --sb1: #0f2550; --sb2: #0a1a3a;
-  --lk-body:
-    radial-gradient(34px 34px at 88% 14%, rgba(255,255,255,.2) 0 12%, rgba(255,255,255,.03) 40%, rgba(168,216,255,.1) 78%, rgba(255,255,255,.3) 92%, transparent 100%),
-    radial-gradient(20px 20px at 80% 24%, rgba(255,255,255,.2) 0 12%, rgba(255,255,255,.03) 40%, rgba(255,255,255,.28) 90%, transparent 100%),
-    radial-gradient(46px 46px at 94% 36%, rgba(255,255,255,.16) 0 10%, rgba(255,255,255,.02) 40%, rgba(168,216,255,.08) 80%, rgba(255,255,255,.24) 93%, transparent 100%),
-    radial-gradient(26px 26px at 62% 88%, rgba(255,255,255,.18) 0 12%, rgba(255,255,255,.03) 40%, rgba(255,255,255,.26) 90%, transparent 100%),
-    radial-gradient(150% 60% at 30% 112%, transparent 62%, rgba(255,255,255,.2) 63.2%, rgba(255,255,255,.05) 65%, transparent 67%),
-    radial-gradient(160% 70% at 70% 122%, transparent 63%, rgba(168,216,255,.16) 64%, transparent 66.5%),
-    radial-gradient(130% 55% at 50% 118%, rgba(120,180,255,.32), transparent 62%),
-    linear-gradient(180deg, #091633 0%, #0d2350 55%, #1a4587 100%);
-  --lk-side: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,0) 26%), linear-gradient(170deg, rgba(21,50,108,.9), rgba(8,22,51,.94));
-  --lk-bar: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.08) 48%, rgba(255,255,255,0) 50%, rgba(0,0,0,.16) 100%), linear-gradient(180deg, #1c4385, #0b1d41);
-  --lk-nav: linear-gradient(180deg, rgba(225,242,255,.5) 0%, rgba(168,216,255,.28) 48%, rgba(100,170,240,.22) 52%, rgba(168,216,255,.34) 100%);
-  --lk-nav-sh: inset 0 1px 0 rgba(255,255,255,.65), inset 0 0 0 1px rgba(168,216,255,.45), 0 0 14px -3px rgba(168,216,255,.55); --lk-nav-ink: #ffffff;
-  --lk-fill: linear-gradient(90deg, #4f8fe0, #a8d8ff 70%, #ffffff); --lk-on: linear-gradient(180deg, #8ccaff, #3f7fd6); --lk-on-edge: #1f4f99; --lk-bars: #a8d8ff;
-  --cp-a: #10285a; --cp-b: #0a1a3a; --cp-c: #050e22;
-  --pk-bg: radial-gradient(64% 36% at 50% 17%, rgba(255,255,255,.95), rgba(255,255,255,.28) 64%, rgba(255,255,255,0) 100%), radial-gradient(circle at 50% 84%, rgba(207,234,255,.85), rgba(168,216,255,0) 55%), radial-gradient(circle at 50% 46%, #8ccaff 0%, #3172c8 52%, #153c7e 84%, #0a1a3a 100%);
-  --pk-ink: #ffffff; --pk-ts: 0 1px 2px rgba(0,15,45,.9), 0 0 6px rgba(0,25,70,.5); --pk-rim: #06122b; --pk-flat: radial-gradient(circle at 50% 40%, #8ccaff, #2f6fc4); --pk-icf: drop-shadow(0 1px 1px rgba(0,20,60,.8));
-  --pk-sh: inset 0 -4px 7px rgba(0,15,50,.5), inset 0 1px 2px rgba(255,255,255,.7), 0 0 0 2px #0a1a3a, 0 0 0 3px rgba(255,255,255,.72), 0 0 18px 1px rgba(168,216,255,.45), 0 6px 14px -4px rgba(0,0,0,.6);
-  --pk-sh-s: inset 0 -3px 5px rgba(0,15,50,.5), inset 0 1px 1px rgba(255,255,255,.7), 0 0 0 1.5px rgba(255,255,255,.65), 0 0 10px rgba(168,216,255,.4);
-  --pk-press: inset 0 3px 8px rgba(0,10,40,.75), 0 0 0 2px #0a1a3a, 0 0 0 3px rgba(255,255,255,.6);
-}
-html[data-look="aero"][data-skin][data-tone="light"] {
-  --bg: #e6f4ff; --panel: #ffffff; --panel2: #eef7ff; --panel3: #d9edff; --line: rgba(13,35,80,.14); --line2: rgba(13,35,80,.24);
-  --ink: #0a1a3a; --ink2: rgba(10,26,58,.86); --ink3: rgba(10,26,58,.74); --onink: #ffffff; --field: #ffffff; --hover: #e3f1ff; --sel: #cfe6ff;
-  --accent: #1f4f99; --shadow: rgba(13,45,100,.26); --scrim: rgba(10,30,70,.36);
-  --isl: linear-gradient(180deg, rgba(255,255,255,.97) 0%, rgba(243,250,255,.93) 48%, rgba(216,237,255,.9) 52%, rgba(238,247,255,.94) 100%);
-  --isl-edge: #a9cdf0; --isl-hi: #ffffff; --isl-lo: rgba(20,60,120,.16);
-  --b-bg: linear-gradient(180deg, #ffffff 0%, #eef7ff 48%, #cfe6ff 52%, #e8f4ff 100%); --b-ink: #0a1a3a; --b-edge: #8cb4dc; --b-hi: #ffffff; --b-drop: rgba(20,60,120,.3);
-  --s-bg: linear-gradient(180deg, #4f79bd 0%, #1f4f99 48%, #0d2350 52%, #17407f 100%); --s-ink: #ffffff; --s-edge: #06122b; --s-ledge: #02081a;
-  --sb1: #f3faff; --sb2: #cfe6ff;
-  --lk-body:
-    radial-gradient(34px 34px at 88% 14%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,.2) 40%, rgba(168,216,255,.2) 78%, rgba(255,255,255,.9) 92%, transparent 100%),
-    radial-gradient(20px 20px at 80% 24%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,.2) 40%, rgba(255,255,255,.85) 90%, transparent 100%),
-    radial-gradient(46px 46px at 94% 36%, rgba(255,255,255,.9) 0 10%, rgba(255,255,255,.15) 40%, rgba(168,216,255,.2) 80%, rgba(255,255,255,.85) 93%, transparent 100%),
-    radial-gradient(26px 26px at 62% 88%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,.2) 40%, rgba(255,255,255,.85) 90%, transparent 100%),
-    radial-gradient(150% 60% at 30% 112%, transparent 62%, rgba(255,255,255,.95) 63.2%, rgba(255,255,255,.3) 65%, transparent 67%),
-    radial-gradient(160% 70% at 70% 122%, transparent 63%, rgba(255,255,255,.7) 64%, transparent 66.5%),
-    radial-gradient(130% 55% at 50% 118%, #ffffff, transparent 62%),
-    linear-gradient(180deg, #8ec9ff 0%, #c6e5ff 45%, #eef8ff 100%);
-  --lk-side: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,0) 28%), linear-gradient(170deg, rgba(236,247,255,.88), rgba(196,226,255,.88));
-  --lk-bar: linear-gradient(180deg, #ffffff 0%, #eef7ff 48%, #d1e8ff 52%, #e8f4ff 100%);
-  --lk-nav: linear-gradient(180deg, #ffffff 0%, #dff0ff 48%, #b5daff 52%, #d4ebff 100%);
-  --lk-nav-sh: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(31,79,153,.42), 0 2px 7px -2px rgba(13,35,80,.4); --lk-nav-ink: #0a1a3a;
-  --lk-fill: linear-gradient(90deg, #0d2350, #2f6fc4 60%, #7ec0ff); --lk-on: linear-gradient(180deg, #2f6fc4, #7ec0ff); --lk-on-edge: #1f4f99; --lk-bars: #1f4f99;
-  --cp-a: #f3faff; --cp-b: #dcefff; --cp-c: #c3e1ff;
-  --pk-sh: inset 0 -4px 7px rgba(0,15,50,.45), inset 0 1px 2px rgba(255,255,255,.75), 0 0 0 2px #8cb4dc, 0 0 0 3px #ffffff, 0 8px 18px -6px rgba(13,45,100,.45);
-  --pk-sh-s: inset 0 -3px 5px rgba(0,15,50,.45), inset 0 1px 1px rgba(255,255,255,.75), 0 0 0 1.5px #8cb4dc;
-  --pk-press: inset 0 3px 8px rgba(0,10,40,.6), 0 0 0 2px #8cb4dc;
+html[data-look="unnamed"][data-skin][data-tone="light"] {
+  --bg: #fafafb; --panel: #ffffff; --panel2: #f1f1f4; --panel3: #e6e6eb; --line: rgba(10,10,20,.09); --line2: rgba(10,10,20,.17);
+  --ink: #0e0e13; --ink2: rgba(14,14,19,.82); --ink3: rgba(14,14,19,.7); --onink: #ffffff; --field: #f1f1f4; --hover: #f3f3f6; --sel: #e8e8ee;
+  --accent: #5b3fd6; --shadow: rgba(20,20,40,.16); --scrim: rgba(20,20,40,.36);
+  --isl: #ffffff; --isl-edge: rgba(10,10,20,.08); --isl-hi: transparent; --isl-lo: transparent;
+  --b-bg: #ffffff; --b-ink: #0e0e13; --b-edge: rgba(10,10,20,.14); --b-hi: transparent; --b-drop: rgba(20,20,40,.16);
+  --s-bg: #0e0e13; --s-ink: #ffffff; --s-edge: #0e0e13; --s-ledge: #0e0e13;
+  --sb1: #f4f4f7; --sb2: #f4f4f7;
+  --lk-body: #fafafb;
+  --lk-side: #f4f4f7; --lk-bar: rgba(255,255,255,.88);
+  --lk-nav: #e8e8ee; --lk-nav-sh: inset 3px 0 0 #5b3fd6;
+  --lk-fill: #6c4ff0; --lk-on: #6c4ff0; --lk-on-edge: #5b3fd6; --lk-bars: #5b3fd6;
+  --cp-a: #ffffff; --cp-b: #f1f1f4; --cp-c: #e6e6eb;
+  --pk-bg: #0e0e13; --pk-ink: #ffffff; --pk-flat: #0e0e13;
+  --pk-sh: 0 6px 16px -8px rgba(20,20,40,.4);
 }
 
 /* --- shared parts: background, sidebar, player bar, the active item, progress, switches, the CD Player --- */
@@ -3472,14 +3228,6 @@ html[data-look][data-skin] .viewer.vw-light .vw-bar .vw-ib.play { background: va
 html[data-look][data-skin] .cp-isl .vwl-ctl :is([data-act="vw-pp"], [data-act="cp-tpp"]) { color: var(--pk-ink) !important; }
 html[data-look][data-flatbtn] :is(.pbtn, .playbig, .pc-play, .acard-play, .vw-ib.play, .btn.ds-play, .btn.cp-load, .vwl-ctl [data-act="vw-pp"], .vwl-ctl [data-act="cp-tpp"], .row:hover .rowplay) { background: var(--pk-flat) !important; border-color: transparent !important; box-shadow: var(--d-btn2) !important; }
 
-/* Visualizer: the bar and the islands are glossy glass with a reflection line; the playing song glows aqua */
-html[data-look="visualizer"][data-skin][data-tone] .bar { border-top: 1px solid var(--isl-edge); box-shadow: inset 0 1px 0 var(--isl-hi), 0 -12px 30px -18px rgba(40,180,240,.35); }
-html[data-look="visualizer"][data-skin][data-tone] .side { border-right: 1px solid var(--isl-edge); }
-html[data-look="visualizer"][data-skin][data-tone] :is(.btn, .tbtn, .pso-btn) { box-shadow: inset 0 1px 0 var(--b-hi), inset 0 -1px 0 rgba(120,220,255,.16), 0 0 0 1px rgba(0,0,0,.2), 0 3px 7px -2px var(--b-drop); }
-html[data-look="visualizer"][data-skin][data-tone="light"] :is(.btn, .tbtn, .pso-btn) { box-shadow: inset 0 1px 0 #fff, inset 0 -2px 2px rgba(20,80,130,.12), 0 1px 0 #7f98b0, 0 3px 6px -2px var(--b-drop); text-shadow: 0 1px 0 rgba(255,255,255,.8); }
-html[data-look="visualizer"][data-skin][data-tone] .list .row.playing { background: linear-gradient(90deg, rgba(60,200,255,.14), rgba(60,200,255,.03)); border-color: rgba(90,210,255,.22); }
-html[data-look="visualizer"][data-skin][data-tone="light"] .list .row.playing { background: linear-gradient(90deg, rgba(20,140,210,.14), rgba(20,140,210,.03)); border-color: rgba(20,140,210,.28); }
-
 /* Night Shift: flat. No glass, no gloss: solid black sidebar and bar, charcoal cards, bold titles */
 html[data-look="nightshift"][data-skin][data-tone] :is(.glass, .box, .modal, .ctx, .pop, .drawer, .eqpop, .share-pop, .fontpop, .upw, .toast, .acct-pop, .cp-isl) { box-shadow: 0 16px 40px -18px var(--shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-look="nightshift"][data-skin][data-tone] :is(.box, .glass) { border-radius: 8px; }
@@ -3497,26 +3245,6 @@ html[data-look="nightshift"][data-skin][data-tone] .switch::after { background: 
 html[data-look="nightshift"][data-skin][data-tone] .list .row.playing { background: rgba(255,255,255,.07); border-color: transparent; }
 html[data-look="nightshift"][data-skin][data-tone="light"] .list .row.playing { background: rgba(0,0,0,.05); }
 
-/* Aluminum: brushed metal bar with an LCD for the song, a blue-grey source list, striped rows, blue selection */
-html[data-look="aluminum"][data-skin][data-tone] .side { border-right: 1px solid #0c0d0f; box-shadow: none; }
-html[data-look="aluminum"][data-skin][data-tone="light"] .side { border-right-color: #9aa4b1; }
-html[data-look="aluminum"][data-skin][data-tone] .bar { border-top: 1px solid #0a0b0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.22); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-look="aluminum"][data-skin][data-tone="light"] .bar { border-top-color: #7d7d7d; box-shadow: inset 0 1px 0 #fff; }
-html[data-look="aluminum"][data-skin][data-tone] .bar .now { background: var(--lk-lcd); border: 1px solid var(--lk-lcd-edge); border-radius: 7px; padding: 5px 12px 5px 6px; box-shadow: inset 0 1px 3px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.4); color: var(--lk-lcd-ink); max-width: 100%; }
-html[data-look="aluminum"][data-skin][data-tone] .bar .now :is(b, span, small, a, .t, .a) { color: var(--lk-lcd-ink); }
-html[data-look="aluminum"][data-skin][data-tone] :is(.btn, .tbtn, .pso-btn) { text-shadow: 0 -1px 0 rgba(0,0,0,.45); }
-html[data-look="aluminum"][data-skin][data-tone="light"] :is(.btn, .tbtn, .pso-btn) { text-shadow: 0 1px 0 rgba(255,255,255,.85); box-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(0,0,0,.28); }
-html[data-look="aluminum"][data-skin][data-tone] :is(.btn.primary, .pso-btn.primary) { text-shadow: 0 1px 0 rgba(255,255,255,.7); }
-html[data-look="aluminum"][data-skin][data-tone="light"] :is(.btn.primary, .pso-btn.primary) { text-shadow: 0 -1px 0 rgba(0,0,0,.45); }
-html[data-look="aluminum"][data-skin][data-tone] .list .row { border-radius: 4px; }
-html[data-look="aluminum"][data-skin][data-tone] .list .row:nth-child(even):not(.playing) { background: var(--lk-stripe); }
-html[data-look="aluminum"][data-skin][data-tone] .list .row:not(.playing):hover { background: var(--lk-rowhover); }
-html[data-look="aluminum"][data-skin][data-tone] .list .row.playing { background: var(--lk-row); border-color: transparent; }
-html[data-look="aluminum"][data-skin][data-tone] .list .row.playing :is(.meta b, .meta span, .mono, .pill, .rowplay, .acts, .acts button, .num) { color: #ffffff !important; }
-html[data-look="aluminum"][data-skin][data-tone] .list .row.playing .eqb i { background: #ffffff; }
-html[data-look="aluminum"][data-skin][data-tone] { --lk-play: #ffffff; }
-html[data-look="aluminum"][data-skin][data-tone] :is(.box, .glass) { border-radius: 10px; }
-
 /* Glass Red: frosted see-through sidebar and bar, big bold titles, soft rounded cards, the accent on the active item */
 html[data-look="glassred"][data-skin][data-tone] :is(.side, .bar) { -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); }
 html[data-look="glassred"][data-skin][data-tone] .side { border-right: 1px solid var(--line); box-shadow: none; }
@@ -3532,32 +3260,27 @@ html[data-look="glassred"][data-skin][data-tone] .switch { box-shadow: none; }
 html[data-look="glassred"][data-skin][data-tone] .switch::after { background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,.25); }
 html[data-look="glassred"][data-skin][data-tone] .list .row.playing { background: var(--hover); border-color: transparent; }
 
-/* Space Cadet: armour plates with a seam, a violet stripe down the sidebar and across the bar, a lime pinline */
-html[data-look="cadet"][data-skin][data-tone] .side { border-right: 0; box-shadow: inset -1px 0 0 var(--line2), inset -5px 0 0 #7a4cf0; }
-html[data-look="cadet"][data-skin][data-tone] .bar { border-top: 3px solid #7a4cf0; box-shadow: inset 0 1px 0 #b6f24e, 0 -10px 30px -18px var(--shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-look="cadet"][data-skin][data-tone="light"] .bar { box-shadow: inset 0 1px 0 #9be22d, 0 -10px 30px -18px var(--shadow); }
-html[data-look="cadet"][data-skin][data-tone] :is(.box, .glass, .modal, .ctx, .pop, .drawer, .eqpop, .acct-pop) { box-shadow: inset 0 1px 0 var(--isl-hi), inset 0 0 0 3px rgba(255,255,255,.025), inset 0 -2px 0 var(--isl-lo), 0 14px 36px -16px var(--shadow); }
-html[data-look="cadet"][data-skin][data-tone="light"] :is(.box, .glass, .modal, .ctx, .pop, .drawer, .eqpop, .acct-pop) { box-shadow: inset 0 1px 0 #fff, inset 0 0 0 3px rgba(255,255,255,.6), inset 0 -2px 0 var(--isl-lo), 0 12px 30px -16px var(--shadow); }
-html[data-look="cadet"][data-skin][data-tone] :is(h1, .title-in) { font-weight: 800; }
-html[data-look="cadet"][data-skin][data-tone] .list .row.playing { background: linear-gradient(90deg, rgba(138,92,255,.2), rgba(138,92,255,.04)); border-color: rgba(138,92,255,.3); }
-html[data-look="cadet"][data-skin][data-tone="light"] .list .row.playing { background: linear-gradient(90deg, rgba(122,76,240,.13), rgba(122,76,240,.03)); border-color: rgba(122,76,240,.3); }
-html[data-look="cadet"][data-skin][data-tone] .switch::after { background: linear-gradient(180deg, #ffffff, #d6d9e3); }
-/* Aero: glass sidebar and bar with a gloss line, glossy rounded panels, glossy keys, the playing song lit baby blue */
-html[data-look="aero"][data-skin][data-tone] :is(.side, .bar) { -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
-html[data-look="aero"][data-skin][data-tone] .side { border-right: 1px solid var(--isl-edge); box-shadow: inset -1px 0 0 rgba(255,255,255,.08); }
-html[data-look="aero"][data-skin][data-tone] .bar { border-top: 1px solid var(--isl-edge); box-shadow: inset 0 1px 0 var(--isl-hi), 0 -12px 30px -18px rgba(120,190,255,.4); }
-html[data-look="aero"][data-skin][data-tone] :is(.box, .glass, .acct-pop, .cp-isl) { border-radius: 16px; box-shadow: inset 0 1px 0 var(--isl-hi), inset 0 -1px 0 var(--isl-lo), 0 14px 34px -16px var(--shadow); }
-html[data-look="aero"][data-skin][data-tone] .modal { border-radius: 18px; box-shadow: inset 0 1px 0 var(--isl-hi), 0 30px 80px -24px var(--shadow); }
-html[data-look="aero"][data-skin][data-tone] :is(.btn, .tbtn, .pso-btn) { border-radius: 999px; box-shadow: inset 0 1px 0 var(--b-hi), inset 0 -1px 2px rgba(168,216,255,.25), 0 0 0 1px rgba(0,0,0,.18), 0 3px 8px -2px var(--b-drop); text-shadow: 0 -1px 0 rgba(0,10,40,.4); }
-html[data-look="aero"][data-skin][data-tone="light"] :is(.btn, .tbtn, .pso-btn) { box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(31,79,153,.12), 0 1px 0 #8cb4dc, 0 3px 7px -2px var(--b-drop); text-shadow: 0 1px 0 rgba(255,255,255,.85); }
-html[data-look="aero"][data-skin][data-tone] :is(.btn.primary, .pso-btn.primary) { text-shadow: 0 1px 0 rgba(255,255,255,.7); }
-html[data-look="aero"][data-skin][data-tone="light"] :is(.btn.primary, .pso-btn.primary) { text-shadow: 0 -1px 0 rgba(0,10,40,.45); }
-html[data-look="aero"][data-skin][data-tone] :is(h1, .title-in) { font-weight: 800; letter-spacing: -.02em; }
-html[data-look="aero"][data-skin][data-tone="dark"] h1 { text-shadow: 0 2px 14px rgba(168,216,255,.35); }
-html[data-look="aero"][data-skin][data-tone] .list .row.playing { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(168,216,255,.1) 50%, rgba(168,216,255,.05)); border-color: rgba(168,216,255,.32); }
-html[data-look="aero"][data-skin][data-tone="light"] .list .row.playing { background: linear-gradient(180deg, #ffffff, #e3f1ff 50%, #d3e9ff); border-color: #a9cdf0; }
-html[data-look="aero"][data-skin][data-tone] .switch::after { background: radial-gradient(circle at 50% 30%, #ffffff, #dcedff 70%, #b9d8f5); box-shadow: 0 1px 3px rgba(0,20,60,.45); }
-.cp-crfab { position: fixed; right: 32px; bottom: 112px; z-index: 60; box-shadow: var(--d-btn2, 0 6px 16px rgba(0,0,0,.25)); height: 44px; padding: 0 20px; font-size: 15px; border-radius: 22px; } /* All discs: CD Creator bottom-right (owner) */
+/* Unnamed Bitch: big rounded cards, pill buttons, medium-weight type, a floating soft bar, one lilac accent. Our own CSS, in the style of a calm modern streaming app. */
+html[data-look="unnamed"][data-skin][data-tone] :is(.glass, .box, .acct-pop, .cp-isl, .set-card) { border-radius: 22px; box-shadow: none; border: 1px solid var(--line); }
+html[data-look="unnamed"][data-skin][data-tone] .modal { border-radius: 26px; box-shadow: 0 30px 80px -28px var(--shadow); }
+html[data-look="unnamed"][data-skin][data-tone] :is(.ctx, .pop, .eqpop, .share-pop, .fontpop) { border-radius: 16px; box-shadow: 0 18px 50px -20px var(--shadow); }
+html[data-look="unnamed"][data-skin][data-tone] .side { border-right: 0; box-shadow: none; }
+html[data-look="unnamed"][data-skin][data-tone] .bar { border-top: 1px solid var(--line); box-shadow: none; -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+html[data-look="unnamed"][data-skin][data-tone] :is(h1, .title-in) { font-weight: 600; letter-spacing: -.03em; }
+html[data-look="unnamed"][data-skin][data-tone] :is(.btn, .tbtn, .pso-btn) { border-radius: 999px; box-shadow: none; text-shadow: none; border: 1px solid var(--line2); }
+html[data-look="unnamed"][data-skin][data-tone] :is(.btn.primary, .pso-btn.primary) { border-color: transparent; }
+html[data-look="unnamed"][data-skin][data-tone] :is(.navbtn, .colitem) { border-radius: 12px; }
+html[data-look="unnamed"][data-skin][data-tone] :is(.navbtn, .colitem):not(.on):hover { background: var(--hover); }
+html[data-look="unnamed"][data-skin][data-tone] :is(.field, .search.box, .sel.box), html[data-look="unnamed"][data-skin][data-tone] .seg { box-shadow: none; border-radius: 999px; }
+html[data-look="unnamed"][data-skin][data-tone] .seg > .thumb { box-shadow: none !important; border-radius: 999px; }
+html[data-look="unnamed"][data-skin][data-tone] .seg:not(.slid) > button.on { box-shadow: none; }
+html[data-look="unnamed"][data-skin][data-tone] .acard-art, html[data-look="unnamed"][data-skin][data-tone] .bigcov { border-radius: 16px; }
+html[data-look="unnamed"][data-skin][data-tone] .switch { box-shadow: none; }
+html[data-look="unnamed"][data-skin][data-tone] .switch::after { background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+html[data-look="unnamed"][data-skin][data-tone] .list .row { border-radius: 12px; }
+html[data-look="unnamed"][data-skin][data-tone] .list .row.playing { background: var(--hover); border-color: transparent; }
+html[data-look="unnamed"][data-skin][data-tone] .list .row.playing .meta b { color: var(--accent) !important; }
+
 
 /* viewer song list (owner): disc headings readable in light and dark, the playing song in the accent colour, no gaps from empty discs */
 #vwlist .vwl-d { color: inherit !important; opacity: .7 !important; visibility: visible !important; } #vwlist .vwl-t.on span:nth-child(2) { color: var(--accent, #1f6fd6) !important; font-weight: 800; }
@@ -3794,8 +3517,7 @@ canvas.psu-ru.y { left: 0; top: 16px; width: 16px; cursor: e-resize; border-righ
   font-size: var(--rd-b); line-height: 1.35;
   grid-template-columns: var(--rd-rail) var(--psl, 0px) minmax(0, 1fr) var(--psr, 0px); grid-template-rows: 36px 46px 38px minmax(0, 1fr) 32px; }
 html[data-tone="light"] .ps.psui { --rd-acc: var(--acc, #1f6fd6); } /* the light styles: a deeper blue, so bars and rings stand out on silver */
-html[data-skin="dk"][data-tone="light"]:not([data-look]):not([data-chrome]):not([data-crystal]) .ps.psui { --s-bg: linear-gradient(180deg, #4a86d4 0%, #1a56a6 48%, #134a96 52%, #1b55a3 100%); } /* Movie's blue main button, a shade deeper here so white labels on it read at 7:1 */
-html[data-look="aluminum"][data-tone="light"] .ps.psui { --s-bg: linear-gradient(180deg, #6f747b 0%, #4a4f56 48%, #34383d 52%, #474c53 100%); } /* Aluminum's graphite key, likewise */
+html[data-skin="dk"][data-tone="light"]:not([data-look]):not([data-crystal]) .ps.psui { --s-bg: linear-gradient(180deg, #4a86d4 0%, #1a56a6 48%, #134a96 52%, #1b55a3 100%); } /* Movie's blue main button, a shade deeper here so white labels on it read at 7:1 */
 .ps.psui.locked { grid-template-columns: var(--rd-rail) 0 minmax(0, 1fr) 0; }
 @media (max-width: 900px) { .ps.psui { grid-template-rows: 36px 46px 38px minmax(360px, 1fr) 32px; } }
 /* keyboard focus: a ring in the accent on everything that takes focus */
@@ -4064,10 +3786,10 @@ html[data-tone="light"] { --sxsolid: #eef1f4; --sxstage: #d9dee4; } /* under see
 /* owner: the CD Creator follows the theme: its accent is the theme's own (each theme's accent already reads on its light or dark panels) */
 html[data-skin][data-tone="light"] { --sx-acc: var(--accent, #1f6fd6); --sx-onacc: #ffffff; --sx-acct: var(--accent, #1858a8); }
 html[data-skin][data-tone="dark"] { --sx-acc: var(--accent, #78bcff); --sx-onacc: #06080c; --sx-acct: var(--accent, #78bcff); }
+
 /* Crystal's panels are see-through glass: under them the Creator uses the playing or open project's colours, not a fixed gunmetal */
 html[data-crystal] { --sxsolid: color-mix(in srgb, var(--sxc1, #5b6b8a) 34%, #0a0c12); --sxstage: color-mix(in srgb, var(--sxc1, #5b6b8a) 20%, #06070a); }
 html[data-crystal][data-tone="light"] { --sxsolid: color-mix(in srgb, var(--sxc1, #5b6b8a) 16%, #f3f5f9); --sxstage: color-mix(in srgb, var(--sxc1, #5b6b8a) 26%, #dfe4ec); }
-
 .sx { --r1: 8px; --r2: 12px; --r3: 16px; --sxp: var(--panel); --sxp2: var(--panel2); --sxbg: var(--bg); --sxpb: linear-gradient(var(--sxp), var(--sxp)), var(--sxsolid);
   position: absolute; inset: 0; z-index: 2; padding-bottom: calc(var(--edbot, 0px) / var(--sxz, 1)); display: grid; grid-template-columns: 132px minmax(0, 1fr) 0; grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--sxpb); color: var(--ink); font: 16px/1.35 var(--f); letter-spacing: 0; color-scheme: inherit; overflow: hidden; }
@@ -5889,7 +5611,7 @@ function renderSide() {
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
   <nav class="snav" data-slide="nav"><i class="thumb"></i>${nav.map(([v, i, l, n]) => `<button class="navbtn ${navLit(v) ? 'on' : ''}" data-act="nav" data-view="${v}" draggable="true" data-navdrag="${v}">${ico(i)}<span>${l}</span>${n !== undefined ? `<em${v === 'social' ? ' class="new"' : ''}${v === 'social' ? ` title="${esc(socNavTitle())}" aria-label="${n} new"` : ` aria-label="${n}"`}>${n}</em>` : ''}</button>`).join('')}</nav>
   ${sideSections()}
-  <div class="sfoot"><button class="credbtn" data-act="nav" data-view="settings" aria-label="Settings" title="Settings">${ico('gear', 15)}</button><button class="credbtn${S.view === 'library' && S.libTab === 'stats' ? ' on' : ''}" data-act="libtab-go" data-k="stats" aria-label="Stats" title="Stats">${ico('chart', 15)}</button>${window.tpDesktop ? `<button class="credbtn upd${UI.updAvail ? ' hot' : ''}" data-act="desk-update" aria-label="Updates, downloads and uploads" title="Updates, downloads and uploads">${ico('update', 15)}</button><button class="sver" data-act="desk-update" title="${esc(verName(tpDesktop.version))} (${esc(tpDesktop.version)}). Check for updates">${esc(verName(tpDesktop.version))}</button>` : ''}</div>`;
+  <div class="sfoot"><button class="credbtn" data-act="nav" data-view="settings" aria-label="Settings" title="Settings">${ico('gear', 15)}</button><button class="credbtn${S.view === 'library' && S.libTab === 'stats' ? ' on' : ''}" data-act="libtab-go" data-k="stats" aria-label="Stats" title="Stats">${ico('chart', 15)}</button>${window.tpDesktop ? `<button class="credbtn upd${UI.updAvail ? ' hot' : ''}" data-act="desk-update" aria-label="Updates, downloads and uploads" title="Updates, downloads and uploads">${ico('update', 15)}</button><button class="sver" data-act="desk-update" title="${esc(verLabel(PAGE_VERSION))} (${esc(PAGE_VERSION)}). App shell ${esc(tpDesktop.version)}. Check for updates">${esc(verLabel(PAGE_VERSION))}</button>` : ''}</div>`;
   $$('#side .ssec-body').forEach(cw => { const f = () => cw.classList.toggle('more', cw.scrollTop + cw.clientHeight < cw.scrollHeight - 4); cw.onscroll = f; requestAnimationFrame(f); }); /* measured just before the frame paints, with the rest of the page's layout: reading it here forced an extra layout of the half-built page */
 }
 
@@ -6546,9 +6268,9 @@ function openModal(kind, id, x = {}) {
     const cur = curThemeKey(), mods = modThemes(), mine = myThemes();
     h = `<div class="th-head"><h2>Themes</h2><button class="btn sm" data-act="te-open">${ico('skin', 14)} App theme editor…</button></div><p class="faint small" style="margin:-4px 0 10px">Your styles, and the ones you can get. Some come with an album; all of them can be shared and gifted.</p>
       ${mine.length ? `<h3 class="cdimp-h">Your themes</h3><div class="th-grid th-mine">${mine.map(t => { const on = cur === 'my:' + t.id, bs = (THEMES.find(x => x.id === t.base) || THEMES[0]), v = t.dark || {};
-        return `<div class="th-card ${on ? 'on' : ''}" data-my="${esc(t.id)}"><span class="th-sw" style="--a:${esc(safeColor(v.bg || '') || bs.sw[0])};--b:${esc(safeColor(v.panel || '') || bs.sw[1])};--c:${esc(safeColor(v.accent || '') || bs.sw[2])}"><i></i><i></i><i></i></span><b style="font-family:${esc(myFontStack(t.tfont || t.font))}">${esc(t.name)}</b><small>${on ? 'In use' : 'Yours'} · built on ${esc(bs.name)}</small><p style="font-family:${esc(myFontStack(t.font))}">${esc(t.font ? t.font : 'Arial')}${t.btn3d === false ? ' · flat buttons' : ' · 3D buttons'}</p>
+        return `<div class="th-card ${on ? 'on' : ''}" data-my="${esc(t.id)}">${themeIc(myIcT(t))}<b style="font-family:${esc(myFontStack(t.tfont || t.font))}">${esc(t.name)}</b><small>${on ? 'In use' : 'Yours'} · built on ${esc(bs.name)}</small><p style="font-family:${esc(myFontStack(t.font))}">${esc(t.font ? t.font : 'Arial')}${t.btn3d === false ? ' · flat buttons' : ' · 3D buttons'}</p>
           <div class="crow"><button class="btn sm ${on ? '' : 'primary'}" data-act="pref-skin" data-k="my:${esc(t.id)}" ${on ? 'disabled' : ''}>${on ? 'In use' : 'Use'}</button><button class="btn sm" data-act="te-open" data-k="${esc(t.id)}">${ico('edit', 13)} Edit</button></div></div>`; }).join('')}</div><h3 class="cdimp-h">Styles</h3>` : ''}<div class="th-grid">${THEMES.map(t => { const own = themeOwned(t.id);
-      return `<div class="th-card ${cur === t.id ? 'on' : ''} ${own ? '' : 'locked'}"><span class="th-sw" style="--a:${t.sw[0]};--b:${t.sw[1]};--c:${t.sw[2]}"><i></i><i></i><i></i>${own ? '' : `<em>${ico('lock', 14)}</em>`}</span><b>${esc(t.name)}</b><small>${esc(own ? (cur === t.id ? 'In use' : t.how === 'Free' ? 'Free' : 'Yours · ' + t.how.toLowerCase()) : t.how)}</small><p>${esc(t.desc)}</p>
+      return `<div class="th-card ${cur === t.id ? 'on' : ''} ${own ? '' : 'locked'}">${themeIc(t, own ? '' : `<em>${ico('lock', 14)}</em>`)}<b>${esc(t.name)}</b><small>${esc(own ? (cur === t.id ? 'In use' : t.how === 'Free' ? 'Free' : 'Yours · ' + t.how.toLowerCase()) : t.how)}</small><p>${esc(t.desc)}</p>
         <div class="crow">${own ? `<button class="btn sm ${cur === t.id ? '' : 'primary'}" data-act="pref-skin" data-k="${t.id}" ${cur === t.id ? 'disabled' : ''}>${cur === t.id ? 'In use' : 'Use'}</button>` : `<button class="btn sm primary" data-act="theme-get" data-k="${t.id}">Get it</button>`}<button class="btn sm" data-act="theme-share" data-k="${t.id}" title="Copy a link to this theme">${ico('link', 13)} Share</button>${t.rel ? `<button class="btn sm" data-act="theme-gift" data-k="${t.id}" title="Gift this theme">${ico('gift', 13)} Gift</button>` : ''}</div></div>`; }).join('')}</div>
       ${mods.length ? `<h3 class="cdimp-h">From your mods</h3><div class="th-mods">${mods.map(m => `<span class="chip">${esc(m.name || m.key)}</span>`).join('')}</div>` : ''}`;
   } else if (kind === 'cloudmgr') {
@@ -6635,7 +6357,7 @@ function openModal(kind, id, x = {}) {
     <label class="check" style="margin-top:10px"><input type="checkbox" id="rel-own" ${R.at ? 'checked' : ''}><span>I own the rights to this music.</span></label>`;
   } else if (kind === 'changelog') {
     const C = UI.clog || { list: CHANGELOG };
-    h = `<h2>What's new</h2><p class="faint small" style="margin:0">${esc(verName(APP_VERSION))}</p><div class="clog">${changelogHTML(C.list, C.since)}</div>`;
+    h = `<h2>What's new</h2><p class="faint small" style="margin:0">${esc(verLabel(PAGE_VERSION))}</p><div class="clog">${changelogHTML(C.list, C.since)}</div>`;
   } else if (kind === 'ask') {
     h = `<h2>${esc(x.title)}</h2><input class="field" id="m-ask" value="${esc(x.value || '')}" maxlength="${x.max || 60}" autocomplete="off" spellcheck="false">`;
   } else if (kind === 'prov') {
@@ -12212,10 +11934,11 @@ const CHANGELOG = [
   { v: '1.0.0', d: '2026-11-09', items: ['First Windows release.'] }
 ];
 const APP_VERSION = (window.tpDesktop && tpDesktop.version) || CHANGELOG[0].v;
-const verName = v => 'v' + String(v || '').replace(/^v/, ''); // plain version numbers (the Alpha names are retired) // what people see: 2.0.0 is Alpha v.0, 2.0.1 Alpha v.1, ...
+const verLabel = v => { v = String(v || '').trim().replace(/^v/, ''); const m = /^2\.0\.(\d+)$/.exec(v); return m ? 'Alpha 0.2.' + m[1] : 'v' + v; }; // what people see: internal 2.0.<n> shows as "Alpha 0.2.<n>" (2.0.133 is Alpha 0.2.133); display only, the updater and CHANGELOG keep 2.0.<n>
 const cmpVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+const PAGE_VERSION = (() => { const a = (window.tpDesktop && tpDesktop.version) || '0', b = CHANGELOG[0].v; return cmpVer(a, b) > 0 ? a : b; })(); /* the version of the page that is running: the newest CHANGELOG entry (a hotfix replaces the page, not the installer), or the installer's if that is newer. The label shows this one; the installer's is the App shell. */
 function changelogHTML(list, since) {
-  return list.map(e => `<section class="clog-v ${since && cmpVer(e.v, since) > 0 ? 'new' : ''}"><header><b>${esc(e.name || verName(e.v))}</b>${e.v === APP_VERSION ? '<span class="clog-tag">Installed</span>' : since && cmpVer(e.v, since) > 0 && cmpVer(e.v, APP_VERSION) > 0 ? '<span class="clog-tag up">Available</span>' : ''}<small>${e.d ? fdate(e.d) : ''}</small></header><ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('');
+  return list.map(e => `<section class="clog-v ${since && cmpVer(e.v, since) > 0 ? 'new' : ''}"><header><b>${esc(e.name || verLabel(e.v))}</b>${e.v === PAGE_VERSION ? '<span class="clog-tag">Installed</span>' : since && cmpVer(e.v, since) > 0 && cmpVer(e.v, PAGE_VERSION) > 0 ? '<span class="clog-tag up">Available</span>' : ''}<small>${e.d ? fdate(e.d) : ''}</small></header><ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('');
 }
 // newer entries can arrive from the update file before they are installed
 function openChangelog(extra, since) { const seen = new Set(); const list = [...(extra || []), ...CHANGELOG].filter(e => e && e.v && !seen.has(e.v) && seen.add(e.v)).sort((a, b) => cmpVer(b.v, a.v)); UI.clog = { list, since }; openModal('changelog'); }
@@ -12223,7 +11946,7 @@ function openChangelog(extra, since) { const seen = new Set(); const list = [...
 function checkWhatsNew() {
   const last = S.lastSeenVersion || (S.cols.length || S.tracks.length ? (CHANGELOG.find(e => cmpVer(e.v, APP_VERSION) < 0) || {}).v : null); S.lastSeenVersion = APP_VERSION; save();
   if (!last || cmpVer(APP_VERSION, last) <= 0) return;
-  const t = $('#toast'); t.innerHTML = `Updated to ${esc(verName(APP_VERSION))} <button class="btn sm" data-act="changelog-new" data-k="${esc(last)}">What's new</button>`; t.classList.add('show', 'act'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show', 'act'), 9000);
+  const t = $('#toast'); t.innerHTML = `Updated to ${esc(verLabel(PAGE_VERSION))} <button class="btn sm" data-act="changelog-new" data-k="${esc(last)}">What's new</button>`; t.classList.add('show', 'act'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show', 'act'), 9000);
 }
 if (window.tpDesktop && tpDesktop.onChangelog) tpDesktop.onChangelog(d => openChangelog(d && d.changelog, d && d.since));
 
@@ -14810,29 +14533,39 @@ async function lookClone(L, key) {
   return out;
 }
 function lookSet(id, f, text) { if (id) { const c = col(id); if (!c) return; c.look = c.look || {}; f(c.look); if (skinOver() && !text) { /* Text & fonts always apply, override or not */ S.prefs.dkOverride = false; applySkin(); toast('Project themes have been turned back on to show this change'); } } /* editing a project's theme turns the override off */ else { S.prefs.look = S.prefs.look || {}; f(S.prefs.look); } applyLook(); }
-const THEMES = [ // style items. 'dk' is Movie (it was called Dark Knight)
-  { id: 'crystal', name: 'Crystal', by: 'Compass', how: 'Free', sw: ['#7da2ff', '#e7b6ff', '#1b2236'], desc: 'Liquid glass. The open or playing project\'s colors fill the whole app.' },
+const THEMES = [ // style items. 'dk' is Movie (it was called Dark Knight). Trimmed (owner): Movie, Crystal, Classic, Red Bitch, Green Dickhead and Unnamed Bitch
   { id: 'dk', name: 'Movie', by: 'sxteen ways', how: 'Comes with Movie by sxteen ways', rel: 'sxteen-ways-movie', sw: ['#0b0f17', '#c9ced6', '#3a7be0'], desc: 'Chrome glass and tactile Discman buttons; silver chrome in light.' },
-  { id: 'chrome', name: 'Chrome', by: 'Compass', how: 'Free', sw: ['#3a414b', '#c9d0d8', '#e0241b'], desc: 'Polished chrome and brushed metal, red alarm-light play keys and the Compass Silver disc; bright chrome in light.' },
-  { id: 'visualizer', name: 'Visualizer', by: 'Compass', how: 'Free', sw: ['#0a1424', '#2fb6e6', '#cfe6f5'], desc: 'Deep midnight glass with aqua light, glossy keys and a big round glass play key; silver-blue glass in light.' },
-  { id: 'nightshift', name: 'Night Shift', by: 'Compass', how: 'Free', sw: ['#121212', '#2a2a2a', '#1ed760'], desc: 'Flat near-black and charcoal with one vivid green for play, the active item and progress; clean white in light.' },
-  { id: 'aluminum', name: 'Aluminum', by: 'Compass', how: 'Free', sw: ['#d4d4d4', '#3d80df', '#f5f7ec'], desc: 'Brushed aluminium bars, striped rows, blue selection and a little LCD for the song; graphite in dark.' },
-  { id: 'glassred', name: 'Glass Red', by: 'Compass', how: 'Free', sw: ['#f5f5f7', '#fa2d48', '#1c1c1e'], desc: 'Clean white or true dark, frosted see-through bars, a pink-red accent and big bold titles.' },
-  { id: 'cadet', name: 'Space Cadet', by: 'Compass', how: 'Free', sw: ['#f4f5f9', '#8a5cff', '#a6ea34'], desc: 'White armour plates with a violet stripe, lime play keys in a violet ring and a touch of space-black.' },
-  { id: 'aero', name: 'Aero', by: 'Compass', how: 'Free', sw: ['#0a1a3a', '#a8d8ff', '#ffffff'], desc: 'Frutiger Aero in navy, white and baby blue: a sky with bubbles, glossy glass panels and keys, and a round glass play key; a bright day sky in light.' },
+  { id: 'crystal', name: 'Crystal', by: 'Compass', how: 'Free', sw: ['#7da2ff', '#e7b6ff', '#1b2236'], desc: 'Liquid glass. The open or playing project\'s colors fill the whole app.' },
+  { id: 'glassred', name: 'Red Bitch', by: 'Compass', how: 'Free', sw: ['#f5f5f7', '#fa2d48', '#1c1c1e'], desc: 'Clean white or true dark, frosted see-through bars, a pink-red accent and big bold titles.' },
+  { id: 'nightshift', name: 'Green Dickhead', by: 'Compass', how: 'Free', sw: ['#121212', '#2a2a2a', '#1ed760'], desc: 'Flat near-black and charcoal with one vivid green for play, the active item and progress; clean white in light.' },
+  { id: 'unnamed', name: 'Unnamed Bitch', by: 'Compass', how: 'Free', sw: ['#0b0b0d', '#26262c', '#b9a4ff'], desc: 'Calm and modern: near-black or soft white, big rounded cards, pill buttons, medium-weight type and one lilac accent.' },
   { id: 'classic', name: 'Classic', by: 'Compass', how: 'Free', sw: ['#131315', '#27272b', '#f4f4f2'], desc: 'The original flat look.' }];
-const LOOKS = ['visualizer', 'nightshift', 'aluminum', 'glassred', 'cadet', 'aero']; // styles built on Movie (data-skin dk) plus data-look
+const LOOKS = ['nightshift', 'glassred', 'unnamed']; // styles built on Movie (data-skin dk) plus data-look
+const THEME_GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero']; // deleted styles: anyone on one moves to Movie (themeMig)
 const themeOwned = id => { const T = THEMES.find(x => x.id === id); if (!T) return false; if (!T.rel) return true; if (S.cols.some(c => isMine(c) && isVerified(c) && c.srvTok && (S.relThemes || {})[c.srvTok.rel] === id)) return true; return S.cols.some(c => isMine(c) && isVerified(c) && ((c.srvTok && c.srvTok.rel === T.rel) || (c.name.trim().toLowerCase() === 'movie' && /sxteen ways/i.test(projArtist(c) || '')))) || (S.themeGifts || []).includes(id); };
 const SKINS = () => THEMES.filter(t => themeOwned(t.id)).map(t => [t.id, t.name]);
-const defSkin = () => 'crystal'; // the app starts in Crystal
+/* PLACEHOLDER before 1.0 (owner, docs/placeholders.md): Apple Music, Spotify and Untitled marks stand in as the icons of Red Bitch, Green Dickhead and Unnamed Bitch (trademarks; the Untitled one is a plain U because untitled.stream could not be fetched). Replace with our own icons. */
+const THEME_GLYPH_OFFICIAL = { classic: ['#131315', () => logo(40, 'th-lg'), '#f4f4f2'], crystal: ['conic-gradient(from 25deg at 50% 50%, #7da2ff, #e7b6ff, #bfe9ff, #7da2ff, #5b6b8a, #e7b6ff, #7da2ff)', () => logo(40, 'th-lg'), '#ffffff'] }; /* official Compass themes: the Compass logo (Crystal on a faceted prism gradient) */
+const THEME_GLYPH = { glassred: ['#fa2d48', '<svg viewBox="-4 -4 32 32" aria-hidden="true"><path fill="#fff" d="M23.994 6.124a9.23 9.23 0 00-.24-2.19c-.317-1.31-1.062-2.31-2.18-3.043a5.022 5.022 0 00-1.877-.726 10.496 10.496 0 00-1.564-.15c-.04-.003-.083-.01-.124-.013H5.986c-.152.01-.303.017-.455.026-.747.043-1.49.123-2.193.4-1.336.53-2.3 1.452-2.865 2.78-.192.448-.292.925-.363 1.408-.056.392-.088.785-.1 1.18 0 .032-.007.062-.01.093v12.223c.01.14.017.283.027.424.05.815.154 1.624.497 2.373.65 1.42 1.738 2.353 3.234 2.801.42.127.856.187 1.293.228.555.053 1.11.06 1.667.06h11.03a12.5 12.5 0 001.57-.1c.822-.106 1.596-.35 2.295-.81a5.046 5.046 0 001.88-2.207c.186-.42.293-.87.37-1.324.113-.675.138-1.358.137-2.04-.002-3.8 0-7.595-.003-11.393zm-6.423 3.99v5.712c0 .417-.058.827-.244 1.206-.29.59-.76.962-1.388 1.14-.35.1-.706.157-1.07.173-.95.045-1.773-.6-1.943-1.536a1.88 1.88 0 011.038-2.022c.323-.16.67-.25 1.018-.324.378-.082.758-.153 1.134-.24.274-.063.457-.23.51-.516a.904.904 0 00.02-.193c0-1.815 0-3.63-.002-5.443a.725.725 0 00-.026-.185c-.04-.15-.15-.243-.304-.234-.16.01-.318.035-.475.066-.76.15-1.52.303-2.28.456l-2.325.47-1.374.278c-.016.003-.032.01-.048.013-.277.077-.377.203-.39.49-.002.042 0 .086 0 .13-.002 2.602 0 5.204-.003 7.805 0 .42-.047.836-.215 1.227-.278.64-.77 1.04-1.434 1.233-.35.1-.71.16-1.075.172-.96.036-1.755-.6-1.92-1.544-.14-.812.23-1.685 1.154-2.075.357-.15.73-.232 1.108-.31.287-.06.575-.116.86-.177.383-.083.583-.323.6-.714v-.15c0-2.96 0-5.922.002-8.882 0-.123.013-.25.042-.37.07-.285.273-.448.546-.518.255-.066.515-.112.774-.165.733-.15 1.466-.296 2.2-.444l2.27-.46c.67-.134 1.34-.27 2.01-.403.22-.043.442-.088.663-.106.31-.025.523.17.554.482.008.073.012.148.012.223.002 1.91.002 3.822 0 5.732z"/></svg>'], nightshift: ['#121212', '<svg viewBox="-3 -3 30 30" aria-hidden="true"><path fill="#1ed760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>'], unnamed: ['#0b0b0d', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5v7.2a4.5 4.5 0 009 0V5.5" fill="none" stroke="#b9a4ff" stroke-width="2.6" stroke-linecap="round"/></svg>'] };
+const themeIc = (t, extra = '') => { const g = THEME_GLYPH_OFFICIAL[t.id] || THEME_GLYPH[t.id]; return `<span class="th-sw" data-ic="${esc(t.id)}" style="--a:${esc(t.sw[0])};--b:${esc(t.sw[1])};--c:${esc(t.sw[2])}${g ? ';background:' + g[0] + ';color:' + (g[2] || '#fff') : ''}">${g ? (typeof g[1] === 'function' ? g[1]() : g[1]) : ''}${extra}</span>`; }; /* the circular theme icon (Movie: its cover) */
+const myIcT = m => { const bs = THEMES.find(x => x.id === m.base) || THEMES[0], v = m.dark || {}; return { id: 'my', sw: [safeColor(v.bg || '') || bs.sw[0], safeColor(v.panel || '') || bs.sw[1], safeColor(v.accent || '') || bs.sw[2]] }; };
+const themePick = (list, cur, act) => `<div class="pf-th th-pick" role="group">${list.map(([k, nm, t]) => `<button class="pf-t ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}" aria-pressed="${k === cur}" title="${nm}">${themeIc(t)}<b>${nm}</b></button>`).join('')}</div>`;
+const themeMig = () => { /* a deleted style (Chrome, Visualizer, Aluminum, Space Cadet, Aero) moves to Movie, so there is never a broken look */
+  const P = S.prefs || (S.prefs = {}); let ch = false;
+  if (THEME_GONE.includes(P.skin)) { P.skin = 'dk'; P.btn3d = null; P.artShadow = null; ch = true; }
+  for (const t of myThemes()) if (THEME_GONE.includes(t.base)) { t.base = 'dk'; ch = true; }
+  for (const c of S.cols) if (c.look && THEME_GONE.includes(c.look.skin)) { c.look.skin = 'dk'; ch = true; }
+  if (P.look && THEME_GONE.includes(P.look.skin)) { P.look.skin = 'dk'; ch = true; }
+  if (ch) save(); return ch; };
+const defSkin = () => 'dk'; // the app starts in Movie
 const playingCol = () => S.cur ? (S.cols.find(x => !isFolder(x) && !x.example && x.tracks.includes(S.cur)) || null) : null;
 function curSkin() { const P = S.prefs || {}, c = S.view === 'collection' && col(S.colId), own = c && c.look && c.look.skin; if (own && !skinOver()) return own; const sk = teOn() ? UI.te.d.base : P.skin || defSkin(); return themeOwned(sk) ? sk : defSkin(); } // a project shows its bundled style; your own style must be one you have // a project can bundle its style; the app's style wins while it overrides projects
 const artShOn = () => { if (teOn()) return UI.te.d.artShadow !== false; /* the theme editor previews its own */ const v = (S.prefs || {}).artShadow; return v == null ? !['classic', 'nightshift'].includes(curSkin()) : v === true; }; /* owner: album covers cast a drop shadow; off in Classic and Night Shift unless you turn it on, and switchable in Settings */
-const btn3dOn = () => { if (teOn()) return UI.te.d.btn3d !== false; const v = (S.prefs || {}).btn3d; return v == null ? !BTN3D_FLAT.includes(curSkin()) : v === true; }; /* 3D buttons: on by default; Crystal, Classic and Night Shift start flat (owner: Crystal has none by default) */
-const BTN3D_FLAT = ['crystal', 'glassred', 'classic', 'nightshift']; /* owner: Crystal and Glass Red have no 3D buttons by default */
-function applySkin() { document.documentElement.toggleAttribute('data-noartsh', !artShOn()); document.documentElement.toggleAttribute('data-flatbtn', !btn3dOn()); document.documentElement.toggleAttribute('data-btn3d', btn3dOn()); /* flat buttons unless you turn 3D on */ // Movie (default), Crystal, Chrome or Classic; tone follows light/dark; Crystal fills the whole app with the open (or playing) project's colors
-  const r = document.documentElement, sk = curSkin(); if (sk === 'classic') r.removeAttribute('data-skin'); else r.setAttribute('data-skin', 'dk'); r.toggleAttribute('data-crystal', sk === 'crystal'); r.toggleAttribute('data-chrome', sk === 'chrome'); /* Chrome is Movie's chrome made polished: data-skin dk plus data-chrome */
-  if (LOOKS.includes(sk)) r.setAttribute('data-look', sk); else r.removeAttribute('data-look'); /* Visualizer, Night Shift, Aluminum, Glass Red, Space Cadet and Aero: data-skin dk plus data-look */
+const btn3dOn = () => { if (teOn()) return UI.te.d.btn3d !== false; const v = (S.prefs || {}).btn3d; return v == null ? !BTN3D_FLAT.includes(curSkin()) : v === true; }; /* 3D buttons: on by default; Crystal, Red Bitch, Classic, Green Dickhead and Unnamed Bitch start flat */
+const BTN3D_FLAT = ['crystal', 'glassred', 'classic', 'nightshift', 'unnamed']; /* owner: these start with flat buttons */
+function applySkin() { document.documentElement.toggleAttribute('data-noartsh', !artShOn()); document.documentElement.toggleAttribute('data-flatbtn', !btn3dOn()); document.documentElement.toggleAttribute('data-btn3d', btn3dOn()); /* flat buttons unless you turn 3D on */ // Movie (default), Crystal, its looks or Classic; tone follows light/dark; Crystal fills the whole app with the open (or playing) project's colors
+  const r = document.documentElement, sk = curSkin(); if (sk === 'classic') r.removeAttribute('data-skin'); else r.setAttribute('data-skin', 'dk'); r.toggleAttribute('data-crystal', sk === 'crystal');
+  if (LOOKS.includes(sk)) r.setAttribute('data-look', sk); else r.removeAttribute('data-look'); /* Night Shift, Glass Red and Unnamed Bitch: data-skin dk plus data-look */
   if (teOn()) r.setAttribute('data-theme', UI.te.tone); /* the theme editor shows the light or dark version it is editing */
   const th = r.getAttribute('data-theme'), light = th ? th === 'light' : matchMedia('(prefers-color-scheme: light)').matches; r.setAttribute('data-tone', light ? 'light' : 'dark');
   if (UI.acct && UI.acct.signedIn) setTimeout(themePush, 0);
@@ -14842,7 +14575,7 @@ function applySkin() { document.documentElement.toggleAttribute('data-noartsh', 
   applyMyTheme(); /* your own app theme (bh-themeed) on top of its style */
   plugTheme(); // the soundboard (in its frame or its own window) follows the style, light or dark and Crystal's colors, live
 }
-const skinOver = () => (S.prefs.skin || defSkin()) !== 'classic' && S.prefs.dkOverride !== false; // Movie, Crystal and Chrome override project themes and gradients (switchable)
+const skinOver = () => (S.prefs.skin || defSkin()) !== 'classic' && S.prefs.dkOverride !== false; // Movie and the looks built on it override project themes and gradients (switchable)
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applySkin());
 /* ---------- your own app themes (bh-themeed) ----------
    A custom theme sits on top of one of the built-in styles (its base): fonts, text colours, accent, background and panel colours, corner
@@ -14854,7 +14587,7 @@ const myThemes = () => Array.isArray((S.prefs || {}).myThemes) ? S.prefs.myTheme
 const myTheme = id => id ? myThemes().find(t => t.id === id) || null : null;
 const myActive = () => myTheme((S.prefs || {}).myTheme);
 const curThemeKey = () => myActive() ? 'my:' + S.prefs.myTheme : curSkin(); /* what Settings and the Themes window show as in use */
-const baseDef3d = sk => !['classic', 'nightshift'].includes(sk); /* Classic and Night Shift are flat and without the cover shadow */
+const baseDef3d = sk => !['classic', 'nightshift', 'unnamed'].includes(sk); /* Classic, Green Dickhead and Unnamed Bitch are flat and without the cover shadow */
 const fontClean = n => String(n || '').replace(/["\\;{}<>\n\r\t]/g, '').trim().slice(0, 80);
 const myFontStack = n => { n = fontClean(n); return n && n !== 'Arial' ? `"${n}", Arial, Helvetica, sans-serif` : 'Arial, Helvetica, sans-serif'; }; /* a font that isn't installed falls back to Arial */
 const MY_COLS = [['ink', 'Text', 'The main text colour.'], ['ink2', 'Secondary text', 'Details, captions and quieter text.'], ['accent', 'Accent', 'Highlights, links, selection and progress.'], ['bg', 'Background', 'Behind everything.'], ['bg2', 'Background gradient', 'A second colour: the background fades into it. Leave it on the theme\'s for a flat background.'], ['panel', 'Panels', 'Cards, the sidebar, windows and fields.']];
@@ -14950,7 +14683,7 @@ function teHTML() {
     <section class="set-card box te-card"><h2>Theme</h2>
       ${setRow('Editing', 'Pick one of your themes, or start a new one from the theme you use now.', `<div class="sel box te-which"><select id="te-which" aria-label="Theme to edit"><option value="" ${saved ? '' : 'selected'}>${saved ? 'New theme' : esc(d.name) + ' (not saved)'}</option>${list.map(t => `<option value="${esc(t.id)}" ${t.id === T.id ? 'selected' : ''}>${esc(t.name)}${S.prefs.myTheme === t.id ? ' (in use)' : ''}</option>`).join('')}</select></div>`)}
       ${setRow('Name', '', `<input class="field te-name" id="te-name" value="${esc(d.name || '')}" maxlength="40" autocomplete="off" aria-label="Theme name">`)}
-      <div class="set-row te-baserow"><div class="set-txt"><b>Built on</b><span class="te-sub">The style underneath: its glass, chrome and button shapes.</span></div><div class="set-ctl">${seg('tebase', SKINS(), d.base, 'te-base', 'wrap')}</div></div>
+      <div class="set-row te-baserow"><div class="set-txt"><b>Built on</b><span class="te-sub">The style underneath: its glass, chrome and button shapes.</span></div><div class="set-ctl">${themePick(SKINS().map(([k, nm]) => [k, nm, THEMES.find(x => x.id === k)]), d.base, 'te-base')}</div></div>
     </section>
     <section class="set-card box te-card"><h2>Fonts</h2>
       ${teFontRow('font', 'App font', 'Menus, lists, buttons and text. Any font installed on this computer.')}
@@ -15262,7 +14995,7 @@ function inkGuard(opt) {
    and switch to a readable light or dark ink when the theme's own ink can't be read there. Normal themes are left as they are. */
 const INK = inkGuard({ layers: '.cgbg, .bg, .appbg, .pwash, .vw-bgl',
   regions: [{ sel: '#side' }, { sel: '#main:not([data-inkown])' } /* owner: a project page with its own Text & fonts colours shows them exactly as picked */, { sel: '#bar' }, { sel: '#modal.open' }, { sel: '#drawer.open' }, { sel: '#viewer.open', cls: 'vw-light' }, { sel: '.ps-canvas:has(> .vw-bgl)', cls: 'vw-light' }, { sel: '#obw:not([hidden]) .ob-card' } /* bh-onboard */],
-  watch: [['html', { attributes: true, attributeFilter: ['data-theme', 'data-tone', 'data-skin', 'data-look', 'data-crystal', 'data-chrome', 'data-form', 'style'] }], ['body', { attributes: true, attributeFilter: ['class', 'data-view', 'style'] }],
+  watch: [['html', { attributes: true, attributeFilter: ['data-theme', 'data-tone', 'data-skin', 'data-look', 'data-crystal', 'data-form', 'style'] }], ['body', { attributes: true, attributeFilter: ['class', 'data-view', 'style'] }],
     ['#main, #side, #bar, #modal, #drawer, #appbg', { childList: true }], ['#main, #viewer, #modal, #drawer, #appbg, #pwash, #cgbg, #vwbg', { attributes: true, attributeFilter: ['class', 'style', 'data-inkown'] }], ['#obw', { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }] /* bh-onboard */] });
 function inkSoon() { try { INK.soon(); } catch (e) { } } /* (safe before INK exists) */
 /* inkguard:conf:end */
@@ -16094,7 +15827,7 @@ function acctPush() { clearTimeout(acctT); acctT = setTimeout(async () => { if (
 /* ---------- one profile: the Compass server's, the same on the desktop app, the phone and in messages ----------
    It used to live in two places (this app and the phone kept a separate copy), so usernames, pictures and roles drifted apart.
    The old copy is moved over once per account: its username, roles and picture fill in whatever the server profile lacks. */
-const PROF_SKINS = ['crystal', 'dk', 'chrome', 'visualizer', 'nightshift', 'aluminum', 'glassred', 'cadet', 'aero', 'classic'], PROF_ROLES = ['listener', 'artist', 'producer', 'manager'];
+const PROF_SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'classic'], PROF_ROLES = ['listener', 'artist', 'producer', 'manager'];
 const profPic = u => !u ? '' : /^(https?:|data:)/.test(u) ? u : STORE_API + u;
 function profSet(p) { UI.acctSrv = p; UI.acctProfile = { username: p.handle || '', roles: (p.roles || []).join(','), avatar: profPic(p.avatar), banner: profPic(p.banner), name: p.name || '', bio: p.bio || '', artist: p.artist || '', artist_on: !!p.artist_on, artist_next: p.artist_next || null, verified: !!p.verified, founder: p.founder, counts: p.counts || {}, skin: p.skin || '', tone: p.tone || '' }; acctChip(); return UI.acctProfile; }
 async function profSync() { const r = await srvJson('GET', '/v1/me/profile'); if (!(r && r.ok && r.data && r.data.profile)) { if (!UI.acctProfile) UI.acctProfile = { _partial: true }; return false; }
@@ -16165,7 +15898,7 @@ function cloudCardHTML() { const A = UI.acct; if (!A || !A.available) return '';
 function collectionHTML() { // what you own: digital albums (each a numbered copy) and themes
   const albums = S.cols.filter(c => isMine(c) && isVerified(c)), cur = curSkin();
   return `<h3 class="pf-h">Digital albums <span class="faint">${albums.length}</span></h3>${albums.length ? `<div class="pf-alb">${albums.map(c => `<button class="pf-a" data-act="col" data-id="${c.id}" title="${esc(c.name)} · ${esc(copyLabel(c))}"><span class="pf-cov">${albumArt(c)}</span><b>${esc(c.name)}</b><small>${esc(copyLabel(c).replace('Verified · ', ''))}</small></button>`).join('')}</div>` : '<p class="faint small">Albums from the Music Store appear here.</p>'}
-    <h3 class="pf-h">Themes <span class="faint">${THEMES.filter(t => themeOwned(t.id)).length}</span><button class="btn sm" data-act="themes-open" style="margin-left:auto">All themes</button></h3><div class="pf-th">${THEMES.filter(t => themeOwned(t.id)).map(t => `<button class="pf-t ${cur === t.id ? 'on' : ''}" data-act="pref-skin" data-k="${t.id}" title="${esc(t.desc)}"><span class="th-sw" style="--a:${t.sw[0]};--b:${t.sw[1]};--c:${t.sw[2]}"><i></i><i></i><i></i></span><b>${esc(t.name)}</b><small>${cur === t.id ? 'In use' : esc(t.how === 'Free' ? 'Free' : t.how)}</small></button>`).join('')}</div>`; }
+    <h3 class="pf-h">Themes <span class="faint">${THEMES.filter(t => themeOwned(t.id)).length}</span><button class="btn sm" data-act="themes-open" style="margin-left:auto">All themes</button></h3><div class="pf-th">${THEMES.filter(t => themeOwned(t.id)).map(t => `<button class="pf-t ${cur === t.id ? 'on' : ''}" data-act="pref-skin" data-k="${t.id}" title="${esc(t.desc)}">${themeIc(t)}<b>${esc(t.name)}</b><small>${cur === t.id ? 'In use' : esc(t.how === 'Free' ? 'Free' : t.how)}</small></button>`).join('')}</div>`; }
 /* ---------- artist pages (bh-artist-desk) ----------
    An artist's own screen inside the Store (GET /v1/artist/:handle): a hero picture fading into the page, the name large and centred,
    a big round Play between the CD Player (only this artist's CDs, over their own background) and Follow, then the latest release,
@@ -16315,7 +16048,7 @@ function pfTabHTML(P, me, who) {
   if (P.tab === 'collection') { // Instagram-style square grid of digital albums
     if (me) { const albums = S.cols.filter(c => isMine(c) && isVerified(c)), cur = curSkin();
       return (albums.length ? `<div class="pfx-grid">${albums.map(c => `<button class="pfx-gi" data-act="col" data-id="${c.id}" title="${esc(c.name)} · ${esc(copyLabel(c))}"><span class="pfx-gc">${albumArt(c)}</span><span class="pfx-go"><b>${esc(c.name)}</b><small>${esc(copyLabel(c).replace('Verified · ', ''))}</small></span></button>`).join('')}</div>` : '<div class="pfx-empty"><b>No digital albums yet</b><p class="faint">Albums from the Music Store appear here.</p></div>')
-        + `<h3 class="pf-h">Themes <span class="faint">${THEMES.filter(t => themeOwned(t.id)).length}</span><button class="btn sm" data-act="themes-open" style="margin-left:auto">All themes</button></h3><div class="pf-th">${THEMES.filter(t => themeOwned(t.id)).map(t => `<button class="pf-t ${cur === t.id ? 'on' : ''}" data-act="pref-skin" data-k="${t.id}" title="${esc(t.desc)}"><span class="th-sw" style="--a:${t.sw[0]};--b:${t.sw[1]};--c:${t.sw[2]}"><i></i><i></i><i></i></span><b>${esc(t.name)}</b><small>${cur === t.id ? 'In use' : esc(t.how === 'Free' ? 'Free' : t.how)}</small></button>`).join('')}</div>`; }
+        + `<h3 class="pf-h">Themes <span class="faint">${THEMES.filter(t => themeOwned(t.id)).length}</span><button class="btn sm" data-act="themes-open" style="margin-left:auto">All themes</button></h3><div class="pf-th">${THEMES.filter(t => themeOwned(t.id)).map(t => `<button class="pf-t ${cur === t.id ? 'on' : ''}" data-act="pref-skin" data-k="${t.id}" title="${esc(t.desc)}">${themeIc(t)}<b>${esc(t.name)}</b><small>${cur === t.id ? 'In use' : esc(t.how === 'Free' ? 'Free' : t.how)}</small></button>`).join('')}</div>`; }
     const d = P.d || {}; if (d.collectionHidden || d.limited) return `<div class="pfx-empty"><b>${d.limited ? 'This profile is private' : 'Collection hidden'}</b><p class="faint">${d.limited ? `Follow @${esc(who.handle)} to see their albums.` : `@${esc(who.handle)} keeps their albums to themselves${d.counts && d.counts.collection ? ` (${plural(d.counts.collection, 'album')})` : ''}.`}</p></div>`;
     const it = d.collection || []; if (!it.length) return `<div class="pfx-empty"><b>No digital albums yet</b><p class="faint">Albums @${esc(who.handle)} owns show here.</p></div>`;
     return `<div class="pfx-grid">${it.map(x => `<button class="pfx-gi" data-act="pfx-rel" data-id="${esc(x.release)}" title="${esc(x.title)} · ${esc(x.artist || '')}"><span class="pfx-gc" style="${x.cover ? `background-image:url('${cssUrl(STORE_API + x.cover)}')` : ''}"></span><span class="pfx-go"><b>${esc(x.title)}</b><small>${x.no ? 'No. ' + x.no + (x.size ? ' of ' + x.size : '') : esc(x.artist || '')}</small></span></button>`).join('')}</div>`; }
@@ -16601,7 +16334,7 @@ function renderSettings(m) {
     ${cloudCardHTML()}
     <section class="set-card box"><h2>Appearance</h2>
       ${setRow('Background', 'An image or color behind the app. Projects and albums can set their own theme and background from their ··· menu.', `<button class="btn sm" data-act="look-open">${ico('image', 14)} Theme & background…</button>`)}
-      ${setRow('Style', 'Your own themes from the App theme editor are at the end. Movie: chrome glass and tactile buttons (silver chrome in light). Crystal: liquid glass, with the open or playing project\'s colors filling the whole app. Chrome: polished chrome and brushed metal with red alarm-light play keys. Visualizer: midnight glass and aqua light. Night Shift: flat black with green. Aluminum: brushed metal and striped rows. Glass Red: frosted white or dark with pink-red. Space Cadet: white armour with lime and violet. Classic: the old flat look.', seg('setskin', [...SKINS(), ...myThemes().map(t => ['my:' + t.id, esc(t.name)])], curThemeKey(), 'pref-skin', 'wrap'))}
+      ${setRow('Style', 'Your own themes from the App theme editor are at the end. Movie: chrome glass and tactile buttons (silver chrome in light). Crystal: liquid glass, with the open or playing project\'s colors filling the whole app. Red Bitch: frosted white or dark with pink-red. Green Dickhead: flat black with green. Unnamed Bitch: calm, rounded and lilac. Classic: the old flat look.', themePick([...SKINS().map(([k, nm]) => [k, nm, THEMES.find(x => x.id === k)]), ...myThemes().map(t => ['my:' + t.id, esc(t.name), myIcT(t)])], curThemeKey(), 'pref-skin'))}
       ${setRow('App theme editor', 'Make your own app theme: fonts installed on this computer, text colours, accent, background, panels, corners, 3D buttons and the cover shadow, light and dark.', `<button class="btn sm" data-act="te-open">${ico('skin', 14)} App theme editor…</button>`)}
       ${setRow('3D buttons', 'Raised buttons that press in. Each theme sets its own: picking a theme turns them on, or off for Classic and Night Shift. You can switch them after.', sw('btn3d', btn3dOn(), '3D buttons'))}
       ${setRow('Cover shadow', 'Album covers cast a soft drop shadow. Each theme sets its own: picking a theme turns it on, or off for Classic and Night Shift. You can switch it after.', sw('artShadow', artShOn(), 'Cover shadow'))}
@@ -16679,7 +16412,7 @@ function renderSettings(m) {
     ${modsSettingsHTML()}
     ${pluginsSettingsHTML()}
     <section class="set-card box"><h2>About</h2>
-      ${setRow('Compass Music Player ' + esc(verName(APP_VERSION)), 'Made by sxteen ways and trulytamed.', `<div class="crow">${window.tpDesktop ? `<button class="btn sm" data-act="desk-update" title="Updates install over this version. Your projects are kept.">${ico('repeat', 14)} Check for updates</button>` : ''}<button class="btn sm" data-act="changelog">${ico('list', 14)} What's new</button></div>`)}
+      ${setRow('Compass Music Player ' + esc(verLabel(PAGE_VERSION)), 'Made by sxteen ways and trulytamed.' + (window.tpDesktop ? ' App shell ' + tpDesktop.version + '.' : ''), `<div class="crow">${window.tpDesktop ? `<button class="btn sm" data-act="desk-update" title="Updates install over this version. Your projects are kept.">${ico('repeat', 14)} Check for updates</button>` : ''}<button class="btn sm" data-act="changelog">${ico('list', 14)} What's new</button></div>`)}
       ${window.tpDesktop ? setRow('Experimental build', 'Receive test versions early. They may contain bugs. Your projects are kept in either case.', sw('expBuild', S.prefs.expBuild, 'Experimental build')) : ''}
     </section>
     <section class="set-card box"><h2>Recently deleted</h2><p class="faint small" style="margin:0 0 8px">Kept for 30 days.</p>
@@ -16715,7 +16448,7 @@ const OB_STEPS = [
   { k: 'look', title: 'Welcome to Compass Music Player', w: 580,
     body: () => { const P = S.prefs || {}, cur = P.skin && themeOwned(P.skin) ? P.skin : defSkin();
       return `<p class="ob-p">A short setup, about a minute. You can change all of it later in Settings.</p>
-      <h3 class="ob-h3">Style</h3><div class="pf-th ob-th">${THEMES.filter(t => themeOwned(t.id)).map(t => `<button class="pf-t ${cur === t.id ? 'on' : ''}" data-act="pref-skin" data-k="${t.id}" aria-pressed="${cur === t.id}" title="${esc(t.desc)}"><span class="th-sw" style="--a:${t.sw[0]};--b:${t.sw[1]};--c:${t.sw[2]}"><i></i><i></i><i></i></span><b>${esc(t.name)}</b></button>`).join('')}</div>
+      <h3 class="ob-h3">Style</h3><div class="pf-th ob-th">${THEMES.filter(t => themeOwned(t.id)).map(t => `<button class="pf-t ${cur === t.id ? 'on' : ''}" data-act="pref-skin" data-k="${t.id}" aria-pressed="${cur === t.id}" title="${esc(t.desc)}">${themeIc(t)}<b>${esc(t.name)}</b></button>`).join('')}</div>
       <p class="ob-note">${esc((THEMES.find(t => t.id === cur) || {}).desc || '')}</p>
       <h3 class="ob-h3">Light or dark</h3>${seg('obtheme', [['system', 'Match this computer'], ['light', 'Light'], ['dark', 'Dark']], P.theme === 'light' || P.theme === 'dark' ? P.theme : 'system', 'pref-theme')}`; },
     sig: () => [(S.prefs || {}).skin, (S.prefs || {}).theme].join() },
@@ -18457,7 +18190,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'meta-add': { const tb = $(`#modal [data-list="${k}"]`); if (tb) { tb.insertAdjacentHTML('beforeend', metaRow(k)); const ins = tb.querySelectorAll('tr:last-child input'); if (ins[0]) ins[0].focus(); } break; }
     case 'meta-rm': { const tr = el.closest('tr'), tb = tr.parentElement; if (tb.children.length > 1) tr.remove(); else tr.querySelectorAll('input').forEach(i => i.value = ''); break; }
     case 'desk-update': { if (!window.tpDesktop) break; const r = el.getBoundingClientRect(); updMenu(r.left, r.top); break; }
-    case 'upd-check': if (window.tpDesktop) { toast(UI.updAvail ? 'Getting ' + verName(UI.updAvail) + '…' : 'Checking for updates…'); tpDesktop.checkForUpdates(!!S.prefs.expBuild); } break;
+    case 'upd-check': if (window.tpDesktop) { toast(UI.updAvail ? 'Getting ' + verLabel(UI.updAvail) + '…' : 'Checking for updates…'); tpDesktop.checkForUpdates(!!S.prefs.expBuild); } break;
     case 'upd-log': openChangelog(); break;
     case 'xfer-show': UP.min = false; if (UP.items.length) upPaint(); else toast('Nothing is uploading or downloading right now'); break;
     case 'set-fl-install': if (window.tpDesktop && tpDesktop.fl) tpDesktop.fl.install().then(r => { if (r && r.ok) toast('Installed. Restart FL Studio if it was open.'); else if (r && r.error) toast('The plugin could not be installed'); }); break;
@@ -19466,13 +19199,13 @@ const agoShort = t => { const s = Math.max(1, Math.round((Date.now() - t) / 1000
 async function updMenu(x, y) {
   if (tpDesktop.updateInfo && !(UI.updAt > Date.now() - 60000)) { try { const i = await tpDesktop.updateInfo(!!S.prefs.expBuild); UI.updAt = Date.now(); UI.updAvail = i && i.available ? i.version : null; } catch (e) { } }
   const XL = S.xferLog || [], PH = XL.filter(x => /phones/i.test(x.verb || '')), X = XL.filter(x => !/phones|3D cases/i.test(x.verb || '')).slice(0, 5), cut = t => (t = String(t || '')).length > 26 ? t.slice(0, 25) + '…' : t, U = (S.updLog || []).slice(0, 20);
-  const items = [{ head: 'Compass Music Player ' + verName(APP_VERSION) },
-    UI.updAvail ? { label: 'Install new update (' + verName(UI.updAvail) + ')', act: 'upd-check', icon: 'download' } : { label: 'Check for updates', act: 'upd-check', icon: 'repeat' },
+  const items = [{ head: 'Compass Music Player ' + verLabel(PAGE_VERSION) },
+    UI.updAvail ? { label: 'Install new update (' + verLabel(UI.updAvail) + ')', act: 'upd-check', icon: 'download' } : { label: 'Check for updates', act: 'upd-check', icon: 'repeat' },
     { sep: 1 }, { head: 'Recent downloads and uploads' },
     ...(PH.length ? [{ label: 'Phone copies ready · ' + PH.reduce((n, x) => n + (x.n || 1), 0) + ' songs · ' + agoShort(PH[0].at), act: 'xfer-show', icon: 'download' }] : []), /* background phone copies: one quiet line, not one per batch */
     ...(X.length || PH.length ? X.map(x => ({ label: (x.err ? '✕ ' : '') + x.verb + ': ' + cut(x.name) + (x.n > 1 ? ' +' + (x.n - 1) : '') + ' · ' + agoShort(x.at), act: 'xfer-show', icon: /^Up/.test(x.verb) ? 'upload' : 'download' })) : [{ label: 'None', act: 'xfer-show', icon: 'list' }]),
     { sep: 1 },
-    { label: 'Background updates' + (U.length ? ' (' + U.length + ')' : ''), icon: 'update', sub: U.length ? U.map(u => ({ label: verName(u.v) + ' · ' + (u.fix ? 'fix, installed by itself' : 'installed') + ' · ' + agoShort(u.at), act: 'upd-log', icon: u.fix ? 'check' : 'download' })) : [{ label: 'None', act: 'upd-log', icon: 'list' }] },
+    { label: 'Background updates' + (U.length ? ' (' + U.length + ')' : ''), icon: 'update', sub: U.length ? U.map(u => ({ label: verLabel(u.v) + ' · ' + (u.fix ? 'fix, installed by itself' : 'installed') + ' · ' + agoShort(u.at), act: 'upd-log', icon: u.fix ? 'check' : 'download' })) : [{ label: 'None', act: 'upd-log', icon: 'list' }] },
     { label: "What's new", act: 'upd-log', icon: 'list' }];
   ctxMenu(x, y - 8, items); const m = $('#ctx'); if (m) m.style.top = Math.max(8, y - m.offsetHeight - 8) + 'px'; // opens upward from the button
 }
@@ -20115,7 +19848,7 @@ addEventListener('blur', closeCtx); addEventListener('resize', closeCtx);
   if (S.view === 'collection' && !col(S.colId)) S.view = 'library';
   if (!CDW.child) { verifyMigrate(); ownMigrate(); } if (!CDW.child) setTimeout(() => dedupeSongs(S.dedupV === 1).then(() => { S.dedupV = 1; save(); }), 2500); /* once with a note, then quietly at each start */ try { if (localStorage.getItem('compass.pathcheck')) { localStorage.removeItem('compass.pathcheck'); setTimeout(pathCheck, 1500); } } catch (e) { } if (!CDW.child) setTimeout(durAudit, 4000);
   if (Array.isArray(S.xferLog) && S.xferLog.some(x => x && x.verb === 'Update downloaded')) S.xferLog = S.xferLog.filter(x => !(x && x.verb === 'Update downloaded'));
-  cdTo100(); cdTabsMig(); if (!S.prefs.crystalDef) { S.prefs.crystalDef = 1; if (!S.prefs.skin || S.prefs.skin === 'dk') { S.prefs.skin = 'crystal'; save(); } } /* owner: Crystal is the default: once, anyone on Movie (the old default) moves to Crystal; Themes switches back */ applyPrefs(); const vis = document.documentElement.style; vis.visibility = 'hidden'; refresh(); renderEq();
+  cdTo100(); cdTabsMig(); themeMig(); /* owner: deleted styles move to Movie */ applyPrefs(); const vis = document.documentElement.style; vis.visibility = 'hidden'; refresh(); renderEq();
   imgFirstScreen().catch(() => { }).finally(() => { vis.visibility = ''; (window.requestIdleCallback || setTimeout)(imgWarmAll, { timeout: 2000 }); }); /* the first screen shows with its pictures already decoded; then the rest warms */
   if (CDW.child) return cdwBoot(); /* bh-cdwin: the CD Creator's own window does none of what follows: the main window does */
   if (plugOn('soundboard')) setTimeout(() => plugStart('soundboard'), 1200); /* on: start quietly after Compass is up, so its hotkeys work everywhere */ document.body.classList.toggle('side-off', !!S.sideOff); { const b = $('.side-show'); if (b) b.innerHTML = ico('chevR', 15); }

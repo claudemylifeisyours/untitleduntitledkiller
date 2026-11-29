@@ -51,7 +51,7 @@
   };
   window.drisKit = { scan: ipc('kit:scan'), folder: ipc('kit:folder'), pickFolder: ipc('kit:pickFolder'), pickFile: ipc('kit:pickFile'), auto: ipc('kit:auto'), read: ipc('kit:read') };
 
-  /* Compass's look: its style (Crystal, Movie, Chrome, Visualizer, Night Shift, Aluminum, Glass Red, Space Cadet or Classic), light or dark, its color tokens and buttons, sent on start and
+  /* Compass's look: its style (Crystal, Movie, Green Dickhead, Red Bitch, Unnamed Bitch or Classic), light or dark, its color tokens and buttons, sent on start and
      whenever any of it changes. Only known tokens, only plain color/gradient values. */
   const TOKENS = /^--(bg|panel2?|panel3|line2?|ink[23]?|onink|accent|field|hover|sel|shadow|scrim|edge|g[12]|hi|lo|isl(-edge|-hi|-lo)?|[bs]-(bg|ink|edge|hi|drop|ledge)|cg[12])$/;
   const safe = (v) => typeof v === 'string' && v.length < 600 && !/url\(|expression|[<>{};\\]/i.test(v);
@@ -60,7 +60,7 @@
     const r = document.documentElement;
     r.dataset.theme = t.dark === false || t.tone === 'light' ? 'light' : 'dark';
     r.dataset.tone = r.dataset.theme;
-    r.dataset.skin = ['crystal', 'movie', 'chrome', 'visualizer', 'nightshift', 'aluminum', 'glassred', 'cadet', 'aero', 'classic'].includes(t.skin) ? t.skin : 'movie';
+    r.dataset.skin = ['crystal', 'movie', 'nightshift', 'glassred', 'unnamed', 'classic'].includes(t.skin) ? t.skin : 'movie';
     r.toggleAttribute('data-btn3d', t.btn3d !== false);
     const vars = { ...(t.vars && typeof t.vars === 'object' ? t.vars : {}) };
     // Classic has no glass or chrome tokens: its plain panels and lines stand in for them
