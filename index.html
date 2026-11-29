@@ -2490,7 +2490,7 @@ html[data-look="glassred"] .pb-founder .seal-f { stroke: #fff; stroke-width: 1.5
 .pof { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .pof-ban { height: 168px; background: center/cover no-repeat, linear-gradient(135deg, hsl(var(--h, 210) 38% 34%), hsl(calc(var(--h, 210) + 50) 42% 20%)); }
 .pof-top { display: flex; align-items: flex-end; gap: 8px; padding: 0 20px; margin-top: -54px; }
-.pof-av { width: 112px; height: 112px; font-size: 42px; border: 4px solid var(--panel); box-shadow: 0 8px 20px -10px var(--shadow); }
+.pof-avb { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; } .pof-av { width: 112px; height: 112px; font-size: 42px; border: 4px solid var(--panel); box-shadow: 0 8px 20px -10px var(--shadow); }
 .pof-btns { display: flex; gap: 8px; padding-bottom: 4px; }
 .pof h2 { margin: 10px 20px 0; font: 800 25px/1.2 Arial, Helvetica, sans-serif; display: flex; align-items: center; gap: 7px; } .pof-lock { color: var(--ink3); display: inline-flex; }
 .pof-h { margin: 1px 20px 0; color: var(--ink3); font-size: 15.5px; } .pof-fy { margin-left: 8px; font-size: 12.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--panel3); color: var(--ink2); }
@@ -13340,8 +13340,9 @@ function socProfHTML(s) {
   const c = P.counts || {}, me = P.me, fl = P.following;
   const btn = me ? `<button class="btn sm" data-act="profile-open">Edit profile</button>` : P.blocked ? `<button class="btn sm" data-act="soc-unblock" data-k="${esc(P.handle)}">Unblock</button>`
     : `<button class="btn sm${fl ? '' : ' primary'}" data-act="soc-follow" data-k="${esc(P.handle)}">${fl === 'ok' ? 'Following' : fl === 'pending' ? 'Requested' : P.followsYou ? 'Follow back' : 'Follow'}</button><button class="btn sm" data-act="msg-with" data-k="${esc(P.handle)}" title="Send a message">${ico('mail', 15)} Message</button>`;
+  const artBtn = P.artist_on && P.handle ? `<button class="btn sm" data-act="ag-open" data-k="${esc(P.handle)}" title="${esc(P.artist || P.name || P.handle)}'s artist page in the Music Store">${ico('mic', 15)} Artist page</button>` : ''; /* owner: from a Social profile, open their Music Store artist page */
   return `<div class="pof">${P.banner ? `<div class="pof-ban" style="background-image:url('${socCss(socPic(P.banner))}')"></div>` : `<div class="pof-ban" style="--h:${artHue(P.handle)}"></div>`}
-    <div class="pof-top">${socAv(P, 'pof-av')}<span class="grow"></span><div class="pof-btns">${btn}</div></div>
+    <div class="pof-top">${P.artist_on && P.handle && !me ? `<button class="pof-avb" data-act="ag-open" data-k="${esc(P.handle)}" title="Open ${esc(P.artist || P.name || P.handle)}'s artist page" aria-label="Open the artist page">${socAv(P, 'pof-av')}</button>` : socAv(P, 'pof-av')}<span class="grow"></span><div class="pof-btns">${artBtn}${btn}</div></div>
     <h2>${esc(P.name || P.handle)}${whoBadge(P, 20)}${P.private ? `<span class="pof-lock" title="Private profile">${ico('lock', 15)}</span>` : ''}</h2>
     <p class="pof-h">@${esc(P.handle)}${P.friend && !me ? '<span class="pof-fy friend">Friends</span>' : P.followsYou && !me ? '<span class="pof-fy">Follows you</span>' : ''}</p>
     ${P.bio ? `<p class="pof-bio">${socText(P.bio)}</p>` : ''}
@@ -17103,7 +17104,7 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
   const meta = [who.location ? `<span>${ico('pin', 15)} ${esc(who.location)}</span>` : '', /^https:\/\//.test(web) ? `<span>${ico('link', 15)} <button class="linkbtn" data-act="ag-web" data-k="${esc(web)}">${esc(web.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))}</button></span>` : '',
     who.joined ? `<span>${ico('cal', 15)} Joined ${esc(new Date(who.joined).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</span>` : ''].filter(Boolean).join('');
   return `<div class="pfx-ban" style="${ban ? `background-image:url('${ban}')` : ''}">${me ? `<button class="pfx-banedit" data-act="pfx-banner" title="${ban ? 'Change your header picture' : 'Add a header picture'}" aria-label="Header picture">${ico('image', 16)}</button>` : ''}</div>
-    <div class="pfx-r1"><button class="pfx-av" data-act="${me ? 'acct-pic' : 'pfx-noop'}" ${me ? 'title="Change your picture"' : 'tabindex="-1"'} style="${av ? `background-image:url('${av}')` : ''}">${av ? '' : esc((who.name || who.handle || 'M').slice(0, 1).toUpperCase())}</button><span class="grow"></span>${artBtn}${btn}${more}</div>
+    <div class="pfx-r1"><button class="pfx-av" data-act="${me ? 'acct-pic' : who.artist_on && who.handle ? 'pfx-artist' : 'pfx-noop'}" ${me ? 'title="Change your picture"' : who.artist_on && who.handle ? `title="Open ${esc(who.artist || who.name || '')}'s artist page"` : 'tabindex="-1"'} style="${av ? `background-image:url('${av}')` : ''}">${av ? '' : esc((who.name || who.handle || 'M').slice(0, 1).toUpperCase())}</button><span class="grow"></span>${artBtn}${btn}${more}</div>
     <h2 class="pfx-nm">${esc(who.name || (who.handle ? '@' + who.handle : 'Your profile'))}${whoBadge(who, 20, 'pfx-seal')}</h2>
     <p class="pfx-hd">${who.handle ? '@' + esc(who.handle) : me ? '<button class="linkbtn" data-act="pfx-edit">Choose a username</button>' : ''}${!me && d.friend ? `<span class="pfx-fy pfx-friend" title="You follow each other">${ico('people', 12)} Friends</span>` : !me && d.followsYou ? '<span class="pfx-fy">Follows you</span>' : ''}${!me && d.muted ? ` <span class="pfx-fy">${ico('mute', 12)} Muted</span>` : ''}${who.private ? ` <span class="pfx-fy">${ico('lock', 12)} Private</span>` : ''}</p>
     ${who.bio ? `<p class="pfx-bio">${esc(who.bio)}</p>` : me ? '<p class="pfx-bio faint">No bio yet. <button class="linkbtn" data-act="pfx-edit">Add one</button></p>' : ''}
