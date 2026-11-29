@@ -22,6 +22,8 @@
 //   GET    /v1/collab/p/:id/file/:key[?dl=1]          one of the owner's files (area permission; dl=1 needs View & export)
 //   POST   /v1/collab/p/:id/links {keys,dl}           short-lived signed play links (checked again when played)
 //   GET    /v1/collab/s/:token                        a signed play link
+//   POST   /v1/collab/p/:id/contribs/:cid/links       signed links to a contribution's files (owner, or the person who made it)
+//   POST   /v1/collab/p/:id/contribs/:cid/files/:n/ticket   a signed upload address; PUT /v1/collab/u/:token uploads without a header (the app has no raw upload bridge)
 //   POST   /v1/collab/p/:id/contribs {...}            start a contribution (draft): what, why, what-for, area, folder, files to come  (member with Contribute)
 //   PUT    /v1/collab/p/:id/contribs/:cid/files/:n    upload one of its files (counts against the OWNER's storage)
 //   POST   /v1/collab/p/:id/contribs/:cid/submit      send it to the owner
@@ -120,7 +122,12 @@ export async function collabPublic(req, env, p, m, { json, fail }) {
     if (!env.FILES || !(await collabOn(env))) return fail(503, 'Collaboration is off');
     const x = await checkLink(env, sm[1]); if (!x) return fail(403, 'This link has expired');
     const acc = await access(env, x.p, x.u); if (!acc) return fail(404, 'Not found'); // a removed member's links stop working at once
+    if (x.t === 'cf') { const c = await env.DB.prepare('SELECT * FROM collab_contribs WHERE id = ? AND project = ?').bind(x.c, x.p).first(); if (!c || !(await contribOk(env, acc, c, x.u))) return fail(404, 'Not found'); return (await contribFileResp(env, acc, c, jp(c.files, []).find(f => f.n === x.n))) || fail(404, 'Not found'); }
     const r = await fileFor(env, req, acc, x.k, !!x.x); return r || fail(404, 'Not found'); } }
+  { const um = p.match(/^\/v1\/collab\/u\/([A-Za-z0-9_.-]+)$/); if (um && m === 'PUT') { // an upload address from /files/:n/ticket: everything is checked again here
+    if (!env.FILES || !(await collabOn(env))) return fail(503, 'Collaboration is off'); const x = await checkLink(env, um[1]); if (!x || x.t !== 'up') return fail(403, 'This upload link has expired');
+    const acc = await access(env, x.p, x.u); if (!acc) return fail(404, 'Not found'); const c = await env.DB.prepare('SELECT * FROM collab_contribs WHERE id = ? AND project = ?').bind(x.c, x.p).first(); if (!c || !(await contribOk(env, acc, c, x.u))) return fail(404, 'Not found');
+    return putContribFile(env, req, acc, c, jp(c.files, []), x.n, x.u, { json, fail }); } }
   { const jm = p.match(/^\/collab\/join\/([A-Za-z0-9_-]{10,64})$/); if (jm && m === 'GET') return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join a project</title><body style="font:18px/1.5 Arial;background:#06080c;color:#eef3fa;max-width:520px;margin:12vh auto;padding:0 20px"><h1>You've been invited to a project</h1><p>Open Compass Music Player, go to Library, then Shared with me, choose Join with a link, and paste this code:</p><p style="background:#0f131a;border:1px solid #2a3340;border-radius:12px;padding:14px;font:700 20px monospace;word-break:break-all">${jm[1]}</p></body>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } }); }
   return null;
 }
@@ -298,26 +305,20 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
       .bind(id, pid, uid, acc.role, area, folder && folder.id, source, source === 'openverse' && idOk(b.srcProject) ? b.srcProject : null, item || (folder && folder.item) || null, str(b.what, 500), str(b.why, 1000), str(b.forWhat, 200), Number.isFinite(+b.offset) && b.offset !== null && b.offset !== '' ? +b.offset : null, str(b.marker, 200) || null, JSON.stringify(payload), JSON.stringify(files), 'draft', now).run();
     return json({ ok: true, id, files: files.map(f => f.n) });
   }
+  { const tk = rest.match(/^contribs\/([A-Za-z0-9_-]{1,64})\/files\/(\d{1,3})\/ticket$/); if (tk && m === 'POST') { // an upload address the app can PUT to without a sign-in header (checked again when it is used)
+    const c = await db.prepare('SELECT * FROM collab_contribs WHERE id = ? AND project = ? AND member = ?').bind(tk[1], pid, uid).first(); if (!c || acc.owner || c.status !== 'draft') return fail(404, 'No such contribution');
+    return json({ url: '/v1/collab/u/' + await signLink(env, { t: 'up', p: pid, c: c.id, n: +tk[2], u: uid, e: now + 30 * 60e3 }) }); } }
+  { const cl = rest.match(/^contribs\/([A-Za-z0-9_-]{1,64})\/links$/); if (cl && m === 'POST') { // play / download links for a contribution's files (owner, or the person who made it)
+    const c = await db.prepare('SELECT * FROM collab_contribs WHERE id = ? AND project = ?').bind(cl[1], pid).first(); if (!c || !(await contribOk(env, acc, c, uid))) return fail(404, 'No such contribution'); const out = {};
+    for (const f of jp(c.files, [])) if (f.up) out[f.n] = '/v1/collab/s/' + await signLink(env, { t: 'cf', p: pid, c: c.id, n: f.n, u: uid, e: now + 30 * 60e3 }); return json({ links: out }); } }
   { const cm = rest.match(/^contribs\/([A-Za-z0-9_-]{1,64})(?:\/(submit|decide)|\/files\/(\d{1,3}))?$/); if (cm) {
     const c = await db.prepare('SELECT * FROM collab_contribs WHERE id = ? AND project = ?').bind(cm[1], pid).first(); if (!c) return fail(404, 'No such contribution');
     const mine = c.member === uid && !acc.owner;
     const fold = c.folder ? await db.prepare('SELECT locked FROM collab_folders WHERE id = ?').bind(c.folder).first() : null, open = !fold || !fold.locked; // a locked-out collaborator can't touch their folder
     if (!acc.owner && !(mine && open)) return fail(404, 'No such contribution');
     const files = jp(c.files, []);
-    if (cm[3] != null && m === 'GET') { const f = files.find(x => x.n === +cm[3]); if (!f || !f.up) return fail(404, 'No such file'); const o = await env.FILES.get(`users/${acc.pr.owner}/collab/${pid}/c/${c.id}/${f.n}`); if (!o) return fail(404, 'No such file');
-      return new Response(o.body, { headers: { 'content-type': safeType(f.type), ...SAFE, 'content-length': String(o.size), 'access-control-allow-origin': '*', 'cache-control': 'private, no-store', 'x-file-name': encodeURIComponent(f.name) } }); }
-    if (cm[3] != null && m === 'PUT') {
-      if (!mine || c.status !== 'draft') return fail(403, 'This contribution is not open for files'); if (levelOf(acc, c.area) < 3) return fail(403, 'You can no longer contribute here');
-      const f = files.find(x => x.n === +cm[3]); if (!f) return fail(404, 'No such file'); if (await hit(env, uid + ':collab-up', 300, 3600e3)) return fail(429, 'Slow down a little');
-      let len = +req.headers.get('content-length'), buf = null; if (!(len > 0)) { buf = await req.arrayBuffer(); len = buf.byteLength; } // no length given: measure it, never trust it
-      if (len > f.size + 1024 || len > MAX_FILE) return fail(413, 'That file is bigger than it said');
-      const oa = await account(env, acc.pr.owner), key = `users/${acc.pr.owner}/collab/${pid}/c/${c.id}/${f.n}`, old = await env.FILES.head(key), grow = len - (old ? old.size : 0);
-      if (!(await planOk(env, acc.pr.owner))) return fail(402, 'The project owner needs a paid plan for collaboration.');
-      if (!(await take(env, acc.pr.owner, grow, limitOf(oa)))) return fail(413, "The project owner's cloud storage is full"); // a collaborator's uploads count against the OWNER's storage
-      let w = null; try { w = await env.FILES.put(key, buf || req.body, { httpMetadata: { contentType: safeType(f.type) } }); } finally { if (!w) await giveBack(env, acc.pr.owner, grow); }
-      if (w.size > len && !(await take(env, acc.pr.owner, w.size - len, limitOf(oa)))) { await env.FILES.delete(key); await giveBack(env, acc.pr.owner, len - (old ? old.size : 0)); return fail(413, 'That file is bigger than it said'); }
-      if (grow < 0) await giveBack(env, acc.pr.owner, -grow); else if (w.size < len) await giveBack(env, acc.pr.owner, len - w.size);
-      f.up = 1; f.size = w.size; await db.prepare('UPDATE collab_contribs SET files = ?, bytes = ? WHERE id = ?').bind(JSON.stringify(files), files.reduce((s, x) => s + (x.up ? x.size : 0), 0), c.id).run(); return json({ ok: true }); }
+    if (cm[3] != null && m === 'GET') return contribFileResp(env, acc, c, files.find(x => x.n === +cm[3])) || fail(404, 'No such file');
+    if (cm[3] != null && m === 'PUT') return putContribFile(env, req, acc, c, files, +cm[3], uid, { json, fail });
     if (cm[2] === 'submit' && m === 'POST') {
       if (!mine || c.status !== 'draft') return fail(409, 'Already sent'); if (levelOf(acc, c.area) < 3) return fail(403, 'You can no longer contribute here');
       if (!c.what.trim() || !c.why.trim()) { const b = await readObj(req); const what = str(b.what, 500), why = str(b.why, 1000); if (!what || !why) return fail(400, 'Say what you changed and why'); c.what = what; c.why = why; if (typeof b.forWhat === 'string') c.for_what = str(b.forWhat, 200); }
@@ -342,6 +343,25 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
       await notify(env, c.member, pid, 'decision', c.id, 'Your contribution to ' + acc.pr.name + ' was ' + (act === 'commit' ? (status === 'partial' ? 'partly committed' : 'committed') : act === 'keep' ? 'kept as a version' : 'declined')); return json({ ok: true, status, partsDone: pd }); }
   } }
   return fail(404, 'Not found');
+}
+
+/* a contribution's file: the owner, or the person who made it while their folder is open */
+async function contribOk(env, acc, c, uid) { if (acc.owner) return true; if (c.member !== uid) return false; const f = c.folder ? await env.DB.prepare('SELECT locked FROM collab_folders WHERE id = ?').bind(c.folder).first() : null; return !f || !f.locked; }
+async function contribFileResp(env, acc, c, f) { if (!f || !f.up) return null; const o = await env.FILES.get(`users/${acc.pr.owner}/collab/${acc.pr.id}/c/${c.id}/${f.n}`); if (!o) return null;
+  return new Response(o.body, { headers: { 'content-type': safeType(f.type), ...SAFE, 'content-length': String(o.size), 'access-control-allow-origin': '*', 'cache-control': 'private, no-store', 'x-file-name': encodeURIComponent(f.name) } }); }
+/* one file of a draft contribution goes up. It counts against the OWNER's storage; the real size is measured, never the one the request claims. */
+async function putContribFile(env, req, acc, c, files, n, uid, { json, fail }) {
+  const mine = c.member === uid && !acc.owner; if (!mine || c.status !== 'draft') return fail(403, 'This contribution is not open for files'); if (levelOf(acc, c.area) < 3) return fail(403, 'You can no longer contribute here');
+  const f = files.find(x => x.n === n); if (!f) return fail(404, 'No such file'); if (await hit(env, uid + ':collab-up', 300, 3600e3)) return fail(429, 'Slow down a little');
+  let len = +req.headers.get('content-length'), buf = null; if (!(len > 0)) { buf = await req.arrayBuffer(); len = buf.byteLength; }
+  if (len > f.size + 1024 || len > MAX_FILE) return fail(413, 'That file is bigger than it said');
+  const pid = acc.pr.id, oa = await account(env, acc.pr.owner), key = `users/${acc.pr.owner}/collab/${pid}/c/${c.id}/${f.n}`, old = await env.FILES.head(key), grow = len - (old ? old.size : 0);
+  if (!(await planOk(env, acc.pr.owner))) return fail(402, 'The project owner needs a paid plan for collaboration.');
+  if (!(await take(env, acc.pr.owner, grow, limitOf(oa)))) return fail(413, "The project owner's cloud storage is full"); // a collaborator's uploads count against the OWNER's storage
+  let w = null; try { w = await env.FILES.put(key, buf || req.body, { httpMetadata: { contentType: safeType(f.type) } }); } finally { if (!w) await giveBack(env, acc.pr.owner, grow); }
+  if (w.size > len && !(await take(env, acc.pr.owner, w.size - len, limitOf(oa)))) { await env.FILES.delete(key); await giveBack(env, acc.pr.owner, len - (old ? old.size : 0)); return fail(413, 'That file is bigger than it said'); }
+  if (grow < 0) await giveBack(env, acc.pr.owner, -grow); else if (w.size < len) await giveBack(env, acc.pr.owner, len - w.size);
+  f.up = 1; f.size = w.size; await env.DB.prepare('UPDATE collab_contribs SET files = ?, bytes = ? WHERE id = ?').bind(JSON.stringify(files), files.reduce((x, y) => x + (y.up ? y.size : 0), 0), c.id).run(); return json({ ok: true });
 }
 
 async function inviteByCode(env, code) { code = String(code || '').trim().split('/').pop().replace(/[^A-Za-z0-9_-]/g, ''); if (code.length < 10) return null; return env.DB.prepare('SELECT * FROM collab_invites WHERE hash = ?').bind(await sha(code)).first(); }
