@@ -233,3 +233,4 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
   - Turn each layer over to see its back.
 - Use the vinyl's real parts (inner sleeve, inner sleeve back) from the design; a blank sleeve when the design has none.
 - On the phone and web 3D view too.
+- **Instant CD / Vinyl switch (owner, 2026-11-29):** the viewer's CD | Vinyl switch (vw-fmt, vinSet) rebuilds the 3D model each time and lags. While the viewer or CD Player screen is open, keep both the CD case and the vinyl built, and switch by visibility. Free them when the screen closes. Do this in the same job as the vinyl layers above.
