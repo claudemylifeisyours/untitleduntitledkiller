@@ -73,6 +73,29 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const sys = await ev(async () => { const o = { med: getComputedStyle(document.documentElement).getPropertyValue('--d-med').trim() }; act('nav', { dataset: { view: 'library' } }); await new Promise(r => setTimeout(r, 40)); o.anims = [...document.querySelectorAll('#main > *')].reduce((a, c) => a + c.getAnimations().length, 0); return o; });
     ok(parseFloat(sys.med) < 1 && sys.med.endsWith('ms'), "the system's reduced-motion setting zeroes the durations", sys); ok(sys.anims === 0, 'and a page switch plays no animation', sys);
     await w.emulateMedia({ reducedMotion: 'no-preference' });
+
+    console.log('Animation style, Reduce animations and sliding highlights');
+    const slide = async () => ev(async () => { act('nav', { dataset: { view: 'settings' } }); await new Promise(r => setTimeout(r, 700)); const seg = document.querySelector('#main [data-slide="settheme"]'), th = seg.querySelector(':scope > .thumb'), bs = [...seg.querySelectorAll('button')], to = bs.find(b => !b.classList.contains('on'));
+      const o = { tr: getComputedStyle(th).transitionProperty === 'none' || parseFloat(getComputedStyle(th).transitionDuration) === 0 }; UI.slideKey = 'settheme'; const x0 = th.style.transform; to.click(); await new Promise(r => setTimeout(r, 30)); o.anims = th.getAnimations().length; o.moving = getComputedStyle(th).transitionDuration; return o; });
+    const lab = t => ev(t => [...document.querySelectorAll('#main .set-row .set-txt b')].map(b => b.textContent).includes(t), t);
+    await ev(() => act('nav', { dataset: { view: 'settings' } })); await sleep(700);
+    ok(await lab('Animation style') && await lab('Sliding highlights'), 'Settings has Animation style and Sliding highlights');
+    const d0 = await ev(() => ({ style: S.prefs.animStyle, sl: S.prefs.slideHl, plain: document.body.classList.contains('anim-plain'), ns: document.body.classList.contains('no-slide') })); ok(d0.style === 'glass' && d0.sl === true && !d0.plain && !d0.ns, 'defaults: Liquid Glass, sliding highlights on', d0);
+    await ev(() => { S.prefs.theme = 'dark'; S.prefs.reduceMotion = false; S.prefs.animStyle = 'glass'; S.prefs.slideHl = true; save(); applyPrefs(); }); await sleep(300);
+    let sl = await slide(); ok(sl.tr === false, 'Liquid Glass: the sliding thumb glides (has a transition)', sl);
+    await ev(() => { S.prefs.slideHl = false; save(); applyPrefs(); }); await sleep(200);
+    sl = await slide(); ok(sl.tr === true, 'Sliding highlights off: the thumb jumps (no transition)', sl);
+    await ev(() => { S.prefs.slideHl = true; S.prefs.reduceMotion = true; save(); applyPrefs(); }); await sleep(200);
+    sl = await slide(); ok(sl.tr === true, 'Reduce animations: the thumb jumps too', sl);
+    await ev(() => { S.prefs.reduceMotion = false; S.prefs.animStyle = 'plain'; save(); applyPrefs(); }); await sleep(200);
+    const pl = await ev(async () => { const v = k => getComputedStyle(document.body).getPropertyValue(k).trim(); const o = { cls: document.body.classList.contains('anim-plain'), med: v('--d-med'), blur: v('--glass-blur') }; act('nav', { dataset: { view: 'library' } }); await new Promise(r => setTimeout(r, 40)); o.pages = [...document.querySelectorAll('#main > *')].reduce((a, c) => a + c.getAnimations().length, 0);
+      ctxMenu(300, 300, [{ label: 'One', act: 'noop' }]); o.ctx = parseFloat(getComputedStyle(document.getElementById('ctx')).animationDuration) || 0; closeCtx(); openModal('confirm', null, { title: 'x' }); o.modal = parseFloat(getComputedStyle(document.getElementById('modal')).transitionDuration) || 0; closeModal(); o.scrim = getComputedStyle(document.getElementById('scrim')).backdropFilter; return o; });
+    ok(pl.cls && parseFloat(pl.med) < 1 && parseFloat(pl.blur) === 0, 'Plain: durations zero and no glass blur', pl); ok(pl.pages === 0 && pl.ctx < .001 && pl.modal < .001, 'Plain: no page slide, menu or window animation', pl);
+    sl = await slide(); ok(sl.tr === true, 'Plain: the thumb jumps', sl);
+    await ev(() => { act('nav', { dataset: { view: 'settings' } }); }); await sleep(600);
+    await ev(() => { const b = document.querySelector('#main [data-slide="setanim"] button[data-k="glass"]'); b.click(); }); await sleep(300);
+    ok(await ev(() => S.prefs.animStyle === 'glass' && !document.body.classList.contains('anim-plain')), 'the Animation style control switches back to Liquid Glass and saves');
+    await ev(() => { S.prefs.animStyle = 'glass'; S.prefs.reduceMotion = false; S.prefs.slideHl = true; save(); applyPrefs(); }); await sleep(200);
     ok(errs.length === 0, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL threw ' + (e.stack || e)); }
   console.log(`\n${passes} passed, ${fails} failed`); await app.close(); process.exit(fails ? 1 : 0);

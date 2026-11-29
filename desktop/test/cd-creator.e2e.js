@@ -189,6 +189,14 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
       await ev(() => cdAct('cd-resetview', { dataset: {} })); ok(await ev(() => !C3.px && !C3.py), 'Reset view centres the camera again');
       await ev(() => { const sd = design(cdCol()).front; sd.layers = sd.layers.filter(l => !['A3', 'B3'].includes(l.name)); cdPick('front', []); renderCdPanel(); cdDirty(); });
     }
+    console.log('Simple view: the 3D case sits still');
+    { const spin = async mode => ev(async mode => { const t = ms => new Promise(r => setTimeout(r, ms)); S.prefs.uiMode = mode; S.prefs.uiModeBy = {}; UI.cdv = UI.cdv || {}; UI.cdv.auto = true; /* Auto-rotate left on */ act('nav', { dataset: { view: 'library' } }); await t(500); act('nav', { dataset: { view: 'cd' } }); await t(1000); cdOpenTab(cdList()[0].id, false); await t(1200); S.cd.view = '3d'; refresh(); await t(1500);
+        const a = C3.ty; await t(1200); return { sx: !!document.getElementById('sx'), auto: !!cdV().auto, moved: Math.abs(C3.ty - a), btn: ([...document.querySelectorAll('.sx-3dc .btn')].find(b => /spin/i.test(b.textContent)) || {}).textContent }; }, mode);
+      const sm = await spin('simple'); ok(sm.sx && !sm.auto && sm.moved < .001 && sm.btn === 'Spin', 'Simple view: the case does not auto-spin, even if Auto-rotate was left on', sm);
+      const st = await ev(async () => { const t = ms => new Promise(r => setTimeout(r, ms)); await t(100); const b = [...document.querySelectorAll('.sx-3dc .btn')].find(x => /spin/i.test(x.textContent)); b.click(); await t(200); const a = C3.ty; await t(1000); return { auto: !!cdV().auto, label: ([...document.querySelectorAll('.sx-3dc .btn')].find(x => /spin/i.test(x.textContent)) || {}).textContent, moved: C3.ty - a }; });
+      ok(st.auto && st.label === 'Stop spin' && st.moved > .02, 'the Spin key still starts it in Simple view', st);
+      const ad = await spin('advanced'); ok(!ad.sx && ad.auto && ad.moved > .02, 'Advanced keeps its current behavior (Auto-rotate on spins)', ad);
+      await ev(() => { cdV().auto = false; }); }
   } catch (e) { fails++; console.log('  FAIL (error) ' + e.stack); }
   ok(errs.length === 0, 'no page errors', errs);
   console.log(`\n${passes} passed, ${fails} failed`); await app.close(); process.exit(fails ? 1 : 0);
