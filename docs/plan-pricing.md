@@ -136,3 +136,12 @@ taking things away.
 - **What cloud is sold on** (shown as benefits, never as nags): plays when your computer is off; offline downloads;
   original quality everywhere; backup if the computer dies; instant on every device; Content Drawer sync, version
   history and sharing.
+
+## Phone-first (owner, 2026-11-29: "the whole computer server hosting thing is being over estimated. most people will just use the app and their local library will live on their phone")
+- **Send to phone (free, building now):** make a song, drop it in the desktop app, and it's sent to your phone
+  automatically as a plain download to play offline. Not synced, not in the cloud, not counted against storage. It
+  rides the Compass Connect relay for up to 7 days and is deleted once the phone has it. Also "Send to phone" in song,
+  project and bulk menus. Setting to turn auto-send off.
+- **Computer hosting is secondary:** the self-hosted server / peer-to-peer streaming stays planned, lower priority.
+  With it (installer): **Stay ready to stream** (computer stays awake while plugged in) and **Wake from phone** (wake a
+  sleeping computer on the same network, then stream). Owner approved both.
