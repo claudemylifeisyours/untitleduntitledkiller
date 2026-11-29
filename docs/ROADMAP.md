@@ -212,3 +212,9 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 - **For you:** join, leave, request to join (private), invite people, pin posts, and a member list with roles. Moderators can remove posts and members.
 - **Finding communities:** your communities first, then suggested ones (artists you follow, your genres) and search.
 - **Admin panel:** list communities, members and reports, and take down a community or a post.
+
+## Next installer bundle (owner, 2026-11-29: "adding calling") — needs a full installer build
+- **Calls:** voice/video calls with screen sharing are built on branch `bh-calls` (3 commits on older history; the worker's CallBox already exists in main). Port the desktop and shell parts onto main. main.js/preload.js need media and display-capture permission for the app's own page.
+- **Content Drawer pop-out window** (spec in docs/plan-drawer-folders.md) and **Now Playing widget and own window** (Advanced view).
+- **Update dialog:** says "Alpha 0.2.<n>" (verLabel in main.js), plus the real 0.x version switch and the updater's reset.
+- Build with Actions › Build Windows installer (never under 20 MB). Then publish the installer and the feed together.
