@@ -22,7 +22,7 @@
 // Helpers for other modules (messaging): getProfileByHandle, getProfile, isFollowing, isBlocked, relation.
 
 const HANDLE = /^[a-z0-9_.]{2,20}$/;
-const ROLES = ['listener', 'artist', 'producer', 'manager'], SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'classic'], SKINS_GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'] /* deleted styles: an old app may still send one; it is kept as Movie */, TONES = ['light', 'dark'], VIS = ['public', 'followers', 'me'];
+const ROLES = ['listener', 'artist', 'producer', 'manager'], SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard', 'classic'], SKINS_GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'] /* deleted styles: an old app may still send one; it is kept as Movie */, TONES = ['light', 'dark'], VIS = ['public', 'followers', 'me'];
 const MAX_JSON = 8 * 1024, PICS = { avatar: { dir: 'avatars', max: 300 * 1024, w: [200, 800], ratio: 1 }, banner: { dir: 'banners', max: 900 * 1024, w: [750, 3000], ratio: 3 } };
 const ADMIN_HANDLE = 'sxteenways';
 import { artistNext } from './artists.js';

@@ -1,4 +1,4 @@
-// Themes end-to-end test in the real Electron app: only the kept themes are listed (Movie, Red Bitch, Green Dickhead, Unnamed Bitch, Classic),
+// Themes end-to-end test in the real Electron app: only the kept themes are listed (Movie, Crystal, Red Bitch, Green Dickhead, Unnamed Bitch, Pudding Cap, Soundboard, Classic),
 // with the right names and circular icons (Movie's is the sxteen ways Movie cover); a saved deleted theme (Chrome, Visualizer,
 // Aluminum, Space Cadet, Aero) moves to Movie after a reload; the sidebar shows "Alpha 0.2.<n>"; every kept theme applies, light and dark, without errors.
 // Run (Linux):  xvfb-run -a node desktop/test/themes.e2e.js   (use a short TMPDIR, e.g. TMPDIR=/tmp/mt-th)
@@ -15,7 +15,7 @@ const errs = [];
   await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { }); await sleep(6000);
   const ev = (f, a) => w.evaluate(f, a);
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
-  const KEPT = ['Movie', 'Crystal', 'Red Bitch', 'Green Dickhead', 'Unnamed Bitch', 'Classic'], GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'];
+  const KEPT = ['Movie', 'Crystal', 'Red Bitch', 'Green Dickhead', 'Unnamed Bitch', 'Pudding Cap', 'Soundboard', 'Classic'], GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'];
   const round = sel => ev(s => [...document.querySelectorAll(s)].map(e => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); return { id: e.dataset.ic, br: cs.borderRadius, w: Math.round(r.width), h: Math.round(r.height), bg: cs.backgroundImage.slice(0, 40) }; }), sel);
   const isRound = x => x.w > 0 && x.w === x.h && (x.br === '50%' || parseFloat(x.br) >= x.w / 2);
   try {
@@ -29,11 +29,11 @@ const errs = [];
     const names = await ev(() => [...document.querySelectorAll('#modal .th-grid:not(.th-mine) .th-card > b')].map(e => e.textContent.trim()));
     ok(names.join('|') === KEPT.join('|'), 'the Themes window lists only the kept themes', names);
     let ics = await round('#modal .th-card .th-sw');
-    ok(ics.length === 6 && ics.every(isRound), 'every icon in the Themes window is a circle', ics);
+    ok(ics.length === 8 && ics.every(isRound), 'every icon in the Themes window is a circle', ics);
     const mv = ics.find(x => x.id === 'dk');
     ok(mv && mv.bg.includes('data:image/jpeg'), 'Movie\'s icon is its cover picture (the sxteen ways Movie cover)', mv);
-    const oth = await ev(() => [...document.querySelectorAll('#modal .th-card .th-sw')].filter(e => e.dataset.ic !== 'dk').map(e => ({ id: e.dataset.ic, svg: !!e.querySelector('svg path'), img: getComputedStyle(e).backgroundImage.includes('data:image') })));
-    ok(oth.length === 5 && oth.every(x => !x.img && x.svg), 'the others carry their own marks (placeholder brand marks for now), not the Movie cover', oth);
+    const oth = await ev(() => [...document.querySelectorAll('#modal .th-card .th-sw')].filter(e => e.dataset.ic !== 'dk').map(e => ({ id: e.dataset.ic, svg: !!e.querySelector('svg path, svg circle'), img: getComputedStyle(e).backgroundImage.includes('data:image') })));
+    ok(oth.length === 7 && oth.every(x => !x.img && x.svg), 'the others carry their own marks (placeholder brand marks for now), not the Movie cover', oth);
     await shot('picker-window'); await ev(() => closeModal()); await sleep(300);
 
     console.log('Settings, theme editor, first-run picker');
@@ -75,6 +75,62 @@ const errs = [];
       ok(r.skin === id && r.tone === tone && r.side && r.bar && !!r.ink && (id === 'dk' || id === 'classic' || id === 'crystal' ? !r.look : r.look === id), `${id} ${tone} applies`, r);
       if (id === 'unnamed' && tone === 'dark') { await ev(() => act('nav', { dataset: { view: 'library' } })); await sleep(700); await shot('unnamed-bitch-dark'); }
     }
+
+
+    console.log('Pudding Cap and Soundboard (new themes) and theme sounds');
+    const round2 = await round('#modal .th-card .th-sw'); void round2;
+    await ev(() => openModal('themes')); await sleep(500);
+    const pc = await round('#modal .th-card .th-sw[data-ic="pudding"], #modal .th-card .th-sw[data-ic="soundboard"]');
+    ok(pc.length === 2 && pc.every(isRound), 'Pudding Cap and Soundboard are listed with circular icons', pc);
+    ok(await ev(() => { const e = document.querySelector('#modal .th-sw[data-ic="pudding"]'); return !!e.querySelector('.pd-cap') && !!e.querySelector('.pd-base') && !!e.querySelector('svg.logo'); }), 'the Pudding Cap icon is a keycap with the Compass logo on top');
+    ok(await ev(() => THEMES.find(t => t.id === 'pudding').sounds === 'pudding' && THEMES.find(t => t.id === 'soundboard').sounds === 'phone' && !THEMES.find(t => t.id === 'dk').sounds), 'themes carry a sounds field (Pudding Cap, Soundboard); the others have none');
+    await ev(() => closeModal()); await sleep(300);
+    for (const tone of ['dark', 'light']) {
+      const r = await ev(tone => { S.prefs.skin = 'pudding'; S.prefs.myTheme = null; S.prefs.theme = tone; S.prefs.btn3d = null; S.prefs.artShadow = null; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } });
+        const h = document.documentElement; return { skin: curSkin(), tone: h.dataset.tone, look: h.getAttribute('data-look'), bg: getComputedStyle(document.body).backgroundColor, accent: getComputedStyle(h).getPropertyValue('--accent').trim(), btn3d: h.hasAttribute('data-btn3d') }; }, tone);
+      await sleep(700);
+      ok(r.skin === 'pudding' && r.tone === tone && r.look === 'pudding' && r.btn3d, `Pudding Cap ${tone} applies with 3D buttons on`, r);
+      ok(tone === 'dark' ? /rgb\((2[0-9]|3[0-9]), (1[0-9]|2[0-9]), (\d|1\d)\)/.test(r.bg) : /rgb\(25[0-9], 24[0-9], 2[2-3][0-9]\)/.test(r.bg), `Pudding Cap ${tone} is ${tone === 'dark' ? 'chocolate' : 'vanilla'}`, r.bg);
+      const a0 = await ev(() => { const b = document.querySelector('#main .btn:not(.primary)') || document.querySelector('.btn'); b.dataset.t = 1; const rest = getComputedStyle(b); return { sh: rest.boxShadow, tf: rest.transform, bg: rest.backgroundImage }; });
+      await ev(() => document.querySelector('[data-t]').classList.add('pressed')); await sleep(300);
+      const c0 = await ev(() => { const b = document.querySelector('[data-t]'), p = getComputedStyle(b); const r = { sh: p.boxShadow, tf: p.transform }; b.classList.remove('pressed'); delete b.dataset.t; return r; });
+      const k = { a: a0, c: c0 };
+      ok(/rgba?\(.*\) 0px 4px 0px/.test(k.a.sh) && k.a.bg.includes('gradient') && k.c.tf !== k.a.tf && /matrix\(1, 0, 0, 1, 0, 3\)/.test(k.c.tf) && k.c.sh !== k.a.sh, `Pudding Cap ${tone}: a button is a raised keycap (translucent base) and sinks 3px when pressed`, k);
+      if (tone === 'dark') await shot('pudding-cap-chocolate'); else await shot('pudding-cap-vanilla');
+    }
+    await ev(() => { S.prefs.btn3d = false; applyPrefs(); }); await sleep(200);
+    await ev(() => document.querySelector('#main .btn').classList.add('pressed')); await sleep(300);
+    ok(await ev(() => { const b = document.querySelector('#main .btn'); const t = getComputedStyle(b).transform; b.classList.remove('pressed'); return t === 'none' || !/0, 3\)/.test(t); }), 'with 3D buttons off, Pudding Cap keys are flat (no sinking)');
+    await ev(() => { S.prefs.btn3d = null; applyPrefs(); });
+    // Soundboard (telephone)
+    for (const tone of ['dark', 'light']) {
+      const r = await ev(tone => { S.prefs.skin = 'soundboard'; S.prefs.myTheme = null; S.prefs.theme = tone; S.prefs.btn3d = null; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } });
+        const h = document.documentElement; return { skin: curSkin(), tone: h.dataset.tone, look: h.getAttribute('data-look'), bg: getComputedStyle(document.body).backgroundColor }; }, tone);
+      await sleep(700);
+      ok(r.skin === 'soundboard' && r.tone === tone && r.look === 'soundboard', `Soundboard (telephone) ${tone} applies`, r);
+      ok(await ev(() => { const h = document.querySelector('#main h1'); return !h || getComputedStyle(h, '::before').content !== 'none'; }), `Soundboard ${tone}: page titles carry the handset accent`);
+      if (tone === 'dark') { await ev(() => act('nav', { dataset: { view: 'library' } })); await sleep(700); await shot('soundboard-telephone-dark'); } else await shot('soundboard-telephone-light');
+    }
+    // theme sounds: stub the synth hook, then press a real button
+    await ev(() => { window.__ts = []; if (!window.__tsOrig) window.__tsOrig = window.sndThemed; window.sndThemed = (id, ...r) => { window.__ts.push(id); return true; }; S.playing = false; S.prefs.sounds = true; S.prefs.sndOff = {}; });
+    const press = async (sel) => { await ev(() => {  window.__ts.length = 0; SND.last = {}; }); const b = w.locator(sel).first(); const bb = await b.boundingBox(); await w.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await w.mouse.down(); await sleep(60); await w.mouse.up(); await sleep(150); return ev(() => window.__ts.slice()); };
+    await ev(() => { S.prefs.skin = 'pudding'; S.prefs.theme = 'dark'; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } }); }); await sleep(600);
+    let got = await press('#side .navbtn');
+    ok(got.length >= 1 && got[0] !== 'release' && got.includes('release'), 'Pudding Cap: a button click plays the theme press and the lighter release', got);
+    await ev(() => { S.prefs.sounds = false; }); got = await press('#side .navbtn');
+    ok(got.length === 0, 'Settings > Sounds master switch off: no theme sounds', got);
+    await ev(() => { S.prefs.sounds = true; S.prefs.sndOff = { buttons: true }; }); got = await press('#side .navbtn');
+    ok(got.length === 0, 'Buttons switch off: no theme sounds', got);
+    await ev(() => { S.prefs.sndOff = {}; S.playing = true; }); got = await press('#side .navbtn');
+    ok(got.length === 0, 'quiet while music plays (as with every sound)', got);
+    await ev(() => { S.playing = false; S.prefs.skin = 'dk'; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } }); }); await sleep(600);
+    got = await press('#side .navbtn');
+    ok(got.length === 0, 'in another theme (Movie) the theme sound hook is not used', got);
+    await ev(() => { S.prefs.skin = 'soundboard'; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } }); }); await sleep(600);
+    got = await press('#side .navbtn');
+    ok(got.length >= 1 && !got.includes('release'), 'Soundboard (telephone): a soft dial click, no release sound', got);
+    ok(await ev(() => { const ac = new (window.AudioContext || window.webkitAudioContext)(); const out = ac.createGain(); const set = THEME_SOUNDS.pudding; let n = 0; const o = ac.createBufferSource.bind(ac); ac.createBufferSource = () => { n++; return o(); }; window.sndThemed = window.__tsOrig; S.prefs.skin = 'pudding'; const okk = ['click', 'tick', 'switch-on', 'switch-off', 'play', 'pause', 'skip', 'release'].every(id => { n = 0; set[id](ac, ac.currentTime, out); return n >= 1; }); return okk; }), 'the Pudding Cap press and release are synthesised from noise bursts and a thump (no audio files)');
+    await ev(() => { window.sndThemed = window.__tsOrig; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.btn3d = null; save(); applyPrefs(); });
 
     console.log('Migration of a deleted theme');
     for (const g of ['chrome', 'aero']) {

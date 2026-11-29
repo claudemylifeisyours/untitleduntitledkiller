@@ -22,6 +22,8 @@
 :root[data-skin="nightshift"] { --dlg: #181818; } :root[data-skin="nightshift"][data-tone="light"] { --dlg: #ffffff; }
 :root[data-skin="glassred"] { --dlg: #2c2c2e; } :root[data-skin="glassred"][data-tone="light"] { --dlg: #ffffff; }
 :root[data-skin="unnamed"] { --dlg: #141417; } :root[data-skin="unnamed"][data-tone="light"] { --dlg: #ffffff; }
+:root[data-skin="pudding"] { --dlg: #261712; } :root[data-skin="pudding"][data-tone="light"] { --dlg: #fffaf0; }
+:root[data-skin="soundboard"] { --dlg: #151210; } :root[data-skin="soundboard"][data-tone="light"] { --dlg: #f9f2e0; }
 :root[data-skin="classic"] { --dlg: var(--panel); }
 
 html, body { background: transparent; font-family: var(--f); color: var(--ink); }
