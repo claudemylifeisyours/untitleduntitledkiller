@@ -4805,7 +4805,7 @@ function luApply(snap, word) { const o = JSON.parse(snap), keep = luSnap(); LU.b
   LU.base = luSnap(); toast(word); return keep; }
 function luUndo() { if (!LU.stack.length) return toast('Nothing to undo'); LU.redo.push(luApply(LU.stack.pop(), 'Undone')); }
 function luRedo() { if (!LU.redo.length) return toast('Nothing to redo'); LU.stack.push(luApply(LU.redo.pop(), 'Redone')); }
-const save = () => { if (!LOADED) return; DRWLK = null; luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false } })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
+const save = () => { if (!LOADED) return; DRWLK = null; try { syncQueue(); } catch (e) { } /* a changed tracklist updates the queue before the next song */ luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false } })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
 
 /* saving the whole library takes a few ms: redraws and plays gather into one save when the app is idle; leaving or hiding the window saves at once */
 function saveSoon(keep) { if (!UI.inNav && !keep) UI.pv = (UI.pv || 0) + 1; if (saveSoon.t) return; saveSoon.t = setTimeout(() => { const go = () => { saveSoon.t = null; saveQuiet(); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : go(); }, 700); } /* keep: nothing shown changed (the playing song, the window), so kept pages stay */
@@ -4925,21 +4925,37 @@ function playTrack(id, queue) { UI.playAt = Date.now(); UI.playNudge = id; // st
   UI.playColId = ctx ? ctx.id : null;
   UI.playSeq = (UI.playSeq || 0) + 1; STAT.got = 0;
   if (!verSrc(t)) { toast('This song has no audio'); }
-  if (queue) { S.queue = queue; const o = ctx && playTracks(ctx).map(x => x.id); UI.qCol = o && o.length === queue.length && o.every((x, i) => x === queue[i]) ? { id: ctx.id, ids: o } : null; } /* a project's own order: the queue follows that project's tracklist from now on */
+  if (queue) { S.queue = queue; UI.qCol = qSource(id, queue, ctx); } /* a project's, disc's or folder's own list: the queue follows it from now on */
   const changed = S.cur !== id; S.cur = id; Engine.load(t); Engine.play(); S.playing = true; playPaint(); if (changed) nudgeRow(id); // only the song you played moves, a little
   if (changed) cdPrepare(playingCol()); /* its CD is made ready in the background */
 }
 /* clicking the song that's playing: jump back to 0:00 in the loaded song (instant, no reload) and give it its start nudge */
 function restartCur(id) { if (S.cur !== id || !audio.src || audio.readyState < 1) return playTrack(id, curListIds.length ? curListIds : null); audio.currentTime = 0; if (audio.paused) audio.play().catch(() => {}); UI.playAt = Date.now(); nudgeRow(id); }
 function nudgeRow(id) { if (motionOff()) return; const r = document.querySelector(`#main .row[data-id="${CSS.escape(id)}"]`); if (r) r.animate([{ transform: 'none' }, { transform: 'translateX(2px)' }, { transform: 'translateX(-1px)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' }); } /* the one song that just started moves a little; nothing else */
-/* the playing queue follows the project it came from: songs added, moved (also between discs), reordered or removed change what plays next at once */
+/* which list a queue came from, so it can follow that list when it changes: { get() -> the list's ids now, ids: what it was }; null for a hand-made queue */
+function qSource(id, queue, ctx) {
+  const same = a => a && a.length === queue.length && new Set(a).size === a.length && queue.every(x => a.includes(x)), cands = [];
+  if (ctx) { const cid = ctx.id; cands.push(() => playTracks(col(cid)).map(t => t.id), () => instIds(col(cid)), () => cutIds(col(cid)));
+    (discGroups(ctx) || []).forEach(g => { if (g.disc) { const did = g.disc.id; cands.push(() => { const gg = discGroups(col(cid)).find(x => x.disc && x.disc.id === did); return gg ? gg.tracks.map(t => t.id) : null; }); } }); }
+  if (S.view === 'library' && S.libTab === 'undes') cands.push(() => undesQueue(id));
+  for (const get of cands) { let ids = null; try { ids = get(); } catch (e) { } if (same(ids)) return { id: ctx ? ctx.id : null, get, ids: [...ids] }; }
+  return null;
+}
+/* the playing queue follows the list it came from: songs added, moved (also between discs), reordered or removed change what plays next at once; the song playing keeps playing */
 function syncQueue() {
-  const Q = UI.qCol, c = Q && col(Q.id); if (!Q) return; if (!c) { UI.qCol = null; return; }
-  const now = playTracks(c).map(t => t.id); if (now.length === Q.ids.length && now.every((x, i) => x === Q.ids[i])) return;
-  const extra = UI.qAdd && UI.qAdd.cur === S.cur ? S.queue.slice(S.queue.indexOf(S.cur) + 1, S.queue.indexOf(S.cur) + 1 + UI.qAdd.n).filter(x => !now.includes(x)) : []; /* songs you added with Add to queue stay next */
-  const q = [...now]; if (S.cur && !q.includes(S.cur)) { const at = Math.max(0, Math.min(q.length, Q.ids.indexOf(S.cur))); q.splice(at, 0, S.cur); } /* the song that's playing keeps playing; next is what followed it */
-  if (extra.length) q.splice(q.indexOf(S.cur) + 1, 0, ...extra);
-  S.queue = S.cur ? q : now; Q.ids = now; if (S.view === 'collection' && S.colId === c.id) curListIds = now; if (typeof preloadNext === 'function') preloadNext();
+  const Q = UI.qCol; if (!Q || !Q.get) return; if (Q.id && !col(Q.id)) { UI.qCol = null; return; }
+  let now = null; try { now = Q.get(); } catch (e) { } if (!now) return;
+  if (now.length === Q.ids.length && now.every((x, i) => x === Q.ids[i])) return;
+  const cur = S.cur, old = S.queue.length ? S.queue : Q.ids, ci = old.indexOf(cur), n = UI.qAdd && UI.qAdd.cur === cur ? UI.qAdd.n : 0;
+  const extra = ci >= 0 ? old.slice(ci + 1, ci + 1 + n).filter(x => !now.includes(x) && trk(x)) : []; /* songs you added with Add to queue stay next */
+  let q;
+  if (S.shuf) { /* still shuffled: the old shuffled order, minus what left, with new songs dropped in at random after the playing one */
+    q = old.filter(x => x === cur || now.includes(x)); const add = now.filter(x => !q.includes(x)), at = q.indexOf(cur) + 1;
+    add.forEach(x => { const j = at + Math.floor(Math.random() * (q.length - at + 1)); q.splice(j, 0, x); });
+    UI.pbOrder = [...now]; if (cur && !now.includes(cur)) UI.pbOrder.splice(Math.max(0, Math.min(now.length, Q.ids.indexOf(cur))), 0, cur);
+  } else { q = [...now]; if (cur && !q.includes(cur)) { const at = Math.max(0, Math.min(q.length, Q.ids.indexOf(cur))); q.splice(at, 0, cur); } } /* the next song is the one that took its place */
+  if (cur && extra.length) { q = q.filter(x => !extra.includes(x)); q.splice(q.indexOf(cur) + 1, 0, ...extra); }
+  S.queue = cur ? q : now; Q.ids = [...now]; if (S.view === 'collection' && Q.id === S.colId) curListIds = now; if (typeof preloadNext === 'function') preloadNext();
 }
 function playQueue(ids, shuffleIt) {
   if (!ids.length) return toast('Nothing to play');
@@ -17298,8 +17314,8 @@ function pbMix(q, keep) { const rest = q.filter(x => x !== keep); for (let i = r
 function pbAct(a, el) {
   switch (a) {
     case 'pb-shuf': { if (hubRemote()) return toast('Shuffle works on the device that plays'); S.shuf = !S.shuf; const q = S.queue.length ? S.queue : null;
-      if (S.shuf) { if (q) { UI.pbOrder = [...q]; UI.pbCol = UI.qCol; UI.qCol = null; S.queue = pbMix(q, S.cur); } }
-      else if (UI.pbOrder) { const now = new Set(S.queue); S.queue = UI.pbOrder.filter(x => now.has(x)).concat(S.queue.filter(x => !UI.pbOrder.includes(x))); UI.qCol = UI.pbCol || null; UI.pbOrder = UI.pbCol = null; }
+      if (S.shuf) { if (q) { UI.pbOrder = [...q]; S.queue = pbMix(q, S.cur); } }
+      else if (UI.pbOrder) { const now = new Set(S.queue); S.queue = UI.pbOrder.filter(x => now.has(x)).concat(S.queue.filter(x => !UI.pbOrder.includes(x))); UI.pbOrder = null; }
       else { const c = UI.playColId && col(UI.playColId); if (c && q) { const o = playTracks(c).map(t => t.id); S.queue = o.concat(q.filter(x => !o.includes(x))); } } /* after a restart: back to the project's order */
       if (typeof preloadNext === 'function') preloadNext(); save(); renderBar(); toast(S.shuf ? 'Shuffle on' : 'Shuffle off'); break; }
     case 'pb-queue': { const q = S.queue.length ? S.queue : S.tracks.map(t => t.id), i = q.indexOf(S.cur), up = (i < 0 ? q : q.slice(i + 1).concat(S.rep === 'all' ? q.slice(0, i) : [])).filter(id => trk(id)).slice(0, 12);
@@ -17485,7 +17501,7 @@ function calmRedraw() { const r = document.documentElement, k = UI.pushed && UI.
 function sideNavPaint() { for (const b of document.querySelectorAll('#side .navbtn[data-view]')) { const v = b.dataset.view, on = navLit(v); b.classList.toggle('on', on); }
   for (const b of document.querySelectorAll('#side .credbtn[data-k]')) b.classList.toggle('on', S.view === 'library' && S.libTab === b.dataset.k);
   for (const b of document.querySelectorAll('#side [data-act="col"][data-id], #side [data-id].stile')) b.classList.toggle('on', S.view === 'collection' && b.dataset.id === S.colId); }
-function refresh() { { const vk = S.view + ':' + (S.view === 'collection' ? S.colId : S.view === 'library' ? S.libTab : ''); if (renderMain.last === vk) calmRedraw(); }
+function refresh() { try { syncQueue(); } catch (e) { } { const vk = S.view + ':' + (S.view === 'collection' ? S.colId : S.view === 'library' ? S.libTab : ''); if (renderMain.last === vk) calmRedraw(); }
   const sc = $('#main'), y = sc.scrollTop, ae = document.activeElement, fid = ae && ae.id && /INPUT|TEXTAREA/.test(ae.tagName) ? ae.id : null; let sel = null; try { sel = fid ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
   const fa = !fid && ae && ae !== document.body && ae.dataset && ae.dataset.act && ae.matches(':focus-visible') ? [ae.dataset.act, ae.dataset.k, ae.dataset.id] : null; // a keyboard user's place
   const sideSnap = flipSnap(); { const sk = (UI.pv || 0) + ':' + S.cols.length + ':' + S.tracks.length + ':' + (S.playing ? S.cur : '') + ':' + (document.documentElement.dataset.theme || '') + ':' + (S.sideOff ? 1 : 0); if (UI.inNav && UI.sideKey === sk && $('#side .snav')) sideNavPaint(); else { UI.sideKey = sk; renderSide(); } } /* a plain page switch only moves the sidebar highlight */ if (sideSnap) requestAnimationFrame(() => flipPlay(new Map([...sideSnap].filter(([k]) => k.startsWith('s:'))))); renderMain(); renderBar();
