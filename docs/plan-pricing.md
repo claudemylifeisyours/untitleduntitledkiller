@@ -101,3 +101,21 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
   - With Pro you can also **download songs straight off your own computer** onto your other devices (phone, web,
     another computer), not just stream them, and from anywhere (through Compass's connection service). That transfer
     comes from your computer, so it needs no cloud storage. (Free: same Wi-Fi, stream only.)
+
+## Streaming vs downloading (owner, 2026-11-29 — the middle ground; replaces "same Wi-Fi only" above)
+- **Music is ALWAYS streamable**, on every plan, from any of your devices (through the computer that has it, while
+  it's on).
+- **Downloading for offline** only works for songs that are actually synced to the cloud.
+- **Uploading is completely local once cloud storage runs out** (free: after 5 GB). Those songs still stream.
+
+### Conflicts this creates (to settle; owner was tired, so these wait)
+1. Fix 1 and fix 5 said Free plays computer-only songs on the same Wi-Fi only, and only paid goes through Compass's
+   server. "Always streamable" means Free streams from anywhere too, through our server. Which wins?
+2. Pro "download straight off your computer" (just decided) vs "downloading only for what's synced to the cloud".
+   Is Pro the exception?
+3. Cost: streaming every free user's local songs from anywhere runs through Compass's server (relay), which costs us
+   bandwidth with nothing paid. Fine as the middle ground, or cap it (e.g. hours a month)?
+4. The relay today hands out a play-and-download link. For songs not in the cloud it must be play-only (told the
+   agent doing fixes 2 and 3).
+5. The drawer rule says reaching the computer from anywhere is Artist and up. Streaming music from anywhere is now
+   free, so that rule should cover source files only, not songs.
