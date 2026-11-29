@@ -39,7 +39,7 @@ async function build(dir) {
 const base = () => path.join(process.env.TMPDIR || os.tmpdir(), 'mt-fixture-base');
 async function fresh() {
   const b = base(); if (!fs.existsSync(path.join(b, '.done'))) { await build(b); fs.writeFileSync(path.join(b, '.done'), '1'); }
-  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'mt-cfg-')); fs.cpSync(b, d, { recursive: true }); fs.rmSync(path.join(d, '.done'), { force: true }); return d;
+  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'mt-cfg-')); fs.cpSync(b, d, { recursive: true, preserveTimestamps: true }); fs.rmSync(path.join(d, '.done'), { force: true }); return d;
 }
 module.exports = { fresh, build };
 if (require.main === module) (async () => { const d = process.argv[2] || (await fresh()); if (process.argv[2]) { const r = await build(d); console.log(JSON.stringify(r)); } console.log(d); })().catch(e => { console.error(e); process.exit(1); });

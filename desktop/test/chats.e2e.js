@@ -41,7 +41,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
 
   /* ---------- app windows ---------- */
   async function open(who, cfgName) {
-    const CFG = path.join(TMP, cfgName); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
+    const CFG = path.join(TMP, cfgName); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
     const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', W], cwd: W, env: { ...process.env, XDG_CONFIG_HOME: CFG } });
     const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(e.message)); w.on('response', r => { if (r.status() >= 500) errs.push(r.status() + ': ' + r.request().method() + ' ' + r.url().slice(-90)); }); w.on('console', m => { if (m.type() === 'error' && !/ERR_|status of 40[0-9]/.test(m.text())) errs.push('console: ' + m.text()); });
     await w.setViewportSize({ width: 1500, height: 900 }); await sleep(6000);

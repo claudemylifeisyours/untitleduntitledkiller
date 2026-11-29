@@ -13,7 +13,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'compass-artist-')), CFG = pat
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; console.log('  ok  ' + what); } else { fails++; console.log('  FAIL ' + what + (info !== undefined ? '  ' + JSON.stringify(info).slice(0, 600) : '')); } };
 (async () => {
-  if (process.env.COMPASS_CFG) { fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(path.join(CFG, d, 'live'), { recursive: true, force: true }); }
+  if (process.env.COMPASS_CFG) { fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(path.join(CFG, d, 'live'), { recursive: true, force: true }); }
   const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: CFG } : {}) } });
   const w = await app.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 500)));
   w.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text().slice(0, 300)); });

@@ -33,7 +33,7 @@ let fails = 0, passes = 0; const ok = (name, v, info) => { console.log((v ? 'PAS
   /* ---------- app windows ---------- */
   const apps = [];
   async function open(who, cfgName) {
-    const CFG = path.join(TMP, cfgName); fs.rmSync(CFG, { recursive: true, force: true }); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, filter: s => !/[\\/](Cache|GPUCache|Code Cache)([\\/]|$)/.test(s) }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
+    const CFG = path.join(TMP, cfgName); fs.rmSync(CFG, { recursive: true, force: true }); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true, filter: s => !/[\\/](Cache|GPUCache|Code Cache)([\\/]|$)/.test(s) }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
     const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', W], cwd: W, env: { ...process.env, XDG_CONFIG_HOME: CFG } });
     const w = await app.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(e.message)); w.on('console', m => { if (m.type() === 'error' && !/ERR_UPLOAD_FILE_CHANGED|ERR_FAILED|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|status of 40[349]/.test(m.text())) errs.push('console: ' + m.text()); });
     await w.setViewportSize({ width: 1500, height: 900 }); await sleep(6000);

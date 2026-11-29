@@ -13295,6 +13295,7 @@ function msgPaintConvBody(stick) {
     : '<div class="mb-start">' + ico('lock', 14) + ' Messages are end-to-end encrypted. Only the people in this chat can read them.</div>';
   el.innerHTML = (st.more ? '<div class="mb-more faint">Scroll up for older messages</div>' : start) + (c && c.ttl ? `<div class="mb-ttl">${ico('tgtimer', 13)} Messages disappear ${tgTtlName(c.ttl)} after they're sent.</div>` : '') + (out.length ? out.join('') : `<div class="soc-empty sm"><p>${c && c.kind === 'self' ? 'Write yourself a note, or forward messages here.' : chan ? 'No posts yet.' : 'Say hi.'}</p></div>`);
   if (M.jumpTo) { const j = el.querySelector(`.mb[data-id="${CSS.escape(M.jumpTo)}"]`); if (j) { j.scrollIntoView({ block: 'center' }); j.classList.add('flash'); setTimeout(() => j.classList.remove('flash'), 1600); } M.jumpTo = null; }
+  else if (M.srcHl && M.srcHl.until > Date.now() && el.querySelector(`.mb[data-id="${CSS.escape(M.srcHl.id)}"]`)) { const j = el.querySelector(`.mb[data-id="${CSS.escape(M.srcHl.id)}"]`); j.classList.add('src-hl'); j.scrollIntoView({ block: 'center' }); setTimeout(() => j.classList.remove('src-hl'), Math.max(0, M.srcHl.until - Date.now())); } /* a tag's jump: the chat finishing its load repaints; the message stays lit and in view */
   else if (atBottom) el.scrollTop = el.scrollHeight; else if (keepTop != null) el.scrollTop = keepTop;
 }
 /* ---------- polling: the open chat and the chat list while Social is on screen; the sidebar count now and then ---------- */
@@ -13605,7 +13606,7 @@ async function srcGoMsg(f) {
   const st = await srcLoaded(M, c.id); for (let n = 0; st && !st.list.some(x => x.id === f.msgId) && st.more && n < 15; n++) { await msgLoad(c.id, true).catch(() => { }); await srcLoaded(M, c.id); }
   const m = st && st.list.find(x => x.id === f.msgId), p = m && (tgP(m) || await msgOpen(m).catch(() => null));
   if (!m || !p || p.deleted || p.hidden) return srcGone(f, 'The message it came in is gone', 'It was deleted, or it disappeared on its timer.');
-  M.jumpTo = m.id; msgPaintConvBody(); const b = $(`#soc-mcb .mb[data-id="${CSS.escape(m.id)}"]`); if (b) { b.classList.add('src-hl'); setTimeout(() => b.classList.remove('src-hl'), 4000); } }
+  M.jumpTo = m.id; M.srcHl = { id: m.id, until: Date.now() + 4000 }; msgPaintConvBody(); const b = $(`#soc-mcb .mb[data-id="${CSS.escape(m.id)}"]`); if (b) { b.classList.add('src-hl'); setTimeout(() => b.classList.remove('src-hl'), 4000); } }
 async function srcGoPost(f) { if (!socIn()) return toast('Sign in to see the post');
   const r = await srvJson('GET', '/v1/posts/' + encodeURIComponent(f.postId)); if (!r || !r.ok) return srcGone(f, f.kind === 'reply' ? 'That reply is gone' : 'That post is gone', 'It was deleted, or you can\'t see it anymore.');
   if (UI.modal && UI.modal.kind === 'details') closeModal(); if (S.view !== 'social') act('nav', { dataset: { view: 'social' } }); if (S.socFull === 'msg') { S.socFull = ''; save(); socApplyLay(); }

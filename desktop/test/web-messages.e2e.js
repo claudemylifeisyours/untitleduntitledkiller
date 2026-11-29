@@ -256,7 +256,7 @@ const pages = [], apps = [];
 
   /* ---------- 9. a desktop app window talks to a browser ---------- */
   if (process.env.COMPASS_CFG && !/web/.test(process.env.ONLY || '')) {
-    const CFG = path.join(TMP, 'cfg-e'); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
+    const CFG = path.join(TMP, 'cfg-e'); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
     await call('ue:erin@example.com', '/v1/me/handle', { body: { handle: 'erin' } }); await call('ue:erin@example.com', '/v1/me/profile', { method: 'PUT', body: { name: 'Erin Desktop' } });
     for (const [a, b] of [['ue', 'ub'], ['ub', 'ue']]) await db.prepare("INSERT INTO follows (follower, followee, at, state) VALUES (?, ?, ?, 'ok')").bind(a, b, Date.now()).run();
     const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', W], cwd: W, env: { ...process.env, XDG_CONFIG_HOME: CFG } }); apps.push(app);

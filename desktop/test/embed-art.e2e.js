@@ -23,7 +23,7 @@ function wav(hz, secs) { const rate = 22050, len = rate * secs, b = Buffer.alloc
 const mp3 = Array.from(Buffer.from([0xFF, 0xFB, 0x90, 0x00, ...Array.from({ length: 800 }, (_, i) => (i * 13) & 0xff)]));
 
 (async () => {
-  const CFG = path.join(TMP, 'cfg'); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
+  const CFG = path.join(TMP, 'cfg'); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
   const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', W], cwd: W, env: { ...process.env, XDG_CONFIG_HOME: CFG } });
   const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(e.message)); w.on('console', m => { if (m.type() === 'error' && !/ERR_|status of 40[0-9]|sounds\//.test(m.text())) errs.push('console: ' + m.text()); });
   await w.setViewportSize({ width: 1500, height: 950 }); await sleep(6000);

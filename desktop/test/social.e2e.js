@@ -66,7 +66,7 @@ async function outbound(req) {
   /* ---------- app windows ---------- */
   const apps = [];
   async function open(who, cfgName) {
-    const CFG = path.join(TMP, cfgName); fs.rmSync(CFG, { recursive: true, force: true }); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
+    const CFG = path.join(TMP, cfgName); fs.rmSync(CFG, { recursive: true, force: true }); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
     const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', W], cwd: W, env: { ...process.env, XDG_CONFIG_HOME: CFG } });
     const w = await app.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(e.message)); w.on('requestfailed', r => { if (/^file:/.test(r.url())) errs.push('failed: ' + r.url().slice(-90)); }); w.on('response', r => { if ((r.status() >= 400 && !/\/v1\/(msg|u|posts|feed|me)\b/.test(r.url())) || r.status() >= 500) errs.push(r.status() + ': ' + r.request().method() + ' ' + r.url().slice(-90)); }); /* a server error (500) always counts, with its address */ w.on('console', m => { if (m.type() === 'error' && !/ERR_UPLOAD_FILE_CHANGED|ERR_FAILED|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION/.test(m.text())) errs.push('console: ' + m.text()); });
     await w.setViewportSize({ width: 1500, height: 900 }); await sleep(6000);
@@ -544,8 +544,11 @@ async function outbound(req) {
   await A.w.click('#msgfab'); await sleep(400);
   ok('message button: there it brings Messages back into the page', await A.w.evaluate(() => !S.socFull && document.querySelector('#msgfab').hidden && !!document.querySelector('#soc-mslot #soc-mb')));
   await go(A, 'library'); await sleep(600);
+  /* since 2.0.134 the button only shows with unread messages (or while its panel is open): fake one unread for the geometry check */
+  const fakeUnread = () => A.w.evaluate(() => { UI.socBadge = Math.max(1, UI.socBadge || 0); mfSync(); });
+  await fakeUnread();
   ok('message button: on other pages it shows, as a compact pill above the player bar', await A.w.evaluate(() => { const f = document.querySelector('#msgfab'), r = f.getBoundingClientRect(), bar = document.querySelector('#bar').getBoundingClientRect(); return !f.hidden && r.height >= 44 && r.height <= 52 && r.bottom <= bar.top && r.right > innerWidth - 60; }));
-  await A.w.click('#msgfab');
+  await fakeUnread(); await A.w.click('#msgfab');
   ok('message button: opens Messages as a floating panel (the same element, no doubled ids)', await until(A, () => !document.querySelector('#msgfloat').hidden && !!document.querySelector('#msgfloat #soc-mb #soc-ml') && document.querySelectorAll('#soc-mb').length === 1 && document.querySelectorAll('#soc-mh').length === 1));
   await A.w.click('#msgfloat .sm-row'); ok('message button: chat list, then a conversation', await until(A, () => !!document.querySelector('#msgfloat #soc-mtext') && [...document.querySelectorAll('#msgfloat .mb-t')].length > 0));
   await shot(A, 'float-1500');
@@ -553,7 +556,7 @@ async function outbound(req) {
   ok('message button: the floating panel polls like the page does', await until(A, () => [...document.querySelectorAll('#msgfloat .mb-t')].some(e => /Ping from the Feed page/.test(e.textContent)), null, 20000));
   await A.w.keyboard.press('Escape'); await sleep(300);
   ok('message button: Esc closes it, and it is remembered closed', await A.w.evaluate(() => document.querySelector('#msgfloat').hidden && S.msgFloat === false));
-  await A.w.click('#msgfab'); await sleep(300); ok('message button: remembered open', await A.w.evaluate(() => S.msgFloat === true && !document.querySelector('#msgfloat').hidden));
+  await fakeUnread(); await A.w.click('#msgfab'); await sleep(300); ok('message button: remembered open', await A.w.evaluate(() => S.msgFloat === true && !document.querySelector('#msgfloat').hidden));
   await A.w.evaluate(() => openModal('profile')); await sleep(500);
   ok('message button: hidden while a window is open', await A.w.evaluate(() => document.querySelector('#msgfab').hidden && document.querySelector('#msgfloat').hidden));
   await A.w.evaluate(() => closeModal()); await sleep(500);
