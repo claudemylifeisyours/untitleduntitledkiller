@@ -1,0 +1,355 @@
+// Compass token server: the only place tokens are made.
+// Routes (all JSON):
+//   GET  /v1/health
+//   GET  /v1/key                     public key the app uses to check token certificates
+//   GET  /v1/tokens                  your tokens, each with its signed certificate        (signed in)
+//   POST /v1/claim   {release}       claim a free release                                  (signed in)
+//   POST /v1/redeem  {code}          redeem a QR card or wholesale code                    (signed in)
+//   POST /v1/tokens/:id/redeem       open (redeem) your sealed copy; counted as the sale    (signed in, owner)
+//   GET  /v1/files/:release/:name    download a file of a release you own                  (signed in)
+// A new copy arrives sealed (redeemed NULL): its audio and files are refused (409, sealed: true) until its owner opens it.
+//   POST /v1/untitled/peek {url}     an Untitled project's title, artist, cover and tracklist (src/untitled.js)  (signed in)
+//   POST /v1/admin/release {...}     create or update a release                            (admin)
+//   POST /v1/admin/codes {release, count, batch}   make one-time codes, returned once     (admin)
+// Paid checkout, the Stripe webhook, the desktop buy page and the sales report: src/charts.js (chart tracking, docs/plan-charts.md).
+// Signed in = a Firebase ID token in "Authorization: Bearer ...".
+
+import { adminPage } from './admin.js';
+import { account as cloudAccount, limitOf, canUpload, TRIAL_MS } from './cloud.js';
+import { mobilePage } from './mobile.js';
+import { cloudRoute } from './cloud.js';
+import { profilesRoute } from './profiles.js';
+import { searchRoute } from './search.js'; // people and posts search: /v1/search (bh-social2)
+import { postsRoute, postsCleanup } from './posts.js'; // the Social page's posts: /v1/posts, /v1/feed, /v1/u/:handle/posts (bh-social)
+import { feed2Route } from './feed2.js'; // reposts, bookmarks, polls, pins, edits, views, Trending, link pictures (bh-social-x)
+import { artistsRoute, artistNames } from './artists.js';
+import { msgRoute, ChatRoom, msgCleanup } from './messages.js';
+import { hit, clientIp, slowDown, parseRange, readObj } from './limits.js';
+import { mpuCleanup } from './cloud.js';
+import { hubRoute, DeviceHub, relayCleanup } from './hub.js'; // Compass Connect: your devices play and control each other (bh-connect)
+import { downloadPage, downloadInfo } from './download.js'; // the download site at /download (and /)
+import { callRoute, CallBox } from './calls.js'; // voice and video calls with screen sharing: WebRTC peer to peer, encrypted signaling (bh-calls)
+import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and /s/:id (public)
+import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
+import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
+import { panelRoute } from './panel-api.js'; // the admin panel's own routes: overview, logs, reports, audit, album folders (src/admin.js is the page)
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
+const fail = (status, error) => json({ error }, status);
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const rid = (n = 16) => b64u(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async s => b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const sealedFail = () => json({ error: 'Open this album first', sealed: true }, 409); // a copy nobody has opened yet: no audio or files
+
+/* ---------- Firebase sign-in: check the ID token's signature against Google's published keys ---------- */
+let googleKeys = null, googleKeysAt = 0;
+const devHostOk = req => { let h = ''; try { h = new URL(req.url).hostname; } catch (e) { return false; } return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost') || !h.includes('.'); }; // dev auth only off a loopback/bare host, never the live *.workers.dev
+async function firebaseUser(req, env) {
+  const h = req.headers.get('authorization') || '', t = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!t) return null;
+  if (env.DEV_AUTH === '1' && t.startsWith('dev:') && devHostOk(req)) { const [, uid, email = ''] = t.split(':'); return { uid, email }; } // local tests only; refused on a real domain even if DEV_AUTH leaks into production
+  const [hd, pl, sg] = t.split('.'); if (!sg) return null;
+  let head, body; try { head = JSON.parse(new TextDecoder().decode(unb64u(hd))); body = JSON.parse(new TextDecoder().decode(unb64u(pl))); } catch (e) { return null; }
+  const now = Date.now() / 1000, proj = env.FIREBASE_PROJECT;
+  if (head.alg !== 'RS256' || body.aud !== proj || body.iss !== 'https://securetoken.google.com/' + proj || !(body.exp > now) || !(body.iat <= now + 300) || !body.sub) return null;
+  if (!googleKeys || Date.now() - googleKeysAt > 3600e3) {
+    const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'); if (!r.ok) return null;
+    googleKeys = (await r.json()).keys || []; googleKeysAt = Date.now();
+  }
+  const jwk = googleKeys.find(k => k.kid === head.kid); if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64u(sg), new TextEncoder().encode(hd + '.' + pl));
+  return ok ? { uid: body.sub, email: (body.email_verified && body.email) || '' } : null;
+}
+const isAdmin = (u, env) => !!u && !!u.email && String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).includes(u.email.toLowerCase());
+
+/* ---------- certificates: the server signs each token; the app checks the signature for the verified seal ---------- */
+let signKey = null, macKey = null;
+/* stream links: an audio element can't send a sign-in header, so the server hands out short-lived signed links */
+async function mac(env) { if (!macKey) { const { d } = JSON.parse(env.TOKEN_KEY); macKey = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('stream:' + d)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']); } return macKey; }
+/* files people uploaded are only ever served as media: an uploaded HTML or SVG file must never run as a page on this site */
+const safeType = t => { t = String(t || '').toLowerCase().split(';')[0].trim(); return /^(audio|video|model)\/[a-z0-9.+-]+$/.test(t) || (/^image\/[a-z0-9.+-]+$/.test(t) && !t.includes('svg')) ? t : t ? 'application/octet-stream' : 'audio/mpeg'; };
+/* the web app and admin pages (bh-sec3): never inside someone else's frame (clickjacking), HTTPS only, no plug-ins, no base hijack.
+   Script sources are left open (the pages load Firebase and three.js from CDNs and use inline scripts). */
+const PAGE_HDRS = { 'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'", 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-content-type-options': 'nosniff', 'permissions-policy': 'microphone=(), geolocation=()' };
+const HSTS = 'max-age=31536000; includeSubDomains';
+/* drafts (bh-sec3): an unlisted release's cover and CD design are only for admins and people who own a copy */
+async function releaseSeen(req, env, id) {
+  const rel = await env.DB.prepare('SELECT listed, cover FROM releases WHERE id = ?').bind(id).first(); if (!rel) return null; if (rel.listed) return rel;
+  const u = await firebaseUser(req, env); if (!u) return null; if (isAdmin(u, env)) return rel;
+  return (await env.DB.prepare('SELECT 1 FROM tokens WHERE owner = ? AND release = ?').bind(u.uid, id).first()) ? rel : null;
+}
+const SAFE_HDRS = { 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" };
+async function streamLink(env, rel, name, uid) { const body = b64u(new TextEncoder().encode(JSON.stringify({ r: rel, n: name, u: uid, e: Date.now() + 6 * 3600e3 }))); return '/v1/s/' + body + '.' + b64u(await crypto.subtle.sign('HMAC', await mac(env), new TextEncoder().encode(body))); }
+async function streamCheck(env, t) { const [body, sig] = String(t).split('.'); if (!sig) return null; let ok = false; try { ok = await crypto.subtle.verify('HMAC', await mac(env), unb64u(sig), new TextEncoder().encode(body)); } catch (e) { } if (!ok) return null; try { const x = JSON.parse(new TextDecoder().decode(unb64u(body))); return x && x.e > Date.now() ? x : null; } catch (e) { return null; } }
+async function signer(env) {
+  if (!signKey) { const { alg, key_ops, ...jwk } = JSON.parse(env.TOKEN_KEY); signKey = await crypto.subtle.importKey('jwk', jwk, { name: 'Ed25519' }, false, ['sign']); }
+  return signKey;
+}
+async function certFor(env, tok) {
+  const payload = b64u(new TextEncoder().encode(JSON.stringify({ v: 1, tok: tok.id, rel: tok.release, owner: tok.owner, no: tok.no ?? null, origin: tok.origin, minted: tok.minted })));
+  const sig = b64u(await crypto.subtle.sign({ name: 'Ed25519' }, await signer(env), new TextEncoder().encode(payload)));
+  return { payload, sig };
+}
+function publicKey(env) { const { kty, crv, x } = JSON.parse(env.TOKEN_KEY); return { kty, crv, x }; }
+
+/* ---------- minting: one token per person per release ---------- */
+async function mint(env, uid, release, origin, detail) {
+  const have = await env.DB.prepare('SELECT * FROM tokens WHERE owner = ? AND release = ?').bind(uid, release).first();
+  if (have) return { token: have, already: true };
+  const rel = await env.DB.prepare('SELECT * FROM releases WHERE id = ?').bind(release).first();
+  if (!rel) return { error: 'No such release' };
+  if (rel.size != null && rel.minted >= rel.size) return { error: 'Sold out' };
+  /* PLACEHOLDER before 1.0 (docs/placeholders.md #9): album token mystery hunts. A release may set a chance (e.g. 1 in 1,200) that a minted copy
+     is a rare token with an alternate cover or tracklist. Today every mint is the standard copy; the roll, the rare variant and its art and tracklist go here. */
+  const tok = { id: 'tok_' + rid(12), release, owner: uid, no: null, origin, minted: Date.now() };
+  // the edition count only moves if it hasn't been reached, so two people can't get the same last copy
+  const res = await env.DB.batch([
+    env.DB.prepare('UPDATE releases SET minted = minted + 1 WHERE id = ? AND (size IS NULL OR minted < size)').bind(release),
+    env.DB.prepare('INSERT INTO tokens (id, release, owner, no, origin, minted) SELECT ?, ?, ?, (SELECT minted FROM releases WHERE id = ?), ?, ? WHERE changes() > 0').bind(tok.id, tok.release, tok.owner, tok.release, tok.origin, tok.minted),
+    env.DB.prepare("INSERT INTO events (token, kind, to_uid, at, detail) SELECT ?, 'mint', ?, ?, ? WHERE changes() > 0").bind(tok.id, uid, tok.minted, detail || origin),
+  ]);
+  if (!res[1].meta.changes) return { error: 'Sold out' };
+  tok.no = (await env.DB.prepare('SELECT no FROM tokens WHERE id = ?').bind(tok.id).first()).no;
+  return { token: tok, size: rel.size };
+}
+
+async function route(req, env, ctx) {
+  const waitUntil = p => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else return p; }; // work after the answer (link previews)
+  const url = new URL(req.url), p = url.pathname, m = req.method;
+  { const sr = await shareRoute(req, env, { json, fail, firebaseUser }); if (sr) return sr; }
+  if (m === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE' } });
+  if (p === '/v1/health') return json({ ok: true });
+  if (p === '/v1/key') return json({ alg: 'Ed25519', key: publicKey(env) });
+  const fbCfg = { apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT };
+  if ((p === '/download' || p === '/download/' || p === '/') && req.method === 'GET') return new Response(downloadPage(await downloadInfo(REPO, macRelease, env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...PAGE_HDRS } }); /* the download site: Windows and Mac */
+  if (p.startsWith('/download/') && req.method === 'GET') return downloadApp(p.slice(10), env); /* Get desktop app: the newest Windows installer or Mac .dmg */
+  { const dm = p.match(/^\/dl\/([A-Za-z0-9][A-Za-z0-9._\/-]*)$/); if (dm && !dm[1].includes('..') && (req.method === 'GET' || req.method === 'HEAD')) { /* Compass's own download + update store (installer, update feed, hotfix page files, icon): served from R2, never from GitHub, so the app never uses the repo as a CDN and no outage or suspension can break it */
+    const key = 'dl/' + dm[1], o = env.FILES && await env.FILES.get(key); if (!o) return new Response('Not found', { status: 404 });
+    const isExe = /\.(exe|dmg|zip|blockmap)$/.test(dm[1]), feed = dm[1].endsWith('latest.json');
+    const h = new Headers({ 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'content-length': String(o.size), 'cache-control': feed ? 'public, max-age=60' : isExe ? 'public, max-age=600' : 'public, max-age=300', 'access-control-allow-origin': '*' });
+    if (isExe) h.set('content-disposition', 'attachment; filename=\"' + dm[1].split('/').pop() + '\"');
+    return new Response(req.method === 'HEAD' ? null : o.body, { headers: h }); } }
+  if (p === '/app' || p === '/app/') return new Response(mobilePage(fbCfg), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS, 'permissions-policy': 'microphone=(self), geolocation=()' /* bh-web-messages: voice messages record on this page only */ } });
+  { const sm = p.match(/^\/v1\/s\/([A-Za-z0-9_.-]+)$/); if (sm && m === 'GET') { // a signed stream link; supports Range so the player can skip
+    const x = await streamCheck(env, sm[1]); if (!x) return fail(403, 'This link has expired'); if (!env.FILES) return fail(503, 'Downloads are not enabled');
+    const key = x.r.startsWith('~') ? `relay/${x.r.slice(1)}/${x.n}` : x.r.startsWith('@') ? `users/${x.r.slice(1)}/${x.n}` : `releases/${x.r}/${x.n}`, rg = req.headers.get('range');
+    if (rg) { const head = await env.FILES.head(key); if (!head) return fail(404, 'File not found'); const size = head.size, R = parseRange(rg, size);
+      const hd = { 'content-type': safeType(head.httpMetadata && head.httpMetadata.contentType), ...SAFE_HDRS, 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' };
+      if (R && R.bad) return new Response(null, { status: 416, headers: { ...hd, 'content-range': `bytes */${size}` } });
+      if (R) { const obj = await env.FILES.get(key, { range: { offset: R.start, length: R.end - R.start + 1 } }); return new Response(obj.body, { status: 206, headers: { ...hd, 'content-range': `bytes ${R.start}-${R.end}/${size}`, 'content-length': String(R.end - R.start + 1) } }); } }
+    const obj = await env.FILES.get(key); if (!obj) return fail(404, 'File not found');
+    return new Response(obj.body, { headers: { 'content-type': safeType(obj.httpMetadata && obj.httpMetadata.contentType), ...SAFE_HDRS, 'content-length': String(obj.size), 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' } }); } }
+  if (p === '/admin' || p === '/admin/') return new Response(adminPage({ apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT }, env.DEV_AUTH === '1'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS } });
+  // the public Store: listed releases and their covers
+  if (p === '/v1/store' && m === 'GET') { const pay = payConfig(env); // SELECT *: the Store keeps working before migration 020 adds checkout
+    const rows = (await env.DB.prepare('SELECT * FROM releases WHERE listed = 1 ORDER BY created DESC').all()).results, names = await artistNames(env, rows.map(r => r.artist_user)); for (const r of rows) if (names[r.artist_user]) r.artist = names[r.artist_user]; const fr = await env.DB.prepare("SELECT value FROM settings WHERE key = 'front'").first().catch(() => null);
+    return json({ front: fr ? JSON.parse(fr.value) : {}, pay: { on: pay.on, turnstile: pay.on ? pay.siteKey : null }, releases: rows.map(({ id, title, artist, free, price, size, minted, cover, files, description, created, updated, cdkit, artist_user, theme, checkout }) => ({ id, title, artist, free, price, size, minted, cover: cover ? '/v1/store/' + id + '/cover?v=' + (updated || 0) : null, description, created, updated, artist_user, theme, songs: JSON.parse(files || '[]'), checkout: !!(pay.on && checkout && !free && price > 0), cdkit: (() => { try { const k = JSON.parse(cdkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })() })) }); }
+  { const kc = p.match(/^\/v1\/store\/([^/]+)\/cd\/([a-zA-Z]{2,12})$/); if (kc && m === 'GET') { // a baked panel of a release's CD design
+    if (!(await releaseSeen(req, env, decodeURIComponent(kc[1])))) return fail(404, 'No CD design'); const glb = kc[2] === 'model', obj = env.FILES && await env.FILES.get(`releases/${decodeURIComponent(kc[1])}/cd/${kc[2]}.${glb ? 'glb' : 'png'}`); if (!obj) return fail(404, 'No CD design');
+    return new Response(obj.body, { headers: { 'content-type': glb ? 'model/gltf-binary' : 'image/png', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } }); } }
+  if (p === '/v1/store/banner' && m === 'GET') { const obj = env.FILES && await env.FILES.get('store/banner'); if (!obj) return fail(404, 'No banner'); return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'image/jpeg', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', ...SAFE_HDRS } }); }
+  { const sc = p.match(/^\/v1\/store\/([^/]+)\/cover$/); if (sc && m === 'GET') { const rel = await releaseSeen(req, env, decodeURIComponent(sc[1])); const obj = rel && rel.cover && env.FILES && await env.FILES.get(`releases/${decodeURIComponent(sc[1])}/${rel.cover}`); if (!obj) return fail(404, 'No cover');
+    return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'image/jpeg', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', ...SAFE_HDRS } }); } }
+
+  { const ch = await chartsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, mint, hit, clientIp, slowDown, PAGE_HDRS }); if (ch) return ch; } // checkout, Stripe webhook, buy page, sales (src/charts.js); each checks sign-in itself
+  { const ar = await artistsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env) }); if (ar) return ar; } // artist pages (src/artists.js)
+  { const se = await searchRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env) }); if (se) return se; } // search (src/search.js)
+  { const fx = await feed2Route(req, env, { json, fail, signedIn: () => firebaseUser(req, env), waitUntil }); if (fx) return fx; } // the X side of the feed (src/feed2.js); before posts
+  { const po = await postsRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), waitUntil }); if (po) return po; } // posts and the feed (src/posts.js); before profiles, which owns the rest of /v1/u/ and /v1/pub/
+  { const pr = await profilesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env) }); if (pr) return pr; } // profiles, follows, blocks (src/profiles.js; some work signed out)
+  { const hr = await hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }); if (hr) return hr; } // Compass Connect (src/hub.js); checks sign-in itself
+  { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
+  { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself
+  { const ur = await untitledRoute(req, env, p, m, { firebaseUser, json, fail }); if (ur) return ur; } // Match to an Untitled link (src/untitled.js); the peek checks sign-in itself, its cover link is signed
+  const user = await firebaseUser(req, env);
+  if (!user) return fail(401, 'Sign in first');
+  const body = m === 'POST' && !p.startsWith('/v1/admin/upload/') && !p.startsWith('/v1/cloud') ? await readObj(req) : {};
+
+  if (p === '/v1/log' && m === 'POST') { if (await hit(env, user.uid + ':log', 60, 60e3) || await hit(env, 'ip:' + clientIp(req) + ':log', 300, 60e3)) return slowDown(json); await env.DB.prepare('INSERT INTO client_logs (uid, at, app, what, detail) VALUES (?, ?, ?, ?, ?)').bind(user.uid, Date.now(), String(body.app || '').slice(0, 20), String(body.what || '').slice(0, 80), String(body.detail || '').slice(0, 600)).run().catch(() => {}); return json({ ok: true }); } // errors the apps report
+  { const cr = await cloudRoute(req, env, user, p, m, json, fail, streamLink); if (cr) return cr; }
+  if (p === '/v1/stream' && m === 'POST') {
+    const rel = String(body.release || ''), own = await env.DB.prepare('SELECT id, redeemed FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, rel).first(); if (!own) return fail(403, "You don't own this album"); if (own.redeemed == null) return sealedFail();
+    const r = await env.DB.prepare('SELECT files FROM releases WHERE id = ?').bind(rel).first(), urls = {}; for (const n of JSON.parse((r && r.files) || '[]')) urls[n] = await streamLink(env, rel, n, user.uid); return json({ urls });
+  }
+  if (p === '/v1/tokens' && m === 'GET') {
+    const rows = (await env.DB.prepare('SELECT t.*, r.title, r.artist, r.files, r.cover, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(user.uid).all()).results;
+    return json({ tokens: await Promise.all(rows.map(async t => ({ id: t.id, release: t.release, title: t.title, artist: t.artist, no: t.no, size: t.size, origin: t.origin, minted: t.minted, redeemed: t.redeemed ?? null, files: [...(t.cover ? [t.cover] : []), ...JSON.parse(t.files || '[]')], cert: await certFor(env, t) }))) });
+  }
+  { const rd = p.match(/^\/v1\/tokens\/([A-Za-z0-9_-]{4,64})\/redeem$/); if (rd && m === 'POST') { // the owner opens a sealed copy: this is the moment chart services count the sale
+    const t = await env.DB.prepare('SELECT * FROM tokens WHERE id = ?').bind(rd[1]).first();
+    if (!t || t.owner !== user.uid) return fail(404, 'No such album in your library'); // someone else's copy looks the same as no copy
+    if (t.redeemed != null) return json({ ok: true, token: t.id, release: t.release, redeemed: t.redeemed, already: true });
+    const now = Date.now(), res = await env.DB.batch([
+      env.DB.prepare('UPDATE tokens SET redeemed = ? WHERE id = ? AND owner = ? AND redeemed IS NULL').bind(now, t.id, user.uid),
+      env.DB.prepare("INSERT INTO events (token, kind, to_uid, at, detail) SELECT ?, 'redeem', ?, ?, ? WHERE changes() > 0").bind(t.id, user.uid, now, 'opened by the owner (' + t.origin + ')'),
+    ]);
+    if (!res[0].meta.changes) { const again = await env.DB.prepare('SELECT redeemed FROM tokens WHERE id = ?').bind(t.id).first(); return json({ ok: true, token: t.id, release: t.release, redeemed: again && again.redeemed, already: true }); } // opened twice at once: the first one counts
+    await env.DB.prepare('UPDATE sales SET redeemed_at = ? WHERE token = ? AND redeemed_at IS NULL').bind(now, t.id).run().catch(() => {}); // a bought copy: the sale counts for the charts from now (020; reports also read tokens.redeemed)
+    return json({ ok: true, token: t.id, release: t.release, redeemed: now, already: false }); } }
+  if (p === '/v1/claim' && m === 'POST') {
+    const rel = await env.DB.prepare('SELECT * FROM releases WHERE id = ? AND listed = 1').bind(String(body.release || '')).first(); // drafts can't be claimed
+    if (!rel) return fail(404, 'No such release');
+    if (!rel.free) return fail(402, 'This album is not free');
+    const r = await mint(env, user.uid, rel.id, 'free'); if (r.error) return fail(409, r.error);
+    return json({ token: r.token.id, release: rel.id, already: !!r.already, redeemed: r.token.redeemed ?? null, cert: await certFor(env, r.token) });
+  }
+  if (p === '/v1/redeem' && m === 'POST') {
+    if (await hit(env, user.uid + ':redeem', 20, 3600e3) || await hit(env, 'ip:' + clientIp(req) + ':redeem', 60, 3600e3)) return slowDown(json, 3600); // codes can't be guessed by trying many
+    const code = normCode(body.code); if (code.length < 8) return fail(400, 'This code is not valid');
+    const hash = await sha256(code), row = await env.DB.prepare('SELECT * FROM codes WHERE hash = ?').bind(hash).first();
+    if (!row) return fail(404, 'This code is not valid');
+    if (row.used_by && row.used_by !== user.uid) return fail(409, 'This code has already been used');
+    if (row.used_by) { // used by you before: it gives back the copy you have, never a new one (an album that was taken back stays taken back)
+      const have = await env.DB.prepare('SELECT * FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, row.release).first(); if (!have) return fail(409, 'This code has already been used');
+      return json({ token: have.id, release: row.release, already: true, redeemed: have.redeemed ?? null, cert: await certFor(env, have) }); }
+    if (!row.used_by) { const u = await env.DB.prepare('UPDATE codes SET used_by = ?, used_at = ? WHERE hash = ? AND used_by IS NULL').bind(user.uid, Date.now(), hash).run(); if (!u.meta.changes) return fail(409, 'This code has already been used'); }
+    const r = await mint(env, user.uid, row.release, 'card', 'code ' + (row.batch || ''));
+    if (r.error) { await env.DB.prepare('UPDATE codes SET used_by = NULL, used_at = NULL WHERE hash = ? AND used_by = ?').bind(hash, user.uid).run(); return fail(409, r.error); } // the code stays usable if minting failed
+    return json({ token: r.token.id, release: row.release, already: !!r.already, redeemed: r.token.redeemed ?? null, cert: await certFor(env, r.token) });
+  }
+  const f = p.match(/^\/v1\/files\/([^/]+)\/(.+)$/);
+  if (f && m === 'GET') {
+    const [, release, name] = f.map(decodeURIComponent);
+    if (!env.FILES) return fail(503, 'Downloads are not enabled');
+    const own = await env.DB.prepare('SELECT id, redeemed FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, release).first();
+    if (!own) return fail(403, 'You don\'t own this album');
+    if (own.redeemed == null) return sealedFail();
+    const obj = await env.FILES.get(`releases/${release}/${name}`); if (!obj) return fail(404, 'File not found');
+    return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'application/octet-stream', 'access-control-allow-origin': '*', ...SAFE_HDRS } });
+  }
+
+  if (p.startsWith('/v1/admin/')) {
+    if (!isAdmin(user, env)) return fail(403, 'Admins only');
+    { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
+    if (p === '/v1/admin/release' && m === 'POST') {
+      const id = String(body.id || '').trim(); if (!/^[a-z0-9-]{3,64}$/.test(id) || !body.title || !body.artist) return fail(400, 'Need id (a-z, 0-9, -), title and artist');
+      const now = Date.now(); // files and cover are managed by the upload routes; saving details never drops them
+      await env.DB.prepare('INSERT INTO releases (id, title, artist, free, size, files, price, listed, description, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, artist = excluded.artist, free = excluded.free, size = excluded.size, price = excluded.price, listed = excluded.listed, description = excluded.description, updated = excluded.updated')
+        .bind(id, String(body.title).slice(0, 200), String(body.artist).slice(0, 200), body.free ? 1 : 0, body.size == null ? null : Math.max(1, body.size | 0), JSON.stringify(body.files || []), Math.max(0, body.price | 0), body.listed ? 1 : 0, String(body.description || '').slice(0, 2000), now, now).run();
+      if ('artistUser' in body || 'theme' in body) await env.DB.prepare('UPDATE releases SET artist_user = ?, theme = ? WHERE id = ?').bind(String(body.artistUser || '').replace(/^@+/, '').toLowerCase().slice(0, 20) || null, ['dk', 'crystal', 'classic'].includes(body.theme) ? body.theme : null, id).run(); // the artist's profile and the theme the album unlocks
+      if ('upc' in body || 'isrcs' in body || 'checkout' in body) { // chart codes (020): checked here as well as on the release site
+        const cur = await env.DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first(), set = [], val = [];
+        if ('upc' in body) { const u = checkUpc(body.upc); if (!u.ok) return fail(400, 'UPC: ' + u.error); set.push('upc = ?'); val.push(u.value); }
+        if ('isrcs' in body) { const c = checkIsrcs(body.isrcs, songsOf(cur)); if (!c.ok) return fail(400, 'ISRC: ' + c.error); set.push('isrcs = ?'); val.push(JSON.stringify(c.value)); }
+        if ('checkout' in body) { set.push('checkout = ?'); val.push(body.checkout ? 1 : 0); }
+        try { await env.DB.prepare('UPDATE releases SET ' + set.join(', ') + ' WHERE id = ?').bind(...val, id).run(); } catch (e) { return fail(500, 'The details were saved, but not the chart codes: apply migration 020 first'); } }
+      return json({ ok: true, id });
+    }
+    if (p === '/v1/admin/front' && m === 'GET') { const fr = await env.DB.prepare("SELECT value FROM settings WHERE key = 'front'").first(); return json({ front: fr ? JSON.parse(fr.value) : {} }); }
+    if (p === '/v1/admin/front/image' && (m === 'PUT' || m === 'DELETE')) { // the Store banner image (3000 x 600 recommended)
+      if (!env.FILES) return fail(503, 'Storage is not enabled');
+      const fr0 = await env.DB.prepare("SELECT value FROM settings WHERE key = 'front'").first(), f0 = fr0 ? JSON.parse(fr0.value) : {};
+      if (m === 'PUT') { const ct = req.headers.get('content-type') || ''; if (!/^image\/(jpeg|png|webp)$/.test(ct)) return fail(400, 'Use a JPG, PNG or WebP image'); const buf = await req.arrayBuffer(); if (buf.byteLength > 6e6) return fail(413, 'Keep the banner under 6 MB');
+        await env.FILES.put('store/banner', buf, { httpMetadata: { contentType: ct } }); f0.image = '/v1/store/banner?v=' + Date.now(); }
+      else { await env.FILES.delete('store/banner'); f0.image = ''; }
+      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('front', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(f0)).run(); return json({ ok: true, front: f0 }); }
+    if (p === '/v1/admin/front' && m === 'POST') { const fr0 = await env.DB.prepare("SELECT value FROM settings WHERE key = 'front'").first(), f = { image: fr0 ? JSON.parse(fr0.value).image || '' : '' };
+      for (const k of ['featured', 'kicker', 'title', 'sub', 'pageTitle', 'pageSub', 'button']) f[k] = String(body[k] || '').slice(0, 200);
+      f.shade = Math.max(0, Math.min(100, Math.round(+body.shade >= 0 ? +body.shade : 75))); f.align = body.align === 'center' ? 'center' : 'left'; f.ink = body.ink === 'dark' ? 'dark' : 'light';
+      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('front', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(f)).run(); return json({ ok: true, front: f }); }
+    if (p === '/v1/admin/releases' && m === 'GET') { const rows = (await env.DB.prepare('SELECT * FROM releases ORDER BY created DESC').all()).results, pay = payConfig(env);
+      return json({ pay: { on: pay.on, missing: pay.missing }, releases: rows.map(r => ({ ...r, files: JSON.parse(r.files || '[]'), isrcs: (() => { try { return JSON.parse(r.isrcs || '{}') || {}; } catch (e) { return {}; } })(), checkout: !!r.checkout, chart: chartStatus(r, pay) })) }); }
+    const up = p.match(/^\/v1\/admin\/(upload|file)\/([^/]+)\/(.+)$/);
+    if (up && ((up[1] === 'upload' && m === 'PUT') || (up[1] === 'file' && m === 'DELETE'))) {
+      if (!env.FILES) return fail(503, 'Storage is not enabled');
+      const id = decodeURIComponent(up[2]), name = decodeURIComponent(up[3]).replace(/[\\/]/g, '_').slice(0, 200), rel = await env.DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first(); if (!rel) return fail(404, 'No such release');
+      let files = JSON.parse(rel.files || '[]'), cover = rel.cover; const isCover = /^cover\./i.test(name);
+      if (m === 'PUT') { await env.FILES.put(`releases/${id}/${name}`, await req.arrayBuffer(), { httpMetadata: { contentType: req.headers.get('content-type') || 'application/octet-stream' } }); if (isCover) { if (cover && cover !== name) await env.FILES.delete(`releases/${id}/${cover}`); cover = name; } else if (!files.includes(name)) files = [...files, name].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); }
+      else { await env.FILES.delete(`releases/${id}/${name}`); if (name === cover) cover = null; files = files.filter(f => f !== name); }
+      await env.DB.prepare('UPDATE releases SET files = ?, cover = ?, updated = ? WHERE id = ?').bind(JSON.stringify(files), cover, Date.now(), id).run(); return json({ ok: true, files, cover });
+    }
+    // accounts: albums they own, and their cloud plan (never their files)
+    const uidOk = u => /^[A-Za-z0-9]{6,128}$/.test(String(u || ''));
+    { const am = p.match(/^\/v1\/admin\/account\/([^/]+)$/); if (am && m === 'GET') {
+      const uid = decodeURIComponent(am[1]); if (!uidOk(uid)) return fail(400, 'That account ID looks wrong');
+      const toks = (await env.DB.prepare('SELECT t.id, t.release, t.no, t.origin, t.minted, t.redeemed, r.title, r.artist, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(uid).all()).results;
+      const c = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first();
+      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), note: c.plan_note || '', libraryAt: c.library_at } : null });
+    } }
+    if (p === '/v1/admin/accounts' && m === 'GET') { // every account with a cloud record: plan, space used, last library save (the release site adds names and emails from Firestore)
+      const rows = (await env.DB.prepare('SELECT uid, plan, bytes, limit_bytes, trial_start, plan_until, library_at FROM cloud_users ORDER BY COALESCE(library_at, trial_start) DESC LIMIT 5000').all()).results;
+      return json({ accounts: rows.map(c => ({ uid: c.uid, plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), libraryAt: c.library_at || null, since: c.trial_start || null })) });
+    }
+    if (p === '/v1/admin/grant' && m === 'POST') {
+      if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
+      const r = await mint(env, String(body.uid), String(body.release || ''), 'gift', 'given by ' + user.email); if (r.error) return fail(409, r.error);
+      return json({ ok: true, already: !!r.already, token: r.token.id, no: r.token.no });
+    }
+    if (p === '/v1/admin/revoke' && m === 'POST') {
+      const t = await env.DB.prepare('SELECT * FROM tokens WHERE id = ?').bind(String(body.token || '')).first(); if (!t) return fail(404, 'No such token');
+      // the copy number is retired, not reused, so every other copy keeps its number
+      await env.DB.batch([env.DB.prepare('DELETE FROM tokens WHERE id = ?').bind(t.id), env.DB.prepare("INSERT INTO events (token, kind, from_uid, at, detail) VALUES (?, 'revoke', ?, ?, ?)").bind(t.id, t.owner, Date.now(), 'taken back by ' + user.email)]);
+      // a bought copy taken back: its sale stops counting (src/charts.js classifySale sees the copy is gone)
+      return json({ ok: true });
+    }
+    if (p === '/v1/admin/plan' && m === 'POST') {
+      if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
+      const uid = String(body.uid), plan = String(body.plan || ''), now = Date.now(); await cloudAccount(env, uid);
+      if (plan === 'trial') await env.DB.prepare("UPDATE cloud_users SET plan = 'trial', trial_start = ?, limit_bytes = NULL, plan_until = NULL, plan_note = ? WHERE uid = ?").bind(now, String(body.note || '').slice(0, 120), uid).run();
+      else {
+        if (!/^[a-z0-9-]{2,30}$/.test(plan)) return fail(400, 'Pick a plan');
+        const gb = +body.gb; if (!(gb > 0 && gb <= 100000)) return fail(400, 'Storage must be more than 0 GB');
+        const until = body.until == null || body.until === '' ? null : +body.until; if (until != null && !(until > now)) return fail(400, 'The end date has to be in the future');
+        await env.DB.prepare('UPDATE cloud_users SET plan = ?, limit_bytes = ?, plan_until = ?, plan_note = ? WHERE uid = ?').bind(plan, Math.round(gb * 1024 ** 3), until, String(body.note || '').slice(0, 120), uid).run();
+      }
+      return json({ ok: true });
+    }
+    { const km = p.match(/^\/v1\/admin\/cdkit\/([^/]+)(?:\/([a-zA-Z]{2,12}))?$/); if (km) {
+      const id = decodeURIComponent(km[1]), rel = await env.DB.prepare('SELECT cdkit FROM releases WHERE id = ?').bind(id).first(); if (!rel) return fail(404, 'No such release');
+      if (!env.FILES) return fail(503, 'Storage is not enabled');
+      let kit = {}; try { kit = JSON.parse(rel.cdkit || '{}') || {}; } catch (e) { kit = {}; } kit.keys = kit.keys || [];
+      if (km[2] === 'model' && m === 'PUT') { const buf = await req.arrayBuffer(); if (buf.byteLength > 95e6) return fail(413, 'That model is too big (over 95 MB)'); await env.FILES.put(`releases/${id}/cd/model.glb`, buf, { httpMetadata: { contentType: 'model/gltf-binary' } }); kit.model = { size: buf.byteLength }; } // the 3D CD (.glb)
+      else if (km[2] && m === 'PUT') { const buf = await req.arrayBuffer(); if (buf.byteLength > 12e6) return fail(413, 'That panel is too big'); await env.FILES.put(`releases/${id}/cd/${km[2]}.png`, buf, { httpMetadata: { contentType: 'image/png' } }); if (!kit.keys.includes(km[2])) kit.keys.push(km[2]); }
+      else if (!km[2] && m === 'POST') { for (const k of ['bleed', 'caseType', 'fmt', 'sheets']) if (body[k] != null) kit[k] = body[k]; kit.v = 1; }
+      else if (!km[2] && m === 'DELETE') { for (const k of kit.keys) await env.FILES.delete(`releases/${id}/cd/${k}.png`); await env.FILES.delete(`releases/${id}/cd/model.glb`); kit = null; }
+      else return fail(405, 'Not allowed');
+      if (kit) kit.at = Date.now();
+      await env.DB.prepare('UPDATE releases SET cdkit = ?, updated = ? WHERE id = ?').bind(kit ? JSON.stringify(kit) : null, Date.now(), id).run(); return json({ ok: true, cdkit: kit });
+    } }
+    if (p === '/v1/admin/codes' && m === 'POST') {
+      const rel = await env.DB.prepare('SELECT id FROM releases WHERE id = ?').bind(String(body.release || '')).first(); if (!rel) return fail(404, 'No such release');
+      const n = Math.min(1000, Math.max(1, body.count | 0)), batch = String(body.batch || '').slice(0, 60), out = [], now = Date.now();
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, easy to type from a card
+      for (let i = 0; i < n; i++) { const b = crypto.getRandomValues(new Uint8Array(12)); const c = [...b].map(x => abc[x % abc.length]).join(''); out.push(c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8)); }
+      await env.DB.batch(await Promise.all(out.map(async c => env.DB.prepare('INSERT INTO codes (hash, release, batch, created) VALUES (?, ?, ?, ?)').bind(await sha256(normCode(c)), rel.id, batch, now))));
+      return json({ release: rel.id, batch, codes: out }); // shown once: only hashes are kept
+    }
+  }
+  return fail(404, 'Not found');
+}
+
+export default {
+  async fetch(req, env, ctx) { let r; try { r = await route(req, env, ctx); } catch (e) { r = e instanceof URIError ? fail(400, 'Bad address') : fail(500, env.DEV_AUTH === '1' ? 'Server error: ' + e.message : 'Server error'); }
+    if (r.status !== 101 && !r.webSocket) { try { r.headers.set('strict-transport-security', HSTS); } catch (e) { r = new Response(r.body, r); r.headers.set('strict-transport-security', HSTS); } } return r; },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(msgCleanup(env).catch(() => 0)); ctx.waitUntil(postsCleanup(env).catch(() => 0)); /* song uploads never posted */ ctx.waitUntil(mpuCleanup(env).catch(() => 0)); ctx.waitUntil(relayCleanup(env).catch(() => 0)); ctx.waitUntil(env.DB.prepare('DELETE FROM ws_tickets WHERE expires < ?').bind(Date.now()).run().catch(() => 0)); }, // hourly: also abandoned big uploads and old socket tickets // hourly: files sent in chats are deleted after one week
+};
+export { ChatRoom }; // Durable Object: live events for one chat
+export { DeviceHub }; // Durable Object: one per user, their devices and what is playing (Compass Connect)
+export { CallBox }; // Durable Object: one per user, the live call events for their devices (bh-calls)
+
+/* Get desktop app (web player and share pages): Windows is the installer the updater uses; Mac is the newest mac-v* GitHub pre-release (looked up at most every 10 minutes) */
+const REPO = 'claudemylifeisyours/untitleduntitledkiller', RELEASES = 'https://compass-tokens.compassmusicplayer.workers.dev/download'; /* new home; downloads come from R2, not GitHub */
+/* the newest Mac release: the highest mac-v* version (the API does not list releases in version order), looked up at most every 10 minutes */
+const verNum = t => (String(t).replace(/^mac-v/, '').match(/\d+/g) || []).map(Number);
+const verCmp = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+export async function macRelease() {
+  const cache = caches.default, key = new Request('https://compass-cache.invalid/mac-release-v2');
+  try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch (e) { }
+  let out = null;
+  try { const g = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=50', { headers: { 'user-agent': 'Compass Music Player', accept: 'application/vnd.github+json' } });
+    if (g.ok) { const rel = (await g.json()).filter(x => /^mac-v\d/.test(x.tag_name || '') && !x.draft).sort((a, b) => verCmp(b.tag_name, a.tag_name))[0];
+      if (rel) { out = { tag: rel.tag_name, version: rel.tag_name.replace(/^mac-v/, ''), assets: (rel.assets || []).map(a => ({ name: a.name, url: a.browser_download_url })) };
+        await cache.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } } } catch (e) { }
+  return out;
+}
+async function downloadApp(k, env) {
+  if (k === 'windows') { if (env && env.FILES && await env.FILES.head('dl/Compass-Setup.exe')) return new Response(null, { status: 302, headers: { location: '/dl/Compass-Setup.exe' } }); /* Compass's own copy first */
+    return Response.redirect('https://raw.githubusercontent.com/' + REPO + '/main/installer/Compass-Setup.exe', 302); }
+  if (k !== 'mac-arm' && k !== 'mac-intel') return Response.redirect(RELEASES, 302);
+  const rel = await macRelease(), re = k === 'mac-arm' ? /Apple-Silicon\.dmg$/i : /Intel\.dmg$/i;
+  if (!rel) return Response.redirect(RELEASES, 302);
+  const a = (rel.assets || []).find(x => re.test(x.name) && /^https:\/\/github\.com\//.test(x.url));
+  return Response.redirect(a ? a.url : 'https://github.com/' + REPO + '/releases/download/' + rel.tag + '/Compass-Music-Player-' + rel.version + '-Mac-' + (k === 'mac-arm' ? 'Apple-Silicon' : 'Intel') + '.dmg', 302); /* named the way the Mac build names them */
+}

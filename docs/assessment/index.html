@@ -1,0 +1,137 @@
+<title>Compass Assessment</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: an owner's review board
+   IDEA a Compass screen: gunmetal cards, one card per thing to decide, status chips like song statuses
+   PICTURE the margin bars: what each plan earns vs what full storage costs
+   COLOUR Movie theme: #06080c ground, #0f131a panels, #eef3fa ink, #78bcff accent; red loss, green profit, amber partial
+   TYPE Arial
+   LAYOUT laptop: finding + margin chart first, then card grid in three columns; phone: one column */
+:root{color-scheme:dark;--bg:#06080c;--panel:#0f131a;--panel2:#161b24;--line:rgba(196,218,255,.14);--ink:#eef3fa;--ink2:rgba(238,243,250,.86);--ink3:rgba(232,240,250,.68);--acc:#78bcff;--bad:#ff6b62;--wip:#f2b33d;--ok:#3ccf7a}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#d6dbe2;--panel:#eef0f3;--panel2:#e3e7ec;--line:#b8c0cb;--ink:#10151f;--ink2:#262d39;--ink3:#3f4855;--acc:#1f5fbf;--bad:#c62820;--wip:#9a6500;--ok:#0a7d46}}
+:root[data-theme=light]{color-scheme:light;--bg:#d6dbe2;--panel:#eef0f3;--panel2:#e3e7ec;--line:#b8c0cb;--ink:#10151f;--ink2:#262d39;--ink3:#3f4855;--acc:#1f5fbf;--bad:#c62820;--wip:#9a6500;--ok:#0a7d46}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(1200px 500px at 50% -200px,rgba(120,150,200,.16),transparent 70%) no-repeat;color:var(--ink);font:16px/1.55 Arial,Helvetica,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font:800 clamp(30px,4vw,44px)/1.05 Arial,Helvetica,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+h2{font:800 22px/1.2 Arial,Helvetica,sans-serif;margin:30px 0 12px}
+.lead{color:var(--ink2);max-width:70ch;margin:0 0 18px;font-size:17px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start}
+@media(max-width:900px){.top{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h3{margin:0 0 4px;font-size:18px}.panel .sub{color:var(--ink3);font-size:14px;margin:0 0 12px}
+.mrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.2em;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.mrow:first-of-type{border-top:0}
+.mrow b{font-size:15px}.mrow small{display:block;color:var(--ink3);font-size:12.5px;font-weight:400}
+.track{position:relative;height:22px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:6px;overflow:hidden}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.track .price{background:color-mix(in srgb,var(--acc) 55%,transparent)}.track .cost{background:transparent;border-right:3px solid var(--bad)}
+.mval{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.mval.neg{color:var(--bad)}.mval.pos{color:var(--ok)}
+.key{display:flex;flex-wrap:wrap;gap:14px;color:var(--ink3);font-size:13.5px;margin-top:10px}.key i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.fig b{display:block;font:800 30px/1.1 Arial,Helvetica,sans-serif}.fig span{color:var(--ink2);font-size:14.5px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.card h4{margin:0;font-size:17px;line-height:1.3}
+.card p{margin:0;color:var(--ink2);font-size:15px}
+.card ul{margin:0;padding-left:18px;color:var(--ink2);font-size:15px}.card li{margin:2px 0}
+.chip{align-self:flex-start;font-weight:800;font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid currentColor}
+.chip.ok{color:var(--ok)}.chip.part{color:var(--wip)}.chip.no{color:var(--bad)}.chip.ask{color:var(--acc)}
+.card .ask{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);font-weight:700;font-size:15px}
+.note{color:var(--ink3);font-size:13.5px;margin-top:10px}
+</style>
+<div class="band">
+  <h1>Compass: where it stands</h1>
+  <p class="lead">Your pricing and launch plan, checked against what is built today: the desktop app, the phone app and the cloud server. The biggest issue is money: at full storage, every plan from Artist up costs more than it charges.</p>
+
+  <div class="top">
+    <div class="panel">
+      <h3>Plans at full storage: price vs Cloudflare R2 cost</h3>
+      <p class="sub">R2 list price $0.015 per GB per month, no download fees. Bar is the monthly price; red line is what the storage costs if the customer fills it.</p>
+      <div id="margin"></div>
+      <div class="key"><span><i style="background:color-mix(in srgb,var(--acc) 55%,transparent)"></i>monthly price</span><span><i style="background:var(--bad)"></i>storage cost when full</span></div>
+      <p class="note">Most people won't fill their plan, but the plan has to survive the ones who do. Card fees (about 2.9% + 30¢) and app-store cuts (15–30%) come off the price as well.</p>
+    </div>
+    <div>
+      <div class="figs">
+        <div class="fig"><b style="color:var(--bad)">24</b><span>open bugs in the tracker</span></div>
+        <div class="fig"><b style="color:var(--ok)">43</b><span>bugs fixed so far</span></div>
+        <div class="fig"><b>24</b><span>owner requests still to do</span></div>
+        <div class="fig"><b>10</b><span>mobile decisions waiting</span></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h3>What's built vs the plan</h3>
+        <p class="sub">Each row of your feature matrix, as it stands in the code.</p>
+        <div id="matrix"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Your latest direction (supersedes the PDF where they differ)</h2>
+  <div class="cards">
+    <div class="card"><span class="chip ask">New model</span><h4>Free = the whole app, minus the cloud</h4><ul><li>First download: no trial, local files only, everything else unlocked. "Everything [untitled]'s paid plan does except cloud."</li><li>Cloud trial: 5 GB for one week with server hosting and all features, starting when they turn the cloud on, so they move their library in and stay.</li><li>After the week (or when payments stop): files stay in the app, but sending songs between their own phone and computer stops being easy.</li><li>Uploads: everyone uploads as much as they can; they pay when they run out.</li></ul><p>The server already does a 5 GB / 7-day trial, so this is close to built. It replaces the PDF's 14-day Artist trial.</p></div>
+    <div class="card"><span class="chip ask">New model</span><h4>Sharing songs</h4><ul><li>Free users can share songs. The shared file is uploaded, the link expires after 7 days, and the file is deleted for good unless they subscribe.</li><li>Ongoing track sharing is part of the paid plan.</li></ul><p>Needs: share links with expiry on the server, a cleanup job that deletes expired files, and the share window (the Untitled-style one already on your list).</p></div>
+    <div class="card"><span class="chip ask">New model</span><h4>Store ads by genre</h4><ul><li>Artists pay for ad space in the Store; ads show first to listeners of that genre. Paying more shows them to everyone first.</li><li>Every release must have a genre before it goes out.</li></ul><p>Needs: a genre field on releases (required at Finalize), listener genre profiles from what they play, ad slots in the Store, and ad buying on the release site.</p></div>
+    <div class="card"><span class="chip no">Still unresolved</span><h4>The plan prices</h4><p>Your new direction doesn't change the storage math above: from Artist up, full use costs more than the price. "Upload as much as possible" makes this more pressing, not less.</p><p class="ask">Decide before payments are built: prices, caps, or fair use.</p></div>
+    <div class="card"><span class="chip ask">Quality bar</span><h4>"No alpha, no beta, nearly perfect"</h4><p>So the public launch is 1.0, and every placeholder in docs/placeholders.md must be done first. Testing happens on a separate Testing channel you can pick in the update screen, not in public builds.</p><p class="ask">Mobile first: the phone app is the most important release, even with the fewest features.</p></div>
+  </div>
+
+  <h2>Your UI list: what's done and what's left</h2>
+  <div class="cards">
+    <div class="card"><span class="chip ok">Done earlier</span><h4>Already in the app</h4><ul><li>Stats and Archive moved; Settings button bottom-left</li><li>Grey text made more visible</li><li>Waveform only on the playing song; paused song shows its number</li><li>Leaving the advanced CD player goes to where you clicked</li><li>Back button in the CD editor; viewer back and close don't overlap</li><li>One click plays a song; pointer cursor on songs; clicking anywhere on a highlighted song plays it</li><li>Album covers on the Albums page; split folders; right-click projects in the sidebar</li><li>Interface size and song spacing sliders</li><li>Playing or clicking a song doesn't re-draw the list (fixed again in 2.0.8)</li><li>Digital albums you don't own can't be edited (2.0.12)</li><li>Liquid glass is the Crystal theme</li><li>Buttons go flat outside Movie (3D is now off by default)</li></ul></div>
+    <div class="card"><span class="chip part">To check or finish</span><h4>Still to do</h4><ul><li>Changing a setting re-draws the page, so buttons visibly snap: update settings in place, like play now does</li><li>Clicking the same main menu button twice must not snap anything</li><li>Opening a project highlights no song</li><li>Arrow button top-left shows a black box</li><li>Exit in the CD editor goes back to the CD viewer when you came from it</li><li>Remove the play section from the CD viewer</li><li>Text colour follows a custom theme's brightness (light theme, dark text)</li><li>Clicking the cover on a project page opens the cover window</li></ul></div>
+    <div class="card"><span class="chip ask">Pick one</span><h4>Project buttons: which order?</h4><p>Your list has two versions:</p><ul><li>A: Play · Add tracks · Publish · Save to data folder · Share · More</li><li>B: Play · Add tracks · CD viewer · Publish · Save to data folder · Share · More</li></ul><p>Today the round CD viewer button sits before Play, then the A order follows.</p><p class="ask">A (CD viewer stays separate) or B?</p></div>
+    <div class="card"><span class="chip ask">To build</span><h4>Testing channel in the update screen</h4><p>A <code>testing</code> branch with its own installer, and a "Testing / Stable" choice in Settings › Updates. Everything above goes to Testing first; Stable only gets what passes.</p></div>
+  </div>
+
+  <h2>Money and plans</h2>
+  <div class="cards">
+    <div class="card"><span class="chip no">Loses money at full use</span><h4>Artist, Producer, Collective, Label and the +500 GB add-on</h4><p>500 GB costs about $7.50 a month to store; Artist charges $4.99 and the add-on $2.99. Label's 10 TB costs about $154 against $49.99.</p><ul><li>Options: fair-use caps that start lower and grow with time paid, price closer to cost (about $0.012–0.02 per GB), or keep the big tiers but count only uploads the customer actually uses.</li></ul><p class="ask">Decide: raise prices, lower the storage, or cap fair use?</p></div>
+    <div class="card"><span class="chip part">Partly built</span><h4>Trial</h4><p>The server gives 5 GB for 7 days, then stops uploads. The plan says a 14-day trial of Artist (500 GB), then 5 GB free with files still playable.</p><p class="ask">Change the server to the 14-day Artist trial now?</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>Payments and subscriptions</h4><p>No checkout exists. The store's Buy button says "Checkout opens when payments are connected". Plans are set by hand on the release site.</p><p class="ask">Payment provider: Stripe (web), plus App Store / Google Play for phones?</p></div>
+    <div class="card"><span class="chip no">Conflicts with app-store rules</span><h4>"Listener: subscribe via mobile and web only"</h4><p>On iPhone, a subscription sold inside the app must use Apple's in-app purchase (except a US link-out to web). Selling only through the phone app means Apple's cut on every Listener.</p><p class="ask">Sell Listener on the web, and have the apps only sign in?</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>Seats (Collective 6, Label 25) and per-user caps</h4><p>Accounts are single-user today. Seats need team accounts, invites, and storage split per member.</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>Store and marketplace fees</h4><p>The 10% store fee, 15–25% marketplace fee and tier discounts need payments first. The marketplace is a coming-soon page.</p></div>
+  </div>
+
+  <h2>Product promises</h2>
+  <div class="cards">
+    <div class="card"><span class="chip ok">Built</span><h4>Album ownership</h4><p>Store albums are numbered, signed copies that stay in your library, with verified seals. Ownership is server-signed (Ed25519), which covers "own it forever" without tokens.</p></div>
+    <div class="card"><span class="chip ok">Built</span><h4>Unlimited local files</h4><p>Local projects, albums and songs have no limit; only the cloud is metered.</p></div>
+    <div class="card"><span class="chip part">Partly built</span><h4>DAW launcher and track-to-session linking</h4><p>FL Studio is deep: projects, versions, templates, backups, zipped loops, linking to songs. Other DAWs are found and opened but their projects aren't listed. Linking from the Launcher's right-click menu is missing.</p><p class="ask">"Any DAW" in marketing: which DAWs next?</p></div>
+    <div class="card"><span class="chip part">Partly built</span><h4>3D CD Creator and print sheets</h4><p>Editor, 3D case, print PNGs and CD kit exist. The QA pass found the editor's design delete didn't work (fixed today). Kit sheets and design-guide export are still on your list.</p></div>
+    <div class="card"><span class="chip part">Partly built</span><h4>Customizable UI presets</h4><p>Movie, Crystal and Classic themes, light and dark. A "Minimalist preset" isn't a separate thing yet; Classic with flat buttons is closest. 3D buttons are now off by default.</p><p class="ask">Is Classic the Minimalist preset, or a new one?</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>Free Wi-Fi self-hosting and remote cellular access</h4><p>Your PC as a music server for your phone, at home for free and anywhere on $4.99+. Nothing exists yet. It needs the desktop app to serve files and a relay or direct connection.</p><p class="ask">How high on the list? It is a headline promise.</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>AI copyright and artist-name screening</h4><p>Needed before store or marketplace submissions (your Finalize flow). It would run through a review queue on the release site, with Label accounts able to skip the queue.</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>45-day exclusive window</h4><p>Store releases have no exclusivity setting yet. It's a small addition to the release site once Finalize exists.</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>Telegram-style social: DMs, groups, servers</h4><p>A big build: encrypted messaging is its own product. Nothing exists beyond comments-style notes.</p><p class="ask">Keep it in the launch matrix, or mark it "coming"?</p></div>
+    <div class="card"><span class="chip part">Phase 2</span><h4>Token ownership and trading</h4><p>The signed numbered copies are the base. Trading needs transfer rules and store review language (avoid NFT wording on app stores).</p></div>
+  </div>
+
+  <h2>Platforms</h2>
+  <div class="cards">
+    <div class="card"><span class="chip ok">Shipping</span><h4>Windows</h4><p>Installer builds on GitHub Actions, about 85 MB, with an updater. Current version 2.0.12.</p></div>
+    <div class="card"><span class="chip no">Not built</span><h4>macOS</h4><p>The plan lists macOS. Electron can build it, but it needs a Mac or a cloud Mac runner plus Apple signing and notarization ($99/yr developer account).</p></div>
+    <div class="card"><span class="chip part">In progress</span><h4>iPhone and Android</h4><p>Today: the phone web page (listen and download) and a new phone layout of the real app, tested in a phone emulator. The full app (Capacitor) is planned in docs/plan-mobile-port.md, with 10 decisions waiting.</p></div>
+    <div class="card"><span class="chip ok">Live</span><h4>Web</h4><p>The phone web app at /app (listening, downloads, cloud library, CD viewer) and the release site. There is no public website to read about and download Compass yet.</p><p class="ask">Start the website next?</p></div>
+  </div>
+
+  <h2>Brand and copy</h2>
+  <div class="cards">
+    <div class="card"><span class="chip no">Risky</span><h4>Naming people and rivals</h4><ul><li>"Even though Sam Altman bought all the hard drives" names a real person.</li><li>"Anti-[untitled]" and "nobody has ever downloaded [untitled] for its looks" target a named competitor.</li><li>The Marketplace page says "whenever Robert stops being lazy".</li></ul><p>Fine in a pitch deck, risky in ads or the app. Comparative claims about Samply and [untitled] prices need checking before they're published.</p><p class="ask">Keep these jokes out of shipped copy?</p></div>
+    <div class="card"><span class="chip ok">Strong</span><h4>The pitch</h4><p>Own your albums, unlimited local files, DAW sessions one click from your playlist, a CD you can design and print. These are real and built (except self-hosting). Lead with them.</p></div>
+  </div>
+</div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const R2 = 0.015, plans = [['Listener', 2.99, 100], ['Artist', 4.99, 500], ['Producer', 6.99, 1024], ['Collective', 12.99, 3072], ['Label', 49.99, 10240], ['+500 GB add-on', 2.99, 500]];
+const max = Math.max(...plans.map(p => Math.max(p[1], p[2] * R2)));
+$('#margin').innerHTML = plans.map(([n, price, gb]) => { const cost = gb * R2, m = price - cost, w = v => (v / max * 100).toFixed(1) + '%';
+  return '<div class="mrow"><b>' + n + '<small>$' + price.toFixed(2) + ' · ' + (gb >= 1024 ? gb / 1024 + ' TB' : gb + ' GB') + '</small></b><div class="track" title="costs $' + cost.toFixed(2) + ' a month when full"><i class="price" style="width:' + w(price) + '"></i><i class="cost" style="width:' + w(cost) + '"></i></div><span class="mval ' + (m < 0 ? 'neg' : 'pos') + '">' + (m < 0 ? '−$' : '+$') + Math.abs(m).toFixed(2) + '</span></div>'; }).join('');
+const M = [['Cloud storage and plans', 'part', 'trial only, no billing'], ['Album ownership', 'ok', 'numbered, signed copies'], ['Self-hosted server', 'no', 'not started'], ['DAW launcher', 'part', 'FL Studio deep, others open only'], ['Audio social', 'no', 'not started'], ['Marketplace', 'no', 'coming-soon page'], ['Store and label controls', 'part', 'store yes; label tools no'], ['3D CD Creator', 'ok', 'built; kit export to finish']];
+const lab = { ok: 'Built', part: 'Partly', no: 'Missing' };
+$('#matrix').innerHTML = M.map(([n, s, d]) => '<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto"><b>' + n + '<small>' + d + '</small></b><span class="chip ' + s + '">' + lab[s] + '</span></div>').join('');
+}
+</script>

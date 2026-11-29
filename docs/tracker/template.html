@@ -1,0 +1,152 @@
+<title>Compass Bug Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style id="css">
+/* VOICE work: the owner's bug board, in Compass's own default (Movie) theme
+   IDEA a Compass screen: gunmetal panels, chrome buttons, one row per feature like the Library
+   PICTURE per-feature bars, open (red) vs being fixed (amber) vs fixed (green)
+   COLOUR Movie theme: #06080c ground, #0f131a panels, #eef3fa ink, #78bcff accent, silver primary button; light = Movie silver
+   TYPE Arial, like the app
+   LAYOUT laptop: title + Report button, figures row, chart left, bug list right; phone: stacked */
+:root{color-scheme:dark;--bg:#06080c;--panel:#0f131a;--panel2:#161b24;--panel3:#212834;--line:rgba(196,218,255,.14);--ink:#eef3fa;--ink2:rgba(238,243,250,.86);--ink3:rgba(232,240,250,.70);--acc:#78bcff;--bad:#ff6b62;--wip:#f2b33d;--ok:#3ccf7a;--track:#1b212b;
+  --b-bg:linear-gradient(180deg,#414955 0%,#2a3039 50%,#1f242b 51%,#262c34 100%);--b-ink:#eef2f7;--b-edge:#07090c;--b-hi:rgba(255,255,255,.24);
+  --s-bg:linear-gradient(180deg,#ffffff 0%,#e4e8ed 46%,#c8ced6 54%,#e9edf1 100%);--s-ink:#10141a;--s-edge:#7a828d}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#d6dbe2;--panel:#eef0f3;--panel2:#e3e7ec;--panel3:#d3d9e0;--line:#b8c0cb;--ink:#10151f;--ink2:#262d39;--ink3:#3f4855;--acc:#1f5fbf;--bad:#c62820;--wip:#9a6500;--ok:#0a7d46;--track:#cfd5dd;--b-bg:linear-gradient(180deg,#ffffff,#cfd5dc);--b-ink:#10151f;--b-edge:#9aa3ae;--b-hi:#fff}}
+:root[data-theme=light]{color-scheme:light;--bg:#d6dbe2;--panel:#eef0f3;--panel2:#e3e7ec;--panel3:#d3d9e0;--line:#b8c0cb;--ink:#10151f;--ink2:#262d39;--ink3:#3f4855;--acc:#1f5fbf;--bad:#c62820;--wip:#9a6500;--ok:#0a7d46;--track:#cfd5dd;--b-bg:linear-gradient(180deg,#ffffff,#cfd5dc);--b-ink:#10151f;--b-edge:#9aa3ae;--b-hi:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(1200px 500px at 50% -200px,rgba(120,150,200,.18),transparent 70%) no-repeat;color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:16px}
+h1{font:800 clamp(30px,4vw,44px)/1.05 Arial,Helvetica,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0;max-width:62ch;font-size:16px}
+.btn{font:700 15px Arial,Helvetica,sans-serif;height:42px;padding:0 18px;border-radius:21px;border:1px solid var(--b-edge);background:var(--b-bg);color:var(--b-ink);box-shadow:inset 0 1px 0 var(--b-hi),0 3px 8px -3px rgba(0,0,0,.7);cursor:pointer}
+.btn:active{transform:translateY(1px)}
+.btn.main{background:var(--s-bg);color:var(--s-ink);border-color:var(--s-edge)}
+.btn.on{outline:2px solid var(--acc);outline-offset:1px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-bottom:18px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig b{display:block;font:800 32px/1.1 Arial,Helvetica,sans-serif}
+.fig span{color:var(--ink2);font-size:15px}
+.fig.open b{color:var(--bad)}.fig.fixed b{color:var(--ok)}.fig.wip b{color:var(--wip)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.bar select,.bar input,.form select,.form input,.form textarea{font:16px Arial,Helvetica,sans-serif;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px}
+.bar input{flex:1 1 200px}
+.status{color:var(--ink3);font-size:14px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 10px 6px;margin:0 0 14px}
+.sec h2{font:800 17px/1.3 Arial,Helvetica,sans-serif;margin:4px 8px 8px;display:flex;justify-content:space-between;gap:8px}
+.sec h2 small{color:var(--ink2);font:700 14px Arial,Helvetica,sans-serif}
+.strip{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 8px;border-radius:10px;cursor:pointer;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left}
+.strip:hover,.strip.on{background:var(--panel3)}
+.strip .n{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{display:flex;height:14px;border-radius:7px;background:var(--track);overflow:hidden}
+.meter i{display:block;height:100%}.meter .o{background:var(--bad)}.meter .w{background:var(--wip)}.meter .f{background:var(--ok)}
+.strip .c{font-size:14px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums;min-width:6.5em;text-align:right}
+.strip .c b{color:var(--bad)}
+@media(max-width:600px){.strip{grid-template-columns:minmax(0,1fr) auto}.strip .meter{grid-column:1/-1;order:3}}
+.list{position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;max-height:calc(100vh - 24px);overflow:auto}
+.list h3{font:800 20px/1.2 Arial,Helvetica,sans-serif;margin:0 0 4px}
+.list .hint{color:var(--ink2);font-size:15px;margin:0 0 10px}
+.bug{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:5px}
+.dot.open{background:var(--bad)}.dot.wip{background:var(--wip)}.dot.fixed{background:var(--ok)}
+.bug .t{font-weight:700;font-size:16px}
+.bug .m{grid-column:2;color:var(--ink2);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.sev{font-weight:800}.sev.high{color:var(--bad)}.sev.medium{color:var(--wip)}
+.bug .note{grid-column:2;font-size:15px;color:var(--ink2)}
+.empty{color:var(--ink2);padding:24px 0;text-align:center}
+.form{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.form label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px}
+.form textarea{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
+.form .wide{grid-column:1/-1}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{font:700 15px Arial,Helvetica,sans-serif;height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--b-edge);background:var(--b-bg);color:var(--b-ink);cursor:pointer}
+.seg button.on{background:var(--s-bg);color:var(--s-ink);border-color:var(--s-edge)}
+.form .row{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.form .msg{font-size:15px;color:var(--ink2)}.form .msg.bad{color:var(--bad)}.form .msg.ok{color:var(--ok)}
+</style>
+<div id="app" class="band">
+  <div class="top">
+    <div><h1>Compass bug tracker</h1>
+    <p class="sub">Every feature of Compass Music Player, desktop and phone. Red is open, amber is being fixed, green is fixed. Pick a feature to see its bugs.</p></div>
+    <button class="btn main" id="rep" type="button">Report a bug</button>
+  </div>
+  <form class="form" id="form" hidden>
+    <label>Which part of Compass<select id="rFeat" required></select></label>
+    <label>What's wrong<input id="rTitle" required maxlength="140" placeholder="e.g. Folder shows 0 songs" autocomplete="off"></label>
+    <label class="wide">Details (optional)<textarea id="rNote" maxlength="1000" placeholder="What you did, what happened, what should happen"></textarea></label>
+    <div class="row"><span style="font-weight:700">How bad</span><div class="seg" id="rSev"><button type="button" data-v="high">Breaks something</button><button type="button" data-v="medium" class="on">Annoying</button><button type="button" data-v="low">Small</button></div></div>
+    <div class="row"><button class="btn main" type="submit" id="rSend">Send report</button><button class="btn" type="button" id="rCancel">Cancel</button><span class="msg" id="rMsg"></span></div>
+  </form>
+  <div class="figs">
+    <div class="fig open"><b id="fOpen">–</b><span>open bugs</span></div>
+    <div class="fig wip"><b id="fWip">–</b><span>being fixed</span></div>
+    <div class="fig fixed"><b id="fFixed">–</b><span>fixed</span></div>
+    <div class="fig"><b id="fFeat">–</b><span>features tracked</span></div>
+  </div>
+  <div class="bar">
+    <button class="btn on" id="vAll" type="button">All features</button>
+    <button class="btn" id="vBuggy" type="button">With open bugs</button>
+    <select id="sec" aria-label="Section"><option value="">Every section</option></select>
+    <input id="q" type="search" placeholder="Search bugs and features" aria-label="Search">
+  </div>
+  <p class="status" id="status"></p>
+  <div class="grid">
+    <div id="chart"></div>
+    <aside class="list" aria-live="polite">
+      <h3 id="lTitle">All bugs</h3>
+      <p class="hint" id="lHint">Open bugs first. Pick a feature on the left to narrow the list.</p>
+      <div id="bugs"></div>
+    </aside>
+  </div>
+</div>
+<script id="data" type="application/json">__DATA__</script>
+<script id="main">
+{
+const $ = s => document.querySelector(s);
+const PRISTINE = $('#app').innerHTML; // the page's own markup, kept to rebuild the document when a report is saved
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const SEV = { high: 0, medium: 1, low: 2 }, ST = { open: 0, wip: 1, fixed: 2 };
+const D = JSON.parse($('#data').textContent); let F = D.features, B = D.bugs, pick = null, onlyBuggy = false, sev = 'medium';
+const counts = fid => { const L = B.filter(b => b.feature === fid); return { o: L.filter(b => b.status === 'open').length, w: L.filter(b => b.status === 'wip').length, f: L.filter(b => b.status === 'fixed').length, n: L.length }; };
+function render() {
+  const q = $('#q').value.trim().toLowerCase(), sec = $('#sec').value, secs = [...new Set(F.map(f => f.section))];
+  $('#fOpen').textContent = B.filter(b => b.status === 'open').length; $('#fWip').textContent = B.filter(b => b.status === 'wip').length; $('#fFixed').textContent = B.filter(b => b.status === 'fixed').length; $('#fFeat').textContent = F.length;
+  const sel = $('#sec'); if (sel.options.length !== secs.length + 1) { sel.innerHTML = '<option value="">Every section</option>' + secs.map(s => '<option>' + esc(s) + '</option>').join(''); sel.value = sec; }
+  const maxN = Math.max(1, ...F.map(f => counts(f.id).n)), wd = v => (v / maxN * 100).toFixed(1) + '%';
+  const match = f => !q || (f.name + ' ' + f.section).toLowerCase().includes(q) || B.some(b => b.feature === f.id && (b.title + ' ' + (b.note || '')).toLowerCase().includes(q));
+  $('#chart').innerHTML = secs.filter(s => !sec || s === sec).map(s => {
+    const fs = F.filter(f => f.section === s && match(f) && (!onlyBuggy || counts(f.id).o + counts(f.id).w > 0)).sort((a, b) => (a.order || 0) - (b.order || 0)); if (!fs.length) return '';
+    const so = fs.reduce((t, f) => t + counts(f.id).o, 0);
+    return '<div class="sec"><h2>' + esc(s) + '<small>' + (so ? so + ' open' : 'no open bugs') + '</small></h2>' + fs.map(f => { const c = counts(f.id);
+      return '<button type="button" class="strip' + (pick === f.id ? ' on' : '') + '" data-f="' + esc(f.id) + '"><span class="n" title="' + esc(f.name) + '">' + esc(f.name) + '</span><span class="meter" aria-hidden="true"><i class="o" style="width:' + wd(c.o) + '"></i><i class="w" style="width:' + wd(c.w) + '"></i><i class="f" style="width:' + wd(c.f) + '"></i></span><span class="c">' + (c.n ? (c.o ? '<b>' + c.o + ' open</b> · ' : '') + c.f + ' fixed' : 'no bugs') + '</span></button>'; }).join('') + '</div>';
+  }).join('') || '<p class="empty">Nothing matches.</p>';
+  const pf = F.find(f => f.id === pick);
+  $('#lTitle').textContent = pf ? pf.name : 'All bugs'; $('#lHint').textContent = pf ? pf.section + (pf.about ? ' · ' + pf.about : '') : 'Open bugs first. Pick a feature on the left to narrow the list.';
+  const L = B.filter(b => (!pick || b.feature === pick) && (pick || !q || (b.title + ' ' + (b.note || '')).toLowerCase().includes(q))).sort((a, b) => (ST[a.status] - ST[b.status]) || (SEV[a.severity] - SEV[b.severity]));
+  $('#bugs').innerHTML = L.length ? L.map(b => { const f = F.find(x => x.id === b.feature);
+    return '<div class="bug"><span class="dot ' + esc(b.status) + '"></span><span class="t">' + esc(b.title) + '</span><span class="m"><span class="sev ' + esc(b.severity) + '">' + esc({ high: 'breaks something', medium: 'annoying', low: 'small' }[b.severity] || b.severity) + '</span>' + (pick ? '' : '<span>' + esc(f ? f.name : b.feature) + '</span>') + '<span>' + (b.status === 'fixed' ? 'fixed' + (b.fixedIn ? ' in ' + esc(b.fixedIn) : '') : b.status === 'wip' ? 'being fixed' : 'open') + '</span>' + (b.found ? '<span>found ' + esc(b.found) + '</span>' : '') + (b.by === 'report' ? '<span>reported here</span>' : '') + '</span>' + (b.note ? '<span class="note">' + esc(b.note) + '</span>' : '') + '</div>'; }).join('') : '<p class="empty">' + (pick ? 'No bugs found in this feature yet.' : 'No bugs yet.') + '</p>';
+  $('#status').textContent = 'Last updated ' + D.updated + '.';
+}
+// filters
+$('#chart').addEventListener('click', e => { const s = e.target.closest('[data-f]'); if (!s) return; pick = pick === s.dataset.f ? null : s.dataset.f; render(); });
+$('#vAll').onclick = () => { onlyBuggy = false; $('#vAll').classList.add('on'); $('#vBuggy').classList.remove('on'); render(); };
+$('#vBuggy').onclick = () => { onlyBuggy = true; $('#vBuggy').classList.add('on'); $('#vAll').classList.remove('on'); render(); };
+$('#sec').onchange = render; $('#q').oninput = render;
+// report a bug: saved into this page (the page is the record); Claude pulls reports into the repo before each update
+const secs = [...new Set(F.map(f => f.section))];
+$('#rFeat').innerHTML = '<option value="">Choose…</option>' + secs.map(s => '<optgroup label="' + esc(s) + '">' + F.filter(f => f.section === s).map(f => '<option value="' + esc(f.id) + '">' + esc(f.name) + '</option>').join('') + '</optgroup>').join('');
+$('#rep').onclick = () => { const f = $('#form'); f.hidden = !f.hidden; if (!f.hidden) { if (pick) $('#rFeat').value = pick; $('#rTitle').focus(); } };
+$('#rCancel').onclick = () => { $('#form').hidden = true; $('#rMsg').textContent = ''; };
+$('#rSev').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; sev = b.dataset.v; [...$('#rSev').children].forEach(x => x.classList.toggle('on', x === b)); });
+const skeleton = body => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + body + '</body></html>';
+const page = data => '<title>Compass Bug Tracker</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style id="css">' + $('#css').textContent + '</style>\n<div id="app" class="band">' + PRISTINE + '</div>\n<script id="data" type="application/json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '<\/script>\n<script id="main">' + $('#main').textContent + '<\/script>\n';
+$('#form').addEventListener('submit', async e => { e.preventDefault(); const m = $('#rMsg'), feat = $('#rFeat').value, title = $('#rTitle').value.trim(), note = $('#rNote').value.trim();
+  if (!feat || !title) { m.textContent = 'Pick the part of Compass and say what’s wrong.'; m.className = 'msg bad'; return; }
+  const art = window.claude ? await window.claude.use('artifact') : null; if (!art) { m.textContent = 'Only the tracker’s owner can save reports here.'; m.className = 'msg bad'; return; }
+  const d = new Date(), bug = { id: 'r' + d.getTime().toString(36), feature: feat, title, severity: sev, status: 'open', fixedIn: '', note, found: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), by: 'report' };
+  const next = { ...D, bugs: [...B, bug] }; $('#rSend').disabled = true; m.textContent = 'Saving…'; m.className = 'msg';
+  try { await art.publish(skeleton(page(next))); } catch (x) { $('#rSend').disabled = false; m.textContent = x && x.code === 'conflict' ? 'The tracker just changed; it reloads with the latest. Send again.' : 'Couldn’t save the report.'; m.className = 'msg bad'; } });
+render();
+}
+</script>

@@ -1,0 +1,32 @@
+# Working on Compass Music Player
+
+## Releasing: batch of 30 (batch mode is OFF: the owner turned it off; ship each change when it's done and push without asking)
+- Collect the owner's bug fixes and feature requests in a running batch. Build and test each one in the real Electron app as it comes in, and commit it locally. Do **not** push after each one.
+- When the batch reaches **30 items**, push them together and run the Windows build (Actions › Build Windows installer). One version and one changelog entry cover the batch.
+- Push early only when the owner says "push", or for a fix that can't wait (crash, data loss, broken updater). Say why.
+- End each reply with the count, e.g. "Batch: 4/30", and keep the list of items in `docs/batch.md`.
+- The owner can turn batch mode off ("batch mode off"): then each change ships when it's done.
+
+## Naming
+- The app is **Compass Music Player** (Compass is the company). When text means the app ("Compass Music Player is up to date"), use the full name, never plain "Compass". Company things keep Compass: Compass account, server, profile, tokens, logo.
+- Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
+
+## Pages vs screens
+- A page is anything opened from the sidebar (Library, CD Player's All discs, Launcher, Store, Marketplace, Settings). Pages never get a back-to-Library button; the sidebar is the way out.
+- A screen inside a page (one disc in the CD Player, an album or artist in the Store, a Launcher sub-screen, the CD Creator) keeps its back or exit button.
+
+## Building
+- The Windows installer is built on GitHub Actions (`.github/workflows/build-windows.yml`); Wine doesn't work in the cloud container. Never ship an installer under 20 MB.
+- `desktop/online.json` (sign-in config) is never committed; the build gets it from the `ONLINE_JSON` secret.
+
+## Admin panel
+- Every online feature gets controls in the admin panel (`/admin` on the worker) when it's built: see, search and take down or fix what the feature stores. Message content stays end-to-end encrypted and is never shown. Admin routes check the admin account and have worker tests. (Owner: "whatever online features must be added to the panel.")
+
+## Placeholders
+- When the owner says "mark as placeholder", add it to `docs/placeholders.md` and put a `PLACEHOLDER before 1.0` comment at that spot in the code. Everything on that list must be fixed before 1.0.
+
+## Look of everything we make
+- Every page, panel, tool or site made for this project (bug tracker, admin panel, release site, website) uses Compass's default theme (Movie): dark gunmetal panels (#06080c ground, #0f131a panels), #eef3fa text, #78bcff accent, chrome 3D buttons with a silver main button, Arial. Light mode uses Movie's silver version. Keep text large and high contrast.
+
+## Bug tracker
+- https://claude.ai/artifact/VL6gMpzvNqRXFckRY3D1fF (source: docs/tracker/bugs.json + docs/tracker/template.html, built by docs/tracker/build.py into docs/bug-tracker.html). Before updating it, read the live page and copy any reported bugs (by: "report") into bugs.json; then rebuild and republish the same file.

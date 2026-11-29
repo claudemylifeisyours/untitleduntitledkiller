@@ -1,0 +1,52 @@
+# Compass token server (Cloudflare Worker). The account comes from CLOUDFLARE_ACCOUNT_ID at deploy time.
+name = "compass-tokens"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+FIREBASE_PROJECT = "compass-b7b11"
+ADMIN_EMAILS = "sxteenways@gmail.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "compass-ledger"
+database_id = "46a5a2da-d6e1-43c1-b721-56f90fd912d5"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "compass-files"
+
+# Secrets (wrangler secret put): TOKEN_KEY = the Ed25519 private key (JWK) that signs tokens.
+
+# Encrypted messages: one Durable Object per chat holds its WebSockets (src/messages.js, class ChatRoom)
+[[durable_objects.bindings]]
+name = "CHATS"
+class_name = "ChatRoom"
+
+[[migrations]]
+tag = "v1-chatroom"
+new_sqlite_classes = ["ChatRoom"]
+
+# Compass Connect: one Durable Object per user holds their devices, the active player and what it plays (src/hub.js, class DeviceHub)
+[[durable_objects.bindings]]
+name = "HUBS"
+class_name = "DeviceHub"
+
+[[migrations]]
+tag = "v2-devicehub"
+new_sqlite_classes = ["DeviceHub"]
+# Calls (bh-calls): one Durable Object per user delivers ring, answer and the encrypted signaling to their devices (src/calls.js, class CallBox)
+[[durable_objects.bindings]]
+name = "CALLBOX"
+class_name = "CallBox"
+
+[[migrations]]
+tag = "v3-callbox"
+new_sqlite_classes = ["CallBox"]
+# Optional secrets for calls: TURN_KEY_ID and TURN_KEY_TOKEN (Cloudflare dashboard › Realtime › TURN › Create) let calls relay
+# through Cloudflare TURN when the two devices can't reach each other directly; without them calls use STUN only.
+# Optional secret (wrangler secret put): MSG_PEPPER keys the PIN-backup checks; without it the TOKEN_KEY is used.
+
+# hourly cleanup: files sent in chats are deleted after one week
+[triggers]
+crons = ["23 * * * *"]

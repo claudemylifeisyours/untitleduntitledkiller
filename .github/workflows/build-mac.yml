@@ -1,0 +1,64 @@
+# Builds Compass Music Player for macOS on a real Mac (Apple Silicon and Intel) and publishes the two .dmg files
+# as a GitHub pre-release named mac-v<version>. Run it from the Actions tab (Run workflow).
+# PLACEHOLDER before 1.0: the app is signed ad hoc, not with an Apple Developer ID, and is not notarized, so macOS
+# asks before opening it the first time (right-click the app › Open). See docs/placeholders.md.
+name: Build Mac app
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac runner (macos-latest is Apple Silicon; macos-15-intel is Intel, for when Apple Silicon runners are short). Either one builds both .dmg files.
+        type: choice
+        options: [macos-latest, macos-15-intel, macos-15, macos-14]
+        default: macos-latest
+permissions:
+  contents: write
+concurrency: build-mac
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+      - name: Sign-in config (kept out of the repo)
+        working-directory: desktop
+        env:
+          ONLINE_JSON: ${{ secrets.ONLINE_JSON }}
+        run: |
+          if [ -n "$ONLINE_JSON" ]; then printf '%s' "$ONLINE_JSON" > online.json; else echo "No ONLINE_JSON secret: sign-in will be hidden in this build"; fi
+          if [ -f online.json ]; then node -e "const c=JSON.parse(require('fs').readFileSync('online.json','utf8'));const bad=[];if(!/^AIza[0-9A-Za-z_-]{35}$/.test(c.firebaseApiKey||''))bad.push('firebaseApiKey');if(!/^[0-9]+-[0-9a-z]+\.apps\.googleusercontent\.com$/.test(c.googleClientId||''))bad.push('googleClientId');if(!/^[a-z0-9-]{4,40}$/.test(c.firebaseProjectId||''))bad.push('firebaseProjectId');if(bad.length){console.error('ONLINE_JSON secret looks wrong: '+bad.join(', '));process.exit(1)}"; fi
+      - name: Build
+        working-directory: desktop
+        run: |
+          VERSION=$(node -e "const s=require('fs').readFileSync('../index.html','utf8');console.log(s.match(/\{ v: '([\d.]+)'/)[1])")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          npm pkg set version="$VERSION"
+          node check-pack.js
+          node make-page.js
+          CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --x64 --publish never -c.mac.identity=null -c.mac.category=public.app-category.music -c.mac.icon=build/icon.png
+          mkdir -p out
+          for pair in "mac-arm64:Apple-Silicon" "mac:Intel"; do
+            dir="${pair%%:*}"; label="${pair##*:}"; app=$(ls -d "dist/$dir/"*.app | head -1)
+            test -d "$app"
+            codesign --force --deep --sign - "$app"   # ad-hoc signature: Apple Silicon Macs refuse to run unsigned code
+            codesign --verify --deep "$app"
+            stage="stage-$dir"; rm -rf "$stage"; mkdir "$stage"; cp -R "$app" "$stage/"; ln -s /Applications "$stage/Applications"
+            dmg="out/Compass-Music-Player-$VERSION-Mac-$label.dmg"
+            hdiutil create -volname "Compass Music Player" -srcfolder "$stage" -ov -format UDZO "$dmg"
+            size=$(stat -f%z "$dmg"); if [ "$size" -lt 20000000 ]; then echo "$dmg is too small ($size bytes)"; exit 1; fi
+          done
+          ls -l out
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="mac-v$VERSION"
+          NOTES="Test build of Compass Music Player $VERSION for macOS. Download Apple-Silicon for M1/M2/M3/M4 Macs, Intel for older Macs.
+
+          The app is not yet signed with an Apple Developer ID, so the first time: open the .dmg, drag Compass to Applications, then right-click Compass in Applications and choose Open, then Open again. If macOS says the app is damaged, run this once in Terminal: xattr -cr /Applications/Compass.app"
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" desktop/out/*.dmg --clobber; else gh release create "$TAG" desktop/out/*.dmg --prerelease --target "$GITHUB_SHA" --title "Compass Music Player $VERSION for Mac (test build)" --notes "$NOTES"; fi

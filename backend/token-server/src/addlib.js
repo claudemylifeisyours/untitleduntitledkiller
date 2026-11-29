@@ -1,0 +1,103 @@
+// Add to library (bh-addlib): when a share link allows it (allow_add, migration 019), a signed-in visitor copies its songs into
+// their own Compass Music Player library.
+//   GET  /v1/shares/:id/add                      what can be added and the visitor's projects (for "Add to a project")
+//   POST /v1/shares/:id/add {mode, colId?, cuts?, n?}
+//        mode 'single'  a new project of type Single with the song and the link's cover (one song)
+//             'project' into the visitor's project colId: its tracklist (first disc), or with cuts: true its undesignated drawer
+//             'songs'   into Songs only (undesignated: no project)
+//             'album'   the whole link as a new project (project and selection links): every song, in order, and the cover
+//        n: the song numbers on the link to add (default: all of them)
+// Files are copied in R2 from the sharer's cloud to the visitor's (original, its MP3 streaming copy s:<key>, the cover, and a DAW
+// project file the sharer uploaded as daw:<song id>-<i>) and counted against the visitor's storage first (take), so a full cloud
+// is refused before anything is copied. The songs' details (title, artist, tempo, key, status, credits, lyrics, Launcher/DAW link
+// names, never paths) come from the sharer's cloud library list. Then edits go into the visitor's edit log (newProject, setCover,
+// importTrack), which their desktop applies on its next sync and the web app shows at once; a library kept by the web itself
+// (no computer yet, by: 'web') gets them applied straight into its list. Each imported song remembers where it came from (from).
+// The same add (share, songs, visitor, target) twice gives the first result back (share_adds); 20 adds an hour per account.
+import { account, limitOf, canUpload, take, giveBack, appendEdits, countList } from './cloud.js';
+import { hit } from './limits.js';
+
+const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const IDV = /^[A-Za-z0-9_-]{1,40}$/, MODES = ['single', 'project', 'songs', 'album'];
+const mb = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : (Math.max(0.1, n / 1e6)).toFixed(1) + ' MB';
+const base = name => String(name || '').split(/[\\/]/).pop().slice(0, 120);
+async function readJson(env, key) { const o = await env.FILES.get(key); if (!o) return null; try { return JSON.parse(await o.text()); } catch (e) { return null; } }
+
+/* the visitor's projects as the web app would show them: the cloud list plus edits not applied yet */
+async function visitorLib(env, uid) {
+  const L = await readJson(env, `users/${uid}/library.json`) || { empty: true }, ed = (L.empty || L.by === 'web') ? null : await readJson(env, `users/${uid}/edits.json`);
+  const cols = (Array.isArray(L.cols) ? L.cols : []).filter(c => c && typeof c.id === 'string').map(c => ({ ...c }));
+  for (const o of (ed && ed.ops) || []) { if (o.op === 'newProject' && o.col && !cols.some(c => c.id === o.col.id)) cols.push({ ...o.col, tracks: [] }); else if (o.op === 'deleteProject') { const i = cols.findIndex(c => c.id === o.colId); if (i >= 0) cols.splice(i, 1); } else if (o.op === 'renameProject') { const c = cols.find(x => x.id === o.colId); if (c) c.name = o.name; } }
+  return { L, cols, web: !!(L.empty || L.by === 'web') };
+}
+const editable = c => c && c.type !== 'folder' && !c.mine && !c.archived && !c.example && !c.cdOnly && !c.verified && !c.digital;
+
+/* a library the web keeps itself (no computer has saved one): apply the edits here, the same way the web app does */
+function applyToLib(L, ops) {
+  L.cols = Array.isArray(L.cols) ? L.cols : []; L.tracks = Array.isArray(L.tracks) ? L.tracks : [];
+  for (const o of ops) { const c = o.colId ? L.cols.find(x => x.id === o.colId) : null;
+    if (o.op === 'newProject' && !L.cols.some(x => x.id === o.col.id)) L.cols.push({ ...o.col, tracks: [], covers: [], cover: null, inCloud: true, vis: 'private' });
+    else if (o.op === 'setCover' && c) { c.covers = c.covers || []; if (!c.covers.some(x => x.id === o.coverId)) c.covers.push({ id: o.coverId, added: Date.now() }); c.cover = o.coverId; }
+    else if (o.op === 'importTrack') { if (!L.tracks.some(x => x.id === o.track.id)) L.tracks.push({ status: 'demo', versions: [], ...o.track }); if (c) { if (o.cuts) { c.cuts = c.cuts || []; if (!c.cuts.includes(o.track.id) && !(c.tracks || []).includes(o.track.id)) c.cuts.push(o.track.id); } else { c.tracks = c.tracks || []; if (!c.tracks.includes(o.track.id)) c.tracks.push(o.track.id); } } } }
+  return L;
+}
+
+export async function addRoute(req, env, s, user, items, { json, fail }) {
+  const m = req.method;
+  if (s.disabled) return fail(410, 'This link is off');
+  if (!s.allow_add) return fail(403, "The owner of this link does not allow adding it to a library");
+  if (s.uid === user.uid) return fail(400, 'This is your link. It is already in your library.');
+  if (!items.length) return fail(400, 'Nothing to add');
+  const V = await visitorLib(env, user.uid);
+  if (m === 'GET') return json({ kind: s.kind, title: s.title, artist: s.artist || '', count: items.length, projects: V.cols.filter(editable).map(c => ({ id: c.id, name: c.name || 'Untitled project', type: c.type || 'album', songs: (c.tracks || []).length, discs: (c.discs || []).length })) });
+  if (m !== 'POST') return fail(405, 'Not allowed');
+  const body = await req.json().catch(() => ({})) || {}, mode = body.mode;
+  if (!MODES.includes(mode)) return fail(400, 'Specify how to add it: as a single, to a project or to Songs');
+  let pick = items.map((x, i) => i); if (Array.isArray(body.n)) { pick = [...new Set(body.n.filter(i => Number.isInteger(i) && i >= 0 && i < items.length))]; if (!pick.length) return fail(400, 'Select songs from this link'); }
+  if (mode === 'single' && pick.length !== 1) return fail(400, 'A single is one song: pick one');
+  if (mode === 'album' && s.kind === 'track') return fail(400, 'This link is one song: add it as a single');
+  let target = null; if (mode === 'project') { if (!IDV.test(body.colId || '')) return fail(400, 'Pick one of your projects'); target = V.cols.find(c => c.id === body.colId); if (!target) return fail(404, "That project isn't in your library"); if (!editable(target)) return fail(400, "Songs can't be added to that project"); }
+  const cuts = mode === 'project' && !!body.cuts;
+  const k = await hex(['add', s.id, pick.map(i => items[i].id + ':' + items[i].key).join(','), user.uid, mode, target ? target.id : '', cuts ? 'cuts' : ''].join('|'));
+  const done = await env.DB.prepare('SELECT result FROM share_adds WHERE k = ?').bind(k).first(); if (done) return json({ ...JSON.parse(done.result), already: true });
+  if (await hit(env, user.uid + ':addlib', 20, 3600e3)) return json({ error: 'You’ve added a lot in the last hour. Try again later.', retryAfter: 600 }, 429);
+  const a = await account(env, user.uid); if (!canUpload(a)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to add songs.' : 'Your cloud plan has ended. Choose a plan to add songs.');
+  /* the sharer's details for each song: their cloud library list */
+  const OL = await readJson(env, `users/${s.uid}/library.json`) || {}, OT = new Map((Array.isArray(OL.tracks) ? OL.tracks : []).filter(t => t && t.id).map(t => [t.id, t]));
+  const OC = (Array.isArray(OL.cols) ? OL.cols : []).find(c => c && c.id === s.ref);
+  const nid = async what => 'a' + (await hex(k + '|' + what)).slice(0, 15);
+  const src = `users/${s.uid}/files/`, dst = `users/${user.uid}/files/`, copies = [], tracks = [];
+  for (const i of pick) { const it = items[i], t = OT.get(it.id) || {}, id = await nid('t' + i);
+    copies.push([it.key, id], ['s:' + it.key, 's:' + id]);
+    const links = Array.isArray(t.links) ? t.links : [], daw = links.map((L, j) => ({ name: base(L.path) || 'project', app: L.daw, role: L.role, file: 'daw:' + id + '-' + j, srcKey: 'daw:' + it.id + '-' + j }));
+    daw.forEach(d => copies.push([d.srcKey, d.file]));
+    tracks.push({ i, it, t, id, daw }); }
+  const coverId = s.cover_key ? await nid('cover') : null; if (coverId && mode !== 'songs' && mode !== 'project') copies.push([s.cover_key, 'art:' + coverId]);
+  /* measure: what's there to copy, and what isn't copied already (asking again after a part-done add) */
+  const heads = await Promise.all(copies.map(([f]) => env.FILES.head(src + f))), there = await Promise.all(copies.map(([, t]) => env.FILES.head(dst + t)));
+  if (!heads[0] && tracks.length) return fail(404, 'This song is no longer in the cloud');
+  const todo = copies.map((c, j) => ({ c, h: heads[j] })).filter((x, j) => x.h && !there[j]), need = todo.reduce((n, x) => n + x.h.size, 0);
+  const lim = limitOf(a); if (!(await take(env, user.uid, need, lim))) return fail(413, `Not enough room in your cloud: this needs ${mb(need)} and you have ${mb(Math.max(0, lim - a.bytes))} free.`);
+  let moved = 0; try { for (const x of todo) { const o = await env.FILES.get(src + x.c[0]); if (!o) continue; await env.FILES.put(dst + x.c[1], o.body, { httpMetadata: o.httpMetadata }); moved += x.h.size; } }
+  catch (e) { await giveBack(env, user.uid, need - moved); return fail(503, "Couldn't copy the files. Try again."); }
+  if (need > moved) await giveBack(env, user.uid, need - moved); // a file that went missing while copying
+  const okDaw = new Set(copies.filter((c, j) => heads[j] && /^daw:/.test(c[1])).map(c => c[1]));
+  /* the edits */
+  const now = Date.now(), ops = [], opid = async w => 'imp' + (await hex(k + '|op|' + w)).slice(0, 20);
+  let colId = target ? target.id : null;
+  if (mode === 'single' || mode === 'album') { colId = await nid('col'); const one = tracks[0], artist = mode === 'single' ? (one.t.artist || s.artist || '') : (s.artist || '');
+    ops.push({ id: await opid('col'), op: 'newProject', col: { id: colId, name: mode === 'single' ? (one.t.title || one.it.title) : (s.title || (OC && OC.name) || 'Untitled project'), type: mode === 'single' ? 'single' : (OC && ['album', 'ep', 'mixtape'].includes(OC.type) ? OC.type : 'album'), artists: artist ? [artist] : [], created: now } });
+    if (coverId) ops.push({ id: await opid('cover'), op: 'setCover', colId, coverId }); }
+  for (const x of tracks) { const t = x.t, it = x.it, ver = (t.versions || []).find(v => v.id === it.key);
+    ops.push({ id: await opid('t' + x.i), op: 'importTrack', ...(colId ? { colId } : {}), ...(cuts ? { cuts: true } : {}),
+      track: { id: x.id, title: it.title || t.title, artist: t.artist || s.artist || '', ext: (ver && ver.ext) || it.ext || t.ext || 'mp3', dur: it.dur || t.dur || 0, size: heads[copies.findIndex(c => c[1] === x.id)] ? heads[copies.findIndex(c => c[1] === x.id)].size : 0, added: now,
+        bpm: t.bpm, key: t.key, status: t.status, lyrics: t.lyrics, features: t.features, credits: t.credits, meta: t.meta,
+        daw: x.daw.map(d => ({ name: d.name, app: d.app, role: d.role, ...(okDaw.has(d.file) ? { blob: d.file.slice(4) } : {}) })), dawDef: Number.isInteger(t.linkDef) ? t.linkDef : 0,
+        from: { share: s.id, title: it.title || t.title || '', artist: t.artist || s.artist || '', at: now } } }); }
+  if (V.web) { const L = V.L.empty ? { cols: [], tracks: [] } : V.L; delete L.empty; applyToLib(L, ops); Object.assign(L, { app: 'Compass', v: 2, by: 'web', at: now });
+    const text = JSON.stringify(L); await env.FILES.put(`users/${user.uid}/library.json`, text, { httpMetadata: { contentType: 'application/json' } }); await countList(env, user.uid, 'lib_bytes', new TextEncoder().encode(text).length); }
+  else { const r = await appendEdits(env, user.uid, ops); if (r.error) return fail(...r.error); }
+  const result = { ok: true, mode, colId, cuts, tracks: tracks.map(x => x.id), added: tracks.length, bytes: need, edits: ops };
+  await env.DB.prepare('INSERT OR IGNORE INTO share_adds (k, uid, share_id, at, result) VALUES (?, ?, ?, ?, ?)').bind(k, user.uid, s.id, now, JSON.stringify(result)).run();
+  return json(result);
+}

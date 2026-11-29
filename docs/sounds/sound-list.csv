@@ -1,0 +1,14 @@
+file name,group,what it is for,placeholder length (s)
+button-press-click.wav,Buttons,"Any ordinary button pressed (a small plastic key going down)",0.10
+menu-select-tick.wav,Buttons,"Choosing a tab, a sidebar item or one option of a set (lighter than a button)",0.06
+switch-on.wav,Buttons,"A switch turned on",0.12
+switch-off.wav,Buttons,"A switch turned off",0.12
+play-press.wav,Play, pause and skip,"The Play key on the player",0.30
+pause-press.wav,Play, pause and skip,"The Pause key",0.10
+track-skip.wav,Play, pause and skip,"Next or previous song",0.15
+cd-tray-open.wav,Disc and case,"The CD case / lid opening",0.70
+cd-tray-close.wav,Disc and case,"The CD case / lid closing",0.65
+disc-load-spin-up.wav,Disc and case,"A disc going in and spinning up before it plays",1.20
+disc-eject-spin-down.wav,Disc and case,"A disc spinning down and coming out",0.95
+error-beep.wav,Alerts,"Something could not be done",0.35
+task-done-chime.wav,Alerts,"An export, download or upload finished",0.30

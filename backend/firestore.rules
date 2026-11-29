@@ -1,0 +1,41 @@
+rules_version = '2';
+// Compass: each signed-in person reads and writes only their own profile and library list.
+// Usernames: usernames/<name> = { uid, at }. One document per name, so a name can only be held once.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // the developer account: can award reserved names and take names back
+    function isDev() { return request.auth != null && request.auth.token.email == 'sxteenways@gmail.com' && request.auth.token.email_verified == true; }
+    // reserved names are usernames/<name> documents held by the developer account, managed on the release site (/admin)
+    match /usernames/{name} {
+      allow read: if true;
+      allow create: if request.auth != null && name.matches('^[a-z0-9_.]{2,20}$')
+        && request.resource.data.keys().hasOnly(['uid', 'at', 'held']) && request.resource.data.uid is string
+        && (request.resource.data.uid == request.auth.uid || isDev());
+      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || isDev());
+      allow update: if false;
+    }
+    match /users/{uid} {
+      // the developer account can look people up and change their username from the release site; nothing else
+      allow read, delete: if isDev(); // delete: the release site's Reset all profiles (the library list underneath stays)
+      // the developer account changes only the username and its date (older profiles may hold other fields, so the whole document isn't checked)
+      allow update: if isDev() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username', 'updated']);
+      allow create: if isDev() && request.resource.data.keys().hasOnly(['username', 'updated']);
+      // reads and writes are separate rules: request.resource doesn't exist on a read, so mixing them blocked people from reading their own profile
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['artist', 'name', 'email', 'photo', 'updated', 'username', 'roles', 'avatar', 'skin', 'tone'])
+        && (!('avatar' in request.resource.data) || request.resource.data.avatar.size() < 150000);
+      // the library list: what is in this person's Compass (no audio), saved as one JSON text field
+      match /library/{doc} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['manifest', 'counts', 'updated', 'app'])
+          && request.resource.data.manifest is string && request.resource.data.manifest.size() < 900000;
+      }
+    }
+    // everything else is closed until later phases add it on purpose
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

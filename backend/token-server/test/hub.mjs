@@ -1,0 +1,154 @@
+// Compass Connect (bh-connect): the worker in Miniflare with the DeviceHub Durable Object; a fake desktop (long-polling, as the
+// desktop app does through its sign-in bridge) and a fake phone (WebSocket) exchange commands and now-playing state.
+// Run: node test/hub.mjs
+import { Miniflare } from 'miniflare';
+import { readFileSync } from 'node:fs';
+import { cleanArgs, cleanState, cleanDevice, Hub } from '../src/hub.js';
+
+const { privateKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+const TOKEN_KEY = JSON.stringify(await crypto.subtle.exportKey('jwk', privateKey));
+const mf = new Miniflare({ modules: true, modulesRoot: new URL('../../..', import.meta.url).pathname, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], scriptPath: new URL('../src/index.js', import.meta.url).pathname, compatibilityDate: '2025-06-01',
+  d1Databases: ['DB'], r2Buckets: ['FILES'], durableObjects: { CHATS: 'ChatRoom', HUBS: 'DeviceHub' }, bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', ADMIN_EMAILS: 'admin@example.com' } });
+const db = await mf.getD1Database('DB');
+for (const st of readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
+
+let fails = 0; const ok = (name, v, extra) => { console.log((v ? 'PASS ' : 'FAIL ') + name); if (!v) { fails++; if (extra !== undefined) console.log('   ', JSON.stringify(extra).slice(0, 600)); } };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const api = async (as, path, { method, body, raw, headers = {} } = {}) => {
+  const r = await mf.dispatchFetch('http://x' + path, { method: method || (body !== undefined ? 'POST' : 'GET'), headers: { ...(as ? { authorization: 'Bearer dev:' + as } : {}), 'content-type': 'application/json', ...headers }, body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined });
+  const ct = r.headers.get('content-type') || ''; return { s: r.status, j: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
+};
+const A = 'alice:alice@example.com', B = 'bob:bob@example.com';
+const PC = 'desk-0000000001', PH = 'phone-000000001';
+
+/* ---------- unit: validation ---------- */
+ok('unit: a bad device id is refused', cleanDevice({ deviceId: 'x', name: 'n' }) === null && cleanDevice({ deviceId: '../../etc', name: 'n' }) === null);
+ok('unit: only the desktop can open DAW projects', cleanDevice({ deviceId: PH, kind: 'phone', canOpenDaw: true }).canOpenDaw === false && cleanDevice({ deviceId: PC, kind: 'desktop', canOpenDaw: true }).canOpenDaw === true);
+ok('unit: names lose control characters and are capped', cleanDevice({ deviceId: PC, name: 'PC\u0000\u202e' + 'x'.repeat(100) }).name.length === 60 && !/[\u0000\u202e]/.test(cleanDevice({ deviceId: PC, name: 'PC\u0000\u202e' }).name));
+ok('unit: unknown commands and bad args are refused', cleanArgs('rm', {}) === null && cleanArgs('seek', { position: 'x' }) === null && cleanArgs('play', {}) === null && cleanArgs('daw-open', { trackId: '../x' }) === null);
+ok('unit: play args are clamped', JSON.stringify(cleanArgs('play', { trackIds: ['a', 'b', '<x>'], index: 9, position: -5 })) === JSON.stringify({ colId: null, trackIds: ['a', 'b'], index: 0, position: 0, paused: false }));
+ok('unit: a cover must be a cloud key or https', cleanState({ cover: 'javascript:alert(1)' }).cover === '' && cleanState({ cover: 'art:abc' }).cover === 'art:abc' && cleanState({ cover: 'https://x.test/a.png' }).cover === 'https://x.test/a.png' && cleanState({ cover: "https://x.test/a'onerror=1" }).cover === '');
+{ let t = 0; const h = new Hub(null, { now: () => t, save() {}, push() {}, sockets: () => 0 }); h.register({ deviceId: PC, kind: 'desktop' }); h.register({ deviceId: PH, kind: 'phone' });
+  let lim = 0; for (let i = 0; i < 60; i++) if (h.command(PH, PC, 'pause', {}).error) lim++; ok('unit: commands are rate-limited per device', lim > 0 && lim < 60);
+  t = 1e6; ok('unit: a device is offline after 45 s without a sign of life', h.command(PC, PH, 'pause', {}).error[0] === 409); }
+
+/* ---------- worker + Durable Object ---------- */
+ok('signed out is refused', (await api(null, '/v1/hub?device=' + PC)).s === 401);
+const reg = await api(A, '/v1/hub/register', { body: { deviceId: PC, name: 'Windows PC', kind: 'desktop', canPlay: true, canOpenDaw: true } });
+ok('the desktop registers', reg.s === 200 && reg.j.devices.length === 1 && reg.j.devices[0].self && reg.j.devices[0].online, reg);
+ok('a bad device id is refused by the route', (await api(A, '/v1/hub/register', { body: { deviceId: 'no', kind: 'phone' } })).s === 400);
+await api(A, '/v1/hub/register', { body: { deviceId: PH, name: 'iPhone', kind: 'phone', canPlay: true } });
+ok('both devices are listed and online', (await api(A, '/v1/hub?device=' + PH)).j.devices.filter(d => d.online).length === 2);
+
+// another user never sees or reaches alice's devices
+await api(B, '/v1/hub/register', { body: { deviceId: 'bob-device-01', name: 'Bob phone', kind: 'phone' } });
+ok("sec: bob's hub has only his device", (await api(B, '/v1/hub?device=bob-device-01')).j.devices.map(d => d.id).join() === 'bob-device-01');
+ok("sec: bob can't command alice's desktop", (await api(B, '/v1/hub/cmd', { body: { device: 'bob-device-01', to: PC, cmd: 'pause' } })).s === 404);
+ok("sec: bob can't use alice's device id to read her hub", !(await api(B, '/v1/hub?device=' + PC)).j.devices);
+
+// phone on a WebSocket (ticket, as the browser does)
+const tk = await api(A, '/v1/hub/ws-ticket', { body: { device: PH } });
+ok('a socket ticket', tk.s === 200 && /^\/v1\/hub\/ws\?t=/.test(tk.j.url));
+ok('sec: a ticket is for its own device only', (await mf.dispatchFetch('http://x' + tk.j.url.replace(PH, PC), { headers: { upgrade: 'websocket' } })).status === 401);
+const tk2 = await api(A, '/v1/hub/ws-ticket', { body: { device: PH } });
+const sr = await mf.dispatchFetch('http://x' + tk2.j.url, { headers: { upgrade: 'websocket' } }); const ws = sr.webSocket; const got = []; ws.addEventListener('message', e => got.push(JSON.parse(e.data))); ws.accept(); ws.send(JSON.stringify({ t: 'ping' })); await wait(100);
+ok('the phone socket opens and gets the snapshot', sr.status === 101 && got.some(e => e.t === 'hub' && e.self === PH), got);
+ok('sec: a ticket works once', (await mf.dispatchFetch('http://x' + tk2.j.url, { headers: { upgrade: 'websocket' } })).status === 401);
+ok('sec: a socket without a ticket is refused', (await mf.dispatchFetch(`http://x/v1/hub/ws?device=${PH}`, { headers: { upgrade: 'websocket' } })).status === 401);
+
+// desktop plays: its state reaches the phone live
+let v = (await api(A, '/v1/hub?device=' + PC)).j.v;
+const s1 = await api(A, '/v1/hub/state', { body: { device: PC, claim: true, state: { trackId: 't1', trackIds: ['t1', 't2'], index: 0, title: 'Intro', artist: 'sxteen ways', cover: 'art:cv1', position: 3, duration: 120, paused: false, volume: .8 } } });
+await wait(100);
+ok('the desktop becomes the active player', s1.j.taken && s1.j.active === PC);
+ok('the phone hears what the desktop plays', got.some(e => e.t === 'hub' && e.active === PC && e.state && e.state.title === 'Intro' && e.state.device === PC), got.slice(-1));
+ok('a periodic report from a device that is not active does not take over', (await api(A, '/v1/hub/state', { body: { device: PH, state: { title: 'x', paused: false } } })).j.taken === false);
+
+// long poll: the desktop waits; the phone sends pause; the poll answers at once with the command
+const t0 = Date.now(), pollP = api(A, `/v1/hub?device=${PC}&v=${v + 100}&wait=10`); await wait(150);
+ws.send(JSON.stringify({ t: 'cmd', ref: 'r1', to: PC, cmd: 'pause' })); const pr = await pollP;
+ok('a waiting desktop poll gets the command right away', pr.s === 200 && pr.j.cmds.length === 1 && pr.j.cmds[0].cmd === 'pause' && pr.j.cmds[0].from === PH && pr.j.cmds[0].fromName === 'iPhone' && Date.now() - t0 < 4000, pr.j);
+await wait(50); ok('the phone gets an ok for its command', got.some(e => e.t === 'ok' && e.ref === 'r1'));
+ok('a command is delivered once', (await api(A, `/v1/hub?device=${PC}`)).j.cmds.length === 0);
+
+// commands from the desktop to the phone arrive on its socket; transfer moves playback with the position
+got.length = 0;
+const tr = await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'transfer', args: { trackIds: ['t1', 't2'], index: 1, position: 42.5 } } }); await wait(100);
+ok('transfer to the phone arrives on its socket', tr.s === 200 && got.some(e => e.t === 'cmd' && e.cmd === 'transfer' && e.args.index === 1 && e.args.position === 42.5), got);
+ws.send(JSON.stringify({ t: 'state', claim: true, state: { trackId: 't2', trackIds: ['t1', 't2'], index: 1, title: 'Bring It Back', position: 42.5, duration: 200, paused: false } })); await wait(100);
+const snap = (await api(A, '/v1/hub?device=' + PC)).j;
+ok('the phone took over as the active player', snap.active === PH && snap.state.title === 'Bring It Back' && snap.state.position === 42.5);
+
+ok('sec: bad args are refused', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'seek', args: { position: 'soon' } } })).s === 400);
+ok('sec: unknown commands are refused', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'exec', args: { file: 'C:/x.exe' } } })).s === 400);
+ok('sec: a phone cannot be asked to open a DAW project', (await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'daw-open', args: { trackId: 't1' } } })).s === 400);
+ok('daw-open goes to the desktop', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'daw-open', args: { trackId: 't1' } } })).s === 200 && (await api(A, `/v1/hub?device=${PC}`)).j.cmds[0].args.trackId === 't1');
+ok('cloudset: sec: a phone cannot be asked to turn on a cloud library', (await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'cloud-on' } })).s === 400);
+ok('cloudset: cloud-on goes to the desktop', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'cloud-on', args: { x: 1 } } })).s === 200 && (await api(A, `/v1/hub?device=${PC}`)).j.cmds.some(c => c.cmd === 'cloud-on' && !Object.keys(c.args).length));
+ok('sec: a device cannot command itself', (await api(A, '/v1/hub/cmd', { body: { device: PC, to: PC, cmd: 'pause' } })).s === 404);
+
+// rate limit
+let n429 = 0; for (let i = 0; i < 50; i++) if ((await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'volume', args: { volume: .5 } } })).s === 429) n429++;
+ok('commands are rate-limited', n429 > 0);
+
+// relay: the desktop sends a computer-only song; the phone gets a signed link; it never counts against storage
+ok('relay link before the file is there: 404', (await api(A, '/v1/hub/relay-link', { body: { key: 't9' } })).s === 404);
+const put = await api(A, '/v1/cloud/file/relay~t9', { method: 'PUT', raw: 'ID3fakeaudio', headers: { 'content-type': 'audio/mpeg' } });
+ok('the desktop relays a file through the cloud bridge path', put.s === 200 && put.j.size === 12, put);
+ok('sec: relay names are checked', (await api(A, '/v1/cloud/file/relay~' + encodeURIComponent('../x'), { method: 'PUT', raw: 'x' })).s === 400);
+const cu = await db.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind('alice').first(); ok('relayed files are not counted as cloud storage', !cu || cu.bytes === 0);
+const ln = await api(A, '/v1/hub/relay-link', { body: { key: 't9' } });
+ok('the phone gets a link', ln.s === 200 && /^\/v1\/s\//.test(ln.j.url));
+const fr = await mf.dispatchFetch('http://x' + ln.j.url); ok('the link plays the relayed bytes', fr.status === 200 && (await fr.text()) === 'ID3fakeaudio');
+ok("sec: bob can't get alice's relayed file", (await api(B, '/v1/hub/relay-link', { body: { key: 't9' } })).s === 404);
+{ const { relayCleanup } = await import('../src/hub.js'); const FILES = await mf.getR2Bucket('FILES'); const n = await relayCleanup({ FILES }, Date.now() + 25 * 3600e3); ok('relayed files are deleted after 24 h', n === 1 && !(await FILES.head('relay/alice/t9'))); }
+
+// going offline
+const held = api(A, `/v1/hub?device=${PC}&v=999999&wait=5`); await wait(150);
+await api(A, '/v1/hub/bye', { body: { device: PC } }); await held;
+ok('after bye the desktop is offline, even with a poll still waiting', (await api(A, '/v1/hub?device=' + PH)).j.devices.find(d => d.id === PC).online === false);
+ws.close(); await wait(100);
+ok('after bye the desktop is offline and commands to it are refused', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'pause' } })).s === 409);
+
+/* ---------- bh-connect3: same computer, Playback sync, audio sync ---------- */
+{ const C = 'carol:carol@example.com', ip = x => ({ headers: { 'cf-connecting-ip': x } });
+  const reg = (id, kind, os, addr, extra = {}) => api(C, '/v1/hub/register', { body: { deviceId: id, name: id, kind, os, canPlay: true, canOpenDaw: kind === 'desktop', ...extra }, ...ip(addr) });
+  await reg('c-desk-0001', 'desktop', 'windows', '203.0.113.5'); await reg('c-web-00001', 'web', 'windows', '203.0.113.5'); await reg('c-web-00002', 'web', 'windows', '198.51.100.7');
+  await reg('c-web-00003', 'web', 'mac', '203.0.113.5'); const ph = await reg('c-phone-001', 'phone', 'ios', '203.0.113.5');
+  const near = async (me, other, addr = '203.0.113.5') => (await api(C, '/v1/hub?device=' + me, ip(addr))).j.devices.find(d => d.id === other).near;
+  ok('same machine: a browser on the same address and OS as the desktop', await near('c-web-00001', 'c-desk-0001') === true && await near('c-desk-0001', 'c-web-00001') === true);
+  ok('not the same machine: another address', await near('c-web-00002', 'c-desk-0001', '198.51.100.7') === false);
+  ok('not the same machine: another OS on the same address', await near('c-web-00003', 'c-desk-0001') === false);
+  ok('not the same machine: a phone on the same Wi-Fi', await near('c-phone-001', 'c-desk-0001') === false && ph.j.devices.find(d => d.id === 'c-desk-0001').near === false);
+  await api(C, '/v1/hub/register', { body: { deviceId: 'c-web-00004', name: 'x', kind: 'web', os: 'windows' } }); ok('not the same machine: no address known', (await api(C, '/v1/hub?device=c-web-00004')).j.devices.find(d => d.id === 'c-desk-0001').near === false);
+  ok('sec: the address itself is never sent', !JSON.stringify((await api(C, '/v1/hub?device=c-web-00001', ip('203.0.113.5'))).j).includes('203.0.113') && !JSON.stringify((await api(C, '/v1/hub?device=c-web-00001', ip('203.0.113.5'))).j).includes('iph'));
+  ok('the snapshot carries the server time', Math.abs((await api(C, '/v1/hub?device=c-web-00001')).j.now - Date.now()) < 2000);
+  // Playback sync off on the desktop: not a player, no playback commands, still sends files
+  await api(C, '/v1/hub/state', { body: { device: 'c-desk-0001', claim: true, state: { trackId: 't1', title: 'x', paused: false } } });
+  const off = await reg('c-desk-0001', 'desktop', 'windows', '203.0.113.5', { sync: false });
+  const dk = off.j.devices.find(d => d.id === 'c-desk-0001');
+  ok('sync off: listed as not syncing and not a player', dk.sync === false && dk.canPlay === false && dk.canOpenDaw === false);
+  ok('sync off: it stops being the active player', off.j.active === null && off.j.state === null);
+  ok('sync off: playback commands to it are refused', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'pause' } })).s === 409);
+  ok('sync off: Open in FL Studio is refused', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'daw-open', args: { trackId: 't1' } } })).s >= 400);
+  ok('sync off: songs only on the computer can still be asked for', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'file-req', args: { key: 't1' } } })).s === 200);
+  ok('sync off: it can answer a file request', (await api(C, '/v1/hub/cmd', { body: { device: 'c-desk-0001', to: 'c-phone-001', cmd: 'file-ready', args: { key: 't1', ok: true } } })).s === 200);
+  ok('sync off: it cannot command others', (await api(C, '/v1/hub/cmd', { body: { device: 'c-desk-0001', to: 'c-phone-001', cmd: 'pause' } })).s === 400);
+  ok('sync off: its playing state is ignored', (await api(C, '/v1/hub/state', { body: { device: 'c-desk-0001', claim: true, state: { title: 'x', paused: false } } })).j.taken === false);
+  await reg('c-desk-0001', 'desktop', 'windows', '203.0.113.5', { sync: true });
+  ok('sync back on: a player again', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'pause' } })).s === 200);
+  // position stamps and transfer timing, repeat, mute
+  const t0 = Date.now(); await api(C, '/v1/hub/state', { body: { device: 'c-desk-0001', claim: true, state: { trackId: 't1', title: 'x', position: 10, paused: false, age: 400, repeat: 'one', muted: true } } });
+  const sn = (await api(C, '/v1/hub?device=c-phone-001')).j.state;
+  ok('state: the position is stamped with the server time it was read (age)', sn.updatedAt <= Date.now() - 350 && sn.updatedAt >= t0 - 450 && sn.repeat === 'one' && sn.muted === true && sn.age === undefined, sn);
+  const tr = await api(C, '/v1/hub/cmd', { body: { device: 'c-desk-0001', to: 'c-phone-001', cmd: 'transfer', args: { trackIds: ['t1'], position: 12.5, at: Date.now(), repeat: 'all', muted: false } } });
+  const got = (await api(C, '/v1/hub?device=c-phone-001')).j.cmds.find(c => c.cmd === 'transfer');
+  ok('transfer carries the read time, repeat and mute', tr.s === 200 && got && got.args.at > 0 && got.args.repeat === 'all' && got.args.muted === false, got);
+  ok('repeat command', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'repeat', args: { mode: 'all' } } })).s === 200 && (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'repeat', args: { mode: 'shuffle!' } } })).s === 400);
+  // audio settings follow the account
+  const st = await api(C, '/v1/hub/settings', { body: { device: 'c-desk-0001', settings: { eq: { on: true, preset: 'bass', g: [6, 3, 0, 0, 0] }, autoNext: false } } });
+  ok('settings are saved for the account', st.s === 200 && (await api(C, '/v1/hub?device=c-web-00002', ip('198.51.100.7'))).j.settings.eq.preset === 'bass' && (await api(C, '/v1/hub?device=c-web-00002')).j.settings.autoNext === false);
+  ok('settings are checked', (await api(C, '/v1/hub/settings', { body: { device: 'c-desk-0001', settings: { eq: { on: true, g: [99, 0] } } } })).s === 400 && (await api(C, '/v1/hub/settings', { body: { device: 'c-desk-0001', settings: { eq: { on: true, preset: '<b>', g: [99, -99, 0, 0, 0] } } } })).j.settings.eq.g.join() === '12,-12,0,0,0');
+}
+await mf.dispose();
+console.log(fails ? `${fails} FAILED` : 'all hub tests passed'); process.exit(fails ? 1 : 0);

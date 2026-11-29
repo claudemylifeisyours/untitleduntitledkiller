@@ -1,0 +1,20 @@
+desktop/node_modules/
+desktop/dist/
+desktop/app/index.html
+desktop/app/icon.png
+desktop/changelog.json
+desktop/online.json
+backend/token-server/node_modules/
+backend/token-server/.wrangler/
+backend/token-server/.dev.vars
+desktop/*.png
+
+# Installers and build outputs NEVER go in git — they live in Cloudflare R2.
+# This is what got the old account suspended (85 MB committed every build). Keep it out.
+installer/
+desktop/dist/
+*.exe
+*.dmg
+*.AppImage
+*.blockmap
+*.zip

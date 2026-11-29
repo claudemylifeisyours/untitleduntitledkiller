@@ -1,0 +1,1468 @@
+{
+ "updated": "Nov 25, 2026",
+ "features": [
+  {
+   "id": "lib-projects",
+   "section": "Library",
+   "name": "Projects tab",
+   "about": "cards, sort, search, new project",
+   "order": 0
+  },
+  {
+   "id": "lib-albums",
+   "section": "Library",
+   "name": "Albums tab",
+   "about": "digital and local album sections",
+   "order": 1
+  },
+  {
+   "id": "lib-songs",
+   "section": "Library",
+   "name": "All songs",
+   "about": "every song, filters by status",
+   "order": 2
+  },
+  {
+   "id": "lib-archive",
+   "section": "Library",
+   "name": "Archive and Recently deleted",
+   "about": "archive, restore, delete",
+   "order": 3
+  },
+  {
+   "id": "lib-folders",
+   "section": "Library",
+   "name": "Folders and families",
+   "about": "make, split, disband, nest",
+   "order": 4
+  },
+  {
+   "id": "lib-order",
+   "section": "Library",
+   "name": "Drag to reorder",
+   "about": "Custom sort, section order",
+   "order": 5
+  },
+  {
+   "id": "lib-3d",
+   "section": "Library",
+   "name": "2D / 3D covers",
+   "about": "page-wide and per cover",
+   "order": 6
+  },
+  {
+   "id": "lib-stats",
+   "section": "Library",
+   "name": "Stats and Artists",
+   "about": "play stats, artist pages",
+   "order": 7
+  },
+  {
+   "id": "lib-menus",
+   "section": "Library",
+   "name": "Project and album menus",
+   "about": "right-click and ⋯",
+   "order": 8
+  },
+  {
+   "id": "side-nav",
+   "section": "Sidebar",
+   "name": "Main menu",
+   "about": "reorder, CD Player above Launcher",
+   "order": 0
+  },
+  {
+   "id": "side-projects",
+   "section": "Sidebar",
+   "name": "Projects and Albums lists",
+   "about": "grid/list, sort, filter, drop songs",
+   "order": 1
+  },
+  {
+   "id": "side-foot",
+   "section": "Sidebar",
+   "name": "Footer buttons",
+   "about": "settings, stats, archive, downloads, version",
+   "order": 2
+  },
+  {
+   "id": "proj-header",
+   "section": "Project page",
+   "name": "Header and buttons",
+   "about": "play, add, publish, download, share, ⋯",
+   "order": 0
+  },
+  {
+   "id": "proj-discs",
+   "section": "Project page",
+   "name": "Discs",
+   "about": "add, rename, move songs between discs",
+   "order": 1
+  },
+  {
+   "id": "proj-rows",
+   "section": "Project page",
+   "name": "Song rows",
+   "about": "status, DAW logo, date, length, ⋯",
+   "order": 2
+  },
+  {
+   "id": "proj-details",
+   "section": "Project page",
+   "name": "Edit details",
+   "about": "name, artists, dates, type",
+   "order": 3
+  },
+  {
+   "id": "proj-covers",
+   "section": "Project page",
+   "name": "Cover window",
+   "about": "covers, cover art, camera",
+   "order": 4
+  },
+  {
+   "id": "proj-theme",
+   "section": "Project page",
+   "name": "Project themes",
+   "about": "background, text and fonts",
+   "order": 5
+  },
+  {
+   "id": "proj-publish",
+   "section": "Project page",
+   "name": "Publish / Finalize",
+   "about": "release, store review",
+   "order": 6
+  },
+  {
+   "id": "proj-share",
+   "section": "Project page",
+   "name": "Sharing",
+   "about": "share links and access",
+   "order": 7
+  },
+  {
+   "id": "song-menu",
+   "section": "Songs",
+   "name": "Song menu",
+   "about": "right-click and ⋯",
+   "order": 0
+  },
+  {
+   "id": "song-trackmenu",
+   "section": "Songs",
+   "name": "Track Menu",
+   "about": "versions, audio folders, project files",
+   "order": 1
+  },
+  {
+   "id": "song-daw",
+   "section": "Songs",
+   "name": "DAW links",
+   "about": "link FL Studio projects, open them",
+   "order": 2
+  },
+  {
+   "id": "song-meta",
+   "section": "Songs",
+   "name": "Song details",
+   "about": "BPM, key, lyrics, credits",
+   "order": 3
+  },
+  {
+   "id": "song-select",
+   "section": "Songs",
+   "name": "Multi-select and bulk",
+   "about": "select, export, move",
+   "order": 4
+  },
+  {
+   "id": "song-import",
+   "section": "Songs",
+   "name": "Import and convert",
+   "about": "files, zips, links",
+   "order": 5
+  },
+  {
+   "id": "play-bar",
+   "section": "Player",
+   "name": "Player bar",
+   "about": "play, skip, seek, volume, repeat",
+   "order": 0
+  },
+  {
+   "id": "play-motion",
+   "section": "Player",
+   "name": "Play feedback",
+   "about": "what moves when a song starts",
+   "order": 1
+  },
+  {
+   "id": "play-queue",
+   "section": "Player",
+   "name": "Queue and autoplay",
+   "about": "next song, shuffle",
+   "order": 2
+  },
+  {
+   "id": "play-eq",
+   "section": "Player",
+   "name": "Equalizer",
+   "about": "parametric EQ",
+   "order": 3
+  },
+  {
+   "id": "play-sounds",
+   "section": "Player",
+   "name": "Button sounds",
+   "about": "CD player sounds",
+   "order": 4
+  },
+  {
+   "id": "cdp-grid",
+   "section": "CD Player",
+   "name": "All discs",
+   "about": "grid, search, sort, show",
+   "order": 0
+  },
+  {
+   "id": "cdp-single",
+   "section": "CD Player",
+   "name": "Single disc screen",
+   "about": "case, flip, open, play",
+   "order": 1
+  },
+  {
+   "id": "cdp-adv",
+   "section": "CD Player",
+   "name": "Advanced view",
+   "about": "full viewer from the player",
+   "order": 2
+  },
+  {
+   "id": "cdp-idle",
+   "section": "CD Player",
+   "name": "Idle visualizer",
+   "about": "pops up while music plays",
+   "order": 3
+  },
+  {
+   "id": "vw-stage",
+   "section": "CD viewer",
+   "name": "3D case",
+   "about": "spin, drag, zoom, open case",
+   "order": 0
+  },
+  {
+   "id": "vw-bars",
+   "section": "CD viewer",
+   "name": "Viewer controls",
+   "about": "top bar, tracklist, eye, editor",
+   "order": 1
+  },
+  {
+   "id": "vw-export",
+   "section": "CD viewer",
+   "name": "Exports",
+   "about": "video, 3D model, picture",
+   "order": 2
+  },
+  {
+   "id": "cdc-home",
+   "section": "CD Creator",
+   "name": "Your CDs",
+   "about": "designs, folders, new CD",
+   "order": 0
+  },
+  {
+   "id": "cdc-editor",
+   "section": "CD Creator",
+   "name": "Editor",
+   "about": "layers, tools, text, snapping",
+   "order": 1
+  },
+  {
+   "id": "cdc-kit",
+   "section": "CD Creator",
+   "name": "Kit and print files",
+   "about": "sheets, guides, print PNGs",
+   "order": 2
+  },
+  {
+   "id": "cdc-nav",
+   "section": "CD Creator",
+   "name": "Navigation",
+   "about": "save, exit, back to where you were",
+   "order": 3
+  },
+  {
+   "id": "lau-daws",
+   "section": "Launcher",
+   "name": "DAWs",
+   "about": "scan, add, open, versions",
+   "order": 0
+  },
+  {
+   "id": "lau-files",
+   "section": "Launcher",
+   "name": "Project files",
+   "about": "recent, all, grid/list, link to songs",
+   "order": 1
+  },
+  {
+   "id": "store-front",
+   "section": "Store",
+   "name": "Storefront",
+   "about": "releases, artists",
+   "order": 0
+  },
+  {
+   "id": "store-album",
+   "section": "Store",
+   "name": "Album page",
+   "about": "details, tracklist, get or buy",
+   "order": 1
+  },
+  {
+   "id": "store-own",
+   "section": "Store",
+   "name": "Owned copies",
+   "about": "numbered copies, verified seal",
+   "order": 2
+  },
+  {
+   "id": "market",
+   "section": "Marketplace",
+   "name": "Marketplace",
+   "about": "coming soon page",
+   "order": 0
+  },
+  {
+   "id": "set-appearance",
+   "section": "Settings and account",
+   "name": "Appearance",
+   "about": "style, 3D buttons, size, spacing",
+   "order": 0
+  },
+  {
+   "id": "set-themes",
+   "section": "Settings and account",
+   "name": "Themes",
+   "about": "Movie, Crystal, Classic, light/dark",
+   "order": 1
+  },
+  {
+   "id": "set-profile",
+   "section": "Settings and account",
+   "name": "Profile",
+   "about": "username, picture, roles, artist name",
+   "order": 2
+  },
+  {
+   "id": "set-cloud",
+   "section": "Settings and account",
+   "name": "Cloud library",
+   "about": "sync, storage, keep in the cloud",
+   "order": 3
+  },
+  {
+   "id": "set-data",
+   "section": "Settings and account",
+   "name": "Data folder",
+   "about": "where files are kept",
+   "order": 4
+  },
+  {
+   "id": "set-update",
+   "section": "Settings and account",
+   "name": "Updates",
+   "about": "updater, changelog, credits",
+   "order": 5
+  },
+  {
+   "id": "ph-library",
+   "section": "Phone app",
+   "name": "Library",
+   "about": "cards, chips, grid/list, folders",
+   "order": 0
+  },
+  {
+   "id": "ph-play",
+   "section": "Phone app",
+   "name": "Playback",
+   "about": "mini player, Now Playing, lock screen",
+   "order": 1
+  },
+  {
+   "id": "ph-cd",
+   "section": "Phone app",
+   "name": "CD Player",
+   "about": "viewer, disc arrows",
+   "order": 2
+  },
+  {
+   "id": "ph-store",
+   "section": "Phone app",
+   "name": "Store and search",
+   "about": "store, search",
+   "order": 3
+  },
+  {
+   "id": "ph-account",
+   "section": "Phone app",
+   "name": "Account and themes",
+   "about": "profile, theme from desktop",
+   "order": 4
+  },
+  {
+   "id": "ph-download",
+   "section": "Phone app",
+   "name": "Downloads",
+   "about": "songs and albums",
+   "order": 5
+  },
+  {
+   "id": "rs-releases",
+   "section": "Release site",
+   "name": "Releases",
+   "about": "upload, store front editing",
+   "order": 0
+  },
+  {
+   "id": "rs-names",
+   "section": "Release site",
+   "name": "Usernames",
+   "about": "reserved names, give names",
+   "order": 1
+  },
+  {
+   "id": "rs-admin",
+   "section": "Release site",
+   "name": "Admin tools",
+   "about": "accounts, logs",
+   "order": 2
+  }
+ ],
+ "bugs": [
+  {
+   "id": "b001",
+   "feature": "cdp-grid",
+   "title": "Delete did nothing for CD copies",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.3",
+   "note": "cd- action collided with the CD Creator",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b002",
+   "feature": "cdp-single",
+   "title": "No right-click menu on the single disc screen",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.3",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b003",
+   "feature": "vw-bars",
+   "title": "Tracklist ran under the Open in editor and eye buttons",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.3",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b004",
+   "feature": "side-projects",
+   "title": "Projects / Albums hover pill stretched past the text",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.3",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b005",
+   "feature": "proj-rows",
+   "title": "Album song rows wrapped; ⋯ dropped to its own line",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.7",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b006",
+   "feature": "proj-rows",
+   "title": "Paused song lost its number",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.7",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b007",
+   "feature": "song-daw",
+   "title": "Drawn peach instead of the FL Studio logo",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.7",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b008",
+   "feature": "play-motion",
+   "title": "Playing a song shook every button and row on screen",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "the whole page re-drew on play; now only the played row nudges",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b009",
+   "feature": "set-profile",
+   "title": "Username changed every time the profile opened",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "reserved names now marked held; @sxteenways kept",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b010",
+   "feature": "proj-header",
+   "title": "Future release date read \"Released\"",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b011",
+   "feature": "vw-stage",
+   "title": "Time read 2:00-4:20",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b012",
+   "feature": "vw-stage",
+   "title": "A click stopped the CD spinning",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "drag stops it, double-click toggles",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b013",
+   "feature": "store-front",
+   "title": "Artists row not wanted",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b014",
+   "feature": "proj-discs",
+   "title": "Add disc showed on albums",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b015",
+   "feature": "song-trackmenu",
+   "title": "FL circle instead of the FL Studio logo",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b016",
+   "feature": "song-daw",
+   "title": "DAW logo needed a reload to appear",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.8",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b017",
+   "feature": "ph-play",
+   "title": "No seek bar or playback controls on the phone",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "phone (live)",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b018",
+   "feature": "ph-library",
+   "title": "Phone ignored discs (one list for Movie Deluxe)",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "phone (live)",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b019",
+   "feature": "ph-library",
+   "title": "Extra CD button beside the mini player",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 23"
+  },
+  {
+   "id": "b020",
+   "feature": "lib-order",
+   "title": "Search did nothing with Custom (drag) sort",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b021",
+   "feature": "lib-folders",
+   "title": "Duplicating a project inside a folder made the copy vanish",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b022",
+   "feature": "lib-folders",
+   "title": "Moving a folder into its own subfolder lost it",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "checks now run before anything moves",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b023",
+   "feature": "lib-folders",
+   "title": "Albums and projects could share a folder",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b024",
+   "feature": "lib-folders",
+   "title": "Restoring a deleted folder stole projects from other folders",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b025",
+   "feature": "lib-order",
+   "title": "First drag reordered the other tab",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b026",
+   "feature": "lib-archive",
+   "title": "Archived tab count did not match the list",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b027",
+   "feature": "lib-projects",
+   "title": "Library search came back after a restart",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b028",
+   "feature": "lib-menus",
+   "title": "Project ⋯ menu far too long",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "grouped into Edit, Cover & CD, Export & files, Release, Family & folder",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b029",
+   "feature": "lib-menus",
+   "title": "Folders offered sequel, family and My Version",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b030",
+   "feature": "lib-menus",
+   "title": "Greyed-out Publish in the menu",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b031",
+   "feature": "proj-header",
+   "title": "+ add-songs button showed on albums",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b032",
+   "feature": "lib-projects",
+   "title": "Card subtitles wrapped onto two lines",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b033",
+   "feature": "cdc-home",
+   "title": "Can't delete discs or disband folders in Your CDs",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.12",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b034",
+   "feature": "cdc-nav",
+   "title": "No return button; sub-screens lack a way back",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "ghost 3D button top left",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b035",
+   "feature": "proj-theme",
+   "title": "Editing a project theme while override is on should turn override off",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b036",
+   "feature": "cdp-idle",
+   "title": "Closing the visualizer should keep it closed this listening session",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b037",
+   "feature": "set-appearance",
+   "title": "Dialog backdrop looks low resolution",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b038",
+   "feature": "song-trackmenu",
+   "title": "No Rescan button for project files",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b039",
+   "feature": "lau-files",
+   "title": "Can't link a recent project to a song from the Launcher",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b040",
+   "feature": "cdp-single",
+   "title": "Simple player doesn't show the CD that's playing after Play",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b041",
+   "feature": "cdp-adv",
+   "title": "Advanced view reuses icons; bottom bar stretched",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "bottom bar fixed in 2.0.12; own icons still to do",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b042",
+   "feature": "cdc-editor",
+   "title": "Verified digital albums can be edited in the CD Creator",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.12",
+   "note": "only after Make My Version",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b043",
+   "feature": "store-album",
+   "title": "Album details should be Product Details + Tracklist sections",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b044",
+   "feature": "proj-discs",
+   "title": "Discs can't be turned off",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "feature request",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b045",
+   "feature": "cdc-kit",
+   "title": "Kit sheets and design guides can't be exported",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "feature request",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b046",
+   "feature": "proj-share",
+   "title": "Share window should match Untitled (no embed)",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "feature request",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b047",
+   "feature": "proj-covers",
+   "title": "Covers deleted from disk are lost; copy to data folder and cloud",
+   "severity": "high",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b048",
+   "feature": "lib-projects",
+   "title": "Library header has five buttons (Themes, CD Creator, QR, Convert, Add music)",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "UI audit",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b049",
+   "feature": "lib-albums",
+   "title": "Verified seal shown three times on the Albums tab",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "UI audit",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b050",
+   "feature": "proj-header",
+   "title": "Two different verified marks (check button vs seal)",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "UI audit",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b051",
+   "feature": "proj-header",
+   "title": "Same down arrow means Save to data folder and cloud download",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "UI audit",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b052",
+   "feature": "side-projects",
+   "title": "Albums sidebar tiles have no names",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "UI audit",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b053",
+   "feature": "song-menu",
+   "title": "Song menu has about 20 items",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "UI audit",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b054",
+   "feature": "proj-header",
+   "title": "CD viewer button started playing the album",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "it only opens the viewer now",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b055",
+   "feature": "lib-order",
+   "title": "Choosing Custom sort reversed the order",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b056",
+   "feature": "lib-folders",
+   "title": "A new folder jumped to the end in Custom sort",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b057",
+   "feature": "lib-projects",
+   "title": "Header counted the example project",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b058",
+   "feature": "lib-folders",
+   "title": "Right-clicking a project inside a folder opened the page menu",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b059",
+   "feature": "lib-folders",
+   "title": "No menu item to move a project out of a folder",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b060",
+   "feature": "lib-folders",
+   "title": "\"Removed from the family\" shown for folders",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b061",
+   "feature": "lib-archive",
+   "title": "Archived projects offered Theme & background",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.9",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b062",
+   "feature": "lib-folders",
+   "title": "Folders show 0 songs and an \"add audio\" empty state",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "count the songs of the projects inside",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b063",
+   "feature": "lib-menus",
+   "title": "Album menus have no Open or Play",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b064",
+   "feature": "lib-3d",
+   "title": "Grid 3D class and per-cover 3D come from different settings",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b065",
+   "feature": "lib-projects",
+   "title": "Arrow keys do nothing in the Library",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "missing feature",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b066",
+   "feature": "lib-stats",
+   "title": "Stats and Archive are missing from the tab bar",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "may be by design",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b067",
+   "feature": "vw-bars",
+   "title": "Simple button stretched across the viewer",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.12",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b068",
+   "feature": "proj-details",
+   "title": "Verified albums could be renamed and edited",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b069",
+   "feature": "song-menu",
+   "title": "Song menus on verified albums allowed editing",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b070",
+   "feature": "vw-bars",
+   "title": "Open in editor showed for verified albums",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b071",
+   "feature": "cdc-editor",
+   "title": "Delete design in the editor never deleted",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b072",
+   "feature": "cdc-home",
+   "title": "Use as the CD’s design changed verified albums",
+   "severity": "high",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b073",
+   "feature": "vw-bars",
+   "title": "Light-mode viewer tracklist was white on white",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b074",
+   "feature": "set-appearance",
+   "title": "3D buttons everywhere by default",
+   "severity": "medium",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b075",
+   "feature": "lau-files",
+   "title": "Launcher grid looked like boxes; FL logo missing",
+   "severity": "low",
+   "status": "fixed",
+   "fixedIn": "2.0.13",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b076",
+   "feature": "cdp-single",
+   "title": "View Only plays the music like Play CD",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b077",
+   "feature": "cdp-single",
+   "title": "Pause then Load disc restarts from track 1",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b078",
+   "feature": "cdp-grid",
+   "title": "Example \"Movie\" disc shows as a 0-track project",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b079",
+   "feature": "cdp-single",
+   "title": "Back button says Library but goes where you came from",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b080",
+   "feature": "cdp-single",
+   "title": "Hidden controls (H) stay hidden after leaving",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b081",
+   "feature": "vw-bars",
+   "title": "Closing the viewer drops you on the project’s Tracks tab",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b082",
+   "feature": "vw-export",
+   "title": "No picture option in the viewer export menu",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b083",
+   "feature": "vw-bars",
+   "title": "Tracklist covers the CD at small window sizes",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b084",
+   "feature": "vw-export",
+   "title": "Video and 3D model exports show no progress",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "check on real hardware",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b085",
+   "feature": "lau-files",
+   "title": "Five ways to open the same FL Studio screen",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b086",
+   "feature": "lau-files",
+   "title": "FL Studio screen toolbar jumps between tabs",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b087",
+   "feature": "store-front",
+   "title": "Offline Store shows an old header",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b088",
+   "feature": "store-album",
+   "title": "Gift copies message grammar",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b089",
+   "feature": "lau-files",
+   "title": "Escape doesn’t go back on the FL Studio screen or Store album",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b090",
+   "feature": "proj-header",
+   "title": "Project header and ⋯ menu repeat Add and Save",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b091",
+   "feature": "song-select",
+   "title": "First click of a shift-selection starts playing",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b092",
+   "feature": "set-appearance",
+   "title": "Interface size and Song spacing labels are covered",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b093",
+   "feature": "ph-play",
+   "title": "Phone Now Playing hides the title on small phones",
+   "severity": "high",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b094",
+   "feature": "ph-play",
+   "title": "Phone Now Playing cut off in landscape",
+   "severity": "high",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b095",
+   "feature": "ph-account",
+   "title": "Classic light grey text too faint on phone",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b096",
+   "feature": "play-motion",
+   "title": "Changing a setting re-draws and snaps buttons",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b097",
+   "feature": "side-nav",
+   "title": "Clicking the same menu button twice snaps",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b098",
+   "feature": "proj-rows",
+   "title": "Opening a project should highlight no song",
+   "severity": "low",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b099",
+   "feature": "side-nav",
+   "title": "Top-left arrow shows a black box",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b100",
+   "feature": "cdc-nav",
+   "title": "Exit in the CD editor should go back to the viewer",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b101",
+   "feature": "vw-bars",
+   "title": "Remove the play section from the CD viewer",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  },
+  {
+   "id": "b102",
+   "feature": "set-themes",
+   "title": "Text colour should follow a custom theme’s brightness",
+   "severity": "medium",
+   "status": "open",
+   "fixedIn": "",
+   "note": "",
+   "found": "Nov 25"
+  }
+ ]
+}

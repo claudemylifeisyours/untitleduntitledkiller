@@ -1,0 +1,72 @@
+# Builds the Windows installer on a real Windows machine and publishes it to installer/
+# (Compass-Setup.exe + latest.json), the files installed copies of Compass check for updates.
+# Run it from the Actions tab (Run workflow) after the version in index.html's CHANGELOG is bumped.
+name: Build Windows installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: build-windows
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+      - name: Sign-in config (kept out of the repo)
+        working-directory: desktop
+        env:
+          ONLINE_JSON: ${{ secrets.ONLINE_JSON }}
+        run: |
+          if [ -n "$ONLINE_JSON" ]; then printf '%s' "$ONLINE_JSON" > online.json; else echo "No ONLINE_JSON secret: sign-in will be hidden in this build"; fi
+          # stop the build if the secret was pasted from a masked view (e.g. "AIzaSy••••"): sign-in would ship broken
+          if [ -f online.json ]; then node -e "const c=JSON.parse(require('fs').readFileSync('online.json','utf8'));const bad=[];if(!/^AIza[0-9A-Za-z_-]{35}$/.test(c.firebaseApiKey||''))bad.push('firebaseApiKey');if(!/^[0-9]+-[0-9a-z]+\.apps\.googleusercontent\.com$/.test(c.googleClientId||''))bad.push('googleClientId');if(!/^[a-z0-9-]{4,40}$/.test(c.firebaseProjectId||''))bad.push('firebaseProjectId');if(c.googleClientSecret&&!/^[\x21-\x7e]+$/.test(c.googleClientSecret))bad.push('googleClientSecret');if(bad.length){console.error('ONLINE_JSON secret looks wrong (masked or mistyped): '+bad.join(', ')+'. Paste the real desktop/online.json into the secret.');process.exit(1)}"; fi
+      - name: Build
+        working-directory: desktop
+        run: |
+          VERSION=$(node -e "const s=require('fs').readFileSync('../index.html','utf8');console.log(s.match(/\{ v: '([\d.]+)'/)[1])")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          npm pkg set version="$VERSION"
+          node check-pack.js
+          node make-page.js
+          # PLACEHOLDER before 1.0: one unsigned NSIS installer committed to the repo. 1.0 needs true installers
+          # (code-signed, proper release hosting, per-platform), installed and kept updated by the Compass Launcher. See docs/placeholders.md #3.
+          npx electron-builder --win nsis --x64 --publish never -c.win.icon=build/icon.ico
+          test -f "dist/Compass-Setup-$VERSION.exe"
+          mkdir -p ../installer
+          cp "dist/Compass-Setup-$VERSION.exe" ../installer/Compass-Setup.exe
+          node -e '
+          const fs = require("fs"), v = process.argv[1];
+          const changelog = JSON.parse(fs.readFileSync("changelog.json", "utf8")), top = changelog.find(e => e.v === v);
+          const f = "../installer/Compass-Setup.exe", size = fs.statSync(f).size;
+          if (size < 20e6) { console.error("Installer is too small (" + size + " bytes)"); process.exit(1); }
+          const sha256 = require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+          fs.writeFileSync("../installer/latest.json", JSON.stringify({ version: v, installerVersion: v, live: (L => (L.installerShell = L.shell, L.shellSrc = L.shell, L))(require("./make-live")()), file: "Compass-Setup.exe", size, sha256, notes: top ? top.items.join(" ") : "", date: new Date().toISOString().slice(0, 10), changelog: changelog.slice(0, 20) }, null, 2) + "\n");
+          ' "$VERSION"
+      - name: Publish to Cloudflare R2 (no binaries in git — this is what got the old account suspended)
+        working-directory: desktop
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node r2-publish.js \
+            "dl/Compass-Setup.exe=dist/Compass-Setup-$VERSION.exe" \
+            dl/latest.json=../installer/latest.json \
+            dl/icon.png=app/icon.png \
+            dir:dl/app=app
+      - name: Record the version in git (text only, no binaries)
+        run: |
+          git config user.name "Compass build"
+          git config user.email "actions@users.noreply.github.com"
+          git add desktop/package.json CHANGELOG.md || true
+          git commit -m "Windows installer $VERSION (built on GitHub Actions; installer uploaded to Cloudflare R2)" || exit 0
+          git pull --rebase --autostash -X theirs origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"

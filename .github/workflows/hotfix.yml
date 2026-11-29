@@ -1,0 +1,47 @@
+# Hotfix: ships a change to the page (index.html) without building a new installer.
+# Installed copies of Compass whose native part matches download the changed files in the background
+# and load them by themselves once nothing is playing. Bump the version in index.html's CHANGELOG first.
+# Changes to main.js, preload.js or online.js need the full "Build Windows installer" run instead.
+name: Hotfix (no installer)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: build-windows
+jobs:
+  hotfix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sign-in config (kept out of the repo; part of the native fingerprint)
+        working-directory: desktop
+        env:
+          ONLINE_JSON: ${{ secrets.ONLINE_JSON }}
+        run: if [ -n "$ONLINE_JSON" ]; then printf '%s' "$ONLINE_JSON" > online.json; fi
+      - name: Publish page files
+        working-directory: desktop
+        run: |
+          VERSION=$(node -e "const s=require('fs').readFileSync('../index.html','utf8');console.log(s.match(/\{ v: '([\d.]+)'/)[1])")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          node make-page.js
+          mkdir -p ../installer
+          curl -fsS "https://compass-tokens.compassmusicplayer.workers.dev/dl/latest.json?t=$(date +%s)" -o ../installer/latest.json
+          node -e '
+          const fs = require("fs"), v = process.argv[1], f = "../installer/latest.json";
+          const old = JSON.parse(fs.readFileSync(f, "utf8"));
+          const newer = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+          if (!newer(v, old.version)) { console.error("Bump the version in index.html first (" + v + " is not newer than " + old.version + ")"); process.exit(1); }
+          let changelog = old.changelog || []; try { changelog = JSON.parse(fs.readFileSync("changelog.json", "utf8")).slice(0, 20); } catch (e) {}
+          const top = changelog.find(e => e.v === v);
+          fs.writeFileSync(f, JSON.stringify({ ...old, version: v, installerVersion: old.installerVersion || old.version, live: (L => { const I = old.live || {}; if (I.shellSrc && I.installerShell && L.shell === I.shellSrc) { L.shell = I.installerShell; L.installerShell = I.installerShell; L.shellSrc = I.shellSrc; } else console.error("Shell changed since the installer: this hotfix reaches only installs built from these shell files"); return L; })(require("./make-live")()), notes: top ? top.items.join(" ") : old.notes, date: new Date().toISOString().slice(0, 10), changelog }, null, 2) + "\n");
+          ' "$VERSION"
+      - name: Publish page files to Cloudflare R2 (never to git)
+        working-directory: desktop
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node r2-publish.js dl/latest.json=../installer/latest.json dir:dl/app=app

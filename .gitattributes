@@ -1,0 +1,4 @@
+# the installer is built on Windows: keep the app's core files with Unix line endings there too,
+# so the installed fingerprint matches the one hotfixes are built against
+desktop/*.js text eol=lf
+desktop/*.json text eol=lf

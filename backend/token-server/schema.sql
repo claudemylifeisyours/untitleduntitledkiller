@@ -1,0 +1,391 @@
+-- Compass token ledger (Cloudflare D1). Only the server writes here.
+-- A token is permanent proof that someone owns a copy of an album. The audio can be copied; the token can't.
+
+CREATE TABLE IF NOT EXISTS releases (
+  id TEXT PRIMARY KEY,            -- e.g. 'sxteen-ways-movie'
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  free INTEGER NOT NULL DEFAULT 0, -- 1: anyone signed in can claim it
+  size INTEGER,                    -- limited edition: how many tokens can exist (NULL = unlimited)
+  minted INTEGER NOT NULL DEFAULT 0,
+  files TEXT NOT NULL DEFAULT '[]', -- JSON list of song file names under releases/<id>/ in R2
+  cover TEXT,                      -- cover file name in the same folder
+  price INTEGER NOT NULL DEFAULT 0, -- US cents
+  listed INTEGER NOT NULL DEFAULT 0, -- 1: shown in the Store
+  description TEXT,
+  created INTEGER NOT NULL,
+  updated INTEGER,
+  cdkit TEXT                       -- JSON: the CD design's baked panels (see migrations-006)
+);
+
+CREATE TABLE IF NOT EXISTS tokens (
+  id TEXT PRIMARY KEY,
+  release TEXT NOT NULL REFERENCES releases(id),
+  owner TEXT NOT NULL,             -- Firebase user id
+  no INTEGER,                      -- copy number for limited editions
+  origin TEXT NOT NULL,            -- 'free', 'card', 'purchase', 'publish'
+  minted INTEGER NOT NULL,
+  redeemed INTEGER                 -- 015: when the owner opened (redeemed) this copy, ms; NULL = still sealed (no audio or files yet)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS tokens_owner_release ON tokens(owner, release);
+CREATE INDEX IF NOT EXISTS tokens_release ON tokens(release);
+
+-- append-only history of every token (mint, redeem = the owner opened it, revoke, transfer, loan, return)
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  token TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  from_uid TEXT,
+  to_uid TEXT,
+  at INTEGER NOT NULL,
+  detail TEXT
+);
+
+-- QR card and wholesale codes. Only a hash is stored; each works once.
+CREATE TABLE IF NOT EXISTS codes (
+  hash TEXT PRIMARY KEY,
+  release TEXT NOT NULL REFERENCES releases(id),
+  batch TEXT,
+  used_by TEXT,
+  used_at INTEGER,
+  created INTEGER NOT NULL
+);
+
+-- site-wide settings, e.g. the Store front (featured release and banner text)
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+-- cloud library accounts: storage used, trial start, plan
+CREATE TABLE IF NOT EXISTS cloud_users (uid TEXT PRIMARY KEY, bytes INTEGER NOT NULL DEFAULT 0, trial_start INTEGER NOT NULL, plan TEXT NOT NULL DEFAULT 'trial', limit_bytes INTEGER, library_at INTEGER, plan_until INTEGER, plan_note TEXT, lib_bytes INTEGER NOT NULL DEFAULT 0, edits_bytes INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE IF NOT EXISTS client_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, at INTEGER NOT NULL, app TEXT, what TEXT, detail TEXT);
+
+-- 008
+ALTER TABLE releases ADD COLUMN artist_user TEXT;
+ALTER TABLE releases ADD COLUMN theme TEXT;
+
+-- 009: profiles, follows, blocks, reserved handles
+CREATE TABLE IF NOT EXISTS profiles (
+  uid TEXT PRIMARY KEY,                    -- Firebase user id
+  handle TEXT COLLATE NOCASE UNIQUE,       -- @name, stored lowercase, NULL until claimed
+  name TEXT NOT NULL DEFAULT '',
+  bio TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT '',
+  website TEXT NOT NULL DEFAULT '',        -- https only
+  birth TEXT,                              -- YYYY-MM-DD
+  birth_vis TEXT NOT NULL DEFAULT 'me',    -- public, followers, me
+  avatar TEXT,                             -- R2 key pub/avatars/<uid>/<random>.webp
+  banner TEXT,                             -- R2 key pub/banners/<uid>/<random>.webp
+  joined INTEGER NOT NULL,                 -- first sign-in (ms)
+  private INTEGER NOT NULL DEFAULT 0,      -- 1: new followers need approval, content hidden from non-followers
+  verified INTEGER NOT NULL DEFAULT 0,     -- verified artist seal, set from /admin
+  roles TEXT NOT NULL DEFAULT '',          -- comma list: listener, artist, producer, manager
+  artist TEXT NOT NULL DEFAULT '',         -- artist name
+  skin TEXT,                               -- crystal, dk, chrome, visualizer, nightshift, aluminum, glassred, cadet, classic
+  tone TEXT,                               -- light, dark
+  show_collection INTEGER NOT NULL DEFAULT 1, -- 1: anyone who can see the profile sees the albums owned; 0: the count only
+  updated INTEGER
+);
+CREATE TABLE IF NOT EXISTS follows (
+  follower TEXT NOT NULL,
+  followee TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT 'ok',        -- ok, pending (a request to a private profile)
+  PRIMARY KEY (follower, followee)
+);
+CREATE INDEX IF NOT EXISTS follows_followee ON follows(followee, state, at);
+CREATE INDEX IF NOT EXISTS follows_follower ON follows(follower, state, at);
+CREATE TABLE IF NOT EXISTS blocks (
+  uid TEXT NOT NULL,                       -- who blocked
+  blocked TEXT NOT NULL,                   -- who is blocked
+  at INTEGER NOT NULL,
+  PRIMARY KEY (uid, blocked)
+);
+CREATE INDEX IF NOT EXISTS blocks_blocked ON blocks(blocked);
+CREATE TABLE IF NOT EXISTS reserved_handles (handle TEXT PRIMARY KEY COLLATE NOCASE);
+INSERT OR IGNORE INTO reserved_handles (handle) VALUES ('compass'), ('admin'), ('support'), ('help'), ('official'), ('store'), ('marketplace'), ('sxteenways');
+-- encrypted messages (011, src/messages.js): only ciphertext and wrapped keys are stored
+-- account identity public keys (ECDH + ECDSA P-256, JWK); the private key exists only on devices and in the PIN backup
+CREATE TABLE IF NOT EXISTS msg_identities (uid TEXT PRIMARY KEY, ecdh_pub TEXT NOT NULL, sign_pub TEXT NOT NULL, created INTEGER NOT NULL);
+-- each device's public keys, certified by the identity (cert); revoked devices stay so old messages can still be checked
+CREATE TABLE IF NOT EXISTS devices (device_id TEXT PRIMARY KEY, uid TEXT NOT NULL, ecdh_pub TEXT NOT NULL, sign_pub TEXT NOT NULL, cert TEXT NOT NULL, name TEXT, created INTEGER NOT NULL, last_seen INTEGER, revoked INTEGER);
+CREATE INDEX IF NOT EXISTS devices_uid ON devices(uid);
+-- kind dm|group; dm_key = the two uids sorted, so a pair has one DM; epoch goes up when someone leaves (sender keys must be replaced); ver counts changes
+CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name_enc TEXT, created_by TEXT NOT NULL, created INTEGER NOT NULL, dm_key TEXT UNIQUE, epoch INTEGER NOT NULL DEFAULT 0, ver INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL);
+-- role owner|admin|member; state inbox|request|hidden|declined; a member sees messages after joined_seq
+CREATE TABLE IF NOT EXISTS chat_members (chat_id TEXT NOT NULL, uid TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', state TEXT NOT NULL DEFAULT 'inbox', joined INTEGER NOT NULL, joined_seq INTEGER NOT NULL DEFAULT 0, muted INTEGER NOT NULL DEFAULT 0, last_read INTEGER NOT NULL DEFAULT 0, delivered INTEGER NOT NULL DEFAULT 0, typing_at INTEGER, invited_by TEXT, PRIMARY KEY (chat_id, uid));
+CREATE INDEX IF NOT EXISTS chat_members_uid ON chat_members(uid);
+-- kind msg|skey|react|meta|tomb; seq = position in the chat, ver = last change (edits and deletes move it); ciphertext NULL once deleted
+CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, seq INTEGER NOT NULL, ver INTEGER NOT NULL, kind TEXT NOT NULL, sender_uid TEXT NOT NULL, sender_device TEXT NOT NULL, at INTEGER NOT NULL, ciphertext TEXT, sig TEXT, skey_id TEXT, skey_n INTEGER, atts TEXT, size INTEGER NOT NULL DEFAULT 0, edited INTEGER, deleted INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS messages_seq ON messages(chat_id, seq);
+CREATE INDEX IF NOT EXISTS messages_ver ON messages(chat_id, ver);
+-- the message key wrapped for one device (or '@uid' = that account's identity)
+CREATE TABLE IF NOT EXISTS message_keys (message_id TEXT NOT NULL, device_id TEXT NOT NULL, wrapped TEXT NOT NULL, PRIMARY KEY (message_id, device_id));
+-- group sender keys: which distribution message carried each key, and in which membership epoch
+CREATE TABLE IF NOT EXISTS sender_keys (chat_id TEXT NOT NULL, device_id TEXT NOT NULL, key_id TEXT NOT NULL, epoch INTEGER NOT NULL, message_id TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (chat_id, device_id, key_id));
+-- PIN backup of the identity: blob is encrypted on the device; server_secret is released only after a PIN check (stored encrypted, verifier stored as an HMAC)
+CREATE TABLE IF NOT EXISTS key_backups (uid TEXT PRIMARY KEY, blob TEXT NOT NULL, server_secret TEXT NOT NULL, verifier TEXT NOT NULL, vsalt TEXT NOT NULL, iter INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL);
+-- allow = everyone|following|nobody
+CREATE TABLE IF NOT EXISTS msg_settings (uid TEXT PRIMARY KEY, allow TEXT NOT NULL DEFAULT 'everyone');
+-- encrypted attachments in R2 under msg/<chatId>/<random>
+-- 014: preview = the att id of an encrypted MP3 preview of this attachment (bh-stream); it expires with it
+CREATE TABLE IF NOT EXISTS msg_blobs (key TEXT PRIMARY KEY, chat_id TEXT NOT NULL, uid TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER, preview TEXT);
+CREATE INDEX IF NOT EXISTS msg_blobs_exp ON msg_blobs(expires);
+-- 012: a file already in the sender's cloud, shared in a chat by reference (never expires while the file is there)
+CREATE TABLE IF NOT EXISTS msg_refs (id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, uid TEXT NOT NULL, file_key TEXT NOT NULL, name TEXT, size INTEGER NOT NULL, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS msg_refs_chat ON msg_refs(chat_id);
+CREATE INDEX IF NOT EXISTS msg_blobs_chat ON msg_blobs(chat_id);
+-- reports: payload holds only what the reporter's device decrypted and chose to send
+CREATE TABLE IF NOT EXISTS msg_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, reporter TEXT NOT NULL, chat_id TEXT, reported_uid TEXT, reason TEXT, payload TEXT NOT NULL, at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open');
+-- per-user rate limit counters (fixed windows)
+CREATE TABLE IF NOT EXISTS msg_rate (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (k, win));
+-- 010 link sharing: a song or a project gets a link (/s/<id>) that plays in any browser. items: JSON [{id, title, key, dur, w?, ext?}], each key a file in the owner's cloud.
+CREATE TABLE IF NOT EXISTS shares (
+  id TEXT PRIMARY KEY,
+  uid TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  artist TEXT NOT NULL DEFAULT '',
+  cover_key TEXT,
+  items TEXT NOT NULL DEFAULT '[]',
+  allow_download INTEGER NOT NULL DEFAULT 0,
+  require_account INTEGER NOT NULL DEFAULT 0,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  plays INTEGER NOT NULL DEFAULT 0,
+  skin TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS shares_owner_ref ON shares(uid, kind, ref);
+-- 013 folder links: folder = JSON {groups: [{id, title, artist, cover}], icon}; each item in a folder link has g (its project)
+ALTER TABLE shares ADD COLUMN folder TEXT;
+-- 017 selections: links for some discs or a custom list of a project's songs (several links per project)
+ALTER TABLE shares ADD COLUMN sel TEXT;
+ALTER TABLE shares ADD COLUMN sel_id TEXT NOT NULL DEFAULT '';
+-- 018 project logo on links
+ALTER TABLE shares ADD COLUMN logo_key TEXT;
+DROP INDEX IF EXISTS shares_owner_ref;
+CREATE UNIQUE INDEX IF NOT EXISTS shares_owner_ref ON shares(uid, kind, ref, sel_id);
+-- 019 add to library (bh-addlib): the owner lets visitors copy the songs into their own library; share_adds makes each add happen once
+ALTER TABLE shares ADD COLUMN allow_add INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS share_adds (k TEXT PRIMARY KEY, uid TEXT NOT NULL, share_id TEXT NOT NULL, at INTEGER NOT NULL, result TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS share_adds_uid ON share_adds(uid);
+
+-- 016 (bh-sec3): tracked multipart uploads (reserved space, cleaned up hourly) and single-use WebSocket tickets
+CREATE TABLE IF NOT EXISTS cloud_mpu (upload_id TEXT PRIMARY KEY, uid TEXT NOT NULL, key TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS cloud_mpu_created ON cloud_mpu (created);
+CREATE TABLE IF NOT EXISTS ws_tickets (ticket TEXT PRIMARY KEY, uid TEXT NOT NULL, chat_id TEXT NOT NULL, device TEXT NOT NULL, expires INTEGER NOT NULL);
+-- @@020: everything below is migrations-020-charts.sql, unchanged (test/charts.mjs applies that file to the schema above this line).
+-- 020 (bh-charts): chart tracking (Billboard via Luminate, docs/plan-charts.md).
+-- releases.upc: the album's UPC-A (12 digits) or EAN-13 (13 digits), check digit verified; NULL = none yet.
+-- releases.isrcs: JSON {song file name: ISRC} next to releases.files (the song list); each ISRC is 12 characters, uppercase, no dashes.
+-- releases.checkout: 1 = sold with paid checkout (Stripe). The Store offers Buy only when this is on, the price is over $0,
+--   the release is not free, and the Worker has its Stripe and Turnstile secrets.
+ALTER TABLE releases ADD COLUMN upc TEXT;
+ALTER TABLE releases ADD COLUMN isrcs TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE releases ADD COLUMN checkout INTEGER NOT NULL DEFAULT 0;
+-- sales: one row per paid Stripe Checkout Session, made by the webhook; the session id makes it happen once.
+-- token: the numbered copy it delivered (mint(), the same path as claims, cards and grants); no: its copy number.
+-- amount_cents: the album price paid (before any tax); currency: 'usd'. country, postal: the billing address (required at checkout).
+-- livemode: 0 = a Stripe test payment (never counted). refunded_at: refunded or disputed (never counted; the copy stays with the buyer).
+-- redeemed_at: when the buyer opened the copy (stamped by POST /v1/tokens/:id/redeem); a sale counts in the week it was opened.
+-- note: set when the payment could not deliver a copy or the buyer already owned one (refund due; never counted).
+CREATE TABLE IF NOT EXISTS sales (
+  id TEXT PRIMARY KEY,
+  release TEXT NOT NULL,
+  uid TEXT NOT NULL,
+  token TEXT,
+  no INTEGER,
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  country TEXT,
+  postal TEXT,
+  stripe_session TEXT NOT NULL,
+  stripe_payment TEXT,
+  livemode INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  refunded_at INTEGER,
+  redeemed_at INTEGER,
+  note TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sales_session ON sales(stripe_session);
+CREATE INDEX IF NOT EXISTS sales_payment ON sales(stripe_payment);
+CREATE INDEX IF NOT EXISTS sales_token ON sales(token);
+CREATE INDEX IF NOT EXISTS sales_release_created ON sales(release, created_at);
+CREATE INDEX IF NOT EXISTS sales_redeemed ON sales(redeemed_at);
+
+-- @@021: migrations-021-artists-panel.sql, unchanged.
+-- 021: artist pages, album folders and the admin panel's audit trail.
+-- The social profile is the parent; its artist profile is optional (artist_on). An artist page belongs to a profile (profiles.handle); a release links to it with releases.artist_user (008).
+-- The artist name (profiles.artist) can change once every 365 days; support can allow one more change (artist_unlock).
+ALTER TABLE profiles ADD COLUMN artist_changed INTEGER;              -- when the artist name last changed (ms)
+ALTER TABLE profiles ADD COLUMN artist_unlock INTEGER NOT NULL DEFAULT 0; -- 1: support allowed one change before the year is up
+ALTER TABLE profiles ADD COLUMN artist_page TEXT;                    -- JSON: tagline, accent, heroPos, featured, top, sections
+ALTER TABLE profiles ADD COLUMN artist_hero TEXT;                    -- R2 key pub/artist/<uid>/<random>.webp
+ALTER TABLE profiles ADD COLUMN artist_on INTEGER NOT NULL DEFAULT 0;   -- 1: the social profile shows its artist profile (artist page)
+ALTER TABLE profiles ADD COLUMN artist_cdbg TEXT;                    -- R2 key of the artist's CD Player background picture (optional)
+-- folders for albums in the admin panel (a release sits in one folder, or none)
+CREATE TABLE IF NOT EXISTS release_folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+ALTER TABLE releases ADD COLUMN folder TEXT;
+-- what admins changed, newest first in the panel
+CREATE TABLE IF NOT EXISTS admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, uid TEXT, email TEXT, action TEXT NOT NULL, target TEXT, detail TEXT);
+CREATE INDEX IF NOT EXISTS admin_audit_at ON admin_audit(at);
+
+-- @@022: migrations-022-posts.sql, unchanged.
+-- 022: posts for the Social page (src/posts.js): a feed like X. Text up to 500 characters, up to 4 pictures, an optional
+-- Store release card, replies (reply_to) and likes. Pictures live in R2 under pub/posts/<uid>/<random>.<ext>.
+-- Who sees a post follows its author's profile: public profiles to everyone, private ones to approved followers; blocks hide both ways.
+CREATE TABLE IF NOT EXISTS posts (
+  id TEXT PRIMARY KEY,                     -- random, base64url
+  uid TEXT NOT NULL,                       -- the author (profiles.uid)
+  text TEXT NOT NULL DEFAULT '',
+  media TEXT,                              -- JSON [{ key, w, h }] (R2 keys)
+  release TEXT,                            -- a listed Store release (releases.id)
+  reply_to TEXT,                           -- the post this answers (posts.id), NULL for a top-level post
+  created INTEGER NOT NULL,                -- ms
+  likes INTEGER NOT NULL DEFAULT 0,
+  replies INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS posts_uid_created ON posts(uid, created);
+CREATE INDEX IF NOT EXISTS posts_reply_created ON posts(reply_to, created);
+CREATE TABLE IF NOT EXISTS post_likes (post TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, uid));
+CREATE INDEX IF NOT EXISTS post_likes_uid ON post_likes(uid);
+
+-- @@023: migrations-023-song-posts.sql, unchanged.
+-- 023: song posts (src/posts.js). An artist profile (profiles.artist_on = 1) can post one song with a post: the audio is uploaded
+-- first in parts (post_audio, R2 multipart, pub/songs/<uid>/<random>.<ext>), then attached to the post (posts.song, JSON: key, type,
+-- size, title, duration, cover, theme). Listeners' plays (one per listener per song per day, after ~30 s) and library adds are
+-- counted for the poster's stats. Apply after 022.
+ALTER TABLE posts ADD COLUMN song TEXT;                              -- JSON { key, type, size, title, duration, cover: { key, w, h } | null, theme }
+ALTER TABLE posts ADD COLUMN plays INTEGER NOT NULL DEFAULT 0;       -- counted plays of its song (post_plays rows)
+-- audio being uploaded for a song post: open -> ready (all parts in) -> used (attached to a post); unused uploads go after a day
+CREATE TABLE IF NOT EXISTS post_audio (id TEXT PRIMARY KEY, uid TEXT NOT NULL, size INTEGER NOT NULL, got INTEGER NOT NULL DEFAULT 0, key TEXT, upload_id TEXT, type TEXT, parts TEXT NOT NULL DEFAULT '[]', state TEXT NOT NULL DEFAULT 'open', post TEXT, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS post_audio_uid ON post_audio(uid, state);
+CREATE INDEX IF NOT EXISTS post_audio_created ON post_audio(state, created);
+-- a play counts once a listener has heard ~30 s (or the whole song when shorter); at most one per listener, song and UTC day
+CREATE TABLE IF NOT EXISTS post_plays (post TEXT NOT NULL, uid TEXT NOT NULL, day TEXT NOT NULL, at INTEGER NOT NULL, source TEXT NOT NULL, PRIMARY KEY (post, uid, day));
+CREATE INDEX IF NOT EXISTS post_plays_post_at ON post_plays(post, at);
+-- songs added to someone's library; kept when the post goes, so their library can say "no longer available"
+CREATE TABLE IF NOT EXISTS post_saves (post TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL, title TEXT, artist TEXT, handle TEXT, PRIMARY KEY (post, uid));
+CREATE INDEX IF NOT EXISTS post_saves_uid ON post_saves(uid, at);
+CREATE INDEX IF NOT EXISTS post_saves_post_at ON post_saves(post, at);
+-- 024: friends, search and "For you" (bh-social2). Apply after 023.
+-- Muting someone hides their posts from your feeds (For you, Following, Explore) and from your search results; they aren't
+-- told, and follows stay as they are. Friends are mutual follows (follows rows both ways, state ok): no table of their own.
+CREATE TABLE IF NOT EXISTS mutes (
+  uid TEXT NOT NULL,                       -- who muted
+  muted TEXT NOT NULL,                     -- who is muted
+  at INTEGER NOT NULL,
+  PRIMARY KEY (uid, muted)
+);
+-- "For you" reads recent posts from everyone (out-of-network candidates) and what the people you follow played lately
+CREATE INDEX IF NOT EXISTS posts_created ON posts(created);
+CREATE INDEX IF NOT EXISTS post_plays_uid ON post_plays(uid, at);
+
+-- 025: the X side of the Social page (bh-social-x, src/feed2.js and src/linkpreview.js). Apply after 024.
+-- Reposts and quote posts, bookmarks, polls, @mentions and #hashtags (Trending), threads, a pinned post, editing within
+-- 30 minutes (the earlier text is kept here, never shown), link previews (fetched by the server, cached) and view counts.
+-- Who may see any of it follows the post it belongs to (src/posts.js: public profile, approved followers, no block either way).
+ALTER TABLE posts ADD COLUMN reposts INTEGER NOT NULL DEFAULT 0;     -- reposts rows
+ALTER TABLE posts ADD COLUMN quotes INTEGER NOT NULL DEFAULT 0;      -- posts quoting this one
+ALTER TABLE posts ADD COLUMN quote_of TEXT;                          -- the post this one quotes (posts.id); it may be gone since
+ALTER TABLE posts ADD COLUMN thread_of TEXT;                         -- a thread (your own posts, one after another): its first post's id
+ALTER TABLE posts ADD COLUMN thread_n INTEGER;                       -- place in the thread: 0 is the first post
+ALTER TABLE posts ADD COLUMN poll TEXT;                              -- JSON { options: [text], ends (ms) }; votes in poll_votes
+ALTER TABLE posts ADD COLUMN edited INTEGER;                         -- when the text was last edited (ms); earlier texts in post_edits
+ALTER TABLE posts ADD COLUMN link TEXT;                              -- the first https link in the text (its preview: link_previews)
+ALTER TABLE posts ADD COLUMN views INTEGER NOT NULL DEFAULT 0;       -- post_views rows (once per viewer per post per UTC day)
+ALTER TABLE profiles ADD COLUMN pinned TEXT;                         -- the post pinned to the top of the profile (posts.id)
+CREATE INDEX IF NOT EXISTS posts_quote ON posts(quote_of);
+CREATE INDEX IF NOT EXISTS posts_thread ON posts(thread_of, thread_n);
+-- a repost puts someone's post in your followers' feeds ("<you> reposted"); one per person and post
+CREATE TABLE IF NOT EXISTS reposts (post TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, uid));
+CREATE INDEX IF NOT EXISTS reposts_uid_at ON reposts(uid, at);
+CREATE INDEX IF NOT EXISTS reposts_post_at ON reposts(post, at);
+-- bookmarks are private: only their owner ever reads them
+CREATE TABLE IF NOT EXISTS bookmarks (uid TEXT NOT NULL, post TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uid, post));
+CREATE INDEX IF NOT EXISTS bookmarks_uid_at ON bookmarks(uid, at);
+CREATE INDEX IF NOT EXISTS bookmarks_post ON bookmarks(post);
+-- one vote per account and poll; choice is the option's index
+CREATE TABLE IF NOT EXISTS poll_votes (post TEXT NOT NULL, uid TEXT NOT NULL, choice INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, uid));
+-- the text a post had before each edit (n = 1 is the original); kept on the server, never sent to apps
+CREATE TABLE IF NOT EXISTS post_edits (post TEXT NOT NULL, n INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, n));
+-- #hashtags in a post (lower case, without the #); Trending counts the people who used one in the last 24 hours
+CREATE TABLE IF NOT EXISTS post_tags (post TEXT NOT NULL, tag TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, tag));
+CREATE INDEX IF NOT EXISTS post_tags_tag ON post_tags(tag, at);
+CREATE INDEX IF NOT EXISTS post_tags_at ON post_tags(at);
+-- @mentions: the people a post names (they get a notification unless a block or a mute is in the way)
+CREATE TABLE IF NOT EXISTS post_mentions (post TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, uid));
+CREATE INDEX IF NOT EXISTS post_mentions_uid ON post_mentions(uid, at);
+-- a view counts once per viewer, post and UTC day; the author's own views don't count
+CREATE TABLE IF NOT EXISTS post_views (post TEXT NOT NULL, uid TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (post, uid, day));
+-- link previews, fetched by the server (https only, public addresses only, 4 s, 512 KB of HTML), one row per link
+CREATE TABLE IF NOT EXISTS link_previews (url TEXT PRIMARY KEY, ok INTEGER NOT NULL, title TEXT, descr TEXT, site TEXT, image TEXT, fetched INTEGER NOT NULL);
+
+-- 026 (bh-social-tg): Telegram-style chats (src/messages.js). Apply after 024 (and after 025 if it exists; nothing here depends on it).
+-- Saved Messages, channels, group and channel profiles, invite links, bans, pinned messages, delete for me, disappearing messages,
+-- each person's chat list (pinned and archived chats) and their chat folders. No message content is stored here: only opaque
+-- ids, flags, counts and timers, except for public channels, which are not end-to-end encrypted and say so.
+-- chats.kind is now dm | group | self (Saved Messages, one per person) | channel.
+ALTER TABLE chats ADD COLUMN public INTEGER NOT NULL DEFAULT 0;     -- 1: a public channel. Not end-to-end encrypted: its posts, name and description are readable by the server
+ALTER TABLE chats ADD COLUMN handle TEXT;                           -- public channels: @handle (join link compass channel @handle)
+ALTER TABLE chats ADD COLUMN title TEXT;                            -- public channels: the name (plain, it is public). Other chats keep theirs in encrypted meta messages
+ALTER TABLE chats ADD COLUMN about TEXT;                            -- public channels: the description (plain)
+ALTER TABLE chats ADD COLUMN photo TEXT;                            -- the chat photo: JSON { att } (an attachment that doesn't expire); public channels add its key (ref)
+ALTER TABLE chats ADD COLUMN ttl INTEGER;                           -- disappearing messages: ms after sending (1 day or 1 week), NULL = off
+CREATE UNIQUE INDEX IF NOT EXISTS chats_handle ON chats(handle COLLATE NOCASE);
+-- disappearing messages: the server deletes a message (and its attachments) once expires has passed (hourly, and never serves it after)
+ALTER TABLE messages ADD COLUMN expires INTEGER;
+CREATE INDEX IF NOT EXISTS messages_exp ON messages(expires);
+-- channels: how many subscribers have seen a post (counted when their read marker passes it)
+ALTER TABLE messages ADD COLUMN views INTEGER NOT NULL DEFAULT 0;
+-- each person's chat list: pinned (when it was pinned, NULL = not pinned) and archived
+ALTER TABLE chat_members ADD COLUMN pinned INTEGER;
+ALTER TABLE chat_members ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+-- pinned messages of a chat (opaque message ids; the pin bar decrypts the message on the device)
+CREATE TABLE IF NOT EXISTS chat_pins (chat_id TEXT NOT NULL, message_id TEXT NOT NULL, by_uid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (chat_id, message_id));
+-- invite links for groups and channels. preview: an encrypted card (name, description) whose key is only in the link itself
+CREATE TABLE IF NOT EXISTS chat_invites (code TEXT PRIMARY KEY, chat_id TEXT NOT NULL, by_uid TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER, preview TEXT);
+CREATE INDEX IF NOT EXISTS chat_invites_chat ON chat_invites(chat_id);
+-- people removed and banned from a group or channel: they can't join again by link or be added until unbanned
+CREATE TABLE IF NOT EXISTS chat_bans (chat_id TEXT NOT NULL, uid TEXT NOT NULL, by_uid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (chat_id, uid));
+-- delete for me: messages one person hid on all their devices
+CREATE TABLE IF NOT EXISTS msg_hidden (uid TEXT NOT NULL, message_id TEXT NOT NULL, chat_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uid, message_id));
+CREATE INDEX IF NOT EXISTS msg_hidden_chat ON msg_hidden(uid, chat_id);
+-- chat folders (names and which chats are in them), encrypted on the device with the account's message identity
+CREATE TABLE IF NOT EXISTS msg_prefs (uid TEXT PRIMARY KEY, blob TEXT NOT NULL, updated INTEGER NOT NULL);
+-- forwarded messages: may they name me ("Forwarded from …")? everyone | nobody. The sender's app puts the choice inside each message
+ALTER TABLE msg_settings ADD COLUMN fwd TEXT NOT NULL DEFAULT 'everyone';
+-- @@027: migrations-027-calls.sql, unchanged.
+-- 027: voice and video calls (bh-calls, src/calls.js). Apply after 026.
+-- Only metadata: who called whom, in which chat, when, how long and how it ended. Voice, video and screens go device to
+-- device (WebRTC, DTLS-SRTP); the signaling (SDP offers and answers, ICE candidates) is end-to-end encrypted and never stored.
+-- status: ringing | active | ended | missed | declined | busy. reason: timeout | cancel (missed), declined | busy,
+-- hangup | failed | lost (ended; lost = no heartbeat for 90 s). seen: the last sign of life (ringing: when it started).
+-- silent: it rang quietly (the callee muted the chat or the caller).
+CREATE TABLE IF NOT EXISTS calls (
+  id TEXT PRIMARY KEY,
+  chat_id TEXT NOT NULL,
+  caller TEXT NOT NULL,
+  callee TEXT NOT NULL,
+  caller_device TEXT NOT NULL,
+  callee_device TEXT,
+  video INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  reason TEXT,
+  created INTEGER NOT NULL,
+  answered INTEGER,
+  ended INTEGER,
+  seen INTEGER NOT NULL,
+  duration INTEGER,
+  silent INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS calls_chat ON calls(chat_id, created);
+CREATE INDEX IF NOT EXISTS calls_caller ON calls(caller, status);
+CREATE INDEX IF NOT EXISTS calls_callee ON calls(callee, status);
+-- @@028: migrations-028-msg-bans.sql, unchanged.
+-- 028: banning an account from Messages (bh-web-messages, the admin panel's Messages page). Apply after 027.
+-- Why a table: a ban is per-account state set by an admin, and none of the existing tables can hold it safely (msg_settings
+-- is the person's own and they can change it). A banned account can still read its chats, leave them and delete its own
+-- messages, but can't send, start or join chats, upload files or make invite links. Nothing about message content is stored.
+CREATE TABLE IF NOT EXISTS msg_bans (uid TEXT PRIMARY KEY, by_uid TEXT, by_email TEXT, reason TEXT, at INTEGER NOT NULL);
