@@ -1580,6 +1580,9 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-ty { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--pt3); }
 .cdr-tags { display: flex; gap: 3px; overflow: hidden; } .cdr-tag { flex: none; }
 .cdr-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border-radius: 99px; background: var(--p5); color: var(--pt); font-style: normal; font-size: 10.5px; line-height: 16px; }
+.cdr-lkm, .cdr-clm { position: absolute; right: 4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: rgba(0,0,0,.74); color: #fff; } .cdr-lkm { top: 4px; } .cdr-clm { bottom: 4px; } /* bh-drawer-sendto: linked copy, lives in the cloud */
+.ds-q { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line, rgba(128,128,128,.4)); background: var(--p3, transparent); color: inherit; font: inherit; font-size: 14px; }
+.ds-list { max-height: 44vh; overflow: auto; margin-top: 8px; border: 1px solid var(--line, rgba(128,128,128,.3)); border-radius: 8px; } .ds-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-size: 14px; } .ds-row:hover { background: var(--p4); } .ds-row.on { background: color-mix(in srgb, var(--pt) 22%, var(--p3)); outline: 1px solid var(--pt); outline-offset: -1px; } .ds-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 0; background: none; color: inherit; padding: 0; flex: none; } .ds-mv { margin-left: 8px; white-space: nowrap; }
 .cdr-pin { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; border-radius: 4px; background: rgba(0,0,0,.74); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 16px; }
 .cdr-ren { width: 100%; height: 22px; padding: 0 4px; border-radius: 4px; border: 1px solid var(--pt2); background: var(--p1); color: var(--pt); font: 600 12.5px var(--f); }
 .cdr-empty { grid-column: 1 / -1; margin: 16px 4px; color: var(--pt2); font-size: 13px; }
@@ -4778,7 +4781,7 @@ function luApply(snap, word) { const o = JSON.parse(snap), keep = luSnap(); LU.b
   LU.base = luSnap(); toast(word); return keep; }
 function luUndo() { if (!LU.stack.length) return toast('Nothing to undo'); LU.redo.push(luApply(LU.stack.pop(), 'Undone')); }
 function luRedo() { if (!LU.redo.length) return toast('Nothing to redo'); LU.stack.push(luApply(LU.redo.pop(), 'Redone')); }
-const save = () => { if (!LOADED) return; luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false } })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
+const save = () => { if (!LOADED) return; DRWLK = null; luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false } })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
 
 /* saving the whole library takes a few ms: redraws and plays gather into one save when the app is idle; leaving or hiding the window saves at once */
 function saveSoon(keep) { if (!UI.inNav && !keep) UI.pv = (UI.pv || 0) + 1; if (saveSoon.t) return; saveSoon.t = setTimeout(() => { const go = () => { saveSoon.t = null; saveQuiet(); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : go(); }, 700); } /* keep: nothing shown changed (the playing song, the window), so kept pages stay */
@@ -4834,11 +4837,24 @@ function normalize() {
 }
 
 /* ---------- file storage (IndexedDB) ---------- */
+/* bh-drawer-sendto: light copies. A drawer file with `lk` (its ups entry in c.drawer) has no bytes of its own: it reads the stored file `lk` names. The DB layer
+   follows that link, so every reader sees the same file; writing to a linked key makes it a real copy first (copy-on-write), and deleting the stored file hands
+   its bytes to a copy that still needs them. DRWLK is rebuilt from the drawers whenever they were saved. */
+var DRWLK = null;
+function drwLkMap() { if (DRWLK) return DRWLK; const m = new Map(), t = new Set(); let ok = true; try { (S.cols || []).forEach(c => { const D = c.drawer; if (D && Array.isArray(D.ups)) D.ups.forEach(u => { if (u && u.lk && u.lk !== u.src) { m.set(u.src, u.lk); t.add(u.lk); } }); }); } catch (e) { ok = false; } m.t = t; return ok ? (DRWLK = m) : m; }
+const drwRoot = src => { const m = drwLkMap(); let k = src, n = 0; while (m.has(k) && n++ < 8) k = m.get(k); return k; }; /* the stored file a drawer file reads */
+const drwUpOf = src => { for (const c of S.cols || []) { const D = c.drawer, u = D && Array.isArray(D.ups) && D.ups.find(x => x.src === src); if (u) return { c, u }; } return null; };
 const DB = {
   open() { return this._db = this._db || new Promise((res, rej) => { const r = indexedDB.open('glassroom', 1); /* one connection for the session, not one per read */ r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => { r.result.onclose = () => { this._db = null; }; res(r.result); }; r.onerror = () => { this._db = null; rej(r.error); }; }); },
-  async put(id, blob) { try { const d = await this.open(); return await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch (e) { return null; } },
-  async get(id) { try { const d = await this.open(); return await new Promise((res, rej) => { const q = d.transaction('files').objectStore('files').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { return null; } },
-  async del(id) { try { const d = await this.open(); d.transaction('files', 'readwrite').objectStore('files').delete(id); } catch (e) { } if (/^art:[^:]+$/.test(id)) imgDrop(id.slice(4)); }
+  async rawPut(id, blob) { try { const d = await this.open(); return await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch (e) { return null; } },
+  async rawGet(id) { try { const d = await this.open(); return await new Promise((res, rej) => { const q = d.transaction('files').objectStore('files').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { return null; } },
+  async put(id, blob) { try { const m = drwLkMap(); if (m.has(id)) { const o = drwUpOf(id); if (o) delete o.u.lk; DRWLK = null; } /* a linked copy that is written to becomes a real one */
+      else if (m.t.has(id)) { const old = await this.rawGet(id); if (old) await this.handOver(id, old); } /* the stored file is replaced: the copies keep the bytes they had */ } catch (e) { }
+    return this.rawPut(id, blob); },
+  async get(id) { let b = await this.rawGet(drwRoot(id)); if (!b && drwRoot(id) !== id) b = await this.rawGet(id); return b; },
+  async handOver(id, blob) { const m = drwLkMap(), L = [...m].filter(([k, v]) => v === id).map(([k]) => drwUpOf(k)).filter(Boolean); if (!L.length) return; const first = L[0]; await this.rawPut(first.u.src, blob); delete first.u.lk; L.slice(1).forEach(o => { o.u.lk = first.u.src; }); DRWLK = null; },
+  async evict(id) { try { const d = await this.open(); d.transaction('files', 'readwrite').objectStore('files').delete(id); } catch (e) { } }, /* only the bytes on this computer: the cloud keeps its copy */
+  async del(id) { try { const m = drwLkMap(); if (m.has(id)) return; /* a linked copy owns no bytes */ if (m.t.has(id)) { const b = await this.rawGet(id); if (b) await this.handOver(id, b); save(); } const d = await this.open(); d.transaction('files', 'readwrite').objectStore('files').delete(id); } catch (e) { } if (/^art:[^:]+$/.test(id)) imgDrop(id.slice(4)); }
 };
 
 /* ---------- audio engine + EQ + analyser ---------- */
@@ -6437,6 +6453,7 @@ function openModal(kind, id, x = {}) {
         ${block('')}
         ${G.map(g => `<details class="tm-grp" open><summary>${ico('folder', 14)} <b>${esc(g.name)}</b><span class="grow"></span><button class="linkbtn" data-act="tm-gren" data-id="${t.id}" data-k="${g.id}">Rename</button><button class="linkbtn" data-act="tm-gdel" data-id="${t.id}" data-k="${g.id}">Remove</button></summary>${block(g.id)}</details>`).join('')}</div>
       <div class="cov-foot">${window.tpDesktop && tpDesktop.proj ? `<button class="btn" data-act="tm-link" data-id="${t.id}">${ico('link', 14)} Link a project file</button>` : ''}<button class="btn" data-act="tm-ver-add" data-id="${t.id}">${ico('plus', 14)} Add a version</button><button class="btn" data-act="tm-gnew" data-id="${t.id}">${ico('folder', 14)} New folder</button><span class="grow"></span><button class="btn primary" data-act="close-modal">Done</button></div>`;
+  } else if (kind === 'dsend') { h = drwSendHTML(); /* bh-drawer-sendto */
   } else if (kind === 'dtool') { h = drwToolHTML(); /* bh-drawer-cloud: Clear duplicates, Clean up */
   } else if (kind === 'ficon') { h = ficonHTML(id); /* bh-folders: the folder icon window */
   } else if (kind === 'folddel') { h = folderDelHTML(id);
@@ -8473,16 +8490,16 @@ const drwCK = src => 'dr:' + String(src).replace(/^cdimg:/, ''); /* a drawer sou
 const cloudDb = k => /^dr:/.test(k) ? 'cdimg:' + k.slice(3) : k; /* and back to its name on this computer */
 /* what goes up in the library list: below Artist, only what the drawer held before the paid features (no source files, links, versions or icons) */
 function drwForCloud(D) { if (drwPaid() || !D || !Array.isArray(D.ups)) return D; const fs = new Set(D.ups.filter(u => u.file).map(u => u.src)), items = {};
-  for (const [k, v] of Object.entries(D.items || {})) if (!fs.has(k) && !/^wl:/.test(k)) items[k] = v; const { vers, links, icons, ...r } = D; return { ...r, ups: D.ups.filter(u => !u.file), items }; }
+  for (const [k, v] of Object.entries(D.items || {})) if (!fs.has(k) && !/^wl:/.test(k)) items[k] = v; const { vers, links, icons, keep, ...r } = D; return { ...r, ups: D.ups.filter(u => !u.file), items }; }
 /* the list that came down is newer than what this computer keeps: below Artist nothing local is dropped */
 function drwKeepLocal(d, prev) { if (!prev || !Array.isArray(prev.ups)) return d; const have = new Set(d.ups.map(u => u.src));
   prev.ups.filter(u => u.file && !have.has(u.src)).forEach(u => { d.ups.push(u); if (prev.items && prev.items[u.src]) d.items[u.src] = prev.items[u.src]; });
-  for (const k of ['vers', 'links', 'icons']) if (prev[k] && !d[k]) d[k] = prev[k]; for (const [k, v] of Object.entries(prev.items || {})) if (/^wl:/.test(k) && !d.items[k]) d.items[k] = v; return d; }
+  for (const k of ['vers', 'links', 'icons', 'keep']) if (prev[k] && !d[k]) d[k] = prev[k]; for (const [k, v] of Object.entries(prev.items || {})) if (/^wl:/.test(k) && !d.items[k]) d.items[k] = v; return d; }
 async function drwFetchFiles(C) { /* source files another computer uploaded: fetched here (Artist and up) */
-  const miss = []; for (const c of S.cols) { if (!c.drawer) continue; for (const u of drwOf(c).ups) if (u.file && !srcs[u.src] && !(await DB.get(u.src))) miss.push(u.src); } if (!miss.length) return;
-  const h = await C.json('POST', '/v1/cloud/have', { keys: miss.map(drwCK) }), there = new Set((h && h.ok && h.data.have) || []);
-  for (const src of miss) { if (!there.has(drwCK(src))) continue; const f = await C.get(drwCK(src)).catch(() => null); if (f && f.ok) { const b = new Blob([f.data], { type: f.type }); await DB.put(src, b); srcs[src] = URL.createObjectURL(b); } } }
-function drwCloudDrop(list) { const C = CLD(); if (!C || !list.length) return; C.json('POST', '/v1/cloud/remove', { keys: list.flatMap(x => [x.src, drwCK(x.src)]).filter(k => /^[A-Za-z0-9:_.-]{1,120}$/.test(k)) }).then(r => { if (r && r.ok && S.cloud) S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; }).catch(() => { }); }
+  const miss = []; for (const c of S.cols) { if (!c.drawer) continue; for (const u of drwOf(c).ups) if (u.file && !srcs[u.src] && drwKept(c, (drwOf(c).items[u.src] || {}).f || null) && !(await DB.get(u.src))) miss.push(u.src); } if (!miss.length) return; /* bh-drawer-sendto: a kept folder stays downloaded; the rest of the cloud files download when opened */
+  const h = await C.json('POST', '/v1/cloud/have', { keys: miss.map(s => drwCK(drwRoot(s))) }), there = new Set((h && h.ok && h.data.have) || []);
+  for (const src of miss) { const rk = drwCK(drwRoot(src)); if (!there.has(rk)) continue; const f = await C.get(rk).catch(() => null); if (f && f.ok) { (S.drwUp = S.drwUp || {})[rk] = 1; const b = new Blob([f.data], { type: f.type }); await DB.rawPut(drwRoot(src), b); srcs[src] = URL.createObjectURL(b); } } }
+function drwCloudDrop(list) { const C = CLD(); if (!C || !list.length) return; list.forEach(x => { if (S.drwUp) { delete S.drwUp[x.src]; delete S.drwUp[drwCK(x.src)]; } }); C.json('POST', '/v1/cloud/remove', { keys: list.flatMap(x => [x.src, drwCK(x.src)]).filter(k => /^[A-Za-z0-9:_.-]{1,120}$/.test(k)) }).then(r => { if (r && r.ok && S.cloud) S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; }).catch(() => { }); }
 /* ---- storage tools (Artist and up) ---- */
 const DRW_BIG = 25 * 1024 * 1024;
 const drwHex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -8492,7 +8509,7 @@ function drwSheetLayers(c) { const out = [], sh = d => d && typeof d === 'object
   [(S.cd.designs || {})[c.id], ...((S.cd.alts || {})[c.id] || [])].forEach(d => sh(d).forEach(sd => ((sd && sd.layers) || []).forEach(l => { if (l && l.type === 'img') out.push(l); }))); return out; }
 function drwUsedSrcs(c) { const s = new Set(); drwSheetLayers(c).forEach(l => { if (l.src) s.add(l.src); if (l.mask && l.mask.src) s.add(l.mask.src); }); if (c.logo) s.add(c.logo); S.tracks.forEach(t => (t.links || []).forEach(L => { if (L.file) s.add(L.file); })); return s; }
 /* a file out of the drawer into Recently deleted (its bytes stay on this computer for the 30 days) */
-function drwTrashUp(c, u) { const D = drwOf(c, true), it = D.items[u.src]; D.ups = D.ups.filter(x => x.src !== u.src); delete D.items[u.src]; D.at = Date.now();
+function drwTrashUp(c, u) { if (drwLkMap().t.has(u.src)) DB.get(u.src).then(b => b && DB.handOver(u.src, b)).then(() => save()); /* bh-drawer-sendto: deleting one side never deletes the other */ const D = drwOf(c, true), it = D.items[u.src]; D.ups = D.ups.filter(x => x.src !== u.src); delete D.items[u.src]; D.at = Date.now();
   S.trash.unshift({ kind: 'dfile', at: Date.now(), cid: c.id, cname: c.name, up: { ...u }, item: it ? JSON.parse(JSON.stringify(it)) : null }); }
 function drwTrashFolder(c, f) { const D = drwOf(c, true), ic = D.icons && D.icons[f.id]; D.folders = D.folders.filter(x => x.id !== f.id); if (D.icons) delete D.icons[f.id]; D.at = Date.now();
   S.trash.unshift({ kind: 'dfolder', at: Date.now(), cid: c.id, cname: c.name, f: { ...f }, icon: ic || null }); }
@@ -8511,7 +8528,7 @@ function trashPurgeDrawer(x) { if (x.kind === 'dfile') { const keep = S.cols.som
 async function drwFiles() { const out = []; for (const c of drwCols()) for (const u of drwOf(c).ups) { const b = await DB.get(u.src); if (b) out.push({ c, u, b, size: b.size || 0 }); } return out; }
 async function drwScanDups() { const groups = [], by = new Map();
   for (const f of await drwFiles()) { if (!f.size) continue; const h = f.c.id + ':' + await drwSha(f.b); by.set(h, [...(by.get(h) || []), f]); }
-  for (const L of by.values()) if (L.length > 1) groups.push({ c: L[0].c, keep: L[0], dups: L.slice(1) }); return groups; }
+  for (const L0 of by.values()) { const seen = new Set(), L = L0.filter(f => { const r = drwRoot(f.u.src); if (seen.has(r)) return false; seen.add(r); return true; }); /* light copies are one stored file already */ if (L.length > 1) groups.push({ c: L[0].c, keep: L[0], dups: L.slice(1) }); } return groups; }
 function drwDupApply(groups) { let n = 0, saved = 0;
   for (const g of groups) { const c = g.c, D = drwOf(c, true), k = D.ups.find(x => x.src === g.keep.u.src);
     for (const d of g.dups) { const du = D.ups.find(x => x.src === d.u.src); if (!du || !k) continue; /* the copy's users now use the one we keep */
@@ -8538,15 +8555,15 @@ async function drwPngLess(b) { try { const bm = await createImageBitmap(b), cv =
     const a = x.getImageData(0, 0, cv.width, cv.height).data, bm2 = await createImageBitmap(o), c2 = document.createElement('canvas'); c2.width = bm2.width; c2.height = bm2.height; const y = c2.getContext('2d'); y.drawImage(bm2, 0, 0); bm2.close(); const z = y.getImageData(0, 0, c2.width, c2.height).data;
     if (a.length !== z.length) return null; for (let i = 0; i < a.length; i++) if (a[i] !== z[i]) return null; return o; } catch (e) { return null; } }
 async function drwCompress() { if (!drwPaid() || S.drwAuto === false || drwCompress.busy) return 0; drwCompress.busy = true; let saved = 0; const seen = S.drwOpt = S.drwOpt || {};
-  try { for (const c of drwCols()) for (const u of drwOf(c).ups) { if (u.file || seen[u.src]) continue; const b = await DB.get(u.src); if (!b) continue; seen[u.src] = 1; if (b.type !== 'image/png' || b.size < 20000) continue;
+  try { for (const c of drwCols()) for (const u of drwOf(c).ups) { if (u.file || seen[u.src] || drwLinked(u.src)) continue; const b = await DB.get(u.src); if (!b) continue; seen[u.src] = 1; if (b.type !== 'image/png' || b.size < 20000) continue;
       const o = await drwPngLess(b); if (!o) continue; await DB.put(u.src, o); if (srcs[u.src]) try { URL.revokeObjectURL(srcs[u.src]); } catch (e) { } srcs[u.src] = URL.createObjectURL(o); saved += b.size - o.size; }
     if (saved) { S.drwSaved = (S.drwSaved || 0) + saved; save(); renderPsDrawer(); } } finally { drwCompress.busy = false; } return saved; }
-async function drwSizes() { let local = 0, n = 0; for (const c of drwCols()) for (const u of drwOf(c).ups) { const b = await DB.get(u.src); if (b) { local += b.size || 0; n++; } } UI.drwSz = { local, n, at: Date.now() }; return UI.drwSz; }
-function drwToolMenu(x, y) { if (!drwPaid()) return; ctxMenu(x, y, [{ head: 'Storage tools' }, { label: 'Automatic compression: ' + (S.drwAuto === false ? 'Off' : 'On'), act: 'cdr-dtauto', icon: 'save' }, { label: 'Clear duplicates…', act: 'cdr-dtopen', k: 'dups', icon: 'copy' }, { label: 'Clean up…', act: 'cdr-dtopen', k: 'clean', icon: 'trash' }]); }
+async function drwSizes() { let local = 0, n = 0, linked = 0; const seen = new Set(); for (const c of drwCols()) for (const u of drwOf(c).ups) { const r = drwRoot(u.src); if (seen.has(r)) { linked++; continue; } seen.add(r); const b = await DB.get(r); if (b) { local += b.size || 0; n++; } } UI.drwSz = { local, n, linked, at: Date.now() }; return UI.drwSz; } /* each stored file once: a light copy adds nothing */
+function drwToolMenu(x, y) { if (!drwPaid()) return; ctxMenu(x, y, [{ head: 'Storage tools' }, { label: 'Clear local cache', act: 'cdr-cclear', icon: 'cloud2' }, { label: 'Automatic compression: ' + (S.drwAuto === false ? 'Off' : 'On'), act: 'cdr-dtauto', icon: 'save' }, { label: 'Clear duplicates…', act: 'cdr-dtopen', k: 'dups', icon: 'copy' }, { label: 'Clean up…', act: 'cdr-dtopen', k: 'clean', icon: 'trash' }]); }
 function drwStoreHTML() { const z = UI.drwSz, mine = `<p class="faint small" style="margin:0 0 8px">${z ? `${bytes(z.local)} in ${plural(z.n, 'drawer file')} on this computer.` : ''}</p>`;
   if (!drwPaid()) return z ? `<div class="cap"><div class="cap-h"><b>Content Drawer</b></div>${mine}</div>` : ''; /* everyone sees the drawer's true size; only paid plans see the tools */
-  return `<div class="cap" id="drwtools"><div class="cap-h"><b>Content Drawer</b></div><p class="faint small" style="margin:0 0 8px">${z ? `${bytes(z.local)} in ${plural(z.n, 'drawer file')} on this computer. ` : ''}${S.drwSaved ? `Saved ${bytes(S.drwSaved)} by compression so far. ` : ''}Everything removed waits in Recently deleted for 30 days.</p>
-    <div class="crow"><button class="btn sm" data-act="cdr-dtauto">Automatic compression: ${S.drwAuto === false ? 'Off' : 'On'}</button><button class="btn sm" data-act="cdr-dtopen" data-k="dups">Clear duplicates…</button><button class="btn sm" data-act="cdr-dtopen" data-k="clean">Clean up…</button></div></div>`; }
+  return `<div class="cap" id="drwtools"><div class="cap-h"><b>Content Drawer</b></div><p class="faint small" style="margin:0 0 8px">${z ? `${bytes(z.local)} in ${plural(z.n, 'drawer file')} on this computer${z.linked ? ` (${plural(z.linked, 'linked copy', 'linked copies')} share their space)` : ''}. ` : ''}${S.drwSaved ? `Saved ${bytes(S.drwSaved)} by compression so far. ` : ''}Everything removed waits in Recently deleted for 30 days.</p>
+    <div class="crow"><button class="btn sm" data-act="cdr-dtauto">Automatic compression: ${S.drwAuto === false ? 'Off' : 'On'}</button><button class="btn sm" data-act="cdr-dtopen" data-k="dups">Clear duplicates…</button><button class="btn sm" data-act="cdr-dtopen" data-k="clean">Clean up…</button><button class="btn sm" data-act="cdr-cclear">Clear local cache</button></div></div>`; }
 function drwToolHTML() { const T = UI.dt || {}, rows = T.rows || [];
   if (T.kind === 'dups') { const tot = rows.reduce((a, g) => a + g.dups.reduce((b, d) => b + d.size, 0), 0), n = rows.reduce((a, g) => a + g.dups.length, 0);
     return `<div class="cov-head"><h2>Clear duplicates</h2><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div><div class="cov-body">${T.busy ? '<p class="faint">Looking…</p>' : n ? `<p class="faint small">${plural(n, 'copy', 'copies')} of files you already have (same contents) would go to Recently deleted, saving ${bytes(tot)}. One of each stays, and every folder and track that used a copy uses it.</p>
@@ -8573,12 +8590,13 @@ function drwClean(D) {
   for (const [k, v] of Object.entries(I).slice(0, 3000)) { if (k.length > 200 || /^(__proto__|constructor|prototype)$/.test(k) || !v || typeof v !== 'object') continue;
     const o = {}, tags = [...new Set((Array.isArray(v.tags) ? v.tags : []).filter(t => typeof t === 'string').map(drwTag).filter(Boolean))].slice(0, 16), parts = [...new Set((Array.isArray(v.parts) ? v.parts : []).filter(p => DRW_PART[p]))];
     if (okRef(v.f)) o.f = v.f; if (tags.length) o.tags = tags; if (parts.length) o.parts = parts; if (s(v.name, 60).trim()) o.name = s(v.name, 60).trim(); if (v.hid) o.hid = 1; if (Object.keys(o).length) items[k] = o; }
-  const ups = (Array.isArray(D.ups) ? D.ups : []).filter(u => u && typeof u.src === 'string' && /^cdimg:[\w-]{1,40}$/.test(u.src)).slice(0, 1000).map(u => ({ src: u.src, name: s(u.name, 60).trim() || 'Image', ...(u.file ? { file: 1 } : {}) }));
+  const ups = (Array.isArray(D.ups) ? D.ups : []).filter(u => u && typeof u.src === 'string' && /^cdimg:[\w-]{1,40}$/.test(u.src)).slice(0, 1000).map(u => ({ src: u.src, name: s(u.name, 60).trim() || 'Image', ...(u.file ? { file: 1 } : {}), ...(typeof u.lk === 'string' && /^cdimg:[\w-]{1,40}$/.test(u.lk) && u.lk !== u.src ? { lk: u.lk } : {}) }));
+  const keep = {}; if (D.keep && typeof D.keep === 'object' && !Array.isArray(D.keep)) for (const k of Object.keys(D.keep).slice(0, 500)) if (D.keep[k] && (k === 'root' || ids.has(k) || DRW_VREF.test(k))) keep[k] = 1; /* bh-drawer-sendto: folders kept on this computer */
   const vers = (Array.isArray(D.vers) ? D.vers : []).filter(x => x && typeof x.id === 'string' && /^[\w-]{1,24}$/.test(x.id) && x.id !== 'm').slice(0, 50).map(x => ({ id: x.id, name: s(x.name, 40).trim() || 'Version', ...(Array.isArray(x.tracks) ? { tracks: x.tracks.filter(t => typeof t === 'string').slice(0, 500) } : {}) }));
   const links = (Array.isArray(D.links) ? D.links : []).filter(l => l && typeof l.id === 'string' && /^[\w-]{1,24}$/.test(l.id) && /^https?:\/\//i.test(l.url)).slice(0, 500).map(l => ({ id: l.id, name: s(l.name, 60).trim() || 'Link', url: s(l.url, 1000), svc: /^(canva|picsart|adobe|figma|other)$/.test(l.svc) ? l.svc : 'other' }));
   const icons = {}; let nu = 0; if (D.icons && typeof D.icons === 'object' && !Array.isArray(D.icons)) for (const [k, v] of Object.entries(D.icons).slice(0, 300)) { if (!(k === 'root' || DRW_VREF.test(k) || ids.has(k)) || !v || typeof v !== 'object') continue;
     if (typeof v.u === 'string' && DRW_ICU.test(v.u)) { if (nu++ < 80) icons[k] = { u: v.u }; } /* at most 80 pictures of 30 KB: the drawer travels in the cloud library */ else if (typeof v.n === 'string' && /^[\w-]{1,24}$/.test(v.n)) icons[k] = { n: v.n }; } /* a folder's own icon: a library name, or a small PNG picture (shown only as an <img>) */
-  return { v: 1, at: +D.at || 0, folders, items, ups, ...(vers.length ? { vers } : {}), ...(links.length ? { links } : {}), ...(Object.keys(icons).length ? { icons } : {}) };
+  return { v: 1, at: +D.at || 0, folders, items, ups, ...(vers.length ? { vers } : {}), ...(links.length ? { links } : {}), ...(Object.keys(icons).length ? { icons } : {}), ...(Object.keys(keep).length ? { keep } : {}) };
 }
 function drwOf(c, make) {
   const D = c && c.drawer; if (D && Array.isArray(D.folders) && D.items && typeof D.items === 'object' && !Array.isArray(D.items) && Array.isArray(D.ups)) return D;
@@ -8599,7 +8617,7 @@ function drwAssets(c, count) {
   [(S.cd.designs || {})[c.id], ...((S.cd.alts || {})[c.id] || [])].forEach(d => sheets(d).forEach(sd => ((sd && sd.layers) || []).forEach(l => { if (l && l.type === 'img' && l.src) add(l.src, l.name || 'Image', 'design'); })));
   return out;
 }
-function drwLoad(src) { if (DRW.tried.has(src)) return; DRW.tried.add(src); DB.get(src).then(b => { if (!b || srcs[src]) return; srcs[src] = URL.createObjectURL(b); clearTimeout(drwLoad.t); drwLoad.t = setTimeout(() => { renderPsDrawer(); if (typeof qdPaint === 'function') qdPaint(); }, 80); }).catch(() => { }); }
+function drwLoad(src) { if (DRW.tried.has(src)) return; DRW.tried.add(src); DB.get(src).then(async b => { if (!b) b = await drwPull(src); if (!b || srcs[src]) return; srcs[src] = URL.createObjectURL(b); clearTimeout(drwLoad.t); drwLoad.t = setTimeout(() => { renderPsDrawer(); if (typeof qdPaint === 'function') qdPaint(); }, 80); }).catch(() => { }); }
 const drwLoc = (cid, fid) => cid ? (fid ? cid + '/' + fid : cid) : '';
 function drwParse(loc) { loc = String(loc || ''); if (loc.startsWith('T:')) { const K = drwKinds().find(k => 'T:' + k[0] === loc); return { c: null, fid: null, kind: K ? K[0] : null }; } const [cid, fid] = loc.split('/'), c = cid ? col(cid) : null; return { c: c && cdOk(c) ? c : null, fid: fid || null }; }
 /* bh-cover-stickers: the drawer's top level is the Creator's folder types, in this order (owner): Projects, Albums, Album Covers, CDs, Vinyls.
@@ -8796,7 +8814,7 @@ function drwNewLink(c, fid, url, name) {
 function drwLinkUI(c, fid) { if (!drwPaid()) return drwNeed('Web links'); askText('Link address', 'https://', 400).then(u => { if (u == null) return; askText('Name', DRW_SVC[drwSvcOf(/^[a-z]+:/i.test(u) ? u : 'https://' + u)][0] + ' link').then(n => { if (n == null) return; const l = drwNewLink(c, fid, u, n); if (l) { if (DRW.loc !== drwLoc(c.id, fid)) drwGo(drwLoc(c.id, fid)); DRW.sel = { kind: 'a', c: c.id, k: 'wl:' + l.id }; drwMarkSel(); toast('Added ' + l.name); } }); }); }
 function drwOpenUrl(url) { if (/^https?:\/\//i.test(url || '')) { try { window.open(url, '_blank', 'noopener'); } catch (e) { } } }
 /* a stored file saved out to the computer (the only way to get a dropped file back out) */
-function drwSaveOut(src, name) { DB.get(src).then(async b => { if (!b) return toast('That file is not on this computer yet'); let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view'); await dl.save({ filename: name, data: b }); }).catch(() => toast('Couldn’t save that file')); }
+function drwSaveOut(src, name) { return DB.get(src).then(async b => { if (!b) b = await drwPull(src); if (!b) return toast('That file is not on this computer yet'); let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view'); await dl.save({ filename: name, data: b }); }).catch(() => toast('Couldn’t save that file')); }
 /* a file kept in the drawer for a song's project-file link is dropped with the link */
 function drwForgetFile(src) { S.cols.forEach(c => { const D = c.drawer; if (D && Array.isArray(D.ups) && D.ups.some(u => u.src === src)) { D.ups = D.ups.filter(u => u.src !== src); if (D.items) delete D.items[src]; D.at = Date.now(); } }); try { DB.del(src); } catch (e) { } Reflect.deleteProperty(srcs, src); }
 /* open an asset: a link in the browser, a project file in its DAW (or the Track Menu), a version in the Track Menu, a stored file saved out */
@@ -8938,7 +8956,7 @@ function drwTileHTML(a, flat) {
   const tags = a.it.tags || [], parts = a.it.parts || [];
   const gl = drwGlyph(a, 28);
   return `<div class="cdr-a" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="a" data-type="${a.type}" data-c="${a.c.id}" data-k="${esc(a.src)}">`
-    + `<span class="cdr-th ${a.type === 'audio' || gl ? 'cdr-au' : ''}">${drwThumb(a) ? `<img src="${drwThumb(a)}" alt="" draggable="false" loading="lazy">` : ''}${a.type === 'audio' ? `<i class="cdr-aui">${ico('music', 22)}</i>` : gl ? `<i class="cdr-gl">${gl}</i>` : ''}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}</span>`
+    + `<span class="cdr-th ${a.type === 'audio' || gl ? 'cdr-au' : ''}">${drwThumb(a) ? `<img src="${drwThumb(a)}" alt="" draggable="false" loading="lazy">` : ''}${a.type === 'audio' ? `<i class="cdr-aui">${ico('music', 22)}</i>` : gl ? `<i class="cdr-gl">${gl}</i>` : ''}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
     + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : DRW_TYPE[a.type][2] + (drwNoPath(a) ? ' · copy saved' : ''))}</span>`
     + (tags.length ? `<span class="cdr-tags">${tags.slice(0, 3).map(t => `<i class="cdr-tag">${esc(t)}</i>`).join('')}${tags.length > 3 ? `<i class="cdr-tag">+${tags.length - 3}</i>` : ''}</span>` : '') + '</div>';
 }
@@ -8957,7 +8975,7 @@ function drwPaintGrid() {
   if (!html) html = `<p class="cdr-empty">${drwFiltering() ? 'No assets match the current search and filters.' : 'This folder is empty. Import images, or drag assets here from another folder.'}</p>`;
   if (el._h !== html) { el.innerHTML = html; el._h = html; } drwMarkSel(); /* the selection is marked on the tiles, so selecting never redraws the grid (a double-click keeps its tile) */
 }
-function drwMarkSel() { const T = DRW.sel; $$('#cdrgrid .cdr-a').forEach(x => { const on = !!T && x.dataset.kind === T.kind && x.dataset.c === T.c && x.dataset.k === T.k; x.classList.toggle('cdr-sel', on); x.setAttribute('aria-selected', String(on)); }); }
+function drwMarkSel() { const T = DRW.sel; $$('#cdrgrid .cdr-a').forEach(x => { const on = (!!T && x.dataset.kind === T.kind && x.dataset.c === T.c && x.dataset.k === T.k) || DRW.multi.has(drwMKey(x.dataset.c, x.dataset.k)); x.classList.toggle('cdr-sel', on); x.setAttribute('aria-selected', String(on)); }); }
 function drwSelAsset() { const T = DRW.sel; return T && T.kind === 'a' ? drwFind(col(T.c), T.k) : null; }
 function drwPaintFoot() {
   const el = $('#cdrfoot'); if (!el) return; const V = DRW.view || { projects: [], folders: [], assets: [] }, n = V.projects.length + V.folders.length + V.assets.length, a = drwSelAsset(), T = DRW.sel;
@@ -8998,12 +9016,12 @@ function drwPaintPop() {
 }
 function drwTagSet(c, src, fn) { if (!c) return; const it = drwItem(c, src); it.tags = [...new Set(fn(it.tags || []).map(drwTag).filter(Boolean))].slice(0, 16); if (!it.tags.length) delete it.tags; drwChanged(c); }
 function drwSelect(T) {
-  DRW.sel = T; drwMarkSel(); drwPaintFoot();
+  if (!T || !DRW.multi.has(drwMKey(T.c, T.k))) DRW.multi.clear(); DRW.sel = T; drwMarkSel(); drwPaintFoot();
 }
 function drwSetOpen(on) { dwOpen(on); }
 const drwToggle = () => dwToggle();
 function drwGo(loc, hist = true, quiet = false) {
-  if (loc === DRW.loc) return; if (hist) { DRW.back.push(DRW.loc); DRW.back = DRW.back.slice(-50); DRW.fwd = []; } DRW.loc = loc; DRW.sel = null;
+  if (loc === DRW.loc) return; if (hist) { DRW.back.push(DRW.loc); DRW.back = DRW.back.slice(-50); DRW.fwd = []; } DRW.loc = loc; DRW.sel = null; DRW.multi.clear();
   const P = drwParse(loc); if (P.kind) DRW.exp.add('T:' + P.kind); if (P.c && P.fid && DRW_SYS[P.fid]) { drwTypeFolder(DRW_SYS[P.fid][0], P.c, true); DRW.exp.add('T:' + DRW_SYS[P.fid][0]); } else if (P.c) DRW.exp.add('T:projects');
   if (P.c) { DRW.exp.add(P.c.id); let f = drwFolder(P.c, P.fid), n = 0; while (f && f.p && n++ < 70) { DRW.exp.add(drwLoc(P.c.id, f.p)); f = drwFolder(P.c, f.p); } }
   if (P.c && P.fid && P.fid[0] === '~') DW.ver[P.c.id] = P.fid.split('.')[0]; /* the version you are in: "current" for the next opening */
@@ -9024,7 +9042,7 @@ async function drwImport(files, c, fid) {
 }
 function drwRename(T) {
   const c = T && col(T.c); if (!c) return; let cur, apply, lim = 60;
-  if (T.kind === 'a') { const a = drwFind(c, T.k); if (!a) return; if (a.type === 'audio') return toast('Rename the song in its details (Edit song).'); if (/^(daw|ver)$/.test(a.type)) return toast('Rename project files and versions in the Track Menu.'); if (/^(cdd|vnd)$/.test(a.type)) return toast('Rename a design in the Creator.'); cur = a.name; apply = n => { drwItem(c, a.src).name = n; const u = drwOf(c).ups.find(x => x.src === a.src); if (u) u.name = n; }; }
+  if (T.kind === 'a') { const a = drwFind(c, T.k); if (!a) return; if (a.type === 'audio') return toast('Rename the song in its details (Edit song).'); if (/^(daw|ver)$/.test(a.type)) return toast('Rename project files and versions in the Track Menu.'); if (/^(cdd|vnd)$/.test(a.type)) return toast('Rename a design in the Creator.'); cur = a.name; apply = n => { drwItem(c, a.src).name = n; const u = drwOf(c).ups.find(x => x.src === a.src); if (u) { u.name = n; drwSplit(a.src); } }; }
   else if (T.kind === 'f') { const f = drwFolder(c, drwParse(T.k).fid); if (!f) return;
     if (f.pre) { if (f.k === 'trk') { const t0 = trk(f.tid), pre = (f.name.match(/^(\d+(?:-\d+)?) /) || [])[1]; if (!t0) return; cur = t0.title; lim = 120; /* the song's own title: the folder's number and a (feat. …) are not part of it */
         apply = n => { const t = trk(f.tid); if (t) { if (pre && n.startsWith(pre + ' ') && n.length > pre.length + 1) n = n.slice(pre.length + 1); t.title = n.trim().slice(0, 120) || t.title; save(); if (typeof refresh === 'function') refresh(); } }; } /* the song takes the new name, and so do its folders everywhere */
@@ -9059,7 +9077,84 @@ function drwDelete(T) {
 }
 function drwUsed(src) { const hit = d => d && typeof d === 'object' && [...Object.values(d), ...Object.values(d.vinyl || {})].some(sd => ((sd && sd.layers) || []).some(l => l && l.src === src));
   return Object.values(S.cd.designs || {}).some(hit) || Object.values(S.cd.alts || {}).some(L => (L || []).some(hit)) || S.cols.some(c => drwOf(c).ups.some(u => u.src === src)); }
-/* move an asset or a folder into a folder (same project; imported images can also go to another project) */
+/* ===== bh-drawer-sendto: Send to…, light copies, and keeping folders on this computer (docs/plan-drawer-folders.md) =====
+   Send to… (and a drag between different projects or versions) COPIES a file into the other place; inside one project and version it moves. A copy is a light
+   copy: its ups entry carries `lk`, the stored file it reads (see DB, which follows the link), so it takes no extra space on this computer or in the cloud
+   (cloudKeys names the stored file once). It splits into a real copy when either side is written to or renamed; deleting a side never deletes the other.
+   Paid plans: drawer files live in the cloud (the dr: code above); a folder switched to "Keep on this computer" (D.keep) stays downloaded, every other file
+   is a cloud file whose local copy is only a cache (S.drwUp says which are safely up there; Clear local cache frees them; opening one downloads it). */
+DRW.multi = new Set(); /* ctrl/cmd-clicked files (drwMKey) */
+const drwMKey = (c, k) => c + '\u0001' + k;
+const drwLinked = src => { const m = drwLkMap(); return m.has(src) || m.t.has(src); }; /* a linked copy, or the file it was copied from */
+const drwKeyOf = (src, file) => file ? drwCK(drwRoot(src)) : drwRoot(src); /* the stored file's name in the cloud: shared by every light copy */
+const drwVer = (c, fid) => { const r = fid ? drwVRoot(c, fid) : null; return r ? r.slice(1).split('.')[0] : 'm'; };
+const drwScope = (c, fid) => c.id + '|' + drwVer(c, fid); /* one project and version: inside it a file moves, out of it a file is copied */
+function drwKept(c, fid) { const K = drwOf(c).keep; if (!K) return false; if (K.root) return true; let id = fid, n = 0;
+  while (id && n++ < 80) { if (K[id]) return true; if (id[0] === '~') { const i = id.lastIndexOf('.'); id = i < 0 ? null : id.slice(0, i); } else { const f = drwOf(c).folders.find(x => x.id === id); id = f ? f.p : null; } } return false; }
+const drwCloudMark = (c, a) => drwPaid() && /^(upload|file)$/.test(a.type) && !!(S.drwUp || {})[drwKeyOf(a.src, a.type === 'file')] && !drwKept(c, drwAt(a)); /* lives in the cloud, not kept here */
+async function drwSplit(src) { /* renamed or changed: the pair becomes two real files */
+  const m = drwLkMap(), o = drwUpOf(src); if (!o || !(m.has(src) || m.t.has(src))) return false; const b = await DB.get(src); if (!b) return false;
+  if (m.has(src)) { await DB.rawPut(src, b); delete o.u.lk; } else await DB.handOver(src, b); DRWLK = null; save(); renderPsDrawer(); return true; }
+async function drwPull(src) { /* a cloud file opened: downloaded into the local cache */
+  const C = CLD(), o = drwUpOf(src); if (!C || !o || !drwPaid()) return null; const r = drwRoot(src), key = o.u.file ? drwCK(r) : r; if (!(S.drwUp || {})[key] || !/^[A-Za-z0-9:_.-]{1,120}$/.test(key)) return null;
+  try { const f = await C.get(key); if (f && f.ok) { const b = new Blob([f.data], { type: f.type }); await DB.rawPut(r, b); return b; } } catch (e) { } return null; }
+async function drwClearCache() { /* what is only a copy of a cloud file goes from this computer; kept folders, files not yet saved to the cloud and pictures the Creator uses stay */
+  if (!drwPaid()) return 0; const by = new Map();
+  for (const c of drwCols()) { const used = drwUsedSrcs(c), D = drwOf(c); for (const u of D.ups) { const r = drwRoot(u.src), it = D.items[u.src] || {}, g = by.get(r) || { keys: new Set(), stay: false, srcs: [] };
+    g.keys.add(drwKeyOf(u.src, !!u.file)); g.stay = g.stay || drwKept(c, it.f && drwFolder(c, it.f) ? it.f : null) || used.has(u.src); g.srcs.push(u.src); by.set(r, g); } }
+  let freed = 0; for (const [r, g] of by) { if (g.stay || ![...g.keys].every(k => (S.drwUp || {})[k])) continue; const b = await DB.rawGet(r); if (!b) continue; await DB.evict(r); freed += b.size || 0;
+    g.srcs.forEach(s => { if (srcs[s]) { try { URL.revokeObjectURL(srcs[s]); } catch (e) { } Reflect.deleteProperty(srcs, s); } DRW.tried.delete(s); }); }
+  UI.drwSz = null; renderPsDrawer(); return freed; }
+async function drwKeepFetch(c) { const D = drwOf(c); for (const u of D.ups) { const it = D.items[u.src] || {}; if (!drwKept(c, it.f || null) || (await DB.get(u.src))) continue; const b = await drwPull(u.src); if (b && !srcs[u.src]) srcs[u.src] = URL.createObjectURL(b); } renderPsDrawer(); }
+function drwKeepToggle(loc) { if (!drwPaid()) return; const P = drwParse(loc), c = P.c; if (!c) return; const key = P.fid || 'root', D = drwOf(c, true), own = !!(D.keep && D.keep[key]), name = drwLocName(loc);
+  if (!own && drwKept(c, P.fid || null)) return toast(name + ' is already kept on this computer: a folder around it is kept.');
+  D.keep = D.keep || {}; if (own) delete D.keep[key]; else D.keep[key] = 1; if (!Object.keys(D.keep).length) delete D.keep; D.at = Date.now(); drwChanged(c);
+  toast(own ? name + ' is cloud only now. Its files download when you open them.' : name + ' stays on this computer and works offline.'); if (!own) drwKeepFetch(c).catch(() => { }); }
+/* one file into a place ({ c, fid }); 'moved', 'copied' or 'same' (already there). wantMove: move into another project or version instead of copying */
+async function drwSendOne(c, src, P, wantMove) {
+  const D1 = drwOf(c, true), D2 = drwOf(P.c, true), u = D1.ups.find(x => x.src === src); if (!u) return null;
+  const it0 = D1.items[src] || {}, at = it0.f && drwFolder(c, it0.f) ? it0.f : null, to = P.fid || null;
+  if (drwScope(c, at) === drwScope(P.c, to) || (wantMove && P.c.id === c.id)) { if (at === to) return 'same'; const it = drwItem(c, src); if (to) it.f = to; else delete it.f; D1.at = Date.now(); return 'moved'; }
+  const meta = { ...it0 }; delete meta.f; delete meta.hid; if (to) meta.f = to;
+  if (wantMove) { D1.ups = D1.ups.filter(x => x.src !== src); delete D1.items[src]; D1.at = Date.now(); D2.ups.push({ ...u }); D2.items[src] = meta; D2.at = Date.now(); DRWLK = null; return 'moved'; }
+  const ns = 'cdimg:' + uid(), root = drwRoot(src); D2.ups.push({ src: ns, name: u.name, ...(u.file ? { file: 1 } : {}), lk: root }); D2.items[ns] = meta; D2.at = Date.now(); DRWLK = null;
+  const b = await DB.get(root); if (b) srcs[ns] = URL.createObjectURL(b); return 'copied'; }
+function drwRecent(loc) { S.prefs.dwRecent = [loc, ...(S.prefs.dwRecent || []).filter(x => x !== loc)].slice(0, 6); }
+async function drwSendMany(list, P, wantMove) { const r = { moved: 0, copied: 0, same: 0 }, hit = new Set([P.c]);
+  for (const x of list) { const c = col(x.c); if (!c) continue; const k = await drwSendOne(c, x.k, P, wantMove); if (k) { r[k]++; hit.add(c); } }
+  DRW.multi.clear(); DRW.sel = null; drwRecent(drwLoc(P.c.id, P.fid)); hit.forEach(c => { drwOf(c, true).at = Date.now(); }); drwChanged(P.c); return r; }
+function drwSentMsg(r, P) { const to = drwLocName(drwLoc(P.c.id, P.fid)), n = r.moved + r.copied;
+  return !n ? 'Already in ' + to : (r.copied ? 'Copied ' + plural(r.copied, 'file') + ' to ' + to + '. A linked copy takes no extra space.' : '') + (r.moved ? (r.copied ? ' ' : '') + 'Moved ' + plural(r.moved, 'file') + ' to ' + to : ''); }
+/* ---- the Send to picker: projects › versions › folders ---- */
+function drwSendItems(T) { const L = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? [...DRW.multi].map(s => { const [c, k] = s.split('\u0001'); return { c, k }; }) : [{ c: T.c, k: T.k }];
+  return L.filter(x => { const c = col(x.c); return !!c && drwOf(c).ups.some(y => y.src === x.k); }); }
+function drwSendOpen(T) { const L = drwSendItems(T); if (!L.length) return toast('Only imported files can be sent'); UI.ds = { items: L, names: L.map(x => (drwOf(col(x.c)).ups.find(y => y.src === x.k) || {}).name || 'File'), q: '', loc: null, move: false, exp: new Set(L.map(x => x.c)) };
+  openModal('dsend'); setTimeout(() => { const i = $('#dsq'); if (i) i.focus(); }, 60); }
+function drwSendPlaces(q, exp) { const out = [], qq = String(q || '').trim().toLowerCase();
+  const kidsOf = (c, pid) => [...drwVKids(c, pid).filter(k => k.k === 'ver' || (/^(mat|mat-\w+|pf)$/.test(k.k) && !/\.tr(\.|$)/.test(k.id))).map(k => ({ id: k.id, name: k.name })), ...drwOf(c).folders.filter(f => (f.p || null) === pid).map(f => ({ id: f.id, name: f.name }))];
+  const walk = (c, pid, depth, path) => kidsOf(c, pid).forEach(k => { const loc = drwLoc(c.id, k.id), p = [...path, k.name], kids = kidsOf(c, k.id).length > 0, open = !!qq || exp.has(loc); out.push({ loc, name: k.name, depth, path: p.join(' › '), kids, open }); if (kids && open) walk(c, k.id, depth + 1, p); });
+  drwProjects().filter(c => drwParse(c.id).c).forEach(c => { const kids = kidsOf(c, null).length > 0, open = !!qq || exp.has(c.id); out.push({ loc: c.id, name: c.name, depth: 0, path: c.name, kids, open }); if (kids && open) walk(c, null, 1, [c.name]); });
+  return (qq ? out.filter(r => r.path.toLowerCase().includes(qq)) : out).slice(0, 400); }
+const drwPlaceName = loc => drwCrumbs(loc).slice(1).filter(x => !/^T:/.test(x.loc)).map(x => x.name).join(' › ');
+function drwSendRows(S2) { const row = (r, flat) => `<div class="ds-row ${S2.loc === r.loc ? 'on' : ''}" role="option" aria-selected="${S2.loc === r.loc}" tabindex="0" data-act="cdr-dspick" data-k="${esc(r.loc)}" style="padding-left:${10 + (flat ? 0 : r.depth * 18)}px">${r.kids && !flat ? `<button class="ds-x" data-act="cdr-dsexp" data-k="${esc(r.loc)}" aria-label="${r.open ? 'Collapse' : 'Expand'} ${esc(r.name)}">${ico(r.open ? 'chevD' : 'chevR', 12)}</button>` : '<span class="ds-x"></span>'}${ico(r.depth === 0 && !flat ? 'disc' : 'folder', 14)}<span class="ds-n">${esc(flat ? r.path : r.name)}</span></div>`;
+  const all = drwSendPlaces(S2.q, S2.exp), q = !!String(S2.q || '').trim();
+  const rec = q ? [] : (S.prefs.dwRecent || []).filter(l => { const P = drwParse(l); return P.c && (!P.fid || drwFolder(P.c, P.fid)); }).slice(0, 5);
+  return (rec.length ? '<h4 class="tm-sub">Recent places</h4>' + rec.map(l => row({ loc: l, path: drwPlaceName(l), depth: 1 }, true)).join('') + '<h4 class="tm-sub">All places</h4>' : '') + (all.length ? all.map(r => row(r, q)).join('') : '<p class="faint" style="padding:10px">No place matches.</p>'); }
+function drwSendMode(S2) { const P = S2.loc && drwParse(S2.loc); if (!P || !P.c) return null; return S2.items.every(x => { const c = col(x.c), it = c ? drwOf(c).items[x.k] || {} : {}, at = c && it.f && drwFolder(c, it.f) ? it.f : null; return c && drwScope(c, at) === drwScope(P.c, P.fid || null); }) ? 'move' : 'copy'; }
+function drwSendHint(S2) { const m = drwSendMode(S2); if (!m) return 'Pick a project, version or folder.'; const to = esc(drwPlaceName(S2.loc));
+  return m === 'move' ? `Moves into ${to}.` : `${S2.move ? 'Moves' : 'Copies'} to ${to}. ${S2.move ? '' : 'A linked copy takes no extra space until one side changes. '}<label class="ds-mv"><input type="checkbox" data-act="cdr-dsmove" ${S2.move ? 'checked' : ''}> Move instead</label>`; }
+function drwSendHTML() { const S2 = UI.ds; if (!S2) return ''; const n = S2.items.length;
+  return `<div class="cov-head"><h2>Send to…</h2><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div>
+    <div class="cov-body"><p class="faint small" style="margin:0 0 8px">${esc(n === 1 ? S2.names[0] : plural(n, 'file'))}</p><input id="dsq" class="ds-q" type="search" placeholder="Search projects, versions and folders" aria-label="Search places" autocomplete="off" value="${esc(S2.q)}">
+      <div id="dslist" class="ds-list" role="listbox" aria-label="Places">${drwSendRows(S2)}</div></div>
+    <div class="cov-foot"><span id="dshint" class="faint small grow">${drwSendHint(S2)}</span><button class="btn" data-act="close-modal">Cancel</button><button id="dsgo" class="btn primary" data-act="cdr-dsgo" ${S2.loc ? '' : 'disabled'}>${drwSendMode(S2) === 'copy' && !S2.move ? 'Copy here' : 'Move here'}</button></div>`; }
+function drwSendPaint() { const S2 = UI.ds; if (!S2 || !UI.modal || UI.modal.kind !== 'dsend') return; const l = $('#dslist'), h = $('#dshint'), g = $('#dsgo'), top = l ? l.scrollTop : 0; if (l) { l.innerHTML = drwSendRows(S2); l.scrollTop = top; } if (h) h.innerHTML = drwSendHint(S2); if (g) { g.disabled = !S2.loc; g.textContent = drwSendMode(S2) === 'copy' && !S2.move ? 'Copy here' : 'Move here'; } }
+async function drwSendGo() { const S2 = UI.ds, P = S2 && S2.loc && drwParse(S2.loc); if (!P || !P.c) return; closeModal(); const r = await drwSendMany(S2.items, P, S2.move); UI.ds = null; toast(drwSentMsg(r, P)); }
+document.addEventListener('input', e => { if (e.target.id === 'dsq' && UI.ds) { UI.ds.q = e.target.value; drwSendPaint(); } });
+/* ctrl/cmd-click picks several imported files (right-click one of them: Send N files to…) */
+document.addEventListener('click', e => { const t = (e.ctrlKey || e.metaKey) && e.target.closest && e.target.closest('#cdrgrid .cdr-a[data-kind="a"]'); if (!t) return; const c = col(t.dataset.c); if (!c || !drwOf(c).ups.some(u => u.src === t.dataset.k)) return;
+  e.preventDefault(); e.stopPropagation(); const S0 = DRW.sel; if (!DRW.multi.size && S0 && S0.kind === 'a') DRW.multi.add(drwMKey(S0.c, S0.k)); const k = drwMKey(t.dataset.c, t.dataset.k); DRW.multi.has(k) ? DRW.multi.delete(k) : DRW.multi.add(k); drwMarkSel(); }, true);
+/* move an asset or a folder into a folder (same project and version; imported files dropped in another project or version are copied: bh-drawer-sendto) */
 function drwMove(T, loc, xy) {
   const c = T && col(T.c), D2 = drwParse(loc); if (!c || !D2.c) return toast(loc ? 'That folder cannot take it' : 'Drop it on a project folder');
   const name = drwLocName(loc);
@@ -9067,9 +9162,8 @@ function drwMove(T, loc, xy) {
     if (/^(daw|ver)$/.test(a.type)) return toast('Project files and versions belong to their song. Manage them in the Track Menu.');
     if (/^(cdd|vnd)$/.test(a.type)) return toast('Designs belong to the Creator. They show here, but can’t be moved.');
     if (a.type === 'audio') { if (D2.c.id === c.id) return toast('Already in ' + c.name + '. Drag it onto a tracklist to put it in order.'); return dwSong(a, D2.c, xy); } /* bh-drawer-everywhere: another project's folder takes the song: Move here / Duplicate here */
-    if (D2.c.id !== c.id) { if (a.type !== 'upload') return toast('Covers, logos and design images stay in their own project. Imported images can move between projects.');
-      const A = drwOf(c, true), B = drwOf(D2.c, true), meta = { ...(A.items[a.src] || {}) }; A.ups = A.ups.filter(u => u.src !== a.src); delete A.items[a.src]; B.ups.push({ src: a.src, name: a.name });
-      delete meta.f; if (D2.fid) meta.f = D2.fid; B.items[a.src] = meta; A.at = Date.now(); DRW.sel = null; drwChanged(D2.c); return toast('Moved ' + a.name + ' to ' + name); }
+    if (/^(upload|file)$/.test(a.type) && drwScope(c, drwIn(c, a)) !== drwScope(D2.c, D2.fid || null)) { drwSendMany([{ c: c.id, k: a.src }], D2, false).then(r => toast(drwSentMsg(r, D2))); return; } /* bh-drawer-sendto: another project or version: a linked copy */
+    if (D2.c.id !== c.id) return toast('Covers, logos and design images stay in their own project. Imported files can be copied to another project.');
     if (drwIn(c, a) === (D2.fid || null)) return; const it = drwItem(c, a.src); if (D2.fid) it.f = D2.fid; else delete it.f; drwChanged(c); return toast('Moved ' + a.name + ' to ' + name); }
   if (T.kind === 'f') { const f = drwFolder(c, drwParse(T.k).fid); if (!f) return; if (f.pre) return toast('Preset folders stay where they are.'); if (DRW_SYS[f.id]) return toast('The Creator’s folders stay where they are.'); if (D2.c.id !== c.id) return toast('A folder can be moved only within its project.');
     if (drwSub(c, f.id).has(D2.fid)) return toast('A folder cannot be moved into itself.'); if ((f.p || null) === (D2.fid || null)) return;
@@ -9096,18 +9190,20 @@ function drwFolderMenu(kind, c, loc) {
   if (nd && nd.k === 'trk') X.push({ label: 'Move Up', act: 'cdr-trkup', k: loc, icon: 'up' }, { label: 'Move Down', act: 'cdr-trkdn', k: loc, icon: 'chevD' });
   const canRen = kind === 'f' && (!pre || nd.k === 'trk' || (nd.k === 'ver' && nd.ver !== 'm')), canDel = kind === 'f' && (!pre || (nd.k === 'ver' && nd.ver !== 'm'));
   return [{ head: kind === 'p' ? c.name : drwLocName(loc) }, { label: 'Open', act: 'cdr-go', k: loc, icon: 'folder', kbd: 'Enter' }, ...(kind === 'p' && dwMounted() ? [{ label: 'Open project', act: 'dw-open', id: c.id, icon: 'disc' }] : []), { sep: 1 }, { label: 'New Folder', act: 'cdr-newf', k: loc, icon: 'plus' }, { label: 'Import…', act: 'cdr-import', k: loc, icon: 'import' }, ...X,
-    { sep: 1 }, { label: 'Change icon…', act: 'cdr-icon', k: loc, icon: 'image' },
+    { sep: 1 }, { label: 'Change icon…', act: 'cdr-icon', k: loc, icon: 'image' }, ...(drwPaid() ? [{ label: 'Keep on this computer', act: 'cdr-keep', k: loc, icon: drwKept(c, P.fid || null) ? 'check' : null }] : []),
     ...(canRen || canDel ? [{ sep: 1 }, ...(canRen ? [{ label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }] : []), ...(canDel ? [{ label: 'Delete', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 }] : [])] : []),
     { sep: 1 }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, ...(kind === 'p' && hid ? [{ label: 'Restore Removed Assets (' + hid + ')', act: 'cdr-restore', k: c.id, icon: 'undo' }] : [])];
 }
 function drwMenu(t) {
   const tile = t.closest('#cdrgrid [data-kind]');
-  if (tile) { const T = { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k }, c = col(T.c); if (T.kind === 't') { drwSelect(T); DRW.ctx = null; return [{ head: drwLocName(T.k) }, { label: 'Open', act: 'cdr-go', k: T.k, icon: 'folder', kbd: 'Enter' }]; } if (!c) return null; drwSelect(T); DRW.ctx = T;
+  if (tile) { const T = { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k }, c = col(T.c); if (T.kind === 't') { drwSelect(T); DRW.ctx = null; return [{ head: drwLocName(T.k) }, { label: 'Open', act: 'cdr-go', k: T.k, icon: 'folder', kbd: 'Enter' }]; } if (!c) return null; if (!(DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)))) drwSelect(T); DRW.ctx = T;
     if (T.kind !== 'a') return drwFolderMenu(T.kind, c, T.k);
     const a = drwFind(c, T.k); if (!a) return null; const at = drwLoc(c.id, drwAt(a)), oth = /^(daw|link|ver|file)$/.test(a.type);
     if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here */
+    const mn = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? DRW.multi.size : 1, sendable = /^(upload|file)$/.test(a.type) && drwOf(c).ups.some(u => u.src === a.src);
     return [{ head: a.name }, oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
       { label: 'New Folder', act: 'cdr-newf', k: at, icon: 'folder' }, { label: 'Import…', act: 'cdr-import', k: at, icon: 'import' }, { sep: 1 },
+      ...(sendable ? [{ label: mn > 1 ? 'Send ' + mn + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }, ...(drwPaid() ? [{ label: 'Export…', act: 'cdr-export', icon: 'save' }] : []), { sep: 1 }] : []),
       { label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }, { label: /^(upload|file|link)$/.test(a.type) ? 'Delete' : a.type === 'daw' ? 'Unlink' : 'Remove from Drawer', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 },
       { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, { sep: 1 },
       { label: 'Edit Tags…', act: 'cdr-tags', icon: 'tag' }, { label: 'Assign to Part', icon: 'disc', sub: drwPartItems(a) }]; }
@@ -9132,6 +9228,14 @@ function drwAct(a, el) {
     case 'cdr-dtauto': { if (!drwPaid()) break; S.drwAuto = S.drwAuto === false; save(); toast('Automatic compression is ' + (S.drwAuto === false ? 'off' : 'on')); if (S.drwAuto !== false) drwCompress().then(n => { if (n) toast('Saved ' + bytes(n)); storagePaint(); }); storagePaint(); break; }
     case 'cdr-dttick': { const T = UI.dt; if (T) { const i = +k; T.sel.has(i) ? T.sel.delete(i) : T.sel.add(i); openModal('dtool'); } break; }
     case 'cdr-dtgo': drwToolGo(); break;
+    case 'cdr-sendto': if (T && T.kind === 'a') drwSendOpen(T); break;
+    case 'cdr-dspick': if (UI.ds && k) { UI.ds.loc = k; drwSendPaint(); } break;
+    case 'cdr-dsexp': if (UI.ds && k) { UI.ds.exp.has(k) ? UI.ds.exp.delete(k) : UI.ds.exp.add(k); drwSendPaint(); } break;
+    case 'cdr-dsmove': if (UI.ds) { UI.ds.move = !UI.ds.move; drwSendPaint(); } break;
+    case 'cdr-dsgo': drwSendGo(); break;
+    case 'cdr-keep': drwKeepToggle(k); break;
+    case 'cdr-export': if (A) drwSaveOut(A.src, A.name); break;
+    case 'cdr-cclear': drwClearCache().then(n => toast(n ? 'Cleared ' + bytes(n) + ' of cloud files from this computer. They download again when you open them.' : 'Nothing to clear: kept folders and files not yet saved to the cloud stay.')); break;
     case 'cdr-newf': drwNewFolder(k != null ? k : DRW.loc); break;
     case 'cdr-import': drwImportPick(k != null ? k : DRW.loc); break;
     case 'cdr-filters': { const r = el.getBoundingClientRect(), on = x => DRW.filt.includes(x) ? 'check' : null, tags = [...new Set([...DRW_TAGS, ...drwAllTags()])];
@@ -15382,7 +15486,8 @@ const cloudPick = () => !(S.cloud && S.cloud.scope === 'all'); // default: only 
 const cloudCols = () => !(S.cloud && S.cloud.on) ? [] : cloudPick() ? S.cols.filter(c => c.cloud) : S.cols.filter(c => !c.noCloud && !c.offList); // projects whose songs and files go up (Keep on this computer only = noCloud)
 const cloudTracks = () => { if (!cloudPick()) return S.tracks; const ids = new Set(cloudCols().flatMap(c => [...(c.tracks || []), ...(c.cuts || []), ...(c.inst || [])])); /* bh-addlib: undesignated songs too; bh-instrumentals: and instrumentals */ cutDirs().forEach(f => f.ids.forEach(id => ids.add(id))); cutLoose().forEach(id => ids.add(id)); /* Library › Undesignated folders */ return S.tracks.filter(t => ids.has(t.id)); };
 function cloudKeys() { // every stored file the synced part of the library uses
-  const k = new Set(), cols = cloudCols(), colIds = new Set(cols.map(c => c.id)); cloudTracks().forEach(t => { k.add(t.id); (t.versions || []).forEach(v => k.add(v.id)); }); cols.forEach(c => { (c.covers || []).forEach(cv => k.add('art:' + cv.id)); if (c.logo) k.add(c.logo); const b = c.look && c.look.bg; if (b && b.img) k.add(b.img); drwOf(c).ups.forEach(u => { if (!u.file) k.add(u.src); else if (drwPaid()) k.add(drwCK(u.src)); }); /* bh-drawer: images imported into the Content Drawer; its source files (DAW, design) go up as dr:<id> for Artist and up only (bh-drawer-cloud) */ });
+  const k = new Set(), cols = cloudCols(), colIds = new Set(cols.map(c => c.id)); cloudTracks().forEach(t => { k.add(t.id); (t.versions || []).forEach(v => k.add(v.id)); }); cols.forEach(c => { (c.covers || []).forEach(cv => k.add('art:' + cv.id)); if (c.logo) k.add(c.logo); const b = c.look && c.look.bg; if (b && b.img) k.add(b.img); drwOf(c).ups.forEach(u => { if (!u.file) k.add(drwRoot(u.src)); else if (drwPaid()) k.add(drwCK(drwRoot(u.src))); }); /* a light copy is the stored file it reads: named once */ /* bh-drawer: images imported into the Content Drawer; its source files (DAW, design) go up as dr:<id> for Artist and up only (bh-drawer-cloud) */ });
+  if (drwPaid()) S.cols.filter(c => !c.noCloud && !c.offList && !c.example && !c.remote && !cols.includes(c) && c.drawer).forEach(c => drwOf(c).ups.forEach(u => k.add(u.file ? drwCK(drwRoot(u.src)) : drwRoot(u.src)))); /* bh-drawer-sendto: on a paid plan every project's drawer files live in the cloud */
   designsAll(id => !cloudPick() || colIds.has(id)).forEach(d => sheetsOf(d).forEach(sd => (sd.layers || []).forEach(l => { if (l.src && /^cdimg:/.test(l.src)) k.add(l.src); if (l.mask && /^cdimg:/.test(l.mask.src || '')) k.add(l.mask.src); /* bh-psui: layer masks */ }))); (S.cd.fonts || []).forEach(f => k.add('cdfont:' + f.id));
   S.cols.filter(c => !c.noCloud).forEach(c => (c.covers || []).forEach(cv => k.add('art:' + cv.id))); // covers for every project, except those kept on this computer (bh-connect)
   return [...k].filter(x => /^[A-Za-z0-9:_.-]{1,120}$/.test(x));
@@ -15736,6 +15841,7 @@ async function cloudSync(loud) {
         mineIds.forEach(id => { if (full) col(id).cloudFull = Date.now(); /* cloud full: mark it, drop the request and stop; it is not asked again */ else { col(id).cloud = true; Reflect.deleteProperty(col(id), 'cloudFull'); } }); await C.json('PUT', '/v1/cloud/requests', JSON.stringify(rq.filter(x => !mineIds.includes(x.id)))); } } catch (e) { } // another device asked for these
     { const r0 = await libPut(C); if (!r0.ok) throw new Error(r0.error); } // the list first: other devices see the projects (and watch them fill in) right away
     const keys = cloudKeys(), have = new Set(); for (let i = 0; i < keys.length; i += 2000) { const r = await C.json('POST', '/v1/cloud/have', { keys: keys.slice(i, i + 2000) }); if (!r.ok) throw new Error(r.error); r.data.have.forEach(x => have.add(x)); }
+    keys.forEach(k => { if (have.has(k) && /^(dr|cdimg):/.test(k)) (S.drwUp = S.drwUp || {})[k] = 1; }); /* bh-drawer-sendto: which drawer files are safely up there */
     const todo = keys.filter(k => !have.has(k)); let n = 0;
     const sizes = {}; for (const k of todo) { try { const b = await DB.get(cloudDb(k)); sizes[k] = b ? b.size || 0 : 0; } catch (e) { sizes[k] = 0; } }
     const prio = k => /^(art|cdimg|cdfont):/.test(k) ? 0 : 1, real = todo.filter(k => sizes[k] > 0).sort((a, b) => prio(a) - prio(b) || sizes[a] - sizes[b]); // cover art and CD art first, then songs (small first)
@@ -15747,7 +15853,7 @@ async function cloudSync(loud) {
       n++; if (loud || real.length > 3) UI.cloudMsg = `Saving to the cloud · ${n} of ${real.length}`; UI.cloudProg.n = n; UI.cloudProg.name = cloudName(k); cloudPaint(); cloudBadgePaint(); upStep(k, 'up');
       let r; try { const data = new Uint8Array(await b.arrayBuffer()); r = b.size > 40e6 && C.big ? await C.big(k, data, b.type) : await C.put(k, data, b.type); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
       if (!r || !r.ok) { const why = (r && r.error) || 'Upload failed'; if (/^dr:/.test(k) && /Artist tier/.test(why)) { upStep(k, 'skip'); drwPlanLoad(); continue; } /* the worker says this account isn't on Artist or up: not an error to show, and the plan is read again */ upStep(k, 'err'); fails.push([cloudName(k), why]); if (/full|ended|plan/i.test(why)) stop = why; continue; } // one bad file doesn't stop the rest; a full cloud does
-      UI.cloudProg.done += b.size || 0; UI.cloudProg.doneK.add(k); upStep(k, 'done'); cloudBadgePaint(); strmQueue([k]); /* bh-stream */ } };
+      UI.cloudProg.done += b.size || 0; UI.cloudProg.doneK.add(k); if (/^(dr|cdimg):/.test(k)) (S.drwUp = S.drwUp || {})[k] = 1; upStep(k, 'done'); cloudBadgePaint(); strmQueue([k]); /* bh-stream */ } };
     await Promise.all([1, 2, 3, 4].map(worker)); // four at a time
     UI.cloudFails = fails;
     S.cols.filter(c => c.remote && c.dlWant).forEach(c => setTimeout(() => cloudDownload(c, true), 500)); // asked for earlier: see if it's up there now
