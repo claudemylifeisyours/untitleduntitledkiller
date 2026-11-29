@@ -201,3 +201,6 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
   cloud features (the cloud library/locker in docs/plan-pricing.md).
 - **Paid (Artist and up):** everything cloud-syncing in the Content Drawer, self-hosted server file hosting, and the rest
   of GitHub for music.
+- **Not enforced yet (owner, 2026-11-29):** plan enforcement is a release feature. The tier gates are built behind one
+  server switch, `ENFORCE_PLANS`, OFF until release work in December, when the owner revisits it. While off, everyone
+  gets the full drawer. The library-list sync after the trial is left as is until then.
