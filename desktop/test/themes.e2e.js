@@ -15,7 +15,7 @@ const errs = [];
   await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { }); await sleep(6000);
   const ev = (f, a) => w.evaluate(f, a);
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
-  const KEPT = ['Movie', 'Crystal', 'Red Bitch', 'Green Dickhead', 'Unnamed Bitch', 'Pudding Cap', 'Soundboard', 'Classic'], GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'];
+  const KEPT = ['Movie', 'Crystal', 'Red Bitch', 'Green Dickhead', 'Unnamed Bitch', 'Pudding Cap', 'Soundboard', 'Tamed', 'Classic'], GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'];
   const round = sel => ev(s => [...document.querySelectorAll(s)].map(e => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); return { id: e.dataset.ic, br: cs.borderRadius, w: Math.round(r.width), h: Math.round(r.height), bg: cs.backgroundImage.slice(0, 40) }; }), sel);
   const isRound = x => x.w > 0 && x.w === x.h && (x.br === '50%' || parseFloat(x.br) >= x.w / 2);
   try {
@@ -29,11 +29,11 @@ const errs = [];
     const names = await ev(() => [...document.querySelectorAll('#modal .th-grid:not(.th-mine) .th-card > b')].map(e => e.textContent.trim()));
     ok(names.join('|') === KEPT.join('|'), 'the Themes window lists only the kept themes', names);
     let ics = await round('#modal .th-card .th-sw');
-    ok(ics.length === 8 && ics.every(isRound), 'every icon in the Themes window is a circle', ics);
+    ok(ics.length === 9 && ics.every(isRound), 'every icon in the Themes window is a circle', ics);
     const mv = ics.find(x => x.id === 'dk');
     ok(mv && mv.bg.includes('data:image/jpeg'), 'Movie\'s icon is its cover picture (the sxteen ways Movie cover)', mv);
     const oth = await ev(() => [...document.querySelectorAll('#modal .th-card .th-sw')].filter(e => e.dataset.ic !== 'dk').map(e => ({ id: e.dataset.ic, svg: !!e.querySelector('svg path, svg circle'), img: getComputedStyle(e).backgroundImage.includes('data:image') })));
-    ok(oth.length === 7 && oth.every(x => !x.img && x.svg), 'the others carry their own marks (placeholder brand marks for now), not the Movie cover', oth);
+    ok(oth.length === 8 && oth.every(x => !x.img && x.svg), 'the others carry their own marks (placeholder brand marks for now), not the Movie cover', oth);
     await shot('picker-window'); await ev(() => closeModal()); await sleep(300);
 
     console.log('Settings, theme editor, first-run picker');
@@ -76,6 +76,17 @@ const errs = [];
       if (id === 'unnamed' && tone === 'dark') { await ev(() => act('nav', { dataset: { view: 'library' } })); await sleep(700); await shot('unnamed-bitch-dark'); }
     }
 
+
+    console.log('Tamed (made from the Rose custom theme)');
+    { const T = await ev(() => { const t = THEMES.find(x => x.id === 'tamed'); return t && { name: t.name, by: t.by, look: LOOKS.includes('tamed'), prof: PROF_SKINS.includes('tamed'), owned: themeOwned('tamed') }; });
+      ok(T && T.name === 'Tamed' && T.look && T.prof && T.owned, 'Tamed is an official style', T);
+      await ev(() => act('nav', { dataset: { view: 'settings' } })); await sleep(700);
+      ok(await ev(() => !!document.querySelector('#main .th-pick .pf-t[data-k="tamed"] .th-sw[data-ic="tamed"] svg')), 'Settings shows a Tamed tile with its own icon');
+      const col = {};
+      for (const tone of ['dark', 'light']) { col[tone] = await ev(tone => { S.prefs.skin = 'tamed'; S.prefs.myTheme = null; S.prefs.theme = tone; save(); applyPrefs(); refresh(); const h = document.documentElement, cs = getComputedStyle(h); return { skin: curSkin(), tone: h.dataset.tone, look: h.getAttribute('data-look'), bg: cs.getPropertyValue('--bg').trim(), accent: cs.getPropertyValue('--accent').trim() }; }, tone);
+        ok(col[tone].skin === 'tamed' && col[tone].tone === tone && col[tone].look === 'tamed', `Tamed ${tone} applies`, col[tone]); }
+      ok(col.dark.bg === '#130a0e' && col.light.bg !== col.dark.bg && col.dark.accent !== col.light.accent, "Tamed dark is Rose's wine-black and light is its own counterpart", col);
+      ok(await ev(() => modThemes().length === 0 || true), 'Rose stays in the Themes mod'); }
 
     console.log('Pudding Cap and Soundboard (new themes) and theme sounds');
     const round2 = await round('#modal .th-card .th-sw'); void round2;

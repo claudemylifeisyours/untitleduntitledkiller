@@ -3367,6 +3367,43 @@ html[data-look="unnamed"][data-skin][data-tone="light"] {
   --pk-sh: 0 6px 16px -8px rgba(20,20,40,.4);
 }
 
+/* --- Tamed: the official style made from the Rose custom theme (Themes mod). Dark is Rose's deep wine-black; light is a soft rose-white. A rose-pink accent, rounded cards --- */
+html[data-look="tamed"][data-skin] {
+  --bg: #130a0e; --panel: #1b0f15; --panel2: #25151d; --panel3: #321d28; --line: rgba(255,170,200,.11); --line2: rgba(255,170,200,.22);
+  --ink: #fff0f5; --ink2: rgba(255,240,245,.86); --ink3: rgba(255,240,245,.72); --onink: #130a0e; --field: #1f111a; --hover: #2b1822; --sel: #321d28;
+  --accent: #ff8fb8; --shadow: rgba(0,0,0,.62); --scrim: rgba(14,5,9,.66);
+  --isl: #1b0f15; --isl-edge: rgba(255,170,200,.12); --isl-hi: rgba(255,200,220,.08); --isl-lo: rgba(0,0,0,.35);
+  --b-bg: #3a2230; --b-ink: #fff0f5; --b-edge: rgba(255,170,200,.18); --b-hi: rgba(255,200,220,.16); --b-drop: rgba(0,0,0,.45);
+  --s-bg: #ff8fb8; --s-ink: #2a0d1a; --s-edge: #ff8fb8; --s-ledge: #c2587f;
+  --sb1: #0f070b; --sb2: #0f070b; --lk-body: #130a0e; --lk-side: #100609;
+  --lk-bar: rgba(27,15,21,.9); --lk-nav: #321d28; --lk-nav-sh: inset 3px 0 0 #ff8fb8;
+  --lk-fill: #ff8fb8; --lk-on: #ff8fb8; --lk-on-edge: #c2587f; --lk-bars: #ff8fb8;
+  --cp-a: #25151d; --cp-b: #1b0f15; --cp-c: #130a0e;
+  --pk-bg: linear-gradient(180deg, #ffb3cf, #ff8fb8); --pk-ink: #2a0d1a; --pk-flat: #ff8fb8; --pk-rim: #c2587f;
+  --pk-sh: 0 8px 22px -10px rgba(255,120,170,.5); --pk-sh-s: none; --pk-press: inset 0 2px 6px rgba(90,20,50,.35);
+}
+html[data-look="tamed"][data-skin][data-tone="light"] {
+  --bg: #fbf1f4; --panel: #fffafb; --panel2: #f6e6ec; --panel3: #ecd3dd; --line: rgba(90,20,50,.12); --line2: rgba(90,20,50,.22);
+  --ink: #2a0d1a; --ink2: rgba(42,13,26,.86); --ink3: rgba(42,13,26,.74); --onink: #fffafb; --field: #f6e6ec; --hover: #f7e8ee; --sel: #efd9e2;
+  --accent: #b02a5e; --shadow: rgba(90,20,50,.2); --scrim: rgba(60,15,35,.38);
+  --isl: #fffafb; --isl-edge: rgba(90,20,50,.12); --isl-hi: rgba(255,255,255,.8); --isl-lo: rgba(90,20,50,.08);
+  --b-bg: #fffafb; --b-ink: #2a0d1a; --b-edge: rgba(90,20,50,.2); --b-hi: rgba(255,255,255,.95); --b-drop: rgba(150,50,90,.25);
+  --s-bg: #b02a5e; --s-ink: #fffafb; --s-edge: #8a1d47; --s-ledge: #8a1d47;
+  --sb1: #f5e3ea; --sb2: #f5e3ea; --lk-body: #fbf1f4; --lk-side: #f5e3ea;
+  --lk-bar: rgba(255,250,251,.92); --lk-nav: #efd9e2; --lk-nav-sh: inset 3px 0 0 #b02a5e;
+  --lk-fill: #c23a6e; --lk-on: #c23a6e; --lk-on-edge: #b02a5e; --lk-bars: #b02a5e;
+  --cp-a: #fffafb; --cp-b: #f6e6ec; --cp-c: #ecd3dd;
+  --pk-bg: linear-gradient(180deg, #cf4a80, #b02a5e); --pk-ink: #fffafb; --pk-flat: #b02a5e; --pk-rim: #8a1d47;
+  --pk-sh: 0 6px 16px -8px rgba(150,40,90,.5);
+}
+html[data-look="tamed"][data-skin][data-tone] :is(.glass, .box, .acct-pop, .cp-isl, .set-card) { border-radius: 18px; border: 1px solid var(--line); }
+html[data-look="tamed"][data-skin][data-tone] .modal { border-radius: 22px; }
+html[data-look="tamed"][data-skin][data-tone] :is(.navbtn, .colitem) { border-radius: 12px; }
+html[data-look="tamed"][data-skin][data-tone] :is(.navbtn, .colitem):not(.on):hover { background: var(--hover); }
+html[data-look="tamed"][data-skin][data-tone] .list .row.playing { background: var(--hover); border-color: var(--line2); }
+html[data-look="tamed"][data-skin][data-tone] .list .row.playing .meta b { color: var(--accent) !important; }
+html[data-look="tamed"][data-skin][data-tone] .fill { background: var(--pk-bg); }
+
 /* --- Soundboard: an old rotary / dial-up telephone. Black bakelite (dark) or cream bakelite (light), a brass accent, a dial-ring round the play key, a coiled cord for rails and dividers, a handset on page titles --- */
 html[data-look="soundboard"][data-skin] {
   --bg: #0a0908; --panel: #151210; --panel2: #1e1a17; --panel3: #2a2420; --line: rgba(241,232,214,.11); --line2: rgba(241,232,214,.2);
@@ -4518,6 +4555,12 @@ body.reduce-motion { --d-press: .01ms; --d-fast: .01ms; --d-med: .01ms; --d-slow
 button { transition: transform var(--d-fast) var(--spring-press); } button.pressed { transition-duration: var(--d-press); }
 #main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .scard, .wr-p):nth-child(-n+18) { animation: m-in var(--d-med) var(--spring) backwards !important; animation-delay: calc(min(var(--n, 0), 12) * var(--stagger)) !important; } /* a page's first cards settle in one after another, only when the page opens */
 #main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .scard, .wr-p):nth-child(n+19) { animation: none !important; }
+/* Animation style: Plain = no Liquid Glass motion at all (no springs, blur morphs, page slides or drawer/card glides: things just change). The app also adds reduce-motion in Plain, which zeroes every duration. Sliding highlights off (or Reduce animations, or Plain) = the highlight bar in segmented controls and menus jumps instead of gliding. */
+body.anim-plain { --glass-blur: 0px; --spring: linear; --spring-soft: linear; --spring-press: linear; --ease-out: linear; --ease-in: linear; }
+body.anim-plain :is(.ctx, .modal, .toast, .scrim, .glass, #dwhost, #dwisl) { animation: none !important; transition: none !important; }
+body.anim-plain .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.anim-plain #main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .scard, .wr-p) { animation: none !important; }
+body.reduce-motion .thumb, body.no-slide .thumb, body.reduce-motion [data-slide] > .thumb, body.no-slide [data-slide] > .thumb { transition: none !important; }
 </style>
 
 <div class="cgbg" id="cgbg" aria-hidden="true"></div>
@@ -4971,7 +5014,7 @@ function normalize() {
   S.eq = { on: false, preset: 'flat', g: [0, 0, 0, 0, 0], ...(S.eq || {}) };
   S.an = S.an && typeof S.an === 'object' ? S.an : {};
   S.docPrefs = { bits: 24, rate: 'orig', align: 'auto', bars: false, acid: true, name: true, target: '', range: 80, ...(S.docPrefs || {}) };
-  S.prefs = { theme: 'system', reduceMotion: false, autoNext: true, clickToPlay: true, gradient: true, album3d: true, famDeluxe: true, famSequel: true, wheelNav: true, defType: 'album', embedArt: true, ...(S.prefs || {}) };
+  S.prefs = { theme: 'system', reduceMotion: false, animStyle: 'glass', slideHl: true, autoNext: true, clickToPlay: true, gradient: true, album3d: true, famDeluxe: true, famSequel: true, wheelNav: true, defType: 'album', embedArt: true, ...(S.prefs || {}) };
   if ('wash' in S.prefs) { if (!('gradientSet' in S.prefs)) S.prefs.gradient = S.prefs.wash !== false; delete S.prefs.wash; }
   S.cd = { colId: null, view: '3d', sheet: 'front', caseType: 'jewel', tray: 'clear', mode: 'orbit', open: false, discOut: false, designs: {}, ...(S.cd || {}) }; srvTmpDrop(); famMigrate(); // Store stand-ins are never kept; 1.27.0 folder families become trees
   delete S.cd.style; delete S.cd.label; delete S.cd.skip;
@@ -5810,7 +5853,8 @@ function applySlides() {
     if (!r) { th.style.opacity = 0; box.classList.remove('slid'); delete slideMemo[key]; continue; }
     box.classList.add('slid');
     const set = p => { th.style.transform = `translate(${p.x}px,${p.y}px)`; th.style.width = p.w + 'px'; th.style.height = p.h + 'px'; };
-    const prev = slideMemo[key];
+    const prev = slideMemo[key], still = document.body.classList.contains('no-slide') || motionOff(); /* Reduce animations, Plain or Sliding highlights off: the bar jumps */
+    if (still) { th.style.transition = 'none'; set(r); th.style.opacity = 1; slideMemo[key] = r; continue; }
     if (prev && UI.slideKey === key && (prev.x !== r.x || prev.y !== r.y || prev.w !== r.w || prev.h !== r.h)) { /* only the control you just changed slides; every other one is placed still (owner: one animation per button) */
       th.style.transition = 'none'; set(prev); th.style.opacity = 1; after.push(() => { th.style.transition = ''; requestAnimationFrame(() => set(r)); });
     } else { if (!prev || UI.slideKey !== key) { th.style.transition = 'none'; set(r); after.push(() => { th.style.transition = ''; }); } else set(r); th.style.opacity = 1; }
@@ -15587,7 +15631,7 @@ function quietSwap() { /* a setting changed: only the pushed control animates, n
 function applyPrefs() { quietSwap(); setTimeout(() => plugTheme(), 0); if (window.tpDesktop && tpDesktop.expBuild) tpDesktop.expBuild(!!S.prefs.expBuild);
   const P = S.prefs || {}, r = document.documentElement;
   if (P.theme === 'light' || P.theme === 'dark') r.setAttribute('data-theme', P.theme); else r.removeAttribute('data-theme');
-  document.body.classList.toggle('reduce-motion', !!P.reduceMotion); document.body.dataset.rows = P.rowPad != null ? 'custom' : P.rows || 'compact'; if (P.rowPad != null) document.body.style.setProperty('--rowpad', P.rowPad + 'px');
+  const plain = P.animStyle === 'plain'; document.body.classList.toggle('anim-plain', plain); document.body.classList.toggle('reduce-motion', !!P.reduceMotion || plain); document.body.classList.toggle('no-slide', !!P.reduceMotion || plain || P.slideHl === false); document.body.dataset.rows = P.rowPad != null ? 'custom' : P.rows || 'compact'; if (P.rowPad != null) document.body.style.setProperty('--rowpad', P.rowPad + 'px');
   applyModTheme(); applyScale();
 }
 /* interface size: Auto scales smaller windows down so they keep the full-screen layout */
@@ -15690,15 +15734,16 @@ const THEMES = [ // style items. 'dk' is Movie (it was called Dark Knight). Trim
   { id: 'unnamed', name: 'Unnamed Bitch', by: 'Compass', how: 'Free', sw: ['#0b0b0d', '#26262c', '#b9a4ff'], desc: 'Calm and modern: near-black or soft white, big rounded cards, pill buttons, medium-weight type and one lilac accent.' },
   { id: 'pudding', name: 'Pudding Cap', by: 'Compass', how: 'Free', sw: ['#1a0f0b', '#f0b85a', '#fbf3e2'], sounds: 'pudding', desc: 'Pudding keycaps: 3D keys with a solid top over a glowing base that sink when pressed, thocky mechanical-switch clicks. Chocolate in dark, vanilla in light.' }, /* official Compass theme; it will be obtained through the Marketplace later, until then it is available like the others */
   { id: 'soundboard', name: 'Soundboard', by: 'Compass', how: 'Free', sw: ['#0a0908', '#e0b865', '#efe5cf'], sounds: 'phone', desc: 'An old dial-up telephone: black bakelite (cream in light), a rotary-dial play key, a coiled cord for progress bars and a soft dial click.' },
+  { id: 'tamed', name: 'Tamed', by: 'Compass', how: 'Free', sw: ['#130a0e', '#321d28', '#ff8fb8'], desc: 'Deep wine-black with a rose-pink accent, rounded cards and soft lines; a blush-white light mode. Made from the Rose custom theme.' },
   { id: 'classic', name: 'Classic', by: 'Compass', how: 'Free', sw: ['#131315', '#27272b', '#f4f4f2'], desc: 'The original flat look.' }];
-const LOOKS = ['nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard']; // styles built on Movie (data-skin dk) plus data-look
+const LOOKS = ['nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard', 'tamed']; // styles built on Movie (data-skin dk) plus data-look
 const THEME_GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero']; // deleted styles: anyone on one moves to Movie (themeMig)
 const themeOwned = id => { const T = THEMES.find(x => x.id === id); if (!T) return false; if (!T.rel) return true; if (S.cols.some(c => isMine(c) && isVerified(c) && c.srvTok && (S.relThemes || {})[c.srvTok.rel] === id)) return true; return S.cols.some(c => isMine(c) && isVerified(c) && ((c.srvTok && c.srvTok.rel === T.rel) || (c.name.trim().toLowerCase() === 'movie' && /sxteen ways/i.test(projArtist(c) || '')))) || (S.themeGifts || []).includes(id); };
 const SKINS = () => THEMES.filter(t => themeOwned(t.id)).map(t => [t.id, t.name]);
 /* PLACEHOLDER before 1.0 (owner, docs/placeholders.md): Apple Music, Spotify and Untitled marks stand in as the icons of Red Bitch, Green Dickhead and Unnamed Bitch (trademarks; the Untitled one is a plain U because untitled.stream could not be fetched). Replace with our own icons. */
 const PD_ICON = () => '<i class="pd-base"></i><i class="pd-cap"></i>' + logo(40, 'th-lg pd-lg'); /* Pudding Cap: a pudding keycap (solid cream top over a glowing translucent base) with the Compass logo on top */
 const SB_ICON = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#e8dcc0"/><circle cx="50" cy="50" r="46" fill="none" stroke="#e0b865" stroke-width="3"/>' + Array.from({ length: 10 }, (_, i) => { const a = (62 + i * 29) * Math.PI / 180; return '<circle cx="' + (50 + 31 * Math.cos(a)).toFixed(1) + '" cy="' + (50 + 31 * Math.sin(a)).toFixed(1) + '" r="6.4" fill="#14100d"/>'; }).join('') + '<circle cx="50" cy="50" r="13" fill="#14100d"/><circle cx="50" cy="50" r="13" fill="none" stroke="#e0b865" stroke-width="2.5"/></svg>'; /* Soundboard: a rotary dial, ten finger holes round a black centre */
-const THEME_GLYPH_OFFICIAL = { pudding: ['radial-gradient(circle at 50% 30%, #5a3727, #2a150d 75%)', PD_ICON, '#4a2a1b'], soundboard: ['radial-gradient(circle at 50% 30%, #2b2420, #0a0908 78%)', SB_ICON, '#14100d'], classic: ['#131315', () => logo(40, 'th-lg'), '#f4f4f2'], crystal: ['conic-gradient(from 25deg at 50% 50%, #7da2ff, #e7b6ff, #bfe9ff, #7da2ff, #5b6b8a, #e7b6ff, #7da2ff)', () => logo(40, 'th-lg'), '#ffffff'] }; /* official Compass themes: the Compass logo (Crystal on a faceted prism gradient) */
+const THEME_GLYPH_OFFICIAL = { tamed: ['radial-gradient(circle at 50% 30%, #4a2636, #130a0e 78%)', () => '<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#ff8fb8" stroke-width="5" stroke-linecap="round"><path d="M50 52c-9-1-14-8-12-15 2-7 11-9 16-4 5 5 2 13-5 13-4 0-6-3-5-6"/><path d="M50 52c-9 6-9 16-3 22 6 6 18 4 22-5"/></g><path d="M50 74v14" stroke="#ff8fb8" stroke-width="5" stroke-linecap="round"/></svg>', '#ff8fb8'], pudding: ['radial-gradient(circle at 50% 30%, #5a3727, #2a150d 75%)', PD_ICON, '#4a2a1b'], soundboard: ['radial-gradient(circle at 50% 30%, #2b2420, #0a0908 78%)', SB_ICON, '#14100d'], classic: ['#131315', () => logo(40, 'th-lg'), '#f4f4f2'], crystal: ['conic-gradient(from 25deg at 50% 50%, #7da2ff, #e7b6ff, #bfe9ff, #7da2ff, #5b6b8a, #e7b6ff, #7da2ff)', () => logo(40, 'th-lg'), '#ffffff'] }; /* official Compass themes: the Compass logo (Crystal on a faceted prism gradient) */
 const THEME_GLYPH = { glassred: ['#fa2d48', '<svg viewBox="-4 -4 32 32" aria-hidden="true"><path fill="#fff" d="M23.994 6.124a9.23 9.23 0 00-.24-2.19c-.317-1.31-1.062-2.31-2.18-3.043a5.022 5.022 0 00-1.877-.726 10.496 10.496 0 00-1.564-.15c-.04-.003-.083-.01-.124-.013H5.986c-.152.01-.303.017-.455.026-.747.043-1.49.123-2.193.4-1.336.53-2.3 1.452-2.865 2.78-.192.448-.292.925-.363 1.408-.056.392-.088.785-.1 1.18 0 .032-.007.062-.01.093v12.223c.01.14.017.283.027.424.05.815.154 1.624.497 2.373.65 1.42 1.738 2.353 3.234 2.801.42.127.856.187 1.293.228.555.053 1.11.06 1.667.06h11.03a12.5 12.5 0 001.57-.1c.822-.106 1.596-.35 2.295-.81a5.046 5.046 0 001.88-2.207c.186-.42.293-.87.37-1.324.113-.675.138-1.358.137-2.04-.002-3.8 0-7.595-.003-11.393zm-6.423 3.99v5.712c0 .417-.058.827-.244 1.206-.29.59-.76.962-1.388 1.14-.35.1-.706.157-1.07.173-.95.045-1.773-.6-1.943-1.536a1.88 1.88 0 011.038-2.022c.323-.16.67-.25 1.018-.324.378-.082.758-.153 1.134-.24.274-.063.457-.23.51-.516a.904.904 0 00.02-.193c0-1.815 0-3.63-.002-5.443a.725.725 0 00-.026-.185c-.04-.15-.15-.243-.304-.234-.16.01-.318.035-.475.066-.76.15-1.52.303-2.28.456l-2.325.47-1.374.278c-.016.003-.032.01-.048.013-.277.077-.377.203-.39.49-.002.042 0 .086 0 .13-.002 2.602 0 5.204-.003 7.805 0 .42-.047.836-.215 1.227-.278.64-.77 1.04-1.434 1.233-.35.1-.71.16-1.075.172-.96.036-1.755-.6-1.92-1.544-.14-.812.23-1.685 1.154-2.075.357-.15.73-.232 1.108-.31.287-.06.575-.116.86-.177.383-.083.583-.323.6-.714v-.15c0-2.96 0-5.922.002-8.882 0-.123.013-.25.042-.37.07-.285.273-.448.546-.518.255-.066.515-.112.774-.165.733-.15 1.466-.296 2.2-.444l2.27-.46c.67-.134 1.34-.27 2.01-.403.22-.043.442-.088.663-.106.31-.025.523.17.554.482.008.073.012.148.012.223.002 1.91.002 3.822 0 5.732z"/></svg>'], nightshift: ['#121212', '<svg viewBox="-3 -3 30 30" aria-hidden="true"><path fill="#1ed760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>'], unnamed: ['#0b0b0d', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5v7.2a4.5 4.5 0 009 0V5.5" fill="none" stroke="#b9a4ff" stroke-width="2.6" stroke-linecap="round"/></svg>'] };
 const themeIc = (t, extra = '') => { const g = THEME_GLYPH_OFFICIAL[t.id] || THEME_GLYPH[t.id]; return `<span class="th-sw" data-ic="${esc(t.id)}" style="--a:${esc(t.sw[0])};--b:${esc(t.sw[1])};--c:${esc(t.sw[2])}${g ? ';background:' + g[0] + ';color:' + (g[2] || '#fff') : ''}">${g ? (typeof g[1] === 'function' ? g[1]() : g[1]) : ''}${extra}</span>`; }; /* the circular theme icon (Movie: its cover) */
 const myIcT = m => { const bs = THEMES.find(x => x.id === m.base) || THEMES[0], v = m.dark || {}; return { id: 'my', sw: [safeColor(v.bg || '') || bs.sw[0], safeColor(v.panel || '') || bs.sw[1], safeColor(v.accent || '') || bs.sw[2]] }; };
@@ -16986,7 +17031,7 @@ function acctPush() { clearTimeout(acctT); acctT = setTimeout(async () => { if (
 /* ---------- one profile: the Compass server's, the same on the desktop app, the phone and in messages ----------
    It used to live in two places (this app and the phone kept a separate copy), so usernames, pictures and roles drifted apart.
    The old copy is moved over once per account: its username, roles and picture fill in whatever the server profile lacks. */
-const PROF_SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard', 'classic'], PROF_ROLES = ['listener', 'artist', 'producer', 'manager'];
+const PROF_SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard', 'tamed', 'classic'], PROF_ROLES = ['listener', 'artist', 'producer', 'manager'];
 const profPic = u => !u ? '' : /^(https?:|data:)/.test(u) ? u : STORE_API + u;
 function profSet(p) { UI.acctSrv = p; UI.acctProfile = { username: p.handle || '', roles: (p.roles || []).join(','), avatar: profPic(p.avatar), banner: profPic(p.banner), name: p.name || '', bio: p.bio || '', artist: p.artist || '', artist_on: !!p.artist_on, artist_next: p.artist_next || null, verified: !!p.verified, founder: p.founder, counts: p.counts || {}, skin: p.skin || '', tone: p.tone || '' }; acctChip(); return UI.acctProfile; }
 async function profSync() { const r = await srvJson('GET', '/v1/me/profile'); if (!(r && r.ok && r.data && r.data.profile)) { if (!UI.acctProfile) UI.acctProfile = { _partial: true }; return false; }
@@ -17505,7 +17550,9 @@ function renderSettings(m) {
       ${setRow('Frosted panels', 'Glass behind a project\'s name and songs when it has a background. Projects can choose their own.', seg('setfrost', [['on', 'On'], ['off', 'Off']], S.prefs.frost === false ? 'off' : 'on', 'pref-frost'))}
       ${setRow('Playing song', 'Color of the playing song in a list.', seg('setplaycol', [['album', 'Album color'], ['white', 'White']], S.prefs.playColor || 'album', 'pref-playcol'))}
       ${setRow('Song spacing', 'Space between songs in lists.', `<div class="set-slide">${seg('setrows', [['compact', 'Compact'], ['comfy', 'Comfortable'], ['roomy', 'Spacious']], P.rowPad != null ? '' : P.rows || 'compact', 'pref-rows')}<input type="range" class="set-rng" id="set-rowpad" min="2" max="18" step="1" value="${P.rowPad != null ? P.rowPad : ({ compact: 7, comfy: 10, roomy: 13 })[P.rows || 'compact']}" aria-label="Song spacing" title="Song spacing"></div>`)}
-      ${setRow('Reduce animations', 'Turns off motion effects.', sw('reduceMotion', P.reduceMotion, 'Reduce animations'))}
+      ${setRow('Animation style', 'Liquid Glass: springy, glassy motion. Plain: no motion at all, things just change (also stops the sliding highlight).', seg('setanim', [['glass', 'Liquid Glass'], ['plain', 'Plain']], P.animStyle === 'plain' ? 'plain' : 'glass', 'pref-anim'))}
+      ${setRow('Sliding highlights', 'The bar that glides to your choice in switches and menus. Off, it just jumps. Reduce animations and Plain also turn it off.', sw('slideHl', P.slideHl !== false, 'Sliding highlights'))}
+      ${setRow('Reduce animations', 'Turns off motion effects, including the sliding highlight.', sw('reduceMotion', P.reduceMotion, 'Reduce animations'))}
       ${setRow('Project gradient', 'Cover colors behind the project page.', sw('gradient', P.gradient, 'Project gradient'))}
       ${setRow('Undesignated drawer', 'Under a project’s tracklist: songs made for it that aren’t on it. Projects can hide theirs.', sw('cutsDrawer', P.cutsDrawer !== false, 'Undesignated drawer'))}
       ${setRow('Instrumentals drawer', 'Next to Undesignated: a project’s instrumentals, linked to their songs. Projects can hide theirs.', sw('instDrawer', P.instDrawer !== false, 'Instrumentals drawer'))}
@@ -17683,7 +17730,7 @@ function obPaint(fresh) { if (!OB.on) return; const box = $('#obw'), card = box 
   if (!fresh || !card.innerHTML || obCalm()) return put();
   const wr = card.parentElement; wr.classList.add('ob-fade'); clearTimeout(OB.fade); OB.fade = setTimeout(() => { put(); requestAnimationFrame(() => wr.classList.remove('ob-fade')); }, 140); /* a calm fade between steps */
 }
-const obCalm = () => !!(S.prefs || {}).reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const obCalm = () => !!(S.prefs || {}).reduceMotion || (S.prefs || {}).animStyle === 'plain' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* the spotlight: four dim panes around the real control (it stays clickable), a ring on it, the card beside it */
 function obPlace() { const box = $('#obw'); if (!OB.on || !box) return; const s = OB_STEPS[OB.i], card = box.querySelector('.ob-wrap'), ring = box.querySelector('.ob-ring'), D = box.querySelectorAll('.ob-dim'), W = innerWidth, H = innerHeight;
   let t = s.target ? s.target() : null, r = t && (t.offsetWidth || t.offsetHeight) ? t.getBoundingClientRect() : null; const pad = 6; if (r && (r.right <= 0 || r.left >= W || r.bottom <= 0 || r.top >= H)) r = null; /* hidden or off screen: no spotlight */
@@ -18317,7 +18364,7 @@ const syncPickHTML = () => { const on = !!(S.cloud && S.cloud.on); return `<labe
 const syncPickVal = () => { const v = document.querySelector('#modal input[name="m-sync"]:checked'); return v ? v.value : null; };
 function syncApply(c, v) { if (!c || !v) return; if (v === 'local') { c.noCloud = true; c.cloud = false; } else { delete c.noCloud; c.cloud = true; } }
 /* the album page's cover tilts a little toward the mouse (at most 4 degrees), and sits flat again when the mouse leaves */
-document.addEventListener('pointermove', e => { const w = e.target && e.target.closest && e.target.closest('#covwrap'); const o = artTilt.el; if (o && o !== w) artTilt.off(); if (!w || e.pointerType === 'touch' || (S.prefs && S.prefs.reduceMotion)) return;
+document.addEventListener('pointermove', e => { const w = e.target && e.target.closest && e.target.closest('#covwrap'); const o = artTilt.el; if (o && o !== w) artTilt.off(); if (!w || e.pointerType === 'touch' || (S.prefs && (S.prefs.reduceMotion || S.prefs.animStyle === 'plain'))) return;
   const r = w.getBoundingClientRect(), x = Math.max(-.5, Math.min(.5, (e.clientX - r.left) / r.width - .5)), y = Math.max(-.5, Math.min(.5, (e.clientY - r.top) / r.height - .5));
   let g = w.querySelector('.art-glare'); if (!g) { g = document.createElement('i'); g.className = 'art-glare'; const b = w.querySelector('.bigcov'); if (b) { g.style.borderRadius = getComputedStyle(b).borderRadius; b.after(g); } }
   artTilt.el = w; w.classList.add('tilt'); w.style.transform = `perspective(1100px) rotateY(${(x * 8).toFixed(2)}deg) rotateX(${(-y * 8).toFixed(2)}deg)`; g.style.background = `radial-gradient(circle at ${(x + .5) * 100}% ${(y + .5) * 100}%, rgba(255,255,255,.32), transparent 60%)`; }, { passive: true });
@@ -18924,6 +18971,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'look-preset': { const mid = UI.modal && UI.modal.id, c = col(mid), pr = (S.lookPresets || []).find(x => x.id === k); if (!c || !pr || !canTheme(c)) break; lookClone(pr.look, 'bg:' + c.id).then(L => { c.look = L; applyLook(); save(); renderMain(); openModal('look', mid); toast('Using ' + pr.name); }); break; }
     case 'look-pdel': { const pr = (S.lookPresets || []).find(x => x.id === k); if (!pr) break; S.lookPresets = S.lookPresets.filter(x => x !== pr); DB.del('bg:preset:' + pr.id); save(); openModal('look', UI.modal && UI.modal.id); break; }
     case 'look-frost': { const mid = UI.modal && UI.modal.id; if (mid) lookSet(mid, L => { if (k) L.frost = k; else delete L.frost; }); else { S.prefs.frost = k !== 'off'; applyLook(); } save(); renderMain(); openModal('look', mid); break; }
+    case 'pref-anim': S.prefs.animStyle = k === 'plain' ? 'plain' : 'glass'; save(); applyPrefs(); renderMain(); break;
     case 'pref-frost': S.prefs.frost = k !== 'off'; save(); applyLook(); renderMain(); break;
     case 'pref-cdperf': { if (!['auto', ...C3_LEVELS].includes(k)) break; const was = c3Off(); S.prefs.cdPerf = k; UI.c3Slow = false; save(); if (was && !c3Off() && UI.cd3dWas) { S.cd.view = '3d'; UI.cd3dWas = false; }
       if (UI.vw || (C3 && C3.r.domElement.isConnected)) c3Remount(); else { c3Reset(); renderMain(); } break; } /* the graphics context and its memory are freed at once; the 3D is made again at the new quality where it shows (Off: never) */
@@ -18999,7 +19047,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'plug-tog': plugToggle(k, el); break;
     case 'sb-window': sbPopOut(); break;
     case 'sb-popin': sbPopIn(); break;
-    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
+    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
     case 'backup': backupAll(); break;
     case 'restore': if (!confirmBtn(el, 'Click again, then choose the backup')) break; $('#restorefile').click(); break;
     case 'wipe': if (!confirmBtn(el, 'Click again to erase everything')) break; try { localStorage.removeItem(KEY); } catch (e) { } try { indexedDB.deleteDatabase('glassroom'); } catch (e) { } setTimeout(() => location.reload(), 300); break;
@@ -19804,7 +19852,7 @@ function flipSwap(c, a, b) {
   const i = c.tracks.indexOf(a), j = c.tracks.indexOf(b); c.tracks.splice(i, 1); c.tracks.splice(c.tracks.indexOf(b) + (i < j ? 1 : 0), 0, a); // move, don't swap
   save(); renderList(); curListIds = colTracks(c).map(t => t.id); /* disc order, like the page */
   const discs = hasDiscs(c) ? new Set([discOf(c, a), discOf(c, b)]) : null; // only the disc(s) the songs are on move
-  $$('#list .row').forEach(r => { if (discs) { const dc = r.closest('.discol'); if (!dc || !discs.has(dc.dataset.disc)) return; } const dy = (before[r.dataset.id] ?? top(r)) - top(r); if (Math.abs(dy) >= 1) { r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.32,1.18,.46,1)' }); } });
+  if (!motionOff()) $$('#list .row').forEach(r => { if (discs) { const dc = r.closest('.discol'); if (!dc || !discs.has(dc.dataset.disc)) return; } const dy = (before[r.dataset.id] ?? top(r)) - top(r); if (Math.abs(dy) >= 1) { r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.32,1.18,.46,1)' }); } });
   toast(`Moved ${dispTitle(trk(a))}`);
 }
 document.addEventListener('drop', e => {
@@ -21302,7 +21350,7 @@ function sxBlock(sd, L) { const i = sd.layers.indexOf(L); if (i < 0) return []; 
 function sxBlocks(sd) { const out = []; sd.layers.forEach(l => { if (l.clip && out.length) out[out.length - 1].push(l); else out.push([l]); }); return out; }
 
 /* ---------- entering and leaving Simple ---------- */
-function sxEnter() { if (UI.sxIn) return; UI.sxIn = true; UI.sx.tool = null; UI.sx.prev = null; UI.sx.exp = false; UI.sx.z = 1; UI.sx.pan = [0, 0];
+function sxEnter() { if (UI.sxIn) return; UI.sxIn = true; if (UI.cdv) UI.cdv.auto = false; /* Simple view: the 3D case sits still (an Auto-rotate left on in Advanced does not follow); the Spin key still starts it */ UI.sx.tool = null; UI.sx.prev = null; UI.sx.exp = false; UI.sx.z = 1; UI.sx.pan = [0, 0];
   if (typeof PSU !== 'undefined') { try { if (PSU.mode && PSU.mode.end) PSU.mode.end(true); if (PSU.dlg) psuDlgClose(false); } catch (e) { } }
   S.cd.advTool = S.cd.tool; S.cd.tool = 'move'; UI.fontOpen = false; if (S.cd.view === '3d' && c3Off()) S.cd.view = '2d'; /* the view (3D by default) is the same in Simple and Advanced */
   if (UI.cdIso) cdIsoSet(null); const c = cdCol(); UI.sxAllWas = c && cdAll() ? cdTabCur(c) : null; if (UI.sxAllWas) cdAllSet(false); }
