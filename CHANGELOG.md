@@ -12,6 +12,10 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.128 · 2026-11-29
+
+- Ctrl + scroll wheel switches pages from anywhere: down goes to the next page in the menu, up to the previous one. It stays out of the way where Ctrl + scroll already zooms (Creator, CD viewer). Turn it off in Settings › Sidebar.
+
 ## 2.0.127 · 2026-11-29
 
 - Content Drawer everywhere: Ctrl+Space (or the drawer button in the sidebar, the player bar or a project) opens it on any page, in the sidebar's place or docked at the bottom. The app remembers which.
