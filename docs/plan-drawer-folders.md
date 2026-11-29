@@ -162,6 +162,36 @@ After each phase: an audit pass (bugs + quality-of-life), fix what it finds, shi
   with the player island pop-out, the desktop widget, real disk paths for dropped DAW files (`tpDesktop.pathOf`),
   calls, and locally hosted collab storage.
 
+## Pop-out drawer window: exact spec for the installer bundle (owner, 2026-11-29: "made a window outside the app as well")
+Today the placement menu (Left, Right, Bottom, Floating) has "Pop out to a window", disabled, tooltip "Needs the next installer". Left, Right,
+Bottom and Floating ship in the page (hotfix-safe). The pop-out needs main.js and preload.js, so it ships only in a full installer build.
+Do not edit main.js or preload.js outside that build. Details:
+
+**1. The window (main.js, a new `desktop/drawerwin-main.js` like `cdwin-main.js`; `createDrawerWindow(opts)`)**
+- `new BrowserWindow({ width: b.width || 520, height: b.height || 760, x/y from the saved bounds if still on a screen, minWidth: 360, minHeight: 420, title: 'Content Drawer – Compass Music Player', backgroundColor: dark ? '#06080c' : '#e9edf1', autoHideMenuBar: false, show: false, icon, parent: undefined, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: <the same preload.js> } })`.
+  Not a child (`parent` unset) so it can sit on another monitor and doesn't stay on top of the main window; `win.setMenuBarVisibility(false)`; `setWindowOpenHandler(() => ({ action: 'deny' }))`; `will-navigate` prevented.
+- Loads the same page with `?drawerwin=<id>` (like `?cdwin=1`). The page sets `DWIN.child = <id>`, mounts only `#psdrawerp` full size (no sidebar, no player bar, no island, no placement menu except "Dock back"), and shows its own header with a **Dock back** button (the window closes and the main window opens the drawer in its last docked placement).
+- Bounds, maximized state and the open folder are saved per window id in `userData/drawer-windows.json` (debounced on `resize`/`move`/`close`). With the opt-in setting "Reopen drawer windows at launch" they reopen on start; otherwise they start closed. Off-screen bounds are corrected with `screen.getDisplayMatching`.
+- Closing the main window closes all drawer windows (`mainClosing`), after they hand over unsaved changes (same hand-over as the CD Creator window). Quitting from a drawer window quits the app as usual.
+
+**2. IPC channels (preload.js exposes them on `tpDesktop.drawerWin`; main.js handles them; all with `ipcRenderer.invoke` or `send` + `on`)**
+- `dw-open-window` (invoke, from the main page: `{ loc, sel, bounds? }`) opens a window at that folder and returns its id. Main sets `S.prefs.dwPlace` of the main page to the last docked placement so "Dock back" has somewhere to go, and the main page closes its own docked drawer (one drawer in the main window OR windows: a window never doubles the docked one).
+- `dw-state` (send, either way, with the sender's id): mirrors the drawer's UI state that should follow: `{ loc, view, tileSize, tagFilter }`. Per-window folder and history stay per window; `view` and `tileSize` are global prefs and are broadcast to all windows.
+- `dw-data` (send, from whoever changed the store: `{ rev, patch? }`): the drawer's data (c.drawer, files, tags) lives in the main window's `S` and IndexedDB. A change broadcasts `dw-data`; every window re-reads the store through `dw-pull` (invoke, returns the compact drawer snapshot) and repaints (`renderPsDrawer`). Windows never write storage themselves: they send **commands** (`dw-cmd`, invoke: `{ op: 'move'|'copy'|'rename'|'delete'|'tag'|'new-folder'|'import', args }`) and the main window applies them with the existing drw* functions, then broadcasts `dw-data`. One writer, so no merge conflicts.
+- `dw-drag-start` / `dw-drag-over` / `dw-drag-drop` (send, via main as the relay): drag and drop between windows. HTML5 drag-and-drop does not cross BrowserWindows with custom data, so the source window sends `dw-drag-start { items: [{ kind, c, k }], mode: 'move'|'copy' }` on `dragstart` (and a `dragend` closes it). Main stores the payload and, from the OS cursor (`screen.getCursorScreenPoint()` polled at 60 Hz while a drag is live), finds the window under the pointer and sends it `dw-drag-over { x, y }` (the target highlights the folder or drop target it is over, the same `[data-drop]` logic as today). On `dw-drag-drop` the target resolves its drop target and sends the command `dw-cmd { op: 'move'|'copy', items, to }` to the main window. Dropping onto the main window works the same way (tracklist, disc, cover, project: `dgApply`), so a song dragged from a pop-out lands exactly where one from the docked drawer does. Esc cancels (`dw-drag-cancel`).
+- `dw-window-closed` (send, main to the main page): the id and whether it was "Dock back", so the page can re-dock.
+- `dw-focus` (invoke): "Bring the drawer to the front" (Ctrl+Space in the main window focuses an open drawer window instead of toggling a docked one).
+
+**3. Multiple windows (like File Explorer)**
+- Any number of windows; `drawer-windows.json` keeps an array of `{ id, bounds, maximized, loc }`. "Open in new window" (folder right-click menu, Ctrl+N with the drawer focused, "Pop out to a window" in the placement menu) always makes another window. Each has its own folder, history, selection and search; view mode, tile size and the data are shared.
+- Selection and clipboard (cut, copy, paste) are shared app-wide through main so Ctrl+C in one window pastes in another.
+- A window title follows its folder ("Albums – Content Drawer").
+
+**4. What changes in the page when the installer lands**
+- `dw-popout` in the placement menu loses `disabled` and its tooltip when `window.tpDesktop && tpDesktop.drawerWin` exists; it calls `dw-open-window`. Everything else (menu, dock, drag-to-dock, float, resize, pin) is unchanged.
+- Pin and sizes stay global; the window has its own bounds. Reduced motion: windows just open (no animation of ours).
+- Tests: a new `drawer-window.e2e.js` (Electron, 2 windows): open, mirror a rename, drag a song from the window onto the main tracklist, dock back, reopen at launch.
+
 ## Drawer + self-hosted server (owner, 2026-11-29: "tie the content drawer to the local server hosting … that's how we can lock it behind a subscription")
 The local drawer is served by the computer's own Compass server (the "Self-hosted server" column in docs/plan-pricing.md):
 - **Free:** the drawer lives on the computer. Other devices (phone, web, a second computer) can open it **on the same

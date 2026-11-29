@@ -1,5 +1,5 @@
 // Content Drawer everywhere (stage 1) end to end in the real Electron app, with real keys, clicks and drags: Ctrl+Space and the drawer buttons on
-// the Library and a project page, the two placements (Sidebar: replaces the sidebar column; Bottom: replaces the player bar), the sidebar coming back
+// the Library and a project page, the placements (Left, the sidebar column; Bottom: replaces the player bar; Right and Floating are in drawer-dock.e2e.js), the sidebar coming back
 // on close, the placement kept across a reload, the player island (shows when docked at the bottom, opens into the Now Playing card, folds back on
 // Esc and on a click outside, plays and pauses, is dragged and keeps its spot, and can be turned on with the drawer closed), a song dragged out of the
 // drawer onto another project's tracklist (Move here / Duplicate here), and nothing cut off at 1100 and 1500 px in Movie and Crystal, dark and light.
@@ -70,7 +70,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     await press('Control+Space'); ok((await state()).open, 'and opens it again');
 
     console.log('Placements');
-    await w.locator('#dwhost .dw-pb[data-k="bottom"]').click(); await sleep(500);
+    await w.locator('#dwhost .dw-pm').click(); await sleep(300); await w.locator('#ctx [data-act="dw-place"][data-k="bottom"]').click(); await sleep(1100); /* the one placement key opens the placement menu */
     st = await state(); ok(st.open && st.bottom && !st.side && st.place === 'bottom', 'Bottom docks the drawer and remembers the choice in the preferences', st);
     const db = await rect('#dwhost'), bar = await rect('#bar'); ok(db && Math.abs(db.b - (IH - 8)) < 3 && db.w > 1300 && db.h > 250, 'it sits at the bottom across the app', db);
     ok(!bar || !bar.vis, 'it takes the playback deck’s place: the player bar is hidden');
