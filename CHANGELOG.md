@@ -17,6 +17,8 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Ctrl+Z with nothing to undo (or redo), and pinning a project, no longer show a note over the page.
 - Creator tabs: a long project name ends in … and no longer runs under the tab's ×.
 - Creator (Simple): the player island takes the place of the Creator's own little player, so there's one player and it never covers the toolbar.
+- Fixed: the sidebar could slide sideways and cut off the start of every label. The footer now wraps instead.
+- The play key on album covers has a light outline, so it shows on dark covers.
 
 ## 2.0.145 · 2026-11-29
 
