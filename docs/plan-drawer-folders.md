@@ -1,5 +1,12 @@
 # Content Drawer: project folders and track sorting (owner, 2026-11-29)
 
+## What it is (owner's definitions, 2026-11-29)
+- **The Content Drawer is GitHub for music:** source files, versions, branches, history, sharing, for a whole release.
+- **The Untitled side is the simple version, and it's free:** projects, tracklists, track versions, and everything else
+  that was free before the Content Drawer **stays free** and works as it does now. For anyone without a subscription or a
+  paid version, these are the main features they use.
+- Only the new GitHub-for-music extras are paid (see "Final tier rules" at the end). Nothing that was free gets gated.
+
 Owner: "content drawer needs true track sorting. projects will be organized with preset folders."
 Folder names below are Claude's proposal (the owner said "you can come up with the folder naming conventions").
 
@@ -177,3 +184,35 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
 - **Artist, Producer, Collective, Label:** the full drawer: reach it from phone, web and anywhere (via the self-hosted
   server and Compass's connection service), cloud sync, version control, and the storage optimisation.
 - **Collective and Label:** plus locally hosted shared folders.
+- **Organising is paid (owner, 2026-11-29):** "if they want to organize their cover arts and all files related to their
+  projects that are more than just songs and covers (so basically just what untitled offers) they have to pay."
+  Free and Listener see the drawer as a view of their songs and covers (project › version › Tracks with the songs'
+  audio, and the cover). Adding to Materials (extra cover art, CDs, Vinyls, Kits, Marketing, Project Files, Web Links),
+  custom folders, importing non-song files, Create version… and custom icons need Artist or above, with a one-line
+  upgrade prompt when tried. Anything already filed in 2.0.129 stays visible, movable, exportable and deletable.
+  Everything that was free before the drawer (Track Menu audio folders and DAW files, Creator, covers) stays free.
+- **Cover art (owner, 2026-11-29):** "you can upload an unlimited amount of cover arts on any plan. but u cannot upload
+  your cover arts project file unless you have a paid plan." Cover art images (Materials › Cover Art, any number) are
+  free on every plan. Their project files (.psd, .ai, .afdesign, .xcf, .procreate, Canva/Picsart/Adobe links, Cover Art ›
+  Project Files) need Artist or above.
+
+## In one line (owner, 2026-11-29)
+- **Free** (mostly on phones) and **Listener:** make projects and shareable local albums. **Listener** also gets the basic
+  cloud features (the cloud library/locker in docs/plan-pricing.md).
+- **Paid (Artist and up):** everything cloud-syncing in the Content Drawer, self-hosted server file hosting, and the rest
+  of GitHub for music.
+- **Not enforced yet (owner, 2026-11-29):** plan enforcement is a release feature. The tier gates are built behind one
+  server switch, `ENFORCE_PLANS`, OFF until release work in December, when the owner revisits it. While off, everyone
+  gets the full drawer. The library-list sync after the trial is left as is until then.
+
+## Phase 1b as built (2026-11-29)
+- **One plan store:** `cloud_users.plan` (trial = Free, listener, artist, producer, collective, label; the old supporter and custom count as Artist level) plus a `pro` flag
+  (Music Player Pro, bought or subscribed; passes the drawer gate whatever the tier). Both are set in the admin Accounts page. The app only reads them (GET /v1/cloud: tier, pro,
+  drawerSync, enforced) and caches the answer for offline use.
+- **One switch:** `ENFORCE_PLANS` (worker variable, default OFF). Off: everyone gets the full drawer and the free week never runs out. On: drawer uploads (`dr:<id>` keys) are
+  refused below Artist unless `pro`, and the trial's one-week limit applies. The 5 GB cap is unchanged.
+- **Cloud:** source files (DAW, design) go up as `dr:<id>`; images and the folder list keep their old path. Below the gate the library list carries no source files, links,
+  versions or icons. Losing the gate only stops syncing; nothing local is removed.
+- **Storage tools:** ⋯ in the drawer header and Settings › Storage. Clear duplicates (same project, sha256), Clean up (big files over 25 MB, unused files, empty folders, preview
+  cache), lossless PNG rewrite (pixels checked). Everything removed waits in Recently deleted for 30 days. **Not built:** WAV/AIFF to FLAC (no MIT/BSD encoder vendored),
+  duplicates across projects, JPEG/WebP recompression.

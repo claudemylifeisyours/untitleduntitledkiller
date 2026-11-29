@@ -204,8 +204,6 @@ export async function mpuCleanup(env, now = Date.now()) {
   for (const u of old) { try { await env.FILES.resumeMultipartUpload(`users/${u.uid}/files/${u.key}`, u.upload_id).abort(); } catch (e) { } if (await mpuRelease(env, u.uid, u.upload_id)) n++; }
   return n;
 }
-/* Compass plans (tiers). Set per account from the admin panel (POST /v1/admin/tier); the app only reads it. Drawer sync (bh-drawer-cloud):
-   the Content Drawer's source files go up under dr:<id>, and only Artist and up may upload them. Free and Listener drawers stay on the computer. */
 /* The plan (cloud_users.plan, set from the admin panel until payments are wired) is the one store: trial (the free week; free after it), supporter and custom
    (the old plans, treated as Artist level so nobody loses anything), and the tiers of docs/plan-pricing.md. Drawer sync needs Artist or higher. */
 export const TIER_GB = { listener: 100, artist: 500, producer: 1024, collective: 3072, label: 10240 };
@@ -213,15 +211,18 @@ const TIER_RANK = { free: 0, listener: 1, artist: 2, producer: 3, collective: 4,
 export const tierOf = a => { const p = a && a.plan; if (!p || p === 'trial') return 'free'; if (a.plan_until && Date.now() >= a.plan_until) return 'free'; /* an ended plan is no plan */ return TIER_RANK[p] != null ? p : 'artist'; /* supporter, custom and other named plans: Artist level */ };
 export const tierAtLeast = (a, t) => TIER_RANK[tierOf(a)] >= TIER_RANK[t];
 /* ENFORCE_PLANS (a worker variable, default OFF; set it to 1 in wrangler.toml [vars] or the dashboard to turn plan rules on): while off, every signed-in account
-   gets the full drawer (cloud sync, storage tools, every drawer action), so nothing is gated before the release. The trial upload check (canUpload) is separate. */
+   gets the full drawer (cloud sync, storage tools, every drawer action), so nothing is gated before the release. The free week's time limit (trial) follows the same switch. */
 export const enforced = env => /^(1|true|on|yes)$/i.test(String((env && env.ENFORCE_PLANS) || ''));
-export const drawerSync = (a, env) => !enforced(env) || tierAtLeast(a, 'artist');
+export const hasPro = a => !!(a && a.pro); /* Music Player Pro, bought or subscribed (cloud_users.pro, set from the admin Accounts page) */
+export const drawerSync = (a, env) => !enforced(env) || tierAtLeast(a, 'artist') || hasPro(a);
 export const isDrawerKey = k => typeof k === 'string' && /^(?:s:)?dr:/.test(k);
 const DRAWER_NO = 'Syncing the Content Drawer to the cloud needs the Artist tier or higher. Your drawer stays on this computer.';
 export async function drawerUsage(env, uid) { let bytes = 0, files = 0, cursor; const pre = `users/${uid}/files/dr:`;
   for (let i = 0; i < 50; i++) { const l = await env.FILES.list({ prefix: pre, cursor, limit: 1000 }); for (const o of l.objects) { if (o.size > 0) { bytes += o.size; files++; } } if (!l.truncated) break; cursor = l.cursor; }
   return { bytes, files }; }
-export const canUpload = a => a.plan === 'trial' ? Date.now() < a.trial_start + TRIAL_MS : !a.plan_until || Date.now() < a.plan_until;
+/* The free week's time limit is part of the same release switch (owner, 2026-11-29): while ENFORCE_PLANS is off the trial never runs out (the 5 GB size still applies). */
+export const trialRuns = env => enforced(env);
+export const canUpload = (a, env) => a.plan === 'trial' ? !trialRuns(env) || Date.now() < a.trial_start + TRIAL_MS : !a.plan_until || Date.now() < a.plan_until;
 
 export const CLOUD_SCOPES = ['pick', 'all'], SETTING_BY = ['web', 'phone', 'desktop'];
 async function readSettings(env, base) { const o = await env.FILES.get(base + 'settings.json'); let d = null; try { d = o ? JSON.parse(await o.text()) : null; } catch (e) { d = null; }
@@ -231,7 +232,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
   const a = await account(env, user.uid), base = `users/${user.uid}/`;
   const fresh = async () => { const r = await env.DB.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind(user.uid).first(); if (r) a.bytes = r.bytes; };
-  const info = () => ({ tier: tierOf(a), drawerSync: drawerSync(a, env), enforced: enforced(env), bytes: a.bytes, limit: limitOf(a), plan: a.plan, trialEnds: a.plan === 'trial' ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a), libraryAt: a.library_at });
+  const info = () => ({ tier: tierOf(a), drawerSync: drawerSync(a, env), pro: hasPro(a), enforced: enforced(env), bytes: a.bytes, limit: limitOf(a), plan: a.plan, trialEnds: a.plan === 'trial' && trialRuns(env) ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a, env), libraryAt: a.library_at });
   if (p === '/v1/cloud' && m === 'GET') return json(info());
   if (p === '/v1/cloud/library' && m === 'GET') { const o = await env.FILES.get(base + 'library.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } }) : json({ empty: true }); }
   if (p === '/v1/cloud/library' && m === 'PUT') {
@@ -296,7 +297,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   // big files go up in parts: start, send each part, finish
   if (p === '/v1/cloud/mpu' && m === 'POST') {
     const body = await readObj(req), k = body.key; if (!keyOk(k)) return fail(400, 'Invalid file name');
-    if (!canUpload(a)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
+    if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
     if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, DRAWER_NO);
     const size = +body.size; if (!(size > 0) || !Number.isSafeInteger(size)) return fail(400, 'Specify the file size'); const old = await env.FILES.head(base + 'files/' + k);
     if ((await env.DB.prepare('SELECT COUNT(*) n FROM cloud_mpu WHERE uid = ?').bind(user.uid).first()).n >= 20) return fail(429, 'Too many large uploads in progress. Wait for them to finish.');
@@ -308,7 +309,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
     const k = new URL(req.url).searchParams.get('key'), id = new URL(req.url).searchParams.get('id'); if (!keyOk(k) || !id || +pm[1] < 1) return fail(400, 'Bad upload');
     const len = +req.headers.get('content-length'), mine = await env.DB.prepare('SELECT size FROM cloud_mpu WHERE upload_id = ? AND uid = ? AND key = ?').bind(id, user.uid, k).first();
     if (!mine) return fail(400, "This upload was not started here or has timed out. Upload it again.");
-    if (!canUpload(a) || !(len > 0) || len > mine.size + 1048576) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); const part = await env.FILES.resumeMultipartUpload(base + 'files/' + k, id).uploadPart(+pm[1], len > 0 && req.body ? req.body : await req.arrayBuffer());
+    if (!canUpload(a, env) || !(len > 0) || len > mine.size + 1048576) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); const part = await env.FILES.resumeMultipartUpload(base + 'files/' + k, id).uploadPart(+pm[1], len > 0 && req.body ? req.body : await req.arrayBuffer());
     return json({ n: part.partNumber, etag: part.etag }); } }
   if (p === '/v1/cloud/mpu/done' && m === 'POST') {
     const body = await readObj(req), k = body.key; if (!keyOk(k) || !body.id || !Array.isArray(body.parts)) return fail(400, 'Bad upload');
@@ -327,7 +328,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
     if (m === 'GET') { const o = await env.FILES.get(key); if (!o) return fail(404, 'Not in the cloud'); return new Response(o.body, { headers: { 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } }); }
     if (m === 'PUT') {
       if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, DRAWER_NO);
-      if (!canUpload(a)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
+      if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
       const len = +req.headers.get('content-length'), old = await env.FILES.head(key);
       const body = len > 0 && req.body ? req.body : await req.arrayBuffer(), size = len > 0 ? len : body.byteLength, grow = size - (old ? old.size : 0);
       if (!(await take(env, user.uid, grow, limitOf(a)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // room is taken before the upload, in one step

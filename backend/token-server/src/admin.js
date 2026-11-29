@@ -275,7 +275,8 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
       <div class="acct-h"><b id="a-who"></b><span class="faint" id="a-mail"></span><code id="a-uid"></code></div><div class="faint small" id="a-roles"></div>
       ${sec('ac-albums', 'Albums', '<div id="a-toks"></div><div class="inline mt"><select id="a-rel" aria-label="Album to give"></select><button class="sm" id="a-give">Give album</button></div><div class="msg" id="a-tmsg"></div>', { flat: true, open: true })}
       ${sec('ac-plan', 'Plan and cloud space', '<div class="row3"><label>Plan<select id="a-plan"><option value="trial">Free trial (5 GB, 1 week, starts over)</option><option value="listener">Listener (100 GB)</option><option value="artist">Artist (500 GB)</option><option value="producer">Producer (1 TB)</option><option value="collective">Collective (3 TB)</option><option value="label">Label (10 TB)</option><option value="supporter">Supporter (500 GB, always; Artist level)</option><option value="custom">Custom (Artist level)</option></select></label><label class="side">Storage (GB)<input id="a-gb" type="number" min="1" step="1"></label><label class="side">Ends (empty = never)<input id="a-until" type="date"></label></div>'
-        + '<label class="mt">Note<input id="a-note" placeholder="early supporter"></label><div class="inline mt"><button class="primary sm" id="a-plan-save">Save plan</button><span class="faint small" id="a-plan-now"></span></div><div class="msg" id="a-pmsg"></div>', { flat: true })}
+        + '<label class="mt">Note<input id="a-note" placeholder="early supporter"></label><div class="inline mt"><button class="primary sm" id="a-plan-save">Save plan</button><span class="faint small" id="a-plan-now"></span></div><div class="msg" id="a-pmsg"></div>'
+        + '<label class="inline mt"><input type="checkbox" id="a-pro"> Music Player Pro (bought or subscribed): removes the sync restrictions. The cloud space of the plan still applies.</label><div class="msg" id="a-promsg"></div>', { flat: true })}
       ${sec('ac-drawer', 'Content Drawer in the cloud', '<div class="faint small" id="a-dr-rule"></div><div class="faint small" id="a-dr-sum"></div><div id="a-dr-list"></div><div class="msg" id="a-dr-msg"></div>', { flat: true })}
       ${sec('ac-name', 'Username', '<div class="inline"><input id="a-name" placeholder="new username" autocomplete="off" aria-label="New username"><button class="sm" id="a-rename">Change username</button></div><div class="msg" id="a-nmsg"></div>', { flat: true })}</section></section>
 <!-- ======== Profiles ======== -->
@@ -744,7 +745,7 @@ async function findAcct(q) {
     document.querySelectorAll('#a-toks [data-tok]').forEach(b => b.onclick = async () => { const t = A.tokens.find(x => x.id === b.dataset.tok); if (!confirm('Take ' + t.title + ' #' + t.no + ' back from this account? It loses the verified badge.')) return; try { await api('/v1/admin/revoke', { method: 'POST', body: JSON.stringify({ token: t.id }) }); msg('#a-tmsg', t.title + ' taken back', true); findAcct(uid); } catch (e) { msg('#a-tmsg', e.message); } });
     const mine = new Set(A.tokens.map(t => t.release)); $('#a-rel').innerHTML = rels.filter(r => !mine.has(r.id)).map(r => '<option value="' + r.id + '">' + esc(r.title) + ' · ' + esc(r.artist) + (r.size ? ' (' + Math.max(0, r.size - r.minted) + ' left)' : '') + '</option>').join('') || '<option value="">They have every release</option>';
     const C = A.cloud; $('#a-plan-now').textContent = C ? (C.plan === 'trial' ? 'Free trial' : C.plan[0].toUpperCase() + C.plan.slice(1)) + ' · ' + gb(C.bytes) + ' of ' + gb(C.limit) + ' used · ' + (C.until ? (C.until > Date.now() ? 'ends ' : 'ended ') + day(C.until) : 'never ends') + (C.note ? ' · ' + C.note : '') : 'Cloud library not in use.';
-    drawerPaint(A.drawer, A.enforced);
+    drawerPaint(A.drawer, A.enforced); $('#a-pro').checked = !!(C && C.pro);
     $('#a-plan').value = !C || C.plan === 'trial' ? 'trial' : [...$('#a-plan').options].some(o => o.value === C.plan) ? C.plan : 'custom'; planForm(C); $('#a-note').value = C ? C.note : ''; accSums();
   } catch (e) { $('#a-view').hidden = true; acct = null; msg('#amsg', e.message); }
 }
@@ -759,6 +760,7 @@ const PLAN_GB = { listener: 100, artist: 500, producer: 1024, collective: 3072, 
 function planForm(C) { const k = $('#a-plan').value; $('#a-gb').disabled = k !== 'custom'; $('#a-until').disabled = k === 'trial';
   $('#a-gb').value = PLAN_GB[k] ? PLAN_GB[k] : k === 'trial' ? 5 : C && C.plan !== 'trial' ? Math.round(C.limit / 1024 ** 3) : 50;
   $('#a-until').value = k !== 'trial' && C && C.until && C.plan !== 'trial' && C.plan === k ? new Date(C.until).toISOString().slice(0, 10) : ''; }
+$('#a-pro').onchange = async function () { try { await api('/v1/admin/pro', { method: 'POST', body: JSON.stringify({ uid: acct.uid, pro: $('#a-pro').checked }) }); msg('#a-promsg', 'Saved', true); } catch (e) { msg('#a-promsg', e.message); $('#a-pro').checked = !$('#a-pro').checked; } };
 $('#a-plan').onchange = () => planForm(acct && acct.A.cloud);
 const findNew = () => { ['#a-nmsg', '#a-tmsg', '#a-pmsg'].forEach(i => msg(i, '')); findAcct($('#a-q').value); };
 /* every account: Firestore profiles (name, username, email) joined with cloud records from the server, newest first; click one to open it */

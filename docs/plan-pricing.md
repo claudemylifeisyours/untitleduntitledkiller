@@ -55,3 +55,18 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
 ## Open
 - **Store seller fee for paid tiers.** The table only gives the Free tier's 10%.
 - **Royalty pool share** and how streams are counted.
+
+## Sharing and saving songs (owner, 2026-11-29) — release feature, enforced with the plan switch in December
+- **Sharing from your project library is always allowed, on every plan.**
+- **How long a share link lasts depends on the plan.** When the link ends (killed or expired), the shared song is gone
+  for good for anyone who didn't save or download it.
+  Proposed lengths (owner to confirm): Free 7 days · Listener 30 days · Artist 90 days · Producer 1 year ·
+  Collective and Label: until you kill it. The sharer can always kill a link early.
+- **Save to files vs save to cloud library** (when someone receives a song):
+  - **Save to files** (mostly people without a subscription): saved only on **that device**. No sync.
+  - **Save to cloud library:** saved to the account's cloud and synced to all their devices (needs cloud storage on
+    the plan).
+- **Saving music to your library (owner, 2026-11-29):** local or cloud. On free, songs upload to the cloud until
+  **5 GB**, then stop uploading. Their **metadata** (names, covers, tracklists) **always syncs**, so people see
+  everything on every device but can only play the songs that fit. That gap is the push to get cloud storage. (Live now:
+  the 5 GB cap holds, the free week's time limit is off until release, and the library list always syncs.)

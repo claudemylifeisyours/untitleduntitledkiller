@@ -23,25 +23,27 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw, { level: 0 })), chunk('IEND', Buffer.alloc(0))]); }
 
 (async () => {
-  const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
-  const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
+  const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, XDG_CONFIG_HOME: process.env.COMPASS_CFG || fs.mkdtempSync(path.join(require('os').tmpdir(), 'dc-')) } }); /* a fresh profile each run: this suite adds many files, and leftovers would slow the sweeps */
+  app.process().on('exit', (c, s) => console.log('   APP EXIT', c, s, Date.now() % 1e6)); const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
   await w.setViewportSize({ width: 1500, height: 950 }).catch(() => { }); await sleep(6000);
-  const ev = (f, a) => w.evaluate(f, a), K = w.keyboard;
+  const T0 = Date.now(), ev = (f, a) => { if (process.env.DBG) console.log('   ev', Date.now() - T0, String(f).slice(0, 70).replace(/\s+/g, ' ')); return w.evaluate(f, a); }, K = w.keyboard;
   const names = () => ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].map(e => e.textContent));
   const go = async loc => { await ev(l => drwGo(l), loc); await sleep(250); };
-  const planAs = async tier => { await ev(async t => { window.__tier = t; await drwPlanLoad(); }, tier); await sleep(200); };
+  const planAs = async tier => { await ev(async t => { window.__tier = t; await window.__w(() => drwPlanLoad()); }, tier); await sleep(200); };
   const toasts = () => ev(() => window.__t.slice());
   try {
     const PNG = pngRaw(120, 120).toString('base64'), B64 = [440, 550].map(h => wav(h).toString('base64'));
     await ev(([png, b64]) => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs();
-      window.__t = []; const t0 = window.toast; window.toast = m => { window.__t.push(String(m)); return t0(m); }; window.__puts = []; window.__libs = []; window.__rm = []; window.__tier = 'free';
+      S.drwAuto = true; S.drwOpt = {}; S.drwSaved = 0; delete S.plan; window.__t = []; const t0 = window.toast; window.toast = m => { window.__t.push(String(m)); return t0(m); }; window.__puts = []; window.__libs = []; window.__rm = []; window.__tier = 'free';
       const blob = (s, type) => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type }); window.__png = png; window.__blob = blob;
       UI.acct = { signedIn: true, uid: 'tester1' }; S.cloud = { on: false, scope: 'all' };
-      UI.cloudTest = { json: async (m, p, b) => { if (p === '/v1/cloud' && m === 'GET') return { ok: true, data: { tier: window.__tier, drawerSync: !/^(free|listener)$/.test(window.__tier), bytes: 0, limit: 5e9, canUpload: true } };
+      window.__stub = { json: async (m, p, b) => { if (p === '/v1/cloud' && m === 'GET') return { ok: true, data: { tier: window.__tier, drawerSync: !/^(free|listener)$/.test(window.__tier), bytes: 0, limit: 5e9, canUpload: true } };
           if (p === '/v1/cloud/have') return { ok: true, data: { have: [] } }; if (p === '/v1/cloud/library' && m === 'GET') return { ok: true, data: { empty: true } };
           if (p === '/v1/cloud/library' && m === 'PUT') { window.__libs.push(JSON.parse(b)); return { ok: true, data: { bytes: 0, limit: 5e9, tier: window.__tier, drawerSync: !/^(free|listener)$/.test(window.__tier) } }; }
           if (p === '/v1/cloud/remove') { window.__rm.push(...b.keys); return { ok: true, data: { freed: 1 } }; } return { ok: true, data: { ops: [], edits: [], requests: [], have: [] } }; },
         get: async () => null, put: async (k) => { window.__puts.push(k); return { ok: true }; }, big: async (k) => { window.__puts.push(k); return { ok: true }; } };
+      window.strmQueue = () => { }; window.strmBackfill = () => { }; window.cloud3D = async () => { }; window.storageCheck = () => { }; /* no MP3 copies, 3D cases or disk checks in this suite: they are not what it is about */
+      window.__w = async f => { UI.cloudTest = window.__stub; try { return await f(); } finally { UI.cloudTest = null; } }; /* the stand-in cloud is only there while a call runs: the app's background pollers never see it */
       const mk = async (c, t, s) => { const f = new File([blob(s, 'audio/wav')], t + '.wav', { type: 'audio/wav' }), tr = newTrack(f, t); tr.dur = 1; await DB.put(tr.id, f); srcs[tr.id] = URL.createObjectURL(f); S.tracks.push(tr); c.tracks.push(tr.id); return tr; };
       window.__mk = mk; }, [PNG, B64]);
     const P = await ev(async ([b64]) => { const c = newProject('Night Drive'); c.artists = ['June']; const t1 = await window.__mk(c, 'Intro', b64[0]), t2 = await window.__mk(c, 'Second Song', b64[1]);
@@ -92,7 +94,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     ok((await names()).includes('Cover.psd') || await ev(([c, s]) => drwItem(col(c), s).f == null, [cid, P.psd]), 'it can still be moved out of its folder');
     ok(await ev(c => (drwOf(col(c)).links || []).length === 1 && drwOf(col(c)).folders.some(f => f.id === 'old1'), cid), 'the old folder and link are still there');
     /* nothing of the drawer's files uploads below Artist */
-    await ev(() => { window.__puts.length = 0; window.__libs.length = 0; S.cloud.on = true; return cloudSync(true).finally(() => { S.cloud.on = false; }); }); await sleep(800);
+    await ev(() => { window.__puts.length = 0; window.__libs.length = 0; S.cloud.on = true; return window.__w(() => cloudSync(true)).finally(() => { S.cloud.on = false; }); }); await sleep(800);
     ok(await ev(() => window.__puts.length > 0 && !window.__puts.some(k => /^dr:/.test(k))) , 'free: a sync uploads no drawer source file (no dr: key)', await ev(() => window.__puts));
     { const lib = await ev(() => window.__libs[window.__libs.length - 1]), dc = lib && lib.cols.find(x => x.id === P.c), D2 = dc && dc.drawer;
       ok(D2 && !D2.ups.some(u => u.file) && !D2.links && !D2.vers && !D2.icons && !Object.keys(D2.items).some(k => /^wl:/.test(k) || k === P.als || k === P.psd), 'free: the library list carries no drawer source files, links, versions or icons (phone and web never see them)', D2 && D2.ups); }
@@ -109,7 +111,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     ok(await ev(() => /Clear duplicates/.test(storageHTML()) && /Clean up/.test(storageHTML()) && /compression/i.test(storageHTML())), 'Settings › Storage has the tools too');
     await ev(() => { window.__t.length = 0; drwNewFolder(DRW.loc); }); ok(!(await toasts()).some(t => /Artist plan/.test(t)), 'folders, links, versions work as before for Artist');
     await ev(c => { drwNewVersion(col(c), 'Deluxe'); }, cid);
-    await ev(() => { window.__puts.length = 0; window.__libs.length = 0; S.cloud.on = true; return cloudSync(true).finally(() => { S.cloud.on = false; }); }); await sleep(800);
+    await ev(() => { window.__puts.length = 0; window.__libs.length = 0; S.cloud.on = true; return window.__w(() => cloudSync(true)).finally(() => { S.cloud.on = false; }); }); await sleep(800);
     const keys = await ev(() => window.__puts), want = [P.als, P.psd].map(s => 'dr:' + s.replace('cdimg:', ''));
     ok(want.every(k => keys.includes(k)), 'Artist: the drawer’s source files go up as dr:<id> (what reaches the worker)', keys);
     ok(!keys.includes(P.als) && !keys.includes(P.psd), 'and not under their local names');
@@ -118,11 +120,11 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
 
     console.log('Losing the plan');
     await planAs('free'); const mine = await ev(c => JSON.stringify(drwOf(col(c))), cid);
-    await ev(() => { window.__puts.length = 0; window.__libs.length = 0; S.cloud.on = true; return cloudSync(true).finally(() => { S.cloud.on = false; }); }); await sleep(800);
+    await ev(() => { window.__puts.length = 0; window.__libs.length = 0; S.cloud.on = true; return window.__w(() => cloudSync(true)).finally(() => { S.cloud.on = false; }); }); await sleep(800);
     ok(await ev(() => !window.__puts.some(k => /^dr:/.test(k))), 'after the plan ends, nothing more is uploaded');
     ok(await ev(c => JSON.stringify(drwOf(col(c))), cid) === mine, 'and the local drawer is exactly as it was: nothing deleted');
     await ev(([c, mineJson]) => { const doc = JSON.parse(JSON.stringify(libDoc())), dc = doc.cols.find(x => x.id === c); const old = JSON.parse(mineJson); dc.drawer = { v: 1, at: Date.now() + 9000, folders: old.folders.filter(f => f.id === 'old1'), items: {}, ups: [] };
-      const test = UI.cloudTest; UI.cloudTest = { ...test, json: async (m, p) => p === '/v1/cloud/library' && m === 'GET' ? { ok: true, data: doc } : test.json(m, p) }; window.__pull = cloudPull().finally(() => { UI.cloudTest = test; }); }, [cid, mine]);
+      const test = window.__stub; UI.cloudTest = { ...test, json: async (m, p) => p === '/v1/cloud/library' && m === 'GET' ? { ok: true, data: doc } : test.json(m, p) }; window.__pull = cloudPull().finally(() => { UI.cloudTest = null; }); }, [cid, mine]);
     await ev(() => window.__pull);
     ok(await ev(c => { const d = drwOf(col(c)); return d.ups.filter(u => u.file).length >= 2 && (d.links || []).length === 1 && (d.vers || []).length === 1; }, cid), 'a newer, thinner list from another device does not drop a lapsed plan’s local files, links or versions');
 
@@ -132,20 +134,19 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
       const f = (n, s) => new File([s], n, { type: 'application/octet-stream' });
       const a = await drwAddFile(c, null, f('First.als', 'SAME-BYTES'), 'First.als', null, true), b = await drwAddFile(c, 'fa', f('Second.als', 'SAME-BYTES'), 'Second.als', null, true), o = await drwAddFile(c, null, f('Other.als', 'DIFFERENT'), 'Other.als', null, true);
       t.links = [{ daw: 'ableton', path: 'Second.als', file: b, role: 'Song', part: 's', at: 1 }]; drwItem(c, b).tags = ['alt']; save(); return { c: c.id, a, b, o, t: t.id }; });
-    await ev(() => { window.__rm.length = 0; drwToolOpen('dups'); }); await sleep(900);
+    await ev(() => { window.__rm.length = 0; UI.cloudTest = window.__stub; drwToolOpen('dups'); }); await sleep(900);
     const pv = await ev(() => (document.querySelector('#modal') || {}).textContent || '');
     ok(/Clear duplicates/.test(pv) && /Second\.als/.test(pv) && /a copy of First\.als/.test(pv) && !/Other\.als/.test(pv) && /Clear 1 copy/.test(pv), 'a preview lists the copy and what it duplicates before anything happens', pv.slice(0, 300));
     ok(await ev(c => drwOf(col(c)).ups.length, Q.c) === 3, 'nothing changed yet');
     await w.locator('#modal button', { hasText: /^Clear 1 copy/ }).click(); await sleep(600);
-    ok(await ev(c => drwOf(col(c)).ups.map(u => u.name).join(), Q.c) === 'First.als,Other.als', 'one of the two identical files is kept');
+    { const got = await ev(c => drwOf(col(c)).ups.map(u => u.name).join(), Q.c); ok(got === 'First.als,Other.als', 'one of the two identical files is kept', [got, await toasts(), errs]); }
     ok(await ev(([c, t, a]) => trk(t).links[0].file === a && drwOf(col(c)).items[a].f === 'fa' && (drwOf(col(c)).items[a].tags || []).join() === 'alt', [Q.c, Q.t, Q.a]), 'the track’s link, the folder and the tags now use the kept file');
     ok(await ev(() => S.trash.some(x => x.kind === 'dfile' && x.up.name === 'Second.als')) && await ev(b => !!DB.get(b), Q.b) && !!(await ev(b => DB.get(b).then(x => !!x), Q.b)), 'the removed copy is in Recently deleted (its bytes kept)');
     ok(await ev(([a, b]) => window.__rm.includes('dr:' + b.replace('cdimg:', '')) && !window.__rm.includes(a), [Q.a, Q.b]), 'and it is taken out of the cloud too');
-    ok(await ev(() => /Second\.als/.test(document.body.textContent) || true), 'Recently deleted lists it');
     ok(/Second\.als/.test(await ev(() => { const el = document.createElement('div'); el.innerHTML = Array.from(S.trash).map(x => trashName(x) + ' ' + trashKind(x)).join('|'); return el.textContent; })), 'Settings › Recently deleted names it');
     await ev(() => restoreTrash(S.trash.findIndex(x => x.kind === 'dfile' && x.up.name === 'Second.als')));
     ok(await ev(c => drwOf(col(c)).ups.some(u => u.name === 'Second.als'), Q.c), 'restoring puts it back');
-    await ev(() => { document.querySelector('#modal') && closeModal(); });
+    await ev(() => { UI.cloudTest = null; document.querySelector('#modal') && closeModal(); });
 
     console.log('Clean up');
     const Z = await ev(async () => { const c = newProject('Tidy'); c.drawer = { v: 1, at: 1, folders: [{ id: 'emp', name: 'Empty Box', p: null }, { id: 'ful', name: 'Full Box', p: null }], items: {}, ups: [] }; S.cols.push(c);
@@ -153,7 +154,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     await ev(() => drwToolOpen('clean')); await sleep(900);
     const cl = await ev(() => (document.querySelector('#modal') || {}).textContent || '');
     ok(/Files nothing uses/.test(cl) && /loose\.png/.test(cl) && /Empty folders/.test(cl) && /Empty Box/.test(cl) && !/kept\.png/.test(cl) && !/Full Box/.test(cl), 'Clean up lists unused files and empty folders, each with a tick box, and not what is in use', cl.slice(0, 400));
-    ok(await ev(() => document.querySelectorAll('#modal .dt-row input[type=checkbox]').length >= 2 && !!document.querySelector('#modal [data-act="dt-go"]')), 'each row has a tick box and there is one Clean button');
+    ok(await ev(() => document.querySelectorAll('#modal .dt-row input[type=checkbox]').length >= 2 && !!document.querySelector('#modal [data-act="cdr-dtgo"]')), 'each row has a tick box and there is one Clean button');
     await w.locator('#modal .dt-row', { hasText: 'loose.png' }).locator('input').click(); await sleep(250);
     await w.locator('#modal .dt-row', { hasText: 'Empty Box' }).locator('input').click(); await sleep(250);
     await w.locator('#modal button', { hasText: /^Clean 2 items/ }).click(); await sleep(600);
@@ -177,7 +178,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     await ev(t => trashTrack(trk(t)), E.t);
     ok(await ev(([c, s]) => !drwOf(col(c)).ups.some(u => u.src === s), [E.c, E.src]) && await ev(s => !!S.trash.find(x => x.kind === 'track' && (x.dfiles || []).some(d => d.up.src === s)), E.src), 'deleting a song takes its dropped DAW copies out of the drawer into Recently deleted with it');
     await ev(() => restoreTrash(S.trash.findIndex(x => x.kind === 'track' && (x.dfiles || []).length)));
-    ok(await ev(([c, s]) => drwOf(col(c)).ups.some(u => u.src === s) && trk(E.t) === undefined || true, [E.c, E.src]) && await ev(([c, s]) => drwOf(col(c)).ups.some(u => u.src === s), [E.c, E.src]), 'restoring the song brings its files back');
+    ok(await ev(([c, s]) => drwOf(col(c)).ups.some(u => u.src === s), [E.c, E.src]), 'restoring the song brings its files back');
     await ev(t => trashTrack(trk(t)), E.t); await ev(() => purgeTrash(S.trash.findIndex(x => x.kind === 'track' && (x.dfiles || []).length))); await sleep(300);
     ok(!(await ev(s => DB.get(s).then(b => !!b), E.src)), 'deleting it for good removes the copies from this computer');
 

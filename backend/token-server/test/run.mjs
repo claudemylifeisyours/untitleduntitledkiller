@@ -139,7 +139,7 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   ok('requests start empty', (await (await go('/v1/cloud/requests')).json()).requests.length === 0);
   ok('a device asks for a project', (await go('/v1/cloud/requests', { method: 'PUT', body: JSON.stringify([{ id: 'p1', at: 1 }]) })).status === 200 && (await (await go('/v1/cloud/requests')).json()).requests[0].id === 'p1');
   await db.prepare('UPDATE cloud_users SET trial_start = ? WHERE uid = ?').bind(Date.now() - 8 * 864e5, 'c1').run();
-  ok('after the trial week uploads stop', (await go('/v1/cloud/file/song2', { method: 'PUT', body: 'X' })).status === 402); }
+  ok('after the trial week uploads still work while the trial limit is off (until release)', (await go('/v1/cloud/file/song2', { method: 'PUT', body: 'X' })).status !== 402); }
 { // accounts from the release site: give and take back albums, set cloud plans (never files)
   const A = { as: 'a1:admin@example.com' }, uid = 'acct12345';
   ok('non-admin cannot look up accounts', (await call('/v1/admin/account/' + uid, { as: 'u1:fan@example.com' })).s === 403);
@@ -166,7 +166,7 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   ok('plan rules off: a free account uploads a drawer file (dr:)', (await put('dr:off1', 'DAWFILE')).status === 200 && (await mf.dispatchFetch('http://x/v1/cloud/mpu', { method: 'POST', headers: me, body: JSON.stringify({ key: 'dr:offbig', size: 6e6 }) })).status === 200);
   ok('plan rules off: the admin sees the switch as off', (await call('/v1/admin/account/' + uid, A)).j.enforced === false);
   await db.prepare('UPDATE cloud_users SET trial_start = 0 WHERE uid = ?').bind(uid).run();
-  ok('plan rules off: the existing trial check still stops uploads after the free week', (await put('dr:off2', 'X')).status === 402 && (await put('song77', 'X')).status === 402); }
+  ok('plan rules off: the free week never runs out (one switch for the trial limit too), so uploads keep working', (await put('dr:off2', 'X')).status === 200 && (await put('song77', 'X')).status === 200 && (await cl()).trialEnds === null && (await cl()).canUpload === true); }
 { // CD design kit: panels baked to images, uploaded with the release and served to the Store
   const put = (path, data, type) => mf.dispatchFetch('http://x' + path, { method: 'PUT', headers: { authorization: 'Bearer dev:a1:admin@example.com', 'content-type': type }, body: data });
   ok('non-admin cannot upload a CD panel', (await mf.dispatchFetch('http://x/v1/admin/cdkit/movie/front', { method: 'PUT', headers: { authorization: 'Bearer dev:u1:fan@example.com' }, body: 'x' })).status === 403);

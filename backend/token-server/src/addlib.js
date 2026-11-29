@@ -61,7 +61,7 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
   const k = await hex(['add', s.id, pick.map(i => items[i].id + ':' + items[i].key).join(','), user.uid, mode, target ? target.id : '', cuts ? 'cuts' : ''].join('|'));
   const done = await env.DB.prepare('SELECT result FROM share_adds WHERE k = ?').bind(k).first(); if (done) return json({ ...JSON.parse(done.result), already: true });
   if (await hit(env, user.uid + ':addlib', 20, 3600e3)) return json({ error: 'You’ve added a lot in the last hour. Try again later.', retryAfter: 600 }, 429);
-  const a = await account(env, user.uid); if (!canUpload(a)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to add songs.' : 'Your cloud plan has ended. Choose a plan to add songs.');
+  const a = await account(env, user.uid); if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to add songs.' : 'Your cloud plan has ended. Choose a plan to add songs.');
   /* the sharer's details for each song: their cloud library list */
   const OL = await readJson(env, `users/${s.uid}/library.json`) || {}, OT = new Map((Array.isArray(OL.tracks) ? OL.tracks : []).filter(t => t && t.id).map(t => [t.id, t]));
   const OC = (Array.isArray(OL.cols) ? OL.cols : []).find(c => c && c.id === s.ref);

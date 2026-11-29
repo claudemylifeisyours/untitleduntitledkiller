@@ -36,9 +36,23 @@ ok('admin: it must be a drawer file', (await call('/v1/admin/drawer/remove', { .
 const before = (await cl()).bytes, rm = await call('/v1/admin/drawer/remove', { ...A, body: { uid, key: 'dr:abc1' } });
 ok('admin: takes a drawer file down and frees the space', rm.s === 200 && rm.j.freed === 7 && rm.j.drawer.files === 2 && (await cl()).bytes === before - 7 && (await mf.dispatchFetch('http://x/v1/cloud/file/dr:abc1', { headers: me })).status === 404);
 ok('admin: the rest of their cloud is untouched', (await mf.dispatchFetch('http://x/v1/cloud/file/song9', { headers: me })).status === 200);
+{ const u2 = 'trial98765', h2 = { authorization: 'Bearer dev:' + u2 + ':x@example.com' }; await mf.dispatchFetch('http://x/v1/cloud', { headers: h2 });
+  const c0 = await (await mf.dispatchFetch('http://x/v1/cloud', { headers: h2 })).json(); ok('plan rules on: the trial shows its end date again', c0.enforced === true && typeof c0.trialEnds === 'number' && c0.canUpload === true);
+  await db.prepare('UPDATE cloud_users SET trial_start = 0 WHERE uid = ?').bind(u2).run();
+  ok('plan rules on: after the free week ordinary uploads stop (the same switch)', (await mf.dispatchFetch('http://x/v1/cloud/file/s1', { method: 'PUT', headers: h2, body: 'X' })).status === 402); }
 await db.prepare('UPDATE cloud_users SET plan_until = ? WHERE uid = ?').bind(Date.now() - 1, uid).run();
 ok('downgrade: an ended plan is Free again: no more drawer uploads', (await cl()).tier === 'free' && (await put('dr:abc3', 'NEW')).status === 403);
 ok('downgrade: their files stay, can be read and deleted', (await mf.dispatchFetch('http://x/v1/cloud/file/dr:abc2', { headers: me })).status === 200 && (await mf.dispatchFetch('http://x/v1/cloud/file/dr:abc2', { method: 'DELETE', headers: me })).status === 200);
-await setPlan('trial'); ok('downgrade: back on the trial is Free too', (await cl()).tier === 'free' && (await cl()).drawerSync === false);
+await setPlan('trial');
+{ const pro = v => call('/v1/admin/pro', { ...A, body: { uid, pro: v } });
+  ok('pro: only an admin can give Music Player Pro, and it needs true or false', (await call('/v1/admin/pro', { as: 'u1:fan@example.com', body: { uid, pro: true } })).s === 403 && (await pro('yes')).s === 400);
+  ok('pro: the app cannot give itself Pro', (await mf.dispatchFetch('http://x/v1/admin/pro', { method: 'POST', headers: { ...me, 'content-type': 'application/json' }, body: JSON.stringify({ uid, pro: true }) })).status === 403);
+  ok('pro: a Free account without Pro is still refused drawer sync', (await cl()).drawerSync === false && (await put('dr:pro1', 'X')).status === 403);
+  ok('pro: with Pro the drawer gate passes on the free tier', (await pro(true)).j.pro === true && (await cl()).pro === true && (await cl()).tier === 'free' && (await cl()).drawerSync === true && (await put('dr:pro1', 'PRO')).status === 200);
+  ok('pro: the admin sees it on the account', (await call('/v1/admin/account/' + uid, A)).j.cloud.pro === true);
+  await db.prepare('UPDATE cloud_users SET limit_bytes = 2, plan = ? WHERE uid = ?').bind('custom', uid).run();
+  ok('pro: the plan’s cloud space still applies (storage is needed to sync into)', (await put('dr:pro2', 'XXXXXXXX')).status === 413);
+  await setPlan('trial'); ok('pro: taking Pro away closes the gate again', (await pro(false)).j.pro === false && (await cl()).drawerSync === false && (await put('dr:pro3', 'X')).status === 403); }
+ok('downgrade: back on the trial is Free too', (await cl()).tier === 'free' && (await cl()).drawerSync === false);
 await mf.dispose();
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

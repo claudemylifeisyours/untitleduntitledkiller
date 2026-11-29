@@ -15,7 +15,7 @@
 // Signed in = a Firebase ID token in "Authorization: Bearer ...".
 
 import { adminPage } from './admin.js';
-import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
+import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
 import { mobilePage } from './mobile.js';
 import { cloudRoute } from './cloud.js';
 import { profilesRoute } from './profiles.js';
@@ -269,11 +269,11 @@ async function route(req, env, ctx) {
       const uid = decodeURIComponent(am[1]); if (!uidOk(uid)) return fail(400, 'That account ID looks wrong');
       const toks = (await env.DB.prepare('SELECT t.id, t.release, t.no, t.origin, t.minted, t.redeemed, r.title, r.artist, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(uid).all()).results;
       const c = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first();
-      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env) } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
+      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c, env), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env), pro: hasPro(c) } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
     } }
     if (p === '/v1/admin/accounts' && m === 'GET') { // every account with a cloud record: plan, space used, last library save (the release site adds names and emails from Firestore)
       const rows = (await env.DB.prepare('SELECT uid, plan, bytes, limit_bytes, trial_start, plan_until, library_at FROM cloud_users ORDER BY COALESCE(library_at, trial_start) DESC LIMIT 5000').all()).results;
-      return json({ accounts: rows.map(c => ({ uid: c.uid, plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c), libraryAt: c.library_at || null, since: c.trial_start || null, tier: tierOf(c) })) });
+      return json({ accounts: rows.map(c => ({ uid: c.uid, plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c, env), libraryAt: c.library_at || null, since: c.trial_start || null, tier: tierOf(c) })) });
     }
     if (p === '/v1/admin/grant' && m === 'POST') {
       if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
@@ -286,6 +286,11 @@ async function route(req, env, ctx) {
       await env.DB.batch([env.DB.prepare('DELETE FROM tokens WHERE id = ?').bind(t.id), env.DB.prepare("INSERT INTO events (token, kind, from_uid, at, detail) VALUES (?, 'revoke', ?, ?, ?)").bind(t.id, t.owner, Date.now(), 'taken back by ' + user.email)]);
       // a bought copy taken back: its sale stops counting (src/charts.js classifySale sees the copy is gone)
       return json({ ok: true });
+    }
+    /* Music Player Pro on an account (bought or subscribed): removes the sync restrictions. Only the admin panel sets it. */
+    if (p === '/v1/admin/pro' && m === 'POST') {
+      if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong'); if (typeof body.pro !== 'boolean') return fail(400, 'Say pro: true or false');
+      await cloudAccount(env, String(body.uid)); await env.DB.prepare('UPDATE cloud_users SET pro = ? WHERE uid = ?').bind(body.pro ? 1 : 0, String(body.uid)).run(); return json({ ok: true, pro: body.pro });
     }
     /* take down one drawer file (a dr: key) of an account: the file goes, its space comes back. Only drawer files, never the rest of their cloud. */
     if (p === '/v1/admin/drawer/remove' && m === 'POST') {

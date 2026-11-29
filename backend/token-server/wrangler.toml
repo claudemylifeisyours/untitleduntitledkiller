@@ -6,6 +6,8 @@ compatibility_date = "2025-06-01"
 [vars]
 FIREBASE_PROJECT = "compass-b7b11"
 ADMIN_EMAILS = "sxteenways@gmail.com"
+# Plan rules (drawer sync, storage tools, the free week's time limit). OFF until release: leave unset. To turn ON, set ENFORCE_PLANS = "1" here (or in the dashboard) and deploy.
+# ENFORCE_PLANS = "1"
 
 [[d1_databases]]
 binding = "DB"
