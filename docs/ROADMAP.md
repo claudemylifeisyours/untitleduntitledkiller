@@ -181,7 +181,9 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 ## Themes, next (owner, 2026-11-29) — after the theme trim lands
 - **Soundboard theme** restyled after an old **dial-up / rotary telephone**: the receiver-and-dial look, beige or black
   bakelite, a rotary dial motif, coiled-cord details.
-- **Pudding Cap (experiment):** a theme styled after **pudding keycaps** (mechanical keyboard caps: a solid top over a
+- **Pudding Cap (official Compass theme, owner):** got through the **Marketplace** (that part comes later; until then it's
+  available like the other themes). Its own circular icon with the **Compass logo** (a pudding keycap with the logo on
+  top, in chocolate/vanilla). Look: a theme styled after **pudding keycaps** (mechanical keyboard caps: a solid top over a
   translucent, glowing base). Buttons are **3D keycaps**. **Dark = chocolate, light = vanilla.**
 - **Theme sounds (new):** a theme can bring its own sound set. Pudding Cap's clicks sound like **mechanical keyboard
   switches** under pudding caps (a thocky press and release), made with the existing sounds system. They respect the
