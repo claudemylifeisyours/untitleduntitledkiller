@@ -39,7 +39,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await shot('drawer-closed');
     await K.press('Control+Space'); await sleep(500);
     ok(await ev(() => !!$('#dwhost #psdrawerp.open') && $('#psdrawer').offsetHeight > 150), 'Ctrl+Space in the Creator opens the app-wide Content Drawer');
-    ok(await ev(id => DRW.loc === id + '/~m.mt.cd', cid), 'and it opens on this CD (Materials > CDs): dynamic opening');
+    ok(await ev(id => DRW.loc === id + '/~m.mt.cd' || DRW.loc.startsWith(id + '/~m.mt.cd.'), cid), 'and it opens on this CD (Materials > CDs, its own design folder): dynamic opening', await ev(() => DRW.loc));
     await ev(() => drwGo('')); await sleep(300);
     const types = await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.kind + ':' + t.dataset.k).join());
     ok(types === 't:T:projects,t:T:albums,t:T:acov,t:T:cds,t:T:vinyls', 'its top level is the folder types, in order: Projects, Albums, Album Covers, CDs, Vinyls (bh-cover-stickers)', types);
@@ -57,7 +57,9 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await ev(() => drwGo('T:projects')); await sleep(300); /* reopening went to the CD (dynamic opening) */
     await tile('p', cid).dblclick(); await sleep(300);
     ok(await ev(id => DRW.loc === id, cid), 'double-clicking a project folder opens it');
-    ok(await tile('a', cover).count() === 1, 'the project folder holds the project cover');
+    ok(await ev(([id, k]) => !!drwFind(col(id), k), [cid, cover]), 'the project folder holds the project cover (in its own subfolder: the drawer is organized)');
+    await ev(() => act('cdr-flat', { dataset: {} })); await sleep(300); /* Show all files: the flat view the rest of this test works in */
+    ok(await tile('a', cover).count() === 1, 'Show all files lists the cover at the project folder');
     ok(await ev(() => [...$$('#cdrcrumbs .cdr-crumb')].map(b => b.textContent).join(' › ') === 'Content Drawer › Projects › ' + cdCol().name), 'the path bar shows Content Drawer › Projects › the project');
     const gb = await w.locator('#cdrgrid').boundingBox();
     await M.click(gb.x + gb.width - 30, gb.y + gb.height - 20, { button: 'right' }); await sleep(250);

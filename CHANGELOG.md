@@ -23,6 +23,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Converter: Save to › New project makes a project named after the playlist or source. Convert closes the window and keeps working in the background, with its progress at the bottom of the window.
 - Owned digital albums: click the green seal for the copy number, edition and mint date. Hover a disc's icon to get a play key for that disc.
 - A song's date shows the date of the version that plays (Original shows the song's own date).
+- Content Drawer: the list view (Details) shows each item's real name, with its type and count in their own columns.
+- Content Drawer: the folder tree is easier to read (smaller indents, long names end in … with the full name on hover), and the search box has its own row.
+- Content Drawer: right-click any folder, the Master project included, for Export as zip… (keeps its folders). Every file has Export…, and a selection exports as one zip.
+- Content Drawer: opening a file (Open in Creator, Play, a project file) takes you there and closes the drawer, unless the drawer is pinned.
+- Content Drawer can be added to the sidebar (right-click the sidebar, or Settings › Sidebar).
 - Renaming a project or folder on its page: Enter saves, Esc puts the old name back.
 
 ## 2.0.147 · 2026-11-29
