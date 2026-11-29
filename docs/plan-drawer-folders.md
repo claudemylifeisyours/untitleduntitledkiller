@@ -167,3 +167,13 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
   Compass's connection service (the same kind of hand-off calls use), and it checks the plan first. A modded app can't
   skip it. Same-Wi-Fi access needs no Compass server, which is why it stays free.
 - Needs the shell (the server runs in main.js), so it ships with the full installer bundle.
+
+## Final tier rules for the drawer (owner, 2026-11-29 — replaces the tier lines above where they differ)
+- **Free:** the Content Drawer is on the **computer only**. No sync at all. Phone and web can't open it, not even on the
+  same Wi-Fi. Phone and web keep what they have now: the projects' contents (tracks, picking a track's version in the
+  tracklist, and so on), never the projects' source files.
+- **Listener:** no paid drawer features. It's a listen-only / digital-album plan, so the drawer stays as on Free
+  (computer only).
+- **Artist, Producer, Collective, Label:** the full drawer: reach it from phone, web and anywhere (via the self-hosted
+  server and Compass's connection service), cloud sync, version control, and the storage optimisation.
+- **Collective and Label:** plus locally hosted shared folders.
