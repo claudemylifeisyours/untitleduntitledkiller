@@ -603,7 +603,7 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 .srv-stagewrap { display: flex; flex-direction: column; gap: 12px; } .srv-stagebar { display: flex; align-items: center; gap: 12px; }
 .srv-stage { touch-action: none; user-select: none; } .srv-stage .sp-3d canvas { cursor: grab; } .srv-stage .sp-3d canvas:active { cursor: grabbing; }
 .srv-buy { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; } .srv-kind { color: var(--ink3); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.srv-buy h1 { margin: 0; font-size: clamp(30px, 3.4vw, 48px); line-height: 1.05; letter-spacing: -.01em; } .srv-by { align-self: flex-start; font-size: 17px; font-weight: 700; color: var(--ink2); } .srv-by:hover { color: var(--ink); text-decoration: underline; }
+.srv-buy h1 { margin: 0; font-size: clamp(30px, 3.4vw, 48px); line-height: 1.05; letter-spacing: -.01em; } .srv-by { align-self: flex-start; font-size: 17px; font-weight: 700; color: var(--ink2); } .srv-by:hover { color: var(--ink); text-decoration: underline; } .srv-byrow { display: flex; align-items: center; gap: 6px; align-self: flex-start; } /* the verified badge sits next to the artist's name, not under it */
 .srv-price { font-size: 22px; font-weight: 700; margin-top: 6px; } .srv-price small { font-size: 13px; color: var(--ink3); } .srv-fine { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--ink3); font-size: 12.5px; }
 .srv-cta { margin: 6px 0 4px; height: 50px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .15s, opacity .2s; } .srv-cta:hover:not(:disabled) { transform: translateY(-1px); } .srv-cta:disabled { opacity: .45; cursor: default; }
 .srv-row { display: flex; gap: 10px; align-items: center; } .srv-row .srv-cta { flex: 1; margin: 6px 0 4px; }
@@ -2161,7 +2161,7 @@ html[data-tone="light"] .ob-dim { background: rgba(22,28,40,.45); }
 .psd-back { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 6px; margin-right: 6px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--ink2); background: var(--panel2); border: 1px solid var(--line); } .psd-back:hover { color: var(--ink); background: var(--panel3); }
 
 body[data-rows="custom"] #main .list .row { padding-top: var(--rowpad, 7px); padding-bottom: var(--rowpad, 7px); } body[data-rows="custom"] #main:has(> .chero) .list .row { padding-top: max(2px, calc(var(--rowpad, 7px) - 4px)); padding-bottom: max(2px, calc(var(--rowpad, 7px) - 4px)); }
-.set-slide { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; } .set-slide .set-rng { accent-color: var(--accent, var(--ink)); } .set-slide output { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.set-slide { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; } .set-rng { accent-color: var(--accent, var(--ink)); } .set-slide output { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .set-slide { flex-direction: row; align-items: center; flex-wrap: wrap; justify-content: flex-end; } .set-slide .set-rng { width: 140px; }
 
 /* 3D buttons in Classic too (Movie and Crystal have their own); and a flat option for every style */
@@ -2925,7 +2925,7 @@ html.noanim *:not(.anim-ok, .anim-ok > .thumb, .cgbg), html.noanim *:not(.anim-o
 /* plug-ins */
 .plugbox { position: fixed; z-index: 5; display: none; } .plugbox.on { display: block; }
 .plugbox .plug-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
-.sbwin { margin: 28px auto; max-width: 820px; } .sbwin .set-txt b { font-size: 16px; } .sbwin .set-txt span { font-size: 14px; white-space: normal; overflow: visible; text-overflow: clip; }
+.sbwin { margin: 28px auto; max-width: 820px; } .sbwin .set-txt b { font-size: 16px; } .sbwin .set-txt span { font-size: 14px; white-space: normal; overflow: visible; text-overflow: clip; } .plug-row .set-txt span { white-space: normal; overflow: visible; text-overflow: clip; max-width: 60ch; } /* a plug-in's description wraps instead of ending in … */
 .plug-row .plug-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--panel2, rgba(127,127,127,.15)); flex: none; margin-right: 12px; }
 .plug-off { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent, #78bcff) 22%, transparent); color: var(--accent, #78bcff); vertical-align: 2px; margin-left: 4px; }
 .switch[disabled] { opacity: .4; pointer-events: none; }
@@ -2933,6 +2933,7 @@ html.noanim *:not(.anim-ok, .anim-ok > .thumb, .cgbg), html.noanim *:not(.anim-o
   background: radial-gradient(circle 10px, var(--ink2) 96%, transparent) 2px 50% / 22px 22px no-repeat, var(--field); }
 .set-ctl .check input[data-modtoggle]:checked { background: radial-gradient(circle 10px, #fff 96%, transparent) 19px 50% / 22px 22px no-repeat, var(--accent, var(--ink)); border-color: transparent; }
 html:not([data-skin]) .set-ctl .check input[data-modtoggle]:checked { background: radial-gradient(circle 10px, var(--onink) 96%, transparent) 19px 50% / 22px 22px no-repeat, var(--ink); }
+html[data-skin="dk"] .set-ctl .check input[data-modtoggle]:not(:checked) { background: radial-gradient(circle 10px, #fff 96%, transparent) 2px 50% / 22px 22px no-repeat, var(--field); box-shadow: inset 0 1px 3px rgba(0,0,0,.35); } /* the off knob is white like the other switches (it was dark grey in light mode) */
 .set-ctl .check input[data-modtoggle]:disabled { opacity: .4; cursor: default; } .set-ctl .check input[data-modtoggle] + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- depth: layered soft shadows (2D and 3D). :where() keeps these weak, so each style's own look still wins ---------- */
@@ -12648,7 +12649,7 @@ function renderStore(m) {
         <div class="srv-buy">
           <small class="srv-kind">${open.size ? 'Limited edition · digital album' : 'Digital album'}</small>
           <h1>${esc(open.title)}</h1>
-          <button class="srv-by" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}" title="${open.artist_user ? esc(open.artist) + '’s artist page' : 'More from ' + esc(open.artist)}">${esc(open.artist)}</button>${srvBadge(open, 16)}
+          <div class="srv-byrow"><button class="srv-by" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}" title="${open.artist_user ? esc(open.artist) + '’s artist page' : 'More from ' + esc(open.artist)}">${esc(open.artist)}</button>${srvBadge(open, 16)}</div>
           <div class="srv-price">${open.free ? 'Free' : usd((open.price || 0) / 100) + ' <small>USD</small>'}</div>
           <p class="srv-fine">${seal(13)} Verified copy, numbered${open.size ? ` · ${left} of ${open.size} left` : ''}</p>
           ${btn}
@@ -12757,7 +12758,7 @@ function socFit() { const root = $('#main > .soc'), bar = $('#bar'), m = $('#mai
 addEventListener('resize', () => { if (S.view === 'social') socFit(); });
 function socHeads() {
   const fh = $('#soc-fh'), mh = $('#soc-mh'); if (!fh && !mh) return; const full = S.socFull || '', inFloat = !!(mh && mh.closest('#msgfloat'));
-  const fullBtn = which => `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show feed and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with the feed' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
+  const fullBtn = which => `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show posts and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with posts' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
   socFeedHead();
   const M = UI.soc.m, ready = M && M.st === 'ready', unread = ready ? M.chats.reduce((n, c) => n + (c.muted ? 0 : c.unread || 0), 0) : 0;
   if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}<span class="t">Encrypted</span></span><span class="grow"></span>${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open in the Social page" aria-label="Open in the Social page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
@@ -12780,7 +12781,7 @@ function socFeedHead() {
   const ib = (k, icon, label, on, n, act = 'soc-nav') => `<button class="btn sfb-ib${on ? ' on' : ''}${k === 'search' ? ' sfb-q' : ''}" data-act="${act}" data-k="${k}" title="${label}" aria-label="${label}${n ? `, ${n} new` : ''}"${on != null ? ` aria-pressed="${!!on}"` : ''}>${ico(icon, 17)}${badge(n)}</button>`;
   R.innerHTML = ib('search', 'search', 'Search people and posts', null, 0, 'soc-searchgo') + (socIn() && socMe() ? ib('post', 'compose', 'Write a post') : '') + ib('bookmarks', 'savedpost', 'Saved', cur === 'bookmarks')
     + ib('profile', 'user', 'Your profile') /* owner: no Messages icon here; Messages has its own panel */ + ib('more', 'more', 'More: panels, refresh, settings') + '<span class="sfb-gap" aria-hidden="true"></span>'
-    + `<button class="soc-ib" data-act="soc-full" data-k="feed" title="${full === 'feed' ? 'Show feed and messages side by side (Esc)' : 'Fill the page with the feed'}" aria-label="${full === 'feed' ? 'Show both' : 'Full canvas'}">${ico(full === 'feed' ? 'shrink' : 'fullscr', 17)}</button>`;
+    + `<button class="soc-ib" data-act="soc-full" data-k="feed" title="${full === 'feed' ? 'Show posts and messages side by side (Esc)' : 'Fill the page with posts'}" aria-label="${full === 'feed' ? 'Show both' : 'Full canvas'}">${ico(full === 'feed' ? 'shrink' : 'fullscr', 17)}</button>`;
   if (typeof applySlides === 'function') applySlides();
 }
 /* the app's account button sits in whichever panel header is at the top right (it has room kept for it there) */
