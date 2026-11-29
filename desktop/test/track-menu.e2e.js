@@ -37,7 +37,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await w.locator(`#list .row[data-id="${P.ids[0]}"]`).click({ button: 'right' }); await sleep(300);
     const M = await menu('#ctx'); console.log('   ', M.join(' | '));
     ok(M[0] === '#Night Drive', 'the project name heads the menu', M[0]);
-    const want = ['Play', 'Add to queue', '—', 'Details…', 'Rename', 'Edit', '—', 'Export', 'Move ›', 'Duplicate ›', 'Add to ›', 'Song folder ›', 'Status ›', 'Versions ›', '—', 'Link instrumental…', '—', 'Move to undesignated', 'Move to instrumentals', 'Remove from project', 'Delete']; /* bh-instrumentals: Link instrumental…, Move to instrumentals */
+    const want = ['Play', 'Add to queue', '—', 'Details…', 'Rename', 'Edit', '—', 'Export MP3', 'Export settings… ›', 'Move ›', 'Duplicate ›', 'Add to ›', 'Song folder ›', 'Status ›', 'Versions ›', '—', 'Link instrumental…', '—', 'Move to undesignated', 'Move to instrumentals', 'Remove from project', 'Delete']; /* bh-instrumentals: Link instrumental…, Move to instrumentals */
     const got = M.slice(1).filter(x => !/^Open in |^Link DAW/.test(x)), noMove = want.filter(x => x !== 'Move ›'); /* Move › shows only when there is another project to move to */
     ok(JSON.stringify(got) === JSON.stringify(want) || JSON.stringify(got) === JSON.stringify(noMove), 'groups and order match Untitled, plus Versions ›', got);
     ok(await ev(() => !!document.querySelector('#ctx .ctx-i.danger') && document.querySelector('#ctx .ctx-i.danger').textContent.trim() === 'Delete'), 'Delete is the red item');
