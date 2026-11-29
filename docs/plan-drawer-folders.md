@@ -8,6 +8,21 @@ Folder names below are Claude's proposal (the owner said "you can come up with t
   drawer opens on desktop, web and phone. The computer keeps a local copy only as a cache (fast, works offline, syncs
   back when online). Deleting the cache loses nothing.
 - Signing in is needed to use the drawer. Files count against the account's cloud storage.
+- **Tiers (owner, 2026-11-29; tiers in docs/plan-pricing.md):** the drawer is part of whatever storage plan the person has.
+  - **Free:** the drawer can't sync to the cloud, and local drawers are paid-only, so free accounts get no working drawer
+    (it shows what it does and an upgrade button). The 1-week, 5 GB trial unlocks it while it lasts.
+  - **Paid (any plan):** the cloud drawer, inside the plan's storage. Paid accounts may also keep **local drawers** (on
+    the computer, not synced).
+  - **Locally hosted collab storage** (sharing from your own computer): **Collective and Label only**.
+- **Storage tools (owner):**
+  - **Automatic compression**, on by default and switchable: WAV/AIFF are stored as lossless FLAC (bit-identical when
+    exported back), images as lossless WebP/PNG-optimised, project files zipped. Optional lossy settings for demos only
+    (asked, never silent). Shows "saved X GB".
+  - **Clear duplicates:** finds the same file stored twice (by content fingerprint) and keeps one, re-pointing every
+    folder and track that used the others. Shows what will go before it does anything.
+  - **Clean up:** lists big files, files nothing uses, old snapshots past the plan limit, empty folders and the
+    local cache, each with a size and a tick box, and one Clean button. Everything removed goes to Recently deleted
+    for 30 days first.
 
 ## The tree
 
@@ -104,7 +119,7 @@ Owner: "duplication of projects with branches and mains is recommended for true 
   picks) can merge into main. This is the "source control" for music.
 
 ## How it's built (owner, 2026-11-29: "begin in phases. after each phase audit for bugs and quality of life improvements")
-Phase 1 folder tree → Phase 2 sharing → Phase 3 branches and history → Phase 4 (last) UI pass. One agent at a time.
+Phase 1 folder tree → Phase 1b cloud-first drawer, tiers and storage tools → Phase 2 sharing → Phase 3 branches and history → Phase 4 (last) UI pass. One agent at a time.
 After each phase: an audit pass (bugs + quality-of-life), fix what it finds, ship, then start the next phase.
 
 ## Phase 4 (last): UI pass with Simple and Advanced views (owner, 2026-11-29)
