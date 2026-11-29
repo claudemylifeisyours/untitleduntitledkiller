@@ -223,3 +223,13 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 - The desktop app already plays gapless (since 1.3.0: preloadNext loads the next song into a second player). It's always on, with no setting.
 - Phone and web (mobile.js) play from one <audio>, so there's a gap. Add a second player that preloads the next song and swaps at the end.
 - Add a Settings switch on every client: "Gapless playback: no silence between tracks. Uses more data." On by default on desktop and Wi-Fi; the phone remembers its own choice.
+
+## Vinyl: pull it apart layer by layer (owner, 2026-11-29)
+- **Where:** the CD Player / viewer's 3D vinyl today shows the jacket with the record peeking out. Make every layer reachable.
+- **The layers, outer to inner:** **Jacket**, then **Inner sleeve** (with its art front and back, as designed in the Creator), then **Record** (labels on side A and B).
+- **Interaction:**
+  - Click, or drag the next layer out of the one holding it, and it slides out with a spring.
+  - Step back the same way, or with the arrow keys or a small "Layers" control: Jacket › Sleeve › Record.
+  - Turn each layer over to see its back.
+- Use the vinyl's real parts (inner sleeve, inner sleeve back) from the design; a blank sleeve when the design has none.
+- On the phone and web 3D view too.
