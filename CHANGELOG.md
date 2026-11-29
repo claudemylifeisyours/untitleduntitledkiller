@@ -12,6 +12,14 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.126 · 2026-11-29
+
+- Feed has its own look: Share, Boost, Saved, Mix and Artists to follow; Explore is music-first and has a compass icon.
+- Click a song post's cover to see it full size, with a Download cover button.
+- Creator: the Content Drawer button sits in the status bar, so the view tabs are never cut off; menus and lists are solid in Crystal.
+- Messages: the floating panel and notification cards are solid, and the chat header and message box fit narrow windows.
+- Tidier buttons and menus across the app.
+
 ## 2.0.125 · 2026-11-29
 
 - Sign-in works again, so the Feed and Messages load.
