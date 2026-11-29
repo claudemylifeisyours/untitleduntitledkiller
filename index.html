@@ -2348,6 +2348,14 @@ body.soc-dragging .soc [data-pane] { transition: outline-color .15s; }
 @container socfeed (max-width: 820px) { #soc-fh .ss-q { display: none; } .sfb-q { display: inline-flex !important; } }
 @container socfeed (max-width: 690px) { .seg.sfb-seg > button > span { display: none; } .seg.sfb-seg > button { padding: 8px 12px; } .sfb-gap { display: none; } }
 @container socfeed (max-width: 560px) { #soc-fh { gap: 6px; padding-left: 10px; } .sfb-r { gap: 4px; } .btn.sfb-ib { width: 36px; height: 36px; } }
+/* ui-social: one search field at a time. Explore's own field only when the bar has none (a narrow panel); the Search screen keeps its big field and the bar's goes */
+@container socfeed (min-width: 821px) { .xp-find { display: none; } }
+.soc-feed:has(#soc-fb .sr-q) #soc-fh .ss-q { display: none; } .soc-feed:has(#soc-fb .sr-q) #soc-fh .sfb-r { margin-left: auto; }
+/* ui-social: a wide feed panel (stacked or full) keeps posts at a readable width, centred */
+@container socfeed (min-width: 1000px) { #soc-fb { max-width: 760px; min-height: 100%; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
+/* ui-social: a narrow Messages panel (1100 px window, floating panel): the chat header's buttons stay on one line, the name shortens; the composer's field keeps room to type */
+.mc-who { flex: 1 1 0; } .mc-h > .grow { display: none; }
+@container (max-width: 360px) { .mc-in { gap: 2px; padding: 8px 8px 10px; } .mc-in .soc-ib { width: 34px; height: 34px; } .mc-in textarea { padding: 10px 12px; } .mc-h { gap: 6px; } .mc-h .soc-ib { width: 34px; height: 34px; } }
 /* Explore and Notifications */
 .xp-find { padding: 14px 20px; border-bottom: 1px solid var(--line); } .xp-find .soc-find { margin: 0; } .xp-find .soc-find .field { flex: 1; width: auto; }
 .xp-ppl { border-bottom: 1px solid var(--line); }
@@ -2362,6 +2370,11 @@ body.soc-dragging .soc [data-pane] { transition: outline-color .15s; }
   background: var(--sb-grad, var(--isl, var(--panel2))); border: 1px solid color-mix(in srgb, var(--k) 14%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 10px 26px -16px rgba(0,0,0,.6); }
 .sbx-cov { width: 92px; height: 92px; flex: none; display: grid; place-items: center; border-radius: 12px; background: center/cover no-repeat color-mix(in srgb, var(--k) 12%, transparent); color: color-mix(in srgb, var(--k) 70%, transparent); box-shadow: 0 8px 18px -10px rgba(0,0,0,.7); transition: outline-color .2s; }
 .sbx.playing .sbx-cov { outline: 2px solid var(--a); outline-offset: 2px; }
+/* ui-social: the cover opens full size (cursor and an expand mark on hover or keyboard focus) */
+.sbx-cov.zoom { position: relative; cursor: zoom-in; overflow: hidden; } .sbx-zm { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(0,0,0,.45); opacity: 0; transition: opacity .15s; }
+.sbx-cov.zoom:hover .sbx-zm, .sbx-cov.zoom:focus-visible .sbx-zm { opacity: 1; } .sbx-cov.zoom:focus-visible { outline: 3px solid var(--a); outline-offset: 2px; }
+.sbcv .cp-tilt img { cursor: default; max-height: 68vh; max-width: min(88vw, 1400px); } .sbcv-t { margin: 0; color: #fff; font: 400 17px Arial, Helvetica, sans-serif; text-align: center; } .sbcv-b { display: flex; gap: 10px; justify-content: center; }
+.sbcv-b .btn { min-height: 46px; padding: 0 20px; font-size: 16px; gap: 8px; } .sbcv > span { color: rgba(255,255,255,.75); font-size: 14px; }
 .sbx-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .sbx-t { display: flex; flex-direction: column; min-width: 0; } .sbx-t b, .sbx-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sbx-t b { font-size: 17px; } .sbx-t span { font-size: 14.5px; opacity: .82; }
 .sbx-row { display: flex; align-items: center; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -2414,7 +2427,7 @@ body.soc-dragging .soc [data-pane] { transition: outline-color .15s; }
 .msgfab.on { color: var(--s-ink, var(--onink)); background: var(--s-bg, var(--ink)); border-color: var(--s-edge, transparent); }
 .msgfab .soc-badge { margin-left: 1px; }
 .msgfloat { position: fixed; z-index: 69; right: 18px; bottom: calc(var(--mf-bot, 96px) + 60px); width: min(400px, calc(100vw - 280px)); height: min(640px, calc(100vh - var(--mf-bot, 96px) - 124px)); display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 18px; background: var(--isl, var(--panel)); background-color: color-mix(in srgb, var(--panel) 86%, transparent); border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, transparent), 0 30px 70px -20px rgba(0,0,0,.65); animation: mfIn .18s var(--ease2, ease-out);
+  border-radius: 18px; background: var(--isl, var(--panel)); background-color: color-mix(in srgb, var(--panel) 86%, var(--sxsolid, #0f131a)); border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, transparent), 0 30px 70px -20px rgba(0,0,0,.65); animation: mfIn .18s var(--ease2, ease-out);
   -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); } /* frosted, so the page behind (e.g. the song list's buttons) never reads through the glass */
 .msgfloat[hidden] { display: none; } @keyframes mfIn { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 .msgfloat .soc-h { min-height: 56px; padding: 8px 8px 8px 16px; } .msgfloat .soc-h h2 { font-size: 20px; }
@@ -2526,7 +2539,9 @@ html[data-flatbtn] :is(.sf-tabs, .sf-filt) button.on { box-shadow: none; }
 /* notification cards, bottom right, above the player bar and the Message button */
 .ntstack { position: fixed; z-index: 90; right: 18px; bottom: var(--nt-bot, 156px); width: min(380px, calc(100vw - 36px)); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 .ntstack.left { right: calc(min(400px, 100vw - 280px) + 30px); }
-.ntc { pointer-events: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 12px 14px; border-radius: 16px; background: var(--isl, var(--panel)); background-color: color-mix(in srgb, var(--panel) 95%, transparent); -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); color: var(--ink); border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, transparent), 0 22px 50px -14px rgba(0,0,0,.7); font-family: Arial, Helvetica, sans-serif; animation: ntIn .2s var(--ease2, ease-out); }
+.ntc { pointer-events: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 12px 14px; border-radius: 16px; background: var(--isl, var(--panel)); background-color: color-mix(in srgb, var(--panel) 95%, var(--sxsolid, #0f131a)); -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); color: var(--ink); border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, transparent), 0 22px 50px -14px rgba(0,0,0,.7); font-family: Arial, Helvetica, sans-serif; animation: ntIn .2s var(--ease2, ease-out); }
+/* ui-social: the floating Messages panel and the notification cards are solid in every theme (Crystal's panels are glass): the panel colour laid over the theme's solid ground */
+.msgfloat, .ntc { background: linear-gradient(180deg, rgba(255,255,255,.05), transparent 40%), linear-gradient(var(--panel), var(--panel)), var(--sxsolid, #0f131a); }
 .ntc.out { opacity: 0; transform: translateX(20px); transition: opacity .18s, transform .18s; } @keyframes ntIn { from { opacity: 0; transform: translateY(12px); } }
 .ntc-h { display: flex; gap: 10px; align-items: flex-start; } .ntc-h .po-av { width: 42px; height: 42px; font-size: 16px; }
 .ntc-m { flex: 1; min-width: 0; } .ntc-m b { display: block; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ntc-m b small { font-weight: 400; color: var(--ink2); }
@@ -11902,7 +11917,7 @@ function socComposer(reply) {
   if (!socMe()) return `<div class="sc sc-need"><p>Pick a username to post and reply.</p><button class="btn sm primary" data-act="soc-onboard">Choose a username</button></div>`;
   const rel = D.rel && socRelInfo(D.rel);
   return `<div class="sc${reply ? ' sc-reply' : ''}" data-reply="${reply ? 1 : ''}">${socAv({ avatar: (UI.acctSrv || {}).avatar, handle: me.username, name: me.name })}<div class="sc-main">
-    <textarea class="sc-t" id="${id}" rows="${reply ? 2 : 3}" maxlength="2000" placeholder="${reply ? 'Post your reply' : 'What\'s on your mind? Share a song, an album, a moment.'}" aria-label="${reply ? 'Reply' : 'New post'}">${esc(D.text || '')}</textarea>
+    <textarea class="sc-t" id="${id}" rows="${reply ? 2 : 3}" maxlength="2000" placeholder="${reply ? 'Write a reply' : 'What\'s on your mind? Share a song, an album, a moment.'}" aria-label="${reply ? 'Reply' : 'New post'}">${esc(D.text || '')}</textarea>
     ${D.pics.length ? `<div class="sc-pics n${D.pics.length}">${D.pics.map((p, i) => `<div class="sc-pic" style="background-image:url('${p.url}')"><button class="soc-ib sm" data-act="soc-unpic" data-k="${i}" data-reply="${reply ? 1 : ''}" aria-label="Remove picture" title="Remove">${ico('x', 14)}</button></div>`).join('')}</div>` : ''}
     ${rel ? `<div class="sc-rel">${rel.cover ? `<img src="${esc(rel.cover)}" alt="">` : `<span class="sc-relph">${ico('disc', 18)}</span>`}<span><b>${esc(rel.title)}</b><small>${esc(rel.artist)}</small></span><button class="soc-ib sm" data-act="soc-unrel" data-reply="${reply ? 1 : ''}" aria-label="Remove album" title="Remove">${ico('x', 14)}</button></div>` : ''}
     ${reply ? '' : sbComposerHTML()}${reply ? '' : socComposerX(D)}
@@ -12480,7 +12495,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
    Song players: one Audio element for every song box (SB.a). Starting it pauses the app's player, and the app's player starting pauses
    it: two players that never fight, and the main queue isn't disturbed by a song someone posted. Songs added to the library are
    ordinary library songs whose audio streams from the post (t.post); they play through the main player. */
-Object.assign(IC, { addsong: 'M9 18V5l12-2v6M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM18 13v8M14 17h8', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', explore: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', more: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h.01M12 12h.01M16 12h.01' });
+Object.assign(IC, { addsong: 'M9 18V5l12-2v6M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM18 13v8M14 17h8', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', explore: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z', more: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h.01M12 12h.01M16 12h.01' });
 const socLay = () => { const L = S.socLay || {}; return { mode: L.mode === 'stack' ? 'stack' : 'side', first: L.first === 'msg' ? 'msg' : 'feed' }; };
 const socMsgShown = () => S.view === 'social' && S.socFull !== 'feed' && !!$('#main > .soc');
 const socNotReady = e => /isn.t available yet|no such table|feed_not_ready|^Server error$/i.test(String(e || '').trim()); /* "Server error": the worker live today, before 022/023 and this worker's 503 */
@@ -12560,13 +12575,23 @@ function sbBoxHTML(p, src = 'feed', opt = {}) {
   const s = p && p.song; if (!s) return ''; SB.known.set(p.id, p); const th = s.theme || { kind: 'current' }, on = SB.id === p.id, playing = on && !SB.a.paused, mine = !!(p.author && p.author.handle && p.author.handle === socMe());
   const pos = on ? SB.a.currentTime || 0 : 0, dur = (on && isFinite(SB.a.duration) && SB.a.duration) || s.duration || 0;
   return `<div class="sbx${playing ? ' playing' : ''}" data-song="${esc(p.id)}" data-src="${esc(src)}" data-kind="${esc(th.kind)}" style="${sbVars(th)}">
-    <span class="sbx-cov" style="${s.cover ? `background-image:url('${socCss(socPic(s.cover))}')` : ''}">${s.cover ? '' : ico('music', 28)}</span>
+    ${s.cover ? `<button class="sbx-cov zoom" data-act="sb-coverview" data-k="${esc(p.id)}" style="background-image:url('${socCss(socPic(s.cover))}')" title="Open the cover" aria-label="Open the cover of ${esc(s.title)}, full size"><i class="sbx-zm" aria-hidden="true">${ico('fullscr', 22)}</i></button>` : `<span class="sbx-cov">${ico('music', 28)}</span>`}
     <div class="sbx-m"><div class="sbx-t"><b title="${esc(s.title)}">${esc(s.title)}</b><span>${esc(s.artist || (p.author || {}).name || '')}</span></div>
       <div class="sbx-row"><button class="sbx-play" data-act="sb-play" data-k="${esc(p.id)}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(s.title)}" title="${playing ? 'Pause' : 'Play'}">${ico(playing ? 'pause' : 'play', 20)}</button>
         <span class="sbx-cur">${sbFmt(pos)}</span><input class="sbx-seek" type="range" min="0" max="${Math.max(1, Math.round(dur * 10) / 10)}" step="0.1" value="${Math.round(pos * 10) / 10}" data-sbseek="${esc(p.id)}" aria-label="Position in ${esc(s.title)}"><span class="sbx-dur">${sbFmt(dur)}</span></div>
       <div class="sbx-f"><span class="sbx-plays">${s.plays ? plural(s.plays, 'play') : ''}</span><span class="grow"></span>${opt.preview ? '<span class="sbx-th">Preview</span>' : `${th.kind === 'project' && th.name ? `<span class="sbx-th" title="This player uses the project's theme">${esc(th.name)}</span>` : ''}<button class="sbx-b${s.saved ? ' on' : ''}" data-act="sb-save" data-k="${esc(p.id)}" title="${s.saved ? 'In your library. Click to remove it' : 'Add to your library: it streams from this post'}">${ico(s.saved ? 'check' : 'plus', 14)} ${s.saved ? 'In your library' : 'Add to library'}</button>${s.download || mine ? `<button class="sbx-b" data-act="sb-dl" data-k="${esc(p.id)}" title="${s.original ? 'Download: the original or the MP3' : 'Download the song'}${s.download ? '' : ' (only you: downloads are off for this song)'}">${ico('import', 14)} Download</button>` : ''}${mine ? `<button class="sbx-b" data-act="sb-stats" data-k="${esc(p.id)}" title="Plays, listeners and library adds">${ico('chart', 14)} Stats</button>` : ''}`}</div>
     </div></div>`;
 }
+/* ui-social: a song post's cover, full size over the app, with Download cover. Esc, Close or a click outside closes it; focus goes back to the cover */
+function sbCoverView(p, from) { const s = p.song, url = socPic(s.cover); let el = $('#coverpop'); if (el) el.remove(); el = document.createElement('div'); el.id = 'coverpop'; el.className = 'coverpop soc-lb sbcv';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Cover of ' + (s.title || 'the song'));
+  el.innerHTML = `<div class="cp-tilt"><img src="${esc(url)}" alt="Cover of ${esc(s.title || 'the song')}"></div><p class="sbcv-t"><b>${esc(s.title || '')}</b>${s.artist ? ` · ${esc(s.artist)}` : ''}</p><div class="sbcv-b"><button class="btn primary" data-act="sb-coverdl" data-k="${esc(p.id)}">${ico('save', 18)} Download cover</button><button class="btn" data-act="sb-coverx">${ico('x', 18)} Close</button></div><span>Esc or click outside to close</span>`;
+  el.__pick = () => { if (from && from.isConnected) from.focus(); }; document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('open')); const b = el.querySelector('[data-act="sb-coverdl"]'); if (b) b.focus(); }
+const sbCoverName = (p, ext) => { const s = p.song || {}; return safeName([s.artist || (p.author || {}).name, s.title].filter(Boolean).join(' - ') + ' cover') + '.' + ext; };
+async function sbCoverSave(p) { const s = p && p.song; if (!s || !s.cover) return;
+  try { const r = await fetch(socPic(s.cover)); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await r.blob(), ext = /png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : 'jpg';
+    await saveBlob(sbCoverName(p, ext), b); }
+  catch (e) { toast('Couldn\'t download the cover. Check your connection and try again.'); } }
 function sbPaint(id) { const p = SB.known.get(id); if (!p) return; $$(`.sbx[data-song="${CSS.escape(id)}"]`).forEach(b => { const n = document.createElement('div'); n.innerHTML = sbBoxHTML(p, b.dataset.src, { preview: id === 'draft' }); b.replaceWith(n.firstElementChild); }); }
 const sbMainPause = () => { if (S.playing) { try { toggle(); } catch (e) { Engine.pause(); } } };
 function sbPlay(id, at) {
@@ -12848,6 +12873,9 @@ async function sbAct(a, el, e) {
   const k = el && el.dataset ? el.dataset.k : null, D = UI.soc.draft;
   switch (a) {
     case 'sb-play': sbPlay(k); break;
+    case 'sb-coverview': { const p = SB.known.get(k); if (p && p.song && p.song.cover) sbCoverView(p, el); break; }
+    case 'sb-coverdl': sbCoverSave(SB.known.get(k)); break;
+    case 'sb-coverx': { const c = $('#coverpop'); if (c) { const pk = c.__pick; c.remove(); if (pk) pk(); } break; }
     case 'sb-save': sbSave(k); break;
     case 'sb-stats': case 'sb-statsgo': if (UI.modal) closeModal(); sbStatsOpen(k); break;
     case 'sb-days': { const s = socScr(); if (s.k === 'stats') { s.days = +k === 30 ? 30 : 7; socPaintFeed(); sbStatsLoad(s); } break; }
@@ -12939,11 +12967,12 @@ async function socQRun(q) {
 function socQPick(i) { const it = socQItems()[i], R = UI.soc.qr; if (!it) return; R.open = false; socQPaint();
   if (it.k === 'user') socProfile(it.x.handle); else if (it.k === 'post') socThread(it.x.id); else socSearchOpen(R.q); }
 function socSearchOpen(q, tab) { q = String(q || '').trim(); if (S.socFull === 'msg') { S.socFull = ''; save(); socApplyLay(); }
-  const cur = socScr(), s = cur.k === 'search' ? cur : { k: 'search', users: [], posts: [] }; Object.assign(s, { q, tab: tab || s.tab || 'people', users: [], posts: [], unext: null, pnext: null, uloaded: false, ploaded: false });
+  const cur = socScr(), s = cur.k === 'search' ? cur : { k: 'search', users: [], posts: [] }; Object.assign(s, { q, tab: tab || s.tab || 'people', auto: !tab && !(cur.k === 'search' && cur.picked), users: [], posts: [], unext: null, pnext: null, uloaded: false, ploaded: false });
   if (cur !== s) socPush(s); else socPaintFeed(); socSidePaint(); if (q) { socSearchLoad(s, 'users'); socSearchLoad(s, 'posts'); } else setTimeout(() => { const i = $('#soc-q2'); if (i) i.focus(); }, 30); } /* after the click that opened it has settled its own focus */
 async function socSearchLoad(s, type, more) { const k = type === 'users' ? 'u' : 'p', next = s[k + 'next']; if (more && !next) return; if (s[k + 'busy']) return; s[k + 'busy'] = true; if (more) socPaintFeed();
   const r = await srvJson('GET', `/v1/search?type=${type}&q=${encodeURIComponent(s.q)}${more ? '&cursor=' + encodeURIComponent(next) : ''}`).catch(e => ({ ok: false, error: e.message })); s[k + 'busy'] = false; s[k + 'loaded'] = true;
   if (!r || !r.ok) s[k + 'err'] = (r && r.error) || 'Couldn\'t search'; else { s[k + 'err'] = null; const L = r.data[type === 'users' ? 'users' : 'posts'] || [], key = type === 'users' ? 'users' : 'posts'; s[key] = more ? [...s[key], ...L.filter(x => !s[key].some(y => (y.id || y.handle) === (x.id || x.handle)))] : L; s[k + 'next'] = r.data.next || null; }
+  if (s.auto && s.uloaded && s.ploaded && !s.users.length && s.posts.length) { s.tab = 'posts'; s.auto = false; } /* ui-social: nobody by that name, but posts: open on Posts */
   if (socScr() === s) socPaintFeed(); }
 function socSearchMore(s) { if (s.tab === 'posts') socSearchLoad(s, 'posts', true); else socSearchLoad(s, 'users', true); }
 function socSearchHTML(s) { const t = s.tab === 'posts' ? 'posts' : 'people', k = t === 'posts' ? 'p' : 'u', L = t === 'posts' ? s.posts : s.users, nx = s[k + 'next'];
@@ -13508,7 +13537,7 @@ async function soc2Act(a, el, e) { const k = el && el.dataset ? el.dataset.k : n
       const r = await srvJson(d.blocked ? 'DELETE' : 'POST', '/v1/block/' + encodeURIComponent(P.h), d.blocked ? undefined : {}); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t do that'); socFeedStale(); toast(r.data.blocked ? 'Blocked @' + P.h : 'Unblocked @' + P.h); P.d = null; P.lists = {}; pfPaint(); pfLoad(); break; }
     case 'soc-qpick': socQPick(+k); break;
     case 'soc-searchgo': { const i = $('#soc-q'); socSearchOpen(i && i.offsetParent ? i.value : ''); break; } /* the bar's search button (a narrow panel hides the field): an empty search to type in */
-    case 'soc-stab': { const s = socScr(); if (s.k === 'search') { s.tab = k === 'posts' ? 'posts' : 'people'; socPaintFeed(); } break; }
+    case 'soc-stab': { const s = socScr(); if (s.k === 'search') { s.tab = k === 'posts' ? 'posts' : 'people'; s.auto = false; s.picked = true; socPaintFeed(); } break; }
     case 'msg-aplay': if (e) e.stopPropagation(); msgAudPlay(k); break;
     case 'msg-amenu': { const r = el.getBoundingClientRect(), f = msgFileById(k); ctxMenu(r.left - 160, r.bottom + 4, [{ head: f ? f.name : 'Song' }, { label: 'Save to this computer…', act: 'msg-asave', k, icon: 'save' }, { label: 'Add to your Library', act: 'msg-alib', k, icon: 'plus' }]); break; }
     case 'msg-asave': msgAudSave(k); break;
@@ -17789,7 +17818,7 @@ document.addEventListener('click', e => {
   UI.shiftClick = e.shiftKey; UI.modClick = e.ctrlKey || e.metaKey;
   { const pt = e.target.closest && e.target.closest('.stile, #side .colitem'); if (pt && e.shiftKey) { clearTimeout(UI.stileT); act('play-col', { dataset: { id: pt.dataset.id } }); return; } } // project tiles: Shift+click plays, a plain click opens
   { const sp = e.target.closest && e.target.closest('.stile:not(.proj) .sp-play'); if (sp && !e.shiftKey) { clearTimeout(UI.stileT); if (e.detail > 1) return; const id = sp.dataset.id; UI.stileT = setTimeout(() => act('play-col', { dataset: { id } }), 240); return; } } // a double-click opens instead
-  { const cv = e.target.closest && e.target.closest('.bigcov'); if (cv) { coverPop(cv); return; } const lb = e.target.closest && e.target.closest('#coverpop'); if (lb) { const pk = lb.__pick; lb.remove(); if (pk) pk(); return; } }
+  { const cv = e.target.closest && e.target.closest('.bigcov'); if (cv) { coverPop(cv); return; } const lb = e.target.closest && e.target.closest('#coverpop'); if (lb && !e.target.closest('#coverpop [data-act]')) { const pk = lb.__pick; lb.remove(); if (pk) pk(); return; } }
   if (UI.noClick && Date.now() - UI.noClick < 350) { e.preventDefault(); e.stopPropagation(); return; }
   { const r = e.target.closest && e.target.closest('#list .row'); if (r && !e.target.closest('button, input, a, select, textarea, [data-act]') && !e.shiftKey && !e.ctrlKey && !e.metaKey) { const id = r.dataset.id; selectRow(id, e); if (trk(id)) { if (S.cur === id && !S.playing) toggle(); else if (S.cur === id) restartCur(id); else playTrack(id, rowQueue(id)); } /* clicking the playing song starts it over, with its start animation; a paused one resumes */ } else if (r && !e.target.closest('button, input, a, select, textarea, [data-act]')) selectRow(r.dataset.id, e); else if (!r && !e.target.closest('#ctx') && UI.sel && UI.sel.size && !e.target.closest('.bar, #modal, #drawer')) { UI.sel.clear(); $$('#list .row.picked').forEach(x => x.classList.remove('picked')); } if (false) { const id = r.dataset.id; if (S.cur === id) toggle(); else playTrack(id, curListIds.length ? curListIds : null); return; } }
   { const m = $('#ctx'); if (m) { const it = e.target.closest('.ctx-i'); if (it && it.classList.contains('has-sub')) ctxOpenSub(it); else if (!it || !(it.dataset.confirm && !it.dataset.armed)) setTimeout(closeCtx, 0); } }

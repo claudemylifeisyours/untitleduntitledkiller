@@ -810,6 +810,10 @@ html[data-tone="light"] .ap-hero { -webkit-mask-image: linear-gradient(180deg, #
 .msb-d { padding: 4px 10px; border-radius: 99px; border: 1px solid currentColor; background: none; color: inherit; font: inherit; font-weight: 700; }
 .msb { --a: var(--sb-acc, var(--acc)); --k: var(--sb-ink, var(--ink)); display: flex; gap: 12px; align-items: center; margin-top: 10px; padding: 10px; border-radius: 16px; color: var(--k); background: var(--sb-grad, var(--panel2)); border: 1px solid var(--line); }
 .msb-c { width: 64px; height: 64px; flex: none; border-radius: 10px; background: center/cover no-repeat rgba(127,127,127,.25); }
+.msb-c.zoom { position: relative; padding: 0; border: 0; cursor: zoom-in; overflow: hidden; } .msb-zm { position: absolute; right: 4px; bottom: 4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(0,0,0,.55); }
+.msb-c.zoom:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.msb-cv { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 14px; padding: 16px; } .msb-cv img { width: auto; max-width: min(100%, 1400px); max-height: 66vh; border-radius: 12px; }
+.msb-cvt { margin: 0; color: #fff; font-size: 17px; text-align: center; } .msb-cvb { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; } .msb-cvb .btn { height: 50px; font-size: 16px; }
 .msb-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .msb-m b, .msb-m small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .msb-m small { opacity: .8; }
 .msb-r { display: flex; align-items: center; gap: 8px; } .msb-p { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--a); color: var(--sb-on, var(--onacc)); }
 .msb-s { flex: 1; min-width: 40px; accent-color: var(--a); } .msb-t { font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
@@ -836,7 +840,8 @@ html[data-tone="light"] .ap-hero { -webkit-mask-image: linear-gradient(180deg, #
 .pf-set .acc-box > b { font-size: 16.5px; } .pf-set .acc-box p { font-size: 14.5px; }
 @media (min-width: 900px) {
   .pf .pf-bar { position: absolute; top: 8px; left: 0; right: 0; padding: 12px; } .pf .pf-bar .ap-bt { display: none; } .pf .pf-bar.solid { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; } .pf .pf-bar.solid .ap-fb { color: #fff; background: rgba(8,10,14,.46); box-shadow: none; }
-  .pf .pf-bar::before { content: ''; flex: 1; order: 1; } .pf .pf-bar > :not(#pfback) { order: 2; }
+  .pf .pf-bar::before { content: ''; flex: 1; order: 1; } .pf .pf-bar > :not(#pfback, #bmback, .ap-bt) { order: 2; }
+  .pf.ap-nodata .pf-bar .ap-bt { display: block; flex: 0 1 auto; text-align: left; font-size: 22px; } /* ui-social: Saved (and a missing profile) keep their title and Back on the left */
   .pf-ban { margin: 8px 0 0; border-radius: 22px; overflow: hidden; } .pf-row { margin-top: -56px; padding-left: 20px; } .pf-av .av { width: 124px !important; height: 124px !important; font-size: 48px; }
   .pf-name, .pf-h, .pf-bio, .pf-meta, .pf-cnt { padding-left: 4px; }
   .pf-tabs { top: 0; margin: 24px 0 0; } .pf-grid { margin: 0; gap: 8px; } .pf-cell { border-radius: 12px; }
@@ -3456,9 +3461,16 @@ const msbHex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '';
 function msbHTML(p) { const s = p.song, th = s.theme || {}; MSB.posts[p.id] = p;
   const v = th.kind !== 'current' && msbHex(th.bg) && msbHex(th.accent) && msbHex(th.text) ? '--sb-grad:linear-gradient(135deg, ' + th.bg + ', ' + (msbHex(th.bg2) || th.bg) + ');--sb-acc:' + th.accent + ';--sb-ink:' + th.text + ';--sb-on:' + th.bg : '';
   const url = typeof s.url === 'string' && s.url.indexOf('/v1/pub/songs/') === 0 && /^[A-Za-z0-9_./-]+$/.test(s.url) ? s.url : ''; /* no backslashes: this code sits in a template literal */
-  return '<div class="msb" data-msb="' + esc(p.id) + '" data-url="' + esc(url) + '" style="' + v + '"><span class="msb-c" style="' + (s.cover ? bgu(s.cover) : '') + '"></span><div class="msb-m"><b>' + esc(s.title || '') + '</b><small>' + esc(s.artist || '') + '</small>'
+  return '<div class="msb" data-msb="' + esc(p.id) + '" data-url="' + esc(url) + '" style="' + v + '">' + (s.cover ? '<button class="msb-c zoom" style="' + bgu(s.cover) + '" aria-label="Open the cover of ' + esc(s.title || 'the song') + ', full size" title="Open the cover"><i class="msb-zm" aria-hidden="true">' + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>' + '</i></button>' : '<span class="msb-c"></span>') + '<div class="msb-m"><b>' + esc(s.title || '') + '</b><small>' + esc(s.artist || '') + '</small>'
     + '<div class="msb-r"><button class="msb-p" aria-label="Play">' + icn(I.play, 18) + '</button><input type="range" class="msb-s" min="0" max="' + (Math.round((s.duration || 1) * 10) / 10) + '" step="0.1" value="0" aria-label="Position"><span class="msb-t">' + fmt(s.duration) + '</span></div>'
     + '<div class="msb-f"><span class="msb-n">' + (s.plays ? s.plays + (s.plays === 1 ? ' play' : ' plays') : '') + '</span>' + (auth.currentUser ? '<button class="msb-l">' + (s.saved ? 'In your library' : 'Add to library') + '</button>' : '') + (s.download || (st.prof && p.author && st.prof.username === p.author.handle) ? '<button class="msb-d" aria-label="Download ' + esc(s.title || 'the song') + '">Download</button>' : '') + '</div></div></div>'; }
+/* ui-social: a song post's cover, full screen, with Download cover (the full-size picture the post has). Esc, Close or a tap outside the picture closes it */
+const msbCoverName = (p, u) => { const s = p.song || {}, m = String(u).split('?')[0].match(/[.](png|jpe?g|webp)$/i); return ([s.artist || (p.author || {}).name, s.title].filter(Boolean).join(' - ').replace(/[:*?"<>|/]+/g, '').trim().slice(0, 80) || 'Song') + ' cover.' + (m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg'); };
+function msbCover(p, from) { const s = p.song; if (!s || !s.cover) return; const d = document.createElement('div'); d.className = 'wm-iv msb-cv'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Cover of ' + (s.title || 'the song'));
+  d.innerHTML = '<img src="' + esc(s.cover) + '" alt="Cover of ' + esc(s.title || 'the song') + '"><p class="msb-cvt"><b>' + esc(s.title || '') + '</b>' + (s.artist ? ' · ' + esc(s.artist) : '') + '</p><div class="msb-cvb"><button class="btn" data-cv="dl">' + icn(I.dl, 18) + ' Download cover</button><button class="btn ghost" data-cv="x">Close</button></div>';
+  const key = e => { if (e.key === 'Escape') close(); }, close = () => { d.remove(); document.removeEventListener('keydown', key); if (from && from.isConnected) from.focus(); };
+  d.onclick = e => { const bt = e.target.closest('[data-cv]'); if (bt && bt.dataset.cv === 'dl') { saveFile(s.cover, msbCoverName(p, s.cover)).then(() => toast('Cover saved')).catch(() => toast('Couldn’t download the cover. Try again.')); return; } if (!bt && e.target.tagName === 'IMG') return; close(); };
+  document.addEventListener('keydown', key); document.body.appendChild(d); d.querySelector('[data-cv="dl"]').focus(); }
 /* bh-feed-earth: download a post's song. A big song also has its original: a sheet asks Original (lossless, NN MB) or Compressed (MP3, NN MB).
    The server gives a short-lived link only when the post allows downloads (or is yours) and you may see the post. */
 async function msbDl(p, file) { const s = p.song || {}, mb = n => ((n || 0) / 1048576).toFixed(1) + ' MB';
@@ -3480,6 +3492,7 @@ function msbPlay(b, at) { const a = msbAudio(), id = b.dataset.msb; if (!b.datas
 document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('.msb'); if (!b) return;
   if (e.target.closest('.msb-p')) { msbPlay(b); return; }
   if (e.target.closest('.msb-d')) { const p = MSB.posts[b.dataset.msb]; if (p) msbDl(p); return; }
+  { const cv = e.target.closest('.msb-c.zoom'); if (cv) { const p = MSB.posts[b.dataset.msb]; if (p) msbCover(p, cv); return; } }
   const l = e.target.closest('.msb-l'); if (l) { const p = MSB.posts[b.dataset.msb]; if (!p) return; const on = !p.song.saved;
     try { await apiM(on ? 'POST' : 'DELETE', '/v1/posts/' + encodeURIComponent(p.id) + '/save', on ? {} : undefined); p.song.saved = on; l.textContent = on ? 'In your library' : 'Add to library'; toast(on ? 'Added to your library. It shows in Compass Music Player on your computer.' : 'Removed from your library'); } catch (x) { toast(x.message || 'Couldn’t do that'); } } });
 document.addEventListener('input', e => { const r = e.target; if (!(r.classList && r.classList.contains('msb-s'))) return; const b = r.closest('.msb'); MSB.drag = true; clearTimeout(MSB.dt); MSB.dt = setTimeout(() => { MSB.drag = false; }, 300);
@@ -4255,11 +4268,11 @@ function wmRowMenu(id) { const c = wmChat(id); if (!c) return; let h = '';
 function wmSure(title, text, label, run) { wmSheet('<p class="wm-p">' + esc(text) + '</p><div class="wm-btns"><button class="btn ghost" data-wm="close">Cancel</button><button class="btn danger" id="wm-sure">' + esc(label) + '</button></div>', title); $('#wm-sure').onclick = () => { wmClose(); Promise.resolve(run()).catch(e => toast(e.message || String(e))); }; }
 function wmPeopleBox(id, placeholder, onPick) { /* search people (/v1/search) into a list; tapping one calls onPick(handle) */
   return { html: '<div class="wm-inrow">' + wi('search', 18) + '<input class="wm-in2" id="' + id + '" placeholder="' + esc(placeholder) + '" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="wm-ppl" id="' + id + '-r"></div>',
-    wire() { const i = $('#' + id), out = $('#' + id + '-r'); let t = 0;
+    wire(noFocus) { const i = $('#' + id), out = $('#' + id + '-r'); let t = 0;
       i.oninput = () => { clearTimeout(t); const q = i.value.trim(); if (!q) { out.innerHTML = ''; return; } t = setTimeout(async () => { let L = []; try { L = (await api('/v1/search?type=users&q=' + encodeURIComponent(q))).users || []; } catch (e) { } if (i.value.trim() !== q) return;
         out.innerHTML = L.filter(x => !x.me).slice(0, 8).map(x => '<button class="wm-pr0" data-h="' + esc(x.handle) + '">' + avHTML(x.avatar, x.name || x.handle, 'wm-av sm') + '<span><b>' + esc(x.name || x.handle) + '</b><small>@' + esc(x.handle) + (x.friend ? ' · Friends' : x.followsYou ? ' · Follows you' : '') + '</small></span></button>').join('') || '<p class="wm-p">No one found. Type their @username and press Enter.</p>';
         out.querySelectorAll('[data-h]').forEach(b => b.onclick = () => onPick(b.dataset.h)); }, 220); };
-      i.onkeydown = e => { if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); onPick(i.value.trim().replace(/^@/, '')); } }; setTimeout(() => i.focus(), 50); } }; }
+      i.onkeydown = e => { if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); onPick(i.value.trim().replace(/^@/, '')); } }; if (!noFocus) setTimeout(() => i.focus(), 50); } }; } /* ui-social: a field lower down a sheet (group info's Add people) doesn't take focus, or the sheet opens scrolled past its title */
 function wmNewDm() { const P = wmPeopleBox('wm-to', 'Search people or type @username', h => wmStart(h)); wmSheet('<div class="wm-form">' + P.html + '<p class="wm-err" id="wm-err"></p></div>', 'New message'); P.wire(); }
 function wmNewGroup() { WM.gsel = WM.gsel || []; const paint = () => { const el = $('#wm-gsel'); if (el) el.innerHTML = WM.gsel.map(h => '<button class="chip on" data-gx="' + esc(h) + '">@' + esc(h) + ' ×</button>').join(''); el && el.querySelectorAll('[data-gx]').forEach(b => b.onclick = () => { WM.gsel = WM.gsel.filter(x => x !== b.dataset.gx); paint(); }); };
   const P = wmPeopleBox('wm-gto', 'Add people', h => { h = h.toLowerCase(); if (/^[a-z0-9_.]{2,20}$/.test(h) && !WM.gsel.includes(h)) WM.gsel.push(h); const i = $('#wm-gto'); i.value = ''; $('#wm-gto-r').innerHTML = ''; paint(); });
@@ -4293,7 +4306,7 @@ function wmInfoPaint(open) { const I0 = WM.info, c = I0 && wmChat(I0.id); if (!c
       if ((I0.bans || []).length) h += '<h3>Banned</h3>' + I0.bans.map(b => '<div class="wm-mr"><span><b>' + esc(b.handle ? '@' + b.handle : 'Someone') + '</b></span><button class="btn ghost sm" data-wm="unban" data-k="' + esc(b.handle || '') + '">Unban</button></div>').join(''); } }
   if (c.kind === 'dm') h += wmSi('cblock', 'ban', 'Block', c.id, 'danger');
   if (c.kind !== 'self') h += wmSi('cleave', 'trash', c.kind === 'channel' ? 'Leave channel' : c.kind === 'group' ? 'Leave group' : 'Delete chat', c.id, 'danger');
-  const s = $('#sheet'), y = s.firstElementChild && !s.hidden ? s.firstElementChild.scrollTop : 0; wmSheet(h + '</div>'); if (s.firstElementChild) s.firstElementChild.scrollTop = y; if (I0.wireAdd) I0.wireAdd(); }
+  const s = $('#sheet'), y = s.firstElementChild && !s.hidden ? s.firstElementChild.scrollTop : 0; wmSheet(h + '</div>'); if (s.firstElementChild) s.firstElementChild.scrollTop = y; if (I0.wireAdd) I0.wireAdd(true); }
 async function wmSafety(chatId) { const c = wmChat(chatId || WM.open); if (!c) return; const o = wmOther(c), K = await wmKeys(c.id, true), m = K.list.members.find(x => x.uid === o.uid); if (!m || !m.identity) return toast('They have no message keys');
   const n = wmE().formatSafetyNumber(await wmE().safetyNumber(WM.id.pub, m.identity)); delete WM.changed[o.uid];
   wmSheet('<p class="wm-p">Compare these numbers with ' + esc(wmName(c)) + ', in person or on a call. If they match on both phones or computers, nobody is in the middle of your chat.</p><p class="wm-sn">' + esc(n) + '</p>', 'Safety number'); wmPaintBody(); }
