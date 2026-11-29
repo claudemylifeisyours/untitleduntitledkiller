@@ -64,7 +64,9 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     st = await state(); ok(st.open && st.side && !(await ev(() => !!UI.modal)), 'Open Content Drawer in it opens the drawer');
     ok(await ev(id => DRW.loc === id + '/~m' && [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].some(n => n.textContent === 'Tracks'), P.a), 'the drawer opens on this project (its Master folder: dynamic opening)');
     await ev(id => drwGo(id), P.a); await sleep(300);
-    ok(await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-type="audio"][data-c="${id}"]`), P.a), 'the project folder lists its songs as audio assets');
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].some(n => n.textContent === 'Songs') && !document.querySelector('#cdrgrid .cdr-a[data-type="audio"]')), 'the project folder is organised: a Songs folder, not a pile of songs');
+    await ev(id => drwGo(id + '/~g-songs'), P.a); await sleep(300);
+    ok(await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-type="audio"][data-c="${id}"]`), P.a), 'its Songs folder lists the songs as audio assets');
     ok(await ev(() => /Night Drive/.test(document.querySelector('#cdrcrumbs').textContent)), 'the path bar shows the project');
     await press('Control+Space'); ok(!(await state()).open, 'Ctrl+Space closes it again on a project page');
     await press('Control+Space'); ok((await state()).open, 'and opens it again');
@@ -199,7 +201,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     console.log('Dragging a song out of the drawer');
     await ev(async id => { S.prefs.dwPlace = 'bottom'; save(); act('col', { dataset: { id } }); await new Promise(r => setTimeout(r, 700)); }, P.b);
     await press('Control+Space'); st = await state(); ok(st.open && st.bottom, 'the drawer is open on Bonus Disc');
-    await ev(a => { drwGo(a); }, P.a); await sleep(500);
+    await ev(a => { drwGo(a + '/~g-songs'); }, P.a); await sleep(500);
     const tile = '#cdrgrid .cdr-a[data-type="audio"][data-k="trk:' + P['Second Song'] + '"]';
     ok(!!(await rect(tile)), 'Night Drive’s songs are in the grid when its folder is open');
     const row = await rect('#list .row[data-row="col"]'); ok(!!row && row.y + row.h < (await rect('#dwhost')).y, 'Bonus Disc’s tracklist is visible above the drawer', row);
@@ -210,7 +212,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok(await ev(([b, id]) => col(b).tracks.includes(id), [P.b, P['Second Song']]), 'the song is now on Bonus Disc’s tracklist');
     ok(await ev(([a, id]) => col(a).tracks.includes(id), [P.a, P['Second Song']]), 'and still on Night Drive (Duplicate here)');
     ok(await ev(id => !!document.querySelector(`#list .row[data-id="${id}"]`), P['Second Song']), 'the tracklist shows it');
-    ok(await ev(([b, id]) => { drwGo(b); return true; }, [P.b]) && await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-k="trk:${id}"]`), P['Second Song']), 'the drawer lists it under Bonus Disc too');
+    ok(await ev(([b, id]) => { drwGo(b + '/~g-songs'); return true; }, [P.b]) && await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-k="trk:${id}"]`), P['Second Song']), 'the drawer lists it under Bonus Disc too');
     await press('Control+Space');
 
     console.log('Both widths and themes');
