@@ -5,7 +5,7 @@ Source: "Compass Music Player: Subscription Tiers, Monetization Architecture & C
 ## Tiers
 | Tier | Price | Cloud storage | Catalog album streaming | Self-hosted server | Seats | Fees and discounts |
 |---|---|---|---|---|---|---|
-| Free | $0 | None after the 1-week, 5 GB trial | Purchase or token only | Same Wi-Fi only | 1 | 25% marketplace fee, 10% store fee |
+| Free | $0 | 5 GB, always (song details always sync) | Purchase or token only | Same Wi-Fi only: streams, never downloads | 1 | 25% marketplace fee, 10% store fee |
 | Listener | $2.99/mo, ~$29/yr | 100 GB | Unlimited (day 1 and after 45 days) | None (cloud locker and stream only) | 1 | Subscribe on mobile and web (usable on desktop) |
 | Artist | $4.99/mo, ~$49/yr | 500 GB | Unlimited | Anywhere (cellular + Wi-Fi) | 1 | 15% marketplace fee (annual); buyers get 10% off in the store |
 | Producer | $6.99/mo, ~$69/yr | 1 TB | Unlimited | Anywhere | 1 | 15% marketplace fee (annual); 15% off in the store |
@@ -85,3 +85,12 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
 4. **Pricing table says Free has no cloud after the 1-week trial.** The new rule is 5 GB free, always. Table needs updating.
 5. **Pricing says Free's self-hosted server works on the same Wi-Fi.** The new rule says over-5 GB songs are completely
    local (no same-Wi-Fi playing), and the drawer rules also say no same-Wi-Fi access on Free.
+
+**Owner's decisions on the conflicts (2026-11-29): all five fixes approved.**
+1. Relay: computer-only songs reach another device through Compass's server only on paid plans (with the release switch).
+   On Free they play **on the same Wi-Fi only**, straight from the computer.
+2. Phone/web "Download" on computer-only songs past 5 GB: hidden, replaced by "Get cloud storage".
+3. Message: "Only on <computer name>. Not in your cloud."
+4. Pricing table updated: Free has 5 GB, always.
+5. **Same Wi-Fi playing is allowed on Free, as a stream only.** The song is never saved on the other device, unless it
+   was sent through a share link (share links can be saved or downloaded).
