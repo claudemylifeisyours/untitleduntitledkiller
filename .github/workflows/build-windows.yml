@@ -59,6 +59,12 @@ jobs:
           cp ../installer/latest.json ../out/latest.json
           cp app/icon.png ../out/icon.png
           mkdir -p ../out/app && cp -r app/* ../out/app/
+      - name: Attach to a draft release (fetched once from a fixed host, then copied to Cloudflare R2 and deleted; users never download from GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd out && 7z a -tzip ../app.zip app >/dev/null)
+          gh release create "build-$VERSION-${{ github.run_id }}" out/Compass-Setup.exe out/latest.json out/icon.png app.zip --draft --title "Build $VERSION" --notes "Internal build. The live copy is served from Cloudflare R2."
       - name: Upload as a build artifact
         uses: actions/upload-artifact@v4
         with:
