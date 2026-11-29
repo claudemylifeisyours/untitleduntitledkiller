@@ -117,3 +117,15 @@ After each phase: an audit pass (bugs + quality-of-life), fix what it finds, shi
   width is remembered and it stays docked until closed.
 - **Pin:** a pin button in the drawer header. Pinned, the drawer stays open in its placement while you switch pages
   (sidebar clicks, Ctrl+scroll). Unpinned, it closes when you change page.
+
+## Drawer windows (owner, 2026-11-29) — ships with the next full installer
+"allow for the content drawer to be opened in its own window. and allow for multiple content drawer windows like files does"
+- **Own window:** a fourth placement (Sidebar, Bottom, Right, Window). "Open in new window" in the header, the drawer's
+  right-click menu on folders ("Open in new window"), and Ctrl+N while the drawer has focus.
+- **Many windows, like File Explorer:** each window browses its own folder with its own history, view and size. All
+  windows share the same data and update live (a change in one shows in the others at once). Dragging between windows
+  moves or copies files, and dragging from a window onto the main app (tracklist, cover) works like the docked drawer.
+- Windows remember their position and folder and reopen next launch (opt-in setting).
+- **Needs the shell** (main.js opens the windows; today it blocks window.open), so it ships in a full installer together
+  with the player island pop-out, the desktop widget, real disk paths for dropped DAW files (`tpDesktop.pathOf`),
+  calls, and locally hosted collab storage.
