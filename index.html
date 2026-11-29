@@ -6815,7 +6815,7 @@ function openModal(kind, id, x = {}) {
     ${desk ? `<label class="lab" for="cv-url">Link</label><input class="field" id="cv-url" placeholder="Paste a YouTube or video link" autocomplete="off">` : ''}
     <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="cv-pick">${ico('upload', 14)} ${desk ? 'Or choose' : 'Choose'} video or audio files…</button><span class="faint small" id="cv-files"></span></div>
     <div class="two"><div><label class="lab">Format</label>${seg('cvfmt', [['mp3', 'MP3'], ['wav', 'WAV']], S.convFmt || 'mp3', 'cv-fmt', 'full')}</div>
-      <div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>
+      <div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="newproj" title="Named after the playlist, link or first file">New project</option><option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>
     <p class="faint small" id="cv-st" role="status" style="margin:8px 0 0"></p>`;
   } else if (kind === 'addtrack') {
     const c = col(id);
@@ -18077,6 +18077,14 @@ function phoneTabs() { const t = $('#ptabs'); if (!t) return; document.documentE
   t.innerHTML = [['library', 'lib', 'Library'], ['search', 'search', 'Search'], ['cdplayer', null, ''], ['store', 'music', 'Store'], ['settings', 'gear', 'You']].map(([v, i, l]) => v === 'cdplayer'
     ? `<button class="ptab mid ${on(v) ? 'on' : ''}" data-act="nav" data-view="cdplayer" aria-label="CD Player">${logo(40)}</button>`
     : `<button class="ptab ${on(v) ? 'on' : ''}" ${v === 'search' ? 'data-act="p-search"' : `data-act="nav" data-view="${v}"`} aria-label="${l}">${ico(i, 22)}<span>${l}</span></button>`).join(''); }
+/* owner: on desktop, the cover and title on the player bar and the island open the playing project or album (a drag of the island is not a click).
+   pointerup in the window's capture phase: the island opens its card on pointerup, so this has to come first */
+if (!PHONE) { const SEL = '#bar .now .cov, #bar .now .meta, #dwisl .dwi-cov, #dwisl .dwi-tt'; let d0 = null, eat = 0;
+  window.addEventListener('pointerdown', e => { d0 = e.button === 0 && e.target.closest && e.target.closest(SEL) ? [e.clientX, e.clientY] : null; }, true);
+  window.addEventListener('pointerup', e => { const n = d0 && e.target.closest && e.target.closest(SEL), p = d0; d0 = null; if (!n || !S.cur || Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 5) return;
+    const pc = (typeof playingCol === 'function' && playingCol()) || col(UI.playColId); if (!pc) return; e.preventDefault(); e.stopPropagation(); eat = Date.now(); act('col', { dataset: { id: pc.id } }); }, true);
+  window.addEventListener('click', e => { if (eat && Date.now() - eat < 500) { eat = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+  document.head.insertAdjacentHTML('beforeend', '<style>#bar .now .cov, #bar .now .meta, #dwisl .dwi-cov, #dwisl .dwi-tt { cursor: pointer; }</style>'); }
 if (PHONE) {
   document.addEventListener('click', e => { const n = e.target.closest('#bar .now'); if (n && S.cur) { e.preventDefault(); e.stopPropagation(); const pc = (typeof playingCol === 'function' && playingCol()) || null; UI.cpId = pc ? pc.id : null; S.view = 'cdplayer'; UI.cpGrid = false; refresh(); } }, true); // the mini player opens Now Playing (the CD Player)
   let lp = null; // long-press = right-click
@@ -18151,26 +18159,28 @@ async function convRun() {
   if (url) jobs.push({ link: url }); files.forEach(f => jobs.push({ file: f }));
   if (!jobs.length) return toast('Paste a link or choose a file first');
   if (url && !(window.tpDesktop && tpDesktop.conv)) return toast('Links need the Compass Music Player desktop app');
-  const btn = $('#modal [data-act="cv-ok"]'); if (btn) btn.disabled = true; UI.convBusy = true; let done = 0, last = null;
+  const btn = $('#modal [data-act="cv-ok"]'); if (btn) btn.disabled = true; UI.convBusy = true; let done = 0, last = null, np = null;
+  /* owner: Save to › New project: made on the first song, named after the playlist (or the link's or first file's title) */
+  const npFor = (r, title) => { if (!np) { np = newProject(convTitle((r && (r.playlist || r.album)) || title)); S.cols.push(np); save(); } return np.id; };
   for (const j of jobs) {
     try {
       let ab, name;
-      if (j.link) { st('Downloading from the link…'); await (YTW.p || Promise.resolve()); const r = await tpDesktop.conv.link(j.link); if (!r || !r.ok) throw new Error((r && r.error) || 'Download failed'); ab = r.data.buffer.slice(r.data.byteOffset, r.data.byteOffset + r.data.byteLength); name = r.name; }
-      else { ab = await j.file.arrayBuffer(); name = j.file.name; }
+      if (j.link) { st('Downloading from the link…'); await (YTW.p || Promise.resolve()); const r = await tpDesktop.conv.link(j.link); if (!r || !r.ok) throw new Error((r && r.error) || 'Download failed'); j.r = r; ab = r.data.buffer.slice(r.data.byteOffset, r.data.byteOffset + r.data.byteLength); name = r.name; }
+      else { ab = await j.file.arrayBuffer(); name = j.file.name; } j.r = j.r || null;
       st(`Reading ${convTitle(name)}…`); const buf = await decodeAny(ab).catch(() => { throw new Error(`${convTitle(name)} has no audio Compass Music Player can read`); });
       st(`Making ${fmt.toUpperCase()}…`); const out = fmt === 'wav' ? encWav(buf) : await encMp3(buf, p => st(`Making MP3… ${Math.round(p * 100)}%`)), title = convTitle(name);
       if (dest === 'folder') { // bh-embed-art: write the title (and, when converting inside a project, its album name + cover) into the file
         const cc = col((UI.modal && UI.modal.x || {}).colId), cArt = cc ? await coverArt(cc.cover) : null;
         const bytes = tagSong(await out.arrayBuffer(), fmt, { n: 1, of: 1, title, artist: cc ? projArtist(cc) : '', album: cc ? cc.name : '', year: cc && cc.targetDate ? (cc.targetDate + '').slice(0, 4) : '', comment: '', art: cArt });
         const r = await tpDesktop.conv.save(title + '.' + fmt, bytes, S.convDir || '', !S.convDir); if (!r) throw new Error('No folder chosen'); S.convDir = r.dir; save(); last = r.file; }
-      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest);
+      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest);
       done++;
     } catch (e) { toast(e.message || String(e)); }
   }
   UI.convBusy = false; if (btn) btn.disabled = false;
   if (!done) { st('Nothing was converted.'); return; }
-  UI.convFiles = []; closeModal(); refresh();
-  toast(dest === 'folder' ? `Saved ${done} file${done > 1 ? 's' : ''} to ${S.convDir.split(/[\\/]/).pop()}` : `Added ${done} song${done > 1 ? 's' : ''}${dest !== 'songs' && col(dest) ? ' to ' + col(dest).name : ''}`);
+  UI.convFiles = []; closeModal(); if (np) { S.view = 'collection'; S.colId = np.id; } refresh();
+  toast(dest === 'folder' ? `Saved ${done} file${done > 1 ? 's' : ''} to ${S.convDir.split(/[\\/]/).pop()}` : `Added ${done} song${done > 1 ? 's' : ''}${np ? ' to a new project, ' + np.name : dest !== 'songs' && col(dest) ? ' to ' + col(dest).name : ''}`);
   if (dest === 'folder' && last && tpDesktop.conv.reveal) tpDesktop.conv.reveal(last);
 }
 function addTrackResults(colId, q) {
