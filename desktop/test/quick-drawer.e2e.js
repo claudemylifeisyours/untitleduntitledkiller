@@ -19,7 +19,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const errs = []; let { app, w } = await launch();
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
   const ev = (f, a) => w.evaluate(f, a), M = () => w.mouse, K = () => w.keyboard;
-  const mid = async loc => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const mid = async loc => { await loc.scrollIntoViewIfNeeded().catch(() => { }); const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
   const drag = async (from, to) => { await M().move(from.x, from.y); await M().down(); await M().move(from.x + 12, from.y + 8, { steps: 3 }); await M().move(to.x, to.y, { steps: 10 }); await sleep(150); await M().up(); await sleep(500); };
   const press = async keys => { await ev(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }); await K().press(keys); await sleep(500); };
   const tab = async (id, kind) => ev(async ([id, kind]) => { const t = ms => new Promise(r => setTimeout(r, ms)); S.prefs.uiMode = 'advanced'; S.prefs.uiModeBy = {}; S.prefs.sxSeen = 1; S.cd.lock = false; S.cd.tool = 'move'; if (S.view !== 'cd') { act('nav', { dataset: { view: 'cd' } }); await t(800); } S.cd.home = false;
@@ -114,7 +114,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     console.log('The button opens the full drawer in the same folder');
     await closeDrawer();
     const h = await here();
-    ok(h && h.loc === F.id + '/~m.mt.cd', 'in a CD the folder is Materials › CDs of the project', h);
+    ok(h && h.loc.startsWith(F.id + '/~m.mt.cd.'), 'in a CD the folder is Materials › CDs of the project', h);
     await w.locator('#qdrawer [data-act="dw-qd-full"]').click(); await sleep(700);
     let L = await loc();
     ok(L.open && L.loc === h.loc, 'the full Content Drawer opens at that same folder', { L, h });
@@ -129,13 +129,13 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
     console.log('Dynamic opening of the full drawer');
     await tab(F.id, 'cd'); await ev(() => { DRW.loc = 'T:projects'; DRW.back = []; });
-    await press('Control+Space'); L = await loc(); ok(L.open && L.loc === F.id + '/~m.mt.cd', 'in the Creator on a CD it opens at the project’s Materials › CDs', L);
+    await press('Control+Space'); L = await loc(); ok(L.open && L.loc.startsWith(F.id + '/~m.mt.cd.'), 'in the Creator on a CD it opens at the project’s Materials › CDs', L);
     ok(await ev(() => !!DRW.sel && /^cdd:/.test(DRW.sel.k)), 'on that CD’s files');
     ok(await ev(() => !!document.querySelector('#cdrhere') && !document.querySelector('#cdrhere').hidden), '“Go to current” shows in the header');
     await ev(() => drwGo('T:acov')); await sleep(300); await press('Control+Space'); await press('Control+Space'); L = await loc();
-    ok(L.open && L.loc === F.id + '/~m.mt.cd', 'closed and opened again it goes to the CD again, not to where it was last', L);
+    ok(L.open && L.loc.startsWith(F.id + '/~m.mt.cd.'), 'closed and opened again it goes to the CD again, not to where it was last', L);
     await closeDrawer(); await tab(F.id, 'vinyl'); await press('Control+Space'); L = await loc();
-    ok(L.open && L.loc === F.id + '/~m.mt.vy', 'on a vinyl it opens at Materials › Vinyls', L);
+    ok(L.open && L.loc.startsWith(F.id + '/~m.mt.vy.'), 'on a vinyl it opens at Materials › Vinyls', L);
     ok(await ev(() => !!DRW.sel && /^vnd:/.test(DRW.sel.k)), 'on that vinyl’s files');
     await closeDrawer(); await tab(F.id, 'art'); await press('Control+Space'); L = await loc();
     ok(L.open && L.loc === F.id + '/~m.mt.cv', 'on cover art it opens at Materials › Cover Art', L);
@@ -146,7 +146,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     L = await loc(); ok(L.open && L.loc === F.id + '/~m.mt.cv', 'an open drawer stays put when you change editor', L);
     await ev(() => drwGo('T:albums')); await sleep(200);
     await w.locator('#cdrhere').click(); await sleep(400); L = await loc();
-    ok(L.loc === F.id + '/~m.mt.cd', '“Go to current” takes it to the CD you are on', L);
+    ok(L.loc.startsWith(F.id + '/~m.mt.cd.'), '“Go to current” takes it to the CD you are on', L);
     await closeDrawer();
 
     console.log('A project page, a song, anywhere else');

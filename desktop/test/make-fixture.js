@@ -27,6 +27,7 @@ async function build(dir) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 600; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 600, 600); g.addColorStop(0, '#d84a2a'); g.addColorStop(1, '#2a4ad8'); x.fillStyle = g; x.fillRect(0, 0, 600, 600);
       x.fillStyle = '#fff'; x.font = 'bold 90px Arial'; x.fillText('FIXTURE', 90, 330);
       await addCover(c, await new Promise(r => cv.toBlob(r, 'image/png')));
+      S.prefs.drwStyle = 'artist'; /* a returning user: the folder style picker (first use of the drawer) has been answered */
       S.cols.unshift(c); save(); await t(300);
       cdDesign(c); cdOpenTab(c.id, true); await t(500); /* the CD design, then a vinyl tab (its design) */
       if (!vinHas(c)) vinylOf(c); cdOpenTab(c.id, false); S.cd.home = false; /* open on the editor, not the Creator's home screen */ await t(500); save(); saveSoon(); await t(2500);

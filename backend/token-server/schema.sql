@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS profiles (
   bio TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',        -- https only
+  instagram TEXT NOT NULL DEFAULT '',      -- handle only (031)
+  tiktok TEXT NOT NULL DEFAULT '',         -- handle only (031)
   birth TEXT,                              -- YYYY-MM-DD
   birth_vis TEXT NOT NULL DEFAULT 'me',    -- public, followers, me
   avatar TEXT,                             -- R2 key pub/avatars/<uid>/<random>.webp

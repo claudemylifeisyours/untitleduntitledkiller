@@ -132,4 +132,15 @@ ok('unlinking works', (await call('/v1/admin/relink', { as: ADMIN, body: { ids: 
   ok('page settings saved later keep the phone picture', (await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { page: { tagline: 'kept' } } })).j.heroPhone === hm.j.url);
   ok('remove the phone hero', (await call('/v1/me/artist/herom', { as: ADMIN, method: 'DELETE' })).s === 200 && (await call('/v1/artist/sxteenways')).j.heroPhone === null); }
 
+/* Instagram and TikTok (031): a link, an @name or a plain name all keep only the handle; bad input is refused; both show on the profile and the artist page */
+{ const me = await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { instagram: 'https://www.instagram.com/sxteenways/?hl=en', tiktok: '@sxteen.ways' } });
+  ok('socials: a link and an @name keep only the handle', me.s === 200 && me.j.profile && me.j.profile.instagram === 'sxteenways' && me.j.profile.tiktok === 'sxteen.ways', me);
+  ok('socials: a link to another site is refused', (await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { instagram: 'https://evil.example.com/x' } })).s === 400);
+  ok('socials: a name with spaces is refused', (await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { tiktok: 'two words' } })).s === 400);
+  const pub = await call('/v1/u/' + (me.j.profile.handle || 'sxteenways'));
+  ok('socials: the public profile shows them', pub.j && (pub.j.profile || pub.j).instagram === 'sxteenways' && (pub.j.profile || pub.j).tiktok === 'sxteen.ways', pub.j);
+  const ap = await call('/v1/artist/' + (me.j.profile.handle || 'sxteenways'));
+  ok('socials: the artist page shows them', ap.j && (ap.j.artist || ap.j).instagram === 'sxteenways' && (ap.j.artist || ap.j).tiktok === 'sxteen.ways', ap.j && Object.keys(ap.j));
+  ok('socials: clearing works', (await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { instagram: '' } })).j.profile.instagram === ''); }
+
 console.log(fails ? `\n${fails} failed` : '\nall passed'); await mf.dispose(); process.exit(fails ? 1 : 0);

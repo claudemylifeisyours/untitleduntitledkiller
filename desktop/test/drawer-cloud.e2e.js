@@ -64,7 +64,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
       await planAs(tier);
       ok(await ev(() => !drwPaid() && S.plan.uid === 'tester1' && S.plan.sync === false), tier + ': the worker says no drawer sync, and the app keeps that answer');
       await go(cid); await sleep(200);
-      ok(await ev(() => document.querySelector('#cdrmore').hidden && !document.querySelector('#cdrmore').offsetWidth), tier + ': no storage tools button in the drawer header');
+      ok(await ev(() => !document.querySelector('#cdrmore').hidden && document.querySelector('#cdrmore').offsetWidth > 0), tier + ': the drawer header has the ⋯ button (folder style for everyone; the storage tools below stay Artist and up)');
       await ev(() => drwToolMenu(100, 100)); await sleep(150);
       ok(await ev(() => !document.querySelector('#ctx') || !/duplicates|Clean up|compression/i.test(document.querySelector('#ctx').textContent)), tier + ': no storage tools in any menu', await ev(() => (document.querySelector('#ctx') || {}).textContent));
       ok(await ev(() => !/Clear duplicates|Clean up|compression|Storage tools/i.test(storageHTML())), tier + ': Settings › Storage has no tools, no locked button, no nag');

@@ -81,7 +81,7 @@ async function pageOf(env, handle, viewer) {
   if (row) { followers = (await DB.prepare("SELECT COUNT(*) n FROM follows WHERE followee = ? AND state = 'ok'").bind(row.uid).first()).n;
     if (viewer) { self = viewer === row.uid; const f = await DB.prepare('SELECT state FROM follows WHERE follower = ? AND followee = ?').bind(viewer, row.uid).first(); following = f ? f.state : null; } }
   return { handle, profile: !!row, self, name, verified: !!(row && row.verified), founder: !!row && isFounder(row.handle), avatar: row && row.avatar ? '/v1/pub/' + row.avatar.split('/').slice(1).join('/') : null,
-    hero: pic(row && row.artist_hero), heroPhone: pic(page.heroM), cdbgImage: pic(row && row.artist_cdbg), bio: row ? row.bio : '', location: row ? row.location : '', website: row ? row.website : '',
+    hero: pic(row && row.artist_hero), heroPhone: pic(page.heroM), cdbgImage: pic(row && row.artist_cdbg), bio: row ? row.bio : '', location: row ? row.location : '', website: row ? row.website : '', instagram: row ? row.instagram || '' : '', tiktok: row ? row.tiktok || '' : '',
     page: pageOut(page), followers, following, latest, top, releases: out, cds: out.filter(r => r.cdkit).map(r => r.id) };
 }
 

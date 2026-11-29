@@ -1,7 +1,7 @@
 // Profiles, follows and blocks, modelled on X (see docs/plan-profiles.md). Kept in D1; pictures in R2 under pub/.
 // Signed in = a Firebase ID token in "Authorization: Bearer ...". "optional" = works signed out, says more when signed in.
 //   GET    /v1/me/profile                    your profile; made on the first call (joined = now). The admin account gets @sxteenways.
-//   PUT    /v1/me/profile  {fields}          change name, bio, location, website, birth, birth_vis, roles, artist, skin, tone, private
+//   PUT    /v1/me/profile  {fields}          change name, bio, location, website, instagram, tiktok, birth, birth_vis, roles, artist, skin, tone, private
 //   DELETE /v1/me/profile                    delete your profile, your follows (both ways), your blocks and your pictures
 //   POST   /v1/me/handle   {handle}          claim or change your @handle; the old one is freed at once
 //   GET    /v1/handles/:h                    is a handle free?                                              (optional)
@@ -102,8 +102,17 @@ const text = (label, max, multi) => v => {
   return { value: t };
 };
 const oneOf = (label, list) => v => v === null ? { value: null } : list.includes(v) ? { value: v } : { error: `${label} must be one of: ${list.join(', ')}` };
+/* Instagram / TikTok (031): accepts "name", "@name" or a profile link and keeps only the handle */
+const socialHandle = (label, ok, host) => v => {
+  if (typeof v !== 'string') return { error: label + ' must be text' };
+  let h = v.trim(); if (!h) return { value: '' };
+  if (/^(https?:\/\/)?(www\.|m\.)?[a-z]+\.com\//i.test(h)) { let u; try { u = new URL(/^https?:/i.test(h) ? h : 'https://' + h); } catch (e) { return { error: label + " isn't a valid link or name" }; } if (!host.test(u.hostname)) return { error: 'That isn\'t a ' + label + ' link' }; h = u.pathname.split('/').filter(Boolean)[0] || ''; }
+  h = h.replace(/^@/, ''); if (!ok.test(h)) return { error: label + " name isn't valid" }; return { value: h };
+};
 const FIELDS = {
   name: text('Name', 50), bio: text('Bio', 160, true), location: text('Location', 30), artist: text('Artist name', 50),
+  instagram: socialHandle('Instagram', /^[A-Za-z0-9._]{1,30}$/, /^(?:www\.)?instagram\.com$/i),
+  tiktok: socialHandle('TikTok', /^[A-Za-z0-9._]{2,24}$/, /^(?:www\.|m\.)?tiktok\.com$/i),
   website: v => {
     if (typeof v !== 'string') return { error: 'Website must be text' };
     let w = v.trim(); if (!w) return { value: '' };
@@ -164,7 +173,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
   }
   async function ownJson(row) {
     const c = await counts(row);
-    return { uid: row.uid, handle: row.handle || null, name: row.name, bio: row.bio, location: row.location, website: row.website, birth: row.birth || null, birth_vis: row.birth_vis, joined: row.joined,
+    return { uid: row.uid, handle: row.handle || null, name: row.name, bio: row.bio, location: row.location, website: row.website, instagram: row.instagram || '', tiktok: row.tiktok || '', birth: row.birth || null, birth_vis: row.birth_vis, joined: row.joined,
       avatar: pic(row.avatar), banner: pic(row.banner), verified: !!row.verified, founder: isFounder(row.handle), private: !!row.private, roles: row.roles ? row.roles.split(',') : [], artist: row.artist, skin: SKINS_GONE.includes(row.skin) ? 'dk' : row.skin || null, /* a profile saved on a deleted style reads as Movie */ tone: row.tone || null,
       show_collection: !!row.show_collection, updated: row.updated, counts: countsOut(c), requests: c.requests,
       artist_on: !!row.artist_on, artist_next: artistNext(row) }; // 021: the artist profile is switched on here; its page settings are at /v1/me/artist
@@ -233,7 +242,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
     if (see) {
       const birthOk = self || row.birth_vis === 'public' || (row.birth_vis === 'followers' && r && r.following === 'ok');
       const rels = (await DB.prepare('SELECT id, title, artist, cover, free, price, created FROM releases WHERE artist_user = ? AND listed = 1 ORDER BY created DESC').bind(row.handle).all()).results;
-      Object.assign(out, { location: row.location, website: row.website, birth: birthOk ? row.birth || null : null, joined: row.joined, banner: pic(row.banner), roles: row.roles ? row.roles.split(',') : [], artist: row.artist, artist_on: !!row.artist_on,
+      Object.assign(out, { location: row.location, website: row.website, instagram: row.instagram || '', tiktok: row.tiktok || '', birth: birthOk ? row.birth || null : null, joined: row.joined, banner: pic(row.banner), roles: row.roles ? row.roles.split(',') : [], artist: row.artist, artist_on: !!row.artist_on,
         releases: rels.map(x => ({ id: x.id, title: x.title, artist: x.artist, cover: x.cover ? `/v1/store/${encodeURIComponent(x.id)}/cover` : null, free: !!x.free, price: x.price, created: x.created })) });
       if (seeCollection) { const cp = await collectionPage(DB, row.uid, 20, null); out.collection = cp.items; out.collectionNext = cp.next; } else out.collectionHidden = true; // the first 20; more from /collection
     } else out.limited = true; // private (or blocked by you): only the card
