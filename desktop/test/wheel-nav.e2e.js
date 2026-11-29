@@ -44,7 +44,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const o3 = await order(); await go(o3[0]); await notch(100); ok(await view() === o3[1], 'it follows a reordered menu', { o3, v: await view() });
     await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); save(); refresh(); }); await sleep(500);
     console.log('Creator canvas');
-    const cvOk = await ev(async () => { const c = newProject('Wheel Test'); S.cols.push(c); save(); S.prefs.uiMode = 'advanced'; S.prefs.uiModeBy = {}; S.cd.lock = false; act('nav', { dataset: { view: 'cd' } }); await new Promise(r => setTimeout(r, 700)); cdOpenTab(c.id, false); await new Promise(r => setTimeout(r, 1500)); if (S.cd.view !== '2d') cdAct('cd-view', { dataset: { k: '2d' } }); await new Promise(r => setTimeout(r, 600)); return S.view; });
+    const cvOk = await ev(async () => { const c = newProject('Wheel Test'); S.cols.push(c); save(); S.prefs.uiMode = 'advanced'; S.prefs.uiModeBy = {}; S.cd.lock = false; S.cd.view = '2d'; act('nav', { dataset: { view: 'cd' } }); await new Promise(r => setTimeout(r, 700)); cdOpenTab(c.id, false); await new Promise(r => setTimeout(r, 1500)); if (S.cd.view !== '2d') cdAct('cd-view', { dataset: { k: '2d' } }); await new Promise(r => setTimeout(r, 600)); return S.view; });
     ok(cvOk === 'cd', 'the Creator is open', cvOk);
     const cb = await w.locator('#cd2d').boundingBox().catch(() => null); ok(!!cb, 'the Creator canvas is showing');
     if (cb) { await notch(100, cb.x + cb.width / 2, cb.y + cb.height / 2);

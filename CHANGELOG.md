@@ -12,6 +12,15 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.142 · 2026-11-29
+
+- The Now Playing card has two looks, Simple and Advanced. Switch in the card's ⋯ menu or in Settings; it's remembered.
+- Simple is a small card: cover, song, progress, previous, play and next, and keys for the tracklist and the project.
+- Open the full tracklist of what's playing right in the card, with the current song lit up. Click a song to play it.
+- The sliders key on the card now takes you to the project or album that's playing. The equalizer is in the card's ⋯ menu and on the player bar.
+- A CD deck slides out of the bottom of the card: your projects and albums as little discs. Pick one to play it.
+- Pop out (the card as a desktop widget or its own window) is coming with the next installer.
+
 ## 2.0.141 · 2026-11-29
 
 - The queue follows your tracklist while you play: reorder, add or remove songs, move them between discs, Undesignated or Instrumentals, and the next song follows the new order. The song playing keeps playing, songs you queued by hand stay next, and shuffle reshuffles over the new set.
