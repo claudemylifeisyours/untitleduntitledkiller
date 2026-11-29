@@ -234,3 +234,7 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 - Use the vinyl's real parts (inner sleeve, inner sleeve back) from the design; a blank sleeve when the design has none.
 - On the phone and web 3D view too.
 - **Instant CD / Vinyl switch (owner, 2026-11-29):** the viewer's CD | Vinyl switch (vw-fmt, vinSet) rebuilds the 3D model each time and lags. While the viewer or CD Player screen is open, keep both the CD case and the vinyl built, and switch by visibility. Free them when the screen closes. Do this in the same job as the vinyl layers above.
+- **Vinyl parts with no back (owner, 2026-11-29; next update, same vinyl job):**
+  - Some printed vinyl parts are a single one-sided plane, e.g. the inner sleeve. Seen from the side or behind, they vanish or flash white at the edges.
+  - Give every such part a back. By default it shows the front texture mirrored. The Creator lets you place an image on the back of each part (a "Back" side per part, like the CD panels).
+  - Also: the jacket's top and bottom edge strips are light beige and share a depth with the covers, so they flicker white. Inset them slightly and colour them dark or from the cover.
