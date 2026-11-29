@@ -23,18 +23,30 @@ let pass = 0, fail = 0; const ok = (v, name, info) => { if (v) pass++; else fail
   ok(songs.n === P.n && songs.cols >= 3 && songs.back && songs.sq && songs.keyIn, 'Songs: one icon per tracklist song, on a grid, with a way back', songs);
   await shot('qv-songs');
   await ev(() => { window.__exp = []; exportTracks = async ids => { window.__exp.push(ids.join(',')); }; });
-  await w.click('#modal .qd-t:nth-child(2) .qd-tb'); await sleep(400);
-  ok(await ev(() => !!S.cur && S.cur === colTracks(col(S.colId))[1].id), 'click a song: it plays (the window stays open)');
+  await w.dblclick('#modal .qd-t:nth-child(2) .qd-tb'); await sleep(400);
+  ok(await ev(() => !!S.cur && S.cur === colTracks(col(S.colId))[1].id), 'double-click a song: it plays (the window stays open)');
+  await ev(() => { QV.sel.clear(); qvMark(); });
+  await w.click('#modal .qd-t:nth-child(1) .qd-tb'); ok(await ev(() => QV.sel.size === 1 && document.querySelectorAll('#modal .qd-t.on').length === 1), 'click selects one song');
+  await w.click('#modal .qd-t:nth-child(3) .qd-tb', { modifiers: ['Control'] }); ok(await ev(() => QV.sel.size === 2), 'Ctrl+click adds another');
+  await w.click('#modal .qd-t:nth-child(3) .qd-tb', { modifiers: ['Control'] }); ok(await ev(() => QV.sel.size === 1), 'Ctrl+click again takes it off');
+  await w.click('#modal .qd-t:nth-child(1) .qd-tb'); await w.click('#modal .qd-t:nth-child(3) .qd-tb', { modifiers: ['Shift'] }); ok(await ev(n => QV.sel.size === n, P.n), 'Shift+click selects the range');
+  ok(await ev(n => /Export 3 selected|Export \d+ selected/.test(document.querySelector('#qdfoot').textContent), P.n), 'the footer offers Export N selected');
+  await w.click('#modal [data-act="qd-clear"]'); ok(await ev(() => QV.sel.size === 0 && !document.querySelector('#modal .qd-t.on')), 'Clear empties the selection');
+  await w.keyboard.press('Control+a'); ok(await ev(n => QV.sel.size === n, P.n), 'Ctrl+A selects all');
+  if (SHOTS) await shot('qv-songs-sel');
+  await w.click('#modal [data-act="qd-expsel"]'); await sleep(200);
+  ok(await ev(() => window.__exp[0] === colTracks(col(S.colId)).map(t => t.id).join(',')), 'Export selected exports them, in tracklist order', await ev(() => window.__exp));
+  await w.keyboard.press('Escape'); ok(await ev(() => QV.sel.size === 0 && UI.modal && UI.modal.kind === 'qdraw'), 'Esc clears the selection first, the window stays');
   await w.click('#modal .qd-t:nth-child(1) .qd-td'); await sleep(200);
-  ok(await ev(() => window.__exp[0] === colTracks(col(S.colId))[0].id), 'its Export key exports that song');
-  if (P.n > 1) { await w.click('#modal .qd-foot [data-act="bulk-export"]'); await sleep(200); ok(await ev(() => window.__exp[1] === colTracks(col(S.colId)).map(t => t.id).join(',')), 'Export all songs exports the tracklist'); }
+  ok(await ev(() => window.__exp[1] === colTracks(col(S.colId))[0].id), 'a tile\'s Export key exports that song');
+  if (P.n > 1) { await w.click('#modal .qd-foot [data-act="bulk-export"]'); await sleep(200); ok(await ev(() => window.__exp[2] === colTracks(col(S.colId)).map(t => t.id).join(',')), 'Export all songs exports the tracklist'); }
   await ev(() => { if (S.playing) toggle(); });
   await w.click('#modal .qd-back'); await sleep(200); await w.click('#modal [data-k="cov"]'); await sleep(300);
   const cov = await ev(() => ({ n: document.querySelectorAll('#modal .qd-grid .qd-t').length, img: document.querySelectorAll('#modal .qd-grid img').length, none: !!document.querySelector('#modal .qd-none') }));
   ok(P.covers ? cov.n === P.covers && cov.img === P.covers : cov.none, 'Cover Art: every cover as a picture (or "No cover art yet")', { P, cov });
   await shot('qv-covers');
   if (P.covers) { await ev(() => { window.__saved = null; claude.use = async () => ({ save: async o => { window.__saved = o.filename; } }); });
-    await w.click('#modal .qd-grid .qd-tb'); await sleep(800); ok(await ev(() => /cover\./.test(window.__saved || '')), 'click a cover: it is exported', await ev(() => window.__saved)); }
+    await w.dblclick('#modal .qd-grid .qd-tb'); await sleep(800); ok(await ev(() => /cover\./.test(window.__saved || '')), 'double-click a cover: it is exported', await ev(() => window.__saved)); }
   await w.click('#modal [data-act="close-modal"]'); await sleep(300); ok(await ev(() => !UI.modal), 'Close closes it');
   await ev(() => { localStorage.setItem('tone', 'light'); }).catch(() => {});
   ok(!errs.length, 'no page errors', errs);

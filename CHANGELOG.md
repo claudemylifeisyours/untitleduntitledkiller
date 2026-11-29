@@ -12,6 +12,14 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.139 · 2026-11-29
+
+- Projects: the folder key next to Play opens a quick view of the project's Cover Art and Songs (the version of each song in the tracklist) as icons on a grid. Double-click a song to play it or a cover to export it, or use each tile's Export key.
+- Quick view: pick several with Ctrl+click, Shift+click or Ctrl+A, then Export selected. Export all songs and Open Content Drawer are at the bottom.
+- On your phone and the web: the folder key on a project opens the same Cover Art and Songs. Tap Select (or hold a tile) to pick several and download them together.
+- The download page shows the newest version as Alpha 0.2.<n>.
+- Content Drawer: the blank round button in the header is now a clear Go to current key (a target icon), in light and dark.
+
 ## 2.0.138 · 2026-11-29
 
 - Music Store: on an album page the verified badge sits right next to the artist's name.
