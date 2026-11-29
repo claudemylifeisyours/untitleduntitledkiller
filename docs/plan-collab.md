@@ -88,3 +88,54 @@ Admins never get the file contents unless there's a report.
   - view and export within permissions;
   - upload a contribution with a message;
   - review and commit contributions for the owner.
+
+## Open verses (owner, 2026-11-29) — next, after the collaborator core lands
+An **open verse** is a version of a song with a part left open, such as verse 2, for a collaborator to write and record. It lives in the song's folder under **Open verses**. It's built with the Track Menu, as its own version type.
+
+**Making one (owner):**
+- Pick the song version.
+- Mark the open part: start and end, shown as a region on the waveform and snapped to bars when BPM is known.
+- Add notes: theme, key, BPM, what you're after.
+- Choose what goes in. Any of these can be left out:
+  - the full song with the gap, for reference;
+  - the instrumental, for recording;
+  - your own vocal stems;
+  - a guide/reference vocal for the open part;
+  - project files.
+
+**Sending it:**
+- Send it through Social or with a link to one person or several. Each person gets their own copy.
+- It only gives access to that open verse, nothing else in the project. Rule number one still applies.
+- It lands in their Library as **its own project**: "Song name (open verse) · from Artist". It holds the song, your vocals, the reference showing exactly where their part goes, and a fixed folder layout:
+
+```
+Song name - Open Verse/
+  Reference/       the song with the gap and a count-in click (and guide vocal if given)
+  Instrumental/    for recording
+  Vocals/          the owner's vocal stems
+  Markers/         open part start/end, bars, BPM, key, as metadata + markers.txt + a MIDI/cue marker file for DAWs
+  Project Files/   template sessions laid out the same way (one per supported DAW, from the Launcher's DAW list)
+  Your Part/       the return folder: what they put here is what comes back
+```
+
+**Return naming:**
+- Files in Your Part are named `Song - Their name - Open verse - <stem>.wav`.
+- They use the same sample rate as the kit and start at the song's 0:00, so they line up with no guessing.
+- Files that start at the open part instead are still accepted: the Markers offset is applied.
+
+**Sending it back:**
+- They press **Send back** and add a message: what, why, and what it's for.
+- It arrives as a **contribution** (a branch) on the owner's song, in Notifications › Projects, and is never overwritten.
+
+**Integrating it (owner):**
+- Preview it in place: your song with their part dropped into the open section.
+- Then **Commit as a new version**, e.g. "Song (feat. Name) v1", or keep it as a version, or decline it.
+- Their stems go to the song's Audio › Open verses › Name, and their project files to Project Files.
+- Their profile picture badge marks everything they sent.
+- Credits on the song get "feat. Name" and their role (Songwriter / Vocalist) if you accept.
+
+**On their side:**
+- They keep their project, and can keep a copy of their own part.
+- If the owner declines or closes the open verse, they keep only what they made, unless the owner allowed keeping the reference.
+
+**Plans:** sending open verses uses the owner's storage, the same as collaborator folders.
