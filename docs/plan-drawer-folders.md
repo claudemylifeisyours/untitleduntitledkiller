@@ -1,5 +1,12 @@
 # Content Drawer: project folders and track sorting (owner, 2026-11-29)
 
+## What it is (owner's definitions, 2026-11-29)
+- **The Content Drawer is GitHub for music:** source files, versions, branches, history, sharing, for a whole release.
+- **The Untitled side is the simple version, and it's free:** projects, tracklists, track versions, and everything else
+  that was free before the Content Drawer **stays free** and works as it does now. For anyone without a subscription or a
+  paid version, these are the main features they use.
+- Only the new GitHub-for-music extras are paid (see "Final tier rules" at the end). Nothing that was free gets gated.
+
 Owner: "content drawer needs true track sorting. projects will be organized with preset folders."
 Folder names below are Claude's proposal (the owner said "you can come up with the folder naming conventions").
 
