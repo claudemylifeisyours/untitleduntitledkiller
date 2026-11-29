@@ -188,3 +188,14 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 - **Theme sounds (new):** a theme can bring its own sound set. Pudding Cap's clicks sound like **mechanical keyboard
   switches** under pudding caps (a thocky press and release), made with the existing sounds system. They respect the
   Sounds switches in Settings, and only play while that theme is in use.
+
+## Queued next (owner, 2026-11-29) — start when an agent slot frees
+- **Fluid motion everywhere (Apple Liquid Glass feel):** page switches, menus, sheets, windows, the drawer, the player island and card all move with soft spring easing and glass blur; no snaps or flashes; respects reduced motion. Universal: desktop, web and phone.
+- **Content Drawer docks anywhere:** drag it to dock left, right, bottom or float it anywhere in the app (remembered per page or globally), plus pop it out into its own window outside the app (shell change: needs the next full installer).
+- **Now Playing as a desktop widget and its own window:** shell change, ships with the next full installer (the in-app parts are being built now).
+- **Song files look like discs:** in the drawers, a song's tile is a disc with art on it: the album's own CD disc art if it has one, otherwise the cover.
+
+## After the Content Drawer work: public queues and boundaries (owner, 2026-11-29)
+- **Public (social) queue:** while you play, friends can recommend songs or add them straight to your queue, as long as you're on Wi-Fi. Anything not already downloaded streams. You can drop your own WIP mixdowns into someone's queue too.
+- Your queue setting: **Off**, **Recommend only** (suggestions wait for you to accept) or **Allow adds**. Boundaries per friend override it.
+- **Boundaries (a new system, separate from blocks and privacy):** set generally or per person, for: who can send you push notifications, call you, add to your queue, recommend to your queue, mention you in Social, and more as features arrive. People can't see the boundaries you set unless you choose to show them. Admin panel controls as for every online feature. On every client: desktop, web and phone.
