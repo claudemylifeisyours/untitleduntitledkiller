@@ -147,3 +147,13 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
     - dropping one onto a folder asks **Move here / Copy here**;
     - right-click: Show in folder (where it's used), Duplicate, Rename, Delete, Reveal on disk;
     - a "used by" view showing which projects use an asset.
+
+## Ideas for later (owner, 2026-11-29)
+- **Spotify in the music player:** people listen to their Spotify music through Compass Music Player and see the albums
+  as CDs in the CD Player. Notes for when we start: Spotify's Web Playback SDK needs the listener to have Spotify
+  Premium, audio can't be downloaded or cached, and their developer terms limit how their content is shown alongside
+  other services. A first version could be playback control (Spotify Connect) plus our CD visuals, with the terms read
+  carefully before building.
+- **Full CDs for albums from artists and the community:** artists upload the official CD (case, booklet, disc, tray)
+  for their albums, and the community can make and share CDs for any album. Shown in the CD Player and the Music
+  Store; official ones marked with the artist's verified badge; community ones credited and reportable (admin panel).
