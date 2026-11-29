@@ -32,9 +32,9 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const cover = await ev(id => 'art:' + col(id).covers[0].id, cid);
 
     console.log('Opening and closing');
-    ok(await ev(() => !$('#psdrawerp').classList.contains('open') && !!$('#psdrawerp .cdr-launch').offsetWidth), 'an undocked drawer starts closed, with the launcher showing');
+    ok(await ev(() => !$('#psdrawerp').classList.contains('open') && !!$('#psstatus .pss-cdr').offsetWidth && !$('#psdrawerp .cdr-launch')), 'an undocked drawer starts closed; its button is in the status bar, not over the canvas');
     await shot('drawer-closed');
-    await w.locator('#psdrawerp .cdr-launch').click(); await sleep(400);
+    await w.locator('#psstatus .pss-cdr').click(); await sleep(400);
     ok(await ev(() => $('#psdrawerp').classList.contains('open') && $('#psdrawer').offsetHeight > 150), 'the launcher opens the drawer');
     const types = await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.kind + ':' + t.dataset.k).join());
     ok(types === 't:T:projects,t:T:albums,t:T:acov,t:T:cds,t:T:vinyls', 'it opens on the Creator’s folder types, in order: Projects, Albums, Album Covers, CDs, Vinyls (bh-cover-stickers)', types);

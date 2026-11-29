@@ -1598,8 +1598,21 @@ body.cdr-dragging, body.cdr-dragging * { cursor: grabbing !important; }
 .cdr-tip { position: fixed; z-index: 310; max-width: 300px; display: grid; gap: 2px; padding: 8px 10px; border-radius: 9px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 14px 34px -12px rgba(0,0,0,.6); font: 12.5px/1.4 var(--f); pointer-events: none; }
 .cdr-tip span { color: var(--ink2); } .cdr-tip em { margin-right: 4px; font-style: normal; font-weight: 700; color: var(--ink); }
 .ps-canvas.cdr-on > .ps-faces { bottom: calc(var(--cdr-h) + 20px); }
-/* owner: the Content Drawer button sat on top of the view tabs; the tabs now keep clear of it (button left, tabs centred in the space beside it) */
-.ps-canvas:has(> .ps-drawer:not(.open)) > .ps-faces { left: 250px; right: 12px; transform: none; width: fit-content; margin-inline: auto; max-width: calc(100% - 262px); }
+/* owner: the Content Drawer's button sat on top of the view tabs, then cut them off: it is in the status bar now, and the tabs have the whole
+   canvas width. When they don't fit in one row even with tighter buttons, they wrap to a second row (psfFit), centred. */
+.ps-faces.psf-wrap { flex-wrap: wrap; justify-content: center; row-gap: 2px; overflow: visible; left: 12px; right: 12px; transform: none; width: fit-content; margin-inline: auto; } /* the whole width to wrap in, still centred */
+.ps-faces.psf-wrap .psf-g { display: contents; }
+/* things that float over the artwork are solid in every style: Crystal's panels are see-through glass (the view tabs and the font list
+   were unreadable over a red cover), so the panel colour sits on the Creator's solid ground (--sxsolid) */
+.ps-faces, .ps-drawer.open .cdr-box, .cdr-pop, .ps-xl .psxl:not(.on) { background: linear-gradient(var(--p2, var(--panel)), var(--p2, var(--panel))), var(--sxsolid); }
+.ps-faces.psf-wrap .psf-div { height: 30px; }
+.pss-b.pss-cdr { display: inline-flex; align-items: center; gap: 7px; flex: none; } .pss-cdr .ic { flex: none; }
+.ps-status { container: pss / inline-size; }
+@container pss (max-width: 1000px) { .pss-cdr kbd { display: none; } } /* a narrower bar: the button keeps its name; Ctrl+Space is in its tooltip */
+.pss-cdr kbd { font: 600 11px/1 var(--f); padding: 3px 5px; border-radius: 5px; background: var(--p3); color: var(--pt2); border: 1px solid var(--p0); }
+.pss-cdr.on { color: var(--pt); background: var(--p3); }
+.ps-status .pss-info { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body:has(#psdrawerp.psu-hosted) .pss-cdr, body:has(#psdrawerp.psu-hosted) .pss-cdr + .pso-sep { display: none; } /* the drawer is a panel in the dock: no button */
 .ps-canvas.cdr-docked > .ps-scroll { bottom: calc(var(--cdr-h) + 16px); }
 .ps-canvas.cdr-docked:has(> .ps-scroll) > .ps-faces { bottom: calc(var(--cdr-h) + 28px + var(--ps-sb)); }
 /* the drawer fits its own width (the canvas narrows with the window and the side panels) */
@@ -1680,7 +1693,7 @@ body.cd-panning, body.cd-panning .ps-canvas, body.cd-panning .ps-canvas canvas {
 .ps-pf { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-top: 1px solid var(--p0); }
 .ps-pf button { width: 28px; height: 24px; display: grid; place-items: center; border-radius: 3px; color: var(--pt2); }
 .ps-pf button:hover:not(:disabled) { background: var(--p3); color: var(--ink); } .ps-pf button:disabled { opacity: .42; cursor: default; }
-.ps-fontdrop { position: absolute; z-index: 30; width: 308px; max-height: min(460px, 70%); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--p2, var(--panel)); background-color: color-mix(in srgb, var(--p2, var(--panel)) 100%, var(--bg)); isolation: isolate; border: 1px solid var(--p0); border-radius: 4px; box-shadow: 0 24px 60px -20px var(--shadow); animation: rise .25s var(--ease2) both; }
+.ps-fontdrop { position: absolute; z-index: 30; width: 308px; max-height: min(460px, 70%); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: linear-gradient(var(--p2, var(--panel)), var(--p2, var(--panel))), var(--sxsolid); /* solid: the panel colour on a solid ground (Crystal's panel colour is see-through) */ isolation: isolate; border: 1px solid var(--p0); border-radius: 4px; box-shadow: 0 24px 60px -20px var(--shadow); animation: rise .25s var(--ease2) both; }
 .pso-search { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: var(--p1); border: 1px solid var(--p0); border-radius: 3px; color: var(--pt2); }
 .pso-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--pt); font: inherit; }
 .pso-cats { display: flex; gap: 2px; flex-wrap: wrap; }
@@ -3586,6 +3599,7 @@ body.psu-sizing-y, body.psu-sizing-y * { cursor: row-resize !important; user-sel
 .psu-chips { position: relative; width: 46px; height: 42px; flex: none; }
 .psu-chips button { position: absolute; width: 28px; height: 28px; border-radius: 5px; border: 1px solid var(--pt3); padding: 0; }
 .psu-chips .fg { left: 0; top: 0; z-index: 2; } .psu-chips .bg { right: 0; bottom: 0; }
+.psu-chips .bg, .psu-fgbg .bg { display: block; left: auto; top: auto; z-index: 1; overflow: visible; } /* the background colour chip was hidden: the app's own .bg layer rule (display none, inset 0) caught it */
 .psu-chips button.cur { box-shadow: 0 0 0 2px var(--acc, #78bcff); }
 .psu-cpick { display: flex; gap: 8px; height: 112px; }
 .psu-sb { position: relative; flex: 1; min-width: 0; border-radius: 4px; touch-action: none; cursor: crosshair; background: linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, hsl(var(--hue, 0) 100% 50%)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
@@ -3700,6 +3714,7 @@ body:has(#ps.psui) :is(#ctx, #ctxsub) .ctx-i.has-sub.open { box-shadow: inset 3p
 .ps.psui .pso-ib { width: 32px; height: 30px; }
 .ps.psui .pso-ib .ic { width: 16px; height: 16px; }
 .ps.psui .pso-btn, .ps.psui .psu-btn { height: 30px; padding: 0 12px; font-size: var(--rd-b); }
+.ps.psui .psp-sec > .pso-btn { height: auto; min-height: 30px; padding-block: 5px; line-height: 1.25; text-align: center; } /* a full-width button with a long label ("New cover art for The Dark Knight") grows a line instead of spilling out */
 .ps.psui .pso-btn:disabled, .ps.psui .psu-btn:disabled, .ps.psui .ps-pf button:disabled, .ps.psui .pso-ib:disabled, .ps.psui .psu-ib:disabled { opacity: .5; }
 /* inputs: 30px tall, 14px text */
 .ps.psui :is(input[type=number], input[type=text], input[type=search], select, .ps-in, .sel select, .field) { height: 30px; font-size: var(--rd-b); }
@@ -3742,12 +3757,13 @@ body:has(#ps.psui) :is(#ctx, #ctxsub) .ctx-i.has-sub.open { box-shadow: inset 3p
 .ps.psui .ps-docs .psd-view { flex: none; }
 /* a crowded tab strip: other tabs drop their (CD)/(Vinyl) tag (it stays in the tooltip and on the open tab) and show their close
    button on hover, over the end of the tab, so each keeps room for its name */
-@container psdocs (max-width: 900px) {
+@container psdocs (max-width: 1200px) { /* was 900px: at 1500 wide, six tabs were cut to "M…" */
   .ps.psui .ps-docs.many .psd:not(.on) .cd-tabk { display: none; }
   .ps.psui .ps-docs.many .psd:not(.on) { position: relative; padding-right: 10px; }
   .ps.psui .ps-docs.many .psd:not(.on) .psd-close { position: absolute; right: 4px; top: 50%; margin: -12px 0 0; background: var(--p3); visibility: hidden; }
   .ps.psui .ps-docs.many .psd:not(.on):is(:hover, :focus-within) .psd-close { visibility: visible; }
 }
+@container psdocs (max-width: 760px) { .ps.psui .ps-docs.many .psd:not(.on) { display: none; } } /* three or more tabs on a narrow strip: only the open one (the others were cut to one letter) */
 @container psdocs (max-width: 620px) { .ps.psui .ps-docs .psd span { min-width: 0; } .ps.psui .ps-docs .psd:not(.on) { padding: 0 6px; } .ps.psui .ps-docs .psd.on { flex-shrink: 1; min-width: 8ch; } }
 .ps .psd-view .lsh { display: none; }
 #cdview.psf-up > #psfaces { bottom: 64px !important; left: 12px !important; right: auto !important; transform: none !important; }
@@ -3769,8 +3785,8 @@ body:has(#ps.psui) :is(#ctx, #ctxsub) .ctx-i.has-sub.open { box-shadow: inset 3p
 .ps.psui .psu-cbar { height: 24px; }
 .ps.psui .psu-cbar button { width: 34px; height: 24px; color: var(--pt2); } .ps.psui .psu-cbar .ic { width: 14px; height: 14px; }
 .ps.psui .psu-col > .psu-grp { min-height: 72px; }
-.ps.psui .psu-tabs { height: 36px; padding: 0 4px 0 6px; gap: 2px; }
-.ps.psui .psu-tab { height: 32px; padding: 0 12px; font-size: var(--rd-b); font-weight: 700; color: var(--pt2); }
+.ps.psui .psu-tabs { height: auto; min-height: 36px; padding: 0 4px 0 6px; gap: 2px; flex-wrap: wrap; align-content: flex-end; } /* four tabs in a narrow column wrap to a second row instead of "Pr… Adju… Co… St…" */
+.ps.psui .psu-tab { flex: none; max-width: 100%; height: 32px; padding: 0 12px; font-size: var(--rd-b); font-weight: 700; color: var(--pt2); }
 .ps.psui .psu-tab.on { color: var(--pt); background: var(--p2); box-shadow: inset 0 3px 0 var(--rd-acc), inset 1px 0 0 var(--p0), inset -1px 0 0 var(--p0); }
 .ps.psui .psu-gm { width: 30px; height: 28px; color: var(--pt2); }
 .ps.psui .psu-icb { height: 34px; color: var(--pt2); } .ps.psui .psu-icb.on { box-shadow: inset 3px 0 0 var(--rd-acc); color: var(--pt); }
@@ -4016,7 +4032,7 @@ body.sx-on .toast.show { transform: translate(-50%, 0); }
 .ps.psui.kb-on > .ps-tools, .ps.psui.kb-on > .psu-col { grid-row-end: 7; }
 .sx-z output { min-width: 50px; text-align: center; font-size: 14.5px; font-weight: 700; }
 .sx-lyr { position: absolute; right: 12px; top: 12px; }
-.sx-lyr .btn { background: var(--sxpb); }
+.sx-lyr .btn, html[data-flatbtn] .sx-lyr .btn { background: var(--sxpb); } /* flat buttons (Crystal) made it see-through over the art */
 .sx-3dc { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 6px; padding: 4px; border-radius: var(--r2); background: var(--sxpb); border: 1px solid var(--line); }
 .sx-intro { margin: 10px 16px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 14px; border-radius: var(--r3); background: var(--sxpb); border: 1px solid var(--sx-acc); font-size: 15px; }
 .sx-intro p { margin: 0; flex: 1 1 280px; }
@@ -4133,6 +4149,7 @@ body.sx-on .toast.show { transform: translate(-50%, 0); }
 .sx-eo:disabled { opacity: .5; }
 .sx-chk { border-radius: var(--r2); padding: 10px 12px; border: 1px solid #e0a030; background: var(--sxp2); display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 .sx-chk > div { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.sx-chk > .sx-row { justify-content: flex-start; gap: 8px; } /* a row of fix-it buttons packs to the left (they were spread across the box) */
 .sx-chk .btn { min-height: 38px; }
 .sx-blank { margin: 8px 8px 0; } /* bh-blank-panels: Simple's Leave blank switch and the blank part's tile */
 .sx-tog { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--sxp2); color: var(--ink); text-align: left; font: 15px/1.25 var(--f); }
@@ -4167,6 +4184,10 @@ body.cdwin .main > .ps.psui:not(.full) { padding-bottom: 0; }
 .sx.dk-bl .sx-note { left: 384px; max-width: calc(100% - 624px); } .sx.dk-br .sx-note { max-width: calc(100% - 624px); } .sx.dk-bl .sx-note, .sx.dk-br .sx-note { min-width: 0; } .sx.dk-float .sx-note:empty { display: none; }
 /* small windows: the top bar's buttons drop their words (their tips still say them), and it wraps rather than overlap */
 .sx-top { flex-wrap: wrap; row-gap: 6px; }
+.sx:not(.sx-wrap) .sx-top { flex-wrap: nowrap; } .sx:not(.narrow) .sx-name b { flex: 0 1 auto; min-width: 3ch; } /* one row; a long name ends in … (full name in its tooltip) */
+.sx.sx-icons .sx-top .sx-b:not(.primary) > span, .sx.sx-icons .sx-top .sx-exit > span { display: none; }
+.sx.sx-icons.narrow .sx-top .sx-seg[aria-label="View"] button { font-size: 0; gap: 0; } /* Flat and 3D keep their icons */
+.sx.narrow .sx-top .sx-name { flex: none; } .sx.sx-icons .sx-top .sx-partbtn { min-width: 0; } .sx-top .sx-partbtn .sx-pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx.narrow .sx-top .sx-b:not(.primary) > span, .sx.narrow .sx-top .sx-exit > span { display: none; }
 .sx.narrow .sx-name b, .sx.narrow .sx-pl { display: none; } .sx.narrow .sx-top .sx-b.primary > span { display: none; } .sx.narrow .sx-seg button { padding: 0 9px; } .sx.narrow .sx-top .btn { padding: 0 10px; } .sx.narrow .sx-top { gap: 5px; padding: 8px; }
 .sx-slot.dragging { position: absolute; margin: 0; z-index: 30; justify-self: auto; align-self: auto; box-shadow: 0 24px 60px -10px rgba(0,0,0,.7); opacity: .96; }
@@ -4186,6 +4207,10 @@ body.cdwin .main > .ps.psui:not(.full) { padding-bottom: 0; }
 .sx-slot .sx-tool { width: auto; min-height: 58px; font-size: 14px; gap: 4px; }
 .sx-slot .sx-sheet { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px 10px; gap: 8px; }
 .sx-slot .sx-sh { gap: 6px; } .sx-slot .sx-sh h2 { font-size: 16px; } .sx-slot .sx-sh .sub { font-size: 14px; flex-basis: 100%; }
+/* the title and Done share the top row in every panel; a line of help, tabs or actions goes under them (Done used to drop below them) */
+.sx-slot .sx-sh h2 { flex: 1 1 0; min-width: 0; } .sx-slot .sx-sh > .grow { display: none; } .sx-slot .sx-sh > .btn { order: 1; }
+.sx-slot .sx-sh > :is(.sub, .sx-pills, .sx-row) { order: 2; flex-basis: 100%; }
+.sx-slot .sx-row > .sx-lab:first-child { min-width: 42px; } /* Case and Tray: their switches line up */
 .sx-slot .sx-sh .btn { min-height: 34px; font-size: 14px; padding: 0 10px; }
 .sx-slot .sx-pill { min-height: 32px; padding: 0 11px; font-size: 14px; }
 .sx-slot .sx-body { flex: 1 1 auto; gap: 8px; }
@@ -8410,8 +8435,7 @@ const drwOpenNow = () => DRW.open == null ? !!S.cd.drawerDock && S.cd.drawer !==
 const drwThumb = a => (a.type === 'cover' && srcs['thumb:' + a.src.slice(4)]) || srcs[a.src];
 const drwPartsTxt = a => (a.it.parts || []).map(p => DRW_PART[p][2]).join(', ');
 function drwShell() {
-  return `<button class="cdr-launch" data-act="cdr-toggle" aria-expanded="false" aria-controls="psdrawer" title="Open the Content Drawer (Ctrl+Space)">${ico('folder', 14)}<b>Content Drawer</b><kbd>Ctrl+Space</kbd></button>
-  <div class="cdr-box" id="psdrawer" role="region" aria-label="Content Drawer" tabindex="-1">
+  return `<div class="cdr-box" id="psdrawer" role="region" aria-label="Content Drawer" tabindex="-1">
     <div class="cdr-grip" title="Drag to resize the Content Drawer"></div>
     <header class="cdr-head"><b class="cdr-title">${ico('folder', 14)}Content Drawer</b>
       <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button>
@@ -8435,7 +8459,7 @@ function drwState() {
   root.classList.toggle('open', open); root.classList.toggle('dock', dock);
   if (cv) { cv.classList.toggle('cdr-on', open); cv.classList.toggle('cdr-docked', open && dock); cv.style.setProperty('--cdr-h', H + 'px'); }
   root.style.setProperty('--cdr-tile', (S.cd.drawerTile || 84) + 'px');
-  const l = root.querySelector('.cdr-launch'); if (l) l.setAttribute('aria-expanded', String(open));
+  const l = $('#psstatus .pss-cdr'); if (l) { l.setAttribute('aria-expanded', String(open)); l.classList.toggle('on', open); l.title = (open ? 'Close' : 'Open') + ' the Content Drawer (Ctrl+Space)'; }
   const d = $('#cdrdock'); if (d && d.dataset.dock !== String(dock)) { d.dataset.dock = String(dock); d.innerHTML = ico('dock', 13) + (dock ? 'Undock' : 'Dock in Layout'); d.classList.toggle('on', dock); d.setAttribute('aria-pressed', String(dock)); d.title = dock ? 'Undock: the drawer closes when you click elsewhere' : 'Dock in Layout: keep the drawer open'; }
 }
 function renderPsDrawer() {
@@ -8537,7 +8561,7 @@ function drwSelect(T) {
 function drwSetOpen(on, anim) {
   DRW.open = on; if (S.cd.drawerDock) { S.cd.drawer = on; save(); } drwTipHide(); renderPsDrawer(); const box = $('#psdrawer');
   if (on && box) { if (anim && !motionOff()) box.animate([{ transform: 'translateY(28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }); if (!box.contains(document.activeElement)) box.focus({ preventScroll: true }); }
-  if (!on) { const l = $('#psdrawerp .cdr-launch'); if (l && $('#psdrawerp').contains(document.activeElement)) l.focus({ preventScroll: true }); }
+  if (!on) { const l = $('#psstatus .pss-cdr'); if (l && $('#psdrawerp').contains(document.activeElement)) l.focus({ preventScroll: true }); }
 }
 const drwToggle = () => { if (S.cd.lock) return; drwSetOpen(!drwOpenNow(), true); };
 function drwGo(loc, hist = true) {
@@ -8689,7 +8713,7 @@ document.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey) || !(e.t
 addEventListener('pointerdown', e => {
   const t = e.target; if (!(t instanceof Element)) return; const root = $('#psdrawerp'); if (!root) return;
   if (DRW.tagT && !t.closest('#cdrpop, [data-act="cdr-tags"], #ctx, #ctxsub')) { DRW.tagT = null; drwPaintPop(); }
-  if (drwOpenNow() && !S.cd.drawerDock && !root.contains(t) && !t.closest('#ctx, #ctxsub, #modal, #scrim, .toast, #psfaces')) drwSetOpen(false); /* the parts bar sits above the drawer and works with it */
+  if (drwOpenNow() && !S.cd.drawerDock && !root.contains(t) && !t.closest('#ctx, #ctxsub, #modal, #scrim, .toast, #psfaces, .pss-cdr')) drwSetOpen(false); /* the parts bar sits above the drawer and works with it */
 }, true);
 /* drag assets and folders: onto a folder (tree, tile or path) to move them; an asset onto the canvas or a part button to place it */
 function drwDropAt(x, y, kind) {
@@ -8859,14 +8883,19 @@ function renderPsFaces() { const el = $('#psfaces'); if (!el) return; if (artOn(
   const cur = fs.find(([k]) => three ? iso === k : !all && S.cd.sheet === k), more = `<button class="psf-more ${cur ? 'on' : ''}" data-act="cd-facemenu" aria-haspopup="menu" title="Choose a part">${cur ? cur[1] : 'Parts'}${ico('down', 12)}</button>`; /* a narrow canvas: the parts in a menu */
   const html = `<div class="psf-g" role="group" aria-label="Views">${views}</div><span class="psf-div" aria-hidden="true"></span><div class="psf-g psf-p" role="group" aria-label="Parts">${parts}${more}</div>`;
   if (el.innerHTML !== html) { el.innerHTML = html; psfFit(); } clearTimeout(psfFit.t2); psfFit.t2 = setTimeout(psfFit, 300); /* again once panels and fonts have settled */ if (C3 && C3.xA) c3XLabels(); }
-/* the parts bar fits the canvas: centred when there is room, else at the right, clear of the Content Drawer's launcher (and of anchored windows at the bottom left);
-   tighter buttons on a narrow canvas, and past that it scrolls sideways (the wheel scrolls it too) */
+/* the parts bar fits the canvas, centred across its whole width (the Content Drawer's button is in the status bar): full buttons, then tighter ones,
+   then two rows, and only past that the parts fold into a menu, so every part stays in reach (owner: Side A and Side B were cut off). An anchored
+   window at the bottom left: the bar sits at the right beside it, or above it when there is no room there. Every step starts from scratch, so
+   running it again gives the same answer (it used to flip between the menu and the full bar on each call). */
 function psfFit() { const f = $('#psfaces'), cv = $('#cdview'); if (!f || !cv || !cv.clientWidth) return; const cw = cv.clientWidth, cr = cv.getBoundingClientRect();
-  f.style.maxWidth = ''; f.classList.remove('psf-tight'); let nat = f.scrollWidth;
-  const obs = [cv.querySelector(':scope > #psdrawerp:not(.open) .cdr-launch'), ...$$('#ps > .psu-float.anch:not(.ic)')].filter(o => o && o.offsetWidth).reduce((m, o) => Math.max(m, o.getBoundingClientRect().right - cr.left), 0);
-  f.classList.remove('psf-menu'); if (nat > cw - 24 - obs) { f.classList.add('psf-tight'); nat = f.scrollWidth; } if (nat > cw - 24 - obs) { f.classList.add('psf-menu'); nat = f.scrollWidth; }
-  const shift = cv.classList.contains('psu-bl') ? 113 : 0, l0 = (cw - nat) / 2 + shift, fr = !!obs && (l0 < obs + 12 || l0 + nat > cw - 12);
-  const up = !!obs && (fr || nat > cw - 24 - obs) && nat > cw - obs - 24; /* not enough room beside the launcher for the bar: put it above */ if (up) { f.classList.remove('psf-tight', 'psf-menu'); nat = f.scrollWidth; if (nat > cw - 24) { f.classList.add('psf-tight'); nat = f.scrollWidth; } if (nat > cw - 24) { f.classList.add('psf-menu'); nat = f.scrollWidth; } } /* above it, the whole canvas width is free */ cv.classList.toggle('psu-fr', fr && !up); cv.classList.toggle('psf-up', up); f.style.maxWidth = (up ? cw - 24 : Math.max(160, fr ? cw - obs - 24 : cw - 24)) + 'px'; /* no room beside the Content Drawer launcher: the bar sits above it (owner: they overlapped) */
+  const obs = $$('#ps > .psu-float.anch:not(.ic)').filter(o => o && o.offsetWidth).reduce((m, o) => Math.max(m, o.getBoundingClientRect().right - cr.left), 0);
+  const fit = room => { room = Math.max(160, room); f.classList.remove('psf-tight', 'psf-menu', 'psf-wrap'); f.style.maxWidth = room + 'px'; const h1 = f.offsetHeight;
+    if (f.scrollWidth <= room) return; f.classList.add('psf-tight'); if (f.scrollWidth <= room) return;
+    f.classList.add('psf-wrap'); if (f.scrollWidth <= room && f.offsetHeight <= h1 * 2 + 4) return; f.classList.remove('psf-wrap'); f.classList.add('psf-menu'); };
+  fit(cw - 24); let nat = f.offsetWidth;
+  const shift = cv.classList.contains('psu-bl') ? 113 : 0, l0 = (cw - nat) / 2 + shift; let fr = !!obs && (l0 < obs + 12 || l0 + nat > cw - 12), up = false;
+  if (fr) { fit(cw - 24 - obs); if (f.classList.contains('psf-wrap') || f.classList.contains('psf-menu')) { fr = false; up = true; fit(cw - 24); } }
+  cv.classList.toggle('psu-fr', fr); cv.classList.toggle('psf-up', up);
   const over = f.scrollWidth > f.clientWidth + 1; f.classList.toggle('psf-over', over);
   if (over) { const a = f.querySelector('button.on:not(.psf-v):not(.psf-more)'); if (a && a.offsetWidth) { const x = a.offsetLeft, w = a.offsetWidth; if (x < f.scrollLeft + 8) f.scrollLeft = x - 8; else if (x + w > f.scrollLeft + f.clientWidth - 8) f.scrollLeft = x + w - f.clientWidth + 8; } } else f.scrollLeft = 0; }
 document.addEventListener('wheel', e => { const f = e.target instanceof Element && e.target.closest('#psfaces'); if (!f || f.scrollWidth <= f.clientWidth + 1) return; e.preventDefault(); f.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; }, { passive: false });
@@ -8895,8 +8924,9 @@ function renderPsStatus() { renderPsFaces();
   const el = $('#psstatus'), c = cdCol(); if (!el || !c) return;
   const three = S.cd.view === '3d', sh = SHEETS[S.cd.sheet], ts = colTracks(c), sec = totalSec(ts) + Math.max(0, ts.length - 1) * 2;
   const z = three ? Math.round(44 / ((C3 && C3.tz) || 44) * 100) : Math.round((S.cd.zoom || 1) * 100);
-  el.innerHTML = `${three ? '' : `<button class="pss-b txt ${S.cd.grid ? 'on' : ''}" data-act="cd-grid" title="Grid (${MOD}')">Grid</button><button class="pss-b txt ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap (${MOD};). Hold Alt while dragging to flip it.">Snap</button><button class="pss-b txt ${sgOn() ? 'on' : ''}" data-act="cd-sguides" title="Smart guides: pink lines when a layer lines up with another layer or the panel, and equal gaps">Smart guides</button><span class="pso-sep"></span>`}<button class="pss-b" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${MOD}-)">${ico('minus', 12)}</button><span class="pss-z">${z}%</span><button class="pss-b" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${MOD}+)">${ico('plus', 12)}</button>${three ? '' : '<button class="pss-b txt" data-act="cd-zoom" data-k="fit" title="Fit on Screen (' + MOD + '0)">Fit</button>'}
-    <span class="pso-sep"></span><span>${three ? (vinOn(c) ? '12 in LP jacket, inner sleeve and record' : `${S.cd.caseType === 'slim' ? 'Slim jewel case' : 'Jewel case'}, ${S.cd.tray} tray`) : `${isArtD(design(c)) ? sh.size + ', no bleed' : `${sh.size} trim + ${bleedTxt(design(c))} bleed`} · 300 dpi`}</span><span class="grow"></span>`;
+  const dOpen = !!$('#psdrawerp') && drwOpenNow(); /* owner: the Content Drawer's button lives here, at the left of the status bar, not over the view tabs */
+  el.innerHTML = `${$('#psdrawerp') ? `<button class="pss-b txt pss-cdr ${dOpen ? 'on' : ''}" data-act="cdr-toggle" aria-expanded="${dOpen}" aria-controls="psdrawer" title="${dOpen ? 'Close' : 'Open'} the Content Drawer (Ctrl+Space)">${ico('folder', 14)}<span>Content Drawer</span><kbd>Ctrl+Space</kbd></button><span class="pso-sep"></span>` : ''}${three ? '' : `<button class="pss-b txt ${S.cd.grid ? 'on' : ''}" data-act="cd-grid" title="Grid (${MOD}')">Grid</button><button class="pss-b txt ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap (${MOD};). Hold Alt while dragging to flip it.">Snap</button><button class="pss-b txt ${sgOn() ? 'on' : ''}" data-act="cd-sguides" title="Smart guides: pink lines when a layer lines up with another layer or the panel, and equal gaps">Smart guides</button><span class="pso-sep"></span>`}<button class="pss-b" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${MOD}-)">${ico('minus', 12)}</button><span class="pss-z">${z}%</span><button class="pss-b" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${MOD}+)">${ico('plus', 12)}</button>${three ? '' : '<button class="pss-b txt" data-act="cd-zoom" data-k="fit" title="Fit on Screen (' + MOD + '0)">Fit</button>'}
+    <span class="pso-sep"></span><span class="pss-info" title="${three ? (vinOn(c) ? '12 in LP jacket, inner sleeve and record' : `${S.cd.caseType === 'slim' ? 'Slim jewel case' : 'Jewel case'}, ${S.cd.tray} tray`) : `${isArtD(design(c)) ? sh.size + ', no bleed' : `${sh.size} trim + ${bleedTxt(design(c))} bleed`} · 300 dpi`}">${three ? (vinOn(c) ? '12 in LP jacket, inner sleeve and record' : `${S.cd.caseType === 'slim' ? 'Slim jewel case' : 'Jewel case'}, ${S.cd.tray} tray`) : `${isArtD(design(c)) ? sh.size + ', no bleed' : `${sh.size} trim + ${bleedTxt(design(c))} bleed`} · 300 dpi`}</span><span class="grow"></span>`;
 }
 function renderFontDrop() {
   let box = $('#psfontdrop'); const ps = $('#ps');
@@ -8907,7 +8937,10 @@ function renderFontDrop() {
     <div class="fontlist" id="fontlist">${fontListHTML()}</div>
     <button class="pso-btn" data-act="cd-fontup">${ico('upload', 13)} Upload font</button>`;
   const a = $(`[data-act="cd-fontpick"][data-from="${UI.fontFrom || 'opts'}"]`) || $('[data-act="cd-fontpick"]');
-  if (a) { const pr = ps.getBoundingClientRect(), ar = a.getBoundingClientRect(); box.style.top = (ar.bottom - pr.top + 4) + 'px'; box.style.left = Math.max(8, Math.min(pr.width - 316, ar.left - pr.left)) + 'px'; }
+  if (a) { const pr = ps.getBoundingClientRect(), ar = a.getBoundingClientRect(); box.style.top = (ar.bottom - pr.top + 4) + 'px'; box.style.left = Math.max(8, Math.min(pr.width - 316, ar.left - pr.left)) + 'px';
+    /* it never runs off the bottom of the editor (the font box low in Properties): it opens above the box instead, or as low as fits */
+    const h = box.offsetHeight, end = pr.height - (parseFloat(getComputedStyle(ps).paddingBottom) || 0) - 8; /* above the player bar */
+    if (ar.bottom - pr.top + 4 + h > end) box.style.top = Math.max(8, Math.min(ar.top - pr.top - 4 - h, end - h)) + 'px'; }
 }
 function syncProps() {
   const L = selLayer(), root = $('#ps'); if (!L || !root) return;
@@ -9595,7 +9628,7 @@ Object.assign(PSU_P.history, { build(b) { b.innerHTML = '<div class="psu-hist" r
     const L = b.firstChild; L.innerHTML = `<div class="psu-hi" style="height:38px;font-weight:700">${c ? `<span class="snap" style="${pcovSm(c)}"></span>${esc(c.name)}` : ''}</div>` + rows.map(([k, l, redo]) => `<button class="psu-hi ${k === n ? 'on' : ''} ${redo ? 'redo' : ''}" role="listitem" data-act="cd-ps-hist" data-k="${k}" title="${k === n ? 'The current state' : redo ? 'Redo to here' : 'Step back to here'}">${ico(k === 0 ? 'sheet' : 'edit', 13)}<span>${esc(l)}</span></button>`).join('');
     const on = L.querySelector('.psu-hi.on'); if (on) on.scrollIntoView({ block: 'nearest' }); } });
 Object.assign(PSU_P.color, { build(b) { b.innerHTML = `<div class="psu-sc"><div class="psu-row" style="align-items:flex-start;flex-wrap:nowrap;gap:12px"><div class="psu-chips"><button class="fg" data-act="cd-ps-ct" data-k="fg" title="Foreground color" aria-label="Edit the foreground color"></button><button class="bg" data-act="cd-ps-ct" data-k="bg" title="Background color" aria-label="Edit the background color"></button></div>
-    <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><button class="psu-btn" data-act="cd-ps-cswap" title="Switch colors (X)">${ico('psSwap', 13)} Switch</button><button class="psu-btn" data-act="cd-ps-cdef" title="Default colors (D)">Default</button></div></div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;min-height:42px"><button class="psu-btn" data-act="cd-ps-cswap" title="Switch colors (X)">${ico('psSwap', 13)} Switch</button><button class="psu-btn" data-act="cd-ps-cdef" title="Default colors (D)">Default</button></div></div>
     <div class="psu-cpick"><div class="psu-sb" role="slider" aria-label="Saturation and brightness" tabindex="0"><i></i></div><div class="psu-hue" role="slider" aria-label="Hue" tabindex="0"><i></i></div></div>
     <div class="psu-cf">${[['h', 'H', '°', 359], ['s', 'S', '%', 100], ['v', 'B', '%', 100], ['r', 'R', '', 255], ['g', 'G', '', 255], ['b', 'B', '', 255]].map(([k, l, u, m]) => `<label title="${{ h: 'Hue', s: 'Saturation', v: 'Brightness', r: 'Red', g: 'Green', b: 'Blue' }[k]}">${l}<input type="number" min="0" max="${m}" step="1" data-psc="${k}" aria-label="${{ h: 'Hue', s: 'Saturation', v: 'Brightness', r: 'Red', g: 'Green', b: 'Blue' }[k]}">${u}</label>`).join('')}</div>
     <label class="psu-hex">#<input type="text" maxlength="7" spellcheck="false" data-psc="hex" aria-label="Hex color"></label></div>`; },
@@ -19573,7 +19606,7 @@ function sxHTML(c) {
       <button class="btn sx-b" data-act="cd-sx-undo" ${undoN[0] ? '' : 'disabled'} title="Undo (${MOD}Z)">${ico('undo', 18)}<span>Undo</span></button>
       <button class="btn sx-b" data-act="cd-sx-redo" ${undoN[1] ? '' : 'disabled'} title="Redo (${MOD}Shift+Z)">${ico('redo', 18)}<span>Redo</span></button>
       <div class="sx-name"><b title="${esc(c.name)}">${esc(c.name)}</b>${cdList().length > 1 ? `<button class="btn sx-swi" data-act="cd-sx-switch" aria-haspopup="menu" title="Open another project's CD">Switch ${ico('down', 14)}</button>` : ''}<div class="sx-seg" role="group" aria-label="Template">${[['cd', 'CD'], ['vinyl', 'Vinyl']].map(([k, l]) => `<button class="${k === fmt ? 'on' : ''}" data-act="cd-sx-fmt" data-k="${k}" aria-pressed="${k === fmt}">${l}</button>`).join('')}</div>${fmt === 'art' ? `<span class="sx-doc">${ico('smCover', 16)} Cover art</span>` : ''}</div>
-      ${art ? '' : `<button class="btn sx-partbtn" data-act="cd-sx-partmenu" aria-haspopup="menu"><span class="sx-pl">Part: </span>${esc(sxPartName(S.cd.sheet))} ${ico('down', 14)}</button>`}
+      ${art ? '' : `<button class="btn sx-partbtn" data-act="cd-sx-partmenu" aria-haspopup="menu"><span class="sx-pl">Part: </span><span class="sx-pn">${esc(sxPartName(S.cd.sheet))}</span> ${ico('down', 14)}</button>`}
       <span class="grow"></span>
       ${c3Off() || art ? '' : `<div class="sx-seg" role="group" aria-label="View">${[['2d', 'Flat', 'smFlat'], ['3d', '3D', 'cube']].map(([k, l, i]) => `<button class="${(k === '3d') === three ? 'on' : ''}" data-act="cd-sx-view" data-k="${k}" aria-pressed="${(k === '3d') === three}">${ico(i, 18)}${l}</button>`).join('')}</div>`}
       <button class="btn sx-b sx-pnl ${sxDock().off ? '' : 'on'}" data-act="cd-sx-panel" aria-pressed="${!sxDock().off}" title="Show or hide the panel (P)">${ico('sxPanelR', 18)}<span>Panel</span></button>
@@ -19619,7 +19652,11 @@ function sxMount() { const root = sxRoot(); if (!root) return; const c = cdCol()
 function sxZoom() { const r = sxRoot(); if (!r) return; const z = window.tpDesktop && tpDesktop.zoom; if (!z) { r.style.zoom = ''; return; }
   const cur = z.get() || 1, auto = Math.min(1, Math.max(.85, innerWidth * cur / 1560)); r.style.zoom = auto < 1 ? String(Math.round(1000 / auto) / 1000) : ''; r.style.setProperty('--sxz', r.style.zoom || '1'); }
 addEventListener('resize', () => { if (sxOn()) { clearTimeout(SX.zt); SX.zt = setTimeout(() => { sxZoom(); sxLayoutFit(); sxPaint(); }, 140); } });
-function sxLayoutFit() { const r = sxRoot(); if (!r) return; const w = r.clientWidth; r.classList.toggle('narrow', w < 940); r.classList.toggle('tight', w < 1180); edBot(); }
+function sxLayoutFit() { const r = sxRoot(); if (!r) return; const w = r.clientWidth; r.classList.toggle('narrow', w < 940); r.classList.toggle('tight', w < 1180); r.classList.remove('sx-icons');
+  /* the top bar stays one row (owner: Export dropped to a second row beside a long project name): the name shortens first, then the bar gets tighter, then Undo, Redo and Panel show icons only */
+  const top = r.querySelector('.sx-top'), nm = top && top.querySelector('.sx-name b'), over = () => top && top.scrollWidth > top.clientWidth + 1;
+  r.classList.remove('sx-wrap'); if (over() || (!r.classList.contains('narrow') && nm && nm.scrollWidth > nm.clientWidth + 1)) { r.classList.add('tight'); if (over()) r.classList.add('sx-icons'); if (over()) r.classList.add('sx-wrap'); /* last resort: two rows */ }
+  edBot(); }
 /* ---------- the panel: docked at the right (default), floating in a corner, or hidden ---------- */
 Object.assign(IC, { sxPanelR: 'M4 4h16v16H4zM15 4v16', sxFloat: 'M4 4h16v16H4zM12 12h5v5h-5z' });
 const SX_CORNERS = ['tl', 'tr', 'bl', 'br'];
@@ -19928,7 +19965,7 @@ const SX_BODY = {
     return `${sxBlankHTML(c)}${cov ? `<div class="sx-chk" role="note"><b>Your photo “${esc(layerName(cov))}” covers the whole background, so a new colour won't show.</b><div class="sx-row"><button class="sx-chip" data-act="cd-sx-bgcov" data-id="${cov.id}" data-k="dim">Dim the photo</button><button class="sx-chip" data-act="cd-sx-bgcov" data-id="${cov.id}" data-k="blur">Blur the photo</button><button class="sx-chip" data-act="cd-sx-bgcov" data-id="${cov.id}" data-k="small">Make the photo smaller</button><button class="sx-chip danger" data-act="cd-sx-bgcov" data-id="${cov.id}" data-k="del">Remove the photo</button></div></div>` : ''}<div class="sx-grp"><h3>Colour</h3>${sxSwatches('cd-sx-bg', sd.bg, c, ex)}</div><div class="sx-row"><button class="sx-chip" data-act="cd-sx-bgphoto" data-k="cover" ${c.cover && srcs['art:' + c.cover] ? '' : 'disabled'}>${ico('image', 20)} The cover</button><button class="sx-chip" data-act="cd-sx-bgphoto" data-k="blur" ${c.cover && srcs['art:' + c.cover] ? '' : 'disabled'}>Blurred cover</button><button class="sx-chip" data-act="cd-sx-bgphoto" data-k="grad">Cover-colour gradient</button>${has ? '<button class="sx-chip danger" data-act="cd-sx-bgphoto" data-k="off">Remove background picture</button>' : ''}<button class="sx-chip" data-act="cd-sx-bgall">Same colour on every part</button></div>`; },
   songs(c) { const ts = colTracks(c), sec = ts.reduce((a, t) => a + (verDur(t) || 0), 0), lim = vinOn(c) ? 44 * 60 : 80 * 60, ok = sec <= lim, D = design(c), has = Object.values(D).some(sd => sd && sd.layers && sd.layers.some(l => l.tl));
     return `<p class="sx-note2">${plural(ts.length, 'song')} · ${fmt(sec)} of ${fmt(lim)}${vinOn(c) ? ' (about 22 minutes a side)' : ''}${ok ? '' : ` · <b style="color:#e5484d">Over by ${fmt(sec - lim)}</b>`}</p><div class="sx-row">${has ? `<button class="sx-chip big" data-act="cd-sx-tlupdate">${ico('repeat', 20)} Update song list from this project</button>` : ''}<button class="sx-chip big" data-act="cd-sx-addtext" data-k="songs">Add a song list</button><button class="sx-chip big" data-act="cd-sx-addtext" data-k="credits">Add songs with credits</button></div>`; },
-  case(c) { return `<div class="sx-row"><span class="sx-lab">Case</span><div class="sx-seg">${[['jewel', 'Jewel case'], ['slim', 'Slim case']].map(([k, l]) => `<button class="${(S.cd.caseType || 'jewel') === k ? 'on' : ''}" data-act="cd-sx-case" data-k="${k}">${l}</button>`).join('')}</div>${S.cd.caseType !== 'slim' ? `<span class="sx-lab">Tray</span><div class="sx-seg">${[['clear', 'Clear'], ['black', 'Black']].map(([k, l]) => `<button class="${(S.cd.tray || 'clear') === k ? 'on' : ''}" data-act="cd-sx-tray" data-k="${k}">${l}</button>`).join('')}</div>` : ''}</div><p class="sx-note2">${S.cd.caseType === 'slim' ? 'A slim case has a front, an inside and the disc.' : 'A jewel case has a back with spines. With a clear tray, the part under it shows.'}</p>`; },
+  case(c) { return `<div class="sx-row"><span class="sx-lab">Case</span><div class="sx-seg">${[['jewel', 'Jewel case'], ['slim', 'Slim case']].map(([k, l]) => `<button class="${(S.cd.caseType || 'jewel') === k ? 'on' : ''}" data-act="cd-sx-case" data-k="${k}">${l}</button>`).join('')}</div></div>${S.cd.caseType !== 'slim' ? `<div class="sx-row"><span class="sx-lab">Tray</span><div class="sx-seg">${[['clear', 'Clear'], ['black', 'Black']].map(([k, l]) => `<button class="${(S.cd.tray || 'clear') === k ? 'on' : ''}" data-act="cd-sx-tray" data-k="${k}">${l}</button>`).join('')}</div></div>` : ''}<p class="sx-note2">${S.cd.caseType === 'slim' ? 'A slim case has a front, an inside and the disc.' : 'A jewel case has a back with spines. With a clear tray, the part under it shows.'}</p>`; },
   layers(c) { const sd = design(c)[S.cd.sheet], bl = sxBlocks(sd).reverse(), L0 = sxSel(), trad = S.prefs.sxLayers !== 'simple';
     if (!bl.length) return '<p class="sx-note2">Nothing on this part yet. Add a photo or text from the tools.</p>';
     const mode = `<div class="sx-row sx-lmode"><div class="sx-seg" role="group" aria-label="Layers view">${[['trad', 'Traditional'], ['simple', 'Simple']].map(([k, l]) => `<button class="${(k === 'trad') === trad ? 'on' : ''}" data-act="cd-sx-lmode" data-k="${k}" aria-pressed="${(k === 'trad') === trad}">${l}</button>`).join('')}</div></div>`;

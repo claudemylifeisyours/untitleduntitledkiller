@@ -72,7 +72,7 @@ const menuItem = (p, label) => p.locator('#ctx .ctx-i', { hasText: label }).firs
     const hasHist = await cev(() => !!psuWhere('history')); await menuItem(c, 'History').click(); await sleep(700);
     ok((await cev(() => !!psuWhere('history'))) !== hasHist && (await ev(() => JSON.stringify(S.cd.ws))) === (await cev(() => JSON.stringify(S.cd.ws))), 'Window > History opens or closes a panel there, and the workspace is shared');
     if (!hasHist) { await c.locator('#psumenu [data-k="window"]').click(); await sleep(200); await menuItem(c, 'History').click(); await sleep(500); }
-    await c.locator('#psdrawerp .cdr-launch').click(); await sleep(500);
+    await c.locator('#psstatus .pss-cdr').click(); await sleep(500);
     ok(await cev(() => $('#psdrawerp').classList.contains('open') && $$('#cdrgrid .cdr-a').length > 0), 'the Content Drawer opens in the window, with its assets');
     await cev(() => drwNewFolder(DRW.loc)); await sleep(300); await c.keyboard.press('Control+a'); await c.keyboard.type('Window folder'); await c.keyboard.press('Enter'); await sleep(900);
     ok(await ev(id => !!(col(id).drawer && col(id).drawer.folders.some(f => f.name === 'Window folder')), CID), "a drawer folder made in the window is in the main window's library");
