@@ -109,7 +109,7 @@ const socialHandle = (label, ok, host) => v => {
   if (/^(https?:\/\/)?(www\.|m\.)?[a-z]+\.com\//i.test(h)) { let u; try { u = new URL(/^https?:/i.test(h) ? h : 'https://' + h); } catch (e) { return { error: label + " isn't a valid link or name" }; } if (!host.test(u.hostname)) return { error: 'That isn\'t a ' + label + ' link' }; h = u.pathname.split('/').filter(Boolean)[0] || ''; }
   h = h.replace(/^@/, ''); if (!ok.test(h)) return { error: label + " name isn't valid" }; return { value: h };
 };
-const FIELDS = {
+export const FIELDS = {
   name: text('Name', 50), bio: text('Bio', 160, true), location: text('Location', 30), artist: text('Artist name', 50),
   instagram: socialHandle('Instagram', /^[A-Za-z0-9._]{1,30}$/, /^(?:www\.)?instagram\.com$/i),
   tiktok: socialHandle('TikTok', /^[A-Za-z0-9._]{2,24}$/, /^(?:www\.|m\.)?tiktok\.com$/i),
@@ -265,6 +265,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
       if ('artist' in set) { set.artist = String(set.artist || '').trim().replace(/\s+/g, ' '); if (set.artist === row.artist) delete set.artist; else if ('artist_changed' in row) { // 021: the artist name changes once a year (the first one is free)
         const next = artistNext(row); if (next) return json({ error: `You can change your artist name once a year. Next change: ${new Date(next).toISOString().slice(0, 10)}. To change it sooner, contact support.`, field: 'artist', code: 'artist_locked', next }, 409);
         set.artist_changed = row.artist ? now : (row.artist_changed || now); if (row.artist_unlock) set.artist_unlock = 0; } }
+      for (const f of ['bio', 'location', 'website', 'instagram', 'tiktok']) if (f in set && ('artist_' + f) in row && row['artist_' + f] == null) set['artist_' + f] = row[f]; // 033: the artist profile keeps what it showed: editing one never changes the other
       const cols = Object.keys(set); if (!cols.length) return json({ ok: true, profile: await ownJson(row) });
       const st = [DB.prepare(`UPDATE profiles SET ${cols.map(c => c + ' = ?').join(', ')}, updated = ? WHERE uid = ?`).bind(...cols.map(c => set[c]), now, u.uid)];
       if (set.private === 0 && row.private) st.push(DB.prepare("UPDATE follows SET state = 'ok' WHERE followee = ? AND state = 'pending'").bind(u.uid)); // going public approves waiting requests, like X
@@ -272,11 +273,11 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
       return json({ ok: true, profile: await ownJson(await ensure(u)) });
     }
     if (m === 'DELETE') {
-      const row = await DB.prepare('SELECT avatar, banner, handle FROM profiles WHERE uid = ?').bind(u.uid).first();
+      const row = await DB.prepare('SELECT * FROM profiles WHERE uid = ?').bind(u.uid).first();
       await DB.batch([DB.prepare('DELETE FROM profiles WHERE uid = ?').bind(u.uid), DB.prepare('DELETE FROM follows WHERE follower = ?1 OR followee = ?1').bind(u.uid), DB.prepare('DELETE FROM blocks WHERE uid = ?').bind(u.uid), ...(await mutesOn(env) ? [DB.prepare('DELETE FROM mutes WHERE uid = ?1 OR muted = ?1').bind(u.uid)] : []),
         // an artist's handle stays on their albums: it is held (only an admin can give it out again), so nobody else can take it and pose as them
         DB.prepare('INSERT OR IGNORE INTO reserved_handles (handle) SELECT artist_user FROM releases WHERE artist_user = ? LIMIT 1').bind(row && row.handle || '')]);
-      if (row && env.FILES) { const ks = [row.avatar, row.banner].filter(Boolean); if (ks.length) await env.FILES.delete(ks); }
+      if (row && env.FILES) { const ks = [...new Set([row.avatar, row.banner, row.artist_avatar].filter(Boolean))]; if (ks.length) await env.FILES.delete(ks); }
       return json({ ok: true });
     }
     return fail(405, 'Not allowed');
@@ -303,11 +304,15 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
       const r = sz.w / sz.h; if (sz.w < kind.w[0] || sz.w > kind.w[1] || r < kind.ratio * 0.95 || r > kind.ratio * 1.05) return fail(400, col === 'avatar' ? 'The picture should be approximately 400 × 400 pixels' : 'The header should be approximately 1500 × 500 pixels');
       const key = `pub/${kind.dir}/${u.uid}/${rand()}.${sz.ext}`;
       await env.FILES.put(key, b, { httpMetadata: { contentType: EXT_TYPES[sz.ext], cacheControl: 'public, max-age=31536000, immutable' } });
+      const share = col === 'avatar' && 'artist_avatar' in row && (row.artist_avatar == null || row.artist_avatar === row.avatar); // 033: the artist profile still shows this picture: it keeps it
+      if (share && row.artist_avatar == null) await DB.prepare('UPDATE profiles SET artist_avatar = ? WHERE uid = ?').bind(row.avatar || '', u.uid).run();
       await DB.prepare(`UPDATE profiles SET ${col} = ?, updated = ? WHERE uid = ?`).bind(key, Date.now(), u.uid).run();
-      if (row[col] && row[col] !== key) await env.FILES.delete(row[col]);
+      if (row[col] && row[col] !== key && !share) await env.FILES.delete(row[col]);
       return json({ ok: true, [col]: pic(key) });
     }
-    if (m === 'DELETE') { await DB.prepare(`UPDATE profiles SET ${col} = NULL, updated = ? WHERE uid = ?`).bind(Date.now(), u.uid).run(); if (row[col]) await env.FILES.delete(row[col]); return json({ ok: true, [col]: null }); }
+    if (m === 'DELETE') { const share = col === 'avatar' && 'artist_avatar' in row && (row.artist_avatar == null || row.artist_avatar === row.avatar);
+      if (share && row.artist_avatar == null) await DB.prepare('UPDATE profiles SET artist_avatar = ? WHERE uid = ?').bind(row.avatar || '', u.uid).run();
+      await DB.prepare(`UPDATE profiles SET ${col} = NULL, updated = ? WHERE uid = ?`).bind(Date.now(), u.uid).run(); if (row[col] && !share) await env.FILES.delete(row[col]); return json({ ok: true, [col]: null }); }
     return fail(405, 'Not allowed');
   } }
 

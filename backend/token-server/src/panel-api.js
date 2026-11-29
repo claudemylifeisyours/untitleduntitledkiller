@@ -81,7 +81,7 @@ export async function panelRoute(req, env, p, m, body, user, h) {
         firebaseProject: env.FIREBASE_PROJECT || '', firebaseWebKey: !!env.FIREBASE_WEB_KEY, tokenKey: !!env.TOKEN_KEY, msgPepper: !!env.MSG_PEPPER,
         admins: String(env.ADMIN_EMAILS || '').split(',').map(s => s.trim()).filter(Boolean),
         devAuth: env.DEV_AUTH === '1',
-        migrations: { '020': await has('SELECT upc FROM releases LIMIT 1'), '021': await has('SELECT id FROM release_folders LIMIT 1') && await has('SELECT folder FROM releases LIMIT 1') && await has('SELECT id FROM admin_audit LIMIT 1'), '028': await has('SELECT uid FROM msg_bans LIMIT 1') },
+        migrations: { '020': await has('SELECT upc FROM releases LIMIT 1'), '021': await has('SELECT id FROM release_folders LIMIT 1') && await has('SELECT folder FROM releases LIMIT 1') && await has('SELECT id FROM admin_audit LIMIT 1'), '028': await has('SELECT uid FROM msg_bans LIMIT 1'), '033': await has('SELECT artist_bio FROM profiles LIMIT 1') },
       });
     }
     /* ---------- client logs ---------- */

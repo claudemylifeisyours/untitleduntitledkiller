@@ -140,7 +140,66 @@ ok('unlinking works', (await call('/v1/admin/relink', { as: ADMIN, body: { ids: 
   const pub = await call('/v1/u/' + (me.j.profile.handle || 'sxteenways'));
   ok('socials: the public profile shows them', pub.j && (pub.j.profile || pub.j).instagram === 'sxteenways' && (pub.j.profile || pub.j).tiktok === 'sxteen.ways', pub.j);
   const ap = await call('/v1/artist/' + (me.j.profile.handle || 'sxteenways'));
-  ok('socials: the artist page shows them', ap.j && (ap.j.artist || ap.j).instagram === 'sxteenways' && (ap.j.artist || ap.j).tiktok === 'sxteen.ways', ap.j && Object.keys(ap.j));
+  ok('socials: the social links show in the Social panel of the artist page (the artist profile keeps its own, 033)', ap.j && ap.j.social && ap.j.social.instagram === 'sxteenways' && ap.j.social.tiktok === 'sxteen.ways' && ap.j.instagram === '' && ap.j.tiktok === '', ap.j && [ap.j.social, ap.j.instagram]);
   ok('socials: clearing works', (await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { instagram: '' } })).j.profile.instagram === ''); }
+
+/* One Artist profile (033): the Social profile and the Artist profile stay linked but each keeps its own bio, picture, links and name */
+{ const so = (await call('/v1/me/profile', { as: ADMIN })).j.profile;
+  let ap = (await call('/v1/artist/sxteenways', { as: ADMIN })).j;
+  ok('033: the artist profile has its own bio (it kept what it showed), the social one is separate', so.bio === 'hi' && ap.bio === '' && ap.social && ap.social.bio === 'hi' && ap.social.handle === 'sxteenways' && ap.social.name === so.name, [so.bio, ap.bio, ap.social]);
+  const w = await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { bio: 'Rapper and producer.\nMovie out now.', location: 'Detroit, MI', website: 'sxteenways.com', instagram: 'https://instagram.com/sxteen.art', tiktok: '@sxteenart' } });
+  ok('033: the artist profile saves its own bio and links', w.s === 200 && w.j.bio === 'Rapper and producer.\nMovie out now.' && w.j.location === 'Detroit, MI' && w.j.website === 'https://sxteenways.com' && w.j.instagram === 'sxteen.art' && w.j.tiktok === 'sxteenart', w.j);
+  const so2 = (await call('/v1/me/profile', { as: ADMIN })).j.profile;
+  ok('033: saving the artist profile did not change the social one', so2.bio === 'hi' && so2.location === so.location && so2.website === so.website && so2.instagram === so.instagram && so2.tiktok === so.tiktok, so2);
+  await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { bio: 'social only', location: 'Elsewhere', instagram: 'social.only' } });
+  ap = (await call('/v1/artist/sxteenways', { as: ADMIN })).j;
+  ok('033: saving the social profile did not change the artist profile', ap.bio.startsWith('Rapper') && ap.location === 'Detroit, MI' && ap.instagram === 'sxteen.art' && ap.social.bio === 'social only' && ap.social.location === 'Elsewhere' && ap.social.instagram === 'social.only', ap);
+  ok('033: a bad artist link is refused', (await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { instagram: 'https://evil.example.com/x' } })).s === 400 && (await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { website: 'http://insecure.example.com' } })).s === 400 && (await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { bio: 'x'.repeat(161) } })).s === 400);
+  ok('033: the artist links can be cleared', (await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { tiktok: '' } })).j.tiktok === '' && (await call('/v1/artist/sxteenways')).j.tiktok === '');
+  // pictures: the artist's own round picture; the social one is not touched
+  const png2 = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+  ok('033: a fake artist picture is refused', (await call('/v1/me/artist/avatar', { as: ADMIN, method: 'PUT', raw: new Uint8Array(20), type: 'image/png' })).s === 415);
+  const av = await call('/v1/me/artist/avatar', { as: ADMIN, method: 'PUT', raw: png2, type: 'image/png' });
+  ok('033: upload the artist picture', av.s === 200 && /^\/v1\/pub\/artist\/a1\/[a-f0-9]{24}\.png$/.test(av.j.url), av.j);
+  ap = (await call('/v1/artist/sxteenways')).j; ok('033: the artist page shows it, the social picture stays its own', ap.avatar === av.j.url && ap.social.avatar === null, [ap.avatar, ap.social.avatar]);
+  ok('033: the artist picture is served', (await call(av.j.url)).s === 200);
+  ok('033: GET /v1/me/artist has the new fields', (await call('/v1/me/artist', { as: ADMIN })).j.avatar === av.j.url);
+  ok('033: removing the artist picture does not bring the social one back', (await call('/v1/me/artist/avatar', { as: ADMIN, method: 'DELETE' })).s === 200 && (await call('/v1/artist/sxteenways')).j.avatar === null);
+  // an artist profile that never had its own: it shows the social info until either one changes
+  await call('/v1/me/profile', { as: ART, method: 'PUT', body: {} }); await call('/v1/me/handle', { as: ART, body: { handle: 'artguy' } });
+  await db.prepare("UPDATE profiles SET bio = 'Fan bio', location = 'Paris', artist_on = 1, artist = 'Art Guy', artist_bio = NULL, artist_location = NULL, artist_website = NULL, artist_instagram = NULL, artist_tiktok = NULL, artist_avatar = NULL WHERE handle = 'artguy'").run();
+  ap = (await call('/v1/artist/artguy')).j;
+  ok('033: until it has its own, the artist profile shows the social info', ap.bio === 'Fan bio' && ap.location === 'Paris' && ap.name === 'Art Guy', ap);
+  await call('/v1/me/profile', { as: ART, method: 'PUT', body: { bio: 'New social bio' } });
+  ap = (await call('/v1/artist/artguy')).j; ok('033: the first social change freezes the artist copy', ap.bio === 'Fan bio' && ap.location === 'Paris' && ap.social.bio === 'New social bio', ap);
+  await db.prepare("UPDATE profiles SET artist_location = NULL WHERE handle = 'artguy'").run();
+  const e1 = await call('/v1/me/artist', { as: ART, method: 'PUT', body: { tagline: undefined, page: { tagline: 'hello' } } });
+  ok('033: saving page settings first keeps the artist copy of the other fields', e1.s === 200 && e1.j.location === 'Paris' && e1.j.bio === 'Fan bio', e1.j);
+  // private social profiles show only their card beside the artist profile
+  await call('/v1/me/profile', { as: ART, method: 'PUT', body: { private: true } });
+  ap = (await call('/v1/artist/artguy', { as: FAN })).j; ok('033: a private Social profile shows no bio to a stranger', ap.social && ap.social.private === true && ap.social.bio === '', ap.social);
+  await call('/v1/me/profile', { as: ART, method: 'PUT', body: { private: false } });
+  // the social picture shared with the artist picture is not deleted when only one of them changes
+  const { deflateSync } = await import('node:zlib'), crc = b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xffffffff; for (const v of b) x = t[(x ^ v) & 255] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(t, 4); d.copy(b, 8); b.writeUInt32BE(crc(b.subarray(4, 8 + d.length)), 8 + d.length); return b; };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(200, 0); ih.writeUInt32BE(200, 4); ih[8] = 8; ih[9] = 0; const raw = Buffer.alloc(201 * 200);
+  const png200 = new Uint8Array(Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  const sp = await call('/v1/me/avatar', { as: ART, method: 'POST', raw: png200, type: 'image/png' });
+  ok('033: a social picture uploads', sp.s === 200 && /pub\/avatars\//.test(sp.j.avatar), sp.j);
+  ap = (await call('/v1/artist/artguy')).j; ok('033: the artist profile keeps the old social picture, still served, when the social one changes', ap.avatar && ap.avatar !== sp.j.avatar && ap.social.avatar === sp.j.avatar && (await call(ap.avatar)).s === 200, [ap.avatar, ap.social.avatar]);
+  await db.prepare("UPDATE profiles SET artist_avatar = avatar WHERE handle = 'artguy'").run(); // old data: the migration copies the key
+  const av2 = await call('/v1/me/artist/avatar', { as: ART, method: 'PUT', raw: png2, type: 'image/png' });
+  ok('033: its own artist picture replaces the shared one without deleting the social picture', av2.s === 200 && (await call(sp.j.avatar)).s === 200 && (await call('/v1/artist/artguy')).j.avatar === av2.j.url);
+  const sp2 = await call('/v1/me/avatar', { as: ART, method: 'DELETE' }); ok('033: removing the social picture leaves the artist picture', sp2.s === 200 && (await call('/v1/artist/artguy')).j.avatar === av2.j.url && (await call(av2.j.url)).s === 200); }
+/* Artist profile page: the CDs section and Appears on (other artists' releases with a song that names this artist) */
+{ await call('/v1/admin/release', { as: ADMIN, body: { id: 'other-artist-ep', title: 'Side Quest', artist: 'Other Artist', free: true, listed: true } });
+  await db.prepare("UPDATE releases SET files = ?, created = ? WHERE id = 'other-artist-ep'").bind(JSON.stringify(['01 Intro.wav', '02 Night Drive (feat. sxteen ways).wav', '03 Solo.wav']), Date.UTC(2026, 9, 1)).run();
+  await call('/v1/admin/release', { as: ADMIN, body: { id: 'third-ep', title: 'Nope', artist: 'Third Artist', free: true, listed: true } });
+  await db.prepare("UPDATE releases SET files = ?, created = ? WHERE id = 'third-ep'").bind(JSON.stringify(['01 sxteen ways style beat.wav', '02 Other.wav']), Date.UTC(2026, 9, 2)).run();
+  const ap = (await call('/v1/artist/sxteenways')).j;
+  ok('appears on: a release by someone else with a "(feat. Name)" song', ap.appears.length === 1 && ap.appears[0].id === 'other-artist-ep' && ap.appears[0].song === 'Night Drive (feat. sxteen ways)' && ap.appears[0].artist === 'Other Artist', ap.appears);
+  ok('appears on: not the artist\'s own releases, nor a song that only has the name in its title', !ap.appears.some(r => r.id === 'third-ep' || r.artist_user === 'sxteenways'));
+  ok('sections: cds is on by default and can be switched off', ap.page.sections.cds === true && (await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { page: { sections: { cds: false } } } })).j.page.sections.cds === false);
+  await call('/v1/me/artist', { as: ADMIN, method: 'PUT', body: { page: { sections: { cds: true } } } }); }
 
 console.log(fails ? `\n${fails} failed` : '\nall passed'); await mf.dispose(); process.exit(fails ? 1 : 0);

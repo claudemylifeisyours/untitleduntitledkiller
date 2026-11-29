@@ -396,3 +396,11 @@ CREATE TABLE IF NOT EXISTS msg_bans (uid TEXT PRIMARY KEY, by_uid TEXT, by_email
 -- Never counted against cloud storage. send_daily is the per-account daily tally (2 GB/day) and the admin panel's 7-day totals.
 CREATE TABLE IF NOT EXISTS send_items (uid TEXT NOT NULL, id TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, cover INTEGER NOT NULL DEFAULT 0, to_dev TEXT NOT NULL DEFAULT '', meta TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL, ready INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, id));
 CREATE TABLE IF NOT EXISTS send_daily (uid TEXT NOT NULL, day TEXT NOT NULL, bytes INTEGER NOT NULL DEFAULT 0, files INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, day));
+
+-- @@033: migrations-033-artist-profile.sql (the UPDATE that copies old data is left out here: a fresh database has none).
+ALTER TABLE profiles ADD COLUMN artist_bio TEXT;
+ALTER TABLE profiles ADD COLUMN artist_avatar TEXT;      -- R2 key: pub/artist/<uid>/<random>.<ext>, or the same pub/avatars/ key as the social picture until it is changed; '' = no picture
+ALTER TABLE profiles ADD COLUMN artist_location TEXT;
+ALTER TABLE profiles ADD COLUMN artist_website TEXT;
+ALTER TABLE profiles ADD COLUMN artist_instagram TEXT;
+ALTER TABLE profiles ADD COLUMN artist_tiktok TEXT;
