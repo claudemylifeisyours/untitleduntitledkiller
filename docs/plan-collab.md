@@ -139,3 +139,9 @@ Song name - Open Verse/
 - If the owner declines or closes the open verse, they keep only what they made, unless the owner allowed keeping the reference.
 
 **Plans:** sending open verses uses the owner's storage, the same as collaborator folders.
+
+## Built (desktop and worker, 2026-11-29)
+- Worker: `backend/token-server/src/collab.js`, migration `migrations-030-collab.sql`, tests `test/collab.mjs`; admin panel page Collaboration (`src/admin.js`). Every route checks the owner's grid on the server; non-members and removed members get 404 everywhere.
+- The data model already allows open verses: a member grant can be scoped to one item (`collab_members.scope_item`, `collab_invites.scope_item`), and a contribution has `source` (`folder` or `openverse`), `src_project`, `item`, `offset_s` and `marker`. Invite, accept, contribution, commit and decline are the same routes.
+- Desktop: `index.html`, the block "group projects (bh-collab)" (before `NAV_ACT`). Tests: `desktop/test/collab.e2e.js`.
+- Later pass (phone and web): the same routes; see the report in the commit message for what is left.

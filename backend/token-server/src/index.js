@@ -32,6 +32,7 @@ import { callRoute, CallBox } from './calls.js'; // voice and video calls with s
 import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and /s/:id (public)
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
 import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
+import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // group projects: collaborators, roles, contributions (bh-collab, docs/plan-collab.md)
 import { panelRoute } from './panel-api.js'; // the admin panel's own routes: overview, logs, reports, audit, album folders (src/admin.js is the page)
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 const fail = (status, error) => json({ error }, status);
@@ -163,12 +164,14 @@ async function route(req, env, ctx) {
   { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
   { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself
   { const ur = await untitledRoute(req, env, p, m, { firebaseUser, json, fail }); if (ur) return ur; } // Match to an Untitled link (src/untitled.js); the peek checks sign-in itself, its cover link is signed
+  { const co = await collabPublic(req, env, p, m, { json, fail }); if (co) return co; } // signed play links and the invite page work without a header; they check everything themselves
   const user = await firebaseUser(req, env);
   if (!user) return fail(401, 'Sign in first');
-  const body = m === 'POST' && !p.startsWith('/v1/admin/upload/') && !p.startsWith('/v1/cloud') ? await readObj(req) : {};
+  const body = m === 'POST' && !p.startsWith('/v1/admin/upload/') && !p.startsWith('/v1/cloud') && !p.startsWith('/v1/collab') ? await readObj(req) : {};
 
   if (p === '/v1/log' && m === 'POST') { if (await hit(env, user.uid + ':log', 60, 60e3) || await hit(env, 'ip:' + clientIp(req) + ':log', 300, 60e3)) return slowDown(json); await env.DB.prepare('INSERT INTO client_logs (uid, at, app, what, detail) VALUES (?, ?, ?, ?, ?)').bind(user.uid, Date.now(), String(body.app || '').slice(0, 20), String(body.what || '').slice(0, 80), String(body.detail || '').slice(0, 600)).run().catch(() => {}); return json({ ok: true }); } // errors the apps report
   { const cr = await cloudRoute(req, env, user, p, m, json, fail, streamLink); if (cr) return cr; }
+  { const co = await collabRoute(req, env, user, p, m, { json, fail }); if (co) return co; } // group projects (src/collab.js): every route checks what the owner allows
   if (p === '/v1/stream' && m === 'POST') {
     const rel = String(body.release || ''), own = await env.DB.prepare('SELECT id, redeemed FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, rel).first(); if (!own) return fail(403, "You don't own this album"); if (own.redeemed == null) return sealedFail();
     const r = await env.DB.prepare('SELECT files FROM releases WHERE id = ?').bind(rel).first(), urls = {}; for (const n of JSON.parse((r && r.files) || '[]')) urls[n] = await streamLink(env, rel, n, user.uid); return json({ urls });
@@ -223,6 +226,7 @@ async function route(req, env, ctx) {
   if (p.startsWith('/v1/admin/')) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
+    { const cr = await collabAdminRoute(env, p, m, body, { json, fail }); if (cr) return cr; } // Collaboration section of the admin panel (src/collab.js)
     { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)
     if (p === '/v1/admin/release' && m === 'POST') {
       const id = String(body.id || '').trim(); if (!/^[a-z0-9-]{3,64}$/.test(id) || !body.title || !body.artist) return fail(400, 'Need id (a-z, 0-9, -), title and artist');
