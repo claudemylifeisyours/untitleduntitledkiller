@@ -12,6 +12,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.127 · 2026-11-29
+
+- Content Drawer everywhere: Ctrl+Space (or the drawer button in the sidebar, the player bar or a project) opens it on any page, in the sidebar's place or docked at the bottom. The app remembers which.
+- Docked at the bottom, the player becomes a small island at the top right. Click it for a big Now Playing card with the cover, progress, volume, shuffle, repeat, queue, EQ, CD visualizer and Devices. Drag the island anywhere; it stays there.
+- Turn the island on any time: right-click the player bar › Player island.
+- Drag a song from the drawer onto another project's tracklist, disc or Undesignated (Move or Duplicate), and a picture onto a project to use it as a cover.
+
 ## 2.0.126 · 2026-11-29
 
 - Feed has its own look: Share, Boost, Saved, Mix and Artists to follow; Explore is music-first and has a compass icon.
