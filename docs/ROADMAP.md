@@ -199,3 +199,6 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 - **Public (social) queue:** while you play, friends can recommend songs or add them straight to your queue, as long as you're on Wi-Fi. Anything not already downloaded streams. You can drop your own WIP mixdowns into someone's queue too.
 - Your queue setting: **Off**, **Recommend only** (suggestions wait for you to accept) or **Allow adds**. Boundaries per friend override it.
 - **Boundaries (a new system, separate from blocks and privacy):** set generally or per person, for: who can send you push notifications, call you, add to your queue, recommend to your queue, mention you in Social, and more as features arrive. People can't see the boundaries you set unless you choose to show them. Admin panel controls as for every online feature. On every client: desktop, web and phone.
+
+## Songwriting (owner, 2026-11-29) — after group projects and open verses
+- See docs/plan-songwriting.md: a clean lyric editor with a beat underneath (Rhymers Block feel, none of its extras), lyrics and memos kept in the Content Drawer, assigned to songs (song folder + Track Menu), sent along with full song projects and open verses.
