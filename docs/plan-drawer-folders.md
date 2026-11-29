@@ -88,5 +88,13 @@ Owner: "duplication of projects with branches and mains is recommended for true 
   picks) can merge into main. This is the "source control" for music.
 
 ## How it's built (owner, 2026-11-29: "begin in phases. after each phase audit for bugs and quality of life improvements")
-Phase 1 folder tree → Phase 2 sharing → Phase 3 branches and history. One agent at a time.
+Phase 1 folder tree → Phase 2 sharing → Phase 3 branches and history → Phase 4 (last) UI pass. One agent at a time.
 After each phase: an audit pass (bugs + quality-of-life), fix what it finds, ship, then start the next phase.
+
+## Phase 4 (last): UI pass with Simple and Advanced views (owner, 2026-11-29)
+"optimize the content drawer ui and offer a simple and advanced view, with advanced being more like github and file manager for windows" — do this last.
+- **Simple:** big thumbnails, the preset folders only, plain words, drag and drop. For people who just want their files.
+- **Advanced:** like Windows File Explorer plus GitHub. A details list (name, type, size, modified, who changed it, used by),
+  sortable columns, a ribbon/toolbar, address bar, multi-select with Shift/Ctrl, keyboard shortcuts, preview pane. GitHub-style
+  branch picker, history/commits list, compare (diff) two snapshots, and who changed what.
+- Remember the choice per person, switchable from the drawer header.
