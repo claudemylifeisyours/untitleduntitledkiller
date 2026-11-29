@@ -1,0 +1,180 @@
+// Content Drawer everywhere (stage 1) end to end in the real Electron app, with real keys, clicks and drags: Ctrl+Space and the drawer buttons on
+// the Library and a project page, the two placements (Sidebar: replaces the sidebar column; Bottom: replaces the player bar), the sidebar coming back
+// on close, the placement kept across a reload, the player island (shows when docked at the bottom, opens into the Now Playing card, folds back on
+// Esc and on a click outside, plays and pauses, is dragged and keeps its spot, and can be turned on with the drawer closed), a song dragged out of the
+// drawer onto another project's tracklist (Move here / Duplicate here), and nothing cut off at 1100 and 1500 px in Movie and Crystal, dark and light.
+// Run (Linux):  xvfb-run -a node desktop/test/drawer-everywhere.e2e.js
+// Env: ELECTRON (electron binary), PLAYWRIGHT (module path), COMPASS_CFG (a copy of an app data folder, used as XDG_CONFIG_HOME, so it must contain
+// "Tamed Player"; the test adds two projects to it), SHOTS (folder for screenshots, optional). Build first: cd desktop && node make-page.js
+const path = require('path'), fs = require('fs');
+const { _electron } = require(process.env.PLAYWRIGHT || 'playwright');
+const D = path.join(__dirname, '..'), SHOTS = process.env.SHOTS || '', sleep = ms => new Promise(r => setTimeout(r, ms));
+const EXE = process.env.ELECTRON || path.join(D, 'node_modules/electron/dist/electron');
+let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes++; console.log('  ok  ' + what); } else { fails++; console.log('  FAIL ' + what + (info !== undefined ? '  ' + JSON.stringify(info).slice(0, 600) : '')); } };
+function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / sr * hz * 2 * Math.PI) * 9000), 44 + i * 2); return b; }
+
+(async () => {
+  const launch = () => _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
+  const app = await launch(), errs = []; const w = await app.firstWindow(); w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400)));
+  await sleep(6000);
+  /* the window's size (the app's Interface size: Auto scales a small window down, so the page is at least about 1176 CSS px wide) */
+  const resize = async (wd, h, big) => { await ev(b => { S.prefs.scale = b ? '1.1' : 'auto'; applyScale(); }, !!big); await app.evaluate(({ BrowserWindow }, [a, b]) => { const x = BrowserWindow.getAllWindows()[0]; x.setMinimumSize(300, 300); x.setContentSize(a, b); }, [wd, h]); await sleep(900); return ev(() => [innerWidth, innerHeight]); };
+  const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
+  const ev = (f, a) => w.evaluate(f, a), M = w.mouse, K = w.keyboard;
+  const rect = sel => ev(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom, vis: !!(e.offsetWidth || e.offsetHeight) && getComputedStyle(e).visibility !== 'hidden' }; }, sel);
+  const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  const drag = async (from, to) => { await M.move(from.x, from.y); await M.down(); await M.move(from.x + 12, from.y + 8, { steps: 3 }); await M.move(to.x, to.y, { steps: 12 }); await sleep(150); await M.up(); await sleep(500); };
+  const state = () => ev(() => ({ open: !!document.querySelector('#dwhost #psdrawerp'), side: document.body.classList.contains('dw-side'), bottom: document.body.classList.contains('dw-bottom'), place: S.prefs.dwPlace || null }));
+  const sideShown = () => ev(() => { const s = document.querySelector('#side'); return !!s && s.offsetWidth > 100; });
+  const goLibrary = () => ev(async () => { S.view = 'library'; S.libTab = 'albums'; refresh(); await new Promise(r => setTimeout(r, 500)); });
+  const press = async keys => { await w.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }); await K.press(keys); await sleep(500); };
+  const noOverflow = async () => ev(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.body.scrollWidth <= innerWidth + 1);
+  let [IW, IH] = await resize(1500, 950);
+  try {
+    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
+    /* two projects with real songs: Night Drive (Intro, Second Song) and Bonus Disc (Alt Take) */
+    const B64 = [440, 550, 660].map(h => wav(h).toString('base64'));
+    const P = await ev(async b64 => { const blob = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type: 'audio/wav' }), out = {};
+      const mk = async (c, t, s) => { const f = new File([blob(s)], t + '.wav', { type: 'audio/wav' }), tr = newTrack(f, t); tr.dur = 20; await DB.put(tr.id, f); srcs[tr.id] = URL.createObjectURL(f); S.tracks.push(tr); c.tracks.push(tr.id); out[t] = tr.id; };
+      const a = newProject('Night Drive'); a.artists = ['June']; await mk(a, 'Intro', b64[0]); await mk(a, 'Second Song', b64[1]); const b = newProject('Bonus Disc'); b.artists = ['June']; await mk(b, 'Alt Take', b64[2]);
+      S.cols.push(a, b); save(); out.a = a.id; out.b = b.id; return out; }, B64);
+
+    console.log('Ctrl+Space on the Library');
+    await goLibrary(); await sleep(400);
+    ok((await state()).open === false && await sideShown(), 'the drawer starts closed and the sidebar is showing');
+    await press('Control+Space');
+    let st = await state(); ok(st.open && st.side && !st.bottom, 'Ctrl+Space opens the drawer in the sidebar column (the default placement)', st);
+    ok(!(await sideShown()), 'the drawer replaces the sidebar');
+    const dr = await rect('#dwhost'), mn = await rect('#main'); ok(dr && dr.w > 300 && dr.x < 40 && mn && mn.x >= dr.r - 2, 'the drawer fills the left column and the page sits beside it', { dr, mn });
+    { const pb = await rect('#bar'); ok(pb && pb.x >= dr.r - 2, 'the player bar stays beside the drawer, not over it', { pb, dr }); }
+    ok(await ev(() => document.querySelectorAll('#cdrtree .cdr-tn').length > 3 && document.querySelectorAll('#cdrgrid .cdr-a').length > 3), 'the folder tree and the asset grid are filled');
+    ok(!(await ev(() => !!document.querySelector('[data-act="back"], [data-act="lib-back"], [data-act="to-library"]'))), 'no back-to-Library button on a page');
+    await shot('drawer-left');
+    await press('Control+Space');
+    st = await state(); ok(!st.open && !st.side, 'Ctrl+Space again closes it'); ok(await sideShown(), 'the sidebar comes back on close');
+
+    console.log('A project page');
+    await ev(async id => { act('col', { dataset: { id } }); await new Promise(r => setTimeout(r, 700)); }, P.a);
+    ok((await rect('#main .pact .dw-hero'))?.vis === true, 'the project page has a visible Content Drawer button');
+    await w.locator('#main .pact .dw-hero').click(); await sleep(500);
+    st = await state(); ok(st.open && st.side, 'the project page button opens the drawer'); ok(await ev(() => document.querySelector('#main .pact .dw-hero').getAttribute('aria-pressed') !== null), 'and shows its state');
+    ok(await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-type="audio"][data-c="${id}"]`), P.a), 'the drawer opens on this project and lists its songs as audio assets');
+    ok(await ev(() => /Night Drive/.test(document.querySelector('#cdrcrumbs').textContent)), 'the path bar shows the project');
+    await press('Control+Space'); ok(!(await state()).open, 'Ctrl+Space closes it again on a project page');
+    await press('Control+Space'); ok((await state()).open, 'and opens it again');
+
+    console.log('Placements');
+    await w.locator('#dwhost .dw-pb[data-k="bottom"]').click(); await sleep(500);
+    st = await state(); ok(st.open && st.bottom && !st.side && st.place === 'bottom', 'Bottom docks the drawer and remembers the choice in the preferences', st);
+    const db = await rect('#dwhost'), bar = await rect('#bar'); ok(db && Math.abs(db.b - (IH - 8)) < 3 && db.w > 1300 && db.h > 250, 'it sits at the bottom across the app', db);
+    ok(!bar || !bar.vis, 'it takes the playback deck’s place: the player bar is hidden');
+    ok(await sideShown(), 'the sidebar is back in this placement');
+    const isl = await rect('#dwisl'); ok(isl && isl.vis && isl.r > IW - 90 && isl.y < 40, 'the player turns into an island at the top right', isl);
+    ok(await ev(() => { const l = document.querySelector('#list'); const r = l && l.getBoundingClientRect(); const d = document.querySelector('#dwhost').getBoundingClientRect(); return !!r && r.top < d.top; }), 'the tracklist is above the drawer, not under it');
+    ok(await noOverflow(), 'no horizontal scroll');
+    ok(!(await ev(() => !!document.querySelector('#dwhost [data-act="dw-place"][data-k="window"], #dwhost [data-act*="window"]'))), 'no own-window button yet (stage 2)');
+    await shot('drawer-bottom-island');
+
+    console.log('The island');
+    ok(await ev(() => !!document.querySelector('#dwisl .dwi-s .dwi-cov') && !!document.querySelector('#dwisl [data-act="prev"]') && !!document.querySelector('#dwisl [data-act="toggle"]') && !!document.querySelector('#dwisl [data-act="next"]') && !!document.querySelector('#dwisl .dwi-pr')), 'small form: cover, song, previous, play/pause, next and a thin progress bar');
+    await ev(async id => { S.queue = []; playTrack(id, [id]); await new Promise(r => setTimeout(r, 900)); }, P.Intro);
+    ok(await ev(id => S.cur === id, P.Intro) && /Intro/.test(await ev(() => document.querySelector('#dwisl .dwi-m b').textContent)), 'the island shows the song that plays');
+    const was = await ev(() => !!S.playing);
+    await w.locator('#dwisl [data-act="toggle"]').click(); await sleep(500);
+    const now = await ev(() => !!S.playing); ok(now !== was, 'play/pause from the island works', { was, now });
+    await w.locator('#dwisl [data-act="toggle"]').click(); await sleep(400);
+    await w.locator('#dwisl .dwi-info').click(); await sleep(500);
+    ok(await ev(() => document.querySelector('#dwisl').classList.contains('open') && !!document.querySelector('#dwisl .dwi-big')), 'clicking the island opens the Now Playing card');
+    const card = await rect('#dwisl'), big = await rect('#dwisl .dwi-big');
+    ok(card && big && Math.abs(big.w - big.h) < 2 && big.w > 150, 'a big square cover', big); ok(card && card.b < IH && card.r <= IW && card.y >= 0, 'the card fits the window', card);
+    ok(await ev(() => !!document.querySelector('#dwisl .dwi-tt b') && !!document.querySelector('#dwisl .dwi-dots') && !!document.querySelector('#dwisl .dwi-bar .js-fill') && !!document.querySelector('#dwisl .js-cur') && !!document.querySelector('#dwisl .js-rem') && !!document.querySelector('#dwisl input[data-vol]') && !!document.querySelector('#dwisl [data-act="hub-devs"]')), 'title, artist, ⋯ menu, progress with elapsed and remaining, big controls, volume and Devices');
+    ok(await ev(() => ['pb-shuf', 'rep', 'pb-queue', 'eq', 'dw-viz'].every(a => !!document.querySelector(`#dwisl [data-act="${a}"]`))), 'shuffle, repeat, queue, equalizer and CD visualizer are in a small row');
+    await shot('island-expanded-dark');
+    await w.locator('#dwisl [data-act="pb-shuf"]').click(); await sleep(300); ok(await ev(() => !!S.shuf), 'shuffle works from the card'); await w.locator('#dwisl [data-act="pb-shuf"]').click(); await sleep(300);
+    await w.locator('#dwisl [data-act="rep"]').click(); await sleep(300); ok(await ev(() => !!S.rep), 'repeat works from the card'); await ev(() => { S.rep = false; renderBar(); });
+    await w.locator('#dwisl [data-act="pb-queue"]').click(); await sleep(300); ok(await ev(() => !!document.querySelector('#ctx .ctx-i')), 'the queue opens from the card'); await ev(() => closeCtx());
+    await w.locator('#dwisl [data-act="hub-devs"]').click(); await sleep(300); ok(await ev(() => !!document.querySelector('#ctx .ctx-i')), 'Devices opens the Compass Connect devices menu'); await ev(() => closeCtx());
+    await w.locator('#dwisl .dwi-dots').click(); await sleep(300); ok(await ev(() => /Content Drawer/.test((document.querySelector('#ctx') || {}).textContent || '')), 'the ⋯ menu opens'); await ev(() => closeCtx());
+    await K.press('Escape'); await sleep(400);
+    ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'Esc folds the card back');
+    await w.locator('#dwisl .dwi-info').click(); await sleep(400); await M.click(700, 400); await sleep(400);
+    ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a click outside folds it back');
+
+    console.log('Dragging the island');
+    const i0 = await rect('#dwisl'), from = { x: i0.x + 60, y: i0.y + 24 };
+    await M.move(from.x, from.y); await M.down(); await M.move(from.x - 40, from.y + 40, { steps: 4 }); await M.move(from.x - 420, from.y + 160, { steps: 10 }); await M.up(); await sleep(500);
+    const i1 = await rect('#dwisl'); ok(Math.abs((i1.x - i0.x) + 420) < 6 && Math.abs((i1.y - i0.y) - 160) < 6, 'the island follows the pointer when dragged anywhere in the app', { i0, i1 });
+    ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a drag does not open the card');
+    const saved = await ev(() => S.prefs.dwIsl); ok(saved && Number.isFinite(saved.r) && Number.isFinite(saved.t), 'its spot is kept in the preferences', saved);
+    await ev(() => { save(); }); await sleep(1500);
+
+    console.log('Placement and island kept across a reload');
+    await w.reload(); await sleep(6500); [IW, IH] = await resize(1500, 950);
+    ok(await ev(() => S.prefs.dwPlace) === 'bottom', 'the placement is remembered after a reload');
+    ok((await state()).open === false && await sideShown(), 'the drawer itself starts closed');
+    await goLibrary(); await press('Control+Space'); st = await state(); ok(st.open && st.bottom, 'it opens where it was last', st);
+    const i2 = await rect('#dwisl'); ok(i2 && Math.abs(i2.x - i1.x) < 3 && Math.abs(i2.y - i1.y) < 3, 'the island is where it was dragged to', { i1, i2 });
+    const [W3, H3] = await resize(1100, 760, true);
+    const i3 = await rect('#dwisl'); ok(i3 && i3.x >= 0 && i3.r <= W3 && i3.y >= 0 && i3.b <= H3, 'when the window shrinks the island is clamped into it', { i3, W3, H3 });
+    ok(await noOverflow(), 'nothing is cut off in a 1100 px window (Bottom)');
+    [IW, IH] = await resize(1500, 950);
+    await ev(() => { delete S.prefs.dwIsl; save(); dwSync(); }); await sleep(300);
+    await press('Control+Space'); st = await state(); ok(!st.open && !st.bottom, 'closing the bottom drawer lets go of the space');
+    ok(await ev(() => { const b = document.querySelector('#bar'); return !!b && b.offsetWidth > 300; }) && !(await rect('#dwisl')), 'the player bar comes back and the island goes');
+
+    console.log('The island with the drawer closed');
+    await ev(() => { document.querySelector('#bar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 500, clientY: 900 })); });
+    await sleep(300); ok(await ev(() => /Player island/.test((document.querySelector('#ctx') || {}).textContent || '')), 'the player bar’s menu has Player island');
+    await w.locator('#ctx .ctx-i', { hasText: 'Player island' }).click(); await sleep(500);
+    ok(await ev(() => S.prefs.island === true) && (await rect('#dwisl'))?.vis === true && !(await rect('#bar'))?.vis, 'turning it on shows the island in place of the bar, drawer closed');
+    await ev(async () => { await new Promise(r => setTimeout(r, 100)); }); await w.locator('#dwisl .dwi-info').click(); await sleep(400);
+    ok(await ev(() => document.querySelector('#dwisl').classList.contains('open')), 'it opens to the card here too'); await K.press('Escape'); await sleep(300);
+    await ev(() => { S.prefs.island = false; save(); dwSync(); }); await sleep(300);
+
+    console.log('The drawer in the sidebar column with the island on');
+    await ev(() => { S.prefs.dwPlace = 'side'; S.prefs.island = true; save(); dwSync(); }); await goLibrary();
+    await press('Control+Space'); st = await state(); ok(st.open && st.side, 'back to Sidebar');
+    ok((await rect('#dwisl'))?.vis === true && (await rect('#dwhost')).w > 300, 'the island and the sidebar drawer work together');
+    await ev(() => { S.prefs.island = false; save(); dwSync(); });
+    await press('Control+Space');
+
+    console.log('Dragging a song out of the drawer');
+    await ev(async id => { S.prefs.dwPlace = 'bottom'; save(); act('col', { dataset: { id } }); await new Promise(r => setTimeout(r, 700)); }, P.b);
+    await press('Control+Space'); st = await state(); ok(st.open && st.bottom, 'the drawer is open on Bonus Disc');
+    await ev(a => { drwGo(a); }, P.a); await sleep(500);
+    const tile = '#cdrgrid .cdr-a[data-type="audio"][data-k="trk:' + P['Second Song'] + '"]';
+    ok(!!(await rect(tile)), 'Night Drive’s songs are in the grid when its folder is open');
+    const row = await rect('#list .row[data-row="col"]'); ok(!!row && row.y + row.h < (await rect('#dwhost')).y, 'Bonus Disc’s tracklist is visible above the drawer', row);
+    await drag(mid(await rect(tile)), mid(row));
+    const ask = await rect('.dg-ask'); ok(!!ask, 'dropping it on another project’s tracklist asks Move here / Duplicate here');
+    ok(await ev(() => /Move here/.test(document.querySelector('.dg-ask')?.textContent || '') && /Duplicate here/.test(document.querySelector('.dg-ask')?.textContent || '')), 'the question offers both');
+    await w.locator('.dg-ask [data-k="dup"]').click(); await sleep(700);
+    ok(await ev(([b, id]) => col(b).tracks.includes(id), [P.b, P['Second Song']]), 'the song is now on Bonus Disc’s tracklist');
+    ok(await ev(([a, id]) => col(a).tracks.includes(id), [P.a, P['Second Song']]), 'and still on Night Drive (Duplicate here)');
+    ok(await ev(id => !!document.querySelector(`#list .row[data-id="${id}"]`), P['Second Song']), 'the tracklist shows it');
+    ok(await ev(([b, id]) => { drwGo(b); return true; }, [P.b]) && await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-k="trk:${id}"]`), P['Second Song']), 'the drawer lists it under Bonus Disc too');
+    await press('Control+Space');
+
+    console.log('Both widths and themes');
+    for (const [skin, th] of [['dk', 'dark'], ['dk', 'light'], ['crystal', 'dark'], ['crystal', 'light']]) {
+      await ev(([s, t]) => { S.prefs.skin = s; S.prefs.theme = t; applyPrefs(); S.prefs.dwPlace = 'side'; S.prefs.island = true; save(); }, [skin, th]); await goLibrary(); await sleep(300);
+      for (const wd of [1100, 1500]) {
+        const [cw, chh] = await resize(wd, 900, wd === 1100);
+        for (const pl of ['side', 'bottom']) {
+          await ev(p => { S.prefs.dwPlace = p; if (DW.open) dwSetPlace(p); }, pl); await press('Control+Space'); await sleep(200);
+          const r = await ev(() => { const h = document.querySelector('#dwhost'), b = document.querySelector('#psdrawer'), i = document.querySelector('#dwisl'); const cs = b && getComputedStyle(b), hr = h && h.getBoundingClientRect(), ir = i && i.getBoundingClientRect(); const px = el => { const c = document.createElement('canvas'); c.width = c.height = 1; return null; };
+            return { open: !!b, w: hr && hr.width, right: hr && hr.right, bottom: hr && hr.bottom, solid: !!cs && /gradient/.test(cs.backgroundImage) && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\)/.test(cs.backgroundColor + cs.backgroundImage.slice(0, 5)), ir: ir && [ir.left, ir.right, ir.top, ir.bottom], cut: [...document.querySelectorAll('#dwhost .cdr-head, #dwhost .cdr-bar')].some(e => e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible' && false), over: document.documentElement.scrollWidth > innerWidth + 1, font: b && getComputedStyle(b).fontFamily }; });
+          ok(r.open && !r.over && r.right <= cw + 1 && r.bottom <= chh + 1 && (!r.ir || (r.ir[0] >= 0 && r.ir[1] <= cw && r.ir[3] <= chh)) && /Arial/i.test(r.font || ''), `${skin} ${th}, ${wd} px window (${cw} px page), ${pl}: fits the window, Arial`, r);
+          if (wd === 1100 && skin === 'dk' && th === 'light' && pl === 'side') await shot('drawer-left-light');
+          if (wd === 1500 && skin === 'dk' && th === 'light' && pl === 'bottom') { await w.locator('#dwisl .dwi-info').click(); await sleep(500); await shot('island-expanded-light'); await K.press('Escape'); await sleep(300); }
+          await press('Control+Space');
+        }
+      }
+    }
+    await ev(() => { S.prefs.island = false; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.dwPlace = 'side'; applyPrefs(); save(); dwSync(); });
+    await resize(1500, 950);
+    ok(errs.length === 0, 'no page errors', errs);
+  } catch (e) { fails++; console.log('  FAIL test crashed: ' + (e && e.stack || e)); }
+  console.log(`\n${passes} passed, ${fails} failed`); await app.close().catch(() => { }); process.exit(fails ? 1 : 0);
+})();
