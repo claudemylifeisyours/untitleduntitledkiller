@@ -12,6 +12,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.138 · 2026-11-29
+
+- Music Store: on an album page the verified badge sits right next to the artist's name.
+- Clicking a song's "from" tag now keeps the message it came in lit up and in view after the chat finishes loading.
+- Settings: the Sounds volume slider and the Mods switches follow your theme, and plug-in descriptions are shown in full.
+- Social: the layout tips say "posts" instead of "feed".
+
 ## 2.0.137 · 2026-11-29
 
 - New themes: Pudding Cap (chocolate in dark mode, vanilla in light) with 3D keycap buttons and switch clicks, and Soundboard, styled like a dial telephone.
