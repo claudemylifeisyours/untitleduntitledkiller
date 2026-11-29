@@ -324,3 +324,29 @@ The Now Playing card (Simple / Advanced, tracklist, CD deck) is built inside the
 - **Both mirror playback over IPC.** The main window stays the one player. `preload.js` adds `tpDesktop.card` with `open(kind)` (`'widget'` or `'window'`), `close()`, `state(cb)` (receives `{ cur, playing, pos, dur, vol, rep, shuf, queue, proj, mode }`) and `send(cmd)` (`toggle`, `prev`, `next`, `seek`, `play-song`, `play-col`, `goto-col`, `mode`). `main.js` relays between the player window and the card windows (`card:state` out, `card:cmd` in) and closes them with the app.
 - **In the app:** the card's ⋯ menu already has Pop out, disabled with the tooltip "Needs the next installer". When `tpDesktop.card` exists, enable it, hide the island card while a window is open, and offer Widget / Window there.
 - Light and dark follow the app's theme (sent with the state); reduced motion is respected in both.
+
+## Folder style presets (owner, 2026-11-29)
+The drawer is artist-shaped today. People choose a **folder style** that fits how they work: **Artist**, **Producer** or **Manager / Label**.
+- They choose it on first use of the drawer, and can change it any time in Settings › Content Drawer or the drawer's ⋯ menu.
+- Switching style never moves or deletes files. It only changes the preset folders and how the drawer and Quick Drawer are laid out.
+- **Artist:** today's layout: Projects › versions › tracks, plus Materials.
+- **Producer:** projects and the drawer are organised around what producers use. The preset folders are:
+  - Drum Kits
+  - Samples & One-shots
+  - Loops
+  - MIDI
+  - Presets
+  - Plugins & VSTs (installers, plugin folders, licences)
+  - Templates (DAW templates)
+  - Beats (instrumentals, with BPM and key)
+  - Stems
+  - Sessions (DAW project files)
+  - Collabs
+  - Placements
+  Kits and folders can be shared with the normal share and export system (private links). Uploaded files aren't inspected. Reports go through the admin panel's takedown tools, as for everything else.
+- **Manager / Label:**
+  - A root **Artists** folder, with one folder per artist named after them and showing their picture.
+  - Inside each artist: their full discography as **Projects › Tracks**, plus an **All songs** view.
+  - The artists come from artist names on projects in the library. When group projects land, they also come from artists who added you as their Manager or Label. Those shared projects show here within the permissions the artist allowed.
+  - The Manager **Quick Drawer** shows artist names and pictures, then projects, then tracks, or all songs. It never shows project files or session material; those are only in the full Content Drawer.
+  - Manager/Label extras: Marketing, Press, Contracts & splits, Release plans.
