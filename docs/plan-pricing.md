@@ -119,3 +119,20 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
    agent doing fixes 2 and 3).
 5. The drawer rule says reaching the computer from anywhere is Artist and up. Streaming music from anywhere is now
    free, so that rule should cover source files only, not songs.
+
+### Answers (owner asked Claude to decide, 2026-11-29: "most ethical and economically viable … not to annoy users into buying cloud, but to offer as many benefits as we can")
+Principle: free stays genuinely useful and costs Compass almost nothing; cloud is sold on what it adds, never on
+taking things away.
+1. **Free streams from anywhere, peer-to-peer.** The phone connects straight to the home computer (the same direct,
+   encrypted link calls use). Compass's server only introduces the two devices, so it costs us nearly nothing. On the
+   same Wi-Fi it never leaves the house. Only when a direct link is impossible (strict networks) does it fall back to
+   our relay. Until peer-to-peer ships with the installer, today's relay keeps working as is.
+2. **Pro is the exception for downloads:** Pro can save offline copies straight off your own computer (peer-to-peer, no
+   cloud storage, no cost to us). Free downloads for offline only what's in the cloud.
+3. **Cost guard, not a wall:** free accounts get a fair-use relay allowance (e.g. 10 GB a month, only used when
+   peer-to-peer fails). Past it, songs still stream, at standard quality (e.g. 160 kbps) instead of the original,
+   until next month. Paid and Pro: no allowance, full quality. Nothing ever stops playing.
+4. **Drawer "from anywhere" is for source files only** (Artist and up, or Pro). Songs stream for everyone.
+- **What cloud is sold on** (shown as benefits, never as nags): plays when your computer is off; offline downloads;
+  original quality everywhere; backup if the computer dies; instant on every device; Content Drawer sync, version
+  history and sharing.
