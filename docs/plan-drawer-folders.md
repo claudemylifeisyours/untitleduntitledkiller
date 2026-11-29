@@ -22,6 +22,9 @@ Projects/
       Materials/
         Cover Art/                        ← covers, drafts, finals
           Project Files/                  ← .psd .ai .afdesign .xcf .procreate …
+        CDs/                              ← the project's CD designs from the Creator
+        Vinyls/                           ← the project's vinyl designs
+        Kits/                             ← CD and vinyl kit exports (print kits)
         Marketing/                        ← posts, flyers, banners, billboards, videos
           Project Files/
         Project Files/                    ← asset libraries and design files that aren't one cover or one post
@@ -43,3 +46,23 @@ Projects/
 ## Filters
 - Filters gain **Project files**, with sub-choices: Song, Instrumental, Audio, Cover Art, Marketing, Other. Pick any mix, e.g. "only DAW sessions for instrumentals".
 - Existing filters (Audio, Images, Covers, CDs, Vinyls, PSDs), search and the path bar keep working across the new tree.
+
+## Owner addition (2026-11-29): "CD's and vinyls and kits go in materials"
+Materials order: Cover Art, CDs, Vinyls, Kits, Marketing, Project Files (› Web Links). The top-level CDs and Vinyls
+type folders stay as views across all projects.
+
+## Stage 2: shared folders (owner: "folders can be shared and synced across multiple users")
+Built after the folder tree lands. It is an online feature, so it needs the worker, tests and admin panel controls.
+- **Share any folder** (a whole project, one version, one track, Materials, or a folder you made). Right-click › Share…
+  Add people by Compass username, or make an invite link. Roles: **Can view** (play, download if allowed) and
+  **Can edit** (add, move, rename, delete inside). Only the owner can share it further, change roles or stop sharing.
+- **Synced:** everyone sees the same folder and the same files. Changes show up for the others within seconds, with
+  who changed what. A shared folder shows a people badge; "Shared with me" sits at the top of the drawer tree.
+- **Storage:** files live in Compass's cloud (R2) and count against the folder owner's plan. Uploads by editors count
+  against the owner too, and stop when the owner is full.
+- **Privacy:** unreleased music is sensitive. Files are encrypted on the device with a folder key that only members
+  hold (the Messages encryption pattern), so the server stores ciphertext. Removing a member rotates the key.
+- **Safety:** blocks apply (a blocked person can't be added); leaving a folder is one click; the owner can remove anyone.
+- **Admin panel:** list shared folders (name, owner, member count, storage, last activity); see members; remove a
+  member; take a folder down; ban an account from sharing. File contents are never shown (they're encrypted).
+- **Phone and web:** "Shared with me" and playing/downloading work there too; editing follows desktop.
