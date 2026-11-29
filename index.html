@@ -664,7 +664,7 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 .cinfo .stat { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 .pact { display: flex; align-items: center; gap: 6px; margin-top: 6px; position: relative; }
 .playbig { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--onink); margin-right: 10px; transition: transform .2s var(--ease); } .playbig:hover { transform: scale(1.05); }
-.pact .pa { width: 40px; height: 40px; color: var(--ink2); } .pact .pa:hover { color: var(--ink); }
+.pact .pa { width: 40px; height: 40px; color: var(--ink2); } .pact .pa:hover { color: var(--ink); } .pact .qd-hero { margin: 0 6px 0 -5px; } /* owner: the folder key sits exactly between the CD key and Play (equal gaps) */
 .pa-share { position: relative; } .pa-share .share-pop { top: calc(100% + 8px); left: 0; right: auto; }
 .hide-folder { display: none; }
 
@@ -9533,7 +9533,7 @@ function qdrawHTML(id, f) { const c = col(id); if (!c) return ''; const T = colT
   else body = `<div class="qd-folds">${fold('cov', 'Cover Art', cov.length, 'image')}${fold('songs', 'Songs', T.length, 'music')}</div>`;
   return `<div class="qd-head">${f ? `<button class="linkbtn qd-back" data-act="qd-go" data-k="">${ico('chevL', 14)} ${esc(c.name)}</button>` : ''}<h2>${f === 'cov' ? 'Cover Art' : f === 'songs' ? 'Songs' : esc(c.name)}</h2>${f === 'songs' ? '<p class="faint">The version of each song that plays in the tracklist. Double-click to play. Ctrl or Shift + click, or Ctrl+A, to pick several.</p>' : f === 'cov' ? '<p class="faint">Double-click a cover to export it. Ctrl or Shift + click, or Ctrl+A, to pick several.</p>' : ''}</div>
     <div class="qd-body">${body}</div>
-    <div class="crow qd-foot" id="qdfoot">${foot}<span class="grow"></span><button class="btn" data-act="qd-full" data-id="${c.id}">${ico('folder', 14)} Open Content Drawer</button><button class="btn primary" data-act="close-modal">Close</button></div>`; }
+    <div class="crow qd-foot" id="qdfoot">${foot}<span class="grow"></span>${isMine(c) && isVerified(c) ? '' /* owner: digital albums are not in the Content Drawer */ : `<button class="btn" data-act="qd-full" data-id="${c.id}">${ico('folder', 14)} Open Content Drawer</button>`}<button class="btn primary" data-act="close-modal">Close</button></div>`; }
 function drwSendHTML() { const S2 = UI.ds; if (!S2) return ''; const n = S2.items.length;
   return `<div class="cov-head"><h2>Send to…</h2><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div>
     <div class="cov-body"><p class="faint small" style="margin:0 0 8px">${esc(n === 1 ? S2.names[0] : plural(n, 'file'))}</p><input id="dsq" class="ds-q" type="search" placeholder="Search projects, versions and folders" aria-label="Search places" autocomplete="off" value="${esc(S2.q)}">
