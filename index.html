@@ -1579,6 +1579,52 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-dh span:nth-child(1) { flex: 1 1 0; } .cdr-dh span:nth-child(2) { flex: 0 0 150px; } .cdr-dh span:nth-child(3) { flex: 0 0 170px; }
 .cdr-th { position: relative; display: grid; place-items: center; width: 100%; height: var(--cdr-tile, 84px); border-radius: 6px; overflow: hidden; background: repeating-conic-gradient(rgba(128,128,128,.22) 0 25%, transparent 0 50%) 0 0/12px 12px; }
 .cdr-th img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+/* group projects (bh-collab): the collaborator badge, the Collaborators panel, Shared with me, contribution forms and review */
+.co-bdg { position: absolute; top: -7px; right: -7px; z-index: 4; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--panel3); color: var(--ink); font: 700 11px/1 Arial, Helvetica, sans-serif; box-shadow: 0 0 0 2.5px var(--co-ring, var(--panel)), 0 2px 6px -1px rgba(0,0,0,.45); pointer-events: auto; }
+.co-bdg img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.co-bdg.co-big { position: relative; top: 0; right: 0; width: 38px; height: 38px; flex: none; font-size: 15px; box-shadow: none; }
+.co-bdg.inl { position: relative; top: 0; right: 0; display: inline-grid; vertical-align: middle; width: 22px; height: 22px; box-shadow: none; }
+.cdr-th.co-b, .qd-ic.co-b { overflow: visible; } .cdr-a { --co-ring: var(--p3); } .cdr-a:hover { --co-ring: var(--p4); } .cdr-a.cdr-sel { --co-ring: color-mix(in srgb, var(--pt) 16%, var(--p3)); } .qd-t { --co-ring: var(--panel); }
+.cdr-grid:has(.co-bdg) { padding-top: 12px; padding-right: 14px; } .qd-grid:has(.co-bdg) { padding-top: 10px; }
+.cdr-det .co-bdg:not(.co-big) { top: -4px; right: -5px; width: 18px; height: 18px; font-size: 9px; }
+.co-dec { position: absolute; left: 3px; bottom: 3px; z-index: 3; padding: 1px 6px; border-radius: 999px; font: 700 10px/1.4 Arial, sans-serif; font-style: normal; background: #8a2a2a; color: #fff; }
+.co-key { color: var(--ink2); }
+.co-ov { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--scrim); }
+.co-dlg { position: relative; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px 24px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); box-shadow: 0 30px 80px -24px var(--shadow); font-family: Arial, Helvetica, sans-serif; font-size: 15px; }
+.co-dlg.co-small { width: min(460px, 100%); } .co-dlg.co-form, .co-dlg.co-rev { width: min(620px, 100%); }
+.co-hd { display: flex; align-items: center; gap: 10px; } .co-hd h2 { flex: 1; margin: 0; font-size: 22px; } .co-sub { margin: 4px 0 12px; font-size: 15px; }
+.co-sec { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); } .co-sec h3 { margin: 0 0 8px; font-size: 17px; }
+.co-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; } .co-row label, .co-dlg .lab { display: grid; gap: 4px; font-size: 14px; color: var(--ink2); font-weight: 700; } .co-dlg .lab { margin-top: 10px; }
+.co-dlg select, .co-dlg textarea.field, .co-dlg input.field { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 38px; }
+.co-dlg select { width: 100%; max-width: 100%; } .co-row select { width: auto; min-width: 140px; }
+.co-code { display: flex; gap: 8px; margin-top: 10px; } .co-code .field { flex: 1; min-width: 0; font-family: monospace; font-size: 13px; }
+.co-mem { padding: 12px; margin: 10px 0 0; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
+.co-mh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .co-mn { flex: 1; min-width: 150px; display: grid; } .co-mn small { color: var(--ink3); font-size: 13px; }
+.co-r { display: flex; align-items: center; gap: 6px; }
+.co-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; margin-top: 12px; } .co-g { display: grid; gap: 3px; font-size: 13px; color: var(--ink2); font-weight: 700; }
+.co-fl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .co-fi { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--panel3); font-size: 13px; } .co-fi.lk { outline: 1px solid #b04a4a; } .co-fi small { color: var(--ink3); }
+.co-inv { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); } .co-inv > span { flex: 1; } .co-inv small { margin-left: 6px; }
+.co-ft { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; } .co-ft .grow, .co-top .grow, .co-sh .grow { flex: 1; }
+.co-ask { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: var(--scrim); border-radius: 22px; padding: 16px; } .co-askb { width: min(420px, 100%); padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 50px -20px var(--shadow); } .co-askb h3 { margin: 0 0 6px; font-size: 18px; }
+.co-ck { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 12px 0 0; font-weight: 700; font-size: 15px; } .co-ck input { width: 18px; height: 18px; } .co-ck small { flex-basis: 100%; padding-left: 26px; font-weight: 400; font-size: 13px; }
+.co-top { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; flex-wrap: wrap; } .co-top p { margin: 0; font-size: 15px; flex: 1; }
+.co-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.co-pc { display: grid; gap: 10px; text-align: left; padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); cursor: pointer; font: inherit; } .co-pc:hover { background: var(--panel2); } .co-pn { font-size: 19px; font-weight: 700; } .co-po { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: 14px; }
+.co-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--panel3); color: var(--ink); font-size: 13px; font-weight: 700; width: fit-content; } .co-chip.st-pending { background: color-mix(in srgb, var(--acc) 30%, var(--panel3)); } .co-chip.st-committed { background: #245a3a; color: #fff; } .co-chip.st-declined { background: #6a2a2a; color: #fff; }
+.co-empty { display: grid; place-items: center; text-align: center; gap: 6px; padding: 40px 16px; color: var(--ink2); }
+.co-ph h2 { margin: 0; font-size: 26px; } .co-ph p { margin: 4px 0 14px; color: var(--ink2); font-size: 16px; }
+.co-sh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .co-sh h3 { margin: 0; font-size: 18px; }
+.co-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .co-it { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--panel2); font-size: 15px; } .co-in { flex: 1; min-width: 120px; } .co-img { height: 54px; border-radius: 6px; } .co-ly pre { white-space: pre-wrap; font: inherit; margin: 8px 0 0; color: var(--ink2); } .co-ly { display: block; }
+.co-mine { display: grid; gap: 6px; margin-top: 10px; } .co-mc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 12px; border-left: 3px solid var(--acc); background: var(--panel2); border-radius: 6px; } .co-mc b { flex: 1; min-width: 140px; }
+.co-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .co-fc { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--panel3); font-size: 14px; }
+.co-tl { list-style: decimal inside; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; } .co-tl li { display: flex; align-items: center; gap: 6px; } .co-tl .field { flex: 1; }
+.co-who { display: flex; align-items: center; gap: 12px; margin: 8px 0; } .co-who > div { flex: 1; display: grid; }
+.co-meta { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 8px 0; padding: 12px; background: var(--panel2); border-radius: 12px; font-size: 15px; } .co-meta dt { color: var(--ink3); font-weight: 700; } .co-meta dd { margin: 0; }
+.co-parts { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; } .co-parts li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--panel2); } .co-parts li.done { opacity: .7; } .co-parts label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 160px; } .co-parts em { font-style: normal; color: var(--ink3); font-size: 13px; } .co-parts audio { height: 32px; max-width: 100%; }
+.co-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 2px 0; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); min-width: 230px; } .co-ci { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--panel3); } .co-cm { flex: 1; display: grid; min-width: 120px; } .co-cm small { color: var(--ink3); } .co-st { font-weight: 700; color: var(--ink2); }
+.co-nsw { padding: 8px 0 12px; } .co-nsw .seg button em { font-style: normal; margin-left: 5px; padding: 0 6px; border-radius: 999px; background: #c0392b; color: #fff; font-size: 12px; }
+.nt-co.new { background: color-mix(in srgb, var(--acc) 10%, transparent); }
+
 .cdr-fold { background: none; color: var(--pt2); } .cdr-fold .ic { width: 80%; height: 80%; stroke-width: 1.3; } .cdr-fold .ic path { fill: color-mix(in srgb, var(--pt) 9%, transparent); }
 .cdr-fold .cdr-tyi { position: absolute; left: 50%; top: 57%; transform: translate(-50%, -50%); color: var(--pt); opacity: .85; display: grid; } .cdr-fold .cdr-tyi .ic { width: 22px; height: 22px; } /* bh-cover-stickers: a Creator type folder */
 .cdr-fold img { position: absolute; left: 50%; top: 57%; width: 38%; height: 38%; transform: translate(-50%, -50%); object-fit: cover; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
@@ -6467,6 +6513,7 @@ function renderProject(m) {
           ${isFolder(c) || isMine(c) || c.example ? '' : `<button class="btn sm primary" data-act="shr-open" data-k="project" data-id="${c.id}">${ico('link', 14)} Share link…</button>`}
           <button class="btn sm" data-act="meta-export-all" data-id="${c.id}">${ico('save', 14)} Export song info (.txt)</button>
           ${isMine(c) && isVerified(c) && S.ledger && Ledger.access(c).state === 'owned' && Ledger.access(c).r.lend !== false ? `<button class="btn sm" data-act="tok-lend" data-id="${c.id}">${ico('user', 14)} Lend to someone…</button>` : ''}</div></span>
+        ${isFolder(c) || isMine(c) || c.example ? '' : `<button class="ico pa co-key" data-act="co-open" data-id="${c.id}" title="Collaborators" aria-label="Collaborators">${ico('userPlus', 20)}</button>`}
         <button class="ico pa" data-act="proj-more" data-id="${c.id}" title="More" aria-label="More options">${ico('dots', 22)}</button>
       </div>
     </div></section>
@@ -8702,14 +8749,14 @@ const drwTag = s => String(s || '').toLowerCase().replace(/[\s_]+/g, ' ').replac
 /* the stored shape, checked (it can come from the cloud) */
 function drwClean(D) {
   if (!D || typeof D !== 'object' || Array.isArray(D)) return null; const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
-  const folders = (Array.isArray(D.folders) ? D.folders : []).filter(f => f && typeof f.id === 'string' && /^[\w-]{1,24}$/.test(f.id)).slice(0, 500).map(f => ({ id: f.id, name: s(f.name, 60).trim() || 'Folder', p: typeof f.p === 'string' ? f.p : null }));
+  const folders = (Array.isArray(D.folders) ? D.folders : []).filter(f => f && typeof f.id === 'string' && /^[\w-]{1,24}$/.test(f.id)).slice(0, 500).map(f => ({ id: f.id, name: s(f.name, 60).trim() || 'Folder', p: typeof f.p === 'string' ? f.p : null, ...(f.co && typeof f.co.u === 'string' && /^[\w-]{1,128}$/.test(f.co.u) && typeof f.co.f === 'string' && /^[\w-]{1,64}$/.test(f.co.f) ? { co: { u: f.co.u, f: f.co.f, ...(f.co.l ? { l: 1 } : {}) } } : {}) }));
   const ids = new Set(folders.map(f => f.id)), byId = new Map(folders.map(f => [f.id, f])), okRef = x => ids.has(x) || DRW_VREF.test(x || ''); /* bh-drawer-folders: a folder or file may sit in a preset (virtual) folder, found by its stable id */
   folders.forEach(f => { if (!okRef(f.p) || f.p === f.id) f.p = null; });
   folders.forEach(f => { let x = f, n = 0; while (x && x.p && n < 70) { x = byId.get(x.p); n++; } if (n >= 70) f.p = null; }); /* no loops */
   const items = {}, I = D.items && typeof D.items === 'object' && !Array.isArray(D.items) ? D.items : {};
   for (const [k, v] of Object.entries(I).slice(0, 3000)) { if (k.length > 200 || /^(__proto__|constructor|prototype)$/.test(k) || !v || typeof v !== 'object') continue;
     const o = {}, tags = [...new Set((Array.isArray(v.tags) ? v.tags : []).filter(t => typeof t === 'string').map(drwTag).filter(Boolean))].slice(0, 16), parts = [...new Set((Array.isArray(v.parts) ? v.parts : []).filter(p => DRW_PART[p]))];
-    if (okRef(v.f)) o.f = v.f; if (tags.length) o.tags = tags; if (parts.length) o.parts = parts; if (s(v.name, 60).trim()) o.name = s(v.name, 60).trim(); if (v.hid) o.hid = 1; if (Object.keys(o).length) items[k] = o; }
+    if (okRef(v.f)) o.f = v.f; if (tags.length) o.tags = tags; if (parts.length) o.parts = parts; if (s(v.name, 60).trim()) o.name = s(v.name, 60).trim(); if (v.hid) o.hid = 1; if (typeof v.by === 'string' && /^[\w-]{1,128}$/.test(v.by)) o.by = v.by; if (typeof v.cid === 'string' && /^[\w-]{1,64}$/.test(v.cid)) o.cid = v.cid; if (/^(pending|partial|committed|kept|declined)$/.test(v.cst)) o.cst = v.cst; if (Object.keys(o).length) items[k] = o; }
   const ups = (Array.isArray(D.ups) ? D.ups : []).filter(u => u && typeof u.src === 'string' && /^cdimg:[\w-]{1,40}$/.test(u.src)).slice(0, 1000).map(u => ({ src: u.src, name: s(u.name, 60).trim() || 'Image', ...(u.file ? { file: 1 } : {}), ...(typeof u.lk === 'string' && /^cdimg:[\w-]{1,40}$/.test(u.lk) && u.lk !== u.src ? { lk: u.lk } : {}) }));
   const keep = {}; if (D.keep && typeof D.keep === 'object' && !Array.isArray(D.keep)) for (const k of Object.keys(D.keep).slice(0, 500)) if (D.keep[k] && (k === 'root' || ids.has(k) || DRW_VREF.test(k))) keep[k] = 1; /* bh-drawer-sendto: folders kept on this computer */
   const vers = (Array.isArray(D.vers) ? D.vers : []).filter(x => x && typeof x.id === 'string' && /^[\w-]{1,24}$/.test(x.id) && x.id !== 'm').slice(0, 50).map(x => ({ id: x.id, name: s(x.name, 40).trim() || 'Version', ...(Array.isArray(x.tracks) ? { tracks: x.tracks.filter(t => typeof t === 'string').slice(0, 500) } : {}) }));
@@ -9079,13 +9126,13 @@ function drwTileHTML(a, flat) {
   const tags = a.it.tags || [], parts = a.it.parts || [];
   const gl = drwGlyph(a, 28);
   return `<div class="cdr-a" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="a" data-type="${a.type}" data-c="${a.c.id}" data-k="${esc(a.src)}">`
-    + `<span class="cdr-th ${a.type === 'audio' || gl ? 'cdr-au' : ''}">${drwThumb(a) ? `<img src="${drwThumb(a)}" alt="" draggable="false" loading="lazy">` : ''}${a.type === 'audio' ? `<i class="cdr-aui">${ico('music', 22)}</i>` : gl ? `<i class="cdr-gl">${gl}</i>` : ''}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
+    + `<span class="cdr-th ${a.type === 'audio' || gl ? 'cdr-au' : ''}${coWhoOf(a.c, a) ? ' co-b' : ''}">${coTileBadge(a.c, a)}${a.it.cst === 'declined' ? '<i class="co-dec" title="Declined">Declined</i>' : ''}${drwThumb(a) ? `<img src="${drwThumb(a)}" alt="" draggable="false" loading="lazy">` : ''}${a.type === 'audio' ? `<i class="cdr-aui">${ico('music', 22)}</i>` : gl ? `<i class="cdr-gl">${gl}</i>` : ''}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
     + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : DRW_TYPE[a.type][2] + (drwNoPath(a) ? ' · copy saved' : ''))}</span>`
     + `<span class="cdr-tags">${tags.slice(0, 3).map(t => `<i class="cdr-tag">${esc(t)}</i>`).join('')}${tags.length > 3 ? `<i class="cdr-tag">+${tags.length - 3}</i>` : ''}</span></div>`;
 }
-function drwFolderHTML(kind, c, loc, name, sub, cover, badge) {
+function drwFolderHTML(kind, c, loc, name, sub, cover, badge, by) {
   return `<div class="cdr-a cdr-f" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="${kind}" data-c="${c.id}" data-k="${esc(loc)}" data-drop="${esc(loc)}">`
-    + `<span class="cdr-th cdr-fold">${ico('folder', 64)}${cover ? `<img src="${cover}" alt="" draggable="false" loading="lazy">` : ''}${badge ? `<i class="cdr-tyi">${badge}</i>` : ''}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-tags"></span></div>`;
+    + `<span class="cdr-th cdr-fold${by ? ' co-b' : ''}">${by ? coBadge(by) : ''}${ico('folder', 64)}${cover ? `<img src="${cover}" alt="" draggable="false" loading="lazy">` : ''}${badge ? `<i class="cdr-tyi">${badge}</i>` : ''}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-tags"></span></div>`;
 }
 function drwPaintGrid() {
   const el = $('#cdrgrid'); if (!el) return; const V = drwView(), P = drwParse(DRW.loc); DRW.view = V;
@@ -9093,7 +9140,7 @@ function drwPaintGrid() {
   const items = c => plural(drwAssets(c, true).length, 'asset'), kind = V.kind || 'projects', K = DRW_KINDS.find(k => k[0] === kind), inK = c => { if (!K[2]) return items(c); const f = drwTypeFolder(kind, c); return plural((f ? drwAssets(c, true).filter(a => drwSub(c, f.id).has(drwIn(c, a))).length : 0) + drwTypeAssets(c, K[2]).length, 'file'); };
   let html = (V.types || []).map(t => `<div class="cdr-a cdr-f cdr-ty" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="t" data-c="" data-k="T:${t[0]}"><span class="cdr-th cdr-fold">${ico('folder', 64)}<i class="cdr-tyi">${ico(t[3], 22)}</i></span><span class="cdr-n">${esc(t[1])}</span><span class="cdr-ty">${plural(drwProjects().length, 'project')}</span><span class="cdr-tags"></span></div>`).join('')
     + V.projects.map(c => drwFolderHTML('p', c, drwTypeLoc(kind, c.id), c.name, (c.id === ((typeof cdActive === 'function' && cdActive() && cdCol()) || {}).id ? 'Editing · ' : '') + inK(c), cov(c))).join('')
-    + (P.c ? V.folders.map(f => { const n = drwCount(P.c, f.id), cu = (drwOf(P.c).icons || {})[f.id]; return drwFolderHTML('f', P.c, drwLoc(P.c.id, f.id), f.name, plural(n, 'asset'), '', f.pre || cu ? drwIconHTML(P.c, f.id, 22) : ''); }).join('') : '')
+    + (P.c ? V.folders.map(f => { const n = drwCount(P.c, f.id), cu = (drwOf(P.c).icons || {})[f.id]; return drwFolderHTML('f', P.c, drwLoc(P.c.id, f.id), f.name, plural(n, 'asset'), '', f.pre || cu ? drwIconHTML(P.c, f.id, 22) : '', f.co && f.co.u); }).join('') : '')
     + V.assets.map(a => drwTileHTML(a, V.flat && !P.c)).join('');
   const det = S.cd.drawerView === 'list'; el.classList.toggle('cdr-det', det); if (det && html) html = '<div class="cdr-dh" aria-hidden="true"><span>Name</span><span>Type</span><span>Tags</span></div>' + html;
   if (!html) html = `<p class="cdr-empty">${drwFiltering() ? 'No assets match the current search and filters.' : 'This folder is empty. Import images, or drag assets here from another folder.'}</p>`;
@@ -9311,9 +9358,9 @@ addEventListener('keydown', e => { if (!UI.modal || UI.modal.kind !== 'qdraw' ||
 function qdrawHTML(id, f) { const c = col(id); if (!c) return ''; const T = colTracks(c), cov = [...(c.covers || [])].sort((a, b) => (b.id === c.cover) - (a.id === c.cover));
   const fold = (k, label, n, icon) => `<button class="qd-fold" data-act="qd-go" data-k="${k}"><span class="qd-ficon">${ico('folder', 44)}<i>${ico(icon, 18)}</i></span><b>${label}</b><small>${n} ${n === 1 ? 'item' : 'items'}</small></button>`;
   let body, foot = '';
-  if (f === 'cov') { body = cov.length ? `<div class="qd-grid">${cov.map(cv => { const u = srcs['thumb:' + cv.id] || srcs['art:' + cv.id]; return `<div class="qd-t${qvOn(cv.id) ? ' on' : ''}" data-qk="${cv.id}"><button class="qd-tb" data-act="qd-pick" data-k="${cv.id}" aria-pressed="${qvOn(cv.id)}" title="Click to select (Ctrl or Shift for more), double-click to export"><span class="qd-ic qd-img">${u ? `<img src="${u}" alt="" draggable="false">` : ico('image', 34)}${cv.id === c.cover ? '<em>In use</em>' : ''}</span><b>${esc(c.name)} cover</b></button><button class="qd-td" data-act="cov-export" data-id="${c.id}" data-k="${cv.id}" title="Export" aria-label="Export this cover">${ico('save', 15)}</button></div>`; }).join('')}</div>` : '<p class="qd-none">No cover art yet.</p>';
+  if (f === 'cov') { body = cov.length ? `<div class="qd-grid">${cov.map(cv => { const u = srcs['thumb:' + cv.id] || srcs['art:' + cv.id]; return `<div class="qd-t${qvOn(cv.id) ? ' on' : ''}" data-qk="${cv.id}"><button class="qd-tb" data-act="qd-pick" data-k="${cv.id}" aria-pressed="${qvOn(cv.id)}" title="Click to select (Ctrl or Shift for more), double-click to export"><span class="qd-ic qd-img${cv.coBy ? ' co-b' : ''}">${cv.coBy ? coBadge(cv.coBy) : ''}${u ? `<img src="${u}" alt="" draggable="false">` : ico('image', 34)}${cv.id === c.cover ? '<em>In use</em>' : ''}</span><b>${esc(c.name)} cover</b></button><button class="qd-td" data-act="cov-export" data-id="${c.id}" data-k="${cv.id}" title="Export" aria-label="Export this cover">${ico('save', 15)}</button></div>`; }).join('')}</div>` : '<p class="qd-none">No cover art yet.</p>';
     foot = qvFoot(c, f); }
-  else if (f === 'songs') { body = T.length ? `<div class="qd-grid">${T.map((t, i) => `<div class="qd-t${qvOn(t.id) ? ' on' : ''}" data-qk="${t.id}"><button class="qd-tb" data-act="qd-pick" data-k="${t.id}" aria-pressed="${qvOn(t.id)}" title="Click to select (Ctrl or Shift for more), double-click to play"><span class="qd-ic qd-dic"><span class="qd-disc" data-ink-skip style="${qvDiscBg(c)}"></span><small data-ink-skip>${i + 1}</small></span><b>${esc(dispTitle(t))}</b></button><button class="qd-td" data-act="bulk-export" data-k="${t.id}" title="Export" aria-label="Export ${esc(dispTitle(t))}">${ico('save', 15)}</button></div>`).join('')}</div>` : '<p class="qd-none">No songs yet.</p>';
+  else if (f === 'songs') { body = T.length ? `<div class="qd-grid">${T.map((t, i) => `<div class="qd-t${qvOn(t.id) ? ' on' : ''}" data-qk="${t.id}"><button class="qd-tb" data-act="qd-pick" data-k="${t.id}" aria-pressed="${qvOn(t.id)}" title="Click to select (Ctrl or Shift for more), double-click to play"><span class="qd-ic qd-dic${t.coBy ? ' co-b' : ''}">${t.coBy ? coBadge(t.coBy) : ''}<span class="qd-disc" data-ink-skip style="${qvDiscBg(c)}"></span><small data-ink-skip>${i + 1}</small></span><b>${esc(dispTitle(t))}</b></button><button class="qd-td" data-act="bulk-export" data-k="${t.id}" title="Export" aria-label="Export ${esc(dispTitle(t))}">${ico('save', 15)}</button></div>`).join('')}</div>` : '<p class="qd-none">No songs yet.</p>';
     foot = qvFoot(c, f); }
   else body = `<div class="qd-folds">${fold('cov', 'Cover Art', cov.length, 'image')}${fold('songs', 'Songs', T.length, 'music')}</div>`;
   return `<div class="qd-head">${f ? `<button class="linkbtn qd-back" data-act="qd-go" data-k="">${ico('chevL', 14)} ${esc(c.name)}</button>` : ''}<h2>${f === 'cov' ? 'Cover Art' : f === 'songs' ? 'Songs' : esc(c.name)}</h2>${f === 'songs' ? '<p class="faint">The version of each song that plays in the tracklist. Double-click to play. Ctrl or Shift + click, or Ctrl+A, to pick several.</p>' : f === 'cov' ? '<p class="faint">Double-click a cover to export it. Ctrl or Shift + click, or Ctrl+A, to pick several.</p>' : ''}</div>
@@ -9475,6 +9522,7 @@ function drwFolderMenu(kind, c, loc) {
   if (nd && nd.k === 'pf' && T) X.push({ label: 'Link project file…', act: 'cdr-linkproj', k: loc, icon: 'link' });
   if (nd && ((nd.k === 'part' && T && T.part !== 'i') || (nd.k === 'part' && T && /\.[sa]$/.test(nd.id)) || nd.k === 'grp')) X.push({ label: 'Add audio…', act: 'cdr-addaudio', k: loc, icon: 'import' });
   if (nd && nd.k === 'part' && T && T.part === 'i') X.push({ label: 'Add instrumental…', act: 'cdr-addinst', k: loc, icon: 'import' });
+  X.push(...coMenuItems(kind, c, loc, nd));
   if (nd && nd.k === 'trk') X.push({ label: 'Move Up', act: 'cdr-trkup', k: loc, icon: 'up' }, { label: 'Move Down', act: 'cdr-trkdn', k: loc, icon: 'chevD' });
   const canRen = kind === 'f' && (!pre || nd.k === 'trk' || (nd.k === 'ver' && nd.ver !== 'm')), canDel = kind === 'f' && (!pre || (nd.k === 'ver' && nd.ver !== 'm'));
   return [{ head: kind === 'p' ? c.name : drwLocName(loc) }, { label: 'Open', act: 'cdr-go', k: loc, icon: 'folder', kbd: 'Enter' }, ...(kind === 'p' && dwMounted() ? [{ label: 'Open project', act: 'dw-open', id: c.id, icon: 'disc' }] : []), { sep: 1 }, { label: 'New Folder', act: 'cdr-newf', k: loc, icon: 'plus' }, { label: 'Import…', act: 'cdr-import', k: loc, icon: 'import' }, ...X,
@@ -13549,6 +13597,7 @@ function msgParse(kind, j) {
   if (j.voice) out.voice = tgVoiceRef(j.voice);
   if (j.poll && typeof j.poll.q === 'string' && Array.isArray(j.poll.opts)) out.poll = { q: s(j.poll.q, 300), opts: j.poll.opts.slice(0, 10).map(o => s(o, 100)), multi: !!j.poll.multi };
   if (j.nf) out.nf = true;
+  if (j.collab && typeof j.collab.inv === 'string') out.collab = { inv: s(j.collab.inv, 64), project: s(j.collab.project, 200), role: s(j.collab.role, 40), owner: s(j.collab.owner, 80) }; /* a project invite card (bh-collab) */
   if (kind === 'react') { out.hidden = true; out.react = { to: s(j.to, 64), e: TG_EMO_RE.test(s(j.e, 16)) ? j.e : '', on: j.on !== false }; } /* an emoji, never text */
   if (kind === 'vote') { out.hidden = true; out.vote = { to: s(j.to, 64), opts: Array.isArray(j.opts) ? j.opts.filter(i => Number.isInteger(i) && i >= 0 && i < 10).slice(0, 10) : [] }; }
   if (kind === 'meta') { out.hidden = true; out.about = s(j.about, 500); out.photo = j.photo ? tgImgRef(j.photo) : null; }
@@ -13913,6 +13962,9 @@ async function socNotifCount() { if (!socIn() || Date.now() - (UI.socNotifAt || 
   const onNotif = S.view === 'social' && (UI.soc.stack[0] || {}).k === 'notif' && !document.hidden; if (onNotif) { S.socNotifSeen = Date.now(); save(); }
   UI.socNotifN = r.data.items.filter(x => x.at > (S.socNotifSeen || 0)).length; socSidePaint(); socBadge(); ntSocNew(r.data.items, onNotif); }
 function socNotifHTML(s) {
+  if (((UI.soc && UI.soc.ntSide) || 'social') === 'projects') return coNotifSwitch() + coNotifHTML(); /* Notifications: Social | Projects */
+  return coNotifSwitch() + socNotifHTMLS(s); }
+function socNotifHTMLS(s) {
   if (s.err && !s.items.length) return socErrBox(s.err, 'soc-reload');
   if (!s.loaded) return socSkeleton();
   if (!s.items.length) return `<div class="soc-empty">${ico('bell', 34)}<h3>Nothing yet</h3><p>Likes, replies and new followers show up here.</p></div>`;
@@ -14488,7 +14540,7 @@ function tgVoiceRef(v) { const f = tgFileRef({ ...v, name: 'Voice message' }); i
 function tgImgRef(p) { const f = tgFileRef({ ...p, name: 'photo' }); return f ? { ...f, kind: 'img', type: /^image\/(webp|jpeg|png)$/.test(p.type) ? p.type : 'image/webp' } : null; }
 /** One line about a message, for the chat list, notification cards, replies and the pin bar. */
 function tgPreview(p) { if (!p) return ''; if (p.deleted) return 'Message deleted'; if (p.bad) return 'Couldn\'t decrypt this message';
-  return (p.fwd ? 'Forwarded: ' : '') + (p.text || (p.voice ? 'Voice message' + (p.voice.dur ? ' (' + sbFmt(p.voice.dur) + ')' : '') : p.poll ? 'Poll: ' + p.poll.q : p.file ? (p.file.kind === 'file' ? 'File: ' + p.file.name : 'Audio') : p.img ? 'Photo' : '')); }
+  return (p.fwd ? 'Forwarded: ' : '') + (p.text || (p.collab ? 'Project invite: ' + p.collab.project : p.voice ? 'Voice message' + (p.voice.dur ? ' (' + sbFmt(p.voice.dur) + ')' : '') : p.poll ? 'Poll: ' + p.poll.q : p.file ? (p.file.kind === 'file' ? 'File: ' + p.file.name : 'Audio') : p.img ? 'Photo' : '')); }
 const tgWho = (c, uid) => { const M = msgM(); if (uid === M.uid) return 'You'; const x = (c && c.members || []).find(y => y.uid === uid); const h = x && x.handle; return h ? ((UI.soc.people[h] || {}).name || '@' + h) : c && c.kind === 'channel' ? msgName(c) : 'Someone'; };
 
 /* ---------- the chat list: folders, pinned and archived chats, Saved Messages ---------- */
@@ -14524,6 +14576,7 @@ function tgBubble(m, p, o) {
     if (p.voice) parts.push(tgVoiceHTML(p.voice));
     if (p.file) parts.push(p.file.kind === 'file' ? tgFileHTML(p.file) : msgAudHTML(p.file));
     if (p.poll) parts.push(tgPollHTML(m, p, T.votes[m.id]));
+    if (p.collab) parts.push(coCardHTML(p.collab, mine));
     if (p.text) parts.push(`<span class="mb-t">${tgMark(tgText(p.text), Q)}</span>`);
     body = parts.join(''); }
   const rx = T.rx[m.id], rxHTML = rx && rx.size ? `<div class="mb-rx">${[...rx].map(([e, s]) => `<button class="mb-rc${s.has(M.uid) ? ' on' : ''}" data-act="msg-tg-rx" data-k="${esc(m.id)}" data-e="${esc(e)}" aria-pressed="${s.has(M.uid)}" title="${esc(chan ? plural(s.size, 'reaction') : [...s].map(u => tgWho(c, u)).join(', '))}">${e}<b>${s.size}</b></button>`).join('')}</div>` : '';
@@ -18538,6 +18591,283 @@ async function utApply() {
 /* ---------- events ---------- */
 function confirmBtn(el, label) { if (el.dataset.armed) return true; el.dataset.armed = '1'; el.blur(); const old = el.innerHTML; el.classList.add('armed'); el.textContent = label; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.classList.remove('armed'); el.innerHTML = old; } }, 3000); return false; }
 const SIDE_TABS = new Set(['stats', 'archived']); /* pages opened from the bottom-left buttons, not from the Library menu */
+/* ===== group projects: collaborators, roles, collaborator folders and contributions (bh-collab, docs/plan-collab.md) ==============================
+   RULE NUMBER ONE: a collaborator only sees and changes what the owner allows. The server enforces it (src/collab.js): nothing about a hidden area is ever sent here.
+   Owner side: the Collaborators key on the project page (co-open) opens the panel: invite by link or from Social, a role and a per-area grid for each person, folders
+   (lock), Remove. coPublish() sends each area's data to the worker (what the collaborators may see); coSync() pulls new contributions into the collaborator's folder
+   of the Content Drawer, where every item carries their picture as a badge (coBadge). Notifications > Projects lists them; Review decides: Commit (all or some parts),
+   Keep as a version, Decline. Nothing is overwritten unless the owner ticks Overwrite.
+   Collaborator side: Library > Shared with me (LIBVIEWS.shared) shows the project read-only, except where they may Contribute: the submit form asks what, why and what for.
+   Files go up through signed addresses (no raw upload bridge in the shell). S.coMap maps a project to its server id; S.coSeen remembers which contributions are in the drawer. */
+const CO_FOR = ['Mixing improvements', 'Arrangement change', 'New cover idea', 'Mastering', 'Stems', 'Other'];
+const coS = () => UI.co || (UI.co = { areas: [], roles: [], levels: [], mine: null, pics: {}, notifs: [], unread: 0, panel: null, sh: null, links: {}, blobs: {}, busy: {} });
+const coApi = (m, p, b) => srvJson(m, p, b);
+const coIn = () => !!(UI.acct && UI.acct.signedIn);
+const coLevelName = { hidden: 'Hidden', view: 'View', export: 'View & export', contribute: 'Contribute' };
+const coAreaName = id => (coS().areas.find(a => a.id === id) || { name: id }).name;
+async function coInfo() { const K = coS(); if (K.areas.length) return true; const r = await coApi('GET', '/v1/collab/status'); if (!r || !r.ok) return false; Object.assign(K, { areas: r.data.areas, roles: r.data.roles, levels: r.data.levels }); return true; }
+function coPic(p) { if (p && p.uid) coS().pics[p.uid] = { name: p.name || (p.handle ? '@' + p.handle : ''), avatar: p.avatar || null }; return p; }
+/* the badge: the person's round picture (22 px) with a ring in the panel colour, half outside the top-right corner of whatever it marks */
+function coBadge(uid) { const p = coS().pics[uid]; if (!uid) return ''; const n = (p && p.name) || 'Collaborator';
+  return `<i class="co-bdg" data-co-u="${esc(uid)}" title="${esc(n)}" aria-label="From ${esc(n)}">${p && p.avatar ? `<img src="${esc(socPic(p.avatar))}" alt="" draggable="false">` : `<b>${esc(n.replace(/^@/, '').slice(0, 1).toUpperCase())}</b>`}</i>`; }
+const coFolderOf = (c, fid) => { let f = fid && drwFolder(c, fid), n = 0; while (f && !f.co && f.p && n++ < 70) f = drwFolder(c, f.p); return f && f.co ? f : null; };
+/* who an item in the drawer is from: marked on it when it arrived, or because it sits in somebody's collaborator folder */
+function coWhoOf(c, a) { const it = a && a.it || {}; if (it.by) return it.by; const f = coFolderOf(c, it.f); return f ? f.co.u : null; }
+const coTileBadge = (c, a) => { const u = coWhoOf(c, a); return u ? coBadge(u) : ''; };
+function coMenuItems(kind, c, loc, nd) {
+  if (!coIn() || isMine(c) || c.example) return []; const out = [{ label: 'New collaborator folder…', act: 'co-newfolder', k: loc, icon: 'userPlus' }];
+  if (nd && nd.co) { const L = !!nd.co.l; out.push({ label: L ? 'Unlock ' + (coS().pics[nd.co.u] || { name: 'them' }).name : 'Lock them out of this folder', act: 'co-lockfolder', k: loc, icon: 'x' }, { label: 'Collaborators…', act: 'co-open', id: c.id, icon: 'user' }); }
+  return out; }
+
+/* ---------- what the owner publishes: each area's data and the files it exposes ---------- */
+const coMime = ext => ({ mp3: 'audio/mpeg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4', ogg: 'audio/ogg', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[String(ext).toLowerCase()] || 'application/octet-stream');
+function coAreas(c) {
+  const T = colTracks(c), cuts = (c.cuts || []).map(trk).filter(Boolean), inst = (c.inst || []).map(trk).filter(Boolean), out = {}, put = (a, it) => (out[a] = out[a] || { items: [], info: {} }).items.push(it);
+  const tf = t => { const k = keyOf(t); return { id: t.id, title: dispTitle(t), artist: t.artist || '', dur: t.dur || 0, status: t.status, files: [{ key: k, name: dispTitle(t) + '.' + (t.ext || 'mp3'), size: t.size || 0, type: coMime(t.ext || 'mp3') }] }; };
+  T.forEach(t => put(t.status === 'demo' ? 'demos' : 'songs', tf(t))); cuts.forEach(t => put('demos', tf(t))); inst.forEach(t => put('instrumentals', tf(t)));
+  T.forEach((t, i) => put('tracklist', { id: t.id, n: i + 1, title: t.title, artist: t.artist || '', status: t.status, dur: t.dur || 0, credits: t.credits || [], files: [] }));
+  out.tracklist = out.tracklist || { items: [], info: {} }; out.tracklist.info = { name: c.name, artists: projArtist(c), type: c.type || 'album', targetDate: c.targetDate || null, label: (c.meta || {}).label || '' };
+  T.forEach(t => put('lyrics', { id: t.id, title: t.title, text: t.lyrics || '', files: [] }));
+  (c.covers || []).forEach((cv, i) => put('coverart', { id: cv.id, title: 'Cover ' + (i + 1), files: [{ key: 'art:' + cv.id, name: 'cover-' + (i + 1) + '.jpg', size: 0, type: 'image/jpeg' }] }));
+  try { drwAssets(c, true).forEach(a => { if (!/^(upload|file)$/.test(a.type) || coWhoOf(c, a)) return; const cat = drwPfCat(a), area = cat === 'audio' ? 'audio' : cat === 'cover' ? 'coverart' : cat === 'mkt' ? 'marketing' : 'projectfiles';
+    put(area, { id: 'd' + String(a.src).replace(/\W/g, '').slice(-24), title: a.name, files: [{ key: drwCK(a.src), name: a.name, size: 0, type: 'application/octet-stream' }] }); }); } catch (e) { }
+  for (const a of ['songs', 'demos', 'instrumentals', 'audio', 'projectfiles', 'coverart', 'cds', 'marketing', 'tracklist', 'lyrics']) out[a] = out[a] || { items: [], info: {} };
+  return out;
+}
+async function coPushKeys(keys) { const C = CLD(); if (!C || !keys.length) return 0; keys = [...new Set(keys)]; const have = new Set();
+  for (let i = 0; i < keys.length; i += 500) { const r = await C.json('POST', '/v1/cloud/have', { keys: keys.slice(i, i + 500) }); if (r && r.ok) r.data.have.forEach(k => have.add(k)); }
+  let n = 0; for (const k of keys.filter(k => !have.has(k))) { const b = await DB.get(cloudDb(k)); if (!b || !b.size) continue; try { const data = new Uint8Array(await b.arrayBuffer()), r = b.size > 40e6 && C.big ? await C.big(k, data, b.type) : await C.put(k, data, b.type); if (r && r.ok) n++; } catch (e) { } } return n; }
+async function coPublish(c, quiet) {
+  const pid = (S.coMap || {})[c.id]; if (!pid || coPublish.busy) return false; coPublish.busy = true;
+  try { const A = coAreas(c), fp = JSON.stringify(A); S.coFp = S.coFp || {}; if (S.coFp[pid] === fp && quiet) return true;
+    await coPushKeys(Object.values(A).flatMap(a => a.items.flatMap(i => i.files.map(f => f.key))));
+    for (const [a, d] of Object.entries(A)) { const r = await coApi('PUT', `/v1/collab/p/${pid}/area/${a}`, d); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t update ' + a); }
+    S.coFp[pid] = fp; save(); return true; } catch (e) { if (!quiet) toast(String(e.message || e)); return false; } finally { coPublish.busy = false; }
+}
+
+/* ---------- the Collaborators panel (owner) ---------- */
+function coOverlay(html, cls = '') { let o = $('#coov'); if (!o) { o = document.createElement('div'); o.id = 'coov'; o.className = 'co-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.addEventListener('click', e => { if (e.target === o) coClose(); }); document.body.appendChild(o); }
+  const keep = o.querySelector('.co-dlg'), top = keep ? keep.scrollTop : 0; o.innerHTML = `<div class="co-dlg ${cls}">${html}</div>`; const d = o.querySelector('.co-dlg'); if (d && top) d.scrollTop = top; return o; }
+function coClose() { const o = $('#coov'); if (o) o.remove(); const K = coS(); K.panel = null; K.review = null; K.form = null; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#coov')) { e.stopPropagation(); coClose(); } }, true);
+async function coOpen(colId) {
+  const c = col(colId); if (!c) return; if (!coIn()) return toast('Sign in to Compass first: collaboration runs through your Compass account'); if (!(await coInfo())) return toast('Collaboration isn\'t available right now');
+  const r = await coApi('POST', '/v1/collab/projects', { colId, name: c.name, artist: projArtist(c) }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t open collaboration');
+  (S.coMap = S.coMap || {})[colId] = r.data.id; save(); const K = coS(); K.panel = { colId, pid: r.data.id, data: null, code: null, role: 'collaborator', frole: 'collaborator', days: 7, msg: '' }; coOverlay('<p class="faint">Loading…</p>'); await coLoad(); coPublish(c).then(ok => { if (ok && K.panel) { K.panel.msg = 'What your collaborators can see is up to date'; coPaint(); } });
+}
+async function coLoad() { const P = coS().panel; if (!P) return; const r = await coApi('GET', '/v1/collab/p/' + P.pid); if (!r || !r.ok) { P.msg = (r && r.error) || 'Couldn\'t load'; return coPaint(); } P.data = r.data; [r.data.owner, ...r.data.members, ...r.data.invites.map(i => i.to), ...r.data.contribs.map(x => x.by)].forEach(coPic); coPaint(); }
+const coRoleOpts = (cur, custom = true) => coS().roles.map(r => `<option value="${r.id}" ${cur === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('') + (custom || cur === 'custom' ? `<option value="custom" ${cur === 'custom' ? 'selected' : ''}>Custom</option>` : '');
+const coAreaGrid = (levels, who, locked) => `<div class="co-grid" role="group" aria-label="What ${esc(who)} can do in each area">${coS().areas.map(a => `<label class="co-g"><span>${esc(a.name)}</span><select data-co-area="${a.id}" data-co-who="${esc(who)}" aria-label="${esc(a.name)}" ${locked ? 'disabled' : ''}>${coS().levels.map(l => `<option value="${l}" ${levels[a.id] === l ? 'selected' : ''}>${coLevelName[l]}</option>`).join('')}</select></label>`).join('')}</div>`;
+function coPaint() {
+  const P = coS().panel, c = P && col(P.colId); if (!P || !c) return; const D = P.data; if (!D) return;
+  const mem = D.members.map(m => { const fol = D.folders.filter(f => f.member === m.uid), role = (coS().roles.find(r => r.id === m.role) || { name: 'Custom' }).name;
+    return `<div class="co-mem" data-co-m="${esc(m.uid)}"><div class="co-mh">${coBadge(m.uid).replace('class="co-bdg"', 'class="co-bdg co-big"')}<div class="co-mn"><b>${esc(m.name || m.handle || 'Someone')}</b><small>${m.handle ? '@' + esc(m.handle) + ' · ' : ''}${esc(role)}${m.contribs ? ' · ' + plural(m.contribs, 'contribution') : ''}</small></div>
+      <label class="co-r"><span class="faint">Role</span><select data-co-role="${esc(m.uid)}" aria-label="Role of ${esc(m.name)}">${coRoleOpts(m.role)}</select></label>
+      <button class="btn sm" data-act="co-remove" data-k="${esc(m.uid)}" title="Remove from the project">${ico('x', 14)} Remove</button></div>
+      ${coAreaGrid(m.levels, m.uid)}
+      ${fol.length ? `<div class="co-fl">${fol.map(f => `<span class="co-fi${f.locked ? ' lk' : ''}">${ico('folder', 14)} ${esc(f.name)} <small>${esc(coAreaName(f.area))}</small><button class="btn sm" data-act="co-lock" data-k="${esc(f.id)}" data-v="${f.locked ? 0 : 1}">${f.locked ? 'Unlock' : 'Lock them out'}</button></span>`).join('')}</div>` : ''}</div>`; }).join('');
+  const inv = D.invites.map(i => `<div class="co-inv"><span>${i.kind === 'link' ? ico('link', 14) + ' Invite link' : ico('mail', 14) + ' ' + esc((i.to && (i.to.name || i.to.handle)) || 'Social invite')} <small class="faint">${esc((coS().roles.find(r => r.id === i.role) || { name: 'Custom' }).name)} · ${i.expires ? 'ends ' + esc(socWhen(i.expires)) : 'no end date'}</small></span><button class="btn sm" data-act="co-revoke" data-k="${esc(i.id)}">Revoke</button></div>`).join('');
+  coOverlay(`<div class="co-hd"><h2>Collaborators</h2><button class="soc-ib" data-act="co-close" aria-label="Close" title="Close">${ico('x', 18)}</button></div><p class="faint co-sub">${esc(c.name)}: they only see and change what you allow here. Their uploads count against your cloud storage.</p>
+    <section class="co-sec"><h3>Invite by link</h3><div class="co-row"><label>Role<select id="co-role">${coRoleOpts(P.role, false)}</select></label><label>Ends<select id="co-days">${[[1, 'in 1 day'], [7, 'in 7 days'], [30, 'in 30 days'], [0, 'never']].map(([d, l]) => `<option value="${d}" ${P.days === d ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button class="btn primary" data-act="co-mklink">${ico('link', 14)} Create invite link</button></div>
+      ${P.code ? `<div class="co-code"><input class="field" id="co-codev" readonly value="${esc(socApi() + '/collab/join/' + P.code)}" aria-label="Invite link"><button class="btn" data-act="co-copy">${ico('copy', 14)} Copy</button></div><p class="faint small">Shown once. Anyone with it can join as that role until it ends or you revoke it.</p>` : ''}</section>
+    <section class="co-sec"><h3>Invite a friend from Social</h3><div class="co-row"><label>Username<input class="field" id="co-fh" placeholder="@name" autocomplete="off" value="${esc(P.fh || '')}"></label><label>Role<select id="co-frole">${coRoleOpts(P.frole, false)}</select></label><button class="btn primary" data-act="co-friend">${ico('userPlus', 14)} Send invite</button></div></section>
+    <section class="co-sec"><h3>People in this project <small class="faint">${D.members.length}</small></h3>${mem || '<p class="faint">Nobody yet. Send an invite above.</p>'}</section>
+    ${inv ? `<section class="co-sec"><h3>Waiting invites</h3>${inv}</section>` : ''}
+    <div class="co-ft"><span class="faint small" id="co-msg" role="status">${esc(P.msg || '')}</span><span class="grow"></span><button class="btn" data-act="co-publish">${ico('refresh', 14)} Update what they see</button><button class="btn primary" data-act="co-close">Done</button></div>`);
+}
+async function coSetMember(uid, body) { const P = coS().panel; if (!P) return; const r = await coApi('PUT', `/v1/collab/p/${P.pid}/members/${uid}`, body); if (!r || !r.ok) { toast((r && r.error) || 'Couldn\'t change that'); } await coLoad(); }
+document.addEventListener('change', e => { const t = e.target; if (!(t instanceof Element) || !coS().panel) return; const P = coS().panel;
+  if (t.id === 'co-role') P.role = t.value; else if (t.id === 'co-frole') P.frole = t.value; else if (t.id === 'co-days') P.days = +t.value;
+  else if (t.dataset.coRole) coSetMember(t.dataset.coRole, { role: t.value });
+  else if (t.dataset.coArea) { const m = P.data.members.find(x => x.uid === t.dataset.coWho); if (!m) return; const levels = { ...m.levels, [t.dataset.coArea]: t.value }; coSetMember(m.uid, { role: 'custom', levels }); } });
+document.addEventListener('input', e => { if (e.target.id === 'co-fh' && coS().panel) coS().panel.fh = e.target.value; });
+async function coRemoveAsk(uid) { const P = coS().panel, m = P && P.data.members.find(x => x.uid === uid); if (!m) return; const d = document.createElement('div'); d.className = 'co-ask';
+  d.innerHTML = `<div class="co-askb" role="alertdialog" aria-label="Remove ${esc(m.name)}"><h3>Remove ${esc(m.name || 'this person')} from the project?</h3><p>They lose access to everything at once. Their folders stay with you, locked.</p><label class="co-ck"><input type="checkbox" id="co-copy"> Send them a copy of their contributions</label><div class="co-ft"><span class="grow"></span><button class="btn" data-co-ask="no">Cancel</button><button class="btn primary" data-co-ask="yes">Remove</button></div></div>`;
+  $('#coov').appendChild(d); const go = await new Promise(res => d.addEventListener('click', e => { const b = e.target.closest('[data-co-ask]'); if (b) res(b.dataset.coAsk === 'yes' ? { copy: $('#co-copy').checked } : null); })); d.remove(); if (!go) return;
+  const r = await coApi('POST', `/v1/collab/p/${P.pid}/members/${uid}/remove`, { copy: go.copy }); if (!r || !r.ok) toast((r && r.error) || 'Couldn\'t remove them'); else toast(m.name + ' was removed' + (go.copy ? (r.data.copied ? ' and sent a copy of their work' : '') : '')); await coLoad(); }
+async function coFriend() { const P = coS().panel, h = String(P.fh || '').trim().replace(/^@/, '').toLowerCase(); if (!/^[a-z0-9_.]{2,20}$/.test(h)) { P.msg = 'Type their username, like @name'; return coPaint(); }
+  const r = await coApi('POST', `/v1/collab/p/${P.pid}/invites`, { kind: 'social', role: P.frole, toHandle: h }); if (!r || !r.ok) { P.msg = (r && r.error) || 'Couldn\'t send the invite'; return coPaint(); }
+  let card = false; try { card = await coSendCard(h, r.data.id, P); } catch (e) { }
+  P.fh = ''; P.msg = '@' + h + ' was invited' + (card ? ' (a card is in your chat with them)' : '. Turn on Messages to also send a card in a chat'); await coLoad(); }
+async function coSendCard(handle, inv, P) { const M = typeof msgM === 'function' ? msgM() : null; if (!M || M.st !== 'ready') return false; const r = await srvJson('POST', '/v1/msg/chats', { kind: 'dm', with: '@' + handle }); if (!r || !r.ok) return false;
+  const c = r.data.chat, role = (coS().roles.find(x => x.id === P.frole) || { name: 'Collaborator' }).name; if (!M.chats.some(x => x.id === c.id)) M.chats.unshift(c);
+  await msgSend(c.id, { text: 'Invited you to a project', collab: { inv, project: col(P.colId).name, role, owner: (UI.acctProfile && (UI.acctProfile.name || UI.acctProfile.username)) || '' } }); return true; }
+/* the invite card in a chat */
+function coCardHTML(cd, mine) { const st = (S.coAcc || {})[cd.inv]; return `<div class="co-card" data-co-card="${esc(cd.inv)}"><span class="co-ci">${ico('user', 22)}</span><div class="co-cm"><b>${esc(cd.project)}</b><small>${mine ? 'You invited them' : (esc(cd.owner) || 'Someone') + ' invited you'} as ${esc(cd.role)}</small></div>${mine ? '' : st ? `<span class="co-st">${st === 'accepted' ? 'Accepted' : 'Declined'}</span>` : `<button class="btn sm primary" data-act="co-accept" data-k="${esc(cd.inv)}">Accept</button><button class="btn sm" data-act="co-decline" data-k="${esc(cd.inv)}">Decline</button>`}</div>`; }
+async function coAccept(inv, code) { const r = await coApi('POST', '/v1/collab/accept', code ? { code } : { invite: inv }); if (!r || !r.ok) { toast((r && r.error) || 'Couldn\'t join'); return false; }
+  if (inv) { (S.coAcc = S.coAcc || {})[inv] = 'accepted'; save(); } toast('You joined ' + r.data.name + '. It is in Library › Shared with me'); await coMine(); coRefreshUI(); return r.data; }
+async function coDecline(inv) { const r = await coApi('POST', `/v1/collab/invites/${inv}/decline`, {}); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t decline'); (S.coAcc = S.coAcc || {})[inv] = 'declined'; save(); coRefreshUI(); }
+function coRefreshUI() { try { if (S.view === 'library' && S.libTab === 'shared') renderMain(); const s = socScr && socScr(); if (S.view === 'social' && s && s.k === 'notif') socPaintFeed(); if (UI.msgBox) msgPaint(); } catch (e) { } }
+/* Join with a link: paste the invite link or its code */
+async function coJoin() { const v = await askText('Paste the invite link or code', '', 400); if (v == null || !String(v).trim()) return; const code = String(v).trim().split('/').pop(); const pv = await coApi('GET', '/v1/collab/invites/preview?code=' + encodeURIComponent(code)); if (!pv || !pv.ok) return toast((pv && pv.error) || 'That invite is not valid');
+  const ok = await askSure('Join ' + pv.data.project + '?', (pv.data.owner.name || 'The owner') + ' invites you as ' + ((coS().roles.find(r => r.id === pv.data.role) || { name: 'a collaborator' }).name) + '. You will only see what they allow.', 'Join'); if (ok) await coAccept(null, code); }
+
+/* ---------- Library > Shared with me (collaborator) ---------- */
+async function coMine() { const r = await coApi('GET', '/v1/collab/mine'); if (r && r.ok) { coS().mine = r.data; r.data.shared.forEach(s => coPic(s.owner)); } return r && r.ok ? r.data : null; }
+LIBTABS_EXTRA.push(['shared', () => 'Shared with me' + (coS().mine && coS().mine.shared.length ? ' · ' + coS().mine.shared.length : '')]);
+LIBVIEWS.shared = () => { const K = coS(); if (coIn() && !K.mine && !K.busy.mine) { K.busy.mine = 1; coMine().finally(() => { K.busy.mine = 0; if (S.view === 'library' && S.libTab === 'shared') renderMain(); }); }
+  if (K.sh && K.sh.data) return coSharedHTML();
+  const L = (K.mine && K.mine.shared) || [], head = `<div class="co-top"><p class="faint">Projects other people shared with you. You only see what they allow.</p><button class="btn" data-act="co-join">${ico('link', 15)} Join with a link</button></div>`;
+  if (!coIn()) return head + '<div class="co-empty"><p>Sign in to Compass to see projects shared with you.</p></div>';
+  return head + (L.length ? `<div class="co-cards">${L.map(s => `<button class="co-pc" data-act="co-view" data-k="${esc(s.id)}"><span class="co-pn">${esc(s.name)}</span><span class="co-po">${coBadge(s.owner.uid).replace('class="co-bdg"', 'class="co-bdg inl"')}<span>${esc(s.owner.name || s.owner.handle || 'Someone')}</span></span><span class="co-chip">${esc((coS().roles.find(r => r.id === s.role) || { name: 'Custom' }).name)}</span></button>`).join('')}</div>` : `<div class="co-empty">${ico('user', 34)}<h3>Nothing shared with you yet</h3><p>When someone invites you to a project it shows up here, with their name and your role.</p></div>`); };
+async function coViewShared(pid) { const K = coS(); K.sh = { pid, data: null }; const r = await coApi('GET', '/v1/collab/p/' + pid); if (!r || !r.ok) { K.sh = null; toast((r && r.error) || 'That project isn\'t available any more'); await coMine(); return renderMain(); } K.sh.data = r.data; coPic(r.data.owner); coPic({ uid: r.data.me.uid, name: 'You', avatar: r.data.me.pic }); renderMain(); }
+function coSharedHTML() { const K = coS(), D = K.sh.data, lv = D.me.levels, role = (K.roles.find(r => r.id === D.me.role) || { name: 'Custom' }).name, rows = (a, it) => {
+    const files = it.files || [], ex = lv[a] === 'export' || lv[a] === 'contribute';
+    if (a === 'tracklist') return `<li class="co-it"><b>${it.n || ''}</b> ${esc(it.title)} <small class="faint">${esc(it.artist || '')}</small></li>`;
+    if (a === 'lyrics') return `<li class="co-it co-ly"><details><summary>${esc(it.title)}</summary><pre>${esc(it.text || 'No lyrics yet')}</pre></details></li>`;
+    return `<li class="co-it"><span class="co-in">${esc(it.title || 'Untitled')}</span>${files.map(f => /^audio\//.test(f.type) ? `<button class="btn sm" data-act="co-play" data-k="${esc(f.key)}" aria-label="Play ${esc(it.title)}">${ico('play', 13)} Play</button>` : /^image\//.test(f.type) ? `<img class="co-img" data-co-img="${esc(f.key)}" alt="${esc(it.title)}">` : '').join('')}${ex ? files.map(f => `<button class="btn sm" data-act="co-dl" data-k="${esc(f.key)}" data-n="${esc(f.name)}">${ico('save', 13)} Download</button>`).join('') : ''}</li>`; };
+  const sec = a => { const d = D.areas[a]; if (!d) return ''; const mine = D.contribs.filter(x => x.area === a), fol = D.folders.filter(f => f.area === a);
+    return `<section class="co-sec"><div class="co-sh"><h3>${esc(coAreaName(a))}</h3><span class="co-chip">${coLevelName[lv[a]]}</span><span class="grow"></span>${lv[a] === 'contribute' && fol.length ? `<button class="btn sm primary" data-act="co-contrib" data-k="${a}">${ico('upload', 13)} Contribute</button>` : ''}</div>
+      ${d.items.length ? `<ul class="co-list">${d.items.map(it => rows(a, it)).join('')}</ul>` : '<p class="faint small">Nothing here yet.</p>'}
+      ${fol.length ? `<p class="faint small">${ico('folder', 13)} Your folder: ${fol.map(f => esc(f.name)).join(', ')}</p>` : lv[a] === 'contribute' ? '<p class="faint small">The owner has not made a folder for you here yet.</p>' : ''}
+      ${mine.length ? `<div class="co-mine">${mine.map(x => `<div class="co-mc"><b>${esc(x.what || '(no message)')}</b><small class="faint">${esc(x.forWhat || '')} · ${esc(socAgo(x.created))}</small><span class="co-chip st-${x.status}">${esc(coStatusName(x.status))}</span></div>`).join('')}</div>` : ''}</section>`; };
+  return `<div class="co-top"><button class="btn" data-act="co-back">${ico('chevL', 14)} Shared with me</button><span class="grow"></span></div>
+    <div class="co-ph"><h2>${esc(D.name)}</h2><p>${coBadge(D.owner.uid).replace('class="co-bdg"', 'class="co-bdg inl"')} ${esc(D.owner.name || 'The owner')} · you are <b>${esc(role)}</b>${D.me.scope ? ' (one song only)' : ''}</p></div>
+    ${Object.keys(D.areas).map(sec).join('') || '<div class="co-empty"><p>The owner has not shared any area with you yet.</p></div>'}`; }
+const coStatusName = s => ({ draft: 'Not sent', pending: 'Waiting for the owner', partial: 'Partly committed', committed: 'Committed', kept: 'Kept as a version', declined: 'Declined' }[s] || s);
+/* a link for one file the person may see (checked again on the server every time it is used) */
+async function coLink(pid, key, dl) { const K = coS(), ck = pid + '|' + key + '|' + (dl ? 1 : 0); if (K.links[ck] && K.links[ck].e > Date.now()) return K.links[ck].u; const r = await coApi('POST', `/v1/collab/p/${pid}/links`, { keys: [key], dl: !!dl }); const u = r && r.ok && r.data.links[key]; if (!u) return null; K.links[ck] = { u: socApi() + u, e: Date.now() + 20 * 60e3 }; return K.links[ck].u; }
+const coAud = (coS().aud = new Audio());
+async function coPlay(key) { const K = coS(); if (!K.sh) return; const u = await coLink(K.sh.pid, key); if (!u) return toast('That file isn\'t available'); if (S.playing) try { toggle(); } catch (e) { } coAud.src = u; coAud.play().catch(() => toast('Couldn\'t play it')); }
+async function coDl(key, name) { const K = coS(); const u = await coLink(K.sh.pid, key, true); if (!u) return toast('Your access doesn\'t include downloads for this'); const r = await fetch(u); if (!r.ok) return toast('Couldn\'t download it'); await saveBlob(safeName(name || 'file'), await r.blob()); }
+async function coImgs() { const K = coS(); if (!K.sh) return; for (const im of $$('img[data-co-img]')) { if (im.src) continue; const u = await coLink(K.sh.pid, im.dataset.coImg); if (u) im.src = u; } }
+
+/* ---------- submitting a contribution (collaborator) ---------- */
+function coFormOpen(area) { const K = coS(), D = K.sh.data, fol = D.folders.filter(f => f.area === area); if (!fol.length) return toast('The owner has not made a folder for you here yet'); K.form = { area, folder: fol[0].id, item: '', files: [], what: '', why: '', forWhat: CO_FOR[0], busy: false, err: '', pl: {}, lyr: '', lyrT: '' }; coFormPaint(); }
+function coFormPaint() { const K = coS(), F = K.form, D = K.sh && K.sh.data; if (!F || !D) return; const fol = D.folders.filter(f => f.area === F.area), items = (D.areas[F.area] || { items: [] }).items, tl = F.area === 'tracklist', ly = F.area === 'lyrics';
+  const order = F.pl.order || D.areas.tracklist && D.areas.tracklist.items.map(i => i.id) || [], titles = F.pl.titles || {};
+  coOverlay(`<div class="co-hd"><h2>Contribute: ${esc(coAreaName(F.area))}</h2><button class="soc-ib" data-act="co-close" aria-label="Close" title="Close">${ico('x', 18)}</button></div><p class="faint co-sub">Whatever you send is a new version. Nothing is ever overwritten; ${esc(D.owner.name || 'the owner')} decides what is used.</p>
+    ${fol.length > 1 ? `<label class="lab">Folder<select id="cf-folder">${fol.map(f => `<option value="${esc(f.id)}" ${F.folder === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>` : `<p class="faint small">${ico('folder', 13)} Goes into your folder: <b>${esc(fol[0].name)}</b></p>`}
+    ${tl ? `<label class="lab">Change the order and titles</label><ol class="co-tl">${order.map((id, i) => { const it = D.areas.tracklist.items.find(x => x.id === id) || { title: id }; return `<li><input class="field" data-cf-title="${esc(id)}" value="${esc(titles[id] != null ? titles[id] : it.title)}" aria-label="Title of song ${i + 1}"><button class="btn sm" data-act="co-up" data-k="${esc(id)}" aria-label="Move up" ${i ? '' : 'disabled'}>${ico('up', 13)}</button><button class="btn sm" data-act="co-dn" data-k="${esc(id)}" aria-label="Move down" ${i < order.length - 1 ? '' : 'disabled'}>${ico('chevD', 13)}</button></li>`; }).join('')}</ol>`
+      : ly ? `<label class="lab">Song<select id="cf-lyt"><option value="">Choose a song…</option>${items.map(it => `<option value="${esc(it.id)}" ${F.lyrT === it.id ? 'selected' : ''}>${esc(it.title)}</option>`).join('')}</select></label><label class="lab">Lyrics or notes (your version)<textarea class="field" id="cf-lyr" rows="6">${esc(F.lyr)}</textarea></label>`
+      : `${items.length ? `<label class="lab">Which item is it for?<select id="cf-item"><option value="">A new item</option>${items.map(it => `<option value="${esc(it.id)}" ${F.item === it.id ? 'selected' : ''}>${esc(it.title)}</option>`).join('')}</select></label>` : ''}
+        <label class="lab">Files</label><div class="co-files">${F.files.map((f, i) => `<span class="co-fc">${esc(f.name)} <small>${esc(bytes(f.size))}</small><button class="soc-ib sm" data-act="co-rmfile" data-k="${i}" aria-label="Remove ${esc(f.name)}">${ico('x', 12)}</button></span>`).join('')}<button class="btn sm" data-act="co-pick">${ico('plus', 13)} Choose files…</button></div>`}
+    <label class="lab" for="cf-what">What did you change?</label><input class="field" id="cf-what" maxlength="500" placeholder="e.g. Louder vocals in the second verse" value="${esc(F.what)}">
+    <label class="lab" for="cf-why">Why?</label><textarea class="field" id="cf-why" rows="2" maxlength="1000" placeholder="e.g. They were buried under the guitars">${esc(F.why)}</textarea>
+    <label class="lab" for="cf-for">What is it for?</label><select id="cf-for">${CO_FOR.map(x => `<option ${F.forWhat === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <p class="soc-err" role="alert" id="cf-err">${esc(F.err)}</p>
+    <div class="co-ft"><span class="grow"></span><button class="btn" data-act="co-close">Cancel</button><button class="btn primary" data-act="co-submit" ${F.busy ? 'disabled' : ''}>${F.busy ? 'Sending…' : 'Send to the owner'}</button></div>`, 'co-form'); }
+document.addEventListener('input', e => { const F = coS().form, t = e.target; if (!F || !(t instanceof Element)) return; if (t.id === 'cf-what') F.what = t.value; else if (t.id === 'cf-why') F.why = t.value; else if (t.id === 'cf-lyr') F.lyr = t.value; else if (t.dataset.cfTitle) (F.pl.titles = F.pl.titles || {})[t.dataset.cfTitle] = t.value; });
+document.addEventListener('change', e => { const F = coS().form, t = e.target; if (!F || !(t instanceof Element)) return; if (t.id === 'cf-for') F.forWhat = t.value; else if (t.id === 'cf-folder') F.folder = t.value; else if (t.id === 'cf-item') F.item = t.value; else if (t.id === 'cf-lyt') { F.lyrT = t.value; const it = ((coS().sh.data.areas.lyrics || {}).items || []).find(x => x.id === t.value); F.lyr = it ? it.text || '' : ''; coFormPaint(); } });
+async function coSubmit() { const K = coS(), F = K.form, D = K.sh.data, pid = K.sh.pid; F.err = '';
+  if (!F.what.trim() || !F.why.trim()) { F.err = 'Say what you changed and why'; return coFormPaint(); }
+  const body = { area: F.area, folder: F.folder, item: F.item || null, what: F.what, why: F.why, forWhat: F.forWhat, files: F.files.map(f => ({ name: f.name, size: f.size, type: f.type })) };
+  if (F.area === 'tracklist') { const base = D.areas.tracklist.items, order = F.pl.order || base.map(i => i.id), titles = {}; base.forEach(i => { const t = (F.pl.titles || {})[i.id]; if (t != null && t.trim() && t !== i.title) titles[i.id] = t.trim(); }); const moved = order.join() !== base.map(i => i.id).join(); if (moved) body.payload = { order }; if (Object.keys(titles).length) body.payload = { ...(body.payload || {}), titles }; if (!body.payload) { F.err = 'Change a title or the order first'; return coFormPaint(); } }
+  if (F.area === 'lyrics') { if (!F.lyrT || !F.lyr.trim()) { F.err = 'Choose a song and write your version'; return coFormPaint(); } body.item = F.lyrT; body.payload = { lyrics: { [F.lyrT]: F.lyr } }; }
+  else if (F.area !== 'tracklist' && !F.files.length) { F.err = 'Choose at least one file'; return coFormPaint(); }
+  F.busy = true; coFormPaint();
+  try { const r = await coApi('POST', `/v1/collab/p/${pid}/contribs`, body); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t start');
+    for (let i = 0; i < F.files.length; i++) { const t = await coApi('POST', `/v1/collab/p/${pid}/contribs/${r.data.id}/files/${i}/ticket`, {}); if (!t || !t.ok) throw new Error((t && t.error) || 'Couldn\'t upload'); const up = await fetch(socApi() + t.data.url, { method: 'PUT', headers: { 'content-type': F.files[i].type || 'application/octet-stream' }, body: F.files[i].blob }); if (!up.ok) throw new Error(((await up.json().catch(() => ({}))).error) || 'Upload failed (' + up.status + ')'); }
+    const s = await coApi('POST', `/v1/collab/p/${pid}/contribs/${r.data.id}/submit`, { what: F.what, why: F.why, forWhat: F.forWhat }); if (!s || !s.ok) throw new Error((s && s.error) || 'Couldn\'t send'); coClose(); toast('Sent to ' + (D.owner.name || 'the owner')); await coViewShared(pid); }
+  catch (e) { F.busy = false; F.err = String(e.message || e); coFormPaint(); } }
+function coPickFiles() { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.id = 'co-fileinput'; i.style.display = 'none'; document.body.appendChild(i); i.onchange = () => { const F = coS().form; if (F) { F.err = ''; [...i.files].forEach(f => F.files.push({ name: f.name, size: f.size, type: f.type || '', blob: f })); } i.remove(); coFormPaint(); }; i.click(); }
+
+/* ---------- the owner: contributions arrive in the collaborator's folder ---------- */
+function coColOf(pid) { const id = Object.keys(S.coMap || {}).find(k => S.coMap[k] === pid); return id && col(id); }
+async function coFolderFor(c, pid, f) { const D = drwOf(c, true); let fo = D.folders.find(x => x.co && x.co.f === f.id); if (!fo) { fo = { id: uid(), name: f.name, p: null, co: { u: f.member, f: f.id } }; D.folders.push(fo); drwChanged(c); } else if (fo.co.l !== !!f.locked) { fo.co.l = !!f.locked; } return fo; }
+async function coMaterialize(c, pid, data) {
+  S.coSeen = S.coSeen || {}; let changed = false;
+  for (const f of data.folders) { const fo = await coFolderFor(c, pid, f); fo.co.l = !!f.locked; fo.name = fo.name || f.name; }
+  for (const x of data.contribs) { const fo = drwOf(c).folders.find(y => y.co && y.co.f === x.folder); if (!fo) continue; let links = null;
+    for (const f of x.files) { const sk = x.id + ':' + f.n; if (!S.coSeen[sk]) { if (!links) { const r = await coApi('POST', `/v1/collab/p/${pid}/contribs/${x.id}/links`, {}); links = (r && r.ok && r.data.links) || {}; } const u = links[f.n]; if (!u) continue;
+        try { const r = await fetch(socApi() + u); if (!r.ok) continue; const b = await r.blob(); const src = await drwAddFile(c, fo.id, new File([b], f.name, { type: f.type || b.type }), f.name.replace(/\.[^.]+$/, '').slice(0, 60) || 'File', null, true); const it = drwItem(c, src); it.by = x.member; it.cid = x.id; S.coSeen[sk] = src; changed = true; } catch (e) { continue; } }
+      const src = S.coSeen[sk]; if (src) { const it = drwItem(c, src); if (it.cst !== x.status) { it.cst = x.status; changed = true; } } } }
+  if (changed) { save(); drwChanged(c); }
+}
+let coSyncing = false;
+async function coSync(quiet) { if (!coIn() || coSyncing) return; coSyncing = true; const K = coS();
+  try { if (!(await coInfo())) return; const m = await coMine(); if (!m) return; K.pending = m.owned.reduce((n, o) => n + o.pending, 0);
+    for (const o of m.owned) { const c = col(o.colId); if (!c) continue; S.coMap = S.coMap || {}; S.coMap[o.colId] = o.id; const r = await coApi('GET', '/v1/collab/p/' + o.id); if (!r || !r.ok) continue; [r.data.owner, ...r.data.members, ...r.data.contribs.map(x => x.by)].forEach(coPic); K.owned = K.owned || {}; K.owned[o.id] = r.data; await coMaterialize(c, o.id, r.data); await coPublish(c, true); }
+    const n = await coApi('GET', '/v1/collab/notifications'); if (n && n.ok) { K.notifs = n.data.items; K.unread = n.data.unread; }
+    const cp = await coApi('GET', '/v1/collab/copies'); if (cp && cp.ok) for (const x of cp.data.copies) await coTakeCopy(x);
+    if (!quiet) coRefreshUI(); } catch (e) { } finally { coSyncing = false; } }
+/* a copy of their own work, sent when they were removed: into their own Content Drawer */
+async function coTakeCopy(cp) { const C = CLD(); if (!C) return; let c = S.cols.find(x => x.coCopyOf === cp.project) || null;
+  if (!c) { c = newProject(cp.project + ' (your contributions)'); c.coCopyOf = cp.project; S.cols.push(c); }
+  for (const f of cp.files) { let b = null; try { const g = await C.get(f.key); if (g && g.ok) b = new Blob([g.data], { type: g.type }); } catch (e) { } if (b) await drwAddFile(c, null, new File([b], f.name, { type: b.type }), f.name.replace(/\.[^.]+$/, '').slice(0, 60), null, true); }
+  await coApi('POST', `/v1/collab/copies/${cp.id}/ack`, {}); save(); toast('A copy of your work in ' + cp.project + ' is in your Content Drawer'); }
+
+/* ---------- Notifications > Projects, and the owner's review ---------- */
+const coNotIcon = { joined: 'userPlus', invite: 'mail', contribution: 'upload', decision: 'check', removed: 'x', left: 'x', declined: 'x', role: 'user', folder: 'folder' };
+function coNotifHTML() { const K = coS(); if (!K.notifs.length) return `<div class="soc-empty">${ico('folder', 34)}<h3>Nothing yet</h3><p>Invites, people joining and contributions to your projects show up here.</p></div>`;
+  const inv = (S.coAcc || {});
+  return `<div class="nt-list">${K.notifs.map(n => `<div class="nt nt-co${n.read ? '' : ' new'}" data-co-n="${n.id}"><span class="nt-ic">${ico(coNotIcon[n.kind] || 'bell', 22)}</span><div class="nt-m"><p>${esc(n.text)} <time class="faint">· ${socAgo(n.at)}</time></p>
+    ${n.kind === 'contribution' ? `<div class="crow"><button class="btn sm primary" data-act="co-review" data-k="${esc(n.ref)}" data-p="${esc(n.project)}">Review</button></div>` : n.kind === 'invite' ? (inv[n.ref] ? `<p class="faint small">${inv[n.ref] === 'accepted' ? 'Accepted' : 'Declined'}</p>` : `<div class="crow"><button class="btn sm primary" data-act="co-accept" data-k="${esc(n.ref)}">Accept</button><button class="btn sm" data-act="co-decline" data-k="${esc(n.ref)}">Decline</button></div>`) : ''}</div></div>`).join('')}</div>`; }
+function coNotifSwitch() { const K = coS(), side = (UI.soc && UI.soc.ntSide) || 'social'; return `<div class="co-nsw">${seg('ntside', [['social', 'Social'], ['projects', 'Projects' + (K.unread ? ` <em>${K.unread}</em>` : '')]], side, 'co-ntside', '')}</div>`; }
+async function coReview(pid, cid) { const K = coS(); let d = K.owned && K.owned[pid]; if (!d || !d.contribs.some(x => x.id === cid)) { const r = await coApi('GET', '/v1/collab/p/' + pid); if (r && r.ok) { d = (K.owned = K.owned || {})[pid] = r.data; } } const x = d && d.contribs.find(y => y.id === cid); if (!x) return toast('That contribution is gone'); const c = coColOf(pid); if (!c) return toast('Open the project on this computer to review it');
+  const lr = await coApi('POST', `/v1/collab/p/${pid}/contribs/${cid}/links`, {}); K.review = { pid, cid, x, c, links: (lr && lr.ok && lr.data.links) || {}, sel: new Set(x.parts.filter(p => !x.partsDone.includes(p))), over: false, busy: false, err: '' }; coReviewPaint(); }
+function coPartLabel(R, p) { const x = R.x; if (/^f\d+$/.test(p)) { const f = x.files.find(y => 'f' + y.n === p); return f ? f.name : p; } if (p === 'order') return 'The new tracklist order'; if (p === 'titles') return 'New song titles: ' + Object.values(x.payload.titles || {}).join(', '); if (p === 'credits') return 'Credits'; if (p === 'info') return 'Release info'; if (/^lyr:/.test(p)) { const t = trk(p.slice(4)); return 'Lyrics for ' + (t ? t.title : 'a song'); } return p; }
+function coReviewPaint() { const K = coS(), R = K.review; if (!R) return; const x = R.x, who = (K.pics[x.member] || {}).name || (x.by && x.by.name) || 'Collaborator', open = ['pending', 'partial', 'kept'].includes(x.status);
+  coOverlay(`<div class="co-hd"><h2>Review a contribution</h2><button class="soc-ib" data-act="co-close" aria-label="Close" title="Close">${ico('x', 18)}</button></div>
+    <div class="co-who">${coBadge(x.member).replace('class="co-bdg"', 'class="co-bdg co-big"')}<div><b>${esc(who)}</b><small class="faint">${esc((K.roles.find(r => r.id === x.role) || { name: x.role }).name)} · ${esc(coAreaName(x.area))}${x.item && trk(x.item) ? ' · ' + esc(trk(x.item).title) : ''} · ${esc(socAgo(x.submitted || x.created))}</small></div><span class="co-chip st-${x.status}">${esc(x.status === 'pending' ? 'Waiting for you' : coStatusName(x.status))}</span></div>
+    <dl class="co-meta"><dt>What</dt><dd>${esc(x.what)}</dd><dt>Why</dt><dd>${esc(x.why)}</dd><dt>What for</dt><dd>${esc(x.forWhat || '')}</dd></dl>
+    <label class="lab">Parts <small class="faint">tick the ones to commit</small></label><ul class="co-parts">${x.parts.map(p => { const done = x.partsDone.includes(p), f = /^f\d+$/.test(p) && x.files.find(y => 'f' + y.n === p), u = f && R.links[f.n]; return `<li class="${done ? 'done' : ''}"><label><input type="checkbox" data-co-part="${esc(p)}" ${R.sel.has(p) ? 'checked' : ''} ${done || !open ? 'disabled' : ''}> ${esc(coPartLabel(R, p))}${done ? ' <em>committed</em>' : ''}</label>${u && /^audio\//.test(f.type || '') ? `<audio controls preload="none" src="${esc(socApi() + u)}"></audio>` : ''}</li>`; }).join('')}</ul>
+    ${open ? `<label class="co-ck"><input type="checkbox" id="co-over" ${R.over ? 'checked' : ''}> Overwrite the current version <small class="faint">Off: this is added as a new version and the original stays.</small></label>` : ''}
+    <p class="soc-err" role="alert">${esc(R.err)}</p>
+    <div class="co-ft"><span class="grow"></span>${open ? `<button class="btn" data-act="co-decide" data-k="decline" ${R.busy ? 'disabled' : ''}>Decline</button><button class="btn" data-act="co-decide" data-k="keep" ${R.busy || x.status === 'kept' ? 'disabled' : ''}>Keep as a version</button><button class="btn primary" data-act="co-decide" data-k="commit" ${R.busy || !R.sel.size ? 'disabled' : ''}>${R.sel.size === x.parts.filter(p => !x.partsDone.includes(p)).length ? 'Commit all' : 'Commit ' + R.sel.size + ' selected'}</button>` : '<button class="btn primary" data-act="co-close">Close</button>'}</div>`, 'co-rev'); }
+document.addEventListener('change', e => { const R = coS().review, t = e.target; if (!R || !(t instanceof Element)) return; if (t.dataset.coPart) { t.checked ? R.sel.add(t.dataset.coPart) : R.sel.delete(t.dataset.coPart); coReviewPaint(); } else if (t.id === 'co-over') R.over = t.checked; });
+/* make the parts the project's: a new version of the song (the active one when committed), a cover, a drawer file, a tracklist or lyrics change (the old one is kept in the history) */
+async function coApply(R, parts, keepOnly) { const { c, x, pid } = R, K = coS(), over = R.over && !keepOnly; S.coSeen = S.coSeen || {};
+  for (const p of parts) { const m = /^f(\d+)$/.exec(p); if (m) { const src = S.coSeen[x.id + ':' + m[1]], f = x.files.find(y => y.n === +m[1]); if (!src || !f) continue; const b = await DB.get(src); if (!b) continue; const ext = (f.name.match(/\.([a-z0-9]+)$/i) || [, 'wav'])[1].toLowerCase(), t = x.item && trk(x.item);
+      if (/^(songs|demos|instrumentals)$/.test(x.area)) { const url = URL.createObjectURL(b), dur = await probeDur(url);
+        if (t && over) { await DB.put(t.id, b); srcs[t.id] = url; t.ext = ext; t.size = b.size; t.dur = dur; t.ver = t.id; t.coBy = x.member; }
+        else if (t) { const v = { id: uid(), name: ((K.pics[x.member] || {}).name || 'Collaborator') + ': ' + f.name.replace(/\.[^.]+$/, ''), dur, added: Date.now(), ext, size: b.size, by: x.member }; await DB.put(v.id, b); srcs[v.id] = url; t.versions = [...(t.versions || []), v]; if (!keepOnly) { t.ver = v.id; t.coBy = x.member; } }
+        else { const nt = newTrack(new File([b], f.name, { type: b.type }), f.name.replace(/\.[^.]+$/, ''), (K.pics[x.member] || {}).name || '', { ext }); nt.size = b.size; nt.dur = dur; nt.coBy = x.member; nt.status = x.area === 'songs' ? 'unmixed' : 'demo'; await DB.put(nt.id, b); srcs[nt.id] = url; S.tracks.push(nt); (x.area === 'instrumentals' ? (c.inst = c.inst || []) : x.area === 'demos' ? (c.cuts = c.cuts || []) : c.tracks).push(nt.id); } }
+      else if (x.area === 'coverart') { const id = uid(), url = URL.createObjectURL(b); await DB.put('art:' + id, b); srcs['art:' + id] = url; (c.covers = c.covers || []).push({ id, coBy: x.member }); if (!keepOnly) c.cover = id; }
+      else if (!keepOnly) { const n = await drwAddFile(c, null, new File([b], f.name, { type: b.type }), f.name.replace(/\.[^.]+$/, '').slice(0, 60), null, true); drwItem(c, n).by = x.member; } continue; }
+    const pl = x.payload || {}; c.coHist = c.coHist || [];
+    if (/^(order|titles|credits|info)$/.test(p)) { if (!c.coHist.some(h => h.cid === x.id && h.at === R.at)) c.coHist.push({ cid: x.id, at: R.at = Date.now(), before: { order: [...c.tracks], titles: Object.fromEntries(colTracks(c).map(t => [t.id, t.title])) } });
+      if (p === 'order') { const set = new Set(pl.order), rest = c.tracks.filter(i => !set.has(i)); c.tracks = [...pl.order.filter(i => c.tracks.includes(i)), ...rest]; }
+      if (p === 'titles') for (const [id, v] of Object.entries(pl.titles)) { const t = trk(id); if (t) t.title = v; }
+      if (p === 'credits') for (const [id, v] of Object.entries(pl.credits)) { const t = trk(id); if (t) t.credits = v; }
+      if (p === 'info') c.meta = { ...(c.meta || {}), ...pl.info }; continue; }
+    const ly = /^lyr:(.+)$/.exec(p); if (ly) { const t = trk(ly[1]); if (t) { t.lyricsHist = [...(t.lyricsHist || []), { text: t.lyrics || '', at: Date.now(), cid: x.id }]; t.lyrics = pl.lyrics[ly[1]]; } } }
+  save(); drwChanged(c); try { renderMain(); } catch (e) { } }
+async function coDecide(action) { const K = coS(), R = K.review; if (!R || R.busy) return; R.busy = true; R.err = ''; coReviewPaint();
+  try { const parts = action === 'commit' ? [...R.sel] : action === 'keep' ? R.x.parts.filter(p => !R.x.partsDone.includes(p)) : [];
+    if (action !== 'decline') await coApply(R, parts, action === 'keep');
+    const r = await coApi('POST', `/v1/collab/p/${R.pid}/contribs/${R.cid}/decide`, { action, parts: action === 'commit' ? parts : undefined, overwrite: action === 'commit' && R.over }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t save the decision');
+    toast(action === 'commit' ? (r.data.status === 'partial' ? 'Committed the parts you picked' : 'Committed') : action === 'keep' ? 'Kept as a version' : 'Declined: it stays in their folder, marked declined'); coClose(); await coSync(); }
+  catch (e) { R.busy = false; R.err = String(e.message || e); coReviewPaint(); } }
+
+/* ---------- a collaborator folder in the drawer ---------- */
+async function coNewFolder(loc) { const P = drwParse(loc), c = P.c || cdCol(); if (!c) return; if (!coIn()) return toast('Sign in to Compass first'); if (!(await coInfo())) return toast('Collaboration isn\'t available right now');
+  const pid = (S.coMap || {})[c.id] || (await coApi('POST', '/v1/collab/projects', { colId: c.id, name: c.name, artist: projArtist(c) })).data.id; (S.coMap = S.coMap || {})[c.id] = pid; save();
+  const r = await coApi('GET', '/v1/collab/p/' + pid); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t load the collaborators'); r.data.members.forEach(coPic);
+  const who = r.data.members.filter(m => Object.values(m.levels).includes('contribute')); if (!who.length) return toast('Nobody in this project can contribute yet. Add a collaborator in Collaborators first');
+  const d = document.createElement('div'); d.className = 'co-ov'; d.id = 'coov'; d.innerHTML = `<div class="co-dlg co-small" role="dialog" aria-label="New collaborator folder"><div class="co-hd"><h2>New collaborator folder</h2></div><p class="faint co-sub">Who is this folder for? They can add their work to it; you can lock them out of it at any time.</p>
+    <label class="lab" for="cn-who">Collaborator</label><select id="cn-who">${who.map(m => `<option value="${esc(m.uid)}">${esc(m.name || m.handle)} (${esc((coS().roles.find(x => x.id === m.role) || { name: 'Custom' }).name)})</option>`).join('')}</select>
+    <label class="lab" for="cn-area">In which area?</label><select id="cn-area"></select><label class="lab" for="cn-name">Folder name</label><input class="field" id="cn-name" maxlength="60">
+    <div class="co-ft"><span class="grow"></span><button class="btn" data-co-ask="no">Cancel</button><button class="btn primary" data-co-ask="yes">Make folder</button></div></div>`; document.body.appendChild(d);
+  const fill = () => { const m = who.find(x => x.uid === $('#cn-who').value), as = coS().areas.filter(a => m.levels[a.id] === 'contribute' && a.id !== 'tracklist'); $('#cn-area').innerHTML = as.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join(''); $('#cn-name').value = (m.name || m.handle || 'Collaborator') + (as[0] ? ' · ' + as[0].name : ''); };
+  $('#cn-who').onchange = fill; $('#cn-area').onchange = () => { const m = who.find(x => x.uid === $('#cn-who').value); $('#cn-name').value = (m.name || m.handle) + ' · ' + coAreaName($('#cn-area').value); }; fill();
+  const go = await new Promise(res => d.addEventListener('click', e => { const b = e.target.closest('[data-co-ask]'); if (b) res(b.dataset.coAsk === 'yes' ? { member: $('#cn-who').value, area: $('#cn-area').value, name: $('#cn-name').value.trim() } : null); })); d.remove(); if (!go || !go.area) return;
+  const f = await coApi('POST', `/v1/collab/p/${pid}/folders`, go); if (!f || !f.ok) return toast((f && f.error) || 'Couldn\'t make the folder');
+  const D = drwOf(c, true), nf = { id: uid(), name: drwUniq(c, P.c ? P.fid : null, go.name || 'Folder'), p: P.c ? P.fid : null, co: { u: go.member, f: f.data.id } }; D.folders.push(nf); coPic(r.data.members.find(m => m.uid === go.member)); drwChanged(c); drwGo(drwLoc(c.id, nf.id)); toast('Folder made for ' + ((coS().pics[go.member] || {}).name || 'them')); }
+async function coLockFolder(loc) { const P = drwParse(loc), c = P.c, f = c && drwFolder(c, P.fid); if (!f || !f.co) return; const pid = (S.coMap || {})[c.id]; const lock = !f.co.l; const r = await coApi('PUT', `/v1/collab/p/${pid}/folders/${f.co.f}`, { locked: lock }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t change that'); f.co.l = lock; drwChanged(c); toast(lock ? 'Locked: they can no longer open or add to this folder. It stays here, read-only for you.' : 'Unlocked'); }
+
+/* ---------- actions ---------- */
+function coAct(a, el, e) { const k = el.dataset.k, id = el.dataset.id;
+  switch (a) {
+    case 'co-open': coOpen(id); return true; case 'co-close': coClose(); return true; case 'co-join': coJoin(); return true;
+    case 'co-mklink': { const P = coS().panel; coApi('POST', `/v1/collab/p/${P.pid}/invites`, { kind: 'link', role: P.role, days: P.days }).then(async r => { if (!r || !r.ok) { P.msg = (r && r.error) || 'Couldn\'t make the link'; return coPaint(); } P.code = r.data.code; P.msg = 'Link created'; await coLoad(); }); return true; }
+    case 'co-copy': { const v = $('#co-codev'); if (v) { v.select(); try { navigator.clipboard.writeText(v.value); } catch (er) { document.execCommand('copy'); } toast('Invite link copied'); } return true; }
+    case 'co-friend': coFriend(); return true; case 'co-remove': coRemoveAsk(k); return true;
+    case 'co-revoke': { const P = coS().panel; coApi('DELETE', `/v1/collab/p/${P.pid}/invites/${k}`).then(async () => { if (P.data && P.data.invites.length <= 1) P.code = null; await coLoad(); }); return true; }
+    case 'co-lock': { const P = coS().panel; coApi('PUT', `/v1/collab/p/${P.pid}/folders/${k}`, { locked: el.dataset.v === '1' }).then(async () => { await coLoad(); await coSync(true); }); return true; }
+    case 'co-publish': { const P = coS().panel, c = col(P.colId); P.msg = 'Updating…'; coPaint(); S.coFp && delete S.coFp[P.pid]; coPublish(c).then(ok => { P.msg = ok ? 'What your collaborators can see is up to date' : 'Some of it could not be updated'; coPaint(); }); return true; }
+    case 'co-view': coViewShared(k); return true; case 'co-back': coS().sh = null; renderMain(); return true;
+    case 'co-play': coPlay(k); return true; case 'co-dl': coDl(k, el.dataset.n); return true;
+    case 'co-contrib': coFormOpen(k); return true; case 'co-pick': coPickFiles(); return true; case 'co-rmfile': { const F = coS().form; F.files.splice(+k, 1); coFormPaint(); return true; }
+    case 'co-up': case 'co-dn': { const F = coS().form, D = coS().sh.data, o = F.pl.order || D.areas.tracklist.items.map(i => i.id), i = o.indexOf(k), j = a === 'co-up' ? i - 1 : i + 1; if (i >= 0 && j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; F.pl.order = o; coFormPaint(); } return true; }
+    case 'co-submit': coSubmit(); return true;
+    case 'co-accept': { const code = null; coAccept(k, code); return true; } case 'co-decline': coDecline(k); return true;
+    case 'co-ntside': { UI.soc.ntSide = k; if (k === 'projects') { coApi('POST', '/v1/collab/notifications/read', {}).then(() => { coS().unread = 0; }); coSync(true).then(() => socPaintFeed()); } socPaintFeed(); return true; }
+    case 'co-review': coReview(el.dataset.p, k); return true; case 'co-decide': coDecide(k); return true;
+    case 'co-newfolder': coNewFolder(k); return true; case 'co-lockfolder': coLockFolder(k); return true;
+  } return false; }
+setInterval(() => { try { if (coIn() && !document.hidden) coSync(true); } catch (e) { } }, 60e3);
+setTimeout(() => { try { coSync(true); } catch (e) { } }, 9000);
 const NAV_ACT = /^(nav|libtab|libtab-go|col|cdp-view|go-cdplayer|fl-screen|fl-back|sp-back|srv-back|srv-open|desk-update|upd-log|xfer-show|side-toggle)$/;
 function act(a, el, e) { const was = UI.inNav; UI.inNav = NAV_ACT.test(a); try { return actX(a, el, e); } finally { UI.inNav = was; } }
 function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/sort|move|order|drag|drop|swap|reorder/i.test(a)) UI.flipUntil = Date.now() + 700;
@@ -18549,6 +18879,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
   { const roCol = RO_COL_ACTS.has(a) ? col(id) : RO_TRK_ACTS.has(a) ? (trk(id) && ownerCol(trk(id))) || (S.view === 'collection' && col(S.colId)) : null;
     if (roCol && isVerifiedRO(roCol)) { askSure(roCol.name + ' is a verified digital album', 'Its songs, details and CD can\u2019t be changed. Make My Version gives you your own project from it to change.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: roCol.id } }); }); return; } }
   if (CD_EDIT_ACTS.has(a) && cdNoEdit(col(id))) { const c = col(id), src = c.cdOnly ? col(c.linkTo || c.copyOf) || c : c; askSure('Make your own version to edit the CD?', src.name + ' is a verified digital album, so its CD can\u2019t be changed. Make My Version gives you your own project from it, with a CD you can edit.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: src.id } }); }); return; }
+  if (a.startsWith('co-') && coAct(a, el, e)) return; /* group projects (bh-collab) */
   if (a.startsWith('cdr-') && drwAct(a, el)) return;
   if (a.startsWith('te-') && teAct(a, el)) return; /* the App theme editor (bh-themeed) */
   if (a.startsWith('cd-') && cdAct(a, el)) return;
