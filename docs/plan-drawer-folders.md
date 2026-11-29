@@ -154,3 +154,16 @@ After each phase: an audit pass (bugs + quality-of-life), fix what it finds, shi
 - **Needs the shell** (main.js opens the windows; today it blocks window.open), so it ships in a full installer together
   with the player island pop-out, the desktop widget, real disk paths for dropped DAW files (`tpDesktop.pathOf`),
   calls, and locally hosted collab storage.
+
+## Drawer + self-hosted server (owner, 2026-11-29: "tie the content drawer to the local server hosting … that's how we can lock it behind a subscription")
+The local drawer is served by the computer's own Compass server (the "Self-hosted server" column in docs/plan-pricing.md):
+- **Free:** the drawer lives on the computer. Other devices (phone, web, a second computer) can open it **on the same
+  Wi-Fi only**.
+- **Listener:** no self-hosted server; their drawer is the cloud drawer.
+- **Artist, Producer, Collective, Label:** open the home computer's drawer **from anywhere** (cellular or any Wi-Fi), plus
+  cloud sync, version control and optimisation.
+- **Collective and Label:** the same server also hosts shared (collab) folders for members.
+- **The lock lives on Compass's server:** devices off the home network find and reach the home computer only through
+  Compass's connection service (the same kind of hand-off calls use), and it checks the plan first. A modded app can't
+  skip it. Same-Wi-Fi access needs no Compass server, which is why it stays free.
+- Needs the shell (the server runs in main.js), so it ships with the full installer bundle.
