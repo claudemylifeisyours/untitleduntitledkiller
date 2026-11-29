@@ -16342,7 +16342,7 @@ function upStep(k, st) { const it = UP.items.find(x => x.k === k); if (!it) retu
 function upProg(k, f) { const it = UP.items.find(x => x.k === k); if (it && it.st === 'up') { it.real = true; it.pct = Math.min(99, f * 100); if (!GFX.off) upPaint(); } } // real progress from a big file's parts
 function upTick() { if (GFX.off) return; /* minimized or hidden: the bar is painted on the way back */ const ups = UP.items.filter(x => x.st === 'up' && !x.real); if (!ups.length) return; const share = UP.rate / ups.length; ups.forEach(it => { it.pct = Math.min(95, (performance.now() - it.t0) * share / Math.max(1, it.size) * 100); }); upPaint(); }
 function upEnd(err) { clearInterval(UP.t); if (!UP.items.length) return; if (!UP.done && !/^(Saving to cloud|Auto-saving|Preparing for phones|Exporting|Downloading update)$/.test(UP.label || '')) { /* owner: updates stay out of Recent downloads and uploads */ const L = UP.items, verb = UP.label || 'Uploading'; S.xferLog = [{ verb: ({ Uploading: 'Uploaded', Downloading: 'Downloaded', Exporting: 'Exported', Saving: 'Saved', Sending: 'Sent', Importing: 'Imported', 'Downloading update': 'Update downloaded' })[verb] || verb.replace(/^Sending\b/, 'Sent').replace(/^Saving\b/, 'Saved').replace(/^Making\b/, 'Made').replace(/^Preparing\b/, 'Prepared').replace(/^(\w+)ing\b/, (m, w) => w + 'ed'), name: (L[0] && L[0].name) || '', n: L.length, at: Date.now(), err: err ? String(err).slice(0, 80) : null }, ...(S.xferLog || [])].slice(0, 30); saveSoon(); } if (err) UP.err = err;  UP.done = true; upPaint(); clearTimeout(UP.hide); UP.hide = setTimeout(() => { const el = $('#upw'); if (el) { el.classList.add('out'); setTimeout(() => { el.remove(); UP.items = []; document.body.classList.remove('has-upw'); }, 300); } }, err ? 8000 : 3500); }
-function upPaint() { if (UP.quiet || !(S.prefs && S.prefs.upHide === false)) { /* owner: off unless switched on in Settings › Transfer status */ /* owner: the transfer status can be turned off (Settings, or right-click it) */ const q = document.getElementById('upw'); if (q) { q.remove(); document.body.classList.remove('has-upw'); } return; }
+function upPaint() { if (!UP.force && (UP.quiet || !(S.prefs && S.prefs.upHide === false))) { /* UP.force: the converter's progress always shows (owner) */ /* owner: off unless switched on in Settings › Transfer status */ /* owner: the transfer status can be turned off (Settings, or right-click it) */ const q = document.getElementById('upw'); if (q) { q.remove(); document.body.classList.remove('has-upw'); } return; }
   let el = $('#upw'); if (!UP.items.length) { if (el) el.remove(); return; }
   { const L0 = UP.items, cur0 = L0.findIndex(x => x.st === 'up'), sig = [UP.min, cur0, L0.filter(x => x.st === 'done').length, UP.done, UP.err].join('|');
     if (el && el.dataset.sig === sig) { // same file going up: just move its bar
@@ -16354,12 +16354,12 @@ function upPaint() { if (UP.quiet || !(S.prefs && S.prefs.upHide === false)) { /
   if (!el) { el = document.createElement('aside'); el.id = 'upw'; el.className = 'upw'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', 'Uploads'); el.dataset.sig = UP.sig0 || ''; document.body.appendChild(el); document.body.classList.add('has-upw'); requestAnimationFrame(() => el.classList.add('in')); }
   const L = UP.items, done = L.filter(x => x.st === 'done').length, all = L.length, P = UI.cloudProg, pct = UP.done && !UP.err ? 100 : P ? cloudPct() : Math.round(done / all * 100);
   const cur = L.findIndex(x => x.st === 'up'), from = Math.max(0, (cur >= 0 ? cur : done) - 1), show = L.slice(from, from + 4);
-  const row = x => `<li class="up-r ${x.st}" data-k="${esc(x.k)}"><span class="up-ic">${x.st === 'done' ? ico('check', 13) : x.st === 'err' ? ico('x', 13) : x.st === 'up' ? '<i class="up-spin"></i>' : ''}</span><span class="up-t"><b>${esc(x.name)}</b><span class="up-bar"><i style="width:${x.st === 'done' ? 100 : Math.round(x.pct)}%"></i></span></span><small>${x.st === 'done' ? 'Done' : x.st === 'up' ? Math.round(x.pct) + '%' : x.st === 'err' ? 'Failed' : x.st === 'skip' ? 'Skipped' : bytesTxt(x.size)}</small></li>`;
+  const row = x => `<li class="up-r ${x.st}" data-k="${esc(x.k)}"><span class="up-ic">${x.st === 'done' ? ico('check', 13) : x.st === 'err' ? ico('x', 13) : x.st === 'up' ? '<i class="up-spin"></i>' : ''}</span><span class="up-t"><b>${esc(x.name)}</b><span class="up-bar"><i style="width:${x.st === 'done' ? 100 : Math.round(x.pct)}%"></i></span></span><small>${x.st === 'done' ? 'Done' : x.st === 'up' ? Math.round(x.pct) + '%' : x.st === 'err' ? 'Failed' : x.st === 'skip' ? 'Skipped' : x.noSize ? 'Waiting' : bytesTxt(x.size)}</small></li>`;
   el.classList.toggle('pill', UP.min);
   if (UP.min) { const it = L[cur >= 0 ? cur : Math.max(0, done - 1)] || L[0], p2 = UP.done && !UP.err ? 100 : it.st === 'done' ? 100 : Math.round(it.pct);
     const verb = UP.label || 'Uploading', n2 = UP.done ? all : Math.min(all, done + 1);
     el.innerHTML = `<button class="up-pill" data-act="up-min" title="${UP.err ? esc(UP.err) : verb + ' · ' + n2 + ' of ' + all + ' · click for details'}"><span class="up-pt"><b>${UP.err ? verb + ' stopped' : UP.done ? (all > 1 ? 'All done' : 'Done') : esc(it.name)}</b><small>${UP.done && !UP.err ? esc(all > 1 ? all + ' files' : it.name) : verb + (all > 1 ? ' · ' + n2 + ' of ' + all : '')}</small></span><span class="up-rw ${UP.err ? 'err' : UP.done ? 'ok' : ''}"><span class="up-ring" style="--p:${UP.done ? 100 : p2}"></span><span class="up-in">${UP.err ? ico('x', 13) : UP.done ? ico('check', 14) : p2 + '<small>%</small>'}</span></span></button>${UP.done ? `<button class="up-x" data-act="up-close" aria-label="Close" title="Close">${ico('x', 12)}</button>` : ''}`; return; }
-  const verb = UP.label || 'Uploading', what = { Uploading: 'Uploading to the cloud', Downloading: 'Downloading from the cloud', Exporting: 'Exporting', Saving: 'Saving', Importing: 'Importing into the project', 'Sending to your phone': 'Sending to your phone' }[verb] || verb; el.innerHTML = `<header><b>${UP.err ? verb + ' stopped' : UP.done ? 'All done' : what}</b><small>${UP.err ? esc(UP.err) : `${done} of ${all}`}</small><button class="ico" data-act="up-min" aria-label="Fold" title="Fold">${ico('down', 14)}</button>${UP.done ? `<button class="ico" data-act="up-close" aria-label="Close" title="Close">${ico('x', 13)}</button>` : ''}</header>
+  const verb = UP.label || 'Uploading', what = { Converting: 'Converting and downloading', Uploading: 'Uploading to the cloud', Downloading: 'Downloading from the cloud', Exporting: 'Exporting', Saving: 'Saving', Importing: 'Importing into the project', 'Sending to your phone': 'Sending to your phone' }[verb] || verb; el.innerHTML = `<header><b>${UP.err ? verb + ' stopped' : UP.done ? 'All done' : what}</b><small>${UP.err ? esc(UP.err) : `${done} of ${all}`}</small><button class="ico" data-act="up-min" aria-label="Fold" title="Fold">${ico('down', 14)}</button>${UP.done ? `<button class="ico" data-act="up-close" aria-label="Close" title="Close">${ico('x', 13)}</button>` : ''}</header>
     <span class="up-all"><i style="width:${pct}%"></i></span>${UP.min ? '' : `<ul>${show.map(row).join('')}</ul>${all > from + 4 ? `<p class="faint small">${all - from - 4} more waiting</p>` : ''}`}`;
   { const el = $('#upw'); if (el) document.body.style.setProperty('--upwh', el.offsetHeight + 'px'); } // toasts sit above the upload widget
 }
@@ -18206,27 +18206,31 @@ async function convRun() {
   if (url) jobs.push({ link: url }); files.forEach(f => jobs.push({ file: f }));
   if (!jobs.length) return toast('Paste a link or choose a file first');
   if (url && !(window.tpDesktop && tpDesktop.conv)) return toast('Links need the Compass Music Player desktop app');
-  const btn = $('#modal [data-act="cv-ok"]'); if (btn) btn.disabled = true; UI.convBusy = true; let done = 0, last = null, np = null;
+  if (UI.convBusy) return toast('A conversion is already running. Its progress is at the bottom of the window.');
+  /* owner: Convert closes the window right away; the work goes on in the background and its progress shows in the transfer status */
+  UI.convBusy = true; let done = 0, last = null, np = null; closeModal(); toast('Converting in the background. You can keep working.');
+  jobs.forEach((j, i) => { j.k = 'cv' + i; }); upStart(jobs.map(j => ({ k: j.k, name: j.link ? 'Link: ' + j.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : convTitle(j.file.name), size: 1, noSize: true })), 'Converting'); UP.force = true; UP.min = false; upPaint();
+  const upName = (j, n) => { const it = UP.items.find(x => x.k === j.k); if (it && n && it.name !== n) { it.name = n; UP.sig0 = ''; const e = $('#upw'); if (e) e.dataset.sig = ''; upPaint(); } };
   /* owner: Save to › New project: made on the first song, named after the playlist (or the link's or first file's title) */
   const npFor = (r, title) => { if (!np) { np = newProject(convTitle((r && (r.playlist || r.album)) || title)); S.cols.push(np); save(); } return np.id; };
   for (const j of jobs) {
     try {
-      let ab, name;
+      let ab, name; upStep(j.k, 'up');
       if (j.link) { st('Downloading from the link…'); await (YTW.p || Promise.resolve()); const r = await tpDesktop.conv.link(j.link); if (!r || !r.ok) throw new Error((r && r.error) || 'Download failed'); j.r = r; ab = r.data.buffer.slice(r.data.byteOffset, r.data.byteOffset + r.data.byteLength); name = r.name; }
       else { ab = await j.file.arrayBuffer(); name = j.file.name; } j.r = j.r || null;
-      st(`Reading ${convTitle(name)}…`); const buf = await decodeAny(ab).catch(() => { throw new Error(`${convTitle(name)} has no audio Compass Music Player can read`); });
-      st(`Making ${fmt.toUpperCase()}…`); const out = fmt === 'wav' ? encWav(buf) : await encMp3(buf, p => st(`Making MP3… ${Math.round(p * 100)}%`)), title = convTitle(name);
+      upName(j, convTitle(name)); upProg(j.k, .4); st(`Reading ${convTitle(name)}…`); const buf = await decodeAny(ab).catch(() => { throw new Error(`${convTitle(name)} has no audio Compass Music Player can read`); });
+      st(`Making ${fmt.toUpperCase()}…`); const out = fmt === 'wav' ? encWav(buf) : await encMp3(buf, p => { st(`Making MP3… ${Math.round(p * 100)}%`); upProg(j.k, .5 + p * .45); }), title = convTitle(name);
       if (dest === 'folder') { // bh-embed-art: write the title (and, when converting inside a project, its album name + cover) into the file
         const cc = col((UI.modal && UI.modal.x || {}).colId), cArt = cc ? await coverArt(cc.cover) : null;
         const bytes = tagSong(await out.arrayBuffer(), fmt, { n: 1, of: 1, title, artist: cc ? projArtist(cc) : '', album: cc ? cc.name : '', year: cc && cc.targetDate ? (cc.targetDate + '').slice(0, 4) : '', comment: '', art: cArt });
         const r = await tpDesktop.conv.save(title + '.' + fmt, bytes, S.convDir || '', !S.convDir); if (!r) throw new Error('No folder chosen'); S.convDir = r.dir; save(); last = r.file; }
       else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest);
-      done++;
-    } catch (e) { toast(e.message || String(e)); }
+      done++; upStep(j.k, 'done');
+    } catch (e) { upStep(j.k, 'err'); toast(e.message || String(e)); }
   }
-  UI.convBusy = false; if (btn) btn.disabled = false;
-  if (!done) { st('Nothing was converted.'); return; }
-  UI.convFiles = []; closeModal(); if (np) { S.view = 'collection'; S.colId = np.id; } refresh();
+  UI.convBusy = false; upEnd(); setTimeout(() => { UP.force = false; }, 6000);
+  if (!done) { toast('Nothing was converted.'); return; }
+  UI.convFiles = []; if (np) { S.view = 'collection'; S.colId = np.id; } refresh();
   toast(dest === 'folder' ? `Saved ${done} file${done > 1 ? 's' : ''} to ${S.convDir.split(/[\\/]/).pop()}` : `Added ${done} song${done > 1 ? 's' : ''}${np ? ' to a new project, ' + np.name : dest !== 'songs' && col(dest) ? ' to ' + col(dest).name : ''}`);
   if (dest === 'folder' && last && tpDesktop.conv.reveal) tpDesktop.conv.reveal(last);
 }
