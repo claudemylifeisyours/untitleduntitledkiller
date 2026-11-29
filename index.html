@@ -13517,7 +13517,7 @@ function renderStore(m) {
   if (UI.ag && !UI.srvOpen) return renderArtistPage(m); /* bh-artist-desk */
   if (!UI.srv) { storeLoad(); m.innerHTML = `<header class="head"><div><h1>${esc(srvFrontSaved().pageTitle || 'Music Store')}</h1><p class="faint">Loading…</p></div></header>`; return; }
   storeLoad(); const R = UI.srv, open = UI.srvOpen && R.find(r => r.id === UI.srvOpen);
-  const card = (r, n) => `<div class="scard" style="--n:${n}" data-act="srv-open" data-id="${r.id}" role="button" tabindex="0"><div class="acard-art"><span class="srv-art-i" style="${srvCover(r)}"${r.cover ? lodAttr(STORE_API + r.cover, 200) : ''}></span></div><b>${esc(r.title)}</b><span class="faint small">${esc(r.artist)}${srvBadge(r, 13)}${(r.songs || []).length ? ' · ' + plural(r.songs.length, 'song') : ''}</span><span class="sprice">${srvOwned(r) ? seal(13) + ' Owned' : srvPrice(r)}</span></div>`;
+  const card = (r, n) => `<div class="scard" style="--n:${n}" data-act="srv-open" data-id="${r.id}" role="button" tabindex="0"><div class="acard-art"><span class="srv-art-i" style="${srvCover(r)}"${r.cover ? lodAttr(STORE_API + r.cover, 200) : ''}></span></div><b>${esc(r.title)}</b><span class="faint small">${esc(r.artist)}${(r.songs || []).length ? ' · ' + plural(r.songs.length, 'song') : ''}</span><span class="sprice">${srvOwned(r) ? seal(13) + ' Owned' : srvPrice(r)}</span></div>`;
   if (open) { // product page: the case with its disc on the left, buying on the right
     const own = srvOwned(open), songs = open.songs || [], soldOut = open.size && open.minted >= open.size, left = open.size ? Math.max(0, open.size - open.minted) : null;
     const more = R.filter(r => r.id !== open.id && sameArt(r.artist, open.artist)).slice(0, 4);
