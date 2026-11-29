@@ -1105,7 +1105,9 @@ body[data-view="cdplayer"] #main { background: radial-gradient(120% 85% at 50% 2
 .obadge.ok { border-color: color-mix(in srgb, #2e9b5f 55%, transparent); color: #3fbf77; } .obadge.ok .ic { color: #3fbf77; }
 .obadge.lock { border-color: color-mix(in srgb, #d08a1e 60%, transparent); color: #e3a33a; } .obadge.borrow { border-color: color-mix(in srgb, #4b8bd8 60%, transparent); color: #6fa6ea; }
 .obadge.vseal { border: 0; background: none; padding: 0; margin-left: 8px; gap: 4px; color: #2fcf4f; font-weight: 800; vertical-align: -3px; } .obadge.vseal.sm { margin-left: 0; } .acard .obadge.vseal.sm { margin-top: 5px; }
-.obadge.local { color: var(--ink3); cursor: default; } .obadge.sm { font-size: 10.5px; padding: 1px 7px; margin-left: 0; margin-top: 3px; } .acard .obadge.sm { margin-top: 5px; max-width: 100%; align-self: flex-start; }
+.obadge.local { color: var(--ink3); cursor: default; }
+.cov-th.cov-cre { position: relative; } .cov-cre-wait { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink2); background: var(--pan2, rgba(127,127,127,.15)); } .cov-cre-wait.big { width: 340px; height: 340px; max-width: 60vw; max-height: 60vw; border-radius: 10px; }
+.cov-th .cov-cre-tag { left: auto; right: 3px; top: 3px; } .obadge.sm { font-size: 10.5px; padding: 1px 7px; margin-left: 0; margin-top: 3px; } .acard .obadge.sm { margin-top: 5px; max-width: 100%; align-self: flex-start; }
 .now .meta .obadge.sm { align-self: flex-start; }
 .own-strip { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; } .own-row { display: flex; align-items: center; gap: 10px; font-size: 13px; } .own-row .obadge { margin: 0; }
 .prov-top { margin: 2px 0 10px; } .prov-top .obadge { margin-left: 0; font-size: 12px; }
@@ -6646,10 +6648,10 @@ function openModal(kind, id, x = {}) {
   } else if (kind === 'ficon') { h = ficonHTML(id); /* bh-folders: the folder icon window */
   } else if (kind === 'folddel') { h = folderDelHTML(id);
   } else if (kind === 'covers') {
-    const c = col(id), cs = c.covers || [], sel = cs.find(x => x.id === UI.covSel) || cs.find(x => x.id === c.cover) || cs[0]; UI.covSel = sel && sel.id;
+    const c = col(id), cs = c.covers || [], cre = creCov(c), sel = (cre && UI.covSel === 'creator' && cre) || cs.find(x => x.id === UI.covSel) || cs.find(x => x.id === c.cover) || cs[0]; UI.covSel = sel && sel.id; /* owner: covers made in the Creator show here too */
     h = `<div class="cov-head"><h2>Cover</h2><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div>
-      <div class="cov-body"><div class="cov-strip">${cs.map(cv => `<button class="cov-th ${sel && cv.id === sel.id ? 'on' : ''}" data-act="cov-pick" data-k="${cv.id}" title="${cv.id === c.cover ? 'Cover art' : 'Show this cover'}"><img src="${lod(srcs['thumb:' + cv.id] || srcs['art:' + cv.id] || '', 64)}"${lodAttr(srcs['thumb:' + cv.id] || srcs['art:' + cv.id], 64)} alt="">${cv.id === c.cover ? `<i>${ico('star', 10)}</i>` : ''}</button>`).join('')}</div>
-        <div class="cov-main">${sel ? `<span class="cov-pic"><img src="${lod(srcs['art:' + sel.id] || '', 480)}"${lodAttr(srcs['art:' + sel.id], 480)} alt="${esc(c.name)} cover"></span><p class="cov-meta">${sel.added ? 'Added ' + new Date(sel.added).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Cover ' + (cs.indexOf(sel) + 1)}${sel.id === c.cover ? ' · Cover art' : ''} · <button class="linkbtn" data-act="cov-opts" data-k="${sel.id}">Options</button></p>` : '<p class="faint">No cover. Upload one or take a photo.</p>'}</div></div>
+      <div class="cov-body"><div class="cov-strip">${cs.map(cv => `<button class="cov-th ${sel && cv.id === sel.id ? 'on' : ''}" data-act="cov-pick" data-k="${cv.id}" title="${cv.id === c.cover ? 'Cover art' : 'Show this cover'}"><img src="${lod(srcs['thumb:' + cv.id] || srcs['art:' + cv.id] || '', 64)}"${lodAttr(srcs['thumb:' + cv.id] || srcs['art:' + cv.id], 64)} alt="">${cv.id === c.cover ? `<i>${ico('star', 10)}</i>` : ''}</button>`).join('')}${cre ? `<button class="cov-th cov-cre ${sel === cre ? 'on' : ''}" data-act="cov-pick" data-k="creator" title="Made in the Creator">${cre.src ? `<img src="${cre.src}" alt="">` : `<span class="cov-cre-wait">${ico('smCover', 20)}</span>`}<i class="cov-cre-tag">${ico('smCover', 10)}</i></button>` : ''}</div>
+        <div class="cov-main">${sel && sel === cre ? `<span class="cov-pic">${cre.src ? `<img src="${cre.src}" alt="${esc(c.name)} cover from the Creator">` : `<span class="cov-cre-wait big">${ico('smCover', 40)}</span>`}</span><p class="cov-meta">Made in the Creator · Save cover makes it the cover art</p>` : sel ? `<span class="cov-pic"><img src="${lod(srcs['art:' + sel.id] || '', 480)}"${lodAttr(srcs['art:' + sel.id], 480)} alt="${esc(c.name)} cover"></span><p class="cov-meta">${sel.added ? 'Added ' + new Date(sel.added).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Cover ' + (cs.indexOf(sel) + 1)}${sel.id === c.cover ? ' · Cover art' : ''} · <button class="linkbtn" data-act="cov-opts" data-k="${sel.id}">Options</button></p>` : '<p class="faint">No cover. Upload one or take a photo.</p>'}</div></div>
       <div class="cov-foot"><button class="btn" data-act="cov-up">${ico('image', 15)} Upload</button><button class="btn" data-act="cov-cam">${ico('camera', 15)} Camera</button>${sel ? `<button class="btn" data-act="cov-rep" data-k="${sel.id}" title="Put a new picture in place of this one">${ico('upload', 15)} Replace</button>` : ''}<span class="grow"></span><button class="btn primary" data-act="cov-save" ${sel ? '' : 'disabled'}>${ico('check', 15)} Save cover</button></div>`; /* owner: Save cover (makes the picture you're looking at the cover art and closes) in place of Done */
   } else if (kind === 'covcam') {
     h = `<div class="cov-head"><h2>Take a cover photo</h2><button class="ib cov-x" data-act="cov-cam-x" aria-label="Close">${ico('x', 16)}</button></div><div class="cov-cam"><video id="cov-video" autoplay playsinline muted></video></div><div class="cov-foot"><span class="faint small" id="cov-cam-msg">Square photos work best.</span><span class="grow"></span><button class="btn primary" data-act="cov-snap">${ico('camera', 15)} Take photo</button></div>`;
@@ -18340,6 +18342,12 @@ async function replaceCover(c, oldId, blob) {
   walk(S.cd.designs || {}); for (const f of S.cols) if (f.icon && f.icon.kind === 'cover' && f.icon.id === oldId) f.icon.id = id;
   if (!S.cols.some(x => (x.covers || []).some(k => k.id === oldId))) { DB.del('art:' + oldId); DB.del('thumb:' + oldId); Reflect.deleteProperty(srcs, 'art:' + oldId); Reflect.deleteProperty(srcs, 'thumb:' + oldId); }
   return id; }
+/* the cover art made in the Creator, for the Cover window: rendered once per change (small), then shown as a pick */
+function creCov(c) { if (!c || !artHas(c)) return null; const K = UI.creCov = UI.creCov || {}, key = c.id + ':' + (c.mod || 0) + ':' + JSON.stringify(S.cd.designs[c.id].art).length, hit = K[c.id];
+  if (hit && hit.key === key) return hit;
+  const o = K[c.id] = { id: 'creator', key, src: hit && hit.src || '' };
+  artRender(c, 600, 'png').then(b => { if (!b || K[c.id] !== o) return; o.src = URL.createObjectURL(b); if (UI.modal && UI.modal.kind === 'covers' && UI.modal.id === c.id) openModal('covers', c.id); }).catch(() => { });
+  return o; }
 async function addCover(c, blob) {
   const id = uid(); await DB.put('art:' + id, blob); srcs['art:' + id] = URL.createObjectURL(blob); await makeThumb(id, blob);
   const cv = { id, added: Date.now(), colors: await extractColors(srcs['art:' + id]) }; c.covers.push(cv); c.cover = id;
@@ -18969,7 +18977,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'cov-pick': UI.covSel = k; openModal('covers', UI.modal.id); break;
     case 'cov-feat': { const c = col(UI.modal.id); if (!c || !UI.covSel) break; c.cover = UI.covSel; designForCover(c); save(); refresh(); openModal('covers', c.id); toast('Featured cover changed'); break; }
     case 'cov-up': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = null; $('#art').click(); break;
-    case 'cov-save': { const c = col(UI.modal && UI.modal.id); if (c && UI.covSel && c.cover !== UI.covSel) { c.cover = UI.covSel; designForCover(c); save(); toast('Cover art saved'); } closeModal(); refresh(); break; }
+    case 'cov-save': if (UI.covSel === 'creator') { const c = col(UI.modal && UI.modal.id); closeModal(); if (c) artUse(c); break; } { const c = col(UI.modal && UI.modal.id); if (c && UI.covSel && c.cover !== UI.covSel) { c.cover = UI.covSel; designForCover(c); save(); toast('Cover art saved'); } closeModal(); refresh(); break; }
     case 'cov-rep': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = k || UI.covSel; $('#art').click(); break;
     case 'cov-opts': { const r = el.getBoundingClientRect(), c = col(UI.modal.id); ctxMenu(r.left, r.bottom + 4, [{ label: 'Replace picture…', act: 'cov-rep', id: c.id, k, icon: 'image' }, { label: 'Export cover', act: 'cov-export', id: c.id, k, icon: 'save' }, { label: 'Delete cover', act: 'cov-del', id: c.id, k, icon: 'trash', danger: true }]); break; }
     case 'qd-open': openModal('qdraw', id, {}); break;
