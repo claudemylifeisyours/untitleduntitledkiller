@@ -15,6 +15,8 @@ Every Compass release, newest first. The app shows the same list under Settings 
 ## 2.0.146 · 2026-11-29
 
 - Ctrl+Z with nothing to undo (or redo), and pinning a project, no longer show a note over the page.
+- Creator tabs: a long project name ends in … and no longer runs under the tab's ×.
+- Creator (Simple): the player island takes the place of the Creator's own little player, so there's one player and it never covers the toolbar.
 
 ## 2.0.145 · 2026-11-29
 
