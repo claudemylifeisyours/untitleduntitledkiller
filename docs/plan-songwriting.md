@@ -9,7 +9,14 @@ Rhymers Block is the reference for the writing feel only: you write lyrics with 
 - Quick voice memos: record a hum or flow over the beat and attach it to a line or section. Memos are takes and keep versions.
 - Notes, the mood and theme for the song, and a scratch pad.
 - Autosave. Every save is a version, so nothing is lost; restore any earlier draft.
-- Works on the desktop, web and phone. A standalone mobile app may come later; build it so it could be spun off.
+- **Built into Compass Music Player, not a separate app (owner, 2026-11-29).** It gets its own item in the main menu: the sidebar on desktop and web, and the bottom tab bar on phones.
+- **Mobile first.** Design it for the phone before the desktop:
+  - one-handed writing, with a sticky beat bar at the bottom of the screen;
+  - large tap targets;
+  - the keyboard never covers the line you're on;
+  - quick voice memos with a hold-to-record button;
+  - it keeps working with a bad signal, saving locally and syncing when it's back.
+- The desktop and web get the same feature on a wider layout.
 
 ## Where lyrics live
 - Lyrics and memos are managed in the **Content Drawer**, in a **Lyrics** area with folders, search and tags.
