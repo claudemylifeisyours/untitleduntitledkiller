@@ -215,6 +215,33 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok(await ev(([b, id]) => { drwGo(b + '/~g-songs'); return true; }, [P.b]) && await ev(id => !!document.querySelector(`#cdrgrid .cdr-a[data-k="trk:${id}"]`), P['Second Song']), 'the drawer lists it under Bonus Disc too');
     await press('Control+Space');
 
+    console.log('Opening from the drawer closes it, unless pinned; the sidebar item (owner)');
+    { await ev(() => { S.prefs.dwPlace = 'side'; delete S.prefs.dwPin; S.view = 'library'; S.libTab = 'albums'; refresh(); }); await sleep(500);
+      const asset = ev(id => { const c = col(id); const a = drwVAll(c).find(x => x.type === 'cdd') || drwVAll(c).find(x => x.type === 'vnd'); return a ? { src: a.src, type: a.type } : null; }, P.a);
+      const seed = await ev(async id => { const c = col(id); design(c); await new Promise(r => setTimeout(r, 200)); const a = drwVAll(c).find(x => x.type === 'cdd'); return a ? a.src : null; }, P.a);
+      const open = async (pin) => { await ev(pn => { S.cd.home = true; S.view = 'library'; if (pn) S.prefs.dwPin = true; else delete S.prefs.dwPin; refresh(); }, pin); await sleep(400); await ev(() => dwOpen(true)); await sleep(500);
+        await ev(([id, src]) => { const c = col(id); drwOpenAsset(drwVAll(c).find(x => x.src === src)); }, [P.a, seed]); await sleep(700); return ev(() => ({ view: S.view, open: !!DW.open, mounted: dwMounted() })); };
+      ok(!!seed, 'there is a CD design asset in the drawer to open', seed);
+      let r = await open(false); ok(r.view === 'cd' && !r.open && !r.mounted, 'Open in Creator goes to the Creator page and the drawer closes', r);
+      r = await open(true); ok(r.view === 'cd' && r.open, 'a pinned drawer stays open after Open in Creator', r);
+      await ev(() => { delete S.prefs.dwPin; dwOpen(false); S.view = 'library'; S.libTab = 'albums'; refresh(); }); await sleep(400);
+      /* Play: starting a song from the drawer closes it (unless pinned); pausing does not */
+      await ev(() => dwOpen(true)); await sleep(400); await ev(id => { const t = col(id).tracks[0]; dwUse({ type: 'audio', src: 'trk:' + t, c: col(id) }); }, P.a); await sleep(500);
+      ok(await ev(() => !DW.open), 'Play from the drawer closes it', await ev(() => DW.open));
+      await ev(() => { S.prefs.dwPin = true; dwOpen(true); }); await sleep(400); await ev(id => { const t = col(id).tracks[1]; dwUse({ type: 'audio', src: 'trk:' + t, c: col(id) }); }, P.a); await sleep(500);
+      ok(await ev(() => DW.open), 'a pinned drawer stays open on Play'); await ev(() => { delete S.prefs.dwPin; dwOpen(false); }); await sleep(300);
+      /* the sidebar item */
+      await ev(() => { delete S.navVis; delete S.navOrder; S.view = 'library'; refresh(); }); await sleep(400);
+      ok(await ev(() => !document.querySelector('#side .snav [data-act="dw-toggle"]') && !!document.querySelector('#side .sfoot [data-act="dw-toggle"]')), 'by default the drawer key is in the sidebar footer, not the menu');
+      await w.locator('#side .navbtn').first().click({ button: 'right' }); await sleep(250); await w.locator('#ctx .ctx-i', { hasText: /^Content Drawer/ }).first().click(); await sleep(500);
+      const nb = await ev(() => { const b = document.querySelector('#side .snav [data-act="dw-toggle"]'); return b ? { t: b.textContent.trim(), svg: !!b.querySelector('svg path'), w: b.offsetWidth, foot: !!document.querySelector('#side .sfoot [data-act="dw-toggle"]') } : null; });
+      ok(nb && nb.t === 'Content Drawer' && nb.svg && nb.w > 80 && !nb.foot, 'ticking Content Drawer in the sidebar menu adds a menu item with a folder icon (one drawer key, not two)', nb);
+      await w.locator('#side .snav [data-act="dw-toggle"]').click(); await sleep(600); ok((await state()).open, 'the sidebar item opens the drawer');
+      await press('Control+Space'); await sleep(300);
+      await w.locator('#side .navbtn').first().click({ button: 'right' }); await sleep(250); await w.locator('#ctx .ctx-i', { hasText: /^Content Drawer/ }).first().click(); await sleep(500);
+      ok(await ev(() => !document.querySelector('#side .snav [data-act="dw-toggle"]') && !!document.querySelector('#side .sfoot [data-act="dw-toggle"]')), 'unticking it removes the menu item (the footer key returns)');
+      await ev(() => { delete S.navVis; refresh(); }); await sleep(300); }
+
     console.log('Both widths and themes');
     for (const [skin, th] of [['dk', 'dark'], ['dk', 'light'], ['crystal', 'dark'], ['crystal', 'light']]) {
       await ev(([s, t]) => { S.prefs.skin = s; S.prefs.theme = t; applyPrefs(); S.prefs.dwPlace = 'side'; S.prefs.island = true; save(); }, [skin, th]); await goLibrary(); await sleep(300);
