@@ -11,7 +11,7 @@ Folder names below are Claude's proposal (the owner said "you can come up with t
 - **Goal (owner, 2026-11-29):** offer storage, but make sure paid people almost NEVER max it out, while the
   subscription stays necessary.
 - **Tiers (owner; tiers in docs/plan-pricing.md):** the Content Drawer is open to everyone.
-  - **Free (owner changed his mind, 2026-11-29):** the drawer is free for everyone, but **local only**: on the
+  - **Free (owner, 2026-11-29, revised):** the drawer is free for everyone, but **local only**: on the
     computer, no cloud sync, **no version control** (no branches, no history), no optimisation features.
   - **Paid (any plan):** cloud sync inside the plan's storage, **version control** (branches, history, commits), and
     all the storage optimisation (below), so they almost never fill their plan. Local drawers stay available too.
