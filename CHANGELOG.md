@@ -12,6 +12,12 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.132 · 2026-11-29
+
+- Content Drawer: your drawer files (DAW sessions, design files, links, versions, folder icons) now back up to your cloud and come back on your other computers.
+- Storage tools in the drawer's ⋯ menu and Settings › Storage: Clear duplicates, Clean up (big, unused and empty items) and lossless picture compression. Everything removed waits in Recently deleted for 30 days.
+- Deleting a song also moves its dropped DAW copies to Recently deleted, and filters inside a version now find that version's files.
+
 ## 2.0.131 · 2026-11-29
 
 - Send to phone: new songs you add go to your phone by themselves, as plain downloads that play offline. Not synced, not in the cloud, and they don't use your storage.
