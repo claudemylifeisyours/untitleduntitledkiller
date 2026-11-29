@@ -204,3 +204,14 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
 - **Not enforced yet (owner, 2026-11-29):** plan enforcement is a release feature. The tier gates are built behind one
   server switch, `ENFORCE_PLANS`, OFF until release work in December, when the owner revisits it. While off, everyone
   gets the full drawer. The library-list sync after the trial is left as is until then.
+
+## One drawer, opens where you are (owner, 2026-11-29) — next after phase 1b
+- **Remove the Creator's early built-in drawer.** The app-wide Content Drawer replaces it everywhere, including in the
+  Creator (placing assets on the canvas, dragging onto parts, tags and part designation keep working through the one drawer).
+- **Dynamic opening:** when the drawer was closed, opening it goes to what you're working on:
+  - on a project/album page: that project's **current version** folder (Master unless you picked another version);
+  - on a song (track menu / selected song): that song's track folder;
+  - in the Creator on a **CD**: that project's Materials › **CDs**, on that CD's files; on a **vinyl**: Materials ›
+    Vinyls; on **cover art**: Materials › Cover Art;
+  - anywhere else (Library, Feed…): where you last were in the drawer.
+  If it's already open, it stays where it is unless you click "Go to current" in the header.
