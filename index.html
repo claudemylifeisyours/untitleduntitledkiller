@@ -15104,6 +15104,7 @@ async function tgAct(a, el, e) { const k = el && el.dataset ? el.dataset.k : nul
   const bar = (k || '').split('|');
   switch (a) {
     case 'msg-tg-folder': M.folder = k; M.box = 'inbox'; msgPaintList(); break;
+    case 'msg-tg-foldmenu': { const F = UI.tgFolds; if (!F) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, [{ head: 'Show' }, ...F.list.map(([k, l, n]) => ({ label: l + (n ? ' (' + n + ')' : ''), act: 'msg-tg-folder', k, on: F.cur === k })), { sep: 1 }, { label: 'New folder…', act: 'msg-tg-newfolder', icon: 'plus' }]); break; }
     case 'msg-tg-archbox': M.box = 'archived'; msgPaintList(); break;
     case 'msg-tg-unarch': M.box = 'inbox'; msgPaintList(); break;
     case 'msg-tg-saved': tgOpenSaved(); break;
@@ -15412,7 +15413,6 @@ async function soc3Act(a, el, e) { const k = el && el.dataset ? el.dataset.k : n
     case 'soc-repost': socRepost(k); break;
     case 'soc-quote': socQuote(k); break;
     case 'soc-unquote': D.quote = null; socPaintFeed(); break;
-    case 'msg-tg-foldmenu': { const F = UI.tgFolds; if (!F) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, [{ head: 'Show' }, ...F.list.map(([k, l, n]) => ({ label: l + (n ? ' (' + n + ')' : ''), act: 'msg-tg-folder', k, on: F.cur === k })), { sep: 1 }, { label: 'New folder…', act: 'msg-tg-newfolder', icon: 'plus' }]); break; }
     case 'soc-bm': if (e) e.stopPropagation(); if (!socIn()) return toast('Sign in to bookmark posts'); socBookmark(k); break;
     case 'soc-vote': if (e) e.stopPropagation(); socVote(k, +el.dataset.i); break;
     case 'soc-tag': if (e) e.stopPropagation(); socFromModal(); socSearchOpen('#' + k, 'posts'); break;
