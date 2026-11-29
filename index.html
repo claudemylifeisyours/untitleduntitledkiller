@@ -1580,9 +1580,13 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-grid.cdr-det { display: flex; flex-direction: column; gap: 2px; }
 .cdr-det .cdr-a { flex-direction: row; align-items: center; gap: 10px; padding: 3px 8px; }
 .cdr-det .cdr-th { flex: none; width: 28px; height: 28px; } .cdr-det .cdr-th :is(.cdr-pin, .cdr-lkm, .cdr-clm, .cdr-tyi) { display: none; } .cdr-det .cdr-fold img { display: none; }
-.cdr-det .cdr-n { flex: 1 1 0; min-width: 0; font-size: 13px; } .cdr-det .cdr-ty { flex: 0 0 150px; } .cdr-det .cdr-tags { flex: 0 0 170px; }
-.cdr-dh { flex: none; display: flex; gap: 10px; position: sticky; top: -10px; z-index: 2; margin: -10px -10px 2px; padding: 8px 18px 5px 56px; background: var(--p2); border-bottom: 1px solid var(--p0); color: var(--pt3); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-.cdr-dh span:nth-child(1) { flex: 1 1 0; } .cdr-dh span:nth-child(2) { flex: 0 0 150px; } .cdr-dh span:nth-child(3) { flex: 0 0 170px; }
+/* owner fix: Details is a real table (Name | Type | Items | Tags): the name column always gets the room (never squeezed by the others), type and count have their own columns, and a narrow drawer drops Tags first */
+.cdr-det .cdr-a { display: grid; grid-template-columns: 28px minmax(0, 1fr) 84px 92px 110px; column-gap: 10px; }
+.cdr-det .cdr-n { min-width: 0; font-size: 13px; } .cdr-det span.cdr-ty { display: none; } .cdr-det .cdr-tags { min-width: 0; }
+.cdr-dt, .cdr-di { display: none; } .cdr-det .cdr-dt, .cdr-det .cdr-di { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--pt2); }
+@container cdr (max-width: 560px) { .cdr-det .cdr-a { grid-template-columns: 28px minmax(0, 1fr) 76px 84px; } .cdr-det .cdr-tags, .cdr-dh span:nth-child(4) { display: none; } .cdr-dh { grid-template-columns: minmax(0, 1fr) 76px 84px !important; } }
+.cdr-dh { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 84px 92px 110px; column-gap: 10px; position: sticky; top: -10px; z-index: 2; margin: -10px -10px 2px; padding: 8px 19px 5px 57px; background: var(--p2); border-bottom: 1px solid var(--p0); color: var(--pt3); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.cdr-dh span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cdr-th { position: relative; display: grid; place-items: center; width: 100%; height: var(--cdr-tile, 84px); border-radius: 6px; overflow: hidden; background: repeating-conic-gradient(rgba(128,128,128,.22) 0 25%, transparent 0 50%) 0 0/12px 12px; }
 .cdr-th img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .cdr-fold { background: none; color: var(--pt2); } .cdr-fold .ic { width: 80%; height: 80%; stroke-width: 1.3; } .cdr-fold .ic path { fill: color-mix(in srgb, var(--pt) 9%, transparent); }
@@ -1703,6 +1707,15 @@ body.cdr-dragging, body.cdr-dragging * { cursor: grabbing !important; }
 .dwhost:is(.dwside, .dwright) .cdr-tree { display: block; border-right: 0; border-bottom: 1px solid var(--line); }
 .dwhost:is(.dwside, .dwright) .cdr-bar { flex-wrap: wrap; }
 .dwhost:is(.dwside, .dwright) .cdr-q { flex: 1 1 120px; }
+/* owner fix (drawer tree + toolbar readability): the tree indents 12px a level and stops at 7 levels, names never wrap (ellipsis, the full name is the tooltip), text is full-strength ink; beside the page (Left / Right) the tree gets about half the drawer, and the toolbar is the search box on its own row over one row of buttons */
+.cdr-tree { overflow-x: hidden; } .cdr-tn { min-width: 0; padding-left: calc(min(var(--d), 7) * 12px); }
+.cdr-tl { color: var(--pt, var(--ink)); font-size: 13.5px; } .cdr-tn:not(.on) .cdr-tl span { opacity: .92; } .cdr-tl > .ic, .cdr-tl > svg { flex: none; }
+.dwhost:is(.dwside, .dwright) .cdr-body { grid-template-rows: minmax(150px, 38%) minmax(0, 1fr); }
+.dwhost:is(.dwside, .dwright) .cdr-bar { flex-wrap: wrap; row-gap: 6px; }
+.dwhost:is(.dwside, .dwright) .cdr-q { flex: 1 1 100%; order: -1; }
+.dwhost:is(.dwside, .dwright) .cdr-size { display: none; }
+.dwhost:is(.dwside, .dwright) .cdr-bar .pso-btn { flex: 0 1 auto; min-width: 40px; max-width: 100%; overflow: hidden; } .dwhost:is(.dwside, .dwright) .cdr-bar .pso-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dwhost:is(.dwside, .dwright) .cdr-bar .pso-btn > .ic { flex: none; }
+.dwhost:is(.dwside, .dwright) .cdr-bar .grow { flex: 1 1 0; min-width: 0; }
 .dwhost.dwbottom { position: fixed; left: 8px; right: 8px; bottom: 8px; height: var(--dw-h, 320px); z-index: 25; }
 /* the Content Drawer docks anywhere (owner, 2026-11-29): Left (the sidebar's place), Right, Bottom, or a floating panel. Springy, Liquid Glass motion; each size is remembered per placement. */
 :root { --dw-spring: cubic-bezier(.2,.9,.25,1.15); --dw-rw: 380px; }
@@ -5918,10 +5931,10 @@ function sideFit(np, na) { const side = $('#side'), H = (side && side.clientHeig
   UI.sideFitKey = p + ':' + a; return [Math.max(3, p) * 3, Math.max(3, a) * 3]; }
 addEventListener('resize', () => { clearTimeout(sideFit.t); sideFit.t = setTimeout(() => { const k = UI.sideFitKey; sideFit(sideProjects().length, sideAlbumCount()); if (UI.sideFitKey !== k) renderSide(); }, 150); });
 /* the sidebar menu (owner): right-click it to tick which items show. The CD Creator is off until ticked; Settings always shows. Settings › Reset menu puts it back */
-const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'Social'], ['store', 'Music Store'], ['cd', 'Creator'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
+const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'Social'], ['store', 'Music Store'], ['cd', 'Creator'], ['drawer', 'Content Drawer'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
 const NAV_FIXED = new Set(['library', 'settings']); /* always in the menu */
-const navShown = v => NAV_FIXED.has(v) || (v === 'cd' && typeof cdActive === 'function' && cdActive()) || (S.navVis && v in S.navVis ? !!S.navVis[v] : true); /* the Creator is in the menu by default, and always while it is open */
-const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', cd: 'disc', settings: 'gear', 'plugin:soundboard': 'vol' };
+const navShown = v => NAV_FIXED.has(v) || (v === 'cd' && typeof cdActive === 'function' && cdActive()) || (S.navVis && v in S.navVis ? !!S.navVis[v] : v !== 'drawer'); /* the Creator is in the menu by default, and always while it is open. The Content Drawer is an item you add (right-click the menu, or Settings › Sidebar): it opens the drawer rather than a page, and takes the sidebar footer's drawer button's place */
+const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', cd: 'disc', drawer: 'folder', settings: 'gear', 'plugin:soundboard': 'vol' };
 /* bh-libfilters: the menu's pages as tick boxes, for the setup's Your menu step and Settings › Sidebar. Unticked pages leave the sidebar
    but still open from links and buttons elsewhere. Kept in S.navVis, like the menu's right-click list. */
 const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in the menu">${NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => { const fx = NAV_FIXED.has(v), on = navShown(v);
@@ -5945,12 +5958,13 @@ window.addEventListener('wheel', e => {
   i = i < 0 ? (dir > 0 ? 0 : btns.length - 1) : (i + dir + btns.length) % btns.length;
   act('nav', btns[i], e); WHN.at = performance.now(); WHN.acc = 0; /* the cooldown runs from when the page has drawn, so a busy page can't let the rest of a burst through */
 }, { passive: false });
+const dwIsOpen = () => { try { return !!DW.open; } catch (e) { return false; } };
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'Social', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'Social', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
-  <nav class="snav" data-slide="nav"><i class="thumb"></i>${nav.map(([v, i, l, n]) => `<button class="navbtn ${navLit(v) ? 'on' : ''}" data-act="nav" data-view="${v}" draggable="true" data-navdrag="${v}">${ico(i)}<span>${l}</span>${n !== undefined ? `<em${v === 'social' ? ' class="new"' : ''}${v === 'social' ? ` title="${esc(socNavTitle())}" aria-label="${n} new"` : ` aria-label="${n}"`}>${n}</em>` : ''}</button>`).join('')}</nav>
+  <nav class="snav" data-slide="nav"><i class="thumb"></i>${nav.map(([v, i, l, n]) => v === 'drawer' ? `<button class="navbtn ${dwIsOpen() ? 'on' : ''}" data-act="dw-toggle" draggable="true" data-navdrag="drawer" aria-pressed="${dwIsOpen()}" title="Content Drawer (Ctrl+Space)">${ico(i)}<span>${l}</span></button>` : `<button class="navbtn ${navLit(v) ? 'on' : ''}" data-act="nav" data-view="${v}" draggable="true" data-navdrag="${v}">${ico(i)}<span>${l}</span>${n !== undefined ? `<em${v === 'social' ? ' class="new"' : ''}${v === 'social' ? ` title="${esc(socNavTitle())}" aria-label="${n} new"` : ` aria-label="${n}"`}>${n}</em>` : ''}</button>`).join('')}</nav>
   ${sideSections()}
   <div class="sfoot">${window.tpDesktop ? `<button class="credbtn upd${UI.updAvail ? ' hot' : ''}" data-act="desk-update" aria-label="Updates, downloads and uploads" title="Updates, downloads and uploads">${ico('update', 15)}</button><span class="sver" title="${esc(verLabel(PAGE_VERSION))} (${esc(PAGE_VERSION)}). App shell ${esc(tpDesktop.version)}">${esc(verLabel(PAGE_VERSION))}</span>` : ''}</div>`;
   $$('#side .ssec-body').forEach(cw => { const f = () => cw.classList.toggle('more', cw.scrollTop + cw.clientHeight < cw.scrollHeight - 4); cw.onscroll = f; requestAnimationFrame(f); }); /* measured just before the frame paints, with the rest of the page's layout: reading it here forced an extra layout of the half-built page */
@@ -9152,12 +9166,66 @@ function drwForgetFile(src) { S.cols.forEach(c => { const D = c.drawer; if (D &&
 function drwOpenAsset(a) {
   if (a.type === 'link') { const l = (drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src); if (l) drwOpenUrl(l.url); return; }
   if (a.type === 'm3d') return drwModelOut(a);
-  if (a.type === 'cdd' || a.type === 'vnd') { const x = drwDesOf(a); if (!x) return toast('That design is no longer in the Creator'); if (x.d !== (S.cd.designs || {})[a.c.id]) switchDesign(a.c, x.d.$.id, true); return cdOpenTab(a.c.id, a.type === 'vnd'); } /* the Creator opens on that design (its vinyl, for a vinyl design) */
+  if (a.type === 'cdd' || a.type === 'vnd') { const x = drwDesOf(a); if (!x) return toast('That design is no longer in the Creator'); if (x.d !== (S.cd.designs || {})[a.c.id]) switchDesign(a.c, x.d.$.id, true); if (!cdActive()) { if (UI.vw) closeViewer(); S.view = 'cd'; } S.cd.home = false; cdOpenTab(a.c.id, a.type === 'vnd'); return dwStepAside(); } /* the Creator opens on that design (its vinyl, for a vinyl design) */
   if (drwNoPath(a)) return drwSaveOut(a.L.file, a.name, a.c);
-  if (a.type === 'daw') { if (window.tpDesktop && tpDesktop.proj && a.L && /^([\\/]|[a-z]:[\\/])/i.test(a.L.path || '')) act('proj-open', { dataset: { id: a.tid, k: String(a.li) } }); else openModal('trackmenu', a.tid); return; }
-  if (a.type === 'ver') { if (trk(a.vid)) return dwUse({ type: 'audio', src: 'trk:' + a.vid, c: a.c }); return openModal('trackmenu', a.tid); } /* a song plays; another version of it opens the Track Menu */
+  if (a.type === 'daw') { if (window.tpDesktop && tpDesktop.proj && a.L && /^([\\/]|[a-z]:[\\/])/i.test(a.L.path || '')) act('proj-open', { dataset: { id: a.tid, k: String(a.li) } }); else openModal('trackmenu', a.tid); return dwStepAside(); }
+  if (a.type === 'ver') { if (trk(a.vid)) return dwUse({ type: 'audio', src: 'trk:' + a.vid, c: a.c }); openModal('trackmenu', a.tid); return dwStepAside(); } /* a song plays; another version of it opens the Track Menu */
   if (a.type === 'file') return drwSaveOut(a.src, a.name, a.c);
   drwPlace(a);
+}
+/* owner: Export… on every item and Export as zip… on every folder. One file is saved as it is (a song as the chosen export format, with its tags and cover); a folder, or a
+   selection with a folder in it, becomes one zip that keeps the folder structure. Linked project files (a path on this computer, no stored copy) have no bytes to export. */
+const DRW_IMGEXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' };
+async function drwAssetBlob(a, cache) {
+  const withExt = (n, b) => /\.[a-z0-9]{2,5}$/i.test(n) ? n : n + (DRW_IMGEXT[b.type] ? '.' + DRW_IMGEXT[b.type] : '');
+  try {
+    if (a.type === 'link') { const l = (drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src); return l ? { blob: new Blob(['[InternetShortcut]\r\nURL=' + l.url + '\r\n'], { type: 'text/plain' }), name: safeName(a.name) + '.url' } : null; }
+    if (a.type === 'm3d') return cache && cache.zip ? null : await drwModelBlob(a); /* a 3D model is built when asked for (it switches the Creator's design): a zip leaves it out, Export 3D model… saves it */
+    if (a.type === 'audio' || a.type === 'ver') { const t = trk(a.type === 'audio' ? a.src.slice(4) : a.vid); if (!t) return null; const r = await exportOne(t, a.c, 1, 1, cache); return r ? { blob: r.blob, name: safeName(a.name) + '.' + r.ext } : null; }
+    if (a.type === 'cdd' || a.type === 'vnd') { const u = drwDesThumb(a); if (!u) return null; const b = await (await fetch(u)).blob(); return { blob: b, name: withExt(safeName(a.name), b) }; }
+    if (a.type === 'daw') { if (!drwNoPath(a)) return null; const b = await DB.get(a.L.file) || await drwPull(a.L.file); return b ? { blob: b, name: safeName(a.name) } : null; }
+    let b = await DB.get(a.src); if (!b && srcs[a.src]) b = await (await fetch(srcs[a.src])).blob(); if (!b) b = await drwPull(a.src); return b ? { blob: b, name: withExt(safeName(a.name), b) } : null;
+  } catch (e) { return null; }
+}
+const drwUniqName = used => n => { let b = n, i = 2; const m = n.match(/^(.*?)(\.[^.]*)?$/); while (used.has(b.toLowerCase())) b = m[1] + ' (' + i++ + ')' + (m[2] || ''); used.add(b.toLowerCase()); return b; };
+async function drwZipFolder(z, c, fid, st, depth) {
+  const V = drwFolderContent(c, fid), uq = drwUniqName(new Set()); if ((depth || 0) > 30) return;
+  for (const a of V.assets) { if (a.type === 'm3d') continue; const r = await drwAssetBlob(a, st.cache); st.n++; if (r) z.file(uq(r.name), r.blob); else st.skip++; }
+  for (const f of V.folders) { st.dirs++; await drwZipFolder(z.folder(uq(safeName(f.name))), c, f.id, st, (depth || 0) + 1); }
+}
+/* any drawer location (a project folder, a preset or user folder, a type such as Albums, or the Content Drawer itself) into a zip folder */
+async function drwZipLoc(z, loc, st) {
+  const P = drwParse(loc);
+  const kind = async K => { const list = K[0] === 'local' ? drwLocalAlbums() : drwProjects(), zk = z.folder(uq(safeName(K[1]))), u2 = drwUniqName(new Set()); st.dirs++;
+    for (const cc of list) { const f = K[2] ? drwTypeFolder(K[0], cc) : null; if (K[2] && !f) continue; st.dirs++; await drwZipFolder(zk.folder(u2(safeName(cc.name))), cc, f ? f.id : null, st, 0); }
+    if (K[0] === 'albums' && drwLocalAlbums().length) await kind(DRW_KINDS.find(k => k[0] === 'local')); };
+  if (!loc) { for (const K of drwKinds()) await kind(K); return; }
+  if (P.kind) return kind(DRW_KINDS.find(k => k[0] === P.kind));
+  if (P.c) await drwZipFolder(z, P.c, P.fid, st, 0);
+}
+async function drwSaveZip(zip, name) {
+  let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
+  try { await dl.save({ filename: name, data: await zip.generateAsync({ type: 'blob', compression: 'STORE' }) }); toast('Saved ' + name); } catch (e) { if (e && e.code !== 'declined') toast('The zip could not be saved'); }
+}
+async function drwExportZip(loc) {
+  if (!window.JSZip) return toast('Zip support did not load, so the export is unavailable'); const nm = loc ? drwLocName(loc) : 'Content Drawer', st = { n: 0, skip: 0, dirs: 0, cache: {} }; toast('Packing ' + nm + '…');
+  const z = new JSZip(); await drwZipLoc(z, loc, st); if (!st.n) return toast(nm + ' has no files to export');
+  await drwSaveZip(z, safeName(nm) + '.zip'); if (st.skip) toast(plural(st.skip, 'linked project file') + ' on this computer ' + (st.skip > 1 ? 'were' : 'was') + ' not included: only a path is stored');
+}
+/* Export… on one item, or on a selection (files and folders): one file goes out as it is, anything else as a zip */
+async function drwExportItems(Ts) {
+  Ts = Ts.filter(Boolean); if (!Ts.length) return;
+  if (Ts.length === 1 && Ts[0].kind !== 'a') return drwExportZip(Ts[0].kind === 'p' ? Ts[0].c : Ts[0].k);
+  if (Ts.length === 1) { const c = col(Ts[0].c), a = c && drwFind(c, Ts[0].k); if (!a) return; if (a.type === 'm3d') return drwModelOut(a); const r = await drwAssetBlob(a);
+    if (!r) return toast(a.type === 'daw' ? 'That project file is linked from your computer (' + ((a.L && a.L.path) || 'a path') + '): there is no copy in the drawer to export' : 'That file is not on this computer yet');
+    let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
+    try { await dl.save({ filename: r.name, data: r.blob }); toast('Saved ' + r.name); } catch (e) { if (e && e.code !== 'declined') toast('Couldn’t save that file'); } return; }
+  if (!window.JSZip) return toast('Zip support did not load, so the export is unavailable'); const st = { n: 0, skip: 0, dirs: 0, cache: {} }, z = new JSZip(), uq = drwUniqName(new Set()); toast('Packing ' + plural(Ts.length, 'item') + '…');
+  for (const T of Ts) { const c = col(T.c); if (!c) continue;
+    if (T.kind === 'a') { const a = drwFind(c, T.k), r = a && await drwAssetBlob(a, st.cache); st.n++; if (r) z.file(uq(r.name), r.blob); else st.skip++; }
+    else { const loc = T.kind === 'p' ? T.c : T.k, P = drwParse(loc); st.dirs++; await drwZipFolder(z.folder(uq(safeName(drwLocName(loc)))), P.c || c, P.fid || null, st, 0); } }
+  if (!st.n) return toast('There are no files to export in that selection');
+  await drwSaveZip(z, 'Content Drawer - ' + plural(Ts.length, 'item') + '.zip'); if (st.skip) toast(plural(st.skip, 'linked project file') + ' on this computer ' + (st.skip > 1 ? 'were' : 'was') + ' not included: only a path is stored');
 }
 /* ---- folder icons: a preset default for each folder; Change icon… picks one from the app's icons, the drawer's images or an uploaded image or SVG ---- */
 const drwIconKey = fid => fid || 'root';
@@ -9217,8 +9285,12 @@ function drwView() {
   if (DRW.flat && !P.c) DRW.flat = null;
   if (!P.c) return P.kind ? { projects: P.kind === 'local' ? drwLocalAlbums() : drwProjects(), types: P.kind === 'albums' && drwLocalAlbums().length ? [DRW_KINDS.find(k => k[0] === 'local')] : [], kind: P.kind, folders: [], assets: [] } : { types: drwKinds(), pre: drwPreRoot(), projects: [], folders: [], assets: [] };
   if (DRW.flat && DRW.flat !== P.c.id) DRW.flat = null; /* the flat view belongs to the project it was chosen in */
-  const filed = drwAssets(P.c).filter(a => drwIn(P.c, a) === (P.fid || null) && (P.fid || drwFlatOn(P.c, null) || !drwGrpKind(a))), more = DRW_SYS[P.fid] ? drwTypeAssets(P.c, P.fid).filter(a => !filed.some(b => b.src === a.src)) : [], virt = drwVAssets(P.c, P.fid).filter(a => ![...filed, ...more].some(b => b.src === a.src));
-  return { projects: [], folders: drwKids(P.c, P.fid), assets: [...virt, ...filed, ...more] };
+  return { projects: [], ...drwFolderContent(P.c, P.fid) };
+}
+/* what a folder holds: its sub-folders and its assets (the drawer's grid, and the zip export, read it the same way) */
+function drwFolderContent(c, fid) {
+  const filed = drwAssets(c).filter(a => drwIn(c, a) === (fid || null) && (fid || drwFlatOn(c, null) || !drwGrpKind(a))), more = DRW_SYS[fid] ? drwTypeAssets(c, fid).filter(a => !filed.some(b => b.src === a.src)) : [], virt = drwVAssets(c, fid).filter(a => ![...filed, ...more].some(b => b.src === a.src));
+  return { folders: drwKids(c, fid), assets: [...virt, ...filed, ...more] };
 }
 const drwOpenNow = () => !!DRW.open; /* the one app-wide drawer (#dwhost): open while DW.open */
 const drwGlyph = (a, sz) => a.type === 'm3d' ? ico('cube', sz) : a.type === 'daw' ? dawTile(a.L.daw, a.L.exe) : a.type === 'link' ? ((l, v) => `<span class="cdr-svc" style="--b:${v[1]}">${esc(v[2])}</span>`)(0, DRW_SVC[((drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src) || {}).svc] || DRW_SVC.other) : a.type === 'ver' ? ico('music', sz) : a.type === 'file' ? ico('folder', sz) : /^(cdd|vnd)$/.test(a.type) && !drwThumb(a) ? ico('disc', sz) : '';
@@ -9288,7 +9360,7 @@ function drwPaintBar() {
   const q = $('#cdrq'); if (q && document.activeElement !== q && q.value !== DRW.q) q.value = DRW.q;
   const z = $('#cdrsize'); if (z) z.value = S.cd.drawerTile || 84;
   const f = $('#cdrfilt'); if (f) { const n = DRW.filt.length; f.classList.toggle('on', n > 0); f.querySelector('span').textContent = n ? 'Filters (' + n + ')' : 'Filters'; }
-  const p = $('#cdrpartf'), sh = DRW_PART[S.cd.sheet]; if (!cdActive() && DRW.part) DRW.part = false; /* "For this part" belongs to the Creator */ if (p) { p.style.display = cdActive() ? '' : 'none'; p.innerHTML = ico('disc', 13) + 'For this part: ' + esc(sh ? sh[2] : SHEETS[S.cd.sheet].short); p.classList.toggle('on', DRW.part); p.setAttribute('aria-pressed', String(DRW.part)); p.title = 'Show only the assets designated to ' + (SHEETS[S.cd.sheet] || {}).name + ', or tagged with its name'; }
+  const p = $('#cdrpartf'), sh = DRW_PART[S.cd.sheet]; if (!cdActive() && DRW.part) DRW.part = false; /* "For this part" belongs to the Creator */ if (p) { p.style.display = cdActive() ? '' : 'none'; p.innerHTML = ico('disc', 13) + '<span>For this part: ' + esc(sh ? sh[2] : SHEETS[S.cd.sheet].short) + '</span>'; p.classList.toggle('on', DRW.part); p.setAttribute('aria-pressed', String(DRW.part)); p.title = 'Show only the assets designated to ' + (SHEETS[S.cd.sheet] || {}).name + ', or tagged with its name'; }
   const ch = $('#cdrchips'); if (ch) { const lab = k => k.startsWith('type:') ? DRW_TYPE[k.slice(5)][1] : k.startsWith('pf:') ? (k === 'pf:all' ? 'Project files' : 'Project files: ' + (DRW_PFS.find(x => 'pf:' + x[0] === k) || [, k.slice(3)])[1]) : 'Tag: ' + k.slice(4);
     const html = DRW.filt.map(k => `<button class="cdr-chip on" data-act="cdr-filt" data-k="${esc(k)}" title="Remove this filter">${esc(lab(k))}${ico('x', 10)}</button>`).join('') + (DRW.filt.length > 1 ? `<button class="cdr-chip clear" data-act="cdr-filt" data-k="">Clear all filters</button>` : '');
     ch.hidden = !DRW.filt.length; if (ch._h !== html) { ch.innerHTML = html; ch._h = html; } }
@@ -9299,11 +9371,12 @@ function drwTileHTML(a, flat) {
   return `<div class="cdr-a" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="a" data-type="${a.type}" data-c="${a.c.id}" data-k="${esc(a.src)}">`
     + `<span class="cdr-th ${a.type === 'audio' || gl ? 'cdr-au' : ''}">${drwThumb(a) ? `<img src="${drwThumb(a)}" alt="" draggable="false" loading="lazy">` : ''}${a.type === 'audio' ? `<i class="cdr-aui">${ico('music', 22)}</i>` : gl ? `<i class="cdr-gl">${gl}</i>` : ''}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
     + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : DRW_TYPE[a.type][2] + (drwNoPath(a) ? ' · copy saved' : '') + (drwBeatInfo(a) ? ' · ' + drwBeatInfo(a) : ''))}</span>`
+    + `<span class="cdr-dt" title="${esc(DRW_TYPE[a.type][2])}">${esc(DRW_TYPE[a.type][2])}</span><span class="cdr-di">${esc([flat && drwProjects().length > 1 ? a.c.name : '', drwNoPath(a) ? 'copy saved' : '', drwBeatInfo(a)].filter(Boolean).join(' · '))}</span>`
     + `<span class="cdr-tags">${tags.slice(0, 3).map(t => `<i class="cdr-tag">${esc(t)}</i>`).join('')}${tags.length > 3 ? `<i class="cdr-tag">+${tags.length - 3}</i>` : ''}</span></div>`;
 }
 function drwFolderHTML(kind, c, loc, name, sub, cover, badge) {
   return `<div class="cdr-a cdr-f" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="${kind}" data-c="${c.id}" data-k="${esc(loc)}" data-drop="${esc(loc)}">`
-    + `<span class="cdr-th cdr-fold">${ico('folder', 64)}${cover ? `<img src="${cover}" alt="" draggable="false" loading="lazy">` : ''}${badge ? `<i class="cdr-tyi">${badge}</i>` : ''}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-tags"></span></div>`;
+    + `<span class="cdr-th cdr-fold">${ico('folder', 64)}${cover ? `<img src="${cover}" alt="" draggable="false" loading="lazy">` : ''}${badge ? `<i class="cdr-tyi">${badge}</i>` : ''}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-dt">${kind === 'p' ? 'Project' : 'Folder'}</span><span class="cdr-di">${esc(sub)}</span><span class="cdr-tags"></span></div>`;
 }
 function drwPaintGrid() {
   const el = $('#cdrgrid'); if (!el) return; const V = drwView(), P = drwParse(DRW.loc); DRW.view = V;
@@ -9311,11 +9384,11 @@ function drwPaintGrid() {
   const items = c => plural(drwAssets(c, true).length, 'asset'), kind = V.kind || 'projects', K = DRW_KINDS.find(k => k[0] === kind), inK = c => { if (!K[2]) return items(c); if (K[2] === 'tycds' || K[2] === 'tyvins') return plural(drwDesigns(c, K[2] === 'tyvins').length, 'design'); const f = drwTypeFolder(kind, c); return plural((f ? drwAssets(c, true).filter(a => drwSub(c, f.id).has(drwIn(c, a))).length : 0) + drwTypeAssets(c, K[2]).length, 'file'); };
   const lbl = (c, f) => c.vlib === 'mgr' && /^(mart|martist|mpj|mproj|mal)$/.test(f.k) ? 'song' : 'asset', face = (c, f) => { const A = f.artist && drwArtistOf(f.artist), pic = A && drwArtPic(A); return { cover: pic || '', badge: A ? (pic ? '' : drwArtFace(A, 34)) : f.pre || (drwOf(c).icons || {})[f.id] ? drwIconHTML(c, f.id, 22) : '' }; };
   let html = (V.pre ? V.pre.kids.map(f => { const x = face(V.pre.c, f); return drwFolderHTML('f', V.pre.c, drwLoc(V.pre.c.id, f.id), f.name, plural(drwCount(V.pre.c, f.id), lbl(V.pre.c, f)), x.cover, x.badge); }).join('') : '') /* bh-drawer-styles */
-    + (V.types || []).map(t => `<div class="cdr-a cdr-f cdr-ty" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="t" data-c="" data-k="T:${t[0]}"><span class="cdr-th cdr-fold">${ico('folder', 64)}<i class="cdr-tyi">${ico(t[3], 22)}</i></span><span class="cdr-n">${esc(t[1])}</span><span class="cdr-ty">${t[0] === 'local' ? plural(drwLocalAlbums().length, 'album') : plural(drwProjects().length, 'project')}</span><span class="cdr-tags"></span></div>`).join('')
+    + (V.types || []).map(t => `<div class="cdr-a cdr-f cdr-ty" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="t" data-c="" data-k="T:${t[0]}"><span class="cdr-th cdr-fold">${ico('folder', 64)}<i class="cdr-tyi">${ico(t[3], 22)}</i></span><span class="cdr-n" title="${esc(t[1])}">${esc(t[1])}</span><span class="cdr-ty">${t[0] === 'local' ? plural(drwLocalAlbums().length, 'album') : plural(drwProjects().length, 'project')}</span><span class="cdr-dt">Folder</span><span class="cdr-di">${t[0] === 'local' ? plural(drwLocalAlbums().length, 'album') : plural(drwProjects().length, 'project')}</span><span class="cdr-tags"></span></div>`).join('')
     + V.projects.map(c => drwFolderHTML('p', c, drwTypeLoc(kind, c.id), c.name, (c.id === ((typeof cdActive === 'function' && cdActive() && cdCol()) || {}).id ? 'Editing · ' : '') + inK(c), cov(c))).join('')
       + (P.c ? V.folders.map(f => { const n = drwCount(P.c, f.id), x = face(P.c, f); return drwFolderHTML('f', P.c, drwLoc(P.c.id, f.id), f.name, plural(n, lbl(P.c, f)), x.cover, x.badge); }).join('') : '')
     + V.assets.map(a => drwTileHTML(a, V.flat && !P.c)).join('');
-  const det = S.cd.drawerView === 'list'; el.classList.toggle('cdr-det', det); if (det && html) html = '<div class="cdr-dh" aria-hidden="true"><span>Name</span><span>Type</span><span>Tags</span></div>' + html;
+  const det = S.cd.drawerView === 'list'; el.classList.toggle('cdr-det', det); if (det && html) html = '<div class="cdr-dh" aria-hidden="true"><span>Name</span><span>Type</span><span>Items</span><span>Tags</span></div>' + html;
   if (!html) html = `<p class="cdr-empty">${drwFiltering() ? 'No assets match the current search and filters.' : 'This folder is empty. Import images, or drag assets here from another folder.'}</p>`;
   if (el._h !== html) { const had = el.contains(document.activeElement); el.innerHTML = html; el._h = html; if (had) { const bx = $('#psdrawer'); if (bx) bx.focus({ preventScroll: true }); } } drwMarkSel(); /* a repainted grid keeps the keyboard in the drawer (the tile that had it is gone); the selection is marked on the tiles, so selecting never redraws the grid (a double-click keeps its tile) */
 }
@@ -9617,7 +9690,7 @@ function drwMultiMenu() {
   const L = drwSelList(), files = L.filter(T => drwClipKind(T) === 'file').length, mv = L.some(T => drwClipKind(T));
   return [{ head: plural(L.length, 'item') + ' selected' }, ...(files ? [{ label: files > 1 ? 'Send ' + files + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }, { sep: 1 }] : []),
     ...(mv ? [{ label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }] : []), ...(files ? [{ label: 'Copy', act: 'cdr-clipc', icon: 'copy', kbd: 'Ctrl+C' }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', icon: 'paste', kbd: 'Ctrl+V' }] : []),
-    { sep: 1 }, { label: 'Delete', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 }];
+    { sep: 1 }, { label: 'Export ' + plural(L.length, 'item') + '…', act: 'cdr-export', icon: 'save' }, { label: 'Delete', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 }];
 }
 /* the keys that act on the grid as a whole; true when handled */
 function drwKeys(e, tile, inGrid, anyOK) {
@@ -9703,26 +9776,26 @@ function drwFolderMenu(kind, c, loc) {
     ...(drwClipKind({ kind, c: c.id, k: loc }) === 'folder' ? [{ sep: 1 }, { label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }] : DRW.clip ? [{ sep: 1 }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: loc, icon: 'paste', kbd: 'Ctrl+V' }] : []),
     { sep: 1 }, { label: 'Change icon…', act: 'cdr-icon', k: loc, icon: 'image' }, ...(drwPaid() ? [{ label: 'Keep on this computer', act: 'cdr-keep', k: loc, icon: drwKept(c, P.fid || null) ? 'check' : null }] : []),
     ...(canRen || canDel ? [{ sep: 1 }, ...(canRen ? [{ label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }] : []), ...(canDel ? [{ label: 'Delete', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 }] : [])] : []),
-    { sep: 1 }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, ...(kind === 'p' && hid ? [{ label: 'Restore Removed Assets (' + hid + ')', act: 'cdr-restore', k: c.id, icon: 'undo' }] : [])];
+    { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: loc, icon: 'save' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, ...(kind === 'p' && hid ? [{ label: 'Restore Removed Assets (' + hid + ')', act: 'cdr-restore', k: c.id, icon: 'undo' }] : [])];
 }
 function drwMenu(t) {
   const tile = t.closest('#cdrgrid [data-kind]');
-  if (tile) { const T = { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k }, c = col(T.c); if (T.kind === 't') { drwSelect(T); DRW.ctx = null; return [{ head: drwLocName(T.k) }, { label: 'Open', act: 'cdr-go', k: T.k, icon: 'folder', kbd: 'Enter' }]; } if (!c) return null; if (!(DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)))) drwSelect(T); DRW.ctx = T;
+  if (tile) { const T = { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k }, c = col(T.c); if (T.kind === 't') { drwSelect(T); DRW.ctx = null; return [{ head: drwLocName(T.k) }, { label: 'Open', act: 'cdr-go', k: T.k, icon: 'folder', kbd: 'Enter' }, { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: T.k, icon: 'save' }]; } if (!c) return null; if (!(DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)))) drwSelect(T); DRW.ctx = T;
     if (DRW.multi.size > 1) return drwMultiMenu();
     if (T.kind !== 'a') return drwFolderMenu(T.kind, c, T.k);
     const a = drwFind(c, T.k); if (!a) return null; const at = drwLoc(a.vfc || c.id, drwAt(a)), oth = /^(daw|link|ver|file)$/.test(a.type);
     if (a.type === 'm3d') return [{ head: a.name }, { label: 'Export 3D model…', act: 'cdr-open', icon: 'down', kbd: 'Enter' }, { sep: 1 }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* built when exported */
-    if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here */
+    if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here */
     const mn = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? DRW.multi.size : 1, sendable = /^(upload|file)$/.test(a.type) && drwOf(c).ups.some(u => u.src === a.src);
     return [{ head: a.name }, oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
       { label: 'New Folder', act: 'cdr-newf', k: at, icon: 'folder' }, { label: 'Import…', act: 'cdr-import', k: at, icon: 'import' }, { sep: 1 },
-      ...(sendable ? [{ label: mn > 1 ? 'Send ' + mn + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }, ...(drwPaid() ? [{ label: 'Export…', act: 'cdr-export', icon: 'save' }] : []), { sep: 1 }] : []),
+      ...(sendable ? [{ label: mn > 1 ? 'Send ' + mn + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }] : []), { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 },
       ...(sendable ? [{ label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }, { label: 'Copy', act: 'cdr-clipc', icon: 'copy', kbd: 'Ctrl+C' }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: at, icon: 'paste', kbd: 'Ctrl+V' }] : []), ...(sendable || DRW.clip ? [{ sep: 1 }] : []),
       { label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }, { label: /^(upload|file|link)$/.test(a.type) ? 'Delete' : a.type === 'daw' ? 'Unlink' : 'Remove from Drawer', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 },
       { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, { sep: 1 },
       { label: 'Edit Tags…', act: 'cdr-tags', icon: 'tag' }, { label: 'Assign to Part', icon: 'disc', sub: drwPartItems(a) }]; }
   const tn = t.closest('.cdr-tn, .cdr-crumb'); const loc = tn ? tn.dataset.drop : DRW.loc, P = drwParse(loc);
-  if (!P.c) { DRW.ctx = null; const c = cdCol(); return c ? [{ head: P.kind ? DRW_KINDS.find(k => k[0] === P.kind)[1] : 'Content Drawer' }, { label: 'New Folder in ' + c.name, act: 'cdr-newf', k: c.id, icon: 'plus' }, { label: 'Import into ' + c.name + '…', act: 'cdr-import', k: c.id, icon: 'import' }] : null; }
+  if (!P.c) { DRW.ctx = null; const c = cdCol(); return c ? [{ head: P.kind ? DRW_KINDS.find(k => k[0] === P.kind)[1] : 'Content Drawer' }, { label: 'New Folder in ' + c.name, act: 'cdr-newf', k: c.id, icon: 'plus' }, { label: 'Import into ' + c.name + '…', act: 'cdr-import', k: c.id, icon: 'import' }, { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: P.kind ? 'T:' + P.kind : '', icon: 'save' }] : null; }
   DRW.ctx = { kind: P.fid && !DRW_SYS[P.fid] ? 'f' : 'p', c: P.c.id, k: loc }; return drwFolderMenu(DRW.ctx.kind, P.c, loc);
 }
 function drwTarget(el) { if (el && el.dataset && el.dataset.src) return { kind: 'a', c: el.dataset.c, k: el.dataset.src }; return DRW.ctx || DRW.sel; }
@@ -9754,7 +9827,8 @@ function drwAct(a, el) {
     case 'cdr-dsmove': if (UI.ds) { UI.ds.move = !UI.ds.move; drwSendPaint(); } break;
     case 'cdr-dsgo': drwSendGo(); break;
     case 'cdr-keep': drwKeepToggle(k); break;
-    case 'cdr-export': if (A) drwSaveOut(A.src, A.name); break;
+    case 'cdr-export': if (DRW.multi.size > 1 && T && DRW.multi.has(drwMKey(T.c, T.k))) drwExportItems(drwSelList()); else if (T) drwExportItems([T]); break;
+    case 'cdr-zip': drwExportZip(k != null ? k : ''); break;
     case 'cdr-cclear': drwClearCache().then(n => toast(n ? 'Cleared ' + bytes(n) + ' of cloud files from this computer. They download again when you open them.' : 'Nothing to clear: kept folders and files not yet saved to the cloud stay.')); break;
     case 'cdr-newf': drwNewFolder(k != null ? k : DRW.loc); break;
     case 'cdr-import': drwImportPick(k != null ? k : DRW.loc); break;
@@ -9970,6 +10044,8 @@ function dwOpen(on) {
   dwSync();
   if (on) { renderPsDrawer(); drwStyleAsk(); const box = $('#psdrawer'); if (box) box.focus({ preventScroll: true }); if (here && here.sel) { const t = $('#cdrgrid .cdr-a.cdr-sel'); if (t) t.scrollIntoView({ block: 'nearest' }); } }
 }
+/* owner: opening something from the drawer (Open in Creator, Play, a project, a project file) takes you where it opens and the drawer steps aside, unless it is pinned (Pin here: the drawer's own pin). A popped-out drawer (its own window) is never closed this way. */
+function dwStepAside() { try { if (DW.open && dwOn() && !S.prefs.dwPin) setTimeout(() => { if (!S.prefs.dwPin) dwOpen(false); }, 0); } catch (e) { } }
 const dwToggle = () => { if (!dwOn()) return; if (UI.modal || UI.vw) return; dwOpen(!DW.open); };
 function dwSetPlace(k, o) {
   o = o || {}; if (!DW_PL.includes(k)) k = 'side'; if (dwPlace() === k && !o.f) return;
@@ -9983,6 +10059,7 @@ function dwSync() {
   const rs = document.documentElement.style; rs.setProperty('--dw-sw', dwW('side') + 'px'); rs.setProperty('--dw-rw', dwW('right') + 'px');
   const fh = $('#dwhost'); if (open && pl === 'float' && fh && fh.classList.contains('dwfloat')) { const f = dwF(); fh.style.left = f.x + 'px'; fh.style.top = f.y + 'px'; fh.style.width = f.w + 'px'; fh.style.height = f.h + 'px'; }
   document.documentElement.style.setProperty('--dw-h', dwH() + 'px');
+  $$('#side .navbtn[data-act="dw-toggle"]').forEach(b => { b.classList.toggle('on', open); b.setAttribute('aria-pressed', String(open)); }); /* the sidebar's Content Drawer item */
   dwIslPaint(); if (open || DW.exp) idleDrop();
 }
 /* the drawer's header: a grip to drag it (drag to dock, or drop anywhere to float) and ONE placement key that opens the placement menu */
@@ -10051,7 +10128,7 @@ setTimeout(() => { try { if (S.prefs.dwPin && dwOn() && !DW.open && cdCol() && !
 { const base = renderPsDrawer; renderPsDrawer = function () { const r = base.apply(this, arguments); if (dwMounted()) dwDecorate(); return r; }; }
 { const base = refresh; refresh = function () { const r = base.apply(this, arguments); try { dwSync(); if (DW.open && dwMounted()) renderPsDrawer(); } catch (e) { } return r; }; }
 { const base = renderBar; renderBar = function () { const r = base.apply(this, arguments); try { dwBarBtn(); dwIslPaint(); } catch (e) { } return r; }; }
-{ const base = renderSide; renderSide = function () { const r = base.apply(this, arguments); const f = $('#side .sfoot'); if (f && !f.querySelector('[data-act="dw-toggle"]')) f.insertAdjacentHTML('afterbegin', `<button class="credbtn credwide ${DW.open ? 'on' : ''}" data-act="dw-toggle" title="Content Drawer (Ctrl+Space)">${ico('folder', 15)}<span>Content Drawer</span></button>`); return r; }; }
+{ const base = renderSide; renderSide = function () { const r = base.apply(this, arguments); const f = $('#side .sfoot'); if (f && !navShown('drawer') && !f.querySelector('[data-act="dw-toggle"]')) f.insertAdjacentHTML('afterbegin', `<button class="credbtn credwide ${DW.open ? 'on' : ''}" data-act="dw-toggle" title="Content Drawer (Ctrl+Space)">${ico('folder', 15)}<span>Content Drawer</span></button>`); return r; }; }
 function dwBarBtn() { const v = $('#bar .volw'); if (v && !v.querySelector('[data-act="dw-toggle"]')) v.insertAdjacentHTML('afterbegin', `<button class="ico ${DW.open ? 'lit' : ''}" data-act="dw-toggle" aria-label="Content Drawer" title="Content Drawer (Ctrl+Space)" aria-pressed="${DW.open}">${ico('folder', 17)}</button>`); }
 
 /* ===== the Quick Drawer (owner, 2026-11-29): the editors' small picture picker, in place of the Creator's early built-in drawer =====
@@ -10153,7 +10230,7 @@ async function dwCoverFrom(a, c) {
   save(); refresh(); toast(`Added ${a.name} as a cover of ${c.name}${main ? '' : '. Make it the main cover in Edit details.'}`);
 }
 function dwUse(a) { /* double-click, Enter or the footer button outside the Creator: a song plays, an image becomes a cover */
-  if (a.type === 'audio') { const id = a.src.slice(4); if (!trk(id)) return; if (S.cur === id) { if (!hubCtl('toggle')) toggle(); } else { const q = (a.c.tracks || []).filter(trk); playTrack(id, q.includes(id) ? q : [id]); } return; }
+  if (a.type === 'audio') { const id = a.src.slice(4); if (!trk(id)) return; if (S.cur === id) { if (!hubCtl('toggle')) toggle(); if (S.playing) dwStepAside(); } else { const q = (a.c.tracks || []).filter(trk); playTrack(id, q.includes(id) ? q : [id]); dwStepAside(); } return; }
   return dwCoverFrom(a, (S.view === 'collection' && col(S.colId)) || a.c);
 }
 
@@ -10346,7 +10423,7 @@ function dwAct(a, el) {
     case 'dw-qd': qdToggle(); break;
     case 'dw-qd-full': qdFull(); break;
     case 'dw-viz': { const c = el.dataset.id && col(el.dataset.id); if (c) { dwExp(false); act('cd-vis', { dataset: { id: c.id } }); } break; }
-    case 'dw-show': case 'dw-open': { closeCtx(); const id = el.dataset.id; if (col(id)) act('col', { dataset: { id } }); break; }
+    case 'dw-show': case 'dw-open': { closeCtx(); const id = el.dataset.id; if (col(id)) { act('col', { dataset: { id } }); if (a === 'dw-open') dwStepAside(); } break; }
   }
 }
 let dwPress = null;

@@ -229,7 +229,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await w.locator('#cdrsplit').focus(); const wk0 = await wid(); await K.press('ArrowLeft'); await K.press('ArrowLeft'); await sleep(200);
     ok((await wid()) <= wk0 - 30, 'the arrow keys move the splitter', [wk0, await wid()]);
     await w.locator('#cdrsplit').dblclick(); await sleep(250); ok(await ev(() => S.cd.drawerTreeW === undefined) && Math.abs((await wid()) - w0) < 2, 'double-clicking it resets the width');
-    ok(await ev(() => { const r = document.querySelectorAll('#cdrtree .cdr-tn'); const d3 = [...r].find(x => x.style.getPropertyValue('--d') === '3'); return !!d3 && parseFloat(getComputedStyle(d3).paddingLeft) <= 27.5; }), 'the indent stays compact (9px a level)');
+    ok(await ev(() => { const r = document.querySelectorAll('#cdrtree .cdr-tn'); const d3 = [...r].find(x => x.style.getPropertyValue('--d') === '3'); return !!d3 && parseFloat(getComputedStyle(d3).paddingLeft) <= 36.5; }), 'the indent stays compact (12px a level, capped)');
     ok(await ev(() => { const l = [...document.querySelectorAll('#cdrtree .cdr-tl')].filter(x => x.querySelector('span').scrollWidth > x.querySelector('span').clientWidth + 1); return l.length === 0 || l.every(x => x.title && x.title.length > 3); }), 'every tree name has its full name as a tooltip');
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].every(n => n.title === n.textContent)), 'grid names have a tooltip with the full name too');
     ok(await ev(() => { const a = [...document.querySelectorAll('#cdrtree .cdr-tl')]; const f = a.find(x => /Night Drive \(Master\)/.test(x.title)); if (!f) return false; f.focus(); const before = document.activeElement === f; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); return before && document.activeElement !== f && document.activeElement.classList.contains('cdr-tl'); }), 'arrow keys walk down the tree');
@@ -302,6 +302,54 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     ok(await ev(c => { const D = drwOf(col(c)); delete D.icons['~m.tr']; if (!Object.keys(D.icons).length) delete D.icons; return true; }, cid), 'cleanup');
     await ev(async () => { const u = await new Promise(res => { const cv = document.createElement('canvas'); cv.width = cv.height = 400; const x = cv.getContext('2d'); for (let i = 0; i < 4000; i++) { x.fillStyle = `rgb(${Math.random() * 255 | 0},${Math.random() * 255 | 0},${Math.random() * 255 | 0})`; x.fillRect(Math.random() * 400, Math.random() * 400, 9, 9); } cv.toBlob(b => res(URL.createObjectURL(b))); }); window.__nz = await drwIconFrom(u); });
     ok(await ev(() => window.__nz === null || (DRW_ICU.test(window.__nz) && window.__nz.length <= 30100)), 'a busy picture is shrunk to fit the 30 KB icon cap (or refused)');
+
+    console.log('Details view: real names, type and count in their own columns (owner fix)');
+    await ev(() => { S.cd.drawerView = 'list'; save(); drwPaint(); }); await go(cid);
+    { const rows = () => ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].map(a => { const n = a.querySelector('.cdr-n'), t = a.querySelector('.cdr-dt'), i = a.querySelector('.cdr-di'), r = n.getBoundingClientRect(); return { n: n.textContent, w: Math.round(r.width), dt: t && t.textContent, di: i && i.textContent, dtShown: !!t && t.offsetWidth > 0, tit: n.title }; }));
+      let R = await rows(); ok(R.length > 2 && R.every(r => r.n && !/^\d+ assets?$/.test(r.n) && r.w >= 80 && r.tit === r.n), 'Details: every folder row shows its own name (not "37 assets") in a Name column that is wide enough', R);
+      ok(R.every(r => r.dtShown && r.dt === 'Folder' || r.dt === 'Project') && R.every(r => /\d+ (asset|song|file)/.test(r.di || '')), 'Details: Type ("Folder") and the count are separate columns', R);
+      ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-dh span')].map(x => x.textContent).join() === 'Name,Type,Items,Tags'), 'Details: the header says Name, Type, Items, Tags');
+      await go(loc('tr.' + E(P.ids.Intro) + '.s')); await sleep(300);
+      R = await rows(); const song = R.find(r => r.n === 'Intro');
+      ok(song && song.dt && song.dt !== song.n && song.w >= 80, 'Details: a song row shows the song title in Name and its type (Audio version) only in Type', R);
+      await ev(() => { S.cd.drawerView = 'grid'; save(); drwPaint(); }); await go(cid);
+      ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-dt, #cdrgrid .cdr-di')].every(x => x.offsetWidth === 0)), 'the icon view does not show the Details columns'); }
+
+    console.log('Tree and toolbar readability (owner fix)');
+    await go(await ev(c => { const d = drwKids(col(c), '~m.tr')[0]; return d ? c + '/' + d.id : c + '/~m'; }, cid)); await sleep(300);
+    { const m = await ev(() => { const tr = document.querySelector('#cdrtree'), tn = [...document.querySelectorAll('#cdrtree .cdr-tn')], deepest = tn.reduce((a, b) => (+b.style.getPropertyValue('--d') > +a.style.getPropertyValue('--d') ? b : a), tn[0]), bar = [...document.querySelectorAll('.cdr-bar .pso-btn')].filter(b => b.offsetWidth), tops = new Set(bar.map(b => Math.round(b.getBoundingClientRect().top))), q = document.querySelector('#cdrq').getBoundingClientRect();
+        return { th: Math.round(tr.getBoundingClientRect().height), pl: parseFloat(getComputedStyle(deepest).paddingLeft), sx: tr.scrollWidth <= tr.clientWidth + 1, rows: tops.size, qFull: q.width > 200, tl: [...document.querySelectorAll('#cdrtree .cdr-tl')].every(b => b.title && getComputedStyle(b.querySelector('span')).textOverflow === 'ellipsis'), ink: getComputedStyle(document.querySelector('#cdrtree .cdr-tn:not(.on) .cdr-tl')).color }; });
+      ok(m.th >= 150, 'the tree has room (at least 150 px tall beside the page)', m); ok(m.pl <= 12 * 7 && m.sx, 'a deep folder indents at most 84 px and the tree never scrolls sideways', m);
+      ok(m.rows === 1 && m.qFull, 'the toolbar is the search box on its own row over ONE row of buttons (no awkward wrapping)', m); ok(m.tl, 'every tree name has a tooltip and ends in an ellipsis when long', m); }
+
+    console.log('Export as zip… and Export… (owner)');
+    await ev(() => { window.__zips = []; window.claude.use = async () => ({ save: async ({ filename, data }) => { window.__zips.push({ filename, data }); } }); });
+    const zipList = async nm => { for (let i = 0; i < 40 && !(await ev(() => (window.__zips || []).length)); i++) await sleep(500); return ev(async nm => { const z = (window.__zips || []).find(x => !nm || x.filename === nm); if (!z) return null; if (!/\.zip$/.test(z.filename)) return { filename: z.filename, size: z.data.size }; const Z = await JSZip.loadAsync(z.data); return { filename: z.filename, files: Object.keys(Z.files) }; }, nm); };
+    await go(cid); const pt = await ev(() => document.querySelector('#cdrtree .cdr-tn[aria-level="3"] .cdr-tl') && true);
+    await rclick(tileOf(L('~m'))); let mi = await menuItems(); ok(mi.includes('Export as zip…'), 'a folder (the Master) has Export as zip… in its right-click menu', mi);
+    await menu(/^Export as zip…/).click(); let Z = await zipList('Night Drive (Master).zip');
+    ok(Z && Z.files.some(f => /^Tracks\//.test(f)) && Z.files.some(f => /^Materials\//.test(f)) && Z.files.filter(f => /\.(wav|mp3)$/.test(f)).length >= 3, 'the Master zip keeps its folders (Tracks/, Materials/…) and has the songs in them', Z);
+    await ev(() => { window.__zips = []; });
+    await rclick(w.locator(`#cdrtree .cdr-tl[data-k="${cid}"]`)); mi = await menuItems(); ok(mi.includes('Export as zip…'), 'a project folder in the tree has Export as zip…', mi);
+    await menu(/^Export as zip…/).click(); Z = await zipList('Night Drive.zip'); ok(Z && Z.files.length > 5 && Z.files.some(f => /\//.test(f)), 'the project zip is made and keeps the structure', Z && Z.files.slice(0, 12));
+    await ev(() => { window.__zips = []; }); await go(cid + '/~m'); await rclick(tileOf(loc('tr'))); await menu(/^Export as zip…/).click(); Z = await zipList('Tracks.zip');
+    ok(Z && Z.files.some(f => /\.(wav|mp3)$/.test(f)) && Z.files.some(f => /\//.test(f)), 'the Tracks folder (a preset folder in the grid) exports as a zip too', Z);
+    await ev(() => { window.__zips = []; }); await go(''); await rclick(tileOf('T:projects')); mi = await menuItems(); ok(mi.includes('Export as zip…'), 'a type folder (Projects) has Export as zip… too', mi); await K.press('Escape');
+    /* every item: Export… */
+    await ev(() => { window.__zips = []; }); await go(await ev(c => { const sg = drwKids(col(c), '~m.tr')[0]; return c + '/' + sg.id; }, cid)); await sleep(200);
+    const aloc = await ev(() => { const o = [...document.querySelectorAll('#cdrgrid .cdr-f')].map(x => x.dataset.k); return o[0] || DRW.loc; }); await go(aloc); await sleep(250);
+    const kinds = await ev(() => { const out = []; const seen = new Set(); DRW.view && drwAssets(col(DRW.view.assets[0] ? DRW.view.assets[0].c.id : '')); return out; }).catch(() => []);
+    const any = await ev(() => { const a = document.querySelector('#cdrgrid .cdr-a[data-kind="a"]'); return a ? a.dataset.k : null; });
+    if (any) { await rclick(w.locator(`#cdrgrid .cdr-a[data-k="${any}"]`)); mi = await menuItems(); ok(mi.includes('Export…'), 'a song in the drawer has Export… in its menu', mi); await menu(/^Export…/).click(); await sleep(1200);
+      const sv = await ev(() => (window.__zips || []).map(x => x.filename)); ok(sv.length === 1 && /\.(wav|mp3|flac)$/.test(sv[0]), 'Export… saves the song as one file', sv); }
+    await go(L('~m.mt.cv')); await ev(() => { window.__zips = []; });
+    { const cover = await ev(c => { const a = drwAssets(col(c)).find(x => x.type === 'cover'); return a ? a.src : null; }, cid);
+      if (cover) { await go(cid); await ev(c => { const a = drwAssets(col(c)).find(x => x.type === 'cover'); drwGo(c + '/' + (drwIn(col(c), a) || '')); }, cid); await sleep(300);
+        const tl = w.locator('#cdrgrid .cdr-a[data-type="cover"]').first(); if (await tl.count()) { await rclick(tl); mi = await menuItems(); ok(mi.includes('Export…'), 'a cover has Export… in its menu', mi); await K.press('Escape'); } } }
+    /* a selection: files and folders together become one zip that keeps the folders */
+    await go(cid); await ev(() => { window.__zips = []; }); await ev(() => { const t = [...document.querySelectorAll('#cdrgrid .cdr-a')].slice(0, 2); DRW.multi = new Set(t.map(x => drwMKey(x.dataset.c, x.dataset.k))); DRW.sel = { kind: t[0].dataset.kind, c: t[0].dataset.c, k: t[0].dataset.k }; drwMarkSel(); });
+    await rclick(w.locator('#cdrgrid .cdr-a').first()); mi = await menuItems(); ok(mi.some(x => /^Export 2 items…/.test(x)), 'a selection has Export N items…', mi); await menu(/^Export 2 items…/).click(); Z = await zipList('Content Drawer - 2 items.zip');
+    ok(Z && Z.files.length >= 2, 'the selection exports as one zip', Z); await ev(() => { DRW.multi.clear(); drwMarkSel(); });
 
     console.log('Sync and the old shape');
     const rt = await ev(c => { const D = drwOf(col(c)), cl = drwClean(JSON.parse(JSON.stringify(D))), srt = v => Array.isArray(v) ? v.map(srt) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, srt(v[k])])) : v, bad = Object.keys(D).filter(k => JSON.stringify(srt(cl[k])) !== JSON.stringify(srt(D[k]))); return { bad, a: bad.map(k => JSON.stringify(D[k]).slice(0, 200)), b: bad.map(k => JSON.stringify(cl[k]).slice(0, 200)) }; }, cid);
