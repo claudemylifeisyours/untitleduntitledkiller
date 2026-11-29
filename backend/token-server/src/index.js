@@ -28,6 +28,7 @@ import { hit, clientIp, slowDown, parseRange, readObj } from './limits.js';
 import { mpuCleanup } from './cloud.js';
 import { hubRoute, DeviceHub, relayCleanup, sendAdminRoute } from './hub.js'; // Compass Connect: your devices play and control each other (bh-connect)
 import { downloadPage, downloadInfo } from './download.js'; // the download site at /download (and /)
+import { lyricsRoute, lyricsAdminRoute, LyricRoom } from './lyrics.js'; // Songwriting: lyric sheets, live co-editing, comments, versions, sharing (docs/plan-songwriting.md)
 import { callRoute, CallBox } from './calls.js'; // voice and video calls with screen sharing: WebRTC peer to peer, encrypted signaling (bh-calls)
 import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and /s/:id (public)
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
@@ -160,6 +161,7 @@ async function route(req, env, ctx) {
   { const po = await postsRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), waitUntil }); if (po) return po; } // posts and the feed (src/posts.js); before profiles, which owns the rest of /v1/u/ and /v1/pub/
   { const pr = await profilesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env) }); if (pr) return pr; } // profiles, follows, blocks (src/profiles.js; some work signed out)
   { const hr = await hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }); if (hr) return hr; } // Compass Connect (src/hub.js); checks sign-in itself
+  { const ly = await lyricsRoute(req, env, p, m, { firebaseUser, json, fail }); if (ly) return ly; } // Songwriting (src/lyrics.js); checks sign-in and access itself
   { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
   { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself
   { const ur = await untitledRoute(req, env, p, m, { firebaseUser, json, fail }); if (ur) return ur; } // Match to an Untitled link (src/untitled.js); the peek checks sign-in itself, its cover link is signed
@@ -223,6 +225,7 @@ async function route(req, env, ctx) {
   if (p.startsWith('/v1/admin/')) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
+    { const lr = await lyricsAdminRoute(env, p, m, body, user, { json, fail }); if (lr) return lr; } // Songwriting: counts, storage, reports, takedown (src/lyrics.js)
     { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)
     if (p === '/v1/admin/release' && m === 'POST') {
       const id = String(body.id || '').trim(); if (!/^[a-z0-9-]{3,64}$/.test(id) || !body.title || !body.artist) return fail(400, 'Need id (a-z, 0-9, -), title and artist');
@@ -342,6 +345,7 @@ export default {
   async scheduled(ev, env, ctx) { ctx.waitUntil(msgCleanup(env).catch(() => 0)); ctx.waitUntil(postsCleanup(env).catch(() => 0)); /* song uploads never posted */ ctx.waitUntil(mpuCleanup(env).catch(() => 0)); ctx.waitUntil(relayCleanup(env).catch(() => 0)); ctx.waitUntil(env.DB.prepare('DELETE FROM ws_tickets WHERE expires < ?').bind(Date.now()).run().catch(() => 0)); }, // hourly: also abandoned big uploads and old socket tickets // hourly: files sent in chats are deleted after one week
 };
 export { ChatRoom }; // Durable Object: live events for one chat
+export { LyricRoom }; // Durable Object: one per lyric sheet, the live copy people edit together (Songwriting)
 export { DeviceHub }; // Durable Object: one per user, their devices and what is playing (Compass Connect)
 export { CallBox }; // Durable Object: one per user, the live call events for their devices (bh-calls)
 

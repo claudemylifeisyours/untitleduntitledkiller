@@ -16,13 +16,14 @@ const P = { // 24 x 24 line icons, the same set the desktop app draws
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', ext: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4', auto: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 3v18',
   chat: 'M4 5h16v11H9l-5 4z', /* bh-web-messages */
+  pen: 'M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5zM16 8L2 22M17.5 15H9', /* the feather pen: Songwriting */
   note: 'M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4V5a1 1 0 0 1 1-1zM9 9h7M9 12h4', plus: 'M12 5v14M5 12h14', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
 };
 const I = (n, sz = 20) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
 const logo = (sz, cls = '') => '<svg class="logo ' + cls + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" aria-hidden="true">' + LOGO + '</svg>';
 // the sidebar: [route, label, icon] in groups; a page is anything opened from here, and has no back button
 const NAV = [[null, [['overview', 'Overview', 'home']]], ['Catalog', [['releases', 'Releases', 'disc'], ['artists', 'Artists', 'mic'], ['store', 'Store front', 'music'], ['codes', 'Codes', 'qr']]],
-  ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
+  ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat'], ['songwriting', 'Songwriting', 'pen']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
 const nav = () => NAV.map(([h, items]) => (h ? '<div class="shead">' + h + '</div>' : '') + items.map(([r, t, ic]) => '<a class="navbtn" href="#/' + r + '" data-r="' + r + '">' + I(ic) + '<span>' + t + '</span><em id="nb-' + r + '"></em></a>').join('')).join('');
 const head = (title, tipText, right = '') => '<header class="ph"><h1>' + title + (tipText ? ' ' + tip(tipText) : '') + '</h1>' + (right ? '<div class="ph-r">' + right + '</div>' : '') + '</header>';
 // a "?" that shows a short help text on hover, focus or tap (text without double quotes)
@@ -138,6 +139,7 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
 .savebar { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; margin: 10px 0 0; border-radius: 14px; background: var(--card); border: 1px solid var(--cardb); box-shadow: 0 -8px 24px -12px rgba(0,0,0,.55); } .savebar .msg { margin: 0; }
 #topbar { display: none; } #scrim { display: none; }
 /* overview tiles */
+.sw-text { white-space: pre-wrap; background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 16px/1.5 Arial, sans-serif; max-height: 320px; overflow: auto; margin: 8px 0 0; } .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; margin-bottom: 10px; }
 .tile { display: block; text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--cardb); box-shadow: var(--cardsh); border-radius: 12px; padding: 8px 12px; } .tile:hover { border-color: var(--acc); }
 .tile span { display: block; font-size: 12px; font-weight: 700; color: var(--ink2); text-transform: uppercase; letter-spacing: .05em; } .tile b { display: block; font-size: 24px; line-height: 1.2; margin: 2px 0 0; } .tile small { display: block; font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile.bad b { color: var(--bad); }
@@ -309,6 +311,13 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
   ${sec('ms-chan', 'Public channels', '<p class="hint" style="margin-top:0">Public channels are not end-to-end encrypted (anyone can join them by @username), so their posts can be read here. Taking one down deletes it with its posts, files and members, and can\'t be undone.</p><div class="inline"><input id="ms-cq" placeholder="Search by name or @username" autocomplete="off" aria-label="Search public channels"><button class="sm" id="ms-cgo">Search</button></div><div class="acc-tbl free" style="margin-top:8px"><table class="t stack"><thead><tr><th>Channel</th><th>Owner</th><th>Subscribers</th><th>Posts</th><th>Made</th><th></th></tr></thead><tbody id="ms-crows"></tbody></table></div><div id="ms-cview"></div><div class="msg" id="ms-cmsg"></div>', { open: true })}
   ${sec('ms-ban', 'Banned from Messages', '<p class="hint" style="margin-top:0">A banned account can still read and leave its chats and delete its own messages, but can\'t send messages, start or join chats or send files. Message reports are on the <a href="#/reports">Reports</a> page.</p><div class="inline"><input id="ms-bwho" placeholder="@username or account ID" autocomplete="off" aria-label="Account to ban"><input id="ms-bwhy" placeholder="Reason (only admins see it)" autocomplete="off" aria-label="Reason"><button class="sm danger" id="ms-bgo">Ban from Messages</button></div><div id="ms-bans" style="margin-top:8px"></div><div class="msg" id="ms-bmsg"></div>', { open: true })}
 </section>
+<!-- ======== Songwriting (docs/plan-songwriting.md): counts, who has how much, reports and takedown. Never the writing itself, unless a report names the sheet. ======== -->
+<section class="page" data-page="songwriting" hidden>${head('Songwriting', 'Lyric sheets people write in Compass Music Player, alone or together. This page shows counts and storage only. A sheet\'s text can be read here only when someone has reported it, and every reading is recorded in the audit log.', '<button class="sm" id="sw-refresh">Refresh</button>')}
+  <div class="tiles" id="sw-tiles"></div>
+  ${sec('sw-sw', 'Switches and limits', '<p class="hint" style="margin-top:0">Turning Songwriting off hides it in the apps and refuses every request until it is turned back on. Nothing is deleted. Turning off links stops anyone from opening a sheet by its link; people who were given access by @name keep it.</p><div class="inline"><label class="chk"><input type="checkbox" id="sw-on"> Songwriting is on</label><label class="chk"><input type="checkbox" id="sw-link"> Sharing by link is on</label><label>Sheets per person <input id="sw-max" type="number" min="1" max="5000" style="width:90px" aria-label="Sheets per person"></label><button class="sm" id="sw-save">Save</button><span class="msg" id="sw-smsg" role="status"></span></div>', { open: true })}
+  ${sec('sw-rep', 'Reports', '<p class="hint" style="margin-top:0">Sheets people reported. Read the text only if you need to decide. Taking a sheet down locks it for its owner and everyone it was shared with and closes their live connections; it can be put back.</p><div id="sw-reports"></div><div id="sw-view"></div><div class="msg" id="sw-rmsg" role="status"></div>', { open: true })}
+  ${sec('sw-per', 'Sheets and storage per person', '<p class="hint" style="margin-top:0">The 50 people with the most sheets. Storage is the sheets themselves; voice memos are counted apart.</p><div id="sw-people"></div>')}
+</section>
 <!-- ======== Sales ======== -->
 <section class="page" data-page="sales" hidden>${head('Sales &amp; charts', 'A sale counts for the charts in the Luminate tracking week (Friday 00:00 to Thursday 23:59, US Eastern) in which the buyer opens the album, if it was paid with a US billing address and not refunded. Free claims, card codes and gifts never count.')}
   ${sec('sl-pay', 'Checkout', '<div class="note" id="paystate" style="margin:0"></div>')}
@@ -358,7 +367,7 @@ $$('details.sec').forEach(d => { let v = null; try { v = localStorage.getItem('c
 const openSec = k => { const d = $('#sec-' + k); if (d && !d.open) d.open = true; return d; };
 
 /* ---------- pages: hash routes (#/releases/<id>), the sidebar never goes away ---------- */
-const TITLES = { overview: 'Overview', releases: 'Releases', artists: 'Artists', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
+const TITLES = { overview: 'Overview', releases: 'Releases', artists: 'Artists', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', songwriting: 'Songwriting', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
 const SHOW = {}; let page = '', lastHash = null;
 function go(h, replace) { if (location.hash !== h) history[replace ? 'replaceState' : 'pushState'](null, '', h); route(); } // pushState: no hashchange, so the page draws now
 function route() {
@@ -1054,6 +1063,37 @@ $('#ms-bgo').onclick = async () => { const who = $('#ms-bwho').value.trim(); if 
   try { await api('/v1/msg/admin/bans', { method: 'POST', body: JSON.stringify({ who: /^[a-z0-9_.]{2,20}$/i.test(who) && !/^u[A-Za-z0-9]{20,}$/.test(who) && who.charAt(0) !== '@' ? '@' + who : who, reason: $('#ms-bwhy').value.trim() }) }); $('#ms-bwho').value = ''; $('#ms-bwhy').value = ''; msg('#ms-bmsg', who + ' is banned from Messages.', true); msBans(); msStats(); } catch (e) { msg('#ms-bmsg', e.message); } };
 $('#ms-bans').addEventListener('click', async e => { const b = e.target.closest('[data-lift]'); if (!b) return; b.disabled = true;
   try { await api('/v1/msg/admin/bans/' + encodeURIComponent(b.dataset.lift) + '/lift', { method: 'POST', body: '{}' }); msg('#ms-bmsg', 'Ban lifted.', true); msBans(); msStats(); } catch (er) { msg('#ms-bmsg', er.message); b.disabled = false; } });
+
+/* ---------- Songwriting: counts, switches, reports, takedown. Never lyric text unless a report names the sheet. ---------- */
+SHOW.songwriting = () => swLoad();
+$('#sw-refresh').onclick = () => swLoad();
+async function swLoad() {
+  try { const j = await api('/v1/admin/lyrics');
+    const T = [['Lyric sheets', j.docs, msPl(j.users, 'person') + ' writing'], ['Made today', j.today, 'last 24 hours'], ['Assigned to a song', j.assigned, 'of ' + fmtN(j.docs)], ['Shared', j.shares, msPl(j.linked, 'sheet') + ' open by link'],
+      ['Storage', msBytes(j.bytes), 'sheets · ' + msBytes(j.versionBytes) + ' history'], ['Voice memos', fmtN(j.memos), msBytes(j.memoBytes)], ['Open reports', j.reportsOpen, fmtN(j.reportsAll) + ' in all', '#', j.reportsOpen > 0], ['Taken down', j.down, j.down === 1 ? 'sheet' : 'sheets']];
+    $('#sw-tiles').innerHTML = T.map(t => '<div class="tile' + (t[4] ? ' bad' : '') + '"><span>' + esc(t[0]) + '</span><b>' + esc(typeof t[1] === 'number' ? fmtN(t[1]) : t[1]) + '</b><small>' + esc(t[2]) + '</small></div>').join('');
+    $('#sw-on').checked = j.enabled; $('#sw-link').checked = j.linkOn; $('#sw-max').value = j.maxDocs; sum('sw-sw', (j.enabled ? 'On' : 'OFF') + ' · links ' + (j.linkOn ? 'on' : 'off') + ' · ' + j.maxDocs + ' per person');
+    $('#sw-people').innerHTML = j.perUser.length ? '<div class="acc-tbl free"><table class="t stack"><thead><tr><th>Person</th><th>Sheets</th><th>Storage</th><th>Voice memos</th><th>Last change</th></tr></thead><tbody>' + j.perUser.map(u => '<tr><td data-l="Person">' + msWho(u.handle, u.uid) + '</td><td data-l="Sheets">' + fmtN(u.docs) + '</td><td data-l="Storage">' + msBytes(u.bytes) + '</td><td data-l="Voice memos">' + msBytes(u.memoBytes) + '</td><td data-l="Last change">' + esc(when(u.last)) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="faint">Nobody has written anything yet.</p>';
+    sum('sw-per', msPl(j.perUser.length, 'person') + ' · ' + msBytes(j.bytes));
+  } catch (e) { $('#sw-tiles').innerHTML = '<p class="msg bad">' + esc(e.message) + '</p>'; }
+  swReports();
+}
+async function swReports() {
+  try { const j = await api('/v1/admin/lyrics/reports');
+    $('#sw-reports').innerHTML = j.reports.length ? '<div class="acc-tbl free"><table class="t stack"><thead><tr><th>Sheet</th><th>Owner</th><th>Reported by</th><th>Reason</th><th>When</th><th>Status</th><th></th></tr></thead><tbody>' + j.reports.map(r => '<tr><td data-l="Sheet"><code>' + esc(r.doc.slice(0, 8)) + '</code></td><td data-l="Owner">' + msWho(r.ownerHandle, r.owner) + '</td><td data-l="Reported by">' + msWho(r.reporterHandle, r.reporter) + '</td><td data-l="Reason">' + esc(r.reason || '') + '</td><td data-l="When">' + esc(when(r.at)) + '</td><td data-l="Status"><span class="badge' + (r.status === 'open' ? ' bad' : '') + '">' + esc(r.down ? r.status + ' · down' : r.status) + '</span></td><td>' + (r.gone ? '<span class="faint">Deleted</span>' : '<button class="sm" data-swr="' + r.id + '" data-doc="' + esc(r.doc) + '">Review</button>') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="faint">No reports.</p>';
+    const open = j.reports.filter(r => r.status === 'open').length; sum('sw-rep', open ? open + ' open' : 'No open reports');
+  } catch (e) { $('#sw-reports').innerHTML = ''; msg('#sw-rmsg', e.message); }
+}
+$('#sw-reports').addEventListener('click', async e => { const b = e.target.closest('[data-swr]'); if (!b) return; const box = $('#sw-view'), id = b.dataset.swr, doc = b.dataset.doc; box.innerHTML = '<p class="faint">Loading…</p>';
+  try { const j = await api('/v1/admin/lyrics/reports/' + id + '/text');
+    box.innerHTML = '<section class="card" style="margin-top:10px"><div class="rep-h"><b style="font-size:17px">' + esc(j.title) + '</b><span class="faint">sheet ' + esc(doc.slice(0, 8)) + ' · this reading is in the audit log</span></div><pre class="sw-text">' + esc(j.text) + (j.notes ? '\\n\\n— Notes —\\n' + esc(j.notes) : '') + '</pre>'
+      + '<div class="inline" style="margin-top:10px"><input id="sw-why" placeholder="Reason (kept in the audit log)" autocomplete="off" aria-label="Reason"><button class="sm danger" id="sw-down">Take down</button><button class="sm" id="sw-up">Put back</button><button class="sm" id="sw-dismiss">Dismiss report</button><button class="sm" id="sw-close">Close</button></div></section>';
+    $('#sw-close').onclick = () => { box.innerHTML = ''; };
+    $('#sw-down').onclick = async () => { if (!confirm('Take this sheet down? Its owner and everyone it was shared with lose access until you put it back.')) return; try { await api('/v1/admin/lyrics/' + doc + '/takedown', { method: 'POST', body: JSON.stringify({ reason: $('#sw-why').value.trim() }) }); box.innerHTML = ''; msg('#sw-rmsg', 'Sheet taken down.', true); swLoad(); } catch (er) { msg('#sw-rmsg', er.message); } };
+    $('#sw-up').onclick = async () => { try { await api('/v1/admin/lyrics/' + doc + '/restore', { method: 'POST', body: '{}' }); msg('#sw-rmsg', 'Sheet put back.', true); swLoad(); } catch (er) { msg('#sw-rmsg', er.message); } };
+    $('#sw-dismiss').onclick = async () => { try { await api('/v1/admin/lyrics/reports/' + id + '/dismiss', { method: 'POST', body: JSON.stringify({ note: $('#sw-why').value.trim() }) }); box.innerHTML = ''; msg('#sw-rmsg', 'Report dismissed.', true); swLoad(); } catch (er) { msg('#sw-rmsg', er.message); } };
+  } catch (er) { box.innerHTML = ''; msg('#sw-rmsg', er.message); } });
+$('#sw-save').onclick = async () => { try { await api('/v1/admin/lyrics/settings', { method: 'POST', body: JSON.stringify({ enabled: $('#sw-on').checked, linkOn: $('#sw-link').checked, maxDocs: +$('#sw-max').value || 300 }) }); msg('#sw-smsg', 'Saved.', true); swLoad(); } catch (e) { msg('#sw-smsg', e.message); } };
 
 /* ---------- Logs ---------- */
 let lgNext = null;

@@ -45,6 +45,15 @@ class_name = "CallBox"
 [[migrations]]
 tag = "v3-callbox"
 new_sqlite_classes = ["CallBox"]
+# Songwriting: one Durable Object per lyric sheet holds the live copy and its editors' WebSockets (src/lyrics.js, class LyricRoom)
+[[durable_objects.bindings]]
+name = "LYRICS"
+class_name = "LyricRoom"
+
+[[migrations]]
+tag = "v4-lyricroom"
+new_sqlite_classes = ["LyricRoom"]
+
 # Optional secrets for calls: TURN_KEY_ID and TURN_KEY_TOKEN (Cloudflare dashboard › Realtime › TURN › Create) let calls relay
 # through Cloudflare TURN when the two devices can't reach each other directly; without them calls use STUN only.
 # Optional secret (wrangler secret put): MSG_PEPPER keys the PIN-backup checks; without it the TOKEN_KEY is used.
