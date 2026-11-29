@@ -166,6 +166,7 @@ h1 { font-size: 36px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1
 .row { padding: 7px 12px; border-radius: 18px; border: 1px solid transparent; transition: background .25s, border-color .25s, box-shadow .25s; }
 .row:hover { background: var(--hover); border-color: var(--lo); }
 .row.playing { background: linear-gradient(145deg, var(--g1), var(--g2)); border-color: var(--edge); box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--lo); }
+.pback-row { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; } .pback-row .pback { margin-bottom: 0; } .ppin { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--ink3); cursor: pointer; } .ppin:hover { color: var(--ink); border-color: var(--line); } .ppin.on { color: var(--accent, #78bcff); }
 .pback { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px -6px; padding: 6px 12px 6px 8px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--ink2); font: 700 14px Arial, Helvetica, sans-serif; cursor: pointer; } .pback:hover { background: var(--hover); color: var(--ink); } .pback:focus-visible { outline: 2px solid var(--acc); }
 .row.picked { background: var(--panel3); } html .row.picked.playing, html .list .row.picked.playing, html .list .row.picked.playing:hover { background: var(--panel3) !important; } /* a selected song keeps its highlight while it plays (the playing styles came later and won) */
 .row.dragging { opacity: .35; } .row.over { box-shadow: 0 0 0 2px var(--ink); background: var(--hover); }
@@ -6502,7 +6503,7 @@ function renderProject(m) {
   const ts = isFolder(c) ? folderSongs(c) : colTracks(c), link = `compass.fm/${slug(S.concept.artist)}/${slug(c.name)}`;
   const nF = ts.filter(t => t.status === 'final').length, nD = ts.filter(t => t.status === 'demo').length, nU = ts.filter(t => t.status === 'unmixed').length;
   const fol = isFolder(c), playing = S.playing && ts.some(t => t.id === S.cur), dig = isMine(c);
-  const back = `<button class="pback" data-act="nav" data-view="library" title="Back to the Library" aria-label="Back to the Library">${ico('chevL', 16)}<span>Library</span></button>`; /* owner: an arrow at the top left back to the Library */
+  const back = `<div class="pback-row"><button class="pback" data-act="nav" data-view="library" title="Back to the Library" aria-label="Back to the Library">${ico('chevL', 16)}<span>Library</span></button>${isFolder(c) ? '' : `<button class="ppin${c.pinned ? ' on' : ''}" data-act="col-pin" data-id="${c.id}" aria-pressed="${!!c.pinned}" title="${c.pinned ? 'Unpin' : 'Pin'} (pinned projects can be the only ones in the sidebar)" aria-label="${c.pinned ? 'Unpin' : 'Pin'} ${esc(c.name)}">${ico('tgpin', 15)}</button>`}</div>`; /* owner: pin next to Library */ /* owner: an arrow at the top left back to the Library */
   if (fol) { m.innerHTML = back + folderHero(c) + (colTracks(c).length ? colhead : '') + '<div id="list" class="list"></div>'; S.projTab = 'tracks'; return; } /* bh-folders: the folder page */
   m.innerHTML = back + `<section class="chero">
     <div class="covcol"><div class="covwrap" id="covwrap"><div class="bigcov" draggable="true" style="${artFull(c) ? `background:url(${lod(artFull(c), 340)}) center/cover` : pcovFull(c)}"${lodAttr(artFull(c), 340)}></div></div></div>
@@ -19294,6 +19295,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'side-menu': { const r = el.getBoundingClientRect(); sideMenu(r.left, r.bottom + 4); break; }
     case 'side-sort': S.side.sort = k; save(); renderSide(); applySlides(); break;
     case 'side-type': S.side.type = k; save(); renderSide(); applySlides(); break;
+    case 'col-pin': { const c = col(id); if (!c) break; if (c.pinned) Reflect.deleteProperty(c, 'pinned'); else c.pinned = true; save(); refresh(); toast(c.pinned ? 'Pinned ' + c.name : 'Unpinned ' + c.name); break; }
     case 'side-pinonly': S.side.pinOnly = k === '1'; save(); renderSide(); applySlides(); break; /* owner: the sidebar can show only pinned projects */
     case 'side-rel': S.side.rel = k; save(); renderSide(); applySlides(); break;
     case 'ctx-myver': if (S.ledger && col(id) && !Ledger.canExport(col(id))) { toast(lockMsg(col(id))); break; } myVersion(id); break;
@@ -20934,6 +20936,7 @@ function projectMenuBase(c) {
 function projectMenuInner(c) {
   if (c.archived && !isMine(c)) return [{ head: c.name }, { label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }, { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 }, { label: 'New version', act: 'ctx-newver', id: c.id, icon: 'copy' }, { label: 'Unarchive', act: 'ctx-arch', id: c.id, icon: 'save' }, { sep: 1 }, { label: 'Delete', act: 'ctx-delcol', id: c.id, icon: 'trash', danger: 1 }];
   return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(S.view === 'collection' && S.colId === c.id ? [] : [{ label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }]), { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 },
+    { label: c.pinned ? 'Unpin' : 'Pin', act: 'col-pin', id: c.id, icon: 'tgpin' }, /* owner: pin from the Library (and the page's top) */
     { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, ...(dgEditable(c) ? [{ label: 'Match to an Untitled link…', act: 'ut-open', id: c.id, icon: 'link' }] : []), { sep: 1 },
     ...(isFolder(c) && kidsOf(c).length > 1 ? [{ label: 'Split folder…', act: 'fold-split', id: c.id, icon: 'folder' }] : []), ...(isFolder(c) ? [{ label: 'Disband folder', act: 'fold-disband', id: c.id, icon: 'x' }] : []), { label: 'Duplicate', act: 'ctx-dupcol', id: c.id, icon: 'copy' }, ...(isFolder(c) ? [] : [{ label: 'Make deluxe', act: 'ctx-deluxe', id: c.id, icon: 'disc' }]), { label: 'New sequel…', act: 'ctx-sequel', id: c.id, icon: 'plus' }, { sep: 1 },
     ...(isFolder(c) ? [] : [{ label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }]),
