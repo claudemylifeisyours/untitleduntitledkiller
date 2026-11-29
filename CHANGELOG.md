@@ -12,6 +12,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.140 · 2026-11-29
+
+- Content Drawer works like File Explorer: Ctrl+click, Shift+click and Ctrl+A to pick several, drag a box on empty space to select, arrow keys (Shift+arrows to extend), Ctrl+C, Ctrl+X and Ctrl+V, Delete for the whole selection, Backspace or Alt+Up for the parent folder, F5, and Ctrl+Shift+N for a new folder.
+- Content Drawer: right-click a selection to act on all of it, the footer counts what's selected, Esc clears the selection first, and there's a Details view next to Large icons.
+- Selection boxes everywhere are black in light mode and red in dark mode (the Library, track lists, the Content Drawer and the Creator).
+- Songs look like discs in the quick view and the phone drawer: the album's own CD disc art when it has a CD design, otherwise its cover.
+
 ## 2.0.139 · 2026-11-29
 
 - Projects: the folder key next to Play opens a quick view of the project's Cover Art and Songs (the version of each song in the tracklist) as icons on a grid. Double-click a song to play it or a cover to export it, or use each tile's Export key.
