@@ -1106,6 +1106,8 @@ body[data-view="cdplayer"] #main { background: radial-gradient(120% 85% at 50% 2
 .obadge.lock { border-color: color-mix(in srgb, #d08a1e 60%, transparent); color: #e3a33a; } .obadge.borrow { border-color: color-mix(in srgb, #4b8bd8 60%, transparent); color: #6fa6ea; }
 .obadge.vseal { border: 0; background: none; padding: 0; margin-left: 8px; gap: 4px; color: #2fcf4f; font-weight: 800; vertical-align: -3px; } .obadge.vseal.sm { margin-left: 0; } .acard .obadge.vseal.sm { margin-top: 5px; }
 .obadge.local { color: var(--ink3); cursor: default; }
+.cdp-sec > h3[draggable] { cursor: grab; display: flex; align-items: center; gap: 6px; } .cdp-sec > h3[draggable] > .ic:first-child { color: var(--ink3); opacity: .55; } .cdp-sec > h3[draggable]:hover > .ic:first-child { opacity: 1; }
+.cdp-sec.cdp-drop { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 12px; } .cdp .cdf.cdp-drop { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .cov-th.cov-cre { position: relative; } .cov-cre-wait { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink2); background: var(--pan2, rgba(127,127,127,.15)); } .cov-cre-wait.big { width: 340px; height: 340px; max-width: 60vw; max-height: 60vw; border-radius: 10px; }
 .cov-th .cov-cre-tag { left: auto; right: 3px; top: 3px; } .obadge.sm { font-size: 10.5px; padding: 1px 7px; margin-left: 0; margin-top: 3px; } .acard .obadge.sm { margin-top: 5px; max-width: 100%; align-self: flex-start; }
 .now .meta .obadge.sm { align-self: flex-start; }
@@ -22234,10 +22236,23 @@ function cdProjHTML(c, H) { psdCheck(c); const tile = (act, th, name, sub, o = {
   const D = S.cd.designs && S.cd.designs[c.id], vs = D ? designSet(c).all : [];
   const cds = vs.length ? vs.map(d => tile(d === D ? 'cdh-open' : 'cdh-variant', ui3d() ? model3d(c, varArt(c, d), 'case') : `<span class="cdf-art">${varArt(c, d)}</span>`, d.$.name || 'Design', d === D ? 'Current design' : 'Design', { k: d.$.id })).join('') : add('cdh-new', 'New CD', 'A jewel case, booklet and disc');
   const vin = vinHas(c) ? tile('cdh-vinyl', `<span class="cdp-pic vin">${albumArt(c)}</span>`, c.name + ' (Vinyl)', '12 in LP') : add('cdh-newvinyl', 'New vinyl', 'A 12 in LP: jacket, sleeve and labels');
-  const sec = (h, n, body) => `<section class="cdp-sec"><h3>${h}${n ? ` <small class="faint">${n}</small>` : ''}</h3><div class="cdf-grid">${body}</div></section>`;
-  requestAnimationFrame(artPrevPaint);
+  const sec = (k, h, n, body) => `<section class="cdp-sec" data-sec="${k}"><h3 draggable="true" data-sec="${k}" title="Drag to move this section">${ico('grip', 14)}${h}${n ? ` <small class="faint">${n}</small>` : ''}</h3><div class="cdf-grid">${body}</div></section>`;
+  requestAnimationFrame(artPrevPaint); requestAnimationFrame(() => $$('.cdp .cdf[data-act="cdh-cov"]').forEach(t => { t.draggable = true; }));
+  const SECS = { cds: () => sec('cds', 'CDs', vs.length ? plural(vs.length, 'design') : '', cds), vinyls: () => sec('vinyls', 'Vinyls', '', vin), covers: () => sec('covers', 'Covers', '', covers) };
   return `<div class="cdh">${cdhSideHTML(H)}<section class="cdh-main cdp"><header class="cdh-top"><h2 class="cdh-crumbs"><button data-act="cdh-proj" data-id="">Projects</button>${ico('chevR', 14)}<span>${esc(c.name)}</span></h2><span class="grow"></span></header>
-    ${sec('Covers', '', covers)}${sec('CDs', vs.length ? plural(vs.length, 'design') : '', cds)}${sec('Vinyls', '', vin)}</section></div>`; }
+    ${cdpOrder().map(k => SECS[k]()).join('')}</section></div>`; }
+/* owner: CDs come first, then Vinyls and Covers; drag a section's heading to put them in any order (kept for every project),
+   and drag covers to put them in any order (the project's covers, numbered by that order) */
+const cdpOrder = () => { const d = ['cds', 'vinyls', 'covers'], o = ((S.prefs && S.prefs.cdpOrder) || []).filter(k => d.includes(k)); return [...o, ...d.filter(k => !o.includes(k))]; };
+{ let drag = null; const clear = () => $$('.cdp .cdp-drop').forEach(n => n.classList.remove('cdp-drop'));
+  document.addEventListener('dragstart', e => { const h = e.target.closest && e.target.closest('.cdp-sec > h3[data-sec]'), t = !h && e.target.closest && e.target.closest('.cdp .cdf[data-act="cdh-cov"]');
+    if (!h && !t) return; drag = h ? { sec: h.dataset.sec } : { cov: t.dataset.k, c: t.dataset.id }; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.sec || drag.cov); } catch (x) { } });
+  document.addEventListener('dragover', e => { if (!drag) return; const n = drag.sec ? e.target.closest && e.target.closest('.cdp-sec[data-sec]') : e.target.closest && e.target.closest('.cdp .cdf[data-act="cdh-cov"]'); if (!n) return; e.preventDefault(); clear(); n.classList.add('cdp-drop'); });
+  document.addEventListener('drop', e => { if (!drag) return; const D = drag; drag = null; clear();
+    if (D.sec) { const n = e.target.closest && e.target.closest('.cdp-sec[data-sec]'); if (!n || n.dataset.sec === D.sec) return; e.preventDefault(); const o = cdpOrder().filter(k => k !== D.sec); const O = cdpOrder(); o.splice(o.indexOf(n.dataset.sec) + (O.indexOf(D.sec) < O.indexOf(n.dataset.sec) ? 1 : 0), 0, D.sec); /* dragged down: after it; up: before it */ S.prefs.cdpOrder = o; save(); renderMain(); return; }
+    const n = e.target.closest && e.target.closest('.cdp .cdf[data-act="cdh-cov"]'), c = col(D.c); if (!n || !c || n.dataset.k === D.cov) return; e.preventDefault();
+    const L = c.covers || [], a = L.findIndex(x => x.id === D.cov), b = L.findIndex(x => x.id === n.dataset.k); if (a < 0 || b < 0) return; const [m] = L.splice(a, 1); L.splice(b, 0, m); save(); renderMain(); }, true);
+  document.addEventListener('dragend', () => { drag = null; clear(); }); }
 /* the menu items that link an image to its source file: each of the project's PSDs and AIs, a new one, Open and Unlink */
 function srcLinkItems(c, key) { const cur = srcLinkOf(c, key), L = psdList(c);
   return [...(cur ? [{ label: 'Open Source in ' + srcApp(cur), act: 'cdh-srcopen', id: c.id, k: key, icon: 'image' }] : []),
