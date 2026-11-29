@@ -133,7 +133,7 @@ export class LyricRoom {
     return jr({ error: 'Not found' }, 404);
   }
   conns() { return this.state.getWebSockets().map(ws => ({ ws, a: ws.deserializeAttachment() || {} })); }
-  peersList(except) { const out = []; for (const { a } of this.conns()) if (a.site && a.site !== except) out.push({ site: a.site, uid: a.uid, name: a.name, color: a.color, role: a.role, cur: a.cur }); const now = Date.now(); for (const [site, h] of this.http) { if (now - h.seen > 40e3) { this.http.delete(site); continue; } if (site !== except) out.push({ site, uid: h.uid, name: h.name, color: h.color, role: h.role, cur: h.cur }); } return out; }
+  peersList(except) { const out = []; for (const { a } of this.conns()) if (a.site && a.site !== except) out.push({ site: a.site, uid: a.uid, name: a.name, color: a.color, role: a.role, ...(a.cur || {}) }); const now = Date.now(); for (const [site, h] of this.http) { if (now - h.seen > 40e3) { this.http.delete(site); continue; } if (site !== except) out.push({ site, uid: h.uid, name: h.name, color: h.color, role: h.role, ...(h.cur || {}) }); } return out; }
   send(ws, m) { try { ws.send(JSON.stringify(m)); } catch (e) { } }
   fan(m, exceptSite) { const s = JSON.stringify(m); for (const { ws, a } of this.conns()) if (a.site && a.site !== exceptSite) { try { ws.send(s); } catch (e) { } } for (const w of [...this.waiters]) w(); }
 

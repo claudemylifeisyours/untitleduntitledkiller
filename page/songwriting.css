@@ -18,7 +18,7 @@
 /* the editor: the part of the screen that is left (the page sets its height from the visual viewport, so the keyboard never covers it) */
 html.sw-editing { overflow: hidden; } html.sw-editing .toast { bottom: 190px; }
 .sw-edit { position: fixed; z-index: 17; left: var(--side, 0px); right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; background: var(--sw-bg); background-image: var(--bgimg, none); background-attachment: fixed; padding-top: env(safe-area-inset-top, 0px); }
-.sw-embedded .sw-edit { position: absolute; left: 0; padding-top: 0; z-index: 2; }
+.sw-embedded .sw-edit { position: absolute; inset: 0; width: 100%; height: 100%; padding-top: 0; z-index: 2; }
 @media (max-width: 899px) { html.sw-editing nav, html.sw-editing #mini { display: none !important; } }
 .sw-h { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--sw-line); background: var(--bar, var(--sw-panel)); } .sw-h .sw-ib { min-width: 44px; height: 44px; background: none; box-shadow: none; }
 .sw-title { flex: 1; min-width: 0; display: grid; } .sw-tin { width: 100%; height: 30px; border: 0; background: none; color: var(--sw-ink); font: 700 18px Arial, sans-serif; padding: 0 4px; text-overflow: ellipsis; } .sw-tin:focus { outline: 2px solid var(--sw-acc); border-radius: 6px; }
