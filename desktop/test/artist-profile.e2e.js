@@ -43,15 +43,17 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     await ev(ART => { const now = Date.now(), YEAR = 365 * 864e5;
       const me = { uid: 'u9', handle: 'idris', name: 'Idris', bio: 'Listening to everything.', location: 'Atlanta', website: 'https://idris.example.com', joined: Date.UTC(2026, 9, 2), roles: ['listener'], avatar: null, banner: null, verified: false, counts: { followers: 12, following: 3, releases: 0, collection: 2 }, artist: '', artist_on: false, artist_next: null, skin: 'dk', tone: null };
       const sx = { uid: 'a1', handle: 'sxteenways', name: 'sxteen ways', bio: 'Rapper and producer from the east side.\nMovie out now.', location: 'Detroit, MI', website: 'https://sxteenways.com', joined: Date.UTC(2026, 7, 1), roles: ['artist', 'producer'], avatar: null, banner: null, verified: true, counts: { followers: 1288, following: 41, releases: 2, collection: 4 }, artist: 'sxteen ways', artist_on: true, artist_next: null };
-      const art = { artist_on: true, artist: 'sxteen ways', artist_next: null, page: JSON.parse(JSON.stringify(ART.page)), hero: null, cdbg: null };
+      const art = { artist_on: true, artist: 'sxteen ways', artist_next: null, page: JSON.parse(JSON.stringify(ART.page)), hero: null, cdbg: null, bio: 'Artist bio: Movie out now.', location: 'Detroit, MI', website: 'https://sxteenways.com', instagram: 'sxteen.art', tiktok: '', avatar: null };
       const follows = new Set(), calls = [];
-      const artI = { artist_on: false, artist: '', artist_next: null, page: JSON.parse(JSON.stringify(ART.page)), hero: null, cdbg: null };
+      const artI = { artist_on: false, artist: '', artist_next: null, page: JSON.parse(JSON.stringify(ART.page)), hero: null, cdbg: null, bio: '', location: '', website: '', instagram: '', tiktok: '', avatar: null };
       window.__srv = { me, sx, art, artI, follows, calls, as: 'idris', posts404: true };
       const ok = d => ({ ok: true, data: d }), bad = e => ({ ok: false, error: e });
       const meRow = () => __srv.as === 'sxteenways' ? sx : me;
       const artistPage = () => { const a = __srv.art, rel = ART.releases, by = Object.fromEntries(rel.map(r => [r.id, r]));
         let top = (a.page.top || []).filter(t => by[t.r] && by[t.r].songs.includes(t.s)).map(t => ({ release: t.r, song: t.s, title: t.s.replace(/\.[^.]+$/, '').replace(/^\d+\s*/, ''), album: by[t.r].title, cover: by[t.r].cover, year: 2026 })); if (!top.length) top = ART.top;
-        return { ...ART, name: a.artist_on ? a.artist : ART.name, verified: true, self: __srv.as === 'sxteenways', hero: a.hero, cdbgImage: a.cdbg, page: JSON.parse(JSON.stringify(a.page)), bio: sx.bio, location: sx.location, website: sx.website, avatar: __srv.avatar || null,
+        return { ...ART, name: a.artist_on ? a.artist : ART.name, verified: true, self: __srv.as === 'sxteenways', hero: a.hero, cdbgImage: a.cdbg, page: JSON.parse(JSON.stringify(a.page)), bio: a.bio, location: a.location, website: a.website, instagram: a.instagram, tiktok: a.tiktok, avatar: a.avatar || null,
+          social: { handle: 'sxteenways', name: sx.name, bio: sx.bio, avatar: sx.avatar, banner: sx.banner, verified: true, founder: false, private: false, location: sx.location, website: sx.website, instagram: sx.instagram || '', tiktok: sx.tiktok || '' },
+          appears: [{ id: 'other-artist-ep', title: 'Side Quest', artist: 'Other Artist', song: 'Night Drive (feat. sxteen ways)', cover: null, free: true, price: 0, created: now - 9e5, songs: ['01 Night Drive (feat. sxteen ways).wav'] }],
           following: follows.has('sxteenways') ? 'ok' : null, followers: 1288 + (follows.has('sxteenways') ? 1 : 0), latest: (a.page.featured && by[a.page.featured]) || ART.latest, top }; };
       UI.tokTest = { json: async (m, p, b) => { calls.push([m, p, b ? Object.keys(b).join('+') : '']); await new Promise(r => setTimeout(r, 30)); let x;
         if (p === '/v1/me/profile' && m === 'GET') return ok({ profile: { ...meRow() } });
@@ -67,12 +69,13 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
           return bad('No such profile'); }
         if ((x = p.match(/^\/v1\/follow\/([a-z0-9_.]+)$/))) { if (m === 'POST') follows.add(x[1]); else follows.delete(x[1]); return ok({ ok: true, following: m === 'POST' ? 'ok' : null }); }
         if ((x = p.match(/^\/v1\/artist\/([a-z0-9_.]+)$/))) return x[1] === 'sxteenways' ? ok(artistPage()) : bad('No such artist');
-        if (p === '/v1/me/artist') { const a = __srv.as === 'sxteenways' ? __srv.art : __srv.artI; if (m === 'GET') return ok({ ...a, page: JSON.parse(JSON.stringify(a.page)) });
+        if (p === '/v1/me/artist') { const a = __srv.as === 'sxteenways' ? __srv.art : __srv.artI; if (m === 'GET') return ok({ ...a, page: JSON.parse(JSON.stringify(a.page)), heroPhone: a.herom || null });
           if ('artist' in b && b.artist !== a.artist) { if (a.artist_next) return bad(`You can change your artist name once a year. Next change: ${new Date(a.artist_next).toISOString().slice(0, 10)}. To change it sooner, contact support.`); a.artist_next = now + YEAR; a.artist = b.artist; }
           if (b.artist_on === true && !a.artist) return bad('Give your artist profile an artist name first'); if ('artist_on' in b) a.artist_on = b.artist_on;
+          for (const k of ['bio', 'location', 'website', 'instagram', 'tiktok']) if (k in b) { if (k === 'instagram' && /evil/.test(b[k])) return bad("That isn't a Instagram link"); a[k] = k === 'instagram' || k === 'tiktok' ? String(b[k]).replace(/^@/, '') : b[k]; __srv.lastFields = { ...(__srv.lastFields || {}), [k]: b[k] }; }
           if (b.page) { if (b.page.accent && !/^#[0-9a-f]{6}$/i.test(b.page.accent)) return bad('Accent must be a colour like #78bcff'); a.page = { ...a.page, ...JSON.parse(JSON.stringify(b.page)) }; __srv.lastPage = b.page; }
           const R = meRow(); R.artist_on = a.artist_on; R.artist = a.artist; R.artist_next = a.artist_next; return ok({ ok: true, ...a, page: JSON.parse(JSON.stringify(a.page)) }); }
-        if ((x = p.match(/^\/v1\/me\/artist\/(hero|cdbg)$/))) { if (m === 'DELETE') { __srv.art[x[1]] = null; return ok({ ok: true, url: null }); } __srv[x[1] + 'Head'] = b.data.slice(0, 23); __srv[x[1] + 'Len'] = b.data.length; __srv.art[x[1]] = b.data; return ok({ ok: true, url: b.data }); }
+        if ((x = p.match(/^\/v1\/me\/artist\/(avatar|hero|herom|cdbg)$/))) { if (m === 'DELETE') { __srv.art[x[1]] = null; return ok({ ok: true, url: null }); } __srv[x[1] + 'Head'] = b.data.slice(0, 23); __srv[x[1] + 'Len'] = b.data.length; __srv.art[x[1]] = b.data; return ok({ ok: true, url: b.data }); }
         return bad('no route ' + m + ' ' + p); } };
       UI.acct = { available: true, signedIn: true, uid: 'u9', name: 'Idris', email: 'x@example.com' }; UI.acctProfile = null; }, ART);
     await ev(() => profSync()); await tone('dark');
@@ -88,15 +91,24 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     ok(await ev(() => $('.srv-by').dataset.id === 'sxteenways' && $('.srv-crumbs [data-act="srv-artist"]').dataset.id === 'sxteenways'), 'the album page "by" link and crumbs carry the linked handle');
     await w.click('.srv-by'); await sleep(900);
     ok(await ev(() => !!(UI.ag && UI.ag.h === 'sxteenways' && $('.ag-hero'))), 'the album page "by" link opens the artist page');
-    ok(await ev(() => $('.ag-name').textContent.trim()) === 'sxteen ways', 'the name is large and centred', await ev(() => $('.ag-name') && $('.ag-name').textContent));
+    ok(await ev(() => $('.ag-name').textContent.trim()) === 'sxteen ways', 'the name is large, in the lower left of the hero', await ev(() => $('.ag-name') && $('.ag-name').textContent));
+    ok(await ev(() => { const h = $('.ag-hero').getBoundingClientRect(), n = $('.ag-name').getBoundingClientRect(); return n.left < h.left + h.width * .2 && n.bottom > h.top + h.height * .45 && h.width > 800 && parseFloat(getComputedStyle($('.ag-name')).fontSize) >= 44; }), 'a full-width hero: the name is big and sits at the left, low');
     ok(await ev(() => $('.ag-hero').classList.contains('fb')), 'no hero picture: the latest cover, blurred, stands in');
-    ok(await ev(() => [...$$('.ag-ctl .btn')].map(b => b.dataset.act).join()) === 'ag-cd,ag-play,ag-follow', 'CD Player, Play, Follow in that order');
-    ok(await ev(() => $$('.ag-song').length) === 5 && await ev(() => !!$('.ag-lcard') && $$('.ag-albs .scard').length === 2 && !!$('.ag-about')), 'latest release, 5 top songs, 2 albums and About');
+    ok(await ev(() => [...$$('.ag-ctl .btn')].map(b => b.dataset.act).join()) === 'ag-play,ag-shuffle,ag-cd,ag-follow', 'Play, Shuffle, CD Player, Follow in that order');
+    ok(await ev(() => [...$$('.ag-ctl .btn')].every(b => b.textContent.trim().length > 2 && b.querySelector('svg'))), 'every hero key has an icon and a label', await ev(() => [...$$('.ag-ctl .btn')].map(b => b.textContent.trim())));
+    ok(await ev(() => $$('.ag-song').length) === 5 && await ev(() => !!$('.ag-lcard') && $$('.ag-row .ag-rc:not(.ag-cdc)').length >= 2 && !!$('.ag-about')), 'latest release, 5 top songs, the cover rows and About', await ev(() => [...$$('.ag-h')].map(h => h.textContent.trim())));
+    ok(await ev(() => { const a = $$('.ag-song').map(x => x.getBoundingClientRect()), xs = [...new Set(a.map(r => Math.round(r.left)))]; return xs.length === 2; }), 'Top Songs sit in two columns');
+    ok(await ev(() => { const h = [...$$('.ag-h')].map(x => x.firstChild.textContent.trim()); return ['Latest release', 'Top Songs', 'Albums', 'CDs', 'About', 'Appears on'].every(t => h.includes(t)); }), 'sections: Latest release, Top Songs, Albums, CDs, About, Appears on', await ev(() => [...$$('.ag-h')].map(h => h.firstChild.textContent.trim())));
+    ok(await ev(() => { const a = $('.ag-grid > .ag-main').getBoundingClientRect(), b = $('.ag-soc').getBoundingClientRect(); return b.left > a.right - 2 && b.top < a.top + 200; }), 'the artist\'s Social profile panel sits on the right');
+    ok(await ev(() => { const t = $('.ag-soc').textContent; return /sxteen ways/.test(t) && /@sxteenways/.test(t) && /1,?288|1\.3K/.test(t) && /Rapper and producer from the east side/.test(t) && !!$('.ag-soc [data-act="ag-follow"]') && !!$('.ag-soc [data-act="msg-with"]') && !!$('.ag-soc .ag-soc-av'); }), 'the panel: picture, name, @handle, Follow, Message, followers and the Social bio', await ev(() => $('.ag-soc').textContent));
+    ok(await ev(() => /Artist bio: Movie out now/.test($('.ag-bio').textContent) && !/Rapper and producer from the east side/.test($('.ag-bio').textContent) && /sxteen\.art/.test($('.ag-facts').textContent)), 'About shows the Artist profile\'s own bio and Instagram (the Social bio is in the panel)', await ev(() => $('.ag-ab').textContent));
+    ok(await ev(() => [...$$('.ag-soc button, .ag-soc .btn')].every(b => (b.textContent.trim() || b.getAttribute('aria-label')) && b.querySelector('svg'))), 'every key in the panel has an icon and a label');
+    ok(await ev(() => /Side Quest/.test($('.ag-main').textContent) && /by Other Artist/.test($('.ag-main').textContent)), 'Appears on: a release by someone else with a song that names the artist');
     ok(await ev(() => $$('.ag-song')[0].querySelector('.ag-st small').textContent) === 'Movie · 2026', 'a top song shows album · year', await ev(() => $$('.ag-song')[0].querySelector('.ag-st small').textContent));
     await sleep(800); await shot('artist-nohero', ALL, BOTH);
     await ev(() => { $('#main').scrollTop = 2000; }); await sleep(400); if (SHOTS) await w.screenshot({ path: SHOTS + 'artist-nohero-bottom-1500-dark.png' }); await ev(() => { $('#main').scrollTop = 0; });
     // album page "by" link and crumbs go to the artist page; back returns to the album
-    await w.click('.ag-albs .scard >> nth=1'); await sleep(1200);
+    await w.click('.ag-row .ag-rc[data-id="sxteen-ways-movie"] .ag-rcov', { position: { x: 20, y: 20 } }); await sleep(1200);
     ok(await ev(() => UI.srvOpen === 'sxteen-ways-movie' && !!$('.srv-by')), 'an album card opens the Store album');
     ok(await ev(() => $('.srv-by').dataset.id === 'sxteenways' && $('.srv-crumbs [data-act="srv-artist"]').dataset.id === 'sxteenways'), 'the album page "by" link and crumbs carry the handle');
     await w.keyboard.press('Escape'); await sleep(700);
@@ -112,24 +124,27 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
 
     console.log('Follow');
     await ev(() => artOpen('sxteenways')); await sleep(900);
-    await w.click('[data-act="ag-follow"]'); await sleep(500);
-    ok(await ev(() => __srv.follows.has('sxteenways') && UI.ag.d.following === 'ok' && $('[data-act="ag-follow"]').getAttribute('aria-pressed') === 'true'), 'Follow: POST /v1/follow/sxteenways, the button shows Following');
+    await w.click('.ag-ctl [data-act="ag-follow"]'); await sleep(500);
+    ok(await ev(() => __srv.follows.has('sxteenways') && UI.ag.d.following === 'ok' && $('.ag-ctl [data-act="ag-follow"]').getAttribute('aria-pressed') === 'true' && /Following/.test($('.ag-soc [data-act="ag-follow"]').textContent)), 'Follow: POST /v1/follow/sxteenways, the hero key and the panel both show Following');
     ok(await ev(() => /1,?289|1\.3K/.test($('.ag-sub').textContent)), 'the follower count goes up', await ev(() => $('.ag-sub').textContent));
     ok(await ev(() => isFollowing('sxteen ways')), 'the Store\'s own Follow buttons agree');
     await shot('artist-following', [[1500, 900]]);
-    await w.click('[data-act="ag-follow"]'); await sleep(500);
+    await w.click('.ag-soc [data-act="ag-follow"]'); await sleep(500);
     ok(await ev(() => UI.modal && UI.modal.kind === 'confirm' && /Unfollow @sxteenways\?/.test($('#modal').textContent) && __srv.follows.has('sxteenways')), 'Unfollow asks first (bh-social2)');
     await w.click('#modal [data-act="confirm-ok"]'); await sleep(500);
     ok(await ev(() => !__srv.follows.has('sxteenways') && !UI.ag.d.following && !isFollowing('sxteen ways')), 'Unfollow: DELETE, back to Follow');
 
     console.log('Top songs and Play: albums you don\'t own');
+    await ev(() => $$('.ag-song')[1].scrollIntoView({ block: 'center' })); await sleep(300);
     await w.click('.ag-song >> nth=1'); await sleep(900);
     ok(await ev(() => UI.srvOpen === 'sxteen-ways-big-hater'), 'a song from an album you don\'t own opens that album in the Store to get it', await ev(() => UI.srvOpen));
     await ev(() => act('srv-back', { dataset: {} })); await sleep(500);
     ok(await ev(() => !!$('.ag-hero')), 'back on the artist page');
+    await ev(() => $$('[data-act="ag-more"]')[1].scrollIntoView({ block: 'center' })); await sleep(300);
     await w.click('[data-act="ag-more"] >> nth=1'); await sleep(300);
     ok(await ev(() => !!$('#ctx') && [...$$('#ctx .ctx-i')].map(b => b.dataset.act).join()) === 'ag-rel,ag-rel', 'the ⋯ menu offers Get the album and Open the album', await ev(() => $('#ctx') && $('#ctx').textContent));
     await ev(() => closeCtx()); await sleep(200);
+    await ev(() => $$('[data-act="ag-more"]')[0].scrollIntoView({ block: 'center' })); await sleep(300);
     await w.click('[data-act="ag-more"] >> nth=0'); await sleep(300);
     ok(await ev(() => [...$$('#ctx .ctx-i')].map(b => b.dataset.act).join()) === 'ag-song,ag-rel,col', 'an owned song\'s ⋯ menu: Play, Open the album, Go to the album in your library', await ev(() => $('#ctx') && $('#ctx').textContent));
     await ev(() => closeCtx()); await sleep(200);
@@ -177,6 +192,50 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     ok(await ev(() => !!$('.ag-play') && /Pause/.test($('.ag-play').getAttribute('aria-label'))), 'Play turns into Pause while they play');
     await shot('artist-playing', [[1500, 900]]);
     await w.click('[data-act="ag-play"]'); await sleep(400); ok(await ev(() => !S.playing), 'and pauses');
+
+    console.log('Playing owned albums straight from the Artist profile');
+    await ev(() => { UI.srvOpen = null; artOpen('sxteenways'); }); await sleep(1500);
+    ok(await ev(() => !!$('.ag-row .ag-rc[data-id="sxteen-ways-movie"] .ag-pk') && !$('.ag-row .ag-rc[data-id="sxteen-ways-big-hater"] .ag-pk') && !$('.ag-lcov .ag-pk')), 'an album you own has a play key on its cover; one you don\'t own (the latest release here) has none', await ev(() => [...$$('.ag-pk')].map(b => b.getAttribute('aria-label'))));
+    ok(await ev(() => $$('.ag-song .ag-pk').length) === 3 && await ev(() => $$('.ag-song.locked .ag-pk').length) === 0, 'Top Songs: the rows you own have a play key, the others (Get) have none');
+    ok(await ev(() => [...$$('.ag-pk')].every(b => b.querySelector('svg') && b.getAttribute('aria-label'))), 'every play key has an icon and a name');
+    await ev(() => { $('.ag-songs').scrollIntoView({ block: 'start' }); $('#main').scrollTop -= 80; }); await sleep(300); await shot('artist-playkeys', [[1500, 900]], BOTH);
+    await ev(() => { $('.ag-row').scrollIntoView({ block: 'center' }); }); await sleep(300); await shot('artist-playkeys-rows', [[1500, 900]], BOTH); await ev(() => { $('#main').scrollTop = 0; });
+    await ev(() => { S.playing = false; try { Engine.pause(); } catch (e) { } });
+    await w.click('.ag-row .ag-rc[data-id="sxteen-ways-movie"] .ag-pk'); await sleep(1200);
+    ok(await ev(() => { const c = S.cols.find(c => c.srvTok && c.srvTok.rel === 'sxteen-ways-movie'); return S.playing && !!S.cur && colTracks(c).some(t => t.id === S.cur) && UI.playColId === c.id; }), 'the play key on an owned album plays it from your library', await ev(() => [S.playing, S.cur, UI.playColId]));
+    ok(await ev(() => /Pause/.test($('.ag-row .ag-rc[data-id="sxteen-ways-movie"] .ag-pk').getAttribute('aria-label'))), 'and turns into Pause while it plays');
+    await w.click('.ag-row .ag-rc[data-id="sxteen-ways-movie"] .ag-pk'); await sleep(500); ok(await ev(() => !S.playing), 'and pauses');
+    await w.click('.ag-row .ag-rc[data-id="sxteen-ways-big-hater"] .ag-rcov', { position: { x: 20, y: 20 } }); await sleep(900);
+    ok(await ev(() => UI.srvOpen === 'sxteen-ways-big-hater'), 'an album you don\'t own still opens its Store page (to Get or Buy)');
+    await ev(() => act('srv-back', { dataset: {} })); await sleep(500);
+    await ev(() => $$('.ag-song')[2].scrollIntoView({ block: 'center' })); await sleep(300);
+    await w.click('.ag-song >> nth=2 >> .ag-pk'); await sleep(1000);
+    ok(await ev(() => { const t = S.tracks.find(x => x.id === S.cur); return S.playing && !!t && /Bring It Back|Movie Intro|The Real Is Back/.test(t.title); }), 'the play key on a Top Songs row plays that song', await ev(() => (S.tracks.find(x => x.id === S.cur) || {}).title));
+    await ev(() => { if (S.playing) toggle(); });
+
+    console.log('Project page: the artist name is a key to the Artist profile');
+    await ev(() => { S.cols.push({ ...newProject('Side Project'), id: 'pj-art', artists: ['sxteen ways', 'Nobody Known'], type: 'album' }); S.view = 'collection'; S.colId = 'pj-art'; UI.ag = null; UI.srvOpen = null; refresh(); }); await sleep(800);
+    ok(await ev(() => [...$$('.pmeta .pm-art')].map(b => b.dataset.act + ':' + b.dataset.k).join('|')) === 'proj-art:sxteen ways|proj-art:Nobody Known', 'each artist name under the title is a key (proj-art), not "Edit artists"', await ev(() => $('.pmeta').innerHTML.slice(0, 400)));
+    ok(await ev(() => $('.pm-art').title === "Open sxteen ways's Artist profile"), 'its hover text says what it opens');
+    await shot('project-artist-keys', [[1500, 900]], BOTH);
+    await w.click('.pmeta .pm-art >> nth=0'); await sleep(1500);
+    ok(await ev(() => !!UI.ag && UI.ag.h === 'sxteenways' && !!$('.ag-hero')), 'the key opens that artist\'s Artist profile', await ev(() => [UI.ag && UI.ag.h, S.view]));
+    await w.click('.ag-back'); await sleep(700);
+    ok(await ev(() => S.view === 'collection' && S.colId === 'pj-art' && !UI.ag), 'Back returns to the project');
+    await w.click('.pmeta .pm-art >> nth=1'); await sleep(1200);
+    ok(await ev(() => !!$('#ctx') && [...$$('#ctx .ctx-i')].map(b => b.dataset.act).join()) === 'proj-find,proj-artists', 'no Compass artist by that name: Find this artist and Edit artists', await ev(() => $('#ctx') && $('#ctx').textContent));
+    await shot('project-artist-nomatch', [[1500, 900]], BOTH);
+    await w.click('#ctx .ctx-i[data-act="proj-find"]'); await sleep(900);
+    ok(await ev(() => S.view === 'store' && !UI.ag && UI.srvArtist === 'Nobody Known' && !!$('.srv-ah')), 'Find this artist opens the Store\'s artist view for that name', await ev(() => [S.view, UI.srvArtist]));
+    await ev(() => { UI.srvArtist = null; S.view = 'collection'; S.colId = 'pj-art'; refresh(); }); await sleep(600);
+    await w.click('.pmeta .pm-art >> nth=1'); await sleep(1200); await w.click('#ctx .ctx-i[data-act="proj-artists"]'); await sleep(700);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'proj' && !!document.activeElement.closest('[data-list="partist"]')), 'Edit artists opens Details on the artists list', await ev(() => [UI.modal && UI.modal.kind, document.activeElement && document.activeElement.id]));
+    await ev(() => closeModal());
+    ok(await ev(() => { const find = (a, f) => (a || []).some(x => x && (f(x) || find(x.sub, f))); return find(projectMenu(col('pj-art')), x => x.act === 'proj-artists'); }), 'the project ⋯ menu has Edit artists…');
+    ok(await ev(() => { S.colId = 'own-mv'; refresh(); return $('.pmeta .pm-art') && $('.pmeta .pm-art').dataset.act; }) === 'proj-art', 'a Store album you own has the key too');
+    await w.click('.pmeta .pm-art >> nth=0'); await sleep(1500);
+    ok(await ev(() => !!UI.ag && UI.ag.h === 'sxteenways'), 'and it opens the Artist profile of the release\'s artist');
+    await ev(() => { UI.ag = null; S.view = 'library'; refresh(); S.cols = S.cols.filter(c => c.id !== 'pj-art'); });
 
     console.log('Someone else\'s profile');
     await ev(() => openProfile('fan1')); await sleep(900);
@@ -237,42 +296,66 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     await ev(async () => { closeModal(); __srv.as = 'sxteenways'; __srv.art.artist_next = Date.UTC(2027, 7, 20); await profSync(); }); await sleep(300);
     ok(await ev(() => UI.acctProfile.username === 'sxteenways' && UI.acctProfile.artist_on), 'signed in as the artist');
     await ev(() => openProfile(null, 'artist')); await sleep(1200);
-    ok(await ev(() => !!$('.pfa') && $$('.pfa-ts').length === 25), 'the artist page editor lists the songs of the linked releases', await ev(() => $$('.pfa-ts').length));
+    ok(await ev(() => !!$('.pfa-head') && !!$('[data-act="pfa-view"]') && !!$('[data-act="pfa-edit"]') && !$('#pfa-name') && !$('.pfa-hero')), 'the profile window\'s Artist profile tab is short: Open and Edit, the settings moved into the page');
     ok(await ev(() => /You can change it again on/.test($('.pfa-note').textContent) && /2027/.test($('.pfa-note').textContent)), 'artist_next shows as "You can change it again on <date>"', await ev(() => $('.pfa-note').textContent));
     ok(/^posts,replies,media,(songs,)?likes,followers,following,friends,collection,releases,artist$/.test(await ev(() => [...$$('.pfx-tabs button')].map(b => b.dataset.k).join())), 'with releases there is a Releases tab (and Followers, Following, Friends: bh-social2; Replies, Media, Songs, Likes: bh-social-x)', await ev(() => [...$$('.pfx-tabs button')].map(b => b.dataset.k).join()));
-    await w.fill('#pfa-name', 'Sixteen Ways'); await w.click('[data-act="pfa-name"]'); await sleep(500);
-    ok(await ev(() => /once a year/.test($('#pfa-err').textContent) && /2027-08-20/.test($('#pfa-err').textContent)), 'a second name change in the year: the server\'s refusal shows', await ev(() => $('#pfa-err').textContent));
-    await shot('artist-editor', ALL, BOTH);
+    ok(await ev(() => /Artist profile/.test($('.pfx-tabs [data-k="artist"]').textContent) && !/artist page/i.test($('#modal').textContent)), 'the tab, buttons and text say Artist profile (never "artist page")');
+    await shot('artist-tab', ALL, BOTH);
+    await w.click('[data-act="pfa-edit"]'); await sleep(1500);
+    ok(await ev(() => !UI.modal && UI.ag && UI.ag.edit && !!$('.ag-ed') && $$('.pfa-ts').length === 25), 'Edit Artist profile opens the page itself in Edit mode, with the songs of the linked releases', await ev(() => [!!UI.modal, UI.ag && UI.ag.edit, $$('.pfa-ts').length]));
+    ok(await ev(() => /Artist profile/.test($('.ag-edtop h2').textContent) && !!$('[data-act="pfa-save"]') && !!$('[data-act="ag-editx"]')), 'the Edit mode has a title, Save and Cancel');
+    ok(await ev(() => $('#pfa-name').value === 'sxteen ways' && $('#pfa-bio').value === 'Artist bio: Movie out now.' && $('#pfa-loc').value === 'Detroit, MI' && $('#pfa-ig').value === '@sxteen.art' && $('#pfa-tt').value === ''), 'the Artist profile has its own name, bio, location and links (not the Social ones)', await ev(() => [$('#pfa-bio').value, $('#pfa-ig').value]));
+    ok(await ev(() => /once a year|again on 2027|2027/.test($('.pfa-note').textContent)), 'artist_next shows under the name', await ev(() => $('.pfa-note').textContent));
+    await shot('artist-edit', ALL, BOTH);
+    // the yearly name rule comes back from the server and the Edit mode stays open
+    await w.fill('#pfa-name', 'Sixteen Ways'); await w.click('.ag-edtop [data-act="pfa-save"]'); await sleep(600);
+    ok(await ev(() => !!$('.ag-ed') && /once a year/.test($('#pfa-err').textContent) && /2027-08-20/.test($('#pfa-err').textContent)), 'a second name change in the year: the server\'s refusal shows and nothing is lost', await ev(() => $('#pfa-err') && $('#pfa-err').textContent));
+    ok(await ev(() => $('#pfa-name').value === 'Sixteen Ways'), 'what you typed stays');
+    await w.fill('#pfa-name', 'sxteen ways');
+    // the artist's own picture
+    const [fa] = await Promise.all([w.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), w.click('[data-act="pfa-pic"][data-k="avatar"]')]);
+    if (fa) await fa.setFiles(AG + 'avatar.jpg'); await sleep(800); ok(await ev(() => !!document.querySelector('.pcrop-fr.round')), 'the Artist picture can be sized first (round guide)'); await w.click('.pcrop-ok'); await sleep(1500);
+    ok(await ev(() => __srv.avatarHead === 'data:image/webp;base64,' && /url\(/.test($('#pfa-av').style.backgroundImage) && __srv.art.avatar === __srv.art.avatar && !__srv.sx.avatar), 'the Artist picture goes up (PUT /v1/me/artist/avatar) and the Social picture is untouched', await ev(() => [__srv.avatarHead, $('#pfa-av').style.backgroundImage.slice(0, 30)]));
     // hero upload + focus slider
     const [fc] = await Promise.all([w.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), w.click('[data-act="pfa-pic"][data-k="hero"]')]);
     if (fc) await fc.setFiles(AG + 'hero.jpg'); await sleep(800); ok(await ev(() => { const f = document.querySelector('.pcrop-fr'); return !!f && Math.abs(f.offsetWidth / f.offsetHeight - 2400 / 900) < .02; }), 'the hero picture can be sized first (8:3 frame)'); await w.click('.pcrop-ok'); await sleep(1800);
     ok(await ev(() => __srv.heroHead === 'data:image/webp;base64,' && !!__srv.art.hero), 'the hero picture goes up as JSON (PUT /v1/me/artist/hero {data})', await ev(() => [__srv.heroHead, __srv.heroLen]));
     ok(await ev(() => /url\(/.test($('#pfa-hprev').style.backgroundImage) && !$('#pfa-pos').disabled), 'the preview shows it and the focus slider is on');
+    ok(await ev(() => $('#pfa-bio').value === 'Artist bio: Movie out now.'), 'a picture upload keeps the text fields');
     await ev(() => { const r = $('#pfa-pos'); r.value = '72'; r.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(200);
     ok(await ev(() => /72%/.test($('#pfa-hprev').style.backgroundPosition)), 'the vertical focus slider moves the preview', await ev(() => $('#pfa-hprev').style.backgroundPosition));
     await w.fill('#pfa-tag', 'Movie out now. BIG HATER on CD.');
+    await w.fill('#pfa-bio', 'Rapper and producer.\nArtist-only words.'); await w.fill('#pfa-loc', 'Detroit'); await w.fill('#pfa-web', 'sxteenways.com'); await w.fill('#pfa-ig', '@sxteen.new'); await w.fill('#pfa-tt', '@sxteen.tt');
     await w.locator('#pfa-accon').check({ force: true }); await ev(() => { const c = $('#pfa-acc'); c.value = '#ff8a3d'; c.dispatchEvent(new Event('input', { bubbles: true })); });
     await w.selectOption('#pfa-feat', 'sxteen-ways-movie');
     for (const s of ['02 One More Day', '01 TALK INTRO', '02 Bring It Back']) { const l = w.locator('.pfa-ts', { hasText: s.replace(/^\d+ /, '') }).first(); if (await l.count()) await l.locator('input').check(); await sleep(120); }
     await w.locator('[data-pfsec="about"]').uncheck({ force: true });
     await w.click('[data-act="pfa-bgkind"][data-k="color"]'); await sleep(200);
     await ev(() => { const c = $('#pfa-c1'); c.value = '#203a5c'; c.dispatchEvent(new Event('input', { bubbles: true })); });
-    ok(await ev(() => $('#pfa-tag').value === 'Movie out now. BIG HATER on CD.' && /72%/.test($('#pfa-hprev').style.backgroundPosition)), 'switching the background kind keeps what you typed');
-    await w.click('[data-act="pfa-save"]'); await sleep(900);
-    const pg = await ev(() => __srv.lastPage);
-    ok(pg && pg.tagline === 'Movie out now. BIG HATER on CD.' && pg.accent === '#ff8a3d' && pg.heroPos === 72 && pg.featured === 'sxteen-ways-movie' && pg.sections.about === false && pg.cdbg.kind === 'color' && pg.cdbg.color === '#203a5c' && pg.top.length >= 2, 'Save artist page: PUT /v1/me/artist {page}', pg);
-    await shot('artist-editor-saved', [[1500, 900]]);
-    await w.click('[data-act="pfa-view"]'); await sleep(1500);
-    ok(await ev(() => !UI.modal && !!$('.ag-hero.pic') && /72%/.test($('.ag-img').style.backgroundPosition)), 'View artist page: the hero picture at the chosen focus', await ev(() => $('.ag-img') && $('.ag-img').style.backgroundPosition));
+    ok(await ev(() => $('#pfa-tag').value === 'Movie out now. BIG HATER on CD.' && /72%/.test($('#pfa-hprev').style.backgroundPosition) && $('#pfa-ig').value === '@sxteen.new' && /Artist-only/.test($('#pfa-bio').value)), 'switching the background kind keeps what you typed');
+    ok(await ev(() => [...$$('.pfa-secs .check span')].map(x => x.textContent).join('|') === 'Latest release|Top Songs|Albums, Singles & EPs|CDs|About'), 'section switches: Latest release, Top Songs, Albums, Singles & EPs, CDs, About');
+    await shot('artist-edit-filled', [[1500, 900]], BOTH);
+    await w.locator('.pfa-save [data-act="pfa-save"]').click(); await sleep(1200);
+    const pg = await ev(() => __srv.lastPage), fl = await ev(() => __srv.lastFields);
+    ok(pg && pg.tagline === 'Movie out now. BIG HATER on CD.' && pg.accent === '#ff8a3d' && pg.heroPos === 72 && pg.featured === 'sxteen-ways-movie' && pg.sections.about === false && pg.cdbg.kind === 'color' && pg.cdbg.color === '#203a5c' && pg.top.length >= 2, 'Save: PUT /v1/me/artist {page}', pg);
+    ok(fl && fl.bio === 'Rapper and producer.\nArtist-only words.' && fl.location === 'Detroit' && fl.website === 'sxteenways.com' && fl.instagram === '@sxteen.new' && fl.tiktok === '@sxteen.tt', 'Save also sends the Artist profile\'s own bio, location, website, Instagram and TikTok (what changed)', fl);
+    ok(await ev(() => __srv.sx.bio === 'Rapper and producer from the east side.\nMovie out now.' && __srv.sx.location === 'Detroit, MI' && !__srv.sx.instagram), 'the Social profile (GET/PUT /v1/me/profile) was not touched', await ev(() => __srv.sx));
+    ok(await ev(() => !UI.ag.edit && !$('.ag-ed') && !!$('.ag-hero.pic') && /72%/.test($('.ag-img').style.backgroundPosition)), 'after Save the page is back in view mode with the hero picture at the chosen focus', await ev(() => [UI.ag.edit, $('.ag-img') && $('.ag-img').style.backgroundPosition]));
     ok(await ev(() => $('.ag-tag').textContent === 'Movie out now. BIG HATER on CD.' && !$('.ag-about') && /Featured release/.test($('.ag-latest .ag-h').textContent)), 'tagline, featured release, About hidden');
-    ok(await ev(() => !!$('[data-act="ag-edit"]') && !$('[data-act="ag-follow"]')), 'your own artist page has Edit page instead of Follow');
+    ok(await ev(() => !!$('.ag-ctl [data-act="ag-edit"]') && !$('.ag-ctl [data-act="ag-follow"]') && /Edit/.test($('.ag-ctl [data-act="ag-edit"]').textContent) && !$('.ag-soc [data-act="ag-follow"]')), 'your own Artist profile has Edit instead of Follow (and no Follow or Message in your own panel)');
+    ok(await ev(() => $('.ag-soc .ag-soc-bio').textContent.startsWith('Rapper and producer from the east side') && /Artist-only/.test(UI.ag.d.bio)), 'the panel shows the Social bio, the Artist profile its own');
     ok(await ev(() => getComputedStyle($('.ag')).getPropertyValue('--agc').trim()) === '#ff8a3d', 'the accent colour');
     await shot('artist-hero', ALL, BOTH);
+    await ev(() => { $('#main').scrollTop = 2000; }); await sleep(400); if (SHOTS) await w.screenshot({ path: SHOTS + 'artist-hero-bottom-1500-dark.png' }); await ev(() => { $('#main').scrollTop = 0; });
+    // Cancel throws the changes away
+    await w.click('.ag-ctl [data-act="ag-edit"]'); await sleep(900); await w.fill('#pfa-tag', 'discard me'); await w.click('.ag-edtop [data-act="ag-editx"]'); await sleep(400);
+    ok(await ev(() => !UI.ag.edit && $('.ag-tag').textContent === 'Movie out now. BIG HATER on CD.'), 'Cancel leaves Edit mode without saving');
     await w.click('.ag-back'); await sleep(900);
     ok(await ev(() => UI.modal && UI.modal.kind === 'profile'), 'Back returns to the profile window');
-    // switch off and on again
-    await w.click('[data-act="pfa-off"]'); await sleep(500); await w.click('#modal [data-act="confirm-ok"]'); await sleep(900);
-    ok(await ev(() => __srv.art.artist_on === false && !!$('.pfa-on')), 'Switch off (after asking)', await ev(() => [__srv.art.artist_on, UI.modal && UI.modal.kind]));
+    // switch off (from the Edit mode) and on again (from the tab)
+    await w.click('[data-act="pfa-edit"]'); await sleep(1200);
+    await w.click('[data-act="pfa-off"]'); await sleep(500); await w.click('#modal [data-act="confirm-ok"]'); await sleep(1200);
+    ok(await ev(() => __srv.art.artist_on === false && !UI.ag && UI.modal && UI.modal.kind === 'profile' && !!$('.pfa-on')), 'Switch off (in Edit mode, after asking) goes back to the profile window, which offers to switch on', await ev(() => [__srv.art.artist_on, !!UI.ag, UI.modal && UI.modal.kind]));
     await w.click('[data-act="pfa-on"]'); await sleep(900);
     ok(await ev(() => __srv.art.artist_on === true && !!$('.pfa-head')), 'and on again (the name is kept)');
     await ev(() => closeModal());

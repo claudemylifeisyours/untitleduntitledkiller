@@ -125,7 +125,7 @@ async function open() {
     ok(by['Luna Park'] && by['Luna Park'].pf, 'an artist linked through a Store release (artist_user) takes its picture', A);
     ok(by['Tom Ray'] && !by['Tom Ray'].pf && by['Tom Ray'].letter === 'T', 'an artist with no profile keeps the letter picture', A);
     const hd = await ev(() => ({ big: !!document.querySelector('.art-hero .art-big.art-pf'), bg: document.querySelector('.art-hero').classList.contains('has-bg'), h: document.querySelector('.art-hd') && document.querySelector('.art-hd').textContent, btn: !!document.querySelector('.art-acts [data-act="art-page"]') }));
-    ok(hd.big && hd.bg && hd.h === '@sxteenways' && hd.btn, 'the header takes the profile picture and header, its @handle and an Artist page button', hd);
+    ok(hd.big && hd.bg && hd.h === '@sxteenways' && hd.btn, 'the header takes the profile picture and header, its @handle and an Artist profile button', hd);
     const calls0 = await ev(() => __calls.slice());
     ok(calls0.filter(c => c === 'GET /v1/artist/sxteenways').length === 1 && calls0.filter(c => c === 'GET /v1/artist/lunapark_official').length === 1 && calls0.filter(c => c === 'GET /v1/artist/tomray').length === 1 && calls0.length === 3, 'one lookup per artist', calls0);
     await shot('lf-artists');
@@ -137,13 +137,13 @@ async function open() {
     ok((await ev(() => __calls.length)) === 6, 'a day later each artist is looked up once more', await ev(() => __calls));
     await ev(() => { UI.libArtist = 'sxteen ways'; renderMain(); }); await sleep(300);
     await w.locator('.art-acts [data-act="art-page"]').click(); await sleep(900);
-    ok(await ev(() => S.view === 'store' && UI.ag && UI.ag.h === 'sxteenways'), 'Artist page opens their artist page (the Store is hidden from the menu, it opens anyway)', await ev(() => [S.view, UI.ag && UI.ag.h]));
+    ok(await ev(() => S.view === 'store' && UI.ag && UI.ag.h === 'sxteenways'), 'Artist profile opens their Artist profile (the Store is hidden from the menu, it opens anyway)', await ev(() => [S.view, UI.ag && UI.ag.h]));
     await w.locator('[data-act="ag-back"]').first().click().catch(() => ev(() => agBack())); await sleep(600);
     ok(await ev(() => S.view === 'library' && S.libTab === 'artists'), 'Back returns to Artists', await ev(() => [S.view, S.libTab]));
     await ev(() => { Reflect.deleteProperty(S.prefs, 'artLinks'); UI.artImg = {}; UI.agCache = {}; __offline = true; __calls.length = 0; UI.libArtist = 'sxteen ways'; renderMain(); }); await sleep(1200);
     A = await arts();
     ok(A.every(a => !a.pf) && A.find(a => a.k === 'sxteen ways').letter === 'S' && (await ev(() => __calls.length)) === 3, 'offline: the letter pictures stay', [A, await ev(() => __calls)]);
-    ok(await ev(() => !document.querySelector('.art-hd') && !document.querySelector('[data-act="art-page"]')), 'and there is no Artist page link');
+    ok(await ev(() => !document.querySelector('.art-hd') && !document.querySelector('[data-act="art-page"]')), 'and there is no Artist profile link');
 
     console.log('Settings › Sidebar');
     await ev(() => { UI.tokTest = null; act('nav', { dataset: { view: 'settings' } }); }); await sleep(800);
