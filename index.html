@@ -5184,6 +5184,70 @@ async function hubSendFile(ev) { const key = (ev.args || {}).key, reply = (ok, e
   let b = null; try { b = await DB.get(key); } catch (e) { } if (!b || !b.size) return reply(false, 'That file is missing on this computer'); if (b.size > 95 * 1024 * 1024) return reply(false, 'This file is too large to send (over 95 MB)');
   let r; try { r = await C.put('relay~' + key, new Uint8Array(await b.arrayBuffer()), b.type || 'application/octet-stream'); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
   reply(!!(r && r.ok), r && r.ok ? '' : (r && r.error) || "Couldn't send it"); }
+/* ---------- Send to phone (bh-sendphone): songs go to your phone as plain downloads, kept there for offline listening.
+   The file goes through the Connect relay to the phone's own storage (7 days at most, deleted once the phone has it); it is never
+   added to your account's storage. Menu items, bulk select, the project menu and a Settings switch that sends new songs on their own. ---------- */
+const SPQ = { q: [], busy: false, seen: null, tries: {}, covers: new Map(), asked: false, label: 'Sending to your phone' };
+const SP_MAX = 95 * 1024 * 1024, SP_MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac' };
+const spDevices = () => ((HUB.snap && HUB.snap.devices) || []).filter(d => !d.self && (d.kind === 'phone' || d.kind === 'web'));
+function spTarget() { const L = spDevices(); if (!L.length) return null; return L.find(d => d.id === S.prefs.sendDev) || (L.length === 1 ? L[0] : null); }
+/* the menu row: one phone, a direct item; several, a list to pick from (the choice is remembered) */
+function spMenu(ids, colId) { const L = spDevices(), k = colId ? 'c:' + colId : ids.join(','), cur = (spTarget() || {}).id;
+  if (L.length > 1) return [{ label: 'Send to phone', icon: 'devices', sub: L.map(d => ({ label: d.name, act: 'sp-send', k, id: d.id, icon: cur === d.id ? 'check' : null })) }];
+  return [{ label: 'Send to phone', icon: 'devices', act: 'sp-send', k, id: L[0] ? L[0].id : '' }]; }
+function spAct(dev, k) { const L = spDevices();
+  if (!L.length) return toast(HUB.on ? 'Open Compass Music Player on your phone and sign in with this account. Then you can send songs to it.' : 'Sign in to send songs to your phone');
+  if (dev && L.length > 1 && S.prefs.sendDev !== dev) { S.prefs.sendDev = dev; save(); } /* remember the pick */
+  const d = L.find(x => x.id === dev) || spTarget(); if (!d) return toast('Choose which phone to send to: right-click a song, then Send to phone');
+  const ids = /^c:/.test(k) ? colTracks(col(k.slice(2))).map(t => t.id) : String(k).split(',').filter(Boolean); if (!ids.length) return toast('There are no songs here to send');
+  const n = spEnqueue(ids, d.id, false); if (n) toast('Sending ' + (n === 1 ? (trk(ids[0]) ? dispTitle(trk(ids[0])) : 'a song') : n + ' songs') + ' to ' + d.name + '…'); }
+function spEnqueue(ids, dev, auto) { const Z = spSeenGet(); let n = 0;
+  for (const id of ids) { if (!trk(id) || SPQ.q.some(j => j.id === id && j.dev === dev)) continue; Z.ids.add(id); SPQ.q.push({ id, dev, sid: 'sp' + uid() + Math.random().toString(36).slice(2, 8), auto }); n++; }
+  spSeenSave(); if (n) spRun(); return n; }
+/* a song's file for the phone: what plays on a phone as it is, anything else (WAV, FLAC) as a 320 kbps MP3, so it is small and plays everywhere */
+async function spFileFor(t) { const src = await DB.get(keyOf(t)); if (!src) return null; const ext = (t.ext || extOf(src) || 'mp3').toLowerCase(); let blob = src, e = ext;
+  if (!/^(mp3|m4a|aac|ogg|opus)$/.test(ext) || src.size > SP_MAX) { try { blob = await encMp3(await decodeAny(await src.arrayBuffer()), null, 320); e = 'mp3'; } catch (err) { /* sent as it is, if it fits */ } }
+  return { blob, ext: e, type: SP_MIME[e] || 'audio/mpeg' }; }
+async function spCover(c) { if (!c || !c.cover) return null; if (SPQ.covers.has(c.id)) return SPQ.covers.get(c.id);
+  const p = (async () => { try { const b = await DB.get('art:' + c.cover); if (!b) return null; const bm = await createImageBitmap(b), s = Math.min(1, 640 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * s)); cv.height = Math.max(1, Math.round(bm.height * s));
+    cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); return await new Promise(r => cv.toBlob(r, 'image/jpeg', .86)); } catch (e) { return null; } })(); SPQ.covers.set(c.id, p); return p; }
+async function spSendOne(j) { const t = trk(j.id), C = CLD(); if (!t) return 'gone'; if (!C) throw new Error('Sign in first');
+  const why = hubFileOk(keyOf(t)); if (why) throw new Error(dispTitle(t) + ': ' + why);
+  const f = await spFileFor(t); if (!f) throw new Error('The audio file for ' + dispTitle(t) + ' is missing on this computer'); if (f.blob.size > SP_MAX) throw new Error(dispTitle(t) + ' is too large to send to your phone (over 95 MB)');
+  const c = ownerCol(t) || projOf(t), cv = await spCover(c), bytes = new Uint8Array(await f.blob.arrayBuffer());
+  await hubCall('POST', '/v1/hub/send-begin', { id: j.sid, to: j.dev, size: f.blob.size + (cv ? cv.size : 0), meta: { title: dispTitle(t), artist: dispArtist(t), album: c ? c.name : '', from: hubName(), file: safeName(dispTitle(t)) + '.' + f.ext, project: c ? c.name : '', dur: verDur(t) || 0, type: f.type } });
+  if (cv && cv.size <= 3 * 1024 * 1024) { try { await C.put('sendc~' + j.sid, new Uint8Array(await cv.arrayBuffer()), 'image/jpeg'); } catch (e) { /* the song goes without its cover */ } }
+  await C.put('send~' + j.sid, bytes, f.type); hubSend(j.dev, 'send-ready', { id: j.sid }).catch(() => {}); return 'ok'; }
+async function spRun() { if (SPQ.busy) return; SPQ.busy = true;
+  try { while (SPQ.q.length) {
+      for (let w = 0; w < 60 && UP.items.length && !UP.done && UP.label !== SPQ.label; w++) await hubSleep(1000); /* another transfer is showing: wait a little for its turn */
+      const batch = SPQ.q.splice(0); SPQ.covers.clear(); let ok = 0, bad = 0, stop = '';
+      upStart(batch.map(j => ({ k: 'sp:' + j.sid, name: trk(j.id) ? dispTitle(trk(j.id)) : 'Song', size: 4e6 })), SPQ.label);
+      for (const j of batch) { const k = 'sp:' + j.sid;
+        if (stop) { spForget(j); upStep(k, 'skip'); continue; }
+        upStep(k, 'up');
+        try { const r = await spSendOne(j); upStep(k, r === 'ok' ? 'done' : 'skip'); if (r === 'ok') ok++; }
+        catch (e) { const m = String((e && e.message) || e); upStep(k, 'err'); bad++;
+          if (/to your phone today|songs waiting/.test(m)) { stop = m; spForget(j); } /* the daily limit, or a phone with a full queue: say so, stop sending */
+          else { if ((SPQ.tries[j.id] = (SPQ.tries[j.id] || 0) + 1) < 3) setTimeout(() => spForget(j), 30000); toast(m); } } }
+      if (stop) { SPQ.q.splice(0).forEach(spForget); toast(stop); }
+      upEnd(stop || (bad && !ok ? 'Could not send to your phone' : undefined));
+      if (ok) toast('Sent to your phone: ' + ok + (ok === 1 ? ' song' : ' songs')); } }
+  finally { SPQ.busy = false; } }
+/* a failed song is tried again later by the automatic sender (not marked as sent) */
+function spForget(j) { const Z = spSeenGet(); Z.ids.delete(j.id); spSeenSave(); }
+/* automatic: songs added to the library after this was first switched on (import, drop) go to the phone. What was already here is never sent on its own. */
+function spSeenGet() { if (SPQ.seen) return SPQ.seen; let o = null; try { o = JSON.parse(localStorage.getItem('compass.sendSeen') || 'null'); } catch (e) { }
+  SPQ.seen = o && o.since ? { since: o.since, ids: new Set(o.ids || []) } : { since: Date.now(), ids: new Set() }; if (!o) spSeenSave(); return SPQ.seen; }
+function spSeenSave() { try { localStorage.setItem('compass.sendSeen', JSON.stringify({ since: SPQ.seen.since, ids: [...SPQ.seen.ids].slice(-20000) })); } catch (e) { } }
+function spTick() { if (!HUB.on || !HUB.snap || !S.tracks) return; const Z = spSeenGet(), now = Date.now();
+  let fresh = S.tracks.filter(t => (t.added || 0) > Z.since && !Z.ids.has(t.id) && now - (t.added || 0) > 2500 && !SPQ.q.some(j => j.id === t.id)); if (!fresh.length) return;
+  { const no = fresh.filter(t => hubFileOk(keyOf(t))); if (no.length) { no.forEach(t => Z.ids.add(t.id)); spSeenSave(); fresh = fresh.filter(t => !no.includes(t)); } } /* Store albums are never sent: they play from the Store */
+  if (!fresh.length) return;
+  if (!spDevices().length || S.prefs.sendAuto === false) { fresh.forEach(t => Z.ids.add(t.id)); spSeenSave(); return; } /* no phone yet, or switched off: these stay here */
+  const d = spTarget(); if (!d) { if (!SPQ.asked) { SPQ.asked = true; toast('You have more than one phone. Choose which one gets new songs: Settings, Send to phone.'); } return; }
+  spEnqueue(fresh.map(t => t.id), d.id, true); }
+setInterval(spTick, 4000);
 /* while another device is the player: these send it commands instead (true = sent) */
 function hubCtl(cmd, args) { const R = hubRemote(); if (!R || HUB.local) return false;
   if (cmd === 'repeat') { R.s.repeat = args.mode; }
@@ -5863,7 +5927,7 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
   const fromMine = S.view === 'collection' && isMine(col(S.colId)), K = ids.join(','), dupT = targetsMenu(ids, 'dup-to');
   return [{ head: ids.length + ' songs selected' }, { label: 'Play', act: 'bulk-play', k: K, icon: 'play' }, { label: 'Add ' + ids.length + ' to queue', act: 'ds-queue', k: K, icon: 'next' }, { sep: 1 },
     { label: 'Export ' + ids.length + ' songs' + (ids.some(id => trk(id) && !digitalSong(trk(id))) ? ' (' + expFmtWord() + ')' : ''), act: 'bulk-export', k: K, icon: 'save' },
-    ...(ids.some(id => trk(id) && !digitalSong(trk(id))) ? [{ label: 'Export settings…', icon: 'gear', sub: expSettingsItems() }] : []),
+    ...(ids.some(id => trk(id) && !digitalSong(trk(id))) ? [{ label: 'Export settings…', icon: 'gear', sub: expSettingsItems() }] : []), ...spMenu(ids),
     ...(S.view === 'collection' && !fromMine ? [{ label: 'Move', icon: 'move', sub: targetsMenu(ids, 'bulk-move', '') }] : []),
     { label: 'Duplicate', icon: 'copy', sub: [{ label: 'Here', act: 'bulk-dup', k: K, icon: 'copy' }, ...(dupT.length ? [{ sep: 1 }, { head: 'To another project' }, ...dupT] : [])] },
     { label: 'Add to', icon: 'plus', sub: targetsMenu(ids, 'bulk-copy', '') },
@@ -15191,7 +15255,7 @@ function cloudProgHTML() { const P = UI.cloudProg; if (!P) return ''; const pct 
 /* upload widget, bottom right: each file as it goes up, with its own bar. A file goes up in one piece, so its bar is
    estimated from the speed so far and waits at 95% until the cloud confirms it; the bar at the top is exact. */
 const UP = { items: [], t: null, rate: 2e3, min: true }; // min: the compact pill (song + its bar); click it for the list
-function upStart(items, label) { clearTimeout(UP.hide); UP.label = label || ''; UP.quiet = !/^(Uploading|Downloading|Downloading update|Saving|Saving to cloud|Auto-saving|Importing)$/.test(UP.label); /* the widget only shows for saving, uploading and downloading; other jobs run quietly */ UP.items = items.map(x => ({ ...x, st: 'wait', pct: 0 })); UP.done = false; UP.err = null; upPaint(); clearInterval(UP.t); UP.t = setInterval(upTick, 150); }
+function upStart(items, label) { clearTimeout(UP.hide); UP.label = label || ''; UP.quiet = !/^(Uploading|Downloading|Downloading update|Saving|Saving to cloud|Auto-saving|Importing|Sending to your phone)$/.test(UP.label); /* the widget only shows for saving, uploading and downloading; other jobs run quietly */ UP.items = items.map(x => ({ ...x, st: 'wait', pct: 0 })); UP.done = false; UP.err = null; upPaint(); clearInterval(UP.t); UP.t = setInterval(upTick, 150); }
 function upStep(k, st) { const it = UP.items.find(x => x.k === k); if (!it) return; const now = performance.now();
   if (st === 'up') { it.st = 'up'; it.t0 = now; it.pct = 0; }
   if (st === 'done') { if (it.t0 && it.size) { const r = it.size * Math.max(1, UP.items.filter(x => x.st === 'up').length) / Math.max(1, now - it.t0); UP.rate = UP.rate * .6 + r * .4; } it.st = 'done'; it.pct = 100; }
@@ -15216,7 +15280,7 @@ function upPaint() { if (UP.quiet || !(S.prefs && S.prefs.upHide === false)) { /
   if (UP.min) { const it = L[cur >= 0 ? cur : Math.max(0, done - 1)] || L[0], p2 = UP.done && !UP.err ? 100 : it.st === 'done' ? 100 : Math.round(it.pct);
     const verb = UP.label || 'Uploading', n2 = UP.done ? all : Math.min(all, done + 1);
     el.innerHTML = `<button class="up-pill" data-act="up-min" title="${UP.err ? esc(UP.err) : verb + ' · ' + n2 + ' of ' + all + ' · click for details'}"><span class="up-pt"><b>${UP.err ? verb + ' stopped' : UP.done ? (all > 1 ? 'All done' : 'Done') : esc(it.name)}</b><small>${UP.done && !UP.err ? esc(all > 1 ? all + ' files' : it.name) : verb + (all > 1 ? ' · ' + n2 + ' of ' + all : '')}</small></span><span class="up-rw ${UP.err ? 'err' : UP.done ? 'ok' : ''}"><span class="up-ring" style="--p:${UP.done ? 100 : p2}"></span><span class="up-in">${UP.err ? ico('x', 13) : UP.done ? ico('check', 14) : p2 + '<small>%</small>'}</span></span></button>${UP.done ? `<button class="up-x" data-act="up-close" aria-label="Close" title="Close">${ico('x', 12)}</button>` : ''}`; return; }
-  const verb = UP.label || 'Uploading', what = { Uploading: 'Uploading to the cloud', Downloading: 'Downloading from the cloud', Exporting: 'Exporting', Saving: 'Saving', Importing: 'Importing into the project' }[verb] || verb; el.innerHTML = `<header><b>${UP.err ? verb + ' stopped' : UP.done ? 'All done' : what}</b><small>${UP.err ? esc(UP.err) : `${done} of ${all}`}</small><button class="ico" data-act="up-min" aria-label="Fold" title="Fold">${ico('down', 14)}</button>${UP.done ? `<button class="ico" data-act="up-close" aria-label="Close" title="Close">${ico('x', 13)}</button>` : ''}</header>
+  const verb = UP.label || 'Uploading', what = { Uploading: 'Uploading to the cloud', Downloading: 'Downloading from the cloud', Exporting: 'Exporting', Saving: 'Saving', Importing: 'Importing into the project', 'Sending to your phone': 'Sending to your phone' }[verb] || verb; el.innerHTML = `<header><b>${UP.err ? verb + ' stopped' : UP.done ? 'All done' : what}</b><small>${UP.err ? esc(UP.err) : `${done} of ${all}`}</small><button class="ico" data-act="up-min" aria-label="Fold" title="Fold">${ico('down', 14)}</button>${UP.done ? `<button class="ico" data-act="up-close" aria-label="Close" title="Close">${ico('x', 13)}</button>` : ''}</header>
     <span class="up-all"><i style="width:${pct}%"></i></span>${UP.min ? '' : `<ul>${show.map(row).join('')}</ul>${all > from + 4 ? `<p class="faint small">${all - from - 4} more waiting</p>` : ''}`}`;
   { const el = $('#upw'); if (el) document.body.style.setProperty('--upwh', el.offsetHeight + 'px'); } // toasts sit above the upload widget
 }
@@ -16434,6 +16498,8 @@ function renderSettings(m) {
       ${setRow('Transfer status', 'The box at the bottom right that shows downloads, uploads and saves while they run.', sw('upShow', S.prefs.upHide === false, 'Transfer status'))}
       ${/* bh-onboard */ setRow('Setup walkthrough', 'The short setup new users see the first time. Start it again at any time: it changes only what you choose in it and removes nothing.', `<button class="btn sm" data-act="ob-again">${ico('repeat', 13)} Start again</button>`)}
       ${setRow('Playback sync', 'Off by default: each device plays its own music independently. Turn it on to share playback with your phone and browsers: each shows what the other plays and can control it. Songs that are only on this computer stay available to your phone either way.', sw('hubSync', P.hubSync === true, 'Playback sync'))}
+      ${/* bh-sendphone */ setRow('Send new songs to my phone automatically', 'On once your account has a phone. Songs you add or drop into the library are sent to your phone as plain downloads that play offline. They stay on the phone only. You can also send any song, project or selection: right-click, then Send to phone.', sw('sendAuto', P.sendAuto !== false, 'Send new songs to my phone automatically'))}
+      ${spDevices().length > 1 ? setRow('Phone to send to', 'The phone that gets songs sent with Send to phone and new songs sent automatically.', `<div class="sel box"><select id="set-senddev" aria-label="Phone to send to">${spTarget() ? '' : '<option value="">Choose a phone</option>'}${spDevices().map(d => `<option value="${esc(d.id)}" ${spTarget() && spTarget().id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`) : ''}
       ${setRow('Default project type', '', `<div class="sel box"><select id="set-deftype" aria-label="Default project type">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${P.defType === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`)}
     </section>
     <section class="set-card box"><h2>Exported files</h2>
@@ -17889,7 +17955,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'plug-tog': plugToggle(k, el); break;
     case 'sb-window': sbPopOut(); break;
     case 'sb-popin': sbPopIn(); break;
-    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
+    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
     case 'backup': backupAll(); break;
     case 'restore': if (!confirmBtn(el, 'Click again, then choose the backup')) break; $('#restorefile').click(); break;
     case 'wipe': if (!confirmBtn(el, 'Click again to erase everything')) break; try { localStorage.removeItem(KEY); } catch (e) { } try { indexedDB.deleteDatabase('glassroom'); } catch (e) { } setTimeout(() => location.reload(), 300); break;
@@ -18171,6 +18237,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'daw-open': if (k === 'fl' && S.flTemplate && window.tpDesktop && tpDesktop.flTpl) { act('fl-tpl-new', { dataset: { k: S.flTemplate } }); break; } { const p = (S.dawPick || {})[k] || (S.daws || {})[k] || (UI.dawScan || {})[k]; if (p && window.tpDesktop) tpDesktop.daw.open(p).then(r => { if (!(r && r.ok) && DAW_LOST.test((r && r.error) || '')) return dawFind(k, () => act('daw-open', { dataset: { k } })); toast(r && r.ok ? 'Opening ' + (DAWS.find(d => d[0] === k) || [, k])[1] + '…' : 'Could not open: ' + ((r && r.error) || 'unknown error')); }); break; }
     case 'daw-locate': if (window.tpDesktop) tpDesktop.daw.locate((DAWS.find(d => d[0] === k) || [, k])[1]).then(p => { if (p) { (S.daws = S.daws || {})[k] = p; save(); renderMain(); toast('Added'); } }); break;
     case 'bulk-play': { const ids = k.split(','); playTrack(ids[0], ids); break; }
+    case 'sp-send': spAct(id, k); break; /* bh-sendphone */
     case 'bulk-export': { const pc = S.view === 'collection' && col(S.colId); if (pc && S.ledger && !Ledger.canExport(pc)) { toast(lockMsg(pc)); break; } exportTracks(k.split(',')); break; }
     case 'exp-song': { const t = trk(id); if (!t) break; const pc = S.view === 'collection' && col(S.colId); if (pc && S.ledger && !Ledger.canExport(pc)) { toast(lockMsg(pc)); break; } exportSong(t, (S.view === 'collection' && col(S.colId)) || ownerCol(t)); break; } // bh-embed-art: Export <TYPE>
     case 'exp-fmt': S.prefs.exp = { ...expPrefs(), fmt: k }; save(); toast('Export format: ' + expFmtWord(k).replace(/[()]/g, '')); if (S.view === 'settings') renderMain(); break;
@@ -18492,6 +18559,7 @@ document.addEventListener('change', e => {
   else if (t.dataset.dp) { S.docPrefs[t.dataset.dp] = t.checked; save(); }
   else if (t.id === 'restorefile') { const f = t.files[0]; t.value = ''; if (f) restoreAll(f); }
   else if (t.id === 'set-deftype') { S.prefs.defType = t.value; save(); }
+  else if (t.id === 'set-senddev') { if (t.value) { S.prefs.sendDev = t.value; save(); SPQ.asked = false; spTick(); } }
   else if (t.id === 'mcoverfile') { const f = t.files[0]; t.value = ''; if (f) setModalCover(f); }
   else if (t.id === 'mdropfile') { const fl = [...t.files]; t.value = ''; if (fl.length) importFiles(fl); }
   else if (t.id === 'acctpic') { const f = t.files[0]; t.value = ''; if (f) (async () => { // 256 px JPEG kept in the profile
@@ -19355,7 +19423,7 @@ function trackMenuBase(t, inCol) { /* grouped like Untitled's song menu (bh-trac
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
     { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, { label: 'Edit', act: 'edit', id: t.id, icon: 'list' }, { sep: 1 }, /* Rename types over the title in place; Edit opens the song editor (title, artists, details, credits) */
-    ...exportItems(t),
+    ...exportItems(t), ...spMenu([t.id]),
     ...(inCol && !isMine(col(S.colId)) ? [{ label: 'Move', icon: 'move', sub: targetsMenu([t.id], 'bulk-move', '') }] : []),
     { label: 'Duplicate', icon: 'copy', sub: [{ label: 'Here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...(dupT.length ? [{ sep: 1 }, { head: 'To another project' }, ...dupT] : [])] },
     { label: 'Add to', icon: 'plus', sub: [{ label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : [])] },
@@ -19827,6 +19895,7 @@ function projectMenuInner(c) {
     ...(isFolder(c) ? [] : [{ label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }]),
     ...(c.covers.length > 1 ? [{ sep: 1 }] : []),
     ...(isFolder(c) || isMine(c) ? [] : [{ label: 'Open in Creator', act: 'ctx-editcd', id: c.id, icon: 'disc' }]),
+    ...(isFolder(c) ? [] : spMenu([], c.id)),
     { label: isFolder(c) ? 'Export folder as .zip…' : 'Export as .zip…', act: 'ctx-disc', id: c.id, icon: 'save' }, { label: window.tpDesktop ? 'Save to data folder' : 'Download', act: 'ctx-dlproj', id: c.id, icon: 'save' }, ...(window.tpDesktop && tpDesktop.pdir ? [{ label: 'Data folder', icon: 'folder', sub: [{ label: 'Open', act: 'pdir-open', id: c.id, icon: 'folder' }, { label: c.dataDir ? 'Change…' : 'Choose a folder…', act: 'pdir-pick', id: c.id, icon: 'edit' }, ...(c.dataDir ? [{ label: 'Use the default folder', act: 'pdir-reset', id: c.id, icon: 'repeat' }] : [])] }] : []), { sep: 1 },
     ...(isMine(c) ? [{ label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' }] : []),
     ...(isFolder(c) ? [] : [{ label: 'Publish…', act: 'publish', id: c.id, icon: 'upload', disabled: PUB_OFF || !!publishBlock(c), title: PUB_OFF ? 'Publishing is being reworked' : publishBlock(c) }]),

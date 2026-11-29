@@ -150,5 +150,58 @@ ok('after bye the desktop is offline and commands to it are refused', (await api
   ok('settings are saved for the account', st.s === 200 && (await api(C, '/v1/hub?device=c-web-00002', ip('198.51.100.7'))).j.settings.eq.preset === 'bass' && (await api(C, '/v1/hub?device=c-web-00002')).j.settings.autoNext === false);
   ok('settings are checked', (await api(C, '/v1/hub/settings', { body: { device: 'c-desk-0001', settings: { eq: { on: true, g: [99, 0] } } } })).s === 400 && (await api(C, '/v1/hub/settings', { body: { device: 'c-desk-0001', settings: { eq: { on: true, preset: '<b>', g: [99, -99, 0, 0, 0] } } } })).j.settings.eq.g.join() === '12,-12,0,0,0');
 }
+/* ---------- bh-sendphone: Send to phone ---------- */
+{ const S = 'sam:sam@example.com', AD = 'admin:admin@example.com', SD = 'sam-desk-0001', SP = 'sam-phone-001', SP2 = 'sam-phone-002', FILES = await mf.getR2Bucket('FILES');
+  const reg = (id, kind) => api(S, '/v1/hub/register', { body: { deviceId: id, name: id, kind, canPlay: true } }); await reg(SD, 'desktop'); await reg(SP, 'phone'); await reg(SP2, 'phone');
+  const meta = { title: 'Demo', artist: 'Sam', album: 'Beats', from: 'Sam PC', file: 'demo.mp3', project: 'My Project', dur: 61, type: 'audio/mpeg' };
+  const send = async (id, to, bytes = 'ID3sendaudio', m = meta) => { const b = await api(S, '/v1/hub/send-begin', { body: { id, to, size: bytes.length, meta: m } }); if (b.s !== 200) return { b }; return { b, put: await api(S, '/v1/cloud/file/send~' + id, { method: 'PUT', raw: bytes, headers: { 'content-type': 'audio/mpeg' } }) }; };
+  const BOB = 'bob:bob@example.com';
+  ok('send: signed out is refused', (await api(null, '/v1/hub/sends?device=' + SP)).s === 401 && (await api(null, '/v1/hub/send-begin', { body: { id: 'sendtest01' } })).s === 401);
+  ok('send: a bad id is refused', (await api(S, '/v1/hub/send-begin', { body: { id: '../x', size: 1 } })).s === 400);
+  ok('send: bytes without a begin are refused', (await api(S, '/v1/cloud/file/send~nothere001', { method: 'PUT', raw: 'x' })).s === 404);
+  ok('send: the old relay route cannot make a 7-day file', (await api(S, '/v1/cloud/file/relay~send-abcdefgh', { method: 'PUT', raw: 'x' })).s === 400);
+  const r1 = await send('sendtest0001', SP); ok('send: a song is stored with a 7-day life', r1.put && r1.put.s === 200 && r1.put.j.size === 12 && Math.abs(r1.put.j.expires - Date.now() - 7 * 864e5) < 5000, r1);
+  const cv = await api(S, '/v1/cloud/file/sendc~sendtest0001', { method: 'PUT', raw: 'PNGcover', headers: { 'content-type': 'image/png' } }); ok('send: its cover is stored', cv.s === 200, cv);
+  ok('send: it lives under relay/ with the song and the cover', !!(await FILES.head('relay/sam/send-sendtest0001')) && !!(await FILES.head('relay/sam/sendc-sendtest0001')));
+  const cu = await db.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind('sam').first(); ok('send: not counted against cloud storage', !cu || cu.bytes === 0);
+  const l = await api(S, '/v1/hub/sends?device=' + SP); const it = l.j.sends && l.j.sends[0];
+  ok('send: the phone sees it with details, links and expiry', l.s === 200 && l.j.sends.length === 1 && it.title === 'Demo' && it.from === 'Sam PC' && it.project === 'My Project' && it.url.startsWith('/v1/s/') && it.coverUrl.startsWith('/v1/s/') && it.expires - it.sent === 7 * 864e5, l);
+  ok("send: another of the person's phones does not get a song sent to this one", (await api(S, '/v1/hub/sends?device=' + SP2)).j.sends.length === 0);
+  const dl = await mf.dispatchFetch('http://x' + it.url); ok('send: the link downloads the song', dl.status === 200 && (await dl.text()) === 'ID3sendaudio');
+  ok('sec: another account sees nothing waiting', (await api(BOB, '/v1/hub/sends?device=bob-device-01')).j.sends.length === 0);
+  ok("sec: another account can't confirm or delete it", (await api(BOB, '/v1/hub/send-done', { body: { id: 'sendtest0001' } })).j.deleted === false && !!(await FILES.head('relay/sam/send-sendtest0001')));
+  ok("sec: another account can't write into this id", (await api(BOB, '/v1/cloud/file/send~sendtest0001', { method: 'PUT', raw: 'evil' })).s === 404);
+  ok('send: a song-ready message reaches the phone, not the computer', (await api(S, '/v1/hub/cmd', { body: { device: SD, to: SP, cmd: 'send-ready', args: { id: 'sendtest0001' } } })).s === 200 && (await api(S, '/v1/hub/cmd', { body: { device: SP, to: SD, cmd: 'send-ready', args: { id: 'sendtest0001' } } })).s === 400);
+  const ad = await api(AD, '/v1/admin/sends/sam'); ok('admin: pending, bytes in flight and 7-day totals', ad.s === 200 && ad.j.pending === 1 && ad.j.bytes === 20 && ad.j.week.files === 1 && ad.j.week.bytes === 20 && ad.j.week.done === 0 && ad.j.days.length === 1, ad);
+  ok('admin: the list shows accounts with songs waiting', (await api(AD, '/v1/admin/sends')).j.accounts.some(a => a.uid === 'sam' && a.pending === 1));
+  ok('sec: the admin routes are for admins only', (await api(S, '/v1/admin/sends/sam')).s === 403 && (await api(S, '/v1/admin/sends/clear', { body: { uid: 'sam' } })).s === 403);
+  const dn = await api(S, '/v1/hub/send-done', { body: { id: 'sendtest0001' } });
+  ok('confirm: the download is confirmed and the files are deleted', dn.j.deleted === true && !(await FILES.head('relay/sam/send-sendtest0001')) && !(await FILES.head('relay/sam/sendc-sendtest0001')) && (await api(S, '/v1/hub/sends?device=' + SP)).j.sends.length === 0);
+  ok('admin: the confirmed download is counted', (await api(AD, '/v1/admin/sends/sam')).j.week.done === 1 && (await api(AD, '/v1/admin/sends/sam')).j.pending === 0);
+  ok('confirm: confirming twice is harmless', (await api(S, '/v1/hub/send-done', { body: { id: 'sendtest0001' } })).j.deleted === false);
+  // 7 days
+  await send('sendtest0002', ''); await api(S, '/v1/cloud/file/relay~keep24h-x', { method: 'PUT', raw: 'x', headers: { 'content-type': 'audio/mpeg' } });
+  { const { relayCleanup } = await import('../src/hub.js'), env2 = { FILES, DB: db }; const n1 = await relayCleanup(env2, Date.now() + 25 * 3600e3);
+    ok('life: a sent song is still there after 25 h, a relayed file is not', n1 === 1 && !!(await FILES.head('relay/sam/send-sendtest0002')) && !(await FILES.head('relay/sam/keep24h-x')) && (await api(S, '/v1/hub/sends?device=' + SP)).j.sends.length === 1);
+    await db.prepare('UPDATE send_items SET created = ? WHERE id = ?').bind(Date.now() - 8 * 864e5, 'sendtest0002').run();
+    ok('life: not offered after 7 days even before cleanup', (await api(S, '/v1/hub/sends?device=' + SP)).j.sends.length === 0);
+    await relayCleanup(env2, Date.now() + 8 * 864e5); ok('life: deleted after 7 days', !(await FILES.head('relay/sam/send-sendtest0002')) && !(await db.prepare('SELECT 1 FROM send_items WHERE id = ?').bind('sendtest0002').first())); }
+  // limits
+  ok('limit: a song over the per-file limit is refused', (await api(S, '/v1/hub/send-begin', { body: { id: 'sendbig0001', size: 96 * 1024 * 1024 } })).s === 413);
+  await db.prepare('INSERT OR REPLACE INTO send_daily (uid, day, bytes, files, done) VALUES (?, ?, ?, 5, 0)').bind('sam', new Date().toISOString().slice(0, 10), 2 * 1024 ** 3 - 500).run();
+  const lim = await api(S, '/v1/hub/send-begin', { body: { id: 'sendlim0001', size: 1000 } });
+  ok('limit: past 2 GB in a day it says so plainly', lim.s === 429 && lim.j.code === 'daily' && /2 GB to your phone today/.test(lim.j.error) && !/sync|cloud/i.test(lim.j.error), lim);
+  const small = await send('sendlim0002', SP, 'tiny'); ok('limit: a small song under the cap still goes', small.put && small.put.s === 200, small);
+  const over = await send('sendlim0003', SP, 'x'.repeat(600)); ok('limit: the bytes are counted when they arrive too', over.b.s === 429 || (over.put && over.put.s === 429), over);
+  ok('limit: it is per account', (await api(BOB, '/v1/hub/send-begin', { body: { id: 'sendlim0004', size: 1000 } })).s === 200);
+  // clear
+  const cl = await api(AD, '/v1/admin/sends/clear', { body: { uid: 'sam' } }); ok('admin: clearing an account drops what is waiting', cl.s === 200 && cl.j.cleared >= 1 && (await api(AD, '/v1/admin/sends/sam')).j.pending === 0 && !(await FILES.head('relay/sam/send-sendlim0002')), cl);
+  ok('admin: clear needs an account', (await api(AD, '/v1/admin/sends/clear', { body: {} })).s === 400);
+  { const pg = await (await mf.dispatchFetch('http://x/app')).text(); /* the phone page picks sends up and keeps them on the phone */
+    ok('phone page: picks up sends, stores them on the phone, shows the badge, deletes only its own copy', ['/v1/hub/sends?device=', "'/v1/hub/send-done'", "indexedDB.open('compass-phone'", 'On this phone', 'Downloaded on this phone', 'Delete from this phone', "case 'send-ready'"].every(x => pg.includes(x)));
+    const blk = pg.slice(pg.indexOf('bh-sendphone): songs the computer sent'), pg.indexOf('CD Player: a jewel case'));
+    ok('phone page: the Send to phone words never say sync or cloud, and nothing is uploaded', blk.length > 1000 && !/\bsync/i.test(blk.replace(/Playback sync/g, '')) && !/cloud/i.test(blk) && !/\/v1\/cloud\/(file|put)|method: 'PUT'/.test(blk)); }
+  await db.prepare('DELETE FROM send_daily WHERE uid = ?').bind('sam').run(); await send('sendusr0001', SP, 'abc'); ok('send: the person can clear their own waiting songs', (await api(S, '/v1/hub/send-clear', { body: {} })).j.cleared === 1);
+}
 await mf.dispose();
 console.log(fails ? `${fails} FAILED` : 'all hub tests passed'); process.exit(fails ? 1 : 0);

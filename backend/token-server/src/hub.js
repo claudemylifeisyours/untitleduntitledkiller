@@ -13,15 +13,22 @@
 //   PUT  /v1/cloud/file/relay~<key> (or /v1/hub/relay/<key>)  the desktop sends a computer-only file for your phone: kept 24 h,
 //        never counted against cloud storage (R2 relay/<uid>/<key>)
 //   POST /v1/hub/relay-link {key}               a signed play/download link for a relayed file, or 404
+// Send to phone (bh-sendphone): the desktop app puts a song on the account's phone as a plain download. Same R2 relay area, but kept 7 days,
+// deleted when the phone confirms, 2 GB a day per account, and never counted against cloud storage. Nothing is synced.
+//   POST /v1/hub/send-begin {id, to, size, meta}      say what is coming (title, artist, album, from, file, project, dur, type)
+//   PUT  /v1/cloud/file/send~<id> | sendc~<id>        the song | its cover (the desktop bridge only reaches /v1/cloud/file/)
+//   GET  /v1/hub/sends?device=                        what is waiting for this device, with signed links
+//   POST /v1/hub/send-done {id}                       the phone has it: delete it from the server
+//   POST /v1/hub/send-clear                           drop everything waiting for this account
 import { hit, slowDown, clientIp, readObj } from './limits.js';
 
 export const RELAY_TTL = 864e5, RELAY_MAX = 95 * 1024 * 1024, MAX_DEVICES = 12, ONLINE_MS = 45e3, CMD_TTL = 60e3;
 const ID = /^[A-Za-z0-9_-]{8,64}$/, TID = /^[A-Za-z0-9:_.-]{1,120}$/;
 export const KINDS = ['desktop', 'phone', 'web'];
-export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'file-req', 'file-ready', 'cloud-on'];
+export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'file-req', 'file-ready', 'cloud-on', 'send-ready'];
 const PLAY_CMDS = new Set(['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer']);
 /* bh-connect3: with Playback sync off a device is out of the hub, except these (songs only on your computer, and the cloud setting) */
-export const ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on']);
+export const ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on', 'send-ready']);
 export const OSES = ['windows', 'mac', 'linux', 'chromeos', 'ios', 'android'];
 const REPEAT = ['off', 'all', 'one'];
 /* the Compass Music Player app and a browser on the same computer: same public address (only a salted hash is kept) and same OS */
@@ -56,6 +63,7 @@ export function cleanArgs(cmd, a) {
     case 'repeat': return REPEAT.includes(a.mode) ? { mode: a.mode } : null;
     case 'daw-open': return tid(a.trackId) ? { trackId: a.trackId } : null;
     case 'file-req': return tid(a.key) ? { key: a.key } : null;
+    case 'send-ready': return /^[A-Za-z0-9_-]{8,64}$/.test(String(a.id || '')) ? { id: a.id } : null; /* bh-sendphone: a song is waiting for you */
     case 'cloud-on': return {}; /* bh-cloudset: the web asks the computer to turn its cloud library on (the account setting is saved first) */
     case 'file-ready': return tid(a.key) ? { key: a.key, ok: a.ok === true, error: str(a.error, 200) } : null;
   }
@@ -100,6 +108,7 @@ export class Hub {
     if (!ALWAYS.has(cmd) && T.sync === false) return { error: [409, 'Playback sync is off on that device'] };
     if (PLAY_CMDS.has(cmd) && !T.canPlay) return { error: [400, "This device cannot play music"] };
     if ((cmd === 'daw-open' || cmd === 'file-req' || cmd === 'cloud-on') && T.kind !== 'desktop') return { error: [400, 'Only the desktop app can do that'] };
+    if (cmd === 'send-ready' && T.kind === 'desktop') return { error: [400, 'Songs are sent to a phone or browser'] };
     if (cmd === 'daw-open' && !T.canOpenDaw) return { error: [400, "This computer cannot open projects"] };
     if (!this.online(to)) return { error: [409, 'This device is offline'] };
     const now = this.io.now(); this.devices[from].seen = now;
@@ -168,15 +177,39 @@ export class DeviceHub {
 
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const relayKey = (uid, key) => `relay/${uid}/${key}`;
-export async function relayCleanup(env, now = Date.now()) { // hourly: relayed files go after 24 h
+/* Send to phone (bh-sendphone): R2 names send-<id> (song) and sendc-<id> (cover) under relay/<uid>/; D1 send_items says what is waiting */
+export const SEND_TTL = 7 * 864e5, SEND_DAY_MAX = 2 * 1024 ** 3, SEND_PENDING_MAX = 500, SEND_COVER_MAX = 3 * 1024 * 1024;
+const SID = /^[A-Za-z0-9_-]{8,64}$/, isSend = name => /^sendc?-/.test(name);
+const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+export async function relayCleanup(env, now = Date.now()) { // hourly: relayed files go after 24 h, songs sent to a phone after 7 days
   if (!env.FILES) return 0; let n = 0, cursor;
-  do { const l = await env.FILES.list({ prefix: 'relay/', cursor, limit: 500 }); for (const o of l.objects) if (now - +(o.uploaded || 0) > RELAY_TTL) { await env.FILES.delete(o.key); n++; } cursor = l.truncated ? l.cursor : null; } while (cursor);
+  do { const l = await env.FILES.list({ prefix: 'relay/', cursor, limit: 500 }); for (const o of l.objects) if (now - +(o.uploaded || 0) > (isSend(o.key.split('/').pop()) ? SEND_TTL : RELAY_TTL)) { await env.FILES.delete(o.key); n++; } cursor = l.truncated ? l.cursor : null; } while (cursor);
+  if (env.DB) { await env.DB.prepare('DELETE FROM send_items WHERE created < ?').bind(now - SEND_TTL).run().catch(() => 0); await env.DB.prepare('DELETE FROM send_daily WHERE day < ?').bind(dayKey(now - 30 * 864e5)).run().catch(() => 0); }
   return n;
+}
+export async function clearSends(env, uid) { // every song waiting for this account goes; returns how many
+  const rows = (await env.DB.prepare('SELECT id FROM send_items WHERE uid = ?').bind(uid).all()).results || [];
+  for (const r of rows) await env.FILES.delete([relayKey(uid, 'send-' + r.id), relayKey(uid, 'sendc-' + r.id)]).catch(() => 0);
+  await env.DB.prepare('DELETE FROM send_items WHERE uid = ?').bind(uid).run(); return rows.length;
+}
+const sendMeta = o => { o = o && typeof o === 'object' ? o : {};
+  return { title: str(o.title, 200), artist: str(o.artist, 200), album: str(o.album, 200), from: str(o.from, 60), file: str(o.file, 120), project: str(o.project, 120), dur: num(o.dur, 0, 86400) ?? 0, type: /^audio\/[a-z0-9.+-]{1,40}$/i.test(o.type || '') ? o.type : '' }; };
+/* admin: what is waiting and the last 7 days for one account, or the accounts with songs waiting */
+export async function sendAdminRoute(env, p, m, body, { json, fail }) {
+  if (!p.startsWith('/v1/admin/sends')) return null; if (!env.DB) return fail(503, 'No database');
+  if (p === '/v1/admin/sends/clear' && m === 'POST') { const uid = String(body.uid || ''); if (!uid || uid.length > 128) return fail(400, 'Which account?'); if (!env.FILES) return fail(503, 'No storage'); return json({ ok: true, cleared: await clearSends(env, uid) }); }
+  if (p === '/v1/admin/sends' && m === 'GET') { const rows = (await env.DB.prepare('SELECT uid, COUNT(*) n, SUM(size + cover) bytes FROM send_items GROUP BY uid ORDER BY bytes DESC LIMIT 50').all()).results || []; return json({ accounts: rows.map(r => ({ uid: r.uid, pending: r.n, bytes: r.bytes || 0 })) }); }
+  const am = p.match(/^\/v1\/admin\/sends\/([^/]+)$/); if (am && m === 'GET') { const uid = decodeURIComponent(am[1]);
+    const cur = await env.DB.prepare('SELECT COUNT(*) n, COALESCE(SUM(size + cover), 0) bytes, MIN(created) oldest FROM send_items WHERE uid = ? AND ready = 1').bind(uid).first();
+    const since = dayKey(Date.now() - 6 * 864e5), days = (await env.DB.prepare('SELECT day, bytes, files, done FROM send_daily WHERE uid = ? AND day >= ? ORDER BY day').bind(uid, since).all()).results || [];
+    return json({ pending: cur.n, bytes: cur.bytes, oldest: cur.oldest || null, days, week: { bytes: days.reduce((a, d) => a + d.bytes, 0), files: days.reduce((a, d) => a + d.files, 0), done: days.reduce((a, d) => a + d.done, 0) }, dayMax: SEND_DAY_MAX }); }
+  return fail(404, 'Not found');
 }
 
 export async function hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }) {
   const relayPut = p.match(/^\/v1\/cloud\/file\/relay~([^/]+)$/) || p.match(/^\/v1\/hub\/relay\/([^/]+)$/);
-  if (!p.startsWith('/v1/hub') && !relayPut) return null;
+  const sendPut = p.match(/^\/v1\/cloud\/file\/(send|sendc)~([^/]+)$/);
+  if (!p.startsWith('/v1/hub') && !relayPut && !sendPut) return null;
   const url = new URL(req.url), q = k => url.searchParams.get(k);
   let uid = null;
   if (p === '/v1/hub/ws' && q('t')) { const tk = await env.DB.prepare('DELETE FROM ws_tickets WHERE ticket = ? AND expires > ? RETURNING uid, chat_id, device').bind(String(q('t')).slice(0, 100), Date.now()).first();
@@ -188,7 +221,7 @@ export async function hubRoute(req, env, p, m, { firebaseUser, json, fail, strea
   const devOk = d => typeof d === 'string' && ID.test(d);
 
   if (relayPut) { if (m !== 'PUT') return fail(405, 'Use PUT');
-    const key = decodeURIComponent(relayPut[1]); if (!TID.test(key)) return fail(400, 'Invalid file name'); if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
+    const key = decodeURIComponent(relayPut[1]); if (!TID.test(key) || isSend(key)) return fail(400, 'Invalid file name'); if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
     if (await hit(env, uid + ':relay', 120, 3600e3)) return slowDown(json);
     const len = +(req.headers.get('content-length') || 0); if (len > RELAY_MAX) return fail(413, 'This file is too large to send from your computer');
     const buf = await req.arrayBuffer(); if (buf.byteLength > RELAY_MAX) return fail(413, 'This file is too large to send from your computer'); if (!buf.byteLength) return fail(400, 'Empty file');
@@ -197,6 +230,36 @@ export async function hubRoute(req, env, p, m, { firebaseUser, json, fail, strea
   if (p === '/v1/hub/relay-link' && m === 'POST') { const b = await readObj(req), key = String(b.key || ''); if (!TID.test(key)) return fail(400, 'Invalid file name');
     const h = env.FILES && await env.FILES.head(relayKey(uid, key)); if (!h || Date.now() - +h.uploaded > RELAY_TTL) return fail(404, 'This file has not been sent');
     return json({ url: await streamLink(env, '~' + uid, key, uid), size: h.size, type: h.httpMetadata && h.httpMetadata.contentType || '' }); }
+
+  /* ---- Send to phone (bh-sendphone) ---- */
+  const dayFull = () => json({ error: 'You have sent 2 GB to your phone today. More can be sent tomorrow.', code: 'daily' }, 429);
+  const usedToday = async () => ((await env.DB.prepare('SELECT bytes FROM send_daily WHERE uid = ? AND day = ?').bind(uid, dayKey()).first()) || { bytes: 0 }).bytes;
+  if (p === '/v1/hub/send-begin' && m === 'POST') { const b = await readObj(req), id = String(b.id || ''), to = String(b.to || ''), size = +b.size || 0; if (!SID.test(id)) return fail(400, 'Invalid file name'); if (to && !devOk(to)) return fail(400, 'Bad device');
+    if (!env.FILES) return fail(503, 'Sending to your phone is not enabled'); if (await hit(env, uid + ':sendput', 600, 3600e3)) return slowDown(json);
+    if (size > RELAY_MAX) return fail(413, 'This song is too large to send to your phone'); if (await usedToday() + size > SEND_DAY_MAX) return dayFull();
+    const c = await env.DB.prepare('SELECT COUNT(*) n FROM send_items WHERE uid = ? AND id != ?').bind(uid, id).first(); if (c.n >= SEND_PENDING_MAX) return json({ error: 'Your phone has ' + SEND_PENDING_MAX + ' songs waiting. Open Compass Music Player on your phone to download them.', code: 'pending' }, 429);
+    await env.DB.prepare('INSERT OR REPLACE INTO send_items (uid, id, size, cover, to_dev, meta, created, ready) VALUES (?, ?, 0, 0, ?, ?, ?, 0)').bind(uid, id, to, JSON.stringify(sendMeta(b.meta)), Date.now()).run();
+    return json({ ok: true, id }); }
+  if (sendPut) { if (m !== 'PUT') return fail(405, 'Use PUT'); const cover = sendPut[1] === 'sendc', id = decodeURIComponent(sendPut[2]); if (!SID.test(id)) return fail(400, 'Invalid file name'); if (!env.FILES) return fail(503, 'Sending to your phone is not enabled');
+    const row = await env.DB.prepare('SELECT id FROM send_items WHERE uid = ? AND id = ?').bind(uid, id).first(); if (!row) return fail(404, 'Say what you are sending first');
+    const max = cover ? SEND_COVER_MAX : RELAY_MAX, big = () => fail(413, 'This song is too large to send to your phone'), len = +(req.headers.get('content-length') || 0); if (len > max) return big();
+    const used = await usedToday(); if (used + len > SEND_DAY_MAX) return dayFull();
+    const buf = await req.arrayBuffer(); if (buf.byteLength > max) return big(); if (!buf.byteLength) return fail(400, 'Empty file'); if (used + buf.byteLength > SEND_DAY_MAX) return dayFull();
+    const type = String(req.headers.get('content-type') || ''), okType = new RegExp('^' + (cover ? 'image' : 'audio') + '/[a-z0-9.+-]{1,40}$', 'i').test(type);
+    await env.FILES.put(relayKey(uid, (cover ? 'sendc-' : 'send-') + id), buf, { httpMetadata: { contentType: okType ? type : 'application/octet-stream' } });
+    await env.DB.prepare('INSERT INTO send_daily (uid, day, bytes, files, done) VALUES (?, ?, ?, ?, 0) ON CONFLICT(uid, day) DO UPDATE SET bytes = bytes + excluded.bytes, files = files + excluded.files').bind(uid, dayKey(), buf.byteLength, cover ? 0 : 1).run();
+    await env.DB.prepare(cover ? 'UPDATE send_items SET cover = ? WHERE uid = ? AND id = ?' : 'UPDATE send_items SET size = ?, ready = 1 WHERE uid = ? AND id = ?').bind(buf.byteLength, uid, id).run();
+    return json({ ok: true, id, size: buf.byteLength, expires: Date.now() + SEND_TTL }); }
+  if (p === '/v1/hub/sends' && m === 'GET') { const dev = q('device') || ''; if (!devOk(dev)) return fail(400, 'Bad device');
+    const rows = (await env.DB.prepare("SELECT id, size, cover, meta, created FROM send_items WHERE uid = ? AND ready = 1 AND created > ? AND (to_dev = '' OR to_dev = ?) ORDER BY created LIMIT 100").bind(uid, Date.now() - SEND_TTL, dev).all()).results || [], out = [];
+    for (const r of rows) { let meta = {}; try { meta = JSON.parse(r.meta); } catch (e) { }
+      out.push({ id: r.id, size: r.size, ...meta, sent: r.created, expires: r.created + SEND_TTL, url: await streamLink(env, '~' + uid, 'send-' + r.id, uid), coverUrl: r.cover ? await streamLink(env, '~' + uid, 'sendc-' + r.id, uid) : '' }); }
+    return json({ sends: out }); }
+  if (p === '/v1/hub/send-done' && m === 'POST') { const b = await readObj(req), id = String(b.id || ''); if (!SID.test(id)) return fail(400, 'Invalid file name');
+    const del = await env.DB.prepare('DELETE FROM send_items WHERE uid = ? AND id = ? RETURNING id').bind(uid, id).first(); if (env.FILES) await env.FILES.delete([relayKey(uid, 'send-' + id), relayKey(uid, 'sendc-' + id)]);
+    if (del) await env.DB.prepare('UPDATE send_daily SET done = done + 1 WHERE uid = ? AND day = ?').bind(uid, dayKey()).run().catch(() => 0);
+    return json({ ok: true, deleted: !!del }); }
+  if (p === '/v1/hub/send-clear' && m === 'POST') return json({ ok: true, cleared: env.FILES ? await clearSends(env, uid) : 0 });
 
   if (p === '/v1/hub/ws-ticket' && m === 'POST') { const b = await readObj(req), d = String(b.device || ''); if (!devOk(d)) return fail(400, 'Bad device');
     if (await hit(env, uid + ':hubws', 60, 60e3)) return slowDown(json);

@@ -26,7 +26,7 @@ import { artistsRoute, artistNames } from './artists.js';
 import { msgRoute, ChatRoom, msgCleanup } from './messages.js';
 import { hit, clientIp, slowDown, parseRange, readObj } from './limits.js';
 import { mpuCleanup } from './cloud.js';
-import { hubRoute, DeviceHub, relayCleanup } from './hub.js'; // Compass Connect: your devices play and control each other (bh-connect)
+import { hubRoute, DeviceHub, relayCleanup, sendAdminRoute } from './hub.js'; // Compass Connect: your devices play and control each other (bh-connect)
 import { downloadPage, downloadInfo } from './download.js'; // the download site at /download (and /)
 import { callRoute, CallBox } from './calls.js'; // voice and video calls with screen sharing: WebRTC peer to peer, encrypted signaling (bh-calls)
 import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and /s/:id (public)
@@ -223,6 +223,7 @@ async function route(req, env, ctx) {
   if (p.startsWith('/v1/admin/')) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
+    { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)
     if (p === '/v1/admin/release' && m === 'POST') {
       const id = String(body.id || '').trim(); if (!/^[a-z0-9-]{3,64}$/.test(id) || !body.title || !body.artist) return fail(400, 'Need id (a-z, 0-9, -), title and artist');
       const now = Date.now(); // files and cover are managed by the upload routes; saving details never drops them

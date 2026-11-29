@@ -276,6 +276,7 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
       ${sec('ac-albums', 'Albums', '<div id="a-toks"></div><div class="inline mt"><select id="a-rel" aria-label="Album to give"></select><button class="sm" id="a-give">Give album</button></div><div class="msg" id="a-tmsg"></div>', { flat: true, open: true })}
       ${sec('ac-plan', 'Cloud plan', '<div class="row3"><label>Plan<select id="a-plan"><option value="trial">Free trial (5 GB, 1 week, starts over)</option><option value="supporter">Supporter (500 GB, always)</option><option value="custom">Custom</option></select></label><label class="side">Storage (GB)<input id="a-gb" type="number" min="1" step="1"></label><label class="side">Ends (empty = never)<input id="a-until" type="date"></label></div>'
         + '<label class="mt">Note<input id="a-note" placeholder="early supporter"></label><div class="inline mt"><button class="primary sm" id="a-plan-save">Save plan</button><span class="faint small" id="a-plan-now"></span></div><div class="msg" id="a-pmsg"></div>', { flat: true })}
+      ${sec('ac-sends', 'Send to phone', '<p class="hint" style="margin-top:0">Songs this person sent from the app to their phone, waiting to be downloaded. They are kept 7 days, then deleted. Nothing here counts against cloud storage.</p><div id="a-sends" class="faint small">Looking…</div><div class="inline mt"><button class="sm" id="a-sends-clear">Clear pending sends</button><span class="msg" id="a-sends-msg" role="status"></span></div>')}
       ${sec('ac-name', 'Username', '<div class="inline"><input id="a-name" placeholder="new username" autocomplete="off" aria-label="New username"><button class="sm" id="a-rename">Change username</button></div><div class="msg" id="a-nmsg"></div>', { flat: true })}</section></section>
 <!-- ======== Profiles ======== -->
 <section class="page" data-page="profiles" hidden>${head('Profiles', 'Compass profiles: verify people and artists (a green badge in the apps) and change usernames. Founders have a red badge.')}
@@ -743,9 +744,18 @@ async function findAcct(q) {
     document.querySelectorAll('#a-toks [data-tok]').forEach(b => b.onclick = async () => { const t = A.tokens.find(x => x.id === b.dataset.tok); if (!confirm('Take ' + t.title + ' #' + t.no + ' back from this account? It loses the verified badge.')) return; try { await api('/v1/admin/revoke', { method: 'POST', body: JSON.stringify({ token: t.id }) }); msg('#a-tmsg', t.title + ' taken back', true); findAcct(uid); } catch (e) { msg('#a-tmsg', e.message); } });
     const mine = new Set(A.tokens.map(t => t.release)); $('#a-rel').innerHTML = rels.filter(r => !mine.has(r.id)).map(r => '<option value="' + r.id + '">' + esc(r.title) + ' · ' + esc(r.artist) + (r.size ? ' (' + Math.max(0, r.size - r.minted) + ' left)' : '') + '</option>').join('') || '<option value="">They have every release</option>';
     const C = A.cloud; $('#a-plan-now').textContent = C ? (C.plan === 'trial' ? 'Free trial' : C.plan[0].toUpperCase() + C.plan.slice(1)) + ' · ' + gb(C.bytes) + ' of ' + gb(C.limit) + ' used · ' + (C.until ? (C.until > Date.now() ? 'ends ' : 'ended ') + day(C.until) : 'never ends') + (C.note ? ' · ' + C.note : '') : 'Cloud library not in use.';
-    $('#a-plan').value = !C || C.plan === 'trial' ? 'trial' : C.plan === 'supporter' ? 'supporter' : 'custom'; planForm(C); $('#a-note').value = C ? C.note : ''; accSums();
+    $('#a-plan').value = !C || C.plan === 'trial' ? 'trial' : C.plan === 'supporter' ? 'supporter' : 'custom'; planForm(C); $('#a-note').value = C ? C.note : ''; accSums(); sendsLoad(uid);
   } catch (e) { $('#a-view').hidden = true; acct = null; msg('#amsg', e.message); }
 }
+/* Send to phone (bh-sendphone): what is waiting for this account and its last 7 days */
+async function sendsLoad(uid) { const box = $('#a-sends'); box.textContent = 'Looking…'; msg('#a-sends-msg', '');
+  try { const j = await api('/v1/admin/sends/' + encodeURIComponent(uid)); if (!acct || acct.uid !== uid) return;
+    box.innerHTML = '<div><b>' + j.pending + '</b> waiting · <b>' + gb(j.bytes) + '</b> on the way' + (j.oldest ? ' · oldest ' + day(j.oldest) : '') + '</div><div class="mt">Last 7 days: <b>' + j.week.files + '</b> sent (' + gb(j.week.bytes) + '), <b>' + j.week.done + '</b> downloaded. Daily limit ' + gb(j.dayMax) + '.</div>'
+      + (j.days.length ? '<div class="mt">' + j.days.map(d => esc(d.day) + ': ' + d.files + ' sent, ' + d.done + ' downloaded, ' + gb(d.bytes)).join('<br>') + '</div>' : '');
+    $('#a-sends-clear').disabled = !j.pending; sum('ac-sends', j.pending + ' waiting · ' + gb(j.bytes)); }
+  catch (e) { box.textContent = e.message; } }
+$('#a-sends-clear').onclick = async () => { if (!acct || !confirm('Clear everything waiting to be downloaded for this account? Their phone will not get these songs.')) return;
+  try { const r = await api('/v1/admin/sends/clear', { method: 'POST', body: JSON.stringify({ uid: acct.uid }) }); msg('#a-sends-msg', 'Cleared ' + r.cleared + ' song' + (r.cleared === 1 ? '' : 's'), true); sendsLoad(acct.uid); } catch (e) { msg('#a-sends-msg', e.message); } };
 function planForm(C) { const k = $('#a-plan').value; $('#a-gb').disabled = $('#a-until').disabled = k !== 'custom';
   $('#a-gb').value = k === 'supporter' ? 500 : k === 'trial' ? 5 : C && C.plan !== 'trial' ? Math.round(C.limit / 1024 ** 3) : 50;
   $('#a-until').value = k === 'custom' && C && C.until && C.plan !== 'trial' ? new Date(C.until).toISOString().slice(0, 10) : ''; }
