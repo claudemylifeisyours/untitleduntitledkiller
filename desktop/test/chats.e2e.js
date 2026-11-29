@@ -174,16 +174,19 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   await A.w.evaluate(() => act('msg-tg-fwdset', { dataset: {} }));
 
   /* ---------- 7. folders, pinned and archived chats ---------- */
-  ok('folders: All, Personal, Groups, Channels, Unread', await A.w.evaluate(() => ['All', 'Personal', 'Groups', 'Channels', 'Unread'].every(l => [...document.querySelectorAll('#soc-ml .sm-folds button')].some(b => b.textContent.startsWith(l)))));
+  const pickFold = async k => { await A.w.click('#soc-ml [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx')); await A.w.click(`#ctx [data-act="msg-tg-folder"][data-k="${k}"]`); }; /* owner: the folders are one sorting key with a menu */
+  await A.w.click('#soc-ml [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx'));
+  ok('folders: one sorting key; its menu has All, Personal, Groups, Channels, Unread and New folder', await A.w.evaluate(() => ['All', 'Personal', 'Groups', 'Channels', 'Unread'].every(l => [...document.querySelectorAll('#ctx [data-act="msg-tg-folder"]')].some(b => b.textContent.startsWith(l))) && !!document.querySelector('#ctx [data-act="msg-tg-newfolder"]') && document.querySelectorAll('#soc-ml .sm-folds [data-act="msg-tg-folder"]').length === 0));
+  await A.w.keyboard.press('Escape');
   await A.w.click('#soc-ml [data-act="msg-tg-saved"]'); await until(A, () => msgM().chats.some(c => c.kind === 'self'));
   await A.w.click('#soc-mtext'); await A.w.keyboard.type(secret('Alice notes: master by Friday')); await A.w.keyboard.press('Enter'); await sleep(800);
-  await A.w.click('#soc-ml [data-act="msg-tg-newfolder"]'); await until(A, () => !!document.querySelector('#tg-fname'));
+  await A.w.click('#soc-ml [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx')); await A.w.click('#ctx [data-act="msg-tg-newfolder"]'); await until(A, () => !!document.querySelector('#tg-fname'));
   await A.w.fill('#tg-fname', secret('Studio crew')); const dmA = await A.w.evaluate(() => msgM().chats.find(c => c.kind === 'dm').id); await A.w.check(`#modal [data-fchat="${dmA}"]`);
   await shot(A, 'folder-window', false); await A.w.click('#modal [data-act="msg-tg-foldsave"]');
-  ok('folders: a custom folder shows only its chats', await until(A, () => { const on = document.querySelector('#soc-ml .sm-folds button.on'); return on && /Studio crew/.test(on.textContent) && document.querySelectorAll('#soc-ml .sm-row').length === 1; }));
+  ok('folders: a custom folder shows only its chats', await until(A, () => { const on = document.querySelector('#soc-ml .sm-fsort'); return on && /Studio crew/.test(on.textContent) && document.querySelectorAll('#soc-ml .sm-row').length === 1; }));
   ok('folders: saved encrypted on the server (no folder name, no chat ids)', await (async () => { await sleep(800); const r = await db.prepare("SELECT blob FROM msg_prefs WHERE uid = 'ua'").first(); return r && r.blob.length > 40 && !r.blob.includes('Studio') && !Buffer.from(r.blob, 'base64').toString('latin1').includes('Studio'); })());
-  await A.w.click('#soc-ml .sm-folds button[data-k="personal"]'); ok('folders: Personal has the DM and Saved Messages', await until(A, () => document.querySelectorAll('#soc-ml .sm-row').length === 2));
-  await A.w.click('#soc-ml .sm-folds button[data-k="all"]');
+  await pickFold('personal'); ok('folders: Personal has the DM and Saved Messages', await until(A, () => document.querySelectorAll('#soc-ml .sm-row').length === 2));
+  await pickFold('all');
   await A.w.click(`#soc-ml .sm-row[data-k="${dmA}"]`, { button: 'right' }); await A.w.click('#ctx .ctx-i[data-act="msg-tg-cpin"]');
   ok('chat list: pin a chat to the top', await until(A, id => document.querySelector('#soc-ml .sm-row').dataset.k === id && !!document.querySelector(`#soc-ml .sm-row[data-k="${id}"] .sm-pinned`), dmA));
   const selfA = await A.w.evaluate(() => msgM().chats.find(c => c.kind === 'self').id);
@@ -192,7 +195,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   await A.w.click('#soc-ml [data-act="msg-tg-archbox"]'); ok('chat list: Archived chats lists it', await until(A, id => !!document.querySelector(`#soc-ml .sm-row[data-k="${id}"]`), selfA));
   await shot(A, 'archived-chats');
   await A.w.click('#soc-ml [data-act="msg-tg-unarch"]'); await A.w.evaluate(id => tgPrefs(id, { archived: false }), selfA);
-  await A.w.click('#soc-ml .sm-folds button[data-k="all"]'); await shot(A, 'folders-pinned');
+  await pickFold('all'); await shot(A, 'folders-pinned');
 
   }
   if (want('group')) {
