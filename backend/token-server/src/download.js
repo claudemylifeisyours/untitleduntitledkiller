@@ -29,11 +29,11 @@ footer { margin-top: 48px; color: var(--ink2); font-size: 15px; display: flex; f
 @media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
 </style></head><body><div class="wrap">
 <header><img src="${ICON_URL}" alt="" width="44" height="44"><b>Compass Music Player</b></header>
-<h1>Your music, on CD and vinyl.</h1>
-<p class="lead">Play your library, open your albums as 3D CDs and vinyl, design them in the Creator, and get new music from the Music Store. Free for Windows and Mac.</p>
+<h1>Make it. Keep it. Release it.</h1>
+<p class="lead">Every song, version and project file in one place. Design real CDs and vinyl in the Creator, take your music to your phone, and put your albums on the Music Store. Free for Windows and Mac.</p>
 <div class="main" id="main">
   <a class="btn primary" id="dl" href="/download/windows">${ICON.win} Download for Windows${win ? ' · ' + win : ''}</a>
-  <span class="note" id="dlnote">${win}</span>
+  <span class="note" id="dlnote"></span>
 </div>
 <div class="cards">
   <section class="card" data-os="win"><h2>${ICON.win} Windows</h2><p>Windows 10 and 11, 64-bit. ${win}</p><a class="btn" href="/download/windows">Download${win ? ' ' + win : ''}</a></section>
@@ -56,7 +56,7 @@ footer { margin-top: 48px; color: var(--ink2); font-size: 15px; display: flex; f
   var ua = navigator.userAgent || '', phone = /iPhone|iPad|iPod|Android|Mobile/i.test(ua), mac = !phone && (/Macintosh|Mac OS X/i.test(ua) || /Mac/i.test(navigator.platform || '')), dl = document.getElementById('dl'), note = document.getElementById('dlnote'), pick = 'win';
   function done(arm) { pick = mac ? (arm === false ? 'mac-intel' : 'mac-arm') : 'win';
     var card = document.querySelector('.card[data-os="' + pick + '"]'); if (card) card.classList.add('on');
-    if (mac) { dl.href = '/download/' + pick; dl.innerHTML = ${JSON.stringify(ICON.mac)} + (pick === 'mac-arm' ? ' Download for Mac (Apple silicon)' : ' Download for Mac (Intel)') + (${JSON.stringify(mac)} ? ' · ' + ${JSON.stringify(mac)} : ''); note.textContent = ${JSON.stringify(mac)}; document.getElementById('macopen').open = true; } }
+    if (mac) { dl.href = '/download/' + pick; dl.innerHTML = ${JSON.stringify(ICON.mac)} + (pick === 'mac-arm' ? ' Download for Mac (Apple silicon)' : ' Download for Mac (Intel)') + (${JSON.stringify(mac)} ? ' · ' + ${JSON.stringify(mac)} : ''); note.textContent = ''; document.getElementById('macopen').open = true; } }
   if (phone) { dl.href = '/app'; dl.textContent = 'Open Compass Music Player on your phone'; note.textContent = 'The desktop app is for Windows and Mac: open this page on your computer to download it.'; return; }
   if (!mac) return done();
   try { if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) return navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (h) { done(h.architecture !== 'x86'); }, function () { done(); }); } catch (e) { }
