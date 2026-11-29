@@ -12,6 +12,17 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.122 · 2026-11-29
+
+- Export from anywhere: every one of your songs has Export (MP3, WAV or the original file) and Export settings… in its ⋯ and right-click menus, in All songs, projects, drawers, the CD Player and the viewer. Pick the format, MP3 quality and file name once in Export settings or Settings › Exported files.
+- Exported songs carry their cover art and info: title, artist, album and the project cover are built into every MP3, WAV and FLAC you export, so they show up with their artwork in Finder, players and messages. On by default; switch it off in Settings › Exported files.
+- Ctrl+Z brings songs and projects back right after you delete them, as the delete box says.
+- Interface size Large is 110% everywhere (the button, the slider and the app now agree).
+- A single picture in a post shows whole, capped in height, instead of a giant crop.
+- The 3D CD runs lighter: less work every frame.
+- Colors that follow your theme now do so everywhere (focus rings, highlights, the source tag).
+- Updates now come from Compass Music Player's own server, so they keep working whatever happens elsewhere. Install this version once from the download page; after that it updates itself.
+
 ## 2.0.121 · 2026-11-28
 
 - New style: Aero. Frutiger Aero in dark navy, white and baby blue: a sky with bubbles and a white swoosh behind everything, glossy glass panels, glossy pill buttons and a round baby-blue glass play key. Light mode is a bright day sky. Pick it in Settings › Style; your phone and the web get it too.

@@ -51,22 +51,18 @@ jobs:
           const sha256 = require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");
           fs.writeFileSync("../installer/latest.json", JSON.stringify({ version: v, installerVersion: v, live: (L => (L.installerShell = L.shell, L.shellSrc = L.shell, L))(require("./make-live")()), file: "Compass-Setup.exe", size, sha256, notes: top ? top.items.join(" ") : "", date: new Date().toISOString().slice(0, 10), changelog: changelog.slice(0, 20) }, null, 2) + "\n");
           ' "$VERSION"
-      - name: Publish to Cloudflare R2 (no binaries in git — this is what got the old account suspended)
+      - name: Collect the installer (no secrets, no binaries in git)
         working-directory: desktop
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          node r2-publish.js \
-            "dl/Compass-Setup.exe=dist/Compass-Setup-$VERSION.exe" \
-            dl/latest.json=../installer/latest.json \
-            dl/icon.png=app/icon.png \
-            dir:dl/app=app
-      - name: Record the version in git (text only, no binaries)
-        run: |
-          git config user.name "Compass build"
-          git config user.email "actions@users.noreply.github.com"
-          git add desktop/package.json CHANGELOG.md || true
-          git commit -m "Windows installer $VERSION (built on GitHub Actions; installer uploaded to Cloudflare R2)" || exit 0
-          git pull --rebase --autostash -X theirs origin "${GITHUB_REF_NAME}" || true
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          mkdir -p ../out
+          cp "dist/Compass-Setup-$VERSION.exe" ../out/Compass-Setup.exe
+          cp ../installer/latest.json ../out/latest.json
+          cp app/icon.png ../out/icon.png
+          mkdir -p ../out/app && cp -r app/* ../out/app/
+      - name: Upload as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compass-installer
+          path: out
+          retention-days: 7
+          if-no-files-found: error
