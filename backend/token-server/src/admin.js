@@ -21,7 +21,7 @@ const P = { // 24 x 24 line icons, the same set the desktop app draws
 const I = (n, sz = 20) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
 const logo = (sz, cls = '') => '<svg class="logo ' + cls + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" aria-hidden="true">' + LOGO + '</svg>';
 // the sidebar: [route, label, icon] in groups; a page is anything opened from here, and has no back button
-const NAV = [[null, [['overview', 'Overview', 'home']]], ['Catalog', [['releases', 'Releases', 'disc'], ['artists', 'Artists', 'mic'], ['store', 'Store front', 'music'], ['codes', 'Codes', 'qr']]],
+const NAV = [[null, [['overview', 'Overview', 'home']]], ['Catalog', [['releases', 'Releases', 'disc'], ['artists', 'Artists', 'mic'], ['partners', 'Partners', 'users'], ['store', 'Store front', 'music'], ['codes', 'Codes', 'qr']]],
   ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
 const nav = () => NAV.map(([h, items]) => (h ? '<div class="shead">' + h + '</div>' : '') + items.map(([r, t, ic]) => '<a class="navbtn" href="#/' + r + '" data-r="' + r + '">' + I(ic) + '<span>' + t + '</span><em id="nb-' + r + '"></em></a>').join('')).join('');
 const head = (title, tipText, right = '') => '<header class="ph"><h1>' + title + (tipText ? ' ' + tip(tipText) : '') + '</h1>' + (right ? '<div class="ph-r">' + right + '</div>' : '') + '</header>';
@@ -252,6 +252,12 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
       + '<div class="sub"><h3>Link more releases</h3><input type="search" id="ae-lq" placeholder="Search releases" aria-label="Search releases to link" autocomplete="off" style="margin-bottom:6px"><div class="picklist" id="ae-others"></div><div class="inline mt"><button class="primary sm" id="ae-link">Link selected</button></div></div><div class="msg" id="ae-rmsg"></div>')}
     <div class="savebar"><button class="primary" id="ae-save">Save artist page</button><span class="faint small">Saves Page, Hero focus, Top songs and CD Player background.</span><div class="msg" id="ae-msg"></div></div>
   </div></section>
+<!-- ======== Partners ======== -->
+<section class="page" data-page="partners" hidden>${head('Partners', 'A Partner can put music in the Music Store without artist verification. Each publish needs their recent sign-in and PIN. Taking a release down hides it from the Store; the creator cannot put it back.', '<button class="sm" id="pt-refresh">' + I('refresh', 16) + ' Refresh</button>')}
+  <div class="note off" id="pt-na" hidden></div>
+  <section class="card"><div class="card-h"><h2>Make a partner</h2></div><div class="inline"><input id="pt-handle" placeholder="Username (without @)" autocomplete="off" aria-label="Username of the account"><input id="pt-note" placeholder="Note (optional)" maxlength="200" autocomplete="off" aria-label="Note"><button class="primary sm" id="pt-grant">Make partner</button></div><div class="msg" id="pt-gmsg"></div></section>
+  <section class="card"><div class="card-h"><h2>Partners</h2><span class="faint small" id="pt-count"></span></div><div id="pt-rows"><p class="faint">Loading…</p></div><div class="msg" id="pt-msg"></div></section>
+</section>
 <!-- ======== Store front ======== -->
 <section class="page" data-page="store" hidden>${head('Store front', 'The top of the Music Store in the app. The preview is drawn the way the app draws it. Leave a box empty to use the default.')}
   ${sec('sf-prev', 'Preview and banner', '<div class="sf-bar"><select id="sf-w" aria-label="Preview at"><option value="900">Small window (900 px)</option><option value="1300" selected>Typical window (1300 px)</option><option value="1650">Full HD (1650 px)</option></select><label class="check small"><input type="checkbox" id="sf-guides"> Safe area</label><span class="grow"></span><button class="sm" id="sf-pick">Choose banner image</button><button class="sm" id="sf-rm" hidden>Remove image</button><input type="file" id="sf-file" accept="image/jpeg,image/png,image/webp" hidden></div>'
@@ -358,7 +364,7 @@ $$('details.sec').forEach(d => { let v = null; try { v = localStorage.getItem('c
 const openSec = k => { const d = $('#sec-' + k); if (d && !d.open) d.open = true; return d; };
 
 /* ---------- pages: hash routes (#/releases/<id>), the sidebar never goes away ---------- */
-const TITLES = { overview: 'Overview', releases: 'Releases', artists: 'Artists', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
+const TITLES = { overview: 'Overview', releases: 'Releases', artists: 'Artists', partners: 'Partners', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
 const SHOW = {}; let page = '', lastHash = null;
 function go(h, replace) { if (location.hash !== h) history[replace ? 'replaceState' : 'pushState'](null, '', h); route(); } // pushState: no hashchange, so the page draws now
 function route() {
@@ -857,6 +863,25 @@ SHOW.sales = () => { if (!salesWeeks) loadSales(); };
 SHOW.accounts = () => {};
 
 /* ---------- Artists: profiles with artist pages, and release artist names linked to nobody (routes in src/artists.js) ---------- */
+
+/* Partners (src/partner.js): grant or revoke the flag, see what each partner published, take a release down or restore it */
+let PT = null;
+const ptWhen = t => t ? new Date(t).toISOString().slice(0, 10) : '';
+async function loadPartners() { try { PT = (await api('/v1/admin/partners')).partners; $('#pt-na').hidden = true; drawPartners(); } catch (e) { PT = null; $('#pt-na').hidden = false; $('#pt-na').innerHTML = '<b>Partners could not load.</b> ' + esc(e.message) + ' (apply migration 034 first if this is new)'; $('#pt-rows').innerHTML = ''; } }
+SHOW.partners = () => loadPartners(); $('#pt-refresh').onclick = () => loadPartners();
+function drawPartners() { $('#pt-count').textContent = PT.length + ' partner' + (PT.length === 1 ? '' : 's');
+  $('#pt-rows').innerHTML = PT.map(p => '<div class="sub" data-u="' + esc(p.uid) + '"><div class="inline"><b>' + esc(p.artist || p.name || p.handle || p.uid) + '</b> ' + (p.handle ? '<span class="faint small">@' + esc(p.handle) + '</span> ' : '') + '<code>' + esc(p.partner_id) + '</code> ' + (p.revoked_at ? '<span class="badge warn">Revoked</span>' : '<span class="badge ok">Partner</span>') + '<span class="grow"></span>'
+    + (p.revoked_at ? '<button class="sm" data-pt="grant">Make partner again</button>' : '<button class="sm danger" data-pt="revoke">Revoke</button>') + '</div><div class="faint small">Since ' + ptWhen(p.granted_at) + (p.granted_by ? ' by ' + esc(p.granted_by) : '') + (p.note ? ' · ' + esc(p.note) : '') + ' · account ' + esc(p.uid) + '</div>'
+    + (p.releases.length ? p.releases.map(r => '<div class="inline" style="margin-top:6px" data-r="' + esc(r.id) + '"><span><b>' + esc(r.title) + '</b> <span class="faint small">' + esc(r.artist) + (r.edition ? ' · ' + esc(r.edition) : '') + '</span></span> ' + (r.down ? '<span class="badge warn" title="' + esc(r.down.note || '') + '">Taken down</span>' : r.listed ? '<span class="badge ok">In the Store</span>' : '<span class="badge">Draft</span>') + '<span class="grow"></span>'
+      + (r.down ? '<button class="sm" data-pt="restore">Restore</button><button class="sm" data-pt="relist">Restore and list</button>' : '<button class="sm danger" data-pt="down">Take down</button>') + '</div>').join('') : '<div class="faint small" style="margin-top:6px">Nothing published yet.</div>') + '</div>').join('') || '<p class="faint">No partners yet.</p>'; }
+$('#pt-grant').onclick = async () => { const h = $('#pt-handle').value.trim(); if (!h) return msg('#pt-gmsg', 'Type the username');
+  try { const r = await api('/v1/admin/partners', { method: 'POST', body: JSON.stringify({ handle: h, note: $('#pt-note').value }) }); msg('#pt-gmsg', h + ' is a partner: ' + r.partner_id, true); $('#pt-handle').value = $('#pt-note').value = ''; loadPartners(); } catch (e) { msg('#pt-gmsg', e.message); } };
+$('#pt-rows').addEventListener('click', async e => { const b = e.target.closest('[data-pt]'); if (!b) return; const row = b.closest('[data-r]'), box = b.closest('[data-u]'), a = b.dataset.pt; b.disabled = true;
+  try { if (a === 'revoke') { if (!confirm('Take the partner flag away? Their releases stay in the Store; they cannot publish more.')) { b.disabled = false; return; } await api('/v1/admin/partners/' + encodeURIComponent(box.dataset.u) + '/revoke', { method: 'POST', body: '{}' }); }
+    else if (a === 'grant') { const p = PT.find(x => x.uid === box.dataset.u); await api('/v1/admin/partners', { method: 'POST', body: JSON.stringify({ uid: p.uid }) }); }
+    else if (a === 'down') { const note = prompt('Why is it being taken down? (optional, kept in the audit trail)'); if (note === null) { b.disabled = false; return; } await api('/v1/admin/partner-release/' + encodeURIComponent(row.dataset.r) + '/takedown', { method: 'POST', body: JSON.stringify({ note }) }); }
+    else await api('/v1/admin/partner-release/' + encodeURIComponent(row.dataset.r) + '/restore', { method: 'POST', body: JSON.stringify({ relist: a === 'relist' }) });
+    msg('#pt-msg', 'Done', true); await loadPartners(); } catch (er) { msg('#pt-msg', er.message); b.disabled = false; } });
 let AR = null, arCur = null, arTop = [], arSongs = [], arAcc = '', arBg = {};
 const initial = a => esc(String(a.artist || a.name || a.handle || '?').trim().charAt(0).toUpperCase() || '?');
 const avHtml = (a, big) => '<div class="av' + (big ? ' big' : '') + '"' + (a.avatar ? ' style="background-image:url(&quot;' + esc(a.avatar) + '&quot;)"' : '') + '>' + (a.avatar ? '' : initial(a)) + '</div>';
