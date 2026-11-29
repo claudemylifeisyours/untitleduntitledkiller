@@ -209,6 +209,98 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await go(cid + '/~m.tr.' + e0 + '.s.pf'); ok((await names()).includes('Intro beat.flp'), 'the DAW file is still in Song › Project Files'); await sleep(200);
     await ev(([c, id]) => { dwSetPlace('bottom'); S.prefs.dwH = 640; dwSync(); ['T:projects', c, c + '/~m', c + '/~m.tr', c + '/~m.tr.' + id, c + '/~m.tr.' + id + '.s', c + '/~m.mt', c + '/~m.mt.pf'].forEach(x => DRW.exp.add(x)); drwGo(c + '/~m.mt'); renderPsDrawer(); }, [cid, e0]); await sleep(700); await shot('tree-expanded');
 
+    console.log('Audit: splitter, designs in Materials, instrumental drop, honest DAW files');
+    await ev(() => { window.__toasts = []; const o = toast; window.toast = m => { window.__toasts.push(String(m)); return o(m); }; });
+    const toasted = re => ev(s => window.__toasts.some(t => new RegExp(s, 'i').test(t)), re.source);
+    const dropBin = (sel, name, type, b64) => ev(async ([sel, name, type, b64]) => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type })); const el = document.querySelector(sel); el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 1500)); }, [sel, name, type, b64]);
+    await ev(() => { delete S.cd.drawerTreeW; renderPsDrawer(); }); await go(cid + '/~m.tr'); await sleep(300);
+
+    /* 1. the splitter */
+    const wid = () => ev(() => document.querySelector('#cdrtree').getBoundingClientRect().width);
+    ok(await ev(() => { const s = document.querySelector('#cdrsplit'), t = document.querySelector('#cdrtree'); return !!s && s.getAttribute('role') === 'separator' && Math.abs(s.offsetLeft + 4 - t.offsetWidth) <= 6; }), 'there is a splitter on the tree’s edge');
+    const w0 = await wid(); ok(w0 >= 230, 'the tree starts wider than before (names get more room)', w0);
+    { const sb = await w.locator('#cdrsplit').boundingBox(), x = sb.x + sb.width / 2, y = sb.y + sb.height / 2; await w.mouse.move(x, y); await w.mouse.down(); await w.mouse.move(x + 60, y, { steps: 4 }); await w.mouse.move(x + 140, y, { steps: 6 }); await w.mouse.up(); await sleep(300); }
+    const w1 = await wid(); ok(w1 > w0 + 100 && w1 < w0 + 160, 'dragging the splitter widens the tree', [w0, w1]);
+    ok(await ev(() => S.cd.drawerTreeW > 330 && document.querySelector('#psdrawerp').style.getPropertyValue('--cdr-tw') === Math.round(S.cd.drawerTreeW) + 'px'), 'the width is kept in the settings');
+    { const sb = await w.locator('#cdrsplit').boundingBox(); await w.mouse.move(sb.x + 4, sb.y + 40); await w.mouse.down(); await w.mouse.move(sb.x + 1400, sb.y + 40, { steps: 6 }); await w.mouse.up(); await sleep(250); }
+    ok(await ev(() => { const t = document.querySelector('#cdrtree').getBoundingClientRect().width, b = document.querySelector('.cdr-body').getBoundingClientRect().width; return t <= b * 0.601 && document.querySelector('#cdrgrid').getBoundingClientRect().width > 250; }), 'the tree can’t be dragged over the grid (60% at most)');
+    await w.locator('#cdrsplit').focus(); const wk0 = await wid(); await K.press('ArrowLeft'); await K.press('ArrowLeft'); await sleep(200);
+    ok((await wid()) <= wk0 - 30, 'the arrow keys move the splitter', [wk0, await wid()]);
+    await w.locator('#cdrsplit').dblclick(); await sleep(250); ok(await ev(() => S.cd.drawerTreeW === undefined) && Math.abs((await wid()) - w0) < 2, 'double-clicking it resets the width');
+    ok(await ev(() => { const r = document.querySelectorAll('#cdrtree .cdr-tn'); const d3 = [...r].find(x => x.style.getPropertyValue('--d') === '3'); return !!d3 && parseFloat(getComputedStyle(d3).paddingLeft) <= 27.5; }), 'the indent stays compact (9px a level)');
+    ok(await ev(() => { const l = [...document.querySelectorAll('#cdrtree .cdr-tl')].filter(x => x.querySelector('span').scrollWidth > x.querySelector('span').clientWidth + 1); return l.length === 0 || l.every(x => x.title && x.title.length > 3); }), 'every tree name has its full name as a tooltip');
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].every(n => n.title === n.textContent)), 'grid names have a tooltip with the full name too');
+    ok(await ev(() => { const a = [...document.querySelectorAll('#cdrtree .cdr-tl')]; const f = a.find(x => /Night Drive \(Master\)/.test(x.title)); if (!f) return false; f.focus(); const before = document.activeElement === f; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); return before && document.activeElement !== f && document.activeElement.classList.contains('cdr-tl'); }), 'arrow keys walk down the tree');
+    await go(cid + '/~m.tr.' + e0 + '.i'); await sleep(200);
+    ok(await ev(() => { const f = [...document.querySelectorAll('#cdrtree .cdr-tl')].find(x => x.dataset.k.endsWith('.i')); f.focus(); f.click(); return true; }) && await ev(() => document.activeElement && document.activeElement.classList.contains('cdr-tl')), 'the tree keeps the keyboard focus after you open a folder');
+    await shot('tree-splitter');
+
+    /* 2. Materials › CDs and Vinyls show the Creator's designs */
+    await ev(c => { const D = S.cd.designs[c]; D.$ = { id: 'dA', name: 'Gold edition', n: 1, cover: null }; S.cd.alts = S.cd.alts || {}; S.cd.alts[c] = [{ $: { id: 'dB', name: '<img src=x onerror=window.__pwn2=1>Blue', n: 2, cover: null }, front: { layers: [] } }]; save(); renderPsDrawer(); }, cid); await sleep(300);
+    const dbefore = await ev(c => JSON.stringify([S.cd.designs[c], S.cd.alts[c], Object.keys(drwOf(col(c)).items).filter(k => /^(cdd|vnd):/.test(k)), drwOf(col(c)).ups.map(u => u.src)]), cid);
+    await go(loc('mt.cd')); const cdn = await names();
+    ok(cdn.includes('Gold edition') && cdn.some(n => /Blue$/.test(n)) && cdn.includes('Disc art'), 'Materials › CDs lists every CD design (and still the images they use)', cdn);
+    ok(await ev(() => document.querySelectorAll('#cdrgrid [data-k^="cdd:"] .cdr-ty').length === 2 && [...document.querySelectorAll('#cdrgrid [data-k^="cdd:"] .cdr-ty')].every(e => e.textContent === 'CD design')), 'they are marked as CD designs');
+    ok(!(await ev(() => window.__pwn2)) && await ev(() => !document.querySelector('#cdrgrid img[src="x"]')), 'a design named with markup shows as text');
+    await go(loc('mt.vy')); const vyn = await names(); ok(vyn.includes('Gold edition') && !vyn.some(n => /Blue$/.test(n)) && vyn.includes('Sleeve art'), 'Materials › Vinyls lists only the designs that have a vinyl', vyn);
+    await go('' + cid + '/~' + vid + '.mt.cd'); const vcd = await names(); ok(vcd.includes('Gold edition') && vcd.some(n => /Blue$/.test(n)), 'a version’s Materials › CDs shows them too', vcd);
+    await go('' + cid + '/~' + vid + '.mt.vy'); ok((await names()).includes('Gold edition'), 'and its Vinyls');
+    ok(await ev(([c, before]) => JSON.stringify([S.cd.designs[c], S.cd.alts[c], Object.keys(drwOf(col(c)).items).filter(k => /^(cdd|vnd):/.test(k)), drwOf(col(c)).ups.map(u => u.src)]) === before, [cid, dbefore]), 'the designs are read, never copied or changed (no stored entries)');
+    await ev(() => { DRW.q = 'edition'; drwPaint(); }); await go(cid); await sleep(300);
+    ok(await ev(() => document.querySelectorAll('#cdrgrid [data-k="cdd:dA"]').length === 1 && document.querySelectorAll('#cdrgrid [data-k="vnd:dA"]').length === 1), 'in a search each design shows once, however many versions share it');
+    await ev(() => { DRW.q = ''; drwPaint(); }); await go(loc('mt.cd')); await sleep(250);
+    await rclick(w.locator('#cdrgrid [data-k="cdd:dA"]')); const dm = await menuItems(); ok(dm.includes('Open in Creator') && !dm.includes('Rename') && !dm.some(x => /^Delete|Remove from/.test(x)), 'a design’s menu opens it in the Creator and has no Rename or Delete', dm); await K.press('Escape');
+    await w.locator('#cdrgrid [data-k="cdd:dA"]').click(); await K.press('F2'); await K.press('Delete'); await sleep(300);
+    ok(await ev(c => S.cd.designs[c].$.name === 'Gold edition' && S.cd.alts[c].length === 1, cid), 'F2 and Delete change nothing on a design');
+    await w.locator('#cdrgrid [data-k="cdd:dA"]').click(); await sleep(200);
+    ok(await ev(() => /Open in Creator/.test(document.querySelector('#cdrfoot .cdr-place').textContent)), 'the footer button says Open in Creator');
+    await ev(c => { const a = drwFind(col(c), 'cdd:dB'); drwOpenAsset(a); }, cid); await sleep(500);
+    ok(await ev(c => S.cd.designs[c].$.id === 'dB', cid), 'opening the other design makes it the one in the Creator');
+    await ev(c => { switchDesign(col(c), 'dA', true); S.view = 'library'; refresh(); }, cid); await sleep(500); await ev(() => { dwSetPlace('bottom'); }); await sleep(400);
+    if (!(await ev(() => drwOpenNow()))) { await K.press('Control+Space'); await sleep(500); }
+
+    /* 3. audio dropped on a song's Instrumental folder becomes its linked instrumental */
+    await go(loc('tr.' + e0)); await sleep(300);
+    const n0 = await ev(() => S.tracks.length), inst0 = await ev(id => instsFor(trk(id)).length, T0);
+    await dropBin(`#cdrgrid .cdr-a[data-k="${L('~m.tr.' + e0 + '.i')}"]`, 'Dropped Beat.wav', 'audio/wav', B64[2]);
+    const got = await ev(([id, c]) => { const t = instsFor(trk(id)); const n = t[t.length - 1]; return { n: t.length, title: n && n.title, linked: !!n && instOf(n).includes(id), inInst: !!n && (col(c).inst || []).includes(n.id), notInTracks: !!n && !col(c).tracks.includes(n.id) && !(col(c).cuts || []).includes(n.id) }; }, [T0, cid]);
+    ok((await ev(() => S.tracks.length)) === n0 + 1 && got.n === inst0 + 1 && got.linked, 'a song dropped on Instrumental becomes that song’s linked instrumental (the same link as Link instrumental…)', got);
+    ok(got.inInst && got.notInTracks, 'it sits in the project’s instrumentals, not in its tracklist', got);
+    await go(loc('tr.' + e0 + '.i')); ok((await names()).some(n => /Dropped Beat/.test(n)), 'and shows in the Instrumental folder', await names());
+    await go(loc('tr.' + e0)); await rclick(tileOf(loc('tr.' + e0 + '.i'))); ok((await menuItems()).includes('Add instrumental…'), 'the Instrumental folder menu has Add instrumental…', await menuItems()); await K.press('Escape');
+
+    /* 4. a DAW file dropped here has no path: the drawer says so instead of offering an Open that fails */
+    await go(loc('tr.' + e0)); await ev(() => { window.__toasts.length = 0; });
+    await drop(`#cdrgrid .cdr-a[data-k="${L('~m.tr.' + e0 + '.s')}"]`, [['Honest Song.logicx', 'application/octet-stream', 'LOGIC']]); await sleep(400);
+    ok(await toasted(/Copy saved, use Link project file… to open it in your DAW/), 'the drop says: Copy saved, use Link project file… to open it in your DAW');
+    const hl = await ev(id => { const t = trk(id), i = (t.links || []).findIndex(l => /Honest Song/.test(l.path)); return { i, file: i >= 0 && t.links[i].file }; }, T0); ok(hl.i >= 0 && /^cdimg:/.test(hl.file || ''), 'the copy is kept with the link', hl);
+    await go(loc('tr.' + e0 + '.s.pf')); await w.locator('#cdrgrid .cdr-a', { hasText: 'Honest Song' }).click(); await sleep(300);
+    const ft = await ev(() => ({ txt: document.querySelector('#cdrfoot').textContent, btn: (document.querySelector('#cdrfoot .cdr-place') || {}).textContent }));
+    ok(/Copy saved, use Link project file… to open it in your DAW/.test(ft.txt) && ft.btn === 'Save a copy' && !/\bOpen\b/.test(ft.btn), 'its footer says the same and offers Save a copy, not Open', ft);
+    await rclick(w.locator('#cdrgrid .cdr-a', { hasText: 'Honest Song' })); const hm = await menuItems(); ok(hm.includes('Save a Copy…') && !hm.includes('Open'), 'its menu has Save a Copy…, no Open', hm); await K.press('Escape');
+    ok(await ev(() => /copy saved/i.test(document.querySelector('#cdrgrid .cdr-a[data-type="daw"] .cdr-ty').textContent)), 'its tile says copy saved');
+    await ev(([id, i]) => { window.__toasts.length = 0; act('proj-open', { dataset: { id, k: String(i) } }); }, [T0, hl.i]); await sleep(200);
+    ok(await toasted(/Copy saved, use Link project file…/), 'the Track Menu’s Open in DAW says it too instead of failing');
+    await go(loc('tr.' + e0 + '.s'));
+    await rclick(tileOf(loc('tr.' + e0 + '.s.pf'))); ok((await menuItems()).includes('Link project file…'), 'Link project file… is in the Project Files folder menu', await menuItems()); await K.press('Escape');
+    const src0 = hl.file; await ev(([id, i]) => act('proj-unlink', { dataset: { id, k: String(i) } }), [T0, hl.i]); await sleep(500);
+    ok(await ev(async ([c, s]) => !drwOf(col(c)).ups.some(u => u.src === s) && !(await DB.get(s)), [cid, src0]), 'unlinking the file removes the kept copy (nothing is left behind)');
+
+    /* 5. rename and icons */
+    await go(loc('tr')); await ev(id => { const t = trk(id); t.title = 'Intro'; t.features = ['Mia']; t.featInTitle = true; save(); renderPsDrawer(); }, T0); await sleep(200);
+    ok((await names()).some(n => /Intro \(feat\. Mia\)/.test(n)), 'the folder shows the featuring artist in its name');
+    await tileOf(loc('tr.' + e0)).click(); await K.press('F2'); await sleep(250);
+    ok(await ev(() => document.querySelector('#cdrgrid .cdr-ren').value === 'Intro'), 'renaming a track folder edits the song’s own title (not "01 Intro (feat. …)")');
+    await K.press('Control+A'); await K.type('99 Problems'); await K.press('Enter'); await sleep(400);
+    ok(await ev(id => trk(id).title === '99 Problems', T0), 'a title that starts with a number keeps it');
+    await ev(id => { const t = trk(id); t.title = 'Intro'; t.features = []; t.featInTitle = false; save(); renderPsDrawer(); }, T0);
+    await ev(c => { const D = drwOf(col(c)); D.icons = D.icons || {}; D.icons['~m.tr'] = { u: 'data:image/png;base64,AAAA" onerror="window.__pwn3=1' }; renderPsDrawer(); }, cid); await sleep(200);
+    ok(await ev(() => !window.__pwn3 && !document.querySelector('img[onerror]')), 'a custom icon that is not a clean small PNG is never put in the page');
+    ok(await ev(() => { const d = drwClean({ v: 1, folders: [], items: {}, ups: [], icons: { root: { u: 'data:image/png;base64,' + 'A'.repeat(40000) } } }); return !d.icons; }), 'an icon over 30 KB is refused by the cloud check');
+    ok(await ev(c => { const D = drwOf(col(c)); delete D.icons['~m.tr']; if (!Object.keys(D.icons).length) delete D.icons; return true; }, cid), 'cleanup');
+    await ev(async () => { const u = await new Promise(res => { const cv = document.createElement('canvas'); cv.width = cv.height = 400; const x = cv.getContext('2d'); for (let i = 0; i < 4000; i++) { x.fillStyle = `rgb(${Math.random() * 255 | 0},${Math.random() * 255 | 0},${Math.random() * 255 | 0})`; x.fillRect(Math.random() * 400, Math.random() * 400, 9, 9); } cv.toBlob(b => res(URL.createObjectURL(b))); }); window.__nz = await drwIconFrom(u); });
+    ok(await ev(() => window.__nz === null || (DRW_ICU.test(window.__nz) && window.__nz.length <= 30100)), 'a busy picture is shrunk to fit the 30 KB icon cap (or refused)');
+
     console.log('Sync and the old shape');
     const rt = await ev(c => { const D = drwOf(col(c)), cl = drwClean(JSON.parse(JSON.stringify(D))), srt = v => Array.isArray(v) ? v.map(srt) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, srt(v[k])])) : v, bad = Object.keys(D).filter(k => JSON.stringify(srt(cl[k])) !== JSON.stringify(srt(D[k]))); return { bad, a: bad.map(k => JSON.stringify(D[k]).slice(0, 200)), b: bad.map(k => JSON.stringify(cl[k]).slice(0, 200)) }; }, cid);
     ok(!rt.bad.length, 'the drawer data passes the cloud check (drwClean) unchanged', rt);
