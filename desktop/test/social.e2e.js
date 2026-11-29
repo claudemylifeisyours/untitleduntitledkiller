@@ -99,7 +99,7 @@ async function outbound(req) {
   if (process.env.SOCIAL_X_ONLY) { await go(A, 'social'); const B = await open('bob', 'cfg-b'); await go(B, 'social'); await socialX({ ...X, B, fresh: true }); return finish(); }
   /* sidebar: Social sits right above the Music Store, shown by default */
   const nav = await A.w.evaluate(() => [...document.querySelectorAll('#side .navbtn')].map(b => b.dataset.view));
-  ok('sidebar: Social is right above the Music Store', nav.indexOf('social') >= 0 && nav.indexOf('social') === nav.indexOf('store') - 1, nav);
+  ok('sidebar: Social, then Songwriting, then the Music Store', nav.indexOf('social') >= 0 && nav.indexOf('social') === nav.indexOf('songwriting') - 1 && nav.indexOf('songwriting') === nav.indexOf('store') - 1, nav);
   ok('sidebar: its icon is drawn', await A.w.evaluate(() => !!document.querySelector('#side .navbtn[data-view="social"] svg path[d]')));
   await go(A, 'social');
   ok('page: no back-to-Library button (it is a page)', await A.w.evaluate(() => !document.querySelector('#main .fl-back, #main [data-act="nav"][data-view="library"]')));

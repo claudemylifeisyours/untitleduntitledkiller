@@ -37,6 +37,15 @@ body = swap(body, '<script src="lib/jszip.min.js"></script>', bridge + '\n<scrip
   body = swap(body, '<script src="lib/jszip.min.js"></script>', `<script>/* shared/e2e.js */\nwindow.CompassE2E = Object.freeze((() => {\n${plain.replace(/<\/script/gi, '<\\/script')}\nreturn { ${names.join(', ')} };\n})());</script>\n<script src="lib/jszip.min.js"></script>`); }
 // Calls (bh-calls, page/calls.js): a plain script after the app's own, put into the page here so hotfixes carry it like the rest.
 { const f = fs.readFileSync(path.join(__dirname, '..', 'page', 'calls.js'), 'utf8'); body = swap(body, '<script src="page/calls.js"></script>', '<script>/* page/calls.js */\n' + f.replace(/<\/script/gi, '<\\/script') + '\n</script>'); }
+// Songwriting (page/songwriting.js the writing screen, page/songwriting-desktop.js its glue to this page, shared/lyrics.js + shared/rhyme.js the merge rules and the offline rhyme help,
+// page/songwriting.css its look): the same files the phone and web app use, put into the page here as plain scripts so hotfixes carry them too.
+{ const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), names = []; let lib = '';
+  for (const f of ['shared/lyrics.js', 'shared/rhyme.js', 'shared/rhyme-data.js']) { const src2 = rd(f); if (/^\s*(import|export\s+(default|\{|\*))/m.test(src2)) throw new Error(f + ': only "export const/function/class" can be turned into a page script');
+    lib += '/* ' + f + ' */\n' + src2.replace(/^export\s+((?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|class\s+([A-Za-z_$][\w$]*)|(?:const|let)\s+([A-Za-z_$][\w$]*))/gm, (mm, decl, fn, cl, v) => { names.push(fn || cl || v); return decl; }) + '\n'; }
+  if (!names.includes('LyricDoc') || !names.includes('rhymes')) throw new Error('shared/lyrics.js: could not read its exports');
+  const js = '/* Songwriting: shared/lyrics.js, shared/rhyme.js, shared/rhyme-data.js */\nwindow.CompassLyrics = Object.freeze((() => {\n' + lib + 'rhymeLoad(RHYME_DATA);\nreturn { ' + names.join(', ') + ' };\n})());\n/* page/songwriting.js */\n' + rd('page/songwriting.js') + '\n/* page/songwriting-desktop.js */\n' + rd('page/songwriting-desktop.js');
+  body = swap(body, '<script src="page/songwriting.js"></script>', '<script>' + js.replace(/<\/script/gi, '<\\/script') + '\n</script>');
+  body = swap(body, '/*SONGWRITING_CSS*/', rd('page/songwriting.css')); }
 const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 ${body}
 </body></html>`;
