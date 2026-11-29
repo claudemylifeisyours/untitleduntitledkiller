@@ -60,7 +60,7 @@
     const r = document.documentElement;
     r.dataset.theme = t.dark === false || t.tone === 'light' ? 'light' : 'dark';
     r.dataset.tone = r.dataset.theme;
-    r.dataset.skin = ['crystal', 'movie', 'nightshift', 'glassred', 'unnamed', 'classic'].includes(t.skin) ? t.skin : 'movie';
+    r.dataset.skin = ['crystal', 'movie', 'nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard', 'classic'].includes(t.skin) ? t.skin : 'movie';
     r.toggleAttribute('data-btn3d', t.btn3d !== false);
     const vars = { ...(t.vars && typeof t.vars === 'object' ? t.vars : {}) };
     // Classic has no glass or chrome tokens: its plain panels and lines stand in for them
