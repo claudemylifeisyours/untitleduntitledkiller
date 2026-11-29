@@ -12,6 +12,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.141 · 2026-11-29
+
+- The queue follows your tracklist while you play: reorder, add or remove songs, move them between discs, Undesignated or Instrumentals, and the next song follows the new order. The song playing keeps playing, songs you queued by hand stay next, and shuffle reshuffles over the new set.
+- Changes made on another device reach the queue too, before the next song plays. On computers, phones and the web.
+
 ## 2.0.140 · 2026-11-29
 
 - Content Drawer works like File Explorer: Ctrl+click, Shift+click and Ctrl+A to pick several, drag a box on empty space to select, arrow keys (Shift+arrows to extend), Ctrl+C, Ctrl+X and Ctrl+V, Delete for the whole selection, Backspace or Alt+Up for the parent folder, F5, and Ctrl+Shift+N for a new folder.
