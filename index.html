@@ -2894,7 +2894,7 @@ html[data-theme="light"] .cp-isl { background: rgba(255,255,255,.82) !important;
 html[data-theme="light"] .cp-isl :is(.vwl-t, header, b, button, .vwl-ctl, .vwl-ctl button, em, .vwl-n) { color: #12161d !important; }
 html[data-theme="light"] .cp-isl :is(em, .vwl-n) { opacity: .6; }
 
-html.noanim *:not(.anim-ok, .anim-ok > .thumb, .cgbg), html.noanim *:not(.anim-ok)::before, html.noanim *:not(.anim-ok)::after { transition: none !important; animation: none !important; } /* settings change: only the pushed control moves */
+html.noanim *:not(.anim-ok, .anim-ok > .thumb, .cgbg, .ctx), html.noanim *:not(.anim-ok)::before, html.noanim *:not(.anim-ok)::after { transition: none !important; animation: none !important; } /* settings change: only the pushed control moves */
 
 /* Stats, Wrapped-style */
 .wr-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 6px 0 18px; }
@@ -4387,6 +4387,28 @@ button.pfx-av[data-act="acct-pic"] { cursor: pointer; }
 .pfa-save { position: sticky; bottom: 0; z-index: 2; margin-top: 14px; padding: 6px 0 2px; flex-wrap: nowrap; pointer-events: none; } .pfa-save > * { pointer-events: auto; }
 .pfa-save .btn { box-shadow: 0 10px 26px -8px rgba(0,0,0,.6); } .pfa-save .faint:not(:empty) { font-size: 14px; padding: 6px 12px; border-radius: 999px; background: var(--panel2); color: var(--ink); }
 @media (max-width: 700px) { .pfx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pfa-bg { grid-template-columns: minmax(0, 1fr); } #modal.pfm .pf > :not(.pfx-ban):not(.pfe) { margin-left: 16px; margin-right: 16px; } }
+/* ===== motion system (Liquid Glass feel): one set of curves and durations; everything below uses these =====
+   Only transform, opacity and filter move. Reduce animations (Settings) and the system's reduced-motion setting turn every duration to nothing. */
+:root { --spring: cubic-bezier(.2,.9,.25,1.15); --spring-soft: cubic-bezier(.3,1.2,.4,1); --spring-press: cubic-bezier(.3,1.6,.5,1); --ease-out: cubic-bezier(.22,1,.36,1); --ease-in: cubic-bezier(.5,0,.9,.6);
+  --d-press: 90ms; --d-fast: 180ms; --d-med: 300ms; --d-slow: 480ms; --d-page: 360ms; --stagger: 24ms; --glass-blur: 12px; }
+body.reduce-motion { --d-press: .01ms; --d-fast: .01ms; --d-med: .01ms; --d-slow: .01ms; --d-page: .01ms; --stagger: 0ms; }
+@media (prefers-reduced-motion: reduce) { :root { --d-press: .01ms; --d-fast: .01ms; --d-med: .01ms; --d-slow: .01ms; --d-page: .01ms; --stagger: 0ms; } }
+@keyframes m-pop { from { opacity: 0; transform: scale(.86); } }
+@keyframes m-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+.ctx { transform-origin: 0 0; animation: m-pop var(--d-med) var(--spring) backwards; } /* grows out of the click (transform-origin is set where it opens) */
+.ctx.ctx-sub { animation-duration: var(--d-fast); }
+.scrim { -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%); backdrop-filter: blur(var(--glass-blur)) saturate(140%); transition: opacity var(--d-med) var(--ease-out), visibility 0s var(--d-med); }
+.scrim.open { transition: opacity var(--d-med) var(--ease-out), visibility 0s; }
+.modal { transform: translateY(18px) scale(.93); transform-origin: 50% 45%; transition: opacity var(--d-fast) var(--ease-out), transform var(--d-fast) var(--ease-out), visibility 0s var(--d-fast); }
+.modal.open { transition: opacity var(--d-fast) var(--ease-out), transform var(--d-slow) var(--spring), visibility 0s; }
+.toast { transform: translateY(14px) scale(.94); opacity: 0; transition: transform var(--d-slow) var(--spring), opacity var(--d-fast) var(--ease-out); }
+.toast.show { transform: none; opacity: 1; } .toast.near { transform: translateY(6px) scale(.95); } .toast.near.show { transform: none; }
+.thumb { transition: transform var(--d-slow) var(--spring), width var(--d-slow) var(--spring), height var(--d-slow) var(--spring), opacity var(--d-fast) var(--ease-out); }
+.switch::after { transition: transform var(--d-slow) var(--spring), background var(--d-med); } .switch { transition: background var(--d-med) var(--ease-out); }
+.chip { transition: color var(--d-fast) var(--ease-out), background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), transform var(--d-fast) var(--spring-press); }
+button { transition: transform var(--d-fast) var(--spring-press); } button.pressed { transition-duration: var(--d-press); }
+#main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .scard, .wr-p):nth-child(-n+18) { animation: m-in var(--d-med) var(--spring) backwards !important; animation-delay: calc(min(var(--n, 0), 12) * var(--stagger)) !important; } /* a page's first cards settle in one after another, only when the page opens */
+#main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .scard, .wr-p):nth-child(n+19) { animation: none !important; }
 </style>
 
 <div class="cgbg" id="cgbg" aria-hidden="true"></div>
@@ -6054,9 +6076,13 @@ function flipSnap() { if (motionOff() || !(UI.flipUntil > Date.now())) return nu
 function flipPlay(snap) { if (!snap || !snap.size) return;
   if (Date.now() - (UI.playAt || 0) < 600) { const id = UI.playNudge; UI.playNudge = null; const r = id && document.querySelector(`#main .row[data-id="${id}"]`); if (r) r.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(2px)' }, { transform: 'translateX(-1.5px)' }, { transform: 'translateX(1px)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); return; } for (const e of document.querySelectorAll(FLIP_SEL)) { const k = (e.closest('#side') ? 's:' : 'm:') + flipKey(e), o = snap.get(k); if (!o) continue; const r = e.getBoundingClientRect(), dx = o.left - r.left, dy = o.top - r.top;
     if (Math.abs(dx) + Math.abs(dy) < 3 || Math.abs(dx) + Math.abs(dy) > 1600) continue; e.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.85,.25,1)' }); } }
-function pageIn(fromView) { if (motionOff()) return; const a = NAV_ORDER.indexOf(fromView), b = NAV_ORDER.indexOf(S.view), dir = a < 0 || b < 0 ? 1 : b >= a ? 1 : -1;
+const mv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), mvMs = n => parseFloat(mv(n)) || 0; /* the motion system's curves and times live in CSS (--spring, --ease-out, --d-*) */
+function pageIn(fromView) { if (motionOff()) return; const tab = fromView === S.view; /* a tab or filter inside the same page */
+  const heavy = S.view === 'cdplayer' || S.view === 'cd' || document.querySelectorAll('#main .acard, #main .row, #main .pcard, #main canvas').length > 60; /* big pages skip the blur: opacity and a small scale only */
   const kids = [...$('#main').children].filter(ch => getComputedStyle(ch).position !== 'fixed'); /* all reads, then all animations: one style pass */
-  for (const ch of kids) { ch.animate([{ opacity: .6 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }); } /* a quiet fade: nothing moves when you switch pages (owner: only the pressed button animates) */ document.body.classList.add('pg-in'); clearTimeout(pageIn.t); pageIn.t = setTimeout(() => document.body.classList.remove('pg-in'), 120); }
+  const d = mvMs('--d-page') * (tab ? .75 : 1), ease = mv('--ease-out') || 'ease-out', soft = !tab && !heavy;
+  const from = tab ? { opacity: .35, transform: 'translateY(8px)' } : { opacity: .3, transform: 'scale(.985)', ...(soft ? { filter: 'blur(6px)' } : {}) }, to = { opacity: 1, transform: 'none', ...(soft ? { filter: 'blur(0px)' } : {}) };
+  for (const ch of kids) { ch.animate([from, to], { duration: d, easing: ease }); } document.body.classList.add('pg-in'); clearTimeout(pageIn.t); pageIn.t = setTimeout(() => document.body.classList.remove('pg-in'), 120); }
 function renderMain() { const vk = S.view + ':' + (S.view === 'collection' ? S.colId : S.view === 'library' ? S.libTab : ''), same = renderMain.last === vk, from = (renderMain.last || '').split(':')[0], snap = same ? flipSnap() : null; if (same) calmRedraw();
   renderMainX(); if (snap) requestAnimationFrame(() => flipPlay(snap)); else if (from && from !== S.view || !same) pageIn(from); }
 const PAGES = new Map();
@@ -19841,6 +19867,7 @@ function ctxMenu(x, y, items) {
   m.addEventListener('mouseover', e => { const b = e.target.closest('.ctx-i'); if (!b) return; clearTimeout(UI.ctxSubT); if (b.classList.contains('has-sub')) ctxOpenSub(b); else UI.ctxSubT = setTimeout(ctxCloseSub, 180); });
   document.body.appendChild(m);
   const r = { width: m.offsetWidth, height: m.offsetHeight }; m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px'; // real size, not the size mid-animation
+  m.style.transformOrigin = Math.max(0, Math.min(r.width, x - parseFloat(m.style.left))) + 'px ' + Math.max(0, Math.min(r.height, y - parseFloat(m.style.top))) + 'px'; /* grows out of the click */
   const first = m.querySelector('.ctx-i:not([disabled])'); if (first) first.focus({ preventScroll: true });
 }
 function ctxItemHTML(it, i) {
@@ -19856,7 +19883,7 @@ function ctxOpenSub(btn, focus) {
     if (s) s.remove(); s = document.createElement('div'); s.className = 'ctx ctx-sub' + (it.grid ? ' ctx-grid' : ''); s.id = 'ctxsub'; s.dataset.of = btn.dataset.sub; s.setAttribute('role', 'menu');
     s.innerHTML = it.sub.filter(Boolean).map(ctxItemHTML).join(''); s.addEventListener('mouseenter', () => clearTimeout(UI.ctxSubT)); document.body.appendChild(s);
     const r = btn.getBoundingClientRect(), w = s.offsetWidth, h = s.offsetHeight; let x = r.right + 2; if (x + w > innerWidth - 8) x = r.left - w - 2;
-    s.style.left = Math.max(8, x) + 'px'; s.style.top = Math.max(8, Math.min(r.top - 6, innerHeight - h - 8)) + 'px';
+    s.style.left = Math.max(8, x) + 'px'; s.style.top = Math.max(8, Math.min(r.top - 6, innerHeight - h - 8)) + 'px'; s.style.transformOrigin = (x < r.right ? 'right' : 'left') + ' ' + Math.max(0, r.top - parseFloat(s.style.top) + r.height / 2) + 'px';
     $$('#ctx .has-sub').forEach(b => b.classList.toggle('open', b === btn));
   }
   if (focus) { const f = s.querySelector('.ctx-i:not([disabled])'); if (f) f.focus({ preventScroll: true }); }

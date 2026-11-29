@@ -654,6 +654,23 @@ html .cvm-jc { padding: 0 !important; border: 0 !important; background: none !im
 .cdc .cdb.pbx { margin-top: 0; } .cdc .tl { margin-top: 10px; } #cd.lt3d .tl-t { color: rgba(18,22,29,.7); }
 .pbq-n { width: 20px; flex: none; text-align: center; font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; } .pbq-now { margin-left: auto; color: var(--hl, var(--acc)); font-weight: 700; }
 /* ---------- end bh-playerbar ---------- */
+/* ---------- bh-motion: one motion system (Liquid Glass feel). Curves and times are variables; only transform, opacity and filter move; reduced motion turns it all off ---------- */
+:root { --spring: cubic-bezier(.2,.9,.25,1.15); --spring-soft: cubic-bezier(.3,1.2,.4,1); --spring-press: cubic-bezier(.3,1.6,.5,1); --ease-out: cubic-bezier(.22,1,.36,1); --ease-in: cubic-bezier(.5,0,.9,.6);
+  --d-press: 90ms; --d-fast: 180ms; --d-med: 300ms; --d-slow: 480ms; --d-page: 360ms; --stagger: 28ms; }
+@media (prefers-reduced-motion: reduce) { :root { --d-press: .01ms; --d-fast: .01ms; --d-med: .01ms; --d-slow: .01ms; --d-page: .01ms; --stagger: 0ms; } *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
+@keyframes m-toast { from { opacity: 0; transform: translateX(-50%) translateY(16px) scale(.94); } }
+@keyframes m-sheet { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+.toast { animation: m-toast var(--d-slow) var(--spring) backwards; transition: opacity var(--d-fast) var(--ease-out), transform var(--d-fast) var(--ease-out); } .toast.out { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.96); }
+html #sheet > div, html #np { animation: none; } html #np { transform-origin: 50% 100%; } /* the sheet and Now Playing are moved by the motion script (once, when they open: a repaint while open does not replay) */
+#sheet { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } #fdlg { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#sheet .grab { position: relative; touch-action: none; cursor: grab; } #sheet .grab::before { content: ''; position: absolute; inset: -14px -70px; } /* a big grab area: drag it down to close the sheet */
+.dsw-box.dsw-in { animation: m-sheet var(--d-slow) var(--spring) backwards; }
+:where(.btn, .chip, .si, .rplay, .pbtn, nav button, #mini button, .back) { transition: transform var(--d-fast) var(--spring-press); } :where(.btn, .chip, .si, .rplay, .pbtn, nav button, #mini button, .back):active:not(:disabled) { transform: scale(.95); transition-duration: var(--d-press); }
+.chip { transition: background-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out), transform var(--d-fast) var(--spring-press); }
+.cs-sw::after { left: 3px; transition: transform var(--d-slow) var(--spring), background var(--d-med); } .cs-sw[aria-checked="true"]::after { left: 3px; transform: translateX(24px); } .cs-sw { transition: background var(--d-med) var(--ease-out), border-color var(--d-med); }
+.shw-sw i { transition: transform var(--d-slow) var(--spring), background var(--d-med); } .shw-sw { transition: background var(--d-med) var(--ease-out); }
+nav::before { content: ''; position: absolute; left: 0; top: 0; width: var(--iw, 0px); height: var(--ih, 0px); transform: translate(var(--ix, 0px), var(--iy, 0px)); border-radius: 16px; background: color-mix(in srgb, var(--ink) 11%, transparent); opacity: 0; pointer-events: none; z-index: -1; } /* the bar's highlight slides to the page you pick */
+nav.nt-on::before { opacity: 1; } nav.nt-go::before { transition: transform var(--d-slow) var(--spring), opacity var(--d-fast); } nav.nt-on button.on { background: none; }
 /* ---------- bh-artist-web: the artist page, profiles (X and Instagram), the artist page editor ---------- */
 :root { --vpl: 16px; --vpr: 16px; }
 @media (min-width: 900px) { :root { --vpl: max(28px, calc((100vw - var(--side)) / 2 - 560px)); --vpr: var(--vpl); } html.side-off { --vpl: max(56px, calc((100vw - var(--side)) / 2 - 560px)); } }
@@ -1017,7 +1034,7 @@ const song = n => n.split(/[\\/]/).pop().replace(/\\.[^.]+$/, '').replace(/^\\d+
 const coverUrl = id => '/v1/store/' + encodeURIComponent(id) + '/cover', MOVIE = 'sxteen-ways-movie';
 let st = { tab: 'library', chip: localStorage.getItem('chip') === 'albums' ? 'albums' : 'projects', /* two choices only: Projects or Albums */ sort: localStorage.getItem('sort') || 'recent', layout: localStorage.getItem('layout') || 'grid', mine: null, store: null, cloud: null, open: null, proj: null, folder: null, acct: false, q: '' };
 let Q = { list: [], i: -1, rel: null, t: null };
-const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 2600); };
+const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 220); }, 2400); };
 async function api(path, body) { const u = auth.currentUser; const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { ...(u ? { Authorization: 'Bearer ' + await u.getIdToken() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.sealed = !!j.sealed; e.status = r.status; throw e; } return j; }
 const sealedT = t => !!t && t.redeemed === null; /* a copy nobody has opened yet (an older server sends no redeemed at all: open) */
 async function loadMine() { st.mine = auth.currentUser ? (await api('/v1/tokens')).tokens : []; applyTheme(); dcWarmSoon(); if (!st.store) loadStore().catch(() => {}); /* the Store's covers are made ahead too */ }
@@ -4522,6 +4539,38 @@ auth.onAuthStateChanged(async u => { if (!u) { wmSockClose(); WM = null; WMU = 0
   try { history.replaceState(null, '', location.pathname); } catch (e) { } st.tab = 'messages'; })();
 /* ===== bh-web-messages (end) ===== */
 auth.onAuthStateChanged(u => { if (u) { setTimeout(hubStart, 0); setTimeout(buyReturn, 0); } else hubStop(); st.mine = null; st.cloud = null; st.prof = null; st.folder = null; st.mineTried = false; st.pset = false; st.aed = false; st.aedS = null; st.postC = null; st.bmC = null; render(); if (u) loadProfile().then(p => { render(); const k = 'compass.askedName.' + u.uid; let asked = false; try { asked = !!localStorage.getItem(k); } catch (e) { } if (!p.username && !st.profErr && !asked) { try { localStorage.setItem(k, '1'); } catch (e) { } st.acct = true; render(); } }); });
+/* ===== bh-motion: screens, sheets and Now Playing move once, when they open; a redraw of the same screen never replays ===== */
+(function () {
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), ms = n => parseFloat(cv(n)) || 0;
+  const idOf = x => x && typeof x === 'object' ? (x.id || x.key || x.name || x.handle || '') : x, deep = () => (st.proj || st.open || st.artist || st.uview || st.folder || st.cset || st.bmk || st.lsub) ? 1 : 0;
+  const screenKey = () => [st.tab, idOf(st.proj), idOf(st.open), idOf(st.folder), st.acct, st.cset, st.bmk, idOf(st.artist), idOf(st.uview), st.lsub].join('|'), filterKey = () => [st.chip, st.sort, st.layout, st.ptab].join('|');
+  function enter(kind) { const V = document.getElementById('view'); if (!V || !V.children.length) return; const big = V.getElementsByTagName('*').length > 1200, tab = kind === 'tab' && !big;
+    const from = { fwd: { opacity: 0, transform: 'translateX(28px) scale(.99)' }, back: { opacity: 0, transform: 'translateX(-20px) scale(.995)' }, tab: { opacity: .3, transform: 'scale(.985)', ...(tab ? { filter: 'blur(6px)' } : {}) }, filter: { opacity: .4, transform: 'translateY(6px)' } }[kind];
+    const to = { opacity: 1, transform: 'none', ...(tab ? { filter: 'blur(0px)' } : {}) }, ease = kind === 'tab' ? cv('--ease-out') : cv('--spring'), d = ms(kind === 'filter' ? '--d-med' : '--d-page'), gap = kind === 'filter' ? 0 : ms('--stagger');
+    [...V.children].forEach((el, i) => { if (getComputedStyle(el).position === 'fixed') return; el.animate([from, to], { duration: d, easing: ease || 'ease-out', delay: Math.min(i, 5) * gap, fill: 'backwards' }); }); }
+  function navThumb() { const n = document.querySelector('nav'); if (!n) return; const b = n.querySelector('button.on'); if (!b || !b.offsetWidth) { n.classList.remove('nt-on'); return; } const nr = n.getBoundingClientRect(), r = b.getBoundingClientRect(), was = n.classList.contains('nt-on');
+    n.style.setProperty('--ix', (r.left - nr.left + 8) + 'px'); n.style.setProperty('--iy', (r.top - nr.top + 6) + 'px'); n.style.setProperty('--iw', Math.max(0, r.width - 16) + 'px'); n.style.setProperty('--ih', Math.max(0, r.height - 12) + 'px'); n.classList.add('nt-on');
+    if (!was) requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('nt-go'))); }
+  const _render = render; let lastS = null, lastF = null, lastD = 0;
+  render = function () { const s = screenKey(), f = filterKey(), d = deep(), r = _render.apply(this, arguments);
+    try { if (lastS !== null && !calm()) { if (s !== lastS) enter(d > lastD ? 'fwd' : d < lastD ? 'back' : 'tab'); else if (f !== lastF) enter('filter'); } navThumb(); } catch (e) { }
+    lastS = s; lastF = f; lastD = d; return r; };
+  addEventListener('resize', () => requestAnimationFrame(navThumb));
+  const opened = (id, fn) => { const el = document.getElementById(id); if (!el) return; new MutationObserver(m => { if (!el.hidden && !calm() && m.some(x => x.attributeName === 'hidden')) fn(el); }).observe(el, { attributes: true, attributeFilter: ['hidden'] }); };
+  opened('sheet', s => { const box = s.firstElementChild, wide = matchMedia('(min-width: 900px)').matches; s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms('--d-med'), easing: cv('--ease-out') || 'ease-out' });
+    if (box) box.animate(wide ? [{ opacity: 0, transform: 'translateY(14px) scale(.95)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'translateY(60%)' }, { transform: 'none' }], { duration: ms('--d-slow'), easing: cv('--spring') || 'ease-out' }); });
+  opened('fdlg', s => { s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms('--d-med'), easing: cv('--ease-out') || 'ease-out' }); const b = s.querySelector('.fdlg-box'); if (b) b.animate([{ opacity: 0, transform: 'translateY(-10px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: ms('--d-slow'), easing: cv('--spring') || 'ease-out' }); });
+  opened('np', n => { n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms('--d-fast'), easing: cv('--ease-out') || 'ease-out' }); n.animate([{ transform: 'translateY(42%) scale(.9)' }, { transform: 'none' }], { duration: ms('--d-slow'), easing: cv('--spring') || 'ease-out' }); });
+  /* drag a sheet down by its grab bar to close it */
+  const sh = document.getElementById('sheet'); let dr = null;
+  if (sh) { sh.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('.grab'), box = sh.firstElementChild; if (!g || !box || e.button) return; dr = { id: e.pointerId, y: e.clientY, dy: 0, v: 0, py: e.clientY, pt: performance.now(), box }; try { g.setPointerCapture(e.pointerId); } catch (x) { } });
+    sh.addEventListener('pointermove', e => { if (!dr || e.pointerId !== dr.id) return; const t = performance.now(), dy = e.clientY - dr.y; dr.v = (e.clientY - dr.py) / Math.max(1, t - dr.pt); dr.py = e.clientY; dr.pt = t; dr.dy = dy > 0 ? dy : dy / 4; dr.box.style.transform = 'translateY(' + dr.dy + 'px)'; });
+    const end = e => { if (!dr || e.pointerId !== dr.id) return; const { box, dy, v } = dr; dr = null; box.style.transform = '';
+      if (e.type === 'pointerup' && (dy > 110 || v > .6) && !calm()) { const a = box.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(100%)' }], { duration: ms('--d-med'), easing: cv('--ease-in') || 'ease-in', fill: 'forwards' }); a.finished.then(() => { sh.hidden = true; a.cancel(); }).catch(() => { sh.hidden = true; }); }
+      else if (e.type === 'pointerup' && dy > 110) sh.hidden = true;
+      else if (dy > 0 && !calm()) box.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: ms('--d-slow'), easing: cv('--spring') || 'ease-out' }); };
+    sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end); }
+})();
 routeParse(); if (st.artist || st.openRouted) st.tab = 'store'; /* bh-artist-web: opened from a link to #/artist/<handle> (or #/u/<handle>) */
 render();
 </script></body></html>`;
