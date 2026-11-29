@@ -58,11 +58,31 @@ Built after the folder tree lands. It is an online feature, so it needs the work
   **Can edit** (add, move, rename, delete inside). Only the owner can share it further, change roles or stop sharing.
 - **Synced:** everyone sees the same folder and the same files. Changes show up for the others within seconds, with
   who changed what. A shared folder shows a people badge; "Shared with me" sits at the top of the drawer tree.
-- **Storage:** files live in Compass's cloud (R2) and count against the folder owner's plan. Uploads by editors count
-  against the owner too, and stop when the owner is full.
+- **Storage (owner, 2026-11-29):** a collaboration uses the storage of its **parent** (the owner), never the members'.
+  The parent picks one: **Compass cloud** (R2, counts against the parent's plan, editors' uploads too, stops when full)
+  or **locally hosted** (the parent's own computer or drive holds the files and serves them to members straight,
+  encrypted, like calls; members keep a cached copy, and new files only arrive while the host is online). **Sharing
+  needs a subscription either way.** Locally hosted needs a shell change, so it ships with a full installer.
+- **Ownership can be transferred** (owner): the parent hands the collaboration to a member, who must accept and have
+  a subscription. With cloud storage, the files' space moves to the new parent's plan (refused if it doesn't fit).
 - **Privacy:** unreleased music is sensitive. Files are encrypted on the device with a folder key that only members
   hold (the Messages encryption pattern), so the server stores ciphertext. Removing a member rotates the key.
 - **Safety:** blocks apply (a blocked person can't be added); leaving a folder is one click; the owner can remove anyone.
 - **Admin panel:** list shared folders (name, owner, member count, storage, last activity); see members; remove a
   member; take a folder down; ban an account from sharing. File contents are never shown (they're encrypted).
 - **Phone and web:** "Shared with me" and playing/downloading work there too; editing follows desktop.
+
+## Stage 3: source control, main and branches (owner asked; Claude recommends yes, without full copies)
+Owner: "duplication of projects with branches and mains is recommended for true source control? tho it will take more storage"
+- **Yes to main and branches, no to full copies.** Store every file once, by its content fingerprint (like git). A branch is
+  a list of which files it uses, not a copy, so making one costs nearly nothing. Only files that change take new space:
+  a new mix adds one WAV, not the whole project again.
+- **Main** is the project as agreed. **Branch** (right-click › New branch, e.g. "June's mix ideas") is a safe place to try
+  things. **Merge** brings a branch's changes into main, track by track and file by file, with a clear choice when both
+  changed the same thing. Deleting a branch frees only the files nothing else uses.
+- **History:** every save is a snapshot with who and when. Restore any file or the whole project to any snapshot.
+  Snapshots older than the plan's limit are thinned (daily, then weekly) to cap storage.
+- **Versions vs branches:** a version (Master, Deluxe) is a release edition that lives on. A branch is work in progress that
+  merges back into main. Each version has its own main.
+- **Protect main** (owner's choice per collaboration): editors work on branches, and only the parent (or people the parent
+  picks) can merge into main. This is the "source control" for music.
