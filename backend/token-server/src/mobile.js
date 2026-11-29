@@ -1268,7 +1268,7 @@ function render() { wmPage(false); /* bh-web-messages: leaves the Messages page'
   if (st.tab === 'search') return renderSearch();
   if (!auth.currentUser) { V.innerHTML = header('Music Player') + '<div class="signin"><h1>Compass Music Player</h1><p>Your albums and projects, anywhere.</p><button class="btn" id="si">Sign in with Google</button></div>'; $('#si').onclick = signIn; return; }
   if (!st.mine || !st.cloud) { V.innerHTML = header('Music Player') + '<div class="empty">Loading…</div>'; Promise.all([st.mine ? 0 : loadMine(), st.cloud ? 0 : loadCloud().catch(e => { report('cloud-read', e); st.cloud = { cols: [], tracks: [] }; })]).then(render).catch(e => { V.innerHTML = header('Music Player') + '<div class="empty">' + esc(e.message) + '</div>'; }); return; }
-  if (st.lsub === 'undes') { renderUndes(); return udWire(); } if (st.lsub === 'songs') return renderSongsAll(); /* bh-instrumentals: the row under Projects | Albums */
+  if (st.lsub === 'undes') { renderUndes(); return udWire(); } if (st.lsub === 'songs') return renderSongsAll(); if (st.lsub === 'phone') return renderPhoneSongs(); /* bh-sendphone */ /* bh-instrumentals: the row under Projects | Albums */
   renderLibrary(); }
 function renderLibrary() {
   if (st.folder && !colOf(st.folder)) st.folder = null; /* disbanded or deleted meanwhile */
@@ -1840,6 +1840,52 @@ const downloadAlbum = t => downloadDigital(t);
 async function downloadCol(c, T) { if (!c) return; try { T = (T || colTracks(c)).filter(t => (st.have || {})[tkey(t)] !== false); /* saving offline: only songs that are in the cloud (a song that only plays through the computer is never saved) */ if (!T.length) return cloudFullNow() ? getStorageSheet() : toast(onlyOnMsg()); await links(T.map(tkey)); let n = 0; if (T.length > 1) return await zipDownload(safeName(c.name || 'Project') + '.zip', T.map((t, i) => ({ key: tkey(t), base: pad2(i) + ' ' + safeName(t.title || 'song'), ext: t.ext || 'mp3' }))); /* the whole project: one zip (MP3s as WAV, bh-stream) */
   for (const t of T) { toast('Downloading ' + (++n) + ' of ' + T.length + '…'); await saveSong(tkey(t), (t.title || 'song').replace(/[\\\\/:*?"<>|]/g, ''), t.ext || 'mp3'); } toast('Downloaded ' + T.length + (T.length === 1 ? ' song' : ' songs')); } catch (e) { toast(e.message); } }
 
+/* ---------- Send to phone (bh-sendphone): songs the computer sent to this phone are plain downloads, kept on this phone only.
+   Nothing is uploaded or shared: they live in this browser's own storage (IndexedDB compass-phone), play offline, and deleting one deletes only this copy. ---------- */
+const SP = { items: [], urls: {}, busy: false, last: 0, full: false };
+const SPDB = { open() { return this.p = this.p || new Promise((res, rej) => { const r = indexedDB.open('compass-phone', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => { this.p = null; rej(r.error); }; }); },
+  async all() { const d = await this.open(); return new Promise((res, rej) => { const q = d.transaction('songs').objectStore('songs').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); },
+  async put(v) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('songs', 'readwrite'); t.objectStore('songs').put(v); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error || new Error('Could not save')); }); },
+  async del(id) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('songs', 'readwrite'); t.objectStore('songs').delete(id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); } };
+const spMine = () => { const u = auth.currentUser; return u ? SP.items.filter(x => x.uid === u.uid) : []; };
+const spUrl = (x, k) => { const key = x.id + (k || ''); if (!SP.urls[key] && x[k ? 'cover' : 'audio']) SP.urls[key] = URL.createObjectURL(x[k ? 'cover' : 'audio']); return SP.urls[key] || ''; };
+const spFull = () => 'This phone is full. Free up some space, then open Compass Music Player again to finish downloading.';
+const spOnLibrary = () => st.lsub === 'phone' || (!st.proj && !st.open && !st.cset && !st.acct && !st.artist && !st.uview && !st.bmk && st.tab === 'library' && !st.lsub && !st.folder);
+async function spLoad() { try { SP.items = (await SPDB.all()).sort((a, b) => (a.got || 0) - (b.got || 0)); } catch (e) { SP.items = []; } }
+/* room for a song on this phone: the browser's own estimate, when it gives one */
+async function spRoom(size) { try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e && e.quota && e.quota - (e.usage || 0) < size * 1.1 + 20e6) return false; } } catch (e) { } return true; }
+/* the computer put songs here: pick them up (on open, when a song-ready message comes, when the page comes back), download each, tell the server it has it */
+async function sendsPull(force) {
+  if (SP.busy || !auth.currentUser || !HUB.id) return; if (!force && Date.now() - SP.last < 8000) return; SP.busy = true; SP.last = Date.now(); let got = 0;
+  try { await spLoad(); const before = spMine().length, r = await api('/v1/hub/sends?device=' + encodeURIComponent(HUB.id)), list = r.sends || [], have = new Set(SP.items.map(x => x.id)), todo = list.filter(s => !have.has(s.id));
+    for (const s of list) if (have.has(s.id)) api('/v1/hub/send-done', { id: s.id }).catch(() => {}); /* a confirm that got lost on the way */
+    let n = 0; SP.full = false;
+    for (const s of todo) { n++;
+      try { if (!(await spRoom(s.size || 0))) { SP.full = true; toast(spFull()); break; }
+        toast('Downloading ' + n + ' of ' + todo.length + ': ' + (s.title || s.file || 'song'));
+        const a = await fetch(s.url); if (!a.ok) throw new Error('Download failed (' + a.status + ')'); const audio = await a.blob(); let cover = null;
+        if (s.coverUrl) { try { const c = await fetch(s.coverUrl); if (c.ok) cover = await c.blob(); } catch (e) { } }
+        await SPDB.put({ id: s.id, uid: auth.currentUser.uid, title: s.title || s.file || 'Song', artist: s.artist || '', album: s.album || '', from: s.from || '', project: s.project || 'Sent to your phone', file: s.file || '', dur: s.dur || 0, type: audio.type || s.type || 'audio/mpeg', sent: s.sent || 0, got: Date.now(), size: audio.size, audio, cover });
+        await api('/v1/hub/send-done', { id: s.id }).catch(() => {}); got++; /* confirmed: the server deletes its copy */
+      } catch (e) { if (e && (e.name === 'QuotaExceededError' || /quota|full/i.test(String(e.message)))) { SP.full = true; toast(spFull()); break; } toast('Could not download ' + (s.title || 'a song') + ': ' + e.message); } }
+    await spLoad(); if (got) { toast('Downloaded on this phone: ' + got + (got === 1 ? ' song' : ' songs')); } if ((got || spMine().length !== before) && spOnLibrary()) render();
+  } catch (e) { } finally { SP.busy = false; } }
+const spGroups = () => { const g = new Map(); for (const x of spMine()) { const k = x.project || 'Sent to your phone'; if (!g.has(k)) g.set(k, []); g.get(k).push(x); } return [...g].map(([name, T]) => ({ name, T, from: T[T.length - 1].from, cover: T.find(x => x.cover) || null })); };
+function spPlay(x, T, name) { const Lq = T.map(y => ({ n: y.title, k: 'sp:' + y.id, id: '', url: spUrl(y), ext: '' })), c = spUrl(T.find(y => y.cover) || x, 'c');
+  Q = { rel: 'sp:' + name, t: { title: name, artist: x.artist || '', art: c ? "background-image:url('" + c + "')" : '', cover: c }, list: Lq, i: -1 }; playAt(T.indexOf(x)); }
+function renderPhoneSongs() { const G = spGroups(); if (!G.length) { st.lsub = null; return render(); }
+  V.innerHTML = header('Music Player', edNewBtn()) + '<div class="chips">' + [['albums', 'Albums'], ['projects', 'Projects']].map(([k, l]) => '<button class="chip" data-chip="' + k + '">' + l + '</button>').join('') + '</div>' + lsubRow()
+    + '<p class="faint" style="font-size:13px;margin:10px 2px 0">These songs were sent from your computer and were downloaded on this phone. They play without internet and stay on this phone only.</p>'
+    + (SP.full ? '<p style="color:var(--danger,#ff6b6b);font-size:13.5px;margin:10px 2px 0">' + esc(spFull()) + '</p>' : '')
+    + G.map((g, gi) => { const cv = g.cover ? spUrl(g.cover, 'c') : '';
+      return '<section class="spg"><div class="sph">' + (cv ? '<img src="' + cv + '" alt="" width="44" height="44" style="border-radius:8px;object-fit:cover;flex:none">' : '<span style="width:44px;height:44px;border-radius:8px;background:var(--panel2,#222);flex:none"></span>') + '<div style="min-width:0"><b>' + esc(g.name) + '</b><div class="faint" style="font-size:12.5px">Sent from ' + esc(g.from || 'your computer') + ' · ' + g.T.length + (g.T.length === 1 ? ' song' : ' songs') + '</div></div></div>'
+        + '<ol class="songs">' + g.T.map((x, i) => '<li class="has-more" data-qrel="sp:' + esc(g.name) + '" data-qk="sp:' + esc(x.id) + '"><button data-spplay="' + gi + ':' + i + '"><span>' + (i + 1) + '</span><b>' + esc(x.title) + (x.artist ? ' <small class="faint">' + esc(x.artist) + '</small>' : '') + '</b><span class="spbadge" style="font-size:11px;border:1px solid currentColor;border-radius:99px;padding:1px 7px;white-space:nowrap">On this phone</span></button><button class="smore" data-spmore="' + gi + ':' + i + '" aria-label="More for ' + esc(x.title) + '">' + I.more + '</button></li>').join('') + '</ol></section>'; }).join('');
+  const at = s => { const [a, b] = s.split(':').map(Number); return [G[a], G[a].T[b]]; };
+  V.querySelectorAll('[data-spplay]').forEach(b => b.onclick = () => { const [g, x] = at(b.dataset.spplay); spPlay(x, g.T, g.name); });
+  V.querySelectorAll('[data-spmore]').forEach(b => b.onclick = () => { const [g, x] = at(b.dataset.spmore); sheet(x.title, [{ label: 'Delete from this phone', icon: I.trash, danger: true, run: async () => { try { await SPDB.del(x.id); } catch (e) { return toast(e.message); } for (const k of ['', 'c']) { const u = SP.urls[x.id + k]; if (u) { URL.revokeObjectURL(u); delete SP.urls[x.id + k]; } } if (Q.list[Q.i] && Q.list[Q.i].k === 'sp:' + x.id) { A.pause(); } await spLoad(); toast('Deleted from this phone. Your computer still has it.'); render(); } }]); });
+  markPlaying(false); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sendsPull(); }); /* back on the page: pick up anything sent meanwhile */
+
 /* ---------- CD Player: a jewel case you turn with your finger; arrows go through your discs ---------- */
 const fmt = s => { s = Math.floor(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function discs() { return sorted(items().filter(x => x.kind !== 'folder')).map(x => discFor(x.kind + ':' + x.id)).filter(Boolean); }
@@ -2360,7 +2406,7 @@ const udCount = () => udGroups().reduce((n, g) => n + g.ids.length, 0) + udDirs(
 const udIsUndes = id => udGroups().some(g => g.ids.includes(id)) || udDirs().some(f => udDirIds(f).includes(id));
 const udDirOf = id => udDirs().find(f => (f.ids || []).includes(id)) || null;
 const LSUBS = [['songs', 'All songs', () => ''], ['undes', 'Undesignated', () => ' · ' + udCount()]];
-const lsubRow = () => '<div class="lsub" role="group" aria-label="Library views">' + LSUBS.map(([k, l, n]) => '<button class="' + (st.lsub === k ? 'on' : '') + '" data-lsub="' + k + '" aria-pressed="' + (st.lsub === k) + '">' + l + n() + '</button>').join('') + '</div>';
+const lsubRow = () => '<div class="lsub" role="group" aria-label="Library views">' + LSUBS.concat(spMine().length ? [['phone', 'On this phone', () => ' · ' + spMine().length]] : []).map(([k, l, n]) => '<button class="' + (st.lsub === k ? 'on' : '') + '" data-lsub="' + k + '" aria-pressed="' + (st.lsub === k) + '">' + l + n() + '</button>').join('') + '</div>';
 function udRow(t, i, rel, list, c) { const nest = insNest(t), on = qOn(rel, t), inner = '<span>' + (i + 1) + '</span><b>' + insTitle(t) + '</b><span></span>';
   return '<li class="has-more' + (on ? ' on' + (A.paused ? ' paused' : '') : '') + '" data-qrel="' + rel + '" data-qk="' + esc(tkey(t)) + '" data-tid="' + esc(t.id) + '">' + (nest ? '<div class="psd" role="button" tabindex="0" data-udplay="' + i + '" data-udlist="' + list + '">' + inner + '</div>' : '<button data-udplay="' + i + '" data-udlist="' + list + '">' + inner + '</button>')
     + '<span></span><button class="smore" data-udmore="' + esc(t.id) + '" data-udc="' + (c ? esc(c.id) : '') + '" aria-label="More for ' + esc(t.title) + '">' + I.more + '</button></li>'; }
@@ -2977,7 +3023,7 @@ const HUB = { id: '', snap: null, ws: null, v: 0, back: 2000, pollT: null, pingT
 /* bh-connect3: Playback sync (Settings, per device, off until turned on). Off: this page neither shows nor controls your other devices
    and ignores their commands; songs that are only on your computer still play through it. */
 const hubSyncOn = () => { try { return localStorage.getItem('compass.hubSync') === '1'; } catch (e) { return false; } }; /* off until you turn it on (owner) */
-const HUB_ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on']);
+const HUB_ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on', 'send-ready']);
 function hubSkew(now) { const t = Date.now(); HUB.skews = HUB.skews.filter(x => t - x[0] < 600e3).concat([[t, now - t]]).slice(-12); HUB.skew = Math.max(...HUB.skews.map(x => x[1])); } /* server clock: the largest offset seen lately (delays only shrink it) */
 const hubNow = () => Date.now() + (HUB.skew || 0);
 HUB.id = (() => { const mk = () => 'w' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); try { let x = localStorage.getItem('compass.hubDevice'); if (!x || !/^[A-Za-z0-9_-]{8,64}$/.test(x)) { x = mk(); localStorage.setItem('compass.hubDevice', x); } return x; } catch (e) { return mk(); } })();
@@ -3006,12 +3052,12 @@ const hubWait = (f, ms) => new Promise(res => { const t0 = Date.now(), k = () =>
 const hubSeekTo = x => new Promise(res => { const t = setTimeout(res, 1500); A.addEventListener('seeked', () => { clearTimeout(t); res(); }, { once: true }); A.currentTime = x; });
 async function hubStart() { if (HUB.on) return; HUB.on = true;
   try { hubApply(await api('/v1/hub/register', { deviceId: HUB.id, name: hubName(), kind: hubMobile ? 'phone' : 'web', os: hubOs(), sync: hubSyncOn(), canPlay: hubSyncOn(), canOpenDaw: false })); document.documentElement.classList.toggle('hub-off', !hubSyncOn()); } catch (e) { HUB.on = false; return; }
-  hubSock(); clearInterval(HUB.pushT); HUB.pushT = setInterval(() => { if (!A.paused && Q.i >= 0) hubPush(false); }, 10000); }
+  spLoad().then(() => { sendsPull(true); if (spMine().length && spOnLibrary()) render(); }); hubSock(); clearInterval(HUB.pushT); HUB.pushT = setInterval(() => { if (!A.paused && Q.i >= 0) hubPush(false); }, 10000); }
 function hubResync() { hubStop(); HUB.follow = null; hubPaint(); hubStart(); } /* Playback sync switched */
 function hubStop() { HUB.on = false; clearTimeout(HUB.pollT); clearInterval(HUB.pingT); clearInterval(HUB.pushT); if (HUB.ws) { try { HUB.ws.close(); } catch (e) { } } HUB.ws = null; HUB.snap = null; }
 async function hubSock() { if (!HUB.on || HUB.ws) return;
   try { const t = await api('/v1/hub/ws-ticket', { device: HUB.id }); const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + t.url); HUB.ws = ws;
-    ws.onopen = () => { HUB.back = 2000; clearTimeout(HUB.pollT); clearInterval(HUB.pingT); HUB.pingT = setInterval(() => { try { ws.send(JSON.stringify({ t: 'ping' })); } catch (e) { } }, 20000); };
+    ws.onopen = () => { sendsPull(); HUB.back = 2000; clearTimeout(HUB.pollT); clearInterval(HUB.pingT); HUB.pingT = setInterval(() => { try { ws.send(JSON.stringify({ t: 'ping' })); } catch (e) { } }, 20000); };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.now) hubSkew(m.now); if (m.t === 'hub') hubApply(m); else if (m.t === 'cmd') { if (hubSyncOn() || HUB_ALWAYS.has(m.cmd)) hubCmd(m); } else if (m.t === 'error' && m.error) toast(m.error); };
     ws.onclose = () => { if (HUB.ws === ws) HUB.ws = null; clearInterval(HUB.pingT); if (!HUB.on) return; hubPoll(); setTimeout(hubSock, HUB.back); HUB.back = Math.min(30000, HUB.back * 2); };
   } catch (e) { HUB.ws = null; hubPoll(); setTimeout(hubSock, HUB.back); HUB.back = Math.min(30000, HUB.back * 2); } }
@@ -3027,7 +3073,7 @@ function hubApply(s) { if (!s || !s.devices) return; const was = HUB.snap; HUB.s
 function hubSend(to, cmd, args) { if (HUB.ws && HUB.ws.readyState === 1) { HUB.ws.send(JSON.stringify({ t: 'cmd', ref: 'c' + (++HUB.seq), to, cmd, args: args || {} })); return Promise.resolve(); }
   return api('/v1/hub/cmd', { device: HUB.id, to, cmd, args: args || {} }).catch(e => { toast(e.message); throw e; }); }
 /* what this page plays, for the other devices; claim: playback was started here */
-function hubState() { const it = Q.list[Q.i]; if (!it) return null; const ids = Q.list.map(x => x.id || ''), all = ids.every(Boolean), c = Q.rel && Q.rel.startsWith('p:') ? colOf(Q.rel.slice(2)) : null, alb = Q.rel && !/^[pfh]:/.test(Q.rel) ? Q.rel : null;
+function hubState() { const it = Q.list[Q.i]; if (!it || /^sp:/.test(Q.rel || '')) return null; /* bh-sendphone: songs kept on this phone are not shared with other devices */ const ids = Q.list.map(x => x.id || ''), all = ids.every(Boolean), c = Q.rel && Q.rel.startsWith('p:') ? colOf(Q.rel.slice(2)) : null, alb = Q.rel && !/^[pfh]:/.test(Q.rel) ? Q.rel : null;
   return { colId: c ? c.id : alb ? 'r:' + alb : null, trackId: it.id || null, trackIds: all ? ids : (it.id ? [it.id] : []), index: all ? Q.i : 0, title: it.n || '', artist: Q.t.artist || '', album: Q.t.title || '', cover: c && c.cover ? 'art:' + c.cover : (/^https:/.test(Q.t.cover || '') ? Q.t.cover : ''), position: A.currentTime || 0, duration: isFinite(A.duration) ? A.duration : 0, paused: A.paused, volume: A.volume, muted: A.muted, repeat: Q.rep || 'off', age: 0 }; }
 function hubPush(claim) { if (!HUB.on || !HUB.snap || !hubSyncOn() || HUB.quiet) return; if (!claim && HUB.snap.active !== HUB.id) return; const state = hubState(); if (!state) return;
   if (HUB.ws && HUB.ws.readyState === 1) HUB.ws.send(JSON.stringify({ t: 'state', claim: !!claim, state })); else api('/v1/hub/state', { device: HUB.id, claim: !!claim, state }).then(r => { if (r && r.taken && HUB.snap) { HUB.snap.active = HUB.id; hubPaint(); } }).catch(() => {}); }
@@ -3040,6 +3086,7 @@ async function hubCmd(ev) { const a = ev.args || {};
     case 'pause': A.pause(); break; case 'resume': if (Q.i >= 0) A.play().catch(() => {}); break;
     case 'seek': if (A.duration) A.currentTime = Math.min(a.position, A.duration); break; case 'next': playAt(Q.i + 1); break; case 'prev': playAt(Q.i - 1); break;
     case 'volume': A.volume = a.volume; if (a.muted != null) A.muted = a.muted; hubPush(false); break;
+    case 'send-ready': sendsPull(true); break; /* bh-sendphone: the computer sent a song */
     case 'file-ready': { const w = HUB.waits[a.key]; if (w) { delete HUB.waits[a.key]; w(a); } break; }
   } }
 /* play songs by their library ids (what another device was playing, or asked for) */
