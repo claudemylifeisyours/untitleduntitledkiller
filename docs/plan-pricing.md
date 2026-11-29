@@ -70,3 +70,18 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
   **5 GB**, then stop uploading. Their **metadata** (names, covers, tracklists) **always syncs**, so people see
   everything on every device but can only play the songs that fit. That gap is the push to get cloud storage. (Live now:
   the 5 GB cap holds, the free week's time limit is off until release, and the library list always syncs.)
+- **Over 5 GB (owner, 2026-11-29):** songs past the 5 GB keep showing on every device (cover and details only). Pressing
+  play on another device says the song isn't saved on this device. No sync: those songs are completely local.
+
+## Conflicts with how the app works today (found 2026-11-29; decide before release in December)
+1. **Compass Connect relay:** the desktop uploads a computer-only song to Compass's server (kept 24 h, NOT counted
+   against storage) so the phone can play it (`backend/token-server/src/hub.js`, relay). That lets free users play
+   every local song anywhere, past the 5 GB, through our servers for free.
+2. **"Download" asks the computer to upload:** on phone/web, tapping download on a computer-only project asks the
+   computer to upload it on its next sync (`index.html` ~15257, `/v1/cloud/requests`). That's sync. Past 5 GB it can't
+   work, so the button promises something it can't do.
+3. **"Will need to be downloaded":** a song that's only on the computer can't be downloaded on the phone, since it was
+   never uploaded. The message has to say where it is ("Only on <computer name>").
+4. **Pricing table says Free has no cloud after the 1-week trial.** The new rule is 5 GB free, always. Table needs updating.
+5. **Pricing says Free's self-hosted server works on the same Wi-Fi.** The new rule says over-5 GB songs are completely
+   local (no same-Wi-Fi playing), and the drawer rules also say no same-Wi-Fi access on Free.
