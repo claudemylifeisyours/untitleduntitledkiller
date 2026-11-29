@@ -23,6 +23,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Converter: Save to › New project makes a project named after the playlist or source. Convert closes the window and keeps working in the background, with its progress at the bottom of the window.
 - Owned digital albums: click the green seal for the copy number, edition and mint date. Hover a disc's icon to get a play key for that disc.
 - A song's date shows the date of the version that plays (Original shows the song's own date).
+- Renaming a project or folder on its page: Enter saves, Esc puts the old name back.
 
 ## 2.0.147 · 2026-11-29
 
