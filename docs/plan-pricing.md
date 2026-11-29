@@ -94,3 +94,7 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
 4. Pricing table updated: Free has 5 GB, always.
 5. **Same Wi-Fi playing is allowed on Free, as a stream only.** The song is never saved on the other device, unless it
    was sent through a share link (share links can be saved or downloaded).
+- **Paid version of the app (owner, 2026-11-29):** Music Player Pro (bought or subscribed, any way) removes **all**
+  restrictions on syncing: Content Drawer sync, version control sync, no 5 GB-style per-feature limits. The only thing
+  it still needs is **cloud storage** to sync into (a storage plan, Apple Pro's 300 GB, or the +500 GB add-on). Pro without
+  storage = everything unlocked, nowhere to sync to yet.
