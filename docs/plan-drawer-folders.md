@@ -191,3 +191,7 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
   custom folders, importing non-song files, Create version… and custom icons need Artist or above, with a one-line
   upgrade prompt when tried. Anything already filed in 2.0.129 stays visible, movable, exportable and deletable.
   Everything that was free before the drawer (Track Menu audio folders and DAW files, Creator, covers) stays free.
+- **Cover art (owner, 2026-11-29):** "you can upload an unlimited amount of cover arts on any plan. but u cannot upload
+  your cover arts project file unless you have a paid plan." Cover art images (Materials › Cover Art, any number) are
+  free on every plan. Their project files (.psd, .ai, .afdesign, .xcf, .procreate, Canva/Picsart/Adobe links, Cover Art ›
+  Project Files) need Artist or above.
