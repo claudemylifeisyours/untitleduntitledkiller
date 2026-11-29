@@ -215,3 +215,7 @@ The local drawer is served by the computer's own Compass server (the "Self-hoste
     Vinyls; on **cover art**: Materials › Cover Art;
   - anywhere else (Library, Feed…): where you last were in the drawer.
   If it's already open, it stays where it is unless you click "Go to current" in the header.
+- **Quick Drawer (owner, 2026-11-29):** replaces the Creator's early built-in drawer inside the editors (CD, vinyl,
+  cover art). A very simple drawer in a **small square window** that shows **icons of image assets** (cover art first).
+  Find a picture and drop it into what you're making. **Dynamic** (opens on the current project's images, like the full
+  drawer) and **searchable**. A button in it opens the full Content Drawer at the same place.
