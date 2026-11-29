@@ -12,6 +12,12 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.136 · 2026-11-29
+
+- The pills under a project's tracklist are now linked Content Drawer folders. Click one to open it in place, right-click to choose up to 6 folders, drag to reorder, and drop files on a pill to file them there.
+- Themes trimmed to Movie, Crystal, Classic, Red Bitch, Green Dickhead and the new Unnamed Bitch, all with round icons. If you used a theme that's gone, you're on Movie now.
+- The version now reads Alpha 0.2.<n>, matching the update you're running.
+
 ## 2.0.135 · 2026-11-29
 
 - One Content Drawer everywhere: the Creator's old built-in drawer is gone, and Ctrl+Space opens the same drawer there too.
