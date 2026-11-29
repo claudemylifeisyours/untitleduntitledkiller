@@ -7,19 +7,17 @@ Folder names below are Claude's proposal (the owner said "you can come up with t
 - Everything in the Content Drawer lives in the person's Compass cloud: files, folders, icons, links, versions. The same
   drawer opens on desktop, web and phone. The computer keeps a local copy only as a cache (fast, works offline, syncs
   back when online). Deleting the cache loses nothing.
-- Signing in is needed to use the drawer. Files count against the account's cloud storage.
+- Cloud sync needs a paid plan and sign-in; cloud files count against the plan's storage. The free drawer is local.
 - **Goal (owner, 2026-11-29):** offer storage, but make sure paid people almost NEVER max it out, while the
   subscription stays necessary.
 - **Tiers (owner; tiers in docs/plan-pricing.md):** the Content Drawer is open to everyone.
-  - **Free:** the drawer works **only fully local**: on the computer, not backed up, no cloud sync. Version control
-    (branches, history) works too, but stores plain full copies on the hard drive, so it grows. That disk use is the
-    reason to subscribe. No compression, no de-duplication, no clean-up tools.
-  - **Paid (any plan):** the cloud drawer inside the plan's storage, plus local drawers if wanted. All the storage
-    optimisation runs for them (below), so they almost never fill their plan.
+  - **Free (owner changed his mind, 2026-11-29):** the drawer is free for everyone, but **local only**: on the
+    computer, no cloud sync, **no version control** (no branches, no history), no optimisation features.
+  - **Paid (any plan):** cloud sync inside the plan's storage, **version control** (branches, history, commits), and
+    all the storage optimisation (below), so they almost never fill their plan. Local drawers stay available too.
   - **Locally hosted collab storage** (sharing from your own computer): **Collective and Label only**.
   - **Quiet, not hidden:** the optimisation is simply part of paid plans. Free users don't see locked buttons or nags
-    for it. Honesty rules still hold: the free drawer always shows its true size on disk, warns before the disk gets
-    low, and lets people delete old versions themselves, so nobody's computer fills up without warning.
+    for it. The free drawer still shows its true size on disk.
 - **Storage tools (owner; paid plans only):**
   - **Automatic compression**, on by default and switchable: WAV/AIFF are stored as lossless FLAC (bit-identical when
     exported back), images as lossless WebP/PNG-optimised, project files zipped. Optional lossy settings for demos only
