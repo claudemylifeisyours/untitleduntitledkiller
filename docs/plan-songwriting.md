@@ -31,3 +31,23 @@ Rhymers Block is the reference for the writing feel only: you write lyrics with 
 ## Later
 - Lyrics shown in Now Playing, the CD Player and on store albums, and timed lyrics, from the tap-to-mark timestamps.
 - Lyric credits on the song: writers and splits.
+
+## Entry points and feel (owner, 2026-11-29)
+- **Phone:** a **Songwriting** tab in the bottom tab bar, with a **feather pen** icon. Today the bar has Library, the CD Player in the centre and Store; the new tab sits in it without crowding the centre disc.
+- **Desktop and web projects:** a **feather pen** key sits beside each track's ⋯ in the tracklist. It opens that track's lyrics to view or edit, or starts new ones. The key is lit when the song has lyrics.
+- **Phone tracks:** no extra key on the row. The track's ⋯ menu has **Open in Songwriting**, with the feather icon, near the top.
+- **Declutter the phone track menu.** Keep the everyday items at the top:
+  1. Play
+  2. Add to queue
+  3. Open in Songwriting
+  4. Versions
+  5. Export
+  6. Add to ›
+
+  Group the rest under one **More ›** row: Open in FL Studio (the DAW), Details…, Link instrumental…, Move to undesignated, Move to instrumentals. Every row's icon must match what it does: Move to instrumentals must not use a link icon.
+- **Google Docs for lyrics:** live editing together. Everyone with access sees each other's cursors, names and colours, and typing appears as it happens. It also has:
+  - comments on a selected line or word, with replies and Resolve;
+  - suggestion mode: edits show as suggestions the owner accepts or rejects;
+  - version history, with named versions and Restore;
+  - share with view, comment or edit access (Lyrics & notes permissions for project collaborators, or a direct share);
+  - offline edits that merge when you're back online.
