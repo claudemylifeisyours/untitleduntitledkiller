@@ -93,7 +93,7 @@ const errs = [];
       ok(tone === 'dark' ? /rgb\((2[0-9]|3[0-9]), (1[0-9]|2[0-9]), (\d|1\d)\)/.test(r.bg) : /rgb\(25[0-9], 24[0-9], 2[2-3][0-9]\)/.test(r.bg), `Pudding Cap ${tone} is ${tone === 'dark' ? 'chocolate' : 'vanilla'}`, r.bg);
       const a0 = await ev(() => { const b = document.querySelector('#main .btn:not(.primary)') || document.querySelector('.btn'); b.dataset.t = 1; const rest = getComputedStyle(b); return { sh: rest.boxShadow, tf: rest.transform, bg: rest.backgroundImage }; });
       await ev(() => document.querySelector('[data-t]').classList.add('pressed')); await sleep(300);
-      const c0 = await ev(() => { const b = document.querySelector('[data-t]'), p = getComputedStyle(b); const r = { sh: p.boxShadow, tf: p.transform }; b.classList.remove('pressed'); delete b.dataset.t; return r; });
+      const c0 = await ev(() => { const b = document.querySelector('[data-t]'); b.getAnimations().forEach(a => a.finish()); /* a slow first frame can leave the 0.08s press transition at its start; settle it before reading */ const p = getComputedStyle(b); const r = { sh: p.boxShadow, tf: p.transform }; b.classList.remove('pressed'); delete b.dataset.t; return r; });
       const k = { a: a0, c: c0 };
       ok(/rgba?\(.*\) 0px 4px 0px/.test(k.a.sh) && k.a.bg.includes('gradient') && k.c.tf !== k.a.tf && /matrix\(1, 0, 0, 1, 0, 3\)/.test(k.c.tf) && k.c.sh !== k.a.sh, `Pudding Cap ${tone}: a button is a raised keycap (translucent base) and sinks 3px when pressed`, k);
       if (tone === 'dark') await shot('pudding-cap-chocolate'); else await shot('pudding-cap-vanilla');
