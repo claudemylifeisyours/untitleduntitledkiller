@@ -17,6 +17,14 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: collaborators send contributions with what, why and what it is for. You review them in Notifications › Projects (Notifications now switches between Social and Projects): Commit all or only some parts, Keep as a version, or Decline. A contribution is always a new version; nothing is overwritten unless you tick Overwrite. Lock someone out of their folder, or remove them (optionally sending them a copy of their contributions).
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 
+## 2.0.146 · 2026-11-29
+
+- Ctrl+Z with nothing to undo (or redo), and pinning a project, no longer show a note over the page.
+- Creator tabs: a long project name ends in … and no longer runs under the tab's ×.
+- Creator (Simple): the player island takes the place of the Creator's own little player, so there's one player and it never covers the toolbar.
+- Fixed: the sidebar could slide sideways and cut off the start of every label. The footer now wraps instead.
+- The play key on album covers has a light outline, so it shows on dark covers.
+
 ## 2.0.145 · 2026-11-29
 
 - Pages use the full height again: the player island floats instead of taking a strip across the top. Drag the island or its card anywhere and it snaps to the corners or the middle of the top and bottom.
