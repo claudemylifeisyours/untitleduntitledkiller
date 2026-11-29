@@ -11,11 +11,18 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls: "Missed call", "Call declined" and "Call · 3:12" lines appear in the chat, with Call back on missed calls; a missed call also pops up in the corner.
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
-- Group projects: a Collaborators key on the project page (after Share). Invite people with an expiring link you can revoke, or from Social (a card in your chat with Accept and Decline, plus a notification). Each person gets a role (Engineer, Producer, Graphic Artist, Manager, Label, Songwriter or your own mix) and you can change what they can do in each of the ten areas at any time: Hidden, View, View & export or Contribute. A collaborator only ever receives what you allow; what is hidden is never sent to their computer.
-- Group projects: accepted projects show in Library › Shared with me, with the owner's name and your role. It is read-only except where you may contribute.
-- Group projects: a collaborator folder in the Content Drawer (right-click › New collaborator folder…) asks who it is for. Everything that person sends carries their round profile picture as a badge on its top-right corner, on drawer tiles, list rows and quick-view tiles.
-- Group projects: collaborators send contributions with what, why and what it is for. You review them in Notifications › Projects (Notifications now switches between Social and Projects): Commit all or only some parts, Keep as a version, or Decline. A contribution is always a new version; nothing is overwritten unless you tick Overwrite. Lock someone out of their folder, or remove them (optionally sending them a copy of their contributions).
-- Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
+
+## 2.0.148 · 2026-11-29
+
+- Animation style in Settings: Liquid Glass (the springy glass motion) or Plain (simple, still changes). Sliding highlights can be turned off on their own, and Reduce animations stops them too.
+- New style: Tamed, a rose-pink on wine-black look with a blush light mode.
+- CD Creator Simple view: the case sits still until you press Spin.
+- Creator: New cover and New vinyl can start blank, with no project. Link it to a project later.
+- The Cover window shows the cover art made in the Creator. Pick it and Save cover to make it the project's cover.
+- Click the cover or song name on the player bar or the island to open the project or album that's playing.
+- Converter: Save to › New project makes a project named after the playlist or source. Convert closes the window and keeps working in the background, with its progress at the bottom of the window.
+- Owned digital albums: click the green seal for the copy number, edition and mint date. Hover a disc's icon to get a play key for that disc.
+- A song's date shows the date of the version that plays (Original shows the song's own date).
 
 ## 2.0.147 · 2026-11-29
 
