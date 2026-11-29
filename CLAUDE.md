@@ -41,6 +41,11 @@
 ## Bug tracker
 - https://claude.ai/artifact/VL6gMpzvNqRXFckRY3D1fF (source: docs/tracker/bugs.json + docs/tracker/template.html, built by docs/tracker/build.py into docs/bug-tracker.html). Before updating it, read the live page and copy any reported bugs (by: "report") into bugs.json; then rebuild and republish the same file.
 
+## Stable build for testers (owner, 2026-11-29)
+- The goal is a very stable build that people can download from the link and work in.
+- Before any update goes live, run the **full regression**: every desktop and web suite plus the worker tests. Use scratchpad tools/full-regress.sh. The suites that cover only the change are not enough.
+- After each publish, check the live update: every file in latest.json downloads and matches its sha256, and /download/windows serves the installer. New installs update themselves from the old installer, so this path must never break.
+
 ## Testing UI (owner, 2026-11-29)
 - Every UI change is checked in BOTH light and dark mode (screenshots of both) before it ships. A button with no visible icon or label counts as broken.
   Helper: scratchpad tools/tones.js (desktop) shoots each step in light and dark.
