@@ -12,6 +12,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.137 · 2026-11-29
+
+- New themes: Pudding Cap (chocolate in dark mode, vanilla in light) with 3D keycap buttons and switch clicks, and Soundboard, styled like a dial telephone.
+- Content Drawer: right-click a file and choose Send to… to put it in another project or folder. A copy takes no extra space until you change or rename it.
+- Content Drawer: folders are in the cloud by default. Turn on Keep on this computer for a whole folder, or export a single file to your drive.
+- Removed duplicate buttons: the extra Settings gear, the version label that opened updates, a second drawer button in the player bar, and doubled Cancel and playback controls.
+
 ## 2.0.136 · 2026-11-29
 
 - The pills under a project's tracklist are now linked Content Drawer folders. Click one to open it in place, right-click to choose up to 6 folders, drag to reorder, and drop files on a pill to file them there.
