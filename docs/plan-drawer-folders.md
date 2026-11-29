@@ -256,3 +256,13 @@ The row of pills under a project's tracklist (today: "Undesignated · 0" and "In
 - **Dynamic opening** (dwHere): a closed drawer opens on a song's track folder (its track menu open, or a song selected), in the Creator on Materials › CDs / Vinyls / Cover Art (the CD's or vinyl's own file picked), on a project page on the
   project's current version (Master, or the version you were last in: DW.ver), anywhere else where it was last. An open drawer stays put. The header's "Go to current" goes there, hidden when there is nothing current.
 - Tests: desktop/test/make-fixture.js (a fresh data folder with a project, 3 songs, a cover, a CD and a vinyl; the suites use it when COMPASS_CFG is not set), quick-drawer.e2e.js, content-drawer.e2e.js (rewritten).
+
+## Send to, and light copies (owner, 2026-11-29) — next after the folder deck
+- **Right-click a file › Send to…** opens a picker of projects, versions and folders (search, recent places first). Send
+  to a folder in the same project moves it; to another project or version it copies it (with Move instead as a choice).
+  Multi-select works.
+- **Dragging between folders that sit in different projects or versions copies** (inside the same parent folder it
+  moves, as today).
+- **Light copies:** a copy points at the same stored file, so it takes no extra space. It only becomes a true, separate
+  copy when one side is **changed or renamed** (copy-on-write). Deleting one side never deletes the other. The drawer
+  shows a small "linked copy" mark until then. Storage counts each stored file once.
