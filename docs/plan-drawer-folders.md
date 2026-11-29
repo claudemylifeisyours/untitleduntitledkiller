@@ -266,3 +266,12 @@ The row of pills under a project's tracklist (today: "Undesignated · 0" and "In
 - **Light copies:** a copy points at the same stored file, so it takes no extra space. It only becomes a true, separate
   copy when one side is **changed or renamed** (copy-on-write). Deleting one side never deletes the other. The drawer
   shows a small "linked copy" mark until then. Storage counts each stored file once.
+
+## Cloud by default, keep folders on this computer (owner, 2026-11-29)
+- On a subscription plan, **everything in the Content Drawer lives in the cloud automatically.**
+- **Keep on this computer** is a per-**folder** switch (right-click a folder › Keep on this computer). Kept folders stay
+  downloaded and work offline; everything else is cloud-only and downloads when opened (with a small cloud mark, and a
+  short local cache that can be cleared).
+- **Single files can't be kept on their own.** To keep one item offline, **Export** it to a folder on your drive (right-click
+  › Export…).
+- Free plan: unchanged (the drawer is local only).
