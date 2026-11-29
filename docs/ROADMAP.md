@@ -176,4 +176,4 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 ## Version label (owner, 2026-11-29)
 - The app is in alpha. From 2.0.133 the version shows as **"Alpha 0.2.<n>"** (2.0.133 → Alpha 0.2.133). The internal
   version number stays 2.0.<n> so the updater keeps working (it only offers a higher number); only the label changes.
-- Git branch `alpha-0.2.133` marks this point.
+- The next build shows the Alpha label (owner meant a build, not a git branch).
