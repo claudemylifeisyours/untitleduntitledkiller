@@ -12,6 +12,15 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.129 · 2026-11-29
+
+- Content Drawer: every project gets a Master folder, and right-click › Create version… adds more (like Deluxe).
+- Tracks are numbered folders that follow the tracklist (reorder or rename a song and its folder follows). Each has Song, Instrumental and Audio, each with Project Files for DAW sessions.
+- Materials: Cover Art, CDs, Vinyls (your Creator designs show here), Kits, Marketing and Project Files with Web Links for Canva, Picsart, Adobe and Figma projects.
+- Filters: Project files, narrowed to Song, Instrumental, Audio, Cover Art, Marketing or Other.
+- Every folder has an icon: pick one from the library, use a picture, or reset it.
+- Drop audio on a song's Instrumental folder to link it as the instrumental. Drag the line between the folder tree and the files to make the tree wider.
+
 ## 2.0.128 · 2026-11-29
 
 - Ctrl + scroll wheel switches pages from anywhere: down goes to the next page in the menu, up to the previous one. It stays out of the way where Ctrl + scroll already zooms (Creator, CD viewer). Turn it off in Settings › Sidebar.
