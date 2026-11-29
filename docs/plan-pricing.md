@@ -98,3 +98,6 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
   restrictions on syncing: Content Drawer sync, version control sync, no 5 GB-style per-feature limits. The only thing
   it still needs is **cloud storage** to sync into (a storage plan, Apple Pro's 300 GB, or the +500 GB add-on). Pro without
   storage = everything unlocked, nowhere to sync to yet.
+  - With Pro you can also **download songs straight off your own computer** onto your other devices (phone, web,
+    another computer), not just stream them, and from anywhere (through Compass's connection service). That transfer
+    comes from your computer, so it needs no cloud storage. (Free: same Wi-Fi, stream only.)
