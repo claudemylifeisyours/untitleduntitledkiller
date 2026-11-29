@@ -794,6 +794,16 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .drawers .cuts-h { grid-row: 1; justify-self: start; } .drawers .cuts:not(.instd) .cuts-h { grid-column: 1; } .drawers .instd .cuts-h { grid-column: 2; } .drawers > .cuts:only-child .cuts-h { grid-column: 1; }
 .drawers .cuts-list { grid-column: 1 / -1; margin-left: -5px; margin-right: -5px; } .drawers .cuts:not(.instd) .cuts-list { grid-row: 2; } .drawers .instd .cuts-list { grid-row: 3; }
 .inst-add { padding: 4px 14px 6px; }
+/* the folder deck: pills that wrap, each folder's contents open full width below the pills */
+.drawers.deck { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; } .drawers.deck .cuts-h { order: 1; max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .drawers.deck .cuts-list { order: 2; flex: 1 1 100%; min-width: 0; margin: 0; box-sizing: border-box; }
+.deck-play { display: inline-grid; place-items: center; border-radius: 50%; } .deck-play:hover { color: var(--accent, #78bcff); } .drawers.deck .cuts.open > .cuts-h { background: color-mix(in srgb, var(--accent, #78bcff) 22%, var(--field, transparent)); border-color: var(--accent, #78bcff); color: var(--ink); box-shadow: 0 2px 0 var(--accent, #78bcff); } .drawers.deck .cuts.open > .cuts-list { border: 1px solid var(--accent, #78bcff); border-top-width: 2px; }
+.deck-plus, .deck-link { order: 1; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; color: var(--ink2); background: transparent; border: 1px solid var(--line); font-weight: 700; font-size: 14px; cursor: pointer; max-width: 100%; } .deck-plus:hover, .deck-link:hover { color: var(--ink); }
+.deck-link { border-style: dashed; background: transparent; color: var(--ink2); } .deck-plus { padding: 8px 14px; min-width: 40px; justify-content: center; } .deck-p.dk-drag { opacity: .45; } .deck-p.dk-bef { box-shadow: -3px 0 0 var(--accent, #78bcff); } .deck-p.dk-aft { box-shadow: 3px 0 0 var(--accent, #78bcff); }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; padding: 10px; } .dk-grid .cuts-empty { grid-column: 1 / -1; }
+.dk-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink2); cursor: pointer; font: inherit; } .dk-t:hover, .dk-t:focus-visible { border-color: var(--line); color: var(--ink); }
+.dk-th { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--ink) 7%, transparent); } .dk-th img { width: 100%; height: 100%; object-fit: cover; } .dk-gl { display: grid; place-items: center; font-style: normal; }
+.dk-n { font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.deck-p.dg-over, .cuts.dk.dg-over .cuts-h { border-color: var(--accent, #78bcff); color: var(--ink); background: color-mix(in srgb, var(--accent, #78bcff) 12%, transparent); }
 /* a linked instrumental's title: "Name (Song)"; the song in brackets is a button that plays it. A song with an instrumental gets a small label */
 .inst-of { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: var(--accent, #78bcff); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; } .inst-of:hover { text-decoration-color: currentColor; } .inst-of:focus-visible { outline: 2px solid var(--accent, #78bcff); outline-offset: 2px; border-radius: 3px; }
 .inst-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--accent, #78bcff) 55%, transparent); background: color-mix(in srgb, var(--accent, #78bcff) 12%, transparent); color: var(--ink); font: 700 11.5px Arial, sans-serif; letter-spacing: .02em; vertical-align: 1px; cursor: pointer; } .inst-chip:hover { background: color-mix(in srgb, var(--accent, #78bcff) 24%, transparent); } .inst-chip:focus-visible { outline: 2px solid var(--accent, #78bcff); outline-offset: 2px; }
@@ -5971,8 +5981,8 @@ const colhead = `<div class="colhead"><span></span><span>Title</span><span></spa
 /* bh-addlib: the undesignated drawer: c.cuts holds songs that belong to the project but aren't on its tracklist */
 const cutIds = c => { const on = new Set(c.tracks || []); return [...new Set((c.cuts || []).filter(id => !on.has(id) && trk(id)))]; };
 const cutsShown = c => !!c && !isFolder(c) && !isMine(c) && S.prefs.cutsDrawer !== false && !c.cutsHidden;
-function cutsHTML(c) { if (!cutsShown(c)) return ''; const ids = cutIds(c), open = !!(UI.cutsOpen || {})[c.id];
-  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}"><button class="cuts-h" data-act="cuts-tog" data-id="${c.id}" aria-expanded="${open}" title="Right-click for options">${ico('next', 14)} Undesignated · ${ids.length}</button>${open ? `<div class="cuts-list">${ids.map((id, i) => rowHTML(trk(id), i, true).replace('data-row="col"', 'data-row="cut"')).join('') || '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>'}</div>` : ''}</div>`; }
+function cutsHTML(c) { if (!cutsShown(c)) return ''; const ids = cutIds(c), open = deckOpen(c, DECK_UN);
+  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_UN}">${deckPillHTML(c, DECK_UN, 'Undesignated', ids.length, open)}${open ? `<div class="cuts-list">${ids.map((id, i) => rowHTML(trk(id), i, true).replace('data-row="col"', 'data-row="cut"')).join('') || '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>'}</div>` : ''}</div>`; }
 function cutsMove(c, id, into, disc) { if (!c) return false; c.cuts = (c.cuts || []).filter(x => x !== id); if (c.inst) c.inst = c.inst.filter(x => x !== id); /* bh-instrumentals: a song is in one place only */
   if (into) { if (c.tracks.includes(id)) return false; c.tracks.push(id); if (disc && hasDiscs(c) && c.discs.some(d => d.id === disc)) { c.discOf = c.discOf || {}; c.discOf[id] = disc; } }
   else { c.tracks = c.tracks.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.cuts.push(id); }
@@ -6003,9 +6013,49 @@ const instName = t => t ? dispTitle(t) : '';
 function instTitle(t) { const s = instOf(t), it = s.length ? null : instsFor(t)[0], so = s.length && trk(s[0]);
   return esc(dispTitle(t)) + (so ? ` (<button class="inst-of" data-act="inst-play" data-id="${so.id}" title="Play ${esc(instName(so))}">${esc(instName(so))}</button>)` : '')
     + (it ? `<button class="inst-chip" data-act="inst-play" data-id="${it.id}" title="Play the instrumental: ${esc(instName(it))}">${ico('wave', 11)}Instrumental</button>` : ''); }
-function instHTML(c) { if (!instShown(c)) return ''; const ids = instIds(c), open = !!(UI.instOpen || {})[c.id], ro = isFrozen(c);
-  return `<div class="cuts instd ${open ? 'open' : ''}" data-id="${c.id}"><button class="cuts-h" data-act="inst-tog" data-id="${c.id}" aria-expanded="${open}" title="Right-click for options">${ico('next', 14)} Instrumentals · ${ids.length}</button>${open ? `<div class="cuts-list">${ids.map((id, i) => rowHTML(trk(id), i, true).replace('data-row="col"', 'data-row="inst"')).join('') || '<p class="faint small cuts-empty">Instrumentals of this project’s songs. Drag songs or audio files here, or use “Move to instrumentals” in a song’s menu. Link one to its song with “Link to song…”.</p>'}${ro ? '' : `<div class="crow inst-add"><button class="btn sm" data-act="inst-addfiles" data-id="${c.id}">${ico('upload', 13)} Add instrumentals…</button></div>`}</div>` : ''}</div>`; }
-const drawersHTML = c => { const h = cutsHTML(c) + instHTML(c); return h ? `<div class="drawers">${h}</div>` : ''; };
+function instHTML(c) { if (!instShown(c)) return ''; const ids = instIds(c), open = deckOpen(c, DECK_IN), ro = isFrozen(c);
+  return `<div class="cuts instd ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_IN}">${deckPillHTML(c, DECK_IN, 'Instrumentals', ids.length, open)}${open ? `<div class="cuts-list">${ids.map((id, i) => rowHTML(trk(id), i, true).replace('data-row="col"', 'data-row="inst"')).join('') || '<p class="faint small cuts-empty">Instrumentals of this project’s songs. Drag songs or audio files here, or use “Move to instrumentals” in a song’s menu. Link one to its song with “Link to song…”.</p>'}${ro ? '' : `<div class="crow inst-add"><button class="btn sm" data-act="inst-addfiles" data-id="${c.id}">${ico('upload', 13)} Add instrumentals…</button></div>`}</div>` : ''}</div>`; }
+/* The folder deck: the row of pills under a project's tracklist. Each pill is a folder of the project's Content Drawer and toggles its contents open right
+   under the row. Undesignated (~m.tr.un) and Instrumentals (~m.tr.in) are the defaults and play, drag and menu as their drawers always did; any other drawer
+   folder (Materials › Cover Art, Marketing, a folder of your own) opens as a thumbnail grid. Stored on the project (c.deck: { f: [folder ids], open: { id: true } },
+   synced with it; no c.deck.f means the two defaults). Up to 6 pills; none: a hollow "Link folder"; fewer than 6: a "+" at the end. */
+const DECK_MAX = 6, DECK_UN = '~m.tr.un', DECK_IN = '~m.tr.in';
+const deckOpen = (c, f) => { const U = f === DECK_UN ? UI.cutsOpen : f === DECK_IN ? UI.instOpen : null; if (U && c.id in U) return !!U[c.id]; return !!(c.deck && c.deck.open && c.deck.open[f]); };
+function deckSetOpen(c, f, on) { const u = f === DECK_UN ? 'cutsOpen' : f === DECK_IN ? 'instOpen' : null; if (u) UI[u] = { ...(UI[u] || {}), [c.id]: on };
+  c.deck = c.deck || {}; c.deck.open = { ...(c.deck.open || {}) }; if (on) c.deck.open[f] = true; else delete c.deck.open[f]; save(); }
+function deckList(c) { if (!c || isFolder(c) || isMine(c)) return []; const L = c.deck && Array.isArray(c.deck.f) ? c.deck.f : [DECK_UN, DECK_IN], seen = new Set();
+  return L.filter(f => { if (typeof f !== 'string' || seen.has(f)) return false; seen.add(f); return f === DECK_UN ? cutsShown(c) : f === DECK_IN ? instShown(c) : !!drwFolder(c, f); }).slice(0, DECK_MAX); }
+const deckName = (c, f) => f === DECK_UN ? 'Undesignated' : f === DECK_IN ? 'Instrumentals' : (drwFolder(c, f) || {}).name || 'Folder';
+const deckCount = (c, f) => drwCount(c, f);
+function deckPillHTML(c, f, name, n, open) { return `<button class="cuts-h deck-p" data-act="deck-tog" data-id="${c.id}" data-k="${esc(f)}" draggable="true" aria-expanded="${open}" title="Click to open or close. Right-click for options. Drag to reorder.">${f === DECK_UN || f === DECK_IN ? `<span class="deck-play" role="button" tabindex="-1" data-act="deck-play" data-id="${c.id}" data-k="${f}" aria-label="Play ${esc(name)}" title="Play ${esc(name)} as a list">${ico('play', 13)}</span>` : drwIconHTML(c, f, 14)} ${esc(name)} · ${n}</button>`; }
+/* what a non-song folder holds, for its thumbnail grid: its folders, then its files */
+function deckItems(c, f) { const filed = drwAssets(c, true).filter(a => drwIn(c, a) === f), more = DRW_SYS[f] ? drwTypeAssets(c, f).filter(a => !filed.some(b => b.src === a.src)) : [], virt = drwVAssets(c, f).filter(a => ![...filed, ...more].some(b => b.src === a.src));
+  return { kids: drwKids(c, f), assets: [...virt, ...filed, ...more] }; }
+const DECK_TRY = new Set();
+function deckGridHTML(c, f) { const { kids, assets } = deckItems(c, f);
+  const th = a => { const u = drwThumb(a), gl = drwGlyph(a, 22); if (!u && !srcs[a.src] && !/^(daw|link|ver|file|cdd|vnd|audio)$/.test(a.type) && !DECK_TRY.has(a.src)) { DECK_TRY.add(a.src); DB.get(a.src).then(b => { if (b && !srcs[a.src]) { srcs[a.src] = URL.createObjectURL(b); deckPaint(c); } }).catch(() => { }); }
+    return u ? `<img src="${u}" alt="" draggable="false" loading="lazy">` : gl ? `<i class="dk-gl">${gl}</i>` : `<i class="dk-gl">${ico(a.type === 'audio' ? 'music' : 'image', 22)}</i>`; };
+  const t = [...kids.map(k => `<button class="dk-t dk-f" data-act="deck-item" data-id="${c.id}" data-k="${esc(f)}" data-loc="${esc(drwLoc(c.id, k.id))}" title="${esc(k.name)}. Double-click to open in the Content Drawer."><span class="dk-th">${ico('folder', 30)}</span><span class="dk-n">${esc(k.name)}</span></button>`),
+    ...assets.map(a => `<button class="dk-t" data-act="deck-item" data-id="${c.id}" data-k="${esc(f)}" data-loc="${esc(drwLoc(c.id, f))}" data-src="${esc(a.src)}" title="${esc(a.name)}. Double-click to open in the Content Drawer."><span class="dk-th">${th(a)}</span><span class="dk-n">${esc(a.name)}</span></button>`)];
+  return t.join('') || '<p class="faint small cuts-empty">Nothing in this folder yet. Drop files on its pill, or add them in the Content Drawer.</p>'; }
+function deckHTML(c, f) { if (f === DECK_UN) return cutsHTML(c); if (f === DECK_IN) return instHTML(c);
+  const open = deckOpen(c, f), n = deckCount(c, f);
+  return `<div class="cuts dk ${open ? 'open' : ''}" data-id="${c.id}" data-k="${esc(f)}">${deckPillHTML(c, f, deckName(c, f), n, open)}${open ? `<div class="cuts-list dk-grid">${deckGridHTML(c, f)}</div>` : ''}</div>`; }
+function drawersHTML(c) { if (!c || isFolder(c) || isMine(c)) return ''; const L = deckList(c), own = !!(c.deck && Array.isArray(c.deck.f)); if (!L.length && !own) return '';
+  return `<div class="drawers deck" data-id="${c.id}">${L.map(f => deckHTML(c, f)).join('')}${!L.length ? `<button class="deck-p deck-link" data-act="deck-pick" data-id="${c.id}" title="Choose a Content Drawer folder to keep here">Link folder</button>` : L.length < DECK_MAX ? `<button class="deck-p deck-plus" data-act="deck-pick" data-id="${c.id}" aria-label="Link another folder" title="Link another folder">+</button>` : ''}</div>`; }
+/* redraw the deck in place (the Content Drawer changed something) */
+function deckPaint(c) { if (!c || S.view !== 'collection' || S.colId !== c.id) return; const d = $('#list .drawers.deck'); if (!d) return; const h = drawersHTML(c); if (!h) return; const t = document.createElement('div'); t.innerHTML = h; const n = t.firstElementChild; if (n && n.outerHTML !== d.outerHTML) d.replaceWith(n); }
+/* every folder a project's deck can link: Undesignated, Instrumentals, Materials' folders, then the folders of your own */
+function deckChoices(c) { const out = [[DECK_UN, 'Undesignated', 'minus'], [DECK_IN, 'Instrumentals', 'wave'], ...DRW_MATS.map(([k, n, ic]) => ['~m.mt.' + k, n, ic])], D = drwOf(c);
+  const path = f => { const P = []; let x = f, n = 0; while (x && n++ < 20) { P.unshift(x.name); x = x.p ? D.folders.find(y => y.id === x.p) : null; } return P.join(' › '); };
+  D.folders.filter(f => !DRW_SYS[f.id]).forEach(f => out.push([f.id, path(f), 'folder'])); return out; }
+function deckMenu(c, k) { const L = deckList(c), ch = deckChoices(c).filter(x => !L.includes(x[0])), ro = !dgEditable(c);
+  return [{ head: 'Folders under the tracklist' }, ...(k && L.includes(k) ? [{ label: 'Remove', act: 'deck-rm', id: c.id, k, icon: 'x' }, { sep: 1 }] : []),
+    ...(L.length >= DECK_MAX ? [{ label: 'Up to ' + DECK_MAX + ' folders', disabled: true }] : ch.length ? [{ head: 'Add a folder' }, ...ch.map(([f, n, ic]) => ({ label: n, act: 'deck-add', id: c.id, k: f, icon: ic }))] : [{ label: 'Every folder is here', disabled: true }]),
+    ...(k === DECK_IN && !ro ? [{ sep: 1 }, { label: 'Add instrumentals…', act: 'inst-addfiles', id: c.id, icon: 'upload' }] : []),
+    ...(k === DECK_IN || k === DECK_UN ? [{ sep: 1 }, { label: 'Hide in this project', act: k === DECK_IN ? 'inst-hide1' : 'cuts-hide1', id: c.id, icon: 'x' }, { label: 'Hide in all projects', act: k === DECK_IN ? 'inst-hideall' : 'cuts-hideall', id: c.id, icon: 'x' }, { sep: 1 }, { label: 'Settings…', act: 'nav', view: 'settings', icon: 'gear' }] : [])]; }
+function deckEdit(c, fn) { if (!c) return; const L = deckList(c); c.deck = { ...(c.deck || {}), f: L }; fn(c.deck); c.deck.f = c.deck.f.slice(0, DECK_MAX); save(); refresh(); renderPsDrawer(); }
+function deckOpenItem(c, f, src, loc) { if (!c) return; if (!DW.open) dwOpen(true); drwGo(loc || drwLoc(c.id, f)); if (src) { DRW.sel = { kind: 'a', c: c.id, k: src }; drwMarkSel(); } }
 /* Link instrumental… / Link to song…: pick from this project first, then any song in the library; picking a linked one unlinks it */
 function instPickHTML(id, q) { const t = trk(id), x = (UI.modal && UI.modal.x) || {}, asSong = x.as === 'song', c = col(x.colId), Q = String(q || '').trim().toLowerCase();
   if (!t) return '<p class="faint small">That song is gone.</p>';
@@ -6055,7 +6105,7 @@ function renderList() {
     if (first < rows.length) { let at = first; const more = () => { if (el.dataset.gen !== gen) return; const n = Math.min(rows.length, at + 60); el.insertAdjacentHTML('beforeend', rows.slice(at, n).join('') + (n === rows.length ? tail : '')); at = n; if (at < rows.length) setTimeout(more, 0); }; setTimeout(more, 0); } /* a later redraw of this list stops the batches */
     return; }
   if (pc && isFolder(pc)) { el.innerHTML = ''; return; }
-  if (pc && ((cutsShown(pc) && cutIds(pc).length) || (instShown(pc) && instIds(pc).length))) { el.innerHTML = `<div class="empty"><p><b>No songs on the tracklist</b></p></div>` + drawersHTML(pc); return; } /* bh-addlib; bh-instrumentals */
+  if (pc && deckList(pc).some(f => deckCount(pc, f))) { el.innerHTML = `<div class="empty"><p><b>No songs on the tracklist</b></p></div>` + drawersHTML(pc); return; } /* bh-addlib; bh-instrumentals */
   const filtered = S.tracks.length > 0;
   el.innerHTML = `<div class="empty"><p><b>${inCol ? 'No songs' : filtered ? 'No matches' : 'Your library is empty'}</b></p><p class="faint">${inCol ? 'Drop audio files or a project .zip here (an Untitled download works too), or choose Add songs.' : filtered ? 'Try another search or filter.' : 'Drag audio files here or click Add music.'}</p>${filtered && !inCol ? (S.libQ ? '<div class="crow"><button class="btn" data-act="libq-clear">Clear search</button></div>' : '') : `<div class="crow"><button class="btn primary" data-act="add">${inCol ? 'Add songs' : 'Add music'}</button></div>`}</div>`;
 }
@@ -8686,7 +8736,7 @@ function drwOf(c, make) {
   const d = drwClean(D) || { v: 1, at: 0, folders: [], items: {}, ups: [] }; if (make && c) c.drawer = d; return d;
 }
 const drwItem = (c, src) => { const D = drwOf(c, true); return D.items[src] || (D.items[src] = {}); };
-function drwChanged(c) { if (c) { drwOf(c, true).at = Date.now(); } save(); renderPsDrawer(); }
+function drwChanged(c) { if (c) { drwOf(c, true).at = Date.now(); } save(); renderPsDrawer(); deckPaint(c); }
 /* everything a project can reuse: logo, covers, artist picture, the images in its designs (CD, vinyl and other designs) and imported images */
 function drwAssets(c, count) {
   if (!c) return []; const D = drwOf(c), out = [], seen = new Set(), A = projArtist(c);
@@ -8767,8 +8817,9 @@ function drwVKids(c, id) {
   const seg = id.slice(1).split('.'), ver = seg[0]; if (ver !== 'm' && !(D.vers || []).some(v => v.id === ver)) return [];
   const rest = seg.slice(1).join('.');
   if (!rest) return [mk(id + '.tr', 'Tracks', 'tracks', id, 'list'), mk(id + '.mt', 'Materials', 'mat', id, 'grid')];
-  if (rest === 'tr') { const L = drwTracks(c, ver).map(x => mk(id + '.' + drwEnc(x.t.id), drwTrkName(x), 'trk', id, 'music', { tid: x.t.id })); if (ver === 'm' && (c.cuts || []).some(trk)) L.push(mk(id + '.un', 'Undesignated', 'un', id, 'minus')); return L; }
+  if (rest === 'tr') { const L = drwTracks(c, ver).map(x => mk(id + '.' + drwEnc(x.t.id), drwTrkName(x), 'trk', id, 'music', { tid: x.t.id })); if (ver === 'm' && (c.cuts || []).some(trk)) L.push(mk(id + '.un', 'Undesignated', 'un', id, 'minus')); if (ver === 'm' && instIds(c).length) L.push(mk(id + '.in', 'Instrumentals', 'in', id, 'wave')); /* the folder deck's two default folders */ return L; }
   if (rest === 'tr.un') return ver === 'm' ? (c.cuts || []).map(trk).filter(Boolean).map(t => mk(id + '.' + drwEnc(t.id), dispTitle(t).replace(/[\\/]+/g, '-'), 'trk', id, 'music', { tid: t.id })) : [];
+  if (rest === 'tr.in') return ver === 'm' ? instIds(c).map(trk).filter(Boolean).map(t => mk(id + '.' + drwEnc(t.id), dispTitle(t).replace(/[\\/]+/g, '-'), 'trk', id, 'music', { tid: t.id })) : [];
   if (/^tr\./.test(rest)) { const T = drwTrackOf(c, id); if (!T) return [];
     if (!T.part) return DRW_TPARTS.map(([k, n, ic]) => mk(id + '.' + k, n, 'part', id, ic, { tid: T.t.id }));
     if (T.pf || T.g) return [];
@@ -8781,8 +8832,8 @@ function drwVKids(c, id) {
 function drwNode(c, id) { if (!id || id[0] !== '~') return null; const i = id.lastIndexOf('.'); return drwVKids(c, i < 0 ? null : id.slice(0, i)).find(k => k.id === id) || null; }
 /* the song and part a track folder stands for: { t, ver, part: 's' | 'i' | 'a' | null, pf, g (a Track Menu audio folder) } */
 function drwTrackOf(c, id) {
-  const m = String(id || '').match(/^~([\w-]+)\.tr\.(?:un\.)?([\w-]+)(?:\.([sia])(?:\.(pf)|\.g([\w-]+))?)?$/); if (!m) return null;
-  const t = [...drwTracks(c, m[1]).map(x => x.t), ...(m[1] === 'm' ? (c.cuts || []).map(trk).filter(Boolean) : [])].find(x => drwEnc(x.id) === m[2]); if (!t) return null;
+  const m = String(id || '').match(/^~([\w-]+)\.tr\.(?:(?:un|in)\.)?([\w-]+)(?:\.([sia])(?:\.(pf)|\.g([\w-]+))?)?$/); if (!m) return null;
+  const t = [...drwTracks(c, m[1]).map(x => x.t), ...(m[1] === 'm' ? [...(c.cuts || []), ...instIds(c)].map(trk).filter(Boolean) : [])].find(x => drwEnc(x.id) === m[2]); if (!t) return null;
   const g = m[5] ? (t.tmGroups || []).find(x => drwEnc(x.id) === m[5]) : null; if (m[5] && !g) return null;
   return { t, ver: m[1], part: m[3] || null, pf: !!m[4], g: g || null };
 }
@@ -8817,7 +8868,7 @@ const drwDesThumb = a => { const x = drwDesOf(a); return (x && x.d.$ && x.d.$.co
 const drwNoPath = a => !!a && a.type === 'daw' && !!(a.L && a.L.file); /* a dropped DAW file: only a copy is kept, the DAW can't open it from here */
 function drwVAll(c, from) { const out = [], seen = new Set(), walk = id => { drwVAssets(c, id).forEach(a => { if (!seen.has(a.src)) { seen.add(a.src); out.push(a); } }); drwVKids(c, id).forEach(k => walk(k.id)); }; walk(from || null); return out; } /* a version shares its songs: each file once, under the Master first */
 const drwAt = a => a.vf !== undefined ? a.vf : drwIn(a.c, a); /* the folder an asset is shown in */
-function drwCount(c, fid) { const sub = drwSub(c, fid), have = new Set(); let n = 0; drwAssets(c, true).forEach(a => { if (sub.has(drwIn(c, a))) { n++; have.add(a.src); } }); sub.forEach(id => { if (id && id[0] === '~') drwVAssets(c, id).forEach(a => { if (!have.has(a.src)) { have.add(a.src); n++; } }); }); return n; }
+function drwCount(c, fid) { if (fid === DECK_UN) return cutIds(c).length; if (fid === DECK_IN) return instIds(c).length; /* the folder deck's pills count songs */ const sub = drwSub(c, fid), have = new Set(); let n = 0; drwAssets(c, true).forEach(a => { if (sub.has(drwIn(c, a))) { n++; have.add(a.src); } }); sub.forEach(id => { if (id && id[0] === '~') drwVAssets(c, id).forEach(a => { if (!have.has(a.src)) { have.add(a.src); n++; } }); }); return n; }
 /* the Project files filter: which kind of project file an asset is, from the folder it is in (null: not a project file) */
 function drwPfCat(a) {
   let fid = drwAt(a), n = 0; while (fid && fid[0] !== '~' && n++ < 70) { const f = drwFolder(a.c, fid); fid = f ? f.p : null; } fid = String(fid || '');
@@ -9397,7 +9448,7 @@ function dwHost() {
    the Creator (CD: Materials › CDs and that CD's files; vinyl: Materials › Vinyls; cover art: Materials › Cover Art), a project page (its current version). */
 function dwTrackLoc(id) {
   const c = S.cols.find(x => !isFolder(x) && cdOk(x) && [...(x.tracks || []), ...(x.cuts || [])].includes(id)); if (!c) return null; const e = drwEnc(id), v = DW.ver[c.id] || '~m';
-  const f = [v + '.tr.' + e, '~m.tr.' + e, '~m.tr.un.' + e].find(x => drwNode(c, x)); return f ? { loc: drwLoc(c.id, f) } : null;
+  const f = [v + '.tr.' + e, '~m.tr.' + e, '~m.tr.un.' + e, '~m.tr.in.' + e].find(x => drwNode(c, x)); return f ? { loc: drwLoc(c.id, f) } : null;
 }
 function dwHere() {
   const P = DW.pre; if (P) return P; /* taken before a menu closed */
@@ -15478,7 +15529,7 @@ const libDoc = () => { const files = new Set(cloudCols().map(c => c.id)); // eve
 /* per-project sync state: a fingerprint of what syncs (details, songs, covers, CD design; not play counts) at the last sync */
 function cloudFp(c) {
   if (!c) return ''; const strip = t => { const { plays, listened, lastPlayed, ...r } = t; return r; };
-  const str = JSON.stringify([c.name, c.type, c.artists, c.tracks, c.covers, c.cover, c.logo || null, c.discs, c.meta, c.desc, c.look, c.targetDate, c.released, colTracks(c).map(strip), c.cuts || null, c.inst || null, c.instHidden || null, instIds(c).map(id => (trk(id) || {}).instOf || null), (S.cd.designs || {})[c.id] || null, c.drawer || null]);
+  const str = JSON.stringify([c.name, c.type, c.artists, c.tracks, c.covers, c.cover, c.logo || null, c.discs, c.meta, c.desc, c.look, c.targetDate, c.released, colTracks(c).map(strip), c.cuts || null, c.inst || null, c.instHidden || null, c.deck || null, instIds(c).map(id => (trk(id) || {}).instOf || null), (S.cd.designs || {})[c.id] || null, c.drawer || null]);
   let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36);
 }
 const cloudSynced = c => !!(S.cloud && S.cloud.on && CLD() && cloudCols().includes(c) && (S.cloud.fp || {})[c.id] === cloudFp(c));
@@ -18278,7 +18329,13 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'rel-pull': { const c = col(UI.modal && UI.modal.id); if (c) { delete c.release; save(); closeModal(); refresh(); toast('Removed ' + c.name + ' from the Store'); } break; }
     case 'cdp-view': viewerFor(id, { list: cdList().map(c => c.id) }); break; /* View Only: the CD, no music */
     case 'cdp-play': viewerFor(id, { list: cdList().map(c => c.id), play: true }); break;
-    case 'cuts-tog': UI.cutsOpen = { ...(UI.cutsOpen || {}), [id]: !(UI.cutsOpen || {})[id] }; renderList(); break; /* bh-addlib: the undesignated drawer */
+    case 'deck-tog': { const c = col(id); if (!c || !k) break; deckSetOpen(c, k, !deckOpen(c, k)); renderList(); break; }
+    case 'deck-pick': { const c = col(id); if (!c) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, deckMenu(c, null)); break; }
+    case 'deck-add': { const c = col(id); if (!c || !k) break; deckEdit(c, D => { if (!D.f.includes(k) && D.f.length < DECK_MAX) D.f.push(k); }); toast(deckName(c, k) + ' is under the tracklist'); break; }
+    case 'deck-rm': { const c = col(id); if (!c || !k) break; deckEdit(c, D => { D.f = D.f.filter(x => x !== k); }); break; }
+    case 'deck-play': { const c = col(id); const ids = c ? (k === DECK_UN ? cutIds(c) : instIds(c)) : []; if (ids.length) playTrack(ids[0], ids); else toast('Nothing in there to play yet'); break; }
+    case 'deck-item': break; /* a double-click opens it in the Content Drawer (below) */
+    case 'cuts-tog': { const c = col(id); if (c) deckSetOpen(c, DECK_UN, !deckOpen(c, DECK_UN)); renderList(); break; } /* bh-addlib: the undesignated drawer */
     case 'cuts-in': { const c = col(S.colId); if (!c || isFrozen(c) || !cutsMove(c, id, false)) break; save(); refresh(); toast(cutsShown(c) ? 'Moved to undesignated' : 'Moved to undesignated. The drawer is hidden; show it in project settings.'); break; }
     case 'cuts-out': { const c = col(S.colId); if (!c || isFrozen(c) || !cutsMove(c, id, true, k)) break; save(); refresh(); toast('Moved to the tracklist'); break; }
     case 'cuts-rm': { const c = col(S.colId); if (!c) break; c.cuts = (c.cuts || []).filter(x => x !== id); save(); refresh(); break; }
@@ -18286,7 +18343,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cuts-hideall': S.prefs.cutsDrawer = false; save(); refresh(); toast('Undesignated drawers hidden. Turn them back on in Settings.'); break;
     case 'cuts-proj': { const c = col(id); if (!c) break; c.cutsHidden = !c.cutsHidden; el.setAttribute('aria-checked', !c.cutsHidden); save(); refresh(); break; }
     /* bh-instrumentals: the Instrumentals drawer and song links */
-    case 'inst-tog': UI.instOpen = { ...(UI.instOpen || {}), [id]: !(UI.instOpen || {})[id] }; renderList(); break;
+    case 'inst-tog': { const c = col(id); if (c) deckSetOpen(c, DECK_IN, !deckOpen(c, DECK_IN)); renderList(); break; }
     case 'inst-in': { const c = col(S.colId); if (!dgEditable(c) || !instMove(c, id, 'inst')) break; save(); refresh(); toast(instShown(c) ? 'Moved to instrumentals' : 'Moved to instrumentals. The drawer is hidden; show it in project settings.'); break; }
     case 'inst-out': { const c = col(S.colId); if (!dgEditable(c) || !instMove(c, id, 'tracks', k)) break; save(); refresh(); toast('Moved to the tracklist'); break; }
     case 'inst-cuts': { const c = col(S.colId); if (!dgEditable(c) || !instMove(c, id, 'cuts')) break; save(); refresh(); toast(cutsShown(c) ? 'Moved to undesignated' : 'Moved to undesignated. The drawer is hidden; show it in project settings.'); break; }
@@ -20156,7 +20213,7 @@ function onContext(e) {
   { if (t.closest('#coverpop')) { e.preventDefault(); return; } const cvEl = t.closest('.bigcov'); if (cvEl && S.view === 'collection' && col(S.colId)) { e.preventDefault(); const c = col(S.colId); return ctxMenu(e.clientX, e.clientY, [{ head: c.name + ' cover' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }]); } }
   { const nb = t.closest('#side .navbtn'), na = t.closest('#side .snav'); const sb = !!nb && nb.dataset.view === 'plugin:soundboard' && plugOn('soundboard') && !!(window.tpDesktop && tpDesktop.soundboard && tpDesktop.soundboard.on); if (nb || na) { e.preventDefault(); return navMenu(e.clientX, e.clientY, sb ? [{ label: UI.sbWin ? 'Show its window' : 'Open in its own window', act: 'sb-window', icon: 'expand' }, UI.sbWin ? { label: 'Put it back in Compass Music Player', act: 'sb-popin', icon: 'undo' } : null, { sep: 1 }] : null); } } /* the menu: tick items on or off; the Soundboard item: its own window */
   { const sh = t.closest('#side .ssec > .shead'); if (sh) { e.preventDefault(); return sideSecMenu(sh.parentElement.dataset.sec, e.clientX, e.clientY); } }
-  if (S.view === 'collection' && t.closest('#main') && !t.closest('.acard, .row, .dischead, .flr, input, textarea, select, button, a, .modal, label') && col(S.colId)) {
+  if (S.view === 'collection' && t.closest('#main') && !t.closest('.acard, .row, .dischead, .flr, input, textarea, select, button, a, .modal, label, .drawers.deck') && col(S.colId)) {
     e.preventDefault(); const c = col(S.colId), canAdd = !isMine(c) && !isFolder(c) && !c.archived, kind = (lookBg(c.id).kind || '');
     ctxMenu(e.clientX, e.clientY, [{ head: c.name }, ...(canAdd ? [{ label: 'Add a track…', act: 'add-track', id: S.colId, icon: 'plus' }, { label: 'Add audio files…', act: 'add', icon: 'upload' }, { label: 'Convert & download…', act: 'conv-open', id: S.colId, icon: 'link' }, { sep: 1 }] : []),
       ...(canTheme(c) ? [{ label: 'Background', icon: 'image', sub: [['cover', 'Cover art'], ['color', 'Color…'], ['image', 'Image…'], ['none', 'None'], ['', 'App background']].map(([k, l]) => ({ label: l, act: 'look-bgq', id: c.id, k, icon: kind === k ? 'check' : null })) },
@@ -20180,6 +20237,7 @@ function onContext(e) {
   else if (t.closest('.ps-canvas, .ps-scroll')) menu = S.cd.lock ? viewOnlyMenu() : panelMenu(S.cd.sheet);
   else if (t.closest('#list .row[data-row="undes"]')) { const r = t.closest('.row'), tr = trk(r.dataset.id); if (tr) { if (!UI.sel.has(tr.id)) selectRow(tr.id, {}); menu = udMenu(tr, r.dataset.col); } } /* bh-instrumentals: Library › Undesignated */
   else if (t.closest('.ud-dirs [data-udrop]')) { const f = cutDirs().find(x => x.id === t.closest('[data-udrop]').dataset.udrop); if (f) menu = udDirMenu(f); }
+  else if (t.closest('.drawers.deck') && !t.closest('.row')) { const d = t.closest('.drawers.deck'), c = col(d.dataset.id), p = t.closest('.deck-p[data-k]'), q = t.closest('.cuts[data-k]'); if (c) menu = deckMenu(c, (p || q || {}).dataset ? (p || q).dataset.k : null); } /* the folder deck: right-click anywhere on it */
   else if (t.closest('.instd .cuts-h')) { const id = t.closest('.cuts-h').dataset.id; menu = [{ head: 'Instrumentals' }, ...(dgEditable(col(id)) ? [{ label: 'Add instrumentals…', act: 'inst-addfiles', id, icon: 'upload' }, { sep: 1 }] : []), { label: 'Hide in this project', act: 'inst-hide1', id, icon: 'x' }, { label: 'Hide in all projects', act: 'inst-hideall', id, icon: 'x' }, { sep: 1 }, { label: 'Settings…', act: 'nav', view: 'settings', icon: 'gear' }]; } /* bh-instrumentals */
   else if (t.closest('.cuts-h')) { const id = t.closest('.cuts-h').dataset.id; menu = [{ head: 'Undesignated' }, { label: 'Hide in this project', act: 'cuts-hide1', id, icon: 'x' }, { label: 'Hide in all projects', act: 'cuts-hideall', id, icon: 'x' }, { sep: 1 }, { label: 'Settings…', act: 'nav', view: 'settings', icon: 'gear' }]; }
   else if (t.closest('#list .row')) { const r = t.closest('.row'), tr = trk(r.dataset.id); if (UI.sel.size > 1 && UI.sel.has(r.dataset.id)) menu = bulkMenu([...UI.sel].filter(trk)); else if (tr) { if (!UI.sel.has(tr.id)) selectRow(tr.id, {}); menu = trackMenu(tr, r.dataset.row === 'col'); } }
@@ -20254,6 +20312,7 @@ function dgTarget(el, y) {
   if (pj) { const c = col(pj.dataset.id); return dgEditable(c) ? { where: 'proj', c, el: pj } : null; }
   const c = dgCol(); if (!dgEditable(c) || !el.closest('#main')) return null;
   const after = r => { const b = r.getBoundingClientRect(); return y != null && y > b.top + b.height / 2; };
+  const dk = el.closest('.cuts.dk'); if (dk) return { where: 'deck', c, fid: dk.dataset.k, el: dk.querySelector('.cuts-h') || dk }; /* a pill of the folder deck: files dropped on it are filed in its folder */
   const cu = el.closest('.cuts'); if (cu) { const ins = cu.classList.contains('instd'), r = el.closest(ins ? '.row[data-row="inst"]' : '.row[data-row="cut"]'); return { where: ins ? 'inst' : 'cuts', c, el: r || cu, ref: r && r.dataset.id, after: r && after(r) }; } /* bh-instrumentals: the Instrumentals drawer is the same kind of place */
   const r = el.closest('.row[data-row="col"]'); if (r) { const dc = r.closest('.discol'); return { where: 'row', c, el: r, ref: r.dataset.id, after: after(r), disc: dc && dc.dataset.disc }; }
   const dc = el.closest('.discol'); if (dc) return { where: 'disc', c, el: dc, disc: dc.dataset.disc };
@@ -20323,6 +20382,7 @@ async function dgApply(P, T, x, y) {
   toast(`${cross && !move ? 'Added' : 'Moved'} ${what} to ${spot}`);
 }
 async function dgFiles(fs, T) {
+  if (T.where === 'deck') { await drwDrop(fs, T.c, T.fid); refresh(); return; }
   const c0 = dgCol(), before = new Set(S.tracks.map(t => t.id)); await handleFiles(fs);
   const ids = S.tracks.filter(t => !before.has(t.id)).map(t => t.id); if (!ids.length) return;
   if (c0) c0.tracks = c0.tracks.filter(id => !ids.includes(id));
@@ -20331,7 +20391,7 @@ async function dgFiles(fs, T) {
 }
 /* is this drop for the code here, or for the older in-tracklist handlers (which animate the reorder)? */
 function dgMine(P, T, files) {
-  if (!T) return false; if (T.where === 'udir') return !files && !!P && P.kind === 'songs'; if (files) return true; if (!P) return false;
+  if (!T) return false; if (T.where === 'udir') return !files && !!P && P.kind === 'songs'; if (T.where === 'deck') return !!files; if (files) return true; if (!P) return false;
   if (T.where === 'proj' || P.kind === 'cover') return true;
   return P.from !== T.c.id || P.cut || T.where === 'cuts' || T.where === 'inst';
 }
@@ -20358,6 +20418,14 @@ document.addEventListener('drop', e => {
 }, true);
 document.addEventListener('dragend', () => { DG.p = null; dgOn(false); dgClean(); }, true);
 document.addEventListener('dragleave', e => { if (!e.relatedTarget && !DG.p) dgOn(false); });
+/* the folder deck: drag a pill to reorder; double-click a thumbnail to open it in the Content Drawer */
+document.addEventListener('dragstart', e => { const p = e.target instanceof Element && e.target.closest('.deck-p[data-k]'); if (!p) return; UI.deckDrag = { id: p.dataset.id, k: p.dataset.k }; try { e.dataTransfer.setData('text/plain', 'deck:' + p.dataset.k); e.dataTransfer.effectAllowed = 'move'; } catch (_) { } p.classList.add('dk-drag'); });
+document.addEventListener('dragover', e => { const D = UI.deckDrag, p = D && e.target instanceof Element && e.target.closest('.deck-p[data-k]'); if (!p || p.dataset.id !== D.id) return; e.preventDefault(); const r = p.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2; $$('.dk-bef, .dk-aft').forEach(x => x.classList.remove('dk-bef', 'dk-aft')); if (p.dataset.k !== D.k) p.classList.add(after ? 'dk-aft' : 'dk-bef'); });
+document.addEventListener('drop', e => { const D = UI.deckDrag; if (!D) return; const p = e.target instanceof Element && e.target.closest('.deck-p[data-k]'); UI.deckDrag = null; $$('.dk-bef, .dk-aft, .dk-drag').forEach(x => x.classList.remove('dk-bef', 'dk-aft', 'dk-drag')); const c = col(D.id);
+  if (!p || !c || p.dataset.id !== D.id || p.dataset.k === D.k) return; e.preventDefault(); e.stopPropagation(); const r = p.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2;
+  deckEdit(c, M => { const f = M.f.filter(x => x !== D.k), at = f.indexOf(p.dataset.k); f.splice(at < 0 ? f.length : at + (after ? 1 : 0), 0, D.k); M.f = f; }); }, true);
+document.addEventListener('dragend', () => { UI.deckDrag = null; $$('.dk-bef, .dk-aft, .dk-drag').forEach(x => x.classList.remove('dk-bef', 'dk-aft', 'dk-drag')); });
+document.addEventListener('dblclick', e => { const t = e.target instanceof Element && e.target.closest('.dk-t[data-act="deck-item"]'); if (t) { e.preventDefault(); deckOpenItem(col(t.dataset.id), t.dataset.k, t.dataset.src, t.dataset.loc); } });
 /* Shift pick-up: the item follows the mouse until you click a spot (sidebar and Library clicks still open projects) */
 function dgCarry(P, e) {
   DG.carry = P; DG.skip = Date.now() + 400; dgOn(true); document.body.classList.add('dg-carry'); dgGhost(P, true); dgFollow(e.clientX, e.clientY);
