@@ -97,17 +97,17 @@ async function open() {
     const pk = () => ev(() => Object.fromEntries([...document.querySelectorAll('.ob-card .navpk-i')].map(b => [b.dataset.k, [b.getAttribute('aria-checked') === 'true', b.disabled]])));
     let p = await pk();
     ok(p.library && p.library[0] && p.library[1] && p.settings && p.settings[0] && p.settings[1], 'Library and Settings are always on', p);
-    ok(p.social && p.social[0] && !p.social[1] && p.cd && !p.cd[0], 'every other page has its own box (CD Creator starts off)', p);
-    for (const k of ['social', 'store', 'market']) { await w.locator(`.ob-card .navpk-i[data-k="${k}"]`).click(); await sleep(350); }
+    ok(p.social && p.social[0] && !p.social[1] && p.cd && p.cd[0] && !p.cd[1] && !p.market, 'every other page has its own box (CD Creator is on by default; the Marketplace is inside the Music Store)', p);
+    for (const k of ['social', 'store']) { await w.locator(`.ob-card .navpk-i[data-k="${k}"]`).click(); await sleep(350); }
     const side = () => ev(() => [...document.querySelectorAll('#side .navbtn')].map(b => b.dataset.view).join(','));
-    p = await pk(); ok(!p.social[0] && !p.store[0] && !p.market[0], 'unticked in the step', p);
-    ok(!/social|store|market/.test(await side()) && /library/.test(await side()) && /settings/.test(await side()), 'unticked pages leave the sidebar', await side());
+    p = await pk(); ok(!p.social[0] && !p.store[0], 'unticked in the step', p);
+    ok(!/social|store/.test(await side()) && /library/.test(await side()) && /settings/.test(await side()), 'unticked pages leave the sidebar', await side());
     await w.locator('.ob-card .navpk-i[data-k="library"]').click({ force: true }).catch(() => { }); await sleep(200);
     ok(/library/.test(await side()), 'Library cannot be hidden');
     await shot('lf-onboard-menu');
     await ev(() => obClose('skip')); await sleep(300);
     await ev(() => act('nav', { dataset: { view: 'market' } })); await sleep(700);
-    ok(await ev(() => S.view === 'market' && $('#main').children.length > 0), 'a hidden page still opens another way');
+    ok(await ev(() => S.view === 'store' && S.storeSide === 'market' && $('#main').children.length > 0), 'a hidden page still opens another way (the Marketplace opens on the Music Store\'s Marketplace side)');
 
     console.log('Artists and Compass artist profiles');
     await ev(async () => { const pic = (a, b) => { const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 200, 200); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 200, 200); x.fillStyle = '#f3d6b8'; x.beginPath(); x.arc(100, 80, 44, 0, 7); x.fill(); x.fillStyle = '#20314f'; x.beginPath(); x.arc(100, 220, 90, 0, 7); x.fill(); return c.toDataURL('image/png'); };
@@ -148,12 +148,14 @@ async function open() {
     console.log('Settings › Sidebar');
     await ev(() => { UI.tokTest = null; act('nav', { dataset: { view: 'settings' } }); }); await sleep(800);
     ok(await w.locator('#set-sidebar .navpk-i').count() >= 8, 'Settings › Sidebar lists the menu\'s pages');
-    ok(await ev(() => ['social', 'store', 'market'].every(k => document.querySelector(`#set-sidebar .navpk-i[data-k="${k}"]`).getAttribute('aria-checked') === 'false') && document.querySelector('#set-sidebar .navpk-i[data-k="library"]').disabled), 'it shows what the setup hid; Library stays on');
+    ok(await ev(() => ['social', 'store'].every(k => document.querySelector(`#set-sidebar .navpk-i[data-k="${k}"]`).getAttribute('aria-checked') === 'false') && document.querySelector('#set-sidebar .navpk-i[data-k="library"]').disabled), 'it shows what the setup hid; Library stays on');
     await w.locator('#set-sidebar').scrollIntoViewIfNeeded(); await shot('lf-settings-sidebar');
-    for (const k of ['social', 'store', 'market']) { await w.locator(`#set-sidebar .navpk-i[data-k="${k}"]`).click(); await sleep(350); }
-    ok(/social/.test(await side()) && /store/.test(await side()) && /market/.test(await side()), 'ticking them brings them back to the sidebar', await side());
+    for (const k of ['social', 'store']) { await w.locator(`#set-sidebar .navpk-i[data-k="${k}"]`).click(); await sleep(350); }
+    ok(/social/.test(await side()) && /store/.test(await side()) && !/market/.test(await side()), 'ticking them brings them back to the sidebar (no Marketplace item: it is inside the Music Store)', await side());
     await w.locator(`#set-sidebar .navpk-i[data-k="cd"]`).click(); await sleep(300);
-    ok(/(^|,)cd(,|$)/.test(await side()), 'and the CD Creator can be added there too', await side());
+    ok(!/(^|,)cd(,|$)/.test(await side()), 'and the CD Creator (on by default) can be taken out there', await side());
+    await w.locator(`#set-sidebar .navpk-i[data-k="cd"]`).click(); await sleep(300);
+    ok(/(^|,)cd(,|$)/.test(await side()), 'and put back', await side());
   } catch (e) { fails++; console.log('  FAIL (error) ' + (e.stack || e)); }
   ok(errs.length === 0, 'no page errors', errs);
   console.log(`\n${passes} passed, ${fails} failed`); await app.close().catch(() => { }); process.exit(fails ? 1 : 0);

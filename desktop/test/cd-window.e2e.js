@@ -72,12 +72,12 @@ const menuItem = (p, label) => p.locator('#ctx .ctx-i', { hasText: label }).firs
     const hasHist = await cev(() => !!psuWhere('history')); await menuItem(c, 'History').click(); await sleep(700);
     ok((await cev(() => !!psuWhere('history'))) !== hasHist && (await ev(() => JSON.stringify(S.cd.ws))) === (await cev(() => JSON.stringify(S.cd.ws))), 'Window > History opens or closes a panel there, and the workspace is shared');
     if (!hasHist) { await c.locator('#psumenu [data-k="window"]').click(); await sleep(200); await menuItem(c, 'History').click(); await sleep(500); }
-    await c.locator('#psstatus .pss-cdr').click(); await sleep(500);
+    await cev(() => dwOpen(true)); await sleep(700); /* the Creator has no drawer button of its own any more: the one Content Drawer opens (Ctrl+Space) */
     ok(await cev(() => $('#psdrawerp').classList.contains('open') && $$('#cdrgrid .cdr-a').length > 0), 'the Content Drawer opens in the window, with its assets');
     await cev(() => drwNewFolder(DRW.loc)); await sleep(300); await c.keyboard.press('Control+a'); await c.keyboard.type('Window folder'); await c.keyboard.press('Enter'); await sleep(900);
     ok(await ev(id => !!(col(id).drawer && col(id).drawer.folders.some(f => f.name === 'Window folder')), CID), "a drawer folder made in the window is in the main window's library");
     await shot(c, 'cdwin-window-drawer');
-    await c.keyboard.press('Escape'); await cev(() => { if ($('#psdrawerp').classList.contains('open')) act('cdr-toggle', { dataset: {} }); }); await sleep(300);
+    await c.keyboard.press('Escape'); await cev(() => { if ($('#psdrawerp')) dwOpen(false); }); await sleep(300);
     /* both windows change things at once: a song title, a project's notes and its tags (the same project), a layer's name */
     const TID = await ev(() => S.tracks[0].id), P2 = await ev(() => S.cols.find(x => !isFolder(x)).id);
     await Promise.all([ev(([t, p]) => { trk(t).title = 'Main title edit'; col(p).desc = 'Main notes'; save(); }, [TID, P2]), cev(([id, p]) => { findLayer(id).L.name = 'Renamed in the window'; col(p).tags = ['window-tag']; save(); }, [LID, P2])]);

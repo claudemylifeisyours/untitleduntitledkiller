@@ -117,6 +117,7 @@ const errs = [];
     A = await attrs(); ok(A.b3 && !A.noSh, 'you can turn them back on', A);
     await nav('library'); await nav('settings');
     A = await attrs(); ok(A.b3 && !A.noSh && await w.locator('#main .switch[data-k="btn3d"][aria-checked="true"]').count() === 1, 'and that holds', A);
+    await ev(() => { S.themeGifts = [...new Set([...(S.themeGifts || []), 'dk'])]; }); /* Movie comes with owning the Movie release: the fixture has none, so it is gifted */
     await ev(() => act('pref-skin', { dataset: { k: 'dk' } })); await sleep(500);
     A = await attrs(); ok(A.b3 && !A.noSh, 'picking Movie turns them on', A);
     await ev(() => act('pref-skin', { dataset: { k: 'crystal' } })); await sleep(500);
