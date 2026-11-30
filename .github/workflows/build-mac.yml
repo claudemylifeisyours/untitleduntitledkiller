@@ -49,7 +49,7 @@ jobs:
             codesign --verify --deep "$app"
             stage="stage-$dir"; rm -rf "$stage"; mkdir "$stage"; cp -R "$app" "$stage/"; ln -s /Applications "$stage/Applications"
             dmg="out/Compass-Music-Player-$VERSION-Mac-$label.dmg"
-            hdiutil create -volname "Compass Music Player" -srcfolder "$stage" -ov -format UDZO "$dmg"
+            for try in 1 2 3 4 5; do hdiutil create -volname "Compass Music Player" -srcfolder "$stage" -ov -format UDZO "$dmg" && break; echo "hdiutil busy, retrying ($try)"; sleep 10; done # the runner sometimes reports Resource busy
             size=$(stat -f%z "$dmg"); if [ "$size" -lt 20000000 ]; then echo "$dmg is too small ($size bytes)"; exit 1; fi
           done
           ls -l out
