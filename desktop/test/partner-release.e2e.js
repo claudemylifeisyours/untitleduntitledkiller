@@ -18,7 +18,7 @@ const wav = bytes => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUI
   const mf = new Miniflare({ modules: true, modulesRoot: path.join(B, '../..'), modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], scriptPath: path.join(B, 'src/index.js'), compatibilityDate: '2024-11-01', d1Databases: ['DB'], r2Buckets: ['FILES'],
     bindings: { TOKEN_KEY: JSON.stringify(await crypto.subtle.exportKey('jwk', privateKey)), DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', ADMIN_EMAILS: 'admin@example.com' } });
   const db = await mf.getD1Database('DB'); for (const st of fs.readFileSync(path.join(B, 'schema.sql'), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
-  const ME = 'pt1234567:robert@example.com', ADMIN = 'a1:admin@example.com';
+  let AS = null; const ME = 'pt1234567:robert@example.com', ADMIN = 'a1:admin@example.com';
   const call = async (as, m, p, b) => { const r = await mf.dispatchFetch('http://x' + p, { method: m, headers: { ...(as ? { authorization: 'Bearer dev:' + as } : {}), 'content-type': 'application/json' }, body: b == null ? undefined : JSON.stringify(b) }); let j = null; try { j = await r.clone().json(); } catch (e) { } return { s: r.status, j, r }; };
   // the owner's account is the one linked to the artist "sxteen ways" (profile @sxteenways); Movie was made in the admin panel
   await call(ME, 'GET', '/v1/me/profile'); await db.prepare("UPDATE profiles SET handle = 'sxteenways', artist = 'sxteen ways', artist_on = 1, name = 'Robert' WHERE uid = 'pt1234567'").run();
@@ -28,15 +28,15 @@ const wav = bytes => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUI
   await db.prepare("UPDATE releases SET cover = 'cover.png', files = ? WHERE id = 'sxteen-ways-movie'").bind(JSON.stringify(['01 Movie Intro.wav', '02 Bring It Back.wav'])).run();
   ok((await call(ADMIN, 'POST', '/v1/admin/partners', { handle: 'sxteenways', note: 'owner' })).j.partner_id.startsWith('ptn_'), 'admin makes the owner a partner (by the artist\'s profile handle)');
   const id0 = await E.createIdentity('x'); await call(ME, 'POST', '/v1/msg/identity', { ecdh: id0.pub.ecdh, sign: id0.pub.sign }); await call(ME, 'PUT', '/v1/msg/backup', await E.createPinBackup(id0, '4821'));
-  const STORE = 'https://compass-tokens.compassmusicplayer.workers.dev';
+  AS = ME; const STORE = 'https://compass-tokens.compassmusicplayer.workers.dev';
   const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, ...(process.env.COMPASS_CFG ? { XDG_CONFIG_HOME: process.env.COMPASS_CFG } : {}) } });
   const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 300)));
   const ev = (f, a) => w.evaluate(f, a), shots = process.env.SHOTS; await w.setViewportSize({ width: 1440, height: 900 }); await sleep(5000);
   await w.route(STORE + '/**', async route => { const u = new URL(route.request().url()), r = await mf.dispatchFetch('http://x' + u.pathname + u.search, { method: route.request().method(), headers: { 'content-type': 'application/json' } });
     await route.fulfill({ status: r.status, headers: { 'content-type': r.headers.get('content-type') || 'application/json', 'access-control-allow-origin': '*' }, body: Buffer.from(await r.arrayBuffer()) }); });
-  await w.exposeFunction('__srv', async (m, p, b) => { const r = await call(ME, m, p, b); return r.s < 300 ? { ok: true, data: r.j } : { ok: false, error: (r.j && r.j.error) || 'HTTP ' + r.s }; });
+  await w.exposeFunction('__srv', async (m, p, b) => { const r = await call(AS, m, p, b); return r.s < 300 ? { ok: true, data: r.j } : { ok: false, error: (r.j && r.j.error) || 'HTTP ' + r.s }; });
   await ev(() => { try { obClose('skip'); } catch (e) { } UI.acct = { signedIn: true, available: true, uid: 'pt1234567' }; UI.tokTest = { json: (m, p, b) => window.__srv(m, p, b), list: async () => ({ ok: true, tokens: [] }), claim: async () => ({ ok: false, error: 'no' }), redeem: async () => ({ ok: false, error: 'no' }), file: async () => ({ ok: false }) }; S.prefs.skin = 'dk'; save(); });
-  const shot = async name => { if (!shots) return; for (const t of ['light', 'dark']) { await ev(t => { S.prefs.theme = t; save(); applyPrefs(); }, t); await sleep(500); await w.screenshot({ path: path.join(shots, name + '-' + t + '.png') }); } };
+  const shot = async name => { if (!shots) return; for (const t of ['light', 'dark']) { await ev(t => { S.prefs.theme = t; save(); applyPrefs(); }, t); await sleep(500); await w.screenshot({ timeout: 10000, path: path.join(shots, name + '-' + t + '.png') }).catch(e => console.log('  (screenshot skipped: ' + name + ')')); } };
   const txt = sel => ev(s => ($(s) || {}).textContent || '', sel), click = async sel => { await w.locator(sel).first().click(); await sleep(350); };
   const wait = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f).catch(() => false)) return true; await sleep(200); } return false; };
   try {
@@ -75,6 +75,33 @@ const wav = bytes => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUI
     const del2 = await ev(async st => { S.cloud = S.cloud || { fp: {}, fp3d: {}, fp3dv: {}, info: {} }; const calls = []; UI.cloudTest = { json: async (m, p, b) => { calls.push([m, p, b && b.keys]); return { ok: true, data: { freed: 0 } }; } }; const p = col(st.pid); await cmRemove(p, true); trashProject(p); return { gone: !col(st.pid), keys: calls.flatMap(c => c[2] || []) }; }, st);
     ok(del2.gone && del2.keys.every(k => !/releases\//.test(k) && !/^[^:]*\//.test(k)), 'deleting the project only ever names its own cloud files, never releases/ keys', del2);
     ok((await R2x.head('releases/sxteen-ways-movie/01 Movie Intro.wav')) !== null && (await call(null, 'GET', '/v1/store')).j.releases.some(r => r.id === 'sxteen-ways-movie'), 'the Store release is still whole after the project is deleted');
+    console.log('Features: tag an artist from Social, and Publish for Partners');
+    const FR = 'fe1234567:mina@example.com'; await call(FR, 'GET', '/v1/me/profile'); await db.prepare("UPDATE profiles SET handle = 'minabeats', name = 'Mina Bell', artist = 'MINA', artist_on = 1 WHERE uid = 'fe1234567'").run();
+    const tid = await ev(() => { const c = S.cols.find(x => !isFolder(x) && !x.archived && !x.example) || S.cols.find(x => !isFolder(x)), t = S.tracks.find(x => x.id); return { t: t.id, c: c.id, n: S.cols.length }; });
+    await ev(id => { UI.tab = null; openFeatures(id); }, tid.t); await sleep(500);
+    ok(await ev(() => !!$('#fx-in') && /No features yet/.test(($('#fx-list') || {}).textContent || '')), 'the Features window opens empty');
+    await w.locator('#fx-in').click(); await w.keyboard.type('@min', { delay: 40 });
+    ok(await wait(() => !!$('#fx-sug [role="option"] .po-av') && /MINA/.test($('#fx-sug').textContent) && /@minabeats/.test($('#fx-sug').textContent) && /Mina Bell/.test($('#fx-sug').textContent)), 'typing @ and letters lists Social profiles: picture, artist name, display name, @handle', await txt('#fx-sug'));
+   
+    await w.keyboard.press('ArrowDown'); await w.keyboard.press('ArrowUp'); ok(await ev(() => (UI.fxq || {}).i === 0 && $('#fx-sug .on') && $('#fx-in').getAttribute('aria-activedescendant') === 'fx-o' + UI.fxq.i), 'arrow keys move the highlight');
+    await w.keyboard.press('Escape'); ok(await ev(() => !$('#fx-sug [role="option"]') && !!UI.modal && UI.modal.kind === 'feat'), 'Esc closes the list first and keeps the window open');
+    await w.keyboard.type('@min', { delay: 40 }); ok(await wait(() => !!$('#fx-sug [data-act="fx-pick"] .po-av')), 'the list comes back'); await w.keyboard.press('Enter'); await sleep(300);
+    ok(await ev(() => UI.fx.list.length === 1 && UI.fx.list[0].name === 'MINA' && UI.fx.list[0].handle === 'minabeats' && /MINA/.test($('#fx-list').textContent) && !!$('#fx-list [data-act="fx-prof"]')), 'Enter adds a chip with the ARTIST name and keeps the @handle link', await ev(() => UI.fx.list));
+    await w.locator('#fx-in').click(); await w.keyboard.type('Plain Guest'); await w.keyboard.press('Enter'); await sleep(250);
+    ok(await ev(() => UI.fx.list.length === 2 && UI.fx.list[1].name === 'Plain Guest' && !UI.fx.list[1].handle), 'a plain typed name (no account) is added with Enter');
+    await w.locator('#fx-in').click(); await w.keyboard.type('@zzzqq', { delay: 30 }); await sleep(700); ok(await ev(() => /Add .zzzqq/.test($('#fx-sug').textContent)), 'no match: offers to add it as a plain name'); await w.keyboard.press('Escape');
+   
+    await ev(() => $('[data-act="fx-ok"]').click()); await sleep(350); ok(await ev(id => { const t = trk(id); return JSON.stringify(t.features) === '["MINA","Plain Guest"]' && t.featHandle.MINA === 'minabeats'; }, tid.t), 'Save stores the features and the handle on the song', await ev(id => trk(id).features, tid.t));
+    ok(await ev(id => featsIn(trk(id), 'artist').join(',') === 'MINA,Plain Guest' && /MINA/.test(dispArtist(trk(id))), tid.t), 'the features show where they show today (under the title)', await ev(id => dispArtist(trk(id)), tid.t));
+    await ev(id => openFeatures(id), tid.t); ok(await ev(() => UI.fx.list[0].handle === 'minabeats' && !!$('#fx-list [data-act="fx-prof"]')), 'reopening keeps the @handle link'); await ev(() => closeModal()); await sleep(250);
+    await ev(() => { UI.acct = { signedIn: false }; }); await ev(id => openFeatures(id), tid.t); await w.locator('#fx-in').click(); await w.keyboard.type('@Solo', { delay: 30 }); await sleep(500);
+    ok(await ev(() => /Add .Solo/.test($('#fx-sug').textContent) && !$('#fx-sug .po-av')), 'signed out: plain names still work (no Social search)'); await w.keyboard.press('Enter'); await sleep(200); ok(await ev(() => UI.fx.list.some(f => f.name === 'Solo')), 'signed out: Enter adds the plain name'); await ev(() => closeModal()); await sleep(250);
+    await ev(() => { UI.acct = { signedIn: true, available: true, uid: 'pt1234567' }; });
+    const pubOpen = async () => { await ev(id => { UI.partner = null; openModal('publish', id, { pub: true }); }, tid.c); await sleep(900); };
+    await pubOpen(); ok(await wait(() => { const b = $('#pb-store'); return !!b && !$('#pb-partner').hidden; }), 'a Partner sees "Publish to the Music Store" in the Publish window'); ok(await ev(() => !!$('[data-act="pb-save"]')), 'and the local album Publish button is still there');
+    await ev(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; }); await click('#pb-store'); ok((await ev(() => window.__opened))[0] === STORE + '/artists', 'it opens the Music Store for Artists site'); await ev(() => closeModal()); await sleep(250);
+    AS = 'np1234567:np@example.com'; await call(AS, 'GET', '/v1/me/profile'); await ev(() => { UI.acct = { signedIn: true, available: true, uid: 'np1234567' }; });
+    await pubOpen(); await sleep(600); ok(await ev(() => !!$('#pb-partner') && $('#pb-partner').hidden && !$('#pb-store')), 'a non-Partner does not see it'); await ev(() => closeModal()); await sleep(250); AS = ME;
   } catch (e) { fails++; console.log('  FAIL threw', e && e.message); }
   console.log('page errors:', JSON.stringify(errs)); ok(!errs.length, 'no page errors'); console.log(`${passes} passed, ${fails} failed`); await app.close(); await mf.dispose(); process.exit(fails ? 1 : 0);
 })();
