@@ -1124,7 +1124,8 @@ body[data-view="cdplayer"] #main { background: radial-gradient(120% 85% at 50% 2
 /* Features window */
 .fx-add { position: relative; margin-top: 10px; }
 .fx-sug { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; } .fx-sug:empty { display: none; }
-.fx-sug button { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; border: 0; background: var(--panel2); color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; } .fx-sug button:hover { background: var(--hover); } .fx-sug small { color: var(--ink3); font-weight: 500; }
+.fx-sug button { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; border: 0; background: var(--panel2); color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; } .fx-sug button:hover { background: var(--hover); } .pb-partner { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); } .pb-partner[hidden] { display: none; } .pb-partner .lab { display: block; margin: 0; }
+.fx-sug small { color: var(--ink3); font-weight: 500; } .fx-sug button { align-items: center; justify-content: flex-start; } .fx-sug button.on { background: var(--hover); outline: 2px solid var(--accent); outline-offset: -2px; } .fx-sug .po-av { width: 28px; height: 28px; flex: none; } .fx-who { display: flex; flex-direction: column; min-width: 0; } .fx-who b, .fx-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-wait { margin: 4px 10px; } .fx-hl { border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 2px 4px; text-decoration: underline; }
 #fx-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 52vh; overflow-y: auto; }
 .fx-row { border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 6px 10px; }
 .fx-top { display: flex; align-items: center; gap: 8px; } .fx-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
@@ -6880,7 +6881,7 @@ function openModal(kind, id, x = {}) {
     <p class="faint small">Pick any that apply.</p><p class="small" id="ob-err" role="alert" style="margin:6px 0 0;color:#e5484d"></p>`;
   } else if (kind === 'publish') {
     const c = col(id), R = c.release || {}, n = colTracks(c).length, dp = R.digital ?? (n <= 1 ? .99 : n <= 6 ? 4.99 : 9.99), W = R.wholesale || {};
-    h = `<h2>${c.release ? 'Store settings' : 'Publish'} · ${esc(c.name)}</h2>${x.pub ? '<p class="faint small" style="margin:0">Publishing makes a digital album and moves this project to Archive.</p>' + syncPickHTML() : ''}
+    h = `<h2>${c.release ? 'Store settings' : 'Publish'} · ${esc(c.name)}</h2>${x.pub ? '<p class="faint small" style="margin:0">Publishing makes a digital album and moves this project to Archive.</p>' + syncPickHTML() + '<div id="pb-partner" class="pb-partner" hidden></div>' : ''}
     <div class="pb-grid">
       <label class="lab" for="pb-price">Price</label><div class="pb-row"><span class="pb-cur">$</span><input class="field" id="pb-price" type="number" min="0" step=".01" value="${dp}"><span class="faint small">Set 0 to give it away</span></div>
       <label class="lab" for="pb-qty">Copies</label><div class="pb-row"><input class="field" id="pb-qty" type="number" min="1" step="1" value="${R.size || 500}" ${R.size ? '' : 'disabled hidden'}><label class="check"><input type="checkbox" id="pb-unl" ${R.size ? '' : 'checked'}><span>Unlimited</span></label></div>
@@ -6975,6 +6976,7 @@ function openModal(kind, id, x = {}) {
   if (kind === 'qr') qrStart();
   if (kind === 'addtrack') setTimeout(() => { const i = $('#at-q'); if (i) i.focus(); }, 60);
   if (kind === 'lend' || kind === 'sell') splitPreview();
+  if (kind === 'publish' && x.pub) partnerPaint();
   if (kind === 'feat') { fxPaint(); setTimeout(() => { const i = $('#fx-in'); if (i) i.focus(); }, 60); }
   const fresh = !md.classList.contains('open'); md.inert = false; $('#scrim').classList.add('open'); requestAnimationFrame(() => { md.classList.add('open');
     if (fresh && !motionOff()) md.animate([{ transform: 'translateY(14px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' }); /* owner: windows open in place, centred: no flying in from the side (the old zoom from the click point also used the old translate(-50%) centring) */ applySlides(); const f = $('input:not([data-nofocus]),select', md); if (f) { f.focus(); if (f.select) f.select(); } });
@@ -18204,7 +18206,7 @@ function personLine(n) { const p = person(n); if (!p) return ''; return [p.legal
 function featRowHTML(f, i) {
   const p = f.p || {}, sel = (k, opts, v, lab) => `<label class="fx-f"><span>${lab}</span><div class="sel box"><select data-fxk="${k}">${opts.map(o => Array.isArray(o) ? o : [o, o || '—']).map(([val, l]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></label>`;
   const inp = (k, lab, ph, type = 'text') => `<label class="fx-f"><span>${lab}</span><input class="field" data-fxk="${k}" type="${type}" value="${esc(p[k] || '')}" placeholder="${ph}"></label>`;
-  return `<div class="fx-row" data-fx="${i}"><div class="fx-top"><b>@${esc(f.name)}</b>
+  return `<div class="fx-row" data-fx="${i}"><div class="fx-top"><b>@${esc(f.name)}</b>${f.handle ? `<button class="fx-hl" data-act="fx-prof" data-k="${esc(f.handle)}" title="Open their Social profile">@${esc(f.handle)}</button>` : ''}
       <div class="sel box fx-place"><select data-fxk="place" aria-label="Where ${esc(f.name)} is named">${FEAT_PLACES.map(([k, l]) => `<option value="${k}" ${f.place === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <button class="ico fx-mini" data-act="fx-more" title="Their info" aria-label="Info for ${esc(f.name)}">${ico('chevD', 13)}</button><button class="ico fx-mini" data-act="fx-rm" title="Remove" aria-label="Remove ${esc(f.name)}">${ico('x', 12)}</button></div>
     <div class="fx-det" ${f.open ? '' : 'hidden'}>${inp('legal', 'Legal name', 'As on contracts')}${sel('role', FEAT_ROLES, p.role || '', 'Role')}${sel('pro', PRO_LIST, p.pro || '', 'PRO')}${inp('ipi', 'IPI / CAE', '')}${inp('publisher', 'Publisher', '')}${inp('email', 'Publishing email', '', 'email')}</div></div>`;
@@ -18214,28 +18216,45 @@ function fxRead() { // keep what was typed in the open window
     $$('[data-fxk]', r).forEach(x => { if (x.dataset.fxk === 'place') f.place = x.value; else f.p[x.dataset.fxk] = x.value.trim(); }); });
 }
 function fxPaint() { const el = $('#fx-list'); if (el) el.innerHTML = UI.fx.list.length ? UI.fx.list.map(featRowHTML).join('') : '<p class="faint small fx-empty">No features yet.</p>'; }
-function fxAdd(name) {
-  name = String(name || '').replace(/^@+/, '').trim(); if (!name) return; fxRead();
+function fxAdd(name, who) { /* who: a Social profile { handle, name, artist } picked from the search; its ARTIST name is what is shown (fallback: display name) */
+  const handle = who && who.handle ? String(who.handle).replace(/^@+/, '') : '';
+  name = String(who ? (who.artist || who.name || who.handle) : name || '').replace(/^@+/, '').trim(); if (!name) return; fxRead();
   if (UI.fx.list.some(f => pKey(f.name) === pKey(name))) return;
-  const known = person(name); UI.fx.list.push({ name: known ? known.stage : name, place: 'artist', p: { ...(known || {}) }, open: !known });
-  fxPaint(); const i = $('#fx-in'); if (i) { i.value = ''; i.focus(); } fxSuggest('');
+  const known = person(name); UI.fx.list.push({ name: known ? known.stage : name, handle, place: 'artist', p: { ...(known || {}) }, open: !known && !handle });
+  UI.fxq = null; fxPaint(); const i = $('#fx-in'); if (i) { i.value = ''; i.focus(); } fxSuggest('');
 }
+const fxQ = v => String(v || '').replace(/^.*@/, '').trim();
+function fxItems() { const q = UI.fxq || {}; return [...(q.local || []).map(p => ({ k: 'local', p })), ...(q.users || []).map(u => ({ k: 'user', u })), ...(q.plain ? [{ k: 'plain', n: q.plain }] : [])]; }
 function fxSuggest(v) {
-  const box = $('#fx-sug'); if (!box) return; const q = String(v || '').replace(/^.*@/, '').trim().toLowerCase();
-  if (!q && !/@$/.test(v || '')) { box.innerHTML = ''; return; }
-  const have = new Set(UI.fx.list.map(f => pKey(f.name))), hits = Object.values(S.people || {}).filter(p => !have.has(pKey(p.stage)) && (!q || p.stage.toLowerCase().includes(q))).slice(0, 6);
-  box.innerHTML = hits.map(p => `<button data-act="fx-pick" data-k="${esc(p.stage)}">@${esc(p.stage)}${p.legal ? `<small>${esc(p.legal)}</small>` : ''}</button>`).join('')
-    + (q && !hits.some(p => p.stage.toLowerCase() === q) ? `<button data-act="fx-pick" data-k="${esc(String(v).replace(/^.*@/, '').trim())}">Add “${esc(String(v).replace(/^.*@/, '').trim())}” as a new artist</button>` : '');
+  const box = $('#fx-sug'); if (!box) return; const q = fxQ(v), prev = UI.fxq || {};
+  if (!q && !/@$/.test(v || '')) { UI.fxq = null; box.innerHTML = ''; box.removeAttribute('role'); const i = $('#fx-in'); if (i) { i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); } return; }
+  const have = new Set(UI.fx.list.map(f => pKey(f.name))), hits = Object.values(S.people || {}).filter(p => !have.has(pKey(p.stage)) && (!q || p.stage.toLowerCase().includes(q.toLowerCase()))).slice(0, 4);
+  const same = prev.q === q; UI.fxq = { q, local: hits, users: same ? prev.users || [] : [], busy: same ? prev.busy : false, i: same ? prev.i : 0, plain: q && !hits.some(p => p.stage.toLowerCase() === q.toLowerCase()) ? q : '' };
+  if (!same) { clearTimeout(UI.fxT); if (q && socIn()) { UI.fxq.busy = true; const n = UI.fxN = (UI.fxN || 0) + 1; UI.fxT = setTimeout(async () => { /* the Social people search (the same one the Social search bar uses) */
+    const r = await srvJson('GET', '/v1/search?type=users&q=' + encodeURIComponent(q)).catch(() => null); if (n !== UI.fxN || !UI.fxq || UI.fxq.q !== q) return;
+    UI.fxq.busy = false; UI.fxq.users = r && r.ok ? (r.data.users || []).filter(u => !have.has(pKey(u.artist || u.name || u.handle)) && !UI.fx.list.some(f => f.handle === u.handle)).slice(0, 6) : []; fxPaintSug(); }, 220); } }
+  fxPaintSug();
 }
+function fxPaintSug() {
+  const box = $('#fx-sug'), inp = $('#fx-in'), Q = UI.fxq; if (!box || !Q) return; const items = fxItems(); Q.i = Math.max(0, Math.min(Q.i || 0, items.length - 1));
+  box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', 'Matching artists');
+  box.innerHTML = items.map((x, n) => { const on = n === Q.i, at = `data-act="fx-pick" data-n="${n}" role="option" id="fx-o${n}" aria-selected="${on}" class="${on ? 'on' : ''}"`;
+    if (x.k === 'user') { const u = x.u; return `<button ${at}>${socAv(u)}<span class="fx-who"><b>${esc(u.artist || u.name || u.handle)}</b><small>${u.artist && u.name && u.name !== u.artist ? esc(u.name) + ' · ' : ''}@${esc(u.handle)}</small></span></button>`; }
+    if (x.k === 'local') return `<button ${at}><span class="fx-who"><b>@${esc(x.p.stage)}</b>${x.p.legal ? `<small>${esc(x.p.legal)}</small>` : ''}</span></button>`;
+    return `<button ${at}><span class="fx-who"><b>Add “${esc(x.n)}”</b><small>as a name (no account)</small></span></button>`; }).join('')
+    + (Q.busy ? '<p class="faint small fx-wait">Searching people…</p>' : '');
+  if (inp) { inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', String(items.length > 0)); inp.setAttribute('aria-controls', 'fx-sug'); if (items.length) inp.setAttribute('aria-activedescendant', 'fx-o' + Q.i); }
+}
+function fxPick(n) { const x = fxItems()[n]; if (!x) return; if (x.k === 'user') fxAdd('', x.u); else if (x.k === 'local') fxAdd(x.p.stage); else fxAdd(x.n); }
 function fxSave() {
   fxRead(); const t = trk(UI.fx.id); if (!t) return closeModal(); S.people = S.people || {};
-  t.features = UI.fx.list.map(f => f.name); t.featPlace = Object.fromEntries(UI.fx.list.map(f => [f.name, f.place])); t.featInTitle = false;
-  UI.fx.list.forEach(f => { const k = pKey(f.name), clean = Object.fromEntries(Object.entries(f.p).filter(([a, b]) => b && a !== 'stage')); S.people[k] = { ...(S.people[k] || {}), ...clean, stage: f.name }; });
+  t.features = UI.fx.list.map(f => f.name); t.featHandle = Object.fromEntries(UI.fx.list.filter(f => f.handle).map(f => [f.name, f.handle])); t.featPlace = Object.fromEntries(UI.fx.list.map(f => [f.name, f.place])); t.featInTitle = false;
+  UI.fx.list.forEach(f => { const k = pKey(f.name), clean = Object.fromEntries(Object.entries(f.p).filter(([a, b]) => b && a !== 'stage')); S.people[k] = { ...(S.people[k] || {}), ...clean, stage: f.name, ...(f.handle ? { handle: f.handle } : {}) }; });
   UI.fx = null; closeModal(); save(); renderList(); renderBar(); if (S.editId === t.id) openDrawer(t.id); toast(t.features.length ? 'Features saved' : 'Features cleared');
 }
 function openFeatures(id) {
   const t = trk(id); if (!t) return;
-  UI.fx = { id, list: feats(t).map(n => ({ name: n, place: featPlace(t, n), p: { ...(person(n) || {}) }, open: false })) };
+  UI.fx = { id, list: feats(t).map(n => ({ name: n, place: featPlace(t, n), handle: (t.featHandle || {})[n] || (person(n) || {}).handle || '', p: { ...(person(n) || {}) }, open: false })) };
   openModal('feat', id);
 }
 /* ---------- song info export (.txt) ---------- */
@@ -19864,7 +19883,8 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'art-img': { const [kind, ...n] = k.split('|'); UI.artFor = { name: n.join('|'), kind }; $('#artimg').click(); break; }
     case 'art-img-rm': { const [kind, ...n] = k.split('|'), name = n.join('|'), key = 'artist:' + kind + ':' + name; DB.del(key); if (srcs[key]) URL.revokeObjectURL(srcs[key]); delete srcs[key]; if (S.artists && S.artists[name]) { delete S.artists[name][kind]; delete S.artists[name][kind + 'Cover']; } save(); refresh(); break; }
     case 'feat-open': openFeatures(id || S.editId); break;
-    case 'fx-pick': fxAdd(k); break;
+    case 'fx-pick': fxPick(+el.dataset.n); break;
+    case 'fx-prof': fxRead(); closeModal(); socFromModal(); socProfile(k); break;
     case 'fx-rm': fxRead(); UI.fx.list.splice(+el.closest('.fx-row').dataset.fx, 1); fxPaint(); break;
     case 'fx-more': { const d = $('.fx-det', el.closest('.fx-row')); d.hidden = !d.hidden; break; }
     case 'fx-ok': fxSave(); break;
@@ -20003,7 +20023,10 @@ function saveNow() { save(); send3D(); toast('Saved'); const b = $('[data-act="s
 document.addEventListener('keydown', e => {
   if (S.view === 'cdplayer' && !UI.modal && !UI.vw && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.key === 'h' || e.key === 'H') { const p = $('.cp'); if (p) { UI.cpBare = !UI.cpBare; p.classList.toggle('bare', UI.cpBare); } return; } if (e.key === 'ArrowLeft' && !UI.cpGrid) { e.preventDefault(); return cpStep(-1); } if (e.key === 'ArrowRight' && !UI.cpGrid) { e.preventDefault(); return cpStep(1); } if (e.key === 'g' || e.key === 'G') return act('cp-grid', { dataset: {} }); }
   if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !UI.modal && !UI.vw && ($('.cdh .m3, .m3grid .m3') || $('#srv-stage'))) { if ($('#srv-stage')) { act('srv-disc', { dataset: { k: UI.srvDisc ? '0' : '1' } }); return; } S.cd.homeModel = (S.cd.homeModel || 'case') === 'case' ? 'disc' : 'case'; save(); renderMain(); return; }
-  if (e.target.id === 'fx-in' && (e.key === 'Enter' || e.key === ',')) { e.preventDefault(); const b = $('#fx-sug button'); fxAdd(e.target.value.includes('@') && b && e.key === 'Enter' ? b.dataset.k : e.target.value); return; }
+  if (e.target.id === 'fx-in') { const Q = UI.fxq, items = Q ? fxItems() : [];
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) { e.preventDefault(); Q.i = (Q.i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; fxPaintSug(); return; }
+    if (e.key === 'Escape' && (items.length || e.target.value)) { e.preventDefault(); e.stopImmediatePropagation(); e.target.value = ''; UI.fxq = null; fxSuggest(''); return; } /* Esc closes the list first, then the window */
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); if (e.key === 'Enter' && items.length && /@/.test(e.target.value)) fxPick(Q.i); else fxAdd(e.target.value); return; } }
   if (e.key === 'Enter' && e.target.id === 'ut-link') { e.preventDefault(); utLook(); return; } /* bh-zipimp */
   if (e.key === 'Enter' && e.target.id === 'm-ask') { e.preventDefault(); closeModal(e.target.value); return; }
   if (UI.vw && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
@@ -21257,6 +21280,12 @@ function splitPreview() {
   const f = (inp, out, label) => { const i = $(inp), o = $(out); if (!i || !o) return; const cents = Math.round((+i.value || 0) * 100);
     o.innerHTML = cents ? (cents < MIN_RESALE ? 'Minimum $1.00.' : (() => { const sp = splitOf(cents); return `${label}: you get <b>${money(sp.seller)}</b> · artist ${money(sp.artist)} (5%) · Compass ${money(sp.compass)} (2.5%)`; })()) : (inp === '#ln-price' ? 'Free loan.' : ''); };
   f('#ln-price', '#ln-split', 'Rental'); f('#sl-price', '#sl-split', 'If it sells');
+}
+/* Partners (GET /v1/me/partner) can also put an album in the Music Store: that is made on the Music Store for Artists website (the site has no prefill, so it just opens) */
+async function partnerPaint() {
+  if (!socIn()) return; const uid = (UI.acct || {}).uid || ''; if (!UI.partner || UI.partner.uid !== uid) { const r = await srvJson('GET', '/v1/me/partner').catch(() => null); UI.partner = { uid, v: !!(r && r.ok && r.data && r.data.partner) }; }
+  const el = $('#pb-partner'); if (!el || !UI.partner.v) return;
+  el.hidden = false; el.innerHTML = `<label class="lab">Music Store</label><p class="faint small" style="margin:2px 0 6px">You're a Partner: you can also put this album in the Music Store.</p><button class="btn" data-act="artists-site" id="pb-store">${ico('link', 14)} Publish to the Music Store</button>`;
 }
 function publishSave() {
   const c = col(UI.modal && UI.modal.id); if (!c) return; const sync = syncPickVal(); // bh-connect: the digital album's files: cloud or this computer const num = id => { const v = ($('#' + id) || {}).value; return v === '' || v == null ? null : Math.round(+v * 100) / 100; }, err = m => { const e = $('#pb-err'); if (e) e.textContent = m; };
