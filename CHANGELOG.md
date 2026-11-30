@@ -18,6 +18,22 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
 
+## 2.0.156 · 2026-11-30
+
+- The Stream replaces Social, with four tabs: Feed, Stream, Communities and Messages. Its icon is a waterfall.
+- Feed: For you, Following and Compass Picks, suggested artists and Trending. Song posts have a waveform with timed comments and a Tip button.
+- Stream: songs only, with search and browse rows.
+- Messages sit beside the Feed and the Stream on desktop.
+- Tips: fans can tip artists. Artists see the exact split in their earnings.
+- Communities: join one at a time. Your community and rank show on your profile and posts.
+- Profiles show Music first (releases, songs and albums), then Posts, Replies and Media.
+- Web and phone: voice and video calls from a chat. Desktop calls arrive with the next installer.
+- Phone: the bottom bar is Library, The Stream and Store.
+- Phone: swipe the cover on Now Playing for the next or previous song. The cover slides when the song changes.
+- Phone CD Player: the song and controls sit at the bottom, clear of the case. Closing it opens that album or project.
+- Vinyl: the sleeve has two solid walls, so it never looks see-through when it turns.
+- Store covers load faster.
+
 ## 2.0.155 · 2026-11-30
 
 - Activity status on profiles: an online dot or "Active 5m ago", what someone is doing, the project they are working on and the song they are playing.
