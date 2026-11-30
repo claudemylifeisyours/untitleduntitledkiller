@@ -8351,7 +8351,7 @@ function buildVinyl(root, lightUI) {
   C3.print = []; C3.occ = [];
   const S0 = SHEETS.vFront.w * k, t = Math.max(.32, SHEETS.vSpine.h * k), jacket = new T3.Group(); /* a little deeper than the 4 mm spine, so record, paper and card never share a depth */ root.add(jacket); jacket.position.x = VIN.x0; /* a little left, so the record peeking out of the open edge fits */
   const card = lo ? new T3.MeshPhongMaterial({ color: 0xd8d2c4, shininess: 8 }) : new T3.MeshStandardMaterial({ color: 0xd8d2c4, roughness: .9 });
-  jacket.add(new T3.Mesh(geoJoin([1, -1].map(sy => [new T3.BoxGeometry(S0, .03, t - .06), m4(0, sy * (S0 / 2 - .015), 0)])), card)); // top and bottom edges (one draw), set back .03 from the front and back faces: flush they shared the faces' depth and the card colour z-fought through the print along the top and bottom edges
+  jacket.add(new T3.Mesh(geoJoin([1, -1].map(sy => [new T3.BoxGeometry(S0 - .06, .03, t - .06), m4(0, sy * (S0 / 2 - .015), 0)])), card)); // top and bottom edges (one draw), set back .03 from the front and back faces: flush they shared the faces' depth and the card colour z-fought through the print along the top and bottom edges
   const f = plane('vFront', new T3.PlaneGeometry(S0, S0), null, jacket); f.position.z = t / 2;
   const b = plane('vBack', new T3.PlaneGeometry(S0, S0), null, jacket); b.position.z = -t / 2; b.rotation.y = Math.PI;
   const sp = plane('vSpine', new T3.PlaneGeometry(S0, t), null, jacket); sp.position.x = -S0 / 2; sp.rotation.set(0, -Math.PI / 2, -Math.PI / 2); // letter tops face the front
@@ -8603,7 +8603,7 @@ function c3Lens(k, lerp) { const on = k && ISO_SPINE(k) ? 1 : 0, f = ISO_FACE[k]
    the jacket alone while the record is in, both together as it comes out. Returns how wide the two are. */
 function vinPlace(pk, da) { const x0 = C3.discX || 0, out = C3.vOut || 12.8, p = pk * 4.2, rx = x0 + p + da * (out - p), h = (C3.vS0 || 12.6) / 2, R = C3.vR || 6;
   const lo = Math.min(x0 - h, rx - R), hi = Math.max(x0 + h, rx + R), cx = (lo + hi) / 2;
-  C3.disc.position.set(rx - cx, 0, 0); if (C3.vInner) C3.vInner.position.set(x0 + .42 * Math.min(1, p / 4.2 + da) - cx, 0, 0); /* a sliver of paper at the open edge */
+  C3.disc.position.set(rx - cx, 0, 0); if (C3.vInner) C3.vInner.position.set(x0 - cx, 0, 0); /* the sleeve stays inside the jacket: the .42 sliver that used to poke out of the open edge read as a stray dark strip beside the jacket */
   if (C3.vJacket) C3.vJacket.position.x = x0 - cx; return hi - lo; }
 function loop3D() {
   if (!C3 || !C3.r.domElement.isConnected || GFX.off) { if (C3) C3.running = false; return; } /* minimized or hidden: the loop stops; gfxSet starts it again where it was */
