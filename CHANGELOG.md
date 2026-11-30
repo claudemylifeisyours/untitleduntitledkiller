@@ -12,6 +12,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.151 · 2026-11-30
+
+- Features: type @ and a name to find artists on Social; picking one adds their artist name and links their profile. Plain names still work.
+- Publish is back: it makes the album here. If you're a Partner, the Publish window also offers Publish to the Music Store.
+- Song rows: the status (Unmixed, Demo) never runs into the FL Studio icon.
+- Messages: the safety-number check is gone from chats.
+
 ## 2.0.150 · 2026-11-30
 
 - One Artist profile: the Music Store artist page and your artist profile are now the same page, with your Social profile on the right. Play albums you own right from it.
