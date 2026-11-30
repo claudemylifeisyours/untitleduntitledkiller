@@ -4444,7 +4444,7 @@ function wmInfoPaint(open) { const I0 = WM.info, c = I0 && wmChat(I0.id); if (!c
   if (wmMulti(c)) { const about = pub ? c.about || '' : (WM.meta[c.id] || {}).about || '';
     if (adm) h += '<label class="wm-lab" for="wm-iname">Name</label><input class="wm-in" id="wm-iname" maxlength="64" value="' + esc(wmName(c)) + '"><label class="wm-lab" for="wm-iabout">Description</label><textarea class="wm-in" id="wm-iabout" maxlength="500" rows="2">' + esc(about) + '</textarea><button class="btn ghost" data-wm="isave">Save</button>';
     else if (about) h += '<p class="wm-p">' + esc(about) + '</p>'; }
-  if (c.kind === 'dm') h += wmSi('iprof', 'user', 'View profile', c.id) + wmSi('safety', 'shield', 'Safety number', c.id);
+  if (c.kind === 'dm') h += wmSi('iprof', 'user', 'View profile', c.id); /* owner: no safety-number check */
   h += wmSi('mute', c.muted ? 'bell' : 'mute', c.muted ? 'Unmute' : 'Mute', c.id) + wmSi('search', 'search', 'Search this chat');
   if (canTtl && c.kind !== 'self') h += '<h3>Disappearing messages</h3><div class="chips wm-ttl">' + WM_TTL.map(([v, l]) => '<button class="chip' + ((c.ttl || 0) === v ? ' on' : '') + '" data-wm="ttl" data-k="' + v + '">' + l + '</button>').join('') + '</div>';
   if (wmMulti(c)) { const mem = c.members || [];

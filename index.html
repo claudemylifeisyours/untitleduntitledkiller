@@ -14240,9 +14240,9 @@ function msgPaintConvHead() {
     <div class="mc-who${info ? ' click' : ''}" ${info ? `data-act="msg-tg-info" data-k="${esc(c.id)}" role="button" tabindex="0"` : ''}><b>${esc(msgName(c))}${whoBadge(P, 15, 'in')}</b><small>${sub}</small></div><span class="grow"></span>
     ${c.ttl ? `<button class="mc-ttl" data-act="msg-tg-ttlmenu" data-k="${esc(c.id)}" title="Messages disappear ${tgTtlName(c.ttl)} after they're sent">${ico('tgtimer', 14)} ${tgTtlName(c.ttl)}</button>` : ''}
     ${typeof callHeadBtns === 'function' && c.kind === 'dm' ? callHeadBtns(c) : ''}<button class="soc-ib" data-act="msg-tg-search" title="Search this chat" aria-label="Search this chat">${ico('search', 17)}</button>
-    ${pub || c.kind === 'self' ? '' : `<button class="soc-ib" data-act="msg-verify" title="Safety number" aria-label="Safety number">${ico('lock', 17)}</button>`}<button class="soc-ib" data-act="msg-cmenu" data-k="${esc(c.id)}" title="More" aria-label="More">${ico('dots', 18)}</button>
+    ${'' /* owner: the safety-number check is gone from chats */}<button class="soc-ib" data-act="msg-cmenu" data-k="${esc(c.id)}" title="More" aria-label="More">${ico('dots', 18)}</button>
     ${pub ? `<div class="mc-pub" role="note">${ico('tgglobe', 15)} <span><b>Public channel, not end-to-end encrypted.</b> Anyone can join and read it, and so can Compass.</span></div>` : ''}
-    ${warn ? `<div class="mc-warn">${ico('alert', 15)} Someone's message keys changed since you last talked. Check the safety number.</div>` : ''}${M.verify ? `<div class="mc-safe" id="soc-safe">Working out the safety number…</div>` : ''}`;
+    ${warn ? `<div class="mc-warn">${ico('alert', 15)} Someone's message keys changed since you last talked (a new phone or computer).</div>` : ''}`;
   if (M.verify) msgSafety(c);
 }
 async function msgSafety(c) {
