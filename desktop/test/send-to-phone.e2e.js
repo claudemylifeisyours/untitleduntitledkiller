@@ -38,7 +38,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const oldId = await mk('Old song', Date.now() - 86400e3);
   await ev(() => { localStorage.removeItem('compass.sendSeen'); spSeenGet(); }); await sleep(300);
   const menuHas = (f, a) => ev(([f, a]) => { const items = (new Function('return ' + f))()(a); const flat = x => x.flatMap(i => [i, ...(i.sub ? flat(i.sub) : [])]); return flat(items).filter(i => i.label === 'Send to phone').length; }, [f, a]);
-  ok(await menuHas('t => trackMenu(trk(t), false)', oldId) === 1, 'the song menu has Send to phone');
+  ok(await ev(id => { openModal('trackmenu', id); const r = /Send to phone/.test(document.querySelector('#modal').textContent); closeModal(); return r; }, oldId), 'the Track Menu (opened from the song menu) has Send to phone');
   ok(await menuHas('t => bulkMenu([t, t])', oldId) === 1, 'the bulk-select menu has Send to phone');
   const pid = await ev(() => { const c = S.cols.find(x => !isFolder(x)); return c ? c.id : null; });
   if (pid) ok(await menuHas('c => projectMenu(col(c))', pid) === 1, 'the project menu has Send to phone'); else ok(true, 'the project menu check needs a project: skipped');
@@ -68,7 +68,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
   /* Send to phone by hand, then two phones: the choice is asked for and remembered */
   await ev(() => { window.__phones.push({ id: 'phone-bbbbbbbb2', name: 'Pixel', kind: 'phone', online: false }); HUB.snap = { ...HUB.snap, devices: [...HUB.snap.devices, { id: 'phone-bbbbbbbb2', name: 'Pixel', kind: 'phone', online: false, self: false }] }; S.prefs.sendDev = undefined; });
-  const sub = await ev(id => { const it = trackMenu(trk(id), false).find(i => i.label === 'Send to phone'); return it && it.sub ? it.sub.map(s => s.label) : null; }, newId);
+  const sub = await ev(id => { const it = spMenu([id]).find(i => i.label === 'Send to phone'); return it && it.sub ? it.sub.map(s => s.label) : null; }, newId);
   ok(sub && sub.join() === 'Test iPhone,Pixel', 'with two phones the menu lets you pick one', sub);
   const n0 = (await ev(() => window.__calls.filter(c => c.p === '/v1/hub/send-begin').length));
   await ev(id => act('sp-send', { dataset: { id: 'phone-bbbbbbbb2', k: id } }), newId);

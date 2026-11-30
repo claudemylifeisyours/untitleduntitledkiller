@@ -6108,7 +6108,7 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
   const fromMine = S.view === 'collection' && isMine(col(S.colId)), K = ids.join(','), dupT = targetsMenu(ids, 'dup-to');
   return [{ head: ids.length + ' songs selected' }, { label: 'Play', act: 'bulk-play', k: K, icon: 'play' }, { label: 'Add ' + ids.length + ' to queue', act: 'ds-queue', k: K, icon: 'next' }, { sep: 1 },
     { label: 'Export ' + ids.length + ' songs' + (ids.some(id => trk(id) && !digitalSong(trk(id))) ? ' (' + expFmtWord() + ')' : ''), act: 'bulk-export', k: K, icon: 'save' },
-    ...(ids.some(id => trk(id) && !digitalSong(trk(id))) ? [{ label: 'Export settings…', icon: 'gear', sub: expSettingsItems() }] : []), ...spMenu(ids),
+    ...spMenu(ids),
     ...(S.view === 'collection' && !fromMine ? [{ label: 'Move', icon: 'move', sub: targetsMenu(ids, 'bulk-move', '') }] : []),
     { label: 'Duplicate', icon: 'copy', sub: [{ label: 'Here', act: 'bulk-dup', k: K, icon: 'copy' }, ...(dupT.length ? [{ sep: 1 }, { head: 'To another project' }, ...dupT] : [])] },
     { label: 'Add to', icon: 'plus', sub: targetsMenu(ids, 'bulk-copy', '') },
@@ -6398,10 +6398,9 @@ function undesListHTML() { const f = UI.udDir && cutDirs().find(x => x.id === UI
   return G.map(g => `<section class="ud-g">${g.c ? `<button class="ud-h" data-act="col" data-id="${g.c.id}" title="Open ${esc(g.c.name)}"><span class="ud-cov" style="${pcov(g.c, 44)}"${covAt(g.c, 44)}></span><b>${esc(g.c.name)}</b><small>${plural(g.ids.length, 'song')}</small></button>` : `<div class="ud-h ud-none"><span class="ud-cov">${ico('folder', 18)}</span><b>Not in a project</b><small>${plural(g.ids.length, 'song')}</small></div>`}${g.ids.map((id, i) => udRow(trk(id), i, g.c && g.c.id, '')).join('')}</section>`).join('')
     || `<div class="empty"><p><b>No undesignated songs</b></p><p class="faint">Songs you move to a project’s Undesignated drawer show here, grouped by project.</p></div>`; }
 function udMenu(t, cid) { const c = col(cid) || udHome(t.id), f = udDirOf(t.id), on = S.cur === t.id && S.playing, others = S.cols.filter(o => dgEditable(o) && o !== c);
-  return [{ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { sep: 1 },
+  return [{ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, icon: 'sheet' }, { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, { sep: 1 },
     ...exportItems(t), { sep: 1 },
-    ...instMenu(t, null),
     ...(c ? [{ label: 'Move to tracklist', act: 'ud-tl', id: t.id, k: c.id, icon: 'up' }, { label: 'Move to instrumentals', act: 'ud-inst', id: t.id, k: c.id, icon: 'wave' }] : []),
     ...(others.length ? [{ label: 'Move to project', icon: 'move', sub: others.slice(0, 20).map(o => ({ label: o.name, act: 'ud-proj', id: t.id, k: o.id, icon: 'disc' })) }] : []),
     { label: 'Move to folder', icon: 'folder', sub: [...cutDirs().map(x => ({ label: x.name, act: 'ud-dir', id: t.id, k: x.id, icon: x === f ? 'check' : 'folder' })), ...(f ? [{ label: 'Out of ' + f.name, act: 'ud-dir', id: t.id, k: 'none', icon: 'x' }] : []), { sep: 1 }, { label: 'New folder…', act: 'ud-newwith', id: t.id, icon: 'plus' }] },
@@ -6741,10 +6740,12 @@ function openModal(kind, id, x = {}) {
     const inG = (kind, key, gid) => ((t.tmIn || {})[kind + ':' + key] || '') === gid;
     const block = gid => { const vs = vers.filter(v => inG('v', v.id, gid)), ls = links.map((L, i) => [L, i]).filter(([L, i]) => inG('l', i, gid)); return (vs.length ? `<h4 class="tm-sub">Audio</h4>${vs.map(vRow).join('')}` : '') + (ls.length ? `<h4 class="tm-sub">Project files</h4>${ls.map(([L, i]) => lRow(L, i)).join('')}` : '') || '<p class="faint small tm-empty">Empty. Move things here with their folder menu.</p>'; };
     h = `<div class="cov-head"><h2>${esc(dispTitle(t))}</h2><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div>
-      <div class="tm-body"><p class="faint small" style="margin:0 0 8px">Every version, project file and folder for this song. The starred project file is what <b>Open in…</b> opens.</p>
+      <div class="tm-body"><p class="faint small" style="margin:0 0 8px">Everything for this song in one place: song folders, versions, project files, instrumentals and export. The starred project file is what <b>Open in…</b> opens.</p>
+        ${tmTop(t)}
+        <h4 class="tm-sub">Versions and project files</h4>
         ${block('')}
         ${G.map(g => `<details class="tm-grp" open><summary>${ico('folder', 14)} <b>${esc(g.name)}</b><span class="grow"></span><button class="linkbtn" data-act="tm-gren" data-id="${t.id}" data-k="${g.id}">Rename</button><button class="linkbtn" data-act="tm-gdel" data-id="${t.id}" data-k="${g.id}">Remove</button></summary>${block(g.id)}</details>`).join('')}</div>
-      <div class="cov-foot">${window.tpDesktop && tpDesktop.proj ? `<button class="btn" data-act="tm-link" data-id="${t.id}">${ico('link', 14)} Link a project file</button>` : ''}<button class="btn" data-act="tm-ver-add" data-id="${t.id}">${ico('plus', 14)} Add a version</button><button class="btn" data-act="tm-gnew" data-id="${t.id}">${ico('folder', 14)} New folder</button><span class="grow"></span><button class="btn primary" data-act="close-modal">Done</button></div>`;
+      <div class="cov-foot">${window.tpDesktop && tpDesktop.proj ? `<button class="btn" data-act="tm-link" data-id="${t.id}">${ico('link', 14)} Link a project file</button>` : ''}<button class="btn" data-act="tm-ver-add" data-id="${t.id}">${ico('plus', 14)} Add a version</button><button class="btn" data-act="tm-gnew" data-id="${t.id}">${ico('folder', 14)} New audio folder</button><span class="grow"></span><button class="btn primary" data-act="close-modal">Done</button></div>`;
   } else if (kind === 'qdraw') { if (QV.id !== id || !x.f) QV.disc = {}; /* a new look at the project: redraw its disc */ if (QV.f !== (x.f || '') || QV.id !== id) { QV.sel.clear(); QV.last = null; } QV.f = x.f || ''; QV.id = id; h = qdrawHTML(id, x.f || ''); /* the project's quick view: cover art and songs, to look at and export */
   } else if (kind === 'dsend') { h = drwSendHTML(); /* bh-drawer-sendto */
   } else if (kind === 'dstyle') { h = drwStyleHTML(); /* bh-drawer-styles: the folder style picker */
@@ -9009,7 +9010,8 @@ function drwVKids(c, id) {
   if (rest === 'tr.un') return ver === 'm' ? (c.cuts || []).map(trk).filter(Boolean).map(t => mk(id + '.' + drwEnc(t.id), dispTitle(t).replace(/[\\/]+/g, '-'), 'trk', id, 'music', { tid: t.id })) : [];
   if (rest === 'tr.in') return ver === 'm' ? instIds(c).map(trk).filter(Boolean).map(t => mk(id + '.' + drwEnc(t.id), dispTitle(t).replace(/[\\/]+/g, '-'), 'trk', id, 'music', { tid: t.id })) : [];
   if (/^tr\./.test(rest)) { const T = drwTrackOf(c, id); if (!T) return [];
-    if (!T.part) return DRW_TPARTS.map(([k, n, ic]) => mk(id + '.' + k, n, 'part', id, ic, { tid: T.t.id }));
+    if (T.sd) return [];
+    if (!T.part) return [...DRW_TPARTS.map(([k, n, ic]) => mk(id + '.' + k, n, 'part', id, ic, { tid: T.t.id })), ...songDirs().filter(f => f.ids.includes(T.t.id)).map(f => mk(id + '.d' + drwEnc(f.id), f.name, 'sdir', id, 'folder', { tid: T.t.id }))]; /* the Library's song folders this song is in (read only; managed in the Track Menu) */
     if (T.pf || T.g) return [];
     return [mk(id + '.pf', 'Project Files', 'pf', id, 'folder', { tid: T.t.id }), ...(T.part === 'a' ? (T.t.tmGroups || []).map(g => mk(id + '.g' + drwEnc(g.id), g.name, 'grp', id, 'folder', { tid: T.t.id, gid: g.id })) : [])]; }
   if (rest === 'mt') return DRW_MATS.map(([k, n, ic]) => mk(id + '.' + k, n, 'mat-' + k, id, ic));
@@ -9139,10 +9141,10 @@ async function drwModelOut(a) {
 function drwNode(c, id) { if (!id || id[0] !== '~') return null; const i = id.lastIndexOf('.'); return drwVKids(c, i < 0 ? null : id.slice(0, i)).find(k => k.id === id) || null; }
 /* the song and part a track folder stands for: { t, ver, part: 's' | 'i' | 'a' | null, pf, g (a Track Menu audio folder) } */
 function drwTrackOf(c, id) {
-  const m = String(id || '').match(/^~([\w-]+)\.tr\.(?:(?:un|in)\.)?([\w-]+)(?:\.([sia])(?:\.(pf)|\.g([\w-]+))?)?$/); if (!m) return null;
+  const m = String(id || '').match(/^~([\w-]+)\.tr\.(?:(?:un|in)\.)?([\w-]+)(?:\.([sia])(?:\.(pf)|\.g([\w-]+))?|\.d([\w-]+))?$/); if (!m) return null;
   const t = [...drwTracks(c, m[1]).map(x => x.t), ...(m[1] === 'm' ? [...(c.cuts || []), ...instIds(c)].map(trk).filter(Boolean) : [])].find(x => drwEnc(x.id) === m[2]); if (!t) return null;
   const g = m[5] ? (t.tmGroups || []).find(x => drwEnc(x.id) === m[5]) : null; if (m[5] && !g) return null;
-  return { t, ver: m[1], part: m[3] || null, pf: !!m[4], g: g || null };
+  return { t, ver: m[1], part: m[3] || null, pf: !!m[4], g: g || null, sd: !!m[6] };
 }
 /* the preset folder a (possibly user-made) folder sits in */
 function drwVRoot(c, fid) { let id = fid, n = 0; while (id && id[0] !== '~' && n++ < 70) { const f = drwOf(c).folders.find(x => x.id === id); id = f ? f.p : null; } return id && id[0] === '~' ? id : null; }
@@ -12357,7 +12359,7 @@ async function exportSong(t, c) { // the primary "Export <TYPE>" action for a si
 }
 function exportItems(t) { // the song-menu Export rows: digital songs stay download-only; everything else gets the format-aware export + its settings
   if (digitalSong(t)) return [{ label: 'Export', act: 'bulk-export', k: t.id, icon: 'save' }];
-  return [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }, { label: 'Export settings…', icon: 'gear', sub: expSettingsItems() }];
+  return [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }]; /* one row: the format, quality and file name are Export settings… in the Track Menu and in Settings › Exported files */
 }
 function expSettingsItems() { const p = expPrefs(); // a self-contained menu to set the export format, MP3 quality, cover art and file name
   return [{ head: 'Export format' },
@@ -19307,6 +19309,10 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'cdc-back': { const f = UI.cdFrom || { view: 'library' }, vb = UI.cdVwBack, ed = col(S.cd.colId); UI.cdVwBack = null; S.view = f.view && f.view !== 'cd' ? f.view : 'library'; if (f.colId) S.colId = f.colId; if (S.view === 'collection' && !col(S.colId)) S.view = 'library'; refresh(); if (vb && col(vb.id)) { viewerFor(ed && ed.cdOnly && ed.copyOf === vb.id ? ed.id : vb.id, { list: vb.list }); /* made your own version: that's the one you see */ if (UI.vw && vb.fromCp && S.view === 'cdplayer') { UI.vw.fromCp = true; S.cpAdv = true; const b = $('#vwsimple'); if (b) b.hidden = false; } } break; } /* opened from the viewer: Exit goes back to the viewer */
     case 'snd-folder': if (window.tpDesktop && tpDesktop.sounds) tpDesktop.sounds.open(); break;
     case 'fold-split': openModal('split', id); break;
+    case 'tm-run': { const a = el.dataset.a; if (a === 'tm-phone') { const L = spDevices(); if (L.length > 1) { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, spMenu([id])[0].sub); } else { closeModal(); spAct(L[0] ? L[0].id : '', id); } break; } closeModal(); act(a, { dataset: { id, k } }); break; }
+    case 'tm-settings': closeModal(); act('nav', { dataset: { view: 'settings' } }); break;
+    case 'tm-sdir': { const t = trk(id), f = songDirs().find(x => x.id === k); if (!t || !f) break; f.ids = f.ids.includes(id) ? f.ids.filter(x => x !== id) : [...f.ids, id]; save(); refresh(); openModal('trackmenu', id); toast((f.ids.includes(id) ? 'Added to ' : 'Removed from ') + f.name); break; }
+    case 'tm-sdirnew': askText('New song folder', 'Folder').then(n => { n = (n || '').trim(); if (n) { songDirs().push({ id: uid(), name: n.slice(0, 60), ids: [id].filter(trk) }); save(); refresh(); toast('Made ' + n); } openModal('trackmenu', id); }); break;
     case 'tm-open': closeCtx(); openModal('trackmenu', id); break;
     case 'tm-ver': { const keep = S.editId; S.editId = id; act('ver-set', { dataset: { id: k } }); S.editId = keep; openModal('trackmenu', id); break; }
     case 'tm-def': { const t = trk(id); if (!t) break; t.linkDef = +k; save(); openModal('trackmenu', id); toast('Opens ' + t.links[+k].path.split(/[\\/]/).pop() + ' by default'); break; }
@@ -20847,28 +20853,45 @@ function dawsHere() { // the DAWs this computer has (found by the scan, or added
 function dawLinkItems(tid) { const here = dawsHere(), missing = DAWS.filter(d => !here.includes(d));
   return [...(here.length ? here.map(([k, l]) => ({ label: l, act: 'proj-link', id: tid, k, icon: 'link' })) : [{ label: UI.dawScan === 'busy' ? 'Looking for your DAWs…' : 'No DAWs found on this computer', disabled: true }]),
     { sep: 1 }, { label: 'DAW not listed? Add it here', act: 'daw-add-go', icon: 'plus' }]; }
-function cdCardMenu(id) { return [{ head: (col(id) || {}).name }, { label: 'Edit CD', act: 'cdh-open', id, icon: 'edit' }, { label: 'Main cover…', act: 'cdh-maincover', id, icon: 'image' }, ...(col(id) && !col(id).cdOnly ? [{ sep: 1 }, ...famMenu(col(id)), { sep: 1 }] : []), ...(grpOf(id) ? [{ label: 'Remove from ' + grpOf(id).name, act: 'grp-out', id, icon: 'back' }] : []), { label: 'Open in viewer', act: 'cdh-view', id, icon: 'cube' }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { sep: 1 }, { label: 'Export video…', act: 'cdh-video', id, icon: 'video' }, { label: 'Export 3D…', act: 'ctx-export3d', id, icon: 'cube' }, { label: 'Export disc…', act: 'ctx-disc', id, icon: 'save' }, ...cdDelItems(id)]; }
+function cdCardMenu(id) { const c = col(id); /* the CD Creator hub card: family and the three exports are one row each */
+  return [{ head: (c || {}).name }, { label: 'Edit CD', act: 'cdh-open', id, icon: 'edit' }, { label: 'Main cover…', act: 'cdh-maincover', id, icon: 'image' }, { label: 'Open in viewer', act: 'cdh-view', id, icon: 'cube' }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { sep: 1 },
+    ...(c && !c.cdOnly ? [{ label: 'Family', icon: 'folder', sub: famMenu(c).filter(x => !x.head) }] : []), ...(grpOf(id) ? [{ label: 'Remove from ' + grpOf(id).name, act: 'grp-out', id, icon: 'back' }] : []),
+    { label: 'Export', icon: 'save', sub: [{ label: 'Export video…', act: 'cdh-video', id, icon: 'video' }, { label: 'Export 3D…', act: 'ctx-export3d', id, icon: 'cube' }, { label: 'Export disc…', act: 'ctx-disc', id, icon: 'save' }] }, ...cdDelItems(id)]; }
+/* the CD Player's disc menu (the card and the big disc used to carry two copies of it): Play, View Only · Edit CD, Open Project (one row, Open ›) · Delete */
+function cpDiscMenu(id) { const c = col(id); if (!c) return null; return [{ head: c.name }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { label: 'View Only', act: 'cdp-view', id, icon: 'cube' }, { sep: 1 }, c.cdOnly ? { label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' } : { label: 'Open', icon: 'grid', sub: [{ label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' }, { label: 'Open Project', act: 'col', id, icon: 'grid' }] }, ...cdDelItems(id)]; }
 const cdDelItems = id => { const c = col(id); if (!c || (!c.cdOnly && isMine(c) && isVerified(c))) return []; /* alternates and copies are always yours to delete */ return [{ sep: 1 }, c.cdOnly ? { label: 'Delete CD', act: 'cdx-del', id, icon: 'trash', danger: 1 } : { label: isMine(c) ? 'Delete album…' : 'Delete project…', act: 'ctx-delcol', id, icon: 'trash', danger: 1 }]; }; // verified digital albums can't be deleted here
-function trackMenu(t, inCol) { if (t && t.id) UI.tmT = { id: t.id, at: Date.now() }; /* the drawer opens on this song while its menu is open (dwHere) */ const base = trackMenuBase(t, inCol).filter(x => !(isVerifiedRO(ownerCol(t)) && x && (RO_TRK_ACTS.has(x.act) || x.act === 'proj-open' || x.label === 'Status' || /^(Move|Duplicate|Link DAW)/.test(x.label || '')))), mi = modItems('song', t.id); return mi.length ? [...base, { sep: 1 }, ...mi] : base; }
-function trackMenuBase(t, inCol) { /* grouped like Untitled's song menu (bh-trackmenu): the project name on top · play, DAW, queue · Details, Rename, Edit · Export, Move, Duplicate, Add to, Song folder, Status, Versions · undesignated, remove, delete. The same names and order on the web and phone */
-  const on = S.cur === t.id && S.playing, L = (t.links || [])[t.linkDef] || (t.links || [])[0], dupT = targetsMenu([t.id], 'dup-to'), addT = targetsMenu([t.id], 'bulk-copy', ''), here = S.view === 'collection' ? col(S.colId) : null;
-  const so = instOf(t).map(trk)[0], inI = !inCol && instIn(here, t.id), edI = !!here && dgEditable(here); /* bh-instrumentals */
-  return [so ? { head: dispTitle(t) + ' (' + instName(so) + ')', headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
-    ...(window.tpDesktop && tpDesktop.proj ? [L ? { label: `Open in ${dawName(L.daw)}`, act: 'proj-open', id: t.id, k: String(t.links.indexOf(L)), icon: 'play', svg: DAW_SVG[L.daw] || '' } /* the DAW's own icon, not a play arrow */ : { label: 'Link DAW session', icon: 'link', sub: dawLinkItems(t.id) }] : []),
-    { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { sep: 1 },
-    { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
-    { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, { label: 'Edit', act: 'edit', id: t.id, icon: 'list' }, { sep: 1 }, /* Rename types over the title in place; Edit opens the song editor (title, artists, details, credits) */
-    ...exportItems(t), ...spMenu([t.id]),
-    ...(inCol && !isMine(col(S.colId)) ? [{ label: 'Move', icon: 'move', sub: targetsMenu([t.id], 'bulk-move', '') }] : []),
-    { label: 'Duplicate', icon: 'copy', sub: [{ label: 'Here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...(dupT.length ? [{ sep: 1 }, { head: 'To another project' }, ...dupT] : [])] },
-    { label: 'Add to', icon: 'plus', sub: [{ label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : [])] },
-    { label: 'Song folder', icon: 'folder', sub: [...songDirs().map(f => ({ label: f.name, act: 'sdir-add', id: f.id, k: t.id, icon: f.ids.includes(t.id) ? 'check' : 'folder' })), ...(songDirs().length ? [{ sep: 1 }] : []), { label: 'New folder…', act: 'sdir-newwith', k: t.id, icon: 'plus' }, ...(S.view === 'library' && S.libTab === 'tracks' && songDirs().some(f => f.id === S.songDir && f.ids.includes(t.id)) ? [{ label: 'Remove from this folder', act: 'sdir-out', id: t.id, icon: 'x' }] : [])] },
-    { label: 'Status', icon: 'list', kbd: ST[t.status] || '', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'set-st', id: t.id, k, icon: t.status === k ? 'check' : null })) },
-    { label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }, { sep: 1 },
-    ...instMenu(t, here),
+/* Track Menu screen sections that used to be right-click rows (menus simplified): Song folders, Instrumentals, Export, Send to phone, Edit */
+function tmTop(t) {
+  const ro = isVerifiedRO(ownerCol(t)), here = S.view === 'collection' ? col(S.colId) : null, SD = songDirs();
+  const b = (label, icon, a, k, id) => `<button class="btn sm" data-act="tm-run" data-a="${a}" data-id="${id || t.id}" data-k="${esc(k || '')}">${ico(icon, 14)} ${esc(label)}</button>`;
+  const sdirs = `<h4 class="tm-sub">Song folders</h4><div class="tm-row" role="group" aria-label="Song folders">${SD.map(f => `<button class="btn sm tm-sdir ${f.ids.includes(t.id) ? 'on' : ''}" data-act="tm-sdir" data-id="${t.id}" data-k="${f.id}" aria-pressed="${f.ids.includes(t.id)}" title="${f.ids.includes(t.id) ? 'In this folder. Click to take it out' : 'Click to put this song in the folder'}">${ico(f.ids.includes(t.id) ? 'check' : 'folder', 14)} ${esc(f.name)}</button>`).join('')}<button class="btn sm" data-act="tm-sdirnew" data-id="${t.id}">${ico('plus', 14)} New song folder…</button></div>${SD.length ? '' : '<p class="faint small tm-empty">No song folders yet. They show in the Library and under the song in the Content Drawer.</p>'}`;
+  const flat = []; instMenu(t, here).forEach(i => { if (i.sep || i.disabled) return; if (i.sub) i.sub.forEach(x => flat.push([i.label + ': ' + x.label, x.icon || i.icon, x.act, x.id, x.k])); else flat.push([i.label + (i.kbd ? ': ' + i.kbd : ''), i.icon, i.act, i.id, i.k]); });
+  const inst = flat.length || !ro ? `<h4 class="tm-sub">Instrumentals</h4><div class="tm-row">${flat.map(([l, ic, a, id, k]) => b(l, ic, a, k, id)).join('')}</div>` : '';
+  const dig = digitalSong(t);
+  const out = `<h4 class="tm-sub">Export and share</h4><div class="tm-row">${dig ? b('Export', 'save', 'bulk-export', t.id) : b('Export ' + expFmtWord(), 'save', 'exp-song') + `<button class="btn sm" data-act="tm-settings">${ico('gear', 14)} Export settings…</button>`}${b('Send to phone', 'devices', 'tm-phone')}${ro ? '' : b('Edit song details…', 'list', 'edit')}</div>`;
+  return sdirs + inst + out;
+}
+function trackMenu(t, inCol) { if (t && t.id) UI.tmT = { id: t.id, at: Date.now() }; /* the drawer opens on this song while its menu is open (dwHere) */ const ro = isVerifiedRO(ownerCol(t)), keep = x => !(ro && x && (RO_TRK_ACTS.has(x.act) || x.act === 'proj-open' || x.label === 'Status' || /^(Move|Duplicate|Link DAW)/.test(x.label || ''))), deep = L => L.filter(keep).map(x => x && x.sub ? { ...x, sub: deep(x.sub) } : x).filter(x => !(x && x.sub && !x.sub.some(y => y && !y.sep && !y.head))), base = deep(trackMenuBase(t, inCol)), mi = modItems('song', t.id); return mi.length ? [...base, { sep: 1 }, ...mi] : base; }
+function trackMenuBase(t, inCol) { /* the short song menu: project name on top · Play, Add to queue, Track Menu… · Details…, Rename, Status · Move, Add to · Export · Delete. Song folders, versions, project files, instrumentals, Send to phone and Edit live in the Track Menu screen (tm-open) */
+  const on = S.cur === t.id && S.playing, dupT = targetsMenu([t.id], 'dup-to', 'Copy to'), addT = targetsMenu([t.id], 'bulk-copy', ''), here = S.view === 'collection' ? col(S.colId) : null;
+  const inI = !inCol && instIn(here, t.id), edI = !!here && dgEditable(here); /* bh-instrumentals */
+  const so = instOf(t).map(trk)[0], inCuts = !inCol && S.view === 'collection' && here && (here.cuts || []).includes(t.id);
+  const discSub = act => hasDiscs(here) ? [{ label: 'Move to disc', icon: 'disc', sub: here.discs.map(d => ({ label: discLabel(here, d), act, id: t.id, k: d.id, icon: 'disc' })) }] : [];
+  const place = [ /* where this song sits in the open project: the rows that used to hang off the top of the menu */
     ...(inCol ? [{ label: 'Move to undesignated', act: 'cuts-in', id: t.id, icon: 'down' }, ...(edI ? [{ label: 'Move to instrumentals', act: 'inst-in', id: t.id, icon: 'wave' }] : []), { label: 'Remove from project', act: 'rm', id: t.id, icon: 'x' }] : []),
-    ...(inI && edI ? [{ label: 'Move to tracklist', act: 'inst-out', id: t.id, icon: 'up' }, ...(hasDiscs(here) ? [{ label: 'Move to disc', icon: 'disc', sub: here.discs.map(d => ({ label: discLabel(here, d), act: 'inst-out', id: t.id, k: d.id, icon: 'disc' })) }] : []), { label: 'Move to undesignated', act: 'inst-cuts', id: t.id, icon: 'down' }, { label: 'Remove from project', act: 'inst-rm', id: t.id, icon: 'x' }] : []),
-    ...(!inCol && S.view === 'collection' && col(S.colId) && (col(S.colId).cuts || []).includes(t.id) ? [{ label: 'Move to tracklist', act: 'cuts-out', id: t.id, icon: 'up' }, ...(hasDiscs(col(S.colId)) ? [{ label: 'Move to disc', icon: 'disc', sub: col(S.colId).discs.map(d => ({ label: discLabel(col(S.colId), d), act: 'cuts-out', id: t.id, k: d.id, icon: 'disc' })) }] : []), ...(edI ? [{ label: 'Move to instrumentals', act: 'inst-in', id: t.id, icon: 'wave' }] : []), { label: 'Remove from project', act: 'cuts-rm', id: t.id, icon: 'x' }] : []),
+    ...(inI && edI ? [{ label: 'Move to tracklist', act: 'inst-out', id: t.id, icon: 'up' }, ...discSub('inst-out'), { label: 'Move to undesignated', act: 'inst-cuts', id: t.id, icon: 'down' }, { label: 'Remove from project', act: 'inst-rm', id: t.id, icon: 'x' }] : []),
+    ...(inCuts ? [{ label: 'Move to tracklist', act: 'cuts-out', id: t.id, icon: 'up' }, ...discSub('cuts-out'), ...(edI ? [{ label: 'Move to instrumentals', act: 'inst-in', id: t.id, icon: 'wave' }] : []), { label: 'Remove from project', act: 'cuts-rm', id: t.id, icon: 'x' }] : [])];
+  const mv = inCol && !isMine(col(S.colId)) ? targetsMenu([t.id], 'bulk-move', '') : [];
+  const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place];
+  return [so ? { head: dispTitle(t) + ' (' + instName(so) + ')', headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
+    { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
+    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, { sep: 1 },
+    { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
+    { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* Rename types over the title in place; Edit (the song editor) is in the Track Menu */
+    { label: 'Status', icon: 'list', kbd: ST[t.status] || '', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'set-st', id: t.id, k, icon: t.status === k ? 'check' : null })) }, { sep: 1 },
+    ...(moveSub.length ? [{ label: 'Move', icon: 'move', sub: moveSub }] : []),
+    { label: 'Add to', icon: 'plus', sub: [{ label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Copy here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : []), ...(dupT.length ? [{ sep: 1 }, { head: 'Copy to another project' }, ...dupT] : [])] },
+    ...(digitalSong(t) ? [{ label: 'Export', act: 'bulk-export', k: t.id, icon: 'save' }] : [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }]), { sep: 1 },
     { label: 'Delete', act: 'ctx-deltrack', id: t.id, icon: 'trash', danger: 1, confirm: 'Click again to delete' }];
 }
 /* Versions ›: every version, newest first, the active one ticked (click one to make it active); then Add new version… and Manage versions… (the versions screen) */
@@ -21318,21 +21341,24 @@ function projectMenu(c) { if (isFolder(c)) return folderMenu(c); /* bh-folders: 
   const mi = isFolder(c) ? [] : modItems('project', c.id); const out = c.parent && col(c.parent) ? [...base, { label: 'Move out of ' + col(c.parent).name, act: 'ctx-unfold', id: c.id, icon: 'back' }] : base;
   return compactMenu((mi.length ? [...out, { sep: 1 }, ...mi] : out).filter(x => !(isFolder(c) && x && FOLDER_NO.has(x.act))), c); }
 /* the project ⋯ / right-click menu, compact: the everyday actions stay on top, the rest is grouped into a few submenus */
-const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'add-track', 'ctx-dupcol', 'ctx-deluxe', 'ctx-sequel', 'ctx-delcol', 'ctx-newver']);
-const MENU_GROUPS = [
-  ['Edit', 'edit', ['proj-edit', 'proj-artists', 'ut-open', 'look-open', 'cov-open']],
-  ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd']],
+const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol', 'ctx-newver']);
+const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then these seven, then Delete */
+  ['Share', 'share', ['shr-open', 'sp-send']],
+  ['New edition', 'disc', ['ctx-deluxe', 'ctx-sequel']],
+  ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'ut-open', 'look-open', 'cov-open']],
+  ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd', 'ctx-editany', 'lib3d-one']],
   ['Export & files', 'save', ['ctx-disc', 'ctx-dlproj', 'pdir-open', 'pdir-pick', 'pdir-reset', 'cloud-keep']],
   ['Release', 'upload', ['publish', 'ctx-myver', 'ctx-arch', 'proj-undes']],
-  ['Family & folder', 'folder', ['ctx-unfold', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'fold-split', 'fold-disband']]];
+  ['Family & folder', 'folder', ['ctx-dupcol', 'ctx-unfold', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'fold-split', 'fold-disband']]];
+const MENU_ONE = new Set(['Share', 'New edition']); /* a group of one is just that row */
 const FOLDER_NO = new Set(['ctx-sequel', 'ctx-deluxe', 'ctx-myver', 'ctx-newver', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'publish', 'add-track']);
 function compactMenu(items, c) {
-  const flat = []; for (const it of items) { if (it && it.sub && !it.act && /^Data folder/.test(it.label || '')) it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Data folder: ' + x.label })); else flat.push(it); } // no submenu inside a submenu
+  const flat = []; for (const it of items) { if (it && it.sub && !it.act && /^Data folder/.test(it.label || '')) it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Data folder: ' + x.label })); else if (it && it.sub && !it.act && it.label === 'Send to phone') it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Send to phone: ' + x.label })); else flat.push(it); } // no submenu inside a submenu
   const top = [], groups = MENU_GROUPS.map(([label, icon]) => ({ label, icon, sub: [] })), danger = [];
   for (const it of flat) { if (!it || it.sep || (it.act === 'publish' && it.disabled)) continue; if (it.head) { if (!top.length) top.push(it); continue; } // section headings inside groups are dropped
     if (it.act === 'ctx-delcol') { danger.push(it); continue; }
     const g = MENU_GROUPS.findIndex(x => x[2].includes(it.act)); if (g >= 0 && !MENU_TOP.has(it.act)) groups[g].sub.push(it); else top.push(it); }
-  const head = top[0] && top[0].head ? [top.shift()] : []; top.sort((x, y) => ['col', 'play-col'].includes(y.act) - ['col', 'play-col'].includes(x.act)); const used = groups.filter(g => g.sub.length);
+  const head = top[0] && top[0].head ? [top.shift()] : []; top.sort((x, y) => ['col', 'play-col'].includes(y.act) - ['col', 'play-col'].includes(x.act)); groups.forEach(g => { if (MENU_ONE.has(g.label) && g.sub.length === 1) top.push(g.sub.pop()); }); const used = groups.filter(g => g.sub.length);
   return [...head, ...top, ...(used.length ? [{ sep: 1 }, ...used] : []), ...(danger.length ? [{ sep: 1 }, ...danger] : [])];
 }
 function withCloud(items, c) { if (!(S.cloud && S.cloud.on) || isFolder(c)) return items; const it = { label: cloudPick() ? (c.cloud ? 'Keep in the cloud ✓' : 'Keep in the cloud') : 'In the cloud (everything syncs)', act: 'cloud-keep', id: c.id, icon: 'upload', disabled: !cloudPick() }; return [...items, { sep: 1 }, it]; }
@@ -21400,14 +21426,14 @@ function onContext(e) {
   else if (t.closest('.vwl-t[data-id]')) { const tr = trk(t.closest('.vwl-t').dataset.id), store = !!(UI.vw && UI.vw.store); // bh-embed-art: Export on a song in the CD Player / viewer song list (not store previews)
     if (tr) menu = [{ head: dispTitle(tr) }, { label: S.cur === tr.id && S.playing ? 'Pause' : 'Play', act: S.view === 'cdplayer' ? 'cp-track' : 'vw-track', id: tr.id, icon: S.cur === tr.id && S.playing ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: tr.id, icon: 'next' }, ...(store ? [] : [{ sep: 1 }, ...exportItems(tr), { sep: 1 }, { label: 'Details…', act: 'ds-open', id: tr.id, icon: 'sheet' }])]; }
   else if (t.closest('.chero') && S.view === 'collection') { const c = col(S.colId); if (c) menu = projectMenu(c); }
-  else if (t.closest('.cdcard')) { const cc = t.closest('.cdcard'), id = cc.dataset.id || (cpList()[+cc.dataset.k] || {}).id, c = col(id); if (c) menu = [{ head: c.name }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { label: 'View Only', act: 'cdp-view', id, icon: 'cube' }, { sep: 1 }, { label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' }, ...(c.cdOnly ? [] : [{ label: 'Open Project', act: 'col', id, icon: 'grid' }]), ...cdDelItems(id)]; }
-  else if (S.view === 'cdplayer' && !UI.cpGrid && t.closest('.cp-stage, .cp-info') && !t.closest('button, a, input, select')) { const id = (cpList()[UI.cpI] || {}).id, c = col(id); if (c) menu = [{ head: c.name }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { label: 'View Only', act: 'cdp-view', id, icon: 'cube' }, { sep: 1 }, { label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' }, ...(c.cdOnly ? [] : [{ label: 'Open Project', act: 'col', id, icon: 'grid' }]), ...cdDelItems(id)]; }
+  else if (t.closest('.cdcard')) { const cc = t.closest('.cdcard'), id = cc.dataset.id || (cpList()[+cc.dataset.k] || {}).id, c = col(id); if (c) menu = cpDiscMenu(id); }
+  else if (S.view === 'cdplayer' && !UI.cpGrid && t.closest('.cp-stage, .cp-info') && !t.closest('button, a, input, select')) { const id = (cpList()[UI.cpI] || {}).id, c = col(id); if (c) menu = cpDiscMenu(id); }
   else if (t.closest('.cdf[data-act="cdh-variant"]')) { const v = t.closest('.cdf'), c = col(v.dataset.id); if (c) { const { D, all } = designSet(c), d = all.find(x => x.$.id === v.dataset.k); if (d) menu = [{ head: d.$.name || 'Design' }, { label: 'Open', act: 'cdh-variant', id: c.id, k: d.$.id, icon: 'edit' }, ...(D.$.id === d.$.id || cdNoEdit(c) ? [] : [{ label: 'Use as the CD’s design', act: 'cdh-vuse', id: c.id, k: d.$.id, icon: 'check' }]), ...(all.length > 1 && !(isVerified(c) && !c.cdOnly) ? [{ sep: 1 }, { label: 'Delete design', act: 'cdh-vdel', id: c.id, k: d.$.id, icon: 'trash', danger: 1 }] : [])]; } }
   else if (t.closest('.cdf[data-id]') && col(t.closest('.cdf[data-id]').dataset.id)) { menu = cdCardMenu(t.closest('.cdf[data-id]').dataset.id); }
   else if (t.closest('.acard:not(.acard-new), .colitem, .lcard, .stile')) { const n = t.closest('.acard, .colitem, .lcard, .stile'), id = (n.dataset.id || (n.querySelector('[data-id]') || {}).dataset?.id); const c = col(id); if (c) menu = projectMenu(c); }
   if (S.view === 'library' && t.closest('#main') && !t.closest('input, textarea, select, .modal')) { const card = t.closest('.acard[data-id]:not(.acard-new)'), c = card && col(card.dataset.id), all = lib3dPage();
     const one = c && !isFolder(c) ? [{ sep: 1 }, { label: lib3dFor(c) ? 'Show this cover in 2D' : 'Show this cover in 3D', act: 'lib3d-one', id: c.id, icon: 'cube' }, ...((S.lib3dOne || {})[c.id] != null ? [{ label: 'Match the other covers', act: 'lib3d-one', id: c.id, k: 'reset', icon: 'undo' }] : [])] : [];
-    if (menu) menu = [...menu, ...one]; else menu = [{ head: 'Covers on this page' }, { label: 'Show covers in 3D', act: 'lib3d-all', k: '1', icon: all ? 'check' : 'cube' }, { label: 'Show covers in 2D', act: 'lib3d-all', k: '0', icon: all ? 'grid' : 'check' }, ...(e && e.shiftKey ? [{ sep: 1 }, { head: 'Global' }, { label: 'Apply 3D everywhere', act: 'lib3d-all', k: '1g', icon: 'cube' }, { label: 'Apply 2D everywhere', act: 'lib3d-all', k: '0g', icon: 'grid' }] : [{ sep: 1 }, { head: 'Hold Shift for global' }])]; }
+    if (menu) { const cg = menu.find(x => x && x.label === 'Cover & CD' && x.sub), pick = one.filter(x => !x.sep); if (cg) cg.sub = [...cg.sub, ...pick]; else menu = [...menu, ...one]; } else menu = [{ head: 'Covers on this page' }, { label: 'Show covers in 3D', act: 'lib3d-all', k: '1', icon: all ? 'check' : 'cube' }, { label: 'Show covers in 2D', act: 'lib3d-all', k: '0', icon: all ? 'grid' : 'check' }, ...(e && e.shiftKey ? [{ sep: 1 }, { head: 'Global' }, { label: 'Apply 3D everywhere', act: 'lib3d-all', k: '1g', icon: 'cube' }, { label: 'Apply 2D everywhere', act: 'lib3d-all', k: '0g', icon: 'grid' }] : [{ sep: 1 }, { head: 'Hold Shift for global' }])]; }
   if (!menu) return;
   e.preventDefault(); ctxMenu(e.clientX, e.clientY, menu);
 }

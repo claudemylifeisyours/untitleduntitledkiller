@@ -78,13 +78,12 @@ const mp3 = Array.from(Buffer.from([0xFF, 0xFB, 0x90, 0x00, ...Array.from({ leng
   ok(mp3Check.apic && mp3Check.apic.size > 1000 && mp3Check.tit2 === 'Night Drive' && mp3Check.talb === 'Neon Nights', 'MP3 reads back its text frames and the cover APIC', mp3Check);
   if (SHOTS && mp3Check.shown) { await sleep(400); await w.screenshot({ path: path.join(SHOTS, 'embedart-readback-dark.png') }); await w.evaluate(() => { const b = document.getElementById('art-proof'); if (b) b.remove(); }); }
 
-  // 6) the song menu carries Export <TYPE> + Export settings for a project song, and the format label follows the setting
-  const menuProj = await w.evaluate(tid => { S.prefs.exp = { fmt: 'mp3' }; const t = trk(tid); const items = exportItems(t).map(i => i.label || (i.head ? 'H:' + i.head : '')); const full = trackMenu(t, true).map(i => i.label || '').filter(Boolean);
-    const setItem = exportItems(t).find(i => i.sub); const sub = setItem ? setItem.sub.map(i => i.label || (i.head ? 'H:' + i.head : '')) : [];
-    return { items, inFull: full.includes('Export MP3') && full.includes('Export settings…'), sub }; }, ids.tid);
-  ok(menuProj.items.includes('Export MP3') && menuProj.items.some(l => l === 'Export settings…'), 'song menu has "Export MP3" and "Export settings…" (project song)', menuProj.items);
-  ok(menuProj.inFull, 'the full track menu includes them', menuProj.items);
-  ok(menuProj.sub.includes('MP3') && menuProj.sub.includes('WAV') && menuProj.sub.some(l => /Original/.test(l)) && menuProj.sub.some(l => /320 kbps/.test(l)) && menuProj.sub.some(l => /Title/.test(l)), 'Export settings menu offers format, MP3 quality and file name', menuProj.sub);
+  // 6) the song menu carries one Export <TYPE> row (no settings submenu); Export settings… lives in the Track Menu and Settings; the label follows the setting
+  const menuProj = await w.evaluate(tid => { S.prefs.exp = { fmt: 'mp3' }; const t = trk(tid); const items = exportItems(t).map(i => i.label || ''); const full = trackMenu(t, true).map(i => i.label || '').filter(Boolean); openModal('trackmenu', tid); const tm = document.querySelector('#modal').textContent; closeModal();
+    return { items, inFull: full.includes('Export MP3') && !full.includes('Export settings…') && !full.some(l => /^Export settings/.test(l)), inTm: tm.includes('Export MP3') && tm.includes('Export settings…') }; }, ids.tid);
+  ok(menuProj.items.join() === 'Export MP3', 'song menu has just "Export MP3" (project song)', menuProj.items);
+  ok(menuProj.inFull, 'the full track menu has Export MP3 and no settings submenu', menuProj.items);
+  ok(menuProj.inTm, 'the Track Menu has Export MP3 and an Export settings… link', menuProj);
   const labelWav = await w.evaluate(tid => { S.prefs.exp = { fmt: 'wav' }; return exportItems(trk(tid)).map(i => i.label); }, ids.tid);
   ok(labelWav.includes('Export WAV'), 'the Export label follows the chosen format (WAV)', labelWav);
 

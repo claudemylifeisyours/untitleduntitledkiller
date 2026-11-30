@@ -1,7 +1,6 @@
 // Song menu after Untitled's (bh-trackmenu), end to end in the real Electron app: the right-click menu and the row ⋯ open the same menu,
-// its groups and order (project name on top · Play, Add to queue · Details…, Rename, Edit · Export, Duplicate ›, Add to ›, Song folder ›,
-// Status ›, Versions › · Link instrumental… · Move to undesignated, Move to instrumentals, Remove from project, Delete), Versions › lists the versions with the active one ticked and
-// switches it, Manage versions… opens the versions screen (Make active in a version's ⋯), and Replace audio adds the new file as a new
+// its short layout (project name on top · Play, Add to queue, Track Menu… · Details…, Rename, Status › · Move ›, Add to › · Export · Delete);
+// Track Menu… holds song folders, versions (Use switches the active one), project files, instrumentals, export and Send to phone; Manage versions… opens the versions screen (Make active in a version's ⋯), and Replace audio adds the new file as a new
 // version that becomes the active one (the old audio stays under Versions). The Details sheet's cards are checked too.
 // Run (Linux):  xvfb-run -a node desktop/test/track-menu.e2e.js
 // Env: ELECTRON (electron binary), PLAYWRIGHT (module path), COMPASS_CFG (a copy of an app data folder, used as XDG_CONFIG_HOME, so it
@@ -38,33 +37,47 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await w.locator(`#list .row[data-id="${P.ids[0]}"]`).click({ button: 'right' }); await sleep(300);
     const M = await menu('#ctx'); console.log('   ', M.join(' | '));
     ok(M[0] === '#Night Drive', 'the project name heads the menu', M[0]);
-    const want = ['Play', 'Add to queue', '—', 'Details…', 'Rename', 'Edit', '—', 'Export MP3', 'Export settings… ›', 'Send to phone', 'Move ›', 'Duplicate ›', 'Add to ›', 'Song folder ›', 'Status ›', 'Versions ›', '—', 'Link instrumental…', '—', 'Move to undesignated', 'Move to instrumentals', 'Remove from project', 'Delete']; /* bh-instrumentals: Link instrumental…, Move to instrumentals */
-    const got = M.slice(1).filter(x => !/^Open in |^Link DAW/.test(x)), noMove = want.filter(x => x !== 'Move ›'); /* Move › shows only when there is another project to move to */
-    ok(JSON.stringify(got) === JSON.stringify(want) || JSON.stringify(got) === JSON.stringify(noMove), 'groups and order match Untitled, plus Versions ›', got);
+    const want = ['Play', 'Add to queue', 'Track Menu…', '—', 'Details…', 'Rename', 'Status ›', '—', 'Move ›', 'Add to ›', 'Export MP3', '—', 'Delete']; /* the short menu: song folders, versions, project files, instrumentals, Send to phone and Edit moved into Track Menu… */
+    const got = M.slice(1);
+    ok(JSON.stringify(got) === JSON.stringify(want), 'the short song menu: Play, Add to queue, Track Menu… · Details…, Rename, Status · Move, Add to, Export · Delete', got);
+    ok(!M.some(x => /^Song folder|^Export settings|^Versions|Link instrumental|^Edit$|^Send to phone|^Duplicate/.test(x)), 'Song folder, Export settings, Versions, instrumentals, Send to phone, Edit and Duplicate are no longer in the menu', M);
     ok(await ev(() => !!document.querySelector('#ctx .ctx-i.danger') && document.querySelector('#ctx .ctx-i.danger').textContent.trim() === 'Delete'), 'Delete is the red item');
     ok(/Demo/.test(await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Status' }).textContent()), 'Status › shows the current status');
-    ok(/Original/.test(await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Versions' }).textContent()), 'Versions › shows the active version');
     await shot('tm-menu');
-    const A = await sub('Add to'); ok(A && A[0] === 'Queue', 'Add to › starts with Queue', A);
-    const V = await sub('Versions'); console.log('   ', (V || []).join(' | '));
-    ok(V && /^Intro v2/.test(V[0]) && /^Original/.test(V[1]) && V.includes('Add new version…') && V.includes('Manage versions…'), 'Versions › lists the versions newest first, then Add new version… and Manage versions…', V);
-    ok(await ev(() => { const r = [...document.querySelectorAll('#ctxsub .ctx-i')]; return !!r[1].querySelector('svg') && !!r[0].querySelector('.ctx-ic'); }), 'the active version (Original) is ticked, the other is not');
-    await shot('tm-versions-sub');
-    await w.locator('#ctxsub .ctx-i', { hasText: 'Intro v2' }).click(); await sleep(400);
-    ok(await ev(([id, v]) => trk(id).ver === v, [P.ids[0], P.vid]), 'clicking a version in Versions › makes it the active one');
-    await w.locator(`#list .row[data-id="${P.ids[0]}"]`).click({ button: 'right' }); await sleep(300);
-    ok(/Intro v2/.test(await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Versions' }).textContent()), 'the menu now shows Intro v2 as active');
-    await sub('Versions'); ok(await ev(() => { const r = [...document.querySelectorAll('#ctxsub .ctx-i')]; return !!r[0].querySelector('svg') && !r[1].querySelector('svg'); }), 'and Versions › ticks it');
-    await w.locator('#ctxsub .ctx-i', { hasText: 'Original' }).click(); await sleep(400);
+    const A = await sub('Add to'); ok(A && A[0] === 'Queue' && A.includes('Copy here'), 'Add to › starts with Queue and has Copy here', A);
+    const MV = await sub('Move'); ok(MV && ['Move to undesignated', 'Move to instrumentals', 'Remove from project'].every(x => MV.includes(x)), 'Move › has Move to undesignated, Move to instrumentals and Remove from project', MV);
+
+    console.log('Track Menu… holds the rest');
+    await w.locator('#ctx .ctx-i', { hasText: 'Track Menu…' }).click(); await sleep(500);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'trackmenu'), 'Track Menu… opens the Track Menu screen');
+    const tmTxt = await ev(() => document.querySelector('#modal').textContent);
+    ok(['Song folders', 'New song folder…', 'Instrumentals', 'Link instrumental…', 'Export MP3', 'Export settings…', 'Send to phone', 'Edit song details…', 'Intro v2', 'Original'].every(x => tmTxt.includes(x)), 'it has song folders, instrumentals, export, Send to phone, Edit and the versions', tmTxt.slice(0, 400));
+    await shot('tm-screen');
+    await w.locator('#modal [data-act="tm-sdirnew"]').click(); await sleep(300); await w.locator('#m-ask').fill('Beats'); await w.locator('#m-ask').press('Enter'); await sleep(700);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'trackmenu'), 'New song folder… asks for a name and comes back to the Track Menu');
+    const fid = await ev(() => songDirs().find(f => f.name === 'Beats').id);
+    ok(await w.locator('#modal .tm-sdir.on', { hasText: 'Beats' }).count() === 1, 'a new song folder made in the Track Menu has the song in it (ticked)');
+    await w.locator('#modal .tm-sdir', { hasText: 'Beats' }).click(); await sleep(300);
+    ok(await ev(([f, id]) => !songDirs().find(x => x.id === f).ids.includes(id), [fid, P.ids[0]]), 'clicking a ticked song folder takes the song out');
+    await w.locator('#modal .tm-sdir', { hasText: 'Beats' }).click(); await sleep(300);
+    ok(await ev(([f, id]) => songDirs().find(x => x.id === f).ids.includes(id), [fid, P.ids[0]]), 'and clicking it again puts it back');
+    ok(await ev(([c, id]) => { const k = drwVKids(col(c), '~m.tr.' + drwEnc(id)), d = k.find(x => x.k === 'sdir'); return !!d && d.name === 'Beats' && drwVKids(col(c), d.id).length === 0 && drwTrackOf(col(c), d.id).sd === true; }, [P.c, P.ids[0]]), 'the song folder shows in the Content Drawer under the song (read only)');
+    await w.locator('#modal .tm-i', { hasText: 'Intro v2' }).locator('[data-act="tm-ver"]').click(); await sleep(400);
+    ok(await ev(([id, v]) => trk(id).ver === v, [P.ids[0], P.vid]), 'Use on a version in the Track Menu makes it the active one');
+    await w.locator('#modal .tm-i', { hasText: 'Original' }).locator('[data-act="tm-ver"]').click(); await sleep(400);
     ok(await ev(([id]) => trk(id).ver === id, [P.ids[0]]), 'and back to the Original');
+    await w.locator('#modal [data-act="tm-settings"]').click(); await sleep(500);
+    ok(await ev(() => S.view === 'settings' && !UI.modal), 'Export settings… in the Track Menu opens Settings');
+    await ev(id => act('col', { dataset: { id } }), P.c); await sleep(600);
+    await ev(() => { const s = songDirs().find(f => f.name === 'Beats'); window.__sd = s && s.id; });
 
     console.log('The row ⋯ opens the same menu');
     await ev(() => closeCtx()); await w.locator(`#list .row[data-id="${P.ids[1]}"]`).hover(); await w.locator(`#list .row[data-id="${P.ids[1]}"] [data-act="row-menu"]`).click(); await sleep(300);
-    const M2 = await menu('#ctx'); ok(M2 && M2[0] === '#Night Drive' && M2.includes('Versions ›') && M2.includes('Details…'), 'the ⋯ opens the song menu', M2);
+    const M2 = await menu('#ctx'); ok(M2 && M2[0] === '#Night Drive' && M2.includes('Track Menu…') && M2.includes('Details…'), 'the ⋯ opens the song menu', M2);
 
     console.log('Manage versions… and the versions screen');
-    await sub('Versions'); await w.locator('#ctxsub .ctx-i', { hasText: 'Manage versions' }).click(); await sleep(700);
-    ok(await ev(() => UI.modal && UI.modal.kind === 'details' && UI.modal.x.screen === 'info'), 'Manage versions… opens the versions screen');
+    await ev(id => act('ds-vers', { dataset: { id, k: 'col' } }), P.ids[1]); await sleep(700);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'details' && UI.modal.x.screen === 'info'), 'Manage versions… (from Details…) opens the versions screen');
     ok(await w.locator('#modal .ds-foot', { hasText: 'Add new version' }).count() === 1 && await w.locator('#modal .ds-foot', { hasText: 'Done' }).count() === 1, 'with Add new version and Done');
     await shot('tm-versions-screen');
     await ev(() => closeModal());
@@ -99,10 +112,9 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await shot('tm-replaced');
     await ev(() => closeModal());
 
-    console.log('Versions › Add new version…');
-    await w.locator(`#list .row[data-id="${P.ids[1]}"]`).click({ button: 'right' }); await sleep(300); await sub('Versions');
+    console.log('Track Menu › Add a version');
     const n1 = await ev(id => trk(id).versions.length, P.ids[1]);
-    await w.locator('#ctxsub .ctx-i', { hasText: 'Add new version' }).click(); await w.setInputFiles('#verfile', NEW);
+    await ev(id => { closeModal(); act('ds-vaddm', { dataset: { id } }); }, P.ids[1]); await sleep(300); await w.setInputFiles('#verfile', NEW);
     done = false; for (let i = 0; i < 40 && !done; i++) { await sleep(250); done = await ev(([id, n]) => trk(id).versions.length > n, [P.ids[1], n1]); }
     ok(await ev(id => { const t = trk(id); return t.versions.length === 1 && t.ver === t.versions[0].id; }, P.ids[1]), 'Add new version… adds a version and makes it active');
 
