@@ -1617,7 +1617,8 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-det .co-bdg:not(.co-big) { top: -4px; right: -5px; width: 18px; height: 18px; font-size: 9px; }
 .co-dec { position: absolute; left: 3px; bottom: 3px; z-index: 3; padding: 1px 6px; border-radius: 999px; font: 700 10px/1.4 Arial, sans-serif; font-style: normal; background: #8a2a2a; color: #fff; }
 .co-key { color: var(--ink2); } .tm-ic.co-b { position: relative; overflow: visible; } .co-zip { margin: 8px 0 0; }
-.co-ov { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--scrim); }
+.co-ov { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.55); isolation: isolate; } /* above the Content Drawer in every placement, dimmed like the app's other windows */
+.co-ov .co-dlg { transform: translateZ(0); contain: paint; } /* its own layer: the drawer's glass behind it can't bleed through or leave lines */
 .co-dlg { position: relative; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px 24px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); box-shadow: 0 30px 80px -24px var(--shadow); font-family: Arial, Helvetica, sans-serif; font-size: 15px; }
 .co-dlg.co-small { width: min(460px, 100%); } .co-dlg.co-form, .co-dlg.co-rev { width: min(620px, 100%); }
 .co-hd { display: flex; align-items: center; gap: 10px; } .co-hd h2 { flex: 1; margin: 0; font-size: 22px; } .co-sub { margin: 4px 0 12px; font-size: 15px; }
@@ -4784,6 +4785,10 @@ body.anim-plain :is(.ctx, .modal, .toast, .scrim, .glass, #dwhost, #dwisl) { ani
 body.anim-plain .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 body.anim-plain #main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .scard, .wr-p) { animation: none !important; }
 body.reduce-motion .thumb, body.no-slide .thumb, body.reduce-motion [data-slide] > .thumb, body.no-slide [data-slide] > .thumb { transition: none !important; }
+/* owner: the drawer looks like the rest of the app: theme panels, theme accent, app icons */
+.cdr-ai { display: grid; place-items: center; font-style: normal; line-height: 0; } .cdr-ai > svg { width: var(--s) !important; height: var(--s) !important; max-width: none !important; max-height: none !important; } .cdr-det .cdr-ai > svg { width: 22px !important; height: 22px !important; } /* list rows: the icon sits inside its 42px square */
+.cdr-det .cdr-a, .cdr-det .cdr-a.cdr-f { background: transparent; border-color: transparent; border-bottom: 1px solid var(--line); border-radius: 10px; } .cdr-det .cdr-a:hover, .cdr-det .cdr-a.cdr-f:hover { background: var(--hover); }
+.cdr-a.cdr-f { background: var(--panel2); border-color: var(--line); } .cdr-tc, .cdr-qa { background: var(--panel2); border-color: var(--line); } .cdr-tc:hover, .cdr-qa:hover { background: var(--hover); }
 </style>
 
 <div class="cgbg" id="cgbg" aria-hidden="true"></div>
@@ -9217,9 +9222,9 @@ function drwChanged(c) { if (c) { drwOf(c, true).at = Date.now(); } save(); rend
 /* everything a project can reuse: logo, covers, artist picture, the images in its designs (CD, vinyl and other designs) and imported images */
 function drwAssets(c, count) {
   if (!c) return []; const D = drwOf(c), out = [], seen = new Set(), A = projArtist(c);
-  const add = (src, name, type) => { if (!src || typeof src !== 'string' || seen.has(src)) return; seen.add(src); if (!srcs[src] && !count && type !== 'file' && type !== 'link') { drwLoad(src); return; } const it = D.items[src] || {}; if (it.hid) return; out.push({ src, c, type, name: it.name || name, it }); };
+  const add = (src, name, type, kind) => { if (!src || typeof src !== 'string' || seen.has(src)) return; seen.add(src); if (!srcs[src] && !count && type !== 'file' && type !== 'link') { drwLoad(src); return; } const it = D.items[src] || {}; if (it.hid) return; out.push({ src, c, type, name: it.name || name, it, ...(kind ? { kind } : {}) }); };
   if (c.logo) add(c.logo, 'Project logo', 'logo');
-  (c.covers || []).forEach((cv, i) => add('art:' + cv.id, c.covers.length > 1 ? 'Cover ' + (i + 1) : 'Project cover', 'cover'));
+  (c.covers || []).forEach(cv => add('art:' + cv.id, covLabel(c, cv), 'cover', covNum(c, cv)));
   if (A && (srcs['artist:pic:' + A] || ((S.artists || {})[A] || {}).pic)) add('artist:pic:' + A, A + ' (artist)', 'artist');
   [...(c.tracks || []), ...(c.cuts || []), ...(c.inst || [])].forEach(id => { const t = trk(id), src = 'trk:' + id; if (!t || seen.has(src)) return; seen.add(src); const it = D.items[src] || {}; if (it.hid) return; out.push({ src, c, type: 'audio', name: it.name || dispTitle(t), it }); }); /* bh-drawer-everywhere: a project's songs are audio assets (drag one onto another project's tracklist) */
   D.ups.forEach(u => add(u.src, u.name, u.file ? 'file' : 'upload')); (D.links || []).forEach(l => add('wl:' + l.id, l.name, 'link')); /* bh-drawer-folders: files (DAW and design files) and web links are stored assets too */ /* before the design images: an imported image placed on the CD stays an imported image */
@@ -9246,7 +9251,7 @@ const drwTypeLoc = (kind, cid) => { const K = DRW_KINDS.find(k => k[0] === kind)
 /* a file into a project's drawer folder (fid null: the project folder): stored like an imported image; returns its src */
 async function drwAddFile(c, fid, blob, name, src, isFile) { if (!c || !blob) return null; const D = drwOf(c, true); src = src || 'cdimg:' + uid(); await DB.put(src, blob);
   if (srcs[src]) try { URL.revokeObjectURL(srcs[src]); } catch (e) { } srcs[src] = URL.createObjectURL(blob); delete DRW.meta[src]; name = String(name || 'Image').slice(0, 60);
-  const u = D.ups.find(x => x.src === src); if (u) u.name = name; else D.ups.push({ src, name, ...(isFile ? { file: 1 } : {}) }); const it = drwItem(c, src); it.name = name; if (fid) it.f = fid; else delete it.f; delete it.hid; drwChanged(c); return src; }
+  const u = D.ups.find(x => x.src === src); if (u) u.name = name; else D.ups.push({ src, name, ...(isFile ? { file: 1 } : {}) }); const it = drwItem(c, src); it.name = name; it.at = it.at || Date.now(); if (fid) it.f = fid; else delete it.f; delete it.hid; drwChanged(c); return src; }
 /* the type folder a folder is under (its top folder), or null */
 const drwTop = (c, fid) => { let f = drwFolder(c, fid), n = 0; while (f && f.p && n++ < 70) f = drwFolder(c, f.p); return f && DRW_SYS[f.id] ? f : null; };
 /* what a type shows for a project besides what is filed in it: Albums its covers, logo and artist picture; CDs and Vinyls the images on those designs */
@@ -9733,7 +9738,7 @@ const drwPartsTxt = a => (a.it.parts || []).map(p => DRW_PART[p][2]).join(', ');
    Every kind of thing has its own picture and colour: covers show the cover, CD designs a jewel case, vinyl a record in its jacket, songs a disc with their cover,
    audio versions a waveform (instrumentals and stems their own), FL Studio projects the fruit (a zipped loop package with a zip badge), PSD and AI an "Ps" and "Ai" badge,
    a 3D model a cube, lyrics a feather, any other file its extension. A folder is tinted by what it holds and shows up to three of its contents. */
-const DRW_TINT = { songs: '#ff5c93', song: '#ff5c93', wave: '#ff5c93', inst: '#9d7bff', stems: '#22c0d4', art: '#ffa63d', cover: '#ffa63d', image: '#ffa63d', cd: '#3ea2ff', vinyl: '#a56bff', cube: '#a56bff', pfiles: '#3fc27d', fl: '#ffa63d', flzip: '#ffa63d', daw: '#3fc27d', kits: '#ff7a45', other: '#8fa0b5', folder: '#8fa0b5', link: '#8fa0b5', lyr: '#e6b84a', proj: '#78bcff', zip: '#8fa0b5', ps: '#31a8ff', ai: '#ff9a00', file: '#8fa0b5' };
+const DRW_TINT = Object.fromEntries(["songs", "song", "wave", "inst", "stems", "art", "cover", "image", "cd", "vinyl", "cube", "pfiles", "fl", "flzip", "daw", "kits", "other", "folder", "link", "lyr", "proj", "zip", "ps", "ai", "file"].map(k => [k, 'var(--accent, #78bcff)'])); /* owner: the drawer follows the theme: one accent colour, the app's own icons */
 const DRW_SONG = '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="5" opacity=".5"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/>';
 const DRW_PAGE = '<path d="M6 2.8h8l5 5V21H6z"/><path d="M14 2.8v5h5"/>';
 const DRW_GLY = {
@@ -9757,7 +9762,8 @@ const DRW_GLY = {
   image: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.6" fill="currentColor" stroke="none"/><path d="M4 17.5l4.6-4.6 3.4 3.4 3-3 4.8 4.8"/>'
 };
 DRW_GLY.art = DRW_GLY.cover; DRW_GLY.ps = DRW_GLY.ai = DRW_GLY.fl = DRW_GLY.flzip = DRW_PAGE;
-const drwSvg = (k, sz) => `<svg class="cdr-g" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${DRW_GLY[k] || DRW_GLY.file}</svg>`;
+const DRW_ICO = { songs: 'music', song: 'music', wave: 'wave', inst: 'mic', stems: 'eq', art: 'image', cover: 'image', image: 'image', vinyl: 'disc', cube: 'cube', pfiles: 'tgfile', daw: 'tgfile', fl: 'tgfile', flzip: 'tgfile', kits: 'grid', other: 'dots', folder: 'folder', link: 'link', lyr: 'quote', zip: 'tgfile', ps: 'tgfile', ai: 'tgfile', file: 'tgfile' };
+const drwSvg = (k, sz) => `<i class="cdr-g cdr-ai" style="--s:${sz}px" aria-hidden="true">${k === 'proj' || k === 'cd' ? logo(sz) : ico(DRW_ICO[k] || 'tgfile', sz)}</i>`;
 const drwBadge = (t, bg, fg, sz) => `<b class="cdr-bdg" style="--bg:${bg};--fg:${fg};--s:${sz || 30}px">${t}</b>`;
 /* the kind a preset folder is (a user's folder is a plain folder) */
 function drwFKind(f) {
@@ -9930,8 +9936,8 @@ function drwTileHTML(a, flat) {
   const tags = a.it.tags || [], parts = a.it.parts || [], art = drwTileArt(a), k = drwAKind(a);
   return `<div class="cdr-a" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="a" data-type="${a.type}" data-ty="${k}" style="--tint:${DRW_TINT[k] || DRW_TINT.folder}" data-c="${a.c.id}" data-k="${esc(a.src)}">`
     + `<span class="cdr-th ${art.cls}${coWhoOf(a.c, a) ? ' co-b' : ''}">${coTileBadge(a.c, a)}${a.it.cst === 'declined' ? '<i class="co-dec" title="Declined">Declined</i>' : ''}${art.h}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
-    + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : DRW_TYPE[a.type][2] + (drwNoPath(a) ? ' · copy saved' : '') + (drwBeatInfo(a) ? ' · ' + drwBeatInfo(a) : '') + (S.cd.drawerView === 'list' && DRW.meta[a.src] && DRW.meta[a.src].size ? ' · ' + bytesTxt(DRW.meta[a.src].size) : ''))}</span>`
-    + `<span class="cdr-dt" title="${esc(DRW_TYPE[a.type][2])}">${esc(DRW_TYPE[a.type][2])}</span><span class="cdr-di">${esc([flat && drwProjects().length > 1 ? a.c.name : '', drwNoPath(a) ? 'copy saved' : '', drwBeatInfo(a)].filter(Boolean).join(' · '))}</span>`
+    + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : (a.kind || DRW_TYPE[a.type][2]) + (drwNoPath(a) ? ' · copy saved' : '') + (drwBeatInfo(a) ? ' · ' + drwBeatInfo(a) : '') + (S.cd.drawerView === 'list' && DRW.meta[a.src] && DRW.meta[a.src].size ? ' · ' + bytesTxt(DRW.meta[a.src].size) : ''))}</span>`
+    + `<span class="cdr-dt" title="${esc(a.kind || DRW_TYPE[a.type][2])}">${esc(a.kind || DRW_TYPE[a.type][2])}</span><span class="cdr-di">${esc([drwDate(a.it.at || (DRW.meta[a.src] || {}).at), flat && drwProjects().length > 1 ? a.c.name : '', drwNoPath(a) ? 'copy saved' : '', drwBeatInfo(a)].filter(Boolean).join(' · '))}</span>`
     + `<span class="cdr-tags">${tags.slice(0, 3).map(t => `<i class="cdr-tag">${esc(t)}</i>`).join('')}${tags.length > 3 ? `<i class="cdr-tag">+${tags.length - 3}</i>` : ''}</span></div>`;
 }
 /* a folder's tile: tinted by what it holds, its glyph, and up to three small pictures of its contents (a project: its cover) */
@@ -9998,7 +10004,7 @@ function drwPaintGrid() {
       + (rec.length ? `<div class="cdr-sec"><h3>Recent</h3></div><div class="cdr-qrow">${rec.map(drwQaHTML).join('')}</div>` : '') + '<div class="cdr-sec"><h3>Projects</h3></div>'; }
   let html = tiles;
   const det = S.cd.drawerView === 'list'; el.classList.toggle('cdr-det', det);
-  if (det) { const need = V.assets.filter(a => !DRW.meta[a.src] && !/^(m3d|lyr|cdd|vnd|tv:|tl:|wl:|trk:)/.test(a.src)).slice(0, 40); if (need.length && !drwPaintGrid.mt) { drwPaintGrid.mt = 1; Promise.all(need.map(a => drwMeta(a.src).catch(() => 0))).then(() => { drwPaintGrid.mt = 0; if (drwOpenNow() && S.cd.drawerView === 'list') drwPaintGrid(); }); } } /* a file's size is on its second line */ if (det && html) html = '<div class="cdr-dh" aria-hidden="true"><span>Name</span><span>Type</span><span>Items</span><span>Tags</span></div>' + html; if (html) html = sec + html;
+  if (det) { const need = V.assets.filter(a => !DRW.meta[a.src] && !/^(m3d|lyr|cdd|vnd|tv:|tl:|wl:|trk:)/.test(a.src)).slice(0, 40); if (need.length && !drwPaintGrid.mt) { drwPaintGrid.mt = 1; Promise.all(need.map(a => drwMeta(a.src).catch(() => 0))).then(() => { drwPaintGrid.mt = 0; if (drwOpenNow() && S.cd.drawerView === 'list') drwPaintGrid(); }); } } /* a file's size is on its second line */ if (det && html) html = '<div class="cdr-dh" aria-hidden="true"><span>Name</span><span>Type</span><span>Items · Date</span><span>Tags</span></div>' + html; if (html) html = sec + html;
   if (!html) html = `<p class="cdr-empty">${drwFiltering() ? 'No assets match the current search and filters.' : 'This folder is empty. Import images, or drag assets here from another folder.'}</p>`;
   if (el._h !== html) { const had = el.contains(document.activeElement), st = el.scrollTop; el.innerHTML = html; el._h = html; if (st && !el._top) el.scrollTop = st; /* a repaint in place keeps the scroll (and so never closes an open menu, which closes on any scroll) */ if (had) { const bx = $('#psdrawer'); if (bx) bx.focus({ preventScroll: true }); } } drwMarkSel(); /* a repainted grid keeps the keyboard in the drawer (the tile that had it is gone); the selection is marked on the tiles, so selecting never redraws the grid (a double-click keeps its tile) */
 }
@@ -10020,12 +10026,14 @@ function drwPaintFoot() {
   } else html = `<span class="cdr-count">${T ? '1 item selected' : plural(n, 'item')}</span>${T ? `<span class="cdr-hint">of ${plural(n, 'item')}</span>` : ''}<span class="cdr-hint">${dwMounted() ? 'Drag a song onto a tracklist, disc, Undesignated or project, and an image onto a cover. Right-click for more.' : 'Double-click an asset, or drag it onto the canvas or a part, to place it. Right-click for more.'}</span>`;
   if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
+const drwDate = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 async function drwMeta(src) {
   if (DRW.meta[src]) return DRW.meta[src]; const m = {};
   if (/^m3d:/.test(src)) return (DRW.meta[src] = { txt: 'Built from the design when you export it' });
   if (/^(cdd|vnd):/.test(src)) return (DRW.meta[src] = { txt: 'Made in the Creator · opens there' });
-  if (src.startsWith('trk:')) { const t = trk(src.slice(4)); if (t) { m.size = t.size; m.txt = fmt(verDur(t)); } return (DRW.meta[src] = m); }
-  try { const b = await DB.get(src); if (b) m.size = b.size; } catch (e) { }
+  if (src.startsWith('trk:')) { const t = trk(src.slice(4)); if (t) { m.size = t.size; m.txt = fmt(verDur(t)); m.at = t.added || 0; } return (DRW.meta[src] = m); }
+  try { const b = await DB.get(src); if (b) { m.size = b.size; if (b.lastModified) m.at = b.lastModified; } } catch (e) { }
+  if (/^art:/.test(src)) { const id = src.slice(4); for (const c of S.cols) { const cv = (c.covers || []).find(x => x.id === id); if (cv && cv.added) { m.at = cv.added; break; } } } /* a cover's date: when it was added to the project */ /* a file's date: when it was added (or the file's own date) */
   if (srcs[src]) await new Promise(res => { const i = new Image(); i.onload = () => { m.w = i.naturalWidth; m.h = i.naturalHeight; res(); }; i.onerror = res; i.src = srcs[src]; });
   return (DRW.meta[src] = m);
 }
@@ -10847,7 +10855,7 @@ async function dwCoverFrom(a, c) {
   if (!a || a.type === 'audio' || !c) return; if (!dgEditable(c)) return toast(c.name + ' cannot be changed');
   const b = await DB.get(a.src); if (!b) return toast('That image is missing');
   const nid = uid(); await DB.put('art:' + nid, b); srcs['art:' + nid] = URL.createObjectURL(b); await makeThumb(nid, b).catch(() => { });
-  c.covers = c.covers || []; const cv = { id: nid, added: Date.now() }; try { const k = await extractColors(srcs['art:' + nid]); if (k) cv.colors = k; } catch (e) { } c.covers.push(cv); const main = !c.cover; if (main) c.cover = nid;
+  c.covers = c.covers || []; const cv = { id: nid, added: Date.now(), ...(a.type !== 'cover' && a.name ? { name: String(a.name).slice(0, 80) } : {}) }; try { const k = await extractColors(srcs['art:' + nid]); if (k) cv.colors = k; } catch (e) { } c.covers.push(cv); const main = !c.cover; if (main) c.cover = nid;
   save(); refresh(); toast(`Added ${a.name} as a cover of ${c.name}${main ? '' : '. Make it the main cover in Edit details.'}`);
 }
 function dwUse(a) { /* double-click, Enter or the footer button outside the Creator: a song plays, an image becomes a cover */
@@ -19306,9 +19314,13 @@ function creCov(c) { if (!c || !artHas(c)) return null; const K = UI.creCov = UI
   const o = K[c.id] = { id: 'creator', key, src: hit && hit.src || '' };
   artRender(c, 600, 'png').then(b => { if (!b || K[c.id] !== o) return; o.src = URL.createObjectURL(b); if (UI.modal && UI.modal.kind === 'covers' && UI.modal.id === c.id) openModal('covers', c.id); }).catch(() => { });
   return o; }
-async function addCover(c, blob) {
+/* a cover's name: the file it came from ("SMM CONCEPT COVER"); its kind line says which cover it is in upload order ("Cover 1"); no file name: "Cover 1" (owner) */
+function covLabel(c, cv) { const L = (c.covers || []).map((x, i) => [x, i]).sort((a, b) => (a[0].added || 0) - (b[0].added || 0) || a[1] - b[1]), n = L.findIndex(([x]) => x.id === cv.id) + 1;
+  return cv.name ? cv.name : (c.covers || []).length > 1 ? 'Cover ' + n : 'Project cover'; }
+const covNum = (c, cv) => 'Cover ' + ((c.covers || []).map((x, i) => [x, i]).sort((a, b) => (a[0].added || 0) - (b[0].added || 0) || a[1] - b[1]).findIndex(([x]) => x.id === cv.id) + 1); /* the numbered part, in upload order */
+async function addCover(c, blob, name) {
   const id = uid(); await DB.put('art:' + id, blob); srcs['art:' + id] = URL.createObjectURL(blob); await makeThumb(id, blob);
-  const cv = { id, added: Date.now(), colors: await extractColors(srcs['art:' + id]) }; c.covers.push(cv); c.cover = id;
+  const cv = { id, added: Date.now(), colors: await extractColors(srcs['art:' + id]) }; { const n = String(name || blob && blob.name || '').split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,5}$/i, '').trim().slice(0, 80); if (n) cv.name = n; } c.covers.push(cv); c.cover = id;
 }
 function extractColors(url) {
   return new Promise(res => {
@@ -19486,7 +19498,7 @@ async function restoreProject(ents, metaEnt) {
   if (meta.project.look) { const L = JSON.parse(JSON.stringify(meta.project.look)), bf = L.bg && L.bg.file && byPath(L.bg.file); if (L.bg) { delete L.bg.file; delete L.bg.img; }
     if (bf) { const key = 'bg:' + c.id; await DB.put(key, bf.blob); srcs[key] = URL.createObjectURL(bf.blob); L.bg.img = key; } else if (L.bg && L.bg.kind === 'image') L.bg.kind = ''; c.look = L; }
   await restoreTracks(c, meta, byPath);
-  for (const cv of meta.project.covers || []) { const e = byPath(cv.file); if (e) { const keep = c.cover; await addCover(c, e.blob); if (!cv.active && keep) c.cover = keep; } }
+  for (const cv of meta.project.covers || []) { const e = byPath(cv.file); if (e) { const keep = c.cover; await addCover(c, e.blob, cv.file); if (!cv.active && keep) c.cover = keep; } }
   if (chosen.cover && chosen.cover.file) await addCover(c, chosen.cover.file); else if (chosen.cover === false) c.cover = null;
   if (meta.artist && (S.concept.artist === 'Artist Name' || !S.concept.artist)) S.concept.artist = meta.artist;
   S.cols.push(c); S.view = 'collection'; S.colId = c.id; closeModal(); toast('Restored ' + c.name); refresh();
@@ -19604,7 +19616,7 @@ async function zipRestore(c, ents, pj, meta, R, prog, have) {
   R.ids = await restoreTracks(c, meta, byPath, { added, prog: f => prog(.5 + .5 * f), skip: mt => { const e = mt.file && byPath(mt.file); if (e && have.has(utK1(String(mt.title || '')) + '|' + e.blob.size)) { R.dup++; return true; } return false; } });
   R.ids.forEach(id => { (c.addedAt = c.addedAt || {})[id] = Date.now(); });
   const covs = (meta.project.covers || []).filter(cv => cv && cv.file && byPath(cv.file));
-  if (!c.cover && covs.length) { for (const cv of covs) { const keep = c.cover; await addCover(c, byPath(cv.file).blob); if (!cv.active && keep) c.cover = keep; } R.cover = 'set'; }
+  if (!c.cover && covs.length) { for (const cv of covs) { const keep = c.cover; await addCover(c, byPath(cv.file).blob, cv.file); if (!cv.active && keep) c.cover = keep; } R.cover = 'set'; }
   else if (covs.length) { R.cover = 'kept'; R.zipCover = byPath((covs.find(cv => cv.active) || covs[0]).file).blob; }
   const pa = Array.isArray(meta.project.artists) ? meta.project.artists.filter(s => typeof s === 'string' && s.trim()) : [];
   await zipCoverName(c, R, null, had, typeof meta.project.name === 'string' ? meta.project.name : '', pa[0] || (typeof meta.artist === 'string' ? meta.artist : ''));
@@ -23435,7 +23447,7 @@ function cdProjHTML(c, H) { psdCheck(c); const tile = (act, th, name, sub, o = {
   const ac = drwTypeFolder('acov', c), pngs = ac ? drwAssets(c).filter(a => a.type === 'upload' && drwSub(c, ac.id).has(drwIn(c, a))) : [], psds = psdList(c), ok = UI.psdOk || {};
   const lk = (key, sub) => { const p = srcLinkOf(c, key); return p ? `${sub} · <span class="cdp-lnk">${ico('link', 12)} ${esc(p.name)}</span>` : sub; }; /* an image linked to its Photoshop or Illustrator file */
   const covers = [artHas(c) ? tile('cdh-art', `<span class="cdp-pic"><canvas data-artprev="${c.id}" width="240" height="240" aria-hidden="true"></canvas></span>`, 'Cover art', lk('art', 'Compass cover art · 3000 × 3000'), { k: 'art', more: 'cdh-img' }) : add('cdh-newcover', 'New cover', 'A cover art made from the project'),
-    ...(c.covers || []).map((cv, i) => tile('cdh-cov', pic(srcs['thumb:' + cv.id] || srcs['art:' + cv.id]), c.covers.length > 1 ? 'Cover ' + (i + 1) : 'Project cover', lk('cover:' + cv.id, cv.id === c.cover ? 'Main cover' : 'Picture'), { k: cv.id, more: 'cdh-cov' })),
+    ...(c.covers || []).map((cv, i) => tile('cdh-cov', pic(srcs['thumb:' + cv.id] || srcs['art:' + cv.id]), covLabel(c, cv), lk('cover:' + cv.id, cv.id === c.cover ? 'Main cover' : 'Picture'), { k: cv.id, more: 'cdh-cov' })),
     ...pngs.map(a => tile('cdh-png', pic(srcs[a.src]), a.name, lk(a.src, 'Album Covers · PNG'), { k: a.src, more: 'cdh-png' })),
     ...psds.map(p => { const gone = ok[p.path] === false, ai = srcKind(p) === 'ai', used = Object.entries(c.srcLinks || {}).filter(([, v]) => v === p.id).length;
       return tile('cdh-psd', `${pic(p.thumb && srcs[p.thumb], ai ? 'cdp-ai' : 'cdp-psd')}<i class="cdp-badge ${ai ? 'ai' : ''}">${ai ? 'AI' : 'PSD'}</i>`, p.name, gone ? '<em class="cdp-miss">Missing: Find it…</em>' : srcApp(p) + (p.how === 'link' ? ' · linked' : ' · in the data folder') + (p.w ? ` · ${p.w} × ${p.h}` : '') + (used ? ` · ${plural(used, 'image')}` : ''), { k: p.id, more: 'cdh-psd', cls: gone ? 'gone' : '', title: p.path }); }),
