@@ -171,8 +171,21 @@ const verifierHash = async (env, v) => b64u(await crypto.subtle.sign('HMAC', (aw
 async function sealSecret(env, s) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, (await pepper(env)).aes, unb64u(s))); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return b64u(o); }
 async function openSecret(env, s) { const b = unb64u(s); return b64u(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, (await pepper(env)).aes, b.subarray(12))); }
 
+/** One PIN try against the account's PIN backup (key_backups), used by the PIN unlock above and by the Partner publish check (src/partner.js).
+    A try is taken first, atomically, so guesses sent in parallel can't go past MAX_PIN_TRIES. Returns { ok } or { ok: false, locked, triesLeft, noTry }
+    (noTry: no try was left to take). Never logs or stores the PIN; `verifier` is the PBKDF2 value the app derives from it. */
+export async function pinCheck(env, uid, verifier, row) {
+  const DB = env.DB; row = row || await DB.prepare('SELECT * FROM key_backups WHERE uid = ?').bind(uid).first(); if (!row) return { ok: false, missing: true, locked: false, triesLeft: 0 };
+  const got = !row.locked && await DB.prepare('UPDATE key_backups SET tries = tries + 1 WHERE uid = ? AND locked = 0 AND tries < ? RETURNING tries').bind(uid, MAX_PIN_TRIES).first();
+  if (!got) { await DB.prepare('UPDATE key_backups SET locked = 1 WHERE uid = ?').bind(uid).run(); return { ok: false, locked: true, triesLeft: 0, noTry: true }; }
+  const r = pinAttempt({ verifier: row.verifier, tries: got.tries - 1, locked: 0 }, await verifierHash(env, verifier));
+  if (r.ok) { await DB.prepare('UPDATE key_backups SET tries = 0 WHERE uid = ? AND locked = 0').bind(uid).run(); return { ok: true }; }
+  if (r.locked) await DB.prepare('UPDATE key_backups SET locked = 1 WHERE uid = ?').bind(uid).run();
+  return { ok: false, locked: r.locked, triesLeft: r.triesLeft };
+}
+
 /* ---------- rate limits (per user, fixed windows in D1) ---------- */
-async function overLimit(env, uid, action) {
+export async function overLimit(env, uid, action) {
   const [max, ms] = LIMITS[action] || LIMITS.other, now = Date.now(), win = Math.floor(now / ms) * ms;
   const r = await env.DB.prepare('INSERT INTO msg_rate (k, win, n) VALUES (?, ?, 1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1 RETURNING n').bind(uid + ':' + action, win).first();
   if (Math.random() < 0.01) await env.DB.prepare('DELETE FROM msg_rate WHERE win < ?').bind(now - 2 * 864e5).run();
@@ -514,11 +527,9 @@ export async function msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fa
     if (!isB64u(body.verifier, 43)) return fail(400, 'PIN check missing');
     const row = await DB.prepare('SELECT * FROM key_backups WHERE uid = ?').bind(uid).first(); if (!row) return fail(404, 'No backup');
     // take a try first, atomically, so guesses sent in parallel can't go past the limit
-    const got = !row.locked && await DB.prepare('UPDATE key_backups SET tries = tries + 1 WHERE uid = ? AND locked = 0 AND tries < ? RETURNING tries').bind(uid, MAX_PIN_TRIES).first();
-    if (!got) { await DB.prepare('UPDATE key_backups SET locked = 1 WHERE uid = ?').bind(uid).run(); return json({ error: 'Too many wrong PINs. The backup is locked; reset your message keys to start again.', locked: true, triesLeft: 0 }, 423); }
-    const r = pinAttempt({ verifier: row.verifier, tries: got.tries - 1, locked: 0 }, await verifierHash(env, body.verifier));
-    if (r.ok) { await DB.prepare('UPDATE key_backups SET tries = 0 WHERE uid = ? AND locked = 0').bind(uid).run(); return json({ blob: row.blob, secret: await openSecret(env, row.server_secret) }); }
-    if (r.locked) await DB.prepare('UPDATE key_backups SET locked = 1 WHERE uid = ?').bind(uid).run();
+    const r = await pinCheck(env, uid, body.verifier, row);
+    if (r.ok) return json({ blob: row.blob, secret: await openSecret(env, row.server_secret) });
+    if (r.noTry) return json({ error: 'Too many wrong PINs. The backup is locked; reset your message keys to start again.', locked: true, triesLeft: 0 }, 423);
     return json({ error: 'Wrong PIN', triesLeft: r.triesLeft, locked: r.locked }, 403);
   }
 

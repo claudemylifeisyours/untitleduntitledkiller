@@ -615,6 +615,9 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 .srv-row { display: flex; gap: 10px; align-items: center; } .srv-row .srv-cta { flex: 1; margin: 6px 0 4px; }
 .srv-qty { display: inline-flex; align-items: center; height: 50px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); } .srv-qty button { width: 42px; height: 100%; display: grid; place-items: center; border-radius: 999px; color: var(--ink2); } .srv-qty button:hover:not(:disabled) { color: var(--ink); background: var(--hover); } .srv-qty button:disabled { opacity: .35; } .srv-qty span { min-width: 22px; text-align: center; font-weight: 700; }
 .srv-cta.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); } .srv-cta.ghost:hover { background: var(--hover); }
+/* Music Store for Artists link, CD | Vinyl switch */
+.pfx-site { margin: 10px 0 0; }
+.srow-h .btn { margin-left: 12px; vertical-align: middle; } .srv-fmt { margin: 8px 0; } .srv-buy > .btn.sm { align-self: flex-start; margin-top: 6px; }
 .srv-acc { border-top: 1px solid var(--line); } .srv-acc:last-child { border-bottom: 1px solid var(--line); } .srv-acc summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 14px 2px; font-size: 16px; font-weight: 700; cursor: pointer; } .srv-acc summary::-webkit-details-marker { display: none; } .srv-acc summary:focus:not(:focus-visible) { outline: none; } .srv-acc summary .faint { font-weight: 400; } .srv-acc summary svg { margin-left: auto; transition: transform .25s; color: var(--ink3); } .srv-acc[open] summary svg { transform: rotate(180deg); }
 .srv-acc > p { margin: 0 0 12px; color: var(--ink2); } .srv-acc .srv-songs { margin: 0 0 14px; } .srv-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0 0 14px; font-size: 13.5px; } .srv-dl dt { color: var(--ink3); } .srv-dl dd { margin: 0; }
 .srv-more-h { display: flex; align-items: baseline; gap: 12px; margin-top: 40px; } .srv-ah { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; } .srv-ah h1 { margin: 2px 0; font-size: 40px; }
@@ -13381,7 +13384,7 @@ function srvPeople() { const hs = [...new Set((UI.srv || []).map(srvHandle).filt
 async function storeLoad(force) {
   if (UI.srvBusy || (UI.srv && !force && Date.now() - UI.srvAt < 60000)) return; UI.srvBusy = true;
   try { const r = await fetch(STORE_API + '/v1/store'); const j = await r.json(); UI.srv = j.releases || []; UI.srvFront = j.front || {}; UI.srvErr = null; try { localStorage.setItem('compass.storeFront', JSON.stringify(UI.srvFront)); } catch (e) {} } catch (e) { UI.srvErr = "Couldn't reach the Music Store. Check your connection."; if (!UI.srv) UI.srv = []; if (!UI.srvFront) UI.srvFront = srvFrontSaved(); }
-  UI.srvAt = Date.now(); UI.srvBusy = false; srvPeople(); if (S.view === 'store' && !UI.srvErr) await Promise.race([Promise.all(imgWarmView('store', 2)), new Promise(r => setTimeout(r, 400))]); /* the first covers decoded before the cards show */ if (S.view === 'store') renderMain();
+  UI.srvAt = Date.now(); UI.srvBusy = false; srvPeople(); if (!UI.srvErr) relOwnLoad().catch(() => { }); if (S.view === 'store' && !UI.srvErr) await Promise.race([Promise.all(imgWarmView('store', 2)), new Promise(r => setTimeout(r, 400))]); /* the first covers decoded before the cards show */ if (S.view === 'store') renderMain();
 }
 /* paid checkout (bh-charts): the server gives a short-lived buy link for this account; the browser shows the security check (Turnstile
    cannot run in this file:// page) and then Stripe Checkout. The copy arrives through the usual library refresh: this checks every 5 seconds
@@ -13421,6 +13424,12 @@ function srvTmp(open) {
       for (const [k, b] of list) { if (!b) continue; const key = 'art:srvkit:' + open.id + ':' + k, sh = SHEETS[k]; if (srcs[key]) URL.revokeObjectURL(srcs[key]); srcs[key] = URL.createObjectURL(b);
         D[k] = { bg: '#000000', layers: [{ id: uid(), type: 'img', src: key, name: 'Panel', op: 1, rot: 0, x: sh.w / 2, y: sh.h / 2, w: sh.w + 2 * B0, ar: (sh.w + 2 * B0) / (sh.h + 2 * B0) }] }; }
       t.kitDone = true; if (C3 && $('#sp-3d')) { buildCase(); cdPaintTex(); } }); }
+  if (open.vinylkit && open.vinylkit.keys && !t.vinDone && !t.vinLoading) { t.vinLoading = true; // the artist's vinyl design, baked per panel
+    Promise.all(open.vinylkit.keys.filter(k => SHEETS[k] && SHEETS[k].vinyl).map(k => fetch(STORE_API + '/v1/store/' + open.id + '/vinyl/' + k + '?v=' + (open.vinylkit.at || 0)).then(r => r.ok ? r.blob() : null).then(b => [k, b]).catch(() => [k, null]))).then(list => {
+      if (UI.srvTmp !== t) return; const V = vinylOf(t, cdDesign(t)), B0 = open.vinylkit.bleed ?? VIN.bleed;
+      for (const [k, b] of list) { if (!b) continue; const key = 'art:srvvin:' + open.id + ':' + k, sh = SHEETS[k]; if (srcs[key]) URL.revokeObjectURL(srcs[key]); srcs[key] = URL.createObjectURL(b);
+        V[k] = { bg: '#000000', layers: [{ id: uid(), type: 'img', src: key, name: 'Panel', op: 1, rot: 0, x: sh.w / 2, y: sh.h / 2, w: sh.w + 2 * B0, ar: (sh.w + 2 * B0) / (sh.h + 2 * B0) }] }; }
+      t.vinDone = true; if (C3 && $('#sp-3d')) { buildCase(); cdPaintTex(); } }); }
   if (!(S.cd.designs || {})[id]) fix(); return t;
 }
 function designReplace(c, nd, name, fmt) { // the new design becomes the one you edit; the one you had stays under Designs
@@ -13457,6 +13466,33 @@ async function kitFromFiles(files) { // a .glb, a zip (Full export or the 3D CD 
     if (!panels.length) throw new Error('That model was made before Compass Music Player could read it back. Export it again with Export for release, then import the new .glb.'); } }
   return { panels, meta };
 }
+/* ---------- Music Store for Artists (backend src/artists-site.js) ----------
+   Releases are made and edited on the website (STORE_API + '/artists'), not in the app: this app only links to it. A Store copy in the library is read-only.
+   UI.relOwn = the ids of the Store releases this account made (from /v1/me/releases), used to tell an author's own project from a copy of their release. */
+const ARTISTS_URL = () => STORE_API + '/artists';
+const isArtistAcct = () => !!(UI.relOwn && UI.relOwn.size) || /\bartist\b/.test((UI.acctProfile && UI.acctProfile.roles) || '') || !!(UI.acctSrv && UI.acctSrv.artist_on);
+const artistsBtn = (cls = 'btn sm') => `<button class="${cls}" data-act="artists-site" title="Make and edit your Music Store releases, add a vinyl, see your sales">${ico('link', 14)} Music Store for Artists</button>`;
+async function relOwnLoad() { if (!srvOn()) return; const r = await srvJson('GET', '/v1/me/releases').catch(() => null); if (!r || !r.ok) return; const was = UI.relOwn ? UI.relOwn.size : -1; UI.relOwn = new Set((r.data.releases || []).map(x => x.id)); if (UI.relOwn.size !== was && S.view === 'store' && !UI.ag && !UI.srvOpen) renderMain(); splitMine().catch(() => { }); }
+/* DATA SAFETY (owner, 2026-11-29): the author's own project and the Store release are two separate things. An album that is both "mine" (a digital album) and verified (it carries a
+   Store token) while it is the author's own project (their design, their DAW links, their versions) is split here: the project keeps its place, files, design and cloud copies and goes to the Archive
+   (never auto-deleted); the Store version becomes a new, read-only digital album with its own copies of the songs and cover. After this, deleting one never touches the other: the delete code only
+   removes files no other project uses (cmRemove, trashProject), and the server never deletes releases/ files when a cloud file is removed. Nothing is deleted by the split. */
+async function splitMine() {
+  if (splitMine.busy) return; splitMine.busy = true; let n = 0;
+  try {
+    for (const c of S.cols.filter(x => isMine(x) && isVerified(x) && !isFolder(x) && !x.sample && !x.example && !x.remote)) {
+      const rel = c.srvTok.rel, own = (UI.relOwn && UI.relOwn.has(rel)) || isMyArtist(c);
+      const projectish = !!(S.cd.designs && S.cd.designs[c.id]) || !!c.publishedFrom || c.fromProject === true || c.tracks.some(id => { const t = trk(id); return t && ((t.links || []).length || (t.versions || []).length); });
+      if (!own || !projectish) continue;
+      await duplicateProject(c.id, true); const k = S.cols[S.cols.indexOf(c) + 1]; if (!k || k === c) continue; // no await from here until both are updated
+      const tok = c.srvTok; if (S.cd.designs) delete S.cd.designs[k.id]; if (S.cd.alts) delete S.cd.alts[k.id]; if (S.cd.fmts) delete S.cd.fmts[k.id]; if (S.cd.vin) delete S.cd.vin[k.id];
+      Object.assign(k, { name: c.name, mine: true, fromProject: false, released: true, srvTok: tok, publishedFrom: c.id, archived: false }); ['catId', 'srvRel', 'qrAward'].forEach(f => { if (c[f] != null) k[f] = c[f]; }); delete k.publishedTo; delete k.release; delete k.intro;
+      ['srvTok', 'catId', 'srvRel', 'qrAward'].forEach(f => { delete c[f]; }); c.mine = false; c.archived = true; c.publishedTo = k.id; c.released = c.released || true;
+      mintOwn(k, 'publish'); n++;
+    }
+    if (n) { await ownMigrate(); save(); refresh(); toast(n === 1 ? 'Your project is in the Archive. The Store version is its own album now.' : n + ' projects are in the Archive. Their Store versions are their own albums now.'); }
+  } catch (e) { } finally { splitMine.busy = false; }
+}
 // ---------- the example disc (sxteen ways, Movie) and the real case on Store albums you own ----------
 const EX_REL = 'sxteen-ways-movie';
 async function storeKits() {
@@ -13472,6 +13508,12 @@ async function storeKits() {
   for (const rel of rels.filter(r => r.cdkit && r.cdkit.keys && r.cdkit.keys.length)) { // a newer CD design from the artist: it becomes the design, yours stays under Designs
     for (const c of S.cols.filter(x => x.example === rel.id || (x.srvTok && x.srvTok.rel === rel.id))) { if (rel.theme && !(c.look && c.look.skin)) { c.look = { ...(c.look || {}), skin: rel.theme }; changed = true; } if (rel.id === EX_REL && !(c.look && c.look.skin)) { c.look = { ...(c.look || {}), skin: 'dk' }; changed = true; } if ((c.kitAt || 0) >= (rel.cdkit.at || 1)) continue;
       const panels = await kitOf(rel); if (!panels.length) continue; await kitDesign(c, panels, rel.cdkit, 'From ' + rel.artist); c.kitAt = rel.cdkit.at || 1; changed = true; } }
+  for (const rel of rels.filter(r => r.vinylkit && r.vinylkit.keys && r.vinylkit.keys.length)) { // the artist's vinyl design: copies you own get it, so the CD Player offers CD and Vinyl
+    for (const c of S.cols.filter(x => x.example === rel.id || (x.srvTok && x.srvTok.rel === rel.id))) { if ((c.vinKitAt || 0) >= (rel.vinylkit.at || 1)) continue;
+      const panels = (await Promise.all(rel.vinylkit.keys.filter(k => SHEETS[k] && SHEETS[k].vinyl).map(k => fetch(STORE_API + '/v1/store/' + rel.id + '/vinyl/' + k + '?v=' + (rel.vinylkit.at || 0)).then(r => r.ok ? r.blob() : null).then(b => [k, b]).catch(() => [k, null])))).filter(x => x[1]); if (!panels.length) continue;
+      const V = vinylOf(c, cdDesign(c)), B0 = rel.vinylkit.bleed != null ? +rel.vinylkit.bleed : VIN.bleed;
+      for (const [k, b] of panels) { const sh = SHEETS[k], key = 'cdimg:' + uid(); await DB.put(key, b); srcs[key] = URL.createObjectURL(b); V[k] = { bg: '#000000', layers: [{ id: uid(), type: 'img', src: key, name: sh.name + ' (imported)', op: 1, rot: 0, x: sh.w / 2, y: sh.h / 2, w: sh.w + 2 * B0, ar: (sh.w + 2 * B0) / (sh.h + 2 * B0) }] }; }
+      c.vinKitAt = rel.vinylkit.at || 1; changed = true; } }
   if (changed) { save(); refresh(); }
 }
 function srvTmpDrop(id) { const gone = k => k.startsWith('srv:') && (!id || k === id); for (const k of Object.keys(S.cd.designs || {})) if (gone(k)) Reflect.deleteProperty(S.cd.designs, k); for (const k of Object.keys(S.cd.fmts || {})) if (gone(k)) Reflect.deleteProperty(S.cd.fmts, k); }
@@ -13580,15 +13622,17 @@ function renderStore(m) {
         <div class="srv-stagewrap"><div class="srv-stage" id="srv-stage" ${c3Off() ? '' : 'title="Tap to flip · keep tapping to spin · hold to turn"'}><div class="sp-3d" id="sp-3d"></div></div>
           <div class="srv-stagebar" ${c3Off() ? 'hidden' : ''}><div class="seg" id="srv-mk" title="Switch with M">${[[0, 'Case'], [1, 'Disc out']].map(([k, l]) => `<button class="${!!UI.srvDisc === !!k ? 'on' : ''}" data-act="srv-disc" data-k="${k}">${l}</button>`).join('')}</div><span class="faint small">Tap to flip · keep tapping to spin · hold to turn it any way</span></div></div>
         <div class="srv-buy">
-          <small class="srv-kind">${open.size ? 'Limited edition · digital album' : 'Digital album'}</small>
+          <small class="srv-kind">${open.size ? 'Limited edition · digital album' : 'Digital album'}${open.cdkit ? ' · CD' : ''}${open.vinylkit ? ' · Vinyl' : ''}${open.edition ? ' · ' + esc(open.edition[0].toUpperCase() + open.edition.slice(1)) : ''}</small>
           <h1>${esc(open.title)}</h1>
           <div class="srv-byrow"><button class="srv-by" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}" title="${open.artist_user ? esc(open.artist) + '’s Artist profile' : 'More from ' + esc(open.artist)}">${esc(open.artist)}</button>${srvBadge(open, 16)}</div>
+          ${UI.relOwn && UI.relOwn.has(open.id) ? artistsBtn() : ''}
+          ${open.vinylkit ? `<div class="srv-fmt" title="See this album as a CD or as a vinyl record">${seg('srvfmt', [['cd', 'CD'], ['vinyl', 'Vinyl']], UI.srvFmt === 'vinyl' ? 'vinyl' : 'cd', 'srv-fmt')}</div>` : ''}
           <div class="srv-price">${open.free ? 'Free' : usd((open.price || 0) / 100) + ' <small>USD</small>'}</div>
           <p class="srv-fine">${seal(13)} Verified copy, numbered${open.size ? ` · ${left} of ${open.size} left` : ''}</p>
           ${btn}
           <details class="srv-acc" open><summary>Tracklist<span class="faint small">${plural(songs.length, 'song')}</span>${ico('chevD', 16)}</summary>${songs.length ? `<ol class="srv-songs">${songs.map(n => `<li>${esc(srvSong(n))}</li>`).join('')}</ol>` : '<p class="faint small">Songs are being added.</p>'}</details>
           <!-- PLACEHOLDER before 1.0: Details is generic for now (format, copies, date, artist); real per-release details (credits, label, genre, notes) come from the release site -->
-          <details class="srv-acc"><summary>Details${ico('chevD', 16)}</summary>${open.description ? `<p>${esc(open.description)}</p>` : ''}<dl class="srv-dl"><dt>Format</dt><dd>Digital album, downloads to your library</dd><dt>Copies</dt><dd>${open.size ? open.size.toLocaleString() + ' numbered copies' : 'Unlimited, each one numbered'}</dd>${open.created ? `<dt>Released</dt><dd>${new Date(open.created).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd>` : ''}<dt>Artist</dt><dd>${esc(open.artist)}</dd></dl></details>
+          <details class="srv-acc"><summary>Details${ico('chevD', 16)}</summary>${open.description ? `<p>${esc(open.description)}</p>` : ''}<dl class="srv-dl"><dt>Format</dt><dd>Digital album, downloads to your library${open.cdkit ? ' · CD design' : ''}${open.vinylkit ? ' · Vinyl design' : ''}</dd>${open.family ? `<dt>Editions</dt><dd>${R.filter(x => x.family === open.family || x.id === open.family).map(x => x.id === open.id ? esc(x.title) : `<button class="linkbtn" data-act="srv-open" data-id="${esc(x.id)}">${esc(x.title)}</button>`).join(', ')}</dd>` : ''}<dt>Copies</dt><dd>${open.size ? open.size.toLocaleString() + ' numbered copies' : 'Unlimited, each one numbered'}</dd>${open.created ? `<dt>Released</dt><dd>${new Date(open.created).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd>` : ''}<dt>Artist</dt><dd>${esc(open.artist)}</dd></dl></details>
         </div>
       </section>
       ${more.length ? `<h3 class="srow-h srv-more-h">More from ${esc(open.artist)}<button class="linkbtn" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}">See all</button></h3><div class="sgrid">${more.map(card).join('')}</div>` : ''}`;
@@ -13606,6 +13650,7 @@ function renderStore(m) {
     ${UI.srvErr ? `<p class="faint">${UI.srvErr} <button class="linkbtn" data-act="srv-retry">Try again</button></p>` : ''}
     ${hero ? `<section class="shero ${F.ink === 'dark' ? 'dark' : ''} ${F.align === 'center' ? 'center' : ''}" style="${F.image ? `background:url('${STORE_API + F.image}') center/cover` : srvCover(hero)};--shade:${F.shade >= 0 ? F.shade / 100 : .75}"><div><small>${esc(F.kicker || 'New release')}</small><h2>${esc(F.title || hero.title)}</h2><p>${esc(F.sub || hero.artist)}${!F.sub || F.sub === hero.artist ? srvBadge(hero, 15) : ''}</p><div class="crow"><button class="btn primary" data-act="srv-open" data-id="${hero.id}">${esc(F.button || 'View album')}</button></div></div></section>` : ''}
     
+    ${isArtistAcct() ? `<p class="faint small" style="margin:0 0 12px">Artists make and edit their releases on the website. ${artistsBtn()}</p>` : ''}
     ${R.length ? `<h3 class="srow-h">Releases</h3><div class="sgrid">${R.map(card).join('')}</div>` : UI.srvErr ? '' : '<div class="empty"><p><b>The Store is empty</b></p><p class="faint">New albums from artists on Compass Music Player appear here.</p></div>'}`;
 }
 /* Store › Resale: collector editions people are selling. Every sale pays the artist 5% and Compass 2.5%. */
@@ -17648,7 +17693,7 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
     <p class="pfx-hd">${who.handle ? '@' + esc(who.handle) : me ? '<button class="linkbtn" data-act="pfx-edit">Choose a username</button>' : ''}${!me && d.friend ? `<span class="pfx-fy pfx-friend" title="You follow each other">${ico('people', 12)} Friends</span>` : !me && d.followsYou ? '<span class="pfx-fy">Follows you</span>' : ''}${!me && d.muted ? ` <span class="pfx-fy">${ico('mute', 12)} Muted</span>` : ''}${who.private ? ` <span class="pfx-fy">${ico('lock', 12)} Private</span>` : ''}</p>
     ${who.bio ? `<p class="pfx-bio">${esc(who.bio)}</p>` : me ? '<p class="pfx-bio faint">No bio yet. <button class="linkbtn" data-act="pfx-edit">Add one</button></p>' : ''}
     ${meta ? `<p class="pfx-meta">${meta}</p>` : ''}
-    ${who.roles.length || who.artist_on ? `<p class="pfx-roles">${who.artist_on ? `<span class="pfx-chip art">${ico('mic', 13)} ${esc(who.artist || '')}</span>` : ''}${who.roles.map(r => `<span class="pfx-chip">${esc(PF_ROLE_L[r] || r)}</span>`).join('')}</p>` : ''}
+    ${who.roles.length || who.artist_on ? `<p class="pfx-roles">${who.artist_on ? `<span class="pfx-chip art">${ico('mic', 13)} ${esc(who.artist || '')}</span>` : ''}${who.roles.map(r => `<span class="pfx-chip">${esc(PF_ROLE_L[r] || r)}</span>`).join('')}</p>` : ''}${me && (who.artist_on || isArtistAcct()) ? `<p class="pfx-site">${artistsBtn()}</p>` : ''}
     <p class="pfx-cnt"><button class="pfx-cb" data-act="pfx-tab" data-k="following"><b>${apNum(c.following)}</b> Following</button><button class="pfx-cb" data-act="pfx-tab" data-k="followers"><b>${apNum(c.followers)}</b> ${c.followers === 1 ? 'Follower' : 'Followers'}</button><button class="pfx-cb" data-act="pfx-tab" data-k="friends"><b>${apNum(c.friends || 0)}</b> ${c.friends === 1 ? 'Friend' : 'Friends'}</button>${c.collection ? `<span><b>${apNum(c.collection)}</b> ${c.collection === 1 ? 'Album' : 'Albums'}</span>` : ''}</p>
     <nav class="pfx-tabs" role="tablist">${tabs.map(([k, l]) => `<button class="${P.tab === k ? 'on' : ''}" role="tab" aria-selected="${P.tab === k}" data-act="pfx-tab" data-k="${k}">${l}</button>`).join('')}</nav>
     <div class="pfx-tab">${pfTabHTML(P, me, who)}</div>`; }
@@ -17737,7 +17782,7 @@ function cmHTML() { const M = UI.cm || {}, q = (M.q || '').toLowerCase().trim(),
     <div class="cm-list">${M.busy && !M.files ? '<p class="faint">Checking your cloud…</p>' : rows.length ? rows.map(r => `<div class="cm-row"><span class="cm-art">${albumArt(r.c)}</span><span class="cm-t"><b>${esc(r.c.name)}</b><small>${esc(projArtist(r.c) || '')}${projArtist(r.c) ? ' · ' : ''}${st(r)}${r.here ? '' : ' · not on this computer'}</small><span class="cm-bar" title="${r.cloudBytes ? bytes(r.cloudBytes) + (ci.limit ? ' · ' + (r.cloudBytes / ci.limit * 100).toFixed(r.cloudBytes / ci.limit < .01 ? 2 : 1) + '% of your cloud' : '') : 'Nothing in the cloud but its name, cover and tracklist'}"><i style="width:${r.cloudBytes ? Math.max(1.5, r.cloudBytes / top * 100).toFixed(1) : 0}%"></i></span></span><span class="cm-n">${r.cloudBytes ? bytes(r.cloudBytes) + (ci.limit ? `<small>${(r.cloudBytes / ci.limit * 100).toFixed(r.cloudBytes / ci.limit < .01 ? 2 : 1)}%</small>` : '') : '—'}</span><span class="cm-a">${acts(r)}</span></div>`).join('') : '<p class="faint">No projects match.</p>'}</div>`; }
 function cmPaint() { const el = $('#cmbox'); if (el) { const q = $('#cm-q'), at = q && document.activeElement === q ? q.selectionStart : null; el.innerHTML = cmHTML(); if (at != null) { const n = $('#cm-q'); n.focus(); n.setSelectionRange(at, at); } } }
 async function cmRemove(c, everywhere) { const C = CLD(); if (!C) return; const F = (UI.cm && UI.cm.files) || new Map();
-  const others = new Set(S.cols.filter(o => o !== c && cloudCols().includes(o)).flatMap(o => [...projKeys(o)])); // files another project in the cloud still uses stay
+  const others = new Set(S.cols.filter(o => o !== c).flatMap(o => [...projKeys(o)])); // files any other album or project still uses stay (a Store copy never takes the author's project files with it, nor the other way round)
   const keys = [...projKeys(c)].filter(k => (everywhere || !/^art:/.test(k)) && !others.has(k) && (!F.size || F.has(k))); keys.push('cd3d:' + c.id, 'cd3dv:' + c.id); drwOf(c).ups.forEach(u => { if (u.file) keys.push(drwCK(u.src)); }); if (S.cloud.fp3d) Reflect.deleteProperty(S.cloud.fp3d, c.id); if (S.cloud.fp3dv) Reflect.deleteProperty(S.cloud.fp3dv, c.id); // its 3D case (and vinyl) go too
   const r = await C.json('POST', '/v1/cloud/remove', { keys }); if (!r.ok) throw new Error(r.error || "Couldn't remove it from the cloud");
   keys.forEach(k => F.delete(k)); if (S.cloud) S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; return r.data.freed || 0; }
@@ -19501,8 +19546,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'srv-pay': if (!srvOn()) { acctPop(); break; } el.disabled = true; srvBuyStart(id).finally(() => { if (el.isConnected) el.disabled = false; }); break; // paid checkout: the buy step and Stripe open in the browser
     case 'srv-paycheck': el.disabled = true; srvBuyCheck(true).finally(() => { if (el.isConnected) el.disabled = false; }); break;
     case 'srv-buy': case 'srv-gift': toast('Checkout will be available when payments are connected. You have not been charged.'); break;
+    case 'artists-site': window.open(ARTISTS_URL(), '_blank'); break; // the shell opens web links in the default browser
+    case 'srv-fmt': { UI.srvFmt = k; $$('.srv-fmt button').forEach(b => { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', String(b.dataset.k === k)); }); requestAnimationFrame(applySlides); const t = srvOwned((UI.srv || []).find(r => r.id === UI.srvOpen) || {}) || UI.srvTmp; if (t) { vinSet(t, k === 'vinyl'); if (C3 && $('#sp-3d')) { buildCase(); cdPaintTex(); } } break; }
     case 'srv-disc': UI.srvDisc = k === '1'; S.cd.discOut = UI.srvDisc; $$('#srv-mk button').forEach(b => b.classList.toggle('on', (b.dataset.k === '1') === UI.srvDisc)); break;
-    case 'srv-open': if (UI.srvOpen !== id) spLeave(); UI.srvQty = 1; UI.srvOpen = id; S.view = 'store'; refresh(); $('#main').scrollTop = 0; break;
+    case 'srv-open': if (UI.srvOpen !== id) { spLeave(); UI.srvFmt = 'cd'; } UI.srvQty = 1; UI.srvOpen = id; S.view = 'store'; refresh(); $('#main').scrollTop = 0; break;
     case 'srv-back': if (UI.ag && UI.srvOpen && !(el.closest && el.closest('.srv-crumbs'))) { spLeave(); UI.srvOpen = null; renderMain(); $('#main').scrollTop = 0; break; } /* an album opened from an artist page: back to the artist */
       spLeave(); UI.srvOpen = null; UI.srvArtist = null; UI.ag = null; renderMain(); $('#main').scrollTop = 0; break;
     case 'art-follow': { const name = k, user = id || null; S.follows = S.follows || []; if (isFollowing(name)) { S.follows = S.follows.filter(f => !sameArt(f.name, name)); toast('Unfollowed ' + name); } else { S.follows.push({ name, user, at: Date.now() }); toast('Following ' + name + (user ? ' (@' + user + ')' : '')); } save(); renderMain(); break; } // PLACEHOLDER before 1.0: following lives on this device until public profiles sync it
