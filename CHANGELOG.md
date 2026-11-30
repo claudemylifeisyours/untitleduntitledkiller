@@ -18,6 +18,14 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
 
+## 2.0.157 · 2026-11-30
+
+- The player bar shows the cover of a song played from The Stream.
+- The play button on the player bar's cover is gone. Clicking the cover opens the project.
+- The Stream has an Upload button. It sits in the bottom-right corner when there is room, and always in the tab bar.
+- A disc's play button shows only while you hover it, and shows pause while that disc is playing.
+- The update notice only mentions playback when something is playing.
+
 ## 2.0.156 · 2026-11-30
 
 - The Stream replaces Social, with four tabs: Feed, Stream, Communities and Messages. Its icon is a waterfall.
