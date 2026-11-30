@@ -11,7 +11,10 @@
 
 ## Replacing songs after release (free)
 - The artist can replace any song in a released project at any time, free.
-- Before confirming, one formal line: people who saved the release keep the original version. Their tracklist updates and plays the newest version first, unless they choose an older one.
+- Who keeps older versions (owner, later the same day):
+  - **Paid copies:** buyers always keep every version they had. They paid for their copy and own it. Their tracklist plays the newest version first, unless they choose an older one.
+  - **Free releases saved to someone's library:** keeping older versions is **the author's choice**. A setting on the release and on each replacement ("Listeners can keep older versions", on or off). When it's off, free listeners get the new version and the old one is gone from their library. When it's on, it works like a paid copy.
+  - Before confirming a replacement, the author sees one formal line that says which applies.
 - Every replacement is kept as a version of that song (never overwritten). Versions carry date and a short note.
 
 ## Versions for listeners (digital albums and saved songs)
@@ -22,7 +25,7 @@
   - Everyone who owns or saved it gets an in-app notification on their next launch: "<song> by <artist> has a new version."
   - Their tracklist shows a small **New version available** tag on that song.
   - The tag clears when they play the song or switch versions.
-- The original release form is always kept: a listener can go back to the version they first got.
+- Paid copies always keep the original release form; free saves keep it only when the author allows older versions.
 
 ## Where it shows
 - Desktop (Library digital albums, CD Player tracklists, The Stream's Stream tab, album pages) and web/phone.
