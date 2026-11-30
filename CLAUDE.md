@@ -20,14 +20,15 @@
 ## Naming
 - The old "Feed" is called **Social** everywhere people can see it (owner, 2026-11-29). Never bring back "Feed" as a label.
 - Social is being replaced by **The Stream** (owner, 2026-11-30): the sidebar page is The Stream, with four tabs: **Feed** (blog posts and song posts), **Stream** (songs and song search, like a streaming app), **Communities** (groups around an artist or scene) and **Messages**. "Feed" is allowed again, but only as the name of that tab.
+- The app is **Compass Music Player** (Compass is the company). When text means the app ("Compass Music Player is up to date"), use the full name, never plain "Compass". Company things keep Compass: Compass account, server, profile, tokens, logo.
+- Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
 
 ## DAWs (owner, 2026-11-30)
 - The advanced project tools (drum kit scanning and linking, kits sent with projects, plug-in tools) are **FL Studio only** for now: we can't test other DAWs. Other DAWs keep project management and Launcher features. Saving your sound library (kits, MIDI, plug-ins) works for everyone from the Launcher, with a default "Sounds" folder in the Content Drawer.
 
 ## Money (owner, 2026-11-30)
 - Compass's cut of artist tips (and later sales): **15%** when the artist has no paid plan, **8%** when they do. Both are admin-panel settings. Stripe's fee comes off the gross first.
-- The app is **Compass Music Player** (Compass is the company). When text means the app ("Compass Music Player is up to date"), use the full name, never plain "Compass". Company things keep Compass: Compass account, server, profile, tokens, logo.
-- Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
+- The Stream has no ads, and uploads are unlimited. Lossless (originals kept in the cloud) needs a Listener plan or higher. Released songs stream royalty-free; artists earn from selling copies and from tips. See docs/plan-stream-phase2.md.
 
 ## Badges
 - Verified (and founder) badges show next to the artist on the Music Store's hero, album and artist screens. Not on album cards: the green verified seal on a card already says it (owner, 2026-11-29, later).
