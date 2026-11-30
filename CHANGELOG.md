@@ -4,6 +4,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 
 ## Unreleased
 
+- Fixed: your profile could lose its bio, links and roles. If your profile hadn't finished loading (a slow or dropped connection), Edit profile opened with empty boxes and Save wrote them back. Now Compass Music Player waits for your profile, keeps retrying on its own, saves only what you changed, and the server refuses to erase a field unless you cleared it on purpose. A picture that fails to load is retried, never replaced.
 - Calls: voice and video calls in one-to-one chats. Call from a chat's header; an incoming call pops up in the corner with Accept and Decline and its own ringtone (Settings › Notifications › Call ringtone turns it off).
 - Calls: while you're on a call a bar stays at the top of every page with the timer, mute, camera, screen sharing, call settings and hang up. Expand it into the call window to see their camera or screen large, yourself small, and go full screen.
 - Calls: share your screen or one window, picked from thumbnails. On Windows, "Include computer sound" sends what your computer plays, so producers can play their DAW for the other person in stereo.

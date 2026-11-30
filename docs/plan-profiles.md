@@ -47,7 +47,7 @@ Tables:
 
 Routes (signed in unless noted):
 - `GET /v1/me/profile`: own profile. Creates the row on the first call with `joined` = now. The owner's account (ADMIN_EMAILS) gets @sxteenways.
-- `PUT /v1/me/profile`: name, bio, location, website, birth, birth_vis, roles, artist, skin, tone, private. Every field is checked: length, type, https.
+- `PUT /v1/me/profile`: name, bio, location, website, birth, birth_vis, roles, artist, skin, tone, private. Every field is checked: length, type, https. Only the fields sent change (merge). A field that already has content is never blanked by an empty value: the server answers 409 `blank_needs_clear` unless the body names it in `clear: ['bio', ...]` (name, bio, location, website, instagram, tiktok, artist, roles, birth).
 - `GET /v1/handles/:h`: availability, no sign-in needed.
 - `POST /v1/me/handle`: claim or change the handle, in one transaction.
 - `POST /v1/me/avatar` and `POST /v1/me/banner`: webp only, size-capped. The old file is deleted.

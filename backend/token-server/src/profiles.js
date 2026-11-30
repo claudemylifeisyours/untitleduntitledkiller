@@ -112,6 +112,7 @@ const socialHandle = (label, ok, host) => v => {
   if (/^(https?:\/\/)?(www\.|m\.)?[a-z]+\.com\//i.test(h)) { let u; try { u = new URL(/^https?:/i.test(h) ? h : 'https://' + h); } catch (e) { return { error: label + " isn't a valid link or name" }; } if (!host.test(u.hostname)) return { error: 'That isn\'t a ' + label + ' link' }; h = u.pathname.split('/').filter(Boolean)[0] || ''; }
   h = h.replace(/^@/, ''); if (!ok.test(h)) return { error: label + " name isn't valid" }; return { value: h };
 };
+const BLANKABLE = ['name', 'bio', 'location', 'website', 'instagram', 'tiktok', 'artist', 'roles', 'birth'], isBlank = x => x == null || x === '';
 export const FIELDS = {
   name: text('Name', 50), bio: text('Bio', 160, true), location: text('Location', 30), artist: text('Artist name', 50),
   instagram: socialHandle('Instagram', /^[A-Za-z0-9._]{1,30}$/, /^(?:www\.)?instagram\.com$/i),
@@ -262,10 +263,16 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin, c
     if (m === 'GET') return json({ profile: await ownJson(await ensure(u)) });
     if (m === 'PUT' || m === 'POST') {
       const { v, err } = await body(); if (err) return err;
-      const keys = Object.keys(v); if (!keys.length) return bad('Nothing to change');
+      /* merge, never replace: only the fields sent change, and a field that already has something in it is never blanked by accident
+         (a client that had not loaded the profile yet sends empty boxes). Clearing is explicit: { clear: ['bio'] }. */
+      const clear = v.clear; delete v.clear;
+      if (clear !== undefined && (!Array.isArray(clear) || clear.length > 20 || !clear.every(k => typeof k === 'string' && BLANKABLE.includes(k)))) return bad('clear must be a list of: ' + BLANKABLE.join(', '), 'clear');
+      const keys = Object.keys(v); if (!keys.length && !(clear && clear.length)) return bad('Nothing to change');
       const set = {};
       for (const k of keys) { const chk = FIELDS[k]; if (!chk) return bad(k === 'handle' ? 'Change the username with POST /v1/me/handle' : 'Unknown field: ' + String(k).slice(0, 40), k); const r = chk(v[k]); if (r.error) return bad(r.error, k); set[k] = r.value; }
       const row = await ensure(u), now = Date.now();
+      for (const k of clear || []) { if (k in set && !isBlank(set[k])) return bad('You sent a new ' + k + ' and asked to clear it', k); set[k] = k === 'birth' ? null : ''; }
+      for (const k of BLANKABLE) if (k in set && isBlank(set[k]) && !isBlank(row[k]) && !(clear || []).includes(k)) return json({ error: `That would erase your ${k === 'birth' ? 'birth date' : k}. Nothing was saved. Your profile may not have finished loading: reopen it and try again.`, field: k, code: 'blank_needs_clear' }, 409);
       if ('artist' in set) { set.artist = String(set.artist || '').trim().replace(/\s+/g, ' '); if (set.artist === row.artist) delete set.artist; else if ('artist_changed' in row) { // 021: the artist name changes once a year (the first one is free)
         const next = artistNext(row); if (next) return json({ error: `You can change your artist name once a year. Next change: ${new Date(next).toISOString().slice(0, 10)}. To change it sooner, contact support.`, field: 'artist', code: 'artist_locked', next }, 409);
         set.artist_changed = row.artist ? now : (row.artist_changed || now); if (row.artist_unlock) set.artist_unlock = 0; } }
