@@ -35,6 +35,7 @@ import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
 import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
 import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // group projects: collaborators, roles, contributions (bh-collab, docs/plan-collab.md)
+import { presenceRoute, presenceCleanup } from './presence.js'; // activity status on Social profiles (bh-presence)
 import { panelRoute } from './panel-api.js'; // the admin panel's own routes: overview, logs, reports, audit, album folders (src/admin.js is the page)
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 const fail = (status, error) => json({ error }, status);
@@ -167,6 +168,7 @@ async function route(req, env, ctx) {
   { const se = await searchRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env) }); if (se) return se; } // search (src/search.js)
   { const fx = await feed2Route(req, env, { json, fail, signedIn: () => firebaseUser(req, env), waitUntil }); if (fx) return fx; } // the X side of the feed (src/feed2.js); before posts
   { const po = await postsRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), waitUntil }); if (po) return po; } // posts and the feed (src/posts.js); before profiles, which owns the rest of /v1/u/ and /v1/pub/
+  { const pe = await presenceRoute(req, env, p, m, { firebaseUser, json, fail }); if (pe) return pe; } // /v1/me/presence (src/presence.js); checks sign-in itself
   { const pr = await profilesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env) }); if (pr) return pr; } // profiles, follows, blocks (src/profiles.js; some work signed out)
   { const hr = await hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }); if (hr) return hr; } // Compass Connect (src/hub.js); checks sign-in itself
   { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
@@ -355,7 +357,7 @@ async function route(req, env, ctx) {
 export default {
   async fetch(req, env, ctx) { let r; try { r = await route(req, env, ctx); } catch (e) { r = e instanceof URIError ? fail(400, 'Bad address') : fail(500, env.DEV_AUTH === '1' ? 'Server error: ' + e.message : 'Server error'); }
     if (r.status !== 101 && !r.webSocket) { try { r.headers.set('strict-transport-security', HSTS); } catch (e) { r = new Response(r.body, r); r.headers.set('strict-transport-security', HSTS); } } return r; },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(msgCleanup(env).catch(() => 0)); ctx.waitUntil(postsCleanup(env).catch(() => 0)); /* song uploads never posted */ ctx.waitUntil(mpuCleanup(env).catch(() => 0)); ctx.waitUntil(relayCleanup(env).catch(() => 0)); ctx.waitUntil(env.DB.prepare('DELETE FROM ws_tickets WHERE expires < ?').bind(Date.now()).run().catch(() => 0)); }, // hourly: also abandoned big uploads and old socket tickets // hourly: files sent in chats are deleted after one week
+  async scheduled(ev, env, ctx) { ctx.waitUntil(msgCleanup(env).catch(() => 0)); ctx.waitUntil(presenceCleanup(env).catch(() => 0)); ctx.waitUntil(postsCleanup(env).catch(() => 0)); /* song uploads never posted */ ctx.waitUntil(mpuCleanup(env).catch(() => 0)); ctx.waitUntil(relayCleanup(env).catch(() => 0)); ctx.waitUntil(env.DB.prepare('DELETE FROM ws_tickets WHERE expires < ?').bind(Date.now()).run().catch(() => 0)); }, // hourly: also abandoned big uploads and old socket tickets // hourly: files sent in chats are deleted after one week
 };
 export { ChatRoom }; // Durable Object: live events for one chat
 export { DeviceHub }; // Durable Object: one per user, their devices and what is playing (Compass Connect)

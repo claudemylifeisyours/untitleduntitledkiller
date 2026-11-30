@@ -779,6 +779,9 @@ html[data-tone="light"] .ap-hero { -webkit-mask-image: linear-gradient(180deg, #
 .ppl-fol { flex: none; min-width: 100px; } .ppl-fol.on { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 40%, transparent); }
 .sr-seg { position: static; margin: 0 0 12px; background: none; } .pf-tabs { overflow-x: auto; scrollbar-width: none; } .pf-tabs::-webkit-scrollbar { display: none; } .pf-tabs button { flex: 1 0 auto; padding: 0 14px; } .sr-posts { display: flex; flex-direction: column; } .sr-post { display: block; width: 100%; text-align: left; color: inherit; } .pf-fy { font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--panel2); color: var(--ink2); }
 .pf-bio { margin: 12px 0 0; font-size: 16.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.pres-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #1f9d57; box-shadow: 0 0 0 2px var(--bg, #fff); margin-left: 6px; vertical-align: middle; flex: none; }
+.pf-act { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; color: var(--ink2); font-size: 15px; } .pf-act .pres-st.on { color: var(--ink); font-weight: 700; } .pf-act .pres-dot { margin: 0 6px 0 0; } .pf-act.faint { color: var(--ink3); }
+.pf-pres { margin-top: 12px; }
 .pf-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; color: var(--ink3); font-size: 15px; } .pf-meta:empty { display: none; } .pf-meta > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; } .pf-meta svg { flex: none; }
 .pf-meta a { color: var(--ink); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; } .pf-meta a:hover { text-decoration: underline; }
 .pf-cnt { display: flex; gap: 18px; margin: 10px 0 0; color: var(--ink3); font-size: 15.5px; } .pf-cnt b { color: var(--ink); }
@@ -2213,7 +2216,7 @@ function edApply(L, o) { L.cols = L.cols || []; L.tracks = L.tracks || []; if (F
     case 'renameProject': if (c) c.name = o.name; break;
     case 'pinProject': if (c) c.pinned = !!o.on; break;
     case 'duplicateProject': if (c && o.newId && !L.cols.some(x => x.id === o.newId)) { const d = JSON.parse(JSON.stringify(c)); d.id = o.newId; d.name = c.name + ' (copy)'; d.created = o.at || Date.now(); delete d.pinned; delete d.parent; L.cols.splice(L.cols.indexOf(c) + 1, 0, d); const f = c.parent && L.cols.find(x => x.id === c.parent); if (f && Array.isArray(f.kids)) { f.kids.push(d.id); d.parent = f.id; } } break;
-    case 'setProjectMeta': if (c) { const f = o.fields || {}; if (f.artists) c.artists = f.artists; if (f.type) c.type = f.type; if ('targetDate' in f) { c.targetDate = f.targetDate; c.released = !!f.targetDate; } if ('desc' in f) c.desc = f.desc; if ('cutsHidden' in f) c.cutsHidden = !!f.cutsHidden; if ('instHidden' in f) c.instHidden = !!f.instHidden; if (typeof f.source === 'string' && /^https:\\/\\/(www\\.)?untitled\\.stream\\//i.test(f.source)) c.source = f.source; if ('noCloud' in f) { c.local = !!f.noCloud; c.cloud = !f.noCloud; } if (f.meta) c.meta = { ...(c.meta || {}), ...f.meta }; } break;
+    case 'setProjectMeta': if (c) { const f = o.fields || {}; if (f.artists) c.artists = f.artists; if (f.type) c.type = f.type; if ('targetDate' in f) { c.targetDate = f.targetDate; c.released = !!f.targetDate; } if ('desc' in f) c.desc = f.desc; if ('cutsHidden' in f) c.cutsHidden = !!f.cutsHidden; if ('instHidden' in f) c.instHidden = !!f.instHidden; if ('actShow' in f) c.actShow = !!f.actShow; if (typeof f.source === 'string' && /^https:\\/\\/(www\\.)?untitled\\.stream\\//i.test(f.source)) c.source = f.source; if ('noCloud' in f) { c.local = !!f.noCloud; c.cloud = !f.noCloud; } if (f.meta) c.meta = { ...(c.meta || {}), ...f.meta }; } break;
     case 'addCover': case 'setCover': if (c) { c.covers = c.covers || []; if (!c.covers.some(x => x.id === o.coverId)) c.covers.push({ id: o.coverId, added: o.at || Date.now() }); if (o.op === 'setCover') c.cover = o.coverId; } break;
     case 'setLogo': if (c) { if (o.logoId) c.logo = 'logo:' + o.logoId; else delete c.logo; } break; /* bh-plogo */
     case 'removeCover': if (c) { c.covers = (c.covers || []).filter(x => x.id !== o.coverId); if (c.cover === o.coverId) c.cover = c.covers.length ? c.covers[c.covers.length - 1].id : null; } break;
@@ -2780,6 +2783,7 @@ function edProjSettings(c) { sheet(c.name + ' settings', [
   { label: 'Type: ' + (TYPES[c.type] || 'Album'), icon: I.lib, run: () => sheet('Project type', Object.entries(TYPES).map(([k, l]) => ({ label: l, on: c.type === k, run: () => { edOp({ op: 'setProjectMeta', colId: c.id, fields: { type: k } }); renderProject(c.id); } }))) },
   ...logoRows(c), { label: (c.cutsHidden ? 'Show' : 'Hide') + ' undesignated drawer', icon: I.lib, run: () => { edOp({ op: 'setProjectMeta', colId: c.id, fields: { cutsHidden: !c.cutsHidden } }); renderProject(c.id); } },
   { label: (c.instHidden ? 'Show' : 'Hide') + ' instrumentals drawer', icon: I.lib, run: () => { edOp({ op: 'setProjectMeta', colId: c.id, fields: { instHidden: !c.instHidden } }); renderProject(c.id); } }, /* bh-instrumentals */
+  { label: c.actShow ? 'Hide this project from my activity' : 'Show this project in my activity', icon: I.user, run: () => { edOp({ op: 'setProjectMeta', colId: c.id, fields: { actShow: !c.actShow } }); renderProject(c.id); presTick(true); } }, /* bh-presence */
   { label: 'Match to an Untitled link', icon: EI.link, run: () => utwOpen(c) }]); }
 /* Match to an Untitled link (bh-zipimp), as on the desktop: the worker reads the Untitled project page, the songs are matched by title,
    a preview shows the order, what did not match and the new cover, and nothing changes until Apply. Wide screens, editable projects. */
@@ -3506,6 +3510,45 @@ function cdBgPaint(c) { if (!c) return; if (!cdA) { if (c.classList.contains('ar
   if (cdA.bg.img) c.dataset.dcno = absU(cdA.bg.img); else delete c.dataset.dcno; c.style.background = cdA.bg.css; c.classList.add('artbg'); c.classList.toggle('bgdk', cdA.bg.dark); c.classList.toggle('bglt', !cdA.bg.dark); }
 function cdArtOff(close) { cdA = null; const c = $('#cd'); if (!c) return; cdBgPaint(c); if (close && !c.hidden) { c.hidden = true; c.innerHTML = ''; c.classList.remove('grid-on'); c.onclick = null; cdD = null; renderNav(); } }
 
+/* ---------- bh-presence: activity status. Optional, on by default; one switch (You > Settings, and your profile) hides all of it. ----------
+   A project's name and its songs are sent only for a project that says "Show this project in my activity" (c.actShow, off by default);
+   digital albums can show. A hidden name or song is never put in the request. Reports go out when something changes (at most every 4 s)
+   and about every 60 s; the server counts 2 minutes without one as gone. */
+var PRES_LAB = { library: 'In the Library', cdplayer: 'At the CD Player', launcher: 'In the Launcher', social: 'Browsing Social', store: 'Browsing the Store', creator: 'In the Creator', editing: 'Editing songs', drawer: 'In the Content Drawer' };
+function presAgo(at) { const s = Math.max(0, (Date.now() - at) / 1000); return s < 60 ? 'Active just now' : s < 3600 ? 'Active ' + Math.floor(s / 60) + 'm ago' : s < 86400 ? 'Active ' + Math.floor(s / 3600) + 'h ago' : 'Active ' + Math.floor(s / 86400) + 'd ago'; }
+function presHTML(a) { if (!a) return '';
+  const r = ['<span class="pres-st' + (a.online ? ' on' : '') + '">' + (a.online ? '<i class="pres-dot"></i>Online' : esc(presAgo(a.at))) + '</span>'];
+  if (a.online) { if (PRES_LAB[a.kind]) r.push('<span>' + PRES_LAB[a.kind] + '</span>'); if (a.project) r.push('<span>Working on ' + esc(a.project) + '</span>');
+    if (a.song) r.push('<span>Listening to ' + esc(a.song) + (a.artist ? ' · ' + esc(a.artist) : '') + '</span>'); else if (a.playing) r.push('<span>Listening</span>'); }
+  return '<p class="pf-act" data-pres="' + (a.online ? 'on' : 'off') + '">' + r.join('') + '</p>'; }
+function presOwn(a) { const P = st.pres || {}, hid = P.hidden || P.admin;
+  return (hid ? '<p class="pf-act faint">Your activity is hidden.</p>' : presHTML(a)) + '<div class="acc-box pf-pres"><div class="cs-row"><div><b>Show my activity</b><p>' + (P.admin ? 'Hidden by an administrator.' : 'Others see when you are online, what you are doing and what you play. Off hides all of it.') + '</p></div><button class="cs-sw" id="pressw" role="switch" aria-checked="' + (!hid) + '" aria-label="Show my activity"' + (P.admin ? ' disabled' : '') + '></button></div></div>'; }
+function presPayload() {
+  const cd = $('#cd'), kind = st.proj ? 'editing' : st.uview ? 'social' : st.acct ? 'online' : cd && !cd.hidden ? 'cdplayer' : st.tab === 'store' ? 'store' : st.tab === 'search' ? 'social' : st.tab === 'messages' ? 'online' : 'library';
+  const body = { kind: kind, dev: 'web' }, pc = st.proj ? colOf(st.proj) : null; if (pc && !pc.mine && pc.actShow && pc.name) body.project = String(pc.name).slice(0, 60);
+  const it = Q.i >= 0 ? Q.list[Q.i] : null;
+  if (it && !A.paused && !hubRemote()) { body.playing = true; const rel = String(Q.rel || ''); let ok = rel.indexOf(':') < 0 || rel.slice(0, 2) === 'a:';
+    if (!ok && (rel.slice(0, 2) === 'p:' || rel.slice(0, 3) === 'pd:')) { const c = colOf(rel.split(':')[1]); ok = !!c && (!!c.mine || !!c.actShow); }
+    if (ok && it.n) { body.song = String(it.n).slice(0, 80); const ar = Q.t && Q.t.artist || it.artist; if (ar) body.artist = String(ar).slice(0, 60); } }
+  return body; }
+async function presLoad() { const P = st.pres = st.pres || {}; if (P.loading) return; P.loading = true; let r = null; try { r = await apiM('GET', '/v1/me/presence'); } catch (e) { } P.loading = false;
+  if (r) { P.loaded = true; P.hidden = !!r.hidden; P.admin = !!r.adminHidden; presRepaint(); } else P.retry = Date.now() + 60000; }
+function presRepaint() { if (st.acct) render(); }
+function presTick(force) { const P = st.pres = st.pres || {}, u = auth.currentUser;
+  if (!u) { if (P.loaded || P.last) st.pres = {}; return; }
+  if (P.uid && P.uid !== u.uid) { st.pres = { uid: u.uid }; return; } P.uid = u.uid;
+  if (!P.loaded) { if (!P.loading && (!P.retry || Date.now() > P.retry)) presLoad(); return; }
+  if (P.hidden || P.admin) return;
+  const body = presPayload(), s = JSON.stringify(body), now = Date.now(), same = s === P.last;
+  if (!force && (same ? now - (P.at || 0) < 55000 : now - (P.at || 0) < 4000)) return;
+  P.last = s; P.at = now;
+  api('/v1/me/presence', body).then(r => { if (r && r.stored === false) { P.hidden = !!r.hidden; P.admin = !!r.adminHidden; presRepaint(); } }).catch(() => { }); }
+async function presToggle() { const P = st.pres = st.pres || {}; if (P.admin) return; const hide = !P.hidden;
+  try { await apiM('PUT', '/v1/me/presence', { hidden: hide }); } catch (e) { return toast(e.message || 'Couldn’t change this. Try again.'); }
+  P.hidden = hide; P.loaded = true; P.last = ''; toast(hide ? 'Your activity is hidden' : 'Your activity is shown'); presRepaint(); if (!hide) presTick(true); }
+setInterval(() => { try { presTick(); } catch (e) { } }, 5000);
+addEventListener('pagehide', () => { const P = st.pres; if (P && P.last && !P.hidden && !P.admin && auth.currentUser) { try { api('/v1/me/presence', { bye: true, dev: 'web' }); } catch (e) { } } });
+
 /* ---------- profiles: yours (You) and other people's (#/u/<handle>), one layout ---------- */
 function pubData(h) { const C = st.pubC = st.pubC || {}, key = auth.currentUser ? auth.currentUser.uid : '', c = C[h];
   if (c && (c.key === key || c.busy)) return c;
@@ -3526,13 +3569,13 @@ function renderAccount() { const u = auth.currentUser;
   const P = st.prof, h = P.username || '', pub = h ? pubData(h) : null, d = (pub && pub.data) || {};
   mineSoon(() => { if (pfShowing(h)) pfTabPaint(); });
   pfRender({ me: true, handle: h, name: P.name || u.displayName || '', avatar: P.avatar || u.photoURL || '', banner: P.banner || d.banner || '', verified: P.verified, founder: P.founder, bio: P.bio, location: P.location, website: P.website, instagram: P.instagram || '', tiktok: P.tiktok || '', joined: P.joined || d.joined,
-    counts: d.counts || P.counts || {}, releases: d.releases || [], artist_on: P.artist_on, artist: P.artist }); }
+    counts: d.counts || P.counts || {}, releases: d.releases || [], artist_on: P.artist_on, artist: P.artist, activity: d.activity }); }
 function renderUser() { const h = st.uview, P = st.prof;
   if (P && P.username && P.username === h && auth.currentUser) { rClear(); st.acct = true; st.pset = false; st.aed = false; return renderAccount(); } /* your own handle: You */
   const c = pubData(h), o = c.data; mineSoon(() => { if (st.uview === h) render(); }); /* your albums: the theme that comes with them */
   if (!o) { V.innerHTML = '<div class="pf ap-nodata"><div class="pf-bar solid"><button class="ap-fb" id="pfback" aria-label="Back">' + I.chevL + '</button><b class="ap-bt">@' + esc(h) + '</b></div>' + (c.err ? '<div class="empty"><p><b>' + (c.err.status === 404 ? 'This profile doesn’t exist' : 'This profile didn’t load') + '</b></p><p>' + esc(c.err.status === 404 ? 'Nobody has the username @' + h + '.' : c.err.message) + '</p></div>' : '<div class="empty">Loading…</div>') + '</div>'; $('#pfback').onclick = rBack; return; }
   pfRender({ me: false, handle: o.handle, name: o.name, avatar: o.avatar, banner: o.banner, verified: o.verified, founder: o.founder, bio: o.bio, location: o.location, website: o.website, instagram: o.instagram || '', tiktok: o.tiktok || '', joined: o.joined, counts: o.counts || {}, releases: o.releases || [], artist_on: o.artist_on, artist: o.artist,
-    collection: o.collection || [], collectionHidden: !!o.collectionHidden, limited: !!o.limited, priv: !!o.private, following: o.following || null, followsYou: !!o.followsYou, friend: !!o.friend, blocked: !!o.blocked, self: !!o.me }); }
+    activity: o.activity, collection: o.collection || [], collectionHidden: !!o.collectionHidden, limited: !!o.limited, priv: !!o.private, following: o.following || null, followsYou: !!o.followsYou, friend: !!o.friend, blocked: !!o.blocked, self: !!o.me }); }
 function pfRender(o) { const tabs = [['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media']].concat(o.artist_on ? [['songs', 'Songs']] : []).concat(o.me ? [['likes', 'Likes']] : []).concat([['followers', 'Followers'], ['following', 'Following'], ['friends', 'Friends'], ['collection', 'Collection']]).concat((o.releases || []).length ? [['releases', 'Releases']] : []);
   if (!tabs.some(t => t[0] === st.ptab)) st.ptab = 'posts';
   const c = o.counts || {}, web = safeHref(o.website), jd = o.joined ? new Date(msOf(o.joined)) : null, joined = jd && !isNaN(jd) ? jd.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '', fo = o.following;
@@ -3545,6 +3588,7 @@ function pfRender(o) { const tabs = [['posts', 'Posts'], ['replies', 'Replies'],
     + '<p class="pf-h">' + (o.handle ? '@' + esc(o.handle) : o.me ? '<button class="ap-lnk" id="pfpick">Pick a username</button>' : '') + (o.friend ? '<span class="pf-fy fr">Friends</span>' : o.followsYou ? '<span class="pf-fy">Follows you</span>' : '') + (o.priv ? '<span class="pf-fy">Private</span>' : '') + '</p>'
     + (o.bio ? '<p class="pf-bio">' + esc(o.bio) + '</p>' : '')
     + '<p class="pf-meta">' + (o.location ? '<span>' + AI.pin + esc(o.location) + '</span>' : '') + (web ? '<span>' + AI.link + '<a href="' + esc(web) + '" target="_blank" rel="noopener noreferrer">' + esc(webShort(web)) + '</a></span>' : '') + socLinksM(o, 'span') + (joined ? '<span>' + AI.cal + 'Joined ' + esc(joined) + '</span>' : '') + '</p>'
+    + (o.me ? presOwn(o.activity) : presHTML(o.activity))
     + '<p class="pf-cnt"><button data-ptab="following"><b>' + nfmt(c.following) + '</b> Following</button><button data-ptab="followers"><b>' + nfmt(c.followers) + '</b> ' + (c.followers === 1 ? 'Follower' : 'Followers') + '</button>' + (c.friends != null ? '<button data-ptab="friends"><b>' + nfmt(c.friends) + '</b> ' + (c.friends === 1 ? 'Friend' : 'Friends') + '</button>' : '') + '</p>'
     + (o.artist_on && o.handle ? '<button class="pf-art" data-artist="' + esc(o.handle) + '"><span class="pf-artic">' + icn(I.mp, 26) + '</span><span><small>Artist profile</small><b>' + esc(o.artist || o.name || o.handle) + '</b></span>' + I.chevR + '</button>' : '')
     + (o.me ? pfArtBox(o) : '')
@@ -3583,7 +3627,7 @@ function postHTML(p, o) { const txt = String(p.text != null ? p.text : p.body !=
   const imgs = [].concat(p.images || p.media || p.pics || p.image || []).map(m => typeof m === 'string' ? m : m && (m.url || m.src)).filter(u => typeof u === 'string' && /^(\\/v1\\/|https:\\/\\/)[^\\s"'<>]+$/.test(u)).slice(0, 4);
   const nm = who.name || o.name || who.handle || o.handle, hd = who.handle || o.handle, x = !!(p.id && p.author); if (x) MPX[p.id] = { p, o };
   const ctx = p.repost && p.repost.by ? '<p class="mp-ctx">' + icn(MI.rp, 14) + ' ' + esc(p.repost.me ? 'You' : (p.repost.by.name || '@' + p.repost.by.handle)) + ' boosted</p>' : p.pinned ? '<p class="mp-ctx">' + icn(MI.pin, 14) + ' Pinned</p>' : '';
-  return '<article class="pf-post' + (p.song ? ' sng' : '') + '"' + (x ? ' data-mp="' + esc(p.id) + '"' : '') + '>' + ctx + '<span class="pf-pav">' + avHTML(who.avatar || o.avatar, nm) + '</span><div class="pf-pb"><p class="pf-phd"><b>' + esc(nm) + '</b>' + whoB(who.handle ? who : o, 15) + '<small>@' + esc(hd) + (at ? ' · ' + esc(ago(at)) : '') + (p.edited ? ' · Edited' : '') + '</small></p>' + (txt ? '<p class="pf-pt">' + (x ? mText(txt) : esc(txt)) + '</p>' : '')
+  return '<article class="pf-post' + (p.song ? ' sng' : '') + '"' + (x ? ' data-mp="' + esc(p.id) + '"' : '') + '>' + ctx + '<span class="pf-pav">' + avHTML(who.avatar || o.avatar, nm) + '</span><div class="pf-pb"><p class="pf-phd"><b>' + esc(nm) + '</b>' + whoB(who.handle ? who : o, 15) + (who.online ? '<i class="pres-dot" title="Online" role="img" aria-label="Online"></i>' : '') + '<small>@' + esc(hd) + (at ? ' · ' + esc(ago(at)) : '') + (p.edited ? ' · Edited' : '') + '</small></p>' + (txt ? '<p class="pf-pt">' + (x ? mText(txt) : esc(txt)) + '</p>' : '')
     + (imgs.length ? '<div class="pf-pimgs n' + imgs.length + '">' + imgs.map(u => '<img src="' + esc(u) + '" alt="" loading="lazy">').join('') + '</div>' : '') + (p.song ? msbHTML(p) : '')
     + (p.quote ? mQuote(p.quote) : '') + (p.preview && !imgs.length && !p.quote ? mCard(p.preview) : '') + (x ? mActs(p) : '') + '</div></article>'; }
 /* bh-social-x: what a post can carry now, and its buttons (reply and like counts, repost, views, bookmark) */
@@ -3679,7 +3723,7 @@ document.addEventListener('input', e => { const r = e.target; if (!(r.classList 
   if (MSB.id === b.dataset.msb && MSB.a) MSB.a.currentTime = +r.value; else msbPlay(b, +r.value); });
 function pfWire(o) { V.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { st.ptab = b.dataset.ptab; pfTabPaint(); }); { const bm = $('#pfbmk'); if (bm) bm.onclick = () => rGo('#/bookmarks'); }
   if (o.me) { $('#pfset').onclick = () => { st.pset = true; render(); V.scrollTop = 0; }; $('#pfedit').onclick = pfEditSheet; const pk = $('#pfpick'); if (pk) pk.onclick = pfEditSheet;
-    $('#avpick').onclick = () => pickFile(f => pfPic('avatar', f)); $('#banpick').onclick = () => pickFile(f => pfPic('banner', f)); $('#apsw').onclick = () => apSwitch(!st.prof.artist_on); $('#apedit').onclick = apEdit; return; }
+    $('#avpick').onclick = () => pickFile(f => pfPic('avatar', f)); $('#banpick').onclick = () => pickFile(f => pfPic('banner', f)); $('#pressw').onclick = presToggle; $('#apsw').onclick = () => apSwitch(!st.prof.artist_on); $('#apedit').onclick = apEdit; return; }
   $('#pfback').onclick = rBack; const url = location.origin + '/app#/u/' + encodeURIComponent(o.handle);
   $('#pfshare').onclick = () => shareLink(url, (o.name || '@' + o.handle) + ' on Compass');
   $('#pfmore').onclick = () => sheet(o.name || '@' + o.handle, [{ label: 'Share profile', icon: I.share, run: () => shareLink(url, (o.name || '@' + o.handle) + ' on Compass') }, ...(o.artist_on ? [{ label: 'Artist profile', icon: icn(I.mp, 20), run: () => rGo('#/artist/' + encodeURIComponent(o.handle)) }] : [])]);
@@ -3727,11 +3771,13 @@ function renderPSet() { const u = auth.currentUser, i = st.cinfo || {};
   V.innerHTML = '<button class="back" id="psback">' + I.chevL + ' Profile</button><div class="pf-set aed"><h1 class="pf-sh">Settings</h1><p class="faint" style="margin:0">' + esc(u.email || '') + '</p>'
     + (THEME_DEV ? '<div class="acc-box"><b>Theme</b><p>' + esc((THEMES.find(t => t[0] === themePick()) || [])[1] || '') + ' · ' + (tonePick() === 'light' ? 'Light' : 'Dark') + '. It follows Compass Music Player on your computer; change it here for this device.</p><button class="btn ghost sm" data-settings="1" style="margin-top:10px">Change theme</button></div>' : '<div class="acc-box"><b>Theme</b><p>' + (tonePick() === 'light' ? 'Light' : 'Dark') + '. Themes you get here (some come with albums) work in the Compass Music Player desktop app and on your phone.</p><button class="btn ghost sm" data-settings="1" style="margin-top:10px">Light or dark</button></div>')
     + '<div class="acc-box"><div class="cs-row"><div><b>Playback sync</b><p>Off by default: each device plays its own music. Turn it on to share playback with your computer and other devices: each shows what the other plays and can control it. Songs that are only on your computer still play either way.</p></div><button class="cs-sw" id="hubsw" role="switch" aria-checked="' + hubSyncOn() + '" aria-label="Playback sync"></button></div></div>'
+    + '<div class="acc-box"><div class="cs-row"><div><b>Show my activity</b><p>' + ((st.pres || {}).admin ? 'Hidden by an administrator.' : 'Others see when you are online, what you do and what you play; off hides all of it. A project’s name shows only if that project allows it.') + '</p></div><button class="cs-sw" id="pressw2" role="switch" aria-checked="' + !((st.pres || {}).hidden || (st.pres || {}).admin) + '" aria-label="Show my activity"' + ((st.pres || {}).admin ? ' disabled' : '') + '></button></div></div>'
     + '<div class="acc-box"><b>Cloud library</b><p>' + (i.limit ? (i.bytes / 1024 ** 3).toFixed(2) + ' GB of ' + (i.limit / 1024 ** 3).toFixed(0) + ' GB used' : 'Your projects on every device.') + '</p><button class="btn ghost sm" data-cset="1" style="margin-top:10px">Manage cloud library</button></div>'
     + '<div class="acc-box"><b>Desktop app</b><p>Compass Music Player for Windows and Mac: the CD Creator, your projects and DAW files.</p><button class="btn sm" data-getapp="1" style="margin-top:10px">Get desktop app</button></div>'
     + '<button class="btn ghost" id="out" style="width:100%;margin-top:18px">Sign out</button></div>';
   $('#psback').onclick = () => { st.pset = false; render(); V.scrollTop = 0; };
   $('#hubsw').onclick = () => { const on = !hubSyncOn(); try { localStorage.setItem('compass.hubSync', on ? '1' : '0'); } catch (e) { } $('#hubsw').setAttribute('aria-checked', String(on)); hubResync(); toast(on ? 'Playback sync is on' : 'Playback sync is off on this device'); };
+  $('#pressw2').onclick = presToggle;
   $('#out').onclick = () => auth.signOut().then(() => { st.acct = false; st.pset = false; st.prof = null; render(); });
   if (!st.cinfo) api('/v1/cloud').then(x => { st.cinfo = x; if (st.acct && st.pset) render(); }).catch(() => { }); }
 

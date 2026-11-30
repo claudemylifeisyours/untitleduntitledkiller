@@ -16,13 +16,13 @@ const P = { // 24 x 24 line icons, the same set the desktop app draws
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', ext: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4', auto: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 3v18',
   chat: 'M4 5h16v11H9l-5 4z', /* bh-web-messages */
-  note: 'M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4V5a1 1 0 0 1 1-1zM9 9h7M9 12h4', plus: 'M12 5v14M5 12h14', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  note: 'M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4V5a1 1 0 0 1 1-1zM9 9h7M9 12h4', pulse: 'M3 12h4l3-8 4 16 3-8h4', plus: 'M12 5v14M5 12h14', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
 };
 const I = (n, sz = 20) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
 const logo = (sz, cls = '') => '<svg class="logo ' + cls + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" aria-hidden="true">' + LOGO + '</svg>';
 // the sidebar: [route, label, icon] in groups; a page is anything opened from here, and has no back button
 const NAV = [[null, [['overview', 'Overview', 'home']]], ['Catalog', [['releases', 'Releases', 'disc'], ['artists', 'Artists', 'mic'], ['partners', 'Partners', 'users'], ['store', 'Store front', 'music'], ['codes', 'Codes', 'qr']]],
-  ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat'], ['collab', 'Collaboration', 'users']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
+  ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat'], ['collab', 'Collaboration', 'users'], ['presence', 'Activity', 'pulse']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
 const nav = () => NAV.map(([h, items]) => (h ? '<div class="shead">' + h + '</div>' : '') + items.map(([r, t, ic]) => '<a class="navbtn" href="#/' + r + '" data-r="' + r + '">' + I(ic) + '<span>' + t + '</span><em id="nb-' + r + '"></em></a>').join('')).join('');
 const head = (title, tipText, right = '') => '<header class="ph"><h1>' + title + (tipText ? ' ' + tip(tipText) : '') + '</h1>' + (right ? '<div class="ph-r">' + right + '</div>' : '') + '</header>';
 // a "?" that shows a short help text on hover, focus or tap (text without double quotes)
@@ -322,6 +322,12 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
   ${sec('ms-chan', 'Public channels', '<p class="hint" style="margin-top:0">Public channels are not end-to-end encrypted (anyone can join them by @username), so their posts can be read here. Taking one down deletes it with its posts, files and members, and can\'t be undone.</p><div class="inline"><input id="ms-cq" placeholder="Search by name or @username" autocomplete="off" aria-label="Search public channels"><button class="sm" id="ms-cgo">Search</button></div><div class="acc-tbl free" style="margin-top:8px"><table class="t stack"><thead><tr><th>Channel</th><th>Owner</th><th>Subscribers</th><th>Posts</th><th>Made</th><th></th></tr></thead><tbody id="ms-crows"></tbody></table></div><div id="ms-cview"></div><div class="msg" id="ms-cmsg"></div>', { open: true })}
   ${sec('ms-ban', 'Banned from Messages', '<p class="hint" style="margin-top:0">A banned account can still read and leave its chats and delete its own messages, but can\'t send messages, start or join chats or send files. Message reports are on the <a href="#/reports">Reports</a> page.</p><div class="inline"><input id="ms-bwho" placeholder="@username or account ID" autocomplete="off" aria-label="Account to ban"><input id="ms-bwhy" placeholder="Reason (only admins see it)" autocomplete="off" aria-label="Reason"><button class="sm danger" id="ms-bgo">Ban from Messages</button></div><div id="ms-bans" style="margin-top:8px"></div><div class="msg" id="ms-bmsg"></div>', { open: true })}
 </section>
+<!-- ======== Activity (bh-presence) ======== -->
+<section class="page" data-page="presence" hidden>${head('Activity', 'Activity status on Social profiles: who is in the app, what they are doing and the project and song they allow. Hidden activity is never stored. Clear erases what is stored for a person; Force hide switches their activity off and they cannot switch it back on.', '<button class="sm" id="pe-refresh">Refresh</button>')}
+  <div class="tiles" id="pe-tiles"></div>
+  <section class="card"><div class="inline"><input type="search" id="pe-q" placeholder="@username, name or account ID (empty: who is online)" autocomplete="off" aria-label="Search activity"><button class="primary sm" id="pe-find">Search</button></div><div class="msg" id="pe-msg"></div>
+    <div class="acc-tbl free" style="margin-top:8px"><table class="t stack"><thead><tr><th>Person</th><th>Status</th><th>Doing</th><th>Project and song</th><th></th></tr></thead><tbody id="pe-rows"></tbody></table></div></section>
+</section>
 <!-- ======== Collaboration (bh-collab) ======== -->
 <section class="page" data-page="collab" hidden>${head('Collaboration', 'Group projects: the projects that have collaborators, who is in them and with what role, waiting invites, and how much each collaborator has contributed. File contents and the project areas are never shown here.', '<button class="sm" id="co-refresh">Refresh</button>')}
   <section class="card" id="co-switch"><h2 style="margin:0 0 6px;font-size:17px">Collaboration is <b id="co-state">...</b></h2><p class="hint" style="margin-top:0">Switching it off stops every collaboration route for everyone at once (people keep their own projects and files). Use it if something goes wrong.</p><button class="sm" id="co-toggle">Switch off</button><div class="msg" id="co-smsg"></div></section>
@@ -377,7 +383,7 @@ $$('details.sec').forEach(d => { let v = null; try { v = localStorage.getItem('c
 const openSec = k => { const d = $('#sec-' + k); if (d && !d.open) d.open = true; return d; };
 
 /* ---------- pages: hash routes (#/releases/<id>), the sidebar never goes away ---------- */
-const TITLES = { storage: 'Cloud storage', overview: 'Overview', releases: 'Releases', artists: 'Artists', partners: 'Partners', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', collab: 'Collaboration', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
+const TITLES = { storage: 'Cloud storage', overview: 'Overview', releases: 'Releases', artists: 'Artists', partners: 'Partners', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', collab: 'Collaboration', presence: 'Activity', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
 const SHOW = {}; let page = '', lastHash = null;
 function go(h, replace) { if (location.hash !== h) history[replace ? 'replaceState' : 'pushState'](null, '', h); route(); } // pushState: no hashchange, so the page draws now
 function route() {
@@ -1111,6 +1117,22 @@ $('#ms-bgo').onclick = async () => { const who = $('#ms-bwho').value.trim(); if 
 $('#ms-bans').addEventListener('click', async e => { const b = e.target.closest('[data-lift]'); if (!b) return; b.disabled = true;
   try { await api('/v1/msg/admin/bans/' + encodeURIComponent(b.dataset.lift) + '/lift', { method: 'POST', body: '{}' }); msg('#ms-bmsg', 'Ban lifted.', true); msBans(); msStats(); } catch (er) { msg('#ms-bmsg', er.message); b.disabled = false; } });
 
+/* ---------- Activity (bh-presence): who is online, what is stored, clear or force hide ---------- */
+const PE_KIND = { online: 'In the app', library: 'In the Library', cdplayer: 'At the CD Player', launcher: 'In the Launcher', social: 'Browsing Social', store: 'Browsing the Store', creator: 'In the Creator', editing: 'Editing songs', drawer: 'In the Content Drawer' };
+SHOW.presence = () => peLoad();
+async function peLoad() { const q = $('#pe-q').value.trim();
+  try { const j = await api('/v1/admin/presence' + (q ? '?q=' + encodeURIComponent(q) : '')), t = j.totals;
+    $('#pe-tiles').innerHTML = [['Online now', t.online], ['Hidden by the person', t.hidden], ['Hidden by an admin', t.adminHidden], ['People with a record', t.total]].map(x => '<div class="tile"><b>' + fmtN(x[1]) + '</b><span>' + x[0] + '</span></div>').join('');
+    $('#pe-rows').innerHTML = j.rows.map(r => '<tr data-uid="' + esc(r.uid) + '"><td class="nl" data-l="Person"><b>' + (r.handle ? '@' + esc(r.handle) : '<code>' + esc(r.uid) + '</code>') + '</b><small>' + esc(r.name || '') + '</small></td>'
+      + '<td class="il" data-l="Status">' + (r.adminHidden ? '<span class="badge bad">Hidden by admin</span>' : r.hidden ? '<span class="badge">Hidden by the person</span>' : r.online ? '<span class="badge ok">Online</span><small>' + esc(r.dev) + '</small>' : r.at ? '<span class="faint">Last active ' + esc(when(r.at)) + '</span>' : '<span class="faint">No activity</span>') + '</td>'
+      + '<td class="il" data-l="Doing">' + (r.online ? esc(PE_KIND[r.kind] || r.kind) + (r.playing ? '<small>Listening</small>' : '') : '<span class="faint">None</span>') + '</td>'
+      + '<td class="il" data-l="Project and song">' + (r.project || r.song ? (r.project ? '<b>' + esc(r.project) + '</b>' : '') + (r.song ? '<small>' + esc(r.song) + (r.artist ? ' · ' + esc(r.artist) : '') + '</small>' : '') : '<span class="faint">None stored</span>') + '</td>'
+      + '<td class="nw"><button class="sm" data-pe="clear">Clear</button> <button class="sm' + (r.adminHidden ? '' : ' danger') + '" data-pe="hide" data-h="' + (r.adminHidden ? 0 : 1) + '">' + (r.adminHidden ? 'Allow again' : 'Force hide') + '</button></td></tr>').join('') || '<tr><td colspan="5" class="faint">' + (q ? 'No profile matches.' : 'Nobody has reported activity yet.') + '</td></tr>'; msg('#pe-msg'); } catch (e) { msg('#pe-msg', e.message); } }
+$('#pe-find').onclick = peLoad; $('#pe-refresh').onclick = peLoad; $('#pe-q').onkeydown = e => { if (e.key === 'Enter') peLoad(); };
+$('#pe-rows').addEventListener('click', async e => { const b = e.target.closest('button[data-pe]'); if (!b) return; const uid = b.closest('tr').dataset.uid, hide = b.dataset.pe === 'hide', on = b.dataset.h === '1';
+  if (!hide && !confirm('Erase the stored activity and last active time for this person?')) return; if (hide && on && !confirm('Force activity off for this person? They cannot switch it back on until you allow it again.')) return; b.disabled = true;
+  try { await api('/v1/admin/presence/' + (hide ? 'hide' : 'clear'), { method: 'POST', body: JSON.stringify(hide ? { uid, hidden: on } : { uid }) }); msg('#pe-msg', hide ? (on ? 'Activity is forced off for this person.' : 'They can show their activity again.') : 'Activity cleared.', true); peLoad(); } catch (er) { msg('#pe-msg', er.message); b.disabled = false; } });
+
 /* ---------- Collaboration (bh-collab): projects with collaborators, members and roles, invites, contribution counts and storage. Never file contents or area data. ---------- */
 let coOn = true;
 const coWho = x => x ? '<b>' + esc(x.name || (x.handle ? '@' + x.handle : x.uid)) + '</b>' + (x.handle ? ' <span class="faint">@' + esc(x.handle) + '</span>' : '') : '<span class="faint">nobody</span>';
@@ -1160,7 +1182,7 @@ SHOW.settings = async () => { try { const s = await api('/v1/admin/status'), on 
       ['Sign-in (Firebase project)', s.firebaseProject ? '<code>' + esc(s.firebaseProject) + '</code> ' + on(s.firebaseWebKey, 'Web key set', 'Web key missing') : on(false, '', 'Not set')],
       ['Token signing key', on(s.tokenKey, 'Set', 'Missing')], ['Message PIN pepper', s.msgPepper ? on(true, 'Set') : '<span class="badge">Not set: uses the token key</span>'],
       ['Admins', s.admins.length ? s.admins.map(esc).join('<br>') : on(false, '', 'None')],
-      ['Database: chart tracking (020)', on(s.migrations['020'], 'Applied', 'Not applied')], ['Database: Artist profiles, folders, audit (021)', on(s.migrations['021'], 'Applied', 'Not applied')], ['Database: Messages bans (028)', on(s.migrations['028'], 'Applied', 'Not applied')], ['Database: separate Artist profile info (033)', on(s.migrations['033'], 'Applied', 'Not applied')],
+      ['Database: chart tracking (020)', on(s.migrations['020'], 'Applied', 'Not applied')], ['Database: Artist profiles, folders, audit (021)', on(s.migrations['021'], 'Applied', 'Not applied')], ['Database: Messages bans (028)', on(s.migrations['028'], 'Applied', 'Not applied')], ['Database: separate Artist profile info (033)', on(s.migrations['033'], 'Applied', 'Not applied')], ['Database: Activity status (035)', on(s.migrations['035'], 'Applied', 'Not applied')],
       ['Local test sign-in (DEV_AUTH)', s.devAuth ? '<span class="badge bad">On</span> For local tests only. It must never be on in production.' : on(true, 'Off')]];
     const kv = rows => rows.map(r => '<div class="k">' + r[0] + '</div><div class="v">' + r[1] + '</div>').join('');
     $('#st-svc-b').innerHTML = kv(R.slice(0, 4)); $('#st-keys-b').innerHTML = kv(R.slice(4, 7)); $('#st-db-b').innerHTML = kv(R.slice(7));

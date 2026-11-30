@@ -27,6 +27,7 @@ const MAX_JSON = 8 * 1024, PICS = { avatar: { dir: 'avatars', max: 300 * 1024, w
 const ADMIN_HANDLE = 'sxteenways';
 import { artistNext } from './artists.js';
 import { friendsInbox } from './messages.js';
+import { activityFor, presenceDrop } from './presence.js';
 const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(u);
 const rand = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 const len = s => [...s].length;
@@ -245,6 +246,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
       Object.assign(out, { location: row.location, website: row.website, instagram: row.instagram || '', tiktok: row.tiktok || '', birth: birthOk ? row.birth || null : null, joined: row.joined, banner: pic(row.banner), roles: row.roles ? row.roles.split(',') : [], artist: row.artist, artist_on: !!row.artist_on,
         releases: rels.map(x => ({ id: x.id, title: x.title, artist: x.artist, cover: x.cover ? `/v1/store/${encodeURIComponent(x.id)}/cover` : null, free: !!x.free, price: x.price, created: x.created })) });
       if (seeCollection) { const cp = await collectionPage(DB, row.uid, 20, null); out.collection = cp.items; out.collectionNext = cp.next; } else out.collectionHidden = true; // the first 20; more from /collection
+      const act = await activityFor(env, row.uid); if (act) out.activity = act; // bh-presence: only when they have not hidden it
     } else out.limited = true; // private (or blocked by you): only the card
     if (viewer) Object.assign(out, { me: self, followsYou: !!r.followsYou, following: self ? null : r.following || null, friend: !self && r.following === 'ok' && !!r.followsYou, blocked: !!r.blocked, muted: !self && await mutesOn(env) && !!(await DB.prepare('SELECT 1 x FROM mutes WHERE uid = ? AND muted = ?').bind(viewer, row.uid).first()) });
     return json({ profile: out });
@@ -277,6 +279,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
       await DB.batch([DB.prepare('DELETE FROM profiles WHERE uid = ?').bind(u.uid), DB.prepare('DELETE FROM follows WHERE follower = ?1 OR followee = ?1').bind(u.uid), DB.prepare('DELETE FROM blocks WHERE uid = ?').bind(u.uid), ...(await mutesOn(env) ? [DB.prepare('DELETE FROM mutes WHERE uid = ?1 OR muted = ?1').bind(u.uid)] : []),
         // an artist's handle stays on their albums: it is held (only an admin can give it out again), so nobody else can take it and pose as them
         DB.prepare('INSERT OR IGNORE INTO reserved_handles (handle) SELECT artist_user FROM releases WHERE artist_user = ? LIMIT 1').bind(row && row.handle || '')]);
+      await presenceDrop(env, u.uid);
       if (row && env.FILES) { const ks = [...new Set([row.avatar, row.banner, row.artist_avatar].filter(Boolean))]; if (ks.length) await env.FILES.delete(ks); }
       return json({ ok: true });
     }

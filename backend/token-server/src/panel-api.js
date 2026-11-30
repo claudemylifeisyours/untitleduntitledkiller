@@ -13,6 +13,9 @@
 //   GET    /v1/admin/codes                          card and wholesale code batches: made, used (the codes themselves are never kept)
 //   GET    /v1/admin/profile-list?q=&limit=&before= profiles (D1) for the Profiles page, newest first (each says founder: true or false)
 // bh-feed-earth (the owner: every online feature has its controls here):
+//   GET    /v1/admin/presence?q=&limit=             (035) who is online and who hid their activity; a search shows one person's stored activity
+//   POST   /v1/admin/presence/clear {uid|handle}    erase what is stored (activity and last active)
+//   POST   /v1/admin/presence/hide {uid|handle, hidden}   force a person's activity off (they can't switch it on), or allow it again
 //   GET    /v1/admin/founders                       the founders (src/profiles.js FOUNDERS, fixed in the code): their profiles, read-only
 //   GET    /v1/admin/posts?q=&handle=&songs=1&removed=1&limit=&before=   posts, newest first, with their author, counts and song files
 //   POST   /v1/admin/posts/:id {removed: true|false}   take a post down (nobody sees it anywhere, its author included) or put it back
@@ -24,8 +27,11 @@
 // The folder and audit routes need migration 021 (release_folders, releases.folder, admin_audit); without it they answer 500 "apply migration 021".
 import { payConfig, weekOf, weekBounds } from './charts.js';
 import { FOUNDERS, isFounder } from './profiles.js';
+import { adminList, adminClear, adminHide } from './presence.js';
 
 const NEED_021 = 'The admin panel tables are missing: apply migration 021 (migrations-021-artists-panel.sql)';
+const NEED_035 = 'The activity table is missing: apply migration 035 (migrations-035-presence.sql)';
+const is035 = e => /no such table: presence/i.test(String(e && e.message || e));
 const is021 = e => /release_folders|admin_audit|no such column: (\w+\.)?folder|has no column named folder/i.test(String(e && e.message || e));
 const clampInt = (v, lo, hi, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const rid = () => 'f_' + [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -42,9 +48,9 @@ export async function audit(env, user, action, target, detail) {
 
 export async function panelRoute(req, env, p, m, body, user, h) {
   const { json, fail } = h, DB = env.DB, url = new URL(req.url), q = url.searchParams;
-  if (!/^\/v1\/admin\/(storage|overview|status|logs|reports|audit|folders|releases\/folder|codes|profile-list|founders|posts|songs|uploads)(\/|$)/.test(p)) return null;
+  if (!/^\/v1\/admin\/(storage|overview|status|logs|reports|audit|folders|releases\/folder|codes|profile-list|founders|posts|songs|uploads|presence)(\/|$)/.test(p)) return null;
   if (p === '/v1/admin/codes' && m !== 'GET') return null; // POST /v1/admin/codes (make codes) stays in index.js
-  try { return await panel(); } catch (e) { if (is021(e)) return fail(500, NEED_021); throw e; }
+  try { return await panel(); } catch (e) { if (is021(e)) return fail(500, NEED_021); if (is035(e)) return fail(500, NEED_035); throw e; }
 
   async function panel() {
     /* ---------- overview ---------- */
@@ -71,6 +77,14 @@ export async function panelRoute(req, env, p, m, body, user, h) {
         recent, needs021,
       });
     }
+    /* ---------- activity status (035) ---------- */
+    if (p === '/v1/admin/presence' && m === 'GET') return json(await adminList(env, (q.get('q') || '').trim().slice(0, 80), clampInt(q.get('limit'), 1, 100, 50)));
+    { const pm = p.match(/^\/v1\/admin\/presence\/(clear|hide)$/); if (pm && m === 'POST') {
+      let uid = typeof body.uid === 'string' ? body.uid : null;
+      if (!uid && typeof body.handle === 'string') { const r = await first(DB.prepare('SELECT uid FROM profiles WHERE handle = ?').bind(body.handle.trim().replace(/^@/, '').toLowerCase())); uid = r && r.uid; }
+      if (!uid || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return fail(404, 'No such profile');
+      if (pm[1] === 'hide') { if (typeof body.hidden !== 'boolean') return fail(400, 'hidden must be true or false'); await adminHide(env, uid, body.hidden); await audit(env, user, body.hidden ? 'presence.hide' : 'presence.allow', uid); return json({ ok: true, uid, adminHidden: body.hidden }); }
+      await adminClear(env, uid); await audit(env, user, 'presence.clear', uid); return json({ ok: true, uid }); } }
     /* ---------- configuration (read-only) ---------- */
     if (p === '/v1/admin/status' && m === 'GET') {
       const has = async sql => { try { await DB.prepare(sql).first(); return true; } catch (e) { return false; } };
@@ -81,7 +95,7 @@ export async function panelRoute(req, env, p, m, body, user, h) {
         firebaseProject: env.FIREBASE_PROJECT || '', firebaseWebKey: !!env.FIREBASE_WEB_KEY, tokenKey: !!env.TOKEN_KEY, msgPepper: !!env.MSG_PEPPER,
         admins: String(env.ADMIN_EMAILS || '').split(',').map(s => s.trim()).filter(Boolean),
         devAuth: env.DEV_AUTH === '1',
-        migrations: { '020': await has('SELECT upc FROM releases LIMIT 1'), '021': await has('SELECT id FROM release_folders LIMIT 1') && await has('SELECT folder FROM releases LIMIT 1') && await has('SELECT id FROM admin_audit LIMIT 1'), '028': await has('SELECT uid FROM msg_bans LIMIT 1'), '033': await has('SELECT artist_bio FROM profiles LIMIT 1') },
+        migrations: { '020': await has('SELECT upc FROM releases LIMIT 1'), '021': await has('SELECT id FROM release_folders LIMIT 1') && await has('SELECT folder FROM releases LIMIT 1') && await has('SELECT id FROM admin_audit LIMIT 1'), '028': await has('SELECT uid FROM msg_bans LIMIT 1'), '033': await has('SELECT artist_bio FROM profiles LIMIT 1'), '035': await has('SELECT uid FROM presence LIMIT 1') },
       });
     }
     /* ---------- client logs ---------- */

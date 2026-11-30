@@ -4694,6 +4694,9 @@ button.pfx-av[data-act="acct-pic"] { cursor: pointer; }
 .pfx-hd { margin: 2px 0 0; font-size: 16px; color: var(--ink2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pfx-fy { font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--panel3); color: var(--ink2); display: inline-flex; align-items: center; gap: 4px; }
 .pfx-bio { margin: 12px 0 0; font-size: 17px; line-height: 1.45; color: var(--ink); white-space: pre-line; max-width: 62ch; }
+.pres-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #1f9d57; box-shadow: 0 0 0 2px var(--panel, #fff); margin-left: 6px; vertical-align: middle; flex: none; }
+.pfx-act { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15.5px; color: var(--ink2); } .pfx-act span { display: inline-flex; align-items: center; gap: 6px; } .pfx-act .pres-st.on { color: var(--ink); font-weight: 700; } .pfx-act .pres-dot { margin: 0; } .pfx-act.faint { color: var(--ink3, var(--ink2)); }
+.pfx-actsw { margin-top: 6px; }
 .pfx-meta { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15.5px; color: var(--ink2); } .pfx-meta span { display: inline-flex; align-items: center; gap: 6px; } .pfx-meta .linkbtn { color: var(--accent); text-decoration: none; font-weight: 700; } .pfx-meta .linkbtn:hover { text-decoration: underline; }
 .pfx-roles { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pfx-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; font-size: 13.5px; font-weight: 700; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); } .pfx-chip.art { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
@@ -7114,6 +7117,7 @@ function openModal(kind, id, x = {}) {
       <div class="two">${[['label', 'Record label', 'Independent'], ['genre', 'Genre', 'Hip-Hop/Rap'], ['copyright', '© Copyright', 'Artist or label name'], ['phono', '℗ Sound recording', 'Artist or label name'], ['upc', 'UPC / EAN', '12 or 13 digits'], ['cat', 'Catalog number', 'ABC-001']].map(([k, l, ph]) => `<div><label class="lab" for="m-meta-${k}">${l}</label><input class="field" id="m-meta-${k}" value="${esc((c.meta || {})[k] || '')}" placeholder="${ph}" autocomplete="off"></div>`).join('')}</div></details>
     ${x.isNew || isFolder(c) || isMine(c) ? '' : `<div class="shr-row"><span><b>Show undesignated drawer</b><small class="faint">Songs made for this project that aren’t on its tracklist.</small></span><button class="switch" role="switch" aria-checked="${!c.cutsHidden}" aria-label="Show undesignated drawer" data-act="cuts-proj" data-id="${c.id}"></button></div>`}
     ${x.isNew || isFolder(c) || isMine(c) ? '' : `<div class="shr-row"><span><b>Show instrumentals drawer</b><small class="faint">Instrumentals of this project’s songs, next to Undesignated.</small></span><button class="switch" role="switch" aria-checked="${!c.instHidden}" aria-label="Show instrumentals drawer" data-act="inst-proj" data-id="${c.id}"></button></div>`}
+    ${x.isNew || isFolder(c) || isMine(c) ? '' : `<div class="shr-row"><span><b>Show this project in my activity</b><small class="faint">Others see its name and songs on your profile while you work on it. Off: they see only what you are doing.</small></span><button class="switch" role="switch" aria-checked="${!!c.actShow}" aria-label="Show this project in my activity" data-act="act-proj" data-id="${c.id}"></button></div>`}
     ${x.isNew || isFolder(c) || isMine(c) ? '' : `<label class="lab" for="m-pfmt">Main format <span class="faint">(optional)</span></label><div class="sel box wide"><select id="m-pfmt"><option value="" ${!c.mainFmt ? 'selected' : ''}>None (CD first)</option><option value="cd" ${c.mainFmt === 'cd' ? 'selected' : ''}>CD</option><option value="vinyl" ${c.mainFmt === 'vinyl' ? 'selected' : ''} ${vinHas(c) ? '' : 'disabled'}>Vinyl${vinHas(c) ? '' : ' (make one in the Creator first)'}</option></select></div><span class="faint small">${vinHas(c) ? 'The format the CD Player shows first. The CD | Vinyl switch is there either way.' : 'This project has no vinyl design. Make one in the Creator (Template: Vinyl) to choose it here.'}</span>`}
     <div class="mlogo"><div><b>Project logo</b><span class="faint small">Shows on the CD and on shared links. PNG, WebP or SVG; transparent works best.</span></div>
       <button class="mlogo-pv" data-act="m-logo" style="${UI.mLogo ? `background-image:url(${UI.mLogo.url})` : c.logo && srcs[c.logo] ? `background-image:url(${srcs[c.logo]})` : ''}">${UI.mLogo || (c.logo && srcs[c.logo]) ? '' : ico('image', 20)}</button><button class="btn sm" data-act="m-logo">${ico('upload', 13)} ${c.logo || UI.mLogo ? 'Replace' : 'Upload'}</button>${c.logo || UI.mLogo ? `<button class="btn sm" data-act="m-logo-edit">${ico('edit', 13)} Edit</button>` : ''}${c.logo || UI.mLogo ? `<button class="btn sm" data-act="m-logo-clear">${ico('x', 13)} Remove</button>` : ''}</div>`;
@@ -14367,7 +14371,7 @@ function socPostHTML(p, opt = {}) {
     : (p.pinned && opt.src === 'profile') ? `<div class="po-ctx pin">${ico('xpin', 15)} Pinned</div>` : '';
   return `<article class="po${opt.big ? ' big' : ''}${opt.thr ? ' thr' : ''}${opt.last ? ' last' : ''}${p.song ? ' sng' : ''}" data-post="${esc(p.id)}" ${opt.big ? '' : `data-act="soc-open" data-k="${esc(p.id)}" tabindex="0"`}>${ctx}
     <button class="po-avb" data-act="soc-prof" data-k="${esc(a.handle)}" aria-label="${esc(a.name || a.handle)}">${socAv(a)}</button>
-    <div class="po-main"><div class="po-top"><div class="po-id"><span class="po-l1"><button class="po-name" data-act="soc-prof" data-k="${esc(a.handle)}">${esc(a.name || a.handle)}</button>${whoBadge(a, 16)}</span><span class="po-l2"><span class="po-h">@${esc(a.handle)}</span><span class="po-dot">·</span><time datetime="${new Date(p.created).toISOString()}" title="${esc(socWhen(p.created))}">${socAgo(p.created)}</time>${p.edited ? `<span class="po-ed" title="Edited ${esc(socWhen(p.edited))}">· Edited</span>` : ''}</span></div><span class="grow"></span>${mine ? `<button class="soc-ib sm po-menu" data-act="soc-pmenu" data-k="${esc(p.id)}" aria-label="More" title="More">${ico('dots', 16)}</button>` : ''}</div>
+    <div class="po-main"><div class="po-top"><div class="po-id"><span class="po-l1"><button class="po-name" data-act="soc-prof" data-k="${esc(a.handle)}">${esc(a.name || a.handle)}</button>${whoBadge(a, 16)}${a.online ? '<i class="pres-dot" title="Online" role="img" aria-label="Online"></i>' : ''}</span><span class="po-l2"><span class="po-h">@${esc(a.handle)}</span><span class="po-dot">·</span><time datetime="${new Date(p.created).toISOString()}" title="${esc(socWhen(p.created))}">${socAgo(p.created)}</time>${p.edited ? `<span class="po-ed" title="Edited ${esc(socWhen(p.edited))}">· Edited</span>` : ''}</span></div><span class="grow"></span>${mine ? `<button class="soc-ib sm po-menu" data-act="soc-pmenu" data-k="${esc(p.id)}" aria-label="More" title="More">${ico('dots', 16)}</button>` : ''}</div>
       ${p.reply_to && !opt.inThread ? `<div class="po-rto faint">Replying to a post</div>` : ''}${p.suggested && !opt.big ? `<div class="po-rto faint po-sugg">${ico('explore', 13)} Suggested for you</div>` : ''}
       ${editing ? socEditHTML(p) : p.text ? `<div class="po-text">${socText(p.text)}</div>` : ''}
       ${n.length ? `<div class="po-media n${n.length}">${n.map((x, i) => `<button class="po-img" data-act="soc-img" data-k="${esc(socPic(x.url))}" aria-label="Open picture ${i + 1}"><img src="${esc(socPic(x.url))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
@@ -17654,6 +17658,7 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
       if (f.meta) { const m = { ...(c.meta || {}), ...f.meta }; c.meta = Object.fromEntries(Object.entries(m).filter(x => x[1])); }
       if ('cutsHidden' in f) c.cutsHidden = !!f.cutsHidden; /* bh-addlib */
       if ('instHidden' in f) c.instHidden = !!f.instHidden; /* bh-instrumentals */
+      if ('actShow' in f) c.actShow = !!f.actShow; /* bh-presence: Show this project in my activity, chosen on the phone or web */
       if (typeof f.source === 'string' && /^https:\/\/(www\.)?untitled\.stream\//i.test(f.source)) c.source = f.source; /* bh-zipimp: the Untitled link a project was matched to on the web */
       if ('noCloud' in f) { syncApply(c, f.noCloud ? 'local' : 'cloud'); if (f.noCloud && S.cloud && S.cloud.fp) Reflect.deleteProperty(S.cloud.fp, c.id); } /* bh-cloudset: Keep on this computer / Sync to cloud, chosen in another client's Settings */
       return true; }
@@ -18086,6 +18091,49 @@ function agMore(el, i) { const d = UI.ag && UI.ag.d, t = d && (d.top || [])[i]; 
    A header picture with the round picture overlapping it, name and seal, @username, bio, location, website, joined, Following and
    Followers, Edit profile, and tabs: Posts, Collection, Releases and (yours) Artist profile, where the optional artist profile is
    switched on and its artist page edited. Other people's profiles (GET /v1/u/:handle) use the same layout, with Follow. */
+/* ===== bh-presence: activity status (online dot, "Active 5m ago", what you do, the project and the song) =====
+   Optional and on by default: Settings › Privacy (and your own profile) has one switch that hides all of it, kept on the server so every device agrees.
+   A project's name is sent only when that project says "Show this project in my activity" (c.actShow, off by default); its songs follow the same rule.
+   Songs from digital albums (Store) and public Social posts can show. A hidden name or song is never put in the request. Reports go out when something
+   changes (at most every 4 s) and as a heartbeat about every 60 s; the server counts 2 minutes without one as gone. */
+const PRES_LAB = { library: 'In the Library', cdplayer: 'At the CD Player', launcher: 'In the Launcher', social: 'Browsing Social', store: 'Browsing the Store', creator: 'In the Creator', editing: 'Editing songs', drawer: 'In the Content Drawer' };
+const PRES_ICO = { library: 'lib', cdplayer: 'disc', launcher: 'cube', social: 'people', store: 'gift', creator: 'pen', editing: 'pen', drawer: 'folder' };
+const presAgo = at => { const s = Math.max(0, (Date.now() - at) / 1000); return s < 60 ? 'Active just now' : s < 3600 ? 'Active ' + Math.floor(s / 60) + 'm ago' : s < 86400 ? 'Active ' + Math.floor(s / 3600) + 'h ago' : 'Active ' + Math.floor(s / 86400) + 'd ago'; };
+function presHTML(a) { if (!a) return '';
+  const r = [`<span class="pres-st ${a.online ? 'on' : ''}">${a.online ? '<i class="pres-dot"></i>Online' : ico('time', 14) + esc(presAgo(a.at))}</span>`];
+  if (a.online) { if (PRES_LAB[a.kind]) r.push(`<span>${ico(PRES_ICO[a.kind] || 'eq', 14)}${PRES_LAB[a.kind]}</span>`); if (a.project) r.push(`<span>${ico('lib', 14)}Working on ${esc(a.project)}</span>`);
+    if (a.song) r.push(`<span>${ico('eq', 14)}Listening to ${esc(a.song)}${a.artist ? ' · ' + esc(a.artist) : ''}</span>`); else if (a.playing) r.push(`<span>${ico('eq', 14)}Listening</span>`); }
+  return `<p class="pfx-act" data-pres="${a.online ? 'on' : 'off'}">${r.join('')}</p>`; }
+function presSwitchRow() { const P = UI.pres || {}, on = !P.hidden && !P.admin;
+  return setRow('Show my activity', 'Others see when you are online, what you do and what you play; off hides all of it. A project\'s name shows only if that project allows it.', `<button class="switch" role="switch" aria-checked="${on}" aria-label="Show my activity" data-act="pres-tog" ${P.admin ? 'disabled' : ''}></button>`, P.admin ? 'Hidden by an administrator' : ''); }
+/* what this app is doing now, as the request body: only what the person allows */
+function presSong(id) { const t = id && trk(id); if (!t) return null;
+  const cs = S.cols.filter(c => !isFolder(c) && ((c.tracks || []).includes(id) || (c.cuts || []).includes(id) || (c.inst || []).includes(id)));
+  if (!cs.length) return SBT.has(id) ? { song: t.title || '', artist: t.artist || '' } : null; /* a public song from a Social post */
+  return cs.every(c => isMine(c) || c.actShow) ? { song: t.title || '', artist: t.artist || '' } : null; }
+function presPayload() {
+  const open = !!(S.editId && $('#drawer') && $('#drawer').classList.contains('open')), v = S.view;
+  const kind = open ? 'editing' : { library: 'library', collection: 'library', cdplayer: 'cdplayer', launcher: 'launcher', social: 'social', store: 'store', cd: 'creator', drawer: 'drawer' }[v] || 'online';
+  let c = null; if (open) c = S.cols.find(x => !isFolder(x) && (x.tracks || []).includes(S.editId)); else if (v === 'cd') c = col(S.cd && S.cd.colId); else if (v === 'collection') c = col(S.colId);
+  const body = { kind, dev: 'desktop' }; if (c && !isFolder(c) && !isMine(c) && c.actShow && c.name) body.project = String(c.name).slice(0, 60);
+  if (S.playing && S.cur) { body.playing = true; const x = presSong(S.cur); if (x && x.song) { body.song = String(x.song).slice(0, 80); if (x.artist) body.artist = String(x.artist).slice(0, 60); } }
+  return body; }
+async function presLoad() { const P = UI.pres = UI.pres || {}; if (P.loading) return; P.loading = true; const r = await srvJson('GET', '/v1/me/presence').catch(() => null); P.loading = false;
+  if (r && r.ok && r.data) { P.loaded = true; P.unavail = false; P.hidden = !!r.data.hidden; P.admin = !!r.data.adminHidden; presRepaint(); } else P.retry = Date.now() + 60000; }
+function presRepaint() { if (S.view === 'settings') renderMain(); if (UI.modal && UI.modal.kind === 'profile') pfPaint(); }
+function presTick(force) { const P = UI.pres = UI.pres || {};
+  if (!apSigned()) { if (P.loaded || P.last) UI.pres = {}; return; }
+  if (!P.loaded) { if (!P.loading && (!P.retry || Date.now() > P.retry)) presLoad(); return; }
+  if (P.hidden || P.admin) return;
+  const body = presPayload(), s = JSON.stringify(body), now = Date.now(), same = s === P.last;
+  if (!force && (same ? now - (P.at || 0) < 55000 : now - (P.at || 0) < 4000)) return;
+  P.last = s; P.at = now;
+  srvJson('POST', '/v1/me/presence', body).then(r => { if (r && r.ok && r.data && r.data.stored === false) { P.hidden = !!r.data.hidden; P.admin = !!r.data.adminHidden; presRepaint(); } }).catch(() => { }); }
+async function presToggle() { const P = UI.pres = UI.pres || {}; if (P.admin) return; const hide = !P.hidden;
+  const r = await srvJson('PUT', '/v1/me/presence', { hidden: hide }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t change this. Try again.');
+  P.hidden = hide; P.loaded = true; P.last = ''; toast(hide ? 'Your activity is hidden' : 'Your activity is shown'); presRepaint(); if (!hide) presTick(true); }
+setInterval(() => { try { presTick(); } catch (e) { } }, 5000);
+addEventListener('pagehide', () => { const P = UI.pres; if (P && P.last && !P.hidden && !P.admin) { try { srvJson('POST', '/v1/me/presence', { bye: true, dev: 'desktop' }); } catch (e) { } } });
 const PF_ROLE_L = { listener: 'Listener', artist: 'Artist', producer: 'Producer', manager: 'Manager' };
 function openProfile(h, tab) { const me = (UI.acctSrv || {}).handle; h = h ? String(h).trim().replace(/^@+/, '').toLowerCase() : null; if (h && h === me) h = null;
   UI.pf = { h, tab: tab || 'posts', d: null, posts: null, edit: null }; openModal('profile'); pfLoad(); }
@@ -18343,6 +18391,7 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
     <p class="pfx-hd">${who.handle ? '@' + esc(who.handle) : me ? '<button class="linkbtn" data-act="pfx-edit">Choose a username</button>' : ''}${!me && d.friend ? `<span class="pfx-fy pfx-friend" title="You follow each other">${ico('people', 12)} Friends</span>` : !me && d.followsYou ? '<span class="pfx-fy">Follows you</span>' : ''}${!me && d.muted ? ` <span class="pfx-fy">${ico('mute', 12)} Muted</span>` : ''}${who.private ? ` <span class="pfx-fy">${ico('lock', 12)} Private</span>` : ''}</p>
     ${who.bio ? `<p class="pfx-bio">${esc(who.bio)}</p>` : me ? '<p class="pfx-bio faint">No bio yet. <button class="linkbtn" data-act="pfx-edit">Add one</button></p>' : ''}
     ${meta ? `<p class="pfx-meta">${meta}</p>` : ''}
+    ${me ? (A.signedIn && apSigned() ? (UI.pres && (UI.pres.hidden || UI.pres.admin) ? '<p class="pfx-act faint">Your activity is hidden.</p>' : presHTML(d.activity)) + `<div class="pfx-actsw">${presSwitchRow()}</div>` : '') : presHTML(d.activity)}
     ${who.roles.length || who.artist_on ? `<p class="pfx-roles">${who.artist_on ? `<span class="pfx-chip art">${ico('mic', 13)} ${esc(who.artist || '')}</span>` : ''}${who.roles.map(r => `<span class="pfx-chip">${esc(PF_ROLE_L[r] || r)}</span>`).join('')}</p>` : ''}${me && (who.artist_on || isArtistAcct()) ? `<p class="pfx-site">${artistsBtn()}</p>` : ''}
     <p class="pfx-cnt"><button class="pfx-cb" data-act="pfx-tab" data-k="following"><b>${apNum(c.following)}</b> Following</button><button class="pfx-cb" data-act="pfx-tab" data-k="followers"><b>${apNum(c.followers)}</b> ${c.followers === 1 ? 'Follower' : 'Followers'}</button><button class="pfx-cb" data-act="pfx-tab" data-k="friends"><b>${apNum(c.friends || 0)}</b> ${c.friends === 1 ? 'Friend' : 'Friends'}</button>${c.collection ? `<span><b>${apNum(c.collection)}</b> ${c.collection === 1 ? 'Album' : 'Albums'}</span>` : ''}</p>
     <nav class="pfx-tabs" role="tablist">${tabs.map(([k, l]) => `<button class="${P.tab === k ? 'on' : ''}" role="tab" aria-selected="${P.tab === k}" data-act="pfx-tab" data-k="${k}">${l}</button>`).join('')}</nav>
@@ -18510,6 +18559,9 @@ function renderSettings(m) {
       ${setRow('Do not disturb', 'No pop-ups at all. The counts on Social still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
       ${typeof callSetRows === 'function' ? callSetRows(P) : ''}
       ${setRow('Name me on forwards', 'When someone forwards your messages, the copy says Forwarded from you. Off: it says only Forwarded. Your app puts this choice inside each message.', `<button class="switch" role="switch" aria-checked="${!(msgM() && msgM().fwdNobody)}" aria-label="Name me on forwards" data-act="msg-tg-fwdset"></button>`)}
+    </section>
+    <section class="set-card box" id="privcard"><h2>Privacy</h2>
+      ${apSigned() ? presSwitchRow() : '<p class="faint small" style="margin:0">Sign in to choose what others see about your activity.</p>'}
     </section>
     <section class="set-card box"><h2>CD Player</h2>
       ${setRow('Show the CD when idle', 'When music is playing and the app is idle for a while, the playing CD appears in the viewer. Move the mouse to show the controls again.', seg('setidle', [['0', 'Off'], ['30', '30 s'], ['60', '1 min'], ['120', '2 min'], ['300', '5 min']], String(P.idleCd === undefined ? 60 : P.idleCd), 'pref-idle'))}
@@ -20450,6 +20502,8 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'inst-rm': { const c = col(S.colId); if (!dgEditable(c)) break; c.inst = (c.inst || []).filter(x => x !== id); save(); refresh(); break; }
     case 'inst-hide1': { const c = col(id); if (!c) break; c.instHidden = true; save(); refresh(); toast('Instrumentals drawer hidden in ' + c.name + '. Turn it back on in Project details.'); break; }
     case 'inst-hideall': S.prefs.instDrawer = false; save(); refresh(); toast('Instrumentals drawers hidden. Turn them back on in Settings.'); break;
+    case 'pres-tog': presToggle(); break;
+    case 'act-proj': { const c = col(id); if (!c) break; c.actShow = !c.actShow; el.setAttribute('aria-checked', !!c.actShow); save(); presTick(true); break; } /* bh-presence */
     case 'inst-proj': { const c = col(id); if (!c) break; c.instHidden = !c.instHidden; el.setAttribute('aria-checked', !c.instHidden); save(); refresh(); break; }
     case 'inst-addfiles': { const c = col(id); if (!dgEditable(c)) break; UI.fileInst = c.id; $('#file').accept = 'audio/*'; $('#file').click(); break; }
     case 'inst-play': { const t = trk(id); if (!t) break; if (S.cur === id && !S.playing) toggle(); else if (S.cur === id) restartCur(id); else playTrack(id); break; }

@@ -53,6 +53,7 @@
 // Before migrations 022/023/025 are applied the tables are missing: every route here then answers 503 { code: 'feed_not_ready' }.
 import { pngSize, jpegSize, webpSize, getProfileByHandle, relation, isFounder } from './profiles.js';
 import { artistNames } from './artists.js';
+import { onlineSet } from './presence.js';
 import { hit, clientIp, slowDown, parseRange } from './limits.js';
 import { mutesOn, notMuted } from './profiles.js';
 import { rankForYou, rankCursor, readRankCursor } from './rank.js';
@@ -194,7 +195,8 @@ function songOut(r) {
 export async function postsOut(env, rows, viewer, opt = {}) {
   if (!rows.length) return [];
   const rels = await releasesOf(env, rows.map(r => r.release)), X = await extrasFor(env, opt.nested ? rows.map(r => ({ ...r, quote_of: null })) : rows, viewer), now = Date.now();
-  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle) }, text: r.text,
+  const online = await onlineSet(env, rows.map(r => r.uid)); // bh-presence: the dot next to a name
+  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle), ...(online.has(r.uid) ? { online: true } : {}) }, text: r.text,
     media: (() => { try { return (JSON.parse(r.media || '[]') || []).map(m => ({ url: pic(m.key), w: m.w, h: m.h })); } catch (e) { return []; } })(),
     release: r.release ? rels[r.release] || null : null, song: songOut(r), reply_to: r.reply_to || null, created: r.created, likes: r.likes, liked: !!r.a_liked, replies: r.replies,
     reposts: r.reposts || 0, reposted: !!r.a_reposted, quotes: r.quotes || 0, bookmarked: !!r.a_bookmarked, views: r.views || 0, edited: r.edited || null,
