@@ -198,6 +198,10 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
       const ad = await spin('advanced'); ok(!ad.sx && ad.auto && ad.moved > .02, 'Advanced keeps its current behavior (Auto-rotate on spins)', ad);
       await ev(() => { cdV().auto = false; }); }
   } catch (e) { fails++; console.log('  FAIL (error) ' + e.stack); }
+  try { /* the vinyl jacket: its top and bottom edge strips sit behind the front and back faces, so the card colour cannot z-fight through the print */
+    const j = await ev(async () => { const t = ms => new Promise(r => setTimeout(r, ms)); const c = cdCol(); cdTabSet(c, true); await t(1500); if (!C3 || !C3.vinyl) { buildCase(); await t(800); } const J = C3 && C3.vJacket; if (!J) return null; const edge = J.children.find(m => m.geometry && m.geometry.type === 'BufferGeometry' && !m.userData.sheet), face = J.children.find(m => m.userData.sheet === 'vFront'); edge.geometry.computeBoundingBox(); return { depth: edge.geometry.boundingBox.max.z - edge.geometry.boundingBox.min.z, edgeZ: edge.geometry.boundingBox.max.z, faceZ: face.position.z }; });
+    ok(j && j.edgeZ < j.faceZ - .01, 'vinyl jacket: top/bottom edge strips are set back from the front face (no z-fighting)', j);
+  } catch (e) { fails++; console.log('  FAIL (vinyl jacket) ' + e.stack); }
   ok(errs.length === 0, 'no page errors', errs);
   console.log(`\n${passes} passed, ${fails} failed`); await app.close(); process.exit(fails ? 1 : 0);
 })();
