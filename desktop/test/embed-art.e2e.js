@@ -80,9 +80,9 @@ const mp3 = Array.from(Buffer.from([0xFF, 0xFB, 0x90, 0x00, ...Array.from({ leng
 
   // 6) the song menu carries one Export <TYPE> row (no settings submenu); Export settings… lives in the Track Menu and Settings; the label follows the setting
   const menuProj = await w.evaluate(tid => { S.prefs.exp = { fmt: 'mp3' }; const t = trk(tid); const items = exportItems(t).map(i => i.label || ''); const full = trackMenu(t, true).map(i => i.label || '').filter(Boolean); openModal('trackmenu', tid); const tm = document.querySelector('#modal').textContent; closeModal();
-    return { items, inFull: full.includes('Export MP3') && !full.includes('Export settings…') && !full.some(l => /^Export settings/.test(l)), inTm: !tm.includes('Export') }; }, ids.tid);
+    return { items, inFull: full.includes('Export MP3') && full.some(l => /^Export settings/.test(l)) /* owner: Export settings back, simplified */, inTm: !tm.includes('Export') }; }, ids.tid);
   ok(menuProj.items.join() === 'Export MP3', 'song menu has just "Export MP3" (project song)', menuProj.items);
-  ok(menuProj.inFull, 'the full track menu has Export MP3 and no settings submenu', menuProj.items);
+  ok(menuProj.inFull, 'the full track menu has Export MP3 and the simple Export settings submenu', menuProj.items);
   ok(menuProj.inTm, 'the Track Menu has no export (it is in the song menu)', menuProj);
   const labelWav = await w.evaluate(tid => { S.prefs.exp = { fmt: 'wav' }; return exportItems(trk(tid)).map(i => i.label); }, ids.tid);
   ok(labelWav.includes('Export WAV'), 'the Export label follows the chosen format (WAV)', labelWav);
