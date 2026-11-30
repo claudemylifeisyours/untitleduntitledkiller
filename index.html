@@ -2887,6 +2887,7 @@ body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bo
 .soc[data-first="msg"] .soc-canvas { grid-template-columns: var(--stm-mw, 380px) minmax(0, 1fr); }
 .soc[data-mode="stack"] .soc-canvas, .soc[data-full="feed"] .soc-canvas, .soc[data-full="msg"] .soc-canvas, .soc[data-mcol="1"] .soc-canvas { grid-template-columns: minmax(0, 1fr); }
 .soc[data-mcol="1"]:not([data-full="msg"]) .soc-msg { display: none; }
+.lib-notifs { max-width: 760px; margin: 6px 0 0; }
 .soc-feed { position: relative; container: sfeed / inline-size; } .stm-up { display: none; } @container sfeed (min-width: 1100px) { .stm-up { display: inline-flex; } } .stm-up2 { gap: 6px; } .soc:has(.stm-up:not([style*=none])) .stm-up2 { } /* the floating key only where the feed leaves the corner empty; the tab bar keeps one always */
 .stm-up { position: absolute; right: 18px; bottom: 18px; z-index: 6; height: 44px; padding: 0 20px; gap: 8px; font-size: 15px; box-shadow: 0 12px 28px -12px var(--shadow, rgba(0,0,0,.5)); }
 .stm-tabs { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 66px 0 2px; min-height: 44px; margin-top: -4px; } .stm-nm { display: flex; align-items: center; gap: 6px; } .stm-nm .po-name { text-align: left; }
@@ -15089,8 +15090,7 @@ async function socNotifCount() { if (!socIn() || Date.now() - (UI.socNotifAt || 
   const onNotif = S.view === 'social' && (UI.soc.stack[0] || {}).k === 'notif' && !document.hidden; if (onNotif) { S.socNotifSeen = Date.now(); save(); }
   UI.socNotifN = r.data.items.filter(x => x.at > (S.socNotifSeen || 0)).length; socSidePaint(); socBadge(); ntSocNew(r.data.items, onNotif); }
 function socNotifHTML(s) {
-  if (((UI.soc && UI.soc.ntSide) || 'social') === 'projects') return coNotifSwitch() + coNotifHTML(); /* Notifications: Social | Projects */
-  return coNotifSwitch() + socNotifHTMLS(s); }
+  return socNotifHTMLS(s); } /* project notifications live in Library › Notifications (owner) */
 function socNotifHTMLS(s) {
   if (s.err && !s.items.length) return socErrBox(s.err, 'soc-reload');
   if (!s.loaded) return socSkeleton();
@@ -20365,6 +20365,8 @@ async function coJoin() { const v = await askText('Paste the invite link or code
 /* ---------- Library > Shared with me (collaborator) ---------- */
 async function coMine() { const r = await coApi('GET', '/v1/collab/mine'); if (r && r.ok) { coS().mine = r.data; r.data.shared.forEach(s => coPic(s.owner)); } return r && r.ok ? r.data : null; }
 LIBTABS_EXTRA.push(['shared', () => 'Shared with me' + (coS().mine && coS().mine.shared.length ? ' · ' + coS().mine.shared.length : '')]);
+LIBTABS_EXTRA.push(['notifs', () => 'Notifications' + (coS().unread ? ' · ' + coS().unread : '')]); /* owner: project notifications (invites, members, contributions) belong to the Library */
+LIBVIEWS.notifs = () => { const K = coS(); if (!K.ntAt || Date.now() - K.ntAt > 30000) { K.ntAt = Date.now(); if (K.unread) coApi('POST', '/v1/collab/notifications/read', {}).then(() => { K.unread = 0; }).catch(() => { }); coSync(true).then(() => { if (S.view === 'library' && S.libTab === 'notifs') renderMain(); }).catch(() => { }); } return `<section class="lib-notifs">${coNotifHTML()}</section>`; };
 LIBVIEWS.shared = () => { const K = coS(); if (coIn() && !K.mine && !K.busy.mine) { K.busy.mine = 1; coMine().finally(() => { K.busy.mine = 0; if (S.view === 'library' && S.libTab === 'shared') renderMain(); }); }
   if (K.sh && K.sh.data) return coSharedHTML();
   const L = (K.mine && K.mine.shared) || [], head = `<div class="co-top"><p class="faint">Projects other users have shared with you. Only the areas each owner permits are visible.</p><button class="btn" data-act="co-join">${ico('link', 15)} Join with a link</button></div>`;

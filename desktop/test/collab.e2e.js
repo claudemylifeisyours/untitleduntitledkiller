@@ -202,10 +202,9 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await ev(O, () => { S.cd.drawerView = 'list'; drwPaint(); });
   ok('...and on list rows (Details view)', await until(O, () => { const t = [...document.querySelectorAll('#cdrgrid.cdr-det .cdr-a:not(.cdr-f)')]; return t.length === 2 && t.every(x => !!x.querySelector('.co-bdg')); }));
   await ev(O, () => { S.cd.drawerView = 'icons'; drwPaint(); });
-  await ev(O, () => { act('nav', { dataset: { view: 'social' } }); }); await sleep(1200); await ev(O, () => { UI.soc.ntSide = 'social'; socNav('notif'); }); await sleep(900);
-  ok('Notifications has a Social | Projects switch', await until(O, () => !!document.querySelector('.co-nsw .seg [data-k="social"]') && !!document.querySelector('.co-nsw .seg [data-k="projects"]')));
-  ok('the Projects side shows an unread count', await ev(O, () => /\d/.test(document.querySelector('.co-nsw [data-k="projects"]').textContent)));
-  await O.w.click('.co-nsw [data-k="projects"]');
+  await ev(O, () => { S.view = 'library'; S.libTab = 'projects'; refresh(); }); await sleep(900);
+  ok('Library has a Notifications tab with an unread count (owner: project notifications live in the Library)', await until(O, () => { const b = [...document.querySelectorAll('[data-act="libtab"], .libtabs button, .ltabs button, button')].find(x => /^Notifications/.test(x.textContent.trim())); return !!b && /\d/.test(b.textContent); }));
+  await ev(O, () => { S.libTab = 'notifs'; refresh(); }); await sleep(900);
   ok('Projects lists Eddie\'s contribution with a Review button', await until(O, () => [...document.querySelectorAll('.nt-co')].some(n => /Eddie Engineer sent a contribution/.test(n.textContent) && !!n.querySelector('[data-act="co-review"]'))));
   ok('...and who joined', await ev(O, () => [...document.querySelectorAll('.nt-co')].some(n => /Gina Graphic joined/.test(n.textContent))));
   await O.w.click('.nt-co [data-act="co-review"]');
