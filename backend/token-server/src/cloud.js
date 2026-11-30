@@ -45,6 +45,7 @@ function cleanOp(x) {
       if ('noCloud' in f) out.noCloud = !!f.noCloud; /* bh-cloudset: true = Keep on this computer (its songs stay out of the cloud), false = Sync to cloud */
       if ('cutsHidden' in f) out.cutsHidden = !!f.cutsHidden; /* bh-addlib: this project's undesignated drawer handle is hidden */
       if ('instHidden' in f) out.instHidden = !!f.instHidden; /* bh-instrumentals: and its Instrumentals drawer */
+      if ('actShow' in f) out.actShow = !!f.actShow; /* bh-presence: Show this project in my activity */
       if ('desc' in f) out.desc = str(f.desc, 2000);
       if ('meta' in f) { if (!f.meta || typeof f.meta !== 'object') return 'Bad meta'; out.meta = Object.fromEntries(PMETA.filter(k => typeof f.meta[k] === 'string').map(k => [k, f.meta[k].trim().slice(0, 120)])); }
       if (!Object.keys(out).length) return 'Nothing to change'; o.fields = out; return o; }
