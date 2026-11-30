@@ -100,8 +100,11 @@ const engine = {
   applyVolumes() {
     const m = state.settings.master / 100;
     mon.sounds.gain.value = m * (state.settings.monVol / 100);
-    str.sounds.gain.value = m * (state.settings.strVol / 100);
-    str.mic.gain.value = state.settings.micVol / 100;
+    const micG = state.settings.micVol / 100;
+    /* owner: in Discord mode your voice is always louder than the sounds: sounds into the mic are capped at 60% of the mic's level */
+    str.sounds.gain.value = state.settings.micOn ? Math.min(m * (state.settings.strVol / 100), micG * 0.6) : m * (state.settings.strVol / 100);
+    str.mic.gain.value = micG;
+    if (window.sbMicVolSync) window.sbMicVolSync(); /* keep the toolbar's Mic slider in step with Audio settings */
   },
   /* everything here is synchronous: the buffer is already decoded, nothing is fetched, the source starts at once (when = 0) */
   play(sound, buffer, opts = {}) {
@@ -989,10 +992,25 @@ function showMenu(e, items) {
   ctxMenu.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
   ctxMenu.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
 }
+/* one sound's own volume, right where you clicked: a small slider that saves as you drag (Esc or a click outside closes it) */
+function soundVolume(e, s) {
+  document.getElementById('sbvol')?.remove();
+  const p = document.createElement('div'); p.id = 'sbvol'; p.className = 'sbvol';
+  p.innerHTML = '<b></b><input type="range" min="0" max="200" step="1" aria-label="Volume of this sound"><span></span>';
+  p.querySelector('b').textContent = s.name; const r = p.querySelector('input'), v = p.querySelector('span');
+  r.value = s.volume ?? 100; v.textContent = r.value + '%';
+  r.addEventListener('input', () => { s.volume = +r.value; v.textContent = r.value + '%'; save(); });
+  document.body.appendChild(p);
+  const W = p.offsetWidth, H = p.offsetHeight; p.style.left = Math.max(8, Math.min(innerWidth - W - 8, e.clientX)) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - H - 8, e.clientY)) + 'px';
+  r.focus();
+  const off = (x) => { if (x.type === 'keydown' ? x.key === 'Escape' || x.key === 'Enter' : !p.contains(x.target)) { p.remove(); window.removeEventListener('pointerdown', off, true); window.removeEventListener('keydown', off, true); render(); } };
+  setTimeout(() => { window.addEventListener('pointerdown', off, true); window.addEventListener('keydown', off, true); }, 0);
+}
 function showSoundMenu(e, s) {
   showMenu(e, [
     ['Play', '', () => trigger(s)],
     ['Trim / edit…', '', () => editor.open(s)],
+    ['Volume…', (s.volume ?? 100) + '%', () => soundVolume(e, s)], /* owner: each button has its own volume */
     ['Rebind key…', s.hotkey ? keyLabel(s.hotkey) : 'none', () => rebindSound(s)],
     ...(s.hotkey ? [['Clear key', '', () => { s.hotkey = ''; save(); syncHotkeys(); setStatus('Cleared the key for “' + s.name + '”.'); }]] : []),
     ['Replace audio…', '', () => replaceAudio(s)],
@@ -1239,6 +1257,11 @@ function initTopbar() {
     render();
     showView();
   });
+  /* the toolbar's Mic slider: how loud sounds go through the mic (the stream output's volume); shown in Discord mode */
+  const sv = $('#strVolTop'), svBox = $('#micVolBox');
+  const svSync = () => { const s = state.settings; sv.value = s.strVol; $('#strVolTopVal').textContent = s.strVol + '%'; svBox.hidden = !(s.strOn && s.micOn); const d = $('#strVol'); if (d) d.value = s.strVol; };
+  sv.addEventListener('input', () => { state.settings.strVol = +sv.value; svSync(); engine.applyVolumes(); save(); });
+  window.sbMicVolSync = svSync; svSync(); $('#micMode').addEventListener('change', () => setTimeout(svSync, 50));
   const master = $('#master');
   master.addEventListener('input', () => {
     state.settings.master = +master.value; $('#masterVal').textContent = master.value + '%';

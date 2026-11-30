@@ -289,3 +289,9 @@ code { background: var(--panel3); padding: 0 5px; border-radius: 5px; font-size:
 
 /* every finger/pointer hits its own pad; no browser gestures stealing touches */
 .dpad { touch-action: none; }
+
+/* owner: the Mic slider (Discord mode) and one sound's own volume */
+.master.micvol[hidden] { display: none; }
+.sbvol { position: fixed; z-index: 60; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; min-width: 220px; padding: 12px 14px; border-radius: 12px; background: var(--panel, #0f131a); color: var(--ink, #eef3fa); border: 1px solid var(--line, rgba(255,255,255,.12)); box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 14px; }
+.sbvol b { grid-column: 1 / -1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbvol span { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }

@@ -21,9 +21,14 @@
   </div>
   <div class="spacer"></div>
   <div class="master">
-    <span title="Master volume">Vol</span>
-    <input id="master" type="range" min="0" max="100" value="80">
+    <span title="Global volume: every sound, everywhere">Vol</span>
+    <input id="master" type="range" min="0" max="100" value="80" aria-label="Global volume">
     <span id="masterVal">80%</span>
+  </div>
+  <div class="master micvol" id="micVolBox" title="How loud sounds play through your mic (Discord mode). Your voice always stays louder.">
+    <span>Mic</span>
+    <input id="strVolTop" type="range" min="0" max="100" value="100" aria-label="Volume through the mic">
+    <span id="strVolTopVal">100%</span>
   </div>
   <button id="pauseBtn" class="btn" title="Pause or resume everything that is playing">Pause</button>
   <button id="stopAll" class="btn danger" title="Stop every playing sound">■ Stop all</button>
@@ -59,7 +64,7 @@
       <label class="tog" title="Global Keybinds. Off: keys play sounds only while this board is on screen. On: also on every Compass page and in other apps."><input type="checkbox" class="sw" id="keysEverywhere"> Global Keybinds</label>
       <small id="keysHint" class="tog-hint">In other apps only keys with Ctrl, Alt or Shift, F-keys and the numpad work, so your typing is never taken.</small>
     </div>
-    <label class="tog" title="Sounds + your voice go out through a virtual mic (VB-Cable). Pick CABLE Output as your mic in Discord/OBS/games."><input type="checkbox" class="sw" id="micMode"> Play into my mic</label>
+    <label class="tog" title="Discord mode: sounds and your voice go out through a virtual mic (VB-Cable). In Discord, pick CABLE Output as your microphone. Your voice always stays louder than the sounds."><input type="checkbox" class="sw" id="micMode"> Discord mode</label>
     <span id="routing" class="route"></span>
   </div>
 </footer>
