@@ -4,6 +4,17 @@
 - The Stream is **free for everyone**: streaming, search, Feed, Communities and Messages. No ads.
 - **Offline downloads** (saving a stream song or release to play without a connection) need a **Listener plan or higher**, plus cloud storage. They count against the person's storage: the cloud space their plan gives them, and their local disk space. When either is full, the app says so in one formal line and offers to free space or upgrade. Paid copies bought in the Store are not limited by this; they download as they do today.
 
+## Stream-only library items (not owned)
+- Saving a Stream release to your library adds it as **stream only**. It is not owned.
+- **Badge:** a stream-only project or album gets a **hollow grey verification seal**: the same seal shape as the green verified one, outline only, plain grey, deliberately plain. Hover or tap: "Only available for streaming and offline play."
+- **Owning:** you own a project only when you bought it, or claimed it free in the Store. Owned copies keep the green seal and numbered copy.
+- **Revoking:** stream-only music can be revoked at any moment if the artist or Compass removes it. It disappears from the library and the Stream.
+  - **Downloaded copies** (offline downloads, Listener+) are **not deleted** from the person's storage or cloud when that happens.
+  - **Losing the file:** if they never archived it to the cloud, losing the local file means it's gone for good. Say this once, in one formal line, when they download a stream-only release ("Archive to cloud" next to it).
+- **Converting:** an artist can turn a streaming release into a **digital album** and give out copies.
+  - When they do, everyone who has it saved as stream only gets their entry converted into an owned digital album copy, numbered like any other copy, with a notification.
+  - The artist chooses this in one confirm step, which says how many copies it creates.
+
 ## Uploads
 - Unlimited uploads to The Stream for everyone. No ads, anywhere.
 - Lossless needs a paid plan: offering lossless (keeping the original WAV/FLAC in the cloud and streaming or selling it) needs a **Listener plan or higher** (`tierAtLeast(a, 'listener')` in src/cloud.js). Free accounts upload and stream a compressed copy only. The upload screen says so in one formal line, with an upgrade link.
