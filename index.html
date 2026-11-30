@@ -3294,6 +3294,12 @@ html[data-flatbtn] .snav > .thumb { box-shadow: var(--d-btn) !important; }
 
 /* blur inside blur smears at rounded edges: only the panel itself is frosted, never the things inside it (dialogs, menus, drawers, popovers, sidebar, player bar, viewer panels) */
 :is(#modal, .modal, .ctx, #ctx, .drawer, .pop, .eqpop, .upw, .side, .bar, .viewer, .cp-isl, .vw-list, .vw-bar, .toast, .set-card, .box, .glass) :is(*, *::before, *::after) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* smooth scrolling (owner: "why isn't the music player smooth when scrolling"): buttons and cards that scroll with a page are not blurred.
+   Every blurred layer is re-blurred on every frame it moves; a Social feed had dozens. They sit on the page's smooth wash, so it barely shows.
+   Off-screen Social posts are not drawn until they come near the view. Windows, menus and floating panels keep their glass. */
+#main :is(.btn, .tbtn, .box, .glass, .chip, .pso-btn, .seg) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#main .po { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+#main { will-change: scroll-position; }
 :is(#modal, .modal, .ctx, .drawer, .pop, .eqpop) :where(.box, .glass, .set-card, .exp-o, .pcard, .acard) { box-shadow: none; }
 /* ===================== Song Details sheet (bh-details) ===================== */
 /* Compass's own look (bh-restyle): the song on a spinning mini CD with its waveform on a glass strip; the rows are one menu
