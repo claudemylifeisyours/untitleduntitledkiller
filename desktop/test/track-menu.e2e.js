@@ -37,11 +37,11 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await w.locator(`#list .row[data-id="${P.ids[0]}"]`).click({ button: 'right' }); await sleep(300);
     const M = await menu('#ctx'); console.log('   ', M.join(' | '));
     ok(M[0] === '#Night Drive', 'the project name heads the menu', M[0]);
-    const want = ['Play', 'Add to queue', 'Track Menu…', 'Versions ›', '—', 'Details…', 'Notes…', 'Share…', 'Rename', 'Status ›', '—', 'Move ›', 'Add to ›', 'Export MP3', 'Export settings ›', '—', 'Delete…']; /* Delete… opens the delete window */ /* owner: Export settings back, simplified (format, cover art, More in Settings…) */ /* the short menu: song folders, versions, project files, instrumentals, Send to phone and Edit moved into Track Menu… */
+    const want = ['Play', 'Add to queue', 'Track Menu…', 'Versions ›', '—', 'Details…', 'Notes…', 'Share…', 'Rename', 'Status ›', '—', 'Move ›', 'Add to ›', 'Export MP3', 'Export settings ›', '—', 'Remove from project', 'Delete']; /* owner: Remove from project above Delete; no delete window */ /* owner: Export settings back, simplified (format, cover art, More in Settings…) */ /* the short menu: song folders, versions, project files, instrumentals, Send to phone and Edit moved into Track Menu… */
     const got = M.slice(1).map(x => x.startsWith('Versions') ? 'Versions ›' : x); /* Versions shows the active one's name (owner: versions in the song menu too) */
     ok(JSON.stringify(got) === JSON.stringify(want), 'the short song menu: Play, Add to queue, Track Menu…, Versions · Details…, Rename, Status · Move, Add to, Export · Delete', got);
     ok(!M.some(x => /^Song folder|Link instrumental|^Edit$|^Send to phone|^Duplicate/.test(x)), 'Song folder, instrumentals, Send to phone, Edit and Duplicate are no longer in the menu', M);
-    ok(await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].some(b => b.textContent.trim() === 'Delete…')), 'Delete… is there (it opens the delete window)');
+    ok(await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].some(b => b.textContent.trim() === 'Delete')), 'Delete is there');
     ok(/Demo/.test(await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Status' }).textContent()), 'Status › shows the current status');
     await shot('tm-menu');
     const A = await sub('Add to'); ok(A && A[0] === 'Queue' && A.includes('Copy here') && A.some(x => /^Send to phone/.test(x)), 'Add to › starts with Queue, has Copy here and Send to phone', A);
@@ -98,7 +98,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     console.log('   ', JSON.stringify(G));
     const flat = G.flat(); ok(flat.indexOf('Replace audio') > flat.indexOf('Notes') && flat.indexOf('Add to queue') > flat.indexOf('Replace audio'), 'Insights, Notes, Replace audio, Add to queue in one card', G);
     ok(G.some(g => g.join(',').startsWith('Export')) && flat.includes('Duplicate'), 'Export, Move, Duplicate in their card', G);
-    ok(G[G.length - 1].includes('Delete…'), 'Delete… is last (it opens the delete window)', G);
+    ok(G[G.length - 1].includes('Delete'), 'Delete is last', G);
     await shot('tm-details');
 
     console.log('Replace audio');
