@@ -313,7 +313,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     { const rows = () => ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].map(a => { const n = a.querySelector('.cdr-n'), t = a.querySelector('.cdr-dt'), i = a.querySelector('.cdr-di'), r = n.getBoundingClientRect(); return { n: n.textContent, w: Math.round(r.width), dt: t && t.textContent, di: i && i.textContent, dtShown: !!t && t.offsetWidth > 0, tit: n.title }; }));
       let R = await rows(); ok(R.length > 2 && R.every(r => r.n && !/^\d+ assets?$/.test(r.n) && r.w >= 80 && r.tit === r.n), 'Details: every folder row shows its own name (not "37 assets") in a Name column that is wide enough', R);
       ok(R.every(r => r.dtShown && r.dt === 'Folder' || r.dt === 'Project') && R.every(r => /\d+ (asset|song|file)/.test(r.di || '')), 'Details: Type ("Folder") and the count are separate columns', R);
-      ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-dh span')].map(x => x.textContent).join() === 'Name,Type,Items,Tags'), 'Details: the header says Name, Type, Items, Tags');
+      ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-dh span')].map(x => x.textContent).join() === 'Name,Type,Items · Date,Tags'), 'Details: the header says Name, Type, Items · Date, Tags');
       await go(loc('tr.' + E(P.ids.Intro) + '.s')); await sleep(300);
       R = await rows(); const song = R.find(r => r.n === 'Intro');
       ok(song && song.dt && song.dt !== song.n && song.w >= 80, 'Details: a song row shows the song title in Name and its type (Audio version) only in Type', R);

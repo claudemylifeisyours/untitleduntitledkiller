@@ -63,7 +63,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await go(cid);
     ok((await names()).join() === 'Songs,Artwork,Project files,Drum kits,Other,Moodboard', 'the project folder is Songs, Artwork, Project files, Drum kits, Other (and your own folders)', await names());
     const tints = await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-f')].map(a => getComputedStyle(a).getPropertyValue('--tint').trim()));
-    ok(new Set(tints.slice(0, 5)).size === 5 && tints.every(Boolean), 'each of the five has its own colour', tints);
+    ok(tints.every(t => /accent|#78bcff/.test(t)), 'each of the five follows the theme accent (owner: the drawer matches the theme)', tints);
     const T = await tiles(); ok(T.every(t => t.pics >= 1 && t.w >= 60 && t.h >= 60 && t.name), 'every folder tile has a name and a picture', T);
     ok(await ev(() => ['Songs', 'Artwork'].every(n => { const a = [...document.querySelectorAll('#cdrgrid .cdr-f')].find(x => x.querySelector('.cdr-n').textContent === n); const k = a && a.querySelectorAll('.cdr-peek img').length; return k >= 1 && k <= 3; })), 'Songs and Artwork show up to three small pictures of what is in them');
     ok(await ev(() => { const a = [...document.querySelectorAll('#cdrgrid .cdr-f')].find(x => x.querySelector('.cdr-n').textContent === 'Moodboard'); return a.querySelectorAll('.cdr-peek img').length === 2; }), 'your own folder peeks at its pictures');
@@ -78,7 +78,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await go(L('~m.tr.' + P.e));
     ok((await names()).join() === 'Versions,Project files,Lyrics,Instrumental,Stems & audio', 'a song holds Versions, Project files and its Lyrics, and folds the empty Instrumental and Stems & audio into a slim row', await names());
     const SP = await tiles(); ok(['wave', 'pfiles', 'lyr', 'inst', 'stems'].every((k, i) => SP[i].ty === k) && SP.every(t => t.pics >= 1), 'each has its own picture: waveform, project files, a feather for lyrics, instrumental, stems', SP.map(t => t.ty));
-    ok(new Set(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].map(a => getComputedStyle(a).getPropertyValue('--tint').trim()))).size >= 4, 'and their own colours');
+    ok(new Set(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].map(a => getComputedStyle(a).getPropertyValue('--tint').trim()))).size === 1, 'and all take the theme accent');
     await go(L('~m.tr.' + P.e + '.s'));
     const V = await tiles(); ok(V.length === 3 && V.every(t => t.ty === 'wave' && t.pics >= 1) && await ev(() => document.querySelectorAll('#cdrgrid .cdr-a .cdr-wvs rect').length >= 30), 'audio versions are drawn as waveforms', V);
     await go(L('~m.tr.' + P.e + '.pf'));
@@ -164,7 +164,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
       await go(cid); await shot('fx-project-' + th); await go(L('~m.tr.' + P.e)); await shot('fx-song-' + th);
     }
     await ev(() => { S.cd.drawerView = 'list'; save(); drwPaint(); }); await go(L('~m.mt.pf')); await sleep(300);
-    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-dh span')].map(x => x.textContent).join() === 'Name,Type,Items,Tags'), 'Details keeps Name, Type, Items, Tags');
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-dh span')].map(x => x.textContent).join() === 'Name,Type,Items · Date,Tags'), 'Details keeps Name, Type, Items · Date, Tags');
     const DT = await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].map(a => { const t = a.querySelector('.cdr-th').getBoundingClientRect(), n = a.querySelector('.cdr-n'); return { n: n.textContent, w: Math.round(n.getBoundingClientRect().width), th: Math.round(t.width), dt: a.querySelector('.cdr-dt').textContent, pics: a.querySelectorAll('.cdr-th svg, .cdr-th img, .cdr-th .cdr-bdg, .cdr-th .daw-i').length, fs: parseFloat(getComputedStyle(n).fontSize) }; }));
     ok(DT.length >= 5 && DT.every(r => r.n && r.w >= 80 && r.th >= 24 && r.pics >= 1 && r.fs >= 14 && r.dt), 'Details: real names, a type for each, a small picture on every row', DT);
     await go(cid); ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].every(a => a.querySelector('.cdr-dt').textContent === 'Folder' && /\d+ (asset|song|file|item)/.test(a.querySelector('.cdr-di').textContent))), 'Details: folders say Folder and how many items');
