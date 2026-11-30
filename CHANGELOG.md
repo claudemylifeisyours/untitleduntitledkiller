@@ -4,7 +4,6 @@ Every Compass release, newest first. The app shows the same list under Settings 
 
 ## Unreleased
 
-- Fixed: your profile could lose its bio, links and roles. If your profile hadn't finished loading (a slow or dropped connection), Edit profile opened with empty boxes and Save wrote them back. Now Compass Music Player waits for your profile, keeps retrying on its own, saves only what you changed, and the server refuses to erase a field unless you cleared it on purpose. A picture that fails to load is retried, never replaced.
 - Calls: voice and video calls in one-to-one chats. Call from a chat's header; an incoming call pops up in the corner with Accept and Decline and its own ringtone (Settings › Notifications › Call ringtone turns it off).
 - Calls: while you're on a call a bar stays at the top of every page with the timer, mute, camera, screen sharing, call settings and hang up. Expand it into the call window to see their camera or screen large, yourself small, and go full screen.
 - Calls: share your screen or one window, picked from thumbnails. On Windows, "Include computer sound" sends what your computer plays, so producers can play their DAW for the other person in stereo.
@@ -18,6 +17,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: collaborators send contributions with what, why and what it is for. You review them in Notifications › Projects (Notifications now switches between Social and Projects): Commit all or only some parts, Keep as a version, or Decline. A contribution is always a new version; nothing is overwritten unless you tick Overwrite. Lock someone out of their folder, or remove them (optionally sending them a copy of their contributions).
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
+
+## 2.0.167 · 2026-11-30
+
+- Profiles: a profile that loads slowly or fails to load can no longer be saved over with blanks. Edit profile waits until your profile has loaded and only saves what you changed.
+- Your picture and banner are retried if they fail to load.
 
 ## 2.0.166 · 2026-11-30
 
