@@ -5,6 +5,10 @@
 // Routes:
 //   POST /v1/untitled/peek {url}    (signed in) the project's { title, artist, cover, tracks: [{ n, title }] }
 //                                   cover is a /v1/untitled/cover/<ticket> path on this worker, or null
+//                                   bh-linkadd: also { downloads, accounts } (true / false / null when the page does not say) and, only when the owner turned
+//                                   downloads on and did not require accounts, each track's audio as a /v1/untitled/audio/<ticket> path; canImport says so
+//   GET  /v1/untitled/audio/<t>     bh-linkadd: that track's file, streamed from the file host the page named (https, never an address inside a network,
+//                                   redirects checked at every hop, at most 200 MB, audio only); the ticket is signed here and lasts 20 minutes
 //   GET  /v1/untitled/cover/<t>     the cover image: only an image a peek returned (the ticket is signed here and lasts 20 minutes),
 //                                   https only, JPEG/PNG/WebP/GIF/AVIF only (never SVG), at most 15 MB
 // SSRF: the page fetch only goes to https://untitled.stream (and www.), redirects included, which are followed by hand and
@@ -100,6 +104,20 @@ function coverOf(o) {
   if (s && typeof s === 'object') { const u = pick(s, ['original', 'full', 'large', 'url', 'src', 'href', 'medium', 'small']); if (typeof u === 'string') return u; if (u && typeof u === 'object') return coverOf({ cover: u }); }
   return '';
 }
+/* bh-linkadd: has the owner allowed downloads, and do downloads need an account? true / false, or null when the page does not say */
+const DL_K = ['allow_downloads', 'allowDownloads', 'downloads_enabled', 'downloadsEnabled', 'download_enabled', 'downloadEnabled', 'enable_downloads', 'enableDownloads', 'downloadable', 'can_download', 'canDownload', 'allow_download', 'allowDownload'];
+const ACC_K = ['require_accounts', 'requireAccounts', 'require_account', 'requireAccount', 'requires_account', 'requiresAccount', 'requires_accounts', 'accounts_required', 'accountsRequired', 'account_required', 'accountRequired', 'require_login', 'requireLogin', 'login_required', 'loginRequired', 'require_sign_in', 'requireSignIn', 'signin_required'];
+const flag = (o, ks) => { if (!o || typeof o !== 'object') return null; for (const k of ks) { const v = o[k]; if (typeof v === 'boolean') return v; if (v === 0 || v === 1 || v === 'true' || v === 'false') return v === 1 || v === 'true'; } return null; };
+const FLAG_BOX = ['settings', 'options', 'downloads', 'download', 'sharing', 'permissions', 'privacy', 'access'];
+function flagsOf(o, depth = 0) {
+  let d = flag(o, DL_K), a = flag(o, ACC_K); if (!o || typeof o !== 'object' || depth > 2) return { downloads: d, accounts: a };
+  for (const k of FLAG_BOX) { const x = o[k]; if (!x || typeof x !== 'object' || Array.isArray(x)) continue; const y = flagsOf(x, depth + 1);
+    if (d == null) d = y.downloads != null ? y.downloads : (k === 'downloads' || k === 'download') ? flag(x, ['enabled', 'allowed', 'on']) : null;
+    if (a == null) a = y.accounts != null ? y.accounts : flag(x, ['accounts', 'login']); }
+  return { downloads: d, accounts: a };
+}
+const AUDIO_K = ['download_url', 'downloadUrl', 'download', 'file_url', 'fileUrl', 'audio_url', 'audioUrl', 'audio', 'stream_url', 'streamUrl', 'src', 'url', 'file'];
+function audioOf(el) { for (const k of AUDIO_K) { let v = el && el[k]; if (v && typeof v === 'object' && !Array.isArray(v)) v = v.url || v.src || v.href; if (typeof v === 'string' && v && !/^(data|blob|javascript):/i.test(v)) return v; } return ''; }
 function scoreList(key, arr) {
   if (!Array.isArray(arr) || !arr.length || arr.length > 2000) return null;
   const els = arr.map(inner); const named = els.filter(e => e && trackTitle(e)); if (named.length < Math.max(1, arr.length * 0.6)) return null;
@@ -113,8 +131,8 @@ function bestProject(root) {
     if (Array.isArray(o)) { for (const x of o) if (x && typeof x === 'object') stack.push([x, d + 1]); continue; }
     for (const [k, v] of Object.entries(o)) {
       if (Array.isArray(v)) { const sc = scoreList(k, v); if (sc) { const title = clean(textOf(pick(o, ['title', 'name', 'project_title', 'projectTitle']))); let s = sc.s + (title ? 3 : 0) + (coverOf(o) ? 2 : 0) + (artistOf(o) ? 2 : 0);
-        if (!best || s > best.s) best = { s, title, artist: artistOf(o), cover: coverOf(o), els: sc.els }; } }
-      else if (k === 'tracks' && v && typeof v === 'object' && Array.isArray(v.items || v.data || v.nodes || v.edges)) { const arr = v.items || v.data || v.nodes || v.edges; const sc = scoreList('tracks', arr); if (sc) { const title = clean(textOf(pick(o, ['title', 'name']))); const s = sc.s + (title ? 3 : 0) + 2; if (!best || s > best.s) best = { s, title, artist: artistOf(o), cover: coverOf(o), els: sc.els }; } }
+        if (!best || s > best.s) best = { s, title, artist: artistOf(o), cover: coverOf(o), els: sc.els, flags: flagsOf(o) }; } }
+      else if (k === 'tracks' && v && typeof v === 'object' && Array.isArray(v.items || v.data || v.nodes || v.edges)) { const arr = v.items || v.data || v.nodes || v.edges; const sc = scoreList('tracks', arr); if (sc) { const title = clean(textOf(pick(o, ['title', 'name']))); const s = sc.s + (title ? 3 : 0) + 2; if (!best || s > best.s) best = { s, title, artist: artistOf(o), cover: coverOf(o), els: sc.els, flags: flagsOf(o) }; } }
       if (v && typeof v === 'object') stack.push([v, d + 1]); }
   }
   return best;
@@ -123,7 +141,7 @@ function ordered(els) {
   const pos = els.map(e => { const p = e._pos ?? pick(e, POS_K); const n = typeof p === 'string' ? parseInt(p, 10) : p; return Number.isFinite(n) ? n : null; });
   const idx = els.map((e, i) => i), all = pos.every(p => p != null) && new Set(pos).size === pos.length;
   if (all) idx.sort((a, b) => pos[a] - pos[b]);
-  return idx.slice(0, MAX_TRACKS).map((i, k) => ({ n: k + 1, title: trackTitle(els[i]) }));
+  return idx.slice(0, MAX_TRACKS).map((i, k) => ({ n: k + 1, title: trackTitle(els[i]), ...(audioOf(els[i]) ? { audio: audioOf(els[i]) } : {}) }));
 }
 
 /* ---------- JSON-LD ---------- */
@@ -157,9 +175,10 @@ export function parseUntitled(html, pageUrl) {
   const srcs = [...found.slice(0, 1), ...(ld ? [{ ...ld, via: 'jsonld' }] : []), { ...og, via: 'og' }];
   const main = srcs.find(x => x.els && x.els.length) || srcs.find(x => x.title) || null;
   if (!main) return null;
-  const out = { title: main.title, artist: main.artist, cover: main.cover, tracks: main.els && main.els.length ? ordered(main.els) : [], via: main.via };
+  const out = { title: main.title, artist: main.artist, cover: main.cover, tracks: main.els && main.els.length ? ordered(main.els) : [], via: main.via, downloads: main.flags ? main.flags.downloads : null, accounts: main.flags ? main.flags.accounts : null };
   for (const x of srcs) { if (!out.title && x.title) out.title = x.title; if (!out.artist && x.artist) out.artist = x.artist; if (!out.cover && x.cover) out.cover = x.cover; }
   out.cover = out.cover ? publicHttps(unent(out.cover), pageUrl) || '' : '';
+  for (const t of out.tracks) if (t.audio) { const u = publicHttps(unent(t.audio), pageUrl); if (u) t.audio = u; else delete t.audio; } // bh-linkadd: only a public https file address is kept
   if (!out.title && !out.tracks.length) return null;
   return out;
 }
@@ -200,11 +219,19 @@ export async function peek(url) {
   return { ...got, url: at };
 }
 
-/* ---------- cover tickets ---------- */
+/* ---------- tickets ---------- */
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 let keyP = null, keyFor = null;
 function key(env) { if (!keyP || keyFor !== env.TOKEN_KEY) { keyFor = env.TOKEN_KEY; const { d } = JSON.parse(env.TOKEN_KEY); keyP = crypto.subtle.digest('SHA-256', new TextEncoder().encode('untitled-cover:' + d)).then(raw => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])); } return keyP; }
+/* bh-linkadd: the same signed, 20-minute tickets for other things (a track's file, SoundCloud): salt keeps one kind of ticket from opening another */
+export async function ticketSign(env, salt, obj, now = Date.now()) { const k = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + JSON.parse(env.TOKEN_KEY).d)).then(raw => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])), body = b64u(new TextEncoder().encode(JSON.stringify({ ...obj, e: now + TICKET_MS }))); return body + '.' + b64u(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(body))); }
+export async function ticketOpen(env, salt, t, now = Date.now()) {
+  const [body, sig, extra] = String(t || '').split('.'); if (!body || !sig || extra !== undefined || t.length > 3000) return null;
+  const k = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + JSON.parse(env.TOKEN_KEY).d)).then(raw => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
+  let ok = false; try { ok = await crypto.subtle.verify('HMAC', k, unb64u(sig), new TextEncoder().encode(body)); } catch (e) { } if (!ok) return null;
+  try { const x = JSON.parse(new TextDecoder().decode(unb64u(body))); return x && x.e > now ? x : null; } catch (e) { return null; }
+}
 export async function coverTicket(env, url, now = Date.now()) { const body = b64u(new TextEncoder().encode(JSON.stringify({ u: url, e: now + TICKET_MS }))); return body + '.' + b64u(await crypto.subtle.sign('HMAC', await key(env), new TextEncoder().encode(body))); }
 export async function coverCheck(env, t, now = Date.now()) {
   const [body, sig, extra] = String(t || '').split('.'); if (!body || !sig || extra !== undefined || t.length > 3000) return null;
@@ -222,6 +249,25 @@ export async function fetchCover(url) {
   return { type, buf };
 }
 
+/* bh-linkadd: a track's file, streamed through (never held in memory here). The size has to be known and at most 200 MB. */
+export const AUDIO_MAX = 200 * 1024 * 1024;
+const AUDIO_EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/vnd.wave': 'wav', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'audio/aiff': 'aif', 'audio/x-aiff': 'aif', 'video/mp4': 'm4a' };
+export function audioExt(ct, disp, url) {
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disp || ''), n = (m ? decodeURIComponent(m[1]) : '') || String(url || '').split('?')[0], e = (/\.([a-z0-9]{2,5})$/i.exec(n) || [])[1];
+  if (e && /^(mp3|wav|flac|ogg|opus|m4a|aac|aif|aiff|wave)$/i.test(e)) return e.toLowerCase().replace('wave', 'wav'); return AUDIO_EXT[String(ct || '').toLowerCase().split(';')[0].trim()] || '';
+}
+export async function audioResponse(r, url, SAFE) {
+  if (!r.ok) throw err(502, 'The file could not be downloaded (' + r.status + ')');
+  const ct = (r.headers.get('content-type') || '').toLowerCase().split(';')[0].trim(), len = +r.headers.get('content-length');
+  if (!(/^audio\//.test(ct) || ct === 'application/octet-stream' || ct === 'binary/octet-stream' || ct === 'video/mp4')) throw err(415, 'That file is not audio');
+  if (!(len > 0)) throw err(413, 'The size of the file is not known, so it is not downloaded'); if (len > AUDIO_MAX) throw err(413, 'That file is larger than 200 MB');
+  const ext = audioExt(ct, r.headers.get('content-disposition'), url) || (ct.startsWith('audio/') ? 'mp3' : '');
+  return new Response(r.body, { headers: { 'content-type': ct.startsWith('audio/') || ct === 'video/mp4' ? ct : 'application/octet-stream', 'content-length': String(len), 'x-file-ext': ext, 'access-control-expose-headers': 'x-file-ext', 'cache-control': 'private, max-age=600', ...SAFE } });
+}
+export async function fetchAudio(url, SAFE, check = u => publicHttps(u)) {
+  const { r, url: at } = await hops(url, check, { 'user-agent': UA, accept: 'audio/*,application/octet-stream;q=0.8' }); return audioResponse(r, at, SAFE);
+}
+
 /* ---------- routes ---------- */
 export async function untitledRoute(req, env, p, m, { firebaseUser, json, fail }) {
   if (!p.startsWith('/v1/untitled/')) return null;
@@ -233,7 +279,16 @@ export async function untitledRoute(req, env, p, m, { firebaseUser, json, fail }
       if (await hit(env, user.uid + ':untitled', 30, 600e3) || await hit(env, 'ip:' + clientIp(req) + ':untitled', 60, 600e3)) return slowDown(json, 600);
       const body = await req.json().catch(() => ({})) || {};
       const got = await peek(body.url);
-      return json({ title: got.title, artist: got.artist, cover: got.cover ? '/v1/untitled/cover/' + await coverTicket(env, got.cover) : null, tracks: got.tracks, url: got.url, via: got.via });
+      const can = got.downloads === true && got.accounts === false && got.tracks.some(t => t.audio); // bh-linkadd: files only when downloads are on and no account is needed
+      const tracks = await Promise.all(got.tracks.map(async t => ({ n: t.n, title: t.title, ...(can && t.audio ? { audio: '/v1/untitled/audio/' + await ticketSign(env, 'untitled-audio', { u: t.audio }) } : {}) })));
+      return json({ title: got.title, artist: got.artist, cover: got.cover ? '/v1/untitled/cover/' + await coverTicket(env, got.cover) : null, tracks, url: got.url, via: got.via, downloads: got.downloads, accounts: got.accounts, canImport: can });
+    }
+    const am = p.match(/^\/v1\/untitled\/audio\/([A-Za-z0-9_-]{8,2400}\.[A-Za-z0-9_-]{20,100})$/);
+    if (am) {
+      if (m !== 'GET') return fail(405, 'Not allowed');
+      if (await hit(env, 'ip:' + clientIp(req) + ':utaudio', 120, 600e3)) return slowDown(json, 600);
+      const x = await ticketOpen(env, 'untitled-audio', am[1]); if (!x || !publicHttps(x.u)) return fail(403, 'This download link has expired. Look up the Untitled link again.');
+      return await fetchAudio(x.u, SAFE);
     }
     const cm = p.match(/^\/v1\/untitled\/cover\/([A-Za-z0-9_-]{8,2400}\.[A-Za-z0-9_-]{20,100})$/);
     if (cm) {
