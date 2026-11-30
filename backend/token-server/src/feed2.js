@@ -256,7 +256,8 @@ async function routes(req, env, { json, fail, signedIn, waitUntil }, url, p) {
 }
 
 export async function trending(env, viewer, now = Date.now(), hours = 24) {
+  let hidden = new Set(); try { hidden = new Set((await env.DB.prepare('SELECT tag FROM stream_hidden_tags').all()).results.map(r => r.tag)); } catch (e) { } // taken out in the admin panel (036)
   return (await env.DB.prepare(`SELECT t.tag, COUNT(DISTINCT t.uid) people, COUNT(*) posts FROM post_tags t JOIN profiles p ON p.uid = t.uid AND p.handle IS NOT NULL AND p.private = 0
     WHERE t.at > ?2 AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.uid = ?1 AND b.blocked = t.uid) OR (b.uid = t.uid AND b.blocked = ?1)) AND ${notMuted(!!viewer && await mutesOn(env), 't.uid')}
-    GROUP BY t.tag ORDER BY people DESC, posts DESC, MAX(t.at) DESC, t.tag LIMIT 10`).bind(viewer || '', now - hours * 3600e3).all()).results.map(r => ({ tag: r.tag, people: r.people, posts: r.posts }));
+    GROUP BY t.tag ORDER BY people DESC, posts DESC, MAX(t.at) DESC, t.tag LIMIT 30`).bind(viewer || '', now - hours * 3600e3).all()).results.filter(r => !hidden.has(r.tag)).slice(0, 10).map(r => ({ tag: r.tag, people: r.people, posts: r.posts }));
 }

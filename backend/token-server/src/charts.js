@@ -162,7 +162,7 @@ export function checkoutForm({ rel, uid, origin, from }) {
   f.set('expires_at', String(Math.floor(Date.now() / 1000) + 3600));
   return f;
 }
-async function stripeCall(env, path, form, idem) {
+export async function stripeCall(env, path, form, idem) {
   const r = await fetch('https://api.stripe.com/v1/' + path, { method: 'POST', headers: { authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'content-type': 'application/x-www-form-urlencoded', ...(idem ? { 'idempotency-key': idem } : {}) }, body: form.toString() });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || 'Stripe said ' + r.status); return j;
 }
@@ -266,6 +266,7 @@ async function webhook(req, env, x) {
   if (v !== 'ok') return fail(400, v === 'expired' ? 'Signature too old' : 'Bad signature');
   let ev; try { ev = JSON.parse(raw); } catch (e) { return fail(400, 'Bad JSON'); }
   const o = (ev.data && ev.data.object) || {}, at = ev.created ? ev.created * 1000 : Date.now();
+  if (x.tipsWebhook) { const tr = await x.tipsWebhook(env, ev, { json }); if (tr) return tr; } // tips (src/stream.js): paid, refunded, disputed
   if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
     if (o.mode !== 'payment' || o.payment_status !== 'paid') return json({ ok: true, ignored: 'not paid yet' });
     const r = await fulfil(env, o, x.mint, at); if (r.error) return json({ ok: true, ignored: r.error });

@@ -56,6 +56,8 @@ import { artistNames } from './artists.js';
 import { hit, clientIp, slowDown, parseRange } from './limits.js';
 import { mutesOn, notMuted } from './profiles.js';
 import { rankForYou, rankCursor, readRankCursor } from './rank.js';
+import { communityPostOk } from './communities.js'; // posting into a community (036)
+import { streamNotifQueries } from './stream.js'; // tips and timed comments in Notifications (036)
 import { extrasFor, pollOut, extrasOnCreate, extrasOnDelete, previewLater, followingFeed, profileTab, notifQueries, trending, cleanPoll, THREAD_MAX } from './feed2.js'; // bh-social-x (025)
 import { previewOut } from './linkpreview.js';
 
@@ -194,9 +196,9 @@ function songOut(r) {
 export async function postsOut(env, rows, viewer, opt = {}) {
   if (!rows.length) return [];
   const rels = await releasesOf(env, rows.map(r => r.release)), X = await extrasFor(env, opt.nested ? rows.map(r => ({ ...r, quote_of: null })) : rows, viewer), now = Date.now();
-  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle) }, text: r.text,
+  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle), artist: !!r.a_artist_on }, text: r.text,
     media: (() => { try { return (JSON.parse(r.media || '[]') || []).map(m => ({ url: pic(m.key), w: m.w, h: m.h })); } catch (e) { return []; } })(),
-    release: r.release ? rels[r.release] || null : null, song: songOut(r), reply_to: r.reply_to || null, created: r.created, likes: r.likes, liked: !!r.a_liked, replies: r.replies,
+    release: r.release ? rels[r.release] || null : null, song: songOut(r), reply_to: r.reply_to || null, community: r.community || null, created: r.created, likes: r.likes, liked: !!r.a_liked, replies: r.replies,
     reposts: r.reposts || 0, reposted: !!r.a_reposted, quotes: r.quotes || 0, bookmarked: !!r.a_bookmarked, views: r.views || 0, edited: r.edited || null,
     poll: r.poll ? pollOut(r.poll, X.votes.get(r.id), r.a_voted, !!viewer && r.uid === viewer, now) : null,
     quote: r.quote_of ? (opt.nested ? { id: r.quote_of, nested: true } : X.quoted.get(r.quote_of) || { id: r.quote_of, unavailable: true }) : null,
@@ -443,10 +445,10 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
     if (m !== 'GET') return fail(405, 'Not allowed');
     const before = Math.min(+url.searchParams.get('cursor') || Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), N = 40;
     const WHO = `JOIN profiles w ON w.uid = q.who AND w.handle IS NOT NULL WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.uid = ?1 AND b.blocked = q.who) OR (b.uid = q.who AND b.blocked = ?1)) AND ${notMuted(await mutesOn(env), 'q.who')}`; // nothing from people you muted (025)
-    const [lk, rp, fl, rs, qs, ms] = await DB.batch([
+    const [lk, rp, fl, rs, qs, ms, tp, tc] = await DB.batch([
       DB.prepare(`SELECT q.*, w.handle, w.name, w.avatar, w.verified FROM (SELECT l.at, l.uid who, x.id post, x.text ptext, x.song psong FROM post_likes l JOIN posts x ON x.id = l.post WHERE x.uid = ?1 AND l.uid != ?1 AND l.at < ?2 ORDER BY l.at DESC LIMIT ?3) q ${WHO}`).bind(u.uid, before, N),
       DB.prepare(`SELECT q.*, w.handle, w.name, w.avatar, w.verified FROM (SELECT r.created at, r.uid who, r.id reply, r.text rtext, x.id post, x.text ptext, x.song psong FROM posts r JOIN posts x ON x.id = r.reply_to WHERE x.uid = ?1 AND r.uid != ?1 AND r.created < ?2 ORDER BY r.created DESC LIMIT ?3) q ${WHO}`).bind(u.uid, before, N),
-      DB.prepare(`SELECT q.*, w.handle, w.name, w.avatar, w.verified FROM (SELECT f.at, f.follower who, f.state FROM follows f WHERE f.followee = ?1 AND f.at < ?2 ORDER BY f.at DESC LIMIT ?3) q ${WHO}`).bind(u.uid, before, N), ...notifQueries(DB, u.uid, before, N, WHO)]);
+      DB.prepare(`SELECT q.*, w.handle, w.name, w.avatar, w.verified FROM (SELECT f.at, f.follower who, f.state FROM follows f WHERE f.followee = ?1 AND f.at < ?2 ORDER BY f.at DESC LIMIT ?3) q ${WHO}`).bind(u.uid, before, N), ...notifQueries(DB, u.uid, before, N, WHO), ...streamNotifQueries(DB, u.uid, before, N, WHO)]);
     const card = r => ({ handle: r.handle, name: r.name || '', avatar: pic(r.avatar), verified: !!r.verified, founder: isFounder(r.handle) });
     const snip = (t, sg) => { let title = ''; try { title = sg ? (JSON.parse(sg) || {}).title || '' : ''; } catch (e) { } return { text: String(t || '').slice(0, 140), song: title || null }; };
     const all = [...lk.results.map(r => ({ kind: 'like', at: r.at, who: card(r), post: { id: r.post, ...snip(r.ptext, r.psong) } })),
@@ -454,8 +456,10 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
       ...fl.results.map(r => ({ kind: r.state === 'pending' ? 'request' : 'follow', at: r.at, who: r.state === 'pending' ? { ...card(r), uid: r.who } : card(r) })),
       ...rs.results.map(r => ({ kind: 'repost', at: r.at, who: card(r), post: { id: r.post, ...snip(r.ptext, r.psong) } })),
       ...qs.results.map(r => ({ kind: 'quote', at: r.at, who: card(r), post: { id: r.post, ...snip(r.ptext, r.psong) }, reply: { id: r.reply, text: String(r.rtext || '').slice(0, 280) } })),
+      ...tp.results.map(r => ({ kind: 'tip', at: r.at, who: card(r), tip: { id: r.tip, gross: r.gross, net: r.net, message: String(r.message || '').slice(0, 140), post: r.post || null } })),
+      ...tc.results.map(r => ({ kind: 'tcomment', at: r.at, who: card(r), post: { id: r.post, ...snip(r.ptext, r.psong) }, comment: { id: r.cid, text: String(r.ctext || '').slice(0, 140), at: r.at_ms / 1000 } })),
       ...ms.results.map(r => ({ kind: 'mention', at: r.at, who: card(r), post: { id: r.reply, text: String(r.rtext || '').slice(0, 280), song: null } }))] /* a request carries the uid that approving it needs (as GET /v1/me/requests does) */.sort((a, b) => b.at - a.at);
-    const items = all.slice(0, N), more = all.length > N || [lk, rp, fl, rs, qs, ms].some(x => x.results.length === N);
+    const items = all.slice(0, N), more = all.length > N || [lk, rp, fl, rs, qs, ms, tp, tc].some(x => x.results.length === N);
     return json({ items, next: more && items.length ? String(items[items.length - 1].at) : null });
   }
 
@@ -517,12 +521,14 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
     if (poll && !t.value) return json({ error: 'Ask something: a poll needs a question', field: 'text' }, 400);
     if (!t.value && !pics.length && !release && !song && !poll) return json({ error: quote ? 'Add a comment, or repost it instead' : 'Write something or add a picture', field: 'text' }, 400);
     if (pics.length && !env.FILES) return fail(503, 'Storage is not enabled');
+    let community = null; if (b.community != null && b.community !== '') { const cp = await communityPostOk(env, u.uid, b.community); if (cp.error) return json({ error: cp.error, field: 'community' }, cp.status || 400); community = cp.id; }
     const keys = [];
     try { for (const x of pics) { const key = `pub/posts/${u.uid}/${rand()}.${x.ext}`; await env.FILES.put(key, x.bytes, { httpMetadata: { contentType: EXT_TYPES[x.ext], cacheControl: 'public, max-age=31536000, immutable' } }); keys.push({ key, w: x.w, h: x.h }); } }
     catch (e) { if (keys.length) await env.FILES.delete(keys.map(k => k.key)).catch(() => {}); throw e; }
     if (song && song.cover) { const c = song.cover, key = `pub/posts/${u.uid}/${rand()}.${c.ext}`; await env.FILES.put(key, c.bytes, { httpMetadata: { contentType: EXT_TYPES[c.ext], cacheControl: 'public, max-age=31536000, immutable' } }); song.cover = { key, w: c.w, h: c.h }; }
     const id = newId(), now = Date.now(), st = [DB.prepare('INSERT INTO posts (id, uid, text, media, release, reply_to, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, u.uid, t.value, keys.length ? JSON.stringify(keys) : null, release, replyTo, now)];
     if (song) { st.push(DB.prepare('UPDATE posts SET song = ? WHERE id = ?').bind(JSON.stringify(song), id)); st.push(DB.prepare("UPDATE post_audio SET state = 'used', post = ? WHERE id = ? AND state = 'ready'").bind(id, audio.id)); if (origA) st.push(DB.prepare("UPDATE post_audio SET state = 'used', post = ? WHERE id = ? AND state = 'ready'").bind(id, origA.id)); }
+    if (community) st.push(DB.prepare('UPDATE posts SET community = ? WHERE id = ?').bind(community, id));
     if (replyTo) st.push(DB.prepare('UPDATE posts SET replies = replies + 1 WHERE id = ?').bind(replyTo));
     if (quote) st.push(DB.prepare('UPDATE posts SET quote_of = ? WHERE id = ?').bind(quote, id), DB.prepare('UPDATE posts SET quotes = quotes + 1 WHERE id = ?').bind(quote));
     if (poll) st.push(DB.prepare('UPDATE posts SET poll = ? WHERE id = ?').bind(JSON.stringify({ options: poll.options, ends: now + poll.hours * 3600e3 }), id));

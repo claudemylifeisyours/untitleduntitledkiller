@@ -24,6 +24,8 @@
 // The folder and audit routes need migration 021 (release_folders, releases.folder, admin_audit); without it they answer 500 "apply migration 021".
 import { payConfig, weekOf, weekBounds } from './charts.js';
 import { FOUNDERS, isFounder } from './profiles.js';
+import { streamAdmin } from './stream.js';
+import { communitiesAdmin } from './communities.js';
 
 const NEED_021 = 'The admin panel tables are missing: apply migration 021 (migrations-021-artists-panel.sql)';
 const is021 = e => /release_folders|admin_audit|no such column: (\w+\.)?folder|has no column named folder/i.test(String(e && e.message || e));
@@ -42,6 +44,8 @@ export async function audit(env, user, action, target, detail) {
 
 export async function panelRoute(req, env, p, m, body, user, h) {
   const { json, fail } = h, DB = env.DB, url = new URL(req.url), q = url.searchParams;
+  { const sa = await streamAdmin(req, env, p, m, body, user, h, audit); if (sa) return sa; } // The Stream: picks, cuts, tips ledger, timed comments, tags (src/stream.js)
+  { const ca = await communitiesAdmin(req, env, p, m, body, user, h, audit); if (ca) return ca; } // Communities: see, search, take down (src/communities.js)
   if (!/^\/v1\/admin\/(storage|overview|status|logs|reports|audit|folders|releases\/folder|codes|profile-list|founders|posts|songs|uploads)(\/|$)/.test(p)) return null;
   if (p === '/v1/admin/codes' && m !== 'GET') return null; // POST /v1/admin/codes (make codes) stays in index.js
   try { return await panel(); } catch (e) { if (is021(e)) return fail(500, NEED_021); throw e; }
