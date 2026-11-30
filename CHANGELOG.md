@@ -18,6 +18,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
 
+## 2.0.155 · 2026-11-30
+
+- Activity status on profiles: an online dot or "Active 5m ago", what someone is doing, the project they are working on and the song they are playing.
+- Activity is on by default. One switch, in Settings › Privacy or on your own profile, hides all of it.
+- Project names show only for projects you allow, under Project details › Show this project in my activity. Every project starts hidden.
+- Vinyl: the jacket's edges are clean on every screen, with no flecks or strips from its other sides.
+
 ## 2.0.154 · 2026-11-30
 
 - Social: a post's song plays through the main player, so the bottom bar shows it and both control the same song. Only one song ever plays at a time.
