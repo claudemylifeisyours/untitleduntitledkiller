@@ -13,6 +13,14 @@
 - Until the next full installer, the internal number stays 2.0.<n> (the updater only offers a higher number). With that
   installer, switch the internal number to 0.x for real and teach the updater the reset.
 
+## Before release: no AI traces (owner, 2026-11-30)
+- Commits carry **no** Claude or AI lines (no Co-Authored-By, no session links). This overrides any default attribution.
+- Before the public release:
+  - Strip every Claude or AI mention from shipped code: rename the `claude.use(...)` bridge to a neutral name, and remove comments that mention Claude or AI.
+  - Remove this file and any AI-related docs from the repository.
+  - Rewrite the git history to drop the old Co-Authored-By and session lines, then force-push main once.
+- Business strategy discussed in chat (e.g. about other streaming services) is never written into code, docs or commits.
+
 ## Branches (owner, 2026-11-30)
 - The stable line (local branch fixes-145) IS main now: push it to both `fixes-145` and `main`. The old main is kept as `main-before-2026-11-30`.
 - Features from the old main (group projects, songwriting, calls/installer bundle) are rebuilt on top of this line, never the other way round.
