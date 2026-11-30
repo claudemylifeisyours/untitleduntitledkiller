@@ -63,7 +63,7 @@ const pages = [], apps = [];
 
   const A = await open('alice', 'wide'), B = await open('bob', 'phone');
   ok('setup: alice (wide) and bob (phone) turn messages on', await setup(A, '1357') && await setup(B, '2468'));
-  await A.p.click('#wm-l [data-wm="new"]'); await A.p.click('#sheet [data-wm="newdm"]'); await A.p.fill('#wm-to', 'bob'); await until(A, () => !!document.querySelector('#sheet .wm-pr0[data-h="bob"]')); await A.p.click('#sheet .wm-pr0[data-h="bob"]');
+  await A.p.click('#wm-l [data-wm="new"]'); await A.p.fill('#wm-to', 'bob'); await until(A, () => !!document.querySelector('#sheet .wm-pr0[data-h="bob"]')); await A.p.click('#sheet .wm-pr0[data-h="bob"]');
   ok('alice: the chat with Bob is open', await until(A, () => /Bob Okafor/.test(document.querySelector('#wm-ch').textContent)));
   ok('alice: says hi', await say(A, 'Call you in a sec'));
   const chatId = await ev(A, () => WM.open);
@@ -171,7 +171,7 @@ const pages = [], apps = [];
       UI.acct = { available: true, signedIn: true, uid: 'ue', name: 'erin', email: 'erin@example.com' }; UI.acctProfile = null; await profSync(); acctChip(); }, [base]);
     await w.evaluate(() => act('nav', { dataset: { view: 'social' } })); await until(E, () => !!document.querySelector('#msg-pin2'), null, 30000);
     await w.fill('#msg-pin', '1122'); await w.fill('#msg-pin2', '1122'); await w.click('[data-act="msg-setup"]');
-    ok('desktop: erin turns messages on in the app', await until(E, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
+    ok('desktop: erin turns messages on in the app', await until(E, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
     await w.click('#soc-mh [data-act="msg-new"]'); await w.fill('#msg-to', 'bob'); await w.press('#msg-to', 'Enter');
     ok('desktop: a DM with @bob opens, with call buttons', await until(E, () => !!document.querySelector('#soc-mtext') && !!document.querySelector('#soc-mch [data-act="call-start"][data-v="0"]')));
     await w.click('#soc-mtext'); await w.keyboard.type('Hi Bob, calling from the desktop app'); await w.keyboard.press('Enter');
