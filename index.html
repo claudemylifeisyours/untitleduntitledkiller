@@ -6749,6 +6749,14 @@ function openModal(kind, id, x = {}) {
     h = `<h2>Import a CD case</h2><p class="faint small" style="margin:-4px 0 6px">A copy replaces the case on ${esc(c.name)} so you can edit it. The design you have now stays under <b>Designs</b>.</p>
     <div class="exp-opts"><label class="exp-o" role="button" tabindex="0">${ico('import', 22)}<b>From a file</b><span>An editable CD file (.compasscd, or a CD kit zip that has one) keeps every layer. Also: a 3D CD (.glb), an Export for release (.zip), or kit.json with its panels from a <i>3D CD/kit</i> folder.</span><input type="file" id="cdimp-file" accept=".compasscd,.glb,.zip,.png,.json" multiple hidden></label></div>
     ${others.length ? `<h3 class="cdimp-h">From a project</h3><div class="cdimp-list">${others.map(o => `<button class="cdimp-o" data-act="cdimp-col" data-k="${o.id}"><span class="cdimp-art">${albumArt(o)}</span><b>${esc(o.name)}</b><small>${esc(projArtist(o) || '')}${o.example ? ' · example' : ''}</small></button>`).join('')}</div>` : ''}`;
+  } else if (kind === 'expsong') { /* the export controls for one song: format, MP3 quality, cover art in the file, file name; Export uses them (and keeps them as your settings) */
+    const t = trk(id), p = expPrefs(), chip = (k, v, l, on) => `<button class="btn sm ${on ? 'primary' : ''}" data-act="xs-set" data-k="${k}:${v}" aria-pressed="${!!on}">${esc(l)}</button>`;
+    h = t ? `<h2>Export ${esc(dispTitle(t))}</h2>
+      <label class="lab">Format</label><div class="crow">${[['mp3', 'MP3'], ['wav', 'WAV'], ['orig', 'Original file']].map(([v, l]) => chip('fmt', v, l, p.fmt === v)).join('')}</div>
+      ${p.fmt === 'mp3' ? `<label class="lab">MP3 quality</label><div class="crow">${EXP_KBPS.map(kb => chip('kbps', kb, kb + ' kbps', p.mp3kbps === kb)).join('')}</div>` : ''}
+      <label class="lab">File name</label><div class="crow">${EXP_NAMES.map(([v, l]) => chip('name', v, l, p.name === v)).join('')}</div>
+      <label class="lab">Cover art</label><div class="crow">${chip('art', embedArtOn() ? 'off' : 'on', 'Put the cover art and info in the file', embedArtOn())}</div>
+      <div class="crow" style="justify-content:flex-end;margin-top:16px"><button class="btn primary" data-act="xs-go">${ico('save', 15)} Export</button></div>` : '<p class="faint">This song is gone.</p>';
   } else if (kind === 'deltrack') { /* owner: one window for deleting a song: Remove from this project (to Undesignated, marked with the project), only this project, or everywhere */
     const t = trk(id), c = x.c && col(x.c), others = t ? S.cols.filter(o => o !== c && !isFolder(o) && (o.tracks || []).includes(t.id)) : [], ed = c && !isMine(c) && !isFrozen(c);
     h = t ? `<h2>Delete ${esc(dispTitle(t))}</h2><p class="faint small" style="margin:-4px 0 6px">${others.length ? `It's also in ${others.slice(0, 3).map(o => esc(o.name)).join(', ')}${others.length > 3 ? ' and ' + (others.length - 3) + ' more' : ''}.` : 'What should happen to it?'}</p><div class="exp-opts del-opts">
@@ -19886,6 +19894,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'xfer-show': UP.min = false; if (UP.items.length) upPaint(); else toast('Nothing is uploading or downloading right now'); break;
     case 'set-fl-install': if (window.tpDesktop && tpDesktop.fl) tpDesktop.fl.install().then(r => { if (r && r.ok) toast('Installed. Restart FL Studio if it was open.'); else if (r && r.error) toast('The plugin could not be installed'); }); break;
     case 'set-st': { const t = trk(id); if (t) { t.status = k; refresh(); } break; }
+    case 'tr-share': openShare('track', id); break;
+    case 'tr-notes': dsOpen(id, { inCol: S.view === 'collection', screen: 'notes' }); break;
+    case 'xs-set': { const [f, v] = String(k).split(':'); if (f === 'fmt') S.prefs.exp = { ...expPrefs(), fmt: v }; else if (f === 'kbps') S.prefs.exp = { ...expPrefs(), mp3kbps: +v }; else if (f === 'name') S.prefs.exp = { ...expPrefs(), name: v }; else if (f === 'art') S.prefs.embedArt = v === 'on'; save(); openModal('expsong', UI.modal && UI.modal.id); break; }
+    case 'xs-go': { const id2 = UI.modal && UI.modal.id; closeModal(); if (id2) act('exp-song', { dataset: { id: id2 } }); break; }
     case 'deltrack-ask': { const t = trk(id); if (!t) break; openModal('deltrack', id, { c: S.view === 'collection' ? S.colId : null }); break; }
     case 'deltrack-do': { const M = UI.modal || {}, t = trk(M.id), c = M.x && M.x.c && col(M.x.c); closeModal(); if (!t) break;
       if (k === 'undes' && c) { if (cutsMove(c, t.id, false)) { save(); refresh(); toast('Removed from ' + c.name + '. It\'s in Library › Undesignated, under ' + c.name + '.'); } break; }
@@ -21012,6 +21024,8 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' },
     { label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }, /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
+    { label: 'Notes…', act: 'tr-notes', id: t.id, icon: 'edit', kbd: dsCur(t).note ? '1 note' : '' }, /* owner: Notes in the song menu */
+    ...(typeof openShare === 'function' ? [{ label: 'Share…', act: 'tr-share', id: t.id, icon: 'share' }] : []), /* owner: Share back in the song menu */
     { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* Rename types over the title in place; Edit (the song editor) is in the Track Menu */
     { label: 'Status', icon: 'list', kbd: ST[t.status] || '', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'set-st', id: t.id, k, icon: t.status === k ? 'check' : null })) }, { sep: 1 },
     ...(moveSub.length ? [{ label: 'Move', icon: 'move', sub: moveSub }] : []),
@@ -21060,11 +21074,12 @@ function dsHTML(id, x) {
     const share = typeof openShare === 'function', stems = typeof openStemSplitter === 'function', nv = (t.versions || []).length, nl = (t.links || []).length;
     const right = [
       share ? `<div class="ds-grp"><div class="ds-row ds-share"><button class="ds-rb" data-act="ds-share" data-id="${t.id}"><span class="ds-ik">${ico('share', 17)}</span><span>Share</span></button><button class="btn sm" data-act="ds-copylink" data-id="${t.id}">${ico('link', 13)} Copy link</button></div></div>` : '',
-      card([row('ds-insights', 'chart', 'Insights', { small: plural(t.plays || 0, 'play'), more: 1 }), ro ? '' : row('ds-notes', 'sheet', 'Notes', { small: dsCur(t).note ? '1 note' : '', more: 1 }), ro ? '' : row('ds-replace', 'upload', 'Replace audio'), stems && !ro ? row('ds-stems', 'wave', 'Split stems') : '', row('ds-queue', 'next', 'Add to queue')]), /* bh-trackmenu: Untitled's second card; Comments and Post to profile have nothing behind them yet, so they are left out */
-      card([row('ds-export', 'save', 'Export'), here ? row('ds-move', 'move', 'Move', { more: 1 }) : '', ro ? '' : row('ds-dup', 'copy', 'Duplicate', { more: 1 })]),
-      card([window.tpDesktop && tpDesktop.proj && !ro ? ((L => L ? row('ds-daw', DAW_SVG[L.daw] || 'play', `Open in ${dawName(L.daw)}`) : row('ds-daw', 'link', 'Link DAW session', { more: 1 }))((t.links || [])[t.linkDef] || (t.links || [])[0])) : '', ro ? '' : row('ds-tm', 'folder', 'Track menu', { small: [((t.versions || []).length ? plural((t.versions || []).length + 1, 'version') : ''), ((t.links || []).length ? plural((t.links || []).length, 'project file') : '')].filter(Boolean).join(' · '), more: 1 }),
-        row('ds-tools', 'list', 'More tools', { small: nl ? plural(nl, 'project file') : '', more: 1 })]), /* the desktop's DAW, Track menu (versions, audio folders, DAW project files) and power features (Edit song, credits) */
-      card([inCol && !ro ? row('ds-rm', 'x', 'Remove from project') : '', ro ? '' : row('ds-del', 'trash', 'Delete', { danger: 1, confirm: 'Click again to delete' })])].join('');
+      /* owner: organized by function: Edit (Edit song first), Listen, Files, DAW, then Remove / Delete (the delete window) */
+      card([ro ? '' : row('ds-edit', 'edit', 'Edit song'), row('ds-meta', 'list', 'Details & credits'), ro ? '' : row('ds-notes', 'sheet', 'Notes', { small: dsCur(t).note ? '1 note' : '', more: 1 }), ro ? '' : row('ds-replace', 'upload', 'Replace audio'), stems && !ro ? row('ds-stems', 'wave', 'Split stems') : '']),
+      card([row('ds-queue', 'next', 'Add to queue'), row('ds-insights', 'chart', 'Insights', { small: plural(t.plays || 0, 'play'), more: 1 })]),
+      card([row('ds-export', 'save', 'Export…'), here ? row('ds-move', 'move', 'Move', { more: 1 }) : '', ro ? '' : row('ds-dup', 'copy', 'Duplicate', { more: 1 })]),
+      card([window.tpDesktop && tpDesktop.proj && !ro ? ((L => L ? row('ds-daw', DAW_SVG[L.daw] || 'play', `Open in ${dawName(L.daw)}`) : row('ds-daw', 'link', 'Link DAW session', { more: 1 }))((t.links || [])[t.linkDef] || (t.links || [])[0])) : '', ro ? '' : row('ds-tm', 'folder', 'Track Menu', { small: [((t.versions || []).length ? plural((t.versions || []).length + 1, 'version') : ''), ((t.links || []).length ? plural((t.links || []).length, 'project file') : '')].filter(Boolean).join(' · '), more: 1 })]),
+      card([ro ? '' : row('deltrack-ask', 'trash', 'Delete…', { danger: 1 })])].join('');
     return `<div class="ds ds-main"><section class="ds-l"><span class="ds-lx">${X}</span><span class="ds-cd" aria-hidden="true"><span class="ds-disc cmark ${S.cur === t.id && S.playing ? 'on' : ''}" style="--m:${cmarkMask()}"></span></span><h2 class="ds-title">${esc(dispTitle(t))}</h2>
       <p class="ds-meta">${esc([verDur(t) ? dsLen(verDur(t)) : '', dsKeyTxt(t.key), t.bpm ? t.bpm + ' BPM' : ''].filter(Boolean).join(' • '))}</p>${srcChip(t, 'src-ds')}
       <div class="ds-strip">${wave()}<p class="ds-file" data-dsfile="${keyOf(t)}">${esc(DS.files[keyOf(t)] ? DS.files[keyOf(t)].name : '')}</p></div><button class="btn sm ds-more" data-act="ds-info" data-id="${t.id}">More info</button></section>
@@ -21179,7 +21194,7 @@ function dsAct(a, el, id, k) {
     case 'ds-edit': closeModal(); act('edit', { dataset: { id } }); break;
     case 'ds-meta': act('meta-open', { dataset: { id } }); break;
     case 'ds-tm': act('tm-open', { dataset: { id } }); break;
-    case 'ds-export': act('bulk-export', { dataset: { k: id } }); break;
+    case 'ds-export': if (digitalSong(t)) { act('bulk-export', { dataset: { k: id } }); break; } openModal('expsong', id); break; /* owner: Export opens the export controls */
     case 'ds-move': { const T = targetsMenu([id], 'ds-moveto', ''); if (!T.length) { toast('Make another project first'); break; } near([{ head: 'Move to' }, ...T]); break; }
     case 'ds-moveto': act('bulk-move', el); { const c = dsProj(); if (c && !c.tracks.includes(t.id)) closeModal(); else dsRe(); } break;
     case 'ds-dup': { const T = targetsMenu([id], 'dup-to'); near([{ head: 'Duplicate' }, { label: 'Here', act: 'bulk-dup', k: id, icon: 'copy' }, ...(T.length ? [{ sep: 1 }, { head: 'To another project' }, ...T] : [])]); break; }
