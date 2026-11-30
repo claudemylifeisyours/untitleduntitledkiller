@@ -22,6 +22,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Albums in the Music Store can have a vinyl: switch between CD and Vinyl on the album page.
 - Content Drawer covers: double-click opens the cover; right-click to link a Photoshop or Illustrator file or save it to the cloud.
 - The Unmixed status dot no longer squeezes into a line. Play on says just "No other devices are online".
+- Soundboard: Discord mode plays your sounds and your voice through a virtual mic (pick CABLE Output as your mic in Discord); your voice always stays louder than the sounds. A Mic slider sits next to Vol, and every sound has its own Volume… on right-click.
 
 ## 2.0.149 · 2026-11-29
 
