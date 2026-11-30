@@ -8358,6 +8358,7 @@ function buildVinyl(root, lightUI) {
   jacket.add(new T3.Mesh(geoJoin([1, -1].map(sy => [new T3.BoxGeometry(S0 - .06, .03, t - .06), m4(0, sy * (S0 / 2 - .015), 0)])), card)); // top and bottom edges (one draw), set back .03 from the front and back faces: flush they shared the faces' depth and the card colour z-fought through the print along the top and bottom edges
   const f = plane('vFront', new T3.PlaneGeometry(S0, S0), null, jacket); f.position.z = t / 2;
   const b = plane('vBack', new T3.PlaneGeometry(S0, S0), null, jacket); b.position.z = -t / 2; b.rotation.y = Math.PI;
+  { const lin = new T3.PlaneGeometry(S0 - .06, S0 - .06), l1 = new T3.Mesh(lin, card), l2 = new T3.Mesh(lin, card); l1.position.z = t / 2 - .02; l1.rotation.y = Math.PI; l2.position.z = -t / 2 + .02; jacket.add(l1, l2); } /* owner: tilted with the record out, you saw straight through the jacket (each printed face is drawn from outside only). A real sleeve's two walls are card inside: these linings face inward, just inside the prints */
   const sp = plane('vSpine', new T3.PlaneGeometry(S0, t), null, jacket); sp.position.x = -S0 / 2; sp.rotation.set(0, -Math.PI / 2, -Math.PI / 2); // letter tops face the front
   // inner sleeve: printed paper, both faces
   const inner = new T3.Group(); root.add(inner); const iw = SHEETS.vInner.w * k, im = printM('vInner');
