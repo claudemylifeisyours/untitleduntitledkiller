@@ -424,6 +424,7 @@ textarea.field { resize: vertical; }
 .zd-ut { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--panel2); border: 1px solid var(--line); }
 .zd-ut > span { flex: 1; display: flex; flex-direction: column; min-width: 0; } .zd-ut small { color: var(--ink2); font-size: 13px; }
 .ut-row { flex-wrap: nowrap; } .ut-row .field { flex: 1; min-width: 0; } .ut-row .btn { flex: none; }
+.lk-sec { margin: 12px 0 8px; padding: 12px 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } .lk-kind { margin-top: 8px; align-items: center; gap: 10px; } .lk-st { margin: 6px 0 0; color: var(--ink2); min-height: 1.5em; } .lk-st.err { color: var(--ink); font-weight: 600; }
 .ut-st { margin: 6px 0 0; color: var(--ink2); min-height: 1.5em; }
 .ut-sec { margin-top: 12px; } .ut-top { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
 .ut-covs { display: flex; align-items: center; gap: 10px; color: var(--ink2); } .ut-covs figure { margin: 0; text-align: center; } .ut-covs figcaption { font-size: 12.5px; color: var(--ink2); margin-top: 4px; }
@@ -1666,6 +1667,8 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-lkm, .cdr-clm { position: absolute; right: 4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: rgba(0,0,0,.74); color: #fff; } .cdr-lkm { top: 4px; } .cdr-clm { bottom: 4px; } /* bh-drawer-sendto: linked copy, lives in the cloud */
 .ds-q { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line, rgba(128,128,128,.4)); background: var(--p3, transparent); color: inherit; font: inherit; font-size: 14px; }
 .ds-list { max-height: 44vh; overflow: auto; margin-top: 8px; border: 1px solid var(--line, rgba(128,128,128,.3)); border-radius: 8px; } .ds-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-size: 14px; } .ds-row:hover { background: var(--p4); } .ds-row.on { background: color-mix(in srgb, var(--pt) 22%, var(--p3)); outline: 1px solid var(--pt); outline-offset: -1px; } .ds-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 0; background: none; color: inherit; padding: 0; flex: none; } .ds-mv { margin-left: 8px; white-space: nowrap; }
+.cdr-main { position: absolute; right: 4px; top: 4px; padding: 0 5px; border-radius: 4px; background: var(--acc); color: #06080c; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 16px; } .ps.psui .cdr-main { font-size: 12px; line-height: 18px; padding: 0 6px; }
+.dsg-tag { flex: none; padding: 0 5px; border-radius: 4px; background: var(--acc); color: #06080c; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 16px; } .dsg-tag.ln { background: var(--panel3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); } .ps.psui .dsg-tag { font-size: 12px; line-height: 18px; }
 .cdr-pin { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; border-radius: 4px; background: rgba(0,0,0,.74); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 16px; }
 .cdr-ren { width: 100%; height: 22px; padding: 0 4px; border-radius: 4px; border: 1px solid var(--pt2); background: var(--p1); color: var(--pt); font: 600 12.5px var(--f); }
 .cdr-empty { grid-column: 1 / -1; margin: 16px 4px; color: var(--pt2); font-size: 13px; }
@@ -5437,6 +5440,7 @@ function normalize() {
   S.cols.forEach(c => { c.mine = !!c.mine; c.archived = !!c.archived; if (!Array.isArray(c.kids)) c.kids = []; c.kids = c.kids.filter(id => col(id) && id !== c.id); if (c.parent && !(col(c.parent) && isFolder(col(c.parent)))) delete c.parent; });
   if (!['tracks', 'cd'].includes(S.projTab)) S.projTab = 'tracks';
   if (S.filter !== 'all' && !ST[S.filter]) S.filter = 'all';
+  cdRelink(); /* bh-cdlink */
 }
 
 /* ---------- file storage (IndexedDB) ---------- */
@@ -7398,6 +7402,10 @@ function openModal(kind, id, x = {}) {
   } else if (kind === 'conv') {
     const desk = !!(window.tpDesktop && tpDesktop.conv); UI.convFiles = [];
     h = `<h2>Convert & download</h2><p class="faint small" style="margin:0">Turn a link, a video or an audio file into an MP3 or WAV. Only download music you have the rights to.</p>
+    <div class="lk-sec" id="lk-sec"><label class="lab" for="lk-url">Add to Library by link</label>
+      <div class="crow ut-row"><input class="field" id="lk-url" placeholder="Untitled or SoundCloud link" autocomplete="off" spellcheck="false" aria-label="Untitled project link or SoundCloud playlist or album link"><button class="btn" data-act="lk-go" id="lk-go">${ico('plus', 15)} Add to Library</button></div>
+      <div class="crow lk-kind"><span class="faint small">Add it as</span>${seg('lkkind', [['album', 'Album'], ['project', 'Project']], S.lkKind === 'project' ? 'project' : 'album', 'lk-kind')}<span class="faint small">An album is a Local album in Library › Albums. A project is an ordinary project.</span></div>
+      <p class="small lk-st" id="lk-st" role="status" aria-live="polite"></p></div>
     ${desk ? `<label class="lab" for="cv-url">Link</label><input class="field" id="cv-url" placeholder="Paste a YouTube or video link" autocomplete="off">` : ''}
     <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="cv-pick">${ico('upload', 14)} ${desk ? 'Or choose' : 'Choose'} video or audio files…</button><span class="faint small" id="cv-files"></span></div>
     <div class="two"><div><label class="lab">Format</label>${seg('cvfmt', [['mp3', 'MP3'], ['wav', 'WAV']], S.convFmt || 'mp3', 'cv-fmt', 'full')}</div>
@@ -7442,6 +7450,7 @@ function openModal(kind, id, x = {}) {
     <div class="qrbox"><video id="qr-video" playsinline muted></video><div class="qr-frame"><i></i></div><p class="qr-msg" id="qr-msg">Starting camera…</p></div>
     <div class="crow"><div class="sel box wide" style="flex:1;min-width:0"><select id="qr-cam" aria-label="Camera"><option value="">Default camera</option></select></div><button class="btn sm" data-act="qr-photo">${ico('image', 14)} Use a photo</button></div>
     <div id="qr-result"></div>`;
+  } else if (kind === 'lkdone') { h = lkDoneHTML(); /* bh-linkadd */
   } else if (kind === 'zipdone') { h = zipDoneHTML(id); /* bh-zipimp */
   } else if (kind === 'utmatch') { h = utHTML(id);
   } else if (kind === 'tg') { h = tgModalHTML(id); /* bh-social-tg: chat info, new channel, join, forward, poll, folder */
@@ -7454,7 +7463,7 @@ function openModal(kind, id, x = {}) {
     <div class="dropzone" id="m-drop">${ico('import', 26)}<b>Drop the .zip here</b><span class="faint small">or loose audio and image files</span><button class="btn sm primary" data-act="zip-pick">Choose files</button></div>
     <p class="faint small" id="m-status" role="status"></p>`;
   }
-  md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'zipdone' || kind === 'instlink' ? 'Done' : kind === 'cloudask' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
+  md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'zipdone' || kind === 'lkdone' || kind === 'instlink' ? 'Done' : kind === 'cloudask' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
   md.classList.toggle('wide', kind === 'meta' || kind === 'lstyle' || kind === 'family' || kind === 'cloudmgr' || kind === 'utmatch'); md.classList.toggle('xwide', kind === 'cloudmgr' || kind === 'themes'); md.classList.toggle('covm', kind === 'covers' || kind === 'covcam' || kind === 'trackmenu' || kind === 'ficon'); md.classList.toggle('clogm', kind === 'changelog' || kind === 'qr');
   md.classList.toggle('pfm', kind === 'profile'); /* bh-artist-desk: the profile window, header picture edge to edge */
   md.classList.toggle('ownfoot', kind === 'dsend' || kind === 'dtool' || kind === 'qdraw' || kind === 'dstyle'); md.classList.toggle('qdm', kind === 'qdraw'); /* these windows have their own Close/Cancel in the footer: no second row under it */ md.classList.toggle('dsm', kind === 'details'); if (kind !== 'details') md.classList.remove('dsv'); /* Song Details sheet (bh-details) */
@@ -9081,6 +9090,85 @@ function switchDesign(c, id, quiet) {
 }
 // when a project's cover changes, bring up the CD design linked to it
 function designForCover(c) { if (!c || !S.cd.designs || !S.cd.designs[c.id]) return; const { D, all } = designSet(c); const m = all.find(x => x.$.cover && x.$.cover === c.cover); if (m && m !== D) { switchDesign(c, m.$.id, true); toast('CD design: ' + m.$.name); } }
+/* bh-cdlink: link or duplicate a CD / vinyl design to another project, and pick a project's main CD and main vinyl.
+   A design is one document: S.cd.designs[project] (the main one) or one of S.cd.alts[project]. It holds the CD and, when it has one, the vinyl (d.vinyl).
+   Link to project puts the very same design in the other project, so an edit shows in both; S.cd.ln[project][designId] remembers the project it came from, and cdRelink() makes the link again when the library loads.
+   Duplicate to project puts an independent copy there. The main CD is the design in S.cd.designs[project]; the main vinyl is the vinyl on that design.
+   Make main vinyl swaps the vinyl documents of two designs and S.cd.vo[project][designId] remembers whose vinyl a design holds, so each vinyl keeps its own design's name in the lists. */
+const dsgAll = c => { const D = c && (S.cd.designs || {})[c.id]; if (D && typeof D === 'object' && !D.$) D.$ = { id: uid(), name: 'Design 1', n: 1, cover: null }; return D && typeof D === 'object' ? [D, ...(Array.isArray((S.cd.alts || {})[c.id]) ? S.cd.alts[c.id] : [])].filter(d => d && typeof d === 'object' && d.$) : []; };
+const dsgById = (c, id) => dsgAll(c).find(d => d.$.id === id) || null;
+const dsgVo = (c, d) => (((S.cd.vo || {})[c.id]) || {})[d.$.id] || d.$.id;
+const dsgVinHolder = (c, origin) => dsgAll(c).find(d => d.vinyl && typeof d.vinyl === 'object' && dsgVo(c, d) === origin) || null;
+const dsgTargets = c => cdList().filter(o => o.id !== c.id && !isFolder(o) && !cdNoEdit(o));
+const dsgShared = (c, d) => Object.keys(S.cd.designs || {}).some(id => id !== c.id && dsgAll({ id }).includes(d));
+function dsgSwapVin(c, A, B) {
+  S.cd.vo = S.cd.vo || {}; const T = S.cd.vo[c.id] || (S.cd.vo[c.id] = {}), a = A.vinyl, b = B.vinyl, oa = dsgVo(c, A), ob = dsgVo(c, B);
+  if (b) A.vinyl = b; else delete A.vinyl; if (a) B.vinyl = a; else delete B.vinyl;
+  const set = (d, o, has) => { if (has && o !== d.$.id) T[d.$.id] = o; else delete T[d.$.id]; }; set(A, ob, !!b); set(B, oa, !!a);
+  if (!Object.keys(T).length) delete S.cd.vo[c.id];
+}
+function dsgDone(c, msg) { save(); UI.cdSel = null; if (typeof H !== 'undefined') H.col = null; refresh(); if (C3 && cdActive()) { buildCase(); cdDirty(); } if (msg) toast(msg); }
+function dsgMainCd(c, did) {
+  const M = (S.cd.designs || {})[c.id], X = dsgById(c, did); if (!M || !X || X === M || cdNoEdit(c)) return false;
+  switchDesign(c, did, true); dsgSwapVin(c, X, M); /* the vinyl stays the one it was */
+  if (X.$.cover && c.covers.some(k => k.id === X.$.cover)) c.cover = X.$.cover; dsgDone(c, X.$.name + ' is now the main CD'); return true;
+}
+function dsgMainVin(c, origin) {
+  const M = (S.cd.designs || {})[c.id], H2 = dsgVinHolder(c, origin); if (!M || !H2 || H2 === M || cdNoEdit(c)) return false;
+  dsgSwapVin(c, M, H2); const n = (dsgById(c, origin) || H2).$.name; dsgDone(c, n + ' is now the main vinyl'); return true;
+}
+function dsgPut(dst, d) { if (!S.cd.designs[dst.id]) S.cd.designs[dst.id] = d; else { S.cd.alts = S.cd.alts || {}; (S.cd.alts[dst.id] = Array.isArray(S.cd.alts[dst.id]) ? S.cd.alts[dst.id] : []).push(d); } }
+function dsgLink(src, did, dst) {
+  const d = dsgById(src, did) || dsgVinHolder(src, did); if (!d || !dst || dst.id === src.id || cdNoEdit(dst)) return false;
+  if (dsgAll(dst).some(x => x === d || x.$.id === d.$.id)) { toast(d.$.name + ' is already in ' + dst.name); return false; }
+  dsgPut(dst, d); S.cd.ln = S.cd.ln || {}; (S.cd.ln[dst.id] = S.cd.ln[dst.id] || {})[d.$.id] = src.id; (S.cd.fmts = S.cd.fmts || {})[dst.id] = 'cd100';
+  save(); refresh(); toast(`${d.$.name} is linked to ${dst.name}. Changes show in both.`); return true;
+}
+function dsgDup(src, did, dst) {
+  const d = dsgById(src, did) || dsgVinHolder(src, did); if (!d || !dst || dst.id === src.id || cdNoEdit(dst)) return false;
+  const nd = JSON.parse(JSON.stringify(d)), n = Math.max(0, ...dsgAll(dst).map(x => x.$.n || 0)) + 1;
+  nd.$ = { id: uid(), name: String(d.$.name || 'Design').slice(0, 40), n, cover: null }; dsgPut(dst, nd); (S.cd.fmts = S.cd.fmts || {})[dst.id] = 'cd100';
+  save(); refresh(); toast(`${nd.$.name} is copied to ${dst.name}. The copy is separate.`); return true;
+}
+function dsgUnlink(c, did) {
+  const d = dsgById(c, did); if (!d || !dsgShared(c, d)) return false; const cp = JSON.parse(JSON.stringify(d));
+  if (S.cd.designs[c.id] === d) S.cd.designs[c.id] = cp; else { const al = S.cd.alts[c.id], i = al.indexOf(d); if (i >= 0) al[i] = cp; }
+  if (S.cd.ln && S.cd.ln[c.id]) { delete S.cd.ln[c.id][did]; if (!Object.keys(S.cd.ln[c.id]).length) delete S.cd.ln[c.id]; }
+  dsgDone(c, d.$.name + ' is now its own copy in ' + c.name); return true;
+}
+/* the library has just loaded: linked designs become one design again (the first project's copy is the one that stays) */
+function cdRelink() {
+  const ln = S.cd && S.cd.ln; if (!ln || typeof ln !== 'object') return;
+  for (const [dst, rows] of Object.entries(ln)) {
+    if (!rows || typeof rows !== 'object') { delete ln[dst]; continue; }
+    for (const [did, src] of Object.entries(rows)) {
+      const a = dsgById({ id: dst }, did), b = dsgById({ id: String(src) }, did); if (!a || !b) { delete rows[did]; continue; }
+      if (a !== b) { if (S.cd.designs[dst] === a) S.cd.designs[dst] = b; else { const al = S.cd.alts[dst], i = al ? al.indexOf(a) : -1; if (i >= 0) al[i] = b; } }
+    }
+    if (!Object.keys(rows).length) delete ln[dst];
+  }
+}
+/* the small tags in the design lists: Main CD, Main vinyl, Linked */
+function dsgTags(c, d) { const M = (S.cd.designs || {})[c.id], out = []; if (!d || !d.$) return out; if (d === M) out.push('Main CD'); if (M && M.vinyl && dsgVo(c, M) === d.$.id) out.push('Main vinyl'); if (dsgShared(c, d)) out.push('Linked'); return out; }
+const dsgTagsHTML = (c, d) => dsgTags(c, d).map(t => `<em class="dsg-tag${t === 'Linked' ? ' ln' : ''}">${t}</em>`).join('');
+/* the menu items for one design: want 'cd' (a CD in the drawer), 'vin' (a vinyl) or both */
+function dsgItems(c, did, want) {
+  if (!c || cdNoEdit(c)) return []; const M = (S.cd.designs || {})[c.id], d = dsgById(c, did), vh = dsgVinHolder(c, did), out = [], k = `${c.id}/${did}`;
+  if (!d && !vh) return out;
+  if (want !== 'vin' && d && d !== M) out.push({ label: 'Make main CD', act: 'dsg-main', k: k + '/cd', icon: 'disc' });
+  if (want !== 'cd' && vh && vh !== M) out.push({ label: 'Make main vinyl', act: 'dsg-main', k: k + '/vin', icon: 'disc' });
+  const tg = dsgTargets(c).map(o => ({ label: o.name, id: o.id + '/' + k, cover: pcov(o, 60), covAt: covAt(o, 60), has: true })); /* a picture tile carries only an id: the target, the project and the design */
+  out.push({ label: 'Link to project', icon: 'link', grid: true, sub: tg.map(x => ({ ...x, act: 'dsg-link' })) }, { label: 'Duplicate to project', icon: 'copy', grid: true, sub: tg.map(x => ({ ...x, act: 'dsg-dup' })) });
+  if (d && dsgShared(c, d)) out.push({ label: 'Unlink (keep a copy here)', act: 'dsg-unlink', k, icon: 'x' });
+  return out;
+}
+/* the CD Player's menu: this disc's design, and the project's other designs to make main */
+function dsgPlayerItems(c) {
+  if (!c || cdNoEdit(c) || !(S.cd.designs || {})[c.id]) return []; const all = dsgAll(c), M = S.cd.designs[c.id], cur = dsgItems(c, M.$.id).filter(x => x.sub || x.act === 'dsg-unlink'), out = [{ sep: 1 }, { head: M.$.name + ' · Main' }, ...cur];
+  const pick = (label, list, kind) => list.length ? { label, icon: 'disc', sub: list.map(d => ({ label: d.$.name, act: 'dsg-main', k: `${c.id}/${d.$.id}/${kind}`, icon: 'disc' })) } : null;
+  const cd = pick('Make main CD', all.filter(d => d !== M), 'cd'), vin = pick('Make main vinyl', all.filter(d => d.vinyl && d !== M).map(d => dsgById(c, dsgVo(c, d)) || d), 'vin');
+  if (cd) out.push(cd); if (vin) out.push(vin); return out;
+}
 /* the CD Creator keeps at most 6 project tabs open: opening another closes the one used longest ago (the app autosaves, so nothing is lost) */
 const CD_TABS_MAX = 6;
 /* a project's CD and its vinyl are separate documents: each has its own tab (tabKey), its own sheet, selection and undo history, and opening one never changes the other */
@@ -9223,7 +9311,7 @@ function cdHomeHTML() {
   const grp = (g, n) => { const ks = grpCD(g), k = ks[0] ? pcolors(ks[0]) : ['#333', '#222']; return `<div class="cdf cdf-stack cdf-fam" role="button" tabindex="0" data-act="cdh-folder" data-id="grp:${g.id}" style="--n:${n}" title="${esc(g.name)} · ${plural(ks.length, 'CD')}"><div class="cdf-th" style="--g1:${k[0] || '#333'};--g2:${k[1] || k[0] || '#222'}">${shelfOf(ks.map(c => ({ u: artFull(c) || '', name: c.name, style: pcov(c) })), ks.length)}</div>
       <div class="cdf-m"><span><b title="${esc(g.name)}">${ico('folder', 13)} ${esc(g.name)}</b><small>Group · ${plural(ks.length, 'CD')}</small></span><button class="ico" data-act="cdh-grpmore" data-id="${g.id}" aria-label="More">${ico('dots', 16)}</button></div></div>`; };
   const vcard = (d, n) => `<div class="cdf" role="button" tabindex="0" data-act="cdh-variant" data-id="${fc.id}" data-k="${d.$.id}" style="--n:${n}"><div class="cdf-th">${ui3d() ? model3d(fc, varArt(fc, d), 'case') : `<span class="cdf-art">${varArt(fc, d)}</span>`}</div>
-      <div class="cdf-m"><span><b title="${esc(d.$.name)}">${esc(d.$.name)}</b><small>${d === S.cd.designs[fc.id] ? 'Current design' : esc(fc.name)}</small></span></div></div>`;
+      <div class="cdf-m"><span><b title="${esc(d.$.name)}">${esc(d.$.name)}</b><small>${d === S.cd.designs[fc.id] ? 'Current design' : esc(fc.name)}${dsgTagsHTML(fc, d)}</small></span></div></div>`;
   return `<div class="cdh">
     ${cdhSideHTML(H)}
     <section class="cdh-main"><header class="cdh-top">${grpOpen ? `<h2 class="cdh-crumbs"><button data-act="cdh-folder" data-id="">Projects</button>${ico('chevR', 14)}<span>${esc(grpOpen.name)}</span></h2>` : famOpen ? `<h2 class="cdh-crumbs"><button data-act="cdh-folder" data-id="">Projects</button>${ico('chevR', 14)}<span>${esc(famOpen.name)}</span></h2>` : fc ? `<h2 class="cdh-crumbs"><button data-act="cdh-folder" data-id="">Projects</button>${famUp ? `${ico('chevR', 14)}<button data-act="cdh-folder" data-id="fam:${famUp.id}">${esc(famUp.name)}</button>` : ''}${ico('chevR', 14)}<span>${esc(fc.name)}</span></h2>` : `<h2>${models ? 'View models' : 'Projects'}</h2>`}<span class="grow"></span>
@@ -9703,8 +9791,11 @@ function drwVAssets(c, fid) {
 function drwDesigns(c, vin) {
   const B = (S.cd.designs || {})[c.id]; if (!B || typeof B !== 'object') return []; const alts = Array.isArray((S.cd.alts || {})[c.id]) ? S.cd.alts[c.id] : [];
   return [B, ...alts].filter(d => d && typeof d === 'object').sort((a, b) => ((a.$ && a.$.n) || 0) - ((b.$ && b.$.n) || 0)).map((d, i) => ({ d, id: String((d.$ && d.$.id) || (d === B ? 'main' : 'alt' + i)).replace(/[^\w-]/g, '_'), name: String((d.$ && d.$.name) || 'Design ' + ((d.$ && d.$.n) || i + 1)).slice(0, 60) }))
-    .filter(x => !vin || (x.d.vinyl && typeof x.d.vinyl === 'object')).map(x => ({ ...x, type: vin ? 'vnd' : 'cdd', src: (vin ? 'vnd:' : 'cdd:') + x.id }));
+    .filter(x => !vin || (x.d.vinyl && typeof x.d.vinyl === 'object')).map(x => ({ ...x, type: vin ? 'vnd' : 'cdd', src: (vin ? 'vnd:' : 'cdd:') + x.id }))
+    .map((x, i, L) => { if (!vin || !x.d.$) return x; const o = String(dsgVo(c, x.d)).replace(/[^\w-]/g, '_'); if (o === x.id) return x; const n = L.find(y => y.id === o); return { ...x, id: o, name: n ? n.name : x.name, src: 'vnd:' + o }; }); /* bh-cdlink: a vinyl keeps its own design's name after Make main vinyl moved it */
 }
+const dsgMainFold = (c, f) => { if (!f || f.k !== 'des') return false; const x = drwDesigns(c, !!f.vin).find(y => y.id === f.did); return !!x && x.d === (S.cd.designs || {})[c.id]; }; /* a design's folder in Artwork › CDs / Vinyl */
+const dsgMainTag = a => { const x = drwDesOf(a); return !!x && x.d === (S.cd.designs || {})[a.c.id]; };
 const drwDesOf = a => drwDesigns(a.c, a.type === 'vnd').find(x => x.src === a.src) || null;
 const drwDesThumb = a => { const x = drwDesOf(a); return (x && x.d.$ && x.d.$.cover && srcs['art:' + x.d.$.cover]) || artFull(a.c) || ''; };
 const drwNoPath = a => !!a && a.type === 'daw' && !!(a.L && a.L.file); /* a dropped DAW file: only a copy is kept, the DAW can't open it from here */
@@ -10136,7 +10227,7 @@ function drwPaintBar() {
 function drwTileHTML(a, flat) {
   const tags = a.it.tags || [], parts = a.it.parts || [], art = drwTileArt(a), k = drwAKind(a);
   return `<div class="cdr-a" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="a" data-type="${a.type}" data-ty="${k}" style="--tint:${DRW_TINT[k] || DRW_TINT.folder}" data-c="${a.c.id}" data-k="${esc(a.src)}">`
-    + `<span class="cdr-th ${art.cls}${coWhoOf(a.c, a) ? ' co-b' : ''}">${coTileBadge(a.c, a)}${a.it.cst === 'declined' ? '<i class="co-dec" title="Declined">Declined</i>' : ''}${art.h}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
+    + `<span class="cdr-th ${art.cls}${coWhoOf(a.c, a) ? ' co-b' : ''}">${coTileBadge(a.c, a)}${a.it.cst === 'declined' ? '<i class="co-dec" title="Declined">Declined</i>' : ''}${/^(cdd|vnd)$/.test(a.type) && dsgMainTag(a) ? '<i class="cdr-main" title="' + (a.type === 'vnd' ? 'The project\'s main vinyl' : 'The project\'s main CD') + '">Main</i>' : ''}${art.h}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
     + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : (a.kind || DRW_TYPE[a.type][2]) + (drwNoPath(a) ? ' · copy saved' : '') + (drwBeatInfo(a) ? ' · ' + drwBeatInfo(a) : '') + (S.cd.drawerView === 'list' && DRW.meta[a.src] && DRW.meta[a.src].size ? ' · ' + bytesTxt(DRW.meta[a.src].size) : ''))}</span>`
     + `<span class="cdr-dt" title="${esc(a.kind || DRW_TYPE[a.type][2])}">${esc(a.kind || DRW_TYPE[a.type][2])}</span><span class="cdr-di">${esc([drwDate(a.it.at || (DRW.meta[a.src] || {}).at), flat && drwProjects().length > 1 ? a.c.name : '', drwNoPath(a) ? 'copy saved' : '', drwBeatInfo(a)].filter(Boolean).join(' · '))}</span>`
     + `<span class="cdr-tags">${tags.slice(0, 3).map(t => `<i class="cdr-tag">${esc(t)}</i>`).join('')}${tags.length > 3 ? `<i class="cdr-tag">+${tags.length - 3}</i>` : ''}</span></div>`;
@@ -10145,7 +10236,7 @@ function drwTileHTML(a, flat) {
 function drwFolderHTML(kind, c, loc, name, sub, cover, badge, o) {
   o = typeof o === 'string' ? { by: o } : o || {}; const ty = o.ty || (kind === 'p' ? 'proj' : 'folder'), peek = o.peek || '', pc = kind === 'p' && cover ? `<img class="cdr-pc" src="${esc(cover)}" alt="" draggable="false">` : '';
   return `<div class="cdr-a cdr-f${o.cls ? ' ' + o.cls : ''}" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="${kind}" data-ty="${ty}" style="--tint:${DRW_TINT[ty] || DRW_TINT.folder}" data-c="${c ? c.id : ''}" data-k="${esc(loc)}" data-drop="${esc(loc)}"${o.tid ? ` data-song="${esc(o.tid)}"` : ''}>`
-    + `<span class="cdr-th cdr-fold ${peek || pc ? 'hasp' : ''}${o.by ? ' co-b' : ''}">${o.by ? coBadge(o.by) : ''}<i class="cdr-tyi">${badge || drwSvg(ty, 34)}</i>${peek}${pc}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-dt">${kind === 'p' ? 'Project' : 'Folder'}</span><span class="cdr-di">${esc(o.cnt || sub)}</span><span class="cdr-tags"></span></div>`;
+    + `<span class="cdr-th cdr-fold ${peek || pc ? 'hasp' : ''}${o.by ? ' co-b' : ''}">${o.by ? coBadge(o.by) : ''}<i class="cdr-tyi">${badge || drwSvg(ty, 34)}</i>${peek}${pc}${o.main ? '<i class="cdr-main" title="The project\'s main ' + (o.ty === 'vinyl' ? 'vinyl' : 'CD') + '">Main</i>' : ''}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-dt">${kind === 'p' ? 'Project' : 'Folder'}</span><span class="cdr-di">${esc(o.cnt || sub)}</span><span class="cdr-tags"></span></div>`;
 }
 /* what a folder says it holds, in its own words */
 function drwSubFor(c, f, ty, lbl, n) {
@@ -10191,7 +10282,7 @@ function drwPaintGrid() {
   const cov = c => { const cv = c.cover && (c.covers || []).find(x => x.id === c.cover) || (c.covers || [])[0]; return cv ? srcs['thumb:' + cv.id] || srcs['art:' + cv.id] || '' : ''; };
   const items = c => plural(drwAssets(c, true).length, 'asset'), kind = V.kind || 'projects', K = DRW_KINDS.find(k => k[0] === kind), inK = c => { if (!K[2]) return items(c); if (K[2] === 'tycds' || K[2] === 'tyvins') return plural(drwDesigns(c, K[2] === 'tyvins').length, 'design'); const f = drwTypeFolder(kind, c); return plural((f ? drwAssets(c, true).filter(a => drwSub(c, f.id).has(drwIn(c, a))).length : 0) + drwTypeAssets(c, K[2]).length, 'file'); };
   const lbl = (c, f) => c.vlib === 'mgr' && /^(mart|martist|mpj|mproj|mal)$/.test(f.k) ? 'song' : 'asset', face = (c, f) => { const A = f.artist && drwArtistOf(f.artist), pic = A && drwArtPic(A), own = (drwOf(c).icons || {})[f.id]; return { cover: pic || '', badge: A ? (pic ? '' : drwArtFace(A, 34)) : (c.vlib ? f.pre || own : own) ? drwIconHTML(c, f.id, 28) : '' }; };
-  DRW.amT++; const fold = (cc, f, em) => { const x = face(cc, f), ty = drwFKind(f), n = em != null ? em : drwCount(cc, f.id); return drwFolderHTML('f', cc, drwLoc(cc.id, f.id), f.name, em != null ? 'Empty' : drwSubFor(cc, f, ty, lbl(cc, f), n), x.cover, x.badge, { ty, by: f.co && f.co.u, tid: f.k === 'trk' ? f.tid : '', cnt: plural(n, lbl(cc, f)), cls: em != null ? 'cdr-em' : '', peek: em != null || x.badge || x.cover ? '' : drwPeekFor(cc, f, ty) }); };
+  DRW.amT++; const fold = (cc, f, em) => { const x = face(cc, f), ty = drwFKind(f), n = em != null ? em : drwCount(cc, f.id); return drwFolderHTML('f', cc, drwLoc(cc.id, f.id), f.name, em != null ? 'Empty' : drwSubFor(cc, f, ty, lbl(cc, f), n), x.cover, x.badge, { ty, by: f.co && f.co.u, tid: f.k === 'trk' ? f.tid : '', cnt: plural(n, lbl(cc, f)), cls: em != null ? 'cdr-em' : '', main: dsgMainFold(cc, f), peek: em != null || x.badge || x.cover ? '' : drwPeekFor(cc, f, ty) }); };
   const projTile = c => drwFolderHTML('p', c, drwTypeLoc(kind, c.id), c.name, (c.id === ((typeof cdActive === 'function' && cdActive() && cdCol()) || {}).id ? 'Editing · ' : '') + inK(c), cov(c), '', { ty: K[0] === 'cds' ? 'cd' : K[0] === 'vinyls' ? 'vinyl' : K[0] === 'acov' ? 'cover' : 'proj' });
   const groups = L => { const G = drwProjGroups(L); return G.length > 1 ? G.map(g => `<div class="cdr-sec"><h3>${g.label}</h3></div>` + g.list.map(projTile).join('')).join('') : drwSortProjects(L).map(projTile).join(''); }; /* projects grouped by what they are (Albums, EPs, Singles…) with small headers when there is more than one kind */
   let FL = '', EM = ''; if (P.c) { const L = drwSortFolders(P.c, V.folders, f => drwCount(P.c, f.id)); L.forEach(f => { const n = P.fid ? drwCount(P.c, f.id) : -1; if (P.fid && n === 0 && !drwKids(P.c, f.id).length) EM += fold(P.c, f, 0); else FL += fold(P.c, f); }); } /* inside a project, empty folders fold into one slim row: nothing to click through */
@@ -10637,7 +10728,7 @@ function drwMenu(t) {
     if (T.kind !== 'a') return drwFolderMenu(T.kind, c, T.k);
     const a = drwFind(c, T.k); if (!a) return null; const at = drwLoc(a.vfc || c.id, drwAt(a)), oth = /^(daw|link|ver|file)$/.test(a.type);
     if (a.type === 'm3d') return [{ head: a.name }, { label: 'Export 3D model…', act: 'cdr-open', icon: 'down', kbd: 'Enter' }, { sep: 1 }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* built when exported */
-    if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here */
+    if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { label: 'Export…', act: 'cdr-export', icon: 'save' }, ...(dsgItems(c, a.did, a.type === 'vnd' ? 'vin' : 'cd').length ? [{ sep: 1 }, ...dsgItems(c, a.did, a.type === 'vnd' ? 'vin' : 'cd')] : []), { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here (bh-cdlink: but it can be made main, linked or duplicated) */
     const mn = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? DRW.multi.size : 1, sendable = /^(upload|file)$/.test(a.type) && drwOf(c).ups.some(u => u.src === a.src), clipable = sendable || (a.type === 'daw' && !!a.L), mvI = clipable ? drwMoveItems(a) : [];
     const isCov = a.type === 'cover' && a.src.startsWith('art:'), covK = isCov ? a.src.slice(4) : '', covIn = isCov && (S.cloud && S.cloud.on) && cloudCols().includes(c);
     return [{ head: a.name }, ...(isCov ? [{ label: 'Open Cover', act: 'cdr-open', icon: 'image', kbd: 'Enter' }, ...srcLinkItems(c, 'cover:' + covK), { label: covIn ? 'Saved to cloud' : 'Save to cloud', act: 'cdr-cloud', icon: covIn ? 'check' : 'upload', disabled: covIn }, { sep: 1 }] : []), oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: isCov ? undefined : 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
@@ -11379,7 +11470,7 @@ function renderPsProps() {
         <span class="psp-lab">${vin ? 'Background' : 'Insert'}</span>${vin ? '' : `<div class="crow"><button class="pso-btn psp-blank ${sd.off ? 'on' : ''}" data-act="cd-ieye" data-k="${S.cd.sheet}" aria-pressed="${!!sd.off}" title="${sd.off ? 'Give this panel its paper insert back' : 'Leave this panel blank: no paper insert at all'}">${ico('eye', 13)} ${sd.off ? 'Show the insert' : 'Leave blank'}</button></div>${sd.off ? '<p class="psp-note"><b>Blank:</b> no insert on this panel. The case is see-through here, and print files leave it out.</p>' : ''}`}
         <div class="swatches">${[...new Set(bgs)].map(b => `<button class="sw ${sd.bg === b ? 'on' : ''}" style="--c:${bgCss(b)}" data-act="cd-bg" data-k="${b}" aria-label="${b === 'silver' ? 'Unprinted silver' : b === 'none' ? 'None (tray card shows through)' : 'Color ' + b}" title="${b === 'none' ? 'None (tray card shows through)' : b === 'silver' ? 'Unprinted silver' : b}"></button>`).join('')}<label class="sw" style="--c:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);overflow:hidden" title="Custom color"><input type="color" id="cd-bg" value="${sd.bg === 'silver' || sd.bg === 'none' ? '#cccccc' : toHex(sd.bg)}" style="opacity:0;width:100%;height:100%;cursor:pointer" aria-label="Custom background color"></label></div></div>
       ${(() => { const { D, all } = designSet(c); return `<div class="psp-sec"><h4>Designs</h4>
-        <div class="dsg-list">${all.map(x => { const cv = x.$.cover && c.covers.find(k => k.id === x.$.cover), cn = cv ? c.covers.indexOf(cv) + 1 : 0; return `<button class="dsg ${x === D ? 'on' : ''}" data-act="cd-dsg" data-k="${x.$.id}" title="${x.$.cover ? 'Linked to cover ' + cn : 'Not linked to a cover'}">${cv && srcs['art:' + cv.id] ? `<i class="dsg-cv" style="background-image:url(${lod(srcs['art:' + cv.id], 40)})"${lodAttr(srcs['art:' + cv.id], 40)}></i>` : `<i class="dsg-cv none">${ico('disc', 12)}</i>`}<span>${esc(x.$.name)}</span>${x.$.cover ? `<small>Cover ${cn || '?'}</small>` : ''}</button>`; }).join('')}</div>
+        <div class="dsg-list">${all.map(x => { const cv = x.$.cover && c.covers.find(k => k.id === x.$.cover), cn = cv ? c.covers.indexOf(cv) + 1 : 0; return `<button class="dsg ${x === D ? 'on' : ''}" data-act="cd-dsg" data-k="${x.$.id}" title="${x.$.cover ? 'Linked to cover ' + cn : 'Not linked to a cover'}">${cv && srcs['art:' + cv.id] ? `<i class="dsg-cv" style="background-image:url(${lod(srcs['art:' + cv.id], 40)})"${lodAttr(srcs['art:' + cv.id], 40)}></i>` : `<i class="dsg-cv none">${ico('disc', 12)}</i>`}<span>${esc(x.$.name)}</span>${dsgTagsHTML(c, x)}${x.$.cover ? `<small>Cover ${cn || '?'}</small>` : ''}</button>`; }).join('')}</div>
         <div class="crow"><button class="pso-btn" data-act="cd-dsg-menu" aria-haspopup="menu">${ico('dots', 13)} Design options</button></div>
         </div>`; })()}
       <div class="psp-sec"><h4>Package</h4>
@@ -14358,7 +14449,7 @@ function renderCDPlayer(m) {
   UI.cpI = Math.max(0, Math.min(L.length - 1, UI.cpI || 0)); UI.cpId = L[UI.cpI].id; const c = L[UI.cpI], src = cdLink(c) || c, ts = colTracks(src);
   const two = n => String(n).padStart(2, '0'), yr = (src.targetDate || '').slice(0, 4) || (src.created ? new Date(src.created).getFullYear() : '');
   const kind = (isMine(src) ? 'Digital ' : '') + (src.type === 'album' ? 'LP' : (KINDS[src.type] || 'Album'));
-  const top = `<header class="cp-top">${UI.cpGrid ? cpTools() : ''}<span class="grow"></span><button class="btn sm${UI.cpGrid ? ' cp-crfab' : ''}" data-act="cd-fromplayer" title="Open ${esc(c.name)} in the Creator">${ico('pen', 15)} Creator</button><button class="btn sm" data-act="cp-grid" aria-pressed="${!!UI.cpGrid}" title="${UI.cpGrid ? 'Back to the player' : 'All discs'} (G)">${UI.cpGrid ? ico('disc', 15) : discStack(19)} ${UI.cpGrid ? 'Player' : 'All discs'}</button></header>`;
+  const top = `<header class="cp-top">${UI.cpGrid ? cpTools() : ''}<span class="grow"></span><button class="btn sm${UI.cpGrid ? ' cp-crfab' : ''}" data-act="cd-fromplayer" title="Open ${esc(c.name)} in the Creator">${ico('pen', 15)} Creator</button>${(S.cd.designs || {})[c.id] && !cdNoEdit(c) ? `<button class="btn sm" data-act="cp-dsgmenu" aria-haspopup="menu" title="This disc's designs: main CD, main vinyl, link or duplicate to a project">${ico('dots', 15)} Designs</button>` : ''}<button class="btn sm" data-act="cp-grid" aria-pressed="${!!UI.cpGrid}" title="${UI.cpGrid ? 'Back to the player' : 'All discs'} (G)">${UI.cpGrid ? ico('disc', 15) : discStack(19)} ${UI.cpGrid ? 'Player' : 'All discs'}</button></header>`;
   if (UI.cpGrid) {
     if (UI.cpOn) { UI.cpOn = false; spLeave(); }
     if (L[UI.cpI || 0]) cdPrepare(L[Math.min(UI.cpI || 0, L.length - 1)]); /* the disc you're most likely to open is made ready while you look at the grid */
@@ -20454,10 +20545,73 @@ function utBodyHTML(c) {
 }
 async function utCoverBlob(path) { // through the worker: the desktop page can't read untitled.stream itself
   if (UI.utTest && UI.utTest.cover) return UI.utTest.cover(path);
-  if (!/^\/v1\/untitled\/cover\/[A-Za-z0-9_.-]+$/.test(String(path))) throw new Error('The cover link from Untitled is not valid');
+  if (!/^\/v1\/(untitled\/cover|soundcloud\/file)\/[A-Za-z0-9_.-]+$/.test(String(path))) throw new Error('The cover link is not valid');
   const r = await fetch(STORE_API + path); if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (e) { } throw new Error(m || 'The cover could not be downloaded'); }
   const b = await r.blob(); if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(b.type) || b.size > 15 * 1024 * 1024) throw new Error('The cover on Untitled is not a picture Compass Music Player can use');
   return b;
+}
+/* ---------- bh-linkadd: Add to Library by link (the Convert window) ----------
+   A pasted Untitled project link or SoundCloud playlist / album link lands in the Library with its cover, titles and order, as an Album (a Local
+   album) or as a Project. The worker reads the link (src/untitled.js, src/soundcloud.js); the page downloads each file through it (lkFile) and the
+   cover through utCoverBlob, then adds the songs like any added audio (newTrack, DB.put, probeDur, copyToDataFolder).
+   Untitled: only when the owner turned downloads on and did not require accounts (the worker offers no file otherwise: canImport). Anything else
+   gets one formal line and nothing is imported. SoundCloud: only songs the artist made free to download; the others are listed. No YouTube here.
+   UI.utTest (json, cover, audio) stands in for the network in tests. The desktop's own Untitled window reads titles and the cover only, never the
+   download settings, so it is not used for this. */
+const LK_UT = /^(https:\/\/)?(www\.)?untitled\.stream\/\S+$/i, LK_SC = /^(https:\/\/)?((www|m|on)\.)?soundcloud\.com\/\S+$/i;
+const LK_NO = 'Only an Untitled project link or a SoundCloud playlist or album link can be added here.';
+const LK_UT_NO = 'This Untitled project cannot be added: its owner has not turned on downloads for everyone, or requires an account. Nothing was added.';
+const lkJson = (p, b) => { const C = UI.utTest || CLD(); return C ? C.json('POST', p, b) : Promise.resolve({ ok: false, error: 'Sign in to your Compass account to add music by link.' }); };
+async function lkFile(path) { // one song's file through the worker: { blob, ext }
+  if (UI.utTest && UI.utTest.audio) return UI.utTest.audio(path);
+  if (!/^\/v1\/(untitled\/audio|soundcloud\/file)\/[A-Za-z0-9_.-]+$/.test(String(path))) throw new Error('The download link is not valid');
+  const r = await fetch(STORE_API + path); if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (e) { } throw new Error(m || 'A song could not be downloaded'); }
+  return { blob: await r.blob(), ext: r.headers.get('x-file-ext') || '' };
+}
+/* what the worker read, as { src, title, artist, cover, tracks: [{ title, artist, audio }], skipped: [{ title, why }] }, or an Error with the one line to show */
+function lkRead(d, ut) {
+  d = d || {}; const tracks = (Array.isArray(d.tracks) ? d.tracks : []).filter(t => t && typeof t.title === 'string').map(t => ({ title: t.title.trim().slice(0, 200) || 'Untitled', artist: String(t.artist || d.artist || '').trim().slice(0, 120), audio: typeof t.audio === 'string' ? t.audio : '' }));
+  if (ut) { if (!d.canImport) throw new Error(LK_UT_NO); }
+  const skipped = (Array.isArray(d.skipped) ? d.skipped : []).filter(x => x && x.title).map(x => ({ title: String(x.title).slice(0, 200), why: String(x.why || '').slice(0, 120) }));
+  for (const t of tracks.filter(t => !t.audio)) skipped.push({ title: t.title, why: ut ? 'Untitled gave no file for it' : 'No file' });
+  const ok = tracks.filter(t => t.audio); if (!ok.length) throw new Error(ut ? LK_UT_NO : 'None of the songs in that playlist are free to download, so nothing was added.');
+  return { src: ut ? 'Untitled' : 'SoundCloud', title: String(d.title || '').trim().slice(0, 120) || (ut ? 'Untitled project' : 'SoundCloud playlist'), artist: String(d.artist || '').trim().slice(0, 120), cover: typeof d.cover === 'string' ? d.cover : '', url: ut && typeof d.url === 'string' ? d.url : '', tracks: ok, skipped };
+}
+async function lkGo() {
+  const msg = (t, bad) => { const e = $('#lk-st'); if (e) { e.textContent = t; e.classList.toggle('err', !!bad); } }, inp = $('#lk-url'), link = (inp ? inp.value : '').trim(), btn = $('#lk-go'), kind = S.lkKind === 'project' ? 'project' : 'album';
+  if (UI.lkBusy) return; if (!link) return msg('Paste the link of an Untitled project, or of a SoundCloud playlist or album.', true);
+  const ut = LK_UT.test(link); if (!ut && !LK_SC.test(link)) return msg(LK_NO, true);
+  UI.lkBusy = true; if (btn) btn.disabled = true; msg('Reading the link…'); let res;
+  try { const r = await lkJson(ut ? '/v1/untitled/peek' : '/v1/soundcloud/peek', { url: link }); if (!r || !r.ok) throw new Error((r && r.error) || 'The link could not be read'); res = lkRead(r.data, ut); }
+  catch (e) { UI.lkBusy = false; if (btn && btn.isConnected) btn.disabled = false; return msg(e.message || String(e), true); }
+  closeModal(); toast(`Adding ${res.title} to your Library in the background. You can keep working.`); await lkImport(res, kind, link); UI.lkBusy = false;
+}
+async function lkImport(res, kind, link) {
+  const jobs = res.tracks.map((t, i) => ({ ...t, k: 'lk' + i })); upStart(jobs.map(j => ({ k: j.k, name: j.title, size: 1, noSize: true })), 'Downloading'); UP.force = true; UP.min = false; upPaint();
+  const c = newProject(res.title), added = [], failed = []; if (res.artist) c.artists = [res.artist];
+  if (kind === 'album') Object.assign(c, { mine: true, fromProject: false, released: true, type: 'album' }); if (res.src === 'Untitled') c.source = res.url || link;
+  let made = false;
+  try {
+    if (res.cover) { try { const b = await utCoverBlob(res.cover); await createImageBitmap(b).then(bm => bm.close()); await addCover(c, b, 'Cover'); } catch (e) { } } // a cover that cannot be used leaves the project without one
+    for (const j of jobs) {
+      upStep(j.k, 'up');
+      try {
+        const g = await lkFile(j.audio); if (!g || !g.blob || !g.blob.size) throw new Error('empty'); const ext = String(g.ext || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3', f = new File([g.blob], safeName(j.title) + '.' + ext, { type: g.blob.type || '' }), t = newTrack(f, j.title, j.artist), url = URL.createObjectURL(f);
+        await DB.put(t.id, f); t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); c.tracks.push(t.id); added.push([t, f]);
+        if (!made) { S.cols.push(c); made = true; } upStep(j.k, 'done');
+      } catch (e) { failed.push(j.title); upStep(j.k, 'err'); }
+    }
+  } finally { upEnd(); setTimeout(() => { UP.force = false; }, 6000); }
+  if (!added.length) { toast('Nothing could be downloaded, so nothing was added.'); return; }
+  save(); queueAnalysis(added.map(([t]) => keyOf(t))); copyToDataFolder(c, added);
+  UI.lkRes = { id: c.id, name: c.name, n: added.length, skipped: [...res.skipped, ...failed.map(title => ({ title, why: 'It could not be downloaded' }))], src: res.src, kind };
+  S.view = 'collection'; S.colId = c.id; refresh(); toast(`Added ${plural(added.length, 'song')} to ${c.name}`);
+  if (UI.lkRes.skipped.length) openModal('lkdone', c.id);
+}
+function lkDoneHTML() {
+  const R = UI.lkRes || { n: 0, skipped: [], name: '', kind: 'album' };
+  return `<h2>Added to your Library</h2><p class="faint">${esc(plural(R.n, 'song'))} added to the ${R.kind === 'album' ? 'album' : 'project'} <b>${esc(R.name)}</b>.${R.skipped.length ? ` ${esc(plural(R.skipped.length, 'song'))} ${R.skipped.length === 1 ? 'was' : 'were'} not added:` : ''}</p>
+    ${R.skipped.length ? `<ol class="zd-list lk-skip">${R.skipped.slice(0, 40).map(x => `<li><b>${esc(x.title)}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>${R.skipped.length > 40 ? `<p class="faint small">and ${plural(R.skipped.length - 40, 'more song')}</p>` : ''}` : ''}`;
 }
 async function utSameCover(c, b) { if (!c.cover) return false; try { const old = await DB.get('art:' + c.cover); if (!old || old.size !== b.size) return false; const h = async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await x.arrayBuffer()))].join(','); return (await h(old)) === (await h(b)); } catch (e) { return false; } }
 /* bh-untitled2: on the desktop the project is read in the person's own Untitled window (desktop/untitled-win.js). untitled.stream asks
@@ -21106,6 +21260,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'grp-out': { const g = grpOf(id); if (g) { g.ids = g.ids.filter(x => x !== id); S.cd.groups = cdGroups().filter(x => x.ids.length > 1); save(); refresh(); } break; }
     case 'cdh-tab': UI.cdh.tab = k; UI.cdh.folder = null; renderMain(); break;
     case 'cdh-folder': UI.cdh.folder = id || null; renderMain(); $('#main').scrollTop = 0; break;
+    case 'dsg-main': { const [pid, did, kind] = String(k || '').split('/'), c = col(pid); if (c) kind === 'vin' ? dsgMainVin(c, did) : dsgMainCd(c, did); break; } /* bh-cdlink */
+    case 'dsg-link': case 'dsg-dup': { const [tid, pid, did] = String(id || '').split('/'), c = col(pid), to = col(tid); if (c && to) (a === 'dsg-link' ? dsgLink : dsgDup)(c, did, to); break; }
+    case 'dsg-unlink': { const [pid, did] = String(k || '').split('/'), c = col(pid); if (c) dsgUnlink(c, did); break; }
+    case 'cp-dsgmenu': { const c = col(UI.cpId), r = el.getBoundingClientRect(); if (c) ctxMenu(r.left, r.bottom + 4, [{ head: c.name }, ...dsgPlayerItems(c).filter(x => !x.sep)]); break; }
     case 'cdh-vuse': { const c = col(id); if (!c) break; switchDesign(c, k); toast('Now using this design'); break; }
     case 'cdh-vdel': { const c = col(id); if (!c) break; const { D, alts, all } = designSet(c), d = all.find(x => x.$.id === k); if (!d || all.length < 2) break;
       askSure('Delete ' + (d.$.name || 'this design') + '?', 'Only this design is deleted. The CD keeps its other designs.', 'Delete').then(ok => { if (!ok) return;
@@ -21124,7 +21282,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cdh-blank': { const c = newProject('Untitled CD'); Object.assign(c, { cdOnly: true, tracks: [] }); S.cds.push(c); save(); act('cdh-open', { dataset: { id: c.id } }); toast('New CD. Link it to a project in Package to fill in its songs.'); break; }
     case 'cd-dsg-menu': { const c = cdCol(); if (!c) break; const { D, all } = designSet(c), ci = c.covers.findIndex(x => x.id === c.cover), r = el.getBoundingClientRect();
       ctxMenu(r.left, r.bottom + 4, [{ label: 'New design', act: 'cd-dsg-new', icon: 'plus' }, { label: 'Duplicate', act: 'cd-dsg-dup', icon: 'copy' }, { label: 'Rename…', act: 'cd-dsg-ren', icon: 'edit' },
-        ...(c.cover ? [{ label: D.$.cover === c.cover ? 'Linked to cover ' + (ci + 1) : 'Link to cover ' + (ci + 1), act: 'cd-dsg-link', icon: D.$.cover === c.cover ? 'check' : 'link' }] : []), ...(all.length > 1 ? [{ sep: 1 }, { label: 'Delete design', act: 'cd-dsg-del', icon: 'trash', danger: 1 }] : [])]); break; }
+        ...(c.cover ? [{ label: D.$.cover === c.cover ? 'Linked to cover ' + (ci + 1) : 'Link to cover ' + (ci + 1), act: 'cd-dsg-link', icon: D.$.cover === c.cover ? 'check' : 'link' }] : []), ...(dsgItems(c, D.$.id).length ? [{ sep: 1 }, ...dsgItems(c, D.$.id)] : []), ...(all.length > 1 ? [{ sep: 1 }, { label: 'Delete design', act: 'cd-dsg-del', icon: 'trash', danger: 1 }] : [])]); break; }
     case 'cd-link': { const c = cdCol(); if (!c || !c.cdOnly) break; if (k) c.linkTo = k; else delete c.linkTo; save(); renderCD($('#main')); if (C3) buildCase(); toast(k ? 'Linked to ' + col(k).name + '. Use Update tracklist to put its songs on the CD.' : 'Unlinked'); break; }
     case 'cdx-del': { const c = col(id); if (!c || !c.cdOnly) break; askSure('Delete ' + c.name + '?', 'This CD and its design are deleted. Projects are not affected.', 'Delete').then(ok => { if (!ok) return; /* CDs and copies ("my version") can live in either list */ S.cds = (S.cds || []).filter(x => x !== c); S.cols = S.cols.filter(x => x !== c); if (S.cd.designs) delete S.cd.designs[c.id]; if (S.cd.alts) { delete S.cd.alts[c.id]; Object.keys(S.cd.alts).forEach(k => { if (Array.isArray(S.cd.alts[k])) S.cd.alts[k] = S.cd.alts[k].filter(x => x !== c.id && (x || {}).id !== c.id); }); } if (UI.cpId === c.id) UI.cpId = null; if (S.view === 'collection' && S.colId === c.id) S.view = 'cdplayer'; S.cd.tabs = (S.cd.tabs || []).filter(x => tabOf(x).id !== c.id); S.cd.home = true; save(); refresh(); toast('CD deleted'); }); break; }
     case 'cdh-openmenu': { const r = el.getBoundingClientRect(), a = cdList().filter(c => S.cd.designs && S.cd.designs[c.id]); ctxMenu(r.right + 6, r.top, [{ head: 'Open a CD' }, ...(a.length ? a.map(c => ({ label: c.name, act: 'cdh-open', id: c.id, icon: 'edit' })) : [{ label: 'No CDs started', disabled: true }])]); break; }
@@ -21584,6 +21742,8 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cv-fmt': { $$('#modal [data-act="cv-fmt"]').forEach(b => b.classList.toggle('on', b === el)); S.convFmt = k; applySlides(); break; }
     case 'cv-pick': { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'audio/*,video/*,.mkv,.webm,.mp4,.mov,.m4a,.flac'; inp.onchange = () => { UI.convFiles = [...inp.files]; const s2 = $('#cv-files'); if (s2) s2.textContent = UI.convFiles.map(f => f.name).join(', '); }; inp.click(); break; }
     case 'cv-ok': if (!UI.convBusy) convRun(); break;
+    case 'lk-go': lkGo(); break; /* bh-linkadd */
+    case 'lk-kind': { $$('#modal [data-act="lk-kind"]').forEach(b => b.classList.toggle('on', b === el)); S.lkKind = k; applySlides(); break; }
     case 'add-track': openModal('addtrack', id || S.colId); break;
     case 'at-add': { const c = col(UI.modal && UI.modal.id); if (c && !c.tracks.includes(id)) { c.tracks.push(id); save(); renderList(); renderSide(); const l = $('#at-list'); if (l) l.innerHTML = addTrackResults(c.id, ($('#at-q') || {}).value); toast('Added ' + dispTitle(trk(id))); } break; }
     case 'at-conv': openModal('conv', null, { colId: id }); break;
@@ -22583,7 +22743,7 @@ function cdCardMenu(id) { const c = col(id); /* the CD Creator hub card: family 
     ...(c && !c.cdOnly ? [{ label: 'Family', icon: 'folder', sub: famMenu(c).filter(x => !x.head) }] : []), ...(grpOf(id) ? [{ label: 'Remove from ' + grpOf(id).name, act: 'grp-out', id, icon: 'back' }] : []),
     { label: 'Export', icon: 'save', sub: [{ label: 'Export video…', act: 'cdh-video', id, icon: 'video' }, { label: 'Export 3D…', act: 'ctx-export3d', id, icon: 'cube' }, { label: 'Export disc…', act: 'ctx-disc', id, icon: 'save' }] }, ...cdDelItems(id)]; }
 /* the CD Player's disc menu (the card and the big disc used to carry two copies of it): Play, View Only · Edit CD, Open Project (one row, Open ›) · Delete */
-function cpDiscMenu(id) { const c = col(id); if (!c) return null; return [{ head: c.name }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { label: 'View Only', act: 'cdp-view', id, icon: 'cube' }, { sep: 1 }, c.cdOnly ? { label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' } : { label: 'Open', icon: 'grid', sub: [{ label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' }, { label: 'Open Project', act: 'col', id, icon: 'grid' }] }, ...cdDelItems(id)]; }
+function cpDiscMenu(id) { const c = col(id); if (!c) return null; return [{ head: c.name }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { label: 'View Only', act: 'cdp-view', id, icon: 'cube' }, { sep: 1 }, c.cdOnly ? { label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' } : { label: 'Open', icon: 'grid', sub: [{ label: 'Edit CD', act: 'ctx-editcd', id, icon: 'edit' }, { label: 'Open Project', act: 'col', id, icon: 'grid' }] }, ...dsgPlayerItems(c), ...cdDelItems(id)]; }
 const cdDelItems = id => { const c = col(id); if (!c || (!c.cdOnly && isMine(c) && isVerified(c))) return []; /* alternates and copies are always yours to delete */ return [{ sep: 1 }, c.cdOnly ? { label: 'Delete CD', act: 'cdx-del', id, icon: 'trash', danger: 1 } : { label: isMine(c) ? 'Delete album…' : 'Delete project…', act: 'ctx-delcol', id, icon: 'trash', danger: 1 }]; }; // verified digital albums can't be deleted here
 function trackMenu(t, inCol) { if (t && t.id) UI.tmT = { id: t.id, at: Date.now() }; /* the drawer opens on this song while its menu is open (dwHere) */ const ro = isVerifiedRO(ownerCol(t)), keep = x => !(ro && x && (RO_TRK_ACTS.has(x.act) || x.act === 'proj-open' || x.label === 'Status' || /^(Move|Duplicate|Link DAW)/.test(x.label || ''))), deep = L => L.filter(keep).map(x => x && x.sub ? { ...x, sub: deep(x.sub) } : x).filter(x => !(x && x.sub && !x.sub.some(y => y && !y.sep && !y.head))), base = deep(trackMenuBase(t, inCol)), mi = modItems('song', t.id); return mi.length ? [...base, { sep: 1 }, ...mi] : base; }
 function trackMenuBase(t, inCol) { /* the short song menu: project name on top · Play, Add to queue, Track Menu… · Details…, Rename, Status · Move, Add to · Export · Delete. Song folders, versions, project files, instrumentals, Send to phone and Edit live in the Track Menu screen (tm-open) */
@@ -23113,6 +23273,7 @@ function onContext(e) {
   const t = e.target; let menu = null;
   if (t.closest('#upw')) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY - 60, [{ label: 'Hide transfer status', act: 'up-hide', icon: 'x' }]); }
   if (t.closest('#bar, #dwisl') && !t.closest('#ctx')) { e.preventDefault(); const c = barClassic(), isl = !!t.closest('#dwisl') || (typeof dwIslOn === 'function' && dwIslOn()); /* the bar's look only matters while the bar shows: the island's menu has no Waveform/Classic */ return ctxMenu(e.clientX, e.clientY - (isl ? 90 : 160), [...(isl ? [{ head: 'Player' }] : [{ head: 'Player bar' }, { label: 'Waveform', act: 'bar-style', k: 'wave', icon: c ? null : 'check' }, { label: 'Classic', act: 'bar-style', k: 'classic', icon: c ? 'check' : null }, { sep: 1 }]), { label: isl ? 'Show the player bar instead' : 'Player island', act: 'dw-island', icon: isl ? 'chevD' : (S.prefs.island ? 'check' : null) }, { label: 'Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' }]); } /* owner: switch to the classic bar from the bar's right-click menu */
+  { const ds = t.closest('.dsg[data-k]'), c = ds && cdCol(); if (c) { const d = dsgById(c, ds.dataset.k); if (d) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: d.$.name || 'Design' }, ...dsgItems(c, d.$.id)]); } } } /* bh-cdlink */
   { const d = t.closest('#psdrawerp'); if (d) { e.preventDefault(); const m = drwMenu(t); if (m) ctxMenu(e.clientX, e.clientY, m); return; } } /* bh-drawer: the Content Drawer's own menus */
   { const ck = t.closest('.cdkey[data-act="cd-vis"]'); if (ck) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: 'CD Player button' }, { label: 'Start playing when opened', act: 'cdkey-play', icon: S.prefs.cdKeyPlay !== false ? 'check' : null }]); } }
   { if (t.closest('#coverpop')) { e.preventDefault(); return; } const cvEl = t.closest('.bigcov'); if (cvEl && S.view === 'collection' && col(S.colId)) { e.preventDefault(); const c = col(S.colId); return ctxMenu(e.clientX, e.clientY, [{ head: c.name + ' cover' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }]); } }
@@ -23151,7 +23312,7 @@ function onContext(e) {
   else if (t.closest('.chero') && S.view === 'collection') { const c = col(S.colId); if (c) menu = projectMenu(c); }
   else if (t.closest('.cdcard')) { const cc = t.closest('.cdcard'), id = cc.dataset.id || (cpList()[+cc.dataset.k] || {}).id, c = col(id); if (c) menu = cpDiscMenu(id); }
   else if (S.view === 'cdplayer' && !UI.cpGrid && t.closest('.cp-stage, .cp-info') && !t.closest('button, a, input, select')) { const id = (cpList()[UI.cpI] || {}).id, c = col(id); if (c) menu = cpDiscMenu(id); }
-  else if (t.closest('.cdf[data-act="cdh-variant"]')) { const v = t.closest('.cdf'), c = col(v.dataset.id); if (c) { const { D, all } = designSet(c), d = all.find(x => x.$.id === v.dataset.k); if (d) menu = [{ head: d.$.name || 'Design' }, { label: 'Open', act: 'cdh-variant', id: c.id, k: d.$.id, icon: 'edit' }, ...(D.$.id === d.$.id || cdNoEdit(c) ? [] : [{ label: 'Use as the CD’s design', act: 'cdh-vuse', id: c.id, k: d.$.id, icon: 'check' }]), ...(all.length > 1 && !(isVerified(c) && !c.cdOnly) ? [{ sep: 1 }, { label: 'Delete design', act: 'cdh-vdel', id: c.id, k: d.$.id, icon: 'trash', danger: 1 }] : [])]; } }
+  else if (t.closest('.cdf[data-act="cdh-variant"]')) { const v = t.closest('.cdf'), c = col(v.dataset.id); if (c) { const { D, all } = designSet(c), d = all.find(x => x.$.id === v.dataset.k); if (d) menu = [{ head: d.$.name || 'Design' }, { label: 'Open', act: 'cdh-variant', id: c.id, k: d.$.id, icon: 'edit' }, ...(D.$.id === d.$.id || cdNoEdit(c) ? [] : [{ label: 'Use as the CD’s design', act: 'cdh-vuse', id: c.id, k: d.$.id, icon: 'check' }]), ...(dsgItems(c, d.$.id).length ? [{ sep: 1 }, ...dsgItems(c, d.$.id)] : []), ...(all.length > 1 && !(isVerified(c) && !c.cdOnly) ? [{ sep: 1 }, { label: 'Delete design', act: 'cdh-vdel', id: c.id, k: d.$.id, icon: 'trash', danger: 1 }] : [])]; } }
   else if (t.closest('.cdf[data-id]') && col(t.closest('.cdf[data-id]').dataset.id)) { menu = cdCardMenu(t.closest('.cdf[data-id]').dataset.id); }
   else if (t.closest('.acard:not(.acard-new), .colitem, .lcard, .stile')) { const n = t.closest('.acard, .colitem, .lcard, .stile'), id = (n.dataset.id || (n.querySelector('[data-id]') || {}).dataset?.id); const c = col(id); if (c) menu = projectMenu(c); }
   if (S.view === 'library' && t.closest('#main') && !t.closest('input, textarea, select, .modal')) { const card = t.closest('.acard[data-id]:not(.acard-new)'), c = card && col(card.dataset.id), all = lib3dPage();

@@ -9,6 +9,7 @@
 //   GET  /v1/files/:release/:name    download a file of a release you own                  (signed in)
 // A new copy arrives sealed (redeemed NULL): its audio and files are refused (409, sealed: true) until its owner opens it.
 //   POST /v1/untitled/peek {url}     an Untitled project's title, artist, cover and tracklist (src/untitled.js)  (signed in)
+//   POST /v1/soundcloud/peek {url}   a SoundCloud playlist or album: the songs the artist made free to download, the rest listed as skipped (src/soundcloud.js)  (signed in)
 //   POST /v1/admin/release {...}     create or update a release                            (admin)
 //   POST /v1/admin/codes {release, count, batch}   make one-time codes, returned once     (admin)
 // Paid checkout, the Stripe webhook, the desktop buy page and the sales report: src/charts.js (chart tracking, docs/plan-charts.md).
@@ -32,6 +33,7 @@ import { hubRoute, DeviceHub, relayCleanup, sendAdminRoute } from './hub.js'; //
 import { downloadPage, downloadInfo } from './download.js'; // the download site at /download (and /)
 import { callRoute, CallBox } from './calls.js'; // voice and video calls with screen sharing: WebRTC peer to peer, encrypted signaling (bh-calls)
 import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and /s/:id (public)
+import { soundcloudRoute } from './soundcloud.js'; // Add to Library by link, SoundCloud side: /v1/soundcloud/peek and /v1/soundcloud/file (bh-linkadd)
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
 import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
 import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // group projects: collaborators, roles, contributions (bh-collab, docs/plan-collab.md)
@@ -188,6 +190,7 @@ async function route(req, env, ctx) {
   { const hr = await hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }); if (hr) return hr; } // Compass Connect (src/hub.js); checks sign-in itself
   { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
   { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself
+  { const sr = await soundcloudRoute(req, env, p, m, { firebaseUser, json, fail }); if (sr) return sr; } // bh-linkadd
   { const ur = await untitledRoute(req, env, p, m, { firebaseUser, json, fail }); if (ur) return ur; } // Match to an Untitled link (src/untitled.js); the peek checks sign-in itself, its cover link is signed
   { const co = await collabPublic(req, env, p, m, { json, fail }); if (co) return co; } // signed play links and the invite page work without a header; they check everything themselves
   const user = await firebaseUser(req, env);
