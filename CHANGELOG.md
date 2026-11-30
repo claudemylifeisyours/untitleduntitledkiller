@@ -18,6 +18,17 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
 
+## 2.0.154 · 2026-11-30
+
+- Social: a post's song plays through the main player, so the bottom bar shows it and both control the same song. Only one song ever plays at a time.
+- Content Drawer follows your theme: the theme's colours and accent, the app's own icons, and the Compass disc for projects and CDs.
+- Content Drawer list view shows the date each file was added. Covers are named after their file, with Cover 1, Cover 2 and so on in upload order.
+- Content Drawer: drag-to-select is smooth.
+- Smoother scrolling: buttons and cards that move with a page are no longer re-blurred on every frame, and off-screen Social posts are not drawn.
+- CD Player: digital albums always come first.
+- Creator: the Projects button fits in the tab row on every theme.
+- The Collaborators window sits above the Content Drawer.
+
 ## 2.0.153 · 2026-11-30
 
 - Group projects: open Share › Collaborators… to invite people by link or by Social username, give each a role, and set what they can see or change in every area. Each collaborator gets a folder with their picture badge, invited projects show under Shared with me, and contributions arrive as new versions for you to review.
