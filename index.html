@@ -5768,7 +5768,7 @@ const dupKey = t => (dupKey.m && dupKey.m.get(t.id)) || 'id:' + t.id; /* set by 
 function dupGroups(list = S.tracks) { /* same title and length, and either the same first-added time (a copy) or the same file size (imported twice) */
   const P = new Map(), find = x => { while (P.get(x) !== x) { P.set(x, P.get(P.get(x))); x = P.get(x); } return x; }, by = new Map();
   for (const t of list) { P.set(t.id, t.id); const b = String(t.title || '').trim().toLowerCase() + '|' + Math.round(t.dur || 0);
-    for (const k of [t.added > 0 ? b + '|a' + Math.round(t.added) : '', t.size > 0 ? b + '|s' + t.size : '']) { if (!k) continue; const o = by.get(k); if (o) P.set(find(t.id), find(o)); else by.set(k, t.id); } }
+    for (const k of t.cow ? [] : [t.added > 0 ? b + '|a' + Math.round(t.added) : '', t.size > 0 ? b + '|s' + t.size : '']) { if (!k) continue; /* bh-cow: a separate copy is its own song */ const o = by.get(k); if (o) P.set(find(t.id), find(o)); else by.set(k, t.id); } }
   const m = new Map(); for (const t of list) m.set(t.id, 'g:' + find(t.id)); dupKey.m = m; return m; }
 function songHomes() { const m = new Map(); for (const c of S.cols) if (!isFolder(c)) for (const id of c.tracks || []) { const a = m.get(id); if (a) { if (!a.includes(c)) a.push(c); } else m.set(id, [c]); } return m; }
 const songScore = (t, h) => { const x = h.get(t.id) || []; return (x.some(c => !isMine(c)) ? 4e9 : x.length ? 2e9 : 0) + ((t.links || []).length ? 1e9 : 0) + (t.plays || 0); };
@@ -6137,6 +6137,48 @@ async function dupTracks(ids, to) {
   for (const id of ids) { const t = trk(id); if (!t) continue; const b = await DB.get(keyOf(t)); const nt = { ...JSON.parse(JSON.stringify(t)), id: uid(), title: t.title + ' (copy)', versions: [], ver: null, added: Date.now() }; nt.ver = nt.id; if (b) { await DB.put(nt.id, b); srcs[nt.id] = URL.createObjectURL(b); } S.tracks.push(nt); if (c && !isMine(c)) { const at = c.tracks.indexOf(id); if (at < 0) c.tracks.push(nt.id); else c.tracks.splice(at + 1, 0, nt.id); } n++; }
   UI.sel.clear(); save(); refresh(); toast(`Duplicated ${n} ${n === 1 ? 'song' : 'songs'}${to && c ? ' into ' + c.name : ''}`);
 }
+/* bh-cow: copy-on-write for songs shared by several projects. "Add to › Another project" and dragging a song onto a project put the SAME song in both,
+   so changing it in one changed it in the other. The first change made from inside a project now makes a real copy for that project (new song id, its own
+   versions and audio) and the change goes to the copy; the other projects keep the original untouched. A song that is in one project only is edited in place. */
+const COW = { map: {}, v: {} }; /* map: "project|old song" -> its copy there · v: old song or version id -> the copy's id (a stale button still lands on the copy) */
+const cowInC = (c, id) => !!c && ((c.tracks || []).includes(id) || (c.cuts || []).includes(id) || (c.inst || []).includes(id));
+const cowHomes = id => S.cols.filter(c => !isFolder(c) && !isMine(c) && !c.example && cowInC(c, id));
+function cowRetarget(from, to) { /* whatever was open on the old song now points at the copy */
+  if (S.editId === from) { S.editId = to; if (UI.drawSnap && UI.drawSnap.id === from) UI.drawSnap = { id: to, data: JSON.stringify(trk(to)) };
+    $$('#drawer [data-id], #drawer [data-lano]').forEach(e => { if (e.dataset.id === from) e.dataset.id = to; if (e.dataset.lano === from) e.dataset.lano = to; }); }
+  const M = UI.modal; if (M && M.id === from) { M.id = to; const E = UI.editSnap; if (E && E.id === from && E.kind === 'meta') { E.id = to; E.key = 'meta:' + to; E.data = JSON.stringify(trk(to)); } }
+  if (UI.fx && UI.fx.id === from) UI.fx.id = to; if (UI.replFor === from) UI.replFor = to;
+  if (UI.sel && UI.sel.has(from)) { UI.sel.delete(from); UI.sel.add(to); } if (UI.selAnchor === from) UI.selAnchor = to; }
+function cowEnsure(id, c) { /* the song to change in project c: its own copy when another project has it too */
+  const t = trk(id); if (!t || !c || !cowInC(c, id)) return id; const others = cowHomes(id).filter(x => x !== c); if (!others.length) return id;
+  const nid = uid(), nt = JSON.parse(JSON.stringify(t)), vm = {}, jobs = [[t.id, nid]]; nt.id = nid; nt.cow = 1; /* cow: never merged back with the song it was copied from */
+  nt.versions = (t.versions || []).map(v => { const nv = JSON.parse(JSON.stringify(v)); nv.id = vm[v.id] = uid(); jobs.push([v.id, nv.id]); return nv; });
+  nt.ver = !t.ver || t.ver === t.id ? nid : (vm[t.ver] || nid);
+  if (nt.tmIn) nt.tmIn = Object.fromEntries(Object.entries(nt.tmIn).map(([k, g]) => [k.startsWith('v:') && vm[k.slice(2)] ? 'v:' + vm[k.slice(2)] : k, g]));
+  jobs.forEach(([o, n]) => { COW.v[o] = n; if (srcs[o]) srcs[n] = srcs[o]; if (S.an && S.an[o]) S.an[n] = JSON.parse(JSON.stringify(S.an[o])); }); /* the player can use the same file at once */
+  (async () => { for (const [o, n] of jobs) { try { const b = await DB.get(o); if (!b) continue; await DB.put(n, b); if (srcs[n] && srcs[n] === srcs[o]) srcs[n] = URL.createObjectURL(b); } catch (e) { } } })(); /* the audio copies are written in the background */
+  S.tracks.splice(S.tracks.indexOf(t) + 1, 0, nt);
+  for (const [k, v] of Object.entries(c)) { if (k === 'drawer' || k === 'covers') continue; /* this project: same place in the tracklist, disc, date added, Undesignated, Instrumentals */
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) if (v[i] === id) v[i] = nid; } else if (v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, id)) { v[nid] = v[id]; Reflect.deleteProperty(v, id); } }
+  (S.songDirs || []).forEach(f => { if (f.ids && f.ids.includes(id) && !f.ids.includes(nid)) f.ids.push(nid); });
+  S.tracks.forEach(x => { if (x !== nt && Array.isArray(x.instOf) && x.instOf.includes(id) && !x.instOf.includes(nid)) x.instOf = [...x.instOf, nid]; }); instMap.m = null; /* its instrumentals stay linked to the copy too */
+  const Q = UI.qCol, own = Q && Q.id === c.id; /* the queue of this project follows the copy; what plays in another project goes on */
+  if (own) { S.queue = S.queue.map(x => x === id ? nid : x); if (Q.ids) Q.ids = Q.ids.map(x => x === id ? nid : x); if (UI.pbOrder) UI.pbOrder = UI.pbOrder.map(x => x === id ? nid : x); if (S.cur === id) S.cur = nid; }
+  COW.map[c.id + '|' + id] = nid; cowRetarget(id, nid);
+  const nm = others.map(x => x.name); setTimeout(() => toast(`Made a separate copy for ${c.name}; ${nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] + ' keep' : nm[0] + ' keeps'} the original.`), 40);
+  return nid; }
+function cowId(id, c) { /* the id to change for song id: the project on screen decides (nothing to do from the Library) */
+  c = c || (S.view === 'collection' ? col(S.colId) : null); if (!id || !c || !S.cols.includes(c) || isFolder(c) || isMine(c) || isFrozen(c)) return id;
+  if (!cowInC(c, id)) { const m = COW.map[c.id + '|' + id]; return m && trk(m) && cowInC(c, m) ? m : id; }
+  return cowEnsure(id, c); }
+const cowV = (tid, vid) => { const t = trk(tid); if (!t || !vid || vid === t.id || (t.versions || []).some(x => x.id === vid)) return vid; return COW.v[vid] || vid; }; /* a version id from before the copy */
+/* the actions that change a song, found by name: [where the song is, which data field holds a version id] */
+const COW_ACTS = { 'set-st': ['id'], 'cycle-st': ['id'], 'status': ['edit'], 'ver-set': ['edit', 'id'], 'ver-rm-yes': ['edit', 'id'], 'tm-ver': ['id', 'k'], 'tm-def': ['id'], 'tm-gdel': ['id'], 'tm-sdir': ['id'],
+  'proj-unlink': ['id'], 'inst-unlink': ['id'], 'ds-vset': ['id', 'k'], 'ds-vdel': ['id', 'k'], 'ds-vpick': ['id', 'k'] };
+function cowGuard(a, el) { const w = COW_ACTS[a]; if (!w || !el || !el.dataset) return;
+  const from = w[0] === 'edit' ? S.editId : el.dataset.id; if (!from) return; const n = cowId(from), t = trk(n); if (!t) return;
+  if (w[0] === 'id') el.dataset.id = n; else S.editId = n;
+  if (w[1]) el.dataset[w[1]] = cowV(n, el.dataset[w[1]]); }
 const targetsMenu = (ids, act, label) => S.cols.filter(c => !isMine(c) && !c.archived && !c.example && !(S.view === 'collection' && c.id === S.colId)).slice(0, 14).map(c => ({ label: (label ? label + ' ' : '') + c.name, act, id: c.id, k: ids.join(','), icon: isFolder(c) ? 'folder' : 'disc' }));
 function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
   const fromMine = S.view === 'collection' && isMine(col(S.colId)), K = ids.join(','), dupT = targetsMenu(ids, 'dup-to');
@@ -6748,7 +6790,12 @@ function saveDetails() {
     else if (UI.mCover === false && c.cover) c.cover = null;
     toast('Saved ' + c.name);
   } else if (M.kind === 'meta') {
-    const t = trk(M.id); if (!t) return closeModal();
+    let t = trk(M.id); if (!t) return closeModal();
+    { const ro = $$('#modal [data-m="role"]'), wo = $$('#modal [data-m="who"]'), nm = o => JSON.stringify(Object.entries(o || {}).filter(x => x[1]).sort()); /* bh-cow: a change made to a song other projects have too goes to this project's own copy */
+      const same = (v('m-ttitle') || t.title) === t.title && list('artist').join(', ') === (t.artist || '') && (+v('m-bpm') || 0) === (t.bpm || 0) && v('m-key') === (t.key || '')
+        && JSON.stringify(ro.map((r, i) => ({ role: r.value.trim(), name: (wo[i].value || '').trim() })).filter(c => c.role && c.name)) === JSON.stringify(t.credits || [])
+        && nm({ genre: v('m-genre'), year: v('m-year'), isrc: v('m-isrc').toUpperCase(), label: v('m-label'), copyright: v('m-copy'), explicit: $('#m-explicit').checked }) === nm(t.meta);
+      if (!same) { M.id = cowId(M.id); t = trk(M.id) || t; } }
     t.title = v('m-ttitle') || t.title; t.artist = list('artist').join(', ');
     const roles = $$('#modal [data-m="role"]'), whos = $$('#modal [data-m="who"]');
     t.credits = roles.map((r, i) => ({ role: r.value.trim(), name: (whos[i].value || '').trim() })).filter(c => c.role && c.name);
@@ -17352,7 +17399,7 @@ document.addEventListener('input', e => { const t = e.target;
 });
 document.addEventListener('change', e => { if (e.target.id === 'set-scale' || e.target.id === 'set-rowpad') renderMain(); });
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('tm-fold')) (UI.tmOpen = UI.tmOpen || {})[d.dataset.fold] = d.open; }, true); /* the Track Menu remembers which folders are open */
-document.addEventListener('change', e => { const mv = e.target.dataset && e.target.dataset.tmmv; if (!mv || !UI.modal || UI.modal.kind !== 'trackmenu') return; const t = trk(UI.modal.id); if (!t) return; t.tmIn = { ...(t.tmIn || {}) }; if (e.target.value) t.tmIn[mv] = e.target.value; else Reflect.deleteProperty(t.tmIn, mv); save(); openModal('trackmenu', t.id); });
+document.addEventListener('change', e => { const mv = e.target.dataset && e.target.dataset.tmmv; if (!mv || !UI.modal || UI.modal.kind !== 'trackmenu') return; UI.modal.id = cowId(UI.modal.id); const t = trk(UI.modal.id); if (!t) return; t.tmIn = { ...(t.tmIn || {}) }; if (e.target.value) t.tmIn[mv] = e.target.value; else Reflect.deleteProperty(t.tmIn, mv); save(); openModal('trackmenu', t.id); });
 /* drag a main menu item to move it */
 document.addEventListener('drop', () => { UI.flipUntil = Date.now() + 700; }, true);
 { const PRESS = '.btn, .tbtn, .pso-btn, .chip, .seg > button, .navbtn, .credbtn, .ico, .ib, .pbtn, .playbig, .cp-b, .cp-mode, .cp-arr, .linkbtn, .sver, .rowplay, .exp-o, .switch, .side-x, .colmore'; let pr = null;
@@ -18434,7 +18481,9 @@ function fxPaintSug() {
 }
 function fxPick(n) { const x = fxItems()[n]; if (!x) return; if (x.k === 'user') fxAdd('', x.u); else if (x.k === 'local') fxAdd(x.p.stage); else fxAdd(x.n); }
 function fxSave() {
-  fxRead(); const t = trk(UI.fx.id); if (!t) return closeModal(); S.people = S.people || {};
+  fxRead(); let t = trk(UI.fx.id); if (!t) return closeModal(); S.people = S.people || {};
+  { const L = UI.fx.list, hs = Object.fromEntries(L.filter(f => f.handle).map(f => [f.name, f.handle])), pl = Object.fromEntries(L.map(f => [f.name, f.place])); /* bh-cow */
+    if (JSON.stringify(L.map(f => f.name)) !== JSON.stringify(feats(t)) || JSON.stringify(hs) !== JSON.stringify(t.featHandle || {}) || JSON.stringify(pl) !== JSON.stringify(t.featPlace || {})) { UI.fx.id = cowId(UI.fx.id); t = trk(UI.fx.id) || t; } }
   t.features = UI.fx.list.map(f => f.name); t.featHandle = Object.fromEntries(UI.fx.list.filter(f => f.handle).map(f => [f.name, f.handle])); t.featPlace = Object.fromEntries(UI.fx.list.map(f => [f.name, f.place])); t.featInTitle = false;
   UI.fx.list.forEach(f => { const k = pKey(f.name), clean = Object.fromEntries(Object.entries(f.p).filter(([a, b]) => b && a !== 'stage')); S.people[k] = { ...(S.people[k] || {}), ...clean, stage: f.name, ...(f.handle ? { handle: f.handle } : {}) }; });
   UI.fx = null; closeModal(); save(); renderList(); renderBar(); if (S.editId === t.id) openDrawer(t.id); toast(t.features.length ? 'Features saved' : 'Features cleared');
@@ -19397,7 +19446,7 @@ async function utApply() {
 function confirmBtn(el, label) { if (el.dataset.armed) return true; el.dataset.armed = '1'; el.blur(); const old = el.innerHTML; el.classList.add('armed'); el.textContent = label; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.classList.remove('armed'); el.innerHTML = old; } }, 3000); return false; }
 const SIDE_TABS = new Set(['stats', 'archived']); /* pages opened from the bottom-left buttons, not from the Library menu */
 const NAV_ACT = /^(nav|libtab|libtab-go|col|cdp-view|go-cdplayer|fl-screen|fl-back|sp-back|srv-back|srv-open|desk-update|upd-log|xfer-show|side-toggle)$/;
-function act(a, el, e) { const was = UI.inNav; UI.inNav = NAV_ACT.test(a); try { return actX(a, el, e); } finally { UI.inNav = was; } }
+function act(a, el, e) { const was = UI.inNav; UI.inNav = NAV_ACT.test(a); try { cowGuard(a, el); return actX(a, el, e); } finally { UI.inNav = was; } }
 function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/sort|move|order|drag|drop|swap|reorder/i.test(a)) UI.flipUntil = Date.now() + 700;
   if (UI.vw && el && el.closest && el.closest('#side') && /^(nav|col|play-col|go-|newcol)/.test(a)) closeViewer(); // leaving the viewer for somewhere else
   if (el && el.classList && ((el.classList.contains('navbtn') && a === 'nav' && el.dataset.view === S.view && !UI.vw && !(S.view === 'cd' && !S.cd.home) && !(S.view === 'library' && SIDE_TABS.has(S.libTab)) && !(S.view === 'cdplayer' && !UI.cpGrid) && !(S.view === 'store' && UI.ag)) || (el.parentElement && el.parentElement.classList.contains('seg') && el.classList.contains('on')))) return; // already there
@@ -19498,7 +19547,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'tm-run': { const a = el.dataset.a; if (a === 'tm-phone') { const L = spDevices(); if (L.length > 1) { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, spMenu([id])[0].sub); } else { closeModal(); spAct(L[0] ? L[0].id : '', id); } break; } closeModal(); act(a, { dataset: { id, k } }); break; }
     case 'tm-settings': closeModal(); act('nav', { dataset: { view: 'settings' } }); break;
     case 'tm-sdir': { const t = trk(id), f = songDirs().find(x => x.id === k); if (!t || !f) break; f.ids = f.ids.includes(id) ? f.ids.filter(x => x !== id) : [...f.ids, id]; save(); refresh(); openModal('trackmenu', id); toast((f.ids.includes(id) ? 'Added to ' : 'Removed from ') + f.name); break; }
-    case 'tm-sdirnew': askText('New song folder', 'Folder').then(n => { n = (n || '').trim(); if (n) { songDirs().push({ id: uid(), name: n.slice(0, 60), ids: [id].filter(trk) }); save(); refresh(); toast('Made ' + n); } openModal('trackmenu', id); }); break;
+    case 'tm-sdirnew': askText('New song folder', 'Folder').then(n => { n = (n || '').trim(); let sid = id; if (n) { sid = cowId(id); songDirs().push({ id: uid(), name: n.slice(0, 60), ids: [sid].filter(trk) }); save(); refresh(); toast('Made ' + n); } openModal('trackmenu', sid); }); break;
     case 'tm-crumb': closeModal(); if (k === 'drawer') openDrawer(id); else { const c = S.cols.find(x => (x.tracks || []).includes(id)); if (c) act('col', { dataset: { id: c.id } }); } break;
     case 'tm-open': closeCtx(); openModal('trackmenu', id); break;
     case 'tm-ver': { const keep = S.editId; S.editId = id; act('ver-set', { dataset: { id: k } }); S.editId = keep; openModal('trackmenu', id); break; }
@@ -19507,8 +19556,8 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'daw-add-go': closeCtx(); closeModal(); S.view = 'launcher'; UI.dawScan = null; refresh(); toast('Compass Music Player is looking for your DAWs again. Not there? Use Add DAW to pick its .exe.'); break;
     case 'daw-add-for': { const tid = id; closeCtx(); if (!window.tpDesktop) break; tpDesktop.daw.locate((DAWS.find(d => d[0] === k) || [, k])[1]).then(p => { if (!p) return; (S.daws = S.daws || {})[k] = p; save(); toast(dawName(k) + ' added'); if (tid) act('proj-link', { dataset: { id: tid, k } }); }); break; }
     case 'tm-ver-add': { closeModal(); openDrawer(id); setTimeout(() => { const b = $('[data-act="ver-add"]'); if (b) b.click(); }, 60); break; }
-    case 'tm-gnew': { const t = trk(id); if (!t) break; askText('New folder name', 'Stems').then(n => { if (!n) { openModal('trackmenu', id); return; } t.tmGroups = [...(t.tmGroups || []), { id: uid(), name: String(n).slice(0, 60) }]; save(); openModal('trackmenu', id); }); break; }
-    case 'tm-gren': { const t = trk(id), g = t && (t.tmGroups || []).find(x => x.id === k); if (!g) break; askText('Rename folder', g.name).then(n => { if (n) { g.name = String(n).slice(0, 60); save(); } openModal('trackmenu', id); }); break; }
+    case 'tm-gnew': { if (!trk(id)) break; askText('New folder name', 'Stems').then(n => { if (!n) { openModal('trackmenu', id); return; } const sid = cowId(id), t = trk(sid); t.tmGroups = [...(t.tmGroups || []), { id: uid(), name: String(n).slice(0, 60) }]; save(); openModal('trackmenu', sid); }); break; }
+    case 'tm-gren': { const t0 = trk(id), g0 = t0 && (t0.tmGroups || []).find(x => x.id === k); if (!g0) break; askText('Rename folder', g0.name).then(n => { let sid = id; if (n) { sid = cowId(id); const g = ((trk(sid) || t0).tmGroups || []).find(x => x.id === k) || g0; g.name = String(n).slice(0, 60); save(); } openModal('trackmenu', sid); }); break; }
     case 'tm-gdel': { const t = trk(id); if (!t) break; t.tmGroups = (t.tmGroups || []).filter(x => x.id !== k); Object.keys(t.tmIn || {}).forEach(x => { if (t.tmIn[x] === k) Reflect.deleteProperty(t.tmIn, x); }); save(); openModal('trackmenu', id); break; }
     case 'cov-open': UI.covSel = null; openModal('covers', id); break;
     case 'cov-pick': UI.covSel = k; openModal('covers', UI.modal.id); break;
@@ -19866,7 +19915,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'dup-to': dupTracks(k.split(','), id); break;
     case 'bulk-move': sendTracks(k.split(','), id, true); break;
     case 'bulk-copy': sendTracks(k.split(','), id, false); break;
-    case 'bulk-st': k.split(',').forEach(x => { const t = trk(x); if (t) t.status = id; }); save(); refresh(); break;
+    case 'bulk-st': k.split(',').forEach(x => { const t = trk(cowId(x)); if (t) t.status = id; }); save(); refresh(); break;
     case 'bulk-rm': { const c = col(S.colId); if (c) { const ids = k.split(','); c.tracks = c.tracks.filter(x => !ids.includes(x)); UI.sel.clear(); save(); refresh(); toast(`Removed ${ids.length} from ${c.name}`); } break; }
     case 'bulk-del': { const ids = k.split(','); ids.forEach(x => trashTrack(trk(x))); UI.sel.clear(); save(); toast(`Deleted ${ids.length} ${ids.length === 1 ? 'song' : 'songs'}. Restore in Settings.`); refresh(); break; } /* save() records the undo step so Ctrl+Z restores, like the dialog promises */
     case 'side-menu': { const r = el.getBoundingClientRect(); sideMenu(r.left, r.bottom + 4); break; }
@@ -20168,6 +20217,12 @@ document.addEventListener('input', e => {
   else if (t.id === 'cd-bg') { const c = cdCol(); design(c)[S.cd.sheet].bg = t.value; cdDirty(); save(); }
   else if (t.id === 'm-link') { UI.importLink = t.value.trim(); const a = $('#m-open'); if (a) a.href = /^https?:\/\//.test(UI.importLink) ? UI.importLink : 'https://untitled.stream'; }
 });
+/* bh-cow: the song editor and the audio pickers change a song as soon as they fire; the copy is made first (capture: before the handlers below) */
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const t = e.target; if (!t || !t.dataset) return;
+  if (S.editId && (t.dataset.f || t.dataset.vnote || t.dataset.vname || /^(d-kind|d-content|d-featin)$/.test(t.id))) { const from = S.editId, n = cowId(from); if (n !== from) { S.editId = n; cowRetarget(from, n); } const tr = trk(S.editId);
+    if (tr) for (const f of ['vnote', 'vname']) if (t.dataset[f]) t.dataset[f] = cowV(tr.id, t.dataset[f]); }
+  else if (ev === 'change' && t.id === 'verfile' && t.files && t.files[0] && S.editId) S.editId = cowId(S.editId);
+  else if (ev === 'change' && t.id === 'replaudio' && t.files && t.files[0] && UI.replFor) UI.replFor = cowId(UI.replFor); }, true));
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'd-kind') { const tr = trk(S.editId); if (tr) { tr.kind = t.value; save(); renderList(); } return; }
@@ -20536,7 +20591,7 @@ function inlineEdit(el, value, done, max = 60) {
   inp.addEventListener('blur', () => end(true), { once: true });
 }
 function renameTrack(id) { /* Rename: type over the song's title where it is (list row or grid card); elsewhere a small name box */
-  const t = trk(id); if (!t) return; const done = n => { if (n && n !== t.title) { t.title = n.slice(0, 120); save(); toast('Renamed to ' + t.title); } refresh(); if (UI.modal && UI.modal.kind === 'details') dsRe(); };
+  let t = trk(id); if (!t) return; const done = n => { if (n && n !== t.title) { t = trk(cowId(id)) || t; t.title = n.slice(0, 120); save(); toast('Renamed to ' + t.title); } refresh(); if (UI.modal && UI.modal.kind === 'details') dsRe(); };
   const b = document.querySelector(`#list .row[data-id="${CSS.escape(id)}"] .meta b`);
   if (b) return inlineEdit(b, t.title, done, 120);
   askText('Rename song', t.title).then(n => done(n == null ? null : n.trim()));
@@ -20913,7 +20968,7 @@ const plAll = () => [...(Array.isArray(UI.flAll) ? UI.flAll : []), ...(Array.isA
 function plPaint() { const l = $('#pl-list'); if (l) l.innerHTML = plRows(($('#pl-q') || {}).value); }
 async function linkProj(tr, daw, f) {
   const lp = UI.linkPart && UI.linkPart.tid === tr.id && Date.now() - UI.linkPart.at < 600000 ? UI.linkPart.part : null; UI.linkPart = null; /* bh-drawer-folders: linked from a song's Project Files folder: that part */
-  const role = await askText('What is this project for?', lp === 'i' ? 'Instrumental' : lp === 'a' ? 'Audio' : lp === 's' ? 'Song' : (tr.links || []).length ? 'Instrumental' : 'Song'); if (role == null) return;
+  const role = await askText('What is this project for?', lp === 'i' ? 'Instrumental' : lp === 'a' ? 'Audio' : lp === 's' ? 'Song' : (tr.links || []).length ? 'Instrumental' : 'Song'); if (role == null) return; tr = trk(cowId(tr.id)) || tr; /* bh-cow */
   tr.links = [...(tr.links || []), { daw, path: f, role: role.trim().slice(0, 40), ...(lp ? { part: lp } : {}), at: Date.now() }]; save(); refresh(); if (UI.modal && UI.modal.kind === 'trackmenu') openModal('trackmenu', tr.id); if (UI.modal && UI.modal.kind === 'details') dsRe(); /* the Details sheet shows Open in… now */ toast(`Linked ${f.split(/[\\/]/).pop()} to ${dispTitle(tr)}`); // the DAW logo shows at once
 }
 function askText(title, value, max) { return new Promise(res => { openModal('ask', null, { title, value, max }); UI.nameResolve = res; }); }
@@ -21214,7 +21269,10 @@ addEventListener('resize', () => { if (UI.modal && UI.modal.kind === 'details') 
 const DS_KEY = /^([A-Ga-g])\s*(#|b|♯|♭)?\s*([Mm]aj(?:or)?|MAJ(?:OR)?|[Mm]in(?:or)?|MIN(?:OR)?|m|M)?$/;
 function dsKeyClean(v) { v = String(v || '').trim(); if (!v) return ''; const m = DS_KEY.exec(v); if (!m) return null;
   const acc = m[2] === '♯' ? '#' : m[2] === '♭' ? 'b' : m[2] || '', minor = m[3] === 'm' || /^min/i.test(m[3] || ''); return m[1].toUpperCase() + acc + (minor ? ' minor' : ' major'); }
-function dsCommit(inp, redraw) { if (!inp.isConnected || inp.dataset.done) return; const t = trk(inp.dataset.id); if (!t) return;
+function dsCommit(inp, redraw) { if (!inp.isConnected || inp.dataset.done) return; let t = trk(inp.dataset.id); if (!t) return;
+  { const val = inp.value.trim(), vv = (t.versions || []).find(o => o.id === inp.dataset.k); /* bh-cow: only a real change makes the copy */
+    const chg = inp.id === 'ds-key' ? (kk => kk !== null && kk !== (t.key || ''))(dsKeyClean(inp.value)) : inp.id === 'ds-bpm' ? (n => !(val && !(n >= 20 && n <= 300)) && (val ? n : 0) !== (t.bpm || 0))(Math.round(+val)) : !!vv && (val.slice(0, 80) || 'Untitled version') !== vv.name;
+    if (chg) { const n = cowId(t.id); if (n !== t.id) { if (inp.dataset.k) inp.dataset.k = cowV(n, inp.dataset.k); inp.dataset.id = n; t = trk(n) || t; } } }
   if (inp.id === 'ds-key') { const k = dsKeyClean(inp.value); if (k === null) { toast('Use a key like C, F# minor or Db major'); if (redraw) return inp.focus(); } else { t.key = k; t.keyAuto = false; } }
   else if (inp.id === 'ds-bpm') { const v = inp.value.trim(), n = Math.round(+v); if (v && !(n >= 20 && n <= 300)) { toast('BPM is a number from 20 to 300'); if (redraw) return inp.focus(); } else { t.bpm = v ? n : 0; t.bpmAuto = false; } }
   else if (inp.id === 'ds-vname') { const v = (t.versions || []).find(o => o.id === inp.dataset.k); if (v) v.name = inp.value.trim().slice(0, 80) || 'Untitled version'; }
@@ -21222,12 +21280,13 @@ function dsCommit(inp, redraw) { if (!inp.isConnected || inp.dataset.done) retur
 addEventListener('keydown', e => { const i = e.target; if (!(i && /^ds-(key|bpm|vname)$/.test(i.id))) return;
   if (e.key === 'Enter') { e.preventDefault(); dsCommit(i, true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); i.dataset.done = '1'; dsGo('info'); } }, true);
 document.addEventListener('focusout', e => { const i = e.target; if (i && /^ds-(key|bpm|vname)$/.test(i.id) && UI.modal && UI.modal.kind === 'details') dsCommit(i, false); });
-document.addEventListener('input', e => { const i = e.target; if (!(i && i.id === 'ds-note')) return; const t = trk(i.dataset.id); if (!t) return; const v = i.value.slice(0, 300);
+document.addEventListener('input', e => { const i = e.target; if (!(i && i.id === 'ds-note')) return; { const n = cowId(i.dataset.id); if (n !== i.dataset.id) { i.dataset.k = i.dataset.k === i.dataset.id ? n : cowV(n, i.dataset.k); i.dataset.id = n; } } const t = trk(i.dataset.id); if (!t) return; const v = i.value.slice(0, 300);
   if (i.dataset.k === t.id) { if (v) t.note = v; else Reflect.deleteProperty(t, 'note'); } else { const o = (t.versions || []).find(x => x.id === i.dataset.k); if (o) o.note = v; } save(); });
 /* a file picker the sheet opened: redraw once the new audio is in */
 function dsWatch(sel, t, run, editId) { const inp = $(sel); if (!inp) return; const keep = S.editId, n0 = (t.versions || []).length;
   const done = e => { inp.removeEventListener('change', done); inp.removeEventListener('cancel', done); setTimeout(() => { if (editId) S.editId = keep; }, 0); if (e.type !== 'change') return;
-    let n = 0; const wait = () => { if (++n > 30 || (editId && (t.versions || []).length !== n0)) { dsForget(t); dsRe(); return; } setTimeout(wait, 200); }; if (editId) wait(); else setTimeout(() => { dsForget(t); dsRe(); }, 900); };
+    const tt = () => trk(cowId(t.id)) || t; /* bh-cow: the song may have become its own copy meanwhile */
+    let n = 0; const wait = () => { if (++n > 30 || (editId && (tt().versions || []).length !== n0)) { dsForget(tt()); dsRe(); return; } setTimeout(wait, 200); }; if (editId) wait(); else setTimeout(() => { dsForget(tt()); dsRe(); }, 900); };
   inp.addEventListener('change', done); inp.addEventListener('cancel', done); run(); }
 async function dsSaveVer(t, vid) { const b = await DB.get(vid); if (!b) return toast('The audio file is missing'); const v = dsVers(t).find(o => o.id === vid); const ext = extOf(b, t.ext || 'mp3'), c = (S.view === 'collection' && col(S.colId)) || ownerCol(t); await saveBlob(safeName(dispTitle(t) + (v && !v.orig ? ' - ' + v.name : '')) + '.' + ext, await tagBlob(b, ext, t, c, 1, 1)); }
 
