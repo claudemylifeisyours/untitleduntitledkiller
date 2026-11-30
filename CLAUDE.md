@@ -31,7 +31,7 @@
 - The Stream is free for everyone and has no ads; uploads are unlimited. Offline downloads need Listener+, count against the person's storage limits and stay on the device they were downloaded to; only after a release is removed or delisted can they keep it, by duplicating their download to Local albums. Lossless (originals kept in the cloud) needs a Listener plan or higher. Released songs stream royalty-free; artists earn from selling copies and from tips. See docs/plan-stream-phase2.md.
 
 ## Badges
-- Stream-only library items (saved from The Stream, not owned) get a hollow grey seal: "Only available for streaming and offline play". Owned copies (bought, or claimed free in the Store) keep the green seal.
+- Stream-only library items (saved from The Stream, not owned) get a hollow grey seal with The Stream's waterfall icon inside: "Only available in your library for streaming", with Purchase to keep forever when it's for sale. The Stream's icon is a waterfall. Owned copies (bought, or claimed free in the Store) keep the green seal.
 - Verified (and founder) badges show next to the artist on the Music Store's hero, album and artist screens. Not on album cards: the green verified seal on a card already says it (owner, 2026-11-29, later).
 
 ## Pages vs screens

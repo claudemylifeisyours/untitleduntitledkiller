@@ -1,12 +1,14 @@
 # The Stream, phase 2: releases, versions and uploads (owner, 2026-11-30)
 
+The Stream's icon is a **waterfall** everywhere: sidebar, tabs, phone, badges.
+
 ## Listening
 - The Stream is **free for everyone**: streaming, search, Feed, Communities and Messages. No ads.
 - **Offline downloads** (saving a stream song or release to play without a connection) need a **Listener plan or higher**, and count against the person's storage limits: what their plan allows, and their local disk space. When either is full, the app says so in one formal line and offers to free space or upgrade. Paid copies bought in the Store are not limited by this; they download as they do today.
 
 ## Stream-only library items (not owned)
 - Saving a Stream release to your library adds it as **stream only**. It is not owned.
-- **Badge:** a stream-only project or album gets a **hollow grey verification seal**: the same seal shape as the green verified one, outline only, plain grey, deliberately plain. Hover or tap: "Only available for streaming and offline play."
+- **Badge:** a stream-only project or album gets a **hollow grey verification seal with The Stream's waterfall icon inside it**: the same seal shape as the green verified one, outline only, plain grey, deliberately plain. Hover or tap shows "Only available in your library for streaming." plus a **Purchase to keep forever** button when the release is for sale (it opens the normal buy flow; free Store releases say "Claim to keep forever").
 - **Owning:** you own a project only when you bought it, or claimed it free in the Store. Owned copies keep the green seal and numbered copy.
 - **Revoking:** stream-only music can be revoked at any moment if the artist or Compass removes it. It disappears from the library and the Stream.
   - **Offline downloads stay on the device** they were downloaded to. They are not synced to the cloud or to other devices.
