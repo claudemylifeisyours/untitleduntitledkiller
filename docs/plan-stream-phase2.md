@@ -12,6 +12,9 @@
   - **Offline downloads stay on the device** they were downloaded to. They are not synced to the cloud or to other devices.
   - **To keep a song for good,** the person duplicates it into their own project library: **Duplicate to my projects**, on a downloaded stream-only song or release. That copy is theirs, on that device, and stays when the release is revoked. The stream-only entry and its offline download go when the release is revoked. Owner: "that's legal".
   - Say this once, in one formal line, when they download a stream-only release.
+  - **Storage:** stream-only projects use **none of the person's cloud space** while they're on the platform; they live on Compass's servers.
+    - Once a release is removed or delisted, any copy the person kept (duplicated into their own projects) is **their own file**. It counts against their storage like any other project, and preserving it is up to them.
+    - When a release they kept a copy of is delisted, say so in one formal line, with the storage it now uses.
 - **Converting:** an artist can turn a streaming release into a **digital album** and give out copies.
   - When they do, everyone who has it saved as stream only gets their entry converted into an owned digital album copy, numbered like any other copy, with a notification.
   - The artist chooses this in one confirm step, which says how many copies it creates.
