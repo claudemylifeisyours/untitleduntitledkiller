@@ -99,7 +99,7 @@ async function outbound(req) {
   if (process.env.SOCIAL_X_ONLY) { await go(A, 'social'); const B = await open('bob', 'cfg-b'); await go(B, 'social'); await socialX({ ...X, B, fresh: true }); return finish(); }
   /* sidebar: Social sits right above the Music Store, shown by default */
   const nav = await A.w.evaluate(() => [...document.querySelectorAll('#side .navbtn')].map(b => b.dataset.view));
-  ok('sidebar: Social is right above the Music Store', nav.indexOf('social') >= 0 && nav.indexOf('social') === nav.indexOf('store') - 1, nav);
+  ok('sidebar: The Stream is right above the Music Store', nav.indexOf('social') >= 0 && nav.indexOf('social') === nav.indexOf('store') - 1, nav);
   ok('sidebar: its icon is drawn', await A.w.evaluate(() => !!document.querySelector('#side .navbtn[data-view="social"] svg path[d]')));
   await go(A, 'social');
   ok('page: no back-to-Library button (it is a page)', await A.w.evaluate(() => !document.querySelector('#main .fl-back, #main [data-act="nav"][data-view="library"]')));
@@ -123,7 +123,7 @@ async function outbound(req) {
   /* like */
   const bobPost = pb.j.post.id;
   await A.w.click(`#soc-fb .po[data-post="${bobPost}"] .po-act.like`);
-  ok('like: the heart fills and the count goes up', await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.like`); return b && b.classList.contains('on') && b.textContent.trim() === '3'; }, bobPost));
+  ok('like: the heart fills and the count goes up', await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.like`); return b && b.classList.contains('on') && (b.querySelector('span') || { textContent: '' }).textContent.trim() === '3'; }, bobPost));
   ok('like: saved on the server', await (async () => { await sleep(500); return !!(await db.prepare("SELECT 1 FROM post_likes WHERE uid = 'ua' AND post = ?").bind(bobPost).first()); })());
   /* thread and reply */
   await A.w.click(`#soc-fb .po[data-post="${bobPost}"] .po-text`);
@@ -363,7 +363,7 @@ async function outbound(req) {
   await call(U.admin, '/v1/me/handle', { body: { handle: 'dj_echo' } }); await call(U.admin, '/v1/me/profile', { method: 'PUT', body: { name: 'DJ Echo' } });
   const pe = await call(U.admin, '/v1/posts', { body: { text: 'Free sample pack for everyone, link in bio' } }); await call(U.bob, '/v1/posts/' + pe.j.post.id + '/like', { body: {} }); await call(U.cara, '/v1/posts/' + pe.j.post.id + '/like', { body: {} });
   await A.w.evaluate(() => { UI.soc.feeds = {}; socTabSet('foryou'); });
-  ok('tabs: Mix and Following at the top of the feed, Mix on', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .sf-tabs button')]; return t.length === 2 && /Mix/.test(t[0].textContent) && t[0].classList.contains('on') && /Following/.test(t[1].textContent); }));
+  ok('tabs: For you, Following and Compass Picks at the top of the feed, For you on', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .sf-tabs button')]; return t.length === 3 && /For you/.test(t[0].textContent) && t[0].classList.contains('on') && /Following/.test(t[1].textContent) && /Compass Picks/.test(t[2].textContent); }));
   ok('for you: a post from outside alice\'s network (liked by people she follows), marked Suggested', await until(A, id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return p && /Suggested for you/.test(p.textContent); }, pe.j.post.id, 15000));
   ok('for you: asked the ranked feed', await A.w.evaluate(() => UI.soc.feeds.foryou && UI.soc.feeds.foryou.loaded && !UI.soc.feeds.following));
   await shot(A, 'feed-foryou-1500');
@@ -523,11 +523,11 @@ async function outbound(req) {
   await A.w.click('#soc-fh .sfb-ib[data-k="more"]');
   ok('bar: More has the panel layouts, Refresh and Settings', await until(A, () => { const t = (document.querySelector('#ctx') || {}).textContent || ''; return /Side by side/.test(t) && /Stacked/.test(t) && /Swap feed and messages/.test(t) && /Refresh the feed/.test(t) && /Settings/.test(t); }));
   await A.w.keyboard.press('Escape'); await A.w.evaluate(() => closeCtx());
-  ok('bar: the app\'s own account button is back, in the top-right panel header and clear of its buttons', await A.w.evaluate(() => { const ch = document.querySelector('#acctchip'), r = ch.getBoundingClientRect(), h = document.querySelector('.soc-h.soc-corner'); if (getComputedStyle(ch).display === 'none' || !h || h.id !== 'soc-mh') return false; const hr = h.getBoundingClientRect(); return r.top >= hr.top && r.bottom <= hr.bottom && [...h.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.left - 4); }));
+  ok('bar: the app\'s own account button is at the right end of The Stream tab bar, clear of its buttons', await A.w.evaluate(() => { const ch = document.querySelector('#acctchip'), r = ch.getBoundingClientRect(), h = document.querySelector('#stm-tabs'); if (getComputedStyle(ch).display === 'none' || !h) return false; const hr = h.getBoundingClientRect(), cy = (r.top + r.bottom) / 2; return cy >= hr.top && cy <= hr.bottom && [...h.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.left - 4); }));
   await A.w.dragAndDrop('#soc-fh', '#soc-mslot .sm-tabs', { sourcePosition: { x: 5, y: 8 } });
   ok('panels: dragging the feed header onto Messages swaps them', await until(A, () => socLay().first === 'msg' && document.querySelector('.soc-msg').getBoundingClientRect().left < document.querySelector('.soc-feed').getBoundingClientRect().left));
   await shot(A, 'swapped-1500');
-  ok('panels: swapped, the account button moves to the feed\'s bar (now top right)', await A.w.evaluate(() => document.querySelector('#soc-fh').classList.contains('soc-corner') && !document.querySelector('#soc-mh').classList.contains('soc-corner')));
+  ok('panels: swapped, the account button stays at the right end of the tab bar', await A.w.evaluate(() => { const r = document.querySelector('#acctchip').getBoundingClientRect(), h = document.querySelector('#stm-tabs').getBoundingClientRect(); return (r.top + r.bottom) / 2 >= h.top && (r.top + r.bottom) / 2 <= h.bottom; }));
   await A.w.evaluate(() => socLaySet('stack')); await sleep(400);
   ok('panels: stacked, one above the other', await A.w.evaluate(() => { const a = document.querySelector('.soc-msg').getBoundingClientRect(), b = document.querySelector('.soc-feed').getBoundingClientRect(); return document.querySelector('.soc').dataset.mode === 'stack' && Math.abs(a.left - b.left) < 2 && a.bottom <= b.top + 1; }));
   await shot(A, 'stacked-1500');
@@ -539,7 +539,7 @@ async function outbound(req) {
   await A.w.evaluate(() => socLaySet('feed')); await sleep(400);
   ok('message button: with unread messages it shows on the Social page when Messages is hidden, with the count in a badge', await A.w.evaluate(() => { const had = UI.socBadge; UI.socBadge = Math.max(1, had || 0); mfSync(); const f = document.querySelector('#msgfab'), b = f.querySelector('.soc-badge'); return !f.hidden && /Message/.test(f.textContent) && !!b && +b.textContent === UI.socBadge; }));
   ok('message button: with no unread messages it is gone (Messages stay in the Social page)', await A.w.evaluate(() => { const had = UI.socBadge; UI.socBadge = 0; mfSync(); const gone = document.querySelector('#msgfab').hidden; UI.socBadge = Math.max(1, had || 1); mfSync(); return gone; }));
-  ok('sidebar: the item is called Social, not Feed', await A.w.evaluate(() => { const t = document.querySelector('#side .navbtn[data-view="social"]').textContent; return /Social/.test(t) && !/Feed/.test(t); }));
+  ok('sidebar: the item is called The Stream (it was Social, before that Feed)', await A.w.evaluate(() => { const t = document.querySelector('#side .navbtn[data-view="social"]').textContent; return /The Stream/.test(t) && !/Social|Feed/.test(t); }));
   ok('message button: its box clears the player card, the download stack and the bottom drawer', await A.w.evaluate(() => { mfSync(); const r = s => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => !!a && !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], f = r('#msgfab'); return !!f && !hit(f, r('#dwisl')) && !hit(f, r('.upw')) && !hit(f, r('#dwhost')); }));
   await A.w.click('#msgfab'); await sleep(400);
   ok('message button: there it brings Messages back into the page', await A.w.evaluate(() => !S.socFull && document.querySelector('#msgfab').hidden && !!document.querySelector('#soc-mslot #soc-mb')));
@@ -613,13 +613,13 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   await ev(B, id => socThread(id), deePost.id); await until(B, id => !!document.querySelector(`#soc-fb .po.big[data-post="${id}"]`), deePost.id);
   await B.w.click('#soc-fb .po.big .po-act.rp'); ok('x repost: the button opens Repost and Quote', await until(B, () => !!document.querySelector('#ctx [data-act="soc-repost"]') && !!document.querySelector('#ctx [data-act="soc-quote"]')));
   await B.w.click('#ctx [data-act="soc-repost"]');
-  ok('x repost: the button turns green and counts it', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && b.classList.contains('on') && b.textContent.trim() === '1'; }));
+  ok('x repost: the button turns green and counts it', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && b.classList.contains('on') && (b.querySelector('span') || { textContent: '' }).textContent.trim() === '1'; }));
   ok('x repost: saved on the server', !!(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
   await home(A);
   ok('x boost: alice\'s Following feed shows dee\'s post as "Bob Okafor boosted"', await until(A, id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return p && /Bob Okafor\s*boosted/.test((p.querySelector('.po-ctx') || {}).textContent || ''); }, deePost.id));
   await snap(A, 'repost', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
   await ev(B, id => act('soc-repost', { dataset: { k: id } }), deePost.id);
-  ok('x repost: undo', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && !b.classList.contains('on') && b.textContent.trim() === ''; }) && !(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
+  ok('x repost: undo', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && !b.classList.contains('on') && (b.querySelector('span') || { textContent: '' }).textContent.trim() === ''; }) && !(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
   await home(A); ok('x repost: gone from alice\'s feed after the undo', await A.w.evaluate(id => !document.querySelector(`#soc-fb .po[data-post="${id}"]`), deePost.id));
   await ev(B, id => act('soc-repost', { dataset: { k: id } }), deePost.id); await sleep(600);
 
@@ -632,7 +632,7 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   await A.w.click('[data-act="soc-post"]:not([data-reply="1"])');
   ok('x quote: posted, with the original embedded', await until(A, () => { const p = document.querySelector('#soc-fb .po[data-post]'); return p && /See you there/.test(p.textContent) && /Blue Room/.test((p.querySelector('.po-q') || {}).textContent || ''); }));
   const quoteId = await feedTop(A);
-  ok('x quote: on the server, and counted on dee\'s post (repost button shows 2)', (await db.prepare('SELECT quote_of FROM posts WHERE id = ?').bind(quoteId).first()).quote_of === deePost.id && await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.rp`); return !b || b.textContent.trim() === '2'; }, deePost.id));
+  ok('x quote: on the server, and counted on dee\'s post (repost button shows 2)', (await db.prepare('SELECT quote_of FROM posts WHERE id = ?').bind(quoteId).first()).quote_of === deePost.id && await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.rp`); return !b || (b.querySelector('span') || { textContent: '' }).textContent.trim() === '2'; }, deePost.id));
   await A.w.click(`#soc-fb .po[data-post="${quoteId}"] .po-q`);
   ok('x quote: clicking the embedded post opens it', await until(A, id => socScr().k === 'post' && socScr().id === id, deePost.id));
   await home(A); await snap(A, 'quote', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
