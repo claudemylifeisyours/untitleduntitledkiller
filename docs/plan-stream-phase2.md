@@ -52,3 +52,13 @@ The Stream's icon is a **waterfall** everywhere: sidebar, tabs, phone, badges.
 - Desktop (Library digital albums, CD Player tracklists, The Stream's Stream tab, album pages) and web/phone.
 - Admin panel: see versions of a released song, take one down, and see who was notified.
 - Worker tests for upload limits by plan, release with price, replacement and version history, notifications, and listener version choice.
+
+## Next big update: ground The Stream in Compass (owner, 2026-11-30)
+The owner's verdict on the first Stream: "the ux/ui of stream just looks like an AI slop version of twitter. lets ground it back into compass." Redesign it in the next big update, built from Compass's own design language rather than a social-network template:
+- **Music and physical media first:**
+  - Posts and songs read like objects from the app: CD and vinyl cases, disc art, spines and tracklists, the CD Player's look and motion, the Content Drawer's tiles.
+  - No generic timeline of text rows.
+- **The app's own chrome:** chrome 3D buttons, the silver main button, Movie theme panels, Arial and the app's icons. It follows the person's theme like the rest of the app (Liquid Glass or Plain).
+- **Calm and structured:** fewer boxes and pills, clear hierarchy, generous covers, and one place for each action.
+- **Communities, Messages and profiles** use the same language; profiles look like an artist's shelf.
+- Start with a few mock-ups, and get the owner's sign-off before building.
