@@ -99,7 +99,7 @@ async function outbound(req) {
   if (process.env.SOCIAL_X_ONLY) { await go(A, 'social'); const B = await open('bob', 'cfg-b'); await go(B, 'social'); await socialX({ ...X, B, fresh: true }); return finish(); }
   /* sidebar: Social sits right above the Music Store, shown by default */
   const nav = await A.w.evaluate(() => [...document.querySelectorAll('#side .navbtn')].map(b => b.dataset.view));
-  ok('sidebar: Social is right above the Music Store', nav.indexOf('social') >= 0 && nav.indexOf('social') === nav.indexOf('store') - 1, nav);
+  ok('sidebar: The Stream is right above the Music Store', nav.indexOf('social') >= 0 && nav.indexOf('social') === nav.indexOf('store') - 1, nav);
   ok('sidebar: its icon is drawn', await A.w.evaluate(() => !!document.querySelector('#side .navbtn[data-view="social"] svg path[d]')));
   await go(A, 'social');
   ok('page: no back-to-Library button (it is a page)', await A.w.evaluate(() => !document.querySelector('#main .fl-back, #main [data-act="nav"][data-view="library"]')));
@@ -363,7 +363,7 @@ async function outbound(req) {
   await call(U.admin, '/v1/me/handle', { body: { handle: 'dj_echo' } }); await call(U.admin, '/v1/me/profile', { method: 'PUT', body: { name: 'DJ Echo' } });
   const pe = await call(U.admin, '/v1/posts', { body: { text: 'Free sample pack for everyone, link in bio' } }); await call(U.bob, '/v1/posts/' + pe.j.post.id + '/like', { body: {} }); await call(U.cara, '/v1/posts/' + pe.j.post.id + '/like', { body: {} });
   await A.w.evaluate(() => { UI.soc.feeds = {}; socTabSet('foryou'); });
-  ok('tabs: Mix and Following at the top of the feed, Mix on', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .sf-tabs button')]; return t.length === 2 && /Mix/.test(t[0].textContent) && t[0].classList.contains('on') && /Following/.test(t[1].textContent); }));
+  ok('tabs: For you, Following and Compass Picks at the top of the feed, For you on', await until(A, () => { const t = [...document.querySelectorAll('#soc-fb .sf-tabs button')]; return t.length === 3 && /For you/.test(t[0].textContent) && t[0].classList.contains('on') && /Following/.test(t[1].textContent) && /Compass Picks/.test(t[2].textContent); }));
   ok('for you: a post from outside alice\'s network (liked by people she follows), marked Suggested', await until(A, id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return p && /Suggested for you/.test(p.textContent); }, pe.j.post.id, 15000));
   ok('for you: asked the ranked feed', await A.w.evaluate(() => UI.soc.feeds.foryou && UI.soc.feeds.foryou.loaded && !UI.soc.feeds.following));
   await shot(A, 'feed-foryou-1500');
@@ -539,7 +539,7 @@ async function outbound(req) {
   await A.w.evaluate(() => socLaySet('feed')); await sleep(400);
   ok('message button: with unread messages it shows on the Social page when Messages is hidden, with the count in a badge', await A.w.evaluate(() => { const had = UI.socBadge; UI.socBadge = Math.max(1, had || 0); mfSync(); const f = document.querySelector('#msgfab'), b = f.querySelector('.soc-badge'); return !f.hidden && /Message/.test(f.textContent) && !!b && +b.textContent === UI.socBadge; }));
   ok('message button: with no unread messages it is gone (Messages stay in the Social page)', await A.w.evaluate(() => { const had = UI.socBadge; UI.socBadge = 0; mfSync(); const gone = document.querySelector('#msgfab').hidden; UI.socBadge = Math.max(1, had || 1); mfSync(); return gone; }));
-  ok('sidebar: the item is called Social, not Feed', await A.w.evaluate(() => { const t = document.querySelector('#side .navbtn[data-view="social"]').textContent; return /Social/.test(t) && !/Feed/.test(t); }));
+  ok('sidebar: the item is called The Stream (it was Social, before that Feed)', await A.w.evaluate(() => { const t = document.querySelector('#side .navbtn[data-view="social"]').textContent; return /The Stream/.test(t) && !/Social|Feed/.test(t); }));
   ok('message button: its box clears the player card, the download stack and the bottom drawer', await A.w.evaluate(() => { mfSync(); const r = s => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => !!a && !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], f = r('#msgfab'); return !!f && !hit(f, r('#dwisl')) && !hit(f, r('.upw')) && !hit(f, r('#dwhost')); }));
   await A.w.click('#msgfab'); await sleep(400);
   ok('message button: there it brings Messages back into the page', await A.w.evaluate(() => !S.socFull && document.querySelector('#msgfab').hidden && !!document.querySelector('#soc-mslot #soc-mb')));

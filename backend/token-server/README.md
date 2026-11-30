@@ -26,3 +26,11 @@ Put the PUBLIC key and the Worker's URL into the app.
 - `POST /v1/admin/release` `{ id, title, artist, free, size, files }`
 - `POST /v1/admin/codes` `{ release, count, batch }` returns the codes once; only their hashes are stored.
 - Album files go in R2 under `releases/<id>/<file name>`.
+
+## The Stream: Tips, Communities (migration 036)
+Apply `migrations-036-stream-tips.sql` (after 034, and any later number) **before** deploying: `wrangler d1 execute compass-ledger --remote --file migrations-036-stream-tips.sql`.
+Tips use the same Stripe keys as the Store (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; no Turnstile). Without them the app says tips are not available yet and nothing else changes.
+- Stripe Dashboard: turn on **Connect** (Express accounts, US), and add these events to the existing webhook (`/v1/stripe/webhook`): `checkout.session.completed`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
+- Money: Stripe's fee is read from the charge and comes out of the gross first; Compass keeps a percentage of the rest (default 15%, or 8% when the artist has an Artist plan or any paid storage plan). Both numbers are set in the admin panel (The Stream > Tips: what Compass keeps). Each tip stores the percentage it was paid under.
+- Payouts are Stripe transfers to the artist's Connect account (artist: Earnings > Get paid). They go out when the account is ready and the balance is at least $5. A tip refunded or disputed after it was paid out is netted off the artist's next payout. Partial refunds are not applied: refund a tip in full in Stripe.
+- Communities: the chat is an existing public channel of Messages that the owner links by its @username. Paid and supporter-only communities are not built yet; `communities.access`, `price_cents` and `community_members.tier` are kept for them.
