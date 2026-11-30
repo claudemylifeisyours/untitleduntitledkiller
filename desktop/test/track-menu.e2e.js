@@ -44,15 +44,18 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     ok(await ev(() => !!document.querySelector('#ctx .ctx-i.danger') && document.querySelector('#ctx .ctx-i.danger').textContent.trim() === 'Delete'), 'Delete is the red item');
     ok(/Demo/.test(await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Status' }).textContent()), 'Status › shows the current status');
     await shot('tm-menu');
-    const A = await sub('Add to'); ok(A && A[0] === 'Queue' && A.includes('Copy here'), 'Add to › starts with Queue and has Copy here', A);
+    const A = await sub('Add to'); ok(A && A[0] === 'Queue' && A.includes('Copy here') && A.some(x => /^Send to phone/.test(x)), 'Add to › starts with Queue, has Copy here and Send to phone', A);
     const MV = await sub('Move'); ok(MV && ['Move to undesignated', 'Move to instrumentals', 'Remove from project'].every(x => MV.includes(x)), 'Move › has Move to undesignated, Move to instrumentals and Remove from project', MV);
 
     console.log('Track Menu… holds the rest');
     await w.locator('#ctx .ctx-i', { hasText: 'Track Menu…' }).click(); await sleep(500);
     ok(await ev(() => UI.modal && UI.modal.kind === 'trackmenu'), 'Track Menu… opens the Track Menu screen');
     const tmTxt = await ev(() => document.querySelector('#modal').textContent);
-    ok(['Song folders', 'New song folder…', 'Instrumentals', 'Link instrumental…', 'Export MP3', 'Export settings…', 'Send to phone', 'Edit song details…', 'Intro v2', 'Original'].every(x => tmTxt.includes(x)), 'it has song folders, instrumentals, export, Send to phone, Edit and the versions', tmTxt.slice(0, 400));
+    ok(['Content Drawer', 'Night Drive', 'Versions', 'Project files', 'Instrumentals', 'Song folders', 'Link instrumental…', 'Intro v2', 'Original', 'New folder', 'Done'].every(x => tmTxt.includes(x)) && !/Export|Send to phone|Edit song details/.test(tmTxt), 'it is a folder browser: path, Versions, Project files, Instrumentals, Song folders, New folder, Done; no export/send/edit', tmTxt.slice(0, 400));
+    ok(await w.locator('#modal .tm-fold').count() >= 4 && await w.locator('#modal .cdr-crumb').count() === 3, 'folders and the drawer path bar (Content Drawer › project › song)');
+    await ev(() => { document.querySelector('#modal .tm-fold[data-fold="sd"]').open = true; }); await sleep(200);
     await shot('tm-screen');
+    await ev(() => { document.querySelector('#modal .tm-fold[data-fold="sd"]').open = true; });
     await w.locator('#modal [data-act="tm-sdirnew"]').click(); await sleep(300); await w.locator('#m-ask').fill('Beats'); await w.locator('#m-ask').press('Enter'); await sleep(700);
     ok(await ev(() => UI.modal && UI.modal.kind === 'trackmenu'), 'New song folder… asks for a name and comes back to the Track Menu');
     const fid = await ev(() => songDirs().find(f => f.name === 'Beats').id);
@@ -66,9 +69,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     ok(await ev(([id, v]) => trk(id).ver === v, [P.ids[0], P.vid]), 'Use on a version in the Track Menu makes it the active one');
     await w.locator('#modal .tm-i', { hasText: 'Original' }).locator('[data-act="tm-ver"]').click(); await sleep(400);
     ok(await ev(([id]) => trk(id).ver === id, [P.ids[0]]), 'and back to the Original');
-    await w.locator('#modal [data-act="tm-settings"]').click(); await sleep(500);
-    ok(await ev(() => S.view === 'settings' && !UI.modal), 'Export settings… in the Track Menu opens Settings');
-    await ev(id => act('col', { dataset: { id } }), P.c); await sleep(600);
+    await ev(() => closeModal()); await ev(id => act('col', { dataset: { id } }), P.c); await sleep(600);
     await ev(() => { const s = songDirs().find(f => f.name === 'Beats'); window.__sd = s && s.id; });
 
     console.log('The row ⋯ opens the same menu');
