@@ -697,7 +697,7 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   await call(U.alice, '/v1/posts', { body: { text: 'Agreed, the second cover.', reply_to: deePost.id } });
   await A.w.click('#modal .pfx-tabs [data-k="replies"]'); ok('x tabs: Replies lists your replies', await until(A, () => [...document.querySelectorAll('#modal .pfx-tab .po-text')].some(e => /second cover/.test(e.textContent))));
   await ev(A, () => openProfile('bob'));
-  ok('x tabs: someone else\'s profile: no Likes (they are private); an artist has Songs', await until(A, () => { const t = [...document.querySelectorAll('#modal .pfx-tabs button')].map(b => b.dataset.k); return t.includes('songs') && !t.includes('likes') && t.includes('media'); }));
+  ok('x tabs: someone else\'s profile: Music, Posts, Replies, Media; no Likes (they are private)', await until(A, () => { const t = [...document.querySelectorAll('#modal .pfx-tabs button')].map(b => b.dataset.k); return t.join() === 'music,posts,replies,media'; }));
   await A.w.click('#modal .pfx-tabs [data-k="music"]');
   ok('x tabs: Music shows bob\'s songs (or says there is no music yet)', await until(A, () => !!document.querySelector('#modal .pfx-tab .sbx') || /No music yet|Songs|Albums|Releases/.test(document.querySelector('#modal .pfx-tab').textContent)));
   await snap(A, 'profile-songs', async () => { await ev(A, () => { if (!(UI.modal && UI.modal.kind === 'profile')) openProfile('bob', 'songs'); }); await sleep(700); });
