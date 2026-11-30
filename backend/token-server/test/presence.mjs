@@ -32,6 +32,7 @@ ok('a signed-out visitor sees it too (everyone who opens the profile)', (await a
 ok('your own profile shows it', (await act(A, 'alice')).online === true);
 await api(A, '/v1/posts', { body: { text: 'hello' } });
 { const f = await api(B, '/v1/u/alice/posts'); ok('the post author gets a dot', f.s === 200 && f.j.posts.length > 0 && f.j.posts[0].author.online === true, f.j); }
+{ const f = await api(B, '/v1/u/alice/posts'), x = f.j.posts[0].author.activity; ok('the post author also carries what they are doing (same privacy as the profile: project, song, artist, kind)', !!x && x.kind === 'creator' && x.project === 'The Master Plan' && x.song === 'Night Drive' && x.artist === 'sxteen ways' && x.online === undefined, x); }
 const r2 = await api(A, '/v1/me/presence', { body: { kind: 'store', dev: 'desktop' } });
 a = await act(B, 'alice'); ok('a change replaces everything: no project or song left', r2.s === 200 && a.kind === 'store' && !('project' in a) && !('song' in a) && !('playing' in a), a);
 await api(A, '/v1/me/presence', { body: { kind: 'library', song: 'Only a song', artist: 'x', dev: 'web' } });

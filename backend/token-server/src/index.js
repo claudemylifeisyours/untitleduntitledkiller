@@ -81,8 +81,15 @@ const safeType = t => { t = String(t || '').toLowerCase().split(';')[0].trim(); 
 const PAGE_HDRS = { 'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'", 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-content-type-options': 'nosniff', 'permissions-policy': 'microphone=(), geolocation=()' };
 const HSTS = 'max-age=31536000; includeSubDomains';
 /* drafts (bh-sec3): an unlisted release's cover and CD design are only for admins and people who own a copy */
-async function releaseSeen(req, env, id) {
+/* signed cover links: a cover is loaded as a CSS background (an image request can't send a sign-in header), so the profile endpoint hands out a link for an unlisted release's cover that
+   carries an expiry and an HMAC over the release id (the same key as streamLink). Only that one cover opens with it; a changed id, expiry or signature gets nothing. */
+const COVER_TTL = 6 * 3600e3;
+async function coverSign(env, id, e) { return b64u(await crypto.subtle.sign('HMAC', await mac(env), new TextEncoder().encode('cover|' + id + '|' + e))); }
+async function coverLink(env, id) { const e = Math.ceil(Date.now() / 3600e3) * 3600e3 + COVER_TTL; /* on the hour: the same link for an hour, so the browser can keep it */ return `/v1/store/${encodeURIComponent(id)}/cover?e=${e}&g=${await coverSign(env, id, e)}`; }
+async function coverSigOk(env, id, e, g) { if (!/^\d{10,16}$/.test(String(e || '')) || !g || +e < Date.now() || +e > Date.now() + COVER_TTL + 3600e3) return false; try { return await crypto.subtle.verify('HMAC', await mac(env), unb64u(String(g)), new TextEncoder().encode('cover|' + id + '|' + e)); } catch (err) { return false; } }
+async function releaseSeen(req, env, id, sig) {
   const rel = await env.DB.prepare('SELECT listed, cover FROM releases WHERE id = ?').bind(id).first(); if (!rel) return null; if (rel.listed) return rel;
+  if (sig && await coverSigOk(env, id, sig.e, sig.g)) return rel; // only the cover route passes a signature
   const u = await firebaseUser(req, env); if (!u) return null; if (isAdmin(u, env)) return rel;
   if (await env.DB.prepare('SELECT 1 FROM tokens WHERE owner = ? AND release = ?').bind(u.uid, id).first()) return rel;
   return (await ownsRelease(env, u, id)) ? rel : null; // the creator sees their own draft (src/partner.js)
@@ -163,9 +170,9 @@ async function route(req, env, ctx) {
   if (p === '/v1/store/banner' && m === 'GET') { const obj = env.FILES && await env.FILES.get('store/banner'); if (!obj) return fail(404, 'No banner'); return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'image/jpeg', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', ...SAFE_HDRS } }); }
   { const sc = p.match(/^\/v1\/store\/([^/]+)\/cover$/); if (sc && m === 'GET') { /* fast covers (owner: "images take too long to load on web and mobile"): ?s=t serves the small thumb.webp when the release has one; answers are kept at the edge, keyed by the URL (the apps add ?v=<updated>, so a new cover is a new URL) */
     const ce = caches.default, ck = new Request(new URL(req.url).toString(), { method: 'GET' }), hit = await ce.match(ck).catch(() => null); if (hit) return hit;
-    const id = decodeURIComponent(sc[1]), rel = await releaseSeen(req, env, id); if (!rel || !rel.cover || !env.FILES) return fail(404, 'No cover');
+    const id = decodeURIComponent(sc[1]), rel = await releaseSeen(req, env, id, { e: url.searchParams.get('e'), g: url.searchParams.get('g') }); if (!rel || !rel.cover || !env.FILES) return fail(404, 'No cover');
     const small = url.searchParams.get('s') === 't', obj = (small && await env.FILES.get(`releases/${id}/thumb.webp`)) || await env.FILES.get(`releases/${id}/${rel.cover}`); if (!obj) return fail(404, 'No cover');
-    const res = new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'image/jpeg', 'cache-control': url.searchParams.get('v') ? 'public, max-age=2592000, immutable' : 'public, max-age=3600, stale-while-revalidate=86400', 'access-control-allow-origin': '*', ...SAFE_HDRS } });
+    const res = new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'image/jpeg', 'cache-control': !rel.listed ? 'private, max-age=600' : url.searchParams.get('v') ? 'public, max-age=2592000, immutable' : 'public, max-age=3600, stale-while-revalidate=86400', 'access-control-allow-origin': '*', ...SAFE_HDRS } });
     if (rel.listed && ctx && ctx.waitUntil) ctx.waitUntil(ce.put(ck, res.clone()).catch(() => { })); /* only listed releases are kept at the edge: a draft's cover stays private to its creator */ return res; } }
 
   { const ch = await chartsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, mint, hit, clientIp, slowDown, PAGE_HDRS, tipsWebhook }); if (ch) return ch; } // checkout, Stripe webhook, buy page, sales (src/charts.js); each checks sign-in itself
@@ -177,7 +184,7 @@ async function route(req, env, ctx) {
   { const fx = await feed2Route(req, env, { json, fail, signedIn: () => firebaseUser(req, env), waitUntil }); if (fx) return fx; } // the X side of the feed (src/feed2.js); before posts
   { const po = await postsRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), waitUntil }); if (po) return po; } // posts and the feed (src/posts.js); before profiles, which owns the rest of /v1/u/ and /v1/pub/
   { const pe = await presenceRoute(req, env, p, m, { firebaseUser, json, fail }); if (pe) return pe; } // /v1/me/presence (src/presence.js); checks sign-in itself
-  { const pr = await profilesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env) }); if (pr) return pr; } // profiles, follows, blocks (src/profiles.js; some work signed out)
+  { const pr = await profilesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), coverLink: id => coverLink(env, id) }); if (pr) return pr; } // profiles, follows, blocks (src/profiles.js; some work signed out)
   { const hr = await hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }); if (hr) return hr; } // Compass Connect (src/hub.js); checks sign-in itself
   { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
   { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself

@@ -48,6 +48,15 @@ export async function onlineSet(env, uids) {
     return new Set(rows.map(r => r.uid));
   } catch (e) { return new Set(); }
 }
+/** Like onlineSet, but with what each person is doing (what activityFor shows: the same privacy: hidden people never appear). Map of uid to { kind, project?, song?, artist?, playing?, at }. */
+export async function onlineViews(env, uids) {
+  const want = [...new Set(uids.filter(Boolean))], out = new Map(); if (!want.length) return out;
+  try {
+    const rows = (await env.DB.prepare('SELECT * FROM presence WHERE uid IN (SELECT value FROM json_each(?)) AND hidden = 0 AND admin_hidden = 0 AND live = 1 AND at > ?').bind(JSON.stringify(want), Date.now() - ONLINE_MS).all()).results;
+    for (const r of rows) { const v = viewOf(r); if (v && v.online) { const { online, ...rest } = v; out.set(r.uid, rest); } }
+  } catch (e) { }
+  return out;
+}
 /** The profile was deleted: its activity goes too. */
 export async function presenceDrop(env, uid) { try { await env.DB.prepare('DELETE FROM presence WHERE uid = ?').bind(uid).run(); } catch (e) { } }
 /** Hourly: an expired row keeps only when the person was last active (no project, song or artist), and rows nobody could see any more go. */
