@@ -19908,7 +19908,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'tm-settings': closeModal(); act('nav', { dataset: { view: 'settings' } }); break;
     case 'tm-sdir': { const t = trk(id), f = songDirs().find(x => x.id === k); if (!t || !f) break; f.ids = f.ids.includes(id) ? f.ids.filter(x => x !== id) : [...f.ids, id]; save(); refresh(); openModal('trackmenu', id); toast((f.ids.includes(id) ? 'Added to ' : 'Removed from ') + f.name); break; }
     case 'tm-sdirnew': askText('New song folder', 'Folder').then(n => { n = (n || '').trim(); let sid = id; if (n) { sid = cowId(id); songDirs().push({ id: uid(), name: n.slice(0, 60), ids: [sid].filter(trk) }); save(); refresh(); toast('Made ' + n); } openModal('trackmenu', sid); }); break;
-    case 'tm-crumb': closeModal(); if (k === 'drawer') openDrawer(id); else { const c = S.cols.find(x => (x.tracks || []).includes(id)); if (c) act('col', { dataset: { id: c.id } }); } break;
+    case 'tm-crumb': closeModal(); if (k === 'drawer') { const c0 = S.cols.find(x => (x.tracks || []).includes(id)); if (c0 && S.colId !== c0.id) act('col', { dataset: { id: c0.id } }); dwOpen(true); } /* the Content Drawer itself (was the song editor) */ else { const c = S.cols.find(x => (x.tracks || []).includes(id)); if (c) act('col', { dataset: { id: c.id } }); } break;
     case 'tm-open': closeCtx(); openModal('trackmenu', id); break;
     case 'tm-ver': { const keep = S.editId; S.editId = id; act('ver-set', { dataset: { id: k } }); S.editId = keep; openModal('trackmenu', id); break; }
     case 'tm-def': { const t = trk(id); if (!t) break; t.linkDef = +k; save(); openModal('trackmenu', id); toast('Opens ' + t.links[+k].path.split(/[\\/]/).pop() + ' by default'); break; }
