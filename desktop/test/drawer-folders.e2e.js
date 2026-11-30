@@ -30,7 +30,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   const drop = (sel, files) => ev(async ([sel, files]) => { const dt = new DataTransfer(); for (const [n, type, txt] of files) dt.items.add(new File([txt || 'x'], n, { type })); const el = document.querySelector(sel); el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 600)); }, [sel, files]);
   const ask = async v => { await w.locator('#m-ask').fill(v); await K.press('Enter'); await sleep(400); };
   try {
-    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
+    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; /* the tree is shown (beside the page it is folded away until asked for) */ S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
     const B64 = [440, 550, 660, 770].map(h => wav(h).toString('base64'));
     const P = await ev(async b64 => { const blob = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type: 'audio/wav' }), out = { ids: {} };
       const mk = async (c, t, s) => { const f = new File([blob(s)], t + '.wav', { type: 'audio/wav' }), tr = newTrack(f, t); tr.dur = 2; await DB.put(tr.id, f); srcs[tr.id] = URL.createObjectURL(f); S.tracks.push(tr); c.tracks.push(tr.id); out.ids[t] = tr.id; return tr; };
@@ -45,24 +45,27 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await w.keyboard.press('Control+Space'); await sleep(700);
     ok(await ev(() => !!document.querySelector('#dwhost #psdrawerp') && drwOpenNow()), 'the drawer opens (Ctrl+Space)');
 
-    console.log('Master and the preset folders');
+    console.log('One organization per project: Songs, Artwork, Project files, Drum kits, Other');
     await go(cid);
-    const root = await names(); ok(root.includes('Night Drive (Master)') && root.includes('Old Folder'), 'a project opens on its Master, beside the folders it already had (migrated, not wiped)', root);
-    await tileOf(L('~m')).dblclick(); await sleep(350);
-    ok((await names()).join() === 'Tracks,Materials', 'the Master holds Tracks and Materials', await names());
+    const root = await names(); ok(root.join() === 'Songs,Artwork,Project files,Drum kits,Other,Old Folder', 'a project opens on Songs, Artwork, Project files, Drum kits and Other, beside the folders it already had (migrated, not wiped)', root);
+    ok(!root.some(n => /Master/.test(n)) && !root.includes('Tracks') && !root.includes('Materials') && !root.includes('Cover Art') && !root.includes('CD designs'), 'one organization: no Master layer, no Tracks / Materials, no second set of Cover Art / CD designs groups', root);
     await tileOf(loc('mt')).dblclick(); await sleep(350);
-    ok((await names()).join() === 'Cover Art,CDs,Vinyls,Kits,Marketing,Project Files', 'Materials holds Cover Art, CDs, Vinyls, Kits, Marketing, Project Files, in that order', await names());
-    await go(loc('mt.cv')); ok((await names()).join() === 'Project Files', 'Cover Art has a Project Files folder'); await go(loc('mt.mk')); ok((await names()).join() === 'Project Files', 'Marketing has a Project Files folder');
-    await go(loc('mt.pf')); ok((await names()).join() === 'Web Links', 'Materials › Project Files holds Web Links'); await go(loc('mt.cd')); await go(loc('mt.kt'));
-    ok(await ev(c => ['mt.cd', 'mt.vy', 'mt.kt'].every(k => drwVKids(col(c), '~m.' + k).length === 0), cid), 'CDs, Vinyls and Kits are plain folders');
+    ok((await names()).join() === 'Covers,CDs,Vinyl', 'Artwork holds Covers, CDs and Vinyl, in that order', await names());
+    await go(loc('mt.cv')); ok((await names()).join() === 'Project files', 'Covers has a Project files folder'); await go(loc('mt.mk')); ok((await names()).join() === 'Project files', 'Marketing has a Project files folder');
+    await go(loc('mt.pf')); ok((await names()).join() === 'Web links', 'Project files holds Web links'); await go(loc('mt.cd')); await go(loc('mt.kt')); await go(cid + '/~g-design');
+    ok((await names()).join() === 'Marketing', 'Other holds Marketing (and the project’s logo, artist picture and imported pictures)', await names());
+    ok(await ev(c => ['mt.cd', 'mt.vy', 'mt.kt'].every(k => drwVKids(col(c), '~m.' + k).length === 0), cid), 'CDs, Vinyl and Drum kits are plain folders');
+    ok(await ev(([c, o]) => { const D = col(c).drawer; return D.v === 2 && D.folders.length === 1 && D.folders[0].id === 'old1'; }, [cid]), 'the old drawer was kept as it was (its folder is still there)');
     const T0 = P.ids.Intro, e0 = E(T0);
 
     console.log('Track folders');
     await go(loc('tr'));
     ok((await names()).join() === '01 Intro,02 Second Song,03 Third Song', 'track folders are numbered in tracklist order', await names());
-    await go(loc('tr.' + e0)); ok((await names()).join() === 'Song,Instrumental,Audio', 'a track folder has Song, Instrumental and Audio');
-    await go(loc('tr.' + e0 + '.s')); ok((await names()).join() === 'Project Files,Intro', 'each part has a Project Files folder (Song also shows the song’s own audio)', await names()); await go(loc('tr.' + e0 + '.a'));
-    ok((await names()).includes('Project Files'), 'Audio too');
+    await go(loc('tr.' + e0)); ok((await names()).join() === 'Versions,Instrumental,Stems & audio,Project files', 'a song folder has Versions, Instrumental, Stems & audio and Project files', await names());
+    await go(loc('tr.' + e0 + '.s')); ok((await names()).join() === 'Intro', 'Versions shows the song’s own audio', await names()); await go(loc('tr.' + e0 + '.a'));
+    ok((await names()).length === 0, 'Stems & audio starts empty'); await go(loc('tr.' + e0 + '.pf')); ok((await names()).length === 0, 'and so does the song’s Project files');
+    await ev(id => { trk(id).lyrics = 'La la\nLa'; renderPsDrawer(); }, T0); await go(loc('tr.' + e0)); ok((await names()).includes('Lyrics') && await ev(() => !!document.querySelector('#cdrgrid .cdr-a[data-type="lyr"] .cdr-gly svg')), 'a song with lyrics shows them in its folder (a feather)');
+    await ev(id => { trk(id).lyrics = ''; renderPsDrawer(); }, T0);
     await go(loc('tr'));
     const ord = async o => ev(([c, o]) => { const C = col(c); C.tracks = o.map(n => S.tracks.find(t => t.title === n && C.tracks.includes(t.id)).id); save(); refresh(); renderPsDrawer(); }, [cid, o]);
     await ord(['Third Song', 'Intro', 'Second Song']); await sleep(400);
@@ -85,21 +88,20 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await menu(/^Create version…/).click(); await sleep(350); await ask('Deluxe');
     ok(await ev(c => (drwOf(col(c)).vers || []).length === 1 && drwOf(col(c)).vers[0].name === 'Deluxe', cid), 'a version is made');
     const vid = await ev(c => drwOf(col(c)).vers[0].id, cid);
-    await go(cid); const r2 = await names(); ok(r2.includes('Night Drive (Deluxe)') && r2.includes('Night Drive (Master)'), 'it is called "Night Drive (Deluxe)" beside the Master', r2);
-    await go(L('~' + vid)); ok((await names()).join() === 'Tracks,Materials', 'the version has Tracks and Materials');
+    await go(cid); const r2 = await names(); ok(r2.join() === 'Songs,Artwork,Project files,Drum kits,Other,Old Folder', 'a version adds no folder at the top: the project still has its five folders', r2);
+    await go(loc('tr')); const r3 = await names(); ok(r3.includes('Night Drive (Deluxe)') && r3.slice(0, 3).join() === '01 Intro,02 Second Song,03 Third Song', 'it sits in Songs as "Night Drive (Deluxe)", after the songs', r3);
     await go(L('~' + vid + '.tr')); ok((await names()).join() === '01 Intro,02 Second Song,03 Third Song', 'a new version starts with the master’s track list', await names());
-    await go(L('~' + vid + '.mt')); ok((await names()).join() === 'Cover Art,CDs,Vinyls,Kits,Marketing,Project Files', 'and the same Materials folders');
-    await go(L('~' + vid)); await rclick(tileOf(L('~' + vid + '.tr'))); const pm = await menuItems(); ok(!pm.includes('Rename') && !pm.includes('Delete'), 'preset folders have no Rename or Delete in their menu', pm); await K.press('Escape'); await sleep(200);
-    await go(cid); await rclick(tileOf(L('~' + vid))); const vm = await menuItems(); ok(vm.includes('Rename') && vm.includes('Delete'), 'a version can be renamed and deleted', vm); await K.press('Escape'); await sleep(200);
-    await rclick(tileOf(L('~m'))); const mm = await menuItems(); ok(!mm.includes('Delete') && !mm.includes('Rename'), 'the Master can’t be renamed or deleted', mm); await K.press('Escape'); await sleep(200);
+    ok(await ev(([c, v]) => drwNode(col(c), '~' + v + '.tr').p === '~m.tr' && drwCrumbs(c + '/~' + v + '.tr').map(x => x.name).join() === 'Content Drawer,Projects,Night Drive,Songs,Night Drive (Deluxe)', [cid, vid]), 'and its path is Songs › Night Drive (Deluxe)');
+    await go(cid); await rclick(tileOf(L('~m.tr'))); const pm = await menuItems(); ok(!pm.includes('Rename') && !pm.includes('Delete') && pm.includes('Create version…') && pm.includes('Pin to Quick access'), 'preset folders have no Rename or Delete in their menu (Songs offers Create version… and Pin to Quick access)', pm); await K.press('Escape'); await sleep(200);
+    await go(loc('tr')); await rclick(tileOf(L('~' + vid + '.tr'))); const vm = await menuItems(); ok(vm.includes('Rename') && vm.includes('Delete'), 'a version can be renamed and deleted', vm); await K.press('Escape'); await sleep(200);
 
     console.log('Preset folders can’t be renamed or deleted');
     await go(loc('tr.' + e0));
     const before = await names();
     await ev(([c, k]) => { drwRename({ kind: 'f', c, k }); drwDelete({ kind: 'f', c, k }); }, [cid, L('~m.tr.' + e0 + '.s')]); await sleep(300);
     ok(await ev(() => /can’t be (renamed|deleted)/.test(document.body.innerText)) && (await names()).join() === before.join(), 'Rename and Delete on Song are refused, and it stays', await names());
-    ok(await ev(([c, k]) => { drwRename({ kind: 'f', c, k }); return !document.querySelector('#cdrgrid input.cdr-ren'); }, [cid, L('~m.mt')]), 'no rename box opens on Materials');
-    ok(await ev(c => { drwDelete({ kind: 'f', c, k: c + '/~m' }); return drwVKids(col(c), null).some(k => k.id === '~m'); }, cid), 'the Master stays after a delete');
+    ok(await ev(([c, k]) => { drwRename({ kind: 'f', c, k }); return !document.querySelector('#cdrgrid input.cdr-ren'); }, [cid, L('~m.mt')]), 'no rename box opens on Artwork');
+    ok(await ev(c => { drwDelete({ kind: 'f', c, k: c + '/~m.tr' }); return drwVKids(col(c), null).some(k => k.id === '~m.tr'); }, cid), 'Songs stays after a delete');
     await go(loc('mt.cv')); await ev(c => drwNewFolder(c + '/~m.mt.cv'), cid); await sleep(300); await K.type('Finals'); await K.press('Enter'); await sleep(300);
     ok((await names()).includes('Finals') && await ev(c => drwOf(col(c)).folders.some(f => f.name === 'Finals' && f.p === '~m.mt.cv'), cid), 'you can add your own folder inside a preset one (kept under the preset’s stable id)');
 
@@ -107,19 +109,22 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await go(loc('tr'));
     await drop(`#cdrgrid .cdr-a[data-k="${L('~m.tr.' + e0)}"]`, [['Intro beat.flp', 'application/octet-stream']]);
     ok(await ev(id => (trk(id).links || []).some(l => l.daw === 'fl' && /Intro beat\.flp$/.test(l.path)), T0), 'the .flp is linked to the song (the Track Menu’s own store)');
-    await go(loc('tr.' + e0 + '.s.pf')); ok((await names()).includes('Intro beat.flp'), 'it shows in Song › Project Files', await names());
+    await go(loc('tr.' + e0 + '.pf')); ok((await names()).includes('Intro beat.flp'), 'it shows in the song’s Project files', await names());
+    await go(loc('mt.pf')); ok((await names()).includes('Intro beat.flp') && await ev(() => !!document.querySelector('#cdrgrid .cdr-a[data-type="daw"] .cdr-gd img, #cdrgrid .cdr-a[data-type="daw"] .cdr-gd svg')), 'and in the project’s Project files, with the FL Studio fruit');
+    await go(loc('tr.' + e0 + '.pf'));
     await ev(id => openModal('trackmenu', id), T0); await sleep(500);
     ok(await ev(() => /Intro beat\.flp/.test(document.querySelector('#modal').innerText) && /FL Studio/.test(document.querySelector('#modal').innerText)), 'and in the Track Menu, as a project file');
     await ev(() => closeModal()); await sleep(300);
     await drop(`#cdrgrid .cdr-a[data-k="${L('~m.tr.' + e0 + '.i')}"]`, [['Intro inst.als', 'application/octet-stream']]).catch(() => { });
     await go(loc('tr.' + e0)); await drop(`#cdrgrid .cdr-a[data-k="${L('~m.tr.' + e0 + '.i')}"]`, [['Intro inst.als', 'application/octet-stream']]);
     ok(await ev(id => (trk(id).links || []).some(l => l.daw === 'ableton' && l.part === 'i'), T0), 'dropped on Instrumental it files as an instrumental project');
-    await go(loc('tr.' + e0 + '.i.pf')); ok((await names()).join() === 'Intro inst.als', 'and shows in Instrumental › Project Files only', await names());
+    await go(loc('tr.' + e0 + '.pf')); ok((await names()).sort().join() === 'Intro beat.flp,Intro inst.als', 'both show in the song’s Project files, each under the part it was filed as', await names());
+    ok(await ev(([c, id]) => drwVAssets(col(c), '~m.tr.' + id.replace(/[^\w-]/g, '_') + '.pf').map(a => drwPfCat(a)).sort().join() === 'instrumental,song', [cid, T0]), 'the Project files filter still tells them apart (Song, Instrumental)');
     await go(loc('mt.cv')); await drop(`#cdrgrid .cdr-a[data-k="${L('~m.mt.cv.pf')}"]`, [['Cover.psd', 'application/octet-stream']]);
-    await go(loc('mt.cv.pf')); ok((await names()).includes('Cover.psd'), 'a design file (.psd) lands in Cover Art › Project Files');
+    await go(loc('mt.cv.pf')); ok((await names()).includes('Cover.psd') && await ev(() => !!document.querySelector('#cdrgrid .cdr-a[data-ty="ps"] .cdr-bdg')), 'a design file (.psd) lands in Covers › Project files, with its Ps badge');
     await go(loc('mt')); const pngB64 = await ev(() => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const x = c.getContext('2d'); x.fillStyle = '#c33'; x.fillRect(0, 0, 40, 40); return c.toDataURL('image/png'); });
     await ev(async d => { const b = await (await fetch(d)).blob(); const dt = new DataTransfer(); dt.items.add(new File([b], 'Poster art.png', { type: 'image/png' })); const el = document.querySelector('#cdrgrid .cdr-a[data-k$="~m.mt"]') || document.querySelector('#cdrgrid'); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 700)); }, pngB64);
-    await go(loc('mt.cv')); ok((await names()).includes('Poster art'), 'an image dropped on Materials goes to Cover Art', await names());
+    await go(loc('mt.cv')); ok((await names()).includes('Poster art'), 'an image dropped on Artwork goes to Covers', await names());
 
     console.log('Web Links');
     await go(loc('mt.pf.wl'));
@@ -150,7 +155,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await ev(async id => { const t = trk(id), v = { id: uid(), name: 'Radio edit', dur: 2, added: Date.now() }; t.versions.push(v); save(); renderPsDrawer(); }, T0); await go(loc('tr.' + e0 + '.s')); await sleep(300);
     ok((await names()).includes('Radio edit') && (await names()).includes('Intro'), 'the Track Menu’s versions show in Song', await names());
     await ev(id => { const t = trk(id); t.tmGroups = [{ id: 'g1', name: 'Stems' }]; t.tmIn = { ['v:' + t.versions[0].id]: 'g1' }; save(); renderPsDrawer(); }, T0); await go(loc('tr.' + e0 + '.a')); await sleep(300);
-    ok((await names()).includes('Stems') && (await names()).includes('Project Files'), 'the Track Menu’s audio folders show in Audio', await names());
+    ok((await names()).join() === 'Stems', 'the Track Menu’s audio folders show in Stems & audio', await names());
     await go(loc('tr.' + e0 + '.s')); ok(!(await names()).includes('Radio edit'), 'a version moved into an audio folder leaves Song');
 
     console.log('CDs, Vinyls and Kits in Materials');
@@ -160,7 +165,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await go(loc('mt.cd.' + did0[0] + '.im')); ok((await names()).includes('Disc art') && !(await names()).includes('Sleeve art'), 'Materials › CDs › design › CD images shows the CD design’s images', await names());
     await go(loc('mt.vy.' + did0[1] + '.im')); ok((await names()).includes('Sleeve art') && !(await names()).includes('Disc art'), 'Materials › Vinyls › design › Vinyl images shows its vinyl design images', await names());
     await ev(async cid => { const c = col(cid), z = new Blob(['PK'], { type: 'application/zip' }); await drwAddFile(c, '~m.mt.kt', z, 'Night Drive - CD kit.zip', null, true); }, cid); await go(loc('mt.kt')); await sleep(300);
-    ok((await names()).includes('Night Drive - CD kit.zip'), 'Materials › Kits holds a kit export'); ok(await ev(() => String(cdKitExport).includes("'~m.mt.kt'")), 'the CD kit export files its zip there');
+    ok((await names()).includes('Night Drive - CD kit.zip'), 'Drum kits holds what is filed in it (the Kits folder it was before)'); ok(await ev(() => String(cdKitExport).includes("'~m.mt.cd'")), 'the CD kit export files its zip with the CDs (Artwork › CDs), not in Drum kits');
     await go(loc('mt')); ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].every(t => t.querySelector('.cdr-tyi svg, .cdr-tyi img'))), 'each preset folder tile shows its icon');
 
     console.log('Folder icons');
@@ -206,9 +211,9 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     const after = await ev(([c, id]) => { const D = drwOf(col(c)); return { vers: D.vers.map(v => v.name), links: D.links.length, icons: Object.keys(D.icons).sort(), folders: D.folders.map(f => f.name).sort(), tl: (trk(id).links || []).map(l => l.part).join() }; }, [cid, e0]);
     ok(JSON.stringify(after) === JSON.stringify(snap) && snap.vers[0] === 'Deluxe', 'the version, links, icons, your folders and the song’s project files are all there after a reload', { snap, after });
     await ev(() => { S.view = 'library'; refresh(); }); await sleep(500); await w.keyboard.press('Control+Space'); await sleep(700);
-    await go(cid + '/~m.tr'); ok((await names()).join() === '01 Intro,02 Second Song,03 Third Song', 'the track folders are rebuilt in order');
+    await go(cid + '/~m.tr'); ok((await names()).slice(0, 3).join() === '01 Intro,02 Second Song,03 Third Song' && (await names()).includes('Night Drive (Deluxe)'), 'the track folders are rebuilt in order, and the version is still in Songs', await names());
     await ev(([c, id]) => { DRW.exp.add('T:projects'); DRW.exp.add(c); DRW.exp.add(c + '/~m'); DRW.exp.add(c + '/~m.tr'); DRW.exp.add(c + '/~m.tr.' + id); DRW.exp.add(c + '/~m.mt'); renderPsDrawer(); }, [cid, e0]); await sleep(400);
-    await go(cid + '/~m.tr.' + e0 + '.s.pf'); ok((await names()).includes('Intro beat.flp'), 'the DAW file is still in Song › Project Files'); await sleep(200);
+    await go(cid + '/~m.tr.' + e0 + '.pf'); ok((await names()).includes('Intro beat.flp'), 'the DAW file is still in Song › Project Files'); await sleep(200);
     await ev(([c, id]) => { dwSetPlace('bottom'); S.prefs.dwH = 640; dwSync(); ['T:projects', c, c + '/~m', c + '/~m.tr', c + '/~m.tr.' + id, c + '/~m.tr.' + id + '.s', c + '/~m.mt', c + '/~m.mt.pf'].forEach(x => DRW.exp.add(x)); drwGo(c + '/~m.mt'); renderPsDrawer(); }, [cid, e0]); await sleep(700); await shot('tree-expanded');
 
     console.log('Audit: splitter, designs in Materials, instrumental drop, honest DAW files');
@@ -232,7 +237,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     ok(await ev(() => { const r = document.querySelectorAll('#cdrtree .cdr-tn'); const d3 = [...r].find(x => x.style.getPropertyValue('--d') === '3'); return !!d3 && parseFloat(getComputedStyle(d3).paddingLeft) <= 36.5; }), 'the indent stays compact (12px a level, capped)');
     ok(await ev(() => { const l = [...document.querySelectorAll('#cdrtree .cdr-tl')].filter(x => x.querySelector('span').scrollWidth > x.querySelector('span').clientWidth + 1); return l.length === 0 || l.every(x => x.title && x.title.length > 3); }), 'every tree name has its full name as a tooltip');
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].every(n => n.title === n.textContent)), 'grid names have a tooltip with the full name too');
-    ok(await ev(() => { const a = [...document.querySelectorAll('#cdrtree .cdr-tl')]; const f = a.find(x => /Night Drive \(Master\)/.test(x.title)); if (!f) return false; f.focus(); const before = document.activeElement === f; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); return before && document.activeElement !== f && document.activeElement.classList.contains('cdr-tl'); }), 'arrow keys walk down the tree');
+    ok(await ev(() => { const a = [...document.querySelectorAll('#cdrtree .cdr-tl')]; const f = a.find(x => x.title === 'Songs'); if (!f) return false; f.focus(); const before = document.activeElement === f; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); return before && document.activeElement !== f && document.activeElement.classList.contains('cdr-tl'); }), 'arrow keys walk down the tree');
     await go(cid + '/~m.tr.' + e0 + '.i'); await sleep(200);
     ok(await ev(() => { const f = [...document.querySelectorAll('#cdrtree .cdr-tl')].find(x => x.dataset.k.endsWith('.i')); f.focus(); f.click(); return true; }) && await ev(() => document.activeElement && document.activeElement.classList.contains('cdr-tl')), 'the tree keeps the keyboard focus after you open a folder');
     await shot('tree-splitter');
@@ -276,15 +281,15 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await drop(`#cdrgrid .cdr-a[data-k="${L('~m.tr.' + e0 + '.s')}"]`, [['Honest Song.logicx', 'application/octet-stream', 'LOGIC']]); await sleep(400);
     ok(await toasted(/Copy saved, use Link project file… to open it in your DAW/), 'the drop says: Copy saved, use Link project file… to open it in your DAW');
     const hl = await ev(id => { const t = trk(id), i = (t.links || []).findIndex(l => /Honest Song/.test(l.path)); return { i, file: i >= 0 && t.links[i].file }; }, T0); ok(hl.i >= 0 && /^cdimg:/.test(hl.file || ''), 'the copy is kept with the link', hl);
-    await go(loc('tr.' + e0 + '.s.pf')); await w.locator('#cdrgrid .cdr-a', { hasText: 'Honest Song' }).click(); await sleep(300);
+    await go(loc('tr.' + e0 + '.pf')); await w.locator('#cdrgrid .cdr-a', { hasText: 'Honest Song' }).click(); await sleep(300);
     const ft = await ev(() => ({ txt: document.querySelector('#cdrfoot').textContent, btn: (document.querySelector('#cdrfoot .cdr-place') || {}).textContent }));
     ok(/Copy saved, use Link project file… to open it in your DAW/.test(ft.txt) && ft.btn === 'Save a copy' && !/\bOpen\b/.test(ft.btn), 'its footer says the same and offers Save a copy, not Open', ft);
     await rclick(w.locator('#cdrgrid .cdr-a', { hasText: 'Honest Song' })); const hm = await menuItems(); ok(hm.includes('Save a Copy…') && !hm.includes('Open'), 'its menu has Save a Copy…, no Open', hm); await K.press('Escape');
     ok(await ev(() => /copy saved/i.test(document.querySelector('#cdrgrid .cdr-a[data-type="daw"] .cdr-ty').textContent)), 'its tile says copy saved');
     await ev(([id, i]) => { window.__toasts.length = 0; act('proj-open', { dataset: { id, k: String(i) } }); }, [T0, hl.i]); await sleep(200);
     ok(await toasted(/Copy saved, use Link project file…/), 'the Track Menu’s Open in DAW says it too instead of failing');
-    await go(loc('tr.' + e0 + '.s'));
-    await rclick(tileOf(loc('tr.' + e0 + '.s.pf'))); ok((await menuItems()).includes('Link project file…'), 'Link project file… is in the Project Files folder menu', await menuItems()); await K.press('Escape');
+    await go(loc('tr.' + e0));
+    await rclick(tileOf(loc('tr.' + e0 + '.pf'))); ok((await menuItems()).includes('Link project file…'), 'Link project file… is in the Project files folder menu', await menuItems()); await K.press('Escape');
     const src0 = hl.file; await ev(([id, i]) => act('proj-unlink', { dataset: { id, k: String(i) } }), [T0, hl.i]); await sleep(500);
     ok(await ev(async ([c, s]) => !drwOf(col(c)).ups.some(u => u.src === s) && !(await DB.get(s)), [cid, src0]), 'unlinking the file removes the kept copy (nothing is left behind)');
 
@@ -318,22 +323,22 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     console.log('Tree and toolbar readability (owner fix)');
     await go(await ev(c => { const d = drwKids(col(c), '~m.tr')[0]; return d ? c + '/' + d.id : c + '/~m'; }, cid)); await sleep(300);
     { const m = await ev(() => { const tr = document.querySelector('#cdrtree'), tn = [...document.querySelectorAll('#cdrtree .cdr-tn')], deepest = tn.reduce((a, b) => (+b.style.getPropertyValue('--d') > +a.style.getPropertyValue('--d') ? b : a), tn[0]), bar = [...document.querySelectorAll('.cdr-bar .pso-btn')].filter(b => b.offsetWidth), tops = new Set(bar.map(b => Math.round(b.getBoundingClientRect().top))), q = document.querySelector('#cdrq').getBoundingClientRect();
-        return { th: Math.round(tr.getBoundingClientRect().height), pl: parseFloat(getComputedStyle(deepest).paddingLeft), sx: tr.scrollWidth <= tr.clientWidth + 1, rows: tops.size, qFull: q.width > 200, tl: [...document.querySelectorAll('#cdrtree .cdr-tl')].every(b => b.title && getComputedStyle(b.querySelector('span')).textOverflow === 'ellipsis'), ink: getComputedStyle(document.querySelector('#cdrtree .cdr-tn:not(.on) .cdr-tl')).color }; });
+        return { th: Math.round(tr.getBoundingClientRect().height), pl: parseFloat(getComputedStyle(deepest).paddingLeft), sx: tr.scrollWidth <= tr.clientWidth + 1, rows: tops.size, q: Math.round(q.width), tl: [...document.querySelectorAll('#cdrtree .cdr-tl')].every(b => b.title && getComputedStyle(b.querySelector('span')).textOverflow === 'ellipsis'), ink: getComputedStyle(document.querySelector('#cdrtree .cdr-tn:not(.on) .cdr-tl')).color }; });
       ok(m.th >= 150, 'the tree has room (at least 150 px tall beside the page)', m); ok(m.pl <= 12 * 7 && m.sx, 'a deep folder indents at most 84 px and the tree never scrolls sideways', m);
-      ok(m.rows === 1 && m.qFull, 'the toolbar is the search box on its own row over ONE row of buttons (no awkward wrapping)', m); ok(m.tl, 'every tree name has a tooltip and ends in an ellipsis when long', m); }
+      ok(m.rows === 1 && m.q >= 110, 'the toolbar buttons sit on ONE row (no awkward wrapping) and the search box keeps its room', m); ok(m.tl, 'every tree name has a tooltip and ends in an ellipsis when long', m); }
 
     console.log('Export as zip… and Export… (owner)');
     await ev(() => { window.__zips = []; window.claude.use = async () => ({ save: async ({ filename, data }) => { window.__zips.push({ filename, data }); } }); });
     const zipList = async nm => { for (let i = 0; i < 40 && !(await ev(() => (window.__zips || []).length)); i++) await sleep(500); return ev(async nm => { const z = (window.__zips || []).find(x => !nm || x.filename === nm); if (!z) return null; if (!/\.zip$/.test(z.filename)) return { filename: z.filename, size: z.data.size }; const Z = await JSZip.loadAsync(z.data); return { filename: z.filename, files: Object.keys(Z.files) }; }, nm); };
     await go(cid); const pt = await ev(() => document.querySelector('#cdrtree .cdr-tn[aria-level="3"] .cdr-tl') && true);
-    await rclick(tileOf(L('~m'))); let mi = await menuItems(); ok(mi.includes('Export as zip…'), 'a folder (the Master) has Export as zip… in its right-click menu', mi);
-    await menu(/^Export as zip…/).click(); let Z = await zipList('Night Drive (Master).zip');
-    ok(Z && Z.files.some(f => /^Tracks\//.test(f)) && Z.files.some(f => /^Materials\//.test(f)) && Z.files.filter(f => /\.(wav|mp3)$/.test(f)).length >= 3, 'the Master zip keeps its folders (Tracks/, Materials/…) and has the songs in them', Z);
+    await rclick(tileOf(L('~m.tr'))); let mi = await menuItems(); ok(mi.includes('Export as zip…'), 'a folder (Songs) has Export as zip… in its right-click menu', mi);
+    await menu(/^Export as zip…/).click(); let Z = await zipList('Songs.zip');
+    ok(Z && Z.files.some(f => /^01 Intro\//.test(f)) && Z.files.filter(f => /\.(wav|mp3)$/.test(f)).length >= 3, 'the Songs zip keeps one folder per song and has the songs in them', Z);
     await ev(() => { window.__zips = []; });
     await rclick(w.locator(`#cdrtree .cdr-tl[data-k="${cid}"]`)); mi = await menuItems(); ok(mi.includes('Export as zip…'), 'a project folder in the tree has Export as zip…', mi);
     await menu(/^Export as zip…/).click(); Z = await zipList('Night Drive.zip'); ok(Z && Z.files.length > 5 && Z.files.some(f => /\//.test(f)), 'the project zip is made and keeps the structure', Z && Z.files.slice(0, 12));
-    await ev(() => { window.__zips = []; }); await go(cid + '/~m'); await rclick(tileOf(loc('tr'))); await menu(/^Export as zip…/).click(); Z = await zipList('Tracks.zip');
-    ok(Z && Z.files.some(f => /\.(wav|mp3)$/.test(f)) && Z.files.some(f => /\//.test(f)), 'the Tracks folder (a preset folder in the grid) exports as a zip too', Z);
+    await ev(() => { window.__zips = []; }); await go(loc('mt')); await rclick(tileOf(loc('mt.cv'))); await menu(/^Export as zip…/).click(); Z = await zipList('Covers.zip');
+    ok(Z && Z.files.some(f => /Poster art/.test(f)), 'Artwork › Covers (a preset folder in the grid) exports as a zip too', Z);
     await ev(() => { window.__zips = []; }); await go(''); await rclick(tileOf('T:projects')); mi = await menuItems(); ok(mi.includes('Export as zip…'), 'a type folder (Projects) has Export as zip… too', mi); await K.press('Escape');
     /* every item: Export… */
     await ev(() => { window.__zips = []; }); await go(await ev(c => { const sg = drwKids(col(c), '~m.tr')[0]; return c + '/' + sg.id; }, cid)); await sleep(200);
@@ -372,6 +377,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     console.log('Sync and the old shape');
     const rt = await ev(c => { const D = drwOf(col(c)), cl = drwClean(JSON.parse(JSON.stringify(D))), srt = v => Array.isArray(v) ? v.map(srt) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, srt(v[k])])) : v, bad = Object.keys(D).filter(k => JSON.stringify(srt(cl[k])) !== JSON.stringify(srt(D[k]))); return { bad, a: bad.map(k => JSON.stringify(D[k]).slice(0, 200)), b: bad.map(k => JSON.stringify(cl[k]).slice(0, 200)) }; }, cid);
     ok(!rt.bad.length, 'the drawer data passes the cloud check (drwClean) unchanged', rt);
+    ok(await ev(() => { const d = drwClean({ v: 1, folders: [{ id: 'a1', name: 'Mine', p: '~g-cover' }, { id: 'a2', name: 'In the Master', p: '~m' }], items: { x: { f: '~g-songs' }, y: { f: '~m.tr.abc.s.pf' }, z: { f: '~abc123.mt.cd' }, w: { f: '~g-artist' }, u: { f: '~abc123' } }, ups: [], vers: [{ id: 'abc123', name: 'Deluxe' }], icons: { '~g-cd': { n: 'star' } } }); return d.v === 2 && d.folders[0].p === '~m.mt.cv' && d.folders[1].p === null && d.items.x.f === '~m.tr' && d.items.y.f === '~m.tr.abc.pf' && d.items.z.f === '~m.mt.cd' && d.items.w.f === '~g-design' && d.items.u.f === '~abc123.tr' && d.icons['~m.mt.cd'].n === 'star'; }), 'the old preset folders map onto the new ones, nothing lost or moved: the Songs, Cover Art, CD and Artist groups, the Master (the project folder), a song part’s Project files, a version’s Materials');
     ok(await ev(() => { const d = drwClean({ v: 1, folders: [{ id: 'a1', name: 'Mine', p: '~m.mt.cv' }, { id: 'a2', name: 'Bad', p: '~evil/../x' }], items: { x: { f: '~m.tr.abc.s.pf' }, y: { f: 'zz' } }, ups: [], icons: { 'a1': { u: 'data:text/html;base64,AAAA' }, root: { n: 'star' }, a2: { n: 'x y' } } }); return d.folders[0].p === '~m.mt.cv' && d.folders[1].p === null && d.items.x && !d.items.y && !d.icons.a1 && d.icons.root.n === 'star' && !d.icons.a2; }), 'a drawer from the cloud is checked: preset parents are kept, bad ones, non-PNG icons and bad names are dropped');
     ok(await ev(c => drwOf(col(c)).folders.some(f => f.name === 'Old Folder') && drwKids(col(c), null).some(f => f.name === 'Old Folder'), cid), 'the folder an older drawer had is still there');
 

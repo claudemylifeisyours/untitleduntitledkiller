@@ -86,7 +86,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     ok(await drop('old1', 'x.png', PNG, 'image/png') === n0, 'a picture into your own folder is refused');
     ok(await drop('~m.mt.cv', 'cover.png', PNG, 'image/png') === n0 + 1, 'a cover picture into Materials › Cover Art is free, on every plan');
     ok(await drop(null, 'cover2.png', PNG, 'image/png') === n0 + 2, 'and so is a picture into the project folder');
-    const dawN = await drop('~m.tr.' + await ev(t => drwEnc(t), P.t2) + '.s.pf', 'Second.als', Buffer.from('ALS2').toString('base64'), '');
+    const dawN = await drop('~m.tr.' + await ev(t => drwEnc(t), P.t2) + '.pf', 'Second.als', Buffer.from('ALS2').toString('base64'), '');
     ok(dawN === n0 + 3 && await ev(t => (trk(t).links || []).length, P.t2) === 1, 'a DAW project dropped on a song’s folder still works (it is the Track Menu’s)');
     await go(cid); await go(L('old1'));
     ok((await names()).includes('Cover.psd') && await ev(([c, s]) => !!drwFind(col(c), s), [cid, P.psd]), 'what was filed in 2.0.129 is still there, and can be opened');
@@ -186,11 +186,12 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     const V = await ev(async () => { const c = newProject('Versions'); S.cols.push(c); await window.__mk(c, 'V Song', ''); const blob = window.__blob(window.__png, 'image/png'); c.covers = [{ id: 'cvrx' }]; await DB.put('art:cvrx', blob); srcs['art:cvrx'] = URL.createObjectURL(blob); save();
       const v = drwNewVersion(c, 'Deluxe'); return { c: c.id, v: v.id }; });
     await ev(() => { DRW.filt = ['type:cover']; DRW.q = ''; }); await go(V.c);
-    const inMaster = await ev(() => { drwGo(DRW.loc); return drwView().assets.map(a => a.type + ':' + a.vf).join(); }); await go(V.c + '/~m'); const inM = await ev(() => drwView().assets.length);
-    await go(V.c + '/~' + V.v); const inV = await ev(() => drwView().assets.map(a => a.type + ':' + a.vf).join());
-    ok(inM === 1, 'a filter inside the Master shows the project’s cover', inM);
-    ok(inV === 'cover:~' + V.v + '.mt.cv', 'a filter inside a version shows the version’s own files, not only the Master’s', inV);
-    await go(V.c + '/~' + V.v + '.mt'); ok(await ev(() => drwView().assets.length) === 1, 'and inside the version’s Materials');
+    const inRoot = await ev(() => drwView().assets.length); await go(V.c + '/~m.mt'); const inArt = await ev(() => drwView().assets.length);
+    await go(V.c + '/~' + V.v + '.tr'); const inV = await ev(() => drwView().assets.map(a => a.type + ':' + a.vf).join());
+    ok(inRoot === 1, 'a filter in the project folder shows the project’s cover once', inRoot);
+    ok(inArt === 1, 'and inside Artwork', inArt);
+    ok(inV === '', 'a filter inside a version (its songs in Songs) shows only what is in it: songs, so no cover', inV);
+    await go(V.c + '/~m.mt.cv'); ok(await ev(() => drwView().assets.length) === 1, 'and inside Covers');
     await ev(() => { DRW.filt = []; });
     ok(errs.length === 0, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL crashed: ' + (e.stack || e)); try { console.log('  popup: ' + await w.evaluate(() => (document.querySelector('#errpop') || {}).textContent)); } catch (x) { } console.log('  page errors: ' + JSON.stringify(errs)); }

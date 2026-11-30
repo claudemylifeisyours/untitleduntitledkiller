@@ -62,7 +62,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
     console.log('Artist: exactly as today');
     await go(P.a); const root = await names();
-    ok(root.includes('Night Drive (Master)') && root.includes('Old Folder'), 'Artist: a project opens on its Master, beside its own folders', root);
+    ok(root.slice(0, 5).join() === 'Songs,Artwork,Project files,Drum kits,Other' && root.includes('Old Folder') && !root.some(n => /Master/.test(n)), 'Artist: a project opens on Songs, Artwork, Project files, Drum kits and Other, beside its own folders', root);
     await go('');
     ok((await tree()).join('|').startsWith('Content Drawer|Projects'), 'Artist: the tree is Content Drawer, then the Creator’s types', await tree());
     ok((await names()).join() === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Artist: the top level is Projects, Albums, Album Covers, CDs, Vinyls', await names());
@@ -71,12 +71,12 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     const FX = await ev(() => S.cols.find(x => x.name === 'Fixture Album').id);
     await go(FX); await sleep(300);
     const pf = await names(); const loose = await ev(() => document.querySelectorAll('#cdrgrid .cdr-a:not(.cdr-f)').length);
-    ok(['Songs', 'Cover Art', 'CD designs', 'Vinyl designs'].every(n => pf.includes(n)) && pf.some(n => /\(Master\)$/.test(n)), 'the project folder shows kind folders (Songs, Cover Art, CD designs, Vinyl designs) beside its Master', pf);
+    ok(['Songs', 'Artwork', 'Project files', 'Drum kits', 'Other'].every(n => pf.includes(n)) && !pf.some(n => /Master|Cover Art|CD designs|Vinyl designs/.test(n)), 'the project folder shows Songs, Artwork, Project files, Drum kits and Other: one organization, no duplicate Master or design groups', pf);
     ok(loose === 0, 'no loose song, cover or picture tiles by default', loose);
     await shot('project-folders');
-    await go(FX + '/~g-songs'); ok((await names()).sort().join('|') === 'Intro|Outro|Second Song', 'Songs holds the project’s songs', await names());
+    await go(FX + '/~m.tr'); ok((await names()).sort().join('|') === '01 Intro|02 Second Song|03 Outro', 'Songs holds one folder per song, numbered', await names());
     ok(await ev(a => drwCount(col(a), null) >= 3, FX), 'the project folder still counts everything in it');
-    await go(FX + '/~g-cover'); ok((await names()).length >= 1, 'Cover Art holds the covers', await names());
+    await go(FX + '/~m.mt.cv'); ok((await names()).length >= 1, 'Artwork › Covers holds the covers', await names());
     await go(FX); await w.locator('#cdrflat').click(); await sleep(300);
     const fl = await names(); ok(fl.includes('Intro') && !fl.includes('Songs') && (await w.locator('#cdrflat').innerText()).includes('Show in folders'), 'Show all files is a deliberate choice: the flat list, with a way back', fl);
     await go(P.a); ok(await ev(() => DRW.flat === null) && (await names()).includes('Songs'), 'opening a different project goes back to folders');
@@ -90,7 +90,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
       const src = await drwAddFile(c, null, await new Promise(r => cv.toBlob(r, 'image/png')), 'Band Logo'); D.front = D.front || { layers: [] }; D.front.layers = D.front.layers || []; D.front.layers.push({ type: 'img', src, name: 'Band Logo', x: 0, y: 0, w: 10 }); save(); renderPsDrawer();
       return { id: drwDesigns(c, false)[0].id, vid: drwDesigns(c, true)[0] && drwDesigns(c, true)[0].id, same: S.cd.designs[fx] === D }; }, FX);
     ok(!!des.id && !!des.vid, 'the fixture project has a CD design and a vinyl design', des);
-    await go(FX + '/~m.mt.cd'); ok((await names()).join() === 'SMM MAIN CD', 'Materials › CDs holds one folder per design, named after the design', await names());
+    await go(FX + '/~m.mt.cd'); ok((await names()).join() === 'SMM MAIN CD', 'Artwork › CDs holds one folder per design, named after the design', await names());
     ok(await ev(() => document.querySelectorAll('#cdrgrid .cdr-a:not(.cdr-f)').length === 0), 'nothing loose at the CDs level');
     await go(FX + '/tycds'); ok((await names()).join() === 'SMM MAIN CD' && await ev(() => document.querySelectorAll('#cdrgrid .cdr-a:not(.cdr-f)').length === 0), 'the top-level CDs folder is the same: only the per-design folders', await names());
     await go(FX + '/~m.mt.cd.' + des.id); const inD = await names();

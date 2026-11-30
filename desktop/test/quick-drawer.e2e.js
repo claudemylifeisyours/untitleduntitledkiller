@@ -114,7 +114,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     console.log('The button opens the full drawer in the same folder');
     await closeDrawer();
     const h = await here();
-    ok(h && h.loc.startsWith(F.id + '/~m.mt.cd.'), 'in a CD the folder is Materials › CDs of the project', h);
+    ok(h && h.loc.startsWith(F.id + '/~m.mt.cd.'), 'in a CD the folder is Artwork › CDs of the project', h);
     await w.locator('#qdrawer [data-act="dw-qd-full"]').click(); await sleep(700);
     let L = await loc();
     ok(L.open && L.loc === h.loc, 'the full Content Drawer opens at that same folder', { L, h });
@@ -135,11 +135,11 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await ev(() => drwGo('T:acov')); await sleep(300); await press('Control+Space'); await press('Control+Space'); L = await loc();
     ok(L.open && L.loc.startsWith(F.id + '/~m.mt.cd.'), 'closed and opened again it goes to the CD again, not to where it was last', L);
     await closeDrawer(); await tab(F.id, 'vinyl'); await press('Control+Space'); L = await loc();
-    ok(L.open && L.loc.startsWith(F.id + '/~m.mt.vy.'), 'on a vinyl it opens at Materials › Vinyls', L);
+    ok(L.open && L.loc.startsWith(F.id + '/~m.mt.vy.'), 'on a vinyl it opens at Artwork › Vinyl', L);
     ok(await ev(() => !!DRW.sel && /^vnd:/.test(DRW.sel.k)), 'on that vinyl’s files');
     await closeDrawer(); await tab(F.id, 'art'); await press('Control+Space'); L = await loc();
-    ok(L.open && L.loc === F.id + '/~m.mt.cv', 'on cover art it opens at Materials › Cover Art', L);
-    ok(await ev(() => document.querySelector('#cdrcrumbs .cdr-crumb.on').textContent.trim() === 'Cover Art'), 'the path ends at Cover Art', await ev(() => document.querySelector('#cdrcrumbs .cdr-crumb.on').textContent));
+    ok(L.open && L.loc === F.id + '/~m.mt.cv', 'on cover art it opens at Artwork › Covers', L);
+    ok(await ev(() => document.querySelector('#cdrcrumbs .cdr-crumb.on').textContent.trim() === 'Covers'), 'the path ends at Covers', await ev(() => document.querySelector('#cdrcrumbs .cdr-crumb.on').textContent));
     await shot('full-drawer-cover-art');
     /* already open: it stays where it is, until “Go to current” */
     await tab(F.id, 'cd'); await sleep(300);
@@ -151,16 +151,16 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
     console.log('A project page, a song, anywhere else');
     await goPage(F.id); await closeDrawer(); await ev(() => { DRW.loc = 'T:projects'; });
-    await press('Control+Space'); L = await loc(); ok(L.open && L.loc === F.id + '/~m', 'on a project page it opens on the project’s Master folder', L);
+    await press('Control+Space'); L = await loc(); ok(L.open && L.loc === F.id, 'on a project page it opens on the project’s own folder', L);
     ok(await ev(() => !document.querySelector('#cdrhere').hidden), '“Go to current” shows there too');
     await ev(() => drwGo('T:albums')); await sleep(200); await w.locator('#cdrhere').click(); await sleep(300);
-    ok((await loc()).loc === F.id + '/~m', 'and takes it back to the Master');
+    ok((await loc()).loc === F.id, 'and takes it back to the project');
     await closeDrawer();
     /* another version picked: the drawer follows the version you were last in */
     const ver = await ev(id => { const c = col(id), v = drwNewVersion(c, 'Deluxe'); return v ? v.id : null; }, F.id);
     ok(!!ver, 'a version (Deluxe) is made', ver);
-    await ev(([id, v]) => { drwGo(id + '/~' + v, true, true); DRW.loc = 'T:projects'; }, [F.id, ver]);
-    await press('Control+Space'); L = await loc(); ok(L.open && L.loc === F.id + '/~' + ver, 'with another version picked it opens on that version', L);
+    await ev(([id, v]) => { drwGo(id + '/~' + v + '.tr', true, true); DRW.loc = 'T:projects'; }, [F.id, ver]);
+    await press('Control+Space'); L = await loc(); ok(L.open && L.loc === F.id + '/~' + ver + '.tr', 'with another version picked it opens on that version’s songs', L);
     await closeDrawer(); await ev(() => { delete DW.ver[S.colId]; });
     /* a selected song */
     await goPage(F.id); await sleep(400);
