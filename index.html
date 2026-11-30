@@ -6749,6 +6749,12 @@ function openModal(kind, id, x = {}) {
     h = `<h2>Import a CD case</h2><p class="faint small" style="margin:-4px 0 6px">A copy replaces the case on ${esc(c.name)} so you can edit it. The design you have now stays under <b>Designs</b>.</p>
     <div class="exp-opts"><label class="exp-o" role="button" tabindex="0">${ico('import', 22)}<b>From a file</b><span>An editable CD file (.compasscd, or a CD kit zip that has one) keeps every layer. Also: a 3D CD (.glb), an Export for release (.zip), or kit.json with its panels from a <i>3D CD/kit</i> folder.</span><input type="file" id="cdimp-file" accept=".compasscd,.glb,.zip,.png,.json" multiple hidden></label></div>
     ${others.length ? `<h3 class="cdimp-h">From a project</h3><div class="cdimp-list">${others.map(o => `<button class="cdimp-o" data-act="cdimp-col" data-k="${o.id}"><span class="cdimp-art">${albumArt(o)}</span><b>${esc(o.name)}</b><small>${esc(projArtist(o) || '')}${o.example ? ' · example' : ''}</small></button>`).join('')}</div>` : ''}`;
+  } else if (kind === 'deltrack') { /* owner: one window for deleting a song: Remove from this project (to Undesignated, marked with the project), only this project, or everywhere */
+    const t = trk(id), c = x.c && col(x.c), others = t ? S.cols.filter(o => o !== c && !isFolder(o) && (o.tracks || []).includes(t.id)) : [], ed = c && !isMine(c) && !isFrozen(c);
+    h = t ? `<h2>Delete ${esc(dispTitle(t))}</h2><p class="faint small" style="margin:-4px 0 6px">${others.length ? `It's also in ${others.slice(0, 3).map(o => esc(o.name)).join(', ')}${others.length > 3 ? ' and ' + (others.length - 3) + ' more' : ''}.` : 'What should happen to it?'}</p><div class="exp-opts del-opts">
+      ${ed ? `<button class="exp-o" data-act="deltrack-do" data-k="undes">${ico('minus', 22)}<b>Remove from ${esc(c.name)}</b><span>Goes to Undesignated in the Library, marked with ${esc(c.name)}. Nothing is deleted.</span></button>` : ''}
+      ${ed && others.length ? `<button class="exp-o" data-act="deltrack-do" data-k="here">${ico('x', 22)}<b>Delete from ${esc(c.name)} only</b><span>The other ${others.length === 1 ? 'project keeps' : others.length + ' projects keep'} it.</span></button>` : ''}
+      <button class="exp-o danger" data-act="deltrack-do" data-k="all">${ico('trash', 22)}<b>${others.length ? 'Delete everywhere' : 'Delete song'}</b><span>${others.length ? 'Out of every project. ' : ''}It waits in Recently deleted for 30 days.</span></button></div>` : '<p class="faint">This song is gone.</p>';
   } else if (kind === 'delproj') {
     const c = col(id); h = `<h2>Delete ${esc(c.name)}</h2><p class="faint small" style="margin:-4px 0 6px">Where from?</p><div class="exp-opts del-opts">
       ${c.remote ? '' : `<button class="exp-o" data-act="del-local">${ico('disc', 22)}<b>Delete from this computer</b><span>Takes its songs off this computer. It stays in your cloud, with a download button to bring it back.</span></button>`}
@@ -19880,6 +19886,11 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'xfer-show': UP.min = false; if (UP.items.length) upPaint(); else toast('Nothing is uploading or downloading right now'); break;
     case 'set-fl-install': if (window.tpDesktop && tpDesktop.fl) tpDesktop.fl.install().then(r => { if (r && r.ok) toast('Installed. Restart FL Studio if it was open.'); else if (r && r.error) toast('The plugin could not be installed'); }); break;
     case 'set-st': { const t = trk(id); if (t) { t.status = k; refresh(); } break; }
+    case 'deltrack-ask': { const t = trk(id); if (!t) break; openModal('deltrack', id, { c: S.view === 'collection' ? S.colId : null }); break; }
+    case 'deltrack-do': { const M = UI.modal || {}, t = trk(M.id), c = M.x && M.x.c && col(M.x.c); closeModal(); if (!t) break;
+      if (k === 'undes' && c) { if (cutsMove(c, t.id, false)) { save(); refresh(); toast('Removed from ' + c.name + '. It\'s in Library › Undesignated, under ' + c.name + '.'); } break; }
+      if (k === 'here' && c) { c.tracks = c.tracks.filter(x => x !== t.id); if (c.discOf) Reflect.deleteProperty(c.discOf, t.id); if (c.addedAt) Reflect.deleteProperty(c.addedAt, t.id); save(); refresh(); toast('Deleted from ' + c.name + '. The other projects keep it.'); break; }
+      trashTrack(t); save(); toast('Song deleted. Restore it in Settings.'); refresh(); break; }
     case 'ctx-deltrack': { const t = trk(id); if (!t) break; trashTrack(t); save(); toast('Song deleted. Restore it in Settings.'); refresh(); break; } /* save() records the undo step */
     case 'ctx-viewcd': S.colId = id; S.cd.colId = id; openViewer('case'); break;
     case 'ctx-editcd': closeDrawer(); S.cd.colId = id; S.cd.home = false; cdTabs(col(id), true); S.view = 'cd'; UI.cdSel = null; refresh(); break;
@@ -21006,7 +21017,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     ...(moveSub.length ? [{ label: 'Move', icon: 'move', sub: moveSub }] : []),
     { label: 'Add to', icon: 'plus', sub: [{ label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Copy here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...spMenu([t.id]).flatMap(x => x.sub ? x.sub.map(d => ({ ...d, label: 'Send to phone: ' + d.label })) : [x]), ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : []), ...(dupT.length ? [{ sep: 1 }, { head: 'Copy to another project' }, ...dupT] : [])] },
     ...(digitalSong(t) ? [{ label: 'Export', act: 'bulk-export', k: t.id, icon: 'save' }] : [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }, { label: 'Export settings', icon: 'gear', kbd: expFmtWord(), sub: expSettingsLite() }]), { sep: 1 },
-    { label: 'Delete', act: 'ctx-deltrack', id: t.id, icon: 'trash', danger: 1, confirm: 'Click again to delete' }];
+    { label: 'Delete…', act: 'deltrack-ask', id: t.id, icon: 'trash', danger: 1 }]; /* owner: Delete opens the delete window (Remove from project, this project only, everywhere) */
 }
 /* Versions ›: every version, newest first, the active one ticked (click one to make it active); then Add new version… and Manage versions… (the versions screen) */
 function versMenu(t, inCol) { const ro = isVerifiedRO(ownerCol(t)), cur = dsCur(t);
