@@ -2565,7 +2565,7 @@ html[data-noartsh] { --art-sh: none; }
 html[data-flatbtn] :is(.shead-l, .linkbtn, .lib-sub button, .colmore):hover { background: var(--panel2) !important; color: var(--ink) !important; border-color: var(--line); box-shadow: none; }
 
 /* CD Creator: Save and Exit are real (3D) buttons with words on them */
-.cdc-save, .cdc-exit { height: 30px; padding: 0 14px; font-size: 13px; gap: 6px; margin-right: 8px; } .ps-docs .cdc-exit { margin: 0 8px 0 2px; }
+.cdc-save, .cdc-exit { height: 30px; padding: 0 14px; font-size: 13px; gap: 6px; margin-right: 8px; } .ps-docs .cdc-exit { margin: 0 8px 0 2px; align-self: center; height: 24px; padding: 0 10px; font-size: 12.5px; flex: none; } .ps-docs { min-height: 34px; align-items: flex-end; } /* the Creator's Projects key fits inside the tab row on every theme and size (owner: it was cut off at the top) */
 
 .navbtn.nav-dragging { opacity: .4; } .navbtn.nav-before { box-shadow: inset 0 2px 0 var(--accent, var(--ink)); } .navbtn.nav-after { box-shadow: inset 0 -2px 0 var(--accent, var(--ink)); }
 
@@ -14075,7 +14075,8 @@ function cpList() {
   if (q) L = L.filter(c => (c.name + ' ' + projArtist(src(c))).toLowerCase().includes(q));
   const yr = c => src(c).targetDate || (src(c).created ? new Date(src(c).created).toISOString() : '');
   const cmp = { recent: (a, b) => (b.created || 0) - (a.created || 0), name: (a, b) => a.name.localeCompare(b.name), artist: (a, b) => (projArtist(src(a)) || '~').localeCompare(projArtist(src(b)) || '~') || a.name.localeCompare(b.name), year: (a, b) => yr(b).localeCompare(yr(a)), tracks: (a, b) => colTracks(src(b)).length - colTracks(src(a)).length }[so];
-  return cmp ? [...L].sort(cmp) : L;
+  const dig = c => isMine(c) && isVerified(c) ? 0 : 1; /* digital albums always come first (owner), then the chosen sort */
+  return [...L].sort((a, b) => dig(a) - dig(b) || (cmp ? cmp(a, b) : 0));
 }
 const cpTools = () => `<label class="search box cp-q">${ico('search', 15)}<input id="cp-q" type="search" placeholder="Search discs" value="${esc(UI.cpQ || '')}" autocomplete="off" aria-label="Search discs"></label>
   <label class="sel box"><span class="faint">Sort</span><select id="cp-sort" aria-label="Sort discs">${CP_SORT.map(([k, l]) => `<option value="${k}" ${(S.cpSort || 'recent') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
