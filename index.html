@@ -2938,6 +2938,10 @@ body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bo
 .stm-cb.sm { padding: 1px 8px 1px 2px; margin-left: 6px; font-size: 12px; max-width: 150px; } .stm-cb.sm .stm-cbi { width: 16px; height: 16px; font-size: 9px; }
 .stm-cb::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; min-width: 150px; max-width: 260px; white-space: pre-line; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--panel); font-size: 13px; font-weight: 700; line-height: 1.4; opacity: 0; pointer-events: none; transform: translateY(-3px); transition: opacity .12s, transform .12s; box-shadow: 0 10px 24px -8px rgba(0,0,0,.6); }
 .stm-cb:hover::after, .stm-cb:focus-visible::after, .stm-cb.open::after { opacity: 1; transform: none; }
+.stm-cb::after { display: none !important; } /* the card clipped the old popup; #cbtip floats above everything instead */
+#cbtip { position: fixed; z-index: 9999; min-width: 160px; max-width: 280px; white-space: pre-line; padding: 10px 14px; border-radius: 12px; background: var(--panel, #0f131a); color: var(--ink, #eef3fa); border: 1px solid var(--line, rgba(255,255,255,.14)); font: 700 14px/1.45 Arial, sans-serif; box-shadow: 0 14px 30px -10px rgba(0,0,0,.6); pointer-events: none; opacity: 0; transform: translateY(-3px); transition: opacity .12s, transform .12s; }
+#cbtip.on { opacity: 1; transform: none; } #cbtip b { display: block; font-size: 15px; margin-bottom: 2px; } #cbtip span { color: var(--faint, var(--muted, #9aa6b6)); font-weight: 700; }
+
 .pof .stm-cb { margin: 4px 0 0; } .mc-who .stm-cb, .sm-rt .stm-cb { margin-left: 6px; }
 /* ---------- De-Twitter: posts are cards, music leads, actions are grouped chrome buttons, the profile opens with a music-first header ---------- */
 .soc-feed { container-type: inline-size; }
@@ -13617,6 +13621,7 @@ document.addEventListener('dragstart', e => { const el = e.target && e.target.cl
 
 /* ---------- changelog: newest first. Add an entry for every release; the Windows build copies it into CHANGELOG.md and the update file ---------- */
 const CHANGELOG = [
+  { v: '2.0.161', d: '2026-11-30', items: ['The community card on a name opens above everything, in your theme, and is never cut off.'] },
   { v: '2.0.160', d: '2026-11-30', items: ['The Stream sits in one centred column.', 'Pictures in posts and in the post box fit the window.'] },
   { v: '2.0.159', d: '2026-11-30', items: ['Folders under the tracklist: New folder… adds a folder with your own name. Folders you made can be renamed.'] },
   { v: '2.0.158', d: '2026-11-30', items: ['Project notifications (invites, new members and contributions) are in Library › Notifications. The Stream\'s notifications show Stream activity only.', 'The Stream no longer has an Upload button. Add a song from the composer.'] },
@@ -24475,5 +24480,14 @@ document.addEventListener('drop', e => { if (!sxOn() || !(e.target instanceof El
     toast(`Photo added to the ${sxPartName(P.sheet)}${/Fill/.test(P.what) ? ', filling it' : /Fit/.test(P.what) ? ', fitted inside' : ''}.`);
     for (const f of fs.slice(1)) await cdAddImageTo(f, P.sheet); })(); }, true);
 /* ==== bh-simple:js:end ==== */
+
+(() => { let tip; const show = el => { const t = (el.getAttribute('data-tip') || '').split('\n'); if (!tip) { tip = document.createElement('div'); tip.id = 'cbtip'; document.body.appendChild(tip); }
+  tip.textContent = ''; const b = document.createElement('b'); b.textContent = t[0] || ''; const s = document.createElement('span'); s.textContent = t.slice(1).join(' '); tip.append(b, s);
+  const r = el.getBoundingClientRect(); tip.style.left = '0px'; tip.style.top = '0px'; tip.classList.add('on'); const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px'; tip.style.top = (r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6) + 'px'; };
+  const hide = () => tip && tip.classList.remove('on');
+  document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
+  document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
+  document.addEventListener('scroll', hide, true); })();
 </script>
 <script src="page/calls.js"></script>

@@ -1076,6 +1076,10 @@ nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-sh
 .stm-cb.sm { padding: 1px 8px 1px 2px; margin-left: 6px; font-size: 11.5px; max-width: 140px; } .stm-cb.sm .stm-cbi { width: 16px; height: 16px; font-size: 9px; } .pf .stm-cb { margin: 8px 0 0; }
 .stm-cb::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; min-width: 150px; max-width: 250px; white-space: pre-line; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; line-height: 1.4; opacity: 0; pointer-events: none; transform: translateY(-3px); transition: opacity .12s, transform .12s; }
 .stm-cb:hover::after, .stm-cb:focus-visible::after, .stm-cb.open::after { opacity: 1; transform: none; }
+.stm-cb::after { display: none !important; } /* the card clipped the old popup; #cbtip floats above everything instead */
+#cbtip { position: fixed; z-index: 9999; min-width: 160px; max-width: 280px; white-space: pre-line; padding: 10px 14px; border-radius: 12px; background: var(--panel, #0f131a); color: var(--ink, #eef3fa); border: 1px solid var(--line, rgba(255,255,255,.14)); font: 700 14px/1.45 Arial, sans-serif; box-shadow: 0 14px 30px -10px rgba(0,0,0,.6); pointer-events: none; opacity: 0; transform: translateY(-3px); transition: opacity .12s, transform .12s; }
+#cbtip.on { opacity: 1; transform: none; } #cbtip b { display: block; font-size: 15px; margin-bottom: 2px; } #cbtip span { color: var(--faint, var(--muted, #9aa6b6)); font-weight: 700; }
+
 /* de-Twitter: posts are cards, music leads, the profile opens with a music-first header */
 .stm .stm-pw { margin: 0 0 14px; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); box-shadow: var(--btnsh); }
 .stm .stm-pw .pf-post { grid-template-columns: 52px minmax(0, 1fr); padding: 4px 0 6px; } .stm .stm-pw .pf-pav .av, .stm .stm-pw .pf-pav img { width: 52px; height: 52px; } .stm .stm-pw .pf-phd b { font-size: 17px; }
@@ -4989,4 +4993,13 @@ auth.onAuthStateChanged(u => { if (u) { setTimeout(hubStart, 0); setTimeout(buyR
 })();
 routeParse(); if (st.artist || st.openRouted) st.tab = 'store'; /* bh-artist-web: opened from a link to #/artist/<handle> (or #/u/<handle>) */
 render();
+
+(() => { let tip; const show = el => { const t = (el.getAttribute('data-tip') || '').split(String.fromCharCode(10)); if (!tip) { tip = document.createElement('div'); tip.id = 'cbtip'; document.body.appendChild(tip); }
+  tip.textContent = ''; const b = document.createElement('b'); b.textContent = t[0] || ''; const s = document.createElement('span'); s.textContent = t.slice(1).join(' '); tip.append(b, s);
+  const r = el.getBoundingClientRect(); tip.style.left = '0px'; tip.style.top = '0px'; tip.classList.add('on'); const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px'; tip.style.top = (r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6) + 'px'; };
+  const hide = () => tip && tip.classList.remove('on');
+  document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
+  document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
+  document.addEventListener('scroll', hide, true); })();
 </script></body></html>`;
