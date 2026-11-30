@@ -139,3 +139,23 @@ Song name - Open Verse/
 - If the owner declines or closes the open verse, they keep only what they made, unless the owner allowed keeping the reference.
 
 **Plans:** sending open verses uses the owner's storage, the same as collaborator folders.
+
+## Built (desktop and worker, 2026-11-29)
+- Worker: `backend/token-server/src/collab.js`, migration `migrations-030-collab.sql`, tests `test/collab.mjs`; admin panel page Collaboration (`src/admin.js`). Every route checks the owner's grid on the server; non-members and removed members get 404 everywhere.
+- The data model already allows open verses: a member grant can be scoped to one item (`collab_members.scope_item`, `collab_invites.scope_item`), and a contribution has `source` (`folder` or `openverse`), `src_project`, `item`, `offset_s` and `marker`. Invite, accept, contribution, commit and decline are the same routes.
+- Desktop: `index.html`, the block "group projects (bh-collab)" (before `NAV_ACT`). Tests: `desktop/test/collab.e2e.js`.
+- Later pass (phone and web): the same routes; see the report in the commit message for what is left.
+
+## Brought onto the new main line (fixes-145, 2026-11-30)
+- Same worker, migration and tests as above; the desktop part was adapted to the new menus instead of reverting them.
+- **Where Collaborators lives now:** project menu (⋯ or right-click) › **Share › Collaborators…** (Share is a submenu once it has two rows, so the menu stays at 12 rows or fewer), and the Collaborators… button in the project page's Share and export popup. The separate key beside Share is gone.
+- **Collaborator folders:** they are drawer folders (Content Drawer, with the person's profile picture badge on the folder and on everything in it). The **Track Menu** now has a **Collaborators** folder: this project's collaborator folders (click to open one in the Content Drawer, + to make one) and the song's project package.
+- Rule number one is unchanged: every route checks the owner's grid on the server (`src/collab.js`); the app only publishes, it never decides who sees what.
+
+## Sharing a project's components: zipped loop packages (2026-11-30)
+- The unit is a song's linked project file (the Track Menu's Project files, `t.links`). An FL Studio **zipped loop package** (.zip) is preferred; a plain .flp is sent only when the song has no zip (the Track Menu tips to save as a zipped loop package).
+- It is published in the **Project files** area as one item per song (item id = the song id, file names as linked), so the area's grid decides who gets it (Hidden: not listed and 404; View: listed, no download; View & export or Contribute: download), and a grant scoped to one song only covers that song. Nothing is uploaded while nobody has Project files access.
+- A link that is only a path on the owner's computer can't be read by the app (there is no file bridge), so the Track Menu offers **Keep a copy…**: the owner picks the file once, the app keeps it (hidden in the Content Drawer, as a dropped project file is) and it goes up with the cloud's normal upload. Collaborators upload their own work through the existing signed upload tickets.
+- A package a collaborator contributes (Project files, for a song) becomes a new project file link on that song when committed or kept (a branch, never an overwrite); Commit makes it the one Open in… uses.
+- Later: the Launcher's drum-kit and project-backup work (docs/plan-launcher-kits.md, branch fx-kits) keeps its own package and kit list; when it lands, `coZips()` should read that list instead of `t.links`. Sending the kits a project uses as separate components (when there is no zip), the phone and web clients, and showing package sizes (the area item says size 0 for now) are not done.
+
