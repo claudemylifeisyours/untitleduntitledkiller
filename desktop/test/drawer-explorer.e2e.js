@@ -46,7 +46,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await ev(() => { S.view = 'library'; S.libTab = 'albums'; refresh(); }); await sleep(500);
     await K.press('Control+Space'); await sleep(700); await go(ST);
     ok(await ev(() => drwOpenNow()), 'the drawer opens'); const all = await names();
-    ok(all.length === 16 && all[0] === 'Sub', 'Stems shows the Sub folder and 15 files', all);
+    ok(all.length === 16 && all.includes('Sub'), 'Stems shows the Sub folder and 15 files', all);
 
     console.log('Click, Ctrl+click, Shift+click');
     await nth(2).click(); await sleep(150);

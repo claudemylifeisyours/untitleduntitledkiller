@@ -1852,6 +1852,87 @@ body.dw-nobar:not(.dw-bottom) #main { padding-bottom: 40px; }
 .dwhost:is(.dwside, .dwright) .cdr-crumb { min-width: 0; max-width: 120px; } .dwhost:is(.dwside, .dwright) .cdr-crumbs > .cdr-crumb:first-child { max-width: none; flex: none; } .dwhost:is(.dwside, .dwright) .cdr-crumb.on { flex: 1 0 auto; max-width: 100%; }
 .dwhost:is(.dwside, .dwright) .dw-pl { margin-left: auto; } .dwhost:is(.dwside, .dwright) .cdr-here { margin-left: 0; }
 .dw-hero[aria-pressed="true"] { background: var(--panel3); }
+/* bh-drawer-fx: the redesigned Content Drawer. Every kind of thing has its own picture and colour (--tint); names are 14px and full-strength ink; the folder tree folds away; one row of type chips. */
+.cdr-title { display: none !important; }
+.cdr-head { gap: 4px; } .cdr-crumb { font-size: 14px; color: var(--pt); } .cdr-crumb:not(.on) { color: var(--pt2); }
+.cdr-treebtn.on { background: var(--p4); } .cdr-pinb[hidden] { display: none; } .cdr-pinb.on { color: #f2b01e; } .cdr-pinb.on .ic path, .cdr-pinb.on .ic { fill: currentColor; }
+.cdr-pcv { flex: none; object-fit: cover; border-radius: 4px; vertical-align: middle; box-shadow: 0 0 0 1px rgba(128,128,128,.35); }
+.cdr-ti { display: inline-grid; place-items: center; flex: none; color: color-mix(in srgb, var(--tint, #8fa0b5) 74%, var(--pt)); } .cdr-ti .cdr-g { display: block; }
+.cdr-tl, .cdr-tn .cdr-tl span { font-size: 14px; } .cdr-tl { color: var(--pt); } .cdr-tn:not(.on) .cdr-tl span { opacity: 1; } .cdr-tn.on { background: color-mix(in srgb, var(--pt) 14%, var(--p3)); }
+.cdr-body:not(.treeon) { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; } .cdr-body:not(.treeon) > .cdr-tree, .cdr-body:not(.treeon) > .cdr-split { display: none !important; }
+@container cdr (max-width: 680px) { .cdr-body.treeon > .cdr-tree { display: block !important; position: absolute; left: 0; top: 0; bottom: 0; width: min(280px, 80%); z-index: 6; background: var(--p2); box-shadow: 10px 0 28px -12px rgba(0,0,0,.6); } }
+.cdr-bar { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; } .cdr-types { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; } .cdr-bar .grow { flex: 1 1 8px; min-width: 0; }
+.cdr-tc { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--tint, #8fa0b5) 42%, var(--p0)); background: color-mix(in srgb, var(--tint, #8fa0b5) 11%, var(--p3)); color: var(--pt); font: 600 13.5px var(--f); white-space: nowrap; cursor: pointer; }
+.cdr-tc svg { color: color-mix(in srgb, var(--tint, #8fa0b5) 78%, var(--pt)); } .cdr-tc:hover { background: color-mix(in srgb, var(--tint, #8fa0b5) 24%, var(--p3)); }
+.cdr-tc.on { background: var(--tint, #8fa0b5); border-color: var(--tint, #8fa0b5); color: #101216; } .cdr-tc.on svg { color: #101216; } .cdr-tc:focus-visible { outline: 2px solid var(--pt); outline-offset: 1px; }
+.cdr-bar .pso-btn, .cdr-head .pso-btn { height: 32px; font-size: 13.5px; } .cdr-q { height: 32px; flex: 0 1 220px; } .cdr-q input { font-size: 14px; }
+.cdr-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--cdr-tile, 84px) + 40px), 1fr)); gap: 10px; padding: 12px; }
+.dwhost:is(.dwside, .dwright) .cdr-body.treeon > .cdr-tree { position: static; width: auto; box-shadow: none; } /* beside the page the tree is a row above the grid, not an overlay */
+.cdr-a { padding: 8px; gap: 4px; border-radius: 12px; border: 1px solid var(--p0); } .cdr-a:hover { background: var(--p4); }
+.cdr-a.cdr-sel { border-color: var(--pt); }
+.cdr-n { font-size: 14px; font-weight: 600; color: var(--pt); } .cdr-ty { font-size: 12.5px; color: var(--pt2); } .cdr-tag { font-size: 11.5px; line-height: 18px; }
+.cdr-th { height: calc(var(--cdr-tile, 84px) + 22px); border-radius: 9px; }
+.cdr-sd, .cdr-wv, .cdr-cdc, .cdr-vyc, .cdr-gt { background: color-mix(in srgb, var(--tint, #8fa0b5) 20%, var(--p2)); }
+.cdr-gly, .cdr-gl.cdr-glu { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; color: color-mix(in srgb, var(--tint, #8fa0b5) 72%, var(--pt)); }
+.cdr-gl.cdr-glu { opacity: .5; } .cdr-th img { position: relative; }
+.cdr-gly .cdr-g, .cdr-glu .cdr-g { width: 46%; height: auto; max-width: 64px; max-height: 70%; }
+.cdr-gly .daw-i, .cdr-gly .daw-i img { width: 46px; height: 46px; } .cdr-gly .cdr-svc { width: 46px; height: 46px; }
+.cdr-gly .cdr-bdg { width: 52px; height: 52px; font-size: 28px; } .cdr-bdg { display: grid; place-items: center; width: var(--s, 30px); height: var(--s, 30px); border-radius: 22%; background: var(--bg); color: var(--fg); font: 800 calc(var(--s, 30px) * .55)/1 Arial, sans-serif; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 55%, transparent); }
+.cdr-gd { position: absolute; } .cdr-zb { position: absolute; right: 18%; bottom: 14%; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--p2); color: var(--pt); box-shadow: 0 0 0 1.5px var(--tint); font-style: normal; } .cdr-zb .cdr-g { width: 15px; height: 15px; max-height: none; }
+.cdr-ext .cdr-g { grid-area: 1 / 1; width: 40%; max-width: 54px; } .cdr-ext b { grid-area: 1 / 1; align-self: end; margin-bottom: 25%; font: 800 11px/1 Arial, sans-serif; color: var(--pt); }
+.cdr-disc { position: absolute; left: 50%; top: 50%; height: 88%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--tint) 45%, #000); box-shadow: 0 3px 10px rgba(0,0,0,.4), inset 0 0 0 2px rgba(255,255,255,.14); }
+.cdr-th .cdr-disc img { width: 100%; height: 100%; object-fit: cover; } .cdr-disc .cdr-gly .cdr-g { width: 50%; } .cdr-hole { position: absolute; left: 50%; top: 50%; width: 15%; height: 15%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--p2); box-shadow: 0 0 0 2px rgba(0,0,0,.3); }
+.cdr-wvb { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--tint); color: #101216; font-style: normal; } .cdr-wvb .cdr-g { width: 14px; height: 14px; max-height: none; }
+.cdr-wv { display: grid; place-items: center; color: color-mix(in srgb, var(--tint) 86%, var(--pt)); } .cdr-wvs { width: 86%; height: 64%; }
+.cdr-case { position: absolute; left: 50%; top: 50%; height: 88%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 4px; background: rgba(255,255,255,.14); box-shadow: 0 3px 10px rgba(0,0,0,.45), inset 0 0 0 1.5px rgba(255,255,255,.6); overflow: hidden; }
+.cdr-th .cdr-case img { position: absolute; left: 11%; top: 5%; width: 86%; height: 90%; object-fit: cover; border-radius: 1px; } .cdr-sp { position: absolute; left: 0; top: 0; bottom: 0; width: 9%; background: linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.25)); }
+.cdr-gs { position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.4) 0 17%, transparent 18% 60%, rgba(255,255,255,.16) 61% 65%, transparent 66%); pointer-events: none; }
+.cdr-vy { position: absolute; left: 50%; top: 50%; height: 84%; aspect-ratio: 1.2; transform: translate(-50%, -50%); }
+.cdr-rec { position: absolute; right: 0; top: 4%; height: 92%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #d9a441 0 15%, #0c0c0c 16% 21%, #1f1f1f 22% 35%, #0c0c0c 36% 46%, #262626 47% 60%, #0c0c0c 61%); box-shadow: 0 2px 6px rgba(0,0,0,.5); } .cdr-rec i { display: none; }
+.cdr-th .cdr-vy > img { position: absolute; left: 0; top: 0; height: 100%; width: auto; aspect-ratio: 1; object-fit: cover; border-radius: 3px; box-shadow: 3px 0 7px rgba(0,0,0,.45); z-index: 1; }
+/* folders: tinted by what they hold, their glyph, and a peek of three of their contents */
+.cdr-a.cdr-f { background: color-mix(in srgb, var(--tint, #8fa0b5) 9%, var(--p3)); border-color: color-mix(in srgb, var(--tint, #8fa0b5) 26%, var(--p0)); } .cdr-a.cdr-f:hover { background: color-mix(in srgb, var(--tint, #8fa0b5) 18%, var(--p3)); } .cdr-a.cdr-f.cdr-sel { background: color-mix(in srgb, var(--pt) 16%, var(--p3)); }
+.cdr-fold { position: relative; overflow: visible; margin-top: 5px; height: calc(var(--cdr-tile, 84px) + 17px); background: color-mix(in srgb, var(--tint, #8fa0b5) 22%, var(--p2)); border: 1px solid color-mix(in srgb, var(--tint, #8fa0b5) 46%, transparent); border-radius: 4px 10px 10px 10px; color: var(--pt); }
+.cdr-fold::before { content: ''; position: absolute; left: -1px; top: -6px; width: 38%; height: 7px; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--tint, #8fa0b5) 22%, var(--p2)); border: 1px solid color-mix(in srgb, var(--tint, #8fa0b5) 46%, transparent); border-bottom: 0; }
+.cdr-fold .cdr-tyi { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transform: none; opacity: 1; display: grid; place-items: center; color: color-mix(in srgb, var(--tint, #8fa0b5) 74%, var(--pt)); font-style: normal; }
+.cdr-fold .cdr-tyi .cdr-g { width: 50%; height: auto; max-width: 62px; max-height: 70%; } .cdr-fold .cdr-tyi .ic, .cdr-fold .cdr-tyi .cdr-cic { width: 46%; height: 46%; max-width: 56px; }
+.cdr-fold.hasp .cdr-tyi { right: auto; bottom: auto; left: 9px; top: 8px; place-items: start; } .cdr-fold.hasp .cdr-tyi .cdr-g, .cdr-fold.hasp .cdr-tyi .ic, .cdr-fold.hasp .cdr-tyi .cdr-cic { width: 26px; height: 26px; max-width: none; max-height: none; }
+.cdr-peek { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: flex-end; } .cdr-peek img, .cdr-peek .cdr-pk { flex: none; width: calc(var(--cdr-tile, 84px) * .46); height: calc(var(--cdr-tile, 84px) * .46); object-fit: cover; border-radius: 5px; border: 2px solid var(--p2); box-shadow: 0 2px 7px rgba(0,0,0,.4); } .cdr-peek img + img, .cdr-peek .cdr-pk + .cdr-pk, .cdr-peek img + .cdr-pk { margin-left: calc(var(--cdr-tile, 84px) * -.2); }
+.cdr-peek img.d { border-radius: 50%; } .cdr-peek img.cs { box-shadow: inset 3px 0 0 rgba(0,0,0,.35), 0 2px 7px rgba(0,0,0,.4); border-radius: 3px; } .cdr-peek img.vy { border-radius: 3px; border-right: 5px solid #111; }
+.cdr-peek .cdr-pk { display: grid; place-items: center; background: var(--p2); } .cdr-peek .cdr-pk .daw-i, .cdr-peek .cdr-pk .daw-i img { width: 70%; height: 70%; border: 0; box-shadow: none; }
+.cdr-th .cdr-pc { position: absolute; left: 6px; top: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: cover; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+/* Quick access and Recent */
+.cdr-sec { grid-column: 1 / -1; margin: 4px 2px 0; } .cdr-sec h3 { margin: 0; font: 700 12px var(--f); letter-spacing: .07em; text-transform: uppercase; color: var(--pt2); }
+.cdr-qrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .cdr-qrow > small { color: var(--pt2); font-size: 13px; padding: 4px 2px; }
+.cdr-qa { display: inline-flex; align-items: center; gap: 8px; height: 40px; max-width: 100%; padding: 0 14px 0 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--tint, #8fa0b5) 40%, var(--p0)); background: color-mix(in srgb, var(--tint, #8fa0b5) 11%, var(--p3)); color: var(--pt); font: 14px var(--f); cursor: pointer; text-align: left; }
+.cdr-qa:hover { background: color-mix(in srgb, var(--tint, #8fa0b5) 24%, var(--p3)); } .cdr-qa:focus-visible { outline: 2px solid var(--pt); outline-offset: 1px; } .cdr-qa > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; } .cdr-qa b { font-weight: 600; } .cdr-qa small { display: block; color: var(--pt2); font-size: 11.5px; }
+/* Details: a real table, with the same pictures small */
+.cdr-det .cdr-th, .cdr-det .cdr-fold { width: 30px; height: 30px; margin-top: 0; border-radius: 6px; } .cdr-det .cdr-fold::before, .cdr-det .cdr-peek, .cdr-det .cdr-wvb, .cdr-det .cdr-zb { display: none; } .cdr-det .cdr-a { padding: 4px 8px; border-radius: 8px; }
+.cdr-det .cdr-gly .daw-i, .cdr-det .cdr-gly .daw-i img, .cdr-det .cdr-gly .cdr-svc { width: 22px; height: 22px; font-size: 10px; } .cdr-det .cdr-gly .cdr-bdg { width: 24px; height: 24px; font-size: 13px; } .cdr-det .cdr-fold .cdr-tyi .cdr-g { width: 20px; height: 20px; } .cdr-det .cdr-fold.hasp .cdr-tyi { inset: 0; place-items: center; }
+.cdr-det .cdr-n { font-size: 14px; } .cdr-det .cdr-dt, .cdr-det .cdr-di { font-size: 13px; color: var(--pt2); } .cdr-det .cdr-ext b { display: none; }
+.cdr-det .cdr-sec { margin-top: 2px; } .cdr-det .cdr-qrow { margin-bottom: 4px; }
+.cdr-det .cdr-th .cdr-tyi { display: grid; }
+.cdr-upb { flex: none; order: -2; gap: 4px; padding: 0 12px 0 8px; font-weight: 700; } .cdr-upb:disabled { opacity: .45; } .dwhost .cdr-bar .cdr-upb > span, .cdr-bar .cdr-upb > span { display: inline !important; } /* always there, always labelled, in every placement and width */
+.dwhost .cdr-tc { font-size: 13.5px; }
+.dwhost:is(.dwside, .dwright) .cdr-bar { gap: 6px; } .dwhost:is(.dwside, .dwright) .cdr-types { order: 5; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 3px; scrollbar-width: thin; } .dwhost:is(.dwside, .dwright) .cdr-bar .grow { display: none; }
+.dwhost:is(.dwside, .dwright) .cdr-q { flex: 1 1 110px; } .dwhost:is(.dwside, .dwright) #cdrfilt > span, .dwhost:is(.dwside, .dwright) #cdrview > span { display: none; } .dwhost:is(.dwside, .dwright) #cdrfilt, .dwhost:is(.dwside, .dwright) #cdrview { padding: 0 9px; }
+@media (prefers-reduced-motion: no-preference) { .cdr-a, .cdr-tc, .cdr-qa { transition: background-color .12s, border-color .12s; } }
+/* bh-drawer-fx 2: sort, grouped projects, folded empty folders, and a list view with covers big enough to read */
+.cdr-fold img { transform: none; } .cdr-fold > img:not(.cdr-pc) { left: auto; top: auto; } /* the old centred-cover rule must not move the pictures inside a folder */
+.cdr-empties { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; } .cdr-emh { font: 700 12px var(--f); letter-spacing: .07em; text-transform: uppercase; color: var(--pt2); margin-right: 2px; }
+.cdr-grid:not(.cdr-det) .cdr-em { flex-direction: row; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; min-height: 36px; border-style: dashed; background: transparent; }
+.cdr-grid:not(.cdr-det) .cdr-em .cdr-th { flex: none; width: 24px; height: 24px; margin: 0; border-radius: 5px; } .cdr-em .cdr-fold::before { display: none; } .cdr-grid:not(.cdr-det) .cdr-em .cdr-tyi .cdr-g { width: 18px; height: 18px; } .cdr-grid:not(.cdr-det) .cdr-em .cdr-n { font-size: 14px; font-weight: 600; } .cdr-grid:not(.cdr-det) .cdr-em .cdr-ty, .cdr-grid:not(.cdr-det) .cdr-em .cdr-tags { display: none; }
+.cdr-det .cdr-empties { display: contents; } .cdr-det .cdr-emh { display: none; }
+.cdr-bar { column-gap: 6px; } .cdr-q { flex: 0 1 150px; min-width: 110px; } .cdr-size input { width: 64px; } .cdr-types { gap: 4px; } .cdr-tc { padding: 0 10px; height: 30px; font-size: 13.5px; } .cdr-bar .pso-btn { padding: 0 10px; }
+#cdrsort.on { background: color-mix(in srgb, var(--pt) 16%, var(--p3)); }
+.cdr-grid.cdr-det { gap: 3px; }
+.cdr-det .cdr-a { grid-template-columns: 46px minmax(0, 1fr) 112px 92px 110px; grid-template-rows: auto auto; column-gap: 12px; row-gap: 0; align-items: center; padding: 4px 10px; min-height: 54px; }
+.cdr-det .cdr-th, .cdr-det .cdr-fold { grid-column: 1; grid-row: 1 / span 2; width: 46px; height: 46px; margin: 0; border-radius: 7px; }
+.cdr-det .cdr-n { grid-column: 2; grid-row: 1; align-self: end; line-height: 1.25; } .cdr-det span.cdr-ty { display: block; grid-column: 2; grid-row: 2; align-self: start; font-size: 12.5px; line-height: 1.25; color: var(--pt2); }
+.cdr-det .cdr-dt { grid-column: 3; grid-row: 1 / span 2; } .cdr-det .cdr-di { grid-column: 4; grid-row: 1 / span 2; } .cdr-det .cdr-tags { grid-column: 5; grid-row: 1 / span 2; }
+.cdr-det .cdr-fold img.cdr-pc { display: block; } .cdr-det .cdr-fold .cdr-tyi .cdr-g { width: 26px; height: 26px; } .cdr-det .cdr-th .cdr-pc { left: 0; top: 0; width: 100%; height: 100%; border-radius: 7px; box-shadow: none; }
+.cdr-dh { grid-template-columns: minmax(0, 1fr) 112px 92px 110px; column-gap: 12px; padding-left: 70px; }
+@container cdr (max-width: 560px) { .cdr-det .cdr-a { grid-template-columns: 46px minmax(0, 1fr) 96px 84px; } .cdr-det .cdr-tags { display: none; } .cdr-dh { grid-template-columns: minmax(0, 1fr) 96px 84px !important; } }
 /* the island: small (cover, song, prev, play, next, a thin progress bar) and open (the Now Playing card) */
 #dwisl { position: fixed; z-index: 45; width: 340px; max-width: calc(100vw - 16px); color: var(--ink); font: 14px/1.3 var(--f); background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 44px -14px var(--shadow), inset 0 1px 0 var(--hi, transparent); user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
 #dwisl.open { width: 520px; border-radius: 22px; max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; } /* the Now Playing card: a horizontal rectangle, about 520 x 200 */
@@ -8990,7 +9071,7 @@ const DRW_TYPE = Object.fromEntries(DRW_TYPES.map(t => [t[0], t]));
 const DRW_VREF = /^~[\w.-]{1,160}$/; /* a preset folder's id (see drwVKids) */
 const DRW_ICU = /^data:image\/png;base64,[A-Za-z0-9+\/=]{1,30000}$/; /* a custom folder icon: a small PNG, drawn only as an <img> */
 const DRW_NOPATH = 'Copy saved, use Link project file… to open it in your DAW'; /* a DAW file dropped on the drawer has no path on this computer (the app can't read one) */
-const DRW = { iconT: null, icq: '', open: null, loc: '', back: [], fwd: [], sel: null, ctx: null, q: '', filt: [], part: false, exp: new Set(), cur: null, meta: {}, tried: new Set(), tagT: null, press: null };
+const DRW = { chip: '', amT: 0, iconT: null, icq: '', open: null, loc: '', back: [], fwd: [], sel: null, ctx: null, q: '', filt: [], part: false, exp: new Set(), cur: null, meta: {}, tried: new Set(), tagT: null, press: null };
 /* ===== bh-drawer-cloud: plan, cloud sync of the drawer's files, and the storage tools =====
    (docs/plan-drawer-folders.md › Final tier rules.) The plan is the WORKER's answer (GET /v1/cloud: tier, drawerSync), cached in S.plan with the
    account it belongs to, so the drawer still knows it offline. The app never decides it, and the worker refuses drawer uploads (dr:<id>) below Artist.
@@ -9119,10 +9200,10 @@ function drwClean(D) {
   const links = (Array.isArray(D.links) ? D.links : []).filter(l => l && typeof l.id === 'string' && /^[\w-]{1,24}$/.test(l.id) && /^https?:\/\//i.test(l.url)).slice(0, 500).map(l => ({ id: l.id, name: s(l.name, 60).trim() || 'Link', url: s(l.url, 1000), svc: /^(canva|picsart|adobe|figma|other)$/.test(l.svc) ? l.svc : 'other' }));
   const icons = {}; let nu = 0; if (D.icons && typeof D.icons === 'object' && !Array.isArray(D.icons)) for (const [k, v] of Object.entries(D.icons).slice(0, 300)) { if (!(k === 'root' || DRW_VREF.test(k) || ids.has(k)) || !v || typeof v !== 'object') continue;
     if (typeof v.u === 'string' && DRW_ICU.test(v.u)) { if (nu++ < 80) icons[k] = { u: v.u }; } /* at most 80 pictures of 30 KB: the drawer travels in the cloud library */ else if (typeof v.n === 'string' && /^[\w-]{1,24}$/.test(v.n)) icons[k] = { n: v.n }; } /* a folder's own icon: a library name, or a small PNG picture (shown only as an <img>) */
-  return { v: 1, at: +D.at || 0, folders, items, ups, ...(vers.length ? { vers } : {}), ...(links.length ? { links } : {}), ...(Object.keys(icons).length ? { icons } : {}), ...(Object.keys(keep).length ? { keep } : {}) };
+  return drwMig({ v: 1, at: +D.at || 0, folders, items, ups, ...(vers.length ? { vers } : {}), ...(links.length ? { links } : {}), ...(Object.keys(icons).length ? { icons } : {}), ...(Object.keys(keep).length ? { keep } : {}) });
 }
 function drwOf(c, make) {
-  const D = c && c.drawer; if (D && Array.isArray(D.folders) && D.items && typeof D.items === 'object' && !Array.isArray(D.items) && Array.isArray(D.ups)) return D;
+  const D = c && c.drawer; if (D && Array.isArray(D.folders) && D.items && typeof D.items === 'object' && !Array.isArray(D.items) && Array.isArray(D.ups)) return D.v === 2 ? D : drwMig(D);
   const d = drwClean(D) || { v: 1, at: 0, folders: [], items: {}, ups: [] }; if (make && c) c.drawer = d; return d;
 }
 const drwItem = (c, src) => { const D = drwOf(c, true); return D.items[src] || (D.items[src] = {}); };
@@ -9170,7 +9251,7 @@ function drwTypeAssets(c, sysId) { const all = drwAssets(c), un = a => !drwIn(c,
   if (sysId === 'tycds') { from(D); ((S.cd.alts || {})[c.id] || []).forEach(from); } else { from(D.vinyl); ((S.cd.alts || {})[c.id] || []).forEach(d => from(d && d.vinyl)); }
   return []; /* the pictures a design uses are in its own folder: CDs › <design> › CD images */ }
 const drwFolder = (c, fid) => fid && c ? drwOf(c).folders.find(f => f.id === fid) || (fid[0] === '~' ? drwNode(c, fid) : null) : null;
-const drwKids = (c, fid) => [...(fid === 'tycds' ? drwVKids(c, '~m.mt.cd') : fid === 'tyvins' ? drwVKids(c, '~m.mt.vy') : fid && fid[0] !== '~' ? [] : drwVKids(c, fid || null).filter(k => k.k !== 'pgrp' || (drwFlatOn(c, fid) ? false : drwGrpAssets(c, k.id).length > 0))), ...drwOf(c).folders.filter(f => (f.p || null) === (fid || null) ? (fid || !DRW_SYS[f.id]) : (!fid && f.p && !drwFolder(c, f.p))).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))]; /* the preset folders first, then the user's */
+const drwKids = (c, fid) => [...(fid === 'tycds' ? drwVKids(c, '~m.mt.cd') : fid === 'tyvins' ? drwVKids(c, '~m.mt.vy') : fid && fid[0] !== '~' ? [] : drwVKids(c, fid || null).filter(() => !drwFlatOn(c, fid)) /* Show all files: one flat list, no preset folders */), ...drwOf(c).folders.filter(f => (f.p || null) === (fid || null) ? (fid || !DRW_SYS[f.id]) : (!fid && f.p && !drwFolder(c, f.p))).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))]; /* the preset folders first, then the user's */
 const drwIn = (c, a) => a.it.f && drwFolder(c, a.it.f) ? a.it.f : null; /* the asset's folder; null: the project folder */
 function drwSub(c, fid) { const out = new Set([fid || null]); let more = true; while (more) { more = false; drwOf(c).folders.forEach(f => { if (out.has(f.p || null) && !out.has(f.id)) { out.add(f.id); more = true; } }); [...out].forEach(id => { if (id && id[0] !== '~') return; drwVKids(c, id).forEach(k => { if (!out.has(k.id)) { out.add(k.id); more = true; } }); }); } return out; }
 /* Digital albums (bought or verified: isMine and isVerified) are never in the Content Drawer. Local albums (isMine, not verified) are, under Albums › Local albums, not among the projects. */
@@ -9190,17 +9271,33 @@ const drwEnc = s => String(s).replace(/[^\w-]/g, '_');
 /* bh-drawer-styles: a project's own folder (Projects › <project>) is never one flat pile. What sits unfiled in it is shown in kind folders (layout only: nothing moves,
    and drag and drop, Send to and search find everything as before). "Show all files" (cdr-flat) is the deliberate flat view; a search or filter is flat too. */
 const DRW_GRP = [['songs', 'Songs', 'music'], ['cover', 'Cover Art', 'image'], ['artist', 'Artist pictures', 'user'], ['cd', 'CD designs', 'disc'], ['vinyl', 'Vinyl designs', 'disc'], ['design', 'Design images', 'grid']];
-const drwGrpKind = a => a.type === 'audio' ? 'songs' : a.type === 'cover' ? 'cover' : a.type === 'artist' ? 'artist' : /^(logo|upload|design)$/.test(a.type) ? 'design' : null;
+const drwGrpKind = a => a.type === 'audio' ? 'songs' : a.type === 'cover' ? 'cover' : /^(artist|logo|upload|design)$/.test(a.type) ? 'design' : null; /* the Other folder: a project's logo, artist picture and imported images */
 function drwGrpAssets(c, gid) { const k = String(gid).slice(3);
   if (k === 'cd' || k === 'vinyl') return drwDesigns(c, k === 'vinyl').map(x => ({ src: x.src, c, type: x.type, name: (drwOf(c).items[x.src] || {}).name || x.name, it: drwOf(c).items[x.src] || {}, vf: gid, did: x.id })).filter(a => !a.it.hid);
   return drwAssets(c).filter(a => !drwIn(c, a) && drwGrpKind(a) === k).map(a => ({ ...a, vf: gid })); }
-const DRW_MATS = [['cv', 'Cover Art', 'image'], ['cd', 'CDs', 'disc'], ['vy', 'Vinyls', 'disc'], ['kt', 'Kits', 'save'], ['mk', 'Marketing', 'share'], ['pf', 'Project Files', 'folder']];
-const DRW_TPARTS = [['s', 'Song', 'music'], ['i', 'Instrumental', 'wave'], ['a', 'Audio', 'vol']];
+const DRW_MATS = [['cv', 'Covers', 'image'], ['cd', 'CDs', 'disc'], ['vy', 'Vinyl', 'disc'], ['kt', 'Drum kits', 'save'], ['mk', 'Marketing', 'share'], ['pf', 'Project files', 'folder']];
+const DRW_TPARTS = [['s', 'Versions', 'music'], ['i', 'Instrumental', 'wave'], ['a', 'Stems & audio', 'vol']];
+/* bh-drawer-fx: ONE organization per project. Songs (each song a folder: Versions, Instrumental, Stems & audio, Project files, Lyrics), Artwork (Covers, CDs, Vinyl), Project files,
+   Drum kits and Other. The ids are the old ones (a project's Songs is its Master's Tracks, Artwork its Materials), so nothing a user filed moves; the old extra layers
+   (the "(Master)" folder, the Songs / Cover Art / CD designs / Vinyl designs groups, a song part's own Project Files) are mapped onto these by drwMig. */
+const DRW_ROOT = [['~m.tr', 'Songs', 'tracks', 'music'], ['~m.mt', 'Artwork', 'mat', 'image'], ['~m.mt.pf', 'Project files', 'pf', 'folder'], ['~m.mt.kt', 'Drum kits', 'mat-kt', 'save'], ['~g-design', 'Other', 'pgrp', 'grid']];
+const DRW_ART = DRW_MATS.filter(m => /^(cv|cd|vy)$/.test(m[0]));
+const DRW_MIGMAP = { '~g-songs': '~m.tr', '~g-cover': '~m.mt.cv', '~g-cd': '~m.mt.cd', '~g-vinyl': '~m.mt.vy', '~g-artist': '~g-design', '~m': '' };
+function drwMapRef(id, vers) {
+  if (!id || id[0] !== '~') return id; if (id in DRW_MIGMAP) return DRW_MIGMAP[id] || null; const isV = x => !!vers && vers.has(x); let m = id.match(/^~([\w-]+)\.mt(\..*)?$/); if (m && m[1] !== 'm' && isV(m[1])) return '~m.mt' + (m[2] || '');
+  m = id.match(/^(~[\w-]+\.tr\.(?:(?:un|in)\.)?[\w-]+)\.[sia]\.pf$/); if (m) return m[1] + '.pf'; m = id.match(/^~([\w-]+)$/); if (m && isV(m[1])) return '~' + m[1] + '.tr'; return id; /* a version's own folder is its Songs */
+}
+function drwMig(D) { /* display-only remap of the old preset ids; idempotent, and the new ids all exist in the old layout too */
+  if (!D || D.v === 2) return D; D.v = 2; const V = new Set((D.vers || []).map(v => v && v.id));
+  Object.values(D.items || {}).forEach(it => { if (it && it.f && it.f[0] === '~') { const n = drwMapRef(it.f, V); if (n) it.f = n; else delete it.f; } });
+  (D.folders || []).forEach(f => { if (f.p && f.p[0] === '~') f.p = drwMapRef(f.p, V) || null; });
+  [D.icons, D.keep].forEach(o => { if (!o) return; Object.keys(o).forEach(k => { if (k[0] !== '~') return; const n = drwMapRef(k, V); if (n !== k) { if (n && !(n in o)) o[n] = o[k]; delete o[k]; } }); });
+  return D; }
 const DRW_DAWX = { flp: 'fl', als: 'ableton', logicx: 'logic', song: 'studioone', rpp: 'reaper', cpr: 'cubase', bwproject: 'bitwig', ptx: 'protools', reason: 'reason', band: 'garageband' };
 const DRW_DESIGN = /\.(psd|psb|ai|afdesign|afphoto|afpub|xcf|procreate|kra|sketch|indd|eps|cdr)$/i;
 const drwDawOf = n => DRW_DAWX[((String(n).match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase()] || null;
 const drwLinkPart = L => L.part || (/instrumental/i.test(L.role || '') ? 'i' : /stem|vocal|take|demo|sample|raw|audio/i.test(L.role || '') ? 'a' : 's'); /* links saved before the drawer: sorted by what their role says */
-DRW_TYPE.ver = ['ver', 'Audio versions', 'Audio version']; DRW_TYPE.daw = ['daw', 'Project files', 'Project file']; DRW_TYPE.m3d = ['m3d', '3D models', '3D model']; DRW_TYPE.file = ['file', 'Files', 'File']; DRW_TYPE.link = ['link', 'Web links', 'Web link']; DRW_TYPE.cdd = ['cdd', 'CD designs', 'CD design']; DRW_TYPE.vnd = ['vnd', 'Vinyl designs', 'Vinyl design']; /* not in the Asset type filter: the Project files filter covers them */
+DRW_TYPE.ver = ['ver', 'Audio versions', 'Audio version']; DRW_TYPE.daw = ['daw', 'Project files', 'Project file']; DRW_TYPE.m3d = ['m3d', '3D models', '3D model']; DRW_TYPE.file = ['file', 'Files', 'File']; DRW_TYPE.link = ['link', 'Web links', 'Web link']; DRW_TYPE.lyr = ['lyr', 'Lyrics', 'Lyrics']; DRW_TYPE.cdd = ['cdd', 'CD designs', 'CD design']; DRW_TYPE.vnd = ['vnd', 'Vinyl designs', 'Vinyl design']; /* not in the Asset type filter: the Project files filter covers them */
 const DRW_SVC = { canva: ['Canva', '#00c4cc', 'Cv'], picsart: ['Picsart', '#c209c1', 'Pa'], adobe: ['Adobe Express', '#fa0f00', 'Ae'], figma: ['Figma', '#a259ff', 'Fg'], other: ['Link', '#4b5563', '↗'] };
 function drwSvcOf(url) { let h = ''; try { h = new URL(url).hostname.toLowerCase(); } catch (e) { } return /(^|\.)canva\.com$/.test(h) ? 'canva' : /(^|\.)picsart\.com$/.test(h) ? 'picsart' : /(^|\.)adobe\.(com|io)$/.test(h) ? 'adobe' : /(^|\.)figma\.com$/.test(h) ? 'figma' : 'other'; }
 /* the songs of a version, in order, numbered: "01", or "2-01" on disc 2 */
@@ -9215,22 +9312,24 @@ const drwTrkName = x => (x.n + ' ' + dispTitle(x.t)).replace(/[\\/]+/g, '-').sli
 function drwVKids(c, id) {
   if (c && c.vlib) return drwVLib(c, id); /* bh-drawer-styles: the Producer and Manager libraries */
   const D = drwOf(c), mk = (i, name, k, p, ic, o) => ({ id: i, name, k, p, ic, pre: 1, ...o });
-  if (!id) return [mk('~m', c.name + ' (Master)', 'ver', null, 'star', { ver: 'm' }), ...(D.vers || []).map(v => mk('~' + v.id, c.name + ' (' + v.name + ')', 'ver', null, 'disc', { ver: v.id })), ...DRW_GRP.map(([k, n, ic]) => mk('~g-' + k, n, 'pgrp', null, ic))];
+  if (!id) return DRW_ROOT.map(([i, n, k, ic]) => mk(i, n, k, null, ic));
   if (id[0] !== '~') return [];
+  if (id === '~g-design') return [mk('~m.mt.mk', 'Marketing', 'mat-mk', id, 'share')];
   const seg = id.slice(1).split('.'), ver = seg[0]; if (ver !== 'm' && !(D.vers || []).some(v => v.id === ver)) return [];
   const rest = seg.slice(1).join('.');
-  if (!rest) return [mk(id + '.tr', 'Tracks', 'tracks', id, 'list'), mk(id + '.mt', 'Materials', 'mat', id, 'grid')];
-  if (rest === 'tr') { const L = drwTracks(c, ver).map(x => mk(id + '.' + drwEnc(x.t.id), drwTrkName(x), 'trk', id, 'music', { tid: x.t.id })); if (ver === 'm' && (c.cuts || []).some(trk)) L.push(mk(id + '.un', 'Undesignated', 'un', id, 'minus')); if (ver === 'm' && instIds(c).length) L.push(mk(id + '.in', 'Instrumentals', 'in', id, 'wave')); /* the folder deck's two default folders */ return L; }
+  if (!rest) return []; /* the old Master / version folder: gone (its Songs and Artwork are the project's own) */
+  if (rest === 'tr') { const L = drwTracks(c, ver).map(x => mk(id + '.' + drwEnc(x.t.id), drwTrkName(x), 'trk', id, 'music', { tid: x.t.id })); if (ver === 'm' && (c.cuts || []).some(trk)) L.push(mk(id + '.un', 'Undesignated', 'un', id, 'minus')); if (ver === 'm' && instIds(c).length) L.push(mk(id + '.in', 'Instrumentals', 'in', id, 'wave')); /* the folder deck's two default folders */
+    if (ver === 'm') (D.vers || []).forEach(v => L.push(mk('~' + v.id + '.tr', c.name + ' (' + v.name + ')', 'ver', id, 'disc', { ver: v.id }))); /* a version's own tracklist sits in Songs */ return L; }
   if (rest === 'tr.un') return ver === 'm' ? (c.cuts || []).map(trk).filter(Boolean).map(t => mk(id + '.' + drwEnc(t.id), dispTitle(t).replace(/[\\/]+/g, '-'), 'trk', id, 'music', { tid: t.id })) : [];
   if (rest === 'tr.in') return ver === 'm' ? instIds(c).map(trk).filter(Boolean).map(t => mk(id + '.' + drwEnc(t.id), dispTitle(t).replace(/[\\/]+/g, '-'), 'trk', id, 'music', { tid: t.id })) : [];
   if (/^tr\./.test(rest)) { const T = drwTrackOf(c, id); if (!T) return [];
     if (T.sd) return [];
-    if (!T.part) return [...DRW_TPARTS.map(([k, n, ic]) => mk(id + '.' + k, n, 'part', id, ic, { tid: T.t.id })), ...songDirs().filter(f => f.ids.includes(T.t.id)).map(f => mk(id + '.d' + drwEnc(f.id), f.name, 'sdir', id, 'folder', { tid: T.t.id }))]; /* the Library's song folders this song is in (read only; managed in the Track Menu) */
     if (T.pf || T.g) return [];
-    return [mk(id + '.pf', 'Project Files', 'pf', id, 'folder', { tid: T.t.id }), ...(T.part === 'a' ? (T.t.tmGroups || []).map(g => mk(id + '.g' + drwEnc(g.id), g.name, 'grp', id, 'folder', { tid: T.t.id, gid: g.id })) : [])]; }
-  if (rest === 'mt') return DRW_MATS.map(([k, n, ic]) => mk(id + '.' + k, n, 'mat-' + k, id, ic));
-  if (rest === 'mt.cv' || rest === 'mt.mk') return [mk(id + '.pf', 'Project Files', 'pf', id, 'folder')];
-  if (rest === 'mt.pf') return [mk(id + '.wl', 'Web Links', 'wl', id, 'link')];
+    if (!T.part) return [...DRW_TPARTS.map(([k, n, ic]) => mk(id + '.' + k, n, 'part', id, ic, { tid: T.t.id })), mk(id + '.pf', 'Project files', 'pf', id, 'folder', { tid: T.t.id }), ...songDirs().filter(f => f.ids.includes(T.t.id)).map(f => mk(id + '.d' + drwEnc(f.id), f.name, 'sdir', id, 'folder', { tid: T.t.id }))]; /* + the Library's song folders this song is in (read only; managed in the Track Menu) */
+    return T.part === 'a' ? (T.t.tmGroups || []).map(g => mk(id + '.g' + drwEnc(g.id), g.name, 'grp', id, 'folder', { tid: T.t.id, gid: g.id })) : []; }
+  if (rest === 'mt') return DRW_ART.map(([k, n, ic]) => mk(id + '.' + k, n, 'mat-' + k, id, ic));
+  if (rest === 'mt.cv' || rest === 'mt.mk') return [mk(id + '.pf', 'Project files', 'pf', id, 'folder')];
+  if (rest === 'mt.pf') return [mk(id + '.wl', 'Web links', 'wl', id, 'link')];
   { const m = rest.match(/^mt\.(cd|vy)(?:\.([\w-]+)(\.im)?)?$/); /* bh-drawer-styles: CDs › <design> › CD images (and its 3D model); Vinyls the same */
     if (m && !m[2]) return drwDesigns(c, m[1] === 'vy').map((x, i) => mk(id + '.' + x.id, drwDesName(x, i, m[1] === 'vy'), 'des', id, 'disc', { did: x.id, vin: m[1] === 'vy' }));
     if (m && m[2] && !m[3]) return drwDesigns(c, m[1] === 'vy').some(x => x.id === m[2]) ? [mk(id + '.im', m[1] === 'vy' ? 'Vinyl images' : 'CD images', 'dim', id, 'image', { did: m[2], vin: m[1] === 'vy' })] : []; }
@@ -9352,13 +9451,15 @@ async function drwModelOut(a) {
   const r = await drwModelBlob(a); if (!r) return; let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
   try { await dl.save({ filename: r.name, data: r.blob }); toast('3D model saved'); } catch (e) { if (e && e.code !== 'declined') toast('The 3D model could not be saved'); }
 }
-function drwNode(c, id) { if (!id || id[0] !== '~') return null; const i = id.lastIndexOf('.'); return drwVKids(c, i < 0 ? null : id.slice(0, i)).find(k => k.id === id) || null; }
+function drwNode(c, id) { if (!id || id[0] !== '~') return null; const i = id.lastIndexOf('.'), at = L => L.find(k => k.id === id) || null;
+  let n = at(drwVKids(c, i < 0 ? null : id.slice(0, i))); if (n || !c || c.vlib) return n; /* the project's top folders (Songs, Project files, Drum kits, Other) and Other's Marketing sit under ids of another parent: look there too */
+  n = at(drwVKids(c, null)) || (id === '~m.mt.mk' ? at(drwVKids(c, '~g-design')) : null); if (!n && /^~[\w-]+\.tr$/.test(id)) n = at(drwVKids(c, '~m.tr').filter(k => k.k === 'ver')); return n; }
 /* the song and part a track folder stands for: { t, ver, part: 's' | 'i' | 'a' | null, pf, g (a Track Menu audio folder) } */
 function drwTrackOf(c, id) {
-  const m = String(id || '').match(/^~([\w-]+)\.tr\.(?:(?:un|in)\.)?([\w-]+)(?:\.([sia])(?:\.(pf)|\.g([\w-]+))?|\.d([\w-]+))?$/); if (!m) return null;
+  const m = String(id || '').match(/^~([\w-]+)\.tr\.(?:(?:un|in)\.)?([\w-]+)(?:\.(?:([sia])(?:\.(pf)|\.g([\w-]+))?|(pf)|d([\w-]+)))?$/); if (!m) return null;
   const t = [...drwTracks(c, m[1]).map(x => x.t), ...(m[1] === 'm' ? [...(c.cuts || []), ...instIds(c)].map(trk).filter(Boolean) : [])].find(x => drwEnc(x.id) === m[2]); if (!t) return null;
   const g = m[5] ? (t.tmGroups || []).find(x => drwEnc(x.id) === m[5]) : null; if (m[5] && !g) return null;
-  return { t, ver: m[1], part: m[3] || null, pf: !!m[4], g: g || null, sd: !!m[6] };
+  return { t, ver: m[1], part: m[3] || null, pf: !!(m[4] || m[6]), g: g || null, sd: !!m[7] };
 }
 /* the preset folder a (possibly user-made) folder sits in */
 function drwVRoot(c, fid) { let id = fid, n = 0; while (id && id[0] !== '~' && n++ < 70) { const f = drwOf(c).folders.find(x => x.id === id); id = f ? f.p : null; } return id && id[0] === '~' ? id : null; }
@@ -9369,14 +9470,18 @@ function drwVAssets(c, fid) {
   if (!fid || fid[0] !== '~') return [];
   if (/^~g-/.test(fid)) return drwGrpAssets(c, fid); const D = drwOf(c), out = [], T = drwTrackOf(c, fid);
   const mk = (src, type, name, o) => { const it = D.items[src] || {}; if (!it.hid) out.push({ src, c, type, name: it.name || name, it, vf: fid, ...o }); };
-  if (T && T.part) { const t = T.t, G = t.tmIn || {}, vers = [{ id: t.id, name: dispTitle(t), orig: 1 }, ...(t.versions || [])], used = new Set(), links = (t.links || []).map((L, i) => [L, i, drwLinkSrc(t, L, i, used)]);
+  if (T && !T.part && !T.pf) { const t = T.t; if (String(t.lyrics || '').trim()) mk('lyr:' + t.id, 'lyr', 'Lyrics', { tid: t.id }); return out; } /* the song's own folder: its lyrics (its parts are folders) */
+  if (T && (T.part || T.pf)) { const t = T.t, G = t.tmIn || {}, vers = [{ id: t.id, name: dispTitle(t), orig: 1 }, ...(t.versions || [])], used = new Set(), links = (t.links || []).map((L, i) => [L, i, drwLinkSrc(t, L, i, used)]);
     const ver = (x, tid) => mk('tv:' + tid + ':' + x.id, 'ver', x.name || 'Version', { tid, vid: x.id }), lk = ([L, i, src]) => mk(src, 'daw', (L.path || 'Project').split(/[\\/]/).pop(), { tid: t.id, li: i, L });
     if (T.g) { vers.filter(x => G['v:' + x.id] === T.g.id).forEach(x => ver(x, t.id)); links.filter(([L, i]) => G['l:' + i] === T.g.id).forEach(lk); }
-    else if (T.pf) links.filter(([L, i]) => !G['l:' + i] && drwLinkPart(L) === T.part).forEach(lk);
+    else if (T.pf) links.filter(([L, i]) => !G['l:' + i] && (!T.part || drwLinkPart(L) === T.part)).forEach(lk); /* the song's Project files: every DAW session linked to it */
     else if (T.part === 's') vers.filter(x => !G['v:' + x.id]).forEach(x => ver(x, t.id));
     else if (T.part === 'i') instsFor(t).forEach(x => ver({ id: x.id, name: dispTitle(x), orig: 1 }, x.id)); /* its linked instrumentals (Link instrumental… in the song's menu) */
     return out; }
   { const dm = fid.match(/^~[\w-]+\.mt\.(cd|vy)\.([\w-]+)(\.im)?$/); if (dm) return drwDesAssets(c, fid, dm[1] === 'vy', dm[2], !!dm[3]); }
+  if (/^~[\w-]+\.mt\.pf$/.test(fid)) { /* the project's Project files: every DAW session linked to one of its songs (the song's own Project files show the same ones) */
+    [...(c.tracks || []), ...(c.cuts || []), ...instIds(c)].map(trk).filter((t, i, a) => t && a.indexOf(t) === i).forEach(t => { const G = t.tmIn || {}, used = new Set(); (t.links || []).forEach((L, i) => { const src = drwLinkSrc(t, L, i, used); if (!G['l:' + i]) mk(src, 'daw', (L.path || 'Project').split(/[\\/]/).pop(), { tid: t.id, li: i, L }); }); });
+    return out; }
   const m = fid.match(/^~[\w-]+\.mt\.(cv|cd|vy)(\.pf)?$/); if (!m) return out; /* every version's Materials, not only the Master's */
   if (m[1] !== 'cv') return out; /* CDs and Vinyls hold only their per-design folders (drwDesAssets) */ /* the project's CD and vinyl designs, read from the Creator's own data, then the images they use */
   const all = drwAssets(c), un = a => !drwIn(c, a), put = L => L.forEach(a => out.push({ ...a, vf: fid }));
@@ -9399,6 +9504,7 @@ function drwCount(c, fid) { if (fid === DECK_UN) return cutIds(c).length; if (fi
 function drwPfCat(a) {
   let fid = drwAt(a), n = 0; while (fid && fid[0] !== '~' && n++ < 70) { const f = drwFolder(a.c, fid); fid = f ? f.p : null; } fid = String(fid || '');
   let m = fid.match(/\.([sia])\.pf$/); if (m) return { s: 'song', i: 'instrumental', a: 'audio' }[m[1]];
+  if (/\.tr\.[\w.-]*\.pf$/.test(fid)) return a.type === 'daw' && a.L ? { s: 'song', i: 'instrumental', a: 'audio' }[drwLinkPart(a.L)] || 'song' : 'song'; /* a song's Project files: by the part its link says */
   if (a.type === 'daw' && /\.a\.g[\w-]+$/.test(fid)) return 'audio';
   if (/^~[\w-]+\.mt\.cv\.pf$/.test(fid)) return 'cover'; if (/^~[\w-]+\.mt\.mk\.pf$/.test(fid)) return 'mkt'; if (/^~[\w-]+\.mt\.pf(\.wl)?$/.test(fid)) return 'other';
   return null;
@@ -9447,7 +9553,7 @@ async function drwAddAudio(c, T, files) {
 /* files dropped or imported: a DAW project on a song's folder goes into its Project Files, an image on Materials to Cover Art, a design file (.psd, .ai …) to the Project Files of where it was dropped */
 function drwPfOf(c, fid) {
   const r = drwVRoot(c, fid) || (fid && fid[0] === '~' ? fid : null); if (!r) return fid || null; const T = drwTrackOf(c, r);
-  if (T) return T.part ? r.replace(/\.(pf|g[\w-]+)$/, '') + '.pf' : fid || null;
+  if (T) return r.replace(/(\.[sia](\.pf|\.g[\w-]+)?|\.pf)$/, '') + '.pf'; /* a song's Project files */
   const m = r.match(/^(~[\w-]+\.mt)(?:\.(cv|mk|cd|vy|kt|pf))?/); if (!m) return fid || null; if (m[2] === 'kt') return fid || null;
   return m[1] + '.' + (m[2] === 'cv' || m[2] === 'mk' ? m[2] + '.pf' : 'pf');
 }
@@ -9456,7 +9562,7 @@ async function drwDrop(files, c, fid) {
   files = [...files]; if (!c || !files.length) return; if (c.vlib) return drwLibDrop(files, c, fid); /* bh-drawer-styles: any file goes in a Producer or Manager folder */
   const T = drwTrackOf(c, fid), imgs = new Map(); let n = 0, odd = 0, denied = 0;
   for (const f of files) { const nm = f.name || 'File', daw = drwDawOf(nm);
-    if (daw && T) { const np = await drwLinkFile(c, T, daw, f); n++; toast(np ? nm + ': ' + DRW_NOPATH : 'Added ' + nm + ' to ' + dispTitle(T.t) + ' › Project Files'); continue; }
+    if (daw && T) { const np = await drwLinkFile(c, T, daw, f); n++; toast(np ? nm + ': ' + DRW_NOPATH : 'Added ' + nm + ' to ' + dispTitle(T.t) + ' › Project files'); continue; }
     if (isImg(f)) { const to = /^~[\w-]+\.mt$/.test(fid || '') ? fid + '.cv' : fid; if (!drwPaid() && !drwImgFree(to)) { drwNeed('Filing pictures here'); denied = 1; continue; } imgs.set(to || '', [...(imgs.get(to || '') || []), f]); continue; } /* cover pictures are free on every plan; the rest of Materials and your own folders are Artist and up */
     if (daw || DRW_DESIGN.test(nm)) { if (!drwPaid()) { drwNeed('Project and design files'); denied = 1; continue; } const to = drwPfOf(c, fid); await drwAddFile(c, to, f, nm, null, true); n++; toast('Added ' + nm + ' to ' + drwLocName(drwLoc(c.id, to))); continue; }
     if (T && T.part !== 'i' && (AUD.test(nm) || /^audio\//.test(f.type || ''))) { n += await drwAddAudio(c, T, [f]); continue; }
@@ -9481,6 +9587,7 @@ function drwForgetFile(src) { S.cols.forEach(c => { const D = c.drawer; if (D &&
 function drwOpenAsset(a) {
   if (a.type === 'link') { const l = (drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src); if (l) drwOpenUrl(l.url); return; }
   if (a.type === 'm3d') return drwModelOut(a);
+  if (a.type === 'lyr') { dsOpen(a.tid); return dwStepAside(); }
   if (a.type === 'cover' && a.src.startsWith('art:') && (a.c.covers || []).some(k => 'art:' + k.id === a.src)) { UI.covSel = a.src.slice(4); openModal('covers', a.c.id); return dwStepAside(); } /* owner: a cover opens in its project's Cover window, that cover selected */
   if (a.type === 'cdd' || a.type === 'vnd') { const x = drwDesOf(a); if (!x) return toast('That design is no longer in the Creator'); if (x.d !== (S.cd.designs || {})[a.c.id]) switchDesign(a.c, x.d.$.id, true); if (!cdActive()) { if (UI.vw) closeViewer(); S.view = 'cd'; } S.cd.home = false; cdOpenTab(a.c.id, a.type === 'vnd'); return dwStepAside(); } /* the Creator opens on that design (its vinyl, for a vinyl design) */
   if (drwNoPath(a)) return drwSaveOut(a.L.file, a.name, a.c);
@@ -9496,6 +9603,7 @@ async function drwAssetBlob(a, cache) {
   const withExt = (n, b) => /\.[a-z0-9]{2,5}$/i.test(n) ? n : n + (DRW_IMGEXT[b.type] ? '.' + DRW_IMGEXT[b.type] : '');
   try {
     if (a.type === 'link') { const l = (drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src); return l ? { blob: new Blob(['[InternetShortcut]\r\nURL=' + l.url + '\r\n'], { type: 'text/plain' }), name: safeName(a.name) + '.url' } : null; }
+    if (a.type === 'lyr') { const t = trk(a.tid); return t && String(t.lyrics || '').trim() ? { blob: new Blob([t.lyrics], { type: 'text/plain' }), name: safeName(dispTitle(t)) + ' lyrics.txt' } : null; }
     if (a.type === 'm3d') return cache && cache.zip ? null : await drwModelBlob(a); /* a 3D model is built when asked for (it switches the Creator's design): a zip leaves it out, Export 3D model… saves it */
     if (a.type === 'audio' || a.type === 'ver') { const t = trk(a.type === 'audio' ? a.src.slice(4) : a.vid); if (!t) return null; const r = await exportOne(t, a.c, 1, 1, cache); return r ? { blob: r.blob, name: safeName(a.name) + '.' + r.ext } : null; }
     if (a.type === 'cdd' || a.type === 'vnd') { const u = drwDesThumb(a); if (!u) return null; const b = await (await fetch(u)).blob(); return { blob: b, name: withExt(safeName(a.name), b) }; }
@@ -9547,7 +9655,7 @@ async function drwExportItems(Ts) {
 const drwIconKey = fid => fid || 'root';
 function drwIconOf(c, fid, dflt) { const I = (drwOf(c).icons || {})[drwIconKey(fid)]; return I && typeof I.u === 'string' && DRW_ICU.test(I.u) ? { u: I.u } : { n: I && I.n && IC[I.n] ? I.n : dflt }; }
 const drwDefIcon = (c, fid) => !fid ? 'disc' : (drwFolder(c, fid) || {}).ic || 'folder';
-function drwIconHTML(c, fid, sz, dflt) { const I = drwIconOf(c, fid, dflt || drwDefIcon(c, fid)); return I.u ? `<img class="cdr-cic" src="${I.u}" width="${sz}" height="${sz}" alt="" draggable="false">` : ico(I.n, sz); } /* a custom icon is only ever an <img> of a data URL, never inline markup */
+function drwIconHTML(c, fid, sz, dflt) { const own = (drwOf(c).icons || {})[drwIconKey(fid)]; if (!own && c && !c.vlib) { const f = fid ? drwFolder(c, fid) : null; return fid ? drwTi(drwFKind(f), sz) : drwProjIcon(c, sz); } /* no icon of its own: the one for what it holds */ const I = drwIconOf(c, fid, dflt || drwDefIcon(c, fid)); return I.u ? `<img class="cdr-cic" src="${I.u}" width="${sz}" height="${sz}" alt="" draggable="false">` : ico(I.n, sz); } /* a custom icon is only ever an <img> of a data URL, never inline markup */
 function drwSetIcon(c, fid, v) { const D = drwOf(c, true); D.icons = D.icons || {}; if (v) D.icons[drwIconKey(fid)] = v; else delete D.icons[drwIconKey(fid)]; if (!Object.keys(D.icons).length) delete D.icons; drwChanged(c); }
 /* an image or SVG (up to 512 KB) as a small (96 px, 30 KB) PNG data URL: an SVG is drawn as a picture, so nothing in it can run */
 function drwIconFrom(srcUrl) {
@@ -9577,15 +9685,16 @@ function drwCrumbs(loc) { const P = drwParse(loc), out = [{ loc: '', name: 'Cont
   const chain = []; let f = drwFolder(P.c, P.fid), n = 0; while (f && n++ < 70) { chain.unshift(f); f = drwFolder(P.c, f.p); }
   if (P.c.vlib) return out.concat(chain.map(x => ({ loc: drwLoc(P.c.id, x.id), name: x.name, ic: x.artist ? drwArtFace(drwArtistOf(x.artist), 12) : drwIconHTML(P.c, x.id, 12) }))); /* bh-drawer-styles: a library's folders sit right under the Content Drawer */
   const top = chain[0] && DRW_SYS[chain[0].id]; /* a type folder shows as the project, under its type */
-  if (top) { out.push({ loc: 'T:' + top[0], name: top[1] }, { loc: drwLoc(P.c.id, chain[0].id), name: P.c.name }); chain.shift(); } else if (drwLocalAlbum(P.c)) out.push({ loc: 'T:albums', name: 'Albums' }, { loc: 'T:local', name: 'Local albums' }, { loc: P.c.id, name: P.c.name }); else out.push({ loc: 'T:projects', name: 'Projects' }, { loc: P.c.id, name: P.c.name });
+  if (top) { out.push({ loc: 'T:' + top[0], name: top[1] }, { loc: drwLoc(P.c.id, chain[0].id), name: P.c.name }); chain.shift(); } else if (drwLocalAlbum(P.c)) out.push({ loc: 'T:albums', name: 'Albums' }, { loc: 'T:local', name: 'Local albums' }, { loc: P.c.id, name: P.c.name }); else out.push({ loc: 'T:projects', name: 'Projects' }, { loc: P.c.id, name: P.c.name, ic: drwProjIcon(P.c, 16) });
   return out.concat(chain.map(x => ({ loc: drwLoc(P.c.id, x.id), name: x.name, ic: drwIconHTML(P.c, x.id, 12) }))); }
 const drwPathTxt = (c, fid, name) => [...drwCrumbs(drwLoc(c.id, fid)).slice(1).map(x => x.name), ...(name ? [name] : [])].join(' / ');
 const drwLocName = loc => drwCrumbs(loc).pop().name;
 function drwUniq(c, p, name, self) { const used = new Set(drwOf(c).folders.filter(f => (f.p || null) === (p || null) && f.id !== self).map(f => f.name.toLowerCase())); let n = name, i = 2; while (used.has(n.toLowerCase())) n = name + ' ' + i++; return n; }
 const drwForPart = (a, k) => (a.it.parts || []).includes(k) || (a.it.tags || []).some(t => (DRW_TAG_PARTS[t] || []).includes(k));
-const drwFiltering = () => !!(DRW.q.trim() || DRW.filt.length || DRW.part);
+const drwFiltering = () => !!(DRW.q.trim() || DRW.filt.length || DRW.part || DRW.chip);
 function drwMatch(a) {
   const q = DRW.q.trim().toLowerCase(), tags = a.it.tags || [], parts = a.it.parts || [];
+  if (DRW.chip && !drwChipMatch(a)) return false;
   if (q && ![a.name, DRW_TYPE[a.type][2], ...tags, ...parts.map(p => DRW_PART[p][1])].some(x => String(x).toLowerCase().includes(q))) return false;
   const ty = DRW.filt.filter(f => f.startsWith('type:')).map(f => f.slice(5)), tg = DRW.filt.filter(f => f.startsWith('tag:')).map(f => f.slice(4));
   if (ty.length && !ty.some(t => t === a.type || (t === 'logo' && tags.includes('logo')))) return false;
@@ -9608,24 +9717,149 @@ function drwFolderContent(c, fid) {
   const filed = drwAssets(c).filter(a => drwIn(c, a) === (fid || null) && (fid || drwFlatOn(c, null) || !drwGrpKind(a))), more = DRW_SYS[fid] ? drwTypeAssets(c, fid).filter(a => !filed.some(b => b.src === a.src)) : [], virt = drwVAssets(c, fid).filter(a => ![...filed, ...more].some(b => b.src === a.src));
   return { folders: drwKids(c, fid), assets: [...virt, ...filed, ...more] };
 }
-const drwOpenNow = () => !!DRW.open; /* the one app-wide drawer (#dwhost): open while DW.open */
-const drwGlyph = (a, sz) => a.type === 'm3d' ? ico('cube', sz) : a.type === 'daw' ? dawTile(a.L.daw, a.L.exe) : a.type === 'link' ? ((l, v) => `<span class="cdr-svc" style="--b:${v[1]}">${esc(v[2])}</span>`)(0, DRW_SVC[((drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src) || {}).svc] || DRW_SVC.other) : a.type === 'ver' ? ico('music', sz) : a.type === 'file' ? ico('folder', sz) : /^(cdd|vnd)$/.test(a.type) && !drwThumb(a) ? ico('disc', sz) : '';
-const drwThumb = a => /^(daw|link|ver|file|m3d)$/.test(a.type) ? '' : /^(cdd|vnd)$/.test(a.type) ? drwDesThumb(a) : a.type === 'audio' ? artOf(a.c) || '' : (a.type === 'cover' && srcs['thumb:' + a.src.slice(4)]) || srcs[a.src];
+const drwOpenNow = () => !!DRW.open;
+/* the folder tree: the owner's choice once made; else open in the Creator and a floating or bottom drawer, closed when the drawer is a column beside the page */
+const drwTreeOn = () => { const v = S.cd.drwTree; if (typeof v === 'boolean') return v; const h = $('#dwhost'), bx = $('#psdrawer'); return !((h && /\bdw(side|right)\b/.test(h.className)) || (bx && bx.clientWidth && bx.clientWidth < 680)); }; /* the one app-wide drawer (#dwhost): open while DW.open */
+const drwGlyph = (a, sz) => a.type === 'daw' ? dawTile(a.L.daw, a.L.exe) : a.type === 'file' && drwDawOf(a.name) ? dawTile(drwDawOf(a.name)) : a.type === 'link' ? ((l, v) => `<span class="cdr-svc" style="--b:${v[1]}">${esc(v[2])}</span>`)(0, DRW_SVC[((drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src) || {}).svc] || DRW_SVC.other) : /^(m3d|lyr|ver|file)$/.test(a.type) || (/^(cdd|vnd)$/.test(a.type) && !drwThumb(a)) ? (k => k === 'ps' ? drwBadge('Ps', '#001e36', '#31a8ff', sz) : k === 'ai' ? drwBadge('Ai', '#330000', '#ff9a00', sz) : drwSvg(k, sz))(drwAKind(a)) : '';
+const drwThumb = a => /^(daw|link|ver|file|m3d|lyr)$/.test(a.type) ? '' : /^(cdd|vnd)$/.test(a.type) ? drwDesThumb(a) : a.type === 'audio' ? artOf(a.c) || '' : (a.type === 'cover' && srcs['thumb:' + a.src.slice(4)]) || srcs[a.src];
 const drwPartsTxt = a => (a.it.parts || []).map(p => DRW_PART[p][2]).join(', ');
+/* ===== bh-drawer-fx: what the drawer looks like (owner: the icons were all the same, the folders hard to tell apart, the navigation a mess) =====
+   Every kind of thing has its own picture and colour: covers show the cover, CD designs a jewel case, vinyl a record in its jacket, songs a disc with their cover,
+   audio versions a waveform (instrumentals and stems their own), FL Studio projects the fruit (a zipped loop package with a zip badge), PSD and AI an "Ps" and "Ai" badge,
+   a 3D model a cube, lyrics a feather, any other file its extension. A folder is tinted by what it holds and shows up to three of its contents. */
+const DRW_TINT = { songs: '#ff5c93', song: '#ff5c93', wave: '#ff5c93', inst: '#9d7bff', stems: '#22c0d4', art: '#ffa63d', cover: '#ffa63d', image: '#ffa63d', cd: '#3ea2ff', vinyl: '#a56bff', cube: '#a56bff', pfiles: '#3fc27d', fl: '#ffa63d', flzip: '#ffa63d', daw: '#3fc27d', kits: '#ff7a45', other: '#8fa0b5', folder: '#8fa0b5', link: '#8fa0b5', lyr: '#e6b84a', proj: '#78bcff', zip: '#8fa0b5', ps: '#31a8ff', ai: '#ff9a00', file: '#8fa0b5' };
+const DRW_SONG = '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="5" opacity=".5"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/>';
+const DRW_PAGE = '<path d="M6 2.8h8l5 5V21H6z"/><path d="M14 2.8v5h5"/>';
+const DRW_GLY = {
+  cover: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.6" fill="currentColor" stroke="none"/><path d="M4 17.5l4.6-4.6 3.4 3.4 3-3 4.8 4.8"/>',
+  cd: '<rect x="4" y="3" width="16" height="18" rx="2.4"/><path d="M7.5 3v18" opacity=".45"/><circle cx="13.2" cy="12" r="4.6"/><circle cx="13.2" cy="12" r="1.2" fill="currentColor"/>',
+  vinyl: '<rect x="2.5" y="5" width="13" height="14" rx="1.6"/><circle cx="15.5" cy="12" r="6" fill="currentColor" fill-opacity=".16"/><circle cx="15.5" cy="12" r="2"/>',
+  song: DRW_SONG, proj: '<rect x="3" y="4" width="14" height="16" rx="2"/><circle cx="16" cy="14" r="5.5" fill="var(--p3, transparent)"/><circle cx="16" cy="14" r="1.6" fill="currentColor"/>',
+  songs: '<circle cx="8.6" cy="15.4" r="5.8"/><circle cx="8.6" cy="15.4" r="1.5" fill="currentColor"/><path d="M14.5 12.6V4.2l5.6-1.6v8"/><circle cx="13" cy="12.8" r="1.7" fill="currentColor"/><circle cx="18.6" cy="10.8" r="1.7" fill="currentColor"/>',
+  wave: '<path d="M3 12h.01M6 9v6M9 5.5v13M12 8v8M15 3.5v17M18 8.5v7M21 11v2" stroke-width="2"/>',
+  inst: '<rect x="4" y="8" width="3.4" height="8" rx="1.7"/><rect x="10.3" y="4" width="3.4" height="16" rx="1.7"/><rect x="16.6" y="9.5" width="3.4" height="5" rx="1.7"/>',
+  stems: '<path d="M3 5.5h2M7 4v3M10 5v1M13 3.5v4M16 4.5v2M19 5.5h2M3 12h3M9 9.5v5M12 10.5v3M15 8.5v7M18 10.5v3M20.5 12h.5M3 18.5h2M7 17v3M10 18v1M13 16.5v4M16 17.5v2M19 18.5h2" stroke-width="1.8"/>',
+  pfiles: '<rect x="3" y="4" width="18" height="16" rx="2.4"/><path d="M3 9h18M8.5 9v11"/><path d="M11.5 13h6M11.5 16.5h4"/>',
+  kits: '<rect x="3" y="3.5" width="8" height="8" rx="2"/><rect x="13" y="3.5" width="8" height="8" rx="2"/><rect x="3" y="13.5" width="8" height="8" rx="2"/><rect x="13" y="13.5" width="8" height="8" rx="2" fill="currentColor" fill-opacity=".28"/>',
+  other: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="8" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="16" cy="12" r="1.3" fill="currentColor"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  cube: '<path d="M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4z"/><path d="M3.8 7.4L12 12l8.2-4.6M12 12v9.2"/>',
+  lyr: '<path d="M20.2 12.2a6 6 0 0 0-8.5-8.5L5 10.5V19h8.5z"/><path d="M16 8L2 22M17.5 15H9"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  file: DRW_PAGE, zip: DRW_PAGE + '<path d="M10.5 6h1.8M10.5 9h1.8M10.5 12h1.8"/><rect x="9.6" y="14" width="3.6" height="3.8" rx=".9"/>',
+  daw: '<rect x="3" y="4" width="18" height="16" rx="2.4"/><path d="M3 9h18M8.5 9v11"/><path d="M11.5 13h6M11.5 16.5h4"/>',
+  image: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.6" fill="currentColor" stroke="none"/><path d="M4 17.5l4.6-4.6 3.4 3.4 3-3 4.8 4.8"/>'
+};
+DRW_GLY.art = DRW_GLY.cover; DRW_GLY.ps = DRW_GLY.ai = DRW_GLY.fl = DRW_GLY.flzip = DRW_PAGE;
+const drwSvg = (k, sz) => `<svg class="cdr-g" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${DRW_GLY[k] || DRW_GLY.file}</svg>`;
+const drwBadge = (t, bg, fg, sz) => `<b class="cdr-bdg" style="--bg:${bg};--fg:${fg};--s:${sz || 30}px">${t}</b>`;
+/* the kind a preset folder is (a user's folder is a plain folder) */
+function drwFKind(f) {
+  if (!f || f.artist) return 'folder'; const id = f.id || '', k = f.k || '';
+  if (!f.pre) return 'folder'; if (id === '~g-design' || k === 'pgrp') return 'other';
+  if (k === 'tracks' || k === 'ver' || k === 'un') return 'songs'; if (k === 'trk') return 'song'; if (k === 'in') return 'inst';
+  if (k === 'part') return /\.i$/.test(id) ? 'inst' : /\.a$/.test(id) ? 'stems' : 'wave'; if (k === 'grp') return 'stems';
+  if (k === 'pf' || k === 'mat-pf') return 'pfiles'; if (k === 'wl') return 'link'; if (k === 'mat') return 'art'; if (k === 'mat-cv' || k === 'dim') return 'cover';
+  if (k === 'mat-cd') return 'cd'; if (k === 'mat-vy') return 'vinyl'; if (k === 'des') return f.vin ? 'vinyl' : 'cd'; if (k === 'mat-kt' || id === '~p-kits') return 'kits'; if (k === 'mat-mk') return 'other';
+  return 'folder';
+}
+const DRW_TYKIND = { projects: 'proj', albums: 'songs', local: 'songs', acov: 'cover', cds: 'cd', vinyls: 'vinyl', mkt: 'other' };
+const drwZipOf = a => /\.zip$/i.test((a.L && a.L.path) || a.name || '');
+function drwAKind(a) {
+  const t = a.type; if (t === 'audio') return 'song'; if (t === 'ver') return /\.i$/.test(a.vf || '') ? 'inst' : /\.a(\.g[\w-]+)?$/.test(a.vf || '') ? 'stems' : 'wave';
+  if (t === 'cover') return 'cover'; if (/^(logo|upload|design|artist)$/.test(t)) return 'image'; if (t === 'cdd') return 'cd'; if (t === 'vnd') return 'vinyl'; if (t === 'm3d') return 'cube'; if (t === 'lyr') return 'lyr'; if (t === 'link') return 'link';
+  if (t === 'daw') return a.L && a.L.daw === 'fl' ? (drwZipOf(a) ? 'flzip' : 'fl') : 'daw';
+  const e = ((String(a.name || '').match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase(), dw = drwDawOf(a.name); if (dw) return dw === 'fl' ? 'fl' : 'daw'; return /^(psd|psb)$/.test(e) ? 'ps' : /^(ai|eps|afdesign|afphoto|afpub)$/.test(e) ? 'ai' : e === 'zip' ? 'zip' : 'file';
+}
+/* the picture a file kind gets as a folder's or a breadcrumb's small icon */
+/* a project or album's icon is its main cover (the small cached picture), the project glyph only when it has none */
+const drwProjIcon = (c, sz) => { const u = c && !c.vlib && artOf(c); return u ? `<img class="cdr-pcv" src="${esc(u)}" width="${sz}" height="${sz}" alt="" draggable="false">` : drwTi('proj', sz); };
+const drwTi = (k, sz) => `<i class="cdr-ti" style="--tint:${DRW_TINT[k] || DRW_TINT.folder}">${drwSvg(k, sz)}</i>`;
+/* a waveform: the song's own peaks when they are known (the player's), else a quiet stand-in drawn from its id; the real ones are read a few at a time */
+const DRW_PK = { q: [], busy: false };
+function drwWaveBars(id, n) {
+  const P = DS.pk[id], out = []; if (P && P.length) for (let i = 0; i < n; i++) out.push(Math.max(.08, Math.min(1, P[Math.min(P.length - 1, Math.floor((i + .5) / n * P.length))] || 0)));
+  else { let h = hash(String(id)); for (let i = 0; i < n; i++) { h = (h * 1103515245 + 12345) >>> 0; const w = Math.sin(i / n * Math.PI) * .55 + .3; out.push(Math.max(.12, Math.min(1, w * (.45 + (h % 100) / 140)))); } if (id && !DS.pk[id] && !DRW_PK.q.includes(id)) { DRW_PK.q.push(id); setTimeout(drwPkRun, 600); } }
+  return out;
+}
+function drwPkRun() {
+  if (DRW_PK.busy || !DRW_PK.q.length || !drwOpenNow()) return; DRW_PK.busy = true; const id = DRW_PK.q.shift(); let done = false;
+  const fin = p => { if (done) return; done = true; DRW_PK.busy = false; if (p) { DS.pk[id] = p; clearTimeout(drwPkRun.t); const again = () => { if (!drwOpenNow()) return; if ($('#ctx') || DRW.press) return void (drwPkRun.t = setTimeout(again, 700)); const g = $('#cdrgrid'); if (g) { const st = g.scrollTop; g._h = null; drwPaintGrid(); g.scrollTop = st; } }; drwPkRun.t = setTimeout(again, 250); } /* a finished waveform repaints the grid, never under an open menu */ if (DRW_PK.q.length) setTimeout(drwPkRun, 300); };
+  try { dsPeaks(id, '').then(fin, () => fin(null)); } catch (e) { fin(null); } setTimeout(() => fin(null), 8000);
+}
+function drwWaveSVG(id, kind) {
+  const n = kind === 'stems' ? 18 : 22, B = drwWaveBars(id, n * (kind === 'stems' ? 3 : 1)), W = 96, H = 56, step = W / n, bw = step * .56; let s = '';
+  if (kind === 'stems') for (let r = 0; r < 3; r++) { const cy = 10 + r * 18; for (let i = 0; i < n; i++) { const h = Math.max(2, B[r * n + i] * 14); s += `<rect x="${(i * step + (step - bw) / 2).toFixed(1)}" y="${(cy - h / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${(bw / 2).toFixed(1)}" opacity="${[1, .75, .5][r]}"/>`; } }
+  else for (let i = 0; i < n; i++) { const h = Math.max(3, B[i] * 44); s += kind === 'inst' ? `<rect x="${(i * step + (step - bw) / 2 + .5).toFixed(1)}" y="${(H / 2 - h / 2).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="${(bw / 2).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="1.1"/>` : `<rect x="${(i * step + (step - bw) / 2).toFixed(1)}" y="${(H / 2 - h / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${(bw / 2).toFixed(1)}"/>`; }
+  return `<svg class="cdr-wvs" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">${s}</svg>`;
+}
+/* the picture inside an asset's tile */
+function drwTileArt(a) {
+  const k = drwAKind(a), u = drwThumb(a), im = u ? `<img src="${esc(u)}" alt="" draggable="false" loading="lazy">` : '', gl = sz => drwSvg(k, sz);
+  switch (k) {
+    case 'song': return { cls: 'cdr-sd', h: `<span class="cdr-disc">${im || `<i class="cdr-gly">${gl(30)}</i>`}<i class="cdr-hole"></i></span><i class="cdr-wvb">${drwSvg('wave', 14)}</i>` };
+    case 'wave': case 'inst': case 'stems': return { cls: 'cdr-wv', h: drwWaveSVG(a.vid || a.src, k) };
+    case 'cd': return { cls: 'cdr-cdc', h: im ? `<span class="cdr-case">${im}<i class="cdr-sp"></i><i class="cdr-gs"></i></span>` : `<i class="cdr-gly">${gl(30)}</i>` };
+    case 'vinyl': return { cls: 'cdr-vyc', h: im ? `<span class="cdr-vy"><i class="cdr-rec"><i></i></i>${im}</span>` : `<i class="cdr-gly">${gl(30)}</i>` };
+    case 'cube': case 'lyr': case 'link': case 'zip': return { cls: 'cdr-gt', h: k === 'link' ? `<i class="cdr-gly">${drwGlyph(a, 30)}</i>` : `<i class="cdr-gly">${gl(30)}</i>` };
+    case 'fl': case 'daw': return { cls: 'cdr-gt', h: `<i class="cdr-gly cdr-gd">${drwGlyph(a, 30)}</i>` };
+    case 'flzip': return { cls: 'cdr-gt', h: `<i class="cdr-gly cdr-gd">${drwGlyph(a, 30)}<i class="cdr-zb">${drwSvg('zip', 14)}</i></i>` };
+    case 'ps': return { cls: 'cdr-gt', h: `<i class="cdr-gly">${drwBadge('Ps', '#001e36', '#31a8ff')}</i>` };
+    case 'ai': return { cls: 'cdr-gt', h: `<i class="cdr-gly">${drwBadge('Ai', '#330000', '#ff9a00')}</i>` };
+    case 'file': { const e = ((String(a.name || '').match(/\.([a-z0-9]{1,5})$/i) || [])[1] || '').toUpperCase(); return { cls: 'cdr-gt', h: `<i class="cdr-gly cdr-ext">${gl(34)}${e ? `<b>${esc(e)}</b>` : ''}</i>` }; }
+    default: return { cls: '', h: `<i class="cdr-gl cdr-glu">${gl(26)}</i>${im}` }; /* a picture: the picture, and its glyph under it until it has loaded */
+  }
+}
+/* the drawer's memory of what it just made: assets of a project, once per paint */
+function drwAM(c) { if (DRW.amc && DRW.amc.c === c.id && DRW.amc.t === DRW.amT) return DRW.amc.v; const v = drwAssets(c); DRW.amc = { c: c.id, t: DRW.amT, v }; return v; }
+/* up to three small pictures of what a folder holds */
+function drwPeekFor(c, f, ty) {
+  if (!c || c.vlib) return ''; const all = drwAM(c), im = (u, sh) => u ? `<img class="${sh}" src="${esc(u)}" alt="" draggable="false" loading="lazy">` : '', L = [];
+  const covers = () => all.filter(a => a.type === 'cover').map(drwThumb).filter(Boolean), designs = vin => drwDesigns(c, vin).map(x => drwDesThumb({ c, src: x.src, type: x.type })).filter(Boolean), art = artOf(c) || '';
+  if (ty === 'songs' || ty === 'song') { const n = ty === 'song' ? 1 : Math.min(3, Math.max(1, (c.tracks || []).length)); for (let i = 0; i < n; i++) L.push(im(art, 'd')); }
+  else if (ty === 'art') { const a = covers()[0], b = designs(false)[0], d = designs(true)[0]; if (a) L.push(im(a, 'r')); if (b) L.push(im(b, 'cs')); if (d) L.push(im(d, 'vy')); }
+  else if (ty === 'cover') covers().slice(0, 3).forEach(u => L.push(im(u, 'r')));
+  else if (ty === 'cd' && f && f.k === 'des') { const x = drwDesigns(c, false).find(y => y.id === f.did); if (x) L.push(im(drwDesThumb({ c, src: x.src, type: x.type }), 'cs')); }
+  else if (ty === 'vinyl' && f && f.k === 'des') { const x = drwDesigns(c, true).find(y => y.id === f.did); if (x) L.push(im(drwDesThumb({ c, src: x.src, type: x.type }), 'vy')); }
+  else if (ty === 'cd') designs(false).slice(0, 3).forEach(u => L.push(im(u, 'cs'))); else if (ty === 'vinyl') designs(true).slice(0, 3).forEach(u => L.push(im(u, 'vy')));
+  else if (ty === 'pfiles') { const seen = new Set(); (c.tracks || []).map(trk).filter(Boolean).forEach(t => (t.links || []).forEach(l => { if (l.daw && !seen.has(l.daw) && seen.size < 3) { seen.add(l.daw); L.push(`<i class="cdr-pk">${dawTile(l.daw, l.exe)}</i>`); } })); }
+  else if (ty === 'folder' && f) all.filter(a => drwIn(c, a) === f.id && drwThumb(a)).slice(0, 3).forEach(a => L.push(im(drwThumb(a), 'r')));
+  const list = L.filter(Boolean); return list.length ? `<span class="cdr-peek n${list.length}">${list.join('')}</span>` : '';
+}
+/* the quick type chips, and Recent / Quick access */
+const DRW_CHIPS = [['', 'All', 'folder'], ['songs', 'Songs', 'songs'], ['covers', 'Covers', 'cover'], ['cds', 'CDs', 'cd'], ['vinyl', 'Vinyl', 'vinyl'], ['pf', 'Project files', 'pfiles'], ['kits', 'Kits', 'kits']];
+function drwChipMatch(a) {
+  const k = DRW.chip, at = String(drwAt(a) || ''), root = a.c ? drwVRoot(a.c, drwAt(a)) || '' : '';
+  if (k === 'songs') return /^(audio|ver|lyr)$/.test(a.type); if (k === 'covers') return a.type === 'cover';
+  if (k === 'cds') return a.type === 'cdd' || /^m3d:c:/.test(a.src) || /\.mt\.cd(\.|$)/.test(root || at); if (k === 'vinyl') return a.type === 'vnd' || /^m3d:v:/.test(a.src) || /\.mt\.vy(\.|$)/.test(root || at);
+  if (k === 'pf') return a.type === 'daw' || !!drwPfCat(a) || DRW_DESIGN.test(a.name || ''); if (k === 'kits') return /\.mt\.kt(\.|$)/.test(root || at);
+  return true;
+}
+function drwPins() { const P = S.cd.drwPins; if (Array.isArray(P)) return P.filter(l => drwLocOk(l)); const c = cdCol(); return c && drwShown(c) ? [drwLoc(c.id, '~m.tr'), drwLoc(c.id, '~m.mt')].filter(l => drwLocOk(l)) : []; } /* never pinned anything: the current project's Songs and Artwork */
+function drwLocOk(loc) { const P = drwParse(loc); if (/^T:/.test(loc)) return !!P.kind; return !!P.c && (!P.fid || !!drwFolder(P.c, P.fid)); }
+function drwPinToggle(loc) { const cur = drwPins(), on = cur.includes(loc); S.cd.drwPins = on ? cur.filter(x => x !== loc) : [...cur, loc].slice(-12); save(); toast(on ? 'Removed from Quick access' : 'Added to Quick access'); drwPaint(); }
+function drwVisit(loc) { if (!loc) return; const L = (S.cd.drwRecent || []).filter(x => x !== loc); L.unshift(loc); S.cd.drwRecent = L.slice(0, 8); try { saveSoon(); } catch (e) { } }
+function drwLocKind(loc) { const P = drwParse(loc); if (P.kind) return DRW_TYKIND[P.kind] || 'folder'; if (!P.c) return 'folder'; return P.fid ? drwFKind(drwFolder(P.c, P.fid)) : 'proj'; }
+const drwQaHTML = loc => { const k = drwLocKind(loc), P = drwParse(loc), pi = P.c && !P.fid && !P.kind ? drwProjIcon(P.c, 24) : '', pr = P.c && P.fid ? ' · ' + P.c.name : ''; return `<button class="cdr-qa" data-act="cdr-go" data-k="${esc(loc)}" data-drop="${esc(loc)}" style="--tint:${DRW_TINT[k] || DRW_TINT.folder}" title="${esc(drwLocName(loc))}">${pi || drwTi(k, 18)}<span><b>${esc(drwLocName(loc))}</b>${pr && drwProjects().length > 1 ? `<small>${esc(P.c.name)}</small>` : ''}</span></button>`; };
 function drwShell() {
+  const tg = '<svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg>';
   return `<div class="cdr-box" id="psdrawer" role="region" aria-label="Content Drawer" tabindex="-1">
     <div class="cdr-grip" title="Drag to resize the Content Drawer"></div>
     <header class="cdr-head"><b class="cdr-title">${ico('folder', 14)}Content Drawer</b>
-      <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button><button class="pso-btn" data-act="cdr-more" id="cdrmore" aria-haspopup="menu" title="More: folder style and storage tools" aria-label="More: folder style and storage tools">${ico('dots', 13)}</button>
-      <span class="pso-sep"></span><button class="cdr-nav" data-act="cdr-back" id="cdrback" aria-label="Back" title="Back (Alt+Left)">${ico('chevL', 14)}</button><button class="cdr-nav" data-act="cdr-fwd" id="cdrfwd" aria-label="Forward" title="Forward (Alt+Right)">${ico('chevR', 14)}</button>
+      <button class="cdr-nav cdr-treebtn" data-act="cdr-tree" id="cdrtreebtn" aria-pressed="false" aria-label="Show the folder tree" title="Folder tree: show or hide">${tg}</button><button class="cdr-nav" data-act="cdr-back" id="cdrback" aria-label="Back" title="Back (Alt+Left)">${ico('chevL', 14)}</button><button class="cdr-nav" data-act="cdr-fwd" id="cdrfwd" aria-label="Forward" title="Forward (Alt+Right)">${ico('chevR', 14)}</button>
       <nav class="cdr-crumbs" id="cdrcrumbs" aria-label="Folder path"></nav>
+      <button class="cdr-nav cdr-pinb" data-act="cdr-pin" id="cdrpin" aria-pressed="false" aria-label="Pin to Quick access" title="Pin this folder to Quick access">${ico('star', 14)}</button>
+      <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button><button class="pso-btn" data-act="cdr-more" id="cdrmore" aria-haspopup="menu" title="More: folder style and storage tools" aria-label="More: folder style and storage tools">${ico('dots', 13)}</button>
       <button class="cdr-nav cdr-here" data-act="cdr-here" id="cdrhere" hidden aria-label="Go to current" title="Go to current: what you are working on (the project's current version, the song, or the CD, vinyl or cover art you are editing)">${ico('target', 15)}</button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close (Ctrl+Space)">${ico('x', 14)}</button></header>
     <div class="cdr-body"><nav class="cdr-tree" id="cdrtree" role="tree" aria-label="Folders"></nav><div class="cdr-split" id="cdrsplit" role="separator" aria-orientation="vertical" aria-label="Folder tree width" tabindex="0" title="Drag to change the width of the folder tree (double-click to reset, or use the arrow keys)"></div>
       <div class="cdr-main"><div class="cdr-bar">
-        <button class="pso-btn" data-act="cdr-filters" id="cdrfilt" aria-haspopup="menu">${ico('filter', 13)}<span>Filters</span>${ico('chevD', 12)}</button>
+        <button class="pso-btn cdr-upb" data-act="cdr-up" id="cdrup" aria-label="Back to the parent folder" title="Back to the parent folder (Backspace or Alt+Up)">${ico('chevL', 14)}<span>Back</span></button>
+        <div class="cdr-types" id="cdrtypes" role="group" aria-label="Show only"></div><span class="grow"></span>
         <label class="cdr-q">${ico('search', 13)}<input id="cdrq" type="search" placeholder="Search assets" aria-label="Search assets" autocomplete="off" spellcheck="false"></label>
+        <button class="pso-btn" data-act="cdr-sort" id="cdrsort" aria-haspopup="menu" title="Sort by Recent, Name, Type or Size"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/></svg><span>Sort: Recent</span></button>
+        <button class="pso-btn" data-act="cdr-filters" id="cdrfilt" aria-haspopup="menu">${ico('filter', 13)}<span>Filters</span>${ico('chevD', 12)}</button>
         <button class="pso-btn" data-act="cdr-flat" id="cdrflat" aria-pressed="false" hidden>${ico('list', 13)}<span>Show all files</span></button>
-        <button class="pso-btn" data-act="cdr-partf" id="cdrpartf"></button><span class="grow"></span>
+        <button class="pso-btn" data-act="cdr-partf" id="cdrpartf"></button>
         <button class="pso-btn" data-act="cdr-view" id="cdrview" aria-label="Change view" title="View: Large icons or Details"></button>
         <label class="cdr-size" title="Thumbnail size (Ctrl+wheel)">${ico('grid', 13)}<input type="range" id="cdrsize" min="56" max="200" step="4" aria-label="Thumbnail size"></label></div>
         <div class="cdr-chips" id="cdrchips"></div>
@@ -9637,6 +9871,7 @@ function drwState() {
   const root = $('#psdrawerp'); if (!root) return; root.classList.toggle('open', drwOpenNow());
   root.style.setProperty('--cdr-tile', (S.cd.drawerTile || 84) + 'px'); if (S.cd.drawerTreeW >= 120) root.style.setProperty('--cdr-tw', Math.min(560, Math.round(S.cd.drawerTreeW)) + 'px'); else root.style.removeProperty('--cdr-tw'); drwSplitPos();
   const h = $('#cdrhere'); if (h) { const on = !!dwHere(); if (h.hidden === on) h.hidden = !on; } /* "Go to current": only with something to go to */
+  { const T = drwTreeOn(), bd = $('#psdrawer .cdr-body'), tb = $('#cdrtreebtn'); if (bd) bd.classList.toggle('treeon', T); if (tb) { tb.setAttribute('aria-pressed', String(T)); tb.classList.toggle('on', T); } }
 }
 function renderPsDrawer() {
   const root = $('#psdrawerp'), c = cdCol(); if (!root || !c) return;
@@ -9651,20 +9886,22 @@ function drwPaint() { drwPaintHead(); drwPaintTree(); drwPaintBar(); drwPaintGri
 function drwPaintHead() {
   const el = $('#cdrcrumbs'); if (!el) return; let cr = drwCrumbs(DRW.loc);
   if (typeof dwMounted === 'function' && dwMounted() && dwCol() && cr.length > 3) { const mid = cr.slice(1, -2); cr = [cr[0], { loc: mid[mid.length - 1].loc, name: '…', fold: mid.map(x => x.name).join(' › ') }, ...cr.slice(-2)]; } /* the narrow column: the middle steps fold into … (it goes to the last of them), the current folder keeps its full name */
-  const html = cr.map((x, i) => `${i ? `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>` : ''}<button class="cdr-crumb ${i === cr.length - 1 ? 'on' : ''}"${x.fold ? ` title="${esc(x.fold)}"` : ''} data-act="cdr-go" data-k="${esc(x.loc)}" data-drop="${esc(x.loc)}" ${i === cr.length - 1 ? 'aria-current="location"' : ''}>${i ? x.ic || '' : ico('folder', 12)}${esc(x.name)}</button>`).join('');
+  const html = cr.map((x, i) => `${i ? `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>` : ''}<button class="cdr-crumb ${i === cr.length - 1 ? 'on' : ''}"${x.fold ? ` title="${esc(x.fold)}"` : ''} data-act="cdr-go" data-k="${esc(x.loc)}" data-drop="${esc(x.loc)}" ${i === cr.length - 1 ? 'aria-current="location"' : ''}>${i ? x.ic || '' : drwTi('folder', 14)}${esc(x.name)}</button>`).join('');
   if (el._h !== html) { el.innerHTML = html; el._h = html; }
+  { const u = $('#cdrup'); if (u) { const top = drwCrumbs(DRW.loc).length < 2; u.disabled = top; u.title = top ? 'You are at the top level' : 'Back to ' + drwCrumbs(DRW.loc).slice(-2)[0].name + ' (Backspace or Alt+Up)'; } }
   const b = $('#cdrback'), f = $('#cdrfwd'); if (b) b.disabled = !DRW.back.length; if (f) f.disabled = !DRW.fwd.length;
+  const pn = $('#cdrpin'); if (pn) { const ok = !!DRW.loc && drwLocOk(DRW.loc), on = ok && drwPins().includes(DRW.loc); pn.hidden = !ok; pn.classList.toggle('on', on); pn.setAttribute('aria-pressed', String(on)); pn.title = on ? 'Unpin from Quick access' : 'Pin this folder to Quick access'; pn.setAttribute('aria-label', pn.title); }
 }
 function drwPaintTree() {
   const el = $('#cdrtree'); if (!el) return; const rows = [];
   const row = (loc, name, d, kids, open, icon) => `<div class="cdr-tn ${DRW.loc === loc ? 'on' : ''}" role="treeitem" aria-level="${d + 1}" aria-selected="${DRW.loc === loc}" ${kids ? `aria-expanded="${open}"` : ''} style="--d:${d}" data-drop="${esc(loc)}">`
     + `<button class="cdr-tw" data-act="cdr-exp" data-k="${esc(loc)}" tabindex="-1" ${kids ? `aria-label="${open ? 'Collapse' : 'Expand'} ${esc(name)}"` : 'disabled aria-hidden="true"'}>${kids ? ico(open ? 'chevD' : 'chevR', 12) : ''}</button>`
     + `<button class="cdr-tl" data-act="cdr-go" data-k="${esc(loc)}" title="${esc(name)}" aria-label="${esc(name)}">${icon && icon[0] === '<' ? icon : ico(icon || 'folder', 13)}<span>${esc(name)}</span></button></div>`;
-  const node = (c, f, d) => { const loc = drwLoc(c.id, f && f.id), kids = drwKids(c, f && f.id), open = DRW.exp.has(loc), sys = f && DRW_SYS[f.id]; rows.push(row(loc, f && !sys ? f.name : c.name, d, kids.length > 0, open, f && f.artist ? drwArtFace(drwArtistOf(f.artist), 14) : f && !sys ? drwIconHTML(c, f.id, 13) : drwIconHTML(c, null, 13, 'disc'))); if (open) kids.forEach(k => node(c, k, d + 1)); };
+  const node = (c, f, d) => { const loc = drwLoc(c.id, f && f.id), kids = drwKids(c, f && f.id), open = DRW.exp.has(loc), sys = f && DRW_SYS[f.id]; rows.push(row(loc, f && !sys ? f.name : c.name, d, kids.length > 0, open, f && f.artist ? drwArtFace(drwArtistOf(f.artist), 14) : f && !sys ? drwIconHTML(c, f.id, 13) : drwIconHTML(c, null, 18, 'disc'))); if (open) kids.forEach(k => node(c, k, d + 1)); };
   rows.push(row('', 'Content Drawer', 0, false, true, 'grid'));
   { const lib = drwLibOn(); if (lib) drwKids(lib, null).forEach(k => node(lib, k, 1)); } /* bh-drawer-styles: Producer's folders, or Manager / Label's Artists, above the Creator's types */
-  drwKinds().forEach(K => { const loc = 'T:' + K[0], open = DRW.exp.has(loc); rows.push(row(loc, K[1], 1, true, open, K[3])); if (!open) return;
-    if (K[0] === 'albums' && drwLocalAlbums().length) { const ll = 'T:local', lo = DRW.exp.has(ll); rows.push(row(ll, 'Local albums', 2, true, lo, 'disc')); if (lo) drwLocalAlbums().forEach(c => node(c, null, 3)); }
+  drwKinds().forEach(K => { const loc = 'T:' + K[0], open = DRW.exp.has(loc); rows.push(row(loc, K[1], 1, true, open, drwTi(DRW_TYKIND[K[0]] || 'folder', 14))); if (!open) return;
+    if (K[0] === 'albums' && drwLocalAlbums().length) { const ll = 'T:local', lo = DRW.exp.has(ll); rows.push(row(ll, 'Local albums', 2, true, lo, drwTi('songs', 14))); if (lo) drwLocalAlbums().forEach(c => node(c, null, 3)); }
     drwProjects().forEach(c => { if (!K[2]) return node(c, null, 2); const f = drwTypeFolder(K[0], c); if (f) node(c, f, 2); else rows.push(row(drwTypeLoc(K[0], c.id), c.name, 2, false, false, 'disc')); }); });
   const html = rows.join(''); if (el._h !== html) { const fa = document.activeElement, fk = fa && el.contains(fa) && fa.dataset ? [fa.dataset.act, fa.dataset.k] : null; el.innerHTML = html; el._h = html;
     if (fk) { const n = [...el.querySelectorAll('button')].find(b => b.dataset.act === fk[0] && b.dataset.k === fk[1] && b.tabIndex >= 0); if (n) n.focus({ preventScroll: true }); } } /* a repaint keeps the keyboard focus on the same row */
@@ -9673,45 +9910,96 @@ function drwPaintBar() {
   { const v = $('#cdrview'), det = S.cd.drawerView === 'list', h = (det ? 'det' : 'ico'); if (v && v._h !== h) { v._h = h; v.innerHTML = ico(det ? 'list' : 'grid', 13) + '<span>' + (det ? 'Details' : 'Large icons') + '</span>'; v.setAttribute('aria-pressed', String(det)); v.title = 'View: ' + (det ? 'Details' : 'Large icons') + '. Click for ' + (det ? 'Large icons' : 'Details'); }
     const z = $('#cdrsize'); if (z) z.disabled = det; }
   { const b = $('#cdrflat'), P = drwParse(DRW.loc), on = !!(P.c && !P.c.vlib && !P.fid), f = on && DRW.flat === P.c.id; if (b) { b.hidden = !on; b.classList.toggle('on', f); b.setAttribute('aria-pressed', String(f)); b.querySelector('span').textContent = f ? 'Show in folders' : 'Show all files'; b.title = f ? 'Back to the folders: Songs, Cover Art and the rest' : 'Show every file of this project in one list, without folders'; } }
+  { const so = $('#cdrsort'); if (so) { const k = drwSortK(), t = 'Sort: ' + DRW_SORTS.find(x => x[0] === k)[1]; const sp = so.querySelector('span'); if (sp.textContent !== t) sp.textContent = t; so.classList.toggle('on', k !== 'recent'); } }
   const q = $('#cdrq'); if (q && document.activeElement !== q && q.value !== DRW.q) q.value = DRW.q;
   const z = $('#cdrsize'); if (z) z.value = S.cd.drawerTile || 84;
   const f = $('#cdrfilt'); if (f) { const n = DRW.filt.length; f.classList.toggle('on', n > 0); f.querySelector('span').textContent = n ? 'Filters (' + n + ')' : 'Filters'; }
   const p = $('#cdrpartf'), sh = DRW_PART[S.cd.sheet]; if (!cdActive() && DRW.part) DRW.part = false; /* "For this part" belongs to the Creator */ if (p) { p.style.display = cdActive() ? '' : 'none'; p.innerHTML = ico('disc', 13) + '<span>For this part: ' + esc(sh ? sh[2] : SHEETS[S.cd.sheet].short) + '</span>'; p.classList.toggle('on', DRW.part); p.setAttribute('aria-pressed', String(DRW.part)); p.title = 'Show only the assets designated to ' + (SHEETS[S.cd.sheet] || {}).name + ', or tagged with its name'; }
+  { const ty = $('#cdrtypes'); if (ty) { const html = DRW_CHIPS.map(([k, l, g]) => `<button class="cdr-tc ${DRW.chip === k ? 'on' : ''}" data-act="cdr-chip" data-k="${k}" aria-pressed="${DRW.chip === k}" style="--tint:${DRW_TINT[g] || DRW_TINT.folder}" title="${k ? 'Show only ' + l.toLowerCase() : 'Show everything'}">${k ? drwSvg(g, 15) : ''}<span>${l}</span></button>`).join(''); if (ty._h !== html) { ty.innerHTML = html; ty._h = html; } } }
   const ch = $('#cdrchips'); if (ch) { const lab = k => k.startsWith('type:') ? DRW_TYPE[k.slice(5)][1] : k.startsWith('pf:') ? (k === 'pf:all' ? 'Project files' : 'Project files: ' + (DRW_PFS.find(x => 'pf:' + x[0] === k) || [, k.slice(3)])[1]) : 'Tag: ' + k.slice(4);
     const html = DRW.filt.map(k => `<button class="cdr-chip on" data-act="cdr-filt" data-k="${esc(k)}" title="Remove this filter">${esc(lab(k))}${ico('x', 10)}</button>`).join('') + (DRW.filt.length > 1 ? `<button class="cdr-chip clear" data-act="cdr-filt" data-k="">Clear all filters</button>` : '');
     ch.hidden = !DRW.filt.length; if (ch._h !== html) { ch.innerHTML = html; ch._h = html; } }
 }
 function drwTileHTML(a, flat) {
-  const tags = a.it.tags || [], parts = a.it.parts || [];
-  const gl = drwGlyph(a, 28);
-  return `<div class="cdr-a" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="a" data-type="${a.type}" data-c="${a.c.id}" data-k="${esc(a.src)}">`
-    + `<span class="cdr-th ${a.type === 'audio' || gl ? 'cdr-au' : ''}${coWhoOf(a.c, a) ? ' co-b' : ''}">${coTileBadge(a.c, a)}${a.it.cst === 'declined' ? '<i class="co-dec" title="Declined">Declined</i>' : ''}${drwThumb(a) ? `<img src="${drwThumb(a)}" alt="" draggable="false" loading="lazy">` : ''}${a.type === 'audio' ? `<i class="cdr-aui">${ico('music', 22)}</i>` : gl ? `<i class="cdr-gl">${gl}</i>` : ''}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
-    + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : DRW_TYPE[a.type][2] + (drwNoPath(a) ? ' · copy saved' : '') + (drwBeatInfo(a) ? ' · ' + drwBeatInfo(a) : ''))}</span>`
+  const tags = a.it.tags || [], parts = a.it.parts || [], art = drwTileArt(a), k = drwAKind(a);
+  return `<div class="cdr-a" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="a" data-type="${a.type}" data-ty="${k}" style="--tint:${DRW_TINT[k] || DRW_TINT.folder}" data-c="${a.c.id}" data-k="${esc(a.src)}">`
+    + `<span class="cdr-th ${art.cls}${coWhoOf(a.c, a) ? ' co-b' : ''}">${coTileBadge(a.c, a)}${a.it.cst === 'declined' ? '<i class="co-dec" title="Declined">Declined</i>' : ''}${art.h}${parts.length ? `<i class="cdr-pin">${esc(parts.length > 1 ? parts.length + ' parts' : DRW_PART[parts[0]][2])}</i>` : ''}${/^(upload|file)$/.test(a.type) && drwLinked(a.src) ? `<i class="cdr-lkm" title="Linked copy: shares one stored file with its twin until one of them changes" aria-label="linked copy">${ico('link', 11)}</i>` : ''}${drwCloudMark(a.c, a) ? `<i class="cdr-clm" title="In the cloud. This computer keeps a copy only while you use it (right-click the folder: Keep on this computer)" aria-label="in the cloud">${ico('cloud2', 11)}</i>` : ''}</span>`
+    + `<span class="cdr-n" title="${esc(a.name)}">${esc(a.name)}</span><span class="cdr-ty">${esc(flat && drwProjects().length > 1 ? a.c.name : DRW_TYPE[a.type][2] + (drwNoPath(a) ? ' · copy saved' : '') + (drwBeatInfo(a) ? ' · ' + drwBeatInfo(a) : '') + (S.cd.drawerView === 'list' && DRW.meta[a.src] && DRW.meta[a.src].size ? ' · ' + bytesTxt(DRW.meta[a.src].size) : ''))}</span>`
     + `<span class="cdr-dt" title="${esc(DRW_TYPE[a.type][2])}">${esc(DRW_TYPE[a.type][2])}</span><span class="cdr-di">${esc([flat && drwProjects().length > 1 ? a.c.name : '', drwNoPath(a) ? 'copy saved' : '', drwBeatInfo(a)].filter(Boolean).join(' · '))}</span>`
     + `<span class="cdr-tags">${tags.slice(0, 3).map(t => `<i class="cdr-tag">${esc(t)}</i>`).join('')}${tags.length > 3 ? `<i class="cdr-tag">+${tags.length - 3}</i>` : ''}</span></div>`;
 }
-function drwFolderHTML(kind, c, loc, name, sub, cover, badge, by) {
-  return `<div class="cdr-a cdr-f" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="${kind}" data-c="${c.id}" data-k="${esc(loc)}" data-drop="${esc(loc)}">`
-    + `<span class="cdr-th cdr-fold${by ? ' co-b' : ''}">${by ? coBadge(by) : ''}${ico('folder', 64)}${cover ? `<img src="${cover}" alt="" draggable="false" loading="lazy">` : ''}${badge ? `<i class="cdr-tyi">${badge}</i>` : ''}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-dt">${kind === 'p' ? 'Project' : 'Folder'}</span><span class="cdr-di">${esc(sub)}</span><span class="cdr-tags"></span></div>`;
+/* a folder's tile: tinted by what it holds, its glyph, and up to three small pictures of its contents (a project: its cover) */
+function drwFolderHTML(kind, c, loc, name, sub, cover, badge, o) {
+  o = typeof o === 'string' ? { by: o } : o || {}; const ty = o.ty || (kind === 'p' ? 'proj' : 'folder'), peek = o.peek || '', pc = kind === 'p' && cover ? `<img class="cdr-pc" src="${esc(cover)}" alt="" draggable="false">` : '';
+  return `<div class="cdr-a cdr-f${o.cls ? ' ' + o.cls : ''}" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="${kind}" data-ty="${ty}" style="--tint:${DRW_TINT[ty] || DRW_TINT.folder}" data-c="${c ? c.id : ''}" data-k="${esc(loc)}" data-drop="${esc(loc)}"${o.tid ? ` data-song="${esc(o.tid)}"` : ''}>`
+    + `<span class="cdr-th cdr-fold ${peek || pc ? 'hasp' : ''}${o.by ? ' co-b' : ''}">${o.by ? coBadge(o.by) : ''}<i class="cdr-tyi">${badge || drwSvg(ty, 34)}</i>${peek}${pc}</span><span class="cdr-n" title="${esc(name)}">${esc(name)}</span><span class="cdr-ty">${esc(sub)}</span><span class="cdr-dt">${kind === 'p' ? 'Project' : 'Folder'}</span><span class="cdr-di">${esc(o.cnt || sub)}</span><span class="cdr-tags"></span></div>`;
 }
+/* what a folder says it holds, in its own words */
+function drwSubFor(c, f, ty, lbl, n) {
+  if (c.vlib) return plural(n, lbl);
+  if (ty === 'songs' && f.k === 'tracks') return plural((c.tracks || []).length + (c.cuts || []).length + instIds(c).length, 'song');
+  if (ty === 'art') { const cv = (c.covers || []).length, cd = drwDesigns(c, false).length, vy = drwDesigns(c, true).length; return [cv ? plural(cv, 'cover') : '', cd ? plural(cd, 'CD') : '', vy ? plural(vy, 'vinyl', 'vinyls') : ''].filter(Boolean).join(' · ') || 'Nothing yet'; }
+  if (f.k === 'mat-cv') return plural(n, 'cover'); if (f.k === 'mat-cd') return plural(drwDesigns(c, false).length, 'design'); if (f.k === 'mat-vy') return plural(drwDesigns(c, true).length, 'design');
+  if (f.k === 'mat-kt') return n ? plural(n, 'kit') : 'Drop drum kits here'; if (f.k === 'pf') return plural(n, 'file'); if (f.k === 'part' || f.k === 'grp' || f.k === 'des' || f.k === 'trk') return plural(n, 'item');
+  return plural(n, lbl);
+}
+function drwTypePeek(kind) {
+  const L = []; const im = (u, sh) => u ? `<img class="${sh}" src="${esc(u)}" alt="" draggable="false" loading="lazy">` : '', cv = c => { const x = c.cover && (c.covers || []).find(y => y.id === c.cover) || (c.covers || [])[0]; return x ? srcs['thumb:' + x.id] || srcs['art:' + x.id] || '' : ''; };
+  const PL = kind === 'local' || kind === 'albums' ? drwLocalAlbums() : drwProjects();
+  if (kind === 'cds' || kind === 'vinyls') { for (const c of PL) for (const x of drwDesigns(c, kind === 'vinyls')) { const u = drwDesThumb({ c, src: x.src, type: x.type }); if (u && L.length < 3) L.push(im(u, kind === 'cds' ? 'cs' : 'vy')); } }
+  else PL.forEach(c => { const u = cv(c); if (u && L.length < 3) L.push(im(u, 'r')); });
+  return L.length ? `<span class="cdr-peek n${L.length}">${L.join('')}</span>` : '';
+}
+/* sorting: Recent (default), Name, Type, Size. The preset folders keep their fixed order (that IS the organization); the rest is sorted */
+const DRW_SORTS = [['recent', 'Recent'], ['name', 'Name'], ['type', 'Type'], ['size', 'Size']];
+const drwSortK = () => DRW_SORTS.some(x => x[0] === S.cd.drwSort) ? S.cd.drwSort : 'recent';
+const drwNC = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+function drwSortAssets(L) {
+  const k = drwSortK(); if (k === 'recent') { const ix = a => { const D = drwOf(a.c), i = D.ups.findIndex(u => u.src === a.src); return i; }; return L.map((a, n) => [a, n]).sort((x, y) => (ix(y[0]) - ix(x[0])) || x[1] - y[1]).map(x => x[0]); } /* the newest imports first, the rest as they are */
+  if (k === 'name') return L.slice().sort((a, b) => drwNC(a.name, b.name));
+  if (k === 'type') return L.slice().sort((a, b) => drwNC(DRW_TYPE[a.type][2], DRW_TYPE[b.type][2]) || drwNC(a.name, b.name));
+  const sz = a => ((DRW.meta[a.src] || {}).size) || 0; L.forEach(a => { if (!DRW.meta[a.src] && !/^(m3d|lyr|cdd|vnd|tv|tl|wl)/.test(a.src)) drwMeta(a.src).then(() => { clearTimeout(drwSortAssets.t); drwSortAssets.t = setTimeout(() => { if (drwOpenNow() && drwSortK() === 'size') drwPaintGrid(); }, 200); }).catch(() => { }); });
+  return L.slice().sort((a, b) => sz(b) - sz(a) || drwNC(a.name, b.name));
+}
+function drwSortFolders(c, L, cnt) { /* the user's own folders after the presets */
+  const pre = L.filter(f => f.pre), mine = L.filter(f => !f.pre), k = drwSortK(), vis = S.cd.drwRecent || [], ri = f => { const i = vis.indexOf(drwLoc(c.id, f.id)); return i < 0 ? 99 : i; };
+  mine.sort(k === 'recent' ? (a, b) => ri(a) - ri(b) || drwNC(a.name, b.name) : k === 'size' ? (a, b) => cnt(b) - cnt(a) || drwNC(a.name, b.name) : (a, b) => drwNC(a.name, b.name));
+  return [...pre, ...mine]; }
+function drwSortProjects(L) {
+  const k = drwSortK(), act = (typeof cdActive === 'function' && cdActive() && cdCol()) || null, vis = S.cd.drwRecent || [], ri = c => { const i = vis.findIndex(l => l === c.id || l.startsWith(c.id + '/')); return i < 0 ? 99 : i; };
+  if (k === 'name') return L.slice().sort((a, b) => drwNC(a.name, b.name)); if (k === 'type') return L.slice().sort((a, b) => drwNC(KINDS[a.type] || '', KINDS[b.type] || '') || drwNC(a.name, b.name));
+  if (k === 'size') return L.slice().sort((a, b) => drwAssets(b, true).length - drwAssets(a, true).length || drwNC(a.name, b.name));
+  return L.slice().sort((a, b) => (b === act) - (a === act) || ri(a) - ri(b) || ((b.drawer && b.drawer.at) || 0) - ((a.drawer && a.drawer.at) || 0) || drwNC(a.name, b.name)); }
+/* projects grouped by what they are: Albums, EPs, Mixtapes, Singles, Folders */
+const DRW_GROUPS = [['album', 'Albums'], ['ep', 'EPs'], ['mixtape', 'Mixtapes'], ['single', 'Singles'], ['folder', 'Folders']];
+function drwProjGroups(L) { const out = []; DRW_GROUPS.forEach(([t, n]) => { const g = L.filter(c => (KINDS[c.type] ? c.type : 'album') === t); if (g.length) out.push({ label: n, list: drwSortProjects(g) }); }); return out; }
 function drwPaintGrid() {
   const el = $('#cdrgrid'); if (!el) return; const V = drwView(), P = drwParse(DRW.loc); DRW.view = V;
   const cov = c => { const cv = c.cover && (c.covers || []).find(x => x.id === c.cover) || (c.covers || [])[0]; return cv ? srcs['thumb:' + cv.id] || srcs['art:' + cv.id] || '' : ''; };
   const items = c => plural(drwAssets(c, true).length, 'asset'), kind = V.kind || 'projects', K = DRW_KINDS.find(k => k[0] === kind), inK = c => { if (!K[2]) return items(c); if (K[2] === 'tycds' || K[2] === 'tyvins') return plural(drwDesigns(c, K[2] === 'tyvins').length, 'design'); const f = drwTypeFolder(kind, c); return plural((f ? drwAssets(c, true).filter(a => drwSub(c, f.id).has(drwIn(c, a))).length : 0) + drwTypeAssets(c, K[2]).length, 'file'); };
-  const lbl = (c, f) => c.vlib === 'mgr' && /^(mart|martist|mpj|mproj|mal)$/.test(f.k) ? 'song' : 'asset', face = (c, f) => { const A = f.artist && drwArtistOf(f.artist), pic = A && drwArtPic(A); return { cover: pic || '', badge: A ? (pic ? '' : drwArtFace(A, 34)) : f.pre || (drwOf(c).icons || {})[f.id] ? drwIconHTML(c, f.id, 22) : '' }; };
-  let html = (V.pre ? V.pre.kids.map(f => { const x = face(V.pre.c, f); return drwFolderHTML('f', V.pre.c, drwLoc(V.pre.c.id, f.id), f.name, plural(drwCount(V.pre.c, f.id), lbl(V.pre.c, f)), x.cover, x.badge); }).join('') : '') /* bh-drawer-styles */
-    + (V.types || []).map(t => `<div class="cdr-a cdr-f cdr-ty" role="option" tabindex="0" aria-selected="false" data-act="cdr-sel" data-kind="t" data-c="" data-k="T:${t[0]}"><span class="cdr-th cdr-fold">${ico('folder', 64)}<i class="cdr-tyi">${ico(t[3], 22)}</i></span><span class="cdr-n" title="${esc(t[1])}">${esc(t[1])}</span><span class="cdr-ty">${t[0] === 'local' ? plural(drwLocalAlbums().length, 'album') : plural(drwProjects().length, 'project')}</span><span class="cdr-dt">Folder</span><span class="cdr-di">${t[0] === 'local' ? plural(drwLocalAlbums().length, 'album') : plural(drwProjects().length, 'project')}</span><span class="cdr-tags"></span></div>`).join('')
-    + V.projects.map(c => drwFolderHTML('p', c, drwTypeLoc(kind, c.id), c.name, (c.id === ((typeof cdActive === 'function' && cdActive() && cdCol()) || {}).id ? 'Editing · ' : '') + inK(c), cov(c))).join('')
-      + (P.c ? V.folders.map(f => { const n = drwCount(P.c, f.id), x = face(P.c, f); return drwFolderHTML('f', P.c, drwLoc(P.c.id, f.id), f.name, plural(n, lbl(P.c, f)), x.cover, x.badge, f.co && f.co.u); }).join('') : '')
-    + V.assets.map(a => drwTileHTML(a, V.flat && !P.c)).join('');
-  const det = S.cd.drawerView === 'list'; el.classList.toggle('cdr-det', det); if (det && html) html = '<div class="cdr-dh" aria-hidden="true"><span>Name</span><span>Type</span><span>Items</span><span>Tags</span></div>' + html;
+  const lbl = (c, f) => c.vlib === 'mgr' && /^(mart|martist|mpj|mproj|mal)$/.test(f.k) ? 'song' : 'asset', face = (c, f) => { const A = f.artist && drwArtistOf(f.artist), pic = A && drwArtPic(A), own = (drwOf(c).icons || {})[f.id]; return { cover: pic || '', badge: A ? (pic ? '' : drwArtFace(A, 34)) : (c.vlib ? f.pre || own : own) ? drwIconHTML(c, f.id, 28) : '' }; };
+  DRW.amT++; const fold = (cc, f, em) => { const x = face(cc, f), ty = drwFKind(f), n = em != null ? em : drwCount(cc, f.id); return drwFolderHTML('f', cc, drwLoc(cc.id, f.id), f.name, em != null ? 'Empty' : drwSubFor(cc, f, ty, lbl(cc, f), n), x.cover, x.badge, { ty, by: f.co && f.co.u, tid: f.k === 'trk' ? f.tid : '', cnt: plural(n, lbl(cc, f)), cls: em != null ? 'cdr-em' : '', peek: em != null || x.badge || x.cover ? '' : drwPeekFor(cc, f, ty) }); };
+  const projTile = c => drwFolderHTML('p', c, drwTypeLoc(kind, c.id), c.name, (c.id === ((typeof cdActive === 'function' && cdActive() && cdCol()) || {}).id ? 'Editing · ' : '') + inK(c), cov(c), '', { ty: K[0] === 'cds' ? 'cd' : K[0] === 'vinyls' ? 'vinyl' : K[0] === 'acov' ? 'cover' : 'proj' });
+  const groups = L => { const G = drwProjGroups(L); return G.length > 1 ? G.map(g => `<div class="cdr-sec"><h3>${g.label}</h3></div>` + g.list.map(projTile).join('')).join('') : drwSortProjects(L).map(projTile).join(''); }; /* projects grouped by what they are (Albums, EPs, Singles…) with small headers when there is more than one kind */
+  let FL = '', EM = ''; if (P.c) { const L = drwSortFolders(P.c, V.folders, f => drwCount(P.c, f.id)); L.forEach(f => { const n = P.fid ? drwCount(P.c, f.id) : -1; if (P.fid && n === 0 && !drwKids(P.c, f.id).length) EM += fold(P.c, f, 0); else FL += fold(P.c, f); }); } /* inside a project, empty folders fold into one slim row: nothing to click through */
+  let sec = '', tiles = (V.pre ? V.pre.kids.map(f => fold(V.pre.c, f)).join('') : '') /* bh-drawer-styles */
+    + (V.types && !P.kind && !P.c && !drwFiltering() ? groups(drwProjects()) + '<div class="cdr-sec"><h3>Browse by type</h3></div>' : '')
+    + (V.types || []).map(t => { const ty = DRW_TYKIND[t[0]] || 'folder', n = t[0] === 'local' ? plural(drwLocalAlbums().length, 'album') : plural(drwProjects().length, 'project'); return drwFolderHTML('t', null, 'T:' + t[0], t[1], n, '', '', { ty, peek: drwTypePeek(t[0]) }); }).join('')
+    + (V.projects.length ? groups(V.projects) : '')
+    + FL + drwSortAssets(V.assets).map(a => drwTileHTML(a, V.flat && !P.c)).join('') + (EM ? `<div class="cdr-empties"><span class="cdr-emh">Empty</span>${EM}</div>` : '');
+  if (V.types && !P.c && !P.kind && !drwFiltering()) { const pins = drwPins(), pinned = new Set(pins), rec = (S.cd.drwRecent || []).filter(l => drwLocOk(l) && !pinned.has(l)).slice(0, 6);
+    sec = `<div class="cdr-sec"><h3>Quick access</h3></div><div class="cdr-qrow">${pins.map(drwQaHTML).join('') || '<small>Pin a folder with the star next to the path. It stays here.</small>'}</div>`
+      + (rec.length ? `<div class="cdr-sec"><h3>Recent</h3></div><div class="cdr-qrow">${rec.map(drwQaHTML).join('')}</div>` : '') + '<div class="cdr-sec"><h3>Projects</h3></div>'; }
+  let html = tiles;
+  const det = S.cd.drawerView === 'list'; el.classList.toggle('cdr-det', det);
+  if (det) { const need = V.assets.filter(a => !DRW.meta[a.src] && !/^(m3d|lyr|cdd|vnd|tv:|tl:|wl:|trk:)/.test(a.src)).slice(0, 40); if (need.length && !drwPaintGrid.mt) { drwPaintGrid.mt = 1; Promise.all(need.map(a => drwMeta(a.src).catch(() => 0))).then(() => { drwPaintGrid.mt = 0; if (drwOpenNow() && S.cd.drawerView === 'list') drwPaintGrid(); }); } } /* a file's size is on its second line */ if (det && html) html = '<div class="cdr-dh" aria-hidden="true"><span>Name</span><span>Type</span><span>Items</span><span>Tags</span></div>' + html; if (html) html = sec + html;
   if (!html) html = `<p class="cdr-empty">${drwFiltering() ? 'No assets match the current search and filters.' : 'This folder is empty. Import images, or drag assets here from another folder.'}</p>`;
-  if (el._h !== html) { const had = el.contains(document.activeElement); el.innerHTML = html; el._h = html; if (had) { const bx = $('#psdrawer'); if (bx) bx.focus({ preventScroll: true }); } } drwMarkSel(); /* a repainted grid keeps the keyboard in the drawer (the tile that had it is gone); the selection is marked on the tiles, so selecting never redraws the grid (a double-click keeps its tile) */
+  if (el._h !== html) { const had = el.contains(document.activeElement), st = el.scrollTop; el.innerHTML = html; el._h = html; if (st && !el._top) el.scrollTop = st; /* a repaint in place keeps the scroll (and so never closes an open menu, which closes on any scroll) */ if (had) { const bx = $('#psdrawer'); if (bx) bx.focus({ preventScroll: true }); } } drwMarkSel(); /* a repainted grid keeps the keyboard in the drawer (the tile that had it is gone); the selection is marked on the tiles, so selecting never redraws the grid (a double-click keeps its tile) */
 }
 function drwMarkSel() { const T = DRW.sel, M = DRW.multi.size > 1, cl = DRW.clip && DRW.clip.cut ? new Set(DRW.clip.items.map(x => drwMKey(x.c, x.k))) : null; $$('#cdrgrid .cdr-a').forEach(x => { const key = drwMKey(x.dataset.c, x.dataset.k), on = M ? DRW.multi.has(key) : (!!T && x.dataset.kind === T.kind && x.dataset.c === T.c && x.dataset.k === T.k); x.classList.toggle('cdr-sel', on); x.setAttribute('aria-selected', String(on)); x.classList.toggle('cdr-cut', !!cl && cl.has(key)); }); }
 function drwSelAsset() { const T = DRW.sel; return T && T.kind === 'a' ? drwFind(col(T.c), T.k) : null; }
 function drwPaintFoot() {
-  const el = $('#cdrfoot'); if (!el) return; const V = DRW.view || { projects: [], folders: [], assets: [] }, n = V.projects.length + V.folders.length + V.assets.length, a = drwSelAsset(), T = DRW.sel;
+  const el = $('#cdrfoot'); if (!el) return; const V = DRW.view || { projects: [], folders: [], assets: [] }, n = V.projects.length + V.folders.length + V.assets.length + (V.types ? V.types.length : 0) + (V.pre ? V.pre.kids.length : 0), a = drwSelAsset(), T = DRW.sel;
   let html; const M = DRW.multi.size > 1 ? DRW.multi.size : 0;
   if (M) html = `<span class="cdr-count">${plural(M, 'item')} selected</span><span class="cdr-hint">of ${plural(n, 'item')}. Ctrl+C copies, Ctrl+X cuts, Delete removes, right-click for more.</span>`;
   else if (a) { const tags = a.it.tags || [], parts = a.it.parts || [], sh = SHEETS[S.cd.sheet];
@@ -9759,8 +10047,8 @@ function drwGo(loc, hist = true, quiet = false) {
   if (loc === DRW.loc) return; if (hist) { DRW.back.push(DRW.loc); DRW.back = DRW.back.slice(-50); DRW.fwd = []; } DRW.loc = loc; DRW.sel = null; DRW.multi.clear(); DRW.anchor = null;
   const P = drwParse(loc); if (P.kind) DRW.exp.add('T:' + P.kind); if (P.c && P.fid && DRW_SYS[P.fid]) { drwTypeFolder(DRW_SYS[P.fid][0], P.c, true); DRW.exp.add('T:' + DRW_SYS[P.fid][0]); } else if (P.c && !P.c.vlib) DRW.exp.add('T:projects');
   if (P.c) { DRW.exp.add(P.c.id); let f = drwFolder(P.c, P.fid), n = 0; while (f && f.p && n++ < 70) { DRW.exp.add(drwLoc(P.c.id, f.p)); f = drwFolder(P.c, f.p); } }
-  if (P.c && P.fid && P.fid[0] === '~') DW.ver[P.c.id] = P.fid.split('.')[0]; /* the version you are in: "current" for the next opening */
-  if (quiet) return; drwPaint(); const g = $('#cdrgrid'); if (g) g.scrollTop = 0;
+  if (P.c && P.fid && P.fid[0] === '~' && !/^~g-/.test(P.fid)) DW.ver[P.c.id] = P.fid.split('.')[0]; /* the version you are in: "current" for the next opening */
+  drwVisit(loc); if (quiet) return; drwPaint(); const g = $('#cdrgrid'); if (g) g.scrollTop = 0;
 }
 function drwNewFolder(loc) {
   if (!drwPaid()) return drwNeed('Making your own folders');
@@ -9881,7 +10169,7 @@ function drwSendItems(T) { const L = DRW.multi.size > 1 && DRW.multi.has(drwMKey
 function drwSendOpen(T) { const L = drwSendItems(T); if (!L.length) return toast('Only imported files can be sent'); UI.ds = { items: L, names: L.map(x => (drwOf(col(x.c)).ups.find(y => y.src === x.k) || {}).name || 'File'), q: '', loc: null, move: false, exp: new Set(L.map(x => x.c)) };
   openModal('dsend'); setTimeout(() => { const i = $('#dsq'); if (i) i.focus(); }, 60); }
 function drwSendPlaces(q, exp) { const out = [], qq = String(q || '').trim().toLowerCase();
-  const kidsOf = (c, pid) => [...drwVKids(c, pid).filter(k => k.k === 'ver' || (/^(mat|mat-\w+|pf)$/.test(k.k) && !/\.tr(\.|$)/.test(k.id))).map(k => ({ id: k.id, name: k.name })), ...drwOf(c).folders.filter(f => (f.p || null) === pid).map(f => ({ id: f.id, name: f.name }))];
+  const kidsOf = (c, pid) => [...drwVKids(c, pid).filter(k => k.k === 'ver' || (/^(mat|mat-\w+|pf|pgrp)$/.test(k.k) && !/\.tr(\.|$)/.test(k.id)) || k.k === 'tracks').map(k => ({ id: k.id, name: k.name })), ...drwOf(c).folders.filter(f => (f.p || null) === pid).map(f => ({ id: f.id, name: f.name }))];
   const walk = (c, pid, depth, path) => kidsOf(c, pid).forEach(k => { const loc = drwLoc(c.id, k.id), p = [...path, k.name], kids = kidsOf(c, k.id).length > 0, open = !!qq || exp.has(loc); out.push({ loc, name: k.name, depth, path: p.join(' › '), kids, open }); if (kids && open) walk(c, k.id, depth + 1, p); });
   drwProjects().filter(c => drwParse(c.id).c).forEach(c => { const kids = kidsOf(c, null).length > 0, open = !!qq || exp.has(c.id); out.push({ loc: c.id, name: c.name, depth: 0, path: c.name, kids, open }); if (kids && open) walk(c, null, 1, [c.name]); });
   return (qq ? out.filter(r => r.path.toLowerCase().includes(qq)) : out).slice(0, 400); }
@@ -10081,7 +10369,7 @@ function drwPartItems(a) {
 }
 function drwFolderMenu(kind, c, loc) {
   const D = drwOf(c), hid = Object.keys(D.items).filter(k => D.items[k].hid).length, P = drwParse(loc), nd = P.fid ? drwFolder(c, P.fid) : null, pre = !!(nd && nd.pre), T = pre ? drwTrackOf(c, P.fid) : null, X = [];
-  if (!P.fid) X.push({ label: 'Create version…', act: 'cdr-newver', k: c.id, icon: 'plus' });
+  if (!P.fid || (nd && nd.id === '~m.tr')) X.push({ label: 'Create version…', act: 'cdr-newver', k: c.id, icon: 'plus' });
   if (nd && nd.k === 'wl') X.push({ label: 'Add link…', act: 'cdr-addlink', k: loc, icon: 'link' });
   if (nd && nd.k === 'pf' && T) X.push({ label: 'Link project file…', act: 'cdr-linkproj', k: loc, icon: 'link' });
   if (nd && ((nd.k === 'part' && T && T.part !== 'i') || (nd.k === 'part' && T && /\.[sa]$/.test(nd.id)) || nd.k === 'grp')) X.push({ label: 'Add audio…', act: 'cdr-addaudio', k: loc, icon: 'import' });
@@ -10089,7 +10377,7 @@ function drwFolderMenu(kind, c, loc) {
   X.push(...coMenuItems(kind, c, loc, nd));
   if (nd && nd.k === 'trk') X.push({ label: 'Move Up', act: 'cdr-trkup', k: loc, icon: 'up' }, { label: 'Move Down', act: 'cdr-trkdn', k: loc, icon: 'chevD' });
   const canRen = kind === 'f' && (!pre || nd.k === 'trk' || (nd.k === 'ver' && nd.ver !== 'm')), canDel = kind === 'f' && (!pre || (nd.k === 'ver' && nd.ver !== 'm'));
-  return [{ head: kind === 'p' ? c.name : drwLocName(loc) }, { label: 'Open', act: 'cdr-go', k: loc, icon: 'folder', kbd: 'Enter' }, ...(kind === 'p' && dwMounted() ? [{ label: 'Open project', act: 'dw-open', id: c.id, icon: 'disc' }] : []), { sep: 1 }, { label: 'New Folder', act: 'cdr-newf', k: loc, icon: 'plus' }, { label: 'Import…', act: 'cdr-import', k: loc, icon: 'import' }, ...X,
+  return [{ head: kind === 'p' ? c.name : drwLocName(loc) }, { label: 'Open', act: 'cdr-go', k: loc, icon: 'folder', kbd: 'Enter' }, { label: drwPins().includes(loc) ? 'Unpin from Quick access' : 'Pin to Quick access', act: 'cdr-pin', k: loc, icon: 'star' }, ...(kind === 'p' && dwMounted() ? [{ label: 'Open project', act: 'dw-open', id: c.id, icon: 'disc' }] : []), { sep: 1 }, { label: 'New Folder', act: 'cdr-newf', k: loc, icon: 'plus' }, { label: 'Import…', act: 'cdr-import', k: loc, icon: 'import' }, ...X,
     ...(drwClipKind({ kind, c: c.id, k: loc }) === 'folder' ? [{ sep: 1 }, { label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }] : DRW.clip ? [{ sep: 1 }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: loc, icon: 'paste', kbd: 'Ctrl+V' }] : []),
     { sep: 1 }, { label: 'Change icon…', act: 'cdr-icon', k: loc, icon: 'image' }, ...(drwPaid() ? [{ label: 'Keep on this computer', act: 'cdr-keep', k: loc, icon: drwKept(c, P.fid || null) ? 'check' : null }] : []),
     ...(canRen || canDel ? [{ sep: 1 }, ...(canRen ? [{ label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }] : []), ...(canDel ? [{ label: 'Delete', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 }] : [])] : []),
@@ -10097,7 +10385,7 @@ function drwFolderMenu(kind, c, loc) {
 }
 function drwMenu(t) {
   const tile = t.closest('#cdrgrid [data-kind]');
-  if (tile) { const T = { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k }, c = col(T.c); if (T.kind === 't') { drwSelect(T); DRW.ctx = null; return [{ head: drwLocName(T.k) }, { label: 'Open', act: 'cdr-go', k: T.k, icon: 'folder', kbd: 'Enter' }, { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: T.k, icon: 'save' }]; } if (!c) return null; if (!(DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)))) drwSelect(T); DRW.ctx = T;
+  if (tile) { const T = { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k }, c = col(T.c); if (T.kind === 't') { drwSelect(T); DRW.ctx = null; return [{ head: drwLocName(T.k) }, { label: 'Open', act: 'cdr-go', k: T.k, icon: 'folder', kbd: 'Enter' }, { label: drwPins().includes(T.k) ? 'Unpin from Quick access' : 'Pin to Quick access', act: 'cdr-pin', k: T.k, icon: 'star' }, { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: T.k, icon: 'save' }]; } if (!c) return null; if (!(DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)))) drwSelect(T); DRW.ctx = T;
     if (DRW.multi.size > 1) return drwMultiMenu();
     if (T.kind !== 'a') return drwFolderMenu(T.kind, c, T.k);
     const a = drwFind(c, T.k); if (!a) return null; const at = drwLoc(a.vfc || c.id, drwAt(a)), oth = /^(daw|link|ver|file)$/.test(a.type);
@@ -10128,6 +10416,12 @@ function drwAct(a, el) {
     case 'cdr-fwd': if (DRW.fwd.length) { DRW.back.push(DRW.loc); drwGo(DRW.fwd.pop(), false); } break;
     case 'cdr-sel': DRW.ctx = null; DRW.multi.clear(); DRW.anchor = drwMKey(el.dataset.c, el.dataset.k); drwSelect({ kind: el.dataset.kind, c: el.dataset.c, k: el.dataset.k }); break; /* a plain click selects just this one */
     case 'cdr-view': S.cd.drawerView = S.cd.drawerView === 'list' ? 'grid' : 'list'; save(); drwPaint(); break;
+    case 'cdr-up': drwUp(); break;
+    case 'cdr-sort': { const r = el.getBoundingClientRect(), cur = drwSortK(); DRW.ctx = null; ctxMenu(r.left, r.bottom + 4, [{ head: 'Sort by' }, ...DRW_SORTS.map(([k, n]) => ({ label: n, act: 'cdr-sortset', k, icon: k === cur ? 'check' : null }))]); break; }
+    case 'cdr-sortset': S.cd.drwSort = k; save(); DRW.sel = null; drwPaint(); break;
+    case 'cdr-tree': S.cd.drwTree = !drwTreeOn(); save(); drwState(); drwPaintTree(); break;
+    case 'cdr-chip': DRW.chip = k && DRW.chip !== k ? k : ''; DRW.sel = null; drwPaint(); break;
+    case 'cdr-pin': { const l = k || DRW.loc; if (l && drwLocOk(l)) drwPinToggle(l); break; }
     case 'cdr-clipc': drwClip(false); break;
     case 'cdr-clipx': drwClip(true); break;
     case 'cdr-clipv': drwPaste(k); break;
@@ -10224,6 +10518,7 @@ addEventListener('pointerdown', e => {
   if (DRW.iconT && !t.closest('#cdricp, #ctx, #ctxsub, #modal')) { DRW.iconT = null; drwPaintPop(); }
 }, true);
 /* drag assets and folders: onto a folder (tree, tile or path) to move them; an asset onto the canvas or a part button to place it */
+const drwPKind = el => el.dataset.song ? 'a' : el.dataset.kind, drwPType = el => el.dataset.song ? 'audio' : el.dataset.type; /* a song's folder is dragged as the song */
 function drwDropAt(x, y, kind, type) {
   const el = document.elementFromPoint(x, y); if (!el) return null; const root = $('#psdrawerp');
   if (root && root.contains(el)) { const d = el.closest('[data-drop]'); return d && root.contains(d) ? { kind: 'folder', loc: d.dataset.drop, el: d } : null; }
@@ -10237,14 +10532,14 @@ document.addEventListener('pointerdown', e => { if (e.button !== 0) return; cons
 addEventListener('pointermove', e => {
   const P = DRW.press; if (!P) return; if (!(e.buttons & 1)) { DRW.press = null; return; }
   if (!P.on) { if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 6) return; P.on = true; drwTipHide(); const img = P.el.querySelector('img'), g = document.createElement('div'); g.className = 'cdr-ghost';
-    g.innerHTML = `${img && P.el.dataset.kind === 'a' ? `<img src="${img.src}" alt="">` : ico('folder', 22)}<span>${esc(P.el.querySelector('.cdr-n') ? P.el.querySelector('.cdr-n').textContent : '')}</span>`; document.body.appendChild(g); P.g = g; document.body.classList.add('cdr-dragging'); P.el.classList.add('cdr-drag'); }
+    g.innerHTML = `${img && drwPKind(P.el) === 'a' ? `<img src="${img.src}" alt="">` : ico('folder', 22)}<span>${esc(P.el.querySelector('.cdr-n') ? P.el.querySelector('.cdr-n').textContent : '')}</span>`; document.body.appendChild(g); P.g = g; document.body.classList.add('cdr-dragging'); P.el.classList.add('cdr-drag'); }
   e.preventDefault(); P.g.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 12}px)`;
-  const D = drwDropAt(e.clientX, e.clientY, P.el.dataset.kind, P.el.dataset.type), hot = D && D.el && D.kind !== 'canvas' && D.kind !== 'dg' ? D.el : null; if (D && D.kind === 'dg') { dgMark(D.T); P.dg = true; } else if (P.dg) { dgMark(null); P.dg = false; } if (!P.dgOn && P.el.dataset.kind === 'a') { P.dgOn = true; dgOn(true); } if (P.hot !== hot) { if (P.hot) P.hot.classList.remove('cdr-hot'); if (hot) hot.classList.add('cdr-hot'); P.hot = hot; }
+  const D = drwDropAt(e.clientX, e.clientY, drwPKind(P.el), drwPType(P.el)), hot = D && D.el && D.kind !== 'canvas' && D.kind !== 'dg' ? D.el : null; if (D && D.kind === 'dg') { dgMark(D.T); P.dg = true; } else if (P.dg) { dgMark(null); P.dg = false; } if (!P.dgOn && drwPKind(P.el) === 'a') { P.dgOn = true; dgOn(true); } if (P.hot !== hot) { if (P.hot) P.hot.classList.remove('cdr-hot'); if (hot) hot.classList.add('cdr-hot'); P.hot = hot; }
   P.g.classList.toggle('ok', !!D);
 }, { passive: false });
 function drwDragEnd(e, cancel) {
   const P = DRW.press; DRW.press = null; if (!P || !P.on) return; if (P.dgOn || P.dg) dgOn(false); if (P.g) P.g.remove(); if (P.hot) P.hot.classList.remove('cdr-hot'); P.el.classList.remove('cdr-drag'); document.body.classList.remove('cdr-dragging'); UI.noClick = Date.now();
-  if (cancel) return; const T = { kind: P.el.dataset.kind, c: P.el.dataset.c, k: P.el.dataset.k }, D = drwDropAt(e.clientX, e.clientY, T.kind, P.el.dataset.type); if (!D) return;
+  if (cancel) return; const T = { kind: drwPKind(P.el), c: P.el.dataset.c, k: P.el.dataset.song ? 'trk:' + P.el.dataset.song : P.el.dataset.k }, D = drwDropAt(e.clientX, e.clientY, T.kind, drwPType(P.el)); if (!D) return;
   if (D.kind === 'dg') return dwDropSong(T, D, e.clientX, e.clientY); if (D.kind === 'cover') return dwCoverFrom(drwFind(col(T.c), T.k), D.c);
   if (D.el === P.el) return; if (D.kind === 'folder') return drwMove(T, D.loc, [e.clientX, e.clientY]);
   const a = drwFind(col(T.c), T.k); if (!a) return;
@@ -10352,7 +10647,7 @@ function dwHere() {
       if (!art) { const cur = cdDesign(c), x = drwDesigns(c, !!vin).find(y => y.d === cur) || drwDesigns(c, !!vin)[0]; if (x) { r.sel = { kind: 'a', c: c.id, k: x.src }; r.loc = drwLoc(c.id, f + '.' + x.id); } /* its own design folder */ }
       return r; } }
   const row = $('#main .row.picked[data-id]'), tp = row && dwTrackLoc(row.dataset.id); if (tp) return tp;
-  const pc = S.view === 'collection' && col(S.colId); if (pc && !isFolder(pc) && cdOk(pc)) { const v = DW.ver[pc.id]; return { loc: drwLoc(pc.id, v && drwNode(pc, v) ? v : '~m') }; }
+  const pc = S.view === 'collection' && col(S.colId); if (pc && !isFolder(pc) && cdOk(pc)) { const v = DW.ver[pc.id]; return { loc: v && v !== '~m' && drwNode(pc, v + '.tr') ? drwLoc(pc.id, v + '.tr') : pc.id }; }
   return null;
 }
 function dwOpen(on) {
@@ -11193,7 +11488,7 @@ async function cdKitExport() { const c = cdCol(), K = UI.kit; if (!c || !K) retu
       z.file(`${all.indexOf(k) + 1} ${SHEETS[k].name}.${ext}`, await new Promise(r => cv.toBlob(r, jpg ? 'image/jpeg' : 'image/png', .95))); }
     if (edit) z.file(slug(c.name) + '.compasscd', await cdEditableBlob(c));
     const blob = await z.generateAsync({ type: 'blob' }), nm = `${c.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'CD'} - ${vinOn(c) ? 'vinyl' : 'CD'} kit${K.guides === 'on' ? ' (guides)' : ''}.zip`;
-    try { if (drwPaid()) await drwAddFile(c, '~m.mt.kt', blob, nm, null, true); } catch (e) { } /* bh-drawer-folders: the kit is kept in the project's Materials › Kits */
+    try { if (drwPaid()) await drwAddFile(c, '~m.mt.cd', blob, nm, null, true); } catch (e) { } /* the CD kit is kept with the CDs (Artwork › CDs); Drum kits is for drum kits */
     try { await dl.save({ filename: nm, data: blob }); toast('CD kit saved: ' + plural(keys.length, 'panel') + (edit ? ' and the editable file' : '')); } catch (e) { if (e && e.code !== 'declined') toast("Couldn't save the CD kit"); }
   } catch (e) { toast("Couldn't export the CD kit: " + (e.message || e)); } }
 /* ==== bh-psui:js:start ==== */
@@ -21436,7 +21731,7 @@ async function updMenu(x, y) {
     { label: "What's new", act: 'upd-log', icon: 'list' }];
   ctxMenu(x, y - 8, items); const m = $('#ctx'); if (m) m.style.top = Math.max(8, y - m.offsetHeight - 8) + 'px'; // opens upward from the button
 }
-function ctxMenu(x, y, items) { idleDrop();
+function ctxMenu(x, y, items) { idleDrop(); UI.ctxAt = Date.now();
   closeCtx(); const m = document.createElement('div'); m.className = 'ctx'; m.id = 'ctx'; m.setAttribute('role', 'menu');
   UI.ctxItems = items = items.filter(Boolean); m.innerHTML = items.map(ctxItemHTML).join('');
   m.addEventListener('mouseover', e => { const b = e.target.closest('.ctx-i'); if (!b) return; clearTimeout(UI.ctxSubT); if (b.classList.contains('has-sub')) ctxOpenSub(b); else UI.ctxSubT = setTimeout(ctxCloseSub, 180); });
@@ -22097,7 +22392,7 @@ function onContext(e) {
   e.preventDefault(); ctxMenu(e.clientX, e.clientY, menu);
 }
 document.addEventListener('contextmenu', onContext);
-document.addEventListener('scroll', e => { if (e.target instanceof Element && e.target.closest('#ctx, #ctxsub')) return; closeCtx(); }, true);
+document.addEventListener('scroll', e => { if (e.target instanceof Element && e.target.closest('#ctx, #ctxsub')) return; if (e.target.id === 'cdrgrid' && Date.now() - (UI.ctxAt || 0) < 700) return; /* the drawer's grid settling (its selection repaints the footer) is not the user scrolling away */ closeCtx(); }, true);
 addEventListener('blur', closeCtx); addEventListener('resize', closeCtx);
 
 /* ---------- boot ---------- */
