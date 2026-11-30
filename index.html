@@ -12379,6 +12379,10 @@ function exportItems(t) { // the song-menu Export rows: digital songs stay downl
   if (digitalSong(t)) return [{ label: 'Export', act: 'bulk-export', k: t.id, icon: 'save' }];
   return [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }]; /* one row: the format, quality and file name are Export settings… in the Track Menu and in Settings › Exported files */
 }
+/* owner: Export settings back in the song menu, but simple: the format, and cover art on/off; the rest stays in Settings */
+function expSettingsLite() { const p = expPrefs();
+  return [...[['mp3', 'MP3'], ['wav', 'WAV'], ['orig', 'Original file']].map(([k, l]) => ({ label: l, act: 'exp-fmt', k, icon: p.fmt === k ? 'check' : null })), { sep: 1 },
+    { label: 'Cover art in the file', act: 'exp-embed', icon: embedArtOn() ? 'check' : null }, { label: 'More in Settings…', act: 'nav', view: 'settings', icon: 'gear' }]; }
 function expSettingsItems() { const p = expPrefs(); // a self-contained menu to set the export format, MP3 quality, cover art and file name
   return [{ head: 'Export format' },
     ...[['mp3', 'MP3'], ['wav', 'WAV'], ['orig', 'Original file (no change)']].map(([k, l]) => ({ label: l, act: 'exp-fmt', k, icon: p.fmt === k ? 'check' : null })),
@@ -20992,7 +20996,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     { label: 'Status', icon: 'list', kbd: ST[t.status] || '', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'set-st', id: t.id, k, icon: t.status === k ? 'check' : null })) }, { sep: 1 },
     ...(moveSub.length ? [{ label: 'Move', icon: 'move', sub: moveSub }] : []),
     { label: 'Add to', icon: 'plus', sub: [{ label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Copy here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : []), ...(dupT.length ? [{ sep: 1 }, { head: 'Copy to another project' }, ...dupT] : [])] },
-    ...(digitalSong(t) ? [{ label: 'Export', act: 'bulk-export', k: t.id, icon: 'save' }] : [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }]), { sep: 1 },
+    ...(digitalSong(t) ? [{ label: 'Export', act: 'bulk-export', k: t.id, icon: 'save' }] : [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }, { label: 'Export settings', icon: 'gear', kbd: expFmtWord(), sub: expSettingsLite() }]), { sep: 1 },
     { label: 'Delete', act: 'ctx-deltrack', id: t.id, icon: 'trash', danger: 1, confirm: 'Click again to delete' }];
 }
 /* Versions ›: every version, newest first, the active one ticked (click one to make it active); then Add new version… and Manage versions… (the versions screen) */
