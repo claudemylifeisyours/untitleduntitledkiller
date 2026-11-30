@@ -87,6 +87,9 @@ body.side-sorting .colitem:not(.dragging) { transition: transform .22s var(--eas
 .navbtn:not(.on):hover, .colitem:not(.on):hover { background: var(--hover); }
 .navbtn.on, .colitem.on { color: var(--ink); }
 .colitem.dropping { outline: 2px dashed var(--ink); outline-offset: -2px; }
+.la-dragging #side .ssec[data-sec="projects"] { outline: 1px dashed var(--ink3); outline-offset: -2px; border-radius: 12px; }
+#side .ssec.la-over { outline: 2px dashed var(--accent, #78bcff) !important; outline-offset: -2px; border-radius: 12px; background: color-mix(in srgb, var(--accent, #78bcff) 16%, transparent); }
+.la-desc { margin: 6px 0 0; max-width: 62ch; color: var(--ink2); font-size: 15px; line-height: 1.45; }
 .shead { display: flex; align-items: center; justify-content: space-between; padding: 18px 9px 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); font-weight: 700; }
 .colswrap { overflow-y: auto; min-height: 0; flex: 0 0 22%; scrollbar-width: none; } .colmore { display: block; width: 100%; text-align: left; padding: 6px 10px; font-size: 12.5px; font-weight: 700; color: var(--ink3); border-radius: 8px; } .colmore:hover { color: var(--ink); background: var(--hover); } .ssec.sec-over { outline: 2px dashed var(--ink3); outline-offset: 2px; border-radius: 10px; } [data-secdrag] { cursor: grab; }
 .ssec > .shead { gap: 0; } .ssec > .shead .shead-l { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; } .ssec > .shead .ico { width: 26px; height: 26px; flex: none; }
@@ -5526,7 +5529,7 @@ const discLabel = (c, d) => d.name || 'Disc ' + (c.discs.indexOf(d) + 1);
 const isMine = c => !!(c && c.mine);
 const CONTENT = [['main', 'Main'], ['bonus', 'Bonus'], ['demo', 'Demo'], ['instrumental', 'Instrumental'], ['interlude', 'Interlude']];
 const publishBlock = c => { const ts = colTracks(c); if (!ts.length) return 'Add songs first'; const n = ts.filter(t => t.status !== 'final').length; return n ? `Mark every song Final to publish (${n} left)` : ''; };
-const isFrozen = c => !!(c && (c.archived || (c.mine && (!S.ledger || typeof isVerified !== 'function' || isVerified(c))))); // verified digital albums and archived projects can't be edited; local ones can // digital albums and archived projects can't be edited
+const isFrozen = c => !!(c && (c.archived || (c.mine && (typeof isVerified !== 'function' || isVerified(c))))); // verified digital albums and archived projects can't be edited; local ones can // digital albums and archived projects can't be edited
 const kidsOf = f => (f && f.kids || []).map(col).filter(Boolean);
 const folderSongs = (f, seen = new Set()) => { if (!f || seen.has(f.id)) return []; seen.add(f.id); return [...new Set([...colTracks(f), ...kidsOf(f).flatMap(k => isFolder(k) ? folderSongs(k, seen) : colTracks(k))])]; }; /* a folder's songs are the songs of the projects inside it */
 const shown = c => !c.archived && !c.parent && !c.example; // the example disc lives in the CD Player
@@ -5976,8 +5979,8 @@ const sideSec = () => { const x = S.side.sec = S.side.sec || {}; x.order = x.ord
 const SEC_NAME = { projects: 'Projects', albums: 'Albums' };
 function sideSections() {
   const sec = sideSec(), shown = sec.order.filter(k => !sec.hide[k]), alone = shown.length === 1, on = c => S.view === 'collection' && S.colId === c.id, playIc = (c, n) => ico(S.playing && c.tracks.includes(S.cur) ? 'pause' : 'play', n);
-  const tile = (c, k) => isFolder(c) ? `<button class="stile proj fmini ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}" title="${esc(c.name)} · folder">${folderFace(c, 60)}</button>` /* bh-folders */ : `<button class="stile proj ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}" ${!isMine(c) && !isFolder(c) && !c.archived ? `data-drop="${c.id}"` : ''} title="${esc(c.name)} · click to open, Shift+click to play" style="${pcovSm(c)}"${pcovSmA(c)}><i class="sp-play" data-act="play-col" data-id="${c.id}">${playIc(c, 14)}</i></button>`;
-  const row = (c, sub, drop) => isFolder(c) ? `<button class="colitem ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}"><span class="mini fmini">${folderFace(c, 24)}</span><span class="cn"><span class="cn-t">${esc(c.name)}</span><span class="cn-k">${esc('Folder · ' + folderSub(c))}</span></span></button>` /* bh-folders */ : `<button class="colitem ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}" ${drop ? `data-drop="${c.id}"` : ''}><span class="mini" style="${pcovSm(c)}"${pcovSmA(c)}><i class="sp-play" data-act="play-col" data-id="${c.id}" title="Play">${playIc(c, 12)}</i></span><span class="cn"><span class="cn-t">${esc(c.name)}</span><span class="cn-k">${esc(sub)}</span></span></button>`;
+  const tile = (c, k) => isFolder(c) ? `<button class="stile proj fmini ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}" title="${esc(c.name)} · folder">${folderFace(c, 60)}</button>` /* bh-folders */ : `<button class="stile proj ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}" ${laOk(c) ? `draggable="true" data-ladrag="${c.id}"` : ''} ${!isMine(c) && !isFolder(c) && !c.archived ? `data-drop="${c.id}"` : ''} title="${esc(c.name)} · click to open, Shift+click to play" style="${pcovSm(c)}"${pcovSmA(c)}><i class="sp-play" data-act="play-col" data-id="${c.id}">${playIc(c, 14)}</i></button>`;
+  const row = (c, sub, drop) => isFolder(c) ? `<button class="colitem ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}"><span class="mini fmini">${folderFace(c, 24)}</span><span class="cn"><span class="cn-t">${esc(c.name)}</span><span class="cn-k">${esc('Folder · ' + folderSub(c))}</span></span></button>` /* bh-folders */ : `<button class="colitem ${on(c) ? 'on' : ''}" data-act="col" data-id="${c.id}" ${laOk(c) ? `draggable="true" data-ladrag="${c.id}" title="Drag up onto Projects to turn it back into a project"` : ''} ${drop ? `data-drop="${c.id}"` : ''}><span class="mini" style="${pcovSm(c)}"${pcovSmA(c)}><i class="sp-play" data-act="play-col" data-id="${c.id}" title="Play">${playIc(c, 12)}</i></span><span class="cn"><span class="cn-t">${esc(c.name)}</span><span class="cn-k">${esc(sub)}</span></span></button>`;
   const body = (k, items, view, lim, more, rowOf) => { const list = items.slice(0, lim); return view === 'grid' ? `<div class="side-tiles">${list.map(c => tile(c, k)).join('')}</div>${more}` : `<div class="cols" data-slide="${k === 'projects' ? 'cols' : 'acols'}"><i class="thumb"></i>${list.map(rowOf).join('')}${more}</div>`; };
   const out = shown.map((k, i) => {
     const view = sec.view[k] || (k === 'albums' ? 'grid' : 'list'), vbtn = `<button class="ico" data-act="side-secview" data-k="${k}" aria-label="Show ${SEC_NAME[k]} as ${view === 'grid' ? 'a list' : 'a grid'}" title="Show as ${view === 'grid' ? 'a list' : 'a grid'}">${ico(view === 'grid' ? 'list' : 'grid', 15)}</button>`;
@@ -6038,6 +6041,12 @@ document.addEventListener('dragstart', e => { const h = e.target.closest && e.ta
 document.addEventListener('dragover', e => { if (!UI.secDrag) return; const t = e.target.closest && e.target.closest('#side .ssec'); $$('#side .ssec.sec-over').forEach(x => x !== t && x.classList.remove('sec-over')); if (t && t.dataset.sec !== UI.secDrag) { e.preventDefault(); t.classList.add('sec-over'); } });
 document.addEventListener('drop', e => { if (!UI.secDrag) return; const t = e.target.closest && e.target.closest('#side .ssec'); const k = UI.secDrag; UI.secDrag = null; $$('#side .ssec.sec-over').forEach(x => x.classList.remove('sec-over')); if (t && t.dataset.sec !== k) { e.preventDefault(); const x = sideSec(); x.order = x.order.slice().reverse(); save(); renderSide(); } });
 document.addEventListener('dragend', () => { if (UI.secDrag) { UI.secDrag = null; $$('#side .ssec.sec-over').forEach(x => x.classList.remove('sec-over')); } });
+/* a local album dragged from Albums up onto Projects (the section or its heading) goes back to projects (laBack asks if its original is in the Archive) */
+{ const over = e => e.target instanceof Element && e.target.closest('#side .ssec[data-sec="projects"]'), clear = () => { UI.laDrag = null; document.body.classList.remove('la-dragging'); $$('#side .ssec.la-over').forEach(x => x.classList.remove('la-over')); };
+  document.addEventListener('dragstart', e => { const b = e.target instanceof Element && e.target.closest('[data-ladrag]'); if (!b) return; UI.laDrag = b.dataset.ladrag; try { e.dataTransfer.setData('text/plain', 'la:' + UI.laDrag); e.dataTransfer.effectAllowed = 'move'; } catch (x) { } requestAnimationFrame(() => { if (UI.laDrag) document.body.classList.add('la-dragging'); }); }, true);
+  document.addEventListener('dragover', e => { if (!UI.laDrag) return; const t = over(e); $$('#side .ssec.la-over').forEach(x => x !== t && x.classList.remove('la-over')); if (t) { e.preventDefault(); e.stopPropagation(); try { e.dataTransfer.dropEffect = 'move'; } catch (x) { } t.classList.add('la-over'); } }, true);
+  document.addEventListener('drop', e => { if (!UI.laDrag) return; const t = over(e), id = UI.laDrag; clear(); if (t) { e.preventDefault(); e.stopPropagation(); laBack(id); } }, true);
+  document.addEventListener('dragend', clear, true); }
 /* sidebar cover grids are dynamic: as many rows as the sidebar has room for (up to 18 per section), and a short Projects list hands its room to Albums */
 const sideAlbumCount = () => S.cols.filter(c => isMine(c) && !isFolder(c) && !c.archived).length;
 function sideFit(np, na) { const side = $('#side'), H = (side && side.clientHeight) || innerHeight, t = side && side.querySelector('.side-tiles > *'), tile = t ? t.getBoundingClientRect().height + 6 : 64;
@@ -6564,6 +6573,25 @@ function libArchived() {
 }
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 const projCount = () => S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived && !c.example).length;
+/* ---------- local albums (your own album made by Publish or added from files, not verified): editable, and they can go back to projects ----------
+   laOk: a local album. laSrc: the project it was published from, if it is still there. laBack asks when that project waits in the Archive. */
+const laOk = c => !!c && !isFolder(c) && isMine(c) && !isVerified(c) && !c.archived && !c.cdOnly;
+const laSrc = c => { const s = c && c.publishedFrom && col(c.publishedFrom); return s && s !== c && !isFolder(s) && !isMine(s) ? s : null; };
+const laOf = t => !!t && S.cols.find(c => laOk(c) && c.tracks.includes(t.id));
+function laSetNo(id, n) { const c = laOf(trk(id)); if (!c) return; const i = c.tracks.indexOf(id), j = Math.max(0, Math.min(c.tracks.length - 1, Math.round(+n) - 1 || 0)); if (i !== j) { c.tracks.splice(i, 1); c.tracks.splice(j, 0, id); save(); renderList(); } }
+function laBack(id) {
+  const c = col(id); if (!laOk(c)) return; const s = laSrc(c);
+  if (s && s.archived) return openModal('laback', id); /* the original is in the Archive: open it, or make a new project from the album */
+  laToProject(c);
+}
+function laToProject(c) { /* the album itself becomes a project again: same songs, covers and CD design, nothing deleted */
+  c.mine = false; c.archived = false; ['fromProject', 'publishedFrom', 'release', 'intro', 'srvRel', 'catId'].forEach(k => Reflect.deleteProperty(c, k));
+  const s = S.cols.find(x => x.publishedTo === c.id); if (s) Reflect.deleteProperty(s, 'publishedTo');
+  Reflect.deleteProperty(c, 'pinned'); save(); S.view = 'collection'; S.colId = c.id; refresh(); toast(c.name + ' is a project again. You can change it any way you like.');
+}
+function laOpenOrig(id) { const c = col(id), s = laSrc(c); closeModal(); if (!s) return; s.archived = false; Reflect.deleteProperty(s, 'publishedTo'); save(); S.view = 'collection'; S.colId = s.id; refresh(); toast(s.name + ' is out of the Archive. The album stays in Albums.'); }
+async function laNewProject(id) { const c = col(id); closeModal(); if (!laOk(c)) return; await duplicateProject(c.id, true); const n = S.cols[S.cols.indexOf(c) + 1]; if (!n || n === c) return toast("Couldn't make a project. Try again.");
+  n.name = c.name; n.mine = false; n.archived = false; ['fromProject', 'publishedFrom', 'release', 'intro', 'srvRel', 'catId', 'publishedTo', 'pinned'].forEach(k => Reflect.deleteProperty(n, k)); delete n.parent; save(); S.view = 'collection'; S.colId = n.id; refresh(); toast('New project ' + n.name + ' made from the album. The album is unchanged.'); }
 /* ---------- All songs: every song once, in a list or a grid, with song folders (bh-songs) ----------
    Folders: All, Not in a project (songs in no project or album), and your own song folders. A song can be in several folders. */
 const songDirs = () => (S.songDirs = Array.isArray(S.songDirs) ? S.songDirs : []);
@@ -6646,6 +6674,7 @@ function renderProject(m) {
       <div class="eyebrow">${isMine(c) ? `<span class="eb-ro">${isVerified(c) ? 'Digital album' : 'Local album'}</span>${ownBadge(c)}` : picker('ctype', '', KINDS, c.type, 'ctype')}${c.remote ? dlBadge(c) : cloudBadge(c)}</div>
       <div class="trow"><input class="title-in" id="p-name" data-cf="name" value="${esc(c.name)}" aria-label="Project name" ${isFrozen(c) ? 'readonly tabindex="-1"' : ''}></div>
       <p class="pmeta">${projArtists(c).length ? `<span class="pm-arts">${projArtists(c).map((a, i) => `${i ? '<span class="pm-sep">, </span>' : ''}<button class="pm-art" data-act="proj-art" data-id="${c.id}" data-k="${esc(a)}" title="Open ${esc(a)}'s Artist profile">${esc(a)}</button>`).join('')}</span>` : `<button class="pm-art faint" data-act="proj-artists" data-id="${c.id}">Add artist</button>`}<span>${ts.length} ${ts.length === 1 ? 'song' : 'songs'}${ts.length ? ', ' + total(ts) : ''}${c.verified ? `<button class="vbadge" data-act="verified-info" title="This album is verified by its distributors and is an official release. Your digital token is irreplicable and you retain sole ownership of this copy of this release." aria-label="Verified release">${ico('check', 11)}</button>` : ''}</span>${!fol && relText(c) ? `<span>${esc(relText(c))}</span>` : ''}${c.sequelOf && col(c.sequelOf) ? `<span>Sequel to <button data-act="col" data-id="${c.sequelOf}">${esc(col(c.sequelOf).name)}</button></span>` : ''}</p>
+      ${laOk(c) && c.desc ? `<p class="la-desc">${esc(c.desc)}</p>` : ''}
       ${fol ? '' : srvStrip(c)}
       ${ts.length && !fol && !c.released && !isMine(c) ? `<p class="stat"><span><i class="pill st-final"></i>${nF} final</span><span><i class="pill st-demo"></i>${nD} ${nD === 1 ? 'demo' : 'demos'}</span>${nU ? `<span><i class="pill st-unmixed"></i>${nU} unmixed</span>` : ''}</p>` : ''}
       <div class="pact">
@@ -6702,6 +6731,7 @@ function saveDetails() {
   if (M.kind === 'proj') {
     const c = col(M.id); if (!c) return closeModal();
     const oldA = projArtist(c); c.name = v('m-pname') || c.name; c.artists = list('partist'); cdRenameArtist(c.id, oldA, projArtist(c)); c.type = v('m-ptype') || c.type; c.targetDate = isFolder(c) ? null : v('m-pdate') || null; c.released = !isFolder(c) && !!c.targetDate;
+    { const d = $('#m-pdesc'); if (d && laOk(c)) c.desc = d.value.trim().slice(0, 400); }
     if (M.x && M.x.isNew) syncApply(c, syncPickVal()); // bh-connect: Sync to cloud or Keep on this computer
     { const f = $('#m-pfmt'); if (f) { const k = f.value === 'vinyl' && !vinHas(c) ? '' : f.value; if (k) c.mainFmt = k; else delete c.mainFmt; vinSet(c, k === 'vinyl'); } }
     c.meta = Object.fromEntries(['label', 'genre', 'copyright', 'phono', 'upc', 'cat'].map(k => [k, v('m-meta-' + k)]).filter(x => x[1]));
@@ -6749,6 +6779,10 @@ function openModal(kind, id, x = {}) {
     h = `<h2>Import a CD case</h2><p class="faint small" style="margin:-4px 0 6px">A copy replaces the case on ${esc(c.name)} so you can edit it. The design you have now stays under <b>Designs</b>.</p>
     <div class="exp-opts"><label class="exp-o" role="button" tabindex="0">${ico('import', 22)}<b>From a file</b><span>An editable CD file (.compasscd, or a CD kit zip that has one) keeps every layer. Also: a 3D CD (.glb), an Export for release (.zip), or kit.json with its panels from a <i>3D CD/kit</i> folder.</span><input type="file" id="cdimp-file" accept=".compasscd,.glb,.zip,.png,.json" multiple hidden></label></div>
     ${others.length ? `<h3 class="cdimp-h">From a project</h3><div class="cdimp-list">${others.map(o => `<button class="cdimp-o" data-act="cdimp-col" data-k="${o.id}"><span class="cdimp-art">${albumArt(o)}</span><b>${esc(o.name)}</b><small>${esc(projArtist(o) || '')}${o.example ? ' · example' : ''}</small></button>`).join('')}</div>` : ''}`;
+  } else if (kind === 'laback') {
+    const c = col(id), s = laSrc(c); h = `<h2>Back to projects</h2><p class="faint small" style="margin:-4px 0 6px">${esc(c.name)} was published from ${s ? '<b>' + esc(s.name) + '</b>, which is in the Archive' : 'a project'}. Nothing is deleted either way.</p><div class="exp-opts del-opts">
+      <button class="exp-o" data-act="la-open-orig" data-id="${c.id}">${ico('disc', 22)}<b>Open the original project</b><span>Takes ${s ? esc(s.name) : 'it'} out of the Archive. The album stays in Albums.</span></button>
+      <button class="exp-o" data-act="la-new" data-id="${c.id}">${ico('copy', 22)}<b>Make a new project from the album</b><span>A copy of the album, songs and covers included, as a project you can change. The album stays as it is.</span></button></div>`;
   } else if (kind === 'delproj') {
     const c = col(id); h = `<h2>Delete ${esc(c.name)}</h2><p class="faint small" style="margin:-4px 0 6px">Where from?</p><div class="exp-opts del-opts">
       ${c.remote ? '' : `<button class="exp-o" data-act="del-local">${ico('disc', 22)}<b>Delete from this computer</b><span>Takes its songs off this computer. It stays in your cloud, with a download button to bring it back.</span></button>`}
@@ -6838,6 +6872,7 @@ function openModal(kind, id, x = {}) {
     <button class="btn sm" data-act="meta-add" data-k="partist" style="align-self:flex-start">${ico('plus', 13)} Add artist</button>
     <div class="two"><div><label class="lab" for="m-ptype">Type</label><div class="sel box wide"><select id="m-ptype">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${c.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="${c.type === 'folder' ? 'hide-folder' : ''}" id="m-relbox"><label class="lab" for="m-pdate" id="m-pdate-lab">Release date <span class="faint">(optional)</span></label><input class="field" type="date" id="m-pdate" value="${esc(c.released ? c.targetDate || '' : '')}"></div></div>
+    ${laOk(c) ? `<label class="lab" for="m-pdesc">Description <span class="faint">(optional)</span></label><textarea class="field" id="m-pdesc" rows="3" maxlength="400" placeholder="A line or two about this album">${esc(c.desc || '')}</textarea>` : ''}
     <details class="mdet" ${c.meta && Object.values(c.meta).some(Boolean) ? 'open' : ''}><summary>Label, copyright and codes</summary>
       <div class="two">${[['label', 'Record label', 'Independent'], ['genre', 'Genre', 'Hip-Hop/Rap'], ['copyright', '© Copyright', 'Artist or label name'], ['phono', '℗ Sound recording', 'Artist or label name'], ['upc', 'UPC / EAN', '12 or 13 digits'], ['cat', 'Catalog number', 'ABC-001']].map(([k, l, ph]) => `<div><label class="lab" for="m-meta-${k}">${l}</label><input class="field" id="m-meta-${k}" value="${esc((c.meta || {})[k] || '')}" placeholder="${ph}" autocomplete="off"></div>`).join('')}</div></details>
     ${x.isNew || isFolder(c) || isMine(c) ? '' : `<div class="shr-row"><span><b>Show undesignated drawer</b><small class="faint">Songs made for this project that aren’t on its tracklist.</small></span><button class="switch" role="switch" aria-checked="${!c.cutsHidden}" aria-label="Show undesignated drawer" data-act="cuts-proj" data-id="${c.id}"></button></div>`}
@@ -16612,7 +16647,7 @@ const libDoc = () => { const files = new Set(cloudCols().map(c => c.id)); // eve
 /* per-project sync state: a fingerprint of what syncs (details, songs, covers, CD design; not play counts) at the last sync */
 function cloudFp(c) {
   if (!c) return ''; const strip = t => { const { plays, listened, lastPlayed, ...r } = t; return r; };
-  const str = JSON.stringify([c.name, c.type, c.artists, c.tracks, c.covers, c.cover, c.logo || null, c.discs, c.meta, c.desc, c.look, c.targetDate, c.released, colTracks(c).map(strip), c.cuts || null, c.inst || null, c.instHidden || null, c.deck || null, instIds(c).map(id => (trk(id) || {}).instOf || null), (S.cd.designs || {})[c.id] || null, c.drawer || null]);
+  const str = JSON.stringify([c.name, c.type, c.artists, c.tracks, c.covers, c.cover, c.logo || null, c.discs, c.meta, c.desc, c.look, c.targetDate, c.released, colTracks(c).map(strip), c.cuts || null, c.inst || null, c.instHidden || null, c.deck || null, instIds(c).map(id => (trk(id) || {}).instOf || null), (S.cd.designs || {})[c.id] || null, c.drawer || null, ...(c.mine ? ['album'] : [])]); /* a local album that goes back to projects (or the reverse) changes what syncs */
   let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36);
 }
 const cloudSynced = c => !!(S.cloud && S.cloud.on && CLD() && cloudCols().includes(c) && (S.cloud.fp || {})[c.id] === cloudFp(c));
@@ -18415,6 +18450,7 @@ function openDrawer(id) {
   <div class="dcov" style="${tcov(t)}"${tcovA(t)}></div>
   <label class="lab" for="d-title">Title</label><input class="field" id="d-title" data-f="title" value="${esc(t.title)}">
   <label class="lab" for="d-artist">Main artist</label><input class="field" id="d-artist" data-f="artist" value="${esc(t.artist)}" placeholder="${esc(artistOf())} (project artist)">
+  ${(c => c ? `<label class="lab" for="d-no">Track number</label><input class="field" id="d-no" type="number" min="1" max="${c.tracks.length}" value="${c.tracks.indexOf(t.id) + 1}" data-lano="${t.id}">` : '')(laOf(t))}
   <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="meta-open" data-id="${t.id}">${ico('list', 14)} Details & credits</button><button class="btn sm" data-act="feat-open" data-id="${t.id}" title="${esc(feats(t).join(', ') || 'Add featured artists')}">${ico('user', 14)} Features${feats(t).length ? ' · ' + feats(t).length : ''}</button><button class="btn sm" data-act="meta-export" data-id="${t.id}" title="Save this song's info as a text file">${ico('save', 14)} Export info</button></div>
   <div class="three four"><div><label class="lab" for="d-kind">Kind</label><div class="sel box wide"><select id="d-kind">${[['song', 'Song'], ['instrumental', 'Instrumental'], ['audio', 'Audio file'], ['sfx', 'SFX']].map(([k, l]) => `<option value="${k}" ${(t.kind || 'song') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div><label class="lab">Status</label>${picker('tstatus', '', ST, t.status, 'status')}</div><div><label class="lab" for="d-content">Type</label><div class="sel box wide"><select id="d-content">${CONTENT.map(([k, l]) => `<option value="${k}" ${(t.content || 'main') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div><label class="lab" for="d-bpm">BPM</label><input class="field" id="d-bpm" data-f="bpm" type="number" min="0" max="300" value="${esc(t.bpm || '')}"></div><div><label class="lab" for="d-key">Key</label><input class="field" id="d-key" data-f="key" value="${esc(t.key)}"></div></div>
   <label class="lab">Versions</label><div class="vers" id="d-vers">${versHTML(t)}</div>
@@ -19831,6 +19867,9 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'fold-disband': { const f = col(id); if (!f) break; askSure('Disband ' + f.name + '?', 'The folder goes; the projects in it stay' + (f.parent && col(f.parent) ? ' (in ' + col(f.parent).name + ')' : '') + '.', 'Disband').then(ok => { if (ok) folderDisband(id); }); break; }
     case 'fam-leave': { const r = famRoot(col(id)); famLeave(id); if (UI.modal && UI.modal.kind === 'family') { const nr = r && (famRoot(r) || famRoot(col((r.fam || [])[0]))); nr ? openModal('family', nr.id) : closeModal(); } break; }
     case 'ctx-newver': { const c = col(id); if (!c) break; duplicateProject(id, true).then(() => { const n = S.cols[S.cols.indexOf(c) + 1]; if (n && n !== c) { n.archived = false; n.name = c.name.replace(/ \(copy\)$/, '') + ' (new version)'; save(); S.view = 'collection'; S.colId = n.id; S.libTab = 'projects'; refresh(); toast('New version made. The archived one stays as it was.'); } }); break; }
+    case 'la-back': laBack(id); break;
+    case 'la-open-orig': laOpenOrig(id); break;
+    case 'la-new': laNewProject(id); break;
     case 'ctx-arch': { const c = col(id); if (c) { c.archived = !c.archived; toast((c.archived ? 'Archived ' : 'Unarchived ') + c.name); if (c.archived && S.view === 'collection' && S.colId === c.id) S.view = 'library'; save(); refresh(); } break; }
     case 'zip-mine': UI.importMine = true; $('#zipfile').click(); break;
     case 'trash-restore': restoreTrash(+k); break;
@@ -20079,6 +20118,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'vol' && hubCtl('volume', { volume: +t.value })) { } // bh-connect: the other device's volume
   else if (t.id === 'vol' || t.dataset.vol !== undefined) { S.vol = +t.value; Engine.vol(S.vol); $$('input[type=range][data-vol], #vol').forEach(r => { if (r !== t) r.value = S.vol; }); save(); }
   else if (t.dataset.eqb !== undefined) { S.eq.g[+t.dataset.eqb] = +t.value; S.eq.preset = 'custom'; S.eq.on = true; if (AC) applyEq(); t.parentElement.firstElementChild.textContent = (t.value > 0 ? '+' : '') + t.value + ' dB'; const on = $('#eqpop [data-slide="eqp"] .on'); if (!on || on.dataset.k !== 'custom') { $$('#eqpop [data-slide="eqp"] > button').forEach(b => b.classList.toggle('on', b.dataset.k === 'custom')); applySlides(); } $('#eqpop .switch').setAttribute('aria-checked', 'true'); $('#eqpop').classList.remove('off'); save(); }
+  else if (t.dataset.lano) laSetNo(t.dataset.lano, t.value);
   else if (t.dataset.f) { const tr = trk(S.editId); if (t.dataset.f === 'bpm') tr.bpmAuto = false; if (t.dataset.f === 'key') tr.keyAuto = false; if (t.dataset.f === 'features') tr.features = t.value.split(',').map(s => s.trim()).filter(Boolean); else tr[t.dataset.f] = t.dataset.f === 'bpm' ? +t.value : t.value; updPreview(tr); renderList(); renderBar(); save(); }
   else if (t.dataset.vnote) { const tr = trk(S.editId), v = tr && tr.versions.find(x => x.id === t.dataset.vnote); if (v) { v.note = t.value.slice(0, 300); save(); } }
   else if (t.dataset.vname) { const tr = trk(S.editId), v = tr.versions.find(x => x.id === t.dataset.vname); v.name = t.value || 'Untitled version'; renderList(); save(); }
@@ -20330,7 +20370,7 @@ document.addEventListener('drop', e => {
   if (txt.startsWith('track:') && row && S.view === 'collection' && hasDiscs(col(S.colId))) { const c = col(S.colId), a = txt.slice(6), b = row.dataset.id;
     if (c.tracks.includes(a) && a !== b && discOf(c, a) !== discOf(c, b)) { e.preventDefault(); const ids = UI.sel.size > 1 && UI.sel.has(a) ? [...UI.sel].filter(x => c.tracks.includes(x)) : [a]; c.discOf = c.discOf || {}; c.tracks.forEach(id => { c.discOf[id] = discOf(c, id); });
       ids.forEach(id => { c.discOf[id] = c.discOf[b]; c.tracks.splice(c.tracks.indexOf(id), 1); c.tracks.splice(c.tracks.indexOf(b), 0, id); }); save(); renderList(); toast(`Moved to ${discLabel(c, c.discs.find(d => d.id === c.discOf[b]))}`); return; } }
-  if (txt.startsWith('track:') && row && S.view === 'collection') { e.preventDefault(); const c = col(S.colId), a = txt.slice(6), b = row.dataset.id; if (a !== b && c.tracks.includes(a)) flipSwap(c, a, b); else if (!c.tracks.includes(a)) { c.tracks.push(a); save(); refresh(); } return; }
+  if (txt.startsWith('track:') && row && S.view === 'collection') { e.preventDefault(); const c = col(S.colId), a = txt.slice(6), b = row.dataset.id; if (isFrozen(c)) return; if (a !== b && c.tracks.includes(a)) flipSwap(c, a, b); else if (!c.tracks.includes(a)) { c.tracks.push(a); save(); refresh(); } return; }
   { const sd = e.target.closest && e.target.closest('[data-sdrop]'); if (sd && txt.startsWith('track:')) { e.preventDefault(); const a = txt.slice(6), ids = UI.sel.size > 1 && UI.sel.has(a) ? [...UI.sel] : [a]; act('sdir-add', { dataset: { id: sd.dataset.sdrop, k: ids.join(',') } }); return; } }
   if (d && txt.startsWith('track:')) { e.preventDefault(); const c = col(d.dataset.drop), id = txt.slice(6); if (c.tracks.includes(id)) toast('Already in ' + c.name); else { c.tracks.push(id); save(); toast('Added to ' + c.name); refresh(); } return; }
   if (e.dataTransfer.files && e.dataTransfer.files.length) {
@@ -21001,7 +21041,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' },
     { label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }, /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
-    { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* Rename types over the title in place; Edit (the song editor) is in the Track Menu */
+    { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, ...(laOf(t) ? [{ label: 'Edit song details…', act: 'edit', id: t.id, icon: 'sheet' }] : []), /* a local album's songs: title, artist, features and track number */ /* Rename types over the title in place; Edit (the song editor) is in the Track Menu */
     { label: 'Status', icon: 'list', kbd: ST[t.status] || '', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'set-st', id: t.id, k, icon: t.status === k ? 'check' : null })) }, { sep: 1 },
     ...(moveSub.length ? [{ label: 'Move', icon: 'move', sub: moveSub }] : []),
     { label: 'Add to', icon: 'plus', sub: [{ label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Copy here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...spMenu([t.id]).flatMap(x => x.sub ? x.sub.map(d => ({ ...d, label: 'Send to phone: ' + d.label })) : [x]), ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : []), ...(dupT.length ? [{ sep: 1 }, { head: 'Copy to another project' }, ...dupT] : [])] },
@@ -21446,7 +21486,7 @@ function publishSave() {
   apply(c); save(); refresh(); toast(`${c.name} is in the Store: ${usd(price)}${cd != null ? ' · CD ' + usd(cd) : ''}${size ? ' · ' + size + ' copies' : ' · unlimited'}`);
 }
 function digitalMenuBase(c) {
-  return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, { label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' },
+  return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(laOk(c) ? [{ label: 'Back to projects', act: 'la-back', id: c.id, icon: 'up' }, { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, { label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }] : []), { label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' },
     ...(isMyArtist(c) ? [{ label: 'Make deluxe', act: 'ctx-deluxe', id: c.id, icon: 'disc' }, { label: 'New sequel…', act: 'ctx-sequel', id: c.id, icon: 'plus' }] : []),
     ...(cdNoEdit(c) ? [] : [{ sep: 1 }, { label: cdOwn(c) ? 'Open in Creator' : 'Edit the CD (your copy)', act: 'ctx-editany', id: c.id, icon: 'disc' }]),
     { sep: 1 }, { label: 'Export as .zip…', act: 'ctx-disc', id: c.id, icon: 'save' }, { label: window.tpDesktop ? 'Save to data folder' : 'Download', act: 'ctx-dlproj', id: c.id, icon: 'save' }, { label: 'Delete', act: 'ctx-delcol', id: c.id, icon: 'trash', danger: 1 }];
@@ -21455,7 +21495,7 @@ function projectMenu(c) { if (isFolder(c)) return folderMenu(c); /* bh-folders: 
   const mi = isFolder(c) ? [] : modItems('project', c.id); const out = c.parent && col(c.parent) ? [...base, { label: 'Move out of ' + col(c.parent).name, act: 'ctx-unfold', id: c.id, icon: 'back' }] : base;
   return compactMenu((mi.length ? [...out, { sep: 1 }, ...mi] : out).filter(x => !(isFolder(c) && x && FOLDER_NO.has(x.act))), c); }
 /* the project ⋯ / right-click menu, compact: the everyday actions stay on top, the rest is grouped into a few submenus */
-const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol', 'ctx-newver']);
+const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol', 'ctx-newver', 'la-back']);
 const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then these seven, then Delete */
   ['Share', 'share', ['shr-open', 'sp-send']],
   ['New edition', 'disc', ['ctx-deluxe', 'ctx-sequel']],
