@@ -9258,6 +9258,7 @@ function drwForgetFile(src) { S.cols.forEach(c => { const D = c.drawer; if (D &&
 function drwOpenAsset(a) {
   if (a.type === 'link') { const l = (drwOf(a.c).links || []).find(x => 'wl:' + x.id === a.src); if (l) drwOpenUrl(l.url); return; }
   if (a.type === 'm3d') return drwModelOut(a);
+  if (a.type === 'cover' && a.src.startsWith('art:') && (a.c.covers || []).some(k => 'art:' + k.id === a.src)) { UI.covSel = a.src.slice(4); openModal('covers', a.c.id); return dwStepAside(); } /* owner: a cover opens in its project's Cover window, that cover selected */
   if (a.type === 'cdd' || a.type === 'vnd') { const x = drwDesOf(a); if (!x) return toast('That design is no longer in the Creator'); if (x.d !== (S.cd.designs || {})[a.c.id]) switchDesign(a.c, x.d.$.id, true); if (!cdActive()) { if (UI.vw) closeViewer(); S.view = 'cd'; } S.cd.home = false; cdOpenTab(a.c.id, a.type === 'vnd'); return dwStepAside(); } /* the Creator opens on that design (its vinyl, for a vinyl design) */
   if (drwNoPath(a)) return drwSaveOut(a.L.file, a.name, a.c);
   if (a.type === 'daw') { if (window.tpDesktop && tpDesktop.proj && a.L && /^([\\/]|[a-z]:[\\/])/i.test(a.L.path || '')) act('proj-open', { dataset: { id: a.tid, k: String(a.li) } }); else openModal('trackmenu', a.tid); return dwStepAside(); }
@@ -9879,7 +9880,8 @@ function drwMenu(t) {
     if (a.type === 'm3d') return [{ head: a.name }, { label: 'Export 3D model…', act: 'cdr-open', icon: 'down', kbd: 'Enter' }, { sep: 1 }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* built when exported */
     if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here */
     const mn = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? DRW.multi.size : 1, sendable = /^(upload|file)$/.test(a.type) && drwOf(c).ups.some(u => u.src === a.src);
-    return [{ head: a.name }, oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
+    const isCov = a.type === 'cover' && a.src.startsWith('art:'), covK = isCov ? a.src.slice(4) : '', covIn = isCov && (S.cloud && S.cloud.on) && cloudCols().includes(c);
+    return [{ head: a.name }, ...(isCov ? [{ label: 'Open Cover', act: 'cdr-open', icon: 'image', kbd: 'Enter' }, ...srcLinkItems(c, 'cover:' + covK), { label: covIn ? 'Saved to cloud' : 'Save to cloud', act: 'cdr-cloud', icon: covIn ? 'check' : 'upload', disabled: covIn }, { sep: 1 }] : []), oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: isCov ? undefined : 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
       { label: 'New Folder', act: 'cdr-newf', k: at, icon: 'folder' }, { label: 'Import…', act: 'cdr-import', k: at, icon: 'import' }, { sep: 1 },
       ...(sendable ? [{ label: mn > 1 ? 'Send ' + mn + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }] : []), { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 },
       ...(sendable ? [{ label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }, { label: 'Copy', act: 'cdr-clipc', icon: 'copy', kbd: 'Ctrl+C' }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: at, icon: 'paste', kbd: 'Ctrl+V' }] : []), ...(sendable || DRW.clip ? [{ sep: 1 }] : []),
@@ -9932,6 +9934,8 @@ function drwAct(a, el) {
     case 'cdr-partf': DRW.part = !DRW.part; DRW.sel = null; drwPaint(); break;
     case 'cdr-place': if (A) drwPlace(A); break;
     case 'cdr-open': if (A) drwOpenAsset(A); break;
+    case 'cdr-cloud': { if (!A || !c) break; if (!(UI.acct && UI.acct.signedIn)) { toast('Sign in to save to your cloud'); acctPop(); break; } if (!(S.cloud && S.cloud.on)) { openModal('cloudask'); break; }
+      const was = cloudCols().includes(c); c.cloud = true; Reflect.deleteProperty(c, 'noCloud'); Reflect.deleteProperty(c, 'offList'); save(); toast(was ? A.name + ' is uploading to your cloud.' : c.name + ' now syncs to your cloud, with ' + A.name + '.'); cloudSync(true); break; } /* owner: a cover's art key is one of its project's keys (projKeys), so saving it means the project syncs */
     case 'cdr-newver': { const cc = col(k); if (cc) drwVersionUI(cc); break; }
     case 'cdr-addlink': { const P = drwParse(k); if (P.c) drwLinkUI(P.c, P.fid); break; }
     case 'cdr-linkproj': { const P = drwParse(k), TT = P.c && drwTrackOf(P.c, P.fid); if (!TT) break; if (!(window.tpDesktop && tpDesktop.proj)) { toast('Linking a project file needs the desktop app. You can drop the file on this folder instead.'); break; }
