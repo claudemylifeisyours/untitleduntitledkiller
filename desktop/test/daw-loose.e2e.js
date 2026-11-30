@@ -1,0 +1,115 @@
+// Undesignated songs link to a DAW project like any song (the link is on the song, no project needed); project files in the Content Drawer copy (Ctrl+C / Ctrl+V),
+// cut and "Move to ›" like imported files and attach to the song whose folder they land in; an audio version drags out of the drawer as a song and asks Move or Duplicate.
+// Run (Linux):  xvfb-run -a node desktop/test/daw-loose.e2e.js    Env: ELECTRON, PLAYWRIGHT, COMPASS_CFG, SHOTS (screenshot folder, optional). Build first: cd desktop && node make-page.js
+const path = require('path'), fs = require('fs');
+const { _electron } = require(process.env.PLAYWRIGHT || 'playwright');
+const D = path.join(__dirname, '..'), SHOTS = process.env.SHOTS || '', sleep = ms => new Promise(r => setTimeout(r, ms));
+const EXE = process.env.ELECTRON || path.join(D, 'node_modules/electron/dist/electron');
+let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes++; console.log('  ok  ' + what); } else { fails++; console.log('  FAIL ' + what + (info !== undefined ? '  ' + JSON.stringify(info).slice(0, 600) : '')); } };
+const errs = [];
+(async () => {
+  if (!process.env.COMPASS_CFG) process.env.COMPASS_CFG = await require('./make-fixture').fresh();
+  const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', D], cwd: D, env: { ...process.env, XDG_CONFIG_HOME: process.env.COMPASS_CFG } });
+  const w = await app.firstWindow(); w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 500)));
+  await w.setViewportSize({ width: 1500, height: 950 }).catch(() => { }); await sleep(6000);
+  const ev = (f, a) => w.evaluate(f, a), K = w.keyboard;
+  const shot = async n => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); for (const t of ['dark', 'light']) { await ev(t => { S.prefs.theme = t; applyPrefs(); }, t); await sleep(500); await w.screenshot({ path: path.join(SHOTS, n + '-' + t + '.png') }); } await ev(() => { S.prefs.theme = 'dark'; applyPrefs(); }); };
+  const go = async loc => { await ev(l => drwGo(l), loc); await sleep(350); };
+  const ctxLabels = () => ev(() => [...document.querySelectorAll('#ctx .ctx-i span:not(.ctx-ic)')].map(e => e.textContent));
+  try {
+    const P = await ev(async () => {
+      try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'bottom'; S.prefs.island = false; S.cd.lock = false;
+      const mk = async (title, i) => { const t = newTrack(null, title, 'Tom Ray', { ext: 'mp3', status: 'demo', dur: 120 + i, added: Date.now() - i * 6e4, file: false }); await DB.put(t.id, new Blob(['audio ' + title], { type: 'audio/mpeg' })); return t; };
+      const a = await mk('Song A', 1), b = await mk('Song B', 2), loose = await mk('Loose Song', 3), v = await mk('Fixture Version Host', 4);
+      await DB.put('vv1', new Blob(['12 am audio'], { type: 'audio/mpeg' })); v.versions = [{ id: 'vv1', name: '12 AM', dur: 100, added: 5 }];
+      a.links = [{ daw: 'fl', path: 'C:/Music/Alpha.flp', role: 'Song', part: 's', at: 1 }];
+      const c = newProject('Drawer Project'), c2 = newProject('Other Project'); c.tracks = [a.id, b.id, v.id]; c2.tracks = [];
+      S.tracks.push(a, b, loose, v); S.cols.push(c, c2); S.songDirs = []; S.songDir = ''; S.cutLoose = [loose.id]; save(); S.view = 'library'; refresh();
+      return { c: c.id, c2: c2.id, a: a.id, b: b.id, l: loose.id, v: v.id, ea: drwEnc(a.id), eb: drwEnc(b.id), ev: drwEnc(v.id) };
+    }); await sleep(500);
+    const pf = (e) => P.c + '/~m.tr.' + e + '.pf', inst = e => P.c + '/~m.tr.' + e + '.i';
+
+    console.log('Undesignated songs link to a DAW project');
+    ok(await ev(l => !(S.cols.some(c => c.tracks.includes(l) || (c.cuts || []).includes(l))), P.l), 'the loose song is in no project');
+    await ev(() => { S.view = 'library'; S.libTab = 'undes'; refresh(); }); await sleep(600);
+    const row = w.locator('#list .row[data-row="undes"][data-id="' + P.l + '"]');
+    ok(await row.count() === 1, 'it shows in Undesignated › Not in a project');
+    await row.locator('[data-act="row-menu"]').click(); await sleep(300);
+    let L = await ctxLabels(); ok(L.includes('Link DAW project') && L.includes('Track Menu…'), 'its ⋯ menu has Link DAW project', L);
+    await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Link DAW project' }).hover(); await sleep(300);
+    ok(await ev(() => !!document.querySelector('#ctxsub .ctx-i[data-act="proj-link"], #ctxsub .ctx-i[disabled]')), 'it opens the DAW list');
+    await shot('daw-loose-undes-menu');
+    await K.press('Escape'); await sleep(200); await ev(() => closeCtx());
+    await row.click({ button: 'right' }); await sleep(300);
+    L = await ctxLabels(); ok(L.includes('Link DAW project'), 'the right-click menu has it too', L); await ev(() => closeCtx());
+    ok((await ev(l => trackMenu(trk(l), false).some(x => x.label === 'Link DAW project'), P.l)), 'the Library song menu has it for a song in no project');
+    await ev(async l => { act('proj-link', { dataset: { id: l, k: 'fl' } }); }, P.l); await sleep(300);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'plink'), 'choosing a DAW opens the project file picker for the loose song'); await ev(() => closeModal());
+    await ev(l => { linkProj(trk(l), 'fl', 'C:/Music/Loose.flp'); }, P.l); await sleep(400); await ev(() => { UI.nameResolve && UI.nameResolve('Song'); if (UI.modal) closeModal(); }); await sleep(400);
+    ok(await ev(l => (trk(l).links || []).length === 1 && trk(l).links[0].path === 'C:/Music/Loose.flp', P.l), 'the link is stored on the song itself');
+    await ev(() => { S.view = 'library'; S.libTab = 'undes'; refresh(); }); await sleep(500);
+    await row.locator('[data-act="row-menu"]').click(); await sleep(300);
+    L = await ctxLabels(); ok(L.some(x => /^Open in /.test(x)), 'then the menu says Open in <DAW>', L); await ev(() => closeCtx());
+    ok(await ev(l => !!document.querySelector('#list .row[data-id="' + l + '"] .dawb'), P.l), 'and the row shows the DAW badge');
+    await ev(l => openModal('trackmenu', l), P.l); await sleep(500);
+    ok(await ev(() => /Loose\.flp/.test(document.querySelector('#modal').textContent) && !!document.querySelector('#modal [data-act="tm-link"]')), 'Track Menu… lists the project file and can link more'); await ev(() => closeModal());
+
+    console.log('Project files copy, cut and move in the Content Drawer');
+    await ev(() => { S.view = 'library'; S.libTab = 'tracks'; refresh(); dwOpen(true); }); await sleep(900);
+    await go(pf(P.ea));
+    const tile = w.locator('#cdrgrid .cdr-a[data-type="daw"]').first();
+    ok(await tile.count() === 1, 'a song’s Project files folder shows the FL Studio project');
+    await tile.click(); await sleep(200); await K.press('Control+c'); await sleep(250);
+    ok(await ev(() => !!DRW.clip && !DRW.clip.cut && DRW.clip.items.length === 1), 'Ctrl+C copies the project file');
+    await go(inst(P.eb)); await ev(() => document.querySelector('#psdrawer').focus()); await K.press('Control+v'); await sleep(500);
+    ok(await ev(b => { const t = trk(b); return (t.links || []).length === 1 && t.links[0].path === 'C:/Music/Alpha.flp' && t.links[0].part === 'i'; }, P.b), 'Ctrl+V in another song’s Instrumentals attaches it to that song');
+    ok(await ev(a => (trk(a).links || []).length === 1, P.a), 'the original stays on its song (a copy)');
+    await go(pf(P.eb)); await sleep(300);
+    ok(await ev(() => document.querySelectorAll('#cdrgrid .cdr-a[data-type="daw"]').length) === 1, 'the pasted file shows in Song B’s Project files');
+    const t2 = w.locator('#cdrgrid .cdr-a[data-type="daw"]').first(); await t2.click({ button: 'right' }); await sleep(300);
+    L = await ctxLabels(); ok(L.includes('Copy') && L.includes('Cut') && L.includes('Move to'), 'the right-click menu has Copy, Cut and Move to', L);
+    await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Move to' }).hover(); await sleep(300);
+    const sub = await ev(() => [...document.querySelectorAll('#ctxsub .ctx-i span:not(.ctx-ic)')].map(e => e.textContent));
+    ok(sub.some(x => /Song A/.test(x)) && sub.some(x => /Song B/.test(x)) && sub.some(x => /Project files/.test(x)), 'Move to › lists the songs of the project', sub);
+    await shot('daw-loose-drawer-menu'); await ev(() => closeCtx());
+    await ev(([loc]) => { const T = DRW.sel || {}; act('cdr-moveto', { dataset: { k: loc } }); }, [pf(P.eb)]); await sleep(500);
+    ok(await ev(b => { const t = trk(b); return (t.links || []).length === 1 && t.links[0].part === 's'; }, P.b), 'Move to › Song B › Project files moves it (cut): same song, now under Song');
+    await go(pf(P.eb)); await sleep(250); await w.locator('#cdrgrid .cdr-a[data-type="daw"]').first().click(); await K.press('Control+x'); await sleep(200);
+    await go(pf(P.ea)); await ev(() => document.querySelector('#psdrawer').focus()); await K.press('Control+v'); await sleep(500);
+    ok(await ev(([a, b]) => (trk(a).links || []).length === 2 && (trk(b).links || []).length === 0, [P.a, P.b]), 'Ctrl+X, Ctrl+V into Song A’s Project files moves it off Song B onto Song A');
+
+    console.log('An audio version drags out as a song');
+    await go(P.c + '/~m.tr.' + P.ev + '.s'); await sleep(400);
+    const vt = w.locator('#cdrgrid .cdr-a[data-type="ver"]', { hasText: '12 AM' }).first(); ok(await vt.count() === 1, 'the version tile is there (12 AM)');
+    const sb = w.locator('#side [data-act="col"][data-id="' + P.c2 + '"]').first();
+    const vb = await vt.boundingBox(); await ev(c2 => document.querySelector('#side [data-act="col"][data-id="' + c2 + '"]').scrollIntoView({ block: 'start' }), P.c2); await sleep(200); let sbb = await sb.boundingBox(); ok(!!sbb, 'the other project is in the sidebar');
+    const drag = async (finish) => { await w.mouse.move(vb.x + vb.width / 2, vb.y + vb.height / 2); await w.mouse.down(); await w.mouse.move(vb.x + 40, vb.y - 40, { steps: 4 }); await w.mouse.move(sbb.x + sbb.width / 2, sbb.y + sbb.height / 2, { steps: 8 }); await sleep(250);
+      const g = await ev(() => { const e = document.querySelector('.cdr-ghost'); return e ? { svg: e.querySelector('svg') ? e.querySelector('svg').outerHTML : '', img: !!e.querySelector('img') } : null; }); await finish(g); };
+    const waveSvg = await ev(() => { const d = document.createElement('div'); d.innerHTML = ico('wave', 22); return d.firstElementChild.outerHTML; });
+    await drag(async g => { ok(g && g.svg === waveSvg, 'the drag ghost shows the audio icon, not a folder', g && g.svg.slice(0, 60)); await shot('daw-loose-drag'); });
+    await w.mouse.up(); await sleep(400);
+    const ask = await ev(() => { const a = document.querySelector('.dg-ask'); return a ? a.textContent : null; });
+    ok(ask && /Move or duplicate 12 AM\?/.test(ask) && /Cancel/.test(ask), 'dropping on a project asks "Move or duplicate 12 AM?" with Move, Duplicate and Cancel', ask);
+    await shot('daw-loose-ask'); await K.press('Escape'); await sleep(300);
+    ok(await ev(c2 => col(c2).tracks.length === 0, P.c2) && await ev(() => !document.querySelector('.dg-ask')), 'Esc cancels: nothing was added');
+    await drag(async () => { }); await w.mouse.up(); await sleep(400); await w.locator('.dg-ask [data-k="dup"]').click(); await sleep(600);
+    ok(await ev(([c2, v]) => col(c2).tracks.length === 1 && trk(col(c2).tracks[0]).title === '12 AM' && (trk(v).versions || []).length === 1, [P.c2, P.v]), 'Duplicate adds 12 AM to the project as a song and leaves the version on its song');
+    ok(await ev(() => /12 AM/.test((document.querySelector('#toast') || {}).textContent || '')), 'with a one-line toast');
+    await go(P.c + '/~m.tr.' + P.ev + '.s'); await sleep(300);
+    await drag(async () => { }); await w.mouse.up(); await sleep(400); await w.locator('.dg-ask [data-k="move"]').click(); await sleep(600);
+    ok(await ev(([c2, v]) => col(c2).tracks.length >= 1 && (trk(v).versions || []).length === 0 && /Moved 12 AM out of/.test((document.querySelector('#toast') || {}).textContent || ''), [P.c2, P.v]), 'Move adds it and takes the version off its song (toast says so)');
+    await ev(async ([c, v]) => { const t = trk(v); t.versions = [{ id: 'vv1', name: '12 AM', dur: 100, added: 5 }]; await DB.put('vv1', new Blob(['x'])); drwChanged(col(c)); }, [P.c, P.v]);
+    await ev(async ([c, v]) => { const a = drwFind(col(c), 'tv:' + v + ':vv1'); window.__r = dwVerTo(a, { where: 'cuts', c: col(c) }, 600, 400); }, [P.c, P.v]); await sleep(400);
+    await w.locator('.dg-ask [data-k="dup"]').click(); await sleep(600);
+    ok(await ev(c => (col(c).cuts || []).some(id => trk(id).title === '12 AM'), P.c), 'a version dropped on Undesignated lands there');
+    await ev(async ([c, v]) => { const a = drwFind(col(c), 'tv:' + v + ':vv1'); window.__r = dwVerTo(a, { where: 'inst', c: col(c) }, 600, 400); }, [P.c, P.v]); await sleep(400);
+    await w.locator('.dg-ask [data-k="dup"]').click(); await sleep(600);
+    ok(await ev(c => (col(c).inst || []).some(id => trk(id).title === '12 AM'), P.c), 'and on Instrumentals');
+    await ev(([c, v, c2]) => { const T = { kind: 'a', c, k: 'trk:' + v }; drwMove(T, c2, [600, 400]); }, [P.c, P.a, P.c2]); await sleep(400);
+    ok(await ev(() => !!document.querySelector('.dg-ask')) && /Move or duplicate Song A\?/.test(await ev(() => document.querySelector('.dg-ask').textContent)), 'a song dropped on another project in the drawer asks Move or duplicate', null);
+    await w.locator('.dg-ask [data-k="dup"]').click(); await sleep(600);
+    ok(await ev(([c2, a]) => col(c2).tracks.includes(a), [P.c2, P.a]), 'Duplicate puts the song in that project');
+  } catch (e) { fails++; console.log('  FAIL (error) ' + (e.stack || e)); }
+  ok(errs.length === 0, 'no page errors', errs);
+  console.log(`\n${passes} passed, ${fails} failed`); await app.close().catch(() => { }); process.exit(fails ? 1 : 0);
+})();

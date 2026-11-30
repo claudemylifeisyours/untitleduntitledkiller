@@ -849,7 +849,7 @@ body.dg-carry, body.dg-carry * { cursor: copy !important; }
 .dg-marq { position: fixed; z-index: 9998; pointer-events: none; border-radius: 0; background: var(--selbox-fill); border: 1.5px solid var(--selbox); } /* the one selection box: --selbox (black in light mode, red in dark mode; see the :root rule near --ink2) */
 .acard.picked { outline: 2px solid var(--accent, #78bcff); outline-offset: 3px; border-radius: 14px; }
 body.dg-alt :is(#list .row, #main .acard[data-id], .dischead, #covwrap .bigcov) { cursor: grab !important; outline: 1px dashed var(--ink3); outline-offset: -1px; } body.dg-alt :is(#list .row, #main .acard[data-id]) * { cursor: grab !important; }
-.dg-ask { position: fixed; z-index: 10000; display: flex; gap: 8px; padding: 10px; border-radius: 14px; background: var(--panel, #0f131a); border: 1px solid var(--line2); box-shadow: 0 18px 40px -14px rgba(0,0,0,.7); animation: dgIn .14s ease-out; } .dg-ask .btn { font-size: 15px; } .dg-ask kbd { opacity: .7; font-size: 12px; margin-left: 6px; }
+.dg-ask { position: fixed; z-index: 10000; display: flex; flex-wrap: wrap; max-width: 440px; gap: 8px; padding: 10px; border-radius: 14px; background: var(--panel, #0f131a); border: 1px solid var(--line2); box-shadow: 0 18px 40px -14px rgba(0,0,0,.7); animation: dgIn .14s ease-out; } .dg-ask .btn { font-size: 15px; } .dg-ask .dg-ask-t { flex: 1 0 100%; font-size: 16px; font-weight: 700; color: var(--ink, #eef3fa); padding: 2px 4px 4px; } .dg-ask kbd { opacity: .7; font-size: 12px; margin-left: 6px; }
 @keyframes dgIn { from { opacity: 0; transform: translateY(4px); } }
 .disc-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin: 12px 4px 0; padding: 8px 14px; border-radius: 99px; color: var(--ink2); border: 1px dashed var(--line); font-weight: 600; } .disc-add:hover { color: var(--ink); border-color: var(--ink3); }
 .pfoot { display: flex; flex-direction: column; gap: 2px; padding: 22px 12px 8px; font-size: 12.5px; color: var(--ink3); } .pfoot b { color: var(--ink2); font-weight: 600; }
@@ -6812,7 +6812,7 @@ function undesListHTML() { const f = UI.udDir && cutDirs().find(x => x.id === UI
   return G.map(g => `<section class="ud-g">${g.c ? `<button class="ud-h" data-act="col" data-id="${g.c.id}" title="Open ${esc(g.c.name)}"><span class="ud-cov" style="${pcov(g.c, 44)}"${covAt(g.c, 44)}></span><b>${esc(g.c.name)}</b><small>${plural(g.ids.length, 'song')}</small></button>` : `<div class="ud-h ud-none"><span class="ud-cov">${ico('folder', 18)}</span><b>Not in a project</b><small>${plural(g.ids.length, 'song')}</small></div>`}${g.ids.map((id, i) => udRow(trk(id), i, g.c && g.c.id, '')).join('')}</section>`).join('')
     || `<div class="empty"><p><b>No undesignated songs</b></p><p class="faint">Songs you move to a project’s Undesignated drawer show here, grouped by project.</p></div>`; }
 function udMenu(t, cid) { const c = col(cid) || udHome(t.id), f = udDirOf(t.id), on = S.cur === t.id && S.playing, others = S.cols.filter(o => dgEditable(o) && o !== c);
-  return [{ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, { sep: 1 },
+  return [{ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t), { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, icon: 'sheet' }, { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, { sep: 1 },
     ...exportItems(t), { sep: 1 },
     ...(c ? [{ label: 'Move to tracklist', act: 'ud-tl', id: t.id, k: c.id, icon: 'up' }, { label: 'Move to instrumentals', act: 'ud-inst', id: t.id, k: c.id, icon: 'wave' }] : []),
@@ -10469,7 +10469,7 @@ function drwRefresh() { DRW.meta = {}; DRW.tried.clear(); drwPaint(); toast('Ref
 /* ---- Cut, Copy and Paste: imported files copy (a linked copy, nothing new stored) or move; your own folders move ---- */
 function drwClipKind(T) {
   const c = T && col(T.c); if (!c) return null;
-  if (T.kind === 'a') return drwOf(c).ups.some(u => u.src === T.k) ? 'file' : null;
+  if (T.kind === 'a') { if (drwOf(c).ups.some(u => u.src === T.k)) return 'file'; const a = /^tl:/.test(T.k) ? drwFind(c, T.k) : null; return a && a.type === 'daw' && a.L ? 'file' : null; } /* a song's project file (a link on the song) copies and moves like an imported file */
   if (T.kind === 'f') { const f = drwFolder(c, drwParse(T.k).fid); return f && !f.pre && !DRW_SYS[f.id] ? 'folder' : null; }
   return null;
 }
@@ -10482,10 +10482,37 @@ async function drwPaste(loc) {
   const C = DRW.clip; if (!C || !C.items.length) return toast('Nothing to paste. Select files, then press Ctrl+C or Ctrl+X.');
   const s1 = drwSelList(); let to = loc != null ? loc : s1.length === 1 && /^[fp]$/.test(s1[0].kind) ? s1[0].k : DRW.loc, P = drwParse(to);
   if (!P.c) return toast('Open a project or a folder first, then paste.');
-  const files = C.items.filter(T => T.kind === 'a' && col(T.c)), folders = C.items.filter(T => T.kind === 'f'); if (C.cut) DRW.clip = null;
-  folders.forEach(T => drwMove(T, to));
-  if (files.length) { const r = await drwSendMany(files.map(T => ({ c: T.c, k: T.k })), P, C.cut, !C.cut); toast(drwSentMsg(r, P)); } else drwMarkSel();
+  if (C.cut) DRW.clip = null; return drwPutItems(C.items, to, C.cut, !C.cut);
 }
+/* put the copied or cut items into a folder: imported files and your folders as before; a song's project files are attached to the song whose folder it is */
+async function drwPutItems(items, to, cut, dup) {
+  const P = drwParse(to); if (!P.c) return toast('Open a project or a folder first, then paste.');
+  const files = items.filter(T => T.kind === 'a' && col(T.c)), folders = items.filter(T => T.kind === 'f'), isDaw = T => { const a = drwFind(col(T.c), T.k); return !!a && a.type === 'daw' && !!a.L; }, daws = files.filter(isDaw), ups = files.filter(T => !isDaw(T));
+  folders.forEach(T => drwMove(T, to));
+  if (ups.length) { const r = await drwSendMany(ups.map(T => ({ c: T.c, k: T.k })), P, cut, dup); toast(drwSentMsg(r, P)); }
+  if (daws.length) await drwLinkTo(daws.map(T => drwFind(col(T.c), T.k)), P, cut);
+  if (!ups.length && !daws.length) drwMarkSel();
+}
+/* which song (and which part: Song, Instrumental, Audio) a folder of the drawer files a project file under */
+function drwLinkDest(P) { const TT = P && P.c && P.fid && drwTrackOf(P.c, P.fid); return TT ? { t: TT.t, part: TT.g ? 'a' : TT.part || 's', gid: TT.g ? TT.g.id : null } : null; }
+function drwLinkTake(tr, k) { const L = tr.links.splice(k, 1)[0]; if (tr.linkDef >= tr.links.length) tr.linkDef = 0; if (tr.tmIn) { const n = {}; Object.entries(tr.tmIn).forEach(([key, g]) => { const [kk, i] = key.split(':'); if (kk !== 'l') n[key] = g; else if (+i < k) n[key] = g; else if (+i > k) n['l:' + (+i - 1)] = g; }); tr.tmIn = n; } return L; }
+async function drwLinkTo(list, P, cut) {
+  const D = drwLinkDest(P); if (!D) return toast('Paste project files into a song’s Project files, Song or Instrumentals folder.'); const dt = trk(cowId(D.t.id)) || D.t; let n = 0;
+  for (const a of list) { const st = trk(a.tid), k = st ? (st.links || []).indexOf(a.L) : -1; if (k < 0) continue; const L = st.links[k];
+    if (cut && st === dt) { L.part = D.part; dt.tmIn = { ...(dt.tmIn || {}) }; if (D.gid) dt.tmIn['l:' + k] = D.gid; else delete dt.tmIn['l:' + k]; n++; continue; }
+    const nl = { ...JSON.parse(JSON.stringify(L)), part: D.part, at: Date.now() };
+    if (!cut && L.file) { const b = await DB.get(L.file) || await drwPull(L.file); const src = b && await drwAddFile(P.c, null, new File([b], a.name), a.name, null, true); if (src) { drwItem(P.c, src).hid = 1; nl.file = src; } }
+    dt.links = [...(dt.links || []), nl]; if (D.gid) dt.tmIn = { ...(dt.tmIn || {}), ['l:' + (dt.links.length - 1)]: D.gid };
+    if (cut) drwLinkTake(st, k); n++; }
+  DRW.multi.clear(); DRW.sel = null; save(); drwChanged(P.c); refresh(); const to = drwLocName(drwLoc(P.c.id, P.fid));
+  toast(n ? (cut ? 'Moved ' : 'Copied ') + plural(n, 'project file') + ' to ' + to : 'Nothing to ' + (cut ? 'move' : 'copy')); }
+/* Move to ›: the folders and songs of this project and the others that can take the item */
+function drwMoveItems(a) { const out = [], own = col(a.c.id), isD = a.type === 'daw';
+  const sid = (c, t) => (c.tracks || []).includes(t.id) ? '~m.tr.' + drwEnc(t.id) : (c.cuts || []).includes(t.id) ? '~m.tr.un.' + drwEnc(t.id) : instIds(c).includes(t.id) ? '~m.tr.in.' + drwEnc(t.id) : null;
+  drwProjects().filter(c => drwParse(c.id).c).sort((x, y) => (y === own) - (x === own)).forEach(c => { const pre = c === own ? '' : c.name + ' › ';
+    if (isD) { [...colTracks(c), ...(c.cuts || []).map(trk), ...instIds(c).map(trk)].filter((t, i, A) => t && A.indexOf(t) === i).forEach(t => { const id = sid(c, t); if (!id) return; out.push({ label: pre + dispTitle(t) + ' › Project files', act: 'cdr-moveto', k: drwLoc(c.id, id + '.pf'), icon: 'folder' }, { label: pre + dispTitle(t) + ' › Instrumentals', act: 'cdr-moveto', k: drwLoc(c.id, id + '.i'), icon: 'wave' }); }); }
+    else { out.push({ label: pre + c.name, act: 'cdr-moveto', k: c.id, icon: 'disc' }); drwOf(c).folders.filter(f => !f.pre && !DRW_SYS[f.id]).forEach(f => out.push({ label: pre + f.name, act: 'cdr-moveto', k: drwLoc(c.id, f.id), icon: 'folder' })); } });
+  return out.slice(0, 60); }
 function drwMultiMenu() {
   const L = drwSelList(), files = L.filter(T => drwClipKind(T) === 'file').length, mv = L.some(T => drwClipKind(T));
   return [{ head: plural(L.length, 'item') + ' selected' }, ...(files ? [{ label: files > 1 ? 'Send ' + files + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }, { sep: 1 }] : []),
@@ -10546,7 +10573,8 @@ function drwMove(T, loc, xy) {
   const c = T && col(T.c), D2 = drwParse(loc); if (!c || !D2.c) return toast(loc ? 'That folder cannot take it' : 'Drop it on a project folder');
   const name = drwLocName(loc);
   if (T.kind === 'a') { const a = drwFind(c, T.k); if (!a) return;
-    if (/^(daw|ver)$/.test(a.type)) return toast('Project files and versions belong to their song. Manage them in the Track Menu.');
+    if (a.type === 'daw') { if (!drwLinkDest(D2)) return toast('Drop a project file on a song’s Project files, Song or Instrumentals folder.'); return drwLinkTo([a], D2, true); }
+    if (a.type === 'ver') { if (D2.c.id === c.id && /\.tr\./.test(D2.fid || '')) return toast('Audio versions belong to their song. Manage them in the Track Menu.'); return dwVerTo(a, { where: 'proj', c: D2.c }, ...(xy || [innerWidth / 2, innerHeight / 2])); }
     if (/^(cdd|vnd|m3d)$/.test(a.type)) return toast('Designs belong to the Creator. They show here, but can’t be moved.');
     if (a.type === 'audio') { if (D2.c.id === c.id) return toast('Already in ' + c.name + '. Drag it onto a tracklist to put it in order.'); return dwSong(a, D2.c, xy); } /* bh-drawer-everywhere: another project's folder takes the song: Move here / Duplicate here */
     if (/^(upload|file)$/.test(a.type) && drwScope(c, drwIn(c, a)) !== drwScope(D2.c, D2.fid || null)) { drwSendMany([{ c: c.id, k: a.src }], D2, false).then(r => toast(drwSentMsg(r, D2))); return; } /* bh-drawer-sendto: another project or version: a linked copy */
@@ -10591,12 +10619,12 @@ function drwMenu(t) {
     const a = drwFind(c, T.k); if (!a) return null; const at = drwLoc(a.vfc || c.id, drwAt(a)), oth = /^(daw|link|ver|file)$/.test(a.type);
     if (a.type === 'm3d') return [{ head: a.name }, { label: 'Export 3D model…', act: 'cdr-open', icon: 'down', kbd: 'Enter' }, { sep: 1 }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* built when exported */
     if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here */
-    const mn = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? DRW.multi.size : 1, sendable = /^(upload|file)$/.test(a.type) && drwOf(c).ups.some(u => u.src === a.src);
+    const mn = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? DRW.multi.size : 1, sendable = /^(upload|file)$/.test(a.type) && drwOf(c).ups.some(u => u.src === a.src), clipable = sendable || (a.type === 'daw' && !!a.L), mvI = clipable ? drwMoveItems(a) : [];
     const isCov = a.type === 'cover' && a.src.startsWith('art:'), covK = isCov ? a.src.slice(4) : '', covIn = isCov && (S.cloud && S.cloud.on) && cloudCols().includes(c);
     return [{ head: a.name }, ...(isCov ? [{ label: 'Open Cover', act: 'cdr-open', icon: 'image', kbd: 'Enter' }, ...srcLinkItems(c, 'cover:' + covK), { label: covIn ? 'Saved to cloud' : 'Save to cloud', act: 'cdr-cloud', icon: covIn ? 'check' : 'upload', disabled: covIn }, { sep: 1 }] : []), oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: isCov ? undefined : 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
       { label: 'New Folder', act: 'cdr-newf', k: at, icon: 'folder' }, { label: 'Import…', act: 'cdr-import', k: at, icon: 'import' }, { sep: 1 },
       ...(sendable ? [{ label: mn > 1 ? 'Send ' + mn + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }] : []), { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 },
-      ...(sendable ? [{ label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }, { label: 'Copy', act: 'cdr-clipc', icon: 'copy', kbd: 'Ctrl+C' }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: at, icon: 'paste', kbd: 'Ctrl+V' }] : []), ...(sendable || DRW.clip ? [{ sep: 1 }] : []),
+      ...(clipable ? [{ label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }, { label: 'Copy', act: 'cdr-clipc', icon: 'copy', kbd: 'Ctrl+C' }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: at, icon: 'paste', kbd: 'Ctrl+V' }] : []), ...(mvI.length ? [{ label: 'Move to', icon: 'move', sub: mvI }] : []), ...(clipable || DRW.clip ? [{ sep: 1 }] : []),
       { label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }, { label: /^(upload|file|link)$/.test(a.type) ? 'Delete' : a.type === 'daw' ? 'Unlink' : 'Remove from Drawer', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 },
       { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, { sep: 1 },
       { label: 'Edit Tags…', act: 'cdr-tags', icon: 'tag' }, { label: 'Assign to Part', icon: 'disc', sub: drwPartItems(a) }]; }
@@ -10625,6 +10653,7 @@ function drwAct(a, el) {
     case 'cdr-clipc': drwClip(false); break;
     case 'cdr-clipx': drwClip(true); break;
     case 'cdr-clipv': drwPaste(k); break;
+    case 'cdr-moveto': { const L = DRW.multi.size > 1 ? drwSelList() : T ? [T] : []; if (k && L.length) drwPutItems(L, k, true, false); break; }
     case 'cdr-add': { const r = el.getBoundingClientRect(), P = drwParse(DRW.loc), here = P.c ? DRW.loc : (cdCol() || {}).id; DRW.ctx = null; ctxMenu(r.left, r.bottom + 4, [{ head: 'Add to ' + drwLocName(here) }, { label: 'New Folder', act: 'cdr-newf', k: here, icon: 'folder' }, { label: drwParse(here).c && drwParse(here).c.vlib ? 'Import Files…' : 'Import Images…', act: 'cdr-import', k: here, icon: 'import' }]); break; }
     case 'cdr-style': if (k) drwStyleSet(k); break;
     case 'cdr-flat': { const P = drwParse(DRW.loc); if (P.c && !P.c.vlib && !P.fid) { DRW.flat = DRW.flat === P.c.id ? null : P.c.id; DRW.sel = null; drwPaint(); } break; }
@@ -10718,7 +10747,7 @@ addEventListener('pointerdown', e => {
   if (DRW.iconT && !t.closest('#cdricp, #ctx, #ctxsub, #modal')) { DRW.iconT = null; drwPaintPop(); }
 }, true);
 /* drag assets and folders: onto a folder (tree, tile or path) to move them; an asset onto the canvas or a part button to place it */
-const drwPKind = el => el.dataset.song ? 'a' : el.dataset.kind, drwPType = el => el.dataset.song ? 'audio' : el.dataset.type; /* a song's folder is dragged as the song */
+const drwPKind = el => el.dataset.song ? 'a' : el.dataset.kind, drwPType = el => el.dataset.song || el.dataset.type === 'ver' ? 'audio' : el.dataset.type; /* an audio version is dragged as a song */ /* a song's folder is dragged as the song */
 function drwDropAt(x, y, kind, type) {
   const el = document.elementFromPoint(x, y); if (!el) return null; const root = $('#psdrawerp');
   if (root && root.contains(el)) { const d = el.closest('[data-drop]'); return d && root.contains(d) ? { kind: 'folder', loc: d.dataset.drop, el: d } : null; }
@@ -10732,7 +10761,7 @@ document.addEventListener('pointerdown', e => { if (e.button !== 0) return; cons
 addEventListener('pointermove', e => {
   const P = DRW.press; if (!P) return; if (!(e.buttons & 1)) { DRW.press = null; return; }
   if (!P.on) { if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 6) return; P.on = true; drwTipHide(); const img = P.el.querySelector('img'), g = document.createElement('div'); g.className = 'cdr-ghost';
-    g.innerHTML = `${img && drwPKind(P.el) === 'a' ? `<img src="${img.src}" alt="">` : ico('folder', 22)}<span>${esc(P.el.querySelector('.cdr-n') ? P.el.querySelector('.cdr-n').textContent : '')}</span>`; document.body.appendChild(g); P.g = g; document.body.classList.add('cdr-dragging'); P.el.classList.add('cdr-drag'); }
+    g.innerHTML = `${img && drwPKind(P.el) === 'a' ? `<img src="${img.src}" alt="">` : drwPType(P.el) === 'audio' ? ico('wave', 22) : ico('folder', 22)}<span>${esc(P.el.querySelector('.cdr-n') ? P.el.querySelector('.cdr-n').textContent : '')}</span>`; document.body.appendChild(g); P.g = g; document.body.classList.add('cdr-dragging'); P.el.classList.add('cdr-drag'); }
   e.preventDefault(); P.g.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 12}px)`;
   const D = drwDropAt(e.clientX, e.clientY, drwPKind(P.el), drwPType(P.el)), hot = D && D.el && D.kind !== 'canvas' && D.kind !== 'dg' ? D.el : null; if (D && D.kind === 'dg') { dgMark(D.T); P.dg = true; } else if (P.dg) { dgMark(null); P.dg = false; } if (!P.dgOn && drwPKind(P.el) === 'a') { P.dgOn = true; dgOn(true); } if (P.hot !== hot) { if (P.hot) P.hot.classList.remove('cdr-hot'); if (hot) hot.classList.add('cdr-hot'); P.hot = hot; }
   P.g.classList.toggle('ok', !!D);
@@ -11035,7 +11064,19 @@ function dwDropOut(el, x, y, type) {
   const cov = el.closest('#covwrap .bigcov'), pj = el.closest('#side [data-act="col"][data-id], #main .acard[data-id]'), c = cov ? dgCol() : pj ? col(pj.dataset.id) : null;
   return c && dgEditable(c) ? { kind: 'cover', c, el: cov || pj } : null;
 }
-function dwDropSong(T, D, x, y) { dgMark(null); const a = drwFind(col(T.c), T.k); if (!a || a.type !== 'audio') return; return dgApply({ kind: 'songs', ids: [a.src.slice(4)], from: T.c }, D.T, x, y).then(() => { if (dwMounted()) renderPsDrawer(); }); }
+/* an audio version dragged out of the drawer becomes a song of its own (a copy of that version's audio) */
+async function dwVerSong(a) { const t = trk(a.tid); if (!t) return null; const v = a.vid === t.id ? null : (t.versions || []).find(x => x.id === a.vid); if (a.vid !== t.id && !v) return null;
+  const b = await DB.get(a.vid); if (!b) { toast('That version is not on this computer yet'); return null; }
+  const nt = { ...JSON.parse(JSON.stringify(t)), id: uid(), title: (v ? v.name : '') || dispTitle(t), versions: [], links: [], added: Date.now() }; delete nt.dupOf; delete nt.cow; delete nt.tmIn; delete nt.tmGroups; delete nt.linkDef; if (v && v.dur) nt.dur = v.dur; nt.ver = nt.id;
+  await DB.put(nt.id, b); srcs[nt.id] = URL.createObjectURL(b); S.tracks.push(nt); return nt.id; }
+/* an audio version dropped on a project, Undesignated, Instrumentals or the tracklist: asks Move or Duplicate, then adds it there as a song; Move takes it off its song (the original stays) */
+async function dwVerTo(a, T, x, y) { const t = trk(a.tid); if (!t) return; if (T.where === 'proj' && T.c && !dgEditable(T.c)) return toast(T.c.name + ' cannot be changed');
+  const k = await dgAsk(x, y, a.name); if (!k) return; const id = await dwVerSong(a); if (!id) return; await dgApply({ kind: 'songs', ids: [id] }, T, x, y);
+  if (k === 'move' && a.vid !== t.id) { t.versions = (t.versions || []).filter(v => v.id !== a.vid); if (t.ver === a.vid) t.ver = t.id; try { DB.del(a.vid); } catch (e) { } save(); refresh(); toast('Moved ' + a.name + ' out of ' + dispTitle(t)); }
+  if (dwMounted()) renderPsDrawer(); }
+async function dwDropSong(T, D, x, y) { dgMark(null); const a = drwFind(col(T.c), T.k); if (!a) return; let P;
+  if (a.type === 'ver') return dwVerTo(a, D.T, x, y); else if (a.type === 'audio') P = { kind: 'songs', ids: [a.src.slice(4)], from: T.c }; else return;
+  return dgApply(P, D.T, x, y).then(() => { if (dwMounted()) renderPsDrawer(); }); }
 function dwSong(a, to, xy) { if (!dgEditable(to)) return toast(to.name + ' cannot be changed'); const [x, y] = xy || [innerWidth / 2, innerHeight / 2]; return dgApply({ kind: 'songs', ids: [a.src.slice(4)], from: a.c.id }, { where: 'proj', c: to }, x, y).then(() => { if (dwMounted()) renderPsDrawer(); }); }
 async function dwCoverFrom(a, c) {
   if (!a || a.type === 'audio' || !c) return; if (!dgEditable(c)) return toast(c.name + ' cannot be changed');
@@ -22513,6 +22554,9 @@ function dawsHere() { // the DAWs this computer has (found by the scan, or added
 function dawLinkItems(tid) { const here = dawsHere(), missing = DAWS.filter(d => !here.includes(d));
   return [...(here.length ? here.map(([k, l]) => ({ label: l, act: 'proj-link', id: tid, k, icon: 'link' })) : [{ label: UI.dawScan === 'busy' ? 'Looking for your DAWs…' : 'No DAWs found on this computer', disabled: true }]),
     { sep: 1 }, { label: 'DAW not listed? Add it here', act: 'daw-add-go', icon: 'plus' }]; }
+/* a song's DAW rows for its menus: Open in <DAW> (the link is on the song itself, so it works with or without a project) or Link DAW project › */
+function dawSongItems(t) { if (!(window.tpDesktop && tpDesktop.proj) || !t) return []; const m = mainLink(t);
+  return m ? [{ label: 'Open in ' + dawName(m[1].daw), act: 'proj-open', id: t.id, k: String(m[0]), ...(DAW_SVG[m[1].daw] ? { svg: DAW_SVG[m[1].daw] } : { icon: 'play' }) }] : [{ label: 'Link DAW project', icon: 'link', sub: dawLinkItems(t.id) }]; }
 function cdCardMenu(id) { const c = col(id); /* the CD Creator hub card: family and the three exports are one row each */
   return [{ head: (c || {}).name }, { label: 'Edit CD', act: 'cdh-open', id, icon: 'edit' }, { label: 'Main cover…', act: 'cdh-maincover', id, icon: 'image' }, { label: 'Open in viewer', act: 'cdh-view', id, icon: 'cube' }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { sep: 1 },
     ...(c && !c.cdOnly ? [{ label: 'Family', icon: 'folder', sub: famMenu(c).filter(x => !x.head) }] : []), ...(grpOf(id) ? [{ label: 'Remove from ' + grpOf(id).name, act: 'grp-out', id, icon: 'back' }] : []),
@@ -22534,7 +22578,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place];
   return [so ? { head: dispTitle(t) + ' (' + instName(so) + ')', headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
-    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' },
+    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t),
     { label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }, /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
     { label: 'Notes…', act: 'tr-notes', id: t.id, icon: 'edit', kbd: dsCur(t).note ? '1 note' : '' }, /* owner: Notes in the song menu */
@@ -23181,9 +23225,9 @@ function dgGhost(P, carry) {
 }
 const dgClean = () => { const g = $('#dgGhost'); if (g) { g.classList.remove('carry'); g.style.transform = ''; } };
 /* Move here / Duplicate here at the drop point; moving inside one project doesn't ask */
-function dgAsk(x, y) {
-  return new Promise(res => { $$('.dg-ask').forEach(e => e.remove()); const b = document.createElement('div'); b.className = 'dg-ask'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Move or duplicate');
-    b.innerHTML = `<button class="btn primary sm" data-k="move">Move here<kbd>Enter</kbd></button><button class="btn sm" data-k="dup">Duplicate here<kbd>D</kbd></button><button class="btn sm" data-k="">Cancel<kbd>Esc</kbd></button>`;
+function dgAsk(x, y, what) {
+  return new Promise(res => { $$('.dg-ask').forEach(e => e.remove()); const b = document.createElement('div'); b.className = 'dg-ask'; b.setAttribute('role', 'dialog'); const ttl = 'Move or duplicate' + (what ? ' ' + what : '') + '?'; b.setAttribute('aria-label', ttl);
+    b.innerHTML = `<b class="dg-ask-t">${esc(ttl)}</b><button class="btn primary sm" data-k="move">Move here<kbd>Enter</kbd></button><button class="btn sm" data-k="dup">Duplicate here<kbd>D</kbd></button><button class="btn sm" data-k="">Cancel<kbd>Esc</kbd></button>`;
     document.body.appendChild(b); const r = b.getBoundingClientRect(); b.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x - r.width / 2)) + 'px'; b.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y + 14)) + 'px'; b.querySelector('button').focus();
     const done = k => { b.remove(); removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', out, true); res(k); };
     const key = e => { const k = e.key.toLowerCase(); if (k === 'enter') done('move'); else if (k === 'd') done('dup'); else if (k === 'escape') done(''); else return; e.preventDefault(); e.stopImmediatePropagation(); };
@@ -23213,7 +23257,7 @@ async function dgCover(from, cid, c, move) {
 async function dgApply(P, T, x, y) {
   if (T.where === 'udir') return udToDir(P.ids, T.dir);
   const c = T.c, from = P.from && col(P.from), cross = !!(from && from !== c);
-  let move = false; if (cross && dgEditable(from)) { const k = await dgAsk(x, y); if (!k) return; move = k === 'move'; }
+  let move = false; if (cross && dgEditable(from)) { const k = await dgAsk(x, y, P.kind === 'disc' ? P.name : P.kind === 'cover' ? 'the cover' : P.ids.filter(trk).length === 1 ? dispTitle(trk(P.ids.filter(trk)[0])) : P.ids.length + ' songs'); if (!k) return; move = k === 'move'; }
   if (P.kind === 'cover') { if (!cross) return; return dgCover(from, P.cover, c, move); }
   const ids = P.ids.filter(trk); if (!ids.length) return toast('That disc has no songs');
   if (T.where === 'proj' && !cross && P.kind === 'songs' && ids.every(id => c.tracks.includes(id))) return toast('Already in ' + c.name);
