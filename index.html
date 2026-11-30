@@ -4921,7 +4921,8 @@ let S = {
 };
 let UI = { modal: null, eqOpen: false };
 const trk = id => { const T = S.tracks; let i = trk.src === T && trk.ix ? trk.ix.get(id) : undefined; if (i !== undefined && T[i] && T[i].id === id) return T[i];
-  trk.src = T; trk.ix = new Map(); for (let k = 0; k < T.length; k++) trk.ix.set(T[k].id, k); i = trk.ix.get(id); return i === undefined ? undefined : T[i]; }; /* an index instead of searching every song; it checks itself and rebuilds when the list changes */
+  trk.src = T; trk.ix = new Map(); for (let k = 0; k < T.length; k++) trk.ix.set(T[k].id, k); i = trk.ix.get(id); return i === undefined ? SBT.get(id) : T[i]; };
+const SBT = new Map(); /* songs from feed posts that play in the main player without being in the library: id -> song */ /* an index instead of searching every song; it checks itself and rebuilds when the list changes */
 const col = id => S.cols.find(c => c.id === id) || (S.cds || []).find(c => c.id === id) || (UI.srvTmp && UI.srvTmp.id === id ? UI.srvTmp : undefined) || (id && id[0] === '~' ? drwLibGet(id) : undefined); /* bh-drawer-styles: '~prod' and '~mgr' */
 /* the CD editor works on any album or project. Yours (a project, or an album you made from one): you edit it.
    Anything else (Store albums, albums you imported): you get your own copy, a standalone CD linked to the album, and the album stays as it is. */
@@ -14986,10 +14987,17 @@ SB.a.preload = 'none';
 const sbFmt = s => !(s >= 0) || !isFinite(s) ? '0:00' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const sbHex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : null;
 const sbVars = th => th && th.kind !== 'current' && sbHex(th.bg) && sbHex(th.accent) && sbHex(th.text) ? `--sb-grad:linear-gradient(135deg, ${th.bg}, ${sbHex(th.bg2) || th.bg});--sb-acc:${th.accent};--sb-ink:${th.text};--sb-on:${th.bg}` : '';
+/* a post's song plays in the app's main player (the bottom bar); only the composer's unposted draft has its own audio (SB.a) */
+const sbPostOf = () => { const t = S.cur && trk(S.cur); return t && t.post ? t.post.id : null; };
+const sbOn = id => id === 'draft' ? SB.id === 'draft' : sbPostOf() === id;
+const sbAud = id => id === 'draft' ? SB.a : audio;
+function sbSync() { $$('.sbx[data-song]').forEach(b => { const id = b.dataset.song, on = sbOn(id), pl = on && !sbAud(id).paused; if (b.dataset.on !== (on ? '1' : '0') || b.classList.contains('playing') !== pl || (b.querySelector('.sbx-play') || {}).title !== (pl ? 'Pause' : 'Play')) sbPaint(id); }); }
+function sbTick(a) { if (a !== audio) return; const id = sbPostOf(); if (!id || UI.sbSeeking) return; const t = a.currentTime, dur = a.duration || 0; sbTickBox(id, t, dur); }
+function sbTickBox(id, t, dur) { $$(`.sbx[data-song="${CSS.escape(id)}"]`).forEach(b => { const c = b.querySelector('.sbx-cur'), r = b.querySelector('.sbx-seek'); if (c) c.textContent = sbFmt(t); if (r) { if (dur && +r.max !== Math.round(dur * 10) / 10) { r.max = Math.round(dur * 10) / 10; const dd = b.querySelector('.sbx-dur'); if (dd) dd.textContent = sbFmt(dur); } r.value = t; } }); }
 function sbBoxHTML(p, src = 'feed', opt = {}) {
-  const s = p && p.song; if (!s) return ''; SB.known.set(p.id, p); const th = s.theme || { kind: 'current' }, on = SB.id === p.id, playing = on && !SB.a.paused, mine = !!(p.author && p.author.handle && p.author.handle === socMe());
-  const pos = on ? SB.a.currentTime || 0 : 0, dur = (on && isFinite(SB.a.duration) && SB.a.duration) || s.duration || 0;
-  return `<div class="sbx${playing ? ' playing' : ''}" data-song="${esc(p.id)}" data-src="${esc(src)}" data-kind="${esc(th.kind)}" style="${sbVars(th)}">
+  const s = p && p.song; if (!s) return ''; SB.known.set(p.id, p); const th = s.theme || { kind: 'current' }, on = sbOn(p.id), pa = sbAud(p.id), playing = on && !pa.paused, mine = !!(p.author && p.author.handle && p.author.handle === socMe());
+  const pos = on ? pa.currentTime || 0 : 0, dur = (on && isFinite(pa.duration) && pa.duration) || s.duration || 0;
+  return `<div class="sbx${playing ? ' playing' : ''}" data-song="${esc(p.id)}" data-on="${on ? 1 : 0}" data-src="${esc(src)}" data-kind="${esc(th.kind)}" style="${sbVars(th)}">
     ${s.cover ? `<button class="sbx-cov zoom" data-act="sb-coverview" data-k="${esc(p.id)}" style="background-image:url('${socCss(socPic(s.cover))}')" title="Open the cover" aria-label="Open the cover of ${esc(s.title)}, full size"><i class="sbx-zm" aria-hidden="true">${ico('fullscr', 22)}</i></button>` : `<span class="sbx-cov">${ico('music', 28)}</span>`}
     <div class="sbx-m"><div class="sbx-t"><b title="${esc(s.title)}">${esc(s.title)}</b><span>${esc(s.artist || (p.author || {}).name || '')}</span></div>
       <div class="sbx-row"><button class="sbx-play" data-act="sb-play" data-k="${esc(p.id)}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(s.title)}" title="${playing ? 'Pause' : 'Play'}">${ico(playing ? 'pause' : 'play', 20)}</button>
@@ -15011,11 +15019,20 @@ function sbPaint(id) { const p = SB.known.get(id); if (!p) return; $$(`.sbx[data
 const sbMainPause = () => { if (S.playing) { try { toggle(); } catch (e) { Engine.pause(); } } };
 function sbPlay(id, at) {
   const p = SB.known.get(id); if (!p || !p.song) return; const box = $(`.sbx[data-song="${CSS.escape(id)}"]`);
-  if (SB.id === id && at == null) { if (SB.a.paused) { sbMainPause(); SB.a.play().catch(() => toast('Couldn\'t play this song')); } else SB.a.pause(); return; }
-  if (SB.id !== id) { const was = SB.id; SB.a.pause(); SB.id = id; SB.src = (box && box.dataset.src) || 'feed'; SB.heard = 0; SB.lastT = 0; SB.counted = false; SB.a.src = socPic(p.song.url); if (was) sbPaint(was); }
-  if (at != null) { const go = () => { try { SB.a.currentTime = at; } catch (e) { } }; if (SB.a.readyState >= 1) go(); else SB.a.addEventListener('loadedmetadata', go, { once: true }); }
-  sbMainPause(); SB.a.play().catch(() => toast('Couldn\'t play this song'));
+  if (id === 'draft') { /* the composer's preview: its own audio */
+    if (SB.id === id && at == null) { if (SB.a.paused) { sbMainPause(); SB.a.play().catch(() => toast('Couldn\'t play this song')); } else SB.a.pause(); return; }
+    if (SB.id !== id) { const was = SB.id; SB.a.pause(); SB.id = id; SB.src = 'feed'; SB.heard = 0; SB.lastT = 0; SB.counted = false; SB.a.src = socPic(p.song.url); if (was) sbPaint(was); }
+    if (at != null) { const go = () => { try { SB.a.currentTime = at; } catch (e) { } }; if (SB.a.readyState >= 1) go(); else SB.a.addEventListener('loadedmetadata', go, { once: true }); }
+    sbMainPause(); SB.a.play().catch(() => toast('Couldn\'t play this song')); return; }
+  if (sbPostOf() === id) { if (at == null) toggle(); else { Engine.seek(at); if (!S.playing) toggle(); else renderBar(); } return; }
+  SBSRC[id] = (box && box.dataset.src) || 'feed'; if (!SB.a.paused) SB.a.pause();
+  let t = S.tracks.find(x => x.post && x.post.id === id && !x.post.gone) || [...SBT.values()].find(x => x.post.id === id);
+  if (!t) { const s = p.song, url = socPic(s.url), ext = (String(s.url).match(/\.([a-z0-9]+)$/) || [, 'mp3'])[1];
+    t = newTrack(new Blob([], { type: s.type || 'audio/mpeg' }), s.title, s.artist || (p.author || {}).name || '', { status: 'final', file: false, ext, dur: Math.round(s.duration || 180), post: { id, url, handle: (p.author || {}).handle || '', cover: s.cover ? socPic(s.cover) : '' } }); SBT.set(t.id, t); srcs[t.id] = url; }
+  playTrack(t.id, [t.id]);
+  if (at != null) { const go = () => { try { audio.currentTime = at; } catch (e) { } }; if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true }); }
 }
+const SBSRC = {};
 async function sbCount(id, src) { if (!id || id === 'draft' || !socIn()) return; const r = await srvJson('POST', '/v1/posts/' + encodeURIComponent(id) + '/play', { source: src }).catch(() => null);
   if (r && r.ok) { const p = SB.known.get(id); if (p && p.song) { p.song.plays = r.data.plays; $$(`.sbx[data-song="${CSS.escape(id)}"] .sbx-plays`).forEach(e => { e.textContent = r.data.plays ? plural(r.data.plays, 'play') : ''; }); } } }
 ['play', 'pause', 'ended'].forEach(ev => SB.a.addEventListener(ev, () => { if (ev === 'ended') { if (!SB.counted && SB.heard >= (SB.a.duration || 0) * .85) { SB.counted = true; sbCount(SB.id, SB.src); } SB.a.currentTime = 0; } if (SB.id) sbPaint(SB.id); }));
@@ -15023,14 +15040,14 @@ SB.a.addEventListener('error', () => { if (SB.id && SB.a.src) toast('This song c
 SB.a.addEventListener('timeupdate', () => { const t = SB.a.currentTime, d = t - SB.lastT, dur = SB.a.duration || 0; if (d > 0 && d < 1.5) SB.heard += d; SB.lastT = t;
   if (!SB.counted && SB.heard >= Math.min(30, dur > 1 ? dur - .5 : 30)) { SB.counted = true; sbCount(SB.id, SB.src); }
   if (UI.sbSeeking) return; $$(`.sbx[data-song="${CSS.escape(SB.id || '')}"]`).forEach(b => { const c = b.querySelector('.sbx-cur'), r = b.querySelector('.sbx-seek'); if (c) c.textContent = sbFmt(t); if (r) { if (dur && +r.max !== Math.round(dur * 10) / 10) { r.max = Math.round(dur * 10) / 10; const dd = b.querySelector('.sbx-dur'); if (dd) dd.textContent = sbFmt(dur); } r.value = t; } }); });
-players.forEach(a => a.addEventListener('play', () => { if (!SB.a.paused) SB.a.pause(); })); /* the app's player starts: the song box stops */
+players.forEach(a => { a.addEventListener('play', () => { if (!SB.a.paused) SB.a.pause(); }); ['play', 'pause', 'ended', 'emptied', 'loadedmetadata'].forEach(ev => a.addEventListener(ev, () => { if (a === audio || ev === 'pause' || ev === 'emptied') sbSync(); })); a.addEventListener('timeupdate', () => sbTick(a)); a.addEventListener('seeked', () => sbTick(a)); }); /* the app's player starts: the draft preview stops; the song boxes mirror the main player */
 document.addEventListener('input', e => { const r = e.target; if (!(r && r.dataset && r.dataset.sbseek)) return; UI.sbSeeking = true; clearTimeout(UI.sbSeekT); UI.sbSeekT = setTimeout(() => { UI.sbSeeking = false; }, 300);
-  const b = r.closest('.sbx'), c = b && b.querySelector('.sbx-cur'); if (c) c.textContent = sbFmt(+r.value); if (SB.id === r.dataset.sbseek) SB.a.currentTime = +r.value; else sbPlay(r.dataset.sbseek, +r.value); });
+  const b = r.closest('.sbx'), c = b && b.querySelector('.sbx-cur'); if (c) c.textContent = sbFmt(+r.value); const sid = r.dataset.sbseek; if (sid === 'draft') { if (SB.id === sid) SB.a.currentTime = +r.value; else sbPlay(sid, +r.value); } else if (sbPostOf() === sid) { Engine.seek(+r.value); renderBar(); } else sbPlay(sid, +r.value); });
 /* songs from posts in the library: they play through the main player; a play counts after ~30 s, like in the feed */
 const LIBP = { id: null, heard: 0, last: 0, counted: false };
 players.forEach(a => a.addEventListener('timeupdate', () => { if (a !== audio) return; const t = trk(S.cur); if (!t || !t.post || t.post.gone) return;
   if (LIBP.id !== t.id) Object.assign(LIBP, { id: t.id, heard: 0, last: a.currentTime, counted: false }); const d = a.currentTime - LIBP.last; if (d > 0 && d < 1.5) LIBP.heard += d; LIBP.last = a.currentTime;
-  if (!LIBP.counted && LIBP.heard >= Math.min(30, (a.duration || 30) - .5)) { LIBP.counted = true; sbCount(t.post.id, 'library'); } }));
+  if (!LIBP.counted && LIBP.heard >= Math.min(30, (a.duration || 30) - .5)) { LIBP.counted = true; sbCount(t.post.id, SBSRC[t.post.id] || 'library'); } }));
 function socLibBoot() { for (const t of S.tracks) if (t.post) srcs[t.id] = t.post.gone ? '' : t.post.url; }
 function sbLibAdd(p) {
   if (S.tracks.some(t => t.post && t.post.id === p.id)) return; const s = p.song, url = socPic(s.url), ext = (String(s.url).match(/\.([a-z0-9]+)$/) || [, 'mp3'])[1];
