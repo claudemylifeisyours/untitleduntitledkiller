@@ -98,7 +98,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     console.log('   ', JSON.stringify(G));
     const flat = G.flat(); ok(flat.indexOf('Replace audio') > flat.indexOf('Notes') && flat.indexOf('Add to queue') > flat.indexOf('Replace audio'), 'Insights, Notes, Replace audio, Add to queue in one card', G);
     ok(G.some(g => g.join(',').startsWith('Export')) && flat.includes('Duplicate'), 'Export, Move, Duplicate in their card', G);
-    ok(G[G.length - 1].includes('Delete'), 'Delete is last', G);
+    ok(G[G.length - 1].includes('Delete…'), 'Delete… is last (it opens the delete window)', G);
     await shot('tm-details');
 
     console.log('Replace audio');
