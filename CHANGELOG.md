@@ -12,6 +12,17 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.150 · 2026-11-30
+
+- One Artist profile: the Music Store artist page and your artist profile are now the same page, with your Social profile on the right. Play albums you own right from it.
+- Your Artist profile keeps its own bio, picture, location, website, Instagram and TikTok, separate from your Social profile. Edit it with Edit page.
+- Settings › Storage: a simple Auto sync switch. On: every project, album and CD design syncs to your cloud by itself.
+- Your own albums and their Music Store versions are now two separate things: your project goes to your Archive and stays yours to edit; the Store version is a read-only copy. Deleting one never touches the other.
+- Music Store for Artists: a website for your releases (sales, new releases and editions, new covers, bonus tracks, vinyl). Open it from the Music Store or your Artist profile.
+- Albums in the Music Store can have a vinyl: switch between CD and Vinyl on the album page.
+- Content Drawer covers: double-click opens the cover; right-click to link a Photoshop or Illustrator file or save it to the cloud.
+- The Unmixed status dot no longer squeezes into a line. Play on says just "No other devices are online".
+
 ## 2.0.149 · 2026-11-29
 
 - Creator project screen: CDs come first, then Vinyls and Covers. Drag a section's heading to put them in any order, and drag covers to reorder them.
