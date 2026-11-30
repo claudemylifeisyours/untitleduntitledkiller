@@ -17361,7 +17361,9 @@ addEventListener('drop', e => { if (!e.defaultPrevented) e.preventDefault(); });
 document.addEventListener('dragover', e => { if (!UI.navDrag) return; const b = e.target.closest && e.target.closest('[data-navdrag]'); if (!b) return; e.preventDefault(); const r = b.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; $$('.navbtn.nav-before, .navbtn.nav-after').forEach(x => x.classList.remove('nav-before', 'nav-after')); if (b.dataset.navdrag !== UI.navDrag) b.classList.add(after ? 'nav-after' : 'nav-before'); });
 document.addEventListener('drop', e => { if (!UI.navDrag) return; const b = e.target.closest && e.target.closest('[data-navdrag]'); if (!b) return; e.preventDefault(); const from = UI.navDrag, to = b.dataset.navdrag, after = b.classList.contains('nav-after'); UI.navDrag = null;
   const cur = [...document.querySelectorAll('#side [data-navdrag]')].map(x => x.dataset.navdrag).filter(v => v !== from); if (from !== to) { cur.splice(cur.indexOf(to) + (after ? 1 : 0), 0, from); S.navOrder = cur; save(); refresh(); } });
-document.addEventListener('dragend', () => { if (!UI.navDrag) return; UI.navDrag = null; $$('.nav-dragging, .nav-before, .nav-after').forEach(x => x.classList.remove('nav-dragging', 'nav-before', 'nav-after')); });
+/* owner: a sidebar item must never stay dim: the drag look is cleared on every way a drag can end (dragend, drop, a cancelled start, the next click) */
+const navDragClean = () => { UI.navDrag = null; $$('.nav-dragging, .nav-before, .nav-after').forEach(x => x.classList.remove('nav-dragging', 'nav-before', 'nav-after')); };
+['dragend', 'drop'].forEach(k => document.addEventListener(k, () => setTimeout(navDragClean, 0), true)); document.addEventListener('pointerdown', () => { if (document.querySelector('.nav-dragging')) navDragClean(); }, true);
 function caCount() { const n = $('#ca-n'); if (n) n.textContent = $$('#ca-list [data-caid]:checked').length + ' chosen'; }
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.caid) caCount(); });
 function cloudPaint() { if (S.view === 'settings') { const el = $('#cloudrow'); if (el) el.outerHTML = cloudRow(); } }
