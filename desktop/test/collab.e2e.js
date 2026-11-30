@@ -179,6 +179,9 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('a contribution needs a file', await until(E, () => /Choose at least one file/.test((document.querySelector('#cf-err') || {}).textContent || '')));
   await chooseFiles(E, [{ name: 'Alpha mix 2.wav', buf: WAV[3] }, { name: 'Alpha vocal stem.wav', buf: WAV[4] }], '[data-act="co-pick"]');
   ok('two files wait in the form', await until(E, () => document.querySelectorAll('.co-fc').length === 2));
+  await ev(E, async () => { const mk = (path, txt) => { const f = new File([txt], path.split('/').pop()); Object.defineProperty(f, 'webkitRelativePath', { value: path }); return f; }; await coAddFolder([mk('Alpha FLP/Alpha.flp', 'flp'), mk('Alpha FLP/Samples/kick.wav', 'kick'), mk('Alpha FLP/Samples/snare.wav', 'snare')]); });
+  ok('Choose folder: the folder is zipped into one package (name.zip, 3 files) with its folder structure', await until(E, () => { const c = [...document.querySelectorAll('.co-fc')].pop(); return document.querySelectorAll('.co-fc').length === 3 && /Alpha FLP\.zip/.test(c.textContent) && /3 files/.test(c.textContent); }) && await ev(E, async () => { const f = coS().form.files[2], z = await JSZip.loadAsync(f.blob); return f.type === 'application/zip' && !!z.file('Alpha FLP/Samples/kick.wav') && !!z.file('Alpha FLP/Alpha.flp'); }) && await ev(E, () => !!document.querySelector('[data-act="co-pickdir"]')));
+  await E.w.click('.co-fc:nth-child(3) [data-act="co-rmfile"]'); await until(E, () => document.querySelectorAll('.co-fc').length === 2);
   const store0 = { o: (await db.prepare("SELECT bytes FROM cloud_users WHERE uid = 'uolivia1'").first()).bytes, e: ((await db.prepare("SELECT bytes FROM cloud_users WHERE uid = 'ueddie01'").first()) || { bytes: 0 }).bytes };
   await E.w.selectOption('#cf-item', proj.a); await E.w.selectOption('#cf-for', 'Mixing improvements'); await both(E, 'contribution-form'); await E.w.click('[data-act="co-submit"]');
   ok('Eddie sent it: the form closes and the owner is named', await until(E, () => !document.querySelector('#coov') && (window.__t || []).some(t => /Sent to Olivia Owner/.test(t))));
@@ -284,6 +287,11 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('Unlock brings it back for Eddie', (await call(U.eddie, '/v1/collab/p/' + pid)).j.folders.length === 1);
 
   /* ---------- remove people: with a copy, and without ---------- */
+  { const r = await ev(O, async (cid) => { const c = col(cid), t = colTracks(c)[0], out = []; S.coSeen = S.coSeen || {};
+      for (const [i, name] of [[0, 'Alpha v2.flp'], [1, 'Alpha live.als']]) { const k = 'coseen-test-' + i; await DB.put(k, new Blob([name])); S.coSeen['xflp:' + i] = k; }
+      const n0 = (t.links || []).length; await coApply({ c, x: { id: 'xflp', area: 'projectfiles', item: t.id, member: 'ueddie01', files: [{ n: 0, name: 'Alpha v2.flp' }, { n: 1, name: 'Alpha live.als' }] }, pid: 'p' }, ['f0', 'f1']);
+      return { added: t.links.length - n0, daws: t.links.slice(n0).map(l => l.daw), paths: t.links.slice(n0).map(l => l.path), def: t.linkDef === t.links.length - 1, old: n0 === 0 || !!t.links[n0 - 1] }; }, CID);
+    ok('an updated FLP (and an Ableton set) from a collaborator becomes a new project file version on the song; the old one is kept', r.added === 2 && r.daws.join() === 'fl,ableton' && r.paths.join() === 'Alpha v2.flp,Alpha live.als' && r.def && r.old, r); }
   await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(500); await coFromMenu(); await until(O, () => document.querySelectorAll('.co-mem').length === 2);
   await O.w.click('.co-mem[data-co-m="ugina001"] [data-act="co-remove"]');
   ok('Remove asks, with the option to send them a copy of their contributions (off by default)', await until(O, () => !!document.querySelector('.co-ask #co-copy') && document.querySelector('#co-copy').checked === false && /Send them a copy of their contributions/.test(document.querySelector('.co-ask').textContent)));
