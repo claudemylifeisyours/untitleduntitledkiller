@@ -71,7 +71,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
     return o.w.evaluate(pred => { const M = msgM(), c = M.chats.find(new Function('c', 'return ' + pred)); if (!c) return false; M.box = c.archived ? 'archived' : 'inbox'; msgOpenChat(c.id); return c.id; }, pred); };
   const texts = o => o.w.evaluate(() => [...document.querySelectorAll('#soc-mcb .mb .mb-t')].map(e => e.textContent));
   const bubble = (o, text) => o.w.evaluate(t => { const b = [...document.querySelectorAll('#soc-mcb .mb[data-id]')].find(x => (x.querySelector('.mb-t') || {}).textContent === t); return b ? b.dataset.id : null; }, text);
-  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('#msg-pin2'), null, 30000); await o.w.fill('#msg-pin', pin); await o.w.fill('#msg-pin2', pin); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000); };
+  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('#msg-pin2'), null, 30000); await o.w.fill('#msg-pin', pin); await o.w.fill('#msg-pin2', pin); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
 
   const A = await open('alice', 'cfg-a'), B = await open('bob', 'cfg-b'), C = await open('cara', 'cfg-c');
   ok('three app windows have messages on (keys made in each)', await setup(A, '1234') && await setup(B, '5678') && await setup(C, '2468'));
@@ -79,8 +79,19 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
 
   if (want('dm')) {
   /* ---------- 1. replies, reactions ---------- */
+  /* bh-msgui: New message is a small popover; it opens only from its button and never stays */
+  const pop = () => A.w.evaluate(() => !!document.querySelector('#msg-newpop'));
+  ok('new message: closed to start with; the list has no inline To field, pills or tabs', !(await pop()) && await A.w.evaluate(() => !document.querySelector('#soc-ml #msg-to, #soc-ml .sm-new, #soc-ml .sm-tabs, #soc-ml .sm-newb')));
+  await A.w.click('#soc-mh [data-act="msg-new"]'); await until(A, () => !!document.querySelector('#msg-newpop'));
+  ok('new message: a search field and New group, New channel and Join by link', await A.w.evaluate(() => { const p = document.querySelector('#msg-newpop'); return !!p.querySelector('input#msg-to') && ['New group', 'New channel', 'Join by link'].every(t => [...p.querySelectorAll('.mnp-a')].some(b => b.textContent.trim() === t)); }));
+  await tone(A, 'dark'); await shot(A, 'new-message');
+  await A.w.keyboard.press('Escape'); ok('new message: Esc closes it', !(await pop()));
+  await A.w.click('#soc-mh [data-act="msg-new"]'); await A.w.click('#soc-ml .sm-search input'); ok('new message: a click outside closes it', !(await pop()));
+  await A.w.click('#soc-mh [data-act="msg-new"]'); await A.w.click('#soc-mh [data-act="msg-tg-foldmenu"]'); ok('new message: switching filters closes it', !(await pop())); await A.w.keyboard.press('Escape');
+  ok('new message: nothing about it is saved', await A.w.evaluate(() => !/newOpen|newpop/i.test(JSON.stringify(S)) && !/newpop/i.test(JSON.stringify(Object.assign({}, localStorage)))));
   await A.w.click('#soc-mh [data-act="msg-new"]'); await A.w.fill('#msg-to', 'bob'); await A.w.press('#msg-to', 'Enter');
   ok('alice: a DM with @bob opens', await until(A, () => !!document.querySelector('#soc-mtext') && /Bob/.test(document.querySelector('#soc-mch').textContent)));
+  ok('new message: starting a chat closes it', !(await pop()));
   for (const t of [secret('The mix is at 92 bpm, does it drag?'), secret('Second take is uploading'), secret('Typo here: teh kick')]) { await A.w.click('#soc-mtext'); await A.w.keyboard.type(t); await A.w.keyboard.press('Enter'); await until(A, t => [...document.querySelectorAll('#soc-mcb .mb.me:not(.pend) .mb-t')].some(e => e.textContent === t), t); }
   await openChat(B, "c.kind === 'dm'");
   ok('bob: alice\'s messages decrypt in his app', await until(B, () => [...document.querySelectorAll('#soc-mcb .mb-t')].some(e => /92 bpm/.test(e.textContent))));
@@ -174,16 +185,16 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   await A.w.evaluate(() => act('msg-tg-fwdset', { dataset: {} }));
 
   /* ---------- 7. folders, pinned and archived chats ---------- */
-  const pickFold = async k => { await A.w.click('#soc-ml [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx')); await A.w.click(`#ctx [data-act="msg-tg-folder"][data-k="${k}"]`); }; /* owner: the folders are one sorting key with a menu */
-  await A.w.click('#soc-ml [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx'));
+  const pickFold = async k => { await A.w.click('#soc-mh [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx')); await A.w.click(`#ctx [data-act="msg-tg-folder"][data-k="${k}"]`); }; /* owner: the folders are one sorting key with a menu */
+  await A.w.click('#soc-mh [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx'));
   ok('folders: one sorting key; its menu has All, Personal, Groups, Channels, Unread and New folder', await A.w.evaluate(() => ['All', 'Personal', 'Groups', 'Channels', 'Unread'].every(l => [...document.querySelectorAll('#ctx [data-act="msg-tg-folder"]')].some(b => b.textContent.startsWith(l))) && !!document.querySelector('#ctx [data-act="msg-tg-newfolder"]') && document.querySelectorAll('#soc-ml .sm-folds [data-act="msg-tg-folder"]').length === 0));
   await A.w.keyboard.press('Escape');
-  await A.w.click('#soc-ml [data-act="msg-tg-saved"]'); await until(A, () => msgM().chats.some(c => c.kind === 'self'));
+  await A.w.click('#soc-mh [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx')); await A.w.click('#ctx [data-act="msg-tg-saved"]'); await until(A, () => msgM().chats.some(c => c.kind === 'self'));
   await A.w.click('#soc-mtext'); await A.w.keyboard.type(secret('Alice notes: master by Friday')); await A.w.keyboard.press('Enter'); await sleep(800);
-  await A.w.click('#soc-ml [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx')); await A.w.click('#ctx [data-act="msg-tg-newfolder"]'); await until(A, () => !!document.querySelector('#tg-fname'));
+  await A.w.click('#soc-mh [data-act="msg-tg-foldmenu"]'); await until(A, () => !!document.querySelector('#ctx')); await A.w.click('#ctx [data-act="msg-tg-newfolder"]'); await until(A, () => !!document.querySelector('#tg-fname'));
   await A.w.fill('#tg-fname', secret('Studio crew')); const dmA = await A.w.evaluate(() => msgM().chats.find(c => c.kind === 'dm').id); await A.w.check(`#modal [data-fchat="${dmA}"]`);
   await shot(A, 'folder-window', false); await A.w.click('#modal [data-act="msg-tg-foldsave"]');
-  ok('folders: a custom folder shows only its chats', await until(A, () => { const on = document.querySelector('#soc-ml .sm-fsort'); return on && /Studio crew/.test(on.textContent) && document.querySelectorAll('#soc-ml .sm-row').length === 1; }));
+  ok('folders: a custom folder shows only its chats', await until(A, () => { const on = document.querySelector('#soc-mh .sm-fsort'); return on && /Studio crew/.test(on.textContent) && document.querySelectorAll('#soc-ml .sm-row').length === 1; }));
   ok('folders: saved encrypted on the server (no folder name, no chat ids)', await (async () => { await sleep(800); const r = await db.prepare("SELECT blob FROM msg_prefs WHERE uid = 'ua'").first(); return r && r.blob.length > 40 && !r.blob.includes('Studio') && !Buffer.from(r.blob, 'base64').toString('latin1').includes('Studio'); })());
   await pickFold('personal'); ok('folders: Personal has the DM and Saved Messages', await until(A, () => document.querySelectorAll('#soc-ml .sm-row').length === 2));
   await pickFold('all');
@@ -191,11 +202,19 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   ok('chat list: pin a chat to the top', await until(A, id => document.querySelector('#soc-ml .sm-row').dataset.k === id && !!document.querySelector(`#soc-ml .sm-row[data-k="${id}"] .sm-pinned`), dmA));
   const selfA = await A.w.evaluate(() => msgM().chats.find(c => c.kind === 'self').id);
   await A.w.click(`#soc-ml .sm-row[data-k="${selfA}"]`, { button: 'right' }); await A.w.click('#ctx .ctx-i[data-act="msg-tg-carch"]');
-  ok('chat list: archive a chat; the archive button counts it', await until(A, id => !document.querySelector(`#soc-ml .sm-row[data-k="${id}"]`) && /1/.test((document.querySelector('#soc-ml [data-act="msg-tg-archbox"]') || {}).textContent || ''), selfA));
-  await A.w.click('#soc-ml [data-act="msg-tg-archbox"]'); ok('chat list: Archived chats lists it', await until(A, id => !!document.querySelector(`#soc-ml .sm-row[data-k="${id}"]`), selfA));
+  ok('chat list: archive a chat; it leaves the list', await until(A, id => !document.querySelector(`#soc-ml .sm-row[data-k="${id}"]`), selfA)); await A.w.click('#soc-mh [data-act="msg-tg-foldmenu"]'); ok('chat list: the filter menu counts the archive', await until(A, () => /\(1\)/.test((document.querySelector('#ctx [data-act="msg-tg-archbox"]') || {}).textContent || ''))); await A.w.click('#ctx [data-act="msg-tg-archbox"]'); ok('chat list: Archived chats lists it', await until(A, id => !!document.querySelector(`#soc-ml .sm-row[data-k="${id}"]`), selfA));
   await shot(A, 'archived-chats');
   await A.w.click('#soc-ml [data-act="msg-tg-unarch"]'); await A.w.evaluate(id => tgPrefs(id, { archived: false }), selfA);
   await pickFold('all'); await shot(A, 'folders-pinned');
+  /* bh-msgui: the hover ⋯ menu and the right-click menu, the unread count and the online dot */
+  await A.w.evaluate(() => { UI.msgPres = { bob: { at: Date.now() + 6e5, on: true } }; msgPaintRows(); });
+  ok('list: the green online dot sits on the avatar where activity is shared', await A.w.evaluate(() => !!document.querySelector('#soc-ml .sm-row .sm-on')));
+  await A.w.hover('#soc-ml .sm-rw'); await A.w.click('#soc-ml .sm-rw .sm-more'); await until(A, () => !!document.querySelector('#ctx'));
+  ok('list: the ⋯ menu has Pin or Unpin, Mute and Delete', await A.w.evaluate(() => { const t = [...document.querySelectorAll('#ctx .ctx-i')].map(b => b.textContent.trim()); return /^(Pin|Unpin)$/.test(t[0]) && /^(Mute|Unmute)$/.test(t[1]) && t.includes('Delete'); }));
+  await shot(A, 'list-more-menu', false); await A.w.keyboard.press('Escape'); await A.w.click('#soc-ml .sm-row', { button: 'right' }); await until(A, () => !!document.querySelector('#ctx'));
+  ok('list: a right-click opens the same menu', await A.w.evaluate(() => { const t = [...document.querySelectorAll('#ctx .ctx-i')].map(b => b.textContent.trim()); return /^(Pin|Unpin)$/.test(t[0]) && /^(Mute|Unmute)$/.test(t[1]) && t.includes('Delete'); }));
+  await A.w.keyboard.press('Escape'); await A.w.hover('#soc-ml .sm-rw'); await shot(A, 'list-online-hover'); await A.w.evaluate(() => { UI.msgPres = {}; msgPaintRows(); });
+  ok('list: the search field filters by name and preview', await (async () => { await A.w.fill('#msg-lq', 'zzzz-nothing'); const none = await until(A, () => !document.querySelector('#soc-ml .sm-row') && /No chats match/.test(document.querySelector('#soc-ml').textContent)); await A.w.fill('#msg-lq', ''); return none && await until(A, () => !!document.querySelector('#soc-ml .sm-row')); })());
 
   }
   if (want('group')) {

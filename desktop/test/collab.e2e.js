@@ -109,10 +109,10 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   /* ---------- a Social invite: a card in a chat, accepted from the card ---------- */
   await ev(O, () => coClose()); await ev(O, () => { S.view = 'social'; refresh(); }); await sleep(1200);
   await O.w.fill('#msg-pin', '1234'); await O.w.fill('#msg-pin2', '1234'); await O.w.click('[data-act="msg-setup"]');
-  ok('owner: messages set up', await until(O, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
+  ok('owner: messages set up', await until(O, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
   await ev(G, () => { S.view = 'social'; refresh(); }); await sleep(1200);
   await G.w.fill('#msg-pin', '5678'); await G.w.fill('#msg-pin2', '5678'); await G.w.click('[data-act="msg-setup"]');
-  ok('gina: messages set up', await until(G, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
+  ok('gina: messages set up', await until(G, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
   await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(700); await coFromMenu(); await until(O, () => !!document.querySelector('#co-fh'));
   await O.w.fill('#co-fh', '@gina'); await O.w.selectOption('#co-frole', 'graphic'); await O.w.click('[data-act="co-friend"]');
   ok('owner: the Social invite is sent, with a card in the chat', await until(O, () => /@gina was invited \(a card is in your chat/.test((document.querySelector('#co-msg') || {}).textContent || ''), null, 30000));

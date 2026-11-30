@@ -144,7 +144,7 @@ async function outbound(req) {
   await A.w.fill('#msg-pin', '1234'); await A.w.fill('#msg-pin2', '9999'); await A.w.click('[data-act="msg-setup"]');
   ok('messages: PINs that differ are refused', await until(A, () => /don.t match/.test((document.querySelector('#soc-mb .soc-err') || {}).textContent || '')));
   await A.w.fill('#msg-pin', '1234'); await A.w.fill('#msg-pin2', '1234'); await A.w.click('[data-act="msg-setup"]');
-  ok('messages: set up (identity, device, PIN backup)', await until(A, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
+  ok('messages: set up (identity, device, PIN backup)', await until(A, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
   const idA = await db.prepare("SELECT * FROM msg_identities WHERE uid = 'ua'").first(), devA = (await db.prepare("SELECT * FROM devices WHERE uid = 'ua'").all()).results, bkA = await db.prepare("SELECT * FROM key_backups WHERE uid = 'ua'").first();
   ok('messages: the server has the public keys, one device and a PIN backup', !!idA && devA.length === 1 && !!bkA && !/"d"/.test(idA.ecdh_pub + idA.sign_pub + devA[0].ecdh_pub), { devs: devA.length });
   ok('messages: the keys are kept in this computer\'s IndexedDB, private keys not extractable', await A.w.evaluate(async () => { const k = await MSGDB.get('keys:ua'); return !!k && k.device.ecdh.privateKey instanceof CryptoKey && k.device.ecdh.privateKey.extractable === false && k.identity.id === '@ua'; }));
@@ -152,7 +152,7 @@ async function outbound(req) {
   const B = await open('bob', 'cfg-b'); await go(B, 'social');
   ok('bob: feed loads in his own window', await until(B, () => document.querySelectorAll('#soc-fb .po[data-post]').length >= 1));
   await B.w.fill('#msg-pin', '5678'); await B.w.fill('#msg-pin2', '5678'); await B.w.click('[data-act="msg-setup"]');
-  ok('bob: messages set up', await until(B, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
+  ok('bob: messages set up', await until(B, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
 
   await A.w.click('#soc-mh [data-act="msg-new"]'); await A.w.fill('#msg-to', 'bob'); await A.w.press('#msg-to', 'Enter');
   ok('alice: a new chat with @bob opens', await until(A, () => !!document.querySelector('#soc-mtext') && /Bob/.test((document.querySelector('#soc-mch') || {}).textContent || '')));
@@ -168,16 +168,18 @@ async function outbound(req) {
   ok('server: no plaintext in messages (not even base64)', rows.length > 100 && !/pineapple/i.test(rows) && !rows.includes(Buffer.from('pineapple').toString('base64').slice(0, 10)) && !/Cover idea/.test(rows));
   ok('server: the picture is stored encrypted (no PNG/WebP header)', blobs.length === 1 && !/PNG|WEBP|RIFF/.test(blobText.slice(0, 64)), blobs.length);
   /* bob: a request (he doesn't follow alice) */
-  ok('bob: the chat lands in Requests', await until(B, () => /Requests\s*1/.test((document.querySelector('#soc-ml .sm-tabs') || {}).textContent || ''), null, 20000));
+  ok('bob: the chat lands in Requests', await until(B, () => (document.querySelector('#soc-mh .sm-rq') || {}).textContent === '1', null, 20000));
   ok('bob: the sidebar shows a count on Social (the request plus his new notifications)', await until(B, () => { const t = (document.querySelector('#side .navbtn[data-view="social"] em') || {}).textContent; return UI.socBadge === 1 && +t === 1 + (UI.socNotifN || 0); }));
-  await B.w.click('#soc-ml [data-act="msg-box"][data-k="requests"]');
+  await B.w.click('#soc-mh [data-act="msg-tg-foldmenu"]'); await B.w.click('#ctx [data-act="msg-tg-folder"][data-k="requests"]');
+  ok('requests: the list shows Accept and Delete on the request, and no inline To field, pills or popover', await until(B, () => !!document.querySelector('#soc-ml .sm-reqb [data-act="msg-accept"]') && !!document.querySelector('#soc-ml .sm-reqb [data-act="msg-decline"]') && !document.querySelector('#soc-ml #msg-to, #soc-ml .sm-new, #soc-ml .sm-newb, #msg-newpop')));
+  for (const t of ['dark', 'light']) { await B.w.evaluate(t => act('pref-theme', { dataset: { k: t } }), t); await sleep(450); await shot(B, 'requests-filter-' + t); }
   ok('bob: the request preview is decrypted on his computer', await until(B, () => /You: |Cover idea|pineapple/.test((document.querySelector('#soc-ml .sm-row') || {}).textContent || '')));
   await B.w.click('#soc-ml .sm-row');
-  ok('bob: the request shows Accept, Delete, Block', await until(B, () => !!document.querySelector('[data-act="msg-accept"]') && !!document.querySelector('[data-act="msg-block"]')));
+  ok('bob: the request shows Accept, Delete, Block', await until(B, () => !!document.querySelector('#soc-mc [data-act="msg-accept"]') && !!document.querySelector('#soc-mc [data-act="msg-block"]')));
   ok('bob: alice\'s text decrypts for bob', await until(B, () => [...document.querySelectorAll('#soc-mcb .mb:not(.me) .mb-t')].some(e => /pineapple-71/.test(e.textContent))));
   ok('bob: alice\'s picture decrypts for bob', await until(B, () => { const i = document.querySelector('#soc-mcb .mb:not(.me) .mb-img img'); return i && i.complete && i.naturalWidth > 100; }));
-  await B.w.click('[data-act="msg-accept"]');
-  ok('bob: accepted, the chat moves to Chats', await until(B, () => !document.querySelector('[data-act="msg-accept"]') && !!document.querySelector('#soc-mtext')));
+  await B.w.click('#soc-mc [data-act="msg-accept"]');
+  ok('bob: accepted, the chat moves to Chats', await until(B, () => !document.querySelector('#soc-mc [data-act="msg-accept"]') && !!document.querySelector('#soc-mtext')));
   ok('alice: her last message shows Seen once bob has read it', await until(A, () => /Seen/.test((document.querySelector('#soc-mcb') || {}).textContent || ''), null, 20000));
   await B.w.evaluate(() => { const M = msgM(); if (!M.open) { const c = M.chats[0]; if (c) msgOpenChat(c.id); } });
   await until(B, () => !!document.querySelector('#soc-mtext'));
@@ -218,7 +220,7 @@ async function outbound(req) {
   await A2.w.fill('#msg-pin', '0000'); await A2.w.click('[data-act="msg-unlock"]');
   ok('new computer: a wrong PIN says how many tries are left', await until(A2, () => /9 tries left/.test((document.querySelector('#soc-mb') || {}).textContent || ''), null, 30000));
   await A2.w.fill('#msg-pin', '1234'); await A2.w.click('[data-act="msg-unlock"]');
-  ok('new computer: the right PIN unlocks', await until(A2, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
+  ok('new computer: the right PIN unlocks', await until(A2, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
   ok('new computer: two devices for alice now', (await db.prepare("SELECT COUNT(*) n FROM devices WHERE uid = 'ua' AND revoked IS NULL").first()).n === 2);
   await A2.w.evaluate(() => { const M = msgM(), c = M.chats.find(x => x.kind === 'dm'); msgOpenChat(c.id); });
   ok('new computer: old messages decrypt with the restored identity', await until(A2, () => [...document.querySelectorAll('#soc-mcb .mb-t')].some(e => /pineapple-71/.test(e.textContent)) && [...document.querySelectorAll('#soc-mcb .mb-t')].some(e => /stems tonight/.test(e.textContent)), null, 20000));
@@ -524,7 +526,7 @@ async function outbound(req) {
   ok('bar: More has the panel layouts, Refresh and Settings', await until(A, () => { const t = (document.querySelector('#ctx') || {}).textContent || ''; return /Side by side/.test(t) && /Stacked/.test(t) && /Swap feed and messages/.test(t) && /Refresh the feed/.test(t) && /Settings/.test(t); }));
   await A.w.keyboard.press('Escape'); await A.w.evaluate(() => closeCtx());
   ok('bar: the app\'s own account button is at the right end of The Stream tab bar, clear of its buttons', await A.w.evaluate(() => { const ch = document.querySelector('#acctchip'), r = ch.getBoundingClientRect(), h = document.querySelector('#stm-tabs'); if (getComputedStyle(ch).display === 'none' || !h) return false; const hr = h.getBoundingClientRect(), cy = (r.top + r.bottom) / 2; return cy >= hr.top && cy <= hr.bottom && [...h.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.left - 4); }));
-  await A.w.dragAndDrop('#soc-fh', '#soc-mslot .sm-tabs', { sourcePosition: { x: 5, y: 8 } });
+  await A.w.dragAndDrop('#soc-fh', '#soc-mslot .sm-search', { sourcePosition: { x: 5, y: 8 } });
   ok('panels: dragging the feed header onto Messages swaps them', await until(A, () => socLay().first === 'msg' && document.querySelector('.soc-msg').getBoundingClientRect().left < document.querySelector('.soc-feed').getBoundingClientRect().left));
   await shot(A, 'swapped-1500');
   ok('panels: swapped, the account button stays at the right end of the tab bar', await A.w.evaluate(() => { const r = document.querySelector('#acctchip').getBoundingClientRect(), h = document.querySelector('#stm-tabs').getBoundingClientRect(); return (r.top + r.bottom) / 2 >= h.top && (r.top + r.bottom) / 2 <= h.bottom; }));
@@ -834,6 +836,6 @@ async function badges({ A, B, call, db, until, shot }) {
   await B.w.evaluate(() => { UI.socNotifAt = 0; act('soc-nav', { dataset: { k: 'notif' } }); });
   ok('badges: in notifications', await until(B, () => [...document.querySelectorAll('.nt')].some(x => /Tamed/.test(x.textContent) && !!x.querySelector('.pb-founder')), null, 15000));
   ok('badges: in a chat with a verified person (alice\'s chat with bob)', await A.w.evaluate(async () => { const M = msgM(), c = M.chats.find(x => x.kind === 'dm'); if (!c) return false; await srvJson('GET', '/v1/u/bob').then(r => { if (r.ok) UI.soc.people.bob = r.data.profile || r.data; }); msgPaint(); msgOpenChat(c.id); await new Promise(r => setTimeout(r, 600)); return !!document.querySelector('#soc-ml .sm-row .pb-verified') && !!document.querySelector('#soc-mch .pb-verified'); }));
-  await A.w.evaluate(() => act('msg-close', { dataset: {} })); await until(A, () => !!document.querySelector('#soc-mslot .sm-tabs'));
+  await A.w.evaluate(() => act('msg-close', { dataset: {} })); await until(A, () => !!document.querySelector('#soc-mslot .sm-search'));
   await B.w.evaluate(() => act('soc-nav', { dataset: { k: 'home' } }));
 }
