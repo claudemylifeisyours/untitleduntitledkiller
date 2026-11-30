@@ -115,9 +115,10 @@ function drawEdit() {
     + '</ol><div class="row gap"><button class="sm" data-a="songs">Add songs</button><input type="file" id="songs-f" accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus,.aif,.aiff,audio/*" multiple hidden></div></div>'
     + '<div class="card"><h2>Formats</h2><p class="faint small">Digital comes with every release. Add a CD, a vinyl or both: buyers and owners see them in the Store and the CD Player. Upload the panels you export from the CD Creator (Export kit: PNG or JPEG files, or the kit .zip).</p>'
     + kitRow('cd', r.cdkit, 'CD', 'Booklet front, booklet inside, tray card, under the tray, disc face.') + kitRow('vinyl', r.vinylkit, 'Vinyl', 'Sleeve front, back and spine, inner sleeve (both sides), label side A and B.') + '</div>'
+    + packsCard()
     + '<div class="card"><h2>Family</h2><p class="faint small">' + (editions.length ? 'Editions of this album: ' + editions.map(function (x) { return '<a data-a="open" data-id="' + esc(x.id) + '">' + esc(x.title) + '</a>'; }).join(', ') + '. ' : '') + 'A deluxe or a sequel starts as a new draft with this release\'s cover and details.</p><div class="row gap"><button class="sm" data-a="fam" data-k="deluxe">Make a deluxe</button><button class="sm" data-a="fam" data-k="sequel">New sequel</button></div></div>'
     + '<div class="card"><h2>Music Store</h2>' + pubBox(r) + '</div>';
-  hookImp(); drawImp();
+  hookImp(); drawImp(); drawPacks();
   var c = $('#cover-f'); if (c) c.onchange = function () { var f = c.files[0]; c.value = ''; if (f) doCover(f); };
   var s = $('#songs-f'); if (s) s.onchange = function () { var fs = Array.prototype.slice.call(s.files); s.value = ''; if (fs.length) doSongs(fs); };
   ['cd', 'vinyl'].forEach(function (kd) { var k = $('#kit-' + kd); if (k) k.onchange = function () { var fs = Array.prototype.slice.call(k.files); k.value = ''; if (fs.length) doKit(kd, fs); }; });
@@ -275,6 +276,25 @@ Object.assign(ACT, {
 });
 function impCard() { return '<div class="card"><h2>Quick start</h2><p class="faint small">Fill the release in one go. A zip can hold the cover, the songs (numbered names, or a tracklist .txt / .json) and a folder named Artist - Title. Or take a project from your Compass cloud library. You see what was found before anything is saved.</p><div class="row gap"><button data-a="zip">Upload release zip</button><button data-a="lib">Add from my library</button><input type="file" id="zip-f" accept=".zip,application/zip" hidden></div><div id="imp"></div></div>'; }
 
+/* ---------- wholesale code packs: make a pack for this release, print its sheets (PDF or CSV). The codes stay on the server: only the holder downloads them ---------- */
+function packsCard() { return '<div class="card"><h2>Code packs</h2><p class="faint small">One-time codes for this release, to sell to shops and vendors (or keep for yourself). Each code gives one copy on Compass. Make a pack, then print its sheets: every code as text, a barcode and a QR that opens the redeem page, with the cover, title, artist and how to redeem. Only the account that holds a pack can download its codes.</p>'
+  + '<div class="two"><div><label for="pk-qty">How many codes</label><input id="pk-qty" inputmode="numeric" value="500"></div><div><label for="pk-vendor">Sell it to a vendor (Compass username, optional)</label><input id="pk-vendor" maxlength="40" placeholder="Keep it myself" autocomplete="off"></div></div>'
+  + '<label for="pk-note">Note (optional)</label><input id="pk-note" maxlength="200" autocomplete="off" placeholder="Shop order, tour merch…"><div class="row gap"><button class="main" data-a="packmk">Make the pack</button></div><div id="packs" class="gap"><p class="faint small">Loading…</p></div></div>'; }
+var PKS = [];
+async function drawPacks() { var box = $('#packs'), r = rel(); if (!box || !r) return; var j; try { j = await api('/v1/me/packs?release=' + encodeURIComponent(r.id)); } catch (e) { box.innerHTML = '<p class="msg bad">' + esc(e.message) + '</p>'; return; } PKS = j.packs || []; box = $('#packs'); if (!box) return;
+  box.innerHTML = PKS.length ? PKS.map(function (k) { var held = k.role === 'holder', d = new Date(k.created).toISOString().slice(0, 10);
+    return '<div class="fmt" data-pk="' + esc(k.id) + '"><div><b>' + k.qty.toLocaleString() + ' codes</b><div class="faint small">' + k.used + ' used · ' + d + (k.note ? ' · ' + esc(k.note) : '') + '</div></div>'
+      + (k.voided ? '<span class="badge bad">Cancelled</span>' : held ? '<div class="grow row"><select id="pk-lay-' + k.id + '" aria-label="Layout"><option value="labels">Label grid (Avery style)</option><option value="cards">One card per page</option></select><select id="pk-pap-' + k.id + '" aria-label="Paper"><option value="a4">A4</option><option value="letter">US Letter</option></select>'
+        + (k.parts > 1 ? '<select id="pk-part-' + k.id + '" aria-label="Part">' + Array.apply(null, Array(k.parts)).map(function (x, i) { return '<option value="' + (i + 1) + '">Part ' + (i + 1) + ' of ' + k.parts + '</option>'; }).join('') + '</select>' : '') + '<button class="sm main" data-a="pdl" data-id="' + esc(k.id) + '" data-k="pdf">Download PDF</button><button class="sm" data-a="pdl" data-id="' + esc(k.id) + '" data-k="csv">Download CSV</button></div>'
+        : '<span class="badge acc">Sold to @' + esc(k.vendor || 'vendor') + '</span><span class="grow small faint">The vendor downloads the codes.</span>') + '</div>'; }).join('') : '<p class="faint small">No packs for this release yet.</p>'; }
+async function downloadFile(path, fallback) { var t = await auth.currentUser.getIdToken(), r = await fetch(path, { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) { var j = await r.json().catch(function () { return {}; }); throw new Error(j.error || 'Could not download (' + r.status + ')'); }
+  var cd = r.headers.get('content-disposition') || '', m = /filename="([^"]+)"/.exec(cd), a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = m ? m[1] : fallback; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return a.download; }
+Object.assign(ACT, {
+  packmk: function () { var r = rel(), qty = Math.round(+($('#pk-qty').value || '').replace(/[,\s]/g, '')), v = $('#pk-vendor').value.trim(); if (!(qty >= 1 && qty <= 10000)) return say('A pack holds 1 to 10,000 codes', true);
+    guard('Making ' + qty.toLocaleString() + ' codes…', async function () { var d = await api('/v1/me/packs', { body: { release: r.id, qty: qty, vendor: v, note: $('#pk-note').value } }); drawEdit(); say(qty.toLocaleString() + ' codes made' + (v ? ' for @' + v.replace(/^@/, '') + '. They hold the pack and download its sheets' : '. Choose a layout and download the sheets below')); }); },
+  pdl: function (id, kind) { var base = '/v1/me/packs/' + encodeURIComponent(id) + '/sheet?format=' + kind, q = kind === 'pdf' ? '&layout=' + $('#pk-lay-' + id).value + '&paper=' + $('#pk-pap-' + id).value + ($('#pk-part-' + id) ? '&part=' + $('#pk-part-' + id).value : '') : '';
+    guard('Making the ' + (kind === 'pdf' ? 'PDF' : 'CSV') + '…', async function () { var n = await downloadFile(base + q, 'codes.' + kind); say('Downloaded ' + n); }); }
+});
 /* publish: the PIN is turned into a check value here (the PIN never leaves this page); a stale sign-in asks for Google again first */
 async function publish() {
   var r = rel(), pin = ($('#pin') || {}).value || '', fail = function (t) { PUB.err = t; var m = $('#pinmsg'); if (m) m.textContent = t; };

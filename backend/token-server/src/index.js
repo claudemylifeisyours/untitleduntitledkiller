@@ -16,6 +16,8 @@
 // Signed in = a Firebase ID token in "Authorization: Bearer ...".
 
 import { adminPage } from './admin.js';
+import { redeemPage } from './redeem-page.js'; // the page a code-pack QR opens: /redeem
+import { packsRoute } from './packs.js'; // wholesale code packs: /v1/me/packs, printable sheets, admin void (src/packs.js)
 import { artistsSite } from './artists-site.js'; // Music Store for Artists: /artists
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
 import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
@@ -161,6 +163,7 @@ async function route(req, env, ctx) {
     const obj = await env.FILES.get(key); if (!obj) return fail(404, 'File not found');
     return new Response(obj.body, { headers: { 'content-type': safeType(obj.httpMetadata && obj.httpMetadata.contentType), ...SAFE_HDRS, 'content-length': String(obj.size), 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' } }); } }
   if ((p === '/artists' || p === '/artists/') && m === 'GET') return new Response(artistsSite({ apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT }, env.DEV_AUTH === '1'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS } }); // the website for artists (src/artists-site.js)
+  if (p === '/redeem' && m === 'GET') return new Response(redeemPage({ apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT }, env.DEV_AUTH === '1'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS } });
   if (p === '/admin' || p === '/admin/') return new Response(adminPage({ apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT }, env.DEV_AUTH === '1'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS } });
   // the public Store: listed releases and their covers
   if (p === '/v1/store' && m === 'GET') { const pay = payConfig(env); // SELECT *: the Store keeps working before migration 020 adds checkout
@@ -178,6 +181,7 @@ async function route(req, env, ctx) {
     if (rel.listed && ctx && ctx.waitUntil) ctx.waitUntil(ce.put(ck, res.clone()).catch(() => { })); /* only listed releases are kept at the edge: a draft's cover stays private to its creator */ return res; } }
 
   { const ch = await chartsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, mint, hit, clientIp, slowDown, PAGE_HDRS, tipsWebhook }); if (ch) return ch; } // checkout, Stripe webhook, buy page, sales (src/charts.js); each checks sign-in itself
+  { const pk = await packsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env), sha256, normCode, hit }); if (pk) return pk; } // wholesale code packs
   { const ar = await artistsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env) }); if (ar) return ar; } // artist pages (src/artists.js)
   { const pa = await partnerRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env), releaseSeen }); if (pa) return pa; } // Partners and creators' releases (src/partner.js); each route checks sign-in, ownership or admin itself
   { const se = await searchRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env) }); if (se) return se; } // search (src/search.js)
@@ -235,6 +239,7 @@ async function route(req, env, ctx) {
     if (row.used_by) { // used by you before: it gives back the copy you have, never a new one (an album that was taken back stays taken back)
       const have = await env.DB.prepare('SELECT * FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, row.release).first(); if (!have) return fail(409, 'This code has already been used');
       return json({ token: have.id, release: row.release, already: true, redeemed: have.redeemed ?? null, cert: await certFor(env, have) }); }
+    if (row.pack) { const pk = await env.DB.prepare('SELECT voided_at FROM code_packs WHERE id = ?').bind(row.pack).first().catch(() => null); if (pk && pk.voided_at) return fail(409, 'This code has been cancelled'); } // a void pack's unused codes stop working
     if (!row.used_by) { const u = await env.DB.prepare('UPDATE codes SET used_by = ?, used_at = ? WHERE hash = ? AND used_by IS NULL').bind(user.uid, Date.now(), hash).run(); if (!u.meta.changes) return fail(409, 'This code has already been used'); }
     const r = await mint(env, user.uid, row.release, 'card', 'code ' + (row.batch || ''));
     if (r.error) { await env.DB.prepare('UPDATE codes SET used_by = NULL, used_at = NULL WHERE hash = ? AND used_by = ?').bind(hash, user.uid).run(); return fail(409, r.error); } // the code stays usable if minting failed

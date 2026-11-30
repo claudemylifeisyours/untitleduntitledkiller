@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS codes (
   batch TEXT,
   used_by TEXT,
   used_at INTEGER,
-  created INTEGER NOT NULL
+  created INTEGER NOT NULL,
+  pack TEXT
 );
 
 -- site-wide settings, e.g. the Store front (featured release and banner text)
@@ -526,3 +527,21 @@ ALTER TABLE posts ADD COLUMN community TEXT;
 CREATE INDEX IF NOT EXISTS posts_community ON posts(community, created);
 -- One community at a time, ranks. community_members.rank: a custom rank the owner or a moderator gave ("Producer", "OG"); NULL = the role (Owner, Moderator, Member).
 ALTER TABLE community_members ADD COLUMN rank TEXT;
+
+-- Wholesale code packs (037, src/packs.js): a batch of codes for one release, held by the artist or by a vendor they sold it to
+CREATE TABLE IF NOT EXISTS code_packs (
+  id TEXT PRIMARY KEY,
+  release TEXT NOT NULL,
+  owner_uid TEXT NOT NULL,
+  made_by TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  batch TEXT,
+  note TEXT,
+  created INTEGER NOT NULL,
+  voided_at INTEGER,
+  voided_by TEXT,
+  void_note TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_code_packs_owner ON code_packs(owner_uid);
+CREATE INDEX IF NOT EXISTS idx_code_packs_made ON code_packs(made_by);
+CREATE INDEX IF NOT EXISTS idx_codes_pack ON codes(pack);
