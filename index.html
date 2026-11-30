@@ -6393,7 +6393,7 @@ function sendTracks(ids, to, move) {
 }
 async function dupTracks(ids, to) {
   const c = to ? col(to) : S.view === 'collection' ? col(S.colId) : null; let n = 0;
-  for (const id of ids) { const t = trk(id); if (!t) continue; const b = await DB.get(keyOf(t)); const nt = { ...JSON.parse(JSON.stringify(t)), id: uid(), title: t.title + ' (copy)', versions: [], ver: null, added: Date.now() }; nt.ver = nt.id; if (b) { await DB.put(nt.id, b); srcs[nt.id] = URL.createObjectURL(b); } S.tracks.push(nt); if (c && !isMine(c)) { const at = c.tracks.indexOf(id); if (at < 0) c.tracks.push(nt.id); else c.tracks.splice(at + 1, 0, nt.id); } n++; }
+  for (const id of ids) { const t = trk(id); if (!t) continue; const b = await DB.get(keyOf(t)); const nt = { ...JSON.parse(JSON.stringify(t)), id: uid(), title: t.title + ' (copy)', versions: [], ver: null, added: Date.now() }; nt.ver = nt.id; delete nt.dupOf; if (b) { await DB.put(nt.id, b); srcs[nt.id] = URL.createObjectURL(b); } S.tracks.push(nt); if (c && !isMine(c)) { const at = c.tracks.indexOf(id); if (at < 0) c.tracks.push(nt.id); else c.tracks.splice(at + 1, 0, nt.id); if (!isFolder(c) && at < 0) nt.dupOf = id; } n++; }
   UI.sel.clear(); save(); refresh(); toast(`Duplicated ${n} ${n === 1 ? 'song' : 'songs'}${to && c ? ' into ' + c.name : ''}`);
 }
 /* bh-cow: copy-on-write for songs shared by several projects. "Add to › Another project" and dragging a song onto a project put the SAME song in both,
@@ -6905,7 +6905,8 @@ async function laNewProject(id) { const c = col(id); closeModal(); if (!laOk(c))
 /* ---------- All songs: every song once, in a list or a grid, with song folders (bh-songs) ----------
    Folders: All, Not in a project (songs in no project or album), and your own song folders. A song can be in several folders. */
 const songDirs = () => (S.songDirs = Array.isArray(S.songDirs) ? S.songDirs : []);
-const looseSongs = () => { const h = songHomes(); return S.tracks.filter(t => !h.has(t.id)); };
+/* "Not in a project": songs in no project or album. A song that was duplicated into a project (Duplicate › To another project) has gone there too: its copy remembers it (dupOf), so the original leaves the list and the count. */
+const looseSongs = () => { const h = songHomes(), gone = new Set(); for (const t of S.tracks) if (t.dupOf && h.has(t.id)) gone.add(t.dupOf); return S.tracks.filter(t => !h.has(t.id) && !gone.has(t.id)); };
 /* All songs › Filter (bh-libfilters): which sources show. A song in several projects or albums shows if any of them is shown; songs in no
    project or album always show. Archived is off until ticked. Remembered in S.prefs.songSrc. */
 const SONG_SRC = [['projects', 'Projects', 'Songs in your projects'], ['local', 'Local albums', 'Albums you added from files'], ['verified', 'Verified music', 'Albums from the Music Store and approved releases'], ['archived', 'Archived', 'Archived projects and albums']];
@@ -6922,7 +6923,7 @@ function songFilterHTML() { const on = songSrcOn(), noAlb = !on.local && !on.ver
 function lfShut(focus) { UI.lfOpen = false; $$('.lf-pop.open').forEach(p => p.classList.remove('open')); $$('.lf-btn').forEach(b => b.setAttribute('aria-expanded', 'false')); if (focus) { const b = $('.lf-btn'); if (b) b.focus(); } }
 document.addEventListener('pointerdown', e => { if (UI.lfOpen && e.target instanceof Element && !e.target.closest('.lf-wrap')) lfShut(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.lfOpen) { e.stopImmediatePropagation(); lfShut(true); } }, true);
-function songScope(a) { const d = S.songDir, h = songHomes(); a = songSrcKeep(a, h); if (d === 'loose') a = a.filter(t => !h.has(t.id)); else if (d) { const f = songDirs().find(x => x.id === d); if (!f) S.songDir = null; else a = a.filter(t => f.ids.includes(t.id)); } return oneEach(a); }
+function songScope(a) { const d = S.songDir, h = songHomes(); a = songSrcKeep(a, h); if (d === 'loose') { const L = new Set(looseSongs().map(t => t.id)); a = a.filter(t => L.has(t.id)); } else if (d) { const f = songDirs().find(x => x.id === d); if (!f) S.songDir = null; else a = a.filter(t => f.ids.includes(t.id)); } return oneEach(a); }
 function songTools() { const dirs = songDirs(), loose = oneEach(looseSongs()).length, d = S.songDir || '', f = dirs.find(x => x.id === d), h = songHomes(), all = oneEach(songSrcKeep(S.tracks, h)).length;
   const chip = (k, label, n, ic) => `<button class="sdir ${d === k ? 'on' : ''}" data-act="sdir" data-k="${k}" ${k && k !== 'loose' ? `data-sdrop="${k}"` : ''} aria-pressed="${d === k}">${ico(ic, 15)}<span>${esc(label)}</span><em>${n}</em></button>`;
   return `<div class="songtools"><div class="sdirs" role="group" aria-label="Song folders">${chip('', 'All songs', all, 'list')}${chip('loose', 'Not in a project', loose, 'disc')}${dirs.map(x => chip(x.id, x.name, oneEach(songSrcKeep(S.tracks.filter(t => x.ids.includes(t.id)), h)).length, 'folder')).join('')}<button class="sdir sdir-new" data-act="sdir-new">${ico('plus', 15)}<span>New folder</span></button></div>
