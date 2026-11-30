@@ -4785,6 +4785,10 @@ body.anim-plain :is(.ctx, .modal, .toast, .scrim, .glass, #dwhost, #dwisl) { ani
 body.anim-plain .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 body.anim-plain #main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .scard, .wr-p) { animation: none !important; }
 body.reduce-motion .thumb, body.no-slide .thumb, body.reduce-motion [data-slide] > .thumb, body.no-slide [data-slide] > .thumb { transition: none !important; }
+/* owner: "make content drawer affected by themes": the docked drawer wears the sidebar's theme colours (they follow the theme and the album); its header rows are see-through so the colour shows */
+html[data-skin] .dwhost:not(.dwfloat) .ps-drawer.open .cdr-box { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0) 30%), linear-gradient(170deg, var(--sb1, var(--panel)), var(--sb2, var(--panel))); border-color: var(--line2, var(--line)); }
+html[data-skin] .dwhost .cdr-box :is(.cdr-dh, .cdr-hd, .cdr-tbar, .cdr-tools, .cdr-foot, .cdr-tree, .cdr-grid) { background: transparent; }
+html[data-skin] .dwhost .cdr-box .cdr-dh { background: color-mix(in srgb, var(--sb1, var(--panel)) 92%, transparent); }
 /* owner: the drawer looks like the rest of the app: theme panels, theme accent, app icons */
 .cdr-ai { display: grid; place-items: center; font-style: normal; line-height: 0; } .cdr-ai > svg { width: var(--s) !important; height: var(--s) !important; max-width: none !important; max-height: none !important; } .cdr-det .cdr-ai > svg { width: 22px !important; height: 22px !important; } /* list rows: the icon sits inside its 42px square */
 .cdr-det .cdr-a, .cdr-det .cdr-a.cdr-f { background: transparent; border-color: transparent; border-bottom: 1px solid var(--line); border-radius: 10px; } .cdr-det .cdr-a:hover, .cdr-det .cdr-a.cdr-f:hover { background: var(--hover); }
@@ -10340,19 +10344,23 @@ function drwBandPaint() {
   const L = Math.min(B.sx, x1), R = Math.max(B.sx, x1), T = Math.min(B.sy, y1), Bm = Math.max(B.sy, y1);
   const vl = Math.max(gr.left, gr.left + L - g.scrollLeft), vt = Math.max(gr.top, gr.top + T - g.scrollTop), vr = Math.min(gr.left + g.clientWidth, gr.left + R - g.scrollLeft), vb = Math.min(gr.top + g.clientHeight, gr.top + Bm - g.scrollTop);
   Object.assign(B.el.style, { left: vl + 'px', top: vt + 'px', width: Math.max(0, vr - vl) + 'px', height: Math.max(0, vb - vt) + 'px' });
-  const els = drwEls(), hit = els.filter(t => t.offsetLeft < R && t.offsetLeft + t.offsetWidth > L && t.offsetTop < Bm && t.offsetTop + t.offsetHeight > T);
-  drwPick(els.filter(t => B.base.has(drwElK(t)) || hit.includes(t)), hit.length ? hit[hit.length - 1] : null, true);
+  /* smooth (owner: "very low frame rate"): the tiles' boxes are measured once per grid, a frame only compares numbers, and the selection is redrawn only when it changes */
+  const els = drwEls(); if (!B.geo || B.geoN !== els.length || B.geoEl !== els[0]) { B.geo = els.map(t => [t, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight, drwElK(t)]); B.geoN = els.length; B.geoEl = els[0]; }
+  const hit = [], pick = []; for (const [t, l, tp, w, h, k] of B.geo) { const in_ = l < R && l + w > L && tp < Bm && tp + h > T; if (in_) hit.push(t); if (in_ || B.base.has(k)) pick.push(t); }
+  const sig = pick.length + ':' + (pick.length ? drwElK(pick[0]) + drwElK(pick[pick.length - 1]) : '') + ':' + hit.length; if (sig === B.sig) return; B.sig = sig;
+  drwPick(pick, hit.length ? hit[hit.length - 1] : null, true);
 }
+const drwBandSoon = () => { const B = DRW.band; if (!B || B.raf) return; B.raf = requestAnimationFrame(() => { B.raf = 0; drwBandPaint(); }); }; /* one paint per frame, however many pointer moves */
 function drwBandEnd(commit) {
-  const B = DRW.band; DRW.band = null; if (!B) return; clearInterval(B.tm);
+  const B = DRW.band; DRW.band = null; if (!B) return; clearInterval(B.tm); if (B.raf) { cancelAnimationFrame(B.raf); B.raf = 0; if (B.el) { DRW.band = B; drwBandPaint(); DRW.band = null; } } /* the last position counts */
   if (B.el) { B.el.remove(); document.body.classList.remove('dg-boxing'); UI.noClick = Date.now(); const first = drwSelEls()[0]; if (first) DRW.anchor = drwElK(first); }
   else if (commit && !B.add) drwClearSel(); /* a click on empty space lets go of the selection */
 }
 addEventListener('pointermove', e => {
   const B = DRW.band; if (!B) return; if (!(e.buttons & 1)) return drwBandEnd(false); B.cx = e.clientX; B.cy = e.clientY;
   if (!B.el) { if (Math.hypot(e.clientX - B.x, e.clientY - B.y) < 5) return; B.el = document.createElement('div'); B.el.className = 'dg-marq'; document.body.appendChild(B.el); document.body.classList.add('dg-boxing');
-    B.tm = setInterval(() => { const gr = B.g.getBoundingClientRect(); if (B.cy > gr.bottom - 28) B.g.scrollTop += 16; else if (B.cy < gr.top + 28) B.g.scrollTop -= 16; drwBandPaint(); }, 40); } /* near the edge the grid scrolls */
-  drwBandPaint();
+    B.tm = setInterval(() => { const gr = B.g.getBoundingClientRect(); if (B.cy > gr.bottom - 28) { B.g.scrollTop += 16; drwBandSoon(); } else if (B.cy < gr.top + 28) { B.g.scrollTop -= 16; drwBandSoon(); } }, 16); } /* near the edge the grid scrolls */
+  drwBandSoon();
 }, true);
 addEventListener('pointerup', () => drwBandEnd(true), true); addEventListener('pointercancel', () => drwBandEnd(false), true);
 /* move an asset or a folder into a folder (same project and version; imported files dropped in another project or version are copied: bh-drawer-sendto) */
