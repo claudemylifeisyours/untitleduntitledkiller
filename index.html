@@ -21436,7 +21436,10 @@ addEventListener('blur', closeCtx); addEventListener('resize', closeCtx);
   if (plugOn('soundboard')) setTimeout(() => plugStart('soundboard'), 1200); /* on: start quietly after Compass is up, so its hotkeys work everywhere */ document.body.classList.toggle('side-off', !!S.sideOff); { const b = $('.side-show'); if (b) b.innerHTML = ico('chevR', 15); }
   if (!S.tracks.length && !S.cols.length) setTimeout(() => recoverOffer(true), 900);
   setInterval(tick, 250); setInterval(modTick, 500); setInterval(tokenTick, 20000); setTimeout(tokenTick, 1500);
-  modsLoad(); acctLoad(); setTimeout(storeKits, 4000); setTimeout(() => storageCheck(), 8000);
+  modsLoad().then(async () => { /* owner: the custom theme presets (Midnight, Forest, Rose, OLED Black, Sand, Ice) are always there: the built-in Themes mod installs itself once if it is missing */
+    if (S.modsAuto || !(window.tpDesktop && tpDesktop.mods && tpDesktop.mods.get) || MODS.list.some(m => m.id === 'compass-themes')) { if (MODS.list.some(m => m.id === 'compass-themes') && !(S.mods || {})['compass-themes'] && !S.modsAuto) { S.mods = { ...(S.mods || {}), 'compass-themes': true }; S.modsAuto = 1; save(); await modsLoad(); } return; }
+    try { const r = await tpDesktop.mods.get('themes'); if (r && r.ok) { S.mods = { ...(S.mods || {}), [r.id]: true }; S.modsAuto = 1; save(); await modsLoad(); if (S.view === 'settings') renderMain(); } } catch (e) { } });
+  acctLoad(); setTimeout(storeKits, 4000); setTimeout(() => storageCheck(), 8000);
   obBoot(); setTimeout(obAuto, 1800); /* bh-onboard: the first-run setup, for new users only (before this version is recorded) */
   if (window.tpDesktop) { const was = S.lastVer, now = APP_VERSION; if (was && was !== now) { S.updLog = [{ v: now, from: was, at: Date.now(), fix: !!S.pendingFix && S.pendingFix === now }, ...(S.updLog || [])].slice(0, 40); S.pendingFix = null; } S.lastVer = now; saveSoon(); }
   if (window.tpDesktop && tpDesktop.onLiveReady) tpDesktop.onLiveReady(v => { S.pendingFix = String(v); saveSoon(); const go = () => { if (S.playing || UI.modal || UI.vw || (UI.ut && UI.ut.win) || document.querySelector('.inl-edit')) return setTimeout(go, 5000); save(); tpDesktop.liveReload(); }; toast('Update ready: Compass Music Player ' + v + '. It will be applied when playback stops.'); setTimeout(go, 3000); });
