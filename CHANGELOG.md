@@ -18,6 +18,17 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
 
+## 2.0.162 · 2026-11-30
+
+- Messages: a filter menu, search, a New message window that closes when you leave it, and a menu on each chat.
+- Posts: compact actions with Shout and Callout, one waveform per song with timed comments as dots, and activity in place of the handle.
+- Profiles show albums as 3D cases with the verified seal.
+- Communities can be edited by their owners and moderators.
+- Not in a project lists only songs that are in no project.
+- The Store no longer moves your projects to the Archive. Projects moved there before are back where they were.
+- Content Drawer folder previews stay inside the folder.
+- Library cards show the song count on the date line.
+
 ## 2.0.161 · 2026-11-30
 
 - The community card on a name opens above everything, in your theme, and is never cut off.
