@@ -25,7 +25,7 @@ import { hit, slowDown, clientIp, readObj } from './limits.js';
 export const RELAY_TTL = 864e5, RELAY_MAX = 95 * 1024 * 1024, MAX_DEVICES = 12, ONLINE_MS = 45e3, CMD_TTL = 60e3;
 const ID = /^[A-Za-z0-9_-]{8,64}$/, TID = /^[A-Za-z0-9:_.-]{1,120}$/;
 export const KINDS = ['desktop', 'phone', 'web'];
-export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'file-req', 'file-ready', 'cloud-on', 'send-ready'];
+export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'file-req', 'file-ready', 'cloud-on', 'send-ready', 'handoff-ack'];
 const PLAY_CMDS = new Set(['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer']);
 /* bh-connect3: with Playback sync off a device is out of the hub, except these (songs only on your computer, and the cloud setting) */
 export const ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on', 'send-ready']);
@@ -56,7 +56,8 @@ export function cleanArgs(cmd, a) {
   a = a && typeof a === 'object' ? a : {};
   switch (cmd) {
     case 'play': case 'transfer': { const o = { colId: tid(a.colId), trackIds: ids(a.trackIds), index: Math.round(num(a.index, 0, 499) ?? 0), position: num(a.position, 0, 86400) ?? 0, paused: a.paused === true };
-      if (!o.trackIds.length && !o.colId) return null; if (o.trackIds.length && o.index >= o.trackIds.length) o.index = 0; if (a.volume != null) o.volume = num(a.volume, 0, 1); if (a.at != null) o.at = num(a.at, 0, 9e15); if (REPEAT.includes(a.repeat)) o.repeat = a.repeat; if (a.muted != null) o.muted = a.muted === true; return o; } /* at: server time the position was read (the target adds what has played since) */
+      if (!o.trackIds.length && !o.colId) return null; if (o.trackIds.length && o.index >= o.trackIds.length) o.index = 0; if (a.volume != null) o.volume = num(a.volume, 0, 1); if (a.at != null) o.at = num(a.at, 0, 9e15); if (REPEAT.includes(a.repeat)) o.repeat = a.repeat; if (a.muted != null) o.muted = a.muted === true; if (a.xid != null && /^[A-Za-z0-9_-]{4,40}$/.test(String(a.xid))) o.xid = String(a.xid); return o; } /* at: server time the position was read (the target adds what has played since) */
+    case 'handoff-ack': return /^[A-Za-z0-9_-]{4,40}$/.test(String(a.xid || '')) && ['loading', 'playing', 'failed'].includes(a.state) ? { xid: String(a.xid), state: a.state } : null; /* bh-handoff: the target tells the source it is loading / playing / could not start */
     case 'pause': case 'resume': case 'next': case 'prev': return {};
     case 'seek': { const p = num(a.position, 0, 86400); return p == null ? null : { position: p }; }
     case 'volume': { const v = num(a.volume, 0, 1); return v == null ? null : { volume: v, ...(a.muted != null ? { muted: a.muted === true } : {}) }; }

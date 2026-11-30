@@ -5218,8 +5218,8 @@ function applyEq() { filters.forEach((f, i) => { const v = S.eq.on ? S.eq.g[i] :
 const verSrc = t => srcs[t.ver] || srcs[t.id] || '';
 const verDur = t => { const v = t.versions.find(x => x.id === t.ver); return v ? v.dur : t.dur; };
 const Engine = {
-  load(t) { try { mediaMeta(t); } catch (e) {} audio.pause(); const o = otherPlayer(); if (o.dataset.tid === t.id && o.dataset.src === verSrc(t)) { audio = o; audio.currentTime = 0; } else { audio.src = verSrc(t); audio.dataset.tid = t.id; audio.dataset.src = verSrc(t); } audio.volume = S.vol; clearTimeout(Engine.pt); Engine.pt = setTimeout(preloadNext, 1200); },
-  play() { ensureGraph(); audio.play().catch(() => toast('Press play again to start audio')); },
+  load(t) { try { mediaMeta(t); } catch (e) {} audio.pause(); const o = otherPlayer(); if (Engine.keep && audio.dataset.tid === t.id && audio.dataset.src === verSrc(t) && audio.readyState >= 1) { /* a transfer: this song is already loaded */ } else if (o.dataset.tid === t.id && o.dataset.src === verSrc(t)) { audio = o; if (!Engine.keep) audio.currentTime = 0; } else { audio.src = verSrc(t); audio.dataset.tid = t.id; audio.dataset.src = verSrc(t); } audio.volume = S.vol; clearTimeout(Engine.pt); Engine.pt = setTimeout(preloadNext, 1200); },
+  play() { ensureGraph(); const r = audio.play(); r.catch(() => toast('Press play again to start audio')); return r; },
   pause() { audio.pause(); },
   pos() { return audio.currentTime || 0; },
   dur() { const t = trk(S.cur); return isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t ? verDur(t) : 0); },
@@ -5336,11 +5336,11 @@ function hubResync() { HUB.on = false; HUB.gen++; HUB.snap = null; HUB.follow = 
 setInterval(() => { if (!HUB.on && CLD()) hubStart(); else if (HUB.on && !CLD()) hubStop(); if (HUB.on && S.playing && !hubRemote()) hubPush(false); }, 10000);
 function hubApply(s) { if (!s || !s.devices) return; const was = HUB.snap, R0 = was && was.active; HUB.snap = s; HUB.v = s.v || HUB.v; if (s.now) hubSkew(s.now);
   if (s.active === HUB.id) HUB.follow = null;
-  const H = HUB.handoff; if (H && s.active === H.to) { clearTimeout(H.t); HUB.handoff = null; HUB.stopped = { pos: Engine.pos(), wall: Date.now() }; if (S.playing) { Engine.pause(); S.playing = false; playPaint(); } toast('Playing on ' + ((hubDev(H.to) || {}).name || 'your other device')); } // moved: this one stops only once the other one plays
+  const H = HUB.handoff; if (H && s.active === H.to) { const nm = (hubDev(H.to) || {}).name || 'your other device'; hubHandoffDone(true); toast('Playing on ' + nm); } // moved: this one stops once the other one plays (or has said it plays: handoff-ack)
   else if (s.active && s.active !== HUB.id && R0 !== s.active && S.playing && hubRemote()) { Engine.pause(); S.playing = false; playPaint(); } // another device took over: stop here, like Spotify
   (s.cmds || []).filter(ev => hubSyncOn() || HUB_ALWAYS.has(ev.cmd)).forEach(ev => hubCmd(ev).catch(e => toast(String(e.message || e))));
   if (hubSyncOn()) hubSettingsIn(s.settings);
-  hubBarPaint(); }
+  hubBarPaint(); hubWarmSoon(); }
 /* audio settings that follow your account (bh-connect3): the equalizer and Autoplay next song. A change here goes up within
    2 s; a newer one from another computer is applied here. */
 const hubSetKey = () => JSON.stringify({ eq: { on: !!S.eq.on, preset: S.eq.preset || '', g: S.eq.g.slice(0, 5) }, autoNext: S.prefs.autoNext !== false });
@@ -5367,10 +5367,11 @@ function hubPush(claim) { if (!HUB.on || !HUB.snap || !hubSyncOn() || HUB.quiet)
 function hubPaintHook() { if (!HUB.on) return; const k = (S.cur || '') + '|' + !!S.playing; if (k === HUB.last) return; const was = HUB.last; HUB.last = k; clearTimeout(HUB.pushT); HUB.pushT = setTimeout(() => hubPush(!!S.playing && (was.split('|')[1] !== 'true' || was.split('|')[0] !== (S.cur || ''))), 80); } /* within ~100 ms of a change */
 { const pp = playPaint; playPaint = function () { const r = pp.apply(this, arguments); try { hubPaintHook(); } catch (e) { } return r; }; const sk = Engine.seek; Engine.seek = x => { sk(x); clearTimeout(HUB.skT); HUB.skT = setTimeout(() => hubPush(false), 80); }; }
 /* a command from another of your devices */
-async function hubCmd(ev) { const a = ev.args || {}, from = ev.fromName || 'your phone';
+async function hubCmd(ev) { const a = { ...(ev.args || {}), from: ev.from }, from = ev.fromName || 'your phone';
   switch (ev.cmd) {
     case 'play': case 'transfer': { const want = (a.trackIds || []).map(hubRid); let ids = want.filter(id => id && trk(id)); const c = a.colId && hubRcol(a.colId); if (/^r:/.test(a.colId || '') && !c) return toast(from + ' asked to play an album that is not downloaded on this computer'); if (!ids.length && c) ids = colTracks(c).map(t => t.id); if (!ids.length) return toast(from + ' asked to play songs that are not on this computer');
       let i = ids.indexOf(want[a.index || 0]); if (i < 0) i = 0; await hubStartHere(a, ids, i, c); if (ev.cmd === 'transfer') toast('Playing here from ' + from); break; }
+    case 'handoff-ack': hubAckIn(ev.from, a); break;
     case 'repeat': S.rep = a.mode === 'off' ? false : a.mode; save(); renderBar(); hubPush(false); break;
     case 'pause': if (S.playing) toggle(); break;
     case 'resume': if (!S.playing && S.cur) toggle(); break;
@@ -5386,14 +5387,32 @@ async function hubCmd(ev) { const a = ev.args || {}, from = ev.fromName || 'your
 /* start what another device sent, in step with it (bh-connect3): load it silently, then seek to where the sender is now
    (its position plus the time since it was read, in server time), then play; only then does this app claim playback, so
    the sender keeps playing until this one is ready: no gap, no jump */
-async function hubStartHere(a, ids, i, c) { HUB.quiet++; const ep = Engine.play; Engine.play = () => {};
-  try { HUB.local++; try { if (c) UI.playColId = c.id; playTrack(ids[i], ids); } finally { HUB.local--; Engine.play = ep; }
-    if (S.cur !== ids[i]) return; // refused here (a locked album): nothing starts
-    await hubWait(() => audio.readyState >= 3, 10000); if (a.volume != null) { S.vol = a.muted ? 0 : a.volume; Engine.vol(S.vol); } if (a.repeat) S.rep = a.repeat === 'off' ? false : a.repeat;
+async function hubStartHere(a, ids, i, c) { HUB.quiet++; const ep = Engine.play; Engine.play = () => {}; Engine.keep = true;
+  try { HUB.local++; try { if (c) UI.playColId = c.id; playTrack(ids[i], ids); } finally { HUB.local--; Engine.play = ep; Engine.keep = false; }
+    if (S.cur !== ids[i]) { hubAck(a, 'failed'); return; } // refused here (a locked album): nothing starts
+    if (audio.readyState < 3) { hubAck(a, 'loading'); await hubWait(() => audio.readyState >= 3, 10000); } if (a.volume != null) { S.vol = a.muted ? 0 : a.volume; Engine.vol(S.vol); } if (a.repeat) S.rep = a.repeat === 'off' ? false : a.repeat;
     const tgt = () => Math.min((a.position || 0) + (!a.paused && a.at ? Math.max(0, hubNow() - a.at) / 1000 : 0), Math.max(0, (Engine.dur() || 1e9) - 0.2));
-    if (tgt() > 0.05) { await hubSeekTo(tgt()); if (Math.abs(tgt() - audio.currentTime) > 0.04) await hubSeekTo(tgt() + 0.02); }
-    if (a.paused) S.playing = false; else { Engine.play(); S.playing = true; }
-  } finally { HUB.quiet--; HUB.last = (S.cur || '') + '|' + !!S.playing; playPaint(); tick(); if (S.playing) hubPush(true); } }
+    if (tgt() > 0.05) audio.currentTime = tgt() + 0.03; // files are on this disk: seek and play at once, no waiting for the seek
+    if (a.paused) S.playing = false; else { hubAck(a, 'playing'); S.playing = true; const r = Engine.play(); if (r && r.catch) r.catch(() => hubAck(a, 'failed')); }
+  } finally { HUB.quiet--; HUB.last = (S.cur || '') + '|' + !!S.playing; if (S.playing) hubPush(true); playPaint(); tick(); } }
+/* handoff (bh-handoff): the target tells the source (handoff-ack) it is loading, playing, or could not start; xid names the move */
+function hubAck(a, state) { if (a && a.xid && a.from) hubSend(a.from, 'handoff-ack', { xid: a.xid, state }).catch(() => {}); }
+function hubHandoffDone(stop) { const H = HUB.handoff; if (!H) return; clearTimeout(H.t); HUB.handoff = null; if (H.quiet) HUB.quiet--; if (stop) { HUB.stopped = { pos: Engine.pos(), wall: Date.now() }; if (S.playing) { Engine.pause(); S.playing = false; playPaint(); } } }
+function hubFade() { const a = audio, v0 = a.volume, t0 = performance.now(); S.playing = false; const k = () => { const f = 1 - (performance.now() - t0) / 40; if (f <= 0 || a.paused) { a.pause(); a.volume = v0; playPaint(); } else { a.volume = v0 * f; setTimeout(k, 12); } }; k(); }
+/* this app moved playback away: once the other one says it plays, fade out and pause at once; if it then never shows as the player within 3 s, play on here again */
+function hubAckIn(from, a) { const H = HUB.handoff; if (!H || H.to !== from || (H.xid && a.xid !== H.xid)) return; clearTimeout(H.t); const name = (hubDev(H.to) || {}).name || 'The other device';
+  if (a.state === 'loading') { H.t = setTimeout(() => { hubHandoffDone(false); toast(name + ' did not start playing. Still playing here.'); }, 15000); return; }
+  if (a.state === 'failed') { hubHandoffDone(false); toast(name + ' could not start playing. Still playing here.'); return; }
+  if (H.paused) return; H.paused = true; H.quiet = 1; HUB.quiet++; HUB.stopped = { pos: Engine.pos(), wall: Date.now() }; hubFade(); H.t = setTimeout(() => { const was = HUB.handoff; hubHandoffDone(false); if (was && !S.playing && S.cur) { Engine.play(); S.playing = true; playPaint(); } toast(name + ' did not take over. Playing here again.'); }, 3000); }
+/* warm (bh-handoff): while another device plays, this app keeps that song loaded in its spare player at the place it is at, so moving it here starts at once */
+function hubWarmSoon() { clearTimeout(HUB.warmT); HUB.warmT = setTimeout(hubWarm, 150); }
+function hubWarm() { if (HUB.nowarm || HUB.quiet || HUB.handoff || S.playing) return; const R = hubRemote(); if (!R || !R.s.trackId) return; const id = hubRid(R.s.trackId), t = id && trk(id), u = t && verSrc(t); if (!t || !u || (t.pend && !srcs[id])) return;
+  const x = Math.max(0, hubPos(R.s)), set = pl => { if (Math.abs(pl.currentTime - x) > 0.5) pl.currentTime = x; };
+  if (audio.dataset.tid === id && audio.dataset.src === u && audio.readyState >= 1) return set(audio);
+  const o = otherPlayer(); clearTimeout(Engine.pt); if (o.dataset.tid !== id || o.dataset.src !== u) { o.pause(); o.dataset.tid = id; o.dataset.src = u; o.src = u; o.load(); }
+  if (o.readyState >= 1) set(o); else o.addEventListener('loadedmetadata', () => { try { if (!S.playing && o !== audio) set(o); } catch (e) { } }, { once: true }); }
+setInterval(() => { try { hubWarm(); } catch (e) { } }, 3000);
+
 /* a song or cover of this library, sent for your phone (only DB keys the library uses; Store albums play from the Store) */
 function hubFileOk(key) { if (typeof key !== 'string' || !/^[A-Za-z0-9:_.-]{1,120}$/.test(key)) return 'Bad file';
   if (key.startsWith('art:')) return S.cols.some(c => (c.covers || []).some(cv => 'art:' + cv.id === key)) ? '' : 'Not in your library';
@@ -5488,7 +5507,8 @@ async function hubTo(id) { const d = hubDev(id), R = hubRemote(); if (!d || (R &
   if (R) args = { colId: R.s.colId, trackIds: R.s.trackIds, index: R.s.index, position: R.s.position || 0, at: R.s.paused ? undefined : R.s.updatedAt, paused: false, volume: R.s.volume, repeat: R.s.repeat };
   else { const s = hubState(); if (!s) return toast('Start playback first, then move it to ' + d.name); args = { colId: s.colId, trackIds: s.trackIds, index: s.index, position: Engine.pos(), at: S.playing ? hubNow() : undefined, paused: false, volume: s.volume, repeat: s.repeat }; }
   if (d.near) HUB.follow = id;
-  try { await hubSend(id, 'transfer', args); if (!R && S.playing) { clearTimeout(HUB.handoff && HUB.handoff.t); HUB.handoff = { to: id, t: setTimeout(() => { HUB.handoff = null; toast(d.name + ' did not start playing. Still playing here.'); }, 15000) }; toast('Moving to ' + d.name + '…'); } else toast('Playing on ' + d.name); } catch (e) { toast(e.message); } }
+  args.xid = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  try { if (!R && S.playing) { if (HUB.handoff) hubHandoffDone(false); HUB.handoff = { to: id, xid: args.xid, t: setTimeout(() => { hubHandoffDone(false); toast(d.name + ' did not start playing. Still playing here.'); }, 15000) }; } await hubSend(id, 'transfer', args); if (HUB.handoff && HUB.handoff.xid === args.xid) toast('Moving to ' + d.name + '…'); else toast('Playing on ' + d.name); } catch (e) { hubHandoffDone(false); toast(e.message); } }
 async function hubHere() { const R = hubRemote(); HUB.follow = null; if (!R) return; const ids = (R.s.trackIds || []).map(hubRid).filter(id => id && trk(id)); if (!ids.length) return toast('That song is not on this computer');
   await hubCmd({ cmd: 'play', args: { colId: R.s.colId, trackIds: R.s.trackIds, index: R.s.index, position: R.s.position || 0, at: R.s.paused ? undefined : R.s.updatedAt, paused: false, volume: R.s.volume, repeat: R.s.repeat } }); hubSend(R.d.id, 'pause').catch(() => {}); }
 /* the player bar while another device plays: its song, its time, "Playing on <device>" */
