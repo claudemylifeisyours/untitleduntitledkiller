@@ -398,6 +398,7 @@ async function downloadApp(k, env) {
   if (k === 'windows') { if (env && env.FILES && await env.FILES.head('dl/Compass-Setup.exe')) return new Response(null, { status: 302, headers: { location: '/dl/Compass-Setup.exe' } }); /* Compass's own copy first */
     return Response.redirect('https://raw.githubusercontent.com/' + REPO + '/main/installer/Compass-Setup.exe', 302); }
   if (k !== 'mac-arm' && k !== 'mac-intel') return Response.redirect(RELEASES, 302);
+  { const f = 'dl/Compass-Mac-' + (k === 'mac-arm' ? 'Apple-Silicon' : 'Intel') + '.dmg'; if (env && env.FILES && await env.FILES.head(f)) return new Response(null, { status: 302, headers: { location: '/' + f } }); } /* Compass's own copy first: the repository is private, so GitHub's links refuse the public */
   const rel = await macRelease(), re = k === 'mac-arm' ? /Apple-Silicon\.dmg$/i : /Intel\.dmg$/i;
   if (!rel) return Response.redirect(RELEASES, 302);
   const a = (rel.assets || []).find(x => re.test(x.name) && /^https:\/\/github\.com\//.test(x.url));
