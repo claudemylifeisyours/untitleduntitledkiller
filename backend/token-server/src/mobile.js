@@ -1075,6 +1075,15 @@ html.wm-page .top { gap: 6px; } html.wm-page .top h1 { flex: 0 1 auto; } .wm-sp 
 .stm-sr { display: flex; align-items: center; gap: 12px; padding: 7px 0; } .stm-sr .av { width: 46px; height: 46px; flex: none; } .stm-sn { flex: 1; min-width: 0; } .stm-sn b { display: flex; align-items: center; gap: 6px; font-size: 16px; } .stm-sn small { display: block; color: var(--ink2); font-size: 13.5px; }
 .stm-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .stm-tag { padding: 6px 14px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); font-weight: 800; font-size: 15px; color: var(--ink); text-align: left; } .stm-tag small { display: block; font-weight: 400; color: var(--ink2); font-size: 12.5px; }
 .stm-tr { display: flex; align-items: center; gap: 10px; padding: 5px 0; } .stm-tr > b { width: 18px; text-align: center; color: var(--ink2); } .stm-tt { flex: 1; min-width: 0; } .stm-tt b { display: block; font-size: 15px; } .stm-tt small { color: var(--ink2); }
+/* the playing look (web and phone): a play key whose song is playing wears the accent ring; waveform progress is the played part in the accent, the bar under the playhead part-filled, the rest dim, and a playhead line while the song is the current one */
+.pp-live:is(.msb-p, .stm-pl, .rplay, .wm-ap, .pbtn) { outline: 2px solid var(--acc); outline-offset: 2px; }
+.stm-pl { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--acc); color: var(--onacc); }
+.stm-wave .stm-bars { position: relative; --pd: color-mix(in srgb, var(--ink3) 45%, transparent); }
+.stm-wave .stm-bars i, .stm-wave .stm-bars i.on { opacity: 1; background: linear-gradient(90deg, var(--acc) var(--f, 0%), var(--pd) var(--f, 0%)); }
+.stm-wave .stm-bars::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: var(--p, 0%); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--acc); opacity: 0; transition: left .3s linear, opacity .2s; pointer-events: none; }
+.msb.pp-on .stm-bars::after, .msb:has(.msb-p.pp-live) .stm-bars::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .stm-wave .stm-bars::after { transition: none; } }
+@media (max-width: 560px) { .msbw .msb-r { flex-wrap: wrap; row-gap: 6px; } html .msbw .msb-r > .stm-wave, html .stm .msbw .msb-r > .stm-wave { order: 5; flex: 1 1 100%; } .msbw .msb-td { margin-left: auto; } } /* a narrow card: the key and the times on top, the whole waveform below (it used to run off the card) */
 .stm-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14px; color: var(--ink2); } .stm-pick b { color: var(--ink); }
 .stm-pw { border-bottom: 1px solid var(--line); } .stm-pw .pf-post { border-bottom: 0; padding-bottom: 6px; }
 .stm-x { padding: 0 0 12px 58px; }
@@ -1783,7 +1792,7 @@ function dswDraw() { if (!DSW.t) return; const P = DSW.pk[tkey(DSW.t)], on = dsw
     const N = P.length, bw = w / N, gap = Math.max(1, bw * .28); for (let i = 0; i < N; i++) { const bh = Math.max(2 * dpr, P[i] * h * .92); x.fillStyle = (i + .5) / N <= prog ? hi : base; x.fillRect(i * bw + gap / 2, (h - bh) / 2, Math.max(1, bw - gap), bh); }
     if (on) { x.fillStyle = hi; x.fillRect(Math.min(w - 2 * dpr, prog * w), 0, 2 * dpr, h); } }); }
 function dswLoop() { if (DSW.raf) return; let last = ''; const tick = () => { if (!DSW.t || $('#dsw').hidden) { DSW.raf = 0; return; } const on = dswOn(), k = on + ':' + Math.round((A.currentTime || 0) * 8) + ':' + A.paused;
-  if (k !== last) { last = k; dswDraw(); const b = $('#dsw .dsw-play'); if (b) { const pl = on && !A.paused; if (b.dataset.pl !== String(pl)) { b.dataset.pl = String(pl); b.innerHTML = (pl ? I.pause : I.play).replace(/width="16" height="16"/, 'width="22" height="22"'); b.setAttribute('aria-label', pl ? 'Pause' : 'Play'); } } const dc = $('#dsw .dsw-disc'); if (dc) dc.classList.toggle('on', on && !A.paused); }
+  if (k !== last) { last = k; dswDraw(); ppPaint(); const dc = $('#dsw .dsw-disc'); if (dc) dc.classList.toggle('on', on && !A.paused); }
   DSW.raf = requestAnimationFrame(tick); }; DSW.raf = requestAnimationFrame(tick); }
 async function dswCopyLink(t, c) { try { const r = await shwApi('GET', '/v1/shares?ref=' + encodeURIComponent(t.id) + '&kind=track'); if (r.share && !r.share.disabled) return shwCopy(r.share.url); } catch (e) { } openShareW('track', t.id, c.id); }
 async function dswAct(a, b) { const c = DSW.c, t = DSW.t; if (!c || !t) return;
@@ -1943,13 +1952,40 @@ const cmarkMask = () => cmarkMask.v || (cmarkMask.v = "url('data:image/svg+xml,"
 function nudgeRow(el) { if (el && el.classList && el.classList.contains('pw-row')) return; if (!el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return; el.animate([{ transform: 'none' }, { transform: 'translateX(3px)' }, { transform: 'translateX(-1.5px)' }, { transform: 'none' }], { duration: 240, easing: 'ease-out' }); } /* only the song that just started moves, a little (same as the desktop) */
 /* the album or project page's big key: Pause while this page's music plays, Play otherwise (like Apple Music / Spotify) */
 const pageLive = () => Q.i >= 0 && !!Q.list[Q.i] && ((st.open && Q.rel === st.open) || (st.proj && Q.rel === 'p:' + st.proj));
-function paintPw() { const b = $('#pwplay'); if (!b) return; const on = pageLive() && !A.paused; if (b.dataset.on === String(on)) return; b.dataset.on = String(on); b.innerHTML = (on ? I.pause : I.play).replace(/width="\d+" height="\d+"/, 'width="24" height="24"'); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.title = on ? 'Pause' : 'Play'; } /* rule: a page's main play key always shows the playback state */
-function paintPl() { paintPw(); apPaint(); const b = $('#pl'); if (!b) return; const on = pageLive() && !A.paused; if (b.dataset.on === String(on)) return; b.dataset.on = String(on);
-  b.innerHTML = (on ? I.pause : I.play).replace(/width="\\d+" height="\\d+"/, 'width="22" height="22"'); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.title = on ? 'Pause' : 'Play'; }
+function paintPw() { ppPaint(); } /* rule: a page's main play key always shows the playback state (ppPaint) */
+function paintPl() { ppPaint(); apPaint(); }
 /* Library cards: the play key shows Pause while that album or project plays */
 const cardRel = k => { const i = k.indexOf(':'), kind = k.slice(0, i), id = k.slice(i + 1); return kind === 'dig' ? id : kind === 'folder' ? 'f:' + id : 'p:' + id; };
-function paintCards() { document.querySelectorAll('[data-playk]').forEach(b => { const on = Q.i >= 0 && !A.paused && cardRel(b.dataset.k) === Q.rel; if (b.dataset.on === String(on)) return; b.dataset.on = String(on); b.innerHTML = on ? I.pause : I.play; b.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + (b.getAttribute('aria-label') || '').replace(/^(Play|Pause) /, '')); }); }
-new MutationObserver(() => { if (document.querySelector('[data-playk]:not([data-on])')) paintCards(); }).observe(document.body, { childList: true, subtree: true });
+function paintCards() { ppPaint(); }
+/* ---------- play keys (web and phone): ONE helper paints every play button from the player's state ----------
+   PPM lists the keys: a selector, and whether that button's song is the one playing now. ppPaint flips each: the play or pause icon,
+   the Play or Pause word in its label and title, and .pp-live (the playing look). It runs on play, pause, end and track change
+   (the audio elements, ppSoon) and after any page is drawn (the observer below), so no page paints its own keys. */
+const ppOn = f => { try { return !!f(); } catch (e) { return null; } }; /* null: not known yet (the script is still loading) */
+const PPM = [
+  ['.msb-p', b => { const x = b.closest('.msb'); return !!x && !!MSB.a && MSB.id === x.dataset.msb && !MSB.a.paused; }],
+  ['.stm-pl', b => !!MSB.a && MSB.id === b.dataset.k && !MSB.a.paused],
+  ['[data-playk]', b => Q.i >= 0 && !A.paused && cardRel(b.dataset.k) === Q.rel],
+  ['#pwplay, #pl', () => pageLive() && !A.paused],
+  ['#cdpp', () => Q.rel === cdD.rel && Q.i >= 0 && !A.paused],
+  ['[data-fplay]', b => Q.i >= 0 && !A.paused && Q.rel === 'f:' + b.dataset.fplay],
+  ['#applay', () => Q.i >= 0 && !A.paused && Q.rel === 'a:' + st.artist],
+  ['[data-apk]', b => Q.i >= 0 && !A.paused && Q.rel === b.dataset.apk],
+  ['[data-apkr]', b => { const ar = st.artC && st.artC[st.artist], t = ar && ar.data && (ar.data.top || [])[+b.dataset.apkr], cur = Q.i >= 0 ? Q.list[Q.i] : null, rel = 'a:' + st.artist; return !A.paused && !!cur && !!t && cur.file === t.song && (Q.rel === rel ? cur.rel === t.release : Q.rel === t.release); }],
+  ['.dsw-play', () => dswOn() && !A.paused],
+  ['.wm-ap[data-wm="play"]', b => !!WA.a && WA.id === b.dataset.k && !WA.a.paused],
+];
+const PPSEL = PPM.map(x => x[0]).join(',');
+function ppPaint(root) {
+  for (const [sel, f] of PPM) for (const b of root ? [...(root.matches(sel) ? [root] : []), ...root.querySelectorAll(sel)] : document.querySelectorAll(sel)) { const live = ppOn(() => f(b)); if (live === null) continue;
+    if (b.dataset.pp === (live ? '1' : '0') && b.classList.contains('pp-live') === live) continue;
+    b.dataset.pp = live ? '1' : '0'; b.dataset.on = String(live); b.classList.toggle('pp-live', live);
+    const sv = b.querySelector('svg'), pa = sv && sv.querySelector('path'), d = pa ? pa.getAttribute('d') : '', k = sv && sv.querySelector('rect') ? 'pause' : d === 'M7 4.5v15l13-7.5z' ? 'play' : d === 'M8 5v14M16 5v14' ? 'pause' : ''; /* only a play or pause icon changes */
+    if (k && k !== (live ? 'pause' : 'play')) { const t = document.createElement('div'); t.innerHTML = b.classList.contains('wm-ap') ? wi(live ? 'pause' : 'play', +sv.getAttribute('width') || 18) : live ? I.pause : I.play; const n = t.firstElementChild; if (n) { n.setAttribute('width', sv.getAttribute('width') || '20'); n.setAttribute('height', sv.getAttribute('height') || '20'); sv.replaceWith(n); } }
+    for (const a of ['aria-label', 'title']) { const v = b.getAttribute(a); if (v && (v.indexOf('Play') === 0 || v.indexOf('Pause') === 0)) b.setAttribute(a, (live ? 'Pause' : 'Play') + v.slice(v.indexOf('Pause') === 0 ? 5 : 4)); } }
+}
+let ppQ = 0, ppR = [], ppAll = false; const ppSoon = root => { if (root) ppR.push(root); else ppAll = true; if (!ppQ) ppQ = requestAnimationFrame(() => { ppQ = 0; const r = ppR, all = ppAll; ppR = []; ppAll = false; if (all) return ppPaint(); for (const n of r) if (n.isConnected) ppPaint(n); }); }; /* a page just drawn: only the new nodes; an audio event: the whole page */
+new MutationObserver(ms => { for (const x of ms) for (const n of x.addedNodes) if (n.nodeType === 1 && (n.matches(PPSEL) || n.querySelector(PPSEL))) ppSoon(n); }).observe(document.body, { childList: true, subtree: true });
 function markPlaying(nudge) { paintCards(); const on = Q.i >= 0 && Q.list[Q.i]; V.querySelectorAll('.songs li.on, .pw-row.on').forEach(x => x.classList.remove('on', 'paused')); if (!on) return; let el = null;
   if (st.open && Q.rel === st.open) { const b = V.querySelector('.songs [data-song="' + Q.i + '"]'); el = b && b.closest('li'); }
   else if (st.proj && Q.rel === 'p:' + st.proj) { const c = colOf(st.proj), T = c ? colTracks(c) : [], j = T.findIndex(t => tkey(t) === on.k); if (j >= 0) { const b = V.querySelector('.songs [data-ps="' + j + '"]'); el = (b && b.closest('li')) || V.querySelector('.pw-row[data-tid="' + CSS.escape(T[j].id) + '"]'); } }
@@ -2000,7 +2036,7 @@ function npSwipe() { const st0 = $('#npstage'); if (!st0) return; let x0 = null,
       setTimeout(() => { const n = $('#np'); n._swipedTo = i; el.setAttribute('style', npArt(i)); el.style.transition = 'none'; el.style.transform = ''; clear(); playAt(i); }, 290); }
     else { el.style.transform = 'translateX(0)'; if (g) g.style.transform = 'translateX(' + (dx < 0 ? w : -w) + 'px)'; setTimeout(clear, 300); } };
 }
-A.onplay = A.onpause = () => { mini(); cdSync(); npPaint(); markPlaying(); }; A.onloadedmetadata = () => npPaint(); A.onended = async () => { if (Q.rep === 'one') { A.currentTime = 0; A.play().catch(() => {}); return; } try { await Promise.race([qPoll(), new Promise(r => setTimeout(r, 1200))]); } catch (e) { } /* a change to the list lands before the next song is chosen */ if (Q.i + 1 >= Q.list.length && Q.rep === 'all') return playAt(0); playAt(Q.i + 1); }; /* repeat comes with playback moved from the desktop (bh-connect3) */ A.ontimeupdate = () => { mwPaint(); /* bh-playerbar */ const c = $('#cdcap'); if (c) c.innerHTML = cap(); cdSync(); npPaint();
+A.onplay = A.onpause = () => { mini(); cdSync(); npPaint(); markPlaying(); ppPaint(); }; A.onloadedmetadata = () => npPaint(); A.onended = async () => { if (Q.rep === 'one') { A.currentTime = 0; A.play().catch(() => {}); return; } try { await Promise.race([qPoll(), new Promise(r => setTimeout(r, 1200))]); } catch (e) { } /* a change to the list lands before the next song is chosen */ if (Q.i + 1 >= Q.list.length && Q.rep === 'all') return playAt(0); playAt(Q.i + 1); }; /* repeat comes with playback moved from the desktop (bh-connect3) */ A.ontimeupdate = () => { mwPaint(); /* bh-playerbar */ const c = $('#cdcap'); if (c) c.innerHTML = cap(); cdSync(); npPaint();
   if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && A.duration && isFinite(A.duration)) { try { navigator.mediaSession.setPositionState({ duration: A.duration, position: Math.min(A.currentTime, A.duration), playbackRate: A.playbackRate || 1 }); } catch (e) { } } };
 
 /* ---------- downloads: save songs to this phone ---------- */
@@ -2278,7 +2314,7 @@ function np3d(art) { const d = curDisc(); if (!np3dOn() || !d || !art) return; c
   }).catch(() => { }); } // no 3D on this device: the flat cover stays
 function capTop() { return cdD ? '<span>' + esc(cdD.title) + '</span><span>' + esc(cdD.artist) + '</span>' : ''; }
 function cap() { if (!cdD) return ''; const on = Q.rel === cdD.rel && Q.i >= 0; return on ? '<span>' + esc(Q.list[Q.i].n) + '</span><span>' + fmt(A.currentTime) + ' – ' + fmt(A.duration) + '</span>' : ''; }
-function cdSync() { const pp = $('#cdpp'); if (!pp || !cdD) return; const on = Q.rel === cdD.rel && Q.i >= 0; pp.innerHTML = on && !A.paused ? I.pause : I.play; tlSet($('#cdtl'), on ? A.currentTime : 0, on ? A.duration || 0 : 0); }
+function cdSync() { const pp = $('#cdpp'); if (!pp || !cdD) return; const on = Q.rel === cdD.rel && Q.i >= 0; ppPaint(); tlSet($('#cdtl'), on ? A.currentTime : 0, on ? A.duration || 0 : 0); }
 function cdRefresh() { if (cdD && !$('#cd').hidden) { const c = $('#cdcap'); if (c) c.innerHTML = cap(); cdSync(); } }
 /* ---------- All discs: every disc, searchable and sorted, like the desktop CD Player ---------- */
 const cdG = { q: '', sort: localStorage.getItem('cdsort') || 'recent', f: 'all' };
@@ -3318,7 +3354,7 @@ function hubState() { const it = Q.list[Q.i]; if (!it || /^sp:/.test(Q.rel || ''
   return { colId: c ? c.id : alb ? 'r:' + alb : null, trackId: it.id || null, trackIds: all ? ids : (it.id ? [it.id] : []), index: all ? Q.i : 0, title: it.n || '', artist: Q.t.artist || '', album: Q.t.title || '', cover: c && c.cover ? 'art:' + c.cover : (/^https:/.test(Q.t.cover || '') ? Q.t.cover : ''), position: A.currentTime || 0, duration: isFinite(A.duration) ? A.duration : 0, paused: A.paused, volume: A.volume, muted: A.muted, repeat: Q.rep || 'off', age: 0 }; }
 function hubPush(claim) { if (!HUB.on || !HUB.snap || !hubSyncOn() || HUB.quiet) return; if (!claim && HUB.snap.active !== HUB.id) return; const state = hubState(); if (!state) return;
   if (HUB.ws && HUB.ws.readyState === 1) HUB.ws.send(JSON.stringify({ t: 'state', claim: !!claim, state })); else api('/v1/hub/state', { device: HUB.id, claim: !!claim, state }).then(r => { if (r && r.taken && HUB.snap) { HUB.snap.active = HUB.id; hubPaint(); } }).catch(() => {}); }
-A.addEventListener('play', () => hubPush(true)); A.addEventListener('pause', () => hubPush(false)); A.addEventListener('seeked', () => hubPush(false));
+A.addEventListener('play', () => hubPush(true)); A.addEventListener('pause', () => hubPush(false)); ['ended', 'emptied'].forEach(ev => A.addEventListener(ev, () => ppSoon())); A.addEventListener('seeked', () => hubPush(false));
 /* a command from another of your devices */
 async function hubCmd(ev) { const a = ev.args || {};
   switch (ev.cmd) {
@@ -3639,7 +3675,7 @@ function apSongMore(ar, i) { const t = (ar.top || [])[i]; if (!t) return; const 
   sheet(t.title, [own ? { label: 'Play', icon: I.play, run: () => apSong(ar, i) } : { label: 'Get the album', icon: I.store, run: () => apAlbum(ar, t.release) }, { label: 'Go to the album', icon: I.lib, run: () => apAlbum(ar, t.release) },
     ...((ar.cds || []).includes(t.release) ? [{ label: 'Open the CD', icon: icn(I.mp, 20), run: () => apCDs(ar, t.release) }] : []), { label: 'Share Artist profile', icon: I.share, run: () => shareLink(location.origin + '/artist/' + encodeURIComponent(ar.handle), ar.name + ' on Compass') }]); }
 function apPaint() { const b = $('#applay'); if (!b || !st.artist) return; const rel = 'a:' + st.artist, cur = Q.i >= 0 ? Q.list[Q.i] : null, on = !!cur && Q.rel === rel && !A.paused;
-  if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = icn(on ? I.pause : I.play, 30); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.title = on ? 'Pause' : 'Play'; const l = $('#applbl'); if (l) l.textContent = on ? 'Pause' : 'Play'; }
+  ppPaint(); const l = $('#applbl'); if (l) l.textContent = on ? 'Pause' : 'Play';
   const c = st.artC && st.artC[st.artist], ar = c && c.data; if (!ar) return;
   V.querySelectorAll('.ap-row').forEach(r => { const t = (ar.top || [])[+r.dataset.apr], hit = !!cur && !!t && cur.file === t.song && (Q.rel === rel ? cur.rel === t.release : Q.rel === t.release); r.classList.toggle('on', hit); r.classList.toggle('paused', hit && A.paused); }); }
 
@@ -3853,10 +3889,11 @@ function msbWave(p, url) { const s = p.song, dur = s.duration || 1, on = MSB.id 
   return '<div class="msb msbw" data-msb="' + esc(p.id) + '" data-url="' + esc(url) + '">' + (s.cover ? '<button class="msb-c zoom" style="' + bgu(s.cover) + '" aria-label="Open the cover of ' + esc(s.title || 'the song') + ', full size" title="Open the cover"></button>' : '<span class="msb-c"></span>')
     + '<div class="msb-m"><b>' + esc(s.title || '') + '</b><small>' + esc(s.artist || (p.author || {}).name || '') + '</small>'
     + '<div class="msb-r"><button class="msb-p" aria-label="' + (playing ? 'Pause' : 'Play') + '" title="' + (playing ? 'Pause' : 'Play') + '">' + icn(playing ? I.pause : I.play, 18) + '</button><span class="msb-t">' + fmt(pos) + '</span>'
-    + '<div class="stm-wave" data-wave="' + esc(p.id) + '" data-dur="' + dur + '"><div class="stm-bars" data-stm="wseek" data-k="' + esc(p.id) + '" role="slider" tabindex="0" aria-label="Position in ' + esc(s.title) + '" aria-valuemin="0" aria-valuemax="' + Math.round(dur) + '" aria-valuenow="' + Math.round(pos) + '">' + stmBars(p.id).map((h, i, all) => '<i style="height:' + Math.round(h * 100) + '%"' + (i / all.length < pos / dur ? ' class="on"' : '') + '></i>').join('') + '</div><span class="stm-mks">' + stmMarks(p.id) + '</span><div class="stm-pop" aria-live="polite"></div></div><span class="msb-td">' + fmt(dur) + '</span></div>'
+    + '<div class="stm-wave" data-wave="' + esc(p.id) + '" data-dur="' + dur + '"><div class="stm-bars" data-stm="wseek" data-k="' + esc(p.id) + '" role="slider" tabindex="0" aria-label="Position in ' + esc(s.title) + '" aria-valuemin="0" aria-valuemax="' + Math.round(dur) + '" aria-valuenow="' + Math.round(pos) + '" style="--p:' + (Math.round(Math.min(1, pos / dur) * 10000) / 100) + '%">' + stmBars(p.id).map((h, i, all) => { const v = Math.max(0, Math.min(1, pos / dur * all.length - i)); return '<i style="height:' + Math.round(h * 100) + '%;--f:' + Math.round(v * 100) + '%"' + (v > 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</div><span class="stm-mks">' + stmMarks(p.id) + '</span><div class="stm-pop" aria-live="polite"></div></div><span class="msb-td">' + fmt(dur) + '</span></div>'
     + '<div class="msb-f"><span class="msb-n">' + (s.plays ? s.plays + (s.plays === 1 ? ' play' : ' plays') : '') + '</span>' + (T.length ? '<span class="msb-n" title="' + T.length + ' timed comment' + (T.length === 1 ? '' : 's') + '">' + T.length + ' comment' + (T.length === 1 ? '' : 's') + '</span>' : '') + '<span class="grow"></span>'
     + (auth.currentUser ? ib('', 'data-stm="tcopen" data-k="' + esc(p.id) + '"', IBC, 'Comment at ' + fmt(pos)) + ib(s.saved ? ' on msb-l' : ' msb-l', '', s.saved ? IBK : IBL, s.saved ? 'In your library. Tap to remove it' : 'Add to your library') : '')
     + (s.download || mine ? ib(' msb-d', '', IBD, 'Download ' + (s.title || 'the song')) : '') + '</div></div></div>'; }
+const msbUrl = p => { const u = p && p.song && p.song.url; return typeof u === 'string' && u.indexOf('/v1/pub/songs/') === 0 && /^[A-Za-z0-9_./-]+$/.test(u) ? u : ''; };
 function msbHTML(p, wave) { const s = p.song, th = s.theme || {}; MSB.posts[p.id] = p;
   const v = th.kind !== 'current' && msbHex(th.bg) && msbHex(th.accent) && msbHex(th.text) ? '--sb-grad:linear-gradient(135deg, ' + th.bg + ', ' + (msbHex(th.bg2) || th.bg) + ');--sb-acc:' + th.accent + ';--sb-ink:' + th.text + ';--sb-on:' + th.bg : '';
   const url = typeof s.url === 'string' && s.url.indexOf('/v1/pub/songs/') === 0 && /^[A-Za-z0-9_./-]+$/.test(s.url) ? s.url : ''; /* no backslashes: this code sits in a template literal */
@@ -3877,12 +3914,21 @@ async function msbDl(p, file) { const s = p.song || {}, mb = n => ((n || 0) / 10
   if (!file && s.original) return sheet('Download ' + (s.title || 'the song'), [{ label: 'Original (' + (s.original.lossless ? 'lossless' : String(s.original.type || 'file').replace('audio/', '').replace('mpeg', 'mp3').toUpperCase()) + ', ' + mb(s.original.size) + ')', icon: I.dl, run: () => msbDl(p, 'original') }, { label: 'Compressed (MP3, ' + mb(s.size) + ')', icon: I.dl, run: () => msbDl(p, 'song') }]);
   try { const j = await apiM('POST', '/v1/posts/' + encodeURIComponent(p.id) + '/download', { file: file === 'original' ? 'original' : 'song' }); toast('Downloading ' + j.name + ' (' + mb(j.size) + ')…'); const a = document.createElement('a'); a.href = j.url; a.download = j.name; document.body.appendChild(a); a.click(); a.remove(); }
   catch (e) { toast(e.message || 'Couldn’t start the download. Try again.'); } }
-function msbPaint() { document.querySelectorAll('.msb').forEach(b => { const on = MSB.id === b.dataset.msb && MSB.a && !MSB.a.paused, btn = b.querySelector('.msb-p'); if (btn) { btn.innerHTML = icn(on ? I.pause : I.play, 18); btn.setAttribute('aria-label', on ? 'Pause' : 'Play'); } }); }
+function msbPaint() { ppPaint(); }
+/* the waveform's progress: bars before the playhead in the accent, the bar under it part-filled, the rest dim; --p moves the playhead line */
+function msbWaveSet(w, f) { f = Math.max(0, Math.min(1, f)); const bs = w.querySelectorAll('i'), x = f * bs.length;
+  for (let i = 0; i < bs.length; i++) { const v = Math.max(0, Math.min(1, x - i)), q = Math.round(v * 100) + '%'; if (bs[i].dataset.f !== q) { bs[i].dataset.f = q; bs[i].style.setProperty('--f', q); bs[i].classList.toggle('on', v > 0); } }
+  w.style.setProperty('--p', (f * 100).toFixed(2) + '%'); }
+function msbTick() { const a = MSB.a; if (!a || !MSB.id) return; const t = a.currentTime || 0;
+  document.querySelectorAll('.msb[data-msb="' + MSB.id + '"]').forEach(b => { const r = b.querySelector('.msb-s'), x = b.querySelector('.msb-t'), w = b.querySelector('.stm-bars'), d = b.querySelector('.msb-td');
+    if (r && !MSB.drag) r.value = t; if (x && !MSB.drag) x.textContent = fmt(t);
+    if (w && !MSB.drag) { const dur = (isFinite(a.duration) && a.duration > 0 ? a.duration : 0) || +(w.parentElement.dataset.dur) || 1; msbWaveSet(w, t / dur); w.setAttribute('aria-valuenow', String(Math.round(t))); if (d && isFinite(a.duration) && a.duration > 0) d.textContent = fmt(a.duration); } }); }
 function msbAudio() { if (MSB.a) return MSB.a; const a = MSB.a = new Audio(); a.preload = 'none';
-  a.addEventListener('play', () => { const m = $('#audio'); if (m && !m.paused) m.pause(); msbPaint(); }); a.addEventListener('pause', msbPaint);
+  a.addEventListener('play', () => { const m = $('#audio'); if (m && !m.paused) m.pause(); msbPaint(); }); a.addEventListener('pause', msbPaint); a.addEventListener('emptied', msbPaint);
   a.addEventListener('ended', () => { if (!MSB.counted && MSB.heard >= (a.duration || 0) * .85) msbCount(); a.currentTime = 0; msbPaint(); });
   a.addEventListener('timeupdate', () => { const t = a.currentTime, d = t - MSB.last; if (d > 0 && d < 1.5) MSB.heard += d; MSB.last = t; if (!MSB.counted && MSB.heard >= Math.min(30, a.duration > 1 ? a.duration - .5 : 30)) msbCount();
-    document.querySelectorAll('.msb[data-msb="' + MSB.id + '"]').forEach(b => { const r = b.querySelector('.msb-s'), x = b.querySelector('.msb-t'); if (r && !MSB.drag) r.value = t; if (x) x.textContent = fmt(t); }); });
+    msbTick(); });
+  a.addEventListener('seeked', () => msbTick()); a.addEventListener('loadedmetadata', () => msbTick());
   const m = $('#audio'); if (m) m.addEventListener('play', () => { if (!a.paused) a.pause(); }); return a; }
 async function msbCount() { MSB.counted = true; if (!auth.currentUser || !MSB.id) return; try { const j = await apiM('POST', '/v1/posts/' + encodeURIComponent(MSB.id) + '/play', { source: 'profile' }); document.querySelectorAll('.msb[data-msb="' + MSB.id + '"] .msb-n').forEach(e => { e.textContent = j.plays ? j.plays + (j.plays === 1 ? ' play' : ' plays') : ''; }); } catch (e) { } }
 function msbPlay(b, at) { const a = msbAudio(), id = b.dataset.msb; if (!b.dataset.url) return toast('This song can’t be played');
@@ -4139,16 +4185,16 @@ async function stmTcAdd(id) { const i = document.getElementById('stm-tci-' + id)
   catch (e) { toast(e.message || 'Couldn’t add the comment'); } }
 function stmPop(id, c) { document.querySelectorAll('.stm-wave[data-wave="' + id + '"] .stm-pop').forEach(e => { e.innerHTML = '<span><b>' + stmFmt(c.at) + '</b> @' + esc(c.author.handle) + ' ' + esc(c.text) + '</span>'; clearTimeout(e._t); e._t = setTimeout(() => { e.innerHTML = ''; }, 4500); }); }
 setInterval(() => { if (!stmShown() || !MSB.id || !MSB.a) return; const id = MSB.id, ws = document.querySelectorAll('.stm-wave[data-wave="' + id + '"]'); if (!ws.length) return; const t = MSB.a.currentTime || 0, last = STM.last[id] == null ? t : STM.last[id]; STM.last[id] = t;
-  ws.forEach(w => { const dur = +w.dataset.dur || 1; w.querySelectorAll('.stm-bars i').forEach((b, i, all) => b.classList.toggle('on', i / all.length < t / dur)); }); if (t < last) return; for (const c of STM.tc[id] || []) if (c.at > last && c.at <= t) stmPop(id, c); }, 350);
+  if (t < last) return; for (const c of STM.tc[id] || []) if (c.at > last && c.at <= t) stmPop(id, c); }, 350);
 /* drag the waveform to seek (a plain tap is the wseek action) */
 document.addEventListener('pointerdown', e => { const bars = e.target.closest && e.target.closest('.stm-bars[data-stm="wseek"]'); if (!bars || e.button) return; const k = bars.dataset.k, p = MSB.posts[k], b = document.querySelector('.msb[data-msb="' + k + '"]'); if (!p || !b) return;
   const r = bars.getBoundingClientRect(), dur = p.song.duration || 0, x0 = e.clientX; let moved = false; const frac = ev => Math.max(0, Math.min(1, (ev.clientX - r.left) / (r.width || 1)));
-  const mv = ev => { if (!moved && Math.abs(ev.clientX - x0) < 6) return; moved = true; MSB.drag = true; const f = frac(ev), bs = bars.children; for (let i = 0; i < bs.length; i++) bs[i].classList.toggle('on', i / bs.length < f); const t = b.querySelector('.msb-t'); if (t) t.textContent = fmt(f * dur); };
+  const mv = ev => { if (!moved && Math.abs(ev.clientX - x0) < 6) return; moved = true; MSB.drag = true; const f = frac(ev); msbWaveSet(bars, f); const t = b.querySelector('.msb-t'); if (t) t.textContent = fmt(f * dur); };
   const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!moved) return; MSB.drag = false; MSB.wskip = Date.now(); msbPlay(b, frac(ev) * dur); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); });
 function stmSugHTML() { const L = STM.sug; if (!L || !L.length) return ''; return '<section class="stm-card" aria-label="Suggested artists"><h3>Suggested artists</h3>' + L.map(a => '<div class="stm-sr"><button data-mention="' + esc(a.handle) + '" aria-label="' + esc(a.name || a.handle) + '">' + avHTML(a.avatar, a.name || a.handle) + '</button><div class="stm-sn"><b>' + esc(a.name || a.handle) + whoB(a, 15) + '</b><small>' + (a.mutual ? 'Followed by ' + a.mutual + (a.mutual === 1 ? ' person' : ' people') + ' you follow' : a.followers ? a.followers + (a.followers === 1 ? ' follower' : ' followers') : 'New on Compass Music Player') + '</small></div><button class="btn sm' + (a.followed ? ' ghost' : '') + '" data-stm="follow" data-k="' + esc(a.handle) + '" aria-pressed="' + !!a.followed + '">' + (a.followed ? 'Following' : 'Follow') + '</button></div>').join('') + '</section>'; }
 function stmTrendHTML() { const T = STM.trend; if (!T || (!(T.tags || []).length && !(T.songs || []).length)) return ''; return '<section class="stm-card" aria-label="Trending"><h3>Trending today</h3>' + ((T.tags || []).length ? '<div class="stm-tags">' + T.tags.map(t => '<button class="stm-tag" data-stm="tag" data-k="' + esc(t.tag) + '">#' + esc(t.tag) + '<small>' + t.people + (t.people === 1 ? ' person' : ' people') + '</small></button>').join('') + '</div>' : '')
-  + (T.songs || []).map((p, i) => '<div class="stm-tr"><b>' + (i + 1) + '</b><span class="stm-tt"><b>' + esc(p.song.title) + '</b><small>' + esc(p.song.artist || (p.author || {}).name || '') + ' · ' + (p.song.plays || 0) + ' plays</small></span></div>').join('') + '</section>'; }
+  + (T.songs || []).map((p, i) => '<div class="stm-tr"><b>' + (i + 1) + '</b>' + (msbUrl(p) ? '<button class="stm-pl" data-stm="tpl" data-k="' + esc(p.id) + '" aria-label="Play ' + esc(p.song.title) + '" title="Play">' + icn(I.play, 16) + '</button>' : '') + '<span class="stm-tt"><b>' + esc(p.song.title) + '</b><small>' + esc(p.song.artist || (p.author || {}).name || '') + ' · ' + (p.song.plays || 0) + ' plays</small></span></div>').join('') + '</section>'; }
 function stmFeedHTML() { const k = stmKey(), F = STM.F[k] || {};
   const tabs = '<div class="stm-chips" role="tablist" aria-label="Feed">' + [['foryou', 'For you'], ['following', 'Following'], ['picks', 'Compass Picks']].map(a => '<button class="stm-chip' + (k === a[0] ? ' on' : '') + '" role="tab" aria-selected="' + (k === a[0]) + '" data-stm="feedtab" data-k="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>';
   const ex = k === 'foryou' ? stmSugHTML() + stmTrendHTML() : k === 'picks' ? stmTrendHTML() : '';
@@ -4238,6 +4284,7 @@ async function stmAct(a, k, el, e) { const C = STM.comm, X = C.cur;
     case 'tipamt': { const c = document.getElementById('stm-tipc'); if (c) c.value = ''; STM.tip.amount = +k; document.querySelectorAll('#stm-dlg .stm-amts button').forEach(b => { const on = +b.dataset.k === +k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); return; }
     case 'tipgo': return stmTipGo();
     case 'tcadd': return stmTcAdd(k);
+    case 'tpl': { const p = STM.trend && (STM.trend.songs || []).find(x => x.id === k); if (!p) return; MSB.posts[k] = p; return msbPlay({ dataset: { msb: k, url: msbUrl(p) } }); } /* a Trending row: plays the song in the same player the song cards use */
     case 'tcopen': { const m = el.closest('.msb-m'); if (!m) return; const old = m.querySelector('.stm-tcrow'); if (old) { old.remove(); return; } const p = MSB.posts[k], pos = MSB.id === k && MSB.a ? MSB.a.currentTime || 0 : 0, d = document.createElement('div'); d.className = 'stm-tcrow';
       d.innerHTML = '<input id="stm-tci-' + esc(k) + '" maxlength="140" placeholder="Comment at ' + stmFmt(pos) + '" aria-label="Comment on this moment of ' + esc(p ? p.song.title : 'the song') + '" data-tcin="' + esc(k) + '"><button class="btn sm" data-stm="tcadd" data-k="' + esc(k) + '">Comment</button>'; m.appendChild(d); const i = d.querySelector('input'); if (i) i.focus(); return; }
     case 'tcshow': { const c = (STM.tc[k] || []).find(x => x.id === el.dataset.id); if (c) { stmPop(k, c); const b = document.querySelector('.msb[data-msb="' + k + '"]'); if (b) msbPlay(b, Math.max(0, c.at - 1)); } return; }
@@ -4847,7 +4894,7 @@ function wmFileHTML(f) { const s = WM.files[f.id];
     return '<span class="wm-aud' + (playing ? ' playing' : '') + '" data-aud="' + esc(f.id) + '"><button class="wm-ap" data-wm="play" data-k="' + esc(f.id) + '" aria-label="' + (playing ? 'Pause' : 'Play') + ' ' + esc(f.name) + '">' + (s === 'busy' ? '<span class="wm-spin"></span>' : wi(playing ? 'pause' : 'play', 18)) + '</button><span class="wm-am"><b>' + esc(f.name) + '</b><small>' + (s === 'gone' ? 'Unavailable' : [(on && WA.a.currentTime ? wmFmt(WA.a.currentTime) + ' / ' : '') + (f.dur ? wmFmt(f.dur) : ''), wmBytes(f.size)].filter(Boolean).join(' · ')) + '</small><i class="wm-abar"><b style="width:' + pct.toFixed(1) + '%"></b></i></span><button class="ib sm" data-wm="fsave" data-k="' + esc(f.id) + '" aria-label="Download ' + esc(f.name) + '">' + wi('down', 18) + '</button></span>'; }
   const ext = ((f.name.match(/\\.([a-z0-9]{1,6})$/i) || [0, 'file'])[1]).toUpperCase().slice(0, 4);
   return '<span class="wm-file"><span class="wm-fi">' + wi('file', 26) + '<em>' + esc(ext) + '</em></span><span class="wm-am"><b>' + esc(f.name) + '</b><small>' + (s === 'gone' ? 'File unavailable' : esc(wmBytes(f.size))) + '</small></span><button class="ib sm" data-wm="fsave" data-k="' + esc(f.id) + '" aria-label="Download ' + esc(f.name) + '">' + (s === 'busy' ? '<span class="wm-spin"></span>' : wi('down', 18)) + '</button></span>'; }
-function wmAudPaint(id) { const f = wmFileById(id); if (!f) return; document.querySelectorAll('[data-aud="' + id + '"]').forEach(el => { const d = document.createElement('span'); d.innerHTML = f.kind === 'voice' ? wmVoiceHTML(f) : wmFileHTML(f); el.replaceWith(d.firstElementChild); }); }
+function wmAudPaint(id) { const f = wmFileById(id); if (!f) return; document.querySelectorAll('[data-aud="' + id + '"]').forEach(el => { const d = document.createElement('span'); d.innerHTML = f.kind === 'voice' ? wmVoiceHTML(f) : wmFileHTML(f); el.replaceWith(d.firstElementChild); }); ppPaint(); }
 function wmPollHTML(m, p, votes) { const P = p.poll, mineV = (votes && votes.get(WM.uid)) || [], voted = mineV.length > 0, all = votes ? [...votes.values()].filter(v => v.length) : [], n = all.length, counts = P.opts.map((_, i) => all.filter(v => v.includes(i)).length), show = voted || m.sender === WM.uid;
   return '<div class="wm-poll"><b>' + esc(P.q) + '</b><small>' + (P.multi ? 'Poll · choose any' : 'Poll') + ' · ' + wmPl(n, 'vote') + '</small>' + P.opts.map((op, i) => { const pct = n ? Math.round(counts[i] / n * 100) : 0, on = mineV.includes(i);
     return '<button class="wm-po' + (on ? ' on' : '') + '" data-wm="vote" data-k="' + esc(m.id) + '" data-i="' + i + '" aria-pressed="' + on + '"><span class="wm-pb" style="width:' + (show ? pct : 0) + '%"></span><span class="wm-pt">' + (on ? wi('check', 16) : '<i class="wm-pr"></i>') + '<span>' + esc(op) + '</span></span>' + (show ? '<em>' + pct + '%</em>' : '') + '</button>'; }).join('') + (voted ? '<button class="wm-pu" data-wm="unvote" data-k="' + esc(m.id) + '">Take back my vote</button>' : '') + '</div>'; }

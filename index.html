@@ -2955,6 +2955,11 @@ body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bo
 .stm-pl { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--soc-acc); color: #06080c; flex: none; } [data-tone="light"] .stm-pl, :root[data-theme="light"] .stm-pl { color: #fff; }
 .po-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; font-size: 14px; color: var(--ink2); } .po-pick b { color: var(--soc-acc); } .po-pick span { color: var(--ink); }
 .stm-wave { position: relative; margin: 8px 0 2px; height: 52px; } .stm-bars { display: flex; align-items: center; gap: 2px; height: 36px; cursor: pointer; margin-top: 8px; } .stm-bars i { flex: 1; min-width: 2px; border-radius: 2px; background: var(--ink3, var(--line)); opacity: .55; } .stm-bars i.on { background: var(--soc-acc); opacity: 1; }
+/* waveform progress (the Feed song card, profiles, communities): the played part in the accent, the bar under the playhead part-filled, the rest dim, and a thin playhead line while the song is the current one */
+html .stm-wave .stm-bars { position: relative; --pa: var(--a, var(--soc-acc, var(--accent, #78bcff))); --pd: color-mix(in srgb, var(--ink3, #8a94a6) 42%, transparent); }
+html .stm-wave .stm-bars i, html .stm-wave .stm-bars i.on { opacity: 1; background: linear-gradient(90deg, var(--pa) var(--f, 0%), var(--pd) var(--f, 0%)); }
+html .stm-wave .stm-bars::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: var(--p, 0%); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--pa); opacity: 0; transition: left .3s linear, opacity .2s; pointer-events: none; }
+.sbx[data-on="1"] .stm-bars::after { opacity: 1; } .reduce-motion .stm-bars::after { transition: none; }
 .stm-tc { position: absolute; top: 0; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; padding: 0; border: 2px solid var(--panel); } .stm-tca { display: block; width: 100%; height: 100%; border-radius: 50%; background: center/cover no-repeat hsl(var(--h, 210) 42% 40%); color: #fff; font: 800 9px/14px Arial, sans-serif; text-align: center; }
 .stm-pop { position: absolute; left: 0; right: 0; bottom: -6px; pointer-events: none; } .stm-pc { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 12px 4px 4px; border-radius: 99px; background: var(--ink); color: var(--panel); font-size: 13.5px; } .stm-pc .stm-tca { width: 20px; height: 20px; flex: none; }
 .stm-tcrow { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; } .stm-tcrow .field { flex: 1; min-width: 0; } .stm-tcn { font-size: 13px; }
@@ -3013,6 +3018,10 @@ body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bo
 .soc .pof-tab { margin: 0 16px; border-bottom: 0; padding: 18px 4px 10px; font-size: 20px; }
 .stm-feat { display: flex; gap: 18px; margin: 16px 16px 0; padding: 16px; border-radius: 22px; background: linear-gradient(160deg, color-mix(in srgb, var(--soc-acc) 14%, var(--panel2)), var(--panel2) 65%); border: 1px solid var(--line); }
 .stm-fc { flex: none; width: 150px; height: 150px; border-radius: 18px; display: grid; place-items: center; background: center/cover no-repeat var(--panel3, var(--panel)); color: var(--ink3); box-shadow: 0 16px 30px -16px var(--shadow); cursor: pointer; }
+/* the playing look: any play button whose song is playing wears the accent ring (the icon is Pause); the featured cover carries its own play glyph */
+button.pp-live:not(.rowplay):not(.dh-play):not(.pbtn):not(.ico) { outline: 2px solid var(--accent, #78bcff); outline-offset: 2px; }
+.stm-fc { position: relative; } .stm-fci { position: absolute; right: 10px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(6,8,12,.78); color: #eef3fa; box-shadow: 0 4px 12px rgba(0,0,0,.4); pointer-events: none; }
+.stm-fc.pp-live .stm-fci { background: var(--accent, #78bcff); color: #06080c; } .stm-fc:hover .stm-fci { transform: scale(1.06); }
 .stm-ft { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; } .stm-ft small { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--soc-acc); font-size: 12px; } .stm-ft b { font-size: 26px; letter-spacing: -.01em; overflow-wrap: anywhere; } .stm-ft span { color: var(--ink2); font-size: 15px; }
 .stm-fb { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .pf .pfx-ban { height: 232px; border-radius: 0 0 28px 28px; border-bottom: 0; } .pf .pfx-ban::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--panel) 80%, transparent)); }
@@ -5816,7 +5825,7 @@ function vwCap() {
 function tick() {
   if (GFX.off) { statTick(); return; } /* minimized or hidden: listening stats only; the clocks and bars catch up on the way back */
   if (!S.playing && tick.still && !UI.vw && S.view !== 'cdplayer') return; tick.still = !S.playing; /* paused: one last update, then nothing until it plays */
-  statTick(); vwCap(); if (S.view === 'cdplayer' && (UI.cpCur !== S.cur || UI.cpPlay !== S.playing)) { UI.cpCur = S.cur; UI.cpPlay = S.playing; cpIslPaint(); const b = $('[data-act="cp-load"]'); const c = cpList()[UI.cpI || 0]; if (b && c) { const on = S.playing && colTracks(cdLink(c) || c).some(t => t.id === S.cur); b.innerHTML = ico(on ? 'pause' : 'play', 15) + (on ? ' Pause' : ' Load disc'); } } if (document.body.classList.contains('is-playing') !== !!S.playing) document.body.classList.toggle('is-playing', !!S.playing);
+  statTick(); vwCap(); if (S.view === 'cdplayer' && (UI.cpCur !== S.cur || UI.cpPlay !== S.playing)) { UI.cpCur = S.cur; UI.cpPlay = S.playing; cpIslPaint(); ppPaint(); /* the Load disc button */} if (document.body.classList.contains('is-playing') !== !!S.playing) document.body.classList.toggle('is-playing', !!S.playing);
   if (!S.cur || hubRemote()) return; /* bh-connect: the bar shows the other device's time */
   const p = Engine.pos(), d = Engine.dur() || 1, pct = Math.min(100, p / d * 100);
   const put = (q, v) => { for (const e of document.querySelectorAll(q)) if (e.textContent !== v) e.textContent = v; }; /* only what changed: the times change once a second */
@@ -5834,13 +5843,49 @@ function playPaint() {
   playMarks(main); renderBar(); saveSoon(true);
 }
 function playMarks(main) { /* song rows and play buttons show what's playing; only the ones that changed are touched */
-  for (const b of main.querySelectorAll('.dh-play[data-k]')) { const sec = b.closest('.discol'), live = !!(S.playing && sec && sec.querySelector('.row[data-id="' + CSS.escape(S.cur || '') + '"]')); if (b.dataset.live === String(live)) continue; b.dataset.live = String(live); b.innerHTML = ico(live ? 'pause' : 'play', 17); b.title = live ? 'Pause this disc' : 'Play this disc'; } /* hovering the disc while it plays shows pause */
   for (const r of main.querySelectorAll('.row[data-id]')) { const on = r.dataset.id === S.cur, live = on && S.playing, b = r.querySelector('.rowplay');
     if (r.classList.contains('playing') === on && r.classList.contains('live') === live) continue;
     r.classList.toggle('playing', on); r.classList.toggle('live', live);
     if (b) { const num = b.querySelector('.num'); b.innerHTML = (num ? num.outerHTML : '') + (live ? '<span class="eqb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : '') + ico(live ? 'pause' : 'play', 16); b.setAttribute('aria-label', (live ? 'Pause ' : 'Play ') + ((trk(r.dataset.id) || {}).title || '')); } }
-  for (const b of main.querySelectorAll('[data-act="play-col"][data-id]')) { const c = col(b.dataset.id); if (!c) continue; const p = S.playing && (isFolder(c) ? folderSongs(c).some(t => t.id === S.cur) : c.tracks.includes(S.cur)); if (b.dataset.pp === (p ? '1' : '0')) continue; b.dataset.pp = p ? '1' : '0'; b.innerHTML = b.innerHTML.replace(/<svg[\s\S]*<\/svg>/, ico(p ? 'pause' : 'play', b.closest('.acard') ? 20 : 22)); b.setAttribute('aria-label', p ? 'Pause' : 'Play'); b.title = p ? 'Pause' : 'Play'; }
 }
+/* ---------- play keys: ONE helper paints every play button from the player's state ----------
+   A play button is any element whose data-act is in PPK. PPK says what that button plays and whether it is the thing playing right now.
+   ppPaint flips each one: the play or pause icon, the Play or Pause word, the label and title, and .pp-live (the playing look, an accent ring).
+   It runs on play, pause, end and track change (playPaint, the audio elements' events) and after any page is drawn (ppWire), so no page paints its own. */
+const ppT = id => !!id && S.playing && S.cur === id;
+const ppP = id => id === 'draft' ? !!SB.id && !SB.a.paused : sbOn(id) && !sbAud(id).paused;
+const ppC = id => { const c = col(id); return !!c && !!S.playing && (isFolder(c) ? folderSongs(c).some(t => t.id === S.cur) : c.tracks.includes(S.cur)); };
+const ppDisc = () => { const c = cpList()[UI.cpI || 0]; return !!c && !!S.playing && colTracks(cdLink(c) || c).some(t => t.id === S.cur); }; /* the CD Player's disc */
+const PPK = {
+  'play': e => ppT(e.dataset.id), 'ds-play': e => ppT(e.dataset.id), 'inst-play': e => ppT(e.dataset.id), 'dw-song': e => ppT(e.dataset.id), 'sp-prev': e => ppT(e.dataset.id),
+  'cdr-place': e => /^trk:/.test(e.dataset.src || '') && ppT(e.dataset.src.slice(4)), /* the Content Drawer's Play on a song */
+  'toggle': () => !!S.playing,
+  'cdp-play': e => ppC(e.dataset.id),
+  'art-play': e => !!S.playing && artistSongs(e.dataset.k).some(t => t.id === S.cur),
+  'deck-play': e => { const c = col(e.dataset.id), ids = c ? (e.dataset.k === DECK_UN ? cutIds(c) : instIds(c)) : []; return !!S.playing && ids.includes(S.cur); },
+  'sb-play': e => ppP(e.dataset.k),
+  'play-col': e => ppC(e.dataset.id),
+  'disc-play': e => { const sec = e.closest('.discol'); return !!(S.playing && sec && sec.querySelector('.row[data-id="' + CSS.escape(S.cur || '') + '"]')); },
+  'ud-play': e => { const f = cutDirs().find(x => x.id === e.dataset.k); return !!S.playing && udDirIds(f).includes(S.cur); },
+  'ag-play': () => { const d = UI.ag && UI.ag.d; return !!d && !!S.playing && agTopIds(d).includes(S.cur); },
+  'ag-song': e => { const d = UI.ag && UI.ag.d, t = d && (d.top || [])[+e.dataset.k], tr = t && agTrack(d, t); return !!tr && ppT(tr.id); },
+  'ag-playalb': e => { const d = UI.ag && UI.ag.d, r = (d && agRel(d, e.dataset.id)) || (UI.srv || []).find(x => x.id === e.dataset.id), c = r && srvOwned(r); return !!c && !isSealed(c) && ppC(c.id); },
+  'stm-playall': () => { const id = sbPostOf(); return !!S.playing && !!id && (UI.stm.songs.posts || []).some(p => p.id === id); },
+  'cp-load': () => ppDisc(), 'cp-tpp': () => ppDisc(),
+  'msg-aplay': e => MA.id === e.dataset.k && !MA.a.paused, 'msg-tg-vplay': e => MA.id === e.dataset.k && !MA.a.paused,
+  'co-play': e => coAud.pk === e.dataset.k && !coAud.paused,
+};
+const PPSEL = Object.keys(PPK).map(k => `[data-act="${k}"]`).join(',');
+function ppPaint(root) {
+  for (const e of root ? [...(root.matches(PPSEL) ? [root] : []), ...root.querySelectorAll(PPSEL)] : document.querySelectorAll(PPSEL)) { let live = false; try { live = !!PPK[e.dataset.act](e); } catch (x) { }
+    if (e.dataset.pp === (live ? '1' : '0') && e.classList.contains('pp-live') === live) continue;
+    e.dataset.pp = live ? '1' : '0'; e.dataset.live = String(live); e.classList.toggle('pp-live', live);
+    for (const path of e.querySelectorAll('svg path[d]')) { const d = path.getAttribute('d'), sv = path.closest('svg'); /* only a play or pause icon that belongs to this key (not to one nested in it) changes */
+      if ((d === IC.play || d === IC.pause) && (d === IC.pause) !== live && sv.parentElement.closest(PPSEL) === e) sv.outerHTML = ico(live ? 'pause' : 'play', +sv.getAttribute('width') || 18); }
+    if (e.tagName === 'BUTTON') { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (/^\s*(Play|Pause|Load disc)\b/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/^(\s*)(Play|Pause|Load disc)\b/, '$1' + (live ? 'Pause' : e.dataset.ppOff || 'Play')); }
+    for (const a of ['aria-label', 'title']) { const v = e.getAttribute(a); if (v && /^(Play|Pause)\b/.test(v)) e.setAttribute(a, v.replace(/^(Play|Pause)\b/, live ? 'Pause' : 'Play')); } }
+}
+let ppQ = 0, ppR = [], ppAll = false; const ppSoon = root => { if (root) ppR.push(root); else ppAll = true; if (!ppQ) ppQ = requestAnimationFrame(() => { ppQ = 0; const r = ppR, all = ppAll; ppR = []; ppAll = false; if (all) return ppPaint(); for (const n of r) if (n.isConnected) ppPaint(n); }); }; /* a page just drawn: only the new nodes are painted; an audio event: the whole page */
 function swapAnim() { const n = $('.bar .now'); if (n) { n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); } }
 
 /* ---------- derived ---------- */
@@ -14549,7 +14594,7 @@ function renderCDPlayer(m) {
       ${c3Off() ? '' : `<div class="cp-btns"><button class="btn" data-act="cp-open">${ico('expand', 15)} ${vinOn(c) ? (UI.cpOpen ? 'Put record back' : 'Take out record') : S.cd.open ? 'Close case' : 'Open case'}</button><button class="btn" data-act="cp-flip">${ico('flip', 15)} Flip</button><button class="btn" data-act="cp-reset">${ico('undo', 15)} Reset</button></div>`}
       <aside class="cp-isl ${S.cd.cpIslMin ? 'min' : ''}" id="cp-isl" aria-label="Songs">${cpIslHTML(src)}</aside>
       <button class="cp-mode" data-act="cp-adv" title="The full viewer: backgrounds, recording and more">${ico('cube', 15)} Advanced</button>
-      <button class="btn primary cp-load" data-act="cp-load" ${ts.length || c.example ? '' : 'disabled'}>${ico(S.playing && ts.some(t => t.id === S.cur) ? 'pause' : 'play', 15)} ${S.playing && ts.some(t => t.id === S.cur) ? 'Pause' : 'Load disc'}</button></div></section>`;
+      <button class="btn primary cp-load" data-act="cp-load" data-pp-off="Load disc" ${ts.length || c.example ? '' : 'disabled'}>${ico(S.playing && ts.some(t => t.id === S.cur) ? 'pause' : 'play', 15)} ${S.playing && ts.some(t => t.id === S.cur) ? 'Pause' : 'Load disc'}</button></div></section>`;
   { const od = m.firstElementChild; if (od && od.matches('section.cp:not(.cp-g)') && od.querySelector('#sp-3d canvas')) { /* same screen, another disc: the 3D stage stays, the rest is swapped in place */
       const tp = document.createElement('template'); tp.innerHTML = html; const nw = tp.content.firstElementChild; od.className = nw.className;
       for (const sel of ['.cp-top', '.cp-arr:not(.r)', '.cp-arr.r', '.cp-info']) { const a = od.querySelector(sel), b = nw.querySelector(sel); if (a && b && a.outerHTML !== b.outerHTML) a.replaceWith(b); }
@@ -15574,7 +15619,11 @@ const sbAud = id => id === 'draft' ? SB.a : audio;
 function sbSync() { $$('.sbx[data-song]').forEach(b => { const id = b.dataset.song, on = sbOn(id), pl = on && !sbAud(id).paused; if (b.dataset.on !== (on ? '1' : '0') || b.classList.contains('playing') !== pl || (b.querySelector('.sbx-play') || {}).title !== (pl ? 'Pause' : 'Play')) sbPaint(id); }); }
 function sbTick(a) { if (a !== audio) return; const id = sbPostOf(); if (!id || UI.sbSeeking) return; const t = a.currentTime, dur = a.duration || 0; sbTickBox(id, t, dur); }
 function sbTickBox(id, t, dur) { $$(`.sbx[data-song="${CSS.escape(id)}"]`).forEach(b => { const c = b.querySelector('.sbx-cur'), r = b.querySelector('.sbx-seek'); if (c) c.textContent = sbFmt(t); if (r) { if (dur && +r.max !== Math.round(dur * 10) / 10) { r.max = Math.round(dur * 10) / 10; const dd = b.querySelector('.sbx-dur'); if (dd) dd.textContent = sbFmt(dur); } r.value = t; }
-    const w = b.querySelector('.stm-bars'); if (w) { const d = dur || +(w.parentElement.dataset.dur) || 1, bs = w.children; for (let i = 0; i < bs.length; i++) bs[i].classList.toggle('on', i / bs.length < t / d); w.setAttribute('aria-valuenow', Math.round(t)); } }); }
+    const w = b.querySelector('.stm-bars'); if (w) stmWaveSet(w, t, (isFinite(dur) && dur > 0 ? dur : 0) || +(w.parentElement.dataset.dur) || 1); }); }
+/* the waveform's progress: bars before the playhead in the accent, the bar under it part-filled, the rest dim; --p moves the playhead line */
+function stmWaveSet(w, t, d) { const f = Math.max(0, Math.min(1, t / d)), bs = w.querySelectorAll('i'), x = f * bs.length;
+  for (let i = 0; i < bs.length; i++) { const v = Math.max(0, Math.min(1, x - i)), q = (v * 100).toFixed(0) + '%'; if (bs[i].dataset.f !== q) { bs[i].dataset.f = q; bs[i].style.setProperty('--f', q); bs[i].classList.toggle('on', v > 0); } }
+  w.style.setProperty('--p', (f * 100).toFixed(2) + '%'); w.setAttribute('aria-valuenow', Math.round(t)); }
 function sbBoxHTML(p, src = 'feed', opt = {}) {
   const s = p && p.song; if (!s) return ''; SB.known.set(p.id, p); const th = s.theme || { kind: 'current' }, on = sbOn(p.id), pa = sbAud(p.id), playing = on && !pa.paused, mine = !!(p.author && p.author.handle && p.author.handle === socMe());
   const pos = on ? pa.currentTime || 0 : 0, dur = (on && isFinite(pa.duration) && pa.duration) || s.duration || 0;
@@ -15962,12 +16011,12 @@ async function stmJoin(slug, name, leave) { const r = await srvJson('POST', '/v1
   toast((r && r.error) || 'Couldn\'t join'); return false; }
 /* (feed profile screen) a featured song at the top of a profile: big cover, title, Play (the pinned song, else the latest) */
 function stmFeatHTML(s) { const L = [s && s.pinned, ...((s && s.posts) || [])].filter(p => p && p.song), p = L[0]; if (!p) return ''; SB.known.set(p.id, p); const so = p.song, playing = sbOn(p.id) && !sbAud(p.id).paused;
-  return `<section class="stm-feat" aria-label="Featured song"><button class="stm-fc${so.cover ? '' : ' none'}" data-act="sb-play" data-k="${esc(p.id)}" style="${so.cover ? `background-image:url('${socCss(socPic(so.cover))}')` : ''}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(so.title)}">${so.cover ? '' : ico('music', 40)}</button>
+  return `<section class="stm-feat" aria-label="Featured song"><button class="stm-fc${so.cover ? '' : ' none'}" data-act="sb-play" data-k="${esc(p.id)}" style="${so.cover ? `background-image:url('${socCss(socPic(so.cover))}')` : ''}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(so.title)}">${so.cover ? '' : ico('music', 40)}<span class="stm-fci">${ico(playing ? 'pause' : 'play', 30)}</span></button>
     <div class="stm-ft"><small>${s.pinned && s.pinned.id === p.id ? 'Pinned' : 'Latest song'}</small><b>${esc(so.title)}</b><span>${esc(so.artist || (p.author || {}).name || '')}${so.plays ? ' · ' + plural(so.plays, 'play') : ''}</span>
     <div class="stm-fb"><button class="btn primary" data-act="sb-play" data-k="${esc(p.id)}">${ico(playing ? 'pause' : 'play', 16)} ${playing ? 'Pause' : 'Play'}</button>${(p.author || {}).artist && (p.author || {}).handle !== socMe() ? `<button class="btn" data-act="stm-tip" data-k="${esc(p.author.handle)}" data-post="${esc(p.id)}">${ico('dollar', 15)} Tip</button>` : ''}</div></div></section>`; }
 /* the profile's featured song: the pinned one, else the newest, with big cover art and Play */
 function stmProfFeat(P) { const Q = P && P.posts, L = [Q && Q.pinned, ...((Q && Q.items) || [])].filter(p => p && p.song), p = L[0]; if (!p) return ''; SB.known.set(p.id, p); const so = p.song, playing = sbOn(p.id) && !sbAud(p.id).paused;
-  return `<section class="stm-feat" aria-label="Featured song"><button class="stm-fc${so.cover ? '' : ' none'}" data-act="sb-play" data-k="${esc(p.id)}" style="${so.cover ? `background-image:url('${socCss(socPic(so.cover))}')` : ''}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(so.title)}">${so.cover ? '' : ico('music', 40)}</button>
+  return `<section class="stm-feat" aria-label="Featured song"><button class="stm-fc${so.cover ? '' : ' none'}" data-act="sb-play" data-k="${esc(p.id)}" style="${so.cover ? `background-image:url('${socCss(socPic(so.cover))}')` : ''}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(so.title)}">${so.cover ? '' : ico('music', 40)}<span class="stm-fci">${ico(playing ? 'pause' : 'play', 30)}</span></button>
     <div class="stm-ft"><small>${Q.pinned && Q.pinned.id === p.id ? 'Pinned' : 'Latest song'}</small><b>${esc(so.title)}</b><span>${esc(so.artist || (p.author || {}).name || '')}${so.plays ? ' · ' + plural(so.plays, 'play') : ''}</span><div class="stm-fb"><button class="btn primary" data-act="sb-play" data-k="${esc(p.id)}">${ico(playing ? 'pause' : 'play', 16)} ${playing ? 'Pause' : 'Play'}</button></div></div></section>`; }
 /* ---- Feed: Suggested artists, Trending ---- */
 async function stmSugLoad() { UI.stm.sugBusy = true; const r = await srvJson('GET', '/v1/stream/suggested').catch(() => null); UI.stm.sugBusy = false; UI.stm.sug = r && r.ok ? r.data.artists || [] : []; if (S.view === 'social' && socScr().k === 'feed' && stmTab() === 'feed') socPaintFeed(); }
@@ -15989,7 +16038,7 @@ function stmBars(id) { let x = stmHash(id) || 1; const r = () => (x = Math.imul(
 /* a song post is one player: the cover, play/pause, the waveform (played bars in the accent, click or drag to seek) with the times at its ends, and small icon actions */
 function stmWaveHTML(p) { const s = p.song; if (!s || p.id === 'draft') return ''; const dur = s.duration || 1, T = UI.stm.tc[p.id], on = sbPostOf() === p.id, pos = on ? sbAud(p.id).currentTime || 0 : 0;
   if (T == null && !UI.stm.tcBusy) setTimeout(() => stmTcLoad(p.id), 0);
-  return `<div class="stm-wave" data-wave="${esc(p.id)}" data-dur="${dur}"><div class="stm-bars" data-act="stm-wseek" data-k="${esc(p.id)}" role="slider" aria-label="Position in ${esc(s.title)}" aria-valuemin="0" aria-valuemax="${Math.round(dur)}" aria-valuenow="${Math.round(pos)}" tabindex="0">${stmBars(p.id).map((h, i) => `<i style="height:${Math.round(h * 100)}%" class="${i / 64 < pos / dur ? 'on' : ''}"></i>`).join('')}</div>
+  return `<div class="stm-wave" data-wave="${esc(p.id)}" data-dur="${dur}"><div class="stm-bars" data-act="stm-wseek" data-k="${esc(p.id)}" role="slider" aria-label="Position in ${esc(s.title)}" aria-valuemin="0" aria-valuemax="${Math.round(dur)}" aria-valuenow="${Math.round(pos)}" style="--p:${Math.round(Math.min(1, pos / dur) * 10000) / 100}%" tabindex="0">${stmBars(p.id).map((h, i) => { const v = Math.max(0, Math.min(1, pos / dur * 64 - i)); return `<i style="height:${Math.round(h * 100)}%;--f:${Math.round(v * 100)}%" class="${v > 0 ? 'on' : ''}"></i>`; }).join('')}</div>
     ${(T || []).map(c => `<button class="stm-tc" style="left:${Math.min(98, c.at / dur * 100).toFixed(1)}%" data-act="stm-tcshow" data-k="${esc(p.id)}" data-id="${esc(c.id)}" title="${sbFmt(c.at)} ${esc(c.author.handle)}: ${esc(c.text)}" aria-label="Comment at ${sbFmt(c.at)} by ${esc(c.author.handle)}: ${esc(c.text)}">${socAv(c.author, 'stm-tca')}</button>`).join('')}<div class="stm-pop" aria-live="polite"></div></div>`; }
 function sbWaveCard(p, src, o) {
   const s = p.song, th = o.th, T = UI.stm.tc[p.id] || [], can = socIn() && socMe(), open = can && UI.stm.tcOpen === p.id; UI.stm.tcDraft = UI.stm.tcDraft || {};
@@ -21065,7 +21114,7 @@ const coStatusName = s => ({ draft: 'Not sent', pending: 'Waiting for the owner'
 /* a link for one file the person may see (checked again on the server every time it is used) */
 async function coLink(pid, key, dl) { const K = coS(), ck = pid + '|' + key + '|' + (dl ? 1 : 0); if (K.links[ck] && K.links[ck].e > Date.now()) return K.links[ck].u; const r = await coApi('POST', `/v1/collab/p/${pid}/links`, { keys: [key], dl: !!dl }); const u = r && r.ok && r.data.links[key]; if (!u) return null; K.links[ck] = { u: socApi() + u, e: Date.now() + 20 * 60e3 }; return K.links[ck].u; }
 const coAud = (coS().aud = new Audio());
-async function coPlay(key) { const K = coS(); if (!K.sh) return; const u = await coLink(K.sh.pid, key); if (!u) return toast('That file isn\'t available'); if (S.playing) try { toggle(); } catch (e) { } coAud.src = u; coAud.play().catch(() => toast('Couldn\'t play it')); }
+async function coPlay(key) { const K = coS(); if (!K.sh) return; if (coAud.pk === key && coAud.src) { if (coAud.paused) { if (S.playing) try { toggle(); } catch (e) { } coAud.play().catch(() => toast('Couldn\'t play it')); } else coAud.pause(); return; } /* the same file: pause or carry on */ const u = await coLink(K.sh.pid, key); if (!u) return toast('That file isn\'t available'); if (S.playing) try { toggle(); } catch (e) { } coAud.pk = key; coAud.src = u; coAud.play().catch(() => toast('Couldn\'t play it')); }
 async function coDl(key, name) { const K = coS(); const u = await coLink(K.sh.pid, key, true); if (!u) return toast('Your access doesn\'t include downloads for this'); const r = await fetch(u); if (!r.ok) return toast('Couldn\'t download it'); await saveBlob(safeName(name || 'file'), await r.blob()); }
 async function coImgs() { const K = coS(); if (!K.sh) return; for (const im of $$('img[data-co-img]')) { if (im.src) continue; const u = await coLink(K.sh.pid, im.dataset.coImg); if (u) im.src = u; } }
 
@@ -21225,7 +21274,8 @@ function coAct(a, el, e) { const k = el.dataset.k, id = el.dataset.id;
 setInterval(() => { try { if (coIn() && !document.hidden) coSync(true); } catch (e) { } }, 60e3);
 setTimeout(() => { try { coSync(true); } catch (e) { } }, 9000);
 const NAV_ACT = /^(nav|libtab|libtab-go|col|cdp-view|go-cdplayer|fl-screen|fl-back|sp-back|srv-back|srv-open|desk-update|upd-log|xfer-show|side-toggle)$/;
-function act(a, el, e) { const was = UI.inNav; UI.inNav = NAV_ACT.test(a); try { cowGuard(a, el); return actX(a, el, e); } finally { UI.inNav = was; } }
+const PPG = new Set(['art-play', 'deck-play', 'ud-play', 'cdp-play', 'stm-playall']); /* a play button for a group of songs: while it plays, the click pauses it */
+function act(a, el, e) { if (PPG.has(a) && el && el.dataset && PPK[a](el)) return toggle(); const was = UI.inNav; UI.inNav = NAV_ACT.test(a); try { cowGuard(a, el); return actX(a, el, e); } finally { UI.inNav = was; } }
 function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/sort|move|order|drag|drop|swap|reorder/i.test(a)) UI.flipUntil = Date.now() + 700;
   if (UI.vw && el && el.closest && el.closest('#side') && /^(nav|col|play-col|go-|newcol)/.test(a)) closeViewer(); // leaving the viewer for somewhere else
   if (el && el.classList && ((el.classList.contains('navbtn') && a === 'nav' && el.dataset.view === S.view && !UI.vw && !(S.view === 'cd' && !S.cd.home) && !(S.view === 'library' && SIDE_TABS.has(S.libTab)) && !(S.view === 'cdplayer' && !UI.cpGrid) && !(S.view === 'store' && UI.ag)) || (el.parentElement && el.parentElement.classList.contains('seg') && el.classList.contains('on') && a !== 'soc-nav'))) return; // already there (Home, Explore and Notifications reload instead)
@@ -25170,5 +25220,10 @@ document.addEventListener('drop', e => { if (!sxOn() || !(e.target instanceof El
   document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
   document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
   document.addEventListener('scroll', hide, true); })();
+/* ==== play keys wiring: every audio element, and every page that gets drawn, repaints the play buttons ==== */
+{ const base = playPaint; playPaint = function () { const r = base.apply(this, arguments); ppPaint(); return r; };
+  coAud.pk = '';
+  for (const a of [...players, SB.a, MA.a, coAud]) ['play', 'pause', 'ended', 'emptied'].forEach(ev => a.addEventListener(ev, () => ppSoon()));
+  new MutationObserver(m => { for (const x of m) for (const n of x.addedNodes) if (n.nodeType === 1 && (n.matches(PPSEL) || n.querySelector(PPSEL))) ppSoon(n); }).observe(document.body, { childList: true, subtree: true }); ppSoon(); }
 </script>
 <script src="page/calls.js"></script>
