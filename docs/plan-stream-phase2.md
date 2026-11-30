@@ -30,6 +30,14 @@ The Stream's icon is a **waterfall** everywhere: sidebar, tabs, phone, badges.
 - One formal reminder before release: songs released to The Stream stream royalty-free; the only compensation is from people buying copies.
 - Buying a copy uses the existing Store and copies flow: numbered copies, digital album in the Library. The Compass cut follows CLAUDE.md (15% without a paid plan, 8% with one). Stripe's fee comes off the gross first.
 
+## One upload, Store and Stream (owner, 2026-11-30)
+- One upload screen releases a project to the Store (copies for sale) and The Stream (free streaming) at the same time, or to either one. Same files, same versions, one release page.
+- Stream music can be featured on the artist profile exactly like Store music.
+
+## Video (owner, 2026-11-30)
+- A video player in the app (music videos, visualizers, clips), and video files stored in projects and the cloud like audio.
+- Adobe project files (PSD, AI, PRPROJ, AEP) are stored with the project and in the cloud.
+
 ## Replacing songs after release (free)
 - The artist can replace any song in a released project at any time, free.
 - Who keeps older versions (owner, later the same day):
