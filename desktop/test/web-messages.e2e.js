@@ -79,7 +79,7 @@ const pages = [], apps = [];
   await A.p.click('#wm-l [data-wm="new"]'); await A.p.click('#sheet [data-wm="newdm"]'); await A.p.fill('#wm-to', 'bob');
   ok('new message: people search finds @bob', await until(A, () => !!document.querySelector('#sheet .wm-pr0[data-h="bob"]')));
   await A.p.click('#sheet .wm-pr0[data-h="bob"]');
-  ok('new message: the chat with Bob opens, end-to-end encrypted, no call buttons', await until(A, () => /Bob Okafor/.test(document.querySelector('#wm-ch').textContent) && /end-to-end encrypted/.test(document.querySelector('#wm-ch').textContent) && !document.querySelector('#wm-ch [data-wm*="call"], #wm-ch [aria-label*="call" i]')));
+  ok('new message: the chat with Bob opens, end-to-end encrypted, with voice and video call buttons', await until(A, () => /Bob Okafor/.test(document.querySelector('#wm-ch').textContent) && /end-to-end encrypted/.test(document.querySelector('#wm-ch').textContent) && document.querySelectorAll('#wm-ch [data-wc="start"]').length === 2));
   for (const t of [secret('The mix is at 92 bpm, does it drag?'), secret('Second take is uploading'), secret('Typo here: teh kick')]) ok('alice sends: ' + t, await say(A, t));
   ok('bob: the unread badge counts them', await until(B, () => /3/.test((document.querySelector('.top .wm-hb .wm-badge, #wm-l .wm-n') || {}).textContent || ''), null, 25000));
   await B.p.click('#wm-l .wm-rm');

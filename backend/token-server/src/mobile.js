@@ -6,6 +6,7 @@
 import { wavBytes, mp3Rate, toWav } from './wav.js';
 import { E2E_PAGE } from './e2e-page.js'; // bh-web-messages: shared/e2e.js as a page script (window.CompassE2E), made by scripts/e2e-page.mjs
 import { inkGuardJS } from './inkguard.js'; // bh-contrast: text checks the background it sits on
+import { callsWebJS } from './calls-web.js'; // voice and video calls in the browser and on the phone (src/calls-web.js)
 export const mobilePage = cfg => `<!doctype html><html lang="en" data-skin="crystal" data-tone="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Compass</title>
@@ -948,6 +949,32 @@ nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-sh
 .wm-start svg { vertical-align: -3px; } .wm-start.pub { color: var(--ink); background: color-mix(in srgb, #ffb020 22%, var(--panel)); } .wm-start.warn { color: var(--ink); background: color-mix(in srgb, #ff4d5e 20%, var(--panel)); }
 .wm-lnk { text-decoration: underline; font-weight: 700; } .wm-older { align-self: center; margin: 6px 0; }
 .wm-day { align-self: center; margin: 12px 0 4px; } .wm-day span { padding: 4px 12px; border-radius: 12px; background: color-mix(in srgb, var(--panel2) 85%, transparent); color: var(--ink2); font-size: 13.5px; font-weight: 700; }
+/* calls (src/calls-web.js): header buttons, call lines, the incoming-call card and the call screen */
+.wc-hb.on { color: var(--ok); }
+.wc-line { align-self: center; margin: 8px 0; } .wc-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 99px; background: color-mix(in srgb, var(--panel2) 90%, transparent); color: var(--ink); font-size: 14px; }
+.wc-pill b { font-weight: 700; } .wc-pill small { color: var(--ink2); font-size: 12.5px; } .wc-line.miss .wc-pill { color: #e5484d; } .wc-line.miss .wc-pill small { color: var(--ink2); } html[data-tone="light"] .wc-line.miss .wc-pill { color: #c42b31; }
+.wc-back { border: 0; border-radius: 99px; padding: 5px 11px; font-weight: 700; font-size: 13px; font-family: inherit; background: var(--acc); color: var(--onacc); cursor: pointer; }
+#wc-in { position: fixed; z-index: 90; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; right: 10px; display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 20px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 18px 44px -14px rgba(0,0,0,.6); }
+@media (min-width: 900px) { #wc-in { top: auto; left: auto; right: 20px; bottom: 20px; width: 380px; } }
+.wc-who { display: flex; align-items: center; gap: 12px; min-width: 0; } .wc-who .wc-av { width: 52px; height: 52px; font-size: 20px; } .wc-who > span:not(.wm-av) { display: flex; flex-direction: column; min-width: 0; } .wc-who b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wc-who small { color: var(--ink2); font-size: 14px; }
+.wc-acts { display: flex; gap: 10px; } .wc-acts .wc-btn { flex: 1; flex-direction: row; justify-content: center; border-radius: 14px; height: 48px; width: auto; }
+.wc-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; cursor: pointer; font-weight: 700; font-size: 12.5px; font-family: inherit; color: var(--ink); background: var(--btn); box-shadow: var(--btnsh); border-radius: 18px; min-width: 64px; height: 64px; padding: 0 10px; }
+.wc-btn.on { background: var(--ink); color: var(--bg); } .wc-btn.red { background: #d93a3f; color: #fff; } .wc-btn.green { background: #1f9d58; color: #fff; }
+#wc { position: fixed; inset: 0; z-index: 90; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+#wc .wc-rv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+#wc .wc-lv { position: absolute; z-index: 2; right: 14px; top: calc(14px + env(safe-area-inset-top, 0px)); width: 28vw; max-width: 160px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,.55); background: #000; transform: scaleX(-1); }
+.wc-mid { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 0 20px; } .wc-mid .wc-av { width: 112px; height: 112px; font-size: 44px; }
+.wc-mid b { font-size: 26px; } .wc-mid small { font-size: 17px; color: var(--ink2); } #wc.vid .wc-mid { position: absolute; z-index: 2; left: 14px; top: calc(14px + env(safe-area-inset-top, 0px)); align-items: flex-start; text-align: left; padding: 8px 12px; border-radius: 14px; background: var(--panel); color: var(--ink); } #wc.vid .wc-mid .wc-av { display: none; } #wc.vid .wc-mid b { font-size: 17px; } #wc.vid .wc-mid small { font-size: 14px; } #wc.vid #wc-avs { display: none; }
+#wc.big .wc-mid { background: rgba(0,0,0,.6); color: #fff; } #wc.big .wc-mid small { color: #e8e8ee; }
+.wc-min { position: absolute; z-index: 3; left: 10px; bottom: calc(112px + var(--safe-b)); } .wc-min { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: none; place-items: center; cursor: pointer; }
+.wc-bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 12px; padding: 16px 12px calc(20px + var(--safe-b)); background: linear-gradient(to top, color-mix(in srgb, var(--bg) 92%, transparent), transparent); flex-wrap: wrap; }
+#wc.big .wc-bar { background: linear-gradient(to top, rgba(0,0,0,.7), transparent); } #wc.big .wc-btn:not(.red):not(.on) { background: rgba(255,255,255,.22); color: #fff; }
+#wc .wc-bar .wc-btn.red { width: 72px; }
+#wc.min { inset: auto; top: calc(8px + env(safe-area-inset-top, 0px)); left: 8px; right: 8px; height: 64px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 30px -10px rgba(0,0,0,.6); flex-direction: row; }
+#wc.min .wc-rv, #wc.min .wc-lv, #wc.min .wc-mid, #wc.min .wc-min { display: none !important; } #wc.min .wc-bar { position: static; background: none !important; padding: 6px 10px; flex-wrap: nowrap; width: 100%; justify-content: space-between; align-items: center; }
+#wc.min .wc-btn { height: 48px; min-width: 48px; padding: 0; border-radius: 50%; background: var(--btn) !important; color: var(--ink) !important; } #wc.min .wc-btn.on { background: var(--ink) !important; color: var(--bg) !important; } #wc.min .wc-btn.red { background: #d93a3f !important; color: #fff !important; } #wc.min .wc-btn span { display: none; } .wc-mini { font-weight: 800; font-size: 17px; flex: 1; padding-left: 6px; }
+#wc:not(.min) .wc-min { display: grid; }
+.toast { z-index: 100; }
 .wm-m { display: flex; flex-direction: column; align-items: flex-start; margin-top: 3px; } .wm-m.first { margin-top: 10px; } .wm-m.me { align-items: flex-end; }
 .wm-who { margin: 0 12px 3px; font-size: 13.5px; font-weight: 700; color: var(--acc); }
 .wm-bub { position: relative; max-width: min(80%, 580px); padding: 9px 13px 6px; border-radius: 19px; background: var(--panel2); color: var(--ink); cursor: pointer; overflow-wrap: anywhere; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
@@ -3894,7 +3921,8 @@ async function aedSave() { const S = st.aedS, d = S.d, b = $('#aedsave'), m = $(
    as CryptoKeys that can't be exported (the identity from the PIN backup is re-imported non-extractable before it is stored); names:,
    meta:, skeys:, known:, e2e:, ikeys: as on the desktop. Nothing secret is ever sent in plain form; the PIN backup is the shared one.
    Live: a WebSocket to the open chat (ws-ticket), and the chat list polled every 3 s while Messages shows (every 21 s elsewhere, for
-   the cards that pop up on new messages). No calls on the web or the phone (owner). Public channels say they are not encrypted. */
+   the cards that pop up on new messages). Calls (src/calls-web.js): one-to-one voice and video from a chat's header, same worker routes and
+   end-to-end encrypted signaling as the desktop app. Public channels say they are not encrypted. */
 var WM = null, WMJ = null, WMU = 0; /* WMJ: an invite link this page was opened with (/app?join=<code>#<key>); WMU: the badge before messages are unlocked here */
 const wmE = () => window.CompassE2E;
 const WIC = { lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', send: 'M4 12 20 4l-6 16-3-7z', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', plus: 'M12 5v14M5 12h14',
@@ -4405,8 +4433,7 @@ function wmPaintHead() {
   const el = $('#wm-ch'), c = WM && WM.open && wmChat(WM.open); if (!el || !c) return;
   const typing = (c.members || []).filter(m => m.typing), pub = wmPub(c);
   const sub = typing.length ? (wmMulti(c) ? wmWho(c, typing[0].uid) + ' is typing…' : 'typing…') : pub ? 'Public channel · not end-to-end encrypted' : c.kind === 'self' ? 'Only you · end-to-end encrypted' : wmMulti(c) ? (c.kind === 'channel' ? wmPl(c.count || 0, 'subscriber') : wmPl(c.count || (c.members || []).length, 'member')) + ' · end-to-end encrypted' : (o => o.handle ? '@' + o.handle + ' · ' : '')(wmOther(c)) + 'end-to-end encrypted';
-  /* no call buttons on the web or the phone (owner): calls are a desktop feature */
-  el.innerHTML = '<button class="ib wm-back" data-wm="back" aria-label="Back to chats">' + wi('back') + '</button><button class="wm-chm" data-wm="info" aria-label="Chat info">' + wmAv(c) + '<span><b>' + esc(wmName(c)) + '</b><small class="' + (typing.length ? 'wm-typ' : pub ? 'wm-noe2e' : 'wm-e2e') + '">' + (typing.length ? '' : wi(pub ? 'globe' : 'lock', 13)) + ' ' + esc(sub) + '</small></span></button>' + (c.ttl ? '<span class="wm-ttlh" title="Messages disappear ' + wmTtlName(c.ttl) + ' after they’re sent">' + wi('timer', 18) + '</span>' : '') + '<button class="ib" data-wm="search" aria-label="Search this chat">' + wi('search') + '</button><button class="ib" data-wm="info" aria-label="Chat info">' + wi('info') + '</button>'; }
+  el.innerHTML = '<button class="ib wm-back" data-wm="back" aria-label="Back to chats">' + wi('back') + '</button><button class="wm-chm" data-wm="info" aria-label="Chat info">' + wmAv(c) + '<span><b>' + esc(wmName(c)) + '</b><small class="' + (typing.length ? 'wm-typ' : pub ? 'wm-noe2e' : 'wm-e2e') + '">' + (typing.length ? '' : wi(pub ? 'globe' : 'lock', 13)) + ' ' + esc(sub) + '</small></span></button>' + (c.ttl ? '<span class="wm-ttlh" title="Messages disappear ' + wmTtlName(c.ttl) + ' after they’re sent">' + wi('timer', 18) + '</span>' : '') + (window.wcHeadBtns ? wcHeadBtns(c) : '') + '<button class="ib" data-wm="search" aria-label="Search this chat">' + wi('search') + '</button><button class="ib" data-wm="info" aria-label="Chat info">' + wi('info') + '</button>'; }
 const WM_LINK = /(compass:join\\/[A-Za-z0-9_-]{8,40}(?:#[A-Za-z0-9_-]{20,60})?|compass:channel\\/[A-Za-z0-9_]{5,32}|https?:\\/\\/[^\\s<>"]+\\/app\\?join=[A-Za-z0-9_-]{8,40}(?:#[A-Za-z0-9_-]{20,60})?)|(https:\\/\\/[^\\s<>"]+)/g;
 const wmText = t => esc(t).replace(WM_LINK, (m, j, u) => j ? '<button class="wm-jl" data-wm="joinlink" data-k="' + j + '">' + wi('link', 14) + ' ' + (/channel\\//.test(j) ? 'Open channel @' + j.split('/').pop() : 'Join by invite link') + '</button>' : '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
 const wmMark = (html, q) => { if (!q) return html; const re = new RegExp(esc(q).replace(/[.*+?^(){}|[\\]\\\\$]/g, '\\\\$&'), 'gi'); return html.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, t) => tag || t.replace(re, x => '<mark>' + x + '</mark>')); };
@@ -4415,7 +4442,8 @@ function wmPaintBody(stick) {
   const atBottom = stick || el.scrollTop + el.clientHeight > el.scrollHeight - 80, keepTop = el.scrollTop, oldH = el.scrollHeight;
   if (!s || !s.loaded) { el.innerHTML = '<div class="wm-empty">' + (s && s.err ? esc(s.err) : '<span class="wm-spin"></span>') + '</div>'; return; }
   const T = wmTally(s), now = Date.now(), Q = WM.search && WM.search.chat === c.id ? WM.search.q : '', chan = c.kind === 'channel', group = wmMulti(c), o = wmOther(c), out = []; let day = '', prev = null;
-  for (const m of s.list) { const p = wmP(m); if (!p || p.hidden || (m.expires && m.expires <= now)) continue; const mine = m.sender === WM.uid && !chan, d = wmDay(m.at);
+  for (const m of (window.wcRows ? wcRows(c.id, s.list, s.more) : s.list)) { if (m.callRow) { const d = wmDay(m.at); if (d !== day) { out.push('<div class="wm-day"><span>' + esc(d) + '</span></div>'); day = d; } out.push(wcLine(m.callRow)); prev = null; continue; }
+    const p = wmP(m); if (!p || p.hidden || (m.expires && m.expires <= now)) continue; const mine = m.sender === WM.uid && !chan, d = wmDay(m.at);
     if (d !== day) { out.push('<div class="wm-day"><span>' + esc(d) + '</span></div>'); day = d; prev = null; }
     const first = !prev || prev.sender !== m.sender || m.at - prev.at > 5 * 60e3; prev = m;
     out.push(wmBubble(m, p, { c, mine, first, group, chan, T, Q, o }));
@@ -4566,6 +4594,8 @@ async function wmMute(id) { const c = wmChat(id); const r = await apiM('POST', '
 
 /* ---------- everything you can tap ---------- */
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-wm]'); if (!b || !WM) return; e.preventDefault(); wmDo(b.dataset.wm, b.dataset.k, b).catch(x => toast(x.message || String(x))); });
+/* calls (src/calls-web.js): the call screen, the incoming-call card, the header buttons and the call lines between messages */
+${callsWebJS}
 async function wmDo(a, k, b) {
   const chat = WM.open, c = chat && wmChat(chat);
   switch (a) {
