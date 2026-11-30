@@ -21586,7 +21586,8 @@ async function dgFiles(fs, T) {
 /* is this drop for the code here, or for the older in-tracklist handlers (which animate the reorder)? */
 function dgMine(P, T, files) {
   if (!T) return false; if (T.where === 'udir') return !files && !!P && P.kind === 'songs'; if (T.where === 'deck') return !!files; if (files) return true; if (!P) return false;
-  if (T.where === 'proj' || P.kind === 'cover') return true;
+  if (P.kind === 'cover') return T.where === 'proj' && !!T.c && T.c.id !== P.from; /* owner: a project's cover only goes onto ANOTHER project (sidebar or Library card), never onto its own discs or songs */
+  if (T.where === 'proj') return true;
   return P.from !== T.c.id || P.cut || T.where === 'cuts' || T.where === 'inst';
 }
 const dgFilesOf = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
