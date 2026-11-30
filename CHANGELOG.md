@@ -18,6 +18,21 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
 
+## 2.0.153 · 2026-11-30
+
+- Group projects: open Share › Collaborators… to invite people by link or by Social username, give each a role, and set what they can see or change in every area. Each collaborator gets a folder with their picture badge, invited projects show under Shared with me, and contributions arrive as new versions for you to review.
+- Collaborators can send files or whole folders (zipped with their structure). An updated FLP, Ableton, Logic or other DAW project becomes a new project file version of the song; the old one is kept.
+- Content Drawer redesign: grid by default with project covers as icons, Sort (Recent, Name, Type, Size), projects grouped by kind, Quick access and Recent, type chips, a Back button and a readable list view.
+- Every project in the Content Drawer has Songs, Artwork, Project files, Drum kits and Other. Each song is a folder with its versions, stems, project files and lyrics.
+- Play on: switching playback between desktop and web is almost instant.
+- Song menu: Versions, Notes…, Share… and Export settings. Remove from project sits above Delete, and Delete on a song that is in other projects only takes it out of this one.
+- The song sheet is organised by function, with an Export… window for format and quality.
+- A song shared between projects becomes its own copy as soon as it is renamed or edited in one of them.
+- Local albums can be edited and dragged back into projects. Free Music Store albums stream while they download, with a Stream only option.
+- Albums show their release date, © and ℗ below the tracklist when they are set.
+- The idle CD player fills the screen and closes on any click. It no longer appears over windows or outside the Library.
+- Fixed: the Creator dimming, and the Track Menu's Content Drawer link.
+
 ## 2.0.152 · 2026-11-30
 
 - Simpler menus: the song menu is short, with Track Menu… (song folders, instrumentals, project files and export live there) and Versions › (pick one, or Select version… for the versions window). The project menu is down to 12 rows: Make deluxe and New sequel are under New edition, Duplicate under Family & folder.
