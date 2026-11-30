@@ -19,7 +19,7 @@
 
 ## Naming
 - The old "Feed" is called **Social** everywhere people can see it (owner, 2026-11-29). Never bring back "Feed" as a label.
-- Social is being replaced by **The Stream** (owner, 2026-11-30): the sidebar page is The Stream, with three tabs: **Feed** (blog posts and song posts), **Stream** (songs and song search, like a streaming app) and **Messages**. "Feed" is allowed again, but only as the name of that tab.
+- Social is being replaced by **The Stream** (owner, 2026-11-30): the sidebar page is The Stream, with four tabs: **Feed** (blog posts and song posts), **Stream** (songs and song search, like a streaming app), **Communities** (groups around an artist or scene) and **Messages**. "Feed" is allowed again, but only as the name of that tab.
 
 ## Money (owner, 2026-11-30)
 - Compass's cut of artist tips (and later sales): **15%** when the artist has no paid plan, **8%** when they do. Both are admin-panel settings. Stripe's fee comes off the gross first.
