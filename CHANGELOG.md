@@ -12,6 +12,15 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Calls are private: voice, video and screens go straight between the two computers, encrypted. Compass's server only rings and passes on the connection details, which are end-to-end encrypted too, and keeps only who called whom, when and for how long.
 - Calls follow your message rules: only people you can message can call you, blocks stop calls both ways, and a chat or person you muted rings quietly.
 
+## 2.0.152 · 2026-11-30
+
+- Simpler menus: the song menu is short, with Track Menu… (song folders, instrumentals, project files and export live there) and Versions › (pick one, or Select version… for the versions window). The project menu is down to 12 rows: Make deluxe and New sequel are under New edition, Duplicate under Family & folder.
+- Exports use your saved settings; Export settings… (Track Menu or Settings) changes them.
+- Project page: Share and Export are one key (Share link, Export as .zip, Save to data folder, song info).
+- Themes: Export a theme as a file from the theme editor, and Import theme… in Settings. The Midnight, Forest, Rose, OLED Black, Sand and Ice presets are back under Custom theme.
+- A project's cover can no longer be dropped on its own discs or songs; drag it onto another project instead.
+- Music Store: with Plain or Reduce animations, the dizzy stars sit in a ring instead of one stacked star.
+
 ## 2.0.151 · 2026-11-30
 
 - Features: type @ and a name to find artists on Social; picking one adds their artist name and links their profile. Plain names still work.
