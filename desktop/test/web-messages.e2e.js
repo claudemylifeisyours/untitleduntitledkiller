@@ -242,7 +242,7 @@ const pages = [], apps = [];
   ok('second device: it asks for the messages PIN', await until(A2, () => !!document.querySelector('#wm-pinu'), null, 20000));
   await shot(A2, 'unlock', false);
   await A2.p.fill('#wm-pinu', '0000'); await A2.p.click('[data-wm="unlock"]');
-  ok('second device: a wrong PIN says how many tries are left', await until(A2, () => /9 tries left/.test(document.querySelector('.wm-setup').textContent), null, 30000));
+  ok('second device: a wrong PIN says how many tries are left', await until(A2, () => /9 tries left/.test(document.querySelector('.wm-setup').textContent), null, 30000), await A2.p.evaluate(() => (document.querySelector('.wm-setup') || {}).textContent));
   await A2.p.fill('#wm-pinu', '1357'); await A2.p.click('[data-wm="unlock"]');
   ok('second device: the right PIN unlocks; her chats list', await until(A2, () => !!document.querySelector('#wm-l .wm-rows') && WM.chats.length >= 3, null, 40000));
   await openChat(A2, "c.kind === 'dm' && (c.members || []).some(m => m.handle === 'bob')");

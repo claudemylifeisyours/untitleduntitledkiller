@@ -218,7 +218,7 @@ const launch = async () => {
     await ev(id => { S.cd.artPng[id].day = '2026-01-01'; const L = S.cd.designs[id].art.art.layers.find(l => l.sm === 'title'); L.text = 'Changed again'; save(); }, id); await ev(() => saveNow()); await wait(id => S.cd.artPng[id].day !== '2026-01-01', id, 20000);
     pg2 = await pngOf(); ok(pg2.n === 2 && pg2.R.src !== pg.R.src, 'on another day a changed cover adds a new dated file', pg2.names);
     await ev(() => { dwOpen(true); drwGo(''); }); await sleep(500); /* the one app-wide Content Drawer (the Creator has no drawer of its own) */
-    ok(await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.k).join() === 'T:projects,T:albums,T:acov,T:cds,T:vinyls'), 'the Content Drawer opens on its types: Projects, Albums, Album Covers, CDs, Vinyls');
+    ok(await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.k).filter(k => /^T:/.test(k)).join() === 'T:projects,T:albums,T:acov,T:cds,T:vinyls'), 'the Content Drawer opens on its projects, then its types: Projects, Albums, Album Covers, CDs, Vinyls');
     await w.locator('#cdrgrid .cdr-a[data-k="T:acov"]').dblclick(); await sleep(300); await w.locator(`#cdrgrid .cdr-a[data-k="${id}/tyacov"]`).dblclick(); await sleep(500);
     ok(await ev(() => [...$$('#cdrcrumbs .cdr-crumb')].map(b => b.textContent).join(' / ')) === `Content Drawer / Album Covers / ${name}` && await ev(() => $$('#cdrgrid .cdr-a[data-kind="a"]').length) === 2, 'Album Covers › <project> holds the saved PNGs');
     await shot('drawer-album-covers');

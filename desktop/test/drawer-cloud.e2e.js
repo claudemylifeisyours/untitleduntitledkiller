@@ -105,6 +105,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     ok(await ev(() => drwPaid() && S.plan.tier === 'artist'), 'Artist: the app takes the worker’s answer');
     await go(cid);
     ok(await ev(() => !document.querySelector('#cdrmore').hidden && document.querySelector('#cdrmore').offsetWidth > 0), 'the drawer header has the ⋯ storage tools button');
+    await K.press('Escape'); await sleep(200); /* a menu left open from an earlier step is closed first */
     for (let i = 0; i < 4 && !(await ev(() => !!document.querySelector('#ctx .ctx-i'))); i++) { await w.locator('#cdrmore').click(); await sleep(500); }
     const mi = await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
     ok(mi.some(x => /Automatic compression: On/.test(x)) && mi.some(x => /Clear duplicates/.test(x)) && mi.some(x => /Clean up/.test(x)), 'its menu: Automatic compression (on by default), Clear duplicates…, Clean up…', mi); await K.press('Escape'); await sleep(150);
