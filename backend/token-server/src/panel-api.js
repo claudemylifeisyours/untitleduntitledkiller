@@ -42,7 +42,7 @@ export async function audit(env, user, action, target, detail) {
 
 export async function panelRoute(req, env, p, m, body, user, h) {
   const { json, fail } = h, DB = env.DB, url = new URL(req.url), q = url.searchParams;
-  if (!/^\/v1\/admin\/(overview|status|logs|reports|audit|folders|releases\/folder|codes|profile-list|founders|posts|songs|uploads)(\/|$)/.test(p)) return null;
+  if (!/^\/v1\/admin\/(storage|overview|status|logs|reports|audit|folders|releases\/folder|codes|profile-list|founders|posts|songs|uploads)(\/|$)/.test(p)) return null;
   if (p === '/v1/admin/codes' && m !== 'GET') return null; // POST /v1/admin/codes (make codes) stays in index.js
   try { return await panel(); } catch (e) { if (is021(e)) return fail(500, NEED_021); throw e; }
 
@@ -184,6 +184,11 @@ export async function panelRoute(req, env, p, m, body, user, h) {
       pictures: (() => { try { return (JSON.parse(r.media || '[]') || []).length; } catch (e) { return 0; } })(), removed: String(r.uid || '').startsWith('~'),
       song: sg && sg.key ? { title: sg.title, type: sg.type, size: sg.size || 0, download: !!sg.dl, original: sg.orig ? { type: sg.orig.type, size: sg.orig.size || 0 } : null, plays: r.plays || 0 } : null }; };
     const AUTHOR = "LEFT JOIN profiles a ON a.uid = CASE WHEN substr(x.uid, 1, 1) = '~' THEN substr(x.uid, 2) ELSE x.uid END";
+    /* ---------- storage: who uses the cloud, biggest first (owner: click Cloud storage used on the overview) ---------- */
+    if (p === '/v1/admin/storage' && m === 'GET') {
+      const rows = (await DB.prepare('SELECT c.uid, c.bytes, c.lib_bytes, c.edits_bytes, c.plan, c.limit_bytes, c.plan_until, c.plan_note, p.handle, p.name FROM cloud_users c LEFT JOIN profiles p ON p.uid = c.uid ORDER BY c.bytes DESC LIMIT 500').all()).results || [];
+      return json({ accounts: rows.map(r => ({ uid: r.uid, handle: r.handle || '', name: r.name || '', bytes: r.bytes || 0, lib: r.lib_bytes || 0, edits: r.edits_bytes || 0, plan: r.plan || 'trial', limit: r.limit_bytes, until: r.plan_until, note: r.plan_note || '' })) });
+    }
     if (p === '/v1/admin/founders' && m === 'GET') {
       const rows = (await DB.prepare('SELECT uid, handle, name, verified, avatar FROM profiles WHERE handle IN (SELECT value FROM json_each(?))').bind(JSON.stringify(FOUNDERS)).all()).results;
       return json({ founders: FOUNDERS.map(h => { const r = rows.find(x => x.handle === h); return { handle: h, exists: !!r, uid: r ? r.uid : null, name: r ? r.name || '' : '', verified: !!(r && r.verified), avatar: r && r.avatar ? '/v1/' + r.avatar : null }; }), fixed: true });

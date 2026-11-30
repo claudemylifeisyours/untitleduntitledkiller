@@ -257,6 +257,8 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
     <div class="savebar"><button class="primary" id="ae-save">Save Artist profile</button><span class="faint small">Saves Picture, bio and links, Page, Hero focus, Top songs and CD Player background.</span><div class="msg" id="ae-msg"></div></div>
   </div></section>
 <!-- ======== Partners ======== -->
+<section class="page" data-page="storage" hidden>${head('Cloud storage', 'Who uses how much of the cloud, biggest first: songs and files, library list and edits, against each account\'s plan.', '<button class="sm" id="st-refresh">' + I('refresh', 16) + ' Refresh</button>')}
+  <section class="card"><div class="card-h"><h2>By account</h2><span class="faint small" id="st-sum"></span></div><div id="st-rows"><p class="faint">Loading…</p></div></section></section>
 <section class="page" data-page="partners" hidden>${head('Partners', 'A Partner can put music in the Music Store without artist verification. Each publish needs their recent sign-in and PIN. Taking a release down hides it from the Store; the creator cannot put it back.', '<button class="sm" id="pt-refresh">' + I('refresh', 16) + ' Refresh</button>')}
   <div class="note off" id="pt-na" hidden></div>
   <section class="card"><div class="card-h"><h2>Applications</h2><span class="faint small" id="pa-count"></span></div><p class="hint" style="margin-top:0">Accounts on the Artist plan or higher can apply on the Music Store for Artists site.</p><div id="pa-rows"><p class="faint">Loading…</p></div><div class="msg" id="pa-msg"></div></section>
@@ -369,7 +371,7 @@ $$('details.sec').forEach(d => { let v = null; try { v = localStorage.getItem('c
 const openSec = k => { const d = $('#sec-' + k); if (d && !d.open) d.open = true; return d; };
 
 /* ---------- pages: hash routes (#/releases/<id>), the sidebar never goes away ---------- */
-const TITLES = { overview: 'Overview', releases: 'Releases', artists: 'Artists', partners: 'Partners', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
+const TITLES = { storage: 'Cloud storage', overview: 'Overview', releases: 'Releases', artists: 'Artists', partners: 'Partners', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
 const SHOW = {}; let page = '', lastHash = null;
 function go(h, replace) { if (location.hash !== h) history[replace ? 'replaceState' : 'pushState'](null, '', h); route(); } // pushState: no hashchange, so the page draws now
 function route() {
@@ -407,7 +409,7 @@ SHOW.overview = async () => {
     const T = [['#/accounts', 'Accounts', o.accounts, fmtN(o.cloud.users) + ' use the cloud library'], ['#/profiles', 'Profiles', o.profiles.handles, fmtN(o.profiles.verified) + ' verified'],
       ['#/releases', 'Releases in the Store', o.releases.listed, fmtN(o.releases.unlisted) + ' draft' + (o.releases.unlisted === 1 ? '' : 's') + ' not listed'], ['#/releases', 'Copies owned', o.copies.minted, fmtN(o.copies.opened) + ' opened'],
       ['#/sales', 'Sales this week', o.sales.week.count, usd(o.sales.week.cents) + ' · ' + o.sales.week.label], ['#/sales', 'Sales, all time', o.sales.all.count, usd(o.sales.all.cents) + ' gross'],
-      ['#/accounts', 'Cloud storage used', gb(o.cloud.bytes), 'by ' + fmtN(o.cloud.users) + ' account' + (o.cloud.users === 1 ? '' : 's')],
+      ['#/storage', 'Cloud storage used', gb(o.cloud.bytes), 'by ' + fmtN(o.cloud.users) + ' account' + (o.cloud.users === 1 ? '' : 's')],
       ['#/logs', 'App errors, last 24 h', o.errors24h, o.errors24h ? 'See the logs' : 'All quiet', o.errors24h > 0], ['#/reports', 'Open reports', o.reportsOpen, o.reportsOpen ? 'Waiting for review' : 'Nothing to review', o.reportsOpen > 0]];
     $('#ov-tiles').innerHTML = T.map(t => '<a class="tile' + (t[4] ? ' bad' : '') + '" href="' + t[0] + '"><span>' + esc(t[1]) + '</span><b>' + esc(fmtN(t[2])) + '</b><small>' + esc(t[3]) + '</small></a>').join('');
     $('#ov-021').hidden = !o.needs021; $('#ov-021').textContent = 'Admin activity needs migration 021 (migrations-021-artists-panel.sql). Apply it to see what admins change here.';
@@ -866,6 +868,13 @@ function sfTemplate() {
 SHOW.store = () => requestAnimationFrame(sfPaint);
 SHOW.sales = () => { if (!salesWeeks) loadSales(); };
 SHOW.accounts = () => {};
+/* Cloud storage by account (the overview's Cloud storage used tile opens this) */
+SHOW.storage = async () => { try { const L = (await api('/v1/admin/storage')).accounts, tot = L.reduce((a, x) => a + x.bytes, 0);
+    $('#st-sum').textContent = gb(tot) + ' · ' + fmtN(L.length) + ' account' + (L.length === 1 ? '' : 's');
+    $('#st-rows').innerHTML = L.length ? '<table class="t stack"><thead><tr><th>Account</th><th>Plan</th><th>Used</th><th>Of</th><th>%</th><th>Files</th><th>Library + edits</th></tr></thead><tbody>' + L.map(x => { const lim = x.limit || 0, pc = lim ? Math.round(x.bytes / lim * 100) : null;
+      return '<tr title="' + esc(x.uid + (x.note ? ' · ' + x.note : '')) + '"><td><b>' + esc(x.name || x.handle || x.uid) + '</b>' + (x.handle ? ' <span class="faint small">@' + esc(x.handle) + '</span>' : '') + '</td><td>' + esc(x.plan) + (x.until ? ' <span class="faint small">until ' + esc(new Date(x.until).toISOString().slice(0, 10)) + '</span>' : '') + '</td><td><b>' + esc(gb(x.bytes)) + '</b></td><td>' + (lim ? esc(gb(lim)) : '<span class="faint">trial</span>') + '</td><td' + (pc >= 90 ? ' style="color:#ff6b6b;font-weight:700"' : '') + '>' + (pc == null ? '' : pc + '%') + '</td><td>' + esc(gb(Math.max(0, x.bytes - x.lib - x.edits))) + '</td><td>' + esc(gb(x.lib + x.edits)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="faint">No one uses the cloud yet.</p>';
+  } catch (e) { $('#st-rows').innerHTML = '<div class="note bad">' + esc(e.message) + '</div>'; } };
+$('#st-refresh').onclick = () => SHOW.storage();
 
 /* ---------- Artists: profiles with Artist profiles, and release artist names linked to nobody (routes in src/artists.js) ---------- */
 

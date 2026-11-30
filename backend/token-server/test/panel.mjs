@@ -114,6 +114,11 @@ await db.prepare("UPDATE codes SET used_by = 'x', used_at = ? WHERE rowid = (SEL
   ok('profile list: paging', pg.profiles.length === 2 && pg.next && (await call('/v1/admin/profile-list?limit=2&before=' + pg.next)).j.profiles.length === 1); }
 ok('routes it does not own fall through (404)', (await call('/v1/admin/nothing-here')).s === 404);
 
+/* ---------- Cloud storage by account (the overview tile opens it) ---------- */
+{ ok('storage: non-admin gets 403', (await call('/v1/admin/storage', { as: FAN })).s === 403);
+  ok('storage: signed out gets 401', (await call('/v1/admin/storage', { as: null })).s === 401);
+  const r = await call('/v1/admin/storage'); ok('storage: admin gets the accounts, biggest first', r.s === 200 && Array.isArray(r.j.accounts) && r.j.accounts.every((x, i, L) => !i || L[i - 1].bytes >= x.bytes), r.j); }
+
 /* ---------- bh-feed-earth: founders, posts and song files ---------- */
 { const r2 = await mf.getR2Bucket('FILES'), A = 'a1:admin@example.com';
   for (const [pth, mth, b] of [['/v1/admin/founders'], ['/v1/admin/posts'], ['/v1/admin/songs'], ['/v1/admin/posts/AAAAAAAAAAAAAAAA', 'POST', { removed: true }], ['/v1/admin/songs/AAAAAAAAAAAAAAAA?file=song', 'DELETE'], ['/v1/admin/uploads/AAAAAAAAAAAAAAAA', 'DELETE']]) {
