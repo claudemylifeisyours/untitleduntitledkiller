@@ -2101,6 +2101,7 @@ html[data-skin="dk"] .snav > .navbtn.on { background: none; box-shadow: none; }
 
 /* the viewer sits in the main area (sidebar and player stay); Full screen (F) takes the whole screen */
 .viewer:not(.vw-full) { left: var(--side, 220px); bottom: var(--barh, 0px); }
+.viewer.idle-full:not(.vw-full) { left: 0; bottom: 0; top: 0; right: 0; z-index: 60; } /* owner: the idle CD player fills the whole window (no sidebar); any click or key closes it */
 body.side-off .viewer:not(.vw-full) { left: 0; } body.side-off .pwash { left: 0; } .ds-disc.cmark { border-radius: 0 !important; background: conic-gradient(from 40deg, #f6f8fb, #aab2bd, #ffffff, #8d95a0, #eef1f5, #b6bdc7, #f6f8fb) !important; box-shadow: none !important; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; } .ds-disc.cmark::before, .ds-disc.cmark::after { display: none !important; } .ds-cd { filter: drop-shadow(0 10px 16px rgba(0,0,0,.35)); box-shadow: none !important; border-radius: 0 !important; background: none !important; } .ds-cd::before, .ds-cd::after { display: none !important; } /* the Compass disc, in silver */ .daw-i { display: inline-grid; place-items: center; width: var(--s); height: var(--s); flex: none; font-style: normal; } .daw-i svg, .daw-i img { width: var(--s) !important; height: var(--s) !important; } /* a DAW's own icon in menus and the song sheet */
 #main.enter :is(.acard, .pcard, .lcard, .cdcard, .cdf, .tag, .scard, .flp, .row, .wr-p) { animation: fadein .16s ease-out both !important; animation-delay: 0s !important; } /* switching pages: a calm fade, no bounce or shake */
 :is(.cov-head, .cov-foot, .tm-head) { box-shadow: none !important; } /* window header/footer strips are see-through: a shadow on them shows as a ghost box */ /* sidebar tucked away: the album's colour wash reaches the window's left edge */
@@ -3201,7 +3202,8 @@ html[data-flatbtn] .snav > .thumb { box-shadow: var(--d-btn) !important; }
 .ds-row, .ds-rb { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 46px; padding: 0 12px 0 8px; border-radius: 9px; text-align: left; font-size: 15.5px; font-weight: 700; color: var(--ink); }
 .ds-row:hover, .ds-rb:hover, .ds-row:focus-visible, .ds-rb:focus-visible { background: var(--hover, var(--panel2)); outline: 0; }
 .ds-row > span:not(.ds-ik), .ds-rb > span:not(.ds-ik) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ds-row > small { flex: none; font-size: 13.5px; font-weight: 700; color: var(--ink2); }
+.ds-row > small { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 700; color: var(--ink2); } /* the label always wins the space; the side note shortens (owner: narrow windows cut the names) */
+.ds-row > span:not(.ds-ik) { min-width: 5.5em; } .ds-r { overflow-x: hidden; }
 .ds-row > .ic { flex: none; color: var(--ink3); }
 /* icons sit on small chrome keys (flat when 3D buttons are off); a DAW keeps its own icon */
 .ds-ik { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 9px; color: var(--b-ink, var(--ink)); background: var(--b-bg, var(--panel3)); box-shadow: inset 0 1px 0 var(--b-hi, transparent), 0 0 0 1px var(--b-edge, var(--line)), 0 1px 0 var(--b-drop, transparent); }
@@ -3244,7 +3246,7 @@ button.ds-chip:hover { filter: brightness(1.08); } .ds-chip .ic { color: inherit
 .ds-stat { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
 .ds-stat b { font-size: 25px; line-height: 1.2; color: var(--ink); } .ds-stat span { font-size: 14px; font-weight: 600; color: var(--ink2); }
 .ds-note { min-height: 170px; resize: vertical; font-size: 15px; line-height: 1.5; }
-@media (max-width: 760px) {
+@media (max-width: 980px) {
   .ds.ds-main { grid-template-columns: minmax(0, 1fr); height: auto; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
   .ds-l { padding: 58px 20px 22px; border-right: 0; border-bottom: 1px solid var(--line); } .ds-cd { width: 132px; height: 132px; } .ds-r { overflow: visible; padding: 18px 16px 22px; }
   .ds.ds-s { padding: 14px 16px 20px; } .ds-stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -8460,11 +8462,14 @@ function c3Pace() { if (C3.q === 'low' || C3.q === 'medium' || c3Pref() !== 'aut
 function vwWake() { const v = $('#viewer'); if (!v) return; v.classList.remove('idle'); clearTimeout(vwWake.t); vwWake.t = setTimeout(() => { if (UI.vw) v.classList.add('idle'); }, 2600); }
 UI.lastInput = Date.now();
 ['pointermove', 'pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { UI.lastInput = Date.now(); if (UI.vw) vwWake(); }, { passive: true, capture: true }));
+setInterval(() => { if (UI.vw && UI.vw.idleOpen && idleBlocked()) idleDrop(); }, 600);
+/* owner: clicking anywhere (or any key) closes the idle CD player; that click does nothing else */
+['pointerdown', 'keydown'].forEach(k => addEventListener(k, e => { if (!(UI.vw && UI.vw.idleOpen && $('#viewer.idle-full'))) return; if (k === 'keydown' && /^(Shift|Control|Alt|Meta)$/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); closeViewer(); if (k === 'pointerdown') { const eat = ev => { ev.preventDefault(); ev.stopImmediatePropagation(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 400); } }, true)); /* something opened over it: the idle CD goes at once */
 setInterval(() => { // nothing touched for a while and music playing: bring up the CD that's playing
   const P = S.prefs || {}, wait = P.idleCd === undefined ? 60 : +P.idleCd; if (!wait || UI.vw || UI.modal || !S.playing || !S.cur || document.hidden || GFX.off || idleBlocked()) return;
   if (Date.now() - UI.lastInput < wait * 1000) return; if (S.view === 'cd' && !S.cd.home) return; // not over someone's CD design work
   if (UI.vw && UI.vw.idleOpen && idleBlocked()) { idleDrop(); return; } const c = idleCol(); if (!c) return; if (UI.idleNo === c.id) return; /* you closed it while this project played: not again this listening session */ if (!cdOk(c)) design(c); if (!cdOk(c)) return; // an album without a CD design gets the automatic one
-  viewerFor(c.id); if (UI.vw) { UI.vw.idleOpen = true; UI.vw.playing = true; $('#viewer').classList.add('bare', 'idle'); renderViewerBar(); }
+  viewerFor(c.id); if (UI.vw) { UI.vw.idleOpen = true; UI.vw.playing = true; $('#viewer').classList.add('bare', 'idle', 'idle-full'); renderViewerBar(); }
 }, 4000);
 /* the project of the song that's playing (the one on screen first), for the CD that comes up when idle */
 function idleCol() { return (S.view === 'collection' && col(S.colId) && col(S.colId).tracks.includes(S.cur) && col(S.colId)) || null; } /* owner: only the project or album you are in, with the song playing */
@@ -8472,7 +8477,7 @@ function idleCol() { return (S.view === 'collection' && col(S.colId) && col(S.co
 function idleBlocked() {
   if (S.view !== 'collection') return true;
   if (typeof DW !== 'undefined' && (DW.open || DW.exp)) return true;
-  if (UI.modal || UI.qd || document.querySelector('#ctx, #ctxsub, #drawer.open, #qdrawer')) return true;
+  if (UI.modal || UI.qd || document.querySelector('#ctx, #ctxsub, #drawer.open, #qdrawer, #coverpop, .dg-ask, #sbvol, .pop.open, .share-pop.open, #modal[open], dialog[open]')) return true; /* owner: no idle CD while a cover viewer, popover or window is up */
   if (typeof CDW !== 'undefined' && CDW.on) return true;
   return false;
 }
