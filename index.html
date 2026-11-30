@@ -20894,7 +20894,8 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place];
   return [so ? { head: dispTitle(t) + ' (' + instName(so) + ')', headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
-    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, { sep: 1 },
+    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' },
+    { label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }, /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
     { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* Rename types over the title in place; Edit (the song editor) is in the Track Menu */
     { label: 'Status', icon: 'list', kbd: ST[t.status] || '', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'set-st', id: t.id, k, icon: t.status === k ? 'check' : null })) }, { sep: 1 },
@@ -20906,7 +20907,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
 /* Versions ›: every version, newest first, the active one ticked (click one to make it active); then Add new version… and Manage versions… (the versions screen) */
 function versMenu(t, inCol) { const ro = isVerifiedRO(ownerCol(t)), cur = dsCur(t);
   return [...dsVers(t).slice().reverse().map(v => ({ label: dsVerName(v), act: 'ds-vpick', id: t.id, k: v.id, icon: v.id === cur.id ? 'check' : null, kbd: v.added ? new Date(v.added).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '' })), { sep: 1 },
-    ...(ro ? [] : [{ label: 'Add new version…', act: 'ds-vaddm', id: t.id, icon: 'plus' }]), { label: 'Manage versions…', act: 'ds-vers', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' }]; }
+    ...(ro ? [] : [{ label: 'Add new version…', act: 'ds-vaddm', id: t.id, icon: 'plus' }]), { label: 'Select version…', act: 'ds-vers', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' }]; }
 /* ===================== Song Details sheet (bh-details) =====================
    Details… in the song menu (⋯ or right-click on a song) opens this sheet; Versions › in that menu and Manage versions… open its versions screen. Left: the song (title, length · key · BPM, the active
    version's waveform and file name, More info). Right: what you can do with it, in grouped cards. More info turns the sheet into

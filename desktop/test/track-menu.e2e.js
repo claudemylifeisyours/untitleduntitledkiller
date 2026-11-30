@@ -74,6 +74,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     console.log('The row ⋯ opens the same menu');
     await ev(() => closeCtx()); await w.locator(`#list .row[data-id="${P.ids[1]}"]`).hover(); await w.locator(`#list .row[data-id="${P.ids[1]}"] [data-act="row-menu"]`).click(); await sleep(300);
     const M2 = await menu('#ctx'); ok(M2 && M2[0] === '#Night Drive' && M2.includes('Track Menu…') && M2.includes('Details…'), 'the ⋯ opens the song menu', M2);
+    ok(M2 && M2.some(x => /^Versions/.test(x)), 'the song menu has Versions (owner: in the song menu and the Track Menu)', M2);
 
     console.log('Manage versions… and the versions screen');
     await ev(id => act('ds-vers', { dataset: { id, k: 'col' } }), P.ids[1]); await sleep(700);
