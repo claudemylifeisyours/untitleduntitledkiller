@@ -26,15 +26,18 @@ let fails = 0, passes = 0; const ok = (name, v, info) => { console.log((v ? 'PAS
   const base = String(await mf.ready).replace(/\/$/, ''), db = await mf.getD1Database('DB');
   for (const st of fs.readFileSync(WT + '/backend/token-server/schema.sql', 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
   const call = async (as, p, { method, body } = {}) => { const r = await fetch(base + p, { method: method || (body ? 'POST' : 'GET'), headers: { authorization: 'Bearer dev:' + as, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); return { s: r.status, j }; };
-  const U = { alice: 'ua:alice@example.com', bob: 'ub:bob@example.com' };
-  for (const [h, as, name] of [['alice', U.alice, 'Alice Moreno'], ['bob', U.bob, 'Bob Okafor']]) { await call(as, '/v1/me/handle', { body: { handle: h } }); await call(as, '/v1/me/profile', { method: 'PUT', body: { name } }); }
-  for (const [a, b] of [['ua', 'ub'], ['ub', 'ua']]) await db.prepare("INSERT INTO follows (follower, followee, at, state) VALUES (?, ?, ?, 'ok')").bind(a, b, Date.now()).run(); // friends: their DM is in the inbox
+  const U = { alice: 'ua:alice@example.com', bob: 'ub:bob@example.com', cara: 'uc:cara@example.com' };
+  for (const [h, as, name] of [['alice', U.alice, 'Alice Moreno'], ['bob', U.bob, 'Bob Okafor'], ['cara', U.cara, 'Cara Lin']]) { await call(as, '/v1/me/handle', { body: { handle: h } }); await call(as, '/v1/me/profile', { method: 'PUT', body: { name } }); }
+  for (const [a, b] of [['ua', 'ub'], ['ub', 'ua'], ['uc', 'ua'], ['ua', 'uc']]) await db.prepare("INSERT INTO follows (follower, followee, at, state) VALUES (?, ?, ?, 'ok')").bind(a, b, Date.now()).run(); // friends: their DM is in the inbox
 
   /* ---------- app windows ---------- */
   const apps = [];
-  async function open(who, cfgName) {
+  /* an install whose shell can't do calls: the same app with the previous preload (no tpDesktop.calls), as an old installer has it */
+  let oldDir = null; const oldShell = () => { if (oldDir) return oldDir; oldDir = path.join(TMP, 'old-shell'); fs.cpSync(W, oldDir, { recursive: true, filter: s => !/[\\/](node_modules|dist|test)$/.test(s) }); fs.symlinkSync(path.join(W, 'node_modules'), path.join(oldDir, 'node_modules'));
+    const pre = fs.readFileSync(path.join(oldDir, 'preload.js'), 'utf8'), old = pre.replace(/^ *calls: \{ platform: process\.platform.*$/m, ''); if (old === pre) throw new Error('preload.js has no calls line to remove'); fs.writeFileSync(path.join(oldDir, 'preload.js'), old); return oldDir; };
+  async function open(who, cfgName, old) {
     const CFG = path.join(TMP, cfgName); fs.rmSync(CFG, { recursive: true, force: true }); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true, filter: s => !/[\\/](Cache|GPUCache|Code Cache)([\\/]|$)/.test(s) }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
-    const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', W], cwd: W, env: { ...process.env, XDG_CONFIG_HOME: CFG } });
+    const app = await _electron.launch({ executablePath: EXE, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', old ? oldShell() : W], cwd: old ? oldShell() : W, env: { ...process.env, XDG_CONFIG_HOME: CFG } });
     const w = await app.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(e.message)); w.on('console', m => { if (m.type() === 'error' && !/ERR_UPLOAD_FILE_CHANGED|ERR_FAILED|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|status of 40[349]/.test(m.text())) errs.push('console: ' + m.text()); });
     await w.setViewportSize({ width: 1500, height: 900 }); await sleep(6000);
     const [uid, email] = U[who].split(':');
@@ -49,6 +52,7 @@ let fails = 0, passes = 0; const ok = (name, v, info) => { console.log((v ? 'PAS
   const until = async (o, fn, arg, ms = 20000) => { try { await o.w.waitForFunction(fn, arg, { timeout: ms, polling: 200 }); return true; } catch (e) { return false; } };
   const shot = (o, name) => SHOTS ? (fs.mkdirSync(SHOTS, { recursive: true }), o.w.screenshot({ path: path.join(SHOTS, name + '.png') })) : null;
   const both = async (name, f) => { for (const tone of ['dark', 'light']) { for (const o of apps) await o.w.evaluate(t => act('pref-theme', { dataset: { k: t } }), tone); await sleep(450); await f(tone); } for (const o of apps) await o.w.evaluate(() => act('pref-theme', { dataset: { k: 'dark' } })); };
+  const both2 = async (o, name, f) => { for (const tone of ['dark', 'light']) { await o.w.evaluate(t => act('pref-theme', { dataset: { k: t } }), tone); await sleep(450); await f(tone); } await o.w.evaluate(() => act('pref-theme', { dataset: { k: 'dark' } })); };
   const st = o => o.w.evaluate(() => { const c = CALL.cur; return c ? { status: c.status, pc: c.pc && c.pc.connectionState, muted: c.muted, cam: c.camOn, screen: c.screenOn, r: c.rstate } : null; });
   /* the other side's audio: inbound-rtp bytes for the microphone's transceiver */
   const inbound = o => o.w.evaluate(async () => { const c = CALL.cur; if (!c || !c.pc) return null; const s = await c.pc.getStats(); let a = null; s.forEach(x => { if (x.type === 'inbound-rtp' && x.kind === 'audio' && x.mid === '0') a = { bytes: x.bytesReceived, packets: x.packetsReceived }; }); return a; });
@@ -192,6 +196,20 @@ let fails = 0, passes = 0; const ok = (name, v, info) => { console.log((v ? 'PAS
   const rows = (await db.prepare('SELECT * FROM calls').all()).results;
   ok('server: call rows are metadata only, and no SDP or ICE anywhere in the database', rows.length >= 5 && !/v=0|a=fingerprint|ice-pwd|candidate/.test(JSON.stringify(rows) + JSON.stringify((await db.prepare('SELECT * FROM msg_rate').all()).results)), rows.length);
   ok('server: statuses ended, declined, missed', ['ended', 'declined', 'missed'].every(s => rows.some(r => r.status === s)), rows.map(r => r.status));
+
+  /* ---------- an install whose shell can't do calls ---------- */
+  { const O = await open('cara', 'cfg-c', true); apps.splice(apps.indexOf(O), 1);
+    ok('old shell: the app has no tpDesktop.calls', await O.w.evaluate(() => !!window.tpDesktop && !tpDesktop.calls));
+    ok('old shell: messages set up', await setup(O, '2468'));
+    await O.w.click('#soc-mh [data-act="msg-new"]'); await O.w.fill('#msg-to', 'alice'); await O.w.press('#msg-to', 'Enter');
+    ok('old shell: a chat with @alice is open', await until(O, () => !!document.querySelector('#soc-mtext') && !!document.querySelector('#soc-mch')));
+    await sleep(1500);
+    ok('old shell: no call buttons in the chat header', await O.w.evaluate(() => !document.querySelector('[data-act="call-start"]') && !document.querySelector('.call-hb')));
+    ok('old shell: no live call socket, no polling', await O.w.evaluate(() => !CALL.sock && !CALL.polling && !CALL.connecting));
+    await go(O, 'settings'); ok('old shell: Settings says calls need the next installer, with no ringtone switch', await until(O, () => /Needs the next installer/.test((document.querySelector('#ntcard') || {}).textContent || '') && !document.querySelector('[data-act="call-ringtog"]')));
+    await both2(O, 'old-shell-settings', async tone => { await shot(O, 'old-shell-settings-' + tone); });
+    ok('old shell: no page errors', !O.errs.filter(x => !/\/sounds\/|ERR_FILE_NOT_FOUND|compassmusicplayer\.workers\.dev|\/v1\/artist\//.test(x)).length, O.errs);
+    await O.app.close().catch(() => { }); }
 
   for (const o of apps) { const e = o.errs.filter(x => !/\/sounds\/|ERR_FILE_NOT_FOUND|compassmusicplayer\.workers\.dev|\/v1\/artist\//.test(x)); ok(`no page errors (${o.who})`, !e.length, e); }
   for (const o of apps) await o.app.close().catch(() => { });

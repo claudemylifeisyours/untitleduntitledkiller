@@ -298,7 +298,7 @@ function callLineHTML(x) { const L = callLineText(x), time = new Date(x.created)
 function callHeadBtns(c) { if (!c || c.kind !== 'dm' || !callShellOk()) return ''; const on = CALL.cur && CALL.cur.chatId === c.id;
   return `<button class="soc-ib call-hb${on ? ' on' : ''}" data-act="call-start" data-k="${esc(c.id)}" data-v="0" title="Voice call" aria-label="Voice call">${ico('call', 18)}</button><button class="soc-ib call-hb" data-act="call-start" data-k="${esc(c.id)}" data-v="1" title="Video call" aria-label="Video call">${ico('cam', 18)}</button>`; }
 /** Settings › Notifications */
-function callSetRows(P) { return setRow('Call ringtone', 'Incoming calls ring with a sound. Off: the call card still shows. Do not disturb and muted chats ring quietly too.', `<button class="switch" role="switch" aria-checked="${P.callRing !== false}" aria-label="Call ringtone" data-act="call-ringtog"></button>`); }
+function callSetRows(P) { if (!callShellOk()) return setRow('Calls', 'Voice and video calls need the next installer. Until then this computer shows no call buttons and does not ring.', `<span class="call-need">Needs the next installer</span>`); return setRow('Call ringtone', 'Incoming calls ring with a sound. Off: the call card still shows. Do not disturb and muted chats ring quietly too.', `<button class="switch" role="switch" aria-checked="${P.callRing !== false}" aria-label="Call ringtone" data-act="call-ringtog"></button>`); }
 
 /* ---------- the incoming-call card and missed-call cards (bottom right, like the notification cards) ---------- */
 function callMissedCard(call) { if (!call || !call.chatId || CALL.missed.some(x => x.id === call.id)) return; if (callPrefs().dnd) return; const x = { id: call.id, chatId: call.chatId, peer: call.peer || {}, video: !!call.video, at: Date.now() };
@@ -469,5 +469,6 @@ body.call-on #main { margin-top: 60px; } /* the page moves down while a call is 
 .mbc-pill small { color: var(--ink3); font-size: 13px; } .mb-call.miss .mbc-pill { color: #ff6b6b; border-color: rgba(255,93,93,.35); } .mb-call.miss .mbc-pill b { color: var(--ink); } .mb-call.in .mbc-pill .ic, .mb-call.out .mbc-pill .ic { color: #2fbf71; }
 .mbc-pill:not(:has(.mbc-back)) { padding-right: 14px; } .mbc-back { border: 0; border-radius: 99px; padding: 5px 11px; font: 700 13px Arial, sans-serif; background: var(--s-bg, var(--ink)); color: var(--s-ink, var(--onink)); cursor: pointer; }
 .call-hb.on { color: #2fbf71; }
+.call-need { font-size: 13px; font-weight: 700; color: var(--ink2); white-space: nowrap; }
 html[data-form="phone"] .callbar { left: 50%; max-width: calc(100vw - 24px); } html[data-form="phone"] .callwin { left: 12px; right: 12px; }
 </style>`);
