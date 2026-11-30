@@ -1,5 +1,9 @@
 # The Stream, phase 2: releases, versions and uploads (owner, 2026-11-30)
 
+## Listening
+- The Stream is **free for everyone**: streaming, search, Feed, Communities and Messages. No ads.
+- **Offline downloads** (saving a stream song or release to play without a connection) need a **Listener plan or higher**, plus cloud storage. They count against the person's storage: the cloud space their plan gives them, and their local disk space. When either is full, the app says so in one formal line and offers to free space or upgrade. Paid copies bought in the Store are not limited by this; they download as they do today.
+
 ## Uploads
 - Unlimited uploads to The Stream for everyone. No ads, anywhere.
 - Lossless needs a paid plan: offering lossless (keeping the original WAV/FLAC in the cloud and streaming or selling it) needs a **Listener plan or higher** (`tierAtLeast(a, 'listener')` in src/cloud.js). Free accounts upload and stream a compressed copy only. The upload screen says so in one formal line, with an upgrade link.
