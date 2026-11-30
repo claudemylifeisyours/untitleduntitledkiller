@@ -135,6 +135,10 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
   /* ---------- the panel with people: roles and the per-area grid are editable ---------- */
   await ev(O, () => coClose()); await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(500); await coFromMenu();
+  ok('people cards start closed (no area grid), with a summary line', await until(O, () => document.querySelectorAll('.co-mem').length === 2 && !document.querySelector('.co-mem [data-co-area]') && /Contribute|View|hidden/.test(document.querySelector('.co-mem .co-mn small').textContent)));
+  await both(O, 'collaborators-closed');
+  await O.w.click('.co-mem[data-co-m="ueddie01"] .co-mn'); await O.w.click('.co-mem[data-co-m="ugina001"] [data-act="co-tog"]');
+  ok('clicking a card (or its arrow) opens it', await until(O, () => document.querySelectorAll('.co-mem.open').length === 2));
   ok('the panel lists both people with role and a grid of the ten areas', await until(O, () => document.querySelectorAll('.co-mem').length === 2 && document.querySelectorAll('.co-mem')[0].querySelectorAll('[data-co-area]').length === 10));
   const grid = await ev(O, () => { const m = [...document.querySelectorAll('.co-mem')].find(x => /Eddie/.test(x.textContent)); return Object.fromEntries([...m.querySelectorAll('[data-co-area]')].map(s => [s.dataset.coArea, s.value])); });
   ok('Eddie\'s grid is the Engineer preset', grid.songs === 'contribute' && grid.demos === 'view' && grid.instrumentals === 'export' && grid.audio === 'contribute' && grid.coverart === 'hidden' && grid.tracklist === 'view', grid);
@@ -170,7 +174,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('Eddie: Songs now says Your folder: Eddie mixes, with a Contribute button; View areas have none', await ev(E, () => { const secs = [...document.querySelectorAll('.co-sec')], f = n => secs.find(s => s.querySelector('h3').textContent === n); return /Eddie mixes/.test(f('Songs').textContent) && !!f('Songs').querySelector('[data-act="co-contrib"]') && !f('Instrumentals').querySelector('[data-act="co-contrib"]') && !f('Lyrics & notes').querySelector('[data-act="co-contrib"]'); }));
   await E.w.click('[data-act="co-contrib"][data-k="songs"]');
   ok('the contribution form opens (folder, item, files, what, why, what for)', await until(E, () => !!document.querySelector('#cf-what') && !!document.querySelector('#cf-why') && !!document.querySelector('#cf-for') && !!document.querySelector('#cf-item') && /Eddie mixes/.test(document.querySelector('.co-form').textContent)));
-  await E.w.click('[data-act="co-submit"]'); ok('sending with nothing filled in asks for it', await until(E, () => /Say what you changed and why/.test((document.querySelector('#cf-err') || {}).textContent || '')));
+  await E.w.click('[data-act="co-submit"]'); ok('sending with nothing filled in asks for it', await until(E, () => /Describe the changes and the reason/.test((document.querySelector('#cf-err') || {}).textContent || '')));
   await E.w.fill('#cf-what', 'Louder vocals in the second verse'); await E.w.fill('#cf-why', 'They were buried under the guitars'); await E.w.click('[data-act="co-submit"]');
   ok('a contribution needs a file', await until(E, () => /Choose at least one file/.test((document.querySelector('#cf-err') || {}).textContent || '')));
   await chooseFiles(E, [{ name: 'Alpha mix 2.wav', buf: WAV[3] }, { name: 'Alpha vocal stem.wav', buf: WAV[4] }], '[data-act="co-pick"]');
