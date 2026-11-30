@@ -16063,7 +16063,7 @@ function teHTML() {
   const T = UI.te, d = T.d, cur = teResolve(), saved = T.id && myTheme(T.id), list = myThemes(), inUse = saved && S.prefs.myTheme === T.id, r = d.radius;
   return `<button class="fl-back te-back" data-act="te-back">${ico('chevL', 15)} Settings</button>
   <header class="head te-head"><div><h1>App theme editor</h1><p class="faint te-lead">Make your own app theme from any style: fonts, colours, corners and buttons. Changes show right away.</p></div>
-    <div class="te-acts"><button class="btn" data-act="te-reset" title="Put everything back the way the style has it">${ico('undo', 15)} Reset to ${esc(((THEMES.find(x => x.id === d.base) || {}).name) || 'style')}</button>${saved ? `<button class="btn" data-act="te-del">${ico('trash', 15)} Delete</button><button class="btn" data-act="te-saveas">${ico('copy', 15)} Save as new</button>` : ''}<button class="btn" data-act="te-save">${ico('save', 15)} Save</button><button class="btn primary" data-act="te-apply">${ico('check', 15)} ${inUse ? 'Save and use' : 'Use as app theme'}</button></div></header>
+    <div class="te-acts"><button class="btn" data-act="te-reset" title="Put everything back the way the style has it">${ico('undo', 15)} Reset to ${esc(((THEMES.find(x => x.id === d.base) || {}).name) || 'style')}</button>${saved ? `<button class="btn" data-act="te-export" title="Save this theme as a file to share or back up">${ico('save', 15)} Export</button><button class="btn" data-act="te-del">${ico('trash', 15)} Delete</button><button class="btn" data-act="te-saveas">${ico('copy', 15)} Save as new</button>` : ''}<button class="btn" data-act="te-save">${ico('save', 15)} Save</button><button class="btn primary" data-act="te-apply">${ico('check', 15)} ${inUse ? 'Save and use' : 'Use as app theme'}</button></div></header>
   <div class="te-wrap"><div class="te-col">
     <section class="set-card box te-card"><h2>Theme</h2>
       ${setRow('Editing', 'Pick one of your themes, or start a new one from the theme you use now.', `<div class="sel box te-which"><select id="te-which" aria-label="Theme to edit"><option value="" ${saved ? '' : 'selected'}>${saved ? 'New theme' : esc(d.name) + ' (not saved)'}</option>${list.map(t => `<option value="${esc(t.id)}" ${t.id === T.id ? 'selected' : ''}>${esc(t.name)}${S.prefs.myTheme === t.id ? ' (in use)' : ''}</option>`).join('')}</select></div>`)}
@@ -16111,6 +16111,12 @@ function myFromProjectUse(id) { const c = col(id); if (!c) return; const t = myF
 function teAct(a, el) {
   const T = UI.te, k = el && el.dataset ? el.dataset.k : '';
   if (a === 'te-open') { closeModal(); closeCtx(); teOpen(k == null ? undefined : k); return true; }
+  if (a === 'te-import') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.compasstheme,.json,application/json'; /* a theme someone exported: added to your themes with a new id, never replacing one */
+    inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()), t = j && j.format === 'compass-theme' && j.theme; if (!t || typeof t !== 'object' || !THEMES.some(x => x.id === t.base)) throw new Error('bad');
+        const list = S.prefs.myThemes = myThemes().slice(), ns = new Set(list.map(x => x.name)); let n = String(t.name || 'Imported theme').slice(0, 40), i = 2; const n0 = n; while (ns.has(n)) n = n0 + ' ' + i++;
+        const nt = { ...JSON.parse(JSON.stringify(t)), name: n, id: 'mt' + Date.now().toString(36) + uid().slice(0, 3) }; list.push(nt); save(); renderMain(); toast('Imported ' + n + '. Open the App theme editor to use it.'); }
+      catch (e) { toast("That file isn't a Compass Music Player theme"); } };
+    inp.click(); return true; }
   if (!T) return true;
   const d = T.d, v = d[T.tone] = d[T.tone] || {};
   switch (a) {
@@ -16123,6 +16129,8 @@ function teAct(a, el) {
     case 'te-rreset': d.radius = null; applySkin(); teRender(); break;
     case 'te-tog': d[k] = d[k] === false; applySkin(); el.setAttribute('aria-checked', d[k] !== false); break;
     case 'te-reset': Object.assign(d, { font: '', tfont: '', radius: null, btn3d: baseDef3d(d.base), artShadow: baseDef3d(d.base), dark: {}, light: {} }); T.fk = null; applySkin(); teRender(); toast('Back to ' + (((THEMES.find(x => x.id === d.base) || {}).name) || 'the style') + '. Save to keep it.'); break;
+    /* owner: themes can be exported (a .compasstheme file) and imported on any computer */
+    case 'te-export': { const t = myTheme(UI.te && UI.te.id); if (!t) break; saveBlob(t.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.compasstheme', new Blob([JSON.stringify({ format: 'compass-theme', v: 1, theme: t }, null, 2)], { type: 'application/json' })); break; }
     case 'te-save': { const t = teStore(false); if (S.prefs.myTheme === t.id) { myUse(t); save(); } teRender(); toast('Saved ' + t.name); break; }
     case 'te-saveas': { const t = teStore(true); teRender(); toast('Saved as ' + t.name); break; }
     case 'te-apply': { const t = teStore(false); myUse(t); save(); applyPrefs(); teRender(); toast(t.name + ' is your app theme'); break; }
@@ -17807,7 +17815,7 @@ function renderSettings(m) {
     <section class="set-card box"><h2>Appearance</h2>
       ${setRow('Background', 'An image or color behind the app. Projects and albums can set their own theme and background from their ··· menu.', `<button class="btn sm" data-act="look-open">${ico('image', 14)} Theme & background…</button>`)}
       ${setRow('Style', 'Your own themes from the App theme editor are at the end. Movie: chrome glass and tactile buttons (silver chrome in light). Crystal: liquid glass, with the open or playing project\'s colors filling the whole app. Red Bitch: frosted white or dark with pink-red. Green Dickhead: flat black with green. Unnamed Bitch: calm, rounded and lilac. Classic: the old flat look.', themePick([...SKINS().map(([k, nm]) => [k, nm, THEMES.find(x => x.id === k)]), ...myThemes().map(t => ['my:' + t.id, esc(t.name), myIcT(t)])], curThemeKey(), 'pref-skin'))}
-      ${setRow('App theme editor', 'Make your own app theme: fonts installed on this computer, text colours, accent, background, panels, corners, 3D buttons and the cover shadow, light and dark.', `<button class="btn sm" data-act="te-open">${ico('skin', 14)} App theme editor…</button>`)}
+      ${setRow('App theme editor', 'Make your own app theme: fonts installed on this computer, text colours, accent, background, panels, corners, 3D buttons and the cover shadow, light and dark.', `<div class="crow"><button class="btn sm" data-act="te-open">${ico('skin', 14)} App theme editor…</button><button class="btn sm" data-act="te-import" title="Add a theme someone exported (.compasstheme)">${ico('import', 14)} Import theme…</button></div>`)}
       ${setRow('3D buttons', 'Raised buttons that press in. Each theme sets its own: picking a theme turns them on, or off for Classic and Night Shift. You can switch them after.', sw('btn3d', btn3dOn(), '3D buttons'))}
       ${setRow('Cover shadow', 'Album covers cast a soft drop shadow. Each theme sets its own: picking a theme turns it on, or off for Classic and Night Shift. You can switch it after.', sw('artShadow', artShOn(), 'Cover shadow'))}
       ${curSkin() !== 'classic' ? setRow('Override project themes', 'Your style replaces projects\' own styles, themes, backgrounds and gradients. Turn off to let projects use theirs.', sw('dkOverride', P.dkOverride !== false, 'Override project themes')) : ''}
