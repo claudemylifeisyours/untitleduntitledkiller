@@ -101,7 +101,6 @@ body.side-sorting .colitem:not(.dragging) { transition: transform .22s var(--eas
 .sfoot { display: flex; justify-content: flex-start; padding: 8px 2px 0; }
 .credbtn { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--ink3); border: 1px solid var(--lo); transition: color .2s, transform .4s var(--ease), border-color .2s; }
 .sfoot { gap: 6px; align-items: center; } #side { overflow-x: hidden; } .sfoot { min-width: 0; } .sfoot { flex-wrap: wrap; row-gap: 6px; } .sfoot .credbtn.credwide { flex: none; } .sfoot .sver { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; } /* owner: the footer never pushes the sidebar sideways (it cut the start of every label) */ .sfoot .soc-lks { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; } .soc-lk { display: inline-flex; align-items: center; gap: 5px; }
-.sm-folds .sm-fsort { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; } .sm-folds .sm-fsort span { font-weight: 700; }
 .credbtn.credwide { display: inline-flex; align-items: center; width: auto; padding: 0 12px 0 9px; gap: 6px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; } .sfb-stats { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .sfoot .sver { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; padding: 4px 8px; border-radius: 8px; } .sfoot .sver { cursor: default; user-select: text; }
 .credbtn:hover { color: var(--ink); border-color: var(--edge); transform: rotate(-90deg) scale(1.08); } .credbtn.upd:hover, .credbtn.credwide:hover { transform: scale(1.04); }
 
@@ -2711,17 +2710,39 @@ html[data-look="glassred"] .pb-founder .seal-f { stroke: #fff; stroke-width: 1.5
 .soc[data-full="msg"] .sm-wrap { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
 .soc[data-full="msg"] .sm-wrap > .sm-list { display: flex; border-right: 1px solid var(--line); } .soc[data-full="msg"] .sm-wrap > .sm-conv { display: flex; } .soc[data-full="msg"] .sm-backb { display: none; }
 .sm-pick { flex: 1; justify-content: center; }
-.sm-tabs { display: flex; flex: none; border-bottom: 1px solid var(--line); }
-.sm-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px 10px; font-weight: 800; font-size: 15px; color: var(--ink3); border-bottom: 3px solid transparent; }
-.sm-tabs button:hover { color: var(--ink); background: var(--hover); } .sm-tabs button.on { color: var(--ink); border-bottom-color: var(--soc-acc); }
-.sm-rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-.sm-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); transition: background .12s; }
-.sm-row:hover { background: var(--hover); } .sm-row.on { background: var(--sel); }
-.sm-rm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.sm-rt { display: flex; align-items: center; gap: 5px; font-size: 15.5px; min-width: 0; } .sm-rt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sm-rt time { flex: none; color: var(--ink3); font-size: 13px; }
-.sm-rp { color: var(--ink3); font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sm-row.unread .sm-rp { color: var(--ink); font-weight: 700; } .sm-rp i { color: var(--soc-acc); }
-.sm-new { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel2) 55%, transparent); }
-.sm-new .lab { font-weight: 700; } .sm-to { display: flex; align-items: center; gap: 6px; } .sm-to .field, .sm-new > .field { flex: 1; width: 100%; font-size: 15.5px; } .sm-newb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+/* bh-msgui: the chat list. Header: title, padlock, one filter, one New message button. Then Search, then plain rows. */
+.soc-e2e { padding: 4px 7px; color: var(--ink3); } .soc-h .sm-fsort { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 34px; padding: 0 10px 0 14px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); font: 700 14.5px Arial, Helvetica, sans-serif; transition: background .15s; }
+.soc-h .sm-fsort:hover { background: var(--hover); } .soc-h .sm-fsort.on { border-color: var(--soc-acc); } .soc-h .sm-fsort .soc-badge { min-width: 20px; height: 20px; font-size: 12px; line-height: 20px; padding: 0 6px; }
+.sm-search { flex: none; padding: 10px 14px 6px; }
+.sm-sf { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink3); cursor: text; transition: border-color .15s, box-shadow .15s; }
+.sm-sf:focus-within { border-color: var(--soc-acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--soc-acc) 25%, transparent); color: var(--ink2); }
+.sm-sf input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; box-shadow: none; padding: 0; color: var(--ink); font: 15.5px Arial, Helvetica, sans-serif; } .sm-sf input::placeholder { color: var(--ink3); }
+.sm-qx { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--ink3); } .sm-qx:hover { background: var(--hover); color: var(--ink); } .sm-qx[hidden] { display: none; }
+.sm-rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 4px 8px 12px; }
+.sm-rw { position: relative; border-radius: 14px; } .sm-rw + .sm-rw { margin-top: 2px; }
+.sm-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; text-align: left; transition: background .12s; }
+.sm-row:hover, .sm-rw:focus-within .sm-row { background: var(--hover); } .sm-row.on { background: var(--sel); }
+.sm-av { position: relative; flex: none; display: inline-flex; } .sm-on { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%; background: #1f9d57; box-shadow: 0 0 0 2px var(--panel); }
+.sm-rm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sm-rt { display: flex; align-items: center; gap: 5px; font-size: 16px; min-width: 0; } .sm-rt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: var(--ink); min-width: 0; } .sm-rt time { flex: none; color: var(--ink3); font-size: 13px; }
+.sm-row.unread .sm-rt time { color: var(--soc-acc); font-weight: 700; }
+.sm-rb { display: flex; align-items: center; gap: 6px; min-width: 0; } .sm-rp { flex: 1; min-width: 0; color: var(--ink3); font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sm-row.unread .sm-rp { color: var(--ink); font-weight: 700; } .sm-rp i { color: var(--soc-acc); }
+.sm-fl { flex: none; display: inline-flex; color: var(--ink3); }
+.sm-un { flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 99px; background: var(--soc-acc); color: #06080c; font: 800 12.5px/22px Arial, sans-serif; font-style: normal; text-align: center; } .sm-un.mute { background: var(--ink3); color: var(--panel); }
+.sm-more { position: absolute; top: 8px; right: 10px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); background: var(--panel2); border: 1px solid var(--line); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.sm-rw:hover .sm-more, .sm-rw:focus-within .sm-more, .sm-more:focus-visible { opacity: 1; pointer-events: auto; } .sm-more:hover { color: var(--ink); background: var(--hover); }
+.sm-rw:hover .sm-rt time, .sm-rw:focus-within .sm-rt time { visibility: hidden; }
+.sm-reqb { display: flex; gap: 8px; padding: 0 12px 10px 70px; }
+.sm-back { display: inline-flex; align-items: center; gap: 6px; margin: 2px 4px 6px; padding: 6px 10px; border-radius: 99px; color: var(--ink2); font-weight: 700; font-size: 14px; } .sm-back:hover { background: var(--hover); color: var(--ink); }
+.mnp { position: fixed; z-index: 210; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 24px 60px -16px var(--shadow), 0 2px 8px rgba(0,0,0,.18); font: 15px Arial, Helvetica, sans-serif; animation: m-pop var(--d-med, .18s) var(--spring, ease) backwards; transform-origin: top right; }
+.mnp .lab { font-weight: 700; margin: 2px 0 -2px; } .mnp .field { width: 100%; font-size: 15.5px; } .mnp-hd { display: flex; align-items: center; gap: 6px; font-size: 16.5px; }
+.mnp-res { display: flex; flex-direction: column; gap: 2px; max-height: 230px; overflow-y: auto; scrollbar-width: thin; } .mnp-res:empty { display: none; }
+.mnp-r { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; text-align: left; } .mnp-r:hover, .mnp-r.on { background: var(--hover); } .mnp-r.on { outline: 2px solid var(--soc-acc); outline-offset: -2px; }
+.mnp-r .po-av { width: 36px; height: 36px; font-size: 15px; } .mnp-n { display: flex; flex-direction: column; min-width: 0; } .mnp-n b { display: flex; align-items: center; gap: 4px; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mnp-n small { color: var(--ink3); font-size: 13.5px; }
+.mnp-note { margin: 4px 8px; color: var(--ink3); font-size: 14px; } .mnp-err { margin: 0; } .mnp-err[hidden] { display: none; } .mnp-go { display: flex; justify-content: flex-end; margin-top: 4px; }
+.mnp-acts { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--line); }
+.mnp-a { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 12px; color: var(--ink2); font-weight: 700; font-size: 15px; text-align: left; } .mnp-a:hover { background: var(--hover); color: var(--ink); }
+.sm-pinned { color: var(--ink3); display: inline-flex; } .po-av.tg-saved { background: linear-gradient(180deg, #8fcaff, #4f9ae6); color: #06111f; }
 .mc-h { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--line); }
 .mc-h .po-av { width: 40px; height: 40px; font-size: 16px; }
 .mc-who { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; } .mc-who b { font-size: 16.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mc-who small { color: var(--ink3); font-size: 13.5px; }
@@ -3089,16 +3110,9 @@ html[data-flatbtn] :is(.sf-tabs, .sf-filt) button.on { box-shadow: none; }
 .ntc-x { margin: -4px -4px 0 0; } .ntc-a { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 52px; } .ntc-r { display: flex; gap: 6px; padding-left: 52px; } .ntc-r .field { flex: 1; min-width: 0; font-size: 15px; }
 .ntc-msg { border-left: 4px solid var(--soc-acc, var(--accent)); }
 /* bh-social-tg: folders, pins, replies, reactions, voice, files, polls, channels, search, recording */
-.sm-folds { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .tg-act { justify-content: flex-end; margin-top: 10px; } .tg-act .btn.danger { margin-right: auto; }
 .tg-note { display: flex; gap: 6px; align-items: flex-start; } .tg-note .ic { flex: none; margin-top: 2px; }
 #modal textarea.field { min-height: 66px; resize: vertical; font: inherit; }
-.sm-folds::-webkit-scrollbar { display: none; }
-.sm-folds > button { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 99px; font-size: 14px; font-weight: 700; color: var(--ink2); background: var(--panel2); border: 1px solid var(--line); }
-.sm-folds > button:hover { color: var(--ink); background: var(--hover); } .sm-folds > button.on { color: #06111f; background: var(--soc-acc); border-color: transparent; }
-.sm-folds > button em { font-style: normal; font-size: 11.5px; min-width: 18px; padding: 0 5px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
-.sm-folds > button.on em { background: rgba(6,17,31,.18); } .sm-folds .sm-fx { padding: 6px 8px; } .sm-folds .grow { flex: 1; }
-.sm-pinned { color: var(--ink3); display: inline-flex; } .po-av.tg-saved { background: linear-gradient(180deg, #8fcaff, #4f9ae6); color: #06111f; }
 .mc-who.click { cursor: pointer; border-radius: 10px; padding: 2px 6px; margin: -2px -6px; } .mc-who.click:hover { background: var(--hover); }
 .mc-ttl { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 700; color: var(--ink2); border: 1px solid var(--line); }
 .mc-pub, .tg-warn { flex-basis: 100%; display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border-radius: 12px; font-size: 14px; line-height: 1.45; color: var(--ink); background: color-mix(in srgb, #e0a100 20%, transparent); border: 1px solid color-mix(in srgb, #e0a100 45%, transparent); }
@@ -14399,7 +14413,7 @@ function socHeads() {
   const fullBtn = which => `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show posts and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with posts' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
   socFeedHead(); stmTabsPaint(); stmLay();
   const M = UI.soc.m, ready = M && M.st === 'ready', unread = ready ? M.chats.reduce((n, c) => n + (c.muted ? 0 : c.unread || 0), 0) : 0;
-  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}<span class="t">Encrypted</span></span><span class="grow"></span>${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open in the Social page" aria-label="Open in the Social page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
+  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" role="img" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}</span><span class="grow"></span>${ready && (!M.open || (full === 'msg' && !inFloat)) ? `<span id="soc-mfil">${msgFilterBtn()}</span>` : ''}${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message" aria-haspopup="dialog">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open in the Social page" aria-label="Open in the Social page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
   socCorner();
 }
 /* bh-feed-earth: the Feed panel's bar. On the feed's own screens: the Library's segmented switch (Home, Explore, Notifications);
@@ -14813,7 +14827,7 @@ async function msgStart(handle) {
   M.newBusy = true; msgPaintList();
   const r = await srvJson('POST', '/v1/msg/chats', { kind: 'dm', with: '@' + h }); M.newBusy = false;
   if (!r || !r.ok) { M.newErr = /not set up/i.test((r && r.error) || '') ? `@${h} hasn't turned on messages yet` : /Select a recipient/i.test((r && r.error) || '') ? `@${h} doesn't exist` : (r && r.error) || 'Couldn\'t start the chat'; return msgPaintList(); }
-  M.newOpen = null; M.newErr = ''; const c = r.data.chat; if (!M.chats.some(x => x.id === c.id)) M.chats.unshift(c); socPerson(h); msgOpenChat(c.id);
+  msgNewClose(); const c = r.data.chat; if (!M.chats.some(x => x.id === c.id)) M.chats.unshift(c); socPerson(h); msgOpenChat(c.id);
 }
 async function msgGroup(name, who) {
   const M = msgM(), list = String(who || '').split(/[\s,]+/).map(x => x.replace(/^@/, '').toLowerCase()).filter(x => /^[a-z0-9_.]{2,20}$/.test(x) && x !== socMe());
@@ -14821,12 +14835,54 @@ async function msgGroup(name, who) {
   M.newBusy = true; msgPaintList();
   const r = await srvJson('POST', '/v1/msg/chats', { kind: 'group', members: list.map(x => '@' + x) }); M.newBusy = false;
   if (!r || !r.ok) { M.newErr = (r && r.error) || 'Couldn\'t make the group'; return msgPaintList(); }
-  const c = r.data.chat, nm = String(name || '').trim().slice(0, 60); M.chats.unshift(c); M.newOpen = null; M.newErr = '';
+  const c = r.data.chat, nm = String(name || '').trim().slice(0, 60); M.chats.unshift(c); msgNewClose();
   if (nm) { M.names[c.id] = nm; MSGDB.put('names:' + M.uid, M.names).catch(() => { }); try { await msgSend(c.id, { kind: 'meta', name: nm }); } catch (e) { } }
   const sk = (r.data.skipped || []).map(x => x.who).filter(Boolean); if (sk.length) toast(`Not added: ${sk.join(', ')} (no messages, not allowed or unknown)`);
   msgOpenChat(c.id);
 }
-function msgOpenChat(id) { const M = msgM(); M.open = id; M.verify = false; msgPaint(); msgLoad(id); }
+/* ---------- the New message popover (bh-msgui) ---------- */
+function msgNewClose() { const p = $('#msg-newpop'); if (p) p.remove(); clearInterval(UI.msgNpT); UI.msgNpT = 0; clearTimeout(UI.msgNpQ); UI.msgNp = null; const M = msgM(); if (M) { M.newOpen = null; M.newErr = ''; M.newBusy = false; } const b = $('#soc-mh [data-act="msg-new"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+function msgNewHTML(view) {
+  const nm = (id, a) => `<button class="mnp-a" data-act="${id}" ${a || ''}>`;
+  if (view === 'group') return `<div class="mnp-hd"><button class="soc-ib sm" data-act="msg-new" data-k="dm" title="Back" aria-label="Back">${ico('chevL', 16)}</button><b>New group</b></div>
+    <label class="lab" for="msg-gname">Group name</label><input class="field" id="msg-gname" maxlength="60" placeholder="Optional" autocomplete="off">
+    <label class="lab" for="msg-to">People</label><input class="field" id="msg-to" placeholder="@name, @name" autocomplete="off" spellcheck="false">
+    <p class="soc-err mnp-err" id="mnp-err" role="alert" hidden></p><div class="mnp-go"><button class="btn sm primary" id="mnp-go" data-act="msg-mkgroup">Create group</button></div>`;
+  return `<label class="sm-sf mnp-s">${ico('search', 16)}<input id="msg-to" type="text" role="combobox" aria-expanded="false" aria-controls="mnp-res" aria-label="Search people" placeholder="Name or @username" autocomplete="off" spellcheck="false"></label>
+    <div class="mnp-res" id="mnp-res" role="listbox" aria-label="People"></div><p class="soc-err mnp-err" id="mnp-err" role="alert" hidden></p>
+    <div class="mnp-acts">${nm('msg-new', 'data-k="group"')}${ico('people', 18)}<span>New group</span></button>${nm('msg-tg-newchan')}${ico('tgchan', 18)}<span>New channel</span></button>${nm('msg-tg-join')}${ico('tgjoin', 18)}<span>Join by link</span></button></div>`;
+}
+function msgNewOpen(view) {
+  const M = msgM(); if (!M || M.st !== 'ready') return; const a = $('#soc-mh [data-act="msg-new"]'); if (!a) return; view = view === 'group' ? 'group' : 'dm';
+  let p = $('#msg-newpop'); if (p && p.dataset.view === view) { const i = $('#msg-gname') || $('#msg-to'); if (i) i.focus(); return; }
+  if (!p) { p = document.createElement('div'); p.id = 'msg-newpop'; p.className = 'mnp'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'New message'); document.body.appendChild(p); }
+  p.dataset.view = view; p.innerHTML = msgNewHTML(view); UI.msgNp = { q: '', users: [], i: -1 }; M.newErr = ''; M.newBusy = false;
+  const r = a.getBoundingClientRect(), w = Math.min(340, innerWidth - 16); p.style.width = w + 'px'; p.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; p.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - p.offsetHeight - 8)) + 'px';
+  a.setAttribute('aria-expanded', 'true'); clearInterval(UI.msgNpT); UI.msgNpT = setInterval(() => { const b = $('#soc-mh [data-act="msg-new"]'); if (!b || !b.offsetParent || !$('#msg-newpop')) msgNewClose(); }, 400);
+  const i = $('#msg-gname') || $('#msg-to'); if (i) i.focus();
+}
+function msgNewErr() { const p = $('#msg-newpop'); if (!p) return; const M = msgM(), e = $('#mnp-err'); if (e) { e.hidden = !M.newErr; e.textContent = M.newErr || ''; } const g = $('#mnp-go'); if (g) { g.disabled = !!M.newBusy; g.textContent = M.newBusy ? 'Creating…' : 'Create group'; } $$('#msg-newpop input').forEach(i => { i.disabled = !!M.newBusy; }); if (!M.newBusy) { const i = $('#msg-to'); if (i && i.disabled === false && document.activeElement && document.activeElement.tagName === 'BODY') i.focus(); } }
+function msgNewSync() { const p = $('#msg-newpop'); if (p && !$('#soc-mh [data-act="msg-new"]')) msgNewClose(); }
+function msgNewResPaint() { const box = $('#mnp-res'), N = UI.msgNp, inp = $('#msg-to'); if (!box || !N) return; const u = N.users;
+  box.innerHTML = N.busy && !u.length ? '<p class="mnp-note">Searching…</p>' : u.length ? u.map((x, i) => `<button role="option" id="mnp-o${i}" class="mnp-r${i === N.i ? ' on' : ''}" aria-selected="${i === N.i}" data-act="msg-start-h" data-k="${esc(x.handle)}">${socAv(x, 'po-av sm')}<span class="mnp-n"><b>${esc(x.name || x.handle)}${whoBadge(x, 13)}</b><small>@${esc(x.handle)}</small></span></button>`).join('') : N.q && !N.busy ? '<p class="mnp-note">No people found.</p>' : '';
+  if (inp) { inp.setAttribute('aria-expanded', String(u.length > 0)); if (N.i >= 0) inp.setAttribute('aria-activedescendant', 'mnp-o' + N.i); else inp.removeAttribute('aria-activedescendant'); } }
+function msgNewQuery(v) { const N = UI.msgNp; if (!N) return; const q = String(v || '').trim().replace(/^@(?=\S)/, ''); N.q = q; N.i = -1; clearTimeout(UI.msgNpQ); const M = msgM(); if (M.newErr) { M.newErr = ''; msgNewErr(); }
+  if (q.length < 1) { N.users = []; N.busy = false; msgNewResPaint(); return; } N.busy = true; msgNewResPaint();
+  UI.msgNpQ = setTimeout(async () => { const r = await srvJson('GET', '/v1/search?type=users&q=' + encodeURIComponent(q)).catch(() => null); if (UI.msgNp !== N || N.q !== q) return; N.busy = false; N.users = r && r.ok ? (r.data.users || []).filter(x => x.handle && x.handle !== socMe()).slice(0, 6) : []; msgNewResPaint(); }, 200); }
+document.addEventListener('input', e => { const t = e.target; if (!(t instanceof Element)) return;
+  if (t.id === 'msg-lq') { const M = msgM(); if (M) { M.q = t.value; const x = $('#soc-ml .sm-qx'); if (x) x.hidden = !t.value; msgPaintRows(); } }
+  else if (t.id === 'msg-to' && t.closest('#msg-newpop') && $('#msg-newpop').dataset.view === 'dm') msgNewQuery(t.value); });
+document.addEventListener('keydown', e => { const t = e.target; if (!(t instanceof Element)) return;
+  if (t.id === 'msg-lq' && e.key === 'Escape' && t.value) { e.preventDefault(); e.stopPropagation(); act('msg-lqx', { dataset: {} }); return; }
+  if (!t.closest('#msg-newpop') || !/^(msg-to|msg-gname)$/.test(t.id)) return; const N = UI.msgNp, v = $('#msg-newpop').dataset.view;
+  if (v === 'group') { if (e.key === 'Enter') { e.preventDefault(); act('msg-mkgroup', { dataset: {} }, e); } return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!N || !N.users.length) return; e.preventDefault(); N.i = e.key === 'ArrowDown' ? (N.i + 1) % N.users.length : N.i <= 0 ? N.users.length - 1 : N.i - 1; msgNewResPaint(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const raw = t.value.trim(), pick = N && N.i >= 0 ? N.users[N.i] : null;
+    if (pick) msgStart(pick.handle); else if (/^@?[a-z0-9_.]{2,20}$/i.test(raw)) msgStart(raw); else if (N && N.users.length) msgStart(N.users[0].handle); else { const M = msgM(); M.newErr = 'Type a username, like @name'; msgNewErr(); } } });
+addEventListener('keydown', e => { if (e.key !== 'Escape' || !$('#msg-newpop') || $('#ctx') || UI.modal) return; e.preventDefault(); e.stopImmediatePropagation(); const b = $('#soc-mh [data-act="msg-new"]'); msgNewClose(); if (b) b.focus(); }, true);
+document.addEventListener('pointerdown', e => { if (!$('#msg-newpop')) return; const t = e.target; if (t instanceof Element && (t.closest('#msg-newpop') || t.closest('#soc-mh [data-act="msg-new"]') || t.closest('#ctx, #modal'))) return; msgNewClose(); }, true);
+addEventListener('resize', () => { if ($('#msg-newpop')) msgNewClose(); });
+function msgOpenChat(id) { const M = msgM(); msgNewClose(); M.open = id; M.verify = false; msgPaint(); msgLoad(id); }
 async function msgChatAct(a, id) {
   const M = msgM(), c = [...M.chats, ...M.reqs].find(x => x.id === id); if (!c) return;
   if (a === 'block' && !(await askSure('Block ' + msgName(c) + '?', 'They won\'t be able to message you or see your posts, and you won\'t see theirs. You can unblock them from their profile.', 'Block'))) return;
@@ -14840,6 +14896,7 @@ async function msgChatAct(a, id) {
 /* ---------- messages: drawing ---------- */
 function msgPaint() {
   const b = $('#soc-mb'); if (!b) return; socHeads(); const M = msgM();
+  if (!socIn() || !M || M.st !== 'ready') msgNewClose();
   if (!socIn()) { b.innerHTML = socSignInBox('msg'); return; }
   if (!M || M.st === 'busy' || M.st === 'idle') { b.innerHTML = `<div class="soc-empty sm"><span class="soc-spin"></span><p>${esc((M && M.busyText) || 'Opening your messages…')}</p></div>`; return; }
   if (M.st === 'err') { b.innerHTML = `<div class="soc-empty sm">${ico('alert', 28)}<p>${esc(M.err || 'Something went wrong')}</p><button class="btn sm" data-act="msg-retry">Try again</button></div>`; return; }
@@ -14853,30 +14910,65 @@ function msgPaint() {
       <button class="btn sm${M.st === 'locked' ? ' primary' : ''}" data-act="msg-reset">${M.st === 'locked' ? 'Reset message keys' : 'Forgot your PIN? Reset'}</button></form>`; return; }
   /* ready */
   let w = b.querySelector(':scope > .sm-wrap'); if (!w) { b.innerHTML = '<div class="sm-wrap"><div class="sm-list" id="soc-ml"></div><div class="sm-conv" id="soc-mc"></div></div>'; w = b.firstChild; }
-  w.classList.toggle('conv', !!M.open); msgPaintList(); msgPaintConv();
+  w.classList.toggle('conv', !!M.open); msgNewSync(); msgPaintList(); msgPaintConv();
 }
+/* the chat list (bh-msgui): a title bar with one filter and one New message button, a Search field, and plain rows. The New message popover is
+   its own small element (msgNewOpen), never drawn into the list, and never saved: it exists only while someone has opened it. */
+const msgPostLink = t => /^\S+$/.test(t) && /(^compass:post\/|\/post\/|\/p\/[\w-]{6,})/i.test(t);
+function msgPrevText(c) {
+  const M = msgM(), L = c.last && M.plain.get(c.last.id + ':' + c.last.ver), mine = c.last && c.last.sender === M.uid && c.kind !== 'self' && c.kind !== 'channel';
+  if (!c.last) return c.kind === 'group' ? 'Group created' : c.kind === 'channel' ? 'Channel created' : c.kind === 'self' ? 'Notes and forwards, only for you' : 'No messages yet';
+  if (!L) return '…';
+  const f = L.file, text = String(L.text || '').trim();
+  let t = L.deleted || L.bad || L.voice || L.poll || L.collab || L.fwd ? tgPreview(L) : f && f.kind === 'file' ? (/^audio\//.test(f.type || '') || /\.(mp3|m4a|wav|flac|ogg|aiff?)$/i.test(f.name || '') ? 'Sent a song' : 'Sent a file') : L.img && !text ? 'Sent a photo' : msgPostLink(text) ? 'Sent a post' : tgPreview(L);
+  return (mine ? 'You: ' : '') + t.replace(/\s+/g, ' ');
+}
+/* the green dot: only where the person shares their activity (the profile says so); asked once a minute at most */
+function msgPresOn(c) { const h = c.kind === 'dm' ? msgOther(c).handle : ''; if (!h) return false; const P = UI.msgPres = UI.msgPres || {}, v = P[h];
+  if (!v || Date.now() - v.at > 60e3) { if (!v || !v.busy) { P[h] = { at: Date.now(), busy: true, on: v ? v.on : false }; srvJson('GET', '/v1/u/' + encodeURIComponent(h)).then(r => { const on = !!(r && r.ok && r.data.activity && r.data.activity.online), was = P[h] && P[h].on; P[h] = { at: Date.now(), on }; if (on !== was && msgM() && msgM().st === 'ready') msgPaintRows(); }).catch(() => { P[h] = { at: Date.now(), on: false }; }); } }
+  return !!(P[h] && P[h].on); }
 function msgRow(c) {
-  const M = msgM(), L = c.last && M.plain.get(c.last.id + ':' + c.last.ver), mine = c.last && c.last.sender === M.uid && c.kind !== 'self' && c.kind !== 'channel', o = msgOther(c), P = c.kind === 'dm' && o.handle ? (UI.soc.people[o.handle] || { handle: o.handle }) : null;
-  const prev = !c.last ? (c.kind === 'group' ? 'Group created' : c.kind === 'channel' ? 'Channel created' : c.kind === 'self' ? 'Notes and forwards, only for you' : 'No messages yet') : !L ? '…' : (mine ? 'You: ' : '') + tgPreview(L);
-  const typing = (c.members || []).some(x => x.typing);
-  return `<button class="sm-row${M.open === c.id ? ' on' : ''}${c.unread ? ' unread' : ''}" data-act="msg-open" data-k="${esc(c.id)}">${tgChatAv(c)}<span class="sm-rm"><span class="sm-rt">${c.kind === 'channel' ? `<span class="faint" title="${c.public ? 'Public channel' : 'Private channel'}">${ico(c.public ? 'tgglobe' : 'tgchan', 13)}</span>` : ''}<b>${esc(msgName(c))}</b>${whoBadge(P, 14)}${c.kind === 'dm' && P && P.handle ? stmCbFor(P.handle, true) : ''}${c.muted ? `<span class="faint" title="Muted">${ico('mute', 13)}</span>` : ''}${c.ttl ? `<span class="faint" title="Disappearing messages: ${tgTtlName(c.ttl)}">${ico('tgtimer', 13)}</span>` : ''}<span class="grow"></span>${c.pinned ? `<span class="sm-pinned" title="Pinned">${ico('tgpin', 13)}</span>` : ''}<time>${c.last ? socAgo(c.last.at) : ''}</time></span><span class="sm-rp">${typing ? '<i>typing…</i>' : esc(prev.slice(0, 120))}</span></span>${c.unread ? `<em class="soc-badge">${c.unread}</em>` : ''}</button>`;
+  const M = msgM(), o = msgOther(c), P = c.kind === 'dm' && o.handle ? (UI.soc.people[o.handle] || { handle: o.handle }) : null, req = c.state === 'request';
+  const typing = (c.members || []).some(x => x.typing), prev = typing ? '<i>typing…</i>' : esc(msgPrevText(c).slice(0, 120)), id = esc(c.id), nm = msgName(c);
+  const un = c.unread ? `<em class="sm-un${c.muted ? ' mute' : ''}" title="${c.unread} unread" aria-label="${c.unread} unread">${c.unread > 99 ? '99+' : c.unread}</em>` : '';
+  return `<div class="sm-rw${req ? ' req' : ''}"><button class="sm-row${M.open === c.id ? ' on' : ''}${c.unread ? ' unread' : ''}" data-act="msg-open" data-k="${id}"><span class="sm-av">${tgChatAv(c)}${msgPresOn(c) ? '<i class="sm-on" title="Online" role="img" aria-label="Online"></i>' : ''}</span>
+    <span class="sm-rm"><span class="sm-rt">${c.kind === 'channel' ? `<span class="faint" title="${c.public ? 'Public channel' : 'Private channel'}">${ico(c.public ? 'tgglobe' : 'tgchan', 13)}</span>` : ''}<b>${esc(nm)}</b>${whoBadge(P, 14)}${c.kind === 'dm' && P && P.handle ? stmCbFor(P.handle, true) : ''}<span class="grow"></span><time>${c.last ? socAgo(c.last.at) : ''}</time></span>
+    <span class="sm-rb"><span class="sm-rp">${prev}</span>${c.ttl ? `<span class="sm-fl" title="Disappearing messages: ${tgTtlName(c.ttl)}">${ico('tgtimer', 13)}</span>` : ''}${c.muted ? `<span class="sm-fl" title="Muted">${ico('mute', 13)}</span>` : ''}${c.pinned ? `<span class="sm-fl sm-pinned" title="Pinned">${ico('tgpin', 13)}</span>` : ''}${un}</span></span></button>
+    <button class="sm-more" data-act="msg-rowmenu" data-k="${id}" title="More" aria-label="More options for ${esc(nm)}" aria-haspopup="menu">${ico('dots', 18)}</button>
+    ${req ? `<div class="sm-reqb"><button class="btn sm primary" data-act="msg-accept" data-k="${id}">Accept</button><button class="btn sm" data-act="msg-decline" data-k="${id}">Delete</button></div>` : ''}</div>`;
+}
+/* the filter: All, Unread, Requests, Groups, Channels; then Personal and your own folders, Saved Messages and the archive */
+const MSG_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['requests', 'Requests'], ['groups', 'Groups'], ['channels', 'Channels']];
+function msgFilterList() {
+  const M = msgM(), custom = (M.prefs && M.prefs.folders) || [];
+  return { main: MSG_FILTERS.map(([k, l]) => [k, l, k === 'requests' ? M.reqs.length : 0]), more: [['personal', 'Personal', 0], ...custom.map(x => [x.id, x.name, 0])] };
+}
+function msgFilterCur() { const M = msgM(); if (M.box === 'requests') return 'requests'; if (M.box === 'archived') return 'archived'; return M.folder || 'all'; }
+function msgFilterBtn() {
+  const M = msgM(); if (!M || M.st !== 'ready') return ''; const k = msgFilterCur(), F = msgFilterList(), cur = k === 'archived' ? ['archived', 'Archived'] : [...F.main, ...F.more].find(x => x[0] === k) || F.main[0], n = M.reqs.length;
+  return `<button class="sm-fsort${k !== 'all' ? ' on' : ''}" data-act="msg-tg-foldmenu" aria-haspopup="menu" title="Show: ${esc(cur[1])}" aria-label="Show ${esc(cur[1])}${n ? ', ' + n + (n === 1 ? ' request' : ' requests') : ''}. Choose what to show"><span>${esc(cur[1])}</span>${n && k !== 'requests' ? `<em class="soc-badge sm-rq" title="${n} message ${n === 1 ? 'request' : 'requests'}">${n}</em>` : ''}${ico('chevD', 12)}</button>`;
+}
+function msgPaintFil() { const el = $('#soc-mfil'); if (el) el.innerHTML = msgFilterBtn(); }
+/* choose what the list shows; any open New message popover goes away */
+function msgSetFilter(k) {
+  const M = msgM(); if (!M) return; msgNewClose();
+  if (k === 'requests') { M.box = 'requests'; M.folder = 'all'; if (M.open && !M.reqs.some(c => c.id === M.open)) M.open = null; msgPaint(); msgRefresh(); return; }
+  if (k === 'archived') { M.box = 'archived'; M.folder = 'all'; msgPaint(); return; }
+  M.box = 'inbox'; M.folder = k; if (M.open && !S.socFull) M.open = null; msgPaint();
+}
+function msgPaintRows() {
+  const el = $('#soc-mrows'), M = msgM(); if (!el || !M || M.st !== 'ready') return; const req = M.box === 'requests', arch = M.box === 'archived', f = M.folder || 'all', custom = (M.prefs && M.prefs.folders) || [], q = String(M.q || '').trim().toLowerCase();
+  let L = req ? M.reqs : tgListChats(); const total = L.length;
+  if (q) L = L.filter(c => msgName(c).toLowerCase().includes(q) || (msgOther(c).handle || '').toLowerCase().includes(q) || msgPrevText(c).toLowerCase().includes(q));
+  const fname = (TG_FOLDERS.find(x => x[0] === f) || [0, (custom.find(x => x.id === f) || {}).name || 'this folder'])[1];
+  const empty = q && total ? `<p>No chats match "${esc(M.q.trim())}".</p>` : req ? '<p>No message requests. When someone you don\'t follow writes to you, it waits here.</p>' : arch ? '<p>No archived chats.</p>' : f === 'unread' ? '<p>You\'re all caught up.</p>' : f !== 'all' ? `<p>No chats in ${esc(fname)}.</p>${custom.some(x => x.id === f) ? `<button class="btn sm" data-act="msg-tg-editfolder" data-k="${esc(f)}">Edit folder</button>` : ''}` : `${ico('mail', 28)}<p>No chats yet.</p><p class="faint">Use the New message button above to start one.</p>`;
+  const top = arch ? `<button class="sm-back" data-act="msg-tg-unarch">${ico('chevL', 14)} Archived chats</button>` : '';
+  const st = el.scrollTop; el.innerHTML = top + (L.length ? L.map(msgRow).join('') : `<div class="soc-empty sm">${empty}</div>`); el.scrollTop = st;
 }
 function msgPaintList() {
-  const el = $('#soc-ml'), M = msgM(); if (!el || !M || M.st !== 'ready') return; const req = M.box === 'requests', arch = M.box === 'archived', L = req ? M.reqs : tgListChats();
-  const ae = document.activeElement, keep = ae && el.contains(ae) && ae.id ? [ae.id, ae.value, ae.selectionStart] : null;
-  const form = M.newOpen ? `<form class="sm-new" data-form="msg-new">${M.newOpen === 'group' ? `<label class="lab" for="msg-gname">Group name</label><input class="field" id="msg-gname" maxlength="60" placeholder="Optional" value="${esc(M.gname || '')}"><label class="lab" for="msg-to">People</label><input class="field" id="msg-to" placeholder="@name, @name" autocomplete="off" spellcheck="false" value="${esc(M.to || '')}">`
-    : `<label class="lab" for="msg-to">To</label><div class="sm-to"><span class="soc-at">@</span><input class="field" id="msg-to" placeholder="username" autocomplete="off" spellcheck="false" value="${esc(M.to || '')}"></div>`}
-    ${M.newErr ? `<p class="soc-err" role="alert">${esc(M.newErr)}</p>` : ''}<div class="sm-newb"><button class="btn sm primary" data-act="${M.newOpen === 'group' ? 'msg-mkgroup' : 'msg-start'}" ${M.newBusy ? 'disabled' : ''}>${M.newBusy ? 'Starting…' : M.newOpen === 'group' ? 'Make group' : 'Chat'}</button><button class="btn sm" data-act="msg-new" data-k="${M.newOpen === 'group' ? 'dm' : 'group'}">${M.newOpen === 'group' ? 'One person' : 'New group'}</button><button class="btn sm" data-act="msg-tg-newchan">${ico('tgchan', 14)} New channel</button><button class="btn sm" data-act="msg-tg-join">${ico('tgjoin', 14)} Join by link</button><button class="btn sm" data-act="msg-new" data-k="">Cancel</button></div></form>` : '';
-  /* bh-social-tg: folders (All, Personal, Groups, Channels, Unread and your own), Saved Messages and the archive */
-  const f = M.folder || 'all', custom = (M.prefs && M.prefs.folders) || [], nArch = M.chats.filter(c => c.archived).length;
-  const chips = req ? '' : arch ? `<div class="sm-folds"><button class="on" data-act="msg-tg-unarch">${ico('chevL', 14)} Archived chats</button></div>` : (() => { /* owner: the folders are tucked into one sorting key (a menu), not a row of chips */
-    const L = [...TG_FOLDERS, ...custom.map(x => [x.id, x.name])].map(([k, l]) => [k, l, k === 'unread' ? 0 : M.chats.filter(c => !c.archived && !c.muted && c.unread && tgInFolder(c, k)).length]); UI.tgFolds = { list: L, cur: f };
-    const cur = L.find(x => x[0] === f) || L[0], other = L.filter(x => x[0] !== f).reduce((n, x) => n + (x[0] === 'all' ? 0 : x[2]), 0);
-    return `<div class="sm-folds"><button class="sm-fsort${f !== 'all' ? ' on' : ''}" data-act="msg-tg-foldmenu" aria-haspopup="menu" title="Show: ${esc(cur[1])}. Click to choose a folder" aria-label="Show ${esc(cur[1])}. Choose a folder">${ico('filter', 14)}<span>${esc(cur[1])}</span>${ico('chevD', 12)}</button><span class="grow"></span><button class="sm-fx" data-act="msg-tg-saved" title="Saved Messages" aria-label="Saved Messages">${ico('tgbook', 15)}</button>${nArch ? `<button class="sm-fx" data-act="msg-tg-archbox" title="Archived chats (${nArch})" aria-label="Archived chats (${nArch})">${ico('tgarch', 15)}<em>${nArch}</em></button>` : ''}</div>`; })();
-  const empty = req ? '<p>No message requests. When someone you don\'t follow writes to you, it waits here.</p>' : arch ? '<p>No archived chats.</p>' : f !== 'all' ? `<p>No chats in ${esc((TG_FOLDERS.find(x => x[0] === f) || custom.find(x => x.id === f) && [0, custom.find(x => x.id === f).name] || [0, 'this folder'])[1])}.</p>${custom.some(x => x.id === f) ? `<button class="btn sm" data-act="msg-tg-editfolder" data-k="${esc(f)}">Edit folder</button>` : ''}` : `${ico('mail', 28)}<p>No chats yet.</p><button class="btn sm primary" data-act="msg-new" data-k="dm">Start a chat</button>`;
-  el.innerHTML = `<div class="sm-tabs" role="tablist"><button role="tab" class="${!req ? 'on' : ''}" aria-selected="${!req}" data-act="msg-box" data-k="inbox">Chats</button><button role="tab" class="${req ? 'on' : ''}" aria-selected="${req}" data-act="msg-box" data-k="requests">Requests${M.reqs.length ? `<em class="soc-badge">${M.reqs.length}</em>` : ''}</button></div>${form}${chips}
-    <div class="sm-rows">${L.length ? L.map(msgRow).join('') : `<div class="soc-empty sm">${empty}</div>`}</div>`;
-  if (keep) { const n = document.getElementById(keep[0]); if (n) { n.focus(); try { n.setSelectionRange(keep[2], keep[2]); } catch (e) { } } }
+  const el = $('#soc-ml'), M = msgM(); if (!el || !M || M.st !== 'ready') return;
+  if (!el.querySelector(':scope > .sm-search')) el.innerHTML = `<div class="sm-search"><label class="sm-sf">${ico('search', 16)}<input id="msg-lq" type="text" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search chats" value="${esc(M.q || '')}"><button class="sm-qx" data-act="msg-lqx" title="Clear" aria-label="Clear search" ${M.q ? '' : 'hidden'}>${ico('x', 14)}</button></label></div><div class="sm-rows" id="soc-mrows"></div>`;
+  const qx = el.querySelector('.sm-qx'); if (qx) qx.hidden = !M.q; const qi = el.querySelector('#msg-lq'); if (qi && qi.value !== (M.q || '') && document.activeElement !== qi) qi.value = M.q || ''; msgPaintFil(); msgPaintRows(); msgNewErr();
 }
 function msgPaintConv() {
   const el = $('#soc-mc'), M = msgM(); if (!el || !M) return; const c = M.open && [...M.chats, ...M.reqs].find(x => x.id === M.open);
@@ -15005,11 +15097,15 @@ async function socAct(a, el, e) {
     case 'msg-setup': { if (e) e.preventDefault(); const p = ($('#msg-pin') || {}).value || '', p2 = ($('#msg-pin2') || {}).value || ''; M.pinErr = !/^\d{4,12}$/.test(p) ? 'Use 4 to 12 digits' : p !== p2 ? 'The two PINs don\'t match' : ''; if (M.pinErr) return msgPaint(); msgSetup(p); break; }
     case 'msg-unlock': { if (e) e.preventDefault(); const p = ($('#msg-pin') || {}).value || ''; if (p.length < 4) { M.pinErr = 'Enter your PIN'; return msgPaint(); } msgRestore(p); break; }
     case 'msg-reset': if (await askSure('Reset your message keys?', 'Messages sent before can\'t be read anymore, on any device. People you talk to will see that your keys changed.', 'Reset')) { M.resetting = true; M.st = 'new'; M.pinErr = ''; msgPaint(); } break;
-    case 'msg-new': if (!M || M.st !== 'ready') break; M.newOpen = k || null; M.newErr = ''; M.box = 'inbox'; if (M.open && !S.socFull) M.open = null; msgPaint(); { const i = $('#msg-gname') || $('#msg-to'); if (i) i.focus(); } break;
+    case 'msg-new': if (!M || M.st !== 'ready') break; if (k === 'group') msgNewOpen('group'); else if (k === 'dm' && !$('#msg-newpop') || k === 'dm' && $('#msg-newpop').dataset.view === 'group') msgNewOpen('dm'); else msgNewClose(); break; /* the header button opens and closes it; nothing else does */
     case 'msg-start': if (e) e.preventDefault(); msgStart(($('#msg-to') || {}).value); break;
+    case 'msg-start-h': msgStart(k); break;
+    case 'msg-lqx': if (M) { M.q = ''; const i = $('#msg-lq'); if (i) { i.value = ''; i.focus(); } msgPaintList(); } break;
+    case 'msg-rowmenu': { if (e) e.stopPropagation(); const r = el.getBoundingClientRect(); tgChatMenu(k, r.right - 8, r.bottom + 2); break; }
+    case 'msg-markread': { const c = msgChat(k); if (!c || !c.unread) break; c.unread = 0; c.lastRead = c.ver; msgPaintList(); socHeads(); socBadge(); srvJson('POST', `/v1/msg/chats/${k}/read`, { seq: c.ver }).then(() => msgRefresh(true)); break; }
     case 'msg-mkgroup': if (e) e.preventDefault(); msgGroup(($('#msg-gname') || {}).value, ($('#msg-to') || {}).value); break;
     case 'msg-with': if (!M || M.st !== 'ready') { if (S.socFull === 'feed') { S.socFull = ''; save(); renderMain(); } toast(M && (M.st === 'new' || M.st === 'pin') ? 'Turn on messages first (right)' : 'Messages are getting ready'); break; } if (S.socFull === 'feed') { S.socFull = ''; save(); renderMain(); } msgStart(k); break;
-    case 'msg-box': M.box = k; M.open = M.open && (k === 'requests' ? M.reqs : M.chats).some(c => c.id === M.open) ? M.open : null; msgPaint(); if (k === 'requests') msgRefresh(); break;
+    case 'msg-box': msgSetFilter(k === 'requests' ? 'requests' : 'all'); break;
     case 'msg-open': msgOpenChat(k); break;
     case 'msg-close': M.open = null; msgPaint(); break;
     case 'msg-send': msgSendNow(M.open); break;
@@ -16170,12 +16266,14 @@ function tgMsgMenu(id, x, y) {
     { label: 'Delete for me', act: 'msg-tg-hide', k: id, icon: 'trash' }, (mine && fresh) || modDel ? { label: 'Delete for everyone', act: 'msg-tg-delete', k: id, icon: 'trash', danger: 1 } : null]);
 }
 function tgChatMenu(k, x, y) { const M = msgM(), c = msgChat(k); if (!c) return; const o = msgOther(c), folders = (M.prefs && M.prefs.folders) || [], req = c.state === 'request', canTtl = !tgMulti(c) || tgAdmin(c);
-  ctxMenu(x, y, [c.kind === 'dm' && o.handle ? { label: 'View profile', act: 'soc-prof', k: o.handle, icon: 'user' } : null, tgMulti(c) ? { label: c.kind === 'channel' ? 'Channel info' : 'Group info', act: 'msg-tg-info', k, icon: 'people' } : null,
-    { label: 'Search this chat', act: 'msg-tg-searchc', k, icon: 'search' }, { label: c.muted ? 'Unmute' : 'Mute', act: 'msg-mute', k, icon: c.muted ? 'vol' : 'mute' },
+  ctxMenu(x, y, [req ? null : { label: c.pinned ? 'Unpin' : 'Pin', act: 'msg-tg-cpin', k, icon: 'tgpin' }, { label: c.muted ? 'Unmute' : 'Mute', act: 'msg-mute', k, icon: c.muted ? 'vol' : 'mute' },
+    c.unread ? { label: 'Mark as read', act: 'msg-markread', k, icon: 'check' } : null, c.kind === 'self' ? null : { label: c.kind === 'group' ? 'Leave group' : c.kind === 'channel' ? 'Leave channel' : 'Delete', act: 'msg-leave', k, icon: 'trash' }, { sep: 1 },
+    c.kind === 'dm' && o.handle ? { label: 'View profile', act: 'soc-prof', k: o.handle, icon: 'user' } : null, tgMulti(c) ? { label: c.kind === 'channel' ? 'Channel info' : 'Group info', act: 'msg-tg-info', k, icon: 'people' } : null,
+    { label: 'Search this chat', act: 'msg-tg-searchc', k, icon: 'search' },
     canTtl && !req ? { label: 'Disappearing messages', icon: 'tgtimer', sub: TG_TTL.map(([t, l]) => ({ label: l, act: 'msg-tg-ttl', k: k + '|' + t, icon: (c.ttl || 0) === t ? 'check' : '' })) } : null,
-    req ? null : { label: c.pinned ? 'Unpin from the top' : 'Pin to the top', act: 'msg-tg-cpin', k, icon: 'tgpin' }, req ? null : { label: c.archived ? 'Unarchive' : 'Archive', act: 'msg-tg-carch', k, icon: 'tgarch' },
+    req ? null : { label: c.archived ? 'Unarchive' : 'Archive', act: 'msg-tg-carch', k, icon: 'tgarch' },
     req ? null : { label: 'Add to folder', icon: 'tgfold', sub: [...folders.map(f => ({ label: f.name, act: 'msg-tg-addfold', k: f.id + '|' + k, icon: f.chats.includes(k) ? 'check' : 'tgfold' })), { label: 'New folder…', act: 'msg-tg-newfolder', icon: 'plus' }] },
-    { sep: 1 }, c.kind === 'self' ? null : { label: c.kind === 'group' ? 'Leave group' : c.kind === 'channel' ? 'Leave channel' : 'Delete chat', act: 'msg-leave', k, icon: 'trash' }, c.kind === 'dm' ? { label: 'Block', act: 'msg-block', k, icon: 'x', danger: 1 } : null]); }
+    c.kind === 'dm' ? { sep: 1 } : null, c.kind === 'dm' ? { label: 'Block', act: 'msg-block', k, icon: 'x', danger: 1 } : null]); }
 function tgEmoPop(id, el) { const old = $('#tg-emo'); if (old) old.remove(); const r = el.getBoundingClientRect(), d = document.createElement('div'); d.id = 'tg-emo'; d.className = 'tg-emo'; d.setAttribute('role', 'menu'); d.setAttribute('aria-label', 'React');
   d.innerHTML = TG_EMO.map(e => `<button role="menuitem" data-act="msg-tg-react" data-k="${esc(id + '|' + e)}" aria-label="React ${e}">${e}</button>`).join(''); document.body.appendChild(d);
   d.style.left = Math.max(8, Math.min(r.left - 120, innerWidth - d.offsetWidth - 8)) + 'px'; d.style.top = Math.max(8, r.top - d.offsetHeight - 6) + 'px'; d.querySelector('button').focus({ preventScroll: true }); }
@@ -16243,20 +16341,21 @@ function tgModalHTML(id) {
 async function tgAct(a, el, e) { const k = el && el.dataset ? el.dataset.k : null, M = msgM(); if (!M || M.st !== 'ready') return;
   const bar = (k || '').split('|');
   switch (a) {
-    case 'msg-tg-folder': M.folder = k; M.box = 'inbox'; msgPaintList(); break;
-    case 'msg-tg-foldmenu': { const F = UI.tgFolds; if (!F) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, [{ head: 'Show' }, ...F.list.map(([k, l, n]) => ({ label: l + (n ? ' (' + n + ')' : ''), act: 'msg-tg-folder', k, on: F.cur === k })), { sep: 1 }, { label: 'New folder…', act: 'msg-tg-newfolder', icon: 'plus' }]); break; }
-    case 'msg-tg-archbox': M.box = 'archived'; msgPaintList(); break;
-    case 'msg-tg-unarch': M.box = 'inbox'; msgPaintList(); break;
+    case 'msg-tg-folder': msgSetFilter(k); break;
+    case 'msg-tg-foldmenu': { msgNewClose(); const F = msgFilterList(), cur = msgFilterCur(), nArch = M.chats.filter(c => c.archived).length, r = el.getBoundingClientRect(), it = ([k, l, n]) => ({ label: l + (n ? ' (' + n + ')' : ''), act: 'msg-tg-folder', k, on: cur === k });
+      ctxMenu(Math.max(8, r.right - 230), r.bottom + 4, [{ head: 'Show' }, ...F.main.map(it), { sep: 1 }, ...F.more.map(it), { label: 'New folder…', act: 'msg-tg-newfolder', icon: 'plus' }, { sep: 1 }, { label: 'Saved Messages', act: 'msg-tg-saved', icon: 'tgbook' }, { label: 'Archived chats' + (nArch ? ' (' + nArch + ')' : ''), act: 'msg-tg-archbox', icon: 'tgarch', on: cur === 'archived' }]); break; }
+    case 'msg-tg-archbox': msgSetFilter('archived'); break;
+    case 'msg-tg-unarch': msgSetFilter('all'); break;
     case 'msg-tg-saved': tgOpenSaved(); break;
     case 'msg-tg-newfolder': UI.tgFold = null; openModal('tg', 'folder'); setTimeout(() => { const i = $('#tg-fname'); if (i) i.focus(); }, 60); break;
     case 'msg-tg-editfolder': UI.tgFold = k; openModal('tg', 'folder'); break;
     case 'msg-tg-foldsave': tgFolderSave(k); break;
     case 'msg-tg-folddel': closeModal(); tgFolderDel(k); break;
     case 'msg-tg-addfold': tgFolderAdd(bar[0], bar[1]); break;
-    case 'msg-tg-newchan': UI.tgNew = { pub: false }; openModal('tg', 'chan'); setTimeout(() => { const i = $('#tg-cname'); if (i) i.focus(); }, 60); break;
+    case 'msg-tg-newchan': msgNewClose(); UI.tgNew = { pub: false }; openModal('tg', 'chan'); setTimeout(() => { const i = $('#tg-cname'); if (i) i.focus(); }, 60); break;
     case 'msg-tg-chanpub': UI.tgNew = { ...(UI.tgNew || {}), pub: k === '1', name: ($('#tg-cname') || {}).value || '', about: ($('#tg-cabout') || {}).value || '', handle: ($('#tg-chandle') || {}).value || (UI.tgNew || {}).handle || '', err: '' }; openModal('tg', 'chan'); break;
     case 'msg-tg-mkchan': if (e) e.preventDefault(); tgMakeChannel(); break;
-    case 'msg-tg-join': UI.tgJoin = { q: '' }; openModal('tg', 'join'); setTimeout(() => { const i = $('#tg-jq'); if (i) i.focus(); }, 60); break;
+    case 'msg-tg-join': msgNewClose(); UI.tgJoin = { q: '' }; openModal('tg', 'join'); setTimeout(() => { const i = $('#tg-jq'); if (i) i.focus(); }, 60); break;
     case 'msg-tg-jlook': if (e) e.preventDefault(); tgJoinLook(($('#tg-jq') || {}).value); break;
     case 'msg-tg-jgo': tgJoinGo(); break;
     case 'msg-tg-joinlink': if (e) e.stopPropagation(); tgJoinLook(k); break;

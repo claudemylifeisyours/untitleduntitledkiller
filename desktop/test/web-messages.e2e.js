@@ -76,7 +76,7 @@ const pages = [], apps = [];
   await shot(A, 'empty-list');
 
   /* ---------- 2. a DM both ways ---------- */
-  await A.p.click('#wm-l [data-wm="new"]'); await A.p.click('#sheet [data-wm="newdm"]'); await A.p.fill('#wm-to', 'bob');
+  await A.p.click('#wm-l [data-wm="new"]'); await until(A, () => !!document.querySelector('#sheet:not([hidden]) #wm-to')); ok('new message: one sheet with search and New group, New channel, Join by link', await ev(A, () => ['newgroup', 'newchan', 'joinask'].every(k => !!document.querySelector('#sheet [data-wm="' + k + '"]')))); await shot(A, 'new-message'); await A.p.fill('#wm-to', 'bob');
   ok('new message: people search finds @bob', await until(A, () => !!document.querySelector('#sheet .wm-pr0[data-h="bob"]')));
   await A.p.click('#sheet .wm-pr0[data-h="bob"]');
   ok('new message: the chat with Bob opens, end-to-end encrypted, with voice and video call buttons', await until(A, () => /Bob Okafor/.test(document.querySelector('#wm-ch').textContent) && /end-to-end encrypted/.test(document.querySelector('#wm-ch').textContent) && document.querySelectorAll('#wm-ch [data-wc="start"]').length === 2));
@@ -122,7 +122,7 @@ const pages = [], apps = [];
   ok('card: tapping it opens the chat', await until(B, () => !!WM.open && [...document.querySelectorAll('#wm-cb .wm-t')].some(e => /Card test/.test(e.textContent)), null, 15000));
 
   /* ---------- Saved Messages, forward, the disappearing timer, a folder, archive ---------- */
-  await A.p.click('#wm-l [data-wm="saved"]');
+  await A.p.click('#wm-l [data-wm="filters"]'); await A.p.click('#sheet [data-wm="saved"]');
   ok('saved: Saved Messages opens (only you, end-to-end encrypted)', await until(A, () => /Saved Messages/.test(document.querySelector('#wm-ch').textContent) && /Only you/.test(document.querySelector('#wm-ch').textContent)));
   const saved = await ev(A, () => WM.open);
   await openChat(A, "c.kind === 'dm' && (c.members || []).some(m => m.handle === 'bob')"); await has(A, '92 bpm');
@@ -135,12 +135,12 @@ const pages = [], apps = [];
   ok('timer: alice turns on 1-day disappearing messages; bob sees it', await until(A, () => !!document.querySelector('#wm-ch .wm-ttlh')) && await until(B, () => /disappear 1 day/.test(document.querySelector('#wm-cb').textContent), null, 25000));
   await A.p.click('#sheet [data-wm="ttl"][data-k="0"]');
   ok('timer: and off again', await until(A, () => !document.querySelector('#wm-ch .wm-ttlh'))); await ev(A, () => wmClose());
-  await A.p.click('#wm-l [data-wm="folders"]'); await A.p.fill('#wm-fname', 'Studio'); await A.p.check('#sheet [data-fchat="' + (await ev(A, () => WM.open)) + '"]'); await A.p.click('#sheet [data-wm="mkfold"]');
-  ok('folder: "Studio" is a chip with the chat in it, saved encrypted', await until(A, () => [...document.querySelectorAll('#wm-l .wm-fold .chip.on')].some(c => c.textContent === 'Studio') && document.querySelectorAll('#wm-l .wm-row').length === 1) && await until(A, () => true) && !!(await db.prepare("SELECT 1 x FROM msg_prefs WHERE uid = 'ua'").first()));
-  await A.p.click('#wm-l .wm-fold [data-k="all"]');
+  await A.p.click('#wm-l [data-wm="filters"]'); await A.p.click('#sheet [data-wm="folders"]'); await A.p.fill('#wm-fname', 'Studio'); await A.p.check('#sheet [data-fchat="' + (await ev(A, () => WM.open)) + '"]'); await A.p.click('#sheet [data-wm="mkfold"]');
+  ok('folder: "Studio" is a chip with the chat in it, saved encrypted', await until(A, () => /Studio/.test((document.querySelector('#wm-l .wm-fsort') || {}).textContent || '') && document.querySelectorAll('#wm-l .wm-row').length === 1) && await until(A, () => true) && !!(await db.prepare("SELECT 1 x FROM msg_prefs WHERE uid = 'ua'").first()));
+  await A.p.click('#wm-l [data-wm="filters"]'); await A.p.click('#sheet [data-wm="filter"][data-k="all"]');
   await A.p.click('#wm-l .wm-row[data-chat="' + saved + '"] [data-wm="rowmenu"]'); await A.p.click('#sheet [data-wm="carch"]');
-  ok('archive: Saved Messages goes to Archived chats', await until(A, () => /Archived chats \(1\)/.test(document.querySelector('#wm-l').textContent)));
-  await A.p.click('#wm-l [data-wm="box"][data-k="archived"]'); await A.p.click('#wm-l .wm-row[data-chat="' + saved + '"] [data-wm="rowmenu"]'); await A.p.click('#sheet [data-wm="carch"]'); await A.p.click('#wm-l [data-wm="box"][data-k="inbox"]').catch(() => {});
+  await A.p.click('#wm-l [data-wm="filters"]'); ok('archive: Saved Messages goes to Archived chats', await until(A, () => /Archived chats \(1\)/.test(document.querySelector('#sheet').textContent)));
+  await A.p.click('#sheet [data-wm="filter"][data-k="archived"]'); await A.p.click('#wm-l .wm-row[data-chat="' + saved + '"] [data-wm="rowmenu"]'); await A.p.click('#sheet [data-wm="carch"]'); await A.p.click('#wm-l [data-wm="filter"][data-k="all"]').catch(() => {});
   ok('archive: and back', await until(A, sv => !WM.chats.find(c => c.id === sv).archived, saved));
   await openChat(A, "c.kind === 'dm' && (c.members || []).some(m => m.handle === 'bob')");
 
@@ -205,13 +205,16 @@ const pages = [], apps = [];
 
   /* ---------- 5. requests and blocks ---------- */
   await C.p.click('#wm-ch [data-wm="back"]').catch(() => {}); await ev(C, () => { WM.open = null; wmPaint(true); });
-  await C.p.click('#wm-l [data-wm="new"]'); await C.p.click('#sheet [data-wm="newdm"]'); await C.p.fill('#wm-to', '@bob'); await C.p.press('#wm-to', 'Enter');
+  await C.p.click('#wm-l [data-wm="new"]'); await C.p.fill('#wm-to', '@bob'); await C.p.press('#wm-to', 'Enter');
   ok('request: cara (bob doesn\'t follow her) can start a chat', await until(C, () => /@bob|Bob/.test((document.querySelector('#wm-ch') || {}).textContent || ''), null, 20000));
   ok('request: cara writes', await say(C, secret('Hey, can I get the stems too?')));
   await B.p.click('#wm-ch [data-wm="back"]').catch(() => {});
-  ok('request: bob gets it under Message requests, not in his chats', await until(B, () => !!document.querySelector('#wm-l .wm-reqb') && WM.reqs.length === 1 && !WM.chats.some(c => c.id === WM.reqs[0].id), null, 25000));
+  ok('request: bob gets it under Message requests, not in his chats', await until(B, () => (document.querySelector('#wm-l .wm-fsort .wm-n') || {}).textContent === '1' && WM.reqs.length === 1 && !WM.chats.some(c => c.id === WM.reqs[0].id), null, 25000));
   await shot(B, 'requests', false);
-  await B.p.click('#wm-l .wm-reqb'); await B.p.click('#wm-l .wm-rm');
+  await B.p.click('#wm-l [data-wm="filters"]'); await B.p.click('#sheet [data-wm="filter"][data-k="requests"]');
+  ok('request: the Requests filter lists it with Accept and Delete on the row, and no new-message form', await ev(B, () => !!document.querySelector('#wm-l .wm-row.req [data-wm="racc"]') && !!document.querySelector('#wm-l .wm-row.req [data-wm="rdel"]') && !document.querySelector('#wm-l #wm-to, #sheet:not([hidden]) #wm-to')));
+  await shot(B, 'requests-filter');
+  await B.p.click('#wm-l .wm-rm');
   ok('request: opening it shows the message and Accept, Delete, Block (no composer)', await has(B, 'stems too') && await ev(B, () => !!document.querySelector('.wm-reqbar [data-wm="block"]') && !document.querySelector('#wm-text')));
   await B.p.click('.wm-reqbar [data-wm="block"]'); await until(B, () => !!document.querySelector('#wm-sure')); await B.p.click('#wm-sure');
   ok('block: bob blocks cara; the request is gone', await until(B, () => !WM.reqs.length && !WM.open, null, 15000));
@@ -267,7 +270,7 @@ const pages = [], apps = [];
       UI.acct = { available: true, signedIn: true, uid: 'ue', name: 'erin', email: 'erin@example.com' }; UI.acctProfile = null; await profSync(); acctChip(); }, [base]);
     await w.evaluate(() => act('nav', { dataset: { view: 'social' } })); await until(E, () => !!document.querySelector('#msg-pin2'), null, 30000);
     await w.fill('#msg-pin', '1122'); await w.fill('#msg-pin2', '1122'); await w.click('[data-act="msg-setup"]');
-    ok('desktop: erin turns messages on in the app', await until(E, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
+    ok('desktop: erin turns messages on in the app', await until(E, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
     await w.evaluate(() => { S.socFull = 'msg'; save(); socApplyLay(); socHeads(); msgPaint(); });
     await w.click('#soc-mh [data-act="msg-new"]'); await w.fill('#msg-to', 'bob'); await w.press('#msg-to', 'Enter');
     ok('desktop: a DM with @bob opens', await until(E, () => !!document.querySelector('#soc-mtext') && /Bob/.test(document.querySelector('#soc-mch').textContent)));

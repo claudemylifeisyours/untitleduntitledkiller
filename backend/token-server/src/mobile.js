@@ -928,6 +928,18 @@ nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-sh
 .wm-reqb, .wm-arch { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 12px; margin: 4px 0 6px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); text-align: left; }
 .wm-reqb span, .wm-arch span { flex: 1; min-width: 0; } .wm-reqb b { display: block; font-size: 16.5px; } .wm-reqb small { color: var(--ink2); font-size: 14.5px; } .wm-arch { background: none; color: var(--ink2); font-weight: 700; }
 .wm-rows { display: flex; flex-direction: column; gap: 2px; }
+/* bh-msgui: header (title, padlock, one filter, one New message button), Search, plain rows */
+html.wm-page .top { gap: 6px; } html.wm-page .top h1 { flex: 0 1 auto; } .wm-sp { flex: 1; } .wm-lock { display: inline-flex; align-items: center; flex: none; padding: 2px; color: var(--ink3); }
+.wm-fsort { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 38px; max-width: 150px; padding: 0 9px 0 13px; gap: 4px; border-radius: 19px; background: var(--btn); box-shadow: var(--btnsh); color: var(--ink); font: 700 14.5px Arial, Helvetica, sans-serif; } .wm-fsort > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wm-fsort > svg { flex: none; } .wm-fsort.on { box-shadow: var(--btnsh), 0 0 0 2px var(--acc); }
+.wm-fsort .wm-n { min-width: 20px; height: 20px; font-size: 12px; line-height: 20px; padding: 0 5px; flex: none; }
+@media (max-width: 899.98px) { html.wm-page .top .logo, html.wm-page .top [data-go="search"] { display: none; } }
+.wm-lsearch { margin: 0 0 8px; } .wm-sf { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); color: var(--ink3); } .wm-sf:focus-within { border-color: var(--acc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 30%, transparent); color: var(--ink2); }
+.wm-sf input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: 17px Arial, Helvetica, sans-serif; } .wm-sf input::placeholder { color: var(--ink3); } .wm-qx { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--ink3); } .wm-qx[hidden] { display: none; }
+.wm-avw { position: relative; display: inline-flex; } .wm-on { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; border-radius: 50%; background: #1f9d57; box-shadow: 0 0 0 2.5px var(--bg); }
+.wm-rt b { display: flex; align-items: center; gap: 5px; } .wm-rt b .wb { flex: none; display: inline-flex; } .wm-row.unread .wm-rt small { color: var(--ink); font-weight: 700; } .wm-row.unread .wm-rr time { color: var(--acc); font-weight: 700; }
+.wm-rr span { gap: 6px; } .wm-row .more { color: var(--ink3); } @media (hover: hover) { .wm-row .more { opacity: 0; } .wm-row:hover .more, .wm-row .more:focus-visible { opacity: 1; } }
+.wm-row.req { grid-template-columns: minmax(0, 1fr) 32px; } .wm-rq2 { grid-column: 1 / -1; display: flex; gap: 8px; padding: 0 8px 10px 74px; } .wm-rq2 .btn { height: 40px; padding: 0 18px; font-size: 15px; }
+.wm-fsh .si > span { flex: 1; } .wm-fsh .si > .wm-n { flex: none; } .wm-hr { height: 1px; margin: 6px 10px; background: var(--line); } .wm-quiet { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); } .wm-quiet .si { color: var(--ink2); }
 .wm-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; border-radius: 16px; } .wm-row.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .wm-rm { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 4px 9px 8px; text-align: left; min-width: 0; }
 .wm-rt { min-width: 0; } .wm-rt b, .wm-rt small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .wm-rt b { font-size: 17px; } .wm-rt small { color: var(--ink2); font-size: 15px; margin-top: 2px; }
@@ -4008,7 +4020,7 @@ const WIC = { lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', send: 'M4 12 20 4l-6
   timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M10 2h4', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5', back: 'm15 5-7 7 7 7',
   check: 'M5 12l5 5L20 7', checks: 'M2 12l5 5L17 7M12 16l1 1 9-10', people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c1-4 4-6 7-6s6 2 7 6M16 3a4 4 0 0 1 0 8M22 21c-.5-3-2-5-4-5.5', chan: 'M3 10v4h3l7 5V5L6 10zM16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14',
   book: 'M6 3h12v18l-6-4-6 4z', arch: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4', eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', x: 'M6 6l12 12M18 6 6 18', play: 'M7 4.5v15l13-7.5z', pause: 'M8 5v14M16 5v14',
-  down: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14', link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
+  down: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14', chevd: 'M6 9l6 6 6-6', link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
   song: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8', fold: 'M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4', mute: 'M6 16V11a6 6 0 0 1 9-5M18 11v5l2 2H8M10 20h4M3 3l18 18', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18', chat: 'M4 5h16v11H9l-5 4z' };
@@ -4665,19 +4677,43 @@ function wmSetupHTML() { const M = WM, dev = THEME_DEV ? 'phone' : 'browser';
   return '<div class="wm-setup">' + wi('lock', 40) + '<h2>' + (B.exists ? 'Your message backup is locked' : 'No message backup') + '</h2><p>' + (B.exists ? 'Too many wrong PINs were tried, so the backup of your message keys is locked.' : 'Your messages were turned on on another device without a PIN backup, so this ' + dev + ' can’t read them.') + ' You can reset your message keys: you keep your chats and contacts, but messages sent before can’t be read anymore, on any device.</p>' + '<p class="wm-err">' + esc(M.pinErr || '') + '</p><button class="btn wm-main" data-wm="reset">Reset message keys</button></div>'; }
 function wmWireSetup() { const go = () => { const u = $('#wm-pinu'); if (u) return wmDo('unlock'); if ($('#wm-pin2')) wmDo('setup'); };
   document.querySelectorAll('#wm .wm-in').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }); }
+/* bh-msgui: the chat list. One filter (All, Unread, Requests, Groups, Channels, then your folders, Saved Messages and the archive), one New message button, a Search field, plain rows. */
+const wmPostLink = t => /^\\S+$/.test(t) && /(^compass:post\\/|\\/post\\/|\\/p\\/[\\w-]{6,})/i.test(t);
+function wmPrevLine(c) {
+  const p = c.last ? wmP(c.last) : null, mine = c.last && c.last.sender === WM.uid && c.kind !== 'channel';
+  if (!c.last) return c.state === 'request' ? 'Wants to message you' : c.kind === 'self' ? 'Notes only you can read' : c.kind === 'group' ? 'Group created' : c.kind === 'channel' ? 'Channel created' : 'No messages yet';
+  if (!p) return '…';
+  const f = p.file, text = String(p.text || '').trim();
+  const t = p.deleted || p.bad || p.voice || p.poll || p.fwd ? wmPreview(p) : f && f.kind === 'file' ? (/^audio\\//.test(f.type || '') || /\\.(mp3|m4a|wav|flac|ogg|aiff?)$/i.test(f.name || '') ? 'Sent a song' : 'Sent a file') : p.img && !text ? 'Sent a photo' : wmPostLink(text) ? 'Sent a post' : wmPreview(p);
+  return (mine ? 'You: ' : wmMulti(c) && c.kind !== 'channel' ? wmWho(c, c.last.sender) + ': ' : '') + t.replace(/\\s+/g, ' '); }
+/* the green dot: only where the person shares their activity; asked once a minute at most */
+function wmPresOn(c) { const h = c.kind === 'dm' ? wmOther(c).handle : ''; if (!h) return false; const P = WM.pres = WM.pres || {}, v = P[h];
+  if (!v || Date.now() - v.at > 60e3) { if (!v || !v.busy) { P[h] = { at: Date.now(), busy: true, on: v ? v.on : false }; api('/v1/u/' + encodeURIComponent(h)).then(j => { const on = !!(j && j.activity && j.activity.online), was = P[h] && P[h].on; P[h] = { at: Date.now(), on }; if (on !== was && WM && WM.st === 'ready') wmPaintRows(); }).catch(() => { P[h] = { at: Date.now(), on: false }; }); } }
+  return !!(P[h] && P[h].on); }
+const wmFilterCur = () => WM.box === 'requests' ? 'requests' : WM.box === 'archived' ? 'archived' : (WM.folder || 'all');
+function wmFilterLabel(k) { if (k === 'requests') return 'Requests'; if (k === 'archived') return 'Archived'; const f = WM_FOLD.find(x => x[0] === k) || ((WM.prefs && WM.prefs.folders) || []).map(x => [x.id, x.name]).find(x => x[0] === k); return f ? f[1] : 'All'; }
+function wmFilter(k) { wmClose(); if (k === 'requests') { WM.box = 'requests'; WM.folder = 'all'; wmRefresh(); } else if (k === 'archived') { WM.box = 'archived'; WM.folder = 'all'; } else { WM.box = 'inbox'; WM.folder = k || 'all'; } wmPaintList(); }
+function wmFilterSheet() { const cur = wmFilterCur(), F = ((WM.prefs && WM.prefs.folders) || []), reqN = WM.reqs.length, archN = WM.chats.filter(c => c.archived).length;
+  const it = (k, l, n) => '<button class="si" data-wm="filter" data-k="' + esc(k) + '"' + (cur === k ? ' aria-current="true"' : '') + '><span>' + esc(l) + '</span>' + (n ? '<i class="wm-n">' + n + '</i>' : '') + (cur === k ? wi('check', 18) : '') + '</button>';
+  wmSheet('<div class="wm-fsh">' + [['all', 'All'], ['unread', 'Unread'], ['requests', 'Requests', reqN], ['groups', 'Groups'], ['channels', 'Channels']].map(x => it(x[0], x[1], x[2])).join('') + '<div class="wm-hr"></div>' + it('personal', 'Personal') + F.map(f => it(f.id, f.name)).join('')
+    + '<button class="si" data-wm="folders"><span>New folder…</span></button><div class="wm-hr"></div><button class="si" data-wm="saved">' + wi('book') + '<span>Saved Messages</span></button><button class="si" data-wm="filter" data-k="archived">' + wi('arch') + '<span>Archived chats' + (archN ? ' (' + archN + ')' : '') + '</span>' + (cur === 'archived' ? wi('check', 18) : '') + '</button></div>', 'Show'); }
+function wmPaintRows() {
+  const el = $('#wm-rows'); if (!el || !WM || WM.st !== 'ready') return; const box = WM.box, q = String(WM.q || '').trim().toLowerCase();
+  let L = box === 'requests' ? WM.reqs.slice().sort((a, b) => wmAct(b) - wmAct(a)) : wmListChats(); const total = L.length;
+  if (q) L = L.filter(c => wmName(c).toLowerCase().includes(q) || (wmOther(c).handle || '').toLowerCase().includes(q) || wmPrevLine(c).toLowerCase().includes(q));
+  const top = box === 'archived' ? '<button class="wm-arch" data-wm="filter" data-k="all">' + wi('back', 18) + '<span>Archived chats</span></button>' : '';
+  el.innerHTML = top + (L.length ? L.map(wmRow).join('') : '<div class="wm-empty">' + (q && total ? 'No chats match “' + esc(WM.q.trim()) + '”.' : box === 'requests' ? 'No message requests. People you don’t follow land here first.' : box === 'archived' ? 'No archived chats.' : WM.folder === 'unread' ? 'You’re all caught up.' : WM.folder !== 'all' ? 'No chats here.' : 'No chats yet. Use the New message button to start one.') + '</div>'); }
 function wmPaintList() {
-  const el = $('#wm-l'); if (!el || !WM || WM.st !== 'ready') return; const box = WM.box, reqN = WM.reqs.length, archN = WM.chats.filter(c => c.archived).length, F = ((WM.prefs && WM.prefs.folders) || []);
-  let h = header(box === 'requests' ? 'Message requests' : box === 'archived' ? 'Archived chats' : 'Messages', box !== 'inbox' ? '<button class="ib" data-wm="box" data-k="inbox" aria-label="Back to your chats">' + wi('back') + '</button>' : '<button class="ib" data-wm="saved" aria-label="Saved Messages" title="Saved Messages">' + wi('book') + '</button><button class="ib" data-wm="new" aria-label="New message" title="New message">' + wi('edit') + '</button>');
-  if (box === 'inbox') { h += '<div class="chips wm-fold" role="tablist">' + WM_FOLD.concat(F.map(f => [f.id, f.name])).map(([k, l]) => '<button class="chip' + (WM.folder === k ? ' on' : '') + '" data-wm="folder" data-k="' + esc(k) + '" role="tab" aria-selected="' + (WM.folder === k) + '">' + esc(l) + '</button>').join('') + '<button class="chip" data-wm="folders" aria-label="New folder">+ Folder</button></div>';
-    if (reqN) h += '<button class="wm-reqb" data-wm="box" data-k="requests">' + wi('shield') + '<span><b>Message requests</b><small>' + wmPl(reqN, 'person wants', 'people want') + ' to message you</small></span><i class="wm-n">' + reqN + '</i></button>'; }
-  if (WM.banned) h += '<div class="wm-start warn">' + wi('ban', 15) + ' ' + esc(WM.banned) + '</div>';
-  const L = box === 'requests' ? WM.reqs.slice().sort((a, b) => wmAct(b) - wmAct(a)) : wmListChats();
-  h += '<div class="wm-rows">' + (L.length ? L.map(wmRow).join('') : '<div class="wm-empty">' + (box === 'requests' ? 'No message requests. People you don’t follow land here first.' : box === 'archived' ? 'No archived chats.' : WM.folder !== 'all' ? 'No chats here.' : 'No chats yet. Tap ' + wi('edit', 16) + ' to message someone.') + '</div>') + '</div>';
-  if (box === 'inbox' && archN) h += '<button class="wm-arch" data-wm="box" data-k="archived">' + wi('arch') + '<span>Archived chats (' + archN + ')</span></button>';
-  el.innerHTML = h; }
-function wmRow(c) { const p = c.last ? wmP(c.last) : null, typing = (c.members || []).some(m => m.typing);
-  const prev = typing ? 'typing…' : p ? ((c.last.sender === WM.uid && c.kind !== 'channel' ? 'You: ' : wmMulti(c) && c.kind !== 'channel' ? wmWho(c, c.last.sender) + ': ' : '') + wmPreview(p)) : c.state === 'request' ? 'Wants to message you' : c.kind === 'self' ? 'Notes only you can read' : 'No messages yet';
-  return '<div class="wm-row' + (WM.open === c.id ? ' on' : '') + '" data-chat="' + esc(c.id) + '"><button class="wm-rm" data-wm="open" data-k="' + esc(c.id) + '">' + wmAv(c) + '<span class="wm-rt"><b>' + esc(wmName(c)) + (wmPub(c) ? ' <i class="wm-pubt">Public</i>' : '') + '</b><small' + (typing ? ' class="wm-typ"' : '') + '>' + esc(prev) + '</small></span><span class="wm-rr"><time>' + (c.last ? esc(ago(c.last.at)) : '') + '</time><span>' + (c.muted ? wi('mute', 15) : '') + (c.unread ? '<i class="wm-n' + (c.muted ? ' mu' : '') + '">' + c.unread + '</i>' : c.pinned ? wi('pin', 15) : '') + '</span></span></button><button class="more" data-wm="rowmenu" data-k="' + esc(c.id) + '" aria-label="More for ' + esc(wmName(c)) + '">' + I.more + '</button></div>'; }
+  const el = $('#wm-l'); if (!el || !WM || WM.st !== 'ready') return; const box = WM.box, reqN = WM.reqs.length, k = wmFilterCur();
+  if (!el.querySelector('#wm-lh')) { el.innerHTML = '<div id="wm-lh"></div><div class="wm-lsearch"><label class="wm-sf">' + wi('search', 18) + '<input id="wm-lq" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search" aria-label="Search chats"><button class="wm-qx" data-wm="lqx" aria-label="Clear search" hidden>' + wi('x', 16) + '</button></label></div><div class="wm-rows" id="wm-rows"></div>';
+    $('#wm-lq').oninput = e => { WM.q = e.target.value; const x = $('#wm-l .wm-qx'); if (x) x.hidden = !WM.q; wmPaintRows(); }; }
+  const qi = $('#wm-lq'); if (qi && qi.value !== (WM.q || '') && document.activeElement !== qi) qi.value = WM.q || ''; const qx = $('#wm-l .wm-qx'); if (qx) qx.hidden = !WM.q;
+  const head = header('Messages', '<span class="wm-lock" role="img" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">' + wi('lock', 15) + '</span><span class="wm-sp"></span><button class="wm-fsort' + (k !== 'all' ? ' on' : '') + '" data-wm="filters" aria-haspopup="dialog" aria-label="Show ' + esc(wmFilterLabel(k)) + (reqN ? ', ' + wmPl(reqN, 'request') : '') + '. Choose what to show"><span>' + esc(wmFilterLabel(k)) + '</span>' + (reqN && k !== 'requests' ? '<i class="wm-n" title="' + wmPl(reqN, 'message request') + '">' + reqN + '</i>' : '') + wi('chevd', 14) + '</button><button class="ib" data-wm="new" aria-label="New message" title="New message">' + wi('edit') + '</button>');
+  $('#wm-lh').innerHTML = head + (WM.banned ? '<div class="wm-start warn">' + wi('ban', 15) + ' ' + esc(WM.banned) + '</div>' : ''); wmPaintRows(); }
+function wmRow(c) { const typing = (c.members || []).some(m => m.typing), req = c.state === 'request', h = c.kind === 'dm' ? wmOther(c).handle : '', P = h ? WM.people[h] || { handle: h } : null, id = esc(c.id);
+  const prev = typing ? 'typing…' : wmPrevLine(c);
+  return '<div class="wm-row' + (WM.open === c.id ? ' on' : '') + (c.unread ? ' unread' : '') + (req ? ' req' : '') + '" data-chat="' + id + '"><button class="wm-rm" data-wm="open" data-k="' + id + '"><span class="wm-avw">' + wmAv(c) + (wmPresOn(c) ? '<i class="wm-on" role="img" aria-label="Online" title="Online"></i>' : '') + '</span><span class="wm-rt"><b>' + esc(wmName(c)) + (P ? whoB(P, 14) + stmCbFor(h) : '') + (wmPub(c) ? ' <i class="wm-pubt">Public</i>' : '') + '</b><small' + (typing ? ' class="wm-typ"' : '') + '>' + esc(prev) + '</small></span><span class="wm-rr"><time>' + (c.last ? esc(ago(c.last.at)) : '') + '</time><span>' + (c.pinned ? wi('pin', 14) : '') + (c.muted ? wi('mute', 14) : '') + (c.unread ? '<i class="wm-n' + (c.muted ? ' mu' : '') + '">' + (c.unread > 99 ? '99+' : c.unread) + '</i>' : '') + '</span></span></button><button class="more" data-wm="rowmenu" data-k="' + id + '" aria-label="More for ' + esc(wmName(c)) + '">' + I.more + '</button>'
+    + (req ? '<div class="wm-rq2"><button class="btn" data-wm="racc" data-k="' + id + '">Accept</button><button class="btn ghost" data-wm="rdel" data-k="' + id + '">Delete</button></div>' : '') + '</div>'; }
 function wmOpenChat(id) { WM.open = id; WM.search = null; wmPaint(true); wmSockClose(); wmLoad(id).then(() => wmSock()); const c = wmChat(id); if (c && c.kind === 'dm') wmKeys(id).then(() => wmPaintBody()).catch(() => {}); }
 function wmPaintConv() {
   const el = $('#wm-c'); if (!el) return; const c = WM.open && wmChat(WM.open);
@@ -4791,10 +4827,12 @@ function wmMsgMenu(id) {
   if ((mine && fresh) || modDel) h += wmSi('del', 'trash', 'Delete for everyone', id, 'danger');
   wmSheet(h); }
 function wmRowMenu(id) { const c = wmChat(id); if (!c) return; let h = '';
-  if (c.state !== 'request') { h += wmSi('cpin', 'pin', c.pinned ? 'Unpin from the top' : 'Pin to the top', id) + wmSi('carch', 'arch', c.archived ? 'Unarchive' : 'Archive', id) + wmSi('cmute', c.muted ? 'bell' : 'mute', c.muted ? 'Unmute' : 'Mute', id);
+  if (c.state !== 'request') h += wmSi('cpin', 'pin', c.pinned ? 'Unpin' : 'Pin', id) + wmSi('cmute', c.muted ? 'bell' : 'mute', c.muted ? 'Unmute' : 'Mute', id);
+  if (c.unread) h += wmSi('cread', 'checks', 'Mark as read', id);
+  if (c.kind !== 'self') h += wmSi('cleave', 'trash', c.kind === 'channel' ? 'Leave channel' : c.kind === 'group' ? 'Leave group' : 'Delete', id, 'danger');
+  if (c.state !== 'request') { h += wmSi('carch', 'arch', c.archived ? 'Unarchive' : 'Archive', id);
     for (const f of ((WM.prefs && WM.prefs.folders) || [])) h += wmSi('cfold', 'fold', (f.chats.includes(id) ? 'Remove from ' : 'Add to ') + f.name, id + '|' + f.id); }
   if (c.kind === 'dm') h += wmSi('cblock', 'ban', 'Block', id, 'danger');
-  if (c.kind !== 'self') h += wmSi('cleave', 'trash', c.kind === 'channel' ? 'Leave channel' : c.kind === 'group' ? 'Leave group' : 'Delete chat', id, 'danger');
   wmSheet(h, wmName(c)); }
 function wmSure(title, text, label, run) { wmSheet('<p class="wm-p">' + esc(text) + '</p><div class="wm-btns"><button class="btn ghost" data-wm="close">Cancel</button><button class="btn danger" id="wm-sure">' + esc(label) + '</button></div>', title); $('#wm-sure').onclick = () => { wmClose(); Promise.resolve(run()).catch(e => toast(e.message || String(e))); }; }
 function wmPeopleBox(id, placeholder, onPick) { /* search people (/v1/search) into a list; tapping one calls onPick(handle) */
@@ -4803,8 +4841,8 @@ function wmPeopleBox(id, placeholder, onPick) { /* search people (/v1/search) in
       i.oninput = () => { clearTimeout(t); const q = i.value.trim(); if (!q) { out.innerHTML = ''; return; } t = setTimeout(async () => { let L = []; try { L = (await api('/v1/search?type=users&q=' + encodeURIComponent(q))).users || []; } catch (e) { } if (i.value.trim() !== q) return;
         out.innerHTML = L.filter(x => !x.me).slice(0, 8).map(x => '<button class="wm-pr0" data-h="' + esc(x.handle) + '">' + avHTML(x.avatar, x.name || x.handle, 'wm-av sm') + '<span><b>' + esc(x.name || x.handle) + '</b><small>@' + esc(x.handle) + (x.friend ? ' · Friends' : x.followsYou ? ' · Follows you' : '') + '</small></span></button>').join('') || '<p class="wm-p">No one found. Type their @username and press Enter.</p>';
         out.querySelectorAll('[data-h]').forEach(b => b.onclick = () => onPick(b.dataset.h)); }, 220); };
-      i.onkeydown = e => { if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); onPick(i.value.trim().replace(/^@/, '')); } }; if (!noFocus) setTimeout(() => i.focus(), 50); } }; } /* ui-social: a field lower down a sheet (group info's Add people) doesn't take focus, or the sheet opens scrolled past its title */
-function wmNewDm() { const P = wmPeopleBox('wm-to', 'Search people or type @username', h => wmStart(h)); wmSheet('<div class="wm-form">' + P.html + '<p class="wm-err" id="wm-err"></p></div>', 'New message'); P.wire(); }
+      i.onkeydown = e => { if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); const v = i.value.trim().replace(/^@/, ''), f = out.querySelector('[data-h]'); onPick(f && !/^[A-Za-z0-9_.]{2,20}$/.test(v) ? f.dataset.h : v); } }; if (!noFocus) setTimeout(() => i.focus(), 50); } }; } /* ui-social: a field lower down a sheet (group info's Add people) doesn't take focus, or the sheet opens scrolled past its title */
+function wmNewDm() { const P = wmPeopleBox('wm-to', 'Name or @username', h => wmStart(h)); wmSheet('<div class="wm-form">' + P.html + '<p class="wm-err" id="wm-err"></p></div><div class="wm-quiet">' + wmSi('newgroup', 'people', 'New group') + wmSi('newchan', 'chan', 'New channel') + wmSi('joinask', 'link', 'Join by link') + '</div>', 'New message'); P.wire(); }
 function wmNewGroup() { WM.gsel = WM.gsel || []; const paint = () => { const el = $('#wm-gsel'); if (el) el.innerHTML = WM.gsel.map(h => '<button class="chip on" data-gx="' + esc(h) + '">@' + esc(h) + ' ×</button>').join(''); el && el.querySelectorAll('[data-gx]').forEach(b => b.onclick = () => { WM.gsel = WM.gsel.filter(x => x !== b.dataset.gx); paint(); }); };
   const P = wmPeopleBox('wm-gto', 'Add people', h => { h = h.toLowerCase(); if (/^[a-z0-9_.]{2,20}$/.test(h) && !WM.gsel.includes(h)) WM.gsel.push(h); const i = $('#wm-gto'); i.value = ''; $('#wm-gto-r').innerHTML = ''; paint(); });
   wmSheet('<div class="wm-form"><label class="wm-lab" for="wm-gname">Group name</label><input class="wm-in" id="wm-gname" maxlength="60" placeholder="Name your group"><label class="wm-lab">People</label><div class="wm-gsel" id="wm-gsel"></div>' + P.html + '<p class="wm-err" id="wm-err"></p><button class="btn wm-main" data-wm="mkgroup">Create group</button></div>', 'New group'); P.wire(); paint(); setTimeout(() => $('#wm-gname').focus(), 60); }
@@ -4873,15 +4911,19 @@ async function wmDo(a, k, b) {
     case 'unreset': WM.resetting = false; return wmInit(true);
     case 'open': return wmOpenChat(k);
     case 'back': WM.open = null; wmSockClose(); return wmPaint(true);
-    case 'box': WM.box = k; if (k === 'requests') wmRefresh(); return wmPaintList();
-    case 'folder': WM.folder = k; return wmPaintList();
+    case 'box': return wmFilter(k === 'requests' || k === 'archived' ? k : 'all');
+    case 'folder': case 'filter': return wmFilter(k);
+    case 'filters': return wmFilterSheet();
+    case 'lqx': { WM.q = ''; const i = $('#wm-lq'); if (i) { i.value = ''; i.focus(); } return wmPaintList(); }
+    case 'racc': return wmChatAct('accept', k);
+    case 'rdel': return wmChatAct('decline', k);
+    case 'cread': { wmClose(); const cc = wmChat(k); if (!cc || !cc.unread) return; cc.unread = 0; cc.lastRead = cc.ver; wmPaintList(); wmBadge(); await apiM('POST', '/v1/msg/chats/' + k + '/read', { seq: cc.ver }).catch(() => {}); return wmRefresh(true); }
     case 'folders': return wmFolderSheet();
     case 'mkfold': { const name = (($('#wm-fname') || {}).value || '').trim().slice(0, 24), chats = [...document.querySelectorAll('#sheet [data-fchat]:checked')].map(x => x.dataset.fchat); if (!name) return toast('Name the folder');
       WM.prefs = WM.prefs || { v: 1, folders: [] }; if (WM.prefs.folders.length >= 10) return toast('You can have 10 folders'); const f = { id: 'f' + Date.now().toString(36), name, chats }; WM.prefs.folders.push(f); wmClose(); WM.folder = f.id; wmPaintList(); await wmPrefsSave(); return toast('Folder saved'); }
     case 'rmfold': WM.prefs.folders = WM.prefs.folders.filter(f => f.id !== k); WM.folder = 'all'; wmClose(); wmPaintList(); return wmPrefsSave();
     case 'cfold': { const [cid, fid] = k.split('|'), f = WM.prefs.folders.find(x => x.id === fid); if (!f) return; if (f.chats.includes(cid)) f.chats = f.chats.filter(x => x !== cid); else f.chats.push(cid); wmClose(); wmPaintList(); await wmPrefsSave(); return toast(f.chats.includes(cid) ? 'Added to ' + f.name : 'Removed from ' + f.name); }
-    case 'new': return wmSheet(wmSi('newdm', 'user', 'New message') + wmSi('newgroup', 'people', 'New group') + wmSi('newchan', 'chan', 'New channel') + wmSi('joinask', 'link', 'Join with an invite link') + wmSi('saved', 'book', 'Saved Messages'), 'New');
-    case 'newdm': return wmNewDm();
+    case 'new': case 'newdm': return wmNewDm();
     case 'newgroup': WM.gsel = []; return wmNewGroup();
     case 'newchan': return wmNewChan();
     case 'mkgroup': return wmGroup();
