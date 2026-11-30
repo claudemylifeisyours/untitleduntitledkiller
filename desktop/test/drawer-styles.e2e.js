@@ -21,6 +21,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   const ev = (f, a) => w.evaluate(f, a), K = w.keyboard;
   const shot = async n => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); for (const t of ['light', 'dark']) { await ev(t => { S.prefs.theme = t; save(); applyPrefs(); }, t); await sleep(500); await w.screenshot({ path: path.join(SHOTS, n + '-' + t + '.png') }); } await ev(() => { S.prefs.theme = 'dark'; save(); applyPrefs(); }); await sleep(300); };
   const names = () => ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].map(e => e.textContent));
+  const tnames = () => ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a:not([data-kind="p"]) .cdr-n')].map(e => e.textContent)); /* the top level also lists the projects themselves: these are the folders around them */
   const tree = () => ev(() => [...document.querySelectorAll('#cdrtree .cdr-tn')].map(e => e.querySelector('.cdr-tl span').textContent));
   const go = async loc => { await ev(l => drwGo(l), loc); await sleep(250); };
   const drop = (sel, files) => ev(async ([sel, files]) => { const dt = new DataTransfer(); for (const [n, type, txt] of files) dt.items.add(new File([txt || 'x'], n, { type })); const el = document.querySelector(sel); el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 700)); }, [sel, files]);
@@ -65,7 +66,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     ok(root.slice(0, 5).join() === 'Songs,Artwork,Project files,Drum kits,Other' && root.includes('Old Folder') && !root.some(n => /Master/.test(n)), 'Artist: a project opens on Songs, Artwork, Project files, Drum kits and Other, beside its own folders', root);
     await go('');
     ok((await tree()).join('|').startsWith('Content Drawer|Projects'), 'Artist: the tree is Content Drawer, then the Creator’s types', await tree());
-    ok((await names()).join() === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Artist: the top level is Projects, Albums, Album Covers, CDs, Vinyls', await names());
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a[data-kind="t"] .cdr-n')].map(e => e.textContent).join()) === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Artist: the types to browse are Projects, Albums, Album Covers, CDs, Vinyls (the projects themselves are listed above them)');
 
     console.log('A project’s folder is organised, never one flat pile (every style)');
     const FX = await ev(() => S.cols.find(x => x.name === 'Fixture Album').id);
@@ -142,7 +143,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await w.locator('#ctx .ctx-i', { hasText: 'Producer' }).first().click(); await sleep(500);
     ok(await ev(() => S.prefs.drwStyle === 'producer'), 'Producer is chosen from the ⋯ menu and kept in the settings');
     const gp = await names(); ok(gp.slice(0, 12).join('|') === PROD.join('|'), 'Producer: the top level starts with the 12 preset folders, in order', gp);
-    ok(gp.slice(12).join() === 'Projects,Albums,Album Covers,CDs,Vinyls', 'and the Creator’s types follow, untouched', gp);
+    ok(gp.slice(-5).join() === 'Projects,Albums,Album Covers,CDs,Vinyls', 'and the Creator’s types follow, untouched', gp);
     ok((await tree()).slice(0, 13).join('|') === ['Content Drawer', ...PROD].join('|'), 'the tree lists them under Content Drawer, in the same order', (await tree()).slice(0, 14));
     ok(await ev(() => [...DRW_STYLES.map(x => x[2]), ...DRW_PROD.map(x => x[2]), ...DRW_MGRX.map(x => x[2]), 'people', 'user', 'disc', 'music', 'chevL'].every(n => !!IC[n])), 'every folder and style icon exists in the icon set');
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a.cdr-f')].slice(0, 12).every(t => t.querySelector('.cdr-tyi svg path'))), 'every Producer folder tile shows an icon');
@@ -183,7 +184,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     for (const k of ['artist', 'manager', 'producer']) { await ev(k => drwStyleSet(k), k); await sleep(300); }
     ok(await ev(() => JSON.stringify({ ups: drwOf(col('~prod')).ups, items: drwOf(col('~prod')).items, cols: S.cols.map(c => [c.id, (c.tracks || []).length, c.drawer ? drwOf(c).ups.length : 0]) })) === before, 'Artist, Manager / Label, Producer and back: no file, folder or song changed');
     await ev(() => drwStyleSet('artist')); await sleep(300);
-    ok((await names()).join() === 'Projects,Albums,Album Covers,CDs,Vinyls' && await ev(() => drwParse(DRW.loc).c === null), 'back on Artist the drawer is at the top, with the Artist layout (the Producer folders are hidden, not removed)', await names());
+    ok((await tnames()).join() === 'Projects,Albums,Album Covers,CDs,Vinyls' && await ev(() => drwParse(DRW.loc).c === null), 'back on Artist the drawer is at the top, with the Artist layout (the Producer folders are hidden, not removed)', await tnames());
     ok(await ev(async () => { const c = col('~prod'), u = drwOf(c).ups.find(x => x.name === 'Synth.vst3'); return !!u && !!(await DB.get(u.src)); }), 'the Producer files are still stored while the style is Artist');
     await ev(() => drwStyleSet('producer')); await sleep(300); await go('~prod/~p-plugins');
     ok((await names()).includes('Synth.vst3'), 'and they are there again when Producer is picked');
@@ -191,7 +192,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
     console.log('Manager / Label');
     await ev(() => drwStyleSet('manager')); await sleep(400); await go('');
-    ok((await names())[0] === 'Artists' && (await names()).slice(1).join() === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Manager / Label: the top level has a root Artists folder, then the Creator’s types', await names());
+    ok((await tnames())[0] === 'Artists' && (await tnames()).slice(1).join() === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Manager / Label: the top level has a root Artists folder, then the Creator’s types', await names());
     ok((await tree()).slice(0, 2).join('|') === 'Content Drawer|Artists', 'and so does the tree', await tree());
     await go('~mgr/~ma'); const ar = await names();
     const want = await ev(() => { const s = new Set(); S.cols.filter(drwShown).forEach(c => projArtists(c).forEach(n => s.add(n.trim()))); return [...s].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); });

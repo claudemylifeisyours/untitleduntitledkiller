@@ -44,11 +44,11 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
     console.log('The top level: Quick access, Recent, Browse');
     await go('');
-    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join()) === 'Quick access,Browse', 'the top level has Quick access and Browse (Recent comes once you have been somewhere)');
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join()) === 'Quick access,Projects,Browse by type', 'the top level has Quick access, the Projects and Browse by type (Recent comes once you have been somewhere)');
     ok(await ev(([c]) => [...document.querySelectorAll('#cdrgrid .cdr-qa')].map(q => q.dataset.k).join() === c + '/~m.tr,' + c + '/~m.mt', [cid]), 'Quick access starts with the current project’s Songs and Artwork');
-    ok((await names()).join() === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Browse is the Creator’s types (the pins are not tiles)', await names());
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a[data-kind="t"] .cdr-n')].map(e => e.textContent).join()) === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Browse by type is the Creator’s types (the pins are not tiles)');
     await go(L('~m.mt.cv')); await go(L('~m.mt.pf')); await go('');
-    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join()) === 'Quick access,Recent,Browse' && await ev(([c]) => { const r = [...document.querySelectorAll('#cdrgrid .cdr-qrow')][1]; return !!r && r.querySelector('.cdr-qa').dataset.k === c + '/~m.mt.pf'; }, [cid]), 'Recent lists the folders you opened last, newest first');
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join()) === 'Quick access,Recent,Projects,Browse by type' && await ev(([c]) => { const r = [...document.querySelectorAll('#cdrgrid .cdr-qrow')][1]; return !!r && r.querySelector('.cdr-qa').dataset.k === c + '/~m.mt.pf'; }, [cid]), 'Recent lists the folders you opened last, newest first');
     await go(L('~m.mt.pf')); ok(await ev(() => !document.querySelector('#cdrpin').hidden && document.querySelector('#cdrpin').getAttribute('aria-pressed') === 'false'), 'a folder has a pin star next to its path');
     await w.locator('#cdrpin').click(); await sleep(250);
     ok(await ev(([c]) => (S.cd.drwPins || []).includes(c + '/~m.mt.pf') && document.querySelector('#cdrpin').getAttribute('aria-pressed') === 'true', [cid]), 'pinning it keeps it in Quick access');
@@ -76,8 +76,8 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const sg = await tiles(); ok(sg.slice(0, 3).every(t => t.ty === 'song' && t.pics >= 1), 'each song is a folder tile, shown as a disc with its cover', sg);
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-f[data-ty="song"] .cdr-peek img.d')].length === 3), 'with its cover on the disc');
     await go(L('~m.tr.' + P.e));
-    ok((await names()).join() === 'Versions,Instrumental,Stems & audio,Project files,Lyrics', 'a song holds Versions, Instrumental, Stems & audio, Project files and its Lyrics', await names());
-    const SP = await tiles(); ok(['wave', 'inst', 'stems', 'pfiles'].every((k, i) => SP[i].ty === k) && SP[4].ty === 'lyr' && SP.every(t => t.pics >= 1), 'each has its own picture: waveform, instrumental, stems, project files, a feather for lyrics', SP.map(t => t.ty));
+    ok((await names()).join() === 'Versions,Project files,Lyrics,Instrumental,Stems & audio', 'a song holds Versions, Project files and its Lyrics, and folds the empty Instrumental and Stems & audio into a slim row', await names());
+    const SP = await tiles(); ok(['wave', 'pfiles', 'lyr', 'inst', 'stems'].every((k, i) => SP[i].ty === k) && SP.every(t => t.pics >= 1), 'each has its own picture: waveform, project files, a feather for lyrics, instrumental, stems', SP.map(t => t.ty));
     ok(new Set(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].map(a => getComputedStyle(a).getPropertyValue('--tint').trim()))).size >= 4, 'and their own colours');
     await go(L('~m.tr.' + P.e + '.s'));
     const V = await tiles(); ok(V.length === 3 && V.every(t => t.ty === 'wave' && t.pics >= 1) && await ev(() => document.querySelectorAll('#cdrgrid .cdr-a .cdr-wvs rect').length >= 30), 'audio versions are drawn as waveforms', V);
@@ -103,7 +103,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await go(L('~m.mt.cv')); ok(await ev(() => { const i = document.querySelector('#cdrgrid .cdr-a[data-type="cover"] .cdr-th img'); return !!i && i.naturalWidth > 0; }), 'a cover is the cover itself');
     await go(L('~m.mt.kt')); ok((await names()).join() === 'Trap kit.zip' && (await tiles())[0].ty === 'zip', 'Drum kits holds what is filed there (a zip, by its picture)', await names());
     await go(cid + '/~g-design'); ok((await names()).includes('Marketing') && (await names()).includes('Imported pic'), 'Other holds Marketing and the loose pictures', await names());
-    await go(L('uf1')); ok((await names()).join() === 'Red one,Red two' && (await tiles()).every(t => t.pics >= 1), 'your own folder keeps its pictures');
+    await go(L('uf1')); ok((await names()).sort().join() === 'Red one,Red two' && (await tiles()).every(t => t.pics >= 1), 'your own folder keeps its pictures');
     await go(L('~m.mt.pf')); ok(await ev(() => !!document.querySelector('#cdrgrid .cdr-a[data-ty="file"] .cdr-ext b') && document.querySelector('#cdrgrid .cdr-a[data-ty="file"] .cdr-ext b').textContent === 'TXT'), 'any other file is a page with its extension');
     await shot('fx-pf-dark');
 
@@ -170,6 +170,39 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await go(cid); ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].every(a => a.querySelector('.cdr-dt').textContent === 'Folder' && /\d+ (asset|song|file|item)/.test(a.querySelector('.cdr-di').textContent))), 'Details: folders say Folder and how many items');
     await shot('fx-details-dark'); await theme('light'); await shot('fx-details-light'); await theme('dark');
     await ev(() => { S.cd.drawerView = 'grid'; save(); drwPaint(); });
+
+    console.log('Covers as icons, the default view, sorting, grouping, folded empty folders, the list view');
+    await ev(() => { delete S.cd.drawerView; delete S.cd.drwSort; save(); drwPaint(); }); await go('');
+    ok(await ev(() => !document.querySelector('#cdrgrid').classList.contains('cdr-det') && S.cd.drawerView === undefined), 'a person who never chose a view gets the grid');
+    ok(await ev(([c]) => { const t = document.querySelector('#cdrgrid .cdr-a[data-kind="p"][data-k="' + c + '"]'); const im = t && t.querySelector('.cdr-pc'); return !!im && im.naturalWidth > 0 && im.getBoundingClientRect().width > 40; }, [cid]), 'at the top level the project tile is its main cover (grid)');
+    ok(await ev(([c]) => { const r = document.querySelector('#cdrtree .cdr-tn[data-drop="' + c + '"] img.cdr-pcv'), q = document.querySelector('#cdrgrid .cdr-qa[data-k="' + c + '"] img.cdr-pcv'); return !!r && r.naturalWidth > 0; }, [cid]), 'in the tree the project row is its cover');
+    await go(cid); ok(await ev(() => { const i = document.querySelector('#cdrcrumbs .cdr-crumb:last-child img.cdr-pcv'); return !!i && i.naturalWidth > 0; }), 'and in the path bar');
+    await go(''); ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).includes('Projects') && !!document.querySelector('#cdrgrid .cdr-a[data-kind="p"]')), 'the top level lists the projects themselves, then Browse by type');
+    ok(await ev(() => document.querySelector('#cdrsort span').textContent === 'Sort: Recent' && document.querySelector('#cdrsort').getBoundingClientRect().width > 60), 'a Sort control, Recent by default');
+    await w.locator('#cdrsort').click(); await sleep(300);
+    ok(await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim()).join() === 'Recent,Name,Type,Size'), 'it offers Recent, Name, Type, Size');
+    await w.locator('#ctx .ctx-i', { hasText: /^Name$/ }).click(); await sleep(300);
+    ok(await ev(() => S.cd.drwSort === 'name' && document.querySelector('#cdrsort span').textContent === 'Sort: Name'), 'Name is kept as the choice');
+    await go(L('~m.mt.pf')); ok((await names()).join() === (await names()).slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(), 'Sort by Name puts the files in name order', await names());
+    await ev(() => { S.cd.drwSort = 'type'; drwPaint(); }); await sleep(300);
+    ok(await ev(() => { const L = [...document.querySelectorAll('#cdrgrid .cdr-a[data-kind="a"] .cdr-ty')].map(e => e.textContent.split(' · ')[0]); return L.length > 2 && L.join() === L.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(); }), 'Sort by Type groups the files by kind');
+    await ev(() => { S.cd.drwSort = 'size'; drwPaint(); }); await sleep(1200);
+    ok(await ev(() => document.querySelector('#cdrsort span').textContent === 'Sort: Size' && document.querySelectorAll('#cdrgrid .cdr-a').length > 3), 'Size sorts too');
+    await ev(() => { S.cd.drwSort = 'recent'; drwPaint(); });
+    await go(cid); ok((await names()).slice(0, 5).join() === 'Songs,Artwork,Project files,Drum kits,Other', 'whatever the sort, the five folders keep their fixed order', await names());
+    await ev(([c]) => { const x = col(c); x.type = 'ep'; drwPaint(); }, [cid]); await go('');
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join().includes('EPs')), 'projects are grouped by kind with small headers when there is more than one (Albums, EPs…)');
+    await ev(([c]) => { col(c).type = 'album'; drwPaint(); }, [cid]);
+    await go(L('~m.tr.' + P.e)); ok(await ev(() => { const e = document.querySelector('#cdrgrid .cdr-empties'); return !!e && e.querySelectorAll('.cdr-a.cdr-em').length >= 1 && [...e.querySelectorAll('.cdr-n')].some(n => n.textContent === 'Stems & audio') && e.querySelector('.cdr-a').getBoundingClientRect().height < 50; }), 'empty folders fold into one slim “Empty” row (Stems & audio)');
+    ok(await ev(() => !!document.querySelector('#cdrgrid .cdr-empties .cdr-a[data-drop]')), 'and still take a drop');
+    await go(L('~m.mt.cv')); ok(await ev(() => !!document.querySelector('#cdrgrid .cdr-empties .cdr-n') ), 'Covers folds its empty Project files too');
+    await ev(() => { S.cd.drawerView = 'list'; save(); drwPaint(); }); await go(cid); await sleep(500);
+    const LR = await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a')].slice(0, 5).map(a => { const t = a.querySelector('.cdr-th').getBoundingClientRect(), n = a.querySelector('.cdr-n').getBoundingClientRect(), y = a.querySelector('span.cdr-ty').getBoundingClientRect(), r = a.getBoundingClientRect(); return { th: Math.round(t.width), h: Math.round(r.height), twoLines: y.top >= n.bottom - 2 && y.height > 8, detail: a.querySelector('span.cdr-ty').textContent }; }));
+    ok(LR.length === 5 && LR.every(r => r.th >= 40 && r.th <= 48 && r.h <= 64 && r.twoLines && r.detail), 'list view: compact rows, a 40–48 px icon, the name and one line of detail', LR);
+    await go(''); ok(await ev(([c]) => { const t = document.querySelector('#cdrgrid .cdr-a[data-kind="p"][data-k="' + c + '"]'), im = t && t.querySelector('.cdr-pc'), r = im && im.getBoundingClientRect(); return !!r && r.width >= 40 && r.width <= 48 && im.naturalWidth > 0; }, [cid]) || false, 'list view: the project row shows its cover at a readable size', await ev(([c]) => { const t = document.querySelector('#cdrgrid .cdr-a[data-kind="p"][data-k="' + c + '"]'), im = t && t.querySelector('.cdr-pc'); return im ? { w: im.getBoundingClientRect().width, nat: im.naturalWidth, th: t.querySelector('.cdr-th').getBoundingClientRect().width, det: document.querySelector('#cdrgrid').className } : 'no img'; }, [cid]));
+    await go(L('~m.mt.cv')); await sleep(900); ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a[data-kind="a"] span.cdr-ty')].some(e => /\d+(\.\d+)? ?(B|KB|MB)/i.test(e.textContent))), 'a file’s detail line has its size');
+    await shot('fx-list-dark'); await theme('light'); await shot('fx-list-light'); await theme('dark');
+    await ev(() => { delete S.cd.drawerView; save(); drwPaint(); });
 
     console.log('Dragging a song folder, and the old preset ids');
     await go(L('~m.tr'));

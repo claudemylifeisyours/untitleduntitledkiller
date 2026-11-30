@@ -41,9 +41,9 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => !!$('#dwhost #psdrawerp.open') && $('#psdrawer').offsetHeight > 150), 'Ctrl+Space in the Creator opens the app-wide Content Drawer');
     ok(await ev(id => DRW.loc === id + '/~m.mt.cd' || DRW.loc.startsWith(id + '/~m.mt.cd.'), cid), 'and it opens on this CD (Materials > CDs, its own design folder): dynamic opening', await ev(() => DRW.loc));
     await ev(() => drwGo('')); await sleep(300);
-    const types = await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.kind + ':' + t.dataset.k).join());
+    const types = await ev(() => [...$$('#cdrgrid .cdr-a:not([data-kind="p"])')].map(t => t.dataset.kind + ':' + t.dataset.k).join());
     ok(types === 't:T:projects,t:T:albums,t:T:acov,t:T:cds,t:T:vinyls', 'its top level is the folder types, in order: Projects, Albums, Album Covers, CDs, Vinyls (bh-cover-stickers)', types);
-    ok(await ev(() => [...$$('#cdrgrid .cdr-a .cdr-n')].map(t => t.textContent).join() === 'Projects,Albums,Album Covers,CDs,Vinyls' && DRW_KINDS.some(k => k[0] === 'mkt') && !drwKinds().some(k => k[0] === 'mkt')), 'their names; Marketing is kept for later and not shown');
+    ok(await ev(() => [...$$('#cdrgrid .cdr-a:not([data-kind="p"]) .cdr-n')].map(t => t.textContent).join() === 'Projects,Albums,Album Covers,CDs,Vinyls' && DRW_KINDS.some(k => k[0] === 'mkt') && !drwKinds().some(k => k[0] === 'mkt')), 'their names; Marketing is kept for later and not shown');
     await tile('t', 'T:projects').dblclick(); await sleep(300);
     const first = await ev(() => [...$$('#cdrgrid .cdr-a')].slice(0, 2).map(t => t.dataset.kind + ':' + t.dataset.k));
     ok(first[0] === 'p:' + cid && first[1] && first[1].startsWith('p:'), 'Projects holds one folder per project, the one being edited first', first);
@@ -188,6 +188,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     console.log('Vinyl');
     await w.evaluate(() => { cdAct('cd-fmt', { dataset: { k: 'vinyl' } }); S.cd.view = '2d'; refresh(); }); /* the vinyl opens as its own tab (bh-vinsplit), in 3D since 2.0.105: this step works on the flat sheet */ await sleep(700); await ev(() => { if (!DW.open) dwOpen(true); drwGo(cdCol().id); }); await sleep(400); /* the drawer is already open: it stays where it is, so go to the project */
     await w.evaluate(() => cdAct('cd-sheet', { dataset: { k: 'vLabelA' } })); await sleep(400);
+    await w.evaluate(id => drwGo(id + '/~m.mt.cv'), cid); await sleep(300);
     { const b = await w.locator('#cd2d').boundingBox(); /* the visible art above the open drawer and the parts bar */ await drag(await mid(w.locator(`#cdrgrid .cdr-a[data-k="${cover}"]`)), { x: b.x + b.width / 2, y: b.y + Math.min(b.height * .25, 120) }); }
     ok(await w.evaluate(cv => S.cd.sheet === 'vLabelA' && design(cdCol()).vLabelA.layers.some(l => l.src === cv), cover), 'on a vinyl design an asset is placed on the record label');
     await rclick(w.locator(`#cdrgrid .cdr-a[data-k="${cover}"]`)); await menu(/^Assign to Part/).hover(); await sleep(300); await w.locator('#ctxsub .ctx-i', { hasText: /^Label A$/ }).click(); await sleep(250);
