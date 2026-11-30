@@ -2926,7 +2926,6 @@ body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bo
 .soc[data-mode="stack"] .soc-canvas, .soc[data-full="feed"] .soc-canvas, .soc[data-full="msg"] .soc-canvas, .soc[data-mcol="1"] .soc-canvas { grid-template-columns: minmax(0, 1fr); }
 .soc[data-mcol="1"]:not([data-full="msg"]) .soc-msg { display: none; }
 .lib-notifs { max-width: 760px; margin: 6px 0 0; }
-#soc-fb { max-width: 640px; margin-left: auto; margin-right: auto; } /* owner: The Stream was too wide; one centred column, the sides stay empty */
 .sc-pic { max-height: min(46vh, 380px); } .sc-pics.n1 .sc-pic { aspect-ratio: auto; height: min(46vh, 380px); background-size: contain; background-color: var(--panel2); } /* the picture you are about to post fits the window */
 .po-media.n1 .po-img img, .po-media.n1 .po-img { max-height: min(62vh, 520px); max-width: 100%; object-fit: contain; } .po-media { max-height: min(70vh, 560px); } .po-media:not(.n1) .po-img img { width: 100%; height: 100%; object-fit: cover; } /* posted pictures never run past the card or the window */
 .soc-feed { position: relative; container: sfeed / inline-size; } .stm-up { display: none; } @container sfeed (min-width: 1100px) { .stm-up { display: inline-flex; } } .stm-up2 { gap: 6px; } .soc:has(.stm-up:not([style*=none])) .stm-up2 { } /* the floating key only where the feed leaves the corner empty; the tab bar keeps one always */
