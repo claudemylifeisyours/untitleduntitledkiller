@@ -60,8 +60,8 @@ $('#theme').onclick = function () { var d = document.documentElement, cur = d.da
 try { var th = localStorage.getItem('artistsTheme'); if (th) document.documentElement.dataset.theme = th; } catch (e) { }
 
 async function boot() { try { ME = await api('/v1/me/partner'); var l = await api('/v1/me/releases'); RELS = l.releases || []; SALES = await api('/v1/me/sales'); } catch (e) { $('#view').innerHTML = '<div class="card"><b>Could not load.</b> ' + esc(e.message) + '</div>'; return; } route(); }
-addEventListener('hashchange', route);
-function route() { var h = location.hash.replace(/^#\/?/, '').split('/'); if (h[0] === 'r' && h[1]) { OPEN = decodeURIComponent(h[1]); return drawEdit(); } if (h[0] === 'new') return drawNew(); OPEN = null; PUB = null; drawHome(); }
+addEventListener('hashchange', function () { IMP = null; route(); });
+function route() { var h = location.hash.replace(/^#\/?/, '').split('/'); if (h[0] === 'r' && h[1]) { OPEN = decodeURIComponent(h[1]); return drawEdit(); } if (h[0] === 'new') { OPEN = null; return drawNew(); } OPEN = null; PUB = null; drawHome(); }
 var go = function (h) { if (location.hash === h) route(); else location.hash = h; };
 async function reload() { var l = await api('/v1/me/releases'); RELS = l.releases || []; SALES = await api('/v1/me/sales'); }
 
@@ -90,7 +90,7 @@ document.addEventListener('click', function (e) { var b = e.target.closest('[dat
 
 /* ---------- new release ---------- */
 function drawNew() { var who = ''; $('#view').innerHTML = '<p class="crumb"><a data-a="home">Music Store for Artists</a> › New release</p><div class="card"><h2>New release</h2><p class="faint">It starts as a draft. Add the cover and songs, then publish it.</p><label for="n-title">Title</label><input id="n-title" maxlength="200" autocomplete="off"><label for="n-artist">Artist name</label><input id="n-artist" maxlength="200" autocomplete="off" value="' + esc(who) + '">'
-  + '<div class="msg" id="msg"></div><div class="row gap"><button class="main" data-a="create">Create the draft</button><button data-a="home">Cancel</button></div></div>';
+  + '<div class="msg" id="msg"></div><div class="row gap"><button class="main" data-a="create">Create the draft</button><button data-a="home">Cancel</button></div></div>' + impCard(); hookImp(); IMP = null;
   var f = RELS[0]; if (f && !$('#n-artist').value) $('#n-artist').value = f.artist; $('#n-title').focus(); }
 
 /* ---------- edit ---------- */
@@ -108,14 +108,17 @@ function drawEdit() {
     + '<div><label for="e-title">Title</label><input id="e-title" maxlength="200" value="' + esc(r.title) + '"><label for="e-artist">Artist name</label><input id="e-artist" maxlength="200" value="' + esc(r.artist) + '">'
     + '<div class="two"><div><label for="e-price">Price (USD)</label><input id="e-price" inputmode="decimal" value="' + (r.free ? '' : (r.price / 100).toFixed(2)) + '"' + (r.free ? ' disabled' : '') + '></div><div><label for="e-size">Copies (empty = unlimited)</label><input id="e-size" inputmode="numeric" value="' + (r.size == null ? '' : r.size) + '"></div></div>'
     + '<label class="chk"><input type="checkbox" id="e-free"' + (r.free ? ' checked' : '') + '> Free</label><label for="e-desc">Description</label><textarea id="e-desc" maxlength="2000">' + esc(r.description) + '</textarea><div class="row gap"><button class="main" data-a="save">Save details</button></div></div></div>'
+    + impCard()
     + '<div class="card"><h2>Songs <span class="faint small">' + audio.length + '</span></h2><p class="faint small">Add bonus tracks any time. Songs are WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF.</p><ol class="songs gap">'
     + (audio.map(function (n, i) { return '<li>' + (REN === i ? '<input id="ren" maxlength="150" value="' + esc(song(n)) + '" aria-label="Song title"><button class="sm main" data-a="rensave" data-id="' + i + '">Save</button><button class="sm" data-a="ren" data-id="-1">Cancel</button>'
       : '<span class="n">' + (i + 1) + '</span><span class="t">' + esc(song(n)) + '</span><button class="sm" data-a="up" data-id="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up">Up</button><button class="sm" data-a="down" data-id="' + i + '"' + (i < audio.length - 1 ? '' : ' disabled') + ' aria-label="Move down">Down</button><button class="sm" data-a="ren" data-id="' + i + '">Rename</button><button class="sm danger" data-a="del" data-id="' + i + '">Remove</button>') + '</li>'; }).join('') || '<li class="faint">No songs yet.</li>')
     + '</ol><div class="row gap"><button class="sm" data-a="songs">Add songs</button><input type="file" id="songs-f" accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus,.aif,.aiff,audio/*" multiple hidden></div></div>'
     + '<div class="card"><h2>Formats</h2><p class="faint small">Digital comes with every release. Add a CD, a vinyl or both: buyers and owners see them in the Store and the CD Player. Upload the panels you export from the CD Creator (Export kit: PNG or JPEG files, or the kit .zip).</p>'
     + kitRow('cd', r.cdkit, 'CD', 'Booklet front, booklet inside, tray card, under the tray, disc face.') + kitRow('vinyl', r.vinylkit, 'Vinyl', 'Sleeve front, back and spine, inner sleeve (both sides), label side A and B.') + '</div>'
+    + packsCard()
     + '<div class="card"><h2>Family</h2><p class="faint small">' + (editions.length ? 'Editions of this album: ' + editions.map(function (x) { return '<a data-a="open" data-id="' + esc(x.id) + '">' + esc(x.title) + '</a>'; }).join(', ') + '. ' : '') + 'A deluxe or a sequel starts as a new draft with this release\'s cover and details.</p><div class="row gap"><button class="sm" data-a="fam" data-k="deluxe">Make a deluxe</button><button class="sm" data-a="fam" data-k="sequel">New sequel</button></div></div>'
     + '<div class="card"><h2>Music Store</h2>' + pubBox(r) + '</div>';
+  hookImp(); drawImp(); drawPacks();
   var c = $('#cover-f'); if (c) c.onchange = function () { var f = c.files[0]; c.value = ''; if (f) doCover(f); };
   var s = $('#songs-f'); if (s) s.onchange = function () { var fs = Array.prototype.slice.call(s.files); s.value = ''; if (fs.length) doSongs(fs); };
   ['cd', 'vinyl'].forEach(function (kd) { var k = $('#kit-' + kd); if (k) k.onchange = function () { var fs = Array.prototype.slice.call(k.files); k.value = ''; if (fs.length) doKit(kd, fs); }; });
@@ -180,6 +183,118 @@ async function doKit(kind, files) {
     for (var n = 0; n < keys.length; n++) { busy('Uploading ' + keys[n] + ' (' + (n + 1) + ' of ' + keys.length + ')…'); await api(base + '/' + keys[n], { method: 'PUT', body: { data: await dataUrl(await toPng(panels[keys[n]])) } }); }
     await api(base, { body: { bleed: kind === 'vinyl' ? 3.175 : 3.175, fmt: kind === 'vinyl' ? 'vinyl' : 'cd100', caseType: 'jewel' } }); await reload(); drawEdit(); say((kind === 'vinyl' ? 'Vinyl' : 'CD') + ' design attached: ' + keys.length + ' panel' + (keys.length === 1 ? '' : 's') + (skipped.length ? '. Not used: ' + skipped.join(', ') : '')); }); }
 
+/* ---------- import: a release zip, or a project from my Compass cloud library. Shows what it found first; nothing is saved until "Add to this release" ---------- */
+var IMP = null, NAT = function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }, MAXSONG = 5 * 1024 * 1024 * 60, IMGX = /\.(png|jpe?g|webp)$/i;
+var nm1 = function (t) { return String(t || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim(); }, norm = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); };
+var fmtMB = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB'; };
+function id3(buf) { // title, artist, album and track number from an MP3's ID3v2 tag
+  var u = new Uint8Array(buf), o = {}; if (u.length < 10 || u[0] !== 73 || u[1] !== 68 || u[2] !== 51) return o;
+  var ver = u[3], sz = ((u[6] & 127) << 21) | ((u[7] & 127) << 14) | ((u[8] & 127) << 7) | (u[9] & 127), p = 10, end = Math.min(u.length, 10 + sz);
+  while (p + 11 <= end) { var id = String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]); if (!/^[A-Z0-9]{4}$/.test(id)) break;
+    var n = ver === 4 ? ((u[p + 4] & 127) << 21) | ((u[p + 5] & 127) << 14) | ((u[p + 6] & 127) << 7) | (u[p + 7] & 127) : ((u[p + 4] << 24) | (u[p + 5] << 16) | (u[p + 6] << 8) | u[p + 7]) >>> 0;
+    if (n <= 1 || p + 10 + n > end) break; var enc = u[p + 10], t = ''; try { t = new TextDecoder(enc === 1 ? 'utf-16' : enc === 2 ? 'utf-16be' : enc === 3 ? 'utf-8' : 'iso-8859-1').decode(u.subarray(p + 11, p + 10 + n)).replace(/\0+$/, '').replace(/^﻿/, '').trim(); } catch (e) { }
+    if (id === 'TIT2') o.title = t; else if (id === 'TPE1') o.artist = t; else if (id === 'TPE2') o.aartist = t; else if (id === 'TALB') o.album = t; else if (id === 'TRCK') o.track = parseInt(t, 10) || 0;
+    p += 10 + n; }
+  return o; }
+function tracklistOf(text, isJson) { // a tracklist text file (one song per line, "Title:" / "Artist:" lines allowed) or JSON ({title, artist, tracks: [...]})
+  var out = [], meta = {};
+  if (isJson) { var j; try { j = JSON.parse(text); } catch (e) { return null; } var arr = Array.isArray(j) ? j : (j.tracks || j.songs || j.tracklist || []); if (!Array.isArray(j)) { meta.title = j.title || j.album || j.name; meta.artist = j.artist; }
+    arr.forEach(function (x) { var t = typeof x === 'string' ? x : x && (x.title || x.name || x.file); if (t) out.push(String(t)); }); }
+  else text.split(/\r?\n/).forEach(function (l) { var m = /^\s*(title|album)\s*[:=]\s*(.+)$/i.exec(l), a = /^\s*artist\s*[:=]\s*(.+)$/i.exec(l); if (m) { meta.title = m[2].trim(); return; } if (a) { meta.artist = a[1].trim(); return; }
+    l = l.replace(/^\s*\d{1,3}\s*[-.):]?\s+/, '').replace(/\s+\d{1,2}:\d{2}\s*$/, '').trim(); if (l && !/^(track ?list|tracks|songs)\s*:?$/i.test(l)) out.push(l); });
+  return out.length || meta.title || meta.artist ? { list: out, meta: meta } : null; }
+function folderMeta(n) { var t = String(n || '').replace(/\.zip$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim(), m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(t); return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: '', title: t }; }
+async function readZip(file) {
+  var z = await JSZip.loadAsync(file), ents = Object.keys(z.files).filter(function (n) { var b = n.split('/').pop(); return !z.files[n].dir && !/__MACOSX/.test(n) && b && b[0] !== '.'; }), notes = [];
+  var tops = {}; ents.forEach(function (n) { tops[n.indexOf('/') > 0 ? n.split('/')[0] : ''] = 1; }); var tk = Object.keys(tops), fm = folderMeta(tk.length === 1 && tk[0] ? tk[0] : file.name);
+  var audio = ents.filter(function (n) { return AUDIO.test(n); }), imgs = ents.filter(function (n) { return IMGX.test(n); }), txts = ents.filter(function (n) { return /\.(txt|json)$/i.test(n); });
+  if (!audio.length) throw new Error('No songs found in that zip. Put the WAV, MP3, FLAC… files in it.');
+  var tl = null; for (var i = 0; i < txts.length && !tl; i++) { var b = txts[i].split('/').pop(); if (/(track|song|playlist|release|album|info|meta)/i.test(b)) tl = tracklistOf(await z.files[txts[i]].async('string'), /\.json$/i.test(b)); }
+  var cover = null; if (imgs.length) { var best = null; for (var k = 0; k < imgs.length; k++) { var bl = await z.files[imgs[k]].async('blob'); bl = new Blob([bl], { type: /\.png$/i.test(imgs[k]) ? 'image/png' : /\.webp$/i.test(imgs[k]) ? 'image/webp' : 'image/jpeg' }); var want = /^(cover|folder|front|artwork|album|art)\b/i.test(imgs[k].split('/').pop()); if (!best || (want && !best.want) || (want === best.want && bl.size > best.blob.size)) best = { name: imgs[k], blob: bl, want: want }; } cover = best; }
+  var songs = []; for (var s = 0; s < audio.length; s++) { var e = z.files[audio[s]], base = audio[s].split('/').pop(), x = { path: audio[s], ext: (base.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase(), size: (e._data && e._data.uncompressedSize) || 0 };
+    x.num = (/^\s*(\d{1,3})\b/.exec(base) || [])[1] ? +/^\s*(\d{1,3})\b/.exec(base)[1] : 0; x.fname = base.replace(/\.[^.]+$/, '').replace(/^\s*\d{1,3}\s*[-.)_]*\s*/, '').replace(/_/g, ' ').trim() || base.replace(/\.[^.]+$/, '');
+    if (x.ext === 'mp3' && x.size && x.size < 60e6) { try { var t = id3(await e.async('arraybuffer')); x.tag = t; if (t.track && !x.num) x.tnum = t.track; } catch (er) { } }
+    songs.push(x); }
+  var names = tl && tl.list || [], idx = function (x) { var a = norm(x.tag && x.tag.title || x.fname); if (!a) return -1; for (var q = 0; q < names.length; q++) { var b = norm(names[q]); if (b && (a === b || (b.length > 2 && a.indexOf(b) >= 0) || (a.length > 2 && b.indexOf(a) >= 0))) return q; } return -1; };
+  songs.forEach(function (x) { x.ti = idx(x); }); var matched = songs.filter(function (x) { return x.ti >= 0; }).length;
+  if (names.length === songs.length && matched < songs.length / 2) { songs.sort(function (a, b) { return NAT(a.path, b.path); }); songs.forEach(function (x, i) { x.ti = i; }); matched = songs.length; }
+  if (matched >= Math.ceil(songs.length / 2)) songs.sort(function (a, b) { return (a.ti < 0 ? 1e6 : a.ti) - (b.ti < 0 ? 1e6 : b.ti) || NAT(a.path, b.path); });
+  else if (songs.every(function (x) { return x.num || x.tnum; })) songs.sort(function (a, b) { return (a.num || a.tnum) - (b.num || b.tnum) || NAT(a.path, b.path); });
+  else songs.sort(function (a, b) { return NAT(a.path, b.path); });
+  songs.forEach(function (x) { x.title = (x.ti >= 0 && names[x.ti]) || (x.tag && x.tag.title) || x.fname; x.use = true; if (x.size > MAXSONG) { x.use = false; x.bad = 'Too big (over 300 MB)'; } });
+  var tags = songs.map(function (x) { return x.tag || {}; }), mode = function (k) { var c = {}, b = ''; tags.forEach(function (t) { if (t[k]) { c[t[k]] = (c[t[k]] || 0) + 1; if (!b || c[t[k]] > c[b]) b = t[k]; } }); return b; };
+  var title = tl && tl.meta.title || mode('album') || fm.title, artist = tl && tl.meta.artist || mode('aartist') || mode('artist') || fm.artist;
+  if (!cover) notes.push('No picture found. Add a .jpg or .png named cover in the zip.'); if (!tl) notes.push('No tracklist file found: songs are in the order of their numbers or names.');
+  return { src: 'zip', from: file.name, title: title, artist: artist, cover: cover && { blob: cover.blob, url: URL.createObjectURL(cover.blob), name: cover.name }, songs: songs, notes: notes, zip: z }; }
+
+async function blobOf(key) { var t = await auth.currentUser.getIdToken(), r = await fetch('/v1/cloud/file/' + encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) throw new Error('no file'); return r.blob(); }
+function impBox() { return $('#imp'); }
+function hookImp() { var z = $('#zip-f'); if (z) z.onchange = function () { var f = z.files[0]; z.value = ''; if (f) pickZip(f); }; }
+async function pickZip(f) { guard('Reading the zip…', async function () { IMP = await readZip(f); drawImp(); }); }
+function drawImp() {
+  var box = impBox(); if (!box) return; if (!IMP) { box.innerHTML = ''; return; } var I = IMP, r = rel();
+  if (I.src === 'pick') { box.innerHTML = '<h3>Your Compass cloud library</h3>' + (I.err ? '<p class="msg bad">' + esc(I.err) + '</p>' : '') + (I.projects.length ? '<p class="faint small">Choose a project. Its cover and songs are copied into this release inside the cloud.</p>' + I.projects.map(function (p) { return '<div class="rel"><span class="th" data-cv="' + esc(p.cover || '') + '"></span><span class="t"><b>' + esc(p.name) + '</b><span class="faint small">' + esc(p.artists.join(', ')) + (p.artists.length ? ' · ' : '') + p.songCount + ' song' + (p.songCount === 1 ? '' : 's') + '</span></span><button class="sm" data-a="libpick" data-id="' + esc(p.id) + '"' + (p.songCount ? '' : ' disabled') + '>Choose</button></div>'; }).join('') : '<p class="faint">No projects in your cloud library yet. In Compass Music Player, turn on Cloud sync and sync a project, then come back.</p>') + '<div class="row gap"><button data-a="impx">Close</button></div>';
+    $$('#imp [data-cv]').forEach(function (e) { var k = e.dataset.cv; if (k) blobOf(k).then(function (b) { e.style.backgroundImage = 'url("' + URL.createObjectURL(b) + '")'; }).catch(function () { }); }); return; }
+  var fresh = !r || !(r.files || []).some(function (f) { return AUDIO.test(f); }), n = I.songs.filter(function (s) { return s.use; }).length;
+  box.innerHTML = '<h3>Found in ' + esc(I.from) + '</h3><div class="edit"><div><div class="cv" style="' + (I.cover ? 'background-image:url(&quot;' + esc(I.cover.url) + '&quot;)' : '') + '"></div><label class="chk"><input type="checkbox" id="i-cover"' + (I.cover ? ' checked' : ' disabled') + '> ' + (I.cover ? 'Use this cover' : 'No cover found') + '</label></div>'
+    + '<div><label class="chk"><input type="checkbox" id="i-meta"' + (fresh ? ' checked' : '') + '> Set the title and artist</label><label for="i-title">Title</label><input id="i-title" maxlength="200" value="' + esc(I.title || (r && r.title) || '') + '"><label for="i-artist">Artist name</label><input id="i-artist" maxlength="200" value="' + esc(I.artist || (r && r.artist) || '') + '"></div></div>'
+    + '<p class="small"><b>' + n + ' of ' + I.songs.length + ' song' + (I.songs.length === 1 ? '' : 's') + '</b> will be added' + (I.src === 'lib' ? ', in this order' : ', in this order') + '.</p><ol class="songs" id="i-songs">'
+    + I.songs.map(function (s, i) { return '<li><input type="checkbox" class="i-use" data-i="' + i + '"' + (s.use ? ' checked' : '') + (s.bad ? ' disabled' : '') + ' aria-label="Add ' + esc(s.title) + '" style="width:20px;min-height:20px;height:20px"><span class="n">' + (i + 1) + '</span><span class="t">' + esc(s.title) + '</span><span class="faint small">' + esc((s.ext || '').toUpperCase()) + (s.size ? ' · ' + fmtMB(s.size) : '') + (s.bad ? ' · ' + esc(s.bad) : '') + '</span><button class="sm" data-a="iup" data-id="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up">Up</button><button class="sm" data-a="idown" data-id="' + i + '"' + (i < I.songs.length - 1 ? '' : ' disabled') + ' aria-label="Move down">Down</button></li>'; }).join('') + '</ol>'
+    + (I.notes.length ? '<ul class="faint small">' + I.notes.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '')
+    + (!fresh ? '<label class="chk gap"><input type="checkbox" id="i-clear"> Remove the ' + (r.files || []).filter(function (f) { return AUDIO.test(f); }).length + ' songs already on this release first</label>' : '')
+    + '<div class="row gap"><button class="main" data-a="impgo">' + (r ? 'Add to this release' : 'Make the release') + '</button><button data-a="impx">Cancel</button></div>';
+  $$('#imp .i-use').forEach(function (c) { c.onchange = function () { I.songs[+c.dataset.i].use = c.checked; keepImp(); drawImp(); }; });
+}
+function keepImp() { var t = $('#i-title'), a = $('#i-artist'); if (IMP && t) { IMP.title = t.value; IMP.artist = a.value; } }
+async function impGo() {
+  keepImp(); var I = IMP, r = rel(), T = ($('#i-title') || {}).value || '', A = ($('#i-artist') || {}).value || '', meta = ($('#i-meta') || {}).checked, cov = ($('#i-cover') || {}).checked && I.cover, clear = ($('#i-clear') || {}).checked, use = I.songs.filter(function (s) { return s.use; });
+  if (!r && (!T.trim() || !A.trim())) return say('Give it a title and an artist name', true); if (!use.length && !cov && !meta) return say('Nothing is ticked to add', true);
+  guard('Working…', async function () {
+    if (!r) { busy('Making the draft…'); var d = await api('/v1/me/releases', { body: { title: T.trim(), artist: A.trim() } }); await reload(); r = RELS.filter(function (x) { return x.id === d.release.id; })[0]; }
+    var base = '/v1/me/releases/' + encodeURIComponent(r.id);
+    if (clear) { var old = (r.files || []).filter(function (f) { return AUDIO.test(f); }); for (var o = 0; o < old.length; o++) { busy('Removing ' + song(old[o]) + '…'); await api(base + '/file/delete', { body: { name: old[o] } }); } r.files = (r.files || []).filter(function (f) { return !AUDIO.test(f); }); }
+    if (meta && T.trim() && A.trim()) { busy('Saving the title and artist…'); await api(base, { body: { title: T.trim(), artist: A.trim() } }); }
+    var have = (r.files || []).filter(function (f) { return AUDIO.test(f); }).length, note = [];
+    if (I.src === 'zip') {
+      if (cov) { busy('Uploading the cover…'); var cb = I.cover.blob; if (cb.size > 7.5e6) cb = await shrink(cb); await api(base + '/cover', { body: { data: await dataUrl(cb) } }); }
+      for (var i = 0; i < use.length; i++) { var s = use[i]; busy('Uploading ' + s.title + ' (' + (i + 1) + ' of ' + use.length + ')…'); var bl = await I.zip.files[s.path].async('blob'), nm = String(have + i + 1).padStart(2, '0') + ' ' + (nm1(s.title).slice(0, 120) || 'Song') + '.' + s.ext; await uploadSong(r.id, new File([bl], nm)); }
+      note.push(use.length + ' song' + (use.length === 1 ? '' : 's') + (cov ? ' and the cover' : '') + ' added');
+    } else {
+      busy('Copying from your library…'); var res = await api(base + '/import', { body: { colId: I.colId, songs: use.map(function (s) { return s.id; }), cover: !!cov } });
+      note.push(res.added.length + ' song' + (res.added.length === 1 ? '' : 's') + (res.cover ? ' and the cover' : '') + ' added'); if (res.skipped.length) note.push(res.skipped.length + ' skipped: ' + res.skipped.map(function (x) { return (x.title || '') + ' (' + x.why + ')'; }).join('; '));
+    }
+    IMP = null; await reload(); if (OPEN !== r.id) go('#/r/' + encodeURIComponent(r.id)); else drawEdit(); say(note.join('. ')); }); }
+async function shrink(blob) { var bmp = await createImageBitmap(blob), sc = Math.min(1, 3000 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); return new Promise(function (r) { cv.toBlob(r, 'image/jpeg', 0.9); }); }
+function swapImp(i, d) { keepImp(); var a = IMP.songs, j = i + d; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; drawImp(); }
+Object.assign(ACT, {
+  zip: function () { $('#zip-f').click(); },
+  lib: function () { guard('Reading your cloud library…', async function () { var l = await api('/v1/me/library'); IMP = { src: 'pick', projects: l.projects || [] }; drawImp(); }); },
+  libpick: function (id) { guard('Opening the project…', async function () { var d = await api('/v1/me/library/' + encodeURIComponent(id)), blob = null; if (d.cover) { try { blob = await blobOf(d.cover); } catch (e) { } }
+    IMP = { src: 'lib', colId: d.id, from: d.name + ' (your cloud library)', title: d.name, artist: (d.artists || []).join(', '), cover: blob && { blob: blob, url: URL.createObjectURL(blob) }, notes: [], songs: d.songs.map(function (s) { return { id: s.id, title: s.title, ext: s.ext, size: s.size, use: s.inCloud, bad: s.inCloud ? '' : 'Not in your cloud yet' }; }) };
+    if (!IMP.songs.length) IMP.notes.push('This project has no songs.'); drawImp(); }); },
+  impgo: function () { impGo(); }, impx: function () { IMP = null; drawImp(); }, iup: function (i) { swapImp(+i, -1); }, idown: function (i) { swapImp(+i, 1); }
+});
+function impCard() { return '<div class="card"><h2>Quick start</h2><p class="faint small">Fill the release in one go. A zip can hold the cover, the songs (numbered names, or a tracklist .txt / .json) and a folder named Artist - Title. Or take a project from your Compass cloud library. You see what was found before anything is saved.</p><div class="row gap"><button data-a="zip">Upload release zip</button><button data-a="lib">Add from my library</button><input type="file" id="zip-f" accept=".zip,application/zip" hidden></div><div id="imp"></div></div>'; }
+
+/* ---------- wholesale code packs: make a pack for this release, print its sheets (PDF or CSV). The codes stay on the server: only the holder downloads them ---------- */
+function packsCard() { return '<div class="card"><h2>Code packs</h2><p class="faint small">One-time codes for this release, to sell to shops and vendors (or keep for yourself). Each code gives one copy on Compass. Make a pack, then print its sheets: every code as text, a barcode and a QR that opens the redeem page, with the cover, title, artist and how to redeem. Only the account that holds a pack can download its codes.</p>'
+  + '<div class="two"><div><label for="pk-qty">How many codes</label><input id="pk-qty" inputmode="numeric" value="500"></div><div><label for="pk-vendor">Sell it to a vendor (Compass username, optional)</label><input id="pk-vendor" maxlength="40" placeholder="Keep it myself" autocomplete="off"></div></div>'
+  + '<label for="pk-note">Note (optional)</label><input id="pk-note" maxlength="200" autocomplete="off" placeholder="Shop order, tour merch…"><div class="row gap"><button class="main" data-a="packmk">Make the pack</button></div><div id="packs" class="gap"><p class="faint small">Loading…</p></div></div>'; }
+var PKS = [];
+async function drawPacks() { var box = $('#packs'), r = rel(); if (!box || !r) return; var j; try { j = await api('/v1/me/packs?release=' + encodeURIComponent(r.id)); } catch (e) { box.innerHTML = '<p class="msg bad">' + esc(e.message) + '</p>'; return; } PKS = j.packs || []; box = $('#packs'); if (!box) return;
+  box.innerHTML = PKS.length ? PKS.map(function (k) { var held = k.role === 'holder', d = new Date(k.created).toISOString().slice(0, 10);
+    return '<div class="fmt" data-pk="' + esc(k.id) + '"><div><b>' + k.qty.toLocaleString() + ' codes</b><div class="faint small">' + k.used + ' used · ' + d + (k.note ? ' · ' + esc(k.note) : '') + '</div></div>'
+      + (k.voided ? '<span class="badge bad">Cancelled</span>' : held ? '<div class="grow row"><select id="pk-lay-' + k.id + '" aria-label="Layout"><option value="labels">Label grid (Avery style)</option><option value="cards">One card per page</option></select><select id="pk-pap-' + k.id + '" aria-label="Paper"><option value="a4">A4</option><option value="letter">US Letter</option></select>'
+        + (k.parts > 1 ? '<select id="pk-part-' + k.id + '" aria-label="Part">' + Array.apply(null, Array(k.parts)).map(function (x, i) { return '<option value="' + (i + 1) + '">Part ' + (i + 1) + ' of ' + k.parts + '</option>'; }).join('') + '</select>' : '') + '<button class="sm main" data-a="pdl" data-id="' + esc(k.id) + '" data-k="pdf">Download PDF</button><button class="sm" data-a="pdl" data-id="' + esc(k.id) + '" data-k="csv">Download CSV</button></div>'
+        : '<span class="badge acc">Sold to @' + esc(k.vendor || 'vendor') + '</span><span class="grow small faint">The vendor downloads the codes.</span>') + '</div>'; }).join('') : '<p class="faint small">No packs for this release yet.</p>'; }
+async function downloadFile(path, fallback) { var t = await auth.currentUser.getIdToken(), r = await fetch(path, { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) { var j = await r.json().catch(function () { return {}; }); throw new Error(j.error || 'Could not download (' + r.status + ')'); }
+  var cd = r.headers.get('content-disposition') || '', m = /filename="([^"]+)"/.exec(cd), a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = m ? m[1] : fallback; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return a.download; }
+Object.assign(ACT, {
+  packmk: function () { var r = rel(), qty = Math.round(+($('#pk-qty').value || '').replace(/[,\s]/g, '')), v = $('#pk-vendor').value.trim(); if (!(qty >= 1 && qty <= 10000)) return say('A pack holds 1 to 10,000 codes', true);
+    guard('Making ' + qty.toLocaleString() + ' codes…', async function () { var d = await api('/v1/me/packs', { body: { release: r.id, qty: qty, vendor: v, note: $('#pk-note').value } }); drawEdit(); say(qty.toLocaleString() + ' codes made' + (v ? ' for @' + v.replace(/^@/, '') + '. They hold the pack and download its sheets' : '. Choose a layout and download the sheets below')); }); },
+  pdl: function (id, kind) { var base = '/v1/me/packs/' + encodeURIComponent(id) + '/sheet?format=' + kind, q = kind === 'pdf' ? '&layout=' + $('#pk-lay-' + id).value + '&paper=' + $('#pk-pap-' + id).value + ($('#pk-part-' + id) ? '&part=' + $('#pk-part-' + id).value : '') : '';
+    guard('Making the ' + (kind === 'pdf' ? 'PDF' : 'CSV') + '…', async function () { var n = await downloadFile(base + q, 'codes.' + kind); say('Downloaded ' + n); }); }
+});
 /* publish: the PIN is turned into a check value here (the PIN never leaves this page); a stale sign-in asks for Google again first */
 async function publish() {
   var r = rel(), pin = ($('#pin') || {}).value || '', fail = function (t) { PUB.err = t; var m = $('#pinmsg'); if (m) m.textContent = t; };
