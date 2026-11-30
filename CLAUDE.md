@@ -36,7 +36,7 @@
 
 ## Money (owner, 2026-11-30)
 - Compass's cut of artist tips (and later sales): **15%** when the artist has no paid plan, **8%** when they do. Both are admin-panel settings. Stripe's fee comes off the gross first.
-- The Stream is free for everyone and has no ads; uploads are unlimited. Offline downloads need Listener+, count against the person's storage limits and stay on the device they were downloaded to; only after a release is removed or delisted can they keep it, by duplicating their download to Local albums. Lossless (originals kept in the cloud) needs a Listener plan or higher. Released songs stream royalty-free; artists earn from selling copies and from tips. See docs/plan-stream-phase2.md.
+- The Stream is free for everyone and has no ads; uploads are unlimited. Offline downloads need Listener+, count against the person's storage limits and stay on the device they were downloaded to; only after a release is removed or delisted can they keep it, by duplicating their download to Local albums. Lossless (originals kept in the cloud) needs a Listener plan or higher. Released songs stream royalty-free; artists earn from selling copies and from tips. See docs/plan-stream-phase2.md. **Artist Pro** (owner, 2026-11-30): a tier above Artist, $12.99/mo, 1 TB, one free printed CD for the first release, and distribution to Apple Music, YouTube Music and Spotify (docs/plan-pricing.md).
 
 ## Badges
 - Stream-only library items (saved from The Stream, not owned) get a hollow grey seal with The Stream's waterfall icon inside: "Only available in your library for streaming", with Purchase to keep forever when it's for sale. The Stream's icon is a waterfall. Owned copies (bought, or claimed free in the Store) keep the green seal.

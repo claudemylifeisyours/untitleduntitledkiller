@@ -9,6 +9,7 @@ Source: "Compass Music Player: Subscription Tiers, Monetization Architecture & C
 | Listener | $2.99/mo, ~$29/yr | 100 GB | Unlimited (day 1 and after 45 days) | None (cloud locker and stream only) | 1 | Subscribe on mobile and web (usable on desktop) |
 | Artist | $4.99/mo, ~$49/yr | 500 GB | Unlimited | Anywhere (cellular + Wi-Fi) | 1 | 15% marketplace fee (annual); buyers get 10% off in the store |
 | Producer | $6.99/mo, ~$69/yr | 1 TB | Unlimited | Anywhere | 1 | 15% marketplace fee (annual); 15% off in the store |
+| Artist Pro | $12.99/mo | 1 TB | Unlimited | Anywhere | 1 | Everything in Artist, plus one free printed CD for the first release, and distribution to Apple Music, YouTube Music and Spotify (owner, 2026-11-30) |
 | Collective | $12.99/mo, ~$129/yr | 3 TB | Unlimited, all 6 seats | Anywhere | up to 6, with per-user storage caps | 15% marketplace fee (annual); 15% off in the store |
 | Label | $49.99/mo, ~$499/yr | 10 TB | Unlimited, all 25 seats | Anywhere | up to 25, with per-user storage caps | Verified fast-track and takedown portal; 20% off in the store |
 
