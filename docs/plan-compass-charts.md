@@ -66,7 +66,7 @@ Compass's own charts, inside the app. Separate from the Billboard sales reportin
 - `chart_weeks (week, family, kind, genre, frozen_at)` and `chart_rows (week, family, kind, genre, rank, item, value, last, peak, weeks, tags)`: the frozen weekly charts. Peak and weeks are read from earlier rows.
 - Sales come from the existing sales records (src/charts.js), so the sales chart and the Billboard report always agree on the copies sold.
 
-## Open questions for the owner
-1. Should paid (Listener+) streams count more than free streams, as some charts do? Draft: no, every counted stream is equal.
-2. Should Top Songs also count a song's streams when it plays inside an album, or only singles? Draft: every song, wherever it was played.
-3. Should charts cover only the last week, or also year-end and all-time? Draft: weekly first, with year-end added in December.
+## Decided (owner, 2026-11-30)
+1. Every counted stream is equal. Paid streams are not weighted, because Compass doesn't pay per stream yet. Revisit if per-stream payouts start.
+2. Top Songs counts every song wherever it was played, inside albums included.
+3. The backend tracks everything from day one: weekly charts, year-end and all-time totals are all kept, with daily counts and frozen weekly rows that are never deleted. The app shows weekly charts first; year-end and all-time views can be switched on later without losing history.
