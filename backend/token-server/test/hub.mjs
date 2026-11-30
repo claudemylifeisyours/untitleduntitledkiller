@@ -75,6 +75,16 @@ ok('a command is delivered once', (await api(A, `/v1/hub?device=${PC}`)).j.cmds.
 got.length = 0;
 const tr = await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'transfer', args: { trackIds: ['t1', 't2'], index: 1, position: 42.5 } } }); await wait(100);
 ok('transfer to the phone arrives on its socket', tr.s === 200 && got.some(e => e.t === 'cmd' && e.cmd === 'transfer' && e.args.index === 1 && e.args.position === 42.5), got);
+// bh-handoff: the transfer carries its id; the target answers the source with handoff-ack (loading / playing / failed)
+{ got.length = 0; const x = await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'transfer', args: { trackIds: ['t1'], xid: 'x-abc123', position: 1 } } }); await wait(100);
+  ok('transfer keeps its handoff id', x.s === 200 && got.some(e => e.cmd === 'transfer' && e.args.xid === 'x-abc123'), got);
+  const bad = await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'transfer', args: { trackIds: ['t1'], xid: 'bad id!' } } }); await wait(50);
+  ok('a bad handoff id is dropped, the transfer still goes', bad.s === 200 && got.filter(e => e.cmd === 'transfer').pop().args.xid === undefined);
+  const pc = await api(A, `/v1/hub?device=${PC}`); void pc;
+  ws.send(JSON.stringify({ t: 'cmd', ref: 'ak1', to: PC, cmd: 'handoff-ack', args: { xid: 'x-abc123', state: 'playing' } })); await wait(100);
+  const q = (await api(A, `/v1/hub?device=${PC}`)).j; ok('handoff-ack reaches the source', q.cmds.some(c => c.cmd === 'handoff-ack' && c.args.xid === 'x-abc123' && c.args.state === 'playing'), q.cmds);
+  ws.send(JSON.stringify({ t: 'cmd', ref: 'ak2', to: PC, cmd: 'handoff-ack', args: { xid: 'x-abc123', state: 'bogus' } })); await wait(100);
+  ok('a bad handoff-ack state is refused', got.some(e => e.t === 'error' && e.ref === 'ak2'), got); got.length = 0; }
 ws.send(JSON.stringify({ t: 'state', claim: true, state: { trackId: 't2', trackIds: ['t1', 't2'], index: 1, title: 'Bring It Back', position: 42.5, duration: 200, paused: false } })); await wait(100);
 const snap = (await api(A, '/v1/hub?device=' + PC)).j;
 ok('the phone took over as the active player', snap.active === PH && snap.state.title === 'Bring It Back' && snap.state.position === 42.5);
