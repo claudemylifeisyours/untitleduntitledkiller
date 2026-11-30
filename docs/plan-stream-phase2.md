@@ -10,10 +10,10 @@
 - **Owning:** you own a project only when you bought it, or claimed it free in the Store. Owned copies keep the green seal and numbered copy.
 - **Revoking:** stream-only music can be revoked at any moment if the artist or Compass removes it. It disappears from the library and the Stream.
   - **Offline downloads stay on the device** they were downloaded to. They are not synced to the cloud or to other devices.
-  - **To keep a song for good,** the person duplicates it into their own project library: **Duplicate to my projects**, on a downloaded stream-only song or release. That copy is theirs, on that device, and stays when the release is revoked. The stream-only entry and its offline download go when the release is revoked. Owner: "that's legal".
-  - Say this once, in one formal line, when they download a stream-only release.
+  - **Keeping a copy:** the option appears **only once a release has been removed or delisted**, never before. On the person's offline download it shows **Duplicate to Local albums**. That makes a local album, their own copy on that device. Before removal there is no keep option: stream-only stays stream-only.
+  - When a release they downloaded is removed, one formal line explains it and offers Duplicate to Local albums.
   - **Storage:** stream-only projects use **none of the person's cloud space** while they're on the platform; they live on Compass's servers.
-    - Once a release is removed or delisted, any copy the person kept (duplicated into their own projects) is **their own file**. It counts against their storage like any other project, and preserving it is up to them.
+    - Once a release is removed or delisted, a copy the person duplicated to Local albums is **their own file**. It counts against their storage like any other project, and preserving it is up to them.
     - When a release they kept a copy of is delisted, say so in one formal line, with the storage it now uses.
 - **Converting:** an artist can turn a streaming release into a **digital album** and give out copies.
   - When they do, everyone who has it saved as stream only gets their entry converted into an owned digital album copy, numbered like any other copy, with a notification.
