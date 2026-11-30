@@ -1582,7 +1582,7 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-tw { flex: none; display: grid; place-items: center; width: 16px; height: 26px; color: var(--pt3); } .cdr-tw:disabled { visibility: hidden; }
 .cdr-tl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 26px; padding-right: 6px; color: var(--pt2); font-size: 13px; text-align: left; }
 .cdr-tl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cdr-tn.on .cdr-tl { color: var(--pt); font-weight: 700; }
-.cdr-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .cdr-main > * { flex: none; } .cdr-main > .cdr-grid { flex: 1 1 auto; min-height: 0; }
+.cdr-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .cdr-pane > * { flex: none; } .cdr-pane > .cdr-grid { flex: 1 1 auto; min-height: 0; }
 .cdr-bar { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; border-bottom: 1px solid var(--p0); }
 .cdr-bar .pso-btn { height: 28px; font-size: 12.5px; white-space: nowrap; }
 .cdr-q { flex: 0 1 260px; min-width: 110px; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; background: var(--field, var(--p1)); border: 1px solid var(--p0); color: var(--pt3); }
@@ -10163,7 +10163,7 @@ function drwShell() {
       <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button><button class="pso-btn" data-act="cdr-more" id="cdrmore" aria-haspopup="menu" title="More: folder style and storage tools" aria-label="More: folder style and storage tools">${ico('dots', 13)}</button>
       <button class="cdr-nav cdr-here" data-act="cdr-here" id="cdrhere" hidden aria-label="Go to current" title="Go to current: what you are working on (the project's current version, the song, or the CD, vinyl or cover art you are editing)">${ico('target', 15)}</button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close (Ctrl+Space)">${ico('x', 14)}</button></header>
     <div class="cdr-body"><nav class="cdr-tree" id="cdrtree" role="tree" aria-label="Folders"></nav><div class="cdr-split" id="cdrsplit" role="separator" aria-orientation="vertical" aria-label="Folder tree width" tabindex="0" title="Drag to change the width of the folder tree (double-click to reset, or use the arrow keys)"></div>
-      <div class="cdr-main"><div class="cdr-bar">
+      <div class="cdr-pane"><div class="cdr-bar">
         <button class="pso-btn cdr-upb" data-act="cdr-up" id="cdrup" aria-label="Back to the parent folder" title="Back to the parent folder (Backspace or Alt+Up)">${ico('chevL', 14)}<span>Back</span></button>
         <div class="cdr-types" id="cdrtypes" role="group" aria-label="Show only"></div><span class="grow"></span>
         <label class="cdr-q">${ico('search', 13)}<input id="cdrq" type="search" placeholder="Search assets" aria-label="Search assets" autocomplete="off" spellcheck="false"></label>
