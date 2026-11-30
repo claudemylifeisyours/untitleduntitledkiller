@@ -1112,6 +1112,7 @@ body[data-view="cdplayer"] #main { background: radial-gradient(120% 85% at 50% 2
 .obadge.lock { border-color: color-mix(in srgb, #d08a1e 60%, transparent); color: #e3a33a; } .obadge.borrow { border-color: color-mix(in srgb, #4b8bd8 60%, transparent); color: #6fa6ea; }
 .obadge.vseal { border: 0; background: none; padding: 0; margin-left: 8px; gap: 4px; color: #2fcf4f; font-weight: 800; vertical-align: -3px; } .obadge.vseal.sm { margin-left: 0; } .acard .obadge.vseal.sm { margin-top: 5px; }
 .obadge.local { color: var(--ink3); cursor: default; }
+.rel-foot { display: flex; flex-direction: column; gap: 3px; margin: 26px 0 10px; padding: 0 14px; color: var(--ink2); } .rel-foot span { font-size: 14px; font-weight: 600; } .rel-foot small { font-size: 12.5px; color: var(--ink3); }
 .cdp-sec > h3[draggable] { cursor: grab; display: flex; align-items: center; gap: 6px; } .cdp-sec > h3[draggable] > .ic:first-child { color: var(--ink3); opacity: .55; } .cdp-sec > h3[draggable]:hover > .ic:first-child { opacity: 1; }
 .cdp-sec.cdp-drop { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 12px; } .cdp .cdf.cdp-drop { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .cov-th.cov-cre { position: relative; } .cov-cre-wait { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink2); background: var(--pan2, rgba(127,127,127,.15)); } .cov-cre-wait.big { width: 340px; height: 340px; max-width: 60vw; max-height: 60vw; border-radius: 10px; }
@@ -5827,6 +5828,11 @@ const total = a => { const s = Math.round(totalSec(a)); const h = Math.floor(s /
 const relDate = c => c.targetDate || null;
 const relWord = d => (new Date(d + (String(d).length <= 10 ? 'T12:00' : '')) > Date.now() ? 'Releases ' : 'Released '); // a date still ahead reads Releases
 const relText = c => c.targetDate && c.released ? relWord(c.targetDate) + fdate(c.targetDate) : ''; // no target release: only a real release date shows
+/* owner: the release footer under an album's tracklist, like the big players show it: the release date, then © and ℗ lines (Edit details › Copyright / Phonographic), only what's set */
+function relFootHTML(c) { if (!c || isFolder(c)) return ''; const m = c.meta || {}, d = c.released && c.targetDate ? new Date(c.targetDate + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+  const cp = m.copyright ? (/^(©|\(c\))/i.test(m.copyright) ? m.copyright : '© ' + m.copyright) : '', ph = m.phono ? (/^(℗|\(p\))/i.test(m.phono) ? m.phono : '℗ ' + m.phono) : '', lb = m.label && !cp && !ph ? m.label : '';
+  const L = [d, cp, ph, lb].filter(Boolean); return L.length ? `<footer class="rel-foot">${L.map((x, i) => `<${i ? 'small' : 'span'}>${esc(x)}</${i ? 'small' : 'span'}>`).join('')}</footer>` : ''; }
+{ const rm = renderMain; renderMain = function () { const r = rm.apply(this, arguments); if (S.view === 'collection') { const m = $('#main'), c = col(S.colId); if (m && c && !m.querySelector('.rel-foot')) { const h = relFootHTML(c); if (h) m.insertAdjacentHTML('beforeend', h); } } return r; }; }
 function orderedProjects() {
   const has = S.cols.some(c => c.targetDate);
   return S.cols.filter(c => !isFolder(c) && !isMine(c)).sort((a, b) => {
