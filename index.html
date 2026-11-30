@@ -802,7 +802,7 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .sealpop .sp-h { display: flex; align-items: center; gap: 7px; font-size: 15px; margin-bottom: 8px; } .sealpop dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; } .sealpop dt { color: var(--ink2, #9aa7b8); } .sealpop dd { margin: 0; font-weight: 700; } .sealpop small { font-weight: 400; color: var(--ink2, #9aa7b8); }
 .dh-ico { position: relative; display: inline-flex; width: 18px; height: 18px; flex: none; } .dh-ico .ic { transition: opacity .12s; }
 .dh-play { position: absolute; inset: -5px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; padding: 0; background: var(--ink); color: var(--onink); opacity: 0; transition: opacity .12s; cursor: pointer; } .dh-play .ic { width: 17px; height: 17px; fill: currentColor; stroke: currentColor; margin-left: 1px; }
-.dh-ico:hover .dh-play, .dh-ico:focus-within .dh-play, .dh-play:focus-visible { opacity: 1; } .dh-ico:has(.dh-play):is(:hover, :focus-within) > .ic:first-child { opacity: 0; }
+.dh-ico:hover .dh-play, .dh-play:focus-visible { opacity: 1; } .dh-ico:has(.dh-play):is(:hover, :has(.dh-play:focus-visible)) > .ic:first-child { opacity: 0; } /* owner: only while hovered (a clicked key no longer stays up) */
 .dischead { display: flex; align-items: center; gap: 10px; padding: 14px 12px 6px; margin-top: 6px; border-bottom: 1px solid var(--line); cursor: default; } .dischead b { font-size: 15px; } .dischead small { color: var(--ink3); flex: 1; } .dischead.over { box-shadow: inset 0 -2px 0 var(--ink); }
 .disc-empty { padding: 10px 12px; margin: 0; } /* undesignated drawer (bh-addlib): songs made for the project that aren't on its tracklist */
 .cuts { margin: 14px 4px 0; } .cuts-h { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; color: var(--ink2); background: transparent; border: 1px solid var(--line); font-weight: 700; font-size: 14px; cursor: pointer; } .cuts-h:hover { color: var(--ink); } .cuts-h svg { transition: transform .2s; } .cuts.open .cuts-h svg { transform: rotate(90deg); }
@@ -5741,6 +5741,7 @@ function playPaint() {
   playMarks(main); renderBar(); saveSoon(true);
 }
 function playMarks(main) { /* song rows and play buttons show what's playing; only the ones that changed are touched */
+  for (const b of main.querySelectorAll('.dh-play[data-k]')) { const sec = b.closest('.discol'), live = !!(S.playing && sec && sec.querySelector('.row[data-id="' + CSS.escape(S.cur || '') + '"]')); if (b.dataset.live === String(live)) continue; b.dataset.live = String(live); b.innerHTML = ico(live ? 'pause' : 'play', 17); b.title = live ? 'Pause this disc' : 'Play this disc'; } /* hovering the disc while it plays shows pause */
   for (const r of main.querySelectorAll('.row[data-id]')) { const on = r.dataset.id === S.cur, live = on && S.playing, b = r.querySelector('.rowplay');
     if (r.classList.contains('playing') === on && r.classList.contains('live') === live) continue;
     r.classList.toggle('playing', on); r.classList.toggle('live', live);
@@ -20836,7 +20837,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'disc-ren': renameDisc(k); break;
     case 'disc-solo': { const c = col(S.colId), d = c && (c.discs || []).find(x => x.id === k); if (!d || !dgEditable(c)) break; if (d.solo) Reflect.deleteProperty(d, 'solo'); else d.solo = true; syncQueue(); save(); refresh(); toast(d.solo ? discLabel(c, d) + ' plays on its own. Playing ' + c.name + ' skips it.' : discLabel(c, d) + ' plays with the album again'); break; } /* bh-instrumentals: off: the album skips this disc */
     case 'seal-pop': { e && e.stopPropagation && e.stopPropagation(); sealPop(id, el); break; }
-    case 'disc-play': { const c = col(S.colId), g = discGroups(c).find(x => x.disc && x.disc.id === k); if (g && g.tracks.length) playTrack(g.tracks[0].id, g.tracks.map(t => t.id)); break; }
+    case 'disc-play': if (el && el.dataset.live === 'true') { toggle(); break; } { const c = col(S.colId), g = discGroups(c).find(x => x.disc && x.disc.id === k); if (g && g.tracks.length) playTrack(g.tracks[0].id, g.tracks.map(t => t.id)); break; }
     case 'disc-num': { const c = col(S.colId); c.discNum = k; save(); renderList(); break; }
     case 'disc-rm': { const c = col(S.colId), i = c.discs.findIndex(x => x.id === k); if (i < 0) break; const to = c.discs[i ? i - 1 : 1]; Object.keys(c.discOf || {}).forEach(id => { if (c.discOf[id] === k) c.discOf[id] = to.id; }); c.discs.splice(i, 1); if (c.discs.length < 2) { delete c.discs; delete c.discOf; } save(); renderList(); break; }
     case 'm-logo': $('#logofile').click(); break;
