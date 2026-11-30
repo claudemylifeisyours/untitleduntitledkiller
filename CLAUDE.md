@@ -13,6 +13,10 @@
 - Until the next full installer, the internal number stays 2.0.<n> (the updater only offers a higher number). With that
   installer, switch the internal number to 0.x for real and teach the updater the reset.
 
+## Branches (owner, 2026-11-30)
+- The stable line (local branch fixes-145) IS main now: push it to both `fixes-145` and `main`. The old main is kept as `main-before-2026-11-30`.
+- Features from the old main (group projects, songwriting, calls/installer bundle) are rebuilt on top of this line, never the other way round.
+
 ## Naming
 - The old "Feed" is called **Social** everywhere people can see it (owner, 2026-11-29). Never bring back "Feed" as a label.
 - The app is **Compass Music Player** (Compass is the company). When text means the app ("Compass Music Player is up to date"), use the full name, never plain "Compass". Company things keep Compass: Compass account, server, profile, tokens, logo.
