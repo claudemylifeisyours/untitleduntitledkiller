@@ -12967,9 +12967,10 @@ async function encodeMP4At(N, FPS, W, H, draw, onProg, rate, aud) {
   if (!window.VideoEncoder || !(await loadMuxer())) return null;
   let codec = null; for (const c of W * H > 2088960 ? ['avc1.640033', 'avc1.640034', 'avc1.64002a', 'avc1.640028'] : ['avc1.640028', 'avc1.4d0028', 'avc1.42001f']) { /* levels 5.1 and 5.2 for pictures bigger than 1080p */ try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: Math.min(rate, 8e7), framerate: FPS }); if (r.supported) { codec = c; break; } } catch (e) { } }
   if (!codec) return null;
-  const hasA = !!(aud && window.AudioEncoder && window.AudioData && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 }).catch(() => ({}))).supported);
-  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, ...(hasA ? { audio: { codec: 'aac', sampleRate: 48000, numberOfChannels: 2 } } : {}), fastStart: 'in-memory' }); let err = null; UI.vidNoAudio = !!aud && !hasA;
-  if (hasA) await showEncodeAudio(muxer, aud);
+  let aco = null; if (aud && window.AudioEncoder && window.AudioData) for (const [c, m] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) { try { if ((await AudioEncoder.isConfigSupported({ codec: c, sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 })).supported) { aco = [c, m]; break; } } catch (e) { } } /* AAC where the computer can make it, else Opus */
+  const hasA = !!aco;
+  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, ...(hasA ? { audio: { codec: aco[1], sampleRate: 48000, numberOfChannels: 2 } } : {}), fastStart: 'in-memory' }); let err = null; UI.vidNoAudio = !!aud && !hasA;
+  if (hasA) await showEncodeAudio(muxer, aud, aco[0]);
   const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { err = e; } });
   enc.configure({ codec, width: W, height: H, bitrate: rate, framerate: FPS, avc: { format: 'avc' } });
   for (let i = 0; i < N && !err; i++) {
@@ -13079,8 +13080,8 @@ async function showAudio(o) {
   if (!o.buf) return null; const sr = 48000, len = Math.max(1, Math.round(o.dur * sr)), oc = new OfflineAudioContext(2, len, sr), src = oc.createBufferSource(), g = oc.createGain(); src.buffer = o.buf; src.connect(g); g.connect(oc.destination);
   g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(1, 0.04); const fo = Math.min(0.8, o.dur / 3); g.gain.setValueAtTime(1, Math.max(0.05, o.dur - fo)); g.gain.linearRampToValueAtTime(0, o.dur); src.start(0, o.start, o.dur); return oc.startRendering();
 }
-async function showEncodeAudio(muxer, buf) {
-  const sr = buf.sampleRate, ch = 2; let err = null; const enc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { err = e; } }); enc.configure({ codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: ch, bitrate: 192000 });
+async function showEncodeAudio(muxer, buf, codec) {
+  const sr = buf.sampleRate, ch = 2; let err = null; const enc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { err = e; } }); enc.configure({ codec, sampleRate: sr, numberOfChannels: ch, bitrate: 192000 });
   const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, STEP = 4096; for (let i = 0; i < L.length && !err; i += STEP) { const n = Math.min(STEP, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n);
     const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(i * 1e6 / sr), data: d }); enc.encode(a); a.close(); if (enc.encodeQueueSize > 16) await new Promise(r => enc.addEventListener('dequeue', r, { once: true })); }
   await enc.flush(); enc.close(); if (err) throw err;
