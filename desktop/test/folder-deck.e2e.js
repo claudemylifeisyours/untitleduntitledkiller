@@ -77,32 +77,32 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     console.log('Choosing the folders');
     await deckEmpty();
     const mi = await ev(() => [...document.querySelectorAll('#ctx .ctx-i, #ctx .ctx-head')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
-    ok(mi.includes('Cover Art') && mi.includes('Marketing') && mi.includes('Project Files'), 'right-click on the deck lists the drawer folders to add', mi);
-    await menuItem(/^Cover Art/).click(); await sleep(500);
-    ok(JSON.stringify(await keys()) === JSON.stringify([UN, IN, CV]), 'Cover Art is added at the end', await keys());
+    ok(mi.includes('Covers') && mi.includes('Marketing') && mi.includes('Project files'), 'right-click on the deck lists the drawer folders to add', mi);
+    await menuItem(/^Covers/).click(); await sleep(500);
+    ok(JSON.stringify(await keys()) === JSON.stringify([UN, IN, CV]), 'Covers is added at the end', await keys());
     const cvN = await ev(([c]) => drwCount(col(c), '~m.mt.cv'), [P.c]);
-    ok((await pills())[2] === 'Cover Art · ' + cvN && cvN >= 1, 'its count is the drawer’s (the project cover)', [await pills(), cvN]);
+    ok((await pills())[2] === 'Covers · ' + cvN && cvN >= 1, 'its count is the drawer’s (the project cover)', [await pills(), cvN]);
     ok(await ev(() => !!document.querySelector('#list .drawers.deck .deck-plus')), 'a + pill waits at the end');
     await pill(CV).click(); await sleep(500);
-    ok(await openList(CV) && await ev(() => document.querySelectorAll('#list .dk-grid .dk-t').length >= 1 && !!document.querySelector('#list .dk-grid .dk-t img')), 'Cover Art opens as a thumbnail grid with the cover in it');
+    ok(await openList(CV) && await ev(() => document.querySelectorAll('#list .dk-grid .dk-t').length >= 1 && !!document.querySelector('#list .dk-grid .dk-t img')), 'Covers opens as a thumbnail grid with the cover in it');
     await w.locator('#list .dk-grid .dk-t[data-src]').first().dblclick(); await sleep(700);
     ok(await ev(([c]) => DW.open && DRW.loc === c + '/~m.mt.cv' && !!DRW.sel, [P.c]), 'double-clicking a thumbnail opens it in the Content Drawer, selected');
     await ev(() => dwOpen(false)); await sleep(300);
 
     console.log('Dropping files on a pill');
     const b64 = await png(), before = await ev(([c]) => drwCount(col(c), '~m.mt.cv'), [P.c]);
-    ok(await dropFile('#list .deck-p[data-k="~m.mt.cv"]', b64, 'moodboard.png', 'image/png') === 'ok', 'a picture is dropped on the Cover Art pill');
-    ok(await ev(([c, n]) => drwCount(col(c), '~m.mt.cv') === n + 1 && drwAssets(col(c), true).some(a => a.name === 'moodboard' || a.name === 'moodboard.png') && drwAssets(col(c), true).filter(a => a.it && a.it.f === '~m.mt.cv').length === 1, [P.c, before]) && (await pills())[2] === 'Cover Art · ' + (before + 1), 'it is filed in Materials › Cover Art and the pill counts it', await pills());
+    ok(await dropFile('#list .deck-p[data-k="~m.mt.cv"]', b64, 'moodboard.png', 'image/png') === 'ok', 'a picture is dropped on the Covers pill');
+    ok(await ev(([c, n]) => drwCount(col(c), '~m.mt.cv') === n + 1 && drwAssets(col(c), true).some(a => a.name === 'moodboard' || a.name === 'moodboard.png') && drwAssets(col(c), true).filter(a => a.it && a.it.f === '~m.mt.cv').length === 1, [P.c, before]) && (await pills())[2] === 'Covers · ' + (before + 1), 'it is filed in Materials › Cover Art and the pill counts it', await pills());
     ok(await ev(() => document.querySelectorAll('#list .dk-grid .dk-t[data-src]').length) >= 2, 'the open grid shows it');
     await ev(([c]) => { dwOpen(true); drwGo(c + '/~m.mt.cv'); }, [P.c]); await sleep(500);
-    ok((await nm()).some(n => /moodboard/.test(n)), 'and the Content Drawer lists it in Cover Art', await nm());
+    ok((await nm()).some(n => /moodboard/.test(n)), 'and the Content Drawer lists it in Covers', await nm());
     await ev(() => dwOpen(false)); await sleep(300);
 
     console.log('Six pills at most');
-    for (const re of [/^Marketing/, /^CDs/, /^Vinyls/]) { await rclick(w.locator('#list .deck-plus')); await menuItem(re).click(); await sleep(450); }
+    for (const re of [/^Marketing/, /^CDs/, /^Vinyl/]) { await rclick(w.locator('#list .deck-plus')); await menuItem(re).click(); await sleep(450); }
     ok((await keys()).length === 6 && !(await ev(() => !!document.querySelector('#list .drawers.deck .deck-plus'))), 'at six pills the + goes away', await pills());
     await rclick(pill(CV)); const full = await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
-    ok(full.includes('Remove') && full.some(x => /Up to 6/.test(x)) && !full.includes('Kits'), 'a full deck offers Remove but no more folders', full); await ev(() => closeCtx());
+    ok(full.includes('Remove') && full.some(x => /Up to 6/.test(x)) && !full.includes('Drum kits'), 'a full deck offers Remove but no more folders', full); await ev(() => closeCtx());
     ok(await ev(() => { const m = document.querySelector('#main'); return m.scrollWidth <= m.clientWidth + 1; }), 'no sideways overflow at 1500 px');
     await w.setViewportSize({ width: 1100, height: 900 }); await sleep(500);
     for (const k of [UN, IN]) await ev(([c, k]) => { deckSetOpen(col(c), k, false); renderList(); }, [P.c, k]);
@@ -126,7 +126,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     ok(await ev(([c]) => !!col(c).drawer, [P.c]) && await ev(([c]) => drwCount(col(c), DECK_IN) === 2, [P.c]), 'removing a pill leaves the folder and its songs alone');
     await w.locator('#list .deck-link').click(); await sleep(300);
     await menuItem(/^Instrumentals/).click(); await sleep(400);
-    await rclick(w.locator('#list .deck-plus')); await menuItem(/^Cover Art/).click(); await sleep(400);
+    await rclick(w.locator('#list .deck-plus')); await menuItem(/^Covers/).click(); await sleep(400);
     await rclick(w.locator('#list .deck-plus')); await menuItem(/^Undesignated/).click(); await sleep(400);
     if (!(await openList(CV))) { await pill(CV).click(); await sleep(400); } /* its open state was kept while it was off the deck */
     ok(JSON.stringify(await keys()) === JSON.stringify([IN, CV, UN]), 'Link folder offers the folders; they are added in the order chosen', await keys());
@@ -140,7 +140,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await showProject();
     ok(JSON.stringify(await keys()) === JSON.stringify([IN, CV, UN]), 'the same pills in the same order', await keys());
     ok(await openList(CV) && !(await openList(IN)), 'Cover Art is still open, the others closed');
-    ok(JSON.stringify(await pills()) === JSON.stringify(['Instrumentals · 2', 'Cover Art · ' + (before + 1), 'Undesignated · 0', '+']), 'with their counts', await pills());
+    ok(JSON.stringify(await pills()) === JSON.stringify(['Instrumentals · 2', 'Covers · ' + (before + 1), 'Undesignated · 0', '+']), 'with their counts', await pills());
 
     console.log('Four pills, one open (screenshot)');
     await rclick(w.locator('#list .deck-plus')); await menuItem(/^Marketing/).click(); await sleep(400);

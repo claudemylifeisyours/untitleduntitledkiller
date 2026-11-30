@@ -128,7 +128,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
     console.log('The folder tree folds away');
     ok(await ev(() => document.querySelector('#cdrtree').offsetWidth > 100 && document.querySelector('#cdrtreebtn').getAttribute('aria-pressed') === 'true'), 'at the bottom the tree is shown by default');
-    await ev(() => { S.prefs.dwPlace = 'side'; delete S.cd.drwTree; save(); dwSync && dwSync(); renderPsDrawer(); }); await sleep(900);
+    await ev(() => { delete S.cd.drwTree; dwSetPlace('side'); renderPsDrawer(); }); await sleep(900);
     if (!(await ev(() => drwOpenNow()))) { await ev(() => dwOpen(true)); await sleep(500); }
     ok(await ev(() => document.querySelector('#cdrtree').offsetWidth === 0 && document.querySelector('#cdrtreebtn').getAttribute('aria-pressed') === 'false'), 'docked beside the page the tree is folded away by default');
     await w.locator('#cdrtreebtn').click(); await sleep(400);
@@ -136,8 +136,22 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await w.locator('#cdrtreebtn').click(); await sleep(400);
     ok(await ev(() => document.querySelector('#cdrtree').offsetWidth === 0 && S.cd.drwTree === false), 'and hides it again');
     ok(await ev(() => { const b = document.querySelector('#cdrcrumbs'); return b.offsetWidth > 100 && !!document.querySelector('#cdrback') && !!document.querySelector('#cdrfwd'); }), 'with the tree folded, the path and Back / Forward are how you move');
-    await ev(() => { delete S.cd.drwTree; S.prefs.dwPlace = 'bottom'; save(); dwSync && dwSync(); renderPsDrawer(); }); await sleep(900);
+    await ev(() => { delete S.cd.drwTree; dwSetPlace('bottom'); renderPsDrawer(); }); await sleep(900);
     if (!(await ev(() => drwOpenNow()))) { await ev(() => dwOpen(true)); await sleep(500); }
+
+    console.log('Back: always visible at the list, in every placement');
+    for (const pl of ['bottom', 'side', 'right', 'float']) {
+      await ev(pl => dwSetPlace(pl), pl); await sleep(700); if (!(await ev(() => drwOpenNow()))) { await ev(() => dwOpen(true)); await sleep(500); }
+      await go(L('~m.tr.' + P.e + '.pf'));
+      const B = await ev(() => { const b = document.querySelector('#cdrup'), r = b.getBoundingClientRect(), box = document.querySelector('#psdrawer').getBoundingClientRect(), g = document.querySelector('#cdrgrid').getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom, aboveGrid: r.bottom <= g.top + 2, label: b.textContent.trim(), dis: b.disabled, hit: b.contains(e) }; });
+      ok(B.w >= 60 && B.h >= 24 && B.inside && B.aboveGrid && B.label === 'Back' && !B.dis && B.hit, pl + ': a labelled Back button sits right above the list, visible and clickable', B);
+      await w.locator('#cdrup').click(); await sleep(300);
+      ok(await ev(([c, e]) => DRW.loc === c + '/~m.tr.' + e, [cid, P.e]), pl + ': Back goes to the parent folder (the song)');
+      await go(''); ok(await ev(() => document.querySelector('#cdrup').disabled && /top level/.test(document.querySelector('#cdrup').title)), pl + ': disabled at the top level');
+    }
+    await go(L('~m.tr.' + P.e + '.pf')); for (const th of ['dark', 'light']) { await theme(th); await shot('fx-back-' + th); } await theme('dark');
+    await ev(() => dwSetPlace('bottom')); await sleep(700); if (!(await ev(() => drwOpenNow()))) { await ev(() => dwOpen(true)); await sleep(500); }
 
     console.log('Readable: names of 14 px or more, in light and dark, and the Details view');
     for (const th of ['dark', 'light']) {

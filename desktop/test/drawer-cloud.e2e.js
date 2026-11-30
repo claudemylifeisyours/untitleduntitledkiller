@@ -33,7 +33,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
   const toasts = () => ev(() => window.__t.slice());
   try {
     const PNG = pngRaw(120, 120).toString('base64'), B64 = [440, 550].map(h => wav(h).toString('base64'));
-    await ev(([png, b64]) => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs();
+    await ev(([png, b64]) => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs();
       S.drwAuto = true; S.drwOpt = {}; S.drwSaved = 0; delete S.plan; window.__t = []; const t0 = window.toast; window.toast = m => { window.__t.push(String(m)); return t0(m); }; window.__puts = []; window.__libs = []; window.__rm = []; window.__tier = 'free';
       const blob = (s, type) => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type }); window.__png = png; window.__blob = blob;
       UI.acct = { signedIn: true, uid: 'tester1' }; S.cloud = { on: false, scope: 'all' };
@@ -105,7 +105,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
     ok(await ev(() => drwPaid() && S.plan.tier === 'artist'), 'Artist: the app takes the worker’s answer');
     await go(cid);
     ok(await ev(() => !document.querySelector('#cdrmore').hidden && document.querySelector('#cdrmore').offsetWidth > 0), 'the drawer header has the ⋯ storage tools button');
-    await w.locator('#cdrmore').click(); await sleep(250);
+    for (let i = 0; i < 4 && !(await ev(() => !!document.querySelector('#ctx .ctx-i'))); i++) { await w.locator('#cdrmore').click(); await sleep(500); }
     const mi = await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
     ok(mi.some(x => /Automatic compression: On/.test(x)) && mi.some(x => /Clear duplicates/.test(x)) && mi.some(x => /Clean up/.test(x)), 'its menu: Automatic compression (on by default), Clear duplicates…, Clean up…', mi); await K.press('Escape'); await sleep(150);
     ok(await ev(() => /Clear duplicates/.test(storageHTML()) && /Clean up/.test(storageHTML()) && /compression/i.test(storageHTML())), 'Settings › Storage has the tools too');

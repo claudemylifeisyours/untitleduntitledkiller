@@ -96,6 +96,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const up = await ev(id => { const u = (col(id).drawer.ups || [])[0]; return u ? u.src : null; }, cid);
     ok(!!up && /^cdimg:/.test(up), 'Import stores the image in the project folder', up);
     ok(await ev(u => !!(DRW.sel && DRW.sel.k === u) && !!$('#cdrfoot .cdr-place'), up), 'the imported image is selected and its details show in the footer');
+    await ev(id => drwGo(id + '/~g-design'), cid); await sleep(300); /* an imported picture sits in the project’s Other folder */
     await rclick(tile('a', up)); await sleep(250); await menu(/^Edit Tags/).click(); await sleep(250);
     ok(await w.locator('#cdrpop').isVisible(), 'Edit Tags opens the tag editor');
     await w.locator('#cdrpop .cdr-sugg [data-k="logo"]').click(); await sleep(200);
@@ -151,6 +152,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
     console.log('Placing assets');
     const n0 = await w.evaluate(u => design(cdCol())[S.cd.sheet].layers.filter(l => l.src === u).length, up), sh0 = await w.evaluate(() => S.cd.sheet);
+    await w.evaluate(id => drwGo(id + '/~g-design'), cid); await sleep(300);
     await w.locator(`#cdrgrid .cdr-a[data-k="${up}"]`).dblclick(); await sleep(500);
     ok(await w.evaluate(([u, s]) => design(cdCol())[s].layers.filter(l => l.src === u).length, [up, sh0]) === n0 + 1, 'double-clicking an asset adds it as an image layer on the part being edited');
     const cb = await w.locator('#cd2d').boundingBox(), p2d = await w.evaluate(() => UI.p2d);
@@ -171,12 +173,15 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await w.locator(`#cdrgrid .cdr-a[data-k="${up}"]`).click(); await K.press('F2'); await sleep(200);
     await K.press('Control+A'); await K.type('Mark'); await K.press('Enter'); await sleep(250);
     ok(await w.evaluate(([id, u]) => drwFind(col(id), u).name === 'Mark', [cid, up]), 'F2 renames the selected asset');
+    await w.evaluate(([id, f]) => { const x = drwFolder(col(id), f); drwGo(drwLoc(id, x && x.p)); }, [cid, fid]); await sleep(300);
     await rclick(w.locator(`#cdrgrid .cdr-a[data-k="${cid}/${fid}"]`)); await sleep(200); await menu(/^Delete/).click(); await sleep(300); await w.locator('#modal [data-act="confirm-ok"]').click(); await sleep(400);
-    ok(await w.evaluate(([id, cv]) => !col(id).drawer.folders.some(f => !DRW_SYS[f.id]) && !col(id).drawer.items[cv].f && !!$(`#cdrgrid .cdr-a[data-k="${cv}"]`), [cid, cover]), 'deleting a folder moves its assets up to its parent');
+    ok(await w.evaluate(([id, cv]) => !col(id).drawer.folders.some(f => !DRW_SYS[f.id]) && !col(id).drawer.items[cv].f, [cid, cover]), 'deleting a folder moves its assets up to its parent');
+    await w.evaluate(id => drwGo(id + '/~m.mt.cv'), cid); await sleep(300); /* a cover is shown in Artwork › Covers */
     await w.locator(`#cdrgrid .cdr-a[data-k="${cover}"]`).click(); await K.press('Delete'); await sleep(300); await w.locator('#modal [data-act="confirm-ok"]').click(); await sleep(400);
     ok(await w.evaluate(([id, cv]) => col(id).drawer.items[cv].hid === 1 && !$(`#cdrgrid .cdr-a[data-k="${cv}"]`) && col(id).covers.length > 0, [cid, cover]), 'Delete on a cover only removes it from the drawer; the project keeps it');
     await rclick(w.locator(`#cdrtree .cdr-tn[data-drop="${cid}"]`)); await sleep(200); await menu(/^Restore Removed Assets/).click(); await sleep(300);
     ok(await w.evaluate(cv => !!$(`#cdrgrid .cdr-a[data-k="${cv}"]`), cover), 'Restore Removed Assets brings it back');
+    await w.evaluate(id => drwGo(id + '/~g-design'), cid); await sleep(300);
     await w.locator(`#cdrgrid .cdr-a[data-k="${up}"]`).click(); await K.press('Delete'); await sleep(300); await w.locator('#modal [data-act="confirm-ok"]').click(); await sleep(400);
     ok(await w.evaluate(([id, u]) => !col(id).drawer.ups.length && !$(`#cdrgrid .cdr-a[data-k="${u}"]`) && !!srcs[u], [cid, up]), 'Delete removes an imported image; layers that use it keep it');
     await shot('drawer-in-creator');
