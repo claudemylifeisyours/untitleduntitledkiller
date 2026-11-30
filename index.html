@@ -1897,7 +1897,7 @@ body.dw-nobar:not(.dw-bottom) #main { padding-bottom: 40px; }
 .cdr-fold .cdr-tyi { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transform: none; opacity: 1; display: grid; place-items: center; color: color-mix(in srgb, var(--tint, #8fa0b5) 74%, var(--pt)); font-style: normal; }
 .cdr-fold .cdr-tyi .cdr-g { width: 50%; height: auto; max-width: 62px; max-height: 70%; } .cdr-fold .cdr-tyi .ic, .cdr-fold .cdr-tyi .cdr-cic { width: 46%; height: 46%; max-width: 56px; }
 .cdr-fold.hasp .cdr-tyi { right: auto; bottom: auto; left: 9px; top: 8px; place-items: start; } .cdr-fold.hasp .cdr-tyi .cdr-g, .cdr-fold.hasp .cdr-tyi .ic, .cdr-fold.hasp .cdr-tyi .cdr-cic { width: 26px; height: 26px; max-width: none; max-height: none; }
-.cdr-peek { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: flex-end; } .cdr-peek img, .cdr-peek .cdr-pk { flex: none; width: calc(var(--cdr-tile, 84px) * .46); height: calc(var(--cdr-tile, 84px) * .46); object-fit: cover; border-radius: 5px; border: 2px solid var(--p2); box-shadow: 0 2px 7px rgba(0,0,0,.4); } .cdr-peek img + img, .cdr-peek .cdr-pk + .cdr-pk, .cdr-peek img + .cdr-pk { margin-left: calc(var(--cdr-tile, 84px) * -.2); }
+.cdr-peek { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: flex-end; justify-content: flex-end; overflow: hidden; padding: 2px 2px 3px; box-sizing: border-box; } .cdr-peek img, .cdr-peek .cdr-pk { flex: none; width: calc(var(--cdr-tile, 84px) * .46); height: calc(var(--cdr-tile, 84px) * .46); object-fit: cover; border-radius: 5px; border: 2px solid var(--p2); box-shadow: 0 2px 7px rgba(0,0,0,.4); } .cdr-peek img + img, .cdr-peek .cdr-pk + .cdr-pk, .cdr-peek img + .cdr-pk { margin-left: calc(var(--cdr-tile, 84px) * -.2); }
 .cdr-peek img.d { border-radius: 50%; } .cdr-peek img.cs { box-shadow: inset 3px 0 0 rgba(0,0,0,.35), 0 2px 7px rgba(0,0,0,.4); border-radius: 3px; } .cdr-peek img.vy { border-radius: 3px; border-right: 5px solid #111; }
 .cdr-peek .cdr-pk { display: grid; place-items: center; background: var(--p2); } .cdr-peek .cdr-pk .daw-i, .cdr-peek .cdr-pk .daw-i img { width: 70%; height: 70%; border: 0; box-shadow: none; }
 .cdr-th .cdr-pc { position: absolute; left: 6px; top: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: cover; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
@@ -9400,7 +9400,24 @@ function drwOf(c, make) {
   const d = drwClean(D) || { v: 1, at: 0, folders: [], items: {}, ups: [] }; if (make && c) c.drawer = d; return d;
 }
 const drwItem = (c, src) => { const D = drwOf(c, true); return D.items[src] || (D.items[src] = {}); };
-function drwChanged(c) { if (c) { drwOf(c, true).at = Date.now(); } save(); renderPsDrawer(); deckPaint(c); }
+function drwChanged(c) { if (c) { drwOf(c, true).at = Date.now(); } save(); renderPsDrawer(); deckPaint(c); try { drwSbSync(c); } catch (e) { } }
+/* the Soundboard folder: every audio file filed there is also a sound on the Soundboard (sound.drw is the drawer file it came from). The files are ordinary drawer items, so they
+   save to the cloud with the project like every other drawer file; a new computer registers them the first time its drawer shows them. */
+async function drwSbSync(c) {
+  if (!c || !(window.tpDesktop && tpDesktop.soundboard && tpDesktop.soundboard.call) || DRW.sbBusy || !plugOn('soundboard')) return; /* only while the Soundboard plug-in is on (Settings › Plug-ins); turning it on registers what is already filed */ const D = drwOf(c), sub = drwSub(c, '~m.sb');
+  const want = D.ups.filter(u => { const it = D.items[u.src] || {}; return it.f && sub.has(it.f) && !it.hid && AUD.test(u.name || ''); }); if (!want.length) return;
+  DRW.sbBusy = 1; try {
+    const lib = (await tpDesktop.soundboard.call('lib:load')) || { presets: [], active: '' }; lib.presets = Array.isArray(lib.presets) ? lib.presets : [];
+    if (!lib.presets.length) { const id = uid(); lib.presets.push({ id, name: 'Main', sounds: [] }); lib.active = id; }
+    const have = new Set(lib.presets.flatMap(p => (p.sounds || []).map(s => s.drw)).filter(Boolean)), todo = want.filter(u => !have.has(u.src)); if (!todo.length) return;
+    const list = []; for (const u of todo) { const b = await DB.get(u.src) || await drwPull(u.src); if (b) list.push({ name: u.name, data: new Uint8Array(await b.arrayBuffer()), src: u.src }); }
+    const made = await tpDesktop.soundboard.call('sounds:importBytes', list.map(x => ({ name: x.name, data: x.data }))); if (!made || !made.length) return;
+    const ents = made.map((m, i) => ({ ...m, drw: (list[i] || {}).src })).filter(m => m.drw);
+    if (window.CompassPlugins && CompassPlugins.soundboard && CompassPlugins.soundboard.ingest && CompassPlugins.soundboard.ingest(ents)) { toast(plural(ents.length, 'sound') + ' added to the Soundboard'); return; }
+    const pr = lib.presets.find(p => p.id === lib.active) || lib.presets[0]; pr.sounds = pr.sounds || [];
+    ents.forEach(a => pr.sounds.push({ id: a.id, file: a.file, name: a.name, color: '#ff0000', emoji: '', hotkey: '', volume: 100, start: 0, end: null, loop: false, fade: 0, fadeIn: 0, fav: false, drw: a.drw }));
+    await tpDesktop.soundboard.call('lib:save', lib); toast(plural(ents.length, 'sound') + ' added to the Soundboard');
+  } catch (e) { } finally { DRW.sbBusy = 0; } }
 /* everything a project can reuse: logo, covers, artist picture, the images in its designs (CD, vinyl and other designs) and imported images */
 function drwAssets(c, count) {
   if (!c) return []; const D = drwOf(c), out = [], seen = new Set(), A = projArtist(c);
@@ -9473,7 +9490,7 @@ const DRW_TPARTS = [['s', 'Versions', 'music'], ['i', 'Instrumental', 'wave'], [
 /* bh-drawer-fx: ONE organization per project. Songs (each song a folder: Versions, Instrumental, Stems & audio, Project files, Lyrics), Artwork (Covers, CDs, Vinyl), Project files,
    Drum kits and Other. The ids are the old ones (a project's Songs is its Master's Tracks, Artwork its Materials), so nothing a user filed moves; the old extra layers
    (the "(Master)" folder, the Songs / Cover Art / CD designs / Vinyl designs groups, a song part's own Project Files) are mapped onto these by drwMig. */
-const DRW_ROOT = [['~m.tr', 'Songs', 'tracks', 'music'], ['~m.mt', 'Artwork', 'mat', 'image'], ['~m.mt.pf', 'Project files', 'pf', 'folder'], ['~m.mt.kt', 'Drum kits', 'mat-kt', 'save'], ['~g-design', 'Other', 'pgrp', 'grid']];
+const DRW_ROOT = [['~m.tr', 'Songs', 'tracks', 'music'], ['~m.tl', 'Tracklist', 'tl', 'list'], ['~m.mt', 'Artwork', 'mat', 'image'], ['~m.mt.pf', 'Project files', 'pf', 'folder'], ['~m.mt.kt', 'Drum kits', 'mat-kt', 'save'], ['~m.sb', 'Soundboard', 'sb', 'vol'], ['~g-design', 'Other', 'pgrp', 'grid']];
 const DRW_ART = DRW_MATS.filter(m => /^(cv|cd|vy)$/.test(m[0]));
 const DRW_MIGMAP = { '~g-songs': '~m.tr', '~g-cover': '~m.mt.cv', '~g-cd': '~m.mt.cd', '~g-vinyl': '~m.mt.vy', '~g-artist': '~g-design', '~m': '' };
 function drwMapRef(id, vers) {
@@ -9663,6 +9680,8 @@ function drwVAssets(c, fid) {
   if (!fid || fid[0] !== '~') return [];
   if (/^~g-/.test(fid)) return drwGrpAssets(c, fid); const D = drwOf(c), out = [], T = drwTrackOf(c, fid);
   const mk = (src, type, name, o) => { const it = D.items[src] || {}; if (!it.hid) out.push({ src, c, type, name: it.name || name, it, vf: fid, ...o }); };
+  if (fid === '~m.tl') { /* Tracklist mode: every song of the tracklist, then its audio versions, to select, play or drag */
+    drwTracks(c, 'm').forEach(x => { const t = x.t; mk('trk:' + t.id, 'audio', x.n + ' ' + dispTitle(t)); (t.versions || []).forEach(v => mk('tv:' + t.id + ':' + v.id, 'ver', dispTitle(t) + ' · ' + (v.name || 'Version'), { tid: t.id, vid: v.id })); }); return out; }
   if (T && !T.part && !T.pf) { const t = T.t; if (String(t.lyrics || '').trim()) mk('lyr:' + t.id, 'lyr', 'Lyrics', { tid: t.id }); return out; } /* the song's own folder: its lyrics (its parts are folders) */
   if (T && (T.part || T.pf)) { const t = T.t, G = t.tmIn || {}, vers = [{ id: t.id, name: dispTitle(t), orig: 1 }, ...(t.versions || [])], used = new Set(), links = (t.links || []).map((L, i) => [L, i, drwLinkSrc(t, L, i, used)]);
     const ver = (x, tid) => mk('tv:' + tid + ':' + x.id, 'ver', x.name || 'Version', { tid, vid: x.id }), lk = ([L, i, src]) => mk(src, 'daw', (L.path || 'Project').split(/[\\/]/).pop(), { tid: t.id, li: i, L });
@@ -9755,6 +9774,7 @@ async function drwDrop(files, c, fid) {
   files = [...files]; if (!c || !files.length) return; if (c.vlib) return drwLibDrop(files, c, fid); /* bh-drawer-styles: any file goes in a Producer or Manager folder */
   const T = drwTrackOf(c, fid), imgs = new Map(); let n = 0, odd = 0, denied = 0;
   for (const f of files) { const nm = f.name || 'File', daw = drwDawOf(nm);
+    if (/^~m\.sb/.test(fid || '') && (AUD.test(nm) || /^audio\//.test(f.type || ''))) { await drwAddFile(c, fid, f, nm.replace(/\.[^.]+$/, '').slice(0, 60) + (nm.match(/\.[^.]+$/) || [''])[0], null, true); n++; toast('Added ' + nm + ' to the Soundboard'); continue; } /* a sound in the Soundboard folder registers on the Soundboard (drwSbSync) */
     if (daw && T) { const np = await drwLinkFile(c, T, daw, f); n++; toast(np ? nm + ': ' + DRW_NOPATH : 'Added ' + nm + ' to ' + dispTitle(T.t) + ' › Project files'); continue; }
     if (isImg(f)) { const to = /^~[\w-]+\.mt$/.test(fid || '') ? fid + '.cv' : fid; if (!drwPaid() && !drwImgFree(to)) { drwNeed('Filing pictures here'); denied = 1; continue; } imgs.set(to || '', [...(imgs.get(to || '') || []), f]); continue; } /* cover pictures are free on every plan; the rest of Materials and your own folders are Artist and up */
     if (daw || DRW_DESIGN.test(nm)) { if (!drwPaid()) { drwNeed('Project and design files'); denied = 1; continue; } const to = drwPfOf(c, fid); await drwAddFile(c, to, f, nm, null, true); n++; toast('Added ' + nm + ' to ' + drwLocName(drwLoc(c.id, to))); continue; }
@@ -10761,7 +10781,7 @@ document.addEventListener('pointerdown', e => { if (e.button !== 0) return; cons
 addEventListener('pointermove', e => {
   const P = DRW.press; if (!P) return; if (!(e.buttons & 1)) { DRW.press = null; return; }
   if (!P.on) { if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 6) return; P.on = true; drwTipHide(); const img = P.el.querySelector('img'), g = document.createElement('div'); g.className = 'cdr-ghost';
-    g.innerHTML = `${img && drwPKind(P.el) === 'a' ? `<img src="${img.src}" alt="">` : drwPType(P.el) === 'audio' ? ico('wave', 22) : ico('folder', 22)}<span>${esc(P.el.querySelector('.cdr-n') ? P.el.querySelector('.cdr-n').textContent : '')}</span>`; document.body.appendChild(g); P.g = g; document.body.classList.add('cdr-dragging'); P.el.classList.add('cdr-drag'); }
+    g.innerHTML = `${img && drwPKind(P.el) === 'a' ? `<img src="${img.src}" alt="">` : drwPKind(P.el) === 'a' ? ico(drwPType(P.el) === 'audio' ? 'wave' : 'sheet', 22) : ico('folder', 22)}<span>${esc(P.el.querySelector('.cdr-n') ? P.el.querySelector('.cdr-n').textContent : '')}</span>`; document.body.appendChild(g); P.g = g; document.body.classList.add('cdr-dragging'); P.el.classList.add('cdr-drag'); }
   e.preventDefault(); P.g.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 12}px)`;
   const D = drwDropAt(e.clientX, e.clientY, drwPKind(P.el), drwPType(P.el)), hot = D && D.el && D.kind !== 'canvas' && D.kind !== 'dg' ? D.el : null; if (D && D.kind === 'dg') { dgMark(D.T); P.dg = true; } else if (P.dg) { dgMark(null); P.dg = false; } if (!P.dgOn && drwPKind(P.el) === 'a') { P.dgOn = true; dgOn(true); } if (P.hot !== hot) { if (P.hot) P.hot.classList.remove('cdr-hot'); if (hot) hot.classList.add('cdr-hot'); P.hot = hot; }
   P.g.classList.toggle('ok', !!D);
@@ -22375,7 +22395,7 @@ function plugPlace() {
 }
 async function plugStart(id) {
   const p = PLUGINS.find(x => x.id === id); if (!p || !plugOn(id)) return;
-  try { await tpDesktop.soundboard.call('enable', true); await plugLoad(); const h = plugHost(); CompassPlugins.soundboard.setup(h); const ws = await tpDesktop.soundboard.call('window:state').catch(() => null); if (ws && ws.open && !UI.sbWin) { UI.sbWin = true; refresh(); } /* the page reloaded while the board is in its own window */ if (UI.sbWin) return; /* in its own window: nothing to mount here */ await p.mount(plugBox(), h); plugPlace(); plugTheme(); }
+  try { await tpDesktop.soundboard.call('enable', true); (async () => { for (const c of S.cols) await drwSbSync(c); })().catch(() => { }); await plugLoad(); const h = plugHost(); CompassPlugins.soundboard.setup(h); const ws = await tpDesktop.soundboard.call('window:state').catch(() => null); if (ws && ws.open && !UI.sbWin) { UI.sbWin = true; refresh(); } /* the page reloaded while the board is in its own window */ if (UI.sbWin) return; /* in its own window: nothing to mount here */ await p.mount(plugBox(), h); plugPlace(); plugTheme(); }
   catch (e) { toast((p.name) + ' could not start: ' + (e.message || e)); }
 }
 async function plugToggle(id, el) {

@@ -391,7 +391,7 @@ async function ingest(added) {
   let trimmed = 0;
   for (const a of added) {
     const sound = {
-      id: a.id, file: a.file, name: a.name, color: '#ff0000',
+      id: a.id, file: a.file, name: a.name, color: '#ff0000', ...(a.drw ? { drw: a.drw } : {}),
       emoji: '', hotkey: '', volume: 100, start: 0, end: null, loop: false, fade: 0, fadeIn: 0, fav: false,
     };
     try {
@@ -1334,6 +1334,7 @@ init();
 
 /* =========================== plug-in shutdown ===========================
    Compass turns the plug-in off (or its window closes): stop every sound, release the mic and keys, save, close the audio contexts. */
+sbHost.on('ingest', (list) => { ingest(Array.isArray(list) ? list : []).catch(() => {}); }); // sounds from the Content Drawer's Soundboard folder
 sbHost.on('unmount', async () => {
   try { engine.stopAll(); } catch (e) {}
   try { if (micSource) micSource.disconnect(); } catch (e) {}

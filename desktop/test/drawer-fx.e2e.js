@@ -61,7 +61,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
     console.log('One organization, a distinct tint and a peek for each folder');
     await go(cid);
-    ok((await names()).join() === 'Songs,Artwork,Project files,Drum kits,Other,Moodboard', 'the project folder is Songs, Artwork, Project files, Drum kits, Other (and your own folders)', await names());
+    ok((await names()).join() === 'Songs,Tracklist,Artwork,Project files,Drum kits,Soundboard,Other,Moodboard', 'the project folder is Songs, Artwork, Project files, Drum kits, Other (and your own folders)', await names());
     const tints = await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-f')].map(a => getComputedStyle(a).getPropertyValue('--tint').trim()));
     ok(tints.every(t => /accent|#78bcff/.test(t)), 'each of the five follows the theme accent (owner: the drawer matches the theme)', tints);
     const T = await tiles(); ok(T.every(t => t.pics >= 1 && t.w >= 60 && t.h >= 60 && t.name), 'every folder tile has a name and a picture', T);
@@ -189,7 +189,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await ev(() => { S.cd.drwSort = 'size'; drwPaint(); }); await sleep(1200);
     ok(await ev(() => document.querySelector('#cdrsort span').textContent === 'Sort: Size' && document.querySelectorAll('#cdrgrid .cdr-a').length > 3), 'Size sorts too');
     await ev(() => { S.cd.drwSort = 'recent'; drwPaint(); });
-    await go(cid); ok((await names()).slice(0, 5).join() === 'Songs,Artwork,Project files,Drum kits,Other', 'whatever the sort, the five folders keep their fixed order', await names());
+    await go(cid); ok((await names()).slice(0, 7).join() === 'Songs,Tracklist,Artwork,Project files,Drum kits,Soundboard,Other', 'whatever the sort, the five folders keep their fixed order', await names());
     await ev(([c]) => { const x = col(c); x.type = 'ep'; drwPaint(); }, [cid]); await go('');
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join().includes('EPs')), 'projects are grouped by kind with small headers when there is more than one (Albums, EPs…)');
     await ev(([c]) => { col(c).type = 'album'; drwPaint(); }, [cid]);

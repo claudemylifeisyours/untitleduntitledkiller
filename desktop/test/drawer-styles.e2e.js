@@ -63,7 +63,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
     console.log('Artist: exactly as today');
     await go(P.a); const root = await names();
-    ok(root.slice(0, 5).join() === 'Songs,Artwork,Project files,Drum kits,Other' && root.includes('Old Folder') && !root.some(n => /Master/.test(n)), 'Artist: a project opens on Songs, Artwork, Project files, Drum kits and Other, beside its own folders', root);
+    ok(root.slice(0, 7).join() === 'Songs,Tracklist,Artwork,Project files,Drum kits,Soundboard,Other' && root.includes('Old Folder') && !root.some(n => /Master/.test(n)), 'Artist: a project opens on Songs, Artwork, Project files, Drum kits and Other, beside its own folders', root);
     await go('');
     ok((await tree()).join('|').startsWith('Content Drawer|Projects'), 'Artist: the tree is Content Drawer, then the Creator’s types', await tree());
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a[data-kind="t"] .cdr-n')].map(e => e.textContent).join()) === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Artist: the types to browse are Projects, Albums, Album Covers, CDs, Vinyls (the projects themselves are listed above them)');
