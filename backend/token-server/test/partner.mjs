@@ -104,6 +104,27 @@ ok('sales only show my releases', (await call('/v1/me/sales', { as: FRIEND })).j
 const site = await mf.dispatchFetch('http://x/artists'); const html = await site.text();
 ok('the Artists site is served as a page', site.status === 200 && /Music Store for Artists/.test(html) && /frame-ancestors/.test(site.headers.get('content-security-policy') || '') && /text\/html/.test(site.headers.get('content-type')));
 { const sc = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x => x[1]).sort((a, b) => b.length - a.length)[0]; let good = true; try { new Function(sc); } catch (e) { good = e.message; } ok('its script parses', good === true, good); }
+// "Add from my library": the artist's cloud library (users/<uid>/library.json) -> a release, copied inside the cloud
+{ const R2 = await mf.getR2Bucket('FILES'), put = (k, u8) => R2.put(k, Uint8Array.from(u8).buffer), pngB = Buffer.from(PNG.split(',')[1], 'base64');
+  ok('an empty cloud library lists no projects', (await call('/v1/me/library', { as: PT })).j.empty === true);
+  ok('the library needs a sign-in', (await call('/v1/me/library')).s === 401);
+  await put('users/p1111111/library.json', new TextEncoder().encode(JSON.stringify({ app: 'Compass', v: 2, cols: [{ id: 'col1', name: 'Blue Hour', artists: ['Pat'], type: 'album', cover: 'cv1', tracks: ['t1', 't2', 't3', 't4'], inCloud: true }, { id: 'col2', name: 'Local only', tracks: [], inCloud: false }],
+    tracks: [{ id: 't1', title: 'Opening', ext: 'wav' }, { id: 't2', title: 'Mid / Tide', ext: 'mp3', versions: [{ id: 'v2', ext: 'flac' }], ver: 'v2' }, { id: 't3', title: 'Not uploaded', ext: 'wav' }, { id: 't4', title: 'Notes', ext: 'txt' }] })));
+  await put('users/p1111111/files/t1', Buffer.alloc(3000, 1)); await put('users/p1111111/files/v2', Buffer.alloc(5000, 2)); await put('users/p1111111/files/art:cv1', pngB);
+  const lib = await call('/v1/me/library', { as: PT }); ok('the project list shows cloud projects with song counts and the cover key', lib.j.projects.length === 1 && lib.j.projects[0].name === 'Blue Hour' && lib.j.projects[0].songCount === 3 && lib.j.projects[0].cover === 'art:cv1', lib.j);
+  const one = await call('/v1/me/library/col1', { as: PT }); ok('one project lists its audio songs and which are in the cloud', one.s === 200 && one.j.songs.length === 3 && one.j.songs[0].inCloud && one.j.songs[1].ext === 'flac' && one.j.songs[1].inCloud && !one.j.songs[2].inCloud, one.j);
+  ok('someone else cannot see it', (await call('/v1/me/library/col1', { as: FRIEND })).s === 404);
+  const rr = (await call('/v1/me/releases', { as: ADMIN, body: { title: 'Blue Hour', artist: 'Pat', id: 'blue-hour-test', price: 300 } })).j.release.id;
+  await db.prepare("UPDATE releases SET owner_uid = 'p1111111' WHERE id = ?").bind(rr).run();
+  const im = await call(`/v1/me/releases/${rr}/import`, { as: PT, body: { colId: 'col1' } });
+  ok('import copies cover and the songs that are in the cloud, in order, numbered', im.s === 200 && im.j.cover === true && im.j.added.join('|') === '01 Opening.wav|02 Mid Tide.flac' && im.j.release.songs.join('|') === '01 Opening.wav|02 Mid Tide.flac' && !!im.j.release.cover, im.j);
+  ok('songs that are not in the cloud are skipped with a reason', im.j.skipped.length === 2 && /cloud/.test(im.j.skipped[0].why), im.j.skipped);
+  ok('the files are stored in the release', !!(await R2.head(`releases/${rr}/cover.png`)) && !!(await R2.head(`releases/${rr}/01 Opening.wav`)));
+  const im2 = await call(`/v1/me/releases/${rr}/import`, { as: PT, body: { colId: 'col1', songs: ['t2', 't1'], cover: false } });
+  ok('importing again adds the picked songs after the others', im2.s === 200 && im2.j.cover === false && im2.j.added.length === 2 && im2.j.release.songs.length === 4, im2.j);
+  ok('an unknown project is refused', (await call(`/v1/me/releases/${rr}/import`, { as: PT, body: { colId: 'nope' } })).s === 404);
+  ok('another account cannot import into my release', (await call(`/v1/me/releases/${rr}/import`, { as: FRIEND, body: { colId: 'col1' } })).s === 404);
+}
 // admin: list, takedown, restore, revoke
 const L = await call('/v1/admin/partners', { as: ADMIN }); ok('admin sees the partner and what they published', L.j.partners.find(x => x.uid === 'p1111111').releases.some(r => r.id === id), L.j);
 ok('only admins take down', (await call(`/v1/admin/partner-release/${id}/takedown`, { as: PT, body: {} })).s === 403);

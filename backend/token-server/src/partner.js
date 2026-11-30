@@ -18,6 +18,8 @@
 //   POST   /v1/me/releases/:id/unlist                  take it out of the Store (the creator can; a takedown by Compass stays)
 //   DELETE /v1/me/releases/:id                         remove a draft nobody has a copy of
 //   POST   /v1/me/releases/:id/cover {data}            the cover: { data: 'data:image/(jpeg|png|webp);base64,...' }
+//   GET    /v1/me/library  |  /v1/me/library/:colId   my cloud library's projects | one project's songs (what the desktop app synced)
+//   POST   /v1/me/releases/:id/import {colId, songs?, cover?}   copy that project's cover and songs into the release (inside the cloud)
 //   POST   /v1/me/releases/:id/file {name, data}       a song up to 8 MB: { data: base64 }; bigger songs: mpu below
 //   POST   /v1/me/releases/:id/mpu {name}              start a big song (5 MiB parts)  -> { uploadId }
 //   POST   /v1/me/releases/:id/mpu/:n {name, uploadId, data}   one part (exactly 5 MiB, the last may be smaller) -> { partNumber, etag }
@@ -53,6 +55,13 @@ const b64 = s => { try { const bin = atob(s); const u = new Uint8Array(bin.lengt
 const fileName = n => { const t = String(n == null ? '' : n).replace(/[\\/]/g, '_').replace(/\s+/g, ' ').trim(); return t && t.length <= 200 && !CTRL.test(t) && !t.startsWith('.') ? t : null; };
 const sniff = u => !u ? null : u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47 ? 'png' : u[0] === 0xff && u[1] === 0xd8 && u[2] === 0xff ? 'jpg' : u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46 && u[8] === 0x57 && u[9] === 0x45 ? 'webp' : null;
 const dataUrl = (s, types) => { const m = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(String(s || '')); if (!m) return null; const u = b64(String(s).slice(m[0].length)); const k = sniff(u); return u && k && types.includes(k) && m[1] === IMG[k] ? { bytes: u, ext: k } : null; };
+
+/* the artist's Compass cloud library (users/<uid>/library.json, written by the desktop app): projects and their songs, for "Add from my library" */
+const libTkey = t => (t.ver && (t.versions || []).some(v => v.id === t.ver)) ? t.ver : t.id;
+const libExt = t => { const v = (t.versions || []).find(x => x.id === t.ver); return String((v && v.ext) || t.ext || '').replace(/^\./, '').toLowerCase(); };
+const libOk = k => typeof k === 'string' && /^[A-Za-z0-9:_.-]{1,120}$/.test(k);
+async function readLib(env, uid) { try { const o = env.FILES && await env.FILES.get(`users/${uid}/library.json`); const d = o ? JSON.parse(await o.text()) : null; return d && Array.isArray(d.cols) && Array.isArray(d.tracks) ? d : null; } catch (e) { return null; } }
+const libSongs = (lib, c) => { const by = new Map(lib.tracks.filter(t => t && typeof t.id === 'string').map(t => [t.id, t])); return (Array.isArray(c.tracks) ? c.tracks : []).map(id => by.get(id)).filter(Boolean); };
 
 async function audit(env, user, action, target, detail) { try { await env.DB.prepare('INSERT INTO admin_audit (at, uid, email, action, target, detail) VALUES (?, ?, ?, ?, ?, ?)').bind(Date.now(), user.uid, user.email || null, action, target || null, detail ? JSON.stringify(detail).slice(0, 2000) : null).run(); } catch (e) { } }
 const has034 = async env => { try { await env.DB.prepare('SELECT owner_uid FROM releases LIMIT 1').first(); await env.DB.prepare('SELECT uid FROM partners LIMIT 1').first(); return true; } catch (e) { return false; } };
@@ -93,7 +102,7 @@ async function grantPartner(env, user, uid, note) {
 }
 
 export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, releaseSeen }) {
-  const mine = p === '/v1/me/partner' || p === '/v1/me/partner/apply' || p === '/v1/me/sales' || p === '/v1/me/releases' || p.startsWith('/v1/me/releases/'), adm = p.startsWith('/v1/admin/partners') || p.startsWith('/v1/admin/partner-apps') || p.startsWith('/v1/admin/partner-release/'), pub = /^\/v1\/store\/[^/]+\/vinyl\/[a-zA-Z]{2,12}$/.test(p);
+  const mine = p === '/v1/me/partner' || p === '/v1/me/partner/apply' || p === '/v1/me/sales' || p === '/v1/me/releases' || p.startsWith('/v1/me/releases/') || p === '/v1/me/library' || p.startsWith('/v1/me/library/'), adm = p.startsWith('/v1/admin/partners') || p.startsWith('/v1/admin/partner-apps') || p.startsWith('/v1/admin/partner-release/'), pub = /^\/v1\/store\/[^/]+\/vinyl\/[a-zA-Z]{2,12}$/.test(p);
   if (!mine && !adm && !pub) return null;
   const DB = env.DB; let _b; const jbody = async () => _b !== undefined ? _b : (_b = await req.json().then(v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}).catch(() => ({})));
   const big = (max) => { const cl = +(req.headers.get('content-length') || 0); return cl > max; };
@@ -201,6 +210,17 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     return json({ ok: true, release: relOut(await DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first()) });
   }
 
+  if (p === '/v1/me/library' && m === 'GET') { // the projects in my cloud library
+    const lib = await readLib(env, user.uid); if (!lib) return json({ projects: [], empty: true });
+    return json({ projects: lib.cols.filter(c => c && typeof c.id === 'string' && !c.example && c.inCloud !== false && Array.isArray(c.tracks)).slice(0, 300).map(c => ({ id: c.id, name: String(c.name || 'Untitled project').slice(0, 200), type: c.type || 'album', artists: (Array.isArray(c.artists) ? c.artists : []).filter(a => typeof a === 'string').slice(0, 5), songCount: libSongs(lib, c).filter(t => AUDIO[libExt(t)]).length, cover: c.cover ? 'art:' + c.cover : null })) });
+  }
+  { const lm = p.match(/^\/v1\/me\/library\/([A-Za-z0-9_-]{1,40})$/); if (lm && m === 'GET') { // one project: its songs, and which of them are really in the cloud
+    const lib = await readLib(env, user.uid), c = lib && lib.cols.find(x => x && x.id === lm[1]); if (!c) return fail(404, 'No such project in your cloud library');
+    const songs = libSongs(lib, c).filter(t => AUDIO[libExt(t)]).slice(0, MAX_FILES), have = await Promise.all(songs.map(t => libOk(libTkey(t)) ? env.FILES.head(`users/${user.uid}/files/${libTkey(t)}`) : null));
+    return json({ id: c.id, name: String(c.name || '').slice(0, 200), artists: (Array.isArray(c.artists) ? c.artists : []).filter(a => typeof a === 'string').slice(0, 5), cover: c.cover ? 'art:' + c.cover : null,
+      songs: songs.map((t, i) => ({ id: t.id, title: String(t.title || 'Untitled').slice(0, 200), ext: libExt(t), size: have[i] ? have[i].size : 0, inCloud: !!have[i] })) }); } }
+  if (p.startsWith('/v1/me/library')) return fail(404, 'Not found');
+
   const rm = p.match(/^\/v1\/me\/releases\/([^/]+)(?:\/(.+))?$/); if (!rm) return fail(404, 'Not found');
   let id; try { id = decodeURIComponent(rm[1]); } catch (e) { return fail(400, 'Bad address'); } const sub = rm[2] || '';
   if (!ID.test(id)) return fail(404, 'No such release of yours');
@@ -253,6 +273,27 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     if (big(12e6)) return fail(413, 'Keep the cover under 8 MB'); const b = await jbody(), im = dataUrl(b.data, ['jpg', 'png', 'webp']); if (!im) return fail(400, 'Send { data: a data: URL of a JPEG, PNG or WebP picture }'); if (im.bytes.length > 8e6) return fail(413, 'Keep the cover under 8 MB');
     const name = 'cover.' + im.ext; await env.FILES.put(`releases/${id}/${name}`, im.bytes, { httpMetadata: { contentType: IMG[im.ext] } });
     if (rel.cover && rel.cover !== name) await env.FILES.delete(`releases/${id}/${rel.cover}`); await touch({ cover: name }); return json({ ok: true, cover: relOut(rel).cover });
+  }
+  if (sub === 'import' && m === 'POST') { // songs and cover from a project in my own cloud library, copied inside the cloud (nothing is downloaded or sent again)
+    if (await hit(env, user.uid + ':relimp', 30, 3600e3)) return fail(429, 'Slow down a little');
+    const b = await jbody(), lib = await readLib(env, user.uid); if (!lib) return fail(404, 'Your cloud library is empty. Turn on Cloud sync in Compass Music Player first.');
+    const c = lib.cols.find(x => x && x.id === b.colId); if (!c) return fail(404, 'No such project in your cloud library');
+    const all = libSongs(lib, c), want = Array.isArray(b.songs) ? [...new Set(b.songs.map(String))] : all.map(t => t.id), by = new Map(all.map(t => [t.id, t]));
+    const list = files(), added = [], skipped = []; let n = list.filter(f => AUDIO[ext(f)]).length;
+    for (const sid of want) { const t = by.get(sid); if (!t) { skipped.push({ id: sid, why: 'Not in that project' }); continue; }
+      const e = libExt(t), key = libTkey(t), title = String(t.title || 'Untitled');
+      if (!AUDIO[e] || !libOk(key)) { skipped.push({ id: sid, title, why: 'Not an audio file Compass can store' }); continue; }
+      if (list.length >= MAX_FILES) { skipped.push({ id: sid, title, why: 'A release holds up to ' + MAX_FILES + ' songs' }); continue; }
+      const o = await env.FILES.get(`users/${user.uid}/files/${key}`); if (!o) { skipped.push({ id: sid, title, why: 'Not in your cloud yet (sync that project from the desktop app)' }); continue; }
+      if (o.size > PART * MAX_PARTS) { skipped.push({ id: sid, title, why: 'Too big for a release song' }); continue; }
+      const name = songName(String(++n).padStart(2, '0') + ' ' + title.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) + '.' + e); if (!name) { skipped.push({ id: sid, title, why: 'The song name is not allowed' }); continue; }
+      if (list.includes(name)) { skipped.push({ id: sid, title, why: 'A song with that name is already there' }); continue; }
+      await env.FILES.put(`releases/${id}/${name}`, o.body, { httpMetadata: { contentType: AUDIO[e] } }); list.push(name); added.push(name); }
+    if (added.length) await setFiles(list);
+    let cover = false;
+    if (b.cover !== false && c.cover && libOk('art:' + c.cover)) { const o = await env.FILES.get(`users/${user.uid}/files/art:${c.cover}`);
+      if (o && o.size <= 8e6) { const u = new Uint8Array(await o.arrayBuffer()), k = sniff(u); if (k) { const name = 'cover.' + k; await env.FILES.put(`releases/${id}/${name}`, u, { httpMetadata: { contentType: IMG[k] } }); if (rel.cover && rel.cover !== name) await env.FILES.delete(`releases/${id}/${rel.cover}`); await touch({ cover: name }); cover = true; } } }
+    await audit(env, user, 'release-import', id, { col: c.id, songs: added.length, cover }); return json({ ok: true, added, skipped, cover, release: relOut(rel) });
   }
   if (sub === 'file' && m === 'POST') {
     if (big(MAX_SMALL * 1.4 + 1000)) return fail(413, 'Songs over 8 MB are sent in parts'); const b = await jbody(), name = songName(b.name); if (!name) return fail(400, 'Use a song file: WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF');
