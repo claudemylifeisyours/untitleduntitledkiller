@@ -85,7 +85,7 @@ function stand(req, res) {
     const before = await ev(id => col(id).tracks.map(t => trk(t).title).join('|'), A);
 
     /* 1. the JSON the page loads, after a browser check */
-    await ev(id => act('ut-open', { dataset: { id } }), A); await sleep(400);
+    await ev(id => utOpen(id), A); await sleep(400);
     ok(await ev(() => /Untitled window/.test($('#modal').textContent)), 'the dialog says the project opens in an Untitled window');
     await look('https://untitled.stream/library/project/api1');
     const uw = await utPage(); ok(!!uw, 'the Untitled window opens');
@@ -124,7 +124,7 @@ function stand(req, res) {
     ok((await coverRGB(A)).join() === '200,30,30', 'the cover is the one from Untitled', await coverRGB(A));
 
     /* 2. __NEXT_DATA__ */
-    await ev(id => act('ut-open', { dataset: { id } }), A); await sleep(300); await look('https://untitled.stream/library/project/next1');
+    await ev(id => utOpen(id), A); await sleep(300); await look('https://untitled.stream/library/project/next1');
     ok(await waitBar(/Project found: “Blue Hour”, 4 songs/), 'the page\'s own data (__NEXT_DATA__) is recognised', await bar());
     await w.click('#utbar-use'); const P2 = await preview();
     ok(P2.rows.map(r => r.split(' > ')[0]).join('|') === '1 Bonus One|2 Third|3 Intro|4 Second Song' && P2.cover && P2.artist === 'Ana', 'order, artist and the relative cover from __NEXT_DATA__', P2);
@@ -132,7 +132,7 @@ function stand(req, res) {
     ok(await ev(id => col(id).tracks.map(t => trk(t).title).join('|'), A) === 'Bonus One|Third|Intro|Second Song' && (await coverRGB(A)).join() === '30,160,40', 'Apply again: new order and cover');
 
     /* 3. the page's own rows only */
-    await ev(id => act('ut-open', { dataset: { id } }), A); await sleep(300); await look('https://untitled.stream/library/project/dom1');
+    await ev(id => utOpen(id), A); await sleep(300); await look('https://untitled.stream/library/project/dom1');
     ok(await waitBar(/Project found: “Rough Tape”, 4 songs/), 'rows on the page are recognised when there is no data', await bar());
     await w.click('#utbar-use'); const P3 = await preview();
     ok(P3.rows.map(r => r.split(' > ')[0]).join('|') === '1 Second Song|2 Intro|3 Bonus One|4 Third', 'the rows in page order; the menu and the other projects are left out', P3.rows);
@@ -141,7 +141,7 @@ function stand(req, res) {
     ok((await coverRGB(A)).join() === '30,60,220', 'the DOM cover is applied', await coverRGB(A));
 
     /* 4. a title and a cover, no tracklist */
-    await ev(id => act('ut-open', { dataset: { id } }), A); await sleep(300); await look('https://untitled.stream/library/project/nolist');
+    await ev(id => utOpen(id), A); await sleep(300); await look('https://untitled.stream/library/project/nolist');
     ok(await waitBar(/Found “Loose Tape”\. The track order has not been recognised/), 'title and cover without a tracklist: the bar says so', await bar());
     ok((await bar()).use, '…and Use this project is still on');
     await w.click('#utbar-use'); const P4 = await preview();
@@ -152,7 +152,7 @@ function stand(req, res) {
     await w.click('#modal [data-act="close-modal"]'); await sleep(300);
 
     /* 5. nothing to read: the error, then Save details for support */
-    await ev(id => act('ut-open', { dataset: { id } }), A); await sleep(300); await look('https://untitled.stream/library/project/none');
+    await ev(id => utOpen(id), A); await sleep(300); await look('https://untitled.stream/library/project/none');
     ok(await waitBar(/No project has been recognised/), 'a page with no project: the bar says so', await bar());
     await sleep(800); await w.click('#utbar-use');
     ok(await waitBar(/No project was found in the Untitled window yet/), 'Use this project explains what to do', await bar());
@@ -171,7 +171,8 @@ function stand(req, res) {
     /* 6. closing the Untitled window itself */
     await look('https://untitled.stream/library/project/dom1'); await utPage(); await waitBar(/Project found/);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(b => b.getParentWindow()).close()); await sleep(800);
-    ok(await ev(() => !$('#utbar') && UI.modal && UI.modal.kind === 'utmatch' && /window was closed/.test($('#ut-st').textContent)), 'closing the Untitled window brings the dialog back and says so');
+    ok(await ev(() => !$('#utbar') && UI.modal && UI.modal.kind === 'utgrid' && /window was closed/.test($('#ug-body').textContent) && !!$('[data-act="ug-retry"]')), 'closing the Untitled window brings the dialog back with a message and Retry (bh-utgrid)');
+    await ev(() => { closeModal(); utOpen(UI.ut ? UI.ut.id : A); }); await sleep(300);
     ok(await ev(() => { $('#ut-link').value = 'https://evil.example/library/project/x'; return true; }), 'set a bad link');
     await w.click('#modal [data-act="ut-look"]'); await sleep(300);
     ok(/not an Untitled project link/.test(await ev(() => $('#ut-st').textContent)) && (await wins()).length === 1, 'a link that is not untitled.stream opens nothing');
