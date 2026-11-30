@@ -56,7 +56,7 @@ import { artistNames } from './artists.js';
 import { hit, clientIp, slowDown, parseRange } from './limits.js';
 import { mutesOn, notMuted } from './profiles.js';
 import { rankForYou, rankCursor, readRankCursor } from './rank.js';
-import { communityPostOk } from './communities.js'; // posting into a community (036)
+import { communityPostOk, communityBadges } from './communities.js'; // posting into a community (036)
 import { streamNotifQueries } from './stream.js'; // tips and timed comments in Notifications (036)
 import { extrasFor, pollOut, extrasOnCreate, extrasOnDelete, previewLater, followingFeed, profileTab, notifQueries, trending, cleanPoll, THREAD_MAX } from './feed2.js'; // bh-social-x (025)
 import { previewOut } from './linkpreview.js';
@@ -195,8 +195,8 @@ function songOut(r) {
 /** Posts as apps get them. viewer: who reads (polls, quotes); opt.nested: a quoted post (its own quote isn't embedded again). */
 export async function postsOut(env, rows, viewer, opt = {}) {
   if (!rows.length) return [];
-  const rels = await releasesOf(env, rows.map(r => r.release)), X = await extrasFor(env, opt.nested ? rows.map(r => ({ ...r, quote_of: null })) : rows, viewer), now = Date.now();
-  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle), artist: !!r.a_artist_on }, text: r.text,
+  const rels = await releasesOf(env, rows.map(r => r.release)), CB = await communityBadges(env, rows.map(r => r.uid)), X = await extrasFor(env, opt.nested ? rows.map(r => ({ ...r, quote_of: null })) : rows, viewer), now = Date.now();
+  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle), artist: !!r.a_artist_on, community: CB[r.uid] || null }, text: r.text,
     media: (() => { try { return (JSON.parse(r.media || '[]') || []).map(m => ({ url: pic(m.key), w: m.w, h: m.h })); } catch (e) { return []; } })(),
     release: r.release ? rels[r.release] || null : null, song: songOut(r), reply_to: r.reply_to || null, community: r.community || null, created: r.created, likes: r.likes, liked: !!r.a_liked, replies: r.replies,
     reposts: r.reposts || 0, reposted: !!r.a_reposted, quotes: r.quotes || 0, bookmarked: !!r.a_bookmarked, views: r.views || 0, edited: r.edited || null,

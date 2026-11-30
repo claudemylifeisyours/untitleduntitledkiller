@@ -36,3 +36,5 @@ CREATE TABLE IF NOT EXISTS community_members (community TEXT NOT NULL, uid TEXT 
 CREATE INDEX IF NOT EXISTS community_members_uid ON community_members(uid, banned);
 ALTER TABLE posts ADD COLUMN community TEXT;
 CREATE INDEX IF NOT EXISTS posts_community ON posts(community, created);
+-- One community at a time, ranks. community_members.rank: a custom rank the owner or a moderator gave ("Producer", "OG"); NULL = the role (Owner, Moderator, Member).
+ALTER TABLE community_members ADD COLUMN rank TEXT;

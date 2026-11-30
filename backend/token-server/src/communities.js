@@ -3,11 +3,15 @@
 //   POST   /v1/communities {name, about?, rules?, tag?, official?, channel?}   make one (you become its owner). official: artist profiles only; it shows their seal.
 //   GET    /v1/communities/:slug                                       { community: card + rules, pinned: [post], role, banned }
 //   PUT    /v1/communities/:slug {about, rules, tag, avatar: {data}, banner: {data}}   owner or moderator; {name, channel} owner only; avatar/banner null clears
-//   POST   /v1/communities/:slug/join, /leave                          join or leave (the owner cannot leave; a banned person cannot join)
+//   POST   /v1/communities/:slug/join {leave?}, /leave                 join or leave. A person is in ONE community at a time: joining (or making) another answers 409 code one_community
+//                                                                      with { current }; send leave: true to leave the current one and join in one step. The owner cannot leave
+//                                                                      (code owner_cannot_leave): hand it over (transfer) or close it. A banned person cannot join.
+//   POST   /v1/communities/:slug/transfer {handle}                     the owner hands ownership to a member (not an official community)
+//   GET    /v1/u/:handle/community, GET /v1/me/community               the community someone is in, for the badge: { community: { slug, name, avatar, official, role, rank, label, since } | null }
 //   GET    /v1/communities/:slug/posts?cursor=                         the community's own feed: { posts, next }
 //   POST   /v1/posts {..., community: slug | id}                       post into a community (members only; src/posts.js)
 //   GET    /v1/communities/:slug/members?cursor=                       { members: [{ handle, name, avatar, verified, role, banned }], next }
-//   POST   /v1/communities/:slug/members/:handle {action}              moderators: remove | ban | unban; owner: mod | unmod
+//   POST   /v1/communities/:slug/members/:handle {action, rank?}       moderators: remove | ban | unban | rank (rank: up to 24 characters, '' clears; moderators rank members, the owner anyone); owner: mod | unmod
 //   DELETE /v1/communities/:slug/posts/:id                             moderators: take a post out of the community (it stays on its author's profile)
 //   POST   /v1/communities/:slug/pins {post, pin}                      moderators: pin (up to 3) or unpin a post of the community
 //   DELETE /v1/communities/:slug                                       the owner closes the community
@@ -16,7 +20,7 @@
 // and removing or banning someone also removes them from it. Admin: /v1/admin/communities (see, search, take down; members and posts) via src/panel-api.js.
 import { hit, slowDown, readObj } from './limits.js';
 import { postsOut, visible, page, idOk, readPicture, PAGE } from './posts.js';
-import { getProfile, isFounder } from './profiles.js';
+import { getProfile, getProfileByHandle, isBlocked, isFollowing, isFounder } from './profiles.js';
 
 export const LIMITS = Object.freeze({ name: 50, about: 300, rules: 1000, ownedMax: 10, perDay: 3, pins: 3 });
 const rid = (n = 8) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -30,6 +34,16 @@ const CARD = `c.*, o.handle o_handle, o.name o_name, o.artist o_artist, o.verifi
 const FROM = `FROM communities c JOIN profiles o ON o.uid = c.owner LEFT JOIN community_members m ON m.community = c.id AND m.uid = ?1`;
 const card = (r, full = false) => ({ id: r.id, slug: r.slug, name: r.name, about: r.about, tag: r.tag || null, avatar: pic(r.avatar), banner: pic(r.banner), members: r.members, official: !!r.official, access: r.access, channel: r.channel || null,
   owner: { handle: r.o_handle, name: (r.official && r.o_artist) || r.o_name || '', avatar: pic(r.o_avatar), verified: !!r.o_verified, founder: isFounder(r.o_handle) }, role: r.my_role && !r.my_banned ? r.my_role : null, created: r.created, ...(full ? { rules: r.rules } : {}) });
+const ROLE = { owner: 'Owner', mod: 'Moderator', member: 'Member' };
+export const rankOk = v => typeof v === 'string' && v.length <= 24 && !/[\u0000-\u001f\u007f<>]/.test(v);
+const badgeOut = r => ({ slug: r.slug, name: r.name, avatar: pic(r.avatar), official: !!r.official, role: r.role, rank: r.rank || null, label: r.rank || ROLE[r.role] || 'Member', since: r.at });
+/** The community each of these accounts is in (one at a time), for badges: { uid: badge }. Never throws (before migration 036 there is none). */
+export async function communityBadges(env, uids) {
+  const want = [...new Set((uids || []).filter(Boolean))]; if (!want.length) return {};
+  try { const rows = (await env.DB.prepare("SELECT k.uid, k.role, k.rank, k.at, c.slug, c.name, c.avatar, c.official FROM community_members k JOIN communities c ON c.id = k.community WHERE k.uid IN (SELECT value FROM json_each(?)) AND k.banned = 0 AND c.removed = 0").bind(JSON.stringify(want)).all()).results;
+    return Object.fromEntries(rows.map(r => [r.uid, badgeOut(r)])); } catch (e) { return {}; }
+}
+const currentOf = (env, uid) => env.DB.prepare("SELECT c.id, c.slug, c.name, c.channel, k.role FROM community_members k JOIN communities c ON c.id = k.community WHERE k.uid = ? AND k.banned = 0 AND c.removed = 0 LIMIT 1").bind(uid).first();
 const find = (env, viewer, key) => env.DB.prepare(`SELECT ${CARD} ${FROM} WHERE (c.slug = ?2 OR c.id = ?2) AND c.removed = 0`).bind(viewer || '', String(key)).first();
 const isMod = r => r && (r.my_role === 'owner' || r.my_role === 'mod') && !r.my_banned;
 
@@ -49,7 +63,7 @@ const recount = (env, id) => env.DB.prepare('UPDATE communities SET members = (S
 
 export async function communitiesRoute(req, env, ctx) {
   const url = new URL(req.url), p = url.pathname, m = req.method;
-  if (!(p === '/v1/communities' || p.startsWith('/v1/communities/') || p.startsWith('/v1/pub/communities/'))) return null;
+  if (!(p === '/v1/communities' || p.startsWith('/v1/communities/') || p.startsWith('/v1/pub/communities/') || p === '/v1/me/community' || /^\/v1\/u\/[^/]+\/community$/.test(p))) return null;
   const { json, fail } = ctx;
   try {
     if (p.startsWith('/v1/pub/communities/')) {
@@ -58,6 +72,12 @@ export async function communitiesRoute(req, env, ctx) {
       return new Response(obj.body, { headers: { 'content-type': EXT[pm[3]], 'content-length': String(obj.size), 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'access-control-allow-origin': '*' } });
     }
     const u = await ctx.signedIn(), V = u ? u.uid : '';
+    if (p === '/v1/me/community' && m === 'GET') { if (!u) return fail(401, 'Sign in first'); return json({ community: (await communityBadges(env, [u.uid]))[u.uid] || null }); }
+    { const um = p.match(/^\/v1\/u\/([^/]+)\/community$/); if (um && m === 'GET') {
+      let h = ''; try { h = decodeURIComponent(um[1]).replace(/^@/, '').toLowerCase(); } catch (e) { } const t = h && await getProfileByHandle(env, h); if (!t) return fail(404, 'No such profile');
+      if (V && V !== t.uid && (await isBlocked(env, V, t.uid))) return fail(404, 'No such profile');
+      if (t.private && t.uid !== V && !(V && (await isFollowing(env, V, t.uid)) === 'ok')) return json({ community: null });
+      return json({ community: (await communityBadges(env, [t.uid]))[t.uid] || null }); } }
     if (p === '/v1/communities' && m === 'GET') {
       const q = url.searchParams, tab = q.get('tab') || 'discover', off = Math.max(0, parseInt(q.get('cursor'), 10) || 0), s = String(q.get('q') || '').trim().slice(0, 50).replace(/[\\%_]/g, c => '\\' + c);
       if (tab === 'mine' && !u) return fail(401, 'Sign in first');
@@ -75,6 +95,9 @@ export async function communitiesRoute(req, env, ctx) {
       if (b.official && !me.artist_on) return fail(403, 'Official communities are for artist profiles.');
       if ((await env.DB.prepare("SELECT COUNT(*) n FROM communities WHERE owner = ? AND removed = 0").bind(u.uid).first()).n >= LIMITS.ownedMax) return fail(409, 'You own the most communities allowed.');
       if (b.official && (await env.DB.prepare('SELECT 1 x FROM communities WHERE owner = ? AND official = 1 AND removed = 0').bind(u.uid).first())) return fail(409, 'You already have an official community.');
+      { const cur = await currentOf(env, u.uid); if (cur) { if (cur.role === 'owner') return json({ error: 'You own ' + cur.name + '. Hand over ownership or close it first.', code: 'owner_cannot_leave', current: { slug: cur.slug, name: cur.name, role: cur.role } }, 409);
+        if (!b.leave) return json({ error: 'You are in ' + cur.name + '. Leave it first to start another.', code: 'one_community', current: { slug: cur.slug, name: cur.name, role: cur.role } }, 409);
+        await env.DB.prepare('DELETE FROM community_members WHERE community = ? AND uid = ?').bind(cur.id, u.uid).run(); await recount(env, cur.id); await kick(env, cur, u.uid); } }
       let channel = null; if (b.channel) { const l = await linkable(env, u.uid, b.channel); if (l.error) return fail(400, l.error); channel = l.value; }
       const base = slugOf(name); if (base.length < 3) return fail(400, 'Use letters or digits in the name.'); let slug = base;
       for (let i = 2; await env.DB.prepare('SELECT 1 x FROM communities WHERE slug = ?').bind(slug).first(); i++) slug = base.slice(0, 36) + '-' + i;
@@ -84,7 +107,7 @@ export async function communitiesRoute(req, env, ctx) {
         env.DB.prepare("INSERT INTO community_members (community, uid, role, at) VALUES (?, ?, 'owner', ?)").bind(id, u.uid, now)]);
       return json({ ok: true, community: card(await find(env, u.uid, id), true) });
     }
-    const cm = p.match(/^\/v1\/communities\/([A-Za-z0-9_-]{1,50})(?:\/(join|leave|posts|members|pins))?(?:\/([A-Za-z0-9_@-]{1,50}))?$/); if (!cm) return fail(404, 'Not found');
+    const cm = p.match(/^\/v1\/communities\/([A-Za-z0-9_-]{1,50})(?:\/(join|leave|posts|members|pins|transfer))?(?:\/([A-Za-z0-9_@-]{1,50}))?$/); if (!cm) return fail(404, 'Not found');
     const c = await find(env, V, cm[1]); if (!c) return fail(404, 'No such community'); const sub = cm[2] || '', arg = cm[3] || '';
     if (!sub && m === 'GET') {
       let pins = []; try { pins = JSON.parse(c.pinned || '[]'); } catch (e) { }
@@ -110,18 +133,26 @@ export async function communitiesRoute(req, env, ctx) {
       if (c.my_banned) return fail(403, 'You are banned from this community'); if (c.my_role) return json({ ok: true, role: c.my_role });
       if (c.access !== 'public') return fail(402, 'This community is not open yet.'); const me = await getProfile(env, u.uid); if (!me || !me.handle) return fail(409, 'Pick a username first');
       if (await hit(env, u.uid + ':comjoin', 60, 3600e3)) return slowDown(json, 600);
-      await env.DB.prepare("INSERT OR IGNORE INTO community_members (community, uid, role, at) VALUES (?, ?, 'member', ?)").bind(c.id, u.uid, Date.now()).run(); await recount(env, c.id); return json({ ok: true, role: 'member', channel: c.channel || null });
+      const b = await readObj(req), cur = await currentOf(env, u.uid);
+      if (cur && cur.id !== c.id) { const cc = { slug: cur.slug, name: cur.name, role: cur.role };
+        if (cur.role === 'owner') return json({ error: 'You own ' + cur.name + '. Hand over ownership or close it before you join another.', code: 'owner_cannot_leave', current: cc }, 409);
+        if (b.leave !== true) return json({ error: 'You are in ' + cur.name + '. Leave it first to join ' + c.name + '.', code: 'one_community', current: cc }, 409);
+        await env.DB.prepare('DELETE FROM community_members WHERE community = ? AND uid = ?').bind(cur.id, u.uid).run(); await recount(env, cur.id); await kick(env, cur, u.uid); }
+      await env.DB.prepare("INSERT OR IGNORE INTO community_members (community, uid, role, at) VALUES (?, ?, 'member', ?)").bind(c.id, u.uid, Date.now()).run(); await recount(env, c.id); return json({ ok: true, role: 'member', channel: c.channel || null, left: cur && cur.id !== c.id ? cur.slug : null });
     }
     if (sub === 'leave' && m === 'POST') { if (c.my_role === 'owner') return fail(409, 'The owner cannot leave. Close the community instead.'); if (c.my_banned) return json({ ok: true });
       await env.DB.prepare('DELETE FROM community_members WHERE community = ? AND uid = ? AND banned = 0').bind(c.id, u.uid).run(); await recount(env, c.id); await kick(env, c, u.uid); return json({ ok: true }); }
     if (sub === 'members' && !arg && m === 'GET') {
       if (!c.my_role || c.my_banned) return fail(403, 'Join the community to see its members'); const off = Math.max(0, parseInt(url.searchParams.get('cursor'), 10) || 0), mod = isMod(c);
-      const rows = (await env.DB.prepare(`SELECT w.handle, w.name, w.avatar, w.verified, k.role, k.banned FROM community_members k JOIN profiles w ON w.uid = k.uid AND w.handle IS NOT NULL WHERE k.community = ? ${mod ? '' : 'AND k.banned = 0'} ORDER BY k.banned, CASE k.role WHEN 'owner' THEN 0 WHEN 'mod' THEN 1 ELSE 2 END, k.at LIMIT ${PAGE + 1} OFFSET ${off}`).bind(c.id).all()).results;
-      return json({ members: rows.slice(0, PAGE).map(r => ({ handle: r.handle, name: r.name || '', avatar: pic(r.avatar), verified: !!r.verified, founder: isFounder(r.handle), role: r.role, banned: !!r.banned })), next: rows.length > PAGE ? String(off + PAGE) : null });
+      const rows = (await env.DB.prepare(`SELECT w.handle, w.name, w.avatar, w.verified, k.role, k.rank, k.at, k.banned FROM community_members k JOIN profiles w ON w.uid = k.uid AND w.handle IS NOT NULL WHERE k.community = ? ${mod ? '' : 'AND k.banned = 0'} ORDER BY k.banned, CASE k.role WHEN 'owner' THEN 0 WHEN 'mod' THEN 1 ELSE 2 END, k.at LIMIT ${PAGE + 1} OFFSET ${off}`).bind(c.id).all()).results;
+      return json({ members: rows.slice(0, PAGE).map(r => ({ handle: r.handle, name: r.name || '', avatar: pic(r.avatar), verified: !!r.verified, founder: isFounder(r.handle), role: r.role, rank: r.rank || null, label: r.rank || ROLE[r.role], since: r.at, banned: !!r.banned })), next: rows.length > PAGE ? String(off + PAGE) : null });
     }
     if (sub === 'members' && arg && m === 'POST') {
       if (!isMod(c)) return fail(403, 'Only moderators can do this'); const b = await readObj(req), act = b.action, t = await env.DB.prepare('SELECT k.uid, k.role, k.banned FROM community_members k JOIN profiles w ON w.uid = k.uid WHERE k.community = ? AND w.handle = ? COLLATE NOCASE').bind(c.id, arg.replace(/^@/, '')).first();
-      if (!['remove', 'ban', 'unban', 'mod', 'unmod'].includes(act)) return fail(400, 'action must be remove, ban, unban, mod or unmod'); if (!t) return fail(404, 'That person is not in the community');
+      if (!['remove', 'ban', 'unban', 'mod', 'unmod', 'rank'].includes(act)) return fail(400, 'action must be remove, ban, unban, mod, unmod or rank'); if (!t) return fail(404, 'That person is not in the community');
+      if (act === 'rank') { const rk = typeof b.rank === 'string' ? b.rank.replace(/\s+/g, ' ').trim() : null; if (rk === null || !rankOk(rk)) return fail(400, 'A rank can have up to 24 characters.'); if (t.banned) return fail(409, 'That person is banned');
+        if (c.my_role !== 'owner' && t.role !== 'member') return fail(403, 'Only the owner can rank a moderator or the owner'); if (t.uid === u.uid && c.my_role !== 'owner') return fail(403, 'You cannot rank yourself');
+        await env.DB.prepare('UPDATE community_members SET rank = ? WHERE community = ? AND uid = ?').bind(rk || null, c.id, t.uid).run(); return json({ ok: true, rank: rk || null }); }
       if (t.uid === u.uid) return fail(400, 'You cannot do this to yourself'); if (t.role === 'owner') return fail(403, 'The owner cannot be changed'); if (t.role === 'mod' && c.my_role !== 'owner' && !['unban'].includes(act)) return fail(403, 'Only the owner can change a moderator');
       if ((act === 'mod' || act === 'unmod') && c.my_role !== 'owner') return fail(403, 'Only the owner can do this');
       if (act === 'remove') await env.DB.prepare('DELETE FROM community_members WHERE community = ? AND uid = ?').bind(c.id, t.uid).run();
@@ -133,6 +164,13 @@ export async function communitiesRoute(req, env, ctx) {
     if (sub === 'posts' && arg && m === 'DELETE') {
       if (!isMod(c)) return fail(403, 'Only moderators can do this'); const r = await env.DB.prepare('UPDATE posts SET community = NULL WHERE id = ? AND community = ?').bind(arg, c.id).run(); if (!r.meta.changes) return fail(404, 'That post is not in this community');
       let pins = []; try { pins = JSON.parse(c.pinned || '[]'); } catch (e) { } if (pins.includes(arg)) await env.DB.prepare('UPDATE communities SET pinned = ? WHERE id = ?').bind(JSON.stringify(pins.filter(x => x !== arg)), c.id).run(); return json({ ok: true });
+    }
+    if (sub === 'transfer' && !arg && m === 'POST') {
+      if (c.my_role !== 'owner' || c.my_banned) return fail(403, 'Only the owner can hand it over'); if (c.official) return fail(409, 'An official community belongs to its artist profile. Close it instead.');
+      const b = await readObj(req), t = await env.DB.prepare('SELECT k.uid, k.banned FROM community_members k JOIN profiles w ON w.uid = k.uid WHERE k.community = ? AND w.handle = ? COLLATE NOCASE').bind(c.id, String(b.handle || '').replace(/^@/, '')).first();
+      if (!t || t.banned) return fail(404, 'Pick a member of the community'); if (t.uid === u.uid) return fail(400, 'You already own it');
+      await env.DB.batch([env.DB.prepare("UPDATE community_members SET role = 'owner' WHERE community = ? AND uid = ?").bind(c.id, t.uid), env.DB.prepare("UPDATE community_members SET role = 'mod' WHERE community = ? AND uid = ?").bind(c.id, u.uid), env.DB.prepare('UPDATE communities SET owner = ? WHERE id = ?').bind(t.uid, c.id)]);
+      return json({ ok: true });
     }
     if (sub === 'pins' && !arg && m === 'POST') {
       if (!isMod(c)) return fail(403, 'Only moderators can do this'); const b = await readObj(req); if (!idOk(b.post)) return fail(400, 'No such post'); let pins = []; try { pins = JSON.parse(c.pinned || '[]'); } catch (e) { }
@@ -158,10 +196,12 @@ export async function communitiesAdmin(req, env, p, m, body, user, { json, fail 
     }
     { const cm = p.match(/^\/v1\/admin\/communities\/(c[a-f0-9]{16})(?:\/(members|posts)(?:\/([A-Za-z0-9_-]{1,50}))?)?$/); if (cm) {
       const c = await DB.prepare('SELECT c.*, o.handle o_handle FROM communities c LEFT JOIN profiles o ON o.uid = c.owner WHERE c.id = ?').bind(cm[1]).first(); if (!c) return fail(404, 'No such community');
-      if (!cm[2] && m === 'GET') { const mem = (await DB.prepare('SELECT w.handle, k.uid, k.role, k.banned, k.at FROM community_members k LEFT JOIN profiles w ON w.uid = k.uid WHERE k.community = ? ORDER BY k.banned DESC, k.at LIMIT 100').bind(c.id).all()).results;
+      if (!cm[2] && m === 'GET') { const mem = (await DB.prepare('SELECT w.handle, k.uid, k.role, k.rank, k.banned, k.at FROM community_members k LEFT JOIN profiles w ON w.uid = k.uid WHERE k.community = ? ORDER BY k.banned DESC, k.at LIMIT 100').bind(c.id).all()).results;
         const posts = (await DB.prepare('SELECT x.id, x.text, x.created, a.handle FROM posts x LEFT JOIN profiles a ON a.uid = x.uid WHERE x.community = ? ORDER BY x.created DESC LIMIT 50').bind(c.id).all()).results;
-        return json({ community: { id: c.id, slug: c.slug, name: c.name, about: c.about, rules: c.rules, owner: c.o_handle, official: !!c.official, members: c.members, channel: c.channel, removed: !!c.removed, created: c.created }, members: mem.map(x => ({ handle: x.handle, uid: x.uid, role: x.role, banned: !!x.banned, at: x.at })), posts: posts.map(x => ({ id: x.id, handle: x.handle, text: String(x.text || '').slice(0, 200), created: x.created })) }); }
+        return json({ community: { id: c.id, slug: c.slug, name: c.name, about: c.about, rules: c.rules, owner: c.o_handle, official: !!c.official, members: c.members, channel: c.channel, removed: !!c.removed, created: c.created }, members: mem.map(x => ({ handle: x.handle, uid: x.uid, role: x.role, rank: x.rank || null, banned: !!x.banned, at: x.at })), posts: posts.map(x => ({ id: x.id, handle: x.handle, text: String(x.text || '').slice(0, 200), created: x.created })) }); }
       if (!cm[2] && m === 'POST') { const rm = b.removed !== false; await DB.prepare('UPDATE communities SET removed = ?, removed_by = ?, removed_note = ? WHERE id = ?').bind(rm ? 1 : 0, rm ? 'admin' : null, rm ? String(b.note || '').slice(0, 300) || null : null, c.id).run(); await audit(env, user, rm ? 'community.takedown' : 'community.restore', c.slug, { note: b.note || null }); return json({ ok: true, removed: rm }); }
+      if (cm[2] === 'members' && cm[3] && m === 'POST') { const rk = typeof b.rank === 'string' ? b.rank.replace(/\s+/g, ' ').trim() : null; if (rk === null || !rankOk(rk)) return fail(400, 'A rank can have up to 24 characters.');
+        const r = await DB.prepare('UPDATE community_members SET rank = ? WHERE community = ? AND uid = ?').bind(rk || null, c.id, cm[3]).run(); if (!r.meta.changes) return fail(404, 'Not a member'); await audit(env, user, 'community.member.rank', c.slug, { uid: cm[3], rank: rk || null }); return json({ ok: true, rank: rk || null }); }
       if (cm[2] === 'members' && cm[3] && m === 'DELETE') { await DB.prepare('DELETE FROM community_members WHERE community = ? AND uid = ? AND role != ?').bind(c.id, cm[3], 'owner').run(); await DB.prepare('UPDATE communities SET members = (SELECT COUNT(*) FROM community_members WHERE community = ?1 AND banned = 0) WHERE id = ?1').bind(c.id).run(); await audit(env, user, 'community.member.remove', c.slug, { uid: cm[3] }); return json({ ok: true }); }
       if (cm[2] === 'posts' && cm[3] && m === 'DELETE') { const r = await DB.prepare('UPDATE posts SET community = NULL WHERE id = ? AND community = ?').bind(cm[3], c.id).run(); if (!r.meta.changes) return fail(404, 'That post is not in this community'); await audit(env, user, 'community.post.remove', c.slug, { post: cm[3] }); return json({ ok: true }); }
     } }
