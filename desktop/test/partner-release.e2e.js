@@ -60,7 +60,7 @@ const wav = bytes => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUI
       return { pid, kid: k && k.id, trackIds, pMine: p && p.mine, pArch: p && p.archived, pTok: p && !!p.srvTok, pTo: p && p.publishedTo, kMine: k && k.mine, kDesign: !!(k && S.cd.designs && S.cd.designs[k.id]), pDesign: !!(S.cd.designs && S.cd.designs[pid]),
         kTracks: k && [...k.tracks], pTracks: [...p.tracks], shared: k ? k.tracks.filter(t => p.tracks.includes(t)).length : -1, count: S.cols.filter(x => x.name === 'Movie').length }; });
     ok(!st.err && st.kid && st.kid !== st.pid, 'a published project is split into two albums', st);
-    ok(st.pMine === false && st.pArch === true && !st.pTok && st.pTo === st.kid && st.pDesign, 'the project goes to the Archive with its design and no Store token', st);
+    ok(st.pMine === false && st.pArch === false && !st.pTok && st.pTo === st.kid && st.pDesign, 'the project stays out of the Archive (owner), keeps its design and no Store token', st);
     ok(st.kMine === true && !st.kDesign && st.shared === 0 && st.kTracks.length === st.pTracks.length, 'the Store version is a read-only digital album with its own copies of the songs', st);
     const inDB = await ev(async ids => { const out = []; for (const id of ids) out.push(!!(await DB.get(id))); return out; }, st.pTracks);
     // delete the Store copy everywhere: only its own files go; the project's songs stay in this computer and are not asked of the cloud

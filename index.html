@@ -13696,6 +13696,7 @@ document.addEventListener('dragstart', e => { const el = e.target && e.target.cl
 
 /* ---------- changelog: newest first. Add an entry for every release; the Windows build copies it into CHANGELOG.md and the update file ---------- */
 const CHANGELOG = [
+  { v: '2.0.162', d: '2026-11-30', items: ['Messages: a filter menu, search, a New message window that closes when you leave it, and a menu on each chat.', 'Posts: compact actions with Shout and Callout, one waveform per song with timed comments as dots, and activity in place of the handle.', 'Profiles show albums as 3D cases with the verified seal.', 'Communities can be edited by their owners and moderators.', 'Not in a project lists only songs that are in no project.', 'The Store no longer moves your projects to the Archive. Projects moved there before are back where they were.', 'Content Drawer folder previews stay inside the folder.', 'Library cards show the song count on the date line.'] },
   { v: '2.0.161', d: '2026-11-30', items: ['The community card on a name opens above everything, in your theme, and is never cut off.'] },
   { v: '2.0.160', d: '2026-11-30', items: ['The Stream sits in one centred column.', 'Pictures in posts and in the post box fit the window.'] },
   { v: '2.0.159', d: '2026-11-30', items: ['Folders under the tracklist: New folder… adds a folder with your own name. Folders you made can be renamed.'] },
@@ -14209,18 +14210,19 @@ async function relOwnLoad() { if (!srvOn()) return; const r = await srvJson('GET
    removes files no other project uses (cmRemove, trashProject), and the server never deletes releases/ files when a cloud file is removed. Nothing is deleted by the split. */
 async function splitMine() {
   if (splitMine.busy) return; splitMine.busy = true; let n = 0;
+  if (!S.splitFix1) { S.splitFix1 = 1; for (const c of S.cols) if (c.publishedTo && !c.publishedFrom && c.archived) c.archived = false; save(); } /* undo the old split's Archive move once: projects come back where they were; nothing is deleted */
   try {
     for (const c of S.cols.filter(x => isMine(x) && isVerified(x) && !isFolder(x) && !x.sample && !x.example && !x.remote)) {
       const rel = c.srvTok.rel, own = (UI.relOwn && UI.relOwn.has(rel)) || isMyArtist(c);
       const projectish = !!(S.cd.designs && S.cd.designs[c.id]) || !!c.publishedFrom || c.fromProject === true || c.tracks.some(id => { const t = trk(id); return t && ((t.links || []).length || (t.versions || []).length); });
-      if (!own || !projectish) continue;
+      if (!own || !projectish || c.publishedFrom || c.archived) continue; // the Store version itself (it carries publishedFrom) is never split again: that re-split archived projects on every launch
       await duplicateProject(c.id, true); const k = S.cols[S.cols.indexOf(c) + 1]; if (!k || k === c) continue; // no await from here until both are updated
       const tok = c.srvTok; if (S.cd.designs) delete S.cd.designs[k.id]; if (S.cd.alts) delete S.cd.alts[k.id]; if (S.cd.fmts) delete S.cd.fmts[k.id]; if (S.cd.vin) delete S.cd.vin[k.id];
       Object.assign(k, { name: c.name, mine: true, fromProject: false, released: true, srvTok: tok, publishedFrom: c.id, archived: false }); ['catId', 'srvRel', 'qrAward'].forEach(f => { if (c[f] != null) k[f] = c[f]; }); delete k.publishedTo; delete k.release; delete k.intro;
-      ['srvTok', 'catId', 'srvRel', 'qrAward'].forEach(f => { delete c[f]; }); c.mine = false; c.archived = true; c.publishedTo = k.id; c.released = c.released || true;
+      ['srvTok', 'catId', 'srvRel', 'qrAward'].forEach(f => { delete c[f]; }); c.mine = false; c.archived = false; c.publishedTo = k.id; /* owner: the project stays where it is, not in the Archive */ c.released = c.released || true;
       mintOwn(k, 'publish'); n++;
     }
-    if (n) { await ownMigrate(); save(); refresh(); toast(n === 1 ? 'Your project is in the Archive. The Store version is its own album now.' : n + ' projects are in the Archive. Their Store versions are their own albums now.'); }
+    if (n) { await ownMigrate(); save(); refresh(); toast(n === 1 ? 'The Store version of your project is now a separate album in Albums. Your project is unchanged.' : 'The Store versions of ' + n + ' projects are now separate albums in Albums. Your projects are unchanged.'); }
   } catch (e) { } finally { splitMine.busy = false; }
 }
 // ---------- the example disc (sxteen ways, Movie) and the real case on Store albums you own ----------
