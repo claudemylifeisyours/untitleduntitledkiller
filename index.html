@@ -3273,6 +3273,15 @@ button.ds-chip:hover { filter: brightness(1.08); } .ds-chip .ic { color: inherit
 .shr-ln { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--field); border: 1px solid var(--line); } .shr-ln.off { opacity: .65; }
 .shr-ln > span { flex: 1; min-width: 0; } .shr-ln b { display: block; font-size: 15px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .shr-ln small { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .shr-ln .btn { flex: none; }
 /* ---------- sealed digital albums: a new copy arrives wrapped; its owner clicks Open album once (that is when the sale counts) ---------- */
+/* Store albums that are still downloading: a strip on the album page, a bar on the card, a tag on each song (Movie theme tokens, so light and dark follow) */
+.dlstrip { margin: 12px 0 4px; padding: 12px 14px; max-width: 560px; border: 1px solid var(--line2, var(--line)); border-radius: 12px; background: var(--panel2, var(--panel)); }
+.dlstrip .dl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; } .dlstrip .dl-t { font-size: 16px; color: var(--ink); }
+.dlstrip .dl-bar { height: 8px; margin: 10px 0 8px; border-radius: 4px; background: var(--line2, var(--line)); overflow: hidden; } .dl-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .25s ease; }
+.dlstrip .dl-note { margin: 6px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--ink2); }
+.dlcard { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; height: 6px; border-radius: 3px; background: rgba(6,8,12,.72); box-shadow: 0 0 0 1px rgba(238,243,250,.35); overflow: hidden; pointer-events: none; } .dlcard > i { display: block; height: 100%; background: #78bcff; transition: width .25s ease; }
+.dltag { margin-left: 8px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; } .dltag.off { color: var(--ink3, var(--ink2)); } .row.off { opacity: .55; }
+.sealpg .sp-so { margin-top: 10px; } .sealist { margin: 18px 0 0; padding: 0 0 0 28px; max-width: 420px; text-align: left; font-size: 15.5px; line-height: 1.6; color: var(--ink2); }
+html[data-tone="light"] .dlcard { background: rgba(255,255,255,.8); box-shadow: 0 0 0 1px rgba(6,8,12,.35); } html[data-tone="light"] .dlcard > i { background: #1f6fd6; }
 .sealwrap { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: linear-gradient(125deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0) 58%, rgba(255,255,255,.13) 72%, rgba(255,255,255,0) 86%), linear-gradient(180deg, rgba(6,8,12,.42), rgba(6,8,12,.62)); box-shadow: inset 0 0 0 1px rgba(238,243,250,.26), inset 0 1px 0 rgba(255,255,255,.35); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
 .sealwrap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 15%; margin-top: -7.5%; background: linear-gradient(180deg, #fbfcfd 0%, #e2e7ec 46%, #b9c1cb 52%, #dfe4e9 100%); box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 -1px 0 rgba(255,255,255,.5), 0 6px 14px -6px rgba(0,0,0,.6); opacity: .92; } /* the silver band round the case */
 .sealtag { position: absolute; left: 8px; top: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; background: rgba(6,8,12,.84); color: #eef3fa; border: 1px solid rgba(120,188,255,.55); font: 700 12px/1 Arial, sans-serif; letter-spacing: .02em; white-space: nowrap; box-shadow: 0 4px 10px -4px rgba(0,0,0,.7); }
@@ -5128,9 +5137,10 @@ const DB = {
 const players = [new Audio(), new Audio()]; let audio = players[0];
 /* the song that's playing: its length is read straight from the audio, so counts and totals stay exact */
 players.forEach(pl => pl.addEventListener('loadedmetadata', () => { if (pl !== audio || !S.cur) return; const t = trk(S.cur); if (t && isFinite(pl.duration) && pl.duration > 0 && setDur(t, keyOf(t), pl.duration)) { t.durOk = 1; save(); refresh(); } }));
-players.forEach(a => { a.preload = 'auto'; a.addEventListener('ended', () => { if (a === audio) onEnd(); }); a.addEventListener('error', () => { if (a === audio && a.src) toast('That file could not be played'); }); });
+players.forEach(a => { a.preload = 'auto'; a.addEventListener('ended', () => { if (a === audio) onEnd(); }); a.addEventListener('error', () => { if (a === audio && a.src) { const t = trk(a.dataset.tid); if (t && t.pend) srvErr(t, a); else toast('That file could not be played'); } }); });
 const otherPlayer = () => players[1 - players.indexOf(audio)];
-function nextId() { if (S.rep === 'one') return null; const q = S.queue.length ? S.queue : S.tracks.map(t => t.id), i = q.indexOf(S.cur); if (i < 0 || !q.length) return null; if (i + 1 >= q.length && S.rep !== 'all') return null; return q[(i + 1) % q.length]; }
+function nextId() { if (S.rep === 'one') return null; const q = S.queue.length ? S.queue : S.tracks.map(t => t.id), i = q.indexOf(S.cur); if (i < 0 || !q.length) return null; if (i + 1 >= q.length && S.rep !== 'all') return null;
+  for (let k = 1; k <= q.length; k++) { const j = i + k; if (j >= q.length && S.rep !== 'all') return null; const id = q[j % q.length]; if (!srvOff(id)) return id; } return null; } // offline: songs that are not on this computer yet are skipped
 function preloadNext() { const id = nextId(), t = id && trk(id), o = otherPlayer(); if (!t || !verSrc(t) || (o.dataset.tid === id && o.dataset.src === verSrc(t))) return; o.pause(); o.dataset.tid = id; o.dataset.src = verSrc(t); o.src = verSrc(t); o.load(); }
 let AC = null, filters = [], analyser = null, freq = null, wave = null;
 function ensureGraph() {
@@ -5161,6 +5171,7 @@ function playTrack(id, queue) { UI.playAt = Date.now(); UI.playNudge = id; // st
   const t = trk(id); if (!t) return;
   if (!HUB.local && hubDrive()) { const q = (queue || [id]).slice(0, 500), vc = S.view === 'collection' && col(S.colId); hubCtl('play', { colId: vc ? hubCid(vc) : null, trackIds: q.map(hubSid), index: Math.max(0, q.indexOf(id)) }); return; } // bh-connect: another device is the player, so it plays there
   { const sc = sealedHit(id); if (sc) return sealedGo(sc); } // a sealed album's songs play once it is opened
+  if (t.pend) { if (srvOff(id)) return toast('Not available yet. It plays once you are online or it has downloaded.'); if (!srcs[id]) { srvPlay(id, queue); return; } srvPrio(id); } // not on this computer yet: it streams from the server
   // which album this play belongs to: the album page you're on, or the album the queue came from
   const ctx = S.view === 'collection' && col(S.colId) && col(S.colId).tracks.includes(id) ? col(S.colId) : UI.playColId && col(UI.playColId) && col(UI.playColId).tracks.includes(id) ? col(UI.playColId) : null;
   if (ctx && S.ledger && !Ledger.canPlay(ctx)) { toast(lockMsg(ctx)); return; }
@@ -5172,7 +5183,7 @@ function playTrack(id, queue) { UI.playAt = Date.now(); UI.playNudge = id; // st
   if (changed) cdPrepare(playingCol()); /* its CD is made ready in the background */
 }
 /* clicking the song that's playing: jump back to 0:00 in the loaded song (instant, no reload) and give it its start nudge */
-function restartCur(id) { if (S.cur !== id || !audio.src || audio.readyState < 1) return playTrack(id, curListIds.length ? curListIds : null); audio.currentTime = 0; if (audio.paused) audio.play().catch(() => {}); UI.playAt = Date.now(); nudgeRow(id); }
+function restartCur(id) { if (S.cur !== id || !audio.src || audio.readyState < 1 || (trk(id) && audio.dataset.src !== verSrc(trk(id)))) return playTrack(id, curListIds.length ? curListIds : null); audio.currentTime = 0; if (audio.paused) audio.play().catch(() => {}); UI.playAt = Date.now(); nudgeRow(id); }
 function nudgeRow(id) { if (motionOff()) return; const r = document.querySelector(`#main .row[data-id="${CSS.escape(id)}"]`); if (r) r.animate([{ transform: 'none' }, { transform: 'translateX(2px)' }, { transform: 'translateX(-1px)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' }); } /* the one song that just started moves a little; nothing else */
 /* which list a queue came from, so it can follow that list when it changes: { get() -> the list's ids now, ids: what it was }; null for a hand-made queue */
 function qSource(id, queue, ctx) {
@@ -5214,7 +5225,8 @@ function step(d) {
   const q = S.queue.length ? S.queue : S.tracks.map(t => t.id);
   let i = q.indexOf(S.cur); if (i < 0) i = 0;
   if (d < 0 && S.cur && ((Engine.pos && Engine.pos() > 3) || (i === 0 && S.rep !== 'all'))) { Engine.seek(0); renderBar(); return; }
-  playTrack(q[(i + d + q.length) % q.length]);
+  let j = i; for (let k = 0; k < q.length; k++) { j = (j + d + q.length) % q.length; if (!srvOff(q[j])) break; } // offline: songs that are not on this computer yet are skipped
+  playTrack(q[j]);
 }
 function onEnd() {
   if (S.rep === 'one') { Engine.seek(0); Engine.play(); return; }
@@ -6117,9 +6129,9 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
 function rowHTML(t, i, inCol) {
   const on = S.cur === t.id, nv = t.versions.length;
   const v = nv ? t.versions.find(x => x.id === t.ver) : null;
-  return `<div class="row ${on ? 'playing' : ''} ${on && S.playing ? 'live' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''}" draggable="true" data-id="${t.id}" data-row="${inCol ? 'col' : 'lib'}">
+  return `<div class="row ${on ? 'playing' : ''} ${on && S.playing ? 'live' : ''} ${t.pend && navigator.onLine === false ? 'off' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''}" draggable="true" data-id="${t.id}" data-row="${inCol ? 'col' : 'lib'}">
     <button class="rowplay ${inCol ? '' : 'nonum'}" data-act="play" data-id="${t.id}" aria-label="${on && S.playing ? 'Pause' : 'Play'} ${esc(t.title)}">${inCol ? `<span class="num">${i + 1}</span>` : ''}${on && S.playing ? `<span class="eqb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : ''}${ico(on && S.playing ? 'pause' : 'play', 16)}</button>
-    <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}</span></span>
+    <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}</span></span>
     <span class="mono hov">${[t.bpm ? t.bpm + ' BPM' : '', t.key ? esc(t.key) : ''].filter(Boolean).join(' · ')}</span>
     <span class="stw"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${dawBadge(t)}</span>
     <span class="c-add mono" title="Date of the version that plays (${esc(t.ver && t.ver !== t.id ? ((t.versions || []).find(x => x.id === t.ver) || {}).name || 'Version' : 'Original')})">${(v => { const ts = v && v.added || (!v && t.added); return ts ? dayFmt(ts, new Date(ts).getFullYear() !== new Date().getFullYear()) : addedOn(t); })(t.ver && t.ver !== t.id ? (t.versions || []).find(x => x.id === t.ver) : null)}</span>
@@ -6273,7 +6285,7 @@ function projCard(c, n, all, d3) {
   const same = !!all && all.length > 1 && new Set(all.map(projArtist)).size < 2;
   const ts = isFolder(c) ? folderSongs(c) : colTracks(c), k = pcolors(c), year = c.targetDate ? fdate(c.targetDate) : '';
   return `<div class="acard ${isFolder(c) ? 'is-folder' : ''}" role="button" tabindex="0" draggable="true" data-act="col" data-id="${c.id}" style="--n:${n};--glow:${k[0]}" aria-label="Open ${esc(c.name)}">
-    <div class="acard-art ${(d3 = !isSealed(c) && lib3dFor(c, d3)) ? 'a3d' : ''}${isSealed(c) ? ' sealed' : ''}">${d3 ? model3d(c, albumArt(c), 'case') : albumArt(c)}${isSealed(c) ? (sealArt(c) ? `<span class="sealart" style="background:url('${sealArt(c)}') center/cover"></span>` : '') + '<i class="sealwrap"></i><i class="sealtag">New · Sealed</i>' : ''}${lentOverlay(c)}${c.remote ? dlBadge(c) : ''}<button class="acard-play" data-act="play-col" data-id="${c.id}" aria-label="Play ${esc(c.name)}" title="Play">${ico(S.playing && ts.some(t => t.id === S.cur) ? 'pause' : 'play', 20)}</button></div>
+    <div class="acard-art ${(d3 = !isSealed(c) && lib3dFor(c, d3)) ? 'a3d' : ''}${isSealed(c) ? ' sealed' : ''}">${d3 ? model3d(c, albumArt(c), 'case') : albumArt(c)}${isSealed(c) ? (sealArt(c) ? `<span class="sealart" style="background:url('${sealArt(c)}') center/cover"></span>` : '') + '<i class="sealwrap"></i><i class="sealtag">New · Sealed</i>' : ''}${lentOverlay(c)}${srvCardBar(c)}${c.remote ? dlBadge(c) : ''}<button class="acard-play" data-act="play-col" data-id="${c.id}" aria-label="Play ${esc(c.name)}" title="Play">${ico(S.playing && ts.some(t => t.id === S.cur) ? 'pause' : 'play', 20)}</button></div>
     <div class="acard-t" title="${esc(c.name)}">${esc(c.name)}${isMine(c) && !isFolder(c) && isVerified(c) ? `<span class="vs-tip">${sealBtn(c, 17)}</span>` : ''}</div>
     <div class="acard-s">${(isFolder(c) ? [isMine(c) ? 'Folder' : 'Folder', kidsOf(c).length ? kidsOf(c).length + ' ' + (kidsOf(c).length === 1 ? 'project' : 'projects') : '', ts.length ? ts.length + (ts.length === 1 ? ' song' : ' songs') : ''] : [isMine(c) ? (S.libTab === 'mine' ? '' : 'Digital album') : KINDS[c.type], same && !isMine(c) ? '' : projArtist(c), isSealed(c) && !ts.length ? (c.srvTok.songs ? plural(c.srvTok.songs, 'song') : 'Sealed') : ts.length + ' ' + (ts.length === 1 ? 'song' : 'songs')]).filter(Boolean).map(esc).join(' · ')}</div>${(dt => dt ? `<div class="acard-d">${esc(dt)}</div>` : '')(isFolder(c) ? '' : c.archived ? 'Archived' : isMine(c) && c.targetDate ? String(new Date(c.targetDate + 'T12:00').getFullYear()) : year) /* the date on its own line, so it is never cut off */}${S.ledger && isMine(c) && !isFolder(c) ? ownBadge(c, 'card') : ''}
   </div>`;
@@ -6510,14 +6522,18 @@ const isVerified = c => !!(c && c.srvTok); // the badge only comes from the Comp
    so a new album arrives wrapped, with one key, Open album; nothing plays, exports or downloads until then (the server refuses its files too) */
 const isSealed = c => !!(c && c.srvTok && c.srvTok.sealed);
 const sealedHit = id => { if (!id) return null; const c = col(id); if (c) return isSealed(c) ? c : null; return S.cols.find(x => isSealed(x) && (x.tracks || []).includes(id)) || null; }; // a sealed album, or the sealed album a song is in
+const PEND_ACTS = new Set(['ctx-myver', 'ctx-dlaudio', 'ctx-dlproj', 'bulk-export', 'exp-song', 'exp-go']);
 const SEAL_ACTS = new Set(['play', 'play-col', 'bulk-play', 'disc-play', 'cd-vis', 'cdp-play', 'cdp-view', 'ctx-dlproj', 'ctx-disc', 'ctx-export3d', 'ctx-myver', 'ctx-dlaudio', 'bulk-export', 'exp-song', 'exp-go', 'share', 'tok-sell']);
 function sealedGo(c) { toast('Open ' + c.name + ' first'); if (UI.vw) closeViewer(); S.view = 'collection'; S.colId = c.id; refresh(); }
-const sealArt = c => c && c.srvTok && c.srvTok.rel && !artOf(c) ? STORE_API + '/v1/store/' + encodeURIComponent(c.srvTok.rel) + '/cover' : null; // a Store album's songs and cover come after it is opened: until then the Store's cover shows
+const sealArt = c => c && c.srvTok && c.srvTok.rel && !artOf(c) ? srvBase() + '/v1/store/' + encodeURIComponent(c.srvTok.rel) + '/cover' : null; // a Store album's songs and cover come after it is opened: until then the Store's cover shows
 function renderSealed(m, c) { const t = c.srvTok, n = colTracks(c).length || t.songs || 0, cov = artFull(c), sa = !cov && sealArt(c);
   m.innerHTML = `<section class="sealpg" aria-label="${esc(c.name)}, sealed"><div class="covwrap"><div class="bigcov" style="${cov ? `background:url(${lod(cov, 340)}) center/cover` : sa ? `background:url('${sa}') center/cover, ${pcovFull(c).replace(/^background:/, '')}` : pcovFull(c)}"${cov ? lodAttr(cov, 340) : ''}><i class="sealwrap"></i></div></div>
     <h1>${esc(c.name)}</h1>${projArtist(c) ? `<p class="sp-by">${esc(projArtist(c))}</p>` : ''}<p class="sp-st"><span class="sealtxt">New · Sealed</span>${t.no ? ` · #${t.no}${t.size ? ` of ${t.size}` : ''}` : ''}</p>
     <button class="openkey" id="unseal" data-act="unseal" data-id="${c.id}">${ico('unlock', 22)}<span>Open album</span></button>
-    <p class="sp-note">${n ? plural(n, 'song') + ' inside. ' : ''}Open it once to play and download it on all your devices.</p></section>`;
+    <p class="sp-note">${n ? plural(n, 'song') + ' inside. ' : ''}Open it once to play and download it on all your devices.</p>
+    <p class="sp-note sp-dl">Digital albums download to this computer. While they download, songs stream.</p>
+    <button class="btn sm sp-so" data-act="srv-mode" data-id="${c.id}">${srvMode(c) === 'stream' ? 'Download to this computer' : 'Stream only (don\u2019t download)'}</button>
+    ${n && colTracks(c).length ? `<ol class="sealist" aria-label="Songs">${colTracks(c).map(x => `<li>${esc(x.title)}</li>`).join('')}</ol>` : ''}</section>`;
   if (UI.sealFocus && UI.sealFocus.id === c.id && Date.now() - UI.sealFocus.at < 4000) { requestAnimationFrame(() => { const k = $('#unseal'); if (k) k.focus(); }); } } /* just got it: Open album is the next key */
 /* the owner opens it: the Compass server records it (the moment the sale counts), then the wrap comes off and the songs come in */
 async function unsealCol(c) { if (!isSealed(c)) return; const b = $('#unseal'); if (b) { b.disabled = true; b.lastChild.textContent = 'Opening…'; }
@@ -6526,7 +6542,7 @@ async function unsealCol(c) { if (!isSealed(c)) return; const b = $('#unseal'); 
   c.srvTok.sealed = false; c.srvTok.redeemed = (r && r.redeemed) || Date.now(); save();
   const pg = S.view === 'collection' && S.colId === c.id && $('.sealpg'), calm = motionOff(); if (pg && !calm) { pg.classList.add('opening'); await new Promise(res => setTimeout(res, 720)); }
   refresh(); const m = $('#main'); if (m && S.view === 'collection' && S.colId === c.id && !calm) { m.classList.add('sealin'); setTimeout(() => m.classList.remove('sealin'), 900); }
-  toast(c.name + ' is open'); if (!c.tracks.length) tokSync(); } // a Store album with no songs here downloads them now
+  toast(c.name + ' is open. ' + (srvMode(c) === 'stream' ? 'Songs play from the server.' : 'Digital albums download to this computer. While they download, songs stream.')); if (srvTracks(c).length) srvStart(c); else tokSync(); } // its songs are listed already: cover, streams and downloads start now
 function libMine() {
   const all = S.cols.filter(c => isMine(c) && (S.libQ ? !c.archived : shown(c))), d3 = ui3d();
   const ver = libSorted(all.filter(isVerified)), loc = libSorted(all.filter(c => !isVerified(c))), ord = S.albSec || ['digital', 'local'];
@@ -6624,6 +6640,7 @@ function renderProject(m) {
       <div class="eyebrow">${isMine(c) ? `<span class="eb-ro">${isVerified(c) ? 'Digital album' : 'Local album'}</span>${ownBadge(c)}` : picker('ctype', '', KINDS, c.type, 'ctype')}${c.remote ? dlBadge(c) : cloudBadge(c)}</div>
       <div class="trow"><input class="title-in" id="p-name" data-cf="name" value="${esc(c.name)}" aria-label="Project name" ${isFrozen(c) ? 'readonly tabindex="-1"' : ''}></div>
       <p class="pmeta">${projArtists(c).length ? `<span class="pm-arts">${projArtists(c).map((a, i) => `${i ? '<span class="pm-sep">, </span>' : ''}<button class="pm-art" data-act="proj-art" data-id="${c.id}" data-k="${esc(a)}" title="Open ${esc(a)}'s Artist profile">${esc(a)}</button>`).join('')}</span>` : `<button class="pm-art faint" data-act="proj-artists" data-id="${c.id}">Add artist</button>`}<span>${ts.length} ${ts.length === 1 ? 'song' : 'songs'}${ts.length ? ', ' + total(ts) : ''}${c.verified ? `<button class="vbadge" data-act="verified-info" title="This album is verified by its distributors and is an official release. Your digital token is irreplicable and you retain sole ownership of this copy of this release." aria-label="Verified release">${ico('check', 11)}</button>` : ''}</span>${!fol && relText(c) ? `<span>${esc(relText(c))}</span>` : ''}${c.sequelOf && col(c.sequelOf) ? `<span>Sequel to <button data-act="col" data-id="${c.sequelOf}">${esc(col(c.sequelOf).name)}</button></span>` : ''}</p>
+      ${fol ? '' : srvStrip(c)}
       ${ts.length && !fol && !c.released && !isMine(c) ? `<p class="stat"><span><i class="pill st-final"></i>${nF} final</span><span><i class="pill st-demo"></i>${nD} ${nD === 1 ? 'demo' : 'demos'}</span>${nU ? `<span><i class="pill st-unmixed"></i>${nU} unmixed</span>` : ''}</p>` : ''}
       <div class="pact">
         ${isFolder(c) ? '' : `<button class="cdkey" data-act="cd-vis" data-id="${c.id}" title="CD visualizer" aria-label="CD visualizer">${logo(28, 'cdkey-logo')}</button><button class="ico pa qd-hero" data-act="qd-open" data-id="${c.id}" title="Cover art and songs" aria-label="Cover art and songs">${ico('folder', 20)}</button>`}<button class="playbig" data-act="play-col" data-id="${c.id}" aria-label="${playing ? 'Pause' : 'Play'}" title="${playing ? 'Pause' : 'Play'}">${ico(playing ? 'pause' : 'play', 22)}</button>
@@ -13616,7 +13633,7 @@ function renderStore(m) {
     const btn = own ? `<button class="srv-cta ghost" data-act="col" data-id="${own.id}" title="${esc(copyLabel(own))}">${sealBtn(own, 16)} In your library${isSealed(own) ? ' · <span class="sealtxt">Sealed</span>' : ''}</button>`
         + (open.free ? '<p class="srv-fine">It’s free, so friends can get their own copy here.</p>' : soldOut ? '' : `<div class="srv-row">${qty}<button class="srv-cta srv-gift" data-act="srv-gift" data-id="${open.id}">${ico('gift', 16)} Gift ${q > 1 ? q + ' copies' : 'a copy'} · ${tot}</button></div><p class="srv-fine">Each gift is a code your friend redeems in Compass Music Player.</p>`)
       : soldOut ? '<button class="srv-cta" disabled>Sold out</button>'
-      : open.free ? `<button class="srv-cta" data-act="srv-get" data-id="${open.id}">${srvOn() ? 'Get it free' : 'Sign in to get it'}</button>`
+      : open.free ? `<button class="srv-cta" data-act="srv-get" data-id="${open.id}">${srvOn() ? 'Get it free' : 'Sign in to get it'}</button><p class="srv-fine">Digital albums download to this computer. While they download, songs stream.</p>`
       : open.checkout ? (UI.srvBuy && UI.srvBuy.id === open.id && srvOn() ? `<button class="srv-cta" data-act="srv-paycheck" data-id="${open.id}">Check for your purchase</button><p class="srv-fine">Finish paying in your browser. The album arrives here, sealed, once the payment goes through.</p>`
         : `<button class="srv-cta" data-act="srv-pay" data-id="${open.id}">${srvOn() ? 'Buy ' + usd((open.price || 0) / 100) : 'Sign in to buy'}</button><p class="srv-fine">Card payment through Stripe, in your browser. One copy per account.</p>`) // paid checkout (bh-charts)
       : `<div class="srv-row">${qty}<button class="srv-cta" data-act="srv-buy" data-id="${open.id}">Buy${q > 1 ? ' ' + q + ' copies' : ''} · ${tot}</button></div>${q > 1 ? `<p class="srv-fine">One is yours. ${q > 2 ? 'The other ' + (q - 1) + ' come as gift codes' : 'The other one comes as a gift code'} to send to friends.</p>` : ''}`;
@@ -16430,9 +16447,84 @@ function modsSettingsHTML() {
 }
 /* ---------- account (online phase 1): Google sign-in, profile synced to the cloud ---------- */
 UI.acct = null;
-/* tokens on your account: each becomes (or verifies) a digital album here; files come from the server when the album has none */
+/* ---------- Store albums show at once: songs stream while their copies download ----------
+   Claiming or opening a Store album lists its songs from the file names the server sends (no audio needed), so the album, its cover, its tracklist
+   and its seal are there straight away. Each song stays "pend" until its own copy is on this computer. A pending song plays from the server through a
+   signed stream link (POST /v1/stream: only the copy's owner gets one, never for a sealed copy; the link answers Range, so seeking works). The copies
+   download in the background, first song first, a few at a time. A song that is already here plays from this computer. Offline, a song that is not
+   here yet is "not available yet", not broken. Settings › Digital albums (or one album's own switch) can keep an album stream only. */
+const SRV_IMG = n => /\.(jpe?g|png|webp|gif)$/i.test(n);
+const srvBase = () => UI.srvBase || STORE_API;
+const srvName = (t, rel) => t.srcFile.slice(rel.length + 1);
+const srvMode = c => c && c.srvStream === true ? 'stream' : c && c.srvStream === false ? 'dl' : S.prefs.srvDl === 'stream' ? 'stream' : 'dl'; // this album's choice, else the Settings default
+const srvTracks = c => c && c.srvTok ? colTracks(c).filter(t => t.srcFile && t.srcFile.startsWith(c.srvTok.rel + '/')) : [];
+const srvPending = c => srvTracks(c).filter(t => t.pend);
+const srvCol = t => t && t.srcFile ? S.cols.find(c => c.srvTok && t.srcFile.startsWith(c.srvTok.rel + '/') && (c.tracks || []).includes(t.id)) : null;
+const srvOff = id => { const t = trk(id); return !!(t && t.pend && navigator.onLine === false); }; // not here yet and no way to stream it
+const SRVB = new Set(), SRVI = {}, SRVL = {}, DLQ = { q: [], act: new Set() }, DLMAX = 3; // SRVI: song id -> share of its copy that has arrived; SRVL: release -> stream links
+function srvProg(c) { const ts = srvTracks(c), n = ts.length, done = ts.filter(t => !t.pend).length; let part = 0; ts.forEach(t => { if (t.pend && SRVI[t.id]) part += SRVI[t.id]; }); return { n, done, pct: n ? Math.min(100, Math.round((done + part) / n * 100)) : 100 }; }
+async function srvCall(m, p, b) { const T = UI.tokTest && UI.tokTest.json ? UI.tokTest : window.tpDesktop && tpDesktop.cloud; if (!T || !T.json) throw new Error("Couldn't reach Compass"); const r = await T.json(m, p, b); if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't reach Compass"); return r.data; }
+async function srvLinks(rel, fresh) { const L = SRVL[rel]; if (!fresh && L && Date.now() - L.at < 5 * 3600e3) return L.urls; // links last 6 hours
+  const d = await srvCall('POST', '/v1/stream', { release: rel }), urls = {}; for (const [n, u] of Object.entries(d.urls || {})) urls[n] = /^https?:/i.test(u) ? u : srvBase() + u; SRVL[rel] = { at: Date.now(), urls }; return urls; }
+/* the songs of a copy, listed from its file names; returns true when the library changed */
+function srvPlan(c, tk) { const names = (tk.files || []).filter(n => !SRV_IMG(n)); if (!names.length) return false;
+  const mine = colTracks(c).filter(x => x.srcFile && x.srcFile.startsWith(tk.release + '/')); if (c.catId || (c.tracks.length && !mine.length)) return false; // an album that came with its own songs
+  let ch = false; const h = songHomes();
+  for (const name of names) { const sf = tk.release + '/' + name; if (mine.some(x => x.srcFile === sf)) continue;
+    const left = S.tracks.find(x => x.srcFile === sf && !h.has(x.id)); if (left) { c.tracks.push(left.id); ch = true; continue; } // downloaded once before: no second copy
+    const tr = newTrack(null, name.replace(/^\d+\s*[-.]?\s*/, '').replace(/\.[^.]+$/, ''), tk.artist, { status: 'final', file: false, pend: true, srcFile: sf, dur: 0, ext: (name.match(/\.([a-z0-9]+)$/i) || [, 'wav'])[1].toLowerCase() }); S.tracks.push(tr); c.tracks.push(tr.id); ch = true; }
+  return ch; }
+/* the stream links go to the pending songs; their lengths are read from the first bytes of each */
+async function srvArm(c, fresh) { const tk = c && c.srvTok; if (!tk || isSealed(c)) return false; const pend = srvPending(c); if (!pend.length) return true;
+  try { const urls = await srvLinks(tk.rel, fresh); pend.forEach(t => { const u = urls[srvName(t, tk.rel)]; if (u && t.pend) srcs[t.id] = u; }); srvDurs(c); return true; } catch (e) { return false; } }
+async function srvDur(url) { try { const r = await fetch(url, { headers: { range: 'bytes=0-4095' } }); if (r.status === 206) { const b = new DataView(await r.arrayBuffer()), id = o => String.fromCharCode(b.getUint8(o), b.getUint8(o + 1), b.getUint8(o + 2), b.getUint8(o + 3)); let o = 12, rate = 0;
+      if (b.byteLength > 44 && id(0) === 'RIFF' && id(8) === 'WAVE') while (o + 8 <= b.byteLength) { const k = id(o), n = b.getUint32(o + 4, true); if (k === 'fmt ') rate = b.getUint32(o + 16, true); if (k === 'data') { if (rate && n && n < 0xffffffff) return n / rate; break; } o += 8 + n + (n & 1); } } } catch (e) { }
+  return probeDur(url); }
+async function srvDurs(c) { if (SRVB.has('d' + c.id)) return; SRVB.add('d' + c.id); let any = false; try { for (const t of srvPending(c)) { if (t.dur > 1 || !srcs[t.id]) continue; const d = await srvDur(srcs[t.id]); if (d > 0 && t.pend) { t.dur = d; any = true; srvPaint(c); } } } finally { SRVB.delete('d' + c.id); } if (any) { saveSoon(true); if (S.view === 'collection' && S.colId === c.id) refresh(); } }
+async function srvGetCover(c) { if (c.covers.length || SRVB.has('c' + c.id)) return; SRVB.add('c' + c.id);
+  try { const r = await fetch(srvBase() + '/v1/store/' + encodeURIComponent(c.srvTok.rel) + '/cover'); if (!r.ok) return; const b = await r.blob(); if (!b.size || c.covers.length) return; await addCover(c, b); saveSoon(); refresh(); } catch (e) { } finally { SRVB.delete('c' + c.id); } }
+/* an opened copy: cover, stream links, then the background downloads (unless this album is stream only) */
+async function srvStart(c) { if (!c || !c.srvTok || isSealed(c) || SRVB.has('s' + c.id)) return; SRVB.add('s' + c.id);
+  try { const cv = srvGetCover(c); if (srvPending(c).length && await srvArm(c)) srvQueue(c); await cv; } finally { SRVB.delete('s' + c.id); } srvPaint(c); }
+function srvQueue(c) { if (srvMode(c) === 'stream' || isSealed(c)) return; srvPending(c).forEach(t => { if (!DLQ.q.includes(t.id) && !DLQ.act.has(t.id)) DLQ.q.push(t.id); }); srvPump(); }
+function srvPump() { while (DLQ.act.size < DLMAX && DLQ.q.length) { const id = DLQ.q.shift(); DLQ.act.add(id); srvGet(id).catch(() => { }).finally(() => { DLQ.act.delete(id); delete SRVI[id]; srvPump(); }); } }
+const srvPrio = id => { const i = DLQ.q.indexOf(id); if (i > 0) { DLQ.q.splice(i, 1); DLQ.q.unshift(id); } }; // the song you play is fetched next
+async function srvRead(r, id) { const tot = +r.headers.get('content-length') || 0, type = r.headers.get('content-type') || 'audio/wav'; if (!r.body || !r.body.getReader) return r.blob();
+  const rd = r.body.getReader(), parts = []; let got = 0; for (; ;) { const x = await rd.read(); if (x.done) break; parts.push(x.value); got += x.value.length; if (tot) { SRVI[id] = got / tot; srvPaintSoon(id); } } return new Blob(parts, { type }); }
+async function srvGet(id) { const t = trk(id), c = t && srvCol(t); if (!c || !t.pend || srvMode(c) === 'stream' || isSealed(c)) return; const rel = c.srvTok.rel, name = srvName(t, rel); let blob = null;
+  for (let n = 0; n < 2 && !blob; n++) { try { const u = (await srvLinks(rel, n > 0))[name]; if (!u) break; const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); blob = await srvRead(r, id); } catch (e) { delete SRVL[rel]; } }
+  if (!blob) { try { const f = await TOK().file(rel, name); if (f && f.ok) blob = new Blob([f.data], { type: f.type || 'audio/wav' }); } catch (e) { } } // the app's own download, if the stream link did not work
+  if (!blob || !t.pend || !srvCol(t)) return;
+  await DB.put(id, blob); const url = URL.createObjectURL(blob); srcs[id] = url; t.file = true; t.size = blob.size; delete t.pend; if (!(t.dur > 1)) t.dur = await probeDur(url); // later plays use this copy; a song playing now finishes from the server
+  saveSoon(true); srvPaint(c); if (!srvPending(c).length) { srvPaint(c); if (S.view === 'collection' && S.colId === c.id) refresh(); } }
+/* the song you press: its links first (when it is the first song played), then it plays */
+async function srvPlay(id, queue) { const t = trk(id), c = srvCol(t); UI.srvWant = id; if (!c || isSealed(c)) return; const ok = await srvArm(c); if (UI.srvWant !== id) return;
+  if (!ok || !srcs[id]) return toast(navigator.onLine === false ? 'Not available yet. It plays once you are online or it has downloaded.' : "Couldn't reach Compass. Try again."); playTrack(id, queue); }
+const SRVE = {};
+async function srvErr(t, a) { const c = srvCol(t); if (navigator.onLine === false || !c) return toast('Not available yet. It plays once you are online or it has downloaded.');
+  if (SRVE[t.id] && Date.now() - SRVE[t.id] < 15000) return toast('Not available yet. Try again in a moment.'); SRVE[t.id] = Date.now(); delete SRVL[c.srvTok.rel]; // a stream link that ran out: a new one, then back to the same spot
+  const ok = await srvArm(c, true); if (!ok || !srcs[t.id] || a !== audio || a.dataset.tid !== t.id) return toast('Not available yet. Try again in a moment.');
+  const pos = a.currentTime || 0, go = S.playing; a.src = srcs[t.id]; a.dataset.src = srcs[t.id]; a.addEventListener('loadedmetadata', () => { try { if (pos) a.currentTime = pos; } catch (e) { } if (go) a.play().catch(() => { }); }, { once: true }); }
+/* what shows: a strip on the album page, a bar on the card, a tag on each song that is not here yet */
+const srvTag = t => { const c = srvCol(t), off = navigator.onLine === false, f = SRVI[t.id]; return `<em class="dltag${off ? ' off' : ''}" data-dlt="${t.id}">${c && isSealed(c) ? 'Sealed' : off ? 'Not available yet' : f ? 'Downloading ' + Math.round(f * 100) + '%' : 'Streaming'}</em>`; };
+function srvStripIn(c) { const g = srvProg(c), so = srvMode(c) === 'stream', off = navigator.onLine === false;
+  return `<div class="dl-top"><b class="dl-t">${off ? 'Not available offline yet' : so ? `Stream only · ${g.done} of ${g.n} songs on this computer` : `Downloading · ${g.done} of ${g.n} songs`}</b><button class="btn sm" data-act="srv-mode" data-id="${c.id}">${so ? 'Download to this computer' : 'Stream only (don’t download)'}</button></div>
+    ${so ? '' : `<div class="dl-bar" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.pct}"><i style="width:${g.pct}%"></i></div>`}
+    <p class="dl-note">${so ? 'Songs play from the server. Download them any time to keep them on this computer.' : 'Digital albums download to this computer. While they download, songs stream.'}</p>`; }
+const srvStrip = c => c && c.srvTok && !isSealed(c) && srvPending(c).length ? `<div class="dlstrip" data-dlp="${c.id}">${srvStripIn(c)}</div>` : '';
+const srvCardBar = c => c && c.srvTok && !isSealed(c) && srvPending(c).length ? `<span class="dlcard" data-dlc="${c.id}" title="Downloading ${esc(c.name)}"><i style="width:${srvProg(c).pct}%"></i></span>` : '';
+function srvPaint(c) { if (!c || !c.srvTok) return; const pend = srvPending(c), g = srvProg(c);
+  document.querySelectorAll(`[data-dlp="${c.id}"]`).forEach(e => { if (pend.length) e.innerHTML = srvStripIn(c); else e.remove(); });
+  document.querySelectorAll(`[data-dlc="${c.id}"]`).forEach(e => { if (pend.length) e.firstElementChild.style.width = g.pct + '%'; else e.remove(); });
+  srvTracks(c).forEach(t => document.querySelectorAll(`.row[data-id="${t.id}"]`).forEach(r => { const tag = r.querySelector('.dltag'), d = r.querySelector('.c-dur'); if (d) d.textContent = fmt(verDur(t)); r.classList.toggle('off', !!t.pend && navigator.onLine === false);
+    if (!t.pend) { if (tag) tag.remove(); } else if (tag) tag.outerHTML = srvTag(t); else { const m = r.querySelector('.meta > span'); if (m) m.insertAdjacentHTML('beforeend', srvTag(t)); } })); }
+let srvPT = 0; const srvPaintSoon = id => { if (srvPT) return; srvPT = setTimeout(() => { srvPT = 0; srvPaint(srvCol(trk(id))); }, 120); };
+const srvAll = () => S.cols.filter(c => c.srvTok && !isSealed(c) && srvPending(c).length);
+addEventListener('offline', () => srvAll().forEach(srvPaint));
+addEventListener('online', () => { srvAll().forEach(srvPaint); tokSync(); });
+/* tokens on your account: each becomes (or verifies) a digital album here; its songs are listed at once and stream while their copies download */
 async function tokSync() {
-  if (!srvOn() || tokSync.busy) return; tokSync.busy = true;
+  if (!srvOn() || tokSync.busy) return; tokSync.busy = true; const starts = [];
   try {
     const r = await TOK().list(); if (!r || !r.ok) return; let changed = 0;
     for (const t of r.tokens.filter(t => t.verified)) {
@@ -16442,14 +16534,8 @@ async function tokSync() {
       if (!c) { c = newProject(t.title); Object.assign(c, { artists: [t.artist], mine: true, released: true, srvRel: t.release, covers: [], cover: null, tracks: [] }); S.cols.push(c); }
       if (!c.srvTok || c.srvTok.id !== t.id || (c.srvTok.minted || null) !== (t.minted || t.mintedAt || t.created || t.createdAt || null) || (c.srvTok.edition || null) !== (t.edition || t.editionName || null) || c.srvTok.no !== (t.no ?? null) || c.srvTok.size !== (t.size ?? null) || !!c.srvTok.sealed !== (t.redeemed === null)) { c.srvTok = srvTokOf(t); changed++; }
       if (!(S.awardSeen || {})[t.id]) (tokSync.won = tokSync.won || []).push([c.id, t]);
-      if (!c.tracks.length && (t.files || []).length && t.redeemed !== null) { // download the album (a sealed one waits until it is opened)
-        toast('Downloading ' + t.title + '…');
-        for (const name of t.files) { const f = await TOK().file(t.release, name); if (!f || !f.ok) continue; const b = new Blob([f.data], { type: f.type });
-          if (/^image\//.test(f.type)) { if (!c.covers.length) await addCover(c, b); continue; }
-          { const sf = t.release + '/' + name, h = songHomes(), left = S.tracks.find(x => x.srcFile === sf && !h.has(x.id)); if (left) { c.tracks.push(left.id); continue; } } /* already downloaded once: no second copy */
-          const tr = newTrack(b, name.replace(/^\d+\s*[-.]?\s*/, '').replace(/\.[^.]+$/, ''), t.artist, { status: 'final' }); const id = tr.id; await DB.put(id, b); srcs[id] = URL.createObjectURL(b); tr.dur = await probeDur(srcs[id]); tr.srcFile = t.release + '/' + name; S.tracks.push(tr); c.tracks.push(id); }
-        changed++;
-      }
+      if (srvPlan(c, t)) changed++; // the songs are listed at once from the file names (a sealed copy too); their audio comes next
+      if (t.redeemed !== null) starts.push(c); // opened: songs stream and download in the background (a sealed one waits until it is opened)
       // a leftover empty copy of the same album (the old card placeholder) goes away
       S.cols.filter(x => x !== c && !x.tracks.length && (x.catId === t.release || x.srvRel === t.release || (t.release === 'sxteen-ways-movie' && x.qrAward === QR_AWARD))).forEach(x => { S.cols = S.cols.filter(y => y !== x); changed++; });
     }
@@ -16457,7 +16543,7 @@ async function tokSync() {
     const live = new Set(r.tokens.map(t => t.id)), owner = c => { try { return JSON.parse(atob(c.srvTok.cert.payload.replace(/-/g, '+').replace(/_/g, '/'))).owner; } catch (e) { return null; } };
     S.cols.filter(c => c.srvTok && !live.has(c.srvTok.id) && owner(c) === UI.acct.uid).forEach(c => { delete c.srvTok; changed++; });
     if (changed) { save(); refresh(); }
-  } catch (e) { } finally { tokSync.busy = false; } awardNext();
+  } catch (e) { } finally { tokSync.busy = false; } starts.forEach(c => srvStart(c)); awardNext();
 }
 function awardNext() {
   if ($('#award') || !(tokSync.won || []).length) return; const [cid, t] = tokSync.won.shift(), c = col(cid); (S.awardSeen = S.awardSeen || {})[t.id] = Date.now(); save(); if (!c) return awardNext();
@@ -17836,6 +17922,7 @@ function renderSettings(m) {
     </section>
     <section class="set-card box"><h2>General</h2>
       ${setRow('Autoplay next song', '', sw('autoNext', P.autoNext, 'Autoplay next song'))}
+      ${setRow('Digital albums', 'Download puts a copy of each album on this computer (songs stream while they download). Stream only keeps them on the server and plays from there. Each album can be changed on its own page.', seg('setsrvdl', [['dl', 'Download'], ['stream', 'Stream only']], S.prefs.srvDl === 'stream' ? 'stream' : 'dl', 'pref-srvdl'))}
       ${setRow('Now Playing card', 'Simple is a small card: cover, song, progress, previous, play and next, and keys for the tracklist and the project. Advanced has volume, shuffle, repeat, the queue and more. Switch it any time from the card\'s ··· menu. The equalizer is in the player bar and the card\'s ··· menu.', seg('setnpmode', [['simple', 'Simple'], ['advanced', 'Advanced']], dwMode(), 'pref-npmode'))}
       ${setRow('Transfer status', 'The box at the bottom right that shows downloads, uploads and saves while they run.', sw('upShow', S.prefs.upHide === false, 'Transfer status'))}
       ${/* bh-onboard */ setRow('Setup walkthrough', 'The short setup new users see the first time. Start it again at any time: it changes only what you choose in it and removes nothing.', `<button class="btn sm" data-act="ob-again">${ico('repeat', 13)} Start again</button>`)}
@@ -18647,7 +18734,7 @@ async function qrUnlock(code) {
     if (!srvOn()) return qrMsg('Sign in (the account button, top right) to redeem this card.');
     qrMsg('Checking the card…'); const r = await TOK().redeem(sc); if (!r || !r.ok) { qrMsg((r && r.error) || "Couldn't reach Compass. Try again."); QR.done = false; return; }
     await tokSync(); const c = S.cols.find(x => x.srvTok && x.srvTok.rel === r.release) || S.cols.find(x => x.catId === r.release); const box = $('#qr-result'); qrMsg(''); const qb = $('.qrbox'); if (qb) qb.hidden = true;
-    if (box) box.innerHTML = `<div class="qr-won"><span class="qr-cov" style="${c ? pcovFull(c, 84) : ''}"${c ? covAt(c, 84, 1) : ''}></span><div><b>${r.already ? 'Already in your library' : esc((c && c.name) || 'Album') + ' unlocked'}</b><span class="faint small">Verified · in Digital albums</span></div></div>`; refresh(); return;
+    if (box) box.innerHTML = `<div class="qr-won"><span class="qr-cov" style="${c ? pcovFull(c, 84) : ''}"${c ? covAt(c, 84, 1) : ''}></span><div><b>${r.already ? 'Already in your library' : esc((c && c.name) || 'Album') + ' unlocked'}</b><span class="faint small">Verified · in Digital albums</span><span class="faint small">Digital albums download to this computer. While they download, songs stream.</span></div></div>`; refresh(); return;
   }
   const had = !!catOwned(CATALOG[0]), c = await storeGet(CATALOG[0].id, 'card'); if (!had) { c.qrAward = QR_AWARD; c.unlockedAt = Date.now(); save(); refresh(); }
   const box = $('#qr-result'); qrMsg(''); const qb = $('.qrbox'); if (qb) qb.hidden = true;
@@ -19216,6 +19303,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
   if (el && el.classList && ((el.classList.contains('navbtn') && a === 'nav' && el.dataset.view === S.view && !UI.vw && !(S.view === 'cd' && !S.cd.home) && !(S.view === 'library' && SIDE_TABS.has(S.libTab)) && !(S.view === 'cdplayer' && !UI.cpGrid) && !(S.view === 'store' && UI.ag)) || (el.parentElement && el.parentElement.classList.contains('seg') && el.classList.contains('on')))) return; // already there
   const id = el.dataset.id, k = el.dataset.k;
   { const ac = S.view === 'collection' && col(S.colId); if (ac && ac.archived && !isMine(ac) && ['add', 'add-track', 'disc-add', 'disc-ren', 'proj-edit', 'proj-artists', 'ctx-cover', 'cover-rm', 'ctx-rmcover', 'bulk-move', 'ctx-deltrack', 'ver-add', 'conv-open', 'feat-open', 'edit'].includes(a)) return toast("Archived projects can't be changed. Use New version."); }
+  if (PEND_ACTS.has(a)) { const pc = col(id) || (trk(id) && ownerCol(trk(id))) || (S.view === 'collection' && col(S.colId)); if (pc && pc.srvTok && !isSealed(pc) && srvPending(pc).length) return toast(srvMode(pc) === 'stream' ? 'Download it to this computer first' : 'Wait for the download to finish first'); }
   if (SEAL_ACTS.has(a)) { const sc = sealedHit(id) || (!col(id) && !trk(id) && S.view === 'collection' && isSealed(col(S.colId)) ? col(S.colId) : null) || (a === 'exp-go' && UI.modal && sealedHit(UI.modal.id)); if (sc) return sealedGo(sc); } // sealed: its page, with Open album
   { const roCol = RO_COL_ACTS.has(a) ? col(id) : RO_TRK_ACTS.has(a) ? (trk(id) && ownerCol(trk(id))) || (S.view === 'collection' && col(S.colId)) : null;
     if (roCol && isVerifiedRO(roCol)) { askSure(roCol.name + ' is a verified digital album', 'Its songs, details and CD can\u2019t be changed. Make My Version gives you your own project from it to change.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: roCol.id } }); }); return; } }
@@ -19294,6 +19382,8 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'look-img': { const mid = id || (UI.modal && UI.modal.id), i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async () => { const f = i.files[0]; if (!f) return; const key = 'bg:' + (mid || 'app'); try { await DB.put(key, f); } catch (e) { return toast("Couldn't save that image"); } if (srcs[key]) URL.revokeObjectURL(srcs[key]); srcs[key] = URL.createObjectURL(f); lookSet(mid, L => { L.bg = { ...(L.bg || {}), kind: 'image', img: key }; }); save(); if (UI.modal && UI.modal.kind === 'look') openModal('look', mid); }; i.click(); break; }
     case 'pref-playcol': S.prefs.playColor = k; save(); refresh(); break;
     case 'pref-npmode': dwSetMode(k); refresh(); break;
+    case 'pref-srvdl': S.prefs.srvDl = k === 'stream' ? 'stream' : 'dl'; save(); S.cols.filter(x => x.srvTok && !isSealed(x) && x.srvStream == null).forEach(x => srvStart(x)); refresh(); break; /* the default for albums that have no choice of their own */
+    case 'srv-mode': { const c = col(id); if (!c || !c.srvTok) break; c.srvStream = srvMode(c) !== 'stream'; save(); if (c.srvStream) { const ids = new Set(srvPending(c).map(t => t.id)); DLQ.q = DLQ.q.filter(x => !ids.has(x)); } else srvStart(c); refresh(); break; } /* this album: stream only, or download it to this computer */
     case 'side-secmenu': { const r = el.getBoundingClientRect(); sideSecMenu(k, r.left, r.bottom + 4); break; }
     case 'side-secview': { const x = sideSec(); x.view[k] = (x.view[k] || (k === 'albums' ? 'grid' : 'list')) === 'grid' ? 'list' : 'grid'; save(); renderSide(); break; }
     case 'side-secmove': { const x = sideSec(); x.order = x.order.slice().reverse(); save(); renderSide(); break; }
