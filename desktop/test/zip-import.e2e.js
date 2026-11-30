@@ -110,7 +110,7 @@ const zipOf = async files => { const z = new JSZip(); for (const [p, d] of Objec
       tracks: [{ n: 1, title: 'Third (v2)' }, { n: 2, title: 'intro' }, { n: 3, title: 'Bonus One - master' }, { n: 4, title: 'SECOND SONG feat. Guest' }, { n: 5, title: 'Not On This Project' }, { n: 6, title: 'Bonus Twoo' }] } }; },
       cover: async () => { const cv = document.createElement('canvas'); cv.width = cv.height = 80; const x = cv.getContext('2d'); x.fillStyle = '#28a0ff'; x.fillRect(0, 0, 80, 80); return new Promise(r => cv.toBlob(r, 'image/png')); } }; });
     const before = await info(A);
-    await ev(id => act('ut-open', { dataset: { id } }), A); await sleep(500);
+    await ev(id => utOpen(id), A); await sleep(500);
     await w.fill('#ut-link', 'https://untitled.stream/library/project/abc'); await w.click('#modal [data-act="ut-look"]');
     await w.waitForFunction(() => UI.ut && UI.ut.res && !UI.ut.busy && document.querySelector('#ut-body .ut-list'), null, { timeout: 10000 }); await sleep(300);
     const pv = await ev(() => ({ rows: [...document.querySelectorAll('#ut-body .ut-sec:nth-of-type(2) li')].map(li => li.className + ':' + li.querySelector('b').textContent + ':' + li.querySelector('small').textContent),
@@ -129,7 +129,7 @@ const zipOf = async files => { const z = new JSZip(); for (const [p, d] of Objec
     ok(after.name === 'Night Drive (Deluxe)' && after.artist === before.artist, 'the title is taken (it was ticked); the artist was not', after);
     ok(await ev(id => col(id).source === 'https://untitled.stream/library/project/abc' && !UI.modal, A), 'the link is kept on the project and the window closes');
     /* a failed look-up says why and changes nothing */
-    await ev(id => { UI.utTest.json = async () => ({ ok: false, error: 'That project is private on Untitled.' }); act('ut-open', { dataset: { id } }); }, A); await sleep(300);
+    await ev(id => { UI.utTest.json = async () => ({ ok: false, error: 'That project is private on Untitled.' }); utOpen(id); }, A); await sleep(300);
     await w.fill('#ut-link', 'https://evil.example/x'); await w.click('#modal [data-act="ut-look"]'); await sleep(200);
     ok(/not an Untitled project link/.test(await ev(() => $('#ut-st').textContent)), 'a link that is not Untitled is refused in the page');
     await w.fill('#ut-link', 'https://untitled.stream/library/project/private'); await w.press('#ut-link', 'Enter'); await sleep(300);

@@ -425,6 +425,12 @@ textarea.field { resize: vertical; }
 .zd-ut > span { flex: 1; display: flex; flex-direction: column; min-width: 0; } .zd-ut small { color: var(--ink2); font-size: 13px; }
 .ut-row { flex-wrap: nowrap; } .ut-row .field { flex: 1; min-width: 0; } .ut-row .btn { flex: none; }
 .lk-sec { margin: 12px 0 8px; padding: 12px 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } .lk-kind { margin-top: 8px; align-items: center; gap: 10px; } .lk-st { margin: 6px 0 0; color: var(--ink2); min-height: 1.5em; } .lk-st.err { color: var(--ink); font-weight: 600; }
+.ug-body { margin-top: 10px; min-height: 120px; } .ug-wait { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); } .ug-wait small { display: block; color: var(--ink2); margin-top: 2px; } .ug-wait.err { border-color: var(--ink3); }
+.ug-spin { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--panel3); border-top-color: var(--acc); animation: ugs .9s linear infinite; } @keyframes ugs { to { transform: rotate(360deg); } }
+.ug-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; max-height: 46vh; overflow: auto; padding: 4px; } .ug-card { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px; border-radius: 12px; background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); } .ug-card:hover { background: var(--hover); } .ug-card.on { box-shadow: inset 0 0 0 3px var(--acc); background: var(--panel3); }
+.ug-card img, .ug-nocv { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--panel3); display: grid; place-items: center; color: var(--ink3); } .ug-card b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ug-card small { font-size: 13px; color: var(--ink2); }
+.ug-act { margin-top: 12px; align-items: center; gap: 10px; flex-wrap: wrap; } .ug-st { margin: 8px 0 0; color: var(--ink2); min-height: 1.5em; } .ug-st.err { color: var(--ink); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .ug-spin { animation-duration: 3s; } }
 .ut-st { margin: 6px 0 0; color: var(--ink2); min-height: 1.5em; }
 .ut-sec { margin-top: 12px; } .ut-top { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
 .ut-covs { display: flex; align-items: center; gap: 10px; color: var(--ink2); } .ut-covs figure { margin: 0; text-align: center; } .ut-covs figcaption { font-size: 12.5px; color: var(--ink2); margin-top: 4px; }
@@ -7452,6 +7458,7 @@ function openModal(kind, id, x = {}) {
     <div id="qr-result"></div>`;
   } else if (kind === 'lkdone') { h = lkDoneHTML(); /* bh-linkadd */
   } else if (kind === 'zipdone') { h = zipDoneHTML(id); /* bh-zipimp */
+  } else if (kind === 'utgrid') { h = ugHTML(); /* bh-utgrid */
   } else if (kind === 'utmatch') { h = utHTML(id);
   } else if (kind === 'tg') { h = tgModalHTML(id); /* bh-social-tg: chat info, new channel, join, forward, poll, folder */
   } else if (kind === 'import') {
@@ -7464,7 +7471,7 @@ function openModal(kind, id, x = {}) {
     <p class="faint small" id="m-status" role="status"></p>`;
   }
   md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'zipdone' || kind === 'lkdone' || kind === 'instlink' ? 'Done' : kind === 'cloudask' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
-  md.classList.toggle('wide', kind === 'meta' || kind === 'lstyle' || kind === 'family' || kind === 'cloudmgr' || kind === 'utmatch'); md.classList.toggle('xwide', kind === 'cloudmgr' || kind === 'themes'); md.classList.toggle('covm', kind === 'covers' || kind === 'covcam' || kind === 'trackmenu' || kind === 'ficon'); md.classList.toggle('clogm', kind === 'changelog' || kind === 'qr');
+  md.classList.toggle('wide', kind === 'meta' || kind === 'lstyle' || kind === 'family' || kind === 'cloudmgr' || kind === 'utmatch' || kind === 'utgrid'); md.classList.toggle('xwide', kind === 'cloudmgr' || kind === 'themes'); md.classList.toggle('covm', kind === 'covers' || kind === 'covcam' || kind === 'trackmenu' || kind === 'ficon'); md.classList.toggle('clogm', kind === 'changelog' || kind === 'qr');
   md.classList.toggle('pfm', kind === 'profile'); /* bh-artist-desk: the profile window, header picture edge to edge */
   md.classList.toggle('ownfoot', kind === 'dsend' || kind === 'dtool' || kind === 'qdraw' || kind === 'dstyle'); md.classList.toggle('qdm', kind === 'qdraw'); /* these windows have their own Close/Cancel in the footer: no second row under it */ md.classList.toggle('dsm', kind === 'details'); if (kind !== 'details') md.classList.remove('dsv'); /* Song Details sheet (bh-details) */
   if (kind === 'qr') qrStart();
@@ -7476,7 +7483,7 @@ function openModal(kind, id, x = {}) {
     if (fresh && !motionOff()) md.animate([{ transform: 'translateY(14px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' }); /* owner: windows open in place, centred: no flying in from the side (the old zoom from the click point also used the old translate(-50%) centring) */ applySlides(); const f = $('input:not([data-nofocus]),select', md); if (f) { f.focus(); if (f.select) f.select(); } });
 }
 const askName = (def, count, from, coverBlob, dtype) => new Promise(res => { UI.mCover = null; UI.mCoverDef = coverBlob ? URL.createObjectURL(coverBlob) : ''; UI.mCoverHint = coverBlob ? 'From the download.' : 'No cover in the download.'; UI.nameResolve = res; openModal('name', null, { def, count, from, dtype }); });
-function closeModal(v) { qrStop(); { ['#app', '#bar', '#acctchip'].forEach(q => { const n = $(q); if (n) n.inert = false; }); const rf = UI.mReturn; UI.mReturn = null; setTimeout(() => { if (rf && rf.isConnected && !UI.modal && rf.focus) rf.focus({ preventScroll: true }); }, 0); } { const m = UI.modal; if (m && m.kind === 'proj' && m.x && m.x.isNew && !m.done) { const c = col(m.id); if (c && !c.tracks.length) { S.cols = S.cols.filter(x => x !== c); if (S.colId === c.id) { const fr = m.x.from; if (fr && (fr.view !== 'collection' || col(fr.colId))) { S.view = fr.view; S.colId = fr.colId; } else { S.view = 'library'; S.colId = null; } } /* cancelled: back to the page it was started from */ setTimeout(refresh, 0); } } } if (UI.modal && UI.modal.kind === 'lstyle' && UI.lsSnap && !UI.lsKeep) { const f = findLayer(UI.modal.id); if (f) { Object.keys(f.L).forEach(k => delete f.L[k]); Object.assign(f.L, JSON.parse(UI.lsSnap)); cdDirty(); renderCdPanel(); } } UI.lsSnap = null; UI.lsKeep = false; const r = UI.nameResolve; UI.nameResolve = null; if (r) r(v ?? null); setTimeout(() => { UI.mCover = null; UI.mCoverDef = ''; }, 0); UI.modal = null; $('#modal').classList.remove('open'); $('#modal').inert = true; $('#scrim').classList.remove('open'); }
+function closeModal(v) { if (UI.modal && UI.modal.kind === 'utgrid' && !UI.ugKeep) ugLeave(); qrStop(); { ['#app', '#bar', '#acctchip'].forEach(q => { const n = $(q); if (n) n.inert = false; }); const rf = UI.mReturn; UI.mReturn = null; setTimeout(() => { if (rf && rf.isConnected && !UI.modal && rf.focus) rf.focus({ preventScroll: true }); }, 0); } { const m = UI.modal; if (m && m.kind === 'proj' && m.x && m.x.isNew && !m.done) { const c = col(m.id); if (c && !c.tracks.length) { S.cols = S.cols.filter(x => x !== c); if (S.colId === c.id) { const fr = m.x.from; if (fr && (fr.view !== 'collection' || col(fr.colId))) { S.view = fr.view; S.colId = fr.colId; } else { S.view = 'library'; S.colId = null; } } /* cancelled: back to the page it was started from */ setTimeout(refresh, 0); } } } if (UI.modal && UI.modal.kind === 'lstyle' && UI.lsSnap && !UI.lsKeep) { const f = findLayer(UI.modal.id); if (f) { Object.keys(f.L).forEach(k => delete f.L[k]); Object.assign(f.L, JSON.parse(UI.lsSnap)); cdDirty(); renderCdPanel(); } } UI.lsSnap = null; UI.lsKeep = false; const r = UI.nameResolve; UI.nameResolve = null; if (r) r(v ?? null); setTimeout(() => { UI.mCover = null; UI.mCoverDef = ''; }, 0); UI.modal = null; $('#modal').classList.remove('open'); $('#modal').inert = true; $('#scrim').classList.remove('open'); }
 
 /* ---------- CD creator: procedural clear jewel case + art compiler ---------- */
 const BLEED = 3, TEXMM = 6, PRINTMM = 300 / 25.4;
@@ -20614,6 +20621,90 @@ function lkDoneHTML() {
   return `<h2>Added to your Library</h2><p class="faint">${esc(plural(R.n, 'song'))} added to the ${R.kind === 'album' ? 'album' : 'project'} <b>${esc(R.name)}</b>.${R.skipped.length ? ` ${esc(plural(R.skipped.length, 'song'))} ${R.skipped.length === 1 ? 'was' : 'were'} not added:` : ''}</p>
     ${R.skipped.length ? `<ol class="zd-list lk-skip">${R.skipped.slice(0, 40).map(x => `<li><b>${esc(x.title)}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>${R.skipped.length > 40 ? `<p class="faint small">and ${plural(R.skipped.length - 40, 'more song')}</p>` : ''}` : ''}`;
 }
+/* ---------- bh-utgrid: the Untitled dialog (Match to an Untitled link, Download project) ----------
+   Paste a link, or leave it empty to browse your own Untitled library, and what was found shows as a grid of project cards (cover, title, artist, songs).
+   Click a card, then Match to <this project> (the review-and-apply flow, utmatch) or Download project (a new Album or Project, lkImport: only when the owner
+   turned downloads on and no account is needed, else one formal line). No dead ends: when Untitled needs the person (sign-in or its browser check) the
+   dialog stays open with a spinner and says what to do in the Untitled window, and comes back to the grid by itself when a project is recognised; a closed
+   window or a failure shows the reason and Retry. The window is the desktop shell's (tpDesktop.untitled, see UTW); elsewhere the worker reads the link.
+   What the shell cannot do yet (needs an installer, untitled-win.js): list the projects of a library page as cards (so an empty link opens the library and
+   the person opens one project), and report a project's download settings and file addresses (so Download project asks the worker, which untitled.stream's
+   browser check can turn away). */
+const UTW = () => UI.utWin === false ? null : UI.utWin || (window.tpDesktop && tpDesktop.untitled) || null; /* UI.utWin: a stand-in window for tests (false: none) */
+const ugWin = () => { const W = UTW(); return W && W.open ? W : null; };
+const UG_LIB = 'https://untitled.stream/library';
+function ugOpen(id) {
+  const c = col(id); if (!c) return; if (!dgEditable(c)) return toast("This project can't be changed");
+  ugLeave(true); UI.ug = { id, link: c.source && /untitled\.stream/i.test(c.source) ? c.source : '', phase: 'idle', wait: '', cards: [], sel: -1, msg: '', err: '', kind: 'album', browse: false, seq: 0 }; openModal('utgrid', id);
+}
+function ugLeave(quiet) { const G = UI.ug; if (!G) return; G.seq++; if (G.phase === 'wait') { try { const W = ugWin(), p = W && W.close && W.close(); if (p && p.catch) p.catch(() => { }); } catch (e) { } } if (G.cards) G.cards.forEach(x => { if (x.res && x.res.coverUrl) URL.revokeObjectURL(x.res.coverUrl); }); if (!quiet) { UI.ug = null; } }
+function ugHTML() {
+  const G = UI.ug; if (!G) return ''; const c = col(G.id);
+  return `<h2>Untitled projects</h2><p class="faint small" style="margin:-4px 0 6px">Paste an Untitled project link${ugWin() ? ', or leave it empty to browse your Untitled library' : ''}. Choose a project, then match ${esc(c ? c.name : 'this project')} to it or download it.</p>
+    <div class="crow ut-row"><input class="field" id="ug-link" placeholder="https://untitled.stream/library/project/…" value="${esc(G.link || '')}" autocomplete="off" spellcheck="false" aria-label="Untitled project link"><button class="btn" data-act="ug-find" id="ug-find">${ico('search', 15)} Find</button>${ugWin() ? `<button class="btn" data-act="ug-browse" title="Open your Untitled library in the Untitled window">${ico('link', 15)} My library</button>` : ''}</div>
+    <div id="ug-body" class="ug-body">${ugBody()}</div>`;
+}
+const ugWaitText = w => ({ check: 'Complete the browser check in the Untitled window.', signin: 'Finish signing in to Untitled in the window.', loading: 'Untitled is loading in the window…', found: 'Reading the project…', nothing: 'Open a project in the Untitled window. It is picked up here by itself.', partial: 'Open the project in the Untitled window. It is picked up here by itself.' }[w] || 'Opening Untitled…');
+function ugBody() {
+  const G = UI.ug, c = col(G.id); if (G.phase === 'busy') return `<div class="ug-wait" role="status" aria-live="polite"><i class="ug-spin"></i><span>${esc(G.msg || 'Reading the link…')}</span></div>`;
+  if (G.phase === 'wait') return `<div class="ug-wait" role="status" aria-live="polite"><i class="ug-spin"></i><span id="ug-wt"><b>${esc(ugWaitText(G.wait))}</b><small>Keep this window open. Compass Music Player carries on when Untitled is ready.</small></span><span class="grow"></span><button class="btn sm" data-act="ug-show">Show window</button><button class="btn sm" data-act="ug-cancel">Cancel</button></div>`;
+  if (G.phase === 'closed' || G.phase === 'error') return `<div class="ug-wait err" role="alert"><span><b>${esc(G.err || 'Untitled could not be read.')}</b></span><span class="grow"></span><button class="btn primary sm" data-act="ug-retry">${ico('undo', 14)} Retry</button></div>`;
+  if (G.phase === 'grid') { const S0 = G.cards[G.sel];
+    return `<div class="ug-grid" role="listbox" aria-label="Untitled projects">${G.cards.map((x, i) => `<button class="ug-card${i === G.sel ? ' on' : ''}" role="option" aria-selected="${i === G.sel}" data-act="ug-pick" data-k="${i}">${x.res.coverUrl ? `<img src="${x.res.coverUrl}" alt="">` : `<span class="ug-nocv">${ico('disc', 28)}</span>`}<b>${esc(x.res.title || 'Untitled project')}</b><small>${esc(x.res.artist || 'Unknown artist')}</small><small>${esc(plural(x.res.tracks.length, 'song'))}</small></button>`).join('')}</div>
+      <div class="crow ug-act"><span class="faint small">Download as</span>${seg('ugkind', [['album', 'Album'], ['project', 'Project']], G.kind, 'ug-kind')}<span class="grow"></span><button class="btn" data-act="ug-dl" ${S0 ? '' : 'disabled'}>${ico('down', 15)} Download project</button><button class="btn primary" data-act="ug-match" ${S0 && c ? '' : 'disabled'}>Match to ${esc(c ? c.name : 'project')}</button></div>
+      <p class="small ug-st${G.err ? ' err' : ''}" id="ug-st" role="status" aria-live="polite">${esc(G.err || (S0 ? '' : 'Click a project to select it.'))}</p>`; }
+  return `<p class="small ug-st${G.err ? ' err' : ''}" id="ug-st" role="status" aria-live="polite">${esc(G.err || G.msg || '')}</p>`;
+}
+function ugPaint() { if (!(UI.modal && UI.modal.kind === 'utgrid' && UI.ug)) return; const b = $('#ug-body'); if (b) b.innerHTML = ugBody(); applySlides(); }
+function ugSet(G, o) { if (UI.ug !== G) return false; Object.assign(G, o); ugPaint(); return true; }
+function ugCard(G, c, res, extra) { return { res, ...extra }; }
+async function ugFind(browse) {
+  const G = UI.ug; if (!G) return; const inp = $('#ug-link'), link = browse ? '' : (inp ? inp.value : G.link || '').trim(); G.link = link; G.browse = !!browse; G.err = ''; G.msg = ''; const seq = ++G.seq;
+  if (link && !LK_UT.test(link)) return ugSet(G, { phase: 'idle', err: 'That is not an Untitled project link. It starts with https://untitled.stream/' });
+  if (!link && !ugWin()) return ugSet(G, { phase: 'idle', err: 'Paste the link to a project on Untitled.' });
+  const W = ugWin();
+  if (W) { /* the desktop: Untitled's own window, with the person's own session */
+    ugSet(G, { phase: 'wait', wait: 'open' }); if (!UI.ugListen || UI.ugListen !== W) { UI.ugListen = W; W.onState(ugState); }
+    let r; try { r = await W.open(link ? (/^https:/i.test(link) ? link : 'https://' + link) : UG_LIB); } catch (e) { r = { ok: false, error: e.message || String(e) }; }
+    if (UI.ug !== G || G.seq !== seq) return; if (!r || !r.ok) return ugSet(G, { phase: 'error', err: (r && r.error) || 'The Untitled window could not be opened.' }); return;
+  }
+  const C = UI.utTest || CLD(); if (!C) return ugSet(G, { phase: 'error', err: 'Sign in to your Compass account to look up Untitled links.' });
+  ugSet(G, { phase: 'busy', msg: 'Reading the project on Untitled…' });
+  try {
+    const r = await C.json('POST', '/v1/untitled/peek', { url: link }); if (UI.ug !== G || G.seq !== seq) return; if (!r || !r.ok) throw new Error((r && r.error) || 'Untitled could not be read');
+    const d = r.data || {}, res = utResult(d, link); if (typeof d.cover === 'string' && d.cover) await utCoverSet(res, col(G.id) || { cover: null }, () => utCoverBlob(d.cover));
+    if (UI.ug !== G || G.seq !== seq) return; G.cards = [{ res, raw: d, link: res.url || link }]; ugSet(G, { phase: 'grid', sel: 0 });
+  } catch (e) { ugSet(G, { phase: 'error', err: e.message || String(e) }); }
+}
+function ugState(st) {
+  const G = UI.ug; if (!G || G.phase !== 'wait' || !st || typeof st.phase !== 'string') return;
+  if (st.phase === 'done') return;
+  if (st.phase === 'closed' || st.phase === 'cancelled') return ugSet(G, { phase: 'closed', err: 'The Untitled window was closed before a project was found.' });
+  if (st.phase === 'failed') return ugSet(G, { phase: 'error', err: String(st.error || 'Untitled could not be opened.').slice(0, 300) });
+  G.wait = st.phase; const e = $('#ug-wt'); if (e) { const b = e.querySelector('b'); if (b) b.textContent = ugWaitText(st.phase); } else ugPaint();
+  if (st.phase === 'found' && !G.busy) ugUse(G);
+}
+async function ugUse(G) {
+  G.busy = true; const seq = G.seq, W = ugWin(); let r; try { r = await W.use(); } catch (e) { r = { ok: false, error: e.message || String(e) }; } G.busy = false;
+  if (UI.ug !== G || G.seq !== seq || G.phase !== 'wait') return; if (!r || !r.ok) return; /* not ready yet: still waiting, the next state tries again */
+  const d = r.data || {}, res = utResult(d, G.link), c = col(G.id) || { cover: null };
+  if (d.cover && d.cover.bytes && /^image\/(jpeg|png|webp|gif|avif)$/.test(d.cover.type)) await utCoverSet(res, c, async () => new Blob([d.cover.bytes], { type: d.cover.type }));
+  else if (d.coverErr) res.coverErr = 'The cover could not be used: ' + d.coverErr;
+  if (UI.ug !== G || G.seq !== seq) return; G.cards.push({ res, link: res.url || G.link, fromWin: true }); ugSet(G, { phase: 'grid', sel: G.cards.length - 1 });
+}
+function ugMatch() {
+  const G = UI.ug, c = G && col(G.id), x = G && G.cards[G.sel]; if (!c || !x) return;
+  const U = UI.ut = { id: c.id, link: x.link, res: null, m: null, busy: false, msg: '' }; utSetRes(U, c, x.res, !!x.fromWin); x.res = { ...x.res }; /* the review keeps the cover; the grid is left */
+  UI.ugKeep = true; try { G.cards = []; UI.ug = null; closeModal(); } finally { UI.ugKeep = false; } openModal('utmatch', c.id);
+}
+const UG_NODL = 'This project cannot be downloaded: Untitled did not confirm that its owner turned on downloads for everyone without an account. Nothing was added.';
+async function ugDownload() {
+  const G = UI.ug, x = G && G.cards[G.sel]; if (!x || G.busy) return; G.busy = true; G.err = ''; const kind = G.kind; ugPaint();
+  const bad = t => { G.busy = false; G.err = t; ugPaint(); };
+  let d = x.raw; if (!d) { const C = UI.utTest || CLD(); if (!C) return bad(UG_NODL); try { const r = await C.json('POST', '/v1/untitled/peek', { url: x.link }); if (!r || !r.ok) return bad(UG_NODL); d = r.data; } catch (e) { return bad(UG_NODL); } }
+  let res; try { res = lkRead(d, true); } catch (e) { return bad(e.message === LK_UT_NO ? LK_UT_NO : UG_NODL); }
+  G.busy = false; UI.ugKeep = false; const link = x.link; closeModal(); toast(`Adding ${res.title} to your Library in the background. You can keep working.`); await lkImport(res, kind, link);
+}
 async function utSameCover(c, b) { if (!c.cover) return false; try { const old = await DB.get('art:' + c.cover); if (!old || old.size !== b.size) return false; const h = async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await x.arrayBuffer()))].join(','); return (await h(old)) === (await h(b)); } catch (e) { return false; } }
 /* bh-untitled2: on the desktop the project is read in the person's own Untitled window (desktop/untitled-win.js). untitled.stream asks
    every browser to pass Cloudflare's check, and its /library/project/ pages belong to the signed-in Untitled user, so the worker can't
@@ -20666,7 +20757,7 @@ async function utWinOpen(U, link) {
 function utWinState(st) {
   const U = UI.ut, W = U && U.win; if (!W || !st || typeof st.phase !== 'string') return;
   if (st.phase === 'done') return; // Use this project closed it; utUse carries on
-  if (st.phase === 'closed' || st.phase === 'cancelled') { if (W.busy) return; U.win = null; utBar(); if (st.phase === 'closed' && !UI.modal) { U.msg = 'The Untitled window was closed. Choose Look up to open it again.'; openModal('utmatch', U.id); } return; }
+  if (st.phase === 'closed' || st.phase === 'cancelled') { if (W.busy) return; U.win = null; utBar(); if (st.phase === 'closed' && !UI.modal) { ugOpen(U.id); if (UI.ug) { UI.ug.link = U.link || ''; UI.ug.phase = 'closed'; UI.ug.err = 'The Untitled window was closed before a project was found.'; ugPaint(); } } /* bh-utgrid: a closed window shows Retry, never a dead end */ return; }
   if (st.phase === 'failed') { W.phase = 'failed'; W.err = String(st.error || 'Untitled could not be opened.').slice(0, 300); W.errAt = 'failed'; return utBarSync(); }
   if (W.err && st.phase !== W.errAt) W.err = '';
   Object.assign(W, { phase: st.phase, title: String(st.title || '').slice(0, 120), count: st.count | 0 }); utBarSync();
@@ -21651,7 +21742,13 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'ptab': S.projTab = k; UI.cdSel = null; refresh(); if (k === 'cd') requestAnimationFrame(() => { const ps = $('#ps'); if (ps) ps.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); break;
     case 'newcol': { closeDrawer(); const from = { view: S.view, colId: S.colId }, c = newProject(); S.cols.push(c); S.view = 'collection'; S.colId = c.id; refresh(); UI.mCover = null; openModal('proj', c.id, { isNew: true, from }); break; }
     case 'add': UI.fileInst = null; $('#file').accept = S.view === 'library' || (S.view === 'collection' && dgEditable(col(S.colId))) ? 'audio/*,.zip,application/zip,application/x-zip-compressed' : 'audio/*'; $('#file').click(); break; /* bh-zipimp: a project takes a zip too */
-    case 'ut-open': if (UI.modal) closeModal(); utOpen(id || S.colId); break;
+    case 'ut-open': if (UI.modal) closeModal(); ugOpen(id || S.colId); break; /* bh-utgrid: the grid replaces the old look-up window */
+    case 'ug-find': ugFind(false); break; case 'ug-browse': ugFind(true); break; case 'ug-retry': ugFind(!!(UI.ug && UI.ug.browse)); break;
+    case 'ug-pick': if (UI.ug && UI.ug.phase === 'grid') { UI.ug.sel = +k; ugPaint(); } break;
+    case 'ug-kind': if (UI.ug) { UI.ug.kind = k; ugPaint(); } break;
+    case 'ug-show': { const W = ugWin(); if (W && W.show) W.show(); break; }
+    case 'ug-cancel': if (UI.ug) { ugLeave(true); UI.ug.phase = 'idle'; UI.ug.err = ''; UI.ug.msg = ''; ugPaint(); } break;
+    case 'ug-match': ugMatch(); break; case 'ug-dl': ugDownload(); break;
     case 'ut-look': utLook(); break;
     case 'ut-apply': utApply(); break;
     case 'ut-use': utUse(); break; /* bh-untitled2: the bar while the Untitled window is open */
