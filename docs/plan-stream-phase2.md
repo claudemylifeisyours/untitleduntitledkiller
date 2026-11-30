@@ -70,3 +70,8 @@ The owner's verdict on the first Stream: "the ux/ui of stream just looks like an
 - **Calm and structured:** fewer boxes and pills, clear hierarchy, generous covers, and one place for each action.
 - **Communities, Messages and profiles** use the same language; profiles look like an artist's shelf.
 - Start with a few mock-ups, and get the owner's sign-off before building.
+
+## Add to library by link (owner, 2026-11-30)
+- Paste an Untitled project link or a SoundCloud playlist/album link; choose Album or Project; it lands in the Library with cover, titles and order.
+- Untitled: only links whose owner turned on downloads and turned off "require accounts". Otherwise say so in one formal line and import nothing.
+- SoundCloud: only tracks the artist made free to download. Others are skipped, and the app lists them.
