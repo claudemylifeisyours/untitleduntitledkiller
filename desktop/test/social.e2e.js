@@ -346,8 +346,8 @@ async function outbound(req) {
   await B.w.click('#modal .pfx-cnt [data-k="friends"]');
   ok('profile: the Friends tab lists alice\'s friends (bob, cara)', await until(B, () => { const L = [...document.querySelectorAll('#modal .pfx-people .sp-t small')].map(e => e.textContent); return L.some(x => /@bob/.test(x)) && L.some(x => /@cara/.test(x)) && L.length === 2; }));
   ok('profile: in the list, bob is "You" and cara has a Follow button', await B.w.evaluate(() => { const rows = [...document.querySelectorAll('#modal .pfx-people .sp-row')]; const me = rows.find(r => /@bob/.test(r.textContent)), c = rows.find(r => /@cara/.test(r.textContent)); return /You/.test(me.textContent) && !me.querySelector('.sp-fol') && /Follow/.test(c.querySelector('.sp-fol').textContent); }));
-  await B.w.click('#modal .pfx-tabs [data-k="followers"]'); ok('profile: Followers tab', await until(B, () => [...document.querySelectorAll('#modal .pfx-people .sp-t small')].some(e => /@cara/.test(e.textContent))));
-  await B.w.click('#modal .pfx-tabs [data-k="following"]'); ok('profile: Following tab (bob, cara)', await until(B, () => document.querySelectorAll('#modal .pfx-people .sp-row').length === 2));
+  await B.w.click('#modal [data-act="pfx-tab"][data-k="followers"]'); /* followers and following open from the counts (owner: tabs are Music, Posts, Replies, Media) */ ok('profile: Followers tab', await until(B, () => [...document.querySelectorAll('#modal .pfx-people .sp-t small')].some(e => /@cara/.test(e.textContent))));
+  await B.w.click('#modal [data-act="pfx-tab"][data-k="following"]'); ok('profile: Following tab (bob, cara)', await until(B, () => document.querySelectorAll('#modal .pfx-people .sp-row').length === 2));
   await shot(B, 'profile-following-1500');
   await B.w.click('#modal [data-act="pfx-follow"]');
   ok('unfollow: asks first', await until(B, () => UI.modal && UI.modal.kind === 'confirm' && /Unfollow @alice\?/.test(document.querySelector('#modal').textContent)));
@@ -698,8 +698,8 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   await A.w.click('#modal .pfx-tabs [data-k="replies"]'); ok('x tabs: Replies lists your replies', await until(A, () => [...document.querySelectorAll('#modal .pfx-tab .po-text')].some(e => /second cover/.test(e.textContent))));
   await ev(A, () => openProfile('bob'));
   ok('x tabs: someone else\'s profile: no Likes (they are private); an artist has Songs', await until(A, () => { const t = [...document.querySelectorAll('#modal .pfx-tabs button')].map(b => b.dataset.k); return t.includes('songs') && !t.includes('likes') && t.includes('media'); }));
-  await A.w.click('#modal .pfx-tabs [data-k="songs"]');
-  ok('x tabs: Songs shows bob\'s song posts (or says there are none)', await until(A, () => !!document.querySelector('#modal .pfx-tab .sbx') || /No songs yet/.test(document.querySelector('#modal .pfx-tab').textContent)));
+  await A.w.click('#modal .pfx-tabs [data-k="music"]');
+  ok('x tabs: Music shows bob\'s songs (or says there is no music yet)', await until(A, () => !!document.querySelector('#modal .pfx-tab .sbx') || /No music yet|Songs|Albums|Releases/.test(document.querySelector('#modal .pfx-tab').textContent)));
   await snap(A, 'profile-songs', async () => { await ev(A, () => { if (!(UI.modal && UI.modal.kind === 'profile')) openProfile('bob', 'songs'); }); await sleep(700); });
   ok('x tabs: the server refuses someone else\'s likes', (await call(U.alice, '/v1/u/bob/posts?tab=likes')).s === 403);
   await ev(A, () => closeModal());
