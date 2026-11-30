@@ -201,7 +201,7 @@ body .row.playing { background: transparent; border-color: transparent; } body .
 .vtag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 700; border: 1px solid var(--edge); color: var(--ink2); vertical-align: 1px; }
 .pill { justify-self: start; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink2); white-space: nowrap; padding: 4px 9px 4px 7px; border-radius: 99px; transition: background .2s, color .2s, transform .3s var(--ease); }
 button.pill:hover { background: var(--hover); color: var(--ink); } button.pill:active { transform: scale(.94); }
-.pill::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; background: var(--fill); transition: background .3s; }
+.pill::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; background: var(--fill); transition: background .3s; }
 .st-demo { --fill: transparent; } .st-unmixed { --fill: conic-gradient(currentColor 0 50%, transparent 0); } .st-final { --fill: currentColor; }
 .acts { display: flex; justify-content: flex-end; } .c-dur { text-align: right; }
 .empty { padding: 56px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px dashed var(--edge); border-radius: 24px; margin-top: 8px; } .empty p { margin: 0; max-width: 46ch; } .empty .crow { justify-content: center; margin-top: 14px; }
@@ -5406,7 +5406,7 @@ function hubMenu(el) { if (!hubSyncOn()) { const r = el.getBoundingClientRect();
   const s = HUB.snap, R = hubRemote(), others = ((s && s.devices) || []).filter(d => !d.self && d.online && d.canPlay && d.sync !== false);
   const items = [{ head: 'Play on' }, { label: 'This computer' + (R ? '' : ' · playing here'), act: 'hub-here', icon: R ? 'list' : 'check' },
     ...others.map(d => ({ label: d.name + (d.near ? ' (this computer)' : '') + (R && R.d.id === d.id ? (R.s.paused ? ' · paused' : ' · playing') : ''), act: 'hub-to', id: d.id, icon: 'devices' }))];
-  if (!others.length) items.push({ label: HUB.on ? 'No other devices are online. Open Compass Music Player on your phone or in a browser.' : 'Sign in to play on your other devices', disabled: true });
+  if (!others.length) items.push({ label: HUB.on ? 'No other devices are online' : 'Sign in to play on your other devices', disabled: true });
   const r = el.getBoundingClientRect(); ctxMenu(r.right - 260, r.top - 12 - items.length * 40, items); }
 async function hubTo(id) { const d = hubDev(id), R = hubRemote(); if (!d || (R && R.d.id === id)) return; let args;
   // position + at (server time it was read): the target adds what plays meanwhile; this one keeps playing until the target has started

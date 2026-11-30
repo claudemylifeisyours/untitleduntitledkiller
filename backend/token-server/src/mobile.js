@@ -3192,7 +3192,7 @@ function hubSheet() { if (!hubSyncOn()) return sheet('', [{ head: 'Playback sync
   const s = HUB.snap, R = hubRemote(), others = ((s && s.devices) || []).filter(d => !d.self && d.online && d.canPlay && d.sync !== false);
   const me = hubMobile ? 'This phone' : 'This browser', rows = [{ head: 'Play on' }, { label: me, icon: DEVI, on: !R, right: !R ? '<small class="hubon">Playing here</small>' : '', run: () => R && hubPull(R) }];
   others.forEach(d => rows.push({ label: hubLabel(d) + (d.near ? ' (this computer)' : ''), icon: DEVI, on: !!R && R.d.id === d.id, right: R && R.d.id === d.id ? '<small class="hubon">' + (R.s.paused ? 'Paused' : 'Playing') + '</small>' : '', run: () => hubTo(d) }));
-  if (!others.length) rows.push({ label: 'No other devices are online. Open Compass Music Player on your computer or this page on another device.', disabled: true });
+  if (!others.length) rows.push({ label: 'No other devices are online', disabled: true });
   sheet('', rows); }
 /* move what plays to device d (from here, or from the device that is playing now) */
 async function hubTo(d) { const R = hubRemote(); if (R && R.d.id === d.id) return;

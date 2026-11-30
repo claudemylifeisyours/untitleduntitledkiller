@@ -245,9 +245,10 @@ const launch = async () => {
     ok(await ev(id => /Projects/.test($('.cdh-main h2').textContent) && !!$(`.cdh-main .cdf[data-act="cdh-proj"][data-id="${id}"], .cdh-main .cdf-stack[data-act="cdh-proj"][data-id="${id}"]`), id), 'it lists projects; each opens its Creator screen');
     await shot('creator-home');
     await w.locator(`.cdh-main [data-act="cdh-proj"][data-id="${id}"]`).first().click(); await sleep(900);
-    const pj = await ev(() => ({ h: [...$$('.cdp-sec > h3')].map(h => h.firstChild.textContent.trim()), crumbs: $('.cdh-crumbs').textContent, covers: [...$$('.cdp-sec')[0].querySelectorAll('.cdf')].map(t => t.dataset.act) }));
-    ok(pj.h.join() === 'Covers,CDs,Vinyls' && pj.crumbs.includes(name), 'a project shows Covers, CDs and Vinyls, covers first', pj);
+    const pj = await ev(() => ({ h: [...$$('.cdp-sec > h3')].map(h => [...h.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()).textContent.trim()), crumbs: $('.cdh-crumbs').textContent, covers: [...$('.cdp-sec[data-sec="covers"]').querySelectorAll('.cdf')].map(t => t.dataset.act) }));
+    ok(pj.h.join() === 'CDs,Vinyls,Covers' && pj.crumbs.includes(name), 'a project shows CDs, Vinyls and Covers, CDs first (owner; the sections can be dragged into any order)', pj);
     ok(pj.covers[0] === 'cdh-art' && pj.covers.filter(a => a === 'cdh-png').length === 2 && pj.covers.includes('cdh-cov') && pj.covers[pj.covers.length - 1] === 'cdh-psdadd', 'Covers: the cover art, the project covers, the Album Covers PNGs and Add PSD or AI…', pj.covers);
+    await ev(() => { S.prefs.cdpOrder = ['covers', 'cds', 'vinyls']; renderMain(); }); await sleep(400); /* Covers on top for the rest (the order is the user's choice) */
     /* a PSD with its thumbnail (image resource 1036), and an AI file */
     const jpg = Buffer.from(await ev(() => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#1b4f8a'; x.fillRect(0, 0, 160, 160); x.fillStyle = '#fff'; x.font = 'bold 44px Arial'; x.fillText('PSD', 32, 96); return c.toDataURL('image/jpeg').split(',')[1]; }), 'base64');
     const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; }, u16 = n => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; };
