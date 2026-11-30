@@ -16,13 +16,13 @@ const P = { // 24 x 24 line icons, the same set the desktop app draws
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', ext: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4', auto: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 3v18',
   chat: 'M4 5h16v11H9l-5 4z', /* bh-web-messages */
-  note: 'M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4V5a1 1 0 0 1 1-1zM9 9h7M9 12h4', pulse: 'M3 12h4l3-8 4 16 3-8h4', plus: 'M12 5v14M5 12h14', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  note: 'M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4V5a1 1 0 0 1 1-1zM9 9h7M9 12h4', pulse: 'M3 12h4l3-8 4 16 3-8h4', phone: 'M5 4h3.5l1.7 4.3-2.1 1.3a11 11 0 0 0 6.3 6.3l1.3-2.1L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z', plus: 'M12 5v14M5 12h14', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
 };
 const I = (n, sz = 20) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
 const logo = (sz, cls = '') => '<svg class="logo ' + cls + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" aria-hidden="true">' + LOGO + '</svg>';
 // the sidebar: [route, label, icon] in groups; a page is anything opened from here, and has no back button
 const NAV = [[null, [['overview', 'Overview', 'home']]], ['Catalog', [['releases', 'Releases', 'disc'], ['artists', 'Artists', 'mic'], ['partners', 'Partners', 'users'], ['store', 'Store front', 'music'], ['codes', 'Codes', 'qr']]],
-  ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat'], ['collab', 'Collaboration', 'users'], ['presence', 'Activity', 'pulse']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
+  ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat'], ['collab', 'Collaboration', 'users'], ['presence', 'Activity', 'pulse'], ['calls', 'Calls', 'phone']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
 const nav = () => NAV.map(([h, items]) => (h ? '<div class="shead">' + h + '</div>' : '') + items.map(([r, t, ic]) => '<a class="navbtn" href="#/' + r + '" data-r="' + r + '">' + I(ic) + '<span>' + t + '</span><em id="nb-' + r + '"></em></a>').join('')).join('');
 const head = (title, tipText, right = '') => '<header class="ph"><h1>' + title + (tipText ? ' ' + tip(tipText) : '') + '</h1>' + (right ? '<div class="ph-r">' + right + '</div>' : '') + '</header>';
 // a "?" that shows a short help text on hover, focus or tap (text without double quotes)
@@ -328,6 +328,14 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
   <section class="card"><div class="inline"><input type="search" id="pe-q" placeholder="@username, name or account ID (empty: who is online)" autocomplete="off" aria-label="Search activity"><button class="primary sm" id="pe-find">Search</button></div><div class="msg" id="pe-msg"></div>
     <div class="acc-tbl free" style="margin-top:8px"><table class="t stack"><thead><tr><th>Person</th><th>Status</th><th>Doing</th><th>Project and song</th><th></th></tr></thead><tbody id="pe-rows"></tbody></table></div></section>
 </section>
+<!-- ======== Calls (bh-calls) ======== -->
+<section class="page" data-page="calls" hidden>${head('Calls', 'Voice and video calls between two people in a chat. This page shows who called whom, when, how long and how it ended. It never shows what was said or shown: the media goes device to device and the signaling is end-to-end encrypted.', '<button class="sm" id="cl-refresh">Refresh</button>')}
+  <div class="tiles" id="cl-tiles"></div>
+  <section class="card"><div class="inline"><input type="search" id="cl-q" placeholder="@username or account ID (empty: everyone)" autocomplete="off" aria-label="Search calls by account"><button class="primary sm" id="cl-find">Search</button></div><div class="msg" id="cl-msg"></div></section>
+  ${sec('cl-act', 'Calls going now', '<div class="acc-tbl free"><table class="t stack"><thead><tr><th>From</th><th>To</th><th>Kind</th><th>State</th><th>Started</th></tr></thead><tbody id="cl-act"></tbody></table></div>', { open: true })}
+  ${sec('cl-acc', 'Busiest accounts, last 30 days', '<div class="acc-tbl free"><table class="t stack"><thead><tr><th>Account</th><th>Placed</th><th>Received</th><th>Time on calls</th><th></th></tr></thead><tbody id="cl-acc"></tbody></table></div>', { open: true })}
+  ${sec('cl-rec', 'Newest calls', '<div class="acc-tbl free"><table class="t stack"><thead><tr><th>From</th><th>To</th><th>Kind</th><th>How it ended</th><th>Length</th><th>When</th></tr></thead><tbody id="cl-rec"></tbody></table></div>', { open: true })}
+</section>
 <!-- ======== Collaboration (bh-collab) ======== -->
 <section class="page" data-page="collab" hidden>${head('Collaboration', 'Group projects: the projects that have collaborators, who is in them and with what role, waiting invites, and how much each collaborator has contributed. File contents and the project areas are never shown here.', '<button class="sm" id="co-refresh">Refresh</button>')}
   <section class="card" id="co-switch"><h2 style="margin:0 0 6px;font-size:17px">Collaboration is <b id="co-state">...</b></h2><p class="hint" style="margin-top:0">Switching it off stops every collaboration route for everyone at once (people keep their own projects and files). Use it if something goes wrong.</p><button class="sm" id="co-toggle">Switch off</button><div class="msg" id="co-smsg"></div></section>
@@ -383,7 +391,7 @@ $$('details.sec').forEach(d => { let v = null; try { v = localStorage.getItem('c
 const openSec = k => { const d = $('#sec-' + k); if (d && !d.open) d.open = true; return d; };
 
 /* ---------- pages: hash routes (#/releases/<id>), the sidebar never goes away ---------- */
-const TITLES = { storage: 'Cloud storage', overview: 'Overview', releases: 'Releases', artists: 'Artists', partners: 'Partners', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', collab: 'Collaboration', presence: 'Activity', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
+const TITLES = { storage: 'Cloud storage', overview: 'Overview', releases: 'Releases', artists: 'Artists', partners: 'Partners', store: 'Store front', codes: 'Codes', accounts: 'Accounts', profiles: 'Profiles', reports: 'Reports', messages: 'Messages', collab: 'Collaboration', presence: 'Activity', calls: 'Calls', sales: 'Sales & charts', logs: 'Logs', audit: 'Audit', settings: 'Settings' };
 const SHOW = {}; let page = '', lastHash = null;
 function go(h, replace) { if (location.hash !== h) history[replace ? 'replaceState' : 'pushState'](null, '', h); route(); } // pushState: no hashchange, so the page draws now
 function route() {
@@ -1132,6 +1140,21 @@ $('#pe-find').onclick = peLoad; $('#pe-refresh').onclick = peLoad; $('#pe-q').on
 $('#pe-rows').addEventListener('click', async e => { const b = e.target.closest('button[data-pe]'); if (!b) return; const uid = b.closest('tr').dataset.uid, hide = b.dataset.pe === 'hide', on = b.dataset.h === '1';
   if (!hide && !confirm('Erase the stored activity and last active time for this person?')) return; if (hide && on && !confirm('Force activity off for this person? They cannot switch it back on until you allow it again.')) return; b.disabled = true;
   try { await api('/v1/admin/presence/' + (hide ? 'hide' : 'clear'), { method: 'POST', body: JSON.stringify(hide ? { uid, hidden: on } : { uid }) }); msg('#pe-msg', hide ? (on ? 'Activity is forced off for this person.' : 'They can show their activity again.') : 'Activity cleared.', true); peLoad(); } catch (er) { msg('#pe-msg', er.message); b.disabled = false; } });
+
+/* ---------- Calls (bh-calls): counts and who called whom; no content exists to show ---------- */
+const CL_END = { ringing: 'Ringing', active: 'On the call', ended: 'Ended', missed: 'Missed', declined: 'Declined', busy: 'Busy' };
+const clDur = ms => { const s = Math.round((ms || 0) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + ' h ' + m + ' min' : m ? m + ' min ' + (s % 60) + ' s' : s + ' s'; };
+const clWho = x => x ? (x.handle ? '<b>@' + esc(x.handle) + '</b>' + (x.name ? '<small>' + esc(x.name) + '</small>' : '') : '<code>' + esc(x.uid) + '</code>') : '';
+SHOW.calls = () => clLoad();
+async function clLoad() { const q = $('#cl-q').value.trim();
+  try { const j = await api('/v1/admin/calls' + (q ? '?q=' + encodeURIComponent(q) : '')), t = j.totals || {}, d = t.day || {}, w = t.week || {}, mo = t.month || {};
+    $('#cl-tiles').innerHTML = [['Going now', t.now | 0], ['Calls, 24 hours', d.placed | 0], ['Calls, 7 days', w.placed | 0], ['Calls, 30 days', mo.placed | 0], ['Answered, 30 days', mo.answered | 0], ['Missed, 30 days', mo.missed | 0], ['Video, 30 days', mo.video | 0], ['Time on calls, 30 days', clDur(mo.talk)]].map(x => '<div class="tile"><b>' + (typeof x[1] === 'number' ? fmtN(x[1]) : esc(x[1])) + '</b><span>' + x[0] + '</span></div>').join('');
+    const row = (r, ended) => '<tr><td class="nl" data-l="From">' + clWho(r.caller) + '</td><td class="nl" data-l="To">' + clWho(r.callee) + '</td><td class="il" data-l="Kind">' + (r.video ? 'Video' : 'Voice') + '</td>' + (ended ? '<td class="il" data-l="How it ended"><span class="badge' + (r.status === 'ended' ? ' ok' : '') + '">' + esc(CL_END[r.status] || r.status) + '</span></td><td class="il" data-l="Length">' + (r.duration ? esc(clDur(r.duration)) : '<span class="faint">None</span>') + '</td>' : '<td class="il" data-l="State"><span class="badge ok">' + esc(CL_END[r.status] || r.status) + '</span></td>') + '<td class="il" data-l="' + (ended ? 'When' : 'Started') + '">' + esc(when(r.created)) + '</td></tr>';
+    $('#cl-act').innerHTML = j.active.map(r => row(r, false)).join('') || '<tr><td colspan="5" class="faint">No call is going now.</td></tr>';
+    $('#cl-acc').innerHTML = j.accounts.map(a => '<tr><td class="nl" data-l="Account">' + clWho(a) + '</td><td data-l="Placed">' + fmtN(a.placed) + '</td><td data-l="Received">' + fmtN(a.received) + '</td><td data-l="Time on calls">' + esc(clDur(a.talk)) + '</td><td class="nw"><button class="sm" data-cl="' + esc(a.handle || a.uid) + '">Show calls</button></td></tr>').join('') || '<tr><td colspan="5" class="faint">' + (q ? 'Shown in the lists around this account.' : 'Nobody has called yet.') + '</td></tr>';
+    $('#cl-rec').innerHTML = j.recent.map(r => row(r, true)).join('') || '<tr><td colspan="6" class="faint">' + (j.none ? 'No account matches.' : 'No calls yet.') + '</td></tr>'; msg('#cl-msg'); } catch (e) { msg('#cl-msg', e.message); } }
+$('#cl-find').onclick = clLoad; $('#cl-refresh').onclick = clLoad; $('#cl-q').onkeydown = e => { if (e.key === 'Enter') clLoad(); };
+$('#cl-acc').addEventListener('click', e => { const b = e.target.closest('button[data-cl]'); if (!b) return; $('#cl-q').value = (/^[a-z][a-z0-9_]{4,31}$/i.test(b.dataset.cl) ? '@' : '') + b.dataset.cl; clLoad(); });
 
 /* ---------- Collaboration (bh-collab): projects with collaborators, members and roles, invites, contribution counts and storage. Never file contents or area data. ---------- */
 let coOn = true;

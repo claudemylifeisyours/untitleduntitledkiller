@@ -16,6 +16,8 @@
 //   GET    /v1/admin/presence?q=&limit=             (035) who is online and who hid their activity; a search shows one person's stored activity
 //   POST   /v1/admin/presence/clear {uid|handle}    erase what is stored (activity and last active)
 //   POST   /v1/admin/presence/hide {uid|handle, hidden}   force a person's activity off (they can't switch it on), or allow it again
+//   GET    /v1/admin/calls?q=&limit=                (027) voice and video calls, no content: calls going now, counts for 24 hours, 7 days and 30 days, the busiest accounts and the newest calls
+//                                                   (who called whom, when, how long, how it ended; never the chat, the signaling or any media). q: one account (@handle or ID)
 //   GET    /v1/admin/founders                       the founders (src/profiles.js FOUNDERS, fixed in the code): their profiles, read-only
 //   GET    /v1/admin/posts?q=&handle=&songs=1&removed=1&limit=&before=   posts, newest first, with their author, counts and song files
 //   POST   /v1/admin/posts/:id {removed: true|false}   take a post down (nobody sees it anywhere, its author included) or put it back
@@ -31,6 +33,8 @@ import { adminList, adminClear, adminHide } from './presence.js';
 
 const NEED_021 = 'The admin panel tables are missing: apply migration 021 (migrations-021-artists-panel.sql)';
 const NEED_035 = 'The activity table is missing: apply migration 035 (migrations-035-presence.sql)';
+const NEED_027 = 'The calls table is missing: apply migration 027 (migrations-027-calls.sql)';
+const is027 = e => /no such table: calls/i.test(String(e && e.message || e));
 const is035 = e => /no such table: presence/i.test(String(e && e.message || e));
 const is021 = e => /release_folders|admin_audit|no such column: (\w+\.)?folder|has no column named folder/i.test(String(e && e.message || e));
 const clampInt = (v, lo, hi, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
@@ -48,9 +52,9 @@ export async function audit(env, user, action, target, detail) {
 
 export async function panelRoute(req, env, p, m, body, user, h) {
   const { json, fail } = h, DB = env.DB, url = new URL(req.url), q = url.searchParams;
-  if (!/^\/v1\/admin\/(storage|overview|status|logs|reports|audit|folders|releases\/folder|codes|profile-list|founders|posts|songs|uploads|presence)(\/|$)/.test(p)) return null;
+  if (!/^\/v1\/admin\/(storage|overview|status|logs|reports|audit|folders|releases\/folder|codes|profile-list|founders|posts|songs|uploads|presence|calls)(\/|$)/.test(p)) return null;
   if (p === '/v1/admin/codes' && m !== 'GET') return null; // POST /v1/admin/codes (make codes) stays in index.js
-  try { return await panel(); } catch (e) { if (is021(e)) return fail(500, NEED_021); if (is035(e)) return fail(500, NEED_035); throw e; }
+  try { return await panel(); } catch (e) { if (is021(e)) return fail(500, NEED_021); if (is035(e)) return fail(500, NEED_035); if (is027(e)) return fail(500, NEED_027); throw e; }
 
   async function panel() {
     /* ---------- overview ---------- */
@@ -76,6 +80,23 @@ export async function panelRoute(req, env, p, m, body, user, h) {
         reportsOpen: await n("SELECT COUNT(*) FROM msg_reports WHERE status = 'open'"),
         recent, needs021,
       });
+    }
+    /* ---------- calls (027): metadata only ---------- */
+    if (p === '/v1/admin/calls' && m === 'GET') {
+      const now = Date.now(), DAY = 864e5, lim = clampInt(q.get('limit'), 1, 100, 30); let who = (q.get('q') || '').trim().slice(0, 80).replace(/^@/, '').toLowerCase(), uid = null;
+      if (who) { const r = await first(DB.prepare('SELECT uid FROM profiles WHERE lower(handle) = ? OR uid = ?').bind(who, who)); uid = r ? r.uid : (/^[A-Za-z0-9_:.-]{4,128}$/.test(who) ? who : null); if (!uid) return json({ q: who, totals: {}, active: [], accounts: [], recent: [], none: true }); }
+      const mine = uid ? ' AND (caller = ?1 OR callee = ?1)' : '', bind = (st, ...v) => uid ? st.bind(uid, ...v) : st.bind(...v), P = uid ? 2 : 1;
+      const names = async rows => { const ids = [...new Set(rows.flatMap(r => [r.caller, r.callee].filter(Boolean)))]; if (!ids.length) return {}; const hs = (await DB.prepare('SELECT uid, handle, name FROM profiles WHERE uid IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all()).results || []; return Object.fromEntries(hs.map(x => [x.uid, x])); };
+      const who2 = (u, N) => ({ uid: u, handle: (N[u] || {}).handle || null, name: (N[u] || {}).name || null });
+      const out = (r, N) => ({ id: r.id, caller: who2(r.caller, N), callee: who2(r.callee, N), video: !!r.video, status: r.status, reason: r.reason || null, created: r.created, answered: r.answered || null, ended: r.ended || null, duration: r.duration || (r.answered && r.ended ? r.ended - r.answered : null), silent: !!r.silent });
+      /* going now: ringing within the ring time, or active with a heartbeat in the last 90 s (the same rules src/calls.js tidies by) */
+      const act = (await bind(DB.prepare("SELECT * FROM calls WHERE ((status = 'ringing' AND created > ?" + P + ") OR (status = 'active' AND seen > ?" + (P + 1) + "))" + mine + " ORDER BY created DESC LIMIT 50"), now - 55e3, now - 90e3).all()).results || [];
+      const tot = async since => (await first(bind(DB.prepare("SELECT COUNT(*) placed, COALESCE(SUM(CASE WHEN answered IS NOT NULL THEN 1 ELSE 0 END), 0) answered, COALESCE(SUM(CASE WHEN status = 'missed' THEN 1 ELSE 0 END), 0) missed, COALESCE(SUM(CASE WHEN status = 'declined' THEN 1 ELSE 0 END), 0) declined, COALESCE(SUM(CASE WHEN status = 'busy' THEN 1 ELSE 0 END), 0) busy, COALESCE(SUM(video), 0) video, COALESCE(SUM(duration), 0) talk FROM calls WHERE created > ?" + P + mine), since))) || {};
+      const accRows = uid ? [] : ((await DB.prepare("SELECT u, SUM(p) placed, SUM(r) received, SUM(t) talk FROM (SELECT caller u, COUNT(*) p, 0 r, COALESCE(SUM(duration), 0) t FROM calls WHERE created > ?1 GROUP BY caller UNION ALL SELECT callee u, 0 p, COUNT(*) r, COALESCE(SUM(duration), 0) t FROM calls WHERE created > ?1 GROUP BY callee) GROUP BY u ORDER BY SUM(p) + SUM(r) DESC LIMIT 20").bind(now - 30 * DAY).all()).results || []);
+      const recent = (await bind(DB.prepare("SELECT * FROM calls WHERE 1 = 1" + mine + " ORDER BY created DESC LIMIT ?" + P), lim).all()).results || [];
+      const N = await names([...act, ...recent, ...accRows.map(a => ({ caller: a.u }))]);
+      return json({ q: who || null, now, totals: { now: act.length, day: await tot(now - DAY), week: await tot(now - 7 * DAY), month: await tot(now - 30 * DAY) }, active: act.map(r => out(r, N)),
+        accounts: accRows.map(a => ({ ...who2(a.u, N), placed: a.placed | 0, received: a.received | 0, talk: a.talk | 0 })), recent: recent.map(r => out(r, N)) });
     }
     /* ---------- activity status (035) ---------- */
     if (p === '/v1/admin/presence' && m === 'GET') return json(await adminList(env, (q.get('q') || '').trim().slice(0, 80), clampInt(q.get('limit'), 1, 100, 50)));

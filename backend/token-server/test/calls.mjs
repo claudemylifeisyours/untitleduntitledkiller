@@ -209,6 +209,32 @@ let cDecl, cCancel;
   const sockText = JSON.stringify([...a1.got, ...a2.got, ...b1.got]);
   ok('every event the devices got had the signaling encrypted', !/v=0|fingerprint|ice-pwd|192\.168|203\.0\.113|candidate:/.test(sockText) && /"ct":/.test(sockText)); }
 
+/* ---------- admin panel: call visibility, never content ---------- */
+{ const ADM = 'adm1:admin@example.com', now = Date.now();
+  ok('admin calls: refused for a non-admin (403) and signed out (401)', (await api(ann.as, '/v1/admin/calls')).s === 403 && (await api(null, '/v1/admin/calls')).s === 401);
+  const ins = (id, a, b, status, o = {}) => db.prepare('INSERT INTO calls (id, chat_id, caller, callee, caller_device, video, status, created, answered, ended, seen, duration, silent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)').bind(id, 'chat-secret-' + id, a, b, 'dev-' + a, o.video ? 1 : 0, status, o.created ?? now - 1000, o.answered ?? null, o.ended ?? null, o.seen ?? (o.created ?? now - 1000), o.duration ?? null).run();
+  await ins('adm-live-ring-0000001', 'ann', 'ben', 'ringing', { created: now - 5000 });
+  await ins('adm-live-act-00000001', 'cat', 'dan', 'active', { video: true, created: now - 60e3, answered: now - 50e3, seen: now - 10e3 });
+  await ins('adm-stale-ring-000001', 'eve', 'fay', 'ringing', { created: now - 10 * 60e3 });
+  await ins('adm-stale-act-0000001', 'eve', 'fay', 'active', { created: now - 3600e3, answered: now - 3590e3, seen: now - 3500e3 });
+  await ins('adm-old-0000000000001', 'ann', 'cat', 'ended', { created: now - 20 * 864e5, answered: now - 20 * 864e5 + 1e3, ended: now - 20 * 864e5 + 61e3, duration: 60e3 });
+  const r = await api(ADM, '/v1/admin/calls'), j = r.j;
+  ok('admin calls: answers with totals, going now, busiest accounts and newest calls', r.s === 200 && j.totals && Array.isArray(j.active) && Array.isArray(j.accounts) && Array.isArray(j.recent), r);
+  ok('admin calls: going now lists the ringing and the active call, not the stale ones', j.active.length === 2 && j.totals.now === 2 && j.active.some(c => c.id === 'adm-live-ring-0000001' && c.status === 'ringing') && j.active.some(c => c.id === 'adm-live-act-00000001' && c.video === true) && !j.active.some(c => /stale/.test(c.id)), j.active.map(c => c.id));
+  ok('admin calls: callers and callees come with their @handles', j.active.some(c => c.caller.handle === 'ann' && c.callee.handle === 'ben'), j.active[0]);
+  ok('admin calls: counts cover 24 hours, 7 days and 30 days (the 20-day-old call is only in 30)', j.totals.month.placed === j.totals.day.placed + 1 && j.totals.month.talk >= j.totals.day.talk + 60e3 && j.totals.week.placed === j.totals.day.placed, j.totals);
+  ok('admin calls: the busiest accounts add up placed and received', (a => a && a.placed >= 3 && a.received >= 0)(j.accounts.find(x => x.handle === 'ann')) && j.accounts.every((x, i, l) => !i || l[i - 1].placed + l[i - 1].received >= x.placed + x.received), j.accounts.slice(0, 3));
+  const raw = JSON.stringify(r.j);
+  ok('admin calls: no chat id, no devices, no encrypted signaling and no SDP anywhere in the answer', !/chat-secret|chat_id|chatId|dev-|"env"|"keys"|v=0|candidate|fingerprint/.test(raw), raw.slice(0, 300));
+  const one = (await api(ADM, '/v1/admin/calls?q=@ann')).j;
+  ok('admin calls: a search by @handle shows only that account\'s calls', one.recent.length >= 3 && one.recent.every(c => c.caller.handle === 'ann' || c.callee.handle === 'ann') && one.active.length === 1 && one.accounts.length === 0, one.recent.map(c => [c.caller.handle, c.callee.handle]));
+  { const x = await api(ADM, '/v1/admin/calls?q=nobodyhere'); ok('admin calls: an unknown account is an empty answer, not an error', x.s === 200 && x.j.recent.length === 0 && x.j.active.length === 0, x); }
+  ok('admin calls: limit is respected and bounded', (await api(ADM, '/v1/admin/calls?limit=2')).j.recent.length === 2 && (await api(ADM, '/v1/admin/calls?limit=99999')).j.recent.length <= 100);
+  ok('admin calls: read only (POST is not a route)', (await api(ADM, '/v1/admin/calls', { body: {} })).s !== 200);
+  const m4 = new Miniflare({ ...base, bindings: vars }), d4 = await m4.getD1Database('DB'); for (const st of SCHEMA) await d4.prepare(st).run(); await d4.prepare('DROP TABLE calls').run();
+  const nt = await api(ADM, '/v1/admin/calls', {}, m4); ok('admin calls: without migration 027 the panel says to apply it', nt.s === 500 && /027/.test(nt.j.error), nt); await m4.dispose();
+  const page = await (await mf.dispatchFetch('http://x/admin')).text(); ok('admin page: a Calls item in the sidebar and a Calls page', /data-r="calls"|href="#\/calls"/.test(page) && /data-page="calls"/.test(page) && /id="cl-tiles"/.test(page)); }
+
 /* ---------- rate limits ---------- */
 { let codes = []; for (let i = 0; i < LIMITS.ice[0] + 1; i++) codes.push((await fay.call('/v1/call/ice')).s);
   ok(`rate limit: ICE servers, ${LIMITS.ice[0]} an hour`, codes.slice(0, -1).every(c => c === 200) && codes[codes.length - 1] === 429, codes.slice(-3));
