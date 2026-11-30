@@ -23198,7 +23198,8 @@ async function partnerPaint() {
   el.hidden = false; el.innerHTML = `<label class="lab">Music Store</label><p class="faint small" style="margin:2px 0 6px">You're a Partner: you can also put this album in the Music Store.</p><button class="btn" data-act="artists-site" id="pb-store">${ico('link', 14)} Publish to the Music Store</button>`;
 }
 function publishSave() {
-  const c = col(UI.modal && UI.modal.id); if (!c) return; const sync = syncPickVal(); // bh-connect: the digital album's files: cloud or this computer const num = id => { const v = ($('#' + id) || {}).value; return v === '' || v == null ? null : Math.round(+v * 100) / 100; }, err = m => { const e = $('#pb-err'); if (e) e.textContent = m; };
+  const c = col(UI.modal && UI.modal.id); if (!c) return; const sync = syncPickVal(); // bh-connect: the digital album's files: cloud or this computer
+  const num = id => { const v = ($('#' + id) || {}).value; return v === '' || v == null ? null : Math.round(+v * 100) / 100; }, err = m => { const e = $('#pb-err'); if (e) e.textContent = m; };
   const price = Math.max(0, num('pb-price') || 0), unl = $('#pb-unl').checked, size = unl ? null : Math.max(1, Math.round(num('pb-qty') || 1)), cdOn = $('#pb-cdon').checked, cd = cdOn ? Math.max(0, num('pb-cd') || 0) : null, up = cdOn ? num('pb-up') : null;
   if (cdOn && up != null && up >= cd) return err('The CD upgrade price has to be below the CD price.');
   const rs = $('#pb-rs').checked, share = Math.min(97.5, Math.max(0, num('pb-share') ?? 92.5)), max = num('pb-max');
@@ -23211,8 +23212,8 @@ function publishSave() {
   const apply = c => { c.intro = intro; c.release = { ...(c.release || {}), digital: price, cd, cdUpgrade: cdOn ? up : null, size, edition: size ? 'collector' : 'open', desc, resale: rs, tradable: rs, sellerShare: rs ? share : null, maxResale: rs ? max : null, lend: true, wholesale: ws, at: (c.release && c.release.at) || Date.now() }; };
   closeModal();
   if (pub) return duplicateProject(c.id, true).then(() => { const n = S.cols[S.cols.indexOf(c) + 1]; if (!n || n === c) return toast("Couldn't publish. Try again."); Object.assign(n, { name: c.name, mine: true, fromProject: true, publishedFrom: c.id, released: true, targetDate: c.targetDate || today() }); syncApply(n, sync); delete n.release; delete n.parent; delete n.archived;
-    apply(n); mintOwn(n, 'publish'); c.archived = true; c.publishedTo = n.id; S.cd.tabs = (S.cd.tabs || []).filter(x => tabOf(x).id !== c.id);
-    save(); S.view = 'library'; S.libTab = 'mine'; refresh(); toast(`${n.name} is in the Store. The project moved to Archive.`); ownMigrate(); });
+    apply(n); mintOwn(n, 'publish'); c.publishedTo = n.id; /* owner: the project stays where it is, not in the Archive */ S.cd.tabs = (S.cd.tabs || []).filter(x => tabOf(x).id !== c.id);
+    save(); S.view = 'library'; S.libTab = 'mine'; refresh(); toast(`${n.name} is in the Store. Your project is unchanged.`); ownMigrate(); });
   apply(c); save(); refresh(); toast(`${c.name} is in the Store: ${usd(price)}${cd != null ? ' · CD ' + usd(cd) : ''}${size ? ' · ' + size + ' copies' : ' · unlimited'}`);
 }
 function digitalMenuBase(c) {
