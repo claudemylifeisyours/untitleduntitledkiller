@@ -59,11 +59,13 @@ export async function mutesOn(env) { if (mutesTable) return true; try { mutesTab
 /** SQL that is true when the viewer (?1) muted the author column given, or 1 = 0 before 024. */
 export const notMuted = (on, col) => on ? `NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.uid = ?1 AND mu.muted = ${col})` : '1 = 1';
 // albums someone owns, newest first. Only public facts: no token ids, no certificates.
-async function collectionPage(DB, uid, limit, cursor) {
+async function collectionPage(DB, uid, limit, cursor, coverLink) {
   const cur = String(cursor || '').match(/^(\d{1,16})-([a-z0-9-]{3,64})$/), cAt = cur ? +cur[1] : Number.MAX_SAFE_INTEGER, cRel = cur ? cur[2] : '';
-  const rows = (await DB.prepare('SELECT t.release, t.no, t.minted, r.title, r.artist, r.cover, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ?1 AND (t.minted < ?2 OR (t.minted = ?2 AND t.release < ?3)) ORDER BY t.minted DESC, t.release DESC LIMIT ?4').bind(uid, cAt, cRel, limit + 1).all()).results;
+  const rows = (await DB.prepare('SELECT t.release, t.no, t.minted, r.title, r.artist, r.cover, r.size, r.listed FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ?1 AND (t.minted < ?2 OR (t.minted = ?2 AND t.release < ?3)) ORDER BY t.minted DESC, t.release DESC LIMIT ?4').bind(uid, cAt, cRel, limit + 1).all()).results;
   const page = rows.slice(0, limit), last = page[page.length - 1];
-  return { items: page.map(x => ({ release: x.release, title: x.title, artist: x.artist, cover: x.cover ? `/v1/store/${encodeURIComponent(x.release)}/cover` : null, no: x.no ?? null, size: x.size ?? null, acquired: x.minted })), next: rows.length > limit ? last.minted + '-' + last.release : null };
+  /* an unlisted release's cover (a draft the owner holds a copy of) only opens with a signed, expiring link; a listed one is public */
+  const items = []; for (const x of page) items.push({ release: x.release, title: x.title, artist: x.artist, cover: !x.cover ? null : x.listed || !coverLink ? `/v1/store/${encodeURIComponent(x.release)}/cover` : await coverLink(x.release), verified: true, no: x.no ?? null, size: x.size ?? null, acquired: x.minted });
+  return { items, next: rows.length > limit ? last.minted + '-' + last.release : null };
 }
 
 async function readCapped(req, max) { // the body, or null when it is bigger than max
@@ -141,7 +143,7 @@ export const FIELDS = {
   show_collection: v => typeof v === 'boolean' ? { value: v ? 1 : 0 } : { error: 'show_collection must be true or false' },
 };
 
-export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin }) {
+export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin, coverLink }) {
   const url = new URL(req.url), p = url.pathname, m = req.method;
   const mine = /^\/v1\/(me\/(profile|handle|avatar|banner|requests|blocks|mutes)(\/|$)|handles\/|u\/|follow\/|block\/|mute\/|pub\/|admin\/(profile|profiles)\/)/.test(p);
   if (!mine) return null;
@@ -226,7 +228,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
     const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get('limit')) || 50));
     if (um[2] === 'collection') { // hidden (setting off, private, or you blocked them): the count only
       if (!seeCollection) return json({ hidden: true, count: (await counts(row)).collection, items: [], next: null });
-      return json({ hidden: false, count: (await counts(row)).collection, ...await collectionPage(DB, row.uid, limit, url.searchParams.get('cursor')) });
+      return json({ hidden: false, count: (await counts(row)).collection, ...await collectionPage(DB, row.uid, limit, url.searchParams.get('cursor'), coverLink) });
     }
     if (um[2]) { // followers / following / friends (both ways), newest first
       if (!see) return json({ error: r && r.blocked ? 'You blocked this profile' : 'This profile is private', private: !!row.private }, 403);
@@ -245,7 +247,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin })
       const rels = (await DB.prepare('SELECT id, title, artist, cover, free, price, created FROM releases WHERE artist_user = ? AND listed = 1 ORDER BY created DESC').bind(row.handle).all()).results;
       Object.assign(out, { location: row.location, website: row.website, instagram: row.instagram || '', tiktok: row.tiktok || '', birth: birthOk ? row.birth || null : null, joined: row.joined, banner: pic(row.banner), roles: row.roles ? row.roles.split(',') : [], artist: row.artist, artist_on: !!row.artist_on,
         releases: rels.map(x => ({ id: x.id, title: x.title, artist: x.artist, cover: x.cover ? `/v1/store/${encodeURIComponent(x.id)}/cover` : null, free: !!x.free, price: x.price, created: x.created })) });
-      if (seeCollection) { const cp = await collectionPage(DB, row.uid, 20, null); out.collection = cp.items; out.collectionNext = cp.next; } else out.collectionHidden = true; // the first 20; more from /collection
+      if (seeCollection) { const cp = await collectionPage(DB, row.uid, 20, null, coverLink); out.collection = cp.items; out.collectionNext = cp.next; } else out.collectionHidden = true; // the first 20; more from /collection
       const act = await activityFor(env, row.uid); if (act) out.activity = act; // bh-presence: only when they have not hidden it
     } else out.limited = true; // private (or blocked by you): only the card
     if (viewer) Object.assign(out, { me: self, followsYou: !!r.followsYou, following: self ? null : r.following || null, friend: !self && r.following === 'ok' && !!r.followsYou, blocked: !!r.blocked, muted: !self && await mutesOn(env) && !!(await DB.prepare('SELECT 1 x FROM mutes WHERE uid = ? AND muted = ?').bind(viewer, row.uid).first()) });
