@@ -351,6 +351,24 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await rclick(w.locator('#cdrgrid .cdr-a').first()); mi = await menuItems(); ok(mi.some(x => /^Export 2 items…/.test(x)), 'a selection has Export N items…', mi); await menu(/^Export 2 items…/).click(); Z = await zipList('Content Drawer - 2 items.zip');
     ok(Z && Z.files.length >= 2, 'the selection exports as one zip', Z); await ev(() => { DRW.multi.clear(); drwMarkSel(); });
 
+    console.log('Cover rows: open, link to Photoshop, save to cloud');
+    const cvk = await ev(async c => { const cc = col(c), cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, 64, 64); const b = await new Promise(r => cv.toBlob(r, 'image/png')); await addCover(cc, b); save(); await new Promise(r => setTimeout(r, 400)); renderPsDrawer(); return 'art:' + cc.covers[cc.covers.length - 1].id; }, cid);
+    await go(loc('mt.cv')); await sleep(500); const ct = tileOf(cvk);
+    ok(await ct.count() === 1, 'the cover is a tile in the drawer', cvk);
+    await rclick(ct); mi = await menuItems();
+    ok(mi.includes('Open Cover'), 'a cover menu has Open Cover', mi); ok(mi.some(x => /^Link to Photoshop or Illustrator File/.test(x)), 'a cover menu has Link to Photoshop or Illustrator File', mi); ok(mi.includes('Save to cloud'), 'a cover menu has Save to cloud', mi);
+    await shot('cover-menu'); await K.press('Escape'); await sleep(200);
+    await ev(() => { S.cloud = { ...(S.cloud || {}), on: true, scope: 'pick' }; UI.acct = { ...(UI.acct || {}), signedIn: true }; window.__cs = 0; window.cloudSync = () => { window.__cs++; return Promise.resolve(); }; });
+    await rclick(ct); await menu(/^Save to cloud/).click(); await sleep(400);
+    ok(await ev(c => col(c).cloud === true && window.__cs === 1, cid), 'Save to cloud turns the project on and syncs it');
+    await rclick(ct); mi = await menuItems(); ok(mi.includes('Saved to cloud'), 'a saved cover says Saved to cloud', mi); await K.press('Escape'); await sleep(200);
+    await ev(() => { if (UI.modal) closeModal(); }); await go(loc('mt.cv')); await sleep(300);
+    await ct.dblclick(); await sleep(600);
+    ok(await ev(([c, k]) => UI.modal && UI.modal.kind === 'covers' && UI.modal.id === c && UI.covSel === k.slice(4), [cid, cvk]), 'double-click opens the Cover window on that cover', await ev(() => UI.modal));
+    await ev(() => closeModal()); await sleep(300);
+    await ev(() => { if (!drwOpenNow()) dwOpen(true); }); await sleep(600); await go(loc('mt.cv')); await sleep(300); await ev(k => { const t = document.querySelector('#cdrgrid .cdr-a[data-k="' + k + '"]'); t.focus(); }, cvk); await K.press('Enter'); await sleep(600);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'covers'), 'Enter opens the Cover window too'); await ev(() => closeModal()); await sleep(200);
+
     console.log('Sync and the old shape');
     const rt = await ev(c => { const D = drwOf(col(c)), cl = drwClean(JSON.parse(JSON.stringify(D))), srt = v => Array.isArray(v) ? v.map(srt) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, srt(v[k])])) : v, bad = Object.keys(D).filter(k => JSON.stringify(srt(cl[k])) !== JSON.stringify(srt(D[k]))); return { bad, a: bad.map(k => JSON.stringify(D[k]).slice(0, 200)), b: bad.map(k => JSON.stringify(cl[k]).slice(0, 200)) }; }, cid);
     ok(!rt.bad.length, 'the drawer data passes the cloud check (drwClean) unchanged', rt);
