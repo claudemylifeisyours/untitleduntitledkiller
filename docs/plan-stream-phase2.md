@@ -35,7 +35,7 @@ The Stream's icon is a **waterfall** everywhere: sidebar, tabs, phone, badges.
 - Stream music can be featured on the artist profile exactly like Store music.
 
 ## Video (owner, 2026-11-30)
-- A video player in the app (music videos, visualizers, clips), and video files stored in projects and the cloud like audio.
+- A video player in the app (music videos, visualizers, clips). Video files are managed in the Content Drawer and saved to the cloud like other drawer items.
 - Adobe project files (PSD, AI, PRPROJ, AEP) are stored with the project and in the cloud.
 
 ## Replacing songs after release (free)
