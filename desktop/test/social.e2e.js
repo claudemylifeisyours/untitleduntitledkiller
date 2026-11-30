@@ -123,7 +123,7 @@ async function outbound(req) {
   /* like */
   const bobPost = pb.j.post.id;
   await A.w.click(`#soc-fb .po[data-post="${bobPost}"] .po-act.like`);
-  ok('like: the heart fills and the count goes up', await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.like`); return b && b.classList.contains('on') && b.textContent.trim() === '3'; }, bobPost));
+  ok('like: the heart fills and the count goes up', await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.like`); return b && b.classList.contains('on') && (b.querySelector('span') || { textContent: '' }).textContent.trim() === '3'; }, bobPost));
   ok('like: saved on the server', await (async () => { await sleep(500); return !!(await db.prepare("SELECT 1 FROM post_likes WHERE uid = 'ua' AND post = ?").bind(bobPost).first()); })());
   /* thread and reply */
   await A.w.click(`#soc-fb .po[data-post="${bobPost}"] .po-text`);
@@ -613,13 +613,13 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   await ev(B, id => socThread(id), deePost.id); await until(B, id => !!document.querySelector(`#soc-fb .po.big[data-post="${id}"]`), deePost.id);
   await B.w.click('#soc-fb .po.big .po-act.rp'); ok('x repost: the button opens Repost and Quote', await until(B, () => !!document.querySelector('#ctx [data-act="soc-repost"]') && !!document.querySelector('#ctx [data-act="soc-quote"]')));
   await B.w.click('#ctx [data-act="soc-repost"]');
-  ok('x repost: the button turns green and counts it', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && b.classList.contains('on') && b.textContent.trim() === '1'; }));
+  ok('x repost: the button turns green and counts it', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && b.classList.contains('on') && (b.querySelector('span') || { textContent: '' }).textContent.trim() === '1'; }));
   ok('x repost: saved on the server', !!(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
   await home(A);
   ok('x boost: alice\'s Following feed shows dee\'s post as "Bob Okafor boosted"', await until(A, id => { const p = document.querySelector(`#soc-fb .po[data-post="${id}"]`); return p && /Bob Okafor\s*boosted/.test((p.querySelector('.po-ctx') || {}).textContent || ''); }, deePost.id));
   await snap(A, 'repost', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });
   await ev(B, id => act('soc-repost', { dataset: { k: id } }), deePost.id);
-  ok('x repost: undo', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && !b.classList.contains('on') && b.textContent.trim() === ''; }) && !(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
+  ok('x repost: undo', await until(B, () => { const b = document.querySelector('#soc-fb .po.big .po-act.rp'); return b && !b.classList.contains('on') && (b.querySelector('span') || { textContent: '' }).textContent.trim() === ''; }) && !(await db.prepare("SELECT 1 x FROM reposts WHERE uid = 'ub' AND post = ?").bind(deePost.id).first()));
   await home(A); ok('x repost: gone from alice\'s feed after the undo', await A.w.evaluate(id => !document.querySelector(`#soc-fb .po[data-post="${id}"]`), deePost.id));
   await ev(B, id => act('soc-repost', { dataset: { k: id } }), deePost.id); await sleep(600);
 
@@ -632,7 +632,7 @@ async function socialX({ A, B, wire, go, until, shot, call, db, U, fresh }) {
   await A.w.click('[data-act="soc-post"]:not([data-reply="1"])');
   ok('x quote: posted, with the original embedded', await until(A, () => { const p = document.querySelector('#soc-fb .po[data-post]'); return p && /See you there/.test(p.textContent) && /Blue Room/.test((p.querySelector('.po-q') || {}).textContent || ''); }));
   const quoteId = await feedTop(A);
-  ok('x quote: on the server, and counted on dee\'s post (repost button shows 2)', (await db.prepare('SELECT quote_of FROM posts WHERE id = ?').bind(quoteId).first()).quote_of === deePost.id && await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.rp`); return !b || b.textContent.trim() === '2'; }, deePost.id));
+  ok('x quote: on the server, and counted on dee\'s post (repost button shows 2)', (await db.prepare('SELECT quote_of FROM posts WHERE id = ?').bind(quoteId).first()).quote_of === deePost.id && await until(A, id => { const b = document.querySelector(`#soc-fb .po[data-post="${id}"] .po-act.rp`); return !b || (b.querySelector('span') || { textContent: '' }).textContent.trim() === '2'; }, deePost.id));
   await A.w.click(`#soc-fb .po[data-post="${quoteId}"] .po-q`);
   ok('x quote: clicking the embedded post opens it', await until(A, id => socScr().k === 'post' && socScr().id === id, deePost.id));
   await home(A); await snap(A, 'quote', async () => { await ev(A, () => { document.querySelector('#soc-fs').scrollTop = 0; }); });

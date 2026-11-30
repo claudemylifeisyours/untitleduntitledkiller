@@ -2926,6 +2926,7 @@ body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bo
 .stm-earn-p { padding: 16px 20px 28px; } .stm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; } .stm-tiles div { padding: 12px 14px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); } .stm-tiles small { display: block; color: var(--ink2); font-size: 13.5px; } .stm-tiles b { font-size: 24px; }
 .stm-split { color: var(--ink2); font-size: 15px; line-height: 1.5; } .stm-conn { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); margin: 10px 0; }
 .stm-lt { overflow-x: auto; } .stm-lt table { width: 100%; border-collapse: collapse; font-size: 14px; } .stm-lt th { text-align: left; color: var(--ink2); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; } .stm-lt td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; } .stm-lt td small { display: block; color: var(--ink2); }
+.ntc-app { display: inline-flex; vertical-align: -2px; margin-right: 6px; color: var(--soc-acc); }
 .stm-cb { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 2px 10px 2px 3px; margin-left: 8px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); font-size: 13.5px; font-weight: 700; cursor: pointer; vertical-align: middle; }
 .stm-cb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .stm-cbi { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: center/cover no-repeat hsl(var(--h, 210) 42% 40%); color: #fff; font: 800 11px Arial, sans-serif; font-style: normal; }
 .stm-cb.sm { padding: 1px 8px 1px 2px; margin-left: 6px; font-size: 12px; max-width: 150px; } .stm-cb.sm .stm-cbi { width: 16px; height: 16px; font-size: 9px; }
@@ -6340,7 +6341,7 @@ window.addEventListener('wheel', e => {
 }, { passive: false });
 const dwIsOpen = () => { try { return !!DW.open; } catch (e) { return false; } };
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'social', 'The Stream', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'stream', 'The Stream', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -15452,6 +15453,8 @@ function socTabSet(tab, friends) { S.socTab = tab; if (friends != null) S.socFri
    The page keeps its internal name "social" (saved views and links still land on it); people see "The Stream". Feed = posts (For you, Following,
    Compass Picks, Suggested artists, Trending); Stream = songs only; Communities = public groups; Messages = the existing pane on the right
    (resizable, collapsible, width remembered), which this tab expands. Worker: src/stream.js, src/communities.js. */
+/* The Stream's icon: a waterfall (a ledge, three falling streams, a pool), stroked like the other icons */
+Object.assign(IC, { stream: 'M4 4h16M8 4v9M12 4v12M16 4v8M3 19c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0' });
 UI.stm = UI.stm || { sug: null, trend: null, sent: {}, sentAt: 0, songs: { row: 'new', q: '', tag: '', posts: [], next: null, loaded: false, busy: false, err: '' }, comm: { tab: 'discover', q: '', list: [], next: null, loaded: false, busy: false, err: '', cur: null, make: false, mem: null }, tc: {}, tcLast: {}, cfg: null, earn: null };
 const STM_TABS = [['feed', 'Feed', 'social'], ['stream', 'Stream', 'music'], ['comm', 'Communities', 'people'], ['msg', 'Messages', 'mail']];
 const stmTab = () => S.socFull === 'msg' ? 'msg' : S.stmTab === 'stream' || S.stmTab === 'comm' ? S.stmTab : 'feed';
@@ -15816,7 +15819,7 @@ function ntShow(n) { if (NT.list.some(x => x.id === n.id)) return; n.at = Date.n
 function ntClose(id) { const n = NT.list.find(x => x.id === id); if (!n) return; clearTimeout(n.t); NT.list = NT.list.filter(x => x !== n); const el = $(`#ntstack .ntc[data-id="${CSS.escape(id)}"]`); if (el) { el.classList.add('out'); setTimeout(ntPaint, 180); } else ntPaint(); }
 function ntPaint() { const el = ntEls(), bot = UI.mfBot || 96; el.style.setProperty('--nt-bot', (bot + 60) + 'px'); el.classList.toggle('left', !!S.msgFloat && ($('#msgfloat') || {}).hidden === false);
   el.innerHTML = NT.list.map(n => `<article class="ntc ntc-${n.kind}" data-id="${esc(n.id)}" role="status" aria-label="${esc(n.who.name || n.who.handle || '')}: ${esc(n.text)}">
-    <div class="ntc-h">${socAv(n.who)}<div class="ntc-m"><b>${esc(n.who.name || ('@' + (n.who.handle || '')))}${n.group ? ` <small>in ${esc(n.group)}</small>` : ''}</b>
+    <div class="ntc-h">${socAv(n.who)}<div class="ntc-m"><b>${n.kind === 'soc' ? `<span class="ntc-app" title="The Stream">${ico('stream', 14)}</span>` : ''}${esc(n.who.name || ('@' + (n.who.handle || '')))}${n.group ? ` <small>in ${esc(n.group)}</small>` : ''}</b>
       <p class="ntc-t">${n.kind === 'msg' ? `${n.att ? `<i>${esc(n.att)}</i> · ` : ''}${esc(String(n.text).slice(0, 160))}` : esc(n.text)}</p>${n.sub ? `<p class="ntc-s">${esc(String(n.sub).slice(0, 120))}</p>` : ''}</div>
       <button class="soc-ib sm ntc-x" data-act="msg-ntx" data-k="${esc(n.id)}" aria-label="Dismiss" title="Dismiss">${ico('x', 14)}</button></div>
     ${n.replying ? `<form class="ntc-r" data-form="nt"><input class="field" id="nt-r-${esc(n.id.replace(/[^A-Za-z0-9_-]/g, ''))}" data-ntid="${esc(n.id)}" maxlength="4000" placeholder="Reply to ${esc(n.who.name || 'them')}" autocomplete="off"><button class="btn sm primary" data-act="msg-ntsend" data-k="${esc(n.id)}">${n.busy ? 'Sending…' : 'Send'}</button></form>` : ''}
