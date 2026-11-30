@@ -2393,6 +2393,8 @@ html[data-noartsh] { --art-sh: none; }
 .dz-orbit i { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; display: grid; place-items: center; font-style: normal; font-size: 24px; color: #ffd84a; text-shadow: 0 0 6px rgba(255,216,74,.7), 0 2px 0 #b88a00; animation: dzorbit 1.1s linear infinite; animation-delay: calc(var(--i) * -.22s); }
 @keyframes dzorbit { from { transform: rotate(0deg) translateX(min(22vh, 190px)) rotate(0deg) scaleY(3.1); } to { transform: rotate(360deg) translateX(min(22vh, 190px)) rotate(-360deg) scaleY(3.1); } }
 .reduce-motion .dz-orbit i, .reduce-motion #srv-stage.woozy canvas { animation: none; }
+/* owner: with Plain or Reduce animations the stars don't orbit; they sit still in a ring instead of stacking into one */
+:is(.reduce-motion, .anim-plain) .dz-orbit i { animation: none !important; transform: rotate(calc(var(--i) * 72deg)) translateX(min(22vh, 190px)) rotate(calc(var(--i) * -72deg)) scaleY(3.1) !important; } :is(.reduce-motion, .anim-plain) #srv-stage.woozy canvas { animation: none !important; }
 
 .sart-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 170px); gap: 14px; overflow-x: auto; padding: 4px 2px 12px; margin-bottom: 18px; scrollbar-width: thin; }
 .sart { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 14px 10px; border-radius: 16px; background: var(--panel2); border: 1px solid var(--line); }
