@@ -38,7 +38,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const oldId = await mk('Old song', Date.now() - 86400e3);
   await ev(() => { localStorage.removeItem('compass.sendSeen'); spSeenGet(); }); await sleep(300);
   const menuHas = (f, a) => ev(([f, a]) => { const items = (new Function('return ' + f))()(a); const flat = x => x.flatMap(i => [i, ...(i.sub ? flat(i.sub) : [])]); return flat(items).filter(i => i.label === 'Send to phone').length; }, [f, a]);
-  ok(await ev(id => { openModal('trackmenu', id); const r = /Send to phone/.test(document.querySelector('#modal').textContent); closeModal(); return r; }, oldId), 'the Track Menu (opened from the song menu) has Send to phone');
+  ok(await menuHas('t => trackMenu(t, false)', oldId) === 1 && await ev(id => trackMenu(trk(id), false).some(i => (i.sub || []).some(x => /^Send to phone/.test(x.label))), oldId), 'the song menu has Send to phone (under Add to)');
   ok(await menuHas('t => bulkMenu([t, t])', oldId) === 1, 'the bulk-select menu has Send to phone');
   const pid = await ev(() => { const c = S.cols.find(x => !isFolder(x)); return c ? c.id : null; });
   if (pid) ok(await menuHas('c => projectMenu(col(c))', pid) === 1, 'the project menu has Send to phone'); else ok(true, 'the project menu check needs a project: skipped');
