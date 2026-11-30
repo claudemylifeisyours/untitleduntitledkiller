@@ -63,8 +63,13 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     const cid = uid(), cb = blob(cov, 'image/png'); await DB.put('art:' + cid, cb); srcs['art:' + cid] = URL.createObjectURL(cb); c.covers = [{ id: cid }]; c.cover = cid; S.cols.push(c); save(); return { c: c.id, a: a.id, b: b.id, i: i.id, cover: cid }; }, [WAV.map(b => b.toString('base64')), COVER.toString('base64')]);
   const CID = proj.c;
   await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(800);
-  ok('the project page has a Collaborators key in the action row, after Share', await ev(O, () => { const r = document.querySelector('.pact'), k = r && r.querySelector('.co-key'), s = r && r.querySelector('.pa-share'); return !!k && !!s && !!(s.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING) && k.getBoundingClientRect().width > 20 && !!k.querySelector('svg path[d]'); }));
-  await O.w.click('.pact .co-key');
+  const menuItems = async () => ev(O, () => [...document.querySelectorAll('#ctx > *')].filter(e => !e.classList.contains('ctx-sep')).map(e => e.textContent.trim()));
+  const coFromMenu = async () => { await O.w.click('.pact [data-act="proj-more"]'); await sleep(300); const b = O.w.locator('#ctx .ctx-i.has-sub', { hasText: 'Share' }).first(); await b.hover(); await sleep(300); await O.w.locator('#ctxsub .ctx-i', { hasText: 'Collaborators' }).first().click(); };
+  await O.w.click('.pact [data-act="proj-more"]'); await sleep(300); const rows0 = await menuItems();
+  ok('the project menu stays short: 12 rows at most, and Share › holds Collaborators…', rows0.length <= 13 && rows0.some(r => /^Share/.test(r)) && await (async () => { await O.w.locator('#ctx .ctx-i.has-sub', { hasText: 'Share' }).first().hover(); await sleep(300); return /Collaborators/.test(await ev(O, () => (document.querySelector('#ctxsub') || {}).textContent || '')); })(), rows0);
+  await O.w.keyboard.press('Escape'); await ev(O, () => { try { closeCtx(); } catch (e) { } });
+  ok('the project page no longer has a separate Collaborators key', await ev(O, () => !document.querySelector('.pact .co-key')));
+  await coFromMenu();
   ok('the Collaborators panel opens', await until(O, () => !!document.querySelector('#coov .co-dlg') && /Collaborators/.test(document.querySelector('#coov').textContent) && !!document.querySelector('#co-role')));
   ok('the owner publishes the project (what collaborators can see) to the worker', await until(O, () => /up to date/.test((document.querySelector('#co-msg') || {}).textContent || ''), null, 30000));
   const pid = (await db.prepare('SELECT id FROM collab_projects').first()).id;
@@ -108,7 +113,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await ev(G, () => { S.view = 'social'; refresh(); }); await sleep(1200);
   await G.w.fill('#msg-pin', '5678'); await G.w.fill('#msg-pin2', '5678'); await G.w.click('[data-act="msg-setup"]');
   ok('gina: messages set up', await until(G, () => !!document.querySelector('#soc-ml .sm-tabs'), null, 40000));
-  await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(700); await O.w.click('.pact .co-key'); await until(O, () => !!document.querySelector('#co-fh'));
+  await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(700); await coFromMenu(); await until(O, () => !!document.querySelector('#co-fh'));
   await O.w.fill('#co-fh', '@gina'); await O.w.selectOption('#co-frole', 'graphic'); await O.w.click('[data-act="co-friend"]');
   ok('owner: the Social invite is sent, with a card in the chat', await until(O, () => /@gina was invited \(a card is in your chat/.test((document.querySelector('#co-msg') || {}).textContent || ''), null, 30000));
   ok('the invite is on the server for Gina, a notification too', (await call(U.gina, '/v1/collab/invites/mine')).j.invites.length === 1 && (await call(U.gina, '/v1/collab/notifications')).j.items.some(i => i.kind === 'invite'));
@@ -129,7 +134,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('Gina\'s server check: a song file is refused (404)', (await call(U.gina, '/v1/collab/p/' + pid + '/file/' + proj.a)).s === 404);
 
   /* ---------- the panel with people: roles and the per-area grid are editable ---------- */
-  await ev(O, () => coClose()); await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(500); await O.w.click('.pact .co-key');
+  await ev(O, () => coClose()); await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(500); await coFromMenu();
   ok('the panel lists both people with role and a grid of the ten areas', await until(O, () => document.querySelectorAll('.co-mem').length === 2 && document.querySelectorAll('.co-mem')[0].querySelectorAll('[data-co-area]').length === 10));
   const grid = await ev(O, () => { const m = [...document.querySelectorAll('.co-mem')].find(x => /Eddie/.test(x.textContent)); return Object.fromEntries([...m.querySelectorAll('[data-co-area]')].map(s => [s.dataset.coArea, s.value])); });
   ok('Eddie\'s grid is the Engineer preset', grid.songs === 'contribute' && grid.demos === 'view' && grid.instrumentals === 'export' && grid.audio === 'contribute' && grid.coverart === 'hidden' && grid.tracklist === 'view', grid);
@@ -145,6 +150,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   /* ---------- a collaborator folder: it asks who it is for ---------- */
   await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(500); await O.w.keyboard.press('Control+Space'); await sleep(900);
   ok('the Content Drawer opens', await ev(O, () => drwOpenNow()));
+  await sleep(500); await ev(O, () => { S.prefs.drwStyleAsked = 1; S.prefs.drwStyle = S.prefs.drwStyle || 'artist'; save(); if (UI.modal && UI.modal.kind === 'dstyle') closeModal(); }); /* the folder style question is asked once on first use */
   await ev(O, c => { drwGo(c); }, CID); await sleep(300);
   await ev(O, c => act('co-newfolder', { dataset: { k: c } }), CID);
   ok('New collaborator folder asks who it is for (only people who can contribute)', await until(O, () => !!document.querySelector('#cn-who') && [...document.querySelectorAll('#cn-who option')].map(o => o.textContent).join('|').includes('Eddie') && [...document.querySelectorAll('#cn-who option')].map(o => o.textContent).join('|').includes('Gina')));
@@ -250,6 +256,22 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await ev(O, l => act('co-lockfolder', { dataset: { k: l } }), loc); await sleep(1200);
   ok('Lock: the folder is locked on the server and still here for the owner, read-only', (await db.prepare('SELECT locked FROM collab_folders WHERE id = ?').bind(FE).first()).locked === 1 && await ev(O, l => { const f = drwFolder(col(S.colId), drwParse(l).fid); return f.co.l === 1 || f.co.l === true; }, loc));
   ok('...its contributions are still in the owner\'s drawer', await ev(O, () => Object.values(drwOf(col(S.colId)).items).filter(i => i.by === 'ueddie01').length >= 3));
+
+  /* ---------- the Track Menu: collaborator folders and the song's zipped loop package ---------- */
+  await ev(O, ([c, a]) => { closeModal(); const t = trk(a); t.links = [{ daw: 'fl', path: 'C:\\Music\\Alpha loops.zip', role: 'Song', part: 's', at: Date.now() }]; save(); openModal('trackmenu', a); }, [CID, proj.a]); await sleep(500);
+  ok('the Track Menu has a Collaborators folder with Eddie\'s folder and his picture badge', await ev(O, () => { const f = document.querySelector('#modal .tm-fold[data-fold="co"]'); return !!f && f.open && !!f.querySelector('.co-tmf .co-bdg') && /Eddie mixes/.test(f.textContent); }));
+  ok('a zip that is only a path on this computer asks to keep a copy before it can be shared', await ev(O, () => /Keep a copy/.test((document.querySelector('#modal .tm-fold[data-fold="co"]') || {}).textContent || '')));
+  await both(O, 'track-menu-collaborators');
+  { const [ch] = await Promise.all([O.w.waitForEvent('filechooser'), O.w.click('#modal [data-act="co-zipcopy"]')]); await ch.setFiles({ name: 'Alpha loops.zip', mimeType: 'application/zip', buffer: Buffer.from('PK-ZIPPED-LOOP-PACKAGE') }); }
+  ok('the copy is kept, linked to the song, and offered under Project files', await until(O, a => { const L = (trk(a).links || [])[0]; return !!(L && L.file); }, proj.a));
+  const zk = await ev(O, a => drwCK(trk(a).links[0].file), proj.a);
+  ok('the package is published in the Project files area, next to Alpha', await (async () => { for (let i = 0; i < 40; i++) { const r = (await db.prepare("SELECT * FROM collab_files WHERE area = 'projectfiles' AND key = ?").bind(zk).first()); if (r && r.item === proj.a && r.name === 'Alpha loops.zip') return true; await sleep(500); } return false; })());
+  { const dl = async who => { const r = await fetch(base + '/v1/collab/p/' + pid + '/file/' + encodeURIComponent(zk) + '?dl=1', { headers: { authorization: 'Bearer dev:' + who } }); return { s: r.status, t: r.ok ? await r.text() : '' }; };
+    await until(O, () => true); let got = await dl(U.eddie); for (let i = 0; i < 20 && got.s !== 200; i++) { await sleep(500); got = await dl(U.eddie); }
+    ok('Eddie (Project files: Contribute) downloads the zipped loop package', got.s === 200 && got.t === 'PK-ZIPPED-LOOP-PACKAGE', got);
+    ok('Gina (Project files hidden) gets 404 for it, and does not see it listed', (await dl(U.gina)).s === 404 && !JSON.stringify((await call(U.gina, '/v1/collab/p/' + pid)).j).includes('Alpha loops')); }
+  ok('the quick path: a collaborator folder opens in the Content Drawer from the Track Menu', await (async () => { await O.w.click('#modal .co-tmf'); await sleep(700); return await ev(O, () => !UI.modal && drwOpenNow() && !!drwParse(DRW.loc).fid); })());
+  await ev(O, () => { try { dwOpen(false); } catch (e) { } });
   await ev(E, async () => { await coViewShared(UI.co.sh.pid); });
   ok('Eddie: the folder and his contributions are gone from his view, and the Contribute button with them', await ev(E, () => UI.co.sh.data.folders.length === 0 && UI.co.sh.data.contribs.length === 0 && !document.querySelector('[data-act="co-contrib"]')));
   ok('Eddie: the server refuses a new contribution into the locked folder (403)', (await call(U.eddie, '/v1/collab/p/' + pid + '/contribs', { body: { area: 'songs', folder: FE, item: proj.a, what: 'x', why: 'y', files: [{ name: 'a.wav', size: 3 }] } })).s === 403);
@@ -258,7 +280,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('Unlock brings it back for Eddie', (await call(U.eddie, '/v1/collab/p/' + pid)).j.folders.length === 1);
 
   /* ---------- remove people: with a copy, and without ---------- */
-  await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(500); await O.w.click('.pact .co-key'); await until(O, () => document.querySelectorAll('.co-mem').length === 2);
+  await ev(O, c => { S.view = 'collection'; S.colId = c; refresh(); }, CID); await sleep(500); await coFromMenu(); await until(O, () => document.querySelectorAll('.co-mem').length === 2);
   await O.w.click('.co-mem[data-co-m="ugina001"] [data-act="co-remove"]');
   ok('Remove asks, with the option to send them a copy of their contributions (off by default)', await until(O, () => !!document.querySelector('.co-ask #co-copy') && document.querySelector('#co-copy').checked === false && /Send them a copy of their contributions/.test(document.querySelector('.co-ask').textContent)));
   await both(O, 'remove-member-ask');

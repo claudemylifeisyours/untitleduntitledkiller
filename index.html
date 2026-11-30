@@ -1612,7 +1612,7 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-grid:has(.co-bdg) { padding-top: 12px; padding-right: 14px; } .qd-grid:has(.co-bdg) { padding-top: 10px; }
 .cdr-det .co-bdg:not(.co-big) { top: -4px; right: -5px; width: 18px; height: 18px; font-size: 9px; }
 .co-dec { position: absolute; left: 3px; bottom: 3px; z-index: 3; padding: 1px 6px; border-radius: 999px; font: 700 10px/1.4 Arial, sans-serif; font-style: normal; background: #8a2a2a; color: #fff; }
-.co-key { color: var(--ink2); }
+.co-key { color: var(--ink2); } .tm-ic.co-b { position: relative; overflow: visible; } .co-zip { margin: 8px 0 0; }
 .co-ov { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--scrim); }
 .co-dlg { position: relative; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px 24px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); box-shadow: 0 30px 80px -24px var(--shadow); font-family: Arial, Helvetica, sans-serif; font-size: 15px; }
 .co-dlg.co-small { width: min(460px, 100%); } .co-dlg.co-form, .co-dlg.co-rev { width: min(620px, 100%); }
@@ -6705,9 +6705,9 @@ function renderProject(m) {
           ${isFolder(c) || isMine(c) || c.example ? '' : `<button class="btn sm primary" data-act="shr-open" data-k="project" data-id="${c.id}">${ico('link', 14)} Share link…</button>`}
           ${isFolder(c) ? '' : `<button class="btn sm" data-act="ctx-disc" data-id="${c.id}">${ico('save', 14)} Export as .zip…</button>`}
           ${window.tpDesktop && tpDesktop.pdir && !isFolder(c) && !c.remote ? `<button class="btn sm" data-act="ctx-dlproj" data-id="${c.id}">${ico('folder', 14)} Save to data folder</button>` : ''} <!-- owner: Share and Export are one key -->
+          ${isFolder(c) || isMine(c) || c.example ? '' : `<button class="btn sm" data-act="co-open" data-id="${c.id}">${ico('userPlus', 14)} Collaborators…</button>`}
           <button class="btn sm" data-act="meta-export-all" data-id="${c.id}">${ico('save', 14)} Export song info (.txt)</button>
           ${isMine(c) && isVerified(c) && S.ledger && Ledger.access(c).state === 'owned' && Ledger.access(c).r.lend !== false ? `<button class="btn sm" data-act="tok-lend" data-id="${c.id}">${ico('user', 14)} Lend to someone…</button>` : ''}</div></span>
-        ${isFolder(c) || isMine(c) || c.example ? '' : `<button class="ico pa co-key" data-act="co-open" data-id="${c.id}" title="Collaborators" aria-label="Collaborators">${ico('userPlus', 20)}</button>`}
         <button class="ico pa" data-act="proj-more" data-id="${c.id}" title="More" aria-label="More options">${ico('dots', 22)}</button>
       </div>
     </div></section>
@@ -6824,6 +6824,7 @@ function openModal(kind, id, x = {}) {
       <div class="tm-body tm-dw">
         ${fold('ver', true, 'folder', 'Versions', n(vs0.length, 'version'), plus('Add a version', `data-act="tm-ver-add" data-id="${t.id}"`), vs0.length ? vs0.map(vRow).join('') : empty('Every version is in an audio folder below.'))}
         ${fold('prj', true, 'folder', 'Project files', n(ls0.length, 'file'), desk ? plus('Link a project file', `data-act="tm-link" data-id="${t.id}"`) : '', (ls0.length ? ls0.map(([L, i]) => lRow(L, i)).join('') : empty(links.length ? 'Every project file is in an audio folder below.' : 'No project files yet.')) + (ls0.length ? '<p class="faint tm-note">The starred one is what <b>Open in…</b> opens.</p>' : ''))}
+        ${coTmFold(t, pc, fold, n)}
         ${ro && !flat.length ? '' : fold('ins', flat.length > 0, 'folder', 'Instrumentals', n(instOf(t).length, as ? 'song' : 'instrumental'), '', flat.length ? `<div class="tm-row">${flat.map(ib).join('')}</div>` : empty('Nothing linked yet.'))}
         ${G.map(g => { const gv = vIn(g.id), gl = lIn(g.id); return fold('g' + g.id, true, 'folder', g.name, n(gv.length + gl.length, 'item'), `<button class="linkbtn" data-act="tm-gren" data-id="${t.id}" data-k="${g.id}">Rename</button><button class="linkbtn" data-act="tm-gdel" data-id="${t.id}" data-k="${g.id}">Remove</button>`, gv.length + gl.length ? gv.map(vRow).join('') + gl.map(([L, i]) => lRow(L, i)).join('') : empty('Empty. Move things here from another folder\'s menu.')); }).join('')}
         ${fold('sd', false, 'folder', 'Song folders', n(SD.length, 'folder'), plus('New song folder', `data-act="tm-sdirnew" data-id="${t.id}"`), SD.length ? SD.map(sdRow).join('') : empty('No song folders yet. They show in the Library and under the song in the Content Drawer.'))}
@@ -16995,6 +16996,7 @@ function shrPaint() {
     pl.ondragend = () => { dragId = null; pl.querySelectorAll('.drag,.over').forEach(x => x.classList.remove('drag', 'over')); };
     pl.ondrop = e => { const li = e.target.closest('li'); if (!dragId || !li) return; e.preventDefault(); const P = shrPk(X, I), i = P.order.indexOf(dragId); P.order.splice(i, 1); const j = P.order.indexOf(li.dataset.id); P.order.splice(j < 0 ? P.order.length : j + (i <= j ? 1 : 0), 0, dragId); dragId = null; shrPaint(); }; }
 }
+function withCollab(items, c) { /* group projects (bh-collab): Share › Collaborators… */ if (isMine(c) || c.example || isFolder(c)) return items; const i = items.findIndex(x => x && (x.act === 'shr-open' || x.act === 'sp-send')), out = [...items]; out.splice(i >= 0 ? i + 1 : Math.min(2, out.length), 0, { label: 'Collaborators…', act: 'co-open', id: c.id, icon: 'userPlus' }); return out; }
 function withShare(items, c) { /* the project ⋯ menu: Share… (folders too: bh-folders) */ if (isMine(c) || c.example) return items; const i = Math.max(1, items.findIndex(x => x && x.act === 'proj-edit')); const out = [...items]; out.splice(i, 0, { label: 'Share…', act: 'shr-open', id: c.id, k: isFolder(c) ? 'folder' : 'project', icon: 'share' }); return out; }
 async function cloudSync(loud) {
   const C = CLD(); if (!C || !(S.cloud && S.cloud.on) || cloudSync.busy) return; cloudSync.busy = true; UI.cloudMsg = 'Syncing…'; cloudPaint(); cloudBadgePaint();
@@ -19414,15 +19416,41 @@ function coMenuItems(kind, c, loc, nd) {
   if (nd && nd.co) { const L = !!nd.co.l; out.push({ label: L ? 'Unlock ' + (coS().pics[nd.co.u] || { name: 'them' }).name : 'Lock them out of this folder', act: 'co-lockfolder', k: loc, icon: 'x' }, { label: 'Collaborators…', act: 'co-open', id: c.id, icon: 'user' }); }
   return out; }
 
+/* ---------- a song's project package: FL Studio zipped loop packages are the main unit when sharing a project ---------- */
+/* The song's linked project files that can go to collaborators with Project files access. A .zip (File > Export > Zipped loop package: the .flp and every sample it uses)
+   is preferred; a plain project file is sent only when the song has no zip. ok = its bytes are stored in the app (a copy in the Content Drawer), so it can be uploaded;
+   a link that is only a path on this computer needs a copy first (coZipCopy: the owner picks the file once). */
+const coBase = s => String(s || '').split(/[\\/]/).pop();
+function coZips(c) { const out = [];
+  colTracks(c).forEach(t => { const all = (t.links || []).map((L, i) => ({ t, i, L, name: coBase(L.path), zip: /\.zip$/i.test(L.path || '') || /\.zip$/i.test(L.file ? (drwFind(c, L.file) || {}).name || '' : ''), ok: !!L.file && !L.by })).filter(z => z.L && z.L.path && !z.L.by);
+    const zips = all.filter(z => z.zip); out.push(...(zips.length ? zips : all)); });
+  return out; }
+const coPfOn = pid => { const D = coS().owned && coS().owned[pid]; return !D || D.members.some(m => m.state !== 'removed' && m.state !== 'left' && m.levels && m.levels.projectfiles && m.levels.projectfiles !== 'hidden'); }; /* nobody can see Project files: nothing is uploaded for it */
+function coZipCopy(tid, i) { const t = trk(tid), c = t && S.cols.find(x => (x.tracks || []).includes(tid)); if (!t || !c || !t.links || !t.links[i]) return;
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip,.flp'; inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.onchange = async () => { const f = inp.files[0]; inp.remove(); if (!f) return; if (coBase(t.links[i].path).toLowerCase() !== f.name.toLowerCase() && !confirm('That is ' + f.name + ', not ' + coBase(t.links[i].path) + '. Use it for this link?')) return;
+    const src = await drwAddFile(c, null, f, f.name.replace(/\.[^.]+$/, '').slice(0, 60), null, true); if (!src) return toast('Couldn\'t keep a copy'); drwItem(c, src).hid = 1; t.links[i].file = src; save(); drwChanged(c);
+    if (UI.modal && UI.modal.kind === 'trackmenu') openModal('trackmenu', tid); toast('A copy of ' + f.name + ' is kept. Collaborators with Project files access get it.'); coPublish(c, true); };
+  inp.click(); }
+
+/* the Track Menu's Collaborators folder: this project's collaborator folders (each with its person's picture badge) open in the Content Drawer, and the song's project package shows what is shared */
+function coTmFold(t, pc, fold, n) {
+  if (!pc || isMine(pc) || pc.example || !coIn() || !(S.coMap || {})[pc.id]) return '';
+  const fs = drwOf(pc).folders.filter(f => f.co), zs = coZips(pc).filter(z => z.t.id === t.id);
+  const rows = fs.map(f => { const u = coS().pics[f.co.u] || { name: 'Collaborator' }; return `<button class="tm-i co-tmf" data-act="co-tm-go" data-id="${t.id}" data-k="${esc(f.id)}" title="Open ${esc(f.name)} in the Content Drawer"><span class="tm-ic co-b">${ico('folder', 18)}${coBadge(f.co.u)}</span><span class="tm-t"><b>${esc(f.name)}</b><small>${esc(u.name)}${f.co.l ? ' · locked out' : ''} · ${n(drwCount(pc, f.id), 'item')}</small></span></button>`; }).join('');
+  const zrows = zs.map(z => `<div class="tm-i"><span class="tm-ic">${ico('save', 18)}</span><span class="tm-t"><b>${esc(z.name)}</b><small>${z.ok ? (z.zip ? 'Zipped loop package. Collaborators with Project files access get it.' : 'Shared with Project files access. Tip: save it as a zipped loop package (FL Studio: File › Export › Zipped loop package).') : 'Only a path on this computer. Keep a copy to share it.'}</small></span>${z.ok ? '' : `<button class="btn sm" data-act="co-zipcopy" data-id="${t.id}" data-k="${z.i}">Keep a copy…</button>`}</div>`).join('');
+  return fold('co', fs.length > 0, 'userPlus', 'Collaborators', n(fs.length, 'folder'), `<button class="ib tm-plus" data-act="co-tm-new" data-id="${t.id}" title="New collaborator folder" aria-label="New collaborator folder">${ico('plus', 18)}</button>`, (rows || '<p class="faint tm-empty">No collaborator folders yet.</p>') + zrows + `<div class="tm-row"><button class="btn sm" data-act="co-open" data-id="${pc.id}">${ico('userPlus', 15)} Collaborators…</button></div>`); }
+
 /* ---------- what the owner publishes: each area's data and the files it exposes ---------- */
 const coMime = ext => ({ mp3: 'audio/mpeg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4', ogg: 'audio/ogg', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[String(ext).toLowerCase()] || 'application/octet-stream');
-function coAreas(c) {
+function coAreas(c, pf) {
   const T = colTracks(c), cuts = (c.cuts || []).map(trk).filter(Boolean), inst = (c.inst || []).map(trk).filter(Boolean), out = {}, put = (a, it) => (out[a] = out[a] || { items: [], info: {} }).items.push(it);
   const tf = t => { const k = keyOf(t); return { id: t.id, title: dispTitle(t), artist: t.artist || '', dur: t.dur || 0, status: t.status, files: [{ key: k, name: dispTitle(t) + '.' + (t.ext || 'mp3'), size: t.size || 0, type: coMime(t.ext || 'mp3') }] }; };
   T.forEach(t => put(t.status === 'demo' ? 'demos' : 'songs', tf(t))); cuts.forEach(t => put('demos', tf(t))); inst.forEach(t => put('instrumentals', tf(t)));
   T.forEach((t, i) => put('tracklist', { id: t.id, n: i + 1, title: t.title, artist: t.artist || '', status: t.status, dur: t.dur || 0, credits: t.credits || [], files: [] }));
   out.tracklist = out.tracklist || { items: [], info: {} }; out.tracklist.info = { name: c.name, artists: projArtist(c), type: c.type || 'album', targetDate: c.targetDate || null, label: (c.meta || {}).label || '' };
   T.forEach(t => put('lyrics', { id: t.id, title: t.title, text: t.lyrics || '', files: [] }));
+  if (pf !== false) { const by = {}; coZips(c).filter(z => z.ok).forEach(z => (by[z.t.id] = by[z.t.id] || []).push({ key: drwCK(z.L.file), name: z.name || dispTitle(z.t) + '.zip', size: 0, type: z.zip ? 'application/zip' : 'application/octet-stream' })); Object.entries(by).forEach(([id, files]) => put('projectfiles', { id, title: dispTitle(trk(id)) + ' · project package', pkg: files.some(f => /zip/.test(f.type)) ? 'zip' : 'file', files })); } /* the song's project package, in Project files (the area's grid decides who gets it) */
   (c.covers || []).forEach((cv, i) => put('coverart', { id: cv.id, title: 'Cover ' + (i + 1), files: [{ key: 'art:' + cv.id, name: 'cover-' + (i + 1) + '.jpg', size: 0, type: 'image/jpeg' }] }));
   try { drwAssets(c, true).forEach(a => { if (!/^(upload|file)$/.test(a.type) || coWhoOf(c, a)) return; const cat = drwPfCat(a), area = cat === 'audio' ? 'audio' : cat === 'cover' ? 'coverart' : cat === 'mkt' ? 'marketing' : 'projectfiles';
     put(area, { id: 'd' + String(a.src).replace(/\W/g, '').slice(-24), title: a.name, files: [{ key: drwCK(a.src), name: a.name, size: 0, type: 'application/octet-stream' }] }); }); } catch (e) { }
@@ -19434,7 +19462,7 @@ async function coPushKeys(keys) { const C = CLD(); if (!C || !keys.length) retur
   let n = 0; for (const k of keys.filter(k => !have.has(k))) { const b = await DB.get(cloudDb(k)); if (!b || !b.size) continue; try { const data = new Uint8Array(await b.arrayBuffer()), r = b.size > 40e6 && C.big ? await C.big(k, data, b.type) : await C.put(k, data, b.type); if (r && r.ok) n++; } catch (e) { } } return n; }
 async function coPublish(c, quiet) {
   const pid = (S.coMap || {})[c.id]; if (!pid || coPublish.busy) return false; coPublish.busy = true;
-  try { const A = coAreas(c), fp = JSON.stringify(A); S.coFp = S.coFp || {}; if (S.coFp[pid] === fp && quiet) return true;
+  try { const A = coAreas(c, coPfOn(pid)), fp = JSON.stringify(A); S.coFp = S.coFp || {}; if (S.coFp[pid] === fp && quiet) return true;
     await coPushKeys(Object.values(A).flatMap(a => a.items.flatMap(i => i.files.map(f => f.key))));
     for (const [a, d] of Object.entries(A)) { const r = await coApi('PUT', `/v1/collab/p/${pid}/area/${a}`, d); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t update ' + a); }
     S.coFp[pid] = fp; save(); return true; } catch (e) { if (!quiet) toast(String(e.message || e)); return false; } finally { coPublish.busy = false; }
@@ -19536,7 +19564,7 @@ function coFormPaint() { const K = coS(), F = K.form, D = K.sh && K.sh.data; if 
     ${tl ? `<label class="lab">Change the order and titles</label><ol class="co-tl">${order.map((id, i) => { const it = D.areas.tracklist.items.find(x => x.id === id) || { title: id }; return `<li><input class="field" data-cf-title="${esc(id)}" value="${esc(titles[id] != null ? titles[id] : it.title)}" aria-label="Title of song ${i + 1}"><button class="btn sm" data-act="co-up" data-k="${esc(id)}" aria-label="Move up" ${i ? '' : 'disabled'}>${ico('up', 13)}</button><button class="btn sm" data-act="co-dn" data-k="${esc(id)}" aria-label="Move down" ${i < order.length - 1 ? '' : 'disabled'}>${ico('chevD', 13)}</button></li>`; }).join('')}</ol>`
       : ly ? `<label class="lab">Song<select id="cf-lyt"><option value="">Choose a song…</option>${items.map(it => `<option value="${esc(it.id)}" ${F.lyrT === it.id ? 'selected' : ''}>${esc(it.title)}</option>`).join('')}</select></label><label class="lab">Lyrics or notes (your version)<textarea class="field" id="cf-lyr" rows="6">${esc(F.lyr)}</textarea></label>`
       : `${items.length ? `<label class="lab">Which item is it for?<select id="cf-item"><option value="">A new item</option>${items.map(it => `<option value="${esc(it.id)}" ${F.item === it.id ? 'selected' : ''}>${esc(it.title)}</option>`).join('')}</select></label>` : ''}
-        <label class="lab">Files</label><div class="co-files">${F.files.map((f, i) => `<span class="co-fc">${esc(f.name)} <small>${esc(bytes(f.size))}</small><button class="soc-ib sm" data-act="co-rmfile" data-k="${i}" aria-label="Remove ${esc(f.name)}">${ico('x', 12)}</button></span>`).join('')}<button class="btn sm" data-act="co-pick">${ico('plus', 13)} Choose files…</button></div>`}
+        ${F.area === 'projectfiles' ? `<p class="faint small co-zip">${ico('save', 13)} Send a <b>zipped loop package</b> if you can: in FL Studio, File › Export › Zipped loop package. It carries the project and every sample it uses.</p>` : ''}<label class="lab">Files</label><div class="co-files">${F.files.map((f, i) => `<span class="co-fc">${esc(f.name)} <small>${esc(bytes(f.size))}</small><button class="soc-ib sm" data-act="co-rmfile" data-k="${i}" aria-label="Remove ${esc(f.name)}">${ico('x', 12)}</button></span>`).join('')}<button class="btn sm" data-act="co-pick">${ico('plus', 13)} Choose files…</button></div>`}
     <label class="lab" for="cf-what">What did you change?</label><input class="field" id="cf-what" maxlength="500" placeholder="e.g. Louder vocals in the second verse" value="${esc(F.what)}">
     <label class="lab" for="cf-why">Why?</label><textarea class="field" id="cf-why" rows="2" maxlength="1000" placeholder="e.g. They were buried under the guitars">${esc(F.why)}</textarea>
     <label class="lab" for="cf-for">What is it for?</label><select id="cf-for">${CO_FOR.map(x => `<option ${F.forWhat === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -19609,6 +19637,7 @@ async function coApply(R, parts, keepOnly) { const { c, x, pid } = R, K = coS(),
         else if (t) { const v = { id: uid(), name: ((K.pics[x.member] || {}).name || 'Collaborator') + ': ' + f.name.replace(/\.[^.]+$/, ''), dur, added: Date.now(), ext, size: b.size, by: x.member }; await DB.put(v.id, b); srcs[v.id] = url; t.versions = [...(t.versions || []), v]; if (!keepOnly) { t.ver = v.id; t.coBy = x.member; } }
         else { const nt = newTrack(new File([b], f.name, { type: b.type }), f.name.replace(/\.[^.]+$/, ''), (K.pics[x.member] || {}).name || '', { ext }); nt.size = b.size; nt.dur = dur; nt.coBy = x.member; nt.status = x.area === 'songs' ? 'unmixed' : 'demo'; await DB.put(nt.id, b); srcs[nt.id] = url; S.tracks.push(nt); (x.area === 'instrumentals' ? (c.inst = c.inst || []) : x.area === 'demos' ? (c.cuts = c.cuts || []) : c.tracks).push(nt.id); } }
       else if (x.area === 'coverart') { const id = uid(), url = URL.createObjectURL(b); await DB.put('art:' + id, b); srcs['art:' + id] = url; (c.covers = c.covers || []).push({ id, coBy: x.member }); if (!keepOnly) c.cover = id; }
+      else if (x.area === 'projectfiles' && t && /\.(zip|flp)$/i.test(f.name)) { const n = await drwAddFile(c, null, new File([b], f.name, { type: b.type }), f.name.replace(/\.[^.]+$/, '').slice(0, 60), null, true); if (n) { const it = drwItem(c, n); it.hid = 1; it.by = x.member; t.links = [...(t.links || []), { daw: 'fl', path: f.name, file: n, role: 'From ' + ((K.pics[x.member] || {}).name || 'a collaborator'), part: 's', by: x.member, at: Date.now() }]; if (!keepOnly) t.linkDef = t.links.length - 1; } } /* a contributed project package becomes a new project file link on the song (a branch); Commit makes it the one Open in… uses */
       else if (!keepOnly) { const n = await drwAddFile(c, null, new File([b], f.name, { type: b.type }), f.name.replace(/\.[^.]+$/, '').slice(0, 60), null, true); drwItem(c, n).by = x.member; } continue; }
     const pl = x.payload || {}; c.coHist = c.coHist || [];
     if (/^(order|titles|credits|info)$/.test(p)) { if (!c.coHist.some(h => h.cid === x.id && h.at === R.at)) c.coHist.push({ cid: x.id, at: R.at = Date.now(), before: { order: [...c.tracks], titles: Object.fromEntries(colTracks(c).map(t => [t.id, t.title])) } });
@@ -19644,7 +19673,7 @@ async function coLockFolder(loc) { const P = drwParse(loc), c = P.c, f = c && dr
 /* ---------- actions ---------- */
 function coAct(a, el, e) { const k = el.dataset.k, id = el.dataset.id;
   switch (a) {
-    case 'co-open': coOpen(id); return true; case 'co-close': coClose(); return true; case 'co-join': coJoin(); return true;
+    case 'co-open': coOpen(id); return true; case 'co-zipcopy': coZipCopy(id, +k); return true; case 'co-tm-go': { const c = S.cols.find(x => (x.tracks || []).includes(id)); closeModal(); try { dwOpen(true); } catch (e) { } if (c) drwGo(drwLoc(c.id, k)); return true; } case 'co-tm-new': { const c = S.cols.find(x => (x.tracks || []).includes(id)); if (c) { closeModal(); coNewFolder(drwLoc(c.id, '')); } return true; } case 'co-close': coClose(); return true; case 'co-join': coJoin(); return true;
     case 'co-mklink': { const P = coS().panel; coApi('POST', `/v1/collab/p/${P.pid}/invites`, { kind: 'link', role: P.role, days: P.days }).then(async r => { if (!r || !r.ok) { P.msg = (r && r.error) || 'Couldn\'t make the link'; return coPaint(); } P.code = r.data.code; P.msg = 'Link created'; await coLoad(); }); return true; }
     case 'co-copy': { const v = $('#co-codev'); if (v) { v.select(); try { navigator.clipboard.writeText(v.value); } catch (er) { document.execCommand('copy'); } toast('Invite link copied'); } return true; }
     case 'co-friend': coFriend(); return true; case 'co-remove': coRemoveAsk(k); return true;
@@ -21782,13 +21811,13 @@ function digitalMenuBase(c) {
     ...(cdNoEdit(c) ? [] : [{ sep: 1 }, { label: cdOwn(c) ? 'Open in Creator' : 'Edit the CD (your copy)', act: 'ctx-editany', id: c.id, icon: 'disc' }]),
     { sep: 1 }, { label: 'Export as .zip…', act: 'ctx-disc', id: c.id, icon: 'save' }, { label: window.tpDesktop ? 'Save to data folder' : 'Download', act: 'ctx-dlproj', id: c.id, icon: 'save' }, { label: 'Delete', act: 'ctx-delcol', id: c.id, icon: 'trash', danger: 1 }];
 }
-function projectMenu(c) { if (isFolder(c)) return folderMenu(c); /* bh-folders: the short folder menu */ let base =withShare(withCloud(withLook(projectMenuBase(c), c), c), c); if (!base.some(x => x && x.act === 'col') && !(S.view === 'collection' && S.colId === c.id)) base = [...base.slice(0, 1), { label: 'Open', act: 'col', id: c.id, icon: 'grid' }, ...(isFolder(c) ? [] : [{ label: 'Play', act: 'play-col', id: c.id, icon: 'play' }]), ...base.slice(1)]; /* every card menu opens and plays */ if (!isFolder(c) && !base.some(x => x && x.act === 'col-queue')) { const i = base.findIndex(x => x && x.act === 'play-col'); base = i >= 0 ? [...base.slice(0, i + 1), { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, ...base.slice(i + 1)] : base; } /* and queues: albums too */
+function projectMenu(c) { if (isFolder(c)) return folderMenu(c); /* bh-folders: the short folder menu */ let base = withCollab(withShare(withCloud(withLook(projectMenuBase(c), c), c), c), c); if (!base.some(x => x && x.act === 'col') && !(S.view === 'collection' && S.colId === c.id)) base = [...base.slice(0, 1), { label: 'Open', act: 'col', id: c.id, icon: 'grid' }, ...(isFolder(c) ? [] : [{ label: 'Play', act: 'play-col', id: c.id, icon: 'play' }]), ...base.slice(1)]; /* every card menu opens and plays */ if (!isFolder(c) && !base.some(x => x && x.act === 'col-queue')) { const i = base.findIndex(x => x && x.act === 'play-col'); base = i >= 0 ? [...base.slice(0, i + 1), { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, ...base.slice(i + 1)] : base; } /* and queues: albums too */
   const mi = isFolder(c) ? [] : modItems('project', c.id); const out = c.parent && col(c.parent) ? [...base, { label: 'Move out of ' + col(c.parent).name, act: 'ctx-unfold', id: c.id, icon: 'back' }] : base;
   return compactMenu((mi.length ? [...out, { sep: 1 }, ...mi] : out).filter(x => !(isFolder(c) && x && FOLDER_NO.has(x.act))), c); }
 /* the project ⋯ / right-click menu, compact: the everyday actions stay on top, the rest is grouped into a few submenus */
 const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol', 'ctx-newver']);
 const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then these seven, then Delete */
-  ['Share', 'share', ['shr-open', 'sp-send']],
+  ['Share', 'share', ['shr-open', 'sp-send', 'co-open']],
   ['New edition', 'disc', ['ctx-deluxe', 'ctx-sequel']],
   ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'ut-open', 'look-open', 'cov-open']],
   ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd', 'ctx-editany', 'lib3d-one']],

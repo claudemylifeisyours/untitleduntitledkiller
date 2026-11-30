@@ -32,6 +32,7 @@ await area('demos', [{ id: 'tA', title: 'Alpha demo', files: [{ key: 'demo1', na
 await area('coverart', [{ id: 'c1', title: 'TopSecretCoverName', files: [{ key: 'cover1', name: 'topsecret-cover.png', size: 13 }] }]);
 await area('instrumentals', [{ id: 'tA', title: 'Alpha inst', files: [{ key: 'inst1', name: 'inst.wav', size: 12 }] }]);
 await area('tracklist', [{ id: 'tA', title: 'Alpha', n: 1 }, { id: 'tB', title: 'Bravo', n: 2 }], { release: 'Spring' });
+await put(O, 'dr:pkg1', 'ZIP-pkg1'); await area('projectfiles', [{ id: 'zA', title: 'Alpha (zipped loop package)', item: 'tA', files: [{ key: 'dr:pkg1', name: 'Alpha.zip', size: 8, type: 'application/zip' }] }]);
 await area('lyrics', [{ id: 'tA', title: 'Alpha', text: 'PRIVATE LYRICS' }]);
 ok('only the owner publishes an area', (await api(X, `/v1/collab/p/${PID}/area/songs`, { method: 'PUT', body: { items: [] } })).s === 404);
 
@@ -78,6 +79,17 @@ ok('the owner can see the member\'s grid', (await api(O, `/v1/collab/p/${PID}`))
 ok('a made-up level is treated as Hidden', (await api(O, `/v1/collab/p/${PID}/members/engineer1`, { method: 'PUT', body: lvl({ songs: 'view', lyrics: 'root' }) })).s === 200 && (await api(E, `/v1/collab/p/${PID}`)).j.me.levels.lyrics === 'hidden');
 await api(O, `/v1/collab/p/${PID}/members/engineer1`, { method: 'PUT', body: { role: 'engineer' } });
 ok('presets restore the full grid', (await api(E, `/v1/collab/p/${PID}`)).j.me.levels.songs === 'contribute');
+
+/* ---------- a song's zipped loop package (Project files) follows the same grid ---------- */
+{ const zip = (who, dl) => api(who, `/v1/collab/p/${PID}/file/dr:pkg1${dl ? '?dl=1' : ''}`);
+  await api(O, `/v1/collab/p/${PID}/members/engineer1`, { method: 'PUT', body: lvl({ songs: 'view', projectfiles: 'hidden' }) });
+  ok('zip: Project files Hidden: the package is not listed and is 404', !('projectfiles' in (await api(E, `/v1/collab/p/${PID}`)).j.areas) && (await zip(E)).s === 404 && !JSON.stringify((await api(E, `/v1/collab/p/${PID}`)).j).includes('Alpha.zip'));
+  await api(O, `/v1/collab/p/${PID}/members/engineer1`, { method: 'PUT', body: lvl({ songs: 'view', projectfiles: 'view' }) });
+  ok('zip: View lists it but a download is refused', (await api(E, `/v1/collab/p/${PID}`)).j.areas.projectfiles.items[0].files[0].name === 'Alpha.zip' && (await zip(E, true)).s === 404);
+  await api(O, `/v1/collab/p/${PID}/members/engineer1`, { method: 'PUT', body: lvl({ songs: 'view', projectfiles: 'export' }) });
+  ok('zip: View & export downloads the package', (await zip(E, true)).s === 200 && (await zip(E, true)).t === 'ZIP-pkg1');
+  ok('zip: a stranger gets 404', (await zip(X, true)).s === 404);
+  await api(O, `/v1/collab/p/${PID}/members/engineer1`, { method: 'PUT', body: { role: 'engineer' } }); }
 
 /* ---------- a grant scoped to one item (open verses) ---------- */
 { const sc = await api(O, `/v1/collab/p/${PID}/invites`, { body: { kind: 'link', role: 'custom', levels: { songs: 'contribute', audio: 'view' }, scope_item: 'tB', scope_kind: 'openverse' } });
