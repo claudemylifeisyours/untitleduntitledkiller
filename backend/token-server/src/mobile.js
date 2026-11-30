@@ -1234,7 +1234,7 @@ const profMap = p => ({ uid: p.uid, username: p.handle || '', roles: (p.roles ||
 async function oldProfile() { try { const j = await fsReq('/users/' + auth.currentUser.uid); return Object.fromEntries(Object.entries(j.fields || {}).map(([k, v]) => [k, v.stringValue ?? null])); } catch (e) { return {}; } }
 async function loadProfile() { const u = auth.currentUser; st.profErr = null; let p = null;
   for (let i = 0; i < 3; i++) { try { p = (await apiM('GET', '/v1/me/profile')).profile; break; } catch (e) { st.profErr = e; if (i < 2) await new Promise(r => setTimeout(r, 700 * (i + 1))); } }
-  if (!p) { report('profile-read', st.profErr); st.prof = profCache() || {}; applyTheme(); return st.prof; } st.profErr = null;
+  if (!p) { report('profile-read', st.profErr); st.prof = profCache() || {}; st.profOk = false; applyTheme(); return st.prof; } st.profErr = null; st.profOk = true;
   const mk = 'compass.profmoved.' + u.uid; let moved = false; try { moved = localStorage.getItem(mk) === '1'; } catch (e) { }
   if (!moved && (!p.handle || !(p.roles || []).length || !p.avatar)) { const o = await oldProfile(), keep = j => { if (j && j.profile) p = j.profile; };
     if (!p.handle && o.username) await apiM('POST', '/v1/me/handle', { handle: o.username }).then(keep).catch(() => {});
@@ -1242,10 +1242,15 @@ async function loadProfile() { const u = auth.currentUser; st.profErr = null; le
     if (!p.avatar && /^data:image\\/(jpeg|png|webp);base64,/.test(o.avatar || '')) await apiM('POST', '/v1/me/avatar', { data: o.avatar }).then(j => { p = { ...p, avatar: j.avatar }; }).catch(() => {});
     try { localStorage.setItem(mk, '1'); } catch (e) { } }
   st.prof = profMap(p); profKeep(st.prof); applyTheme(); return st.prof; }
-async function saveProfile(p) { const b = {};
-  if ('roles' in p) b.roles = String(p.roles || '').split(',').filter(Boolean); if ('name' in p) b.name = p.name; if ('bio' in p) b.bio = p.bio; if ('location' in p) b.location = p.location; if ('website' in p) b.website = p.website; if ('instagram' in p) b.instagram = p.instagram; if ('tiktok' in p) b.tiktok = p.tiktok; if ('artist' in p) b.artist = p.artist;
+async function saveProfile(p) { const b = {}, clear = [];
+  /* fx-profloss: never save before the profile has loaded (empty boxes used to erase it); send only what changed; an emptied field is an explicit clear */
+  if (st.profOk === false) { loadProfile().then(() => { if (st.profOk) render(); }).catch(() => {}); throw new Error("Your profile hasn't loaded yet, so nothing was saved. Check your connection and try again."); }
+  const was = st.prof || {}, put = (k, v) => { const old = k === 'roles' ? String(was.roles || '') : was[k] || ''; if (String(v == null ? '' : v) === String(old)) return; if (v == null || v === '' || (Array.isArray(v) && !v.length)) clear.push(k); else b[k] = v; };
+  if ('roles' in p) { const r = String(p.roles || '').split(',').filter(Boolean), o = String(was.roles || '').split(',').filter(Boolean); if (r.slice().sort().join() !== o.slice().sort().join()) { if (r.length) b.roles = r; else clear.push('roles'); } }
+  for (const k of ['name', 'bio', 'location', 'website', 'instagram', 'tiktok', 'artist']) if (k in p) { let v = p[k]; if (k === 'instagram' || k === 'tiktok') { if (String(v || '').replace(/^@/, '') === (was[k] || '')) continue; } put(k, v); }
   if ('skin' in p && PROF_SKINS.includes(p.skin)) b.skin = p.skin; if ('tone' in p) b.tone = p.tone === 'light' || p.tone === 'dark' ? p.tone : null;
-  if (!Object.keys(b).length) return; const j = await apiM('PUT', '/v1/me/profile', b).catch(e => { report('profile-save', e); throw e; }); const was = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was, st.prof); }
+  if (clear.length) b.clear = clear;
+  if (!Object.keys(b).length) return; const j = await apiM('PUT', '/v1/me/profile', b).catch(e => { report('profile-save', e); throw e; }); const was2 = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was2, st.prof); }
 async function claimName(raw) { const n = String(raw || '').trim().replace(/^@+/, '').toLowerCase(); if (!/^[a-z0-9_.]{2,20}$/.test(n)) throw new Error('Use 2 to 20 letters, numbers, _ or .'); if (n === st.prof.username) return n;
   const j = await apiM('POST', '/v1/me/handle', { handle: n }); const was = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was, st.prof); return st.prof.username; }
 /* after you edit your name, @handle, bio or picture: every cached author on screen (feeds, threads, profiles, songs) shows the new values at once, not after a reload */
@@ -3965,7 +3970,7 @@ async function pfPic(kind, f) { toast(kind === 'avatar' ? 'Saving your pictureâ€
     if (st.pubC && st.prof.username) delete st.pubC[st.prof.username]; toast(kind === 'avatar' ? 'Profile picture saved' : 'Header picture saved'); }
   catch (x) { report(kind, x); toast('Couldnâ€™t save the picture: ' + (x.message || x)); }
   if ($('#pfe') && !$('#sheet').hidden) pfEditPaint(); render(); }
-function pfEditSheet() { const P = st.prof, s = $('#sheet'), roles = String(P.roles || '').split(',').filter(Boolean), fld = (l, inner) => '<label class="fld">' + l + '<span class="inrow">' + inner + '</span></label>'; s.hidden = false;
+function pfEditSheet() { if (st.profOk === false) { toast('Loading your profile...'); loadProfile().then(() => { if (st.profOk) pfEditSheet(); else toast("Couldn't load your profile. Check your connection and try again."); }).catch(() => toast("Couldn't load your profile. Try again.")); return; } const P = st.prof, s = $('#sheet'), roles = String(P.roles || '').split(',').filter(Boolean), fld = (l, inner) => '<label class="fld">' + l + '<span class="inrow">' + inner + '</span></label>'; s.hidden = false;
   s.innerHTML = '<div class="pfe" id="pfe" role="dialog" aria-label="Edit profile"><div class="grab"></div><div class="pfe-top"><button class="btn ghost sm" id="pfex">Cancel</button><b>Edit profile</b><button class="btn sm" id="pfes">Save</button></div>'
     + '<div class="pfe-pics"><div class="pfe-ban" id="pfeban"></div><div class="pfe-picb"><button class="btn sm" id="pfebanc">' + AI.cam + ' Header</button><button class="btn sm" id="pfebanx" hidden>Remove</button></div><button class="av-pick pfe-av" id="pfeav" aria-label="Change your picture" title="Change your picture"></button></div>'
     + fld('Name', '<input id="pfen" maxlength="50" value="' + esc(P.name || '') + '" autocomplete="name" placeholder="Your name">')

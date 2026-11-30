@@ -141,7 +141,8 @@ ok('unlinking works', (await call('/v1/admin/relink', { as: ADMIN, body: { ids: 
   ok('socials: the public profile shows them', pub.j && (pub.j.profile || pub.j).instagram === 'sxteenways' && (pub.j.profile || pub.j).tiktok === 'sxteen.ways', pub.j);
   const ap = await call('/v1/artist/' + (me.j.profile.handle || 'sxteenways'));
   ok('socials: the social links show in the Social panel of the artist page (the artist profile keeps its own, 033)', ap.j && ap.j.social && ap.j.social.instagram === 'sxteenways' && ap.j.social.tiktok === 'sxteen.ways' && ap.j.instagram === '' && ap.j.tiktok === '', ap.j && [ap.j.social, ap.j.instagram]);
-  ok('socials: clearing works', (await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { instagram: '' } })).j.profile.instagram === ''); }
+  ok('socials: a plain blank is refused (it could be a profile that never loaded)', (await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { instagram: '' } })).s === 409);
+  ok('socials: clearing works when asked for', (await call('/v1/me/profile', { as: ADMIN, method: 'PUT', body: { clear: ['instagram'] } })).j.profile.instagram === ''); }
 
 /* One Artist profile (033): the Social profile and the Artist profile stay linked but each keeps its own bio, picture, links and name */
 { const so = (await call('/v1/me/profile', { as: ADMIN })).j.profile;

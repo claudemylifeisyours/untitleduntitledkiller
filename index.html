@@ -18713,13 +18713,13 @@ function cloudRow() {
   const auto = !!(c.on && !cloudPick()); /* owner: one simple switch: on = everything syncs by itself (cloud library on, Full sync) */
   return `<div id="cloudrow">${setRow('Auto sync', auto ? 'On: every project, album and CD design syncs to your cloud by itself.' : 'Off: turn it on and everything syncs to your cloud by itself.', `<button class="switch" role="switch" aria-checked="${auto}" aria-label="Auto sync" data-act="cloud-auto"></button>`)}${setRow('Cloud library', desc, c.on ? `<div class="crow"><button class="btn sm" data-act="cloud-now">Sync now</button><button class="btn sm" data-act="cloud-off">Turn off</button></div>` : `<button class="btn sm primary" data-act="cloud-on">Turn on</button>`)}${scope}</div>`;
 }
-async function acctLoad() { if (!(window.tpDesktop && tpDesktop.account)) return; try { UI.acct = await tpDesktop.account.status(); } catch (e) { UI.acct = null; } if (UI.acct && UI.acct.signedIn) setTimeout(drwPlanLoad, 800); /* bh-drawer-cloud: the plan, from the worker */ if (UI.acct && UI.acct.signedIn && !UI.acctProfile) { if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => { if (!UI.modal) openModal('onboard'); }, 1500); } if (UI.acct && !UI.acct.signedIn) UI.acctProfile = null; acctChip(); if (UI.acct && UI.acct.signedIn) { tokSync(); cloudStart(); hubStart(); } else hubStop(); if (S.view === 'settings') renderMain(); }
+async function acctLoad() { if (!(window.tpDesktop && tpDesktop.account)) return; try { UI.acct = await tpDesktop.account.status(); } catch (e) { UI.acct = null; } if (UI.acct && UI.acct.signedIn) setTimeout(drwPlanLoad, 800); /* bh-drawer-cloud: the plan, from the worker */ if (UI.acct && UI.acct.signedIn && !UI.acctSrv) { if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => { if (!UI.modal) openModal('onboard'); }, 1500); } if (UI.acct && !UI.acct.signedIn) { UI.acctProfile = null; UI.acctSrv = null; } acctChip(); if (UI.acct && UI.acct.signedIn) { tokSync(); cloudStart(); hubStart(); } else hubStop(); if (S.view === 'settings') renderMain(); }
 const myArtist = () => (S.concept.artist && S.concept.artist !== 'Artist Name' ? S.concept.artist.trim() : '');
 async function acctSignIn() {
   toast('Finish signing in in your browser…'); UI.acctBusy = true; if (S.view === 'settings') renderMain();
   const r = await tpDesktop.account.signIn(); UI.acctBusy = false;
   if (!r || !r.ok) { toast("Couldn't sign in: " + ((r && r.error) || 'unknown error')); return acctLoad(); }
-  UI.acctProfile = null; UI.acct = { ...(UI.acct || {}), signedIn: true, uid: r.uid || (UI.acct || {}).uid }; if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => openModal('onboard'), 500);
+  UI.acctProfile = null; UI.acctSrv = null; UI.acct = { ...(UI.acct || {}), signedIn: true, uid: r.uid || (UI.acct || {}).uid }; if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => openModal('onboard'), 500);
   const remote = UI.acctProfile && UI.acctProfile.artist;
   if (remote && !myArtist()) { S.concept.artist = remote; save(); } else if (myArtist() && myArtist() !== remote) acctPush();
   toast('Signed in as ' + (r.name || r.email)); await acctLoad(); acctLibSync(true);
@@ -18743,8 +18743,19 @@ function socMeChanged(old, p) {
   if (!n && oh === nh) return;
   if (S.view === 'social') { try { socPaintFeed(); socHeads(); stmTabsPaint(); const M = msgM(); if (M && M.st === 'ready') msgPaint(); } catch (e) { } }
 }
-function profSet(p) { const old = UI.acctSrv ? { handle: UI.acctSrv.handle } : null; UI.acctSrv = p; UI.acctProfile = { username: p.handle || '', roles: (p.roles || []).join(','), avatar: profPic(p.avatar), banner: profPic(p.banner), name: p.name || '', bio: p.bio || '', artist: p.artist || '', artist_on: !!p.artist_on, artist_next: p.artist_next || null, verified: !!p.verified, founder: p.founder, counts: p.counts || {}, skin: p.skin || '', tone: p.tone || '' }; acctChip(); if (old && old.handle && p) socMeChanged(old, p); return UI.acctProfile; }
-async function profSync() { const r = await srvJson('GET', '/v1/me/profile'); if (!(r && r.ok && r.data && r.data.profile)) { if (!UI.acctProfile) UI.acctProfile = { _partial: true }; return false; }
+/* fx-profloss: if your picture or header fails to load (offline blip, a slow network), look again a few times, then re-read the profile; it only ever changes what is SHOWN: the empty stand-in is never written back to the server */
+function picGuard(kind, n = 0) { const P = UI.acctProfile, url = P && P[kind]; if (!url || /^data:/.test(url)) return; const im = new Image(), tag = url;
+  im.onload = () => { if (n && UI.acctProfile && UI.acctProfile[kind] === tag) { UI.acctProfile[kind] = tag + (tag.includes('?') ? '&' : '?') + 'r=' + n; acctChip(); if (UI.modal && UI.modal.kind === 'profile' && !(UI.pf && UI.pf.edit)) { const pf = $('#modal .pf'); if (pf) pf.innerHTML = profileHTML(); } } };
+  im.onerror = () => { if (n >= 3) { if (UI.profPicTry !== tag) { UI.profPicTry = tag; if (!UI.profBusy && UI.acct && UI.acct.signedIn) profSync(); } return; } setTimeout(() => { if (UI.acctProfile && UI.acctProfile[kind] === tag) picGuard(kind, n + 1); }, [1500, 5000, 15000][n]); };
+  im.src = n ? tag + (tag.includes('?') ? '&' : '?') + 'r=' + n : tag; }
+function profSet(p) { const old = UI.acctSrv ? { handle: UI.acctSrv.handle } : null; UI.acctSrv = p; UI.acctProfile = { username: p.handle || '', roles: (p.roles || []).join(','), avatar: profPic(p.avatar), banner: profPic(p.banner), name: p.name || '', bio: p.bio || '', artist: p.artist || '', artist_on: !!p.artist_on, artist_next: p.artist_next || null, verified: !!p.verified, founder: p.founder, counts: p.counts || {}, skin: p.skin || '', tone: p.tone || '' }; acctChip(); picGuard('avatar'); picGuard('banner'); if (old && old.handle && p) socMeChanged(old, p); return UI.acctProfile; }
+/* fx-profloss: your profile is "loaded" only when the server's copy is in UI.acctSrv. A failed or slow first read used to leave a blank stand-in that the Edit form
+   filled its boxes from, so Save sent every field empty and wiped the real profile. Now a failed read keeps retrying (2, 5, 15, 45, 120 s), and nothing is saved before it works. */
+const profReady = () => !!UI.acctSrv;
+function profRetry(n = 0) { clearTimeout(UI.profRT); if (UI.acctSrv || !(UI.acct && UI.acct.signedIn) || n > 4) return; UI.profRT = setTimeout(async () => { if (UI.acctSrv || !(UI.acct && UI.acct.signedIn)) return; if (!(await profSync(n + 1)) ) return; if (S.view === 'settings') renderMain(); if (UI.pf && UI.modal && UI.modal.kind === 'profile') pfLoad(); }, [2000, 5000, 15000, 45000, 120000][n]); }
+window.addEventListener('online', () => { if (!UI.acctSrv && UI.acct && UI.acct.signedIn) profSync(); }); window.addEventListener('focus', () => { if (!UI.acctSrv && UI.acct && UI.acct.signedIn && !UI.profBusy) profSync(); });
+function profSync(n = 0) { if (UI.profP) return UI.profP; UI.profBusy = true; return UI.profP = profSync1(n).finally(() => { UI.profBusy = false; UI.profP = null; }); }
+async function profSync1(n) { const r = await srvJson('GET', '/v1/me/profile'); if (!(r && r.ok && r.data && r.data.profile)) { if (!UI.acctSrv) { UI.acctProfile = { _partial: true }; profRetry(n); } return false; }
   let p = r.data.profile; const moved = S.profMoved || (S.profMoved = {});
   if (!moved[p.uid] && (!p.handle || !(p.roles || []).length || !p.avatar) && window.tpDesktop && tpDesktop.account && tpDesktop.account.profile) {
     const o = await tpDesktop.account.profile().then(x => x && x.ok && x.profile || {}).catch(() => ({})), call = async (m, path, b) => { const x = await srvJson(m, path, b); if (x && x.ok && x.data && x.data.profile) p = x.data.profile; return x; };
@@ -19248,7 +19259,14 @@ async function pfFollow() { const P = UI.pf, d = P && P.d; if (!d || !P.h) retur
   if (UI.acctSrv && UI.acctSrv.counts) UI.acctSrv.counts.following = Math.max(0, (UI.acctSrv.counts.following || 0) + dn); if (UI.agCache) Reflect.deleteProperty(UI.agCache, P.h);
   toast(was ? (was === 'pending' ? 'Request cancelled' : 'Unfollowed @' + P.h) : d.friend ? 'You and @' + P.h + ' are friends now' : d.following === 'pending' ? 'Asked to follow @' + P.h : 'Following @' + P.h); pfPaint(); }
 async function pfSave() { const v = id => ($('#' + id) || {}).value ?? '', err = m => { const e = $('#pfe-err'); if (e) e.textContent = m; };
-  const body = { name: v('pfe-name').trim(), bio: v('pfe-bio').trim(), location: v('pfe-loc').trim(), website: v('pfe-web').trim(), instagram: v('pfe-ig').trim(), tiktok: v('pfe-tt').trim(), roles: $$('.pfe-roles input:checked').map(x => x.value) };
+  /* fx-profloss: never save before your profile has loaded (the boxes would be empty, and empty boxes erased the real profile); send only the fields you changed; a field you emptied is sent as an explicit clear */
+  if (!profReady()) { err("Your profile hasn't loaded yet, so nothing was saved. Trying again..."); profSync(); return; }
+  const Sv = UI.acctSrv, now = { name: v('pfe-name').trim(), bio: v('pfe-bio').trim(), location: v('pfe-loc').trim(), website: v('pfe-web').trim(), instagram: v('pfe-ig').trim(), tiktok: v('pfe-tt').trim() },
+    was = { name: Sv.name || '', bio: Sv.bio || '', location: Sv.location || '', website: Sv.website || '', instagram: Sv.instagram ? '@' + Sv.instagram : '', tiktok: Sv.tiktok ? '@' + Sv.tiktok : '' }, body = {}, clear = [];
+  for (const k of Object.keys(now)) { if (now[k] === was[k]) continue; if (now[k] === '') clear.push(k); else body[k] = now[k]; }
+  const roles = $$('.pfe-roles input:checked').map(x => x.value), wasRoles = [...(Sv.roles || [])].sort().join(); if ([...roles].sort().join() !== wasRoles) { if (roles.length) body.roles = roles; else clear.push('roles'); }
+  if (clear.length) body.clear = clear;
+  if (!Object.keys(body).length) { if (UI.pf) { UI.pf.edit = null; UI.pf.ed = null; } toast('Nothing to change'); pfPaint(); return; }
   const r = await srvJson('PUT', '/v1/me/profile', body); if (!r || !r.ok) return err((r && r.error) || "Couldn't save. Try again.");
   if (UI.pf) { UI.pf.edit = null; UI.pf.ed = null; } if (r.data && r.data.profile) profSet(r.data.profile); toast('Profile saved'); pfLoad(); pfPaint(); }
 function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: null, tab: 'music' }), me = !P.h;
@@ -21682,7 +21700,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'pfx-posts': pfPosts(k === 'more'); pfPaint(); break;
     case 'pfx-reload': if (UI.pf) { UI.pf.err = null; pfPaint(); pfLoad(); } break;
     case 'pfx-artload': if (UI.pf) { UI.pf.artErr = null; pfPaint(); pfArtLoad(); } break;
-    case 'pfx-edit': if (UI.pf) { UI.pf.ed = null; UI.pf.edit = 'profile'; pfPaint(); $('#modal').scrollTop = 0; } break;
+    case 'pfx-edit': if (!profReady()) { toast("Your profile is still loading. Trying again..."); profSync().then(ok => { if (ok && UI.pf && UI.modal && UI.modal.kind === 'profile') { UI.pf.ed = null; UI.pf.edit = 'profile'; pfPaint(); } else if (!ok) toast("Couldn't load your profile. Check your connection and try again."); }); break; } if (UI.pf) { UI.pf.ed = null; UI.pf.edit = 'profile'; pfPaint(); $('#modal').scrollTop = 0; } break;
     case 'pfx-editx': if (UI.pf) { UI.pf.edit = null; UI.pf.ed = null; pfPaint(); } break;
     case 'pfx-save': pfSave(); break;
     case 'pfx-banner': pfUpload('banner'); break;
