@@ -224,8 +224,12 @@ async function route(req, env, ctx) {
     const own = await env.DB.prepare('SELECT id, redeemed FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, release).first();
     if (!own) return fail(403, 'You don\'t own this album');
     if (own.redeemed == null) return sealedFail();
-    const obj = await env.FILES.get(`releases/${release}/${name}`); if (!obj) return fail(404, 'File not found');
-    return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'application/octet-stream', 'access-control-allow-origin': '*', ...SAFE_HDRS } });
+    const key = `releases/${release}/${name}`, rg = req.headers.get('range'), ct = obj0 => obj0.httpMetadata && obj0.httpMetadata.contentType || 'application/octet-stream';
+    if (rg) { const head = await env.FILES.head(key); if (!head) return fail(404, 'File not found'); const R = parseRange(rg, head.size), hd = { 'content-type': ct(head), 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', ...SAFE_HDRS }; // Range: a song can be played from the middle (seeking) while its copy downloads
+      if (R && R.bad) return new Response(null, { status: 416, headers: { ...hd, 'content-range': `bytes */${head.size}` } });
+      if (R) { const part = await env.FILES.get(key, { range: { offset: R.start, length: R.end - R.start + 1 } }); return new Response(part.body, { status: 206, headers: { ...hd, 'content-range': `bytes ${R.start}-${R.end}/${head.size}`, 'content-length': String(R.end - R.start + 1) } }); } }
+    const obj = await env.FILES.get(key); if (!obj) return fail(404, 'File not found');
+    return new Response(obj.body, { headers: { 'content-type': ct(obj), 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'content-length': String(obj.size), ...SAFE_HDRS } });
   }
 
   if (p.startsWith('/v1/admin/')) {
