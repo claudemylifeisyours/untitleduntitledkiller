@@ -18,6 +18,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Group projects: a collaborator's uploads count against the project owner's cloud storage, and collaboration needs a paid owner once plans are enforced. The admin panel has a Collaboration page (projects, members, roles, invites, storage, revoke a link, remove a member, and an on/off switch).
 - Group projects: a song's linked FL Studio zipped loop package (File › Export › Zipped loop package) is shared with collaborators who have Project files access, and the Track Menu has a Collaborators folder showing each collaborator folder with their picture badge. A package that is only a path on your computer asks you to keep a copy first. A package a collaborator sends back becomes a new project file on the song when you commit it.
 
+## 2.0.165 · 2026-11-30
+
+- Showcase video: pick the song and the part that plays, the length (Default, 15 s or 30 s), the shape (square, 4:3, 9:16 or 16:9), the resolution up to 4K and the quality.
+- Music Store for Artists: upload a release zip to fill in the release, add a project from your library, and print wholesale code packs with barcodes and QR codes.
+
 ## 2.0.164 · 2026-11-30
 
 - Publish to the Music Store works again, and your project stays where it is.
