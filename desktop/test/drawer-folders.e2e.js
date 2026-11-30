@@ -47,7 +47,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
     console.log('One organization per project: Songs, Artwork, Project files, Drum kits, Other');
     await go(cid);
-    const root = await names(); ok(root.join() === 'Songs,Artwork,Project files,Drum kits,Other,Old Folder', 'a project opens on Songs, Artwork, Project files, Drum kits and Other, beside the folders it already had (migrated, not wiped)', root);
+    const root = await names(); ok(root.join() === 'Songs,Tracklist,Artwork,Project files,Drum kits,Soundboard,Other,Old Folder', 'a project opens on Songs, Artwork, Project files, Drum kits and Other, beside the folders it already had (migrated, not wiped)', root);
     ok(!root.some(n => /Master/.test(n)) && !root.includes('Tracks') && !root.includes('Materials') && !root.includes('Cover Art') && !root.includes('CD designs'), 'one organization: no Master layer, no Tracks / Materials, no second set of Cover Art / CD designs groups', root);
     await tileOf(loc('mt')).dblclick(); await sleep(350);
     ok((await names()).join() === 'Covers,CDs,Vinyl', 'Artwork holds Covers, CDs and Vinyl, in that order', await names());
@@ -88,7 +88,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await menu(/^Create version…/).click(); await sleep(350); await ask('Deluxe');
     ok(await ev(c => (drwOf(col(c)).vers || []).length === 1 && drwOf(col(c)).vers[0].name === 'Deluxe', cid), 'a version is made');
     const vid = await ev(c => drwOf(col(c)).vers[0].id, cid);
-    await go(cid); const r2 = await names(); ok(r2.join() === 'Songs,Artwork,Project files,Drum kits,Other,Old Folder', 'a version adds no folder at the top: the project still has its five folders', r2);
+    await go(cid); const r2 = await names(); ok(r2.join() === 'Songs,Tracklist,Artwork,Project files,Drum kits,Soundboard,Other,Old Folder', 'a version adds no folder at the top: the project still has its five folders', r2);
     await go(loc('tr')); const r3 = await names(); ok(r3.includes('Night Drive (Deluxe)') && r3.slice(0, 3).join() === '01 Intro,02 Second Song,03 Third Song', 'it sits in Songs as "Night Drive (Deluxe)", after the songs', r3);
     await go(L('~' + vid + '.tr')); ok((await names()).join() === '01 Intro,02 Second Song,03 Third Song', 'a new version starts with the master’s track list', await names());
     ok(await ev(([c, v]) => drwNode(col(c), '~' + v + '.tr').p === '~m.tr' && drwCrumbs(c + '/~' + v + '.tr').map(x => x.name).join() === 'Content Drawer,Projects,Night Drive,Songs,Night Drive (Deluxe)', [cid, vid]), 'and its path is Songs › Night Drive (Deluxe)');

@@ -37,9 +37,9 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await w.locator(`#list .row[data-id="${P.ids[0]}"]`).click({ button: 'right' }); await sleep(300);
     const M = await menu('#ctx'); console.log('   ', M.join(' | '));
     ok(M[0] === '#Night Drive', 'the project name heads the menu', M[0]);
-    const want = ['Play', 'Add to queue', 'Track Menu…', 'Versions ›', '—', 'Details…', 'Notes…', 'Share…', 'Rename', 'Status ›', '—', 'Move ›', 'Add to ›', 'Export MP3', 'Export settings ›', '—', 'Remove from project', 'Delete']; /* owner: Remove from project above Delete; no delete window */ /* owner: Export settings back, simplified (format, cover art, More in Settings…) */ /* the short menu: song folders, versions, project files, instrumentals, Send to phone and Edit moved into Track Menu… */
+    const want = ['Play', 'Add to queue', 'Track Menu…', 'Link DAW project ›', 'Versions ›', '—', 'Details…', 'Notes…', 'Share…', 'Rename', 'Status ›', '—', 'Move ›', 'Add to ›', 'Export MP3', 'Export settings ›', '—', 'Remove from project', 'Delete']; /* owner: Remove from project above Delete; no delete window */ /* owner: Export settings back, simplified (format, cover art, More in Settings…) */ /* the short menu: song folders, versions, project files, instrumentals, Send to phone and Edit moved into Track Menu… */
     const got = M.slice(1).map(x => x.startsWith('Versions') ? 'Versions ›' : x); /* Versions shows the active one's name (owner: versions in the song menu too) */
-    ok(JSON.stringify(got) === JSON.stringify(want), 'the short song menu: Play, Add to queue, Track Menu…, Versions · Details…, Rename, Status · Move, Add to, Export · Delete', got);
+    ok(JSON.stringify(got) === JSON.stringify(want), 'the short song menu: Play, Add to queue, Track Menu…, Link DAW project, Versions · Details…, Rename, Status · Move, Add to, Export · Delete', got);
     ok(!M.some(x => /^Song folder|Link instrumental|^Edit$|^Send to phone|^Duplicate/.test(x)), 'Song folder, instrumentals, Send to phone, Edit and Duplicate are no longer in the menu', M);
     ok(await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].some(b => b.textContent.trim() === 'Delete')), 'Delete is there');
     ok(/Demo/.test(await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Status' }).textContent()), 'Status › shows the current status');

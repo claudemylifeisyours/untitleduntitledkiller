@@ -79,6 +79,7 @@
       },
       theme(t) { if (frame) post({ ev: 'theme', data: t || host.theme() }); },
       visible(v) { if (frame) post({ ev: 'visible', data: !!v }); },
+      ingest(list) { if (!frame) return false; post({ ev: 'ingest', data: list }); return true; }, /* sounds filed in the Content Drawer's Soundboard folder: the open board adds them */
       paused(v) { if (frame) post({ ev: 'gfx', data: !!v }); }, // Compass is minimized or hidden: the board stops drawing (its sounds and keys carry on)
       async unmount() {
         if (!frame) return;
