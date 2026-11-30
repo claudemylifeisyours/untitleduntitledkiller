@@ -12955,19 +12955,21 @@ const MUXER_URL = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.
 function loadMuxer() { if (window.Mp4Muxer) return Promise.resolve(true); return new Promise(res => { const sc = document.createElement('script'); sc.src = MUXER_URL; sc.onload = () => res(!!window.Mp4Muxer); sc.onerror = () => res(false); document.head.appendChild(sc); }); }
 /* owner: every exported video stays under 18 MB. The bitrate is set from the length so it fits; if the encoder still overshoots, it is made again at a lower rate */
 const VIDEO_MAX = 18e6, vidRate = sec => Math.max(4e5, Math.min(8e6, Math.floor(VIDEO_MAX * 0.85 * 8 / Math.max(1, sec))));
-async function encodeMP4(N, FPS, W, H, draw, onProg) { /* some encoders ignore the bitrate, so an oversized result is made again smaller: lower rate, then 24 fps, then lower resolution */
-  UI.vidBig = false;
+async function encodeMP4(N, FPS, W, H, draw, onProg, aud, fixedRate) { /* some encoders ignore the bitrate, so an oversized result is made again smaller: lower rate, then 24 fps, then lower resolution */
+  UI.vidBig = false; if (fixedRate) return encodeMP4At(N, FPS, W, H, draw, onProg, fixedRate, aud); /* chosen quality: the size is the artist's choice, the 18 MB limit is for the Small setting */
   const sec = N / FPS, steps = [[1, FPS], [1, Math.min(FPS, 24)], [.75, 24], [2 / 3, 24], [.5, 24]]; let rate = vidRate(sec), b = null;
   for (let k = 0; k < steps.length; k++) { const [sc, fps] = steps[k], w = Math.round(W * sc / 2) * 2, hh = Math.round(H * sc / 2) * 2, n = Math.round(sec * fps);
     let cv = null; const dr = sc === 1 && fps === FPS ? draw : j => { const src = draw(Math.min(N - 1, Math.round(j * FPS / fps))); if (sc === 1) return src; cv = cv || Object.assign(document.createElement('canvas'), { width: w, height: hh }); const x = cv.getContext('2d'); x.drawImage(src, 0, 0, w, hh); return cv; };
-    b = await encodeMP4At(n, fps, w, hh, dr, onProg, k === 0 ? rate : Math.floor(rate * .7)); if (!b || b.size <= VIDEO_MAX) return b;
-    if (k === 0) { rate = Math.max(4e5, Math.floor(rate * VIDEO_MAX / b.size * 0.88)); const b2 = await encodeMP4At(N, FPS, W, H, draw, onProg, rate); if (b2 && b2.size <= VIDEO_MAX) return b2; } }
+    b = await encodeMP4At(n, fps, w, hh, dr, onProg, k === 0 ? rate : Math.floor(rate * .7), aud); if (!b || b.size <= VIDEO_MAX) return b;
+    if (k === 0) { rate = Math.max(4e5, Math.floor(rate * VIDEO_MAX / b.size * 0.88)); const b2 = await encodeMP4At(N, FPS, W, H, draw, onProg, rate, aud); if (b2 && b2.size <= VIDEO_MAX) return b2; } }
   UI.vidBig = true; return null; /* never hand back a file over the limit */ }
-async function encodeMP4At(N, FPS, W, H, draw, onProg, rate) {
+async function encodeMP4At(N, FPS, W, H, draw, onProg, rate, aud) {
   if (!window.VideoEncoder || !(await loadMuxer())) return null;
-  let codec = null; for (const c of ['avc1.640028', 'avc1.4d0028', 'avc1.42001f']) { try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 8e6, framerate: FPS }); if (r.supported) { codec = c; break; } } catch (e) { } }
+  let codec = null; for (const c of W * H > 2088960 ? ['avc1.640033', 'avc1.640034', 'avc1.64002a', 'avc1.640028'] : ['avc1.640028', 'avc1.4d0028', 'avc1.42001f']) { /* levels 5.1 and 5.2 for pictures bigger than 1080p */ try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: Math.min(rate, 8e7), framerate: FPS }); if (r.supported) { codec = c; break; } } catch (e) { } }
   if (!codec) return null;
-  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, fastStart: 'in-memory' }); let err = null;
+  const hasA = !!(aud && window.AudioEncoder && window.AudioData && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 }).catch(() => ({}))).supported);
+  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, ...(hasA ? { audio: { codec: 'aac', sampleRate: 48000, numberOfChannels: 2 } } : {}), fastStart: 'in-memory' }); let err = null; UI.vidNoAudio = !!aud && !hasA;
+  if (hasA) await showEncodeAudio(muxer, aud);
   const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { err = e; } });
   enc.configure({ codec, width: W, height: H, bitrate: rate, framerate: FPS, avc: { format: 'avc' } });
   for (let i = 0; i < N && !err; i++) {
@@ -12976,7 +12978,7 @@ async function encodeMP4At(N, FPS, W, H, draw, onProg, rate) {
   }
   await enc.flush(); if (err) throw err; muxer.finalize(); return new Blob([muxer.target.buffer], { type: 'video/mp4' });
 }
-async function recordRealtime(N, FPS, draw) { // fallback when WebCodecs H.264 isn't available
+async function recordRealtime(N, FPS, draw, W, H) { // fallback when WebCodecs H.264 isn't available
   const cv = C3.r.domElement, st = cv.captureStream(FPS), mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)); if (!mt) return null;
   const rec = new MediaRecorder(st, { mimeType: mt, videoBitsPerSecond: Math.floor(vidRate(N / FPS) * 0.9) }), parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
   const done = new Promise(r => rec.onstop = r); rec.start(); for (let i = 0; i < N; i++) { draw(i); await new Promise(r => setTimeout(r, 1000 / FPS)); } rec.stop(); await done; const b = new Blob(parts, { type: mt.split(';')[0] }); return b.size <= VIDEO_MAX ? b : null;
@@ -13013,25 +13015,96 @@ function showcasePose(t) {
   else { const lid = g('lid'), out = g('out'); C3.lid.rotation.y = -1.95 * lid; C3.disc.rotation.set(0, 0, g('spin'));
     C3.disc.position.set((C3.discX || 0) + out * 15, 0, C3.discZ + Math.sin(out * Math.PI) * 2.6 + out * .4);
     pan = out * 6.5 - lid * 2.5; back += out * 16 + lid * 8; C3.shadow.scale.set(1 + .9 * out, 1, 1); C3.shadow.position.x = out * 6; }
-  cam.position.set(pan, 0, 44 + back); cam.lookAt(pan, 0, 0);
+  const fit = C3.rec && C3.showFit || 1; /* a narrower picture (square, 4:3, 9:16) stands the camera further back so the whole case is in frame */
+  cam.position.set(pan, 0, (44 + back) * fit); cam.lookAt(pan, 0, 0);
   C3.studio.visible = true; C3.scene.background = vwBgOf().kind && C3.bgCustom ? C3.bgCustom : C3.bgTex;
+}
+/* Showcase video settings (a dialog before the export): a song from the project and the exact part of it (a start point on its waveform), the length
+   (Default = one take of the animation, 15 s, 30 s: the take is paced faster or slower, or repeated, so it ends where it began), the size (square, 4:3, 9:16,
+   16:9) and the resolution (720p to 4K: the short side of the picture is 720, 1080, 1440 or 2160 px, so 4:3 at 4K is 2880 × 2160 and 9:16 is 2160 × 3840) and the quality. */
+const SHOW_SIZES = [['1:1', 'Square', 1, 1], ['4:3', '4:3', 4, 3], ['9:16', '9:16', 9, 16], ['16:9', '16:9', 16, 9]], SHOW_RES = [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']];
+const SHOW_Q = [['small', 'Small', 'under 18 MB'], ['std', 'Standard', 0.07], ['high', 'High', 0.14], ['max', 'Maximum', 0.25]];
+const showDims = (ratio, short) => { const r = SHOW_SIZES.find(s => s[0] === ratio) || SHOW_SIZES[3], k = r[2] / r[3], w = k >= 1 ? short * k : short, h = k >= 1 ? short : short / k; return [Math.round(w / 2) * 2, Math.round(h / 2) * 2]; };
+const showRate = (q, W, H, FPS, sec) => q === 'small' ? vidRate(sec) : Math.round(Math.max(1e6, Math.min(80e6, W * H * FPS * SHOW_Q.find(x => x[0] === q)[2])));
+const showTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+/* which moment of the take is shown at second s of a video lasting dur: whole takes (n, at least 1) are paced to fill dur exactly */
+const showPaced = (T, dur) => { const n = Math.max(1, Math.round(dur / T)); return { n, pace: n * T / dur }; };
+function showcaseDialog(c, T) {
+  return new Promise(async resolve => {
+    const tracks = colTracks(c).filter(t => t && keyOf(t)), st = { t: null, buf: null, peaks: null, start: 0, dur: 0, ratio: '16:9', res: 1080, q: 'small', msg: '', prev: null }, FPS = 30;
+    const ov = document.createElement('div'); ov.id = 'showdlg'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Showcase video');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--scrim);padding:16px;overflow:auto';
+    ov.innerHTML = `<div style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(680px,100%);max-height:100%;overflow:auto;padding:22px;box-shadow:0 24px 60px -20px var(--shadow);font-family:var(--f)">
+      <h2 style="margin:0 0 4px;font-size:22px">Showcase video</h2><p style="margin:0 0 14px;color:var(--ink3);font-size:14px">The ${c3Vin() ? 'vinyl' : 'CD'} turns and opens for ${T} seconds. Pick the music and the size, then export.</p>
+      <label class="lab" for="shw-song">Song</label><div class="sel box wide"><select id="shw-song"><option value="">No music</option>${tracks.map((t, i) => `<option value="${i}">${esc(dispTitle(t))}</option>`).join('')}</select></div>
+      <div id="shw-wavebox" hidden><label class="lab">Part of the song (click or drag the waveform to set where it starts)</label>
+        <canvas id="shw-wave" width="1200" height="180" style="width:100%;height:90px;display:block;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:ew-resize;touch-action:none" aria-label="Waveform: click to choose the start"></canvas>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap"><span id="shw-at" style="font-weight:700"></span><span style="flex:1"></span><button class="btn sm" id="shw-play" type="button">Play this part</button></div></div>
+      <label class="lab">Length</label><div class="shw-row" id="shw-dur"></div><p id="shw-pace" style="margin:4px 0 0;color:var(--ink3);font-size:13px"></p>
+      <label class="lab">Size</label><div class="shw-row" id="shw-size"></div>
+      <label class="lab">Resolution</label><div class="shw-row" id="shw-res"></div>
+      <label class="lab">Quality</label><div class="shw-row" id="shw-q"></div>
+      <p id="shw-sum" style="margin:12px 0 0;font-weight:700"></p><p id="shw-msg" style="margin:4px 0 0;color:var(--ink3);font-size:13px;min-height:18px"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn" id="shw-cancel" type="button">Cancel</button><button class="btn primary" id="shw-go" type="button">Export video</button></div></div>
+      <style>#showdlg .shw-row{display:flex;gap:8px;flex-wrap:wrap}#showdlg .shw-row .btn{padding:7px 14px}</style>`;
+    document.body.appendChild(ov); const q = s => ov.querySelector(s); let pre = null;
+    const stopPrev = () => { if (pre) { try { pre.src.stop(); pre.ac.close(); } catch (e) { } pre = null; } const b = q('#shw-play'); if (b) b.textContent = 'Play this part'; };
+    const done = v => { stopPrev(); document.removeEventListener('keydown', key, true); ov.remove(); resolve(v); };
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } }; document.addEventListener('keydown', key, true);
+    const durs = () => [['def', 'Default (' + T + ' s)', T], ['15', '15 s', 15], ['30', '30 s', 30]];
+    const seg = (id, items, cur, on) => { q(id).innerHTML = items.map(([k, l]) => `<button type="button" class="btn${String(cur) === String(k) ? ' armed' : ''}" data-k="${k}" aria-pressed="${String(cur) === String(k)}">${l}</button>`).join(''); q(id).querySelectorAll('button').forEach(b => b.onclick = () => on(b.dataset.k)); };
+    const length = () => st.dur || T, cap = () => st.buf ? Math.max(0, st.buf.duration - length()) : 0;
+    const wave = () => { const cv = q('#shw-wave'), x = cv.getContext('2d'), w = cv.width, h = cv.height, cs = getComputedStyle(ov), ink = cs.getPropertyValue('--ink3').trim() || '#999', acc = cs.getPropertyValue('--acc').trim() || '#78bcff'; x.clearRect(0, 0, w, h); if (!st.peaks) return;
+      const n = st.peaks.length, s0 = st.start / st.buf.duration, s1 = Math.min(1, (st.start + length()) / st.buf.duration); x.fillStyle = 'rgba(120,188,255,.22)'; x.fillRect(s0 * w, 0, (s1 - s0) * w, h);
+      for (let i = 0; i < n; i++) { const v = Math.max(2, st.peaks[i] * (h - 14)), px = i / n * w, inside = i / n >= s0 && i / n <= s1; x.fillStyle = inside ? acc : ink; x.globalAlpha = inside ? 1 : .55; x.fillRect(px, (h - v) / 2, Math.max(1, w / n - 1), v); } x.globalAlpha = 1; x.fillStyle = acc; x.fillRect(s0 * w - 1, 0, 3, h); };
+    const sum = () => { const [W, H] = showDims(st.ratio, st.res), sec = length(), rate = showRate(st.q, W, H, FPS, sec), mb = (rate * sec / 8 + (st.t ? 192e3 * sec / 8 : 0)) / 1e6;
+      q('#shw-sum').textContent = `${W} × ${H} · ${Math.round(sec)} s · about ${mb < 1 ? '1' : Math.round(mb)} MB (${(rate / 1e6).toFixed(1)} Mbps)`; q('#shw-at').textContent = st.buf ? 'From ' + showTime(st.start) + ' to ' + showTime(st.start + Math.min(length(), st.buf.duration - st.start)) + ' of ' + showTime(st.buf.duration) : '';
+      const p = showPaced(T, length()); q('#shw-pace').textContent = p.n === 1 && Math.abs(p.pace - 1) < .01 ? 'One take of the animation.' : (p.n > 1 ? 'The take is repeated ' + p.n + ' times' : 'The take is') + (p.pace > 1.01 ? ' and sped up ' : ' and slowed down ') + 'to fit ' + Math.round(length()) + ' seconds.'; q('#shw-msg').textContent = st.msg; };
+    const draw = () => { seg('#shw-dur', durs(), st.dur === T || !st.dur ? 'def' : String(st.dur), k => { st.dur = k === 'def' ? 0 : +k; st.start = Math.min(st.start, cap()); stopPrev(); draw(); });
+      seg('#shw-size', SHOW_SIZES.map(s => [s[0], s[1]]), st.ratio, k => { st.ratio = k; draw(); }); seg('#shw-res', SHOW_RES.map(r => [r[0], r[1]]), st.res, k => { st.res = +k; draw(); }); seg('#shw-q', SHOW_Q.map(x => [x[0], x[1]]), st.q, k => { st.q = k; draw(); });
+      q('#shw-wavebox').hidden = !st.buf; wave(); sum(); };
+    const setStart = clientX => { if (!st.buf) return; const r = q('#shw-wave').getBoundingClientRect(), f = Math.min(1, Math.max(0, (clientX - r.left) / r.width)); st.start = Math.min(cap(), f * st.buf.duration); stopPrev(); wave(); sum(); };
+    const cv = q('#shw-wave'); let drag = false; cv.onpointerdown = e => { drag = true; cv.setPointerCapture(e.pointerId); setStart(e.clientX); }; cv.onpointermove = e => { if (drag) setStart(e.clientX); }; cv.onpointerup = () => { drag = false; };
+    q('#shw-song').onchange = async e => { stopPrev(); st.buf = null; st.peaks = null; st.start = 0; st.t = e.target.value === '' ? null : tracks[+e.target.value]; st.msg = ''; if (!st.t) return draw();
+      st.msg = 'Reading the song…'; draw(); try { const b = await DB.get(keyOf(st.t)); if (!b) throw new Error('missing'); if (b.size > 400e6) throw new Error('big'); st.buf = await decodeAny(await b.arrayBuffer()); const ch = st.buf.getChannelData(0), N = 600, per = Math.floor(ch.length / N) || 1, pk = new Float32Array(N); let mx = 0.0001;
+        for (let i = 0; i < N; i++) { let m = 0; for (let j = i * per; j < Math.min(ch.length, (i + 1) * per); j += 8) { const a = Math.abs(ch[j]); if (a > m) m = a; } pk[i] = m; if (m > mx) mx = m; } for (let i = 0; i < N; i++) pk[i] /= mx; st.peaks = pk; st.msg = st.buf.duration < length() ? 'This song is shorter than the video: the music ends early.' : ''; }
+      catch (er) { st.t = null; st.buf = null; st.msg = 'That song could not be read on this computer. The video will have no music.'; q('#shw-song').value = ''; } draw(); };
+    q('#shw-play').onclick = () => { if (pre) return stopPrev(); if (!st.buf) return; const ac = new (window.AudioContext || window.webkitAudioContext)(), src = ac.createBufferSource(); src.buffer = st.buf; src.connect(ac.destination); src.start(0, st.start, length()); src.onended = () => stopPrev(); pre = { ac, src }; q('#shw-play').textContent = 'Stop'; };
+    q('#shw-cancel').onclick = () => done(null); ov.addEventListener('mousedown', e => { if (e.target === ov) done(null); });
+    q('#shw-go').onclick = () => done({ t: st.t, buf: st.buf, start: st.start, dur: length(), ratio: st.ratio, res: st.res, q: st.q, FPS }); draw(); q('#shw-go').focus(); });
+}
+const c3Vin = () => !!(C3 && C3.vinyl);
+/* the chosen part of the song as 48 kHz stereo with a short fade in and a fade out, for the AAC encoder */
+async function showAudio(o) {
+  if (!o.buf) return null; const sr = 48000, len = Math.max(1, Math.round(o.dur * sr)), oc = new OfflineAudioContext(2, len, sr), src = oc.createBufferSource(), g = oc.createGain(); src.buffer = o.buf; src.connect(g); g.connect(oc.destination);
+  g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(1, 0.04); const fo = Math.min(0.8, o.dur / 3); g.gain.setValueAtTime(1, Math.max(0.05, o.dur - fo)); g.gain.linearRampToValueAtTime(0, o.dur); src.start(0, o.start, o.dur); return oc.startRendering();
+}
+async function showEncodeAudio(muxer, buf) {
+  const sr = buf.sampleRate, ch = 2; let err = null; const enc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { err = e; } }); enc.configure({ codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: ch, bitrate: 192000 });
+  const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, STEP = 4096; for (let i = 0; i < L.length && !err; i += STEP) { const n = Math.min(STEP, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n);
+    const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(i * 1e6 / sr), data: d }); enc.encode(a); a.close(); if (enc.encodeQueueSize > 16) await new Promise(r => enc.addEventListener('dequeue', r, { once: true })); }
+  await enc.flush(); enc.close(); if (err) throw err;
 }
 async function exportShowcase() {
   if (UI.recBusy) return; const c = cdCol(); if (!c) return toast('Make a project first');
-  if (c3Off()) return toast(c3Why()); if (!UI.vw || UI.vwPend) { openViewer.now = true; try { openViewer('case'); } finally { openViewer.now = false; } $('#vwstage') && $('#vwstage').classList.remove('c3-wait'); } if (!C3) return toast(c3Why()); UI.recBusy = true; /* the 3D is needed now, not a frame later */
+  if (c3Off()) return toast(c3Why()); if (!UI.vw || UI.vwPend) { openViewer.now = true; try { openViewer('case'); } finally { openViewer.now = false; } $('#vwstage') && $('#vwstage').classList.remove('c3-wait'); } if (!C3) return toast(c3Why());
+  const T = SHOW_T[C3.vinyl ? 'vinyl' : 'cd'], o = await showcaseDialog(c, T); if (!o) return; UI.recBusy = true; /* the 3D is needed now, not a frame later */
   const d = design(c), ls = Object.values(d).flatMap(sd => (sd && sd.layers) || []); await waitFonts(ls); await Promise.all(ls.filter(l => l.type === 'img' && srcs[l.src]).map(l => { getImg(l.src); const im = imgCache[l.src]; return im && im.decode ? im.decode().catch(() => { }) : null; })); cdPaintTex(true);
-  const W = 1280, H = 720, FPS = 30, N = FPS * SHOW_T[C3.vinyl ? 'vinyl' : 'cd'], r = C3.r, keep = { pr: r.getPixelRatio(), aspect: C3.cam.aspect };
-  C3.rec = true; C3.cam.clearViewOffset(); C3.offKey = null; r.setPixelRatio(1); r.setSize(W, H, false); C3.cam.aspect = W / H; C3.cam.updateProjectionMatrix();
-  const draw = i => { showcasePose(i / FPS); r.render(C3.scene, C3.cam); return r.domElement; };
-  const t0 = performance.now(); let blob = null; toast('Rendering video…');
-  try { blob = await encodeMP4(N, FPS, W, H, draw, p => toast(`Rendering video… ${Math.round(p * 100)}%`)); if (!blob) blob = await recordRealtime(N, FPS, draw); }
-  catch (e) { try { blob = await recordRealtime(N, FPS, draw); } catch (e2) { blob = null; } }
-  finally { C3.rec = false; UI.recBusy = false; r.setPixelRatio(keep.pr); C3.w = 0; C3.cam.aspect = keep.aspect; C3.cam.updateProjectionMatrix(); C3.dirty = true; }
-  if (!blob) return toast(UI.vidBig ? "The video could not be made smaller than 18 MB." : "This browser cannot export video. Use Compass Music Player for Windows.");
-  const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', name = `${safeName(c.name)} - ${C3.vinyl ? 'Vinyl' : 'CD'} showcase.${ext}`; UI.lastVideo = { ms: performance.now() - t0, type: blob.type, size: blob.size };
-  if (window.tpDesktop && tpDesktop.saveToDownloads) { const fp = await tpDesktop.saveToDownloads(name, await blob.arrayBuffer()); toast(fp ? 'Saved to Downloads: ' + name : 'The video could not be saved'); return; }
+  const FPS = o.FPS || 30, [W, H] = showDims(o.ratio, o.res), dur = o.dur || T, N = Math.round(FPS * dur), pc = showPaced(T, dur), r = C3.r, keep = { pr: r.getPixelRatio(), aspect: C3.cam.aspect };
+  C3.rec = true; C3.showFit = Math.max(1, (16 / 9) / (W / H)); C3.cam.clearViewOffset(); C3.offKey = null; r.setPixelRatio(1); r.setSize(W, H, false); C3.cam.aspect = W / H; C3.cam.updateProjectionMatrix();
+  const draw = i => { showcasePose((i / FPS * pc.pace) % T); r.render(C3.scene, C3.cam); return r.domElement; };
+  const t0 = performance.now(); let blob = null, aud = null; toast('Rendering video…');
+  try { aud = await showAudio(o); } catch (e) { aud = null; }
+  try { blob = await encodeMP4(N, FPS, W, H, draw, p => toast(`Rendering video… ${Math.round(p * 100)}%`), aud, o.q === 'small' ? 0 : showRate(o.q, W, H, FPS, dur)); if (!blob) blob = await recordRealtime(N, FPS, draw, W, H); }
+  catch (e) { try { blob = await recordRealtime(N, FPS, draw, W, H); } catch (e2) { blob = null; } }
+  finally { C3.rec = false; C3.showFit = 1; UI.recBusy = false; r.setPixelRatio(keep.pr); C3.w = 0; C3.cam.aspect = keep.aspect; C3.cam.updateProjectionMatrix(); C3.dirty = true; }
+  if (!blob) return toast(UI.vidBig ? "The video could not be made smaller than 18 MB. Choose a lower resolution." : "This browser cannot export video. Use Compass Music Player for Windows.");
+  const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', name = `${safeName(c.name)} - ${C3.vinyl ? 'Vinyl' : 'CD'} showcase ${o.ratio.replace(':', 'x')} ${H > W ? W : H}p.${ext}`; UI.lastVideo = { ms: performance.now() - t0, type: blob.type, size: blob.size, w: W, h: H, n: N, fps: FPS, audio: !!aud && !UI.vidNoAudio, pace: pc };
+  if (UI.keepVideo) { UI.lastBlob = blob; return; } /* a test keeps the file instead of saving it */
+  const note = aud && (UI.vidNoAudio || !/mp4/.test(blob.type)) ? ' (without the music: this computer cannot add sound to the video)' : '';
+  if (window.tpDesktop && tpDesktop.saveToDownloads) { const fp = await tpDesktop.saveToDownloads(name, await blob.arrayBuffer()); toast(fp ? 'Saved to Downloads: ' + name + note : 'The video could not be saved'); return; }
   let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
-  try { await dl.save({ filename: name, data: blob }); toast('Saved ' + name); }
+  try { await dl.save({ filename: name, data: blob }); toast('Saved ' + name + note); }
   catch (e) { if (e && e.code === 'declined') return; try { const z = new JSZip(); z.file(name, blob); await dl.save({ filename: name.replace(/\.\w+$/, '.zip'), data: await z.generateAsync({ type: 'blob', compression: 'STORE' }) }); toast('Saved ' + name + ' (zipped)'); } catch (e2) { toast('The video could not be saved'); } }
 }
 function loadGLTFExporter() {
