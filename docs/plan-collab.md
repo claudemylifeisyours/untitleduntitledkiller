@@ -145,3 +145,8 @@ Song name - Open Verse/
 - The data model already allows open verses: a member grant can be scoped to one item (`collab_members.scope_item`, `collab_invites.scope_item`), and a contribution has `source` (`folder` or `openverse`), `src_project`, `item`, `offset_s` and `marker`. Invite, accept, contribution, commit and decline are the same routes.
 - Desktop: `index.html`, the block "group projects (bh-collab)" (before `NAV_ACT`). Tests: `desktop/test/collab.e2e.js`.
 - Later pass (phone and web): the same routes; see the report in the commit message for what is left.
+
+## Sharing drum kits and project components (owner, 2026-11-30)
+- Sharing a project (inviting someone, or sending a song to a collaborator) sends every component it needs: audio, project files, and the drum kits/samples its DAW projects use.
+- FL Studio **zipped loop packages** (File › Export › Zipped loop package: the .flp plus every sample it uses) are the main way to do this. The app encourages saving that way: a plain .flp link shows a tip to save as a zipped loop package, and the zip is preferred when both exist.
+- The Launcher's drum-kit and project-backup work (docs/plan-launcher-kits.md, branch fx-kits) keeps a project's package (the zip) and its kit list; Group projects send that package to collaborators, within the access the owner grants.
