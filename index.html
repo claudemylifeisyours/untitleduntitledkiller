@@ -7186,7 +7186,7 @@ function openModal(kind, id, x = {}) {
     h = `<h2>Adjust lending time</h2><p class="faint small" style="margin:0">${esc(c.name)} is with ${esc(handleOf(a.loan.to))} until ${new Date(a.loan.until).toLocaleString()}.</p>
     <label class="lab">Give it back in</label>${seg('lnfor', LOAN_TIMES, '604800000', 'ln-for', 'full')}<p class="faint small" style="margin:6px 0 0">Counted from now.</p>`;
   } else if (kind === 'profile') {
-    if (!UI.pf) UI.pf = { h: null, tab: 'posts' }; h = `<div class="pf">${profileHTML()}</div>`;
+    if (!UI.pf) UI.pf = { h: null, tab: 'music' }; h = `<div class="pf">${profileHTML()}</div>`;
   } else if (kind === 'onboard') {
     const P = UI.acctProfile || {}, R = new Set(String(P.roles || '').split(',').filter(Boolean));
     h = `<h2>Set up your account</h2><p class="faint small" style="margin:-4px 0 12px">Choose the name people find you by and your roles. You can change these later in your profile (your picture, top right).</p>
@@ -18171,6 +18171,12 @@ function pfTabHTML(P, me, who) {
     return `<div class="pfx-grid">${it.map(x => `<button class="pfx-gi" data-act="pfx-rel" data-id="${esc(x.release)}" title="${esc(x.title)} · ${esc(x.artist || '')}"><span class="pfx-gc" style="${x.cover ? `background-image:url('${cssUrl(STORE_API + x.cover)}')` : ''}"></span><span class="pfx-go"><b>${esc(x.title)}</b><small>${x.no ? 'No. ' + x.no + (x.size ? ' of ' + x.size : '') : esc(x.artist || '')}</small></span></button>`).join('')}</div>`; }
   if (P.tab === 'releases') { const R = (P.d || {}).releases || []; if (!R.length) return '<div class="pfx-empty"><b>No releases</b></div>';
     return `<div class="sgrid pfx-rels">${R.map(r => `<div class="scard" data-act="pfx-rel" data-id="${esc(r.id)}" role="button" tabindex="0"><div class="acard-art"><span class="srv-art-i" style="${srvCover(r)}"${r.cover ? lodAttr(STORE_API + r.cover, 200) : ''}></span></div><b>${esc(r.title)}</b><span class="faint small">${[agYear(r), r.free ? 'Free' : usd((r.price || 0) / 100)].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>`; }
+  if (P.tab === 'music') { /* Music: their releases, the songs they posted, then the albums they own */
+    if ((who.artist_on || me) && !(P.tl || {}).songs && !P.songsAsked && UI.pf) { UI.pf.songsAsked = 1; setTimeout(() => pfTl('songs')); }
+    const rels = (P.d || {}).releases || [], sec = (h, html) => html ? `<h3 class="pf-h pfx-mh">${h}</h3>${html}` : '';
+    const songs = who.artist_on || me ? pfTabHTML({ ...P, tab: 'songs' }, me, who) : '', col = pfTabHTML({ ...P, tab: 'collection' }, me, who);
+    const out = sec('Releases', rels.length ? pfTabHTML({ ...P, tab: 'releases' }, me, who) : '') + sec('Songs', /pfx-empty/.test(songs) ? '' : songs) + sec(me ? 'Your albums' : 'Albums', /pfx-empty/.test(col) && !me ? '' : col);
+    return out || `<div class="pfx-empty"><b>No music yet</b><p class="faint">${me ? 'Your releases, songs and albums show here.' : `Releases, songs and albums from @${esc(who.handle)} show here.`}</p></div>`; }
   if (P.tab === 'artist') return pfArtHTML(P);
   if (PF_TL.includes(P.tab)) return pfTlHTML(P, me, who);
   if (P.tab === 'followers' || P.tab === 'following' || P.tab === 'friends') return pfListHTML(P, me, who);
@@ -18366,7 +18372,7 @@ async function pfSave() { const v = id => ($('#' + id) || {}).value ?? '', err =
   const body = { name: v('pfe-name').trim(), bio: v('pfe-bio').trim(), location: v('pfe-loc').trim(), website: v('pfe-web').trim(), instagram: v('pfe-ig').trim(), tiktok: v('pfe-tt').trim(), roles: $$('.pfe-roles input:checked').map(x => x.value) };
   const r = await srvJson('PUT', '/v1/me/profile', body); if (!r || !r.ok) return err((r && r.error) || "Couldn't save. Try again.");
   if (UI.pf) { UI.pf.edit = null; UI.pf.ed = null; } if (r.data && r.data.profile) profSet(r.data.profile); toast('Profile saved'); pfLoad(); pfPaint(); }
-function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: null, tab: 'posts' }), me = !P.h;
+function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: null, tab: 'music' }), me = !P.h;
   if (me && P.edit === 'profile' && A.signedIn) return pfEditHTML();
   const Sv = UI.acctSrv || {}, AP = UI.acctProfile || {}, d = P.d || {};
   if (me && !(A.available && A.signedIn)) { // signed out (or the web version): your albums and the app's own settings
@@ -18378,8 +18384,8 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
   const who = me ? { handle: Sv.handle, name: Sv.name || A.name || '', bio: Sv.bio, location: Sv.location, website: Sv.website, instagram: Sv.instagram || '', tiktok: Sv.tiktok || '', joined: Sv.joined || d.joined, avatar: AP.avatar, banner: AP.banner, verified: !!Sv.verified, founder: Sv.founder, roles: Sv.roles || [], counts: { ...(d.counts || {}), ...(Sv.counts || {}) }, artist: Sv.artist, artist_on: !!Sv.artist_on, private: !!Sv.private }
     : { ...d, avatar: profPic(d.avatar), banner: profPic(d.banner), roles: d.roles || [], counts: d.counts || {} };
   const ban = cssUrl(who.banner), av = cssUrl(who.avatar), c = who.counts || {}, web = String(who.website || ''), rels = d.releases || [];
-  const tabs = [['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media'], ...(who.artist_on ? [['songs', 'Songs']] : []), ...(me ? [['likes', 'Likes']] : []), ['followers', 'Followers'], ['following', 'Following'], ['friends', 'Friends'], ['collection', 'Collection'], ...(rels.length ? [['releases', 'Releases']] : []), ...(me ? [['artist', 'Artist profile']] : [])];
-  if (!tabs.some(t => t[0] === P.tab)) P.tab = 'posts';
+  const tabs = [['music', 'Music'], ['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media'], ...(me ? [['likes', 'Likes'], ['artist', 'Artist profile']] : [])]; /* owner: Music first (releases, songs and albums in one place); followers, following and friends open from the counts above */
+  if (!tabs.some(t => t[0] === P.tab) && !/^(followers|following|friends)$/.test(P.tab)) { P.tab = 'music'; if (who.artist_on && typeof pfTl === 'function') pfTl('songs'); }
   const fol = d.following, btn = me ? `<button class="btn" data-act="pfx-edit">${ico('pen', 14)} Edit profile</button>`
     : d.blocked ? '<button class="btn" disabled>Blocked</button>' : `<button class="btn ${fol ? '' : 'primary'}" data-act="pfx-follow" aria-pressed="${!!fol}">${fol === 'ok' ? ico('userCheck', 15) + ' Following' : fol === 'pending' ? 'Requested' : ico('userPlus', 15) + (d.followsYou ? ' Follow back' : ' Follow')}</button>`;
   const more = !me && apSigned() ? `<button class="btn pfx-more" data-act="soc-pfmore" title="More" aria-label="More">${ico('dots', 16)}</button>` : '';
@@ -20636,7 +20642,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'ag-cdexit': if (UI.ag) { spLeave(); UI.ag.cd = false; renderMain(); } break;
     case 'ag-cdstep': case 'ag-cdpick': { const A = UI.ag, n = A && A.d ? (A.d.cds || []).length : 0; if (!n) break; const to = a === 'ag-cdpick' ? +k : ((A.cdI || 0) + +k + n) % n; if (to === A.cdI && a === 'ag-cdpick') break; spLeave(); A.cdI = to; if (C3) { C3.tx = .06; C3.ty = 0; } renderMain(); break; }
     case 'ag-cdplay': { const d = UI.ag && UI.ag.d, rel = d && agRel(d, id), c = rel && srvOwned(rel); if (c) act('play-col', { dataset: { id: c.id } }); renderMain(); break; }
-    case 'pfx-tab': if (UI.pf) { UI.pf.tab = k; UI.pf.nameTry = null; UI.pf.artMsg = ''; if (/^(followers|following|friends)$/.test(k)) pfList(k); if (k === 'posts' && !UI.pf.posts) pfPosts(); if (k === 'artist' && !UI.pf.art) pfArtLoad(); if (PF_TL.includes(k)) pfTl(k); pfPaint(); } break;
+    case 'pfx-tab': if (UI.pf) { UI.pf.tab = k; UI.pf.nameTry = null; UI.pf.artMsg = ''; if (/^(followers|following|friends)$/.test(k)) pfList(k); if (k === 'posts' && !UI.pf.posts) pfPosts(); if (k === 'music' && PF_TL.includes('songs')) pfTl('songs'); if (k === 'artist' && !UI.pf.art) pfArtLoad(); if (PF_TL.includes(k)) pfTl(k); pfPaint(); } break;
     case 'pfx-posts': pfPosts(k === 'more'); pfPaint(); break;
     case 'pfx-reload': if (UI.pf) { UI.pf.err = null; pfPaint(); pfLoad(); } break;
     case 'pfx-artload': if (UI.pf) { UI.pf.artErr = null; pfPaint(); pfArtLoad(); } break;
