@@ -2715,7 +2715,7 @@ html[data-look="glassred"] .pb-founder .seal-f { stroke: #fff; stroke-width: 1.5
 .po-ghost { cursor: default; } .po-ghost .po-av { background: var(--panel3); } .po-ghost .po-main i { display: block; height: 13px; border-radius: 7px; background: var(--panel3); margin: 8px 0; width: 64%; animation: socPulse 1.4s ease-in-out infinite; } .po-ghost .po-main i:nth-child(2) { width: 92%; } .po-ghost .po-main i:nth-child(3) { width: 40%; }
 /* someone's profile in the feed */
 .pof { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
-.pof-ban { height: 168px; background: center/cover no-repeat, linear-gradient(135deg, hsl(var(--h, 210) 38% 34%), hsl(calc(var(--h, 210) + 50) 42% 20%)); }
+.pof-ban { aspect-ratio: 3 / 1; background: center/cover no-repeat, linear-gradient(135deg, hsl(var(--h, 210) 38% 34%), hsl(calc(var(--h, 210) + 50) 42% 20%)); }
 .pof-top { display: flex; align-items: flex-end; gap: 8px; padding: 0 20px; margin-top: -54px; }
 .pof-avb { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; } .pof-av { width: 112px; height: 112px; font-size: 42px; border: 4px solid var(--panel); box-shadow: 0 8px 20px -10px var(--shadow); }
 .pof-btns { display: flex; gap: 8px; padding-bottom: 4px; }
@@ -3029,7 +3029,7 @@ html .stm-wave .stm-bars::after { content: ''; position: absolute; top: -3px; bo
 .soc .po-act.stm-tip { background: var(--soc-acc); border-color: var(--soc-acc); color: #06080c; } [data-tone="light"] .soc .po-act.stm-tip, :root[data-theme="light"] .soc .po-act.stm-tip { color: #fff; } .soc .po-act.stm-tip.on { background: var(--b-bg, var(--panel)); color: var(--soc-acc); }
 @container (max-width: 560px) { .po-lbl { display: none; } .soc .po { padding: 14px 14px 10px; } .soc .po.sng .sbx-cov { width: 96px; height: 96px; } }
 .soc .stm-card { margin: 14px 16px 0; border: 1px solid var(--line); border-radius: 22px; background: var(--panel2); }
-.soc .pof { padding-bottom: 18px; } .soc .pof-ban { position: relative; height: 210px; border-radius: 0 0 26px 26px; } .soc .pof-ban::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--panel) 85%, transparent)); }
+.soc .pof { padding-bottom: 18px; } .soc .pof-ban { position: relative; border-radius: 0 0 26px 26px; } .soc .pof-ban::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--panel) 85%, transparent)); }
 .soc .pof-top { position: relative; margin-top: -70px; } .soc .pof-av { width: 124px; height: 124px; border-radius: 30px; font-size: 46px; border: 4px solid var(--panel); box-shadow: 0 14px 30px -14px var(--shadow); }
 .soc .pof h2 { font-size: 32px; letter-spacing: -.02em; } .soc .pof-h { font-size: 15px; }
 .soc .pof-c { flex-wrap: wrap; gap: 8px; } .soc .pof-c span { padding: 6px 15px; border-radius: 99px; color: var(--ink2); background: var(--b-bg, var(--panel2)); border: 1px solid var(--b-edge, var(--line)); box-shadow: inset 0 1px 0 var(--b-hi, transparent); }
@@ -3042,7 +3042,7 @@ button.pp-live:not(.rowplay):not(.dh-play):not(.pbtn):not(.ico) { outline: 2px s
 .stm-fc.pp-live .stm-fci { background: var(--accent, #78bcff); color: #06080c; } .stm-fc:hover .stm-fci { transform: scale(1.06); }
 .stm-ft { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; } .stm-ft small { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--soc-acc); font-size: 12px; } .stm-ft b { font-size: 26px; letter-spacing: -.01em; overflow-wrap: anywhere; } .stm-ft span { color: var(--ink2); font-size: 15px; }
 .stm-fb { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.pf .pfx-ban { height: 232px; border-radius: 0 0 28px 28px; border-bottom: 0; } .pf .pfx-ban::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--panel) 80%, transparent)); }
+.pf .pfx-ban { border-radius: 0 0 28px 28px; border-bottom: 0; } .pf .pfx-ban::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--panel) 80%, transparent)); }
 .pf .pfx-r1 { margin-top: -74px; } .pf .pfx-av { width: 144px; height: 144px; border-radius: 34px; } .pf .pfx-cam { border-radius: 34px; }
 .pf .pfx-nm { font-size: 36px; letter-spacing: -.02em; margin-top: 14px; } .pf .stm-cb { margin: 8px 0 0; }
 .pf .pfx-cnt { flex-wrap: wrap; gap: 8px; } .pf .pfx-cb { padding: 7px 16px; border-radius: 99px; background: var(--b-bg, var(--panel2)); border: 1px solid var(--b-edge, var(--line)); box-shadow: inset 0 1px 0 var(--b-hi, transparent); } .pf .pfx-cb:hover { text-decoration: none; filter: brightness(1.08); }
@@ -4975,7 +4975,7 @@ body.cdwin .main > .ps.psui:not(.full) { padding-bottom: 0; }
 .ag-facts dt { display: inline-flex; align-items: center; gap: 8px; color: var(--ink2); font-weight: 700; } .ag-facts dd { margin: 0; color: var(--ink); font-weight: 700; overflow-wrap: anywhere; } .ag-facts .linkbtn { font-size: 16px; }
 /* the artist's Social profile, on the right */
 .ag-soc { position: sticky; top: 10px; display: flex; flex-direction: column; gap: 10px; padding: 0 0 20px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line2, var(--line)); overflow: hidden; box-shadow: 0 16px 34px -24px var(--shadow); }
-.ag-soc-ban { height: 92px; background: linear-gradient(135deg, color-mix(in srgb, var(--agc) 45%, var(--panel3)), var(--panel2)) center / cover; border-bottom: 1px solid var(--line); }
+.ag-soc-ban { aspect-ratio: 3 / 1; flex: none; background: linear-gradient(135deg, color-mix(in srgb, var(--agc) 45%, var(--panel3)), var(--panel2)) center / cover; border-bottom: 1px solid var(--line); }
 .ag-soc > :not(.ag-soc-ban) { margin: 0 20px; }
 .ag-soc-av { width: 96px; height: 96px; margin-top: -48px !important; border-radius: 50%; background: var(--panel3) center / cover; border: 4px solid var(--panel); display: grid; place-items: center; font-size: 38px; font-weight: 800; color: var(--ink); box-shadow: 0 8px 20px -10px var(--shadow); }
 .ag-soc-k { margin-bottom: -4px !important; font-size: 12.5px; font-weight: 800; letter-spacing: .12em; color: var(--ink2); text-transform: uppercase; }
@@ -5022,7 +5022,7 @@ html[data-form="phone"] .ag-hero { border-radius: 18px; min-height: 340px; }
 #modal.pfm > .crow { padding: 0 22px; }
 #modal.pfm .pf { display: flex; flex-direction: column; }
 #modal.pfm .pf > :not(.pfx-ban):not(.pfe) { margin-left: 26px; margin-right: 26px; }
-.pfx-ban { position: relative; height: 200px; flex: none; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 45%, var(--panel3)), var(--panel2) 55%, var(--panel)) center / cover; border-bottom: 1px solid var(--line); }
+.pfx-ban { position: relative; aspect-ratio: 3 / 1; flex: none; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 45%, var(--panel3)), var(--panel2) 55%, var(--panel)) center / cover; border-bottom: 1px solid var(--line); } /* headers are saved at 3:1 (1500 x 500): every header box keeps that shape, so the picture is never blown up or shifted */
 .pfx-banedit { position: absolute; right: 14px; top: 14px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(8,10,14,.55); border: 1px solid rgba(255,255,255,.25); }
 .pfx-banedit:hover { background: rgba(8,10,14,.75); }
 .pfx-r1 { display: flex; align-items: flex-end; gap: 10px; margin-top: -66px; position: relative; flex-wrap: wrap; }
