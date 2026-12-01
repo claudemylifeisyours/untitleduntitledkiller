@@ -145,18 +145,18 @@ async function outbound(req) {
   await A.w.evaluate(() => closeModal());
 
   /* ---------- messages: set up, DM, request, pictures, group, history on a new computer ---------- */
-  ok('messages: asks to turn on encrypted messages', await until(A, () => !!document.querySelector('#msg-pin2')));
-  await A.w.fill('#msg-pin', '1234'); await A.w.fill('#msg-pin2', '9999'); await A.w.click('[data-act="msg-setup"]');
-  ok('messages: PINs that differ are refused', await until(A, () => /don.t match/.test((document.querySelector('#soc-mb .soc-err') || {}).textContent || '')));
-  await A.w.fill('#msg-pin', '1234'); await A.w.fill('#msg-pin2', '1234'); await A.w.click('[data-act="msg-setup"]');
-  ok('messages: set up (identity, device, PIN backup)', await until(A, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
+  ok('messages: asks to turn on encrypted messages', await until(A, () => !!document.querySelector('[data-act="msg-setup"]')));
+  ok('messages: turning them on is one tap, no PIN fields', !(await A.w.evaluate(() => !!document.querySelector('#msg-pin, #msg-pin2'))));
+  await A.w.click('[data-act="msg-setup"]');
+  ok('messages: set up (identity, device)', await until(A, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
+  ok('messages: a PIN is set later (Settings)', await A.w.evaluate(async () => { const E = await e2e(), M = msgM(), b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(M.id, '1234')); return !!(b && b.ok); }));
   const idA = await db.prepare("SELECT * FROM msg_identities WHERE uid = 'ua'").first(), devA = (await db.prepare("SELECT * FROM devices WHERE uid = 'ua'").all()).results, bkA = await db.prepare("SELECT * FROM key_backups WHERE uid = 'ua'").first();
   ok('messages: the server has the public keys, one device and a PIN backup', !!idA && devA.length === 1 && !!bkA && !/"d"/.test(idA.ecdh_pub + idA.sign_pub + devA[0].ecdh_pub), { devs: devA.length });
   ok('messages: the keys are kept in this computer\'s IndexedDB, private keys not extractable', await A.w.evaluate(async () => { const k = await MSGDB.get('keys:ua'); return !!k && k.device.ecdh.privateKey instanceof CryptoKey && k.device.ecdh.privateKey.extractable === false && k.identity.id === '@ua'; }));
 
   const B = await open('bob', 'cfg-b'); await go(B, 'social');
   ok('bob: feed loads in his own window', await until(B, () => document.querySelectorAll('#soc-fb .po[data-post]').length >= 1));
-  await B.w.fill('#msg-pin', '5678'); await B.w.fill('#msg-pin2', '5678'); await B.w.click('[data-act="msg-setup"]');
+  await B.w.click('[data-act="msg-setup"]');
   ok('bob: messages set up', await until(B, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
 
   await A.w.click('#soc-mh [data-act="msg-new"]'); await A.w.fill('#msg-to', 'bob'); await A.w.press('#msg-to', 'Enter');
@@ -221,7 +221,7 @@ async function outbound(req) {
 
   /* history on a new computer: alice's PIN */
   const A2 = await open('alice', 'cfg-a2'); await go(A2, 'social');
-  ok('new computer: asks for the messages PIN', await until(A2, () => !!document.querySelector('#msg-pin') && !document.querySelector('#msg-pin2'), null, 30000));
+  ok('new computer: asks for the messages PIN', await until(A2, () => !!document.querySelector('#msg-pin') && !document.querySelector('[data-act="msg-setup"]'), null, 30000));
   await A2.w.fill('#msg-pin', '0000'); await A2.w.click('[data-act="msg-unlock"]');
   ok('new computer: a wrong PIN says how many tries are left', await until(A2, () => /9 tries left/.test((document.querySelector('#soc-mb') || {}).textContent || ''), null, 30000));
   await A2.w.fill('#msg-pin', '1234'); await A2.w.click('[data-act="msg-unlock"]');

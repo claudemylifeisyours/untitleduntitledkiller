@@ -59,7 +59,7 @@ let fails = 0, passes = 0; const ok = (name, v, info) => { console.log((v ? 'PAS
   /* the other side's audio: inbound-rtp bytes for the microphone's transceiver */
   const inbound = o => o.w.evaluate(async () => { const c = CALL.cur; if (!c || !c.pc) return null; const s = await c.pc.getStats(); let a = null; s.forEach(x => { if (x.type === 'inbound-rtp' && x.kind === 'audio' && x.mid === '0') a = { bytes: x.bytesReceived, packets: x.packetsReceived }; }); return a; });
   const vidSize = (o, sel) => o.w.evaluate(sel => { const v = document.querySelector(sel); return v ? { w: v.videoWidth, h: v.videoHeight, shown: getComputedStyle(v).display !== 'none' } : null; }, sel);
-  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('#msg-pin2'), null, 30000); await o.w.fill('#msg-pin', pin); await o.w.fill('#msg-pin2', pin); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
+  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('[data-act="msg-setup"]'), null, 30000); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
 
   const A = await open('alice', 'cfg-a'), B = await open('bob', 'cfg-b');
   ok('alice: messages set up', await setup(A, '1234')); ok('bob: messages set up', await setup(B, '5678'));

@@ -510,6 +510,13 @@ app.whenReady().then(() => {
     if (v !== undefined) { if (!GPU_PREFS.includes(v)) return null; fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(gpuFile(), JSON.stringify({ gpu: v })); }
     return { pref: gpuPref(), atStart: gpuAtStart };
   });
+  // Unread messages badge: macOS dock and Linux launchers take the count; Windows shows an overlay icon (a PNG data URL the page draws) on the taskbar button
+  ipcMain.handle('tp-badge', (e, n, icon) => {
+    if (!fromMain(e)) return false; n = Math.max(0, Math.min(999, parseInt(n, 10) || 0));
+    try { app.setBadgeCount(n); } catch (x) { }
+    if (process.platform === 'win32' && win && !win.isDestroyed()) {
+      try { const img = n > 0 && typeof icon === 'string' && /^data:image\/png;base64,[A-Za-z0-9+\/=]{20,20000}$/.test(icon) ? require('electron').nativeImage.createFromDataURL(icon) : null; win.setOverlayIcon(img, n > 0 ? n + ' unread messages' : ''); } catch (x) { } }
+    return true; });
   ipcMain.handle('tp-relaunch', e => { if (!fromMain(e)) return; app.relaunch(); app.exit(0); }); // "Restart to apply"
   createWindow();
   setTimeout(() => checkForUpdates(false), 6000);

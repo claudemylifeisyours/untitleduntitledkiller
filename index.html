@@ -3214,6 +3214,10 @@ body.reduce-motion .po-act .ic, body.reduce-motion .fx-p, body.anim-plain .po-ac
 /* the hover actions sit beside the bubble without taking room from it (so a narrow panel never overflows) */
 .mb-acts { position: absolute; top: 50%; transform: translateY(-50%); display: flex; gap: 1px; opacity: 0; pointer-events: none; transition: opacity .12s; } .mb.me .mb-acts { right: 100%; margin-right: 4px; } .mb:not(.me) .mb-acts { left: 100%; margin-left: 4px; }
 .mb:hover .mb-acts, .mb:focus-within .mb-acts { opacity: 1; pointer-events: auto; } .mb-acts .soc-ib { color: var(--ink3); }
+.mb-vidw { display: flex; flex-direction: column; gap: 4px; width: min(340px, 70vw); } .mb-vid { width: 100%; max-height: 300px; border-radius: 12px; background: #000; } .mb-vcap { display: flex; align-items: center; gap: 8px; } .mb-vcap .mb-am { flex: 1; min-width: 0; } .mb-verr { display: none; } .mb-vidw.bad .mb-verr { display: block; }
+.mb-vcard { display: flex; align-items: center; gap: 10px; min-width: 220px; text-align: left; color: inherit; } .mb-vp { width: 54px; height: 54px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 14%, transparent); flex: none; } .mb-vcard .mb-am { display: flex; flex-direction: column; min-width: 0; } .mb-vcard b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-lim { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink3); }
+.mb-bub.tx { display: block; position: relative; } .mb-bub.tx > .mb-meta { position: absolute; right: 12px; bottom: 6px; margin: 0; } .mb-bub.tx > .mb-meta.ghost { position: static; visibility: hidden; display: inline-flex; vertical-align: bottom; margin: 0 0 0 12px; }
 .mb-bub { position: relative; } .mb-meta { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin: -2px -4px -3px 12px; font-size: 11.5px; opacity: .78; white-space: nowrap; } .mb-meta i { display: inline-flex; align-items: center; gap: 2px; font-style: normal; }
 .mb-pinmark { position: absolute; top: -6px; right: -4px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); color: var(--soc-acc); border: 1px solid var(--line); }
 .mb.flash .mb-bub { animation: tgFlash 1.4s ease; } @keyframes tgFlash { 0%, 40% { box-shadow: 0 0 0 3px var(--soc-acc); } 100% { box-shadow: none; } }
@@ -6612,10 +6616,21 @@ function sideFit(np, na) { const side = $('#side'), H = (side && side.clientHeig
   UI.sideFitKey = p + ':' + a; return [Math.max(3, p) * 3, Math.max(3, a) * 3]; }
 addEventListener('resize', () => { clearTimeout(sideFit.t); sideFit.t = setTimeout(() => { const k = UI.sideFitKey; sideFit(sideProjects().length, sideAlbumCount()); if (UI.sideFitKey !== k) renderSide(); }, 150); });
 /* the sidebar menu (owner): right-click it to tick which items show. The CD Creator is off until ticked; Settings always shows. Settings › Reset menu puts it back */
-const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'The Stream'], ['store', 'Music Store'], ['cd', 'Creator'], ['drawer', 'Content Drawer'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
+/* FEATURES.stream (owner, 2026-12-01): The Stream is cut from the launch. One flag hides it everywhere (the sidebar item, the Feed, Stream and
+   Communities tabs, the profile and community chips, the phone bar); the code stays (branch stream-saved has the full copy). The admin panel's
+   Features switch (GET /v1/features) turns it back on later: featuresLoad() reads it at start. While it is off the page that used to be The
+   Stream is the Messages page: S.view stays 'social' inside, the sidebar and the title say Messages. */
+const FEATURES = { stream: false };
+try { if (S && S.featStream === true) FEATURES.stream = true; } catch (e) { } /* what the server said last time, so the first screen is right */
+const socName = () => FEATURES.stream ? 'The Stream' : 'Messages';
+async function featuresLoad() { /* GET /v1/features (public); the admin panel's switch. An offline or old server leaves things as they were. */
+  try { const x = await fetch((UI.socApi || STORE_API) + '/v1/features', { cache: 'no-store' }); if (!x.ok) return; const j = await x.json(), on = j && j.stream === true;
+    S.featStream = on; if (on === FEATURES.stream) { save(); return; } FEATURES.stream = on; save(); NAV_ITEMS.find(n => n[0] === 'social')[1] = socName();
+    renderSide(); if (S.view === 'social') { S.socFull = on ? S.socFull : 'msg'; renderMain(); } } catch (e) { } }
+const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', socName()], ['store', 'Music Store'], ['cd', 'Creator'], ['drawer', 'Content Drawer'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
 const NAV_FIXED = new Set(['library', 'settings']); /* always in the menu */
 const navShown = v => NAV_FIXED.has(v) || (v === 'cd' && typeof cdActive === 'function' && cdActive()) || (S.navVis && v in S.navVis ? !!S.navVis[v] : v !== 'drawer'); /* the Creator is in the menu by default, and always while it is open. The Content Drawer is an item you add (right-click the menu, or Settings › Sidebar): it opens the drawer rather than a page, and takes the sidebar footer's drawer button's place */
-const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', cd: 'disc', drawer: 'folder', settings: 'gear', 'plugin:soundboard': 'vol' };
+const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', get social() { return FEATURES.stream ? 'social' : 'mail'; }, store: 'music', cd: 'disc', drawer: 'folder', settings: 'gear', 'plugin:soundboard': 'vol' };
 /* bh-libfilters: the menu's pages as tick boxes, for the setup's Your menu step and Settings › Sidebar. Unticked pages leave the sidebar
    but still open from links and buttons elsewhere. Kept in S.navVis, like the menu's right-click list. */
 const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in the menu">${NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => { const fx = NAV_FIXED.has(v), on = navShown(v);
@@ -6641,7 +6656,7 @@ window.addEventListener('wheel', e => {
 }, { passive: false });
 const dwIsOpen = () => { try { return !!DW.open; } catch (e) { return false; } };
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'stream', 'The Stream', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -7595,7 +7610,7 @@ function openModal(kind, id, x = {}) {
     const C = UI.clog || { list: CHANGELOG };
     h = `<h2>What's new</h2><p class="faint small" style="margin:0">${esc(verLabel(PAGE_VERSION))}</p><div class="clog">${changelogHTML(C.list, C.since)}</div>`;
   } else if (kind === 'ask') {
-    h = `<h2>${esc(x.title)}</h2><input class="field" id="m-ask" value="${esc(x.value || '')}" maxlength="${x.max || 60}" autocomplete="off" spellcheck="false">`;
+    h = `<h2>${esc(x.title)}</h2>${x.text ? `<p class="faint small">${esc(x.text)}</p>` : ''}<input class="field" id="m-ask" ${x.pw ? 'type="password" inputmode="numeric" autocomplete="new-password"' : 'autocomplete="off"'} value="${esc(x.value || '')}" maxlength="${x.max || 60}" spellcheck="false">`;
   } else if (kind === 'prov') {
     const c = col(id); h = `<h2>${esc(c.name)}</h2>${provHTML(c)}`;
   } else if (kind === 'lend') {
@@ -14956,15 +14971,15 @@ function renderSocial(m) {
   const key = (socIn() ? 'in:' + ((UI.acct || {}).uid || '') : 'out') + ':' + socMe();
   let root = m.querySelector(':scope > .soc');
   if (!socIn() && (UI.soc.m || UI.soc.feed)) { UI.soc.m = null; UI.soc.feed = null; UI.soc.stack = []; UI.soc.people = {}; } /* signed out: nothing decrypted stays in memory */
-  if (!root || root.dataset.key !== key) { m.innerHTML = socFrame(key); root = m.querySelector(':scope > .soc'); socWire(root); $('#soc-mslot').appendChild(msgBoxEl()); socPaintFeed(); msgPaint(); if (socIn()) { socFeedEnsure(); msgInit(); } }
+  if (!root || root.dataset.key !== key) { m.innerHTML = socFrame(key); root = m.querySelector(':scope > .soc'); socWire(root); $('#soc-mslot').appendChild(msgBoxEl()); socPaintFeed(); msgPaint(); if (socIn()) { if (FEATURES.stream) socFeedEnsure(); msgInit(); } }
   { const slot = $('#soc-mslot'); if (slot && msgBoxEl().parentElement !== slot) { slot.appendChild(msgBoxEl()); msgPaint(); } } /* Messages comes back from the floating panel */
-  socApplyLay(); socHeads(); socFit(); socTickStart(); if (socIn()) { sbLibSync(); socNotifCount(); }
+  socApplyLay(); socHeads(); socFit(); socTickStart(); if (socIn()) { if (FEATURES.stream) { sbLibSync(); socNotifCount(); } }
 }
-function socFrame(key) { const L = socLay();
-  return `<section class="soc" data-key="${esc(key)}" data-full="${esc(S.socFull || '')}" data-mode="${L.mode}" data-first="${L.first}" data-mcol="${S.stmMcol ? 1 : ''}" style="--stm-mw:${stmMW()}px" aria-label="The Stream">
-    <nav class="stm-tabs" id="stm-tabs" role="tablist" aria-label="The Stream sections"></nav>
-    <div class="soc-canvas"><div class="soc-col soc-feed" data-pane="feed"><header class="soc-h sfb" id="soc-fh" draggable="true"><div class="sfb-l" id="soc-fhl"></div>${socSearchBoxHTML()}<nav class="sfb-r" id="soc-fhr" aria-label="The Stream"></nav></header><div class="soc-scroll" id="soc-fs"><div id="soc-fb"></div></div></div>
-    <div class="soc-col soc-msg" data-pane="msg" id="soc-mslot"></div><div class="stm-rz" role="separator" aria-orientation="vertical" aria-label="Resize Messages (double click to reset)"></div></div></section>`; /* bh-feed-earth: the X-style sidebar is gone; its parts live in the Feed panel's bar */
+function socFrame(key) { const L = socLay(); if (!FEATURES.stream) S.socFull = 'msg'; /* the Messages page: one full-width pane */
+  return `<section class="soc${FEATURES.stream ? '' : ' msgpage'}" data-key="${esc(key)}" data-full="${esc(S.socFull || '')}" data-mode="${L.mode}" data-first="${L.first}" data-mcol="${S.stmMcol ? 1 : ''}" style="--stm-mw:${stmMW()}px" aria-label="${socName()}">
+    ${FEATURES.stream ? '<nav class="stm-tabs" id="stm-tabs" role="tablist" aria-label="The Stream sections"></nav>' : ''}
+    <div class="soc-canvas">${FEATURES.stream ? `<div class="soc-col soc-feed" data-pane="feed"><header class="soc-h sfb" id="soc-fh" draggable="true"><div class="sfb-l" id="soc-fhl"></div>${socSearchBoxHTML()}<nav class="sfb-r" id="soc-fhr" aria-label="The Stream"></nav></header><div class="soc-scroll" id="soc-fs"><div id="soc-fb"></div></div></div>` : ''}
+    <div class="soc-col soc-msg" data-pane="msg" id="soc-mslot"></div>${FEATURES.stream ? '<div class="stm-rz" role="separator" aria-orientation="vertical" aria-label="Resize Messages (double click to reset)"></div>' : ''}</div></section>`; /* bh-feed-earth: the X-style sidebar is gone; its parts live in the Feed panel's bar */
 }
 /* the gap the floating player bar needs at the bottom */
 function socFit() { const root = $('#main > .soc'), bar = $('#bar'), m = $('#main'); if (!root || !m) return; const mr = m.getBoundingClientRect(), br = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
@@ -14972,10 +14987,10 @@ function socFit() { const root = $('#main > .soc'), bar = $('#bar'), m = $('#mai
 addEventListener('resize', () => { if (S.view === 'social') socFit(); });
 function socHeads() {
   const fh = $('#soc-fh'), mh = $('#soc-mh'); if (!fh && !mh) return; const full = S.socFull || '', inFloat = !!(mh && mh.closest('#msgfloat'));
-  const fullBtn = which => `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show posts and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with posts' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
+  const fullBtn = which => !FEATURES.stream ? '' : `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show posts and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with posts' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
   socFeedHead(); stmTabsPaint(); stmLay();
   const M = UI.soc.m, ready = M && M.st === 'ready', unread = ready ? M.chats.reduce((n, c) => n + (c.muted ? 0 : c.unread || 0), 0) : 0;
-  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" role="img" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}</span><span class="grow"></span>${ready && (!M.open || (full === 'msg' && !inFloat)) ? `<span id="soc-mfil">${msgFilterBtn()}</span>` : ''}${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message" aria-haspopup="dialog">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open in the Social page" aria-label="Open in the Social page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
+  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" role="img" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}</span><span class="grow"></span>${ready && (!M.open || (full === 'msg' && !inFloat)) ? `<span id="soc-mfil">${msgFilterBtn()}</span>` : ''}${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message" aria-haspopup="dialog">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open the ${socName()} page" aria-label="Open the ${socName()} page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
   socCorner();
 }
 /* bh-feed-earth: the Feed panel's bar. On the feed's own screens: the Library's segmented switch (Home, Explore, Notifications);
@@ -14999,10 +15014,10 @@ function socFeedHead() {
   if (typeof applySlides === 'function') applySlides();
 }
 /* the app's account button sits in whichever panel header is at the top right (it has room kept for it there) */
-function socCorner() { const r = $('#main > .soc'); if (!r) return; $$('.soc-h.soc-corner').forEach(h => h.classList.remove('soc-corner')); return; /* The Stream: the account button sits at the right end of the tab bar now */ const L = socLay(), f = S.socFull, k = f || (L.mode === 'stack' ? L.first : L.first === 'msg' ? 'feed' : 'msg'), fh = $('#soc-fh'), mh = $('#soc-mh');
+function socCorner() { const r = $('#main > .soc'); if (!r) return; $$('.soc-h.soc-corner').forEach(h => h.classList.remove('soc-corner')); if (!FEATURES.stream) { const mh = $('#soc-mh'); if (mh && !mh.closest('#msgfloat')) mh.classList.add('soc-corner'); /* the Messages page: its header leaves room for the account button */ } return; /* The Stream: the account button sits at the right end of the tab bar now */ const L = socLay(), f = S.socFull, k = f || (L.mode === 'stack' ? L.first : L.first === 'msg' ? 'feed' : 'msg'), fh = $('#soc-fh'), mh = $('#soc-mh');
   if (fh) fh.classList.toggle('soc-corner', k === 'feed'); if (mh) mh.classList.toggle('soc-corner', k === 'msg' && !mh.closest('#msgfloat')); }
 function socWire(root) {
-  const fs = root.querySelector('#soc-fs'); fs.addEventListener('scroll', () => { if (fs.scrollTop + fs.clientHeight > fs.scrollHeight - 700) socMore(); }, { passive: true });
+  const fs = root.querySelector('#soc-fs'); if (fs) fs.addEventListener('scroll', () => { if (fs.scrollTop + fs.clientHeight > fs.scrollHeight - 700) socMore(); }, { passive: true });
 }
 const socScr = () => UI.soc.stack[UI.soc.stack.length - 1] || { k: 'feed' };
 const socSignInBox = what => `<div class="soc-empty">${ico(what === 'feed' ? 'social' : 'lock', 34)}<h3>${what === 'feed' ? 'Sign in to see your feed' : 'Sign in to message people'}</h3><p>${what === 'feed' ? 'Post, follow people and see what they share. Your Compass account works on the desktop app and your phone.' : 'Messages are end-to-end encrypted: only you and the people you talk to can read them.'}</p>${UI.acct && UI.acct.available === false ? '<p class="faint">Signing in is not available in this version.</p>' : `<button class="btn primary" data-act="acct-in" ${UI.acctBusy ? 'disabled' : ''}>${UI.acctBusy ? 'Waiting for the browser…' : 'Sign in'}</button>`}</div>`;
@@ -15132,7 +15147,7 @@ function socThreadHTML(s) {
 }
 
 /* ---------- feed data ---------- */
-function socFeedEnsure() { if (socFeedKey() === 'global') return stmGlobalEnsure(); stmExtrasEnsure(); const F = UI.soc.feed; if (!F || (!F.busy && Date.now() - (F.at || 0) > 60e3)) socFeedLoad(); }
+function socFeedEnsure() { if (!FEATURES.stream) return; if (socFeedKey() === 'global') return stmGlobalEnsure(); stmExtrasEnsure(); const F = UI.soc.feed; if (!F || (!F.busy && Date.now() - (F.at || 0) > 60e3)) socFeedLoad(); }
 async function socFeedLoad(more) {
   const F = UI.soc.feed || (UI.soc.feed = { posts: [], next: null }), key = socFeedKey(); if (F.busy || (more && !F.next)) return; F.busy = true; if (more) socPaintFeed();
   const r = await srvJson('GET', (key === 'picks' ? '/v1/stream/picks?x=1' : key === 'region' ? '/v1/stream/region?x=1' : '/v1/feed?tab=' + key) + (more ? '&cursor=' + encodeURIComponent(F.next) : '')).catch(e => ({ ok: false, error: e.message }));
@@ -15145,6 +15160,7 @@ function socPush(scr) { UI.soc.stack.push(scr); const fs = $('#soc-fs'); if (fs)
 /* someone's profile: the profile window when the app has one for other people, otherwise a profile screen in the feed */
 function socProfile(h) {
   h = String(h || '').replace(/^@/, '').toLowerCase(); if (!h) return;
+  if (!FEATURES.stream) return h === socMe() ? openProfile() : openProfile(h); /* no Stream: a name opens the profile window */
   if (h === socMe()) { if (typeof window.openProfileOf === 'function') return window.openProfileOf(h); return openModal('profile'); }
   if (typeof window.openProfileOf === 'function') return window.openProfileOf(h); /* the profile rework can take over here */
   const s = { k: 'prof', h, posts: [], next: null }; socPush(s); socProfLoad(s);
@@ -15238,11 +15254,23 @@ async function msgInit(force) {
     const r = await srvJson('GET', '/v1/msg/identity'); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t reach Compass');
     const server = r.data.identity, local = await MSGDB.get('keys:' + uid).catch(() => null); M.server = server;
     [M.names, M.skeys, M.known, M.meta, M.e2eSeen, M.metaN, M.ikeys] = await Promise.all(['names:', 'skeys:', 'known:', 'meta:', 'e2e:', 'metan:', 'ikeys:'].map(k => MSGDB.get(k + uid).then(v => v || {}).catch(() => ({}))));
-    if (!server) { M.st = 'new'; return msgPaint(); }
+    if (!server) { if (msgAutoOn()) return msgSetup(null); M.st = 'new'; return msgPaint(); }
     if (local && local.identity && msgSameKey(local.identity.pub, server)) { M.id = local.identity; M.dev = local.device; await msgDevice(); M.st = 'ready'; msgPaint(); msgRefresh(true); return; }
     await msgBackupInfo(); M.st = M.backup.exists && !M.backup.locked ? 'pin' : 'locked'; msgPaint();
   } catch (e) { M.st = 'err'; M.err = e.message || String(e); msgPaint(); }
 }
+/* first-run setup and profile creation turn messages on by themselves (S.msgAuto is set there); a person who switched Messages off in the setup is left alone */
+const msgAutoOn = () => S.msgAuto === true && (S.prefs || {}).msgOn !== false;
+function msgAutoStart() { if (!socIn() || (S.prefs || {}).msgOn === false) return; S.msgAuto = true; save(); const M = msgM(); if (!M || M.st !== 'ready') msgInit(true); }
+/* Settings: a PIN is only for reading your messages on another device. It backs up the keys this computer holds. */
+async function msgPinSet() {
+  const M = msgM(); if (!M || M.st !== 'ready' || !M.id) return toast('Open Messages first');
+  const p = await askText('Set a messages PIN', '', 12, { pw: true, text: 'Use 4 to 12 digits. You will need it to read your messages on another device. Compass can\'t recover it.' }); if (p == null) return;
+  if (!/^\d{4,12}$/.test(p)) return toast('Use 4 to 12 digits');
+  const p2 = await askText('Enter the PIN again', '', 12, { pw: true }); if (p2 == null) return; if (p2 !== p) return toast('The two PINs don\'t match');
+  try { const E = await e2e(), b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(M.id, p)); if (!b || !b.ok) throw new Error((b && b.error) || 'try again later'); await msgBackupInfo(); toast('Messages PIN saved'); if (S.view === 'settings') renderMain(); } catch (e) { toast('The PIN didn\'t save: ' + (e.message || e)); } }
+function msgPinRow() { const M = msgM(); if (!apSigned() || !M || M.st !== 'ready') return ''; if (M.backup === undefined) { M.backup = null; msgBackupInfo().then(() => { if (S.view === 'settings') renderMain(); }).catch(() => { }); }
+  const has = !!(M.backup && M.backup.exists); return setRow('Messages PIN', has ? 'A PIN is set. You will enter it to read your messages on another device.' : 'Messages are on without a PIN. Set one only if you want to read your messages on another device. Compass can\'t recover it.', `<button class="btn sm" data-act="msg-pin-set">${has ? 'Change PIN' : 'Set a PIN'}</button>`); }
 async function msgBackupInfo() { const M = msgM(), b = await srvJson('GET', '/v1/msg/backup'); M.backup = b && b.ok ? b.data : { exists: false }; }
 /* this computer as a device of the account: made once, certified by the identity, registered (again) with the server */
 async function msgDevice() {
@@ -15255,15 +15283,17 @@ async function msgDevice() {
     throw new Error((r && r.error) || 'Couldn\'t register this computer');
   }
 }
+/* Messages are on by default (owner, 2026-12-01) and need no PIN: the keys are made on this computer and the account's device list gets this computer.
+   A PIN is only an option, set later in Settings (msgPinSet), so the keys can be restored on another device. msgSetup(pin) still takes one for old callers. */
 async function msgSetup(pin) {
-  const E = await e2e(), M = msgM(); M.st = 'busy'; M.busyText = 'Making your keys…'; msgPaint();
+  const E = await e2e(), M = msgM(); M.st = 'busy'; M.busyText = 'Turning on messages…'; msgPaint();
   try {
     const id = await E.createIdentity(M.uid), r = await srvJson('POST', '/v1/msg/identity', { ecdh: id.pub.ecdh, sign: id.pub.sign, reset: !!M.resetting });
     if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t save your keys');
     M.id = id; M.server = id.pub; M.dev = null; await msgDevice(); M.resetting = false;
-    M.busyText = 'Saving the PIN backup…'; msgPaint();
-    const b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); if (!b || !b.ok) toast('Messages are on, but the PIN backup didn\'t save: ' + ((b && b.error) || 'try again later'));
-    M.st = 'ready'; M.busyText = ''; msgPaint(); msgRefresh(true); toast('Encrypted messages are on');
+    if (pin) { M.busyText = 'Saving the PIN backup…'; msgPaint();
+      const b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); if (!b || !b.ok) toast('Messages are on, but the PIN backup didn\'t save: ' + ((b && b.error) || 'try again later')); }
+    M.st = 'ready'; M.busyText = ''; S.msgAuto = false; save(); msgPaint(); msgRefresh(true); toast('Encrypted messages are on');
   } catch (e) { M.st = M.resetting ? 'new' : 'new'; M.pinErr = e.message || String(e); msgPaint(); }
 }
 async function msgRestore(pin) {
@@ -15279,8 +15309,10 @@ async function msgRestore(pin) {
 /* ---------- messages: chats ---------- */
 const msgOther = c => (c.members || []).find(x => x.uid !== msgM().uid) || {};
 const msgName = c => c.kind === 'self' ? 'Saved Messages' : c.kind === 'channel' && c.public ? (c.title || '@' + c.handle) : c.kind === 'channel' ? (msgM().names[c.id] || 'Private channel') : c.kind === 'group' ? (msgM().names[c.id] || (c.members || []).filter(x => x.uid !== msgM().uid).map(x => x.handle ? '@' + x.handle : 'someone').join(', ') || 'Group') : (h => h ? (((UI.soc.people[h] || {}).name) || '@' + h) : 'Someone')(msgOther(c).handle);
+async function msgLimLoad() { const M = msgM(); if (!M || M.limBusy) return; M.limBusy = true; try { const r = await srvJson('GET', '/v1/msg/limits'); if (r && r.ok) { M.lim = r.data; const b = $('[data-act="msg-pic"]'); if (b) b.title = msgLimLine() + ' Drop a file here to attach it.'; } } finally { M.limBusy = false; } }
+const msgLimLine = () => { const M = msgM(); return (M && M.lim && M.lim.line) || 'Files up to 25 MB.'; };
 async function msgRefresh(full) {
-  const M = msgM(); if (!M || M.st !== 'ready' || M.listBusy) return; M.listBusy = true;
+  const M = msgM(); if (!M || M.st !== 'ready' || M.listBusy) return; if (full || !M.lim) msgLimLoad(); M.listBusy = true;
   try {
     const dev = encodeURIComponent(M.dev.id), since = full ? 0 : M.since, both = full || M.n++ % 4 === 0 || M.box === 'requests';
     const [a, q] = await Promise.all([srvJson('GET', `/v1/msg/chats?box=inbox&device=${dev}${since ? '&since=' + since : ''}`), both ? srvJson('GET', `/v1/msg/chats?box=requests&device=${dev}`) : null]);
@@ -15346,7 +15378,7 @@ async function msgOpen(m) {
 /** What a decrypted message says, checked field by field (bh-social-tg adds replies, forwards, voice, any file, polls, reactions and votes). */
 function msgParse(kind, j) {
   j = j && typeof j === 'object' ? j : {}; const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
-  const out = { kind, text: s(j.text, 20000), img: j.img && typeof j.img.id === 'string' ? j.img : null, file: j.file && j.file.kind === 'file' ? tgFileRef(j.file) : msgFileRef(j.file), name: typeof j.name === 'string' ? j.name.slice(0, 80) : null };
+  const out = { kind, text: s(j.text, 20000), img: j.img && typeof j.img.id === 'string' ? j.img : null, file: j.file && j.file.kind === 'file' ? (j.file.ref ? tgRefRef(j.file) : tgFileRef(j.file)) : msgFileRef(j.file), name: typeof j.name === 'string' ? j.name.slice(0, 80) : null };
   if (j.reply && typeof j.reply.id === 'string') out.reply = { id: s(j.reply.id, 64), sender: s(j.reply.sender, 128), snippet: s(j.reply.snippet, 160) };
   if (j.fwd && typeof j.fwd === 'object') out.fwd = { name: typeof j.fwd.name === 'string' ? j.fwd.name.slice(0, 80) : null, at: +j.fwd.at || null };
   if (j.voice) out.voice = tgVoiceRef(j.voice);
@@ -15405,7 +15437,7 @@ async function msgSendNow(chatId) {
   (st.pending = st.pending || []).push(tmp); M.drafts[chatId] = ''; if (M.dpic) delete M.dpic[chatId]; if (M.dfile) delete M.dfile[chatId]; if (t) { t.value = ''; msgGrow(t); } msgPaintConvBody(true); msgPaintPicChip();
   try {
     let img = null, atts = null, file = null;
-    if (song) { file = await msgUpFile(chatId, song); atts = [file.id]; (M.files = M.files || {})[file.id] = { url: song.url, blob: song.file }; }
+    if (song) { file = song.big ? await msgUpBig(chatId, song) : await msgUpFile(chatId, song); atts = song.big ? null : [file.id]; (M.files = M.files || {})[file.id] = { url: song.url, blob: song.file }; }
     if (pic) { const E = await e2e(), bytes = new Uint8Array(await (await fetch(pic.data)).arrayBuffer()), { blob, ref } = await E.encryptAttachment(bytes);
       const up = await srvJson('PUT', `/v1/msg/chats/${chatId}/att`, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the picture');
       img = { id: up.data.att, ...ref, type: pic.type, w: pic.w, h: pic.h }; atts = [up.data.att]; M.imgs[up.data.att] = pic.url; }
@@ -15500,9 +15532,7 @@ function msgPaint() {
   if (!socIn()) { b.innerHTML = socSignInBox('msg'); return; }
   if (!M || M.st === 'busy' || M.st === 'idle') { b.innerHTML = `<div class="soc-empty sm"><span class="soc-spin"></span><p>${esc((M && M.busyText) || 'Opening your messages…')}</p></div>`; return; }
   if (M.st === 'err') { b.innerHTML = `<div class="soc-empty sm">${ico('alert', 28)}<p>${esc(M.err || 'Something went wrong')}</p><button class="btn sm" data-act="msg-retry">Try again</button></div>`; return; }
-  if (M.st === 'new') { b.innerHTML = `<form class="soc-setup" data-form="msg-setup">${ico('lock', 34)}<h3>${M.resetting ? 'Reset your message keys' : 'Turn on encrypted messages'}</h3><p>${M.resetting ? 'New keys are made on this computer. Messages sent before can\'t be read anymore, and your other devices will need the new PIN.' : 'Your messages are encrypted on this computer before they leave it. Only the people in a chat can read them.'}</p><p>Choose a PIN. You'll need it to read your messages on a new device. Compass can't recover it.</p>
-      <label class="lab" for="msg-pin">PIN (4 to 12 digits)</label><input class="field" id="msg-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" pattern="[0-9]*">
-      <label class="lab" for="msg-pin2">PIN again</label><input class="field" id="msg-pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" pattern="[0-9]*">
+  if (M.st === 'new') { b.innerHTML = `<form class="soc-setup" data-form="msg-setup">${ico('lock', 34)}<h3>${M.resetting ? 'Reset your message keys' : 'Turn on messages'}</h3><p>${M.resetting ? 'New keys are made on this computer. Messages sent before can\'t be read anymore.' : 'Your messages are encrypted on this computer before they leave it. Only the people in a chat can read them.'}</p><p class="faint small">No PIN is needed. To read your messages on another device later, set a PIN in Settings.</p>
       ${M.pinErr ? `<p class="soc-err" role="alert">${esc(M.pinErr)}</p>` : ''}<button class="btn primary" data-act="msg-setup">${M.resetting ? 'Reset and turn on' : 'Turn on messages'}</button>${M.resetting ? '<button class="btn sm" data-act="msg-retry">Cancel</button>' : ''}</form>`; return; }
   if (M.st === 'pin' || M.st === 'locked') { const B = M.backup || {}; b.innerHTML = `<form class="soc-setup" data-form="msg-unlock">${ico('lock', 34)}<h3>${M.st === 'locked' ? 'Your message backup is locked' : 'Unlock your messages'}</h3>
       ${M.st === 'pin' ? `<p>Your account already has encrypted messages. Enter your messages PIN to read them on this computer.</p><label class="lab" for="msg-pin">PIN</label><input class="field" id="msg-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="64">${M.pinErr ? `<p class="soc-err" role="alert">${esc(M.pinErr)}</p>` : B.triesLeft != null && B.triesLeft < 10 ? `<p class="faint">${B.triesLeft} tries left.</p>` : ''}<button class="btn primary" data-act="msg-unlock">Unlock</button>`
@@ -15579,7 +15609,7 @@ function msgPaintConv() {
     el.innerHTML = `<div class="mc-h" id="soc-mch"></div><div class="mc-top" id="soc-mtop"><div id="soc-msq"></div><div id="soc-mpinb"></div></div><div class="mc-b" id="soc-mcb"></div>${req ? `<div class="mc-req"><p>${c.kind === 'group' ? 'You were added to this group.' : chan ? 'You were added to this channel.' : esc(msgName(c)) + ' wants to message you.'} They won't know you've seen it until you accept.</p><div class="crow"><button class="btn sm primary" data-act="msg-accept" data-k="${esc(c.id)}">Accept</button><button class="btn sm" data-act="msg-decline" data-k="${esc(c.id)}">Delete</button><button class="btn sm danger" data-act="msg-block" data-k="${esc(c.id)}">Block</button></div></div>` : ''}
       <div class="mc-bar" id="soc-mbar"></div>
       ${!can && !req ? `<div class="mc-sub"><button class="btn sm" data-act="msg-mute" data-k="${esc(c.id)}">${ico(c.muted ? 'vol' : 'mute', 15)} ${c.muted ? 'Unmute' : 'Mute'}</button><span class="faint">${c.public ? 'You\'re subscribed. Only admins post here.' : 'You\'re subscribed to this private channel. Only admins post here.'}</span><button class="btn sm" data-act="msg-leave" data-k="${esc(c.id)}">Leave channel</button></div>` : ''}
-      <div class="mc-in${req || !can ? ' off' : ''}"><div class="mc-pic" id="soc-mpic"></div><button class="soc-ib" data-act="msg-pic" title="Send a picture or a song, or any file up to 25 MB (or drop one here)" aria-label="Send a picture, a song or a file">${ico('clip', 19)}</button><button class="soc-ib" data-act="co-send-chat" data-k="${esc(c.id)}" title="Send a project for collaboration" aria-label="Send a project for collaboration">${ico('userPlus', 19)}</button><button class="soc-ib" data-act="msg-tg-poll" title="Make a poll" aria-label="Make a poll">${ico('tgpoll', 19)}</button><textarea id="soc-mtext" rows="1" maxlength="4000" placeholder="${c.kind === 'self' ? 'Write a note' : chan ? (c.public ? 'Post to everyone (public, not encrypted)' : 'Post to subscribers') : 'Write a message'}" aria-label="Message">${esc(M.drafts[c.id] || '')}</textarea><button class="soc-ib mc-mic" data-act="msg-tg-mic" id="soc-mmic" title="Hold to record a voice message (Space or Enter to start and stop)" aria-label="Record a voice message">${ico('tgmic', 19)}</button><button class="soc-send" data-act="msg-send" aria-label="Send" title="Send (Enter)">${ico('send', 18)}</button></div>`;
+      <div class="mc-in${req || !can ? ' off' : ''}"><div class="mc-pic" id="soc-mpic"></div><button class="soc-ib" data-act="msg-pic" title="${esc(msgLimLine())} Drop a file here to attach it." aria-label="Send a picture, a song or a file">${ico('clip', 19)}</button><button class="soc-ib" data-act="co-send-chat" data-k="${esc(c.id)}" title="Send a project for collaboration" aria-label="Send a project for collaboration">${ico('userPlus', 19)}</button><button class="soc-ib" data-act="msg-tg-poll" title="Make a poll" aria-label="Make a poll">${ico('tgpoll', 19)}</button><textarea id="soc-mtext" rows="1" maxlength="4000" placeholder="${c.kind === 'self' ? 'Write a note' : chan ? (c.public ? 'Post to everyone (public, not encrypted)' : 'Post to subscribers') : 'Write a message'}" aria-label="Message">${esc(M.drafts[c.id] || '')}</textarea><button class="soc-ib mc-mic" data-act="msg-tg-mic" id="soc-mmic" title="Hold to record a voice message (Space or Enter to start and stop)" aria-label="Record a voice message">${ico('tgmic', 19)}</button><button class="soc-send" data-act="msg-send" aria-label="Send" title="Send (Enter)">${ico('send', 18)}</button></div>`;
     const b = $('#soc-mcb'); b.addEventListener('scroll', () => { if (b.scrollTop < 60) { const st = M.msgs[c.id]; if (st && st.more && !st.busy) { const h = b.scrollHeight; msgLoad(c.id, true).then(() => { b.scrollTop = b.scrollHeight - h; }); } } }, { passive: true });
     msgPaintPicChip(); const t = $('#soc-mtext'); if (t) msgGrow(t); tgPaintBar(); tgPaintSearch();
   }
@@ -15607,7 +15637,7 @@ async function msgSafety(c) {
 }
 function msgPaintPicChip() { const el = $('#soc-mpic'), M = msgM(); if (!el || !M) return; const p = (M.dpic || {})[M.open], f = (M.dfile || {})[M.open];
   el.innerHTML = p ? `<span class="mc-chip" style="background-image:url('${p.url}')"><button class="soc-ib sm" data-act="msg-unpic" aria-label="Remove picture">${ico('x', 13)}</button></span>`
-    : f ? `<span class="mc-file">${ico(f.kind === 'file' ? 'tgfile' : 'music', 18)}<span><b>${esc(f.name)}</b><small>${esc([f.dur ? sbFmt(f.dur) : '', bytes(f.size)].filter(Boolean).join(' · '))}</small></span><button class="soc-ib sm" data-act="msg-unpic" aria-label="Remove song">${ico('x', 13)}</button></span>` : ''; el.classList.toggle('on', !!(p || f)); }
+    : f ? `<span class="mc-file">${ico(f.kind === 'file' ? 'tgfile' : 'music', 18)}<span><b>${esc(f.name)}</b><small>${esc([f.dur ? sbFmt(f.dur) : '', bytes(f.size)].filter(Boolean).join(' · '))}</small></span><button class="soc-ib sm" data-act="msg-unpic" aria-label="Remove song">${ico('x', 13)}</button></span><small class="mc-lim">${esc(msgLimLine())}</small>` : ''; el.classList.toggle('on', !!(p || f)); }
 function msgGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight + 2) + 'px'; t.style.overflowY = t.scrollHeight + 2 > 140 ? 'auto' : 'hidden'; } /* + the border */
 const msgDay = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? 'Today' : new Date(n - 864e5).toDateString() === d.toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== n.getFullYear() ? { year: 'numeric' } : {}) }); };
 function msgPaintConvBody(stick) {
@@ -15642,7 +15672,7 @@ async function socTick() {
   if (!socIn() || document.hidden) return; /* a hidden window asks nothing */
   if (!UI.soc.m && !UI.msgBoot) { UI.msgBoot = true; msgInit(); } /* the keys on this computer, so the badge and message cards work on every page */
   const M = msgM(), fl = $('#msgfloat'), on = S.view === 'social' || (fl && !fl.hidden);
-  if (on) { if (M && M.st === 'ready') msgRefresh().catch(() => { }); if (S.view === 'social') { if (socScr().k === 'feed' && UI.soc.feed && Date.now() - (UI.soc.feed.at || 0) > 120e3) socFeedLoad(); } socNotifCount(); return; }
+  if (on) { if (M && M.st === 'ready') msgRefresh().catch(() => { }); if (S.view === 'social' && FEATURES.stream) { if (socScr().k === 'feed' && UI.soc.feed && Date.now() - (UI.soc.feed.at || 0) > 120e3) socFeedLoad(); } socNotifCount(); return; }
   sbLibSync(); socNotifCount(); /* every 60 s at most */
   if (Date.now() - (UI.socUnAt || 0) < 30e3) return; UI.socUnAt = Date.now();
   if (M && M.st === 'ready') { await msgRefresh().catch(() => { }); return; } /* the chat list: unread counts, and the new messages for the cards */
@@ -15650,16 +15680,20 @@ async function socTick() {
 }
 /* UI.socBadge: unread messages and message requests (the Message button). The Feed item in the app's sidebar adds the
    notifications you haven't seen (likes, replies, follows, follow requests). Both clear as you read and look. */
+/* The unread count on the taskbar or dock icon (owner, 2026-12-01). Needs the shell's tpDesktop.badge (the next installer); older installs simply have no badge. */
+function dockBadge(n) { const d = window.tpDesktop; if (!d || typeof d.badge !== 'function' || UI.dockN === n) return; UI.dockN = n; let icon = null;
+  if (n > 0 && /Win/i.test(navigator.platform || navigator.userAgent)) { try { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#e5322d'; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold ' + (n > 9 ? 17 : 22) + 'px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n > 99 ? '99+' : String(n), 16, 17); icon = c.toDataURL('image/png'); } catch (e) { } }
+  try { d.badge(n, icon); } catch (e) { } }
 function socBadge(n) {
   const M = msgM(); if (n == null) n = M && M.st === 'ready' ? M.chats.reduce((a, c) => a + (c.muted ? 0 : c.unread || 0), 0) + M.reqs.length : UI.socMsgN || 0; else UI.socMsgN = n; UI.socBadge = n;
-  socSidePaint(); try { mfSync(); } catch (e) { }
+  socSidePaint(); try { mfSync(); } catch (e) { } try { dockBadge(UI.socBadge || 0); } catch (e) { }
   const all = socNavCount(), b = $('#side .navbtn[data-view="social"]'); if (!b) return; let em = b.querySelector('em');
   if (!all) { if (em) em.remove(); return; } if (!em) { em = document.createElement('em'); b.appendChild(em); } em.className = 'new'; em.textContent = all > 99 ? '99+' : all;
   em.title = socNavTitle(); em.setAttribute('aria-label', all + ' new');
 }
 /* the Feed item's badge: unread messages and requests, plus notifications not seen yet; renderSide draws it from here too, so a redraw keeps it */
-function socNavCount() { try { return (UI.socBadge || 0) + (socIn() ? UI.socNotifN || 0 : 0); } catch (e) { return UI.socBadge || 0; } }
-function socNavTitle() { try { return [UI.socBadge ? plural(UI.socBadge, 'unread message') : '', socIn() && UI.socNotifN ? plural(UI.socNotifN, 'new notification') : ''].filter(Boolean).join(', '); } catch (e) { return ''; } }
+function socNavCount() { try { return (UI.socBadge || 0) + (FEATURES.stream && socIn() ? UI.socNotifN || 0 : 0); } catch (e) { return UI.socBadge || 0; } }
+function socNavTitle() { try { return [UI.socBadge ? plural(UI.socBadge, 'unread message') : '', FEATURES.stream && socIn() && UI.socNotifN ? plural(UI.socNotifN, 'new notification') : ''].filter(Boolean).join(', '); } catch (e) { return ''; } }
 
 /* ---------- actions ---------- */
 async function socAct(a, el, e) {
@@ -15698,7 +15732,8 @@ async function socAct(a, el, e) {
     case 'soc-follow': socFollow(k); break;
     case 'soc-unblock': { const r = await srvJson('DELETE', '/v1/block/' + encodeURIComponent(k)); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t unblock'); const s = socScr(); if (s.k === 'prof') { s.data = null; s.loaded = false; socPaintFeed(); socProfLoad(s); } break; }
     case 'msg-retry': if (M) M.resetting = false; msgInit(true); break;
-    case 'msg-setup': { if (e) e.preventDefault(); const p = ($('#msg-pin') || {}).value || '', p2 = ($('#msg-pin2') || {}).value || ''; M.pinErr = !/^\d{4,12}$/.test(p) ? 'Use 4 to 12 digits' : p !== p2 ? 'The two PINs don\'t match' : ''; if (M.pinErr) return msgPaint(); msgSetup(p); break; }
+    case 'msg-setup': { if (e) e.preventDefault(); if (!M) break; M.pinErr = ''; S.prefs.msgOn = true; save(); msgSetup(null); break; }
+    case 'msg-pin-set': msgPinSet(); break;
     case 'msg-unlock': { if (e) e.preventDefault(); const p = ($('#msg-pin') || {}).value || ''; if (p.length < 4) { M.pinErr = 'Enter your PIN'; return msgPaint(); } msgRestore(p); break; }
     case 'msg-reset': if (await askSure('Reset your message keys?', 'Messages sent before can\'t be read anymore, on any device. People you talk to will see that your keys changed.', 'Reset')) { M.resetting = true; M.st = 'new'; M.pinErr = ''; msgPaint(); } break;
     case 'msg-new': if (!M || M.st !== 'ready') break; if (k === 'group') msgNewOpen('group'); else if (k === 'dm' && !$('#msg-newpop') || k === 'dm' && $('#msg-newpop').dataset.view === 'group') msgNewOpen('dm'); else msgNewClose(); break; /* the header button opens and closes it; nothing else does */
@@ -15740,7 +15775,7 @@ document.addEventListener('drop', e => { if (!socIn() || S.view !== 'social' || 
 document.addEventListener('paste', e => { const t = e.target; if (!t || !/^(soc-text|soc-rtext|soc-mtext)$/.test(t.id)) return; const fs = [...(e.clipboardData && e.clipboardData.files || [])].filter(f => /^image\//.test(f.type)); if (!fs.length) return; e.preventDefault();
   if (t.id === 'soc-mtext') { socPrepPic(fs[0], 3e6, 2048).then(async p => { const M = msgM(); (M.dpic = M.dpic || {})[M.open] = { ...p, url: URL.createObjectURL(await (await fetch(p.data)).blob()) }; msgPaintPicChip(); }); } else socAddPics(fs, t.id === 'soc-rtext'); });
 /* Esc: back to both columns. Runs before the other Esc handlers, and leaves the picture viewer, menus and windows to them */
-addEventListener('keydown', e => { if (e.key !== 'Escape' || S.view !== 'social' || !S.socFull || UI.modal || $('#ctx') || $('#coverpop') || UI.vw) return; e.preventDefault(); act('soc-full', { dataset: { k: S.socFull } }); }, true);
+addEventListener('keydown', e => { if (e.key !== 'Escape' || !FEATURES.stream || S.view !== 'social' || !S.socFull || UI.modal || $('#ctx') || $('#coverpop') || UI.vw) return; e.preventDefault(); act('soc-full', { dataset: { k: S.socFull } }); }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'social' && msgM() && msgM().open) msgRead(msgM().open); });
 
 /* ---------- Social, part 2 (bh-songposts): the X-style sidebar on the right, panels that swap and stack, Explore, Notifications,
@@ -15777,7 +15812,7 @@ function socNav(k, el) {
     { label: 'Social fills the page', act: 'soc-lay', k: 'feed', icon: S.socFull === 'feed' ? 'check' : 'fullscr' }, { label: 'Messages fill the page', act: 'soc-lay', k: 'msg', icon: S.socFull === 'msg' ? 'check' : 'fullscr' }, { sep: 1 }, { label: 'Refresh the feed', act: 'soc-reload', icon: 'refresh' }, { label: 'Settings', act: 'nav', k: 'settings', icon: 'gear' }]);
   if (k === 'me') return ctxMenu(r.right - 220, r.bottom + 6, [{ label: 'Your profile', act: 'soc-nav', k: 'profile', icon: 'user' }, { label: 'Settings', act: 'soc-gosettings', icon: 'gear' }, { sep: 1 }, { label: 'Sign out', act: 'acct-out', icon: 'x' }]);
 }
-function socLaySet(k) { const L = socLay();
+function socLaySet(k) { if (!FEATURES.stream) return; const L = socLay();
   if (k === 'side' || k === 'stack') { L.mode = k; S.socFull = ''; } else if (k === 'swap') L.first = L.first === 'feed' ? 'msg' : 'feed'; else if (k === 'feed' || k === 'msg') S.socFull = S.socFull === k ? '' : k;
   S.socLay = L; save(); socApplyLay(); socHeads(); socFit(); const M = msgM(); if (M && M.st === 'ready') msgPaint(); }
 /* drag a panel's header onto the other panel: they swap places */
@@ -15809,7 +15844,7 @@ async function socNotifs(s, more) {
   if (!r || !r.ok) s.err = (r && r.error) || 'Couldn\'t load notifications'; else { s.err = null; s.items = more ? [...s.items, ...r.data.items] : r.data.items; s.next = r.data.next; }
   if (socScr() === s) socPaintFeed();
 }
-async function socNotifCount() { if (!socIn() || Date.now() - (UI.socNotifAt || 0) < 60e3) return; UI.socNotifAt = Date.now(); const r = await srvJson('GET', '/v1/notifications'); if (!r || !r.ok) return;
+async function socNotifCount() { if (!FEATURES.stream || !socIn() || Date.now() - (UI.socNotifAt || 0) < 60e3) return; UI.socNotifAt = Date.now(); const r = await srvJson('GET', '/v1/notifications'); if (!r || !r.ok) return;
   const onNotif = S.view === 'social' && (UI.soc.stack[0] || {}).k === 'notif' && !document.hidden; if (onNotif) { S.socNotifSeen = Date.now(); save(); }
   UI.socNotifN = r.data.items.filter(x => x.at > (S.socNotifSeen || 0)).length; socSidePaint(); socBadge(); ntSocNew(r.data.items, onNotif); }
 function socNotifHTML(s) {
@@ -15914,7 +15949,7 @@ async function sbSave(id) {
   sbPaint(id);
 }
 /* songs added on another device show up here; a removed post's songs say so instead of failing */
-async function sbLibSync() {
+async function sbLibSync() { if (!FEATURES.stream) return;
   if (!socIn() || UI.sbSyncing || Date.now() - (UI.sbSyncAt || 0) < 120e3) return; UI.sbSyncing = true; UI.sbSyncAt = Date.now(); srcMigrate();
   try { const r = await srvJson('GET', '/v1/me/saves'); if (!r || !r.ok) return; let ch = false;
     for (const x of r.data.saves) { const t = S.tracks.find(y => y.post && y.post.id === x.post);
@@ -16223,7 +16258,7 @@ UI.stm.cb = UI.stm.cb || {};
 const stmCbDate = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 function stmCbHTML(c, small) { if (!c || !c.slug) return ''; const txt = `${esc(c.label)} · joined ${stmCbDate(c.since)}`;
   return `<span class="stm-cb${small ? ' sm' : ''}" tabindex="0" role="button" data-act="stm-cb" data-k="${esc(c.slug)}" data-tip="${esc(c.name)}&#10;${txt}" aria-label="${esc(c.name)}, ${txt}"><i class="stm-cbi" style="${c.avatar ? `background-image:url('${socCss(socPic(c.avatar))}')` : `--h:${artHue(c.slug)}`}">${c.avatar ? '' : esc(c.name.slice(0, 1).toUpperCase())}</i><b>${esc(c.name)}</b></span>`; }
-function stmCbFor(h, small) { h = String(h || '').toLowerCase(); if (!h || !socIn()) return ''; const v = UI.stm.cb[h]; if (v === undefined) { UI.stm.cb[h] = false; stmCbLoad(h); return ''; } return v ? stmCbHTML(v, small) : ''; }
+function stmCbFor(h, small) { h = String(h || '').toLowerCase(); if (!FEATURES.stream || !h || !socIn()) return ''; const v = UI.stm.cb[h]; if (v === undefined) { UI.stm.cb[h] = false; stmCbLoad(h); return ''; } return v ? stmCbHTML(v, small) : ''; }
 async function stmCbLoad(h) { const r = await srvJson('GET', '/v1/u/' + encodeURIComponent(h) + '/community').catch(() => null); UI.stm.cb[h] = r && r.ok ? r.data.community || null : null; if (UI.stm.cb[h] && S.view === 'social') { try { socPaintFeed(); } catch (e) { } try { msgPaintConvHead(); } catch (e) { } try { if (msgM() && msgM().st === 'ready') msgPaintList(); } catch (e) { } } }
 async function stmJoin(slug, name, leave) { const r = await srvJson('POST', '/v1/communities/' + encodeURIComponent(slug) + '/join', leave ? { leave: true } : {});
   if (r && r.ok) { UI.stm.cb = {}; toast('Joined ' + (name || 'the community') + '.'); return true; }
@@ -16235,13 +16270,13 @@ function stmFeatHTML(s) { const L = [s && s.pinned, ...((s && s.posts) || [])].f
     <div class="stm-ft"><small>${s.pinned && s.pinned.id === p.id ? 'Pinned' : 'Latest song'}</small><b>${esc(so.title)}</b><span>${esc(so.artist || (p.author || {}).name || '')}${so.plays ? ' · ' + plural(so.plays, 'play') : ''}</span>
     <div class="stm-fb"><button class="btn primary" data-act="sb-play" data-k="${esc(p.id)}">${ico(playing ? 'pause' : 'play', 16)} ${playing ? 'Pause' : 'Play'}</button>${(p.author || {}).artist && (p.author || {}).handle !== socMe() ? `<button class="btn" data-act="stm-tip" data-k="${esc(p.author.handle)}" data-post="${esc(p.id)}">${ico('dollar', 15)} Tip</button>` : ''}</div></div></section>`; }
 /* the profile's featured song: the pinned one, else the newest, with big cover art and Play */
-function stmProfFeat(P) { const Q = P && P.posts, L = [Q && Q.pinned, ...((Q && Q.items) || [])].filter(p => p && p.song), p = L[0]; if (!p) return ''; SB.known.set(p.id, p); const so = p.song, playing = sbOn(p.id) && !sbAud(p.id).paused;
+function stmProfFeat(P) { if (!FEATURES.stream) return ''; const Q = P && P.posts, L = [Q && Q.pinned, ...((Q && Q.items) || [])].filter(p => p && p.song), p = L[0]; if (!p) return ''; SB.known.set(p.id, p); const so = p.song, playing = sbOn(p.id) && !sbAud(p.id).paused;
   return `<section class="stm-feat" aria-label="Featured song"><button class="stm-fc${so.cover ? '' : ' none'}" data-act="sb-play" data-k="${esc(p.id)}" style="${so.cover ? `background-image:url('${socCss(socPic(so.cover))}')` : ''}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(so.title)}">${so.cover ? '' : ico('music', 40)}<span class="stm-fci">${ico(playing ? 'pause' : 'play', 30)}</span></button>
     <div class="stm-ft"><small>${Q.pinned && Q.pinned.id === p.id ? 'Pinned' : 'Latest song'}</small><b>${esc(so.title)}</b><span>${esc(so.artist || (p.author || {}).name || '')}${so.plays ? ' · ' + plural(so.plays, 'play') : ''}</span><div class="stm-fb"><button class="btn primary" data-act="sb-play" data-k="${esc(p.id)}">${ico(playing ? 'pause' : 'play', 16)} ${playing ? 'Pause' : 'Play'}</button></div></div></section>`; }
 /* ---- Feed: Suggested artists, Trending ---- */
 async function stmSugLoad() { UI.stm.sugBusy = true; const r = await srvJson('GET', '/v1/stream/suggested').catch(() => null); UI.stm.sugBusy = false; UI.stm.sug = r && r.ok ? r.data.artists || [] : []; if (S.view === 'social' && socScr().k === 'feed' && stmTab() === 'feed') socPaintFeed(); }
 async function stmTrendLoad() { UI.stm.trendBusy = true; const r = await srvJson('GET', '/v1/stream/trending').catch(() => null); UI.stm.trendBusy = false; UI.stm.trend = r && r.ok ? r.data : { tags: [], songs: [] }; (UI.stm.trend.songs || []).forEach(p => SB.known.set(p.id, p)); if (S.view === 'social' && socScr().k === 'feed' && stmTab() === 'feed') socPaintFeed(); }
-function stmExtrasEnsure() { if (!socIn()) return; if (UI.stm.sug == null && !UI.stm.sugBusy) stmSugLoad(); if (UI.stm.trend == null && !UI.stm.trendBusy) stmTrendLoad(); if (!UI.stm.sentAt) stmSentLoad(); }
+function stmExtrasEnsure() { if (!FEATURES.stream || !socIn()) return; if (UI.stm.sug == null && !UI.stm.sugBusy) stmSugLoad(); if (UI.stm.trend == null && !UI.stm.trendBusy) stmTrendLoad(); if (!UI.stm.sentAt) stmSentLoad(); }
 const stmSugHTML = () => { const L = UI.stm.sug; if (!L || !L.length) return '';
   return `<section class="stm-card" aria-label="Suggested artists"><h3>Suggested artists</h3><div class="stm-sug">${L.map(a => `<div class="stm-sr"><button class="po-avb" data-act="soc-prof" data-k="${esc(a.handle)}" aria-label="${esc(a.name || a.handle)}">${socAv(a)}</button>
     <div class="stm-sn"><span class="stm-nm"><button class="po-name" data-act="soc-prof" data-k="${esc(a.handle)}">${esc(a.name || a.handle)}</button>${whoBadge(a, 15)}</span><small>${a.mutual ? 'Followed by ' + plural(a.mutual, 'person', 'people') + ' you follow' : a.followers ? plural(a.followers, 'follower') : 'New on Compass Music Player'}</small></div>
@@ -16615,12 +16650,19 @@ async function msgAttBytes(chatId, ref) { const E = await e2e(), r = await srvJs
   return E.decryptAttachment(E.unb64u(r.data.data), ref); }
 async function msgAttach(f) { const M = msgM(); if (!f || !M || !M.open) return;
   if (/^image\//.test(f.type)) { try { const p = await socPrepPic(f, 3e6, 2048); if (M.dfile && M.dfile[M.open]) { URL.revokeObjectURL(M.dfile[M.open].url); delete M.dfile[M.open]; } (M.dpic = M.dpic || {})[M.open] = { ...p, url: URL.createObjectURL(await (await fetch(p.data)).blob()) }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); } catch (x) { toast('Couldn\'t read that picture'); } return; }
-  if (!msgIsAud(f)) { /* bh-social-tg: any other file, up to 25 MB, encrypted the same way */ if (f.size > MSG_MAXF) return toast('Files sent in a chat can be up to 25 MB. Share bigger files from your cloud.'); if (!f.size) return toast('That file is empty');
-    if (M.dpic) delete M.dpic[M.open]; (M.dfile = M.dfile || {})[M.open] = { file: f, name: f.name || 'File', type: f.type || 'application/octet-stream', size: f.size, url: URL.createObjectURL(f), kind: 'file' }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); return; }
-  if (f.size > MSG_MAXF) return toast('Songs sent in a chat can be up to 25 MB. Share bigger files from your cloud.');
+  const M2 = M, big = f.size > MSG_MAXF, lim = M2.lim;
   if (!f.size) return toast('That file is empty');
+  if (big) { if (!lim || f.size > lim.max) return toast('This file is ' + bytes(f.size) + '. ' + msgLimLine()); if (!CLD()) return toast('Sign in to send files over 25 MB.'); } /* bigger files go through the sender's cloud */
+  if (!msgIsAud(f) || big) { /* bh-social-tg: any other file, encrypted the same way (over 25 MB: shared from the cloud) */
+    if (M.dpic) delete M.dpic[M.open]; (M.dfile = M.dfile || {})[M.open] = { file: f, name: f.name || 'File', type: msgIsAud(f) ? msgAudType(f.type, f.name) : f.type || (MSG_VID.test(f.name || '') ? 'video/mp4' : 'application/octet-stream'), size: f.size, url: URL.createObjectURL(f), kind: 'file', big }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); return; }
   const url = URL.createObjectURL(f), dur = await probeDur(url).catch(() => null); if (M.dpic) delete M.dpic[M.open];
   (M.dfile = M.dfile || {})[M.open] = { file: f, name: f.name || 'Song', type: msgAudType(f.type, f.name), size: f.size, url, dur: dur || null }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); }
+/* a file over 25 MB: uploaded to the sender's cloud (their storage, which is the plan limit), then shared by reference */
+async function msgUpBig(chatId, g) { const C = CLD(); if (!C) throw new Error('Sign in to send files over 25 MB.');
+  const key = 'chat-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '-' + String(g.name || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-100), data = new Uint8Array(await g.file.arrayBuffer());
+  const r = data.length > 40e6 && C.big ? await C.big(key, data, g.type) : await C.put(key, data, g.type); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t upload the file');
+  const ref = await srvJson('POST', `/v1/msg/chats/${chatId}/cloudref`, { key, name: g.name }); if (!ref || !ref.ok) throw new Error((ref && ref.error) || 'Couldn\'t share the file');
+  return { id: ref.data.ref, ref: ref.data.ref, size: g.size, type: g.type, name: g.name, kind: 'file' }; }
 async function msgUpFile(chatId, g) { const E = await e2e(), bytes = new Uint8Array(await g.file.arrayBuffer()), { blob, ref } = await E.encryptAttachment(bytes);
   const up = await srvJson('PUT', `/v1/msg/chats/${chatId}/att`, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the song');
   return { id: up.data.att, ...ref, kind: g.kind || 'audio', type: g.type, name: g.name, dur: g.dur ? Math.round(g.dur * 10) / 10 : null }; }
@@ -16629,11 +16671,13 @@ function msgAudHTML(f) { const M = msgM(), on = MA.id === f.id, playing = on && 
   return `<span class="mb-aud${playing ? ' playing' : ''}" data-aud="${esc(f.id)}"><button class="mb-ap" data-act="msg-aplay" data-k="${esc(f.id)}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(f.name)}" title="${playing ? 'Pause' : 'Play'}">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico(playing ? 'pause' : 'play', 16)}</button>
     <span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${st === 'gone' ? 'Song unavailable' : [(on && MA.a.currentTime ? sbFmt(MA.a.currentTime) + ' / ' : '') + (f.dur ? sbFmt(f.dur) : ''), bytes(f.size)].filter(Boolean).join(' · ')}</small><i class="mb-abar"><b style="width:${pct.toFixed(1)}%"></b></i></span>
     <button class="soc-ib sm" data-act="msg-amenu" data-k="${esc(f.id)}" aria-label="Save or add to your library" title="Save or add to your library">${ico('save', 15)}</button></span>`; }
-function msgAudPaint(id) { const f = msgFileById(id); if (!f) return; $$(`.mb-aud[data-aud="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = msgAudHTML(f); el.replaceWith(d.firstElementChild); }); }
+function msgAudPaint(id) { const f = msgFileById(id); if (!f) return; tgVidPaint(id); $$(`.mb-aud[data-aud="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = msgAudHTML(f); el.replaceWith(d.firstElementChild); }); }
 function msgFileById(id) { const M = msgM(); if (!M) return null; for (const v of M.plain.values()) { if (v && v.file && v.file.id === id) return v.file; if (v && v.voice && v.voice.id === id) return v.voice; } return null; }
 const msgChatOfAtt = id => { const M = msgM(); for (const [c, st] of Object.entries(M.msgs || {})) for (const m of st.list || []) { const p = M.plain.get(m.id + ':' + m.ver); if (p && ((p.file && p.file.id === id) || (p.voice && p.voice.id === id))) return c; } return M.open; };
-async function msgFileGet(id) { const M = msgM(), f = msgFileById(id); if (!f) throw new Error('Song unavailable'); M.files = M.files || {}; const have = M.files[id]; if (have && have.url) return have;
+async function msgFileGet(id) { const M = msgM(), f = msgFileById(id); if (!f) throw new Error('Song unavailable'); M.files = M.files || {}; const have = M.files[id]; if (have && have.url && !(have.remote && have.exp < Date.now() + 60e3)) return have;
   M.files[id] = 'busy'; msgAudPaint(id);
+  if (f.ref) { try { const r = await srvJson('GET', `/v1/msg/chats/${encodeURIComponent(msgChatOfAtt(id))}/ref/${encodeURIComponent(f.ref)}/link`); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t open it'); M.files[id] = { url: socApi() + r.data.url, remote: true, exp: r.data.expires || Date.now() + 3600e3 }; msgAudPaint(id); return M.files[id]; }
+    catch (e) { M.files[id] = 'gone'; msgAudPaint(id); setTimeout(() => { if (M.files[id] === 'gone') delete M.files[id]; }, 15e3); throw e; } } /* shared from a cloud: a signed link plays and downloads it, nothing is decrypted here */
   try { const bytes = await msgAttBytes(msgChatOfAtt(id), f), blob = new Blob([bytes], { type: f.type }); M.files[id] = { blob, url: URL.createObjectURL(blob) }; msgAudPaint(id); return M.files[id]; }
   catch (e) { M.files[id] = 'gone'; msgAudPaint(id); setTimeout(() => { if (M.files[id] === 'gone') delete M.files[id]; }, 15e3); throw e; } }
 async function msgAudPlay(id) {
@@ -16650,9 +16694,12 @@ async function msgAudLib(id) { const f = msgFileById(id); let g; try { g = await
   const ext = (f.name.match(/\.([a-z0-9]{2,5})$/i) || [, f.type === 'audio/wav' ? 'wav' : 'mp3'])[1].toLowerCase(), file = new File([g.blob], f.name, { type: f.type }), t = newTrack(file, convTitle(f.name), '', { ext, ...(from ? { from } : {}) }), url = URL.createObjectURL(file);
   t.size = file.size; t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); await DB.put(t.id, file); save(); queueAnalysis([keyOf(t)]); toast(`Added “${t.title}” to your Library`); }
 /* drop a picture or a song on the messages panel: it waits in the composer */
-addEventListener('dragover', e => { const box = e.target instanceof Element && e.target.closest('.msgbox'); if (!box || !e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return; const M = msgM(); if (!M || !M.open) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('mb-drop'); }, true);
-addEventListener('dragleave', e => { const box = e.target instanceof Element && e.target.closest('.msgbox'); if (box && !(e.relatedTarget instanceof Element && box.contains(e.relatedTarget))) box.classList.remove('mb-drop'); }, true);
-addEventListener('drop', e => { const box = e.target instanceof Element && e.target.closest('.msgbox'); if (!box || !e.dataTransfer || !e.dataTransfer.files.length) return; box.classList.remove('mb-drop'); const M = msgM(); if (!M || !M.open) return; e.preventDefault(); e.stopPropagation(); msgAttach(e.dataTransfer.files[0]); }, true);
+/* A file dragged over the window while Messages is open attaches to the open chat (owner, 2026-12-01): the Library's import overlay never shows there. */
+const msgDropOn = e => { if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files') || UI.modal) return false; const t = e.target instanceof Element ? e.target : null; if (t && t.closest('.soc-feed')) return false;
+  const fl = $('#msgfloat'); return (S.view === 'social' && !!$('#main > .soc')) || !!(S.msgFloat && fl && !fl.hidden) || !!(t && t.closest('.msgbox')); };
+addEventListener('dragover', e => { if (!msgDropOn(e)) return; e.preventDefault(); e.stopImmediatePropagation(); e.dataTransfer.dropEffect = 'copy'; const d = $('#drop'); if (d) d.hidden = true; const M = msgM(), box = $('.msgbox'); if (box && M && M.open) box.classList.add('mb-drop'); }, true);
+addEventListener('dragleave', e => { if (!e.relatedTarget) { const box = $('.msgbox'); if (box) box.classList.remove('mb-drop'); const d = $('#drop'); if (d) d.hidden = true; } }, true);
+addEventListener('drop', e => { if (!msgDropOn(e)) return; const box = $('.msgbox'); if (box) box.classList.remove('mb-drop'); e.preventDefault(); e.stopImmediatePropagation(); const d = $('#drop'); if (d) d.hidden = true; if (!e.dataTransfer.files.length) return; const M = msgM(); if (!M || M.st !== 'ready') return toast(M ? 'Turn on messages first' : 'Sign in to send files'); if (!M.open) return toast('Open a chat to send a file'); msgAttach(e.dataTransfer.files[0]); }, true);
 document.addEventListener('paste', e => { const t = e.target; if (!t || t.id !== 'soc-mtext') return; const f = [...(e.clipboardData && e.clipboardData.files || [])].find(msgIsAud); if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); msgAttach(f); }, true);
 
 /* ---------- notification cards: new messages (decrypted here) and likes, replies and follows ---------- */
@@ -16732,10 +16779,13 @@ function tgPlain(c) { const M = msgM(); if (!c) return false; const pub = c.kind
   if (!pub) { if (!M.e2eSeen[c.id]) { M.e2eSeen[c.id] = 1; MSGDB.put('e2e:' + M.uid, M.e2eSeen).catch(() => { }); } return false; } return M.e2eSeen[c.id] ? null : true; }
 function tgFileRef(f) { if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !/^[A-Za-z0-9_-]{16,40}$/.test(f.id) || typeof f.k !== 'string' || !(f.size >= 0) || !(f.cs > 0) || typeof f.hash !== 'string') return null;
   return { id: f.id, k: f.k, size: +f.size, cs: +f.cs, hash: f.hash, kind: 'file', type: /^[\w.+-]{1,40}\/[\w.+-]{1,80}$/.test(f.type || '') ? f.type : 'application/octet-stream', name: String(f.name || 'File').replace(/[\u0000-\u001f\\/:*?"<>|]/g, '_').slice(0, 200) || 'File' }; }
+/* a file bigger than 25 MB is shared from the sender's cloud: the message holds the share id (ref), not a key; it is not end-to-end encrypted (cloud files are stored as uploaded) */
+function tgRefRef(f) { if (!f || typeof f.ref !== 'string' || !/^[A-Za-z0-9_-]{16,40}$/.test(f.ref) || !(f.size >= 0)) return null;
+  return { id: f.ref, ref: f.ref, size: +f.size, kind: 'file', type: /^[\w.+-]{1,40}\/[\w.+-]{1,80}$/.test(f.type || '') ? f.type : 'application/octet-stream', name: String(f.name || 'File').replace(/[\u0000-\u001f\\/:*?"<>|]/g, '_').slice(0, 200) || 'File' }; }
 function tgVoiceRef(v) { const f = tgFileRef({ ...v, name: 'Voice message' }); if (!f) return null; return { ...f, kind: 'voice', type: /^audio\/(webm|ogg|mp4)/.test(v.type || '') ? String(v.type).slice(0, 60) : 'audio/webm', dur: v.dur > 0 ? Math.min(3600, +v.dur) : null, wave: Array.isArray(v.wave) ? v.wave.slice(0, 64).map(x => Math.max(0, Math.min(100, x | 0))) : [] }; }
 function tgImgRef(p) { const f = tgFileRef({ ...p, name: 'photo' }); return f ? { ...f, kind: 'img', type: /^image\/(webp|jpeg|png)$/.test(p.type) ? p.type : 'image/webp' } : null; }
 /** One line about a message, for the chat list, notification cards, replies and the pin bar. */
-function tgPreview(p) { if (!p) return ''; if (p.deleted) return 'Message deleted'; if (p.bad) return 'Couldn\'t decrypt this message';
+function tgPreview(p) { if (!p) return ''; if (p.deleted) return 'Message unsent'; if (p.bad) return 'Couldn\'t decrypt this message';
   return (p.fwd ? 'Forwarded: ' : '') + (p.text || (p.collab ? 'Project invite: ' + p.collab.project : p.voice ? 'Voice message' + (p.voice.dur ? ' (' + sbFmt(p.voice.dur) + ')' : '') : p.poll ? 'Poll: ' + p.poll.q : p.file ? (p.file.kind === 'file' ? 'File: ' + p.file.name : 'Audio') : p.img ? 'Photo' : '')); }
 const tgWho = (c, uid) => { const M = msgM(); if (uid === M.uid) return 'You'; const x = (c && c.members || []).find(y => y.uid === uid); const h = x && x.handle; return h ? ((UI.soc.people[h] || {}).name || '@' + h) : c && c.kind === 'channel' ? msgName(c) : 'Someone'; };
 
@@ -16763,27 +16813,34 @@ const TG_LINK = /compass:(?:join\/[A-Za-z0-9_-]{8,40}(?:#[A-Za-z0-9_-]{20,60})?|
 const tgText = t => socText(t).replace(TG_LINK, u => `<button class="mb-jl" data-act="msg-tg-joinlink" data-k="${u}">${ico('tgjoin', 13)} ${u.startsWith('compass:channel') ? 'Open channel ' + esc(u.slice(16)) : 'Join by invite link'}</button>`);
 function tgBubble(m, p, o) {
   const M = msgM(), { c, mine, first, group, chan, people, T, Q } = o; let body;
-  if (p.deleted) body = '<i class="faint">Message deleted</i>';
+  if (p.deleted) body = '<i class="faint">Message unsent</i>';
   else if (p.bad) body = '<i class="faint">This message couldn\'t be decrypted on this computer.</i>';
   else { const parts = [];
     if (p.fwd) parts.push(`<small class="mb-fw">${ico('tgfwd', 13)} Forwarded${p.fwd.name ? ` from <b>${esc(p.fwd.name)}</b>` : ''}</small>`);
     if (p.reply) parts.push(`<button class="mb-rq" data-act="msg-tg-jump" data-k="${esc(p.reply.id)}"><b>${esc(tgWho(c, p.reply.sender))}</b><span>${esc(p.reply.snippet || 'Message')}</span></button>`);
     if (p.img) { const u = M.imgs[p.img.id], okU = u && !/^(busy|gone)$/.test(u); parts.push(`<button class="mb-img${okU ? '' : ' busy'}" data-act="soc-img" data-att="${esc(p.img.id)}" ${okU ? `data-k="${u}"` : ''} style="${p.img.w && p.img.h ? `aspect-ratio:${Math.max(.5, Math.min(2.4, p.img.w / p.img.h))}` : ''}">${okU ? `<img src="${u}" alt="Picture">` : u === 'gone' ? 'Picture unavailable' : ''}</button>`); }
     if (p.voice) parts.push(tgVoiceHTML(p.voice));
-    if (p.file) parts.push(p.file.kind === 'file' ? tgFileHTML(p.file) : msgAudHTML(p.file));
+    if (p.file) parts.push(p.file.kind === 'file' ? (tgIsVid(p.file) ? tgVideoHTML(p.file) : p.file.kind === 'file' && p.file.ref ? tgRefHTML(p.file) : tgFileHTML(p.file)) : msgAudHTML(p.file));
     if (p.poll) parts.push(tgPollHTML(m, p, T.votes[m.id]));
     if (p.collab) parts.push(coCardHTML(p.collab, mine));
     if (p.text) parts.push(`<span class="mb-t">${tgMark(tgText(p.text), Q)}</span>`);
     body = parts.join(''); }
   const rx = T.rx[m.id], rxHTML = rx && rx.size ? `<div class="mb-rx">${[...rx].map(([e, s]) => `<button class="mb-rc${s.has(M.uid) ? ' on' : ''}" data-act="msg-tg-rx" data-k="${esc(m.id)}" data-e="${esc(e)}" aria-pressed="${s.has(M.uid)}" title="${esc(chan ? plural(s.size, 'reaction') : [...s].map(u => tgWho(c, u)).join(', '))}">${e}<b>${s.size}</b></button>`).join('')}</div>` : '';
   const meta = `<span class="mb-meta">${m.edited && !p.deleted ? '<i class="mb-ed">edited</i>' : ''}${chan && m.views ? `<i title="${plural(m.views, 'view')}">${ico('tgeye', 12)} ${m.views}</i>` : ''}${m.expires ? `<i title="Disappears ${esc(socWhen(m.expires))}">${ico('tgtimer', 12)}</i>` : ''}<time>${esc(new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</time></span>`;
-  const pinned = (c && c.pins || []).includes(m.id), who = chan ? (first ? `<small class="mb-who">${esc(msgName(c))}</small>` : '') : group && !mine && first ? `<small class="mb-who">${esc(people[m.sender] && people[m.sender].handle ? '@' + people[m.sender].handle : 'Someone')}</small>` : '';
+  const tx = !!p.text && !p.deleted && !p.bad && !p.fwd && !p.reply && !p.img && !p.voice && !p.file && !p.poll && !p.collab, pinned = (c && c.pins || []).includes(m.id), who = chan ? (first ? `<small class="mb-who">${esc(msgName(c))}</small>` : '') : group && !mine && first ? `<small class="mb-who">${esc(people[m.sender] && people[m.sender].handle ? '@' + people[m.sender].handle : 'Someone')}</small>` : '';
   const acts = p.deleted || p.bad ? '' : `<span class="mb-acts"><button class="soc-ib sm" data-act="msg-tg-emo" data-k="${esc(m.id)}" aria-label="React" title="React">${ico('tgsmile', 15)}</button>${tgCanPost(c) ? `<button class="soc-ib sm" data-act="msg-tg-reply" data-k="${esc(m.id)}" aria-label="Reply" title="Reply">${ico('tgreply', 15)}</button>` : ''}<button class="soc-ib sm" data-act="msg-tg-menu" data-k="${esc(m.id)}" aria-label="More" title="More">${ico('dots', 15)}</button></span>`;
-  return `<div class="mb${mine ? ' me' : ''}${first ? ' first' : ''}${pinned ? ' pinned' : ''}" data-id="${esc(m.id)}">${who}<div class="mb-row">${acts}<div class="mb-bub" title="${esc(socWhen(m.at))}${m.edited ? ' · edited' : ''}">${pinned ? `<span class="mb-pinmark" title="Pinned">${ico('tgpin', 12)}</span>` : ''}${body}${meta}</div></div>${rxHTML}</div>`;
+  return `<div class="mb${mine ? ' me' : ''}${first ? ' first' : ''}${pinned ? ' pinned' : ''}" data-id="${esc(m.id)}">${who}<div class="mb-row">${acts}<div class="mb-bub${tx ? ' tx' : ''}" title="${esc(socWhen(m.at))}${m.edited ? ' · edited' : ''}">${pinned ? `<span class="mb-pinmark" title="Pinned">${ico('tgpin', 12)}</span>` : ''}${body}${tx ? meta.replace('class="mb-meta"', 'class="mb-meta ghost" aria-hidden="true"') : ''}${meta}</div></div>${rxHTML}</div>`;
 }
 function tgVoiceHTML(v) { const on = MA.id === v.id, playing = on && !MA.a.paused, pct = on && MA.a.duration && isFinite(MA.a.duration) ? MA.a.currentTime / MA.a.duration : 0, st = (msgM().files || {})[v.id], w = v.wave.length ? v.wave : Array(40).fill(30), sp = UI.tgSpeed || 1;
   return `<span class="mb-voice${playing ? ' playing' : ''}" data-voice="${esc(v.id)}"><button class="mb-ap" data-act="msg-tg-vplay" data-k="${esc(v.id)}" aria-label="${playing ? 'Pause' : 'Play'} voice message" title="${playing ? 'Pause' : 'Play'}">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico(playing ? 'pause' : 'play', 16)}</button><span class="mb-vw" data-act="msg-tg-vseek" data-k="${esc(v.id)}" aria-hidden="true">${w.map((h, i) => `<i style="height:${Math.max(14, h)}%" class="${i / w.length < pct ? 'on' : ''}"></i>`).join('')}</span><small>${st === 'gone' ? 'Unavailable' : sbFmt(on && MA.a.currentTime ? MA.a.currentTime : v.dur || 0)}</small><button class="mb-vs" data-act="msg-tg-speed" aria-label="Playback speed ${sp} times" title="Playback speed">${sp}×</button></span>`; }
 function tgVoicePaint(id) { const M = msgM(); if (!M) return; let v = null; for (const p of M.plain.values()) if (p && p.voice && p.voice.id === id) { v = p.voice; break; } if (!v) return; $$(`.mb-voice[data-voice="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = tgVoiceHTML(v); el.replaceWith(d.firstElementChild); }); }
+/* video in a chat (owner, 2026-12-01): a video file plays right in the bubble. Up to 25 MB it is an encrypted attachment like any file; a bigger one is shared from the sender's cloud (f.ref) and plays from a short signed link. */
+const MSG_VID = /\.(mp4|m4v|webm|mov|ogv)$/i, tgIsVid = f => !!f && f.kind === 'file' && (/^video\/(mp4|webm|ogg|quicktime|x-m4v)$/i.test(f.type || '') || MSG_VID.test(f.name || ''));
+function tgVideoHTML(f) { const M = msgM(), st = (M.files || {})[f.id], id = esc(f.id);
+  if (st && st.url) return `<span class="mb-vidw" data-vid="${id}"><video class="mb-vid" controls playsinline preload="metadata" src="${esc(st.url)}"></video><span class="mb-vcap"><span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${esc(bytes(f.size))}</small></span><button class="soc-ib sm" data-act="msg-tg-fsave" data-k="${id}" aria-label="Download ${esc(f.name)}" title="Download">${ico('down', 16)}</button></span><small class="mb-verr">This video can\u2019t play here. Download it to watch.</small></span>`;
+  return `<button class="mb-vcard" data-vid="${id}" data-act="msg-tg-vload" data-k="${id}" aria-label="Play video ${esc(f.name)}"><span class="mb-vp">${st === 'busy' ? '<span class="soc-spin"></span>' : ico('play', 28)}</span><span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${st === 'gone' ? 'Video unavailable' : 'Video \u00b7 ' + esc(bytes(f.size))}</small></span></button>`; }
+function tgVidPaint(id) { const f = msgFileById(id); if (!f) return; $$(`[data-vid="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = tgVideoHTML(f); const n = d.firstElementChild; el.replaceWith(n); const v = n.querySelector('video'); if (v && (msgM().vidAuto === id)) { msgM().vidAuto = null; v.play().catch(() => { }); } }); }
+document.addEventListener('error', e => { const v = e.target; if (v instanceof HTMLVideoElement && v.classList.contains('mb-vid')) v.closest('.mb-vidw').classList.add('bad'); }, true);
 function tgFileHTML(f) { const st = (msgM().files || {})[f.id], ext = ((f.name.match(/\.([a-z0-9]{1,6})$/i) || [, 'file'])[1]).toUpperCase().slice(0, 4);
   return `<span class="mb-file" data-file="${esc(f.id)}"><span class="mb-fi">${ico('tgfile', 24)}<em>${esc(ext)}</em></span><span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${st === 'gone' ? 'File unavailable' : esc(bytes(f.size))}</small></span><button class="soc-ib sm" data-act="msg-tg-fsave" data-k="${esc(f.id)}" aria-label="Download ${esc(f.name)}" title="Download">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico('down', 16)}</button></span>`; }
 function tgPollHTML(m, p, votes) { const M = msgM(), P = p.poll, mineV = (votes && votes.get(M.uid)) || [], voted = mineV.length > 0, all = votes ? [...votes.values()].filter(v => v.length) : [], n = all.length, counts = P.opts.map((_, i) => all.filter(v => v.includes(i)).length), show = voted || m.sender === M.uid;
@@ -16846,7 +16903,9 @@ async function tgSendVoice(chatId, blob, dur, wave, type) {
 }
 const tgIsVoice = id => { const M = msgM(); if (!M) return false; for (const p of M.plain.values()) if (p && p.voice && p.voice.id === id) return true; return false; };
 ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata'].forEach(ev => MA.a.addEventListener(ev, () => { if (MA.id && tgIsVoice(MA.id)) tgVoicePaint(MA.id); }));
-async function tgFileSave(id) { const f = msgFileById(id); if (!f) return; let g; try { g = await msgFileGet(id); } catch (e) { return toast(/expired/i.test(e.message || '') ? 'This file expired. Files sent in chats last one week.' : 'Couldn\'t download this file'); }
+async function tgFileSave(id) { const f = msgFileById(id); if (!f) return;
+  if (f.ref) { let g; try { g = await msgFileGet(id); } catch (e) { return toast(/removed/i.test(e.message || '') ? 'The sender removed this file from their cloud.' : 'Couldn\'t download this file'); } const a = document.createElement('a'); a.href = g.url + (g.url.includes('?') ? '&' : '?') + 'dl=1'; a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); return toast('Downloading ' + f.name); }
+  let g; try { g = await msgFileGet(id); } catch (e) { return toast(/expired/i.test(e.message || '') ? 'This file expired. Files sent in chats last one week.' : 'Couldn\'t download this file'); }
   let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
   try { await dl.save({ filename: f.name, data: g.blob }); toast('Saved ' + f.name); } catch (e) { if (e && e.code !== 'declined') toast('Couldn\'t save the file'); } }
 
@@ -16861,10 +16920,10 @@ function tgReplyStart(id) { const M = msgM(), m = tgMsg(M.open, id), p = tgP(m);
 function tgEditStart(id) { const M = msgM(), m = tgMsg(M.open, id), p = tgP(m); if (!m || !p) return; delete (M.reply || {})[M.open];
   const body = {}; for (const k of ['img', 'file', 'voice', 'reply', 'fwd']) if (p[k]) body[k] = p[k]; (M.editing = M.editing || {})[M.open] = { id, body, p, keep: !!(p.img || p.file) };
   const t = $('#soc-mtext'); if (t) { t.value = p.text || ''; M.drafts[M.open] = t.value; msgGrow(t); t.focus(); } tgPaintBar(); }
-async function tgDelete(chatId, id, forAll) { const M = msgM();
-  if (forAll && !(await askSure('Delete for everyone?', 'It goes from this chat for everyone in it, on all their devices. This can\'t be undone.', 'Delete for everyone'))) return;
+async function tgDelete(chatId, id, forAll) { const M = msgM(), own = forAll && (tgMsg(chatId, id) || {}).sender === M.uid; /* your own message: Unsend. Someone else's (an admin removing it): Delete for everyone */
+  if (forAll && !(await (own ? askSure('Unsend this message?', 'It is removed for everyone in this chat, on all their devices, and the chat shows Message unsent. This can\'t be undone.', 'Unsend') : askSure('Delete for everyone?', 'It goes from this chat for everyone in it, on all their devices. This can\'t be undone.', 'Delete for everyone')))) return;
   const r = await srvJson('POST', `/v1/msg/chats/${chatId}/messages/${id}/${forAll ? 'delete' : 'hide'}`, {}); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t delete it');
-  if (!forAll) { const st = M.msgs[chatId]; if (st) st.list = st.list.filter(x => x.id !== id); msgPaintConvBody(); toast('Deleted for you'); } else { await msgLoad(chatId); toast('Deleted for everyone'); } msgRefresh(); }
+  if (!forAll) { const st = M.msgs[chatId]; if (st) st.list = st.list.filter(x => x.id !== id); msgPaintConvBody(); toast('Deleted for you'); } else { await msgLoad(chatId); toast(own ? 'Message unsent' : 'Deleted for everyone'); } msgRefresh(); }
 async function tgPin(chatId, id, pin) { const r = await srvJson('POST', `/v1/msg/chats/${chatId}/pins`, { message: id, pin }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t do that');
   const c = msgChat(chatId); if (c) c.pins = r.data.pins; tgPaintPins(); msgPaintConvBody(); toast(pin ? 'Pinned' : 'Unpinned'); }
 async function tgJump(id) { const M = msgM(), chatId = M.open, st = M.msgs[chatId]; if (!st) return; let n = 0;
@@ -16877,7 +16936,7 @@ async function tgForward(srcChat, id, targets) {
   const name = p.fwd ? p.fwd.name : p.nf ? null : src && src.kind === 'channel' ? msgName(src) : m.sender === M.uid ? (UI.acctSrv && UI.acctSrv.handle ? '@' + UI.acctSrv.handle : null) : (h => h ? '@' + h : null)(((src && src.members || []).find(x => x.uid === m.sender) || {}).handle);
   let ok = 0;
   for (const to of targets) {
-    try { const atts = [], body = { text: p.text || '', fwd: { name, at: m.at } }, again = async ref => { const r = await srvJson('GET', `/v1/msg/chats/${encodeURIComponent(srcChat)}/att/${encodeURIComponent(ref.id)}?json=1`); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t copy the file');
+    try { const atts = [], body = { text: p.text || '', fwd: { name, at: m.at } }, again = async ref => { if (ref.ref) throw new Error('A large file can\'t be forwarded. Send it again from your cloud.'); const r = await srvJson('GET', `/v1/msg/chats/${encodeURIComponent(srcChat)}/att/${encodeURIComponent(ref.id)}?json=1`); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t copy the file');
         const up = await srvJson('PUT', `/v1/msg/chats/${to}/att`, { data: r.data.data }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t copy the file'); atts.push(up.data.att); return { ...ref, id: up.data.att }; };
       if (p.img) body.img = await again(p.img); if (p.file) body.file = await again(p.file); if (p.voice) body.voice = await again(p.voice); if (p.poll) body.poll = p.poll;
       await msgSend(to, body, atts); ok++; } catch (e) { toast(e.message || 'Couldn\'t forward it'); }
@@ -16979,7 +17038,7 @@ function tgMsgMenu(id, x, y) {
     tgCanPin(c) ? { label: pinned ? 'Unpin' : 'Pin', act: pinned ? 'msg-tg-unpin' : 'msg-tg-pin', k: id, icon: 'tgpin' } : null,
     mine && fresh && !p.poll && !p.voice && m.kind === 'msg' ? { label: 'Edit', act: 'msg-tg-edit', k: id, icon: 'tgedit' } : null,
     p.file && p.file.kind === 'file' ? { label: 'Download…', act: 'msg-tg-fsave', k: p.file.id, icon: 'down' } : null, { sep: 1 },
-    { label: 'Delete for me', act: 'msg-tg-hide', k: id, icon: 'trash' }, (mine && fresh) || modDel ? { label: 'Delete for everyone', act: 'msg-tg-delete', k: id, icon: 'trash', danger: 1 } : null]);
+    { label: 'Delete for me', act: 'msg-tg-hide', k: id, icon: 'trash' }, mine && fresh ? { label: 'Unsend', act: 'msg-tg-delete', k: id, icon: 'trash', danger: 1 } : modDel ? { label: 'Delete for everyone', act: 'msg-tg-delete', k: id, icon: 'trash', danger: 1 } : null]);
 }
 function tgChatMenu(k, x, y) { const M = msgM(), c = msgChat(k); if (!c) return; const o = msgOther(c), folders = (M.prefs && M.prefs.folders) || [], req = c.state === 'request', canTtl = !tgMulti(c) || tgAdmin(c);
   ctxMenu(x, y, [req ? null : { label: c.pinned ? 'Unpin' : 'Pin', act: 'msg-tg-cpin', k, icon: 'tgpin' }, { label: c.muted ? 'Unmute' : 'Mute', act: 'msg-mute', k, icon: c.muted ? 'vol' : 'mute' },
@@ -17099,6 +17158,7 @@ async function tgAct(a, el, e) { const k = el && el.dataset ? el.dataset.k : nul
     case 'msg-tg-vseek': { if (MA.id !== k || !MA.a.duration || !isFinite(MA.a.duration) || !e) break; const r = el.getBoundingClientRect(); MA.a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * MA.a.duration; break; }
     case 'msg-tg-speed': { if (e) e.stopPropagation(); const s = UI.tgSpeed || 1; UI.tgSpeed = s === 1 ? 1.5 : s === 1.5 ? 2 : 1; if (MA.id && tgIsVoice(MA.id)) MA.a.playbackRate = UI.tgSpeed; $$('.mb-vs').forEach(b => { b.textContent = UI.tgSpeed + '×'; b.setAttribute('aria-label', `Playback speed ${UI.tgSpeed} times`); }); break; }
     case 'msg-tg-fsave': tgFileSave(k); break;
+    case 'msg-tg-vload': { const M2 = msgM(); M2.vidAuto = k; msgFileGet(k).catch(x => { M2.vidAuto = null; toast(/expired/i.test(x.message || '') ? 'This video expired. Files sent in chats last one week.' : 'Couldn\'t load this video'); }); break; }
     case 'msg-tg-mic': if (e && e.detail === 0) { if (UI.tgRec) tgRecStop(true); else tgRecStart(true); } break; /* the mouse uses press and release; this is the keyboard */
     case 'msg-tg-recsend': tgRecStop(true); break;
     case 'msg-tg-reccancel': tgRecStop(false); break;
@@ -19422,7 +19482,7 @@ setInterval(() => { try { presTick(); } catch (e) { } }, 5000);
 addEventListener('pagehide', () => { const P = UI.pres; if (P && P.last && !P.hidden && !P.admin) { try { srvJson('POST', '/v1/me/presence', { bye: true, dev: 'desktop' }); } catch (e) { } } });
 const PF_ROLE_L = { listener: 'Listener', artist: 'Artist', producer: 'Producer', manager: 'Manager' };
 function openProfile(h, tab) { const me = (UI.acctSrv || {}).handle; h = h ? String(h).trim().replace(/^@+/, '').toLowerCase() : null; if (h && h === me) h = null;
-  UI.pf = { h, tab: tab || 'posts', d: null, posts: null, edit: null }; openModal('profile'); pfLoad(); }
+  UI.pf = { h, tab: tab || (FEATURES.stream ? 'posts' : 'music'), d: null, posts: null, edit: null }; openModal('profile'); pfLoad(); }
 window.openProfileOf = h => openProfile(h); /* Social's name clicks open this profile window */
 const pfOwn = () => !UI.pf || !UI.pf.h;
 async function pfLoad() { const P = UI.pf; if (!P) return; const h = P.h || (UI.acctSrv || {}).handle;
@@ -19681,7 +19741,7 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
   const who = me ? { handle: Sv.handle, name: Sv.name || A.name || '', bio: Sv.bio, location: Sv.location, website: Sv.website, instagram: Sv.instagram || '', tiktok: Sv.tiktok || '', joined: Sv.joined || d.joined, avatar: AP.avatar, banner: AP.banner, verified: !!Sv.verified, founder: Sv.founder, veteran: Sv.veteran || null, official_community: Sv.official_community || null, roles: Sv.roles || [], counts: { ...(d.counts || {}), ...(Sv.counts || {}) }, artist: Sv.artist, artist_on: !!Sv.artist_on, private: !!Sv.private }
     : { ...d, avatar: profPic(d.avatar), banner: profPic(d.banner), roles: d.roles || [], counts: d.counts || {} };
   const ban = cssUrl(who.banner), av = cssUrl(who.avatar), c = who.counts || {}, web = String(who.website || ''), rels = d.releases || [];
-  const tabs = [['music', 'Music'], ['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media'], ...(me ? [['likes', 'Likes'], ['artist', 'Artist profile']] : [])]; /* owner: Music first (releases, songs and albums in one place); followers, following and friends open from the counts above */
+  const tabs = FEATURES.stream ? [['music', 'Music'], ['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media'], ...(me ? [['likes', 'Likes'], ['artist', 'Artist profile']] : [])] : [['music', 'Music'], ...(me ? [['artist', 'Artist profile']] : [])]; /* owner: Music first (releases, songs and albums in one place); followers, following and friends open from the counts above */
   if (!tabs.some(t => t[0] === P.tab) && !/^(followers|following|friends)$/.test(P.tab)) { P.tab = 'music'; if (who.artist_on && typeof pfTl === 'function') pfTl('songs'); }
   const fol = d.following, btn = me ? `<button class="btn" data-act="pfx-edit">${ico('pen', 14)} Edit profile</button>`
     : d.blocked ? '<button class="btn" disabled>Blocked</button>' : `<button class="btn ${fol ? '' : 'primary'}" data-act="pfx-follow" aria-pressed="${!!fol}">${fol === 'ok' ? ico('userCheck', 15) + ' Following' : fol === 'pending' ? 'Requested' : ico('userPlus', 15) + (d.followsYou ? ' Follow back' : ' Follow')}</button>`;
@@ -19860,15 +19920,16 @@ function renderSettings(m) {
     </section>
     <section class="set-card box" id="ntcard"><h2>Notifications</h2>
       ${setRow('Message notifications', 'New messages pop up in the corner, with Reply, Open and Mute. Not for the chat you have open.', sw('msgToasts', P.msgToasts !== false, 'Message notifications'))}
-      ${setRow('Likes, replies and follows', 'They pop up in the corner too.', sw('socToasts', P.socToasts !== false, 'The Stream notifications'))}
-      ${setRow('Do not disturb', 'No pop-ups at all. The counts on The Stream still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
+      ${FEATURES.stream ? setRow('Likes, replies and follows', 'They pop up in the corner too.', sw('socToasts', P.socToasts !== false, 'The Stream notifications')) : ''}
+      ${setRow('Do not disturb', 'No pop-ups at all. The counts on ' + socName() + ' still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
       ${typeof callSetRows === 'function' ? callSetRows(P) : ''}
       ${setRow('Name me on forwards', 'When someone forwards your messages, the copy says Forwarded from you. Off: it says only Forwarded. Your app puts this choice inside each message.', `<button class="switch" role="switch" aria-checked="${!(msgM() && msgM().fwdNobody)}" aria-label="Name me on forwards" data-act="msg-tg-fwdset"></button>`)}
     </section>
     <section class="set-card box" id="privcard"><h2>Privacy</h2>
       ${apSigned() ? presSwitchRow() : '<p class="faint small" style="margin:0">Sign in to choose what others see about your activity.</p>'}
+      ${msgPinRow()}
     </section>
-    ${apSigned() ? `<section class="set-card box" id="stmcard"><h2>The Stream</h2>${rgSetRow()}${vetSetRow()}</section>` : ''}
+    ${FEATURES.stream && apSigned() ? `<section class="set-card box" id="stmcard"><h2>The Stream</h2>${rgSetRow()}${vetSetRow()}</section>` : ''}
     <section class="set-card box"><h2>CD Player</h2>
       ${setRow('Show the CD when idle', 'When music is playing and the app is idle for a while, the playing CD appears in the viewer. Move the mouse to show the controls again.', seg('setidle', [['0', 'Off'], ['30', '30 s'], ['60', '1 min'], ['120', '2 min'], ['300', '5 min']], String(P.idleCd === undefined ? 60 : P.idleCd), 'pref-idle'))}
     </section>
@@ -19921,6 +19982,8 @@ const obNew = () => !S.ob && (!UI.obHad || (!obData() && !UI.obVer));
 function obAuto() { if (!obNew()) return; const go = (n = 0) => { if (OB.on || S.ob) return; if ((UI.modal || UI.vw || $('#ctx')) && n < 120) return setTimeout(() => go(n + 1), 1000); obStart(false); }; go(); } /* waits for a window that is already open (a restore offer) */
 const OB_APP = STORE_API + '/app';
 const obSignedIn = () => !!(UI.acct && UI.acct.signedIn);
+/* Messages are on by default (owner, 2026-12-01): no PIN. This switch turns them off for this setup; Messages then offers a one-tap Turn on instead. */
+const obMsgRow = () => `<div class="ob-row ob-sw"><span><b>Messages</b><small>On by default. Encrypted chats with other people, made on this computer, with no PIN to remember. Turn off to skip them.</small></span>${sw('msgOn', (S.prefs || {}).msgOn !== false, 'Messages')}</div>`;
 const obLink = (l, act, extra = '') => `<button class="btn sm" data-ob="${act}" ${extra}>${l}</button>`;
 /* PLACEHOLDER before 1.0: a guide for new users that teaches Simple in the CD Creator step by step; Advanced is for Photoshop veterans (docs/placeholders.md #7) */
 const OB_STEPS = [
@@ -19935,11 +19998,11 @@ const OB_STEPS = [
     body: () => { const A = UI.acct;
       if (!A) return '<p class="ob-p">Checking your account…</p>';
       if (!A.available) return '<p class="ob-p">Signing in isn\'t set up in this copy of Compass Music Player. Everything else works on this computer, so you can go on.</p>';
-      if (A.signedIn) return `<p class="ob-p">You're signed in${A.name || A.email ? ' as <b>' + esc(A.name || A.email) + '</b>' : ''}. Your profile, cloud library and phone use this account.</p><p class="ob-note">Your username, picture and roles are in your profile: your picture, top right.</p>`;
+      if (A.signedIn) return `<p class="ob-p">You're signed in${A.name || A.email ? ' as <b>' + esc(A.name || A.email) + '</b>' : ''}. Your profile, cloud library and phone use this account.</p><p class="ob-note">Your username, picture and roles are in your profile: your picture, top right.</p>${obMsgRow()}`;
       return `<p class="ob-p">Sign in to keep your library in the cloud, play it on your phone and claim a username. Signing in opens your browser.</p>
       <div class="ob-row"><button class="btn primary" data-act="acct-in" ${UI.acctBusy ? 'disabled' : ''}>${ico('user', 16)} ${UI.acctBusy ? 'Waiting for the browser…' : 'Sign in with Google'}</button><button class="btn" data-ob="next">Later</button></div>
-      <p class="ob-note">You can sign in at any time from Settings or your picture, top right.</p>`; },
-    sig: () => [UI.acct && UI.acct.available, obSignedIn(), UI.acctBusy, UI.acct && UI.acct.name].join() },
+      <p class="ob-note">You can sign in at any time from Settings or your picture, top right.</p>${obMsgRow()}`; },
+    sig: () => [UI.acct && UI.acct.available, obSignedIn(), UI.acctBusy, UI.acct && UI.acct.name, (S.prefs || {}).msgOn].join() },
   { k: 'home', title: 'Where your music lives', w: 560,
     body: () => { const on = !!(S.cloud && S.cloud.on), ok = obSignedIn(), opt = (k, sel, t, d, dis) => `<button class="ob-opt ${sel ? 'on' : ''}" role="radio" aria-checked="${sel}" data-ob="cloud" data-k="${k}" ${dis ? 'disabled' : ''}><i class="ob-dot" aria-hidden="true"></i><span><b>${t}</b><small>${d}</small></span></button>`;
       return `<div class="ob-opts" role="radiogroup" aria-label="Where your music lives">
@@ -20016,7 +20079,7 @@ function obPlace() { const box = $('#obw'); if (!OB.on || !box) return; const s 
 function obTick() { if (!OB.on) return; const s = OB_STEPS[OB.i]; if (s.sig && s.sig() !== OB.sig && !UI.modal) obPaint(); else obPlace(); } /* what a step shows follows the app (signing in, an import); the spotlight follows its control */
 function obGo(d) { if (!OB.on) return; const j = OB.i + d; if (j < 0) return; if (j >= OB_STEPS.length) return obClose('done'); OB.i = j; obEnter(); }
 function obClose(how, go) { if (!OB.on) return; OB.on = false; clearInterval(OB.t); clearTimeout(OB.fade); const box = $('#obw'); if (box) { box.hidden = true; box.innerHTML = ''; } document.body.classList.remove('ob-open');
-  S.ob = { at: Date.now(), how, v: 1 }; save();
+  S.ob = { at: Date.now(), how, v: 1 }; save(); if (!OB.replay) msgAutoStart(); /* messages come on by themselves unless the switch was turned off */
   if (go) return act(go, { dataset: {} });
   const f = OB.from; if (OB.put && S.view === OB.put && f && (f.view !== S.view || f.libTab !== S.libTab)) { if (f.view === 'collection' && !col(f.colId)) return; S.view = f.view; S.colId = f.colId; S.libTab = f.libTab; refresh(); } /* back to the page it started on, if a step moved you */
   if (how === 'done' && !OB.replay) toast('Setup done. You can run it again from Settings.'); }
@@ -21754,7 +21817,7 @@ const coIsOpen = () => !!(coS().send);
 /* one picker, many callers */
 async function coSendForCollab(opts) {
   opts = opts || {}; if (!coIn()) return toast('Sign in to your Compass account first: collaboration runs through it'); const M = typeof msgM === 'function' ? msgM() : null;
-  if (!M || M.st !== 'ready') return toast('Open The Stream › Messages and turn on Messages first: the invite goes into a chat');
+  if (!M || M.st !== 'ready') return toast('Open ' + (FEATURES.stream ? 'The Stream › ' : '') + 'Messages and turn on Messages first: the invite goes into a chat');
   if (!(await coInfo())) return toast('Collaboration isn\'t available right now');
   let c = opts.colId && col(opts.colId); if (c && (isMine(c) || c.example)) c = null; if (!c) c = coShareable().filter(x => !x.parent)[0] || null; if (!c) return toast('Make a project first');
   const files = (opts.files || []).filter(f => f && (f.file || f.blob || f.path || f.src)).map(f => ({ name: f.name || coBase(f.path) || 'file', kind: f.kind || coKind({ name: f.name || coBase(f.path) }), path: f.path || '', dataDir: f.dataDir || '', file: f.file || f.blob || null, src: f.src || '', on: true, pkg: f.pkg || '' }));
@@ -22011,7 +22074,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'plug-tog': plugToggle(k, el); break;
     case 'sb-window': sbPopOut(); break;
     case 'sb-popin': sbPopIn(); break;
-    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
+    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto' || k === 'msgOn') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
     case 'backup': backupAll(); break;
     case 'restore': if (!confirmBtn(el, 'Click again, then choose the backup')) break; $('#restorefile').click(); break;
     case 'wipe': if (!confirmBtn(el, 'Click again to erase everything')) break; try { localStorage.removeItem(KEY); } catch (e) { } try { indexedDB.deleteDatabase('glassroom'); } catch (e) { } setTimeout(() => location.reload(), 300); break;
@@ -22182,10 +22245,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
       if (!roles.length) return err('Pick at least one.'); el.disabled = true;
       if (!P.username) { const r = await srvJson('POST', '/v1/me/handle', { handle: ($('#ob-name') || {}).value || '' }); if (!r || !r.ok) { el.disabled = false; return err((r && r.error) || "Couldn't claim that name"); } profSet(r.data.profile); }
       const r2 = await srvJson('PUT', '/v1/me/profile', { roles }); if (!r2 || !r2.ok) { el.disabled = false; return err((r2 && r2.error) || "Couldn't save"); }
-      const P2 = profSet(r2.data.profile); closeModal(); toast('Welcome, @' + P2.username); if (S.view === 'settings') renderMain(); })(); break;
+      const P2 = profSet(r2.data.profile); closeModal(); toast('Welcome, @' + P2.username); msgAutoStart(); if (S.view === 'settings') renderMain(); })(); break;
     case 'acct-roles': openModal('onboard'); break;
     case 'acct-pic': $('#acctpic').click(); break;
-    case 'acct-name': { const v = ($('#acct-name') || {}).value || ''; srvJson('POST', '/v1/me/handle', { handle: v }).then(r => { if (!r || !r.ok) return toast((r && r.error) || "Couldn't claim that name"); const P = profSet(r.data.profile); toast('You are @' + P.username); renderMain(); }); break; }
+    case 'acct-name': { const v = ($('#acct-name') || {}).value || ''; srvJson('POST', '/v1/me/handle', { handle: v }).then(r => { if (!r || !r.ok) return toast((r && r.error) || "Couldn't claim that name"); const P = profSet(r.data.profile); toast('You are @' + P.username); msgAutoStart(); renderMain(); }); break; }
     case 'trash-more': UI.trashAll = !UI.trashAll; renderMain(); break;
     case 'recover': recoverOffer(false); break;
     case 'mine-f': S.mineF = k; save(); renderMain(); break;
@@ -22594,7 +22657,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'art-img-rm': { const [kind, ...n] = k.split('|'), name = n.join('|'), key = 'artist:' + kind + ':' + name; DB.del(key); if (srcs[key]) URL.revokeObjectURL(srcs[key]); delete srcs[key]; if (S.artists && S.artists[name]) { delete S.artists[name][kind]; delete S.artists[name][kind + 'Cover']; } save(); refresh(); break; }
     case 'feat-open': openFeatures(id || S.editId); break;
     case 'fx-pick': fxPick(+el.dataset.n); break;
-    case 'fx-prof': fxRead(); closeModal(); socFromModal(); socProfile(k); break;
+    case 'fx-prof': fxRead(); closeModal(); if (!FEATURES.stream) { openProfile(k); break; } socFromModal(); socProfile(k); break;
     case 'fx-rm': fxRead(); UI.fx.list.splice(+el.closest('.fx-row').dataset.fx, 1); fxPaint(); break;
     case 'fx-more': { const d = $('.fx-det', el.closest('.fx-row')); d.hidden = !d.hidden; break; }
     case 'fx-ok': fxSave(); break;
@@ -23421,7 +23484,7 @@ async function linkProj(tr, daw, f) {
   const role = await askText('What is this project for?', lp === 'i' ? 'Instrumental' : lp === 'a' ? 'Audio' : lp === 's' ? 'Song' : (tr.links || []).length ? 'Instrumental' : 'Song'); if (role == null) return; tr = trk(cowId(tr.id)) || tr; /* bh-cow */
   tr.links = [...(tr.links || []), { daw, path: f, role: role.trim().slice(0, 40), ...(lp ? { part: lp } : {}), at: Date.now() }]; save(); refresh(); if (UI.modal && UI.modal.kind === 'trackmenu') openModal('trackmenu', tr.id); if (UI.modal && UI.modal.kind === 'details') dsRe(); /* the Details sheet shows Open in… now */ toast(`Linked ${f.split(/[\\/]/).pop()} to ${dispTitle(tr)}`); // the DAW logo shows at once
 }
-function askText(title, value, max) { return new Promise(res => { openModal('ask', null, { title, value, max }); UI.nameResolve = res; }); }
+function askText(title, value, max, o) { return new Promise(res => { openModal('ask', null, { title, value, max, ...(o || {}) }); UI.nameResolve = res; }); }
 function startRename(id) {
   const n = $(`[data-rename="${id}"]`); if (!n) return; const f = findLayer(id); if (!f) return;
   const inp = document.createElement('input'); inp.className = 'ps-in rename'; inp.value = layerName(f.L); n.replaceWith(inp); inp.focus(); inp.select();
@@ -24178,7 +24241,7 @@ addEventListener('blur', closeCtx); addEventListener('resize', closeCtx);
   modsLoad().then(async () => { /* owner: the custom theme presets (Midnight, Forest, Rose, OLED Black, Sand, Ice) are always there: the built-in Themes mod installs itself once if it is missing */
     if (S.modsAuto || !(window.tpDesktop && tpDesktop.mods && tpDesktop.mods.get) || MODS.list.some(m => m.id === 'compass-themes')) { if (MODS.list.some(m => m.id === 'compass-themes') && !(S.mods || {})['compass-themes'] && !S.modsAuto) { S.mods = { ...(S.mods || {}), 'compass-themes': true }; S.modsAuto = 1; save(); await modsLoad(); } return; }
     try { const r = await tpDesktop.mods.get('themes'); if (r && r.ok) { S.mods = { ...(S.mods || {}), [r.id]: true }; S.modsAuto = 1; save(); await modsLoad(); if (S.view === 'settings') renderMain(); } } catch (e) { } });
-  acctLoad(); setTimeout(storeKits, 4000); setTimeout(() => storageCheck(), 8000);
+  acctLoad(); featuresLoad(); setTimeout(storeKits, 4000); setTimeout(() => storageCheck(), 8000);
   obBoot(); setTimeout(obAuto, 1800); /* bh-onboard: the first-run setup, for new users only (before this version is recorded) */
   if (window.tpDesktop) { const was = S.lastVer, now = APP_VERSION; if (was && was !== now) { S.updLog = [{ v: now, from: was, at: Date.now(), fix: !!S.pendingFix && S.pendingFix === now }, ...(S.updLog || [])].slice(0, 40); S.pendingFix = null; } S.lastVer = now; saveSoon(); }
   if (window.tpDesktop && tpDesktop.onLiveReady) tpDesktop.onLiveReady(v => { S.pendingFix = String(v); saveSoon(); const go = () => { if (S.playing || UI.modal || UI.vw || (UI.ut && UI.ut.win) || document.querySelector('.inl-edit')) return setTimeout(go, 5000); save(); tpDesktop.liveReload(); }; const why = () => S.playing ? 'when playback stops' : UI.modal ? 'when you close this window' : (UI.vw || (UI.ut && UI.ut.win)) ? 'when you close the viewer' : document.querySelector('.inl-edit') ? 'when you finish editing' : '';

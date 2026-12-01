@@ -961,7 +961,10 @@ html.wm-page #view { padding: 0 !important; overflow: hidden; }
   html.wm-page:has(#mini:not([hidden])) .wm { bottom: 96px; } .wm-hb { display: none !important; } }
 /* the Messages button and its unread count (phones: top bar; computers: the sidebar) */
 [data-go="messages"] { position: relative; } .wm-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff4d5e; color: #fff; font: 700 12px/20px Arial, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
-nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-shadow: none; } @media (max-width: 899.98px) { nav > :is([data-go="messages"], [data-go="settings"], [data-go="cd"]) { display: none; } } /* phones: the bar is Library, The Stream (waterfall) and Store; Messages is a part of The Stream, and the CD Player opens from an album */ /* below the sidebar breakpoint the bottom bar is a 3-column grid (Library, the disc, Store); Messages and Settings live in the header there, not as a wrapped 4th item */
+nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-shadow: none; }
+/* The Stream is off (FEAT.stream): phones get Messages in the bar (Library, Messages, Store) and no Messages button in the top bar; Stream chips are hidden */
+@media (max-width: 899.98px) { html.no-stream nav > [data-go="messages"] { display: flex; } html.no-stream .wm-hb { display: none !important; } html.no-stream nav [data-go="messages"] .wm-badge { position: absolute; top: 7px; left: calc(50% + 6px); margin: 0; } html.no-stream nav [data-go="messages"] { position: relative; } }
+html.no-stream .stm-cb { display: none !important; } @media (max-width: 899.98px) { nav > :is([data-go="messages"], [data-go="settings"], [data-go="cd"]) { display: none; } } /* phones: the bar is Library, The Stream (waterfall) and Store; Messages is a part of The Stream, and the CD Player opens from an album */ /* below the sidebar breakpoint the bottom bar is a 3-column grid (Library, the disc, Store); Messages and Settings live in the header there, not as a wrapped 4th item */
 /* setup and unlock */
 .wm-setup { max-width: 460px; margin: 8px auto; display: flex; flex-direction: column; gap: 8px; } .wm-setup > svg { color: var(--acc); margin: 10px 0 0; } .wm-setup h2 { margin: 6px 0 0; font-size: 24px; }
 .wm-setup p { margin: 0; color: var(--ink2); line-height: 1.5; font-size: 16.5px; } .wm-setup .btn { height: 52px; font-size: 17px; } .wm-note2 { font-size: 14.5px !important; }
@@ -1234,6 +1237,11 @@ const I = { // 2D icons
   seal: '<svg class="seal" width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#0b0b0c" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
 const song = n => n.split(/[\\/]/).pop().replace(/\\.[^.]+$/, '').replace(/^\\d+\\s*[-.]?\\s*/, ''), isImg = n => /^cover\\./i.test(n);
 const coverUrl = id => '/v1/store/' + encodeURIComponent(id) + '/cover', MOVIE = 'sxteen-ways-movie';
+/* FEAT.stream (owner, 2026-12-01): The Stream is cut from the launch. One flag hides it here too (the bar is Library, Messages, Store; no Feed,
+   Stream or Communities; no Stream chips). The admin panel's Features switch turns it back on: GET /v1/features is read at start, and the last answer is kept. */
+const FEAT = { stream: false }; try { FEAT.stream = localStorage.getItem('feat.stream') === '1'; } catch (e) { }
+document.documentElement.classList.toggle('no-stream', !FEAT.stream);
+fetch('/v1/features', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; const on = j.stream === true; try { localStorage.setItem('feat.stream', on ? '1' : '0'); } catch (e) { } if (on !== FEAT.stream) { FEAT.stream = on; document.documentElement.classList.toggle('no-stream', !on); try { render(); } catch (e) { } } }).catch(() => { });
 let st = { tab: 'library', chip: localStorage.getItem('chip') === 'albums' ? 'albums' : 'projects', /* two choices only: Projects or Albums */ sort: localStorage.getItem('sort') || 'recent', layout: localStorage.getItem('layout') || 'grid', mine: null, store: null, cloud: null, open: null, proj: null, folder: null, acct: false, q: '' };
 let Q = { list: [], i: -1, rel: null, t: null };
 const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 220); }, 2400); };
@@ -1312,7 +1320,7 @@ async function saveProfile(p) { const b = {}, clear = [];
   if (clear.length) b.clear = clear;
   if (!Object.keys(b).length) return; const j = await apiM('PUT', '/v1/me/profile', b).catch(e => { report('profile-save', e); throw e; }); const was2 = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was2, st.prof); }
 async function claimName(raw) { const n = String(raw || '').trim().replace(/^@+/, '').toLowerCase(); if (!/^[a-z0-9_.]{2,20}$/.test(n)) throw new Error('Use 2 to 20 letters, numbers, _ or .'); if (n === st.prof.username) return n;
-  const j = await apiM('POST', '/v1/me/handle', { handle: n }); const was = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was, st.prof); return st.prof.username; }
+  const j = await apiM('POST', '/v1/me/handle', { handle: n }); const was = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was, st.prof); try { localStorage.setItem('wm.auto', '1'); } catch (e) { } if (typeof wmInit === 'function' && (!WM || WM.st !== 'ready')) wmInit(true); return st.prof.username; }
 /* after you edit your name, @handle, bio or picture: every cached author on screen (feeds, threads, profiles, songs) shows the new values at once, not after a reload */
 function mMeChanged(old, nu) {
   const oh = old && old.username, nh = nu && nu.username; if (!oh || !nu) return; const seen = new WeakSet(); let n = 0;
@@ -1461,7 +1469,7 @@ function cdHide() { cdArtOff(); const c = $('#cd'); if (!c || c.hidden) return; 
 function getAppSheet() { const ua = navigator.userAgent || '', mac = /Mac/.test(ua) && !/iPhone|iPad/.test(ua), win = /Win/.test(ua), go = k => { location.href = '/download/' + k; };
   sheet('Get Compass Music Player', [{ label: 'Windows' + (win ? ' (this computer)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('windows') }, { label: 'Mac with Apple silicon (M1 or later)' + (mac ? ' (likely this Mac)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-arm') }, { label: 'Mac with Intel', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-intel') }, { label: 'The Mac version is a test build: the first time, right-click the app and choose Open.', disabled: true }]); }
 (function () { const b = document.getElementById('getapp'); if (!b) return; b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Get desktop app</span>'; b.onclick = getAppSheet; b.hidden = false; })();
-function renderNav() { const t = [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>'], ['cd', I.mp, ''], ['store', I.store, 'Store'], ['messages', I.chat || '', 'Messages'] /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; /* computer screens: Settings in the sidebar (owner) */
+function renderNav() { const t = [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ...(FEAT.stream ? [['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>']] : [['messages', I.chat || '', 'Messages']]), ['cd', I.mp, ''], ['store', I.store, 'Store'], ...(FEAT.stream ? [['messages', I.chat || '', 'Messages']] : []) /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; /* computer screens: Settings in the sidebar (owner) */
   $('#nav').innerHTML = t.map(([k, ic, l]) => '<button data-go="' + k + '" class="' + (k === 'cd' ? 'mid' : '') + (k === navAt() ? ' on' : '') + '" aria-label="' + (k === 'stream' ? 'The Stream' : (l || 'CD Player')) + '">' + ic + '<span>' + (l || 'CD Player') + '</span></button>').join(''); wmBadge(); /* bh-web-messages */ }
 /* computer screens: hide or show the sidebar (remembered), like the desktop app's arrow */
 (function sideToggle() { const b = document.getElementById('sidex'); if (!b) return; if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) { document.documentElement.classList.add('is-phone'); document.documentElement.classList.remove('side-off'); b.hidden = true; return; } /* phones never get the wide sidebar toggle */ const paint = () => { const off = document.documentElement.classList.contains('side-off'); b.innerHTML = off ? I.chevR : I.chevL; b.setAttribute('aria-label', off ? 'Show sidebar' : 'Hide sidebar'); b.title = off ? 'Show sidebar' : 'Hide sidebar'; };
@@ -1476,6 +1484,7 @@ function render() { wmPage(false); /* bh-web-messages: leaves the Messages page'
   if (st.acct) return renderAccount();
   if (st.proj) return renderProject(st.proj);
   if (st.open) return renderAlbum();
+  if (st.tab === 'stream' && !FEAT.stream) st.tab = 'messages'; /* The Stream is cut from the launch: its old links land on Messages */
   if (st.tab === 'stream') return stmRender(); /* The Stream: Feed, Stream, Communities (Messages is its own tab) */
   if (st.tab === 'messages') return wmRender(); /* bh-web-messages */
   if (st.tab === 'store') return renderStore();
@@ -1516,16 +1525,16 @@ async function pplFollow(x, repaint) { if (!auth.currentUser) return signIn();
   if (x.following) return sheet((x.following === 'pending' ? 'Cancel your follow request to @' : 'Unfollow @') + x.handle + '?', [{ label: x.following === 'pending' ? 'Cancel request' : 'Unfollow', danger: true, icon: AI.following, run: () => go(true) }]);
   go(false); }
 function srPaint() { const el = $('#srv-res'); if (!el) return; const R = st.sr, t = st.sqt || 'all'; if (!R) { el.innerHTML = ''; return; }
-  const us = R.users || [], ps = R.posts || [];
+  const us = R.users || [], ps = FEAT.stream ? R.posts || [] : [];
   el.innerHTML = (t !== 'posts' && us.length ? '<p class="sec-h">People</p><div class="ppls">' + us.map(pplRow).join('') + '</div>' : '')
     + (t !== 'people' && ps.length ? '<p class="sec-h">Posts</p><div class="sr-posts">' + ps.map(x => '<div class="sr-post" role="link" tabindex="0" data-uh2="' + esc(x.author.handle) + '">' + postHTML(x, x.author) + '</div>').join('') + '</div>' : '')
     + (R.err ? '<div class="empty">' + esc(R.err) + '</div>' : R.busy && !us.length && !ps.length ? '<div class="empty faint">Searching…</div>' : (t === 'people' && !us.length) || (t === 'posts' && !ps.length) ? '<div class="empty">' + (t === 'posts' && R.q.trim().length < 2 ? 'Type at least two letters to search posts.' : 'No ' + (t === 'people' ? 'people' : 'posts') + ' for “' + esc(R.q) + '”.') + '</div>' : '');
   pplWire(el, us, srPaint); el.querySelectorAll('[data-uh2]').forEach(b => b.onclick = e => { if (e.target.closest('.msb, button.msb-p, input')) return; rGo('#/u/' + encodeURIComponent(b.dataset.uh2)); }); }
 function renderSearch() { const q = st.q.trim().toLowerCase(), L = q ? items().filter(x => (x.title + ' ' + (x.sub || '')).toLowerCase().includes(q)) : [], S = q && st.store ? st.store.filter(r => (r.title + ' ' + r.artist).toLowerCase().includes(q)) : [];
   if (!st.store) loadStore().then(() => st.tab === 'search' && render()).catch(() => {}); if (auth.currentUser && (!st.mine || !st.cloud)) { Promise.all([st.mine ? 0 : loadMine(), st.cloud ? 0 : loadCloud().catch(() => { st.cloud = { cols: [], tracks: [] }; })]).then(() => st.tab === 'search' && render()); }
-  const t = st.sqt || 'all'; srvSearch(st.q);
-  V.innerHTML = header('Search') + '<label class="search">' + I.search + '<input id="sq" type="search" placeholder="People, posts, albums, projects" value="' + esc(st.q) + '" autocomplete="off" aria-label="Search people, posts, albums and projects"></label>'
-    + '<div class="pf-tabs sr-seg" role="tablist">' + [['all', 'All'], ['people', 'People'], ['posts', 'Posts']].map(([k, l]) => '<button role="tab" data-sqt="' + k + '" aria-selected="' + (t === k) + '" class="' + (t === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'
+  const t = FEAT.stream ? st.sqt || 'all' : st.sqt === 'people' ? 'people' : 'all'; srvSearch(st.q);
+  V.innerHTML = header('Search') + '<label class="search">' + I.search + '<input id="sq" type="search" placeholder="' + (FEAT.stream ? 'People, posts, albums, projects' : 'People, albums, projects') + '" value="' + esc(st.q) + '" autocomplete="off" aria-label="Search people, posts, albums and projects"></label>'
+    + '<div class="pf-tabs sr-seg" role="tablist">' + [['all', 'All'], ['people', 'People']].concat(FEAT.stream ? [['posts', 'Posts']] : []).map(([k, l]) => '<button role="tab" data-sqt="' + k + '" aria-selected="' + (t === k) + '" class="' + (t === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'
     + '<div id="srv-res"></div>'
     + (q && t === 'all' ? (L.length ? '<p class="sec-h">Your Library</p><div class="list">' + L.map(x => cardHTML({ ...x })).join('') + '</div>' : '') + (S.length ? '<p class="sec-h">Store</p><div class="list">' + S.map(r => '<div class="row"><button data-store="' + esc(r.id) + '" style="display:contents"><span class="art" style="background-image:url(\\'' + coverUrl(r.id) + '\\')"></span><span style="min-width:0;text-align:left"><b>' + esc(r.title) + '</b><small>' + esc(r.artist) + '</small></span></button><span></span></div>').join('') + '</div>' : '') + (!L.length && !S.length && !(st.sr && ((st.sr.users || []).length || (st.sr.posts || []).length || st.sr.busy)) ? '<div class="empty">No matches.</div>' : '') : q ? '' : '<div class="empty faint">Find people by @username, name or artist name, posts by their words or a song’s title, and albums in your Library and the Store.</div>');
   srPaint(); V.querySelectorAll('[data-sqt]').forEach(b => b.onclick = () => { st.sqt = b.dataset.sqt; render(); });
@@ -3717,7 +3726,7 @@ async function shareLink(url, title) { try { if (navigator.share) { await naviga
 let rLast = null;
 function routeParse() { const p = (location.hash || '').replace(/^#\\/?/, '').split('/'), k = p[0] || ''; let v = ''; try { v = decodeURIComponent(p[1] || ''); } catch (e) { }
   const hd = v.trim().replace(/^@+/, '').toLowerCase();
-  st.artist = k === 'artist' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.uview = k === 'u' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.bmk = k === 'bookmarks'; /* bh-social-x */ if (k === 'stream' || k === 'social' || k === 'feed') st.tab = 'stream'; /* old links to Social and Feed land on The Stream */
+  st.artist = k === 'artist' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.uview = k === 'u' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.bmk = k === 'bookmarks'; /* bh-social-x */ if (k === 'stream' || k === 'social' || k === 'feed') st.tab = FEAT.stream ? 'stream' : 'messages'; /* old links to Social and Feed land on The Stream */
   if (k === 'album' && v) { st.open = v; st.openRouted = true; } else if (st.openRouted) { st.open = null; st.openRouted = false; }
   rLast = location.hash || ''; }
 function route() { routeParse(); render(); V.scrollTop = (st.scrolls || {})[rLast] || 0; apBarPaint(); }
@@ -3898,12 +3907,12 @@ function renderUser() { const h = st.uview, P = st.prof;
   if (!o) { V.innerHTML = '<div class="pf ap-nodata"><div class="pf-bar solid"><button class="ap-fb" id="pfback" aria-label="Back">' + I.chevL + '</button><b class="ap-bt">@' + esc(h) + '</b></div>' + (c.err ? '<div class="empty"><p><b>' + (c.err.status === 404 ? 'This profile doesn’t exist' : 'This profile didn’t load') + '</b></p><p>' + esc(c.err.status === 404 ? 'Nobody has the username @' + h + '.' : c.err.message) + '</p></div>' : '<div class="empty">Loading…</div>') + '</div>'; $('#pfback').onclick = rBack; return; }
   pfRender({ me: false, handle: o.handle, name: o.name, avatar: o.avatar, banner: o.banner, verified: o.verified, founder: o.founder, bio: o.bio, location: o.location, website: o.website, instagram: o.instagram || '', tiktok: o.tiktok || '', joined: o.joined, counts: o.counts || {}, releases: o.releases || [], artist_on: o.artist_on, artist: o.artist,
     veteran: o.veteran || null, official_community: o.official_community || null, activity: o.activity, collection: o.collection || [], collectionHidden: !!o.collectionHidden, limited: !!o.limited, priv: !!o.private, following: o.following || null, followsYou: !!o.followsYou, friend: !!o.friend, blocked: !!o.blocked, self: !!o.me }); }
-function pfRender(o) { const tabs = [['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media']].concat(o.artist_on ? [['songs', 'Songs']] : []).concat(o.me ? [['likes', 'Likes']] : []).concat([['followers', 'Followers'], ['following', 'Following'], ['friends', 'Friends'], ['collection', 'Collection']]).concat((o.releases || []).length ? [['releases', 'Releases']] : []);
-  if (!tabs.some(t => t[0] === st.ptab)) st.ptab = 'posts';
+function pfRender(o) { const tabs = (FEAT.stream ? [['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media']] : []).concat(o.artist_on ? [['songs', 'Songs']] : []).concat(o.me ? [['likes', 'Likes']] : []).concat([['followers', 'Followers'], ['following', 'Following'], ['friends', 'Friends'], ['collection', 'Collection']]).concat((o.releases || []).length ? [['releases', 'Releases']] : []);
+  if (!tabs.some(t => t[0] === st.ptab)) st.ptab = tabs[0][0]; /* (Posts, or with The Stream off the first tab) */
   const c = o.counts || {}, web = safeHref(o.website), jd = o.joined ? new Date(msOf(o.joined)) : null, joined = jd && !isNaN(jd) ? jd.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '', fo = o.following;
   const folBtn = o.me || o.self ? '' : '<button class="btn pf-fol' + (fo ? ' on' : '') + '" id="pffol" aria-pressed="' + !!fo + '">' + (fo === 'ok' ? 'Following' : fo === 'pending' ? 'Requested' : o.followsYou ? 'Follow back' : 'Follow') + '</button>';
   let x = '<div class="pf' + (o.me ? ' me' : '') + '"><div class="pf-bar">' + (o.me ? '' : '<button class="ap-fb" id="pfback" aria-label="Back" title="Back">' + I.chevL + '</button>') + '<b class="ap-bt">' + esc(o.name || '@' + o.handle) + '</b>'
-    + (o.me ? '<button class="ap-fb" id="pfbmk" aria-label="Saved" title="Saved">' + MI.bm + '</button><button class="ap-fb" data-go="search" aria-label="Search" title="Search">' + I.search + '</button><button class="ap-fb" id="pfset" aria-label="Settings" title="Settings">' + I.gear + '</button>' : '<button class="ap-fb" id="pfshare" aria-label="Share" title="Share">' + I.share + '</button><button class="ap-fb" id="pfmore" aria-label="More" title="More">' + I.more + '</button>') + '</div>'
+    + (o.me ? (FEAT.stream ? '<button class="ap-fb" id="pfbmk" aria-label="Saved" title="Saved">' + MI.bm + '</button>' : '') + '<button class="ap-fb" data-go="search" aria-label="Search" title="Search">' + I.search + '</button><button class="ap-fb" id="pfset" aria-label="Settings" title="Settings">' + I.gear + '</button>' : '<button class="ap-fb" id="pfshare" aria-label="Share" title="Share">' + I.share + '</button><button class="ap-fb" id="pfmore" aria-label="More" title="More">' + I.more + '</button>') + '</div>'
     + '<div class="pf-ban"' + (o.banner ? ' style="' + bgu(o.banner) + '"' : '') + '>' + (o.me ? '<button class="pf-banpick" id="banpick" aria-label="Change your header picture" title="Change your header picture">' + AI.cam + '</button>' : '') + '</div>'
     + '<div class="pf-row">' + (o.me ? '<button class="av-pick pf-av" id="avpick" title="Change your picture" aria-label="Change your picture">' + avHTML(o.avatar, o.name || o.handle) + (o.activity && o.activity.online ? PDOT : '') + '<span class="av-cam" aria-hidden="true">' + icn(AI.cam, 16) + '</span></button>' : '<span class="pf-av">' + avHTML(o.avatar, o.name || o.handle) + (o.activity && o.activity.online ? PDOT : '') + '</span>') + '<span class="grow"></span>' + (o.me ? '<button class="btn ghost pf-edit" id="pfedit">Edit profile</button>' : folBtn) + '</div>'
     + '<h1 class="pf-name">' + esc(o.name || (o.handle ? '@' + o.handle : 'You')) + whoB(o, 23) + '</h1>' + stmCbFor(o.handle)
@@ -4133,13 +4142,14 @@ function renderPSet() { const u = auth.currentUser, i = st.cinfo || {};
     + (THEME_DEV ? '<div class="acc-box"><b>Theme</b><p>' + esc((THEMES.find(t => t[0] === themePick()) || [])[1] || '') + ' · ' + (tonePick() === 'light' ? 'Light' : 'Dark') + '. It follows Compass Music Player on your computer; change it here for this device.</p><button class="btn ghost sm" data-settings="1" style="margin-top:10px">Change theme</button></div>' : '<div class="acc-box"><b>Theme</b><p>' + (tonePick() === 'light' ? 'Light' : 'Dark') + '. Themes you get here (some come with albums) work in the Compass Music Player desktop app and on your phone.</p><button class="btn ghost sm" data-settings="1" style="margin-top:10px">Light or dark</button></div>')
     + '<div class="acc-box"><div class="cs-row"><div><b>Playback sync</b><p>Off by default: each device plays its own music. Turn it on to share playback with your computer and other devices: each shows what the other plays and can control it. Songs that are only on your computer still play either way.</p></div><button class="cs-sw" id="hubsw" role="switch" aria-checked="' + hubSyncOn() + '" aria-label="Playback sync"></button></div></div>'
     + '<div class="acc-box"><div class="cs-row"><div><b>Show my activity</b><p>' + ((st.pres || {}).admin ? 'Hidden by an administrator.' : 'Others see when you are online, what you do and what you play; off hides all of it. A project’s name shows only if that project allows it.') + '</p></div><button class="cs-sw" id="pressw2" role="switch" aria-checked="' + !((st.pres || {}).hidden || (st.pres || {}).admin) + '" aria-label="Show my activity"' + ((st.pres || {}).admin ? ' disabled' : '') + '></button></div></div>'
+    + (WM && WM.st === 'ready' ? (WM.backup === undefined ? (WM.backup = null, wmBackupInfo().then(() => { if (st.acct && st.pset) render(); }), '') : '') + '<div class="acc-box"><b>Messages PIN</b><p>' + (WM.backup && WM.backup.exists ? 'A PIN is set. You will enter it to read your messages on another phone or computer.' : 'Messages are on without a PIN. Set one only if you want to read your messages on another phone or computer. Compass can’t recover it.') + '</p><button class="btn ghost sm" id="wmpinb" style="margin-top:10px">' + (WM.backup && WM.backup.exists ? 'Change PIN' : 'Set a PIN') + '</button></div>' : '')
     + psIdeasHTML()
     + '<div class="acc-box"><b>Cloud library</b><p>' + (i.limit ? (i.bytes / 1024 ** 3).toFixed(2) + ' GB of ' + (i.limit / 1024 ** 3).toFixed(0) + ' GB used' : 'Your projects on every device.') + '</p><button class="btn ghost sm" data-cset="1" style="margin-top:10px">Manage cloud library</button></div>'
     + '<div class="acc-box"><b>Desktop app</b><p>Compass Music Player for Windows and Mac: the CD Creator, your projects and DAW files.</p><button class="btn sm" data-getapp="1" style="margin-top:10px">Get desktop app</button></div>'
     + '<button class="btn ghost" id="out" style="width:100%;margin-top:18px">Sign out</button></div>';
   $('#psback').onclick = () => { st.pset = false; render(); V.scrollTop = 0; };
   $('#hubsw').onclick = () => { const on = !hubSyncOn(); try { localStorage.setItem('compass.hubSync', on ? '1' : '0'); } catch (e) { } $('#hubsw').setAttribute('aria-checked', String(on)); hubResync(); toast(on ? 'Playback sync is on' : 'Playback sync is off on this device'); };
-  $('#pressw2').onclick = presToggle;
+  $('#pressw2').onclick = presToggle; { const pb = $('#wmpinb'); if (pb) pb.onclick = wmPinSheet; }
   $('#out').onclick = () => auth.signOut().then(() => { st.acct = false; st.pset = false; st.prof = null; render(); });
   if (!st.cinfo) api('/v1/cloud').then(x => { st.cinfo = x; if (st.acct && st.pset) render(); }).catch(() => { }); }
 
@@ -4289,7 +4299,7 @@ STM.cb = {};
 const stmCbDate = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 function stmCbHTML(c, small) { if (!c || !c.slug) return ''; const t = c.label + ' · joined ' + stmCbDate(c.since);
   return '<span class="stm-cb' + (small ? ' sm' : '') + '" tabindex="0" role="button" data-stmcb="' + esc(c.slug) + '" data-tip="' + esc(c.name) + '&#10;' + esc(t) + '" aria-label="' + esc(c.name) + ', ' + esc(t) + '"><i class="stm-cbi" style="' + (c.avatar ? bgu(c.avatar) : '') + '">' + (c.avatar ? '' : esc(c.name.slice(0, 1).toUpperCase())) + '</i><b>' + esc(c.name) + '</b></span>'; }
-function stmCbFor(h) { h = String(h || '').toLowerCase(); if (!h || !auth.currentUser) return ''; const v = STM.cb[h]; if (v === undefined) { STM.cb[h] = false; api('/v1/u/' + encodeURIComponent(h) + '/community').then(j => { STM.cb[h] = j.community || null; }).catch(() => { STM.cb[h] = null; }).then(() => { if (STM.cb[h] && st.uview === h) render(); }); return ''; } return v ? stmCbHTML(v) : ''; }
+function stmCbFor(h) { h = String(h || '').toLowerCase(); if (!FEAT.stream || !h || !auth.currentUser) return ''; const v = STM.cb[h]; if (v === undefined) { STM.cb[h] = false; api('/v1/u/' + encodeURIComponent(h) + '/community').then(j => { STM.cb[h] = j.community || null; }).catch(() => { STM.cb[h] = null; }).then(() => { if (STM.cb[h] && st.uview === h) render(); }); return ''; } return v ? stmCbHTML(v) : ''; }
 (function () { let tm = null; const show = b => { document.querySelectorAll('.stm-cb.open').forEach(x => { if (x !== b) x.classList.remove('open'); }); b.classList.toggle('open'); clearTimeout(tm); if (b.classList.contains('open')) tm = setTimeout(() => b.classList.remove('open'), 5000); };
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.stm-cb'); if (!b) { document.querySelectorAll('.stm-cb.open').forEach(x => x.classList.remove('open')); return; } e.preventDefault(); e.stopPropagation(); if (b.classList.contains('open') && b.dataset.stmcb) { b.classList.remove('open'); st.tab = 'stream'; STM.sub = 'comm'; st.acct = false; st.uview = null; STM.comm.cur = null; render(); stmCommOpen(b.dataset.stmcb); return; } show(b); }, true);
   document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest('.stm-cb'); if (b) { e.preventDefault(); show(b); } }); })();
@@ -4547,7 +4557,7 @@ async function wmInit(force) {
     const r = await apiM('GET', '/v1/msg/identity'), server = r.identity; WM.banned = r.banned ? r.bannedText || 'Your account can’t send messages.' : null; const local = await WDB.get('keys:' + u.uid).catch(() => null); WM.server = server;
     const got = await Promise.all(['names', 'skeys', 'known', 'meta', 'e2e', 'metan', 'ikeys'].map(k => WDB.get(k + ':' + u.uid).then(v => v || {}).catch(() => ({}))));
     [WM.names, WM.skeys, WM.known, WM.meta, WM.e2eSeen, WM.metaN, WM.ikeys] = got;
-    if (!server) { WM.st = 'new'; return wmPaint(); }
+    if (!server) { if (wmAutoOn()) return wmSetup(null); WM.st = 'new'; return wmPaint(); }
     if (local && local.identity && wmSame(local.identity.pub, server)) { WM.id = local.identity; WM.dev = local.device; await wmDevice(); return wmReady(); }
     await wmBackupInfo(); WM.st = WM.backup.exists && !WM.backup.locked ? 'pin' : 'locked'; wmPaint();
   } catch (e) { if (WM) { WM.st = 'err'; WM.err = e.message || String(e); wmPaint(); } }
@@ -4563,17 +4573,25 @@ async function wmDevice() {
     catch (e) { if (i === 0 && /taken|signed by/i.test(e.message || '')) { WM.dev = null; continue; } throw e; } /* removed elsewhere: a new device */
   }
 }
+/* Messages are on by default (owner, 2026-12-01) and need no PIN: a new profile turns them on (claimName sets wm.auto); an existing account without them gets a one-tap Turn on.
+   A PIN is only for reading your messages on another device; it is set later in Settings (wmPinSheet). */
+const wmAutoOn = () => { try { return localStorage.getItem('wm.auto') === '1'; } catch (e) { return false; } };
 async function wmSetup(pin) {
-  const E = wmE(); WM.st = 'busy'; WM.busyText = 'Making your keys…'; wmPaint();
+  const E = wmE(); WM.st = 'busy'; WM.busyText = 'Turning on messages…'; wmPaint();
   try {
     const id = await E.createIdentity(WM.uid); await apiM('POST', '/v1/msg/identity', { ecdh: id.pub.ecdh, sign: id.pub.sign, reset: !!WM.resetting });
-    WM.busyText = 'Saving the PIN backup…'; wmPaint(); let bad = null;
-    try { await apiM('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); } catch (e) { bad = e; }
-    WM.id = await wmLock(id); WM.server = id.pub; WM.dev = null; await wmDevice(); WM.resetting = false;
+    let bad = null; if (pin) { WM.busyText = 'Saving the PIN backup…'; wmPaint();
+      try { await apiM('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); } catch (e) { bad = e; } }
+    try { localStorage.removeItem('wm.auto'); } catch (e) { }
+    WM.id = pin ? await wmLock(id) : id; /* with no PIN the identity stays exportable until a PIN is set (wmPinSheet), which then locks it */ WM.server = id.pub; WM.dev = null; await wmDevice(); WM.resetting = false;
     if (bad) toast('Messages are on, but the PIN backup didn’t save: ' + (bad.message || 'try again later')); else toast('Encrypted messages are on');
     wmReady();
   } catch (e) { WM.st = 'new'; WM.pinErr = e.message || String(e); wmPaint(); }
 }
+function wmPinSheet() { if (!WM || WM.st !== 'ready' || !WM.id) return toast('Open Messages first');
+  wmSheet('<p class="wm-p">Use 4 to 12 digits. You will need it to read your messages on another phone or computer. Compass can’t recover it.</p><label class="wm-lab" for="wm-np1">PIN</label><input class="wm-in" id="wm-np1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><label class="wm-lab" for="wm-np2">PIN again</label><input class="wm-in" id="wm-np2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><p class="wm-err" id="wm-npe"></p><div class="wm-btns"><button class="btn ghost" data-wm="close">Cancel</button><button class="btn wm-main" id="wm-npgo">Save PIN</button></div>', 'Set a messages PIN');
+  $('#wm-npgo').onclick = async () => { const a = $('#wm-np1').value, b = $('#wm-np2').value, er = t => { $('#wm-npe').textContent = t; }; if (!/^\\d{4,12}$/.test(a)) return er('Use 4 to 12 digits'); if (a !== b) return er('The two PINs aren’t the same');
+    try { await apiM('PUT', '/v1/msg/backup', await wmE().createPinBackup(WM.id, a)); WM.id = await wmLock(WM.id); await WDB.put('keys:' + WM.uid, { identity: WM.id, device: WM.dev }); wmClose(); await wmBackupInfo(); toast('Messages PIN saved'); if (st.acct && st.pset) render(); } catch (e) { er(e.message || 'The PIN didn’t save'); } }; }
 async function wmRestore(pin) {
   const E = wmE(), B = WM.backup || {}; WM.st = 'busy'; WM.busyText = 'Checking your PIN…'; wmPaint();
   try {
@@ -4639,7 +4657,7 @@ function wmParse(kind, j) {
   if (kind === 'meta') { out.hidden = true; out.about = s(j.about, 500); out.photo = j.photo ? wmImgRef(j.photo) : null; }
   return out;
 }
-function wmPreview(p) { if (!p) return ''; if (p.deleted) return 'Message deleted'; if (p.bad) return 'Couldn’t decrypt this message';
+function wmPreview(p) { if (!p) return ''; if (p.deleted) return 'Message unsent'; if (p.bad) return 'Couldn’t decrypt this message';
   return (p.fwd ? 'Forwarded: ' : '') + (p.text || (p.voice ? 'Voice message' + (p.voice.dur ? ' (' + wmFmt(p.voice.dur) + ')' : '') : p.poll ? 'Poll: ' + p.poll.q : p.collab ? 'Project for collaboration: ' + p.collab.project : p.file ? (p.file.kind === 'file' ? 'File: ' + p.file.name : 'Audio: ' + p.file.name) : p.img ? 'Photo' : '')); }
 
 /* ---------- keys of a chat, senders, decrypting ---------- */
@@ -4977,14 +4995,13 @@ function wmPaint(full) {
 function wmSetupHTML() { const M = WM, dev = THEME_DEV ? 'phone' : 'browser';
   if (!M || M.st === 'busy') return '<div class="wm-setup"><span class="wm-spin big"></span><p>' + esc((M && M.busyText) || 'Opening your messages…') + '</p></div>';
   if (M.st === 'err') return '<div class="wm-setup">' + wi('info', 40) + '<p>' + esc(M.err || 'Something went wrong') + '</p><button class="btn wm-main" data-wm="retry">Try again</button></div>';
-  if (M.st === 'new') return '<div class="wm-setup">' + wi('lock', 40) + '<h2>' + (M.resetting ? 'Reset your message keys' : 'Turn on encrypted messages') + '</h2><p>Messages are end-to-end encrypted: only you and the people you talk to can read them, not even Compass. This ' + dev + ' makes its own keys and keeps them here.</p><p>Choose a messages PIN (4 to 12 digits). You need it to read your messages on a new phone or computer.</p>'
-    + '<label class="wm-lab" for="wm-pin">Messages PIN</label><input class="wm-in" id="wm-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><label class="wm-lab" for="wm-pin2">PIN again</label><input class="wm-in" id="wm-pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'
+  if (M.st === 'new') return '<div class="wm-setup">' + wi('lock', 40) + '<h2>' + (M.resetting ? 'Reset your message keys' : 'Turn on messages') + '</h2><p>Messages are end-to-end encrypted: only you and the people you talk to can read them, not even Compass. This ' + dev + ' makes its own keys and keeps them here.</p><p class="wm-note2">No PIN is needed. To read your messages on another device later, set a PIN in Settings.</p>'
     + '<p class="wm-err">' + esc(M.pinErr || '') + '</p><button class="btn wm-main" data-wm="setup">' + (M.resetting ? 'Reset and turn on' : 'Turn on messages') + '</button>' + (M.resetting ? '<button class="btn ghost" data-wm="unreset">Cancel</button>' : '') + '</div>';
   const B = M.backup || {};
   if (M.st === 'pin') return '<div class="wm-setup">' + wi('lock', 40) + '<h2>Unlock your messages</h2><p>Your account already has encrypted messages. Enter your messages PIN to read them on this ' + dev + '.</p><label class="wm-lab" for="wm-pinu">Messages PIN</label><input class="wm-in" id="wm-pinu" type="password" inputmode="numeric" autocomplete="current-password" maxlength="64">'
     + '<p class="wm-err">' + esc(M.pinErr || '') + '</p><p class="wm-note2">' + esc(wmPl(B.triesLeft == null ? 10 : B.triesLeft, 'try', 'tries')) + ' left. After 10 wrong PINs the backup locks.</p><button class="btn wm-main" data-wm="unlock">Unlock</button><button class="btn ghost" data-wm="reset">Forgot your PIN?</button></div>';
   return '<div class="wm-setup">' + wi('lock', 40) + '<h2>' + (B.exists ? 'Your message backup is locked' : 'No message backup') + '</h2><p>' + (B.exists ? 'Too many wrong PINs were tried, so the backup of your message keys is locked.' : 'Your messages were turned on on another device without a PIN backup, so this ' + dev + ' can’t read them.') + ' You can reset your message keys: you keep your chats and contacts, but messages sent before can’t be read anymore, on any device.</p>' + '<p class="wm-err">' + esc(M.pinErr || '') + '</p><button class="btn wm-main" data-wm="reset">Reset message keys</button></div>'; }
-function wmWireSetup() { const go = () => { const u = $('#wm-pinu'); if (u) return wmDo('unlock'); if ($('#wm-pin2')) wmDo('setup'); };
+function wmWireSetup() { const go = () => { const u = $('#wm-pinu'); if (u) return wmDo('unlock'); };
   document.querySelectorAll('#wm .wm-in').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }); }
 /* bh-msgui: the chat list. One filter (All, Unread, Requests, Groups, Channels, then your folders, Saved Messages and the archive), one New message button, a Search field, plain rows. */
 const wmPostLink = t => /^\\S+$/.test(t) && /(^compass:post\\/|\\/post\\/|\\/p\\/[\\w-]{6,})/i.test(t);
@@ -5069,7 +5086,7 @@ function wmPaintBody(stick) {
   else if (WM.keepPos) { WM.keepPos = false; el.scrollTop = el.scrollHeight - oldH + keepTop; } else if (atBottom) el.scrollTop = el.scrollHeight; else el.scrollTop = keepTop; }
 function wmBubble(m, p, o) {
   const c = o.c; let body;
-  if (p.deleted) body = '<i class="wm-faint">Message deleted</i>';
+  if (p.deleted) body = '<i class="wm-faint">Message unsent</i>';
   else if (p.bad) body = '<i class="wm-faint">This message couldn’t be decrypted on this device.</i>';
   else { const parts = [];
     if (p.fwd) parts.push('<small class="wm-fw">' + wi('fwd', 14) + ' Forwarded' + (p.fwd.name ? ' from <b>' + esc(p.fwd.name) + '</b>' : '') + '</small>');
@@ -5215,7 +5232,7 @@ async function wmDo(a, k, b) {
   switch (a) {
     case 'close': return wmClose();
     case 'retry': return wmInit(true);
-    case 'setup': { const p1 = ($('#wm-pin') || {}).value || '', p2 = ($('#wm-pin2') || {}).value || ''; if (!/^\\d{4,12}$/.test(p1)) { WM.pinErr = 'Use 4 to 12 digits'; return wmPaint(); } if (p1 !== p2) { WM.pinErr = 'The two PINs aren’t the same'; return wmPaint(); } WM.pinErr = ''; return wmSetup(p1); }
+    case 'setup': WM.pinErr = ''; return wmSetup(null);
     case 'unlock': { const p = ($('#wm-pinu') || {}).value || ''; if (p.length < 4) { WM.pinErr = 'Enter your PIN'; return wmPaint(); } return wmRestore(p); }
     case 'reset': return wmSure('Reset your message keys?', 'Messages sent before can’t be read anymore, on any device. People you talk to see that your keys changed. Your chats and contacts stay.', 'Reset', () => { WM.resetting = true; WM.st = 'new'; WM.pinErr = ''; wmPaint(); });
     case 'unreset': WM.resetting = false; return wmInit(true);

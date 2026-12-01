@@ -84,7 +84,7 @@
 import { verifyDevice, verifyMessage, importPublicKeys, b64u, unb64u, utf8 } from '../../../shared/e2e.js';
 import { parseRange, readObj } from './limits.js';
 import { audit } from './panel-api.js';
-import { account as cloudAccount, limitOf as cloudLimitOf, canUpload as cloudCanUpload, take as cloudTake, giveBack as cloudGiveBack } from './cloud.js';
+import { account as cloudAccount, limitOf as cloudLimitOf, canUpload as cloudCanUpload, take as cloudTake, giveBack as cloudGiveBack, tierAtLeast, hasPro, enforced as plansOn } from './cloud.js';
 
 /* MAX_MEMBERS: groups and private channels are end-to-end encrypted, so every message carries its key wrapped once per member
    device (and identity). 200 people with two devices each is ~600 wrapped keys, ~35 KB and ~600 D1 rows per message, and a
@@ -100,6 +100,20 @@ const multiKind = k => k === 'group' || k === 'channel';
 export const ATT_TTL = 7 * 24 * 3600e3, MAX_ATT_LIVE = 2 * 1024 ** 3; // per person: at most 2 GB of chat files that haven't expired yet
 const mediaType = t => { t = String(t || '').toLowerCase().split(';')[0].trim(); return /^(audio|video|model)\/[a-z0-9.+-]+$/.test(t) || (/^image\/[a-z0-9.+-]+$/.test(t) && !t.includes('svg')) ? t : 'application/octet-stream'; };
 const fileKeyOk = k => typeof k === 'string' && /^[A-Za-z0-9:._-]{1,200}$/.test(k) && !k.includes('..');
+/* Attachments by plan (owner, 2026-12-01): free accounts send files up to 25 MB; paid plans (Listener and above) up to their remaining cloud storage per file, at most 2 GB.
+   Up to 25 MB a file is an encrypted attachment (PUT .../att). A bigger file lives in the sender's cloud (their own upload counts against their storage, which is the "remaining
+   storage" limit) and is shared by reference (POST .../cloudref); the people in the chat open it through a short signed link (GET .../ref/:ref/link). While ENFORCE_PLANS is
+   off (the default, see cloud.js) every account counts as paid, like the Content Drawer. */
+export const MAX_FILE_CAP = 2 * 1024 ** 3;
+const fmtSize = n => n >= 1024 ** 3 ? (Math.round(n / 1024 ** 3 * 10) / 10) + ' GB' : Math.max(1, Math.round(n / 1024 ** 2)) + ' MB';
+export function limitFor(a, env) {
+  const paid = !plansOn(env) || tierAtLeast(a, 'listener') || hasPro(a), remaining = Math.max(0, cloudLimitOf(a) - (a.bytes || 0)), max = paid ? Math.max(MAX_ATT, Math.min(MAX_FILE_CAP, remaining)) : MAX_ATT;
+  const line = !paid ? 'Files up to 25 MB. Listener plans and above can send files up to 2 GB, within their remaining cloud storage.'
+    : max > MAX_ATT ? 'Files up to ' + fmtSize(max) + ' (your remaining cloud storage, at most 2 GB).' : 'Files up to 25 MB. Free some cloud storage to send larger files, up to 2 GB.';
+  return { max, base: MAX_ATT, cap: MAX_FILE_CAP, paid, remaining, line };
+}
+const REF_TTL = 6 * 3600e3;
+async function refMac(env) { const { d } = JSON.parse(env.TOKEN_KEY); return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', utf8('msgref:' + d)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']); }
 const EXPIRED = 'This file expired. Files sent in chats last one week; ask them to send it again.';
 /* hourly: delete files sent in chats once their week is up */
 export async function msgCleanup(env) { if (!env.DB) return 0; const gone = await expireMessages(env); if (!env.FILES) return gone; const rows = (await env.DB.prepare('SELECT key FROM msg_blobs WHERE expires IS NOT NULL AND expires < ? LIMIT 500').bind(Date.now()).all()).results || []; if (!rows.length) return 0; const keys = rows.map(r => r.key); await env.FILES.delete(keys); await env.DB.prepare('DELETE FROM msg_blobs WHERE key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(keys)).run(); return keys.length + gone; }
@@ -441,9 +455,26 @@ async function msgAdmin(env, p, m, body, user, { json, fail, now, q }) {
 }
 
 /* ---------- routes ---------- */
+/* a file shared from a cloud: playing gets the sender's MP3 streaming copy (s:<key>) when there is one; dl always gets the original, as a download. Range requests work (video seeks). */
+async function serveRef(env, row, dl, rg, fail) {
+    /* bh-stream: playing gets the sender's MP3 streaming copy (s:<key>) when there is one; ?dl=1 always gets the original, as a download */
+    let key = `users/${row.uid}/files/${row.file_key}`, head = null, stream = false;
+    if (!dl && env.FILES && !/^s:/.test(row.file_key)) { const sk = `users/${row.uid}/files/s:${row.file_key}`; head = await env.FILES.head(sk); if (head) { key = sk; stream = true; } }
+    if (!head) head = env.FILES && await env.FILES.head(key); if (!head) return fail(410, 'The sender removed this file from their cloud.');
+    const type = stream ? 'audio/mpeg' : mediaType(head.httpMetadata && head.httpMetadata.contentType), safe = { 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=300', 'access-control-allow-origin': '*', ...(dl ? { 'content-disposition': 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(row.name || 'file') } : {}) };
+    const R = parseRange(rg, head.size); if (R) { const size = head.size, { start, end } = R; if (R.bad) return new Response(null, { status: 416, headers: { ...safe, 'content-range': `bytes */${size}` } });
+      const part = await env.FILES.get(key, { range: { offset: start, length: end - start + 1 } }); return new Response(part.body, { status: 206, headers: { ...safe, 'content-type': type, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) } }); }
+    const obj = await env.FILES.get(key); return new Response(obj.body, { headers: { ...safe, 'content-type': type, 'content-length': String(obj.size) } });
+}
 export async function msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }) {
   if (!p.startsWith('/v1/msg/')) return null;
   const url = new URL(req.url), q = k => url.searchParams.get(k);
+  /* a short signed link to one file shared from someone's cloud (an <video> or a download can't send a sign-in header); made by GET .../ref/:ref/link for a member of the chat */
+  { const rl = p.match(/^\/v1\/msg\/rl\/([A-Za-z0-9_-]{20,400})\.([A-Za-z0-9_-]{20,100})$/); if (rl && (m === 'GET' || m === 'HEAD')) {
+    let x = null; try { if (await crypto.subtle.verify('HMAC', await refMac(env), unb64u(rl[2]), utf8(rl[1]))) x = JSON.parse(new TextDecoder().decode(unb64u(rl[1]))); } catch (e) { }
+    if (!x || !(x.e > Date.now()) || typeof x.r !== 'string') return fail(403, 'This link has expired. Open the chat again.');
+    const row = await env.DB.prepare('SELECT * FROM msg_refs WHERE id = ?').bind(x.r).first(); if (!row) return fail(404, 'No such file');
+    return serveRef(env, row, q('dl') === '1', req.headers.get('range'), fail); } }
   const sock = p.match(/^\/v1\/msg\/chats\/([^/]+)\/ws$/);
   /* a browser WebSocket can't send headers. bh-sec3: it gets a ticket first (POST /v1/msg/chats/:id/ws-ticket {device}, signed
      in as usual) and connects with ?t=<ticket>: single use, one minute, for that chat and device only, so no sign-in token ends
@@ -552,6 +583,7 @@ export async function msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fa
     await DB.prepare('INSERT INTO msg_prefs (uid, blob, updated) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET blob = excluded.blob, updated = excluded.updated').bind(uid, body.blob, now).run();
     return json({ ok: true, updated: now });
   }
+  if (p === '/v1/msg/limits' && m === 'GET') return json(limitFor(await cloudAccount(env, uid), env));
   if (p === '/v1/msg/unread' && m === 'GET') {
     const r = await DB.prepare(`SELECT
         (SELECT COUNT(*) FROM chat_members me JOIN messages x ON x.chat_id = me.chat_id AND x.seq > me.last_read AND x.seq > me.joined_seq AND x.kind = 'msg' AND x.sender_uid != me.uid WHERE me.uid = ? AND me.state = 'inbox' AND me.muted = 0) AS unread,
@@ -1039,21 +1071,17 @@ export async function msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fa
     { const l = await limited('att'); if (l) return l; }
     if (!fileKeyOk(body.key)) return fail(400, 'Select a file from your cloud');
     const head = await env.FILES.head(`users/${uid}/files/${body.key}`); if (!head) return fail(404, "This file is not in your cloud");
+    { const lim = limitFor(await cloudAccount(env, uid), env); if (head.size > MAX_FILE_CAP || (head.size > MAX_ATT && !lim.paid)) return fail(413, 'This file is ' + fmtSize(head.size) + '. ' + (lim.paid ? 'Files can be up to 2 GB.' : lim.line)); }
     const ref = rid(18), name = typeof body.name === 'string' ? body.name.replace(/[\u0000-\u001f]/g, '').slice(0, 200) : null;
     await DB.prepare('INSERT INTO msg_refs (id, chat_id, uid, file_key, name, size, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(ref, chat.id, uid, body.key, name, head.size, now).run();
     return json({ ref, size: head.size, name, expires: null });
   }
+  { const lm = sub.match(/^\/ref\/([A-Za-z0-9_-]{16,40})\/link$/); if (lm && m === 'GET') {
+    const row = await DB.prepare('SELECT * FROM msg_refs WHERE id = ? AND chat_id = ?').bind(lm[1], chat.id).first(); if (!row) return fail(404, 'No such file');
+    const b = b64u(utf8(JSON.stringify({ r: row.id, e: now + REF_TTL }))); return json({ url: '/v1/msg/rl/' + b + '.' + b64u(await crypto.subtle.sign('HMAC', await refMac(env), utf8(b))), name: row.name, size: row.size, expires: now + REF_TTL }); } }
   { const rm = sub.match(/^\/ref\/([A-Za-z0-9_-]{16,40})$/); if (rm && m === 'GET') {
     const row = await DB.prepare('SELECT * FROM msg_refs WHERE id = ? AND chat_id = ?').bind(rm[1], chat.id).first(); if (!row) return fail(404, 'No such file');
-    /* bh-stream: playing gets the sender's MP3 streaming copy (s:<key>) when there is one; ?dl=1 always gets the original, as a download */
-    const dl = new URL(req.url).searchParams.get('dl') === '1', rg = req.headers.get('range');
-    let key = `users/${row.uid}/files/${row.file_key}`, head = null, stream = false;
-    if (!dl && env.FILES && !/^s:/.test(row.file_key)) { const sk = `users/${row.uid}/files/s:${row.file_key}`; head = await env.FILES.head(sk); if (head) { key = sk; stream = true; } }
-    if (!head) head = env.FILES && await env.FILES.head(key); if (!head) return fail(410, 'The sender removed this file from their cloud.');
-    const type = stream ? 'audio/mpeg' : mediaType(head.httpMetadata && head.httpMetadata.contentType), safe = { 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=300', 'access-control-allow-origin': '*', ...(dl ? { 'content-disposition': 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(row.name || 'file') } : {}) };
-    const R = parseRange(rg, head.size); if (R) { const size = head.size, { start, end } = R; if (R.bad) return new Response(null, { status: 416, headers: { ...safe, 'content-range': `bytes */${size}` } });
-      const part = await env.FILES.get(key, { range: { offset: start, length: end - start + 1 } }); return new Response(part.body, { status: 206, headers: { ...safe, 'content-type': type, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) } }); }
-    const obj = await env.FILES.get(key); return new Response(obj.body, { headers: { ...safe, 'content-type': type, 'content-length': String(obj.size) } });
+    return serveRef(env, row, new URL(req.url).searchParams.get('dl') === '1', req.headers.get('range'), fail);
   } }
   /* save a file someone shared into your own cloud: it counts against your storage (downloading to your computer is free) */
   if (sub === '/save' && m === 'POST') {

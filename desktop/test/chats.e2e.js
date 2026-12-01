@@ -71,7 +71,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
     return o.w.evaluate(pred => { const M = msgM(), c = M.chats.find(new Function('c', 'return ' + pred)); if (!c) return false; M.box = c.archived ? 'archived' : 'inbox'; msgOpenChat(c.id); return c.id; }, pred); };
   const texts = o => o.w.evaluate(() => [...document.querySelectorAll('#soc-mcb .mb .mb-t')].map(e => e.textContent));
   const bubble = (o, text) => o.w.evaluate(t => { const b = [...document.querySelectorAll('#soc-mcb .mb[data-id]')].find(x => (x.querySelector('.mb-t') || {}).textContent === t); return b ? b.dataset.id : null; }, text);
-  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('#msg-pin2'), null, 30000); await o.w.fill('#msg-pin', pin); await o.w.fill('#msg-pin2', pin); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
+  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('[data-act="msg-setup"]'), null, 30000); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
 
   const A = await open('alice', 'cfg-a'), B = await open('bob', 'cfg-b'), C = await open('cara', 'cfg-c');
   ok('three app windows have messages on (keys made in each)', await setup(A, '1234') && await setup(B, '5678') && await setup(C, '2468'));
@@ -115,7 +115,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   /* ---------- 2. edit, delete for me, delete for everyone ---------- */
   const typo = await bubble(A, 'Typo here: teh kick');
   await A.w.click(`#soc-mcb .mb[data-id="${typo}"] .mb-bub`, { button: 'right' });
-  ok('edit: right-click a message for its menu (Reply, React, Copy, Forward, Pin, Edit, Delete…)', await until(A, () => ['Reply', 'React', 'Copy text', 'Forward…', 'Pin', 'Edit', 'Delete for me', 'Delete for everyone'].every(l => [...document.querySelectorAll('#ctx .ctx-i span')].some(s => s.textContent === l))));
+  ok('edit: right-click a message for its menu (Reply, React, Copy, Forward, Pin, Edit, Delete…)', await until(A, () => ['Reply', 'React', 'Copy text', 'Forward…', 'Pin', 'Edit', 'Delete for me', 'Unsend'].every(l => [...document.querySelectorAll('#ctx .ctx-i span')].some(s => s.textContent === l))));
   await A.w.click('#ctx .ctx-i[data-act="msg-tg-edit"]');
   ok('edit: the composer holds the text, with an Editing bar', await until(A, () => document.querySelector('#soc-mtext').value === 'Typo here: teh kick' && /Editing message/.test(document.querySelector('#soc-mbar').textContent)));
   await A.w.fill('#soc-mtext', secret('Fixed here: the kick')); await A.w.press('#soc-mtext', 'Enter');
@@ -125,9 +125,9 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   ok('delete for me: gone in bob\'s app', await until(B, id => !document.querySelector(`#soc-mcb .mb[data-id="${id}"]`), second));
   await sleep(1500); ok('delete for me: still there for alice', await A.w.evaluate(id => !!document.querySelector(`#soc-mcb .mb[data-id="${id}"] .mb-t`), second));
   await A.w.click(`#soc-mcb .mb[data-id="${second}"] .mb-bub`, { button: 'right' }); await A.w.click('#ctx .ctx-i[data-act="msg-tg-delete"]');
-  ok('delete for everyone: it asks first', await until(A, () => /Delete for everyone/.test((document.querySelector('#modal') || {}).textContent || '')));
+  ok('delete for everyone: it asks first', await until(A, () => /Unsend/.test((document.querySelector('#modal') || {}).textContent || '')));
   await A.w.click('#modal [data-act="confirm-ok"]');
-  ok('delete for everyone: "Message deleted" for alice', await until(A, id => /Message deleted/.test((document.querySelector(`#soc-mcb .mb[data-id="${id}"]`) || {}).textContent || ''), second));
+  ok('delete for everyone: "Message unsent" for alice', await until(A, id => /Message unsent/.test((document.querySelector(`#soc-mcb .mb[data-id="${id}"]`) || {}).textContent || ''), second));
 
   /* ---------- 3. pinned messages ---------- */
   await B.w.click(`#soc-mcb .mb[data-id="${first}"] .mb-bub`, { button: 'right' }); await B.w.click('#ctx .ctx-i[data-act="msg-tg-pin"]');
