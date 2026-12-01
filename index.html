@@ -4887,6 +4887,28 @@ body.cdwin .main > .ps.psui:not(.full) { padding-bottom: 0; }
 .sx-slot .sx-lrow { min-height: 44px; } .sx-slot .sx-lrow .nm { font-size: 14.5px; min-height: 36px; } .sx-slot .sx-lrow .btn { min-height: 32px; padding: 0 8px; font-size: 13.5px; }
 .sx-slot .sx-in, .sx-slot .sx-ta { font-size: 15px; } .sx-slot .sx-in { min-height: 38px; } .sx-slot .sx-sel { min-height: 38px; font-size: 14px; max-width: 100%; }
 .sx-slot .sx-lab { min-width: 0; font-size: 14px; }
+/* owner: "layers": the part's Layers under the tool grid (and under an open sheet), scrolling inside the panel; the floating button only while the panel is closed */
+.sx:not(.dk-off) .sx-lyr { display: none; } .sx:not(.dk-off) .sx-stage .c3giz { top: 12px; }
+.sx-slot > .sx-tools, .sx-slot > .sx-blank, .sx-slot > .sx-dh, .sx-slot > .sx-intro { flex: none; }
+.sx-plyr { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.sx-slot > .sx-sheet ~ .sx-plyr { flex: 0 1 auto; max-height: 42%; } .sx-plyr.shut { flex: none; }
+.sx-plh { flex: none; display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.sx-plh h3 { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; margin: 0; font: 800 16px/1.2 var(--f); color: var(--ink); }
+.sx-plh h3 .ic { width: 18px; height: 18px; color: var(--sx-acct); flex: none; }
+.sx-plh h3 small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.2 var(--f); color: var(--ink2); }
+.sx-plb { flex: none; min-height: 30px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font: 700 13.5px/1 var(--f); border: 1px solid var(--line); background: var(--sxp2); }
+.sx-plb:hover { background: var(--hover); border-color: var(--sx-acc); } .sx-plb:focus-visible { outline: 2px solid var(--sx-acc); outline-offset: 1px; }
+.sx-plc { padding: 0; width: 30px; justify-content: center; } .sx-plc .ic { width: 16px; height: 16px; transform: rotate(180deg); } .sx-plyr.shut .sx-plc .ic { transform: none; }
+.sx-plyr .sx-tl { flex: 1 1 auto; min-height: 84px; max-height: none; overflow-y: auto; gap: 2px; }
+.sx-plyr .sx-tlr { gap: 3px; min-height: 40px; padding: 2px 3px; }
+.sx-plyr .sx-tlr.on { background: color-mix(in srgb, var(--sx-acc) 20%, var(--sxp2)); box-shadow: inset 3px 0 0 var(--sx-acc), inset 0 0 0 1px var(--sx-acc); }
+.sx-plyr .sx-tlr .eye, .sx-plyr .sx-tlr .lk { width: 30px; height: 30px; } .sx-plyr .sx-tlr .lk.del:hover { color: #ff6b6b; }
+.sx-plyr .sx-tlr .nm { font: 700 15px/1.2 var(--f); padding: 0 3px; } .sx-plyr .sx-tlr .nm small { font-weight: 600; color: var(--ink2); }
+.sx-plyr .sx-tlr .gr { cursor: grab; }
+.sx-plyr .sx-tlbg { border-top: 1px dashed var(--line); margin-top: 2px; } .sx-plyr .sx-tlbg .gr { cursor: default; }
+.sx-plyr .sx-tlbg .sw { width: 26px; height: 26px; border-radius: 6px; flex: none; border: 1px solid var(--line); }
+.sx-plyr .sx-tlbg .lk { opacity: .55; cursor: default; }
+.sx-plyr > .sx-note2 { margin: 0; font-size: 14px; }
 /* every font: a drop-down list with a search box, each name in its own face */
 .sx-fdd { position: relative; flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .sx-fddb { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 0 12px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--sxp2); color: var(--ink); font-size: 18px; text-align: left; }
@@ -25082,7 +25104,7 @@ function sxHTML(c) {
     </header>
     <nav class="sx-rail" id="sxrail" role="listbox" aria-label="Parts">${sxRailHTML(c)}</nav>
     <div class="sx-stage" id="sxstage">${three ? '<div id="cdview" class="sx-3d"></div>' : '<canvas id="sxcv" tabindex="0" aria-label="The part you are designing. Click something to change it."></canvas>'}
-      ${three ? sx3dCtlHTML(c) : ''}${sxPlayHTML()}<div class="sx-lyr"><button class="btn" data-act="cd-sx-tool" data-k="layers">${ico('psLayers', 18)} Layers</button></div>
+      ${three ? sx3dCtlHTML(c) : ''}${sxPlayHTML()}<div class="sx-lyr"><button class="btn" data-act="cd-sx-lyrbtn" title="Open the panel with this part's Layers">${ico('psLayers', 18)} Layers</button></div>
       ${!three ? `<div class="sx-note" id="sxnote">${sxNote()}</div><div class="sx-z" role="group" aria-label="Zoom"><button data-act="cd-sx-zoom" data-k="out" aria-label="Zoom out">−</button><output id="sxzv">${Math.round(X.z * 100)}%</output><button data-act="cd-sx-zoom" data-k="in" aria-label="Zoom in">+</button><button data-act="cd-sx-zoom" data-k="fit">Fit</button><button id="sxkeyson" data-act="kb-toggle" ${kbOn() ? 'hidden' : ''}>Keys</button></div>` : ''}
       <div aria-live="polite" class="sr-only" id="sxlive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div></div>
     <div class="sx-keys" id="sxkeys" role="note" aria-label="Keys you can use now" ${kbOn() ? '' : 'hidden'}></div>
@@ -25170,7 +25192,7 @@ function sxPanel() { const root = sxRoot(), c = cdCol(); if (!root || !c) return
   if (!sheetKeys().includes(S.cd.sheet)) { refresh(); return; }
   const n = cdHistN(), u = root.querySelector('[data-act="cd-sx-undo"]'), r = root.querySelector('[data-act="cd-sx-redo"]'); if (u) u.disabled = !n[0]; if (r) r.disabled = !n[1];
   const rail = $('#sxrail'); if (rail) { const y = rail.scrollTop; rail.innerHTML = sxRailHTML(c); rail.scrollTop = y; }
-  const ae = document.activeElement, slot = $('#sxslot'); if (slot && !(ae && slot.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) { const y = (slot.querySelector('.sx-body') || {}).scrollTop || 0; slot.innerHTML = sxSlotHTML(c); const b = slot.querySelector('.sx-body'); if (b) b.scrollTop = y; sxAfterSlot(); }
+  const ae = document.activeElement, slot = $('#sxslot'); if (slot && !(ae && slot.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) { const y = (slot.querySelector('.sx-body') || {}).scrollTop || 0, ly = (slot.querySelector('.sx-plyr .sx-tl') || {}).scrollTop || 0; slot.innerHTML = sxSlotHTML(c); const b = slot.querySelector('.sx-body'); if (b) b.scrollTop = y; sxPLyrScroll(ly); sxAfterSlot(); } else sxPLyrPaint();
   const note = $('#sxnote'); if (note) note.innerHTML = sxNote();
   sxPaint(); sxThumbsSoon(); sxAnnounce(); kbSoon(); }
 function sxAnnounce() { const el = $('#sxlive'), L = sxSel(); if (!el) return; const t = L ? `${{ text: 'Text', photo: 'Photo', shape: 'Shape' }[sxKind(L)] || 'Item'} selected: ${L.type === 'text' ? String(L.text).split('\n')[0].slice(0, 40) : layerName(L)}, on ${sxPartName(S.cd.sheet)}` : ''; if (el.textContent !== t) el.textContent = t; }
@@ -25236,7 +25258,7 @@ function sxThumbs() { const c = cdCol(); if (!c) return; const D = design(c);
     cv.width = Math.max(1, Math.round(sh.w * p * dpr)); cv.height = Math.max(1, Math.round(sh.h * p * dpr)); cv.style.width = sh.w * p + 'px'; cv.style.height = Math.max(2, sh.h * p) + 'px'; if (sh.disc) cv.style.borderRadius = '50%';
     cv.getContext('2d').drawImage(o, BLEED * p * dpr, BLEED * p * dpr, sh.w * p * dpr, sh.h * p * dpr, 0, 0, cv.width, cv.height); }); }
 function sxThumbsSoon() { clearTimeout(SX.tt); SX.tt = setTimeout(sxThumbs, 260); }
-{ const base = cdDirty; cdDirty = function () { const r = base.apply(this, arguments); if (sxOn()) { sxThumbsSoon(); } return r; }; }
+{ const base = cdDirty; cdDirty = function () { const r = base.apply(this, arguments); if (sxOn()) { sxThumbsSoon(); sxPLyrSoon(); } return r; }; }
 
 /* ---------- pointer: tap selects, drag moves, corners resize, the top handle turns; tap again picks what is under ---------- */
 function sxStackAt(sd, mx, my) { const out = []; for (let i = sd.layers.length - 1; i >= 0; i--) { const L = sd.layers[i]; if (L.hidden || L.type === 'adj') continue; const a = -(L.rot || 0) * Math.PI / 180, dx = mx - L.x, dy = my - L.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
@@ -25333,8 +25355,8 @@ document.addEventListener('input', e => { const t = e.target; if (!(t instanceof
 document.addEventListener('change', e => { const t = e.target; if (!(t instanceof Element) || !t.dataset.sxt || !t.closest('#sx')) return; save(); SX.lastEd = null; sxPanel(); });
 /* drag a row to a new place in the stack */
 document.addEventListener('dragstart', e => { const r = e.target instanceof Element && e.target.closest('.sx-tlr'); if (!r) return; SX.ldrag = r.dataset.lid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'layer'); } catch (x) { } r.classList.add('drag'); });
-document.addEventListener('dragover', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2; document.querySelectorAll('.sx-tlr.dropa,.sx-tlr.dropb').forEach(x => x.classList.remove('dropa', 'dropb')); r.classList.add(after ? 'dropa' : 'dropb'); });
-document.addEventListener('drop', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2, id = SX.ldrag; SX.ldrag = null; sxReorder(id, r.dataset.lid, after); });
+document.addEventListener('dragover', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr[data-lid]'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2; document.querySelectorAll('.sx-tlr.dropa,.sx-tlr.dropb').forEach(x => x.classList.remove('dropa', 'dropb')); r.classList.add(after ? 'dropa' : 'dropb'); });
+document.addEventListener('drop', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr[data-lid]'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2, id = SX.ldrag; SX.ldrag = null; sxReorder(id, r.dataset.lid, after); });
 document.addEventListener('dragend', () => { SX.ldrag = null; document.querySelectorAll('.sx-tlr.drag,.sx-tlr.dropa,.sx-tlr.dropb').forEach(x => x.classList.remove('drag', 'dropa', 'dropb')); });
 function sxMove(L, how) { const f = findLayer(L.id); if (!f) return; H.t = 0; const bl = sxBlocks(f.sd), i = bl.findIndex(b => b.includes(L)); if (i < 0) return;
   const j = how === 'up' ? Math.min(bl.length - 1, i + 1) : how === 'down' ? Math.max(0, i - 1) : how === 'front' ? bl.length - 1 : 0; if (j === i) return toast(how === 'up' || how === 'front' ? 'It is already at the front.' : 'It is already at the back.');
@@ -25342,7 +25364,7 @@ function sxMove(L, how) { const f = findLayer(L.id); if (!f) return; H.t = 0; co
 
 
 /* ---------- the bottom: the tool strip, or a sheet ---------- */
-function sxSlotHTML(c) { return sxDockBarHTML() + sxIntroHTML() + sxSlotHTML2(c); } /* the one-time note sits above the tools, not over the art */
+function sxSlotHTML(c) { return sxDockBarHTML() + sxIntroHTML() + sxSlotHTML2(c) + sxPLyrHTML(c); } /* the one-time note sits above the tools, not over the art */
 function sxSlotHTML2(c) { let t = UI.sx.tool; const L = sxSel(); if (artOn(c) && (t === 'songs' || t === 'case')) t = UI.sx.tool = null; /* the Cover art tool is in every document (bh-cover-stickers) */ /* a tool another document has */
   if (sxIsSpine(S.cd.sheet) && t !== 'layouts' && t !== 'case' && t !== 'songs') return sxSheet('spines', c);
   if ((t === 'sel' || !t) && L) return sxSheet(sxKind(L), c, L); /* also a selection made on the 3D case */
@@ -25712,7 +25734,29 @@ const sxRailHTML = c => sxParts(c).map(([k, l]) => sxPartHTML(k, l)).join('') + 
   if (a === 'cd-sx-rdel') { const f = findLayer(id); if (f) sxDel(f.L); return; }
   if (a === 'cd-sx-rren') { const f = findLayer(id); if (!f) return; const L = f.L, cur = L.uname || (L.type === 'text' ? String(L.text).split('\n')[0] : layerName(L)); askText('Rename layer', cur).then(v => { v = String(v || '').trim().slice(0, 60); if (!v || v === cur) return; H.t = 0; L.name = L.uname = v; save(); sxPanel(); }); return; }
   return s0.apply(this, arguments); }; }
-document.addEventListener('dblclick', e => { const b = e.target instanceof Element && e.target.closest('.sx-rlyr [data-act="cd-sx-rpick"]'); if (b) { e.preventDefault(); sxAct('cd-sx-rren', b); } });
+document.addEventListener('dblclick', e => { const b = e.target instanceof Element && e.target.closest(':is(.sx-rlyr, .sx-plyr) [data-act="cd-sx-rpick"]'); if (b) { e.preventDefault(); sxAct('cd-sx-rren', b); } });
+/* owner: "layers". The panel shows the part's Layers under the tool grid (and under whatever sheet is open, so the selected layer stays lit),
+   in the space that was empty. Same list as the floating one: select, drag to reorder, show or hide, lock, rename, delete; Background stays.
+   The floating Layers button over the canvas is only there while the panel is closed (it opens the panel). */
+const sxPLyrOn = c => !!c && !artOn(c) && UI.sx.tool !== 'layers'; /* the cover art keeps its Layers in the left column; the Layers sheet is this list already */
+const sxLName = L => L.uname || (L.type === 'text' ? String(L.text).split('\n')[0].slice(0, 40) || 'Text' : layerName(L));
+function sxPLyrHTML(c) { if (!sxPLyrOn(c)) return ''; const sd = design(c)[S.cd.sheet]; if (!sd) return ''; const bl = sxBlocks(sd).reverse(), L0 = sxSel(), shut = !!S.prefs.sxPLyrShut;
+  const bg = sd.bg && /^#[0-9a-f]{3,8}$/i.test(sd.bg) ? sd.bg : sd.bg === 'silver' ? 'linear-gradient(135deg,#f4f6f8,#9aa3ad 50%,#e9edf1)' : 'repeating-conic-gradient(#9aa3ad 0 25%, #eef3fa 0 50%) 0 0 / 10px 10px';
+  const rows = bl.map(b => { const L = b[0], k = sxKind(L), nm = sxLName(L), fx = b.slice(1).filter(l => l.type === 'adj').length;
+    return `<div class="sx-tlr ${L === L0 ? 'on' : ''} ${L.hidden ? 'off' : ''}" draggable="true" data-lid="${L.id}" role="option" aria-selected="${L === L0}" title="${esc(nm)}"><span class="gr" aria-hidden="true" title="Drag to change the order">${ico('grip', 14)}</span><button class="eye" data-act="cd-sx-lhide" data-id="${L.id}" title="${L.hidden ? 'Show' : 'Hide'}" aria-label="${L.hidden ? 'Show' : 'Hide'} ${esc(nm)}" aria-pressed="${!L.hidden}">${ico('eye', 17)}</button><span class="ty" aria-hidden="true">${ico(k === 'text' ? 'type' : k === 'photo' ? 'image' : k === 'shape' ? 'smShape' : 'psAdj', 16)}</span><button class="nm" data-act="cd-sx-rpick" data-id="${L.id}" title="${esc(nm)}: click to select, double-click to rename">${esc(nm)}${fx ? `<small> +${fx}</small>` : ''}</button><button class="lk ${L.locked ? 'on' : ''}" data-act="cd-sx-llock" data-id="${L.id}" title="${L.locked ? 'Unlock' : 'Lock'}" aria-label="${L.locked ? 'Unlock' : 'Lock'} ${esc(nm)}" aria-pressed="${!!L.locked}">${ico(L.locked ? 'lock' : 'unlock', 16)}</button><button class="lk" data-act="cd-sx-rren" data-id="${L.id}" title="Rename" aria-label="Rename ${esc(nm)}">${ico('edit', 16)}</button><button class="lk del" data-act="cd-sx-rdel" data-id="${L.id}" title="Delete" aria-label="Delete ${esc(nm)}">${ico('trash', 16)}</button></div>`; }).join('');
+  const bgRow = `<div class="sx-tlr sx-tlbg ${UI.sx.tool === 'bg' ? 'on' : ''}" role="option" aria-selected="${UI.sx.tool === 'bg'}"><span class="gr"></span><span class="sw" style="background:${bg}" aria-hidden="true"></span><button class="nm" data-act="cd-sx-plbg" title="Change the background of the ${esc(sxPartName(S.cd.sheet))}">Background</button><span class="lk on" title="The background always stays: it can't be deleted or moved" aria-label="Background: always at the bottom, can't be deleted">${ico('lock', 16)}</span></div>`;
+  return `<section class="sx-plyr ${shut ? 'shut' : ''}" id="sxplyr" aria-label="Layers on the ${esc(sxPartName(S.cd.sheet))}"><div class="sx-plh"><h3>${ico('psLayers', 18)}<span>Layers</span><small>${esc(sxPartName(S.cd.sheet))}</small></h3><button class="sx-plb" data-act="cd-sx-tool" data-k="layers" title="Exact place, size, turn and order of the selected layer">Arrange</button><button class="sx-plb sx-plc" data-act="cd-sx-plshut" aria-expanded="${!shut}" title="${shut ? 'Show the layers' : 'Fold the layers away'}" aria-label="${shut ? 'Show the layers' : 'Fold the layers away'}">${ico('chevD', 16)}</button></div>${shut ? '' : `<div class="sx-tl" role="listbox" aria-label="Layers, front first">${rows}${bgRow}</div>${bl.length ? '' : '<p class="sx-note2">Nothing on this part yet. Add a photo or text from the tools.</p>'}`}</section>`; }
+function sxPLyrScroll(y) { const t = $('#sxplyr .sx-tl'); if (!t) return; t.scrollTop = y || 0; const on = t.querySelector('.sx-tlr.on[data-lid]'), id = on && on.dataset.lid;
+  if (on && SX.plSel !== id) { const a = on.getBoundingClientRect(), b = t.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) t.scrollTop += a.top < b.top ? a.top - b.top - 4 : a.bottom - b.bottom + 4; } SX.plSel = id || null; } /* a new selection made on the canvas shows in the list */
+function sxPLyrPaint() { if (SX.ldrag) return; const el = $('#sxplyr'), c = cdCol(); if (!c) return; const h = sxPLyrHTML(c);
+  if (!el) { const slot = $('#sxslot'); if (h && slot) { slot.insertAdjacentHTML('beforeend', h); sxPLyrScroll(0); } return; }
+  const y = (el.querySelector('.sx-tl') || {}).scrollTop || 0; if (!h) { el.remove(); return; } if (el.outerHTML === h) return; el.outerHTML = h; sxPLyrScroll(y); }
+const sxPLyrSoon = () => { clearTimeout(SX.plt); SX.plt = setTimeout(sxPLyrPaint, 120); };
+{ const s0 = sxAct; sxAct = function (a, el = { dataset: {} }) { const c = cdCol();
+  if (a === 'cd-sx-lyrbtn') { if (!c) return; if (artOn(c)) UI.sx.tool = 'layers'; else if (UI.sx.tool === 'layers') UI.sx.tool = null; sxDockSet({ off: false }); sxPanel(); return; }
+  if (a === 'cd-sx-plshut') { S.prefs.sxPLyrShut = !S.prefs.sxPLyrShut; save(); sxPLyrPaint(); return; }
+  if (a === 'cd-sx-plbg') { if (!c) return; if (sxSel()) cdPick(S.cd.sheet, []); UI.sx.tool = 'bg'; UI.sx.replace = false; UI.sx.prev = null; sxPanel(); return; }
+  return s0.apply(this, arguments); }; }
 
 /* Simple's flat canvas and the mouse wheel (owner: "scroll wheel controls dont work in album cover mode"): the wheel zooms where the pointer is,
    Ctrl+wheel too, Shift+wheel pans sideways; a middle or right drag pans. Before, only Ctrl+wheel did anything, and only from 100% up */
