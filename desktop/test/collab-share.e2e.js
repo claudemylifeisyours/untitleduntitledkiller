@@ -95,7 +95,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
   /* ---------- Library > Collaborations ---------- */
   await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; coS().sh = null; refresh(); }); await sleep(1200);
-  ok('the tab is called Collaborations (not Shared with me)', await ev(E, () => [...document.querySelectorAll('.lib-sub button')].some(b => /^Collaborations/.test(b.textContent)) && ![...document.querySelectorAll('.lib-sub button')].some(b => /Shared with me/.test(b.textContent))));
+  ok('the tab is called Collaborations (not Shared with me)', await ev(E, () => [...document.querySelectorAll('.lib-collab, .lib-sub button')].some(b => /^Collaborations/.test(b.textContent.trim())) && ![...document.querySelectorAll('.lib-collab, .lib-sub button')].some(b => /Shared with me/.test(b.textContent))));
   ok('the project is listed under Projects with the owner', await until(E, () => /Projects/.test((document.querySelector('.co-sech') || {}).textContent || '') && /Rap Song/.test(document.querySelector('.co-cards').textContent) && /Olivia/.test(document.querySelector('.co-cards').textContent)));
   await both(E, 'collaborations-tab');
   await E.w.click('.co-pc [data-act="co-view"], .co-pc[data-act="co-view"]');

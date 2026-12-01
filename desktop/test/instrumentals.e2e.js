@@ -171,8 +171,8 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
     console.log('Library › Undesignated');
     await closeAll(); await sleep(300);
     await ev(() => { act('nav', { dataset: { view: 'library' } }); S.view = 'library'; act('libtab', { dataset: { k: 'undes' } }); }); await sleep(600);
-    const ul = await ev(() => ({ sub: [...document.querySelectorAll('.lib-sub button')].map(b => b.textContent.trim()), on: (document.querySelector('.lib-sub button.on') || {}).textContent, groups: [...document.querySelectorAll('#list .ud-g .ud-h b')].map(b => b.textContent), rows: [...document.querySelectorAll('#list .row[data-row="undes"]')].length, n: undesCount() }));
-    ok(ul.sub.includes('All songs') && ul.sub.includes('Artists') && ul.sub.some(x => /^Undesignated · \d+$/.test(x)) && /^Undesignated/.test(ul.on), 'Undesignated · N sits in the row with All songs and Artists, selected like them', ul);
+    const ul = await ev(() => ({ foot: ((document.querySelector('.songs-foot') || {}).textContent || '').trim(), groups: [...document.querySelectorAll('#list .ud-g .ud-h b')].map(b => b.textContent), rows: [...document.querySelectorAll('#list .row[data-row="undes"]')].length, n: undesCount() }));
+    ok(/^Undesignated · \d+/.test(ul.foot) && /All songs/.test(ul.foot) && /Artists/.test(ul.foot), 'the Songs button at the bottom shows Undesignated · N, switches to All songs, with Artists beside it', ul);
     ok(ul.groups.includes('Loose Ends') && ul.groups.includes('Night Drive') && ul.rows === ul.n, 'every undesignated song, grouped by project', ul);
     await shot('inst-lib-undes');
     await w.locator(`#list .row[data-row="undes"][data-id="${I.Spare}"] .meta`).click({ position: { x: 4, y: 4 }, force: true }); await sleep(500);

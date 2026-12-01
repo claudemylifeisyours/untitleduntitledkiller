@@ -21228,7 +21228,7 @@ async function downloadProject(c) {
   try { await dl.save({ filename: safeName(c.name) + '.zip', data: blob }); toast('Download ready'); } catch (e) { if (e && e.code === 'too_large') toast('This project is too large to save here'); else if (e && e.code !== 'declined') toast('The download could not be saved'); }
 }
 /* Export disc (zip): one disc's songs and the cover, named "<Project> - <Disc>.zip" */
-async function exportDisc(c, d) {
+async function exportOneDisc(c, d) {
   if (!window.JSZip) return toast('Zip support did not load, so the download is unavailable');
   let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
   const ts = colTracks(c).filter(t => discOf(c, t.id) === d.id); if (!ts.length) return toast('This disc has no songs yet');
@@ -22649,7 +22649,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'alt-chip': { const t = trk(id); if (!t) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, [{ head: dispTitle(t) + ' · alternates' }, ...altMenu(t, null, true)]); break; }
     case 'inst-unlink': { const t = trk(id), s = trk(k); if (!t || !instUnlink(t, k)) break; save(); refresh(); toast(`Unlinked ${instName(t)}${s ? ' from ' + instName(s) : ''}`); break; }
     case 'disc-add': { const c = col(S.colId); if (!c || isMine(c)) break; const d = addDisc(c); save(); renderList(); toast('Added ' + discLabel(c, d) + '. Drag songs onto it.'); break; }
-    case 'disc-export': { const c = col(S.colId), d = c && c.discs.find(x => x.id === k); if (c && d) exportDisc(c, d); break; }
+    case 'disc-export': { const c = col(S.colId), d = c && c.discs.find(x => x.id === k); if (c && d) exportOneDisc(c, d); break; }
     case 'disc-menu': { const c = col(S.colId), d = c && c.discs.find(x => x.id === k); if (!d) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, [{ head: discLabel(c, d) }, { label: 'Rename disc…', act: 'disc-ren', k, icon: 'type' }, { label: 'Play this disc', act: 'disc-play', k, icon: 'play' }, { label: 'Export disc (zip)', act: 'disc-export', k, icon: 'save' }, { label: 'Play with the album', act: 'disc-solo', k, icon: discSolo(d) ? null : 'check' }, { sep: 1 }, { label: 'Number each disc from 1', act: 'disc-num', k: 'per', icon: c.discNum !== 'all' ? 'check' : null }, { label: 'Number across all discs', act: 'disc-num', k: 'all', icon: c.discNum === 'all' ? 'check' : null }, { sep: 1 }, ...(c.discs.indexOf(d) > 0 ? [{ label: 'Move disc up', act: 'disc-mv', k, id: '-1', icon: 'up' }] : []), ...(c.discs.indexOf(d) < c.discs.length - 1 ? [{ label: 'Move disc down', act: 'disc-mv', k, id: '1', icon: 'chevD' }] : []), { label: 'Remove disc (keep songs)', act: 'disc-rm', k, icon: 'x' }]); break; }
     case 'disc-mv': { const c = col(S.colId); if (!c || !hasDiscs(c)) break; const D = c.discs, i = D.findIndex(x => x.id === k), j = i + (+el.dataset.id < 0 ? -1 : 1); if (i < 0 || j < 0 || j >= D.length) break; const f = D[0].id; c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = f; }); [D[i], D[j]] = [D[j], D[i]]; save(); renderList(); break; }
     case 'disc-ren': renameDisc(k); break;

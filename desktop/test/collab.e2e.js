@@ -87,7 +87,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   { const code = L2.split('/').pop(), r = await call(U.eddie, '/v1/collab/invites/preview?code=' + code); ok('a revoked link is dead (410)', r.s === 410 && /revoked/.test(r.j.error), r); }
   /* Eddie joins with the link, from Library > Shared with me */
   await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; refresh(); }); await sleep(600);
-  ok('Eddie: Library has a Collaborations tab, empty at first', await until(E, () => /Collaborations/.test((document.querySelector('.lib-sub') || {}).textContent || '') && /Nothing sent to you yet/.test((document.querySelector('#main') || {}).textContent || '')));
+  ok('Eddie: Library has a Collaborations tab, empty at first', await until(E, () => /Collaborations/.test((document.querySelector('.lib-collab') || {}).textContent || '') && /Nothing sent to you yet/.test((document.querySelector('#main') || {}).textContent || '')));
   await ev(E, l => { window.askText = async () => l; window.askSure = async () => true; }, LINK); await E.w.click('[data-act="co-join"]');
   ok('Eddie: pasting the link joins the project (name, then Join) and lands on its page', await until(E, () => S.view === 'collection' && /Night Drive/.test((document.querySelector('#p-name') || {}).value || '')));
   await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; refresh(); }); await until(E, () => !!document.querySelector('.co-pc'));
