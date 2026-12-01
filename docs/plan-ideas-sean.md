@@ -26,3 +26,7 @@
   - An online trading card game.
   - Artists make their own cards, and Compass issues exclusive ones ("Rookie Card", "Artist of the Year").
   - Collected and traded by listeners.
+
+## Portfolios (owner, 2026-12-01, not now)
+- Profiles get a Portfolio: Stream-style posts (songs with the waveform card, text, pictures) that live only on that person's profile, with no shared feed.
+- Build it after the December 14 tester release. Reuse the saved Stream code (branch `stream-saved`).
