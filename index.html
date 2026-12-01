@@ -15010,7 +15010,7 @@ function socFeedHead() {
   if (typeof applySlides === 'function') applySlides();
 }
 /* the app's account button sits in whichever panel header is at the top right (it has room kept for it there) */
-function socCorner() { const r = $('#main > .soc'); if (!r) return; $$('.soc-h.soc-corner').forEach(h => h.classList.remove('soc-corner')); return; /* The Stream: the account button sits at the right end of the tab bar now */ const L = socLay(), f = S.socFull, k = f || (L.mode === 'stack' ? L.first : L.first === 'msg' ? 'feed' : 'msg'), fh = $('#soc-fh'), mh = $('#soc-mh');
+function socCorner() { const r = $('#main > .soc'); if (!r) return; $$('.soc-h.soc-corner').forEach(h => h.classList.remove('soc-corner')); if (!FEATURES.stream) { const mh = $('#soc-mh'); if (mh && !mh.closest('#msgfloat')) mh.classList.add('soc-corner'); /* the Messages page: its header leaves room for the account button */ } return; /* The Stream: the account button sits at the right end of the tab bar now */ const L = socLay(), f = S.socFull, k = f || (L.mode === 'stack' ? L.first : L.first === 'msg' ? 'feed' : 'msg'), fh = $('#soc-fh'), mh = $('#soc-mh');
   if (fh) fh.classList.toggle('soc-corner', k === 'feed'); if (mh) mh.classList.toggle('soc-corner', k === 'msg' && !mh.closest('#msgfloat')); }
 function socWire(root) {
   const fs = root.querySelector('#soc-fs'); if (fs) fs.addEventListener('scroll', () => { if (fs.scrollTop + fs.clientHeight > fs.scrollHeight - 700) socMore(); }, { passive: true });
