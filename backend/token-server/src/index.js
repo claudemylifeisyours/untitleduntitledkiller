@@ -9,7 +9,7 @@
 //   GET  /v1/files/:release/:name    download a file of a release you own                  (signed in)
 // A new copy arrives sealed (redeemed NULL): its audio and files are refused (409, sealed: true) until its owner opens it.
 //   POST /v1/untitled/peek {url}     an Untitled project's title, artist, cover and tracklist (src/untitled.js)  (signed in)
-//   POST /v1/soundcloud/peek {url}   a SoundCloud playlist or album: the songs the artist made free to download, the rest listed as skipped (src/soundcloud.js)  (signed in)
+//   POST /v1/soundcloud/peek {url}   a SoundCloud playlist or album: the songs the artist made free to download (files only with a registered app), the rest listed as skipped (src/soundcloud.js)  (signed in)
 //   POST /v1/admin/release {...}     create or update a release                            (admin)
 //   POST /v1/admin/codes {release, count, batch}   make one-time codes, returned once     (admin)
 // Paid checkout, the Stripe webhook, the desktop buy page and the sales report: src/charts.js (chart tracking, docs/plan-charts.md).
