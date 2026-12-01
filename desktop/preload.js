@@ -31,6 +31,8 @@ if (location.protocol === 'compass-plugin:') {
   pathsExist: list => ipcRenderer.invoke('tp-paths-exist', list),
   mods: { list: () => ipcRenderer.invoke('tp-mods-list'), folder: () => ipcRenderer.invoke('tp-mods-folder'), get: key => ipcRenderer.invoke('tp-mods-get', key) },
   account: { status: () => ipcRenderer.invoke('tp-acct-status'), username: (n, old) => ipcRenderer.invoke('tp-acct-username', n, old), library: (m, c, v) => ipcRenderer.invoke('tp-acct-library', m, c, v), signIn: () => ipcRenderer.invoke('tp-acct-signin'), signOut: () => ipcRenderer.invoke('tp-acct-signout'), profile: () => ipcRenderer.invoke('tp-acct-profile'), save: p => ipcRenderer.invoke('tp-acct-save', p) },
+  // unread messages on the taskbar or dock icon: the count, and (Windows) a small red overlay picture the page draws
+  badge: (n, icon) => ipcRenderer.invoke('tp-badge', n, icon),
   openCameraSettings: () => ipcRenderer.invoke('tp-camera-settings'),
   onLiveReady: fn => ipcRenderer.on('tp-live-ready', (e, v) => fn(v)),
   zoom: { get: () => webFrame.getZoomFactor(), set: f => webFrame.setZoomFactor(f) },
