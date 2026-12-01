@@ -24504,7 +24504,7 @@ function sxNote() { const k = S.cd.sheet; if (k === 'art') return '<b>Keep words
 function sxIntroHTML() { if (S.prefs.sxSeen || !UI.sxHadWork) return '';
   return `<div class="sx-intro" role="note"><p><b>This is the new Simple view.</b> Your designs are unchanged, and the full editor is one click away: <b>Advanced</b>, at the top right. To always open it, choose Advanced by default in Settings › UI defaults.</p><button class="btn" data-act="edm-set" data-ed="cd" data-k="advanced">Open Advanced</button><button class="btn" data-act="cd-sx-intro">Got it</button></div>`; }
 /* 3D: the picked part shown alone (as Advanced does) when Part alone is on; an inner sleeve always comes out of its jacket, alone, or it can't be seen */
-function sxAlone(k, toggled) { if (S.cd.view !== '3d' || typeof C3 === 'undefined' || !C3 || !ISO_FACE[k]) return; const want = !!S.prefs.sxAlone || k === 'vInner' || k === 'vInnerB' || ISO_SPINE(k);
+function sxAlone(k, toggled) { if (S.cd.view !== '3d' || typeof C3 === 'undefined' || !C3 || !ISO_FACE[k]) return; const want = !!S.prefs.sxAlone || k === 'disc' || k === 'vInner' || k === 'vInnerB' || ISO_SPINE(k);
   if (want && UI.cdIso !== k) cdIsoSet(k); else if (!want && UI.cdIso) cdIsoSet(null); }
 /* playback in Simple: a small island at the top left of the canvas, out of the way; M shows or hides it (remembered) */
 function sxPlayHTML() { const t = S.cur && trk(S.cur), on = vwMine();
