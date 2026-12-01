@@ -4687,6 +4687,14 @@ body.sx-on .toast.show { transform: translate(-50%, 0); }
 .sx-z output { min-width: 50px; text-align: center; font-size: 14.5px; font-weight: 700; }
 .sx-lyr { position: absolute; right: 12px; top: 12px; }
 .sx-lyr .btn, html[data-flatbtn] .sx-lyr .btn { background: var(--sxpb); } /* flat buttons (Crystal) made it see-through over the art */
+/* 3D navigation gizmo (CD Creator, Simple and Advanced): axis balls that follow the camera, with zoom and reset under them */
+.c3giz { position: absolute; top: 12px; right: 12px; z-index: 5; width: 92px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; user-select: none; }
+.c3giz canvas { width: 92px; height: 92px; display: block; pointer-events: auto; touch-action: none; cursor: pointer; border-radius: 50%; }
+.sx-stage .c3giz { top: 60px; right: 18px; } .sx.dk-tr .sx-stage .c3giz { right: 390px; } /* Simple: under the Layers button, beside a docked panel */
+.c3giz-b { display: flex; gap: 6px; pointer-events: auto; }
+.c3giz-b button { width: 28px; height: 28px; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 700 16px/1 var(--f); color: var(--ink); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); box-shadow: 0 2px 8px -3px rgba(0,0,0,.5); cursor: pointer; }
+.c3giz-b button:hover { background: var(--hover); border-color: var(--acc); } .c3giz-b button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.c3giz-b button .ic { width: 15px; height: 15px; }
 .sx-3dc { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 6px; padding: 4px; border-radius: var(--r2); background: var(--sxpb); border: 1px solid var(--line); }
 .sx-intro { margin: 10px 16px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 14px; border-radius: var(--r3); background: var(--sxpb); border: 1px solid var(--sx-acc); font-size: 15px; }
 .sx-intro p { margin: 0; flex: 1 1 280px; }
@@ -9066,6 +9074,57 @@ function vinPlace(pk, da) { const x0 = C3.discX || 0, out = C3.vOut || 12.8, p =
   const lo = Math.min(x0 - h, rx - R), hi = Math.max(x0 + h, rx + R), cx = (lo + hi) / 2;
   C3.disc.position.set(rx - cx, 0, 0); if (C3.vInner) C3.vInner.position.set(x0 - cx, 0, 0); /* the sleeve stays inside the jacket: the .42 sliver that used to poke out of the open edge read as a stray dark strip beside the jacket */
   if (C3.vJacket) C3.vJacket.position.x = x0 - cx; return hi - lo; }
+/* 3D navigation gizmo (CD Creator): a Blender-style ring of axis balls drawn from the model's turn (rx, ry). Click a ball: the camera looks along that axis (again: from the other side);
+   drag: orbit; + / - zoom; the round arrow resets the view. The camera moves by setting the targets C3.tx / C3.ty the loop already eases to (instant when animations are reduced). */
+const GZ_AX = [['x', 'X', '#e5484d', [1, 0, 0]], ['y', 'Y', '#6cc24a', [0, 1, 0]], ['z', 'Z', '#3b82f6', [0, 0, 1]]];
+function gzProj(rx, ry) { /* each axis end on screen: the model turns by Rx*Ry, the camera looks down -z */
+  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), out = [];
+  GZ_AX.forEach(([k, lab, col, e]) => [1, -1].forEach(sg => { const x = e[0] * sg, y = e[1] * sg, z = e[2] * sg, x1 = cy * x + sy * z, z1 = -sy * x + cy * z, y2 = cx * y - sx * z1, z2 = sx * y + cx * z1; out.push({ k, lab, col, sg, x: x1, y: -y2, z: z2 }); }));
+  return out; }
+/* the turn that looks along an axis end (from that side): +Z front (0,0), -Z back, +X right (yaw -90), -X left, +Y top (pitch 90), -Y bottom */
+function gzTarget(k, sg) { const T = C3.ty, q = Math.PI / 2, near = b => b + Math.round((T - b) / (Math.PI * 2)) * Math.PI * 2;
+  if (k === 'y') return { tx: sg * q, ty: Math.round(T / q) * q }; /* from above or below the yaw stays on its nearest quarter turn */
+  if (k === 'z') return { tx: 0, ty: near(sg > 0 ? 0 : Math.PI) }; return { tx: 0, ty: near(sg > 0 ? -q : q) }; }
+function gzAt(k, sg) { const t = gzTarget(k, sg), d = a => { const m = Math.abs(a) % (Math.PI * 2); return Math.min(m, Math.PI * 2 - m); }; return Math.abs(C3.tx - t.tx) < .03 && d(C3.ty - t.ty) < .03; }
+function gzGo(k, sg) { if (!C3) return; if (gzAt(k, sg)) sg = -sg; /* the same axis again: the opposite side */ const t = gzTarget(k, sg); gzFree();
+  C3.tx = t.tx; C3.ty = t.ty; if (gzCalm()) { C3.rx = C3.tx; C3.ry = C3.ty; } C3.dirty = true; }
+const gzCalm = () => !!(S.prefs && (S.prefs.reduceMotion || S.prefs.animStyle === 'plain')) || motionOff(); /* Reduce animations: the view jumps */
+function gzFree() { if (UI.cdv && UI.cdv.auto) { UI.cdv.auto = false; if ($('#pstools')) setTimeout(renderPsTools, 0); const g = $('.sx-3dc'); if (g) g.outerHTML = sx3dCtlHTML(cdCol()); } } /* turning the view by hand stops Auto-rotate */
+function gzReset() { if (!C3) return; gzFree(); cdRailAct('vw-reset', { dataset: {} }); if (sxOn()) { const g = $('.sx-3dc'); if (g) g.outerHTML = sx3dCtlHTML(cdCol()); } if (gzCalm()) { C3.rx = C3.tx; C3.ry = C3.ty; C3.z = C3.tz; } C3.dirty = true; }
+function gzZoom(d) { if (!C3) return; C3.tz = Math.max(20, Math.min(80, C3.tz + d)); if (gzCalm()) C3.z = C3.tz; C3.dirty = true; renderPsStatus(); }
+function gzMake(box) {
+  const el = document.createElement('div'); el.className = 'c3giz'; el.id = 'c3giz'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'View gizmo');
+  el.innerHTML = `<canvas width="184" height="184" title="Click an axis to look along it, click it again for the other side. Drag to turn the view." aria-label="View axes: click to look along an axis, drag to turn"></canvas><div class="c3giz-b"><button type="button" data-g="in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" data-g="out" title="Zoom out" aria-label="Zoom out">&minus;</button><button type="button" data-g="reset" title="Reset view" aria-label="Reset view">${ico('undo', 15)}</button></div>`;
+  const cv = el.querySelector('canvas'); box.appendChild(el); const G = C3.giz = { el, cv, hover: null, drag: null, balls: [] };
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 92, (e.clientY - r.top) / r.height * 92]; };
+  const hit = e => { const [px, py] = pos(e); let b = null, bd = 1e9; G.balls.forEach(o => { const d = Math.hypot(o.sx - px, o.sy - py); if (d <= o.r + 3 && (d < bd - 6 || (Math.abs(d - bd) <= 6 && o.z > (b ? b.z : -9)))) { b = o; bd = d; } }); return b; };
+  cv.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.stopPropagation(); cv.setPointerCapture(e.pointerId); G.drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, held: false, b: hit(e) }; });
+  cv.addEventListener('pointermove', e => { e.stopPropagation(); const D = G.drag;
+    if (!D) { const h = hit(e), k = h ? h.k + h.sg : null; if (k !== G.hover) { G.hover = k; cv.style.cursor = h ? 'pointer' : 'grab'; C3.giz.sig = ''; } return; }
+    if (!D.held && Math.hypot(e.clientX - D.x0, e.clientY - D.y0) <= 4) return; D.held = true; gzFree(); cv.style.cursor = 'grabbing';
+    C3.ty += (e.clientX - D.x) * .01; C3.tx = Math.max(-1.45, Math.min(1.45, C3.tx + (e.clientY - D.y) * .01)); D.x = e.clientX; D.y = e.clientY; C3.dirty = true; });
+  const up = e => { e.stopPropagation(); const D = G.drag; G.drag = null; cv.style.cursor = ''; if (D && !D.held && e.type === 'pointerup' && D.b) gzGo(D.b.k, D.b.sg); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { if (G.hover) { G.hover = null; G.sig = ''; } });
+  cv.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); gzZoom(e.deltaY * .03); }, { passive: false });
+  el.querySelectorAll('button').forEach(b => { b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); const g = b.dataset.g; if (g === 'reset') gzReset(); else gzZoom(g === 'in' ? -6 : 6); }); });
+  return G; }
+function c3Gizmo(box, on) { /* every frame: add, update or remove the gizmo (only the CD Creator's 3D view has one) */
+  let G = C3.giz; if (!on) { if (G) { if (G.el.isConnected) G.el.remove(); C3.giz = null; } return; }
+  if (!G || G.el.parentNode !== box) { if (G && G.el.isConnected) G.el.remove(); G = gzMake(box); G.sig = ''; }
+  const cs = getComputedStyle(document.body), light = (() => { const m = cs.backgroundColor.match(/\d+/g); return !!m && (+m[0] + +m[1] + +m[2]) > 450; })(), ink = cs.color;
+  const sig = [Math.round(C3.rx * 2e3), Math.round(C3.ry * 2e3), light ? 1 : 0, ink, G.hover].join('|'); if (sig === G.sig) return; G.sig = sig;
+  const cv = G.cv, x = cv.getContext('2d'), k = 2; x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, 92, 92);
+  x.beginPath(); x.arc(46, 46, 45, 0, Math.PI * 2); x.fillStyle = G.hover || G.drag ? (light ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.12)') : (light ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.07)'); x.fill();
+  const P = gzProj(C3.rx, C3.ry).sort((a, b) => a.z - b.z), R = 29; G.balls = [];
+  P.forEach(o => { o.sx = 46 + o.x * R; o.sy = 46 + o.y * R; o.r = o.sg > 0 ? 10 : 7; });
+  P.forEach(o => { const hov = G.hover === o.k + o.sg, fade = .55 + .45 * (o.z + 1) / 2;
+    if (o.sg > 0) { x.beginPath(); x.moveTo(46, 46); x.lineTo(o.sx, o.sy); x.strokeStyle = o.col; x.lineWidth = 2.2; x.globalAlpha = fade; x.stroke(); }
+    x.globalAlpha = o.sg > 0 ? 1 : fade; x.beginPath(); x.arc(o.sx, o.sy, o.r + (hov ? 1.5 : 0), 0, Math.PI * 2);
+    if (o.sg > 0) { x.fillStyle = o.col; x.fill(); } else { x.fillStyle = light ? 'rgba(255,255,255,.35)' : 'rgba(20,22,26,.35)'; x.fill(); x.lineWidth = 2; x.strokeStyle = o.col; x.stroke(); }
+    if (hov) { x.lineWidth = 2; x.strokeStyle = light ? '#111' : '#fff'; x.stroke(); }
+    if (o.sg > 0) { x.fillStyle = '#0b0b0c'; x.font = '700 13px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.lab, o.sx, o.sy + .5); }
+    x.globalAlpha = 1; G.balls.push(o); });
+}
 function loop3D() {
   if (!C3 || !C3.r.domElement.isConnected || GFX.off) { if (C3) C3.running = false; return; } /* minimized or hidden: the loop stops; gfxSet starts it again where it was */
   requestAnimationFrame(loop3D); if (C3.rec || C3.building) return;
@@ -9127,6 +9186,7 @@ function loop3D() {
     if (cdActive() || ((moved || C3.dirty) && !(slow && C3.frameN % 2))) { /* the CD Creator editor always draws: selection and tools change without notice */ C3.r.render(C3.scene, C3.cam); sg.n.set(cur); sg.bg = bg; sg.st = st; sg.env = env; sg.had = true; C3.dirty = false; c3Pace(); if (moved && C3.xA) c3XLabels(); }
     if (cdActive() || C3.xh) x3Draw(); /* the selected layer's transform controls, on the panel */
   }
+  c3Gizmo(box, !!ED && !C3.rec);
   if (UI.vw && (C3.capN = (C3.capN || 0) + 1) % 3 === 0) { const cap = document.getElementById('vwcap'); if (cap && cap.offsetParent) { // caption sits just under the case
     const key = (UI.vwCol || '') + ':' + C3.root.children.length; if (C3.capKey !== key) { C3.capKey = key; // measure the case once, facing front, so the caption stays still while it turns
       const rr = C3.root.rotation.clone(), pp = C3.root.position.clone(); C3.root.rotation.set(0, 0, 0); C3.root.position.set(0, 0, 0); C3.root.updateMatrixWorld(true);
