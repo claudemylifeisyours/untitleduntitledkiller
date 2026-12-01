@@ -21521,20 +21521,32 @@ const LK_NO = 'Only an Untitled project link or a SoundCloud playlist or album l
 const LK_UT_NO = 'This Untitled project cannot be added: its owner has not turned on downloads for everyone, or requires an account. Nothing was added.';
 const LK_UT_UNK = 'lk-ut-unknown';
 /* owner (2026-12-01): Untitled's browser check stops the Compass server from reading project pages, so a link can't be read directly. The person
-   downloads the project from Untitled (Download all) in their browser, then chooses the .zip here: it becomes a project (or a Local album) with its
-   songs in order and its cover, and remembers the link for Match to an Untitled link. PLACEHOLDER before 1.0: reading the link in the Untitled
-   window (the person's own session) needs the next installer (untitled-win.js). */
-function lkUtFallback(link) {
-  const e = $('#lk-st'); if (!e) return; UI.lkLink = link; e.classList.remove('err');
-  e.innerHTML = `<span>Untitled won't let us read this link. Download it from Untitled, then choose the .zip here.</span><span class="crow" style="margin-top:8px"><a class="btn sm" href="${esc(/^https?:\/\//.test(link) ? link : 'https://' + link)}" target="_blank" rel="noopener">${ico('link', 14)} Open in Untitled</a><button class="btn sm primary" data-act="lk-zip">${ico('upload', 14)} Choose the .zip…</button></span>`;
+   downloads the project from Untitled in their browser (Untitled offers that only when the owner turned downloads on, and asks for an account
+   when the owner wants one), then chooses the .zip here: it becomes a project (or a Local album) with its songs in order and its cover, and
+   remembers the link for Match to an Untitled link. PLACEHOLDER before 1.0: reading the link in the Untitled window (the person's own session)
+   needs the next installer (untitled-win.js).
+   SoundCloud gives its official downloads only to people signed in to SoundCloud (or to a registered app on the worker: peek's direct). Without
+   that, the worker still reads the playlist: which songs are free, their titles, order and the cover. The person downloads the free songs on
+   SoundCloud and chooses the files here; they get the playlist's titles, order and cover (UI.lkPeek). */
+function lkPickOffer(link, P) {
+  const e = $('#lk-st'); if (!e) return; UI.lkLink = link; UI.lkPeek = P || null; e.classList.remove('err');
+  const href = esc(P && P.url ? P.url : /^https?:\/\//.test(link) ? link : 'https://' + link);
+  e.innerHTML = P ? `<span>SoundCloud only lets people signed in to SoundCloud download songs. ${P.free === P.all ? (P.all === 1 ? 'The song in' : `All ${P.all} songs in`) : `${P.free} of the ${P.all} songs in`} ${esc(P.title)} ${P.free === 1 ? 'is' : 'are'} free to download. Download ${P.free === 1 ? 'it' : 'them'} on SoundCloud, then choose the files here.</span><span class="crow" style="margin-top:8px"><a class="btn sm" href="${href}" target="_blank" rel="noopener">${ico('link', 14)} Open on SoundCloud</a><button class="btn sm primary" data-act="lk-zip">${ico('upload', 14)} Choose the files…</button></span>`
+    : `<span>Untitled doesn't let other apps read its links. Open the project on Untitled, download it, then choose the .zip here.</span><span class="crow" style="margin-top:8px"><a class="btn sm" href="${href}" target="_blank" rel="noopener">${ico('link', 14)} Open in Untitled</a><button class="btn sm primary" data-act="lk-zip">${ico('upload', 14)} Choose the .zip…</button></span>`;
 }
+const lkUtFallback = link => lkPickOffer(link, null);
 function lkZipPick() {
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip,application/zip'; inp.multiple = false;
-  inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; if (!/\.zip$/i.test(f.name)) return toast('Choose the .zip that Untitled downloaded.');
-    const kind = S.lkKind === 'album' ? 'album' : 'project', c = newProject(f.name.replace(/\.zip$/i, '').replace(/_+/g, ' ').trim() || 'Untitled project');
-    if (kind === 'album') Object.assign(c, { mine: true, fromProject: false, released: true, type: 'album' }); if (UI.lkLink) c.source = UI.lkLink;
-    S.cols.push(c); save(); closeModal(); toast(`Adding ${c.name} to your Library…`); await importZipInto(c, [f]);
-    if (!(c.tracks || []).length) { S.cols = S.cols.filter(x => x !== c); save(); refresh(); return toast('No songs were found in that zip, so nothing was added.'); }
+  const P = UI.lkPeek, inp = document.createElement('input'); inp.type = 'file'; inp.multiple = !!P; inp.accept = P ? '.zip,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.aif,.aiff,audio/*,application/zip' : '.zip,application/zip';
+  inp.onchange = async () => { const fs = [...(inp.files || [])]; if (!fs.length) return;
+    if (!P && !/\.zip$/i.test(fs[0].name)) return toast('Choose the .zip that Untitled downloaded.');
+    if (P && !fs.some(f => /\.zip$/i.test(f.name) || AUD.test(f.name))) return toast('Choose the songs you downloaded from SoundCloud.');
+    const kind = S.lkKind === 'album' ? 'album' : 'project', c = newProject(P ? P.title : fs[0].name.replace(/\.zip$/i, '').replace(/_+/g, ' ').trim() || 'Untitled project');
+    if (kind === 'album') Object.assign(c, { mine: true, fromProject: false, released: true, type: 'album' }); if (UI.lkLink && !P) c.source = UI.lkLink; if (P && P.artist) c.artists = [P.artist];
+    S.cols.push(c); save(); closeModal(); toast(`Adding ${c.name} to your Library…`);
+    if (P && P.cover) { try { const b = await utCoverBlob(P.cover); await createImageBitmap(b).then(bm => bm.close()); await addCover(c, b, 'Cover'); } catch (e) { } } // a cover that cannot be used leaves it without one
+    await importZipInto(c, fs);
+    if (!(c.tracks || []).length) { S.cols = S.cols.filter(x => x !== c); save(); refresh(); return toast(P ? 'No songs were found in those files, so nothing was added.' : 'No songs were found in that zip, so nothing was added.'); }
+    if (P && P.tracks.length) { const M = utMatch(c, P.tracks), ids = M.map.filter(m => m.tid).map(m => { const t = trk(m.tid); if (t) t.title = m.title; return m.tid; }); if (ids.length) c.tracks = ids.concat(M.extra); } // the playlist's order and titles
     S.view = 'collection'; S.colId = c.id; save(); refresh(); toast(`${c.name} was added with ${plural(c.tracks.length, 'song')}.${(c.covers || []).length ? '' : ' Add a cover from the project page.'}`); };
   inp.click();
 }
@@ -21549,6 +21561,9 @@ async function lkFile(path) { // one song's file through the worker: { blob, ext
 function lkRead(d, ut) {
   d = d || {}; const tracks = (Array.isArray(d.tracks) ? d.tracks : []).filter(t => t && typeof t.title === 'string').map(t => ({ title: t.title.trim().slice(0, 200) || 'Untitled', artist: String(t.artist || d.artist || '').trim().slice(0, 120), audio: typeof t.audio === 'string' ? t.audio : '' }));
   if (ut && !d.canImport) throw new Error(d.downloads === false || d.accounts === true ? LK_UT_NO : LK_UT_UNK); /* null: the page could not be read (Untitled's browser check stops servers) */
+  if (!ut && d.direct === false) { /* SoundCloud: the person downloads the free songs there (see lkPickOffer) */
+    const all = tracks.length + (Array.isArray(d.skipped) ? d.skipped.length : 0); if (!tracks.length) throw new Error('None of the songs in that playlist are free to download, so nothing was added.');
+    throw Object.assign(new Error('pick'), { pick: { title: String(d.title || '').trim().slice(0, 120) || 'SoundCloud playlist', artist: String(d.artist || '').trim().slice(0, 120), cover: typeof d.cover === 'string' ? d.cover : '', url: typeof d.url === 'string' && /^https:\/\/soundcloud\.com\//.test(d.url) ? d.url : '', tracks: tracks.map((t, i) => ({ n: i + 1, title: t.title })), free: tracks.length, all } }); }
   const skipped = (Array.isArray(d.skipped) ? d.skipped : []).filter(x => x && x.title).map(x => ({ title: String(x.title).slice(0, 200), why: String(x.why || '').slice(0, 120) }));
   for (const t of tracks.filter(t => !t.audio)) skipped.push({ title: t.title, why: ut ? 'Untitled gave no file for it' : 'No file' });
   const ok = tracks.filter(t => t.audio); if (!ok.length) throw new Error(ut ? LK_UT_NO : 'None of the songs in that playlist are free to download, so nothing was added.');
@@ -21560,7 +21575,7 @@ async function lkGo() {
   const ut = LK_UT.test(link); if (!ut && !LK_SC.test(link)) return msg(LK_NO, true);
   UI.lkBusy = true; if (btn) btn.disabled = true; msg('Reading the link…'); let res;
   try { const r = await lkJson(ut ? '/v1/untitled/peek' : '/v1/soundcloud/peek', { url: link }); if (!r || !r.ok) throw new Error((r && r.error) || 'The link could not be read'); res = lkRead(r.data, ut); }
-  catch (e) { UI.lkBusy = false; if (btn && btn.isConnected) btn.disabled = false; if (ut && e.message !== LK_UT_NO && !/Sign in/.test(e.message || '')) return lkUtFallback(link); return msg(e.message || String(e), true); }
+  catch (e) { UI.lkBusy = false; if (btn && btn.isConnected) btn.disabled = false; if (e.pick) return lkPickOffer(link, e.pick); if (ut && e.message !== LK_UT_NO && !/Sign in/.test(e.message || '')) return lkUtFallback(link); return msg(e.message || String(e), true); }
   closeModal(); toast(`Adding ${res.title} to your Library in the background. You can keep working.`); await lkImport(res, kind, link); UI.lkBusy = false;
 }
 async function lkImport(res, kind, link) {

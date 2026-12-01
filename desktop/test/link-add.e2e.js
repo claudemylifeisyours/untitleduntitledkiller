@@ -38,6 +38,8 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
       const three = [T(1, 'First Song', 'Sxteen Ways'), T(2, 'Second', 'Sxteen Ways'), T(3, 'Third (v2)', 'Sxteen Ways')];
       const answers = { 'https://untitled.stream/library/project/p1': UT([true, false], three), 'https://untitled.stream/library/project/nodl': UT([false, false], [T(1, 'A', '', false)]), 'https://untitled.stream/library/project/acct': UT([true, true], [T(1, 'A', '', false)]), 'https://untitled.stream/library/project/silent': UT([null, null], [T(1, 'A', '', false)]),
         'https://soundcloud.com/mo/sets/tape-one': SC, 'https://soundcloud.com/mo/sets/nofree': { ok: true, data: { title: 'Locked', artist: 'Mo', kind: 'playlist', cover: null, tracks: [], skipped: [{ title: 'X', why: 'The artist did not make it free to download' }] } },
+        'https://soundcloud.com/mo/sets/signin': { ok: true, data: { title: 'Tape Two', artist: 'Mo', kind: 'album', url: 'https://soundcloud.com/mo/sets/signin', direct: false, cover: '/v1/soundcloud/file/cvrxxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy',
+          tracks: [{ n: 1, title: 'Free One', artist: 'Mo', page: 'https://soundcloud.com/mo/free-one' }, { n: 2, title: 'Free Two', artist: 'Mo', page: 'https://soundcloud.com/mo/free-two' }], skipped: [{ title: 'Locked Song', why: 'The artist did not make it free to download' }] } },
         'https://soundcloud.com/mo/one-song': { ok: false, error: 'That is a single song. Paste the link of a playlist or an album.' } };
       UI.utTest = { json: async (m, p, b) => { window.__calls.push([p, b && b.url]); return answers[/^https?:/i.test(b.url) ? b.url : 'https://' + b.url] || { ok: false, error: 'Untitled has no project at that link.' }; }, cover: async () => png,
         audio: async p => { window.__calls.push([p]); if (window.__fileFail.has(p.split('/').pop().slice(0, 2))) throw new Error('A song could not be downloaded'); const i = +/(?:f|s)(\d)xxxxxxxx/.exec(p)[1] - 1; return { blob: blob(wavs[i], 'audio/wav'), ext: 'wav' }; } };
@@ -81,7 +83,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
       if (n === 'acct') await shot('linkadd-untitled-refused');
     }
     { await open(); const c0 = await colsN(); await paste('https://untitled.stream/library/project/silent'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(900);
-      ok(await ev(() => /won't let us read/.test((document.querySelector('#lk-st') || {}).textContent || '') && !!document.querySelector('#lk-st [data-act="lk-zip"]') && !!document.querySelector('#lk-st a[href*="untitled.stream"]')) && await colsN() === c0, 'the page could not be read: Open in Untitled and Choose the .zip are offered, nothing added');
+      ok(await ev(() => /doesn't let other apps read its links/.test((document.querySelector('#lk-st') || {}).textContent || '') && !!document.querySelector('#lk-st [data-act="lk-zip"]') && !!document.querySelector('#lk-st a[href*="untitled.stream"]')) && await colsN() === c0, 'the page could not be read: Open in Untitled and Choose the .zip are offered, nothing added');
       await shot('linkadd-untitled-zip'); }
     ok(await ev(() => window.__calls.filter(c => /audio/.test(c[0])).length) === 6, 'and no file was fetched for any of them (6 so far are the two imports)');
 
@@ -99,6 +101,19 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await ev(() => { window.__fileFail.add('s2'); }); await open(); const n3 = await colsN(); await paste('https://soundcloud.com/mo/sets/tape-one', 'album'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(6000);
     const f = await last(); ok(await colsN() === n3 + 1 && f.mine === true && f.titles.join('|') === 'Free One|Free Three', 'a song that cannot be downloaded is left out, the rest are added in order', f);
     ok(await ev(() => /Free Two/.test(document.querySelector('#modal').textContent) && /could not be downloaded/.test(document.querySelector('#modal').textContent) && /Locked Song/.test(document.querySelector('#modal').textContent)), 'both left-out songs are listed, each with its reason'); await ev(() => { closeModal(); window.__fileFail.clear(); });
+
+    console.log('SoundCloud without direct downloads: download there, then choose the files');
+    { await open(); const c0 = await colsN(), a0 = await ev(() => window.__calls.filter(c => /soundcloud\/file\/s/.test(c[0])).length); await paste('https://soundcloud.com/mo/sets/signin', 'album'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(900);
+      const L = await line();
+      ok(/^SoundCloud only lets people signed in to SoundCloud download songs\. 2 of the 3 songs in Tape Two are free to download\. Download them on SoundCloud, then choose the files here\./.test(L) && await colsN() === c0, 'one plain line says why and what to do, nothing added yet', L);
+      ok(await ev(() => !!document.querySelector('#lk-st a[href="https://soundcloud.com/mo/sets/signin"]') && /Choose the files/.test((document.querySelector('#lk-st [data-act="lk-zip"]') || {}).textContent || '')), 'Open on SoundCloud and Choose the files are offered');
+      await shot('linkadd-soundcloud-pick');
+      const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'lk-')), f1 = path.join(tmp, '02 free two (master).wav'), f2 = path.join(tmp, 'Free One.wav'); fs.writeFileSync(f1, wav(550)); fs.writeFileSync(f2, wav(440));
+      const [fc] = await Promise.all([w.waitForEvent('filechooser'), w.locator('#lk-st [data-act="lk-zip"]').click()]); await fc.setFiles([f1, f2]); await sleep(5000);
+      const g = await last();
+      ok(await colsN() === c0 + 1 && g.name === 'Tape Two' && g.mine === true && g.type === 'album' && g.titles.join('|') === 'Free One|Free Two' && g.artists.join() === 'Mo' && g.cover, 'the chosen files become the album with the playlist\'s titles, order, artist and cover', g);
+      ok(await ev(n => window.__calls.filter(c => /soundcloud\/file\/s/.test(c[0])).length === n, a0), 'no song was fetched through the server');
+      await ev(() => { if (UI.modal) closeModal(); }); }
 
     console.log('SoundCloud with nothing free, a single song, and other links');
     for (const [url, re, what] of [['https://soundcloud.com/mo/sets/nofree', /None of the songs in that playlist are free to download, so nothing was added\./, 'a playlist with nothing free'], ['https://soundcloud.com/mo/one-song', /single song/, 'a single song'],

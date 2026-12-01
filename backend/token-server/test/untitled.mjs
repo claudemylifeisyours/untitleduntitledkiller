@@ -68,7 +68,7 @@ ok('a redirect inside untitled.stream is followed', r2.s === 200 && r2.j.title =
 { const n = sent(); const r = await peek('https://untitled.stream/s/away'); ok('a redirect away from Untitled is refused', r.s === 400 && /away from Untitled/.test(r.j.error), r); ok('…and not followed', !outbound.slice(n).some(o => /evil/.test(o.url))); }
 { const n = sent(); const r = await peek('https://untitled.stream/s/inside'); ok('a redirect to an internal address is refused', r.s === 400 && !outbound.slice(n).some(o => /169\.254/.test(o.url)), r); }
 ok('a private project says so', (await peek('https://untitled.stream/library/project/private')).s === 403);
-for (const p of ['cf', 'cf2', 'cf3']) { const r = await peek('https://untitled.stream/library/project/' + p); ok('Cloudflare\'s browser check is a clear error, not an empty result (' + p + ')', r.s === 503 && /security check/.test(r.j.error) && /desktop app/.test(r.j.error) && !r.j.tracks, r); }
+for (const p of ['cf', 'cf2', 'cf3']) { const r = await peek('https://untitled.stream/library/project/' + p); ok('Cloudflare\'s browser check is a clear error, not an empty result (' + p + ')', r.s === 503 && /doesn't let other apps read its pages/.test(r.j.error) && /desktop app/.test(r.j.error) && !r.j.tracks, r); }
 ok('a plain 403 still says private', /private on Untitled/.test((await peek('https://untitled.stream/library/project/private')).j.error));
 ok('a missing project says so', (await peek('https://untitled.stream/library/project/nope')).s === 404);
 ok('a page that is not HTML is refused', (await peek('https://untitled.stream/library/project/json')).s === 422);

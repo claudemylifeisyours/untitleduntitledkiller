@@ -202,7 +202,7 @@ async function hops(url, check, headers) { // redirects followed by hand: every 
 /* bh-untitled2: untitled.stream answers servers with Cloudflare's browser check (403, cf-mitigated: challenge, "Just a moment..."). That is
    never got round: the look-up says so plainly, and the desktop app reads the project in the person's own Untitled window instead. */
 const CHALLENGE = /<title[^>]*>\s*just a moment|\/cdn-cgi\/challenge-platform\/|cf-chl-|cf_chl_/i;
-const CHALLENGE_MSG = 'Untitled asks every browser to pass a security check and to sign in, so its pages cannot be read from here. Untitled links can be matched in the desktop app.';
+const CHALLENGE_MSG = 'Untitled doesn\'t let other apps read its pages, so this link can\'t be read here. Match it in the desktop app instead.';
 const challenged = r => /challenge/i.test(r.headers.get('cf-mitigated') || '');
 export async function peek(url) {
   const href = utUrl(url); if (!href) throw err(400, 'Paste a link to a project on untitled.stream (it starts with https://untitled.stream/)');
