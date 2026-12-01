@@ -382,7 +382,7 @@ button.dsw-vmain { text-align: left; color: var(--ink); cursor: pointer; } .dsw-
   .pw-th { margin: 0 0 4px; padding: 0 8px 9px 6px; border-bottom: 1px solid var(--line); color: var(--ink2); font-size: 12.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; } .pw-th > :first-child { text-align: center; } .pw-th .r { text-align: right; }
   .pw-list { list-style: none; margin: 0; padding: 0; }
   .pw-row { position: relative; min-height: 60px; padding: 6px 8px 6px 6px; border-radius: 10px; }
-  .pw-row:hover, .pw-row:focus-within { background: color-mix(in srgb, var(--ink) 6%, transparent); } .pw-row.on { background: color-mix(in srgb, var(--hl) 11%, transparent); }
+  @media (hover: hover) { .pw-row:hover, .pw-row:focus-within { background: color-mix(in srgb, var(--ink) 6%, transparent); } } .pw-row.on { background: color-mix(in srgb, var(--hl) 11%, transparent); }
   .pw-n { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); font-size: 15.5px; font-variant-numeric: tabular-nums; }
   .pw-n .pi, .pw-n .eq { display: none; } .pw-row:hover .pw-n:not([disabled]) .nn { display: none; } .pw-row:hover .pw-n:not([disabled]) .pi { display: grid; color: var(--ink); }
   .pw-row.on .pw-n .nn { display: none; } .pw-row.on:not(:hover) .pw-n .eq { display: flex; } .pw-row.on .pw-tt b { color: var(--hl); }
@@ -618,7 +618,7 @@ html[data-skin="glassred"] :is(nav, #mini) { -webkit-backdrop-filter: blur(24px)
 .pw.simple .pw-hero { display: contents; } .pw.simple .pw-l { grid-column: 1; grid-row: 2 / span 3; position: sticky; top: 24px; } .pw.simple .pw-l .pw-cov { width: 100% !important; height: auto !important; aspect-ratio: 1; }
 .pw.simple .pw-r { grid-column: 2; grid-row: 2; } .pw.simple > .pw-discs { grid-row: 3; } .pw.simple > .pw-list { grid-row: 4; } .pw.simple .pw-kick, .pw.simple #pwdl, .pw.simple #pwshare, .pw.simple #pwadd, .pw.simple .pw-cloud { display: none !important; } .pw.simple .pw-title { font-size: 30px !important; }
 .pw.simple .pw-discs { grid-template-columns: 1fr !important; } .pw.simple .pw-st { display: none !important; } .pw.simple .pw-dk { width: auto !important; } .pw.simple .pw-l { width: 100% !important; max-width: 400px; } .pw.simple .pw-l .pw-cov { width: 100% !important; max-width: 400px; border-radius: 14px; }
-.pw.simple .pw-row { grid-template-columns: 34px minmax(0, 1fr) 36px !important; row-gap: 0 !important; min-height: 58px; } .pw.simple .pw-n { grid-row: 1 / span 2; } .pw.simple .pw-tt { grid-column: 2; grid-row: 1; } .pw.simple .pw-tt small, .pw.simple .pw-len { display: none !important; }
+.pw.simple .pw-row { grid-template-columns: 34px minmax(0, 1fr) 36px !important; row-gap: 0 !important; min-height: 58px; } .pw.simple .pw-n { grid-row: 1 / span 2; width: 34px; height: 34px; justify-self: center; } .pw-n .eq { justify-content: center; } .pw.simple .pw-tt { grid-column: 2; grid-row: 1; } .pw.simple .pw-tt small, .pw.simple .pw-len { display: none !important; }
 .pw.simple .pw-d { display: block !important; grid-column: 2; grid-row: 2; font-size: 13px !important; color: var(--ink3) !important; } .pw.simple .pw-row > .more { grid-column: 3; grid-row: 1 / span 2; } .pw.simple .pw-disc { border-bottom: 0 !important; margin-top: 14px; }
 
 /* the cover is just the picture (owner: no case strip or shine); "Change cover" only while pointing at it; no cloud badge (everything here is in the cloud) */
@@ -652,7 +652,7 @@ html[data-skin="glassred"] :is(nav, #mini) { -webkit-backdrop-filter: blur(24px)
 
 /* project rows like untitled.stream (owner): no motion at all; the playing song is marked only by its bars; the row under the pointer gets a quiet rounded highlight; instant response */
 .pw-row, .pw-row * { transition: none !important; animation-duration: 0s; } .pw-row { border-radius: 8px; }
-.pw-row.on { background: transparent !important; box-shadow: none !important; } .pw-row:hover, .pw-row.on:hover { background: color-mix(in srgb, var(--ink) 7%, transparent) !important; }
+.pw-row.on { background: transparent !important; box-shadow: none !important; } @media (hover: hover) { .pw-row:hover, .pw-row.on:hover { background: color-mix(in srgb, var(--ink) 7%, transparent) !important; } } @media (hover: none) { .pw-row:hover, .pw-row:focus-within { background: transparent !important; } .pw-row:hover .pw-n:not([disabled]) .pi { display: none !important; } .pw-row:hover .pw-n:not([disabled]) .nn { display: inline !important; } .pw-row.on:hover .pw-n .nn { display: none !important; } .pw-row.on .pw-n .eq { display: flex !important; } }
 .pw-row.on .pw-tt b { color: var(--ink) !important; } .pw-row .pw-n .eq i { animation-duration: .9s; }
 
 /* cover window, plain (owner): no film-strip edges, no jewel-case frame; just the cover and a simple row of thumbnails */
@@ -2526,12 +2526,13 @@ async function cd3d(c, d, f) {
   obj.position.sub(mid); pivot.add(obj); scene.add(pivot);
   /* the studio fills the whole CD Player screen; the case sits in the open space between the title and the controls */
   const fit = () => { const w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; R.setSize(w, h, false); cam.aspect = w / h;
-    const top = (c.querySelector('.cap-top') || { getBoundingClientRect: () => ({ bottom: 90 }) }).getBoundingClientRect().bottom, bot = (c.querySelector('#cdcap') || c.querySelector('.cdfmt') || c.querySelector('.cdtools') || c.querySelector('.cdc') || { getBoundingClientRect: () => ({ top: h - 220 }) }).getBoundingClientRect().top, room = Math.max(160, bot - top), mid = (top + bot) / 2;
+    const top = (c.querySelector('.cap-top') || { getBoundingClientRect: () => ({ bottom: 90 }) }).getBoundingClientRect().bottom, bot = (c.querySelector('#cdcap') || c.querySelector('.cdfmt') || c.querySelector('.cdtools') || c.querySelector('.cdc') || { getBoundingClientRect: () => ({ top: h - 220 }) }).getBoundingClientRect().top - 18, room = Math.max(160, bot - top), mid = (top + bot) / 2; /* owner: a gap so the song title never sits on the case */
     const tv = Math.tan(cam.fov * Math.PI / 360), rH = Math.max(size.x, size.z) * .62, rV = size.y * .62;
     base = Math.max(rV / tv / (room / h * .9), rH / (tv * cam.aspect) / .82); cam.setViewOffset(w, h, 0, (h / 2 - mid), w, h); cam.near = base / 100; cam.far = base * 12; place(); /* far enough for the pulled-back view */ cam.updateProjectionMatrix(); last = -1; };
   let last = -1, mixer = null, act = null, open = false, animTo = 0, base = 1, zoom = 1, zoomTo = 1, lookX = 0, lookXTo = 0;
   const place = () => { cam.position.set(lookX, size.y * .12 * zoom, base * zoom); cam.lookAt(lookX, -size.y * .04, 0); cam.updateProjectionMatrix(); }; // open: the camera pulls back so the lid and the disc fit
   fit(); addEventListener('resize', fit);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => fit()); ['.cap-top', '#cdcap', '.cdfmt', '.cdtools', '.cdc'].forEach(q => { const e = c.querySelector(q); if (e) ro.observe(e); }); } /* the caption fills in after the case is placed: fit again when it changes size */
   const VW = entry.vinyl ? (entry.vinyl.wIn > 0 ? entry.vinyl : { wIn: size.x, wOut: size.x * 1.8 }) : null, me = {}; cdCase.owner = me; /* a vinyl: Take out record slides the record out; the camera backs off to keep jacket and record in view */
   const full = VW ? entry.anims.find(a => /record/i.test(a.name)) : entry.anims.find(a => /open/i.test(a.name) && !/disc/i.test(a.name)) || entry.anims.find(a => /disc out/i.test(a.name)) || entry.anims[0];
   const lidT = full ? full.tracks.filter(k => /^lid\\b/i.test(k.name.split('.')[0])) : [], clip = lidT.length ? new THREE.AnimationClip('Open case', Math.max(...lidT.map(k => k.times[k.times.length - 1])), lidT) : full; /* Open case: only the lid swings open; the disc stays in */
