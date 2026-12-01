@@ -715,6 +715,7 @@ html #sheet > div, html #np { animation: none; } html #np { transform-origin: 50
 #sheet .grab { position: relative; touch-action: none; cursor: grab; } #sheet .grab::before { content: ''; position: absolute; inset: -14px -70px; } /* a big grab area: drag it down to close the sheet */
 .dsw-box.dsw-in { animation: m-sheet var(--d-slow) var(--spring) backwards; }
 :where(.btn, .chip, .si, .rplay, .pbtn, nav button, #mini button, .back) { transition: transform var(--d-fast) var(--spring-press); } :where(.btn, .chip, .si, .rplay, .pbtn, nav button, #mini button, .back):active:not(:disabled) { transform: scale(.95); transition-duration: var(--d-press); }
+.lchips .chip { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } .lchips .chip.chip-drag { position: relative; z-index: 2; cursor: grabbing; transition: none; opacity: .92; } .lchips .chip.chip-drop { box-shadow: 0 0 0 2px var(--acc), var(--btnsh); } /* swapping the Library tabs */
 .chip { transition: background-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out), transform var(--d-fast) var(--spring-press); }
 .cs-sw::after { left: 3px; transition: transform var(--d-slow) var(--spring), background var(--d-med); } .cs-sw[aria-checked="true"]::after { left: 3px; transform: translateX(24px); } .cs-sw { transition: background var(--d-med) var(--ease-out), border-color var(--d-med); }
 .shw-sw i { transition: transform var(--d-slow) var(--spring), background var(--d-med); } .shw-sw { transition: background var(--d-med) var(--ease-out); }
@@ -1259,7 +1260,13 @@ const coverUrl = id => '/v1/store/' + encodeURIComponent(id) + '/cover', MOVIE =
 const FEAT = { stream: false }; try { FEAT.stream = localStorage.getItem('feat.stream') === '1'; } catch (e) { }
 document.documentElement.classList.toggle('no-stream', !FEAT.stream);
 fetch('/v1/features', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; const on = j.stream === true; try { localStorage.setItem('feat.stream', on ? '1' : '0'); } catch (e) { } if (on !== FEAT.stream) { FEAT.stream = on; document.documentElement.classList.toggle('no-stream', !on); try { render(); } catch (e) { } } }).catch(() => { });
-let st = { tab: 'library', chip: localStorage.getItem('chip') === 'albums' ? 'albums' : 'projects', /* two choices only: Projects or Albums */ sort: localStorage.getItem('sort') || 'recent', layout: localStorage.getItem('layout') || 'grid', mine: null, store: null, cloud: null, open: null, proj: null, folder: null, acct: false, q: '' };
+/* the Library's two tabs, in the order you chose (owner): drag one onto the other (hold one on a phone) or Settings › Library opens on.
+   The first one is the tab the Library opens on. Kept on this device. */
+const LIB_CHIPS = { albums: 'Albums', projects: 'Projects' };
+const libOrder = () => { let o = null; try { o = localStorage.getItem('libFirst'); } catch (e) { } return o === 'projects' ? ['projects', 'albums'] : ['albums', 'projects']; }; /* owner: Albums first on web and phone until you swap */
+function libFirstSet(k) { try { localStorage.setItem('libFirst', k === 'projects' ? 'projects' : 'albums'); } catch (e) { } }
+const chipsHTML = on => '<div class="chips lchips">' + libOrder().map(k => '<button class="chip' + (on && on(k) ? ' on' : '') + '" data-chip="' + k + '" title="Drag onto the other tab to swap them. The first tab opens when the app starts.">' + LIB_CHIPS[k] + '</button>').join('') + '</div>';
+let st = { tab: 'library', chip: libOrder()[0], /* two choices only: Projects or Albums; the first tab opens at launch (owner) */ sort: localStorage.getItem('sort') || 'recent', layout: localStorage.getItem('layout') || 'grid', mine: null, store: null, cloud: null, open: null, proj: null, folder: null, acct: false, q: '' };
 let Q = { list: [], i: -1, rel: null, t: null };
 const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 220); }, 2400); };
 async function api(path, body) { const u = auth.currentUser; const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { ...(u ? { Authorization: 'Bearer ' + await u.getIdToken() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.sealed = !!j.sealed; e.status = r.status; throw e; } return j; }
@@ -1479,6 +1486,25 @@ const header = (title, extra = '') => '<div class="top"><span class="logo">' + I
 let cdHeld = false, cdHoldT = 0;
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('nav [data-go="cd"]'); if (!b) return; cdHeld = false; clearTimeout(cdHoldT); cdHoldT = setTimeout(() => { cdHeld = true; if (navigator.vibrate) navigator.vibrate(12); openDiscs(); }, 450); }, true);
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, () => clearTimeout(cdHoldT), true));
+/* swap the Library's tabs (owner): with a mouse, drag one onto the other; on a phone, hold one for "Put … first". */
+const LCD = { done: 0, cur: null };
+function libFirstPick(k, how) { const was = libOrder()[0]; libFirstSet(k); if (was !== k) { render(); toast(LIB_CHIPS[k] + ' comes first now. The Library opens on it.'); } else if (how) toast(LIB_CHIPS[k] + ' is already first.'); }
+function chipHold(k) { const first = libOrder()[0], put = first === k ? libOrder()[1] : k;
+  sheet('Library tabs', [{ label: 'Put ' + LIB_CHIPS[put] + ' first', icon: I.lib, run: () => libFirstPick(put) }, { label: 'The first tab is the one the Library opens on.', disabled: 1 }]); }
+function lcdEnd(D, drop) { document.querySelectorAll('.lchips .chip-drop, .lchips .chip-drag').forEach(b => { b.classList.remove('chip-drop', 'chip-drag'); b.style.translate = ''; }); D.b.classList.remove('chip-drag'); D.b.style.translate = ''; LCD.cur = null; LCD.done = Date.now(); if (drop) libFirstPick(libOrder()[1]); }
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('.lchips [data-chip]'); if (!b || e.button > 0) return;
+  const D = LCD.cur = { b, k: b.dataset.chip, x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch', on: false };
+  if (D.touch) D.t = setTimeout(() => { if (LCD.cur !== D) return; LCD.cur = null; LCD.done = Date.now(); LCD.held = true; if (navigator.vibrate) navigator.vibrate(12); chipHold(D.k); }, 450); });
+document.addEventListener('pointermove', e => { const D = LCD.cur; if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
+  if (D.touch) { if (Math.abs(dx) + Math.abs(dy) > 10) { clearTimeout(D.t); LCD.cur = null; } return; } /* a scroll, not a hold */
+  if (!D.on) { if (Math.abs(dx) < 6) return; D.on = true; D.b.classList.add('chip-drag'); try { D.b.setPointerCapture(D.id); } catch (x) { } }
+  if (!D.b.isConnected) { D.b = document.querySelector('.lchips [data-chip="' + D.k + '"]') || D.b; D.b.classList.add('chip-drag'); } /* redrawn mid-drag */
+  D.b.style.translate = dx + 'px 0'; const o = D.b.parentNode && D.b.parentNode.querySelector('[data-chip]:not([data-chip="' + D.k + '"])'); if (!o) return;
+  const r = o.getBoundingClientRect(); D.over = e.clientX > r.left - 4 && e.clientX < r.right + 4; o.classList.toggle('chip-drop', D.over); });
+document.addEventListener('pointerup', e => { if (LCD.held) { LCD.held = false; LCD.done = Date.now(); } const D = LCD.cur; if (!D || e.pointerId !== D.id) return; clearTimeout(D.t); if (!D.on) { LCD.cur = null; return; } lcdEnd(D, !!D.over); });
+document.addEventListener('pointercancel', e => { const D = LCD.cur; if (!D || e.pointerId !== D.id) return; clearTimeout(D.t); if (D.on) lcdEnd(D, false); else LCD.cur = null; });
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.lchips [data-chip]')) e.preventDefault(); });
+document.addEventListener('click', e => { if (Date.now() - LCD.done < 500) { e.stopPropagation(); e.preventDefault(); LCD.done = 0; } }, true); /* the click after a hold or a drag would shut the sheet it opened */
 const cdShown = () => { const c = document.getElementById('cd'); return !!c && !c.hidden; };
 const navAt = () => cdShown() ? 'cd' : st.acct || st.cset ? 'account' : st.tab; /* exactly one sidebar item is lit: the CD Player while it is open (All discs or a disc), else the page */
 function cdHide() { cdArtOff(); const c = $('#cd'); if (!c || c.hidden) return; c.hidden = true; c.innerHTML = ''; c.classList.remove('grid-on'); c.onclick = null; cdD = null; }
@@ -1512,11 +1538,11 @@ function render() { wmPage(false); /* bh-web-messages: leaves the Messages page'
   renderLibrary(); }
 function renderLibrary() {
   if (st.folder && !colOf(st.folder)) st.folder = null; /* disbanded or deleted meanwhile */
-  const f = st.folder && colOf(st.folder), all = items(), chips = [['albums', 'Albums'], ['projects', 'Projects']]; /* owner: Albums first on web and phone */
+  const f = st.folder && colOf(st.folder), all = items();
   let L = f ? all : all.filter(x => x.grp === (st.chip === 'albums' ? 'albums' : 'projects'));
   L = f ? fSorted(L, f) : st.chip === 'albums' ? [...sorted(L.filter(x => x.kind === 'dig')), ...sorted(L.filter(x => x.kind !== 'dig'))] : sorted(L); /* albums: digital albums first, then local ones */ const sortName = f ? (F_SORTS.find(x => x[0] === fSortOf(f)) || [0, 'Recent'])[1].replace(/ [(].*/, '') : { recent: 'Recents', name: 'Name', artist: 'Artist' }[st.sort], grp = !f && st.chip !== 'albums' && localStorage.getItem('libgrp') === 'type';
   V.innerHTML = (f ? '<button class="back" data-up="1">' + I.chevL + ' ' + esc(f.parent && colOf(f.parent) ? colOf(f.parent).name : 'Library') + '</button>' + fHero(f) : header('Music Player', edNewBtn())) /* bh-folders: icon, name, Play, Shuffle, Share */
-    + (f ? '' : '<div class="chips">' + chips.map(([k, l]) => '<button class="chip' + (st.chip === k ? ' on' : '') + '" data-chip="' + k + '">' + l + '</button>').join('') + '</div>' + lsubRow())
+    + (f ? '' : chipsHTML(k => st.chip === k) + lsubRow())
     + '<div class="sortrow"><button data-sort="1">' + I.sort + ' ' + sortName + '</button>' + (!f && st.chip !== 'albums' ? '<button data-grp="1" aria-pressed="' + grp + '">' + (grp ? 'By category' : 'All together') + '</button>' + (grp ? '<button data-cats="1">Order</button>' : '') : '') + '<button data-layout="1" aria-label="Show as ' + (st.layout === 'grid' ? 'a list' : 'a grid') + '">' + (st.layout === 'grid' ? I.list : I.grid) + '</button></div>'
     + (L.length || f ? (!f && st.chip === 'albums' ? albSections(L) : grp ? wCats().filter(k => L.some(x => wCatOf(x) === k)).map(k => '<p class="sec-h">' + CO_CATS.find(x => x[0] === k)[1] + ' <span class="faint">' + L.filter(x => wCatOf(x) === k).length + '</span></p><div class="' + (st.layout === 'grid' ? 'grid' : 'list') + '">' + L.filter(x => wCatOf(x) === k).map(cardHTML).join('') + '</div>').join('') : '<div class="' + (st.layout === 'grid' ? 'grid' : 'list') + '">' + L.map(cardHTML).join('') + '</div>') : '<div class="empty"><p><b>Nothing here</b></p><p>Albums from the Store and projects in your cloud library appear here.</p><button class="btn" data-cset="1">Turn on cloud library</button></div>')
     + (f ? '' : songsFoot())
@@ -1707,6 +1733,7 @@ function settingsSheet() { const sk = themePick(), loc = localStorage.getItem('t
     { label: 'Undesignated drawer: ' + (cutsOff() ? 'Off' : 'On'), icon: I.lib, run: () => { try { if (cutsOff()) localStorage.removeItem('cutsOff'); else localStorage.setItem('cutsOff', '1'); } catch (e) { } render(); toast(cutsOff() ? 'Undesignated drawers hidden' : 'Undesignated drawers shown'); } }, /* bh-addlib */
     { label: 'Instrumentals drawer: ' + (instOff() ? 'Off' : 'On'), icon: I.lib, run: () => { try { if (instOff()) localStorage.removeItem('instOff'); else localStorage.setItem('instOff', '1'); } catch (e) { } render(); toast(instOff() ? 'Instrumentals drawers hidden' : 'Instrumentals drawers shown'); } }, /* bh-instrumentals */
     { label: 'Use my desktop theme', icon: I.logo.replace(/30/g, '20'), run: () => { localStorage.removeItem('skin'); localStorage.removeItem('tone'); applyTheme(); render(); toast('Following your desktop theme'); } },
+    { head: 'Library opens on' }, ...libOrder().slice().sort().map(k => ({ label: LIB_CHIPS[k], on: libOrder()[0] === k, run: () => libFirstPick(k) })), /* owner: the first Library tab; drag the tabs or hold one to swap them too */
     { head: 'Now Playing' }, { label: '3D CD on Now Playing', on: np3dOn(), icon: I.mp.replace(/width="\\d+" height="\\d+"/, 'width="20" height="20"'), run: () => { localStorage.setItem('np3d', np3dOn() ? '0' : '1'); toast(np3dOn() ? '3D CD on Now Playing is on' : '3D CD on Now Playing is off'); if (!$('#np').hidden) npPaint(true); } },
     { head: 'Cloud library' }, { label: 'Cloud library', icon: I.lib, run: () => { if (!auth.currentUser) return signIn(); csOpen(); } }, /* bh-cloudset */
     { label: 'Removed albums' + ((st.mine || []).some(t => t.hold === 'removed') ? ' (' + (st.mine || []).filter(t => t.hold === 'removed').length + ')' : ''), icon: I.lib, run: () => auth.currentUser ? rmRemovedSheet() : signIn() }, /* 042 */
@@ -2287,7 +2314,7 @@ const spGroups = () => { const g = new Map(); for (const x of spMine()) { const 
 function spPlay(x, T, name) { const Lq = T.map(y => ({ n: y.title, k: 'sp:' + y.id, id: '', url: spUrl(y), ext: '' })), c = spUrl(T.find(y => y.cover) || x, 'c');
   Q = { rel: 'sp:' + name, t: { title: name, artist: x.artist || '', art: c ? "background-image:url('" + c + "')" : '', cover: c }, list: Lq, i: -1 }; playAt(T.indexOf(x)); }
 function renderPhoneSongs() { const G = spGroups(); if (!G.length) { st.lsub = null; return render(); }
-  V.innerHTML = header('Music Player', edNewBtn()) + '<div class="chips">' + [['albums', 'Albums'], ['projects', 'Projects']].map(([k, l]) => '<button class="chip" data-chip="' + k + '">' + l + '</button>').join('') + '</div>' + lsubRow()
+  V.innerHTML = header('Music Player', edNewBtn()) + chipsHTML() + lsubRow()
     + '<p class="faint" style="font-size:13px;margin:10px 2px 0">These songs were sent from your computer and were downloaded on this phone. They play without internet and stay on this phone only.</p>'
     + (SP.full ? '<p style="color:var(--danger,#ff6b6b);font-size:13.5px;margin:10px 2px 0">' + esc(spFull()) + '</p>' : '')
     + G.map((g, gi) => { const cv = g.cover ? spUrl(g.cover, 'c') : '';
@@ -2881,7 +2908,7 @@ const coWDate = t => { try { return new Date(t).toLocaleDateString(undefined, { 
 function coWCard(s, all) { const kids = all.filter(x => x.parent === s.id).length, o = s.owner || {}, f = s.kind === 'folder';
   const m = coWInj.get(s.id); return '<button class="co-pc" data-co="' + (f ? 'folder' : 'open') + '" data-k="' + esc(s.id) + '">' + (f ? '' : '<span class="co-art" style="' + (m ? colArt(m.c) : '') + '"></span>') + '<b class="co-pn">' + (f ? I.folder + ' ' : '') + esc(s.name) + '</b><span class="co-po">' + esc(o.name || o.handle || 'Someone') + '</span><span class="co-ci">' + '<i class="co-chip">' + esc(s.role === 'shared' ? 'Shared project' : s.role) + '</i>' + (f ? '<i class="co-chip">' + kids + (kids === 1 ? ' project' : ' projects') + '</i>' : '') + (coWNew(s) ? '<i class="co-chip co-new">New version available</i>' : '') + '</span></button>'; }
 function renderCollab() {
-  const chips = '<div class="chips">' + [['albums', 'Albums'], ['projects', 'Projects']].map(([k, l]) => '<button class="chip" data-chip="' + k + '">' + l + '</button>').join('') + '</div>' + lsubRow();
+  const chips = chipsHTML() + lsubRow();
   if (!auth.currentUser) { V.innerHTML = header('Music Player') + chips + '<div class="empty"><p><b>Sign in</b></p><p>Sign in to see the projects and folders people sent you for collaboration.</p></div>'; return; }
   if (!coW.mine) { coWLoad(); V.innerHTML = header('Music Player') + chips + '<div class="empty">Loading…</div>'; return; }
   const all = coW.mine.shared, tops = all.filter(s => !s.parent), folders = tops.filter(s => s.kind === 'folder'), projects = tops.filter(s => s.kind !== 'folder');
@@ -2966,7 +2993,7 @@ function udRow(t, i, rel, list, c) { const nest = insNest(t), on = qOn(rel, t), 
   return '<li class="has-more' + (on ? ' on' + (A.paused ? ' paused' : '') : '') + '" data-qrel="' + rel + '" data-qk="' + esc(tkey(t)) + '" data-tid="' + esc(t.id) + '">' + (nest ? '<div class="psd" role="button" tabindex="0" data-udplay="' + i + '" data-udlist="' + list + '">' + inner + '</div>' : '<button data-udplay="' + i + '" data-udlist="' + list + '">' + inner + '</button>')
     + '<span></span><button class="smore" data-udmore="' + esc(t.id) + '" data-udc="' + (c ? esc(c.id) : '') + '" aria-label="More for ' + esc(t.title) + '">' + I.more + '</button></li>'; }
 function renderUndes() { const L = st.cloud || {}, f = st.udDir && udDirs().find(x => x.id === st.udDir), can = !!auth.currentUser; if (st.udDir && !f) st.udDir = null; const lists = {};
-  let h = header('Music Player', edNewBtn()) + '<div class="chips">' + [['albums', 'Albums'], ['projects', 'Projects']].map(([k, l]) => '<button class="chip' + (st.chip === k && !st.lsub ? ' on' : '') + '" data-chip="' + k + '">' + l + '</button>').join('') + '</div>' + lsubRow(); /* owner: Albums first on web and phone */
+  let h = header('Music Player', edNewBtn()) + chipsHTML(k => st.chip === k && !st.lsub) + lsubRow(); /* owner: Albums first on web and phone */
   if (f) { const ids = udDirIds(f); lists.d = { ids, rel: 'ud:' + f.id, title: f.name, c: null };
     h += '<div class="ud-top"><button class="back" data-udopen="">' + I.chevL + ' Undesignated</button><span class="grow"></span><button class="ib" data-uddirmore="' + esc(f.id) + '" aria-label="Folder options" title="More">' + I.more + '</button></div><div class="alb ud-alb"><span class="art ud-art">' + PMI.folder + '</span><h2>' + esc(f.name) + '</h2><p>' + ids.length + (ids.length === 1 ? ' song' : ' songs') + '</p>'
       + (ids.length ? '<div class="acts"><button class="rplay" data-udplay="0" data-udlist="d" aria-label="Play" title="Play">' + I.play + '</button></div>' : '') + '</div><ol class="songs">' + ids.map((id, i) => udRow(tById(id), i, 'ud:' + f.id, 'd', null)).join('') + '</ol>' + (ids.length ? '' : '<div class="empty"><p>This folder is empty. Use Move to folder in a song’s ⋯.</p></div>'); }
@@ -3003,7 +3030,7 @@ function udDirMenu(f) { if (!f) return; const n = udDirIds(f).length, can = !!au
     { label: 'Delete folder', icon: PMI.trash, danger: true, run: async () => { const ok = await fDialog('Delete ' + f.name + '?', '<p>The folder goes. Its songs stay in Undesignated.</p>', [{ label: 'Cancel', value: null }, { label: 'Delete folder', value: 1, cls: 'cvm-done', main: 1 }]); if (!ok) return; edOp({ op: 'deleteCutFolder', folderId: f.id }); if (st.udDir === f.id) st.udDir = null; render(); } }] : [])]); }
 /* All songs (the row's first view): every song in the cloud library, newest first; a tap plays from there */
 function renderSongsAll() { const T = [...((st.cloud && st.cloud.tracks) || [])].sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 500), ids = T.map(t => t.id); st.udLists = { a: { ids, rel: 'sa:', title: 'All songs', c: null } };
-  V.innerHTML = header('Music Player', edNewBtn()) + '<div class="chips">' + [['albums', 'Albums'], ['projects', 'Projects']].map(([k, l]) => '<button class="chip" data-chip="' + k + '">' + l + '</button>').join('') + '</div>' + lsubRow() /* owner: Albums first on web and phone */
+  V.innerHTML = header('Music Player', edNewBtn()) + chipsHTML() + lsubRow() /* owner: Albums first on web and phone */
     + '<ol class="songs">' + T.map((t, i) => { const c = insHome(t.id); return udRow(t, i, 'sa:', 'a', c).replace('data-udmore=', 'data-samore='); }).join('') + '</ol>' + (T.length ? '' : '<div class="empty"><p>No songs yet.</p></div>');
   udWire(); V.querySelectorAll('[data-samore]').forEach(b => b.onclick = () => { const t = tById(b.dataset.samore), c = colOf(b.dataset.udc); if (!t) return; if (c) songMenu(c, t); else sheet(t.title, insRows(null, t).length ? insRows(null, t) : [{ label: 'Not in a project', icon: I.x, disabled: true }]); }); }
 /* Move to Undesignated (a project's ⋯): its songs into a folder "<name> (undesignated)", then the project is archived as it was. Archive alone only archives. */
@@ -3597,7 +3624,7 @@ document.addEventListener('click', e => { const t = e.target;
   const g = t.closest('[data-go]'); if (g) { const k = g.dataset.go; if (k === 'settings') return settingsSheet(); if (k === 'cd') { if (cdHeld) { cdHeld = false; return; } cdArtOff(); return Q.i >= 0 && Q.list[Q.i] && !A.paused ? openCD() : openDiscs(); } /* playing (not paused): that song's CD; otherwise every disc */ cdHide(); rClear(); st.pset = false; st.aed = false; if (k === 'account') { st.acct = true; } else { st.tab = k; st.acct = false; } st.open = null; st.proj = null; if (k !== 'library') st.folder = null; render(); V.scrollTop = 0; return; }
   if (t.closest('[data-settings]')) return settingsSheet();
   if (t.closest('[data-cset]')) { if (!auth.currentUser) return signIn(); return csOpen(); }
-  const ch = t.closest('[data-chip]'); if (ch) { st.chip = ch.dataset.chip; st.lsub = null; st.udDir = null; localStorage.setItem('chip', st.chip); render(); return; }
+  const ch = t.closest('[data-chip]'); if (ch) { if (Date.now() - LCD.done < 500) return; /* the end of a drag or a hold, not a tap */ st.chip = ch.dataset.chip; st.lsub = null; st.udDir = null; render(); return; }
   { const sb = t.closest('[data-songs]'); if (sb) { st.lsub = st.lsub === 'undes' ? 'songs' : 'undes'; st.udDir = null; render(); V.scrollTop = 0; return; } }
   { const ls = t.closest('[data-lsub]'); if (ls) { st.lsub = st.lsub === ls.dataset.lsub ? null : ls.dataset.lsub; st.udDir = null; render(); V.scrollTop = 0; return; } } /* bh-instrumentals: All songs · Undesignated */
   { const h = t.closest('[data-albsec]'); if (h) { const k = 'albsec.' + h.dataset.albsec; localStorage.setItem(k, localStorage.getItem(k) === '0' ? '1' : '0'); render(); return; } }
