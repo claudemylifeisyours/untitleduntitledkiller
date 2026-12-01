@@ -25,6 +25,15 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - CMP Veterans: the first 100 verified artists get a CMP Veteran badge and a song on the official CMP Veterans playlist, in the Stream tab. They pick the song in Settings; Compass can pick it for them.
 - Admin panel (The Stream page): Global room, Regions, Genre chats, Seasonal themes and CMP Veterans controls. Worker migration 038 (migrations-038-ideas.sql) is needed.
 
+## 2.0.168 · 2026-12-01
+
+- The Stream: genre chats for every genre, official artist communities, a Regional view for your area and one Global room for everyone.
+- For you now includes people that the people you follow follow.
+- Seasonal themes appear in the theme picker during their season.
+- CMP Veterans: the first 100 verified artists get a badge and a place on the CMP Veterans row.
+- Content Drawer: tiles no longer slide under the folder list, so right-click and double-click work again.
+- The Stream stays centred, and the player island no longer covers its search row.
+
 ## 2.0.167 · 2026-11-30
 
 - Profiles: a profile that loads slowly or fails to load can no longer be saved over with blanks. Edit profile waits until your profile has loaded and only saves what you changed.
