@@ -7,7 +7,8 @@
 //     GET    /v1/shares?ref=&kind=      look up the share for a song or project ({share: null} if there is none)
 //     PATCH  /v1/shares/:id {...}       change settings or songs (PUT and POST do the same: the desktop shell only sends GET/POST/PUT/DELETE)
 //     POST   /v1/shares/:id/reset       a new address: the old link stops working
-//     DELETE /v1/shares/:id             turn the link off (PATCH {disabled: false} turns it back on)
+//     DELETE /v1/shares/:id             turn the link off: it is deleted. For UNDO_MS the owner can undo it (PATCH {disabled: false});
+//                                       after that the row is removed and the address is gone for good
 //   Public:
 //     GET  /s/:id                       the share page (cover, play, waveform with seek, tracklist, download)
 //     GET  /s/:id/meta                  JSON for the page (never cached; with a sign-in token it also returns a play pass)
@@ -25,6 +26,11 @@
 // Folders (bh-folders): kind 'folder' shares a whole folder with one link. items are every song of every project in it, in
 // order, each with g (the index of its project); folder (migration 013) is JSON {groups: [{id, title, artist, cover}], icon}.
 // The page lists the projects (cover, title, play); each plays its songs in order. /s/:id/cover/:g is project g's cover.
+// Limits (bh-links2): at most LINK_MAX live links per song / project / folder (the whole link and the links for parts together).
+// A link for a part that already has one (the same discs, or the same songs in the same order) is that link again, not a new one.
+// Permissions, per link, set when it is made and changeable after: play (always), allowDownload, allowAdd (add to library),
+// allowCollab (the page offers Ask to collaborate: POST /s/:id/ask {note} puts a request in the owner's Notifications > Projects).
+// The page and every route check them: /d/ needs allowDownload, /v1/shares/:id/add needs allowAdd, /ask needs allowCollab.
 // "Only people signed in" (require_account): the audio, download and play routes need a sign-in token or the
 // short-lived signed pass from /meta (an audio element can't send a header), same idea as streamLink in index.js.
 // Downloads off (bh-sec3): /a/ only ever plays the MP3 streaming copy (or an original that is an MP3 itself, which is what
@@ -41,6 +47,7 @@ const SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'pudding', 
 const skinFix = s => SKINS_GONE.includes(s) ? 'dk' : s;
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const LINK_MAX = 2, UNDO_MS = 60e3; /* bh-links2 */
 const newId = () => b64u(crypto.getRandomValues(new Uint8Array(8))); // 11 url-safe characters
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg', aiff: 'audio/aiff', aif: 'audio/aiff', webm: 'audio/webm' };
@@ -101,7 +108,7 @@ async function missingKeys(env, uid, keys) { // every file a share points at mus
   return gone;
 }
 const parseItems = s => { try { const a = JSON.parse(s.items || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-const ownerView = (s, origin) => ({ id: s.id, url: origin + '/s/' + s.id, kind: s.kind, ref: s.ref, title: s.title, artist: s.artist, coverKey: s.cover_key || null, logoKey: s.logo_key || null, items: parseItems(s), allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, disabled: !!s.disabled, plays: s.plays || 0, skin: skinFix(s.skin) || 'crystal', created: s.created, updated: s.updated, sel: parseSel(s), ...(s.kind === 'folder' ? { folder: parseFolder(s) } : {}) });
+const ownerView = (s, origin) => ({ id: s.id, url: origin + '/s/' + s.id, kind: s.kind, ref: s.ref, title: s.title, artist: s.artist, coverKey: s.cover_key || null, logoKey: s.logo_key || null, items: parseItems(s), allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, allowCollab: !!s.allow_collab, disabled: !!s.disabled, plays: s.plays || 0, skin: skinFix(s.skin) || 'crystal', created: s.created, updated: s.updated, sel: parseSel(s), ...(s.kind === 'folder' ? { folder: parseFolder(s) } : {}) });
 
 /* ---------- R2 file with Range ---------- */
 async function serveFile(env, req, key, extra = {}) {
@@ -131,14 +138,18 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
     const body = ['POST', 'PUT', 'PATCH'].includes(m) ? await req.json().catch(() => ({})) || {} : {};
     if (p === '/v1/shares' && m === 'GET') {
       const ref = str(url.searchParams.get('ref'), 64), kind = url.searchParams.get('kind'); if (!ref) return fail(400, 'Say which song or project');
-      const all = (await env.DB.prepare('SELECT * FROM shares WHERE uid = ? AND ref = ?' + (kind ? ' AND kind = ?' : '') + ' ORDER BY created LIMIT 100').bind(...[user.uid, ref, ...(kind ? [kind] : [])]).all()).results || [];
+      await purge(env, user.uid);
+      const all = (await env.DB.prepare('SELECT * FROM shares WHERE uid = ? AND ref = ? AND disabled = 0' + (kind ? ' AND kind = ?' : '') + ' ORDER BY created LIMIT 100').bind(...[user.uid, ref, ...(kind ? [kind] : [])]).all()).results || []; /* a link turned off is deleted: never listed */
       const s = all.find(x => !x.sel_id); // the whole song / project / folder; selections are listed in shares
       return nocache(json({ share: s ? ownerView(s, origin) : null, shares: all.map(x => ownerView(x, origin)) }));
     }
     if (p === '/v1/shares' && m === 'POST') {
       const kind = ['project', 'track', 'folder'].includes(body.kind) ? body.kind : null, ref = str(body.ref, 64); if (!kind || !ref) return fail(400, 'Say what to share (a song, a project or a folder)');
       const sel = body.sel == null ? null : cleanSel(body.sel); if (body.sel != null && (!sel || kind !== 'project')) return fail(400, 'Specify the discs or songs to share');
-      const old = sel ? null : await env.DB.prepare("SELECT * FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel_id = ''").bind(user.uid, kind, ref).first();
+      await purge(env, user.uid);
+      let old = sel ? await env.DB.prepare('SELECT * FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel = ? AND disabled = 0').bind(user.uid, kind, ref, JSON.stringify(sel)).first() /* bh-links2: the same part again is the same link */
+        : await env.DB.prepare("SELECT * FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel_id = ''").bind(user.uid, kind, ref).first();
+      if (old && old.disabled) { await env.DB.prepare('DELETE FROM shares WHERE id = ?').bind(old.id).run(); old = null; } /* turned off = deleted: a new link gets a new address */
       let items = body.items == null ? null : cleanItems(body.items); if (body.items != null && !items) return fail(400, 'The song list is invalid');
       if (sel) { if (!items) return fail(400, 'Send the project’s songs'); items = applySel(sel, items); if (!items.length) return fail(400, 'None of the songs you picked are in this project'); }
       if (!old && !(items && items.length)) return fail(400, 'There is nothing to share. Add songs first.');
@@ -153,10 +164,11 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
         await env.DB.prepare('UPDATE shares SET title = ?, artist = ?, cover_key = ?, logo_key = ?, items = ?, skin = ?, folder = ?, updated = ? WHERE id = ?').bind(body.title != null ? str(body.title, 200) : old.title, body.artist != null ? str(body.artist, 200) : old.artist, cover === undefined ? old.cover_key : cover, logo === undefined ? old.logo_key || null : logo, merged ? JSON.stringify(merged) : old.items, skin || old.skin, folder ? JSON.stringify(folder) : old.folder || null, now, old.id).run();
         return json({ share: ownerView(await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(old.id).first(), origin), existing: true });
       }
+      { const live = await env.DB.prepare('SELECT COUNT(*) n FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND disabled = 0').bind(user.uid, kind, ref).first(); /* bh-links2: two links at most */
+        if (live && live.n >= LINK_MAX) return json({ error: 'You can have two links for this. Turn one off first.', limit: LINK_MAX }, 409); }
       for (let i = 0; i < 5; i++) { const id = newId();
-        const r = await env.DB.prepare('INSERT OR IGNORE INTO shares (id, uid, kind, ref, title, artist, cover_key, logo_key, items, allow_download, require_account, disabled, created, updated, plays, skin, folder, sel, sel_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, ?, ?, ?)')
-          .bind(id, user.uid, kind, ref, str(body.title, 200) || (items[0] && items[0].title) || 'Untitled', str(body.artist, 200), cover || null, logo || null, JSON.stringify(items), flag(body, 'allowDownload', 'allow_download') || 0, flag(body, 'requireAccount', 'require_account') || 0, now, now, skin || 'crystal', folder ? JSON.stringify(folder) : null, sel ? JSON.stringify(sel) : null, sel ? newId() : '').run();
-        if (r.meta.changes && flag(body, 'allowAdd', 'allow_add')) await env.DB.prepare('UPDATE shares SET allow_add = 1 WHERE id = ?').bind(id).run(); /* bh-addlib */
+        const r = await env.DB.prepare('INSERT OR IGNORE INTO shares (id, uid, kind, ref, title, artist, cover_key, logo_key, items, allow_download, require_account, allow_add, allow_collab, disabled, created, updated, plays, skin, folder, sel, sel_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, ?, ?, ?)')
+          .bind(id, user.uid, kind, ref, str(body.title, 200) || (items[0] && items[0].title) || 'Untitled', str(body.artist, 200), cover || null, logo || null, JSON.stringify(items), flag(body, 'allowDownload', 'allow_download') || 0, flag(body, 'requireAccount', 'require_account') || 0, flag(body, 'allowAdd', 'allow_add') || 0 /* bh-addlib */, flag(body, 'allowCollab', 'allow_collab') || 0 /* bh-links2 */, now, now, skin || 'crystal', folder ? JSON.stringify(folder) : null, sel ? JSON.stringify(sel) : null, sel ? newId() : '').run();
         if (r.meta.changes) return json({ share: ownerView(await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(id).first(), origin) }); }
       return fail(500, "Couldn't make a link. Try again.");
     }
@@ -164,14 +176,25 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
     const s = await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(om[1]).first();
     if (om[2] === '/add') { if (!s) return fail(404, 'No such link'); return addRoute(new Request(req.url, { method: m, body: m === 'POST' ? JSON.stringify(body) : undefined }), env, s, user, parseItems(s), { json, fail }); } /* bh-addlib: anyone signed in, when the link allows it */
     if (!s || s.uid !== user.uid) return fail(404, 'No such link'); // someone else's link looks the same as no link
+    if (s.disabled) { /* bh-links2: a link turned off is deleted; for a short while it can be brought back (Undo), nothing else */
+      const back = ['PATCH', 'PUT', 'POST'].includes(m) && !om[2] && 'disabled' in body && !body.disabled;
+      if (m === 'DELETE') return json({ share: ownerView(s, origin), deleted: true });
+      if (!back || (s.updated || 0) < Date.now() - UNDO_MS) return fail(404, 'This link was turned off and deleted. Make a new one.');
+      const live = await env.DB.prepare('SELECT COUNT(*) n FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND disabled = 0').bind(s.uid, s.kind, s.ref).first();
+      if (live && live.n >= LINK_MAX) return json({ error: 'You can have two links for this. Turn one off first.', limit: LINK_MAX }, 409);
+      if (s.sel && await env.DB.prepare('SELECT 1 FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel = ? AND disabled = 0').bind(s.uid, s.kind, s.ref, s.sel).first()) return fail(409, 'This part already has a link again.');
+      await env.DB.prepare('UPDATE shares SET disabled = 0, updated = ? WHERE id = ?').bind(Date.now(), s.id).run();
+      return json({ share: ownerView(await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(s.id).first(), origin), restored: true }); }
     if (om[2]) { if (m !== 'POST') return fail(405, 'Not allowed');
       for (let i = 0; i < 5; i++) { const id = newId(); const r = await env.DB.prepare('UPDATE OR IGNORE shares SET id = ?, updated = ? WHERE id = ?').bind(id, Date.now(), s.id).run(); if (r.meta.changes) return json({ share: ownerView({ ...s, id, updated: Date.now() }, origin), old: s.id }); }
       return fail(500, "Couldn't make a new link. Try again."); }
-    if (m === 'DELETE') { await env.DB.prepare('UPDATE shares SET disabled = 1, updated = ? WHERE id = ?').bind(Date.now(), s.id).run(); return json({ share: ownerView({ ...s, disabled: 1 }, origin) }); }
+    if (m === 'DELETE' || (['PATCH', 'PUT', 'POST'].includes(m) && !om[2] && body.disabled === true)) { const now = Date.now(); /* turned off = deleted (bh-links2): kept UNDO_MS for Undo, then removed */
+      await env.DB.prepare('UPDATE shares SET disabled = 1, updated = ? WHERE id = ?').bind(now, s.id).run(); await purge(env, user.uid);
+      return json({ share: ownerView({ ...s, disabled: 1, updated: now }, origin), deleted: true, undoUntil: now + UNDO_MS }); }
     if (m === 'GET') return nocache(json({ share: ownerView(s, origin) }));
     if (!['PATCH', 'PUT', 'POST'].includes(m)) return fail(405, 'Not allowed');
     const set = {}, dl = flag(body, 'allowDownload', 'allow_download'), ra = flag(body, 'requireAccount', 'require_account'), off = flag(body, 'disabled');
-    if (dl !== undefined) set.allow_download = dl; if (ra !== undefined) set.require_account = ra; { const ad = flag(body, 'allowAdd', 'allow_add'); if (ad !== undefined) set.allow_add = ad; } /* bh-addlib */ if (off !== undefined) set.disabled = off;
+    if (dl !== undefined) set.allow_download = dl; if (ra !== undefined) set.require_account = ra; { const ad = flag(body, 'allowAdd', 'allow_add'); if (ad !== undefined) set.allow_add = ad; } /* bh-addlib */ { const co = flag(body, 'allowCollab', 'allow_collab'); if (co !== undefined) set.allow_collab = co; } /* bh-links2 */ void off; /* disabled: true is handled above; disabled: false on a live link changes nothing */
     if (body.title != null) set.title = str(body.title, 200) || s.title; if (body.artist != null) set.artist = str(body.artist, 200); if (SKINS.includes(body.skin)) set.skin = body.skin; else if (SKINS_GONE.includes(body.skin)) set.skin = 'dk';
     const keys = [];
     let sel = parseSel(s); if (body.sel != null) { if (!sel || body.items == null) return fail(400, 'Only a link for some of a project can change what it shares, with the project’s songs'); sel = cleanSel(body.sel); if (!sel) return fail(400, 'Specify the discs or songs to share'); set.sel = JSON.stringify(sel); }
@@ -185,7 +208,7 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
   }
 
   /* ---------- public ---------- */
-  const pm = p.match(/^\/s\/([^/]+)(?:\/(meta|cover|logo|play|a|d)(?:\/(\d{1,3}))?)?\/?$/); if (!pm) return offPage(404);
+  const pm = p.match(/^\/s\/([^/]+)(?:\/(meta|cover|logo|play|ask|a|d)(?:\/(\d{1,3}))?)?\/?$/); if (!pm) return offPage(404);
   const id = pm[1], what = pm[2] || 'page', n = pm[3] == null ? null : +pm[3];
   const s = idOk(id) ? await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(id).first() : null;
   const live = s && !s.disabled;
@@ -197,7 +220,7 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
   if (what === 'meta') {
     let pass = null, signedIn = false; const u = await firebaseUser(req, env); if (u) { signedIn = true; if (s.require_account) pass = await passMake(env, s.id, u.uid); }
     const open = !s.require_account || signedIn, q = pass ? '?t=' + encodeURIComponent(pass) : '';
-    return nocache(json({ id: s.id, kind: s.kind, title: s.title, artist: s.artist || '', cover: s.cover_key ? `/s/${s.id}/cover?v=${ver}` : null, logo: s.logo_key ? `/s/${s.id}/logo?v=${ver}` : null, allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, signedIn, plays: s.plays || 0,
+    return nocache(json({ id: s.id, kind: s.kind, title: s.title, artist: s.artist || '', cover: s.cover_key ? `/s/${s.id}/cover?v=${ver}` : null, logo: s.logo_key ? `/s/${s.id}/logo?v=${ver}` : null, allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, allowCollab: !!s.allow_collab, signedIn, plays: s.plays || 0,
       items: items.map((x, i) => ({ n: i, title: x.title, dur: x.dur || 0, w: x.w || null, ...(x.g != null ? { g: x.g } : {}), ...(x.d ? { d: x.d } : {}), ...(open ? { src: `/s/${s.id}/a/${i}${q}`, dl: s.allow_download ? `/s/${s.id}/d/${i}${q}` : null } : {}) })),
       ...(s.kind === 'folder' ? (F => ({ icon: F && F.icon || null, groups: (F ? F.groups : []).map((g, k) => ({ n: k, title: g.title, artist: g.artist || '', cover: g.cover ? `/s/${s.id}/cover/${k}?v=${ver}` : null })) }))(parseFolder(s)) : {}) }));
   }
@@ -211,6 +234,15 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
     if (await hit(env, 'ip:' + ip + ':play', 600, 3600e3)) return nocache(json({ ok: true, counted: false }));
     if (await hit(env, `play:${s.id}:${who}:${song}`, 1, 1800e3)) return nocache(json({ ok: true, counted: false })); // the same listener and song again soon: not counted twice
     await env.DB.prepare('UPDATE shares SET plays = plays + 1 WHERE id = ? AND disabled = 0').bind(s.id).run(); return nocache(json({ ok: true, counted: true })); }
+  if (what === 'ask') { /* bh-links2: Ask to collaborate, when the link allows it. The owner gets it in Notifications > Projects. */
+    if (m !== 'POST') return fail(405, 'Not allowed'); if (!s.allow_collab) return fail(403, "The owner of this link isn't taking collaboration requests");
+    const u = await firebaseUser(req, env); if (!u) return fail(401, 'Sign in to ask'); if (u.uid === s.uid) return fail(400, 'This is your own link');
+    if (await hit(env, 'ask:' + u.uid, 20, 3600e3)) return fail(429, 'Too many requests. Try again later.');
+    if (await hit(env, 'ask:' + s.id + ':' + u.uid, 1, 7 * 864e5)) return nocache(json({ ok: true, sent: false, already: true }));
+    const b = await req.json().catch(() => ({})) || {}, note = str(b.note, 200), pr = await env.DB.prepare('SELECT name, handle FROM profiles WHERE uid = ?').bind(u.uid).first().catch(() => null);
+    const who = (pr && (pr.name || (pr.handle ? '@' + pr.handle : ''))) || u.email || 'Someone', tag = pr && pr.handle && pr.name ? ' (@' + pr.handle + ')' : '';
+    await env.DB.prepare('INSERT INTO collab_notifs (uid, project, kind, ref, text, at) VALUES (?, NULL, ?, ?, ?, ?)').bind(s.uid, 'ask', u.uid, (who + tag + ' asked to collaborate on ' + s.title + ' (from your link).' + (note ? ' “' + note + '”' : '')).slice(0, 300), Date.now()).run();
+    return nocache(json({ ok: true, sent: true })); }
   if (what === 'a' || what === 'd') {
     if (m !== 'GET' && m !== 'HEAD') return fail(405, 'Not allowed');
     const it = n == null ? null : items[n]; if (!it) return fail(404, 'No such song'); if (!env.FILES) return fail(503, 'Cloud storage is not switched on');
@@ -231,6 +263,8 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
   }
   return fail(404, 'Not found');
 }
+/* bh-links2: links turned off more than UNDO_MS ago are deleted for good */
+async function purge(env, uid) { await env.DB.prepare('DELETE FROM shares WHERE uid = ? AND disabled = 1 AND updated < ?').bind(uid, Date.now() - UNDO_MS).run(); }
 // a song that comes back without a waveform keeps the one it had (the web app can't draw one; the desktop can)
 function keepWaves(items, old) { const byKey = new Map(old.filter(x => x.w).map(x => [x.key, x.w])); return items.map(x => x.w || !byKey.has(x.key) ? x : { ...x, w: byKey.get(x.key) }); }
 
@@ -340,7 +374,8 @@ const shell = (head, body, skin) => `<!doctype html><html lang="en" data-skin="$
 @media (min-width: 700px) { .npm { max-width: 1120px; display: grid; grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); column-gap: 40px; align-items: center; } .npm > .np-bg { grid-column: 1 / -1; } .npm > .np { grid-column: 1; grid-row: 1; } .npm > #list, .npm > .flist { grid-column: 2; grid-row: 1; align-self: center; max-height: 80vh; overflow: auto; border-radius: 18px; background: color-mix(in srgb, var(--panel) 45%, transparent); } .npm > footer { grid-column: 1 / -1; } }
  .list li.lhead, .flist li.lhead { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 16px 16px; border-bottom: 1px solid var(--line); list-style: none; } .lhead img { display: block; max-width: min(240px, 70%); max-height: 120px; object-fit: contain; } .lhead b { font-size: 20px; font-weight: 700; text-align: center; } .lhead small { font-size: 13px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); text-align: center; }
 @media (max-width: 699px) { li.lhead.nologo { display: none !important; } .np #list.inpg li.lhead { padding: 14px 12px 10px; } .np #list.inpg .lhead img { max-height: 72px; } }
- #list .dh { padding: 16px 12px 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); border-bottom: 1px solid var(--line, rgba(255,255,255,.12)); } #dlw { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; } .np .np-bar { margin-left: 52px; margin-right: 52px; } .np .np-bar + .times { margin-top: -21px; pointer-events: none; } /* 0:22 ──── 2:03 on one line */ .np-tt h1 { margin: 0 0 4px; } .np-tt .artist { margin: 0; } /* bh-addlib: Add to library sheet */ #adsh { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(3,5,8,.62); } #adsh[hidden] { display: none; } #adsh .sh { width: min(520px, 100%); max-height: 86vh; overflow: auto; margin: 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #0f131a; color: #eef3fa; border: 1px solid var(--line); box-shadow: 0 -20px 50px -20px rgba(0,0,0,.7); } @media (min-width: 700px) { #adsh { align-items: center; } #adsh .sh { border-radius: 22px; } } #adsh h2 { margin: 0 0 4px; font-size: 22px; } #adsh .sub { margin: 0 0 16px; color: var(--ink2); font-size: 15px; } #adsh .opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 10px 16px; border-radius: 16px; text-align: left; font: inherit; color: var(--ink); background: var(--btn); box-shadow: var(--btnsh); border: 1px solid var(--line); cursor: pointer; } #adsh .opt { background: linear-gradient(180deg, #2a313b, #161b22); color: #eef3fa; border-color: #39414c; } @media (prefers-color-scheme: light) { #adsh .sh { background: #e7ebf0; color: #0b0f15; } #adsh .opt { background: linear-gradient(180deg, #ffffff, #d3d9e0); color: #0b0f15; border-color: #9aa3ad; } #adsh .sub, #adsh .opt small, #adsh .amsg { color: #39414c !important; } } #adsh .opt b { display: block; font-size: 17px; } #adsh .opt small { display: block; color: var(--ink2); font-size: 14px; margin-top: 2px; } #adsh .opt svg { flex: none; } #adsh .opt.on { outline: 2px solid var(--acc); } #adsh .opt:disabled { opacity: .55; cursor: default; } #adsh .row2 { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; } #adsh .seg { display: flex; gap: 8px; margin: 4px 0 12px; } #adsh .seg button { flex: 1; height: 44px; border-radius: 22px; font: inherit; font-weight: 700; color: var(--ink); background: var(--btn); border: 1px solid var(--line); } #adsh .seg button.on { background: var(--acc); color: var(--onacc, #06080c); } #adsh .amsg { min-height: 22px; margin: 6px 0 0; font-size: 15px; color: var(--ink2); } #adsh .amsg.err { color: #ff9b9b; } #adsh .amsg.ok { color: var(--ok, #7fe0a0); }
+ #list .dh { padding: 16px 12px 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); border-bottom: 1px solid var(--line, rgba(255,255,255,.12)); } #dlw { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; } .np .np-bar { margin-left: 52px; margin-right: 52px; } .np .np-bar + .times { margin-top: -21px; pointer-events: none; } /* 0:22 ──── 2:03 on one line */ .np-tt h1 { margin: 0 0 4px; } .np-tt .artist { margin: 0; } /* bh-addlib: Add to library sheet */ #adsh { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(3,5,8,.62); } #adsh[hidden] { display: none; } #adsh .sh { width: min(520px, 100%); max-height: 86vh; overflow: auto; margin: 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #0f131a; color: #eef3fa; border: 1px solid var(--line); box-shadow: 0 -20px 50px -20px rgba(0,0,0,.7); } @media (min-width: 700px) { #adsh { align-items: center; } #adsh .sh { border-radius: 22px; } } #adsh h2 { margin: 0 0 4px; font-size: 22px; }
+#adsh textarea { display: block; width: 100%; min-height: 84px; margin: 0 0 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(127,140,160,.12); color: inherit; font: inherit; font-size: 16px; resize: vertical; } #adsh .sub { margin: 0 0 16px; color: var(--ink2); font-size: 15px; } #adsh .opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 10px 16px; border-radius: 16px; text-align: left; font: inherit; color: var(--ink); background: var(--btn); box-shadow: var(--btnsh); border: 1px solid var(--line); cursor: pointer; } #adsh .opt { background: linear-gradient(180deg, #2a313b, #161b22); color: #eef3fa; border-color: #39414c; } @media (prefers-color-scheme: light) { #adsh .sh { background: #e7ebf0; color: #0b0f15; } #adsh .opt { background: linear-gradient(180deg, #ffffff, #d3d9e0); color: #0b0f15; border-color: #9aa3ad; } #adsh .sub, #adsh .opt small, #adsh .amsg { color: #39414c !important; } } #adsh .opt b { display: block; font-size: 17px; } #adsh .opt small { display: block; color: var(--ink2); font-size: 14px; margin-top: 2px; } #adsh .opt svg { flex: none; } #adsh .opt.on { outline: 2px solid var(--acc); } #adsh .opt:disabled { opacity: .55; cursor: default; } #adsh .row2 { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; } #adsh .seg { display: flex; gap: 8px; margin: 4px 0 12px; } #adsh .seg button { flex: 1; height: 44px; border-radius: 22px; font: inherit; font-weight: 700; color: var(--ink); background: var(--btn); border: 1px solid var(--line); } #adsh .seg button.on { background: var(--acc); color: var(--onacc, #06080c); } #adsh .amsg { min-height: 22px; margin: 6px 0 0; font-size: 15px; color: var(--ink2); } #adsh .amsg.err { color: #ff9b9b; } #adsh .amsg.ok { color: var(--ok, #7fe0a0); }
 /* bh-playerbar: the same compact timeline as the app's Now Playing and CD screen: 0:22 ━━━━──── 2:03, a thin rounded bar (the
    played part in ink, the rest grey) and a small round thumb only on hover or while dragging */
 .np-bar::before, .np-bar::after { height: 4px; margin-top: -2px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 22%, transparent); } .np-bar::after { background: var(--ink); }
@@ -414,7 +449,7 @@ function pageMain(B) {
   function load() { return api('/s/' + B.id + '/meta').then(function (j) { M = j; paint(); }).catch(function (e) { msg(e.message); }); }
   function paint() {
     var locked = M.requireAccount && !M.signedIn; $('gate').hidden = !locked; $('player').hidden = locked;
-    $('dlw').innerHTML = '<button class="btn" id="shb" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Share</span></button>' + (M.allowDownload && !locked ? '<a class="btn" id="dlb" href="#">' + DL + '<span>Export</span></a>' : '') + (M.allowAdd ? '<button class="btn" id="adb" type="button">' + PLUS + '<span>Add to library</span></button>' : ''); var adb = $('adb'); if (adb) adb.onclick = addOpen; (function () { var sb = $('shb'); if (sb) sb.onclick = function () { var u = location.href.split('#')[0], t = document.title; if (navigator.share) navigator.share({ title: t, url: u }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { sb.querySelector('span').textContent = 'Link copied'; setTimeout(function () { sb.querySelector('span').textContent = 'Share'; }, 1800); }); }; })();
+    $('dlw').innerHTML = '<button class="btn" id="shb" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Share</span></button>' + (M.allowDownload && !locked ? '<a class="btn" id="dlb" href="#">' + DL + '<span>Export</span></a>' : '') + (M.allowAdd ? '<button class="btn" id="adb" type="button">' + PLUS + '<span>Add to library</span></button>' : '') + (M.allowCollab ? '<button class="btn" id="cob" type="button">' + HAND + '<span>Ask to collaborate</span></button>' : ''); var adb = $('adb'); if (adb) adb.onclick = addOpen; var cob = $('cob'); if (cob) cob.onclick = askOpen; (function () { var sb = $('shb'); if (sb) sb.onclick = function () { var u = location.href.split('#')[0], t = document.title; if (navigator.share) navigator.share({ title: t, url: u }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { sb.querySelector('span').textContent = 'Link copied'; setTimeout(function () { sb.querySelector('span').textContent = 'Share'; }, 1800); }); }; })();
     var dlb = $('dlb'); if (dlb) dlb.onclick = function (e) { e.preventDefault(); M.items.reduce(function (p, it) { return p.then(function () { return saveSong(it); }); }, Promise.resolve()); };
     if (B.kind === 'folder') paintFolder();
     else if (B.kind === 'project') $('list').innerHTML = lhead() + M.items.map(function (it, i) { return (it.d && (i === 0 || M.items[i - 1].d !== it.d) ? '<li class="dh">' + esc(it.d) + '</li>' : '') + '<li class="' + (i === cur ? 'on' : '') + '"><button class="row" data-n="' + i + '"' + (locked ? ' disabled' : '') + '><span>' + (i + 1) + '</span><b>' + esc(it.title) + '</b><small>' + (it.dur ? fmt(it.dur) : '') + '</small></button>' + (it.dl ? '<a class="dl" href="' + esc(it.dl) + '" data-dn="' + i + '" download aria-label="Download ' + esc(it.title) + '">' + DL + '</a>' : '<span></span>') + '</li>'; }).join('');
@@ -498,6 +533,23 @@ A.addEventListener('ended', function () { if (rpt && M.items.length < 2) { A.cur
   function adClose() { $('adsh').hidden = true; AD = null; }
   $('adsh').addEventListener('click', function (e) { if (e.target === $('adsh')) adClose(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && AD) adClose(); });
+  /* ---------- Ask to collaborate (bh-links2): only when the link allows it; the owner gets the request in Notifications ---------- */
+  var HAND = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/></svg>';
+  function askPaint() { var b = $('adbox'), h = '<h2 id="adh">Ask to collaborate</h2><p class="sub">' + esc(M.artist || 'The owner') + ' gets your request in Compass Music Player and can invite you to ' + esc(M.title) + '.</p>';
+    if (AD.step === 'signin') h += '<p class="sub">Sign in with your Compass account to ask.</p><div class="row2"><button class="btn" type="button" id="adx">Cancel</button><button class="btn main" id="adsi" type="button">Sign in with Google</button></div>';
+    else if (AD.step === 'load') h += '<p class="amsg">Loading…</p>';
+    else if (AD.step === 'form') h += '<textarea id="asknote" maxlength="200" placeholder="A short note (optional)" aria-label="A short note (optional)"></textarea><div class="row2"><button class="btn" type="button" id="adx">Cancel</button><button class="btn main" type="button" id="asksend"' + (AD.busy ? ' disabled' : '') + '>Send request</button></div>';
+    else if (AD.step === 'done') h += '<p class="amsg ok" role="status">' + esc(AD.done) + '</p><div class="row2"><button class="btn main" type="button" id="adx">Done</button></div>';
+    h += '<p class="amsg' + (AD.err ? ' err' : '') + '" role="alert">' + esc(AD.err || (AD.busy ? 'Sending…' : '')) + '</p>'; var keep = $('asknote') ? $('asknote').value : ''; b.innerHTML = h; if ($('asknote')) $('asknote').value = keep;
+    var x = $('adx'); if (x) x.onclick = adClose;
+    var si = $('adsi'); if (si) si.onclick = function () { AD.err = ''; signIn().then(function () { if (AD) { AD.step = 'form'; askPaint(); } }).catch(function (e) { if (AD && !/popup-closed|cancelled-popup/.test(e.code || '')) { AD.err = e.message; askPaint(); } }); };
+    var go = $('asksend'); if (go) go.onclick = function () { AD.busy = true; AD.err = ''; var note = $('asknote').value; askPaint();
+      api('/s/' + B.id + '/ask', { method: 'POST', body: { note: note } }).then(function (j) { AD.busy = false; AD.step = 'done'; AD.done = j.already ? 'You already asked. The owner has your request.' : 'Request sent. The owner will see it in Compass Music Player.'; askPaint(); })
+        .catch(function (e) { AD.busy = false; AD.err = e.message; askPaint(); }); };
+    var f = b.querySelector('textarea, .row2 .btn.main'); if (f) f.focus(); }
+  function askOpen() { AD = { ask: 1, step: 'load' }; if ($('adsh').parentNode !== document.body) document.body.appendChild($('adsh')); $('adsh').hidden = false; askPaint();
+    loadFb().then(function () { if (!auth) { firebase.initializeApp(B.fb); auth = firebase.auth(); } return new Promise(function (ok) { var off = auth.onAuthStateChanged(function (u) { if (off) off(); ok(u); }); }); })
+      .then(function (u) { if (!AD) return; AD.step = u ? 'form' : 'signin'; askPaint(); }).catch(function () { if (AD) { AD.step = 'signin'; askPaint(); } }); }
   function adPaint() { var b = $('adbox'), one = B.kind === 'track', h = '<h2 id="adh">Add to library</h2><p class="sub">' + esc(M.title) + (M.artist ? ' · ' + esc(M.artist) : '') + ' will be added to your Compass Music Player library with its details.</p>';
     if (AD.step === 'signin') h += '<p class="sub">Sign in with your Compass account to add this.</p><div class="row2"><a class="btn" href="/app?add=' + encodeURIComponent(B.id) + '">Open the web app</a><button class="btn main" id="adsi" type="button">Sign in with Google</button></div>';
     else if (AD.step === 'load') h += '<p class="amsg">Loading your library…</p>';
