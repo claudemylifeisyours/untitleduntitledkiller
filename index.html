@@ -3214,6 +3214,10 @@ body.reduce-motion .po-act .ic, body.reduce-motion .fx-p, body.anim-plain .po-ac
 /* the hover actions sit beside the bubble without taking room from it (so a narrow panel never overflows) */
 .mb-acts { position: absolute; top: 50%; transform: translateY(-50%); display: flex; gap: 1px; opacity: 0; pointer-events: none; transition: opacity .12s; } .mb.me .mb-acts { right: 100%; margin-right: 4px; } .mb:not(.me) .mb-acts { left: 100%; margin-left: 4px; }
 .mb:hover .mb-acts, .mb:focus-within .mb-acts { opacity: 1; pointer-events: auto; } .mb-acts .soc-ib { color: var(--ink3); }
+.mb-vidw { display: flex; flex-direction: column; gap: 4px; width: min(340px, 70vw); } .mb-vid { width: 100%; max-height: 300px; border-radius: 12px; background: #000; } .mb-vcap { display: flex; align-items: center; gap: 8px; } .mb-vcap .mb-am { flex: 1; min-width: 0; } .mb-verr { display: none; } .mb-vidw.bad .mb-verr { display: block; }
+.mb-vcard { display: flex; align-items: center; gap: 10px; min-width: 220px; text-align: left; color: inherit; } .mb-vp { width: 54px; height: 54px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 14%, transparent); flex: none; } .mb-vcard .mb-am { display: flex; flex-direction: column; min-width: 0; } .mb-vcard b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-lim { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink3); }
+.mb-bub.tx { display: block; position: relative; } .mb-bub.tx > .mb-meta { position: absolute; right: 12px; bottom: 6px; margin: 0; } .mb-bub.tx > .mb-meta.ghost { position: static; visibility: hidden; display: inline-flex; vertical-align: bottom; margin: 0 0 0 12px; }
 .mb-bub { position: relative; } .mb-meta { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin: -2px -4px -3px 12px; font-size: 11.5px; opacity: .78; white-space: nowrap; } .mb-meta i { display: inline-flex; align-items: center; gap: 2px; font-style: normal; }
 .mb-pinmark { position: absolute; top: -6px; right: -4px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); color: var(--soc-acc); border: 1px solid var(--line); }
 .mb.flash .mb-bub { animation: tgFlash 1.4s ease; } @keyframes tgFlash { 0%, 40% { box-shadow: 0 0 0 3px var(--soc-acc); } 100% { box-shadow: none; } }
@@ -15305,8 +15309,10 @@ async function msgRestore(pin) {
 /* ---------- messages: chats ---------- */
 const msgOther = c => (c.members || []).find(x => x.uid !== msgM().uid) || {};
 const msgName = c => c.kind === 'self' ? 'Saved Messages' : c.kind === 'channel' && c.public ? (c.title || '@' + c.handle) : c.kind === 'channel' ? (msgM().names[c.id] || 'Private channel') : c.kind === 'group' ? (msgM().names[c.id] || (c.members || []).filter(x => x.uid !== msgM().uid).map(x => x.handle ? '@' + x.handle : 'someone').join(', ') || 'Group') : (h => h ? (((UI.soc.people[h] || {}).name) || '@' + h) : 'Someone')(msgOther(c).handle);
+async function msgLimLoad() { const M = msgM(); if (!M || M.limBusy) return; M.limBusy = true; try { const r = await srvJson('GET', '/v1/msg/limits'); if (r && r.ok) { M.lim = r.data; const b = $('[data-act="msg-pic"]'); if (b) b.title = msgLimLine() + ' Drop a file here to attach it.'; } } finally { M.limBusy = false; } }
+const msgLimLine = () => { const M = msgM(); return (M && M.lim && M.lim.line) || 'Files up to 25 MB.'; };
 async function msgRefresh(full) {
-  const M = msgM(); if (!M || M.st !== 'ready' || M.listBusy) return; M.listBusy = true;
+  const M = msgM(); if (!M || M.st !== 'ready' || M.listBusy) return; if (full || !M.lim) msgLimLoad(); M.listBusy = true;
   try {
     const dev = encodeURIComponent(M.dev.id), since = full ? 0 : M.since, both = full || M.n++ % 4 === 0 || M.box === 'requests';
     const [a, q] = await Promise.all([srvJson('GET', `/v1/msg/chats?box=inbox&device=${dev}${since ? '&since=' + since : ''}`), both ? srvJson('GET', `/v1/msg/chats?box=requests&device=${dev}`) : null]);
@@ -15372,7 +15378,7 @@ async function msgOpen(m) {
 /** What a decrypted message says, checked field by field (bh-social-tg adds replies, forwards, voice, any file, polls, reactions and votes). */
 function msgParse(kind, j) {
   j = j && typeof j === 'object' ? j : {}; const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
-  const out = { kind, text: s(j.text, 20000), img: j.img && typeof j.img.id === 'string' ? j.img : null, file: j.file && j.file.kind === 'file' ? tgFileRef(j.file) : msgFileRef(j.file), name: typeof j.name === 'string' ? j.name.slice(0, 80) : null };
+  const out = { kind, text: s(j.text, 20000), img: j.img && typeof j.img.id === 'string' ? j.img : null, file: j.file && j.file.kind === 'file' ? (j.file.ref ? tgRefRef(j.file) : tgFileRef(j.file)) : msgFileRef(j.file), name: typeof j.name === 'string' ? j.name.slice(0, 80) : null };
   if (j.reply && typeof j.reply.id === 'string') out.reply = { id: s(j.reply.id, 64), sender: s(j.reply.sender, 128), snippet: s(j.reply.snippet, 160) };
   if (j.fwd && typeof j.fwd === 'object') out.fwd = { name: typeof j.fwd.name === 'string' ? j.fwd.name.slice(0, 80) : null, at: +j.fwd.at || null };
   if (j.voice) out.voice = tgVoiceRef(j.voice);
@@ -15431,7 +15437,7 @@ async function msgSendNow(chatId) {
   (st.pending = st.pending || []).push(tmp); M.drafts[chatId] = ''; if (M.dpic) delete M.dpic[chatId]; if (M.dfile) delete M.dfile[chatId]; if (t) { t.value = ''; msgGrow(t); } msgPaintConvBody(true); msgPaintPicChip();
   try {
     let img = null, atts = null, file = null;
-    if (song) { file = await msgUpFile(chatId, song); atts = [file.id]; (M.files = M.files || {})[file.id] = { url: song.url, blob: song.file }; }
+    if (song) { file = song.big ? await msgUpBig(chatId, song) : await msgUpFile(chatId, song); atts = song.big ? null : [file.id]; (M.files = M.files || {})[file.id] = { url: song.url, blob: song.file }; }
     if (pic) { const E = await e2e(), bytes = new Uint8Array(await (await fetch(pic.data)).arrayBuffer()), { blob, ref } = await E.encryptAttachment(bytes);
       const up = await srvJson('PUT', `/v1/msg/chats/${chatId}/att`, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the picture');
       img = { id: up.data.att, ...ref, type: pic.type, w: pic.w, h: pic.h }; atts = [up.data.att]; M.imgs[up.data.att] = pic.url; }
@@ -15603,7 +15609,7 @@ function msgPaintConv() {
     el.innerHTML = `<div class="mc-h" id="soc-mch"></div><div class="mc-top" id="soc-mtop"><div id="soc-msq"></div><div id="soc-mpinb"></div></div><div class="mc-b" id="soc-mcb"></div>${req ? `<div class="mc-req"><p>${c.kind === 'group' ? 'You were added to this group.' : chan ? 'You were added to this channel.' : esc(msgName(c)) + ' wants to message you.'} They won't know you've seen it until you accept.</p><div class="crow"><button class="btn sm primary" data-act="msg-accept" data-k="${esc(c.id)}">Accept</button><button class="btn sm" data-act="msg-decline" data-k="${esc(c.id)}">Delete</button><button class="btn sm danger" data-act="msg-block" data-k="${esc(c.id)}">Block</button></div></div>` : ''}
       <div class="mc-bar" id="soc-mbar"></div>
       ${!can && !req ? `<div class="mc-sub"><button class="btn sm" data-act="msg-mute" data-k="${esc(c.id)}">${ico(c.muted ? 'vol' : 'mute', 15)} ${c.muted ? 'Unmute' : 'Mute'}</button><span class="faint">${c.public ? 'You\'re subscribed. Only admins post here.' : 'You\'re subscribed to this private channel. Only admins post here.'}</span><button class="btn sm" data-act="msg-leave" data-k="${esc(c.id)}">Leave channel</button></div>` : ''}
-      <div class="mc-in${req || !can ? ' off' : ''}"><div class="mc-pic" id="soc-mpic"></div><button class="soc-ib" data-act="msg-pic" title="Send a picture or a song, or any file up to 25 MB (or drop one here)" aria-label="Send a picture, a song or a file">${ico('clip', 19)}</button><button class="soc-ib" data-act="co-send-chat" data-k="${esc(c.id)}" title="Send a project for collaboration" aria-label="Send a project for collaboration">${ico('userPlus', 19)}</button><button class="soc-ib" data-act="msg-tg-poll" title="Make a poll" aria-label="Make a poll">${ico('tgpoll', 19)}</button><textarea id="soc-mtext" rows="1" maxlength="4000" placeholder="${c.kind === 'self' ? 'Write a note' : chan ? (c.public ? 'Post to everyone (public, not encrypted)' : 'Post to subscribers') : 'Write a message'}" aria-label="Message">${esc(M.drafts[c.id] || '')}</textarea><button class="soc-ib mc-mic" data-act="msg-tg-mic" id="soc-mmic" title="Hold to record a voice message (Space or Enter to start and stop)" aria-label="Record a voice message">${ico('tgmic', 19)}</button><button class="soc-send" data-act="msg-send" aria-label="Send" title="Send (Enter)">${ico('send', 18)}</button></div>`;
+      <div class="mc-in${req || !can ? ' off' : ''}"><div class="mc-pic" id="soc-mpic"></div><button class="soc-ib" data-act="msg-pic" title="${esc(msgLimLine())} Drop a file here to attach it." aria-label="Send a picture, a song or a file">${ico('clip', 19)}</button><button class="soc-ib" data-act="co-send-chat" data-k="${esc(c.id)}" title="Send a project for collaboration" aria-label="Send a project for collaboration">${ico('userPlus', 19)}</button><button class="soc-ib" data-act="msg-tg-poll" title="Make a poll" aria-label="Make a poll">${ico('tgpoll', 19)}</button><textarea id="soc-mtext" rows="1" maxlength="4000" placeholder="${c.kind === 'self' ? 'Write a note' : chan ? (c.public ? 'Post to everyone (public, not encrypted)' : 'Post to subscribers') : 'Write a message'}" aria-label="Message">${esc(M.drafts[c.id] || '')}</textarea><button class="soc-ib mc-mic" data-act="msg-tg-mic" id="soc-mmic" title="Hold to record a voice message (Space or Enter to start and stop)" aria-label="Record a voice message">${ico('tgmic', 19)}</button><button class="soc-send" data-act="msg-send" aria-label="Send" title="Send (Enter)">${ico('send', 18)}</button></div>`;
     const b = $('#soc-mcb'); b.addEventListener('scroll', () => { if (b.scrollTop < 60) { const st = M.msgs[c.id]; if (st && st.more && !st.busy) { const h = b.scrollHeight; msgLoad(c.id, true).then(() => { b.scrollTop = b.scrollHeight - h; }); } } }, { passive: true });
     msgPaintPicChip(); const t = $('#soc-mtext'); if (t) msgGrow(t); tgPaintBar(); tgPaintSearch();
   }
@@ -15631,7 +15637,7 @@ async function msgSafety(c) {
 }
 function msgPaintPicChip() { const el = $('#soc-mpic'), M = msgM(); if (!el || !M) return; const p = (M.dpic || {})[M.open], f = (M.dfile || {})[M.open];
   el.innerHTML = p ? `<span class="mc-chip" style="background-image:url('${p.url}')"><button class="soc-ib sm" data-act="msg-unpic" aria-label="Remove picture">${ico('x', 13)}</button></span>`
-    : f ? `<span class="mc-file">${ico(f.kind === 'file' ? 'tgfile' : 'music', 18)}<span><b>${esc(f.name)}</b><small>${esc([f.dur ? sbFmt(f.dur) : '', bytes(f.size)].filter(Boolean).join(' · '))}</small></span><button class="soc-ib sm" data-act="msg-unpic" aria-label="Remove song">${ico('x', 13)}</button></span>` : ''; el.classList.toggle('on', !!(p || f)); }
+    : f ? `<span class="mc-file">${ico(f.kind === 'file' ? 'tgfile' : 'music', 18)}<span><b>${esc(f.name)}</b><small>${esc([f.dur ? sbFmt(f.dur) : '', bytes(f.size)].filter(Boolean).join(' · '))}</small></span><button class="soc-ib sm" data-act="msg-unpic" aria-label="Remove song">${ico('x', 13)}</button></span><small class="mc-lim">${esc(msgLimLine())}</small>` : ''; el.classList.toggle('on', !!(p || f)); }
 function msgGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight + 2) + 'px'; t.style.overflowY = t.scrollHeight + 2 > 140 ? 'auto' : 'hidden'; } /* + the border */
 const msgDay = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? 'Today' : new Date(n - 864e5).toDateString() === d.toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== n.getFullYear() ? { year: 'numeric' } : {}) }); };
 function msgPaintConvBody(stick) {
@@ -15674,9 +15680,13 @@ async function socTick() {
 }
 /* UI.socBadge: unread messages and message requests (the Message button). The Feed item in the app's sidebar adds the
    notifications you haven't seen (likes, replies, follows, follow requests). Both clear as you read and look. */
+/* The unread count on the taskbar or dock icon (owner, 2026-12-01). Needs the shell's tpDesktop.badge (the next installer); older installs simply have no badge. */
+function dockBadge(n) { const d = window.tpDesktop; if (!d || typeof d.badge !== 'function' || UI.dockN === n) return; UI.dockN = n; let icon = null;
+  if (n > 0 && /Win/i.test(navigator.platform || navigator.userAgent)) { try { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#e5322d'; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold ' + (n > 9 ? 17 : 22) + 'px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n > 99 ? '99+' : String(n), 16, 17); icon = c.toDataURL('image/png'); } catch (e) { } }
+  try { d.badge(n, icon); } catch (e) { } }
 function socBadge(n) {
   const M = msgM(); if (n == null) n = M && M.st === 'ready' ? M.chats.reduce((a, c) => a + (c.muted ? 0 : c.unread || 0), 0) + M.reqs.length : UI.socMsgN || 0; else UI.socMsgN = n; UI.socBadge = n;
-  socSidePaint(); try { mfSync(); } catch (e) { }
+  socSidePaint(); try { mfSync(); } catch (e) { } try { dockBadge(UI.socBadge || 0); } catch (e) { }
   const all = socNavCount(), b = $('#side .navbtn[data-view="social"]'); if (!b) return; let em = b.querySelector('em');
   if (!all) { if (em) em.remove(); return; } if (!em) { em = document.createElement('em'); b.appendChild(em); } em.className = 'new'; em.textContent = all > 99 ? '99+' : all;
   em.title = socNavTitle(); em.setAttribute('aria-label', all + ' new');
@@ -16640,12 +16650,19 @@ async function msgAttBytes(chatId, ref) { const E = await e2e(), r = await srvJs
   return E.decryptAttachment(E.unb64u(r.data.data), ref); }
 async function msgAttach(f) { const M = msgM(); if (!f || !M || !M.open) return;
   if (/^image\//.test(f.type)) { try { const p = await socPrepPic(f, 3e6, 2048); if (M.dfile && M.dfile[M.open]) { URL.revokeObjectURL(M.dfile[M.open].url); delete M.dfile[M.open]; } (M.dpic = M.dpic || {})[M.open] = { ...p, url: URL.createObjectURL(await (await fetch(p.data)).blob()) }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); } catch (x) { toast('Couldn\'t read that picture'); } return; }
-  if (!msgIsAud(f)) { /* bh-social-tg: any other file, up to 25 MB, encrypted the same way */ if (f.size > MSG_MAXF) return toast('Files sent in a chat can be up to 25 MB. Share bigger files from your cloud.'); if (!f.size) return toast('That file is empty');
-    if (M.dpic) delete M.dpic[M.open]; (M.dfile = M.dfile || {})[M.open] = { file: f, name: f.name || 'File', type: f.type || 'application/octet-stream', size: f.size, url: URL.createObjectURL(f), kind: 'file' }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); return; }
-  if (f.size > MSG_MAXF) return toast('Songs sent in a chat can be up to 25 MB. Share bigger files from your cloud.');
+  const M2 = M, big = f.size > MSG_MAXF, lim = M2.lim;
   if (!f.size) return toast('That file is empty');
+  if (big) { if (!lim || f.size > lim.max) return toast('This file is ' + bytes(f.size) + '. ' + msgLimLine()); if (!CLD()) return toast('Sign in to send files over 25 MB.'); } /* bigger files go through the sender's cloud */
+  if (!msgIsAud(f) || big) { /* bh-social-tg: any other file, encrypted the same way (over 25 MB: shared from the cloud) */
+    if (M.dpic) delete M.dpic[M.open]; (M.dfile = M.dfile || {})[M.open] = { file: f, name: f.name || 'File', type: msgIsAud(f) ? msgAudType(f.type, f.name) : f.type || (MSG_VID.test(f.name || '') ? 'video/mp4' : 'application/octet-stream'), size: f.size, url: URL.createObjectURL(f), kind: 'file', big }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); return; }
   const url = URL.createObjectURL(f), dur = await probeDur(url).catch(() => null); if (M.dpic) delete M.dpic[M.open];
   (M.dfile = M.dfile || {})[M.open] = { file: f, name: f.name || 'Song', type: msgAudType(f.type, f.name), size: f.size, url, dur: dur || null }; msgPaintPicChip(); const t = $('#soc-mtext'); if (t) t.focus(); }
+/* a file over 25 MB: uploaded to the sender's cloud (their storage, which is the plan limit), then shared by reference */
+async function msgUpBig(chatId, g) { const C = CLD(); if (!C) throw new Error('Sign in to send files over 25 MB.');
+  const key = 'chat-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '-' + String(g.name || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-100), data = new Uint8Array(await g.file.arrayBuffer());
+  const r = data.length > 40e6 && C.big ? await C.big(key, data, g.type) : await C.put(key, data, g.type); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t upload the file');
+  const ref = await srvJson('POST', `/v1/msg/chats/${chatId}/cloudref`, { key, name: g.name }); if (!ref || !ref.ok) throw new Error((ref && ref.error) || 'Couldn\'t share the file');
+  return { id: ref.data.ref, ref: ref.data.ref, size: g.size, type: g.type, name: g.name, kind: 'file' }; }
 async function msgUpFile(chatId, g) { const E = await e2e(), bytes = new Uint8Array(await g.file.arrayBuffer()), { blob, ref } = await E.encryptAttachment(bytes);
   const up = await srvJson('PUT', `/v1/msg/chats/${chatId}/att`, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the song');
   return { id: up.data.att, ...ref, kind: g.kind || 'audio', type: g.type, name: g.name, dur: g.dur ? Math.round(g.dur * 10) / 10 : null }; }
@@ -16657,8 +16674,10 @@ function msgAudHTML(f) { const M = msgM(), on = MA.id === f.id, playing = on && 
 function msgAudPaint(id) { const f = msgFileById(id); if (!f) return; tgVidPaint(id); $$(`.mb-aud[data-aud="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = msgAudHTML(f); el.replaceWith(d.firstElementChild); }); }
 function msgFileById(id) { const M = msgM(); if (!M) return null; for (const v of M.plain.values()) { if (v && v.file && v.file.id === id) return v.file; if (v && v.voice && v.voice.id === id) return v.voice; } return null; }
 const msgChatOfAtt = id => { const M = msgM(); for (const [c, st] of Object.entries(M.msgs || {})) for (const m of st.list || []) { const p = M.plain.get(m.id + ':' + m.ver); if (p && ((p.file && p.file.id === id) || (p.voice && p.voice.id === id))) return c; } return M.open; };
-async function msgFileGet(id) { const M = msgM(), f = msgFileById(id); if (!f) throw new Error('Song unavailable'); M.files = M.files || {}; const have = M.files[id]; if (have && have.url) return have;
+async function msgFileGet(id) { const M = msgM(), f = msgFileById(id); if (!f) throw new Error('Song unavailable'); M.files = M.files || {}; const have = M.files[id]; if (have && have.url && !(have.remote && have.exp < Date.now() + 60e3)) return have;
   M.files[id] = 'busy'; msgAudPaint(id);
+  if (f.ref) { try { const r = await srvJson('GET', `/v1/msg/chats/${encodeURIComponent(msgChatOfAtt(id))}/ref/${encodeURIComponent(f.ref)}/link`); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t open it'); M.files[id] = { url: socApi() + r.data.url, remote: true, exp: r.data.expires || Date.now() + 3600e3 }; msgAudPaint(id); return M.files[id]; }
+    catch (e) { M.files[id] = 'gone'; msgAudPaint(id); setTimeout(() => { if (M.files[id] === 'gone') delete M.files[id]; }, 15e3); throw e; } } /* shared from a cloud: a signed link plays and downloads it, nothing is decrypted here */
   try { const bytes = await msgAttBytes(msgChatOfAtt(id), f), blob = new Blob([bytes], { type: f.type }); M.files[id] = { blob, url: URL.createObjectURL(blob) }; msgAudPaint(id); return M.files[id]; }
   catch (e) { M.files[id] = 'gone'; msgAudPaint(id); setTimeout(() => { if (M.files[id] === 'gone') delete M.files[id]; }, 15e3); throw e; } }
 async function msgAudPlay(id) {
@@ -16675,9 +16694,12 @@ async function msgAudLib(id) { const f = msgFileById(id); let g; try { g = await
   const ext = (f.name.match(/\.([a-z0-9]{2,5})$/i) || [, f.type === 'audio/wav' ? 'wav' : 'mp3'])[1].toLowerCase(), file = new File([g.blob], f.name, { type: f.type }), t = newTrack(file, convTitle(f.name), '', { ext, ...(from ? { from } : {}) }), url = URL.createObjectURL(file);
   t.size = file.size; t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); await DB.put(t.id, file); save(); queueAnalysis([keyOf(t)]); toast(`Added “${t.title}” to your Library`); }
 /* drop a picture or a song on the messages panel: it waits in the composer */
-addEventListener('dragover', e => { const box = e.target instanceof Element && e.target.closest('.msgbox'); if (!box || !e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return; const M = msgM(); if (!M || !M.open) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('mb-drop'); }, true);
-addEventListener('dragleave', e => { const box = e.target instanceof Element && e.target.closest('.msgbox'); if (box && !(e.relatedTarget instanceof Element && box.contains(e.relatedTarget))) box.classList.remove('mb-drop'); }, true);
-addEventListener('drop', e => { const box = e.target instanceof Element && e.target.closest('.msgbox'); if (!box || !e.dataTransfer || !e.dataTransfer.files.length) return; box.classList.remove('mb-drop'); const M = msgM(); if (!M || !M.open) return; e.preventDefault(); e.stopPropagation(); msgAttach(e.dataTransfer.files[0]); }, true);
+/* A file dragged over the window while Messages is open attaches to the open chat (owner, 2026-12-01): the Library's import overlay never shows there. */
+const msgDropOn = e => { if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files') || UI.modal) return false; const t = e.target instanceof Element ? e.target : null; if (t && t.closest('.soc-feed')) return false;
+  const fl = $('#msgfloat'); return (S.view === 'social' && !!$('#main > .soc')) || !!(S.msgFloat && fl && !fl.hidden) || !!(t && t.closest('.msgbox')); };
+addEventListener('dragover', e => { if (!msgDropOn(e)) return; e.preventDefault(); e.stopImmediatePropagation(); e.dataTransfer.dropEffect = 'copy'; const d = $('#drop'); if (d) d.hidden = true; const M = msgM(), box = $('.msgbox'); if (box && M && M.open) box.classList.add('mb-drop'); }, true);
+addEventListener('dragleave', e => { if (!e.relatedTarget) { const box = $('.msgbox'); if (box) box.classList.remove('mb-drop'); const d = $('#drop'); if (d) d.hidden = true; } }, true);
+addEventListener('drop', e => { if (!msgDropOn(e)) return; const box = $('.msgbox'); if (box) box.classList.remove('mb-drop'); e.preventDefault(); e.stopImmediatePropagation(); const d = $('#drop'); if (d) d.hidden = true; if (!e.dataTransfer.files.length) return; const M = msgM(); if (!M || M.st !== 'ready') return toast(M ? 'Turn on messages first' : 'Sign in to send files'); if (!M.open) return toast('Open a chat to send a file'); msgAttach(e.dataTransfer.files[0]); }, true);
 document.addEventListener('paste', e => { const t = e.target; if (!t || t.id !== 'soc-mtext') return; const f = [...(e.clipboardData && e.clipboardData.files || [])].find(msgIsAud); if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); msgAttach(f); }, true);
 
 /* ---------- notification cards: new messages (decrypted here) and likes, replies and follows ---------- */
@@ -16757,6 +16779,9 @@ function tgPlain(c) { const M = msgM(); if (!c) return false; const pub = c.kind
   if (!pub) { if (!M.e2eSeen[c.id]) { M.e2eSeen[c.id] = 1; MSGDB.put('e2e:' + M.uid, M.e2eSeen).catch(() => { }); } return false; } return M.e2eSeen[c.id] ? null : true; }
 function tgFileRef(f) { if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !/^[A-Za-z0-9_-]{16,40}$/.test(f.id) || typeof f.k !== 'string' || !(f.size >= 0) || !(f.cs > 0) || typeof f.hash !== 'string') return null;
   return { id: f.id, k: f.k, size: +f.size, cs: +f.cs, hash: f.hash, kind: 'file', type: /^[\w.+-]{1,40}\/[\w.+-]{1,80}$/.test(f.type || '') ? f.type : 'application/octet-stream', name: String(f.name || 'File').replace(/[\u0000-\u001f\\/:*?"<>|]/g, '_').slice(0, 200) || 'File' }; }
+/* a file bigger than 25 MB is shared from the sender's cloud: the message holds the share id (ref), not a key; it is not end-to-end encrypted (cloud files are stored as uploaded) */
+function tgRefRef(f) { if (!f || typeof f.ref !== 'string' || !/^[A-Za-z0-9_-]{16,40}$/.test(f.ref) || !(f.size >= 0)) return null;
+  return { id: f.ref, ref: f.ref, size: +f.size, kind: 'file', type: /^[\w.+-]{1,40}\/[\w.+-]{1,80}$/.test(f.type || '') ? f.type : 'application/octet-stream', name: String(f.name || 'File').replace(/[\u0000-\u001f\\/:*?"<>|]/g, '_').slice(0, 200) || 'File' }; }
 function tgVoiceRef(v) { const f = tgFileRef({ ...v, name: 'Voice message' }); if (!f) return null; return { ...f, kind: 'voice', type: /^audio\/(webm|ogg|mp4)/.test(v.type || '') ? String(v.type).slice(0, 60) : 'audio/webm', dur: v.dur > 0 ? Math.min(3600, +v.dur) : null, wave: Array.isArray(v.wave) ? v.wave.slice(0, 64).map(x => Math.max(0, Math.min(100, x | 0))) : [] }; }
 function tgImgRef(p) { const f = tgFileRef({ ...p, name: 'photo' }); return f ? { ...f, kind: 'img', type: /^image\/(webp|jpeg|png)$/.test(p.type) ? p.type : 'image/webp' } : null; }
 /** One line about a message, for the chat list, notification cards, replies and the pin bar. */
@@ -16802,9 +16827,9 @@ function tgBubble(m, p, o) {
     body = parts.join(''); }
   const rx = T.rx[m.id], rxHTML = rx && rx.size ? `<div class="mb-rx">${[...rx].map(([e, s]) => `<button class="mb-rc${s.has(M.uid) ? ' on' : ''}" data-act="msg-tg-rx" data-k="${esc(m.id)}" data-e="${esc(e)}" aria-pressed="${s.has(M.uid)}" title="${esc(chan ? plural(s.size, 'reaction') : [...s].map(u => tgWho(c, u)).join(', '))}">${e}<b>${s.size}</b></button>`).join('')}</div>` : '';
   const meta = `<span class="mb-meta">${m.edited && !p.deleted ? '<i class="mb-ed">edited</i>' : ''}${chan && m.views ? `<i title="${plural(m.views, 'view')}">${ico('tgeye', 12)} ${m.views}</i>` : ''}${m.expires ? `<i title="Disappears ${esc(socWhen(m.expires))}">${ico('tgtimer', 12)}</i>` : ''}<time>${esc(new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</time></span>`;
-  const pinned = (c && c.pins || []).includes(m.id), who = chan ? (first ? `<small class="mb-who">${esc(msgName(c))}</small>` : '') : group && !mine && first ? `<small class="mb-who">${esc(people[m.sender] && people[m.sender].handle ? '@' + people[m.sender].handle : 'Someone')}</small>` : '';
+  const tx = !!p.text && !p.deleted && !p.bad && !p.fwd && !p.reply && !p.img && !p.voice && !p.file && !p.poll && !p.collab, pinned = (c && c.pins || []).includes(m.id), who = chan ? (first ? `<small class="mb-who">${esc(msgName(c))}</small>` : '') : group && !mine && first ? `<small class="mb-who">${esc(people[m.sender] && people[m.sender].handle ? '@' + people[m.sender].handle : 'Someone')}</small>` : '';
   const acts = p.deleted || p.bad ? '' : `<span class="mb-acts"><button class="soc-ib sm" data-act="msg-tg-emo" data-k="${esc(m.id)}" aria-label="React" title="React">${ico('tgsmile', 15)}</button>${tgCanPost(c) ? `<button class="soc-ib sm" data-act="msg-tg-reply" data-k="${esc(m.id)}" aria-label="Reply" title="Reply">${ico('tgreply', 15)}</button>` : ''}<button class="soc-ib sm" data-act="msg-tg-menu" data-k="${esc(m.id)}" aria-label="More" title="More">${ico('dots', 15)}</button></span>`;
-  return `<div class="mb${mine ? ' me' : ''}${first ? ' first' : ''}${pinned ? ' pinned' : ''}" data-id="${esc(m.id)}">${who}<div class="mb-row">${acts}<div class="mb-bub" title="${esc(socWhen(m.at))}${m.edited ? ' · edited' : ''}">${pinned ? `<span class="mb-pinmark" title="Pinned">${ico('tgpin', 12)}</span>` : ''}${body}${meta}</div></div>${rxHTML}</div>`;
+  return `<div class="mb${mine ? ' me' : ''}${first ? ' first' : ''}${pinned ? ' pinned' : ''}" data-id="${esc(m.id)}">${who}<div class="mb-row">${acts}<div class="mb-bub${tx ? ' tx' : ''}" title="${esc(socWhen(m.at))}${m.edited ? ' · edited' : ''}">${pinned ? `<span class="mb-pinmark" title="Pinned">${ico('tgpin', 12)}</span>` : ''}${body}${tx ? meta.replace('class="mb-meta"', 'class="mb-meta ghost" aria-hidden="true"') : ''}${meta}</div></div>${rxHTML}</div>`;
 }
 function tgVoiceHTML(v) { const on = MA.id === v.id, playing = on && !MA.a.paused, pct = on && MA.a.duration && isFinite(MA.a.duration) ? MA.a.currentTime / MA.a.duration : 0, st = (msgM().files || {})[v.id], w = v.wave.length ? v.wave : Array(40).fill(30), sp = UI.tgSpeed || 1;
   return `<span class="mb-voice${playing ? ' playing' : ''}" data-voice="${esc(v.id)}"><button class="mb-ap" data-act="msg-tg-vplay" data-k="${esc(v.id)}" aria-label="${playing ? 'Pause' : 'Play'} voice message" title="${playing ? 'Pause' : 'Play'}">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico(playing ? 'pause' : 'play', 16)}</button><span class="mb-vw" data-act="msg-tg-vseek" data-k="${esc(v.id)}" aria-hidden="true">${w.map((h, i) => `<i style="height:${Math.max(14, h)}%" class="${i / w.length < pct ? 'on' : ''}"></i>`).join('')}</span><small>${st === 'gone' ? 'Unavailable' : sbFmt(on && MA.a.currentTime ? MA.a.currentTime : v.dur || 0)}</small><button class="mb-vs" data-act="msg-tg-speed" aria-label="Playback speed ${sp} times" title="Playback speed">${sp}×</button></span>`; }
@@ -16878,7 +16903,9 @@ async function tgSendVoice(chatId, blob, dur, wave, type) {
 }
 const tgIsVoice = id => { const M = msgM(); if (!M) return false; for (const p of M.plain.values()) if (p && p.voice && p.voice.id === id) return true; return false; };
 ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata'].forEach(ev => MA.a.addEventListener(ev, () => { if (MA.id && tgIsVoice(MA.id)) tgVoicePaint(MA.id); }));
-async function tgFileSave(id) { const f = msgFileById(id); if (!f) return; let g; try { g = await msgFileGet(id); } catch (e) { return toast(/expired/i.test(e.message || '') ? 'This file expired. Files sent in chats last one week.' : 'Couldn\'t download this file'); }
+async function tgFileSave(id) { const f = msgFileById(id); if (!f) return;
+  if (f.ref) { let g; try { g = await msgFileGet(id); } catch (e) { return toast(/removed/i.test(e.message || '') ? 'The sender removed this file from their cloud.' : 'Couldn\'t download this file'); } const a = document.createElement('a'); a.href = g.url + (g.url.includes('?') ? '&' : '?') + 'dl=1'; a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); return toast('Downloading ' + f.name); }
+  let g; try { g = await msgFileGet(id); } catch (e) { return toast(/expired/i.test(e.message || '') ? 'This file expired. Files sent in chats last one week.' : 'Couldn\'t download this file'); }
   let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
   try { await dl.save({ filename: f.name, data: g.blob }); toast('Saved ' + f.name); } catch (e) { if (e && e.code !== 'declined') toast('Couldn\'t save the file'); } }
 
@@ -16909,7 +16936,7 @@ async function tgForward(srcChat, id, targets) {
   const name = p.fwd ? p.fwd.name : p.nf ? null : src && src.kind === 'channel' ? msgName(src) : m.sender === M.uid ? (UI.acctSrv && UI.acctSrv.handle ? '@' + UI.acctSrv.handle : null) : (h => h ? '@' + h : null)(((src && src.members || []).find(x => x.uid === m.sender) || {}).handle);
   let ok = 0;
   for (const to of targets) {
-    try { const atts = [], body = { text: p.text || '', fwd: { name, at: m.at } }, again = async ref => { const r = await srvJson('GET', `/v1/msg/chats/${encodeURIComponent(srcChat)}/att/${encodeURIComponent(ref.id)}?json=1`); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t copy the file');
+    try { const atts = [], body = { text: p.text || '', fwd: { name, at: m.at } }, again = async ref => { if (ref.ref) throw new Error('A large file can\'t be forwarded. Send it again from your cloud.'); const r = await srvJson('GET', `/v1/msg/chats/${encodeURIComponent(srcChat)}/att/${encodeURIComponent(ref.id)}?json=1`); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t copy the file');
         const up = await srvJson('PUT', `/v1/msg/chats/${to}/att`, { data: r.data.data }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t copy the file'); atts.push(up.data.att); return { ...ref, id: up.data.att }; };
       if (p.img) body.img = await again(p.img); if (p.file) body.file = await again(p.file); if (p.voice) body.voice = await again(p.voice); if (p.poll) body.poll = p.poll;
       await msgSend(to, body, atts); ok++; } catch (e) { toast(e.message || 'Couldn\'t forward it'); }

@@ -52,7 +52,7 @@ const pages = [], apps = [];
     await o.p.screenshot({ path: f('dark') }); shots.push(f('dark'));
     if (both) { await ev(o, () => { localStorage.setItem('tone', 'light'); applyTheme(); }); await sleep(450); await o.p.screenshot({ path: f('light') }); shots.push(f('light')); await ev(o, () => { localStorage.setItem('tone', 'dark'); applyTheme(); }); await sleep(200); } };
   const goMessages = async o => { await o.p.click('nav [data-go="messages"]'); }; /* The Stream is off: Messages is in the phone bar (Library, Messages, Store) and in the sidebar */
-  const setPin = (o, pin) => o.p.evaluate(async pin => { await wmE().createPinBackup(WM.id, pin).then(b => apiM('PUT', '/v1/msg/backup', b)); WM.backup = undefined; return true; }, pin); /* a PIN is optional now: Settings sets it later */
+  const setPin = (o, pin) => o.p.evaluate(async pin => { await wmE().createPinBackup(WM.id, pin).then(b => apiM('PUT', '/v1/msg/backup', b)); WM.id = await wmLock(WM.id); await WDB.put('keys:' + WM.uid, { identity: WM.id, device: WM.dev }); WM.backup = undefined; return true; }, pin); /* a PIN is optional now: Settings sets it later */
   const setup = async (o, pin) => { await goMessages(o); if (!(await until(o, () => !!document.querySelector('[data-wm="setup"]'), null, 20000))) return false; await o.p.click('[data-wm="setup"]'); return until(o, () => !!document.querySelector('#wm-l .wm-rows'), null, 40000); };
   const openChat = async (o, pred) => { await until(o, pred => WM.chats.concat(WM.reqs).some(new Function('c', 'return ' + pred)), pred, 25000);
     return ev(o, pred => { const c = WM.chats.concat(WM.reqs).find(new Function('c', 'return ' + pred)); if (!c) return false; WM.box = c.state === 'request' ? 'requests' : c.archived ? 'archived' : 'inbox'; wmOpenChat(c.id); return c.id; }, pred); };
@@ -70,7 +70,7 @@ const pages = [], apps = [];
   await B.p.click('[data-wm="setup"]');
   ok('setup (phone): bob turns messages on; his chat list shows', await until(B, () => !!document.querySelector('#wm-l .wm-rows'), null, 40000));
   ok('setup (wide): alice and cara too', await setup(A, '1357') && await setup(C, '9753'));
-  await setPin(A, '1357'); /* alice sets a PIN (Settings) so her second device can unlock */
+  await setPin(A, '1357'); await setPin(B, '2468'); await setPin(C, '9753'); /* a PIN is set later in Settings: it backs up and locks the keys */
   const keysIdb = o => ev(o, async () => { const k = await WDB.get('keys:' + WM.uid); return { id: k.identity.ecdh.privateKey.extractable === false && k.identity.sign.privateKey.extractable === false, dev: k.device.ecdh.privateKey.extractable === false && k.device.sign.privateKey.extractable === false, type: k.device.ecdh.privateKey.constructor.name }; });
   { const k = await keysIdb(B); ok('keys: kept in IndexedDB as CryptoKeys that can\'t be exported (identity and device)', k.id && k.dev && k.type === 'CryptoKey', k); }
   ok('keys: the server has a PIN backup and both devices', (await db.prepare("SELECT COUNT(*) n FROM key_backups").first()).n === 3 && (await db.prepare("SELECT COUNT(*) n FROM devices WHERE name LIKE 'Compass Music Player · %'").first()).n === 3);
@@ -111,7 +111,7 @@ const pages = [], apps = [];
   ok('delete for me: gone for bob', await until(B, id => !document.querySelector('#wm-cb .wm-m[data-id="' + id + '"]'), second));
   await sleep(1200); ok('delete for me: still there for alice', await ev(A, id => !!document.querySelector('#wm-cb .wm-m[data-id="' + id + '"] .wm-t'), second));
   await menu(A, second, 'del'); await until(A, () => !!document.querySelector('#wm-sure')); await A.p.click('#wm-sure');
-  ok('delete for everyone: "Message deleted" for alice', await until(A, id => /Message deleted/.test((document.querySelector('#wm-cb .wm-m[data-id="' + id + '"]') || {}).textContent || ''), second));
+  ok('delete for everyone: "Message unsent" for alice', await until(A, id => /Message unsent/.test((document.querySelector('#wm-cb .wm-m[data-id="' + id + '"]') || {}).textContent || ''), second));
   await menu(B, first, 'pin');
   ok('pin: bob pins; alice gets the pin bar', await until(A, () => /Pinned message/.test(document.querySelector('#wm-pinb').textContent) && /92 bpm/.test(document.querySelector('#wm-pinb').textContent), null, 25000));
   ok('live: alice\'s browser has a WebSocket to the chat', await ev(A, () => !!(WM.ws && WM.ws.opened)));

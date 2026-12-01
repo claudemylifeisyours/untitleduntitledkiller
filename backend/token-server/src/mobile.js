@@ -4583,7 +4583,7 @@ async function wmSetup(pin) {
     let bad = null; if (pin) { WM.busyText = 'Saving the PIN backup…'; wmPaint();
       try { await apiM('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); } catch (e) { bad = e; } }
     try { localStorage.removeItem('wm.auto'); } catch (e) { }
-    WM.id = await wmLock(id); WM.server = id.pub; WM.dev = null; await wmDevice(); WM.resetting = false;
+    WM.id = pin ? await wmLock(id) : id; /* with no PIN the identity stays exportable until a PIN is set (wmPinSheet), which then locks it */ WM.server = id.pub; WM.dev = null; await wmDevice(); WM.resetting = false;
     if (bad) toast('Messages are on, but the PIN backup didn’t save: ' + (bad.message || 'try again later')); else toast('Encrypted messages are on');
     wmReady();
   } catch (e) { WM.st = 'new'; WM.pinErr = e.message || String(e); wmPaint(); }
@@ -4591,7 +4591,7 @@ async function wmSetup(pin) {
 function wmPinSheet() { if (!WM || WM.st !== 'ready' || !WM.id) return toast('Open Messages first');
   wmSheet('<p class="wm-p">Use 4 to 12 digits. You will need it to read your messages on another phone or computer. Compass can’t recover it.</p><label class="wm-lab" for="wm-np1">PIN</label><input class="wm-in" id="wm-np1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><label class="wm-lab" for="wm-np2">PIN again</label><input class="wm-in" id="wm-np2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><p class="wm-err" id="wm-npe"></p><div class="wm-btns"><button class="btn ghost" data-wm="close">Cancel</button><button class="btn wm-main" id="wm-npgo">Save PIN</button></div>', 'Set a messages PIN');
   $('#wm-npgo').onclick = async () => { const a = $('#wm-np1').value, b = $('#wm-np2').value, er = t => { $('#wm-npe').textContent = t; }; if (!/^\\d{4,12}$/.test(a)) return er('Use 4 to 12 digits'); if (a !== b) return er('The two PINs aren’t the same');
-    try { await apiM('PUT', '/v1/msg/backup', await wmE().createPinBackup(WM.id, a)); wmClose(); await wmBackupInfo(); toast('Messages PIN saved'); if (st.acct && st.pset) render(); } catch (e) { er(e.message || 'The PIN didn’t save'); } }; }
+    try { await apiM('PUT', '/v1/msg/backup', await wmE().createPinBackup(WM.id, a)); WM.id = await wmLock(WM.id); await WDB.put('keys:' + WM.uid, { identity: WM.id, device: WM.dev }); wmClose(); await wmBackupInfo(); toast('Messages PIN saved'); if (st.acct && st.pset) render(); } catch (e) { er(e.message || 'The PIN didn’t save'); } }; }
 async function wmRestore(pin) {
   const E = wmE(), B = WM.backup || {}; WM.st = 'busy'; WM.busyText = 'Checking your PIN…'; wmPaint();
   try {
@@ -4657,7 +4657,7 @@ function wmParse(kind, j) {
   if (kind === 'meta') { out.hidden = true; out.about = s(j.about, 500); out.photo = j.photo ? wmImgRef(j.photo) : null; }
   return out;
 }
-function wmPreview(p) { if (!p) return ''; if (p.deleted) return 'Message deleted'; if (p.bad) return 'Couldn’t decrypt this message';
+function wmPreview(p) { if (!p) return ''; if (p.deleted) return 'Message unsent'; if (p.bad) return 'Couldn’t decrypt this message';
   return (p.fwd ? 'Forwarded: ' : '') + (p.text || (p.voice ? 'Voice message' + (p.voice.dur ? ' (' + wmFmt(p.voice.dur) + ')' : '') : p.poll ? 'Poll: ' + p.poll.q : p.collab ? 'Project for collaboration: ' + p.collab.project : p.file ? (p.file.kind === 'file' ? 'File: ' + p.file.name : 'Audio: ' + p.file.name) : p.img ? 'Photo' : '')); }
 
 /* ---------- keys of a chat, senders, decrypting ---------- */
@@ -5086,7 +5086,7 @@ function wmPaintBody(stick) {
   else if (WM.keepPos) { WM.keepPos = false; el.scrollTop = el.scrollHeight - oldH + keepTop; } else if (atBottom) el.scrollTop = el.scrollHeight; else el.scrollTop = keepTop; }
 function wmBubble(m, p, o) {
   const c = o.c; let body;
-  if (p.deleted) body = '<i class="wm-faint">Message deleted</i>';
+  if (p.deleted) body = '<i class="wm-faint">Message unsent</i>';
   else if (p.bad) body = '<i class="wm-faint">This message couldn’t be decrypted on this device.</i>';
   else { const parts = [];
     if (p.fwd) parts.push('<small class="wm-fw">' + wi('fwd', 14) + ' Forwarded' + (p.fwd.name ? ' from <b>' + esc(p.fwd.name) + '</b>' : '') + '</small>');
