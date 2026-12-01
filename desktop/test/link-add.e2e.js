@@ -50,12 +50,12 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
     console.log('The Convert window');
     await open();
-    ok(await ev(() => !!document.querySelector('#modal #lk-url') && !!document.querySelector('#modal [data-act="lk-go"]') && [...document.querySelectorAll('#modal [data-act="lk-kind"]')].map(b => b.textContent.trim()).join() === 'Album,Project'), 'it has a link box, Album / Project and Add to Library');
-    ok(await ev(() => document.querySelector('#modal [data-act="lk-kind"].on').dataset.k === 'album'), 'Album is chosen first');
+    ok(await ev(() => !!document.querySelector('#modal #lk-url') && !document.querySelector('#modal [data-act="lk-go"]') && !!document.querySelector('#modal [data-act="cv-ok"]') && [...document.querySelectorAll('#modal [data-act="lk-kind"]')].map(b => b.textContent.trim()).join() === 'Project,Album'), 'it has a link box and Project / Album; Convert adds it (no separate Add to Library button)');
+    ok(await ev(() => document.querySelector('#modal [data-act="lk-kind"].on').dataset.k === 'project'), 'Project is chosen first');
     await shot('linkadd-convert');
 
     console.log('Untitled: downloads on, no account needed -> an Album');
-    const n0 = await colsN(); await paste('https://untitled.stream/library/project/p1', 'album'); await w.locator('#lk-go').click();
+    const n0 = await colsN(); await paste('https://untitled.stream/library/project/p1', 'album'); await w.locator('#modal [data-act="cv-ok"]').click();
     await sleep(6000);
     ok(await ev(() => !UI.modal || UI.modal.kind !== 'conv'), 'the window closes and the work goes on in the background');
     ok(await colsN() === n0 + 1, 'one new item in the Library');
@@ -70,20 +70,23 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await shot('linkadd-untitled-album');
 
     console.log('Untitled: as a Project');
-    await open(); const n1 = await colsN(); await paste('untitled.stream/library/project/p1', 'project'); await w.locator('#lk-go').click(); await sleep(6000);
+    await open(); const n1 = await colsN(); await paste('untitled.stream/library/project/p1', 'project'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(6000);
     const b = await last(); ok(await colsN() === n1 + 1 && b.mine === false && b.titles.length === 3 && b.titles[0] === 'First Song' && b.cover, 'it lands as an ordinary Project (not a Local album), with the same songs and cover', b);
 
     console.log('Untitled: not allowed -> one formal line, nothing imported');
     const LINE = 'This Untitled project cannot be added: its owner has not turned on downloads for everyone, or requires an account. Nothing was added.';
-    for (const [n, why] of [['nodl', 'downloads are off'], ['acct', 'accounts are required'], ['silent', 'the page does not say']]) {
-      await open(); const c0 = await colsN(), f0 = await ev(() => S.tracks.length); await paste('https://untitled.stream/library/project/' + n); await w.locator('#lk-go').click(); await sleep(900);
+    for (const [n, why] of [['nodl', 'downloads are off'], ['acct', 'accounts are required']]) {
+      await open(); const c0 = await colsN(), f0 = await ev(() => S.tracks.length); await paste('https://untitled.stream/library/project/' + n); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(900);
       ok(await line() === LINE && await ev(() => !!document.querySelector('#lk-st.err')) && await colsN() === c0 && await ev(() => S.tracks.length) === f0 && await ev(() => UI.modal && UI.modal.kind === 'conv'), `${why}: the formal line, the window stays, nothing added`, await line());
       if (n === 'acct') await shot('linkadd-untitled-refused');
     }
+    { await open(); const c0 = await colsN(); await paste('https://untitled.stream/library/project/silent'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(900);
+      ok(await ev(() => /browser check/.test((document.querySelector('#lk-st') || {}).textContent || '') && !!document.querySelector('#lk-st [data-act="lk-zip"]') && !!document.querySelector('#lk-st a[href*="untitled.stream"]')) && await colsN() === c0, 'the page could not be read: Open in Untitled and Choose the .zip are offered, nothing added');
+      await shot('linkadd-untitled-zip'); }
     ok(await ev(() => window.__calls.filter(c => /audio/.test(c[0])).length) === 6, 'and no file was fetched for any of them (6 so far are the two imports)');
 
     console.log('SoundCloud: only the free songs, the rest listed');
-    await open(); const n2 = await colsN(); await paste('https://soundcloud.com/mo/sets/tape-one', 'project'); await w.locator('#lk-go').click(); await sleep(6000);
+    await open(); const n2 = await colsN(); await paste('https://soundcloud.com/mo/sets/tape-one', 'project'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(6000);
     const s = await last();
     ok(await colsN() === n2 + 1 && s.name === 'Tape One' && s.mine === false && s.titles.join('|') === 'Free One|Free Two|Free Three' && s.artists.join() === 'Mo' && s.cover, 'three free songs added in order with the cover', s);
     ok(s.artists2.join('|') === 'Mo|Mo feat. Jay|Mo', 'each song keeps its own artist', s.artists2);
@@ -93,21 +96,21 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     ok(await ev(() => window.__calls.filter(c => /soundcloud\/file/.test(c[0])).length) === 3 + 0, 'only the three free songs were fetched, not the locked one (the cover goes through the cover route)');
 
     console.log('SoundCloud as an Album, and when a song fails');
-    await ev(() => { window.__fileFail.add('s2'); }); await open(); const n3 = await colsN(); await paste('https://soundcloud.com/mo/sets/tape-one', 'album'); await w.locator('#lk-go').click(); await sleep(6000);
+    await ev(() => { window.__fileFail.add('s2'); }); await open(); const n3 = await colsN(); await paste('https://soundcloud.com/mo/sets/tape-one', 'album'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(6000);
     const f = await last(); ok(await colsN() === n3 + 1 && f.mine === true && f.titles.join('|') === 'Free One|Free Three', 'a song that cannot be downloaded is left out, the rest are added in order', f);
     ok(await ev(() => /Free Two/.test(document.querySelector('#modal').textContent) && /could not be downloaded/.test(document.querySelector('#modal').textContent) && /Locked Song/.test(document.querySelector('#modal').textContent)), 'both left-out songs are listed, each with its reason'); await ev(() => { closeModal(); window.__fileFail.clear(); });
 
     console.log('SoundCloud with nothing free, a single song, and other links');
     for (const [url, re, what] of [['https://soundcloud.com/mo/sets/nofree', /None of the songs in that playlist are free to download, so nothing was added\./, 'a playlist with nothing free'], ['https://soundcloud.com/mo/one-song', /single song/, 'a single song'],
-      ['https://www.youtube.com/watch?v=abc', /^Only an Untitled project link or a SoundCloud playlist or album link can be added here\.$/, 'a YouTube link'], ['https://youtu.be/abc', /^Only an Untitled project link/, 'a short YouTube link'], ['hello', /^Only an Untitled project link/, 'a plain word'], ['https://evil.example.net/soundcloud.com/mo/sets/x', /^Only an Untitled project link/, 'a link that only mentions SoundCloud'], ['', /^Paste the link/, 'an empty box']]) {
-      await open(); const c0 = await colsN(), calls0 = await ev(() => window.__calls.length); await paste(url); await w.locator('#lk-go').click(); await sleep(700); const L = await line();
+      ['https://www.youtube.com/watch?v=abc', /^Only an Untitled project link or a SoundCloud playlist or album link can be added here\.$/, 'a YouTube link'], ['https://youtu.be/abc', /^Only an Untitled project link/, 'a short YouTube link'], ['hello', /^Only an Untitled project link/, 'a plain word'], ['https://evil.example.net/soundcloud.com/mo/sets/x', /^Only an Untitled project link/, 'a link that only mentions SoundCloud']]) {
+      await open(); const c0 = await colsN(), calls0 = await ev(() => window.__calls.length); await paste(url); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(700); const L = await line();
       ok(re.test(L) && await colsN() === c0 && await ev(() => UI.modal && UI.modal.kind === 'conv'), `${what}: one line, nothing added`, L);
       if (/youtube\.com/.test(url)) ok(await ev(n => window.__calls.length === n, calls0), 'and a YouTube link is not even sent to the worker');
     }
     ok(await ev(() => { const x = []; document.querySelectorAll('#modal *').forEach(e => { if (e.children.length === 0 && /cv-url/.test(e.id || '')) x.push(e.id); }); return true; }), 'the Convert window\'s own link box is still there for videos');
 
     console.log('Signed out');
-    await ev(() => { delete UI.utTest; }); await open(); await paste('https://untitled.stream/library/project/p1'); await w.locator('#lk-go').click(); await sleep(600);
+    await ev(() => { delete UI.utTest; }); await open(); await paste('https://untitled.stream/library/project/p1'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(600);
     ok(/Sign in to your Compass account/.test(await line()), 'without the stand-in network and not signed in: one line asking to sign in', await line());
     ok(errs.length === 0, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL test crashed', String(e.stack || e).slice(0, 900)); }

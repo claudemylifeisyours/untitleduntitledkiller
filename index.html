@@ -3264,6 +3264,7 @@ body.reduce-motion .po-act .ic, body.reduce-motion .fx-p, body.anim-plain .po-ac
 
 /* Library readability: card subtitles on one line; row menus visible enough to find */
 .acard-s { -webkit-line-clamp: 1 !important; white-space: nowrap; text-overflow: ellipsis; display: block !important; }
+.row.hl-new { box-shadow: inset 0 0 0 2px var(--accent, #78bcff); background: color-mix(in srgb, var(--accent, #78bcff) 16%, transparent); animation: hlNew 1.6s ease-in-out infinite; } @keyframes hlNew { 50% { background: color-mix(in srgb, var(--accent, #78bcff) 6%, transparent); } } @media (prefers-reduced-motion: reduce) { .row.hl-new { animation: none; } } /* a song just added by Convert: highlighted until clicked */
 .acard-d { font-size: 13px; line-height: 1.35; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; } /* a card's date: its own line, always whole */
 .list .row .acts { opacity: .7; } .list .row:hover .acts, .list .row:focus-within .acts { opacity: 1; }
 
@@ -6718,7 +6719,7 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
 function rowHTML(t, i, inCol) {
   const on = S.cur === t.id, nv = t.versions.length;
   const v = nv ? t.versions.find(x => x.id === t.ver) : null;
-  return `<div class="row ${on ? 'playing' : ''} ${on && S.playing ? 'live' : ''} ${t.pend && navigator.onLine === false ? 'off' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''}" draggable="true" data-id="${t.id}" data-row="${inCol ? 'col' : 'lib'}">
+  return `<div class="row ${on ? 'playing' : ''} ${on && S.playing ? 'live' : ''} ${t.pend && navigator.onLine === false ? 'off' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''} ${UI.hlNew && UI.hlNew.has(t.id) ? 'hl-new' : ''}" draggable="true" data-id="${t.id}" data-row="${inCol ? 'col' : 'lib'}">
     <button class="rowplay ${inCol ? '' : 'nonum'}" data-act="play" data-id="${t.id}" aria-label="${on && S.playing ? 'Pause' : 'Play'} ${esc(t.title)}">${inCol ? `<span class="num">${i + 1}</span>` : ''}${on && S.playing ? `<span class="eqb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : ''}${ico(on && S.playing ? 'pause' : 'play', 16)}</button>
     <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}</span></span>
     <span class="mono hov">${[t.bpm ? t.bpm + ' BPM' : '', t.key ? esc(t.key) : ''].filter(Boolean).join(' · ')}</span>
@@ -6745,6 +6746,7 @@ function cutsMove(c, id, into, disc) { if (!c) return false; c.cuts = (c.cuts ||
    it shows in every project and in Songs, travels to the phone with the song, and goes when either song is deleted. */
 /* owner (2026-12-01): usernames are lowercase only. The username boxes turn what you type into lowercase as you type. */
 document.addEventListener('input', e => { const t = e.target; if (t && /^(ob-name|acct-name|pf-handle|pfe-user)$/.test(t.id || '') && t.value !== t.value.toLowerCase()) { const p = t.selectionStart; t.value = t.value.toLowerCase(); try { t.setSelectionRange(p, p); } catch (x) { } } }, true);
+document.addEventListener('change', e => { if (e.target && e.target.id === 'cv-dest') { const w = $('#cv-placew'), v = e.target.value; if (w) w.hidden = !col(v); } }, true); /* Put it in: only for a project */
 const instIds = c => { if (!c) return []; const on = new Set([...(c.tracks || []), ...(c.cuts || [])]); return [...new Set((c.inst || []).filter(id => !on.has(id) && trk(id)))]; };
 const instShown = c => !!c && !isFolder(c) && !isMine(c) && S.prefs.instDrawer !== false && !c.instHidden;
 const instOf = t => t && Array.isArray(t.instOf) ? [...new Set(t.instOf)].filter(id => id !== t.id && trk(id)) : []; /* the songs t is the instrumental of */
@@ -6822,6 +6824,13 @@ function instPickHTML(id, q) { const t = trk(id), x = (UI.modal && UI.modal.x) |
   return (mine.length ? `<p class="il-h">${asSong ? 'This project’s instrumentals' : 'This project’s songs'}</p>${mine.map(row).join('')}` : '')
     + (rest.length ? `<p class="il-h">${mine.length ? 'Other songs in your library' : 'Songs in your library'}</p>${rest.map(row).join('')}` : '')
     || `<p class="faint small">${Q ? 'No songs match.' : 'No other songs yet.'}</p>`; }
+function cvShow(ids, c) {
+  UI.hlNew = new Set([...(UI.hlNew || []), ...ids]); if (UI.modal && UI.modal.kind === 'conv') closeModal();
+  if (c) { if (instIds(c).some(x => ids.includes(x))) UI.instOpen = { ...(UI.instOpen || {}), [c.id]: true }; if (cutIds(c).some(x => ids.includes(x))) UI.cutsOpen = { ...(UI.cutsOpen || {}), [c.id]: true }; S.view = 'collection'; S.colId = c.id; }
+  else { S.view = 'library'; S.libTab = 'tracks'; }
+  refresh(); setTimeout(() => { const r = $(`#main .row[data-id="${CSS.escape(ids[0])}"]`); if (r) r.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' }); }, 80);
+}
+document.addEventListener('pointerdown', e => { const r = e.target && e.target.closest && e.target.closest('.row.hl-new'); if (!r || !UI.hlNew) return; UI.hlNew.delete(r.dataset.id); r.classList.remove('hl-new'); }, true);
 function instGo(id) { /* jump to a song: the project it's in (this one first), its drawer opened, the row picked */
   const t = trk(id); if (!t) return; const cur = S.view === 'collection' && col(S.colId), has = c => c && !isFolder(c) && (c.tracks.includes(id) || cutIds(c).includes(id) || instIds(c).includes(id));
   const c = has(cur) ? cur : S.cols.find(x => !x.example && has(x));
@@ -7588,13 +7597,14 @@ function openModal(kind, id, x = {}) {
     const desk = !!(window.tpDesktop && tpDesktop.conv); UI.convFiles = [];
     h = `<h2>Convert & download</h2><p class="faint small" style="margin:0">Turn a link, a video or an audio file into an MP3 or WAV. Only download music you have the rights to.</p>
     <div class="lk-sec" id="lk-sec"><label class="lab" for="lk-url">Add to Library by link</label>
-      <div class="crow ut-row"><input class="field" id="lk-url" placeholder="Untitled or SoundCloud link" autocomplete="off" spellcheck="false" aria-label="Untitled project link or SoundCloud playlist or album link"><button class="btn" data-act="lk-go" id="lk-go">${ico('plus', 15)} Add to Library</button></div>
-      <div class="crow lk-kind"><span class="faint small">Add it as</span>${seg('lkkind', [['album', 'Album'], ['project', 'Project']], S.lkKind === 'project' ? 'project' : 'album', 'lk-kind')}<span class="faint small">An album is a Local album in Library › Albums. A project is an ordinary project.</span></div>
+      <div class="crow ut-row"><input class="field" id="lk-url" placeholder="Untitled or SoundCloud link" autocomplete="off" spellcheck="false" aria-label="Untitled project link or SoundCloud playlist or album link"></div>
+      <div class="crow lk-kind"><span class="faint small">Add it as</span>${seg('lkkind', [['project', 'Project'], ['album', 'Album']], S.lkKind === 'album' ? 'album' : 'project', 'lk-kind')}<span class="faint small">A project is an ordinary project. An album is a Local album in Library › Albums. Press Convert to add it.</span></div>
       <p class="small lk-st" id="lk-st" role="status" aria-live="polite"></p></div>
     ${desk ? `<label class="lab" for="cv-url">Link</label><input class="field" id="cv-url" placeholder="Paste a YouTube or video link" autocomplete="off">` : ''}
     <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="cv-pick">${ico('upload', 14)} ${desk ? 'Or choose' : 'Choose'} video or audio files…</button><span class="faint small" id="cv-files"></span></div>
     <div class="two"><div><label class="lab">Format</label>${seg('cvfmt', [['mp3', 'MP3'], ['wav', 'WAV']], S.convFmt || 'mp3', 'cv-fmt', 'full')}</div>
       <div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="newproj" title="Named after the playlist, link or first file">New project</option><option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>
+    <div id="cv-placew" ${x.colId ? '' : 'hidden'}><label class="lab" for="cv-place">Put it in</label><div class="sel box wide"><select id="cv-place"><option value="inst" selected>Instrumentals</option><option value="cuts">Undesignated</option><option value="tracks">The tracklist</option></select></div></div>
     <p class="faint small" id="cv-st" role="status" style="margin:8px 0 0"></p>`;
   } else if (kind === 'addtrack') {
     const c = col(id);
@@ -14110,6 +14120,7 @@ document.addEventListener('dragstart', e => { const el = e.target && e.target.cl
 
 /* ---------- changelog: newest first. Add an entry for every release; the Windows build copies it into CHANGELOG.md and the update file ---------- */
 const CHANGELOG = [
+  { v: '2.0.170', d: '2026-12-01', items: ['Convert: one Convert button. A link in Add to Library by link is added to your Library, and Project is chosen first.', 'Untitled links: Untitled\'s browser check stops Compass from reading them directly, so Convert offers Open in Untitled and Choose the .zip. The downloaded project comes in with its songs in order and its cover.', 'Songs converted into a project go to its Instrumentals by default (or Undesignated, or the tracklist), and Compass opens them there, highlighted until you click them.'] },
   { v: '2.0.169', d: '2026-12-01', items: ['Every account now has Movie by sxteen ways in Digital albums. The empty Movie example project is removed. BIG HATER stays free in the Music Store.', 'Usernames are lowercase only, and the username box turns what you type into lowercase.'] },
   { v: '2.0.168', d: '2026-12-01', items: ['The Stream: genre chats for every genre, official artist communities, a Regional view for your area and one Global room for everyone.', 'For you now includes people that the people you follow follow.', 'Seasonal themes appear in the theme picker during their season.', 'CMP Veterans: the first 100 verified artists get a badge and a place on the CMP Veterans row.', 'Content Drawer: tiles no longer slide under the folder list, so right-click and double-click work again.', 'The Stream stays centred, and the player island no longer covers its search row.'] },
   { v: '2.0.167', d: '2026-11-30', items: ['Profiles: a profile that loads slowly or fails to load can no longer be saved over with blanks. Edit profile waits until your profile has loaded and only saves what you changed.', 'Your picture and banner are retried if they fail to load.'] },
@@ -20309,9 +20320,11 @@ async function encMp3(b, onPct, kbps) {
     if (i % (step * 400) === 0) { if (onPct) onPct(i / L.length); await new Promise(r => setTimeout(r, 0)); } }
   const end = enc.flush(); if (end.length) parts.push(new Uint8Array(end)); return new Blob(parts, { type: 'audio/mpeg' });
 }
-async function addAudioBlob(blob, title, colId) {
+async function addAudioBlob(blob, title, colId, place) {
   const f = new File([blob], title + (blob.type === 'audio/mpeg' ? '.mp3' : '.wav'), { type: blob.type }), t = newTrack(f, title, ''), url = URL.createObjectURL(f);
-  t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); await DB.put(t.id, f); const c = colId && col(colId); if (c && !isMine(c)) c.tracks.push(t.id);
+  t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); await DB.put(t.id, f); const c = colId && col(colId);
+  /* owner (2026-12-01): a converted song goes into the project's Instrumentals by default, else its Undesignated, or the tracklist when chosen */
+  if (c && !isMine(c)) { if (place === 'inst') c.inst = [...(c.inst || []), t.id]; else if (place === 'cuts') c.cuts = [...(c.cuts || []), t.id]; else c.tracks.push(t.id); }
   save(); queueAnalysis([keyOf(t)]); return t;
 }
 /* the link tool (yt-dlp): the app shell fetches it on first use, so a link's first Convert used to wait for it ("i hate that"). The page now asks
@@ -20324,6 +20337,7 @@ function ytWarm() { if (YTW.p || !(window.tpDesktop && tpDesktop.conv && tpDeskt
 setTimeout(ytWarm, 20000);
 const convTitle = name => String(name || 'Untitled').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s*[\[(](official( music)? (video|audio)|lyrics?( video)?|visualizer|hd|4k)[\])]/ig, '').trim() || 'Untitled';
 async function convRun() {
+  const cvPlace = ($('#cv-place') || {}).value || 'inst', cvNew = []; /* owner: where it goes, read before the window can close */
   const st = t => { const e = $('#cv-st'); if (e) e.textContent = t; }, fmt = ($('#modal [data-act="cv-fmt"].on') || { dataset: { k: 'mp3' } }).dataset.k, dest = ($('#cv-dest') || {}).value || 'songs';
   const url = ($('#cv-url') || {}).value ? $('#cv-url').value.trim() : '', files = UI.convFiles || [], jobs = [];
   if (url) jobs.push({ link: url }); files.forEach(f => jobs.push({ file: f }));
@@ -20347,14 +20361,16 @@ async function convRun() {
         const cc = col((UI.modal && UI.modal.x || {}).colId), cArt = cc ? await coverArt(cc.cover) : null;
         const bytes = tagSong(await out.arrayBuffer(), fmt, { n: 1, of: 1, title, artist: cc ? projArtist(cc) : '', album: cc ? cc.name : '', year: cc && cc.targetDate ? (cc.targetDate + '').slice(0, 4) : '', comment: '', art: cArt });
         const r = await tpDesktop.conv.save(title + '.' + fmt, bytes, S.convDir || '', !S.convDir); if (!r) throw new Error('No folder chosen'); S.convDir = r.dir; save(); last = r.file; }
-      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest);
+      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest, dest === 'songs' || dest === 'newproj' ? 'tracks' : cvPlace); if (last && last.id) cvNew.push(last.id);
       done++; upStep(j.k, 'done');
     } catch (e) { upStep(j.k, 'err'); toast(e.message || String(e)); }
   }
   UI.convBusy = false; upEnd(); setTimeout(() => { UP.force = false; }, 6000);
   if (!done) { toast('Nothing was converted.'); return; }
   UI.convFiles = []; if (np) { S.view = 'collection'; S.colId = np.id; } refresh();
-  toast(dest === 'folder' ? `Saved ${done} file${done > 1 ? 's' : ''} to ${S.convDir.split(/[\\/]/).pop()}` : `Added ${done} song${done > 1 ? 's' : ''}${np ? ' to a new project, ' + np.name : dest !== 'songs' && col(dest) ? ' to ' + col(dest).name : ''}`);
+  const cc = dest !== 'songs' && dest !== 'folder' && (np || col(dest)), where = cc ? cc.name + (np ? '' : cvPlace === 'inst' ? ' › Instrumentals' : cvPlace === 'cuts' ? ' › Undesignated' : ' › tracklist') : 'All songs';
+  toast(dest === 'folder' ? `Saved ${done} file${done > 1 ? 's' : ''} to ${S.convDir.split(/[\\/]/).pop()}` : `Added ${done} song${done > 1 ? 's' : ''} to ${where}. It is highlighted until you click it.`);
+  if (dest !== 'folder' && cvNew.length) cvShow(cvNew, cc); /* owner: go straight to where it was saved and highlight it until it is clicked */
   if (dest === 'folder' && last && tpDesktop.conv.reveal) tpDesktop.conv.reveal(last);
 }
 function addTrackResults(colId, q) {
@@ -20949,6 +20965,25 @@ async function utCoverBlob(path) { // through the worker: the desktop page can't
 const LK_UT = /^(https:\/\/)?(www\.)?untitled\.stream\/\S+$/i, LK_SC = /^(https:\/\/)?((www|m|on)\.)?soundcloud\.com\/\S+$/i;
 const LK_NO = 'Only an Untitled project link or a SoundCloud playlist or album link can be added here.';
 const LK_UT_NO = 'This Untitled project cannot be added: its owner has not turned on downloads for everyone, or requires an account. Nothing was added.';
+const LK_UT_UNK = 'lk-ut-unknown';
+/* owner (2026-12-01): Untitled's browser check stops the Compass server from reading project pages, so a link can't be read directly. The person
+   downloads the project from Untitled (Download all) in their browser, then chooses the .zip here: it becomes a project (or a Local album) with its
+   songs in order and its cover, and remembers the link for Match to an Untitled link. PLACEHOLDER before 1.0: reading the link in the Untitled
+   window (the person's own session) needs the next installer (untitled-win.js). */
+function lkUtFallback(link) {
+  const e = $('#lk-st'); if (!e) return; UI.lkLink = link; e.classList.remove('err');
+  e.innerHTML = `<span>Untitled's browser check stops Compass from reading this link directly. Download the project from Untitled with Download all, then choose the .zip here.</span><span class="crow" style="margin-top:8px"><a class="btn sm" href="${esc(/^https?:\/\//.test(link) ? link : 'https://' + link)}" target="_blank" rel="noopener">${ico('link', 14)} Open in Untitled</a><button class="btn sm primary" data-act="lk-zip">${ico('upload', 14)} Choose the .zip…</button></span>`;
+}
+function lkZipPick() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip,application/zip'; inp.multiple = false;
+  inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; if (!/\.zip$/i.test(f.name)) return toast('Choose the .zip that Untitled downloaded.');
+    const kind = S.lkKind === 'album' ? 'album' : 'project', c = newProject(f.name.replace(/\.zip$/i, '').replace(/_+/g, ' ').trim() || 'Untitled project');
+    if (kind === 'album') Object.assign(c, { mine: true, fromProject: false, released: true, type: 'album' }); if (UI.lkLink) c.source = UI.lkLink;
+    S.cols.push(c); save(); closeModal(); toast(`Adding ${c.name} to your Library…`); await importZipInto(c, [f]);
+    if (!(c.tracks || []).length) { S.cols = S.cols.filter(x => x !== c); save(); refresh(); return toast('No songs were found in that zip, so nothing was added.'); }
+    S.view = 'collection'; S.colId = c.id; save(); refresh(); };
+  inp.click();
+}
 const lkJson = (p, b) => { const C = UI.utTest || CLD(); return C ? C.json('POST', p, b) : Promise.resolve({ ok: false, error: 'Sign in to your Compass account to add music by link.' }); };
 async function lkFile(path) { // one song's file through the worker: { blob, ext }
   if (UI.utTest && UI.utTest.audio) return UI.utTest.audio(path);
@@ -20959,19 +20994,19 @@ async function lkFile(path) { // one song's file through the worker: { blob, ext
 /* what the worker read, as { src, title, artist, cover, tracks: [{ title, artist, audio }], skipped: [{ title, why }] }, or an Error with the one line to show */
 function lkRead(d, ut) {
   d = d || {}; const tracks = (Array.isArray(d.tracks) ? d.tracks : []).filter(t => t && typeof t.title === 'string').map(t => ({ title: t.title.trim().slice(0, 200) || 'Untitled', artist: String(t.artist || d.artist || '').trim().slice(0, 120), audio: typeof t.audio === 'string' ? t.audio : '' }));
-  if (ut) { if (!d.canImport) throw new Error(LK_UT_NO); }
+  if (ut && !d.canImport) throw new Error(d.downloads === false || d.accounts === true ? LK_UT_NO : LK_UT_UNK); /* null: the page could not be read (Untitled's browser check stops servers) */
   const skipped = (Array.isArray(d.skipped) ? d.skipped : []).filter(x => x && x.title).map(x => ({ title: String(x.title).slice(0, 200), why: String(x.why || '').slice(0, 120) }));
   for (const t of tracks.filter(t => !t.audio)) skipped.push({ title: t.title, why: ut ? 'Untitled gave no file for it' : 'No file' });
   const ok = tracks.filter(t => t.audio); if (!ok.length) throw new Error(ut ? LK_UT_NO : 'None of the songs in that playlist are free to download, so nothing was added.');
   return { src: ut ? 'Untitled' : 'SoundCloud', title: String(d.title || '').trim().slice(0, 120) || (ut ? 'Untitled project' : 'SoundCloud playlist'), artist: String(d.artist || '').trim().slice(0, 120), cover: typeof d.cover === 'string' ? d.cover : '', url: ut && typeof d.url === 'string' ? d.url : '', tracks: ok, skipped };
 }
 async function lkGo() {
-  const msg = (t, bad) => { const e = $('#lk-st'); if (e) { e.textContent = t; e.classList.toggle('err', !!bad); } }, inp = $('#lk-url'), link = (inp ? inp.value : '').trim(), btn = $('#lk-go'), kind = S.lkKind === 'project' ? 'project' : 'album';
+  const msg = (t, bad) => { const e = $('#lk-st'); if (e) { e.textContent = t; e.classList.toggle('err', !!bad); } }, inp = $('#lk-url'), link = (inp ? inp.value : '').trim(), btn = $('#lk-go'), kind = S.lkKind === 'album' ? 'album' : 'project';
   if (UI.lkBusy) return; if (!link) return msg('Paste the link of an Untitled project, or of a SoundCloud playlist or album.', true);
   const ut = LK_UT.test(link); if (!ut && !LK_SC.test(link)) return msg(LK_NO, true);
   UI.lkBusy = true; if (btn) btn.disabled = true; msg('Reading the link…'); let res;
   try { const r = await lkJson(ut ? '/v1/untitled/peek' : '/v1/soundcloud/peek', { url: link }); if (!r || !r.ok) throw new Error((r && r.error) || 'The link could not be read'); res = lkRead(r.data, ut); }
-  catch (e) { UI.lkBusy = false; if (btn && btn.isConnected) btn.disabled = false; return msg(e.message || String(e), true); }
+  catch (e) { UI.lkBusy = false; if (btn && btn.isConnected) btn.disabled = false; if (ut && e.message !== LK_UT_NO && !/Sign in/.test(e.message || '')) return lkUtFallback(link); return msg(e.message || String(e), true); }
   closeModal(); toast(`Adding ${res.title} to your Library in the background. You can keep working.`); await lkImport(res, kind, link); UI.lkBusy = false;
 }
 async function lkImport(res, kind, link) {
@@ -22220,7 +22255,8 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'conv-open': openModal('conv', null, { colId: id || (S.view === 'collection' ? S.colId : null) }); break;
     case 'cv-fmt': { $$('#modal [data-act="cv-fmt"]').forEach(b => b.classList.toggle('on', b === el)); S.convFmt = k; applySlides(); break; }
     case 'cv-pick': { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'audio/*,video/*,.mkv,.webm,.mp4,.mov,.m4a,.flac'; inp.onchange = () => { UI.convFiles = [...inp.files]; const s2 = $('#cv-files'); if (s2) s2.textContent = UI.convFiles.map(f => f.name).join(', '); }; inp.click(); break; }
-    case 'cv-ok': if (!UI.convBusy) convRun(); break;
+    case 'cv-ok': if ((($('#lk-url') || {}).value || '').trim()) { lkGo(); break; } if (!UI.convBusy) convRun(); break; /* owner: one Convert button; a link in Add to Library by link is added to the Library */
+    case 'lk-zip': lkZipPick(); break;
     case 'lk-go': lkGo(); break; /* bh-linkadd */
     case 'lk-kind': { $$('#modal [data-act="lk-kind"]').forEach(b => b.classList.toggle('on', b === el)); S.lkKind = k; applySlides(); break; }
     case 'add-track': openModal('addtrack', id || S.colId); break;
