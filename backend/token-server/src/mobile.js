@@ -1208,6 +1208,13 @@ html.wm-page .top { gap: 6px; } html.wm-page .top h1 { flex: 0 1 auto; } .wm-sp 
 .stm-feat { display: flex; gap: 14px; margin: 16px 0 0; padding: 14px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); } .stm-fc { flex: none; width: 112px; height: 112px; border-radius: 16px; background: var(--panel2) center/cover; display: grid; place-items: center; }
 .stm-ft { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; } .stm-ft small { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); font-size: 12px; } .stm-ft b { font-size: 21px; overflow-wrap: anywhere; } .stm-ft span { color: var(--ink2); }
 .nl-w, .nl-n { font-style: normal; } .nl-n { display: none; } @media (max-width: 899.98px) { .nl-w { display: none; } .nl-n { display: inline; } }
+.cvw-pick { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; } .cvw-pick .btn { height: 46px; font-size: 16px; }
+.cvw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .cvw-two label { display: block; font-weight: 700; font-size: 15px; color: var(--ink2); margin-bottom: 6px; }
+.cvw-two select { width: 100%; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 700 16px Arial, Helvetica, sans-serif; }
+.cvw-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; }
+.cvw-f { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 15px; }
+.cvw-f b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); } .cvw-f span { color: var(--ink2); white-space: nowrap; } .cvw-f.bad span { color: #ff6a6a; }
+.cvw-f .btn { height: 36px; padding: 0 14px; font-size: 14px; }
 </style></head><body>
 <main id="view"></main>
 <div id="mini" hidden></div>
@@ -1700,9 +1707,61 @@ function moreSheet(k) { const x = findItem(k); if (!x) return; const rows = [];
       rows.push({ sep: 1 }, ...(c.mine ? [] : [{ label: 'Move to Undesignated…', icon: I.x, run: () => projUndes(c) }]), { label: 'Delete project', icon: PMI.trash, danger: 1, run: () => edDelete(c) }); } } /* bh-instrumentals: Move to Undesignated */
   else { rows.push({ label: 'Play', icon: I.play, run: () => playItem(x) }, { label: 'Open CD Player', icon: I.mp, run: () => openCD(discFor(k)) }, { label: 'Export', icon: I.dl, run: () => x.kind === 'dig' ? downloadAlbum(st.mine.find(t => t.release === x.id)) : downloadCol(colOf(x.id)) }); if (x.kind === 'dig') rows.push(...rmRows(x)); } /* no Open row: tapping the item opens it */
   sheet(x.title, rows); }
+/* ---------- Convert (Settings): any audio or video file to MP3, WAV, FLAC, M4A, OGG, Opus or AIFF, right in this browser.
+   The same converter as the desktop app (FFmpeg for WebAssembly, audio only, LGPL), loaded from /dl/app/lib the first time and run in a worker.
+   The results download to this device. ---------- */
+const CVW_FMTS = [['mp3', 'MP3'], ['wav', 'WAV'], ['flac', 'FLAC'], ['m4a', 'M4A (AAC)'], ['ogg', 'OGG Vorbis'], ['opus', 'Opus'], ['aiff', 'AIFF']];
+const CVW_PCM = [['16-44', '16-bit, 44.1 kHz'], ['16-48', '16-bit, 48 kHz'], ['24-44', '24-bit, 44.1 kHz'], ['24-48', '24-bit, 48 kHz']];
+const CVW_Q = { mp3: [320, 256, 192, 128].map(k => [k + '', k + ' kbps']), m4a: [256, 192, 128].map(k => [k + '', k + ' kbps']), opus: [192, 160, 128, 96].map(k => [k + '', k + ' kbps']),
+  ogg: [['8', 'High'], ['6', 'Good'], ['4', 'Smaller file']], wav: CVW_PCM, aiff: CVW_PCM, flac: CVW_PCM };
+const CVW_ACCEPT = 'audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.oga,.opus,.aif,.aiff,.wma,.ape,.wv,.caf,.ac3,.amr,.mp4,.m4v,.mov,.mkv,.webm,.avi,.wmv,.flv,.3gp,.ts';
+const CVW = { files: [], busy: false, stop: false, ready: null, js: '', mod: null, w: null, job: null };
+const cvwGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }, cvwSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+const cvwFmt = () => { const f = cvwGet('cvFmt', 'mp3'); return CVW_Q[f] ? f : 'mp3'; };
+const cvwQ = f => { const v = cvwGet('cvQ.' + f, ''); return CVW_Q[f].some(o => o[0] === v) ? v : CVW_Q[f][0][0]; };
+function cvwLoad() { if (!CVW.ready) CVW.ready = (async () => { const g = async (u, t) => { const r = await fetch(u); if (!r.ok) throw new Error('no'); return t === 'text' ? r.text() : r.arrayBuffer(); };
+    const [js, wasm] = await Promise.all([g('/dl/app/lib/ffmpeg-audio.js', 'text'), g('/dl/app/lib/ffmpeg-audio.wasm')]);
+    CVW.mod = await WebAssembly.compile(wasm); CVW.js = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); })().catch(() => { CVW.ready = null; throw Object.assign(new Error('The converter didn’t load. Check your connection and try again.'), { code: 'load' }); });
+  return CVW.ready; }
+function cvwWorker() { if (CVW.w) return Promise.resolve(CVW.w); return new Promise((res, rej) => { const w = new Worker(CVW.js); w.onmessage = e => { if (e.data && e.data.type === 'ready') { CVW.w = w; res(w); } }; w.onerror = () => { w.terminate(); rej(new Error('The converter didn’t start')); }; w.postMessage({ type: 'init', mod: CVW.mod }); }); }
+function cvwKill() { const j = CVW.job; if (CVW.w) { CVW.w.terminate(); CVW.w = null; } CVW.job = null; if (j) j(new Error('cancelled')); }
+async function cvwOne(file, fmt, q, onp) { await cvwLoad(); const w = await cvwWorker();
+  return new Promise((res, rej) => { CVW.job = rej; w.onmessage = e => { const d = e.data || {}; if (d.type === 'prog') onp(d.p); else if (d.type === 'done') { CVW.job = null; res({ blob: new Blob([d.data], { type: d.mime }), ext: d.ext }); } else if (d.type === 'err') { CVW.job = null; rej(new Error(d.msg)); } };
+    w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); CVW.job = null; w.terminate(); if (CVW.w === w) CVW.w = null; rej(new Error('The converter stopped. The file may be too big for this device.')); };
+    w.postMessage({ type: 'conv', file, fmt, q }); }); }
+const cvwSave = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); };
+function cvwPaint() { const m = $('#fdlg'); if (!m || !m.querySelector('.cvw')) return; const L = m.querySelector('.cvw-list'), f = cvwFmt();
+  L.innerHTML = CVW.files.map((x, i) => '<div class="cvw-f' + (x.err ? ' bad' : '') + '"><b>' + esc(x.file.name) + '</b><span>' + esc(x.err || (x.out ? 'Done' : x.pct != null ? Math.round(x.pct * 100) + '%' : 'Waiting')) + '</span>' + (x.out ? '<button class="btn ghost" data-cvws="' + i + '">Save</button>' : '') + '</div>').join('');
+  m.querySelector('#cvw-n').textContent = CVW.files.length ? (CVW.files.length === 1 ? '1 file' : CVW.files.length + ' files') : 'Audio or video. Video keeps only its sound.';
+  const go = m.querySelector('[data-cvw="go"]'), x = m.querySelector('[data-cvw="x"]'); go.disabled = CVW.busy || !CVW.files.some(y => !y.out && !y.err); go.textContent = CVW.busy ? 'Converting…' : 'Convert'; x.textContent = CVW.busy ? 'Cancel' : 'Close';
+  m.querySelector('#cvw-fmt').disabled = m.querySelector('#cvw-q').disabled = CVW.busy; }
+function cvwOpen() { let m = $('#fdlg'); if (!m) { m = document.createElement('div'); m.id = 'fdlg'; document.body.appendChild(m); } if (!CVW.busy) CVW.files = CVW.files.filter(x => !x.out && !x.err);
+  const f = cvwFmt(), qo = k => CVW_Q[k].map(o => '<option value="' + o[0] + '"' + (o[0] === cvwQ(k) ? ' selected' : '') + '>' + o[1] + '</option>').join('');
+  m.hidden = false; m.innerHTML = '<div class="cvm-box fdlg-box cvw" role="dialog" aria-modal="true" aria-labelledby="cvwh"><div class="cvm-h"><h2 id="cvwh">Convert</h2><button class="ib rb" data-cvw="close" aria-label="Close">' + I.x + '</button></div>'
+    + '<p>Change any audio or video file to another audio format. It stays on this device.</p>'
+    + '<div class="cvw-pick"><button class="btn ghost" data-cvw="pick">Choose files</button><span id="cvw-n" style="color:var(--ink2)"></span></div>'
+    + '<div class="cvw-two"><div><label for="cvw-fmt">Format</label><select id="cvw-fmt">' + CVW_FMTS.map(o => '<option value="' + o[0] + '"' + (o[0] === f ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>'
+    + '<div><label for="cvw-q">Quality</label><select id="cvw-q">' + qo(f) + '</select></div></div><div class="cvw-list"></div>'
+    + '<div class="cvm-foot"><span class="grow"></span><button class="btn ghost" data-cvw="x">Close</button><button class="btn cvm-done" data-cvw="go">Convert</button></div></div>';
+  const close = () => { if (CVW.busy) { CVW.stop = true; cvwKill(); } m.hidden = true; m.innerHTML = ''; document.removeEventListener('keydown', key, true); }, key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', key, true);
+  m.onchange = e => { if (e.target.id === 'cvw-fmt') { cvwSet('cvFmt', e.target.value); m.querySelector('#cvw-q').innerHTML = qo(e.target.value); } else if (e.target.id === 'cvw-q') cvwSet('cvQ.' + cvwFmt(), e.target.value); };
+  m.onclick = e => { const b = e.target.closest('[data-cvw],[data-cvws]'); if (!b) { if (e.target === m && !CVW.busy) close(); return; }
+    if (b.dataset.cvws != null) { const x = CVW.files[+b.dataset.cvws]; if (x && x.out) cvwSave(x.out, x.name); return; }
+    const k = b.dataset.cvw; if (k === 'close') return close(); if (k === 'x') { if (CVW.busy) { CVW.stop = true; cvwKill(); return; } return close(); }
+    if (k === 'pick') { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = CVW_ACCEPT; i.onchange = () => { CVW.files = CVW.files.filter(x => !x.out && !x.err).concat([...(i.files || [])].map(file => ({ file }))); cvwPaint(); }; i.click(); return; }
+    if (k === 'go') cvwRun(); };
+  cvwPaint(); }
+async function cvwRun() { if (CVW.busy) return; const fmt = cvwFmt(), q = cvwQ(fmt); CVW.busy = true; CVW.stop = false; cvwPaint(); let n = 0;
+  for (const x of CVW.files) { if (x.out || x.err) continue; if (CVW.stop) break; x.pct = 0; cvwPaint();
+    try { const r = await cvwOne(x.file, fmt, q, p => { x.pct = p; cvwPaint(); }); x.out = r.blob; x.name = x.file.name.replace(/[.][^.]+$/, '') + '.' + r.ext; n++; cvwSave(x.out, x.name); }
+    catch (e) { if (CVW.stop || e.message === 'cancelled') { x.pct = null; break; } x.err = e.code === 'load' ? 'Didn’t load' : 'Failed'; toast(x.file.name + ': ' + e.message); if (e.code === 'load') break; }
+    cvwPaint(); }
+  CVW.busy = false; cvwPaint(); toast(CVW.stop ? 'Conversion cancelled' : n ? (n === 1 ? 'Converted 1 file. It’s in your downloads.' : 'Converted ' + n + ' files. They’re in your downloads.') : 'Nothing was converted'); }
 function settingsSheet() { const sk = themePick(), loc = localStorage.getItem('tone') || (st.prof || {}).tone || 'auto';
   sheet('Settings', [{ head: 'Theme' }, ...(!THEME_DEV ? [{ label: 'Themes are in the desktop app and on your phone. Get the desktop app', icon: I.gear, run: getAppSheet }] : THEMES.filter(t => seasonOk(t[0])).map(([k, l, sw]) => ({ label: l + (themeOk(k) ? '' : ' (comes with Movie by sxteen ways)'), on: sk === k, disabled: !themeOk(k), icon: themeIc(k), run: () => { seasonKeep(k); localStorage.setItem('skin', k); applyTheme(); render(); } }))),
     { head: 'Playback and cloud' }, { label: 'Playback sync: ' + (hubSyncOn() ? 'On' : 'Off'), icon: DEVI, run: () => { const on = !hubSyncOn(); try { localStorage.setItem('compass.hubSync', on ? '1' : '0'); } catch (e) { } hubResync(); toast(on ? 'Playback sync is on' : 'Playback sync is off'); } }, { label: 'Cloud library settings', icon: I.lib, run: () => auth.currentUser ? csOpen() : signIn() }, { label: 'Get desktop app', icon: I.gear, run: getAppSheet },
+    { head: 'Tools' }, { label: 'Convert audio or video', icon: I.dl, run: cvwOpen },
     { head: 'Light or dark' }, ...[['auto', 'Match this phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => ({ label: l, on: loc === k, run: () => { localStorage.setItem('tone', k); applyTheme(); render(); } })),
     { label: 'Undesignated drawer: ' + (cutsOff() ? 'Off' : 'On'), icon: I.lib, run: () => { try { if (cutsOff()) localStorage.removeItem('cutsOff'); else localStorage.setItem('cutsOff', '1'); } catch (e) { } render(); toast(cutsOff() ? 'Undesignated drawers hidden' : 'Undesignated drawers shown'); } }, /* bh-addlib */
     { label: 'Instrumentals drawer: ' + (instOff() ? 'Off' : 'On'), icon: I.lib, run: () => { try { if (instOff()) localStorage.removeItem('instOff'); else localStorage.setItem('instOff', '1'); } catch (e) { } render(); toast(instOff() ? 'Instrumentals drawers hidden' : 'Instrumentals drawers shown'); } }, /* bh-instrumentals */

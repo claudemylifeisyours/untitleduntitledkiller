@@ -6815,6 +6815,8 @@ function cutsMove(c, id, into, disc) { if (!c) return false; c.cuts = (c.cuts ||
 /* owner (2026-12-01): usernames are lowercase only. The username boxes turn what you type into lowercase as you type. */
 document.addEventListener('input', e => { const t = e.target; if (t && /^(ob-name|acct-name|pf-handle|pfe-user)$/.test(t.id || '') && t.value !== t.value.toLowerCase()) { const p = t.selectionStart; t.value = t.value.toLowerCase(); try { t.setSelectionRange(p, p); } catch (x) { } } }, true);
 document.addEventListener('change', e => { if (e.target && e.target.id === 'cv-dest') { const w = $('#cv-placew'), v = e.target.value; if (w) w.hidden = !col(v); } }, true); /* Put it in: only for a project */
+document.addEventListener('change', e => { const t = e.target; if (!t || !/^cv-(fmt|q)$/.test(t.id)) return; const f = ($('#cv-fmt') || {}).value || 'mp3'; /* converter: the quality list follows the format; both are remembered */
+  if (t.id === 'cv-fmt') { S.convFmt = f; const q = $('#cv-q'); if (q) q.innerHTML = cvQOpts(f); } else S.convQ = { ...(S.convQ || {}), [f]: t.value }; save(); }, true);
 const instIds = c => { if (!c) return []; const on = new Set([...(c.tracks || []), ...(c.cuts || [])]); return [...new Set((c.inst || []).filter(id => !on.has(id) && trk(id)))]; };
 const instShown = c => !!c && !isFolder(c) && !isMine(c) && S.prefs.instDrawer !== false && !c.instHidden;
 const instOf = t => t && Array.isArray(t.instOf) ? [...new Set(t.instOf)].filter(id => id !== t.id && trk(id)) : []; /* the songs t is the instrumental of */
@@ -7759,9 +7761,11 @@ function openModal(kind, id, x = {}) {
       <div class="crow lk-kind"><span class="faint small">Add it as</span>${seg('lkkind', [['project', 'Project'], ['album', 'Album']], S.lkKind === 'album' ? 'album' : 'project', 'lk-kind')}</div>
       <p class="small lk-st" id="lk-st" role="status" aria-live="polite"></p></div>
     <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="cv-pick">${ico('upload', 14)} Choose video or audio files…</button><span class="faint small" id="cv-files"></span></div>
-    <div class="two"><div><label class="lab">Format</label>${seg('cvfmt', [['mp3', 'MP3'], ['wav', 'WAV']], S.convFmt || 'mp3', 'cv-fmt', 'full')}</div>
-      <div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="newproj" title="Named after the playlist, link or first file">New project</option><option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>
-    <div id="cv-placew" ${x.colId ? '' : 'hidden'}><label class="lab" for="cv-place">Put it in</label><div class="sel box wide"><select id="cv-place"><option value="inst" selected>Instrumentals</option><option value="cuts">Undesignated</option><option value="tracks">The tracklist</option></select></div></div>
+    <div class="two"><div><label class="lab" for="cv-fmt">Format</label><div class="sel box wide"><select id="cv-fmt">${CV_FMTS.map(([k, l]) => `<option value="${k}" ${k === cvFmt() ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div><label class="lab" for="cv-q">Quality</label><div class="sel box wide"><select id="cv-q">${cvQOpts(cvFmt())}</select></div></div></div>
+    <p class="faint small" style="margin:6px 0 0">Any audio or video file. Video keeps only its sound. Tags and cover art are kept where the format allows.</p>
+    <div class="two"><div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="newproj" title="Named after the playlist, link or first file">New project</option><option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
+    <div id="cv-placew" ${x.colId ? '' : 'hidden'}><label class="lab" for="cv-place">Put it in</label><div class="sel box wide"><select id="cv-place"><option value="inst" selected>Instrumentals</option><option value="cuts">Undesignated</option><option value="tracks">The tracklist</option></select></div></div></div>
     <p class="faint small" id="cv-st" role="status" style="margin:8px 0 0"></p>`;
   } else if (kind === 'addtrack') {
     const c = col(id);
@@ -20850,11 +20854,42 @@ const startsNumbered = names => names.length > 1 && names.every(n => /^\s*\d{1,3
 /* ---------- converter: links, videos and audio files → MP3 or WAV, into All songs, a project, or a folder ---------- */
 const LAME_URL = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
 function loadLame() { if (window.lamejs) return Promise.resolve(true); return new Promise(res => { const sc = document.createElement('script'); sc.src = LAME_URL; sc.onload = () => res(!!window.lamejs); sc.onerror = () => res(false); document.head.appendChild(sc); }); }
+/* Any audio or video file -> MP3, WAV, FLAC, M4A (AAC), OGG Vorbis, Opus or AIFF. FFmpeg built for WebAssembly, audio only and LGPL
+   (desktop/tools/ffmpeg-wasm: FFmpeg 5.1 without GPL parts, LAME, libvorbis, libopus), runs in a worker so the window never freezes.
+   It loads the first time a conversion runs (desktop: from lib/, web: from the Compass server). If it can't load, WAV and MP3 still work
+   through the browser's own decoder and the encoders below. */
+const FFA_JS = 'https://compass-tokens.compassmusicplayer.workers.dev/dl/app/lib/ffmpeg-audio.js', FFA_WASM = 'https://compass-tokens.compassmusicplayer.workers.dev/dl/app/lib/ffmpeg-audio.wasm';
+const CV_FMTS = [['mp3', 'MP3'], ['wav', 'WAV'], ['flac', 'FLAC'], ['m4a', 'M4A (AAC)'], ['ogg', 'OGG Vorbis'], ['opus', 'Opus'], ['aiff', 'AIFF']];
+const CV_PCM = [['16-44', '16-bit, 44.1 kHz'], ['16-48', '16-bit, 48 kHz'], ['24-44', '24-bit, 44.1 kHz'], ['24-48', '24-bit, 48 kHz']];
+const CV_Q = { mp3: [320, 256, 192, 128].map(k => [k + '', k + ' kbps']), m4a: [256, 192, 128].map(k => [k + '', k + ' kbps']), opus: [192, 160, 128, 96].map(k => [k + '', k + ' kbps']),
+  ogg: [['8', 'High'], ['6', 'Good'], ['4', 'Smaller file']], wav: CV_PCM, aiff: CV_PCM, flac: CV_PCM };
+const CV_ACCEPT = 'audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.alac,.ogg,.oga,.opus,.aif,.aiff,.wma,.ape,.wv,.caf,.ac3,.dts,.amr,.mp4,.m4v,.mov,.mkv,.webm,.avi,.wmv,.flv,.3gp,.ts,.mts';
+const cvFmt = () => CV_FMTS.some(f => f[0] === S.convFmt) ? S.convFmt : 'mp3';
+const cvQ = f => { const v = (S.convQ || {})[f]; return CV_Q[f].some(o => o[0] === v) ? v : CV_Q[f][0][0]; };
+const cvQOpts = f => CV_Q[f].map(([k, l]) => `<option value="${k}" ${k === cvQ(f) ? 'selected' : ''}>${l}</option>`).join('');
+const FFA = { ready: null, js: '', mod: null, w: null, job: null };
+const ffaGet = (url, type) => new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = type; const bad = () => rej(Object.assign(new Error("The converter didn't load"), { code: 'load' }));
+  x.onload = () => (x.status === 200 || (x.status === 0 && x.response && (type === 'text' ? x.response.length : x.response.byteLength))) ? res(x.response) : bad(); x.onerror = bad; x.send(); });
+function ffaLoad() { /* once per session: the worker script and the compiled WebAssembly, kept for every later conversion */
+  if (!FFA.ready) FFA.ready = (async () => { const [js, wasm] = await Promise.all([ffaGet(FFA_JS, 'text'), ffaGet(FFA_WASM, 'arraybuffer')]);
+    FFA.mod = await WebAssembly.compile(wasm); FFA.js = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); })().catch(e => { FFA.ready = null; throw Object.assign(e, { code: 'load' }); });
+  return FFA.ready; }
+function ffaWorker() { if (FFA.w) return Promise.resolve(FFA.w);
+  return new Promise((res, rej) => { const w = new Worker(FFA.js); w.onmessage = e => { if (e.data && e.data.type === 'ready') { FFA.w = w; res(w); } }; w.onerror = () => { w.terminate(); rej(Object.assign(new Error("The converter didn't start"), { code: 'load' })); }; w.postMessage({ type: 'init', mod: FFA.mod }); }); }
+function ffaCancel() { const j = FFA.job; if (FFA.w) { FFA.w.terminate(); FFA.w = null; } FFA.job = null; if (j) j(new Error('cancelled')); } /* Cancel stops the file being converted right away */
+async function ffaConvert(file, opt, onProg) { /* -> { blob, ext } ; opt: { fmt, q, meta, cover } */
+  await ffaLoad(); const w = await ffaWorker();
+  return new Promise((res, rej) => { FFA.job = rej;
+    w.onmessage = e => { const d = e.data || {}; if (d.type === 'prog') { if (onProg) onProg(d.p); } else if (d.type === 'done') { FFA.job = null; res({ blob: new Blob([d.data], { type: d.mime }), ext: d.ext }); } else if (d.type === 'err') { FFA.job = null; rej(Object.assign(new Error(d.msg), { code: d.code })); } };
+    w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); FFA.job = null; w.terminate(); if (FFA.w === w) FFA.w = null; rej(Object.assign(new Error('The converter stopped'), { code: 'crash' })); }; /* out of memory and the like: the next file gets a fresh worker */
+    w.postMessage({ type: 'conv', file, fmt: opt.fmt, q: opt.q, meta: opt.meta || null, cover: opt.cover || null }); }); }
+async function cvRate(b, rate) { if (!rate || b.sampleRate === rate) return b; const oc = new OfflineAudioContext(Math.min(2, b.numberOfChannels), Math.ceil(b.duration * rate), rate), s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); return oc.startRendering(); }
 async function decodeAny(ab) { const ac = new (window.AudioContext || window.webkitAudioContext)(); try { return await ac.decodeAudioData(ab); } finally { try { ac.close(); } catch (e) {} } }
-function encWav(b) {
-  const ch = Math.min(2, b.numberOfChannels), n = b.length, sr = b.sampleRate, out = new DataView(new ArrayBuffer(44 + n * ch * 2)), w = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
-  w(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true); out.setUint32(24, sr, true); out.setUint32(28, sr * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, n * ch * 2, true);
-  const d = [...Array(ch)].map((_, i) => b.getChannelData(i)); let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = Math.max(-1, Math.min(1, d[c][i])); out.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); o += 2; }
+function encWav(b, bits) { const by = bits === 24 ? 3 : 2;
+  const ch = Math.min(2, b.numberOfChannels), n = b.length, sr = b.sampleRate, out = new DataView(new ArrayBuffer(44 + n * ch * by)), w = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); out.setUint32(4, 36 + n * ch * by, true); w(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true); out.setUint32(24, sr, true); out.setUint32(28, sr * ch * by, true); out.setUint16(32, ch * by, true); out.setUint16(34, by * 8, true); w(36, 'data'); out.setUint32(40, n * ch * by, true);
+  const d = [...Array(ch)].map((_, i) => b.getChannelData(i)); let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = Math.max(-1, Math.min(1, d[c][i]));
+    if (by === 2) out.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); else { const x = Math.round(v < 0 ? v * 8388608 : v * 8388607); out.setUint8(o, x & 255); out.setUint8(o + 1, (x >> 8) & 255); out.setUint8(o + 2, (x >> 16) & 255); } o += by; }
   return new Blob([out.buffer], { type: 'audio/wav' });
 }
 async function encMp3(b, onPct, kbps) {
@@ -20865,8 +20900,8 @@ async function encMp3(b, onPct, kbps) {
     if (i % (step * 400) === 0) { if (onPct) onPct(i / L.length); await new Promise(r => setTimeout(r, 0)); } }
   const end = enc.flush(); if (end.length) parts.push(new Uint8Array(end)); return new Blob(parts, { type: 'audio/mpeg' });
 }
-async function addAudioBlob(blob, title, colId, place) {
-  const f = new File([blob], title + (blob.type === 'audio/mpeg' ? '.mp3' : '.wav'), { type: blob.type }), t = newTrack(f, title, ''), url = URL.createObjectURL(f);
+async function addAudioBlob(blob, title, colId, place, ext) {
+  const f = new File([blob], title + '.' + (ext || (blob.type === 'audio/mpeg' ? 'mp3' : 'wav')), { type: blob.type }), t = newTrack(f, title, ''), url = URL.createObjectURL(f);
   t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); await DB.put(t.id, f); const c = colId && col(colId);
   /* owner (2026-12-01): a converted song goes into the project's Instrumentals by default, else its Undesignated, or the tracklist when chosen */
   if (c && !isMine(c)) { if (place === 'inst') c.inst = [...(c.inst || []), t.id]; else if (place === 'cuts') c.cuts = [...(c.cuts || []), t.id]; else c.tracks.push(t.id); }
@@ -20875,31 +20910,44 @@ async function addAudioBlob(blob, title, colId, place) {
 const convTitle = name => String(name || 'Untitled').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s*[\[(](official( music)? (video|audio)|lyrics?( video)?|visualizer|hd|4k)[\])]/ig, '').trim() || 'Untitled';
 async function convRun() {
   const cvPlace = ($('#cv-place') || {}).value || 'inst', cvNew = []; /* owner: where it goes, read before the window can close */
-  const st = t => { const e = $('#cv-st'); if (e) e.textContent = t; }, fmt = ($('#modal [data-act="cv-fmt"].on') || { dataset: { k: 'mp3' } }).dataset.k, dest = ($('#cv-dest') || {}).value || 'songs';
+  const st = t => { const e = $('#cv-st'); if (e) e.textContent = t; }, fmt = ($('#cv-fmt') || {}).value || cvFmt(), q = ($('#cv-q') || {}).value || cvQ(fmt), dest = ($('#cv-dest') || {}).value || 'songs';
+  const fmtName = (CV_FMTS.find(f => f[0] === fmt) || [, 'MP3'])[1], cc0 = col((UI.modal && UI.modal.x || {}).colId);
   const files = UI.convFiles || [], jobs = []; files.forEach(f => jobs.push({ file: f }));
   if (!jobs.length) return toast('Choose a file first');
+  if (fmt === 'aiff' && dest !== 'folder') return toast("AIFF songs can't play in Compass Music Player. Save AIFF to a folder, or choose WAV for the Library."); /* the player can't play AIFF */
   if (UI.convBusy) return toast('A conversion is already running. Its progress is at the bottom of the window.');
   /* owner: Convert closes the window right away; the work goes on in the background and its progress shows in the transfer status */
-  UI.convBusy = true; UI.convCancel = false; let done = 0, last = null, np = null; closeModal(); toast('Converting in the background. You can keep working.');
+  UI.convBusy = true; UI.convCancel = false; clearTimeout(UI.convHideT); let done = 0, last = null, np = null; closeModal(); toast('Converting in the background. You can keep working.');
   jobs.forEach((j, i) => { j.k = 'cv' + i; }); upStart(jobs.map(j => ({ k: j.k, name: j.link ? 'Link: ' + j.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : convTitle(j.file.name), size: 1, noSize: true })), 'Converting'); UP.force = true; UP.min = false; upPaint();
   const upName = (j, n) => { const it = UP.items.find(x => x.k === j.k); if (it && n && it.name !== n) { it.name = n; UP.sig0 = ''; const e = $('#upw'); if (e) e.dataset.sig = ''; upPaint(); } };
   /* owner: Save to › New project: made on the first song, named after the playlist (or the link's or first file's title) */
   const npFor = (r, title) => { if (!np) { np = newProject(convTitle((r && (r.playlist || r.album)) || title)); S.cols.push(np); save(); } return np.id; };
+  /* a folder save inside a project: its title, artist, album and cover go into the file (bh-embed-art); otherwise the file's own tags are kept */
+  const cArt = dest === 'folder' && cc0 ? await coverArt(cc0.cover) : null;
   for (const j of jobs) {
     try {
-      let ab, name; upStep(j.k, 'up');
-      if (UI.convCancel) throw new Error('cancelled'); ab = await j.file.arrayBuffer(); name = j.file.name; j.r = null;
-      upName(j, convTitle(name)); upProg(j.k, .4); st(`Reading ${convTitle(name)}…`); const buf = await decodeAny(ab).catch(() => { throw new Error(`${convTitle(name)} has no audio Compass Music Player can read`); });
-      st(`Making ${fmt.toUpperCase()}…`); const out = fmt === 'wav' ? encWav(buf) : await encMp3(buf, p => { if (UI.convCancel) throw new Error('cancelled'); st(`Making MP3… ${Math.round(p * 100)}%`); upProg(j.k, .5 + p * .45); }), title = convTitle(name);
-      if (dest === 'folder') { // bh-embed-art: write the title (and, when converting inside a project, its album name + cover) into the file
-        const cc = col((UI.modal && UI.modal.x || {}).colId), cArt = cc ? await coverArt(cc.cover) : null;
-        const bytes = tagSong(await out.arrayBuffer(), fmt, { n: 1, of: 1, title, artist: cc ? projArtist(cc) : '', album: cc ? cc.name : '', year: cc && cc.targetDate ? (cc.targetDate + '').slice(0, 4) : '', comment: '', art: cArt });
-        const r = await tpDesktop.conv.save(title + '.' + fmt, bytes, S.convDir || '', !S.convDir); if (!r) throw new Error('No folder chosen'); S.convDir = r.dir; save(); last = r.file; }
-      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest, dest === 'songs' || dest === 'newproj' ? 'tracks' : cvPlace); if (last && last.id) cvNew.push(last.id);
+      let name; upStep(j.k, 'up');
+      if (UI.convCancel) throw new Error('cancelled'); name = j.file.name; j.r = null; const title = convTitle(name);
+      upName(j, title); upProg(j.k, .05); st(`Reading ${title}…`);
+      const meta = dest === 'folder' && cc0 ? { n: 1, of: 1, title, artist: projArtist(cc0), album: cc0.name, year: cc0.targetDate ? (cc0.targetDate + '').slice(0, 4) : '' } : null;
+      let out, ext = fmt;
+      try { const r = await ffaConvert(j.file, { fmt, q, meta, cover: cArt ? { bytes: cArt.bytes, mime: cArt.mime } : null }, p => { if (!UI.convCancel) { st(`Making ${fmtName}… ${Math.round(p * 100)}%`); upProg(j.k, .05 + p * .9); } }); out = r.blob; ext = r.ext; }
+      catch (e) {
+        if (UI.convCancel || (e && e.message === 'cancelled')) throw new Error('cancelled');
+        if (!e || (e.code !== 'load' && e.code !== 'crash')) throw new Error(`${title}: ${(e && e.message) || "it couldn't be converted"}`);
+        /* the converter didn't load (offline web page, very old browser): WAV and MP3 still work through the browser's decoder */
+        if (fmt !== 'wav' && fmt !== 'mp3') throw new Error(`The converter didn't load, so ${fmtName} isn't available right now. Choose MP3 or WAV.`);
+        const buf = await decodeAny(await j.file.arrayBuffer()).catch(() => { throw new Error(`${title} has no audio Compass Music Player can read`); });
+        st(`Making ${fmtName}…`); out = fmt === 'wav' ? encWav(await cvRate(buf, /-48$/.test(q) ? 48000 : 44100), /^24/.test(q) ? 24 : 16) : await encMp3(buf, p => { if (UI.convCancel) throw new Error('cancelled'); st(`Making MP3… ${Math.round(p * 100)}%`); upProg(j.k, .5 + p * .45); }, +q || 320);
+        if (dest === 'folder') out = new Blob([tagSong(await out.arrayBuffer(), fmt, { n: 1, of: 1, title, artist: cc0 ? projArtist(cc0) : '', album: cc0 ? cc0.name : '', year: cc0 && cc0.targetDate ? (cc0.targetDate + '').slice(0, 4) : '', comment: '', art: cArt })], { type: out.type });
+      }
+      if (UI.convCancel) throw new Error('cancelled');
+      if (dest === 'folder') { const r = await tpDesktop.conv.save(title + '.' + ext, new Uint8Array(await out.arrayBuffer()), S.convDir || '', !S.convDir); if (!r) throw new Error('No folder chosen'); S.convDir = r.dir; save(); last = r.file; }
+      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest, dest === 'songs' || dest === 'newproj' ? 'tracks' : cvPlace, ext); if (last && last.id) cvNew.push(last.id);
       done++; upStep(j.k, 'done');
     } catch (e) { upStep(j.k, 'err'); if (e && e.message === 'cancelled') { UI.convCancel = true; continue; } toast(e.message || String(e)); }
   }
-  UI.convBusy = false; if (UI.convCancel) { UI.convCancel = false; upEnd(); setTimeout(() => { UP.force = false; }, 1500); toast(done ? `Conversion cancelled. ${done} file${done > 1 ? 's were' : ' was'} already added.` : 'Conversion cancelled.'); if (!done) return; } upEnd(); setTimeout(() => { UP.force = false; }, 6000);
+  UI.convBusy = false; if (UI.convCancel) { UI.convCancel = false; upEnd(); UI.convHideT = setTimeout(() => { UP.force = false; }, 1500); /* a timer from an earlier batch never hides a running one */ toast(done ? `Conversion cancelled. ${done} file${done > 1 ? 's were' : ' was'} already added.` : 'Conversion cancelled.'); if (!done) return; } upEnd(); UI.convHideT = setTimeout(() => { UP.force = false; }, 6000);
   if (!done) { toast('Nothing was converted.'); return; }
   UI.convFiles = []; if (np) { S.view = 'collection'; S.colId = np.id; } refresh();
   const cc = dest !== 'songs' && dest !== 'folder' && (np || col(dest)), where = cc ? cc.name + (np ? '' : cvPlace === 'inst' ? ' › Instrumentals' : cvPlace === 'cuts' ? ' › Undesignated' : ' › tracklist') : 'All songs';
@@ -23069,11 +23117,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'tok-samples-rm': askSure('Remove the sample tokens?', 'The sample albums and their history are removed. Your own projects are not touched.', 'Remove').then(ok => { if (ok) tokenSamples(false); }); break;
     case 'rel-ed': { $$('#modal [data-act="rel-ed"]').forEach(b => b.classList.toggle('on', b === el)); applySlides(); const box = $('#rel-colbox'); if (box) box.classList.toggle('hide-folder', k !== 'collector'); break; }
     case 'conv-open': openModal('conv', null, { colId: id || (S.view === 'collection' ? S.colId : null) }); break;
-    case 'cv-fmt': { $$('#modal [data-act="cv-fmt"]').forEach(b => b.classList.toggle('on', b === el)); S.convFmt = k; applySlides(); break; }
-    case 'cv-pick': { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'audio/*,video/*,.mkv,.webm,.mp4,.mov,.m4a,.flac'; inp.onchange = () => { UI.convFiles = [...inp.files]; const s2 = $('#cv-files'); if (s2) s2.textContent = UI.convFiles.map(f => f.name).join(', '); }; inp.click(); break; }
+    case 'cv-pick': { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = CV_ACCEPT; inp.onchange = () => { UI.convFiles = [...inp.files]; const s2 = $('#cv-files'); if (s2) s2.textContent = UI.convFiles.map(f => f.name).join(', '); }; inp.click(); break; }
     case 'cv-ok': if ((($('#lk-url') || {}).value || '').trim()) { lkGo(); break; } if (!UI.convBusy) convRun(); break; /* owner: one Convert button; a link in Add to Library by link is added to the Library */
     case 'lk-zip': lkZipPick(); break;
-    case 'cv-cancel': UI.convCancel = true; el.disabled = true; el.textContent = 'Cancelling…'; break;
+    case 'cv-cancel': UI.convCancel = true; ffaCancel(); el.disabled = true; el.textContent = 'Cancelling…'; break;
     case 'lk-go': lkGo(); break; /* bh-linkadd */
     case 'lk-kind': { $$('#modal [data-act="lk-kind"]').forEach(b => b.classList.toggle('on', b === el)); S.lkKind = k; applySlides(); break; }
     case 'add-track': openModal('addtrack', id || S.colId); break;

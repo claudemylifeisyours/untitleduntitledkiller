@@ -13,6 +13,9 @@ body = swap(body, "'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer
 body = swap(body, "'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'", "'lib/jsQR.js'");
 body = swap(body, "'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'", "'lib/lame.min.js'");
 body = swap(body, "'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'", "'lib/qrcode.js'");
+// The converter (FFmpeg for WebAssembly, audio only, LGPL; desktop/tools/ffmpeg-wasm) ships in lib/ so it works offline; the web page loads it from the Compass server.
+body = swap(body, "'https://compass-tokens.compassmusicplayer.workers.dev/dl/app/lib/ffmpeg-audio.js'", "'lib/ffmpeg-audio.js'");
+body = swap(body, "'https://compass-tokens.compassmusicplayer.workers.dev/dl/app/lib/ffmpeg-audio.wasm'", "'lib/ffmpeg-audio.wasm'");
 const bridge = `<script>
 /* Desktop bridge: the web page asks for a "downloads" helper; here it hands files to the Windows save dialog. */
 window.claude = { use: async name => name === 'downloads' ? { save: async ({ filename, data }) => {
