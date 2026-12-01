@@ -25,6 +25,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - CMP Veterans: the first 100 verified artists get a CMP Veteran badge and a song on the official CMP Veterans playlist, in the Stream tab. They pick the song in Settings; Compass can pick it for them.
 - Admin panel (The Stream page): Global room, Regions, Genre chats, Seasonal themes and CMP Veterans controls. Worker migration 038 (migrations-038-ideas.sql) is needed.
 
+## 2.0.169 · 2026-12-01
+
+- Every account now has Movie by sxteen ways in Digital albums. The empty Movie example project is removed. BIG HATER stays free in the Music Store.
+- Usernames are lowercase only, and the username box turns what you type into lowercase.
+
 ## 2.0.168 · 2026-12-01
 
 - The Stream: genre chats for every genre, official artist communities, a Regional view for your area and one Global room for everyone.

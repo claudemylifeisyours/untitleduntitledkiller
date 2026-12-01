@@ -6743,6 +6743,8 @@ function cutsMove(c, id, into, disc) { if (!c) return false; c.cuts = (c.cuts ||
    nor in Undesignated (c.instHidden hides it in one project, Settings in all). Links: an instrumental lists the songs it is the instrumental
    of in t.instOf (song ids). A song can have several instrumentals and an instrumental several songs; the link belongs to the two songs, so
    it shows in every project and in Songs, travels to the phone with the song, and goes when either song is deleted. */
+/* owner (2026-12-01): usernames are lowercase only. The username boxes turn what you type into lowercase as you type. */
+document.addEventListener('input', e => { const t = e.target; if (t && /^(ob-name|acct-name|pf-handle|pfe-user)$/.test(t.id || '') && t.value !== t.value.toLowerCase()) { const p = t.selectionStart; t.value = t.value.toLowerCase(); try { t.setSelectionRange(p, p); } catch (x) { } } }, true);
 const instIds = c => { if (!c) return []; const on = new Set([...(c.tracks || []), ...(c.cuts || [])]); return [...new Set((c.inst || []).filter(id => !on.has(id) && trk(id)))]; };
 const instShown = c => !!c && !isFolder(c) && !isMine(c) && S.prefs.instDrawer !== false && !c.instHidden;
 const instOf = t => t && Array.isArray(t.instOf) ? [...new Set(t.instOf)].filter(id => id !== t.id && trk(id)) : []; /* the songs t is the instrumental of */
@@ -14108,6 +14110,7 @@ document.addEventListener('dragstart', e => { const el = e.target && e.target.cl
 
 /* ---------- changelog: newest first. Add an entry for every release; the Windows build copies it into CHANGELOG.md and the update file ---------- */
 const CHANGELOG = [
+  { v: '2.0.169', d: '2026-12-01', items: ['Every account now has Movie by sxteen ways in Digital albums. The empty Movie example project is removed. BIG HATER stays free in the Music Store.', 'Usernames are lowercase only, and the username box turns what you type into lowercase.'] },
   { v: '2.0.168', d: '2026-12-01', items: ['The Stream: genre chats for every genre, official artist communities, a Regional view for your area and one Global room for everyone.', 'For you now includes people that the people you follow follow.', 'Seasonal themes appear in the theme picker during their season.', 'CMP Veterans: the first 100 verified artists get a badge and a place on the CMP Veterans row.', 'Content Drawer: tiles no longer slide under the folder list, so right-click and double-click work again.', 'The Stream stays centred, and the player island no longer covers its search row.'] },
   { v: '2.0.167', d: '2026-11-30', items: ['Profiles: a profile that loads slowly or fails to load can no longer be saved over with blanks. Edit profile waits until your profile has loaded and only saves what you changed.', 'Your picture and banner are retried if they fail to load.'] },
   { v: '2.0.166', d: '2026-11-30', items: ['Every play button shows Pause while its song is playing, and flips back when it stops, ends or another song starts.', 'The waveform on a song card fills in as the song plays.'] },
@@ -14649,7 +14652,12 @@ async function storeKits() {
   let rels; try { const r = await fetch(STORE_API + '/v1/store'); if (!r.ok) return; rels = (await r.json()).releases || []; } catch (e) { return; }
   const kitOf = async rel => (await Promise.all(rel.cdkit.keys.filter(k => SHEETS[k]).map(k => fetch(STORE_API + '/v1/store/' + rel.id + '/cd/' + k + '?v=' + (rel.cdkit.at || 0)).then(r => r.ok ? r.blob() : null).then(b => [k, b]).catch(() => [k, null])))).filter(x => x[1]);
   S.ex = S.ex || {}; const ex = rels.find(r => r.id === EX_REL); let changed = false; { const th = Object.fromEntries(rels.filter(r => r.theme).map(r => [r.id, r.theme])); if (JSON.stringify(th) !== JSON.stringify(S.relThemes || {})) { S.relThemes = th; changed = true; } } // which album unlocks which theme
-  if (ex && !S.ex.movie) { // once per account: it's an example, delete it and it stays gone
+  /* owner (2026-12-01): Movie is no longer an empty example project. The server gives every account Movie as a real digital album (welcomeGift in
+     the worker), so it arrives with Digital albums on sign-in. The old example project is removed when nobody added anything to it. */
+  { const old = S.cols.filter(c => c.id === 'ex-movie' && c.example === EX_REL && !(c.tracks || []).length && !(c.cuts || []).length && !instIds(c).length);
+    if (old.length) { S.cols = S.cols.filter(c => !old.includes(c)); if (S.cd && S.cd.tabs) S.cd.tabs = S.cd.tabs.filter(x => tabOf(x).id !== 'ex-movie'); changed = true; } }
+  S.ex.movie = S.ex.movie || Date.now();
+  if (false && ex && !S.ex.movie) { // (retired) once per account: it's an example, delete it and it stays gone
     const c = { ...newProject(ex.title), id: 'ex-movie', artists: [ex.artist], type: 'album', example: EX_REL, look: { skin: 'dk' }, desc: 'An example CD from the Music Store. Open it in the Creator to see how it is made, or change it.' };
     if (ex.cover) { try { const b = await (await fetch(STORE_API + ex.cover)).blob(); const cid = 'exmovie' + uid(); await DB.put('art:' + cid, b); srcs['art:' + cid] = URL.createObjectURL(b); await makeThumb(cid, b).catch(() => {}); c.covers = [{ id: cid }]; c.cover = cid; } catch (e) { } }
     S.cols.push(c); S.ex.movie = Date.now(); changed = true;

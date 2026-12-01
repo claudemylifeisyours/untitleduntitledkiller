@@ -114,6 +114,18 @@ async function certFor(env, tok) {
 function publicKey(env) { const { kty, crv, x } = JSON.parse(env.TOKEN_KEY); return { kty, crv, x }; }
 
 /* ---------- minting: one token per person per release ---------- */
+/* owner (2026-12-01): every account gets Movie by sxteen ways as a digital album when it first lists its albums. Given once: an account that ever
+   held a copy (traded, sold or taken back) does not get another. Only while the release is listed and free. BIG HATER stays a normal free Store album. */
+const WELCOME_RELEASE = 'sxteen-ways-movie';
+async function welcomeGift(env, uid) {
+  try {
+    const had = await env.DB.prepare('SELECT 1 FROM events e JOIN tokens t ON t.id = e.token WHERE e.to_uid = ? AND t.release = ? LIMIT 1').bind(uid, WELCOME_RELEASE).first();
+    if (had) return;
+    const own = await env.DB.prepare('SELECT 1 FROM tokens WHERE owner = ? AND release = ?').bind(uid, WELCOME_RELEASE).first(); if (own) return;
+    const rel = await env.DB.prepare('SELECT free, listed FROM releases WHERE id = ?').bind(WELCOME_RELEASE).first(); if (!rel || !rel.free || !rel.listed) return;
+    await mint(env, uid, WELCOME_RELEASE, 'free', 'welcome');
+  } catch (e) { }
+}
 async function mint(env, uid, release, origin, detail) {
   const have = await env.DB.prepare('SELECT * FROM tokens WHERE owner = ? AND release = ?').bind(uid, release).first();
   if (have) return { token: have, already: true };
@@ -211,6 +223,7 @@ async function route(req, env, ctx) {
     const r = await env.DB.prepare('SELECT files FROM releases WHERE id = ?').bind(rel).first(), urls = {}; for (const n of JSON.parse((r && r.files) || '[]')) urls[n] = await streamLink(env, rel, n, user.uid); return json({ urls });
   }
   if (p === '/v1/tokens' && m === 'GET') {
+    await welcomeGift(env, user.uid); // owner: Movie by sxteen ways is in every account's digital library from the start
     const rows = (await env.DB.prepare('SELECT t.*, r.title, r.artist, r.files, r.cover, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(user.uid).all()).results;
     return json({ tokens: await Promise.all(rows.map(async t => ({ id: t.id, release: t.release, title: t.title, artist: t.artist, no: t.no, size: t.size, origin: t.origin, minted: t.minted, redeemed: t.redeemed ?? null, files: [...(t.cover ? [t.cover] : []), ...JSON.parse(t.files || '[]')], cert: await certFor(env, t) }))) });
   }
