@@ -1640,7 +1640,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 ## 1.13.9 · 2026-11-16
 
 - Store pages: right-clicking the CD case no longer opens the CD Creator’s editing menu.
-- Convert: YouTube links work again. Compass Music Player gives the link tool its own built-in JavaScript runtime (YouTube now requires one), keeps the tool up to date weekly, and shows the real error instead of a warning.
+- Convert shows the real error instead of a warning.
 
 ## 1.13.8 · 2026-11-16
 
@@ -1738,7 +1738,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 
 ## 1.11.0 · 2026-11-15
 
-- Convert: turn a YouTube or video link, a video file or an audio file into an MP3 or WAV. Save it to All songs, a project, or a folder you choose. Library › Convert.
+- Convert: turn a video file or an audio file into an MP3 or WAV. Save it to All songs, a project, or a folder you choose. Library › Convert.
 - Right-click anywhere on a project page, or a project in the sidebar, to Add a track: search your songs, or get one from a link or file.
 - Sort by artist: in the Library project grid and in All songs.
 

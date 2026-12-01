@@ -3,7 +3,7 @@
 //   Untitled: an open project (downloads on, no account needed) lands as an Album (a Local album) or a Project with its cover, titles and order;
 //             downloads off, accounts required, or a page that does not say: one formal line and nothing imported.
 //   SoundCloud: only the songs made free to download are added, the rest are listed in a window; a song that fails to download is listed too.
-//   Everything else (YouTube, a plain word, an empty box) gets one formal line.
+//   Everything else (another site, a plain word) gets one formal line.
 // Run (Linux):  xvfb-run -a node desktop/test/link-add.e2e.js
 // Env: ELECTRON (electron binary), PLAYWRIGHT (module path), COMPASS_CFG (an app data folder, used as XDG_CONFIG_HOME, so it must contain
 // "Tamed Player"; default: a fresh one from make-fixture), SHOTS (folder for screenshots, optional). Build first: cd desktop && node make-page.js
@@ -102,10 +102,10 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
     console.log('SoundCloud with nothing free, a single song, and other links');
     for (const [url, re, what] of [['https://soundcloud.com/mo/sets/nofree', /None of the songs in that playlist are free to download, so nothing was added\./, 'a playlist with nothing free'], ['https://soundcloud.com/mo/one-song', /single song/, 'a single song'],
-      ['https://www.youtube.com/watch?v=abc', /^Only an Untitled project link or a SoundCloud playlist or album link can be added here\.$/, 'a YouTube link'], ['https://youtu.be/abc', /^Only an Untitled project link/, 'a short YouTube link'], ['hello', /^Only an Untitled project link/, 'a plain word'], ['https://evil.example.net/soundcloud.com/mo/sets/x', /^Only an Untitled project link/, 'a link that only mentions SoundCloud']]) {
+      ['https://video.example.com/watch?v=abc', /^Only an Untitled project link or a SoundCloud playlist or album link can be added here\.$/, 'another site'], ['https://vid.example.net/abc', /^Only an Untitled project link/, 'a short link'], ['hello', /^Only an Untitled project link/, 'a plain word'], ['https://evil.example.net/soundcloud.com/mo/sets/x', /^Only an Untitled project link/, 'a link that only mentions SoundCloud']]) {
       await open(); const c0 = await colsN(), calls0 = await ev(() => window.__calls.length); await paste(url); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(700); const L = await line();
       ok(re.test(L) && await colsN() === c0 && await ev(() => UI.modal && UI.modal.kind === 'conv'), `${what}: one line, nothing added`, L);
-      if (/youtube\.com/.test(url)) ok(await ev(n => window.__calls.length === n, calls0), 'and a YouTube link is not even sent to the worker');
+      if (/video\.example\.com/.test(url)) ok(await ev(n => window.__calls.length === n, calls0), 'and another site is not even sent to the worker');
     }
     ok(await ev(() => { const x = []; document.querySelectorAll('#modal *').forEach(e => { if (e.children.length === 0 && /cv-url/.test(e.id || '')) x.push(e.id); }); return true; }), 'the Convert window\'s own link box is still there for videos');
 

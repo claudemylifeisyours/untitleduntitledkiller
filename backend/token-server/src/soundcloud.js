@@ -1,6 +1,6 @@
 // Add to Library by link, SoundCloud side (bh-linkadd). A SoundCloud playlist or album link becomes a list of the songs the artist made free to
 // download, with their titles, their order and the cover. Songs the artist did not make free to download are never fetched: they come back in
-// "skipped" so the app can list them. Nothing about the person (name, email, uid) is sent to SoundCloud. No YouTube, no other site.
+// "skipped" so the app can list them. Nothing about the person (name, email, uid) is sent to SoundCloud. No other site.
 // Routes:
 //   POST /v1/soundcloud/peek {url}   (signed in) { title, artist, kind, url, cover, tracks: [{ n, title, artist, audio }], skipped: [{ title, why }] }
 //                                    audio is a /v1/soundcloud/file/<ticket> path; cover is one too, or null

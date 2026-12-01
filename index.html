@@ -7645,8 +7645,7 @@ function openModal(kind, id, x = {}) {
       <div class="crow ut-row"><input class="field" id="lk-url" placeholder="Untitled or SoundCloud link" autocomplete="off" spellcheck="false" aria-label="Untitled project link or SoundCloud playlist or album link"></div>
       <div class="crow lk-kind"><span class="faint small">Add it as</span>${seg('lkkind', [['project', 'Project'], ['album', 'Album']], S.lkKind === 'album' ? 'album' : 'project', 'lk-kind')}</div>
       <p class="small lk-st" id="lk-st" role="status" aria-live="polite"></p></div>
-    ${desk ? `<label class="lab" for="cv-url">Link</label><input class="field" id="cv-url" placeholder="Paste a YouTube or video link" autocomplete="off">` : ''}
-    <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="cv-pick">${ico('upload', 14)} ${desk ? 'Or choose' : 'Choose'} video or audio files…</button><span class="faint small" id="cv-files"></span></div>
+    <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="cv-pick">${ico('upload', 14)} Choose video or audio files…</button><span class="faint small" id="cv-files"></span></div>
     <div class="two"><div><label class="lab">Format</label>${seg('cvfmt', [['mp3', 'MP3'], ['wav', 'WAV']], S.convFmt || 'mp3', 'cv-fmt', 'full')}</div>
       <div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="newproj" title="Named after the playlist, link or first file">New project</option><option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>
     <div id="cv-placew" ${x.colId ? '' : 'hidden'}><label class="lab" for="cv-place">Put it in</label><div class="sel box wide"><select id="cv-place"><option value="inst" selected>Instrumentals</option><option value="cuts">Undesignated</option><option value="tracks">The tracklist</option></select></div></div>
@@ -14394,7 +14393,7 @@ const CHANGELOG = [
   { v: '1.15.0', d: '2026-11-16', items: ['Verified albums: digital albums from the Store, the Marketplace, a QR card or your own Publish carry a green verified seal. Albums you add from files are Local. Everything already in your Digital albums is verified.', 'Digital albums: filter All, Verified or Local.', 'Music Store: sxteen ways – Movie is free. Get adds a verified copy to your library; the QR card gives the same album.'] },
   { v: '1.14.1', d: '2026-11-16', items: ['CD Creator: new CD100 template set (CD100 booklet, CDT100 tray card, UD100 disc). Guides follow the printer’s templates: bleed, trim, safety, spine folds, the spine window inside the tray card, and the disc’s print rings. Print files use ⅛ in bleed and a full 122 mm disc square.', 'New CDs use the CD100 set. Existing CDs stay on Classic; switch any CD under Template in the side panel.', 'Rolled back the 1.14.0 case look.'] },
   { v: '1.14.0', d: '2026-11-16', items: ['CD case look updated (rolled back in 1.14.1).'] },
-  { v: '1.13.9', d: '2026-11-16', items: ['Store pages: right-clicking the CD case no longer opens the CD Creator’s editing menu.', 'Convert: YouTube links work again. Compass Music Player gives the link tool its own built-in JavaScript runtime (YouTube now requires one), keeps the tool up to date weekly, and shows the real error instead of a warning.'] },
+  { v: '1.13.9', d: '2026-11-16', items: ['Store pages: right-clicking the CD case no longer opens the CD Creator’s editing menu.', 'Convert shows the real error instead of a warning.'] },
   { v: '1.13.8', d: '2026-11-16', items: ['Project pages are tighter so a full album fits on one screen without scrolling.', 'Artists: a song counts for the artist in its own Artist field, then the one in an "Artist - Song" title, and only then the project’s artist (folders don’t count). A song titled "Travis Scott - …" no longer counts as Latto just because it sits in a Latto project.', 'Artist page: All N songs shows every song counted for that artist, so you can check and fix them.'] },
   { v: '1.13.7', d: '2026-11-16', items: ['Reordering songs only animates the disc you’re moving them on; the other discs stay still.'] },
   { v: '1.13.6', d: '2026-11-16', items: ['Publish moves the project out of Projects: you get the digital album in Digital albums and the project in Archive. New version in Archive brings it back to work on.'] },
@@ -14416,7 +14415,7 @@ const CHANGELOG = [
   { v: '1.11.3', d: '2026-11-15', items: ['New Compass logo: a disc and a compass in one.'] },
   { v: '1.11.2', d: '2026-11-15', items: ['Artists tab redesigned: artists down the side with round pictures; each artist page has a header image, their picture, your play count and their 10 most played songs, and their albums and projects, with Play and Shuffle. Add or change the picture and header with the image button.', 'Removed the automatic Deezer photo lookup for now.'] },
   { v: '1.11.1', d: '2026-11-15', items: ['Library: new Artists tab (between All songs and Stats): artists down the side, and each artist gets a page with their picture, a header image, how often you played them, and their songs, most played first. Add your own pictures with the image button on the header. Songs named "Artist - Title" count for that artist.', 'CD player moved to a button at the top, left of Scan QR.'] },
-  { v: '1.11.0', d: '2026-11-15', items: ['Convert: turn a YouTube or video link, a video file or an audio file into an MP3 or WAV. Save it to All songs, a project, or a folder you choose. Library › Convert.', 'Right-click anywhere on a project page, or a project in the sidebar, to Add a track: search your songs, or get one from a link or file.', 'Sort by artist: in the Library project grid and in All songs.'] },
+  { v: '1.11.0', d: '2026-11-15', items: ['Convert: turn a video file or an audio file into an MP3 or WAV. Save it to All songs, a project, or a folder you choose. Library › Convert.', 'Right-click anywhere on a project page, or a project in the sidebar, to Add a track: search your songs, or get one from a link or file.', 'Sort by artist: in the Library project grid and in All songs.'] },
   { v: '1.10.1', d: '2026-11-15', items: ['Launcher: the FL Studio tile buttons fit again (Projects is now a folder icon).'] },
   { v: '1.10.0', d: '2026-11-15', items: ['Compass tokens (preview): albums you own show a Verified badge with their edition (open, or numbered like #014/500). Click it for the full ownership history.', 'Lend an album to someone for 24 hours, 7 days or 30 days (free or paid). While it is out, you can\'t play it; it comes back on its own when time runs out, or they can return it early.', 'Sell tradable collector editions in the Store\'s new Resale tab. Every sale pays the artist 5% and Compass 2.5%; the seller gets 92.5%. No $0 transfers.', 'Release settings: open or numbered collector editions, whether owners can lend or resell, and Stop selling (people who bought it keep it).', 'Settings › Ownership › Load sample tokens to try it all. Runs on this computer for now; the server version comes next.'] },
   { v: '1.9.3', d: '2026-11-14', items: ['Export button on every project and digital album, next to Share.', 'Digital albums: no more Read-only bar, and no Status or Added columns.'] },
@@ -18432,7 +18431,7 @@ function upPaint() { if (!UP.force && (UP.quiet || !(S.prefs && S.prefs.upHide =
   if (UP.min) { const it = L[cur >= 0 ? cur : Math.max(0, done - 1)] || L[0], p2 = UP.done && !UP.err ? 100 : it.st === 'done' ? 100 : Math.round(it.pct);
     const verb = UP.label || 'Uploading', n2 = UP.done ? all : Math.min(all, done + 1);
     el.innerHTML = `<button class="up-pill" data-act="up-min" title="${UP.err ? esc(UP.err) : verb + ' · ' + n2 + ' of ' + all + ' · click for details'}"><span class="up-pt"><b>${UP.err ? verb + ' stopped' : UP.done ? (all > 1 ? 'All done' : 'Done') : esc(it.name)}</b><small>${UP.done && !UP.err ? esc(all > 1 ? all + ' files' : it.name) : verb + (all > 1 ? ' · ' + n2 + ' of ' + all : '')}</small></span><span class="up-rw ${UP.err ? 'err' : UP.done ? 'ok' : ''}"><span class="up-ring" style="--p:${UP.done ? 100 : p2}"></span><span class="up-in">${UP.err ? ico('x', 13) : UP.done ? ico('check', 14) : p2 + '<small>%</small>'}</span></span></button>${UP.done ? `<button class="up-x" data-act="up-close" aria-label="Close" title="Close">${ico('x', 12)}</button>` : ''}`; return; }
-  const verb = UP.label || 'Uploading', what = { Converting: 'Converting and downloading', Uploading: 'Uploading to the cloud', Downloading: 'Downloading from the cloud', Exporting: 'Exporting', Saving: 'Saving', Importing: 'Importing into the project', 'Sending to your phone': 'Sending to your phone' }[verb] || verb; el.innerHTML = `<header><b>${UP.err ? verb + ' stopped' : UP.done ? 'All done' : what}</b><small>${UP.err ? esc(UP.err) : `${done} of ${all}`}</small><button class="ico" data-act="up-min" aria-label="Fold" title="Fold">${ico('down', 14)}</button>${UP.done ? `<button class="ico" data-act="up-close" aria-label="Close" title="Close">${ico('x', 13)}</button>` : ''}</header>
+  const verb = UP.label || 'Uploading', what = { Converting: 'Converting and downloading', Uploading: 'Uploading to the cloud', Downloading: 'Downloading from the cloud', Exporting: 'Exporting', Saving: 'Saving', Importing: 'Importing into the project', 'Sending to your phone': 'Sending to your phone' }[verb] || verb; el.innerHTML = `<header><b>${UP.err ? verb + ' stopped' : UP.done ? 'All done' : what}</b><small>${UP.err ? esc(UP.err) : `${done} of ${all}`}</small>${verb === 'Converting' && !UP.done && UI.convBusy ? `<button class="btn sm" data-act="cv-cancel" title="Stop converting">Cancel</button>` : ''}<button class="ico" data-act="up-min" aria-label="Fold" title="Fold">${ico('down', 14)}</button>${UP.done ? `<button class="ico" data-act="up-close" aria-label="Close" title="Close">${ico('x', 13)}</button>` : ''}</header>
     <span class="up-all"><i style="width:${pct}%"></i></span>${UP.min ? '' : `<ul>${show.map(row).join('')}</ul>${all > from + 4 ? `<p class="faint small">${all - from - 4} more waiting</p>` : ''}`}`;
   { const el = $('#upw'); if (el) document.body.style.setProperty('--upwh', el.offsetHeight + 'px'); } // toasts sit above the upload widget
 }
@@ -20471,25 +20470,15 @@ async function addAudioBlob(blob, title, colId, place) {
   if (c && !isMine(c)) { if (place === 'inst') c.inst = [...(c.inst || []), t.id]; else if (place === 'cuts') c.cuts = [...(c.cuts || []), t.id]; else c.tracks.push(t.id); }
   save(); queueAnalysis([keyOf(t)]); return t;
 }
-/* the link tool (yt-dlp): the app shell fetches it on first use, so a link's first Convert used to wait for it ("i hate that"). The page now asks
-   for it in the background 20 s after the app opens (a link that can't load: the shell fetches the tool, then yt-dlp gives up at once), so Convert
-   works straight away. Again after 6 days, like the shell's own weekly refresh; not marked done when the tool itself couldn't be fetched (offline). */
-const YTW = { p: null };
-function ytWarm() { if (YTW.p || !(window.tpDesktop && tpDesktop.conv && tpDesktop.conv.link)) return; let last = 0; try { last = +localStorage.getItem('compass.ytWarm') || 0; } catch (e) { }
-  if (Date.now() - last < 6 * 864e5 || navigator.onLine === false) return;
-  YTW.p = tpDesktop.conv.link('https://warmup.compass.invalid/').then(r => { if (!(r && !r.ok && /link tool \(yt-dlp\)|fetch failed/i.test(r.error || ''))) try { localStorage.setItem('compass.ytWarm', String(Date.now())); } catch (e) { } }, () => { }).then(() => { YTW.p = null; }); }
-setTimeout(ytWarm, 20000);
 const convTitle = name => String(name || 'Untitled').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s*[\[(](official( music)? (video|audio)|lyrics?( video)?|visualizer|hd|4k)[\])]/ig, '').trim() || 'Untitled';
 async function convRun() {
   const cvPlace = ($('#cv-place') || {}).value || 'inst', cvNew = []; /* owner: where it goes, read before the window can close */
   const st = t => { const e = $('#cv-st'); if (e) e.textContent = t; }, fmt = ($('#modal [data-act="cv-fmt"].on') || { dataset: { k: 'mp3' } }).dataset.k, dest = ($('#cv-dest') || {}).value || 'songs';
-  const url = ($('#cv-url') || {}).value ? $('#cv-url').value.trim() : '', files = UI.convFiles || [], jobs = [];
-  if (url) jobs.push({ link: url }); files.forEach(f => jobs.push({ file: f }));
-  if (!jobs.length) return toast('Paste a link or choose a file first');
-  if (url && !(window.tpDesktop && tpDesktop.conv)) return toast('Links need the Compass Music Player desktop app');
+  const files = UI.convFiles || [], jobs = []; files.forEach(f => jobs.push({ file: f }));
+  if (!jobs.length) return toast('Choose a file first');
   if (UI.convBusy) return toast('A conversion is already running. Its progress is at the bottom of the window.');
   /* owner: Convert closes the window right away; the work goes on in the background and its progress shows in the transfer status */
-  UI.convBusy = true; let done = 0, last = null, np = null; closeModal(); toast('Converting in the background. You can keep working.');
+  UI.convBusy = true; UI.convCancel = false; let done = 0, last = null, np = null; closeModal(); toast('Converting in the background. You can keep working.');
   jobs.forEach((j, i) => { j.k = 'cv' + i; }); upStart(jobs.map(j => ({ k: j.k, name: j.link ? 'Link: ' + j.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : convTitle(j.file.name), size: 1, noSize: true })), 'Converting'); UP.force = true; UP.min = false; upPaint();
   const upName = (j, n) => { const it = UP.items.find(x => x.k === j.k); if (it && n && it.name !== n) { it.name = n; UP.sig0 = ''; const e = $('#upw'); if (e) e.dataset.sig = ''; upPaint(); } };
   /* owner: Save to › New project: made on the first song, named after the playlist (or the link's or first file's title) */
@@ -20497,19 +20486,18 @@ async function convRun() {
   for (const j of jobs) {
     try {
       let ab, name; upStep(j.k, 'up');
-      if (j.link) { st('Downloading from the link…'); await (YTW.p || Promise.resolve()); const r = await tpDesktop.conv.link(j.link); if (!r || !r.ok) throw new Error((r && r.error) || 'Download failed'); j.r = r; ab = r.data.buffer.slice(r.data.byteOffset, r.data.byteOffset + r.data.byteLength); name = r.name; }
-      else { ab = await j.file.arrayBuffer(); name = j.file.name; } j.r = j.r || null;
+      if (UI.convCancel) throw new Error('cancelled'); ab = await j.file.arrayBuffer(); name = j.file.name; j.r = null;
       upName(j, convTitle(name)); upProg(j.k, .4); st(`Reading ${convTitle(name)}…`); const buf = await decodeAny(ab).catch(() => { throw new Error(`${convTitle(name)} has no audio Compass Music Player can read`); });
-      st(`Making ${fmt.toUpperCase()}…`); const out = fmt === 'wav' ? encWav(buf) : await encMp3(buf, p => { st(`Making MP3… ${Math.round(p * 100)}%`); upProg(j.k, .5 + p * .45); }), title = convTitle(name);
+      st(`Making ${fmt.toUpperCase()}…`); const out = fmt === 'wav' ? encWav(buf) : await encMp3(buf, p => { if (UI.convCancel) throw new Error('cancelled'); st(`Making MP3… ${Math.round(p * 100)}%`); upProg(j.k, .5 + p * .45); }), title = convTitle(name);
       if (dest === 'folder') { // bh-embed-art: write the title (and, when converting inside a project, its album name + cover) into the file
         const cc = col((UI.modal && UI.modal.x || {}).colId), cArt = cc ? await coverArt(cc.cover) : null;
         const bytes = tagSong(await out.arrayBuffer(), fmt, { n: 1, of: 1, title, artist: cc ? projArtist(cc) : '', album: cc ? cc.name : '', year: cc && cc.targetDate ? (cc.targetDate + '').slice(0, 4) : '', comment: '', art: cArt });
         const r = await tpDesktop.conv.save(title + '.' + fmt, bytes, S.convDir || '', !S.convDir); if (!r) throw new Error('No folder chosen'); S.convDir = r.dir; save(); last = r.file; }
       else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest, dest === 'songs' || dest === 'newproj' ? 'tracks' : cvPlace); if (last && last.id) cvNew.push(last.id);
       done++; upStep(j.k, 'done');
-    } catch (e) { upStep(j.k, 'err'); toast(e.message || String(e)); }
+    } catch (e) { upStep(j.k, 'err'); if (e && e.message === 'cancelled') { UI.convCancel = true; continue; } toast(e.message || String(e)); }
   }
-  UI.convBusy = false; upEnd(); setTimeout(() => { UP.force = false; }, 6000);
+  UI.convBusy = false; if (UI.convCancel) { UI.convCancel = false; upEnd(); setTimeout(() => { UP.force = false; }, 1500); toast(done ? `Conversion cancelled. ${done} file${done > 1 ? 's were' : ' was'} already added.` : 'Conversion cancelled.'); if (!done) return; } upEnd(); setTimeout(() => { UP.force = false; }, 6000);
   if (!done) { toast('Nothing was converted.'); return; }
   UI.convFiles = []; if (np) { S.view = 'collection'; S.colId = np.id; } refresh();
   const cc = dest !== 'songs' && dest !== 'folder' && (np || col(dest)), where = cc ? cc.name + (np ? '' : cvPlace === 'inst' ? ' › Instrumentals' : cvPlace === 'cuts' ? ' › Undesignated' : ' › tracklist') : 'All songs';
@@ -21108,7 +21096,7 @@ async function utCoverBlob(path) { // through the worker: the desktop page can't
    album) or as a Project. The worker reads the link (src/untitled.js, src/soundcloud.js); the page downloads each file through it (lkFile) and the
    cover through utCoverBlob, then adds the songs like any added audio (newTrack, DB.put, probeDur, copyToDataFolder).
    Untitled: only when the owner turned downloads on and did not require accounts (the worker offers no file otherwise: canImport). Anything else
-   gets one formal line and nothing is imported. SoundCloud: only songs the artist made free to download; the others are listed. No YouTube here.
+   gets one formal line and nothing is imported. SoundCloud: only songs the artist made free to download; the others are listed.
    UI.utTest (json, cover, audio) stands in for the network in tests. The desktop's own Untitled window reads titles and the cover only, never the
    download settings, so it is not used for this. */
 const LK_UT = /^(https:\/\/)?(www\.)?untitled\.stream\/\S+$/i, LK_SC = /^(https:\/\/)?((www|m|on)\.)?soundcloud\.com\/\S+$/i;
@@ -21130,7 +21118,7 @@ function lkZipPick() {
     if (kind === 'album') Object.assign(c, { mine: true, fromProject: false, released: true, type: 'album' }); if (UI.lkLink) c.source = UI.lkLink;
     S.cols.push(c); save(); closeModal(); toast(`Adding ${c.name} to your Library…`); await importZipInto(c, [f]);
     if (!(c.tracks || []).length) { S.cols = S.cols.filter(x => x !== c); save(); refresh(); return toast('No songs were found in that zip, so nothing was added.'); }
-    S.view = 'collection'; S.colId = c.id; save(); refresh(); };
+    S.view = 'collection'; S.colId = c.id; save(); refresh(); toast(`${c.name} was added with ${plural(c.tracks.length, 'song')}.${(c.covers || []).length ? '' : ' Add a cover from the project page.'}`); };
   inp.click();
 }
 const lkJson = (p, b) => { const C = UI.utTest || CLD(); return C ? C.json('POST', p, b) : Promise.resolve({ ok: false, error: 'Sign in to your Compass account to add music by link.' }); };
@@ -22564,6 +22552,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cv-pick': { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'audio/*,video/*,.mkv,.webm,.mp4,.mov,.m4a,.flac'; inp.onchange = () => { UI.convFiles = [...inp.files]; const s2 = $('#cv-files'); if (s2) s2.textContent = UI.convFiles.map(f => f.name).join(', '); }; inp.click(); break; }
     case 'cv-ok': if ((($('#lk-url') || {}).value || '').trim()) { lkGo(); break; } if (!UI.convBusy) convRun(); break; /* owner: one Convert button; a link in Add to Library by link is added to the Library */
     case 'lk-zip': lkZipPick(); break;
+    case 'cv-cancel': UI.convCancel = true; el.disabled = true; el.textContent = 'Cancelling…'; break;
     case 'lk-go': lkGo(); break; /* bh-linkadd */
     case 'lk-kind': { $$('#modal [data-act="lk-kind"]').forEach(b => b.classList.toggle('on', b === el)); S.lkKind = k; applySlides(); break; }
     case 'add-track': openModal('addtrack', id || S.colId); break;

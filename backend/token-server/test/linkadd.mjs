@@ -91,7 +91,7 @@ ok('the cover is a picture decided by its bytes', cv.s === 200 && cv.h.get('cont
 ok('artwork is asked for at 500 px', outbound.some(x => /artworks-set-t500x500\.jpg/.test(x.url)));
 ok('a single song link is refused with one plain line', (await sc('https://soundcloud.com/mo/one-song')).s === 400);
 ok('an artist page is refused', (await sc('https://soundcloud.com/mo')).s === 400);
-ok('a link that is not SoundCloud is refused (YouTube too)', (await sc('https://www.youtube.com/playlist?list=PL1')).s === 400 && (await sc('https://evil.example.net/soundcloud.com/mo/sets/x')).s === 400 && (await sc('http://soundcloud.com/mo/sets/tape-one')).s === 400 || (await sc('http://soundcloud.com/mo/sets/tape-one')).s === 200);
+ok('a link that is not SoundCloud is refused', (await sc('https://video.example.com/playlist?list=PL1')).s === 400 && (await sc('https://evil.example.net/soundcloud.com/mo/sets/x')).s === 400 && (await sc('http://soundcloud.com/mo/sets/tape-one')).s === 400 || (await sc('http://soundcloud.com/mo/sets/tape-one')).s === 200);
 ok('an unknown playlist is a clear 404', (await sc('https://soundcloud.com/mo/sets/missing')).s === 404);
 ok('signed out is refused', (await call('/v1/soundcloud/peek', { body: { url: SET } })).s === 401);
 ok('GET on peek is refused', (await call('/v1/soundcloud/peek', { as: U })).s === 405);
