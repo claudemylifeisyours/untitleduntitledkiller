@@ -28,6 +28,7 @@ const ADMIN_HANDLE = 'sxteenways';
 import { artistNext } from './artists.js';
 import { friendsInbox } from './messages.js';
 import { activityFor, presenceDrop } from './presence.js';
+import { veteranBadges, officialCommunities, syncVeterans } from './badges.js';
 const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(u);
 const rand = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 const len = s => [...s].length;
@@ -180,7 +181,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin, c
     return { uid: row.uid, handle: row.handle || null, name: row.name, bio: row.bio, location: row.location, website: row.website, instagram: row.instagram || '', tiktok: row.tiktok || '', birth: row.birth || null, birth_vis: row.birth_vis, joined: row.joined,
       avatar: pic(row.avatar), banner: pic(row.banner), verified: !!row.verified, founder: isFounder(row.handle), private: !!row.private, roles: row.roles ? row.roles.split(',') : [], artist: row.artist, skin: SKINS_GONE.includes(row.skin) ? 'dk' : row.skin || null, /* a profile saved on a deleted style reads as Movie */ tone: row.tone || null,
       show_collection: !!row.show_collection, updated: row.updated, counts: countsOut(c), requests: c.requests,
-      artist_on: !!row.artist_on, artist_next: artistNext(row) }; // 021: the artist profile is switched on here; its page settings are at /v1/me/artist
+      artist_on: !!row.artist_on, artist_next: artistNext(row), veteran: (await veteranBadges(env, [row.uid]))[row.uid] || null, official_community: (await officialCommunities(env, [row.uid]))[row.uid] || null }; // 021; 038: CMP Veteran place, official community: the artist profile is switched on here; its page settings are at /v1/me/artist
   }
   // claim or change a handle in one step; the old one is free as soon as this returns. Releases follow their artist to the new handle.
   async function setHandle(row, raw, admin) {
@@ -243,7 +244,9 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin, c
       return json({ users: page.map(x => ({ ...cardOf(x), ...(viewer ? { following: x.uid === viewer ? null : x.rel_following || null, followsYou: !!x.rel_follows_you, friend: x.uid !== viewer && x.rel_following === 'ok' && !!x.rel_follows_you, me: x.uid === viewer } : {}) })), next: more ? last.f_at + '-' + last.uid : null });
     }
     const c = await counts(row), out = { ...cardOf(row), counts: countsOut(c) };
+    { const vb = await veteranBadges(env, [row.uid]); out.veteran = vb[row.uid] || null; } // 038: a CMP Veteran's place (1 to 100)
     if (see) {
+      { const oc = await officialCommunities(env, [row.uid]); out.official_community = oc[row.uid] || null; } // 038: the community this artist marked official
       const birthOk = self || row.birth_vis === 'public' || (row.birth_vis === 'followers' && r && r.following === 'ok');
       const rels = (await DB.prepare('SELECT id, title, artist, cover, free, price, created FROM releases WHERE artist_user = ? AND listed = 1 ORDER BY created DESC').bind(row.handle).all()).results;
       Object.assign(out, { location: row.location, website: row.website, instagram: row.instagram || '', tiktok: row.tiktok || '', birth: birthOk ? row.birth || null : null, joined: row.joined, banner: pic(row.banner), roles: row.roles ? row.roles.split(',') : [], artist: row.artist, artist_on: !!row.artist_on,
@@ -394,7 +397,9 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin, c
     if (p === '/v1/admin/profile/verified') {
       if (typeof v.verified !== 'boolean') return bad('verified must be true or false', 'verified');
       const t = await byHandle(v.handle); if (!t) return fail(404, 'No such profile');
-      await DB.prepare('UPDATE profiles SET verified = ?, updated = ? WHERE uid = ?').bind(v.verified ? 1 : 0, Date.now(), t.uid).run();
+      { const now = Date.now(); try { await DB.prepare('UPDATE profiles SET verified = ?1, updated = ?2, verified_at = CASE WHEN ?1 = 1 THEN COALESCE(verified_at, ?2) ELSE verified_at END WHERE uid = ?3').bind(v.verified ? 1 : 0, now, t.uid).run(); }
+        catch (e) { if (!/no such column/i.test(String(e && e.message))) throw e; await DB.prepare('UPDATE profiles SET verified = ?, updated = ? WHERE uid = ?').bind(v.verified ? 1 : 0, now, t.uid).run(); } // before migration 038
+        if (v.verified) await syncVeterans(env); } // 038: the first 100 verified artists become CMP Veterans
       return json({ ok: true, handle: t.handle, verified: v.verified });
     }
     if (p === '/v1/admin/profile/rename') { // any handle, reserved ones too

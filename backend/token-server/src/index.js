@@ -42,6 +42,7 @@ import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // gr
 import { presenceRoute, presenceCleanup } from './presence.js'; // activity status on Social profiles (bh-presence)
 import { communitiesRoute } from './communities.js'; // Communities (migration 036)
 import { streamRoute, tipsWebhook } from './stream.js'; // The Stream and Tips (migration 036)
+import { stream2Route } from './stream2.js'; // Regional and Global Stream, CMP Veterans, seasons (migration 038)
 import { panelRoute } from './panel-api.js'; // the admin panel's own routes: overview, logs, reports, audit, album folders (src/admin.js is the page)
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 const fail = (status, error) => json({ error }, status);
@@ -187,6 +188,7 @@ async function route(req, env, ctx) {
   { const se = await searchRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env) }); if (se) return se; } // search (src/search.js)
   { const st = await streamRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env) }); if (st) return st; } // The Stream: picks, suggested artists, songs, timed comments, tips (src/stream.js)
   { const co = await communitiesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env) }); if (co) return co; } // Communities (src/communities.js)
+  { const s2 = await stream2Route(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env) }); if (s2) return s2; } // Regional and Global Stream, Veterans, seasons (src/stream2.js)
   { const fx = await feed2Route(req, env, { json, fail, signedIn: () => firebaseUser(req, env), waitUntil }); if (fx) return fx; } // the X side of the feed (src/feed2.js); before posts
   { const po = await postsRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), waitUntil }); if (po) return po; } // posts and the feed (src/posts.js); before profiles, which owns the rest of /v1/u/ and /v1/pub/
   { const pe = await presenceRoute(req, env, p, m, { firebaseUser, json, fail }); if (pe) return pe; } // /v1/me/presence (src/presence.js); checks sign-in itself
