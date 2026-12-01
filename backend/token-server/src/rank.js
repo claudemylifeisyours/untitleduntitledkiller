@@ -8,6 +8,7 @@
 //
 // A candidate: { id, author, created, likes, replies, plays, saves, reposts, quotes, song, pics, release, rel, proof, aff, own }
 //   rel   'friend' | 'following' | 'out' (out of network) | 'self'
+//   fof   how many of the people the viewer follows follow this author, who the viewer doesn't follow (out of network)
 //   proof how many people the viewer follows liked, replied to, played, saved, reposted or quoted it (out-of-network evidence)
 //   aff   the viewer's own past actions on this author's posts: { likes, replies, plays, saves, reposts, quotes }
 //
@@ -22,7 +23,7 @@
 /** Weights of one action on a post. Replies and library saves say more than a like; a counted play (30 s heard) a bit less. */
 export const W = Object.freeze({ like: 1, reply: 3, save: 4, play: 0.75, repost: 2, quote: 3 });
 /** Affinity: what each of your own past actions on an author's posts adds (capped), and the boost a relation gives. */
-export const AFF = Object.freeze({ like: 0.2, reply: 0.5, play: 0.1, save: 0.6, repost: 0.4, quote: 0.5, cap: 2, friend: 2, following: 1.4, out: 1, self: 1, proof: 0.25, proofCap: 4 });
+export const AFF = Object.freeze({ like: 0.2, reply: 0.5, play: 0.1, save: 0.6, repost: 0.4, quote: 0.5, cap: 2, friend: 2, following: 1.4, out: 1, self: 1, proof: 0.25, proofCap: 4, fof: 0.35, fofCap: 4 });
 /** Recency: a post loses half its weight every HALF_LIFE_H hours. */
 export const HALF_LIFE_H = 8;
 /** Media: song posts first (it's a music app), then pictures, then an album card. */
@@ -41,7 +42,8 @@ export function engagement(c) {
 export function affinity(c) {
   const a = c.aff || {}, own = Math.min(AFF.cap, AFF.like * n0(a.likes) + AFF.reply * n0(a.replies) + AFF.play * n0(a.plays) + AFF.save * n0(a.saves) + AFF.repost * n0(a.reposts) + AFF.quote * n0(a.quotes));
   const relB = AFF[c.rel] || 1, proof = c.rel === 'out' ? 1 + AFF.proof * Math.min(AFF.proofCap, n0(c.proof)) : 1;
-  return (1 + own) * relB * proof;
+  const fof = c.rel === 'out' ? 1 + AFF.fof * Math.min(AFF.fofCap, n0(c.fof)) : 1; // 038: followed by people you follow
+  return (1 + own) * relB * proof * fof;
 }
 /** 0.5 ^ (age in hours / half-life). A post from the future (clock skew) counts as new. */
 export function decay(created, now, halfLifeH = HALF_LIFE_H) { const h = Math.max(0, (now - created) / 3600e3); return Math.pow(0.5, h / halfLifeH); }

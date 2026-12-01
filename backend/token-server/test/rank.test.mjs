@@ -95,3 +95,11 @@ test('search: exact handle, then friends, then following, then followers', () =>
     { handle: 'bob', followers: 1 }, { handle: 'abob', followers: 50 }, { handle: 'bobcat', followers: 10 }], 'bob');
   assert.deepEqual(R.map(x => x.handle), ['bob', 'xbob', 'bob_fan', 'bobby', 'bobcat', 'abob']);
 });
+
+test('circle (038): an out-of-network author followed by people you follow gets a boost, capped; in-network posts are not touched', () => {
+  const none = affinity(post('a', 'x', { rel: 'out' })), one = affinity(post('a', 'x', { rel: 'out', fof: 1 })), many = affinity(post('a', 'x', { rel: 'out', fof: 3 })), huge = affinity(post('a', 'x', { rel: 'out', fof: 99 }));
+  assert.ok(one > none && many > one && huge === affinity(post('a', 'x', { rel: 'out', fof: AFF.fofCap })), JSON.stringify({ none, one, many, huge }));
+  assert.equal(affinity(post('a', 'x', { rel: 'following', fof: 5 })), affinity(post('a', 'x', { rel: 'following' })));
+  const R = rankForYou([post('n', 'x', { rel: 'out', likes: 1 }), post('c', 'y', { rel: 'out', likes: 1, fof: 3 })], NOW);
+  assert.equal(R[0].id, 'c', 'the circle post comes first');
+});

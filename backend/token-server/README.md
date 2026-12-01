@@ -34,3 +34,10 @@ Tips use the same Stripe keys as the Store (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK
 - Money: Stripe's fee is read from the charge and comes out of the gross first; Compass keeps a percentage of the rest (default 15%, or 8% when the artist has an Artist plan or any paid storage plan). Both numbers are set in the admin panel (The Stream > Tips: what Compass keeps). Each tip stores the percentage it was paid under.
 - Payouts are Stripe transfers to the artist's Connect account (artist: Earnings > Get paid). They go out when the account is ready and the balance is at least $5. A tip refunded or disputed after it was paid out is netted off the artist's next payout. Partial refunds are not applied: refund a tip in full in Stripe.
 - Communities: the chat is an existing public channel of Messages that the owner links by its @username. Paid and supporter-only communities are not built yet; `communities.access`, `price_cents` and `community_members.tier` are kept for them.
+
+## The Stream, part 2 (migration 038)
+Apply `migrations-038-ideas.sql` (after 037) **before** deploying: `wrangler d1 execute compass-ledger --remote --file migrations-038-ideas.sql`. Routes: `src/stream2.js` (Regional, Global, CMP Veterans, seasons), `src/communities.js` (genre chats, artist official communities), `src/badges.js`.
+- Genre chats: one official community per genre, made by the system on first use from the genre list (admin: The Stream > Genre chats). Joining one never counts against the one-community rule.
+- Regional uses only the country (and state where the list has them) a person picks; the admin panel shows counts per region, never who. Global is a plain-text public room with slow mode, mutes, bans and a clear button (The Stream > Global room).
+- CMP Veterans: the first 100 verified artist profiles by `profiles.verified_at`; the admin can give or take away a place and pick a song (The Stream > CMP Veterans).
+- Seasonal themes: dates and on/off are set in The Stream > Seasonal themes; the apps fall back to the same defaults when the worker is old.

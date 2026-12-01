@@ -58,6 +58,7 @@ import { hit, clientIp, slowDown, parseRange } from './limits.js';
 import { mutesOn, notMuted } from './profiles.js';
 import { rankForYou, rankCursor, readRankCursor } from './rank.js';
 import { communityPostOk, communityBadges } from './communities.js'; // posting into a community (036)
+import { veteranBadges } from './badges.js'; // CMP Veterans badge (038)
 import { streamNotifQueries } from './stream.js'; // tips and timed comments in Notifications (036)
 import { extrasFor, pollOut, extrasOnCreate, extrasOnDelete, previewLater, followingFeed, profileTab, notifQueries, trending, cleanPoll, THREAD_MAX } from './feed2.js'; // bh-social-x (025)
 import { previewOut } from './linkpreview.js';
@@ -196,9 +197,9 @@ function songOut(r) {
 /** Posts as apps get them. viewer: who reads (polls, quotes); opt.nested: a quoted post (its own quote isn't embedded again). */
 export async function postsOut(env, rows, viewer, opt = {}) {
   if (!rows.length) return [];
-  const rels = await releasesOf(env, rows.map(r => r.release)), CB = await communityBadges(env, rows.map(r => r.uid)), X = await extrasFor(env, opt.nested ? rows.map(r => ({ ...r, quote_of: null })) : rows, viewer), now = Date.now();
+  const rels = await releasesOf(env, rows.map(r => r.release)), CB = await communityBadges(env, rows.map(r => r.uid)), VB = await veteranBadges(env, rows.map(r => r.uid)), X = await extrasFor(env, opt.nested ? rows.map(r => ({ ...r, quote_of: null })) : rows, viewer), now = Date.now();
   const online = await onlineViews(env, rows.map(r => r.uid)); // bh-presence: the dot next to a name
-  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle), artist: !!r.a_artist_on, community: CB[r.uid] || null, ...(online.has(r.uid) ? { online: true, activity: online.get(r.uid) } : {}) }, text: r.text,
+  return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle), artist: !!r.a_artist_on, community: CB[r.uid] || null, veteran: VB[r.uid] || null, ...(online.has(r.uid) ? { online: true, activity: online.get(r.uid) } : {}) }, text: r.text,
     media: (() => { try { return (JSON.parse(r.media || '[]') || []).map(m => ({ url: pic(m.key), w: m.w, h: m.h })); } catch (e) { return []; } })(),
     release: r.release ? rels[r.release] || null : null, song: songOut(r), reply_to: r.reply_to || null, community: r.community || null, created: r.created, likes: r.likes, liked: !!r.a_liked, replies: r.replies,
     reposts: r.reposts || 0, reposted: !!r.a_reposted, quotes: r.quotes || 0, bookmarked: !!r.a_bookmarked, views: r.views || 0, edited: r.edited || null,
@@ -222,7 +223,7 @@ export const visible = (env, viewer, id) => env.DB.prepare(`SELECT ${COLS}, p.ui
    so page 2 comes from the same ranking as page 1. Bounded: at most FY.max candidates per request, each query has a LIMIT. */
 /* 025: reposts and quote posts as one list of actions (D1 allows only five terms in a UNION, so they share one) */
 const RQ = `(SELECT post, uid, at, 'reposts' k FROM reposts UNION ALL SELECT quote_of, uid, created, 'quotes' FROM posts WHERE quote_of IS NOT NULL)`;
-export const FY = Object.freeze({ window: 7 * 864e5, popWindow: 3 * 864e5, affWindow: 30 * 864e5, inN: 200, outN: 100, own: 3, max: 400 });
+export const FY = Object.freeze({ window: 7 * 864e5, popWindow: 3 * 864e5, affWindow: 30 * 864e5, inN: 200, outN: 100, circleN: 60, own: 3, max: 400 });
 export async function forYou(env, viewer, cursor, now = Date.now()) {
   const DB = env.DB, cur = cursor ? readRankCursor(cursor, now) : null, moment = cur ? cur.moment : now, offset = cur ? cur.offset : 0;
   const NM = notMuted(await mutesOn(env), 'x.uid'), since = moment - FY.window;
@@ -234,17 +235,21 @@ export async function forYou(env, viewer, cursor, now = Date.now()) {
     UNION SELECT sv.post FROM post_saves sv JOIN follows f ON f.follower = ?1 AND f.followee = sv.uid AND f.state = 'ok' WHERE sv.at > ?3 AND sv.at <= ?2
     UNION SELECT e.post FROM ${RQ} e JOIN follows f ON f.follower = ?1 AND f.followee = e.uid AND f.state = 'ok' WHERE e.at > ?3 AND e.at <= ?2`; /* 025: reposts and quotes by people you follow */
   const SEL = `SELECT x.id, x.uid, x.created, x.song IS NOT NULL sg, x.media IS NOT NULL pc, x.release IS NOT NULL rl`;
-  const [qIn, qOwn, qNet, qPop] = await DB.batch([
+  /* 038: people the people you follow follow, that you don't: their posts and songs join the picks (rel 'out', with the circle that brings them) */
+  const circleSet = await DB.prepare("SELECT value FROM settings WHERE key = 'foryou_circle'").first(), circleN = circleSet && circleSet.value === '0' ? 0 : FY.circleN; // the admin can turn it off (stream settings)
+  const CIRCLE = `x.uid IN (SELECT f2.followee FROM follows f1 JOIN follows f2 ON f2.follower = f1.followee AND f2.state = 'ok' WHERE f1.follower = ?1 AND f1.state = 'ok')`;
+  const [qIn, qOwn, qNet, qPop, qCir] = await DB.batch([
     DB.prepare(`${SEL} ${base} AND ${FOL} ORDER BY x.created DESC LIMIT ?4`).bind(viewer, moment, since, FY.inN),
     DB.prepare(`${SEL} ${base} AND x.uid = ?1 ORDER BY x.created DESC LIMIT ?4`).bind(viewer, moment, since, FY.own),
     DB.prepare(`${SEL} ${base} AND ${OUT} AND x.id IN (SELECT id FROM (${NET}) LIMIT 1000) ORDER BY x.created DESC LIMIT ?4`).bind(viewer, moment, since, FY.outN),
-    DB.prepare(`${SEL} ${base} AND ${OUT} AND x.created > ?5 ORDER BY (x.likes + 3 * x.replies + x.plays + 2 * x.reposts + 3 * x.quotes) DESC, x.created DESC LIMIT ?4`).bind(viewer, moment, since, FY.outN, moment - FY.popWindow)]);
+    DB.prepare(`${SEL} ${base} AND ${OUT} AND x.created > ?5 ORDER BY (x.likes + 3 * x.replies + x.plays + 2 * x.reposts + 3 * x.quotes) DESC, x.created DESC LIMIT ?4`).bind(viewer, moment, since, FY.outN, moment - FY.popWindow),
+    DB.prepare(`${SEL} ${base} AND ${OUT} AND ${CIRCLE} ORDER BY x.created DESC LIMIT ?4`).bind(viewer, moment, since, circleN)]);
   const rows = new Map(), add = (L, rel) => { for (const r of L.results) if (!rows.has(r.id) && rows.size < FY.max) rows.set(r.id, { ...r, rel }); };
-  add(qOwn, 'self'); add(qIn, 'in'); add(qNet, 'out'); add(qPop, 'out');
+  add(qOwn, 'self'); add(qIn, 'in'); add(qNet, 'out'); add(qCir, 'out'); add(qPop, 'out');
   if (!rows.size) return { posts: [], next: null, moment };
   const ids = JSON.stringify([...rows.keys()]), authors = JSON.stringify([...new Set([...rows.values()].map(r => r.uid))]), IDS = 'SELECT value FROM json_each(?1)';
   const BYF = t => `JOIN follows f ON f.follower = ?3 AND f.followee = ${t}.uid AND f.state = 'ok'`;
-  const [cL, cR, cP, cS, proof, aff, fr, cRP, cQ] = await DB.batch([
+  const [cL, cR, cP, cS, proof, aff, fr, cRP, cQ, cF] = await DB.batch([
     DB.prepare(`SELECT post, COUNT(*) n FROM post_likes WHERE post IN (${IDS}) AND at <= ?2 GROUP BY post`).bind(ids, moment),
     DB.prepare(`SELECT reply_to post, COUNT(*) n FROM posts WHERE reply_to IN (${IDS}) AND created <= ?2 GROUP BY reply_to`).bind(ids, moment),
     DB.prepare(`SELECT post, COUNT(*) n FROM post_plays WHERE post IN (${IDS}) AND at <= ?2 GROUP BY post`).bind(ids, moment),
@@ -262,20 +267,24 @@ export async function forYou(env, viewer, cursor, now = Date.now()) {
       UNION ALL SELECT x.uid, e.k FROM ${RQ} e JOIN posts x ON x.id = e.post WHERE e.uid = ?1 AND e.at > ?3 AND e.at <= ?2) WHERE a IN (SELECT value FROM json_each(?4)) AND a != ?1 GROUP BY a, k`).bind(viewer, moment, moment - FY.affWindow, authors),
     DB.prepare(`SELECT a.followee uid FROM follows a WHERE a.follower = ?1 AND a.state = 'ok' AND a.followee IN (SELECT value FROM json_each(?2)) AND EXISTS (SELECT 1 FROM follows b WHERE b.follower = a.followee AND b.followee = ?1 AND b.state = 'ok')`).bind(viewer, authors),
     DB.prepare(`SELECT post, COUNT(*) n FROM reposts WHERE post IN (${IDS}) AND at <= ?2 GROUP BY post`).bind(ids, moment),
-    DB.prepare(`SELECT quote_of post, COUNT(*) n FROM posts WHERE quote_of IN (${IDS}) AND created <= ?2 GROUP BY quote_of`).bind(ids, moment)]);
-  const M = q => new Map(q.results.map(r => [r.post, r.n])), L = M(cL), R = M(cR), P = M(cP), SV = M(cS), PR = M(proof), RP = M(cRP), QT = M(cQ), friends = new Set(fr.results.map(r => r.uid)), A = new Map();
+    DB.prepare(`SELECT quote_of post, COUNT(*) n FROM posts WHERE quote_of IN (${IDS}) AND created <= ?2 GROUP BY quote_of`).bind(ids, moment),
+    DB.prepare(`SELECT f2.followee a, COUNT(DISTINCT f1.followee) n FROM follows f1 JOIN follows f2 ON f2.follower = f1.followee AND f2.state = 'ok' WHERE f1.follower = ?1 AND f1.state = 'ok' AND f2.followee != ?1 AND f2.followee IN (SELECT value FROM json_each(?2)) GROUP BY f2.followee`).bind(viewer, authors)]);
+  const M = q => new Map(q.results.map(r => [r.post, r.n])), L = M(cL), R = M(cR), P = M(cP), SV = M(cS), PR = M(proof), RP = M(cRP), QT = M(cQ), friends = new Set(fr.results.map(r => r.uid)), FOF = new Map(circleN ? cF.results.map(r => [r.a, r.n]) : []), A = new Map();
   for (const r of aff.results) { const o = A.get(r.a) || {}; o[r.k] = r.n; A.set(r.a, o); }
   const cands = [...rows.values()].map(r => ({ id: r.id, author: r.uid, created: r.created, likes: L.get(r.id) || 0, replies: R.get(r.id) || 0, plays: P.get(r.id) || 0, saves: SV.get(r.id) || 0, reposts: RP.get(r.id) || 0, quotes: QT.get(r.id) || 0,
-    song: !!r.sg, pics: !!r.pc, release: !!r.rl, proof: PR.get(r.id) || 0, aff: A.get(r.uid) || {}, rel: r.rel === 'self' ? 'self' : r.rel === 'out' ? 'out' : friends.has(r.uid) ? 'friend' : 'following' }));
+    song: !!r.sg, pics: !!r.pc, release: !!r.rl, proof: PR.get(r.id) || 0, fof: FOF.get(r.uid) || 0, aff: A.get(r.uid) || {}, rel: r.rel === 'self' ? 'self' : r.rel === 'out' ? 'out' : friends.has(r.uid) ? 'friend' : 'following' }));
   const ranked = rankForYou(cands, moment), slice = ranked.slice(offset, offset + PAGE);
   if (!slice.length) return { posts: [], next: null, moment };
-  const sids = JSON.stringify(slice.map(c => c.id)), [gotQ, rbQ] = await DB.batch([DB.prepare(`SELECT ${COLS} FROM posts x JOIN profiles p ON p.uid = x.uid AND p.handle IS NOT NULL WHERE x.id IN (SELECT value FROM json_each(?2)) AND ${NOBLOCK}`).bind(viewer, sids),
+  const sids = JSON.stringify(slice.map(c => c.id)), sauth = JSON.stringify([...new Set(slice.filter(c => c.rel === 'out' && c.fof).map(c => c.author))]), [gotQ, rbQ, viaQ] = await DB.batch([DB.prepare(`SELECT ${COLS} FROM posts x JOIN profiles p ON p.uid = x.uid AND p.handle IS NOT NULL WHERE x.id IN (SELECT value FROM json_each(?2)) AND ${NOBLOCK}`).bind(viewer, sids),
     // who you follow reposted it (the newest such repost): "<name> reposted" instead of "Suggested for you"
     DB.prepare(`SELECT rp.post, MAX(rp.at) at, w.handle, w.name FROM reposts rp JOIN follows f ON f.follower = ?1 AND f.followee = rp.uid AND f.state = 'ok' JOIN profiles w ON w.uid = rp.uid AND w.handle IS NOT NULL
-      WHERE rp.post IN (SELECT value FROM json_each(?2)) AND rp.at <= ?3 AND NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.uid = ?1 AND mu.muted = rp.uid) GROUP BY rp.post`).bind(viewer, sids, moment)]);
+      WHERE rp.post IN (SELECT value FROM json_each(?2)) AND rp.at <= ?3 AND NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.uid = ?1 AND mu.muted = rp.uid) GROUP BY rp.post`).bind(viewer, sids, moment),
+    // 038: which of the people you follow follow this author (the circle that brings a post in)
+    DB.prepare(`SELECT f2.followee a, w.handle, w.name FROM follows f1 JOIN follows f2 ON f2.follower = f1.followee AND f2.state = 'ok' JOIN profiles w ON w.uid = f1.followee AND w.handle IS NOT NULL WHERE f1.follower = ?1 AND f1.state = 'ok' AND f2.followee IN (SELECT value FROM json_each(?2)) ORDER BY f1.at DESC LIMIT 300`).bind(viewer, sauth)]);
+  const VIA = new Map(); for (const r of viaQ.results) { const l = VIA.get(r.a) || VIA.set(r.a, []).get(r.a); if (l.length < 2) l.push({ handle: r.handle, name: r.name || '' }); }
   const got = gotQ.results, RB = new Map(rbQ.results.map(r => [r.post, r]));
   const byId = new Map(got.map(r => [r.id, r])), keep = slice.filter(c => byId.has(c.id)), posts = await postsOut(env, keep.map(c => byId.get(c.id)), viewer);
-  keep.forEach((c, i) => { const rb = RB.get(c.id); if (c.rel === 'out' && rb) posts[i].repost = { by: { handle: rb.handle, name: rb.name || '' }, at: rb.at }; else if (c.rel === 'out') posts[i].suggested = true; }); // out of your network: the app can say why it's there
+  keep.forEach((c, i) => { const rb = RB.get(c.id); if (c.rel === 'out' && rb) posts[i].repost = { by: { handle: rb.handle, name: rb.name || '' }, at: rb.at }; else if (c.rel === 'out') posts[i].suggested = true; if (c.rel === 'out' && c.fof && VIA.get(c.author)) posts[i].circle = { n: c.fof, via: VIA.get(c.author) }; }); // out of your network; circle: followed by people you follow: the app can say why it's there
   return { posts, next: offset + PAGE < ranked.length ? rankCursor(moment, offset + PAGE) : null, moment, ...(cursor && !cur ? { restarted: true } : {}) };
 }
 

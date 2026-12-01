@@ -20,6 +20,7 @@
 // page JSON: { tagline (<=120), accent '#rrggbb'|'', heroPos 0-100 (vertical focus), featured release id|'',
 //   top [{ r: release id, s: song file }] (<=10; empty = automatic), sections { latest, top, albums (also Singles & EPs), cds, about } (booleans),
 //   cdbg { kind: 'color'|'gradient'|'image', color '#rrggbb', color2 '#rrggbb' } }
+import { veteranBadges, officialCommunities } from './badges.js';
 import { isFounder, FIELDS } from './profiles.js'; // bh-feed-earth: founders' red badge (the list is in profiles.js)
 
 const YEAR = 365 * 864e5, HANDLE = /^[a-z0-9_.]{2,20}$/, HEX = /^#[0-9a-f]{6}$/i, CTRL = /[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/;
@@ -97,7 +98,8 @@ async function pageOf(env, handle, viewer) {
     social = row.handle ? { handle: row.handle, name: row.name || '', bio: see ? row.bio : '', avatar: row.avatar ? '/v1/pub/' + row.avatar.split('/').slice(1).join('/') : null, banner: see && row.banner ? '/v1/pub/' + row.banner.split('/').slice(1).join('/') : null,
       verified: !!row.verified, founder: isFounder(row.handle), private: !!row.private, followers, following, location: see ? row.location : '', website: see ? row.website : '', instagram: see ? row.instagram || '' : '', tiktok: see ? row.tiktok || '' : '' } : null; }
   const o = row ? ownOut(row) : { bio: '', location: '', website: '', instagram: '', tiktok: '', avatar: null };
-  return { handle, profile: !!row, self, name, verified: !!(row && row.verified), founder: !!row && isFounder(row.handle), avatar: o.avatar,
+  const vet = row ? (await veteranBadges(env, [row.uid]))[row.uid] || null : null, offc = row ? (await officialCommunities(env, [row.uid]))[row.uid] || null : null; // 038: CMP Veteran place, the official community
+  return { handle, profile: !!row, self, name, verified: !!(row && row.verified), founder: !!row && isFounder(row.handle), avatar: o.avatar, veteran: vet, official_community: offc,
     hero: pic(row && row.artist_hero), heroPhone: pic(page.heroM), cdbgImage: pic(row && row.artist_cdbg), bio: o.bio, location: o.location, website: o.website, instagram: o.instagram, tiktok: o.tiktok, social,
     page: pageOut(page), followers, following, latest, top, releases: out, appears: await appearsOn(env, handle, row && row.artist_on && row.artist ? row.artist : name), cds: out.filter(r => r.cdkit).map(r => r.id) };
 }
