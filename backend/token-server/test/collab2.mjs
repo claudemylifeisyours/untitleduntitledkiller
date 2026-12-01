@@ -59,9 +59,13 @@ await area('projectfiles', [pk('v1', [v1])]);
 let pf = (await api(FM, `/v1/collab/p/${PID}`)).j.areas.projectfiles.items[0];
 ok('one version: the package shows with its note and who sent it', pf.versions.length === 1 && pf.cur === 'v1' && pf.versions[0].by === 'Olivia' && pf.versions[0].note === 'first bounce' && pf.files[0].key === 'zip-v1', pf);
 ok('the zip downloads', (await (await dl(FM, 'zip-v1')).text()) === 'ZIPv1');
-await area('projectfiles', [pk('', [v1, v2])]);
+const pk1 = (await api(FM, '/v1/collab/mine')).j.shared[0].pkAt; await area('projectfiles', [pk('', [v1, v2])]);
+ok('a new version moves the project\'s pkAt ("New version available" for the recipient)', (await api(FM, '/v1/collab/mine')).j.shared[0].pkAt > pk1 && pk1 > 0, pk1);
+
 pf = (await api(FM, `/v1/collab/p/${PID}`)).j.areas.projectfiles.items[0];
 ok('a new zip for the same package is a new version of the SAME item, newest by default', pf.versions.length === 2 && pf.cur === 'v2' && pf.files[0].key === 'zip-v2' && (await api(FM, `/v1/collab/p/${PID}`)).j.areas.projectfiles.items.length === 1, pf);
+await area('projectfiles', [pk('v1', [v1, v2])]); const pk3 = (await api(FM, '/v1/collab/mine')).j.shared[0].pkAt; await area('projectfiles', [pk('v2', [v1, v2])]);
+ok('changing the shown version or re-publishing does not make a new-version tag', (await api(FM, '/v1/collab/mine')).j.shared[0].pkAt === pk3);
 ok('both versions stay downloadable', (await (await dl(FM, 'zip-v1')).text()) === 'ZIPv1' && (await (await dl(FM, 'zip-v2')).text()) === 'ZIPv2');
 await area('projectfiles', [pk('v1', [v1, v2])]); pf = (await api(FM, `/v1/collab/p/${PID}`)).j.areas.projectfiles.items[0];
 ok('the owner can switch the shown version (Change version)', pf.cur === 'v1' && pf.files[0].key === 'zip-v1');

@@ -177,7 +177,7 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
     shared.push(...kids); const who = await people(env, shared.map(s => s.owner));
     const counts = await Promise.all(own.map(async o => ({ m: (await db.prepare("SELECT COUNT(*) n FROM collab_members WHERE project = ? AND state = 'active'").bind(o.id).first()).n, c: (await db.prepare("SELECT COUNT(*) n FROM collab_contribs WHERE project = ? AND status IN ('pending', 'partial')").bind(o.id).first()).n })));
     return json({ owned: own.map((o, i) => ({ id: o.id, kind: o.kind || 'project', parent: o.parent || null, colId: o.col_id, name: o.name, members: counts[i].m, pending: counts[i].c })),
-      shared: shared.map(s => ({ id: s.id, kind: s.kind || 'project', parent: s.parent || null, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
+      shared: shared.map(s => ({ id: s.id, kind: s.kind || 'project', parent: s.parent || null, pkAt: levelOf({ owner: false, levels: cleanLevels(jp(s.levels, {})) }, 'projectfiles') >= 1 ? s.pk_at || null : null, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
   }
   if (p === '/v1/collab/projects' && m === 'POST') {
     const b = await readObj(req); if (!idOk(b.colId)) return fail(400, 'Bad project');
@@ -254,6 +254,8 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
         o.cur = o.versions.some(v => v.id === it.cur) ? it.cur : (o.versions.length ? o.versions[o.versions.length - 1].id : null); if (o.versions.length) o.files = (o.versions.find(v => v.id === o.cur) || o.versions[o.versions.length - 1]).files; }
       return o; });
     const clean = { v: 1, items, info: b.info && typeof b.info === 'object' && !Array.isArray(b.info) ? b.info : {}, at: now };
+    if (ar[1] === 'projectfiles') { const old = await readArea(env, pid, 'projectfiles'), seen = new Set((old.items || []).flatMap(i => (i.versions || []).map(v => i.id + ':' + v.id)));
+      if (items.some(i => (i.versions || []).some(v => !seen.has(i.id + ':' + v.id)))) await db.prepare('UPDATE collab_projects SET pk_at = ? WHERE id = ?').bind(now, pid).run(); } // a new package or version: recipients get the "New version available" tag
     await env.FILES.put(`collab/${pid}/area/${ar[1]}.json`, JSON.stringify(clean), { httpMetadata: { contentType: 'application/json' } });
     const stmts = [db.prepare('DELETE FROM collab_files WHERE project = ? AND area = ?').bind(pid, ar[1])];
     for (const it of items) for (const f of [...it.files, ...(it.versions || []).flatMap(v => v.files)]) stmts.push(db.prepare('INSERT OR REPLACE INTO collab_files (project, key, area, item, name, size) VALUES (?, ?, ?, ?, ?, ?)').bind(pid, f.key, ar[1], it.id, f.name, f.size));

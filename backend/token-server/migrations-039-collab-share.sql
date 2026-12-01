@@ -4,4 +4,6 @@
 -- Apply once (wrangler d1 execute compass-ledger --remote --file migrations-039-collab-share.sql). schema.sql has the same columns.
 ALTER TABLE collab_projects ADD COLUMN kind TEXT NOT NULL DEFAULT 'project';
 ALTER TABLE collab_projects ADD COLUMN parent TEXT;
+-- when a package last got a new version (the recipient's "New version available" tag)
+ALTER TABLE collab_projects ADD COLUMN pk_at INTEGER;
 CREATE INDEX IF NOT EXISTS collab_projects_parent ON collab_projects(parent);
