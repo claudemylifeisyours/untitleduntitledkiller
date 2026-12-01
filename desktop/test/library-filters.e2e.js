@@ -88,7 +88,7 @@ async function open() {
     await ev(() => { S.libTab = 'projects'; refresh(); }); await sleep(600);
     const card = await ev(() => { const c = S.cols.find(x => x.name === 'LF Project'), el = document.querySelector(`.acard[data-id="${c.id}"]`), d = el && el.querySelector('.acard-d');
       return d ? { text: d.textContent, want: fdate(c.targetDate), whole: d.scrollWidth <= d.clientWidth + 1, sub: el.querySelector('.acard-s').textContent } : null; });
-    ok(card && card.text === card.want && card.whole && !card.sub.includes(card.want), 'the date has its own line and shows whole', card);
+    ok(card && (card.text === card.want || card.text.endsWith(' · ' + card.want)) && card.whole && !card.sub.includes(card.want), 'the date line (with the song count in front) shows whole', card);
     await shot('lf-cards');
 
     console.log('Your menu (setup)');
@@ -115,7 +115,7 @@ async function open() {
       const pages = { sxteenways: { handle: 'sxteenways', profile: true, self: false, name: 'sxteen ways', verified: true, avatar: pic('#2a77d6', '#5fb0ff'), hero, page: {}, releases: [], top: [], followers: 1288 },
         lunapark_official: { handle: 'lunapark_official', profile: true, self: false, name: 'Luna Park', verified: false, avatar: pic('#7a3a8c', '#e07ab0'), hero: null, page: {}, releases: [], top: [], followers: 40 } };
       window.__calls = []; window.__offline = false;
-      UI.tokTest = { json: async (m, p) => { __calls.push(m + ' ' + p); await new Promise(r => setTimeout(r, 20)); if (__offline) return { ok: false, error: "Couldn't reach Compass" };
+      UI.tokTest = { json: async (m, p) => { if (/^\/v1\/artist\//.test(p)) __calls.push(m + ' ' + p); /* only the artist lookups: the app polls presence now and then */ await new Promise(r => setTimeout(r, 20)); if (__offline) return { ok: false, error: "Couldn't reach Compass" };
         const a = p.match(/^\/v1\/artist\/([^/?]+)$/); if (a && pages[decodeURIComponent(a[1])]) return { ok: true, data: JSON.parse(JSON.stringify(pages[decodeURIComponent(a[1])])) }; return { ok: false, error: 'Not found' }; } };
       UI.srv = null; UI.srvAt = 0; UI.agCache = {}; UI.artImg = {}; S.view = 'library'; S.libTab = 'artists'; UI.libArtist = 'sxteen ways'; refresh(); });
     await w.waitForFunction(() => document.querySelectorAll('.art-list .art-pf').length >= 2, null, { timeout: 15000 }).catch(() => { }); await sleep(400);

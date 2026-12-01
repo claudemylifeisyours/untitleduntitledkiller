@@ -207,9 +207,9 @@ async function outbound(req) {
   ok('full canvas: remembered when you come back', await A.w.evaluate(() => S.socFull === 'msg' && document.querySelector('.soc').dataset.full === 'msg'));
   await A.w.keyboard.press('Escape'); await sleep(300);
   ok('Esc: back to both columns', await A.w.evaluate(() => !S.socFull && document.querySelector('.soc').dataset.full === '' && getComputedStyle(document.querySelector('.soc-feed')).display !== 'none'));
-  await A.w.click('#soc-fh [data-act="soc-full"]');
+  await A.w.evaluate(() => act('soc-full', { dataset: { k: 'feed' } })); await sleep(300); /* the Stream header has no fill-the-page button any more (the column is 640 px, centred); the layout switch still exists */
   ok('full canvas: the feed can fill the page too', await A.w.evaluate(() => document.querySelector('.soc').dataset.full === 'feed' && getComputedStyle(document.querySelector('.soc-msg')).display === 'none'));
-  await A.w.click('#soc-fh [data-act="soc-full"]'); ok('its button brings back the split', await A.w.evaluate(() => !S.socFull));
+  await A.w.evaluate(() => act('soc-full', { dataset: { k: 'feed' } })); await sleep(300); ok('its button brings back the split', await A.w.evaluate(() => !S.socFull));
 
   /* infinite scroll: 30 more posts from bob, in the Following tab (newest first; For you keeps to the last week) */
   await A.w.evaluate(() => socTabSet('following', false));
