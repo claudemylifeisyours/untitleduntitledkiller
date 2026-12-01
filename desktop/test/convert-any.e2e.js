@@ -57,7 +57,7 @@ const magic = (b, fmt) => ({ mp3: () => b.slice(0, 3).toString() === 'ID3' || (b
     const pairs = [
       ['tone.wav', 'mp3', '320', 3], ['tone-cover.mp3', 'flac', '24-48', 3], ['tone-24.flac', 'wav', '16-44', 3], ['tone.m4a', 'ogg', '6', 3],
       ['clip.mp4', 'm4a', '192', 4], ['clip.webm', 'mp3', '192', 3], ['tone.wma', 'aiff', '24-44', 3], ['tone.opus', 'wav', '24-48', 3],
-      ['tone.wav', 'opus', '128', 3], ['tone-cover.mp3', 'm4a', '256', 3], ['clip.mp4', 'wav', '16-48', 4], ['tone-24.flac', 'mp3', '128', 3]];
+      ['tone.wav', 'opus', '128', 3], ['tone-cover.mp3', 'm4a', '256', 3], ['clip.mp4', 'wav', '16-48', 4], ['tone-24.flac', 'mp3', '128', 3], ['clip.mov', 'mp3', '192', 4], ['clip.mov', 'wav', '16-44', 4], ['clip.avi', 'm4a', '192', 4], ['clip-hevc.mov', 'mp3', '192', 3]];
     for (const [inp, fmt, q, secs] of pairs) {
       const before = new Set(fs.readdirSync(OUT)); await open(); const ms = await convert([inp], fmt, q, 'folder');
       const made = fs.readdirSync(OUT).filter(f => !before.has(f)), f = made[0] && path.join(OUT, made[0]), b = f ? fs.readFileSync(f) : Buffer.alloc(0), ext = fmt === 'aiff' ? 'aiff' : fmt;
