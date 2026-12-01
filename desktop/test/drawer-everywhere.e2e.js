@@ -107,7 +107,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     await ev(() => { UI.socBadge = 0; S.msgFloat = false; mfSync(); }); await sleep(200);
     ok(await ev(() => document.querySelector('#msgfab').hidden === true), 'with no unread messages the Message button is gone');
     ok(await ev(() => document.body.classList.contains('mf-zone')), 'its corner stays reserved for it even then');
-    ok(await ev(() => !!document.querySelector('#side .navbtn[data-view="social"]') && /^\s*Social/.test(document.querySelector('#side .navbtn[data-view="social"]').textContent)), 'Social (the way to Messages) is in the sidebar, named Social');
+    ok(await ev(() => !!document.querySelector('#side .navbtn[data-view="social"]') && /^\s*The Stream/.test(document.querySelector('#side .navbtn[data-view="social"]').textContent)), 'Social (the way to Messages) is in the sidebar, named The Stream');
     await ev(() => { UI.socBadge = 3; mfSync(); }); await sleep(250);
     ok(await ev(() => !document.querySelector('#msgfab').hidden && /Message/.test(document.querySelector('#msgfab').textContent)), 'with unread messages the button shows');
     ok(await ev(() => (document.querySelector('#msgfab .soc-badge') || {}).textContent === '3'), 'and carries a badge with the count');

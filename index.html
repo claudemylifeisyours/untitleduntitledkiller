@@ -1582,7 +1582,7 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cdr-tw { flex: none; display: grid; place-items: center; width: 16px; height: 26px; color: var(--pt3); } .cdr-tw:disabled { visibility: hidden; }
 .cdr-tl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 26px; padding-right: 6px; color: var(--pt2); font-size: 13px; text-align: left; }
 .cdr-tl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cdr-tn.on .cdr-tl { color: var(--pt); font-weight: 700; }
-.cdr-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .cdr-main > * { flex: none; } .cdr-main > .cdr-grid { flex: 1 1 auto; min-height: 0; }
+.cdr-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .cdr-pane > * { flex: none; } .cdr-pane > .cdr-grid { flex: 1 1 auto; min-height: 0; }
 .cdr-bar { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; border-bottom: 1px solid var(--p0); }
 .cdr-bar .pso-btn { height: 28px; font-size: 12.5px; white-space: nowrap; }
 .cdr-q { flex: 0 1 260px; min-width: 110px; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; background: var(--field, var(--p1)); border: 1px solid var(--p0); color: var(--pt3); }
@@ -2610,7 +2610,7 @@ body[data-view="social"] #main { overflow: hidden; padding-top: 16px; padding-bo
 .soc { --soc-bot: 92px; --soc-acc: var(--accent, #78bcff); height: calc(100% - var(--soc-bot)); display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; font-family: Arial, Helvetica, sans-serif; color: var(--ink); }
 .soc[data-full="feed"], .soc[data-full="msg"] { grid-template-columns: minmax(0, 1fr); }
 .soc[data-full="feed"] .soc-msg, .soc[data-full="msg"] .soc-feed { display: none; }
-.soc-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--isl, var(--panel)); border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, transparent), 0 18px 40px -28px var(--shadow); }
+.soc-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; overflow: clip; border-radius: 18px; background: var(--isl, var(--panel)); border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, transparent), 0 18px 40px -28px var(--shadow); }
 .soc-h { flex: none; display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--line); }
 .soc-msg { container-type: inline-size; } @container (max-width: 380px) { .soc-e2e .t { display: none; } .soc-e2e { padding: 4px 6px; } }
 .soc-h h1, .soc-h h2 { margin: 0; font: 800 23px/1.1 Arial, Helvetica, sans-serif; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2619,7 +2619,7 @@ body[data-view="social"] #main { overflow: hidden; padding-top: 16px; padding-bo
 .soc-ib { width: 38px; height: 38px; border-radius: 50%; flex: none; display: inline-grid; place-items: center; color: var(--ink2); transition: background .15s, color .15s; }
 .soc-ib:hover { background: var(--hover); color: var(--ink); } .soc-ib.sm { width: 30px; height: 30px; } .soc-ib:disabled { opacity: .4; cursor: default; background: none; }
 .soc-back { display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 7px 13px 7px 8px; border-radius: 99px; font-weight: 800; font-size: 14px; color: var(--b-ink, var(--ink)); background: var(--b-bg, var(--panel2)); border: 1px solid var(--b-edge, var(--line)); box-shadow: inset 0 1px 0 var(--b-hi, transparent), 0 3px 8px -4px var(--b-drop, var(--shadow)); }
-.soc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.soc-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .soc #soc-fb { max-width: 640px; min-height: 100%; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); } /* the Feed and the Stream tab: one centred column, the space on either side stays empty (full width on a phone-sized pane) */
 .soc-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 52px 28px; color: var(--ink2); }
 .soc-empty h3 { margin: 4px 0 0; font-size: 22px; color: var(--ink); } .soc-empty p { margin: 0; max-width: 400px; font-size: 15.5px; line-height: 1.5; } .soc-empty.sm { padding: 30px 20px; }
@@ -2937,7 +2937,7 @@ body:where(.mf-zone:has(.cp-crfab)) .toast:not(.near) { bottom: calc(var(--mf-bo
 .lib-notifs { max-width: 760px; margin: 6px 0 0; }
 .sc-pic { max-height: min(46vh, 380px); } .sc-pics.n1 .sc-pic { aspect-ratio: auto; height: min(46vh, 380px); background-size: contain; background-color: var(--panel2); } /* the picture you are about to post fits the window */
 .po-media.n1 .po-img img, .po-media.n1 .po-img { max-height: min(62vh, 520px); max-width: 100%; object-fit: contain; } .po-media { max-height: min(70vh, 560px); } .po-media:not(.n1) .po-img img { width: 100%; height: 100%; object-fit: cover; } /* posted pictures never run past the card or the window */
-.soc-feed { position: relative; container: sfeed / inline-size; } .stm-up { display: none; } @container sfeed (min-width: 1100px) { .stm-up { display: inline-flex; } } .stm-up2 { gap: 6px; } .soc:has(.stm-up:not([style*=none])) .stm-up2 { } /* the floating key only where the feed leaves the corner empty; the tab bar keeps one always */
+.soc-feed { position: relative; container: socfeed sfeed / inline-size; /* both names: the search collapse asks socfeed, the floating Upload key asks sfeed */ } .stm-up { display: none; } @container sfeed (min-width: 1100px) { .stm-up { display: inline-flex; } } .stm-up2 { gap: 6px; } .soc:has(.stm-up:not([style*=none])) .stm-up2 { } /* the floating key only where the feed leaves the corner empty; the tab bar keeps one always */
 .stm-up { position: absolute; right: 18px; bottom: 18px; z-index: 6; height: 44px; padding: 0 20px; gap: 8px; font-size: 15px; box-shadow: 0 12px 28px -12px var(--shadow, rgba(0,0,0,.5)); }
 .stm-tabs { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 66px 0 2px; min-height: 44px; margin-top: -4px; } .stm-nm { display: flex; align-items: center; gap: 6px; } .stm-nm .po-name { text-align: left; }
 .stm-tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 99px; font: 800 15.5px Arial, Helvetica, sans-serif; color: var(--ink2); background: var(--b-bg, var(--panel2)); border: 1px solid var(--b-edge, var(--line)); box-shadow: inset 0 1px 0 var(--b-hi, transparent); }
@@ -10208,7 +10208,7 @@ function drwShell() {
       <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button><button class="pso-btn" data-act="cdr-more" id="cdrmore" aria-haspopup="menu" title="More: folder style and storage tools" aria-label="More: folder style and storage tools">${ico('dots', 13)}</button>
       <button class="cdr-nav cdr-here" data-act="cdr-here" id="cdrhere" hidden aria-label="Go to current" title="Go to current: what you are working on (the project's current version, the song, or the CD, vinyl or cover art you are editing)">${ico('target', 15)}</button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close (Ctrl+Space)">${ico('x', 14)}</button></header>
     <div class="cdr-body"><nav class="cdr-tree" id="cdrtree" role="tree" aria-label="Folders"></nav><div class="cdr-split" id="cdrsplit" role="separator" aria-orientation="vertical" aria-label="Folder tree width" tabindex="0" title="Drag to change the width of the folder tree (double-click to reset, or use the arrow keys)"></div>
-      <div class="cdr-main"><div class="cdr-bar">
+      <div class="cdr-pane"><div class="cdr-bar">
         <button class="pso-btn cdr-upb" data-act="cdr-up" id="cdrup" aria-label="Back to the parent folder" title="Back to the parent folder (Backspace or Alt+Up)">${ico('chevL', 14)}<span>Back</span></button>
         <div class="cdr-types" id="cdrtypes" role="group" aria-label="Show only"></div><span class="grow"></span>
         <label class="cdr-q">${ico('search', 13)}<input id="cdrq" type="search" placeholder="Search assets" aria-label="Search assets" autocomplete="off" spellcheck="false"></label>
@@ -11360,9 +11360,11 @@ function dwIslSpot(w, h, M) { /* default spot: top row, centred in the page area
   const B = dwPageBox(), y0 = Math.max(M, Math.min(innerHeight - h - M, DWC_DEF.dy)), lo = B.l + M, hi = Math.max(lo, B.r - w - 56), ctr = Math.max(lo, Math.min(hi, Math.round((B.l + B.r - w) / 2)));
   const els = [...document.querySelectorAll('#main button, #main input, #main select, #main textarea, #main a[href], #main [data-act], #main [role="button"], #main [role="tab"], #main [contenteditable="true"]')].filter(e => !e.closest('#dwisl') && e.offsetWidth && e.offsetHeight);
   const rs = els.map(e => e.getBoundingClientRect()).filter(r => r.width < B.r - B.l - 40 && r.height < 200 && r.bottom > 0 && r.top < y0 + h + 40);
-  const hit = (x, y) => rs.some(r => x < r.right + 6 && x + w > r.left - 6 && y < r.bottom + 6 && y + h > r.top - 6);
-  if (!hit(ctr, y0)) return { x: ctr, y: y0 };
-  for (let d = 16; d <= hi - lo + 16; d += 16) for (const x of [ctr - d, ctr + d]) if (x >= lo && x <= hi && !hit(x, y0)) return { x, y: y0 };
+  for (const vm of [6, 0]) { /* first with a little air above and below the controls, then touching: a page with two tight rows (the Stream's tabs, then its search row) still gets the island in the top row */
+    const hit = (x, y) => rs.some(r => x < r.right + 6 && x + w > r.left - 6 && y < r.bottom + vm && y + h > r.top - vm);
+    if (!hit(ctr, y0)) return { x: ctr, y: y0 };
+    for (let d = 16; d <= hi - lo + 16; d += 16) for (const x of [ctr - d, ctr + d]) if (x >= lo && x <= hi && !hit(x, y0)) return { x, y: y0 };
+  }
   let yb = y0; rs.forEach(r => { if (r.top < y0 + h) yb = Math.max(yb, r.bottom + 8); }); return { x: ctr, y: Math.min(innerHeight - h - M, yb) };
 }
 const DW_SPOTS = ['tl', 'tc', 'tr', 'bl', 'bc', 'br'], DWC_SNAPD = 24; /* the island's snap spots: the four corners and the top and bottom centre of the page area */
