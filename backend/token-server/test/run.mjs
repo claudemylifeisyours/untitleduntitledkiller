@@ -550,7 +550,17 @@ ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text())
     ok('owner turns the link off', (await J('/v1/shares/' + nid, { as: O, method: 'DELETE' })).j.share.disabled === true);
     { const off = await req('/s/' + nid), h = await off.text(); ok('a turned-off link shows the off page', off.status === 410 && h.includes('This link is off') && !h.includes('First Song')); }
     ok('a turned-off link plays nothing', (await req('/s/' + nid + '/a/0', { as: X })).status === 410 && (await req('/s/' + nid + '/meta')).status === 410 && (await req('/s/' + nid + '/cover')).status === 410);
-    ok('owner turns it back on', (await J('/v1/shares/' + nid, { as: O, method: 'PATCH', body: { disabled: false, requireAccount: false } })).j.share.disabled === false && (await req('/s/' + nid + '/a/0')).status === 200); }
+    ok('links2: a turned-off link is gone from the owner\'s list', (await J('/v1/shares?ref=t1', { as: O })).j.share === null);
+    ok('links2: nothing but Undo works on it', (await J('/v1/shares/' + nid, { as: O, method: 'PATCH', body: { allowDownload: true } })).s === 404 && (await J('/v1/shares/' + nid + '/reset', { as: O, method: 'POST' })).s === 404);
+    ok('owner undoes it at once (Undo)', (await J('/v1/shares/' + nid, { as: O, method: 'PATCH', body: { disabled: false } })).j.share.disabled === false && (await J('/v1/shares/' + nid, { as: O, method: 'PATCH', body: { requireAccount: false } })).j.share.requireAccount === false && (await req('/s/' + nid + '/a/0')).status === 200);
+    // after the undo window the link is deleted for good
+    ok('links2: turned off again', (await J('/v1/shares/' + nid, { as: O, method: 'DELETE' })).j.deleted === true);
+    await db.prepare('UPDATE shares SET updated = ? WHERE id = ?').bind(Date.now() - 120e3, nid).run();
+    ok('links2: too late to undo', (await J('/v1/shares/' + nid, { as: O, method: 'PATCH', body: { disabled: false } })).s === 404);
+    await J('/v1/shares?ref=t1', { as: O }); /* any look-up clears links turned off long ago */
+    ok('links2: the row is deleted and the address is gone', !(await db.prepare('SELECT 1 FROM shares WHERE id = ?').bind(nid).first()) && (await req('/s/' + nid)).status === 404 && (await req('/s/' + nid + '/meta')).status === 404);
+    const again = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 't1', title: 'First Song v2', items: [item] } });
+    ok('links2: sharing the song again makes a new address', again.s === 200 && again.j.share.id !== nid && !again.j.existing); }
   // a whole project
   { const items = [{ id: 'a', title: 'One', key: 'trkA', dur: 10 }, { id: 'b', title: 'Two', key: 'trkB', dur: 20, ext: 'wav' }];
     const p = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'p1', title: 'The Project', artist: 'Owner', items, allowDownload: true } }); ok('owner shares a project', p.s === 200 && p.j.share.kind === 'project' && p.j.share.items.length === 2);
@@ -565,25 +575,51 @@ ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text())
     const whole = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks', items } });
     const dl = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks (Bonus)', items, sel: { mode: 'discs', discs: ['Bonus'] } } });
     ok('sel: a disc link keeps only that disc', dl.s === 200 && dl.j.share.id !== whole.j.share.id && dl.j.share.items.map(x => x.id).join() === 'c' && dl.j.share.sel.mode === 'discs');
-    const cu = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks (selection)', items, sel: { mode: 'custom', ids: ['c', 'a', 'zz'] } } });
-    ok('sel: a custom link keeps its songs in its order, without disc names', cu.s === 200 && cu.j.share.items.map(x => x.id).join() === 'c,a' && !cu.j.share.items.some(x => x.d) && cu.j.share.title === 'Picks (selection)');
-    const cu2 = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', items, sel: { mode: 'custom', ids: ['b'] } } });
-    ok('sel: each selection is its own link', cu2.s === 200 && new Set([whole.j.share.id, dl.j.share.id, cu.j.share.id, cu2.j.share.id]).size === 4);
-    const g = await J('/v1/shares?ref=ps&kind=project', { as: O });
-    ok('sel: the lookup gives the whole-project link and lists every link', g.j.share.id === whole.j.share.id && g.j.shares.length === 4 && g.j.shares.filter(x => x.sel).length === 3);
-    ok('sel: asking again for the whole project returns the same link', (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks', items } })).j.share.id === whole.j.share.id);
+    { const twice = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks (Bonus)', items, sel: { mode: 'discs', discs: ['Bonus'] } } });
+      ok('links2: the same disc again is the same link, not a second one', twice.s === 200 && twice.j.existing === true && twice.j.share.id === dl.j.share.id && (await J('/v1/shares?ref=ps&kind=project', { as: O })).j.shares.length === 2); }
+    { const third = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks (selection)', items, sel: { mode: 'custom', ids: ['c', 'a'] } } });
+      ok('links2: a third link is refused: two at most', third.s === 409 && third.j.limit === 2 && /two links/.test(third.j.error) && /Turn one off/.test(third.j.error)); }
+    ok('sel: asking again for the whole project returns the same link (even at the limit)', (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks', items } })).j.share.id === whole.j.share.id);
     ok('sel: a bad selection is refused', (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', items, sel: { mode: 'custom', ids: [] } } })).s === 400 && (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', items, sel: { mode: 'weird' } } })).s === 400 && (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 'ps', items: [items[0]], sel: { mode: 'custom', ids: ['a'] } } })).s === 400);
     ok('sel: picking nothing that is in the project is refused', (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', items, sel: { mode: 'discs', discs: ['Nope'] } } })).s === 400);
     { const r = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', items: [...items, { id: 'x', title: 'Not up', key: 'nope', d: 'Disc 9' }], sel: { mode: 'discs', discs: ['Bonus'] } } }); ok('sel: songs left out do not need to be in the cloud', r.s === 200 && r.j.share.items.length === 1); }
     const more = [...items, { id: 'd', title: 'Four', key: 'trkB', dur: 5, d: 'Bonus' }].filter(x => x.id !== 'a');
     ok('sel: a disc link follows its disc', (await J('/v1/shares/' + dl.j.share.id, { as: O, method: 'PUT', body: { items: more } })).j.share.items.map(x => x.id).join() === 'c,d');
-    ok('sel: a custom link drops removed songs and ignores new ones', (await J('/v1/shares/' + cu.j.share.id, { as: O, method: 'PUT', body: { items: more } })).j.share.items.map(x => x.id).join() === 'c');
-    ok('sel: a custom link whose songs are all gone is not emptied', (await J('/v1/shares/' + cu2.j.share.id, { as: O, method: 'PUT', body: { items: [items[0]] } })).s === 400);
-    ok('sel: a selection can be changed', (await J('/v1/shares/' + cu.j.share.id, { as: O, method: 'PUT', body: { items: more, sel: { mode: 'custom', ids: ['d', 'b', 'c'] } } })).j.share.items.map(x => x.id).join() === 'd,b,c');
     ok('sel: the whole-project link cannot become a selection', (await J('/v1/shares/' + whole.j.share.id, { as: O, method: 'PUT', body: { items, sel: { mode: 'custom', ids: ['a'] } } })).s === 400);
     const dh = await (await req('/s/' + dl.j.share.id)).text(), dm = await J('/s/' + dl.j.share.id + '/meta');
     ok('sel: the page plays a selection like a project, disc names only for discs in it', dh.includes('Picks (Bonus)') && dh.includes('2 songs') && dm.j.kind === 'project' && dm.j.items.every(x => x.d === 'Bonus') && (await req('/s/' + dl.j.share.id + '/a/0')).status === 200);
-    ok('sel: turning one selection off leaves the others', (await J('/v1/shares/' + cu2.j.share.id, { as: O, method: 'DELETE' })).j.share.disabled && (await req('/s/' + cu2.j.share.id)).status === 410 && (await req('/s/' + whole.j.share.id)).status === 200 && (await req('/s/' + cu.j.share.id)).status === 200);
+    // turning one off deletes it and makes room
+    const offW = await J('/v1/shares/' + whole.j.share.id, { as: O, method: 'DELETE' });
+    ok('links2: turning the whole link off deletes it; the part link stays', offW.j.deleted === true && (await req('/s/' + whole.j.share.id)).status === 410 && (await req('/s/' + dl.j.share.id)).status === 200);
+    { const g = await J('/v1/shares?ref=ps&kind=project', { as: O }); ok('links2: the list no longer has it', g.j.share === null && g.j.shares.length === 1 && g.j.shares[0].id === dl.j.share.id); }
+    const cu = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', title: 'Picks (selection)', items, sel: { mode: 'custom', ids: ['c', 'a', 'zz'] } } });
+    ok('sel: a custom link keeps its songs in its order, without disc names', cu.s === 200 && cu.j.share.items.map(x => x.id).join() === 'c,a' && !cu.j.share.items.some(x => x.d) && cu.j.share.title === 'Picks (selection)');
+    ok('links2: Undo is refused while two other links are live', (await J('/v1/shares/' + whole.j.share.id, { as: O, method: 'PATCH', body: { disabled: false } })).s === 409);
+    ok('sel: a custom link drops removed songs and ignores new ones', (await J('/v1/shares/' + cu.j.share.id, { as: O, method: 'PUT', body: { items: more } })).j.share.items.map(x => x.id).join() === 'c');
+    ok('sel: a selection can be changed', (await J('/v1/shares/' + cu.j.share.id, { as: O, method: 'PUT', body: { items: more, sel: { mode: 'custom', ids: ['d', 'b', 'c'] } } })).j.share.items.map(x => x.id).join() === 'd,b,c');
+    await J('/v1/shares/' + dl.j.share.id, { as: O, method: 'DELETE' });
+    const cu2 = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'ps', items, sel: { mode: 'custom', ids: ['b'] } } });
+    ok('sel: each selection is its own link', cu2.s === 200 && cu2.j.share.id !== cu.j.share.id);
+    ok('sel: a custom link whose songs are all gone is not emptied', (await J('/v1/shares/' + cu2.j.share.id, { as: O, method: 'PUT', body: { items: [items[0]] } })).s === 400);
+    ok('sel: turning one selection off leaves the others', (await J('/v1/shares/' + cu2.j.share.id, { as: O, method: 'DELETE' })).j.share.disabled && (await req('/s/' + cu2.j.share.id)).status === 410 && (await req('/s/' + cu.j.share.id)).status === 200);
+    // permissions: set when made, changed after, enforced by the page's routes
+    { const P = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'pp', title: 'Perms', items, allowDownload: true, allowAdd: true, allowCollab: true } });
+      ok('links2: permissions are set when the link is made', P.s === 200 && P.j.share.allowDownload && P.j.share.allowAdd && P.j.share.allowCollab);
+      const pid = P.j.share.id, mt = await J('/s/' + pid + '/meta');
+      ok('links2: the page is told what is allowed', mt.j.allowDownload && mt.j.allowAdd && mt.j.allowCollab && !!mt.j.items[0].dl);
+      ok('links2: the owner cannot ask to collaborate on their own link', (await J('/s/' + pid + '/ask', { as: O, method: 'POST', body: {} })).s === 400);
+      ok('links2: signed out cannot ask', (await J('/s/' + pid + '/ask', { method: 'POST', body: {} })).s === 401);
+      const ask = await J('/s/' + pid + '/ask', { as: X, method: 'POST', body: { note: 'I mix records' } });
+      const nt = await J('/v1/collab/notifications', { as: O }), n0 = nt.j.items && nt.j.items.find(x => x.kind === 'ask');
+      ok('links2: a visitor asks to collaborate; the owner gets it in Notifications', ask.s === 200 && ask.j.sent === true && !!n0 && /asked to collaborate on Perms/.test(n0.text) && /I mix records/.test(n0.text), nt.j);
+      ok('links2: asking twice sends one request', (await J('/s/' + pid + '/ask', { as: X, method: 'POST', body: {} })).j.already === true && (await J('/v1/collab/notifications', { as: O })).j.items.filter(x => x.kind === 'ask').length === 1);
+      const ch = await J('/v1/shares/' + pid, { as: O, method: 'PATCH', body: { allowDownload: false, allowCollab: false, allowAdd: false } });
+      ok('links2: permissions can be changed after', ch.j.share.allowDownload === false && ch.j.share.allowCollab === false && ch.j.share.allowAdd === false);
+      const mt2 = await J('/s/' + pid + '/meta');
+      ok('links2: the page no longer offers them', !mt2.j.allowDownload && !mt2.j.allowCollab && !mt2.j.allowAdd && !mt2.j.items[0].dl);
+      ok('links2: the routes refuse what is off (download, ask, add)', (await req('/s/' + pid + '/d/0')).status === 403 && (await J('/s/' + pid + '/ask', { as: 'zz9:zz@example.com', method: 'POST', body: {} })).s === 403 && (await J('/v1/shares/' + pid + '/add', { as: X, method: 'POST', body: { mode: 'songs' } })).s === 403);
+      const dflt = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'pq', title: 'Defaults', items } });
+      ok('links2: by default a link only plays', !dflt.j.share.allowDownload && !dflt.j.share.allowAdd && !dflt.j.share.allowCollab && !dflt.j.share.requireAccount); }
     ok("sel: someone else sees none of them", (await J('/v1/shares?ref=ps&kind=project', { as: X })).j.shares.length === 0); }
   { // add to library (bh-addlib): a visitor copies a shared song or project into their own library, when the link allows it
     const V = 'av1:visitor@example.com', W = 'av2:webonly@example.com', F = 'av3:full@example.com', R2 = await mf.getR2Bucket('FILES');

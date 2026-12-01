@@ -173,6 +173,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS shares_owner_ref ON shares(uid, kind, ref, sel
 ALTER TABLE shares ADD COLUMN allow_add INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS share_adds (k TEXT PRIMARY KEY, uid TEXT NOT NULL, share_id TEXT NOT NULL, at INTEGER NOT NULL, result TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS share_adds_uid ON share_adds(uid);
+-- 043 share link permissions: visitors may ask to collaborate (collab_notifs kind 'ask')
+ALTER TABLE shares ADD COLUMN allow_collab INTEGER NOT NULL DEFAULT 0;
 
 -- 016 (bh-sec3): tracked multipart uploads (reserved space, cleaned up hourly) and single-use WebSocket tickets
 CREATE TABLE IF NOT EXISTS cloud_mpu (upload_id TEXT PRIMARY KEY, uid TEXT NOT NULL, key TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL);
