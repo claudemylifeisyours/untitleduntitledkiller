@@ -76,7 +76,8 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
     await ev(() => { if (S.playing) toggle(); });
 
     console.log('The track menu');
-    await w.locator(`#list .row[data-id="${I['Intro Beat']}"]`).click({ button: 'right' }); await sleep(300);
+    const rcl = async sel => { await w.locator(sel).first().evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(400); await w.locator(sel).first().click({ button: 'right' }); await sleep(500); }; /* scroll first: a scroll closes the menu */
+    await rcl(`#list .row[data-id="${I['Intro Beat']}"] .meta`);
     let M = await menu('#ctx'); console.log('   ', M.join(' | '));
     ok(M[0] === '#Intro Beat (Intro)' && await ev(() => !!document.querySelector('#ctx .ctx-head button.inst-of')), 'an instrumental\'s menu is headed "Intro Beat (Intro)", the song a button', M[0]);
     const flatL = (id, inCol) => ev(([id, inCol]) => { const f = x => x.flatMap(i => [i.label, ...(i.sub ? f(i.sub) : [])]).filter(Boolean); return f(trackMenu(trk(id), inCol)); }, [id, inCol]);
@@ -86,7 +87,7 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
     let TT = await tmText(I['Intro Beat']); ok(['Play song', 'Go to song', 'Link to song…', 'Unlink song'].every(x => TT.includes(x)), 'Play song, Go to song, Link to song…, Unlink song are in the Track Menu', TT.slice(0, 300));
     await w.locator(`#list .row[data-row="col"][data-id="${I['Intro Beat']}"]`).click({ button: 'right' }).catch(() => { }); await sleep(200);
     await shot('inst-track-menu'); await closeAll();
-    await w.locator(`#list .row[data-row="col"][data-id="${I.Intro}"]`).click({ button: 'right' }); await sleep(300); M = await menu('#ctx');
+    await rcl(`#list .row[data-row="col"][data-id="${I.Intro}"]`); M = await menu('#ctx');
     FL = await flatL(I.Intro, true); TT = await tmText(I.Intro);
     ok(M.includes('Track Menu…') && ['Move to undesignated', 'Move to instrumentals'].every(x => FL.includes(x)), 'a song\'s menu: Track Menu… and Move to instrumentals under Move ›', M);
     ok(['Play instrumental', 'Go to instrumental', 'Link instrumental…', 'Unlink instrumental'].every(x => TT.includes(x)), 'a song\'s Track Menu: Play instrumental, Link instrumental…, Unlink', TT.slice(0, 300));
@@ -176,7 +177,7 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
     await shot('inst-lib-undes');
     await w.locator(`#list .row[data-row="undes"][data-id="${I.Spare}"] .meta`).click({ position: { x: 4, y: 4 }, force: true }); await sleep(500);
     ok(await ev(id => S.cur === id && JSON.stringify(S.queue) === JSON.stringify([id]), I.Spare), 'a tap plays that project\'s Undesignated alone'); await ev(() => { if (S.playing) toggle(); });
-    await w.locator(`#list .row[data-row="undes"][data-id="${I.Spare}"]`).click({ button: 'right' }); await sleep(300); M = await menu('#ctx');
+    await w.locator(`#list .row[data-row="undes"][data-id="${I.Spare}"]`).click({ button: 'right' }); await sleep(600); M = await menu('#ctx');
     ok(['Move to tracklist', 'Move to instrumentals', 'Move to project ›', 'Move to folder ›', 'Remove from Undesignated', 'Track Menu…'].every(x => M.includes(x)), 'its track menu: move to the tracklist, another project, a folder', M); await closeAll();
     const f1 = await ev(() => { const f = udNewDir('Ideas'); save(); refresh(); return f.id; }); await sleep(400);
     ok(await dragTo(`#list .row[data-row="undes"][data-id="${I.Spare}"]`, `.ud-dirs [data-udrop="${f1}"]`) === 'ok' && await ev(([f, id]) => cutDirs().find(x => x.id === f).ids.includes(id), [f1, I.Spare]), 'dragging a song onto a folder files it there');
@@ -184,7 +185,7 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
     await ev(f => act('ud-open', { dataset: { k: f } }), f1); await sleep(400);
     ok(await ev(id => /Ideas/.test(document.querySelector('.ud-name').textContent) && !!document.querySelector(`#list .row[data-id="${id}"]`), I.Spare), 'opening the folder lists its songs'); await shot('inst-lib-folder');
     await ev(f => act('ud-open', { dataset: { k: '' } }), f1); await sleep(300);
-    await w.locator(`.ud-dirs [data-udrop="${f1}"]`).click({ button: 'right' }); await sleep(300); M = await menu('#ctx'); ok(M.includes('Convert to project') && M.includes('Delete folder') && M.includes('Rename…'), 'right-click a folder: Rename, Convert to project, Delete', M);
+    await w.locator(`.ud-dirs [data-udrop="${f1}"]`).click({ button: 'right' }); await sleep(600); M = await menu('#ctx'); ok(M.includes('Convert to project') && M.includes('Delete folder') && M.includes('Rename…'), 'right-click a folder: Rename, Convert to project, Delete', M);
     await shot('inst-folder-menu'); await w.locator('#ctx .ctx-i', { hasText: 'Convert to project' }).click(); await sleep(400); await w.locator('[data-act="confirm-ok"]').click(); await sleep(600);
     ok(await ev(([id, c2]) => { const c = col(S.colId); return S.view === 'collection' && c.name === 'Ideas' && JSON.stringify(c.tracks) === JSON.stringify([id]) && !cutIds(col(c2)).includes(id) && !cutDirs().some(f => f.name === 'Ideas'); }, [I.Spare, P.c2]), 'Convert to project: a new project with the folder\'s songs, out of their old drawer; the folder goes');
     await ev(c => act('proj-undes', { dataset: { id: c } }), P.c2); await sleep(400); await w.locator('[data-act="confirm-ok"]').click(); await sleep(600);

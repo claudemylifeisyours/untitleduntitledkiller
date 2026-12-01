@@ -818,6 +818,11 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .drawers .cuts-h { grid-row: 1; justify-self: start; } .drawers .cuts:not(.instd) .cuts-h { grid-column: 1; } .drawers .instd .cuts-h { grid-column: 2; } .drawers > .cuts:only-child .cuts-h { grid-column: 1; }
 .drawers .cuts-list { grid-column: 1 / -1; margin-left: -5px; margin-right: -5px; } .drawers .cuts:not(.instd) .cuts-list { grid-row: 2; } .drawers .instd .cuts-list { grid-row: 3; }
 .inst-add { padding: 4px 14px 6px; }
+.dk-bar { display: flex; justify-content: flex-end; padding: 2px 10px 6px; } .dk-bar .sv-seg button { font-size: 13px; }
+.cuts-list.dk-sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; padding: 8px 10px 12px; } .dk-sgrid > .dk-bar, .dk-sgrid > .cuts-empty, .dk-sgrid > .inst-add { grid-column: 1 / -1; }
+.dk-sgrid > .row.tcard { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); content-visibility: visible; min-width: 0; opacity: 1; }
+.cuts-list.dk-scols { column-width: 520px; column-gap: 28px; } .dk-scols > .dk-bar, .dk-scols > .inst-add { column-span: all; } .dk-scols > .row { break-inside: avoid; }
+
 /* the folder deck: pills that wrap, each folder's contents open full width below the pills */
 .drawers.deck { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; } .drawers.deck .cuts-h { order: 1; max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .drawers.deck .cuts-list { order: 2; flex: 1 1 100%; min-width: 0; margin: 0; box-sizing: border-box; }
 .deck-play { display: inline-grid; place-items: center; border-radius: 50%; } .deck-play:hover { color: var(--accent, #78bcff); } .drawers.deck .cuts.open > .cuts-h { background: color-mix(in srgb, var(--accent, #78bcff) 22%, var(--field, transparent)); border-color: var(--accent, #78bcff); color: var(--ink); box-shadow: 0 2px 0 var(--accent, #78bcff); } .drawers.deck .cuts.open > .cuts-list { border: 1px solid var(--accent, #78bcff); border-top-width: 2px; }
@@ -6754,8 +6759,14 @@ const colhead = `<div class="colhead"><span></span><span>Title</span><span></spa
 /* bh-addlib: the undesignated drawer: c.cuts holds songs that belong to the project but aren't on its tracklist */
 const cutIds = c => { const on = new Set(c.tracks || []); return [...new Set((c.cuts || []).filter(id => !on.has(id) && trk(id)))]; };
 const cutsShown = c => !!c && !isFolder(c) && !isMine(c) && S.prefs.cutsDrawer !== false && !c.cutsHidden;
+/* folder deck song view: Grid (song tiles, default) or List (rows flowing into columns like discs, no disc heads); remembered per person in S.deckView */
+const deckView = () => S.deckView === 'list' ? 'list' : 'grid';
+function deckSongsHTML(c, ids, kind, empty, extra) { const g = deckView() === 'grid';
+  const bar = `<div class="dk-bar"><div class="seg sv-seg" role="group" aria-label="Folder view">${[['grid', 'grid', 'Grid'], ['list', 'list', 'List']].map(([k, ic, l]) => `<button class="${deckView() === k ? 'on' : ''}" data-act="deckview" data-k="${k}" aria-pressed="${deckView() === k}" title="${l} view">${ico(ic, 14)} ${l}</button>`).join('')}</div></div>`;
+  const body = ids.map((id, i) => g ? songCard(trk(id)).replace('data-row="lib"', `data-row="${kind}"`) : rowHTML(trk(id), i, true).replace('data-row="col"', `data-row="${kind}"`)).join('') || empty;
+  return `<div class="cuts-list ${g ? 'dk-sgrid' : 'dk-scols'}">${bar}${body}${extra || ''}</div>`; }
 function cutsHTML(c) { if (!cutsShown(c)) return ''; const ids = cutIds(c), open = deckOpen(c, DECK_UN);
-  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_UN}">${deckPillHTML(c, DECK_UN, 'Undesignated', ids.length, open)}${open ? `<div class="cuts-list">${ids.map((id, i) => rowHTML(trk(id), i, true).replace('data-row="col"', 'data-row="cut"')).join('') || '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>'}</div>` : ''}</div>`; }
+  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_UN}">${deckPillHTML(c, DECK_UN, 'Undesignated', ids.length, open)}${open ? `${deckSongsHTML(c, ids, 'cut', '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>')}` : ''}</div>`; }
 function cutsMove(c, id, into, disc) { if (!c) return false; c.cuts = (c.cuts || []).filter(x => x !== id); if (c.inst) c.inst = c.inst.filter(x => x !== id); /* bh-instrumentals: a song is in one place only */
   if (into) { if (c.tracks.includes(id)) return false; c.tracks.push(id); if (disc && hasDiscs(c) && c.discs.some(d => d.id === disc)) { c.discOf = c.discOf || {}; c.discOf[id] = disc; } }
   else { c.tracks = c.tracks.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.cuts.push(id); }
@@ -6790,7 +6801,7 @@ function instTitle(t) { const s = instOf(t), it = s.length ? null : instsFor(t)[
   return esc(dispTitle(t)) + (so ? ` (<button class="inst-of" data-act="inst-play" data-id="${so.id}" title="Play ${esc(instName(so))}">${esc(instName(so))}</button>)` : '')
     + (it ? `<button class="inst-chip" data-act="inst-play" data-id="${it.id}" title="Play the instrumental: ${esc(instName(it))}">${ico('wave', 11)}Instrumental</button>` : ''); }
 function instHTML(c) { if (!instShown(c)) return ''; const ids = instIds(c), open = deckOpen(c, DECK_IN), ro = isFrozen(c);
-  return `<div class="cuts instd ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_IN}">${deckPillHTML(c, DECK_IN, 'Instrumentals', ids.length, open)}${open ? `<div class="cuts-list">${ids.map((id, i) => rowHTML(trk(id), i, true).replace('data-row="col"', 'data-row="inst"')).join('') || '<p class="faint small cuts-empty">Instrumentals of this project’s songs. Drag songs or audio files here, or use “Move to instrumentals” in a song’s menu. Link one to its song with “Link to song…”.</p>'}${ro ? '' : `<div class="crow inst-add"><button class="btn sm" data-act="inst-addfiles" data-id="${c.id}">${ico('upload', 13)} Add instrumentals…</button></div>`}</div>` : ''}</div>`; }
+  return `<div class="cuts instd ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_IN}">${deckPillHTML(c, DECK_IN, 'Instrumentals', ids.length, open)}${open ? `${deckSongsHTML(c, ids, 'inst', '<p class="faint small cuts-empty">Instrumentals of this project’s songs. Drag songs or audio files here, or use “Move to instrumentals” in a song’s menu. Link one to its song with “Link to song…”.</p>', ro ? '' : `<div class="crow inst-add"><button class="btn sm" data-act="inst-addfiles" data-id="${c.id}">${ico('upload', 13)} Add instrumentals…</button></div>`)}` : ''}</div>`; }
 /* The folder deck: the row of pills under a project's tracklist. Each pill is a folder of the project's Content Drawer and toggles its contents open right
    under the row. Undesignated (~m.tr.un) and Instrumentals (~m.tr.in) are the defaults and play, drag and menu as their drawers always did; any other drawer
    folder (Materials › Cover Art, Marketing, a folder of your own) opens as a thumbnail grid. Stored on the project (c.deck: { f: [folder ids], open: { id: true } },
@@ -7248,7 +7259,7 @@ function songTools() { const dirs = songDirs(), loose = oneEach(looseSongs()).le
     <div class="sview">${f ? `<button class="btn sm" data-act="sdir-ren" data-k="${f.id}">${ico('edit', 14)} Rename folder</button><button class="btn sm" data-act="sdir-del" data-k="${f.id}">${ico('trash', 14)} Delete folder</button>` : ''}${loose ? `<button class="btn sm" data-act="loose-del" title="Move every song that is in no project or album to Recently deleted">${ico('trash', 14)} Delete songs in no project (${loose})</button>` : ''}
     <div class="seg sv-seg" role="group" aria-label="View">${[['list', 'list', 'List'], ['grid', 'grid', 'Grid']].map(([k, ic, l]) => `<button class="${(S.songView || 'list') === k ? 'on' : ''}" data-act="sview" data-k="${k}" aria-pressed="${(S.songView || 'list') === k}" title="${l}">${ico(ic, 15)} ${l}</button>`).join('')}</div></div></div>`; }
 function songCard(t) { const on = S.cur === t.id, live = on && S.playing, L = mainLink(t);
-  return `<div class="row tcard ${on ? 'playing' : ''} ${live ? 'live' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''}" draggable="true" data-id="${t.id}" data-row="lib">
+  return `<div class="row tcard ${on ? 'playing' : ''} ${live ? 'live' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''} ${UI.hlNew && UI.hlNew.has(t.id) ? 'hl-new' : ''}" draggable="true" data-id="${t.id}" data-row="lib">
     <span class="tc-art" style="${tcov(t)}"><button class="rowplay tc-play" data-act="play" data-id="${t.id}" aria-label="${live ? 'Pause' : 'Play'} ${esc(t.title)}">${ico(live ? 'pause' : 'play', 18)}</button></span>
     <span class="meta"><b title="${esc(dispTitle(t))}">${instTitle(t)}</b><span>${esc([dispArtist(t), fmt(verDur(t))].filter(Boolean).join(' · '))}</span>${srcChip(t, 'card')}</span>
     <span class="tc-foot"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${L ? dawBadge(t) : window.tpDesktop && tpDesktop.proj ? `<button class="dawb tc-link" data-act="tr-daw" data-id="${t.id}" title="Link DAW session" aria-label="Link DAW session">${ico('link', 14)}</button>` : ''}<button class="ico" data-act="row-menu" data-id="${t.id}" aria-label="More options for ${esc(t.title)}" title="More">${ico('dots', 18)}</button></span>
@@ -22485,6 +22496,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'edit': openDrawer(id); break;
     case 'tr-rename': renameTrack(id); break;
     case 'sview': S.songView = k; save(); refresh(); break;
+    case 'deckview': S.deckView = k === 'list' ? 'list' : 'grid'; save(); renderList(); break;
     case 'sdir': S.songDir = k || null; save(); refresh(); break;
     case 'sdir-new': askText('New song folder', 'Folder').then(n => { n = (n || '').trim(); if (!n) return; const f = { id: uid(), name: n.slice(0, 60), ids: [...(UI.sel && UI.sel.size ? UI.sel : [])].filter(trk) }; songDirs().push(f); S.songDir = f.id; save(); refresh(); toast('Made ' + f.name + (f.ids.length ? ' with ' + plural(f.ids.length, 'song') : '. Drag songs onto it.')); }); break;
     case 'sdir-ren': { const f = songDirs().find(x => x.id === k); if (f) askText('Rename folder', f.name).then(n => { n = (n || '').trim(); if (n) { f.name = n.slice(0, 60); save(); refresh(); } }); break; }
