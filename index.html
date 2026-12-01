@@ -23680,7 +23680,7 @@ function renameDisc(id) {
   inlineEdit(b, discLabel(c, d), n => { if (n != null) { d.name = !n || n === 'Disc ' + (c.discs.indexOf(d) + 1) ? '' : n; save(); } renderList(); });
 }
 /* ---------- plug-ins: official, bundled, off until turned on in Settings › Plug-ins. Their code loads only when on. ---------- */
-const PLUGINS = [{ id: 'soundboard', name: 'Compass Soundboard', description: 'A stream soundboard: a precise trimmer, keys on its page or everywhere, its own window, presets, Dial Board and Drum Pad.', version: '1.1.0', icon: 'vol', official: true, desktopOnly: true,
+const PLUGINS = [{ id: 'soundboard', name: 'Compass Soundboard', description: 'A stream soundboard: a precise trimmer, keys on its page or everywhere, its own window, presets and the Dial Board.', version: '1.1.0', icon: 'vol', official: true, desktopOnly: true,
   mount: (el, host) => plugLoad().then(() => window.CompassPlugins.soundboard.mount(el, host)), unmount: () => window.CompassPlugins && window.CompassPlugins.soundboard ? window.CompassPlugins.soundboard.unmount() : Promise.resolve() }];
 const plugAvail = p => !p.desktopOnly || !!(window.tpDesktop && tpDesktop.soundboard);
 const plugOn = id => { const p = PLUGINS.find(x => x.id === id); return !!(p && plugAvail(p) && (S.prefs.plugins || {})[id]); };

@@ -112,10 +112,10 @@ const engine = {
     if (!targets.length) { setStatus('Both outputs are off. Open Audio to turn one on.'); return null; }
     if (pauser.paused) unpauseSync();
     // a sound never stacks on itself: pressing it again restarts it.
-    // Overlap on = other sounds keep playing; off = starting one cuts the rest (drum hits always layer).
-    if (!opts.preview && !opts.layer) {
+    // Overlap on = other sounds keep playing; off = starting one cuts the rest.
+    if (!opts.preview) {
       for (const v of [...voices.values()]) {
-        if (v.preview || String(v.soundId).startsWith('drum')) continue;
+        if (v.preview) continue;
         if (v.soundId === sound.id || !state.settings.overlap) engine.stopVoice(v);
       }
     }
@@ -358,19 +358,21 @@ function render() {
     add.addEventListener('click', addSounds);
     grid.appendChild(add);
   }
-  $('#empty').classList.toggle('hidden', state.tab === 'dial' || state.tab === 'drum' || state.sounds.length > 0);
+  $('#empty').classList.toggle('hidden', state.tab === 'dial' || state.sounds.length > 0);
   if (state.sounds.length) startRaf();
   window.hardware?.refresh();
 }
 
+const TABS = ['fav', 'all', 'dial'];
 function showView() {
-  const dial = state.tab === 'dial', drum = state.tab === 'drum', other = dial || drum;
-  $('#grid').classList.toggle('hidden', other);
+  if (!TABS.includes(state.tab)) state.tab = 'all'; // owner: the Drum Pad tab is gone; a tab that no longer exists opens All
+  document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x.dataset.tab === state.tab));
+  const dial = state.tab === 'dial';
+  $('#grid').classList.toggle('hidden', dial);
   $('#hw').classList.toggle('hidden', !dial);
-  $('#drum').classList.toggle('hidden', !drum);
-  $('.search').classList.toggle('hidden', other);
-  $('#empty').classList.toggle('hidden', other || state.sounds.length > 0);
-  if (other) window.hardware?.show(state.tab);
+  $('.search').classList.toggle('hidden', dial);
+  $('#empty').classList.toggle('hidden', dial || state.sounds.length > 0);
+  if (dial) window.hardware?.show(state.tab);
 }
 
 function updateRouting() {
@@ -500,7 +502,7 @@ function fire(id) {
 }
 const typing = (el) => !!el && (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|color)$/i.test(el.type)));
 function onBindKey(e) {
-  if (e.defaultPrevented || e.repeat || capturing) return; // held keys don't retrigger; Dial Board / Drum Pad keys come first
+  if (e.defaultPrevented || e.repeat || capturing) return; // held keys don't retrigger; Dial Board keys come first
   if (document.querySelector('dialog[open]') || typing(document.activeElement)) return;
   if (!state.settings.keysEverywhere && !window.sbVisible) return;
   const a = accelFromEvent(e); if (!a) return;
@@ -1222,8 +1224,8 @@ function showImportReport(r) {
   if (r.updated.length) bits.push(`brought over the changed edits of ${n(r.updated.length, 'sound')}`);
   if (r.same) bits.push(`${n(r.same, 'sound')} already here and unchanged`);
   if (r.kept) bits.push(`${n(r.kept, 'sound')} you deleted since stayed deleted`);
-  const SET_NAMES = { master: 'master volume', overlap: 'Overlap sounds', keysEverywhere: 'Global Keybinds', stopKeyOn: 'panic key', stopKey: 'panic key', monOn: 'audio outputs', monDev: 'audio outputs', monVol: 'audio outputs', strOn: 'audio outputs', strDev: 'audio outputs', strVol: 'audio outputs', micOn: 'microphone', micDev: 'microphone', micVol: 'microphone', dialNum: 'Dial Board keys', dialPad: 'Dial Board keys', drumVol: 'Drum Pad', drumTune: 'Drum Pad', drumKit: 'Drum Pad' };
-  const sets = [...new Set(r.settings.map((k) => SET_NAMES[k] || k))];
+  const SET_NAMES = { master: 'master volume', overlap: 'Overlap sounds', keysEverywhere: 'Global Keybinds', stopKeyOn: 'panic key', stopKey: 'panic key', monOn: 'audio outputs', monDev: 'audio outputs', monVol: 'audio outputs', strOn: 'audio outputs', strDev: 'audio outputs', strVol: 'audio outputs', micOn: 'microphone', micDev: 'microphone', micVol: 'microphone', dialNum: 'Dial Board keys', dialPad: 'Dial Board keys' };
+  const sets = [...new Set(r.settings.filter((k) => !/^drum/.test(k)).map((k) => SET_NAMES[k] || k))]; // the Drum Pad was cut: its old settings aren't listed
   $('#impSum').textContent = (bits.length ? bits.join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Nothing new to bring in') + `, on ${n(r.pages.length, 'preset')} (${r.pages.map((p) => p.name + (p.isNew ? ', new' : '')).join('; ')}). ${r.files ? n(r.files, 'audio file') + ' copied. ' : ''}Your Compass Soundboard files are left as they were.${sets.length ? ' Also brought over: ' + sets.join(', ') + '.' : ''}`;
   const all = [...r.added.map((x) => ({ ...x, what: 'Added' })), ...r.updated.map((x) => ({ ...x, what: 'Updated: ' + x.fields.join(', ') }))];
   const fmt = (x) => { const s = state.presets.flatMap((p) => p.sounds).find((q) => q.imp && q.name === x.name); if (!s) return ''; const cut = s.auto && s.auto.was != null ? ` (silence cut: was ${ms(s.auto.was)})` : ''; return `${ms(s.start || 0)} to ${s.end != null ? ms(s.end) : 'the end'}${cut}`; };
@@ -1324,7 +1326,7 @@ async function init() {
   applySettingsUI();
   await engine.applyDevices();
   render();
-  window.addEventListener('keydown', onBindKey); // after the Dial Board / Drum Pad listeners (hardware.js), which take their keys first
+  window.addEventListener('keydown', onBindKey); // after the Dial Board listeners (hardware.js), which take their keys first
   await syncHotkeys();
   setStatus(state.sounds.length ? 'Ready. Click a sound to play it. Esc stops everything.' : 'Your board is empty. Add sounds or drop audio files here.');
   await warm();

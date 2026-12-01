@@ -14,10 +14,9 @@
   <div class="search"><input id="search" type="search" placeholder="Search sounds…" autocomplete="off"></div>
   <div class="preset"><select id="presetSel" title="Preset: its own buttons and keys"></select><button class="btn sm" id="presetMore" title="New, duplicate, rename, export, import">Presets ▾</button></div>
   <div class="tabs" id="tabs">
+    <button data-tab="fav" class="fav-tab" aria-label="Favorites" title="Favorites">★</button>
     <button data-tab="all" class="active">All</button>
-    <button data-tab="fav">★ Favorites</button>
     <button data-tab="dial">Dial Board</button>
-    <button data-tab="drum">Drum Pad</button>
   </div>
   <div class="spacer"></div>
   <div class="master">
@@ -44,7 +43,6 @@
 
 <main id="grid" class="grid"></main>
 <section id="hw" class="hw hidden"></section>
-<section id="drum" class="hw hidden"></section>
 
 <div id="empty" class="empty hidden">
   <h2>Your board is empty</h2>

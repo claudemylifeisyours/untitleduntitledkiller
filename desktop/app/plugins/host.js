@@ -8,7 +8,7 @@
   plugins.soundboard = (() => {
     let frame = null, host = null, env = null, offHotkey = null, onMsg = null, done = null;
     const post = (m) => { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ ns: 'sb', ...m }, '*'); };
-    const IPC_OK = /^(lib:(load|save)|sounds:(pick|pickOne|importBytes|read|copy|delete|openFolder)|hotkeys:(set|pause)|kit:(scan|folder|pickFolder|pickFile|auto|read)|preset:(export|import)|import:(scan|run|pick)|openExternal)$/;
+    const IPC_OK = /^(lib:(load|save)|sounds:(pick|pickOne|importBytes|read|copy|delete|openFolder)|hotkeys:(set|pause)|preset:(export|import)|import:(scan|run|pick)|openExternal)$/;
 
     /* ---------- the board's keys on Compass's own page ----------
        The board tells Compass its keys. Compass plays them when a key goes down on its page (not inside the board's frame,
