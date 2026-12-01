@@ -204,7 +204,10 @@ ok('pin: your own post', (await call('/v1/posts/' + pinMe.id + '/pin', { as: U.a
 ok('pin: not someone else\'s', (await call('/v1/posts/' + cp.id + '/pin', { as: U.ann, body: {} })).s === 404);
 ok('pin: not a reply', (await call('/v1/posts/' + (await post(U.ann, 'r', { reply_to: cp.id })).id + '/pin', { as: U.ann, body: {} })).s === 400);
 await call('/v1/posts/' + pl.id + '/pin', { as: U.ann, body: {} });
-ok('pin: one at a time (a new pin replaces it)', (await call('/v1/u/ann/posts', { as: U.eve })).j.pinned.id === pl.id);
+{ const P = (await call('/v1/u/ann/posts', { as: U.eve })).j; ok('pin: up to 3, newest first (the first stays in "pinned" for older apps)', P.pinned.id === pl.id && P.pins.length === 2 && P.pins[1].id === pinMe.id, P.pins && P.pins.map(x => x.id)); }
+{ const q1 = await post(U.ann, 'pin three'), q2 = await post(U.ann, 'pin four'); await call('/v1/posts/' + q1.id + '/pin', { as: U.ann, body: {} }); const over = await call('/v1/posts/' + q2.id + '/pin', { as: U.ann, body: {} }); ok('pin: a fourth is refused until one is unpinned', over.s === 400 && /up to 3/.test(over.j.error), over);
+  ok('unpin: removes just that one', (await call('/v1/posts/' + q1.id + '/pin', { as: U.ann, method: 'DELETE' })).j.pins.length === 2);
+  ok('pin: a deleted post leaves the list', await (async () => { await call('/v1/posts/' + pl.id, { as: U.ann, method: 'DELETE' }); const P = (await call('/v1/u/ann/posts', { as: U.eve })).j; return !P.pins || !P.pins.some(x => x.id === pl.id); })()); await call('/v1/posts/' + pinMe.id + '/pin', { as: U.ann, method: 'DELETE' }); }
 ok('pin: not on later pages', !('pinned' in (await call('/v1/u/ann/posts?cursor=' + encodeURIComponent(Date.now() + '-zzzzzzzzzzzzzzzz'), { as: U.eve })).j));
 ok('pin: across a block nothing shows (the blocker is told, the blocked one finds no profile)', (await call('/v1/u/ann/posts', { as: U.gus })).j.blocked === true && (await call('/v1/u/gus/posts', { as: U.ann })).s === 404);
 await call('/v1/posts/' + pl.id, { as: U.ann, method: 'DELETE' });

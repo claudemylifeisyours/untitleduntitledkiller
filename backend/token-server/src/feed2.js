@@ -10,7 +10,7 @@
 //   GET    /v1/posts/:id                     also { thread: [posts in order] } when the post is in a thread (posts.js)
 //   POST   /v1/posts/:id/bookmark, DELETE    save a post privately -> { ok, bookmarked }
 //   GET    /v1/me/bookmarks?cursor=          { posts, next }: newest saved first; posts you can't see any more are left out
-//   POST   /v1/posts/:id/pin, DELETE         pin one of your posts to your profile (one at a time; a new pin replaces it)
+//   POST   /v1/posts/:id/pin, DELETE         pin one of your posts to your profile (up to 3; the newest pin is first)
 //   POST   /v1/posts/:id/edit {text}         change the text within 30 minutes, up to 5 times; the post says "Edited"
 //                                            (edited: ms). Earlier texts stay in post_edits on the server and are never sent.
 //   POST   /v1/posts/views {ids: [..50]}     posts that were on your screen: a view counts once per viewer, post and UTC day
@@ -77,10 +77,14 @@ export async function previewLater(env, uid, link, waitUntil) {
   if (waitUntil) waitUntil(job); else await job;
 }
 /** Statements that remove everything 025 keeps about a post that is being deleted. */
+/* up to 3 pinned posts, newest pin first; stored as a JSON list (an older single id still reads) */
+export const PIN_MAX = 3;
+export const pinList = v => { if (!v) return []; if (v[0] === '[') { try { const a = JSON.parse(v); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch (e) { return []; } } return [v]; };
 export function extrasOnDelete(DB, row) {
   const id = row.id, st = ['reposts', 'bookmarks', 'poll_votes', 'post_tags', 'post_mentions', 'post_views', 'post_edits'].map(t => DB.prepare(`DELETE FROM ${t} WHERE post = ?`).bind(id));
   if (row.quote_of) st.push(DB.prepare('UPDATE posts SET quotes = MAX(0, quotes - 1) WHERE id = ?').bind(row.quote_of));
   st.push(DB.prepare('UPDATE profiles SET pinned = NULL WHERE pinned = ?').bind(id));
+  st.push(DB.prepare("UPDATE profiles SET pinned = (SELECT NULLIF(json_group_array(value), '[]') FROM json_each(profiles.pinned) WHERE value != ?1) WHERE pinned LIKE '[%' AND pinned LIKE '%\"' || ?1 || '\"%'").bind(id)); // a deleted post leaves the pinned list
   return st;
 }
 
@@ -138,7 +142,7 @@ async function byAction(env, viewer, table, cursor) {
 export async function profileTab(env, viewer, row, tab, cursor, page) {
   if (tab === 'posts' || !tab) {
     const out = await timeline(env, viewer, { posts: 'x.uid = ?5 AND x.reply_to IS NULL', reposts: 'r.uid = ?5' }, [row.uid], cursor);
-    if (!cursor && row.pinned) { const pr = await visible(env, viewer, row.pinned); if (pr && pr.uid === row.uid) { const [pp] = await postsOut(env, [pr], viewer); pp.pinned = true; out.pinned = pp; } }
+    if (!cursor && row.pinned) { const pins = []; for (const pid of pinList(row.pinned)) { const pr = await visible(env, viewer, pid); if (pr && pr.uid === row.uid) { const [pp] = await postsOut(env, [pr], viewer); pp.pinned = true; pins.push(pp); } } if (pins.length) { out.pinned = pins[0]; out.pins = pins; } } // pinned = the first, for older apps; pins = all (up to 3)
     return out; }
   if (tab === 'replies') return page(env, viewer, 'x.uid = ?5 AND x.reply_to IS NOT NULL AND x.thread_of IS NULL', [row.uid], cursor);
   if (tab === 'media') return page(env, viewer, 'x.uid = ?5 AND x.media IS NOT NULL', [row.uid], cursor);
@@ -231,9 +235,11 @@ async function routes(req, env, { json, fail, signedIn, waitUntil }, url, p) {
     if (await hit(env, u.uid + ':pin', 60, 3600e3)) return slowDown(json);
     const row = await DB.prepare('SELECT uid, reply_to, thread_of FROM posts WHERE id = ?').bind(id).first();
     if (!row || row.uid !== u.uid) return fail(404, 'No such post');
-    if (m === 'DELETE') { await DB.prepare('UPDATE profiles SET pinned = NULL WHERE uid = ? AND pinned = ?').bind(u.uid, id).run(); return json({ ok: true, pinned: null }); }
+    const cur = pinList((await DB.prepare('SELECT pinned FROM profiles WHERE uid = ?').bind(u.uid).first() || {}).pinned);
+    if (m === 'DELETE') { const L = cur.filter(x => x !== id); await DB.prepare('UPDATE profiles SET pinned = ? WHERE uid = ?').bind(L.length ? JSON.stringify(L) : null, u.uid).run(); return json({ ok: true, pinned: L[0] || null, pins: L }); }
     if (row.reply_to && row.thread_of !== id) return json({ error: 'Replies can\'t be pinned' }, 400);
-    await DB.prepare('UPDATE profiles SET pinned = ? WHERE uid = ?').bind(id, u.uid).run(); return json({ ok: true, pinned: id });
+    const L = [id, ...cur.filter(x => x !== id)]; if (L.length > PIN_MAX) return json({ error: 'You can pin up to ' + PIN_MAX + ' posts. Unpin one first.' }, 400);
+    await DB.prepare('UPDATE profiles SET pinned = ? WHERE uid = ?').bind(JSON.stringify(L), u.uid).run(); return json({ ok: true, pinned: id, pins: L });
   }
   // edit (POST .../edit, or PATCH /v1/posts/:id)
   if (m !== 'POST' && m !== 'PATCH') return fail(405, 'Not allowed');

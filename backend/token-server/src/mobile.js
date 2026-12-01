@@ -826,7 +826,9 @@ html[data-tone="light"] .ap-hero { -webkit-mask-image: linear-gradient(180deg, #
 .ppl-fol { flex: none; min-width: 100px; } .ppl-fol.on { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 40%, transparent); }
 .sr-seg { position: static; margin: 0 0 12px; background: none; } .pf-tabs { overflow-x: auto; scrollbar-width: none; } .pf-tabs::-webkit-scrollbar { display: none; } .pf-tabs button { flex: 1 0 auto; padding: 0 14px; } .sr-posts { display: flex; flex-direction: column; } .sr-post { display: block; width: 100%; text-align: left; color: inherit; } .pf-fy { font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--panel2); color: var(--ink2); }
 .pf-bio { margin: 12px 0 0; font-size: 16.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
-.pf-pav, .pf-av { position: relative; } .pres-dot.av { position: absolute; right: 0; bottom: 0; width: 22%; height: 22%; min-width: 9px; min-height: 9px; margin: 0; background: #22b455; box-shadow: none; border: 2px solid var(--bg, #0b0b0c); box-sizing: content-box; transform: translate(12%, 12%); } .pf-av .pres-dot.av { border-width: 3px; } .po-ac { color: var(--ink2); }
+.pf-sec { margin: 14px 0 4px; font-size: 18px; font-weight: 800; } .pf-pback { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--ink); font: 800 18px Arial, sans-serif; padding: 6px 0; } .pf-tab .pf-post { padding: 9px 0; gap: 10px; grid-template-columns: 40px minmax(0, 1fr); } .pf-tab .pf-pav .av { width: 40px !important; height: 40px !important; }
+.pf-tab .msb { gap: 10px; margin-top: 6px; padding: 7px; border-radius: 12px; } .pf-tab .msb-c { width: 44px; height: 44px; border-radius: 8px; } .pf-tab .pf-pt { margin: 2px 0 0; font-size: 15px; line-height: 1.35; } .pf-tab .mp-acts { flex-wrap: nowrap; margin: 2px 0 0 -8px; } .pf-tab .mp-a { min-height: 32px; min-width: 38px; padding: 0 6px; } .pf-tab .mp-ctx { margin: 0 0 2px; font-size: 12.5px; } .pf-tab .mp-ctx svg { width: 12px; height: 12px; }
+.pf-pav, .pf-av { position: relative; } .pres-dot.adot { position: absolute; right: 0; bottom: 0; width: 22%; height: auto; aspect-ratio: 1; min-width: 9px; min-height: 9px; margin: 0; background: #22b455; box-shadow: none; border: 2px solid var(--bg, #0b0b0c); box-sizing: content-box; transform: translate(12%, 12%); } .pf-av .pres-dot.adot { border-width: 3px; } .po-ac { color: var(--ink2); }
 .pres-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #1f9d57; box-shadow: 0 0 0 2px var(--bg, #fff); margin-left: 6px; vertical-align: middle; flex: none; }
 .pf-act { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; color: var(--ink2); font-size: 15px; } .pf-act .pres-st.on { color: var(--ink); font-weight: 700; } .pf-act .pres-dot { margin: 0 6px 0 0; } .pf-act.faint { color: var(--ink3); }
 .pf-pres { margin-top: 12px; }
@@ -4048,7 +4050,7 @@ function pubData(h) { const C = st.pubC = st.pubC || {}, key = auth.currentUser 
 const pfShowing = h => st.uview === h || (st.acct && !st.uview && !st.artist && !st.openRouted && !st.pset && !st.aed && !!st.prof && st.prof.username === h);
 function postsData(h, tab) { tab = tab || 'posts'; const C = st.postC = st.postC || {}, key = h + '|' + tab; if (C[key]) return C[key]; const c = C[key] = { busy: true, posts: [], next: null, err: null, tab }; postsMore(h, c, true); return c; }
 async function postsMore(h, c, first) { c.busy = true;
-  try { const j = await api('/v1/u/' + encodeURIComponent(h) + '/posts?tab=' + (c.tab || 'posts') + (!first && c.next ? '&cursor=' + encodeURIComponent(c.next) : '')); c.posts = c.posts.concat(Array.isArray(j.posts) ? j.posts : []); c.next = j.next || null; c.err = null; if (first) c.pinned = j.pinned || null; }
+  try { const j = await api('/v1/u/' + encodeURIComponent(h) + '/posts?tab=' + (c.tab || 'posts') + (!first && c.next ? '&cursor=' + encodeURIComponent(c.next) : '')); c.posts = c.posts.concat(Array.isArray(j.posts) ? j.posts : []); c.next = j.next || null; c.err = null; if (first) { c.pinned = j.pinned || null; c.pins = Array.isArray(j.pins) ? j.pins : (j.pinned ? [j.pinned] : []); } }
   catch (e) { if (e.status === 404) { c.next = null; c.err = null; } else c.err = e; } /* 404: no posts yet (or the server doesn't have posts yet) */
   c.busy = false; if (pfShowing(h) && st.ptab === (c.tab || 'posts')) pfTabPaint(); }
 function renderAccount() { const u = auth.currentUser;
@@ -4067,7 +4069,7 @@ function renderUser() { const h = st.uview, P = st.prof;
   pfRender({ me: false, handle: o.handle, name: o.name, avatar: o.avatar, banner: o.banner, verified: o.verified, founder: o.founder, bio: o.bio, location: o.location, website: o.website, instagram: o.instagram || '', tiktok: o.tiktok || '', joined: o.joined, counts: o.counts || {}, releases: o.releases || [], artist_on: o.artist_on, artist: o.artist,
     veteran: o.veteran || null, official_community: o.official_community || null, activity: o.activity, collection: o.collection || [], collectionHidden: !!o.collectionHidden, limited: !!o.limited, priv: !!o.private, following: o.following || null, followsYou: !!o.followsYou, friend: !!o.friend, blocked: !!o.blocked, self: !!o.me }); }
 function pfRender(o) { const tabs = (FEAT.stream ? [['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media']] : []).concat(o.artist_on ? [['songs', 'Songs']] : []).concat(o.me ? [['likes', 'Likes']] : []).concat([['followers', 'Followers'], ['following', 'Following'], ['friends', 'Friends'], ['collection', 'Collection']]).concat((o.releases || []).length ? [['releases', 'Releases']] : []);
-  if (!tabs.some(t => t[0] === st.ptab)) st.ptab = tabs[0][0]; /* (Posts, or with The Stream off the first tab) */
+  if (['posts', 'followers', 'following', 'friends'].indexOf(st.ptab) < 0) st.ptab = 'posts'; /* one section, Portfolio: the person's posts; the count chips open the people lists */
   const c = o.counts || {}, web = safeHref(o.website), jd = o.joined ? new Date(msOf(o.joined)) : null, joined = jd && !isNaN(jd) ? jd.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '', fo = o.following;
   const folBtn = o.me || o.self ? '' : '<button class="btn pf-fol' + (fo ? ' on' : '') + '" id="pffol" aria-pressed="' + !!fo + '">' + (fo === 'ok' ? 'Following' : fo === 'pending' ? 'Requested' : o.followsYou ? 'Follow back' : 'Follow') + '</button>';
   let x = '<div class="pf' + (o.me ? ' me' : '') + '"><div class="pf-bar">' + (o.me ? '' : '<button class="ap-fb" id="pfback" aria-label="Back" title="Back">' + I.chevL + '</button>') + '<b class="ap-bt">' + esc(o.name || '@' + o.handle) + '</b>'
@@ -4084,7 +4086,7 @@ function pfRender(o) { const tabs = (FEAT.stream ? [['posts', 'Posts'], ['replie
     + (o.official_community ? '<button class="pf-art" data-stm="ocopen" data-k="' + esc(o.official_community.slug) + '"><span class="pf-artic">' + SI.people + '</span><span><small>Official community</small><b>' + esc(o.official_community.name) + '</b></span>' + I.chevR + '</button>' : '')
     + (o.me ? pfArtBox(o) : '')
     + (o.limited ? '<div class="pf-empty"><b>' + (o.blocked ? 'You blocked @' + esc(o.handle) : 'This profile is private') + '</b><p>' + (o.blocked ? '' : 'Follow @' + esc(o.handle) + ' to see their posts and albums.') + '</p></div></div>'
-      : '<div class="pf-tabs" role="tablist">' + tabs.map(([k, l]) => '<button role="tab" data-ptab="' + k + '" aria-selected="' + (st.ptab === k) + '">' + l + '</button>').join('') + '</div><div class="pf-tab" id="pftab" role="tabpanel"></div></div>');
+      : '<h2 class="pf-sec" id="pfsec">' + (st.ptab === 'posts' ? 'Portfolio' : '<button class="pf-pback" data-ptab="posts" aria-label="Back to Portfolio">' + I.chevL + ' Portfolio</button>') + '</h2><div class="pf-tab" id="pftab" role="tabpanel"></div></div>');
   V.innerHTML = x; st.pfo = o; pfWire(o); pfTabPaint(); apBarPaint(); }
 function pfArtBox(o) { const on = !!o.artist_on;
   return '<div class="acc-box pf-ap"><div class="cs-row"><div><b>Artist profile</b><p>' + (on ? 'On · ' + esc(o.artist || '') + '. Your Artist profile shows your music, your CDs, top songs and albums.' : 'Off. Switch it on to get an Artist profile: a big picture, Play, your CDs, top songs, albums and About.') + '</p></div><button class="cs-sw" id="apsw" role="switch" aria-checked="' + on + '" aria-label="Artist profile"></button></div>'
@@ -4095,7 +4097,7 @@ function pplData(h, k, more) { const C = st.pplC = st.pplC || {}, key = h + ':' 
     .then(() => { c.busy = false; if (st.pfo && st.pfo.handle === h && st.ptab === k) pfTabPaint(); }); return c; }
 document.addEventListener('error', e => { const i = e.target; if (i && i.tagName === 'IMG' && i.classList.contains('pf-img')) { const a = i.parentElement; i.remove(); if (a) a.classList.add('ph'); } }, true);
 function pfTabPaint() { const el = $('#pftab'), o = st.pfo; if (!el || !o) return; const k = st.ptab;
-  V.querySelectorAll('[data-ptab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ptab === k)));
+  V.querySelectorAll('[data-ptab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ptab === k))); { const h = $('#pfsec'); if (h) h.innerHTML = k === 'posts' ? 'Portfolio' : '<button class="pf-pback" data-ptab="posts" aria-label="Back to Portfolio">' + I.chevL + ' ' + ({ followers: 'Followers', following: 'Following', friends: 'Friends' }[k] || 'Portfolio') + '</button>'; h && h.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { st.ptab = b.dataset.ptab; pfTabPaint(); }); }
   if (k === 'followers' || k === 'following' || k === 'friends') { if (!o.handle) { el.innerHTML = pfEmpty('Nobody yet', 'Pick a username first.'); return; } const c = pplData(o.handle, k);
     el.innerHTML = c.busy && !c.users.length ? '<div class="empty">Loading…</div>' : c.err && !c.users.length ? pfEmpty(c.err.status === 403 ? 'This profile is private' : 'This list didn’t load', c.err.status === 403 ? 'Follow @' + o.handle + ' to see it.' : c.err.message)
       : !c.users.length ? pfEmpty(k === 'friends' ? 'No friends yet' : k === 'followers' ? 'No followers yet' : 'Not following anyone yet', k === 'friends' ? 'Friends are people who follow each other.' : '')
@@ -4103,8 +4105,8 @@ function pfTabPaint() { const el = $('#pftab'), o = st.pfo; if (!el || !o) retur
     pplWire(el, c.users, pfTabPaint); const mb = $('#pfmoreu'); if (mb) mb.onclick = () => { mb.disabled = true; pplData(o.handle, k, true); }; return; }
   if (['posts', 'replies', 'media', 'songs', 'likes'].indexOf(k) >= 0) { if (!o.handle) { el.innerHTML = pfEmpty('No posts yet', 'Pick a username, and your posts show here.'); return; }
     const c = postsData(o.handle, k), E = { posts: ['No posts yet', o.me ? 'When you post, it shows here.' : '@' + o.handle + ' hasn’t posted yet.'], replies: ['No replies yet', ''], media: ['No photos yet', ''], songs: ['No songs yet', ''], likes: ['No likes yet', 'Only you can see your likes.'] }[k];
-    const pin = k === 'posts' && c.pinned ? c.pinned : null, L = pin ? c.posts.filter(p => p.id !== pin.id || p.repost) : c.posts;
-    el.innerHTML = c.busy && !c.posts.length ? '<div class="empty">Loading…</div>' : c.posts.length || pin ? (k === 'likes' ? '<p class="mp-note">Only you can see your likes.</p>' : '') + (pin ? postHTML((pin.pinned = true, pin), o) : '') + L.map(p => postHTML(p, o)).join('') + (c.next ? '<button class="btn ghost pf-moreb" id="pfmorep"' + (c.busy ? ' disabled' : '') + '>Show more</button>' : '')
+    const pins = k === 'posts' ? (c.pins || (c.pinned ? [c.pinned] : [])) : [], pin = pins.length ? pins : null, L = pin ? c.posts.filter(p => p.repost || !pins.some(q => q.id === p.id)) : c.posts;
+    el.innerHTML = c.busy && !c.posts.length ? '<div class="empty">Loading…</div>' : c.posts.length || pin ? (k === 'likes' ? '<p class="mp-note">Only you can see your likes.</p>' : '') + (pin ? pins.map(q => postHTML((q.pinned = true, q), o)).join('') : '') + L.map(p => postHTML(p, o)).join('') + (c.next ? '<button class="btn ghost pf-moreb" id="pfmorep"' + (c.busy ? ' disabled' : '') + '>Show more</button>' : '')
       : c.err ? pfEmpty('Posts didn’t load', c.err.message) : pfEmpty(E[0], E[1]);
     const mb = $('#pfmorep'); if (mb) mb.onclick = () => { mb.disabled = true; postsMore(o.handle, c); }; return; }
   let L;
@@ -4117,7 +4119,7 @@ function pfTabPaint() { const el = $('#pftab'), o = st.pfo; if (!el || !o) retur
   else { L = o.releases || []; el.innerHTML = '<div class="ap-albs">' + L.map(r => '<button class="ap-alb" data-palb="' + esc(r.id) + '"><span class="ap-ac" style="' + bgu(r.cover || coverUrl(r.id)) + '"></span><b>' + esc(r.title) + '</b><small>' + (r.created ? new Date(r.created).getFullYear() + ' · ' : '') + (r.free ? 'Free' : money(r.price)) + '</small></button>').join('') + '</div>'; }
   el.querySelectorAll('[data-palb]').forEach(b => b.onclick = () => { st.albFrom = o.me ? 'Profile' : (o.name || '@' + o.handle); rGo('#/album/' + encodeURIComponent(b.dataset.palb)); }); }
 /* the green activity dot sits on the avatar's bottom-right edge; line 2 of a name shows what the person is doing in place of the @handle (the handle is its title) */
-const PDOT = '<i class="pres-dot av" title="Online" role="img" aria-label="Online"></i>';
+const PDOT = '<i class="pres-dot adot" title="Online" role="img" aria-label="Online"></i>';
 const mActText = a => !a ? '' : a.song ? 'Listening to ' + a.song + (a.artist ? ' · ' + a.artist : '') : a.project ? 'Working on ' + a.project : PRES_LAB[a.kind] || '';
 const mHandleLine = (who, hd) => { const t = who && who.online ? mActText(who.activity) : ''; return t ? '<span class="po-ac" title="@' + esc(hd) + '">' + esc(t) + '</span>' : '@' + esc(hd); };
 const mCircle = c => { const v = (c.via || []).map(x => x.name || '@' + x.handle), more = (c.n || v.length) - v.length; return 'Followed by <b>' + (more > 0 ? v.map(esc).join(', ') + '</b> and ' + more + (more === 1 ? ' other' : ' others') : v.length > 1 ? v.map(esc).join('</b> and <b>') + '</b>' : esc(v[0] || 'people you follow') + '</b>'); };
@@ -4153,7 +4155,7 @@ const mCard = v => !v || !v.title || !safeHref(v.url) ? '' : '<a class="mp-card"
 const mAct1 = (cls, attr, id, on, label, ic, n) => '<button class="mp-a ' + cls + (on ? ' on' : '') + '" ' + attr + '="' + esc(id) + '"' + (cls === 'lk' || cls === 'rp' || cls === 'bm' ? ' aria-pressed="' + !!on + '"' : '') + ' title="' + label + '" aria-label="' + label + (n != null ? ', ' + (n || 0) + ' so far' : '') + '">' + ic + (n != null ? mN(n) : '') + '</button>';
 const mActs = p => '<div class="mp-acts">' + mAct1('lk', 'data-mlk', p.id, p.liked, 'Like', MI.lk, p.likes) + '<span class="mp-a" title="Reply" role="img" aria-label="Reply, ' + (p.replies || 0) + ' so far">' + MI.re + mN(p.replies) + '</span>'
   + mAct1('rp', 'data-mrp', p.id, p.reposted, p.reposted ? 'Undo shout' : 'Shout', MI.rp, p.reposts || 0)
-  + mAct1('bm', 'data-mbm', p.id, p.bookmarked, p.bookmarked ? 'Remove from Saved' : 'Save', MI.bm) + '</div>';
+  + mAct1('bm', 'data-mbm', p.id, p.bookmarked, p.bookmarked ? 'Remove from Saved' : 'Save', MI.bm) + (st.prof && p.author && st.prof.username === p.author.handle && !p.repost ? '<button class="mp-a mo" data-mmore="' + esc(p.id) + '" title="More" aria-label="More">' + I.more + '</button>' : '') + '</div>';
 /* a short press animation (300-500 ms) on the button that was just turned on; it plays on the repainted post. Skipped with the system's reduced motion. */
 let MFX = null;
 const mFxOn = (id, kind) => { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) MFX = { id, kind, at: Date.now() }; };
@@ -4172,10 +4174,13 @@ async function mAct(t) { const id = t.dataset.mrp || t.dataset.mbm || t.dataset.
   } catch (e) { toast(e.message); }
   mRepaint(id); }
 /* taps on a post's links and buttons (before the row's own tap) */
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-mention],[data-htag],[data-mrp],[data-mbm],[data-mvote],[data-mlk]'); if (!t) return; e.preventDefault(); e.stopPropagation();
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-mention],[data-htag],[data-mrp],[data-mbm],[data-mvote],[data-mlk],[data-mmore]'); if (!t) return; e.preventDefault(); e.stopPropagation();
   if (t.dataset.mention != null) { if (t.dataset.mention) rGo('#/u/' + encodeURIComponent(t.dataset.mention)); return; }
   if (t.dataset.htag) { rClear(); st.acct = false; st.pset = false; st.aed = false; st.open = null; st.proj = null; st.tab = 'search'; st.q = '#' + t.dataset.htag; st.sqt = 'posts'; st.sr = null; render(); V.scrollTop = 0; return; }
-  mAct(t); }, true);
+  if (t.dataset.mmore) return mpMenu(t.dataset.mmore); mAct(t); }, true);
+/* your post's ⋯: pin it to the top of your Portfolio (up to 3; the newest pin is first) */
+function mpMenu(id) { const X = MPX[id]; if (!X) return; const p = X.p, h = X.o && X.o.handle, C = st.postC && st.postC[h + '|posts'], pins = (C && (C.pins || (C.pinned ? [C.pinned] : []))) || [], on = pins.some(q => q.id === id), reply = !!p.reply_to;
+  sheet('Your post', [{ label: on ? 'Unpin from Portfolio' : 'Pin to Portfolio', icon: MI.pin, disabled: !on && (pins.length >= 3 || reply), run: async () => { try { await apiM(on ? 'DELETE' : 'POST', '/v1/posts/' + encodeURIComponent(id) + '/pin', on ? undefined : {}); if (st.postC) delete st.postC[h + '|posts']; if (st.pfo && st.pfo.handle === h) { postsData(h, 'posts'); pfTabPaint(); } toast(on ? 'Unpinned' : 'Pinned to your Portfolio'); } catch (e) { toast(e.message || 'Couldn’t pin it'); } } }, ...(!on && pins.length >= 3 ? [{ head: 'You can pin up to 3 posts. Unpin one first.' }] : [])]); }
 /* Bookmarks (#/bookmarks): posts you saved; only you see them */
 function renderBookmarks() { const top = '<div class="pf ap-nodata"><div class="pf-bar solid"><button class="ap-fb" id="bmback" aria-label="Back">' + I.chevL + '</button><b class="ap-bt">Saved</b></div>';
   if (!auth.currentUser) { V.innerHTML = top + '<div class="empty"><p><b>Sign in to see what you saved</b></p><button class="btn" id="si">Sign in with Google</button></div></div>'; $('#si').onclick = signIn; $('#bmback').onclick = rBack; return; }
