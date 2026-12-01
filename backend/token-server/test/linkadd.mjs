@@ -13,7 +13,7 @@ const outbound = [];
 const page = (head, body = '') => new Response(`<!doctype html><html><head>${head}</head><body>${body}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 const project = (id, flags, extra = {}) => ({ props: { pageProps: { project: { title: 'Night Drive', artist: { name: 'Sxteen Ways' }, cover_url: 'https://cdn.untitled.stream/covers/p1.png', ...flags,
   tracks: [{ position: 2, title: 'Second', download_url: 'https://cdn.untitled.stream/a/2.wav' }, { position: 1, title: 'First Song', download_url: 'https://cdn.untitled.stream/a/1.wav' }, { position: 3, title: 'Evil', download_url: 'https://127.0.0.1/a/3.wav' }], ...extra } } } });
-const SC_TRACK = (id, title, free, more = {}) => ({ kind: 'track', id, title, downloadable: free, has_downloads_left: true, user: { username: 'Mo' }, artwork_url: 'https://i1.sndcdn.com/artworks-' + id + '-large.jpg', ...more });
+const SC_TRACK = (id, title, free, more = {}) => ({ kind: 'track', id, title, downloadable: free, has_downloads_left: true, user: { username: 'Mo' }, permalink_url: 'https://soundcloud.com/mo/t' + id, artwork_url: 'https://i1.sndcdn.com/artworks-' + id + '-large.jpg', ...more });
 const SC_SET = { kind: 'playlist', title: 'Tape One', is_album: true, user: { username: 'Mo' }, artwork_url: 'https://i1.sndcdn.com/artworks-set-large.jpg',
   tracks: [SC_TRACK(11, 'Free One', true), { id: 12 }, SC_TRACK(13, 'Locked', false), SC_TRACK(14, 'Free Three', true)] };
 function stand(req) {
@@ -29,12 +29,19 @@ function stand(req) {
     if (u.pathname === '/a/1.wav') return new Response(WAV, { headers: { 'content-type': 'audio/wav', 'content-length': String(WAV.length), 'content-disposition': 'attachment; filename="01 First Song.wav"' } });
     if (u.pathname === '/a/2.wav') return new Response(WAV, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(WAV.length) } });
   }
+  if (u.hostname === 'soundcloud.com' && u.pathname === '/') return page('<script crossorigin src="https://a-v2.sndcdn.com/assets/1-aa.js"></script>', '<script src="https://a-v2.sndcdn.com/assets/2-bb.js" crossorigin></script><script src="https://a-v2.sndcdn.com/assets/3-cc.js"></script>');
+  if (u.hostname === 'a-v2.sndcdn.com') return new Response(u.pathname === '/assets/2-bb.js' ? 'x={env:"p",client_application_id:1,client_id:"webidwebidwebidwebidwebidwebid12",y:2}' : 'var a=1', { headers: { 'content-type': 'application/javascript' } });
+  if (u.hostname === 'secure.soundcloud.com' && u.pathname === '/oauth/token') return req.headers.get('authorization') === 'Basic ' + btoa('scid:sec') ? Response.json({ access_token: 'apptok', expires_in: 3600 }) : new Response('{}', { status: 401 });
+  if (u.hostname === 'api.soundcloud.com') { /* the official API: downloads with the app's token */
+    if (req.headers.get('authorization') !== 'OAuth apptok') return new Response('', { status: 401 });
+    const d = u.pathname.match(/^\/tracks\/soundcloud:tracks:(\d+)\/download$/);
+    if (d) { if (d[1] === '13') return new Response('no', { status: 403 }); if (d[1] === '11') return new Response(null, { status: 302, headers: { location: 'https://cf-media.sndcdn.com/f/11.wav' } }); if (d[1] === '12') return Response.json({ redirectUri: 'https://cf-media.sndcdn.com/f/12.wav' }); if (d[1] === '14') return new Response(null, { status: 302, headers: { location: 'https://evil.example.net/f.wav' } }); }
+  }
   if (u.hostname === 'api-v2.soundcloud.com') {
-    if (u.searchParams.get('client_id') !== 'scid') return new Response('{}', { status: 401 });
+    if (!['scid', 'webidwebidwebidwebidwebidwebid12'].includes(u.searchParams.get('client_id'))) return new Response('{}', { status: 401 });
+    if (/\/download$/.test(u.pathname)) return new Response('', { status: 401 }); // as live: api-v2 gives downloads only to a signed-in SoundCloud user
     if (u.pathname === '/resolve') { const w = u.searchParams.get('url'); if (w === 'https://soundcloud.com/mo/sets/tape-one') return Response.json(SC_SET); if (w === 'https://soundcloud.com/mo/one-song') return Response.json({ kind: 'track', id: 5 }); if (w === 'https://soundcloud.com/mo') return Response.json({ kind: 'user' }); return new Response('{}', { status: 404 }); }
     if (u.pathname === '/tracks' && u.searchParams.get('ids') === '12') return Response.json([SC_TRACK(12, 'Free Two', true)]);
-    const d = u.pathname.match(/^\/tracks\/(\d+)\/download$/);
-    if (d) { if (d[1] === '13') return new Response('no', { status: 403 }); if (d[1] === '11') return new Response(null, { status: 302, headers: { location: 'https://cf-media.sndcdn.com/f/11.wav' } }); if (d[1] === '12') return Response.json({ redirectUri: 'https://cf-media.sndcdn.com/f/12.wav' }); if (d[1] === '14') return new Response(null, { status: 302, headers: { location: 'https://evil.example.net/f.wav' } }); }
   }
   if (u.hostname === 'i1.sndcdn.com') return new Response(PNG, { headers: { 'content-type': 'image/jpeg' } }); // mislabelled on purpose: the bytes decide
   if (u.hostname === 'cf-media.sndcdn.com') {
@@ -44,7 +51,7 @@ function stand(req) {
   return new Response('stand-in has no ' + req.url, { status: 599 });
 }
 const mf = new Miniflare({ modules: true, modulesRoot: new URL('../../..', import.meta.url).pathname, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], scriptPath: new URL('../src/index.js', import.meta.url).pathname, compatibilityDate: '2024-12-01', compatibilityFlags: ['nodejs_compat'],
-  d1Databases: ['DB'], r2Buckets: ['FILES'], bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', SOUNDCLOUD_CLIENT_ID: 'scid' }, outboundService: stand });
+  d1Databases: ['DB'], r2Buckets: ['FILES'], bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', SOUNDCLOUD_CLIENT_ID: 'scid', SOUNDCLOUD_CLIENT_SECRET: 'sec' }, outboundService: stand });
 const db = await mf.getD1Database('DB');
 for (const st of readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
 
@@ -96,16 +103,26 @@ ok('an unknown playlist is a clear 404', (await sc('https://soundcloud.com/mo/se
 ok('signed out is refused', (await call('/v1/soundcloud/peek', { body: { url: SET } })).s === 401);
 ok('GET on peek is refused', (await call('/v1/soundcloud/peek', { as: U })).s === 405);
 ok('a SoundCloud ticket does not open an Untitled file and the other way round', (await call('/v1/untitled/audio/' + s0.j.tracks[0].audio.split('/').pop())).s === 403 && (await call('/v1/soundcloud/file/' + o.j.tracks[0].audio.split('/').pop())).s === 403);
+ok('a registered app: peek says direct, every free song has a file', s0.j.direct === true && s0.j.tracks.every(t => /^\/v1\/soundcloud\/file\//.test(t.audio) && /^https:\/\/soundcloud\.com\//.test(t.page)), s0.j.tracks);
+ok('the download went through the official API with the app token, never api-v2', outbound.some(x => /api\.soundcloud\.com\/tracks\/soundcloud:tracks:11\/download/.test(x.url)) && !outbound.some(x => /api-v2\.soundcloud\.com\/tracks\/\d+\/download/.test(x.url)));
 const sent = outbound.filter(x => /soundcloud|untitled|sndcdn/.test(x.url));
-ok('nothing about the person is sent out (no authorization, no cookie)', sent.length > 10 && sent.every(x => !x.auth && !x.cookie), sent.filter(x => x.auth || x.cookie).slice(0, 2));
-ok('no request went anywhere but the named hosts', outbound.every(x => /^https:\/\/(untitled\.stream|cdn\.untitled\.stream|api-v2\.soundcloud\.com|i1\.sndcdn\.com|cf-media\.sndcdn\.com)\//.test(x.url)), outbound.map(x => x.url).filter(u => !/^https:\/\/(untitled\.stream|cdn\.untitled\.stream|api-v2\.soundcloud\.com|i1\.sndcdn\.com|cf-media\.sndcdn\.com)\//.test(u)));
+ok('nothing about the person is sent out (no cookie; the only authorization is the app key, to SoundCloud\'s own API)', sent.length > 10 && sent.every(x => !x.cookie && (!x.auth || /^https:\/\/(secure|api)\.soundcloud\.com\//.test(x.url) && /^(Basic |OAuth apptok$)/.test(x.auth))), sent.filter(x => x.auth || x.cookie).slice(0, 2));
+const HOSTS = /^https:\/\/(untitled\.stream|cdn\.untitled\.stream|api-v2\.soundcloud\.com|api\.soundcloud\.com|secure\.soundcloud\.com|soundcloud\.com|a-v2\.sndcdn\.com|i1\.sndcdn\.com|cf-media\.sndcdn\.com)\//;
+ok('no request went anywhere but the named hosts', outbound.every(x => HOSTS.test(x.url)), outbound.map(x => x.url).filter(u => !HOSTS.test(u)));
 
 /* ---- no client id ---- */
 const mf2 = new Miniflare({ modules: true, modulesRoot: new URL('../../..', import.meta.url).pathname, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], scriptPath: new URL('../src/index.js', import.meta.url).pathname, compatibilityDate: '2024-12-01', compatibilityFlags: ['nodejs_compat'],
   d1Databases: ['DB'], r2Buckets: ['FILES'], bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11' }, outboundService: stand });
 const db2 = await mf2.getD1Database('DB'); for (const st of readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db2.prepare(st).run();
-const r2 = await mf2.dispatchFetch('http://x/v1/soundcloud/peek', { method: 'POST', headers: { authorization: 'Bearer dev:' + U, 'content-type': 'application/json' }, body: JSON.stringify({ url: SET }) });
-ok('without the SoundCloud client id: one plain 503, nothing sent', r2.status === 503 && !outbound.slice(-1)[0].url.includes('/resolve') || r2.status === 503);
+const call2 = async (path, body) => { const r = await mf2.dispatchFetch('http://x' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer dev:' + U, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { j = t; } return { s: r.status, j }; };
+await db2.prepare("INSERT INTO settings (key, value) VALUES ('soundcloud_web_client_id', 'oldidoldidoldidoldidoldidoldid12')").run();
+const o0 = outbound.length, w0 = await call2('/v1/soundcloud/peek', { url: SET });
+ok('no secrets: the web client id is found on soundcloud.com (a stale stored one gets 401 and is replaced)', w0.s === 200 && w0.j.title === 'Tape One' && outbound.slice(o0).some(x => x.url === 'https://soundcloud.com/') && outbound.slice(o0).some(x => /client_id=oldid/.test(x.url)), w0.j);
+ok('the new id is kept for next time', (await db2.prepare("SELECT value FROM settings WHERE key = 'soundcloud_web_client_id'").first()).value === 'webidwebidwebidwebidwebidwebid12');
+ok('no secrets: direct is false, the free songs come with their SoundCloud page and no file', w0.j.direct === false && w0.j.tracks.map(t => t.title).join('|') === 'Free One|Free Two|Free Three' && w0.j.tracks.every(t => !t.audio && /^https:\/\/soundcloud\.com\/mo\//.test(t.page)) && w0.j.skipped.length === 1, w0.j);
+ok('the cover still comes through', /^\/v1\/soundcloud\/file\//.test(w0.j.cover) && (await call2(w0.j.cover)).s === 200);
+const o1 = outbound.length; await call2('/v1/soundcloud/peek', { url: SET });
+ok('the second look-up does not search soundcloud.com again', !outbound.slice(o1).some(x => x.url === 'https://soundcloud.com/'));
 
 await mf.dispose(); await mf2.dispose();
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);
