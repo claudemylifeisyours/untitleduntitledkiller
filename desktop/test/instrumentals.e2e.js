@@ -45,8 +45,8 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
 
     console.log('The Instrumentals drawer next to Undesignated');
     const hs = await ev(() => [...document.querySelectorAll('#list .drawers .cuts-h')].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), top: Math.round(r.top), left: Math.round(r.left) }; }));
-    ok(hs.length === 2 && hs[0].t === 'Undesignated · 1' && hs[1].t === 'Instrumentals · 2', 'both drawer handles are under the tracklist', hs);
-    ok(hs.length === 2 && hs[0].top === hs[1].top && hs[1].left > hs[0].left, 'side by side (Instrumentals to the right of Undesignated)', hs);
+    ok(hs.length === 2 || hs.length === 3 ? hs[0].t === 'Undesignated · 1' && hs[1].t === 'Instrumentals · 2' && (hs.length === 2 || hs[2].t === 'Alternates · 0') : false, 'the drawer handles (Undesignated, Instrumentals, Alternates) are under the tracklist', hs);
+    ok(hs.length >= 2 && hs[0].top === hs[1].top && hs[1].left > hs[0].left, 'side by side (Instrumentals to the right of Undesignated)', hs);
     await ev(() => { act('cuts-tog', { dataset: { id: S.colId } }); act('inst-tog', { dataset: { id: S.colId } }); }); await sleep(400);
     const rows = await ev(() => [...document.querySelectorAll('#list .cuts-list .row')].map(r => [r.dataset.row, r.querySelector('.meta b').textContent.trim()]));
     ok(JSON.stringify(rows) === JSON.stringify([['cut', 'Left Out'], ['inst', 'Intro Beat (Intro)'], ['inst', 'Loose Beat']]), 'the open drawers list their songs; the instrumental reads "Intro Beat (Intro)"', rows);

@@ -43,7 +43,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await showProject();
 
     console.log('The default pills');
-    ok(JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 1', 'Instrumentals · 2', '+']), 'two pills: Undesignated and Instrumentals, each with its count, and a + to add another', await pills());
+    ok(JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 1', 'Instrumentals · 2', 'Alternates · 0', '+']), 'three pills: Undesignated, Instrumentals and Alternates, each with its count, and a + to add another', await pills());
     ok(!/folder deck/i.test(await ev(() => document.body.innerText + [...document.querySelectorAll('[title],[aria-label]')].map(e => (e.title || '') + (e.getAttribute('aria-label') || '')).join(' '))), 'the words "folder deck" are nowhere in the UI');
     ok(!(await openList(UN)) && !(await openList(IN)), 'both start closed');
     await pill(UN).click(); await sleep(300);
@@ -71,7 +71,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     const mv = await ev(async ([sel, to]) => { const a = document.querySelector(sel), b = document.querySelector(to); if (!a || !b) return 'missing'; const dt = new DataTransfer(), r = b.getBoundingClientRect(), o = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + 8 };
       a.dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true })); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', { bubbles: true })); await new Promise(r => setTimeout(r, 500)); return 'ok'; },
       ['#list .cuts[data-k="~m.tr.un"] .row', '#list .deck-p[data-k="~m.tr.in"]']);
-    ok(mv === 'ok' && JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 0', 'Instrumentals · 2', '+']), 'dragging a song from Undesignated onto the Instrumentals pill moves it', await pills());
+    ok(mv === 'ok' && JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 0', 'Instrumentals · 2', 'Alternates · 0', '+']), 'dragging a song from Undesignated onto the Instrumentals pill moves it', await pills());
     ok(await ev(([c]) => drwKids(col(c), DECK_IN).length === 2 && drwKids(col(c), DECK_UN).length === 0, [P.c]), 'and the drawer shows it there');
 
     console.log('Choosing the folders');
@@ -79,9 +79,9 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     const mi = await ev(() => [...document.querySelectorAll('#ctx .ctx-i, #ctx .ctx-head')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
     ok(mi.includes('Covers') && mi.includes('Marketing') && mi.includes('Project files'), 'right-click on the deck lists the drawer folders to add', mi);
     await menuItem(/^Covers/).click(); await sleep(500);
-    ok(JSON.stringify(await keys()) === JSON.stringify([UN, IN, CV]), 'Covers is added at the end', await keys());
+    ok(JSON.stringify(await keys()) === JSON.stringify([UN, IN, 'AL', CV].map(x => x === 'AL' ? '~m.tr.al' : x)), 'Covers is added at the end', await keys());
     const cvN = await ev(([c]) => drwCount(col(c), '~m.mt.cv'), [P.c]);
-    ok((await pills())[2] === 'Covers · ' + cvN && cvN >= 1, 'its count is the drawer’s (the project cover)', [await pills(), cvN]);
+    ok((await pills())[3] === 'Covers · ' + cvN && cvN >= 1, 'its count is the drawer’s (the project cover)', [await pills(), cvN]);
     ok(await ev(() => !!document.querySelector('#list .drawers.deck .deck-plus')), 'a + pill waits at the end');
     await pill(CV).click(); await sleep(500);
     ok(await openList(CV) && await ev(() => document.querySelectorAll('#list .dk-grid .dk-t').length >= 1 && !!document.querySelector('#list .dk-grid .dk-t img')), 'Covers opens as a thumbnail grid with the cover in it');
@@ -92,14 +92,14 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     console.log('Dropping files on a pill');
     const b64 = await png(), before = await ev(([c]) => drwCount(col(c), '~m.mt.cv'), [P.c]);
     ok(await dropFile('#list .deck-p[data-k="~m.mt.cv"]', b64, 'moodboard.png', 'image/png') === 'ok', 'a picture is dropped on the Covers pill');
-    ok(await ev(([c, n]) => drwCount(col(c), '~m.mt.cv') === n + 1 && drwAssets(col(c), true).some(a => a.name === 'moodboard' || a.name === 'moodboard.png') && drwAssets(col(c), true).filter(a => a.it && a.it.f === '~m.mt.cv').length === 1, [P.c, before]) && (await pills())[2] === 'Covers · ' + (before + 1), 'it is filed in Materials › Cover Art and the pill counts it', await pills());
+    ok(await ev(([c, n]) => drwCount(col(c), '~m.mt.cv') === n + 1 && drwAssets(col(c), true).some(a => a.name === 'moodboard' || a.name === 'moodboard.png') && drwAssets(col(c), true).filter(a => a.it && a.it.f === '~m.mt.cv').length === 1, [P.c, before]) && (await pills())[3] === 'Covers · ' + (before + 1), 'it is filed in Materials › Cover Art and the pill counts it', await pills());
     ok(await ev(() => document.querySelectorAll('#list .dk-grid .dk-t[data-src]').length) >= 2, 'the open grid shows it');
     await ev(([c]) => { dwOpen(true); drwGo(c + '/~m.mt.cv'); }, [P.c]); await sleep(500);
     ok((await nm()).some(n => /moodboard/.test(n)), 'and the Content Drawer lists it in Covers', await nm());
     await ev(() => dwOpen(false)); await sleep(300);
 
     console.log('Six pills at most');
-    for (const re of [/^Marketing/, /^CDs/, /^Vinyl/]) { await rclick(w.locator('#list .deck-plus')); await menuItem(re).click(); await sleep(450); }
+    for (const re of [/^Marketing/, /^CDs/]) { await rclick(w.locator('#list .deck-plus')); await menuItem(re).click(); await sleep(450); }
     ok((await keys()).length === 6 && !(await ev(() => !!document.querySelector('#list .drawers.deck .deck-plus'))), 'at six pills the + goes away', await pills());
     await rclick(pill(CV)); const full = await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
     ok(full.includes('Remove') && full.some(x => /Up to 6/.test(x)) && !full.includes('Drum kits'), 'a full deck offers Remove but no more folders', full); await ev(() => closeCtx());
