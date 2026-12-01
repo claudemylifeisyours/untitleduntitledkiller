@@ -3270,6 +3270,7 @@ body.reduce-motion .po-act .ic, body.reduce-motion .fx-p, body.anim-plain .po-ac
 /* Library readability: card subtitles on one line; row menus visible enough to find */
 .acard-s { -webkit-line-clamp: 1 !important; white-space: nowrap; text-overflow: ellipsis; display: block !important; }
 .row.hl-new { box-shadow: inset 0 0 0 2px var(--accent, #78bcff); background: color-mix(in srgb, var(--accent, #78bcff) 16%, transparent); animation: hlNew 1.6s ease-in-out infinite; } @keyframes hlNew { 50% { background: color-mix(in srgb, var(--accent, #78bcff) 6%, transparent); } } @media (prefers-reduced-motion: reduce) { .row.hl-new { animation: none; } } /* a song just added by Convert: highlighted until clicked */
+#main .head:has(> .hact-sub) { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; } #main .head > .hact-sub { grid-column: 2; justify-self: end; margin-top: 8px; } #main .head > .hact-sub:empty { display: none; }
 .acard-d { font-size: 13px; line-height: 1.35; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; } /* a card's date: its own line, always whole */
 .list .row .acts { opacity: .7; } .list .row:hover .acts, .list .row:focus-within .acts { opacity: 1; }
 
@@ -6296,8 +6297,9 @@ function trashProject(c) {
   if (S.cd.designs) delete S.cd.designs[c.id]; S.cols = S.cols.filter(x => x !== c);
   if (S.colId === c.id && S.view === 'collection') S.view = 'library'; toast('Deleted ' + c.name + '. Restore it in Settings.'); refresh();
 }
+function stopGone() { try { players.forEach(p => { p.pause(); }); } catch (e) { } S.cur = null; S.playing = false; try { playPaint(); } catch (e) { } } /* owner: a deleted song stops at once, on both players */
 function trashTrack(t) {
-  if (!t) return; if (S.cur === t.id) { Engine.pause(); S.cur = null; S.playing = false; }
+  if (!t) return; if (S.cur === t.id) stopGone();
   S.trash.unshift({ kind: 'track', at: Date.now(), t: JSON.parse(JSON.stringify(t)), cols: S.cols.filter(c => c.tracks.includes(t.id)).map(c => [c.id, c.tracks.indexOf(t.id)]), dfiles: drwTakeFiles(t) /* bh-drawer-cloud: its dropped DAW copies wait with it */ });
   S.tracks = S.tracks.filter(x => x !== t); S.cols.forEach(c => c.tracks = c.tracks.filter(x => x !== t.id)); if (S.editId === t.id) closeDrawer();
   instForget(t.id); /* bh-instrumentals: its links go with it */
@@ -7000,7 +7002,7 @@ function renderMainX() { if (S.view === 'market') { S.view = 'store'; S.storeSid
 }
 
 const meVerified = n => !!(S.concept && S.concept.verified) && !!n && (!S.concept.artist || S.concept.artist === 'Artist Name' || n.trim().toLowerCase() === S.concept.artist.trim().toLowerCase());
-const LIBTABS_EXTRA = [['artists', 'Artists']], LIBVIEWS = {};
+const LIBTABS_EXTRA = [['artists', 'Artists']], LIBVIEWS = {}, LIB_TOP = new Set(['shared', 'notifs']); /* owner: Collaborations and Notifications sit under the header buttons */
 /* ---------- Library › Undesignated (bh-instrumentals): every project's undesignated songs in one place ----------
    Songs are undesignated in a project's drawer (c.cuts), in a library folder (S.cutDirs: [{ id, name, ids }], may span projects) or loose
    (S.cutLoose: undesignated songs that no longer belong to a project, e.g. after a folder made by Move to Undesignated is deleted). Folders
@@ -7270,8 +7272,9 @@ function renderLibrary(m) {
   m.innerHTML = `<header class="head">
     <div><h1>Library</h1><p class="faint">${libSummary()}</p></div>
     <div class="hact"><button class="btn th-btn" data-act="themes-open" title="Your themes" aria-label="Your themes">${ico('eye', 16)}</button><button class="btn" data-act="go-cdcreator" title="Creator">${logo(17)} Creator</button><button class="btn" data-act="qr-scan" aria-label="Scan QR" title="Scan QR">${ico('qr', 16)}</button><button class="btn" data-act="conv-open" title="Convert & download: links, videos, audio">${ico('link', 16)} Convert</button><button class="btn primary" data-act="add">${ico('upload', 16)} Add music</button></div>
+    <div class="lib-sub hact-sub" role="group">${LIBTABS_EXTRA.filter(([k]) => LIB_TOP.has(k)).map(([k, l]) => `<button class="${S.libTab === k ? 'on' : ''}" data-act="libtab" data-k="${k}" aria-pressed="${S.libTab === k}">${typeof l === 'function' ? l() : l}</button>`).join('')}</div>
   </header>
-  <div class="tools lib-top"><div class="lib-tabs">${seg('libtab', [['projects', 'Projects'], ['mine', 'Albums']], S.libTab, 'libtab', 'seg-big')}<div class="lib-sub" role="group">${[['tracks', 'All songs'], ...LIBTABS_EXTRA].map(([k, l]) => `<button class="${S.libTab === k ? 'on' : ''}" data-act="libtab" data-k="${k}" aria-pressed="${S.libTab === k}">${typeof l === 'function' ? l() : l}</button>`).join('')}</div></div>
+  <div class="tools lib-top"><div class="lib-tabs">${seg('libtab', [['projects', 'Projects'], ['mine', 'Albums']], S.libTab, 'libtab', 'seg-big')}<div class="lib-sub" role="group">${[['tracks', 'All songs'], ...LIBTABS_EXTRA.filter(([k]) => !LIB_TOP.has(k))].map(([k, l]) => `<button class="${S.libTab === k ? 'on' : ''}" data-act="libtab" data-k="${k}" aria-pressed="${S.libTab === k}">${typeof l === 'function' ? l() : l}</button>`).join('')}</div></div>
   ${['projects', 'mine', 'archived'].includes(S.libTab) ? `<div class="lib-tools"><label class="search box">${ico('search', 16)}<input id="libq" type="search" placeholder="${S.libTab === 'mine' ? 'Search albums or artists' : 'Search projects or artists'}" value="${esc(S.libQ || '')}" autocomplete="off" aria-label="Search the library"></label>
     <label class="sel box"><span class="faint">Sort</span><select data-libsort aria-label="Sort">${[['recent', 'Recent'], ['name', 'Name'], ['artist', 'Artist'], ['year', 'Year'], ['custom', 'Custom (drag)']].map(([k, l]) => `<option value="${k}" ${(S.libSort || 'recent') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${S.libTab === 'projects' ? `<div class="seg lib-grp" role="group" aria-label="Projects view"><button class="${S.libGroup !== 'type' ? 'on' : ''}" data-act="lib-group" data-k="all" aria-pressed="${S.libGroup !== 'type'}">All together</button><button class="${S.libGroup === 'type' ? 'on' : ''}" data-act="lib-group" data-k="type" aria-pressed="${S.libGroup === 'type'}">By category</button></div>${S.libGroup === 'type' ? `<button class="btn" data-act="lib-cats" title="Choose the order of the categories">${ico('list', 15)} Order…</button>` : ''}<button class="btn fnew" data-act="fold-new" title="New folder">${ico('plus', 16)} New folder</button>` : ''}</div>` : ''}
   ${S.libTab !== 'tracks' ? '' : `<label class="search box">${ico('search', 16)}<input id="q" type="search" placeholder="Search songs" value="${esc(S.q)}" autocomplete="off"></label>
@@ -14687,6 +14690,8 @@ async function relOwnLoad() { if (!srvOn()) return; const r = await srvJson('GET
    removes files no other project uses (cmRemove, trashProject), and the server never deletes releases/ files when a cloud file is removed. Nothing is deleted by the split. */
 async function splitMine() {
   if (splitMine.busy) return; splitMine.busy = true; let n = 0;
+  if (!S.splitFix2) { S.splitFix2 = 1; const pile = S.cols.filter(c => !isFolder(c) && c.archived && c.publishedFrom && c.publishedTo && col(c.publishedTo));
+    if (pile.length) { pile.forEach(c => { try { const keep = S.cur; c.mine = true; c.fromProject = false; trashProject(c); /* as an album, so its own song copies go with it instead of showing up as loose songs */ if (keep && !trk(keep)) stopGone(); } catch (e) { } }); save(); toast(`Removed ${pile.length} extra Store copies from the Archive. They are in Settings › Recently deleted.`); } } /* owner: the old split made a new Store copy on every visit and archived the last one */
   if (!S.splitFix1) { S.splitFix1 = 1; for (const c of S.cols) if (c.publishedTo && !c.publishedFrom && c.archived) c.archived = false; save(); } /* undo the old split's Archive move once: projects come back where they were; nothing is deleted */
   try {
     for (const c of S.cols.filter(x => isMine(x) && isVerified(x) && !isFolder(x) && !x.sample && !x.example && !x.remote)) {
@@ -15087,7 +15092,7 @@ function socPostHTML(p, opt = {}) {
       ${p.release ? `<button class="po-rel" data-act="soc-rel" data-k="${esc(p.release.id)}">${p.release.cover ? `<img src="${esc(socPic(p.release.cover))}" alt="" loading="lazy">` : `<span class="sc-relph">${ico('disc', 22)}</span>`}<span><small>Album</small><b>${esc(p.release.title)}</b><span>${esc(p.release.artist)}</span></span><span class="po-relgo">Open in Store ${ico('chevR', 14)}</span></button>` : ''}
       ${p.quote ? socQuoteHTML(p.quote) : ''}${p.preview && !n.length && !p.quote ? socPrevHTML(p.preview) : ''}
       ${p.thread && p.thread.count > 1 && !opt.big && !opt.inThread ? `<button class="po-thrb" data-act="soc-open" data-k="${esc(p.id)}">Show this thread</button>` : ''}
-      <div class="po-acts"><span class="po-grp"><button class="po-act" data-act="soc-reply" data-k="${esc(p.id)}" title="Reply" aria-label="Reply, ${p.replies} so far">${ico('bubble', 18)}<span>${p.replies || ''}</span></button><button class="po-act like${p.liked ? ' on' : ''}" data-act="soc-like" data-k="${esc(p.id)}" aria-pressed="${!!p.liked}" title="${p.liked ? 'Unlike' : 'Like'}" aria-label="Like, ${p.likes} so far">${ico('heart', 18)}<span>${p.likes || ''}</span></button>${socActsRp(p)}</span><span class="po-grp r">${socActsBm(p)}${stmTipBtn(p)}</span></div>
+      <div class="po-acts"><span class="po-grp"><button class="po-act like${p.liked ? ' on' : ''}" data-act="soc-like" data-k="${esc(p.id)}" aria-pressed="${!!p.liked}" title="${p.liked ? 'Unlike' : 'Like'}" aria-label="Like, ${p.likes} so far">${ico('heart', 18)}<span>${p.likes || ''}</span></button><button class="po-act" data-act="soc-reply" data-k="${esc(p.id)}" title="Reply" aria-label="Reply, ${p.replies} so far">${ico('bubble', 18)}<span>${p.replies || ''}</span></button>${socActsRp(p)}</span><span class="po-grp r">${socActsBm(p)}${stmTipBtn(p)}</span></div>
     </div></article>`;
 }
 function socProfHTML(s) {
@@ -18333,7 +18338,7 @@ addEventListener('offline', () => srvAll().forEach(srvPaint));
 addEventListener('online', () => { srvAll().forEach(srvPaint); tokSync(); });
 /* tokens on your account: each becomes (or verifies) a digital album here; its songs are listed at once and stream while their copies download */
 async function tokSync() {
-  if (!srvOn() || tokSync.busy) return; tokSync.busy = true; const starts = [];
+  if (!srvOn() || tokSync.busy) return; tokSync.busy = true; const starts = [], covs = [];
   try {
     const r = await TOK().list(); if (!r || !r.ok) return; let changed = 0;
     for (const t of r.tokens.filter(t => t.verified)) {
@@ -18344,6 +18349,7 @@ async function tokSync() {
       if (!c.srvTok || c.srvTok.id !== t.id || (c.srvTok.minted || null) !== (t.minted || t.mintedAt || t.created || t.createdAt || null) || (c.srvTok.edition || null) !== (t.edition || t.editionName || null) || c.srvTok.no !== (t.no ?? null) || c.srvTok.size !== (t.size ?? null) || !!c.srvTok.sealed !== (t.redeemed === null)) { c.srvTok = srvTokOf(t); changed++; }
       if (!(S.awardSeen || {})[t.id]) (tokSync.won = tokSync.won || []).push([c.id, t]);
       if (srvPlan(c, t)) changed++; // the songs are listed at once from the file names (a sealed copy too); their audio comes next
+      if (c.srvTok && !c.covers.length) covs.push(srvGetCover(c)); /* owner: awarded albums were grey. The Store cover is public, so a sealed copy shows its cover too */
       if (t.redeemed !== null) starts.push(c); // opened: songs stream and download in the background (a sealed one waits until it is opened)
       // a leftover empty copy of the same album (the old card placeholder) goes away
       S.cols.filter(x => x !== c && !x.tracks.length && (x.catId === t.release || x.srvRel === t.release || (t.release === 'sxteen-ways-movie' && x.qrAward === QR_AWARD))).forEach(x => { S.cols = S.cols.filter(y => y !== x); changed++; });
@@ -18352,7 +18358,7 @@ async function tokSync() {
     const live = new Set(r.tokens.map(t => t.id)), owner = c => { try { return JSON.parse(atob(c.srvTok.cert.payload.replace(/-/g, '+').replace(/_/g, '/'))).owner; } catch (e) { return null; } };
     S.cols.filter(c => c.srvTok && !live.has(c.srvTok.id) && owner(c) === UI.acct.uid).forEach(c => { delete c.srvTok; changed++; });
     if (changed) { save(); refresh(); }
-  } catch (e) { } finally { tokSync.busy = false; } starts.forEach(c => srvStart(c)); awardNext();
+  } catch (e) { } finally { tokSync.busy = false; } starts.forEach(c => srvStart(c)); try { await Promise.race([Promise.all(covs), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } awardNext(); /* the award card waits (up to 6 s) for the cover */
 }
 function awardNext() {
   if ($('#award') || !(tokSync.won || []).length) return; const [cid, t] = tokSync.won.shift(), c = col(cid); (S.awardSeen = S.awardSeen || {})[t.id] = Date.now(); save(); if (!c) return awardNext();
@@ -20369,7 +20375,7 @@ function calmRedraw() { const r = document.documentElement, k = UI.pushed && UI.
 function sideNavPaint() { for (const b of document.querySelectorAll('#side .navbtn[data-view]')) { const v = b.dataset.view, on = navLit(v); b.classList.toggle('on', on); }
   for (const b of document.querySelectorAll('#side .credbtn[data-k]')) b.classList.toggle('on', S.view === 'library' && S.libTab === b.dataset.k);
   for (const b of document.querySelectorAll('#side [data-act="col"][data-id], #side [data-id].stile')) b.classList.toggle('on', S.view === 'collection' && b.dataset.id === S.colId); }
-function refresh() { try { syncQueue(); } catch (e) { } { const vk = S.view + ':' + (S.view === 'collection' ? S.colId : S.view === 'library' ? S.libTab : ''); if (renderMain.last === vk) calmRedraw(); }
+function refresh() { try { syncQueue(); } catch (e) { } if (S.cur && !trk(S.cur)) stopGone(); /* any other way a playing song disappears */ { const vk = S.view + ':' + (S.view === 'collection' ? S.colId : S.view === 'library' ? S.libTab : ''); if (renderMain.last === vk) calmRedraw(); }
   const sc = $('#main'), y = sc.scrollTop, ae = document.activeElement, fid = ae && ae.id && /INPUT|TEXTAREA/.test(ae.tagName) ? ae.id : null; let sel = null; try { sel = fid ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
   const fa = !fid && ae && ae !== document.body && ae.dataset && ae.dataset.act && ae.matches(':focus-visible') ? [ae.dataset.act, ae.dataset.k, ae.dataset.id] : null; // a keyboard user's place
   const sideSnap = flipSnap(); { const sk = (UI.pv || 0) + ':' + S.cols.length + ':' + S.tracks.length + ':' + (S.playing ? S.cur : '') + ':' + (document.documentElement.dataset.theme || '') + ':' + (S.sideOff ? 1 : 0); if (UI.inNav && UI.sideKey === sk && $('#side .snav')) sideNavPaint(); else { UI.sideKey = sk; renderSide(); } } /* a plain page switch only moves the sidebar highlight */ if (sideSnap) requestAnimationFrame(() => flipPlay(new Map([...sideSnap].filter(([k]) => k.startsWith('s:'))))); renderMain(); renderBar();
@@ -20896,11 +20902,15 @@ async function zipEnts(src, pre, depth, st) { // the files we can use in a zip, 
   }
   return out;
 }
-async function zipSquare(imgs) { // the largest square picture
-  let best = null, area = 0;
-  for (const e of imgs.slice(0, 40)) { try { const bm = await createImageBitmap(e.blob), w = bm.width, h = bm.height; bm.close(); if (Math.abs(w - h) <= .03 * Math.max(w, h) && w * h > area) { area = w * h; best = e; } } catch (x) { } }
-  return best;
+async function zipSquare(imgs) { // the largest square picture; owner: else the largest near-square one, else the largest picture at all
+  let best = null, area = 0, near = null, nA = 0, any = null, aA = 0;
+  for (const e of imgs.slice(0, 40)) { try { const bm = await createImageBitmap(e.blob), w = bm.width, h = bm.height, a = w * h, r = w / h; bm.close(); if (Math.abs(w - h) <= .03 * Math.max(w, h) && a > area) { area = a; best = e; } if (r > .7 && r < 1.43 && a > nA) { nA = a; near = e; } if (a > aA && w >= 200 && h >= 200) { aA = a; any = e; } } catch (x) { } }
+  return best || near || any;
 }
+/* a cover embedded in a WAV (an ID3 chunk, as Untitled and many DAWs write it) */
+async function wavPic(blob) { try { const b = new DataView(await blob.arrayBuffer()); if (b.byteLength < 12 || b.getUint32(0) !== 0x52494646) return null; let o = 12;
+  while (o + 8 <= b.byteLength) { const id = String.fromCharCode(b.getUint8(o), b.getUint8(o + 1), b.getUint8(o + 2), b.getUint8(o + 3)), n = b.getUint32(o + 4, true);
+    if (/^id3 $/i.test(id)) { const t = await readID3(blob.slice(o + 8, o + 8 + n)); return t.APIC || null; } o += 8 + n + (n & 1); } } catch (e) { } return null; }
 const zipDup = c => new Set(c.tracks.map(trk).filter(t => t && t.size).map(t => utK1(t.title) + '|' + t.size)); // the same song (title and size) is not added twice
 async function importZipInto(c, files) {
   files = [...files]; if (!c || !files.length) return;
@@ -20969,7 +20979,8 @@ async function zipFill(c, ents, prog, st) {
   } else if (had && hasDiscs(c) && R.ids.length) { const last = c.discs[c.discs.length - 1]; c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = discOf(c, id); }); R.ids.forEach(id => { c.discOf[id] = last.id; }); } // after the last disc's songs
   const imgs = ents.filter(e => ZIMG.test(e.name) && !/(^|\/)(3D CD|kit)\//i.test(e.path)), depth = e => e.path.split('/').length;
   const named = imgs.filter(e => ZCOVER.test(e.name.replace(/\.[^.]+$/, ''))).sort((a, b) => depth(a) - depth(b) || (/^cover/i.test(b.name) - /^cover/i.test(a.name)) || b.blob.size - a.blob.size)[0];
-  const cov = named || await zipSquare(imgs), cb = cov ? cov.blob : ((P.find(p => p.tags.APIC) || {}).tags || {}).APIC || null;
+  const cov = named || await zipSquare(imgs); let cb = cov ? cov.blob : ((P.find(p => p.tags.APIC) || {}).tags || {}).APIC || null;
+  if (!cb) for (const p of P.filter(p => /\.wav$/i.test(p.e.name)).slice(0, 3)) { cb = await wavPic(p.e.blob); if (cb) break; } /* owner: "failed to grab cover art" */
   await zipCoverName(c, R, cb, had, album, partist);
   zipDone(c, R, added); return R;
 }
