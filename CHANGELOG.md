@@ -25,6 +25,14 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - CMP Veterans: the first 100 verified artists get a CMP Veteran badge and a song on the official CMP Veterans playlist, in the Stream tab. They pick the song in Settings; Compass can pick it for them.
 - Admin panel (The Stream page): Global room, Regions, Genre chats, Seasonal themes and CMP Veterans controls. Worker migration 038 (migrations-038-ideas.sql) is needed.
 
+## 2.0.173 · 2026-12-01
+
+- The Stream is gone. Messages has its own page in the sidebar and on phones, and profiles stay.
+- Messages are on from setup with no PIN. A PIN is optional in Settings for reading messages on another device. You can unsend messages, and videos play in the chat.
+- A file dropped while Messages is open goes into the chat.
+- Collaboration: accepting an invite takes you straight to the project, even if you tap twice. Shared projects open like your own, with a Collaborating with banner, and show in Projects and the sidebar with their real name and cover.
+- Creator: the Disc part shows only the 3D disc.
+
 ## 2.0.172 · 2026-12-01
 
 - Collaboration: send a project or a whole folder from a chat. Your friend accepts it and finds it in Library › Collaborations, with every file to download. Zipped loop packages keep versions.
