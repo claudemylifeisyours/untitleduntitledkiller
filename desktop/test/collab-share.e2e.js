@@ -61,7 +61,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   const CID = await mkProject(O, 'Rap Song', ['Verse one', 'Hook']);
   /* a zipped loop package like FL Studio exports it: the .flp and its samples */
   const zipOf = async (note) => ev(O, async n => { const z = new JSZip(); z.file('Rap Song.flp', 'FLP-' + n); z.file('Rap Song/Samples/kick.wav', 'KICK'); const b = await z.generateAsync({ type: 'uint8array' }); return Array.from(b); }, note);
-  const setupMsgs = async (o, pin) => { await ev(o, () => { S.view = 'social'; refresh(); }); await sleep(1200); await o.w.fill('#msg-pin', pin); await o.w.fill('#msg-pin2', pin); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
+  const setupMsgs = async (o, pin) => { await ev(o, () => { S.view = 'social'; refresh(); }); await sleep(1200); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
   ok('owner: messages set up', await setupMsgs(O, '1234')); ok('friend: messages set up', await setupMsgs(E, '5678'));
   const chat = await ev(O, async () => { const r = await srvJson('POST', '/v1/msg/chats', { kind: 'dm', with: '@eddie' }); await msgRefresh(); await msgOpenChat(r.data.chat.id); return r.data.chat.id; }); await sleep(800);
 

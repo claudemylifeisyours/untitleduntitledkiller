@@ -71,7 +71,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
     return o.w.evaluate(pred => { const M = msgM(), c = M.chats.find(new Function('c', 'return ' + pred)); if (!c) return false; M.box = c.archived ? 'archived' : 'inbox'; msgOpenChat(c.id); return c.id; }, pred); };
   const texts = o => o.w.evaluate(() => [...document.querySelectorAll('#soc-mcb .mb .mb-t')].map(e => e.textContent));
   const bubble = (o, text) => o.w.evaluate(t => { const b = [...document.querySelectorAll('#soc-mcb .mb[data-id]')].find(x => (x.querySelector('.mb-t') || {}).textContent === t); return b ? b.dataset.id : null; }, text);
-  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('#msg-pin2'), null, 30000); await o.w.fill('#msg-pin', pin); await o.w.fill('#msg-pin2', pin); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
+  const setup = async (o, pin) => { await go(o, 'social'); await until(o, () => !!document.querySelector('[data-act="msg-setup"]'), null, 30000); await o.w.click('[data-act="msg-setup"]'); return until(o, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000); };
 
   const A = await open('alice', 'cfg-a'), B = await open('bob', 'cfg-b'), C = await open('cara', 'cfg-c');
   ok('three app windows have messages on (keys made in each)', await setup(A, '1234') && await setup(B, '5678') && await setup(C, '2468'));

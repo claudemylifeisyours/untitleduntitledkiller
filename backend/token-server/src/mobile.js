@@ -1320,7 +1320,7 @@ async function saveProfile(p) { const b = {}, clear = [];
   if (clear.length) b.clear = clear;
   if (!Object.keys(b).length) return; const j = await apiM('PUT', '/v1/me/profile', b).catch(e => { report('profile-save', e); throw e; }); const was2 = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was2, st.prof); }
 async function claimName(raw) { const n = String(raw || '').trim().replace(/^@+/, '').toLowerCase(); if (!/^[a-z0-9_.]{2,20}$/.test(n)) throw new Error('Use 2 to 20 letters, numbers, _ or .'); if (n === st.prof.username) return n;
-  const j = await apiM('POST', '/v1/me/handle', { handle: n }); const was = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was, st.prof); return st.prof.username; }
+  const j = await apiM('POST', '/v1/me/handle', { handle: n }); const was = st.prof; st.prof = profMap(j.profile); profKeep(st.prof); mMeChanged(was, st.prof); try { localStorage.setItem('wm.auto', '1'); } catch (e) { } if (typeof wmInit === 'function' && (!WM || WM.st !== 'ready')) wmInit(true); return st.prof.username; }
 /* after you edit your name, @handle, bio or picture: every cached author on screen (feeds, threads, profiles, songs) shows the new values at once, not after a reload */
 function mMeChanged(old, nu) {
   const oh = old && old.username, nh = nu && nu.username; if (!oh || !nu) return; const seen = new WeakSet(); let n = 0;
@@ -4142,13 +4142,14 @@ function renderPSet() { const u = auth.currentUser, i = st.cinfo || {};
     + (THEME_DEV ? '<div class="acc-box"><b>Theme</b><p>' + esc((THEMES.find(t => t[0] === themePick()) || [])[1] || '') + ' · ' + (tonePick() === 'light' ? 'Light' : 'Dark') + '. It follows Compass Music Player on your computer; change it here for this device.</p><button class="btn ghost sm" data-settings="1" style="margin-top:10px">Change theme</button></div>' : '<div class="acc-box"><b>Theme</b><p>' + (tonePick() === 'light' ? 'Light' : 'Dark') + '. Themes you get here (some come with albums) work in the Compass Music Player desktop app and on your phone.</p><button class="btn ghost sm" data-settings="1" style="margin-top:10px">Light or dark</button></div>')
     + '<div class="acc-box"><div class="cs-row"><div><b>Playback sync</b><p>Off by default: each device plays its own music. Turn it on to share playback with your computer and other devices: each shows what the other plays and can control it. Songs that are only on your computer still play either way.</p></div><button class="cs-sw" id="hubsw" role="switch" aria-checked="' + hubSyncOn() + '" aria-label="Playback sync"></button></div></div>'
     + '<div class="acc-box"><div class="cs-row"><div><b>Show my activity</b><p>' + ((st.pres || {}).admin ? 'Hidden by an administrator.' : 'Others see when you are online, what you do and what you play; off hides all of it. A project’s name shows only if that project allows it.') + '</p></div><button class="cs-sw" id="pressw2" role="switch" aria-checked="' + !((st.pres || {}).hidden || (st.pres || {}).admin) + '" aria-label="Show my activity"' + ((st.pres || {}).admin ? ' disabled' : '') + '></button></div></div>'
+    + (WM && WM.st === 'ready' ? (WM.backup === undefined ? (WM.backup = null, wmBackupInfo().then(() => { if (st.acct && st.pset) render(); }), '') : '') + '<div class="acc-box"><b>Messages PIN</b><p>' + (WM.backup && WM.backup.exists ? 'A PIN is set. You will enter it to read your messages on another phone or computer.' : 'Messages are on without a PIN. Set one only if you want to read your messages on another phone or computer. Compass can’t recover it.') + '</p><button class="btn ghost sm" id="wmpinb" style="margin-top:10px">' + (WM.backup && WM.backup.exists ? 'Change PIN' : 'Set a PIN') + '</button></div>' : '')
     + psIdeasHTML()
     + '<div class="acc-box"><b>Cloud library</b><p>' + (i.limit ? (i.bytes / 1024 ** 3).toFixed(2) + ' GB of ' + (i.limit / 1024 ** 3).toFixed(0) + ' GB used' : 'Your projects on every device.') + '</p><button class="btn ghost sm" data-cset="1" style="margin-top:10px">Manage cloud library</button></div>'
     + '<div class="acc-box"><b>Desktop app</b><p>Compass Music Player for Windows and Mac: the CD Creator, your projects and DAW files.</p><button class="btn sm" data-getapp="1" style="margin-top:10px">Get desktop app</button></div>'
     + '<button class="btn ghost" id="out" style="width:100%;margin-top:18px">Sign out</button></div>';
   $('#psback').onclick = () => { st.pset = false; render(); V.scrollTop = 0; };
   $('#hubsw').onclick = () => { const on = !hubSyncOn(); try { localStorage.setItem('compass.hubSync', on ? '1' : '0'); } catch (e) { } $('#hubsw').setAttribute('aria-checked', String(on)); hubResync(); toast(on ? 'Playback sync is on' : 'Playback sync is off on this device'); };
-  $('#pressw2').onclick = presToggle;
+  $('#pressw2').onclick = presToggle; { const pb = $('#wmpinb'); if (pb) pb.onclick = wmPinSheet; }
   $('#out').onclick = () => auth.signOut().then(() => { st.acct = false; st.pset = false; st.prof = null; render(); });
   if (!st.cinfo) api('/v1/cloud').then(x => { st.cinfo = x; if (st.acct && st.pset) render(); }).catch(() => { }); }
 
@@ -4556,7 +4557,7 @@ async function wmInit(force) {
     const r = await apiM('GET', '/v1/msg/identity'), server = r.identity; WM.banned = r.banned ? r.bannedText || 'Your account can’t send messages.' : null; const local = await WDB.get('keys:' + u.uid).catch(() => null); WM.server = server;
     const got = await Promise.all(['names', 'skeys', 'known', 'meta', 'e2e', 'metan', 'ikeys'].map(k => WDB.get(k + ':' + u.uid).then(v => v || {}).catch(() => ({}))));
     [WM.names, WM.skeys, WM.known, WM.meta, WM.e2eSeen, WM.metaN, WM.ikeys] = got;
-    if (!server) { WM.st = 'new'; return wmPaint(); }
+    if (!server) { if (wmAutoOn()) return wmSetup(null); WM.st = 'new'; return wmPaint(); }
     if (local && local.identity && wmSame(local.identity.pub, server)) { WM.id = local.identity; WM.dev = local.device; await wmDevice(); return wmReady(); }
     await wmBackupInfo(); WM.st = WM.backup.exists && !WM.backup.locked ? 'pin' : 'locked'; wmPaint();
   } catch (e) { if (WM) { WM.st = 'err'; WM.err = e.message || String(e); wmPaint(); } }
@@ -4572,17 +4573,25 @@ async function wmDevice() {
     catch (e) { if (i === 0 && /taken|signed by/i.test(e.message || '')) { WM.dev = null; continue; } throw e; } /* removed elsewhere: a new device */
   }
 }
+/* Messages are on by default (owner, 2026-12-01) and need no PIN: a new profile turns them on (claimName sets wm.auto); an existing account without them gets a one-tap Turn on.
+   A PIN is only for reading your messages on another device; it is set later in Settings (wmPinSheet). */
+const wmAutoOn = () => { try { return localStorage.getItem('wm.auto') === '1'; } catch (e) { return false; } };
 async function wmSetup(pin) {
-  const E = wmE(); WM.st = 'busy'; WM.busyText = 'Making your keys…'; wmPaint();
+  const E = wmE(); WM.st = 'busy'; WM.busyText = 'Turning on messages…'; wmPaint();
   try {
     const id = await E.createIdentity(WM.uid); await apiM('POST', '/v1/msg/identity', { ecdh: id.pub.ecdh, sign: id.pub.sign, reset: !!WM.resetting });
-    WM.busyText = 'Saving the PIN backup…'; wmPaint(); let bad = null;
-    try { await apiM('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); } catch (e) { bad = e; }
+    let bad = null; if (pin) { WM.busyText = 'Saving the PIN backup…'; wmPaint();
+      try { await apiM('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); } catch (e) { bad = e; } }
+    try { localStorage.removeItem('wm.auto'); } catch (e) { }
     WM.id = await wmLock(id); WM.server = id.pub; WM.dev = null; await wmDevice(); WM.resetting = false;
     if (bad) toast('Messages are on, but the PIN backup didn’t save: ' + (bad.message || 'try again later')); else toast('Encrypted messages are on');
     wmReady();
   } catch (e) { WM.st = 'new'; WM.pinErr = e.message || String(e); wmPaint(); }
 }
+function wmPinSheet() { if (!WM || WM.st !== 'ready' || !WM.id) return toast('Open Messages first');
+  wmSheet('<p class="wm-p">Use 4 to 12 digits. You will need it to read your messages on another phone or computer. Compass can’t recover it.</p><label class="wm-lab" for="wm-np1">PIN</label><input class="wm-in" id="wm-np1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><label class="wm-lab" for="wm-np2">PIN again</label><input class="wm-in" id="wm-np2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><p class="wm-err" id="wm-npe"></p><div class="wm-btns"><button class="btn ghost" data-wm="close">Cancel</button><button class="btn wm-main" id="wm-npgo">Save PIN</button></div>', 'Set a messages PIN');
+  $('#wm-npgo').onclick = async () => { const a = $('#wm-np1').value, b = $('#wm-np2').value, er = t => { $('#wm-npe').textContent = t; }; if (!/^\\d{4,12}$/.test(a)) return er('Use 4 to 12 digits'); if (a !== b) return er('The two PINs aren’t the same');
+    try { await apiM('PUT', '/v1/msg/backup', await wmE().createPinBackup(WM.id, a)); wmClose(); await wmBackupInfo(); toast('Messages PIN saved'); if (st.acct && st.pset) render(); } catch (e) { er(e.message || 'The PIN didn’t save'); } }; }
 async function wmRestore(pin) {
   const E = wmE(), B = WM.backup || {}; WM.st = 'busy'; WM.busyText = 'Checking your PIN…'; wmPaint();
   try {
@@ -4986,14 +4995,13 @@ function wmPaint(full) {
 function wmSetupHTML() { const M = WM, dev = THEME_DEV ? 'phone' : 'browser';
   if (!M || M.st === 'busy') return '<div class="wm-setup"><span class="wm-spin big"></span><p>' + esc((M && M.busyText) || 'Opening your messages…') + '</p></div>';
   if (M.st === 'err') return '<div class="wm-setup">' + wi('info', 40) + '<p>' + esc(M.err || 'Something went wrong') + '</p><button class="btn wm-main" data-wm="retry">Try again</button></div>';
-  if (M.st === 'new') return '<div class="wm-setup">' + wi('lock', 40) + '<h2>' + (M.resetting ? 'Reset your message keys' : 'Turn on encrypted messages') + '</h2><p>Messages are end-to-end encrypted: only you and the people you talk to can read them, not even Compass. This ' + dev + ' makes its own keys and keeps them here.</p><p>Choose a messages PIN (4 to 12 digits). You need it to read your messages on a new phone or computer.</p>'
-    + '<label class="wm-lab" for="wm-pin">Messages PIN</label><input class="wm-in" id="wm-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><label class="wm-lab" for="wm-pin2">PIN again</label><input class="wm-in" id="wm-pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'
+  if (M.st === 'new') return '<div class="wm-setup">' + wi('lock', 40) + '<h2>' + (M.resetting ? 'Reset your message keys' : 'Turn on messages') + '</h2><p>Messages are end-to-end encrypted: only you and the people you talk to can read them, not even Compass. This ' + dev + ' makes its own keys and keeps them here.</p><p class="wm-note2">No PIN is needed. To read your messages on another device later, set a PIN in Settings.</p>'
     + '<p class="wm-err">' + esc(M.pinErr || '') + '</p><button class="btn wm-main" data-wm="setup">' + (M.resetting ? 'Reset and turn on' : 'Turn on messages') + '</button>' + (M.resetting ? '<button class="btn ghost" data-wm="unreset">Cancel</button>' : '') + '</div>';
   const B = M.backup || {};
   if (M.st === 'pin') return '<div class="wm-setup">' + wi('lock', 40) + '<h2>Unlock your messages</h2><p>Your account already has encrypted messages. Enter your messages PIN to read them on this ' + dev + '.</p><label class="wm-lab" for="wm-pinu">Messages PIN</label><input class="wm-in" id="wm-pinu" type="password" inputmode="numeric" autocomplete="current-password" maxlength="64">'
     + '<p class="wm-err">' + esc(M.pinErr || '') + '</p><p class="wm-note2">' + esc(wmPl(B.triesLeft == null ? 10 : B.triesLeft, 'try', 'tries')) + ' left. After 10 wrong PINs the backup locks.</p><button class="btn wm-main" data-wm="unlock">Unlock</button><button class="btn ghost" data-wm="reset">Forgot your PIN?</button></div>';
   return '<div class="wm-setup">' + wi('lock', 40) + '<h2>' + (B.exists ? 'Your message backup is locked' : 'No message backup') + '</h2><p>' + (B.exists ? 'Too many wrong PINs were tried, so the backup of your message keys is locked.' : 'Your messages were turned on on another device without a PIN backup, so this ' + dev + ' can’t read them.') + ' You can reset your message keys: you keep your chats and contacts, but messages sent before can’t be read anymore, on any device.</p>' + '<p class="wm-err">' + esc(M.pinErr || '') + '</p><button class="btn wm-main" data-wm="reset">Reset message keys</button></div>'; }
-function wmWireSetup() { const go = () => { const u = $('#wm-pinu'); if (u) return wmDo('unlock'); if ($('#wm-pin2')) wmDo('setup'); };
+function wmWireSetup() { const go = () => { const u = $('#wm-pinu'); if (u) return wmDo('unlock'); };
   document.querySelectorAll('#wm .wm-in').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }); }
 /* bh-msgui: the chat list. One filter (All, Unread, Requests, Groups, Channels, then your folders, Saved Messages and the archive), one New message button, a Search field, plain rows. */
 const wmPostLink = t => /^\\S+$/.test(t) && /(^compass:post\\/|\\/post\\/|\\/p\\/[\\w-]{6,})/i.test(t);
@@ -5224,7 +5232,7 @@ async function wmDo(a, k, b) {
   switch (a) {
     case 'close': return wmClose();
     case 'retry': return wmInit(true);
-    case 'setup': { const p1 = ($('#wm-pin') || {}).value || '', p2 = ($('#wm-pin2') || {}).value || ''; if (!/^\\d{4,12}$/.test(p1)) { WM.pinErr = 'Use 4 to 12 digits'; return wmPaint(); } if (p1 !== p2) { WM.pinErr = 'The two PINs aren’t the same'; return wmPaint(); } WM.pinErr = ''; return wmSetup(p1); }
+    case 'setup': WM.pinErr = ''; return wmSetup(null);
     case 'unlock': { const p = ($('#wm-pinu') || {}).value || ''; if (p.length < 4) { WM.pinErr = 'Enter your PIN'; return wmPaint(); } return wmRestore(p); }
     case 'reset': return wmSure('Reset your message keys?', 'Messages sent before can’t be read anymore, on any device. People you talk to see that your keys changed. Your chats and contacts stay.', 'Reset', () => { WM.resetting = true; WM.st = 'new'; WM.pinErr = ''; wmPaint(); });
     case 'unreset': WM.resetting = false; return wmInit(true);

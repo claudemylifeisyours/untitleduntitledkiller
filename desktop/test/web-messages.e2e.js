@@ -51,8 +51,9 @@ const pages = [], apps = [];
   const shots = []; const shot = async (o, name, both = true) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await sleep(400); const f = (t) => path.join(SHOTS, 'web-' + name + '-' + o.kind + '-' + t + '.png');
     await o.p.screenshot({ path: f('dark') }); shots.push(f('dark'));
     if (both) { await ev(o, () => { localStorage.setItem('tone', 'light'); applyTheme(); }); await sleep(450); await o.p.screenshot({ path: f('light') }); shots.push(f('light')); await ev(o, () => { localStorage.setItem('tone', 'dark'); applyTheme(); }); await sleep(200); } };
-  const goMessages = async o => { await o.p.click(o.kind === 'phone' ? '.top .wm-hb' : 'nav [data-go="messages"]'); };
-  const setup = async (o, pin) => { await goMessages(o); if (!(await until(o, () => !!document.querySelector('#wm-pin2'), null, 20000))) return false; await o.p.fill('#wm-pin', pin); await o.p.fill('#wm-pin2', pin); await o.p.click('[data-wm="setup"]'); return until(o, () => !!document.querySelector('#wm-l .wm-rows'), null, 40000); };
+  const goMessages = async o => { await o.p.click('nav [data-go="messages"]'); }; /* The Stream is off: Messages is in the phone bar (Library, Messages, Store) and in the sidebar */
+  const setPin = (o, pin) => o.p.evaluate(async pin => { await wmE().createPinBackup(WM.id, pin).then(b => apiM('PUT', '/v1/msg/backup', b)); WM.backup = undefined; return true; }, pin); /* a PIN is optional now: Settings sets it later */
+  const setup = async (o, pin) => { await goMessages(o); if (!(await until(o, () => !!document.querySelector('[data-wm="setup"]'), null, 20000))) return false; await o.p.click('[data-wm="setup"]'); return until(o, () => !!document.querySelector('#wm-l .wm-rows'), null, 40000); };
   const openChat = async (o, pred) => { await until(o, pred => WM.chats.concat(WM.reqs).some(new Function('c', 'return ' + pred)), pred, 25000);
     return ev(o, pred => { const c = WM.chats.concat(WM.reqs).find(new Function('c', 'return ' + pred)); if (!c) return false; WM.box = c.state === 'request' ? 'requests' : c.archived ? 'archived' : 'inbox'; wmOpenChat(c.id); return c.id; }, pred); };
   const has = (o, t) => until(o, t => [...document.querySelectorAll('#wm-cb .wm-m:not(.pend) .wm-t')].some(e => e.textContent.includes(t)), t, 25000);
@@ -62,14 +63,14 @@ const pages = [], apps = [];
 
   const A = await open('alice', 'wide'), B = await open('bob', 'phone'), C = await open('cara', 'wide');
   /* ---------- 1. turning messages on ---------- */
-  ok('phone: the Messages button is in the top bar', await until(B, () => !!document.querySelector('.top .wm-hb')));
+  ok('phone: Messages is in the bar (Library, Messages, Store), not the top bar', await until(B, () => { const v = [...document.querySelectorAll('nav > button')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.getAttribute('aria-label')); return v.join() === 'Library,Messages,Store' && !document.querySelector('.top .wm-hb') || (v.join() === 'Library,Messages,Store' && getComputedStyle(document.querySelector('.top .wm-hb')).display === 'none'); }));
   ok('wide: Messages is in the sidebar', await until(A, () => !!document.querySelector('nav [data-go="messages"]') && getComputedStyle(document.querySelector('nav [data-go="messages"]')).display !== 'none'));
-  await goMessages(B); await until(B, () => !!document.querySelector('#wm-pin2')); await shot(B, 'setup');
-  await B.p.fill('#wm-pin', '24'); await B.p.fill('#wm-pin2', '24'); await B.p.click('[data-wm="setup"]');
-  ok('setup: a too-short PIN is refused', await until(B, () => /4 to 12 digits/.test(document.querySelector('.wm-err').textContent)));
-  await B.p.fill('#wm-pin', '2468'); await B.p.fill('#wm-pin2', '2468'); await B.p.click('[data-wm="setup"]');
+  await goMessages(B); await until(B, () => !!document.querySelector('[data-wm="setup"]')); await shot(B, 'setup');
+  ok('setup: one tap, no PIN fields', !(await B.p.evaluate(() => !!document.querySelector('#wm-pin, #wm-pin2'))) && /No PIN is needed/.test(await B.p.evaluate(() => document.querySelector('.wm-setup').textContent)));
+  await B.p.click('[data-wm="setup"]');
   ok('setup (phone): bob turns messages on; his chat list shows', await until(B, () => !!document.querySelector('#wm-l .wm-rows'), null, 40000));
   ok('setup (wide): alice and cara too', await setup(A, '1357') && await setup(C, '9753'));
+  await setPin(A, '1357'); /* alice sets a PIN (Settings) so her second device can unlock */
   const keysIdb = o => ev(o, async () => { const k = await WDB.get('keys:' + WM.uid); return { id: k.identity.ecdh.privateKey.extractable === false && k.identity.sign.privateKey.extractable === false, dev: k.device.ecdh.privateKey.extractable === false && k.device.sign.privateKey.extractable === false, type: k.device.ecdh.privateKey.constructor.name }; });
   { const k = await keysIdb(B); ok('keys: kept in IndexedDB as CryptoKeys that can\'t be exported (identity and device)', k.id && k.dev && k.type === 'CryptoKey', k); }
   ok('keys: the server has a PIN backup and both devices', (await db.prepare("SELECT COUNT(*) n FROM key_backups").first()).n === 3 && (await db.prepare("SELECT COUNT(*) n FROM devices WHERE name LIKE 'Compass Music Player · %'").first()).n === 3);
@@ -81,7 +82,7 @@ const pages = [], apps = [];
   await A.p.click('#sheet .wm-pr0[data-h="bob"]');
   ok('new message: the chat with Bob opens, end-to-end encrypted, with voice and video call buttons', await until(A, () => /Bob Okafor/.test(document.querySelector('#wm-ch').textContent) && /end-to-end encrypted/.test(document.querySelector('#wm-ch').textContent) && document.querySelectorAll('#wm-ch [data-wc="start"]').length === 2));
   for (const t of [secret('The mix is at 92 bpm, does it drag?'), secret('Second take is uploading'), secret('Typo here: teh kick')]) ok('alice sends: ' + t, await say(A, t));
-  ok('bob: the unread badge counts them', await until(B, () => /3/.test((document.querySelector('.top .wm-hb .wm-badge, #wm-l .wm-n') || {}).textContent || ''), null, 25000));
+  ok('bob: the unread badge counts them', await until(B, () => /3/.test((document.querySelector('nav [data-go="messages"] .wm-badge, .top .wm-hb .wm-badge, #wm-l .wm-n') || {}).textContent || ''), null, 25000));
   await B.p.click('#wm-l .wm-rm');
   ok('bob (phone): alice\'s messages decrypt', await has(B, '92 bpm'));
   ok('bob (phone): the chat is full screen (list and tab bar hidden)', await ev(B, () => getComputedStyle(document.querySelector('#wm-l')).display === 'none' && getComputedStyle(document.querySelector('nav')).display === 'none'));
@@ -196,8 +197,8 @@ const pages = [], apps = [];
   const link = await ev(A, () => document.querySelector('#sheet .wm-inv b').textContent); A.p.evaluate(() => wmClose());
   ok('invite: a web link with the card key after #', /\/app\?join=[A-Za-z0-9_-]{8,40}#[A-Za-z0-9_-]{20,60}$/.test(link), link);
   const D = await open('dave', 'phone', { url: link.replace(/^https?:\/\/[^/]+/, '') });
-  ok('invite: opening the link goes to Messages (set up first)', await until(D, () => !!document.querySelector('#wm-pin2'), null, 20000));
-  await D.p.fill('#wm-pin', '8642'); await D.p.fill('#wm-pin2', '8642'); await D.p.click('[data-wm="setup"]');
+  ok('invite: opening the link goes to Messages (set up first)', await until(D, () => !!document.querySelector('[data-wm="setup"]'), null, 20000));
+  await D.p.click('[data-wm="setup"]'); await until(D, () => WM && WM.st === 'ready' && !!WM.id, null, 40000); await setPin(D, '8642');
   ok('invite: the card shows the group\'s name (decrypted with the key in the link)', await until(D, () => /Beat tape crew/.test((document.querySelector('#sheet .wm-jc') || {}).textContent || ''), null, 40000));
   await D.p.click('#sheet [data-wm="joingo"]');
   ok('invite: dave joined; the chat opens', await until(D, () => !!WM.open && /Beat tape crew/.test(document.querySelector('#wm-ch').textContent), null, 20000));
@@ -268,8 +269,8 @@ const pages = [], apps = [];
     await w.evaluate(async ([base]) => { UI.socApi = base;
       UI.tokTest = { json: async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { authorization: 'Bearer dev:ue:erin@example.com', 'content-type': 'application/json' }, body: b == null ? undefined : typeof b === 'string' ? b : JSON.stringify(b) }); const j = await r.json().catch(() => ({})); return r.ok ? { ok: true, data: j } : { ok: false, error: j.error || 'HTTP ' + r.status }; } };
       UI.acct = { available: true, signedIn: true, uid: 'ue', name: 'erin', email: 'erin@example.com' }; UI.acctProfile = null; await profSync(); acctChip(); }, [base]);
-    await w.evaluate(() => act('nav', { dataset: { view: 'social' } })); await until(E, () => !!document.querySelector('#msg-pin2'), null, 30000);
-    await w.fill('#msg-pin', '1122'); await w.fill('#msg-pin2', '1122'); await w.click('[data-act="msg-setup"]');
+    await w.evaluate(() => act('nav', { dataset: { view: 'social' } })); await until(E, () => !!document.querySelector('[data-act="msg-setup"]'), null, 30000);
+    await w.click('[data-act="msg-setup"]');
     ok('desktop: erin turns messages on in the app', await until(E, () => !!document.querySelector('#soc-ml .sm-search'), null, 40000));
     await w.evaluate(() => { S.socFull = 'msg'; save(); socApplyLay(); socHeads(); msgPaint(); });
     await w.click('#soc-mh [data-act="msg-new"]'); await w.fill('#msg-to', 'bob'); await w.press('#msg-to', 'Enter');

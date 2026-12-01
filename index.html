@@ -7606,7 +7606,7 @@ function openModal(kind, id, x = {}) {
     const C = UI.clog || { list: CHANGELOG };
     h = `<h2>What's new</h2><p class="faint small" style="margin:0">${esc(verLabel(PAGE_VERSION))}</p><div class="clog">${changelogHTML(C.list, C.since)}</div>`;
   } else if (kind === 'ask') {
-    h = `<h2>${esc(x.title)}</h2><input class="field" id="m-ask" value="${esc(x.value || '')}" maxlength="${x.max || 60}" autocomplete="off" spellcheck="false">`;
+    h = `<h2>${esc(x.title)}</h2>${x.text ? `<p class="faint small">${esc(x.text)}</p>` : ''}<input class="field" id="m-ask" ${x.pw ? 'type="password" inputmode="numeric" autocomplete="new-password"' : 'autocomplete="off"'} value="${esc(x.value || '')}" maxlength="${x.max || 60}" spellcheck="false">`;
   } else if (kind === 'prov') {
     const c = col(id); h = `<h2>${esc(c.name)}</h2>${provHTML(c)}`;
   } else if (kind === 'lend') {
@@ -15250,11 +15250,23 @@ async function msgInit(force) {
     const r = await srvJson('GET', '/v1/msg/identity'); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t reach Compass');
     const server = r.data.identity, local = await MSGDB.get('keys:' + uid).catch(() => null); M.server = server;
     [M.names, M.skeys, M.known, M.meta, M.e2eSeen, M.metaN, M.ikeys] = await Promise.all(['names:', 'skeys:', 'known:', 'meta:', 'e2e:', 'metan:', 'ikeys:'].map(k => MSGDB.get(k + uid).then(v => v || {}).catch(() => ({}))));
-    if (!server) { M.st = 'new'; return msgPaint(); }
+    if (!server) { if (msgAutoOn()) return msgSetup(null); M.st = 'new'; return msgPaint(); }
     if (local && local.identity && msgSameKey(local.identity.pub, server)) { M.id = local.identity; M.dev = local.device; await msgDevice(); M.st = 'ready'; msgPaint(); msgRefresh(true); return; }
     await msgBackupInfo(); M.st = M.backup.exists && !M.backup.locked ? 'pin' : 'locked'; msgPaint();
   } catch (e) { M.st = 'err'; M.err = e.message || String(e); msgPaint(); }
 }
+/* first-run setup and profile creation turn messages on by themselves (S.msgAuto is set there); a person who switched Messages off in the setup is left alone */
+const msgAutoOn = () => S.msgAuto === true && (S.prefs || {}).msgOn !== false;
+function msgAutoStart() { if (!socIn() || (S.prefs || {}).msgOn === false) return; S.msgAuto = true; save(); const M = msgM(); if (!M || M.st !== 'ready') msgInit(true); }
+/* Settings: a PIN is only for reading your messages on another device. It backs up the keys this computer holds. */
+async function msgPinSet() {
+  const M = msgM(); if (!M || M.st !== 'ready' || !M.id) return toast('Open Messages first');
+  const p = await askText('Set a messages PIN', '', 12, { pw: true, text: 'Use 4 to 12 digits. You will need it to read your messages on another device. Compass can\'t recover it.' }); if (p == null) return;
+  if (!/^\d{4,12}$/.test(p)) return toast('Use 4 to 12 digits');
+  const p2 = await askText('Enter the PIN again', '', 12, { pw: true }); if (p2 == null) return; if (p2 !== p) return toast('The two PINs don\'t match');
+  try { const E = await e2e(), b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(M.id, p)); if (!b || !b.ok) throw new Error((b && b.error) || 'try again later'); await msgBackupInfo(); toast('Messages PIN saved'); if (S.view === 'settings') renderMain(); } catch (e) { toast('The PIN didn\'t save: ' + (e.message || e)); } }
+function msgPinRow() { const M = msgM(); if (!apSigned() || !M || M.st !== 'ready') return ''; if (M.backup === undefined) { M.backup = null; msgBackupInfo().then(() => { if (S.view === 'settings') renderMain(); }).catch(() => { }); }
+  const has = !!(M.backup && M.backup.exists); return setRow('Messages PIN', has ? 'A PIN is set. You will enter it to read your messages on another device.' : 'Messages are on without a PIN. Set one only if you want to read your messages on another device. Compass can\'t recover it.', `<button class="btn sm" data-act="msg-pin-set">${has ? 'Change PIN' : 'Set a PIN'}</button>`); }
 async function msgBackupInfo() { const M = msgM(), b = await srvJson('GET', '/v1/msg/backup'); M.backup = b && b.ok ? b.data : { exists: false }; }
 /* this computer as a device of the account: made once, certified by the identity, registered (again) with the server */
 async function msgDevice() {
@@ -15267,15 +15279,17 @@ async function msgDevice() {
     throw new Error((r && r.error) || 'Couldn\'t register this computer');
   }
 }
+/* Messages are on by default (owner, 2026-12-01) and need no PIN: the keys are made on this computer and the account's device list gets this computer.
+   A PIN is only an option, set later in Settings (msgPinSet), so the keys can be restored on another device. msgSetup(pin) still takes one for old callers. */
 async function msgSetup(pin) {
-  const E = await e2e(), M = msgM(); M.st = 'busy'; M.busyText = 'Making your keys…'; msgPaint();
+  const E = await e2e(), M = msgM(); M.st = 'busy'; M.busyText = 'Turning on messages…'; msgPaint();
   try {
     const id = await E.createIdentity(M.uid), r = await srvJson('POST', '/v1/msg/identity', { ecdh: id.pub.ecdh, sign: id.pub.sign, reset: !!M.resetting });
     if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t save your keys');
     M.id = id; M.server = id.pub; M.dev = null; await msgDevice(); M.resetting = false;
-    M.busyText = 'Saving the PIN backup…'; msgPaint();
-    const b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); if (!b || !b.ok) toast('Messages are on, but the PIN backup didn\'t save: ' + ((b && b.error) || 'try again later'));
-    M.st = 'ready'; M.busyText = ''; msgPaint(); msgRefresh(true); toast('Encrypted messages are on');
+    if (pin) { M.busyText = 'Saving the PIN backup…'; msgPaint();
+      const b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(id, pin)); if (!b || !b.ok) toast('Messages are on, but the PIN backup didn\'t save: ' + ((b && b.error) || 'try again later')); }
+    M.st = 'ready'; M.busyText = ''; S.msgAuto = false; save(); msgPaint(); msgRefresh(true); toast('Encrypted messages are on');
   } catch (e) { M.st = M.resetting ? 'new' : 'new'; M.pinErr = e.message || String(e); msgPaint(); }
 }
 async function msgRestore(pin) {
@@ -15512,9 +15526,7 @@ function msgPaint() {
   if (!socIn()) { b.innerHTML = socSignInBox('msg'); return; }
   if (!M || M.st === 'busy' || M.st === 'idle') { b.innerHTML = `<div class="soc-empty sm"><span class="soc-spin"></span><p>${esc((M && M.busyText) || 'Opening your messages…')}</p></div>`; return; }
   if (M.st === 'err') { b.innerHTML = `<div class="soc-empty sm">${ico('alert', 28)}<p>${esc(M.err || 'Something went wrong')}</p><button class="btn sm" data-act="msg-retry">Try again</button></div>`; return; }
-  if (M.st === 'new') { b.innerHTML = `<form class="soc-setup" data-form="msg-setup">${ico('lock', 34)}<h3>${M.resetting ? 'Reset your message keys' : 'Turn on encrypted messages'}</h3><p>${M.resetting ? 'New keys are made on this computer. Messages sent before can\'t be read anymore, and your other devices will need the new PIN.' : 'Your messages are encrypted on this computer before they leave it. Only the people in a chat can read them.'}</p><p>Choose a PIN. You'll need it to read your messages on a new device. Compass can't recover it.</p>
-      <label class="lab" for="msg-pin">PIN (4 to 12 digits)</label><input class="field" id="msg-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" pattern="[0-9]*">
-      <label class="lab" for="msg-pin2">PIN again</label><input class="field" id="msg-pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" pattern="[0-9]*">
+  if (M.st === 'new') { b.innerHTML = `<form class="soc-setup" data-form="msg-setup">${ico('lock', 34)}<h3>${M.resetting ? 'Reset your message keys' : 'Turn on messages'}</h3><p>${M.resetting ? 'New keys are made on this computer. Messages sent before can\'t be read anymore.' : 'Your messages are encrypted on this computer before they leave it. Only the people in a chat can read them.'}</p><p class="faint small">No PIN is needed. To read your messages on another device later, set a PIN in Settings.</p>
       ${M.pinErr ? `<p class="soc-err" role="alert">${esc(M.pinErr)}</p>` : ''}<button class="btn primary" data-act="msg-setup">${M.resetting ? 'Reset and turn on' : 'Turn on messages'}</button>${M.resetting ? '<button class="btn sm" data-act="msg-retry">Cancel</button>' : ''}</form>`; return; }
   if (M.st === 'pin' || M.st === 'locked') { const B = M.backup || {}; b.innerHTML = `<form class="soc-setup" data-form="msg-unlock">${ico('lock', 34)}<h3>${M.st === 'locked' ? 'Your message backup is locked' : 'Unlock your messages'}</h3>
       ${M.st === 'pin' ? `<p>Your account already has encrypted messages. Enter your messages PIN to read them on this computer.</p><label class="lab" for="msg-pin">PIN</label><input class="field" id="msg-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="64">${M.pinErr ? `<p class="soc-err" role="alert">${esc(M.pinErr)}</p>` : B.triesLeft != null && B.triesLeft < 10 ? `<p class="faint">${B.triesLeft} tries left.</p>` : ''}<button class="btn primary" data-act="msg-unlock">Unlock</button>`
@@ -15710,7 +15722,8 @@ async function socAct(a, el, e) {
     case 'soc-follow': socFollow(k); break;
     case 'soc-unblock': { const r = await srvJson('DELETE', '/v1/block/' + encodeURIComponent(k)); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t unblock'); const s = socScr(); if (s.k === 'prof') { s.data = null; s.loaded = false; socPaintFeed(); socProfLoad(s); } break; }
     case 'msg-retry': if (M) M.resetting = false; msgInit(true); break;
-    case 'msg-setup': { if (e) e.preventDefault(); const p = ($('#msg-pin') || {}).value || '', p2 = ($('#msg-pin2') || {}).value || ''; M.pinErr = !/^\d{4,12}$/.test(p) ? 'Use 4 to 12 digits' : p !== p2 ? 'The two PINs don\'t match' : ''; if (M.pinErr) return msgPaint(); msgSetup(p); break; }
+    case 'msg-setup': { if (e) e.preventDefault(); if (!M) break; M.pinErr = ''; S.prefs.msgOn = true; save(); msgSetup(null); break; }
+    case 'msg-pin-set': msgPinSet(); break;
     case 'msg-unlock': { if (e) e.preventDefault(); const p = ($('#msg-pin') || {}).value || ''; if (p.length < 4) { M.pinErr = 'Enter your PIN'; return msgPaint(); } msgRestore(p); break; }
     case 'msg-reset': if (await askSure('Reset your message keys?', 'Messages sent before can\'t be read anymore, on any device. People you talk to will see that your keys changed.', 'Reset')) { M.resetting = true; M.st = 'new'; M.pinErr = ''; msgPaint(); } break;
     case 'msg-new': if (!M || M.st !== 'ready') break; if (k === 'group') msgNewOpen('group'); else if (k === 'dm' && !$('#msg-newpop') || k === 'dm' && $('#msg-newpop').dataset.view === 'group') msgNewOpen('dm'); else msgNewClose(); break; /* the header button opens and closes it; nothing else does */
@@ -16641,7 +16654,7 @@ function msgAudHTML(f) { const M = msgM(), on = MA.id === f.id, playing = on && 
   return `<span class="mb-aud${playing ? ' playing' : ''}" data-aud="${esc(f.id)}"><button class="mb-ap" data-act="msg-aplay" data-k="${esc(f.id)}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(f.name)}" title="${playing ? 'Pause' : 'Play'}">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico(playing ? 'pause' : 'play', 16)}</button>
     <span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${st === 'gone' ? 'Song unavailable' : [(on && MA.a.currentTime ? sbFmt(MA.a.currentTime) + ' / ' : '') + (f.dur ? sbFmt(f.dur) : ''), bytes(f.size)].filter(Boolean).join(' · ')}</small><i class="mb-abar"><b style="width:${pct.toFixed(1)}%"></b></i></span>
     <button class="soc-ib sm" data-act="msg-amenu" data-k="${esc(f.id)}" aria-label="Save or add to your library" title="Save or add to your library">${ico('save', 15)}</button></span>`; }
-function msgAudPaint(id) { const f = msgFileById(id); if (!f) return; $$(`.mb-aud[data-aud="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = msgAudHTML(f); el.replaceWith(d.firstElementChild); }); }
+function msgAudPaint(id) { const f = msgFileById(id); if (!f) return; tgVidPaint(id); $$(`.mb-aud[data-aud="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = msgAudHTML(f); el.replaceWith(d.firstElementChild); }); }
 function msgFileById(id) { const M = msgM(); if (!M) return null; for (const v of M.plain.values()) { if (v && v.file && v.file.id === id) return v.file; if (v && v.voice && v.voice.id === id) return v.voice; } return null; }
 const msgChatOfAtt = id => { const M = msgM(); for (const [c, st] of Object.entries(M.msgs || {})) for (const m of st.list || []) { const p = M.plain.get(m.id + ':' + m.ver); if (p && ((p.file && p.file.id === id) || (p.voice && p.voice.id === id))) return c; } return M.open; };
 async function msgFileGet(id) { const M = msgM(), f = msgFileById(id); if (!f) throw new Error('Song unavailable'); M.files = M.files || {}; const have = M.files[id]; if (have && have.url) return have;
@@ -16747,7 +16760,7 @@ function tgFileRef(f) { if (!f || typeof f !== 'object' || typeof f.id !== 'stri
 function tgVoiceRef(v) { const f = tgFileRef({ ...v, name: 'Voice message' }); if (!f) return null; return { ...f, kind: 'voice', type: /^audio\/(webm|ogg|mp4)/.test(v.type || '') ? String(v.type).slice(0, 60) : 'audio/webm', dur: v.dur > 0 ? Math.min(3600, +v.dur) : null, wave: Array.isArray(v.wave) ? v.wave.slice(0, 64).map(x => Math.max(0, Math.min(100, x | 0))) : [] }; }
 function tgImgRef(p) { const f = tgFileRef({ ...p, name: 'photo' }); return f ? { ...f, kind: 'img', type: /^image\/(webp|jpeg|png)$/.test(p.type) ? p.type : 'image/webp' } : null; }
 /** One line about a message, for the chat list, notification cards, replies and the pin bar. */
-function tgPreview(p) { if (!p) return ''; if (p.deleted) return 'Message deleted'; if (p.bad) return 'Couldn\'t decrypt this message';
+function tgPreview(p) { if (!p) return ''; if (p.deleted) return 'Message unsent'; if (p.bad) return 'Couldn\'t decrypt this message';
   return (p.fwd ? 'Forwarded: ' : '') + (p.text || (p.collab ? 'Project invite: ' + p.collab.project : p.voice ? 'Voice message' + (p.voice.dur ? ' (' + sbFmt(p.voice.dur) + ')' : '') : p.poll ? 'Poll: ' + p.poll.q : p.file ? (p.file.kind === 'file' ? 'File: ' + p.file.name : 'Audio') : p.img ? 'Photo' : '')); }
 const tgWho = (c, uid) => { const M = msgM(); if (uid === M.uid) return 'You'; const x = (c && c.members || []).find(y => y.uid === uid); const h = x && x.handle; return h ? ((UI.soc.people[h] || {}).name || '@' + h) : c && c.kind === 'channel' ? msgName(c) : 'Someone'; };
 
@@ -16775,14 +16788,14 @@ const TG_LINK = /compass:(?:join\/[A-Za-z0-9_-]{8,40}(?:#[A-Za-z0-9_-]{20,60})?|
 const tgText = t => socText(t).replace(TG_LINK, u => `<button class="mb-jl" data-act="msg-tg-joinlink" data-k="${u}">${ico('tgjoin', 13)} ${u.startsWith('compass:channel') ? 'Open channel ' + esc(u.slice(16)) : 'Join by invite link'}</button>`);
 function tgBubble(m, p, o) {
   const M = msgM(), { c, mine, first, group, chan, people, T, Q } = o; let body;
-  if (p.deleted) body = '<i class="faint">Message deleted</i>';
+  if (p.deleted) body = '<i class="faint">Message unsent</i>';
   else if (p.bad) body = '<i class="faint">This message couldn\'t be decrypted on this computer.</i>';
   else { const parts = [];
     if (p.fwd) parts.push(`<small class="mb-fw">${ico('tgfwd', 13)} Forwarded${p.fwd.name ? ` from <b>${esc(p.fwd.name)}</b>` : ''}</small>`);
     if (p.reply) parts.push(`<button class="mb-rq" data-act="msg-tg-jump" data-k="${esc(p.reply.id)}"><b>${esc(tgWho(c, p.reply.sender))}</b><span>${esc(p.reply.snippet || 'Message')}</span></button>`);
     if (p.img) { const u = M.imgs[p.img.id], okU = u && !/^(busy|gone)$/.test(u); parts.push(`<button class="mb-img${okU ? '' : ' busy'}" data-act="soc-img" data-att="${esc(p.img.id)}" ${okU ? `data-k="${u}"` : ''} style="${p.img.w && p.img.h ? `aspect-ratio:${Math.max(.5, Math.min(2.4, p.img.w / p.img.h))}` : ''}">${okU ? `<img src="${u}" alt="Picture">` : u === 'gone' ? 'Picture unavailable' : ''}</button>`); }
     if (p.voice) parts.push(tgVoiceHTML(p.voice));
-    if (p.file) parts.push(p.file.kind === 'file' ? tgFileHTML(p.file) : msgAudHTML(p.file));
+    if (p.file) parts.push(p.file.kind === 'file' ? (tgIsVid(p.file) ? tgVideoHTML(p.file) : p.file.kind === 'file' && p.file.ref ? tgRefHTML(p.file) : tgFileHTML(p.file)) : msgAudHTML(p.file));
     if (p.poll) parts.push(tgPollHTML(m, p, T.votes[m.id]));
     if (p.collab) parts.push(coCardHTML(p.collab, mine));
     if (p.text) parts.push(`<span class="mb-t">${tgMark(tgText(p.text), Q)}</span>`);
@@ -16796,6 +16809,13 @@ function tgBubble(m, p, o) {
 function tgVoiceHTML(v) { const on = MA.id === v.id, playing = on && !MA.a.paused, pct = on && MA.a.duration && isFinite(MA.a.duration) ? MA.a.currentTime / MA.a.duration : 0, st = (msgM().files || {})[v.id], w = v.wave.length ? v.wave : Array(40).fill(30), sp = UI.tgSpeed || 1;
   return `<span class="mb-voice${playing ? ' playing' : ''}" data-voice="${esc(v.id)}"><button class="mb-ap" data-act="msg-tg-vplay" data-k="${esc(v.id)}" aria-label="${playing ? 'Pause' : 'Play'} voice message" title="${playing ? 'Pause' : 'Play'}">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico(playing ? 'pause' : 'play', 16)}</button><span class="mb-vw" data-act="msg-tg-vseek" data-k="${esc(v.id)}" aria-hidden="true">${w.map((h, i) => `<i style="height:${Math.max(14, h)}%" class="${i / w.length < pct ? 'on' : ''}"></i>`).join('')}</span><small>${st === 'gone' ? 'Unavailable' : sbFmt(on && MA.a.currentTime ? MA.a.currentTime : v.dur || 0)}</small><button class="mb-vs" data-act="msg-tg-speed" aria-label="Playback speed ${sp} times" title="Playback speed">${sp}×</button></span>`; }
 function tgVoicePaint(id) { const M = msgM(); if (!M) return; let v = null; for (const p of M.plain.values()) if (p && p.voice && p.voice.id === id) { v = p.voice; break; } if (!v) return; $$(`.mb-voice[data-voice="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = tgVoiceHTML(v); el.replaceWith(d.firstElementChild); }); }
+/* video in a chat (owner, 2026-12-01): a video file plays right in the bubble. Up to 25 MB it is an encrypted attachment like any file; a bigger one is shared from the sender's cloud (f.ref) and plays from a short signed link. */
+const MSG_VID = /\.(mp4|m4v|webm|mov|ogv)$/i, tgIsVid = f => !!f && f.kind === 'file' && (/^video\/(mp4|webm|ogg|quicktime|x-m4v)$/i.test(f.type || '') || MSG_VID.test(f.name || ''));
+function tgVideoHTML(f) { const M = msgM(), st = (M.files || {})[f.id], id = esc(f.id);
+  if (st && st.url) return `<span class="mb-vidw" data-vid="${id}"><video class="mb-vid" controls playsinline preload="metadata" src="${esc(st.url)}"></video><span class="mb-vcap"><span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${esc(bytes(f.size))}</small></span><button class="soc-ib sm" data-act="msg-tg-fsave" data-k="${id}" aria-label="Download ${esc(f.name)}" title="Download">${ico('down', 16)}</button></span><small class="mb-verr">This video can\u2019t play here. Download it to watch.</small></span>`;
+  return `<button class="mb-vcard" data-vid="${id}" data-act="msg-tg-vload" data-k="${id}" aria-label="Play video ${esc(f.name)}"><span class="mb-vp">${st === 'busy' ? '<span class="soc-spin"></span>' : ico('play', 28)}</span><span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${st === 'gone' ? 'Video unavailable' : 'Video \u00b7 ' + esc(bytes(f.size))}</small></span></button>`; }
+function tgVidPaint(id) { const f = msgFileById(id); if (!f) return; $$(`[data-vid="${CSS.escape(id)}"]`).forEach(el => { const d = document.createElement('span'); d.innerHTML = tgVideoHTML(f); const n = d.firstElementChild; el.replaceWith(n); const v = n.querySelector('video'); if (v && (msgM().vidAuto === id)) { msgM().vidAuto = null; v.play().catch(() => { }); } }); }
+document.addEventListener('error', e => { const v = e.target; if (v instanceof HTMLVideoElement && v.classList.contains('mb-vid')) v.closest('.mb-vidw').classList.add('bad'); }, true);
 function tgFileHTML(f) { const st = (msgM().files || {})[f.id], ext = ((f.name.match(/\.([a-z0-9]{1,6})$/i) || [, 'file'])[1]).toUpperCase().slice(0, 4);
   return `<span class="mb-file" data-file="${esc(f.id)}"><span class="mb-fi">${ico('tgfile', 24)}<em>${esc(ext)}</em></span><span class="mb-am"><b title="${esc(f.name)}">${esc(f.name)}</b><small>${st === 'gone' ? 'File unavailable' : esc(bytes(f.size))}</small></span><button class="soc-ib sm" data-act="msg-tg-fsave" data-k="${esc(f.id)}" aria-label="Download ${esc(f.name)}" title="Download">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico('down', 16)}</button></span>`; }
 function tgPollHTML(m, p, votes) { const M = msgM(), P = p.poll, mineV = (votes && votes.get(M.uid)) || [], voted = mineV.length > 0, all = votes ? [...votes.values()].filter(v => v.length) : [], n = all.length, counts = P.opts.map((_, i) => all.filter(v => v.includes(i)).length), show = voted || m.sender === M.uid;
@@ -16873,10 +16893,10 @@ function tgReplyStart(id) { const M = msgM(), m = tgMsg(M.open, id), p = tgP(m);
 function tgEditStart(id) { const M = msgM(), m = tgMsg(M.open, id), p = tgP(m); if (!m || !p) return; delete (M.reply || {})[M.open];
   const body = {}; for (const k of ['img', 'file', 'voice', 'reply', 'fwd']) if (p[k]) body[k] = p[k]; (M.editing = M.editing || {})[M.open] = { id, body, p, keep: !!(p.img || p.file) };
   const t = $('#soc-mtext'); if (t) { t.value = p.text || ''; M.drafts[M.open] = t.value; msgGrow(t); t.focus(); } tgPaintBar(); }
-async function tgDelete(chatId, id, forAll) { const M = msgM();
-  if (forAll && !(await askSure('Delete for everyone?', 'It goes from this chat for everyone in it, on all their devices. This can\'t be undone.', 'Delete for everyone'))) return;
+async function tgDelete(chatId, id, forAll) { const M = msgM(), own = forAll && (tgMsg(chatId, id) || {}).sender === M.uid; /* your own message: Unsend. Someone else's (an admin removing it): Delete for everyone */
+  if (forAll && !(await (own ? askSure('Unsend this message?', 'It is removed for everyone in this chat, on all their devices, and the chat shows Message unsent. This can\'t be undone.', 'Unsend') : askSure('Delete for everyone?', 'It goes from this chat for everyone in it, on all their devices. This can\'t be undone.', 'Delete for everyone')))) return;
   const r = await srvJson('POST', `/v1/msg/chats/${chatId}/messages/${id}/${forAll ? 'delete' : 'hide'}`, {}); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t delete it');
-  if (!forAll) { const st = M.msgs[chatId]; if (st) st.list = st.list.filter(x => x.id !== id); msgPaintConvBody(); toast('Deleted for you'); } else { await msgLoad(chatId); toast('Deleted for everyone'); } msgRefresh(); }
+  if (!forAll) { const st = M.msgs[chatId]; if (st) st.list = st.list.filter(x => x.id !== id); msgPaintConvBody(); toast('Deleted for you'); } else { await msgLoad(chatId); toast(own ? 'Message unsent' : 'Deleted for everyone'); } msgRefresh(); }
 async function tgPin(chatId, id, pin) { const r = await srvJson('POST', `/v1/msg/chats/${chatId}/pins`, { message: id, pin }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t do that');
   const c = msgChat(chatId); if (c) c.pins = r.data.pins; tgPaintPins(); msgPaintConvBody(); toast(pin ? 'Pinned' : 'Unpinned'); }
 async function tgJump(id) { const M = msgM(), chatId = M.open, st = M.msgs[chatId]; if (!st) return; let n = 0;
@@ -16991,7 +17011,7 @@ function tgMsgMenu(id, x, y) {
     tgCanPin(c) ? { label: pinned ? 'Unpin' : 'Pin', act: pinned ? 'msg-tg-unpin' : 'msg-tg-pin', k: id, icon: 'tgpin' } : null,
     mine && fresh && !p.poll && !p.voice && m.kind === 'msg' ? { label: 'Edit', act: 'msg-tg-edit', k: id, icon: 'tgedit' } : null,
     p.file && p.file.kind === 'file' ? { label: 'Download…', act: 'msg-tg-fsave', k: p.file.id, icon: 'down' } : null, { sep: 1 },
-    { label: 'Delete for me', act: 'msg-tg-hide', k: id, icon: 'trash' }, (mine && fresh) || modDel ? { label: 'Delete for everyone', act: 'msg-tg-delete', k: id, icon: 'trash', danger: 1 } : null]);
+    { label: 'Delete for me', act: 'msg-tg-hide', k: id, icon: 'trash' }, mine && fresh ? { label: 'Unsend', act: 'msg-tg-delete', k: id, icon: 'trash', danger: 1 } : modDel ? { label: 'Delete for everyone', act: 'msg-tg-delete', k: id, icon: 'trash', danger: 1 } : null]);
 }
 function tgChatMenu(k, x, y) { const M = msgM(), c = msgChat(k); if (!c) return; const o = msgOther(c), folders = (M.prefs && M.prefs.folders) || [], req = c.state === 'request', canTtl = !tgMulti(c) || tgAdmin(c);
   ctxMenu(x, y, [req ? null : { label: c.pinned ? 'Unpin' : 'Pin', act: 'msg-tg-cpin', k, icon: 'tgpin' }, { label: c.muted ? 'Unmute' : 'Mute', act: 'msg-mute', k, icon: c.muted ? 'vol' : 'mute' },
@@ -17111,6 +17131,7 @@ async function tgAct(a, el, e) { const k = el && el.dataset ? el.dataset.k : nul
     case 'msg-tg-vseek': { if (MA.id !== k || !MA.a.duration || !isFinite(MA.a.duration) || !e) break; const r = el.getBoundingClientRect(); MA.a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * MA.a.duration; break; }
     case 'msg-tg-speed': { if (e) e.stopPropagation(); const s = UI.tgSpeed || 1; UI.tgSpeed = s === 1 ? 1.5 : s === 1.5 ? 2 : 1; if (MA.id && tgIsVoice(MA.id)) MA.a.playbackRate = UI.tgSpeed; $$('.mb-vs').forEach(b => { b.textContent = UI.tgSpeed + '×'; b.setAttribute('aria-label', `Playback speed ${UI.tgSpeed} times`); }); break; }
     case 'msg-tg-fsave': tgFileSave(k); break;
+    case 'msg-tg-vload': { const M2 = msgM(); M2.vidAuto = k; msgFileGet(k).catch(x => { M2.vidAuto = null; toast(/expired/i.test(x.message || '') ? 'This video expired. Files sent in chats last one week.' : 'Couldn\'t load this video'); }); break; }
     case 'msg-tg-mic': if (e && e.detail === 0) { if (UI.tgRec) tgRecStop(true); else tgRecStart(true); } break; /* the mouse uses press and release; this is the keyboard */
     case 'msg-tg-recsend': tgRecStop(true); break;
     case 'msg-tg-reccancel': tgRecStop(false); break;
@@ -19879,6 +19900,7 @@ function renderSettings(m) {
     </section>
     <section class="set-card box" id="privcard"><h2>Privacy</h2>
       ${apSigned() ? presSwitchRow() : '<p class="faint small" style="margin:0">Sign in to choose what others see about your activity.</p>'}
+      ${msgPinRow()}
     </section>
     ${FEATURES.stream && apSigned() ? `<section class="set-card box" id="stmcard"><h2>The Stream</h2>${rgSetRow()}${vetSetRow()}</section>` : ''}
     <section class="set-card box"><h2>CD Player</h2>
@@ -19933,6 +19955,8 @@ const obNew = () => !S.ob && (!UI.obHad || (!obData() && !UI.obVer));
 function obAuto() { if (!obNew()) return; const go = (n = 0) => { if (OB.on || S.ob) return; if ((UI.modal || UI.vw || $('#ctx')) && n < 120) return setTimeout(() => go(n + 1), 1000); obStart(false); }; go(); } /* waits for a window that is already open (a restore offer) */
 const OB_APP = STORE_API + '/app';
 const obSignedIn = () => !!(UI.acct && UI.acct.signedIn);
+/* Messages are on by default (owner, 2026-12-01): no PIN. This switch turns them off for this setup; Messages then offers a one-tap Turn on instead. */
+const obMsgRow = () => `<div class="ob-row ob-sw"><span><b>Messages</b><small>On by default. Encrypted chats with other people, made on this computer, with no PIN to remember. Turn off to skip them.</small></span>${sw('msgOn', (S.prefs || {}).msgOn !== false, 'Messages')}</div>`;
 const obLink = (l, act, extra = '') => `<button class="btn sm" data-ob="${act}" ${extra}>${l}</button>`;
 /* PLACEHOLDER before 1.0: a guide for new users that teaches Simple in the CD Creator step by step; Advanced is for Photoshop veterans (docs/placeholders.md #7) */
 const OB_STEPS = [
@@ -19947,11 +19971,11 @@ const OB_STEPS = [
     body: () => { const A = UI.acct;
       if (!A) return '<p class="ob-p">Checking your account…</p>';
       if (!A.available) return '<p class="ob-p">Signing in isn\'t set up in this copy of Compass Music Player. Everything else works on this computer, so you can go on.</p>';
-      if (A.signedIn) return `<p class="ob-p">You're signed in${A.name || A.email ? ' as <b>' + esc(A.name || A.email) + '</b>' : ''}. Your profile, cloud library and phone use this account.</p><p class="ob-note">Your username, picture and roles are in your profile: your picture, top right.</p>`;
+      if (A.signedIn) return `<p class="ob-p">You're signed in${A.name || A.email ? ' as <b>' + esc(A.name || A.email) + '</b>' : ''}. Your profile, cloud library and phone use this account.</p><p class="ob-note">Your username, picture and roles are in your profile: your picture, top right.</p>${obMsgRow()}`;
       return `<p class="ob-p">Sign in to keep your library in the cloud, play it on your phone and claim a username. Signing in opens your browser.</p>
       <div class="ob-row"><button class="btn primary" data-act="acct-in" ${UI.acctBusy ? 'disabled' : ''}>${ico('user', 16)} ${UI.acctBusy ? 'Waiting for the browser…' : 'Sign in with Google'}</button><button class="btn" data-ob="next">Later</button></div>
-      <p class="ob-note">You can sign in at any time from Settings or your picture, top right.</p>`; },
-    sig: () => [UI.acct && UI.acct.available, obSignedIn(), UI.acctBusy, UI.acct && UI.acct.name].join() },
+      <p class="ob-note">You can sign in at any time from Settings or your picture, top right.</p>${obMsgRow()}`; },
+    sig: () => [UI.acct && UI.acct.available, obSignedIn(), UI.acctBusy, UI.acct && UI.acct.name, (S.prefs || {}).msgOn].join() },
   { k: 'home', title: 'Where your music lives', w: 560,
     body: () => { const on = !!(S.cloud && S.cloud.on), ok = obSignedIn(), opt = (k, sel, t, d, dis) => `<button class="ob-opt ${sel ? 'on' : ''}" role="radio" aria-checked="${sel}" data-ob="cloud" data-k="${k}" ${dis ? 'disabled' : ''}><i class="ob-dot" aria-hidden="true"></i><span><b>${t}</b><small>${d}</small></span></button>`;
       return `<div class="ob-opts" role="radiogroup" aria-label="Where your music lives">
@@ -20028,7 +20052,7 @@ function obPlace() { const box = $('#obw'); if (!OB.on || !box) return; const s 
 function obTick() { if (!OB.on) return; const s = OB_STEPS[OB.i]; if (s.sig && s.sig() !== OB.sig && !UI.modal) obPaint(); else obPlace(); } /* what a step shows follows the app (signing in, an import); the spotlight follows its control */
 function obGo(d) { if (!OB.on) return; const j = OB.i + d; if (j < 0) return; if (j >= OB_STEPS.length) return obClose('done'); OB.i = j; obEnter(); }
 function obClose(how, go) { if (!OB.on) return; OB.on = false; clearInterval(OB.t); clearTimeout(OB.fade); const box = $('#obw'); if (box) { box.hidden = true; box.innerHTML = ''; } document.body.classList.remove('ob-open');
-  S.ob = { at: Date.now(), how, v: 1 }; save();
+  S.ob = { at: Date.now(), how, v: 1 }; save(); if (!OB.replay) msgAutoStart(); /* messages come on by themselves unless the switch was turned off */
   if (go) return act(go, { dataset: {} });
   const f = OB.from; if (OB.put && S.view === OB.put && f && (f.view !== S.view || f.libTab !== S.libTab)) { if (f.view === 'collection' && !col(f.colId)) return; S.view = f.view; S.colId = f.colId; S.libTab = f.libTab; refresh(); } /* back to the page it started on, if a step moved you */
   if (how === 'done' && !OB.replay) toast('Setup done. You can run it again from Settings.'); }
@@ -22023,7 +22047,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'plug-tog': plugToggle(k, el); break;
     case 'sb-window': sbPopOut(); break;
     case 'sb-popin': sbPopIn(); break;
-    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
+    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto' || k === 'msgOn') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
     case 'backup': backupAll(); break;
     case 'restore': if (!confirmBtn(el, 'Click again, then choose the backup')) break; $('#restorefile').click(); break;
     case 'wipe': if (!confirmBtn(el, 'Click again to erase everything')) break; try { localStorage.removeItem(KEY); } catch (e) { } try { indexedDB.deleteDatabase('glassroom'); } catch (e) { } setTimeout(() => location.reload(), 300); break;
@@ -22194,10 +22218,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
       if (!roles.length) return err('Pick at least one.'); el.disabled = true;
       if (!P.username) { const r = await srvJson('POST', '/v1/me/handle', { handle: ($('#ob-name') || {}).value || '' }); if (!r || !r.ok) { el.disabled = false; return err((r && r.error) || "Couldn't claim that name"); } profSet(r.data.profile); }
       const r2 = await srvJson('PUT', '/v1/me/profile', { roles }); if (!r2 || !r2.ok) { el.disabled = false; return err((r2 && r2.error) || "Couldn't save"); }
-      const P2 = profSet(r2.data.profile); closeModal(); toast('Welcome, @' + P2.username); if (S.view === 'settings') renderMain(); })(); break;
+      const P2 = profSet(r2.data.profile); closeModal(); toast('Welcome, @' + P2.username); msgAutoStart(); if (S.view === 'settings') renderMain(); })(); break;
     case 'acct-roles': openModal('onboard'); break;
     case 'acct-pic': $('#acctpic').click(); break;
-    case 'acct-name': { const v = ($('#acct-name') || {}).value || ''; srvJson('POST', '/v1/me/handle', { handle: v }).then(r => { if (!r || !r.ok) return toast((r && r.error) || "Couldn't claim that name"); const P = profSet(r.data.profile); toast('You are @' + P.username); renderMain(); }); break; }
+    case 'acct-name': { const v = ($('#acct-name') || {}).value || ''; srvJson('POST', '/v1/me/handle', { handle: v }).then(r => { if (!r || !r.ok) return toast((r && r.error) || "Couldn't claim that name"); const P = profSet(r.data.profile); toast('You are @' + P.username); msgAutoStart(); renderMain(); }); break; }
     case 'trash-more': UI.trashAll = !UI.trashAll; renderMain(); break;
     case 'recover': recoverOffer(false); break;
     case 'mine-f': S.mineF = k; save(); renderMain(); break;
@@ -23433,7 +23457,7 @@ async function linkProj(tr, daw, f) {
   const role = await askText('What is this project for?', lp === 'i' ? 'Instrumental' : lp === 'a' ? 'Audio' : lp === 's' ? 'Song' : (tr.links || []).length ? 'Instrumental' : 'Song'); if (role == null) return; tr = trk(cowId(tr.id)) || tr; /* bh-cow */
   tr.links = [...(tr.links || []), { daw, path: f, role: role.trim().slice(0, 40), ...(lp ? { part: lp } : {}), at: Date.now() }]; save(); refresh(); if (UI.modal && UI.modal.kind === 'trackmenu') openModal('trackmenu', tr.id); if (UI.modal && UI.modal.kind === 'details') dsRe(); /* the Details sheet shows Open in… now */ toast(`Linked ${f.split(/[\\/]/).pop()} to ${dispTitle(tr)}`); // the DAW logo shows at once
 }
-function askText(title, value, max) { return new Promise(res => { openModal('ask', null, { title, value, max }); UI.nameResolve = res; }); }
+function askText(title, value, max, o) { return new Promise(res => { openModal('ask', null, { title, value, max, ...(o || {}) }); UI.nameResolve = res; }); }
 function startRename(id) {
   const n = $(`[data-rename="${id}"]`); if (!n) return; const f = findLayer(id); if (!f) return;
   const inp = document.createElement('input'); inp.className = 'ps-in rename'; inp.value = layerName(f.L); n.replaceWith(inp); inp.focus(); inp.select();
