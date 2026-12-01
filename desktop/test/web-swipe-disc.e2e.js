@@ -95,6 +95,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await ev(() => { st.proj = 'p1'; render(); }); await sleep(500);
     ok(scheme + ': song rows have no download or share icons', await ev(() => !document.querySelector('.songs .sdl, .songs .sshr, .songs [data-shw]') && document.querySelectorAll('.songs .smore').length === 4));
     await p.click('[data-pmore="0"]'); await sleep(400); t = await sheetTxt(); ok(scheme + ': the row menu keeps Export and Share', /Export/.test(t) && /Share/.test(t), t); await shot('rows'); await ev(() => { document.querySelector('#sheet').hidden = true; });
+    /* 6. hold and drag to reorder */
+    await ev(() => { st.proj = 'p1'; render(); }); await sleep(500);
+    const order = () => ev(() => colOf('p1').tracks.join()), disc = id => ev(i => (colOf('p1').discOf || {})[i], id);
+    const rowY = i => ev(i => { const r = document.querySelectorAll('.songs li[data-tid]')[i].getBoundingClientRect(); return r.top + r.height / 2; }, i);
+    const y0 = await rowY(0), y2 = await rowY(2), y3 = await rowY(3);
+    await touch(200, y0, 200, y0 + 6, { hold: true, steps: 1 }); await sleep(600); ok(scheme + ': holding a row lifts it', await ev(() => !!document.querySelector('.songs li.lifted')));
+    for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: y0 + (y3 - y0 + 4) * i / 8, id: 1 }] }); await sleep(30); }
+    ok(scheme + ': other rows slide out of the way live', await ev(() => [...document.querySelectorAll('.songs li[data-tid]')].some(r => /translateY\(-?\d/.test(r.style.transform) && !r.classList.contains('lifted')))); await shot('reorder-lifted');
+    await release(); await sleep(500); ok(scheme + ': dropping saves the new order (song 1 moved to the end)', (await order()) === 't2,t3,t4,t1', await order());
+    ok(scheme + ': dropped across discs: it moved to Disc 2', (await disc('t1')) === 'd2', await disc('t1'));
+    await touch(200, await rowY(1), 200, await rowY(1) + 5, { steps: 1 }); await sleep(100); ok(scheme + ': a quick tap does not lift or reorder', (await order()) === 't2,t3,t4,t1');
     /* 4. reduced motion */
     await p.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme }); await ev(() => { st.proj = 'p1'; render(); }); await sleep(300); await p.click('[data-pmore="0"]'); await sleep(300);
     await touch(200, 420, 200, 840, { steps: 10, gap: 15 }); await sleep(250); ok(scheme + ': reduced motion: it still closes, at once', !(await open('sheet')));
