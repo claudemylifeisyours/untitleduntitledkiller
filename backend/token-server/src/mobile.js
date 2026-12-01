@@ -640,6 +640,7 @@ html[data-skin="glassred"] :is(nav, #mini) { -webkit-backdrop-filter: blur(24px)
 .songs li > .psd:first-child { cursor: pointer; } .songs li > .psd:first-child:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; border-radius: 10px; }
 .disc-solo { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 9px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); color: var(--ink2); font-size: 12px; font-weight: 700; white-space: nowrap; } .disc-h .grow { flex: 1; } .disc-h .dmore { width: 36px; height: 36px; display: grid; place-items: center; color: var(--ink2); background: none !important; box-shadow: none !important; }
 /* Library: the row under Projects | Albums (All songs · Undesignated), plain small links like the desktop's */
+.songs-foot { display: flex; justify-content: center; gap: 8px; margin: 26px 0 0; } .songs-foot .chip svg, .lsub .chip svg { width: 15px; height: 15px; vertical-align: -2px; }
 .lsub { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 2px 12px; } .lsub button { padding: 4px 2px; font-size: 15px; font-weight: 700; color: var(--ink2); background: none !important; box-shadow: none !important; border-bottom: 2px solid transparent; } .lsub button.on { color: var(--ink); border-bottom-color: var(--acc); }
 .ud-dirs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; } .ud-dir { display: inline-flex; align-items: center; border-radius: 12px; background: var(--btn); box-shadow: var(--btnsh); } .ud-dir .more { width: 36px; height: 44px; display: grid; place-items: center; color: var(--ink2); background: none !important; box-shadow: none !important; }
 .ud-dirb { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; color: var(--ink); background: none !important; box-shadow: none !important; } .ud-dirb b { font-size: 15px; } .ud-dirb small { color: var(--ink2); font-size: 13px; } .ud-dirb svg { width: 20px; height: 20px; } .ud-new { border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent); padding-right: 14px; }
@@ -1518,6 +1519,7 @@ function renderLibrary() {
     + (f ? '' : '<div class="chips">' + chips.map(([k, l]) => '<button class="chip' + (st.chip === k ? ' on' : '') + '" data-chip="' + k + '">' + l + '</button>').join('') + '</div>' + lsubRow())
     + '<div class="sortrow"><button data-sort="1">' + I.sort + ' ' + sortName + '</button>' + (!f && st.chip !== 'albums' ? '<button data-grp="1" aria-pressed="' + grp + '">' + (grp ? 'By category' : 'All together') + '</button>' + (grp ? '<button data-cats="1">Order</button>' : '') : '') + '<button data-layout="1" aria-label="Show as ' + (st.layout === 'grid' ? 'a list' : 'a grid') + '">' + (st.layout === 'grid' ? I.list : I.grid) + '</button></div>'
     + (L.length || f ? (!f && st.chip === 'albums' ? albSections(L) : grp ? wCats().filter(k => L.some(x => wCatOf(x) === k)).map(k => '<p class="sec-h">' + CO_CATS.find(x => x[0] === k)[1] + ' <span class="faint">' + L.filter(x => wCatOf(x) === k).length + '</span></p><div class="' + (st.layout === 'grid' ? 'grid' : 'list') + '">' + L.filter(x => wCatOf(x) === k).map(cardHTML).join('') + '</div>').join('') : '<div class="' + (st.layout === 'grid' ? 'grid' : 'list') + '">' + L.map(cardHTML).join('') + '</div>') : '<div class="empty"><p><b>Nothing here</b></p><p>Albums from the Store and projects in your cloud library appear here.</p><button class="btn" data-cset="1">Turn on cloud library</button></div>')
+    + (f ? '' : songsFoot())
     + (st.cinfo && st.cinfo.limit && !f ? '<p class="faint" style="text-align:center;font-size:12.5px;margin-top:22px">Cloud: ' + (st.cinfo.bytes / 1024 ** 3).toFixed(2) + ' GB of ' + (st.cinfo.limit / 1024 ** 3).toFixed(0) + ' GB</p>' : ''); }
 /* Albums tab: digital albums and local albums in their own sections, like the desktop Library; each folds away */
 function albSections(L) { const box = st.layout === 'grid' ? 'grid' : 'list', D = L.filter(x => x.kind === 'dig' && !x.hidden), O = L.filter(x => x.kind !== 'dig'), H = L.filter(x => x.kind === 'dig' && x.hidden);
@@ -2859,7 +2861,14 @@ const udCount = () => udGroups().reduce((n, g) => n + g.ids.length, 0) + udDirs(
 const udIsUndes = id => udGroups().some(g => g.ids.includes(id)) || udDirs().some(f => udDirIds(f).includes(id));
 const udDirOf = id => udDirs().find(f => (f.ids || []).includes(id)) || null;
 const LSUBS = [['songs', 'All songs', () => ''], ['undes', 'Undesignated', () => ' · ' + udCount()], ['collab', 'Collaborations', () => coWCount()]];
-const lsubRow = () => '<div class="lsub" role="group" aria-label="Library views">' + LSUBS.concat(spMine().length ? [['phone', 'On this phone', () => ' · ' + spMine().length]] : []).map(([k, l, n]) => '<button class="' + (st.lsub === k ? 'on' : '') + '" data-lsub="' + k + '" aria-pressed="' + (st.lsub === k) + '">' + l + n() + '</button>').join('') + '</div>';
+/* owner (2026-12-01): the Library top row is only Albums | Projects. Songs is one button at the bottom of the Library: it opens Undesignated first and the
+   same button switches to All songs and back. Collaborations sits only on the Projects page. */
+const lsubRow = () => { const k = st.lsub;
+  if (k === 'undes' || k === 'songs') return '<div class="lsub"><button class="chip on" data-songs="1" aria-label="Switch between Undesignated and All songs">' + (k === 'undes' ? 'Undesignated · ' + udCount() + ' ' + I.chevR + ' All songs' : 'All songs ' + I.chevR + ' Undesignated') + '</button></div>';
+  if (k === 'collab') return '<div class="lsub"><button class="on" data-lsub="collab" aria-pressed="true">Collaborations' + coWCount() + '</button></div>';
+  if (k === 'phone') return '<div class="lsub"><button class="on" data-lsub="phone" aria-pressed="true">On this phone · ' + spMine().length + '</button></div>';
+  return st.chip === 'projects' ? '<div class="lsub"><button data-lsub="collab" aria-pressed="false">Collaborations' + coWCount() + '</button></div>' : ''; };
+const songsFoot = () => '<div class="songs-foot"><button class="chip" data-songs="1">' + I.mp + ' Songs</button>' + (spMine().length ? '<button class="chip" data-lsub="phone">On this phone · ' + spMine().length + '</button>' : '') + '</div>';
 /* ---------- Collaborations (web and phone): projects and folders other people sent you for collaboration; every file to download; package versions ---------- */
 /* Owner sends from the desktop app (Send for collaboration… from a chat, a project or a folder); here the cards in a chat are accepted and everything is downloaded. Not used: back-slashes and back-ticks (this code lives inside the page template). */
 const coW = { mine: null, busy: false, sh: null, shf: null, vopen: null, err: '' };
@@ -3586,6 +3595,7 @@ document.addEventListener('click', e => { const t = e.target;
   if (t.closest('[data-settings]')) return settingsSheet();
   if (t.closest('[data-cset]')) { if (!auth.currentUser) return signIn(); return csOpen(); }
   const ch = t.closest('[data-chip]'); if (ch) { st.chip = ch.dataset.chip; st.lsub = null; st.udDir = null; localStorage.setItem('chip', st.chip); render(); return; }
+  { const sb = t.closest('[data-songs]'); if (sb) { st.lsub = st.lsub === 'undes' ? 'songs' : 'undes'; st.udDir = null; render(); V.scrollTop = 0; return; } }
   { const ls = t.closest('[data-lsub]'); if (ls) { st.lsub = st.lsub === ls.dataset.lsub ? null : ls.dataset.lsub; st.udDir = null; render(); V.scrollTop = 0; return; } } /* bh-instrumentals: All songs · Undesignated */
   { const h = t.closest('[data-albsec]'); if (h) { const k = 'albsec.' + h.dataset.albsec; localStorage.setItem(k, localStorage.getItem(k) === '0' ? '1' : '0'); render(); return; } }
   if (t.closest('[data-layout]')) { st.layout = st.layout === 'grid' ? 'list' : 'grid'; localStorage.setItem('layout', st.layout); render(); return; }
