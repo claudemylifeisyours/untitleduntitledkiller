@@ -38,12 +38,13 @@ import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and
 import { soundcloudRoute } from './soundcloud.js'; // Add to Library by link, SoundCloud side: /v1/soundcloud/peek and /v1/soundcloud/file (bh-linkadd)
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
 import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
+import { featuresPublic, featuresAdmin } from './features.js'; // the switch for The Stream (owner, 2026-12-01)
 import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // group projects: collaborators, roles, contributions (bh-collab, docs/plan-collab.md)
 import { presenceRoute, presenceCleanup } from './presence.js'; // activity status on Social profiles (bh-presence)
 import { communitiesRoute } from './communities.js'; // Communities (migration 036)
 import { streamRoute, tipsWebhook } from './stream.js'; // The Stream and Tips (migration 036)
 import { stream2Route } from './stream2.js'; // Regional and Global Stream, CMP Veterans, seasons (migration 038)
-import { panelRoute } from './panel-api.js'; // the admin panel's own routes: overview, logs, reports, audit, album folders (src/admin.js is the page)
+import { panelRoute, audit } from './panel-api.js'; // the admin panel's own routes: overview, logs, reports, audit, album folders (src/admin.js is the page)
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 const fail = (status, error) => json({ error }, status);
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -210,6 +211,7 @@ async function route(req, env, ctx) {
   { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself
   { const sr = await soundcloudRoute(req, env, p, m, { firebaseUser, json, fail }); if (sr) return sr; } // bh-linkadd
   { const ur = await untitledRoute(req, env, p, m, { firebaseUser, json, fail }); if (ur) return ur; } // Match to an Untitled link (src/untitled.js); the peek checks sign-in itself, its cover link is signed
+  { const fe = await featuresPublic(env, p, m, { json, fail }); if (fe) return fe; } // GET /v1/features: which features the apps show (no sign-in)
   { const co = await collabPublic(req, env, p, m, { json, fail }); if (co) return co; } // signed play links and the invite page work without a header; they check everything themselves
   const user = await firebaseUser(req, env);
   if (!user) return fail(401, 'Sign in first');
@@ -278,6 +280,7 @@ async function route(req, env, ctx) {
   if (p.startsWith('/v1/admin/')) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
+    { const fa = await featuresAdmin(env, p, m, body, user, { json, fail }, audit); if (fa) return fa; } // the Features switch (src/features.js)
     { const cr = await collabAdminRoute(env, p, m, body, { json, fail }); if (cr) return cr; } // Collaboration section of the admin panel (src/collab.js)
     { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)
     if (p === '/v1/admin/release' && m === 'POST') {

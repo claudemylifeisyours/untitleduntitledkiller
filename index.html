@@ -6612,10 +6612,21 @@ function sideFit(np, na) { const side = $('#side'), H = (side && side.clientHeig
   UI.sideFitKey = p + ':' + a; return [Math.max(3, p) * 3, Math.max(3, a) * 3]; }
 addEventListener('resize', () => { clearTimeout(sideFit.t); sideFit.t = setTimeout(() => { const k = UI.sideFitKey; sideFit(sideProjects().length, sideAlbumCount()); if (UI.sideFitKey !== k) renderSide(); }, 150); });
 /* the sidebar menu (owner): right-click it to tick which items show. The CD Creator is off until ticked; Settings always shows. Settings › Reset menu puts it back */
-const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', 'The Stream'], ['store', 'Music Store'], ['cd', 'Creator'], ['drawer', 'Content Drawer'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
+/* FEATURES.stream (owner, 2026-12-01): The Stream is cut from the launch. One flag hides it everywhere (the sidebar item, the Feed, Stream and
+   Communities tabs, the profile and community chips, the phone bar); the code stays (branch stream-saved has the full copy). The admin panel's
+   Features switch (GET /v1/features) turns it back on later: featuresLoad() reads it at start. While it is off the page that used to be The
+   Stream is the Messages page: S.view stays 'social' inside, the sidebar and the title say Messages. */
+const FEATURES = { stream: false };
+try { if (S && S.featStream === true) FEATURES.stream = true; } catch (e) { } /* what the server said last time, so the first screen is right */
+const socName = () => FEATURES.stream ? 'The Stream' : 'Messages';
+async function featuresLoad() { /* GET /v1/features (public); the admin panel's switch. An offline or old server leaves things as they were. */
+  try { const x = await fetch((UI.socApi || STORE_API) + '/v1/features', { cache: 'no-store' }); if (!x.ok) return; const j = await x.json(), on = j && j.stream === true;
+    S.featStream = on; if (on === FEATURES.stream) { save(); return; } FEATURES.stream = on; save(); NAV_ITEMS.find(n => n[0] === 'social')[1] = socName();
+    renderSide(); if (S.view === 'social') { S.socFull = on ? S.socFull : 'msg'; renderMain(); } } catch (e) { } }
+const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', socName()], ['store', 'Music Store'], ['cd', 'Creator'], ['drawer', 'Content Drawer'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
 const NAV_FIXED = new Set(['library', 'settings']); /* always in the menu */
 const navShown = v => NAV_FIXED.has(v) || (v === 'cd' && typeof cdActive === 'function' && cdActive()) || (S.navVis && v in S.navVis ? !!S.navVis[v] : v !== 'drawer'); /* the Creator is in the menu by default, and always while it is open. The Content Drawer is an item you add (right-click the menu, or Settings › Sidebar): it opens the drawer rather than a page, and takes the sidebar footer's drawer button's place */
-const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', social: 'social', store: 'music', cd: 'disc', drawer: 'folder', settings: 'gear', 'plugin:soundboard': 'vol' };
+const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', get social() { return FEATURES.stream ? 'social' : 'mail'; }, store: 'music', cd: 'disc', drawer: 'folder', settings: 'gear', 'plugin:soundboard': 'vol' };
 /* bh-libfilters: the menu's pages as tick boxes, for the setup's Your menu step and Settings › Sidebar. Unticked pages leave the sidebar
    but still open from links and buttons elsewhere. Kept in S.navVis, like the menu's right-click list. */
 const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in the menu">${NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => { const fx = NAV_FIXED.has(v), on = navShown(v);
@@ -6641,7 +6652,7 @@ window.addEventListener('wheel', e => {
 }, { passive: false });
 const dwIsOpen = () => { try { return !!DW.open; } catch (e) { return false; } };
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', 'stream', 'The Stream', socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -14956,15 +14967,15 @@ function renderSocial(m) {
   const key = (socIn() ? 'in:' + ((UI.acct || {}).uid || '') : 'out') + ':' + socMe();
   let root = m.querySelector(':scope > .soc');
   if (!socIn() && (UI.soc.m || UI.soc.feed)) { UI.soc.m = null; UI.soc.feed = null; UI.soc.stack = []; UI.soc.people = {}; } /* signed out: nothing decrypted stays in memory */
-  if (!root || root.dataset.key !== key) { m.innerHTML = socFrame(key); root = m.querySelector(':scope > .soc'); socWire(root); $('#soc-mslot').appendChild(msgBoxEl()); socPaintFeed(); msgPaint(); if (socIn()) { socFeedEnsure(); msgInit(); } }
+  if (!root || root.dataset.key !== key) { m.innerHTML = socFrame(key); root = m.querySelector(':scope > .soc'); socWire(root); $('#soc-mslot').appendChild(msgBoxEl()); socPaintFeed(); msgPaint(); if (socIn()) { if (FEATURES.stream) socFeedEnsure(); msgInit(); } }
   { const slot = $('#soc-mslot'); if (slot && msgBoxEl().parentElement !== slot) { slot.appendChild(msgBoxEl()); msgPaint(); } } /* Messages comes back from the floating panel */
-  socApplyLay(); socHeads(); socFit(); socTickStart(); if (socIn()) { sbLibSync(); socNotifCount(); }
+  socApplyLay(); socHeads(); socFit(); socTickStart(); if (socIn()) { if (FEATURES.stream) { sbLibSync(); socNotifCount(); } }
 }
-function socFrame(key) { const L = socLay();
-  return `<section class="soc" data-key="${esc(key)}" data-full="${esc(S.socFull || '')}" data-mode="${L.mode}" data-first="${L.first}" data-mcol="${S.stmMcol ? 1 : ''}" style="--stm-mw:${stmMW()}px" aria-label="The Stream">
-    <nav class="stm-tabs" id="stm-tabs" role="tablist" aria-label="The Stream sections"></nav>
-    <div class="soc-canvas"><div class="soc-col soc-feed" data-pane="feed"><header class="soc-h sfb" id="soc-fh" draggable="true"><div class="sfb-l" id="soc-fhl"></div>${socSearchBoxHTML()}<nav class="sfb-r" id="soc-fhr" aria-label="The Stream"></nav></header><div class="soc-scroll" id="soc-fs"><div id="soc-fb"></div></div></div>
-    <div class="soc-col soc-msg" data-pane="msg" id="soc-mslot"></div><div class="stm-rz" role="separator" aria-orientation="vertical" aria-label="Resize Messages (double click to reset)"></div></div></section>`; /* bh-feed-earth: the X-style sidebar is gone; its parts live in the Feed panel's bar */
+function socFrame(key) { const L = socLay(); if (!FEATURES.stream) S.socFull = 'msg'; /* the Messages page: one full-width pane */
+  return `<section class="soc${FEATURES.stream ? '' : ' msgpage'}" data-key="${esc(key)}" data-full="${esc(S.socFull || '')}" data-mode="${L.mode}" data-first="${L.first}" data-mcol="${S.stmMcol ? 1 : ''}" style="--stm-mw:${stmMW()}px" aria-label="${socName()}">
+    ${FEATURES.stream ? '<nav class="stm-tabs" id="stm-tabs" role="tablist" aria-label="The Stream sections"></nav>' : ''}
+    <div class="soc-canvas">${FEATURES.stream ? `<div class="soc-col soc-feed" data-pane="feed"><header class="soc-h sfb" id="soc-fh" draggable="true"><div class="sfb-l" id="soc-fhl"></div>${socSearchBoxHTML()}<nav class="sfb-r" id="soc-fhr" aria-label="The Stream"></nav></header><div class="soc-scroll" id="soc-fs"><div id="soc-fb"></div></div></div>` : ''}
+    <div class="soc-col soc-msg" data-pane="msg" id="soc-mslot"></div>${FEATURES.stream ? '<div class="stm-rz" role="separator" aria-orientation="vertical" aria-label="Resize Messages (double click to reset)"></div>' : ''}</div></section>`; /* bh-feed-earth: the X-style sidebar is gone; its parts live in the Feed panel's bar */
 }
 /* the gap the floating player bar needs at the bottom */
 function socFit() { const root = $('#main > .soc'), bar = $('#bar'), m = $('#main'); if (!root || !m) return; const mr = m.getBoundingClientRect(), br = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
@@ -14972,10 +14983,10 @@ function socFit() { const root = $('#main > .soc'), bar = $('#bar'), m = $('#mai
 addEventListener('resize', () => { if (S.view === 'social') socFit(); });
 function socHeads() {
   const fh = $('#soc-fh'), mh = $('#soc-mh'); if (!fh && !mh) return; const full = S.socFull || '', inFloat = !!(mh && mh.closest('#msgfloat'));
-  const fullBtn = which => `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show posts and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with posts' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
+  const fullBtn = which => !FEATURES.stream ? '' : `<button class="soc-ib" data-act="soc-full" data-k="${which}" title="${full === which ? 'Show posts and messages side by side (Esc)' : which === 'feed' ? 'Fill the page with posts' : 'Fill the page with messages'}" aria-label="${full === which ? 'Show both' : 'Full canvas'}">${ico(full === which ? 'shrink' : 'fullscr', 17)}</button>`;
   socFeedHead(); stmTabsPaint(); stmLay();
   const M = UI.soc.m, ready = M && M.st === 'ready', unread = ready ? M.chats.reduce((n, c) => n + (c.muted ? 0 : c.unread || 0), 0) : 0;
-  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" role="img" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}</span><span class="grow"></span>${ready && (!M.open || (full === 'msg' && !inFloat)) ? `<span id="soc-mfil">${msgFilterBtn()}</span>` : ''}${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message" aria-haspopup="dialog">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open in the Social page" aria-label="Open in the Social page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
+  if (mh) { mh.draggable = !inFloat; mh.innerHTML = `<h2>Messages${unread ? `<em class="soc-badge">${unread}</em>` : ''}</h2><span class="soc-e2e" role="img" title="Encrypted: only the people in a chat can read it. Not even Compass can." aria-label="Encrypted">${ico('lock', 13)}</span><span class="grow"></span>${ready && (!M.open || (full === 'msg' && !inFloat)) ? `<span id="soc-mfil">${msgFilterBtn()}</span>` : ''}${ready ? `<button class="soc-ib" data-act="msg-new" data-k="dm" title="New message" aria-label="New message" aria-haspopup="dialog">${ico('compose', 17)}</button>` : ''}${inFloat ? `<button class="soc-ib" data-act="mf-page" title="Open the ${socName()} page" aria-label="Open the ${socName()} page">${ico('fullscr', 17)}</button><button class="soc-ib" data-act="mf-close" title="Close (Esc)" aria-label="Close messages">${ico('x', 17)}</button>` : fullBtn('msg')}`; }
   socCorner();
 }
 /* bh-feed-earth: the Feed panel's bar. On the feed's own screens: the Library's segmented switch (Home, Explore, Notifications);
@@ -15002,7 +15013,7 @@ function socFeedHead() {
 function socCorner() { const r = $('#main > .soc'); if (!r) return; $$('.soc-h.soc-corner').forEach(h => h.classList.remove('soc-corner')); return; /* The Stream: the account button sits at the right end of the tab bar now */ const L = socLay(), f = S.socFull, k = f || (L.mode === 'stack' ? L.first : L.first === 'msg' ? 'feed' : 'msg'), fh = $('#soc-fh'), mh = $('#soc-mh');
   if (fh) fh.classList.toggle('soc-corner', k === 'feed'); if (mh) mh.classList.toggle('soc-corner', k === 'msg' && !mh.closest('#msgfloat')); }
 function socWire(root) {
-  const fs = root.querySelector('#soc-fs'); fs.addEventListener('scroll', () => { if (fs.scrollTop + fs.clientHeight > fs.scrollHeight - 700) socMore(); }, { passive: true });
+  const fs = root.querySelector('#soc-fs'); if (fs) fs.addEventListener('scroll', () => { if (fs.scrollTop + fs.clientHeight > fs.scrollHeight - 700) socMore(); }, { passive: true });
 }
 const socScr = () => UI.soc.stack[UI.soc.stack.length - 1] || { k: 'feed' };
 const socSignInBox = what => `<div class="soc-empty">${ico(what === 'feed' ? 'social' : 'lock', 34)}<h3>${what === 'feed' ? 'Sign in to see your feed' : 'Sign in to message people'}</h3><p>${what === 'feed' ? 'Post, follow people and see what they share. Your Compass account works on the desktop app and your phone.' : 'Messages are end-to-end encrypted: only you and the people you talk to can read them.'}</p>${UI.acct && UI.acct.available === false ? '<p class="faint">Signing in is not available in this version.</p>' : `<button class="btn primary" data-act="acct-in" ${UI.acctBusy ? 'disabled' : ''}>${UI.acctBusy ? 'Waiting for the browser…' : 'Sign in'}</button>`}</div>`;
@@ -15132,7 +15143,7 @@ function socThreadHTML(s) {
 }
 
 /* ---------- feed data ---------- */
-function socFeedEnsure() { if (socFeedKey() === 'global') return stmGlobalEnsure(); stmExtrasEnsure(); const F = UI.soc.feed; if (!F || (!F.busy && Date.now() - (F.at || 0) > 60e3)) socFeedLoad(); }
+function socFeedEnsure() { if (!FEATURES.stream) return; if (socFeedKey() === 'global') return stmGlobalEnsure(); stmExtrasEnsure(); const F = UI.soc.feed; if (!F || (!F.busy && Date.now() - (F.at || 0) > 60e3)) socFeedLoad(); }
 async function socFeedLoad(more) {
   const F = UI.soc.feed || (UI.soc.feed = { posts: [], next: null }), key = socFeedKey(); if (F.busy || (more && !F.next)) return; F.busy = true; if (more) socPaintFeed();
   const r = await srvJson('GET', (key === 'picks' ? '/v1/stream/picks?x=1' : key === 'region' ? '/v1/stream/region?x=1' : '/v1/feed?tab=' + key) + (more ? '&cursor=' + encodeURIComponent(F.next) : '')).catch(e => ({ ok: false, error: e.message }));
@@ -15145,6 +15156,7 @@ function socPush(scr) { UI.soc.stack.push(scr); const fs = $('#soc-fs'); if (fs)
 /* someone's profile: the profile window when the app has one for other people, otherwise a profile screen in the feed */
 function socProfile(h) {
   h = String(h || '').replace(/^@/, '').toLowerCase(); if (!h) return;
+  if (!FEATURES.stream) return h === socMe() ? openProfile() : openProfile(h); /* no Stream: a name opens the profile window */
   if (h === socMe()) { if (typeof window.openProfileOf === 'function') return window.openProfileOf(h); return openModal('profile'); }
   if (typeof window.openProfileOf === 'function') return window.openProfileOf(h); /* the profile rework can take over here */
   const s = { k: 'prof', h, posts: [], next: null }; socPush(s); socProfLoad(s);
@@ -15642,7 +15654,7 @@ async function socTick() {
   if (!socIn() || document.hidden) return; /* a hidden window asks nothing */
   if (!UI.soc.m && !UI.msgBoot) { UI.msgBoot = true; msgInit(); } /* the keys on this computer, so the badge and message cards work on every page */
   const M = msgM(), fl = $('#msgfloat'), on = S.view === 'social' || (fl && !fl.hidden);
-  if (on) { if (M && M.st === 'ready') msgRefresh().catch(() => { }); if (S.view === 'social') { if (socScr().k === 'feed' && UI.soc.feed && Date.now() - (UI.soc.feed.at || 0) > 120e3) socFeedLoad(); } socNotifCount(); return; }
+  if (on) { if (M && M.st === 'ready') msgRefresh().catch(() => { }); if (S.view === 'social' && FEATURES.stream) { if (socScr().k === 'feed' && UI.soc.feed && Date.now() - (UI.soc.feed.at || 0) > 120e3) socFeedLoad(); } socNotifCount(); return; }
   sbLibSync(); socNotifCount(); /* every 60 s at most */
   if (Date.now() - (UI.socUnAt || 0) < 30e3) return; UI.socUnAt = Date.now();
   if (M && M.st === 'ready') { await msgRefresh().catch(() => { }); return; } /* the chat list: unread counts, and the new messages for the cards */
@@ -15658,8 +15670,8 @@ function socBadge(n) {
   em.title = socNavTitle(); em.setAttribute('aria-label', all + ' new');
 }
 /* the Feed item's badge: unread messages and requests, plus notifications not seen yet; renderSide draws it from here too, so a redraw keeps it */
-function socNavCount() { try { return (UI.socBadge || 0) + (socIn() ? UI.socNotifN || 0 : 0); } catch (e) { return UI.socBadge || 0; } }
-function socNavTitle() { try { return [UI.socBadge ? plural(UI.socBadge, 'unread message') : '', socIn() && UI.socNotifN ? plural(UI.socNotifN, 'new notification') : ''].filter(Boolean).join(', '); } catch (e) { return ''; } }
+function socNavCount() { try { return (UI.socBadge || 0) + (FEATURES.stream && socIn() ? UI.socNotifN || 0 : 0); } catch (e) { return UI.socBadge || 0; } }
+function socNavTitle() { try { return [UI.socBadge ? plural(UI.socBadge, 'unread message') : '', FEATURES.stream && socIn() && UI.socNotifN ? plural(UI.socNotifN, 'new notification') : ''].filter(Boolean).join(', '); } catch (e) { return ''; } }
 
 /* ---------- actions ---------- */
 async function socAct(a, el, e) {
@@ -15740,7 +15752,7 @@ document.addEventListener('drop', e => { if (!socIn() || S.view !== 'social' || 
 document.addEventListener('paste', e => { const t = e.target; if (!t || !/^(soc-text|soc-rtext|soc-mtext)$/.test(t.id)) return; const fs = [...(e.clipboardData && e.clipboardData.files || [])].filter(f => /^image\//.test(f.type)); if (!fs.length) return; e.preventDefault();
   if (t.id === 'soc-mtext') { socPrepPic(fs[0], 3e6, 2048).then(async p => { const M = msgM(); (M.dpic = M.dpic || {})[M.open] = { ...p, url: URL.createObjectURL(await (await fetch(p.data)).blob()) }; msgPaintPicChip(); }); } else socAddPics(fs, t.id === 'soc-rtext'); });
 /* Esc: back to both columns. Runs before the other Esc handlers, and leaves the picture viewer, menus and windows to them */
-addEventListener('keydown', e => { if (e.key !== 'Escape' || S.view !== 'social' || !S.socFull || UI.modal || $('#ctx') || $('#coverpop') || UI.vw) return; e.preventDefault(); act('soc-full', { dataset: { k: S.socFull } }); }, true);
+addEventListener('keydown', e => { if (e.key !== 'Escape' || !FEATURES.stream || S.view !== 'social' || !S.socFull || UI.modal || $('#ctx') || $('#coverpop') || UI.vw) return; e.preventDefault(); act('soc-full', { dataset: { k: S.socFull } }); }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'social' && msgM() && msgM().open) msgRead(msgM().open); });
 
 /* ---------- Social, part 2 (bh-songposts): the X-style sidebar on the right, panels that swap and stack, Explore, Notifications,
@@ -15777,7 +15789,7 @@ function socNav(k, el) {
     { label: 'Social fills the page', act: 'soc-lay', k: 'feed', icon: S.socFull === 'feed' ? 'check' : 'fullscr' }, { label: 'Messages fill the page', act: 'soc-lay', k: 'msg', icon: S.socFull === 'msg' ? 'check' : 'fullscr' }, { sep: 1 }, { label: 'Refresh the feed', act: 'soc-reload', icon: 'refresh' }, { label: 'Settings', act: 'nav', k: 'settings', icon: 'gear' }]);
   if (k === 'me') return ctxMenu(r.right - 220, r.bottom + 6, [{ label: 'Your profile', act: 'soc-nav', k: 'profile', icon: 'user' }, { label: 'Settings', act: 'soc-gosettings', icon: 'gear' }, { sep: 1 }, { label: 'Sign out', act: 'acct-out', icon: 'x' }]);
 }
-function socLaySet(k) { const L = socLay();
+function socLaySet(k) { if (!FEATURES.stream) return; const L = socLay();
   if (k === 'side' || k === 'stack') { L.mode = k; S.socFull = ''; } else if (k === 'swap') L.first = L.first === 'feed' ? 'msg' : 'feed'; else if (k === 'feed' || k === 'msg') S.socFull = S.socFull === k ? '' : k;
   S.socLay = L; save(); socApplyLay(); socHeads(); socFit(); const M = msgM(); if (M && M.st === 'ready') msgPaint(); }
 /* drag a panel's header onto the other panel: they swap places */
@@ -15809,7 +15821,7 @@ async function socNotifs(s, more) {
   if (!r || !r.ok) s.err = (r && r.error) || 'Couldn\'t load notifications'; else { s.err = null; s.items = more ? [...s.items, ...r.data.items] : r.data.items; s.next = r.data.next; }
   if (socScr() === s) socPaintFeed();
 }
-async function socNotifCount() { if (!socIn() || Date.now() - (UI.socNotifAt || 0) < 60e3) return; UI.socNotifAt = Date.now(); const r = await srvJson('GET', '/v1/notifications'); if (!r || !r.ok) return;
+async function socNotifCount() { if (!FEATURES.stream || !socIn() || Date.now() - (UI.socNotifAt || 0) < 60e3) return; UI.socNotifAt = Date.now(); const r = await srvJson('GET', '/v1/notifications'); if (!r || !r.ok) return;
   const onNotif = S.view === 'social' && (UI.soc.stack[0] || {}).k === 'notif' && !document.hidden; if (onNotif) { S.socNotifSeen = Date.now(); save(); }
   UI.socNotifN = r.data.items.filter(x => x.at > (S.socNotifSeen || 0)).length; socSidePaint(); socBadge(); ntSocNew(r.data.items, onNotif); }
 function socNotifHTML(s) {
@@ -15914,7 +15926,7 @@ async function sbSave(id) {
   sbPaint(id);
 }
 /* songs added on another device show up here; a removed post's songs say so instead of failing */
-async function sbLibSync() {
+async function sbLibSync() { if (!FEATURES.stream) return;
   if (!socIn() || UI.sbSyncing || Date.now() - (UI.sbSyncAt || 0) < 120e3) return; UI.sbSyncing = true; UI.sbSyncAt = Date.now(); srcMigrate();
   try { const r = await srvJson('GET', '/v1/me/saves'); if (!r || !r.ok) return; let ch = false;
     for (const x of r.data.saves) { const t = S.tracks.find(y => y.post && y.post.id === x.post);
@@ -16223,7 +16235,7 @@ UI.stm.cb = UI.stm.cb || {};
 const stmCbDate = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 function stmCbHTML(c, small) { if (!c || !c.slug) return ''; const txt = `${esc(c.label)} · joined ${stmCbDate(c.since)}`;
   return `<span class="stm-cb${small ? ' sm' : ''}" tabindex="0" role="button" data-act="stm-cb" data-k="${esc(c.slug)}" data-tip="${esc(c.name)}&#10;${txt}" aria-label="${esc(c.name)}, ${txt}"><i class="stm-cbi" style="${c.avatar ? `background-image:url('${socCss(socPic(c.avatar))}')` : `--h:${artHue(c.slug)}`}">${c.avatar ? '' : esc(c.name.slice(0, 1).toUpperCase())}</i><b>${esc(c.name)}</b></span>`; }
-function stmCbFor(h, small) { h = String(h || '').toLowerCase(); if (!h || !socIn()) return ''; const v = UI.stm.cb[h]; if (v === undefined) { UI.stm.cb[h] = false; stmCbLoad(h); return ''; } return v ? stmCbHTML(v, small) : ''; }
+function stmCbFor(h, small) { h = String(h || '').toLowerCase(); if (!FEATURES.stream || !h || !socIn()) return ''; const v = UI.stm.cb[h]; if (v === undefined) { UI.stm.cb[h] = false; stmCbLoad(h); return ''; } return v ? stmCbHTML(v, small) : ''; }
 async function stmCbLoad(h) { const r = await srvJson('GET', '/v1/u/' + encodeURIComponent(h) + '/community').catch(() => null); UI.stm.cb[h] = r && r.ok ? r.data.community || null : null; if (UI.stm.cb[h] && S.view === 'social') { try { socPaintFeed(); } catch (e) { } try { msgPaintConvHead(); } catch (e) { } try { if (msgM() && msgM().st === 'ready') msgPaintList(); } catch (e) { } } }
 async function stmJoin(slug, name, leave) { const r = await srvJson('POST', '/v1/communities/' + encodeURIComponent(slug) + '/join', leave ? { leave: true } : {});
   if (r && r.ok) { UI.stm.cb = {}; toast('Joined ' + (name || 'the community') + '.'); return true; }
@@ -16235,13 +16247,13 @@ function stmFeatHTML(s) { const L = [s && s.pinned, ...((s && s.posts) || [])].f
     <div class="stm-ft"><small>${s.pinned && s.pinned.id === p.id ? 'Pinned' : 'Latest song'}</small><b>${esc(so.title)}</b><span>${esc(so.artist || (p.author || {}).name || '')}${so.plays ? ' · ' + plural(so.plays, 'play') : ''}</span>
     <div class="stm-fb"><button class="btn primary" data-act="sb-play" data-k="${esc(p.id)}">${ico(playing ? 'pause' : 'play', 16)} ${playing ? 'Pause' : 'Play'}</button>${(p.author || {}).artist && (p.author || {}).handle !== socMe() ? `<button class="btn" data-act="stm-tip" data-k="${esc(p.author.handle)}" data-post="${esc(p.id)}">${ico('dollar', 15)} Tip</button>` : ''}</div></div></section>`; }
 /* the profile's featured song: the pinned one, else the newest, with big cover art and Play */
-function stmProfFeat(P) { const Q = P && P.posts, L = [Q && Q.pinned, ...((Q && Q.items) || [])].filter(p => p && p.song), p = L[0]; if (!p) return ''; SB.known.set(p.id, p); const so = p.song, playing = sbOn(p.id) && !sbAud(p.id).paused;
+function stmProfFeat(P) { if (!FEATURES.stream) return ''; const Q = P && P.posts, L = [Q && Q.pinned, ...((Q && Q.items) || [])].filter(p => p && p.song), p = L[0]; if (!p) return ''; SB.known.set(p.id, p); const so = p.song, playing = sbOn(p.id) && !sbAud(p.id).paused;
   return `<section class="stm-feat" aria-label="Featured song"><button class="stm-fc${so.cover ? '' : ' none'}" data-act="sb-play" data-k="${esc(p.id)}" style="${so.cover ? `background-image:url('${socCss(socPic(so.cover))}')` : ''}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(so.title)}">${so.cover ? '' : ico('music', 40)}<span class="stm-fci">${ico(playing ? 'pause' : 'play', 30)}</span></button>
     <div class="stm-ft"><small>${Q.pinned && Q.pinned.id === p.id ? 'Pinned' : 'Latest song'}</small><b>${esc(so.title)}</b><span>${esc(so.artist || (p.author || {}).name || '')}${so.plays ? ' · ' + plural(so.plays, 'play') : ''}</span><div class="stm-fb"><button class="btn primary" data-act="sb-play" data-k="${esc(p.id)}">${ico(playing ? 'pause' : 'play', 16)} ${playing ? 'Pause' : 'Play'}</button></div></div></section>`; }
 /* ---- Feed: Suggested artists, Trending ---- */
 async function stmSugLoad() { UI.stm.sugBusy = true; const r = await srvJson('GET', '/v1/stream/suggested').catch(() => null); UI.stm.sugBusy = false; UI.stm.sug = r && r.ok ? r.data.artists || [] : []; if (S.view === 'social' && socScr().k === 'feed' && stmTab() === 'feed') socPaintFeed(); }
 async function stmTrendLoad() { UI.stm.trendBusy = true; const r = await srvJson('GET', '/v1/stream/trending').catch(() => null); UI.stm.trendBusy = false; UI.stm.trend = r && r.ok ? r.data : { tags: [], songs: [] }; (UI.stm.trend.songs || []).forEach(p => SB.known.set(p.id, p)); if (S.view === 'social' && socScr().k === 'feed' && stmTab() === 'feed') socPaintFeed(); }
-function stmExtrasEnsure() { if (!socIn()) return; if (UI.stm.sug == null && !UI.stm.sugBusy) stmSugLoad(); if (UI.stm.trend == null && !UI.stm.trendBusy) stmTrendLoad(); if (!UI.stm.sentAt) stmSentLoad(); }
+function stmExtrasEnsure() { if (!FEATURES.stream || !socIn()) return; if (UI.stm.sug == null && !UI.stm.sugBusy) stmSugLoad(); if (UI.stm.trend == null && !UI.stm.trendBusy) stmTrendLoad(); if (!UI.stm.sentAt) stmSentLoad(); }
 const stmSugHTML = () => { const L = UI.stm.sug; if (!L || !L.length) return '';
   return `<section class="stm-card" aria-label="Suggested artists"><h3>Suggested artists</h3><div class="stm-sug">${L.map(a => `<div class="stm-sr"><button class="po-avb" data-act="soc-prof" data-k="${esc(a.handle)}" aria-label="${esc(a.name || a.handle)}">${socAv(a)}</button>
     <div class="stm-sn"><span class="stm-nm"><button class="po-name" data-act="soc-prof" data-k="${esc(a.handle)}">${esc(a.name || a.handle)}</button>${whoBadge(a, 15)}</span><small>${a.mutual ? 'Followed by ' + plural(a.mutual, 'person', 'people') + ' you follow' : a.followers ? plural(a.followers, 'follower') : 'New on Compass Music Player'}</small></div>
@@ -19422,7 +19434,7 @@ setInterval(() => { try { presTick(); } catch (e) { } }, 5000);
 addEventListener('pagehide', () => { const P = UI.pres; if (P && P.last && !P.hidden && !P.admin) { try { srvJson('POST', '/v1/me/presence', { bye: true, dev: 'desktop' }); } catch (e) { } } });
 const PF_ROLE_L = { listener: 'Listener', artist: 'Artist', producer: 'Producer', manager: 'Manager' };
 function openProfile(h, tab) { const me = (UI.acctSrv || {}).handle; h = h ? String(h).trim().replace(/^@+/, '').toLowerCase() : null; if (h && h === me) h = null;
-  UI.pf = { h, tab: tab || 'posts', d: null, posts: null, edit: null }; openModal('profile'); pfLoad(); }
+  UI.pf = { h, tab: tab || (FEATURES.stream ? 'posts' : 'music'), d: null, posts: null, edit: null }; openModal('profile'); pfLoad(); }
 window.openProfileOf = h => openProfile(h); /* Social's name clicks open this profile window */
 const pfOwn = () => !UI.pf || !UI.pf.h;
 async function pfLoad() { const P = UI.pf; if (!P) return; const h = P.h || (UI.acctSrv || {}).handle;
@@ -19681,7 +19693,7 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
   const who = me ? { handle: Sv.handle, name: Sv.name || A.name || '', bio: Sv.bio, location: Sv.location, website: Sv.website, instagram: Sv.instagram || '', tiktok: Sv.tiktok || '', joined: Sv.joined || d.joined, avatar: AP.avatar, banner: AP.banner, verified: !!Sv.verified, founder: Sv.founder, veteran: Sv.veteran || null, official_community: Sv.official_community || null, roles: Sv.roles || [], counts: { ...(d.counts || {}), ...(Sv.counts || {}) }, artist: Sv.artist, artist_on: !!Sv.artist_on, private: !!Sv.private }
     : { ...d, avatar: profPic(d.avatar), banner: profPic(d.banner), roles: d.roles || [], counts: d.counts || {} };
   const ban = cssUrl(who.banner), av = cssUrl(who.avatar), c = who.counts || {}, web = String(who.website || ''), rels = d.releases || [];
-  const tabs = [['music', 'Music'], ['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media'], ...(me ? [['likes', 'Likes'], ['artist', 'Artist profile']] : [])]; /* owner: Music first (releases, songs and albums in one place); followers, following and friends open from the counts above */
+  const tabs = FEATURES.stream ? [['music', 'Music'], ['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media'], ...(me ? [['likes', 'Likes'], ['artist', 'Artist profile']] : [])] : [['music', 'Music'], ...(me ? [['artist', 'Artist profile']] : [])]; /* owner: Music first (releases, songs and albums in one place); followers, following and friends open from the counts above */
   if (!tabs.some(t => t[0] === P.tab) && !/^(followers|following|friends)$/.test(P.tab)) { P.tab = 'music'; if (who.artist_on && typeof pfTl === 'function') pfTl('songs'); }
   const fol = d.following, btn = me ? `<button class="btn" data-act="pfx-edit">${ico('pen', 14)} Edit profile</button>`
     : d.blocked ? '<button class="btn" disabled>Blocked</button>' : `<button class="btn ${fol ? '' : 'primary'}" data-act="pfx-follow" aria-pressed="${!!fol}">${fol === 'ok' ? ico('userCheck', 15) + ' Following' : fol === 'pending' ? 'Requested' : ico('userPlus', 15) + (d.followsYou ? ' Follow back' : ' Follow')}</button>`;
@@ -19860,15 +19872,15 @@ function renderSettings(m) {
     </section>
     <section class="set-card box" id="ntcard"><h2>Notifications</h2>
       ${setRow('Message notifications', 'New messages pop up in the corner, with Reply, Open and Mute. Not for the chat you have open.', sw('msgToasts', P.msgToasts !== false, 'Message notifications'))}
-      ${setRow('Likes, replies and follows', 'They pop up in the corner too.', sw('socToasts', P.socToasts !== false, 'The Stream notifications'))}
-      ${setRow('Do not disturb', 'No pop-ups at all. The counts on The Stream still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
+      ${FEATURES.stream ? setRow('Likes, replies and follows', 'They pop up in the corner too.', sw('socToasts', P.socToasts !== false, 'The Stream notifications')) : ''}
+      ${setRow('Do not disturb', 'No pop-ups at all. The counts on ' + socName() + ' still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
       ${typeof callSetRows === 'function' ? callSetRows(P) : ''}
       ${setRow('Name me on forwards', 'When someone forwards your messages, the copy says Forwarded from you. Off: it says only Forwarded. Your app puts this choice inside each message.', `<button class="switch" role="switch" aria-checked="${!(msgM() && msgM().fwdNobody)}" aria-label="Name me on forwards" data-act="msg-tg-fwdset"></button>`)}
     </section>
     <section class="set-card box" id="privcard"><h2>Privacy</h2>
       ${apSigned() ? presSwitchRow() : '<p class="faint small" style="margin:0">Sign in to choose what others see about your activity.</p>'}
     </section>
-    ${apSigned() ? `<section class="set-card box" id="stmcard"><h2>The Stream</h2>${rgSetRow()}${vetSetRow()}</section>` : ''}
+    ${FEATURES.stream && apSigned() ? `<section class="set-card box" id="stmcard"><h2>The Stream</h2>${rgSetRow()}${vetSetRow()}</section>` : ''}
     <section class="set-card box"><h2>CD Player</h2>
       ${setRow('Show the CD when idle', 'When music is playing and the app is idle for a while, the playing CD appears in the viewer. Move the mouse to show the controls again.', seg('setidle', [['0', 'Off'], ['30', '30 s'], ['60', '1 min'], ['120', '2 min'], ['300', '5 min']], String(P.idleCd === undefined ? 60 : P.idleCd), 'pref-idle'))}
     </section>
@@ -21754,7 +21766,7 @@ const coIsOpen = () => !!(coS().send);
 /* one picker, many callers */
 async function coSendForCollab(opts) {
   opts = opts || {}; if (!coIn()) return toast('Sign in to your Compass account first: collaboration runs through it'); const M = typeof msgM === 'function' ? msgM() : null;
-  if (!M || M.st !== 'ready') return toast('Open The Stream › Messages and turn on Messages first: the invite goes into a chat');
+  if (!M || M.st !== 'ready') return toast('Open ' + (FEATURES.stream ? 'The Stream › ' : '') + 'Messages and turn on Messages first: the invite goes into a chat');
   if (!(await coInfo())) return toast('Collaboration isn\'t available right now');
   let c = opts.colId && col(opts.colId); if (c && (isMine(c) || c.example)) c = null; if (!c) c = coShareable().filter(x => !x.parent)[0] || null; if (!c) return toast('Make a project first');
   const files = (opts.files || []).filter(f => f && (f.file || f.blob || f.path || f.src)).map(f => ({ name: f.name || coBase(f.path) || 'file', kind: f.kind || coKind({ name: f.name || coBase(f.path) }), path: f.path || '', dataDir: f.dataDir || '', file: f.file || f.blob || null, src: f.src || '', on: true, pkg: f.pkg || '' }));
@@ -22594,7 +22606,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'art-img-rm': { const [kind, ...n] = k.split('|'), name = n.join('|'), key = 'artist:' + kind + ':' + name; DB.del(key); if (srcs[key]) URL.revokeObjectURL(srcs[key]); delete srcs[key]; if (S.artists && S.artists[name]) { delete S.artists[name][kind]; delete S.artists[name][kind + 'Cover']; } save(); refresh(); break; }
     case 'feat-open': openFeatures(id || S.editId); break;
     case 'fx-pick': fxPick(+el.dataset.n); break;
-    case 'fx-prof': fxRead(); closeModal(); socFromModal(); socProfile(k); break;
+    case 'fx-prof': fxRead(); closeModal(); if (!FEATURES.stream) { openProfile(k); break; } socFromModal(); socProfile(k); break;
     case 'fx-rm': fxRead(); UI.fx.list.splice(+el.closest('.fx-row').dataset.fx, 1); fxPaint(); break;
     case 'fx-more': { const d = $('.fx-det', el.closest('.fx-row')); d.hidden = !d.hidden; break; }
     case 'fx-ok': fxSave(); break;
@@ -24178,7 +24190,7 @@ addEventListener('blur', closeCtx); addEventListener('resize', closeCtx);
   modsLoad().then(async () => { /* owner: the custom theme presets (Midnight, Forest, Rose, OLED Black, Sand, Ice) are always there: the built-in Themes mod installs itself once if it is missing */
     if (S.modsAuto || !(window.tpDesktop && tpDesktop.mods && tpDesktop.mods.get) || MODS.list.some(m => m.id === 'compass-themes')) { if (MODS.list.some(m => m.id === 'compass-themes') && !(S.mods || {})['compass-themes'] && !S.modsAuto) { S.mods = { ...(S.mods || {}), 'compass-themes': true }; S.modsAuto = 1; save(); await modsLoad(); } return; }
     try { const r = await tpDesktop.mods.get('themes'); if (r && r.ok) { S.mods = { ...(S.mods || {}), [r.id]: true }; S.modsAuto = 1; save(); await modsLoad(); if (S.view === 'settings') renderMain(); } } catch (e) { } });
-  acctLoad(); setTimeout(storeKits, 4000); setTimeout(() => storageCheck(), 8000);
+  acctLoad(); featuresLoad(); setTimeout(storeKits, 4000); setTimeout(() => storageCheck(), 8000);
   obBoot(); setTimeout(obAuto, 1800); /* bh-onboard: the first-run setup, for new users only (before this version is recorded) */
   if (window.tpDesktop) { const was = S.lastVer, now = APP_VERSION; if (was && was !== now) { S.updLog = [{ v: now, from: was, at: Date.now(), fix: !!S.pendingFix && S.pendingFix === now }, ...(S.updLog || [])].slice(0, 40); S.pendingFix = null; } S.lastVer = now; saveSoon(); }
   if (window.tpDesktop && tpDesktop.onLiveReady) tpDesktop.onLiveReady(v => { S.pendingFix = String(v); saveSoon(); const go = () => { if (S.playing || UI.modal || UI.vw || (UI.ut && UI.ut.win) || document.querySelector('.inl-edit')) return setTimeout(go, 5000); save(); tpDesktop.liveReload(); }; const why = () => S.playing ? 'when playback stops' : UI.modal ? 'when you close this window' : (UI.vw || (UI.ut && UI.ut.win)) ? 'when you close the viewer' : document.querySelector('.inl-edit') ? 'when you finish editing' : '';
