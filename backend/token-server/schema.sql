@@ -574,3 +574,9 @@ CREATE TABLE IF NOT EXISTS song_versions (id TEXT PRIMARY KEY, release TEXT NOT 
 CREATE INDEX IF NOT EXISTS song_versions_song ON song_versions(release, song, n);
 CREATE TABLE IF NOT EXISTS song_version_user (uid TEXT NOT NULL, release TEXT NOT NULL, song TEXT NOT NULL, pick TEXT, seen_n INTEGER NOT NULL DEFAULT 0, notified_n INTEGER NOT NULL DEFAULT 0, at INTEGER, PRIMARY KEY (uid, release, song));
 ALTER TABLE releases ADD COLUMN keep_older INTEGER NOT NULL DEFAULT 1;
+
+-- Hiding and removing digital albums: lib_state and lib_events (migration 042).
+CREATE TABLE IF NOT EXISTS lib_state (uid TEXT NOT NULL, release TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uid, release));
+CREATE TABLE IF NOT EXISTS lib_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, uid TEXT NOT NULL, email TEXT, release TEXT NOT NULL, token TEXT, action TEXT NOT NULL, reason TEXT, note TEXT, plays INTEGER, listen_secs INTEGER, songs_played INTEGER, songs INTEGER, first_play INTEGER, last_play INTEGER, days_owned INTEGER, device TEXT);
+CREATE INDEX IF NOT EXISTS lib_events_release ON lib_events(release, at);
+CREATE INDEX IF NOT EXISTS lib_events_at ON lib_events(at);
