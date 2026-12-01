@@ -1223,7 +1223,8 @@ ${toWav.toString()}
 ${inkGuardJS}
 var INK = inkGuard({ layers: '.pw-wash', regions: [{ sel: '#view' }, { sel: '#mini:not([hidden])' }, { sel: '#nav' }, { sel: '#np:not([hidden])' }, { sel: '#cd:not([hidden])' }, { sel: '#sheet:not([hidden]) > div' }, { sel: '#walk:not([hidden]) .wk-card' } /* bh-onboard */],
   watch: [['html', { attributes: true, attributeFilter: ['data-skin', 'data-tone', 'style'] }], ['body', { attributes: true, attributeFilter: ['class', 'style'] }], ['#view, #mini, #np, #cd, #sheet', { childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] }]] });
-firebase.initializeApp(${JSON.stringify(cfg)});
+const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); /* added to the home screen */
+firebase.initializeApp(Object.assign(${JSON.stringify(cfg)}, STANDALONE && ${JSON.stringify(cfg.selfAuth || '')} ? { authDomain: ${JSON.stringify(cfg.selfAuth || '')} } : {}));
 const auth = firebase.auth(), $ = s => document.querySelector(s), A = $('#audio'), V = $('#view');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const I = { // 2D icons
@@ -3552,7 +3553,7 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 if (WIDE.addEventListener) WIDE.addEventListener('change', () => { if (!WIDE.matches) cvClose(); if (auth.currentUser) render(); });
 
 /* ---------- sign-in and taps ---------- */
-function signIn() { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); auth.signInWithPopup(p).catch(e => { if (/popup-blocked|operation-not-supported/.test(e.code || '')) return auth.signInWithRedirect(p); if (!/popup-closed|cancelled-popup/.test(e.code || '')) toast(e.message); }); }
+function signIn() { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); if (STANDALONE) return auth.signInWithRedirect(p).catch(e => toast(e.message)); /* the home-screen app: stay inside it */ auth.signInWithPopup(p).catch(e => { if (/popup-blocked|operation-not-supported/.test(e.code || '')) return auth.signInWithRedirect(p); if (!/popup-closed|cancelled-popup/.test(e.code || '')) toast(e.message); }); }
 auth.getRedirectResult().catch(e => toast(e.message));
 document.addEventListener('click', e => { const t = e.target;
   if (t.closest && t.closest('[data-co]') && coWClick(t)) { e.preventDefault(); return; }
