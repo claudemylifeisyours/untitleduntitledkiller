@@ -3371,7 +3371,7 @@ html[data-form="phone"] .coverpop { background: color-mix(in srgb, var(--bg) 70%
 html[data-form="phone"] .coverpop img { width: min(94vw, 82vh) !important; height: auto !important; max-width: none !important; border-radius: 10px; box-shadow: 0 30px 80px -20px #000; }
 html[data-form="phone"] .bigcov, html[data-form="phone"] .acard-art { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
-.viewer.ro .vw-ed[data-act="vw-edit"] { display: none !important; } /* verified albums: nothing to edit */
+.viewer.ro :is(.vw-ed, .vw-ib)[data-act="vw-edit"] { display: none !important; } /* verified albums: nothing to edit */
 .list.ro-ver .pill { pointer-events: none; }
 
 .viewer.vw-light .vw-list .vwl-t :is(.vwl-n, em) { color: #12161d !important; opacity: .62; } /* light viewer: numbers and times readable */
@@ -5349,7 +5349,7 @@ const isVerifiedRO = c => !!c && isMine(c) && isVerified(c) && !c.cdOnly;
 const RO_COL_ACTS = new Set(['proj-edit', 'proj-artists', 'add-track', 'disc-add', 'cov-open', 'look-open']);
 const RO_TRK_ACTS = new Set(['edit', 'tr-rename', 'set-st', 'cycle-st', 'ctx-addver', 'ctx-replaudio', 'ctx-deltrack', 'rm', 'bulk-dup', 'meta-open-edit', 'inst-link', 'inst-unlink', 'inst-in', 'alt-link', 'alt-unlink', 'alt-create', 'alt-in']);
 const CD_EDIT_ACTS = new Set(['ctx-editcd', 'ctx-editany', 'cdh-open', 'cdh-variant', 'cdh-vdel', 'cdh-vuse', 'cdh-maincover']);
-const cdNoEdit = c => !!c && ((isMine(c) && isVerified(c) && !c.cdOnly) || (c.cdOnly && (s => s && isMine(s) && isVerified(s))(col(c.linkTo || c.copyOf))));
+const cdNoEdit = c => !!(c && ((isMine(c) && isVerified(c) && !c.cdOnly) || (c.cdOnly && (s => s && isMine(s) && isVerified(s))(col(c.linkTo || c.copyOf)))));
 function cdEditAny(c) {
   if (!c) return; if (UI.vw) { UI.cdVwBack = { id: UI.vwCol || c.id, list: UI.vwList, fromCp: !!UI.vw.fromCp }; closeViewer(); } /* Exit in the CD Creator brings this viewer back */
   const vin = !cdActive() && vinOn(c) ? true : undefined; /* from the CD Player showing the vinyl: the vinyl's tab */
@@ -9420,13 +9420,13 @@ function cdRailAct(a, el) {
   else if (a === 'vw-pp') { const c = cdCol(); if (S.cur && c && colTracks(c).some(t => t.id === S.cur)) toggle(); else vwTrack(0); setTimeout(renderPsTools, 30); }
   else if (a === 'vw-full') cdAct('cd-full', { dataset: {} });
   else if (a === 'vw-bgmenu') vwBgMenu(el);
-  else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.right + 8, r.top, artOn(cdCol()) ? artExpItems() : [{ head: 'Export' }, { label: 'Print files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D model (.glb) + print files', act: 'cd-export3d', icon: 'cube' }, ...(three ? [{ label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play' }, { label: 'Showcase pictures…', act: 'cd-showcase', icon: 'camera' }] : [])]); }
+  else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.right + 8, r.top, artOn(cdCol()) ? artExpItems() : [{ head: 'Export' }, { label: 'Print files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D model (.glb) + print files', act: 'cd-export3d', icon: 'cube' }, { label: 'CD kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, ...(three ? [{ label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play' }, { label: 'Showcase pictures…', act: 'cd-showcase', icon: 'camera' }] : [])]); }
   else if (a === 'vw-video') { if (three) exportShowcase(); }
   else return false; /* background choices, mute and the rest work the same in both: the viewer's own code below */
   return true;
 }
 function vwStepCD(k) { const L = UI.vwList || [], i = L.indexOf(UI.vwCol || (cdCol() || {}).id), n = L[(i + k + L.length) % L.length]; if (n && L.length > 1) viewerFor(n, { play: UI.vw && UI.vw.playing }); }
-function vwTitle() { const c = cdCol(); if (!c) return; { const v = $('#viewer'); if (v) v.classList.toggle('ro', cdNoEdit(c)); } vwFmt(); requestAnimationFrame(applySlides); /* the CD | Vinyl switch follows the disc shown */ $('#vwtitle').innerHTML = `${(UI.vwList || []).length > 1 ? `<button class="vw-cd" data-act="vw-prevcd" title="Previous CD ([)" aria-label="Previous CD">${ico('chevL', 18)}</button>` : logo(28)}<span>${c.logo && srcs[c.logo] ? `<img class="vw-logo" src="${srcs[c.logo]}" alt="${esc(c.name)}">` : `<b>${esc(c.name)}</b>`}<small>${esc(projArtist(c))}${projArtist(c) ? ' · ' : ''}${c.example && !colTracks(c).length ? 'Example disc' : plural(colTracks(c).length, 'song')}</small></span>${(UI.vwList || []).length > 1 ? `<button class="vw-cd" data-act="vw-nextcd" title="Next CD (])" aria-label="Next CD">${ico('chevR', 18)}</button>` : ''}`; }
+function vwTitle() { const c = cdCol(); if (!c) return; { const v = $('#viewer'); if (v) v.classList.toggle('ro', !!cdNoEdit(c)); } vwFmt(); requestAnimationFrame(applySlides); /* the CD | Vinyl switch follows the disc shown */ $('#vwtitle').innerHTML = `${(UI.vwList || []).length > 1 ? `<button class="vw-cd" data-act="vw-prevcd" title="Previous CD ([)" aria-label="Previous CD">${ico('chevL', 18)}</button>` : logo(28)}<span>${c.logo && srcs[c.logo] ? `<img class="vw-logo" src="${srcs[c.logo]}" alt="${esc(c.name)}">` : `<b>${esc(c.name)}</b>`}<small>${esc(projArtist(c))}${projArtist(c) ? ' · ' : ''}${c.example && !colTracks(c).length ? 'Example disc' : plural(colTracks(c).length, 'song')}</small></span>${(UI.vwList || []).length > 1 ? `<button class="vw-cd" data-act="vw-nextcd" title="Next CD (])" aria-label="Next CD">${ico('chevR', 18)}</button>` : ''}`; }
 const vwMine = () => { const c = cdCol(); return !!(S.playing && S.cur && c && colTracks(c).some(t => t.id === S.cur)); }; // the play button only shows pause when this CD is what's playing
 function renderVwList() {
   const el = $('#vwlist'), c = cdCol(); if (!el || !c) return; el.hidden = !(UI.vw && UI.vw.list); if (el.hidden) return; el.classList.toggle('min', !!S.cd.vwlMin);
@@ -9520,13 +9520,13 @@ function vwCtlHTML(V, ed) {
   const buy = V.store ? `<button class="vw-ib vw-buy" data-act="store-buy" title="Buy CD${V.store.price != null ? ' · $' + V.store.price.toFixed(2) : ''}" aria-label="Buy CD">${ico('dollar', 16)}</button>` : '';
   const bg = ib('vw-bgmenu', 'image', 'Background', null, 'aria-haspopup="menu"'), exp = ed && UI.canDl === false ? '' : ib('vw-exportmenu', 'save', 'Export', null, 'aria-haspopup="menu"');
   const tail = `${ed || V.list ? '' : ib('vw-list', 'list', 'Songs' + key('L'))}${ib('vw-full', fullOn ? 'shrink' : 'fullscr', (fullOn ? 'Exit full screen' : 'Full screen') + key('F'), fullOn)}`;
-  if (!three) return `${play ? play + sep : ''}${buy || (ed ? exp : bg)}${tail}`; /* 3D off, or the Creator's print sheet: no case, disc, spin or 3D controls */
+  if (!three) return `${play ? play + sep : ''}${ed || V.store ? '' : ib('vw-edit', 'edit', 'Edit in Creator' + key('E'))}${buy || (ed ? exp : bg)}${tail}`; /* 3D off, or the Creator's print sheet: no case, disc, spin or 3D controls */
   const dLab = vin ? (S.cd.discOut ? 'Put record back' : 'Take out record') : S.cd.discOut ? 'Put disc back' : 'Remove disc';
   return `${ib('vw-mode', 'cube', vin ? 'Jacket' : 'Case', V.mode === 'case', 'data-k="case"')}${ib('vw-mode', 'disc', vin ? 'Record only' : 'Disc only', V.mode === 'disc', 'data-k="disc"')}
     ${sep}${V.mode === 'case' ? (vin ? '' : ib('vw-open', 'expand', S.cd.open ? 'Close case' : 'Open case', S.cd.open)) + ib('vw-disc', 'up', dLab, S.cd.discOut) : ib('vw-flip', 'flipx', vin ? 'Flip record' : 'Flip disc') + ib('vw-spin', 'repeat', 'Spin with music', V.spin)}
     ${play ? sep + play : ''}
     ${sep}<div class="vwp-fly ${UI.vwOpen === 'rot' ? 'open' : ''}" data-fly="rot"><button class="${B} vwp-trig vw-rot ${V.auto ? 'on' : ''}" data-hold="vw-auto" aria-pressed="${!!V.auto}" aria-expanded="${UI.vwOpen === 'rot'}" title="Auto-rotate${key('A')} · hold to switch it on or off" aria-label="Auto-rotate">${logo(18)}</button><div class="vwp-pop"><button class="vwp-tog" data-act="vw-auto" aria-pressed="${!!V.auto}"><span>Auto-rotate</span><i class="vwp-sw ${V.auto ? 'on' : ''}"></i></button>${V.store ? '' : `<label class="vw-spd"><span>Case spin</span><input type="range" min="0" max="4" step=".25" value="${S.cd.spinCase ?? 1}" data-spin="spinCase" aria-label="Case spin speed"></label><label class="vw-spd"><span>Disc spin</span><input type="range" min="0" max="4" step=".25" value="${S.cd.spinDisc ?? 1}" data-spin="spinDisc" aria-label="Disc spin speed"></label>`}</div></div>${ib('vw-reset', 'undo', 'Reset view' + key('R'))}
-    ${sep}${buy || bg + exp}
+    ${sep}${ed || V.store ? '' : ib('vw-edit', 'edit', 'Edit in Creator' + key('E'))}${buy || bg + exp}
     ${tail}`;
 }
 function renderViewerBar() {
@@ -22497,7 +22497,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     else if (a === 'vw-spin') { V.spin = !V.spin; renderViewerBar(); }
     else if (a === 'vw-auto') { V.auto = !V.auto; S.cd.vwAuto = V.auto; save(); renderViewerBar(); }
     else if (a === 'vw-export') exportCD3D();
-    else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.top - 166, [{ head: 'Export' }, { label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play', kbd: 'V' }, { label: 'Showcase pictures…', act: 'cd-showcase', icon: 'camera' }, { label: '3D model (.glb) + print files', act: 'vw-export', icon: 'cube' }]); }
+    else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.top - 200, [{ head: 'Export' }, { label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play', kbd: 'V' }, { label: 'Showcase pictures…', act: 'cd-showcase', icon: 'camera' }, { label: 'CD kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, { label: '3D model (.glb) + print files', act: 'vw-export', icon: 'cube' }]); }
     else if (a === 'vw-prevcd') vwStepCD(-1);
     else if (a === 'vw-nextcd') vwStepCD(1);
     else if (a === 'vw-prev') vwTrack(-1);
