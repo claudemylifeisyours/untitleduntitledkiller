@@ -9356,7 +9356,7 @@ function cdRailAct(a, el) {
   else if (a === 'vw-pp') { const c = cdCol(); if (S.cur && c && colTracks(c).some(t => t.id === S.cur)) toggle(); else vwTrack(0); setTimeout(renderPsTools, 30); }
   else if (a === 'vw-full') cdAct('cd-full', { dataset: {} });
   else if (a === 'vw-bgmenu') vwBgMenu(el);
-  else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.right + 8, r.top, artOn(cdCol()) ? artExpItems() : [{ head: 'Export' }, { label: 'Print files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D model (.glb) + print files', act: 'cd-export3d', icon: 'cube' }, ...(three ? [{ label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play' }] : [])]); }
+  else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.right + 8, r.top, artOn(cdCol()) ? artExpItems() : [{ head: 'Export' }, { label: 'Print files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D model (.glb) + print files', act: 'cd-export3d', icon: 'cube' }, ...(three ? [{ label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play' }, { label: 'Showcase pictures…', act: 'cd-showcase', icon: 'camera' }] : [])]); }
   else if (a === 'vw-video') { if (three) exportShowcase(); }
   else return false; /* background choices, mute and the rest work the same in both: the viewer's own code below */
   return true;
@@ -12185,12 +12185,13 @@ function cdAct(a, el) {
     case 'cd-rot90': if (L && L.locked) { lockedToast(); break; } if (L) { L.rot = ((L.rot + 90 + 180) % 360) - 180; syncProps(); cdDirty(); save(); } break;
     case 'cd-tracklist': updateTracklist(c); break;
     case 'cd-reset': if (!confirmBtn(el, 'Click again to replace all panels')) break; cdResetDoc(c); UI.cdSel = null; refresh(); toast('Reset to ' + c.name + ' art'); break;
-    case 'cd-exportmenu': { const r = el.getBoundingClientRect(); ctxMenu(r.right - 240, r.bottom + 4, [{ head: 'Export' }, { label: 'CD kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, { label: 'Print files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D model (.glb) + print files', act: 'cd-export3d', icon: 'cube' }, ...(S.cd.view === '3d' ? [{ label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }] : [])]); break; }
+    case 'cd-exportmenu': { const r = el.getBoundingClientRect(); ctxMenu(r.right - 240, r.bottom + 4, [{ head: 'Export' }, { label: 'CD kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, { label: 'Print files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D model (.glb) + print files', act: 'cd-export3d', icon: 'cube' }, ...(S.cd.view === '3d' ? [{ label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }] : []), ...(c3Off() ? [] : [{ label: 'Showcase… (product pictures, video)', act: 'cd-showcase', icon: 'camera' }])]); break; }
     case 'cd-print': cdPrint(); break;
     case 'cd-kitdlg': { const c = cdCol(); if (!c) break; const ks = printKeys(); UI.kit = { scope: UI.kit && UI.kit.scope || 'all', fmt: UI.kit && UI.kit.fmt || 'png', guides: UI.kit && UI.kit.guides || 'off', edit: UI.kit ? UI.kit.edit : true, sel: new Set(ks.includes(S.cd.sheet) ? [S.cd.sheet] : ks.slice(0, 1)) }; openModal('cdkit', c.id); requestAnimationFrame(applySlides); break; }
     case 'cd-kitscope': case 'cd-kitfmt': case 'cd-kitguides': { if (!UI.kit) break; UI.kit[a.slice(6)] = k; $$('[data-act="' + a + '"]', el.parentElement).forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); }); applySlides(); if (a === 'cd-kitscope') { const l = $('#kitlist'); if (l) l.classList.toggle('off', k !== 'sel'); } break; }
     case 'cd-kitgo': cdKitExport(); break;
     case 'cd-snap': cdSnap(); break;
+    case 'cd-showcase': exportShowcase('shots'); break;
     case 'cd-export3d': exportCD3D(); break;
     default: return false;
   }
@@ -12565,7 +12566,7 @@ psuMenuAdd('file', () => { const c = cdCol(), open = cdTabs(c), dl = UI.canDl !=
   { label: 'Close', act: 'cd-tabx', id: c && c.id, icon: 'x', kbd: MOD + 'W', disabled: open.length < 2 }, { sep: 1 },
   { label: 'Save', act: 'save-now', icon: 'check', kbd: MOD + 'S' }, { label: 'Import…', act: 'cd-import', icon: 'import' }, { sep: 1 },
   { label: 'Place Embedded…', act: 'cd-addimg', icon: 'image', kbd: MOD + 'Shift+P' }, ...(c && c.cover && srcs['art:' + c.cover] ? [{ label: 'Place Project Cover', act: 'cd-addcover', icon: 'plus' }] : []), { sep: 1 },
-  { label: 'Export', icon: 'save', sub: dl ? artOn(c) ? artExpItems().filter(i => !i.head) : [{ label: 'CD Kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, { label: 'Print Files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D Model (.glb) and Print Files', act: 'cd-export3d', icon: 'cube' }, ...(S.cd.view === '3d' ? [{ label: 'Picture of This View (PNG)', act: 'cd-snap', icon: 'image' }] : [])] : [] },
+  { label: 'Export', icon: 'save', sub: dl ? artOn(c) ? artExpItems().filter(i => !i.head) : [{ label: 'CD Kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, { label: 'Print Files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D Model (.glb) and Print Files', act: 'cd-export3d', icon: 'cube' }, ...(S.cd.view === '3d' ? [{ label: 'Picture of This View (PNG)', act: 'cd-snap', icon: 'image' }] : []), ...(c3Off() ? [] : [{ label: 'Showcase…', act: 'cd-showcase', icon: 'camera' }])] : [] },
   { sep: 1 }, { label: 'Exit Creator', act: 'cdc-back', icon: 'x' }]; });
 psuMenuAdd('edit', () => { const L = selLayer(), lk = !L || L.locked; return [
   { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: MOD + 'Z', disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: MOD + 'Shift+Z', disabled: !H.redo.length },
@@ -13437,21 +13438,27 @@ const showRate = (q, W, H, FPS, sec) => q === 'small' ? vidRate(sec) : Math.roun
 const showTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 /* which moment of the take is shown at second s of a video lasting dur: whole takes (n, at least 1) are paced to fill dur exactly */
 const showPaced = (T, dur) => { const n = Math.max(1, Math.round(dur / T)); return { n, pace: n * T / dur }; };
-function showcaseDialog(c, T) {
+function showcaseDialog(c, T, mode0) {
   return new Promise(async resolve => {
-    const tracks = colTracks(c).filter(t => t && keyOf(t)), st = { t: null, buf: null, peaks: null, start: 0, dur: 0, ratio: '16:9', res: 1080, q: 'small', msg: '', prev: null }, FPS = 30;
-    const ov = document.createElement('div'); ov.id = 'showdlg'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Showcase video');
+    const tracks = colTracks(c).filter(t => t && keyOf(t)), SS = S.cd.shotSet || {}, vin = c3Vin(), kinds = shotKinds(vin), st = { mode: mode0 === 'shots' ? 'shots' : 'video', t: null, buf: null, peaks: null, start: 0, dur: 0, ratio: '16:9', res: 1080, q: 'small', msg: '', prev: null,
+      sel: new Set((Array.isArray(SS.sel) ? SS.sel : kinds.filter(k => k[0] !== 'view').map(k => k[0])).filter(k => kinds.some(x => x[0] === k))), bg: SS.bg || 'studio', bgc: SS.bgc || '#e8ebef', shadow: SS.shadow !== false, fmt: SS.fmt || 'png', out: SS.out || 'files' }, FPS = 30;
+    if (SS.ratio) st.ratio = SS.ratio; if (SS.res) st.res = SS.res;
+    const ov = document.createElement('div'); ov.id = 'showdlg'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Showcase');
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--scrim);padding:16px;overflow:auto';
     ov.innerHTML = `<div style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(680px,100%);max-height:100%;overflow:auto;padding:22px;box-shadow:0 24px 60px -20px var(--shadow);font-family:var(--f)">
-      <h2 style="margin:0 0 4px;font-size:22px">Showcase video</h2><p style="margin:0 0 14px;color:var(--ink3);font-size:14px">The ${c3Vin() ? 'vinyl' : 'CD'} turns and opens for ${T} seconds. Pick the music and the size, then export.</p>
-      <label class="lab" for="shw-song">Song</label><div class="sel box wide"><select id="shw-song"><option value="">No music</option>${tracks.map((t, i) => `<option value="${i}">${esc(dispTitle(t))}</option>`).join('')}</select></div>
+      <div class="shw-row" id="shw-mode" role="group" aria-label="What to make" style="margin:0 0 12px"></div><h2 id="shw-h" style="margin:0 0 4px;font-size:22px"></h2><p id="shw-sub" style="margin:0 0 14px;color:var(--ink3);font-size:14px"></p>
+      <div id="shw-vsec"><label class="lab" for="shw-song">Song</label><div class="sel box wide"><select id="shw-song"><option value="">No music</option>${tracks.map((t, i) => `<option value="${i}">${esc(dispTitle(t))}</option>`).join('')}</select></div>
       <div id="shw-wavebox" hidden><label class="lab">Part of the song (click or drag the waveform to set where it starts)</label>
         <canvas id="shw-wave" width="1200" height="180" style="width:100%;height:90px;display:block;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:ew-resize;touch-action:none" aria-label="Waveform: click to choose the start"></canvas>
         <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap"><span id="shw-at" style="font-weight:700"></span><span style="flex:1"></span><button class="btn sm" id="shw-play" type="button">Play this part</button></div></div>
-      <label class="lab">Length</label><div class="shw-row" id="shw-dur"></div><p id="shw-pace" style="margin:4px 0 0;color:var(--ink3);font-size:13px"></p>
+      <label class="lab">Length</label><div class="shw-row" id="shw-dur"></div><p id="shw-pace" style="margin:4px 0 0;color:var(--ink3);font-size:13px"></p></div>
+      <div id="shw-ssec"><label class="lab" id="shw-kl">Pictures</label><div class="shw-row" id="shw-kinds"></div>
+        <label class="lab">Background</label><div class="shw-row" id="shw-bg" style="align-items:center"></div>
+        <label class="lab">Soft shadow</label><div class="shw-row" id="shw-shadow"></div></div>
       <label class="lab">Size</label><div class="shw-row" id="shw-size"></div>
       <label class="lab">Resolution</label><div class="shw-row" id="shw-res"></div>
-      <label class="lab">Quality</label><div class="shw-row" id="shw-q"></div>
+      <div id="shw-vsec2"><label class="lab">Quality</label><div class="shw-row" id="shw-q"></div></div>
+      <div id="shw-ssec2"><label class="lab">Format</label><div class="shw-row" id="shw-fmt"></div><label class="lab">Save as</label><div class="shw-row" id="shw-out"></div></div>
       <p id="shw-sum" style="margin:12px 0 0;font-weight:700"></p><p id="shw-msg" style="margin:4px 0 0;color:var(--ink3);font-size:13px;min-height:18px"></p>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn" id="shw-cancel" type="button">Cancel</button><button class="btn primary" id="shw-go" type="button">Export video</button></div></div>
       <style>#showdlg .shw-row{display:flex;gap:8px;flex-wrap:wrap}#showdlg .shw-row .btn{padding:7px 14px}</style>`;
@@ -13465,10 +13472,20 @@ function showcaseDialog(c, T) {
     const wave = () => { const cv = q('#shw-wave'), x = cv.getContext('2d'), w = cv.width, h = cv.height, cs = getComputedStyle(ov), ink = cs.getPropertyValue('--ink3').trim() || '#999', acc = cs.getPropertyValue('--acc').trim() || '#78bcff'; x.clearRect(0, 0, w, h); if (!st.peaks) return;
       const n = st.peaks.length, s0 = st.start / st.buf.duration, s1 = Math.min(1, (st.start + length()) / st.buf.duration); x.fillStyle = 'rgba(120,188,255,.22)'; x.fillRect(s0 * w, 0, (s1 - s0) * w, h);
       for (let i = 0; i < n; i++) { const v = Math.max(2, st.peaks[i] * (h - 14)), px = i / n * w, inside = i / n >= s0 && i / n <= s1; x.fillStyle = inside ? acc : ink; x.globalAlpha = inside ? 1 : .55; x.fillRect(px, (h - v) / 2, Math.max(1, w / n - 1), v); } x.globalAlpha = 1; x.fillStyle = acc; x.fillRect(s0 * w - 1, 0, 3, h); };
-    const sum = () => { const [W, H] = showDims(st.ratio, st.res), sec = length(), rate = showRate(st.q, W, H, FPS, sec), mb = (rate * sec / 8 + (st.t ? 192e3 * sec / 8 : 0)) / 1e6;
+    const sum = () => { const [W, H] = showDims(st.ratio, st.res); if (st.mode === 'shots') { const n = st.sel.size; q('#shw-sum').textContent = n ? `${W} × ${H} · ${n} ${n === 1 ? 'picture' : 'pictures'} · ${st.fmt === 'jpg' ? 'JPG' : st.bg === 'clear' ? 'PNG, transparent' : 'PNG'}${n > 1 && st.out === 'zip' ? ' · one zip' : ''}` : 'Tick at least one picture.'; q('#shw-msg').textContent = st.msg; return; }
+      const sec = length(), rate = showRate(st.q, W, H, FPS, sec), mb = (rate * sec / 8 + (st.t ? 192e3 * sec / 8 : 0)) / 1e6;
       q('#shw-sum').textContent = `${W} × ${H} · ${Math.round(sec)} s · about ${mb < 1 ? '1' : Math.round(mb)} MB (${(rate / 1e6).toFixed(1)} Mbps)`; q('#shw-at').textContent = st.buf ? 'From ' + showTime(st.start) + ' to ' + showTime(st.start + Math.min(length(), st.buf.duration - st.start)) + ' of ' + showTime(st.buf.duration) : '';
       const p = showPaced(T, length()); q('#shw-pace').textContent = p.n === 1 && Math.abs(p.pace - 1) < .01 ? 'One take of the animation.' : (p.n > 1 ? 'The take is repeated ' + p.n + ' times' : 'The take is') + (p.pace > 1.01 ? ' and sped up ' : ' and slowed down ') + 'to fit ' + Math.round(length()) + ' seconds.'; q('#shw-msg').textContent = st.msg; };
-    const draw = () => { seg('#shw-dur', durs(), st.dur === T || !st.dur ? 'def' : String(st.dur), k => { st.dur = k === 'def' ? 0 : +k; st.start = Math.min(st.start, cap()); stopPrev(); draw(); });
+    const modeBox = () => { const shots = st.mode === 'shots'; q('#shw-h').textContent = shots ? 'Showcase pictures' : 'Showcase video'; q('#shw-sub').textContent = shots ? 'Product shots of your ' + (vin ? 'vinyl' : 'CD') + ', drawn from the real 3D model at full size. Tick the ones you want.' : 'The ' + (vin ? 'vinyl' : 'CD') + ' turns and opens for ' + T + ' seconds. Pick the music and the size, then export.';
+      ['#shw-vsec', '#shw-vsec2'].forEach(k => { q(k).hidden = shots; }); ['#shw-ssec', '#shw-ssec2'].forEach(k => { q(k).hidden = !shots; }); q('#shw-go').textContent = shots ? 'Render pictures' : 'Export video'; q('#shw-go').disabled = shots && !st.sel.size;
+      seg('#shw-mode', [['video', 'Video'], ['shots', 'Screenshots']], st.mode, k => { st.mode = k; stopPrev(); draw(); });
+      if (!shots) return; const on = st.sel;
+      q('#shw-kinds').innerHTML = kinds.map(([k, l]) => `<button type="button" class="btn${on.has(k) ? ' armed' : ''}" data-k="${k}" role="checkbox" aria-checked="${on.has(k)}">${on.has(k) ? ico('check', 14) + ' ' : ''}${esc(l)}</button>`).join('') + `<button type="button" class="btn sm" id="shw-all" style="margin-left:auto">${on.size >= kinds.filter(k => k[0] !== 'view').length ? 'None' : 'All'}</button>`;
+      q('#shw-kinds').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { on.has(b.dataset.k) ? on.delete(b.dataset.k) : on.add(b.dataset.k); draw(); }); q('#shw-all').onclick = () => { const all = kinds.filter(k => k[0] !== 'view').map(k => k[0]); if (on.size >= all.length) on.clear(); else all.forEach(k => on.add(k)); draw(); };
+      seg('#shw-bg', SHOT_BGS, st.bg, k => { st.bg = k; draw(); }); if (st.bg === 'solid') { const i = document.createElement('input'); i.type = 'color'; i.id = 'shw-bgc'; i.value = st.bgc; i.setAttribute('aria-label', 'Background colour'); i.style.cssText = 'width:44px;height:36px;padding:0;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer'; i.oninput = () => { st.bgc = i.value; }; q('#shw-bg').appendChild(i); }
+      seg('#shw-shadow', [['on', 'On'], ['off', 'Off']], st.shadow ? 'on' : 'off', k => { st.shadow = k === 'on'; draw(); }); seg('#shw-fmt', [['png', 'PNG (transparent)'], ['jpg', 'JPG']], st.fmt, k => { st.fmt = k; draw(); }); seg('#shw-out', [['files', 'Separate files'], ['zip', 'One .zip']], st.out, k => { st.out = k; draw(); });
+      st.msg = st.fmt === 'jpg' && st.bg === 'clear' ? 'JPG cannot be see-through: a transparent background becomes white.' : ''; q('#shw-msg').textContent = st.msg; };
+    const draw = () => { modeBox(); seg('#shw-dur', durs(), st.dur === T || !st.dur ? 'def' : String(st.dur), k => { st.dur = k === 'def' ? 0 : +k; st.start = Math.min(st.start, cap()); stopPrev(); draw(); });
       seg('#shw-size', SHOW_SIZES.map(s => [s[0], s[1]]), st.ratio, k => { st.ratio = k; draw(); }); seg('#shw-res', SHOW_RES.map(r => [r[0], r[1]]), st.res, k => { st.res = +k; draw(); }); seg('#shw-q', SHOW_Q.map(x => [x[0], x[1]]), st.q, k => { st.q = k; draw(); });
       q('#shw-wavebox').hidden = !st.buf; wave(); sum(); };
     const setStart = clientX => { if (!st.buf) return; const r = q('#shw-wave').getBoundingClientRect(), f = Math.min(1, Math.max(0, (clientX - r.left) / r.width)); st.start = Math.min(cap(), f * st.buf.duration); stopPrev(); wave(); sum(); };
@@ -13479,9 +13496,11 @@ function showcaseDialog(c, T) {
       catch (er) { st.t = null; st.buf = null; st.msg = 'That song could not be read on this computer. The video will have no music.'; q('#shw-song').value = ''; } draw(); };
     q('#shw-play').onclick = () => { if (pre) return stopPrev(); if (!st.buf) return; const ac = new (window.AudioContext || window.webkitAudioContext)(), src = ac.createBufferSource(); src.buffer = st.buf; src.connect(ac.destination); src.start(0, st.start, length()); src.onended = () => stopPrev(); pre = { ac, src }; q('#shw-play').textContent = 'Stop'; };
     q('#shw-cancel').onclick = () => done(null); ov.addEventListener('mousedown', e => { if (e.target === ov) done(null); });
-    q('#shw-go').onclick = () => done({ t: st.t, buf: st.buf, start: st.start, dur: length(), ratio: st.ratio, res: st.res, q: st.q, FPS }); draw(); q('#shw-go').focus(); });
+    q('#shw-go').onclick = () => st.mode === 'shots' ? (st.sel.size && (S.cd.shotSet = { sel: [...st.sel], bg: st.bg, bgc: st.bgc, shadow: st.shadow, fmt: st.fmt, out: st.out, ratio: st.ratio, res: st.res }, save(), done({ mode: 'shots', kinds: kinds.filter(k => st.sel.has(k[0])).map(k => k[0]), bg: st.bg, bgc: st.bgc, shadow: st.shadow, fmt: st.fmt, out: st.out, ratio: st.ratio, res: st.res }))) : done({ mode: 'video', t: st.t, buf: st.buf, start: st.start, dur: length(), ratio: st.ratio, res: st.res, q: st.q, FPS }); draw(); q('#shw-go').focus(); });
 }
 const c3Vin = () => !!(C3 && C3.vinyl);
+/* the viewer's CD | Vinyl switch, for a menu that names the format */
+function showFmtSet(c, on) { const V = UI.vw; if (!c || !V || !vinHas(c) || vinOn(c) === on) return; if (cdActive()) cdTabSet(c, on); else { vinSet(c, on); if (on) S.cd.sheet = 'vFront'; else { if (!sheetKeys().includes(S.cd.sheet)) S.cd.sheet = 'front'; design(c); } } UI.cdSel = null; if (UI.cdIso) cdIsoSet(null); S.cd.open = S.cd.discOut = false; V.mode = 'case'; save(); if (C3 && !V.flat) { buildCase(); cdPaintTex(true); } renderViewerBar(); vwTitle(); }
 /* the chosen part of the song as 48 kHz stereo with a short fade in and a fade out, for the AAC encoder */
 async function showAudio(o) {
   if (!o.buf) return null; const sr = 48000, len = Math.max(1, Math.round(o.dur * sr)), oc = new OfflineAudioContext(2, len, sr), src = oc.createBufferSource(), g = oc.createGain(); src.buffer = o.buf; src.connect(g); g.connect(oc.destination);
@@ -13493,10 +13512,13 @@ async function showEncodeAudio(muxer, buf, codec) {
     const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(i * 1e6 / sr), data: d }); enc.encode(a); a.close(); if (enc.encodeQueueSize > 16) await new Promise(r => enc.addEventListener('dequeue', r, { once: true })); }
   await enc.flush(); enc.close(); if (err) throw err;
 }
-async function exportShowcase() {
+/* mode 'shots' opens the same dialog on its Screenshots tab. From the CD Creator's 3D view the pictures come from the Creator's own 3D (so "Current view" is the camera you set with the gizmo); a video, or anywhere else, goes through the viewer */
+async function exportShowcase(mode) {
   if (UI.recBusy) return; const c = cdCol(); if (!c) return toast('Make a project first');
-  if (c3Off()) return toast(c3Why()); if (!UI.vw || UI.vwPend) { openViewer.now = true; try { openViewer('case'); } finally { openViewer.now = false; } $('#vwstage') && $('#vwstage').classList.remove('c3-wait'); } if (!C3) return toast(c3Why());
-  const T = SHOW_T[C3.vinyl ? 'vinyl' : 'cd'], o = await showcaseDialog(c, T); if (!o) return; UI.recBusy = true; /* the 3D is needed now, not a frame later */
+  if (c3Off()) return toast(c3Why()); const inEd = () => !UI.vw && cdActive() && S.cd.view === '3d' && !!C3 && C3.r.domElement.isConnected && !artOn(c);
+  const openVw = () => { if (!UI.vw || UI.vwPend) { openViewer.now = true; try { openViewer('case'); } finally { openViewer.now = false; } $('#vwstage') && $('#vwstage').classList.remove('c3-wait'); } };
+  if (!inEd()) openVw(); if (!C3) return toast(c3Why());
+  const T = SHOW_T[C3.vinyl ? 'vinyl' : 'cd'], o = await showcaseDialog(c, T, mode); if (!o) return; if (o.mode === 'shots') return exportShots(c, o); if (!UI.vw) { openVw(); await new Promise(r => setTimeout(r, 900)); } if (!C3) return toast(c3Why()); UI.recBusy = true; /* the 3D is needed now, not a frame later */
   const d = design(c), ls = Object.values(d).flatMap(sd => (sd && sd.layers) || []); await waitFonts(ls); await Promise.all(ls.filter(l => l.type === 'img' && srcs[l.src]).map(l => { getImg(l.src); const im = imgCache[l.src]; return im && im.decode ? im.decode().catch(() => { }) : null; })); cdPaintTex(true);
   const FPS = o.FPS || 30, [W, H] = showDims(o.ratio, o.res), dur = o.dur || T, N = Math.round(FPS * dur), pc = showPaced(T, dur), r = C3.r, keep = { pr: r.getPixelRatio(), aspect: C3.cam.aspect };
   C3.rec = true; C3.showFit = Math.max(1, (16 / 9) / (W / H)); C3.cam.clearViewOffset(); C3.offKey = null; r.setPixelRatio(1); r.setSize(W, H, false); C3.cam.aspect = W / H; C3.cam.updateProjectionMatrix();
@@ -13514,6 +13536,81 @@ async function exportShowcase() {
   let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
   try { await dl.save({ filename: name, data: blob }); toast('Saved ' + name + note); }
   catch (e) { if (e && e.code === 'declined') return; try { const z = new JSZip(); z.file(name, blob); await dl.save({ filename: name.replace(/\.\w+$/, '.zip'), data: await z.generateAsync({ type: 'blob', compression: 'STORE' }) }); toast('Saved ' + name + ' (zipped)'); } catch (e2) { toast('The video could not be saved'); } }
+}
+/* ---------- Showcase pictures: product shots of the CD or vinyl, drawn from the real 3D model ----------
+   Each shot sets the model's pose and a camera that frames exactly what is showing (every vertex is measured, so a case, an open case with its disc, a record half out of its jacket
+   or a lone disc all fill the picture the same way), then renders at the full size on the 3D view's own renderer. The Creator's gizmo, tools and page are not in the 3D scene, so they are not
+   in the shot. Shots are drawn on a clear background and put on the chosen background afterwards, so a transparent PNG keeps its soft edges; where the graphics card has no edge smoothing
+   the picture is drawn at twice the size and scaled down. Everything the shots moved is put back, so the 3D view carries on where it was. */
+const SHOT_BGS = [['clear', 'Transparent'], ['solid', 'Colour'], ['studio', 'Soft studio'], ['cover', 'Cover, blurred']];
+const SHOT_FILE = { front: 'front', back: 'back', half: 'record half out', open: 'open', hero: 'angled', disc: 'disc alone', flat: 'flat lay', view: 'current view' };
+const shotKinds = vin => [['front', 'Front'], ['back', 'Back'], ...(vin ? [['half', 'Record half out']] : []), ['open', vin ? 'Record out' : 'Open case, disc out'], ['hero', 'Angled 3/4 hero'], ['disc', vin ? 'Record alone' : 'Disc alone'], ['flat', 'Top-down flat lay'], ['view', 'Current view']];
+function shotPose(k, vin) { /* the model's pose for a preset (the camera is framed afterwards) */
+  const R = C3.root, D = C3.disc, x0 = C3.discX || 0, rot = (x, y, z = 0) => R.rotation.set(x, y, z);
+  R.position.set(0, 0, 0); R.rotation.set(0, 0, 0); R.children.forEach(o => { o.visible = true; }); if (C3.vJacket) C3.vJacket.children.forEach(m => { m.visible = true; }); if (C3.xg) C3.xg.visible = false;
+  C3.lid.rotation.y = 0; D.rotation.set(0, 0, 0); D.position.set(x0, 0, C3.discZ);
+  if (k === 'disc') { R.children.forEach(o => { o.visible = o === D; }); D.position.set(0, 0, 0); return rot(.14, -.32); }
+  if (vin) { const pl = (pk, da) => vinPlace(pk, da);
+    if (k === 'front') { pl(0, 0); return rot(.03, 0); } if (k === 'back') { pl(0, 0); return rot(.03, Math.PI); } if (k === 'half') { pl(0, .5); return rot(.08, -.3); }
+    if (k === 'open') { pl(0, 1); return rot(.12, .3); } if (k === 'hero') { pl(1, 0); return rot(.2, -.62); } pl(0, 1); return rot(0, 0, -.2); } /* flat lay */
+  if (k === 'front') return rot(.03, 0); if (k === 'back') return rot(.03, Math.PI);
+  if (k === 'open') { C3.lid.rotation.y = -1.95; D.position.set(x0 + 15, 0, C3.discZ + .4); return rot(.1, .3); }
+  if (k === 'hero') return rot(.2, -.62);
+  D.position.set(x0 + 14.5, -1.5, 0); rot(0, 0, -.2); /* flat lay: the closed case with its disc lying beside it */
+}
+function shotFit(fill) { /* put the camera straight in front of the model so every visible vertex sits inside the picture, centred, with the margin 'fill' leaves */
+  const cam = C3.cam, v = new THREE.Vector3(), P = []; C3.root.updateMatrixWorld(true);
+  C3.root.traverseVisible(o => { const p = o.isMesh && o.geometry && o.geometry.attributes.position; if (!p) return; const st = Math.max(1, Math.floor(p.count / 6000)); for (let i = 0; i < p.count; i += st) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); P.push(v.x, v.y, v.z); } });
+  if (!P.length) return; const th = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), tw = th * cam.aspect, n = P.length / 3; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, zm = 0;
+  for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); zm += P[i + 2] / n; }
+  let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, d = 60; const need = () => { let m = 0; for (let i = 0; i < P.length; i += 3) m = Math.max(m, P[i + 2] + Math.max(Math.abs(P[i] - cx) / (fill * tw), Math.abs(P[i + 1] - cy) / (fill * th))); return m; };
+  d = need(); for (let it = 0; it < 5; it++) { let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9; for (let i = 0; i < P.length; i += 3) { const k = d - P[i + 2], u = (P[i] - cx) / (k * tw), w = (P[i + 1] - cy) / (k * th); u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w); }
+    cx += (u0 + u1) / 2 * (d - zm) * tw; cy += (w0 + w1) / 2 * (d - zm) * th; d = need(); }
+  cam.position.set(cx, cy, d); cam.up.set(0, 1, 0); cam.lookAt(cx, cy, 0);
+}
+function shotBlur(im, W, H) { /* the cover filling the picture, softened by stepping down to a few pixels and back up (no filter support needed) */
+  const fit = (g, w, h) => { const k = Math.max(w / im.naturalWidth, h / im.naturalHeight); g.drawImage(im, (w - im.naturalWidth * k) / 2, (h - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k); };
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(8, Math.round(w)); c.height = Math.max(8, Math.round(h)); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; return [c, g]; };
+  const [a, ag] = mk(W / 48, H / 48); fit(ag, a.width, a.height); const [b, bg] = mk(W / 12, H / 12); bg.drawImage(a, 0, 0, b.width, b.height); const [o, og] = mk(W, H); og.drawImage(b, 0, 0, W, H);
+  og.fillStyle = 'rgba(0,0,0,.16)'; og.fillRect(0, 0, W, H); return o;
+}
+function shotCompose(src, W, H, o, cover) { /* the 3D picture (clear background, maybe drawn larger) on its background, with its soft shadow */
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), s = Math.min(W, H); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  if (o.bg === 'solid') { x.fillStyle = /^#[0-9a-f]{6}$/i.test(o.bgc) ? o.bgc : '#e8ebef'; x.fillRect(0, 0, W, H); }
+  else if (o.bg === 'cover' && cover) x.drawImage(shotBlur(cover, W, H), 0, 0);
+  else if (o.bg !== 'clear') { const g = x.createRadialGradient(W / 2, H * .42, 0, W / 2, H * .42, Math.max(W, H) * .75); g.addColorStop(0, '#ffffff'); g.addColorStop(.5, '#e9ecf0'); g.addColorStop(1, '#c9cfd7'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  else if (o.fmt === 'jpg') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); } /* a JPG cannot be see-through */
+  if (o.shadow) { x.save(); x.shadowColor = 'rgba(0,0,0,.42)'; x.shadowBlur = s * .045; x.shadowOffsetY = s * .03; x.drawImage(src, 0, 0, W, H); x.restore(); } else x.drawImage(src, 0, 0, W, H);
+  return cv;
+}
+async function exportShots(c, o) {
+  if (UI.recBusy) return; if (!C3 || c3Off()) return toast(c3Why()); const vin = !!C3.vinyl, [W, H] = showDims(o.ratio, o.res), r = C3.r, cv = r.domElement, gl = r.getContext(), cam = C3.cam, R = C3.root, D = C3.disc;
+  const lim = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096, (gl.getParameter(gl.MAX_VIEWPORT_DIMS) || [4096])[0]), aa = !!(gl.getContextAttributes() || {}).antialias, ss = !aa && Math.max(W, H) * 2 <= lim ? 2 : 1;
+  if (Math.max(W, H) > lim) return toast('This computer cannot draw pictures that large. Choose a lower resolution.');
+  UI.recBusy = true; toast('Rendering pictures…');
+  const d = design(c), ls = Object.values(d).flatMap(sd => (sd && sd.layers) || []); await waitFonts(ls); await Promise.all(ls.filter(l => l.type === 'img' && srcs[l.src]).map(l => { getImg(l.src); const im = imgCache[l.src]; return im && im.decode ? im.decode().catch(() => { }) : null; })); cdPaintTex(true); await nextFrame();
+  const cover = o.bg === 'cover' ? await new Promise(res => { const u = artFull(c) || artOf(c); if (!u) return res(null); const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im.naturalWidth ? im : null); im.onerror = () => res(null); im.src = u; }) : null;
+  const sv = { rp: R.position.clone(), rr: R.rotation.clone(), vis: R.children.map(m => m.visible), jv: C3.vJacket ? C3.vJacket.children.map(m => m.visible) : null, lid: C3.lid.rotation.y, dp: D.position.clone(), dr: D.rotation.clone(), ip: C3.vInner ? C3.vInner.position.clone() : null, jp: C3.vJacket ? C3.vJacket.position.clone() : null,
+    cp: cam.position.clone(), cq: cam.quaternion.clone(), up: cam.up.clone(), fov: cam.fov, zoom: cam.zoom, asp: cam.aspect, bg: C3.scene.background, stv: C3.studio.visible, fl: C3.floor.visible, sh: C3.shadow.visible, xg: C3.xg ? C3.xg.visible : null, pr: r.getPixelRatio(), vis0: cv.style.visibility };
+  const back = () => { R.position.copy(sv.rp); R.rotation.copy(sv.rr); R.children.forEach((m, i) => { m.visible = sv.vis[i]; }); if (sv.jv) C3.vJacket.children.forEach((m, i) => { m.visible = sv.jv[i]; }); C3.lid.rotation.y = sv.lid; D.position.copy(sv.dp); D.rotation.copy(sv.dr); if (sv.ip) C3.vInner.position.copy(sv.ip); if (sv.jp) C3.vJacket.position.copy(sv.jp);
+    cam.position.copy(sv.cp); cam.quaternion.copy(sv.cq); cam.up.copy(sv.up); cam.fov = sv.fov; cam.zoom = sv.zoom; if (C3.xg && sv.xg != null) C3.xg.visible = sv.xg; };
+  const out = [], pre = safeName(c.name) + ' - ' + (vin ? 'Vinyl' : 'CD') + ' '; let fail = null;
+  C3.rec = true; cv.style.visibility = 'hidden'; try {
+    r.setPixelRatio(1); r.setSize(W * ss, H * ss, false); r.setClearColor(0x000000, 0); cam.clearViewOffset(); C3.offKey = null; C3.scene.background = null; C3.studio.visible = true; C3.floor.visible = false; C3.shadow.visible = false; /* the studio's lights stay, its floor and shadow are drawn in 2D */
+    for (let i = 0; i < o.kinds.length; i++) { const k = o.kinds[i]; toast(`Rendering pictures… ${i + 1}/${o.kinds.length}`); await new Promise(res => setTimeout(res, 20));
+      back(); cam.aspect = W / H; if (k === 'view') cam.position.z = sv.cp.z * Math.max(1, sv.asp / (W / H)); /* what the camera shows now, with the whole of it in a narrower picture */
+      else { cam.fov = 28; cam.zoom = 1; cam.aspect = W / H; cam.updateProjectionMatrix(); shotPose(k, vin); shotFit(.8); }
+      cam.updateProjectionMatrix(); r.render(C3.scene, cam);
+      const pic = shotCompose(cv, W, H, o, cover), jpg = o.fmt === 'jpg', blob = await new Promise(res => pic.toBlob(res, jpg ? 'image/jpeg' : 'image/png', .93)); if (!blob) throw new Error('blob');
+      out.push({ k, w: W, h: H, name: pre + SHOT_FILE[k] + (jpg ? '.jpg' : '.png'), blob }); }
+  } catch (e) { fail = e; } finally { back(); C3.rec = false; UI.recBusy = false; cv.style.visibility = sv.vis0; r.setPixelRatio(sv.pr); C3.scene.background = sv.bg; C3.studio.visible = sv.stv; C3.floor.visible = sv.fl; C3.shadow.visible = sv.sh; C3.w = 0; cam.aspect = sv.asp; cam.updateProjectionMatrix(); C3.offKey = null; C3.dirty = true; }
+  if (fail || !out.length) { UI.shotErr = fail && String(fail.message || fail); return toast("The pictures could not be made on this computer"); }
+  let zip = null; if (o.out === 'zip' && out.length > 1 && window.JSZip) { const z = new JSZip(); out.forEach(f => z.file(f.name, f.blob)); zip = { name: safeName(c.name) + ' - Showcase.zip', blob: await z.generateAsync({ type: 'blob', compression: 'STORE' }) }; }
+  UI.lastShots = out; UI.lastShotZip = zip; if (UI.keepShots) return; /* a test keeps the files instead of saving them */
+  const files = zip ? [zip] : out; let saved = 0;
+  const put = async f => { if (window.tpDesktop && tpDesktop.saveToDownloads) { const fp = await tpDesktop.saveToDownloads(f.name, await f.blob.arrayBuffer()); if (!fp) throw new Error('save'); return; } let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) throw Object.assign(new Error('none'), { code: 'none' }); await dl.save({ filename: f.name, data: f.blob }); };
+  try { for (const f of files) { await put(f); saved++; } toast(zip ? 'Saved ' + zip.name : saved === 1 ? 'Saved ' + files[0].name : 'Saved ' + saved + ' pictures'); }
+  catch (e) { if (e && e.code === 'declined') return; toast(e && e.code === 'none' ? 'Saving files is not available in this view' : 'The pictures could not be saved'); }
 }
 function loadGLTFExporter() {
   if (window.THREE && THREE.GLTFExporter) return Promise.resolve(true);
@@ -22257,7 +22354,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     else if (a === 'vw-spin') { V.spin = !V.spin; renderViewerBar(); }
     else if (a === 'vw-auto') { V.auto = !V.auto; S.cd.vwAuto = V.auto; save(); renderViewerBar(); }
     else if (a === 'vw-export') exportCD3D();
-    else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.top - 166, [{ head: 'Export' }, { label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play', kbd: 'V' }, { label: '3D model (.glb) + print files', act: 'vw-export', icon: 'cube' }]); }
+    else if (a === 'vw-exportmenu') { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.top - 166, [{ head: 'Export' }, { label: 'Picture of this view (PNG)', act: 'cd-snap', icon: 'image' }, { label: 'Showcase video', act: 'vw-video', icon: 'play', kbd: 'V' }, { label: 'Showcase pictures…', act: 'cd-showcase', icon: 'camera' }, { label: '3D model (.glb) + print files', act: 'vw-export', icon: 'cube' }]); }
     else if (a === 'vw-prevcd') vwStepCD(-1);
     else if (a === 'vw-nextcd') vwStepCD(1);
     else if (a === 'vw-prev') vwTrack(-1);
@@ -22452,6 +22549,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cdh-openmenu': { const r = el.getBoundingClientRect(), a = cdList().filter(c => S.cd.designs && S.cd.designs[c.id]); ctxMenu(r.right + 6, r.top, [{ head: 'Open a CD' }, ...(a.length ? a.map(c => ({ label: c.name, act: 'cdh-open', id: c.id, icon: 'edit' })) : [{ label: 'No CDs started', disabled: true }])]); break; }
     case 'cdh-more': { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, cdCardMenu(id)); break; }
     case 'cdh-video': viewerFor(id); setTimeout(exportShowcase, 600); break;
+    case 'cdh-showcase': { const c = col(id); if (!c) break; viewerFor(id); if (k && UI.vw) showFmtSet(c, k === 'vinyl'); setTimeout(() => exportShowcase('shots'), 600); break; }
     case 'cd-lstyle': { const L = selLayer(); if (!L) break; UI.lsSnap = JSON.stringify(L); UI.lsSec = UI.lsSec || 'blend'; openModal('lstyle', L.id); break; }
     case 'ls-sec': UI.lsSec = k; { const keep = UI.lsSnap; UI.modal = null; openModal('lstyle', selLayer() && selLayer().id); UI.lsSnap = keep; } break;
     case 'ls-ok': UI.lsKeep = true; save(); closeModal(); break;
@@ -23951,8 +24049,10 @@ function dawLinkItems(tid) { const here = dawsHere(), missing = DAWS.filter(d =>
 /* a song's DAW rows for its menus: Open in <DAW> (the link is on the song itself, so it works with or without a project) or Link DAW project › */
 function dawSongItems(t) { if (!(window.tpDesktop && tpDesktop.proj) || !t) return []; const m = mainLink(t);
   return m ? [{ label: 'Open in ' + dawName(m[1].daw), act: 'proj-open', id: t.id, k: String(m[0]), ...(DAW_SVG[m[1].daw] ? { svg: DAW_SVG[m[1].daw] } : { icon: 'play' }) }] : [{ label: 'Link DAW project', icon: 'link', sub: dawLinkItems(t.id) }]; }
-function cdCardMenu(id) { const c = col(id); /* the CD Creator hub card: family and the three exports are one row each */
-  return [{ head: (c || {}).name }, { label: 'Edit CD', act: 'cdh-open', id, icon: 'edit' }, { label: 'Main cover…', act: 'cdh-maincover', id, icon: 'image' }, { label: 'Open in viewer', act: 'cdh-view', id, icon: 'cube' }, { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { sep: 1 },
+/* Showcase… in a CD or vinyl design's menu: the pictures dialog for that format (a project with both asks which) */
+const showItems = (c, id, fmt) => !c || c3Off() ? [] : fmt ? [{ label: 'Showcase…', act: 'cdh-showcase', id, k: fmt, icon: 'camera' }] : vinHas(c) ? [{ label: 'Showcase…', icon: 'camera', sub: [{ label: 'CD…', act: 'cdh-showcase', id, k: 'cd', icon: 'disc' }, { label: 'Vinyl…', act: 'cdh-showcase', id, k: 'vinyl', icon: 'disc' }] }] : [{ label: 'Showcase…', act: 'cdh-showcase', id, k: 'cd', icon: 'camera' }];
+function cdCardMenu(id, fmt) { const c = col(id); /* the CD Creator hub card: family and the three exports are one row each */
+  return [{ head: (c || {}).name }, { label: 'Edit CD', act: 'cdh-open', id, icon: 'edit' }, { label: 'Main cover…', act: 'cdh-maincover', id, icon: 'image' }, { label: 'Open in viewer', act: 'cdh-view', id, icon: 'cube' }, ...showItems(c, id, fmt), { label: 'Play CD', act: 'cdp-play', id, icon: 'play' }, { sep: 1 },
     ...(c && !c.cdOnly ? [{ label: 'Family', icon: 'folder', sub: famMenu(c).filter(x => !x.head) }] : []), ...(grpOf(id) ? [{ label: 'Remove from ' + grpOf(id).name, act: 'grp-out', id, icon: 'back' }] : []),
     { label: 'Export', icon: 'save', sub: [{ label: 'Export video…', act: 'cdh-video', id, icon: 'video' }, { label: 'Export 3D…', act: 'ctx-export3d', id, icon: 'cube' }, { label: 'Export disc…', act: 'ctx-disc', id, icon: 'save' }] }, ...cdDelItems(id)]; }
 /* the CD Player's disc menu (the card and the big disc used to carry two copies of it): Play, View Only · Edit CD, Open Project (one row, Open ›) · Delete */
@@ -24529,8 +24629,8 @@ function onContext(e) {
   else if (t.closest('.chero') && S.view === 'collection') { const c = col(S.colId); if (c) menu = projectMenu(c); }
   else if (t.closest('.cdcard')) { const cc = t.closest('.cdcard'), id = cc.dataset.id || (cpList()[+cc.dataset.k] || {}).id, c = col(id); if (c) menu = cpDiscMenu(id); }
   else if (S.view === 'cdplayer' && !UI.cpGrid && t.closest('.cp-stage, .cp-info') && !t.closest('button, a, input, select')) { const id = (cpList()[UI.cpI] || {}).id, c = col(id); if (c) menu = cpDiscMenu(id); }
-  else if (t.closest('.cdf[data-act="cdh-variant"]')) { const v = t.closest('.cdf'), c = col(v.dataset.id); if (c) { const { D, all } = designSet(c), d = all.find(x => x.$.id === v.dataset.k); if (d) menu = [{ head: d.$.name || 'Design' }, { label: 'Open', act: 'cdh-variant', id: c.id, k: d.$.id, icon: 'edit' }, ...(D.$.id === d.$.id || cdNoEdit(c) ? [] : [{ label: 'Use as the CD’s design', act: 'cdh-vuse', id: c.id, k: d.$.id, icon: 'check' }]), ...(dsgItems(c, d.$.id).length ? [{ sep: 1 }, ...dsgItems(c, d.$.id)] : []), ...(all.length > 1 && !(isVerified(c) && !c.cdOnly) ? [{ sep: 1 }, { label: 'Delete design', act: 'cdh-vdel', id: c.id, k: d.$.id, icon: 'trash', danger: 1 }] : [])]; } }
-  else if (t.closest('.cdf[data-id]') && col(t.closest('.cdf[data-id]').dataset.id)) { menu = cdCardMenu(t.closest('.cdf[data-id]').dataset.id); }
+  else if (t.closest('.cdf[data-act="cdh-variant"]')) { const v = t.closest('.cdf'), c = col(v.dataset.id); if (c) { const { D, all } = designSet(c), d = all.find(x => x.$.id === v.dataset.k); if (d) menu = [{ head: d.$.name || 'Design' }, { label: 'Open', act: 'cdh-variant', id: c.id, k: d.$.id, icon: 'edit' }, ...showItems(c, c.id, 'cd'), ...(D.$.id === d.$.id || cdNoEdit(c) ? [] : [{ label: 'Use as the CD’s design', act: 'cdh-vuse', id: c.id, k: d.$.id, icon: 'check' }]), ...(dsgItems(c, d.$.id).length ? [{ sep: 1 }, ...dsgItems(c, d.$.id)] : []), ...(all.length > 1 && !(isVerified(c) && !c.cdOnly) ? [{ sep: 1 }, { label: 'Delete design', act: 'cdh-vdel', id: c.id, k: d.$.id, icon: 'trash', danger: 1 }] : [])]; } }
+  else if (t.closest('.cdf[data-id]') && col(t.closest('.cdf[data-id]').dataset.id)) { menu = cdCardMenu(t.closest('.cdf[data-id]').dataset.id, t.closest('.cdf[data-id]').dataset.act === 'cdh-vinyl' ? 'vinyl' : ''); }
   else if (t.closest('.acard:not(.acard-new), .colitem, .lcard, .stile')) { const n = t.closest('.acard, .colitem, .lcard, .stile'), id = (n.dataset.id || (n.querySelector('[data-id]') || {}).dataset?.id); const c = col(id); if (c) menu = projectMenu(c); }
   if (S.view === 'library' && t.closest('#main') && !t.closest('input, textarea, select, .modal')) { const card = t.closest('.acard[data-id]:not(.acard-new)'), c = card && col(card.dataset.id), all = lib3dPage();
     const one = c && !isFolder(c) ? [{ sep: 1 }, { label: lib3dFor(c) ? 'Show this cover in 2D' : 'Show this cover in 3D', act: 'lib3d-one', id: c.id, icon: 'cube' }, ...((S.lib3dOne || {})[c.id] != null ? [{ label: 'Match the other covers', act: 'lib3d-one', id: c.id, k: 'reset', icon: 'undo' }] : [])] : [];
@@ -25415,7 +25515,7 @@ function sxArtExportHTML(c, chk) {
     ${ART_EXPORTS.map(([f, px, t]) => `<button class="sx-eo" data-act="cd-sx-exp" data-k="art-${f}-${px}">${ico('image', 26)}<span><b>${f === 'jpg' ? 'JPEG' : 'PNG'}, ${px} × ${px} px</b><span>${t}</span></span></button>`).join('')}</section></div>`; }
 /* Advanced: the cover art's actions, and the CD-only exports turned into the cover art's own */
 { const base = cdAct; cdAct = function (a, el) { const c = cdCol(), k = el && el.dataset ? el.dataset.k : null;
-  if (c && artOn(c) && ['cd-kitdlg', 'cd-export3d', 'cd-snap'].includes(a)) { setTimeout(() => ctxMenu(innerWidth / 2 - 120, innerHeight / 2 - 120, artExpItems()), 0); return true; }
+  if (c && artOn(c) && ['cd-kitdlg', 'cd-export3d', 'cd-snap', 'cd-showcase'].includes(a)) { setTimeout(() => ctxMenu(innerWidth / 2 - 120, innerHeight / 2 - 120, artExpItems()), 0); return true; }
   switch (a) {
     case 'cd-artuse': if (c) artUse(c); return true;
     case 'cd-artexp': if (c) { const [f, px] = String(k).split('-'); artExport(c, f, +px); } return true;
@@ -26103,6 +26203,7 @@ function sxExportHTML(c) { const three = !c3Off(), chk = sxCheck(c), SX2 = SX.wa
     <button class="sx-eo" data-act="cd-sx-exp" data-k="print">${ico('save', 26)}<span><b>Print files (PNG)</b><span>300 dpi pictures of every part, ready for a print shop, in one zip.</span></span></button>
     <button class="sx-eo" data-act="cd-sx-exp" data-k="front">${ico('image', 26)}<span><b>Picture of the ${vinOn(c) ? 'jacket front' : 'front'}</b><span>A PNG of the cover, to share or upload.</span></span></button>
     <button class="sx-eo" data-act="cd-sx-exp" data-k="video" ${three ? '' : 'disabled'}>${ico('play', 26)}<span><b>3D video</b><span>${three ? 'A short video of your ' + (vinOn(c) ? 'record' : 'CD') + ' turning.' : esc(c3Why())}</span></span></button>
+    <button class="sx-eo" data-act="cd-sx-exp" data-k="shots" ${three ? '' : 'disabled'}>${ico('camera', 26)}<span><b>Showcase pictures</b><span>${three ? 'Product shots of your ' + (vinOn(c) ? 'record' : 'CD') + ': front, back, open, angled and more. PNG or JPG, up to 4K.' : esc(c3Why())}</span></span></button>
     <button class="sx-eo" data-act="cd-sx-exp" data-k="more">${ico('dots', 26)}<span><b>More…</b><span>The CD kit with its choices, and a 3D model.</span></span></button></section></div>`; }
 function sxExpOpen() { const r = sxRoot(), c = cdCol(); if (!r || !c) return; const o = r.querySelector('.sx-exp'); if (o) o.remove(); r.insertAdjacentHTML('beforeend', sxExportHTML(c)); const b = r.querySelector('.sx-eo'); if (b) b.focus(); const rail = $('#sxrail'); if (rail) rail.innerHTML = sxRailHTML(c); sxThumbs(); }
 document.addEventListener('click', e => { if (e.target instanceof Element && e.target.classList.contains('sx-exp')) sxAct('cd-sx-expclose'); });
@@ -26110,6 +26211,7 @@ async function sxExport(k) { const c = cdCol(); if (!c) return; sxAct('cd-sx-exp
   if (/^art-/.test(k)) { if (k === 'art-use') return artUse(c); const [, f, px] = k.split('-'); return artExport(c, f, +px); } /* cover art */
   if (k === 'print') { const ks = printKeys(); UI.kit = { scope: 'all', fmt: 'png', guides: 'off', edit: false, sel: new Set(ks) }; return cdKitExport(); }
   if (k === 'video') return exportShowcase();
+  if (k === 'shots') return exportShowcase('shots');
   if (k === 'more') { setTimeout(() => ctxMenu(innerWidth / 2 - 120, innerHeight / 2 - 60, [{ head: 'More ways to export' }, { label: 'CD kit (choose parts, JPEG, guides)…', act: 'cd-kitdlg', icon: 'save' }, { label: '3D model (.glb) and print files', act: 'cd-export3d', icon: 'cube' }]), 0); return; }
   if (k === 'front') { let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
     const d = design(c), fk = vinOn(c) ? 'vFront' : 'front', sh = SHEETS[fk], P = PRINTMM, ls = d[fk].layers; if (sheetOff(d, fk)) return toast('The front is left blank: there is no picture of it to save.'); await waitFonts(ls); await Promise.all(ls.filter(l => l.type === 'img' && srcs[l.src]).map(l => { getImg(l.src); const im = imgCache[l.src]; return im && im.decode ? im.decode().catch(() => { }) : null; }));
