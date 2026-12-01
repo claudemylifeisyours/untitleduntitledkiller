@@ -27,7 +27,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
     st.cloud.cols = [{ id: 'p1', name: 'The Master Plan', artists: ['sxteen ways'], tracks: ['t1', 't2', 't3'], covers: [], h1: 220, h2: 280 }];
     st.have = { t1: true, t2: true, t3: true }; st.haveAt = Date.now() + 6e5; window.__did = [];
     playCol = (c, i) => window.__did.push('play:' + c.id + ':' + (i || 0)); downloadCol = (c, T) => window.__did.push('dl:' + (T || []).map(t => t.id).join(','));
-    openCD = () => window.__did.push('cd'); st.tab = 'library'; st.proj = 'p1'; render(); });
+    openCD = () => window.__did.push('cd'); offTap = g => window.__did.push('off:' + g.items.map(x => x.key).join(',')); st.tab = 'library'; st.proj = 'p1'; render(); });
   await sleep(500);
   const row = await ev(() => { const a = document.querySelector('.alb .pacts'); if (!a) return null; const ks = [...a.querySelectorAll('button')]; const pl = document.querySelector('#pl').getBoundingClientRect(), ar = a.getBoundingClientRect();
     return { round: ks.filter(b => innerWidth <= 350 || !b.classList.contains('cdk')).every(b => Math.abs(b.offsetWidth - b.offsetHeight) <= 1), ids: ks.map(b => b.id || b.dataset.shw), mid: Math.abs((pl.left + pl.width / 2) - (ar.left + ar.width / 2)), inView: ks.every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), overlap: ks.some((b, i) => i && b.getBoundingClientRect().left < ks[i - 1].getBoundingClientRect().right - 1) }; });
@@ -36,7 +36,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
   ok('keys: all on screen, none overlapping, round keys stay round (iPhone 13 width)', row && row.inView && !row.overlap && row.round, row);
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, 'proj-light.png') }); }
   await p.click('#pl'); await p.click('#dla'); await p.click('#cdv');
-  ok('keys: Play, Download and CD do their jobs', await ev(() => window.__did.join('|')) === 'play:p1:0|dl:t1,t2,t3|cd', await ev(() => window.__did));
+  ok('keys: Play, Save for offline and CD do their jobs', await ev(() => window.__did.join('|')) === 'play:p1:0|off:t1,t2,t3|cd', await ev(() => window.__did));
   await ev(() => { window.__did = []; const s = document.querySelector('#sheet'); if (s) s.hidden = true; document.querySelectorAll('.cdv, #cdv-full').forEach(e => e.remove && 0); });
   await p.click('.pacts [data-shw="project"]'); await sleep(600);
   ok('keys: Share opens the share window', await ev(() => !!document.querySelector('#sheet:not([hidden]), .shw, [id^="shw"]:not([hidden])')));
