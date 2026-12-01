@@ -36,3 +36,11 @@
 - **Artist page sections:** Portfolio and Official releases.
 - **Fully editable:** the artist page (sections, order, what shows, covers and text) and the Portfolio (add, remove, reorder, pin, edit text, hide).
 - Build it after the December 14 tester release. Reuse the saved Stream code (branch `stream-saved`).
+
+## Alternate versions (owner, 2026-12-01)
+- **Folder:** projects get an **Alternates** folder in the folder deck, next to Undesignated and Instrumentals.
+- **Making a link:** a song can be linked to another song as its **alternate version**, using "Link alternate version…" or "Create alternate version" in the song's menu.
+- **What an alternate is:** a full song of its own, with its own DAW project link and its own versions. The only difference is that it is a child of another song (its parent).
+- **Where it goes:** an alternate can sit in Undesignated or in the Alternates folder.
+- **Parent song:** shows a small tag with the number of alternates, and its menu lists them so you can play or open one.
+- **Separate from versions:** versions are still revisions of one song. An alternate is a different take, such as a remix, a radio edit or an acoustic take.
