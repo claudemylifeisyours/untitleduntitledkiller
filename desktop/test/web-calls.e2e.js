@@ -159,7 +159,9 @@ const pages = [], apps = [];
     ok('server: statuses ended, declined, missed', ['ended', 'declined', 'missed'].every(s => rows.some(r => r.status === s)), rows.map(r => r.status)); }
 
   /* ---------- 7. a desktop app window and a browser call each other ---------- */
-  if (process.env.COMPASS_CFG && !/web/.test(process.env.ONLY || '')) {
+  // the desktop window needs a shell that has calls (preload.js tpDesktop.calls, main.js permissions); an installer older than that has no call buttons
+  const SHELL_CALLS = /\bcalls:\s*\{[^}]*tp-call-sources/.test(fs.readFileSync(path.join(W, 'preload.js'), 'utf8'));
+  if (process.env.COMPASS_CFG && SHELL_CALLS && !/web/.test(process.env.ONLY || '')) {
     const CFG = path.join(TMP, 'cfg-e'); fs.cpSync(process.env.COMPASS_CFG, CFG, { recursive: true, preserveTimestamps: true }); for (const d of fs.readdirSync(CFG)) fs.rmSync(CFG + '/' + d + '/live', { recursive: true, force: true });
     await call('ue:erin@example.com', '/v1/me/handle', { body: { handle: 'erin' } }); await call('ue:erin@example.com', '/v1/me/profile', { method: 'PUT', body: { name: 'Erin Desktop' } });
     for (const [a, b] of [['ue', 'ub'], ['ub', 'ue']]) await db.prepare("INSERT INTO follows (follower, followee, at, state) VALUES (?, ?, ?, 'ok')").bind(a, b, Date.now()).run();
@@ -204,7 +206,7 @@ const pages = [], apps = [];
     await w.click('#callbar [data-act="call-hang"]');
     ok('web → desktop: the desktop hangs up and the phone\'s screen closes', await until(B, () => !WC.cur && !document.querySelector('#wc')) && await until(E, () => !CALL.cur));
     ok('no page errors (desktop)', !E.errs.filter(x => !/\/sounds\/|ERR_FILE_NOT_FOUND|workers\.dev|\/v1\/artist\//.test(x)).length, E.errs);
-  } else console.log('SKIP the desktop window (set COMPASS_CFG)');
+  } else console.log(SHELL_CALLS ? 'SKIP the desktop window (set COMPASS_CFG)' : 'SKIP the desktop window (this shell has no calls yet: they need the next installer)');
 
   for (const o of pages) ok('no page errors (' + o.who + ', ' + o.kind + ')', !o.errs.filter(x => !/\/v1\/artist\//.test(x)).length, o.errs);
   if (SHOTS) console.log('screenshots (' + shots.length + '):\n  ' + shots.join('\n  '));

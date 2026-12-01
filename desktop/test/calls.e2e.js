@@ -12,6 +12,8 @@
 const { _electron } = require(process.env.PLAYWRIGHT || 'playwright'); const fs = require('fs'), path = require('path'), os = require('os');
 const W = path.join(__dirname, '..'), WT = path.join(__dirname, '../..'), EXE = process.env.ELECTRON || path.join(W, 'node_modules/electron/dist/electron');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'compass-calls-')), SHOTS = process.env.SHOTS || '';
+// Calls need the shell's media permissions and tpDesktop.calls (preload.js, main.js): a checkout whose shell predates them cannot run this suite (it ships with the next installer).
+if (!/\bcalls:\s*\{[^}]*tp-call-sources/.test(fs.readFileSync(path.join(W, 'preload.js'), 'utf8'))) { console.log('SKIP calls: this shell has no calls yet (they need the next installer)'); process.exit(0); }
 if (!process.env.COMPASS_CFG) { console.error('Set COMPASS_CFG to an app data folder (it holds "Tamed Player")'); process.exit(2); }
 const { Miniflare } = require(path.join(WT, 'backend/token-server/node_modules/miniflare'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
