@@ -4,7 +4,7 @@
      the file, library, key and dialog requests it allows;
    - its own window (right-click Soundboard in the sidebar › Open in its own window): there `window.sbWin` (preload.js)
      gives it the same soundboard calls, and nothing else of Compass.
-   This file gives app.js and hardware.js the same `dris` / `drisKit` objects the standalone app had. */
+   This file gives app.js and hardware.js the same `dris` object the standalone app had. */
 (() => {
   const W = window.sbWin || null; // only in the board's own window
   window.sbWindow = !!W;
@@ -49,7 +49,6 @@
     onHotkey: (cb) => listen('hotkey', cb),
     openCable: ipc('openExternal'),
   };
-  window.drisKit = { scan: ipc('kit:scan'), folder: ipc('kit:folder'), pickFolder: ipc('kit:pickFolder'), pickFile: ipc('kit:pickFile'), auto: ipc('kit:auto'), read: ipc('kit:read') };
 
   /* Compass's look: its style (Crystal, Movie, Green Dickhead, Red Bitch, Unnamed Bitch or Classic), light or dark, its color tokens and buttons, sent on start and
      whenever any of it changes. Only known tokens, only plain color/gradient values. */
@@ -79,10 +78,10 @@
   });
   listen('icons', (map) => { window.SB_ICONS = map || {}; document.querySelectorAll('[data-ico]').forEach((el) => { const s = window.SB_ICONS[el.dataset.ico]; if (s) el.insertAdjacentHTML('afterbegin', s); }); });
   /* Compass tells the plug-in whether it is on screen: the Soundboard page in Compass, or its own window shown and not minimized.
-     By default the board's keys work only then; Dial Board and Drum Pad keys always only then. */
+     By default the board's keys work only then; Dial Board keys always only then. */
   window.sbVisible = true;
   /* Compass is minimized or hidden: nothing is drawn (meters, progress bars, the trimmer, animations) until it is back; sounds and keys carry on */
   window.sbPaused = false;
   listen('gfx', (p) => { window.sbPaused = !!p; document.documentElement.classList.toggle('sb-paused', !!p); if (!p) { try { window.dispatchEvent(new Event('sb-resume')); } catch (e) {} } });
-  listen('visible', (v) => { window.sbVisible = !!v; try { if (v && window.hardware && (state.tab === 'dial' || state.tab === 'drum')) window.hardware.show(state.tab); } catch (e) {} }); // back on screen: the Dial Board starts drawing again
+  listen('visible', (v) => { window.sbVisible = !!v; try { if (v && window.hardware && state.tab === 'dial') window.hardware.show(state.tab); } catch (e) {} }); // back on screen: the Dial Board starts drawing again
 })();

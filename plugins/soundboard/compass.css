@@ -2,7 +2,7 @@
    Compass sends its current style (Crystal, Movie, Green Dickhead, Red Bitch, Unnamed Bitch or Classic), light or dark, and its color and button tokens (bridge.js puts
    them on :root), so the board follows every change live. The values below are only the start-up fallback (Movie, dark).
    Arial, large text, rounded panels, Compass's 3D buttons with the silver (or the style's own) main button.
-   The Dial Board and Drum Pad keep their own desk-phone and pad looks. */
+   The Dial Board keeps its own desk-phone look. */
 :root {
   --bg: #06080c; --panel: #0f131a; --panel2: #161b24; --panel3: #212834; --line: rgba(196,218,255,.10); --line2: rgba(196,218,255,.16);
   --ink: #eef3fa; --ink2: rgba(232,240,250,.84); --ink3: rgba(222,233,247,.68); --onink: #0b0e13; --field: #090c11; --hover: #1a202a; --sel: #222a36;
@@ -72,6 +72,7 @@ input[type=search] { width: 240px; }
 .tabs button:hover, .seg button:hover { color: var(--ink); }
 .tabs button.active { color: var(--ink); background: var(--panel3); }
 :root[data-btn3d] .tabs button.active { background: var(--b-bg); color: var(--b-ink); border-color: var(--b-edge); box-shadow: inset 0 1px 0 var(--b-hi), 0 2px 5px -1px var(--b-drop); }
+.tabs button.fav-tab { font-size: 17px; line-height: 1; padding: 5px 13px; } /* owner: Favorites is just the star */
 
 /* ---------- buttons: Compass's 3D buttons (flat in Classic unless 3D is on) ---------- */
 .btn { font-size: 15px; font-weight: 700; padding: 9px 18px; border-radius: 10px; background: var(--panel2); color: var(--ink); border: 1px solid var(--line); transition: transform .08s, box-shadow .08s, filter .15s; }
@@ -159,8 +160,6 @@ dialog#impDlg { width: min(900px, 95vw); }
 .empty { inset: 260px 0 40px; }
 .empty h2 { font-size: 24px; } .empty p { font-size: 15px; }
 .drop-hint div { background: var(--dlg); border-color: var(--accent); }
-.dpad .dk { font-size: 12px; } .dpad .dn { font-size: 11.5px; }
-.card { background: var(--isl, var(--panel)); border-color: var(--isl-edge, var(--line)); }
 @media (max-width: 1100px) { .sb-tip { display: none; } }
 /* Compass is minimized or hidden: every animation holds where it is */
 html.sb-paused *, html.sb-paused *::before, html.sb-paused *::after { animation-play-state: paused !important; }
