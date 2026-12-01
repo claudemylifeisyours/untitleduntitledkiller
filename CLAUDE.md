@@ -25,6 +25,13 @@
 - The stable line (local branch fixes-145) IS main now: push it to both `fixes-145` and `main`. The old main is kept as `main-before-2026-11-30`.
 - Features from the old main (group projects, songwriting, calls/installer bundle) are rebuilt on top of this line, never the other way round.
 
+## Launch scope (owner, 2026-12-01)
+- **Feature complete.** From now on, focus on debugging and stability, not new features.
+- **The Stream is cut from launch.** Its full code is saved on the branch `stream-saved`, and in the app it is hidden behind one flag so it can come back later.
+- **Messaging stays:**
+  - It gets its own sidebar page in The Stream's place, and will be overhauled.
+  - Messages are on by default from setup, with no PIN. A PIN is optional later, for reading messages on another device.
+
 ## Naming
 - The old "Feed" is called **Social** everywhere people can see it (owner, 2026-11-29). Never bring back "Feed" as a label.
 - Social is being replaced by **The Stream** (owner, 2026-11-30): the sidebar page is The Stream, with four tabs: **Feed** (blog posts and song posts), **Stream** (songs and song search, like a streaming app), **Communities** (groups around an artist or scene) and **Messages**. "Feed" is allowed again, but only as the name of that tab.
