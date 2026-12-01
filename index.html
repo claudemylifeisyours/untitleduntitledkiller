@@ -935,6 +935,7 @@ body.dg-alt :is(#list .row, #main .acard[data-id], .dischead, #covwrap .bigcov) 
 .lib-top { align-items: flex-start; } .lib-tabs { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .store-sw { display: flex; justify-content: center; margin: 0 0 14px; }
 .seg-big button { font-size: 17px; padding: 9px 22px; }
+.lib-order button { touch-action: none; user-select: none; } .lib-order button.lt-drag { position: relative; z-index: 3; cursor: grabbing; transition: none; background: var(--panel2); color: var(--ink); border-radius: 999px; box-shadow: 0 6px 18px var(--shadow), inset 0 0 0 1px var(--line2); } .lib-order button.lt-drop { box-shadow: inset 0 0 0 2px var(--accent, #78bcff); border-radius: inherit; } /* swapping the Library tabs */
 .songs-foot { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 28px 0 8px; } .lib-collab { margin-left: 12px; } .lib-collab.on { background: var(--hover); }
 .lib-sub { display: flex; gap: 2px; padding-left: 4px; } .lib-sub button { padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--ink3); } .lib-sub button:hover { color: var(--ink); background: var(--hover); } .lib-sub button.on { color: var(--ink); background: var(--panel2); }
 .rm-why { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; } .rm-w.on { outline: 2px solid var(--acc); outline-offset: 1px; font-weight: 700; } .rm-w.on::before { content: '\2713\00a0'; } .hidc { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; } .hid-un { margin-left: 6px; } .alb-hid { margin-top: 26px; opacity: .92; }
@@ -5627,6 +5628,7 @@ function normalize() {
   if (S.storeSide !== 'market') S.storeSide = 'music';
   if (!['library', 'collection', 'cd', 'store', 'market', 'launcher', 'settings'].includes(S.view)) S.view = 'library';
   if (!['projects', 'tracks', 'mine', 'archived', 'cds', 'stats', 'artists'].includes(S.libTab)) S.libTab = 'projects';
+  if (S.prefs.libFirst !== 'mine') S.prefs.libFirst = 'projects'; if (!normalize.ran) S.libTab = S.prefs.libFirst; normalize.ran = true; /* owner: the Library opens on its first tab (drag the tabs to swap them, or Settings › Library opens on) */
   S.cds = Array.isArray(S.cds) ? S.cds : [];
   S.trash = Array.isArray(S.trash) ? S.trash.filter(x => { const keep = x && Date.now() - x.at < 30 * DAY; if (!keep && x && x.kind === 'dfile' && x.up) { try { DB.del(x.up.src); } catch (e) { } } return keep; }) : [];
   if (S.rep === true) S.rep = 'all'; if (!['all', 'one'].includes(S.rep)) S.rep = false;
@@ -7374,7 +7376,7 @@ function renderLibrary(m) {
     <div class="hact"><button class="btn th-btn" data-act="themes-open" title="Your themes" aria-label="Your themes">${ico('eye', 16)}</button><button class="btn" data-act="go-cdcreator" title="Creator">${logo(17)} Creator</button><button class="btn" data-act="qr-scan" aria-label="Scan QR" title="Scan QR">${ico('qr', 16)}</button><button class="btn" data-act="conv-open" title="Convert & download: links, videos, audio">${ico('link', 16)} Convert</button><button class="btn primary" data-act="add">${ico('upload', 16)} Add music</button></div>
     <div class="lib-sub hact-sub" role="group">${LIBTABS_EXTRA.filter(([k]) => LIB_TOP.has(k)).map(([k, l]) => `<button class="${S.libTab === k ? 'on' : ''}" data-act="libtab" data-k="${k}" aria-pressed="${S.libTab === k}">${typeof l === 'function' ? l() : l}</button>`).join('')}</div>
   </header>
-  <div class="tools lib-top"><div class="lib-tabs">${seg('libtab', [['projects', 'Projects'], ['mine', 'Albums']], S.libTab === 'shared' ? 'projects' : S.libTab, 'libtab', 'seg-big')}${['projects', 'shared'].includes(S.libTab) ? libCollabBtn() : ''}</div>
+  <div class="tools lib-top"><div class="lib-tabs">${seg('libtab', libTabOrder(), S.libTab === 'shared' ? 'projects' : S.libTab, 'libtab', 'seg-big lib-order')}${['projects', 'shared'].includes(S.libTab) ? libCollabBtn() : ''}</div>
   ${['projects', 'mine', 'archived'].includes(S.libTab) ? `<div class="lib-tools"><label class="search box">${ico('search', 16)}<input id="libq" type="search" placeholder="${S.libTab === 'mine' ? 'Search albums or artists' : 'Search projects or artists'}" value="${esc(S.libQ || '')}" autocomplete="off" aria-label="Search the library"></label>
     <label class="sel box"><span class="faint">Sort</span><select data-libsort aria-label="Sort">${[['recent', 'Recent'], ['name', 'Name'], ['artist', 'Artist'], ['year', 'Year'], ['custom', 'Custom (drag)']].map(([k, l]) => `<option value="${k}" ${(S.libSort || 'recent') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${S.libTab === 'projects' ? `<div class="seg lib-grp" role="group" aria-label="Projects view"><button class="${S.libGroup !== 'type' ? 'on' : ''}" data-act="lib-group" data-k="all" aria-pressed="${S.libGroup !== 'type'}">All together</button><button class="${S.libGroup === 'type' ? 'on' : ''}" data-act="lib-group" data-k="type" aria-pressed="${S.libGroup === 'type'}">By category</button></div>${S.libGroup === 'type' ? `<button class="btn" data-act="lib-cats" title="Choose the order of the categories">${ico('list', 15)} Order…</button>` : ''}<button class="btn fnew" data-act="fold-new" title="New folder">${ico('plus', 16)} New folder</button>` : ''}</div>` : ''}
   ${S.libTab !== 'tracks' ? '' : `<label class="search box">${ico('search', 16)}<input id="q" type="search" placeholder="Search songs" value="${esc(S.q)}" autocomplete="off"></label>
@@ -7385,6 +7387,21 @@ function renderLibrary(m) {
   const so = $('#sort'); if (so) so.value = S.sort;
 }
 /* the Collaborations button lives on the Projects tab (it opens the list and closes it again); Songs opens Undesignated first, then toggles to All songs and back, with Artists as a small link */
+/* the Library's two tabs in your order (owner): drag one onto the other to swap them; the first is the tab the Library opens on */
+const libTabOrder = () => { const L = [['projects', 'Projects'], ['mine', 'Albums']]; return (S.prefs || {}).libFirst === 'mine' ? L.reverse() : L; };
+function libFirstPick(k) { if (S.prefs.libFirst === k) return; S.prefs.libFirst = k; save(); refresh(); toast((k === 'mine' ? 'Albums' : 'Projects') + ' comes first now. The Library opens on it.'); }
+const LTD = { done: 0, cur: null };
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('.lib-order button[data-k]'); if (!b || e.button !== 0) return; LTD.cur = { b, k: b.dataset.k, x: e.clientX, id: e.pointerId, on: false }; }, true);
+document.addEventListener('pointermove', e => { const D = LTD.cur; if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.x;
+  if (!D.on) { if (Math.abs(dx) < 6) return; D.on = true; D.b.classList.add('lt-drag'); try { D.b.setPointerCapture(D.id); } catch (x) { } }
+  if (!D.b.isConnected) { D.b = document.querySelector('.lib-order button[data-k="' + D.k + '"]') || D.b; D.b.classList.add('lt-drag'); } /* the page was redrawn mid-drag: keep going with the new tab */
+  D.b.style.translate = dx + 'px 0'; const o = D.b.parentNode && D.b.parentNode.querySelector('button[data-k]:not([data-k="' + D.k + '"])'); if (!o) return;
+  const r = o.getBoundingClientRect(); D.over = e.clientX > r.left - 4 && e.clientX < r.right + 4; o.classList.toggle('lt-drop', D.over); }, true);
+function ltEnd(e) { const D = LTD.cur; if (!D || e.pointerId !== D.id) return; LTD.cur = null; if (!D.on) return;
+  document.querySelectorAll('.lib-order .lt-drop, .lib-order .lt-drag').forEach(b => { b.classList.remove('lt-drop', 'lt-drag'); b.style.translate = ''; }); D.b.classList.remove('lt-drag'); D.b.style.translate = '';
+  LTD.done = Date.now(); if (D.over && e.type === 'pointerup') libFirstPick(libTabOrder()[1][0]); }
+document.addEventListener('pointerup', ltEnd, true); document.addEventListener('pointercancel', ltEnd, true);
+document.addEventListener('click', e => { if (Date.now() - LTD.done < 400 && e.target.closest && e.target.closest('.lib-order')) { e.stopPropagation(); e.preventDefault(); } }, true); /* the end of a drag is not a click */
 const libCollabBtn = () => { const on = S.libTab === 'shared', l = LIBTABS_EXTRA.find(([k]) => k === 'shared'); return `<button class="btn lib-collab ${on ? 'on' : ''}" data-act="libtab" data-k="${on ? 'projects' : 'shared'}" aria-pressed="${on}">${ico('people', 15)} ${l ? l[1]() : 'Collaborations'}</button>`; };
 const libSongsFoot = () => { const t = S.libTab, und = t === 'undes', all = t === 'tracks', songs = und || all, cnt = typeof undesCount === 'function' ? undesCount() : 0;
   return `<div class="songs-foot">${songs ? `<button class="btn on" data-act="libtab" data-k="${und ? 'tracks' : 'undes'}" aria-label="Switch between Undesignated and All songs">${und ? 'Undesignated · ' + cnt + ' ' + ico('chevR', 14) + ' All songs' : 'All songs ' + ico('chevR', 14) + ' Undesignated'}</button>` : `<button class="btn" data-act="libtab" data-k="undes">${ico('music', 15)} Songs</button>`}${t === 'artists' ? '' : songs ? `<button class="linkbtn" data-act="libtab" data-k="artists">Artists</button>` : ''}</div>`; };
@@ -20218,6 +20235,7 @@ function renderSettings(m) {
       ${setRow('Sequels start a related family', 'New sequel starts its own family, linked to the original’s.', sw('famSequel', S.prefs.famSequel !== false, 'Sequels start a related family'))}
     </section>
     <section class="set-card box"><h2>General</h2>
+      ${setRow('Library opens on', 'The Library tab that comes first and opens when Compass Music Player starts. You can also drag one Library tab onto the other to swap them. Kept on this computer.', seg('setlibfirst', [['projects', 'Projects'], ['mine', 'Albums']], P.libFirst === 'mine' ? 'mine' : 'projects', 'pref-libfirst'))}
       ${setRow('Autoplay next song', '', sw('autoNext', P.autoNext, 'Autoplay next song'))}
       ${setRow('Digital albums', 'Download puts a copy of each album on this computer (songs stream while they download). Stream only keeps them on the server and plays from there. Each album can be changed on its own page.', seg('setsrvdl', [['dl', 'Download'], ['stream', 'Stream only']], S.prefs.srvDl === 'stream' ? 'stream' : 'dl', 'pref-srvdl'))}
       ${setRow('Now Playing card', 'Simple is a small card: cover, song, progress, previous, play and next, and keys for the tracklist and the project. Advanced has volume, shuffle, repeat, the queue and more. Switch it any time from the card\'s ··· menu. The equalizer is in the player bar and the card\'s ··· menu.', seg('setnpmode', [['simple', 'Simple'], ['advanced', 'Advanced']], dwMode(), 'pref-npmode'))}
@@ -22424,6 +22442,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'look-bg': { const mid = UI.modal && UI.modal.id; lookSet(mid, L => { L.bg = { ...(L.bg || {}), kind: k }; }); save(); openModal('look', mid); if (k === 'image' && !lookBg(mid).img) act('look-img', { dataset: {} }); break; }
     case 'look-img': { const mid = id || (UI.modal && UI.modal.id), i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async () => { const f = i.files[0]; if (!f) return; const key = 'bg:' + (mid || 'app'); try { await DB.put(key, f); } catch (e) { return toast("Couldn't save that image"); } if (srcs[key]) URL.revokeObjectURL(srcs[key]); srcs[key] = URL.createObjectURL(f); lookSet(mid, L => { L.bg = { ...(L.bg || {}), kind: 'image', img: key }; }); save(); if (UI.modal && UI.modal.kind === 'look') openModal('look', mid); }; i.click(); break; }
     case 'pref-playcol': S.prefs.playColor = k; save(); refresh(); break;
+    case 'pref-libfirst': libFirstPick(k); break;
     case 'pref-npmode': dwSetMode(k); refresh(); break;
     case 'pref-srvdl': S.prefs.srvDl = k === 'stream' ? 'stream' : 'dl'; save(); S.cols.filter(x => x.srvTok && !isSealed(x) && x.srvStream == null).forEach(x => srvStart(x)); refresh(); break; /* the default for albums that have no choice of their own */
     case 'srv-mode': { const c = col(id); if (!c || !c.srvTok) break; c.srvStream = srvMode(c) !== 'stream'; save(); if (c.srvStream) { const ids = new Set(srvPending(c).map(t => t.id)); DLQ.q = DLQ.q.filter(x => !ids.has(x)); } else srvStart(c); refresh(); break; } /* this album: stream only, or download it to this computer */
