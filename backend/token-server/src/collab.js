@@ -144,6 +144,7 @@ const folderKids = async (env, pid) => (await env.DB.prepare('SELECT id, col_id,
 async function memberView(env, acc, uid) {
   const pid = acc.pr.id, areas = {}, shown = {};
   for (const a of AREAS) { const lv = levelOf(acc, a); shown[a] = LEVELS[lv]; if (lv >= 1) areas[a] = filterArea(acc, await readArea(env, pid, a)); } // hidden areas are not even read
+  { const tl = areas.tracklist, pj = tl && tl.info && tl.info.proj; if (pj && 'cover' in pj && levelOf(acc, 'coverart') < 1) { const { cover, ...rest } = pj; areas.tracklist = { ...tl, info: { ...tl.info, proj: rest } }; } } // which cover the owner picked is part of the Cover Art area: not sent to someone who can not see it
   const folders = (await env.DB.prepare('SELECT * FROM collab_folders WHERE project = ? AND member = ? AND locked = 0').bind(pid, uid).all()).results.filter(f => levelOf(acc, f.area) >= 3 && inScope(acc, f.item));
   const mine = (await env.DB.prepare('SELECT * FROM collab_contribs WHERE project = ? AND member = ? ORDER BY created DESC LIMIT 500').bind(pid, uid).all()).results.filter(c => folders.some(f => f.id === c.folder) || c.source === 'openverse');
   const who = await people(env, [acc.pr.owner, uid]), kids = acc.pr.kind === 'folder' ? await folderKids(env, pid) : [];
@@ -177,7 +178,7 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
     shared.push(...kids); const who = await people(env, shared.map(s => s.owner));
     const counts = await Promise.all(own.map(async o => ({ m: (await db.prepare("SELECT COUNT(*) n FROM collab_members WHERE project = ? AND state = 'active'").bind(o.id).first()).n, c: (await db.prepare("SELECT COUNT(*) n FROM collab_contribs WHERE project = ? AND status IN ('pending', 'partial')").bind(o.id).first()).n })));
     return json({ owned: own.map((o, i) => ({ id: o.id, kind: o.kind || 'project', parent: o.parent || null, colId: o.col_id, name: o.name, members: counts[i].m, pending: counts[i].c })),
-      shared: shared.map(s => ({ id: s.id, kind: s.kind || 'project', parent: s.parent || null, pkAt: levelOf({ owner: false, levels: cleanLevels(jp(s.levels, {})) }, 'projectfiles') >= 1 ? s.pk_at || null : null, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
+      shared: shared.map(s => ({ id: s.id, kind: s.kind || 'project', parent: s.parent || null, upd: Math.max(s.updated || 0, s.joined || 0), pkAt: levelOf({ owner: false, levels: cleanLevels(jp(s.levels, {})) }, 'projectfiles') >= 1 ? s.pk_at || null : null, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
   }
   if (p === '/v1/collab/projects' && m === 'POST') {
     const b = await readObj(req); if (!idOk(b.colId)) return fail(400, 'Bad project');
@@ -262,6 +263,7 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
       if (items.some(i => (i.versions || []).some(v => !seen.has(i.id + ':' + v.id)))) await db.prepare('UPDATE collab_projects SET pk_at = ? WHERE id = ?').bind(now, pid).run(); } // a new package or version: recipients get the "New version available" tag
     if (ar[1] === 'tracklist' && str(clean.info.name, 200)) await db.prepare('UPDATE collab_projects SET name = ?, artist = ?, updated = ? WHERE id = ?').bind(str(clean.info.name, 200), str(clean.info.artists, 200) || acc.pr.artist || '', now, pid).run(); // the owner's real name and artist always travel with the content (a rename never leaves "Untitled project" behind)
     await env.FILES.put(`collab/${pid}/area/${ar[1]}.json`, JSON.stringify(clean), { httpMetadata: { contentType: 'application/json' } });
+    await db.prepare('UPDATE collab_projects SET updated = ? WHERE id = ?').bind(now, pid).run();
     const stmts = [db.prepare('DELETE FROM collab_files WHERE project = ? AND area = ?').bind(pid, ar[1])];
     for (const it of items) for (const f of [...it.files, ...(it.versions || []).flatMap(v => v.files)]) stmts.push(db.prepare('INSERT OR REPLACE INTO collab_files (project, key, area, item, name, size) VALUES (?, ?, ?, ?, ?, ?)').bind(pid, f.key, ar[1], it.id, f.name, f.size));
     for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90)); return json({ ok: true, items: items.length }); } }
@@ -272,6 +274,7 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
       const levels = b.levels && typeof b.levels === 'object' ? cleanLevels(b.levels) : ROLES[role].levels, scope = 'scope_item' in b ? (idOk(b.scope_item) ? b.scope_item : null) : mem.scope_item;
       await db.prepare('UPDATE collab_members SET role = ?, levels = ?, scope_item = ? WHERE project = ? AND uid = ?').bind(role, JSON.stringify(levels), scope, pid, mm[1]).run();
       await db.prepare('UPDATE collab_folders SET locked = 1 WHERE project = ? AND member = ? AND locked = 0 AND area IN (' + AREAS.filter(a => levels[a] !== C).map(a => `'${a}'`).concat("''").join(',') + ')').bind(pid, mm[1]).run(); // no longer Contribute: that area's folder closes
+      await db.prepare('UPDATE collab_projects SET updated = ? WHERE id = ?').bind(now, pid).run();
       await notify(env, mm[1], pid, 'role', null, 'Your access to ' + acc.pr.name + ' changed'); return json({ ok: true }); } } }
   if (rest === 'invites' && m === 'POST') {
     const no = ownerOnly(); if (no) return no; if (!(await planOk(env, uid))) return fail(402, 'Collaboration needs a paid plan for the project owner.');

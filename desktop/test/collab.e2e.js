@@ -89,14 +89,15 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; refresh(); }); await sleep(600);
   ok('Eddie: Library has a Collaborations tab, empty at first', await until(E, () => /Collaborations/.test((document.querySelector('.lib-sub') || {}).textContent || '') && /Nothing sent to you yet/.test((document.querySelector('#main') || {}).textContent || '')));
   await ev(E, l => { window.askText = async () => l; window.askSure = async () => true; }, LINK); await E.w.click('[data-act="co-join"]');
-  ok('Eddie: pasting the link joins the project (name, then Join)', await until(E, () => !!document.querySelector('.co-pc') && /Night Drive/.test(document.querySelector('.co-pc').textContent)));
+  ok('Eddie: pasting the link joins the project (name, then Join) and lands on its page', await until(E, () => S.view === 'collection' && /Night Drive/.test((document.querySelector('#p-name') || {}).value || '')));
+  await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; refresh(); }); await until(E, () => !!document.querySelector('.co-pc'));
   ok('Collaborations shows the owner, with her picture, and Eddie\'s role', await ev(E, () => { const c = document.querySelector('.co-pc'); return /Olivia Owner/.test(c.textContent) && /Engineer/.test(c.textContent) && !!c.querySelector('.co-bdg img'); }));
   ok('the owner is told Eddie joined (Notifications > Projects)', (await call(U.olivia, '/v1/collab/notifications')).j.items.some(i => i.kind === 'joined' && /Eddie Engineer/.test(i.text)));
 
   /* ---------- rule number one: what Eddie (Engineer) is sent ---------- */
-  await E.w.click('.co-pc');
-  ok('Eddie: the shared project opens (read-only: his role, areas and nothing to edit)', await until(E, () => /Night Drive/.test((document.querySelector('.co-ph') || {}).textContent || '') && /Engineer/.test(document.querySelector('.co-ph').textContent)));
-  const eView = await ev(E, () => ({ heads: [...document.querySelectorAll('.co-sec h3')].map(h => h.textContent), areas: Object.keys(UI.co.sh.data.areas), raw: JSON.stringify(UI.co.sh.data), html: document.querySelector('#main').textContent, edit: document.querySelectorAll('#main input:not([type=search]), #main [contenteditable]').length }));
+  await E.w.click('.co-pc'); await until(E, () => !!document.querySelector('.co-bar')); await ev(E, () => { coCurSh(); coFilesPaint(); });
+  ok('Eddie: the shared project opens as the project page (read-only: his role, areas and nothing to edit)', await until(E, () => /Night Drive/.test((document.querySelector('#p-name') || {}).value || '') && /Engineer/.test(document.querySelector('.co-bar').textContent)));
+  const eView = await ev(E, () => ({ heads: [...document.querySelectorAll('.co-sec h3')].map(h => h.textContent), areas: Object.keys(UI.co.sh.data.areas), raw: JSON.stringify(UI.co.sh.data), html: document.querySelector('#main').textContent, edit: document.querySelectorAll('#main input:not([type=search]):not([readonly]):not([disabled]), #main [contenteditable]').length }));
   ok('Eddie sees Songs, Demos, Instrumentals, Audio, Project files, Tracklist and Lyrics (the Engineer preset)', ['Songs', 'Demos', 'Instrumentals', 'Audio / stems', 'Project files', 'Tracklist & info', 'Lyrics & notes'].every(h => eView.heads.includes(h)), eView.heads);
   ok('Eddie does NOT get Cover Art, CDs or Marketing: their data is not in what was sent at all', !eView.areas.some(a => /coverart|cds|marketing/.test(a)) && !eView.raw.includes(proj.cover) && !/Cover 1/.test(eView.raw) && !eView.heads.some(h => /Cover Art|CDs|Marketing/.test(h)), eView.areas);
   const hid = await call(U.eddie, '/v1/collab/p/' + pid + '/file/art:' + proj.cover); ok('and the cover file itself is refused by the server (404)', hid.s === 404);
@@ -122,12 +123,12 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the card names the project, the owner and the role', await ev(G, () => { const c = document.querySelector('#soc-mcb .co-card'); return /Night Drive/.test(c.textContent) && /Graphic Artist/.test(c.textContent) && /Olivia/.test(c.textContent); }));
   await both(G, 'invite-card-in-dm');
   await G.w.click('#soc-mcb .co-card [data-act="co-accept"]');
-  ok('gina accepts from the card: the card shows Accepted and the project is in Collaborations', await until(G, () => /Accepted/.test((document.querySelector('#soc-mcb .co-card') || {}).textContent || '')) && (await call(U.gina, '/v1/collab/mine')).j.shared.length === 1);
+  ok('gina accepts from the card: it lands on the project page and the project is in Collaborations', await until(G, () => S.view === 'collection' && !!document.querySelector('.co-bar')) && (await call(U.gina, '/v1/collab/mine')).j.shared.length === 1);
 
   /* ---------- the Graphic Artist preset, and a different view ---------- */
   await ev(G, () => { S.view = 'library'; S.libTab = 'shared'; refresh(); }); await sleep(600); await until(G, () => !!document.querySelector('.co-pc')); await G.w.click('.co-pc');
-  await until(G, () => !!document.querySelector('.co-ph'));
-  const gView = await ev(G, () => ({ heads: [...document.querySelectorAll('.co-sec h3')].map(h => h.textContent), raw: JSON.stringify(UI.co.sh.data), text: document.querySelector('#main').textContent }));
+  await until(G, () => !!document.querySelector('.co-bar')); await ev(G, () => { coCurSh(); coFilesPaint(); });
+  const gView = await ev(G, () => ({ heads: [...document.querySelectorAll('.co-sec h3')].map(h => h.textContent), raw: JSON.stringify(UI.co.sh.data), text: document.querySelector('#coov').textContent }));
   ok('Gina (Graphic Artist) sees Cover Art and the tracklist, and no songs at all', gView.heads.includes('Cover Art') && gView.heads.includes('Tracklist & info') && !gView.heads.includes('Songs') && !gView.heads.includes('Lyrics & notes'), gView.heads);
   ok('Gina is never sent the songs, the demos or the lyrics (not even their names)', !/Alpha instrumental|PRIVATE LYRICS|alpha\.wav|Alpha\.wav/.test(gView.raw) && !/PRIVATE LYRICS/.test(gView.text), gView.raw.slice(0, 300));
   ok('Gina can see the cover picture through her signed link', await until(G, () => { const i = document.querySelector('img[data-co-img]'); return i && i.complete && i.naturalWidth > 0; }, null, 15000) || await (async () => { await ev(G, () => coImgs()); return until(G, () => { const i = document.querySelector('img[data-co-img]'); return i && i.complete && i.naturalWidth > 0; }, null, 15000); })());
@@ -146,7 +147,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   /* change one area: Demos -> Hidden; Eddie's next load has no demos at all */
   await O.w.selectOption('.co-mem[data-co-m="ueddie01"] [data-co-area="demos"]', 'hidden');
   ok('changing one area makes the role Custom', await until(O, () => { const m = document.querySelector('.co-mem[data-co-m="ueddie01"]'); return m && /Custom/.test(m.querySelector('.co-mn small').textContent) && m.querySelector('[data-co-area="demos"]').value === 'hidden'; }));
-  await ev(E, async () => { await coViewShared(UI.co.sh.pid); });
+  await ev(E, async () => { await coViewShared(UI.co.sh.pid); coCurSh(); coFilesPaint(); });
   ok('Eddie: Demos is gone from the page and from the data he received', await ev(E, () => !UI.co.sh.data.areas.demos && !/Demos/.test([...document.querySelectorAll('.co-sec h3')].map(h => h.textContent).join()) && !/Bravo\.wav/.test(JSON.stringify(UI.co.sh.data))));
   await O.w.selectOption('.co-mem[data-co-m="ueddie01"] [data-co-area="demos"]', 'view'); await sleep(600);
   await O.w.selectOption('.co-mem[data-co-m="ueddie01"] [data-co-role]', 'engineer'); await until(O, () => /Engineer/.test(document.querySelector('.co-mem[data-co-m="ueddie01"] .co-mn small').textContent)); await O.w.click('[data-act="co-close"]');
@@ -170,9 +171,9 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the badge is round, 22 px, with a panel-coloured ring', await ev(O, () => { const b = document.querySelector('#cdrgrid .co-bdg'), cs = getComputedStyle(b); return cs.borderRadius.includes('50%') && Math.round(b.getBoundingClientRect().width) === 22 && /rgb/.test(cs.boxShadow); }));
 
   /* ---------- Eddie: sees his folder, contributes (what, why, what for) ---------- */
-  await ev(E, async () => { await coViewShared(UI.co.sh.pid); }); await sleep(400);
+  await ev(E, async () => { await coViewShared(UI.co.sh.pid); coCurSh(); coFilesPaint(); }); await sleep(400);
   ok('Eddie: Songs now says Your folder: Eddie mixes, with a Contribute button; View areas have none', await ev(E, () => { const secs = [...document.querySelectorAll('.co-sec')], f = n => secs.find(s => s.querySelector('h3').textContent === n); return /Eddie mixes/.test(f('Songs').textContent) && !!f('Songs').querySelector('[data-act="co-contrib"]') && !f('Instrumentals').querySelector('[data-act="co-contrib"]') && !f('Lyrics & notes').querySelector('[data-act="co-contrib"]'); }));
-  await E.w.click('[data-act="co-contrib"][data-k="songs"]');
+  await E.w.click('#coov [data-act="co-contrib"][data-k="songs"]');
   ok('the contribution form opens (folder, item, files, what, why, what for)', await until(E, () => !!document.querySelector('#cf-what') && !!document.querySelector('#cf-why') && !!document.querySelector('#cf-for') && !!document.querySelector('#cf-item') && /Eddie mixes/.test(document.querySelector('.co-form').textContent)));
   await E.w.click('[data-act="co-submit"]'); ok('sending with nothing filled in asks for it', await until(E, () => /Describe the changes and the reason/.test((document.querySelector('#cf-err') || {}).textContent || '')));
   await E.w.fill('#cf-what', 'Louder vocals in the second verse'); await E.w.fill('#cf-why', 'They were buried under the guitars'); await E.w.click('[data-act="co-submit"]');
@@ -192,6 +193,8 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the server holds it: who, role, item, what, why, what for, pending, two files', c1 && c1.member === 'ueddie01' && c1.role === 'engineer' && c1.item === proj.a && c1.what === 'Louder vocals in the second verse' && /buried/.test(c1.why) && c1.for_what === 'Mixing improvements' && c1.status === 'pending' && JSON.parse(c1.files).length === 2, c1);
   { const ob = (await db.prepare("SELECT bytes FROM cloud_users WHERE uid = 'uolivia1'").first()) || {}, eb = (await db.prepare("SELECT bytes FROM cloud_users WHERE uid = 'ueddie01'").first()) || { bytes: 0 }, R = await mf.getR2Bucket('FILES'), n = (await R.list({ prefix: 'users/uolivia1/collab/' })).objects.reduce((a, o) => a + o.size, 0);
     ok('it counts against the OWNER\'s storage, not Eddie\'s', n > 0 && ob.bytes - store0.o >= n && eb.bytes === store0.e, { ob, eb, n, store0 }); }
+  ok('Eddie sees on the page that his contribution is waiting for the owner', await ev(E, () => /1 contribution · waiting for Olivia/.test(document.querySelector('.co-bar').textContent)));
+  await ev(E, () => { coCurSh(); coFilesPaint(); });
   ok('Eddie sees it in his list: waiting for the owner', await ev(E, () => /Louder vocals/.test(document.querySelector('.co-mine').textContent) && /Waiting for the owner/.test(document.querySelector('.co-mine').textContent)));
 
   /* ---------- the owner: Notifications > Projects, the badge in the folder, review ---------- */
@@ -247,8 +250,8 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('...while the earlier commits (no Overwrite) never replaced anything', !JSON.parse((await db.prepare('SELECT history FROM collab_contribs WHERE id = ?').bind(c1.id).first()).history).some(h => h.overwrite));
 
   /* ---------- Gina: a cover idea, committed; the badge on the quick view cover ---------- */
-  await ev(G, async () => { await coViewShared(UI.co.sh.pid); });
-  await G.w.click('[data-act="co-contrib"][data-k="coverart"]'); await until(G, () => !!document.querySelector('#cf-what'));
+  await ev(G, async () => { await coViewShared(UI.co.sh.pid); coCurSh(); coFilesPaint(); });
+  await G.w.click('#coov [data-act="co-contrib"][data-k="coverart"]'); await until(G, () => !!document.querySelector('#cf-what'));
   await chooseFiles(G, [{ name: 'cover idea.png', type: 'image/png', buf: COVER }], '[data-act="co-pick"]'); await G.w.fill('#cf-what', 'A new cover idea'); await G.w.fill('#cf-why', 'Warmer colours'); await G.w.selectOption('#cf-for', 'New cover idea'); await G.w.click('[data-act="co-submit"]');
   ok('Gina sent a cover idea', await until(G, () => !document.querySelector('#coov') && (window.__t || []).some(t => /Sent to Olivia/.test(t))));
   await ev(O, () => coSync(true)); await sleep(1500); const gc = (await db.prepare("SELECT id FROM collab_contribs WHERE member = 'ugina001'").first()).id;
@@ -281,7 +284,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     ok('Gina (Project files hidden) gets 404 for it, and does not see it listed', (await dl(U.gina)).s === 404 && !JSON.stringify((await call(U.gina, '/v1/collab/p/' + pid)).j).includes('Alpha loops')); }
   ok('the quick path: a collaborator folder opens in the Content Drawer from the Track Menu', await (async () => { await O.w.click('#modal .co-tmf'); await sleep(700); return await ev(O, () => !UI.modal && drwOpenNow() && !!drwParse(DRW.loc).fid); })());
   await ev(O, () => { try { dwOpen(false); } catch (e) { } });
-  await ev(E, async () => { await coViewShared(UI.co.sh.pid); });
+  await ev(E, async () => { await coViewShared(UI.co.sh.pid); coCurSh(); coFilesPaint(); });
   ok('Eddie: the folder and his contributions are gone from his view, and the Contribute button with them', await ev(E, () => UI.co.sh.data.folders.length === 0 && UI.co.sh.data.contribs.length === 0 && !document.querySelector('[data-act="co-contrib"]')));
   ok('Eddie: the server refuses a new contribution into the locked folder (403)', (await call(U.eddie, '/v1/collab/p/' + pid + '/contribs', { body: { area: 'songs', folder: FE, item: proj.a, what: 'x', why: 'y', files: [{ name: 'a.wav', size: 3 }] } })).s === 403);
   ok('Eddie can still see and play the songs he is allowed (only his folder is locked)', await ev(E, () => !!UI.co.sh.data.areas.songs && UI.co.sh.data.areas.songs.items.length === 1 && !!UI.co.sh.data.areas.demos));
