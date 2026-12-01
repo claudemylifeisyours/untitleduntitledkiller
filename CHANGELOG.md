@@ -27,6 +27,10 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Digital albums: Hide keeps an album you own but takes it out of Albums and the sidebar (Library › Albums shows it under Hidden, with Unhide). Remove from library takes it off your devices and frees the space its songs used; it stays yours and comes back with Restore in Settings › Removed albums. On desktop and on the web or phone app, and the same on all your devices. Removing asks why, optionally. Worker migration 042 (migrations-042-library-removals.sql) is needed.
 - Admin panel (Removals page): who hid or removed which album, when, why and how much they had listened, with filters and totals per release. The artists site shows each release's removals and hides as totals with the reasons, never who.
 
+## 2.0.178 · 2026-12-01
+
+- Showcase pictures: product shots of your CD or vinyl from the real 3D model (front, back, open case, 3/4 hero, disc alone, record half out, flat lay, or the current view). Choose the background (transparent, colour, studio or blurred cover), shadow, shape, resolution up to 4K, and PNG or JPG, as files or one zip. Find it in the Creator's Export menu and in the Showcase item on a design's menu.
+
 ## 2.0.177 · 2026-12-01
 
 - Alternate versions: an Alternates folder sits next to Undesignated and Instrumentals. In a song's Track Menu, Create alternate version or Link alternate version makes it the child of another song, with its own DAW link and versions. The parent shows how many alternates it has.
