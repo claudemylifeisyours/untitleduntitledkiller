@@ -21,7 +21,7 @@ for (const [uid, h, name] of [['owner0001', 'olivia', 'Olivia Owner'], ['enginee
   await db.prepare('INSERT INTO profiles (uid, handle, name, joined, avatar) VALUES (?, ?, ?, ?, ?)').bind(uid, h, name, Date.now(), 'pub/avatars/' + uid + '/' + 'a'.repeat(24) + '.webp').run();
 
 /* ---------- setup: the owner opens a project and publishes areas ---------- */
-const st = await api(E, '/v1/collab/status'); ok('status: areas and role presets come from the server', st.s === 200 && st.j.areas.length === 10 && st.j.roles.length === 7 && st.j.roles.find(r => r.id === 'engineer').levels.songs === 'contribute' && st.j.roles.find(r => r.id === 'collaborator').levels.songs === 'hidden' && st.j.roles.find(r => r.id === 'collaborator').levels.tracklist === 'view', st.j);
+const st = await api(E, '/v1/collab/status'); ok('status: areas and role presets come from the server', st.s === 200 && st.j.areas.length === 10 && st.j.roles.length === 8 && st.j.roles.find(r => r.id === 'engineer').levels.songs === 'contribute' && st.j.roles.find(r => r.id === 'collaborator').levels.songs === 'hidden' && st.j.roles.find(r => r.id === 'collaborator').levels.tracklist === 'view', st.j);
 ok('signed out is refused', (await api(null, '/v1/collab/mine')).s === 401);
 const proj = await api(O, '/v1/collab/projects', { body: { colId: 'col1', name: 'Night Drive', artist: 'Olivia' } }); const PID = proj.j.id; ok('the owner opens a project', proj.s === 200 && /^cp_/.test(PID), proj);
 ok('opening it again gives the same project', (await api(O, '/v1/collab/projects', { body: { colId: 'col1', name: 'Night Drive' } })).j.id === PID);
