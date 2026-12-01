@@ -20,9 +20,9 @@
 //   POST   /v1/me/releases/:id/cover {data}            the cover: { data: 'data:image/(jpeg|png|webp);base64,...' }
 //   GET    /v1/me/library  |  /v1/me/library/:colId   my cloud library's projects | one project's songs (what the desktop app synced)
 //   POST   /v1/me/releases/:id/import {colId, songs?, cover?}   copy that project's cover and songs into the release (inside the cloud)
-//   POST   /v1/me/releases/:id/file {name, data}       a song up to 8 MB: { data: base64 }; bigger songs: mpu below
+//   POST   /v1/me/releases/:id/file {name, data}       a song up to 8 MB: { data: base64 } (or raw bytes: application/octet-stream, ?name=); bigger songs: mpu below
 //   POST   /v1/me/releases/:id/mpu {name}              start a big song (5 MiB parts)  -> { uploadId }
-//   POST   /v1/me/releases/:id/mpu/:n {name, uploadId, data}   one part (exactly 5 MiB, the last may be smaller) -> { partNumber, etag }
+//   POST   /v1/me/releases/:id/mpu/:n {name, uploadId, data}   one part (exactly 5 MiB, the last may be smaller) -> { partNumber, etag }; or raw bytes, ?name=&uploadId=
 //   POST   /v1/me/releases/:id/mpu/done {name, uploadId, parts}   |  POST .../mpu/abort {name, uploadId}
 //   POST   /v1/me/releases/:id/file/delete {name}      remove a song
 //   POST   /v1/me/releases/:id/file/rename {from, to}  rename a song (one copy)
@@ -107,6 +107,9 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
   if (!mine && !adm && !pub) return null;
   const DB = env.DB; let _b; const jbody = async () => _b !== undefined ? _b : (_b = await req.json().then(v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}).catch(() => ({})));
   const big = (max) => { const cl = +(req.headers.get('content-length') || 0); return cl > max; };
+  // a song or part can also come as raw bytes (application/octet-stream, details in the query string): the artist site sends release zips this way, without base64
+  const raw = (req.headers.get('content-type') || '').split(';')[0].trim() === 'application/octet-stream', rawq = () => { const q = new URL(req.url).searchParams; return { name: q.get('name'), uploadId: q.get('uploadId') }; };
+  const rawBody = async max => { const a = await req.arrayBuffer().catch(() => null); return a && a.byteLength <= max ? new Uint8Array(a) : a ? new Uint8Array(max + 1) : null; };
 
   /* a baked vinyl panel: public once the release is in the Store; drafts only for their creator, an owner of a copy and admins (releaseSeen) */
   if (pub) {
@@ -298,8 +301,8 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     await audit(env, user, 'release-import', id, { col: c.id, songs: added.length, cover }); return json({ ok: true, added, skipped, cover, release: relOut(rel) });
   }
   if (sub === 'file' && m === 'POST') {
-    if (big(MAX_SMALL * 1.4 + 1000)) return fail(413, 'Songs over 8 MB are sent in parts'); const b = await jbody(), name = songName(b.name); if (!name) return fail(400, 'Use a song file: WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF');
-    const u = typeof b.data === 'string' ? b64(b.data) : null; if (!u || !u.length) return fail(400, 'Send { name, data: base64 }'); if (u.length > MAX_SMALL) return fail(413, 'Songs over 8 MB are sent in parts');
+    if (big(MAX_SMALL * 1.4 + 1000)) return fail(413, 'Songs over 8 MB are sent in parts'); const b = raw ? rawq() : await jbody(), name = songName(b.name); if (!name) return fail(400, 'Use a song file: WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF');
+    const u = raw ? await rawBody(MAX_SMALL) : typeof b.data === 'string' ? b64(b.data) : null; if (!u || !u.length) return fail(400, 'Send { name, data: base64 }'); if (u.length > MAX_SMALL) return fail(413, 'Songs over 8 MB are sent in parts');
     const list = files(); if (!list.includes(name) && list.length >= MAX_FILES) return fail(409, 'That is the most songs a release can have');
     await env.FILES.put(`releases/${id}/${name}`, u, { httpMetadata: { contentType: AUDIO[ext(name)] } }); await setFiles(list.includes(name) ? list : [...list, name]); return json({ ok: true, files: files() });
   }
@@ -336,8 +339,8 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     if (await hit(env, user.uid + ':relmpu', 60, 3600e3)) return fail(429, 'Slow down a little');
     const up = await env.FILES.createMultipartUpload(`releases/${id}/${name}`, { httpMetadata: { contentType: AUDIO[ext(name)] } }); return json({ ok: true, uploadId: up.uploadId, part: PART }); }
   { const mp = sub.match(/^mpu\/(\d{1,3})$/); if (mp && m === 'POST') {
-    if (big(PART * 1.4 + 1000)) return fail(413, 'A part is 5 MiB'); const b = await jbody(), name = songName(b.name), n = +mp[1]; if (!name || !(n >= 1 && n <= MAX_PARTS) || typeof b.uploadId !== 'string' || b.uploadId.length > 400) return fail(400, 'Bad part');
-    const u = typeof b.data === 'string' ? b64(b.data) : null; if (!u || !u.length || u.length > PART) return fail(400, 'A part is up to 5 MiB');
+    if (big(PART * 1.4 + 1000)) return fail(413, 'A part is 5 MiB'); const b = raw ? rawq() : await jbody(), name = songName(b.name), n = +mp[1]; if (!name || !(n >= 1 && n <= MAX_PARTS) || typeof b.uploadId !== 'string' || b.uploadId.length > 400) return fail(400, 'Bad part');
+    const u = raw ? await rawBody(PART) : typeof b.data === 'string' ? b64(b.data) : null; if (!u || !u.length || u.length > PART) return fail(400, 'A part is up to 5 MiB');
     const r = await env.FILES.resumeMultipartUpload(`releases/${id}/${name}`, b.uploadId).uploadPart(n, u); return json({ ok: true, partNumber: r.partNumber, etag: r.etag }); } }
   if (sub === 'mpu/done' && m === 'POST') { const b = await jbody(), name = songName(b.name); if (!name || typeof b.uploadId !== 'string' || !Array.isArray(b.parts) || !b.parts.length || b.parts.length > MAX_PARTS) return fail(400, 'Bad upload');
     const parts = b.parts.map(x => ({ partNumber: +x.partNumber, etag: String(x.etag || '') })); if (parts.some(x => !(x.partNumber >= 1 && x.partNumber <= MAX_PARTS) || !x.etag)) return fail(400, 'Bad parts');

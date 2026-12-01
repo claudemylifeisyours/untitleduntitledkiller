@@ -22,7 +22,7 @@ input, select, textarea { font: inherit; color: var(--ink); background: var(--pa
 label { display: block; font-weight: 700; margin: 12px 0 4px; } .chk { display: flex; align-items: center; gap: 8px; } .chk input { width: 20px; min-height: 20px; height: 20px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .gap { margin-top: 14px; }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); font-size: 13px; font-weight: 700; color: var(--ink2); } .badge.ok { color: var(--ok); border-color: var(--ok); } .badge.bad { color: var(--bad); border-color: var(--bad); } .badge.acc { color: var(--acc); border-color: var(--acc); }
-.msg { min-height: 22px; margin: 8px 0 0; font-weight: 700; color: var(--ok); } .msg.bad { color: var(--bad); } .busy { padding: 10px 14px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; }
+.msg { min-height: 22px; margin: 8px 0 0; font-weight: 700; color: var(--ok); } .msg.bad { color: var(--bad); } .busy:not([hidden]) { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .busy .bt { flex: 1; } .busy { padding: 10px 14px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; }
 table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); } th { color: var(--ink3); font-size: 13px; text-transform: uppercase; letter-spacing: .05em; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; } .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; } .stat b { display: block; font-size: 26px; } .stat span { color: var(--ink3); font-size: 14px; }
 .chart { width: 100%; height: 150px; display: block; } .chart rect { fill: var(--acc); } .chart text { fill: var(--ink3); font-size: 11px; } .chart line { stroke: var(--line); }
@@ -45,10 +45,13 @@ if (DEV) { // local tests only: the Worker runs with DEV_AUTH=1 and takes a dev:
 } else { firebase.initializeApp(CFG); auth = firebase.auth(); }
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 var usd = function (c) { return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-async function api(path, opt) { opt = opt || {}; var t = await auth.currentUser.getIdToken(); var r = await fetch(path, { method: opt.method || (opt.body !== undefined ? 'POST' : 'GET'), headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: opt.body !== undefined ? JSON.stringify(opt.body) : undefined });
+async function api(path, opt) { opt = opt || {}; var t = await auth.currentUser.getIdToken(), raw = opt.raw !== undefined; // raw: a Blob sent as it is (no base64), its details in the query string
+  var r = await fetch(path, { method: opt.method || (opt.body !== undefined || raw ? 'POST' : 'GET'), headers: { Authorization: 'Bearer ' + t, 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }, body: raw ? opt.raw : opt.body !== undefined ? JSON.stringify(opt.body) : undefined, signal: opt.signal });
   var j = await r.json().catch(function () { return {}; }); if (!r.ok) { var e = new Error(j.error || 'Something went wrong (' + r.status + ')'); e.code = j.code; e.data = j; throw e; } return j; }
 var say = function (t, bad) { var e = $('#msg'); if (e) { e.textContent = t || ''; e.className = 'msg' + (bad ? ' bad' : ''); } };
-var busy = function (t) { var e = $('#busy'); if (e) { e.textContent = t || ''; e.hidden = !t; } $$('#view button, #view input, #view select, #view textarea').forEach(function (b) { b.disabled = !!t; }); };
+var CANCEL = null; // set while a long job (reading or sending a release zip) can be stopped: busy() then shows a Cancel button
+var busy = function (t) { var e = $('#busy'), x = null; if (e) { if (!e.querySelector('.bt')) e.innerHTML = '<span class="bt"></span><button class="sm" id="busyx" hidden>Cancel</button>'; e.querySelector('.bt').textContent = t || ''; e.hidden = !t; x = e.querySelector('#busyx'); x.hidden = !(t && CANCEL); x.onclick = function () { if (CANCEL) CANCEL(); }; }
+  $$('#view button, #view input, #view select, #view textarea').forEach(function (b) { b.disabled = !!t; }); if (x) x.disabled = false; };
 var dataUrl = function (b) { return new Promise(function (res, rej) { var f = new FileReader(); f.onload = function () { res(String(f.result)); }; f.onerror = function () { rej(new Error("Couldn't read that file")); }; f.readAsDataURL(b); }); };
 var AUDIO = /\.(wav|mp3|m4a|aac|flac|ogg|opus|aif|aiff)$/i, song = function (n) { return n.replace(/\.[^.]+$/, '').replace(/^\d+\s*[-.]?\s*/, ''); };
 var ME = null, RELS = [], SALES = null, OPEN = null, PUB = null, REN = -1, REP = null, VOPEN = -1, VERS = {}, VJ = '';
@@ -63,6 +66,7 @@ async function boot() { try { ME = await api('/v1/me/partner'); var l = await ap
 addEventListener('hashchange', function () { IMP = null; route(); });
 function route() { REP = null; VOPEN = -1; VJ = ''; VERS = {}; var h = location.hash.replace(/^#\/?/, '').split('/'); if (h[0] === 'r' && h[1]) { OPEN = decodeURIComponent(h[1]); return drawEdit(); } if (h[0] === 'new') { OPEN = null; return drawNew(); } OPEN = null; PUB = null; drawHome(); }
 var go = function (h) { if (location.hash === h) route(); else location.hash = h; };
+var openNow = function (id) { var h = '#/r/' + encodeURIComponent(id); if (location.hash !== h) history.pushState(null, '', h); route(); }; // drawn right away, so a message said next stays on screen
 async function reload() { var l = await api('/v1/me/releases'); RELS = l.releases || []; SALES = await api('/v1/me/sales'); }
 
 /* ---------- home: status, sales, releases ---------- */
@@ -90,7 +94,7 @@ document.addEventListener('click', function (e) { var b = e.target.closest('[dat
 
 /* ---------- new release ---------- */
 function drawNew() { var who = ''; $('#view').innerHTML = '<p class="crumb"><a data-a="home">Music Store for Artists</a> › New release</p><div class="card"><h2>New release</h2><p class="faint">It starts as a draft. Add the cover and songs, then publish it.</p><label for="n-title">Title</label><input id="n-title" maxlength="200" autocomplete="off"><label for="n-artist">Artist name</label><input id="n-artist" maxlength="200" autocomplete="off" value="' + esc(who) + '">'
-  + '<div class="msg" id="msg"></div><div class="row gap"><button class="main" data-a="create">Create the draft</button><button data-a="home">Cancel</button></div></div>' + impCard(); hookImp(); IMP = null;
+  + '<div class="busy gap" id="busy" role="status" hidden></div><div class="msg" id="msg"></div><div class="row gap"><button class="main" data-a="create">Create the draft</button><button data-a="home">Cancel</button></div></div>' + impCard(); hookImp(); IMP = null;
   var f = RELS[0]; if (f && !$('#n-artist').value) $('#n-artist').value = f.artist; $('#n-title').focus(); }
 
 /* ---------- edit ---------- */
@@ -162,7 +166,7 @@ async function loadRmv(id) { var box = $('#rmv'); if (!box) return; try { var d 
     box.innerHTML = '<p class="small"><b>' + d.removals + '</b> removed from a library · <b>' + d.hides + '</b> hidden · <b>' + d.restores + '</b> put back</p>'
       + (d.removals ? '<p class="small">Before removing it, people had listened for <b>' + rmDur(d.avgListenSecs) + '</b> on average (' + d.avgPlays + ' plays, ' + d.avgSongsPlayed + ' songs played), after <b>' + Math.round(d.avgDaysOwned) + '</b> days. ' + d.neverPlayedPct + '% never played it.</p><p class="small" style="margin-bottom:0">Why they removed it</p><ul style="margin:4px 0 0;padding-left:22px">' + rs + '</ul>' : '')
       + '<p class="faint small">Totals only. You never see who, and owners keep their copy.</p>'; } catch (e) { var b = $('#rmv'); if (b) b.innerHTML = '<p class="faint small">' + esc(e.message) + '</p>'; } }
-async function loadVers(id, quiet) { try { var d = await api('/v1/me/releases/' + encodeURIComponent(id) + '/versions'), m = {}; (d.songs || []).forEach(function (s) { m[s.song] = s.versions; }); var j = JSON.stringify(m); if (j !== VJ && OPEN === id) { VJ = j; VERS = m; if (!quiet) drawEdit(); } } catch (e) { } }
+async function loadVers(id, quiet) { try { var d = await api('/v1/me/releases/' + encodeURIComponent(id) + '/versions'), m = {}; (d.songs || []).forEach(function (s) { m[s.song] = s.versions; }); var j = JSON.stringify(m); if (j !== VJ && OPEN === id) { VJ = j; VERS = m; if (!quiet) { var km = $('#msg'), kt = km && km.textContent, kc = km && km.className; drawEdit(); km = $('#msg'); if (kt && km && !km.textContent) { km.textContent = kt; km.className = kc; } } /* keep a message just said ("12 songs added") */ } } catch (e) { } }
 async function replaceSong(id, name, f, note, keep) { var base = '/v1/me/releases/' + encodeURIComponent(id), P = 5 * 1024 * 1024, o = { name: name, note: note, keepOlder: keep };
   if (f.size <= 8e6) return api(base + '/replace', { body: Object.assign({ data: (await dataUrl(f)).split(',')[1] }, o) });
   var st = await api(base + '/replace/mpu', { body: { name: name } }), parts = [], total = Math.ceil(f.size / P);
@@ -170,7 +174,10 @@ async function replaceSong(id, name, f, note, keep) { var base = '/v1/me/release
     return await api(base + '/replace/mpu/done', { body: Object.assign({ vid: st.vid, uploadId: st.uploadId, parts: parts }, o) }); } catch (e) { await api(base + '/replace/mpu/abort', { body: { name: name, vid: st.vid, uploadId: st.uploadId } }).catch(function () { }); throw e; } }
 
 /* ---------- actions ---------- */
-async function guard(label, fn) { busy(label); try { await fn(); } catch (e) { busy(''); say(e.message, true); return; } busy(''); }
+async function guard(label, fn) { busy(label); try { await fn(); } catch (e) { CANCEL = null; busy(''); say(e.stopped ? 'Stopped.' : e.message, !e.stopped); return; } CANCEL = null; busy(''); }
+/* a job that can be stopped: Cancel aborts the request in flight and the next step throws { stopped } */
+function job() { var j = { off: false, ac: new AbortController() }; CANCEL = function () { j.off = true; j.ac.abort(); CANCEL = null; busy('Stopping…'); }; j.check = function () { if (j.off) { var e = new Error('Stopped'); e.stopped = true; throw e; } }; busy(($('#busy .bt') || {}).textContent || 'Working…'); return j; }
+var tick = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
 var ACT = {
   home: function () { go('#/'); }, new: function () { go('#/new'); }, open: function (id) { go('#/r/' + encodeURIComponent(id)); },
   apply: function (id, k, b) { b.disabled = true; api('/v1/me/partner/apply', { body: { note: ($('#app-note') || {}).value || '' } }).then(function () { return boot(); }).catch(function (e) { say(e.message, true); b.disabled = false; }); },
@@ -199,11 +206,13 @@ var ACT = {
 function move(i, d) { var r = rel(), au = (r.files || []).filter(function (f) { return AUDIO.test(f); }), j = i + d; if (j < 0 || j >= au.length) return; var t = au[i]; au[i] = au[j]; au[j] = t; var n = 0;
   guard('Saving the order…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/tracklist', { body: { order: (r.files || []).map(function (f) { return AUDIO.test(f) ? au[n++] : f; }) } }); await reload(); drawEdit(); }); }
 async function doCover(f) { if (f.size > 8e6) return say('Keep the cover under 8 MB', true); var r = rel(); guard('Uploading the cover…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/cover', { body: { data: await dataUrl(f) } }); await reload(); drawEdit(); say('Cover saved'); }); }
-async function uploadSong(id, f) { var base = '/v1/me/releases/' + encodeURIComponent(id), P = 5 * 1024 * 1024;
-  if (f.size <= 8e6) return api(base + '/file', { body: { name: f.name, data: (await dataUrl(f)).split(',')[1] } });
-  var st = await api(base + '/mpu', { body: { name: f.name } }), parts = [], total = Math.ceil(f.size / P);
-  try { for (var n = 1; n <= total; n++) { busy(f.name + ': part ' + n + ' of ' + total + '…'); var pr = await api(base + '/mpu/' + n, { body: { name: f.name, uploadId: st.uploadId, data: (await dataUrl(f.slice((n - 1) * P, n * P))).split(',')[1] } }); parts.push({ partNumber: pr.partNumber, etag: pr.etag }); }
-    await api(base + '/mpu/done', { body: { name: f.name, uploadId: st.uploadId, parts: parts } }); } catch (e) { await api(base + '/mpu/abort', { body: { name: f.name, uploadId: st.uploadId } }).catch(function () { }); throw e; } }
+async function uploadSong(id, f, name, J, label) { // f: a File or Blob (a zip entry is a slice of the zip: nothing is copied); sent as raw bytes, 5 MiB at a time
+  var base = '/v1/me/releases/' + encodeURIComponent(id), P = 5 * 1024 * 1024, sig = J && J.ac.signal, q = function (o) { return '?' + Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); }; name = name || f.name;
+  if (f.size <= 8e6) { busy((label || name) + '…'); return api(base + '/file' + q({ name: name }), { raw: f, signal: sig }); }
+  var st = await api(base + '/mpu', { body: { name: name } }), parts = [], total = Math.ceil(f.size / P);
+  try { for (var n = 1; n <= total; n++) { if (J) J.check(); busy((label || name) + ': ' + Math.floor((n - 1) * 100 / total) + '% (part ' + n + ' of ' + total + ')…'); var pr = await api(base + '/mpu/' + n + q({ name: name, uploadId: st.uploadId }), { raw: f.slice((n - 1) * P, n * P), signal: sig }); parts.push({ partNumber: pr.partNumber, etag: pr.etag }); }
+    if (J) J.check();
+    await api(base + '/mpu/done', { body: { name: name, uploadId: st.uploadId, parts: parts } }); } catch (e) { await api(base + '/mpu/abort', { body: { name: name, uploadId: st.uploadId } }).catch(function () { }); if (J && J.off) e.stopped = true; throw e; } }
 async function doSongs(files) { var r = rel(), list = files.filter(function (f) { return AUDIO.test(f.name); }); if (!list.length) return say('Choose song files (WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF)', true);
   list.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
   guard('Uploading…', async function () { for (var i = 0; i < list.length; i++) { busy('Uploading ' + list[i].name + ' (' + (i + 1) + ' of ' + list.length + ')…'); await uploadSong(r.id, list[i]); } await reload(); drawEdit(); say(list.length + ' song' + (list.length === 1 ? '' : 's') + ' added'); }); }
@@ -217,7 +226,7 @@ async function toPng(blob) { var bmp = await createImageBitmap(blob), sc = Math.
 async function doKit(kind, files) {
   var r = rel(), panels = {}, skipped = [];
   guard('Reading the files…', async function () {
-    var all = []; for (var i = 0; i < files.length; i++) { var f = files[i]; if (/\.zip$/i.test(f.name)) { var z = await JSZip.loadAsync(f); var names = Object.keys(z.files).filter(function (n) { return !z.files[n].dir && /\.(png|jpe?g)$/i.test(n) && !/__MACOSX/.test(n); }); for (var j = 0; j < names.length; j++) all.push([names[j], await z.files[names[j]].async('blob')]); } else if (/\.(png|jpe?g)$/i.test(f.name)) all.push([f.name, f]); }
+    var all = []; for (var i = 0; i < files.length; i++) { var f = files[i]; if (/\.zip$/i.test(f.name)) { var z = await zipOpen(f), ims = z.entries.filter(function (e) { return !e.dir && /\.(png|jpe?g)$/i.test(e.name) && !/__MACOSX/.test(e.name) && e.size < 80e6; }); for (var j = 0; j < ims.length; j++) { all.push([ims[j].name, await zipBlob(z, ims[j])]); await tick(); } } else if (/\.(png|jpe?g)$/i.test(f.name)) all.push([f.name, f]); }
     all.forEach(function (x) { var k = panelKey(kind, x[0]); if (k) panels[k] = x[1]; else skipped.push(x[0].split('/').pop()); });
     var keys = Object.keys(panels); if (!keys.length) throw new Error('No panels found. Name the files like the CD Creator does (for vinyl: Sleeve front, Sleeve back, Sleeve spine, Inner sleeve, Inner sleeve back, Label side A, Label side B).');
     var base = '/v1/me/releases/' + encodeURIComponent(r.id) + '/kit/' + kind; await api(base, { method: 'DELETE' }).catch(function () { });
@@ -245,19 +254,61 @@ function tracklistOf(text, isJson) { // a tracklist text file (one song per line
     l = l.replace(/^\s*\d{1,3}\s*[-.):]?\s+/, '').replace(/\s+\d{1,2}:\d{2}\s*$/, '').trim(); if (l && !/^(track ?list|tracks|songs)\s*:?$/i.test(l)) out.push(l); });
   return out.length || meta.title || meta.artist ? { list: out, meta: meta } : null; }
 function folderMeta(n) { var t = String(n || '').replace(/\.zip$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim(), m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(t); return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: '', title: t }; }
-async function readZip(file) {
-  var z = await JSZip.loadAsync(file), ents = Object.keys(z.files).filter(function (n) { var b = n.split('/').pop(); return !z.files[n].dir && !/__MACOSX/.test(n) && b && b[0] !== '.'; }), notes = [];
-  var tops = {}; ents.forEach(function (n) { tops[n.indexOf('/') > 0 ? n.split('/')[0] : ''] = 1; }); var tk = Object.keys(tops), fm = folderMeta(tk.length === 1 && tk[0] ? tk[0] : file.name);
-  var audio = ents.filter(function (n) { return AUDIO.test(n); }), imgs = ents.filter(function (n) { return IMGX.test(n); }), txts = ents.filter(function (n) { return /\.(txt|json)$/i.test(n); });
-  if (!audio.length) throw new Error('No songs found in that zip. Put the WAV, MP3, FLAC… files in it.');
-  var tl = null; for (var i = 0; i < txts.length && !tl; i++) { var b = txts[i].split('/').pop(); if (/(track|song|playlist|release|album|info|meta)/i.test(b)) tl = tracklistOf(await z.files[txts[i]].async('string'), /\.json$/i.test(b)); }
-  var cover = null; if (imgs.length) { var best = null; for (var k = 0; k < imgs.length; k++) { var bl = await z.files[imgs[k]].async('blob'); bl = new Blob([bl], { type: /\.png$/i.test(imgs[k]) ? 'image/png' : /\.webp$/i.test(imgs[k]) ? 'image/webp' : 'image/jpeg' }); var want = /^(cover|folder|front|artwork|album|art)\b/i.test(imgs[k].split('/').pop()); if (!best || (want && !best.want) || (want === best.want && bl.size > best.blob.size)) best = { name: imgs[k], blob: bl, want: want }; } cover = best; }
-  var songs = []; for (var s = 0; s < audio.length; s++) { var e = z.files[audio[s]], base = audio[s].split('/').pop(), x = { path: audio[s], ext: (base.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase(), size: (e._data && e._data.uncompressedSize) || 0 };
+/* a zip is read in place: only its directory (at the end of the file) is loaded. A song stored in the zip is a slice of the zip file (nothing copied);
+   a compressed one is unpacked as a stream. Big release zips (GBs of WAVs) never sit in memory and the page keeps responding. */
+var ZBAD = "That file isn't a zip, or it is damaged (maybe it didn't finish downloading). Make the zip again and try once more.";
+async function zipOpen(file) {
+  if (!file || file.size < 22) throw new Error(ZBAD);
+  var u32 = function (v, o) { return v.getUint32(o, true); }, u16 = function (v, o) { return v.getUint16(o, true); }, big = function (v, o) { return u32(v, o) + u32(v, o + 4) * 4294967296; };
+  var tl = Math.min(file.size, 65557 + 20), t0 = file.size - tl, tv = new DataView(await file.slice(t0).arrayBuffer()), e = -1;
+  for (var i = tv.byteLength - 22; i >= 0; i--) if (u32(tv, i) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error(ZBAD);
+  var count = u16(tv, e + 10), cdSize = u32(tv, e + 12), cdOff = u32(tv, e + 16), end = t0 + e;
+  if (e >= 20 && u32(tv, e - 20) === 0x07064b50) { var zo = big(tv, e - 12); if (zo + 56 <= file.size) { var zv = new DataView(await file.slice(zo, zo + 56).arrayBuffer()); if (u32(zv, 0) === 0x06064b50) { count = big(zv, 32); cdSize = big(zv, 40); cdOff = big(zv, 48); end = zo; } } }
+  var shift = end - cdSize - cdOff; // data before the zip (a self-extracting stub): every offset moves by the same amount
+  if (shift < 0 || cdSize > 64e6 || count > 200000 || end - cdSize < 0) throw new Error(ZBAD);
+  var cv = new DataView(await file.slice(end - cdSize, end).arrayBuffer()), p = 0, out = [], utf = new TextDecoder('utf-8', { fatal: true }), lat = new TextDecoder('windows-1252');
+  for (var n = 0; n < count; n++) {
+    if (p + 46 > cv.byteLength || u32(cv, p) !== 0x02014b50) throw new Error(ZBAD);
+    var fl = u16(cv, p + 8), m = u16(cv, p + 10), cs = u32(cv, p + 20), us = u32(cv, p + 24), nl = u16(cv, p + 28), xl = u16(cv, p + 30), kl = u16(cv, p + 32), lo = u32(cv, p + 42);
+    var nb = new Uint8Array(cv.buffer, p + 46, nl), name; try { name = utf.decode(nb); } catch (er) { name = lat.decode(nb); }
+    for (var q = p + 46 + nl, qe = q + xl; q + 4 <= qe; ) { var id = u16(cv, q), sz = u16(cv, q + 2), r = q + 4; if (id === 1) { if (us === 0xffffffff && r + 8 <= qe) { us = big(cv, r); r += 8; } if (cs === 0xffffffff && r + 8 <= qe) { cs = big(cv, r); r += 8; } if (lo === 0xffffffff && r + 8 <= qe) { lo = big(cv, r); } } q += 4 + sz; }
+    name = name.replace(/\\/g, '/'); out.push({ name: name, dir: /\/$/.test(name), method: m, enc: !!(fl & 1), csize: cs, size: us, off: lo + shift });
+    p += 46 + nl + xl + kl; }
+  return { file: file, entries: out }; }
+async function zipBlob(z, ent, type, J) { // one entry as a Blob
+  var base = ent.name.split('/').pop(), dmg = new Error('"' + base + '" in the zip is damaged. Make the zip again and try once more.');
+  if (ent.enc) throw new Error('"' + base + '" in the zip is password-protected. Make the zip without a password.');
+  if (ent.off + 30 > z.file.size) throw dmg; var h = new DataView(await z.file.slice(ent.off, ent.off + 30).arrayBuffer()); if (h.getUint32(0, true) !== 0x04034b50) throw dmg;
+  var s = ent.off + 30 + h.getUint16(26, true) + h.getUint16(28, true); if (s + ent.csize > z.file.size) throw dmg; var raw = z.file.slice(s, s + ent.csize);
+  if (ent.method === 0) { if (ent.csize !== ent.size) throw dmg; return type ? new Blob([raw], { type: type }) : raw; }
+  if (ent.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('"' + base + '" uses a kind of zip compression this page can\'t open. Make the zip with your computer\'s built-in zip (or "Store" / "Deflate").');
+  var st = raw.stream().pipeThrough(new DecompressionStream('deflate-raw')); if (J) st = st.pipeThrough(new TransformStream({ transform: function (c, k) { if (J.off) throw new Error('Stopped'); k.enqueue(c); } }));
+  var b; try { b = await new Response(st).blob(); } catch (er) { if (J) J.check(); throw dmg; } if (b.size !== ent.size) throw dmg; return new Blob([b], { type: type || '' }); }
+async function zipHead(z, ent, n) { // the first n bytes of an entry (an MP3's tags), without unpacking the rest
+  if (ent.method === 0) return (await zipBlob(z, ent)).slice(0, n).arrayBuffer();
+  var h = new DataView(await z.file.slice(ent.off, ent.off + 30).arrayBuffer()), s = ent.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+  var rd = z.file.slice(s, s + ent.csize).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = [], got = 0;
+  while (got < n) { var c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length; } rd.cancel().catch(function () { });
+  var u = new Uint8Array(Math.min(got, n)), o = 0; for (var i = 0; i < parts.length && o < u.length; i++) { var x = parts[i].subarray(0, u.length - o); u.set(x, o); o += x.length; } return u.buffer; }
+async function readZip(file, J) {
+  busy('Opening ' + file.name + '…'); var z = await zipOpen(file); J.check();
+  var ents = z.entries.filter(function (e) { var b = e.name.split('/').pop(); return !e.dir && !/__MACOSX/.test(e.name) && b && b[0] !== '.'; }), notes = [];
+  var tops = {}; ents.forEach(function (e) { tops[e.name.indexOf('/') > 0 ? e.name.split('/')[0] : ''] = 1; }); var tk = Object.keys(tops), fm = folderMeta(tk.length === 1 && tk[0] ? tk[0] : file.name);
+  var audio = ents.filter(function (e) { return AUDIO.test(e.name); }), imgs = ents.filter(function (e) { return IMGX.test(e.name); }), txts = ents.filter(function (e) { return /\.(txt|json)$/i.test(e.name) && e.size < 1e6; });
+  if (!audio.length) throw new Error('No songs found in that zip' + (ents.length ? ' (it has ' + ents.length + ' other file' + (ents.length === 1 ? '' : 's') + ')' : ' (it is empty)') + '. Put the WAV, MP3, FLAC… files in it.');
+  var tl = null; for (var i = 0; i < txts.length && !tl; i++) { var b = txts[i].name.split('/').pop(); if (/(track|song|playlist|release|album|info|meta)/i.test(b)) { busy('Reading ' + b + '…'); try { tl = tracklistOf(await (await zipBlob(z, txts[i], '', J)).text(), /\.json$/i.test(b)); } catch (er) { J.check(); notes.push(b + " couldn't be read."); } } }
+  J.check(); var cover = null; if (imgs.length) { // pick by name and size from the zip's directory; only the chosen picture is read
+    var best = null; imgs.forEach(function (e) { var want = /^(cover|folder|front|artwork|album|art)\b/i.test(e.name.split('/').pop()); if (!best || (want && !best.want) || (want === best.want && e.size > best.e.size)) best = { e: e, want: want }; });
+    try { cover = { name: best.e.name, blob: await zipBlob(z, best.e, /\.png$/i.test(best.e.name) ? 'image/png' : /\.webp$/i.test(best.e.name) ? 'image/webp' : 'image/jpeg', J) }; } catch (er) { J.check(); notes.push(er.message); } }
+  var songs = []; for (var s = 0; s < audio.length; s++) { J.check(); var e = audio[s], base = e.name.split('/').pop(), x = { path: e.name, ent: e, ext: (base.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase(), size: e.size };
     x.num = (/^\s*(\d{1,3})\b/.exec(base) || [])[1] ? +/^\s*(\d{1,3})\b/.exec(base)[1] : 0; x.fname = base.replace(/\.[^.]+$/, '').replace(/^\s*\d{1,3}\s*[-.)_]*\s*/, '').replace(/_/g, ' ').trim() || base.replace(/\.[^.]+$/, '');
-    if (x.ext === 'mp3' && x.size && x.size < 60e6) { try { var t = id3(await e.async('arraybuffer')); x.tag = t; if (t.track && !x.num) x.tnum = t.track; } catch (er) { } }
+    if (x.ext === 'mp3' && x.size) { busy('Reading the songs: ' + (s + 1) + ' of ' + audio.length + '…'); try { var hd = new Uint8Array(await zipHead(z, e, 10)), tsz = hd.length === 10 && hd[0] === 73 ? ((hd[6] & 127) << 21) | ((hd[7] & 127) << 14) | ((hd[8] & 127) << 7) | (hd[9] & 127) : 0;
+      if (tsz) { var t = id3(await zipHead(z, e, 10 + Math.min(tsz, 2e6))); x.tag = t; if (t.track && !x.num) x.tnum = t.track; } } catch (er) { } await tick(); }
+    if (x.ext !== 'mp3' && s % 50 === 49) await tick();
     songs.push(x); }
-  var names = tl && tl.list || [], idx = function (x) { var a = norm(x.tag && x.tag.title || x.fname); if (!a) return -1; for (var q = 0; q < names.length; q++) { var b = norm(names[q]); if (b && (a === b || (b.length > 2 && a.indexOf(b) >= 0) || (a.length > 2 && b.indexOf(a) >= 0))) return q; } return -1; };
-  songs.forEach(function (x) { x.ti = idx(x); }); var matched = songs.filter(function (x) { return x.ti >= 0; }).length;
+  var names = tl && tl.list || [], taken = {}, idx = function (x, exact) { var a = norm(x.tag && x.tag.title || x.fname); if (!a) return -1; for (var q = 0; q < names.length; q++) { if (taken[q]) continue; var b = norm(names[q]); if (b && (a === b || (!exact && ((b.length > 2 && a.indexOf(b) >= 0) || (a.length > 2 && b.indexOf(a) >= 0))))) return q; } return -1; };
+  songs.forEach(function (x) { x.ti = idx(x, true); if (x.ti >= 0) taken[x.ti] = 1; }); songs.forEach(function (x) { if (x.ti < 0) { x.ti = idx(x, false); if (x.ti >= 0) taken[x.ti] = 1; } }); var matched = songs.filter(function (x) { return x.ti >= 0; }).length; // exact names first: "Intro" is not "Intro (Reprise)"
   if (names.length === songs.length && matched < songs.length / 2) { songs.sort(function (a, b) { return NAT(a.path, b.path); }); songs.forEach(function (x, i) { x.ti = i; }); matched = songs.length; }
   if (matched >= Math.ceil(songs.length / 2)) songs.sort(function (a, b) { return (a.ti < 0 ? 1e6 : a.ti) - (b.ti < 0 ? 1e6 : b.ti) || NAT(a.path, b.path); });
   else if (songs.every(function (x) { return x.num || x.tnum; })) songs.sort(function (a, b) { return (a.num || a.tnum) - (b.num || b.tnum) || NAT(a.path, b.path); });
@@ -271,7 +322,7 @@ async function readZip(file) {
 async function blobOf(key) { var t = await auth.currentUser.getIdToken(), r = await fetch('/v1/cloud/file/' + encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) throw new Error('no file'); return r.blob(); }
 function impBox() { return $('#imp'); }
 function hookImp() { var z = $('#zip-f'); if (z) z.onchange = function () { var f = z.files[0]; z.value = ''; if (f) pickZip(f); }; }
-async function pickZip(f) { guard('Reading the zip…', async function () { IMP = await readZip(f); drawImp(); }); }
+async function pickZip(f) { if (IMP && IMP.cover && IMP.cover.url) URL.revokeObjectURL(IMP.cover.url); IMP = null; drawImp(); guard('Reading the zip…', async function () { var J = job(); IMP = await readZip(f, J); CANCEL = null; drawImp(); }); }
 function drawImp() {
   var box = impBox(); if (!box) return; if (!IMP) { box.innerHTML = ''; return; } var I = IMP, r = rel();
   if (I.src === 'pick') { box.innerHTML = '<h3>Your Compass cloud library</h3>' + (I.err ? '<p class="msg bad">' + esc(I.err) + '</p>' : '') + (I.projects.length ? '<p class="faint small">Choose a project. Its cover and songs are copied into this release inside the cloud.</p>' + I.projects.map(function (p) { return '<div class="rel"><span class="th" data-cv="' + esc(p.cover || '') + '"></span><span class="t"><b>' + esc(p.name) + '</b><span class="faint small">' + esc(p.artists.join(', ')) + (p.artists.length ? ' · ' : '') + p.songCount + ' song' + (p.songCount === 1 ? '' : 's') + '</span></span><button class="sm" data-a="libpick" data-id="' + esc(p.id) + '"' + (p.songCount ? '' : ' disabled') + '>Choose</button></div>'; }).join('') : '<p class="faint">No projects in your cloud library yet. In Compass Music Player, turn on Cloud sync and sync a project, then come back.</p>') + '<div class="row gap"><button data-a="impx">Close</button></div>';
@@ -298,13 +349,16 @@ async function impGo() {
     var have = (r.files || []).filter(function (f) { return AUDIO.test(f); }).length, note = [];
     if (I.src === 'zip') {
       if (cov) { busy('Uploading the cover…'); var cb = I.cover.blob; if (cb.size > 7.5e6) cb = await shrink(cb); await api(base + '/cover', { body: { data: await dataUrl(cb) } }); }
-      for (var i = 0; i < use.length; i++) { var s = use[i]; busy('Uploading ' + s.title + ' (' + (i + 1) + ' of ' + use.length + ')…'); var bl = await I.zip.files[s.path].async('blob'), nm = String(have + i + 1).padStart(2, '0') + ' ' + (nm1(s.title).slice(0, 120) || 'Song') + '.' + s.ext; await uploadSong(r.id, new File([bl], nm)); }
-      note.push(use.length + ' song' + (use.length === 1 ? '' : 's') + (cov ? ' and the cover' : '') + ' added');
+      var J = job(), done = 0; // one song at a time, straight from the zip; Cancel stops after what is already sent
+      try { for (var i = 0; i < use.length; i++) { J.check(); var s = use[i], lab = 'Uploading ' + s.title + ' (' + (i + 1) + ' of ' + use.length + ')', nm = String(have + i + 1).padStart(2, '0') + ' ' + (nm1(s.title).slice(0, 120) || 'Song') + '.' + s.ext;
+          busy(lab + '…'); await uploadSong(r.id, await zipBlob(I.zip, s.ent, '', J), nm, J, lab); done++; } }
+      catch (e) { CANCEL = null; if (!e.stopped && !J.off) throw e; IMP = null; await reload(); openNow(r.id); say('Stopped. ' + done + ' of ' + use.length + ' songs were added' + (cov ? ', and the cover' : '') + '.', true); return; }
+      CANCEL = null; note.push(use.length + ' song' + (use.length === 1 ? '' : 's') + (cov ? ' and the cover' : '') + ' added');
     } else {
       busy('Copying from your library…'); var res = await api(base + '/import', { body: { colId: I.colId, songs: use.map(function (s) { return s.id; }), cover: !!cov } });
       note.push(res.added.length + ' song' + (res.added.length === 1 ? '' : 's') + (res.cover ? ' and the cover' : '') + ' added'); if (res.skipped.length) note.push(res.skipped.length + ' skipped: ' + res.skipped.map(function (x) { return (x.title || '') + ' (' + x.why + ')'; }).join('; '));
     }
-    IMP = null; await reload(); if (OPEN !== r.id) go('#/r/' + encodeURIComponent(r.id)); else drawEdit(); say(note.join('. ')); }); }
+    IMP = null; await reload(); openNow(r.id); say(note.join('. ')); }); }
 async function shrink(blob) { var bmp = await createImageBitmap(blob), sc = Math.min(1, 3000 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); return new Promise(function (r) { cv.toBlob(r, 'image/jpeg', 0.9); }); }
 function swapImp(i, d) { keepImp(); var a = IMP.songs, j = i + d; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; drawImp(); }
 Object.assign(ACT, {
@@ -356,6 +410,6 @@ export const artistsSite = (cfg, dev = false) => `<!doctype html><html lang="en"
 ${dev ? '<p class="msg bad">Local test mode: sign in as any account.</p><label for="dev-uid">Account ID</label><input id="dev-uid" value="artist1" autocomplete="off"><label for="dev-email">Email</label><input id="dev-email" value="artist@example.com" autocomplete="off">' : ''}
 <div class="row gap"><button class="main" id="go">Sign in${dev ? '' : ' with Google'}</button></div><div class="msg bad" id="smsg"></div></div></div>
 <div id="app" class="wrap" hidden><header class="top"><div class="brand"><div><b>Music Store for Artists</b><small>Compass Music Player</small></div></div><span class="grow"></span><span class="faint small" id="who"></span><button class="sm" id="theme">Light / dark</button><button class="sm" id="out">Sign out</button></header><main id="view"><div class="card faint">Loading…</div></main></div>
-${dev ? '' : '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>'}<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+${dev ? '' : '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>'}
 <script>${E2E_PAGE}</script>
 <script>window.__CFG = ${JSON.stringify(cfg).replace(/</g, '\\u003c')}; window.__DEV = ${dev ? 'true' : 'false'};</script><script>${JS}</script></body></html>`;
