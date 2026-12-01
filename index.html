@@ -5664,7 +5664,8 @@ function normalize() {
   if (!['projects', 'tracks', 'mine', 'archived', 'cds', 'stats', 'artists'].includes(S.libTab)) S.libTab = 'projects';
   if (S.prefs.libFirst !== 'mine') S.prefs.libFirst = 'projects'; if (!normalize.ran) S.libTab = S.prefs.libFirst; normalize.ran = true; /* owner: the Library opens on its first tab (drag the tabs to swap them, or Settings › Library opens on) */
   S.cds = Array.isArray(S.cds) ? S.cds : [];
-  S.trash = Array.isArray(S.trash) ? S.trash.filter(x => { const keep = x && Date.now() - x.at < 30 * DAY; if (!keep && x && x.kind === 'dfile' && x.up) { try { DB.del(x.up.src); } catch (e) { } } return keep; }) : [];
+  { const gone = []; S.trash = Array.isArray(S.trash) ? S.trash.filter(x => { const keep = x && Date.now() - x.at < 30 * DAY; if (!keep && x && x.kind === 'dfile' && x.up) { try { DB.del(x.up.src); } catch (e) { } } if (!keep && x && x.kind === 'dcover' && x.cv) gone.push(x.cv.id); return keep; }) : [];
+    if (gone.length) setTimeout(() => gone.forEach(id => { try { covPurge(id); } catch (e) { } }), 8000); } /* a deleted cover's picture goes after its 30 days, unless something else still uses it */
   if (S.rep === true) S.rep = 'all'; if (!['all', 'one'].includes(S.rep)) S.rep = false;
   S.side = { sort: 'custom', type: 'all', rel: 'all', ...(S.side || {}) };
   S.cols.forEach(c => { if (c.store && !c.release) c.release = { digital: 9.99, cd: null, at: Date.now() }; delete c.store; delete c.own; });
@@ -6415,13 +6416,15 @@ async function dedupeSongs(quiet) { /* merges true duplicates: same audio (size 
   if (n) { save(); refresh(); if (!quiet) toast(`Merged ${plural(n, 'duplicate song')}`); } return n;
 }
 function restoreTrash(i) {
-  const x = S.trash[i]; if (!x) return; if (/^d(file|folder)$/.test(x.kind)) { if (trashRestoreDrawer(x)) { S.trash.splice(i, 1); save(); refresh(); renderPsDrawer(); } return; } S.trash.splice(i, 1);
+  const x = S.trash[i]; if (!x) return; if (/^d(file|folder)$/.test(x.kind)) { if (trashRestoreDrawer(x)) { S.trash.splice(i, 1); save(); refresh(); renderPsDrawer(); } return; }
+  if (x.kind === 'dcover') { if (covRestore(x)) { S.trash.splice(i, 1); save(); refresh(); } return; } S.trash.splice(i, 1);
   if (x.kind === 'project') { const c = x.c; delete c.parent; c.kids = (c.kids || []).filter(id => col(id) && !col(id).parent); c.kids.forEach(id => { col(id).parent = c.id; }); /* projects now in another folder stay there */ S.cols.push(c); (x.ts || []).forEach(t => { if (!trk(t.id)) { S.tracks.push(t); DB.get(keyOf(t)).then(b => { if (b) { srcs[keyOf(t)] = URL.createObjectURL(b); refresh(); } }); } }); if (x.design) S.cd.designs[c.id] = x.design; if (x.alts) (S.cd.alts = S.cd.alts || {})[c.id] = x.alts; toast('Restored ' + c.name); }
   else { const t = x.t; S.tracks.push(t); drwGiveFiles(x.dfiles); x.cols.forEach(([cid, idx]) => { const c = col(cid); if (c && !c.tracks.includes(t.id)) c.tracks.splice(Math.min(idx, c.tracks.length), 0, t.id); }); DB.get(t.id).then(b => { if (b) srcs[t.id] = URL.createObjectURL(b); refresh(); }); toast('Restored ' + t.title); }
   save(); refresh();
 }
 function purgeTrash(i) {
   const x = S.trash[i]; if (!x) return; S.trash.splice(i, 1); if (/^d(file|folder)$/.test(x.kind)) { trashPurgeDrawer(x); save(); refresh(); return; }
+  if (x.kind === 'dcover') { covPurge(x.cv.id); save(); refresh(); return; }
   if (x.kind === 'project') { (x.c.covers || []).forEach(cv => { if (!S.cols.some(c => (c.covers || []).some(k => k.id === cv.id))) DB.del('art:' + cv.id); }); (x.ts || []).forEach(t => { if (trk(t.id)) return; tombSong(t.id); DB.del(t.id); (t.versions || []).forEach(v => DB.del(v.id)); }); }
   else { tombSong(x.t.id); DB.del(x.t.id); (x.t.versions || []).forEach(v => DB.del(v.id)); (x.dfiles || []).forEach(d => trashPurgeDrawer({ kind: 'dfile', up: d.up })); }
   save(); refresh();
@@ -9867,8 +9870,8 @@ function drwTrashFolder(c, f) { const D = drwOf(c, true), ic = D.icons && D.icon
 function drwTakeFiles(t) { const fs = new Set((t.links || []).map(L => L.file).filter(Boolean)), out = []; if (!fs.size) return out;
   S.cols.forEach(c => { const D = c.drawer; if (!D || !Array.isArray(D.ups)) return; D.ups.filter(u => fs.has(u.src)).forEach(u => { out.push({ cid: c.id, up: { ...u }, item: D.items && D.items[u.src] ? JSON.parse(JSON.stringify(D.items[u.src])) : null }); D.ups = D.ups.filter(x => x !== u); if (D.items) delete D.items[u.src]; D.at = Date.now(); }); }); return out; }
 function drwGiveFiles(list) { (list || []).forEach(x => { const c = col(x.cid); if (!c) return; const D = drwOf(c, true); if (!D.ups.some(u => u.src === x.up.src)) D.ups.push(x.up); if (x.item) D.items[x.up.src] = x.item; D.at = Date.now(); DB.get(x.up.src).then(b => { if (b) srcs[x.up.src] = URL.createObjectURL(b); }); }); }
-const trashName = x => x.kind === 'project' ? x.c.name : x.kind === 'dfile' ? x.up.name : x.kind === 'dfolder' ? x.f.name : x.t.title;
-const trashKind = x => x.kind === 'project' ? (KINDS[x.c.type] || 'Project') : x.kind === 'dfile' ? 'Drawer file · ' + (x.cname || '') : x.kind === 'dfolder' ? 'Drawer folder · ' + (x.cname || '') : 'Song';
+const trashName = x => x.kind === 'project' ? x.c.name : x.kind === 'dfile' ? x.up.name : x.kind === 'dfolder' ? x.f.name : x.kind === 'dcover' ? (x.cname || 'Project') + ' cover' : x.t.title;
+const trashKind = x => x.kind === 'project' ? (KINDS[x.c.type] || 'Project') : x.kind === 'dfile' ? 'Drawer file · ' + (x.cname || '') : x.kind === 'dfolder' ? 'Drawer folder · ' + (x.cname || '') : x.kind === 'dcover' ? 'Cover · ' + (x.cname || '') : 'Song';
 function trashRestoreDrawer(x) { const c = col(x.cid); if (!c) { toast('Its project is gone, so it can’t go back.'); return false; } const D = drwOf(c, true);
   if (x.kind === 'dfile') { if (!D.ups.some(u => u.src === x.up.src)) D.ups.push(x.up); if (x.item) D.items[x.up.src] = x.item; DB.get(x.up.src).then(b => { if (b) { srcs[x.up.src] = URL.createObjectURL(b); renderPsDrawer(); } }); }
   else { if (!D.folders.some(f => f.id === x.f.id)) D.folders.push(x.f); if (x.icon) (D.icons = D.icons || {})[x.f.id] = x.icon; }
@@ -10964,7 +10967,7 @@ function qvDiscBg(c) { QV.disc = QV.disc || {}; let u = QV.disc[c.id];
   const art = u || artOf(c); return art ? `background-image:url(${art})` : pcovFull(c); } const qvOn = k => QV.sel.has(k);
 const qvKeys = (c, f) => f === 'cov' ? [...(c.covers || [])].sort((a, b) => (b.id === c.cover) - (a.id === c.cover)).map(x => x.id) : f === 'songs' ? colTracks(c).map(t => t.id) : [];
 function qvFoot(c, f) { const n = QV.sel.size, all = qvKeys(c, f);
-  if (n) return `<button class="btn" data-act="qd-expsel">${ico('save', 14)} Export ${n} selected</button><button class="btn" data-act="qd-clear">Clear</button>`;
+  if (n) return `<button class="btn" data-act="qd-expsel">${ico('save', 14)} Export ${n} selected</button>${f === 'cov' && qvCanDel(c) ? `<button class="btn" data-act="qd-delsel" title="Delete the selected covers (Delete key). They wait in Recently deleted for 30 days.">${ico('trash', 14)} Delete</button>` : ''}<button class="btn" data-act="qd-clear">Clear</button>`;
   return f === 'cov' ? `<button class="btn" data-act="cov-open" data-id="${c.id}">${ico('image', 14)} Select cover…</button>` : all.length > 1 ? `<button class="btn" data-act="bulk-export" data-k="${all.join(',')}">${ico('save', 14)} Export all ${all.length} songs</button>` : ''; }
 function qvMark() { const m = UI.modal, c = m && m.kind === 'qdraw' && col(m.id); if (!c) return; $$('#modal .qd-t').forEach(t => { const on = QV.sel.has(t.dataset.qk); t.classList.toggle('on', on); const b = t.querySelector('.qd-tb'); if (b) b.setAttribute('aria-pressed', String(on)); });
   const fo = $('#qdfoot'); if (fo) { const keep = [...fo.querySelectorAll('[data-act="qd-full"], [data-act="close-modal"]')].map(x => x.outerHTML).join(''); fo.innerHTML = qvFoot(c, QV.f) + '<span class="grow"></span>' + keep; } }
@@ -10976,11 +10979,28 @@ function qvPick(k, e) { const m = UI.modal, c = m && col(m.id); if (!c) return; 
 function qvExportSel() { const m = UI.modal, c = m && col(m.id); if (!c || !QV.sel.size) return; const L = qvKeys(c, QV.f).filter(k => QV.sel.has(k));
   if (QV.f === 'songs') return act('bulk-export', { dataset: { k: L.join(',') } });
   L.forEach((k, i) => setTimeout(() => act('cov-export', { dataset: { id: c.id, k } }), i * 400)); }
+/* owner: Delete in the Cover Art window. Covers go to Recently deleted like the Content Drawer's files: their pictures stay on this computer
+   for 30 days, Restore (Settings › Recently deleted) or Ctrl+Z puts them back. The cover in use can't go until another one is picked. */
+const qvCanDel = c => !!c && !isFolder(c) && !c.example && !isFrozen(c) && !(isMine(c) && isVerified(c));
+function covTrash(c, ids) { const L = (c.covers || []).filter(cv => ids.includes(cv.id)); if (!L.length) return 0; const at = Date.now();
+  L.forEach(cv => S.trash.unshift({ kind: 'dcover', at, cid: c.id, cname: c.name, cv: { ...cv } })); c.covers = c.covers.filter(cv => !ids.includes(cv.id)); return L.length; }
+const covUsed = id => S.cols.some(c => (c.covers || []).some(k => k.id === id) || (c.icon && c.icon.id === id)) || S.trash.some(x => x.kind === 'dcover' && x.cv.id === id) || S.cols.some(c => drwUsedSrcs(c).has('art:' + id));
+function covPurge(id) { if (covUsed(id)) return; DB.del('art:' + id); DB.del('thumb:' + id); Reflect.deleteProperty(srcs, 'art:' + id); Reflect.deleteProperty(srcs, 'thumb:' + id); } /* after 30 days, or Delete for good */
+function covRestore(x) { const c = col(x.cid); if (!c) { toast('Its project is gone, so it can’t go back.'); return false; } c.covers = c.covers || []; if (!c.covers.some(cv => cv.id === x.cv.id)) c.covers.push(x.cv);
+  ['art:', 'thumb:'].forEach(p => { if (!srcs[p + x.cv.id]) DB.get(p + x.cv.id).then(b => { if (b) { srcs[p + x.cv.id] = URL.createObjectURL(b); refresh(); } }); }); toast('Restored ' + trashName(x)); return true; }
+function qvDelSel() { const m = UI.modal, c = m && m.kind === 'qdraw' && col(m.id); if (!c || QV.f !== 'cov' || !QV.sel.size || !qvCanDel(c)) return;
+  const L = qvKeys(c, 'cov').filter(k => QV.sel.has(k)), go = L.filter(k => k !== c.cover), inUse = go.length < L.length;
+  if (!go.length) return toast('This cover is in use, so it can’t be deleted. Pick another cover first (Select cover…), then delete this one.');
+  const n = go.length, back = () => { if (UI.modal && UI.modal.kind === 'confirm') closeModal(); if (col(c.id)) openModal('qdraw', c.id, { f: 'cov' }); };
+  askSure(n === 1 ? 'Delete this cover?' : `Delete ${n} covers?`, `${n === 1 ? 'It waits' : 'They wait'} in Recently deleted (Settings) for 30 days. Ctrl+Z brings ${n === 1 ? 'it' : 'them'} back.${inUse ? ' The cover in use stays: pick another cover first to delete it.' : ''}`, 'Delete').then(ok => {
+    if (ok) { covTrash(c, go); go.forEach(k => QV.sel.delete(k)); save(); refresh(); toast(`Deleted ${plural(n, 'cover')}. ${n === 1 ? 'It waits' : 'They wait'} in Recently deleted for 30 days.`); } back(); }); }
 document.addEventListener('dblclick', e => { const b = e.target.closest && e.target.closest('#modal .qd-tb'); if (!b || !UI.modal || UI.modal.kind !== 'qdraw') return; e.preventDefault(); const k = b.dataset.k, c = col(UI.modal.id);
   if (QV.f === 'songs') act('play', { dataset: { id: k } }); else if (c) act('cov-export', { dataset: { id: c.id, k } }); });
 addEventListener('keydown', e => { if (!UI.modal || UI.modal.kind !== 'qdraw' || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return; const c = col(UI.modal.id); if (!c || !QV.f) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopImmediatePropagation(); qvKeys(c, QV.f).forEach(k => QV.sel.add(k)); qvMark(); }
-  else if (e.key === 'Escape' && QV.sel.size) { e.preventDefault(); e.stopImmediatePropagation(); QV.sel.clear(); qvMark(); } }, true);
+  else if (e.key === 'Escape' && QV.sel.size) { e.preventDefault(); e.stopImmediatePropagation(); QV.sel.clear(); qvMark(); }
+  else if (e.key === 'Delete' && QV.f === 'cov' && QV.sel.size && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); qvDelSel(); }
+  else if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key) && QV.f === 'cov') { e.preventDefault(); e.stopImmediatePropagation(); if (e.key.toLowerCase() === 'y' || e.shiftKey) luRedo(); else luUndo(); if (UI.modal && UI.modal.kind === 'qdraw' && col(UI.modal.id)) { const cc = col(UI.modal.id), ks = new Set(qvKeys(cc, 'cov')); [...QV.sel].forEach(k => { if (!ks.has(k)) QV.sel.delete(k); }); openModal('qdraw', cc.id, { f: 'cov' }); } } }, true);
 function qdrawHTML(id, f) { const c = col(id); if (!c) return ''; const T = colTracks(c), cov = [...(c.covers || [])].sort((a, b) => (b.id === c.cover) - (a.id === c.cover));
   const fold = (k, label, n, icon) => `<button class="qd-fold" data-act="qd-go" data-k="${k}"><span class="qd-ficon">${ico('folder', 44)}<i>${ico(icon, 18)}</i></span><b>${label}</b><small>${n} ${n === 1 ? 'item' : 'items'}</small></button>`;
   let body, foot = '';
@@ -22600,13 +22620,14 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'qd-open': openModal('qdraw', id, {}); break;
     case 'qd-pick': qvPick(k, e); break;
     case 'qd-expsel': qvExportSel(); break;
+    case 'qd-delsel': qvDelSel(); break;
     case 'qd-clear': QV.sel.clear(); qvMark(); break;
     case 'qd-go': if (UI.modal && UI.modal.kind === 'qdraw') openModal('qdraw', UI.modal.id, { f: k || '' }); break;
     case 'qd-full': { closeModal(); const c = col(id); if (!DW.open) dwToggle(); break; }
     case 'cov-export': { const c = col(id), cv = c && (c.covers || []).find(x => x.id === k); if (!cv) break; DB.get('art:' + cv.id).then(async b => { if (!b) return toast('That cover is missing'); let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available here');
       const fname = `${safeName(c.name)} cover.${extOf(b, 'jpg')}`; upStart([{ k: 'cov:' + cv.id, name: fname, size: b.size }], 'Saving'); upStep('cov:' + cv.id, 'up'); try { await dl.save({ filename: fname, data: b }); upStep('cov:' + cv.id, 'done'); upEnd(); } catch (e) { upEnd(e && e.code === 'declined' ? 'Cancelled' : "Couldn't save"); } }); break; }
     case 'kit-export': exportCD3D(id); break;
-    case 'cov-del': { const c = col(id); if (!c) break; askSure('Delete this cover?', 'It comes off ' + c.name + ' for good.', 'Delete').then(ok => { if (!ok) { openModal('covers', c.id); return; } DB.del('art:' + k); DB.del('thumb:' + k); Reflect.deleteProperty(srcs, 'art:' + k); Reflect.deleteProperty(srcs, 'thumb:' + k); c.covers = c.covers.filter(x => x.id !== k); if (c.cover === k) c.cover = c.covers.length ? c.covers[0].id : null; UI.covSel = c.cover; save(); refresh(); openModal('covers', c.id); }); break; }
+    case 'cov-del': { const c = col(id); if (!c) break; askSure('Delete this cover?', 'It comes off ' + c.name + ' and waits in Recently deleted (Settings) for 30 days.', 'Delete').then(ok => { if (!ok) { openModal('covers', c.id); return; } covTrash(c, [k]); /* owner: never for good straight away */ if (c.cover === k) c.cover = c.covers.length ? c.covers[0].id : null; UI.covSel = c.cover; save(); refresh(); openModal('covers', c.id); }); break; }
     case 'cov-cam': { const cid = UI.modal.id; UI.covCamFor = cid; openModal('covcam', cid); (async () => { try { UI.covStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1600 }, height: { ideal: 1600 } }, audio: false }); const v = $('#cov-video'); if (v) v.srcObject = UI.covStream; } catch (e) { const m = $('#cov-cam-msg'); if (m) m.textContent = 'No camera access: ' + (e.message || e.name); } })(); break; }
     case 'cov-cam-x': { if (UI.covStream) UI.covStream.getTracks().forEach(t => t.stop()); UI.covStream = null; openModal('covers', UI.covCamFor); break; }
     case 'cov-snap': { const v = $('#cov-video'), c = col(UI.covCamFor); if (!v || !c || !v.videoWidth) break; const n = Math.min(v.videoWidth, v.videoHeight), cv = document.createElement('canvas'); cv.width = cv.height = n; cv.getContext('2d').drawImage(v, (v.videoWidth - n) / 2, (v.videoHeight - n) / 2, n, n, 0, 0, n, n);
