@@ -25,6 +25,10 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - CMP Veterans: the first 100 verified artists get a CMP Veteran badge and a song on the official CMP Veterans playlist, in the Stream tab. They pick the song in Settings; Compass can pick it for them.
 - Admin panel (The Stream page): Global room, Regions, Genre chats, Seasonal themes and CMP Veterans controls. Worker migration 038 (migrations-038-ideas.sql) is needed.
 
+## 2.0.171 · 2026-12-01
+
+- Convert: shorter, plainer text.
+
 ## 2.0.170 · 2026-12-01
 
 - Convert: one Convert button. A link in Add to Library by link is added to your Library, and Project is chosen first.
