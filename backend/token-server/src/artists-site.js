@@ -116,9 +116,10 @@ function drawEdit() {
     + '<div class="card"><h2>Formats</h2><p class="faint small">Digital comes with every release. Add a CD, a vinyl or both: buyers and owners see them in the Store and the CD Player. Upload the panels you export from the CD Creator (Export kit: PNG or JPEG files, or the kit .zip).</p>'
     + kitRow('cd', r.cdkit, 'CD', 'Booklet front, booklet inside, tray card, under the tray, disc face.') + kitRow('vinyl', r.vinylkit, 'Vinyl', 'Sleeve front, back and spine, inner sleeve (both sides), label side A and B.') + '</div>'
     + packsCard()
+    + '<div class="card"><h2>Hides and removals</h2><div id="rmv"><p class="faint small">Loading…</p></div></div>'
     + '<div class="card"><h2>Family</h2><p class="faint small">' + (editions.length ? 'Editions of this album: ' + editions.map(function (x) { return '<a data-a="open" data-id="' + esc(x.id) + '">' + esc(x.title) + '</a>'; }).join(', ') + '. ' : '') + 'A deluxe or a sequel starts as a new draft with this release\'s cover and details.</p><div class="row gap"><button class="sm" data-a="fam" data-k="deluxe">Make a deluxe</button><button class="sm" data-a="fam" data-k="sequel">New sequel</button></div></div>'
     + '<div class="card"><h2>Music Store</h2>' + pubBox(r) + '</div>';
-  hookImp(); drawImp(); drawPacks(); loadVers(r.id);
+  hookImp(); drawImp(); drawPacks(); loadVers(r.id); loadRmv(r.id);
   var rf = $('#rep-f'); if (rf) rf.onchange = function () { REP.file = rf.files[0] || null; rf.value = ''; var l = $('#rep-name'); if (l) l.textContent = REP.file ? REP.file.name + ' (' + fmtMB(REP.file.size) + ')' : 'No file chosen'; };
   var rk = $('#rep-keep'); if (rk) rk.onchange = function () { REP.keep = rk.checked; $('#rep-line').textContent = repLine(r, rk.checked); };
   var c = $('#cover-f'); if (c) c.onchange = function () { var f = c.files[0]; c.value = ''; if (f) doCover(f); };
@@ -152,6 +153,15 @@ function repPanel(r, n) {
 function versPanel(n) {
   return '<li class="rep"><div style="flex:1;min-width:0"><b>Versions</b><ol style="margin:6px 0 0;padding-left:22px">' + (VERS[n] || []).map(function (v) { return '<li style="display:list-item;border:0;background:none;padding:2px 0">' + esc(new Date(v.at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })) + ' · ' + esc(v.note || 'No note') + (v.down ? ' <span class="badge bad">Taken down by Compass</span>' : '') + (v.keepOlder === false ? ' <span class="badge">Older versions not kept</span>' : '') + '</li>'; }).join('') + '</ol></div></li>';
 }
+var RMW = { dont_listen: "I don't listen to it", mistake: 'I got it by mistake', too_many: 'Too many albums', dislike: "I don't like it", other: 'Other', none: 'No reason given' };
+function rmDur(x) { x = Math.round(x || 0); var h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60); return h ? h + 'h ' + m + 'm' : m ? m + 'm' : x + 's'; }
+/* hides and removals of this release: totals only, never who (GET /v1/me/releases/:id/removals) */
+async function loadRmv(id) { var box = $('#rmv'); if (!box) return; try { var d = await api('/v1/me/releases/' + encodeURIComponent(id) + '/removals'); if (OPEN !== id || !$('#rmv')) return; box = $('#rmv');
+    if (!d.removals && !d.hides) { box.innerHTML = '<p class="faint small">Nobody has hidden or removed this release. Owners keep their copy either way: a hidden or removed album can be put back.</p>'; return; }
+    var rs = Object.keys(RMW).filter(function (k) { return d.reasons[k]; }).map(function (k) { return '<li style="display:list-item;border:0;background:none;padding:2px 0">' + esc(RMW[k]) + ': <b>' + d.reasons[k] + '</b> <span class="faint">(' + Math.round(d.reasons[k] / d.removals * 100) + '%)</span></li>'; }).join('');
+    box.innerHTML = '<p class="small"><b>' + d.removals + '</b> removed from a library · <b>' + d.hides + '</b> hidden · <b>' + d.restores + '</b> put back</p>'
+      + (d.removals ? '<p class="small">Before removing it, people had listened for <b>' + rmDur(d.avgListenSecs) + '</b> on average (' + d.avgPlays + ' plays, ' + d.avgSongsPlayed + ' songs played), after <b>' + Math.round(d.avgDaysOwned) + '</b> days. ' + d.neverPlayedPct + '% never played it.</p><p class="small" style="margin-bottom:0">Why they removed it</p><ul style="margin:4px 0 0;padding-left:22px">' + rs + '</ul>' : '')
+      + '<p class="faint small">Totals only. You never see who, and owners keep their copy.</p>'; } catch (e) { var b = $('#rmv'); if (b) b.innerHTML = '<p class="faint small">' + esc(e.message) + '</p>'; } }
 async function loadVers(id, quiet) { try { var d = await api('/v1/me/releases/' + encodeURIComponent(id) + '/versions'), m = {}; (d.songs || []).forEach(function (s) { m[s.song] = s.versions; }); var j = JSON.stringify(m); if (j !== VJ && OPEN === id) { VJ = j; VERS = m; if (!quiet) drawEdit(); } } catch (e) { } }
 async function replaceSong(id, name, f, note, keep) { var base = '/v1/me/releases/' + encodeURIComponent(id), P = 5 * 1024 * 1024, o = { name: name, note: note, keepOlder: keep };
   if (f.size <= 8e6) return api(base + '/replace', { body: Object.assign({ data: (await dataUrl(f)).split(',')[1] }, o) });

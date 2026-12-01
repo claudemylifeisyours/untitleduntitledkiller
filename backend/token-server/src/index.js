@@ -19,6 +19,7 @@ import { adminPage } from './admin.js';
 import { redeemPage } from './redeem-page.js'; // the page a code-pack QR opens: /redeem
 import { packsRoute } from './packs.js'; // wholesale code packs: /v1/me/packs, printable sheets, admin void (src/packs.js)
 import { artistsSite } from './artists-site.js'; // Music Store for Artists: /artists
+import { removalsRoute, holdsOf } from './removals.js'; // hide / remove digital albums (042, src/removals.js)
 import { versionsRoute, servedVersions, versionFor, hasVersions, dropSong } from './versions.js'; // song versions (041, src/versions.js)
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
 import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
@@ -201,6 +202,7 @@ async function route(req, env, ctx) {
   { const ch = await chartsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, mint, hit, clientIp, slowDown, PAGE_HDRS, tipsWebhook }); if (ch) return ch; } // checkout, Stripe webhook, buy page, sales (src/charts.js); each checks sign-in itself
   { const pk = await packsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env), sha256, normCode, hit }); if (pk) return pk; } // wholesale code packs
   { const ar = await artistsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env) }); if (ar) return ar; } // artist pages (src/artists.js)
+  { const rr = await removalsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env) }); if (rr) return rr; } // /v1/me/library-state, the artist's removal totals, the admin's Removals (src/removals.js); before partners, which owns the rest of /v1/me/releases
   { const pa = await partnerRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env), releaseSeen }); if (pa) return pa; } // Partners and creators' releases (src/partner.js); each route checks sign-in, ownership or admin itself
   { const se = await searchRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env) }); if (se) return se; } // search (src/search.js)
   { const st = await streamRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env) }); if (st) return st; } // The Stream: picks, suggested artists, songs, timed comments, tips (src/stream.js)
@@ -231,7 +233,8 @@ async function route(req, env, ctx) {
   if (p === '/v1/tokens' && m === 'GET') {
     await welcomeGift(env, user.uid); // owner: Movie by sxteen ways is in every account's digital library from the start
     const rows = (await env.DB.prepare('SELECT t.*, r.title, r.artist, r.files, r.cover, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(user.uid).all()).results;
-    return json({ tokens: await Promise.all(rows.map(async t => ({ id: t.id, release: t.release, title: t.title, artist: t.artist, no: t.no, size: t.size, origin: t.origin, minted: t.minted, redeemed: t.redeemed ?? null, files: [...(t.cover ? [t.cover] : []), ...JSON.parse(t.files || '[]')], cert: await certFor(env, t) }))) });
+    const holds = await holdsOf(env, user.uid);
+    return json({ tokens: await Promise.all(rows.map(async t => ({ hold: holds.get(t.release) || null, id: t.id, release: t.release, title: t.title, artist: t.artist, no: t.no, size: t.size, origin: t.origin, minted: t.minted, redeemed: t.redeemed ?? null, files: [...(t.cover ? [t.cover] : []), ...JSON.parse(t.files || '[]')], cert: await certFor(env, t) }))) });
   }
   { const rd = p.match(/^\/v1\/tokens\/([A-Za-z0-9_-]{4,64})\/redeem$/); if (rd && m === 'POST') { // the owner opens a sealed copy: this is the moment chart services count the sale
     const t = await env.DB.prepare('SELECT * FROM tokens WHERE id = ?').bind(rd[1]).first();
