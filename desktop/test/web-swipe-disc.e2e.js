@@ -91,6 +91,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await p.click('.pcv-th >> nth=1'); await sleep(200); ok(scheme + ': thumbnails switch the large cover', await ev(() => document.querySelectorAll('.pcv-th')[1].classList.contains('on')));
     await touch(200, 350, 200, 800, { steps: 10, gap: 15 }); await sleep(700); ok(scheme + ': swipe down closes the Cover sheet', await ev(() => document.getElementById('pcv').hidden));
     await p.click('#pcovb'); await sleep(300); await p.click('.pcv-th >> nth=0'); await p.click('#pcvo'); await p.click('[data-pcvo="set"]'); await sleep(900); ok(scheme + ': Set as main cover changes the project cover', await ev(() => colOf('p1').cover) === 'cv2');
+    /* 5. clean rows: only the number, the title and a ⋯; download and share live in the ⋯ menu */
+    await ev(() => { st.proj = 'p1'; render(); }); await sleep(500);
+    ok(scheme + ': song rows have no download or share icons', await ev(() => !document.querySelector('.songs .sdl, .songs .sshr, .songs [data-shw]') && document.querySelectorAll('.songs .smore').length === 4));
+    await p.click('[data-pmore="0"]'); await sleep(400); t = await sheetTxt(); ok(scheme + ': the row menu keeps Export and Share', /Export/.test(t) && /Share/.test(t), t); await shot('rows'); await ev(() => { document.querySelector('#sheet').hidden = true; });
     /* 4. reduced motion */
     await p.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme }); await ev(() => { st.proj = 'p1'; render(); }); await sleep(300); await p.click('[data-pmore="0"]'); await sleep(300);
     await touch(200, 420, 200, 840, { steps: 10, gap: 15 }); await sleep(250); ok(scheme + ': reduced motion: it still closes, at once', !(await open('sheet')));
