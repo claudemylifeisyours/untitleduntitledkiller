@@ -113,7 +113,7 @@ ok('somebody else can not accept it', (await api(X, '/v1/collab/accept', { body:
 ok('a Social invite can not be accepted by its code lookup (it has none)', (await api(X, '/v1/collab/accept', { body: { code: si.j.id } })).s === 404);
 ok('an unknown person is refused', (await api(O, `/v1/collab/p/${PID}/invites`, { body: { kind: 'social', role: 'producer', toHandle: 'nobody' } })).s === 404);
 ok('Paula accepts', (await api(P, '/v1/collab/accept', { body: { invite: si.j.id } })).s === 200 && (await api(P, '/v1/collab/mine')).j.shared.length === 1);
-ok('it can not be used twice', (await api(P, '/v1/collab/accept', { body: { invite: si.j.id } })).s === 410);
+ok('accepting it again is harmless: she is already in, so it is a success (and it is not used twice)', await (async () => { const r = await api(P, '/v1/collab/accept', { body: { invite: si.j.id } }); return r.s === 200 && r.j.already === true && (await api(X, '/v1/collab/accept', { body: { invite: si.j.id } })).s === 404; })());
 { const s2 = await api(O, `/v1/collab/p/${PID}/invites`, { body: { kind: 'social', role: 'graphic', toUid: 'graphic01' } }); ok('a declined invite stays declined', (await api(G, '/v1/collab/invites/' + s2.j.id + '/decline', { body: {} })).s === 200 && (await api(G, '/v1/collab/accept', { body: { invite: s2.j.id } })).s === 410 && (await api(O, `/v1/collab/p/${PID}`)).j.invites.every(i => i.id !== s2.j.id)); }
 
 /* ---------- revoked and expired links ---------- */

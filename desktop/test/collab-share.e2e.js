@@ -90,7 +90,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the card says who sent it', await ev(E, () => /Olivia Owner sent you a project for collaboration/.test(document.querySelector('.co-card2').textContent)));
   await both(E, 'collab-card');
   await E.w.click('#soc-mcb .co-card2 [data-act="co-accept"]');
-  ok('accepted: the card says so and a toast points at Library > Collaborations', await until(E, () => /Accepted/.test((document.querySelector('#soc-mcb .co-card2') || {}).textContent || '')) && (await toasts(E)).some(t => /Library › Collaborations/.test(t)));
+  ok('accepted: a toast says it is in your Projects, and the project page opens', await until(E, () => S.view === 'collection' && !!document.querySelector('.co-bar')) && (await toasts(E)).some(t => /in your Projects/.test(t)), await toasts(E));
   ok('the owner is told Eddie joined', (await call(U.olivia, '/v1/collab/notifications')).j.items.some(i => i.kind === 'joined'));
 
   /* ---------- Library > Collaborations ---------- */
@@ -99,7 +99,8 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the project is listed under Projects with the owner', await until(E, () => /Projects/.test((document.querySelector('.co-sech') || {}).textContent || '') && /Rap Song/.test(document.querySelector('.co-cards').textContent) && /Olivia/.test(document.querySelector('.co-cards').textContent)));
   await both(E, 'collaborations-tab');
   await E.w.click('.co-pc [data-act="co-view"], .co-pc[data-act="co-view"]');
-  ok('the project opens: songs, loop package, cover, details', await until(E, () => { const t = document.querySelector('.lib-main, main, #main').textContent; return /Rap Song/.test(t) && /Songs/.test(t) && /Project files/.test(t) && /Tracklist/.test(t) && /Lyrics/.test(t); }));
+  await until(E, () => !!document.querySelector('.co-bar')); await ev(E, () => { coCurSh(); coFilesPaint(); }); await sleep(600);
+  ok('the project opens: songs, loop package, cover, details', await until(E, () => { const t = document.querySelector('#coov').textContent; return /Songs/.test(t) && /Project files/.test(t) && /Tracklist/.test(t) && /Lyrics/.test(t); }));
   ok('every file has a Download button (View & export)', await ev(E, () => document.querySelectorAll('[data-act="co-dl"]').length >= 4));
   ok('the zipped loop package shows with Open in FL Studio', await ev(E, () => !!document.querySelector('.co-pk [data-act="co-flopen"]') && /v1/.test(document.querySelector('.co-pk').textContent)));
   await both(E, 'collab-project');
@@ -121,7 +122,8 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the friend gets an update card for the same project', await until(E, async () => { await msgRefresh(); const c = msgM().chats[0]; if (c && msgM().open !== c.id) await msgOpenChat(c.id); return document.querySelectorAll('#soc-mcb .co-card2').length === 2 && /sent an update/.test(document.querySelectorAll('#soc-mcb .co-card2')[1].textContent) && /new 808/.test(document.querySelectorAll('#soc-mcb .co-card2')[1].textContent); }, null, 40000));
   await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; coS().sh = null; return coMine().then(() => refresh()); }); await sleep(800);
   ok('Collaborations shows "New version available" on the project', await until(E, () => /New version available/.test((document.querySelector('.co-cards') || {}).textContent || '')));
-  await E.w.click('.co-pc[data-act="co-view"]');
+  await ev(E, () => coClose()); await E.w.click('.co-pc[data-act="co-view"]');
+  await until(E, () => !!document.querySelector('.co-bar')); await ev(E, () => { coCurSh(); coFilesPaint(); }); await sleep(600);
   ok('inside, the package says New version available, shows v2 (newest by default) with who sent it and the note', await until(E, () => { const p = document.querySelector('.co-pk'); return !!p && /New version available/.test(p.textContent) && /v2/.test(p.querySelector('.co-pv').textContent) && /new 808/.test(p.textContent) && /Olivia/.test(p.textContent); }));
   await both(E, 'collab-new-version');
   await E.w.click('.co-pk [data-act="co-vlist"]');
@@ -129,7 +131,8 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await E.w.click('.co-vl .co-vr:nth-child(2)');
   ok('switching to v1 shows v1 and clears the New tag', await until(E, () => { const p = document.querySelector('.co-pk'); return /v1/.test(p.querySelector('.co-pv').textContent) && !/New version available/.test(p.textContent); }));
   ok('v1 and v2 both download (different content)', await ev(E, async () => { const it = coS().sh.data.areas.projectfiles.items[0]; const out = []; for (const v of it.versions) { const u = await coLink(coS().sh.pid, v.files[0].key, true), z = await JSZip.loadAsync(await (await fetch(u)).arrayBuffer()); out.push(await z.file('Rap Song.flp').async('string')); } return out.join() === 'FLP-v1,FLP-v2'; }));
-  ok('the card in the list no longer shows the tag once seen', await ev(E, async () => { S.libTab = 'shared'; coS().sh = null; await coMine(); refresh(); return !/New version available/.test(document.querySelector('.co-cards').textContent); }));
+  await ev(E, () => coClose());
+  ok('the card in the list no longer shows the tag once seen', await ev(E, async () => { S.view = 'library'; S.libTab = 'shared'; coS().sh = null; await coMine(); refresh(); return !/New version available/.test(document.querySelector('.co-cards').textContent); }));
   ok('the owner can change the shown version (drawer): collaborators get that one', await ev(O, async cid => { const T = colTracks(col(cid))[0], i = T.links.findIndex(l => l.pk), L = T.links[i]; coVerSet(T.id, i, L.vers[0].id); await new Promise(r => setTimeout(r, 1500)); return L.vcur === L.vers[0].id && L.file === L.vers[0].file; }, CID));
   ok('...and the friend\'s default follows the owner\'s pick', await ev(E, async () => { const r = await coApi('GET', '/v1/collab/p/' + coS().mine.shared[0].id); return r.data.areas.projectfiles.items[0].cur === r.data.areas.projectfiles.items[0].versions[0].id; }));
 
@@ -143,14 +146,16 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the friend gets a folder card with the two projects', await until(E, async () => { await msgRefresh(); const c = msgM().chats[0]; if (c && msgM().open !== c.id) await msgOpenChat(c.id); const k = [...document.querySelectorAll('#soc-mcb .co-card2')].pop(); return !!k && /Summer sessions/.test(k.textContent) && /sent you a folder/.test(k.textContent) && /2 projects/.test(k.textContent) && !!k.querySelector('[data-act="co-accept"]'); }, null, 40000));
   await ev(E, () => { S.view = 'social'; refresh(); }); await sleep(800);
   for (let k = 0; k < 8; k++) { await ev(E, async () => { await msgRefresh(); const c = msgM().chats[0]; if (c && msgM().open !== c.id) await msgOpenChat(c.id); }); await sleep(600); try { await E.w.locator('#soc-mcb .co-card2', { hasText: 'Summer sessions' }).locator('[data-act="co-accept"]').click({ timeout: 4000 }); break; } catch (e) { } }
-  ok('the folder is accepted from its card', await until(E, () => /Accepted/.test([...document.querySelectorAll('#soc-mcb .co-card2')].pop().textContent)), [(await toasts(E)).slice(-3), (await db.prepare("SELECT i.state, p.kind FROM collab_invites i JOIN collab_projects p ON p.id = i.project WHERE p.kind = 'folder'").all()).results, await ev(E, () => [...document.querySelectorAll('#soc-mcb .co-card2')].map(k => k.textContent.slice(0, 80)))]);
+  ok('the folder is accepted from its card and opens on its Collaborations screen', await until(E, () => S.view === 'library' && S.libTab === 'shared' && !!coS().shf), [(await toasts(E)).slice(-3), (await db.prepare("SELECT i.state, p.kind FROM collab_invites i JOIN collab_projects p ON p.id = i.project WHERE p.kind = 'folder'").all()).results, await ev(E, () => [...document.querySelectorAll('#soc-mcb .co-card2')].map(k => k.textContent.slice(0, 80)))]);
   await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; coS().sh = null; coS().shf = null; return coMine().then(() => refresh()); }); await sleep(800);
   ok('Library > Collaborations has a "Collaborative folders" section with the folder', await until(E, () => [...document.querySelectorAll('.co-sech')].some(h => /Collaborative folders/.test(h.textContent)) && /Summer sessions/.test(document.body.innerText)));
   await both(E, 'collaborative-folders');
   await E.w.click('.co-pc[data-act="co-viewfolder"]');
   ok('the folder opens with both of its projects', await until(E, () => /Verse tape A/.test(document.body.innerText) && /Verse tape B/.test(document.body.innerText) && document.querySelectorAll('.co-cards .co-pc').length === 2));
   await E.w.click('.co-cards .co-pc >> nth=0');
-  ok('a project inside the folder opens with its songs, and Back goes to the folder', await until(E, () => /Songs/.test(document.body.innerText) && /Tape [AB]1/.test(document.body.innerText) && /Summer sessions/.test(document.querySelector('[data-act="co-back"]').textContent)));
+  ok('a project inside the folder opens as its own project page with its songs, and Back goes to the folder', await until(E, () => S.view === 'collection' && /Tape [AB]1/.test(document.body.innerText) && !!document.querySelector('.co-bar') && /Summer sessions/.test(document.querySelector('.pback').textContent)));
+  await ev(E, () => document.querySelector('.pback').click());
+  ok('Back lands on the folder\'s Collaborations screen with both projects', await until(E, () => S.view === 'library' && document.querySelectorAll('.co-cards .co-pc').length === 2));
   ok('the owner still has the folder and its projects in their own Projects', await ev(O, ([f, a]) => { S.view = 'library'; S.libTab = 'projects'; refresh(); return !!col(f) && kidsOf(col(f)).length === 2 && col(a).parent === f; }, [FID, A1]));
   ok('no page errors (owner)', O.errs.length === 0, O.errs); ok('no page errors (friend)', E.errs.length === 0, E.errs);
   for (const a of apps) await a.app.close().catch(() => { }); await mf.dispose(); fs.rmSync(TMP, { recursive: true, force: true });
