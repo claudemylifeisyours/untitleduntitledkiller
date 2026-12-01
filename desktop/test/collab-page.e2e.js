@@ -95,7 +95,9 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the tracklist, discs and description carry over', T.tracks.join() === 'Verse one,Hook,Outro' && T.discs.join() === 'Disc one,Disc two' && T.desc === 'Recorded in one weekend.', T);
   ok('the cover carries over', await until(E, () => !!artFull(col(S.colId))), T);
   ok('the page is the project page: hero, cover, title, discs, song rows, play button', await ev(E, () => !!document.querySelector('#main .chero .bigcov') && document.querySelector('#p-name').value === 'Rap Song' && document.querySelectorAll('#main .row[data-id]').length === 3 && !!document.querySelector('#main .playbig') && document.querySelectorAll('#main .discsec, #main [data-disc], #main .dischead').length >= 0));
-  ok('it says Collaborating with @olivia and your role', await ev(E, () => { const b = document.querySelector('.co-bar'); return !!b && /Collaborating with @olivia/.test(b.textContent) && /Shared project/.test(b.textContent); }));
+  ok('the banner just says Collaborating (no owner name, no role words)', await ev(E, () => { const b = document.querySelector('.co-bar'); return !!b && /Collaborating/.test(b.textContent) && !/@olivia|You are|Shared project/.test(b.textContent); }));
+  ok('under the title the owner\'s artist name is an accent link', await ev(E, () => { const l = document.querySelector('.pmeta .co-own'); return !!l && /Olivia/.test(l.textContent); }));
+  ok('the link offers View profile and Message', await (async () => { await ev(E, () => document.querySelector('.pmeta .co-own').click()); await sleep(300); const t = await ev(E, () => (document.querySelector('#ctx') || {}).textContent || ''); await ev(E, () => closeCtx()); return /View profile/.test(t) && /Message/.test(t); })());
   ok('it is in the Projects grid with a badge', await ev(E, p => { S.view = 'library'; S.libTab = 'projects'; refresh(); return !!document.querySelector(`.pgrid .acard[data-id="${p}"] .co-mk`) && /Rap Song/.test(document.querySelector('.pgrid').textContent); }, pid));
   await both(E, 'projects-grid');
   ok('...and in Library > Collaborations', await ev(E, () => { S.libTab = 'shared'; refresh(); return /Rap Song/.test(document.querySelector('.co-cards').textContent); }));
@@ -129,7 +131,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   const mkf = await call(U.olivia, `/v1/collab/p/${pid}/folders`, { body: { area: 'instrumentals', member: 'ueddie01', name: 'Eddie instrumentals' } });
   ok('the owner gives Eddie Contribute on Instrumentals with a folder', mkf.s === 200 || mkf.j.ok, mkf);
   await ev(E, async p => { await coMine(); await coOpenPage(p); }, pid); await sleep(1500);
-  ok('the banner now has Contribute · Instrumentals (and still says Collaborating with @olivia)', await ev(E, () => { const b = document.querySelector('.co-bar'); return !!b && /Contribute · Instrumentals/.test(b.textContent) && /Collaborating with @olivia/.test(b.textContent) && /Custom/.test(b.textContent); }));
+  ok('the banner now has Contribute · Instrumentals (and still just says Collaborating)', await ev(E, () => { const b = document.querySelector('.co-bar'); return !!b && /Contribute · Ins/.test(b.textContent) && /Collaborating/.test(b.textContent) && !/@olivia|Custom/.test(b.textContent); }));
   await both(E, 'shared-project-contribute');
   await E.w.click('.co-bar [data-act="co-contrib"]');
   ok('Contribute opens the submit form for that area', await until(E, () => !!document.querySelector('#coov .co-form') && /Contribute: Instrumentals/.test(document.querySelector('#coov').textContent)));
