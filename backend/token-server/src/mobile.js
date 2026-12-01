@@ -9,7 +9,8 @@ import { inkGuardJS } from './inkguard.js'; // bh-contrast: text checks the back
 import { callsWebJS } from './calls-web.js'; // voice and video calls in the browser and on the phone (src/calls-web.js)
 export const mobilePage = cfg => `<!doctype html><html lang="en" data-skin="crystal" data-tone="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Compass</title>
+<title>Compass Music Player</title>
+<link rel="apple-touch-icon" href="/app/icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png"><link rel="manifest" href="/app/manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Compass">
 <style>
 /* ---------- themes (same names as the desktop) ---------- */
 :root { --safe-b: env(safe-area-inset-bottom, 0px); --ok: #3ccf7a; --r: 16px;

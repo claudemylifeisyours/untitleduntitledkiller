@@ -23,6 +23,7 @@ import { versionsRoute, servedVersions, versionFor, hasVersions, dropSong } from
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
 import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
 import { mobilePage } from './mobile.js';
+import * as APPICON from './appicon.js';
 import { cloudRoute } from './cloud.js';
 import { profilesRoute } from './profiles.js';
 import { searchRoute } from './search.js'; // people and posts search: /v1/search (bh-social2)
@@ -167,6 +168,8 @@ async function route(req, env, ctx) {
     const h = new Headers({ 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'content-length': String(o.size), 'cache-control': feed ? 'public, max-age=60' : isExe ? 'public, max-age=600' : 'public, max-age=300', 'access-control-allow-origin': '*' });
     if (isExe) h.set('content-disposition', 'attachment; filename=\"' + dm[1].split('/').pop() + '\"');
     return new Response(req.method === 'HEAD' ? null : o.body, { headers: h }); } }
+  { const ic = p.match(/^\/app\/icon-(180|192|512)\.png$/); if (ic) { const b = Uint8Array.from(atob(APPICON['ICON_' + ic[1]]), c => c.charCodeAt(0)); return new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } }); } } /* the home-screen icon: the same Compass disc as the Windows app */
+  if (p === '/app/manifest.webmanifest') return new Response(JSON.stringify({ name: 'Compass Music Player', short_name: 'Compass', start_url: '/app', display: 'standalone', background_color: '#0b0b0c', theme_color: '#0b0b0c', icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
   if (p === '/app' || p === '/app/') return new Response(mobilePage(fbCfg), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS, 'permissions-policy': 'microphone=(self), geolocation=()' /* bh-web-messages: voice messages record on this page only */ } });
   { const sm = p.match(/^\/v1\/s\/([A-Za-z0-9_.-]+)$/); if (sm && m === 'GET') { // a signed stream link; supports Range so the player can skip
     const x = await streamCheck(env, sm[1]); if (!x) return fail(403, 'This link has expired'); if (!env.FILES) return fail(503, 'Downloads are not enabled');
