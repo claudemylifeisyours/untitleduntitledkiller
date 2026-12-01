@@ -4887,6 +4887,38 @@ body.cdwin .main > .ps.psui:not(.full) { padding-bottom: 0; }
 .sx-slot .sx-lrow { min-height: 44px; } .sx-slot .sx-lrow .nm { font-size: 14.5px; min-height: 36px; } .sx-slot .sx-lrow .btn { min-height: 32px; padding: 0 8px; font-size: 13.5px; }
 .sx-slot .sx-in, .sx-slot .sx-ta { font-size: 15px; } .sx-slot .sx-in { min-height: 38px; } .sx-slot .sx-sel { min-height: 38px; font-size: 14px; max-width: 100%; }
 .sx-slot .sx-lab { min-width: 0; font-size: 14px; }
+/* owner: "layers": the part's Layers under the tool grid (and under an open sheet), scrolling inside the panel; the floating button only while the panel is closed */
+.sx:not(.dk-off) .sx-lyr { display: none; } .sx:not(.dk-off) .sx-stage .c3giz { top: 12px; }
+.sx-slot > .sx-tools, .sx-slot > .sx-blank, .sx-slot > .sx-dh, .sx-slot > .sx-intro { flex: none; }
+.sx-plyr { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.sx-slot > .sx-sheet ~ .sx-plyr { flex: 0 1 auto; max-height: 42%; } .sx-plyr.shut { flex: none; }
+.sx-plh { flex: none; display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.sx-plh h3 { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; margin: 0; font: 800 16px/1.2 var(--f); color: var(--ink); }
+.sx-plh h3 .ic { width: 18px; height: 18px; color: var(--sx-acct); flex: none; }
+.sx-plh h3 small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.2 var(--f); color: var(--ink2); }
+.sx-plb { flex: none; min-height: 30px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font: 700 13.5px/1 var(--f); border: 1px solid var(--line); background: var(--sxp2); }
+.sx-plb:hover { background: var(--hover); border-color: var(--sx-acc); } .sx-plb:focus-visible { outline: 2px solid var(--sx-acc); outline-offset: 1px; }
+.sx-plc { padding: 0; width: 30px; justify-content: center; } .sx-plc .ic { width: 16px; height: 16px; transform: rotate(180deg); } .sx-plyr.shut .sx-plc .ic { transform: none; }
+.sx-plyr .sx-tl { flex: 1 1 auto; min-height: 84px; max-height: none; overflow-y: auto; gap: 2px; }
+.sx-plyr .sx-tlr { gap: 3px; min-height: 40px; padding: 2px 3px; }
+.sx-plyr .sx-tlr.on { background: color-mix(in srgb, var(--sx-acc) 20%, var(--sxp2)); box-shadow: inset 3px 0 0 var(--sx-acc), inset 0 0 0 1px var(--sx-acc); }
+.sx-plyr .sx-tlr .eye, .sx-plyr .sx-tlr .lk { width: 30px; height: 30px; } .sx-plyr .sx-tlr .lk.del:hover { color: #ff6b6b; }
+.sx-plyr .sx-tlr .nm { font: 700 15px/1.2 var(--f); padding: 0 3px; } .sx-plyr .sx-tlr .nm small { font-weight: 600; color: var(--ink2); }
+.sx-plyr .sx-tlr .gr { cursor: grab; }
+.sx-plyr .sx-tlbg { border-top: 1px dashed var(--line); margin-top: 2px; } .sx-plyr .sx-tlbg .gr { cursor: default; }
+.sx-plyr .sx-tlbg .sw { width: 26px; height: 26px; border-radius: 6px; flex: none; border: 1px solid var(--line); }
+.sx-plyr .sx-tlbg .lk { opacity: .55; cursor: default; }
+.sx-plyr > .sx-note2 { margin: 0; font-size: 14px; }
+.sx-plh .sx-pli, .sx-plh .sx-plc { padding: 0; width: 30px; justify-content: center; } .sx-plh .sx-pli .ic { width: 16px; height: 16px; } .sx-plm .ic { width: 15px; height: 15px; }
+.sx-plyr .sx-plscroll { flex: 1 1 auto; min-height: 84px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.sx-plyr .sx-plscroll .sx-tl { flex: none; min-height: 0; overflow: visible; }
+.sx-plg { display: flex; flex-direction: column; gap: 3px; } .sx-plg.cur > .sx-plgh { border-color: var(--sx-acc); }
+.sx-plgh { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--sxp2); color: var(--ink); font: 700 15px/1.2 var(--f); text-align: left; }
+.sx-plgh:hover { background: var(--hover); } .sx-plgh .ic { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform .12s; flex: none; } .sx-plg.open > .sx-plgh .ic { transform: none; }
+.sx-plgh b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sx-plgh small { color: var(--ink2); font-size: 13.5px; font-weight: 600; }
+.sx-plgh em { font-style: normal; font: 700 12px/1 var(--f); padding: 3px 7px; border-radius: 99px; background: var(--sx-acc); color: var(--sx-onacc); }
+.sx-plsub { padding: 2px 6px 0; font: 700 12.5px/1.2 var(--f); color: var(--ink2); }
+.sx-rep { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--r2); border: 1px solid var(--sx-acc); background: color-mix(in srgb, var(--sx-acc) 12%, var(--sxp2)); } .sx-rep p { margin: 0; font-size: 14.5px; }
 /* every font: a drop-down list with a search box, each name in its own face */
 .sx-fdd { position: relative; flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .sx-fddb { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 0 12px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--sxp2); color: var(--ink); font-size: 18px; text-align: left; }
@@ -11297,7 +11329,7 @@ function drwDropAt(x, y, kind, type) {
   if (root && root.contains(el)) { const d = el.closest('[data-drop]'); return d && root.contains(d) ? { kind: 'folder', loc: d.dataset.drop, el: d } : null; }
   if (kind !== 'a') return null;
   if (el.closest('#qdrawer')) return null; if (!cdActive() || !el.closest('#ps')) { const o = dwDropOut(el, x, y, type); if (o) return o; } /* bh-drawer-everywhere: a tracklist, project or cover in the open page */ const pb = el.closest('#psfaces button[data-k]'); if (pb && SHEETS[pb.dataset.k]) return { kind: 'part', k: pb.dataset.k, el: pb };
-  if (el.closest('#cdview')) return { kind: 'canvas', el }; return null;
+  if (el.closest('#cdview')) return { kind: 'canvas', el }; if (el.closest('#sxstage')) return { kind: 'canvas', el }; /* Simple's flat canvas */ return null;
 }
 /* a pressed tile, tree row or path step takes the focus without scrolling its list (a scroll would close the menu a right-click opens) */
 document.addEventListener('mousedown', e => { const t = e.target.closest && e.target.closest('#psdrawerp .cdr-a, #psdrawerp .cdr-tl, #psdrawerp .cdr-crumb'); if (!t || e.target.closest('input')) return; e.preventDefault(); t.focus({ preventScroll: true }); }, true);
@@ -11533,7 +11565,7 @@ function qdAssets(c) {
     .filter(a => !q.length || q.every(w => (a.name + ' ' + DRW_TYPE[a.type][2] + ' ' + (a.it.tags || []).join(' ')).toLowerCase().includes(w)));
 }
 function qdPlaceWin(el) {
-  const W = el.offsetWidth || 280, H = el.offsetHeight || 280, P = S.prefs.qd, cv = $('#cdview'), r = cv ? cv.getBoundingClientRect() : { left: 20, top: 80 };
+  const W = el.offsetWidth || 280, H = el.offsetHeight || 280, P = S.prefs.qd, cv = $('#cdview') || $('#sxstage'), /* Simple's flat canvas too */ r = cv ? cv.getBoundingClientRect() : { left: 20, top: 80 };
   let x = P && Number.isFinite(P.x) ? P.x : r.left + 14, y = P && Number.isFinite(P.y) ? P.y : (r.top || 80) + 14; /* top left of the canvas: clear of the parts bar at the bottom centre */
   el.style.left = Math.round(Math.max(4, Math.min(innerWidth - W - 4, x))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(innerHeight - H - 4, y))) + 'px';
 }
@@ -11600,6 +11632,9 @@ addEventListener('pointerup', () => { const D = QD.drag, el = $('#qdrawer'); QD.
 addEventListener('resize', () => { try { const el = $('#qdrawer'); if (el) { const r = el.getBoundingClientRect(); S.prefs.qd = { x: r.left, y: r.top }; qdPlaceWin(el); } } catch (e) { } });
 { const base = refresh; refresh = function () { const r = base.apply(this, arguments); try { qdSync(); } catch (e) { } return r; }; }
 { const base = renderCdPanel; renderCdPanel = function () { const r = base.apply(this, arguments); try { qdSync(); } catch (e) { } return r; }; }
+/* Simple: Add photo and Replace open the Quick Drawer (owner: the Photo tool's own picture grid is gone). While Replace is on, a picture placed from a drawer takes the selected photo's place. */
+function crQuickOpen() { if (!dwOn()) return; if (!UI.qd) qdToggle(true); else { const i = $('#qdq'); if (i) i.focus({ preventScroll: true }); } }
+{ const b = drwPlace; drwPlace = function (a) { const L = typeof sxOn === 'function' && sxOn() && UI.sx.replace ? sxSel() : null; if (a && L && L.type === 'img' && a.type !== 'audio') { sxAct('cd-sx-pick', { dataset: { k: a.src } }); return; } return b.apply(this, arguments); }; }
 
 /* ---- dragging out of the drawer: songs and images ---- */
 function dwDropOut(el, x, y, type) {
@@ -25085,7 +25120,7 @@ function sxHTML(c) {
     </header>
     <nav class="sx-rail" id="sxrail" role="listbox" aria-label="Parts">${sxRailHTML(c)}</nav>
     <div class="sx-stage" id="sxstage">${three ? '<div id="cdview" class="sx-3d"></div>' : '<canvas id="sxcv" tabindex="0" aria-label="The part you are designing. Click something to change it."></canvas>'}
-      ${three ? sx3dCtlHTML(c) : ''}${sxPlayHTML()}<div class="sx-lyr"><button class="btn" data-act="cd-sx-tool" data-k="layers">${ico('psLayers', 18)} Layers</button></div>
+      ${three ? sx3dCtlHTML(c) : ''}${sxPlayHTML()}<div class="sx-lyr"><button class="btn" data-act="cd-sx-lyrbtn" title="Open the panel with this part's Layers">${ico('psLayers', 18)} Layers</button></div>
       ${!three ? `<div class="sx-note" id="sxnote">${sxNote()}</div><div class="sx-z" role="group" aria-label="Zoom"><button data-act="cd-sx-zoom" data-k="out" aria-label="Zoom out">−</button><output id="sxzv">${Math.round(X.z * 100)}%</output><button data-act="cd-sx-zoom" data-k="in" aria-label="Zoom in">+</button><button data-act="cd-sx-zoom" data-k="fit">Fit</button><button id="sxkeyson" data-act="kb-toggle" ${kbOn() ? 'hidden' : ''}>Keys</button></div>` : ''}
       <div aria-live="polite" class="sr-only" id="sxlive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div></div>
     <div class="sx-keys" id="sxkeys" role="note" aria-label="Keys you can use now" ${kbOn() ? '' : 'hidden'}></div>
@@ -25173,7 +25208,7 @@ function sxPanel() { const root = sxRoot(), c = cdCol(); if (!root || !c) return
   if (!sheetKeys().includes(S.cd.sheet)) { refresh(); return; }
   const n = cdHistN(), u = root.querySelector('[data-act="cd-sx-undo"]'), r = root.querySelector('[data-act="cd-sx-redo"]'); if (u) u.disabled = !n[0]; if (r) r.disabled = !n[1];
   const rail = $('#sxrail'); if (rail) { const y = rail.scrollTop; rail.innerHTML = sxRailHTML(c); rail.scrollTop = y; }
-  const ae = document.activeElement, slot = $('#sxslot'); if (slot && !(ae && slot.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) { const y = (slot.querySelector('.sx-body') || {}).scrollTop || 0; slot.innerHTML = sxSlotHTML(c); const b = slot.querySelector('.sx-body'); if (b) b.scrollTop = y; sxAfterSlot(); }
+  const ae = document.activeElement, slot = $('#sxslot'); if (slot && !(ae && slot.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) { const y = (slot.querySelector('.sx-body') || {}).scrollTop || 0, ly = (slot.querySelector('.sx-plyr :is(.sx-plscroll, .sx-tl)') || {}).scrollTop || 0; slot.innerHTML = sxSlotHTML(c); const b = slot.querySelector('.sx-body'); if (b) b.scrollTop = y; sxPLyrScroll(ly); sxAfterSlot(); } else sxPLyrPaint();
   const note = $('#sxnote'); if (note) note.innerHTML = sxNote();
   sxPaint(); sxThumbsSoon(); sxAnnounce(); kbSoon(); }
 function sxAnnounce() { const el = $('#sxlive'), L = sxSel(); if (!el) return; const t = L ? `${{ text: 'Text', photo: 'Photo', shape: 'Shape' }[sxKind(L)] || 'Item'} selected: ${L.type === 'text' ? String(L.text).split('\n')[0].slice(0, 40) : layerName(L)}, on ${sxPartName(S.cd.sheet)}` : ''; if (el.textContent !== t) el.textContent = t; }
@@ -25239,7 +25274,7 @@ function sxThumbs() { const c = cdCol(); if (!c) return; const D = design(c);
     cv.width = Math.max(1, Math.round(sh.w * p * dpr)); cv.height = Math.max(1, Math.round(sh.h * p * dpr)); cv.style.width = sh.w * p + 'px'; cv.style.height = Math.max(2, sh.h * p) + 'px'; if (sh.disc) cv.style.borderRadius = '50%';
     cv.getContext('2d').drawImage(o, BLEED * p * dpr, BLEED * p * dpr, sh.w * p * dpr, sh.h * p * dpr, 0, 0, cv.width, cv.height); }); }
 function sxThumbsSoon() { clearTimeout(SX.tt); SX.tt = setTimeout(sxThumbs, 260); }
-{ const base = cdDirty; cdDirty = function () { const r = base.apply(this, arguments); if (sxOn()) { sxThumbsSoon(); } return r; }; }
+{ const base = cdDirty; cdDirty = function () { const r = base.apply(this, arguments); if (sxOn()) { sxThumbsSoon(); sxPLyrSoon(); } return r; }; }
 
 /* ---------- pointer: tap selects, drag moves, corners resize, the top handle turns; tap again picks what is under ---------- */
 function sxStackAt(sd, mx, my) { const out = []; for (let i = sd.layers.length - 1; i >= 0; i--) { const L = sd.layers[i]; if (L.hidden || L.type === 'adj') continue; const a = -(L.rot || 0) * Math.PI / 180, dx = mx - L.x, dy = my - L.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
@@ -25336,8 +25371,8 @@ document.addEventListener('input', e => { const t = e.target; if (!(t instanceof
 document.addEventListener('change', e => { const t = e.target; if (!(t instanceof Element) || !t.dataset.sxt || !t.closest('#sx')) return; save(); SX.lastEd = null; sxPanel(); });
 /* drag a row to a new place in the stack */
 document.addEventListener('dragstart', e => { const r = e.target instanceof Element && e.target.closest('.sx-tlr'); if (!r) return; SX.ldrag = r.dataset.lid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'layer'); } catch (x) { } r.classList.add('drag'); });
-document.addEventListener('dragover', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2; document.querySelectorAll('.sx-tlr.dropa,.sx-tlr.dropb').forEach(x => x.classList.remove('dropa', 'dropb')); r.classList.add(after ? 'dropa' : 'dropb'); });
-document.addEventListener('drop', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2, id = SX.ldrag; SX.ldrag = null; sxReorder(id, r.dataset.lid, after); });
+document.addEventListener('dragover', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr[data-lid]'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2; document.querySelectorAll('.sx-tlr.dropa,.sx-tlr.dropb').forEach(x => x.classList.remove('dropa', 'dropb')); r.classList.add(after ? 'dropa' : 'dropb'); });
+document.addEventListener('drop', e => { const r = SX.ldrag && e.target instanceof Element && e.target.closest('.sx-tlr[data-lid]'); if (!r) return; e.preventDefault(); const bx = r.getBoundingClientRect(), after = e.clientY > bx.top + bx.height / 2, id = SX.ldrag; SX.ldrag = null; sxReorder(id, r.dataset.lid, after); });
 document.addEventListener('dragend', () => { SX.ldrag = null; document.querySelectorAll('.sx-tlr.drag,.sx-tlr.dropa,.sx-tlr.dropb').forEach(x => x.classList.remove('drag', 'dropa', 'dropb')); });
 function sxMove(L, how) { const f = findLayer(L.id); if (!f) return; H.t = 0; const bl = sxBlocks(f.sd), i = bl.findIndex(b => b.includes(L)); if (i < 0) return;
   const j = how === 'up' ? Math.min(bl.length - 1, i + 1) : how === 'down' ? Math.max(0, i - 1) : how === 'front' ? bl.length - 1 : 0; if (j === i) return toast(how === 'up' || how === 'front' ? 'It is already at the front.' : 'It is already at the back.');
@@ -25345,16 +25380,15 @@ function sxMove(L, how) { const f = findLayer(L.id); if (!f) return; H.t = 0; co
 
 
 /* ---------- the bottom: the tool strip, or a sheet ---------- */
-function sxSlotHTML(c) { return sxDockBarHTML() + sxIntroHTML() + sxSlotHTML2(c); } /* the one-time note sits above the tools, not over the art */
+function sxSlotHTML(c) { return sxDockBarHTML() + sxIntroHTML() + sxSlotHTML2(c) + sxPLyrHTML(c); } /* the one-time note sits above the tools, not over the art */
 function sxSlotHTML2(c) { let t = UI.sx.tool; const L = sxSel(); if (artOn(c) && (t === 'songs' || t === 'case')) t = UI.sx.tool = null; /* the Cover art tool is in every document (bh-cover-stickers) */ /* a tool another document has */
   if (sxIsSpine(S.cd.sheet) && t !== 'layouts' && t !== 'case' && t !== 'songs') return sxSheet('spines', c);
   if ((t === 'sel' || !t) && L) return sxSheet(sxKind(L), c, L); /* also a selection made on the 3D case */
   if (t && t !== 'sel') return sxSheet(t, c, L);
   return sxBlankHTML(c) + `<nav class="sx-tools" role="toolbar" aria-label="Tools">${sxTools(c).map(([k, l, i]) => `<button class="sx-tool" data-act="cd-sx-tool" data-k="${k}">${ico(i, 24)}<span>${l}</span></button>`).join('')}</nav>`; }
 const SX_PILLS = { text: [['edit', 'Edit'], ['font', 'Font'], ['colour', 'Colour'], ['style', 'Style'], ['size', 'Size'], ['align', 'Align'], ['spacing', 'Spacing'], ['opacity', 'Opacity']],
-  photo: [['replace', 'Replace'], ['fit', 'Fit'], ['adjust', 'Adjust'], ['border', 'Border']],
-  shape: [['colour', 'Colour'], ['shape', 'Shape'], ['corners', 'Corners'], ['border', 'Border'], ['shadow', 'Shadow'], ['opacity', 'Opacity']],
-  photos: [['project', 'This project'], ['logos', 'Logos'], ['other', 'Other projects'], ['computer', 'From your computer']] };
+  photo: [['fit', 'Fit'], ['adjust', 'Adjust'], ['border', 'Border']], /* owner: no picture grid here; Replace and Add use the Quick Drawer */
+  shape: [['colour', 'Colour'], ['shape', 'Shape'], ['corners', 'Corners'], ['border', 'Border'], ['shadow', 'Shadow'], ['opacity', 'Opacity']] };
 const SX_TITLES = { text: 'Text', photo: 'Photo', shape: 'Shape', other: 'Item', layouts: 'Layouts', photos: 'Add a photo', addtext: 'Add text', shapes: 'Add a shape', bg: 'Background', songs: 'Song list', case: 'Case', layers: 'Layers on this part', spines: 'Spines', cover: 'Cover art' };
 function sxSheet(kind, c, L) { if (kind === 'photo' && !L) kind = 'photos'; if (kind === 'text' && !L) kind = 'addtext';
   const pills = SX_PILLS[kind], pk = kind === 'photos' && UI.sx.replace ? 'photos' : kind, pill = pills ? (UI.sx.pill[pk] && pills.some(p => p[0] === UI.sx.pill[pk]) ? UI.sx.pill[pk] : pills[0][0]) : null;
@@ -25402,16 +25436,11 @@ const SX_BODY = {
     if (pill === 'align') return `<div class="sx-row">${[['left', 'Left', 'alignL'], ['center', 'Centre', 'alignC'], ['right', 'Right', 'alignR']].map(([k, l, i]) => `<button class="sx-chip ${L.align === k ? 'on' : ''}" data-act="cd-sx-align" data-k="${k}">${ico(i, 20)}${l}</button>`).join('')}<button class="sx-chip" data-act="cd-sx-center">Centre on the part</button></div>`;
     if (pill === 'spacing') return `<div class="sx-row">${sxSlider('ls', 'Letters', Math.round((L.ls || 0) * 100), -10, 100, 1)}${sxSlider('lh', 'Lines', Math.round((L.lh || 1.3) * 100), 70, 300, 1)}</div>`;
     return `<div class="sx-row">${sxSlider('op', 'Opacity', Math.round((L.op ?? 1) * 100), 0, 100, 1)}</div>`; },
-  photos(c, L, pill) { const tile = (src, name, act = 'cd-sx-pick') => { const u = srcs[src]; return u ? `<button class="sx-tile" data-act="${act}" data-k="${esc(src)}" draggable="true" data-sxdrag="${esc(src)}" title="${esc(name)}: click to add it, or drag it onto the part or the case"><span class="th"><img src="${esc(lod(u, 192))}" alt="" draggable="false"></span><span>${esc(name)}</span></button>` : ''; };
-    if (pill === 'computer') return `<div class="sx-row"><button class="sx-chip big" data-act="cd-sx-file">${ico('upload', 20)} Choose a picture on this computer…</button><p class="sx-note2">JPG, PNG, WebP or GIF. You can also drop pictures onto the part.</p></div>`;
-    if (pill === 'logos') { const ex = colTracks(c).some(t => t.meta && t.meta.explicit), sx = sxStickers();
-      return `<div class="sx-tiles">${c.logo ? tile(c.logo, 'Project logo') : ''}${sx.filter(s => (s.k !== 'explicit' && s.k !== 'advisory') || ex || (s.k === 'advisory' && artOn(c))).map(s => `<button class="sx-tile" data-act="cd-sx-sticker" data-k="${s.k}"><span class="th" style="background:${s.bg}">${s.svg}</span><span>${s.n}</span></button>`).join('')}</div>${c.logo ? '' : '<p class="sx-note2">Add a logo to the project (its ⋯ menu) and it shows here too.</p>'}`; }
-    if (pill === 'other') { const os = drwProjects().filter(x => x !== c).slice(0, 30), t = os.flatMap(x => drwAssets(x).filter(a => a.type === 'cover' || a.type === 'upload' || a.type === 'logo').slice(0, 3).map(a => tile(a.src, x.name))).filter(Boolean).join('');
-      return t ? `<div class="sx-tiles small">${t}</div>` : '<p class="sx-note2">Other projects have no photos yet.</p>'; }
-    const as = drwAssets(c).filter(a => a.type !== 'logo'), sorted = [...as.filter(a => drwForPart(a, S.cd.sheet)), ...as.filter(a => !drwForPart(a, S.cd.sheet))];
-    return sorted.length ? `<div class="sx-tiles">${sorted.map(a => tile(a.src, a.name)).join('')}</div>` : '<p class="sx-note2">This project has no photos yet. Use From your computer.</p>'; },
-  photo(c, L, pill) {
-    if (pill === 'replace') return SX_BODY.photos(c, L, UI.sx.pill.photos || 'project') + `<div class="sx-row"><button class="sx-chip" data-act="cd-sx-replfile">${ico('upload', 20)} From your computer…</button></div>`;
+  photos(c) { const ex = colTracks(c).some(t => t.meta && t.meta.explicit), sx = sxStickers(); /* owner: "it defeats the purpose of the quick content drawer": pictures come from the drawers, not a grid here */
+    return `<div class="sx-row"><button class="sx-chip big" data-act="cd-sx-qd">${ico('image', 20)} Open the Quick Drawer</button><button class="sx-chip big" data-act="cd-sx-file">${ico('upload', 20)} From your computer…</button></div><p class="sx-note2">Drag a picture from the Quick Drawer onto the part or the case, or double-click it.</p>`
+      + `<div class="sx-grp"><h3>Stickers</h3><div class="sx-tiles">${sx.filter(s => (s.k !== 'explicit' && s.k !== 'advisory') || ex || (s.k === 'advisory' && artOn(c))).map(s => `<button class="sx-tile" data-act="cd-sx-sticker" data-k="${s.k}"><span class="th" style="background:${s.bg}">${s.svg}</span><span>${s.n}</span></button>`).join('')}</div></div>`; },
+  photo(c, L, pill) { return (UI.sx.replace ? `<div class="sx-rep"><p><b>Replace:</b> pick the new picture in the Quick Drawer: double-click it, or drag it onto the design.</p><div class="sx-row"><button class="sx-chip" data-act="cd-sx-qd">${ico('image', 18)} Quick Drawer</button><button class="sx-chip" data-act="cd-sx-replfile">${ico('upload', 18)} From your computer…</button><button class="sx-chip" data-act="cd-sx-repx">Cancel</button></div></div>` : '') + SX_BODY.photo0(c, L, pill); },
+  photo0(c, L, pill) {
     if (pill === 'fit') return `<div class="sx-row"><button class="sx-chip big" data-act="cd-sx-fit" data-k="fill">${ico('expand', 20)} Fill the part</button><button class="sx-chip big" data-act="cd-sx-fit" data-k="fit">${ico('smFit', 20)} Fit inside</button><button class="sx-chip big" data-act="cd-sx-center">Centre</button><button class="sx-chip big" data-act="cd-sx-flip">${ico('flipx', 20)} Flip</button><button class="sx-chip big" data-act="cd-sx-turn">Turn 90°</button></div>`;
     if (pill === 'looks') { const cur = sxLookOf(L);
       return `<div class="sx-tiles small">${SX_LOOKS.map(([k, n]) => `<button class="sx-tile ${(cur ? cur.sm.split(':')[2] : 'none') === k ? 'on' : ''}" data-act="cd-sx-look" data-k="${k}"><span class="th"><canvas data-look="${k}" width="152" height="152"></canvas></span><span>${n}</span></button>`).join('')}</div>${cur ? `<div class="sx-row">${sxSlider('lookop', 'Strength', Math.round((cur.op ?? 1) * 100), 0, 100, 1)}</div>` : ''}`; }
@@ -25711,11 +25740,42 @@ function sxRailLayersHTML(c) { if (!artOn(c)) return ''; const sd = design(c).ar
     return `<div class="sx-tlr ${L === L0 ? 'on' : ''} ${L.hidden ? 'off' : ''}" draggable="true" data-lid="${L.id}" role="option" aria-selected="${L === L0}" title="${esc(nm)}"><button class="eye" data-act="cd-sx-lhide" data-id="${L.id}" title="${L.hidden ? 'Show' : 'Hide'}" aria-label="${L.hidden ? 'Show' : 'Hide'} ${esc(nm)}">${ico('eye', 15)}</button><button class="nm" data-act="cd-sx-rpick" data-id="${L.id}" title="${esc(nm)}: click to select, double-click to rename">${esc(nm)}</button><button class="lk" data-act="cd-sx-rren" data-id="${L.id}" title="Rename" aria-label="Rename ${esc(nm)}">${ico('edit', 14)}</button><button class="lk" data-act="cd-sx-rdel" data-id="${L.id}" title="Delete" aria-label="Delete ${esc(nm)}">${ico('trash', 14)}</button></div>`; }).join('')}</div>` : '<p class="sx-note2">No layers yet.</p>'}</section>`; }
 const sxRailHTML = c => sxParts(c).map(([k, l]) => sxPartHTML(k, l)).join('') + sxRailLayersHTML(c);
 { const s0 = sxAct; sxAct = function (a, el = { dataset: {} }) { const id = el.dataset.id;
-  if (a === 'cd-sx-rpick') { const f = findLayer(id); if (f) { cdPick(f.sheet, [id]); UI.sx.tool = 'sel'; sxPanel(); } return; }
+  if (a === 'cd-sx-rpick') { const f = findLayer(id); if (f) { if (f.sheet !== S.cd.sheet) { s0('cd-sx-part', { dataset: { k: sxPartOf(f.sheet) } }); if (S.cd.sheet !== f.sheet) cdAct('cd-sheet', { dataset: { k: f.sheet } }); } cdPick(f.sheet, [id]); UI.sx.tool = 'sel'; sxPanel(); } return; } /* a layer on another part (Global view): that part opens */
   if (a === 'cd-sx-rdel') { const f = findLayer(id); if (f) sxDel(f.L); return; }
   if (a === 'cd-sx-rren') { const f = findLayer(id); if (!f) return; const L = f.L, cur = L.uname || (L.type === 'text' ? String(L.text).split('\n')[0] : layerName(L)); askText('Rename layer', cur).then(v => { v = String(v || '').trim().slice(0, 60); if (!v || v === cur) return; H.t = 0; L.name = L.uname = v; save(); sxPanel(); }); return; }
   return s0.apply(this, arguments); }; }
-document.addEventListener('dblclick', e => { const b = e.target instanceof Element && e.target.closest('.sx-rlyr [data-act="cd-sx-rpick"]'); if (b) { e.preventDefault(); sxAct('cd-sx-rren', b); } });
+document.addEventListener('dblclick', e => { const b = e.target instanceof Element && e.target.closest(':is(.sx-rlyr, .sx-plyr) [data-act="cd-sx-rpick"]'); if (b) { e.preventDefault(); sxAct('cd-sx-rren', b); } });
+/* owner: "layers". The panel shows the part's Layers under the tool grid (and under whatever sheet is open, so the selected layer stays lit),
+   in the space that was empty. Same list as the floating one: select, drag to reorder, show or hide, lock, rename, delete; Background stays.
+   The floating Layers button over the canvas is only there while the panel is closed (it opens the panel). */
+const sxPLyrOn = c => !!c && !artOn(c) && UI.sx.tool !== 'layers'; /* the cover art keeps its Layers in the left column; the Layers sheet is this list already */
+const sxLName = L => L.uname || (L.type === 'text' ? String(L.text).split('\n')[0].slice(0, 40) || 'Text' : layerName(L));
+function sxPLyrHTML(c) { if (!sxPLyrOn(c)) return ''; const D = design(c); if (!D[S.cd.sheet]) return ''; const L0 = sxSel(), shut = !!S.prefs.sxPLyrShut, glob = S.prefs.sxPLyrAll !== false, cur = sxPartOf(S.cd.sheet), X = S.prefs.sxPLyrX || {};
+  const bgOf = sd => sd.bg && /^#[0-9a-f]{3,8}$/i.test(sd.bg) ? sd.bg : sd.bg === 'silver' ? 'linear-gradient(135deg,#f4f6f8,#9aa3ad 50%,#e9edf1)' : 'repeating-conic-gradient(#9aa3ad 0 25%, #eef3fa 0 50%) 0 0 / 10px 10px';
+  const rows = sd => sxBlocks(sd).reverse().map(b => { const L = b[0], k = sxKind(L), nm = sxLName(L), fx = b.slice(1).filter(l => l.type === 'adj').length;
+    return `<div class="sx-tlr ${L === L0 ? 'on' : ''} ${L.hidden ? 'off' : ''}" draggable="true" data-lid="${L.id}" role="option" aria-selected="${L === L0}" title="${esc(nm)}"><span class="gr" aria-hidden="true" title="Drag to change the order">${ico('grip', 14)}</span><button class="eye" data-act="cd-sx-lhide" data-id="${L.id}" title="${L.hidden ? 'Show' : 'Hide'}" aria-label="${L.hidden ? 'Show' : 'Hide'} ${esc(nm)}" aria-pressed="${!L.hidden}">${ico('eye', 17)}</button><span class="ty" aria-hidden="true">${ico(k === 'text' ? 'type' : k === 'photo' ? 'image' : k === 'shape' ? 'smShape' : 'psAdj', 16)}</span><button class="nm" data-act="cd-sx-rpick" data-id="${L.id}" title="${esc(nm)}: click to select, double-click to rename">${esc(nm)}${fx ? `<small> +${fx}</small>` : ''}</button><button class="lk ${L.locked ? 'on' : ''}" data-act="cd-sx-llock" data-id="${L.id}" title="${L.locked ? 'Unlock' : 'Lock'}" aria-label="${L.locked ? 'Unlock' : 'Lock'} ${esc(nm)}" aria-pressed="${!!L.locked}">${ico(L.locked ? 'lock' : 'unlock', 16)}</button><button class="lk" data-act="cd-sx-rren" data-id="${L.id}" title="Rename" aria-label="Rename ${esc(nm)}">${ico('edit', 16)}</button><button class="lk del" data-act="cd-sx-rdel" data-id="${L.id}" title="Delete" aria-label="Delete ${esc(nm)}">${ico('trash', 16)}</button></div>`; }).join('');
+  const bgRow = k => { const on = UI.sx.tool === 'bg' && k === S.cd.sheet; return `<div class="sx-tlr sx-tlbg ${on ? 'on' : ''}" role="option" aria-selected="${on}"><span class="gr"></span><span class="sw" style="background:${bgOf(D[k])}" aria-hidden="true"></span><button class="nm" data-act="cd-sx-plbg" data-k="${k}" title="Change the background of the ${esc(SHEETS[k].name)}">Background</button><span class="lk on" title="The background always stays: it can't be deleted or moved" aria-label="Background: always at the bottom, can't be deleted">${ico('lock', 16)}</span></div>`; };
+  const list = k => `<div class="sx-tl" role="listbox" aria-label="Layers on the ${esc(SHEETS[k].name)}, front first" data-sheet="${k}">${rows(D[k])}${bgRow(k)}</div>`;
+  const mode = `<button class="sx-plb sx-plm" data-act="cd-sx-plmode" aria-pressed="${glob}" title="${glob ? 'Global view: every part’s layers, in groups. Click for Exclusive view: only this part’s layers.' : 'Exclusive view: only this part’s layers. Click for Global view: every part’s layers, in groups.'}">${ico(glob ? 'grid' : 'sheet', 15)}<span>${glob ? 'Global' : 'Exclusive'}</span></button>`;
+  const head = `<div class="sx-plh"><h3>${ico('psLayers', 18)}<span>Layers</span>${glob ? '' : `<small>${esc(sxPartName(S.cd.sheet))}</small>`}</h3>${mode}<button class="sx-plb sx-pli" data-act="cd-sx-tool" data-k="layers" title="Arrange: exact place, size, turn and order of the selected layer" aria-label="Arrange">${ico('xform', 16)}</button><button class="sx-plb sx-plc" data-act="cd-sx-plshut" aria-expanded="${!shut}" title="${shut ? 'Show the layers' : 'Fold the layers away'}" aria-label="${shut ? 'Show the layers' : 'Fold the layers away'}">${ico('chevD', 16)}</button></div>`;
+  let body = '';
+  if (!shut && !glob) { const n = sxBlocks(D[S.cd.sheet]).length; body = list(S.cd.sheet) + (n ? '' : '<p class="sx-note2">Nothing on this part yet. Add a photo or text from the tools.</p>'); }
+  if (!shut && glob) body = `<div class="sx-plscroll">${sxParts(c).map(([pk, pl]) => { const keys = sxPartKeys(pk).filter(k => D[k] && SHEETS[k]), n = keys.reduce((a, k) => a + sxBlocks(D[k]).length, 0), here = pk === cur, open = here ? X[pk] !== false : X[pk] === true;
+      return `<section class="sx-plg ${here ? 'cur' : ''} ${open ? 'open' : ''}" data-part="${pk}"><button class="sx-plgh" data-act="cd-sx-plg" data-k="${pk}" aria-expanded="${open}" title="${open ? 'Fold' : 'Show'} the ${esc(pl)} layers">${ico('chevD', 14)}<b>${esc(pl)}</b><small>${n}</small>${here ? '<em>Editing</em>' : ''}</button>${open ? keys.map(k => (keys.length > 1 ? `<div class="sx-plsub">${esc(SHEETS[k].name)}</div>` : '') + list(k)).join('') : ''}</section>`; }).join('')}</div>`;
+  return `<section class="sx-plyr ${shut ? 'shut' : ''} ${glob ? 'glob' : ''}" id="sxplyr" aria-label="Layers">${head}${body}</section>`; }
+function sxPLyrScroll(y) { const t = $('#sxplyr :is(.sx-plscroll, .sx-tl)'); if (!t) return; t.scrollTop = y || 0; const on = t.querySelector('.sx-tlr.on[data-lid]'), id = on && on.dataset.lid;
+  if (on && SX.plSel !== id) { const a = on.getBoundingClientRect(), b = t.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) t.scrollTop += a.top < b.top ? a.top - b.top - 4 : a.bottom - b.bottom + 4; } SX.plSel = id || null; } /* a new selection made on the canvas shows in the list */
+function sxPLyrPaint() { if (SX.ldrag) return; const el = $('#sxplyr'), c = cdCol(); if (!c) return; const h = sxPLyrHTML(c);
+  if (!el) { const slot = $('#sxslot'); if (h && slot) { slot.insertAdjacentHTML('beforeend', h); sxPLyrScroll(0); } return; }
+  const y = (el.querySelector(':is(.sx-plscroll, .sx-tl)') || {}).scrollTop || 0; if (!h) { el.remove(); return; } if (el.outerHTML === h) return; el.outerHTML = h; sxPLyrScroll(y); }
+const sxPLyrSoon = () => { clearTimeout(SX.plt); SX.plt = setTimeout(sxPLyrPaint, 120); };
+{ const s0 = sxAct; sxAct = function (a, el = { dataset: {} }) { const c = cdCol();
+  if (a === 'cd-sx-lyrbtn') { if (!c) return; if (artOn(c)) UI.sx.tool = 'layers'; else if (UI.sx.tool === 'layers') UI.sx.tool = null; sxDockSet({ off: false }); sxPanel(); return; }
+  if (a === 'cd-sx-plshut') { S.prefs.sxPLyrShut = !S.prefs.sxPLyrShut; save(); sxPLyrPaint(); return; }
+  if (a === 'cd-sx-plmode') { S.prefs.sxPLyrAll = S.prefs.sxPLyrAll === false; save(); sxPLyrPaint(); return; }
+  if (a === 'cd-sx-plg') { const k = el.dataset.k, X = S.prefs.sxPLyrX = { ...(S.prefs.sxPLyrX || {}) }, here = k === sxPartOf(S.cd.sheet), open = here ? X[k] !== false : X[k] === true; X[k] = !open; save(); sxPLyrPaint(); return; }
+  if (a === 'cd-sx-plbg') { if (!c) return; const sk = el.dataset.k; if (sk && sk !== S.cd.sheet && SHEETS[sk]) { s0('cd-sx-part', { dataset: { k: sxPartOf(sk) } }); if (S.cd.sheet !== sk) cdAct('cd-sheet', { dataset: { k: sk } }); } if (sxSel()) cdPick(S.cd.sheet, []); UI.sx.tool = 'bg'; UI.sx.replace = false; UI.sx.prev = null; sxPanel(); return; }
+  return s0.apply(this, arguments); }; }
 
 /* Simple's flat canvas and the mouse wheel (owner: "scroll wheel controls dont work in album cover mode"): the wheel zooms where the pointer is,
    Ctrl+wheel too, Shift+wheel pans sideways; a middle or right drag pans. Before, only Ctrl+wheel did anything, and only from 100% up */
@@ -26157,7 +26217,7 @@ function sxAct(a, el = { dataset: {} }) {
     case 'cd-sx-part': { const to = k === 'spines' ? 'spineL' : k; UI.sx.prev = null; if (UI.sx.tool === 'sel') UI.sx.tool = null; UI.sx.z = 1; UI.sx.pan = [0, 0]; cdAct('cd-sheet', { dataset: { k: to } }); sxAlone(to); break; }
     case 'cd-sx-switch': { const r = el.getBoundingClientRect(); setTimeout(() => ctxMenu(r.left, r.bottom + 4, [{ head: 'Open another project' }, ...cdList().filter(x => x !== c).slice(0, 40).map(x => ({ label: x.name, act: 'cd-tabopen', id: x.id, icon: 'disc' }))]), 0); break; }
     case 'cd-sx-partmenu': { const r = el.getBoundingClientRect(); setTimeout(() => ctxMenu(r.left, r.bottom + 4, [{ head: 'Part' }, ...sxParts(c).map(([pk, l]) => ({ label: l, act: 'cd-sx-part', k: pk, icon: sxPartOf(key) === pk ? 'check' : 'sheet' }))]), 0); break; }
-    case 'cd-sx-tool': if (UI.sx.tool === k) { UI.sx.tool = null; sxPanel(); break; } if (k === 'photo') { UI.sx.tool = 'photo'; UI.sx.replace = false; if (L) cdPick(key, []); sxPanel(); break; }
+    case 'cd-sx-tool': if (UI.sx.tool === k) { UI.sx.tool = null; sxPanel(); break; } if (k === 'photo') { UI.sx.tool = 'photo'; UI.sx.replace = false; if (L) cdPick(key, []); sxPanel(); crQuickOpen(); break; }
       if (k === 'text') { if (L) cdPick(key, []); tool('text'); break; } tool(k); break;
     case 'cd-sx-done': if (UI.sx.tool === 'sel' && L) cdPick(key, []); UI.sx.tool = null; UI.sx.replace = false; UI.sx.prev = null; sxPanel(); break;
     case 'cd-sx-pill': UI.sx.pill[el.dataset.ed] = k; if (el.dataset.ed === 'photo' && k === 'replace') UI.sx.replace = true; sxPanel(); break;
@@ -26168,7 +26228,9 @@ function sxAct(a, el = { dataset: {} }) {
     case 'cd-sx-show': { UI.sx.exp = false; const f = findLayer(id); if (f) { S.cd.sheet = f.sheet; cdPick(f.sheet, [id]); UI.sx.tool = 'sel'; } S.cd.view = '2d'; refresh(); break; }
     /* selection bar */
     case 'cd-sx-edit': UI.sx.tool = 'sel'; UI.sx.pill.text = 'edit'; sxPanel(); sxOpenEdit(); break;
-    case 'cd-sx-replace': UI.sx.tool = 'sel'; UI.sx.pill.photo = 'replace'; UI.sx.replace = true; sxPanel(); break;
+    case 'cd-sx-replace': UI.sx.tool = 'sel'; UI.sx.replace = true; sxPanel(); crQuickOpen(); break;
+    case 'cd-sx-repx': UI.sx.replace = false; sxPanel(); break;
+    case 'cd-sx-qd': crQuickOpen(); break;
     case 'cd-sx-dup': if (L) sxDup(L); break;
     case 'cd-sx-del': if (L) sxDel(L); break;
     case 'cd-sx-move': if (L) sxMove(L, k); break;
