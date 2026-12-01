@@ -27,6 +27,7 @@
 
 ## Launch scope (owner, 2026-12-01)
 - **Feature complete.** From now on, focus on debugging and stability, not new features.
+- **Stable build for testers: December 14, 2026.** All work until then is optimization, bug fixing and UI/UX polish.
 - **The Stream is cut from launch.** Its full code is saved on the branch `stream-saved`, and in the app it is hidden behind one flag so it can come back later.
 - **Messaging stays:**
   - It gets its own sidebar page in The Stream's place, and will be overhauled.
