@@ -32,4 +32,7 @@
 - **What can be posted:** an album or a song.
 - **Reactions:** posts can be liked and commented on.
 - **No resharing:** there is no shared feed to reshare into.
+- **Artist profile:** posts on the profile's Portfolio also appear on the person's artist profile, in a section called Portfolio.
+- **Artist page sections:** Portfolio and Official releases.
+- **Fully editable:** the artist page (sections, order, what shows, covers and text) and the Portfolio (add, remove, reorder, pin, edit text, hide).
 - Build it after the December 14 tester release. Reuse the saved Stream code (branch `stream-saved`).
