@@ -29,4 +29,7 @@
 
 ## Portfolios (owner, 2026-12-01, not now)
 - Profiles get a Portfolio: Stream-style posts (songs with the waveform card, text, pictures) that live only on that person's profile, with no shared feed.
+- **What can be posted:** an album or a song.
+- **Reactions:** posts can be liked and commented on.
+- **No resharing:** there is no shared feed to reshare into.
 - Build it after the December 14 tester release. Reuse the saved Stream code (branch `stream-saved`).
