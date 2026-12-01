@@ -55,6 +55,7 @@ export const ROLES = {
   label: { name: 'Label', levels: preset(X, V, X, H, H, X, X, X, V, V) },
   songwriter: { name: 'Songwriter', levels: preset(V, C, X, H, H, H, H, H, V, C) },
   collaborator: { name: 'Collaborator', levels: preset(H, H, H, H, H, H, H, H, V, H) },
+  shared: { name: 'Shared project', levels: preset(X, H, X, X, X, X, H, H, V, V) }, // "Send for collaboration": the songs, stems, loop package, cover, details and lyrics, all downloadable
 };
 const keyOk = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9:_.-]{1,120}$/.test(k);
 const idOk = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s);
@@ -88,7 +89,9 @@ const notify = (env, uid, project, kind, ref, text) => env.DB.prepare('INSERT IN
 async function access(env, pid, uid) {
   const pr = idOk(pid) ? await env.DB.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(pid).first() : null; if (!pr) return null;
   if (pr.owner === uid) return { pr, owner: true, role: 'owner', levels: Object.fromEntries(AREAS.map(a => [a, C])) };
-  const m = await env.DB.prepare("SELECT * FROM collab_members WHERE project = ? AND uid = ? AND state = 'active'").bind(pid, uid).first(); if (!m) return null;
+  let m = await env.DB.prepare("SELECT * FROM collab_members WHERE project = ? AND uid = ? AND state = 'active'").bind(pid, uid).first();
+  if (!m && pr.parent) m = await env.DB.prepare("SELECT * FROM collab_members WHERE project = ? AND uid = ? AND state = 'active' AND scope_item IS NULL").bind(pr.parent, uid).first(); // a project inside a shared folder: the folder's role applies
+  if (!m) return null;
   return { pr, owner: false, m, role: m.role, levels: cleanLevels(jp(m.levels, {})), scope: m.scope_item || null };
 }
 /* an item a scoped member may touch (an open verse covers one song): rows without that item are not theirs */
@@ -137,13 +140,14 @@ async function readArea(env, pid, area) { const o = env.FILES && await env.FILES
 const contribOut = (r, withFiles = true) => ({ id: r.id, project: r.project, member: r.member, role: r.role, area: r.area, folder: r.folder, source: r.source, srcProject: r.src_project, item: r.item, what: r.what, why: r.why, forWhat: r.for_what, offset: r.offset_s, marker: r.marker, payload: jp(r.payload, {}), files: withFiles ? jp(r.files, []).map(f => ({ n: f.n, name: f.name, size: f.size, type: f.type, part: f.part, up: !!f.up })) : undefined, bytes: r.bytes, status: r.status, partsDone: jp(r.parts_done, []), parts: partIds(r), history: jp(r.history, []), created: r.created, submitted: r.submitted, decided: r.decided });
 export function partIds(r) { const out = jp(r.files, []).map(f => 'f' + f.n), pl = jp(r.payload, {}); if (pl.order) out.push('order'); if (pl.titles) out.push('titles'); if (pl.credits) out.push('credits'); if (pl.info) out.push('info'); for (const k of Object.keys(pl.lyrics || {})) out.push('lyr:' + k); return out; }
 
+const folderKids = async (env, pid) => (await env.DB.prepare('SELECT id, col_id, name, artist FROM collab_projects WHERE parent = ? ORDER BY created').bind(pid).all()).results.map(k => ({ id: k.id, colId: k.col_id, name: k.name, artist: k.artist }));
 async function memberView(env, acc, uid) {
   const pid = acc.pr.id, areas = {}, shown = {};
   for (const a of AREAS) { const lv = levelOf(acc, a); shown[a] = LEVELS[lv]; if (lv >= 1) areas[a] = filterArea(acc, await readArea(env, pid, a)); } // hidden areas are not even read
   const folders = (await env.DB.prepare('SELECT * FROM collab_folders WHERE project = ? AND member = ? AND locked = 0').bind(pid, uid).all()).results.filter(f => levelOf(acc, f.area) >= 3 && inScope(acc, f.item));
   const mine = (await env.DB.prepare('SELECT * FROM collab_contribs WHERE project = ? AND member = ? ORDER BY created DESC LIMIT 500').bind(pid, uid).all()).results.filter(c => folders.some(f => f.id === c.folder) || c.source === 'openverse');
-  const who = await people(env, [acc.pr.owner, uid]);
-  return { id: pid, name: acc.pr.name, artist: acc.pr.artist, owner: who[acc.pr.owner], me: { uid, role: acc.role, levels: shown, scope: acc.scope || null, pic: who[uid].avatar },
+  const who = await people(env, [acc.pr.owner, uid]), kids = acc.pr.kind === 'folder' ? await folderKids(env, pid) : [];
+  return { id: pid, kind: acc.pr.kind || 'project', parent: acc.pr.parent || null, children: kids, name: acc.pr.name, artist: acc.pr.artist, owner: who[acc.pr.owner], me: { uid, role: acc.role, levels: shown, scope: acc.scope || null, pic: who[uid].avatar },
     areas, folders: folders.map(f => ({ id: f.id, area: f.area, name: f.name, item: f.item })), contribs: mine.map(c => contribOut(c)) };
 }
 async function ownerView(env, acc) {
@@ -153,7 +157,7 @@ async function ownerView(env, acc) {
   const fol = (await db.prepare('SELECT * FROM collab_folders WHERE project = ? ORDER BY created').bind(pid).all()).results;
   const con = (await db.prepare("SELECT * FROM collab_contribs WHERE project = ? AND status != 'draft' ORDER BY COALESCE(submitted, created) DESC LIMIT 1000").bind(pid).all()).results;
   const who = await people(env, [acc.pr.owner, ...mem.map(x => x.uid), ...inv.map(i => i.to_uid), ...con.map(c => c.member)]), now = Date.now();
-  return { id: pid, colId: acc.pr.col_id, name: acc.pr.name, artist: acc.pr.artist, owner: who[acc.pr.owner], isOwner: true,
+  return { id: pid, kind: acc.pr.kind || 'project', parent: acc.pr.parent || null, children: acc.pr.kind === 'folder' ? await folderKids(env, pid) : [], colId: acc.pr.col_id, name: acc.pr.name, artist: acc.pr.artist, owner: who[acc.pr.owner], isOwner: true,
     members: mem.map(x => ({ ...who[x.uid], role: x.role, levels: cleanLevels(jp(x.levels, {})), scope: x.scope_item || null, joined: x.joined, contribs: con.filter(c => c.member === x.uid).length })),
     invites: inv.filter(i => !i.expires || i.expires > now).map(i => ({ id: i.id, kind: i.kind, role: i.role, levels: cleanLevels(jp(i.levels, {})), scope: i.scope_item || null, to: i.to_uid ? who[i.to_uid] : null, created: i.created, expires: i.expires, uses: i.uses })),
     folders: fol.map(f => ({ id: f.id, area: f.area, name: f.name, member: f.member, item: f.item, locked: !!f.locked })), contribs: con.map(c => ({ ...contribOut(c), by: who[c.member] })) };
@@ -169,17 +173,20 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
   if (p === '/v1/collab/mine' && m === 'GET') {
     const own = (await db.prepare('SELECT * FROM collab_projects WHERE owner = ? ORDER BY updated DESC').bind(uid).all()).results;
     const shared = (await db.prepare("SELECT p.*, m.role, m.levels, m.scope_item, m.joined FROM collab_members m JOIN collab_projects p ON p.id = m.project WHERE m.uid = ? AND m.state = 'active' ORDER BY m.joined DESC").bind(uid).all()).results;
-    const who = await people(env, shared.map(s => s.owner));
+    const inFolder = shared.filter(s => s.kind === 'folder').map(s => s.id), kids = inFolder.length ? (await db.prepare(`SELECT p.*, m.role, m.levels, m.scope_item, m.joined FROM collab_projects p JOIN collab_members m ON m.project = p.parent AND m.uid = ?1 AND m.state = 'active' AND m.scope_item IS NULL WHERE p.parent IN (${inFolder.map(() => '?').join(',')}) ORDER BY p.created`).bind(uid, ...inFolder).all()).results : [];
+    shared.push(...kids); const who = await people(env, shared.map(s => s.owner));
     const counts = await Promise.all(own.map(async o => ({ m: (await db.prepare("SELECT COUNT(*) n FROM collab_members WHERE project = ? AND state = 'active'").bind(o.id).first()).n, c: (await db.prepare("SELECT COUNT(*) n FROM collab_contribs WHERE project = ? AND status IN ('pending', 'partial')").bind(o.id).first()).n })));
-    return json({ owned: own.map((o, i) => ({ id: o.id, colId: o.col_id, name: o.name, members: counts[i].m, pending: counts[i].c })),
-      shared: shared.map(s => ({ id: s.id, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
+    return json({ owned: own.map((o, i) => ({ id: o.id, kind: o.kind || 'project', parent: o.parent || null, colId: o.col_id, name: o.name, members: counts[i].m, pending: counts[i].c })),
+      shared: shared.map(s => ({ id: s.id, kind: s.kind || 'project', parent: s.parent || null, pkAt: levelOf({ owner: false, levels: cleanLevels(jp(s.levels, {})) }, 'projectfiles') >= 1 ? s.pk_at || null : null, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
   }
   if (p === '/v1/collab/projects' && m === 'POST') {
     const b = await readObj(req); if (!idOk(b.colId)) return fail(400, 'Bad project');
     if (!(await planOk(env, uid))) return fail(402, 'Collaboration needs a paid plan for the project owner.');
+    const kind = b.kind === 'folder' ? 'folder' : 'project'; let parent = null;
+    if (b.parent != null) { if (kind === 'folder') return fail(400, 'A folder can not be inside a shared folder'); const pf = idOk(b.parent) ? await db.prepare("SELECT id FROM collab_projects WHERE id = ? AND owner = ? AND kind = 'folder'").bind(b.parent, uid).first() : null; if (!pf) return fail(404, 'No such folder'); parent = pf.id; }
     const cur = await db.prepare('SELECT id FROM collab_projects WHERE owner = ? AND col_id = ?').bind(uid, b.colId).first(), id = cur ? cur.id : 'cp_' + rid(10);
-    if (!cur) await db.prepare('INSERT INTO collab_projects (id, owner, col_id, name, artist, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, uid, b.colId, str(b.name, 200) || 'Untitled project', str(b.artist, 200), now, now).run();
-    else await db.prepare('UPDATE collab_projects SET name = ?, artist = ?, updated = ? WHERE id = ?').bind(str(b.name, 200) || 'Untitled project', str(b.artist, 200), now, id).run();
+    if (!cur) await db.prepare('INSERT INTO collab_projects (id, owner, col_id, name, artist, created, updated, kind, parent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, uid, b.colId, str(b.name, 200) || 'Untitled project', str(b.artist, 200), now, now, kind, parent).run();
+    else await db.prepare('UPDATE collab_projects SET name = ?, artist = ?, updated = ?, parent = ? WHERE id = ?').bind(str(b.name, 200) || 'Untitled project', str(b.artist, 200), now, 'parent' in b ? parent : null, id).run();
     return json({ ok: true, id });
   }
   /* ----- invites that are not about one project: preview, mine, accept, decline ----- */
@@ -187,11 +194,11 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
     if (await hit(env, uid + ':collab-preview', 30, 60e3) || await hit(env, 'ip:' + clientIp(req) + ':collab-preview', 120, 60e3)) return fail(429, 'Slow down a little');
     const inv = await inviteByCode(env, new URL(req.url).searchParams.get('code')); const bad = inviteProblem(inv, uid); if (bad) return fail(bad[0], bad[1]);
     const pr = await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(inv.project).first(), who = await people(env, [pr.owner]);
-    return json({ project: pr.name, artist: pr.artist, owner: who[pr.owner], role: inv.role, levels: cleanLevels(jp(inv.levels, {})), scope: inv.scope_item || null, expires: inv.expires });
+    return json({ project: pr.name, kind: pr.kind || 'project', artist: pr.artist, owner: who[pr.owner], role: inv.role, levels: cleanLevels(jp(inv.levels, {})), scope: inv.scope_item || null, expires: inv.expires });
   }
   if (p === '/v1/collab/invites/mine' && m === 'GET') {
-    const rows = (await db.prepare("SELECT i.*, p.name, p.owner FROM collab_invites i JOIN collab_projects p ON p.id = i.project WHERE i.to_uid = ? AND i.state = 'open' ORDER BY i.created DESC LIMIT 100").bind(uid).all()).results.filter(i => !i.expires || i.expires > now), who = await people(env, rows.map(r => r.owner));
-    return json({ invites: rows.map(i => ({ id: i.id, project: i.name, owner: who[i.owner], role: i.role, levels: cleanLevels(jp(i.levels, {})), scope: i.scope_item || null, created: i.created, expires: i.expires })) });
+    const rows = (await db.prepare("SELECT i.*, p.name, p.owner, p.kind kind_p FROM collab_invites i JOIN collab_projects p ON p.id = i.project WHERE i.to_uid = ? AND i.state = 'open' ORDER BY i.created DESC LIMIT 100").bind(uid).all()).results.filter(i => !i.expires || i.expires > now), who = await people(env, rows.map(r => r.owner));
+    return json({ invites: rows.map(i => ({ id: i.id, project: i.name, kind: i.kind_p || 'project', owner: who[i.owner], role: i.role, levels: cleanLevels(jp(i.levels, {})), scope: i.scope_item || null, created: i.created, expires: i.expires })) });
   }
   if (p === '/v1/collab/accept' && m === 'POST') {
     if (await hit(env, uid + ':collab-accept', 20, 3600e3) || await hit(env, 'ip:' + clientIp(req) + ':collab-accept', 60, 3600e3)) return fail(429, 'Too many tries. Try again later.');
@@ -240,11 +247,18 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
   /* ----- owner: publish an area, members, invites, folders ----- */
   { const ar = rest.match(/^area\/([a-z]+)$/); if (ar && m === 'PUT') { const no = ownerOnly(); if (no) return no; if (!AREAS.includes(ar[1])) return fail(400, 'Unknown area');
     const text = await req.text(); if (text.length > AREA_MAX) return fail(413, 'That area is too large'); const b = jp(text, null); if (!b || !Array.isArray(b.items)) return fail(400, 'Send { items: [...] }');
-    const items = b.items.slice(0, 2000).filter(it => it && typeof it === 'object' && idOk(String(it.id || ''))).map(it => ({ ...it, id: String(it.id), files: (Array.isArray(it.files) ? it.files : []).filter(f => f && keyOk(f.key)).slice(0, 60).map(f => ({ key: f.key, name: str(f.name, 120), size: Math.max(0, +f.size || 0), type: str(f.type, 80) })) }));
+    const cleanF = f => ({ key: f.key, name: str(f.name, 120), size: Math.max(0, +f.size || 0), type: str(f.type, 80) });
+    const items = b.items.slice(0, 2000).filter(it => it && typeof it === 'object' && idOk(String(it.id || ''))).map(it => { const o = { ...it, id: String(it.id), files: (Array.isArray(it.files) ? it.files : []).filter(f => f && keyOk(f.key)).slice(0, 60).map(cleanF) };
+      if (Array.isArray(it.versions)) { // a package with versions: each one is its own file set, newest last; cur = the version shown first (the newest unless the owner picked another)
+        o.versions = it.versions.slice(0, 50).filter(v => v && idOk(String(v.id || ''))).map(v => ({ id: String(v.id), name: str(v.name, 60), note: str(v.note, 200), by: str(v.by, 80), at: Math.max(0, +v.at || 0) || now, files: (Array.isArray(v.files) ? v.files : []).filter(f => f && keyOk(f.key)).slice(0, 20).map(cleanF) }));
+        o.cur = o.versions.some(v => v.id === it.cur) ? it.cur : (o.versions.length ? o.versions[o.versions.length - 1].id : null); if (o.versions.length) o.files = (o.versions.find(v => v.id === o.cur) || o.versions[o.versions.length - 1]).files; }
+      return o; });
     const clean = { v: 1, items, info: b.info && typeof b.info === 'object' && !Array.isArray(b.info) ? b.info : {}, at: now };
+    if (ar[1] === 'projectfiles') { const old = await readArea(env, pid, 'projectfiles'), seen = new Set((old.items || []).flatMap(i => (i.versions || []).map(v => i.id + ':' + v.id)));
+      if (items.some(i => (i.versions || []).some(v => !seen.has(i.id + ':' + v.id)))) await db.prepare('UPDATE collab_projects SET pk_at = ? WHERE id = ?').bind(now, pid).run(); } // a new package or version: recipients get the "New version available" tag
     await env.FILES.put(`collab/${pid}/area/${ar[1]}.json`, JSON.stringify(clean), { httpMetadata: { contentType: 'application/json' } });
     const stmts = [db.prepare('DELETE FROM collab_files WHERE project = ? AND area = ?').bind(pid, ar[1])];
-    for (const it of items) for (const f of it.files) stmts.push(db.prepare('INSERT OR REPLACE INTO collab_files (project, key, area, item, name, size) VALUES (?, ?, ?, ?, ?, ?)').bind(pid, f.key, ar[1], it.id, f.name, f.size));
+    for (const it of items) for (const f of [...it.files, ...(it.versions || []).flatMap(v => v.files)]) stmts.push(db.prepare('INSERT OR REPLACE INTO collab_files (project, key, area, item, name, size) VALUES (?, ?, ?, ?, ?, ?)').bind(pid, f.key, ar[1], it.id, f.name, f.size));
     for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90)); return json({ ok: true, items: items.length }); } }
   { const mm = rest.match(/^members\/([A-Za-z0-9]{6,128})(?:\/(remove))?$/); if (mm) { const no = ownerOnly(); if (no) return no;
     const mem = await db.prepare("SELECT * FROM collab_members WHERE project = ? AND uid = ? AND state = 'active'").bind(pid, mm[1]).first(); if (!mem) return fail(404, 'No such member');
@@ -393,13 +407,20 @@ export async function collabAdminRoute(env, p, m, body, { json, fail }) {
   if (p === '/v1/admin/collab/settings') { if (m === 'POST') { if (typeof body.on !== 'boolean') return fail(400, 'Say on: true or false'); await db.prepare("INSERT INTO settings (key, value) VALUES ('collab', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ on: body.on })).run(); } return json({ on: await collabOn(env) }); }
   if (p === '/v1/admin/collab' && m === 'GET') {
     const rows = (await db.prepare("SELECT p.*, (SELECT COUNT(*) FROM collab_members WHERE project = p.id AND state = 'active') members, (SELECT COUNT(*) FROM collab_invites WHERE project = p.id AND state = 'open' AND (expires IS NULL OR expires > ?1)) invites, (SELECT COUNT(*) FROM collab_contribs WHERE project = p.id AND status != 'draft') contribs, (SELECT COUNT(*) FROM collab_contribs WHERE project = p.id AND status IN ('pending','partial')) pending, (SELECT COALESCE(SUM(bytes), 0) FROM collab_contribs WHERE project = p.id) bytes FROM collab_projects p ORDER BY p.updated DESC LIMIT 500").bind(Date.now()).all()).results, who = await people(env, rows.map(r => r.owner));
-    return json({ on: await collabOn(env), projects: rows.map(r => ({ id: r.id, name: r.name, owner: who[r.owner], members: r.members, invites: r.invites, contribs: r.contribs, pending: r.pending, bytes: r.bytes, updated: r.updated })) }); }
+    return json({ on: await collabOn(env), projects: rows.map(r => ({ id: r.id, name: r.name, kind: r.kind || 'project', parent: r.parent || null, owner: who[r.owner], members: r.members, invites: r.invites, contribs: r.contribs, pending: r.pending, bytes: r.bytes, updated: r.updated })) }); }
+  { const dm = p.match(/^\/v1\/admin\/collab\/([A-Za-z0-9_-]{1,64})\/delete$/); if (dm && m === 'POST') { // take a project (and, for a folder, the projects in it) down: members lose access at once, the stored areas and uploads go
+    const pr = await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(dm[1]).first(); if (!pr) return fail(404, 'No such project');
+    const ids = [pr.id, ...(pr.kind === 'folder' ? (await db.prepare('SELECT id FROM collab_projects WHERE parent = ?').bind(pr.id).all()).results.map(r => r.id) : [])];
+    for (const id of ids) { for (const t of ['collab_members', 'collab_invites', 'collab_files', 'collab_folders', 'collab_contribs', 'collab_notifs']) await db.prepare(`DELETE FROM ${t} WHERE project = ?`).bind(id).run().catch(() => null);
+      await db.prepare('DELETE FROM collab_projects WHERE id = ?').bind(id).run();
+      if (env.FILES) { let cur; do { const l = await env.FILES.list({ prefix: `collab/${id}/`, cursor: cur }); if (l.objects.length) await env.FILES.delete(l.objects.map(o => o.key)); cur = l.truncated ? l.cursor : null; } while (cur); } }
+    return json({ ok: true, removed: ids.length }); } }
   const am = p.match(/^\/v1\/admin\/collab\/([A-Za-z0-9_-]{1,64})(?:\/(invites\/([A-Za-z0-9_-]{1,64})\/revoke|members\/([A-Za-z0-9]{6,128})\/remove))?$/); if (!am) return null;
   const pr = await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(am[1]).first(); if (!pr) return fail(404, 'No such project');
   if (!am[2] && m === 'GET') { // names, roles, counts and metadata only: no area data, no files, no what/why text beyond the headline
     const mem = (await db.prepare('SELECT * FROM collab_members WHERE project = ? ORDER BY joined').bind(pr.id).all()).results, inv = (await db.prepare('SELECT * FROM collab_invites WHERE project = ? ORDER BY created DESC LIMIT 200').bind(pr.id).all()).results;
     const con = (await db.prepare('SELECT member, status, COUNT(*) n, COALESCE(SUM(bytes), 0) bytes FROM collab_contribs WHERE project = ? AND status != ? GROUP BY member, status').bind(pr.id, 'draft').all()).results, who = await people(env, [pr.owner, ...mem.map(x => x.uid), ...inv.map(i => i.to_uid)]);
-    return json({ id: pr.id, name: pr.name, owner: who[pr.owner], members: mem.map(x => ({ ...who[x.uid], role: x.role, state: x.state, scope: x.scope_item || null, joined: x.joined, contribs: con.filter(c => c.member === x.uid).reduce((s, c) => s + c.n, 0), bytes: con.filter(c => c.member === x.uid).reduce((s, c) => s + c.bytes, 0) })),
+    return json({ id: pr.id, name: pr.name, kind: pr.kind || 'project', parent: pr.parent || null, owner: who[pr.owner], members: mem.map(x => ({ ...who[x.uid], role: x.role, state: x.state, scope: x.scope_item || null, joined: x.joined, contribs: con.filter(c => c.member === x.uid).reduce((s, c) => s + c.n, 0), bytes: con.filter(c => c.member === x.uid).reduce((s, c) => s + c.bytes, 0) })),
       invites: inv.map(i => ({ id: i.id, kind: i.kind, role: i.role, state: i.state, to: i.to_uid ? who[i.to_uid] : null, created: i.created, expires: i.expires, uses: i.uses })), contribs: con }); }
   if (am[3] && m === 'POST') { const r = await db.prepare("UPDATE collab_invites SET state = 'revoked' WHERE id = ? AND project = ? AND state = 'open'").bind(am[3], pr.id).run(); return r.meta.changes ? json({ ok: true }) : fail(404, 'No such open invite'); }
   if (am[4] && m === 'POST') { const mem = await db.prepare("SELECT 1 x FROM collab_members WHERE project = ? AND uid = ? AND state = 'active'").bind(pr.id, am[4]).first(); if (!mem) return fail(404, 'No such member'); return json({ ok: true, ...(await removeMember(env, pr, am[4], false)) }); }

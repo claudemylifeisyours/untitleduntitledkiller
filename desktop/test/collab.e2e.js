@@ -1,6 +1,6 @@
 // Group projects (bh-collab, docs/plan-collab.md) end to end in the real Electron app: an owner and two collaborators, each in their own app window, signed in
 // with DEV_AUTH tokens against one local Miniflare worker (the real backend/token-server with D1 and R2). Covers the invite link, a Social invite (a card in a chat,
-// accepted from it), "Shared with me", role presets, per-area access (a hidden area's data never arrives), a collaborator folder (it asks who it is for), the
+// accepted from it), "Collaborations" (was Shared with me), role presets, per-area access (a hidden area's data never arrives), a collaborator folder (it asks who it is for), the
 // profile-picture badge on drawer tiles, rows and quick-view tiles, a contribution (what, why, what for), the owner's Notifications > Projects, Commit (all or
 // some parts), Keep as a version, Decline, Overwrite only when asked, locking someone out of their folder, removing people with and without a copy, and no page errors.
 // Run (Linux): TMPDIR=/tmp/mt-co xvfb-run -a node desktop/test/collab.e2e.js     (build first: cd desktop && node make-page.js)
@@ -76,7 +76,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the project is registered on the server and its areas are published', !!pid && (await mf.getR2Bucket('FILES').then(async R => (await R.list({ prefix: `collab/${pid}/area/` })).objects.length)) === 10);
 
   /* ---------- invite by link ---------- */
-  ok('role presets: the list has the seven roles', await ev(O, () => [...document.querySelectorAll('#co-role option')].map(o => o.textContent).join() === 'Engineer,Producer,Graphic Artist,Manager,Label,Songwriter,Collaborator'));
+  ok('role presets: the list has the seven roles and Shared project (the preset used by Send for collaboration)', await ev(O, () => [...document.querySelectorAll('#co-role option')].map(o => o.textContent).join() === 'Engineer,Producer,Graphic Artist,Manager,Label,Songwriter,Collaborator,Shared project'));
   await O.w.selectOption('#co-role', 'engineer'); await O.w.selectOption('#co-days', '7'); await O.w.click('[data-act="co-mklink"]');
   ok('an invite link is made, with a copy button', await until(O, () => !!document.querySelector('#co-codev') && /\/collab\/join\//.test(document.querySelector('#co-codev').value) && !!document.querySelector('[data-act="co-copy"]')));
   const LINK = await ev(O, () => document.querySelector('#co-codev').value);
@@ -87,10 +87,10 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   { const code = L2.split('/').pop(), r = await call(U.eddie, '/v1/collab/invites/preview?code=' + code); ok('a revoked link is dead (410)', r.s === 410 && /revoked/.test(r.j.error), r); }
   /* Eddie joins with the link, from Library > Shared with me */
   await ev(E, () => { S.view = 'library'; S.libTab = 'shared'; refresh(); }); await sleep(600);
-  ok('Eddie: Library has a Shared with me tab, empty at first', await until(E, () => /Shared with me/.test((document.querySelector('.lib-sub') || {}).textContent || '') && /Nothing shared with you yet/.test((document.querySelector('#main') || {}).textContent || '')));
+  ok('Eddie: Library has a Collaborations tab, empty at first', await until(E, () => /Collaborations/.test((document.querySelector('.lib-sub') || {}).textContent || '') && /Nothing sent to you yet/.test((document.querySelector('#main') || {}).textContent || '')));
   await ev(E, l => { window.askText = async () => l; window.askSure = async () => true; }, LINK); await E.w.click('[data-act="co-join"]');
   ok('Eddie: pasting the link joins the project (name, then Join)', await until(E, () => !!document.querySelector('.co-pc') && /Night Drive/.test(document.querySelector('.co-pc').textContent)));
-  ok('Shared with me shows the owner, with her picture, and Eddie\'s role', await ev(E, () => { const c = document.querySelector('.co-pc'); return /Olivia Owner/.test(c.textContent) && /Engineer/.test(c.textContent) && !!c.querySelector('.co-bdg img'); }));
+  ok('Collaborations shows the owner, with her picture, and Eddie\'s role', await ev(E, () => { const c = document.querySelector('.co-pc'); return /Olivia Owner/.test(c.textContent) && /Engineer/.test(c.textContent) && !!c.querySelector('.co-bdg img'); }));
   ok('the owner is told Eddie joined (Notifications > Projects)', (await call(U.olivia, '/v1/collab/notifications')).j.items.some(i => i.kind === 'joined' && /Eddie Engineer/.test(i.text)));
 
   /* ---------- rule number one: what Eddie (Engineer) is sent ---------- */
@@ -122,7 +122,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the card names the project, the owner and the role', await ev(G, () => { const c = document.querySelector('#soc-mcb .co-card'); return /Night Drive/.test(c.textContent) && /Graphic Artist/.test(c.textContent) && /Olivia/.test(c.textContent); }));
   await both(G, 'invite-card-in-dm');
   await G.w.click('#soc-mcb .co-card [data-act="co-accept"]');
-  ok('gina accepts from the card: the card shows Accepted and the project is in Shared with me', await until(G, () => /Accepted/.test((document.querySelector('#soc-mcb .co-card') || {}).textContent || '')) && (await call(U.gina, '/v1/collab/mine')).j.shared.length === 1);
+  ok('gina accepts from the card: the card shows Accepted and the project is in Collaborations', await until(G, () => /Accepted/.test((document.querySelector('#soc-mcb .co-card') || {}).textContent || '')) && (await call(U.gina, '/v1/collab/mine')).j.shared.length === 1);
 
   /* ---------- the Graphic Artist preset, and a different view ---------- */
   await ev(G, () => { S.view = 'library'; S.libTab = 'shared'; refresh(); }); await sleep(600); await until(G, () => !!document.querySelector('.co-pc')); await G.w.click('.co-pc');
@@ -304,13 +304,13 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('...her folder stays with the owner, locked', (await db.prepare('SELECT locked FROM collab_folders WHERE member = ?').bind('ugina001').first()).locked === 1);
   await ev(G, () => coSync(true)); await sleep(1500);
   ok('Gina gets a copy of her own contribution in her own Content Drawer', await ev(G, () => { const c = S.cols.find(x => x.coCopyOf === 'Night Drive'); return !!c && drwOf(c).ups.length === 1 && /cover idea/.test(drwOf(c).ups[0].name); }));
-  ok('...and her project is no longer in Shared with me', await ev(G, async () => { await coMine(); return coS().mine.shared.length === 0; }));
+  ok('...and her project is no longer in Collaborations', await ev(G, async () => { await coMine(); return coS().mine.shared.length === 0; }));
   await O.w.click('.co-mem[data-co-m="ueddie01"] [data-act="co-remove"]'); await until(O, () => !!document.querySelector('.co-ask')); await O.w.click('[data-co-ask="yes"]');
   ok('Eddie is removed (no copy)', await until(O, () => document.querySelectorAll('.co-mem').length === 0, null, 15000) && (await call(U.eddie, '/v1/collab/p/' + pid)).s === 404 && (await call(U.eddie, '/v1/collab/copies')).j.copies.length === 0);
   ok('Eddie\'s old signed links and files stop working at once', (await call(U.eddie, '/v1/collab/p/' + pid + '/file/' + proj.a)).s === 404);
   ok('the owner keeps everything Eddie contributed', await ev(O, () => Object.values(drwOf(col(S.colId)).items).filter(i => i.by === 'ueddie01').length >= 3) && (await db.prepare("SELECT COUNT(*) n FROM collab_contribs WHERE member = 'ueddie01'").first()).n === 4);
   await ev(E, async () => { await coSync(true); });
-  ok('Eddie\'s Shared with me is empty again', await ev(E, async () => { await coMine(); return coS().mine.shared.length === 0; }));
+  ok('Eddie\'s Collaborations is empty again', await ev(E, async () => { await coMine(); return coS().mine.shared.length === 0; }));
 
   /* ---------- no page errors ---------- */
   for (const o of apps) { const e = o.errs.filter(x => !/ERR_FILE_NOT_FOUND|sounds\//.test(x)); ok(`no page errors (${o.who})`, !e.length, e); }

@@ -431,8 +431,9 @@ CREATE TABLE IF NOT EXISTS partner_apps (uid TEXT PRIMARY KEY, created INTEGER N
 -- Apply once (wrangler d1 execute compass-ledger --remote --file migrations-030-collab.sql). schema.sql has the same tables.
 
 -- A project that has been opened for collaboration. id is the server's own id for it; (owner, col_id) is the owner's project in their app.
-CREATE TABLE IF NOT EXISTS collab_projects (id TEXT PRIMARY KEY, owner TEXT NOT NULL, col_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', artist TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL, UNIQUE (owner, col_id));
+CREATE TABLE IF NOT EXISTS collab_projects (id TEXT PRIMARY KEY, owner TEXT NOT NULL, col_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', artist TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'project', parent TEXT, pk_at INTEGER, UNIQUE (owner, col_id));
 CREATE INDEX IF NOT EXISTS collab_projects_owner ON collab_projects(owner);
+CREATE INDEX IF NOT EXISTS collab_projects_parent ON collab_projects(parent);
 
 -- Who is in a project. levels: JSON { area: hidden|view|export|contribute }. scope_item: NULL = the areas apply to the whole project;
 -- an item id (a song) = the grant covers that one item and nothing else (open verses use this). state: active | left | removed.
