@@ -936,6 +936,7 @@ body.dg-alt :is(#list .row, #main .acard[data-id], .dischead, #covwrap .bigcov) 
 .store-sw { display: flex; justify-content: center; margin: 0 0 14px; }
 .seg-big button { font-size: 17px; padding: 9px 22px; }
 .lib-order button { touch-action: none; user-select: none; } .lib-order button.lt-drag { position: relative; z-index: 3; cursor: grabbing; transition: none; background: var(--panel2); color: var(--ink); border-radius: 999px; box-shadow: 0 6px 18px var(--shadow), inset 0 0 0 1px var(--line2); } .lib-order button.lt-drop { box-shadow: inset 0 0 0 2px var(--accent, #78bcff); border-radius: inherit; } /* swapping the Library tabs */
+.lib-newfab { position: sticky; bottom: 18px; display: flex; justify-content: flex-end; pointer-events: none; margin-top: -44px; z-index: 5; } .lib-newfab .btn { pointer-events: auto; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .songs-foot { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 28px 0 8px; } .lib-collab { margin-left: 12px; } .lib-collab.on { background: var(--hover); }
 .lib-sub { display: flex; gap: 2px; padding-left: 4px; } .lib-sub button { padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--ink3); } .lib-sub button:hover { color: var(--ink); background: var(--hover); } .lib-sub button.on { color: var(--ink); background: var(--panel2); }
 .rm-why { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; } .rm-w.on { outline: 2px solid var(--acc); outline-offset: 1px; font-weight: 700; } .rm-w.on::before { content: '\2713\00a0'; } .hidc { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; } .hid-un { margin-left: 6px; } .alb-hid { margin-top: 26px; opacity: .92; }
@@ -2316,8 +2317,9 @@ html[data-skin="dk"] .toast { border-radius: 999px; }
 :root { --ink2: rgba(244,244,242,.86); --ink3: rgba(244,244,242,.70); }
 :root[data-theme="light"], :root[data-tone="light"] { --ink2: rgba(17,17,18,.84); --ink3: rgba(17,17,18,.70); }
 /* the rubber-band / box-selection rectangle, everywhere (Library and track lists, the Content Drawer, the Creator's box select): solid border + faint fill of one colour; black in light mode, red in dark mode */
-:root { --selbox: #ff2a2a; --selbox-fill: rgba(255,42,42,.14); }
-:root[data-theme="light"], :root[data-tone="light"] { --selbox: #000000; --selbox-fill: rgba(0,0,0,.10); }
+:root { --selbox: var(--acc, #ff2a2a); --selbox-fill: color-mix(in srgb, var(--acc, #ff2a2a) 14%, transparent); } /* owner: the box takes the theme colour; red on Classic */
+html:not([data-skin]) { --selbox: #ff2a2a; --selbox-fill: rgba(255,42,42,.14); }
+html:not([data-skin])[data-tone="light"], html:not([data-skin])[data-theme="light"] { --selbox: #000000; --selbox-fill: rgba(0,0,0,.10); }
 html[data-skin="dk"] { --ink2: rgba(232,240,250,.86); --ink3: rgba(222,233,247,.72); }
 html[data-skin="dk"][data-tone="light"] { --ink2: rgba(13,17,23,.84); --ink3: rgba(13,17,23,.72); }
 #list .row, .row, .doc-row { cursor: pointer; }
@@ -7418,6 +7420,7 @@ function renderLibrary(m) {
   ${S.libTab === 'mine' ? libMine() : S.libTab === 'archived' ? libArchived() : LIBVIEWS[S.libTab] ? LIBVIEWS[S.libTab]() : projects ? `${libNone()}${libProjGrid()}${S.cols.some(c => c.archived && !isMine(c)) ? `<button class="btn sm lib-arch" data-act="libtab" data-k="archived">Archived (${S.cols.filter(c => c.archived && !isMine(c)).length})</button>` : ''}`
     : `${songTools()}<div class="tools"><div class="chips">${['all', ...Object.keys(ST)].map(k => `<button class="chip ${S.filter === k ? 'on' : ''}" data-act="filter" data-k="${k}">${k === 'all' ? 'All' : ST[k]} <em>${counts[k]}</em></button>`).join('')}</div>${songFilterHTML()}</div>${colhead}<div id="list" class="list"></div>`}`;
   m.insertAdjacentHTML('beforeend', libSongsFoot()); /* owner: Songs is one button at the bottom of the Library */
+  if (S.libTab === 'projects') m.insertAdjacentHTML('beforeend', `<div class="lib-newfab"><button class="btn primary" data-act="newcol" title="New project">${ico('plus', 16)} New project</button></div>`); /* owner: a New project button at the bottom right too (the + tile stays) */
   const so = $('#sort'); if (so) so.value = S.sort;
 }
 /* the Collaborations button lives on the Projects tab (it opens the list and closes it again); Songs opens Undesignated first, then toggles to All songs and back, with Artists as a small link */
@@ -14490,6 +14493,7 @@ document.addEventListener('dragstart', e => { const el = e.target && e.target.cl
 
 /* ---------- changelog: newest first. Add an entry for every release; the Windows build copies it into CHANGELOG.md and the update file ---------- */
 const CHANGELOG = [
+  { v: '2.0.182', d: '2026-12-01', items: ['Creator: Layers are in the panel, under the tools. Each part has its own group; switch between all parts and just the one you are editing. The floating Layers button only shows when the panel is closed.', 'Creator: the Photo tool no longer shows a grid of pictures. Replace opens the Quick Drawer.', 'Library: a New project button at the bottom right. The + tile stays.', 'Drag-select is smooth, keeps scrolling near the edge, and no longer leaves boxes behind. Its colour follows your theme (red on Classic).', 'Store: the CMP Veteran seal is gone from artist names.'] },
   { v: '2.0.181', d: '2026-12-01', items: ['Project menu: Archive is now just above Delete.'] },
   { v: '2.0.180', d: '2026-12-01', items: ['Fixed: exporting a whole project as a zip stopped working in 0.2.179.', 'Library: drag Albums and Projects to swap them. The first one is where the Library opens. Also in Settings: Library opens on.', 'Library: Songs is one button at the bottom. It opens Undesignated first and switches to All songs. Collaborations is on the Projects tab.', 'Convert: any audio or video file to MP3, WAV, FLAC, M4A, OGG, Opus or AIFF, with quality settings. Video files keep only the sound.', 'SoundCloud links: shows which songs are free, opens SoundCloud to download them, then fills in titles, order and cover from the files you pick.', 'Untitled links: clearer steps for downloading the zip and adding it.', 'Profile headers are no longer zoomed in or shifted next to the profile picture.'] },
   { v: '2.0.179', d: '2026-12-01', items: ['Profiles: the bottom section is now called Portfolio, with compact posts and up to 3 pinned at the top.', 'Shared projects you work on open like your own project page, with a Collaborating banner and the owner\'s name linking to their profile.', 'Export disc: save one disc of a project as a zip from its menu.', 'Fixed the stray green dot on profile pictures.'] },
@@ -19770,7 +19774,7 @@ function renderArtistPage(m) {
       <div class="ag-img" style="${heroBg}" aria-hidden="true"></div>
       <button class="fl-back ag-back" data-act="ag-back">${ico('chevL', 14)} Back</button>
       <div class="ag-cap" data-ink-skip>${!hero ? `<span class="ag-face ${av ? 'round' : ''}" style="${av ? `background-image:url('${av}')` : fb ? `background-image:url('${fb}')` : ''}">${av || fb ? '' : esc(d.name.slice(0, 1).toUpperCase())}</span>` : ''}
-        <h1 class="ag-name">${esc(d.name)}${isFounder(d) ? `<span class="ag-seal pb pb-founder" role="img" title="Founder of Compass" aria-label="Founder of Compass" data-act="soc-badgeinfo" data-k="Founder of Compass">${seal(30, '#e0232e')}</span>` : d.verified ? `<span class="ag-seal pb pb-verified" role="img" title="Verified artist" aria-label="Verified artist" data-act="soc-badgeinfo" data-k="Verified artist">${seal(30)}</span>` : ''}${d.veteran ? vetBadge(d, 30, 'ag-seal') : ''}</h1>
+        <h1 class="ag-name">${esc(d.name)}${isFounder(d) ? `<span class="ag-seal pb pb-founder" role="img" title="Founder of Compass" aria-label="Founder of Compass" data-act="soc-badgeinfo" data-k="Founder of Compass">${seal(30, '#e0232e')}</span>` : d.verified ? `<span class="ag-seal pb pb-verified" role="img" title="Verified artist" aria-label="Verified artist" data-act="soc-badgeinfo" data-k="Verified artist">${seal(30)}</span>` : ''}</h1>
         ${pg.tagline ? `<p class="ag-tag">${esc(pg.tagline)}</p>` : ''}
         <p class="ag-sub">${apNum(d.followers)} ${d.followers === 1 ? 'follower' : 'followers'} · @${esc(d.handle)} · ${plural(rels.length, 'release')}</p>
         <div class="ag-ctl">
@@ -24982,20 +24986,42 @@ document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || DG.carry || e.shiftKey || e.altKey || !e.target.closest) return; const t = e.target;
   if (t.closest('.row, .acard, button, input, a, select, textarea, [data-act], [contenteditable], .dischead, #modal, #ctx, .bar')) return;
   const box = t.closest('#list, .pgrid, .cuts-list') || (t.id === 'main' && $('#list')); if (!box) return;
+  dgBoxEnd(); /* a box left over from a drag that never got its pointerup */
   const cards = !!t.closest('.pgrid'), add = e.ctrlKey || e.metaKey;
-  DG.box = { x: e.clientX, y: e.clientY, cards, base: new Set(add ? (cards ? DG.cardSel || [] : UI.sel) : []), el: null };
+  DG.box = { x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, cards, base: new Set(add ? (cards ? DG.cardSel || [] : UI.sel) : []), el: null, items: null, raf: 0 };
 }, true);
 document.addEventListener('mousedown', e => { if (DG.box) e.preventDefault(); }, true); /* no text selection while drawing the box */
+/* one paint per frame: the item rectangles are measured once (in page space, so scrolling only shifts them), the box start is kept in page space too,
+   and near the top or bottom of the page it keeps scrolling every frame while you hold still, faster the closer you are to the edge */
+function dgBoxFrame() {
+  const b = DG.box; if (!b) return; b.raf = 0; const m = $('#main'); if (!m) return dgBoxEnd();
+  const mr = m.getBoundingClientRect(), edge = 48; let v = 0;
+  if (b.cy > mr.bottom - edge) v = Math.min(1, (b.cy - (mr.bottom - edge)) / edge); else if (b.cy < mr.top + edge) v = -Math.min(1, ((mr.top + edge) - b.cy) / edge);
+  if (v) m.scrollTop += Math.round(v * 22);
+  const sy = m.scrollTop - b.sy0, y0 = b.y - sy; /* where the box started, on screen now */
+  const L = Math.min(b.x, b.cx), R = Math.max(b.x, b.cx), T = Math.min(y0, b.cy), B = Math.max(y0, b.cy);
+  b.el.style.transform = `translate(${L}px,${T}px)`; b.el.style.width = R - L + 'px'; b.el.style.height = B - T + 'px';
+  const sel = new Set(b.base);
+  for (const it of b.items) { const top = it.t - sy, bot = it.b - sy; if (it.r > L && it.l < R && bot > T && top < B) sel.add(it.id); }
+  for (const it of b.items) { const on = sel.has(it.id); if (on !== it.on) { it.on = on; it.el.classList.toggle('picked', on); } }
+  if (b.cards) DG.cardSel = sel; else UI.sel = sel;
+  if (v) b.raf = requestAnimationFrame(dgBoxFrame);
+}
+function dgBoxEnd() {
+  const b = DG.box; DG.box = null; document.querySelectorAll('body > .dg-marq').forEach(x => { if (!DRW.band || x !== DRW.band.el) x.remove(); });
+  if (!b) return; if (b.raf) cancelAnimationFrame(b.raf); if (!b.el) return;
+  document.body.classList.remove('dg-boxing'); DG.skip = Date.now() + 400; if (!b.cards && UI.sel.size) UI.selAnchor = [...UI.sel][0];
+}
 document.addEventListener('pointermove', e => {
-  const b = DG.box; if (!b) return; if (!b.el) { if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < 5) return; b.el = document.createElement('div'); b.el.className = 'dg-marq'; document.body.appendChild(b.el); document.body.classList.add('dg-boxing'); }
-  const L = Math.min(b.x, e.clientX), T = Math.min(b.y, e.clientY), R = Math.max(b.x, e.clientX), B = Math.max(b.y, e.clientY);
-  Object.assign(b.el.style, { left: L + 'px', top: T + 'px', width: R - L + 'px', height: B - T + 'px' });
-  const hit = x => { const r = x.getBoundingClientRect(); return r.right > L && r.left < R && r.bottom > T && r.top < B; };
-  if (b.cards) { const s = new Set(b.base); $$('#main .pgrid .acard[data-id]').forEach(x => { if (hit(x)) s.add(x.dataset.id); x.classList.toggle('picked', s.has(x.dataset.id)); }); DG.cardSel = s; }
-  else { UI.sel = new Set(b.base); $$('#list .row[data-id]').forEach(x => { if (hit(x)) UI.sel.add(x.dataset.id); }); $$('#list .row[data-id]').forEach(x => x.classList.toggle('picked', UI.sel.has(x.dataset.id))); }
-  const m = $('#main'), mr = m.getBoundingClientRect(); if (e.clientY > mr.bottom - 40) m.scrollTop += 12; else if (e.clientY < mr.top + 40) m.scrollTop -= 12; /* near the edge the page scrolls */
+  const b = DG.box; if (!b) return; if (!(e.buttons & 1)) return dgBoxEnd(); b.cx = e.clientX; b.cy = e.clientY;
+  if (!b.el) { if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < 5) return;
+    b.el = document.createElement('div'); b.el.className = 'dg-marq'; Object.assign(b.el.style, { left: '0px', top: '0px', willChange: 'transform' }); document.body.appendChild(b.el); document.body.classList.add('dg-boxing');
+    const m = $('#main'); b.sy0 = m ? m.scrollTop : 0;
+    b.items = [...document.querySelectorAll(b.cards ? '#main .pgrid .acard[data-id]' : '#list .row[data-id]')].map(el => { const r = el.getBoundingClientRect(); return { el, id: el.dataset.id, l: r.left, r: r.right, t: r.top, b: r.bottom, on: el.classList.contains('picked') }; }); }
+  if (!b.raf) b.raf = requestAnimationFrame(dgBoxFrame);
 }, true);
-document.addEventListener('pointerup', () => { const b = DG.box; DG.box = null; if (!b || !b.el) return; b.el.remove(); document.body.classList.remove('dg-boxing'); DG.skip = Date.now() + 400; if (!b.cards && UI.sel.size) UI.selAnchor = [...UI.sel][0]; }, true);
+document.addEventListener('pointerup', () => { const b = DG.box; if (b && b.el && b.raf) { cancelAnimationFrame(b.raf); b.raf = 0; dgBoxFrame(); } dgBoxEnd(); }, true);
+document.addEventListener('pointercancel', () => dgBoxEnd(), true); addEventListener('blur', () => dgBoxEnd());
 /* ==== bh-simple:js:start ==== */
 /* =====================================================================================================================
    bh-simple. Part 1: Simple and Advanced editor modes, for any editor or menu.

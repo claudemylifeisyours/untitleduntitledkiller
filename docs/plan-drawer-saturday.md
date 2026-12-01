@@ -35,3 +35,13 @@ The owner is not happy with the Content Drawer yet: it is too hard to navigate. 
 - The Creator offers images defined for the current part first.
 - Definitions are stored with the item, so they sync the same way tags do.
 - It works in both the quick drawer and the full drawer.
+
+## Pop-out pages (sidebar)
+- Every sidebar page (Library, Messages, CD Player, Launcher, Creator, Music Store, Settings, Soundboard) can be popped out.
+- Popped out inside the app: a floating panel you can move, resize and dock to any corner of the screen.
+- Or as its own window. A real separate window needs the next installer, because the app's shell has no window API for this yet.
+- While a page is popped out, it is not listed in the sidebar. It comes back when you drag it onto the sidebar again, or right-click and choose Reset.
+
+## Profile badges
+- CMP Veteran becomes a profile badge, not a seal next to the name. It has been removed from the Store artist page.
+- Profile badges can be awarded. The owner will send the list of badges.
