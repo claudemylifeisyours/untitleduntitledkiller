@@ -19,6 +19,7 @@ import { adminPage } from './admin.js';
 import { redeemPage } from './redeem-page.js'; // the page a code-pack QR opens: /redeem
 import { packsRoute } from './packs.js'; // wholesale code packs: /v1/me/packs, printable sheets, admin void (src/packs.js)
 import { artistsSite } from './artists-site.js'; // Music Store for Artists: /artists
+import { versionsRoute, servedVersions, versionFor, hasVersions, dropSong } from './versions.js'; // song versions (041, src/versions.js)
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
 import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
 import { mobilePage } from './mobile.js';
@@ -222,7 +223,7 @@ async function route(req, env, ctx) {
   { const co = await collabRoute(req, env, user, p, m, { json, fail }); if (co) return co; } // group projects (src/collab.js): every route checks what the owner allows
   if (p === '/v1/stream' && m === 'POST') {
     const rel = String(body.release || ''), own = await env.DB.prepare('SELECT id, redeemed FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, rel).first(); if (!own) return fail(403, "You don't own this album"); if (own.redeemed == null) return sealedFail();
-    const r = await env.DB.prepare('SELECT files FROM releases WHERE id = ?').bind(rel).first(), urls = {}; for (const n of JSON.parse((r && r.files) || '[]')) urls[n] = await streamLink(env, rel, n, user.uid); return json({ urls });
+    const r = await env.DB.prepare('SELECT files FROM releases WHERE id = ?').bind(rel).first(), urls = {}, sv = await servedVersions(env, rel, user.uid); for (const n of JSON.parse((r && r.files) || '[]')) urls[n] = await streamLink(env, rel, sv.rows[n] ? `versions/${sv.rows[n].id}/${sv.rows[n].file}` : n, user.uid); return json({ urls, versions: sv.ids }); // versions: the version of each replaced song that its link plays
   }
   if (p === '/v1/tokens' && m === 'GET') {
     await welcomeGift(env, user.uid); // owner: Movie by sxteen ways is in every account's digital library from the start
@@ -269,7 +270,8 @@ async function route(req, env, ctx) {
     const own = await env.DB.prepare('SELECT id, redeemed FROM tokens WHERE owner = ? AND release = ?').bind(user.uid, release).first();
     if (!own) return fail(403, 'You don\'t own this album');
     if (own.redeemed == null) return sealedFail();
-    const key = `releases/${release}/${name}`, rg = req.headers.get('range'), ct = obj0 => obj0.httpMetadata && obj0.httpMetadata.contentType || 'application/octet-stream';
+    let key = `releases/${release}/${name}`; const wv = new URL(req.url).searchParams.get('ver'); if (wv) { const v = await versionFor(env, release, name, wv, user.uid); if (!v) return fail(404, 'That version is not available'); key = `releases/${release}/versions/${v.id}/${v.file}`; } /* a chosen version of a replaced song (src/versions.js) */
+    const rg = req.headers.get('range'), ct = obj0 => obj0.httpMetadata && obj0.httpMetadata.contentType || 'application/octet-stream';
     if (rg) { const head = await env.FILES.head(key); if (!head) return fail(404, 'File not found'); const R = parseRange(rg, head.size), hd = { 'content-type': ct(head), 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', ...SAFE_HDRS }; // Range: a song can be played from the middle (seeking) while its copy downloads
       if (R && R.bad) return new Response(null, { status: 416, headers: { ...hd, 'content-range': `bytes */${head.size}` } });
       if (R) { const part = await env.FILES.get(key, { range: { offset: R.start, length: R.end - R.start + 1 } }); return new Response(part.body, { status: 206, headers: { ...hd, 'content-range': `bytes ${R.start}-${R.end}/${head.size}`, 'content-length': String(R.end - R.start + 1) } }); } }
@@ -277,6 +279,7 @@ async function route(req, env, ctx) {
     return new Response(obj.body, { headers: { 'content-type': ct(obj), 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'content-length': String(obj.size), ...SAFE_HDRS } });
   }
 
+  { const vr = await versionsRoute(req, env, user, p, m, body, { json, fail, isAdmin: u => isAdmin(u, env), sealedFail }); if (vr) return vr; } // song versions: listeners' choices, and the admin's list / take-down
   if (p.startsWith('/v1/admin/')) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
@@ -317,8 +320,9 @@ async function route(req, env, ctx) {
       const id = decodeURIComponent(up[2]), name = decodeURIComponent(up[3]).replace(/[\\/]/g, '_').slice(0, 200), rel = await env.DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first(); if (!rel) return fail(404, 'No such release');
       if (name === 'thumb.webp') { if (m === 'PUT') await env.FILES.put(`releases/${id}/thumb.webp`, await req.arrayBuffer(), { httpMetadata: { contentType: 'image/webp' } }); else await env.FILES.delete(`releases/${id}/thumb.webp`); return json({ ok: true }); } /* the list-size cover (480 px): kept beside the cover, never a download */
       let files = JSON.parse(rel.files || '[]'), cover = rel.cover; const isCover = /^cover\./i.test(name);
+      if (m === 'PUT' && !isCover && await hasVersions(env, id, name)) return fail(409, 'This song has versions. Replace it from the artist site so the old one is kept.');
       if (m === 'PUT') { await env.FILES.put(`releases/${id}/${name}`, await req.arrayBuffer(), { httpMetadata: { contentType: req.headers.get('content-type') || 'application/octet-stream' } }); if (isCover) { if (cover && cover !== name) await env.FILES.delete(`releases/${id}/${cover}`); cover = name; await env.FILES.delete(`releases/${id}/thumb.webp`); } else if (!files.includes(name)) files = [...files, name].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); }
-      else { await env.FILES.delete(`releases/${id}/${name}`); if (name === cover) cover = null; files = files.filter(f => f !== name); }
+      else { await env.FILES.delete(`releases/${id}/${name}`); await dropSong(env, id, name); if (name === cover) cover = null; files = files.filter(f => f !== name); }
       await env.DB.prepare('UPDATE releases SET files = ?, cover = ?, updated = ? WHERE id = ?').bind(JSON.stringify(files), cover, Date.now(), id).run(); return json({ ok: true, files, cover });
     }
     // accounts: albums they own, and their cloud plan (never their files; the drawer list shows names and sizes only)

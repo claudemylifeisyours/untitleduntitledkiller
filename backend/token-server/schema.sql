@@ -568,3 +568,9 @@ CREATE TABLE IF NOT EXISTS global_mutes (uid TEXT PRIMARY KEY, kind TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS veterans (uid TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL, post TEXT, song_by TEXT, removed INTEGER NOT NULL DEFAULT 0, by TEXT);
 CREATE INDEX IF NOT EXISTS veterans_n ON veterans(removed, n);
 -- Settings (table settings): genres (JSON list of names), seasons (JSON overrides), global_on, global_slow (seconds), regional_on.
+
+-- Replacing songs after release: song versions (migration 041).
+CREATE TABLE IF NOT EXISTS song_versions (id TEXT PRIMARY KEY, release TEXT NOT NULL, song TEXT NOT NULL, file TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', keep_older INTEGER NOT NULL DEFAULT 1, size INTEGER, by TEXT, down_at INTEGER, down_by TEXT, down_note TEXT);
+CREATE INDEX IF NOT EXISTS song_versions_song ON song_versions(release, song, n);
+CREATE TABLE IF NOT EXISTS song_version_user (uid TEXT NOT NULL, release TEXT NOT NULL, song TEXT NOT NULL, pick TEXT, seen_n INTEGER NOT NULL DEFAULT 0, notified_n INTEGER NOT NULL DEFAULT 0, at INTEGER, PRIMARY KEY (uid, release, song));
+ALTER TABLE releases ADD COLUMN keep_older INTEGER NOT NULL DEFAULT 1;

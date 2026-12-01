@@ -38,6 +38,7 @@ import { pinCheck, overLimit, MAX_PIN_TRIES } from './messages.js';
 import { hit } from './limits.js';
 import { checkUpc, checkIsrcs } from './charts.js';
 import { tierAtLeast } from './cloud.js';
+import { commitReplace, newVid, validVid, has041, NEED as NEED41, renameSong, dropSong, releaseVersions } from './versions.js'; // song versions (041)
 
 export const FRESH_SECS = 300; // a publish needs a sign-in no older than this
 const ID = /^[a-z0-9-]{3,64}$/, KEY = /^[a-zA-Z]{2,12}$/, CTRL = /[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/;
@@ -80,7 +81,7 @@ export async function ownsRelease(env, user, id) { try { return await ownsRow(en
 const relOut = (r, minted) => ({ id: r.id, title: r.title, artist: r.artist, description: r.description || '', price: r.price, free: !!r.free, size: r.size, minted: r.minted || 0, listed: !!r.listed, created: r.created, updated: r.updated,
   cover: r.cover ? '/v1/store/' + encodeURIComponent(r.id) + '/cover?v=' + (r.updated || 0) : null, songs: jparse(r.files, []).filter(f => AUDIO[ext(f)]), files: jparse(r.files, []),
   cdkit: (k => k && k.keys && k.keys.length ? k : null)(jparse(r.cdkit, null)), vinylkit: (k => k && k.keys && k.keys.length ? k : null)(jparse(r.vinylkit, null)),
-  family: r.family || null, edition: r.edition || null, partner_id: r.partner_id || null, owner_uid: r.owner_uid || null, upc: r.upc || null, isrcs: jparse(r.isrcs, {}),
+  keepOlder: r.keep_older == null ? true : !!r.keep_older, family: r.family || null, edition: r.edition || null, partner_id: r.partner_id || null, owner_uid: r.owner_uid || null, upc: r.upc || null, isrcs: jparse(r.isrcs, {}),
   down: r.down_at ? { at: r.down_at, by: r.down_by || null, note: r.down_note || '' } : null });
 
 /* what a release needs before it can go in the Store */
@@ -239,6 +240,7 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     if ('price' in b) { const n = Math.round(+b.price); if (!(n >= 0 && n <= MAX_PRICE)) return fail(400, 'The price is up to $1,000'); set.price = n; }
     if ('size' in b) { if (b.size == null || b.size === '') set.size = null; else { const n = Math.round(+b.size); if (!(n >= 1 && n <= 1e6)) return fail(400, 'Copies are 1 to 1,000,000, or empty for unlimited'); if (n < (rel.minted || 0)) return fail(400, `${rel.minted} copies are already made, so it can't go lower`); set.size = n; } }
     const free = 'free' in set ? set.free : rel.free; if (free) set.price = 0; else if ((set.price ?? rel.price) <= 0 && ('free' in b || 'price' in b)) return fail(400, 'Set a price, or make it free');
+    if ('keepOlder' in b) set.keep_older = b.keepOlder ? 1 : 0; // free releases: the default for "Listeners can keep older versions" on each replacement
     if ('upc' in b) { const u = checkUpc(b.upc); if (!u.ok) return fail(400, 'UPC: ' + u.error); set.upc = u.value; }
     if ('isrcs' in b) { const c = checkIsrcs(b.isrcs, files().filter(f => AUDIO[ext(f)])); if (!c.ok) return fail(400, 'ISRC: ' + c.error); set.isrcs = JSON.stringify(c.value); }
     if (!Object.keys(set).length) return json({ ok: true, release: relOut(rel) });
@@ -247,7 +249,7 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
   if (sub === '' && m === 'DELETE') { // a draft nobody has a copy of
     if (rel.listed || rel.minted > 0 || (await DB.prepare('SELECT 1 FROM tokens WHERE release = ?').bind(id).first())) return fail(409, 'Only a draft with no copies can be removed. Take it out of the Store first.');
     if (env.FILES) { let cursor; for (let i = 0; i < 20; i++) { const l = await env.FILES.list({ prefix: `releases/${id}/`, cursor, limit: 500 }); if (l.objects.length) await env.FILES.delete(l.objects.map(o => o.key)); if (!l.truncated) break; cursor = l.cursor; } }
-    await DB.prepare('DELETE FROM releases WHERE id = ?').bind(id).run(); await audit(env, user, 'release-delete', id); return json({ ok: true });
+    await DB.prepare('DELETE FROM releases WHERE id = ?').bind(id).run(); try { await DB.prepare('DELETE FROM song_versions WHERE release = ?').bind(id).run(); } catch (e) { } await audit(env, user, 'release-delete', id); return json({ ok: true });
   }
 
   if (sub === 'publish' && m === 'POST') {
@@ -301,6 +303,34 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     const list = files(); if (!list.includes(name) && list.length >= MAX_FILES) return fail(409, 'That is the most songs a release can have');
     await env.FILES.put(`releases/${id}/${name}`, u, { httpMetadata: { contentType: AUDIO[ext(name)] } }); await setFiles(list.includes(name) ? list : [...list, name]); return json({ ok: true, files: files() });
   }
+
+  /* ---------- replacing a song after release (041): every replacement is kept as a version, never overwritten ---------- */
+  if (sub === 'versions' && m === 'GET') { if (!(await has041(env))) return json({ songs: [] }); return json({ songs: await releaseVersions(env, id, false) }); }
+  if (sub === 'replace' || sub.startsWith('replace/')) {
+    if (!(await has041(env))) return fail(500, NEED41);
+    const target = b => { const name = fileName(b.name); return name && AUDIO[ext(name)] && files().includes(name) && name !== rel.cover ? name : null; };
+    const opts = async b => { const note = clean(b.note || '', 140); if (note === null) return null; return { note, keepOlder: b.keepOlder == null ? rel.keep_older !== 0 : !!b.keepOlder }; };
+    if (sub === 'replace' && m === 'POST') {
+      if (big(MAX_SMALL * 1.4 + 1000)) return fail(413, 'Songs over 8 MB are sent in parts'); const b = await jbody(), name = target(b); if (!name) return fail(404, 'No such song'); const o = await opts(b); if (!o) return fail(400, 'The note has characters that are not allowed (up to 140)');
+      const u = typeof b.data === 'string' ? b64(b.data) : null; if (!u || !u.length) return fail(400, 'Send { name, data: base64, note?, keepOlder? }'); if (u.length > MAX_SMALL) return fail(413, 'Songs over 8 MB are sent in parts');
+      if (await hit(env, user.uid + ':relrep', 60, 3600e3)) return fail(429, 'Slow down a little');
+      const vid = newVid(); await env.FILES.put(`releases/${id}/versions/${vid}/${name}`, u, { httpMetadata: { contentType: AUDIO[ext(name)] } });
+      const r = await commitReplace(env, user, rel, name, vid, o); if (!r.ok) return fail(r.status, r.error); rel = await DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first(); return json({ ok: true, version: r.version, release: relOut(rel) });
+    }
+    if (sub === 'replace/mpu' && m === 'POST') { const b = await jbody(), name = target(b); if (!name) return fail(404, 'No such song'); if (await hit(env, user.uid + ':relrep', 60, 3600e3)) return fail(429, 'Slow down a little');
+      const vid = newVid(), up = await env.FILES.createMultipartUpload(`releases/${id}/versions/${vid}/${name}`, { httpMetadata: { contentType: AUDIO[ext(name)] } }); return json({ ok: true, uploadId: up.uploadId, vid, part: PART }); }
+    { const mp = sub.match(/^replace\/mpu\/(\d{1,3})$/); if (mp && m === 'POST') {
+      if (big(PART * 1.4 + 1000)) return fail(413, 'A part is 5 MiB'); const b = await jbody(), name = target(b), n = +mp[1]; if (!name || !validVid(b.vid) || !(n >= 1 && n <= MAX_PARTS) || typeof b.uploadId !== 'string' || b.uploadId.length > 400) return fail(400, 'Bad part');
+      const u = typeof b.data === 'string' ? b64(b.data) : null; if (!u || !u.length || u.length > PART) return fail(400, 'A part is up to 5 MiB');
+      const r = await env.FILES.resumeMultipartUpload(`releases/${id}/versions/${b.vid}/${name}`, b.uploadId).uploadPart(n, u); return json({ ok: true, partNumber: r.partNumber, etag: r.etag }); } }
+    if (sub === 'replace/mpu/done' && m === 'POST') { const b = await jbody(), name = target(b); if (!name || !validVid(b.vid) || typeof b.uploadId !== 'string' || !Array.isArray(b.parts) || !b.parts.length || b.parts.length > MAX_PARTS) return fail(400, 'Bad upload'); const o = await opts(b); if (!o) return fail(400, 'The note has characters that are not allowed (up to 140)');
+      const parts = b.parts.map(x => ({ partNumber: +x.partNumber, etag: String(x.etag || '') })); if (parts.some(x => !(x.partNumber >= 1 && x.partNumber <= MAX_PARTS) || !x.etag)) return fail(400, 'Bad parts');
+      if (await DB.prepare('SELECT 1 FROM song_versions WHERE id = ?').bind(b.vid).first()) return fail(409, 'That upload was already used'); // a finished upload can never overwrite a saved version
+      try { await env.FILES.resumeMultipartUpload(`releases/${id}/versions/${b.vid}/${name}`, b.uploadId).complete(parts); } catch (e) { return fail(400, "The upload didn't finish. Send the song again."); }
+      const r = await commitReplace(env, user, rel, name, b.vid, o); if (!r.ok) return fail(r.status, r.error); rel = await DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first(); return json({ ok: true, version: r.version, release: relOut(rel) }); }
+    if (sub === 'replace/mpu/abort' && m === 'POST') { const b = await jbody(), name = target(b); if (name && validVid(b.vid) && typeof b.uploadId === 'string') { try { await env.FILES.resumeMultipartUpload(`releases/${id}/versions/${b.vid}/${name}`, b.uploadId).abort(); } catch (e) { } } return json({ ok: true }); }
+    return fail(404, 'Not found');
+  }
   if (sub === 'mpu' && m === 'POST') { const b = await jbody(), name = songName(b.name); if (!name) return fail(400, 'Use a song file: WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF');
     if (!files().includes(name) && files().length >= MAX_FILES) return fail(409, 'That is the most songs a release can have');
     if (await hit(env, user.uid + ':relmpu', 60, 3600e3)) return fail(429, 'Slow down a little');
@@ -315,11 +345,11 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     const list = files(); await setFiles(list.includes(name) ? list : [...list, name]); return json({ ok: true, files: files() }); }
   if (sub === 'mpu/abort' && m === 'POST') { const b = await jbody(), name = songName(b.name); if (name && typeof b.uploadId === 'string') { try { await env.FILES.resumeMultipartUpload(`releases/${id}/${name}`, b.uploadId).abort(); } catch (e) { } } return json({ ok: true }); }
   if (sub === 'file/delete' && m === 'POST') { const b = await jbody(), name = fileName(b.name), list = files(); if (!name || !list.includes(name) || name === rel.cover) return fail(404, 'No such song');
-    await env.FILES.delete(`releases/${id}/${name}`); await setFiles(list.filter(f => f !== name)); return json({ ok: true, files: files() }); }
+    await env.FILES.delete(`releases/${id}/${name}`); await dropSong(env, id, name); await setFiles(list.filter(f => f !== name)); return json({ ok: true, files: files() }); }
   if (sub === 'file/rename' && m === 'POST') { const b = await jbody(), from = fileName(b.from), to = songName(b.to), list = files(); if (!from || !to || !list.includes(from) || from === rel.cover || !AUDIO[ext(from)]) return fail(404, 'No such song');
     if (from === to) return json({ ok: true, files: list }); if (list.includes(to) || to === rel.cover) return fail(409, 'A song with that name is already there');
     const o = await env.FILES.get(`releases/${id}/${from}`); if (!o) return fail(404, 'No such song'); await env.FILES.put(`releases/${id}/${to}`, await o.arrayBuffer(), { httpMetadata: { contentType: AUDIO[ext(to)] } });
-    await env.FILES.delete(`releases/${id}/${from}`); await setFiles(list.map(f => f === from ? to : f)); return json({ ok: true, files: files() }); }
+    await env.FILES.delete(`releases/${id}/${from}`); await renameSong(env, id, from, to); await setFiles(list.map(f => f === from ? to : f)); return json({ ok: true, files: files() }); }
   if (sub === 'tracklist' && m === 'POST') { const b = await jbody(), list = files(); const ord = Array.isArray(b.order) ? b.order.map(String) : null;
     if (!ord || ord.length !== list.length || new Set(ord).size !== ord.length || ord.some(f => !list.includes(f))) return fail(400, 'Send every file once, in the order you want');
     await setFiles(ord); return json({ ok: true, files: files() }); }

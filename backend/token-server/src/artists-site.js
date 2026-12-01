@@ -51,7 +51,7 @@ var say = function (t, bad) { var e = $('#msg'); if (e) { e.textContent = t || '
 var busy = function (t) { var e = $('#busy'); if (e) { e.textContent = t || ''; e.hidden = !t; } $$('#view button, #view input, #view select, #view textarea').forEach(function (b) { b.disabled = !!t; }); };
 var dataUrl = function (b) { return new Promise(function (res, rej) { var f = new FileReader(); f.onload = function () { res(String(f.result)); }; f.onerror = function () { rej(new Error("Couldn't read that file")); }; f.readAsDataURL(b); }); };
 var AUDIO = /\.(wav|mp3|m4a|aac|flac|ogg|opus|aif|aiff)$/i, song = function (n) { return n.replace(/\.[^.]+$/, '').replace(/^\d+\s*[-.]?\s*/, ''); };
-var ME = null, RELS = [], SALES = null, OPEN = null, PUB = null, REN = -1;
+var ME = null, RELS = [], SALES = null, OPEN = null, PUB = null, REN = -1, REP = null, VOPEN = -1, VERS = {}, VJ = '';
 
 auth.onAuthStateChanged(function (u) { $('#signin').hidden = !!u; $('#app').hidden = !u; $('#who').textContent = u ? (u.email || u.uid) : ''; if (u) boot(); });
 $('#go').onclick = function () { DEV ? auth.devSignIn($('#dev-uid').value.trim(), $('#dev-email').value.trim()) : auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function (e) { $('#smsg').textContent = e.message; }); };
@@ -61,7 +61,7 @@ try { var th = localStorage.getItem('artistsTheme'); if (th) document.documentEl
 
 async function boot() { try { ME = await api('/v1/me/partner'); var l = await api('/v1/me/releases'); RELS = l.releases || []; SALES = await api('/v1/me/sales'); } catch (e) { $('#view').innerHTML = '<div class="card"><b>Could not load.</b> ' + esc(e.message) + '</div>'; return; } route(); }
 addEventListener('hashchange', function () { IMP = null; route(); });
-function route() { var h = location.hash.replace(/^#\/?/, '').split('/'); if (h[0] === 'r' && h[1]) { OPEN = decodeURIComponent(h[1]); return drawEdit(); } if (h[0] === 'new') { OPEN = null; return drawNew(); } OPEN = null; PUB = null; drawHome(); }
+function route() { REP = null; VOPEN = -1; VJ = ''; VERS = {}; var h = location.hash.replace(/^#\/?/, '').split('/'); if (h[0] === 'r' && h[1]) { OPEN = decodeURIComponent(h[1]); return drawEdit(); } if (h[0] === 'new') { OPEN = null; return drawNew(); } OPEN = null; PUB = null; drawHome(); }
 var go = function (h) { if (location.hash === h) route(); else location.hash = h; };
 async function reload() { var l = await api('/v1/me/releases'); RELS = l.releases || []; SALES = await api('/v1/me/sales'); }
 
@@ -107,18 +107,20 @@ function drawEdit() {
     + '<div class="card edit"><div><div class="cv" style="' + (r.cover ? 'background-image:url(&quot;' + esc(r.cover) + '&quot;)' : '') + '"></div><button class="sm" data-a="cover">' + (r.cover ? 'Change cover' : 'Add cover') + '</button><input type="file" id="cover-f" accept="image/jpeg,image/png,image/webp" hidden></div>'
     + '<div><label for="e-title">Title</label><input id="e-title" maxlength="200" value="' + esc(r.title) + '"><label for="e-artist">Artist name</label><input id="e-artist" maxlength="200" value="' + esc(r.artist) + '">'
     + '<div class="two"><div><label for="e-price">Price (USD)</label><input id="e-price" inputmode="decimal" value="' + (r.free ? '' : (r.price / 100).toFixed(2)) + '"' + (r.free ? ' disabled' : '') + '></div><div><label for="e-size">Copies (empty = unlimited)</label><input id="e-size" inputmode="numeric" value="' + (r.size == null ? '' : r.size) + '"></div></div>'
-    + '<label class="chk"><input type="checkbox" id="e-free"' + (r.free ? ' checked' : '') + '> Free</label><label for="e-desc">Description</label><textarea id="e-desc" maxlength="2000">' + esc(r.description) + '</textarea><div class="row gap"><button class="main" data-a="save">Save details</button></div></div></div>'
+    + '<label class="chk"><input type="checkbox" id="e-free"' + (r.free ? ' checked' : '') + '> Free</label><label class="chk"><input type="checkbox" id="e-keep"' + (r.keepOlder !== false ? ' checked' : '') + '> Listeners can keep older versions of songs I replace (free releases; the default for each replacement)</label><label for="e-desc">Description</label><textarea id="e-desc" maxlength="2000">' + esc(r.description) + '</textarea><div class="row gap"><button class="main" data-a="save">Save details</button></div></div></div>'
     + impCard()
-    + '<div class="card"><h2>Songs <span class="faint small">' + audio.length + '</span></h2><p class="faint small">Add bonus tracks any time. Songs are WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF.</p><ol class="songs gap">'
+    + '<div class="card"><h2>Songs <span class="faint small">' + audio.length + '</span></h2><p class="faint small">Add bonus tracks any time. Songs are WAV, MP3, M4A, AAC, FLAC, OGG, OPUS or AIFF. Replace swaps in a new file for a song: the old file is kept as an earlier version, never overwritten.</p><ol class="songs gap">'
     + (audio.map(function (n, i) { return '<li>' + (REN === i ? '<input id="ren" maxlength="150" value="' + esc(song(n)) + '" aria-label="Song title"><button class="sm main" data-a="rensave" data-id="' + i + '">Save</button><button class="sm" data-a="ren" data-id="-1">Cancel</button>'
-      : '<span class="n">' + (i + 1) + '</span><span class="t">' + esc(song(n)) + '</span><button class="sm" data-a="up" data-id="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up">Up</button><button class="sm" data-a="down" data-id="' + i + '"' + (i < audio.length - 1 ? '' : ' disabled') + ' aria-label="Move down">Down</button><button class="sm" data-a="ren" data-id="' + i + '">Rename</button><button class="sm danger" data-a="del" data-id="' + i + '">Remove</button>') + '</li>'; }).join('') || '<li class="faint">No songs yet.</li>')
+      : '<span class="n">' + (i + 1) + '</span><span class="t">' + esc(song(n)) + '</span><button class="sm" data-a="up" data-id="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up">Up</button><button class="sm" data-a="down" data-id="' + i + '"' + (i < audio.length - 1 ? '' : ' disabled') + ' aria-label="Move down">Down</button><button class="sm" data-a="ren" data-id="' + i + '">Rename</button><button class="sm" data-a="rep" data-id="' + i + '" aria-label="Replace the song file">Replace</button>' + (VERS[n] ? '<button class="sm" data-a="vers" data-id="' + i + '" aria-expanded="' + (VOPEN === i) + '">Versions (' + VERS[n].length + ')</button>' : '') + '<button class="sm danger" data-a="del" data-id="' + i + '">Remove</button>') + '</li>' + (REP && REP.i === i ? repPanel(r, n) : '') + (VOPEN === i && VERS[n] ? versPanel(n) : ''); }).join('') || '<li class="faint">No songs yet.</li>')
     + '</ol><div class="row gap"><button class="sm" data-a="songs">Add songs</button><input type="file" id="songs-f" accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus,.aif,.aiff,audio/*" multiple hidden></div></div>'
     + '<div class="card"><h2>Formats</h2><p class="faint small">Digital comes with every release. Add a CD, a vinyl or both: buyers and owners see them in the Store and the CD Player. Upload the panels you export from the CD Creator (Export kit: PNG or JPEG files, or the kit .zip).</p>'
     + kitRow('cd', r.cdkit, 'CD', 'Booklet front, booklet inside, tray card, under the tray, disc face.') + kitRow('vinyl', r.vinylkit, 'Vinyl', 'Sleeve front, back and spine, inner sleeve (both sides), label side A and B.') + '</div>'
     + packsCard()
     + '<div class="card"><h2>Family</h2><p class="faint small">' + (editions.length ? 'Editions of this album: ' + editions.map(function (x) { return '<a data-a="open" data-id="' + esc(x.id) + '">' + esc(x.title) + '</a>'; }).join(', ') + '. ' : '') + 'A deluxe or a sequel starts as a new draft with this release\'s cover and details.</p><div class="row gap"><button class="sm" data-a="fam" data-k="deluxe">Make a deluxe</button><button class="sm" data-a="fam" data-k="sequel">New sequel</button></div></div>'
     + '<div class="card"><h2>Music Store</h2>' + pubBox(r) + '</div>';
-  hookImp(); drawImp(); drawPacks();
+  hookImp(); drawImp(); drawPacks(); loadVers(r.id);
+  var rf = $('#rep-f'); if (rf) rf.onchange = function () { REP.file = rf.files[0] || null; rf.value = ''; var l = $('#rep-name'); if (l) l.textContent = REP.file ? REP.file.name + ' (' + fmtMB(REP.file.size) + ')' : 'No file chosen'; };
+  var rk = $('#rep-keep'); if (rk) rk.onchange = function () { REP.keep = rk.checked; $('#rep-line').textContent = repLine(r, rk.checked); };
   var c = $('#cover-f'); if (c) c.onchange = function () { var f = c.files[0]; c.value = ''; if (f) doCover(f); };
   var s = $('#songs-f'); if (s) s.onchange = function () { var fs = Array.prototype.slice.call(s.files); s.value = ''; if (fs.length) doSongs(fs); };
   ['cd', 'vinyl'].forEach(function (kd) { var k = $('#kit-' + kd); if (k) k.onchange = function () { var fs = Array.prototype.slice.call(k.files); k.value = ''; if (fs.length) doKit(kd, fs); }; });
@@ -133,6 +135,30 @@ function pubBox(r) {
   return '<b>Confirm it is you</b><p class="faint small">Enter your PIN (the one for Messages). If it has been a few minutes, you will be asked to sign in with Google again first.</p><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="max-width:220px"><div class="msg bad" id="pinmsg">' + esc(PUB.err || '') + '</div><div class="row gap"><button class="main" data-a="pubgo">Put it in the Store</button><button data-a="pubx">Cancel</button></div>';
 }
 
+
+/* ---------- replacing a song after release: every replacement is kept as a version ---------- */
+function repLine(r, keep) {
+  if (!r.free) return 'Paid release: everyone who bought a copy keeps every version they had, and can switch between them. Nobody loses the older version.';
+  return keep ? 'Free release, older versions kept: listeners get the new version and can switch back to any older one.' : 'Free release, older versions not kept: listeners get the new version, and the older ones are removed from their libraries. Compass keeps them for you.';
+}
+function repPanel(r, n) {
+  return '<li class="rep"><div style="flex:1;min-width:0"><b>Replace "' + esc(song(n)) + '"</b><div class="faint small">The new file must be ' + esc((n.match(/\.[^.]+$/) || [''])[0].toUpperCase().slice(1)) + ' like the current one. The current file stays as an earlier version.</div>'
+    + '<div class="row gap"><button class="sm" data-a="repfile">Choose the new file</button><span id="rep-name" class="small faint">' + (REP.file ? esc(REP.file.name) : 'No file chosen') + '</span><input type="file" id="rep-f" accept="' + esc((n.match(/\.[^.]+$/) || [''])[0]) + '" hidden></div>'
+    + '<label for="rep-note">Short note (what changed)</label><input id="rep-note" maxlength="140" placeholder="Louder master, fixed a click…" value="' + esc(REP.note || '') + '">'
+    + (r.free ? '<label class="chk"><input type="checkbox" id="rep-keep"' + (REP.keep ? ' checked' : '') + '> Listeners can keep older versions (this replacement)</label>' : '')
+    + '<p class="small" id="rep-line" style="font-weight:700;margin:10px 0 0">' + esc(repLine(r, !!REP.keep)) + '</p>'
+    + '<div class="row gap"><button class="main sm" data-a="repgo">Replace song</button><button class="sm" data-a="repx">Cancel</button></div></div></li>';
+}
+function versPanel(n) {
+  return '<li class="rep"><div style="flex:1;min-width:0"><b>Versions</b><ol style="margin:6px 0 0;padding-left:22px">' + (VERS[n] || []).map(function (v) { return '<li style="display:list-item;border:0;background:none;padding:2px 0">' + esc(new Date(v.at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })) + ' · ' + esc(v.note || 'No note') + (v.down ? ' <span class="badge bad">Taken down by Compass</span>' : '') + (v.keepOlder === false ? ' <span class="badge">Older versions not kept</span>' : '') + '</li>'; }).join('') + '</ol></div></li>';
+}
+async function loadVers(id, quiet) { try { var d = await api('/v1/me/releases/' + encodeURIComponent(id) + '/versions'), m = {}; (d.songs || []).forEach(function (s) { m[s.song] = s.versions; }); var j = JSON.stringify(m); if (j !== VJ && OPEN === id) { VJ = j; VERS = m; if (!quiet) drawEdit(); } } catch (e) { } }
+async function replaceSong(id, name, f, note, keep) { var base = '/v1/me/releases/' + encodeURIComponent(id), P = 5 * 1024 * 1024, o = { name: name, note: note, keepOlder: keep };
+  if (f.size <= 8e6) return api(base + '/replace', { body: Object.assign({ data: (await dataUrl(f)).split(',')[1] }, o) });
+  var st = await api(base + '/replace/mpu', { body: { name: name } }), parts = [], total = Math.ceil(f.size / P);
+  try { for (var n = 1; n <= total; n++) { busy('Part ' + n + ' of ' + total + '…'); var pr = await api(base + '/replace/mpu/' + n, { body: { name: name, vid: st.vid, uploadId: st.uploadId, data: (await dataUrl(f.slice((n - 1) * P, n * P))).split(',')[1] } }); parts.push({ partNumber: pr.partNumber, etag: pr.etag }); }
+    return await api(base + '/replace/mpu/done', { body: Object.assign({ vid: st.vid, uploadId: st.uploadId, parts: parts }, o) }); } catch (e) { await api(base + '/replace/mpu/abort', { body: { name: name, vid: st.vid, uploadId: st.uploadId } }).catch(function () { }); throw e; } }
+
 /* ---------- actions ---------- */
 async function guard(label, fn) { busy(label); try { await fn(); } catch (e) { busy(''); say(e.message, true); return; } busy(''); }
 var ACT = {
@@ -142,13 +168,18 @@ var ACT = {
     guard('Making the draft…', async function () { var r = await api('/v1/me/releases', { body: { title: t, artist: a } }); await reload(); go('#/r/' + encodeURIComponent(r.release.id)); }); },
   save: function () { var r = rel(), free = $('#e-free').checked, c = Math.round(parseFloat(($('#e-price').value || '0').replace(/[$,\s]/g, '')) * 100), sz = $('#e-size').value.trim();
     if (!free && !(c > 0)) return say('Set a price, or tick Free', true); if (sz && !(+sz >= 1)) return say('Copies is a number, or empty for unlimited', true);
-    guard('Saving…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id), { body: { title: $('#e-title').value, artist: $('#e-artist').value, description: $('#e-desc').value, free: free, price: free ? 0 : c, size: sz ? +sz : null } }); await reload(); drawEdit(); say('Saved'); }); },
+    guard('Saving…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id), { body: { title: $('#e-title').value, artist: $('#e-artist').value, description: $('#e-desc').value, free: free, price: free ? 0 : c, size: sz ? +sz : null, keepOlder: $('#e-keep').checked } }); await reload(); drawEdit(); say('Saved'); }); },
   cover: function () { $('#cover-f').click(); }, songs: function () { $('#songs-f').click(); }, kit: function (id, k) { $('#kit-' + k).click(); },
   up: function (i) { move(+i, -1); }, down: function (i) { move(+i, 1); },
   ren: function (i) { REN = +i; drawEdit(); var x = $('#ren'); if (x) { x.focus(); x.select(); } },
   rensave: function (i) { var r = rel(), from = (r.files || []).filter(function (f) { return AUDIO.test(f); })[+i], t = ($('#ren').value || '').replace(/[\\/]/g, '').trim(); if (!from || !t) return; var pre = (from.match(/^\d+\s*[-.]?\s*/) || [''])[0], to = pre + t + (from.match(/\.[^.]+$/) || [''])[0]; REN = -1;
     if (to === from) return drawEdit(); guard('Renaming…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/file/rename', { body: { from: from, to: to } }); await reload(); drawEdit(); }); },
   del: function (i) { var r = rel(), name = (r.files || []).filter(function (f) { return AUDIO.test(f); })[+i]; if (!name || !confirm('Remove "' + song(name) + '" from this release?')) return; guard('Removing…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/file/delete', { body: { name: name } }); await reload(); drawEdit(); }); },
+  rep: function (i) { var r = rel(); REP = { i: +i, file: null, note: '', keep: r.keepOlder !== false }; VOPEN = -1; drawEdit(); }, repx: function () { REP = null; drawEdit(); }, repfile: function () { $('#rep-f').click(); },
+  vers: function (i) { VOPEN = VOPEN === +i ? -1 : +i; REP = null; drawEdit(); },
+  repgo: function () { var r = rel(), name = (r.files || []).filter(function (f) { return AUDIO.test(f); })[REP.i], note = ($('#rep-note').value || '').trim(), keep = r.free ? $('#rep-keep').checked : true;
+    if (!REP.file) return say('Choose the new file first', true); if (!AUDIO.test(REP.file.name) || (REP.file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase() !== (name.match(/\.[^.]+$/) || [''])[0].toLowerCase()) return say('The new file must be ' + (name.match(/\.[^.]+$/) || [''])[0].toUpperCase().slice(1) + ', the same kind as the current one', true);
+    var f = REP.file; guard('Replacing…', async function () { await replaceSong(r.id, name, f, note, keep); REP = null; await loadVers(r.id, true); await reload(); drawEdit(); say('"' + song(name) + '" was replaced. The old file is kept as an earlier version.'); }); },
   kitx: function (id, k) { if (!confirm('Remove the ' + (k === 'cd' ? 'CD' : 'vinyl') + ' design from this release?')) return; var r = rel(); guard('Removing…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/kit/' + k, { method: 'DELETE' }); await reload(); drawEdit(); }); },
   fam: function (id, k) { var r = rel(); guard('Making the ' + k + '…', async function () { var d = await api('/v1/me/releases', { body: { from: r.id, edition: k } }); await reload(); go('#/r/' + encodeURIComponent(d.release.id)); }); },
   pub: function () { PUB = { err: '' }; drawEdit(); var x = $('#pin'); if (x) x.focus(); }, pubx: function () { PUB = null; drawEdit(); }, pubgo: function () { publish(); },
