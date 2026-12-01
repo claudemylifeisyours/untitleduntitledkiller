@@ -27,6 +27,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Digital albums: Hide keeps an album you own but takes it out of Albums and the sidebar (Library › Albums shows it under Hidden, with Unhide). Remove from library takes it off your devices and frees the space its songs used; it stays yours and comes back with Restore in Settings › Removed albums. On desktop and on the web or phone app, and the same on all your devices. Removing asks why, optionally. Worker migration 042 (migrations-042-library-removals.sql) is needed.
 - Admin panel (Removals page): who hid or removed which album, when, why and how much they had listened, with filters and totals per release. The artists site shows each release's removals and hides as totals with the reasons, never who.
 
+## 2.0.176 · 2026-12-01
+
+- Digital albums can be hidden (they move to a Hidden section in Albums) or removed from your library (you keep your copy; restore it from Settings › Removed albums). It stays in sync on all your devices.
+- When you remove an album, you can say why, or skip.
+
 ## 2.0.175 · 2026-12-01
 
 - Store albums: when the artist replaces a song, it becomes a new version. A New version tag shows on the song, Change version in its menu picks any version, and the newest plays by default. Paid copies keep every version.
