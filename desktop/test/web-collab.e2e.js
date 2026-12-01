@@ -29,7 +29,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
   const K1 = (await call(OW, '/v1/collab/projects', { body: { colId: 'k1', name: 'Tape A', parent: FD } })).j.id;
   await area(K1, 'songs', [{ id: 'a1', title: 'Tape A1', files: [{ key: 'ab', name: 'a1.wav', size: 5, type: 'audio/wav' }] }]);
   const inv = async (pid) => (await call(OW, `/v1/collab/p/${pid}/invites`, { body: { kind: 'social', role: 'shared', toHandle: 'bob' } })).j.id;
-  const IP = await inv(P), IF = await inv(FD);
+  let IP = await inv(P), IF = await inv(FD);
   const browser = await chromium.launch(), errs = [];
   const fb = 'window.firebase = { initializeApp(){}, auth: Object.assign(() => window.__auth, { GoogleAuthProvider: function(){ this.setCustomParameters = () => {}; } }) };\n'
     + 'window.__auth = { currentUser: { uid: "ubob0001", displayName: "bob", email: "bob@example.com", photoURL: "", getIdToken: async () => "dev:ubob0001:bob@example.com" }, getRedirectResult: () => Promise.resolve(), onAuthStateChanged(f) { setTimeout(() => f(this.currentUser), 0); }, signOut: () => Promise.resolve() };';
@@ -42,6 +42,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
   const shot = async (p, n, scheme) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, n + '-' + scheme + '.png') }); };
   const txt = p => p.evaluate(() => document.querySelector('#view, main, body').innerText);
   for (const [dev, label] of [[{ ...devices['iPhone 13'] }, 'phone'], [{ viewport: { width: 1280, height: 900 } }, 'web']]) for (const scheme of ['dark', 'light']) {
+    if (!(label === 'phone' && scheme === 'dark')) { await call(BOB, `/v1/collab/p/${P}/leave`, { body: {} }); await call(BOB, `/v1/collab/p/${FD}/leave`, { body: {} }); IP = await inv(P); IF = await inv(FD); } /* each round starts as a person who has not joined yet (the app now shows a joined project's card as accepted) */
     await area(P, 'projectfiles', [{ id: 'pk_a', title: 'Rap Song · loop package', pkg: 'zip', cur: 'v1', versions: [v('v1', 'v1', 'z1', 'first bounce', Date.now() - 864e5)] }]);
     const { ctx, p } = await open(dev, scheme); const L = label + ' ' + scheme + ': ', first = scheme === 'dark' && label === 'phone';
     /* ---- the card in a chat: parse, show, accept ---- */
@@ -54,12 +55,14 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
     ok(L + 'accepting from the card joins the project on the server', (await call(BOB, '/v1/collab/mine')).j.shared.some(s => s.id === P));
     await p.evaluate(() => document.querySelector('#cardbox').remove());
     await call(BOB, '/v1/collab/accept', { body: { invite: IF } });
+    /* a shared project opens as the normal project page; its Files & versions is the file list */
+    const openFiles = async (cond) => { await p.waitForFunction(() => st.proj && document.querySelector('#cofiles'), null, { timeout: 10000 }); await p.click('#cofiles'); await p.waitForFunction(cond, null, { timeout: 10000 }); };
     /* ---- Library > Collaborations ---- */
-    await p.evaluate(() => { st.lsub = 'collab'; coW.mine = null; coW.sh = null; coW.shf = null; render(); }); await p.waitForFunction(() => coW.mine && document.querySelector('.co-pc'), null, { timeout: 10000 });
+    await p.evaluate(() => { st.proj = null; st.open = null; st.lsub = 'collab'; coW.mine = null; coW.sh = null; coW.shf = null; render(); }); await p.waitForFunction(() => coW.mine && document.querySelector('.co-pc'), null, { timeout: 10000 });
     ok(L + 'Collaborations lists Projects and Collaborative folders', /Projects/.test(await txt(p)) && /Collaborative folders/.test(await txt(p)) && /Rap Song/.test(await txt(p)) && /Summer sessions/.test(await txt(p)));
-    ok(L + 'the Library sub-row has a Collaborations button', await p.evaluate(() => /Collaborations/.test(document.querySelector('.lsub').innerText)));
+    ok(L + 'Collaborations is only on the Projects tab (not on Albums)', await p.evaluate(() => { const a = /Collaborations/.test(document.querySelector('.lsub').innerText); st.lsub = null; st.chip = 'albums'; render(); const b = !document.querySelector('.lsub') || !/Collaborations/.test(document.querySelector('.lsub').innerText); st.chip = 'projects'; st.lsub = 'collab'; render(); return a && b; }));
     if (first || label === 'web') await shot(p, 'collaborations', scheme + '-' + label);
-    await p.click('[data-co="open"]'); await p.waitForFunction(() => coW.sh && document.querySelector('.co-sec'), null, { timeout: 10000 });
+    await p.click('[data-co="open"]'); await openFiles(() => coW.sh && document.querySelector('.co-sec'));
     ok(L + 'the project opens: songs, project files, details, lyrics', await p.evaluate(() => /Songs/.test(document.body.innerText) && /Project files/.test(document.body.innerText) && /Tracklist/.test(document.body.innerText) && /LYRIC/.test(document.body.innerHTML)));
     ok(L + 'every file has a Download button', (await p.locator('[data-co="dl"]').count()) >= 3);
     ok(L + 'a WAV downloads (the signed link serves the owner\'s file)', await p.evaluate(async () => { const f = coW.sh.areas.songs.items[0].files[0], j = await apiM('POST', '/v1/collab/p/' + coW.sh.id + '/links', { keys: [f.key], dl: true }); return (await (await fetch(j.links[f.key])).text()) === 'WAV1'; }));
@@ -68,7 +71,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
     await area(P, 'projectfiles', [{ id: 'pk_a', title: 'Rap Song · loop package', pkg: 'zip', cur: 'v2', versions: [v('v1', 'v1', 'z1', 'first bounce', Date.now() - 864e5), v('v2', 'v2', 'z2', 'new 808', Date.now())] }]);
     await p.evaluate(() => { coW.sh = null; coW.mine = null; coW.shf = null; render(); }); await p.waitForFunction(() => coW.mine && document.querySelector('.co-pc'), null, { timeout: 10000 });
     ok(L + 'the list says New version available', /New version available/.test(await txt(p)));
-    await p.click('[data-co="open"]'); await p.waitForFunction(() => coW.sh && document.querySelector('.co-pk'), null, { timeout: 10000 });
+    await p.click('[data-co="open"]'); await openFiles(() => coW.sh && document.querySelector('.co-pk'));
     ok(L + 'inside: New version available, v2 is shown (newest by default) with its note', await p.evaluate(() => { const e = document.querySelector('.co-pk'); return /New version available/.test(e.innerText) && /v2/.test(e.querySelector('.co-pv').innerText) && /new 808/.test(e.innerText); }));
     if (first || label === 'web') await shot(p, 'collab-version', scheme + '-' + label);
     await p.click('[data-co="vlist"]'); ok(L + 'Change version lists both versions', await p.evaluate(() => document.querySelectorAll('.co-vr').length === 2 && /v1/.test(document.querySelectorAll('.co-vr')[1].innerText) && /first bounce/.test(document.querySelectorAll('.co-vr')[1].innerText)));
@@ -78,7 +81,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
     /* ---- folder ---- */
     await p.click('[data-co="back"]'); await p.waitForFunction(() => document.querySelector('.co-pc'));
     await p.click('[data-co="folder"]'); await p.waitForFunction(() => coW.shf && /Tape A/.test(document.body.innerText));
-    ok(L + 'a collaborative folder opens with its projects, and a project opens with Back to the folder', await (async () => { await p.click('[data-co="open"]'); await p.waitForFunction(() => coW.sh && /Tape A1/.test(document.body.innerText)); return /Summer sessions/.test(await p.evaluate(() => document.querySelector('.back').innerText)); })());
+    ok(L + 'a collaborative folder opens with its projects, and a project opens with Back to the folder', await (async () => { await p.click('[data-co="open"]'); await openFiles(() => coW.sh && /Tape A1/.test(document.body.innerText)); return /Summer sessions/.test(await p.evaluate(() => document.querySelector('.back').innerText)); })());
     if (first) await shot(p, 'collab-folder', scheme + '-' + label);
     await p.click('.back'); await sleep(200);
     ok(L + 'Back from a project goes to its folder, then to Collaborations', await p.evaluate(() => !coW.sh && coW.shf) && await (async () => { await p.click('[data-co="back"]'); return p.evaluate(() => !coW.shf && !!document.querySelector('.co-pc')); })());
