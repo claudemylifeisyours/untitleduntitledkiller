@@ -5699,6 +5699,32 @@ const DB = {
 /* ---------- audio engine + EQ + analyser ---------- */
 /* two players: the next song waits loaded in the second one, so it starts the instant the current one ends */
 const players = [new Audio(), new Audio()]; let audio = players[0];
+/* One sound at a time, everywhere in the app: whatever starts to play (the main player, a song or video in Messages, a post's draft song, a collaborator's
+   file, the Showcase preview, the click-track preview…) first stops every other one. The main player is paused (its bar shows Play) and is never started
+   again by itself when the other one ends. Media elements are caught as they play (play() and the play event, with or without controls); Web Audio
+   previews say so with oneSound(id, stop). Not players: the interface's own click sounds and the Soundboard plug-in (its own frame, made to play over things).
+   A muted video (the camera) is not a sound. In the CD window the main player lives in the main window, so pausing it is a command to that window. */
+const ONE = { stops: new Map(), media: new Set(), n: 0, log: [] };
+function oneMainStop() {
+  if (typeof CDW !== 'undefined' && CDW.child) { if (S.playing) toggle(); return; }
+  if (players.some(p => !p.paused)) { if (S.playing) { try { toggle(); } catch (e) { } } players.forEach(p => { if (!p.paused) p.pause(); }); }
+}
+function oneSound(id, stop) { /* source id starts; stop() silences it when another one starts */
+  ONE.log.push(id); if (ONE.log.length > 50) ONE.log.shift();
+  for (const [k, f] of [...ONE.stops]) if (k !== id) { ONE.stops.delete(k); try { f(); } catch (e) { } }
+  for (const m of [...ONE.media]) if (m.__one !== id) { ONE.media.delete(m); if (!m.paused) try { m.pause(); } catch (e) { } }
+  if (id !== 'main') oneMainStop();
+  if (stop) ONE.stops.set(id, stop);
+}
+const oneSoundEnd = id => { ONE.stops.delete(id); };
+function oneMedia(m) {
+  if (!(m instanceof HTMLMediaElement)) return; if (players.includes(m)) return oneSound('main');
+  if (m.muted || m.volume === 0) return; if (!m.__one) { m.__one = 'media' + (++ONE.n); m.addEventListener('pause', () => ONE.media.delete(m)); m.addEventListener('emptied', () => ONE.media.delete(m)); }
+  oneSound(m.__one); ONE.media.add(m);
+}
+{ const play0 = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { try { oneMedia(this); } catch (e) { } return play0.apply(this, arguments); }; }
+document.addEventListener('play', e => { try { oneMedia(e.target); } catch (x) { } }, true); /* a video or audio element's own controls */
+document.addEventListener('volumechange', e => { const m = e.target; if (m instanceof HTMLMediaElement && !m.paused && !m.muted && m.volume > 0 && !ONE.media.has(m)) try { oneMedia(m); } catch (x) { } }, true); /* a playing muted video turned up */
 /* the song that's playing: its length is read straight from the audio, so counts and totals stay exact */
 players.forEach(pl => pl.addEventListener('loadedmetadata', () => { if (pl !== audio || !S.cur) return; const t = trk(S.cur); if (t && isFinite(pl.duration) && pl.duration > 0 && setDur(t, keyOf(t), pl.duration)) { t.durOk = 1; save(); refresh(); } }));
 players.forEach(a => { a.preload = 'auto'; a.addEventListener('ended', () => { if (a === audio) onEnd(); }); a.addEventListener('error', () => { if (a === audio && a.src) { const t = trk(a.dataset.tid); if (t && t.pend) srvErr(t, a); else toast('That file could not be played'); } }); });
@@ -13527,17 +13553,22 @@ const showTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padS
 const showPaced = (T, dur) => { const n = Math.max(1, Math.round(dur / T)); return { n, pace: n * T / dur }; };
 function showcaseDialog(c, T, mode0) {
   return new Promise(async resolve => {
-    const tracks = colTracks(c).filter(t => t && keyOf(t)), SS = S.cd.shotSet || {}, vin = c3Vin(), kinds = shotKinds(vin), st = { mode: mode0 === 'shots' ? 'shots' : 'video', t: null, buf: null, peaks: null, start: 0, dur: 0, ratio: '16:9', res: 1080, q: 'small', msg: '', prev: null,
+    const tracks = colTracks(c).filter(t => t && keyOf(t)), SS = S.cd.shotSet || {}, VS = S.cd.vidSet || {}, vin = c3Vin(), kinds = shotKinds(vin), st = { mode: mode0 === 'shots' ? 'shots' : 'video', t: null, buf: null, peaks: null, start: 0, shown: 0, dur: [15, 30].includes(VS.dur) ? VS.dur : 0, ratio: '16:9', res: 1080, q: SHOW_Q.some(x => x[0] === VS.q) ? VS.q : 'small', msg: '', prev: null,
       sel: new Set((Array.isArray(SS.sel) ? SS.sel : kinds.filter(k => k[0] !== 'view').map(k => k[0])).filter(k => kinds.some(x => x[0] === k))), bg: SS.bg || 'studio', bgc: SS.bgc || '#e8ebef', shadow: SS.shadow !== false, fmt: SS.fmt || 'png', out: SS.out || 'files' }, FPS = 30;
-    if (SS.ratio) st.ratio = SS.ratio; if (SS.res) st.res = SS.res;
+    /* the last choices are kept (S.cd.vidSet for the video, S.cd.shotSet for the pictures): each tab has its own size and resolution; the song is kept per project and where its part starts per song */
+    const dimOk = (r, x) => [SHOW_SIZES.some(z => z[0] === r) ? r : '16:9', SHOW_RES.some(z => z[0] === +x) ? +x : 1080]; st.dims = { video: dimOk(VS.ratio, VS.res), shots: dimOk(SS.ratio, SS.res) }; [st.ratio, st.res] = st.dims[st.mode];
+    const keep = () => { clearTimeout(keep.t); keep.t = null; st.dims[st.mode] = [st.ratio, st.res]; const V = S.cd.vidSet = { ...(S.cd.vidSet || {}) }; V.dur = st.dur; V.q = st.q; [V.ratio, V.res] = st.dims.video;
+      V.songs = { ...(V.songs || {}), [c.id]: st.t ? st.t.id : '' }; if (st.t && st.buf) { const sm = { ...(V.starts || {}) }; delete sm[st.t.id]; sm[st.t.id] = Math.round(st.start * 10) / 10; const ks = Object.keys(sm); ks.slice(0, Math.max(0, ks.length - 200)).forEach(k => delete sm[k]); V.starts = sm; }
+      S.cd.shotSet = { sel: [...st.sel], bg: st.bg, bgc: st.bgc, shadow: st.shadow, fmt: st.fmt, out: st.out, ratio: st.dims.shots[0], res: st.dims.shots[1] }; save(); };
+    const keepSoon = () => { clearTimeout(keep.t); keep.t = setTimeout(keep, 500); };
     const ov = document.createElement('div'); ov.id = 'showdlg'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Showcase');
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--scrim);padding:16px;overflow:auto';
     ov.innerHTML = `<div style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(680px,100%);max-height:100%;overflow:auto;padding:22px;box-shadow:0 24px 60px -20px var(--shadow);font-family:var(--f)">
       <div class="shw-row" id="shw-mode" role="group" aria-label="What to make" style="margin:0 0 12px"></div><h2 id="shw-h" style="margin:0 0 4px;font-size:22px"></h2><p id="shw-sub" style="margin:0 0 14px;color:var(--ink3);font-size:14px"></p>
       <div id="shw-vsec"><label class="lab" for="shw-song">Song</label><div class="sel box wide"><select id="shw-song"><option value="">No music</option>${tracks.map((t, i) => `<option value="${i}">${esc(dispTitle(t))}</option>`).join('')}</select></div>
-      <div id="shw-wavebox" hidden><label class="lab">Part of the song (click or drag the waveform to set where it starts)</label>
-        <canvas id="shw-wave" width="1200" height="180" style="width:100%;height:90px;display:block;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:ew-resize;touch-action:none" aria-label="Waveform: click to choose the start"></canvas>
-        <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap"><span id="shw-at" style="font-weight:700"></span><span style="flex:1"></span><button class="btn sm" id="shw-play" type="button">Play this part</button></div></div>
+      <div id="shw-wavebox" hidden><label class="lab" id="shw-wl">Part of the song: drag, click or scroll to move it (Shift: 5 s)</label>
+        <canvas id="shw-wave" width="1200" height="180" tabindex="0" role="slider" aria-labelledby="shw-wl" style="width:100%;height:90px;display:block;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:grab;touch-action:none"></canvas>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;font-weight:700"><label for="shw-from">From</label><input class="field" id="shw-from" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Where the part starts (minutes:seconds)" title="Type a time (1:05 or 65), or scroll: 1 s, Shift 5 s" style="width:84px;padding:6px 10px;font:inherit;font-weight:700;text-align:center;border-radius:10px"><span id="shw-at"></span><span style="flex:1"></span><button class="btn sm" id="shw-play" type="button">Play this part</button></div></div>
       <label class="lab">Length</label><div class="shw-row" id="shw-dur"></div><p id="shw-pace" style="margin:4px 0 0;color:var(--ink3);font-size:13px"></p></div>
       <div id="shw-ssec"><label class="lab" id="shw-kl">Pictures</label><div class="shw-row" id="shw-kinds"></div>
         <label class="lab">Background</label><div class="shw-row" id="shw-bg" style="align-items:center"></div>
@@ -13545,45 +13576,65 @@ function showcaseDialog(c, T, mode0) {
       <label class="lab">Size</label><div class="shw-row" id="shw-size"></div>
       <label class="lab">Resolution</label><div class="shw-row" id="shw-res"></div>
       <div id="shw-vsec2"><label class="lab">Quality</label><div class="shw-row" id="shw-q"></div></div>
-      <div id="shw-ssec2"><label class="lab">Format</label><div class="shw-row" id="shw-fmt"></div><label class="lab">Save as</label><div class="shw-row" id="shw-out"></div></div>
+      <div id="shw-ssec2"><label class="lab">Format</label><div class="shw-row" id="shw-fmt"></div><label class="lab">Save as</label><div class="shw-row" id="shw-out"></div><div id="shw-dirrow" hidden><label class="lab">Save in</label><div class="shw-row" style="align-items:center"><span id="shw-dir" style="font-weight:700;overflow-wrap:anywhere"></span><button class="btn sm" id="shw-dirpick" type="button">Change…</button></div></div></div>
       <p id="shw-sum" style="margin:12px 0 0;font-weight:700"></p><p id="shw-msg" style="margin:4px 0 0;color:var(--ink3);font-size:13px;min-height:18px"></p>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn" id="shw-cancel" type="button">Cancel</button><button class="btn primary" id="shw-go" type="button">Export video</button></div></div>
       <style>#showdlg .shw-row{display:flex;gap:8px;flex-wrap:wrap}#showdlg .shw-row .btn{padding:7px 14px}</style>`;
     document.body.appendChild(ov); const q = s => ov.querySelector(s); let pre = null;
-    const stopPrev = () => { if (pre) { try { pre.src.stop(); pre.ac.close(); } catch (e) { } pre = null; } const b = q('#shw-play'); if (b) b.textContent = 'Play this part'; };
-    const done = v => { stopPrev(); document.removeEventListener('keydown', key, true); ov.remove(); resolve(v); };
+    const stopPrev = () => { oneSoundEnd('show'); if (pre) { try { pre.src.stop(); pre.ac.close(); } catch (e) { } pre = null; } const b = q('#shw-play'); if (b) b.textContent = 'Play this part'; };
+    const done = v => { stopPrev(); keep(); cancelAnimationFrame(glide.f); document.removeEventListener('keydown', key, true); ov.remove(); resolve(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } }; document.addEventListener('keydown', key, true);
     const durs = () => [['def', 'Default (' + T + ' s)', T], ['15', '15 s', 15], ['30', '30 s', 30]];
     const seg = (id, items, cur, on) => { q(id).innerHTML = items.map(([k, l]) => `<button type="button" class="btn${String(cur) === String(k) ? ' armed' : ''}" data-k="${k}" aria-pressed="${String(cur) === String(k)}">${l}</button>`).join(''); q(id).querySelectorAll('button').forEach(b => b.onclick = () => on(b.dataset.k)); };
     const length = () => st.dur || T, cap = () => st.buf ? Math.max(0, st.buf.duration - length()) : 0;
     const wave = () => { const cv = q('#shw-wave'), x = cv.getContext('2d'), w = cv.width, h = cv.height, cs = getComputedStyle(ov), ink = cs.getPropertyValue('--ink3').trim() || '#999', acc = cs.getPropertyValue('--acc').trim() || '#78bcff'; x.clearRect(0, 0, w, h); if (!st.peaks) return;
-      const n = st.peaks.length, s0 = st.start / st.buf.duration, s1 = Math.min(1, (st.start + length()) / st.buf.duration); x.fillStyle = 'rgba(120,188,255,.22)'; x.fillRect(s0 * w, 0, (s1 - s0) * w, h);
-      for (let i = 0; i < n; i++) { const v = Math.max(2, st.peaks[i] * (h - 14)), px = i / n * w, inside = i / n >= s0 && i / n <= s1; x.fillStyle = inside ? acc : ink; x.globalAlpha = inside ? 1 : .55; x.fillRect(px, (h - v) / 2, Math.max(1, w / n - 1), v); } x.globalAlpha = 1; x.fillStyle = acc; x.fillRect(s0 * w - 1, 0, 3, h); };
+      const n = st.peaks.length, s0 = st.shown / st.buf.duration, s1 = Math.min(1, (st.shown + length()) / st.buf.duration); x.fillStyle = 'rgba(120,188,255,.22)'; x.fillRect(s0 * w, 0, (s1 - s0) * w, h);
+      for (let i = 0; i < n; i++) { const v = Math.max(2, st.peaks[i] * (h - 14)), px = i / n * w, inside = i / n >= s0 && i / n <= s1; x.fillStyle = inside ? acc : ink; x.globalAlpha = inside ? 1 : .8; x.fillRect(px, (h - v) / 2, Math.max(1, w / n - 1), v); } x.globalAlpha = 1; x.fillStyle = acc; x.fillRect(s0 * w - 1, 0, 3, h); };
     const sum = () => { const [W, H] = showDims(st.ratio, st.res); if (st.mode === 'shots') { const n = st.sel.size; q('#shw-sum').textContent = n ? `${W} × ${H} · ${n} ${n === 1 ? 'picture' : 'pictures'} · ${st.fmt === 'jpg' ? 'JPG' : st.bg === 'clear' ? 'PNG, transparent' : 'PNG'}${n > 1 && st.out === 'zip' ? ' · one zip' : ''}` : 'Tick at least one picture.'; q('#shw-msg').textContent = st.msg; return; }
       const sec = length(), rate = showRate(st.q, W, H, FPS, sec), mb = (rate * sec / 8 + (st.t ? 192e3 * sec / 8 : 0)) / 1e6;
-      q('#shw-sum').textContent = `${W} × ${H} · ${Math.round(sec)} s · about ${mb < 1 ? '1' : Math.round(mb)} MB (${(rate / 1e6).toFixed(1)} Mbps)`; q('#shw-at').textContent = st.buf ? 'From ' + showTime(st.start) + ' to ' + showTime(st.start + Math.min(length(), st.buf.duration - st.start)) + ' of ' + showTime(st.buf.duration) : '';
+      q('#shw-sum').textContent = `${W} × ${H} · ${Math.round(sec)} s · about ${mb < 1 ? '1' : Math.round(mb)} MB (${(rate / 1e6).toFixed(1)} Mbps)`; q('#shw-at').textContent = st.buf ? 'to ' + showTime(st.start + Math.min(length(), st.buf.duration - st.start)) + ' of ' + showTime(st.buf.duration) : ''; { const f = q('#shw-from'); if (document.activeElement !== f) { f.value = showTime(st.start); f.removeAttribute('aria-invalid'); f.style.borderColor = ''; } }
+      { const cv = q('#shw-wave'); cv.setAttribute('aria-valuemin', '0'); cv.setAttribute('aria-valuemax', String(Math.round(cap()))); cv.setAttribute('aria-valuenow', String(Math.round(st.start))); cv.setAttribute('aria-valuetext', 'From ' + showTime(st.start)); }
       const p = showPaced(T, length()); q('#shw-pace').textContent = p.n === 1 && Math.abs(p.pace - 1) < .01 ? 'One take of the animation.' : (p.n > 1 ? 'The take is repeated ' + p.n + ' times' : 'The take is') + (p.pace > 1.01 ? ' and sped up ' : ' and slowed down ') + 'to fit ' + Math.round(length()) + ' seconds.'; q('#shw-msg').textContent = st.msg; };
     const modeBox = () => { const shots = st.mode === 'shots'; q('#shw-h').textContent = shots ? 'Showcase pictures' : 'Showcase video'; q('#shw-sub').textContent = shots ? 'Product shots of your ' + (vin ? 'vinyl' : 'CD') + ', drawn from the real 3D model at full size. Tick the ones you want.' : 'The ' + (vin ? 'vinyl' : 'CD') + ' turns and opens for ' + T + ' seconds. Pick the music and the size, then export.';
       ['#shw-vsec', '#shw-vsec2'].forEach(k => { q(k).hidden = shots; }); ['#shw-ssec', '#shw-ssec2'].forEach(k => { q(k).hidden = !shots; }); q('#shw-go').textContent = shots ? 'Render pictures' : 'Export video'; q('#shw-go').disabled = shots && !st.sel.size;
-      seg('#shw-mode', [['video', 'Video'], ['shots', 'Screenshots']], st.mode, k => { st.mode = k; stopPrev(); draw(); });
+      seg('#shw-mode', [['video', 'Video'], ['shots', 'Screenshots']], st.mode, k => { if (k === st.mode) return; st.dims[st.mode] = [st.ratio, st.res]; st.mode = k; [st.ratio, st.res] = st.dims[k]; stopPrev(); draw(); });
       if (!shots) return; const on = st.sel;
       q('#shw-kinds').innerHTML = kinds.map(([k, l]) => `<button type="button" class="btn${on.has(k) ? ' armed' : ''}" data-k="${k}" role="checkbox" aria-checked="${on.has(k)}">${on.has(k) ? ico('check', 14) + ' ' : ''}${esc(l)}</button>`).join('') + `<button type="button" class="btn sm" id="shw-all" style="margin-left:auto">${on.size >= kinds.filter(k => k[0] !== 'view').length ? 'None' : 'All'}</button>`;
       q('#shw-kinds').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { on.has(b.dataset.k) ? on.delete(b.dataset.k) : on.add(b.dataset.k); draw(); }); q('#shw-all').onclick = () => { const all = kinds.filter(k => k[0] !== 'view').map(k => k[0]); if (on.size >= all.length) on.clear(); else all.forEach(k => on.add(k)); draw(); };
       seg('#shw-bg', SHOT_BGS, st.bg, k => { st.bg = k; draw(); }); if (st.bg === 'solid') { const i = document.createElement('input'); i.type = 'color'; i.id = 'shw-bgc'; i.value = st.bgc; i.setAttribute('aria-label', 'Background colour'); i.style.cssText = 'width:44px;height:36px;padding:0;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer'; i.oninput = () => { st.bgc = i.value; }; q('#shw-bg').appendChild(i); }
-      seg('#shw-shadow', [['on', 'On'], ['off', 'Off']], st.shadow ? 'on' : 'off', k => { st.shadow = k === 'on'; draw(); }); seg('#shw-fmt', [['png', 'PNG (transparent)'], ['jpg', 'JPG']], st.fmt, k => { st.fmt = k; draw(); }); seg('#shw-out', [['files', 'Separate files'], ['zip', 'One .zip']], st.out, k => { st.out = k; draw(); });
+      seg('#shw-shadow', [['on', 'On'], ['off', 'Off']], st.shadow ? 'on' : 'off', k => { st.shadow = k === 'on'; draw(); }); seg('#shw-fmt', [['png', 'PNG (transparent)'], ['jpg', 'JPG']], st.fmt, k => { st.fmt = k; draw(); }); seg('#shw-out', [['files', 'A folder'], ['zip', 'One .zip']], st.out, k => { st.out = k; draw(); }); q('#shw-dirrow').hidden = !(st.out === 'files' && showDirOk()); if (!q('#shw-dirrow').hidden) showDirName().then(n => { q('#shw-dir').textContent = n + (st.sel.size ? ' › ' + showFolder(c, vin) : ''); });
       st.msg = st.fmt === 'jpg' && st.bg === 'clear' ? 'JPG cannot be see-through: a transparent background becomes white.' : ''; q('#shw-msg').textContent = st.msg; };
     const draw = () => { modeBox(); seg('#shw-dur', durs(), st.dur === T || !st.dur ? 'def' : String(st.dur), k => { st.dur = k === 'def' ? 0 : +k; st.start = Math.min(st.start, cap()); stopPrev(); draw(); });
       seg('#shw-size', SHOW_SIZES.map(s => [s[0], s[1]]), st.ratio, k => { st.ratio = k; draw(); }); seg('#shw-res', SHOW_RES.map(r => [r[0], r[1]]), st.res, k => { st.res = +k; draw(); }); seg('#shw-q', SHOW_Q.map(x => [x[0], x[1]]), st.q, k => { st.q = k; draw(); });
-      q('#shw-wavebox').hidden = !st.buf; wave(); sum(); };
-    const setStart = clientX => { if (!st.buf) return; const r = q('#shw-wave').getBoundingClientRect(), f = Math.min(1, Math.max(0, (clientX - r.left) / r.width)); st.start = Math.min(cap(), f * st.buf.duration); stopPrev(); wave(); sum(); };
-    const cv = q('#shw-wave'); let drag = false; cv.onpointerdown = e => { drag = true; cv.setPointerCapture(e.pointerId); setStart(e.clientX); }; cv.onpointermove = e => { if (drag) setStart(e.clientX); }; cv.onpointerup = () => { drag = false; };
-    q('#shw-song').onchange = async e => { stopPrev(); st.buf = null; st.peaks = null; st.start = 0; st.t = e.target.value === '' ? null : tracks[+e.target.value]; st.msg = ''; if (!st.t) return draw();
+      q('#shw-wavebox').hidden = !st.buf; st.shown = st.start; wave(); sum(); keepSoon(); };
+    /* the part of the song: the highlighted window moves as a whole. Grab it anywhere and slide it; a click outside it starts it there; the wheel (over the
+       waveform or the time) moves it 1 s (Shift: 5 s), gliding; the time can be typed (1:05, 65 or 65.5); the arrow keys on the waveform move it too */
+    const cv = q('#shw-wave'), from = q('#shw-from');
+    const glide = () => { cancelAnimationFrame(glide.f); const d = st.start - st.shown; if (Math.abs(d) < .02 || motionOff()) { st.shown = st.start; return wave(); } st.shown += d * .35; wave(); glide.f = requestAnimationFrame(glide); };
+    const setStartTo = (s, smooth) => { if (!st.buf || !isFinite(s)) return; const v = Math.min(cap(), Math.max(0, s)); if (Math.abs(v - st.start) < 1e-6) return sum(); st.start = v; stopPrev(); if (smooth) glide(); else { cancelAnimationFrame(glide.f); st.shown = v; wave(); } sum(); keepSoon(); };
+    const secAt = x => { const r = cv.getBoundingClientRect(); return Math.min(1, Math.max(0, (x - r.left) / r.width)) * st.buf.duration; }, inWin = s => s >= st.start && s <= st.start + length();
+    let grab = null; cv.onpointerdown = e => { if (!st.buf || e.button) return; const s = secAt(e.clientX); if (!inWin(s)) setStartTo(s); grab = s - st.start; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; cv.focus({ preventScroll: true }); };
+    cv.onpointermove = e => { if (!st.buf) return; if (grab != null) return setStartTo(secAt(e.clientX) - grab); cv.style.cursor = inWin(secAt(e.clientX)) ? 'grab' : 'pointer'; };
+    cv.onpointerup = cv.onpointercancel = e => { grab = null; cv.style.cursor = st.buf && e && e.clientX != null && inWin(secAt(e.clientX)) ? 'grab' : 'pointer'; };
+    let wacc = 0; const wheel = e => { if (!st.buf) return; e.preventDefault(); e.stopPropagation(); const d0 = e.deltaY || e.deltaX, px = e.deltaMode === 1 ? d0 * 33 : e.deltaMode === 2 ? d0 * 400 : d0; let n;
+      if (Math.abs(px) >= 50) { wacc = 0; n = Math.sign(px) * Math.max(1, Math.round(Math.abs(px) / 100)); } else { wacc += px; if (Math.abs(wacc) < 50) return; n = Math.sign(wacc); wacc = 0; } /* a mouse notch is one step; a touchpad's small moves add up */
+      if (document.activeElement === from) from.blur(); setStartTo(Math.round(st.start) - n * (e.shiftKey ? 5 : 1), true); }; /* up is later, like a number going up */
+    cv.addEventListener('wheel', wheel, { passive: false }); from.addEventListener('wheel', wheel, { passive: false });
+    cv.onkeydown = e => { if (!st.buf) return; const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (k) { e.preventDefault(); setStartTo(Math.round(st.start) + k * (e.shiftKey ? 5 : 1), true); } else if (e.key === 'Home') { e.preventDefault(); setStartTo(0, true); } else if (e.key === 'End') { e.preventDefault(); setStartTo(cap(), true); } };
+    const parseT = v => { v = String(v || '').trim().replace(',', '.'); let m = v.match(/^(\d+):(\d{1,2}(?:\.\d*)?)$/); if (m) return +m[1] * 60 + +m[2]; m = v.match(/^(\d+(?:\.\d*)?)\s*s?$/i); return m ? +m[1] : null; };
+    from.oninput = () => { const v = parseT(from.value), bad = v == null; from.setAttribute('aria-invalid', String(bad)); from.style.borderColor = bad ? '#e5484d' : ''; if (!bad) setStartTo(v, true); };
+    from.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); from.blur(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setStartTo(Math.round(st.start) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1), true); from.value = showTime(st.start); } };
+    from.onblur = () => { const v = parseT(from.value); if (v != null) setStartTo(v, true); from.value = showTime(st.start); from.removeAttribute('aria-invalid'); from.style.borderColor = ''; };
+    const loadSong = async (i, at) => { stopPrev(); st.buf = null; st.peaks = null; st.start = 0; st.t = i === '' || i == null ? null : tracks[+i] || null; st.msg = ''; if (!st.t) return draw();
       st.msg = 'Reading the song…'; draw(); try { const b = await DB.get(keyOf(st.t)); if (!b) throw new Error('missing'); if (b.size > 400e6) throw new Error('big'); st.buf = await decodeAny(await b.arrayBuffer()); const ch = st.buf.getChannelData(0), N = 600, per = Math.floor(ch.length / N) || 1, pk = new Float32Array(N); let mx = 0.0001;
         for (let i = 0; i < N; i++) { let m = 0; for (let j = i * per; j < Math.min(ch.length, (i + 1) * per); j += 8) { const a = Math.abs(ch[j]); if (a > m) m = a; } pk[i] = m; if (m > mx) mx = m; } for (let i = 0; i < N; i++) pk[i] /= mx; st.peaks = pk; st.msg = st.buf.duration < length() ? 'This song is shorter than the video: the music ends early.' : ''; }
-      catch (er) { st.t = null; st.buf = null; st.msg = 'That song could not be read on this computer. The video will have no music.'; q('#shw-song').value = ''; } draw(); };
-    q('#shw-play').onclick = () => { if (pre) return stopPrev(); if (!st.buf) return; const ac = new (window.AudioContext || window.webkitAudioContext)(), src = ac.createBufferSource(); src.buffer = st.buf; src.connect(ac.destination); src.start(0, st.start, length()); src.onended = () => stopPrev(); pre = { ac, src }; q('#shw-play').textContent = 'Stop'; };
+      catch (er) { st.t = null; st.buf = null; st.msg = 'That song could not be read on this computer. The video will have no music.'; q('#shw-song').value = ''; } if (st.buf && at > 0) st.start = Math.min(cap(), at); draw(); };
+    q('#shw-song').onchange = e => loadSong(e.target.value);
+    q('#shw-dirpick').onclick = async () => { const d = await showDirPick(); if (d) draw(); };
+    q('#shw-play').onclick = () => { if (pre) return stopPrev(); if (!st.buf) return; const ac = new (window.AudioContext || window.webkitAudioContext)(), src = ac.createBufferSource(); src.buffer = st.buf; src.connect(ac.destination); src.start(0, st.start, length()); src.onended = () => { if (pre && pre.src === src) stopPrev(); }; oneSound('show', stopPrev); pre = { ac, src }; q('#shw-play').textContent = 'Stop'; };
     q('#shw-cancel').onclick = () => done(null); ov.addEventListener('mousedown', e => { if (e.target === ov) done(null); });
-    q('#shw-go').onclick = () => st.mode === 'shots' ? (st.sel.size && (S.cd.shotSet = { sel: [...st.sel], bg: st.bg, bgc: st.bgc, shadow: st.shadow, fmt: st.fmt, out: st.out, ratio: st.ratio, res: st.res }, save(), done({ mode: 'shots', kinds: kinds.filter(k => st.sel.has(k[0])).map(k => k[0]), bg: st.bg, bgc: st.bgc, shadow: st.shadow, fmt: st.fmt, out: st.out, ratio: st.ratio, res: st.res }))) : done({ mode: 'video', t: st.t, buf: st.buf, start: st.start, dur: length(), ratio: st.ratio, res: st.res, q: st.q, FPS }); draw(); q('#shw-go').focus(); });
+    q('#shw-go').onclick = () => st.mode === 'shots' ? (st.sel.size && done({ mode: 'shots', kinds: kinds.filter(k => st.sel.has(k[0])).map(k => k[0]), bg: st.bg, bgc: st.bgc, shadow: st.shadow, fmt: st.fmt, out: st.out, ratio: st.ratio, res: st.res })) : done({ mode: 'video', t: st.t, buf: st.buf, start: st.start, dur: length(), ratio: st.ratio, res: st.res, q: st.q, FPS }); draw(); q('#shw-go').focus();
+    { const id = (VS.songs || {})[c.id], i = id ? tracks.findIndex(t => t.id === id) : -1; if (i >= 0) { q('#shw-song').value = String(i); loadSong(i, +((VS.starts || {})[id]) || 0); } } });
 }
 const c3Vin = () => !!(C3 && C3.vinyl);
 /* the viewer's CD | Vinyl switch, for a menu that names the format */
@@ -13692,12 +13743,36 @@ async function exportShots(c, o) {
       out.push({ k, w: W, h: H, name: pre + SHOT_FILE[k] + (jpg ? '.jpg' : '.png'), blob }); }
   } catch (e) { fail = e; } finally { back(); C3.rec = false; UI.recBusy = false; cv.style.visibility = sv.vis0; r.setPixelRatio(sv.pr); C3.scene.background = sv.bg; C3.studio.visible = sv.stv; C3.floor.visible = sv.fl; C3.shadow.visible = sv.sh; C3.w = 0; cam.aspect = sv.asp; cam.updateProjectionMatrix(); C3.offKey = null; C3.dirty = true; }
   if (fail || !out.length) { UI.shotErr = fail && String(fail.message || fail); return toast("The pictures could not be made on this computer"); }
-  let zip = null; if (o.out === 'zip' && out.length > 1 && window.JSZip) { const z = new JSZip(); out.forEach(f => z.file(f.name, f.blob)); zip = { name: safeName(c.name) + ' - Showcase.zip', blob: await z.generateAsync({ type: 'blob', compression: 'STORE' }) }; }
+  const folder = o.out !== 'zip' && showDirOk(), zipIt = !folder && out.length > 1 && !!window.JSZip && (o.out === 'zip' || !(window.tpDesktop && tpDesktop.saveToDownloads)); /* a browser cannot make a folder: the folder comes as one .zip */
+  let zip = null; if (zipIt) { const z = new JSZip(); out.forEach(f => z.file(f.name, f.blob)); zip = { name: showFolder(c, vin) + '.zip', blob: await z.generateAsync({ type: 'blob', compression: 'STORE' }) }; }
   UI.lastShots = out; UI.lastShotZip = zip; if (UI.keepShots) return; /* a test keeps the files instead of saving them */
+  if (folder) { try { const r = await showSaveFolder(c, vin, out); if (r) { UI.lastShotDir = r.dir; toast(`Saved ${out.length} ${out.length === 1 ? 'picture' : 'pictures'} in the folder "${r.name}"`); } } catch (e) { toast('The pictures could not be saved' + (e && e.message && e.message !== 'save' ? ': ' + e.message : '')); } return; }
   const files = zip ? [zip] : out; let saved = 0;
   const put = async f => { if (window.tpDesktop && tpDesktop.saveToDownloads) { const fp = await tpDesktop.saveToDownloads(f.name, await f.blob.arrayBuffer()); if (!fp) throw new Error('save'); return; } let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) throw Object.assign(new Error('none'), { code: 'none' }); await dl.save({ filename: f.name, data: f.blob }); };
   try { for (const f of files) { await put(f); saved++; } toast(zip ? 'Saved ' + zip.name : saved === 1 ? 'Saved ' + files[0].name : 'Saved ' + saved + ' pictures'); }
   catch (e) { if (e && e.code === 'declined') return; toast(e && e.code === 'none' ? 'Saving files is not available in this view' : 'The pictures could not be saved'); }
+}
+/* Showcase pictures are saved as one folder, "<Project> - Vinyl showcase" (or "- CD showcase"), made in the place chosen for it: Downloads until another is chosen.
+   The app's shell can make a folder only in a place picked in its folder dialog (or the projects folder), so the first export asks once, with the dialog open at
+   Downloads; that place is kept (S.prefs.showDir) and later exports go straight there. A folder that is already there gets " (2)". In a browser, which cannot
+   make folders, the folder comes as one .zip with the same name. */
+const showFolder = (c, vin) => safeName(c.name) + ' - ' + (vin ? 'Vinyl' : 'CD') + ' showcase';
+const showDirOk = () => !!(window.tpDesktop && tpDesktop.pdir && tpDesktop.pdir.write && tpDesktop.pdir.pick);
+const pjoin = (d, n) => String(d).replace(/[\\/]+$/, '') + (String(d).includes('\\') ? '\\' : '/') + n;
+async function showDownloads() { /* the Downloads folder: next to Documents (or next to a OneDrive folder that holds Documents) */
+  if (UI.dlDir !== undefined) return UI.dlDir; let out = null;
+  try { const up = d => d.replace(/[\\/]+[^\\/]+[\\/]*$/, ''), docs = String(await tpDesktop.pdir.def()).replace(/[\\/]+Compass[\\/]+Projects[\\/]*$/i, ''), home = up(docs), cand = [pjoin(home, 'Downloads'), pjoin(up(home), 'Downloads')];
+    const ex = tpDesktop.pathsExist ? await tpDesktop.pathsExist(cand) : [true]; out = cand.find((x, i) => ex[i]) || null; } catch (e) { }
+  return (UI.dlDir = out); }
+async function showDirName() { const d = S.prefs.showDir; if (!d) return 'Downloads'; const dl = await showDownloads(); return dl && String(d).replace(/[\\/]+$/, '') === dl ? 'Downloads' : d; }
+async function showDirPick() { const d = await tpDesktop.pdir.pick(S.prefs.showDir || await showDownloads() || undefined).catch(() => null); if (!d) return null; S.prefs.showDir = d; save(); return d; }
+async function showSaveFolder(c, vin, files) {
+  let dir = S.prefs.showDir; if (dir && tpDesktop.pathsExist && !(await tpDesktop.pathsExist([dir]))[0]) dir = null;
+  if (!dir) { toast('Choose where the "' + showFolder(c, vin) + '" folder goes'); dir = await showDirPick(); if (!dir) return null; }
+  const base = showFolder(c, vin); let name = base; if (tpDesktop.pathsExist) for (let i = 2; i < 100 && (await tpDesktop.pathsExist([pjoin(dir, name)]))[0]; i++) name = base + ' (' + i + ')';
+  const at = pjoin(dir, name), r = await tpDesktop.pdir.write(at, await Promise.all(files.map(async f => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) }))));
+  if (!r || !r.ok) throw new Error((r && r.error) || 'save'); if (!UI.noReveal && tpDesktop.pdir.open) try { tpDesktop.pdir.open(at); } catch (e) { }
+  return { dir: at, name };
 }
 function loadGLTFExporter() {
   if (window.THREE && THREE.GLTFExporter) return Promise.resolve(true);
@@ -14313,14 +14388,14 @@ async function drawDocWaves() {
     x.fillStyle = '#e5484d'; x.fillRect(X(0), 0, 2, 90); x.font = '700 10px Arial'; x.fillText('0:00', X(0) + 4, 12); x.fillStyle = ink; x.globalAlpha = .7; x.fillText('bar 1', X(first) + 4, 86); x.globalAlpha = 1; }
 }
 async function docPreview(t) {
-  if (DOC.preview) { try { DOC.preview.ctx.close(); } catch (e) { } DOC.preview = null; renderDocInspector(); return; }
+  if (DOC.preview) { oneSoundEnd('doc'); try { DOC.preview.ctx.close(); } catch (e) { } DOC.preview = null; renderDocInspector(); return; }
   const k = keyOf(t), an = S.an[k]; if (!an || !an.bpm) return toast('Analyze the file first');
-  if (S.playing) toggle();
+  oneSound('doc', () => { if (DOC.preview) { try { DOC.preview.ctx.close(); } catch (e) { } DOC.preview = null; renderDocInspector(); } });
   const buf = await docBuffer(k), { out, first } = await renderAligned(buf, an, { ...S.docPrefs, rate: 'orig', bars: false });
   const ctx = new (window.AudioContext || window.webkitAudioContext)(), src = ctx.createBufferSource(); src.buffer = out; const g = ctx.createGain(); g.gain.value = .8; src.connect(g).connect(ctx.destination);
   const T = 60 / an.bpm, t0 = ctx.currentTime + .1, len = Math.min(out.duration, 24); src.start(t0, 0, len);
   for (let b = 0, tt = first; tt < len; b++, tt += T) { const o = ctx.createOscillator(), e = ctx.createGain(); o.frequency.value = b % 4 ? 1000 : 1600; e.gain.setValueAtTime(.0001, t0 + tt); e.gain.exponentialRampToValueAtTime(.5, t0 + tt + .002); e.gain.exponentialRampToValueAtTime(.0001, t0 + tt + .05); o.connect(e).connect(ctx.destination); o.start(t0 + tt); o.stop(t0 + tt + .06); }
-  DOC.preview = { ctx }; src.onended = () => { if (DOC.preview && DOC.preview.ctx === ctx) { DOC.preview = null; try { ctx.close(); } catch (e) { } renderDocInspector(); } };
+  DOC.preview = { ctx }; src.onended = () => { if (DOC.preview && DOC.preview.ctx === ctx) { oneSoundEnd('doc'); DOC.preview = null; try { ctx.close(); } catch (e) { } renderDocInspector(); } };
   renderDocInspector();
 }
 async function docUpload(files) {
@@ -23928,7 +24003,7 @@ function cdwChild(m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'full' && Array.isArray(m.map)) { const full = new Map(m.map), ch = cdwDiff(cdwFlat(), full); const top = cdwApply(ch); CDW.base = full; CDW.ack = m.seq || 0; CDW.ready = true; if (ch.length) cdwAfter(top, ch); return; }
   if (m.t === 'patch' && Array.isArray(m.ch)) { const top = cdwApply(m.ch); if (CDW.base) for (const [p, j] of m.ch) { if (j == null) CDW.base.delete(p); else CDW.base.set(p, j); } CDW.ack = Math.max(CDW.ack, m.seq || 0); cdwAfter(top, m.ch); return; }
-  if (m.t === 'pstate') { const was = S.cur + ':' + S.playing; S.cur = m.cur || null; S.playing = !!m.playing; if (m.rep !== undefined) S.rep = m.rep; if (Number.isFinite(m.vol)) { S.vol = m.vol; $$('input[type=range][data-vol]').forEach(r => { if (document.activeElement !== r) r.value = S.vol; }); } if (Array.isArray(m.queue)) S.queue = m.queue;
+  if (m.t === 'pstate') { const was = S.cur + ':' + S.playing; if (m.playing && !S.playing) oneSound('main'); /* the main window started playing: this window's previews stop */ S.cur = m.cur || null; S.playing = !!m.playing; if (m.rep !== undefined) S.rep = m.rep; if (Number.isFinite(m.vol)) { S.vol = m.vol; $$('input[type=range][data-vol]').forEach(r => { if (document.activeElement !== r) r.value = S.vol; }); } if (Array.isArray(m.queue)) S.queue = m.queue;
     CDW.play = { pos: +m.pos || 0, dur: +m.dur || 0, at: performance.now() }; if (was !== S.cur + ':' + S.playing) { renderBar(); if (UI.vw) { renderViewerBar(); renderVwList(); } } tick.still = false; return; }
   if (m.t === 'need') { cdwFlush().finally(() => tpDesktop.cdwin.send({ t: 'ready' })); return; } /* the main window's page started again */
   if (m.t === 'close' || m.t === 'putback') return cdwClosing(m);
