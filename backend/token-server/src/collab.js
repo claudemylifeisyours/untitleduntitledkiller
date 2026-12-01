@@ -204,14 +204,18 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
     if (await hit(env, uid + ':collab-accept', 20, 3600e3) || await hit(env, 'ip:' + clientIp(req) + ':collab-accept', 60, 3600e3)) return fail(429, 'Too many tries. Try again later.');
     const b = await readObj(req), inv = b.code ? await inviteByCode(env, b.code) : idOk(b.invite) ? await db.prepare('SELECT * FROM collab_invites WHERE id = ?').bind(b.invite).first() : null;
     if (inv && !b.code && (inv.kind !== 'social' || inv.to_uid !== uid)) return fail(404, 'No such invite'); // an id only works for the person it was sent to
+    const pr0 = inv ? await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(inv.project).first() : null;
+    if (pr0 && pr0.owner !== uid && !(inv.kind === 'social' && inv.to_uid !== uid)) { // already in this project (from this or another invite, or from a shared folder): accepting again is not an error
+      const have = await access(env, pr0.id, uid); if (have && !have.owner) { if (inv.kind === 'social' && inv.state === 'open') await db.prepare("UPDATE collab_invites SET state = 'accepted', accepted_by = ? WHERE id = ? AND state = 'open'").bind(uid, inv.id).run();
+        return json({ ok: true, id: pr0.id, name: pr0.name, kind: pr0.kind || 'project', parent: pr0.parent || null, already: true }); } }
     const bad = inviteProblem(inv, uid); if (bad) return fail(bad[0], bad[1]);
-    const pr = await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(inv.project).first(); if (!pr) return fail(404, 'No such invite');
+    const pr = pr0; if (!pr) return fail(404, 'No such invite');
     if (pr.owner === uid) return fail(400, 'This is your own project');
     if (inv.kind === 'link') { const was = await db.prepare("SELECT state FROM collab_members WHERE project = ? AND uid = ?").bind(pr.id, uid).first(); if (was && was.state === 'removed') return fail(403, 'The owner removed you from this project. Ask them to invite you again.'); } // a link does not bring a removed person back
     const upd = await db.prepare("UPDATE collab_invites SET uses = uses + 1, state = CASE WHEN kind = 'social' THEN 'accepted' ELSE state END, accepted_by = ? WHERE id = ? AND state = 'open' AND (max_uses IS NULL OR uses < max_uses)").bind(uid, inv.id).run(); if (!upd.meta.changes) return fail(410, 'This invite has already been used');
     await db.prepare("INSERT INTO collab_members (project, uid, role, levels, scope_item, scope_kind, state, joined) VALUES (?, ?, ?, ?, ?, ?, 'active', ?) ON CONFLICT(project, uid) DO UPDATE SET role = excluded.role, levels = excluded.levels, scope_item = excluded.scope_item, scope_kind = excluded.scope_kind, state = 'active', joined = excluded.joined, ended = NULL").bind(pr.id, uid, inv.role, inv.levels, inv.scope_item, inv.scope_kind, now).run();
     const who = await people(env, [uid]); await notify(env, pr.owner, pr.id, 'joined', uid, (who[uid].name || 'Someone') + ' joined ' + pr.name + ' as ' + (ROLES[inv.role] ? ROLES[inv.role].name : 'a collaborator'));
-    return json({ ok: true, id: pr.id, name: pr.name });
+    return json({ ok: true, id: pr.id, name: pr.name, kind: pr.kind || 'project', parent: pr.parent || null });
   }
   { const dm = p.match(/^\/v1\/collab\/invites\/([A-Za-z0-9_-]{1,64})\/decline$/); if (dm && m === 'POST') {
     const inv = await db.prepare("SELECT * FROM collab_invites WHERE id = ? AND to_uid = ? AND state = 'open'").bind(dm[1], uid).first(); if (!inv) return fail(404, 'No such invite');
@@ -256,6 +260,7 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
     const clean = { v: 1, items, info: b.info && typeof b.info === 'object' && !Array.isArray(b.info) ? b.info : {}, at: now };
     if (ar[1] === 'projectfiles') { const old = await readArea(env, pid, 'projectfiles'), seen = new Set((old.items || []).flatMap(i => (i.versions || []).map(v => i.id + ':' + v.id)));
       if (items.some(i => (i.versions || []).some(v => !seen.has(i.id + ':' + v.id)))) await db.prepare('UPDATE collab_projects SET pk_at = ? WHERE id = ?').bind(now, pid).run(); } // a new package or version: recipients get the "New version available" tag
+    if (ar[1] === 'tracklist' && str(clean.info.name, 200)) await db.prepare('UPDATE collab_projects SET name = ?, artist = ?, updated = ? WHERE id = ?').bind(str(clean.info.name, 200), str(clean.info.artists, 200) || acc.pr.artist || '', now, pid).run(); // the owner's real name and artist always travel with the content (a rename never leaves "Untitled project" behind)
     await env.FILES.put(`collab/${pid}/area/${ar[1]}.json`, JSON.stringify(clean), { httpMetadata: { contentType: 'application/json' } });
     const stmts = [db.prepare('DELETE FROM collab_files WHERE project = ? AND area = ?').bind(pid, ar[1])];
     for (const it of items) for (const f of [...it.files, ...(it.versions || []).flatMap(v => v.files)]) stmts.push(db.prepare('INSERT OR REPLACE INTO collab_files (project, key, area, item, name, size) VALUES (?, ?, ?, ?, ?, ?)').bind(pid, f.key, ar[1], it.id, f.name, f.size));
