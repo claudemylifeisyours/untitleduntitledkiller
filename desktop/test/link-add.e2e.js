@@ -81,7 +81,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
       if (n === 'acct') await shot('linkadd-untitled-refused');
     }
     { await open(); const c0 = await colsN(); await paste('https://untitled.stream/library/project/silent'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(900);
-      ok(await ev(() => /browser check/.test((document.querySelector('#lk-st') || {}).textContent || '') && !!document.querySelector('#lk-st [data-act="lk-zip"]') && !!document.querySelector('#lk-st a[href*="untitled.stream"]')) && await colsN() === c0, 'the page could not be read: Open in Untitled and Choose the .zip are offered, nothing added');
+      ok(await ev(() => /won't let us read/.test((document.querySelector('#lk-st') || {}).textContent || '') && !!document.querySelector('#lk-st [data-act="lk-zip"]') && !!document.querySelector('#lk-st a[href*="untitled.stream"]')) && await colsN() === c0, 'the page could not be read: Open in Untitled and Choose the .zip are offered, nothing added');
       await shot('linkadd-untitled-zip'); }
     ok(await ev(() => window.__calls.filter(c => /audio/.test(c[0])).length) === 6, 'and no file was fetched for any of them (6 so far are the two imports)');
 
