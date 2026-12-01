@@ -4,10 +4,6 @@ Every Compass release, newest first. The app shows the same list under Settings 
 
 ## Unreleased
 
-- Collaborations: send a project (or a whole folder) for collaboration from a chat. Use the new button next to the paperclip, or a project's ⋯ menu › Send for collaboration…. Pick the chat and what goes with it (songs and stems as WAV, a zipped loop package, the song details). The other person gets a card with the cover and what is inside, accepts it there, and finds it in Library › Collaborations (the old "Shared with me"), with every file ready to download. It stays in your own Projects too.
-- Collaborations: a new .zip with the same name as an earlier loop package becomes a new version of it. Both of you see the versions (date, note, who sent it) and can Change version; the newest shows first and the other person sees "New version available" until they open or switch. A zip you receive can be saved and opened in FL Studio. A bare .flp is always sent zipped with its data folder.
-- Collaborations: whole folders can be shared the same way and show up under Collaborative folders. Fixed: a collaborator invited with the old default role could see nothing, and a package was not uploaded until someone had joined.
-- Library: Projects can show all together or grouped by category (Folders, Albums, EPs, Mixtapes, Singles) in the order you choose (Order…, drag or arrows). Every folder has its own sort (Recent, Name, Type, Date, Custom drag order) that you can change any time. Same on the web and phone.
 - Calls: voice and video calls in one-to-one chats. Call from a chat's header; an incoming call pops up in the corner with Accept and Decline and its own ringtone (Settings › Notifications › Call ringtone turns it off).
 - Calls: while you're on a call a bar stays at the top of every page with the timer, mute, camera, screen sharing, call settings and hang up. Expand it into the call window to see their camera or screen large, yourself small, and go full screen.
 - Calls: share your screen or one window, picked from thumbnails. On Windows, "Include computer sound" sends what your computer plays, so producers can play their DAW for the other person in stereo.
@@ -28,6 +24,18 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Themes: Winter, Spring, Summer and Halloween appear in the theme picker during their dates. A seasonal theme you pick stays yours.
 - CMP Veterans: the first 100 verified artists get a CMP Veteran badge and a song on the official CMP Veterans playlist, in the Stream tab. They pick the song in Settings; Compass can pick it for them.
 - Admin panel (The Stream page): Global room, Regions, Genre chats, Seasonal themes and CMP Veterans controls. Worker migration 038 (migrations-038-ideas.sql) is needed.
+
+## 2.0.172 · 2026-12-01
+
+- Collaboration: send a project or a whole folder from a chat. Your friend accepts it and finds it in Library › Collaborations, with every file to download. Zipped loop packages keep versions.
+- Projects can show all together or grouped by type (Album, EP, Mixtape, Single), in an order you choose. Folders hold any kind of project and have their own sort.
+- FL Studio in the Launcher: favorite, hide and remove items, Favorites only, Set as default, and Send for collaboration on every tab.
+- Undesignated and Instrumentals open as a grid of songs, with a list view in columns.
+- Deleting a song that is playing stops it at once.
+- The extra Store copies of BIG HATER in the Archive were moved to Recently deleted.
+- Albums you were given show their cover right away. Zips bring their cover from the largest picture or from the songs.
+- Convert takes files and has a Cancel button. Collaborations and Notifications sit under the Library buttons. Like comes before Reply.
+- Clicking the player's cover while on that project opens the cover full size.
 
 ## 2.0.171 · 2026-12-01
 
