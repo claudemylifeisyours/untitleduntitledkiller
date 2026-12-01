@@ -20400,7 +20400,9 @@ document.addEventListener('keydown', e => { const i = e.target; if (!(i && i.mat
 if (!PHONE) { const SEL = '#bar .now .cov, #bar .now .meta, #dwisl .dwi-cov, #dwisl .dwi-tt'; let d0 = null, eat = 0;
   window.addEventListener('pointerdown', e => { d0 = e.button === 0 && e.target.closest && e.target.closest(SEL) ? [e.clientX, e.clientY] : null; }, true);
   window.addEventListener('pointerup', e => { if (e.target.closest && e.target.closest('.cov-pp')) { d0 = null; return; } /* the cover's own play key */ const n = d0 && e.target.closest && e.target.closest(SEL), p = d0; d0 = null; if (!n || !S.cur || Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 5) return;
-    const pc = (typeof playingCol === 'function' && playingCol()) || col(UI.playColId); if (!pc) return; e.preventDefault(); e.stopPropagation(); eat = Date.now(); act('col', { dataset: { id: pc.id } }); }, true);
+    const pc = (typeof playingCol === 'function' && playingCol()) || col(UI.playColId); if (!pc) return; e.preventDefault(); e.stopPropagation(); eat = Date.now();
+    if (S.view === 'collection' && S.colId === pc.id && n.matches('.cov, .dwi-cov')) { const bc = $('#main .bigcov'); if (bc) { coverPop(bc); return; } } /* owner: already on that project: the cover opens big, like clicking the project's cover */
+    act('col', { dataset: { id: pc.id } }); }, true);
   window.addEventListener('click', e => { if (eat && Date.now() - eat < 500) { eat = 0; e.preventDefault(); e.stopPropagation(); } }, true);
   document.head.insertAdjacentHTML('beforeend', '<style>#bar .now .cov, #bar .now .meta, #dwisl .dwi-cov, #dwisl .dwi-tt { cursor: pointer; }'
     /* owner: a play key on the bar's cover that shows on hover and follows play and pause */
