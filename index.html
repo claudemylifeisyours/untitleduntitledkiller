@@ -11315,9 +11315,11 @@ function dwIslSpot(w, h, M) { /* default spot: top row, centred in the page area
   const B = dwPageBox(), y0 = Math.max(M, Math.min(innerHeight - h - M, DWC_DEF.dy)), lo = B.l + M, hi = Math.max(lo, B.r - w - 56), ctr = Math.max(lo, Math.min(hi, Math.round((B.l + B.r - w) / 2)));
   const els = [...document.querySelectorAll('#main button, #main input, #main select, #main textarea, #main a[href], #main [data-act], #main [role="button"], #main [role="tab"], #main [contenteditable="true"]')].filter(e => !e.closest('#dwisl') && e.offsetWidth && e.offsetHeight);
   const rs = els.map(e => e.getBoundingClientRect()).filter(r => r.width < B.r - B.l - 40 && r.height < 200 && r.bottom > 0 && r.top < y0 + h + 40);
-  const hit = (x, y) => rs.some(r => x < r.right + 6 && x + w > r.left - 6 && y < r.bottom + 6 && y + h > r.top - 6);
-  if (!hit(ctr, y0)) return { x: ctr, y: y0 };
-  for (let d = 16; d <= hi - lo + 16; d += 16) for (const x of [ctr - d, ctr + d]) if (x >= lo && x <= hi && !hit(x, y0)) return { x, y: y0 };
+  for (const vm of [6, 0]) { /* first with a little air above and below the controls, then touching: a page with two tight rows (the Stream's tabs, then its search row) still gets the island in the top row */
+    const hit = (x, y) => rs.some(r => x < r.right + 6 && x + w > r.left - 6 && y < r.bottom + vm && y + h > r.top - vm);
+    if (!hit(ctr, y0)) return { x: ctr, y: y0 };
+    for (let d = 16; d <= hi - lo + 16; d += 16) for (const x of [ctr - d, ctr + d]) if (x >= lo && x <= hi && !hit(x, y0)) return { x, y: y0 };
+  }
   let yb = y0; rs.forEach(r => { if (r.top < y0 + h) yb = Math.max(yb, r.bottom + 8); }); return { x: ctr, y: Math.min(innerHeight - h - M, yb) };
 }
 const DW_SPOTS = ['tl', 'tc', 'tr', 'bl', 'bc', 'br'], DWC_SNAPD = 24; /* the island's snap spots: the four corners and the top and bottom centre of the page area */
