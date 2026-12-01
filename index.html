@@ -3630,7 +3630,7 @@ button.ds-chip:hover { filter: brightness(1.08); } .ds-chip .ic { color: inherit
 .dlstrip .dl-bar { height: 8px; margin: 10px 0 8px; border-radius: 4px; background: var(--line2, var(--line)); overflow: hidden; } .dl-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .25s ease; }
 .dlstrip .dl-note { margin: 6px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--ink2); }
 .dlcard { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; height: 6px; border-radius: 3px; background: rgba(6,8,12,.72); box-shadow: 0 0 0 1px rgba(238,243,250,.35); overflow: hidden; pointer-events: none; } .dlcard > i { display: block; height: 100%; background: #78bcff; transition: width .25s ease; }
-.dltag { margin-left: 8px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; } .dltag.off { color: var(--ink3, var(--ink2)); } .row.off { opacity: .55; }
+.dltag { margin-left: 8px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; } .dltag.off { color: var(--ink3, var(--ink2)); } .vtag { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 8px; white-space: nowrap; } .row.off { opacity: .55; }
 .sealpg .sp-so { margin-top: 10px; } .sealist { margin: 18px 0 0; padding: 0 0 0 28px; max-width: 420px; text-align: left; font-size: 15.5px; line-height: 1.6; color: var(--ink2); }
 html[data-tone="light"] .dlcard { background: rgba(255,255,255,.8); box-shadow: 0 0 0 1px rgba(6,8,12,.35); } html[data-tone="light"] .dlcard > i { background: #1f6fd6; }
 .sealwrap { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: linear-gradient(125deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0) 58%, rgba(255,255,255,.13) 72%, rgba(255,255,255,0) 86%), linear-gradient(180deg, rgba(6,8,12,.42), rgba(6,8,12,.62)); box-shadow: inset 0 0 0 1px rgba(238,243,250,.26), inset 0 1px 0 rgba(255,255,255,.35); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
@@ -6777,7 +6777,7 @@ function rowHTML(t, i, inCol) {
   const v = nv ? t.versions.find(x => x.id === t.ver) : null;
   return `<div class="row ${on ? 'playing' : ''} ${on && S.playing ? 'live' : ''} ${t.pend && navigator.onLine === false ? 'off' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''} ${UI.hlNew && UI.hlNew.has(t.id) ? 'hl-new' : ''}" draggable="true" data-id="${t.id}" data-row="${inCol ? 'col' : 'lib'}">
     <button class="rowplay ${inCol ? '' : 'nonum'}" data-act="play" data-id="${t.id}" aria-label="${on && S.playing ? 'Pause' : 'Play'} ${esc(t.title)}">${inCol ? `<span class="num">${i + 1}</span>` : ''}${on && S.playing ? `<span class="eqb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : ''}${ico(on && S.playing ? 'pause' : 'play', 16)}</button>
-    <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}</span></span>
+    <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}${srvNewTag(t)}</span></span>
     <span class="mono hov">${[t.bpm ? t.bpm + ' BPM' : '', t.key ? esc(t.key) : ''].filter(Boolean).join(' · ')}</span>
     <span class="stw"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${dawBadge(t)}</span>
     <span class="c-add mono" title="Date of the version that plays (${esc(t.ver && t.ver !== t.id ? ((t.versions || []).find(x => x.id === t.ver) || {}).name || 'Version' : 'Original')})">${(v => { const ts = v && v.added || (!v && t.added); return ts ? dayFmt(ts, new Date(ts).getFullYear() !== new Date().getFullYear()) : addedOn(t); })(t.ver && t.ver !== t.id ? (t.versions || []).find(x => x.id === t.ver) : null)}</span>
@@ -7484,8 +7484,9 @@ function openModal(kind, id, x = {}) {
       <button class="exp-o danger" data-act="del-all">${ico('trash', 22)}<b>Delete everywhere</b><span>Out of the cloud and off this computer. It waits in Recently deleted for 30 days.</span></button></div>`;
   } else if (kind === 'details') { h = dsHTML(id, x); /* Song Details sheet (bh-details) */
   } else if (kind === 'trackmenu') { /* a small file browser for the song: folders you open and close, a + in each to add into it */
-    const t = trk(id), G = t.tmGroups || [], links = t.links || [], vers = [{ id: t.id, name: 'Original', orig: true, added: t.added }, ...(t.versions || [])], def = links[t.linkDef] ? t.linkDef : 0, desk = !!(window.tpDesktop && tpDesktop.proj);
-    const vRow = v => `<div class="tm-i ${t.ver === v.id ? 'now' : ''}"><span class="tm-ic">${ico('wave', 18)}</span><span class="tm-t"><b>${esc(v.orig ? 'Original' : v.name || 'Version')}</b><small>${t.ver === v.id ? 'Playing this one' : v.added ? new Date(v.added).toLocaleDateString() : 'Audio'}</small></span>${G.length ? grpSel('v', v.id, (t.tmIn || {})['v:' + v.id]) : ''}<button class="btn sm ${t.ver === v.id ? '' : 'primary'}" data-act="tm-ver" data-id="${t.id}" data-k="${v.id}" ${t.ver === v.id ? 'disabled' : ''}>${t.ver === v.id ? 'In use' : 'Use'}</button></div>`;
+    const t = trk(id), G = t.tmGroups || [], links = t.links || [], SV = srvVerItem(t), vers = SV ? SV.versions.map(v => ({ id: v.id, name: srvVerName(v), orig: v.n === 1, added: v.at })) : [{ id: t.id, name: 'Original', orig: true, added: t.added }, ...(t.versions || [])], def = links[t.linkDef] ? t.linkDef : 0, desk = !!(window.tpDesktop && tpDesktop.proj);
+    const curV = v => SV ? SV.current === v.id : t.ver === v.id; /* a Store song: the server's versions (Change version) */
+    const vRow = v => `<div class="tm-i ${curV(v) ? 'now' : ''}"><span class="tm-ic">${ico('wave', 18)}</span><span class="tm-t"><b>${esc(v.orig ? 'Original' : v.name || 'Version')}</b><small>${curV(v) ? 'Playing this one' : v.added ? new Date(v.added).toLocaleDateString() : 'Audio'}${SV && v.added && curV(v) ? ' · ' + new Date(v.added).toLocaleDateString() : ''}</small></span>${G.length && !SV ? grpSel('v', v.id, (t.tmIn || {})['v:' + v.id]) : ''}<button class="btn sm ${curV(v) ? '' : 'primary'}" data-act="${SV ? 'srv-vpick' : 'tm-ver'}" data-id="${t.id}" data-k="${v.id}" ${curV(v) ? 'disabled' : ''}>${curV(v) ? 'In use' : 'Use'}</button></div>`;
     const lRow = (L, i) => `<div class="tm-i"><span class="tm-ic">${dawTile(L.daw, L.exe)}</span><span class="tm-t"><b>${esc(dawName(L.daw))}${L.role ? ' (' + esc(L.role) + ')' : ''}</b><small title="${esc(L.path)}">${esc(L.path.split(/[\\/]/).pop())}</small></span>${G.length ? grpSel('l', String(i), (t.tmIn || {})['l:' + i]) : ''}<button class="ib tm-star ${i === def ? 'def' : ''}" data-act="tm-def" data-id="${t.id}" data-k="${i}" title="${i === def ? 'Opens by default' : 'Open this one by default'}" aria-label="Default">${ico('star', 16)}</button><button class="btn sm ${i === def ? 'primary' : ''}" data-act="proj-open" data-id="${t.id}" data-k="${i}">Open</button><button class="ib" data-act="proj-unlink" data-id="${t.id}" data-k="${i}" title="Unlink" aria-label="Unlink">${ico('x', 15)}</button></div>`;
     const grpSel = (kind, key, cur) => `<select class="tm-mv" data-tmmv="${kind}:${key}" aria-label="Move to folder"><option value="">No folder</option>${G.map(g => `<option value="${g.id}" ${cur === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
     const inG = (kind, key, gid) => ((t.tmIn || {})[kind + ':' + key] || '') === gid;
@@ -7503,7 +7504,7 @@ function openModal(kind, id, x = {}) {
     const pc = S.cols.find(c => (c.tracks || []).includes(t.id)), crumb = (ic, nm, a, on) => `<button class="cdr-crumb ${on ? 'on' : ''}" ${on ? 'aria-current="location"' : `data-act="tm-crumb" data-id="${t.id}" data-k="${a}"`}>${ic}${esc(nm)}</button>`, sep = `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>`; /* the drawer's own path bar */
     h = `<div class="cov-head tm-head tm-dw"><nav class="cdr-crumbs" aria-label="Path to this song">${crumb(ico('folder', 14), 'Content Drawer', 'drawer')}${pc ? sep + crumb(ico('disc', 14), pc.name, 'proj') : ''}${sep}${crumb(ico('wave', 14), dispTitle(t), '', true)}</nav><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div>
       <div class="tm-body tm-dw">
-        ${fold('ver', true, 'folder', 'Versions', n(vs0.length, 'version'), plus('Add a version', `data-act="tm-ver-add" data-id="${t.id}"`), vs0.length ? vs0.map(vRow).join('') : empty('Every version is in an audio folder below.'))}
+        ${fold('ver', true, 'folder', SV ? 'Change version' : 'Versions', n(vs0.length, 'version'), SV ? '' : plus('Add a version', `data-act="tm-ver-add" data-id="${t.id}"`), vs0.length ? vs0.map(vRow).join('') : empty('Every version is in an audio folder below.'))}
         ${fold('prj', true, 'folder', 'Project files', n(ls0.length, 'file'), desk ? plus('Link a project file', `data-act="tm-link" data-id="${t.id}"`) : '', (ls0.length ? ls0.map(([L, i]) => lRow(L, i)).join('') : empty(links.length ? 'Every project file is in an audio folder below.' : 'No project files yet.')) + (ls0.length ? '<p class="faint tm-note">The starred one is what <b>Open in…</b> opens.</p>' : ''))}
         ${coTmFold(t, pc, fold, n)}
         ${ro && !flat.length ? '' : fold('ins', flat.length > 0, 'folder', 'Instrumentals', n(instOf(t).length, as ? 'song' : 'instrumental'), '', flat.length ? `<div class="tm-row">${flat.map(ib).join('')}</div>` : empty('Nothing linked yet.'))}
@@ -18421,7 +18422,7 @@ const SRVB = new Set(), SRVI = {}, SRVL = {}, DLQ = { q: [], act: new Set() }, D
 function srvProg(c) { const ts = srvTracks(c), n = ts.length, done = ts.filter(t => !t.pend).length; let part = 0; ts.forEach(t => { if (t.pend && SRVI[t.id]) part += SRVI[t.id]; }); return { n, done, pct: n ? Math.min(100, Math.round((done + part) / n * 100)) : 100 }; }
 async function srvCall(m, p, b) { const T = UI.tokTest && UI.tokTest.json ? UI.tokTest : window.tpDesktop && tpDesktop.cloud; if (!T || !T.json) throw new Error("Couldn't reach Compass"); const r = await T.json(m, p, b); if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't reach Compass"); return r.data; }
 async function srvLinks(rel, fresh) { const L = SRVL[rel]; if (!fresh && L && Date.now() - L.at < 5 * 3600e3) return L.urls; // links last 6 hours
-  const d = await srvCall('POST', '/v1/stream', { release: rel }), urls = {}; for (const [n, u] of Object.entries(d.urls || {})) urls[n] = /^https?:/i.test(u) ? u : srvBase() + u; SRVL[rel] = { at: Date.now(), urls }; return urls; }
+  const d = await srvCall('POST', '/v1/stream', { release: rel }), urls = {}; for (const [n, u] of Object.entries(d.urls || {})) urls[n] = /^https?:/i.test(u) ? u : srvBase() + u; SRVL[rel] = { at: Date.now(), urls, vers: d.versions || {} }; return urls; }
 /* the songs of a copy, listed from its file names; returns true when the library changed */
 function srvPlan(c, tk) { const names = (tk.files || []).filter(n => !SRV_IMG(n)); if (!names.length) return false;
   const mine = colTracks(c).filter(x => x.srcFile && x.srcFile.startsWith(tk.release + '/')); if (c.catId || (c.tracks.length && !mine.length)) return false; // an album that came with its own songs
@@ -18451,7 +18452,7 @@ async function srvGet(id) { const t = trk(id), c = t && srvCol(t); if (!c || !t.
   for (let n = 0; n < 2 && !blob; n++) { try { const u = (await srvLinks(rel, n > 0))[name]; if (!u) break; const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); blob = await srvRead(r, id); } catch (e) { delete SRVL[rel]; } }
   if (!blob) { try { const f = await TOK().file(rel, name); if (f && f.ok) blob = new Blob([f.data], { type: f.type || 'audio/wav' }); } catch (e) { } } // the app's own download, if the stream link did not work
   if (!blob || !t.pend || !srvCol(t)) return;
-  await DB.put(id, blob); const url = URL.createObjectURL(blob); srcs[id] = url; t.file = true; t.size = blob.size; delete t.pend; if (!(t.dur > 1)) t.dur = await probeDur(url); // later plays use this copy; a song playing now finishes from the server
+  await DB.put(id, blob); const url = URL.createObjectURL(blob); srcs[id] = url; t.file = true; t.size = blob.size; delete t.pend; { const vv = ((SRVL[rel] || {}).vers || {})[name]; if (vv) t.srvVid = vv; else delete t.srvVid; } /* which version this copy is */ if (!(t.dur > 1)) t.dur = await probeDur(url); // later plays use this copy; a song playing now finishes from the server
   saveSoon(true); srvPaint(c); if (!srvPending(c).length) { srvPaint(c); if (S.view === 'collection' && S.colId === c.id) refresh(); } }
 /* the song you press: its links first (when it is the first song played), then it plays */
 async function srvPlay(id, queue) { const t = trk(id), c = srvCol(t); UI.srvWant = id; if (!c || isSealed(c)) return; const ok = await srvArm(c); if (UI.srvWant !== id) return;
@@ -18478,6 +18479,38 @@ let srvPT = 0; const srvPaintSoon = id => { if (srvPT) return; srvPT = setTimeou
 const srvAll = () => S.cols.filter(c => c.srvTok && !isSealed(c) && srvPending(c).length);
 addEventListener('offline', () => srvAll().forEach(srvPaint));
 addEventListener('online', () => { srvAll().forEach(srvPaint); tokSync(); });
+/* ---------- song versions: the artist replaced a song after release ----------
+   The server keeps every version (src/versions.js). Each song with versions comes back from GET /v1/me/versions with the versions this person can use (oldest to newest, date and
+   note), the one that plays (the newest unless they picked another) and a "new" flag (a version made after they got the copy, not yet played or switched to). S.srvVers keeps the
+   last answer so the tag and the menu work offline; t.srvVid is the version this computer's copy holds. Paid copies keep every version; a free release's author decides per replacement. */
+const srvVerItem = t => { const c = t && t.srcFile ? srvCol(t) : null, m = c && (S.srvVers || {})[c.srvTok.rel]; return m ? m[srvName(t, c.srvTok.rel)] || null : null; };
+const srvVerNew = t => { const i = srvVerItem(t); return !!(i && i.isNew); };
+const srvNewTag = t => srvVerNew(t) ? '<em class="vtag" data-vtag="' + t.id + '">New version available</em>' : '';
+const srvVerName = v => v.n === 1 ? 'Original' : v.note || 'Version ' + v.n;
+const srvVerDate = v => new Date(v.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+function srvVerPaint(t) { document.querySelectorAll(`.row[data-id="${t.id}"]`).forEach(r => { const tag = r.querySelector('.vtag'), n = srvVerNew(t); if (!n && tag) tag.remove(); else if (n && !tag) { const m = r.querySelector('.meta > span'); if (m) m.insertAdjacentHTML('beforeend', srvNewTag(t)); } }); }
+/* the song's file on this computer becomes the version the person hears (the server's stream link already serves their choice) */
+async function srvRefetch(c, t, vid) { const rel = c.srvTok.rel, name = srvName(t, rel); let blob = null;
+  try { delete SRVL[rel]; const u = (await srvLinks(rel, true))[name]; if (!u) return false; const r = await fetch(u); if (!r.ok) return false; blob = await srvRead(r, t.id); } catch (e) { return false; } finally { delete SRVI[t.id]; }
+  if (!blob || !trk(t.id)) return false; await DB.put(t.id, blob); const url = URL.createObjectURL(blob); srcs[t.id] = url; t.file = true; t.size = blob.size; delete t.pend; t.srvVid = vid; const d = await probeDur(url); if (d > 0) t.dur = d; return true; }
+async function srvVerSync() { if (!srvOn() || srvVerSync.busy) return; srvVerSync.busy = true;
+  try { const d = await srvCall('GET', '/v1/me/versions'), m = {}; (d.items || []).forEach(i => { (m[i.release] = m[i.release] || {})[i.song] = i; }); S.srvVers = m;
+    for (const i of d.items || []) { const c = S.cols.find(x => x.srvTok && x.srvTok.rel === i.release), t = c && srvTracks(c).find(x => srvName(x, i.release) === i.song); if (!t) continue;
+      const held = t.srvVid || (i.versions[0] && i.versions[0].n === 1 ? i.versions[0].id : ''); if (held === i.current) continue;
+      if (t.pend) { t.srvVid = i.current; delete SRVL[i.release]; if (S.cur !== t.id) delete srcs[t.id]; } else await srvRefetch(c, t, i.current); } /* a song on this computer follows the newest version, or the one they chose on another device */
+    save(); srvAll(); document.querySelectorAll('.row[data-id]').forEach(r => { const t = trk(r.dataset.id); if (t && t.srcFile) srvVerPaint(t); });
+    const fresh = (d.items || []).filter(i => i.notify); /* "<song> by <artist> has a new version", once per version, on the next launch */
+    if (fresh.length) { toast(fresh.length === 1 ? fresh[0].title + ' by ' + fresh[0].artist + ' has a new version.' : fresh.length + ' songs in your digital albums have new versions.'); srvCall('POST', '/v1/me/versions/notified', { items: fresh.map(i => ({ release: i.release, song: i.song })) }).catch(() => { }); }
+    if (UI.modal && UI.modal.kind === 'trackmenu') openModal('trackmenu', UI.modal.id);
+  } catch (e) { } finally { srvVerSync.busy = false; } }
+/* playing a song, or switching versions, clears its tag */
+function srvVerSeen(t) { const i = srvVerItem(t); if (!i || !i.isNew) return; i.isNew = false; i.notify = false; saveSoon(); srvVerPaint(t); srvCall('POST', '/v1/me/versions/seen', { release: i.release, song: i.song }).catch(() => { }); }
+{ const pt = playTrack; playTrack = function (id) { try { const t = trk(id); if (t && t.srcFile) srvVerSeen(t); } catch (e) { } return pt.apply(this, arguments); }; }
+async function srvVerUse(id, vid) { const t = trk(id), c = t && srvCol(t), i = srvVerItem(t); if (!i || !c || !i.versions.some(v => v.id === vid)) return; const rel = c.srvTok.rel;
+  try { const d = await srvCall('POST', '/v1/me/versions/pick', { release: rel, song: i.song, version: vid === i.newest ? null : vid }); if (d.item) S.srvVers[rel][i.song] = d.item; else { i.current = vid; i.isNew = false; }
+    delete SRVL[rel]; if (t.pend) { t.srvVid = vid; if (S.cur !== id) delete srcs[id]; } else { toast('Changing the version…'); if (!(await srvRefetch(c, t, vid))) throw new Error("Couldn't load that version. Try again."); }
+    save(); srvVerPaint(t); refresh(); if (UI.modal && UI.modal.kind === 'trackmenu') openModal('trackmenu', id); toast(dispTitle(t) + ': ' + srvVerName(i.versions.find(v => v.id === vid)) + ' (' + srvVerDate(i.versions.find(v => v.id === vid)) + ')');
+  } catch (e) { toast(e.message || "Couldn't change the version"); } }
 /* tokens on your account: each becomes (or verifies) a digital album here; its songs are listed at once and stream while their copies download */
 async function tokSync() {
   if (!srvOn() || tokSync.busy) return; tokSync.busy = true; const starts = [], covs = [];
@@ -18500,7 +18533,7 @@ async function tokSync() {
     const live = new Set(r.tokens.map(t => t.id)), owner = c => { try { return JSON.parse(atob(c.srvTok.cert.payload.replace(/-/g, '+').replace(/_/g, '/'))).owner; } catch (e) { return null; } };
     S.cols.filter(c => c.srvTok && !live.has(c.srvTok.id) && owner(c) === UI.acct.uid).forEach(c => { delete c.srvTok; changed++; });
     if (changed) { save(); refresh(); }
-  } catch (e) { } finally { tokSync.busy = false; } starts.forEach(c => srvStart(c)); try { await Promise.race([Promise.all(covs), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } awardNext(); /* the award card waits (up to 6 s) for the cover */
+  } catch (e) { } finally { tokSync.busy = false; } starts.forEach(c => srvStart(c)); srvVerSync(); try { await Promise.race([Promise.all(covs), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } awardNext(); /* the award card waits (up to 6 s) for the cover */
 }
 function awardNext() {
   if ($('#award') || !(tokSync.won || []).length) return; const [cid, t] = tokSync.won.shift(), c = col(cid); (S.awardSeen = S.awardSeen || {})[t.id] = Date.now(); save(); if (!c) return awardNext();
@@ -22173,6 +22206,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'tm-sdirnew': askText('New song folder', 'Folder').then(n => { n = (n || '').trim(); let sid = id; if (n) { sid = cowId(id); songDirs().push({ id: uid(), name: n.slice(0, 60), ids: [sid].filter(trk) }); save(); refresh(); toast('Made ' + n); } openModal('trackmenu', sid); }); break;
     case 'tm-crumb': closeModal(); if (k === 'drawer') { const c0 = S.cols.find(x => (x.tracks || []).includes(id)); if (c0 && S.colId !== c0.id) act('col', { dataset: { id: c0.id } }); dwOpen(true); } /* the Content Drawer itself (was the song editor) */ else { const c = S.cols.find(x => (x.tracks || []).includes(id)); if (c) act('col', { dataset: { id: c.id } }); } break;
     case 'tm-open': closeCtx(); openModal('trackmenu', id); break;
+    case 'srv-vpick': srvVerUse(id, k); break;
     case 'tm-ver': { const keep = S.editId; S.editId = id; act('ver-set', { dataset: { id: k } }); S.editId = keep; openModal('trackmenu', id); break; }
     case 'tm-def': { const t = trk(id); if (!t) break; t.linkDef = +k; save(); openModal('trackmenu', id); toast('Opens ' + t.links[+k].path.split(/[\\/]/).pop() + ' by default'); break; }
     case 'tm-link': { const r = el.getBoundingClientRect(), items = dawLinkItems(id); ctxMenu(r.left, r.bottom + 4, [{ head: 'Link a project file' }, ...items]); break; }
@@ -23800,7 +23834,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   return [so ? { head: dispTitle(t) + ' (' + instName(so) + ')', headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
     { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t),
-    { label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }, /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
+    ...(srvVerItem(t) ? [{ label: 'Change version', icon: 'vers', kbd: srvVerName(srvVerItem(t).versions.find(v => v.id === srvVerItem(t).current) || {}), sub: srvVerMenu(t) }] : [{ label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }]), /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
     { label: 'Notes…', act: 'tr-notes', id: t.id, icon: 'edit', kbd: dsCur(t).note ? '1 note' : '' }, /* owner: Notes in the song menu */
     ...(typeof openShare === 'function' ? [{ label: 'Share…', act: 'tr-share', id: t.id, icon: 'share' }] : []), /* owner: Share back in the song menu */
@@ -23813,6 +23847,8 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     { label: 'Delete', act: 'tr-delete', id: t.id, icon: 'trash', danger: 1, confirm: 'Click again to delete' }]; /* owner: Remove from project above Delete, no delete window; Delete on a song that's in other projects only takes it out of this one */
 }
 /* Versions ›: every version, newest first, the active one ticked (click one to make it active); then Add new version… and Manage versions… (the versions screen) */
+/* a Store song with versions: oldest to newest, date and note; the one that plays has a check */
+const srvVerMenu = t => { const i = srvVerItem(t); return [...i.versions.map(v => ({ label: srvVerName(v), act: 'srv-vpick', id: t.id, k: v.id, icon: v.id === i.current ? 'check' : null, kbd: srvVerDate(v) })), ...(i.versions.length < 2 ? [{ label: 'Only one version is available', disabled: true }] : [])]; };
 function versMenu(t, inCol) { const ro = isVerifiedRO(ownerCol(t)), cur = dsCur(t);
   return [...dsVers(t).slice().reverse().map(v => ({ label: dsVerName(v), act: 'ds-vpick', id: t.id, k: v.id, icon: v.id === cur.id ? 'check' : null, kbd: v.added ? new Date(v.added).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '' })), { sep: 1 },
     ...(ro ? [] : [{ label: 'Add new version…', act: 'ds-vaddm', id: t.id, icon: 'plus' }]), { label: 'Select version…', act: 'ds-vers', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' }]; }
