@@ -146,3 +146,15 @@ taking things away.
 - **Computer hosting is secondary:** the self-hosted server / peer-to-peer streaming stays planned, lower priority.
   With it (installer): **Stay ready to stream** (computer stays awake while plugged in) and **Wake from phone** (wake a
   sleeping computer on the same network, then stream). Owner approved both.
+
+## Listener plan: local album creation (owner, 2026-12-01)
+- The Listener plan centres on making your own albums from your own files: concept albums, fan compilations, eras of an artist, and unreleased songs you have.
+- **Already built:** Local albums, the CD and vinyl Creator, covers, tracklists and discs, artist pages from tags, imports from zips and folders, offline on the phone, and showcase pictures.
+- **To strengthen later:**
+  - Concept album templates (a tracklist, a cover and a CD design in one).
+  - Era and fan-made tags on songs.
+  - Better metadata editing and lookup.
+  - Listener-plan perks shown in the Creator.
+- **Rights:**
+  - These albums are personal. Music the person does not own the rights to stays in their own library; it cannot be published to the Store, put in public share links, or used in shared projects.
+  - Cloud copies follow the takedown process in the admin panel.
