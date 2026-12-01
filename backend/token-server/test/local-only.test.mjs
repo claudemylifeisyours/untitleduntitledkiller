@@ -32,7 +32,7 @@ test('web page: no stale wording, full cloud shows Get cloud storage, offline sa
   assert.doesNotMatch(web, /have not been uploaded to the cloud|are on your computer only/);
   assert.equal((web.match(/id="getcs">Get cloud storage/g) || []).length, 2, 'both project pages');
   assert.match(web, /T = \(T \|\| colTracks\(c\)\)\.filter\(t => \(st\.have \|\| \{\}\)\[tkey\(t\)\] !== false\)/, 'relayed songs are never saved');
-  assert.match(web, /cl\(t\) \? '<button class="sdl"/);
+  /* owner: project rows have no download key any more; offline saving is the page key and the song menu */
   assert.match(web, /if \(cloudFullNow\(\)\) return getStorageSheet\(\)/, 'a stale Request from computer button is stopped too');
   assert.match(web, /plays first/, 'the partial-play note still exists');
 });
