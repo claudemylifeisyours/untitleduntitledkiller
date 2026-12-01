@@ -20772,11 +20772,24 @@ function coverPop(from) {
   document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('open'));
   const tilt = el.querySelector('.cp-tilt'), img = tilt.querySelector('img'), glare = tilt.querySelector('.cp-glare');
   const show = n => { i = (n + cs.length) % cs.length; lodEl(img, srcs['art:' + cs[i].id], 1024); el.querySelectorAll('.cp-dots i').forEach((d, k) => d.classList.toggle('on', k === i)); };
-  // tilts toward the cursor, with a soft light following it
-  el.addEventListener('pointermove', e => { const r = tilt.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5, cx = Math.max(-.5, Math.min(.5, x)), cy = Math.max(-.5, Math.min(.5, y));
-    if (Math.abs(x) > .5 || Math.abs(y) > .5) { tilt.style.transform = ''; glare.style.background = ''; return; } /* off the cover: it sits flat and still */
-    tilt.style.transform = `perspective(1400px) rotateY(${cx * 5}deg) rotateX(${-cy * 5}deg)`; /* on the cover: a gentle tilt only */ glare.style.background = `radial-gradient(circle at ${(x + .5) * 100}% ${(y + .5) * 100}%, rgba(255,255,255,.22), transparent 55%)`; });
-  el.addEventListener('pointerleave', () => { tilt.style.transform = ''; glare.style.background = ''; });
+  // tilts toward the cursor, with a soft light following it. Owner: the area that reacts is a square well around the cover
+  // (10% bigger on every side, and always taking in the dots and "Click anywhere to close"); the tilt eases in from its edge, so nothing jumps
+  const hitBox = () => { const r = tilt.getBoundingClientRect(), last = el.lastElementChild.getBoundingClientRect(), m = Math.max(r.width * .1, last.bottom - r.bottom + r.width * .02);
+    return { r, m, left: r.left - m, top: r.top - m, right: r.right + m, bottom: r.bottom + m }; };
+  el.__hitBox = hitBox; /* tests */
+  const cur = { x: 0, y: 0, w: 0, gx: 50, gy: 50 }, aim = { x: 0, y: 0, w: 0, gx: 50, gy: 50 }; let raf = 0; tilt.style.transition = 'none';
+  const paint = () => { raf = 0; if (!el.isConnected) return; let still = true;
+    for (const k in aim) { const d = aim[k] - cur[k]; cur[k] += d * .16; if (Math.abs(d) > (k[0] === 'g' ? .05 : .0005)) still = false; else cur[k] = aim[k]; }
+    tilt.style.transform = cur.w < .001 ? '' : `perspective(1400px) rotateY(${cur.x * 5 * cur.w}deg) rotateX(${-cur.y * 5 * cur.w}deg)`;
+    glare.style.background = cur.w < .001 ? '' : `radial-gradient(circle at ${cur.gx}% ${cur.gy}%, rgba(255,255,255,${(.22 * cur.w).toFixed(3)}), transparent 55%)`;
+    if (!still) raf = requestAnimationFrame(paint); };
+  const go = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  el.addEventListener('pointermove', e => { const b = hitBox(), r = b.r;
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) { aim.w = 0; go(); return; } /* outside the square: it settles flat */
+    const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5, cx = Math.max(-.5, Math.min(.5, x)), cy = Math.max(-.5, Math.min(.5, y));
+    const out = Math.max(0, Math.abs(x) - .5) * r.width, outY = Math.max(0, Math.abs(y) - .5) * r.height, d = Math.min(1, Math.max(out, outY) / b.m); /* 0 on the cover, 1 at the square's edge */
+    Object.assign(aim, { x: cx, y: cy, w: 1 - d * d * (3 - 2 * d), gx: (cx + .5) * 100, gy: (cy + .5) * 100 }); go(); });
+  el.addEventListener('pointerleave', () => { aim.w = 0; go(); });
   el.addEventListener('click', e => { const d = e.target.closest('.cp-dots i'); if (d) { e.stopPropagation(); show(+d.dataset.n); } }, true);
   el.__pick = () => { const cv = cs[i]; if (cv && cv.id !== c.cover && cs.length > 1) { c.cover = cv.id; designForCover(c); save(); refresh(); toast('Cover art changed'); } }; /* owner: the cover you scroll to and close on becomes the cover art */
   el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); }, true); /* no right-click menu here */
