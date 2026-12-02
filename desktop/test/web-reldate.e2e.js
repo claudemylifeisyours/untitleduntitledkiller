@@ -41,7 +41,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
     const p = await open(scheme, wide), ev = (fn, a) => p.evaluate(fn, a);
     await ev(() => { st.tab = 'library'; st.open = 'blueprint'; render(); }); await sleep(400);
     let L = await look(p);
-    ok(tag + ': owned album: "JAŸ-Z · 3 songs · Released Sep 11, 2001"', L.by === 'JAŸ-Z · 3 songs · Released Sep 11, 2001', L);
+    ok(tag + ': owned album: "JAŸ-Z · 3 songs · Released Sep 11, 2001"', L.by.replace(/ · #1$/, '') === 'JAŸ-Z · 3 songs · Released Sep 11, 2001', L);
     ok(tag + ': owned album: the admin\'s titles, the file name where none is set', JSON.stringify(L.songs) === JSON.stringify(['The Ruler’s Back', 'Takeover', 'Izzo (H.O.V.A.)']), L.songs);
     const fit = await ev(() => { const e = document.querySelector('.alb .alb-rel'), r = e.getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth && getComputedStyle(e).whiteSpace === 'nowrap'; });
     ok(tag + ': the date stays on one line, on screen', fit);

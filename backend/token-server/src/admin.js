@@ -31,7 +31,7 @@ const tip = (t, cls = '') => '<span class="help ' + cls + '" tabindex="0" role="
 const sec = (key, title, body, o = {}) => '<details class="sec' + (o.flat ? ' flat' : '') + '" data-sec="' + key + '" id="sec-' + key + '"' + (o.open ? ' open' : '') + '><summary><span class="sec-t">' + title + '</span><span class="sec-s" id="sum-' + key + '">' + (o.sum || '') + '</span>' + I('down', 18) + '</summary><div class="sec-b">' + body + '</div></details>';
 
 export const adminPage = (cfg, dev = false) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Compass Admin</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/app/icon-navy-192.png"><link rel="apple-touch-icon" href="/app/icon-navy-180.png"><title>Compass Admin</title>
 <script>try { var t = localStorage.getItem('cpTheme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { }</script>
 <style>
 :root { --bg: #06080c; --panel: #0f131a; --panel2: #171d27; --line: #2a3240; --ink: #eef3fa; --ink2: #c3cddc; --ink3: #9aa6b9; --acc: #78bcff; --ok: #5fe39a; --bad: #ff8a8a; --warn: #ffcf6b; color-scheme: dark;

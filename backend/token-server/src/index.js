@@ -172,9 +172,11 @@ async function route(req, env, ctx) {
     const h = new Headers({ 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'content-length': String(o.size), 'cache-control': feed ? 'public, max-age=60' : isExe ? 'public, max-age=600' : 'public, max-age=300', 'access-control-allow-origin': '*' });
     if (isExe) h.set('content-disposition', 'attachment; filename=\"' + dm[1].split('/').pop() + '\"');
     return new Response(req.method === 'HEAD' ? null : o.body, { headers: h }); } }
+  { const ic2 = p.match(/^\/app\/icon-(navy|red)-(180|192|512)\.png$/); if (ic2) { const b = Uint8Array.from(atob(APPICON[ic2[1].toUpperCase() + '_' + ic2[2]]), c => c.charCodeAt(0)); return new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } }); } } /* the admin (Releases) icon is navy, the artists site's red */
   { const ic = p.match(/^\/app\/icon-(180|192|512)\.png$/); if (ic) { const b = Uint8Array.from(atob(APPICON['ICON_' + ic[1]]), c => c.charCodeAt(0)); return new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } }); } } /* the home-screen icon: the same Compass disc as the Windows app */
   if (p === '/app/manifest.webmanifest') return new Response(JSON.stringify({ name: 'Compass Music Player', short_name: 'Compass', start_url: '/app', display: 'standalone', background_color: '#0b0b0c', theme_color: '#0b0b0c', icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
-  if (p === '/app' || p === '/app/') return new Response(mobilePage(fbCfg), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS, 'permissions-policy': 'microphone=(self), geolocation=()' /* bh-web-messages: voice messages record on this page only */ } });
+  if (p === '/app' || p === '/app/') { const pane = /^[a-z]{3,12}$/.test(url.searchParams.get('pane') || ''); /* a popped-out page (/app?pane=<page>) is framed by the app itself (its in-app panel): same origin only; the app page stays unframeable */
+    return new Response(mobilePage(fbCfg), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS, ...(pane ? { 'content-security-policy': PAGE_HDRS['content-security-policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'"), 'x-frame-options': 'SAMEORIGIN' } : {}), 'permissions-policy': 'microphone=(self), geolocation=()' /* bh-web-messages: voice messages record on this page only */ } }); }
   { const sm = p.match(/^\/v1\/s\/([A-Za-z0-9_.-]+)$/); if (sm && m === 'GET') { // a signed stream link; supports Range so the player can skip
     const x = await streamCheck(env, sm[1]); if (!x) return fail(403, 'This link has expired'); if (!env.FILES) return fail(503, 'Downloads are not enabled');
     const key = x.r.startsWith('~') ? `relay/${x.r.slice(1)}/${x.n}` : x.r.startsWith('@') ? `users/${x.r.slice(1)}/${x.n}` : `releases/${x.r}/${x.n}`, rg = req.headers.get('range');
@@ -415,8 +417,13 @@ async function route(req, env, ctx) {
   return fail(404, 'Not found');
 }
 
+/* the Compass icon for every page the worker serves: /favicon.ico, and a <link rel="icon"> added to any HTML page that has none */
+const favicon = () => new Response(Uint8Array.from(atob(APPICON.ICON_192), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+function withIcon(r) { if (typeof HTMLRewriter === 'undefined' || r.status === 101 || r.webSocket || !/text\/html/.test(r.headers.get('content-type') || '')) return r;
+  let has = false; return new HTMLRewriter().on('link[rel~="icon"]', { element() { has = true; } }).on('head', { element(el) { el.onEndTag(t => { if (!has) t.before('<link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png"><link rel="apple-touch-icon" href="/app/icon-180.png">', { html: true }); }); } }).transform(r); }
 export default {
-  async fetch(req, env, ctx) { let r; try { r = await route(req, env, ctx); } catch (e) { r = e instanceof URIError ? fail(400, 'Bad address') : fail(500, env.DEV_AUTH === '1' ? 'Server error: ' + e.message : 'Server error'); }
+  async fetch(req, env, ctx) { let r; try { r = new URL(req.url).pathname === '/favicon.ico' ? favicon() : await route(req, env, ctx); } catch (e) { r = e instanceof URIError ? fail(400, 'Bad address') : fail(500, env.DEV_AUTH === '1' ? 'Server error: ' + e.message : 'Server error'); }
+    r = withIcon(r); /* every page has the Compass icon (browser tabs and bookmarks) */
     if (r.status !== 101 && !r.webSocket) { try { r.headers.set('strict-transport-security', HSTS); } catch (e) { r = new Response(r.body, r); r.headers.set('strict-transport-security', HSTS); } } return r; },
   async scheduled(ev, env, ctx) { ctx.waitUntil(msgCleanup(env).catch(() => 0)); ctx.waitUntil(presenceCleanup(env).catch(() => 0)); ctx.waitUntil(postsCleanup(env).catch(() => 0)); /* song uploads never posted */ ctx.waitUntil(mpuCleanup(env).catch(() => 0)); ctx.waitUntil(relayCleanup(env).catch(() => 0)); ctx.waitUntil(env.DB.prepare('DELETE FROM ws_tickets WHERE expires < ?').bind(Date.now()).run().catch(() => 0)); }, // hourly: also abandoned big uploads and old socket tickets // hourly: files sent in chats are deleted after one week
 };
