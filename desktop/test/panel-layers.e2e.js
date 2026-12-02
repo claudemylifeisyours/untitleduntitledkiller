@@ -122,6 +122,19 @@ let fails = 0; const ok = (c, what, info) => { if (c) console.log('  ok  ' + wha
     await w.locator('#sxplyr .sx-plg[data-part="spines"] .sx-plgh').click(); await sleep(300);
     ok(await ev(() => $$('#sxplyr .sx-plg[data-part="spines"] .sx-tl').length === 2), 'Spines shows both spines');
     await shot('layers-global');
+    { console.log('Height: drag the bar on top of the panel');
+      const box = async () => ev(() => { const p = $('#sxplyr'), g = p && p.querySelector('.sx-plrs'); if (!g) return null; const r = p.getBoundingClientRect(), b = g.getBoundingClientRect(); return { h: Math.round(r.height), gx: b.left + b.width / 2, gy: b.top + b.height / 2 }; });
+      const b0 = await box(); ok(b0 && b0.h > 0, 'the panel has a height bar on top', b0);
+      await w.mouse.move(b0.gx, b0.gy); await w.mouse.down(); await w.mouse.move(b0.gx, b0.gy - 60, { steps: 6 }); await w.mouse.move(b0.gx, b0.gy - 140, { steps: 6 }); await w.mouse.up(); await sleep(300);
+      const b1 = await box(); ok(b1 && b1.h >= b0.h + 120, 'dragging the bar up makes the panel taller', [b0.h, b1 && b1.h]);
+      ok(await ev(h => Math.abs(S.prefs.sxPLyrH - h) <= 2, b1.h), 'the height is remembered');
+      await ev(() => refresh()); await sleep(600); const b2 = await box(); ok(b2 && Math.abs(b2.h - b1.h) <= 2, 'the panel keeps its height when it redraws', [b1.h, b2 && b2.h]);
+      await shot('layers-taller');
+      await w.locator('#sxplyr .sx-plrs').focus(); await w.keyboard.press('ArrowDown'); await w.keyboard.press('ArrowDown'); await sleep(200); const b3 = await box(); ok(b3.h <= b2.h - 40, 'the arrow keys change the height too', [b2.h, b3.h]);
+      await w.mouse.move(b3.gx, b3.gy); await w.mouse.down(); await w.mouse.move(b3.gx, 0, { steps: 6 }); await w.mouse.up(); await sleep(300);
+      ok(await ev(() => { const p = $('#sxplyr'), sl = $('#sxslot'); return p.getBoundingClientRect().top - sl.getBoundingClientRect().top >= 60; }), 'it never grows past the top of the side panel');
+      await w.locator('#sxplyr .sx-plrs').dblclick(); await sleep(300); const b4 = await box();
+      ok(await ev(() => S.prefs.sxPLyrH === undefined && !$('#sxplyr').classList.contains('sized')) && Math.abs(b4.h - b0.h) <= 3, 'double-click puts the height back', [b0.h, b4.h]); }
     await row('pl-T').locator('.nm').click(); await sleep(700);
     ok(await ev(() => S.cd.sheet === 'tray' && UI.cdSel && UI.cdSel.id === 'pl-T' && $('#sxplyr .sx-plg[data-part="tray"]').classList.contains('cur') && $('#sxplyr .sx-tlr[data-lid="pl-T"]').classList.contains('on')), 'clicking a layer on another part opens that part and selects it');
     const fo = async () => ev(() => $('#sxplyr .sx-plg[data-part="front"]').classList.contains('open')), f0 = await fo();
