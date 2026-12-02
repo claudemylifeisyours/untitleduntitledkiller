@@ -248,7 +248,7 @@ async function outbound(req) {
     const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .93)), u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }));
   ok('chat photo: a phone-sized JPEG to send (12 MP, several MB)', fs.statSync(photo).size > 3e6, fs.statSync(photo).size);
   const attach = async (o, file) => { const [fc] = await Promise.all([o.w.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), o.w.click('[data-act="msg-pic"]')]); if (fc) await fc.setFiles(file); return !!fc; };
-  ok('chat photo: the attach button takes pictures and songs', await A.w.evaluate(() => /Send a picture or a song/.test(document.querySelector('[data-act="msg-pic"]').title)) && await attach(A, photo));
+  ok('chat photo: the attach button takes pictures and songs', await A.w.evaluate(() => /Send a picture, a song/.test(document.querySelector('[data-act="msg-pic"]').getAttribute('aria-label'))) && await attach(A, photo));
   ok('chat photo: it waits in the composer', await until(A, () => !!document.querySelector('#soc-mpic .mc-chip'), null, 30000));
   await A.w.click('[data-act="msg-send"]');
   ok('chat photo: sent', await until(A, () => document.querySelectorAll('#soc-mcb .mb.me:not(.pend) .mb-img img').length >= 2, null, 40000));
