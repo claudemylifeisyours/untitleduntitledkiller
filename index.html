@@ -5197,6 +5197,48 @@ html[data-skin] .dwhost .cdr-box .cdr-dh { background: color-mix(in srgb, var(--
 .fl-favonly.on { color: var(--accent, #78bcff); } .fl-favonly.on svg { fill: currentColor; }
 .fn-src { display: flex; flex-direction: column; gap: 8px; } .pl-row.on { outline: 2px solid var(--accent, #78bcff); outline-offset: -2px; }
 @media (max-width: 900px) { .flr { grid-template-columns: 30px minmax(0, 1fr) 110px 56px 28px; } }
+/* ---------- bh-popdesk: sidebar pages popped out as panels over the app (move, resize, dock to a corner, drag back onto the sidebar) ----------
+   The panel is the theme's own panel (Movie: gunmetal #0f131a, #eef3fa text, #78bcff accent, chrome buttons; Classic and light tones follow their
+   variables), on the Creator's solid ground so pages behind never read through. Moves are transforms, laid out once per frame. */
+.popdesk { position: fixed; inset: 0; pointer-events: none; z-index: 21; }
+.popw { position: fixed; left: 0; top: 0; z-index: 21; pointer-events: auto; display: flex; flex-direction: column; min-width: 0; overflow: hidden; contain: layout paint style;
+  border-radius: 16px; color: var(--ink); font-family: Arial, Helvetica, sans-serif; background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid, #0f131a);
+  border: 1px solid var(--isl-edge, var(--line)); box-shadow: inset 0 1px 0 var(--isl-hi, rgba(255,255,255,.06)), 0 28px 70px -22px rgba(0,0,0,.7), 0 2px 10px rgba(0,0,0,.25);
+  will-change: transform; transition: box-shadow .2s var(--ease2, ease-out); }
+.popw.popw-in { animation: popwIn .22s var(--ease2, cubic-bezier(.2,.85,.25,1)) both; } @keyframes popwIn { from { opacity: 0; scale: .96; } }
+.popw.popw-out { animation: popwOut .16s ease-in both; pointer-events: none; } @keyframes popwOut { to { opacity: 0; scale: .96; } }
+.popw.popw-glide { transition: transform .3s var(--ease2, cubic-bezier(.2,.85,.25,1)), width .3s var(--ease2, ease-out), height .3s var(--ease2, ease-out), box-shadow .2s; }
+.popw.popw-drag { box-shadow: inset 0 1px 0 var(--isl-hi, rgba(255,255,255,.06)), 0 40px 90px -20px rgba(0,0,0,.8), 0 0 0 2px color-mix(in srgb, var(--accent, #78bcff) 45%, transparent); }
+.popw.popw-flash { animation: popwFlash .9s ease-out; } @keyframes popwFlash { 0%, 35% { box-shadow: 0 0 0 3px var(--accent, #78bcff), 0 0 34px 4px color-mix(in srgb, var(--accent, #78bcff) 55%, transparent), 0 28px 70px -22px rgba(0,0,0,.7); } }
+.popw-h { flex: none; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 8px 6px 14px; cursor: grab; user-select: none; touch-action: none;
+  background: linear-gradient(var(--panel2), var(--panel2)), var(--sxsolid, #0f131a); border-bottom: 1px solid var(--line); }
+.popw-drag .popw-h { cursor: grabbing; }
+.popw-h .popw-ic { display: grid; place-items: center; color: var(--accent, #78bcff); } .popw-h .popw-t { font-size: 16px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.popw-h .grow { flex: 1; } .popw-h .popw-b { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; color: var(--ink2); }
+.popw-h .popw-b:hover { color: var(--ink); } .popw-h .popw-b:focus-visible { outline: 2px solid var(--accent, #78bcff); outline-offset: 1px; }
+.popw-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 22px; scrollbar-width: thin; scrollbar-color: var(--edge, var(--line)) transparent; overscroll-behavior: contain; position: relative; }
+.popw-body > .head:first-child { margin-top: 0; }
+.popw-body[data-view="social"] { overflow: hidden; padding: 12px; } .popw-body[data-view="social"] > .soc { --soc-bot: 0px; height: 100%; }
+.popw-body[data-view="plugin:soundboard"] { padding: 0; }
+.popw-body .lib-newfab { position: sticky; bottom: 0; }
+.popw-body .lib-tools { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; flex: 1 1 100%; } .popw-body .lib-tools .search { flex: 1 1 200px; } /* a narrow panel: the Library's search and sort wrap instead of running over its tabs */
+.popw-rz { position: absolute; z-index: 2; } .popw-rz[data-rz="n"], .popw-rz[data-rz="s"] { left: 12px; right: 12px; height: 8px; cursor: ns-resize; } .popw-rz[data-rz="n"] { top: -3px; } .popw-rz[data-rz="s"] { bottom: -3px; }
+.popw-rz[data-rz="e"], .popw-rz[data-rz="w"] { top: 12px; bottom: 12px; width: 8px; cursor: ew-resize; } .popw-rz[data-rz="e"] { right: -3px; } .popw-rz[data-rz="w"] { left: -3px; }
+.popw-rz[data-rz="ne"], .popw-rz[data-rz="nw"], .popw-rz[data-rz="se"], .popw-rz[data-rz="sw"] { width: 18px; height: 18px; } .popw-rz[data-rz="ne"] { top: -3px; right: -3px; cursor: nesw-resize; } .popw-rz[data-rz="sw"] { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.popw-rz[data-rz="nw"] { top: -3px; left: -3px; cursor: nwse-resize; } .popw-rz[data-rz="se"] { bottom: -3px; right: -3px; cursor: nwse-resize; }
+.popw-rz[data-rz="se"]::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 8px; height: 8px; border-right: 2px solid var(--ink3); border-bottom: 2px solid var(--ink3); border-radius: 0 0 3px 0; opacity: .7; }
+/* docked: the sides that touch the window's edges don't resize */
+.popw[data-dock^="t"] .popw-rz[data-rz*="n"], .popw[data-dock^="b"] .popw-rz[data-rz*="s"], .popw[data-dock$="l"] .popw-rz[data-rz*="w"], .popw[data-dock$="r"] .popw-rz[data-rz*="e"] { display: none; }
+.popw[data-dock$="r"] .popw-rz[data-rz="se"]::after { display: none; } .popw[data-dock^="b"] .popw-rz[data-rz="se"]::after { display: none; }
+.popghost { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; border-radius: 16px; border: 2px dashed var(--accent, #78bcff); background: color-mix(in srgb, var(--accent, #78bcff) 12%, transparent); opacity: 0; transition: opacity .15s, transform .18s var(--ease2, ease-out), width .18s, height .18s; }
+.popghost.on { opacity: 1; }
+#side.pop-into { outline: 2px dashed var(--accent, #78bcff); outline-offset: -6px; background-color: color-mix(in srgb, var(--accent, #78bcff) 10%, transparent); }
+.pophint { position: fixed; left: 0; top: 0; z-index: 210; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; font: 700 14px/1.2 Arial, Helvetica, sans-serif;
+  color: var(--ink); background: linear-gradient(var(--panel), var(--panel)), var(--sxsolid, #0f131a); border: 1px solid var(--accent, #78bcff); box-shadow: 0 14px 34px -10px rgba(0,0,0,.6); }
+.pophint svg { color: var(--accent, #78bcff); }
+.navpk-pop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; font-size: 14px; color: var(--ink2); } .navpk-pop svg { color: var(--accent, #78bcff); flex: none; } .navpk-pop span { flex: 1; min-width: 200px; }
+body.reduce-motion .popw, body.reduce-motion .popghost { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .popw, .popghost { animation: none !important; transition: none !important; } }
 </style>
 
 <div class="cgbg" id="cgbg" aria-hidden="true"></div>
@@ -5256,8 +5298,18 @@ html[data-skin] .dwhost .cdr-box .cdr-dh { background: color-mix(in srgb, var(--
 <script>
 'use strict';
 /* Compass: music organizer, CD drafts and a concept streaming player. Vanilla JS, no build. */
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+/* bh-popdesk: while a popped-out page draws or handles a click, "#main" means that page's panel (POPX.root): $('#main') is the panel's body and
+   any other $() looks in the panel first, so a page's own ids (#list, #libq, #soc-mslot...) find its copy there. Elsewhere nothing changes. */
+const POPX = { root: null, cur: null, saved: null, ev: null, nav: false, painting: 0, z: 0, mainView: null, ctxView: null, ctxNav: null };
+const POP_MAIN = /#main(?![\w-])/g;
+function popQ(s) { const R = POPX.root; if (s === '#main') return R; if (s.search(POP_MAIN) >= 0) { try { return R.querySelector(s.replace(POP_MAIN, ':scope')); } catch (e) { return null; } } return R.querySelector(s) || document.querySelector(s); }
+const $ = (s, r = document) => r === document && POPX.root ? popQ(s) : r.querySelector(s);
+const $$ = (s, r = document) => [...(r === document && POPX.root && s.search(POP_MAIN) >= 0 ? POPX.root.querySelectorAll(s.replace(POP_MAIN, ':scope')) : r.querySelectorAll(s))];
+/* the sidebar pages that can pop out (the CD Player stays: it shares the one 3D view and its ids with the Store and the viewer) */
+const POP_VIEWS = ['library', 'launcher', 'social', 'store', 'settings', 'plugin:soundboard'];
+function popOn(v) { return !!(S && S.popouts && S.popouts[v]) && POP_VIEWS.includes(v) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child) && (v !== 'plugin:soundboard' || (typeof plugOn === 'function' && plugOn('soundboard'))); }
+function onPage(v) { return S.view === v || popOn(v); } /* the page is showing: in the main area or in its panel */
+function pageRedraw(v) { if (popOn(v)) popRender(v, POPX.cur === v); else if (S.view === v) renderMain(); } /* a page's own redraw, wherever it is */
 const uid = () => Math.random().toString(36).slice(2, 9);
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -5621,7 +5673,7 @@ function luApply(snap, word) { const o = JSON.parse(snap), keep = luSnap(); LU.b
   LU.base = luSnap(); toast(word); return keep; }
 function luUndo() { if (!LU.stack.length) return; /* owner: nothing to undo is silent (no note over the page) */ LU.redo.push(luApply(LU.stack.pop(), 'Undone')); }
 function luRedo() { if (!LU.redo.length) return; LU.stack.push(luApply(LU.redo.pop(), 'Redone')); }
-const save = () => { if (!LOADED) return; DRWLK = null; try { syncQueue(); } catch (e) { } /* a changed tracklist updates the queue before the next song */ luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false } })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
+const save = () => { if (!LOADED) return; DRWLK = null; try { syncQueue(); } catch (e) { } /* a changed tracklist updates the queue before the next song */ luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false }, ...(POPX.cur ? { view: POPX.saved || 'library' } : {}) })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
 
 /* saving the whole library takes a few ms: redraws and plays gather into one save when the app is idle; leaving or hiding the window saves at once */
 function saveSoon(keep) { if (!UI.inNav && !keep) UI.pv = (UI.pv || 0) + 1; if (saveSoon.t) return; saveSoon.t = setTimeout(() => { const go = () => { saveSoon.t = null; saveQuiet(); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : go(); }, 700); } /* keep: nothing shown changed (the playing song, the window), so kept pages stay */
@@ -6724,11 +6776,13 @@ const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', get social
 /* bh-libfilters: the menu's pages as tick boxes, for the setup's Your menu step and Settings › Sidebar. Unticked pages leave the sidebar
    but still open from links and buttons elsewhere. Kept in S.navVis, like the menu's right-click list. */
 const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in the menu">${NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => { const fx = NAV_FIXED.has(v), on = navShown(v);
-  return `<button class="navpk-i" role="checkbox" aria-checked="${on}" data-act="nav-vis" data-k="${v}" ${fx ? 'disabled title="Always in the menu"' : `title="${on ? 'Hide' : 'Show'} ${esc(l)} in the menu"`}><i class="navpk-box" aria-hidden="true">${on ? ico('check', 13) : ''}</i>${ico(NAV_ICO[v] || 'list', 17)}<span><b>${esc(l)}</b>${fx ? '<small>Always on</small>' : ''}</span></button>`; }).join('')}</div>`;
+  return `<button class="navpk-i" role="checkbox" aria-checked="${on}" data-act="nav-vis" data-k="${v}" ${fx ? 'disabled title="Always in the menu"' : `title="${on ? 'Hide' : 'Show'} ${esc(l)} in the menu"`}><i class="navpk-box" aria-hidden="true">${on ? ico('check', 13) : ''}</i>${ico(NAV_ICO[v] || 'list', 17)}<span><b>${esc(l)}</b>${popOn(v) ? '<small>Popped out</small>' : fx ? '<small>Always on</small>' : ''}</span></button>`; }).join('')}</div>${POP_VIEWS.some(popOn) ? `<p class="navpk-pop">${ico('expand', 15)}<span>Popped out: ${POP_VIEWS.filter(popOn).map(v => esc(popName(v))).join(', ')}. ${POP_VIEWS.filter(popOn).length === 1 ? 'It is' : 'They are'} not in the menu until put back.</span><button class="btn sm" data-act="pop-reset">${ico('undo', 14)} Reset popped-out pages</button></p>` : ''}`;
 const navLit = (v) => UI.vw && !cdActive() ? v === 'cdplayer' /* owner: a CD or vinyl open in the viewer is the CD Player, whatever page is under it */ : (v === 'cd' ? cdActive() : (S.view === v && !(v === 'library' && SIDE_TABS.has(S.libTab)) && !(v === 'library' && cdActive()))) || (v === 'library' && S.view === 'collection' && !cdActive()); /* a project page is inside the Library, so Library stays lit (owner) */
 { const o = openViewer, c = closeViewer; openViewer = function () { const r = o.apply(this, arguments); try { renderSide(); } catch (e) { } return r; }; closeViewer = function () { const r = c.apply(this, arguments); try { renderSide(); } catch (e) { } return r; }; } /* the sidebar follows the viewer (CD Player lit while it's open) */
 function navMenu(x, y, extra) { const items = NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => ({ label: l, act: 'nav-vis', k: v, icon: navShown(v) ? 'check' : null, disabled: NAV_FIXED.has(v) }));
-  ctxMenu(x, y, [...(extra || []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis ? [{ sep: 1 }, { label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : [])]); }
+  const pv = POPX.ctxNav, popped = POP_VIEWS.some(popOn), canPop = !!pv && POP_VIEWS.includes(pv) && !popOn(pv) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child); POPX.ctxNav = null;
+  const pop = canPop ? [{ label: 'Pop out', act: 'pop-out', k: pv, icon: 'expand' }, ...(pv === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { sep: 1 }] : []; /* bh-popdesk: the page floats over the app; its own window needs the next installer */
+  ctxMenu(x, y, [...pop, ...(extra || []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis || popped ? [{ sep: 1 }] : []), ...(S.navOrder || S.navVis ? [{ label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : []), ...(popped ? [{ label: 'Reset popped-out pages', act: 'pop-reset', icon: 'undo' }] : [])]); }
 /* Ctrl + wheel anywhere cycles the sidebar pages (bh-wheelnav). Bubble phase on window: anything that uses Ctrl + wheel itself (canvas zoom, 3D, drawer tile size...) calls preventDefault first and this stands down. One notch = one page: deltaY is gathered and a short cooldown follows. */
 const WHN = { acc: 0, at: 0, last: 0 };
 window.addEventListener('wheel', e => {
@@ -6746,7 +6800,7 @@ window.addEventListener('wheel', e => {
 }, { passive: false });
 const dwIsOpen = () => { try { return !!DW.open; } catch (e) { return false; } };
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0]) && !popOn(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -7039,7 +7093,7 @@ function altMenu(t, here, chip) { const ap = altParent(t), al = altsFor(t), ro =
   return out; }
 function metaFoot(c) { const m = c.meta || {}, yr = (c.targetDate || '').slice(0, 4); const ls = [m.copyright ? '© ' + (yr && !/\d{4}/.test(m.copyright) ? yr + ' ' : '') + m.copyright : '', m.phono ? '℗ ' + (yr && !/\d{4}/.test(m.phono) ? yr + ' ' : '') + m.phono : '', m.label ? 'Label: ' + m.label : '', m.upc ? 'UPC ' + m.upc : '', m.cat ? 'Cat. ' + m.cat : '', m.genre ? m.genre : ''].filter(Boolean); return ls.length ? `<div class="pfoot">${c.targetDate ? `<b>${esc(fdate(c.targetDate))}</b>` : ''}${ls.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''; }
 function renderList() {
-  const el = $('#list'); if (!el) return; el.dataset.gen = String(+(el.dataset.gen || 0) + 1); /* any redraw stops the batches of an earlier one */
+  const el = $('#list'); if (!el || (!POPX.cur && el.closest('#popdesk'))) return; /* bh-popdesk: a popped-out Library's list is drawn with its panel */ el.dataset.gen = String(+(el.dataset.gen || 0) + 1); /* any redraw stops the batches of an earlier one */
   const inCol = S.view === 'collection';
   const arr = inCol ? colTracks(col(S.colId)) : visibleTracks();
   curListIds = arr.map(t => t.id);
@@ -7081,7 +7135,7 @@ function libProjGrid() {
 }
 function libCatsOpen() { const o = libCats(), row = (k, i) => `<div class="co-vr lib-catr" draggable="true" data-cat="${k}"><span class="lib-grip" aria-hidden="true">${ico('grid', 14)}</span><b>${esc(LIB_CATS.find(x => x[0] === k)[1])}</b><span class="grow"></span><button class="btn sm" data-act="lib-catmv" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Move up">${ico('up', 13)}</button><button class="btn sm" data-act="lib-catmv" data-k="${k}" data-d="1" ${i < o.length - 1 ? '' : 'disabled'} aria-label="Move down">${ico('down', 13)}</button></div>`;
   coOverlay(`<h3>Category order</h3><p class="faint small">Projects are grouped in this order. Drag a row, or use the arrows.</p><div class="co-vl" id="lib-cats">${o.map(row).join('')}</div><div class="co-bot"><button class="btn primary" data-act="co-close">Done</button></div>`, 'co-small'); }
-function libCatMove(k, d, to, after) { const o = libCats(), i = o.indexOf(k); if (i < 0) return; o.splice(i, 1); if (to) o.splice(Math.max(0, o.indexOf(to)) + (after ? 1 : 0), 0, k); else o.splice(Math.max(0, Math.min(o.length, i + d)), 0, k); S.libCats = o; save(); libCatsOpen(); if (S.view === 'library') renderMain(); }
+function libCatMove(k, d, to, after) { const o = libCats(), i = o.indexOf(k); if (i < 0) return; o.splice(i, 1); if (to) o.splice(Math.max(0, o.indexOf(to)) + (after ? 1 : 0), 0, k); else o.splice(Math.max(0, Math.min(o.length, i + d)), 0, k); S.libCats = o; save(); libCatsOpen(); if (onPage('library')) pageRedraw('library'); }
 document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('.lib-catr'); if (r) { UI.catDrag = r.dataset.cat; e.dataTransfer.setData('text/plain', 'cat:' + UI.catDrag); e.dataTransfer.effectAllowed = 'move'; } });
 document.addEventListener('dragover', e => { if (!UI.catDrag) return; const r = e.target.closest && e.target.closest('.lib-catr'); if (r) e.preventDefault(); });
 document.addEventListener('drop', e => { if (!UI.catDrag) return; const r = e.target.closest && e.target.closest('.lib-catr'), k = UI.catDrag; UI.catDrag = null; if (!r || r.dataset.cat === k) return; e.preventDefault(); const b = r.getBoundingClientRect(); libCatMove(k, 0, r.dataset.cat, e.clientY > b.top + b.height / 2); }, true);
@@ -7148,9 +7202,9 @@ function renderMainX() { if (S.view === 'market') { S.view = 'store'; S.storeSid
   if (enter && keepable(prevKey) && m.firstChild && !UI.vw) { const f = document.createDocumentFragment(); const y = m.scrollTop; while (m.firstChild) f.appendChild(m.firstChild); PAGES.set(prevKey, { f, v: pver(), y }); if (PAGES.size > 8) PAGES.delete(PAGES.keys().next().value); }
   const kept = enter && keepable(vkey) && PAGES.get(vkey); PAGES.delete(vkey);
   if (enter && S.view === 'collection' && window.tpDesktop && tpDesktop.pdir) { const c = col(S.colId); if (c && !c.co && !c.remote && !c.savedAt && !isFolder(c) && !(UI.autoSaved = UI.autoSaved || new Set()).has(c.id)) { UI.autoSaved.add(c.id); setTimeout(() => saveToDataFolder(c, { quiet: true }).then(() => { if (S.view === 'collection' && S.colId === c.id) renderMain(); }).catch(() => { }), 800); } }
-  if (S.view !== 'settings' && UI.te) { UI.te = null; applyPrefs(); } /* leaving Settings closes the App theme editor (unsaved changes go) */
-  if (S.view !== 'launcher') { UI.flScreen = false; if (UI.lRecent && UI.lRecent !== 'busy') UI.lRecentStale = true; else UI.lRecent = null; }
-  if (S.view !== 'store' && (UI.spId || UI.spArtist || UI.srvOpen || UI.ag)) { UI.spId = null; UI.spArtist = null; UI.ag = null; spLeave(); }
+  if (!onPage('settings') && UI.te) { UI.te = null; applyPrefs(); } /* leaving Settings closes the App theme editor (unsaved changes go) */
+  if (!onPage('launcher')) { UI.flScreen = false; if (UI.lRecent && UI.lRecent !== 'busy') UI.lRecentStale = true; else UI.lRecent = null; }
+  if (!onPage('store') && (UI.spId || UI.spArtist || UI.srvOpen || UI.ag)) { UI.spId = null; UI.spArtist = null; UI.ag = null; spLeave(); }
   if (S.view !== 'cdplayer') UI.cpBare = false; /* hidden controls (H) come back once you leave the CD Player */
   if (S.view !== 'cdplayer' && UI.cpOn) { UI.cpOn = false; spLeave(); } // leaving the Launcher closes the FL Studio screen; recent list reloads on return
   modGate(); modTick();
@@ -7257,7 +7311,7 @@ const artKnown = n => { const r = (UI.srv || []).find(x => x.artist_user && same
 UI.artImg = UI.artImg || {}; /* picture address → 'ok' | 'bad' | 'busy': a profile picture shows once it has loaded */
 function artImgOk(u) { if (!u) return false; const st = UI.artImg[u]; if (st) return st === 'ok'; UI.artImg[u] = 'busy'; const i = new Image();
   i.onload = () => { UI.artImg[u] = 'ok'; artRepaint(); }; i.onerror = () => { UI.artImg[u] = 'bad'; }; i.src = u; return false; }
-function artRepaint() { UI.pv = (UI.pv || 0) + 1; clearTimeout(artRepaint.t); artRepaint.t = setTimeout(() => { if (S.view === 'library' && S.libTab === 'artists' && !UI.vw) renderMain(); }, 60); }
+function artRepaint() { UI.pv = (UI.pv || 0) + 1; clearTimeout(artRepaint.t); artRepaint.t = setTimeout(() => { if (onPage('library') && S.libTab === 'artists' && !UI.vw) pageRedraw('library'); }, 60); }
 const artLinkPic = name => { const L = artLinkOf(name); return L && L.avatar && artImgOk(L.avatar) ? L.avatar : ''; };
 const artLinkHero = name => { const L = artLinkOf(name); return L && L.hero && artImgOk(L.hero) ? L.hero : ''; };
 const artEntry = d => ({ h: d.handle, name: String(d.name || '').slice(0, 80), avatar: cssUrl(d.avatar ? profPic(d.avatar) : ''), hero: cssUrl(d.hero ? profPic(d.hero) : ''), v: !!d.verified });
@@ -9469,7 +9523,7 @@ function renderVwList() {
 function storePreview(id) {
   const t = trk(id); if (!t) return; clearTimeout(UI.prevT); playTrack(id, [id]); if (UI.vw) { UI.vw.playing = true; UI.vw.prevId = id; }
   setTimeout(() => { try { const d = Engine.dur() || verDur(t); if (d > 60) Engine.seek(d * .35); } catch (e) { } }, 250);
-  UI.prevT = setTimeout(() => { if (S.cur === id && S.playing) { toggle(); toast('Preview ended. Buy it to hear the rest.'); if (S.view === 'store') renderMain(); } }, 30000);
+  UI.prevT = setTimeout(() => { if (S.cur === id && S.playing) { toggle(); toast('Preview ended. Buy it to hear the rest.'); if (onPage('store')) pageRedraw('store'); } }, 30000);
   toast('Previewing ' + dispTitle(t) + ' (30 seconds)'); if (UI.vw) { renderViewerBar(); renderVwList(); }
 }
 function vwTrack(k) { if (UI.vw && UI.vw.store) { const c = cdCol(), ts = colTracks(c), i = ts.findIndex(t => t.id === S.cur), n = ts[i < 0 ? 0 : (i + k + ts.length) % ts.length]; if (n) storePreview(n.id); return; } const c = cdCol(); if (!c) return; const lq = S.cur && listQueue(S.cur, c), ts = lq ? lq.map(trk).filter(Boolean) : playTracks(c), i = ts.findIndex(t => t.id === S.cur), n = ts[i < 0 ? 0 : (i + k + ts.length) % ts.length]; if (n) { playTrack(n.id, ts.map(t => t.id)); if (UI.vw) UI.vw.playing = true; renderViewerBar(); renderVwList(); } }
@@ -10216,7 +10270,7 @@ const drwFlatOn = (c, fid) => !!c && !c.vlib && !fid && DRW.flat === c.id; /* "S
 function drwStyleSet(k) {
   if (!DRW_STYLES.some(x => x[0] === k)) return; const was = drwStyle(), nm = DRW_STYLES.find(x => x[0] === k)[1]; S.prefs.drwStyle = k; S.prefs.drwStyleAsked = 1; if (k !== 'artist') drwLibGet(k === 'producer' ? '~prod' : '~mgr');
   { const P = drwParse(DRW.loc); if (P.c && P.c.vlib && P.c !== drwLibOn()) DRW.loc = ''; }
-  DRW.back = []; DRW.fwd = []; DRW.sel = null; DRW.multi.clear(); QD.nav = null; save(); try { renderPsDrawer(); qdPaint(); if (S.view === 'settings') renderMain(); } catch (e) { }
+  DRW.back = []; DRW.fwd = []; DRW.sel = null; DRW.multi.clear(); QD.nav = null; save(); try { renderPsDrawer(); qdPaint(); if (onPage('settings')) pageRedraw('settings'); } catch (e) { }
   if (UI.modal && UI.modal.kind === 'dstyle') closeModal();
   toast(k === was ? 'Folder style: ' + nm : 'Folder style: ' + nm + '. Your files stay where they are.');
 }
@@ -11903,7 +11957,7 @@ function dwAct(a, el) {
     case 'dw-exp': dwExp(!DW.exp); break;
     case 'dw-pin': { const c = dwCard(); S.prefs.dwCard = { ...c, pin: !c.pin }; save(); DW.key = ''; dwIslPaint(); toast(S.prefs.dwCard.pin ? 'Card pinned here' : 'Card unpinned'); break; }
     case 'dw-menu': dwMenu(el); break;
-    case 'dw-mode': closeCtx(); dwSetMode(el.dataset.k); if (UI.view === 'settings' || S.view === 'settings') refresh(); break;
+    case 'dw-mode': closeCtx(); dwSetMode(el.dataset.k); if (UI.view === 'settings' || onPage('settings')) refresh(); break;
     case 'dw-list': closeCtx(); dwToggleLayer('list'); break;
     case 'dw-deck': closeCtx(); dwToggleLayer('deck'); break;
     case 'dw-goto': { const c = el.dataset.id && col(el.dataset.id); if (c) act('col', { dataset: { id: c.id } }); break; }
@@ -14976,7 +15030,7 @@ function spImages(c) { const out = []; if (artFull(c)) out.push(['cover', 'Cover
 function renderStorePage(m) {
   const c = spCol(UI.spId); if (!c || !c.release) { UI.spId = null; return renderStore(m); }
   const R = c.release, ed = UI.spEd === 'cd' && R.cd != null ? 'cd' : R.digital != null ? 'digital' : 'cd', imgs = spImages(c), cur = imgs.find(x => x[0] === UI.spImg) || imgs[0];
-  if (!c.cat && (!UI.spPanels || !UI.spPanels.key.startsWith(c.id + ':'))) spRenderPanels(c).then(() => { if (S.view === 'store' && UI.spId === c.id) renderMain(); });
+  if (!c.cat && (!UI.spPanels || !UI.spPanels.key.startsWith(c.id + ':'))) spRenderPanels(c).then(() => { if (onPage('store') && UI.spId === c.id) pageRedraw('store'); });
   const ts = c.cat ? c.cat.tracks.map(([id, title, dur, file]) => trk(id) || { id, title, dur, versions: [], ver: id, none: !file }) : colTracks(c), A = projArtist(c), price = ed === 'cd' ? R.cd : R.digital;
   const mineC = c.cat ? catOwned(c.cat) : isVerified(c) ? c : null, have = mineC && isVerified(mineC);
   const stock = R.size ? `${Math.max(0, R.size - (R.sold || 0))} of ${R.size} left` : '';
@@ -15030,11 +15084,11 @@ const srvFrontSaved = () => { try { return JSON.parse(localStorage.getItem('comp
    so each artist's profile is fetched once (socPerson) and the page is drawn again when one arrives. */
 const srvHandle = r => String((r && r.artist_user) || '').toLowerCase() || (FOUNDER_HANDLES.includes(String((r && r.artist) || '').toLowerCase().replace(/[^a-z0-9]/g, '')) ? String(r.artist).toLowerCase().replace(/[^a-z0-9]/g, '') : '');
 const srvBadge = (r, sz = 14) => { const h = typeof r === 'string' ? r : srvHandle(r); return h ? whoBadge(UI.soc.people[h] || { handle: h }, sz, 'in') : ''; };
-function srvPeople() { const hs = [...new Set((UI.srv || []).map(srvHandle).filter(Boolean))].filter(h => !UI.soc.people[h]); if (!hs.length) return; Promise.all(hs.map(h => socPerson(h))).then(() => { if (S.view === 'store' && !UI.vw) renderMain(); }).catch(() => { }); }
+function srvPeople() { const hs = [...new Set((UI.srv || []).map(srvHandle).filter(Boolean))].filter(h => !UI.soc.people[h]); if (!hs.length) return; Promise.all(hs.map(h => socPerson(h))).then(() => { if (onPage('store') && !UI.vw) pageRedraw('store'); }).catch(() => { }); }
 async function storeLoad(force) {
   if (UI.srvBusy || (UI.srv && !force && Date.now() - UI.srvAt < 60000)) return; UI.srvBusy = true;
   try { const r = await fetch(STORE_API + '/v1/store'); const j = await r.json(); UI.srv = j.releases || []; UI.srvFront = j.front || {}; UI.srvErr = null; try { localStorage.setItem('compass.storeFront', JSON.stringify(UI.srvFront)); } catch (e) {} } catch (e) { UI.srvErr = "Couldn't reach the Music Store. Check your connection."; if (!UI.srv) UI.srv = []; if (!UI.srvFront) UI.srvFront = srvFrontSaved(); }
-  UI.srvAt = Date.now(); UI.srvBusy = false; srvPeople(); if (!UI.srvErr) relOwnLoad().catch(() => { }); if (S.view === 'store' && !UI.srvErr) await Promise.race([Promise.all(imgWarmView('store', 2)), new Promise(r => setTimeout(r, 400))]); /* the first covers decoded before the cards show */ if (S.view === 'store') renderMain();
+  UI.srvAt = Date.now(); UI.srvBusy = false; srvPeople(); if (!UI.srvErr) relOwnLoad().catch(() => { }); if (S.view === 'store' && !UI.srvErr) await Promise.race([Promise.all(imgWarmView('store', 2)), new Promise(r => setTimeout(r, 400))]); /* the first covers decoded before the cards show */ if (onPage('store')) pageRedraw('store');
 }
 /* paid checkout (bh-charts): the server gives a short-lived buy link for this account; the browser shows the security check (Turnstile
    cannot run in this file:// page) and then Stripe Checkout. The copy arrives through the usual library refresh: this checks every 5 seconds
@@ -15045,7 +15099,7 @@ async function srvBuyStart(id) {
   if (!r || !r.ok || !r.data || !/^https:\/\//.test(r.data.url || '')) return toast((r && r.error) || "Couldn't start checkout. Try again.");
   window.open(r.data.url, '_blank'); // the shell opens web links in the default browser
   UI.srvBuy = { id, until: Date.now() + 180e3 }; clearInterval(UI.srvBuyT); UI.srvBuyT = setInterval(() => srvBuyCheck(false), 5000);
-  toast('Checkout opened in your browser. Finish paying there.'); if (S.view === 'store') renderMain();
+  toast('Checkout opened in your browser. Finish paying there.'); if (onPage('store')) pageRedraw('store');
 }
 async function srvBuyCheck(asked) { const b = UI.srvBuy; if (!b) return clearInterval(UI.srvBuyT);
   await tokSync(); const c = S.cols.find(x => x.srvTok && x.srvTok.rel === b.id), rel = (UI.srv || []).find(r => r.id === b.id);
@@ -15566,7 +15620,7 @@ async function socFeedLoad(more) {
   const r = await srvJson('GET', (key === 'picks' ? '/v1/stream/picks?x=1' : key === 'region' ? '/v1/stream/region?x=1' : '/v1/feed?tab=' + key) + (more ? '&cursor=' + encodeURIComponent(F.next) : '')).catch(e => ({ ok: false, error: e.message }));
   F.busy = false; F.loaded = true; F.at = Date.now();
   if (!r || !r.ok) F.err = (r && r.error) || 'Couldn\'t load the feed'; else { F.err = null; if (key === 'region') { F.region = r.data.region || null; F.off = r.data.on === false; UI.rg.region = F.region; } const ps = r.data.posts || []; F.posts = more ? [...F.posts, ...ps.filter(p => !F.posts.some(q => q.id === p.id))] : ps; F.next = r.data.next || null; }
-  if (S.view === 'social' && socScr().k === 'feed' && socFeedKey() === key) socPaintFeed();
+  if (onPage('social') && socScr().k === 'feed' && socFeedKey() === key) socPaintFeed();
 }
 function socMore() { if (socFeedKey() === 'global') return; const s = socScr(); if (s.k === 'feed' && stmTab() === 'stream') { stmSongsLoad(true); return; } if (s.k === 'feed' && stmTab() === 'comm') { if (!UI.stm.comm.cur) stmCommLoad(true); return; } if (s.k === 'feed') { const F = UI.soc.feed; if (F && F.next && !F.busy) socFeedLoad(true); } else if (s.k === 'prof' && s.next && !s.busy) socProfPosts(s, true); else if (s.k === 'explore' && s.next && !s.busy) socExplore(s, true); else if (s.k === 'notif' && s.next && !s.busy) socNotifs(s, true); else if (s.k === 'search') socSearchMore(s); else if (s.k === 'bookmarks' && s.next && !s.busy) socBookmarks(s, true); }
 function socPush(scr) { UI.soc.stack.push(scr); const fs = $('#soc-fs'); if (fs) fs.scrollTop = 0; socPaintFeed(); }
@@ -15681,8 +15735,8 @@ async function msgPinSet() {
   const p = await askText('Set a messages PIN', '', 12, { pw: true, text: 'Use 4 to 12 digits. You will need it to read your messages on another device. Compass can\'t recover it.' }); if (p == null) return;
   if (!/^\d{4,12}$/.test(p)) return toast('Use 4 to 12 digits');
   const p2 = await askText('Enter the PIN again', '', 12, { pw: true }); if (p2 == null) return; if (p2 !== p) return toast('The two PINs don\'t match');
-  try { const E = await e2e(), b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(M.id, p)); if (!b || !b.ok) throw new Error((b && b.error) || 'try again later'); await msgBackupInfo(); toast('Messages PIN saved'); if (S.view === 'settings') renderMain(); } catch (e) { toast('The PIN didn\'t save: ' + (e.message || e)); } }
-function msgPinRow() { const M = msgM(); if (!apSigned() || !M || M.st !== 'ready') return ''; if (M.backup === undefined) { M.backup = null; msgBackupInfo().then(() => { if (S.view === 'settings') renderMain(); }).catch(() => { }); }
+  try { const E = await e2e(), b = await srvJson('PUT', '/v1/msg/backup', await E.createPinBackup(M.id, p)); if (!b || !b.ok) throw new Error((b && b.error) || 'try again later'); await msgBackupInfo(); toast('Messages PIN saved'); if (onPage('settings')) pageRedraw('settings'); } catch (e) { toast('The PIN didn\'t save: ' + (e.message || e)); } }
+function msgPinRow() { const M = msgM(); if (!apSigned() || !M || M.st !== 'ready') return ''; if (M.backup === undefined) { M.backup = null; msgBackupInfo().then(() => { if (onPage('settings')) pageRedraw('settings'); }).catch(() => { }); }
   const has = !!(M.backup && M.backup.exists); return setRow('Messages PIN', has ? 'A PIN is set. You will enter it to read your messages on another device.' : 'Messages are on without a PIN. Set one only if you want to read your messages on another device. Compass can\'t recover it.', `<button class="btn sm" data-act="msg-pin-set">${has ? 'Change PIN' : 'Set a PIN'}</button>`); }
 async function msgBackupInfo() { const M = msgM(), b = await srvJson('GET', '/v1/msg/backup'); M.backup = b && b.ok ? b.data : { exists: false }; }
 /* this computer as a device of the account: made once, certified by the identity, registered (again) with the server */
@@ -15746,7 +15800,7 @@ async function msgRefresh(full) {
   msgPaintList(); socHeads(); socBadge();
 }
 /* a profile card for names and pictures in chats */
-async function socPerson(h) { if (UI.soc.people[h]) return UI.soc.people[h]; UI.soc.people[h] = { handle: h }; const r = await srvJson('GET', '/v1/u/' + encodeURIComponent(h)); if (r && r.ok) { UI.soc.people[h] = r.data.profile; if (S.view === 'social') { msgPaintList(); msgPaintConvHead(); } } return UI.soc.people[h]; }
+async function socPerson(h) { if (UI.soc.people[h]) return UI.soc.people[h]; UI.soc.people[h] = { handle: h }; const r = await srvJson('GET', '/v1/u/' + encodeURIComponent(h)); if (r && r.ok) { UI.soc.people[h] = r.data.profile; if (onPage('social')) { msgPaintList(); msgPaintConvHead(); } } return UI.soc.people[h]; }
 /* the people in a chat and their devices, with every device certificate checked against its account's identity */
 async function msgKeys(chatId, fresh) {
   const M = msgM(), E = await e2e(); let k = M.keys[chatId]; if (k && !fresh && Date.now() - k.at < 60e3) return k;
@@ -15819,7 +15873,7 @@ async function msgLoad(chatId, older) {
   if (M.open === chatId) { msgPaintConvHead(); msgPaintConvBody(); msgRead(chatId); tgPaintPins(); }
 }
 function msgRead(chatId) {
-  const M = msgM(), st = M.msgs[chatId], c = M.chats.find(x => x.id === chatId); if (!st || !st.list.length || document.hidden || S.view !== 'social') return;
+  const M = msgM(), st = M.msgs[chatId], c = M.chats.find(x => x.id === chatId); if (!st || !st.list.length || document.hidden || !onPage('social')) return;
   const top = st.list[st.list.length - 1].seq; if (c && c.unread === 0 && (c.lastRead || 0) >= top) return; if (st.readAt >= top) return; st.readAt = top;
   if (c) { c.unread = 0; c.lastRead = top; } srvJson('POST', `/v1/msg/chats/${chatId}/read`, { seq: top }).then(() => { msgPaintList(); socHeads(); socBadge(); });
 }
@@ -16084,8 +16138,8 @@ function socTickStart() { if (UI.socT) return; UI.socT = setInterval(socTick, 30
 async function socTick() {
   if (!socIn() || document.hidden) return; /* a hidden window asks nothing */
   if (!UI.soc.m && !UI.msgBoot) { UI.msgBoot = true; msgInit(); } /* the keys on this computer, so the badge and message cards work on every page */
-  const M = msgM(), fl = $('#msgfloat'), on = S.view === 'social' || (fl && !fl.hidden);
-  if (on) { if (M && M.st === 'ready') msgRefresh().catch(() => { }); if (S.view === 'social' && FEATURES.stream) { if (socScr().k === 'feed' && UI.soc.feed && Date.now() - (UI.soc.feed.at || 0) > 120e3) socFeedLoad(); } socNotifCount(); return; }
+  const M = msgM(), fl = $('#msgfloat'), on = onPage('social') || (fl && !fl.hidden);
+  if (on) { if (M && M.st === 'ready') msgRefresh().catch(() => { }); if (onPage('social') && FEATURES.stream) { if (socScr().k === 'feed' && UI.soc.feed && Date.now() - (UI.soc.feed.at || 0) > 120e3) socFeedLoad(); } socNotifCount(); return; }
   sbLibSync(); socNotifCount(); /* every 60 s at most */
   if (Date.now() - (UI.socUnAt || 0) < 30e3) return; UI.socUnAt = Date.now();
   if (M && M.st === 'ready') { await msgRefresh().catch(() => { }); return; } /* the chat list: unread counts, and the new messages for the cards */
@@ -16189,7 +16243,7 @@ document.addEventListener('paste', e => { const t = e.target; if (!t || !/^(soc-
   if (t.id === 'soc-mtext') { socPrepPic(fs[0], 3e6, 2048).then(async p => { const M = msgM(); (M.dpic = M.dpic || {})[M.open] = { ...p, url: URL.createObjectURL(await (await fetch(p.data)).blob()) }; msgPaintPicChip(); }); } else socAddPics(fs, t.id === 'soc-rtext'); });
 /* Esc: back to both columns. Runs before the other Esc handlers, and leaves the picture viewer, menus and windows to them */
 addEventListener('keydown', e => { if (e.key !== 'Escape' || !FEATURES.stream || S.view !== 'social' || !S.socFull || UI.modal || $('#ctx') || $('#coverpop') || UI.vw) return; e.preventDefault(); act('soc-full', { dataset: { k: S.socFull } }); }, true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'social' && msgM() && msgM().open) msgRead(msgM().open); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && onPage('social') && msgM() && msgM().open) msgRead(msgM().open); });
 
 /* ---------- Social, part 2 (bh-songposts): the X-style sidebar on the right, panels that swap and stack, Explore, Notifications,
    song posts with their own player, library adds, play counting and the artist's stats, and the floating Message button ----------
@@ -16200,7 +16254,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
    ordinary library songs whose audio streams from the post (t.post); they play through the main player. */
 Object.assign(IC, { addsong: 'M9 18V5l12-2v6M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM18 13v8M14 17h8', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', explore: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z', more: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h.01M12 12h.01M16 12h.01' });
 const socLay = () => { const L = S.socLay || {}; return { mode: L.mode === 'stack' ? 'stack' : 'side', first: L.first === 'msg' ? 'msg' : 'feed' }; };
-const socMsgShown = () => S.view === 'social' && S.socFull !== 'feed' && !!$('#main > .soc');
+const socMsgShown = () => onPage('social') && S.socFull !== 'feed' && !!socRoot();
 const socNotReady = e => /isn.t available yet|no such table|feed_not_ready|^Server error$/i.test(String(e || '').trim()); /* "Server error": the worker live today, before 022/023 and this worker's 503 */
 const socErrBox = (err, again) => socNotReady(err) ? `<div class="soc-empty">${ico('social', 34)}<h3>The feed isn't available yet</h3><p>Compass is still setting it up on the server. Check back soon.</p></div>`
   : `<div class="soc-empty sm"><p>${esc(err)}</p>${again ? `<button class="btn sm" data-act="${again}">Try again</button>` : ''}</div>`;
@@ -16583,7 +16637,7 @@ document.addEventListener('input', e => { const t = e.target, D = UI.soc.draft; 
 function mfEls() { let f = $('#msgfab'); if (!f) { f = document.createElement('button'); f.id = 'msgfab'; f.className = 'msgfab'; f.dataset.act = 'mf-toggle'; f.hidden = true; f.setAttribute('aria-label', 'Messages'); document.body.appendChild(f);
   const p = document.createElement('section'); p.id = 'msgfloat'; p.className = 'msgfloat'; p.hidden = true; p.setAttribute('aria-label', 'Messages'); document.body.appendChild(p); } return [f, $('#msgfloat')]; }
 function mfSync() {
-  if (typeof CDW !== 'undefined' && CDW.child) return; const [f, p] = mfEls(); const onSoc = S.view === 'social' && !!$('#main > .soc'), blocked = !!UI.modal || !!UI.vw || (S.view === 'cd' && !S.cd.home) || document.documentElement.dataset.form === 'phone';
+  if (typeof CDW !== 'undefined' && CDW.child) return; const [f, p] = mfEls(); const onSoc = onPage('social') && !!socRoot(), blocked = !!UI.modal || !!UI.vw || (S.view === 'cd' && !S.cd.home) || document.documentElement.dataset.form === 'phone';
   const n = UI.socBadge || 0, can = !blocked && !(onSoc && S.socFull !== 'feed'), showFab = can && (n > 0 || (!onSoc && !!S.msgFloat)), open = showFab && !onSoc && !!S.msgFloat; /* only with unread messages (or while its panel is open); the corner is reserved either way */
   if (document.body.classList.contains('mf-zone') !== can) document.body.classList.toggle('mf-zone', can);
   if (f.hidden !== !showFab) f.hidden = !showFab; if (p.hidden !== !open) p.hidden = !open; f.classList.toggle('on', open); f.setAttribute('aria-expanded', String(open));
@@ -16593,7 +16647,7 @@ function mfSync() {
 }
 setInterval(() => { try { mfSync(); } catch (e) { } }, 300);
 function mfAct(a) {
-  if (a === 'mf-toggle') { if (S.view === 'social' && $('#main > .soc')) { socNav('msg'); return; } S.msgFloat = !S.msgFloat; save(); mfSync(); if (S.msgFloat) { msgPaint(); const t = $('#msgfloat #soc-mtext') || $('#msgfloat #msg-pin') || $('#msgfloat .sm-row'); if (t) t.focus(); } else { const f = $('#msgfab'); if (f) f.focus(); } }
+  if (a === 'mf-toggle') { if (onPage('social') && socRoot()) { if (popOn('social')) popFront('social', true); socNav('msg'); return; } S.msgFloat = !S.msgFloat; save(); mfSync(); if (S.msgFloat) { msgPaint(); const t = $('#msgfloat #soc-mtext') || $('#msgfloat #msg-pin') || $('#msgfloat .sm-row'); if (t) t.focus(); } else { const f = $('#msgfab'); if (f) f.focus(); } }
   else if (a === 'mf-close') { S.msgFloat = false; save(); mfSync(); }
   else if (a === 'mf-page') { S.msgFloat = false; S.socFull = S.socFull === 'feed' ? '' : S.socFull; save(); act('nav', { dataset: { view: 'social' } }); }
 }
@@ -16802,7 +16856,7 @@ UI.vet = UI.vet || { loaded: false, v: null, busy: false };
 async function rgEnsure(force) { const R = UI.rg; if (R.busy || (!force && R.list && R.region !== undefined)) return; R.busy = true;
   const [a, b] = await Promise.all([R.list ? { ok: true, data: { countries: R.list, states: R.states } } : srvJson('GET', '/v1/regions').catch(() => null), socIn() ? srvJson('GET', '/v1/me/region').catch(() => null) : null]);
   R.busy = false; if (a && a.ok) { R.list = a.data.countries; R.states = a.data.states || {}; } if (b && b.ok) { R.region = b.data.region; R.on = b.data.on !== false; }
-  if (S.view === 'settings') refresh(); else if (S.view === 'social') socPaintFeed(); }
+  if (onPage('settings')) refresh(); else if (onPage('social')) socPaintFeed(); }
 function rgStateOpts(c, sel) { const l = (UI.rg.states || {})[c] || []; return l.length ? `<option value="">Whole country</option>${l.map(s => `<option value="${esc(s.code)}"${s.code === sel ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}` : ''; }
 function rgPickerHTML(id) { const R = UI.rg, cur = R.region || {}; if (!R.list) { rgEnsure(); return `<span class="faint small">Loading…</span>`; }
   return `<div class="rg-pick" id="${id}"><select class="field" id="rg-c" aria-label="Country"><option value="">Choose a country</option>${R.list.map(c => `<option value="${esc(c.code)}"${c.code === cur.country ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
@@ -16812,7 +16866,7 @@ document.addEventListener('change', e => { const t = e.target; if (!(t instanceo
 async function rgSave(clear) { const c = clear ? '' : ($('#rg-c') || {}).value || '', s = clear ? '' : ($('#rg-s') || {}).value || ''; if (!clear && !c) return toast('Choose a country first.');
   const r = await srvJson('POST', '/v1/me/region', clear ? { country: null } : { country: c, state: s || null }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t save your region.');
   UI.rg.region = r.data.region; UI.rg.open = false; toast(clear ? 'Region cleared.' : 'Region saved: ' + r.data.region.name + '.'); socFeedStale(); const F = UI.soc.feeds.region; if (F) F.loaded = false;
-  if (S.view === 'settings') refresh(); else if (S.view === 'social') { socPaintFeed(); if (socFeedKey() === 'region') socFeedLoad(); } }
+  if (onPage('settings')) refresh(); else if (onPage('social')) { socPaintFeed(); if (socFeedKey() === 'region') socFeedLoad(); } }
 function rgSetRow() { const R = UI.rg; if (!socIn()) return '';
   return setRow('Region', 'Your country, and your state where the list has them, decides what the Regional view of The Stream shows. Nothing more precise is stored.', rgPickerHTML('rg-set'), R.region ? R.region.name : 'Not set'); }
 function stmRegionHTML(F) { const R = UI.rg; if (!R.list || R.region === undefined) rgEnsure();
@@ -17109,7 +17163,7 @@ async function msgAudLib(id) { const f = msgFileById(id); let g; try { g = await
 /* drop a picture or a song on the messages panel: it waits in the composer */
 /* A file dragged over the window while Messages is open attaches to the open chat (owner, 2026-12-01): the Library's import overlay never shows there. */
 const msgDropOn = e => { if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files') || UI.modal) return false; const t = e.target instanceof Element ? e.target : null; if (t && t.closest('.soc-feed')) return false;
-  const fl = $('#msgfloat'); return (S.view === 'social' && !!$('#main > .soc')) || !!(S.msgFloat && fl && !fl.hidden) || !!(t && t.closest('.msgbox')); };
+  const fl = $('#msgfloat'); return (onPage('social') && !!socRoot()) || !!(S.msgFloat && fl && !fl.hidden) || !!(t && t.closest('.msgbox')); };
 addEventListener('dragover', e => { if (!msgDropOn(e)) return; e.preventDefault(); e.stopImmediatePropagation(); e.dataTransfer.dropEffect = 'copy'; const d = $('#drop'); if (d) d.hidden = true; const M = msgM(), box = $('.msgbox'); if (box && M && M.open) box.classList.add('mb-drop'); }, true);
 addEventListener('dragleave', e => { if (!e.relatedTarget) { const box = $('.msgbox'); if (box) box.classList.remove('mb-drop'); const d = $('#drop'); if (d) d.hidden = true; } }, true);
 addEventListener('drop', e => { if (!msgDropOn(e)) return; const box = $('.msgbox'); if (box) box.classList.remove('mb-drop'); e.preventDefault(); e.stopImmediatePropagation(); const d = $('#drop'); if (d) d.hidden = true; if (!e.dataTransfer.files.length) return; const M = msgM(); if (!M || M.st !== 'ready') return toast(M ? 'Turn on messages first' : 'Sign in to send files'); if (!M.open) return toast('Open a chat to send a file'); msgAttach(e.dataTransfer.files[0]); }, true);
@@ -17817,7 +17871,7 @@ function socDraftClear() { const uid = socDraftUid(); clearTimeout(UI.soc.draftT
 async function socDraftBoot() { const uid = socDraftUid(); if (!uid || UI.soc.draftBoot === uid) return; UI.soc.draftBoot = uid;
   try { UI.soc.drafts = (await DRDB.get('list:' + uid)) || []; const d = await DRDB.get('cur:' + uid);
     if (d && !socDraftEmpty(d) && socDraftEmpty(socDraftOf(UI.soc.draft))) { UI.soc.draft = await socDraftFrom(d); UI.soc.draftSig = socDraftSig(d); } } catch (e) { UI.soc.drafts = UI.soc.drafts || []; }
-  if (S.view === 'social' && socScr().k === 'feed') socPaintFeed(); }
+  if (onPage('social') && socScr().k === 'feed') socPaintFeed(); }
 async function socDraftsPut(L) { UI.soc.drafts = L.slice(0, 20); const uid = socDraftUid(); if (uid) { try { await DRDB.put('list:' + uid, UI.soc.drafts); } catch (e) { toast('Couldn\'t keep the draft on this computer'); } } }
 async function socDraftKeep(parts) { await socDraftsPut([{ ...socDraftOf({ text: parts[0] || '', thread: parts.slice(1) }) }, ...(UI.soc.drafts || [])]); socPaintFeed(); }
 const socDraftLabel = d => { const t = String(d.text || (d.thread || [])[0] || '').replace(/\s+/g, ' ').trim(); return (t ? (t.length > 42 ? t.slice(0, 40) + '…' : t) : d.poll ? 'A poll' : (d.pics || []).length ? 'Pictures' : d.quote ? 'A quote post' : 'Draft') + ' · ' + socAgo(d.at || Date.now()); };
@@ -17894,7 +17948,7 @@ async function flOpen(file) {
   if (!file || !(window.tpDesktop && tpDesktop.flp)) return; const r = await tpDesktop.flp.open(file, flExe());
   if (!r || !r.ok) { const er = (r && r.error) || "Couldn't open that project"; if (DAW_LOST.test(er)) return dawFind('fl', () => flOpen(file)); return toast(er); }
   if (/\.flp$/i.test(file)) { S.flOpened = [{ path: file, time: Date.now() }, ...(S.flOpened || []).filter(x => x.path !== file)].slice(0, 20); save(); }
-  toast('Opening ' + file.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '') + ' in FL Studio'); UI.lRecent = null; if (UI.flScreen) flLoad(); else if (S.view === 'launcher') renderMain();
+  toast('Opening ' + file.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '') + ' in FL Studio'); UI.lRecent = null; if (UI.flScreen) flLoad(); else if (onPage('launcher')) pageRedraw('launcher');
 }
 /* FL Studio screen: tabs (Recent, All projects, Zipped loops, Backups), one toolbar, a compact list, 12 per page */
 const FL_TABS = [['recent', 'Recent'], ['flp', 'All projects'], ['zip', 'Zipped loops'], ['backup', 'Backups'], ['tpl', 'Templates']];
@@ -18019,7 +18073,7 @@ function flRemap(r) {
   S.flNewRecent = (S.flNewRecent || []).map(o => o.path ? { ...o, path: map(o.path) } : o);
   const M = {}; for (const [key, v] of Object.entries(S.flMarks || {})) { const np = map(key.replace(/\//g, sep)); M[flKey(np)] = v; } S.flMarks = M; // keys are lower-case, so compare through nk
   try { if (typeof window.coRenamed === 'function') window.coRenamed(r.from, r.to); } catch (e) { }
-  save(); UI.lRecentStale = true; UI.lRecent = null; UI.flAll = UI.flZip = UI.flBak = UI.flTpl = null; if (UI.flScreen) { flLoad(); flAllPaint(); } else if (S.view === 'launcher') renderMain();
+  save(); UI.lRecentStale = true; UI.lRecent = null; UI.flAll = UI.flZip = UI.flBak = UI.flTpl = null; if (UI.flScreen) { flLoad(); flAllPaint(); } else if (onPage('launcher')) pageRedraw('launcher');
 }
 async function flRename(file) {
   if (!(window.tpDesktop && tpDesktop.flProj)) return toast(FL_NEEDS);
@@ -18067,12 +18121,12 @@ async function flNewGo() {
   if (song) { const tr = trk(cowId(song.id)) || song; tr.links = [...(tr.links || []), { daw: 'fl', path: r.flp, role: (tr.links || []).length ? 'Instrumental' : 'Song', at: Date.now() }]; }
   S.flOpened = [{ path: r.flp, time: Date.now() }, ...(S.flOpened || [])].slice(0, 20);
   if (src.path) S.flNewRecent = [{ kind: src.kind, path: src.path }, ...(S.flNewRecent || []).filter(x => x && x.path !== src.path)].slice(0, 6);
-  save(); refresh(); UI.lRecentStale = true; UI.flAll = UI.flZip = null; if (UI.flScreen) { flLoad(); flAllPaint(); } else if (S.view === 'launcher') renderMain();
+  save(); refresh(); UI.lRecentStale = true; UI.flAll = UI.flZip = null; if (UI.flScreen) { flLoad(); flAllPaint(); } else if (onPage('launcher')) pageRedraw('launcher');
   if (r.openError) { if (DAW_LOST.test(r.openError)) dawFind('fl'); else toast('Created ' + name + (song ? ' and linked it to ' + dispTitle(song) : '') + '. ' + r.openError); } else toast('Created ' + name + (song ? ' and linked it to ' + dispTitle(song) : ''));
 }
 /* Launcher data arrives after the page opens (scan, icons, recent projects). Updates wait until the opening animation is done
    and are merged into one, so the page never jumps while it slides in. */
-function launcherLater() { clearTimeout(launcherLater.t); const wait = Math.max(0, (renderMain.enteredAt || 0) + 460 - Date.now()); launcherLater.t = setTimeout(() => { if (S.view === 'launcher' && !UI.flScreen) renderMain(); }, wait + 30); }
+function launcherLater() { clearTimeout(launcherLater.t); const wait = Math.max(0, (renderMain.enteredAt || 0) + 460 - Date.now()); launcherLater.t = setTimeout(() => { if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); }, wait + 30); }
 async function renderLauncher(m) {
   const desk = window.tpDesktop && tpDesktop.daw; S.daws = S.daws || {};
   if (UI.flScreen) return renderFlScreen(m);
@@ -18269,7 +18323,7 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => app
    roundness, and whether it uses 3D buttons and the cover shadow, with a light and a dark version. Kept in S.prefs.myThemes; the one in use
    is S.prefs.myTheme (S.prefs.skin holds its base, so everything that asks for the style, the phone included, still gets a built-in one).
    It is applied as CSS variables on <html>. The App theme editor is a screen inside Settings. */
-function teOn() { return !!(typeof UI !== 'undefined' && UI.te && S.view === 'settings'); } /* the editor is open: it previews its draft */
+function teOn() { return !!(typeof UI !== 'undefined' && UI.te && onPage('settings')); } /* the editor is open: it previews its draft */
 const myThemes = () => Array.isArray((S.prefs || {}).myThemes) ? S.prefs.myThemes : [];
 const myTheme = id => id ? myThemes().find(t => t.id === id) || null : null;
 const myActive = () => myTheme((S.prefs || {}).myTheme);
@@ -18442,12 +18496,12 @@ function teAct(a, el) {
   }
   return true;
 }
-document.addEventListener('input', e => { const t = e.target; if (!UI.te || !t || !t.closest || !t.closest('#main')) return;
+document.addEventListener('input', e => { const t = e.target; if (!UI.te || !t || !t.closest || !t.closest('#main, .popw-body')) return;
   if (t.dataset.tec) { const k = t.dataset.tec, d = UI.te.d, v = d[UI.te.tone] = d[UI.te.tone] || {}; v[k] = t.value; const sw = t.closest('.te-sw'); if (sw) sw.style.setProperty('--sw', t.value); const h = $(`[data-teh="${k}"]`); if (h) h.textContent = t.value; teLive(); }
   else if (t.id === 'te-r') { UI.te.d.radius = +t.value; const o = $('#te-rv'); if (o) o.textContent = t.value + ' px'; teLive(); }
   else if (t.id === 'te-fq') { UI.te.fq = t.value; const l = $('#te-flist'); if (l) l.innerHTML = teFontList(); }
   else if (t.id === 'te-name') UI.te.d.name = t.value; });
-document.addEventListener('change', e => { const t = e.target; if (!UI.te || !t || !t.closest || !t.closest('#main')) return;
+document.addEventListener('change', e => { const t = e.target; if (!UI.te || !t || !t.closest || !t.closest('#main, .popw-body')) return;
   if (t.dataset.tec || t.id === 'te-r') teRender(); /* the labels ("Your colour", Reset) catch up */
   else if (t.id === 'te-which') { const go = () => teOpen(t.value); if (teDirty()) askSure('Leave without saving?', 'Your changes to ' + (UI.te.d.name || 'this theme') + ' are not saved.', 'Leave').then(ok => { if (ok) go(); else teRender(); }); else go(); }
   else if (t.id === 'te-name') { const n = t.value.trim().slice(0, 40); if (!n) { t.value = UI.te.d.name = (myTheme(UI.te.id) || {}).name || teNextName(); return; } UI.te.d.name = n; const s = myTheme(UI.te.id); if (s && s.name !== n) { s.name = n; const was = JSON.parse(UI.te.saved); was.name = n; UI.te.saved = JSON.stringify(was); save(); toast('Renamed to ' + n); teRender(); } } }); /* renaming a saved theme saves the new name */
@@ -19625,7 +19679,7 @@ async function cloudSetPull() { const C = CLD(); if (!C || cloudSetPull.busy) re
     save(); cloudPaint();
     if (R.on && !was) { cloudStart(); cloudSync(true); toast('The cloud library was turned on from ' + from + '. ' + (cloudPick() ? plural(cloudCols().length, 'project') + ' will sync.' : 'Your whole library will sync.')); }
     else if (!R.on && was) { clearInterval(cloudStart.t); toast('The cloud library was turned off from ' + from + '. Nothing was deleted.'); }
-    if (S.view === 'settings' || S.view === 'collection') renderMain(); return true;
+    if (onPage('settings') || S.view === 'collection') renderMain(); return true;
   } finally { cloudSetPull.busy = false; } }
 const cloudSoon = () => { if (!CLD()) return; clearTimeout(cloudMeta.t); cloudMeta.t = setTimeout(cloudMeta, 5000); if (!(S.cloud && S.cloud.on)) return; clearTimeout(cloudSoon.t); cloudSoon.t = setTimeout(() => cloudSync(), 90e3); }; // the list right away, files a bit later
 async function cloudMeta() { // name, tracklist, cover and details of every project: small and quick, and on whenever you're signed in
@@ -19669,7 +19723,7 @@ const navDragClean = () => { UI.navDrag = null; $$('.nav-dragging, .nav-before, 
 ['dragend', 'drop'].forEach(k => document.addEventListener(k, () => setTimeout(navDragClean, 0), true)); document.addEventListener('pointerdown', () => { if (document.querySelector('.nav-dragging')) navDragClean(); }, true);
 function caCount() { const n = $('#ca-n'); if (n) n.textContent = $$('#ca-list [data-caid]:checked').length + ' chosen'; }
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.caid) caCount(); });
-function cloudPaint() { if (S.view === 'settings') { const el = $('#cloudrow'); if (el) el.outerHTML = cloudRow(); } }
+function cloudPaint() { if (onPage('settings')) { const el = $('#cloudrow'); if (el) el.outerHTML = cloudRow(); } }
 function cloudRow() {
   const c = S.cloud || {}, i = c.info || {}, gb = b => (b / 1024 ** 3).toFixed(b > 1024 ** 3 ? 1 : 2) + ' GB';
   const desc = !c.on ? 'Names, covers and tracklists sync while you are signed in. Turn this on to also upload songs.' : UI.cloudProg ? cloudProgHTML() : UI.cloudMsg ? esc(UI.cloudMsg) : `${i.limit ? gb(i.bytes || 0) + ' of ' + gb(i.limit) + ' used' : 'On'}${i.trialEnds ? ' · free week ends ' + new Date(i.trialEnds).toLocaleDateString() : ''}${c.at ? ' · synced ' + new Date(c.at).toLocaleString() : ''}`
@@ -19678,10 +19732,10 @@ function cloudRow() {
   const auto = !!(c.on && !cloudPick()); /* owner: one simple switch: on = everything syncs by itself (cloud library on, Full sync) */
   return `<div id="cloudrow">${setRow('Auto sync', auto ? 'On: every project, album and CD design syncs to your cloud by itself.' : 'Off: turn it on and everything syncs to your cloud by itself.', `<button class="switch" role="switch" aria-checked="${auto}" aria-label="Auto sync" data-act="cloud-auto"></button>`)}${setRow('Cloud library', desc, c.on ? `<div class="crow"><button class="btn sm" data-act="cloud-now">Sync now</button><button class="btn sm" data-act="cloud-off">Turn off</button></div>` : `<button class="btn sm primary" data-act="cloud-on">Turn on</button>`)}${scope}</div>`;
 }
-async function acctLoad() { if (!(window.tpDesktop && tpDesktop.account)) return; try { UI.acct = await tpDesktop.account.status(); } catch (e) { UI.acct = null; } if (UI.acct && UI.acct.signedIn) setTimeout(drwPlanLoad, 800); /* bh-drawer-cloud: the plan, from the worker */ if (UI.acct && UI.acct.signedIn && !UI.acctSrv) { if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => { if (!UI.modal) openModal('onboard'); }, 1500); } if (UI.acct && !UI.acct.signedIn) { UI.acctProfile = null; UI.acctSrv = null; } acctChip(); if (UI.acct && UI.acct.signedIn) { tokSync(); cloudStart(); hubStart(); } else hubStop(); if (S.view === 'settings') renderMain(); }
+async function acctLoad() { if (!(window.tpDesktop && tpDesktop.account)) return; try { UI.acct = await tpDesktop.account.status(); } catch (e) { UI.acct = null; } if (UI.acct && UI.acct.signedIn) setTimeout(drwPlanLoad, 800); /* bh-drawer-cloud: the plan, from the worker */ if (UI.acct && UI.acct.signedIn && !UI.acctSrv) { if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => { if (!UI.modal) openModal('onboard'); }, 1500); } if (UI.acct && !UI.acct.signedIn) { UI.acctProfile = null; UI.acctSrv = null; } acctChip(); if (UI.acct && UI.acct.signedIn) { tokSync(); cloudStart(); hubStart(); } else hubStop(); if (onPage('settings')) pageRedraw('settings'); }
 const myArtist = () => (S.concept.artist && S.concept.artist !== 'Artist Name' ? S.concept.artist.trim() : '');
 async function acctSignIn() {
-  toast('Finish signing in in your browser…'); UI.acctBusy = true; if (S.view === 'settings') renderMain();
+  toast('Finish signing in in your browser…'); UI.acctBusy = true; if (onPage('settings')) pageRedraw('settings');
   const r = await tpDesktop.account.signIn(); UI.acctBusy = false;
   if (!r || !r.ok) { toast("Couldn't sign in: " + ((r && r.error) || 'unknown error')); return acctLoad(); }
   UI.acctProfile = null; UI.acctSrv = null; UI.acct = { ...(UI.acct || {}), signedIn: true, uid: r.uid || (UI.acct || {}).uid }; if (await profSync() && (!UI.acctProfile.username || !UI.acctProfile.roles)) setTimeout(() => openModal('onboard'), 500);
@@ -19706,7 +19760,7 @@ function socMeChanged(old, p) {
     if (Array.isArray(o)) { for (const x of o) walk(x, d + 1); return; } for (const k in o) { if (k === 'known' || typeof o[k] !== 'object') continue; walk(o[k], d + 1); } };
   try { walk(UI.soc, 0); walk(UI.stm, 0); if (typeof SB !== 'undefined' && SB.known) SB.known.forEach(x => walk(x, 0)); (UI.soc.stack || []).forEach(sc => { if (sc.h === oh) sc.h = nh; }); } catch (e) { }
   if (!n && oh === nh) return;
-  if (S.view === 'social') { try { socPaintFeed(); socHeads(); stmTabsPaint(); const M = msgM(); if (M && M.st === 'ready') msgPaint(); } catch (e) { } }
+  if (onPage('social')) { try { socPaintFeed(); socHeads(); stmTabsPaint(); const M = msgM(); if (M && M.st === 'ready') msgPaint(); } catch (e) { } }
 }
 /* fx-profloss: if your picture or header fails to load (offline blip, a slow network), look again a few times, then re-read the profile; it only ever changes what is SHOWN: the empty stand-in is never written back to the server */
 function picGuard(kind, n = 0) { const P = UI.acctProfile, url = P && P[kind]; if (!url || /^data:/.test(url)) return; const im = new Image(), tag = url;
@@ -19717,7 +19771,7 @@ function profSet(p) { const old = UI.acctSrv ? { handle: UI.acctSrv.handle } : n
 /* fx-profloss: your profile is "loaded" only when the server's copy is in UI.acctSrv. A failed or slow first read used to leave a blank stand-in that the Edit form
    filled its boxes from, so Save sent every field empty and wiped the real profile. Now a failed read keeps retrying (2, 5, 15, 45, 120 s), and nothing is saved before it works. */
 const profReady = () => !!UI.acctSrv;
-function profRetry(n = 0) { clearTimeout(UI.profRT); if (UI.acctSrv || !(UI.acct && UI.acct.signedIn) || n > 4) return; UI.profRT = setTimeout(async () => { if (UI.acctSrv || !(UI.acct && UI.acct.signedIn)) return; if (!(await profSync(n + 1)) ) return; if (S.view === 'settings') renderMain(); if (UI.pf && UI.modal && UI.modal.kind === 'profile') pfLoad(); }, [2000, 5000, 15000, 45000, 120000][n]); }
+function profRetry(n = 0) { clearTimeout(UI.profRT); if (UI.acctSrv || !(UI.acct && UI.acct.signedIn) || n > 4) return; UI.profRT = setTimeout(async () => { if (UI.acctSrv || !(UI.acct && UI.acct.signedIn)) return; if (!(await profSync(n + 1)) ) return; if (onPage('settings')) pageRedraw('settings'); if (UI.pf && UI.modal && UI.modal.kind === 'profile') pfLoad(); }, [2000, 5000, 15000, 45000, 120000][n]); }
 window.addEventListener('online', () => { if (!UI.acctSrv && UI.acct && UI.acct.signedIn) profSync(); }); window.addEventListener('focus', () => { if (!UI.acctSrv && UI.acct && UI.acct.signedIn && !UI.profBusy) profSync(); });
 function profSync(n = 0) { if (UI.profP) return UI.profP; UI.profBusy = true; return UI.profP = profSync1(n).finally(() => { UI.profBusy = false; UI.profP = null; }); }
 async function profSync1(n) { const r = await srvJson('GET', '/v1/me/profile'); if (!(r && r.ok && r.data && r.data.profile)) { if (!UI.acctSrv) { UI.acctProfile = { _partial: true }; profRetry(n); } return false; }
@@ -19745,7 +19799,7 @@ function acctLibSync(now) {
   clearTimeout(acctLibT); if (!(UI.acct && UI.acct.signedIn && tpDesktop.account.library)) return;
   acctLibT = setTimeout(async () => { const m = libManifest(), c = `${m.albums.filter(a => !a.digital).length} projects · ${m.albums.filter(a => a.digital).length} digital albums · ${m.songs.length} songs`;
     const r = await tpDesktop.account.library(JSON.stringify(m), c, APP_VERSION); if (r && r.ok) { S.acctLib = { at: r.at, counts: c }; save.inLib = true; save(); save.inLib = false; } else if (now) toast("Could not save your library list: " + ((r && r.error) || 'unknown error'));
-    if (now && r && r.ok) toast('Library list saved to your account'); if (S.view === 'settings') renderMain(); }, now ? 0 : 60000);
+    if (now && r && r.ok) toast('Library list saved to your account'); if (onPage('settings')) pageRedraw('settings'); }, now ? 0 : 60000);
 }
 /* usernames: picked once you sign in; reserved ones are held and awarded on the Compass release site */
 function acctUserRow() { const u = (UI.acctProfile || {}).username;
@@ -19824,7 +19878,7 @@ function artOpen(h, o = {}) { // o.prof {h, tab}: opened from a profile window (
 async function artLoad(h) { const A = UI.ag; if (!A || A.h !== h) return; const r = await apiGet('/v1/artist/' + encodeURIComponent(h)); if (UI.ag !== A) return;
   if (r && r.ok && r.data && r.data.handle) { A.d = r.data; A.err = null; (UI.agCache = UI.agCache || {})[h] = r.data; } else if (!A.d) A.err = (r && r.error) || "Couldn't load this artist";
   if (A.wantEdit && A.d && A.d.self) { A.wantEdit = false; agEditOpen(); return; } /* from the profile window's Edit Artist profile */
-  if (S.view === 'store' && UI.ag === A && !UI.srvOpen && !A.cd && !A.edit) renderMain(); }
+  if (onPage('store') && UI.ag === A && !UI.srvOpen && !A.cd && !A.edit) pageRedraw('store'); }
 /* the project page's artist name: opens that artist's Artist profile. A Store album you own names its artist's @handle; otherwise the Library's artist links, who you follow, and the name as a handle
    (sxteen ways -> @sxteenways). When no Compass artist matches: Find this artist (the Store) and Edit artists. */
 async function projArtistOpen(el, id, name) { const c = col(id), r = el.getBoundingClientRect(), ed = c && !isMine(c) && !isFrozen(c);
@@ -19849,7 +19903,7 @@ async function agFollow() { const A = UI.ag, d = A && A.d; if (!d || d.self) ret
   if (!r || !r.ok) return toast((r && r.error) || "Couldn't reach Compass. Try again.");
   const was = d.following; d.following = r.data ? r.data.following ?? null : null; const dn = (was === 'ok' ? -1 : 0) + (d.following === 'ok' ? 1 : 0); d.followers = Math.max(0, (d.followers || 0) + dn); if (UI.acctSrv && UI.acctSrv.counts) UI.acctSrv.counts.following = Math.max(0, (UI.acctSrv.counts.following || 0) + dn);
   S.follows = (S.follows || []).filter(f => !sameArt(f.name, d.name)); if (d.following) S.follows.push({ name: d.name, user: d.handle, at: Date.now() }); save(); // the Store's Follow buttons agree
-  toast(on ? 'Unfollowed ' + d.name : d.following === 'pending' ? 'Asked to follow ' + d.name : 'Following ' + d.name); if (S.view === 'store' && UI.ag === A) renderMain();
+  toast(on ? 'Unfollowed ' + d.name : d.following === 'pending' ? 'Asked to follow ' + d.name : 'Following ' + d.name); if (onPage('store') && UI.ag === A) pageRedraw('store');
 }
 // Play: the top songs from albums you own; nothing owned yet: the album to get, the way the Store sells it
 function agPlay(from, shuf) { const d = UI.ag && UI.ag.d; if (!d) return; const ids = agTopIds(d);
@@ -19971,7 +20025,7 @@ function presPayload() {
   return body; }
 async function presLoad() { const P = UI.pres = UI.pres || {}; if (P.loading) return; P.loading = true; const r = await srvJson('GET', '/v1/me/presence').catch(() => null); P.loading = false;
   if (r && r.ok && r.data) { P.loaded = true; P.unavail = false; P.hidden = !!r.data.hidden; P.admin = !!r.data.adminHidden; presRepaint(); } else P.retry = Date.now() + 60000; }
-function presRepaint() { if (S.view === 'settings') renderMain(); if (UI.modal && UI.modal.kind === 'profile') pfPaint(); }
+function presRepaint() { if (onPage('settings')) pageRedraw('settings'); if (UI.modal && UI.modal.kind === 'profile') pfPaint(); }
 function presTick(force) { const P = UI.pres = UI.pres || {};
   if (!apSigned()) { if (P.loaded || P.last) UI.pres = {}; return; }
   if (!P.loaded) { if (!P.loading && (!P.retry || Date.now() > P.retry)) presLoad(); return; }
@@ -20600,13 +20654,13 @@ function obCloud(k) { const on = !!(S.cloud && S.cloud.on);
 function obAct(b) { const a = b.dataset.ob, k = b.dataset.k;
   if (a === 'next') obGo(1); else if (a === 'back') obGo(-1); else if (a === 'finish') obClose('done'); else if (a === 'skip') obClose('skip');
   else if (a === 'cloud') obCloud(k);
-  else if (a === 'pdir') tpDesktop.pdir.pick(S.pdirDefault).then(d => { if (!d) return; S.pdirDefault = d; save(); obPaint(); if (S.view === 'settings') renderMain(); toast('Projects save to ' + d); });
+  else if (a === 'pdir') tpDesktop.pdir.pick(S.pdirDefault).then(d => { if (!d) return; S.pdirDefault = d; save(); obPaint(); if (onPage('settings')) pageRedraw('settings'); toast('Projects save to ' + d); });
   else if (a === 'cdnav') { act('nav-vis', { dataset: { k: 'cd' } }); obPaint(); }
   else if (a === 'cdgo') obClose('done', 'go-cdcreator');
   else if (a === 'copy') { if (navigator.clipboard) navigator.clipboard.writeText(OB_APP).then(() => toast('Link copied'), () => toast('Select the link and copy it')); } }
 document.addEventListener('click', e => { const box = $('#obw'); if (!OB.on || !box || !(e.target instanceof Element) || !box.contains(e.target)) return;
   const b = e.target.closest('[data-ob]'); if (b) { if (!b.disabled) obAct(b); return; }
-  if (e.target.closest('.ob-card [data-act]')) setTimeout(() => { obPaint(); if (S.view === 'settings') renderMain(); }, 0); /* a real setting (style, light or dark, Playback sync): redraw the step after it applies */ }, true);
+  if (e.target.closest('.ob-card [data-act]')) setTimeout(() => { obPaint(); if (onPage('settings')) pageRedraw('settings'); }, 0); /* a real setting (style, light or dark, Playback sync): redraw the step after it applies */ }, true);
 addEventListener('keydown', e => { if (!OB.on || UI.modal || UI.vw || $('#ctx') || e.ctrlKey || e.metaKey || e.altKey) return; const ae = document.activeElement;
   if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); obClose('skip'); return; }
   if (e.key !== 'Enter' || e.shiftKey || e.repeat) return; if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
@@ -22200,7 +22254,7 @@ async function coAccept(inv, code) { if (coAccept.busy) return false; coAccept.b
     else { toast(d.already ? 'You are already in ' + d.name + '. Opening it' : 'You joined ' + d.name + '. It is in your Projects'); await coOpenPage(d.id); }
     return d; } finally { coAccept.busy = false; } }
 async function coDecline(inv) { const r = await coApi('POST', `/v1/collab/invites/${inv}/decline`, {}); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t decline'); (S.coAcc = S.coAcc || {})[inv] = 'declined'; save(); coRefreshUI(); }
-function coRefreshUI() { try { if (S.view === 'library' && S.libTab === 'shared') renderMain(); const s = socScr && socScr(); if (S.view === 'social' && s && s.k === 'notif') socPaintFeed(); if (UI.msgBox) msgPaint(); } catch (e) { } }
+function coRefreshUI() { try { if (onPage('library') && S.libTab === 'shared') pageRedraw('library'); const s = socScr && socScr(); if (onPage('social') && s && s.k === 'notif') socPaintFeed(); if (UI.msgBox) msgPaint(); } catch (e) { } }
 /* Join with a link: paste the invite link or its code */
 async function coJoin() { const v = await askText('Paste the invite link or code', '', 400); if (v == null || !String(v).trim()) return; const code = String(v).trim().split('/').pop(); const pv = await coApi('GET', '/v1/collab/invites/preview?code=' + encodeURIComponent(code)); if (!pv || !pv.ok) return toast((pv && pv.error) || 'That invite is not valid');
   const ok = await askSure('Join ' + pv.data.project + '?', (pv.data.owner.name || 'The owner') + ' invites you as ' + ((coS().roles.find(r => r.id === pv.data.role) || { name: 'a collaborator' }).name) + '. You will only see what they allow.', 'Join'); if (ok) await coAccept(null, code); }
@@ -22209,9 +22263,9 @@ async function coJoin() { const v = await askText('Paste the invite link or code
 async function coMine() { const r = await coApi('GET', '/v1/collab/mine'); if (r && r.ok) { coS().mine = r.data; r.data.shared.forEach(s => coPic(s.owner)); coSeed(r.data); } return r && r.ok ? r.data : null; }
 LIBTABS_EXTRA.push(['shared', () => { const m = coS().mine, n = m ? m.shared.filter(s => !s.parent).length : 0; return 'Collaborations' + (n ? ' · ' + n : ''); }]);
 LIBTABS_EXTRA.push(['notifs', () => 'Notifications' + (coS().unread ? ' · ' + coS().unread : '')]); /* owner: project notifications (invites, members, contributions) belong to the Library */
-LIBVIEWS.notifs = () => { const K = coS(); if (!K.ntAt || Date.now() - K.ntAt > 30000) { K.ntAt = Date.now(); if (K.unread) coApi('POST', '/v1/collab/notifications/read', {}).then(() => { K.unread = 0; }).catch(() => { }); coSync(true).then(() => { if (S.view === 'library' && S.libTab === 'notifs') renderMain(); }).catch(() => { }); } return `<section class="lib-notifs">${coNotifHTML()}</section>`; };
+LIBVIEWS.notifs = () => { const K = coS(); if (!K.ntAt || Date.now() - K.ntAt > 30000) { K.ntAt = Date.now(); if (K.unread) coApi('POST', '/v1/collab/notifications/read', {}).then(() => { K.unread = 0; }).catch(() => { }); coSync(true).then(() => { if (onPage('library') && S.libTab === 'notifs') pageRedraw('library'); }).catch(() => { }); } return `<section class="lib-notifs">${coNotifHTML()}</section>`; };
 
-LIBVIEWS.shared = () => { const K = coS(); if (coIn() && !K.mine && !K.busy.mine) { K.busy.mine = 1; coMine().finally(() => { K.busy.mine = 0; if (S.view === 'library' && S.libTab === 'shared') renderMain(); }); }
+LIBVIEWS.shared = () => { const K = coS(); if (coIn() && !K.mine && !K.busy.mine) { K.busy.mine = 1; coMine().finally(() => { K.busy.mine = 0; if (onPage('library') && S.libTab === 'shared') pageRedraw('library'); }); }
   const all = (K.mine && K.mine.shared) || [], tops = all.filter(s => !s.parent), folders = tops.filter(s => s.kind === 'folder'), projects = tops.filter(s => s.kind !== 'folder');
   const head = `<div class="co-top"><p class="faint">Projects and folders other people sent you for collaboration, with the files to download. Only what each owner allows is visible.</p><button class="btn" data-act="co-join">${ico('link', 15)} Join with a link</button></div>`;
   if (!coIn()) return head + '<div class="co-empty"><p>Sign in to your Compass account to see what was sent to you.</p></div>';
@@ -22508,7 +22562,7 @@ const coMk = c => c && c.co ? `<i class="co-mk" title="Collaboration with ${esc(
 async function coBlob(x) { const k = x.pid + '|' + x.key; if (COBLOB.has(k)) return COBLOB.get(k);
   const u = await coLink(x.pid, x.key, false); if (!u) return null; try { const r = await fetch(u); if (!r.ok) return null; const b = await r.blob(); COBLOB.set(k, b); return b; } catch (e) { return null; } }
 async function coPrime(t) { const x = t.co; if (!x || !x.key) return false; if (srcs[t.id]) return true; const b = await coBlob({ pid: x.pid, key: x.key }); if (!b) return false; srcs[t.id] = URL.createObjectURL(b); return true; }
-let coRefT = 0; const coRefreshLists = () => { clearTimeout(coRefT); coRefT = setTimeout(() => { try { if (UI.modal || $('#coov')) return; if (S.view === 'library' || S.view === 'collection') renderMain(); renderSide(); } catch (e) { } }, 250); };
+let coRefT = 0; const coRefreshLists = () => { clearTimeout(coRefT); coRefT = setTimeout(() => { try { if (UI.modal || $('#coov')) return; if (onPage('library') || S.view === 'collection') renderMain(); renderSide(); } catch (e) { } }, 250); };
 const coSrcId = (pid, key) => { const z = pid + '|' + key; return 'cdimg:co' + hash(z).toString(36) + hash([...z].reverse().join('')).toString(36); };
 /* the owner's project, built here from what was published (a stub from the list while the full one is on its way) */
 function coMat(D) {
@@ -22940,7 +22994,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
       if (!roles.length) return err('Pick at least one.'); el.disabled = true;
       if (!P.username) { const r = await srvJson('POST', '/v1/me/handle', { handle: ($('#ob-name') || {}).value || '' }); if (!r || !r.ok) { el.disabled = false; return err((r && r.error) || "Couldn't claim that name"); } profSet(r.data.profile); }
       const r2 = await srvJson('PUT', '/v1/me/profile', { roles }); if (!r2 || !r2.ok) { el.disabled = false; return err((r2 && r2.error) || "Couldn't save"); }
-      const P2 = profSet(r2.data.profile); closeModal(); toast('Welcome, @' + P2.username); msgAutoStart(); if (S.view === 'settings') renderMain(); })(); break;
+      const P2 = profSet(r2.data.profile); closeModal(); toast('Welcome, @' + P2.username); msgAutoStart(); if (onPage('settings')) pageRedraw('settings'); })(); break;
     case 'acct-roles': openModal('onboard'); break;
     case 'acct-pic': $('#acctpic').click(); break;
     case 'acct-name': { const v = ($('#acct-name') || {}).value || ''; srvJson('POST', '/v1/me/handle', { handle: v }).then(r => { if (!r || !r.ok) return toast((r && r.error) || "Couldn't claim that name"); const P = profSet(r.data.profile); toast('You are @' + P.username); msgAutoStart(); renderMain(); }); break; }
@@ -23053,14 +23107,14 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'store-cd': viewerFor(id, { store: true, list: S.cols.filter(c => c.release && c.release.cd != null && !c.archived).map(c => c.id) }); break;
     case 'daw-rescan': UI.dawScan = null; S.dawHidden = []; save(); renderMain(); break;
     case 'fl-screen': UI.flScreen = true; UI.flRecent = null; UI.flAll = null; UI.flZip = null; UI.flBak = null; UI.flPage = 1; UI.flQ = ''; renderMain(); break;
-    case 'fl-star': { const on = !flMark(k).fav; flSetMark(k, 'fav', on); toast(on ? 'Added to favorites' : 'Removed from favorites'); flAllPaint(); if (S.view === 'launcher' && !UI.flScreen) renderMain(); break; }
+    case 'fl-star': { const on = !flMark(k).fav; flSetMark(k, 'fav', on); toast(on ? 'Added to favorites' : 'Removed from favorites'); flAllPaint(); if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); break; }
     case 'fl-more': { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, flMenu(k, el.dataset.tab || flTab())); break; }
-    case 'fl-hide': case 'fl-unhide': flSetMark(k, 'hide', a === 'fl-hide'); toast(a === 'fl-hide' ? 'Hidden. Find it under Hidden at the bottom of the list.' : 'Back in the list'); flAllPaint(); if (S.view === 'launcher' && !UI.flScreen) renderMain(); break;
-    case 'fl-remove': askSure('Remove from this list?', 'The file stays on your computer. It only leaves this list (Folders › Show removed items again brings it back).', 'Remove').then(ok => { if (!ok) return; flSetMark(k, 'gone', true); flSetMark(k, 'fav', false); flSetMark(k, 'hide', false); toast('Removed from the list'); flAllPaint(); if (S.view === 'launcher' && !UI.flScreen) renderMain(); }); break;
+    case 'fl-hide': case 'fl-unhide': flSetMark(k, 'hide', a === 'fl-hide'); toast(a === 'fl-hide' ? 'Hidden. Find it under Hidden at the bottom of the list.' : 'Back in the list'); flAllPaint(); if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); break;
+    case 'fl-remove': askSure('Remove from this list?', 'The file stays on your computer. It only leaves this list (Folders › Show removed items again brings it back).', 'Remove').then(ok => { if (!ok) return; flSetMark(k, 'gone', true); flSetMark(k, 'fav', false); flSetMark(k, 'hide', false); toast('Removed from the list'); flAllPaint(); if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); }); break;
     case 'fl-unremove': Object.keys(S.flMarks || {}).forEach(key => { delete S.flMarks[key].gone; if (!Object.keys(S.flMarks[key]).length) delete S.flMarks[key]; }); save(); flAllPaint(); toast('Removed items are back'); break;
     case 'fl-hidtoggle': UI.flHidOpen = !UI.flHidOpen; flAllPaint(); break;
     case 'fl-favonly': { const F = S.flFavOnly = S.flFavOnly || {}, t = flTab(); F[t] = !F[t]; UI.flPage = 1; save(); flAllPaint(); break; }
-    case 'fl-setdef': S.flNewDef = k ? { path: k } : null; save(); toast(k ? k.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '') + ' is your default template' : 'No default template'); flAllPaint(); if (S.view === 'launcher' && !UI.flScreen) renderMain(); break;
+    case 'fl-setdef': S.flNewDef = k ? { path: k } : null; save(); toast(k ? k.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '') + ' is your default template' : 'No default template'); flAllPaint(); if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); break;
     case 'fl-rename': flRename(k); break;
     case 'fl-collab': { if (typeof window.coSendForCollab !== 'function') break; const key = flKey(k), t = S.tracks.find(x => (x.links || []).some(L => flKey(L.path) === key)), c = t && S.cols.find(x => (x.tracks || []).includes(t.id));
       window.coSendForCollab({ colId: c ? c.id : undefined, files: [{ path: k, kind: /\.zip$/i.test(k) ? 'zip' : 'flp', name: k.split(/[\\/]/).pop(), ...(/\.zip$/i.test(k) ? {} : { dataDir: k.replace(/[\\/][^\\/]*$/, '') }) }] }); break; }
@@ -23102,10 +23156,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'sp-send': spAct(id, k); break; /* bh-sendphone */
     case 'bulk-export': { const pc = S.view === 'collection' && col(S.colId); if (pc && S.ledger && !Ledger.canExport(pc)) { toast(lockMsg(pc)); break; } exportTracks(k.split(',')); break; }
     case 'exp-song': { const t = trk(id); if (!t) break; const pc = S.view === 'collection' && col(S.colId); if (pc && S.ledger && !Ledger.canExport(pc)) { toast(lockMsg(pc)); break; } exportSong(t, (S.view === 'collection' && col(S.colId)) || ownerCol(t)); break; } // bh-embed-art: Export <TYPE>
-    case 'exp-fmt': S.prefs.exp = { ...expPrefs(), fmt: k }; save(); toast('Export format: ' + expFmtWord(k).replace(/[()]/g, '')); if (S.view === 'settings') renderMain(); break;
-    case 'exp-kbps': S.prefs.exp = { ...expPrefs(), mp3kbps: +k }; save(); toast('MP3 quality: ' + k + ' kbps'); if (S.view === 'settings') renderMain(); break;
-    case 'exp-name': S.prefs.exp = { ...expPrefs(), name: k }; save(); if (S.view === 'settings') renderMain(); break;
-    case 'exp-embed': S.prefs.embedArt = !embedArtOn(); save(); toast(embedArtOn() ? 'Cover art will be embedded in exports' : 'Cover art left out of exports'); if (S.view === 'settings') renderMain(); break;
+    case 'exp-fmt': S.prefs.exp = { ...expPrefs(), fmt: k }; save(); toast('Export format: ' + expFmtWord(k).replace(/[()]/g, '')); if (onPage('settings')) pageRedraw('settings'); break;
+    case 'exp-kbps': S.prefs.exp = { ...expPrefs(), mp3kbps: +k }; save(); toast('MP3 quality: ' + k + ' kbps'); if (onPage('settings')) pageRedraw('settings'); break;
+    case 'exp-name': S.prefs.exp = { ...expPrefs(), name: k }; save(); if (onPage('settings')) pageRedraw('settings'); break;
+    case 'exp-embed': S.prefs.embedArt = !embedArtOn(); save(); toast(embedArtOn() ? 'Cover art will be embedded in exports' : 'Cover art left out of exports'); if (onPage('settings')) pageRedraw('settings'); break;
     case 'bulk-dup': dupTracks(k.split(',')); break;
     case 'dup-to': dupTracks(k.split(','), id); break;
     case 'bulk-move': sendTracks(k.split(','), id, true); break;
@@ -23173,7 +23227,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cm-del': { const c = col(id); if (c) delAsk(c); break; }
     case 'cm-del-old': { const c = col(id); if (!c) break; askSure('Delete ' + c.name + ' everywhere?', 'It comes out of the cloud and off this computer. It waits in Recently deleted for 30 days on this computer.', 'Delete everywhere').then(async ok => { if (!ok) return;
       try { const freed = await cmRemove(c, true); trashProject(c); save(); cloudMeta(); toast(`Deleted ${c.name}. Freed ${bytes(freed)} in the cloud.`); } catch (e) { toast(e.message); } openModal('cloudmgr'); cmPaint(); refresh(); }); break; }
-    case 'up-hide': { S.prefs.upHide = true; save(); closeCtx(); const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); toast('Transfer status hidden. Turn it back on in Settings.'); if (S.view === 'settings') renderMain(); break; }
+    case 'up-hide': { S.prefs.upHide = true; save(); closeCtx(); const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); toast('Transfer status hidden. Turn it back on in Settings.'); if (onPage('settings')) pageRedraw('settings'); break; }
     case 'up-close': { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); UP.items = []; break; }
     case 'storage-refresh': UI.store = null; storageCheck(true); drwSizes().then(() => storagePaint()); drwPlanLoad(); break;
     case 'exp-go': { const id2 = UI.modal && UI.modal.id; closeModal(); if (id2) exportDisc(id2, k); break; }
@@ -23256,7 +23310,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'toggle': if (!hubCtl('toggle')) toggle(); break;
     case 'prev': if (!hubCtl('prev')) step(-1); break;
     case 'next': if (!hubCtl('next')) step(1); break;
-    case 'hub-devs': hubMenu(el); break; case 'hub-settings': closeCtx(); S.view = 'settings'; refresh(); break; case 'hub-sync-on': S.prefs.hubSync = true; save(); closeCtx(); hubResync(); toast('Playback sync is on'); if (S.view === 'settings') renderMain(); break; case 'hub-to': hubTo(id); break; case 'hub-here': hubHere(); break; // bh-connect
+    case 'hub-devs': hubMenu(el); break; case 'hub-settings': closeCtx(); S.view = 'settings'; refresh(); break; case 'hub-sync-on': S.prefs.hubSync = true; save(); closeCtx(); hubResync(); toast('Playback sync is on'); if (onPage('settings')) pageRedraw('settings'); break; case 'hub-to': hubTo(id); break; case 'hub-here': hubHere(); break; // bh-connect
     case 'rep': { const R = hubRemote(); if (R) { const m = { off: 'all', all: 'one', one: 'off' }[R.s.repeat || 'off']; hubCtl('repeat', { mode: m }); toast(m === 'all' ? 'Repeat album' : m === 'one' ? 'Repeat this song' : 'Repeat off'); break; } } S.rep = !S.rep ? 'all' : S.rep === 'all' ? 'one' : false; save(); refresh(); toast(S.rep === 'all' ? 'Repeat album' : S.rep === 'one' ? 'Repeat this song' : 'Repeat off'); break;
     case 'edit': openDrawer(id); break;
     case 'tr-rename': renameTrack(id); break;
@@ -23366,7 +23420,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'acct-out': if (window.tpDesktop && tpDesktop.account) tpDesktop.account.signOut().then(() => { UI.acctProfile = null; UI.acctSrv = null; toast('Signed out'); acctLoad(); }); break;
     case 'mod-get': if (window.tpDesktop && tpDesktop.mods && tpDesktop.mods.get) tpDesktop.mods.get(k).then(async r => { if (!r || !r.ok) return toast("Couldn't install the mod" + (r && r.error ? ': ' + r.error : ''));
       S.mods = { ...(S.mods || {}), [r.id]: true }; save(); await modsLoad(); renderMain(); toast('Themes installed. Pick one under Appearance › Custom theme.'); }); break;
-    case 'mods-folder': if (window.tpDesktop && tpDesktop.mods) tpDesktop.mods.folder().then(() => setTimeout(() => modsLoad().then(() => { if (S.view === 'settings') renderMain(); }), 800)); break;
+    case 'mods-folder': if (window.tpDesktop && tpDesktop.mods) tpDesktop.mods.folder().then(() => setTimeout(() => modsLoad().then(() => { if (onPage('settings')) pageRedraw('settings'); }), 800)); break;
     case 'mods-reload': MODS.list.forEach(m => modStop(m.id)); modsLoad().then(() => { renderMain(); toast(MODS.list.length ? 'Mods reloaded' : 'No mods found'); }); break;
     case 'mod-menu': { const [mid, iid] = String(k).split(':'), f = MODS.frames[mid]; if (!f) break; const t = trk(id), c = col(id);
       f.contentWindow.postMessage({ __compass: 1, type: 'call', id: iid, data: t ? modTrackInfo(t) : c ? { id: c.id, name: c.name, artist: projArtist(c), songs: colTracks(c).map(modTrackInfo) } : { id } }, '*'); break; }
@@ -23450,7 +23504,7 @@ document.addEventListener('change', e => {
   if (t.id === 'cp-sort' || t.id === 'cp-filt') { if (t.id === 'cp-sort') S.cpSort = t.value; else S.cpF = t.value; save(); renderMain(); return; }
   if (t.id === 'mine-f') { S.mineF = t.value; save(); renderMain(); return; }
   if (t.id === 'set-modtheme') { S.prefs.modTheme = t.value; save(); applyModTheme(); if (C3) buildCase(); refresh(); return; }
-  if (t.dataset.modtoggle) { const id = t.dataset.modtoggle; S.mods = { ...(S.mods || {}), [id]: t.checked }; save(); const m = MODS.list.find(x => x.id === id); if (m) { if (t.checked) modStart(m); else modStop(id); } applyModTheme(); if (S.view === 'settings') renderMain(); toast(t.checked ? 'Mod on' : 'Mod off'); return; }
+  if (t.dataset.modtoggle) { const id = t.dataset.modtoggle; S.mods = { ...(S.mods || {}), [id]: t.checked }; save(); const m = MODS.list.find(x => x.id === id); if (m) { if (t.checked) modStart(m); else modStop(id); } applyModTheme(); if (onPage('settings')) pageRedraw('settings'); toast(t.checked ? 'Mod on' : 'Mod off'); return; }
   if (t.dataset.flv) { S.flView = { ...(S.flView || {}), [t.dataset.flv]: t.value }; UI.flPage = 1; save(); flAllPaint(); return; }
   if (t.id === 'qr-cam') { qrStart(t.value); return; }
   if (t.id === 'sort') { S.sort = t.value; renderList(); save(); }
@@ -23725,7 +23779,7 @@ const endSideDrag = () => {
   const d = sideDrag; sideDrag = null; if (!d || !d.on) return;
   d.items.forEach(x => { x.style.transform = ''; }); d.it.classList.remove('dragging'); document.body.classList.remove('side-sorting'); UI.noClick = Date.now();
   if (d.to !== d.idx) { const ids = d.items.map(x => x.dataset.id), mv = col(ids[d.idx]), tg = col(ids[d.to]); S.cols.splice(S.cols.indexOf(mv), 1); S.cols.splice(S.cols.indexOf(tg) + (d.to > d.idx ? 1 : 0), 0, mv); save(); }
-  renderSide(); applySlides(); if (S.view === 'library') renderMain();
+  renderSide(); applySlides(); if (onPage('library')) pageRedraw('library');
 };
 document.addEventListener('pointerup', endSideDrag); document.addEventListener('pointercancel', endSideDrag);
 
@@ -24139,9 +24193,9 @@ function plugBox() {
   return PLUG.box = b;
 }
 function plugPlace() {
-  const b = PLUG.box; if (!b) return; const on = S.view === 'plugin:soundboard', m = $('#main');
-  b.classList.toggle('on', on); document.body.classList.toggle('plug-view', on);
-  if (on && m) { const r = m.getBoundingClientRect(), bar = $('.bar'), bt = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : r.bottom; Object.assign(b.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: Math.max(200, Math.min(r.bottom, bt) - r.top) + 'px' }); } /* stops at the player bar */
+  const b = PLUG.box; if (!b) return; const pe = popOn('plugin:soundboard') && popEl('plugin:soundboard'), on = S.view === 'plugin:soundboard' || !!pe, m = pe ? pe.querySelector('.popw-body') : $('#main');
+  b.classList.toggle('on', on); document.body.classList.toggle('plug-view', on && !pe); b.style.zIndex = pe ? pe.style.zIndex : ''; /* bh-popdesk: popped out, the board sits on its panel's body */
+  if (on && m) { const r = m.getBoundingClientRect(), bar = $('.bar'), bt = !pe && bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : r.bottom; Object.assign(b.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: Math.max(pe ? 0 : 200, Math.min(r.bottom, bt) - r.top) + 'px' }); } /* stops at the player bar */
   if (PLUG.wasOn !== on && window.CompassPlugins && CompassPlugins.soundboard) CompassPlugins.soundboard.visible(on); PLUG.wasOn = on;
 }
 async function plugStart(id) {
@@ -24912,7 +24966,7 @@ function onContext(e) {
   else if (t.closest('.cdf[data-act="cdh-variant"]')) { const v = t.closest('.cdf'), c = col(v.dataset.id); if (c) { const { D, all } = designSet(c), d = all.find(x => x.$.id === v.dataset.k); if (d) menu = [{ head: d.$.name || 'Design' }, { label: 'Open', act: 'cdh-variant', id: c.id, k: d.$.id, icon: 'edit' }, ...showItems(c, c.id, 'cd'), ...(D.$.id === d.$.id || cdNoEdit(c) ? [] : [{ label: 'Use as the CD’s design', act: 'cdh-vuse', id: c.id, k: d.$.id, icon: 'check' }]), ...(dsgItems(c, d.$.id).length ? [{ sep: 1 }, ...dsgItems(c, d.$.id)] : []), ...(all.length > 1 && !(isVerified(c) && !c.cdOnly) ? [{ sep: 1 }, { label: 'Delete design', act: 'cdh-vdel', id: c.id, k: d.$.id, icon: 'trash', danger: 1 }] : [])]; } }
   else if (t.closest('.cdf[data-id]') && col(t.closest('.cdf[data-id]').dataset.id)) { menu = cdCardMenu(t.closest('.cdf[data-id]').dataset.id, t.closest('.cdf[data-id]').dataset.act === 'cdh-vinyl' ? 'vinyl' : ''); }
   else if (t.closest('.acard:not(.acard-new), .colitem, .lcard, .stile')) { const n = t.closest('.acard, .colitem, .lcard, .stile'), id = (n.dataset.id || (n.querySelector('[data-id]') || {}).dataset?.id); const c = col(id); if (c) menu = projectMenu(c); }
-  if (S.view === 'library' && t.closest('#main') && !t.closest('input, textarea, select, .modal')) { const card = t.closest('.acard[data-id]:not(.acard-new)'), c = card && col(card.dataset.id), all = lib3dPage();
+  if (S.view === 'library' && t.closest('#main, .popw-body') && !t.closest('input, textarea, select, .modal')) { const card = t.closest('.acard[data-id]:not(.acard-new)'), c = card && col(card.dataset.id), all = lib3dPage();
     const one = c && !isFolder(c) ? [{ sep: 1 }, { label: lib3dFor(c) ? 'Show this cover in 2D' : 'Show this cover in 3D', act: 'lib3d-one', id: c.id, icon: 'cube' }, ...((S.lib3dOne || {})[c.id] != null ? [{ label: 'Match the other covers', act: 'lib3d-one', id: c.id, k: 'reset', icon: 'undo' }] : [])] : [];
     if (menu) { const cg = menu.find(x => x && x.label === 'Cover & CD' && x.sub), pick = one.filter(x => !x.sep); if (cg) cg.sub = [...cg.sub, ...pick]; else menu = [...menu, ...one]; } else menu = [{ head: 'Covers on this page' }, { label: 'Show covers in 3D', act: 'lib3d-all', k: '1', icon: all ? 'check' : 'cube' }, { label: 'Show covers in 2D', act: 'lib3d-all', k: '0', icon: all ? 'grid' : 'check' }, ...(e && e.shiftKey ? [{ sep: 1 }, { head: 'Global' }, { label: 'Apply 3D everywhere', act: 'lib3d-all', k: '1g', icon: 'cube' }, { label: 'Apply 2D everywhere', act: 'lib3d-all', k: '0g', icon: 'grid' }] : [{ sep: 1 }, { head: 'Hold Shift for global' }])]; }
   if (!menu) return;
@@ -24947,7 +25001,7 @@ addEventListener('blur', closeCtx); addEventListener('resize', closeCtx);
   setInterval(tick, 250); setInterval(modTick, 500); setInterval(tokenTick, 20000); setTimeout(tokenTick, 1500);
   modsLoad().then(async () => { /* owner: the custom theme presets (Midnight, Forest, Rose, OLED Black, Sand, Ice) are always there: the built-in Themes mod installs itself once if it is missing */
     if (S.modsAuto || !(window.tpDesktop && tpDesktop.mods && tpDesktop.mods.get) || MODS.list.some(m => m.id === 'compass-themes')) { if (MODS.list.some(m => m.id === 'compass-themes') && !(S.mods || {})['compass-themes'] && !S.modsAuto) { S.mods = { ...(S.mods || {}), 'compass-themes': true }; S.modsAuto = 1; save(); await modsLoad(); } return; }
-    try { const r = await tpDesktop.mods.get('themes'); if (r && r.ok) { S.mods = { ...(S.mods || {}), [r.id]: true }; S.modsAuto = 1; save(); await modsLoad(); if (S.view === 'settings') renderMain(); } } catch (e) { } });
+    try { const r = await tpDesktop.mods.get('themes'); if (r && r.ok) { S.mods = { ...(S.mods || {}), [r.id]: true }; S.modsAuto = 1; save(); await modsLoad(); if (onPage('settings')) pageRedraw('settings'); } } catch (e) { } });
   acctLoad(); featuresLoad(); setTimeout(storeKits, 4000); setTimeout(() => storageCheck(), 8000);
   obBoot(); setTimeout(obAuto, 1800); /* bh-onboard: the first-run setup, for new users only (before this version is recorded) */
   if (window.tpDesktop) { const was = S.lastVer, now = APP_VERSION; if (was && was !== now) { S.updLog = [{ v: now, from: was, at: Date.now(), fix: !!S.pendingFix && S.pendingFix === now }, ...(S.updLog || [])].slice(0, 40); S.pendingFix = null; } S.lastVer = now; saveSoon(); }
@@ -26649,5 +26703,178 @@ document.addEventListener('drop', e => { if (!sxOn() || !(e.target instanceof El
   coAud.pk = '';
   for (const a of [...players, SB.a, MA.a, coAud]) ['play', 'pause', 'ended', 'emptied'].forEach(ev => a.addEventListener(ev, () => ppSoon()));
   new MutationObserver(m => { for (const x of m) for (const n of x.addedNodes) if (n.nodeType === 1 && (n.matches(PPSEL) || n.querySelector(PPSEL))) ppSoon(n); }).observe(document.body, { childList: true, subtree: true }); ppSoon(); }
+/* ---------- bh-popdesk (owner): sidebar pages pop out into panels over the app ----------
+   Right-click a page in the sidebar › Pop out, or drag its button off the sidebar. The page then floats over the app in a panel: move it by its title
+   bar, resize it from its edges, dock it to a corner (drag it into one, or the title bar's menu), several at once, a click brings one to the front.
+   While popped out it is not in the sidebar; dragging its title bar back onto the sidebar, Return to sidebar, or the sidebar's right-click menu ›
+   Reset popped-out pages puts it back. S.popouts keeps which pages, where, how big and the dock, and they come back at launch.
+   How a panel draws: the app draws one page at a time, chosen by S.view. popRender(v) sets S.view to the panel's page for the length of the draw,
+   with POPX.root its body ($('#main') and ids look there first), then puts it back. A click, key or input inside a panel runs the same way
+   (popEvIn/popEvOut around the event), so a page's own handlers that check S.view and call renderMain() redraw the panel, not the main area.
+   After each main-area draw the panels are refreshed (never while you type in one). Going to a popped-out page from anywhere else brings its panel
+   to the front with a flash instead of drawing it in the main area; the main area always shows a page (the Library when its page pops out).
+   Real windows of their own need the app shell (next installer): the menu shows that item disabled. */
+const POP_RENDER = {
+  library: m => { renderLibrary(m); renderList(); },
+  launcher: m => { renderLauncher(m); },
+  social: m => { renderSocial(m); },
+  store: m => { renderStoreHub(m); },
+  settings: m => { renderSettings(m); },
+  'plugin:soundboard': m => { m.innerHTML = !plugOn('soundboard') ? '<p class="faint pad">The soundboard is off. Turn it on in Settings › Plug-ins.</p>' : UI.sbWin ? sbWinCard() : ''; },
+};
+const popName = v => v === 'social' ? socName() : (NAV_ITEMS.find(n => n[0] === v) || [v, v])[1];
+const popS = () => (S.popouts && typeof S.popouts === 'object' && !Array.isArray(S.popouts) ? S.popouts : (S.popouts = {}));
+const popEl = v => document.querySelector(`#popdesk > .popw[data-view="${CSS.escape(v)}"]`);
+const POP_MIN = { w: 340, h: 240 }, POP_CORNERS = { tl: 'top-left', tr: 'top-right', bl: 'bottom-left', br: 'bottom-right' };
+function popHost() { let h = document.getElementById('popdesk'); if (!h) { h = document.createElement('div'); h.id = 'popdesk'; h.className = 'popdesk'; document.body.insertBefore(h, document.getElementById('plugbox')); } return h; } /* before the Soundboard's frame, which sits over its panel */
+function popBounds() { const bar = document.getElementById('bar'); let b = innerHeight - 8;
+  if (bar && !bar.hidden && getComputedStyle(bar).display !== 'none') { const r = bar.getBoundingClientRect(); if (r.height && r.top < innerHeight && r.top > innerHeight / 2) b = Math.min(b, r.top - 8); } /* above the player bar */
+  return { l: 8, t: 8, r: innerWidth - 8, b: Math.max(260, b) }; }
+function popRect(P, B = popBounds()) { const W = B.r - B.l, H = B.b - B.t, w = Math.round(Math.max(Math.min(POP_MIN.w, W), Math.min(P.w || 620, W))), h = Math.round(Math.max(Math.min(POP_MIN.h, H), Math.min(P.h || 560, H)));
+  let x = P.x != null ? P.x : B.l + (W - w) / 2, y = P.y != null ? P.y : B.t + (H - h) / 2;
+  if (P.dock) { x = P.dock[1] === 'l' ? B.l : B.r - w; y = P.dock[0] === 't' ? B.t : B.b - h; }
+  x = Math.max(B.l, Math.min(x, B.r - w)); y = Math.max(B.t, Math.min(y, B.b - h)); return { x: Math.round(x), y: Math.round(y), w, h }; }
+function popPlace(v, el, glide) { el = el || popEl(v); const P = popS()[v]; if (!el || !P) return; const r = popRect(P);
+  if (glide && !motionOff()) { el.classList.add('popw-glide'); clearTimeout(el._gt); el._gt = setTimeout(() => { el.classList.remove('popw-glide'); if (v === 'plugin:soundboard') plugPlace(); }, 320); }
+  el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; el.dataset.dock = P.dock || ''; if (v === 'plugin:soundboard') plugPlace(); }
+function popZ() { const L = POP_VIEWS.filter(popOn).sort((a, b) => (popS()[a].z || 0) - (popS()[b].z || 0)); L.forEach((v, i) => { const el = popEl(v); if (el) el.style.zIndex = String(21 + i); }); POPX.z = Math.max(POPX.z, ...L.map(v => popS()[v].z || 0)); }
+function popFront(v, flash) { const P = popS()[v], el = popEl(v); if (!P) return; if (!el) popSync(); const top = Math.max(0, ...POP_VIEWS.filter(popOn).map(x => popS()[x].z || 0));
+  if ((P.z || 0) < top) { P.z = top + 1; saveSoon(true); } popZ(); const e2 = popEl(v); if (v === 'plugin:soundboard') plugPlace();
+  if (flash && e2) { e2.classList.remove('popw-flash'); void e2.offsetWidth; e2.classList.add('popw-flash'); clearTimeout(e2._ft); e2._ft = setTimeout(() => e2.classList.remove('popw-flash'), 950); } }
+function popMake(v) { const el = document.createElement('section'); el.className = 'popw'; el.dataset.view = v; el.setAttribute('role', 'region'); el.setAttribute('aria-label', popName(v) + ' (popped out)');
+  el.innerHTML = `<header class="popw-h" title="Drag to move. Drag into a corner to dock, onto the sidebar to put it back. Right-click for more."><span class="popw-ic">${ico(NAV_ICO[v] || 'list', 17)}</span><b class="popw-t">${esc(popName(v))}</b><span class="grow"></span>`
+    + `<button class="ico popw-b" data-pop="dock" aria-haspopup="menu" title="Dock to a corner" aria-label="Dock ${esc(popName(v))} to a corner">${ico('grid', 16)}</button><button class="ico popw-b" data-pop="back" title="Return to sidebar" aria-label="Return ${esc(popName(v))} to the sidebar">${ico('x', 16)}</button></header>`
+    + `<div class="popw-body" data-view="${esc(v)}"></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(k => `<i class="popw-rz" data-rz="${k}" aria-hidden="true"></i>`).join('')}`;
+  popHost().appendChild(el); popWire(el, v); return el; }
+/* the panels match S.popouts: made, placed, stacked; drawn when new (or all, with force) */
+function popSync(force) { if (!LOADED) return; const host = popHost(), want = POP_VIEWS.filter(popOn);
+  for (const el of [...host.children]) if (el.classList.contains('popw') && !want.includes(el.dataset.view) && !el.classList.contains('popw-out')) el.remove();
+  for (const v of want) { let el = popEl(v); const fresh = !el; if (fresh) { el = popMake(v); if (!motionOff() && popSync.anim === v) { el.classList.add('popw-in'); setTimeout(() => el.classList.remove('popw-in'), 260); } } popPlace(v, el); if (fresh || force) popRender(v); }
+  popSync.anim = null; popZ(); }
+/* after the main area draws: every panel draws too (its data may have changed), on the next frame, all at once */
+function popSoon() { if (popSoon.r || !POP_VIEWS.some(popOn) && !document.querySelector('#popdesk > .popw')) return; popSoon.r = requestAnimationFrame(() => { popSoon.r = 0; try { popSync(); POP_VIEWS.filter(popOn).forEach(v => popRender(v)); } catch (e) { console.error(e); } }); }
+const popTyping = el => !!el && ((/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(el.type || '')) || el.isContentEditable);
+/* draw one panel's page. own: the panel's own click or key asked for it (draw now, keep the caret); otherwise a panel being typed in waits until you leave the field */
+function popRender(v, own) { const el = popEl(v); if (!el || !POP_RENDER[v] || POPX.painting > 3) return; const body = el.querySelector('.popw-body');
+  const ae = document.activeElement, inside = !!(ae && ae !== body && body.contains(ae)), typing = inside && popTyping(ae);
+  if (typing && !own) { el.dataset.dirty = '1'; return; } delete el.dataset.dirty;
+  const y = body.scrollTop, fid = inside && ae.id ? ae.id : null; let sel = null; try { sel = typing && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
+  const fa = inside && !fid && ae.dataset && ae.dataset.act ? [ae.dataset.act, ae.dataset.k || '', ae.dataset.id || ''] : null;
+  const keep = { view: S.view, cur: POPX.cur, root: POPX.root, saved: POPX.saved }, jE = renderMain.justEntered;
+  if (!POPX.cur) POPX.saved = S.view; S.view = v; POPX.cur = v; POPX.root = body; POPX.painting++; renderMain.justEntered = !el._drawn;
+  try { POP_RENDER[v](body); } catch (e) { console.error(e); try { pageFail(body, popName(v), e); } catch (x) { } }
+  finally { POPX.painting--; S.view = keep.view; POPX.cur = keep.cur; POPX.root = keep.root; POPX.saved = keep.saved; renderMain.justEntered = jE; }
+  el._drawn = true; if (body.scrollTop !== y) body.scrollTop = y; const t = el.querySelector('.popw-t'); if (t && t.textContent !== popName(v)) t.textContent = popName(v);
+  if (inside && !body.contains(document.activeElement)) { let n = fid ? body.querySelector('#' + CSS.escape(fid)) : null;
+    if (!n && fa) n = [...body.querySelectorAll(`[data-act="${CSS.escape(fa[0])}"]`)].find(x => (x.dataset.k || '') === fa[1] && (x.dataset.id || '') === fa[2]);
+    if (n) { n.focus({ preventScroll: true }); try { if (sel && n.setSelectionRange) n.setSelectionRange(sel[0], sel[1]); } catch (e) { } } }
+  if (v === 'plugin:soundboard') plugPlace(); }
+document.addEventListener('focusout', e => { const el = e.target instanceof Element && e.target.closest('.popw[data-dirty]'); if (el) setTimeout(() => { if (el.isConnected && el.dataset.dirty && !popTyping(document.activeElement)) popRender(el.dataset.view); }, 0); }, true); /* drawn once you leave the field */
+/* the main area shows a page that is not popped out: the one it had, else the Library, else the first free page */
+function popMainView() { const ok = v => !!v && !popOn(v) && v !== 'drawer' && (v !== 'collection' || !!col(S.colId)); if (ok(POPX.mainView)) return POPX.mainView;
+  for (const v of ['library', 'cdplayer', 'launcher', 'social', 'store', 'settings']) if (ok(v)) return v; return 'cdplayer'; }
+function popOut(v, at) {
+  if (!POP_VIEWS.includes(v) || document.documentElement.dataset.form === 'phone' || (typeof CDW !== 'undefined' && CDW.child)) return;
+  if (v === 'plugin:soundboard' && !plugOn('soundboard')) return toast('Turn the Soundboard on in Settings › Plug-ins first');
+  if (popOn(v)) return popFront(v, true); closeCtx();
+  const B = popBounds(), n = POP_VIEWS.filter(popOn).length, P = { w: Math.min(v === 'social' ? 820 : 680, B.r - B.l), h: Math.min(v === 'social' ? 640 : 600, B.b - B.t), dock: null, z: ++POPX.z };
+  if (at) { P.x = at.x - 70; P.y = at.y - 20; } else { P.x = B.l + (B.r - B.l - P.w) / 2 + n * 30; P.y = B.t + (B.b - B.t - P.h) / 2 + n * 30; }
+  Object.assign(P, popRect(P, B)); P.z = Math.max(P.z, ...POP_VIEWS.filter(popOn).map(x => (popS()[x].z || 0) + 1)); popS()[v] = P; popSync.anim = v;
+  if (S.view === v) S.view = popMainView(); /* its page leaves the main area: the Library takes it (the next free page when the Library is the one popping out); what the page had open (a Store artist, the theme editor) stays with its panel */
+  save(); refresh(); popSync(); popFront(v);
+  if (!S.popTip) { S.popTip = 1; saveSoon(true); toast(popName(v) + ' popped out. Drag its title bar back onto the sidebar to put it back.'); } }
+/* back in the sidebar (where it was in your order); what the page had open closes as if you had left it */
+function popBack(v, quiet) { const P = popS()[v]; if (!P) return; delete popS()[v]; const el = popEl(v);
+  if (el) { if (motionOff()) el.remove(); else { el.classList.add('popw-out'); setTimeout(() => el.remove(), 170); } }
+  if (S.view !== v) {
+    if (v === 'store' && (UI.spId || UI.spArtist || UI.srvOpen || UI.ag)) { UI.spId = null; UI.spArtist = null; UI.ag = null; spLeave(); }
+    if (v === 'launcher') { UI.flScreen = false; UI.lRecent = null; }
+    if (v === 'settings' && UI.te) { UI.te = null; applyPrefs(); }
+    if (v === 'library') PAGES.clear(); /* a Library kept from before it popped out is out of date */
+  }
+  if (v === 'plugin:soundboard') plugPlace(); save(); if (!quiet) { refresh(); const b = document.querySelector(`#side .navbtn[data-view="${CSS.escape(v)}"]`); if (b && !motionOff()) b.animate([{ boxShadow: '0 0 0 2px var(--accent, #78bcff)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' }); } }
+function popReset() { const L = POP_VIEWS.filter(v => popS()[v]); if (!L.length) return; L.forEach(v => popBack(v, true)); S.popouts = {}; save(); refresh(); toast(L.length === 1 ? popName(L[0]) + ' is back in the sidebar' : 'The popped-out pages are back in the sidebar'); }
+function popDock(v, corner) { const P = popS()[v], el = popEl(v); if (!P) return; if (!corner && P.dock) { const r = popRect(P); P.x = r.x; P.y = r.y; } P.dock = corner && POP_CORNERS[corner] ? corner : null; save(); popPlace(v, el, true); popFront(v); }
+function popMenu(v, x, y) { const P = popS()[v] || {}; ctxMenu(x, y, [{ head: popName(v) },
+  ...Object.entries(POP_CORNERS).map(([k, l]) => ({ label: 'Dock ' + l, act: 'pop-dock', k: v + '|' + k, icon: P.dock === k ? 'check' : null })), { label: 'Float', act: 'pop-dock', k: v + '|', icon: !P.dock ? 'check' : null }, { sep: 1 },
+  ...(v === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { label: 'Return to sidebar', act: 'pop-back', k: v, icon: 'undo' }]); POPX.ctxView = null; }
+function popAct(a, el) { const k = (el && el.dataset && el.dataset.k) || ''; closeCtx();
+  if (a === 'pop-out') popOut(k); else if (a === 'pop-back') popBack(k); else if (a === 'pop-reset') popReset();
+  else if (a === 'pop-dock') { const [v, c] = k.split('|'); popDock(v, c || null); } else if (a === 'pop-win') toast('Opening pages in their own window comes with the next installer'); }
+{ const a0 = act; act = function (a, el, e) { if (typeof a === 'string' && a.startsWith('pop-')) return popAct(a, el, e); return a0.apply(this, arguments); }; }
+/* a right-click menu opened from inside a panel: its items act for that panel's page */
+{ const c0 = ctxMenu; ctxMenu = function () { POPX.ctxView = POPX.cur || null; return c0.apply(this, arguments); }; }
+document.addEventListener('contextmenu', e => { const b = e.target instanceof Element && e.target.closest('#side .navbtn[data-view]'); POPX.ctxNav = b ? b.dataset.view : null; }, true);
+/* ---- moving, docking, resizing ---- */
+function popGhost(r) { let g = document.getElementById('popghost'); if (!g) { if (!r) return; g = document.createElement('div'); g.id = 'popghost'; g.className = 'popghost'; document.body.appendChild(g); }
+  if (!r) { g.classList.remove('on'); return; } Object.assign(g.style, { transform: `translate3d(${r.x}px, ${r.y}px, 0)`, width: r.w + 'px', height: r.h + 'px' }); g.classList.add('on'); }
+function popWire(el, v) { const h = el.querySelector('.popw-h');
+  el.addEventListener('pointerdown', () => popFront(v), true);
+  h.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('button')) return; popDragStart(e, el, v, h); });
+  h.addEventListener('dblclick', e => { if (e.target.closest('button')) return; const P = popS()[v]; if (P) popDock(v, P.dock ? null : 'tr'); });
+  h.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); popMenu(v, e.clientX, e.clientY); });
+  h.querySelector('[data-pop="dock"]').addEventListener('click', e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); popMenu(v, r.right - 230, r.bottom + 6); });
+  h.querySelector('[data-pop="back"]').addEventListener('click', e => { e.stopPropagation(); closeCtx(); popBack(v); });
+  el.querySelectorAll('.popw-rz').forEach(z => z.addEventListener('pointerdown', e => { if (e.button === 0) popResizeStart(e, el, v, z); })); }
+const popSideRect = () => { const s = document.getElementById('side'); if (!s || document.body.classList.contains('side-off')) return null; const r = s.getBoundingClientRect(); return r.width > 20 ? r : null; };
+function popDragStart(e, el, v, h) { e.preventDefault(); closeCtx(); const P = popS()[v]; if (!P) return; const r0 = popRect(P), sx = e.clientX, sy = e.clientY, side = document.getElementById('side');
+  let moved = false, raf = 0, last = e, snap = null, into = false, at = r0; try { h.setPointerCapture(e.pointerId); } catch (x) { }
+  const paint = () => { raf = 0; const B = popBounds(); let x = r0.x + last.clientX - sx, y = r0.y + last.clientY - sy; x = Math.max(B.l, Math.min(x, B.r - r0.w)); y = Math.max(B.t, Math.min(y, B.b - r0.h)); at = { x, y, w: r0.w, h: r0.h };
+    el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; el.dataset.dock = '';
+    const sr = popSideRect(), px = last.clientX, py = last.clientY, nearTL = px < B.l + 70 && py < B.t + 70;
+    into = !!sr && !nearTL && px >= sr.left && px <= sr.right && py >= sr.top && py <= sr.bottom;
+    snap = null; if (!into) { const L = x - B.l < 28, R = B.r - (x + r0.w) < 28, T = y - B.t < 28, Bo = B.b - (y + r0.h) < 28; snap = T && L ? 'tl' : T && R ? 'tr' : Bo && L ? 'bl' : Bo && R ? 'br' : null; }
+    if (side) side.classList.toggle('pop-into', into); el.style.opacity = into ? '.72' : ''; popGhost(snap ? popRect({ ...P, dock: snap }, B) : null); if (v === 'plugin:soundboard') plugPlace(); };
+  const move = ev => { last = ev; if (!moved) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return; moved = true; el.classList.add('popw-drag'); } if (!raf) raf = requestAnimationFrame(paint); };
+  const up = ev => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); try { h.releasePointerCapture(ev.pointerId); } catch (x) { }
+    if (raf) { cancelAnimationFrame(raf); raf = 0; } if (moved) { last = ev.type === 'pointerup' ? ev : last; paint(); }
+    el.classList.remove('popw-drag'); el.style.opacity = ''; if (side) side.classList.remove('pop-into'); popGhost(null); if (!moved) return;
+    if (into && ev.type === 'pointerup') return popBack(v);
+    if (snap) P.dock = snap; else { P.dock = null; P.x = Math.round(at.x); P.y = Math.round(at.y); } save(); popPlace(v, el, !!snap); };
+  h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }
+function popResizeStart(e, el, v, z) { e.preventDefault(); e.stopPropagation(); const P = popS()[v]; if (!P) return; const k = z.dataset.rz, r0 = popRect(P), sx = e.clientX, sy = e.clientY; let raf = 0, last = e, r = r0;
+  try { z.setPointerCapture(e.pointerId); } catch (x) { } el.classList.add('popw-drag');
+  const paint = () => { raf = 0; const B = popBounds(), dx = last.clientX - sx, dy = last.clientY - sy; let { x, y, w, h } = r0;
+    if (k.includes('e')) w = Math.min(r0.w + dx, B.r - r0.x); if (k.includes('s')) h = Math.min(r0.h + dy, B.b - r0.y);
+    if (k.includes('w')) { const nx = Math.max(B.l, Math.min(r0.x + dx, r0.x + r0.w - POP_MIN.w)); w = r0.w + (r0.x - nx); x = nx; }
+    if (k.includes('n')) { const ny = Math.max(B.t, Math.min(r0.y + dy, r0.y + r0.h - POP_MIN.h)); h = r0.h + (r0.y - ny); y = ny; }
+    w = Math.max(POP_MIN.w, w); h = Math.max(POP_MIN.h, h); r = { x, y, w, h };
+    el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px'; if (v === 'plugin:soundboard') plugPlace(); };
+  const move = ev => { last = ev; if (!raf) raf = requestAnimationFrame(paint); };
+  const up = ev => { z.removeEventListener('pointermove', move); z.removeEventListener('pointerup', up); z.removeEventListener('pointercancel', up); try { z.releasePointerCapture(ev.pointerId); } catch (x) { }
+    if (raf) { cancelAnimationFrame(raf); raf = 0; } last = ev; paint(); el.classList.remove('popw-drag');
+    P.w = Math.round(r.w); P.h = Math.round(r.h); if (!P.dock) { P.x = Math.round(r.x); P.y = Math.round(r.y); } save(); popPlace(v, el); if (v === 'social') popRender(v); };
+  z.addEventListener('pointermove', move); z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up); }
+addEventListener('resize', () => { if (popSoon.rz) return; popSoon.rz = requestAnimationFrame(() => { popSoon.rz = 0; POP_VIEWS.filter(popOn).forEach(v => popPlace(v)); }); }); /* panels stay inside the window, docked ones in their corner */
+/* ---- dragging a sidebar button off the sidebar pops its page out ---- */
+function popHint(e, v) { let h = document.getElementById('pophint'); if (!v) { if (h) h.remove(); return; } if (!h) { h = document.createElement('div'); h.id = 'pophint'; h.className = 'pophint'; document.body.appendChild(h); }
+  const t = 'Drop to pop out ' + popName(v); if (h.dataset.t !== t) { h.dataset.t = t; h.innerHTML = `${ico('expand', 16)}<span>${esc(t)}</span>`; } h.style.transform = `translate3d(${e.clientX + 18}px, ${e.clientY + 14}px, 0)`; }
+document.addEventListener('dragover', e => { const v = UI.navDrag; if (!v || !POP_VIEWS.includes(v) || popOn(v)) return; const out = e.target instanceof Element && !e.target.closest('#side');
+  if (out && !(v === 'plugin:soundboard' && !plugOn('soundboard')) && document.documentElement.dataset.form !== 'phone') { e.preventDefault(); popHint(e, v); } else popHint(null); });
+document.addEventListener('drop', e => { const v = UI.navDrag; popHint(null); if (!v || !POP_VIEWS.includes(v) || !(e.target instanceof Element) || e.target.closest('#side')) return; e.preventDefault(); popOut(v, { x: e.clientX, y: e.clientY }); });
+['dragend', 'pointerdown'].forEach(k => document.addEventListener(k, () => popHint(null), true));
+/* ---- a panel's events run as its page ---- */
+function popEnter(v, body) { POPX.saved = S.view; POPX.cur = v; POPX.root = body; POPX.nav = false; S.view = v; }
+function popExit() { const v = POPX.cur; POPX.ev = null; if (!v || POPX.painting) return; POPX.cur = POPX.root = null;
+  if (S.view === v) S.view = POPX.saved; else if (!POPX.nav) { if (popOn(S.view)) S.view = POPX.saved; else renderMain(); } } /* the page was left without a redraw: the main area follows */
+function popStale() { if (POPX.ev && POPX.ev.eventPhase === 0) popExit(); } /* an event whose end we did not see (a handler stopped it) is over */
+function popEvIn(e) { popStale(); if (POPX.cur) return; const t = e.target instanceof Element ? e.target : e.target && e.target.parentElement; if (!t) return;
+  let body = t.closest('#popdesk .popw-body'), v = body && body.dataset.view;
+  if (!body && POPX.ctxView && t.closest('#ctx, #ctxsub')) { const el = popEl(POPX.ctxView); body = el && el.querySelector('.popw-body'); v = POPX.ctxView; }
+  if (!body || !popOn(v)) return; popEnter(v, body); POPX.ev = e; setTimeout(() => { if (POPX.ev === e) popExit(); }, 0); }
+function popEvOut(e) { if (POPX.ev === e) popExit(); }
+['click', 'dblclick', 'auxclick', 'contextmenu', 'input', 'change', 'beforeinput', 'keydown', 'keyup', 'keypress', 'submit', 'search', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'focusin', 'focusout', 'paste', 'cut', 'copy', 'dragstart', 'dragenter', 'dragover', 'dragleave', 'drop', 'dragend', 'wheel']
+  .forEach(k => { addEventListener(k, popEvIn, { capture: true, passive: false }); addEventListener(k, popEvOut, { passive: false }); });
+/* ---- the main area and the panels ---- */
+{ const rm0 = renderMain; renderMain = function () { popStale(); if (POPX.painting) return;
+    if (POPX.cur) { const v = POPX.cur; if (S.view === v) return popRender(v, true); /* a panel's own redraw */
+      if (popOn(S.view)) { const to = S.view; S.view = v; popFront(to, true); popRender(to); return; } /* a link in one panel to another */
+      POPX.nav = true; POPX.cur = POPX.root = null; } /* a link in a panel to a page in the main area: that page opens there */
+    else if (popOn(S.view)) { const to = S.view; S.view = popMainView(); popFront(to, true); popRender(to); sideNavPaint(); return; } /* going to a popped-out page: its panel comes to the front */
+    const r = rm0.apply(this, arguments); POPX.mainView = S.view; popSoon(); return r; }; }
+{ const rf0 = refresh; refresh = function () { popStale(); if (!POPX.cur && popOn(S.view)) { const to = S.view; S.view = popMainView(); popFront(to, true); } return rf0.apply(this, arguments); }; }
+{ const mainSide = f => function () { if (!POPX.cur) return f.apply(this, arguments); const v = S.view; S.view = POPX.saved || v; try { return f.apply(this, arguments); } finally { S.view = v; } }; renderSide = mainSide(renderSide); sideNavPaint = mainSide(sideNavPaint); } /* the sidebar lights the main area's page */
+/* Messages popped out: its page root (the main area's, or the panel's) */
+function socRoot() { return $('#main > .soc') || (popOn('social') && document.querySelector('#popdesk .popw-body[data-view="social"] > .soc')) || null; }
 </script>
 <script src="page/calls.js"></script>
