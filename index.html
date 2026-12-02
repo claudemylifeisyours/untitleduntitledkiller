@@ -2621,7 +2621,7 @@ html[data-flatbtn] :is(.shead-l, .linkbtn, .lib-sub button, .colmore):hover { ba
 .ssec > .shead .shead-l { flex: 0 1 auto !important; width: auto; max-width: 100%; margin-right: auto !important; }
 
 /* DAW logo before a song's status: the main linked project; click opens it */
-.stw { display: flex; align-items: center; gap: 6px; min-width: 0; } .stw > .pill { flex: none; width: auto; } /* the status never runs under the DAW icon (owner) */ .dawb img { display: block; height: 18px; width: auto; } .dawb { width: 22px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 6px; cursor: pointer; transition: background .15s, transform .15s; } .dawb:hover { background: var(--panel3); transform: scale(1.1); }
+.dawb-ph { visibility: hidden; pointer-events: none; flex: none; } /* the source icon keeps its own spot when there is no DAW icon */ .stw { display: flex; align-items: center; gap: 6px; min-width: 0; } .stw > .pill { flex: none; width: auto; } /* the status never runs under the DAW icon (owner) */ .dawb img { display: block; height: 18px; width: auto; } .dawb { width: 22px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 6px; cursor: pointer; transition: background .15s, transform .15s; } .dawb:hover { background: var(--panel3); transform: scale(1.1); }
 
 .cdcard b .cp-seal { display: inline-flex; vertical-align: -2px; margin-left: 5px; } /* verified digital albums: always marked */
 
@@ -6916,7 +6916,7 @@ function rowHTML(t, i, inCol) {
     <button class="rowplay ${inCol ? '' : 'nonum'}" data-act="play" data-id="${t.id}" aria-label="${on && S.playing ? 'Pause' : 'Play'} ${esc(t.title)}">${inCol ? `<span class="num">${i + 1}</span>` : ''}${on && S.playing ? `<span class="eqb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : ''}${ico(on && S.playing ? 'pause' : 'play', 16)}</button>
     <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}${srvNewTag(t)}</span></span>
     <span class="mono hov">${[t.bpm ? t.bpm + ' BPM' : '', t.key ? esc(t.key) : ''].filter(Boolean).join(' · ')}</span>
-    <span class="stw"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${dawBadge(t)}${srcBadge(t)}</span>
+    <span class="stw"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${dawBadge(t) || (srcLink(t) ? '<span class="dawb dawb-ph" aria-hidden="true"></span>' : '')}${srcBadge(t)}</span>
     <span class="c-add mono" title="Date of the version that plays (${esc(t.ver && t.ver !== t.id ? ((t.versions || []).find(x => x.id === t.ver) || {}).name || 'Version' : 'Original')})">${(v => { const ts = v && v.added || (!v && t.added); return ts ? dayFmt(ts, new Date(ts).getFullYear() !== new Date().getFullYear()) : addedOn(t); })(t.ver && t.ver !== t.id ? (t.versions || []).find(x => x.id === t.ver) : null)}</span>
     <span class="mono c-dur">${fmt(verDur(t))}</span>
     <span class="acts"><button class="ico" data-act="row-menu" data-id="${t.id}" aria-label="More options for ${esc(t.title)}" title="More">${ico('dots', 18)}</button></span>
