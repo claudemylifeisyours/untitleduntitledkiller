@@ -582,3 +582,7 @@ CREATE TABLE IF NOT EXISTS lib_state (uid TEXT NOT NULL, release TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS lib_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, uid TEXT NOT NULL, email TEXT, release TEXT NOT NULL, token TEXT, action TEXT NOT NULL, reason TEXT, note TEXT, plays INTEGER, listen_secs INTEGER, songs_played INTEGER, songs INTEGER, first_play INTEGER, last_play INTEGER, days_owned INTEGER, device TEXT);
 CREATE INDEX IF NOT EXISTS lib_events_release ON lib_events(release, at);
 CREATE INDEX IF NOT EXISTS lib_events_at ON lib_events(at);
+
+-- Release date and song titles (migration 044).
+ALTER TABLE releases ADD COLUMN released TEXT;
+ALTER TABLE releases ADD COLUMN titles TEXT NOT NULL DEFAULT '{}';

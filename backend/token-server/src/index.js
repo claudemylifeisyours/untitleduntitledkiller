@@ -40,7 +40,7 @@ import { callRoute, CallBox } from './calls.js'; // voice and video calls with s
 import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and /s/:id (public)
 import { soundcloudRoute } from './soundcloud.js'; // Add to Library by link, SoundCloud side: /v1/soundcloud/peek and /v1/soundcloud/file (bh-linkadd)
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
-import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
+import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf, checkReleased, checkTitles, songTitles } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
 import { featuresPublic, featuresAdmin } from './features.js'; // the switch for The Stream (owner, 2026-12-01)
 import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // group projects: collaborators, roles, contributions (bh-collab, docs/plan-collab.md)
 import { presenceRoute, presenceCleanup } from './presence.js'; // activity status on Social profiles (bh-presence)
@@ -190,7 +190,7 @@ async function route(req, env, ctx) {
   // the public Store: listed releases and their covers
   if (p === '/v1/store' && m === 'GET') { const pay = payConfig(env); // SELECT *: the Store keeps working before migration 020 adds checkout
     const rows = (await env.DB.prepare('SELECT * FROM releases WHERE listed = 1 ORDER BY created DESC').all()).results, names = await artistNames(env, rows.map(r => r.artist_user)); for (const r of rows) if (names[r.artist_user]) r.artist = names[r.artist_user]; const fr = await env.DB.prepare("SELECT value FROM settings WHERE key = 'front'").first().catch(() => null);
-    return json({ front: fr ? JSON.parse(fr.value) : {}, pay: { on: pay.on, turnstile: pay.on ? pay.siteKey : null }, releases: rows.map(({ id, title, artist, free, price, size, minted, cover, files, description, created, updated, cdkit, vinylkit, family, edition, artist_user, theme, checkout }) => ({ id, family: family || null, edition: edition || null, title, artist, free, price, size, minted, cover: cover ? '/v1/store/' + id + '/cover?v=' + (updated || 0) : null, description, created, updated, artist_user, theme, songs: JSON.parse(files || '[]'), checkout: !!(pay.on && checkout && !free && price > 0), cdkit: (() => { try { const k = JSON.parse(cdkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })(), vinylkit: (() => { try { const k = JSON.parse(vinylkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })() })) }); }
+    return json({ front: fr ? JSON.parse(fr.value) : {}, pay: { on: pay.on, turnstile: pay.on ? pay.siteKey : null }, releases: rows.map(({ id, title, artist, free, price, size, minted, cover, files, description, created, updated, cdkit, vinylkit, family, edition, artist_user, theme, checkout, released, titles }) => ({ id, family: family || null, edition: edition || null, title, artist, free, price, size, minted, cover: cover ? '/v1/store/' + id + '/cover?v=' + (updated || 0) : null, description, created, updated, artist_user, theme, songs: JSON.parse(files || '[]'), released: released || null, titles: songTitles({ titles }), checkout: !!(pay.on && checkout && !free && price > 0), cdkit: (() => { try { const k = JSON.parse(cdkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })(), vinylkit: (() => { try { const k = JSON.parse(vinylkit || 'null'); return k && k.keys && k.keys.length ? k : null; } catch (e) { return null; } })() })) }); }
   { const kc = p.match(/^\/v1\/store\/([^/]+)\/cd\/([a-zA-Z]{2,12})$/); if (kc && m === 'GET') { // a baked panel of a release's CD design
     if (!(await releaseSeen(req, env, decodeURIComponent(kc[1])))) return fail(404, 'No CD design'); const glb = kc[2] === 'model', obj = env.FILES && await env.FILES.get(`releases/${decodeURIComponent(kc[1])}/cd/${kc[2]}.${glb ? 'glb' : 'png'}`); if (!obj) return fail(404, 'No CD design');
     return new Response(obj.body, { headers: { 'content-type': glb ? 'model/gltf-binary' : 'image/png', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } }); } }
@@ -235,9 +235,9 @@ async function route(req, env, ctx) {
   }
   if (p === '/v1/tokens' && m === 'GET') {
     await welcomeGift(env, user.uid); // owner: Movie by sxteen ways is in every account's digital library from the start
-    const rows = (await env.DB.prepare('SELECT t.*, r.title, r.artist, r.files, r.cover, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(user.uid).all()).results;
+    const tq = c => env.DB.prepare('SELECT t.*, r.title, r.artist, r.files, r.cover, r.size' + c + ' FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(user.uid).all(), rows = (await tq(', r.released, r.titles').catch(() => tq(''))).results; // before migration 044: without the release date and song titles
     const holds = await holdsOf(env, user.uid);
-    return json({ tokens: await Promise.all(rows.map(async t => ({ hold: holds.get(t.release) || null, id: t.id, release: t.release, title: t.title, artist: t.artist, no: t.no, size: t.size, origin: t.origin, minted: t.minted, redeemed: t.redeemed ?? null, files: [...(t.cover ? [t.cover] : []), ...JSON.parse(t.files || '[]')], cert: await certFor(env, t) }))) });
+    return json({ tokens: await Promise.all(rows.map(async t => ({ hold: holds.get(t.release) || null, id: t.id, release: t.release, title: t.title, artist: t.artist, no: t.no, size: t.size, origin: t.origin, minted: t.minted, redeemed: t.redeemed ?? null, files: [...(t.cover ? [t.cover] : []), ...JSON.parse(t.files || '[]')], released: t.released || null, titles: songTitles(t), cert: await certFor(env, t) }))) });
   }
   { const rd = p.match(/^\/v1\/tokens\/([A-Za-z0-9_-]{4,64})\/redeem$/); if (rd && m === 'POST') { // the owner opens a sealed copy: this is the moment chart services count the sale
     const t = await env.DB.prepare('SELECT * FROM tokens WHERE id = ?').bind(rd[1]).first();
@@ -297,6 +297,8 @@ async function route(req, env, ctx) {
     { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)
     if (p === '/v1/admin/release' && m === 'POST') {
       const id = String(body.id || '').trim(); if (!/^[a-z0-9-]{3,64}$/.test(id) || !body.title || !body.artist) return fail(400, 'Need id (a-z, 0-9, -), title and artist');
+      const rd = 'released' in body ? checkReleased(body.released) : null; if (rd && !rd.ok) return fail(400, 'Release date: ' + rd.error); // 044: checked before anything is saved
+      const tt = 'titles' in body ? checkTitles(body.titles) : null; if (tt && !tt.ok) return fail(400, 'Song title: ' + tt.error);
       const now = Date.now(); // files and cover are managed by the upload routes; saving details never drops them
       await env.DB.prepare('INSERT INTO releases (id, title, artist, free, size, files, price, listed, description, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, artist = excluded.artist, free = excluded.free, size = excluded.size, price = excluded.price, listed = excluded.listed, description = excluded.description, updated = excluded.updated')
         .bind(id, String(body.title).slice(0, 200), String(body.artist).slice(0, 200), body.free ? 1 : 0, body.size == null ? null : Math.max(1, body.size | 0), JSON.stringify(body.files || []), Math.max(0, body.price | 0), body.listed ? 1 : 0, String(body.description || '').slice(0, 2000), now, now).run();
@@ -307,6 +309,10 @@ async function route(req, env, ctx) {
         if ('isrcs' in body) { const c = checkIsrcs(body.isrcs, songsOf(cur)); if (!c.ok) return fail(400, 'ISRC: ' + c.error); set.push('isrcs = ?'); val.push(JSON.stringify(c.value)); }
         if ('checkout' in body) { set.push('checkout = ?'); val.push(body.checkout ? 1 : 0); }
         try { await env.DB.prepare('UPDATE releases SET ' + set.join(', ') + ' WHERE id = ?').bind(...val, id).run(); } catch (e) { return fail(500, 'The details were saved, but not the chart codes: apply migration 020 first'); } }
+      if (rd || tt) { const set = [], val = []; // 044: the release date and the songs' shown titles (only for songs the release has)
+        if (rd) { set.push('released = ?'); val.push(rd.value); }
+        if (tt) { const cur = await env.DB.prepare('SELECT files FROM releases WHERE id = ?').bind(id).first(), c = checkTitles(body.titles, songsOf(cur || {})); set.push('titles = ?'); val.push(JSON.stringify(c.value)); }
+        try { await env.DB.prepare('UPDATE releases SET ' + set.join(', ') + ' WHERE id = ?').bind(...val, id).run(); } catch (e) { return fail(500, 'The details were saved, but not the release date or song titles: apply migration 044 first'); } }
       return json({ ok: true, id });
     }
     if (p === '/v1/admin/front' && m === 'GET') { const fr = await env.DB.prepare("SELECT value FROM settings WHERE key = 'front'").first(); return json({ front: fr ? JSON.parse(fr.value) : {} }); }
@@ -322,7 +328,7 @@ async function route(req, env, ctx) {
       f.shade = Math.max(0, Math.min(100, Math.round(+body.shade >= 0 ? +body.shade : 75))); f.align = body.align === 'center' ? 'center' : 'left'; f.ink = body.ink === 'dark' ? 'dark' : 'light';
       await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('front', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(f)).run(); return json({ ok: true, front: f }); }
     if (p === '/v1/admin/releases' && m === 'GET') { const rows = (await env.DB.prepare('SELECT * FROM releases ORDER BY created DESC').all()).results, pay = payConfig(env);
-      return json({ pay: { on: pay.on, missing: pay.missing }, releases: rows.map(r => ({ ...r, files: JSON.parse(r.files || '[]'), isrcs: (() => { try { return JSON.parse(r.isrcs || '{}') || {}; } catch (e) { return {}; } })(), checkout: !!r.checkout, chart: chartStatus(r, pay) })) }); }
+      return json({ pay: { on: pay.on, missing: pay.missing }, releases: rows.map(r => ({ ...r, files: JSON.parse(r.files || '[]'), isrcs: (() => { try { return JSON.parse(r.isrcs || '{}') || {}; } catch (e) { return {}; } })(), titles: songTitles(r), released: r.released || null, checkout: !!r.checkout, chart: chartStatus(r, pay) })) }); }
     const up = p.match(/^\/v1\/admin\/(upload|file)\/([^/]+)\/(.+)$/);
     if (up && ((up[1] === 'upload' && m === 'PUT') || (up[1] === 'file' && m === 'DELETE'))) {
       if (!env.FILES) return fail(503, 'Storage is not enabled');

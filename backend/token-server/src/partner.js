@@ -36,7 +36,7 @@
 //   POST   /v1/admin/partner-release/:id/takedown {note?} | /restore {relist?}   take a release out of the Store / give it back   (admin)
 import { pinCheck, overLimit, MAX_PIN_TRIES } from './messages.js';
 import { hit } from './limits.js';
-import { checkUpc, checkIsrcs } from './charts.js';
+import { checkUpc, checkIsrcs, checkReleased, checkTitles, songTitles } from './charts.js';
 import { tierAtLeast } from './cloud.js';
 import { commitReplace, newVid, validVid, has041, NEED as NEED41, renameSong, dropSong, releaseVersions } from './versions.js'; // song versions (041)
 
@@ -81,7 +81,7 @@ export async function ownsRelease(env, user, id) { try { return await ownsRow(en
 const relOut = (r, minted) => ({ id: r.id, title: r.title, artist: r.artist, description: r.description || '', price: r.price, free: !!r.free, size: r.size, minted: r.minted || 0, listed: !!r.listed, created: r.created, updated: r.updated,
   cover: r.cover ? '/v1/store/' + encodeURIComponent(r.id) + '/cover?v=' + (r.updated || 0) : null, songs: jparse(r.files, []).filter(f => AUDIO[ext(f)]), files: jparse(r.files, []),
   cdkit: (k => k && k.keys && k.keys.length ? k : null)(jparse(r.cdkit, null)), vinylkit: (k => k && k.keys && k.keys.length ? k : null)(jparse(r.vinylkit, null)),
-  keepOlder: r.keep_older == null ? true : !!r.keep_older, family: r.family || null, edition: r.edition || null, partner_id: r.partner_id || null, owner_uid: r.owner_uid || null, upc: r.upc || null, isrcs: jparse(r.isrcs, {}),
+  keepOlder: r.keep_older == null ? true : !!r.keep_older, family: r.family || null, edition: r.edition || null, partner_id: r.partner_id || null, owner_uid: r.owner_uid || null, upc: r.upc || null, isrcs: jparse(r.isrcs, {}), released: r.released || null, titles: songTitles(r),
   down: r.down_at ? { at: r.down_at, by: r.down_by || null, note: r.down_note || '' } : null });
 
 /* what a release needs before it can go in the Store */
@@ -246,6 +246,8 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     if ('keepOlder' in b) set.keep_older = b.keepOlder ? 1 : 0; // free releases: the default for "Listeners can keep older versions" on each replacement
     if ('upc' in b) { const u = checkUpc(b.upc); if (!u.ok) return fail(400, 'UPC: ' + u.error); set.upc = u.value; }
     if ('isrcs' in b) { const c = checkIsrcs(b.isrcs, files().filter(f => AUDIO[ext(f)])); if (!c.ok) return fail(400, 'ISRC: ' + c.error); set.isrcs = JSON.stringify(c.value); }
+    if ('released' in b) { const c = checkReleased(b.released); if (!c.ok) return fail(400, 'Release date: ' + c.error); set.released = c.value; } // 044
+    if ('titles' in b) { const c = checkTitles(b.titles, files().filter(f => AUDIO[ext(f)])); if (!c.ok) return fail(400, 'Song title: ' + c.error); set.titles = JSON.stringify(c.value); }
     if (!Object.keys(set).length) return json({ ok: true, release: relOut(rel) });
     await touch(set); await audit(env, user, 'release-edit', id, Object.keys(set)); return json({ ok: true, release: relOut(rel) });
   }
@@ -352,7 +354,7 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
   if (sub === 'file/rename' && m === 'POST') { const b = await jbody(), from = fileName(b.from), to = songName(b.to), list = files(); if (!from || !to || !list.includes(from) || from === rel.cover || !AUDIO[ext(from)]) return fail(404, 'No such song');
     if (from === to) return json({ ok: true, files: list }); if (list.includes(to) || to === rel.cover) return fail(409, 'A song with that name is already there');
     const o = await env.FILES.get(`releases/${id}/${from}`); if (!o) return fail(404, 'No such song'); await env.FILES.put(`releases/${id}/${to}`, await o.arrayBuffer(), { httpMetadata: { contentType: AUDIO[ext(to)] } });
-    await env.FILES.delete(`releases/${id}/${from}`); await renameSong(env, id, from, to); await setFiles(list.map(f => f === from ? to : f)); return json({ ok: true, files: files() }); }
+    await env.FILES.delete(`releases/${id}/${from}`); await renameSong(env, id, from, to); { const ti = songTitles(rel), is = jparse(rel.isrcs, {}), ex = {}; if (from in ti) { delete ti[from]; ex.titles = JSON.stringify(ti); } if (is[from]) { is[to] = is[from]; delete is[from]; ex.isrcs = JSON.stringify(is); } await setFiles(list.map(f => f === from ? to : f), ex); } return json({ ok: true, files: files() }); } /* renamed: the new name is the title (an admin's title for the old name goes); its ISRC moves with it */
   if (sub === 'tracklist' && m === 'POST') { const b = await jbody(), list = files(); const ord = Array.isArray(b.order) ? b.order.map(String) : null;
     if (!ord || ord.length !== list.length || new Set(ord).size !== ord.length || ord.some(f => !list.includes(f))) return fail(400, 'Send every file once, in the order you want');
     await setFiles(ord); return json({ ok: true, files: files() }); }

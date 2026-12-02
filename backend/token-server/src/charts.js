@@ -57,6 +57,27 @@ export function checkIsrcs(map, files) {
     seen[c.value] = name; out[name] = c.value; }
   return { ok: true, value: out };
 }
+/* 044: the release date (releases.released, YYYY-MM-DD; past or future) and each song's shown title (releases.titles, {song file name: title}).
+   An empty title means the name that comes from the file name. File names never change for this: R2 keys, ISRCs and versions stay keyed by them. */
+export function checkReleased(raw) {
+  const v = String(raw ?? '').trim(); if (!v) return { ok: true, value: null };
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if (!m) return { ok: false, error: 'Use a date like 2001-09-11 (year-month-day).' };
+  const y = +m[1], mo = +m[2], d = +m[3], t = new Date(Date.UTC(y, mo - 1, d)), top = new Date().getUTCFullYear() + 10;
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return { ok: false, error: 'There is no such day as ' + v + '.' };
+  if (y < 1900 || y > top) return { ok: false, error: 'The year is 1900 to ' + top + '.' };
+  return { ok: true, value: v };
+}
+export function checkTitles(map, files) {
+  if (map == null) return { ok: true, value: {} };
+  if (typeof map !== 'object' || Array.isArray(map)) return { ok: false, error: 'Song titles must be a list of song and title.' };
+  const out = {}; for (const k of Object.keys(map).slice(0, 500)) { const name = String(k).slice(0, 200), t = String(map[k] ?? '').replace(/\s+/g, ' ').trim();
+    if (/[\u0000-\u001f\u007f]/.test(String(map[k] ?? '').replace(/[\n\r\t]/g, ''))) return { ok: false, error: name + ': the title has a character that can\'t be shown.', file: name };
+    if ([...t].length > 200) return { ok: false, error: name + ': a title is up to 200 characters.', file: name };
+    if (!t || (files && !files.includes(name))) continue; // empty: the file name shows; a song that was removed: its title goes too
+    out[name] = t; }
+  return { ok: true, value: out };
+}
+export const songTitles = rel => { const v = rel && typeof rel.titles === 'object' && rel.titles ? rel.titles : jparse((rel && rel.titles) || '{}', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
 /* chart-ready: a UPC, an ISRC on every song, a price of at least $7.99, and checkout on (for the release and on the server) */
 export function chartStatus(rel, pay) {
   const songs = songsOf(rel), isrcs = typeof rel.isrcs === 'object' && rel.isrcs ? rel.isrcs : jparse(rel.isrcs || '{}', {}), missing = [];

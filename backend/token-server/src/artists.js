@@ -66,7 +66,7 @@ export async function artistNames(env, handles) {
     const out = {}; for (const r of rows) if (r.artist && r.artist_on) out[r.handle] = r.artist; return out; } catch (e) { return {}; } // before 021
 }
 const relOut = (r, name) => ({ id: r.id, title: r.title, artist: name || r.artist, artist_user: r.artist_user, cover: r.cover ? '/v1/store/' + encodeURIComponent(r.id) + '/cover?v=' + (r.updated || 0) : null,
-  free: !!r.free, price: r.price, size: r.size, created: r.created, songs: jparse(r.files, []).filter(isAudio), cdkit: (() => { const k = jparse(r.cdkit, null); return k && k.keys && k.keys.length ? k : null; })() });
+  free: !!r.free, price: r.price, size: r.size, created: r.created, songs: jparse(r.files, []).filter(isAudio), released: r.released || null, titles: (t => t && typeof t === 'object' && !Array.isArray(t) ? t : {})(jparse(r.titles, {})), cdkit: (() => { const k = jparse(r.cdkit, null); return k && k.keys && k.keys.length ? k : null; })() });
 
 // Appears on: other artists' listed releases with a song that names this artist ("Song (feat. Name)", "Song (with Name)", "Song [ft. Name]")
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

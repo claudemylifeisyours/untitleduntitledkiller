@@ -618,7 +618,7 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 .srv-stagewrap { display: flex; flex-direction: column; gap: 12px; } .srv-stagebar { display: flex; align-items: center; gap: 12px; }
 .srv-stage { touch-action: none; user-select: none; } .srv-stage .sp-3d canvas { cursor: grab; } .srv-stage .sp-3d canvas:active { cursor: grabbing; }
 .srv-buy { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; } .srv-kind { color: var(--ink3); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.srv-buy h1 { margin: 0; font-size: clamp(30px, 3.4vw, 48px); line-height: 1.05; letter-spacing: -.01em; } .srv-by { align-self: flex-start; font-size: 17px; font-weight: 700; color: var(--ink2); } .srv-by:hover { color: var(--ink); text-decoration: underline; } .srv-byrow { display: flex; align-items: center; gap: 6px; align-self: flex-start; } /* the verified badge sits next to the artist's name, not under it */
+.srv-buy h1 { margin: 0; font-size: clamp(30px, 3.4vw, 48px); line-height: 1.05; letter-spacing: -.01em; } .srv-rel { margin: -2px 0 0; font-size: 15.5px; color: var(--ink2); } /* 044: Released Sep 11, 2001 */ .srv-by { align-self: flex-start; font-size: 17px; font-weight: 700; color: var(--ink2); } .srv-by:hover { color: var(--ink); text-decoration: underline; } .srv-byrow { display: flex; align-items: center; gap: 6px; align-self: flex-start; } /* the verified badge sits next to the artist's name, not under it */
 .srv-price { font-size: 22px; font-weight: 700; margin-top: 6px; } .srv-price small { font-size: 13px; color: var(--ink3); } .srv-fine { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--ink3); font-size: 12.5px; }
 .srv-cta { margin: 6px 0 4px; height: 50px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .15s, opacity .2s; } .srv-cta:hover:not(:disabled) { transform: translateY(-1px); } .srv-cta:disabled { opacity: .45; cursor: default; }
 .srv-row { display: flex; gap: 10px; align-items: center; } .srv-row .srv-cta { flex: 1; margin: 6px 0 4px; }
@@ -7341,7 +7341,7 @@ function sealedGo(c) { toast('Open ' + c.name + ' first'); if (UI.vw) closeViewe
 const sealArt = c => c && c.srvTok && c.srvTok.rel && !artOf(c) ? srvBase() + '/v1/store/' + encodeURIComponent(c.srvTok.rel) + '/cover' : null; // a Store album's songs and cover come after it is opened: until then the Store's cover shows
 function renderSealed(m, c) { const t = c.srvTok, n = colTracks(c).length || t.songs || 0, cov = artFull(c), sa = !cov && sealArt(c);
   m.innerHTML = `<section class="sealpg" aria-label="${esc(c.name)}, sealed"><div class="covwrap"><div class="bigcov" style="${cov ? `background:url(${lod(cov, 340)}) center/cover` : sa ? `background:url('${sa}') center/cover, ${pcovFull(c).replace(/^background:/, '')}` : pcovFull(c)}"${cov ? lodAttr(cov, 340) : ''}><i class="sealwrap"></i></div></div>
-    <h1>${esc(c.name)}</h1>${projArtist(c) ? `<p class="sp-by">${esc(projArtist(c))}</p>` : ''}<p class="sp-st"><span class="sealtxt">New · Sealed</span>${t.no ? ` · #${t.no}${t.size ? ` of ${t.size}` : ''}` : ''}</p>
+    <h1>${esc(c.name)}</h1>${projArtist(c) ? `<p class="sp-by">${esc(projArtist(c))}</p>` : ''}<p class="sp-st"><span class="sealtxt">New · Sealed</span>${t.no ? ` · #${t.no}${t.size ? ` of ${t.size}` : ''}` : ''}${relText(c) ? ` · <span class="sp-rel">${esc(relText(c))}</span>` : ''}</p>
     <button class="openkey" id="unseal" data-act="unseal" data-id="${c.id}">${ico('unlock', 22)}<span>Open album</span></button>
     <p class="sp-note">${n ? plural(n, 'song') + ' inside. ' : ''}Open it once to play and download it on all your devices.</p>
     <p class="sp-note sp-dl">Digital albums download to this computer. While they download, songs stream.</p>
@@ -15062,7 +15062,7 @@ const srvSong = n => n.replace(/\.[^.]+$/, '').replace(/^\d+\s*[-.]?\s*/, '');
 function srvTmp(open) {
   const id = 'srv:' + open.id; let t = UI.srvTmp;
   if (!t || t.id !== id) { t = UI.srvTmp = { id, name: open.title, artists: [open.artist], type: 'album', h1: 210, h2: 250, covers: [], cover: null, tracks: [], released: true, fromProject: true, srvTmp: true }; srvTmpDrop(id); }
-  const songs = open.songs || [], fix = () => { if (t.kitDone) return; const D = cdDesign(t), lines = songs.map((n, i) => String(i + 1).padStart(2, '0') + '  ' + srvSong(n)).join('\n') || 'Tracklist';
+  const songs = open.songs || [], fix = () => { if (t.kitDone) return; const D = cdDesign(t), lines = songs.map((n, i) => String(i + 1).padStart(2, '0') + '  ' + srvTitle(open, n)).join('\n') || 'Tracklist';
     (D.tray.layers || []).forEach(L => { if (L.tl === 'simple') { L.text = L.tlText = lines; } });
     (D.inside.layers || []).forEach(L => { if (L.tl === 'credits') { L.tlText = lines; L.text = lines + `\n\nAll songs by ${open.artist}\n© ${new Date(open.created || Date.now()).getFullYear()} ${open.artist}`; } }); };
   if (open.cover && !t.cover && !t.loading) { t.loading = true;
@@ -15284,14 +15284,15 @@ function renderStore(m) {
           <small class="srv-kind">${open.size ? 'Limited edition · digital album' : 'Digital album'}${open.cdkit ? ' · CD' : ''}${open.vinylkit ? ' · Vinyl' : ''}${open.edition ? ' · ' + esc(open.edition[0].toUpperCase() + open.edition.slice(1)) : ''}</small>
           <h1>${esc(open.title)}</h1>
           <div class="srv-byrow"><button class="srv-by" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}" title="${open.artist_user ? esc(open.artist) + '’s Artist profile' : 'More from ' + esc(open.artist)}">${esc(open.artist)}</button>${srvBadge(open, 16)}</div>
+          ${open.released ? `<p class="srv-rel">${relWord(open.released)}${fdate(open.released)}</p>` : ''}
           ${UI.relOwn && UI.relOwn.has(open.id) ? artistsBtn() : ''}
           ${open.vinylkit ? `<div class="srv-fmt" title="See this album as a CD or as a vinyl record">${seg('srvfmt', [['cd', 'CD'], ['vinyl', 'Vinyl']], UI.srvFmt === 'vinyl' ? 'vinyl' : 'cd', 'srv-fmt')}</div>` : ''}
           <div class="srv-price">${open.free ? 'Free' : usd((open.price || 0) / 100) + ' <small>USD</small>'}</div>
           <p class="srv-fine">${seal(13)} Verified copy, numbered${open.size ? ` · ${left} of ${open.size} left` : ''}</p>
           ${btn}
-          <details class="srv-acc" open><summary>Tracklist<span class="faint small">${plural(songs.length, 'song')}</span>${ico('chevD', 16)}</summary>${songs.length ? `<ol class="srv-songs">${songs.map(n => `<li>${esc(srvSong(n))}</li>`).join('')}</ol>` : '<p class="faint small">Songs are being added.</p>'}</details>
+          <details class="srv-acc" open><summary>Tracklist<span class="faint small">${plural(songs.length, 'song')}</span>${ico('chevD', 16)}</summary>${songs.length ? `<ol class="srv-songs">${songs.map(n => `<li>${esc(srvTitle(open, n))}</li>`).join('')}</ol>` : '<p class="faint small">Songs are being added.</p>'}</details>
           <!-- PLACEHOLDER before 1.0: Details is generic for now (format, copies, date, artist); real per-release details (credits, label, genre, notes) come from the release site -->
-          <details class="srv-acc"><summary>Details${ico('chevD', 16)}</summary>${open.description ? `<p>${esc(open.description)}</p>` : ''}<dl class="srv-dl"><dt>Format</dt><dd>Digital album, downloads to your library${open.cdkit ? ' · CD design' : ''}${open.vinylkit ? ' · Vinyl design' : ''}</dd>${open.family ? `<dt>Editions</dt><dd>${R.filter(x => x.family === open.family || x.id === open.family).map(x => x.id === open.id ? esc(x.title) : `<button class="linkbtn" data-act="srv-open" data-id="${esc(x.id)}">${esc(x.title)}</button>`).join(', ')}</dd>` : ''}<dt>Copies</dt><dd>${open.size ? open.size.toLocaleString() + ' numbered copies' : 'Unlimited, each one numbered'}</dd>${open.created ? `<dt>Released</dt><dd>${new Date(open.created).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd>` : ''}<dt>Artist</dt><dd>${esc(open.artist)}</dd></dl></details>
+          <details class="srv-acc"><summary>Details${ico('chevD', 16)}</summary>${open.description ? `<p>${esc(open.description)}</p>` : ''}<dl class="srv-dl"><dt>Format</dt><dd>Digital album, downloads to your library${open.cdkit ? ' · CD design' : ''}${open.vinylkit ? ' · Vinyl design' : ''}</dd>${open.family ? `<dt>Editions</dt><dd>${R.filter(x => x.family === open.family || x.id === open.family).map(x => x.id === open.id ? esc(x.title) : `<button class="linkbtn" data-act="srv-open" data-id="${esc(x.id)}">${esc(x.title)}</button>`).join(', ')}</dd>` : ''}<dt>Copies</dt><dd>${open.size ? open.size.toLocaleString() + ' numbered copies' : 'Unlimited, each one numbered'}</dd>${open.released ? `<dt>${relWord(open.released).trim()}</dt><dd>${new Date(open.released + 'T00:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</dd>` : open.created ? `<dt>Released</dt><dd>${new Date(open.created).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd>` : ''}<dt>Artist</dt><dd>${esc(open.artist)}</dd></dl></details>
         </div>
       </section>
       ${more.length ? `<h3 class="srow-h srv-more-h">More from ${esc(open.artist)}<button class="linkbtn" data-act="srv-artist" data-k="${esc(open.artist)}" data-id="${esc(open.artist_user || '')}">See all</button></h3><div class="sgrid">${more.map(card).join('')}</div>` : ''}`;
@@ -18765,12 +18766,19 @@ async function srvCall(m, p, b) { const T = UI.tokTest && UI.tokTest.json ? UI.t
 async function srvLinks(rel, fresh) { const L = SRVL[rel]; if (!fresh && L && Date.now() - L.at < 5 * 3600e3) return L.urls; // links last 6 hours
   const d = await srvCall('POST', '/v1/stream', { release: rel }), urls = {}; for (const [n, u] of Object.entries(d.urls || {})) urls[n] = /^https?:/i.test(u) ? u : srvBase() + u; SRVL[rel] = { at: Date.now(), urls, vers: d.versions || {} }; return urls; }
 /* the songs of a copy, listed from its file names; returns true when the library changed */
+/* 044: the title an admin set for a song (keyed by its file name), else the name from the file; and the album's release date. A Store copy is read-only, so the server's say wins */
+const srvTitle = (r, n) => (r && r.titles && r.titles[n]) || srvSong(n.split('/').pop());
+function srvMeta(c, tk) { let ch = false; const want = tk.released || null;
+  if (want ? c.targetDate !== want || !c.released : c.srvDate && c.targetDate === c.srvDate) { c.targetDate = want; if (want) c.released = true; ch = true; }
+  if ((c.srvDate || null) !== want) { if (want) c.srvDate = want; else delete c.srvDate; ch = true; }
+  if (c.catId) return ch; for (const t of colTracks(c)) { if (!t.srcFile || !t.srcFile.startsWith(tk.release + '/')) continue; const ti = srvTitle(tk, t.srcFile.slice(tk.release.length + 1)); if (ti && t.title !== ti) { t.title = ti; ch = true; } }
+  return ch; }
 function srvPlan(c, tk) { const names = (tk.files || []).filter(n => !SRV_IMG(n)); if (!names.length) return false;
   const mine = colTracks(c).filter(x => x.srcFile && x.srcFile.startsWith(tk.release + '/')); if (c.catId || (c.tracks.length && !mine.length)) return false; // an album that came with its own songs
   let ch = false; const h = songHomes();
   for (const name of names) { const sf = tk.release + '/' + name; if (mine.some(x => x.srcFile === sf)) continue;
     const left = S.tracks.find(x => x.srcFile === sf && !h.has(x.id)); if (left) { c.tracks.push(left.id); ch = true; continue; } // downloaded once before: no second copy
-    const tr = newTrack(null, name.replace(/^\d+\s*[-.]?\s*/, '').replace(/\.[^.]+$/, ''), tk.artist, { status: 'final', file: false, pend: true, srcFile: sf, dur: 0, ext: (name.match(/\.([a-z0-9]+)$/i) || [, 'wav'])[1].toLowerCase() }); S.tracks.push(tr); c.tracks.push(tr.id); ch = true; }
+    const tr = newTrack(null, srvTitle(tk, name), tk.artist, { status: 'final', file: false, pend: true, srcFile: sf, dur: 0, ext: (name.match(/\.([a-z0-9]+)$/i) || [, 'wav'])[1].toLowerCase() }); S.tracks.push(tr); c.tracks.push(tr.id); ch = true; }
   return ch; }
 /* the stream links go to the pending songs; their lengths are read from the first bytes of each */
 async function srvArm(c, fresh) { const tk = c && c.srvTok; if (!tk || isSealed(c)) return false; const pend = srvPending(c); if (!pend.length) return true;
@@ -18901,7 +18909,7 @@ async function tokSync() {
       if (!!c.hidden !== (t.hold === 'hidden')) { if (t.hold === 'hidden') c.hidden = true; else delete c.hidden; changed++; }
       if (S.rmCid && S.rmCid[t.release]) { const o = S.rmCid[t.release]; delete S.rmCid[t.release]; if (o !== c.id) { if (S.cd.designs && S.cd.designs[o] && !S.cd.designs[c.id]) { S.cd.designs[c.id] = S.cd.designs[o]; delete S.cd.designs[o]; } if (S.cd.alts && S.cd.alts[o] && !S.cd.alts[c.id]) { S.cd.alts[c.id] = S.cd.alts[o]; delete S.cd.alts[o]; } changed++; } } /* a restored album gets its CD design back */
       if (!(S.awardSeen || {})[t.id]) (tokSync.won = tokSync.won || []).push([c.id, t]);
-      if (srvPlan(c, t)) changed++; // the songs are listed at once from the file names (a sealed copy too); their audio comes next
+      if (srvPlan(c, t)) changed++; if (srvMeta(c, t)) changed++; // the songs are listed at once from the file names (a sealed copy too); their audio comes next
       if (c.srvTok && !c.covers.length) covs.push(srvGetCover(c)); /* owner: awarded albums were grey. The Store cover is public, so a sealed copy shows its cover too */
       if (t.redeemed !== null) starts.push(c); // opened: songs stream and download in the background (a sealed one waits until it is opened)
       // a leftover empty copy of the same album (the old card placeholder) goes away
