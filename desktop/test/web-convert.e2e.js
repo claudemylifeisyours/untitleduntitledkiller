@@ -61,6 +61,27 @@ const probe = f => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_ent
       ok('Cancel stops it and nothing downloads', await ev(() => !CVW.busy && !CVW.w) && got.length === n0);
       await p.click('[data-cvw="x"]'); await sleep(200);
       ok('Close closes the dialog', await ev(() => document.querySelector('#fdlg').hidden));
+      /* Add tracks › Convert and add (owner): phones get Convert inside Add tracks; the converted file goes into the project, not downloads */
+      if (label === 'phone') {
+        await ev(() => { st.cloud = st.cloud || {}; st.cloud.tracks = [{ id: 't1', title: 'Intro' }]; st.cloud.cols = [{ id: 'p1', name: 'Night Drive', artists: ['June'], tracks: ['t1'], covers: [] }]; window.__add = []; edAddFiles = (c, files, disc) => window.__add.push({ c: c.id, names: [...files].map(f => f.name), disc: disc || null }); });
+        await ev(() => { st.tab = 'library'; st.proj = 'p1'; render(); }); await sleep(400);
+        ok('phone: the project page has an Add tracks button', await ev(() => !!document.querySelector('#pmadd')));
+        await p.click('#pmadd'); await sleep(300);
+        ok('phone: Add tracks offers Choose audio files and Convert audio or video and add', await ev(() => [...document.querySelectorAll('#sheet .si')].map(r => r.textContent.trim()).join('|') === 'Choose audio files|Convert audio or video and add'), await ev(() => [...document.querySelectorAll('#sheet .si')].map(r => r.textContent.trim())));
+        await p.locator('#sheet .si', { hasText: 'Convert audio or video and add' }).click(); await sleep(300);
+        ok('phone: the dialog says Convert and add, naming the project', await ev(() => document.querySelector('#cvwh').textContent === 'Convert and add' && /Night Drive/.test(document.querySelector('#fdlg .cvw p').textContent)));
+        await p.selectOption('#cvw-fmt', 'mp3'); const n1 = got.length;
+        const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-cvw="pick"]')]); await fc2.setFiles([path.join(MEDIA, 'clip.mp4')]); await sleep(200);
+        await p.click('[data-cvw="go"]'); for (let i = 0; i < 200 && (await ev(() => CVW.busy)); i++) { if (await ev(() => !CVW.busy && window.__add.length)) break; await sleep(200); }
+        ok('phone: the converted MP3 is added to the project, nothing downloads', await ev(() => window.__add.length === 1 && window.__add[0].c === 'p1' && window.__add[0].names[0] === 'clip.mp3') && got.length === n1, await ev(() => window.__add));
+        await shot('addconv'); await p.click('[data-cvw="x"]'); await sleep(200);
+        await ev(() => cvwOpen()); await sleep(200);
+        ok('phone: Settings › Convert is plain Convert again afterwards', await ev(() => document.querySelector('#cvwh').textContent === 'Convert'));
+        await p.click('[data-cvw="x"]'); await sleep(200);
+      } else {
+        await ev(() => { st.cloud = st.cloud || {}; st.cloud.tracks = []; st.cloud.cols = [{ id: 'p1', name: 'Night Drive', artists: ['June'], tracks: [], covers: [] }]; }); 
+        ok('wide: Add tracks still picks files straight away (Convert has its own place)', await ev(() => { let picked = false; const o = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type === 'file') picked = true; }; try { addTracksPick(colOf('p1')); } finally { HTMLInputElement.prototype.click = o; } return picked && document.querySelector('#sheet').hidden !== false; }));
+      }
       ok('no page errors', !errs.length, errs);
       await ctx.close();
     }
