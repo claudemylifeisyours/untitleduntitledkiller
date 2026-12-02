@@ -7670,7 +7670,7 @@ function openModal(kind, id, x = {}) {
   let h = '';
   if (kind === 'name') {
     h = `<h2>Import</h2><p class="faint">Found ${x.count} ${x.count === 1 ? 'song' : 'songs'}${x.from ? ' in ' + esc(x.from) : ''}.</p>
-    <label class="lab">What is this?</label>${seg('mdest', [['proj', 'Add project'], ['mine', 'Add digital product']], UI.importMine ? 'mine' : 'proj', 'm-dest', 'full')}
+    <label class="lab">What is this?</label>${seg('mdest', [['proj', 'Add project'], ['mine', 'Add digital music']], UI.importMine ? 'mine' : 'proj', 'm-dest', 'full')}
     <div id="m-dtypebox" class="${UI.importMine ? '' : 'hide-folder'}"><label class="lab" for="m-dtype">Type</label><div class="sel box wide"><select id="m-dtype">${[['album', 'Album'], ['mixtape', 'Mixtape'], ['ep', 'EP'], ['single', 'Single']].map(([k, l]) => `<option value="${k}" ${x.dtype === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><p class="faint small" style="margin:6px 0 0">Read-only. Shows under Digital albums.</p></div>
     <label class="lab" for="m-name">Name</label><input class="field" id="m-name" value="${esc(x.def)}" placeholder="${esc(x.def)}" autocomplete="off">
     <label class="lab" for="m-artist">Artist</label><input class="field" id="m-artist" value="${esc(myArtist())}" placeholder="Artist name" autocomplete="off">${syncPickHTML()}

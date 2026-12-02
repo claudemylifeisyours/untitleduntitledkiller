@@ -39,6 +39,10 @@
 - The app is **Compass Music Player** (Compass is the company). When text means the app ("Compass Music Player is up to date"), use the full name, never plain "Compass". Company things keep Compass: Compass account, server, profile, tokens, logo.
 - Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
 
+## Stable first (owner, 2026-12-02)
+- Work toward the stable tester build: go through everything present, find what is not working, and fix it. Must work for stable: **collaboration**, **basic feed and profiles with posting**, **sending (Send to phone)**, and **Messages unlocked by default** (no PIN).
+- **No macOS work for now.** Don't develop, build or test the Mac version alongside Windows; the Build Mac app workflow is not run. Mac-only code stays as it is.
+
 ## DAWs (owner, 2026-11-30)
 - The advanced project tools (drum kit scanning and linking, kits sent with projects, plug-in tools) are **FL Studio only** for now: we can't test other DAWs. Other DAWs keep project management and Launcher features. Saving your sound library (kits, MIDI, plug-ins) works for everyone from the Launcher, with a default "Sounds" folder in the Content Drawer. FL Studio's data folders (presets, templates, settings and the user data folder) are saved to the cloud too, so a new computer gets them back (owner, 2026-11-30).
 

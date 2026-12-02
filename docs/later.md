@@ -5,3 +5,8 @@ Progress bar and keys: done in bh-playerbar (2026-11-26). The disc screen now us
 
 ## The box canvas behind the CD case (owner, 2026-12-02): remove later
 The large dark rounded panel ("box canvas") that frames the 3D CD case when a single disc is shown (screenshot: Sxteen Ways "Big Hater" case centred in a big gunmetal rounded box). The owner wants that box gone so the case sits on the page itself. Not now; do it in a later pass on every platform where the disc view has that frame.
+
+## Owner requests queued behind the stability pass (owner, 2026-12-02)
+1. **Tracklist organizer**: an "Organize tracklist" item in every album and project menu (local albums, projects, and verified Store albums, whose own view can be customised the same way). It opens a window to reorder, group into discs, hide and rename songs easily, and saves presets that can be applied again.
+2. **Upload zip / files: "Remove from this computer, keep in the cloud"**: when adding tracks, an option to upload them to the cloud and delete the local copy. Members only (CLAUDE.md: no storage optimization on free accounts).
+3. **Links from YouTube and SoundCloud** (owner confirmed, open, not disguised): the desktop app downloads the audio from a pasted link with its built-in tool (one video or song at a time with the current installer; whole playlists need the next installer). Web and phone send the link to the person's own computer ("Download on my computer"); the Compass server never downloads from those sites. Admin kill switch. The owner pointed at musicfetcher.com's SoundCloud playlist downloader as the model for playlists. Work was started on branch fx-ytlink and stopped at the usage limit; nothing was written yet.
