@@ -74,3 +74,23 @@ export async function followsRoute(req, env, user, origin, { json, fail, passMak
   if (m === 'DELETE') { await env.DB.prepare('DELETE FROM share_follows WHERE id = ?').bind(f.id).run(); return json({ ok: true, removed: f.id }); }
   return fail(405, 'Not allowed');
 }
+
+/* ---------- the admin panel: every share link (project, song, folder), its mode, owner and followers. Take a link down (it can't be
+   undone by the owner; followers keep what they last saw, marked Not updating) or remove one follower. Song files are never shown. ---------- */
+export async function shareAdminRoute(env, p, m, body, url, { json, fail }) {
+  if (!p.startsWith('/v1/admin/shares')) return null; const db = env.DB;
+  const who = async uids => { const out = {}; for (const u of [...new Set(uids)]) { const o = await ownerOf(env, u); out[u] = { uid: u, name: o.name, handle: o.handle }; } return out; };
+  if (p === '/v1/admin/shares' && m === 'GET') {
+    const q = (url.searchParams.get('q') || '').trim().replace(/^@/, '').slice(0, 80), like = '%' + q.replace(/[%_]/g, '') + '%';
+    const rows = (await db.prepare("SELECT s.id, s.uid, s.kind, s.mode, s.title, s.artist, s.disabled, s.plays, s.created, s.updated, s.allow_download, (SELECT COUNT(*) FROM share_follows f WHERE f.share_id = s.id) followers FROM shares s LEFT JOIN profiles pr ON pr.uid = s.uid"
+      + (q ? ' WHERE s.title LIKE ?1 OR s.artist LIKE ?1 OR pr.handle LIKE ?1 OR pr.name LIKE ?1 OR s.id = ?2' : '') + ' ORDER BY s.disabled, s.updated DESC LIMIT 200').bind(...(q ? [like, q] : [])).all()).results || [];
+    const W = await who(rows.map(r => r.uid)), t = await db.prepare('SELECT COUNT(*) n, SUM(CASE WHEN disabled = 0 THEN 1 ELSE 0 END) live FROM shares').first(), fo = await db.prepare('SELECT COUNT(*) n FROM share_follows').first();
+    return json({ totals: { links: t.n || 0, on: t.live || 0, follows: fo.n || 0 }, links: rows.map(r => ({ id: r.id, kind: r.kind, mode: r.mode || '', title: r.title, artist: r.artist, owner: W[r.uid], on: !r.disabled, plays: r.plays, followers: r.followers, downloads: !!r.allow_download, created: r.created, updated: r.updated })) }); }
+  const om = p.match(/^\/v1\/admin\/shares\/([A-Za-z0-9_-]{1,64})(\/off|\/followers\/([A-Za-z0-9_-]{1,64})\/remove)?$/); if (!om) return null;
+  const s = await db.prepare('SELECT * FROM shares WHERE id = ?').bind(om[1]).first(); if (!s) return fail(404, 'No such link');
+  if (!om[2] && m === 'GET') { const F = (await db.prepare('SELECT id, uid, at, off_at FROM share_follows WHERE share_id = ? ORDER BY at LIMIT 500').bind(s.id).all()).results || [], W = await who([s.uid, ...F.map(f => f.uid)]);
+    return json({ link: { id: s.id, kind: s.kind, mode: s.mode || '', title: s.title, artist: s.artist, owner: W[s.uid], on: !s.disabled, plays: s.plays, downloads: !!s.allow_download, created: s.created, updated: s.updated }, followers: F.map(f => ({ id: f.id, who: W[f.uid], at: f.at, stopped: f.off_at || null })) }); }
+  if (m !== 'POST') return fail(405, 'Not allowed');
+  if (om[2] === '/off') { await db.prepare('UPDATE shares SET disabled = 1, updated = 0 WHERE id = ?').bind(s.id).run(); return json({ ok: true, off: s.id }); } // updated = 0: past the owner's Undo window
+  const r = await db.prepare('DELETE FROM share_follows WHERE id = ? AND share_id = ?').bind(om[3], s.id).run(); if (!r.meta.changes) return fail(404, 'No such follower'); return json({ ok: true, removed: om[3] });
+}

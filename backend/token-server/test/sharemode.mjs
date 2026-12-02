@@ -118,5 +118,18 @@ const old = await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref:
 ok('no mode sent: Add to library on makes a project link, off a live album', old.j.share.mode === 'project' && old2.j.share.mode === 'live');
 ok('an older app turning Add to library on makes it a project link', (await J('/v1/shares/' + old2.j.share.id, { as: O, method: 'PATCH', body: { allowAdd: true } })).j.share.mode === 'project');
 
+/* ---------- admin panel: Share links ---------- */
+{ const A = 'adm:admin@example.com';
+  ok('admin share links: only admins', (await J('/v1/admin/shares', { as: G })).s === 403 && (await J('/v1/admin/shares')).s === 401);
+  const L = await J('/v1/admin/shares', { as: A }); ok('admin share links: lists links with mode, owner and followers', L.s === 200 && L.j.totals.links >= 2 && L.j.links.some(l => l.kind === 'project' && (l.mode === 'live' || l.mode === 'project')) && L.j.links.every(l => l.owner && 'followers' in l), L.j);
+  const S = await J('/v1/admin/shares?q=' + encodeURIComponent('Night'), { as: A }); ok('admin share links: search by title', S.s === 200 && S.j.links.length >= 1 && S.j.links.every(l => /Night/.test(l.title)), S.j);
+  const lv = (await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref: 'PA', mode: 'live' } })).j.share; await J('/v1/shares/' + lv.id + '/follow', { as: F, method: 'POST', body: {} });
+  const one = await J('/v1/admin/shares/' + lv.id, { as: A }); ok('admin share links: one link shows its followers, never song files', one.s === 200 && one.j.followers.length === 1 && !JSON.stringify(one.j).includes('kA'), one.j);
+  const fol = one.j.followers[0];
+  ok('admin share links: remove a follower', fol && (await J('/v1/admin/shares/' + lv.id + '/followers/' + fol.id + '/remove', { as: A, method: 'POST', body: {} })).s === 200 && !(await J('/v1/follows', { as: F })).j.follows.some(f => f.share === lv.id));
+  ok('admin share links: take a link down', (await J('/v1/admin/shares/' + lv.id + '/off', { as: A, method: 'POST', body: {} })).s === 200 && (await J('/v1/admin/shares/' + lv.id, { as: A })).j.link.on === false);
+  ok('admin share links: the owner can’t undo a take-down', (await J('/v1/shares/' + lv.id, { as: O, method: 'PATCH', body: { disabled: false } })).s === 404);
+  ok('admin share links: someone else’s link ID is a 404', (await J('/v1/admin/shares/nope123', { as: A })).s === 404); }
+
 await mf.dispose();
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);
