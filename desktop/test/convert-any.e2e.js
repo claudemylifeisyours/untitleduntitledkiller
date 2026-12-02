@@ -91,6 +91,11 @@ const magic = (b, fmt) => ({ mp3: () => b.slice(0, 3).toString() === 'ID3' || (b
     const inst = await ev(cid => { const c = col(cid), t = trk((c.inst || []).slice(-1)[0]); return t && { ext: t.ext, title: t.title, dur: Math.round(t.dur), hl: (UI.hlNew || new Set()).has(t.id), view: S.view + ':' + S.colId }; }, cid);
     ok(inst && inst.ext === 'opus' && inst.dur === 3 && inst.hl && inst.view === 'collection:' + cid, 'WMA -> Opus into the project\'s Instrumentals, shown and highlighted', inst);
     await shot('convert-instrumentals');
+    await open(cid); await w.locator('#cv-place').selectOption('tracks'); await ev(() => { UI.convFiles = []; });
+    { await ev(n => { UI.convFiles = [window.__in['tone.wav']]; }); await w.locator('#cv-fmt').selectOption('mp3'); await w.locator('#cv-dest').selectOption(cid); await w.locator('#cv-place').selectOption('tracks'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(300); for (let i = 0; i < 300 && await ev(() => UI.convBusy); i++) await sleep(200); }
+    await open(cid);
+    ok(await ev(() => $('#cv-place').value === 'tracks' && S.prefs.cvPlace === 'tracks'), 'Put it in remembers The tracklist as the default next time');
+    await w.locator('#cv-place').selectOption('inst'); await ev(() => { S.prefs.cvPlace = 'inst'; closeModal(); });
 
     { const n = await ev(() => S.tracks.length); await open(); await ev(() => { UI.convFiles = [window.__in['tone.wav']]; }); await w.locator('#cv-fmt').selectOption('aiff'); await w.locator('#cv-dest').selectOption('songs'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(300);
       ok(await said(/AIFF songs can't play/) && await ev(n => S.tracks.length === n && !UI.convBusy, n), 'AIFF into the Library is refused with a reason (the player cannot play AIFF)'); await ev(() => closeModal()); }

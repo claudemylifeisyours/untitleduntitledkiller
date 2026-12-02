@@ -63,7 +63,7 @@ const probe = f => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_ent
       ok('Close closes the dialog', await ev(() => document.querySelector('#fdlg').hidden));
       /* Add tracks › Convert and add (owner): phones get Convert inside Add tracks; the converted file goes into the project, not downloads */
       if (label === 'phone') {
-        await ev(() => { st.cloud = st.cloud || {}; st.cloud.tracks = [{ id: 't1', title: 'Intro' }]; st.cloud.cols = [{ id: 'p1', name: 'Night Drive', artists: ['June'], tracks: ['t1'], covers: [] }]; window.__add = []; edAddFiles = (c, files, disc) => window.__add.push({ c: c.id, names: [...files].map(f => f.name), disc: disc || null }); });
+        await ev(() => { st.cloud = st.cloud || {}; st.cloud.tracks = [{ id: 't1', title: 'Intro' }]; st.cloud.cols = [{ id: 'p1', name: 'Night Drive', artists: ['June'], tracks: ['t1'], covers: [] }]; window.__add = []; edAddFiles = (c, files, disc, inst) => window.__add.push({ c: c.id, names: [...files].map(f => f.name), disc: disc || null, inst: !!inst }); });
         await ev(() => { st.tab = 'library'; st.proj = 'p1'; render(); }); await sleep(400);
         ok('phone: the project page has an Add tracks button', await ev(() => !!document.querySelector('#pmadd')));
         await p.click('#pmadd'); await sleep(300);
@@ -73,7 +73,11 @@ const probe = f => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_ent
         await p.selectOption('#cvw-fmt', 'mp3'); const n1 = got.length;
         const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-cvw="pick"]')]); await fc2.setFiles([path.join(MEDIA, 'clip.mp4')]); await sleep(200);
         await p.click('[data-cvw="go"]'); for (let i = 0; i < 200 && (await ev(() => CVW.busy)); i++) { if (await ev(() => !CVW.busy && window.__add.length)) break; await sleep(200); }
-        ok('phone: the converted MP3 is added to the project, nothing downloads', await ev(() => window.__add.length === 1 && window.__add[0].c === 'p1' && window.__add[0].names[0] === 'clip.mp3') && got.length === n1, await ev(() => window.__add));
+        ok('phone: the converted MP3 goes into the project Instrumentals (the default), nothing downloads', await ev(() => window.__add.length === 1 && window.__add[0].c === 'p1' && window.__add[0].names[0] === 'clip.mp3' && window.__add[0].inst) && got.length === n1, await ev(() => window.__add));
+        await p.selectOption('#cvw-place', 'tracks'); await p.click('[data-cvw="x"]'); await sleep(200); await ev(() => cvwOpen({ c: colOf('p1') })); await sleep(200);
+        ok('phone: Put it in remembers The tracklist next time', await ev(() => document.querySelector('#cvw-place').value === 'tracks'));
+        await ev(() => { CVW.files = [{ file: new File([new Uint8Array(10)], 'x.wav') }]; }); 
+        await ev(() => localStorage.setItem('cvPlace', 'inst'));
         await shot('addconv'); await p.click('[data-cvw="x"]'); await sleep(200);
         await ev(() => cvwOpen()); await sleep(200);
         ok('phone: Settings › Convert is plain Convert again afterwards', await ev(() => document.querySelector('#cvwh').textContent === 'Convert'));

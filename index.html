@@ -7904,7 +7904,7 @@ function openModal(kind, id, x = {}) {
       <div><label class="lab" for="cv-q">Quality</label><div class="sel box wide"><select id="cv-q">${cvQOpts(cvFmt())}</select></div></div></div>
     <p class="faint small" style="margin:6px 0 0">Any audio or video file. Video keeps only its sound. Tags and cover art are kept where the format allows.</p>
     <div class="two"><div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="newproj" title="Named after the playlist, link or first file">New project</option><option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
-    <div id="cv-placew" ${x.colId ? '' : 'hidden'}><label class="lab" for="cv-place">Put it in</label><div class="sel box wide"><select id="cv-place"><option value="inst" selected>Instrumentals</option><option value="cuts">Undesignated</option><option value="tracks">The tracklist</option></select></div></div></div>
+    <div id="cv-placew" ${x.colId ? '' : 'hidden'}><label class="lab" for="cv-place">Put it in</label><div class="sel box wide"><select id="cv-place">${[['inst', 'Instrumentals'], ['cuts', 'Undesignated'], ['tracks', 'The tracklist']].map(([k, l]) => `<option value="${k}"${((S.prefs || {}).cvPlace || 'inst') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div></div>
     <p class="faint small" id="cv-st" role="status" style="margin:8px 0 0"></p>`;
   } else if (kind === 'addtrack') {
     const c = col(id);
@@ -21164,7 +21164,7 @@ async function addAudioBlob(blob, title, colId, place, ext) {
 }
 const convTitle = name => String(name || 'Untitled').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s*[\[(](official( music)? (video|audio)|lyrics?( video)?|visualizer|hd|4k)[\])]/ig, '').trim() || 'Untitled';
 async function convRun() {
-  const cvPlace = ($('#cv-place') || {}).value || 'inst', cvNew = []; /* owner: where it goes, read before the window can close */
+  const cvPlace = ($('#cv-place') || {}).value || 'inst', cvNew = []; S.prefs = S.prefs || {}; if (S.prefs.cvPlace !== cvPlace) { S.prefs.cvPlace = cvPlace; save(); } /* owner: your last choice is the default next time */ /* owner: where it goes, read before the window can close */
   const st = t => { const e = $('#cv-st'); if (e) e.textContent = t; }, fmt = ($('#cv-fmt') || {}).value || cvFmt(), q = ($('#cv-q') || {}).value || cvQ(fmt), dest = ($('#cv-dest') || {}).value || 'songs';
   const fmtName = (CV_FMTS.find(f => f[0] === fmt) || [, 'MP3'])[1], cc0 = col((UI.modal && UI.modal.x || {}).colId);
   const files = UI.convFiles || [], jobs = []; files.forEach(f => jobs.push({ file: f }));
