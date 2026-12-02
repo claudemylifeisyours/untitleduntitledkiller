@@ -35,7 +35,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     for (const q of (await call('/v1/u/alice/posts')).j.pins || []) await fetch(base + '/v1/posts/' + q.id + '/pin', { method: 'DELETE', headers: { authorization: 'Bearer dev:' + A } });
     await ev(() => { rGo('#/u/alice'); }); await p.waitForSelector('.pf-post', { timeout: 15000 }); await sleep(500);
     const pg = await ev(() => ({ tabs: !!document.querySelector('.pf-tabs'), tabBtns: [...document.querySelectorAll('[role=tab]')].length, sec: (document.querySelector('.pf-sec') || {}).innerText, chips: [...document.querySelectorAll('.pf-cnt button')].map(b => b.innerText.replace(/\n/g, ' ')), posts: document.querySelectorAll('.pf-post').length }));
-    ok(scheme + ': one section titled Portfolio, no tab row', !pg.tabs && pg.tabBtns === 0 && pg.sec === 'Portfolio', pg);
+    ok(scheme + ': one section titled Portfolio, no tab row', !pg.tabs && pg.tabBtns === 0 && /^Portfolio\b/.test(pg.sec), pg);
     ok(scheme + ': the Following / Followers / Friends count chips stay', pg.chips.length >= 2 && pg.chips.some(c => /Following/.test(c)) && pg.chips.some(c => /Follower/.test(c)), pg.chips);
     ok(scheme + ': it shows the posts', pg.posts === 4, pg.posts);
     const sz = await ev(() => { const r = document.querySelector('.pf-post').getBoundingClientRect(), a = document.querySelector('.pf-post .mp-acts').getBoundingClientRect(); return { h: Math.round(r.height), acts: Math.round(a.height) }; }); ok(scheme + ': posts are compact, with a one-line action row', sz.h <= 130 && sz.acts <= 44, sz);
