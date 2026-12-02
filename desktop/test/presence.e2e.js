@@ -21,6 +21,7 @@ const apps = []; let browser;
     d1Databases: ['DB'], r2Buckets: ['FILES'], durableObjects: { CHATS: 'ChatRoom', CALLBOX: 'CallBox', HUBS: 'DeviceHub' }, bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', ADMIN_EMAILS: 'admin@example.com' } });
   const base = String(await mf.ready).replace(/\/$/, ''), db = await mf.getD1Database('DB');
   for (const st of fs.readFileSync(WT + '/backend/token-server/schema.sql', 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
+  await db.prepare("INSERT INTO settings (key, value) VALUES ('features', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ stream: true, at: Date.now() })).run(); /* The Stream is behind the admin Features switch (off for the launch since 2026-12-01); this suite checks it switched on */
   const call = async (as, p, { method, body } = {}) => { const r = await fetch(base + p, { method: method || (body ? 'POST' : 'GET'), headers: { authorization: 'Bearer dev:' + as, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
   const U = { alice: 'ua:alice@example.com', bob: 'ub:bob@example.com', cara: 'uc:cara@example.com', admin: 'a1:admin@example.com' };
   for (const [h, as, name] of [['alice', U.alice, 'Alice Moreno'], ['bob', U.bob, 'Bob Okafor'], ['cara', U.cara, 'Cara Lin']]) { await call(as, '/v1/me/handle', { body: { handle: h } }); await call(as, '/v1/me/profile', { method: 'PUT', body: { name } }); }
@@ -35,7 +36,7 @@ const apps = []; let browser;
     const w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' | ').replace(/\s+/g, ' '))); await w.setViewportSize({ width: 1500, height: 900 }); await sleep(6000);
     const [uid, email] = U[who].split(':');
     await w.evaluate(async ([base, uid, email, name]) => { try { obClose('skip'); } catch (e) { }
-      window.__sent = []; UI.socApi = base;
+      window.__sent = []; UI.socApi = base; await featuresLoad();
       UI.tokTest = { json: async (m, p, b) => { if (/\/v1\/me\/presence/.test(p)) window.__sent.push({ m, p, b }); const r = await fetch(base + p, { method: m, headers: { authorization: 'Bearer dev:' + uid + ':' + email, 'content-type': 'application/json' }, body: b == null ? undefined : typeof b === 'string' ? b : JSON.stringify(b) }); const j = await r.json().catch(() => ({})); return r.ok ? { ok: true, data: j } : { ok: false, error: j.error || 'HTTP ' + r.status }; } };
       UI.acct = { available: true, signedIn: true, uid, name, email }; UI.acctProfile = null; await profSync(); acctChip(); UI.pres = {}; }, [base, uid, email, who]);
     const o = { app, w, errs, who }; apps.push(o); return o; }

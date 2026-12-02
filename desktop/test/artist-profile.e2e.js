@@ -19,12 +19,14 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
   w.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text().slice(0, 300)); });
   const local = f => NET && fs.existsSync(NET + f) && fs.statSync(NET + f).size > 100 ? fs.readFileSync(NET + f) : null;
   await w.route(API + '/**', async route => { const p = new URL(route.request().url()).pathname; let m, b;
+    if (p === '/v1/features') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"stream":true}' }); /* The Stream (posts on profiles) is behind the admin Features switch; this suite checks it switched on */
     if (p === '/v1/store' && (b = local('store.json'))) return route.fulfill({ status: 200, contentType: 'application/json', body: b });
     if ((m = p.match(/^\/v1\/store\/([a-z0-9-]+)\/cover$/)) && (b = local(m[1] + '.cover'))) return route.fulfill({ status: 200, contentType: b[0] === 0x89 ? 'image/png' : 'image/jpeg', body: b });
     if ((m = p.match(/^\/v1\/store\/([a-z0-9-]+)\/cd\/([a-zA-Z]+)$/)) && (b = local(m[1] + '.' + m[2]))) return route.fulfill({ status: 200, contentType: 'image/png', body: b });
     return NET ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"Not found"}' }) : route.continue(); });
   await w.setViewportSize({ width: 1500, height: 900 }); await sleep(6500);
   const ev = (f, a) => w.evaluate(f, a);
+  await ev(() => featuresLoad()); await sleep(500);
   const size = async (wd, ht) => { await w.setViewportSize({ width: wd, height: ht }); await sleep(350); };
   const tone = async t => { await ev(t => { S.prefs.skin = 'dk'; S.prefs.theme = t; applyPrefs(); refresh(); if (UI.modal && UI.modal.kind === 'profile') pfPaint(); }, t); await sleep(500); };
   const shot = async (n, sizes = [[1500, 900]], tones = ['dark']) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); for (const t of tones) { await tone(t); for (const [a, b] of sizes) { await size(a, b); await sleep(250); await w.screenshot({ path: SHOTS + n + '-' + a + '-' + t + '.png' }); } } await size(1500, 900); await tone('dark'); };
