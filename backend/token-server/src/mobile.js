@@ -1219,11 +1219,45 @@ html.wm-page .top { gap: 6px; } html.wm-page .top h1 { flex: 0 1 auto; } .wm-sp 
 .cvw-f { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 15px; }
 .cvw-f b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); } .cvw-f span { color: var(--ink2); white-space: nowrap; } .cvw-f.bad span { color: #ff6a6a; }
 .cvw-f .btn { height: 36px; padding: 0 14px; font-size: 14px; }
+/* ---------- pop-out pages (wide screens): a sidebar page in a floating panel (#pops) or its own window; the page itself runs as /app?pane=<page> ---------- */
+html.pane nav, html.pane .side-x, html.pane .getapp, html.pane #pops, html.pane #walk { display: none !important; }
+html.pane { --side: 0px !important; } html.pane #view { left: 0 !important; bottom: 0 !important; } html.pane #sheet, html.pane #cd, html.pane #np { left: 0 !important; }
+@media (max-width: 899.98px) { html.pane #mini { bottom: 10px; } html.pane #view { padding-bottom: 90px; } }
+html.pane-settings #sheet.pane-set { background: var(--bg); background-image: var(--bgimg); align-items: stretch; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.pane-settings #sheet.pane-set > div { max-width: 640px; height: 100%; max-height: none; border-radius: 0; box-shadow: none; background: transparent; padding-top: 14px; }
+html.pane-settings #sheet.pane-set .grab { display: none; } html.pane-settings #sheet.pane-set > div > h3:first-of-type { font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 4px 10px 10px; }
+#pops { display: none; } :root { --pa: var(--acc); } html[data-skin="dk"] { --pa: #78bcff; } html[data-skin="dk"][data-tone="light"] { --pa: #1f6fd6; }
+@media (min-width: 900px) { html:not(.is-phone):not(.pane) #pops { display: block; position: fixed; inset: 0; z-index: 22; pointer-events: none; } }
+.pop { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; pointer-events: auto; border-radius: 14px; background: var(--bg); background-image: var(--bgimg); color: var(--ink); font-family: Arial, Helvetica, sans-serif;
+  box-shadow: 0 0 0 1px var(--line), 0 26px 60px -18px rgba(0,0,0,.8); will-change: transform; contain: layout; }
+.pop.pop-anim { transition: transform .26s cubic-bezier(.2,.8,.2,1), width .26s cubic-bezier(.2,.8,.2,1), height .26s cubic-bezier(.2,.8,.2,1); }
+.pop.pop-front { box-shadow: 0 0 0 1px color-mix(in srgb, var(--pa) 55%, var(--line)), 0 30px 70px -18px rgba(0,0,0,.85); }
+.pop.pop-drag { opacity: .94; cursor: grabbing; } @media (prefers-reduced-motion: reduce) { .pop.pop-anim { transition: none; } }
+.pop-h { flex: none; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 14px; border-radius: 14px 14px 0 0; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 9%, var(--panel2)), var(--panel2)); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+.pop-h > svg { width: 20px; height: 20px; flex: none; color: var(--pa); } .pop-h b { font: 700 16px/1 Arial, Helvetica, sans-serif; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .pop-h .pop-sp { flex: 1; }
+.pop-b { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--btn); box-shadow: var(--btnsh); color: var(--ink); } .pop-b:hover { color: var(--pa); } .pop-b svg { width: 17px; height: 17px; }
+.pop-b:focus-visible, #pmenu button:focus-visible { outline: 2px solid var(--pa); outline-offset: 1px; }
+.pop-f { position: relative; flex: 1; min-height: 0; border-radius: 0 0 14px 14px; overflow: hidden; } .pop-f iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+#pops.busy iframe, #pops.busy .pop-f { pointer-events: none; } #pops.busy { cursor: grabbing; }
+.pop::after { content: ''; position: absolute; inset: -1px; border-radius: 15px; pointer-events: none; box-shadow: 0 0 0 0 transparent; } .pop.pop-hl::after { animation: popHl .9s ease-out; }
+@keyframes popHl { 0% { box-shadow: 0 0 0 0 var(--pa); } 25% { box-shadow: 0 0 0 4px var(--pa), 0 0 30px 4px color-mix(in srgb, var(--pa) 60%, transparent); } 100% { box-shadow: 0 0 0 1px transparent; } }
+.pop-r { position: absolute; z-index: 2; } .pop-r[data-rz="n"] { top: -4px; left: 14px; right: 14px; height: 8px; cursor: ns-resize; } .pop-r[data-rz="s"] { bottom: -4px; left: 14px; right: 14px; height: 8px; cursor: ns-resize; }
+.pop-r[data-rz="e"] { right: -4px; top: 14px; bottom: 14px; width: 8px; cursor: ew-resize; } .pop-r[data-rz="w"] { left: -4px; top: 14px; bottom: 14px; width: 8px; cursor: ew-resize; }
+.pop-r[data-rz="nw"], .pop-r[data-rz="ne"], .pop-r[data-rz="sw"], .pop-r[data-rz="se"] { width: 16px; height: 16px; } .pop-r[data-rz="nw"] { left: -4px; top: -4px; cursor: nwse-resize; } .pop-r[data-rz="se"] { right: -4px; bottom: -4px; cursor: nwse-resize; } .pop-r[data-rz="ne"] { right: -4px; top: -4px; cursor: nesw-resize; } .pop-r[data-rz="sw"] { left: -4px; bottom: -4px; cursor: nesw-resize; }
+.pop-snapv, .pop-ghost { position: fixed; left: 0; top: 0; z-index: 23; pointer-events: none; border-radius: 14px; border: 2px dashed var(--pa); background: color-mix(in srgb, var(--pa) 12%, transparent); transition: transform .16s ease, width .16s ease, height .16s ease, opacity .16s; }
+.pop-ghost { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; font: 700 16px Arial, Helvetica, sans-serif; color: var(--ink); opacity: .55; transition: opacity .16s; } .pop-ghost svg { width: 20px; height: 20px; color: var(--pa); } .pop-ghost.out { opacity: 1; background: color-mix(in srgb, var(--pa) 18%, var(--bg)); }
+nav button.nav-lift { position: relative; z-index: 2; background: color-mix(in srgb, var(--pa) 16%, var(--panel2)) !important; color: var(--ink); box-shadow: 0 10px 24px -10px rgba(0,0,0,.7); cursor: grabbing; }
+nav.pop-drop { box-shadow: inset 0 0 0 2px var(--pa); background: color-mix(in srgb, var(--pa) 14%, var(--bar)); }
+#pmenu { position: fixed; z-index: 48; min-width: 250px; max-width: 320px; padding: 6px; border-radius: 12px; background: var(--panel2); background-color: color-mix(in srgb, var(--panel2) 70%, var(--bg)); border: 1px solid var(--line); box-shadow: 0 20px 44px -12px rgba(0,0,0,.75); font: 700 15.5px Arial, Helvetica, sans-serif; color: var(--ink); }
+#pmenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 8px; text-align: left; color: var(--ink); } #pmenu button:hover:not([disabled]) { background: color-mix(in srgb, var(--pa) 18%, transparent); }
+#pmenu button[disabled] { opacity: .5; cursor: default; } #pmenu button svg { width: 18px; height: 18px; flex: none; color: var(--ink2); } #pmenu button.on::after { content: '✓'; margin-left: auto; color: var(--pa); }
+#pmenu h4 { margin: 6px 12px 4px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); } #pmenu .sep { height: 1px; margin: 5px 8px; background: var(--line); }
 </style></head><body>
+<script>if (/[?&]pane=[a-z]/.test(location.search)) document.documentElement.classList.add('pane');</script>
 <main id="view"></main>
 <div id="mini" hidden></div>
 <nav id="nav"></nav><button class="getapp" id="getapp" type="button" hidden></button><button class="side-x" id="sidex" type="button"></button>
-<div id="np" hidden></div><div id="cd" hidden></div><div id="sheet" hidden></div>
+<div id="np" hidden></div><div id="cd" hidden></div><div id="pops"></div><div id="sheet" hidden></div>
 <audio id="audio" preload="metadata"></audio>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>${E2E_PAGE}</script>
@@ -1240,6 +1274,10 @@ var INK = inkGuard({ layers: '.pw-wash', regions: [{ sel: '#view' }, { sel: '#mi
 const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); /* added to the home screen */
 firebase.initializeApp(Object.assign(${JSON.stringify(cfg)}, STANDALONE && ${JSON.stringify(cfg.selfAuth || '')} ? { authDomain: ${JSON.stringify(cfg.selfAuth || '')} } : {}));
 const auth = firebase.auth(), $ = s => document.querySelector(s), A = $('#audio'), V = $('#view');
+/* pop-out pages: /app?pane=<page> is one sidebar page on its own (inside an in-app panel's frame, or in its own window); see 'pop-out pages' below */
+const PANE = (() => { let k = ''; try { k = new URLSearchParams(location.search).get('pane') || ''; } catch (e) { } return /^(search|library|stream|messages|store|account|settings)$/.test(k) ? k : ''; })(), PANE_FRAME = !!PANE && window.top !== window;
+if (PANE) document.documentElement.classList.add('pane', 'pane-' + PANE); else document.documentElement.classList.remove('pane');
+const goTop = u => { if (PANE_FRAME) { try { window.top.location.href = u; return; } catch (e) { } } location.href = u; }; /* checkout pages can't be framed: a panel sends the whole tab there */
 /* One sound at a time (as on the desktop): whatever starts to play (the main player, a song in Messages, a collaborator's file, any audio or video
    with sound) first pauses every other one. The main player is paused, never started again by itself. A muted video (the camera) is not a sound. */
 const ONE = { media: new Set(), log: [] };
@@ -1247,7 +1285,7 @@ function oneMedia(m) {
   if (!(m instanceof HTMLMediaElement) || m.muted || m.volume === 0) return; ONE.log.push(m === A ? 'main' : (m.id || m.tagName.toLowerCase())); if (ONE.log.length > 50) ONE.log.shift();
   if (!m.__one) { m.__one = 1; m.addEventListener('pause', () => ONE.media.delete(m)); m.addEventListener('emptied', () => ONE.media.delete(m)); }
   for (const o of [...ONE.media]) if (o !== m) { ONE.media.delete(o); if (!o.paused) try { o.pause(); } catch (e) { } }
-  if (m !== A && !A.paused) A.pause(); ONE.media.add(m);
+  if (m !== A && !A.paused) A.pause(); ONE.media.add(m); if (ONE.tell) ONE.tell(); /* panels and pane windows of this app hear it too */
 }
 { const play0 = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { try { oneMedia(this); } catch (e) { } return play0.apply(this, arguments); }; }
 document.addEventListener('play', e => { try { oneMedia(e.target); } catch (x) { } }, true);
@@ -1289,6 +1327,7 @@ const libOrder = () => { let o = null; try { o = localStorage.getItem('libFirst'
 function libFirstSet(k) { try { localStorage.setItem('libFirst', k === 'projects' ? 'projects' : 'albums'); } catch (e) { } }
 const chipsHTML = on => '<div class="chips lchips">' + libOrder().map(k => '<button class="chip' + (on && on(k) ? ' on' : '') + '" data-chip="' + k + '" title="Drag onto the other tab to swap them. The first tab opens when the app starts.">' + LIB_CHIPS[k] + '</button>').join('') + '</div>';
 let st = { tab: 'library', chip: libOrder()[0], /* two choices only: Projects or Albums; the first tab opens at launch (owner) */ sort: localStorage.getItem('sort') || 'recent', layout: localStorage.getItem('layout') || 'grid', mine: null, store: null, cloud: null, open: null, proj: null, folder: null, acct: false, q: '' };
+if (PANE) { if (PANE === 'account') st.acct = true; else if (PANE !== 'settings') st.tab = PANE; } /* a popped-out page opens on itself */
 let Q = { list: [], i: -1, rel: null, t: null };
 const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 220); }, 2400); };
 async function api(path, body) { const u = auth.currentUser; const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { ...(u ? { Authorization: 'Bearer ' + await u.getIdToken() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.sealed = !!j.sealed; e.status = r.status; throw e; } return j; }
@@ -1534,18 +1573,220 @@ function cdHide() { cdArtOff(); const c = $('#cd'); if (!c || c.hidden) return; 
 function getAppSheet() { const ua = navigator.userAgent || '', mac = /Mac/.test(ua) && !/iPhone|iPad/.test(ua), win = /Win/.test(ua), go = k => { location.href = '/download/' + k; };
   sheet('Get Compass Music Player', [{ label: 'Windows' + (win ? ' (this computer)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('windows') }, { label: 'Mac with Apple silicon (M1 or later)' + (mac ? ' (likely this Mac)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-arm') }, { label: 'Mac with Intel', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-intel') }, { label: 'The Mac version is a test build: the first time, right-click the app and choose Open.', disabled: true }]); }
 (function () { const b = document.getElementById('getapp'); if (!b) return; b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Get desktop app</span>'; b.onclick = getAppSheet; b.hidden = false; })();
-function renderNav() { const t = [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ...(FEAT.stream ? [['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>']] : [['messages', I.chat || '', 'Messages']]), ['cd', I.mp, ''], ['store', I.store, 'Store'], ...(FEAT.stream ? [['messages', I.chat || '', 'Messages']] : []) /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; /* computer screens: Settings in the sidebar (owner) */
+function navItems() { return [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ...(FEAT.stream ? [['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>']] : [['messages', I.chat || '', 'Messages']]), ['cd', I.mp, ''], ['store', I.store, 'Store'], ...(FEAT.stream ? [['messages', I.chat || '', 'Messages']] : []) /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; } /* computer screens: Settings in the sidebar (owner) */
+/* the sidebar's order (wide screens, like the desktop's S.navOrder): drag an item up or down the sidebar; right-click › Reset menu. Saved per browser (localStorage navOrder);
+   the phone's bottom bar keeps its own order. Popped-out pages keep their place in the order while they are out. */
+const NAVO_KEY = 'navOrder';
+function navOrder() { const all = navItems().map(x => x[0]); let o = []; try { o = JSON.parse(localStorage.getItem(NAVO_KEY) || '[]'); } catch (e) { } o = (Array.isArray(o) ? o : []).filter((k, i, a) => all.indexOf(k) >= 0 && a.indexOf(k) === i);
+  all.forEach((k, i) => { if (o.indexOf(k) < 0) { const prev = all.slice(0, i).reverse().find(x => o.indexOf(x) >= 0); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } }); return o; } /* a page that is new since the order was saved goes after its default neighbour */
+function navSorted() { const L = navItems(); if (!POPW()) return L; const o = navOrder(); return L.slice().sort((a, b) => o.indexOf(a[0]) - o.indexOf(b[0])); }
+function navOrderSave(shown) { const o = navOrder(), slots = o.map((k, i) => shown.indexOf(k) >= 0 ? i : -1).filter(i => i >= 0); slots.forEach((i, j) => { o[i] = shown[j]; }); /* the listed items swap among their own places; popped-out ones stay put */
+  try { if (o.join() === navItems().map(x => x[0]).join()) localStorage.removeItem(NAVO_KEY); else localStorage.setItem(NAVO_KEY, JSON.stringify(o)); } catch (e) { } }
+function navOrderReset() { try { localStorage.removeItem(NAVO_KEY); } catch (e) { } renderNav(); dispatchEvent(new Event('resize')); toast('The sidebar is back in its first order'); }
+const navOrdered = () => { try { return !!localStorage.getItem(NAVO_KEY); } catch (e) { return false; } };
+function renderNav() { const t = navSorted().filter(x => !popped(x[0])); /* a popped-out page is not listed (pop-out pages) */
   $('#nav').innerHTML = t.map(([k, ic, l]) => '<button data-go="' + k + '" class="' + (k === 'cd' ? 'mid' : '') + (k === navAt() ? ' on' : '') + '" aria-label="' + (k === 'stream' ? 'The Stream' : (l || 'CD Player')) + '">' + ic + '<span>' + (l || 'CD Player') + '</span></button>').join(''); wmBadge(); /* bh-web-messages */ }
 /* computer screens: hide or show the sidebar (remembered), like the desktop app's arrow */
 (function sideToggle() { const b = document.getElementById('sidex'); if (!b) return; if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) { document.documentElement.classList.add('is-phone'); document.documentElement.classList.remove('side-off'); b.hidden = true; return; } /* phones never get the wide sidebar toggle */ const paint = () => { const off = document.documentElement.classList.contains('side-off'); b.innerHTML = off ? I.chevR : I.chevL; b.setAttribute('aria-label', off ? 'Show sidebar' : 'Hide sidebar'); b.title = off ? 'Show sidebar' : 'Hide sidebar'; };
   let off = false; try { off = localStorage.getItem('sideOff') === '1'; } catch (e) {} document.documentElement.classList.toggle('side-off', off); paint();
   b.onclick = () => { const now = !document.documentElement.classList.contains('side-off'); document.documentElement.classList.toggle('side-off', now); try { localStorage.setItem('sideOff', now ? '1' : '0'); } catch (e) {} paint(); dispatchEvent(new Event('resize')); }; })();
+/* ===== pop-out pages (start) =====
+   Wide screens (the sidebar): a sidebar page can leave the sidebar (right-click it › Pop out, or drag it off the sidebar onto the page).
+   It becomes a panel inside the app (#pops: drag its title to move, edges to resize, docks to any corner, several at once; the clicked one comes to the front)
+   or its own browser window. While out it is not listed in the sidebar; it comes back when its title is dragged onto the sidebar, with Return to sidebar,
+   with right-click on the sidebar › Reset popped-out pages, or when its window closes.
+   Each panel holds the app itself at /app?pane=<page> in a same-origin frame (its own window opens the same address): every page keeps its own state, its
+   own redraws and its own live updates (new messages, typing), and nothing it draws can collide with the main view's ids. The CD Player is not a page
+   (it covers the screen and is the main player), so it stays in the sidebar.
+   Saved per browser in localStorage (compass.popouts): { v: 1, p: { <page>: { m: 'float' | 'tl' | 'tr' | 'bl' | 'br' | 'win', x, y, w, h, z } } }.
+   Only the entry that changed is written (read, change one key, write), so two tabs or a pane window never undo each other; tabs follow each other's
+   changes through the storage event. A pane writes nothing of the app's own settings on its own: it starts no device sync, no walkthrough and no name prompt. */
+const POPK = ['search', 'library', 'stream', 'messages', 'store', 'account', 'settings'], POPS_KEY = 'compass.popouts', POPM = ['float', 'tl', 'tr', 'bl', 'br', 'win'];
+const POP = { m: {}, el: {}, wins: {}, z: 1, last: 'library', swallow: 0, fam: '' };
+POP.fam = (() => { if (PANE) { let f = ''; try { f = new URLSearchParams(location.search).get('fam') || ''; } catch (e) { } return /^[a-z0-9]{4,24}$/.test(f) ? f : ''; }
+  let f = ''; try { f = sessionStorage.getItem('compass.popFam') || ''; } catch (e) { } if (!/^[a-z0-9]{4,24}$/.test(f)) { f = 'f' + Math.random().toString(36).slice(2, 12); try { sessionStorage.setItem('compass.popFam', f); } catch (e) { } } return f; })(); /* this tab and the panes it opened */
+function POPW() { return !PANE && !document.documentElement.classList.contains('is-phone') && matchMedia('(min-width: 900px)').matches; }
+function popRead() { try { const o = JSON.parse(localStorage.getItem(POPS_KEY) || 'null'); const p = o && typeof o === 'object' && o.p && typeof o.p === 'object' ? o.p : {}, out = {};
+  for (const k of POPK) { const e = p[k]; if (!e || typeof e !== 'object' || POPM.indexOf(e.m) < 0) continue; const n = { m: e.m }; for (const f of ['x', 'y', 'w', 'h', 'z']) if (typeof e[f] === 'number' && isFinite(e[f])) n[f] = Math.round(e[f]); out[k] = n; } return out; } catch (e) { return {}; } }
+function popWrite(k, v) { const p = popRead(); if (v) p[k] = v; else delete p[k]; try { localStorage.setItem(POPS_KEY, JSON.stringify({ v: 1, p })); } catch (e) { } }
+function popped(k) { return POPW() && !!POP.m[k]; }
+const popOk = k => POPK.indexOf(k) >= 0 && navItems().some(x => x[0] === k);
+const popName = k => k === 'stream' ? 'The Stream' : k === 'account' ? 'Your profile' : ((navItems().find(x => x[0] === k) || [])[2] || k);
+const popIcon = k => (navItems().find(x => x[0] === k) || [])[1] || '';
+const POPI = { dots: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  win: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>',
+  back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6 4 12l6 6M4 12h11a5 5 0 0 1 5 5v1"/></svg>',
+  out: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4"/></svg>',
+  dock: c => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="' + (c[1] === 'l' ? 5 : 12) + '" y="' + (c[0] === 't' ? 6 : 12) + '" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+  float: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="8" y="8.5" width="8" height="7" rx="1" fill="currentColor" stroke="none"/></svg>' };
+const POPC = { tl: 'top-left', tr: 'top-right', bl: 'bottom-left', br: 'bottom-right' };
+
+/* the room panels have: the page area next to the sidebar */
+function popArea() { const n = $('#nav'), on = n && !document.documentElement.classList.contains('side-off') && n.getClientRects().length; return { l: (on ? n.getBoundingClientRect().right : 0) + 12, t: 12, r: innerWidth - 12, b: innerHeight - 12 }; }
+function popRect(k) { const o = POP.m[k], a = popArea(), w = Math.round(Math.max(300, Math.min(o.w || 440, a.r - a.l))), h = Math.round(Math.max(240, Math.min(o.h || 660, a.b - a.t))); let x, y;
+  if (o.m === 'float') { x = o.x == null ? a.r - w : o.x; y = o.y == null ? a.t : o.y; x = Math.max(0, Math.min(x, innerWidth - w)); y = Math.max(0, Math.min(y, innerHeight - h)); }
+  else { x = o.m[1] === 'l' ? a.l : a.r - w; y = o.m[0] === 't' ? a.t : a.b - h;
+    if (o.m[0] === 'b') { const mi = $('#mini'); if (mi && !mi.hidden) { const r = mi.getBoundingClientRect(); if (r.width && x < r.right && x + w > r.left) y = Math.max(a.t, Math.min(y, r.top - 10 - h)); } } } /* a bottom corner sits above the player bar */
+  return { x: Math.round(x), y: Math.round(y), w, h }; }
+function popPlace(k, anim) { const p = POP.el[k], o = POP.m[k]; if (!p || !o || o.m === 'win') return; const r = popRect(k);
+  if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) { p.classList.add('pop-anim'); clearTimeout(p.__at); p.__at = setTimeout(() => p.classList.remove('pop-anim'), 300); }
+  p.style.width = r.w + 'px'; p.style.height = r.h + 'px'; p.style.transform = 'translate3d(' + r.x + 'px,' + r.y + 'px,0)'; p.style.zIndex = String(o.z || 1); p.dataset.mode = o.m; }
+function popPlaceAll() { for (const k in POP.el) popPlace(k); }
+function popEl(k) { let p = POP.el[k]; if (p) return p; const name = popName(k);
+  p = document.createElement('section'); p.className = 'pop'; p.dataset.pop = k; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', name + ' (popped out)');
+  p.innerHTML = '<div class="pop-h" title="Drag to move. Drop it on the sidebar to put it back.">' + popIcon(k) + '<b>' + esc(name) + '</b><span class="pop-sp"></span>'
+    + '<button class="pop-b" type="button" data-popa="menu" aria-label="Dock, float or return ' + esc(name) + '" title="Dock, float or return">' + POPI.dots + '</button>'
+    + '<button class="pop-b" type="button" data-popa="win" aria-label="Open ' + esc(name) + ' in its own window" title="Open in its own window">' + POPI.win + '</button>'
+    + '<button class="pop-b" type="button" data-popa="back" aria-label="Return ' + esc(name) + ' to the sidebar" title="Return to sidebar">' + POPI.back + '</button></div><div class="pop-f"></div>'
+    + ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map(d => '<i class="pop-r" data-rz="' + d + '"></i>').join('');
+  const f = document.createElement('iframe'); f.title = name; f.setAttribute('allow', 'microphone; camera; autoplay; fullscreen; clipboard-read; clipboard-write'); f.src = location.pathname + '?pane=' + k + '&fam=' + POP.fam;
+  p.querySelector('.pop-f').appendChild(f); $('#pops').appendChild(p); POP.el[k] = p; return p; } /* the frame is never moved in the page (that would reload it): only its panel's style changes */
+function popSync() { for (const k of Object.keys(POP.el)) if (!POP.m[k] || POP.m[k].m === 'win') { POP.el[k].remove(); delete POP.el[k]; }
+  for (const k of Object.keys(POP.m)) if (POP.m[k].m !== 'win' && popOk(k)) { popEl(k); popPlace(k); } popFrontPaint(); }
+function popFrontPaint() { let top = null, z = -1; for (const k in POP.el) { const o = POP.m[k]; if (o && (o.z || 0) > z) { z = o.z || 0; top = k; } } for (const k in POP.el) POP.el[k].classList.toggle('pop-front', k === top); }
+function popFront(k) { const o = POP.m[k]; if (!o) return; const top = Math.max(0, ...Object.keys(POP.m).filter(x => x !== k).map(x => POP.m[x].z || 0)); if ((o.z || 0) <= top) { o.z = top + 1; POP.z = o.z; popWrite(k, o); }
+  if (o.z > 200) { const order = Object.keys(POP.m).sort((a, b) => (POP.m[a].z || 0) - (POP.m[b].z || 0)); order.forEach((x, i) => { POP.m[x].z = i + 1; popWrite(x, POP.m[x]); }); } /* keep the numbers small */
+  for (const x in POP.el) POP.el[x].style.zIndex = String((POP.m[x] || {}).z || 1); popFrontPaint(); }
+function popFocus(k, quiet) { if (!POP.m[k]) return; if (POP.m[k].m === 'win') { const w = POP.wins[k]; try { if (w && !w.closed) w.focus(); } catch (e) { } popTellWin({ t: 'focus', k }); return; }
+  if (!POP.el[k] && popOk(k)) popSync(); const p = POP.el[k]; if (!p) return; popFront(k); if (quiet) return; p.classList.remove('pop-hl'); void p.offsetWidth; p.classList.add('pop-hl'); clearTimeout(p.__hl); p.__hl = setTimeout(() => p.classList.remove('pop-hl'), 950);
+  try { const f = p.querySelector('iframe'); if (f && f.contentWindow) f.contentWindow.focus(); } catch (e) { } }
+/* the main view leaves a page that is popped out: back to where it was, else the Library (else the first page still in the sidebar) */
+function popLeave() { const fb = [POP.last, 'library', 'store', 'search', 'messages', 'stream', 'account'].find(k => k && k !== 'settings' && navItems().some(x => x[0] === k) && !popped(k)); if (!fb) return false;
+  rClear(); st.pset = false; st.aed = false; st.open = null; st.proj = null; if (fb === 'account') st.acct = true; else { st.acct = false; st.tab = fb; } if (fb !== 'library') st.folder = null; V.scrollTop = 0; return true; }
+const popAllOutHTML = () => '<div class="empty" style="padding-top:18vh;font-size:17px;line-height:1.5">Every page is popped out.<br>Drag a panel’s title onto the sidebar, or right-click the sidebar and choose Reset popped-out pages.</div>';
+function popMainIs(k) { return k === 'account' ? !!st.acct : k !== 'settings' && !st.acct && st.tab === k; }
+function popAfter(k) { renderNav(); popSync(); if (popMainIs(k)) render(); }
+function popOut(k, at) { if (!POPW() || !popOk(k)) return; const was = POP.m[k], a = popArea(), w = (was && was.w) || Math.min(440, a.r - a.l), h = (was && was.h) || Math.min(660, a.b - a.t), z = Math.max(0, ...Object.values(POP.m).map(x => x.z || 0)) + 1;
+  let n; if (at) n = { m: 'float', x: Math.round(at.x), y: Math.round(at.y), w, h, z };
+  else if (was && was.m !== 'win') n = Object.assign({}, was, { z });
+  else { const used = Object.values(POP.m).map(x => x.m), c = ['tr', 'br', 'tl', 'bl'].find(c => used.indexOf(c) < 0); n = c ? { m: c, w, h, z } : { m: 'float', x: a.l + 40 * Object.keys(POP.m).length, y: a.t + 30 * Object.keys(POP.m).length, w, h, z }; }
+  POP.m[k] = n; POP.z = z; popWrite(k, n); popAfter(k); popPlace(k); const p = POP.el[k];
+  if (p && !at && !matchMedia('(prefers-reduced-motion: reduce)').matches) p.animate([{ opacity: 0, transform: p.style.transform + ' scale(.94)' }, { opacity: 1, transform: p.style.transform }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  popFocus(k); }
+function popDock(k, m) { const o = POP.m[k]; if (!o) return; if (m === 'float') { const r = popRect(k); Object.assign(o, { m: 'float', x: r.x - 24, y: r.y + 24 }); } else o.m = m; popWrite(k, o); popPlace(k, true); popFront(k); }
+function popReturn(k) { const o = POP.m[k]; if (!o) return; if (o.m === 'win') { popTellWin({ t: 'close', k }); try { const w = POP.wins[k]; if (w && !w.closed) w.close(); } catch (e) { } delete POP.wins[k]; }
+  delete POP.m[k]; popWrite(k, null); const p = POP.el[k]; delete POP.el[k];
+  if (p) { if (matchMedia('(prefers-reduced-motion: reduce)').matches) p.remove(); else { p.style.pointerEvents = 'none'; const a = p.animate([{ opacity: 1, transform: p.style.transform }, { opacity: 0, transform: p.style.transform + ' scale(.92)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }); a.finished.then(() => p.remove(), () => p.remove()); } }
+  renderNav(); popFrontPaint(); const b = document.querySelector('nav [data-go="' + k + '"]'); if (b && b.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) b.animate([{ background: 'color-mix(in srgb, var(--pa) 30%, transparent)' }, { background: 'transparent' }], { duration: 900, easing: 'ease-out' }); }
+function popReset() { for (const k of Object.keys(POP.m)) popReturn(k); try { localStorage.removeItem(POPS_KEY); } catch (e) { } toast('Every page is back in the sidebar'); }
+/* its own window: the same page at /app?pane=<page>; closing the window puts the page back in the sidebar */
+function popWin(k) { if (!popOk(k) || PANE) return; const o = POP.m[k] || {}, el = POP.el[k], r = el ? el.getBoundingClientRect() : null, w = Math.round(r ? r.width : o.w || 460), h = Math.round(r ? r.height : o.h || 720);
+  const sx = (window.screenX || 0) + (r ? r.left : 80), sy = (window.screenY || 0) + (r ? r.top : 60) + (window.outerHeight - window.innerHeight || 0);
+  let win = null; try { win = window.open(location.pathname + '?pane=' + k + '&fam=' + POP.fam, 'cmp-pane-' + k, 'popup=yes,width=' + w + ',height=' + h + ',left=' + Math.round(sx) + ',top=' + Math.round(sy)); } catch (e) { }
+  if (!win) return toast('Your browser blocked the new window. Allow pop-ups for this site and try again.');
+  POP.wins[k] = win; const n = Object.assign({}, o, { m: 'win', z: o.z || 1 }); if (r) { n.w = w; n.h = h; } POP.m[k] = n; popWrite(k, n); popAfter(k); popWatch(); }
+function popWatch() { if (POP.watch) return; POP.watch = setInterval(() => { let any = false; for (const k of Object.keys(POP.wins)) { const w = POP.wins[k]; if (!w || w.closed) { delete POP.wins[k]; if (POP.m[k] && POP.m[k].m === 'win') popReturn(k); } else any = true; } if (!any) { clearInterval(POP.watch); POP.watch = 0; } }, 800); }
+const POPCH = typeof BroadcastChannel === 'function' ? new BroadcastChannel('compass-pop') : null;
+function popTellWin(m) { if (POPCH) try { POPCH.postMessage(Object.assign({ fam: POP.fam }, m)); } catch (e) { } }
+/* a pane tells the tab it belongs to: another page was asked for (it opens there), or it was clicked (its panel comes to the front) */
+function popTell(m) { m.cmpPop = m.cmpPop || 'go'; m.k = m.k || ''; if (PANE_FRAME) { try { window.parent.postMessage(m, location.origin); return true; } catch (e) { return false; } }
+  try { if (window.opener && !window.opener.closed) { window.opener.postMessage(m, location.origin); try { window.opener.focus(); } catch (e) { } return true; } } catch (e) { } return false; }
+function popGo(k) { if (PANE) return k !== PANE && popTell({ cmpPop: 'go', k }); if (popped(k)) { popFocus(k); return true; } return false; }
+addEventListener('message', e => { if (e.origin !== location.origin || PANE) return; const d = e.data; if (!d || typeof d !== 'object' || typeof d.cmpPop !== 'string') return; const k = String(d.k || '');
+  if (d.cmpPop === 'front') popMenuClose(); if (d.cmpPop === 'front' && POP.el[k]) { const f = POP.el[k].querySelector('iframe'); if (f && f.contentWindow === e.source) popFront(k); return; }
+  if (d.cmpPop === 'go' && (navItems().some(x => x[0] === k) || k === 'settings' || k === 'cd')) { try { window.focus(); } catch (x) { } goTab(k); } });
+
+/* menus: right-click the sidebar, or a panel's title (or its ⋯ key) */
+function popMenu(x, y, rows) { popMenuClose(); const m = document.createElement('div'); m.id = 'pmenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = rows.map((r, i) => r.head ? '<h4>' + esc(r.head) + '</h4>' : r.sep ? '<div class="sep"></div>' : '<button type="button" role="menuitem" data-pm="' + i + '"' + (r.on ? ' class="on"' : '') + (r.disabled ? ' disabled' : '') + '>' + (r.icon || '') + '<span>' + esc(r.label) + '</span></button>').join('');
+  document.body.appendChild(m); const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  m.onclick = e => { const b = e.target.closest('[data-pm]'); if (!b || b.disabled) return; const r = rows[+b.dataset.pm]; popMenuClose(); if (r.run) r.run(); };
+  const f = m.querySelector('button:not([disabled])'); if (f) f.focus({ preventScroll: true }); }
+function popMenuClose() { const m = document.getElementById('pmenu'); if (m) m.remove(); }
+document.addEventListener('pointerdown', e => { const m = document.getElementById('pmenu'); if (m && !m.contains(e.target)) popMenuClose(); }, true);
+document.addEventListener('keydown', e => { const m = document.getElementById('pmenu'); if (!m) return; if (e.key === 'Escape') { popMenuClose(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const L = [...m.querySelectorAll('button:not([disabled])')], i = L.indexOf(document.activeElement), j = (i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; if (L[j]) L[j].focus(); } });
+addEventListener('resize', popMenuClose); /* a click inside a panel's page closes it too (its 'front' message, below); not the window's blur, which a loading panel can cause */
+function popPanelMenu(k, x, y) { const o = POP.m[k] || {}; popMenu(x, y, [{ head: popName(k) }, ...['tl', 'tr', 'bl', 'br'].map(c => ({ label: 'Dock ' + POPC[c], icon: POPI.dock(c), on: o.m === c, run: () => popDock(k, c) })), { label: 'Float', icon: POPI.float, on: o.m === 'float', run: () => popDock(k, 'float') },
+  { sep: 1 }, { label: 'Open in its own window', icon: POPI.win, run: () => popWin(k) }, { label: 'Return to sidebar', icon: POPI.back, run: () => popReturn(k) }]); }
+function popNavMenu(k, x, y) { const any = Object.keys(POP.m).length, rows = [];
+  if (k && popOk(k)) rows.push({ head: popName(k) }, { label: 'Pop out', icon: POPI.out, run: () => popOut(k) }, { label: 'Open in its own window', icon: POPI.win, run: () => popWin(k) }, { sep: 1 });
+  else if (k === 'cd') rows.push({ head: 'CD Player' }, { label: 'The CD Player stays in the sidebar', disabled: 1 }, { sep: 1 });
+  rows.push({ label: 'Reset popped-out pages', icon: POPI.back, disabled: !any, run: popReset }, { label: 'Reset menu', icon: POPI.back, disabled: !navOrdered(), run: navOrderReset }); popMenu(x, y, rows); }
+document.addEventListener('contextmenu', e => { if (!POPW()) return; const t = e.target; if (!t.closest) return;
+  const nv = t.closest('nav'); if (nv) { e.preventDefault(); const b = t.closest('[data-go]'); popNavMenu(b ? b.dataset.go : '', e.clientX, e.clientY); return; }
+  const h = t.closest('.pop-h'); if (h) { e.preventDefault(); popPanelMenu(h.closest('.pop').dataset.pop, e.clientX, e.clientY); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.pop [data-popa]'); if (!b) return; const k = b.closest('.pop').dataset.pop, a = b.dataset.popa; e.stopPropagation();
+  if (a === 'back') popReturn(k); else if (a === 'win') popWin(k); else if (a === 'menu') { const r = b.getBoundingClientRect(); popPanelMenu(k, r.right - 250, r.bottom + 6); } });
+document.addEventListener('click', e => { if (Date.now() - POP.swallow < 400) { e.stopPropagation(); e.preventDefault(); POP.swallow = 0; } }, true); /* the click at the end of a drag */
+
+/* drags: a sidebar item off the sidebar (pop out), a panel by its title (move, dock near a corner, or back onto the sidebar), a panel's edge (resize) */
+const popNavR = () => { const n = $('#nav'); return n && !document.documentElement.classList.contains('side-off') && n.getClientRects().length ? n.getBoundingClientRect() : null; };
+const popOnNav = (x, y) => { const r = popNavR(); return !!r && x >= r.left && x <= r.right + 6 && y >= r.top && y <= r.bottom; };
+let PD = null;
+function popSnap(x, y, w, h) { const a = popArea(), near = 56; for (const c of ['tl', 'tr', 'bl', 'br']) { const cx = c[1] === 'l' ? a.l : a.r - w, cy = c[0] === 't' ? a.t : a.b - h; if (Math.abs(x - cx) < near && Math.abs(y - cy) < near) return c; } return null; }
+function popSnapView(k, c) { let v = document.querySelector('.pop-snapv'); if (!c) { if (v) v.remove(); return; } if (!v) { v = document.createElement('div'); v.className = 'pop-snapv'; document.body.appendChild(v); }
+  const o = POP.m[k], keep = o.m; o.m = c; const r = popRect(k); o.m = keep; v.style.width = r.w + 'px'; v.style.height = r.h + 'px'; v.style.transform = 'translate3d(' + r.x + 'px,' + r.y + 'px,0)'; }
+document.addEventListener('pointerdown', e => { if (e.button !== 0 || !POPW()) return; const t = e.target; if (!t.closest) return;
+  const nb = t.closest('nav [data-go]'); if (nb && e.pointerType !== 'touch') { const k = nb.dataset.go; PD = { kind: 'nav', k, b: nb, id: e.pointerId, sx: e.clientX, sy: e.clientY, on: false }; return; }
+  const rz = t.closest('.pop .pop-r'); const h = !rz && t.closest('.pop-h'); if (!rz && (!h || t.closest('button'))) return; const p = (rz || h).closest('.pop'), k = p.dataset.pop, r = p.getBoundingClientRect(); popFront(k); popMenuClose();
+  PD = { kind: rz ? 'rz' : 'move', d: rz ? rz.dataset.rz : '', k, p, el: rz || h, id: e.pointerId, sx: e.clientX, sy: e.clientY, r: { x: r.left, y: r.top, w: r.width, h: r.height }, on: false };
+  try { PD.el.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault(); });
+document.addEventListener('pointermove', e => { const D = PD; if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.sx, dy = e.clientY - D.sy;
+  if (!D.on) { if (Math.abs(dx) + Math.abs(dy) < (D.kind === 'nav' ? 10 : 4)) return; D.on = true; $('#pops').classList.add('busy'); document.body.style.userSelect = 'none';
+    if (D.kind === 'nav') { try { D.b.setPointerCapture(D.id); } catch (x) { } clearTimeout(cdHoldT); D.pop = popOk(D.k); const o = POP.m[D.k] || {}, a = popArea(); D.gw = Math.min(o.w || 440, a.r - a.l); D.gh = Math.min(o.h || 660, a.b - a.t);
+      if (D.pop) { D.g = document.createElement('div'); D.g.className = 'pop-ghost'; D.g.innerHTML = popIcon(D.k) + '<span>' + esc(popName(D.k)) + '</span>'; D.g.style.width = D.gw + 'px'; D.g.style.height = D.gh + 'px'; D.g.style.opacity = '0'; document.body.appendChild(D.g); }
+      D.btns = [...document.querySelectorAll('nav [data-go]')]; D.rects = D.btns.map(b => b.getBoundingClientRect()); D.i = D.btns.indexOf(D.b); D.to = D.i; D.btns.forEach(b => { b.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; }); D.b.style.transition = 'none'; D.b.classList.add('nav-lift'); }
+    else if (D.kind === 'move') D.p.classList.add('pop-drag'); }
+  if (D.kind === 'nav') { const r = popNavR(); D.out = D.pop && (!r || e.clientX > r.right + 16); D.x = e.clientX - 40; D.y = e.clientY - 22;
+    if (D.g) { D.g.classList.toggle('out', D.out); D.g.style.opacity = D.out ? '' : '0'; D.g.style.transition = 'opacity .16s'; D.g.style.transform = 'translate3d(' + D.x + 'px,' + D.y + 'px,0)'; }
+    if (D.out) { D.to = D.i; D.btns.forEach(b => { if (b !== D.b) b.style.transform = ''; }); D.b.style.transform = ''; D.b.style.opacity = '.35'; return; } /* off the sidebar: it will pop out */
+    D.b.style.opacity = ''; const R = D.rects, top = R[0].top, bot = R[R.length - 1].bottom, h0 = R[D.i].height, y = Math.max(top - h0 / 2, Math.min(bot - h0 / 2, R[D.i].top + dy)), cy = y + h0 / 2; /* within the sidebar: reorder */
+    D.b.style.transform = 'translateY(' + (y - R[D.i].top) + 'px)'; let to = 0; R.forEach((rc, k) => { if (k !== D.i && cy > rc.top + rc.height / 2) to++; }); D.to = to;
+    D.btns.forEach((b, k) => { if (k === D.i) return; const t2 = k < D.i && k >= to ? R[k + 1].top - R[k].top : k > D.i && k <= to ? R[k - 1].top - R[k].top : 0; b.style.transform = t2 ? 'translateY(' + t2 + 'px)' : ''; }); return; }
+  if (D.kind === 'move') { const x = D.r.x + dx, y = D.r.y + dy; D.x = x; D.y = y; D.p.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; D.home = popOnNav(e.clientX, e.clientY); const n = $('#nav'); if (n) n.classList.toggle('pop-drop', D.home);
+    D.c = D.home ? null : popSnap(x, y, D.r.w, D.r.h); popSnapView(D.k, D.c); return; }
+  let { x, y, w, h } = D.r; const d = D.d, minW = 300, minH = 240;
+  if (d.indexOf('e') >= 0) w = Math.max(minW, Math.min(D.r.w + dx, innerWidth - x)); if (d.indexOf('s') >= 0) h = Math.max(minH, Math.min(D.r.h + dy, innerHeight - y));
+  if (d.indexOf('w') >= 0) { const nx = Math.max(0, Math.min(D.r.x + dx, D.r.x + D.r.w - minW)); w = D.r.w + (D.r.x - nx); x = nx; } if (d.indexOf('n') >= 0) { const ny = Math.max(0, Math.min(D.r.y + dy, D.r.y + D.r.h - minH)); h = D.r.h + (D.r.y - ny); y = ny; }
+  D.nr = { x, y, w, h }; D.p.style.width = w + 'px'; D.p.style.height = h + 'px'; D.p.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; });
+function popDragEnd(e, ok) { const D = PD; if (!D || e.pointerId !== D.id) return; PD = null; $('#pops').classList.remove('busy'); document.body.style.userSelect = ''; const n = $('#nav'); if (n) n.classList.remove('pop-drop'); popSnapView(null, null);
+  if (!D.on) return; POP.swallow = Date.now();
+  if (D.kind === 'nav') { if (D.g) D.g.remove(); const off = D.b.getBoundingClientRect().top; (D.btns || []).forEach(b => { b.style.transform = ''; b.style.transition = ''; b.style.opacity = ''; b.classList.remove('nav-lift'); });
+    if (ok && !D.out && D.to !== D.i) { const keys = D.btns.map(b => b.dataset.go), k = keys.splice(D.i, 1)[0]; keys.splice(D.to, 0, k); navOrderSave(keys); renderNav(); dispatchEvent(new Event('resize'));
+      const nb2 = document.querySelector('nav [data-go="' + D.k + '"]'); if (nb2 && nb2.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) nb2.animate([{ transform: 'translateY(' + (off - nb2.getBoundingClientRect().top) + 'px)' }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; } /* dropped in its new place */
+    if (ok && D.out) { const a = popArea(); popOut(D.k, { x: Math.max(a.l, Math.min(D.x, innerWidth - D.gw)), y: Math.max(0, Math.min(D.y, innerHeight - D.gh)) }); } return; }
+  const o = POP.m[D.k]; if (!o) return;
+  if (D.kind === 'move') { D.p.classList.remove('pop-drag'); if (ok && D.home) return popReturn(D.k); if (ok && D.c) o.m = D.c; else if (ok) Object.assign(o, { m: 'float', x: Math.round(D.x), y: Math.round(D.y) }); popWrite(D.k, o); popPlace(D.k, true); return; }
+  if (ok && D.nr) { const r = D.nr, keep = o.m; Object.assign(o, { w: Math.round(r.w), h: Math.round(r.h) }); if (keep !== 'float') { const c = popRect(D.k); if (Math.abs(c.x - r.x) > 2 || Math.abs(c.y - r.y) > 2) Object.assign(o, { m: 'float', x: Math.round(r.x), y: Math.round(r.y) }); } else Object.assign(o, { x: Math.round(r.x), y: Math.round(r.y) }); popWrite(D.k, o); } /* a docked panel stays docked when its corner didn't move */
+  popPlace(D.k); }
+document.addEventListener('pointerup', e => popDragEnd(e, true)); document.addEventListener('pointercancel', e => popDragEnd(e, false));
+document.addEventListener('lostpointercapture', e => { if (PD && PD.on && e.pointerId === PD.id && e.target === (PD.kind === 'nav' ? PD.b : PD.el)) setTimeout(() => { if (PD && PD.id === e.pointerId) popDragEnd(e, true); }, 0); });
+
+/* keeping up: the window's size, the sidebar, the player bar, other tabs, wide or narrow */
+addEventListener('resize', () => requestAnimationFrame(popPlaceAll));
+{ const mi = document.getElementById('mini'); if (mi) new MutationObserver(() => { for (const k in POP.el) if (POP.m[k] && POP.m[k].m[0] === 'b') popPlace(k, true); }).observe(mi, { attributes: true, attributeFilter: ['hidden'] }); }
+matchMedia('(min-width: 900px)').addEventListener('change', () => { if (PANE) return; renderNav(); popSync(); if (POPW()) { const at = st.acct ? 'account' : st.tab; if (popped(at)) render(); } });
+function popLoad() { POP.m = popRead(); POP.z = Math.max(1, ...Object.values(POP.m).map(x => x.z || 0)); }
+addEventListener('storage', e => { if (e.key === 'skin' || e.key === 'tone' || e.key === null) { try { applyTheme(); } catch (x) { } } /* a theme picked in another tab or panel */
+  if (!PANE && e.key === NAVO_KEY) { renderNav(); dispatchEvent(new Event('resize')); return; } /* the order changed in another tab */
+  if (PANE || (e.key !== POPS_KEY && e.key !== null)) return; popLoad(); renderNav(); popSync(); if (POPW()) { const at = st.acct ? 'account' : st.tab; if (popped(at)) render(); } });
+/* a pane's own window: it keeps its entry while open and clears it when it closes; the tab that opened it asks after its windows when it starts */
+if (POPCH) POPCH.onmessage = e => { const d = e.data || {}; if (typeof d !== 'object') return;
+  if (PANE && !PANE_FRAME) { if (d.k && d.k !== PANE) return; if (d.t === 'ping') POPCH.postMessage({ t: 'here', k: PANE }); else if (d.t === 'close' && d.fam === POP.fam) { POP.closing = true; window.close(); } else if (d.t === 'focus' && d.fam === POP.fam) { try { window.focus(); } catch (x) { } } return; }
+  if (!PANE && d.t === 'here' && POP.pinged) POP.pinged[d.k] = 1; };
+if (PANE && !PANE_FRAME) { const k = PANE, e0 = popRead()[k]; popWrite(k, Object.assign({}, e0 || {}, { m: 'win' })); setTimeout(() => { try { document.title = popName(k) + ' · Compass Music Player'; } catch (e) { } }, 0);
+  addEventListener('pagehide', () => { const e = popRead()[k]; if (e && e.m === 'win') popWrite(k, null); }); } /* closed: back in the sidebar */
+if (PANE_FRAME) document.addEventListener('pointerdown', () => popTell({ cmpPop: 'front', k: PANE }), true);
+/* one sound at a time across this tab and its panes: a sound starting in one pauses the others */
+if (POP.fam && typeof BroadcastChannel === 'function') { const ch = new BroadcastChannel('compass-one'), me = Math.random().toString(36).slice(2); let last = 0;
+  ONE.tell = () => { const t = Date.now(); if (t - last < 150) return; last = t; try { ch.postMessage({ fam: POP.fam, me }); } catch (e) { } };
+  ch.onmessage = e => { const d = e.data || {}; if (d.fam !== POP.fam || d.me === me) return; for (const o of [...ONE.media]) { ONE.media.delete(o); try { if (!o.paused) o.pause(); } catch (x) { } } try { if (!A.paused) A.pause(); } catch (x) { } }; }
+/* Settings on its own (?pane=settings): the Settings list fills the pane and comes back after each choice */
+function paneSettings() { V.innerHTML = ''; const s = $('#sheet'); if (s.hidden || !s.classList.contains('pane-set')) settingsSheet(); }
+if (PANE === 'settings') { const s0 = sheet; sheet = function (title) { $('#sheet').classList.toggle('pane-set', title === 'Settings'); return s0.apply(this, arguments); };
+  new MutationObserver(() => { const s = $('#sheet'); if (s.hidden) setTimeout(() => { if (s.hidden && !st.cset && !st.acct) settingsSheet(); }, 60); }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] }); }
+if (!PANE) { popLoad(); setTimeout(() => { POP.ready = true; popSync(); renderNav();
+  const W = Object.keys(POP.m).filter(k => POP.m[k].m === 'win'); if (W.length) { if (!POPCH) return; POP.pinged = {}; popTellWin({ t: 'ping' }); setTimeout(() => { for (const k of W) if (!POP.pinged[k] && POP.m[k] && POP.m[k].m === 'win') popReturn(k); POP.pinged = null; }, 1500); } }, 0); }
+/* ===== pop-out pages (end) ===== */
 function render() { wmPage(false); /* bh-web-messages: leaves the Messages page's layout unless it is shown below */ renderNav(); mini();
   if (st.cset && auth.currentUser) return renderCloudSet();
   if (st.bmk) return renderBookmarks(); /* bh-social-x: #/bookmarks */
   if (st.artist) return renderArtist(); /* bh-artist-web: #/artist/<handle> */
   if (st.uview) return renderUser(); /* #/u/<handle> */
   if (st.openRouted && st.open) return renderAlbum(); /* #/album/<id>, from an Artist profile or a profile */
+  if (PANE === 'settings' && !st.acct) return paneSettings(); /* pop-out pages: Settings on its own */
+  if (POPW() && !st.openRouted) { const at = st.acct ? 'account' : st.tab; if (popped(at)) { popFocus(at, !POP.ready); if (!popLeave()) { V.innerHTML = popAllOutHTML(); return; } } else POP.last = at; } /* pop-out pages: a popped-out page shows in its panel, not here */
   if (st.acct) return renderAccount();
   if (st.proj) return renderProject(st.proj);
   if (st.open) return renderAlbum();
@@ -1640,7 +1881,7 @@ function buySheet(rel) { const s = $('#sheet'), key = st.pay && st.pay.turnstile
   if (window.turnstile) draw(); else { window.__cfReady = draw; if (!document.getElementById('cfjs')) { const sc = document.createElement('script'); sc.id = 'cfjs'; sc.async = true; sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__cfReady'; sc.onerror = () => { sc.remove(); m.textContent = 'The security check could not load. Check your connection and try again.'; }; document.head.appendChild(sc); } } /* the script loads only when checkout is on */
   $('#buyno').onclick = () => { s.hidden = true; }; s.onclick = e => { if (e.target === s) s.hidden = true; };
   go.onclick = async () => { go.disabled = true; m.textContent = ''; go.textContent = 'Opening checkout…';
-    try { const r = await api('/v1/store/checkout', { release: rel.id, turnstileToken: tok, from: 'web' }); location.href = r.url; }
+    try { const r = await api('/v1/store/checkout', { release: rel.id, turnstileToken: tok, from: 'web' }); goTop(r.url); }
     catch (e) { m.textContent = e.message; go.textContent = 'Continue to payment'; tok = ''; try { turnstile.reset('#cfw'); } catch (x) { } } }; }
 async function buyReturn() { /* back from Stripe: /app?bought=<release> (paid) or /app?buycancel=<release> */
   let q; try { q = new URLSearchParams(location.search); } catch (e) { return; } const id = q.get('bought') || '', no = q.get('buycancel') || ''; if ((!id && !no) || buyReturn.done) return; buyReturn.done = true;
@@ -1828,7 +2069,7 @@ const WALK_CARDS = [
   { t: 'The CD Player', ic: I.cd, p: () => (walkPhone() ? 'Tap the disc in the middle of the bar' : 'Choose CD Player in the sidebar') + ' to see your albums as CDs in 3D. Load one and press play.' },
   { t: 'Get the desktop app', ic: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
     p: () => 'Add your music, design CDs in the CD Creator and send your library to the cloud with Compass Music Player for Windows or Mac.', act: ['Download the desktop app', () => { walkClose(); getAppSheet(); }] }];
-function walkAuto() { if (!auth.currentUser || walkSeen() || !$('#walk').hidden) return; if (!$('#sheet').hidden) return setTimeout(walkAuto, 1500); walkStart(); }
+function walkAuto() { if (PANE || !auth.currentUser || walkSeen() || !$('#walk').hidden) return; if (!$('#sheet').hidden) return setTimeout(walkAuto, 1500); walkStart(); }
 function walkStart() { const w = $('#walk'); WALK.i = 0; w.hidden = false; $('#sheet').hidden = true; walkPaint(true); }
 function walkClose() { const w = $('#walk'); if (!w || w.hidden) return; w.hidden = true; w.innerHTML = ''; clearTimeout(WALK.fade); try { localStorage.setItem('compass.walk', String(Date.now())); } catch (e) { } }
 function walkGo(d) { const j = WALK.i + d; if (j < 0) return; if (j >= WALK_CARDS.length) return walkClose(); WALK.i = j; walkPaint(true); }
@@ -3704,13 +3945,15 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 if (WIDE.addEventListener) WIDE.addEventListener('change', () => { if (!WIDE.matches) cvClose(); if (auth.currentUser) render(); });
 
 /* ---------- sign-in and taps ---------- */
+/* a sidebar page (data-go): its own place, or its panel when popped out (pop-out pages) */
+function goTab(k) { if (popGo(k)) return; if (k === 'settings') return settingsSheet(); if (k === 'cd') { if (cdHeld) { cdHeld = false; return; } cdArtOff(); return Q.i >= 0 && Q.list[Q.i] && !A.paused ? openCD() : openDiscs(); } /* playing (not paused): that song's CD; otherwise every disc */ cdHide(); rClear(); st.pset = false; st.aed = false; if (k === 'account') { st.acct = true; } else { st.tab = k; st.acct = false; } st.open = null; st.proj = null; if (k !== 'library') st.folder = null; render(); V.scrollTop = 0; }
 function signIn() { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); if (STANDALONE) return auth.signInWithRedirect(p).catch(e => toast(e.message)); /* the home-screen app: stay inside it */ auth.signInWithPopup(p).catch(e => { if (/popup-blocked|operation-not-supported/.test(e.code || '')) return auth.signInWithRedirect(p); if (!/popup-closed|cancelled-popup/.test(e.code || '')) toast(e.message); }); }
 auth.getRedirectResult().catch(e => toast(e.message));
 document.addEventListener('click', e => { const t = e.target;
   if (t.closest && t.closest('[data-co]') && coWClick(t)) { e.preventDefault(); return; }
   if (t.closest('[data-getapp]')) return getAppSheet();
-  const g = t.closest('[data-go]'); if (g) { const k = g.dataset.go; if (k === 'settings') return settingsSheet(); if (k === 'cd') { if (cdHeld) { cdHeld = false; return; } cdArtOff(); return Q.i >= 0 && Q.list[Q.i] && !A.paused ? openCD() : openDiscs(); } /* playing (not paused): that song's CD; otherwise every disc */ cdHide(); rClear(); st.pset = false; st.aed = false; if (k === 'account') { st.acct = true; } else { st.tab = k; st.acct = false; } st.open = null; st.proj = null; if (k !== 'library') st.folder = null; render(); V.scrollTop = 0; return; }
-  if (t.closest('[data-settings]')) return settingsSheet();
+  const g = t.closest('[data-go]'); if (g) return goTab(g.dataset.go);
+  if (t.closest('[data-settings]')) { if (popGo('settings')) return; return settingsSheet(); }
   if (t.closest('[data-cset]')) { if (!auth.currentUser) return signIn(); return csOpen(); }
   const ch = t.closest('[data-chip]'); if (ch) { if (Date.now() - LCD.done < 500) return; /* the end of a drag or a hold, not a tap */ st.chip = ch.dataset.chip; st.lsub = null; st.udDir = null; render(); return; }
   { const sb = t.closest('[data-songs]'); if (sb) { st.lsub = st.lsub === 'undes' ? 'songs' : 'undes'; st.udDir = null; render(); V.scrollTop = 0; return; } }
@@ -4661,7 +4904,7 @@ async function stmTipOpen(handle, post) { let C = STM.cfg; if (!C) { try { C = S
     : '<p class="stm-note">Tips are not available yet.</p><div class="stm-row2"><button class="btn" data-stm="tipx">Close</button></div>') + '</div>'; document.body.appendChild(d); }
 async function stmTipGo() { const T = STM.tip, C = STM.cfg, c = document.getElementById('stm-tipc'), e = document.getElementById('stm-tipe'), m = document.getElementById('stm-tipm'); if (!T || !C) return; const cents = c && c.value ? Math.round(parseFloat(c.value) * 100) : T.amount;
   if (!Number.isInteger(cents) || cents < C.min || cents > C.max) { e.textContent = 'Choose an amount from ' + stmUsd(C.min) + ' to ' + stmUsd(C.max) + '.'; return; }
-  try { const j = await apiM('POST', '/v1/tips/checkout', Object.assign(T.post ? { post: T.post } : { artist: T.handle }, { amount: cents, message: m ? m.value.trim() : '', from: 'web' })); if (!j.url) throw new Error('Couldn’t start the payment.'); location.href = j.url; } catch (er) { e.textContent = er.message || 'Couldn’t start the payment.'; } }
+  try { const j = await apiM('POST', '/v1/tips/checkout', Object.assign(T.post ? { post: T.post } : { artist: T.handle }, { amount: cents, message: m ? m.value.trim() : '', from: 'web' })); if (!j.url) throw new Error('Couldn’t start the payment.'); goTop(j.url); } catch (er) { e.textContent = er.message || 'Couldn’t start the payment.'; } }
 const stmTipClose = () => { const d = document.getElementById('stm-dlg'); if (d) d.remove(); };
 function stmTipReturn() { let q; try { q = new URLSearchParams(location.search); } catch (e) { return; } const to = q.get('tipped') || '', setup = q.get('tipsetup') || ''; if (!to && !setup && !q.get('tipcancel')) return;
   try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { } if (to) { toast('Thank you. Your tip to @' + to + ' was sent.'); setTimeout(stmSentLoad, 2500); } else if (setup) { st.tab = 'stream'; STM.sub = 'earn'; STM.earn = null; if (auth.currentUser) render(); } }
@@ -4791,7 +5034,7 @@ async function stmAct(a, k, el, e) { if (ideasActM(a, k, el, e)) return; const C
       d.innerHTML = '<input id="stm-tci-' + esc(k) + '" maxlength="140" placeholder="Comment at ' + stmFmt(pos) + '" aria-label="Comment on this moment of ' + esc(p ? p.song.title : 'the song') + '" data-tcin="' + esc(k) + '"><button class="btn sm" data-stm="tcadd" data-k="' + esc(k) + '">Comment</button>'; m.appendChild(d); const i = d.querySelector('input'); if (i) i.focus(); return; }
     case 'tcshow': { const c = (STM.tc[k] || []).find(x => x.id === el.dataset.id); if (c) { stmPop(k, c); const b = document.querySelector('.msb[data-msb="' + k + '"]'); if (b) msbPlay(b, Math.max(0, c.at - 1)); } return; }
     case 'wseek': { if (MSB.wskip && Date.now() - MSB.wskip < 400) return; const p = MSB.posts[k], b = document.querySelector('.msb[data-msb="' + k + '"]'), r = el.getBoundingClientRect(); if (!p || !b || !r.width || !e) return; return msbPlay(b, Math.max(0, Math.min(p.song.duration || 0, (e.clientX - r.left) / r.width * (p.song.duration || 0)))); }
-    case 'getpaid': { const j = await stmDo('POST', '/v1/me/tips/connect', { from: 'web' }); if (j && j.url) location.href = j.url; return; }
+    case 'getpaid': { const j = await stmDo('POST', '/v1/me/tips/connect', { from: 'web' }); if (j && j.url) goTop(j.url); return; }
     case 'payout': { const j = await stmDo('POST', '/v1/me/tips/payout', {}); if (j) toast(j.sent ? 'Payout sent: ' + stmUsd(j.amount) : j.skipped || 'Nothing to pay out'); return stmEarnLoad(true); }
     case 'earnr': STM.earn = null; render(); return;
     case 'accept': { const j = await stmDo('POST', '/v1/me/tips/settings', { on: !!el.checked }); if (!j) el.checked = !el.checked; return; }
@@ -5639,7 +5882,7 @@ auth.onAuthStateChanged(async u => { if (!u) { wmSockClose(); WM = null; WMU = 0
 (function () { const q = new URLSearchParams(location.search).get('join'); if (!q || !/^[A-Za-z0-9_-]{8,40}$/.test(q)) return; const key = (location.hash || '').replace(/^#/, ''); WMJ = { code: q, key: /^[A-Za-z0-9_-]{20,60}$/.test(key) ? key : null };
   try { history.replaceState(null, '', location.pathname); } catch (e) { } st.tab = 'messages'; })();
 /* ===== bh-web-messages (end) ===== */
-auth.onAuthStateChanged(u => { if (u) { setTimeout(hubStart, 0); setTimeout(buyReturn, 0); } else hubStop(); st.mine = null; st.cloud = null; st.prof = null; st.folder = null; st.mineTried = false; st.pset = false; st.aed = false; st.aedS = null; st.postC = null; st.bmC = null; render(); if (u) loadProfile().then(p => { render(); const k = 'compass.askedName.' + u.uid; let asked = false; try { asked = !!localStorage.getItem(k); } catch (e) { } if (!p.username && !st.profErr && !asked) { try { localStorage.setItem(k, '1'); } catch (e) { } st.acct = true; render(); } }); });
+auth.onAuthStateChanged(u => { if (u) { if (!PANE) setTimeout(hubStart, 0); /* a pane is not another device */ setTimeout(buyReturn, 0); } else hubStop(); st.mine = null; st.cloud = null; st.prof = null; st.folder = null; st.mineTried = false; st.pset = false; st.aed = false; st.aedS = null; st.postC = null; st.bmC = null; render(); if (u) loadProfile().then(p => { render(); const k = 'compass.askedName.' + u.uid; let asked = false; try { asked = !!localStorage.getItem(k); } catch (e) { } if (!p.username && !st.profErr && !asked && !PANE) { try { localStorage.setItem(k, '1'); } catch (e) { } st.acct = true; render(); } }); });
 /* ===== bh-motion: screens, sheets and Now Playing move once, when they open; a redraw of the same screen never replays ===== */
 (function () {
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), ms = n => parseFloat(cv(n)) || 0;
