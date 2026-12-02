@@ -5303,7 +5303,8 @@ async function wmRestore(pin) {
   try {
     const v = await E.pinVerifier(pin, B.vsalt, B.iter); let r;
     try { r = await apiM('POST', '/v1/msg/backup/unlock', { verifier: v }); }
-    catch (e) { await wmBackupInfo(); WM.st = WM.backup.locked ? 'locked' : 'pin'; WM.pinErr = WM.backup.locked ? 'Too many wrong PINs. The backup is locked.' : 'That PIN isn’t right. ' + wmPl(WM.backup.triesLeft, 'try', 'tries') + ' left.'; return wmPaint(); }
+    catch (e) { const d = e.data || {}; await wmBackupInfo(); if (typeof d.triesLeft === 'number') WM.backup = { ...WM.backup, triesLeft: d.triesLeft, locked: !!d.locked || WM.backup.locked }; /* the answer to this try wins over a re-read (bh-stable) */
+      WM.st = WM.backup.locked ? 'locked' : 'pin'; WM.pinErr = WM.backup.locked ? 'Too many wrong PINs. The backup is locked.' : e.status === 429 ? 'Too many tries for now. Wait a moment and try again.' : e.status === 403 ? 'That PIN isn’t right. ' + wmPl(WM.backup.triesLeft, 'try', 'tries') + ' left.' : 'Couldn’t check the PIN: ' + (e.message || 'no connection') + '. Try again.'; return wmPaint(); }
     const id = await E.openPinBackup(pin, r); if (!wmSame(id.pub, WM.server)) throw new Error('This backup is from older keys. Reset your message keys to start again.');
     WM.id = await wmLock(id); WM.dev = null; await wmDevice(); WM.pinErr = ''; toast('Your messages are unlocked on this ' + (THEME_DEV ? 'phone' : 'browser')); wmReady();
   } catch (e) { WM.st = 'pin'; WM.pinErr = e.message || String(e); wmPaint(); }

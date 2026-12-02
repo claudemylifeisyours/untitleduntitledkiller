@@ -16591,6 +16591,28 @@ async function sbSetSong(blob, info) {
 }
 async function sbPickTrack(tid, cid) { const t = trk(tid), c = col(cid); if (!t) return; if (t.post) return toast('This song is from a post. Choose one of your own.');
   const b = await DB.get(keyOf(t)); sbSetSong(b, { title: t.title, dur: verDur(t) || 0, col: c && !isFolder(c) ? c : ownerCol(t) || null, name: c ? c.name : '' }); }
+/* ---------- Post to my profile from a song's or a project's menu (owner, 2026-12-02): pick the version, and the post window opens with it.
+   Song posts need an Artist profile (the server's rule); without one, the project's cover and name still make a post. ---------- */
+const ppVers = t => [{ id: t.id, name: 'Original', dur: t.dur }, ...(t.versions || []).filter(v => v && v.id && v.id !== t.id)];
+function ppVerItems(t, c) { const vs = ppVers(t), curId = t.ver && vs.some(v => v.id === t.ver) ? t.ver : t.id, cur = vs.find(v => v.id === curId);
+  const one = (id, label, icon) => ({ label, act: 'sb-ppsong', k: t.id, id: (c ? c.id : '') + '|' + id, icon });
+  if (vs.length < 2) return [one(t.id, dispTitle(t), 'music')];
+  return [{ head: 'Which version?' }, one(cur.id, cur.name + ' (playing now)', 'check'), ...vs.filter(v => v !== cur).map(v => one(v.id, v.name, 'music'))]; }
+function ppTrackMenu(t, c) { if (!t || t.post || digitalSong(t)) return []; const it = ppVerItems(t, c); return [{ label: 'Post to my profile', icon: 'social', ...(it.length === 1 ? { act: it[0].act, k: it[0].k, id: it[0].id } : { sub: it }) }]; }
+function ppColMenu(c) { if (!c || isFolder(c) || c.example) return []; const ts = colTracks(c).filter(t => !t.post && !digitalSong(t)).slice(0, 40);
+  return [{ label: 'Post to my profile', icon: 'social', sub: [{ label: 'The cover and name', act: 'sb-ppcol', id: c.id, icon: 'image' }, ...(ts.length ? [{ sep: 1 }, { head: 'With a song' }] : []),
+    ...ts.flatMap(t => ppVerItems(t, c).filter(x => !x.head).map((x, i, all) => ({ ...x, label: all.length === 1 ? dispTitle(t) : dispTitle(t) + ' · ' + x.label, icon: i ? 'vers' : 'music' })))] }]; } /* one level: the menu has no sub-menus inside sub-menus, so each version is its own row */
+function ppReady() { if (!socIn()) { toast('Sign in to post'); return false; } if (!socMe()) { toast('Choose a username to post'); openProfile(); return false; } return true; }
+async function ppSong(tid, ref) { const t = trk(tid); if (!t || !ppReady()) return; const [cid, vid] = String(ref || '').split('|'), c = col(cid) || ownerCol(t) || null;
+  if (!(UI.acctProfile || {}).artist_on) { toast('Song posts need an Artist profile. Switch it on in your profile, then post the song.'); openProfile(null, 'artist'); return; }
+  const vs = ppVers(t), v = vs.find(x => x.id === vid) || vs.find(x => x.id === (t.ver || t.id)) || vs[0], curId = t.ver || t.id;
+  const b = await DB.get(v.id).catch(() => null) || (v.id === curId ? await DB.get(keyOf(t)).catch(() => null) : null);
+  if (!b) return toast('That version of ' + dispTitle(t) + ' is not on this computer');
+  if (!(UI.modal && UI.modal.kind === 'profile' && pfOwn())) openProfile(); await sbSetSong(b, { title: dispTitle(t) + (v.id !== curId && vs.length > 1 ? ' (' + v.name + ')' : ''), dur: v.dur || t.dur || 0, col: c && !isFolder(c) ? c : null, name: c ? c.name : '' }); }
+async function ppCol(cid) { const c = col(cid); if (!c || !ppReady()) return; const D = UI.soc.draft; if (!(UI.modal && UI.modal.kind === 'profile' && pfOwn())) openProfile();
+  if (!String(D.text || '').trim()) D.text = c.name + (projArtist(c) ? ' · ' + projArtist(c) : '');
+  const u = artFull(c); if (u && (D.pics || []).length < SOC_PICS) { try { const b = await (await fetch(u)).blob(), p = await socPrepPic(new File([b], 'cover.' + ((b.type || '').split('/')[1] || 'png'), { type: b.type || 'image/png' })); D.pics.push({ ...p, url: URL.createObjectURL(await (await fetch(p.data)).blob()) }); } catch (e) { } }
+  socCmpOpen(); }
 function sbPickFile() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg'; i.onchange = () => { const f = i.files && i.files[0]; if (f) sbSetSong(f, { title: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim(), name: f.name }); }; i.click(); }
 function sbSongMenu(el) {
   const r = el.getBoundingClientRect(), projs = S.cols.filter(c => !isFolder(c) && !c.example && colTracks(c).some(t => !t.post)).slice(0, 24), loose = S.tracks.filter(t => !t.post && !S.cols.some(c => c.tracks.includes(t.id))).slice(0, 40);
@@ -16697,6 +16719,8 @@ async function sbAct(a, el, e) {
     case 'sb-artist': D.songLock = false; openProfile(null, 'artist'); break;
     case 'sb-file': sbPickFile(); break;
     case 'sb-track': sbPickTrack(k, el.dataset.id); break;
+    case 'sb-ppsong': ppSong(k, el.dataset.id); break;
+    case 'sb-ppcol': ppCol(el.dataset.id); break;
     case 'sb-unsong': if (D.song && D.song.url) URL.revokeObjectURL(D.song.url); if (SB.id === 'draft') { SB.a.pause(); SB.id = null; } D.song = null; D.songLock = false; socPaintFeed(); break;
     case 'sb-theme': if (D.song && (k !== 'project' || D.song.proj)) { D.song.kind = k; socPaintFeed(); } break;
     case 'sb-cover': socPickFiles(async f => { try { D.song.cover = await picSquare(f[0], 600); socPaintFeed(); } catch (x) { toast('Couldn\'t read that picture'); } }, false); break;
@@ -24628,6 +24652,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     { label: 'Status', icon: 'list', kbd: ST[t.status] || '', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'set-st', id: t.id, k, icon: t.status === k ? 'check' : null })) }, { sep: 1 },
     ...(moveSub.length ? [{ label: 'Move', icon: 'move', sub: moveSub }] : []),
     { label: 'Add to', icon: 'plus', sub: [{ label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Copy here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...spMenu([t.id]).flatMap(x => x.sub ? x.sub.map(d => ({ ...d, label: 'Send to phone: ' + d.label })) : [x]), ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : []), ...(dupT.length ? [{ sep: 1 }, { head: 'Copy to another project' }, ...dupT] : [])] },
+    ...ppTrackMenu(t, inCol ? col(S.colId) : null),
     ...(digitalSong(t) ? [{ label: 'Export', act: 'bulk-export', k: t.id, icon: 'save' }] : [{ label: 'Export ' + expFmtWord(), act: 'exp-song', id: t.id, icon: 'save' }, { label: 'Export settings', icon: 'gear', kbd: expFmtWord(), sub: expSettingsLite() }]), { sep: 1 },
     ...(inCol && !isMine(col(S.colId)) && !isFrozen(col(S.colId)) ? [{ label: 'Remove from project', act: 'tr-remove', id: t.id, icon: 'x', tip: 'Moves it to Undesignated in the Library, marked with this project' }] : []),
     { label: 'Delete', act: 'tr-delete', id: t.id, icon: 'trash', danger: 1, confirm: 'Click again to delete' }]; /* owner: Remove from project above Delete, no delete window; Delete on a song that's in other projects only takes it out of this one */
@@ -25126,7 +25151,7 @@ function projectMenuInner(c) {
     ...(isFolder(c) ? [] : [{ label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }]),
     ...(c.covers.length > 1 ? [{ sep: 1 }] : []),
     ...(isFolder(c) || isMine(c) ? [] : [{ label: 'Open in Creator', act: 'ctx-editcd', id: c.id, icon: 'disc' }]),
-    ...(isFolder(c) ? [] : spMenu([], c.id)),
+    ...(isFolder(c) ? [] : spMenu([], c.id)), ...ppColMenu(c),
     { label: isFolder(c) ? 'Export folder as .zip…' : 'Export as .zip…', act: 'ctx-disc', id: c.id, icon: 'save' }, { label: window.tpDesktop ? 'Save to data folder' : 'Download', act: 'ctx-dlproj', id: c.id, icon: 'save' }, ...(window.tpDesktop && tpDesktop.pdir ? [{ label: 'Data folder', icon: 'folder', sub: [{ label: 'Open', act: 'pdir-open', id: c.id, icon: 'folder' }, { label: c.dataDir ? 'Change…' : 'Choose a folder…', act: 'pdir-pick', id: c.id, icon: 'edit' }, ...(c.dataDir ? [{ label: 'Use the default folder', act: 'pdir-reset', id: c.id, icon: 'repeat' }] : [])] }] : []), { sep: 1 },
     ...(isMine(c) ? [{ label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' }] : []),
     ...(isFolder(c) ? [] : [{ label: 'Publish…', act: 'publish', id: c.id, icon: 'upload', disabled: PUB_OFF || !!publishBlock(c), title: PUB_OFF ? 'Publishing is being reworked' : publishBlock(c) }]),
