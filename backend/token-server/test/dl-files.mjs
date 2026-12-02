@@ -18,4 +18,8 @@ await R2.put('dl/app/index.html', 'NEW'); await R2.put('dl/apps/2.0.9/index.html
 { const r = await get('/dl/app/index.html?v=2.0.9&t=1'); ok('a versioned request gets that version (mid-publish safe)', r.s === 200 && r.t === 'OLD', r); }
 { const r = await get('/dl/app/index.html?v=2.0.10'); ok('a version not kept falls back to the current file', r.s === 200 && r.t === 'NEW', r); }
 { const r = await get('/dl/app/index.html?v=../x'); ok('a bad version is ignored', r.s === 200 && r.t === 'NEW', r); }
+{ const page = '<!doctype html><html><head><title>Compass</title></head><body>app</body></html>'; await R2.put('dl/app/index.html', page, { httpMetadata: { contentType: 'text/html; charset=utf-8' } }); await R2.put('dl/app/plugins/x/index.html', page, { httpMetadata: { contentType: 'text/html' } });
+  const r = await get('/dl/app/index.html'), r2 = await get('/dl/app/plugins/x/index.html');
+  ok('an HTML app file downloads byte for byte (no icon links added: the updater checks its sha256)', r.s === 200 && r.t === page && r2.t === page, [r.t.length, page.length]);
+  const a = await mf.dispatchFetch('http://x/app'), at = await a.text(); ok('pages still get the Compass icon', /rel="icon"/.test(at), at.slice(0, 200)); }
 await mf.dispose(); console.log(fails ? `${fails} FAILED` : 'all dl tests passed'); process.exit(fails ? 1 : 0);

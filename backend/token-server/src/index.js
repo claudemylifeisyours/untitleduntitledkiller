@@ -421,11 +421,11 @@ async function route(req, env, ctx) {
 
 /* the Compass icon for every page the worker serves: /favicon.ico, and a <link rel="icon"> added to any HTML page that has none */
 const favicon = () => new Response(Uint8Array.from(atob(APPICON.ICON_192), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-function withIcon(r) { if (typeof HTMLRewriter === 'undefined' || r.status === 101 || r.webSocket || !/text\/html/.test(r.headers.get('content-type') || '')) return r;
+function withIcon(r) { if (typeof HTMLRewriter === 'undefined' || r.status === 101 || r.webSocket || r.headers.has('content-disposition') || !/text\/html/.test(r.headers.get('content-type') || '')) return r;
   let has = false; return new HTMLRewriter().on('link[rel~="icon"]', { element() { has = true; } }).on('head', { element(el) { el.onEndTag(t => { if (!has) t.before('<link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png"><link rel="apple-touch-icon" href="/app/icon-180.png">', { html: true }); }); } }).transform(r); }
 export default {
   async fetch(req, env, ctx) { let r; try { r = new URL(req.url).pathname === '/favicon.ico' ? favicon() : await route(req, env, ctx); } catch (e) { r = e instanceof URIError ? fail(400, 'Bad address') : fail(500, env.DEV_AUTH === '1' ? 'Server error: ' + e.message : 'Server error'); }
-    r = withIcon(r); /* every page has the Compass icon (browser tabs and bookmarks) */
+    if (!/^\/(dl|v1|s\/[^/]+\/(file|dl))\//.test(new URL(req.url).pathname)) r = withIcon(r); /* every page has the Compass icon (browser tabs and bookmarks); never stored files (/dl/ app files are checked against their sha256 by the updater) or API answers */
     if (r.status !== 101 && !r.webSocket) { try { r.headers.set('strict-transport-security', HSTS); } catch (e) { r = new Response(r.body, r); r.headers.set('strict-transport-security', HSTS); } } return r; },
   async scheduled(ev, env, ctx) { ctx.waitUntil(msgCleanup(env).catch(() => 0)); ctx.waitUntil(presenceCleanup(env).catch(() => 0)); ctx.waitUntil(postsCleanup(env).catch(() => 0)); /* song uploads never posted */ ctx.waitUntil(mpuCleanup(env).catch(() => 0)); ctx.waitUntil(relayCleanup(env).catch(() => 0)); ctx.waitUntil(env.DB.prepare('DELETE FROM ws_tickets WHERE expires < ?').bind(Date.now()).run().catch(() => 0)); }, // hourly: also abandoned big uploads and old socket tickets // hourly: files sent in chats are deleted after one week
 };
