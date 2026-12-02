@@ -3094,7 +3094,7 @@ html[data-flatbtn] :is(.sf-tabs, .sf-filt) button.on { box-shadow: none; }
 .po-av, .pof-av { position: relative; } .pres-dot.adot { position: absolute; right: 0; bottom: 0; width: 22%; height: 22%; min-width: 9px; min-height: 9px; margin: 0; border-radius: 50%; background: #22b455; box-shadow: none; border: 2px solid var(--panel, #0f131a); box-sizing: content-box; transform: translate(12%, 12%); }
 .pof-av .pres-dot.adot { border-width: 3px; }
 /* attaching a picture or a song opens a compact composer window over the page (the inline box keeps the text); Post and the close button bring you back */
-.stm-cmp { position: fixed; inset: 0; z-index: 66; display: grid; place-items: start center; padding: 8vh 16px 16px; background: var(--scrim, rgba(0,0,0,.55)); opacity: 0; transition: opacity .2s; } .stm-cmp.open { opacity: 1; }
+.stm-cmp { position: fixed; inset: 0; z-index: 80; /* above the profile window (.modal 71), where New post opens it */ display: grid; place-items: start center; padding: 8vh 16px 16px; background: var(--scrim, rgba(0,0,0,.55)); opacity: 0; transition: opacity .2s; } .stm-cmp.open { opacity: 1; }
 .cmp-card { position: relative; width: min(600px, 100%); max-height: 84vh; display: flex; flex-direction: column; border-radius: 22px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 30px 80px -24px rgba(0,0,0,.7); transform: translateY(14px) scale(.97); transition: transform .25s var(--spring, ease-out); } .stm-cmp.open .cmp-card { transform: none; }
 .stm-cmp .grow { flex: 1; } .cmp-h { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; } .cmp-drafts { padding: 7px 14px; border-radius: 99px; font: 800 14.5px Arial, sans-serif; color: var(--soc-acc); } .cmp-drafts:hover { background: color-mix(in srgb, var(--soc-acc) 14%, transparent); }
 .cmp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 20px 8px; } .cmp-row { display: flex; gap: 12px; } .cmp-row > .po-av { margin-top: 2px; } .cmp-main { flex: 1; min-width: 0; }
@@ -5109,7 +5109,7 @@ button.pfx-av[data-act="acct-pic"] { cursor: pointer; }
 .pfx-tabs button:hover { color: var(--ink); background: var(--hover); } .pfx-tabs button.on { color: var(--ink); }
 .pfx-tabs button.on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 4px; border-radius: 2px; background: var(--accent); }
 .pfx-tab { padding-top: 14px; min-height: 160px; }
-.co-own { color: var(--accent) !important; font-weight: 700; } .pfx-sec { display: flex; align-items: center; gap: 10px; margin: 20px 0 6px; font-size: 20px; font-weight: 800; } .pfx-artset { margin-left: auto; } .pfx-pback { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--ink); font: 800 20px Arial, sans-serif; padding: 4px 0; cursor: pointer; }
+.co-own { color: var(--accent) !important; font-weight: 700; } .pfx-sec { display: flex; align-items: center; gap: 10px; margin: 20px 0 6px; font-size: 20px; font-weight: 800; } .pfx-artset { margin-left: auto; } .pfx-sact { margin-left: auto; display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; } .pfx-sact .pfx-artset { margin-left: 0; } .pfx-nn { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #06080c; font: 800 11px/18px Arial, sans-serif; display: inline-block; text-align: center; } .pfx-rbox { display: flex; gap: 8px; align-items: flex-end; margin: 12px 0 4px; } .pfx-rbox textarea { flex: 1; min-height: 52px; resize: vertical; font-size: 15px; } .pfx-pback { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--ink); font: 800 20px Arial, sans-serif; padding: 4px 0; cursor: pointer; }
 .pfx-tab .po { padding: 9px 14px 6px; gap: 10px; } .pfx-tab .po-av { width: 38px; height: 38px; } .pfx-tab .po-acts { margin: 4px 0 0; padding-top: 6px; flex-wrap: nowrap; } .pfx-tab .po-ctx { font-size: 13px; margin-bottom: 2px; }
 .pfx-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 34px 12px; font-size: 16px; } .pfx-empty b { font-size: 19px; color: var(--ink); } .pfx-empty p { margin: 0; color: var(--ink2); } .pfx-empty .btn { margin-top: 8px; }
 .pfx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-radius: 12px; overflow: hidden; }
@@ -15698,7 +15698,7 @@ async function socPost(reply) {
   const p = r.data.post; if (!reply) { await socThreadPost(p, px.thread); socDraftClear(); }
   if (reply && scr.k === 'post') { scr.replies.push(p); if (scr.post) { scr.post.replies++; socCopies(scr.post.id).forEach(x => { if (x !== scr.post) x.replies = scr.post.replies; }); } }
   else { const F = UI.soc.feed || (UI.soc.feed = { posts: [], next: null, loaded: true }); F.posts = [p, ...F.posts]; for (const k of ['foryou', 'following']) { const G = UI.soc.feeds[k]; if (G && G !== F && G.loaded) G.posts = [p, ...G.posts]; } } /* your new post tops For you and Following */
-  if (!reply) socCmpClose(true); socPaintFeed(); toast(reply ? 'Reply posted' : p.thread && p.thread.count > 1 ? 'Thread posted' : 'Posted');
+  if (!reply) socCmpClose(true); socPaintFeed(); if (!reply && UI.modal && UI.modal.kind === 'profile' && pfOwn() && UI.pf.tab === 'posts') pfPosts(); toast(reply ? 'Reply posted' : p.thread && p.thread.count > 1 ? 'Thread posted' : 'Posted');
 }
 async function socDelete(id) {
   if (!(await askSure('Delete this post?', 'It goes from your profile, the feed of everyone who follows you and any replies thread. This can\'t be undone.', 'Delete'))) return;
@@ -16198,15 +16198,15 @@ async function socAct(a, el, e) {
     case 'soc-nav': socNav(k, el); break;
     case 'soc-gosettings': act('nav', { dataset: { view: 'settings' } }); break;
     case 'soc-follow2': { const r = await srvJson('POST', '/v1/follow/' + encodeURIComponent(k), {}); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t follow'); const s = socScr(); (s.people || []).forEach(x => { if (x.handle === k) x.following = r.data.following; }); socFeedStale(); socPaintFeed(); toast(r.data.following === 'pending' ? 'Follow request sent' : 'Following @' + k); break; }
-    case 'soc-req': { if (e) e.stopPropagation(); const r = await srvJson('POST', '/v1/me/requests/' + encodeURIComponent(el.dataset.id), { action: k }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t do that'); const s = socScr(); if (s.k === 'notif') { s.items = s.items.filter(x => !(x.kind === 'request' && x.who.uid === el.dataset.id)); if (k === 'approve') s.items.unshift({ kind: 'follow', at: Date.now(), who: { ...(s.items.find(x => x.who.uid === el.dataset.id) || {}).who } }); } socNotifs(s); toast(k === 'approve' ? 'Approved' : 'Request removed'); break; }
+    case 'soc-req': { if (e) e.stopPropagation(); const r = await srvJson('POST', '/v1/me/requests/' + encodeURIComponent(el.dataset.id), { action: k }); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t do that'); if (UI.modal && UI.modal.kind === 'profile' && UI.pf && UI.pf.tab === 'notif') { pfNotifs(); toast(k === 'approve' ? 'Approved' : 'Request removed'); break; } const s = socScr(); if (s.k === 'notif') { s.items = s.items.filter(x => !(x.kind === 'request' && x.who.uid === el.dataset.id)); if (k === 'approve') s.items.unshift({ kind: 'follow', at: Date.now(), who: { ...(s.items.find(x => x.who.uid === el.dataset.id) || {}).who } }); } socNotifs(s); toast(k === 'approve' ? 'Approved' : 'Request removed'); break; }
     case 'soc-back': UI.soc.stack.pop(); socPaintFeed(); if (socScr().k === 'feed') socFeedEnsure(); break;
     case 'soc-reload': { const s = socScr(); if (s.k === 'explore') { s.loaded = false; socPaintFeed(); socExplore(s); break; } if (s.k === 'bookmarks') { socBookmarks(s); break; } if (s.k === 'notif') { socNotifs(s); break; } if (UI.soc.feed) UI.soc.feed.at = 0; socFeedLoad(); break; }
     case 'soc-more': socMore(); break;
     case 'soc-onboard': openModal('onboard'); break;
     case 'soc-prof': if (e) e.stopPropagation(); socProfile(k); break;
     case 'soc-find': { if (e) e.preventDefault(); const v = ($('#soc-findq') || {}).value || ''; if (v.trim()) socSearchOpen(v.trim().replace(/^@(?=\S)/, ''), /^@/.test(v.trim()) ? 'people' : undefined); break; }
-    case 'soc-open': { if (e && e.target.closest('a, button:not([data-act="soc-open"]), .po-text button, .sbx, input, textarea, .pl')) break; if (e && el.classList.contains('po') && e.target.closest('.po-q') && e.target.closest('.po-q') !== el) break; if (window.getSelection && String(getSelection()).length > 2) break; socFromModal(); socThread(k); break; }
-    case 'soc-reply': socFx(el, 'reply'); if (UI.modal && UI.modal.kind === 'profile') { socFromModal(); socThread(k, true); break; } if (socScr().k === 'post' && socScr().id === k) { const t = $('#soc-rtext'); if (t) t.focus(); } else socThread(k, true); break;
+    case 'soc-open': { if (e && e.target.closest('a, button:not([data-act="soc-open"]), .po-text button, .sbx, input, textarea, .pl')) break; if (e && el.classList.contains('po') && e.target.closest('.po-q') && e.target.closest('.po-q') !== el) break; if (window.getSelection && String(getSelection()).length > 2) break; if ((UI.modal && UI.modal.kind === 'profile') || !FEATURES.stream) { pfOpenPost(k); break; } socFromModal(); socThread(k); break; }
+    case 'soc-reply': socFx(el, 'reply'); if ((UI.modal && UI.modal.kind === 'profile') || !FEATURES.stream) { pfOpenPost(k, true); break; } if (socScr().k === 'post' && socScr().id === k) { const t = $('#soc-rtext'); if (t) t.focus(); } else socThread(k, true); break;
     case 'soc-like': if (el.getAttribute && el.getAttribute('aria-pressed') !== 'true') socFx(el, 'like'); socLike(k); break;
     case 'soc-img': if (k) socLightbox(k); break;
     case 'soc-rel': act('srv-open', { dataset: { id: k } }); break;
@@ -16346,7 +16346,7 @@ function socNotifHTMLS(s) {
   if (s.err && !s.items.length) return socErrBox(s.err, 'soc-reload');
   if (!s.loaded) return socSkeleton();
   if (!s.items.length) return `<div class="soc-empty">${ico('bell', 34)}<h3>Nothing yet</h3><p>Likes, replies and new followers show up here.</p></div>`;
-  const what = { like: ['heart', 'liked your post'], reply: ['bubble', 'replied to your post'], follow: ['user', 'followed you'], request: ['user', 'wants to follow you'], repost: ['shout', 'shouted your post'], quote: ['callout', 'called out your post'], mention: ['social', 'mentioned you'], tip: ['dollar', 'tipped you'], tcomment: ['bubble', 'commented on your song'] };
+  const what = { like: ['heart', 'liked your post'], reply: ['bubble', 'commented on your post'], follow: ['user', 'followed you'], request: ['user', 'wants to follow you'], repost: ['shout', 'shouted your post'], quote: ['callout', 'called out your post'], mention: ['social', 'mentioned you'], tip: ['dollar', 'tipped you'], tcomment: ['bubble', 'commented on your song'] };
   return `<div class="nt-list">${s.items.map(x => { const [ic, t] = what[x.kind] || ['bell', '']; return `<div class="nt nt-${x.kind}" ${x.post ? `data-act="soc-open" data-k="${esc(x.reply ? x.reply.id : x.post.id)}" role="button" tabindex="0"` : ''}>
       <span class="nt-ic">${ico(ic, 22)}</span><div class="nt-m"><button class="po-avb" data-act="soc-prof" data-k="${esc(x.who.handle)}">${socAv(x.who)}</button>
       <p><button class="po-name" data-act="soc-prof" data-k="${esc(x.who.handle)}">${esc(x.who.name || x.who.handle)}</button>${whoBadge(x.who, 15, 'in')} ${t} <time class="faint" title="${esc(socWhen(x.at))}">· ${socAgo(x.at)}</time></p>
@@ -17766,7 +17766,33 @@ function socMenuX(k) { const p = socCopies(k)[0]; if (!p) return []; const top =
 async function socPinnedLoad() { if (UI.soc.pins !== undefined || UI.soc.pinBusy || !socMe()) return; UI.soc.pinBusy = true;
   const r = await srvJson('GET', '/v1/u/' + encodeURIComponent(socMe()) + '/posts').catch(() => null); UI.soc.pinBusy = false; if (r && r.ok) { UI.soc.pins = (r.data.pins || (r.data.pinned ? [r.data.pinned] : [])).map(x => x.id); UI.soc.pinned = UI.soc.pins[0] || null; } }
 /* the profile window's posts are copies too (likes, reposts, bookmarks and votes change them in place) */
-function socPfCopies(add) { const P = UI.pf; if (!P) return; if (P.posts) { add(P.posts.items); if (P.posts.pinned) add([P.posts.pinned]); } Object.values(P.tl || {}).forEach(Q => add(Q.items)); }
+function socPfCopies(add) { const P = UI.pf; if (!P) return; if (P.posts) { add(P.posts.items); if (P.posts.pinned) add([P.posts.pinned]); add(P.posts.pins); } Object.values(P.tl || {}).forEach(Q => add(Q.items)); if (P.thr) { if (P.thr.post) add([P.thr.post]); add(P.thr.replies); add(P.thr.thread); } }
+/* ---------- Portfolio posts in the profile window (owner, 2026-12-02): there is no global feed. People post to their own profile; others like,
+   comment and shout (repost) there. A shout shows on the shouter's profile and notifies the poster. Up to 3 posts can be pinned to the top.
+   A post's comments open inside the profile window (P.tab 'post'), and your notifications are a section of your own profile (P.tab 'notif'). */
+async function pfThread(id, focus) { const P = UI.pf; if (!P) return; if (P.tab !== 'post') P.back = P.tab; P.tab = 'post'; P.thr = { id, replies: [] }; P.rtext = ''; pfPaint(); const md = $('#modal'); if (md) md.scrollTop = 0;
+  const r = await srvJson('GET', '/v1/posts/' + encodeURIComponent(id)).catch(() => null); if (UI.pf !== P || !P.thr || P.thr.id !== id) return;
+  if (!r || !r.ok) P.thr.err = 'This post is gone'; else { P.thr.post = r.data.post; P.thr.replies = r.data.replies || []; P.thr.thread = r.data.thread || null; }
+  pfPaint(); if (focus) { const t = $('#pfr-text'); if (t) t.focus(); } }
+function pfThreadHTML(P) { const s = P.thr || {}, w = h => `<div class="pfx-post pfx-sp">${h}</div>`;
+  if (s.err) return `<div class="pfx-empty"><b>${esc(s.err)}</b></div>`; if (!s.post) return '<p class="faint pfx-empty">Loading the post…</p>';
+  const T = s.thread && s.thread.length > 1 ? s.thread : null;
+  return (T ? T.map(p => w(socPostHTML(p.id === s.id ? s.post : p, { src: 'profile', big: p.id === s.id, inThread: true, thr: true }))).join('') : w(socPostHTML(s.post, { src: 'profile', big: true })))
+    + (socIn() ? `<div class="pfx-rbox"><textarea class="field" id="pfr-text" rows="2" maxlength="2000" placeholder="Write a comment" aria-label="Write a comment">${esc(P.rtext || '')}</textarea><button class="btn primary sm" data-act="pfx-rsend" ${P.rbusy ? 'disabled' : ''}>${P.rbusy ? 'Posting…' : 'Comment'}</button></div>` : '')
+    + `<h3 class="pf-h">Comments <span class="faint">${s.replies.length || ''}</span></h3>` + (s.replies.length ? s.replies.map(p => w(socPostHTML(p, { src: 'profile', inThread: true }))).join('') : '<p class="faint pfx-empty">No comments yet.</p>'); }
+async function pfReply() { const P = UI.pf, s = P && P.thr; if (!s || !s.post || P.rbusy) return; const t = $('#pfr-text'); if (t) P.rtext = t.value; const text = String(P.rtext || '').trim();
+  if (!text) return toast('Write a comment first'); if ([...text].length > SOC_MAX) return toast(`A comment can be up to ${SOC_MAX} characters`);
+  P.rbusy = true; pfPaint(); const r = await srvJson('POST', '/v1/posts', { text, media: [], reply_to: s.id }).catch(e => ({ ok: false, error: e.message })); P.rbusy = false;
+  if (!r || !r.ok) { pfPaint(); return toast((r && r.error) || 'Couldn\'t post the comment'); }
+  P.rtext = ''; s.replies.push(r.data.post); s.post.replies = (s.post.replies || 0) + 1; socCopies(s.id).forEach(x => { x.replies = s.post.replies; }); pfPaint(); toast('Comment posted'); }
+async function pfNotifs(more) { const P = UI.pf; if (!P) return; const s = P.nt && more ? P.nt : (P.nt = { loaded: false, items: [], next: null }); if (s.busy) return; s.busy = true; if (!more) pfPaint();
+  const r = await srvJson('GET', '/v1/notifications' + (more && s.next ? '?cursor=' + encodeURIComponent(s.next) : '')).catch(() => null); if (UI.pf !== P) return; s.busy = false; s.loaded = true;
+  if (!r || !r.ok) s.err = (r && r.error) || 'Couldn\'t load notifications'; else { s.err = null; s.items = more ? [...s.items, ...r.data.items] : r.data.items; s.next = r.data.next; }
+  if (!more) { UI.pfNotifN = 0; try { S.pfNotifSeen = Date.now(); save(); } catch (e) { } } pfPaint(); }
+async function pfNotifCount() { if (!socIn() || Date.now() - (UI.pfNotifAt || 0) < 60e3) return; UI.pfNotifAt = Date.now(); const r = await srvJson('GET', '/v1/notifications').catch(() => null); if (!r || !r.ok) return;
+  const seen = S.pfNotifSeen || 0; UI.pfNotifN = (r.data.items || []).filter(x => (x.at || 0) > seen).length; if (UI.modal && UI.modal.kind === 'profile' && pfOwn()) pfPaint(); }
+/* a post opened from anywhere when the profile window is not open: its author's profile, then the post */
+function pfOpenPost(id, focus) { const p = socCopies(id)[0], h = p && p.author && p.author.handle; if (!(UI.modal && UI.modal.kind === 'profile')) { openProfile(h && h !== socMe() ? h : null); } pfThread(id, focus); }
 function socFromModal() { if (UI.modal && UI.modal.kind === 'profile') closeModal(); if (S.view !== 'social') act('nav', { dataset: { view: 'social' } }); }
 const socRepaint = () => { socPaintFeed(); pfPaint(); };
 
@@ -20097,7 +20123,7 @@ setInterval(() => { try { presTick(); } catch (e) { } }, 5000);
 addEventListener('pagehide', () => { const P = UI.pres; if (P && P.last && !P.hidden && !P.admin) { try { srvJson('POST', '/v1/me/presence', { bye: true, dev: 'desktop' }); } catch (e) { } } });
 const PF_ROLE_L = { listener: 'Listener', artist: 'Artist', producer: 'Producer', manager: 'Manager' };
 function openProfile(h, tab) { const me = (UI.acctSrv || {}).handle; h = h ? String(h).trim().replace(/^@+/, '').toLowerCase() : null; if (h && h === me) h = null;
-  UI.pf = { h, tab: tab || (FEATURES.stream ? 'posts' : 'music'), d: null, posts: null, edit: null }; openModal('profile'); pfLoad(); }
+  UI.pf = { h, tab: tab || 'posts', d: null, posts: null, edit: null }; openModal('profile'); pfLoad(); if (!h) pfNotifCount(); } /* Portfolio first, with or without The Stream (owner, 2026-12-02) */
 window.openProfileOf = h => openProfile(h); /* Social's name clicks open this profile window */
 const pfOwn = () => !UI.pf || !UI.pf.h;
 async function pfLoad() { const P = UI.pf; if (!P) return; const h = P.h || (UI.acctSrv || {}).handle;
@@ -20123,6 +20149,8 @@ const pfCoverImg = x => { const u = x && x.cover ? cssUrl(socPic(x.cover) + (x.c
 const pfAlbumTile = o => `<button class="pfx-gi${ui3d() ? ' c3' : ''}" data-act="${o.act}" ${o.attr} title="${esc(o.title)}" aria-label="${esc(o.title)}${o.verified ? ', verified album' : ''}"><span class="pfx-gc">${ui3d() ? model3d({}, o.art, 'case') : o.art}</span><span class="pfx-go"><b>${esc(o.name)}</b><small>${esc(o.sub)}</small></span>${o.verified ? `<span class="pfx-seal" title="Verified digital album" role="img" aria-label="Verified digital album">${seal(22)}</span>` : ''}</button>`;
 document.addEventListener('error', e => { const i = e.target; if (i && i.tagName === 'IMG' && i.classList.contains('pfx-img')) { const u = i.parentElement && i.parentElement.querySelector('.pfx-ph.under'); if (u) u.classList.remove('under'); i.remove(); } }, true);
 function pfTabHTML(P, me, who) {
+  if (P.tab === 'post') return pfThreadHTML(P);
+  if (P.tab === 'notif') { const s = P.nt || { loaded: false, items: [] }; return socNotifHTMLS(s).replace('data-act="soc-more"', 'data-act="pfx-ntmore"'); }
   if (P.tab === 'posts') { const Q = P.posts; if (!Q || (Q.busy && !Q.items.length)) return '<p class="faint pfx-empty">Loading posts…</p>';
     if (Q.err && !Q.items.length) return `<div class="pfx-empty"><b>${Q.err === 'soon' ? 'No posts yet' : "Couldn't load posts"}</b><p class="faint">${Q.err === 'soon' ? me ? 'Posts you share will show here.' : `When @${esc(who.handle)} posts, it shows here.` : esc(Q.err)}</p>${Q.err === 'soon' ? '' : '<button class="btn sm" data-act="pfx-posts">Try again</button>'}</div>`;
     if (!Q.items.length) return `<div class="pfx-empty"><b>No posts yet</b><p class="faint">${me ? 'Posts you share will show here.' : `When @${esc(who.handle)} posts, it shows here.`}</p></div>`;
@@ -20357,7 +20385,7 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
     : { ...d, avatar: profPic(d.avatar), banner: profPic(d.banner), roles: d.roles || [], counts: d.counts || {} };
   const ban = cssUrl(who.banner), av = cssUrl(who.avatar), c = who.counts || {}, web = String(who.website || ''), rels = d.releases || [];
   const tabs = [['posts', 'Portfolio'], ...(me ? [['artist', 'Artist profile']] : [])]; /* one section, Portfolio (the posts); followers, following, friends open from the counts, Artist profile from its button */ /* owner: Music first (releases, songs and albums in one place); followers, following and friends open from the counts above */
-  if (!tabs.some(t => t[0] === P.tab) && !/^(followers|following|friends)$/.test(P.tab)) { P.tab = 'posts'; if (!P.posts && typeof pfPosts === 'function') setTimeout(() => { if (UI.pf && !UI.pf.posts) pfPosts(); }); }
+  if (!tabs.some(t => t[0] === P.tab) && !/^(followers|following|friends|post|notif)$/.test(P.tab)) { P.tab = 'posts'; if (!P.posts && typeof pfPosts === 'function') setTimeout(() => { if (UI.pf && !UI.pf.posts) pfPosts(); }); }
   const fol = d.following, btn = me ? `<button class="btn" data-act="pfx-edit">${ico('pen', 14)} Edit profile</button>`
     : d.blocked ? '<button class="btn" disabled>Blocked</button>' : `<button class="btn ${fol ? '' : 'primary'}" data-act="pfx-follow" aria-pressed="${!!fol}">${fol === 'ok' ? ico('userCheck', 15) + ' Following' : fol === 'pending' ? 'Requested' : ico('userPlus', 15) + (d.followsYou ? ' Follow back' : ' Follow')}</button>`;
   const more = !me && apSigned() ? `<button class="btn pfx-more" data-act="soc-pfmore" title="More" aria-label="More">${ico('dots', 16)}</button>` : '';
@@ -20374,9 +20402,10 @@ function profileHTML() { const A = UI.acct || {}, P = UI.pf || (UI.pf = { h: nul
     ${me ? (A.signedIn && apSigned() ? (UI.pres && (UI.pres.hidden || UI.pres.admin) ? '<p class="pfx-act faint">Your activity is hidden.</p>' : presHTML(d.activity)) + `<div class="pfx-actsw">${presSwitchRow()}</div>` : '') : presHTML(d.activity)}
     ${who.roles.length || who.artist_on ? `<p class="pfx-roles">${who.artist_on ? `<span class="pfx-chip art">${ico('mic', 13)} ${esc(who.artist || '')}</span>` : ''}${who.roles.map(r => `<span class="pfx-chip">${esc(PF_ROLE_L[r] || r)}</span>`).join('')}</p>` : ''}${me && (who.artist_on || isArtistAcct()) ? `<p class="pfx-site">${artistsBtn()}</p>` : ''}
     <p class="pfx-cnt"><button class="pfx-cb" data-act="pfx-tab" data-k="following"><b>${apNum(c.following)}</b> Following</button><button class="pfx-cb" data-act="pfx-tab" data-k="followers"><b>${apNum(c.followers)}</b> ${c.followers === 1 ? 'Follower' : 'Followers'}</button><button class="pfx-cb" data-act="pfx-tab" data-k="friends"><b>${apNum(c.friends || 0)}</b> ${c.friends === 1 ? 'Friend' : 'Friends'}</button>${c.collection ? `<span><b>${apNum(c.collection)}</b> ${c.collection === 1 ? 'Album' : 'Albums'}</span>` : ''}</p>
-    ${stmProfFeat(P)}<h3 class="pfx-sec">${P.tab === 'posts' ? 'Portfolio' : `<button class="pfx-pback" data-act="pfx-tab" data-k="posts" aria-label="Back to Portfolio">${ico('chevL', 16)} ${({ followers: 'Followers', following: 'Following', friends: 'Friends', artist: 'Artist profile' })[P.tab] || 'Portfolio'}</button>`}${me && P.tab === 'posts' ? `<button class="btn sm pfx-artset" data-act="pfx-tab" data-k="artist">${ico('mic', 13)} Artist profile</button>` : ''}</h3>
+    ${stmProfFeat(P)}<h3 class="pfx-sec">${P.tab === 'posts' ? 'Portfolio' : `<button class="pfx-pback" data-act="pfx-tab" data-k="${P.tab === 'post' && P.back === 'notif' ? 'notif' : 'posts'}" aria-label="${P.tab === 'post' && P.back === 'notif' ? 'Back to Notifications' : 'Back to Portfolio'}">${ico('chevL', 16)} ${({ followers: 'Followers', following: 'Following', friends: 'Friends', artist: 'Artist profile', post: 'Post', notif: 'Notifications' })[P.tab] || 'Portfolio'}</button>`}${me && P.tab === 'posts' && apSigned() ? `<span class="pfx-sact"><button class="btn sm primary" data-act="pfx-new" title="Post to your Portfolio">${ico('plus', 13)} New post</button><button class="btn sm" data-act="pfx-tab" data-k="notif" title="Likes, comments, shouts and follows">${ico('bell', 13)} Notifications${UI.pfNotifN ? ` <i class="pfx-nn">${UI.pfNotifN > 99 ? '99+' : UI.pfNotifN}</i>` : ''}</button><button class="btn sm pfx-artset" data-act="pfx-tab" data-k="artist">${ico('mic', 13)} Artist profile</button></span>` : me && P.tab === 'posts' ? `<button class="btn sm pfx-artset" data-act="pfx-tab" data-k="artist">${ico('mic', 13)} Artist profile</button>` : ''}</h3>
     <div class="pfx-tab">${pfTabHTML(P, me, who)}</div>`; }
 document.addEventListener('input', e => { const t = e.target; if (!(t instanceof Element)) return;
+  if (t.id === 'pfr-text') { if (UI.pf) UI.pf.rtext = t.value; return; }
   if (t.id === 'pfe-bio') { const n = $('#pfe-bion'); if (n) n.textContent = [...t.value].length + '/160'; return; }
   if (t.id === 'pfa-bio') { const n = $('#pfa-bion'); if (n) n.textContent = [...t.value].length + '/160'; return; }
   if (!t.closest('.pfa')) return; agEditRead(); const E = agEd(), D = E && E.draft; if (!D) return;
@@ -23246,7 +23275,10 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'ag-cdexit': if (UI.ag) { spLeave(); UI.ag.cd = false; renderMain(); } break;
     case 'ag-cdstep': case 'ag-cdpick': { const A = UI.ag, n = A && A.d ? (A.d.cds || []).length : 0; if (!n) break; const to = a === 'ag-cdpick' ? +k : ((A.cdI || 0) + +k + n) % n; if (to === A.cdI && a === 'ag-cdpick') break; spLeave(); A.cdI = to; if (C3) { C3.tx = .06; C3.ty = 0; } renderMain(); break; }
     case 'ag-cdplay': { const d = UI.ag && UI.ag.d, rel = d && agRel(d, id), c = rel && srvOwned(rel); if (c) act('play-col', { dataset: { id: c.id } }); renderMain(); break; }
-    case 'pfx-tab': if (UI.pf) { UI.pf.tab = k; UI.pf.nameTry = null; UI.pf.artMsg = ''; if (/^(followers|following|friends)$/.test(k)) pfList(k); if (k === 'posts' && !UI.pf.posts) pfPosts(); if (k === 'music' && PF_TL.includes('songs')) pfTl('songs'); if (k === 'artist' && !UI.pf.art) pfArtLoad(); if (PF_TL.includes(k)) pfTl(k); pfPaint(); } break;
+    case 'pfx-tab': if (UI.pf) { UI.pf.tab = k; UI.pf.nameTry = null; UI.pf.artMsg = ''; if (/^(followers|following|friends)$/.test(k)) pfList(k); if (k === 'posts' && !UI.pf.posts) pfPosts(); if (k === 'music' && PF_TL.includes('songs')) pfTl('songs'); if (k === 'artist' && !UI.pf.art) pfArtLoad(); if (PF_TL.includes(k)) pfTl(k); if (k === 'notif') { pfNotifs(); break; } if (k === 'posts' && UI.pf.posts && !UI.pf.posts.busy) pfPosts(); pfPaint(); } break;
+    case 'pfx-new': if (!socMe()) { toast('Choose a username to post'); act('pfx-edit', {}); break; } socCmpOpen(); break;
+    case 'pfx-rsend': pfReply(); break;
+    case 'pfx-ntmore': pfNotifs(true); break;
     case 'pfx-posts': pfPosts(k === 'more'); pfPaint(); break;
     case 'pfx-reload': if (UI.pf) { UI.pf.err = null; pfPaint(); pfLoad(); } break;
     case 'pfx-artload': if (UI.pf) { UI.pf.artErr = null; pfPaint(); pfArtLoad(); } break;
