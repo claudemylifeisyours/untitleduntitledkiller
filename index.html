@@ -4916,6 +4916,10 @@ body.cdwin .main > .ps.psui:not(.full) { padding-bottom: 0; }
 .sx-slot > .sx-tools, .sx-slot > .sx-blank, .sx-slot > .sx-dh, .sx-slot > .sx-intro { flex: none; }
 .sx-plyr { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
 .sx-slot > .sx-sheet ~ .sx-plyr { flex: 0 1 auto; max-height: 42%; } .sx-plyr.shut { flex: none; }
+.sx-plyr { position: relative; } .sx-plyr.sized, .sx-slot > .sx-sheet ~ .sx-plyr.sized { flex: none; height: var(--plh); max-height: calc(100% - 70px); }
+.sx-plrs { position: absolute; left: 0; right: 0; top: -5px; height: 12px; cursor: ns-resize; z-index: 2; touch-action: none; outline: none; }
+.sx-plrs::after { content: ''; position: absolute; left: 50%; top: 4px; width: 40px; height: 4px; margin-left: -20px; border-radius: 3px; background: var(--ink2); opacity: .45; transition: opacity .15s, background .15s; }
+.sx-plrs:hover::after, .sx-plrs.drag::after, .sx-plrs:focus-visible::after { opacity: 1; background: var(--sx-acc); }
 .sx-plh { flex: none; display: flex; align-items: center; gap: 6px; min-height: 32px; }
 .sx-plh h3 { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; margin: 0; font: 800 16px/1.2 var(--f); color: var(--ink); }
 .sx-plh h3 .ic { width: 18px; height: 18px; color: var(--sx-acct); flex: none; }
@@ -26127,7 +26131,19 @@ function sxPLyrHTML(c) { if (!sxPLyrOn(c)) return ''; const D = design(c); if (!
   if (!shut && !glob) { const n = sxBlocks(D[S.cd.sheet]).length; body = list(S.cd.sheet) + (n ? '' : '<p class="sx-note2">Nothing on this part yet. Add a photo or text from the tools.</p>'); }
   if (!shut && glob) body = `<div class="sx-plscroll">${sxParts(c).map(([pk, pl]) => { const keys = sxPartKeys(pk).filter(k => D[k] && SHEETS[k]), n = keys.reduce((a, k) => a + sxBlocks(D[k]).length, 0), here = pk === cur, open = here ? X[pk] !== false : X[pk] === true;
       return `<section class="sx-plg ${here ? 'cur' : ''} ${open ? 'open' : ''}" data-part="${pk}"><button class="sx-plgh" data-act="cd-sx-plg" data-k="${pk}" aria-expanded="${open}" title="${open ? 'Fold' : 'Show'} the ${esc(pl)} layers">${ico('chevD', 14)}<b>${esc(pl)}</b><small>${n}</small>${here ? '<em>Editing</em>' : ''}</button>${open ? keys.map(k => (keys.length > 1 ? `<div class="sx-plsub">${esc(SHEETS[k].name)}</div>` : '') + list(k)).join('') : ''}</section>`; }).join('')}</div>`;
-  return `<section class="sx-plyr ${shut ? 'shut' : ''} ${glob ? 'glob' : ''}" id="sxplyr" aria-label="Layers">${head}${body}</section>`; }
+  const H = !shut && +S.prefs.sxPLyrH > 0 ? Math.round(+S.prefs.sxPLyrH) : 0; /* owner: the Layers panel's height can be dragged (remembered; double-click the bar to reset) */
+  const grip = shut ? '' : `<div class="sx-plrs" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Layers panel height. Drag or use the up and down arrow keys. Double-click to reset." title="Drag to change the height. Double-click to reset."></div>`;
+  return `<section class="sx-plyr ${shut ? 'shut' : ''} ${glob ? 'glob' : ''} ${H ? 'sized' : ''}" id="sxplyr" aria-label="Layers"${H ? ` style="--plh:${H}px"` : ''}>${grip}${head}${body}</section>`; }
+const sxPlMax = P => Math.max(120, ((P.parentElement && P.parentElement.getBoundingClientRect().height) || 800) - 70);
+function sxPlSet(P, v, keep) { v = Math.round(Math.max(90, Math.min(sxPlMax(P), v))); P.classList.add('sized'); P.style.setProperty('--plh', v + 'px'); if (keep) { S.prefs.sxPLyrH = v; save(); } return v; }
+function sxPlReset(P) { delete S.prefs.sxPLyrH; save(); P.classList.remove('sized'); P.style.removeProperty('--plh'); }
+document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('.sx-plrs'), P = g && g.closest('.sx-plyr'); if (!P || e.button !== 0) return; e.preventDefault();
+  const y0 = e.clientY, h0 = P.getBoundingClientRect().height; let v = h0; g.classList.add('drag');
+  const mv = ev => { v = sxPlSet(P, h0 + (y0 - ev.clientY)); }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); g.classList.remove('drag'); if (Math.abs(v - h0) >= 1) sxPlSet(P, v, true); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); });
+document.addEventListener('dblclick', e => { const g = e.target.closest && e.target.closest('.sx-plrs'), P = g && g.closest('.sx-plyr'); if (P) sxPlReset(P); });
+document.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('.sx-plrs'), P = g && g.closest('.sx-plyr'); if (!P || !/^(ArrowUp|ArrowDown|Home)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation();
+  if (e.key === 'Home') return sxPlReset(P); sxPlSet(P, P.getBoundingClientRect().height + (e.key === 'ArrowUp' ? 24 : -24), true); }, true);
 function sxPLyrScroll(y) { const t = $('#sxplyr :is(.sx-plscroll, .sx-tl)'); if (!t) return; t.scrollTop = y || 0; const on = t.querySelector('.sx-tlr.on[data-lid]'), id = on && on.dataset.lid;
   if (on && SX.plSel !== id) { const a = on.getBoundingClientRect(), b = t.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) t.scrollTop += a.top < b.top ? a.top - b.top - 4 : a.bottom - b.bottom + 4; } SX.plSel = id || null; } /* a new selection made on the canvas shows in the list */
 function sxPLyrPaint() { if (SX.ldrag) return; const el = $('#sxplyr'), c = cdCol(); if (!c) return; const h = sxPLyrHTML(c);
