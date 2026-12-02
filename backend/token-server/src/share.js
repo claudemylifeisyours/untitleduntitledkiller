@@ -5,6 +5,7 @@
 //                                       make the share for a song or project, or return the one that exists for that ref
 //                                       (its title, cover and songs are brought up to date when sent; its settings are not)
 //     GET    /v1/shares?ref=&kind=      look up the share for a song or project ({share: null} if there is none)
+//     GET    /v1/shares?mode=live|all   every live album link you have (all: project links too; bh-sharemode: the app keeps them up to date after a sync)
 //     PATCH  /v1/shares/:id {...}       change settings or songs (PUT and POST do the same: the desktop shell only sends GET/POST/PUT/DELETE)
 //     POST   /v1/shares/:id/reset       a new address: the old link stops working
 //     DELETE /v1/shares/:id             turn the link off: it is deleted. For UNDO_MS the owner can undo it (PATCH {disabled: false});
@@ -36,11 +37,15 @@
 // Downloads off (bh-sec3): /a/ only ever plays the MP3 streaming copy (or an original that is an MP3 itself, which is what
 // would be streamed anyway), never a lossless original, with Content-Disposition: inline and no-store. The limit that stays:
 // anything a browser can play can be recorded or saved by someone determined; "downloads off" means no file and no full-quality copy.
+// Modes (bh-sharemode, migration 045): a project link is 'project' (Share as project: people get their own copy to edit, through
+// /v1/shares/:id/add; files come with it) or 'live' (Share as live album: people follow it read-only, see src/follow.js; it is never
+// copied, so /add refuses it and allow_add stays 0). A whole-project link is one per mode. Song and folder links have mode ''.
 // Plays (bh-sec3): counted once per listener (signed-in uid, else IP) per song per 30 minutes, and at most 600 an hour per IP.
 import { wavBytes, mp3Rate, toWav } from './wav.js';
 import { hit, clientIp, parseRange } from './limits.js';
 import { inkGuardJS } from './inkguard.js'; // bh-contrast: text checks the background it sits on (the blurred cover)
 import { addRoute } from './addlib.js'; // bh-addlib: Add to library (POST /v1/shares/:id/add)
+import { followShare, followsRoute } from './follow.js'; // bh-sharemode: live albums (POST /v1/shares/:id/follow, /v1/follows)
 const keyOk = k => typeof k === 'string' && /^[A-Za-z0-9:_.-]{1,120}$/.test(k);
 const idOk = s => /^[A-Za-z0-9_-]{10,12}$/.test(s);
 const SKINS = ['crystal', 'dk', 'nightshift', 'glassred', 'unnamed', 'pudding', 'soundboard', 'classic'], SKINS_GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero']; /* deleted styles read as Movie */
@@ -48,6 +53,7 @@ const skinFix = s => SKINS_GONE.includes(s) ? 'dk' : s;
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const LINK_MAX = 2, UNDO_MS = 60e3; /* bh-links2 */
+const SMODES = ['project', 'live']; /* bh-sharemode */
 const newId = () => b64u(crypto.getRandomValues(new Uint8Array(8))); // 11 url-safe characters
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg', aiff: 'audio/aiff', aif: 'audio/aiff', webm: 'audio/webm' };
@@ -108,7 +114,7 @@ async function missingKeys(env, uid, keys) { // every file a share points at mus
   return gone;
 }
 const parseItems = s => { try { const a = JSON.parse(s.items || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-const ownerView = (s, origin) => ({ id: s.id, url: origin + '/s/' + s.id, kind: s.kind, ref: s.ref, title: s.title, artist: s.artist, coverKey: s.cover_key || null, logoKey: s.logo_key || null, items: parseItems(s), allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, allowCollab: !!s.allow_collab, disabled: !!s.disabled, plays: s.plays || 0, skin: skinFix(s.skin) || 'crystal', created: s.created, updated: s.updated, sel: parseSel(s), ...(s.kind === 'folder' ? { folder: parseFolder(s) } : {}) });
+const ownerView = (s, origin) => ({ id: s.id, url: origin + '/s/' + s.id, kind: s.kind, ref: s.ref, title: s.title, artist: s.artist, coverKey: s.cover_key || null, logoKey: s.logo_key || null, items: parseItems(s), allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, allowCollab: !!s.allow_collab, mode: s.mode || '', disabled: !!s.disabled, plays: s.plays || 0, skin: skinFix(s.skin) || 'crystal', created: s.created, updated: s.updated, sel: parseSel(s), ...(s.kind === 'folder' ? { folder: parseFolder(s) } : {}) });
 
 /* ---------- R2 file with Range ---------- */
 async function serveFile(env, req, key, extra = {}) {
@@ -127,17 +133,22 @@ async function serveFile(env, req, key, extra = {}) {
 
 export async function shareRoute(req, env, { json, fail, firebaseUser }) {
   const url = new URL(req.url), p = url.pathname, m = req.method, origin = url.origin;
-  if (!p.startsWith('/v1/shares') && !p.startsWith('/s/')) return null;
+  if (!p.startsWith('/v1/shares') && !p.startsWith('/s/') && !/^\/v1\/follows(\/|$)/.test(p)) return null;
   if (m === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, range', 'access-control-allow-methods': 'GET, HEAD, POST, PUT, PATCH, DELETE' } });
   const nocache = r => { r.headers.set('cache-control', 'no-store'); return r; };
 
+  if (p.startsWith('/v1/follows')) { const user = await firebaseUser(req, env); if (!user) return fail(401, 'Sign in first'); return followsRoute(req, env, user, origin, { json, fail, passMake }); } /* bh-sharemode */
   /* ---------- owner ---------- */
   if (p.startsWith('/v1/shares')) {
     const user = await firebaseUser(req, env); if (!user) return fail(401, 'Sign in first');
     if (!env.FILES) return fail(503, 'Cloud storage is not switched on');
     const body = ['POST', 'PUT', 'PATCH'].includes(m) ? await req.json().catch(() => ({})) || {} : {};
     if (p === '/v1/shares' && m === 'GET') {
-      const ref = str(url.searchParams.get('ref'), 64), kind = url.searchParams.get('kind'); if (!ref) return fail(400, 'Say which song or project');
+      const ref = str(url.searchParams.get('ref'), 64), kind = url.searchParams.get('kind');
+      if (!ref && ['live', 'all'].includes(url.searchParams.get('mode'))) { /* bh-sharemode: every live album link of yours (all: and project links), so your app keeps them up to date */
+        const all = (await env.DB.prepare("SELECT * FROM shares WHERE uid = ? AND kind = 'project' AND mode IN ('live', ?) AND disabled = 0 ORDER BY created LIMIT 200").bind(user.uid, url.searchParams.get('mode') === 'all' ? 'project' : 'live').all()).results || [];
+        return nocache(json({ shares: all.map(x => ownerView(x, origin)) })); }
+      if (!ref) return fail(400, 'Say which song or project');
       await purge(env, user.uid);
       const all = (await env.DB.prepare('SELECT * FROM shares WHERE uid = ? AND ref = ? AND disabled = 0' + (kind ? ' AND kind = ?' : '') + ' ORDER BY created LIMIT 100').bind(...[user.uid, ref, ...(kind ? [kind] : [])]).all()).results || []; /* a link turned off is deleted: never listed */
       const s = all.find(x => !x.sel_id); // the whole song / project / folder; selections are listed in shares
@@ -146,9 +157,12 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
     if (p === '/v1/shares' && m === 'POST') {
       const kind = ['project', 'track', 'folder'].includes(body.kind) ? body.kind : null, ref = str(body.ref, 64); if (!kind || !ref) return fail(400, 'Say what to share (a song, a project or a folder)');
       const sel = body.sel == null ? null : cleanSel(body.sel); if (body.sel != null && (!sel || kind !== 'project')) return fail(400, 'Specify the discs or songs to share');
+      if (body.mode != null && (kind !== 'project' || !SMODES.includes(body.mode))) return fail(400, 'Share a project as a project or as a live album'); /* bh-sharemode */
+      const smode = kind === 'project' ? body.mode || null : '';
       await purge(env, user.uid);
-      let old = sel ? await env.DB.prepare('SELECT * FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel = ? AND disabled = 0').bind(user.uid, kind, ref, JSON.stringify(sel)).first() /* bh-links2: the same part again is the same link */
-        : await env.DB.prepare("SELECT * FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel_id = ''").bind(user.uid, kind, ref).first();
+      const mq = smode ? ' AND mode = ?' : '', mb = smode ? [smode] : []; /* bh-sharemode: with a mode, that mode's link; without one (older apps), the first */
+      let old = sel ? await env.DB.prepare('SELECT * FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel = ? AND disabled = 0' + mq + ' ORDER BY created LIMIT 1').bind(user.uid, kind, ref, JSON.stringify(sel), ...mb).first() /* bh-links2: the same part again is the same link */
+        : await env.DB.prepare("SELECT * FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel_id = ''" + mq + ' ORDER BY disabled, created LIMIT 1').bind(user.uid, kind, ref, ...mb).first();
       if (old && old.disabled) { await env.DB.prepare('DELETE FROM shares WHERE id = ?').bind(old.id).run(); old = null; } /* turned off = deleted: a new link gets a new address */
       let items = body.items == null ? null : cleanItems(body.items); if (body.items != null && !items) return fail(400, 'The song list is invalid');
       if (sel) { if (!items) return fail(400, 'Send the project’s songs'); items = applySel(sel, items); if (!items.length) return fail(400, 'None of the songs you picked are in this project'); }
@@ -166,14 +180,19 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
       }
       { const live = await env.DB.prepare('SELECT COUNT(*) n FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND disabled = 0').bind(user.uid, kind, ref).first(); /* bh-links2: two links at most */
         if (live && live.n >= LINK_MAX) return json({ error: 'You can have two links for this. Turn one off first.', limit: LINK_MAX }, 409); }
+      /* bh-sharemode: a project link is a project (copy) or a live album. Older apps send no mode: Add to library on means a project.
+         A project link gives a copy with its files, so Add to library and Downloads start on unless sent; a live album is never copied. */
+      const fa = flag(body, 'allowAdd', 'allow_add'), fd = flag(body, 'allowDownload', 'allow_download'), mode = kind !== 'project' ? '' : smode || (fa ? 'project' : 'live');
+      const addOn = mode === 'live' ? 0 : fa !== undefined ? fa : mode === 'project' && smode ? 1 : 0, dlOn = fd !== undefined ? fd : mode === 'project' && smode ? 1 : 0;
       for (let i = 0; i < 5; i++) { const id = newId();
-        const r = await env.DB.prepare('INSERT OR IGNORE INTO shares (id, uid, kind, ref, title, artist, cover_key, logo_key, items, allow_download, require_account, allow_add, allow_collab, disabled, created, updated, plays, skin, folder, sel, sel_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, ?, ?, ?)')
-          .bind(id, user.uid, kind, ref, str(body.title, 200) || (items[0] && items[0].title) || 'Untitled', str(body.artist, 200), cover || null, logo || null, JSON.stringify(items), flag(body, 'allowDownload', 'allow_download') || 0, flag(body, 'requireAccount', 'require_account') || 0, flag(body, 'allowAdd', 'allow_add') || 0 /* bh-addlib */, flag(body, 'allowCollab', 'allow_collab') || 0 /* bh-links2 */, now, now, skin || 'crystal', folder ? JSON.stringify(folder) : null, sel ? JSON.stringify(sel) : null, sel ? newId() : '').run();
+        const r = await env.DB.prepare('INSERT OR IGNORE INTO shares (id, uid, kind, ref, title, artist, cover_key, logo_key, items, allow_download, require_account, allow_add, allow_collab, disabled, created, updated, plays, skin, folder, sel, sel_id, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, ?, ?, ?, ?)')
+          .bind(id, user.uid, kind, ref, str(body.title, 200) || (items[0] && items[0].title) || 'Untitled', str(body.artist, 200), cover || null, logo || null, JSON.stringify(items), dlOn, flag(body, 'requireAccount', 'require_account') || 0, addOn /* bh-addlib */, flag(body, 'allowCollab', 'allow_collab') || 0 /* bh-links2 */, now, now, skin || 'crystal', folder ? JSON.stringify(folder) : null, sel ? JSON.stringify(sel) : null, sel ? newId() : '', mode).run();
         if (r.meta.changes) return json({ share: ownerView(await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(id).first(), origin) }); }
       return fail(500, "Couldn't make a link. Try again.");
     }
-    const om = p.match(/^\/v1\/shares\/([A-Za-z0-9_-]{10,12})(\/reset|\/add)?$/); if (!om) return fail(404, 'Not found');
+    const om = p.match(/^\/v1\/shares\/([A-Za-z0-9_-]{10,12})(\/reset|\/add|\/follow)?$/); if (!om) return fail(404, 'Not found');
     const s = await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(om[1]).first();
+    if (om[2] === '/follow') return followShare(req, env, s, user, origin, { json, fail, passMake }); /* bh-sharemode: anyone signed in, on a live album */
     if (om[2] === '/add') { if (!s) return fail(404, 'No such link'); return addRoute(new Request(req.url, { method: m, body: m === 'POST' ? JSON.stringify(body) : undefined }), env, s, user, parseItems(s), { json, fail }); } /* bh-addlib: anyone signed in, when the link allows it */
     if (!s || s.uid !== user.uid) return fail(404, 'No such link'); // someone else's link looks the same as no link
     if (s.disabled) { /* bh-links2: a link turned off is deleted; for a short while it can be brought back (Undo), nothing else */
@@ -195,6 +214,10 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
     if (!['PATCH', 'PUT', 'POST'].includes(m)) return fail(405, 'Not allowed');
     const set = {}, dl = flag(body, 'allowDownload', 'allow_download'), ra = flag(body, 'requireAccount', 'require_account'), off = flag(body, 'disabled');
     if (dl !== undefined) set.allow_download = dl; if (ra !== undefined) set.require_account = ra; { const ad = flag(body, 'allowAdd', 'allow_add'); if (ad !== undefined) set.allow_add = ad; } /* bh-addlib */ { const co = flag(body, 'allowCollab', 'allow_collab'); if (co !== undefined) set.allow_collab = co; } /* bh-links2 */ void off; /* disabled: true is handled above; disabled: false on a live link changes nothing */
+    if (s.kind === 'project') { /* bh-sharemode: the mode can be changed; Add to library on an older app turns a live album into a project link */
+      if (body.mode != null) { if (!SMODES.includes(body.mode)) return fail(400, 'Share a project as a project or as a live album'); set.mode = body.mode; } else if (set.allow_add === 1 && s.mode === 'live') set.mode = 'project';
+      if ((set.mode || s.mode) === 'live') set.allow_add = 0; else if (set.mode === 'project' && s.mode !== 'project' && set.allow_add === undefined) set.allow_add = 1; }
+    else if (body.mode != null && body.mode !== '') return fail(400, 'Only a project can be shared as a project or a live album');
     if (body.title != null) set.title = str(body.title, 200) || s.title; if (body.artist != null) set.artist = str(body.artist, 200); if (SKINS.includes(body.skin)) set.skin = body.skin; else if (SKINS_GONE.includes(body.skin)) set.skin = 'dk';
     const keys = [];
     let sel = parseSel(s); if (body.sel != null) { if (!sel || body.items == null) return fail(400, 'Only a link for some of a project can change what it shares, with the project’s songs'); sel = cleanSel(body.sel); if (!sel) return fail(400, 'Specify the discs or songs to share'); set.sel = JSON.stringify(sel); }
@@ -203,7 +226,9 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
     if (body.cover !== undefined) { set.cover_key = body.cover && keyOk(body.cover) ? body.cover : null; if (set.cover_key) keys.push(set.cover_key); }
     if (body.logo !== undefined) { set.logo_key = body.logo && keyOk(body.logo) ? body.logo : null; if (set.logo_key) keys.push(set.logo_key); }
     const gone = await missingKeys(env, user.uid, keys); if (gone.length) return json({ error: 'Some files have not been uploaded to your cloud.', missing: gone }, 409);
-    const cols = Object.keys(set); if (cols.length) await env.DB.prepare(`UPDATE shares SET ${cols.map(c => c + ' = ?').join(', ')}, updated = ? WHERE id = ?`).bind(...cols.map(c => set[c]), Date.now(), s.id).run();
+    if (set.mode && set.mode !== s.mode) await env.DB.prepare('DELETE FROM shares WHERE uid = ? AND kind = ? AND ref = ? AND sel_id = ? AND mode = ? AND disabled = 1').bind(s.uid, s.kind, s.ref, s.sel_id || '', set.mode).run(); /* a link of that mode turned off is deleted already: it gives way */
+    const cols = Object.keys(set); if (cols.length) { try { await env.DB.prepare(`UPDATE shares SET ${cols.map(c => c + ' = ?').join(', ')}, updated = ? WHERE id = ?`).bind(...cols.map(c => set[c]), Date.now(), s.id).run(); }
+      catch (e) { if (set.mode && /UNIQUE/i.test(String(e.message || e))) return fail(409, set.mode === 'live' ? 'This project already has a live album link.' : 'This project already has a project link.'); throw e; } }
     return json({ share: ownerView(await env.DB.prepare('SELECT * FROM shares WHERE id = ?').bind(s.id).first(), origin) });
   }
 
@@ -218,9 +243,9 @@ export async function shareRoute(req, env, { json, fail, firebaseUser }) {
   // signed in, or holding this share's pass (an audio element can't send a header)
   const allowed = async () => !s.require_account || await passCheck(env, url.searchParams.get('t'), s.id) || !!(await firebaseUser(req, env));
   if (what === 'meta') {
-    let pass = null, signedIn = false; const u = await firebaseUser(req, env); if (u) { signedIn = true; if (s.require_account) pass = await passMake(env, s.id, u.uid); }
+    let pass = null, signedIn = false, following = false; const u = await firebaseUser(req, env); if (u) { signedIn = true; if (s.require_account) pass = await passMake(env, s.id, u.uid); if (s.mode === 'live') following = !!(await env.DB.prepare('SELECT 1 FROM share_follows WHERE uid = ? AND share_id = ?').bind(u.uid, s.id).first()); }
     const open = !s.require_account || signedIn, q = pass ? '?t=' + encodeURIComponent(pass) : '';
-    return nocache(json({ id: s.id, kind: s.kind, title: s.title, artist: s.artist || '', cover: s.cover_key ? `/s/${s.id}/cover?v=${ver}` : null, logo: s.logo_key ? `/s/${s.id}/logo?v=${ver}` : null, allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, allowCollab: !!s.allow_collab, signedIn, plays: s.plays || 0,
+    return nocache(json({ id: s.id, kind: s.kind, title: s.title, artist: s.artist || '', cover: s.cover_key ? `/s/${s.id}/cover?v=${ver}` : null, logo: s.logo_key ? `/s/${s.id}/logo?v=${ver}` : null, allowDownload: !!s.allow_download, requireAccount: !!s.require_account, allowAdd: !!s.allow_add, allowCollab: !!s.allow_collab, mode: s.mode || '', following, mine: !!(u && u.uid === s.uid), signedIn, plays: s.plays || 0,
       items: items.map((x, i) => ({ n: i, title: x.title, dur: x.dur || 0, w: x.w || null, ...(x.g != null ? { g: x.g } : {}), ...(x.d ? { d: x.d } : {}), ...(open ? { src: `/s/${s.id}/a/${i}${q}`, dl: s.allow_download ? `/s/${s.id}/d/${i}${q}` : null } : {}) })),
       ...(s.kind === 'folder' ? (F => ({ icon: F && F.icon || null, groups: (F ? F.groups : []).map((g, k) => ({ n: k, title: g.title, artist: g.artist || '', cover: g.cover ? `/s/${s.id}/cover/${k}?v=${ver}` : null })) }))(parseFolder(s)) : {}) }));
   }
@@ -449,7 +474,7 @@ function pageMain(B) {
   function load() { return api('/s/' + B.id + '/meta').then(function (j) { M = j; paint(); }).catch(function (e) { msg(e.message); }); }
   function paint() {
     var locked = M.requireAccount && !M.signedIn; $('gate').hidden = !locked; $('player').hidden = locked;
-    $('dlw').innerHTML = '<button class="btn" id="shb" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Share</span></button>' + (M.allowDownload && !locked ? '<a class="btn" id="dlb" href="#">' + DL + '<span>Export</span></a>' : '') + (M.allowAdd ? '<button class="btn" id="adb" type="button">' + PLUS + '<span>Add to library</span></button>' : '') + (M.allowCollab ? '<button class="btn" id="cob" type="button">' + HAND + '<span>Ask to collaborate</span></button>' : ''); var adb = $('adb'); if (adb) adb.onclick = addOpen; var cob = $('cob'); if (cob) cob.onclick = askOpen; (function () { var sb = $('shb'); if (sb) sb.onclick = function () { var u = location.href.split('#')[0], t = document.title; if (navigator.share) navigator.share({ title: t, url: u }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { sb.querySelector('span').textContent = 'Link copied'; setTimeout(function () { sb.querySelector('span').textContent = 'Share'; }, 1800); }); }; })();
+    $('dlw').innerHTML = '<button class="btn" id="shb" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Share</span></button>' + (M.allowDownload && !locked ? '<a class="btn" id="dlb" href="#">' + DL + '<span>Export</span></a>' : '') + (M.allowAdd ? '<button class="btn' + (M.mode === 'project' ? ' main' : '') + '" id="adb" type="button">' + PLUS + '<span>' + (M.mode === 'project' ? 'Get a copy' : 'Add to library') + '</span></button>' : '') + (M.mode === 'live' && !M.mine ? '<button class="btn' + (M.following ? '' : ' main') + '" id="fob" type="button" aria-pressed="' + !!M.following + '">' + (M.following ? CHECK : LIVE) + '<span>' + (M.following ? 'Following' : 'Follow this album') + '</span></button>' : '') + (M.allowCollab ? '<button class="btn" id="cob" type="button">' + HAND + '<span>Ask to collaborate</span></button>' : ''); var adb = $('adb'); if (adb) adb.onclick = addOpen; var fob = $('fob'); if (fob) fob.onclick = followOpen; var cob = $('cob'); if (cob) cob.onclick = askOpen; (function () { var sb = $('shb'); if (sb) sb.onclick = function () { var u = location.href.split('#')[0], t = document.title; if (navigator.share) navigator.share({ title: t, url: u }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { sb.querySelector('span').textContent = 'Link copied'; setTimeout(function () { sb.querySelector('span').textContent = 'Share'; }, 1800); }); }; })();
     var dlb = $('dlb'); if (dlb) dlb.onclick = function (e) { e.preventDefault(); M.items.reduce(function (p, it) { return p.then(function () { return saveSong(it); }); }, Promise.resolve()); };
     if (B.kind === 'folder') paintFolder();
     else if (B.kind === 'project') $('list').innerHTML = lhead() + M.items.map(function (it, i) { return (it.d && (i === 0 || M.items[i - 1].d !== it.d) ? '<li class="dh">' + esc(it.d) + '</li>' : '') + '<li class="' + (i === cur ? 'on' : '') + '"><button class="row" data-n="' + i + '"' + (locked ? ' disabled' : '') + '><span>' + (i + 1) + '</span><b>' + esc(it.title) + '</b><small>' + (it.dur ? fmt(it.dur) : '') + '</small></button>' + (it.dl ? '<a class="dl" href="' + esc(it.dl) + '" data-dn="' + i + '" download aria-label="Download ' + esc(it.title) + '">' + DL + '</a>' : '<span></span>') + '</li>'; }).join('');
@@ -550,11 +575,31 @@ A.addEventListener('ended', function () { if (rpt && M.items.length < 2) { A.cur
   function askOpen() { AD = { ask: 1, step: 'load' }; if ($('adsh').parentNode !== document.body) document.body.appendChild($('adsh')); $('adsh').hidden = false; askPaint();
     loadFb().then(function () { if (!auth) { firebase.initializeApp(B.fb); auth = firebase.auth(); } return new Promise(function (ok) { var off = auth.onAuthStateChanged(function (u) { if (off) off(); ok(u); }); }); })
       .then(function (u) { if (!AD) return; AD.step = u ? 'form' : 'signin'; askPaint(); }).catch(function () { if (AD) { AD.step = 'signin'; askPaint(); } }); }
-  function adPaint() { var b = $('adbox'), one = B.kind === 'track', h = '<h2 id="adh">Add to library</h2><p class="sub">' + esc(M.title) + (M.artist ? ' · ' + esc(M.artist) : '') + ' will be added to your Compass Music Player library with its details.</p>';
+  /* ---------- Follow this album (bh-sharemode): a live album shows in your library, read-only, and changes as its owner changes it ---------- */
+  var LIVE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>', CHECK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  function foPaint() { var b = $('adbox'), who = esc(M.artist || 'the owner'), h = '<h2 id="adh">Follow this album</h2><p class="sub">' + esc(M.title) + ' goes in your Compass Music Player library as a <b>live album</b>. It updates as ' + who + ' changes it: new songs, new versions, the order and the cover.</p><p class="sub">You can listen' + (M.allowDownload ? ' and save the songs' : '') + '. Only ' + who + ' can change it.</p>';
+    if (AD.step === 'signin') h += '<p class="sub">Sign in with your Compass account to follow it.</p><div class="row2"><button class="btn" type="button" id="adx">Cancel</button><button class="btn main" id="adsi" type="button">Sign in with Google</button></div>';
+    else if (AD.step === 'load') h += '<p class="amsg">Loading…</p>';
+    else if (AD.step === 'form') h += '<div class="row2"><button class="btn" type="button" id="adx">Cancel</button><button class="btn main" type="button" id="fogo"' + (AD.busy ? ' disabled' : '') + '>' + LIVE + ' Follow</button></div>';
+    else if (AD.step === 'following') h = '<h2 id="adh">You follow this album</h2><p class="sub">' + esc(M.title) + ' is in your Compass Music Player library, marked Live.</p><div class="row2"><button class="btn" type="button" id="fooff"' + (AD.busy ? ' disabled' : '') + '>Stop following</button><a class="btn main" href="/app">Open the web app</a></div>';
+    else if (AD.step === 'done') h += '<p class="amsg ok" role="status">' + esc(AD.done) + '</p><div class="row2"><a class="btn" href="/app">Open the web app</a><button class="btn main" type="button" id="adx">Done</button></div>';
+    h += '<p class="amsg' + (AD.err ? ' err' : '') + '" role="alert">' + esc(AD.err || (AD.busy ? 'One moment…' : '')) + '</p>'; b.innerHTML = h;
+    var x = $('adx'); if (x) x.onclick = adClose;
+    var si = $('adsi'); if (si) si.onclick = function () { AD.err = ''; signIn().then(function () { return load(); }).then(function () { if (AD) { AD.step = M.following ? 'following' : 'form'; foPaint(); } }).catch(function (e) { if (AD && !/popup-closed|cancelled-popup/.test(e.code || '')) { AD.err = e.message; foPaint(); } }); };
+    var go = $('fogo'); if (go) go.onclick = function () { AD.busy = true; AD.err = ''; foPaint();
+      api('/v1/shares/' + B.id + '/follow', { method: 'POST' }).then(function () { AD.busy = false; AD.step = 'done'; AD.done = 'You follow ' + M.title + '. It is in your library now, marked Live, in the web app and in Compass Music Player on your computer.'; M.following = true; paint(); foPaint(); })
+        .catch(function (e) { AD.busy = false; AD.err = e.message; foPaint(); }); };
+    var off = $('fooff'); if (off) off.onclick = function () { AD.busy = true; AD.err = ''; foPaint();
+      api('/v1/shares/' + B.id + '/follow', { method: 'DELETE' }).then(function () { M.following = false; paint(); adClose(); }).catch(function (e) { AD.busy = false; AD.err = e.message; foPaint(); }); };
+    var f = b.querySelector('.row2 .btn.main, .row2 .btn'); if (f) f.focus(); }
+  function followOpen() { AD = { follow: 1, step: 'load' }; if ($('adsh').parentNode !== document.body) document.body.appendChild($('adsh')); $('adsh').hidden = false; foPaint();
+    loadFb().then(function () { if (!auth) { firebase.initializeApp(B.fb); auth = firebase.auth(); } return new Promise(function (ok) { var off = auth.onAuthStateChanged(function (u) { if (off) off(); ok(u); }); }); })
+      .then(function (u) { if (!AD) return; if (!u) { AD.step = 'signin'; return foPaint(); } return load().then(function () { if (AD) { AD.step = M.following ? 'following' : 'form'; foPaint(); } }); }).catch(function () { if (AD) { AD.step = 'signin'; foPaint(); } }); }
+  function adPaint() { var b = $('adbox'), one = B.kind === 'track', cp = M.mode === 'project', h = '<h2 id="adh">' + (cp ? 'Get a copy of this project' : 'Add to library') + '</h2><p class="sub">' + esc(M.title) + (M.artist ? ' · ' + esc(M.artist) : '') + (cp ? ' becomes your own project in Compass Music Player: every song file, the discs, the covers and the details. Your changes stay yours, and later changes by ' + esc(M.artist || 'the owner') + ' don’t reach your copy.</p>' : ' will be added to your Compass Music Player library with its details.</p>');
     if (AD.step === 'signin') h += '<p class="sub">Sign in with your Compass account to add this.</p><div class="row2"><a class="btn" href="/app?add=' + encodeURIComponent(B.id) + '">Open the web app</a><button class="btn main" id="adsi" type="button">Sign in with Google</button></div>';
     else if (AD.step === 'load') h += '<p class="amsg">Loading your library…</p>';
     else if (AD.step === 'pick') { var o = function (m, t, s) { return '<button class="opt" type="button" data-m="' + m + '"' + (AD.busy ? ' disabled' : '') + '>' + ICO[m] + '<span><b>' + t + '</b><small>' + s + '</small></span></button>'; };
-      h += one ? o('single', 'Create single', 'Creates a new single with the cover art.') : o('album', 'Create project', 'Creates a new project with the full tracklist and cover art.');
+      h += one ? o('single', 'Create single', 'Creates a new single with the cover art.') : M.mode === 'project' ? o('album', 'Copy the whole project', 'A new project of your own: the songs in order, discs, covers, logo and details.') : o('album', 'Create project', 'Creates a new project with the full tracklist and cover art.');
       h += o('project', 'Add to project', 'Adds to one of your existing projects.');
       h += o('songs', 'Add to songs', one ? 'Adds the song to Songs without a project.' : 'Adds the songs to Songs without a project.'); }
     else if (AD.step === 'proj') { var P = AD.info.projects || [];
@@ -575,7 +620,7 @@ A.addEventListener('ended', function () { if (rpt && M.items.length < 2) { A.cur
   function adLoad() { AD.step = 'load'; adPaint(); return api('/v1/shares/' + B.id + '/add').then(function (j) { AD.info = j; AD.step = 'pick'; adPaint(); }).catch(function (e) { AD.step = 'pick'; AD.info = { projects: [] }; AD.err = e.message; adPaint(); }); }
   function adGo(body, where) { AD.busy = true; AD.err = ''; adPaint();
     api('/v1/shares/' + B.id + '/add', { method: 'POST', body: body }).then(function (j) { var n = j.added === 1 ? 'the song' : j.added + ' songs';
-      AD.busy = false; AD.step = 'done'; AD.done = body.mode === 'single' ? 'Added as a single.' : body.mode === 'album' ? 'Added as a project.' : body.mode === 'project' ? 'Added ' + n + ' to ' + (where || 'your project') + (body.cuts ? ' (undesignated).' : '.') : 'Added ' + n + ' to your songs.';
+      AD.busy = false; AD.step = 'done'; AD.done = body.mode === 'single' ? 'Added as a single.' : body.mode === 'album' ? (M.mode === 'project' ? 'Your copy of ' + M.title + ' is in your library. It is yours to change.' : 'Added as a project.') : body.mode === 'project' ? 'Added ' + n + ' to ' + (where || 'your project') + (body.cuts ? ' (undesignated).' : '.') : 'Added ' + n + ' to your songs.';
       AD.done += ' It is available in the web app now and will appear in Compass Music Player on your computer after the next sync.'; adPaint(); })
       .catch(function (e) { AD.busy = false; AD.err = e.message; adPaint(); }); }
   function signIn() { return loadFb().then(function () { if (!auth) { firebase.initializeApp(B.fb); auth = firebase.auth(); } if (auth.currentUser) return auth.currentUser;

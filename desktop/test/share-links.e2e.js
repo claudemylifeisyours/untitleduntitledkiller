@@ -46,13 +46,13 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     S.cols.push(c); save(); S.view = 'collection'; S.colId = c.id; refresh(); return c.id; }, [wav(440).toString('base64')]);
 
   await ev(id => openShare('project', id), CID);
-  ok('the share window opens with Permissions before the link is made: Play always on, the rest off', await until(() => { const b = document.querySelector('#shr-body'); if (!b || !b.querySelector('[data-act="shr-make"]')) return false; const sw = [...b.querySelectorAll('.shr-perms .switch')]; return sw.length === 4 && sw[0].disabled && sw[0].getAttribute('aria-checked') === 'true' && sw.slice(1).every(x => x.getAttribute('aria-checked') === 'false') && /Ask to collaborate/.test(b.textContent); }, null, 30000));
+  ok('the share window opens with Permissions before the link is made: Play and Follow always on (a live album by default), the rest off', await until(() => { const b = document.querySelector('#shr-body'); if (!b || !b.querySelector('[data-act="shr-make"]')) return false; const sw = [...b.querySelectorAll('.shr-perms .switch')]; return sw.length === 4 && sw[0].disabled && sw[1].disabled && sw.slice(0, 2).every(x => x.getAttribute('aria-checked') === 'true') && sw.slice(2).every(x => x.getAttribute('aria-checked') === 'false') && /Ask to collaborate/.test(b.textContent) && !/Add to library/.test(b.querySelector('.shr-perms').textContent); }, null, 30000));
   await both('01-create-permissions');
   await click('#shr-body [data-act="shr-np"][data-k="allowDownload"]');
   await click('#shr-body [data-act="shr-make"]');
   ok('the whole-project link is made (songs upload first)', await until(() => UI.shr.share && UI.shr.share.url && !UI.shr.busy, null, 40000));
   const whole = await ev(() => UI.shr.share.id);
-  { const r = await row(whole); ok('it was made with the permissions picked: downloads on, add and collaborate off', r && r.allow_download === 1 && r.allow_add === 0 && r.allow_collab === 0, r); }
+  { const r = await row(whole); ok('it was made with the permissions picked: a live album, downloads on, add and collaborate off', r && r.mode === 'live' && r.allow_download === 1 && r.allow_add === 0 && r.allow_collab === 0, r); }
   ok('the link shows its Permissions (Downloads on)', await ev(() => { const b = document.querySelector('#shr-body [data-act="shr-perm"][data-k="allowDownload"]'); return !!b && b.getAttribute('aria-checked') === 'true'; }));
   await click('#shr-body [data-act="shr-perm"][data-k="allowCollab"]');
   ok('a permission can be changed after: Ask to collaborate on', await until(() => UI.shr.share.allowCollab === true && !UI.shr.busy) && (await row(whole)).allow_collab === 1);
@@ -61,7 +61,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   /* a link for Disc 2 */
   await click('#shr-body [data-act="shr-mode"][data-k="discs"]');
   await click('#shr-body [data-act="shr-pd"][data-k="Disc 2"]');
-  ok('making a part link also shows Permissions', await ev(() => document.querySelectorAll('#shr-body .shr-perms [data-act="shr-np"]').length === 3));
+  ok('making a part link also shows Permissions', await ev(() => document.querySelectorAll('#shr-body .shr-perms [data-act="shr-np"]').length === 2));
   await click('#shr-body [data-act="shr-mksel"]');
   ok('the Disc 2 link is made', await until(() => (UI.shr.links || []).length === 1 && !UI.shr.busy));
   const part = await ev(() => UI.shr.links[0].id);
@@ -76,10 +76,10 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
   /* the part link's Permissions */
   await click(`#shr-body [data-act="shr-lperm"][data-id="${part}"]`);
-  ok('each part card has a Permissions control that opens its switches', await ev(id => document.querySelectorAll(`#shr-body .shr-ln [data-act="shr-lp"][data-id="${id}"]`).length === 3, part));
+  ok('each part card has a Permissions control that opens its switches', await ev(id => document.querySelectorAll(`#shr-body .shr-ln [data-act="shr-lp"][data-id="${id}"]`).length === 2, part));
   await both('03-part-permissions');
-  await click(`#shr-body [data-act="shr-lp"][data-id="${part}"][data-k="allowAdd"]`);
-  ok('a part link permission changes: Add to library on', await until(id => (UI.shr.links.find(x => x.id === id) || {}).allowAdd === true && !UI.shr.busy, part) && (await row(part)).allow_add === 1);
+  await click(`#shr-body [data-act="shr-lp"][data-id="${part}"][data-k="allowCollab"]`);
+  ok('a part link permission changes: Ask to collaborate on', await until(id => (UI.shr.links.find(x => x.id === id) || {}).allowCollab === true && !UI.shr.busy, part) && (await row(part)).allow_collab === 1);
   ok('the server enforces: downloads are off on the part link', (await fetch(base + '/s/' + part + '/d/0')).status === 403 && (await pub('/s/' + part + '/meta')).j.allowDownload === false);
 
   /* turning a link off deletes it, with Undo */
@@ -89,7 +89,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await both('04-undo');
   ok('the address stops working', (await fetch(base + '/s/' + part)).status === 410);
   await click('#shr-body [data-act="shr-undo"]');
-  ok('Undo brings it back, same address, same permissions', await until(() => !UI.shr.busy && UI.shr.links.length === 1) && (await fetch(base + '/s/' + part)).status === 200 && (await row(part)).allow_add === 1);
+  ok('Undo brings it back, same address, same permissions', await until(() => !UI.shr.busy && UI.shr.links.length === 1) && (await fetch(base + '/s/' + part)).status === 200 && (await row(part)).allow_collab === 1);
   await click(`#shr-body [data-act="shr-loff"][data-id="${part}"]`); await until(() => !UI.shr.busy && UI.shr.links.length === 0);
   ok('the Undo goes away by itself', await until(() => !document.querySelector('#shr-body .shr-undo'), null, 12000));
   await db.prepare('UPDATE shares SET updated = ? WHERE id = ?').bind(Date.now() - 120e3, part).run();
