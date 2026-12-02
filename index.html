@@ -1664,6 +1664,10 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .stile .co-mk, .mini .co-mk { width: 14px; height: 14px; right: 1px; bottom: 1px; } .stile .co-mk svg, .mini .co-mk svg { width: 9px; height: 9px; }
 .stile:has(.co-mk), .mini:has(.co-mk), .acard-art:has(.co-mk) { position: relative; }
 .co-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--acc) 14%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--line, transparent)); }
+.co-bl.lv-bl { flex-direction: column; align-items: flex-start; gap: 4px; flex: 1 1 320px; min-width: 0; } .lv-bl .co-bt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .lv-sub { font-size: 15px; color: var(--ink2); }
+.lv-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--acc); color: var(--accInk, #06080c); font-size: 13px; font-weight: 800; font-style: normal; letter-spacing: .04em; }
+.lv-chip.off, .lv-mk.off { background: var(--panel3); color: var(--ink); } .lv-bar.off { background: var(--panel2); border-color: var(--line); }
+.co-mk.lv-mk { width: auto; height: auto; padding: 1px 5px; border-radius: 6px; font: 800 10px/1.3 Arial, sans-serif; font-style: normal; letter-spacing: .05em; } .stile .co-mk.lv-mk, .mini .co-mk.lv-mk { width: auto; height: auto; font-size: 8px; padding: 0 3px; border-radius: 4px; }
 .co-bl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 17px; } .co-bt small { color: var(--ink2); margin-left: 4px; } .co-wait { font-size: 14px; }
 .co-ph h2 { margin: 0; font-size: 26px; } .co-ph p { margin: 4px 0 14px; color: var(--ink2); font-size: 16px; }
 .co-sh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .co-sh h3 { margin: 0; font-size: 18px; }
@@ -3608,6 +3612,12 @@ button.ds-chip:hover { filter: brightness(1.08); } .ds-chip .ic { color: inherit
 .shr-link { padding: 6px 6px 6px 14px; border-radius: 14px; } .shr-link code { font-size: 15px; color: var(--ink); font-weight: 700; } .shr-link .btn { font-size: 14px; padding: 9px 16px; }
 .shr-seg { display: flex; width: 100%; } .shr-seg > button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; padding: 9px 12px; }
 .shr-hint { margin: 0; font-size: 14px; }
+.shr-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } /* bh-sharemode: Share as project / Share as live album */
+.shr-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 13px 14px; border-radius: 14px; background: var(--panel2); border: 2px solid var(--line); color: var(--ink); cursor: pointer; font: inherit; }
+.shr-mode .shr-mt { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; } .shr-mode small { font-size: 14px; line-height: 1.4; color: var(--ink2); } .shr-mode .co-chip { font-size: 12px; padding: 2px 8px; }
+.shr-mode:hover { border-color: color-mix(in srgb, var(--acc) 45%, var(--line)); } .shr-mode.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, var(--panel2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.shr-mode .shr-mk { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink3); flex: none; } .shr-mode.on .shr-mk { border-color: var(--acc); background: radial-gradient(circle, var(--acc) 45%, transparent 50%); }
+.shr-mchip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: .04em; background: var(--panel3); color: var(--ink); vertical-align: 1px; }
 .shr-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0 2px; border-top: 1px solid var(--line); }
 .shr-row b { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; color: var(--ink); } .shr-row small { display: block; font-size: 14px; margin-top: 2px; } .shr-row .btn { flex: none; }
 .shr-note { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--field); border: 1px solid var(--line); color: var(--ink); line-height: 1.4; } .shr-note > span { flex: 1; } .shr-note .btn { flex: none; }
@@ -5354,6 +5364,7 @@ const IC = {
   pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'
 };
 const FILLED = new Set(['play', 'pause', 'next', 'prev']);
+IC.live = 'M12 11.2a.8.8 0 1 0 .01 0M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8'; /* bh-sharemode: a live album */
 const ico = (n, sz = 18) => `<svg class="ic" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="${FILLED.has(n) ? 'currentColor' : 'none'}" stroke="${FILLED.has(n) ? 'none' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] ? `<path d="${IC[n]}"/>` : ''}</svg>`; /* an unknown icon name draws nothing (an empty path was a console error) */
 
 /* logo: a plain CD */
@@ -19194,7 +19205,7 @@ async function shrMakeSel() {
       if (bad.length) throw new Error(bad.length === 1 ? cloudName(bad[0]) + " couldn't upload" : plural(bad.length, 'song') + " couldn't upload"); X.need = X.need.filter(k => !need.includes(k) || fails.includes(k)); }
     X.busy = 'make'; shrPaint();
     const title = sel.mode === 'custom' ? (shrPk(X, I).title.trim() || I.title + ' (selection)') : I.title + ' (' + sel.discs.join(', ') + ')';
-    const r = await C.json('POST', '/v1/shares', { ...shrBody(I), ...shrNewPerms(X), cover: I.cover && !(X.need || []).includes(I.cover) ? I.cover : null, title, sel }); if (!r.ok) throw new Error(r.error);
+    const r = await C.json('POST', '/v1/shares', { ...shrBody(I), ...shrNewPerms(X), cover: I.cover && !(X.need || []).includes(I.cover) ? I.cover : null, title, sel }); if (!r.ok) throw new Error(r.error); /* the mode comes with shrNewPerms (bh-sharemode) */
     X.links = [...(X.links || []).filter(L => L.id !== r.data.share.id), r.data.share]; X.np = null; X.fresh = r.data.share.id; shrCopy(r.data.share.url, r.data.existing ? 'This part already had a link. Copied it.' : ''); shrWaves(); /* bh-links2: the same part again is the same link */
   } catch (e) { X.err = String(e.message || e); } finally { X.busy = ''; if (UI.shr === X) shrPaint(); }
 }
@@ -19218,15 +19229,22 @@ function shrSelPaint(X, I) { /* the Discs / Custom part of the window */
 }
 /* bh-links2: what a link lets people do. Play is always on; the rest are off unless the owner turns them on (the server checks each) */
 const SHR_MAX = 2, SHR_PERMS = [['allowDownload', 'Downloads', n => `Listeners can save the ${n === 1 ? 'audio file' : 'audio files'}.`], ['allowAdd', 'Add to library', n => `Signed-in listeners can copy ${n === 1 ? 'the song' : 'the songs'} into their own Compass Music Player.`], ['allowCollab', 'Ask to collaborate', () => 'Signed-in listeners can send you a request. It shows in Notifications.']];
-const shrNewPerms = X => X.np || (X.np = { allowDownload: false, allowAdd: false, allowCollab: false });
-function shrPermRows(p, act, id, n, busy) { return `<div class="shr-perms" role="group" aria-label="Permissions"><div class="shr-row"><span><b>Play</b><small class="faint">Always on.</small></span><button class="switch" role="switch" aria-checked="true" aria-label="Play (always on)" disabled></button></div>${SHR_PERMS.map(([k, t, d]) => `<div class="shr-row"><span><b>${t}</b><small class="faint">${esc(d(n))}</small></span><button class="switch" role="switch" aria-checked="${!!p[k]}" aria-label="${t}" data-act="${act}" data-k="${k}"${id ? ` data-id="${id}"` : ''} ${busy ? 'disabled' : ''}></button></div>`).join('')}</div>`; }
-const shrLive = X => (X.share ? 1 : 0) + (X.links || []).filter(s => s.sel).length;
+const shrNewPerms = X => { const p = X.np || (X.np = { allowDownload: false, allowAdd: false, allowCollab: false }); return X.kind === 'project' ? X.smode === 'project' ? { ...p, allowAdd: true, allowDownload: true, mode: 'project' } : { ...p, allowAdd: false, mode: 'live' } : p; };
+/* bh-sharemode: a project link is a project (they get their own copy, files included) or a live album (they follow it and listen; Downloads is yours to choose) */
+const SHR_MODES = { project: ['Share as project', 'copy', 'They get their own copy to edit: every song file, the discs, covers and details. Your project and theirs stay separate.'], live: ['Share as live album', 'live', 'They follow along and listen. It updates as you change it. You choose whether they can download.'] };
+const shrModeOf = s => s && s.mode ? s.mode : '';
+function shrModesPaint(X) { return `<label class="lab" id="shr-ml">How to share</label><div class="shr-modes" role="radiogroup" aria-labelledby="shr-ml">${['project', 'live'].map(k => { const [t, ic, d] = SHR_MODES[k], on = X.smode === k, has = (X.wholes || []).some(w => w.mode === k) || (X.links || []).some(w => w.mode === k);
+  return `<button class="shr-mode${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="shr-smode" data-k="${k}" ${X.busy ? 'disabled' : ''}><span class="shr-mt"><i class="shr-mk" aria-hidden="true"></i>${ico(ic, 16)} ${t}</span><small>${d}</small>${has ? '<i class="co-chip">Has a link</i>' : ''}</button>`; }).join('')}</div>`; }
+function shrPermRows(p, act, id, n, busy) { const md = p.mode || '', list = SHR_PERMS.filter(([k]) => !(md === 'live' && k === 'allowAdd') && !(md === 'project' && (k === 'allowAdd' || k === 'allowDownload')));
+  return `<div class="shr-perms" role="group" aria-label="Permissions"><div class="shr-row"><span><b>Play</b><small class="faint">Always on.</small></span><button class="switch" role="switch" aria-checked="true" aria-label="Play (always on)" disabled></button></div>${md === 'project' ? `<div class="shr-row"><span><b>Their own copy</b><small class="faint">Always on: signed-in listeners get a copy of the project with every song file, to change as they like. Changes you make later don’t reach their copy.</small></span><button class="switch" role="switch" aria-checked="true" aria-label="Their own copy (always on)" disabled></button></div>` : md === 'live' ? `<div class="shr-row"><span><b>Follow</b><small class="faint">Always on: signed-in listeners can follow it in their library. It updates as you change it; they can’t edit it.</small></span><button class="switch" role="switch" aria-checked="true" aria-label="Follow (always on)" disabled></button></div>` : ''}${list.map(([k, t, d]) => `<div class="shr-row"><span><b>${t}</b><small class="faint">${esc(d(n))}</small></span><button class="switch" role="switch" aria-checked="${!!p[k]}" aria-label="${t}" data-act="${act}" data-k="${k}"${id ? ` data-id="${id}"` : ''} ${busy ? 'disabled' : ''}></button></div>`).join('')}</div>`; }
+const shrLive = X => (X.kind === 'project' ? (X.wholes || []).length : X.share ? 1 : 0) + (X.links || []).filter(s => s.sel).length;
+function shrPut(X, s, oldId) { if (!s) return; if (s.sel) { X.links = [...(X.links || []).filter(x => x.id !== s.id && x.id !== oldId), s]; return; } X.wholes = [...(X.wholes || []).filter(x => x.id !== s.id && x.id !== oldId), s]; if (X.kind !== 'project' || s.mode === X.smode) X.share = s; }
 const shrFull = X => shrLive(X) >= SHR_MAX;
 const shrFullNote = () => `<div class="shr-note warn">${ico('alert', 18)}<span><b>You can have two links for this.</b> Turn one off first.</span></div>`;
 function shrUndoPaint(X) { const u = X.undo; if (!u) return ''; return `<div class="shr-note shr-undo" role="status">${ico('x', 18)}<span><b>${esc(u.title)}</b> turned off. The link no longer works.</span><button class="btn sm" data-act="shr-undo" ${X.busy ? 'disabled' : ''}>${ico('undo', 13)} Undo</button></div>`; }
 function shrUndoSet(X, s) { clearTimeout(X.undoT); X.undo = { id: s.id, title: s.sel ? s.title : 'The link' }; X.undoT = setTimeout(() => { if (X.undo && X.undo.id === s.id) { X.undo = null; if (UI.shr === X) shrPaint(); } }, 8000); }
 function shrLinksPaint(X, I) { const L = (X.links || []).filter(s => s.sel); if (!L.length) return ''; const busy = X.busy ? 'disabled' : '';
-  return `<div class="shr-links"><label class="lab">Links for parts of this project</label>${L.slice().reverse().map(s => `<div class="shr-ln"><span><b>${esc(s.title)}${s.id === X.fresh ? ' <small class="faint" style="display:inline">· new, copied</small>' : ''}</b><small class="faint">${esc(shrSelTxt(s, I))} · ${esc(s.url.replace(/^https?:\/\//, ''))}</small></span><button class="btn sm" data-act="shr-lcopy" data-id="${s.id}">${ico('copy', 13)} Copy</button><a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="Open page">${ico('link', 13)}</a><button class="btn sm shr-pb" data-act="shr-lperm" data-id="${s.id}" aria-expanded="${X.permOpen === s.id}">${ico('lock', 13)} Permissions</button><button class="btn sm shr-offb" data-act="shr-loff" data-id="${s.id}" ${busy}>Turn off</button>${X.permOpen === s.id ? shrPermRows(s, 'shr-lp', s.id, (s.items || []).length, X.busy) : ''}</div>`).join('')}</div>`; }
+  return `<div class="shr-links"><label class="lab">Links for parts of this project</label>${L.slice().reverse().map(s => `<div class="shr-ln"><span><b>${esc(s.title)}${s.mode ? `<i class="shr-mchip">${s.mode === 'live' ? 'LIVE ALBUM' : 'PROJECT'}</i>` : ''}${s.id === X.fresh ? ' <small class="faint" style="display:inline">· new, copied</small>' : ''}</b><small class="faint">${esc(shrSelTxt(s, I))} · ${esc(s.url.replace(/^https?:\/\//, ''))}</small></span><button class="btn sm" data-act="shr-lcopy" data-id="${s.id}">${ico('copy', 13)} Copy</button><a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="Open page">${ico('link', 13)}</a><button class="btn sm shr-pb" data-act="shr-lperm" data-id="${s.id}" aria-expanded="${X.permOpen === s.id}">${ico('lock', 13)} Permissions</button><button class="btn sm shr-offb" data-act="shr-loff" data-id="${s.id}" ${busy}>Turn off</button>${X.permOpen === s.id ? shrPermRows(s, 'shr-lp', s.id, (s.items || []).length, X.busy) : ''}</div>`).join('')}</div>`; }
 function openShare(kind, id) {
   kind = kind === 'project' || kind === 'folder' ? kind : 'track'; const I = shrInfo(kind, id); if (!I) return toast('Nothing to share');
   if (I.blocked) return toast(I.blocked); if (!I.items.length) return toast('Add songs to share this ' + I.what.toLowerCase());
@@ -19247,14 +19265,28 @@ async function shrLoad() {
     const keys = [...new Set([...I.items.map(i => i.key), I.cover, I.logo, ...(I.groups || []).map(g => g.cover)].filter(Boolean))];
     const [r, h] = await Promise.all([C.json('GET', '/v1/shares?ref=' + encodeURIComponent(X.id) + '&kind=' + X.kind), C.json('POST', '/v1/cloud/have', { keys })]);
     if (!r.ok) throw new Error(r.error); if (!h.ok) throw new Error(h.error);
-    const have = new Set(h.data.have || []); X.share = r.data.share; X.links = (r.data.shares || []).filter(x => x.sel); X.need = keys.filter(k => !have.has(k)); X.err = ''; strmQueue(I.items.map(i => i.key).filter(k => have.has(k))); /* bh-stream: songs already up there get their copy for phones */
-    if (X.share && !X.need.length && shrSig(X.share) !== shrSig(I)) await shrSync(); /* songs renamed, added or reordered since: the link follows */
+    const have = new Set(h.data.have || []); X.share = r.data.share; X.links = (r.data.shares || []).filter(x => x.sel); X.need = keys.filter(k => !have.has(k)); X.err = '';
+    if (X.kind === 'project') { X.wholes = (r.data.shares || []).filter(x => !x.sel); if (!X.smode) X.smode = X.wholes.some(w => w.mode === 'live') || !X.wholes.length ? 'live' : 'project'; X.share = X.wholes.find(w => w.mode === X.smode) || null; } /* bh-sharemode */ strmQueue(I.items.map(i => i.key).filter(k => have.has(k))); /* bh-stream: songs already up there get their copy for phones */
+    if ((X.kind === 'project' ? (X.wholes || []).length : X.share) && !X.need.length && (X.kind === 'project' ? X.wholes : [X.share]).some(w => shrSig(w) !== shrSig(I))) await shrSync(); /* songs renamed, added or reordered since: the link follows (each mode's) */
     if (X.links.length) await shrSyncSel(X, I); /* bh-sharepick */
   } catch (e) { X.err = String(e.message || e); if (X.share === undefined) X.share = null; }
   if (UI.shr === X) shrPaint();
 }
 function shrBody(I) { return { kind: I.kind, ref: I.id, title: I.title, artist: I.artist || '', cover: I.cover || null, ...(I.kind === 'project' ? { logo: I.logo || null } : {}), items: I.items.map(i => ({ ...i, ...(UI.shrW && UI.shrW[i.key] ? { w: UI.shrW[i.key] } : {}) })), skin: curSkin(), ...(I.kind === 'folder' ? { folder: { groups: I.groups, icon: I.icon } } : {}) }; }
-async function shrSync() { const X = UI.shr, C = CLD(), I = X && shrInfo(X.kind, X.id); if (!C || !I) return; const r = await C.json('POST', '/v1/shares', shrBody(I)); if (r.ok) X.share = r.data.share; shrWaves(); }
+async function shrSync() { const X = UI.shr, C = CLD(), I = X && shrInfo(X.kind, X.id); if (!C || !I) return;
+  if (X.kind === 'project') { for (const w of [...(X.wholes || [])]) { if (shrSig(w) === shrSig(I)) continue; const r = await C.json('POST', '/v1/shares', { ...shrBody(I), ...(w.mode ? { mode: w.mode } : {}) }); if (r.ok) shrPut(X, r.data.share); } }
+  else { const r = await C.json('POST', '/v1/shares', shrBody(I)); if (r.ok) X.share = r.data.share; } shrWaves(); }
+/* bh-sharemode: after a sync, every project link of yours gets your changes (songs, versions, order, title, cover): a live album's followers see them, and a copy made from a project link is the project as it is now */
+async function shrLiveSync() { const C = CLD(); if (!C || shrLiveSync.busy) return; shrLiveSync.busy = true;
+  try { const r = await C.json('GET', '/v1/shares?mode=all'); if (!r.ok) return; /* project links too: a copy made later has the project as it is now */
+    for (const L of r.data.shares || []) { const I = shrInfo('project', L.ref); if (!I || I.blocked || !I.items.length) continue;
+      const want = L.sel ? shrPick(I, L.sel) : I.items; if (!want.length) continue;
+      const same = L.sel ? shrItemSig(want) === shrItemSig(L.items || []) : shrSig(L) === shrSig(I); if (same) continue;
+      const h = await C.json('POST', '/v1/cloud/have', { keys: [...new Set([...want.map(i => i.key), ...(L.sel ? [] : [I.cover, I.logo])].filter(Boolean))] }); if (!h.ok) continue; const have = new Set(h.data.have || []);
+      if (want.some(i => !have.has(i.key))) continue; /* not all up yet: next sync */
+      const b = shrBody(I), patch = L.sel ? { items: b.items, artist: I.artist || '' } : { items: b.items, title: I.title, artist: I.artist || '', ...(I.cover && have.has(I.cover) ? { cover: I.cover } : {}), ...(I.logo && have.has(I.logo) ? { logo: I.logo } : {}) };
+      await C.json('PUT', '/v1/shares/' + L.id, patch).catch(() => null); }
+  } catch (e) { } finally { shrLiveSync.busy = false; } }
 async function shrWaves() { /* draw each song's waveform in the background, then send them once */
   const X = UI.shr, I = X && shrInfo(X.kind, X.id), s = X && X.share; if (!I || !s || shrWaves.busy) return; const has = new Set((s.items || []).filter(i => i.w).map(i => i.key)), todo = I.items.filter(i => !has.has(i.key)).slice(0, 60); if (!todo.length) return;
   shrWaves.busy = true; try { let got = 0; for (const i of todo) if (await shrPeaks(i.key)) got++; const C = CLD(); if (got && C && X.share) { const r = await C.json('PUT', '/v1/shares/' + X.share.id, { items: shrBody(I).items }); if (r.ok && UI.shr === X) X.share = r.data.share; } } finally { shrWaves.busy = false; } }
@@ -19274,12 +19306,12 @@ async function shrMake() { /* upload what's missing, then make (or refresh) the 
     if (X.need && X.need.length) { X.busy = 'up'; shrPaint(); const fails = await shrUpload(X.need); const audio = new Set(I.items.map(i => i.key));
       if (fails.some(k => audio.has(k))) throw new Error(fails.filter(k => audio.has(k)).length === 1 ? cloudName(fails.find(k => audio.has(k))) + " couldn't upload" : plural(fails.filter(k => audio.has(k)).length, 'song') + " couldn't upload");
       if (fails.length) { if (fails.includes(I.cover)) I.cover = null; if (fails.includes(I.logo)) I.logo = null; (I.groups || []).forEach(g => { if (fails.includes(g.cover)) g.cover = null; }); } X.need = []; }
-    X.busy = 'make'; shrPaint(); const first = !X.share; const r = await C.json('POST', '/v1/shares', { ...shrBody(I), ...(first ? shrNewPerms(X) : {}), cover: I.cover }); if (!r.ok) throw new Error(r.error); X.share = r.data.share; X.np = null; /* the next link starts from the defaults again */
+    X.busy = 'make'; shrPaint(); const first = !X.share; const r = await C.json('POST', '/v1/shares', { ...shrBody(I), ...(first ? shrNewPerms(X) : {}), ...(X.kind === 'project' ? { mode: X.smode } : {}), cover: I.cover }); if (!r.ok) throw new Error(r.error); X.share = r.data.share; shrPut(X, r.data.share); X.np = null; /* the next link starts from the defaults again */
     if (first) shrCopy(X.share.url); shrWaves();
   } catch (e) { X.err = String(e.message || e); } finally { X.busy = ''; if (UI.shr === X) shrPaint(); }
 }
 async function shrSet(patch, msg) { const X = UI.shr, C = CLD(); if (!X || !X.share || !C || X.busy) return; X.busy = 'set'; X.err = '';
-  try { const r = Object.keys(patch).length ? await C.json('PUT', '/v1/shares/' + X.share.id, patch) : null; if (r && !r.ok) throw new Error(r.error); if (r) X.share = r.data.share; if (msg) toast(msg); } catch (e) { X.err = String(e.message || e); } finally { X.busy = ''; if (UI.shr === X) shrPaint(); } }
+  try { const r = Object.keys(patch).length ? await C.json('PUT', '/v1/shares/' + X.share.id, patch) : null; if (r && !r.ok) throw new Error(r.error); if (r) { X.share = r.data.share; shrPut(X, r.data.share); } if (msg) toast(msg); } catch (e) { X.err = String(e.message || e); } finally { X.busy = ''; if (UI.shr === X) shrPaint(); } }
 function shrAct(a, el) {
   const X = UI.shr, C = CLD();
   if (a === 'shr-open') return openShare(el.dataset.k || 'project', el.dataset.id);
@@ -19288,19 +19320,20 @@ function shrAct(a, el) {
   if (a === 'shr-make') return shrMake();
   if (a === 'shr-retry') { X.share = undefined; X.err = ''; shrPaint(); return shrLoad(); }
   if (a === 'shr-mode') { X.mode = el.dataset.k; X.err = ''; return shrPaint(); } /* bh-sharepick */
+  if (a === 'shr-smode') { X.smode = el.dataset.k === 'project' ? 'project' : 'live'; X.share = (X.wholes || []).find(w => w.mode === X.smode) || null; X.err = ''; X.arm = ''; return shrPaint(); } /* bh-sharemode */
   if (a === 'shr-mksel') return shrMakeSel();
   { const I = shrInfo(X.kind, X.id), P = I && shrPk(X, I);
     if (P && a === 'shr-pd') { const d = el.dataset.k; P.discs.has(d) ? P.discs.delete(d) : P.discs.add(d); return shrPaint(); }
     if (P && a === 'shr-pt') { const id = el.dataset.id; P.on.has(id) ? P.on.delete(id) : P.on.add(id); return shrPaint(); }
     if (P && a === 'shr-pall') { if (P.on.size === I.items.length) P.on.clear(); else I.items.forEach(i => P.on.add(i.id)); return shrPaint(); }
     if (P && a === 'shr-mv') { const i = P.order.indexOf(el.dataset.id), j = i + +el.dataset.k; if (i < 0 || j < 0 || j >= P.order.length) return; P.order.splice(j, 0, P.order.splice(i, 1)[0]); shrPaint(); const b = $(`#shr-pkl [data-act="shr-mv"][data-id="${CSS.escape(el.dataset.id)}"][data-k="${el.dataset.k}"]`); if (b && !b.disabled) b.focus(); return; } }
-  if (a === 'shr-np') { const p = shrNewPerms(X), k = el.dataset.k; p[k] = !p[k]; return shrPaint(); } /* bh-links2: permissions for the link about to be made */
+  if (a === 'shr-np') { shrNewPerms(X); const k = el.dataset.k; X.np[k] = !X.np[k]; return shrPaint(); } /* bh-links2: permissions for the link about to be made */
   if (a === 'shr-lperm') { X.permOpen = X.permOpen === el.dataset.id ? '' : el.dataset.id; return shrPaint(); }
   if ((a === 'shr-lcopy' || a === 'shr-loff' || a === 'shr-lp') && C) { const L = (X.links || []).find(s => s.id === el.dataset.id); if (!L) return; if (a === 'shr-lcopy') return shrCopy(L.url);
     const k = el.dataset.k; X.busy = 'set'; X.err = ''; shrPaint(); return (a === 'shr-loff' ? C.json('DELETE', '/v1/shares/' + L.id) : C.json('PUT', '/v1/shares/' + L.id, { [k]: !L[k] })).then(r => { if (!r.ok) throw new Error(r.error);
         if (a === 'shr-loff') { X.links = X.links.filter(s => s.id !== L.id); shrUndoSet(X, L); toast('Link turned off.'); } else Object.assign(L, r.data.share); }) /* turned off = deleted (bh-links2) */
       .catch(e => { X.err = String(e.message || e); }).finally(() => { X.busy = ''; if (UI.shr === X) shrPaint(); }); }
-  if (a === 'shr-undo' && C && X.undo) { const u = X.undo; X.busy = 'set'; X.err = ''; shrPaint(); return C.json('PUT', '/v1/shares/' + u.id, { disabled: false }).then(r => { if (!r.ok) throw new Error(r.error); const s = r.data.share; if (s.sel) X.links = [...X.links.filter(x => x.id !== s.id), s]; else X.share = s; toast('Link is back.'); })
+  if (a === 'shr-undo' && C && X.undo) { const u = X.undo; X.busy = 'set'; X.err = ''; shrPaint(); return C.json('PUT', '/v1/shares/' + u.id, { disabled: false }).then(r => { if (!r.ok) throw new Error(r.error); const s = r.data.share; if (s.sel) X.links = [...X.links.filter(x => x.id !== s.id), s]; else shrPut(X, s); toast('Link is back.'); })
       .catch(e => { X.err = String(e.message || e); }).finally(() => { clearTimeout(X.undoT); X.undo = null; X.busy = ''; if (UI.shr === X) shrPaint(); }); }
   if (!X.share || !C) return;
   if (a === 'shr-copy') return shrCopy(X.share.url);
@@ -19308,11 +19341,11 @@ function shrAct(a, el) {
   if (a === 'shr-perm') { const k = el.dataset.k, on = !X.share[k], t = (SHR_PERMS.find(x => x[0] === k) || [])[1]; if (!t) return; return shrSet({ [k]: on }, t + (on ? ': on' : ': off')); } /* bh-links2 */
   if (a === 'shr-on') return shrSet({ disabled: false }, 'Link turned on.');
   if (a === 'shr-off') { const s0 = X.share; X.busy = 'set'; X.err = ''; shrPaint(); /* bh-links2: turned off = deleted, with Undo for a few seconds */
-    return C.json('DELETE', '/v1/shares/' + s0.id).then(r => { if (!r.ok) throw new Error(r.error); X.share = null; shrUndoSet(X, s0); toast('Link turned off.'); }).catch(e => { X.err = String(e.message || e); }).finally(() => { X.busy = ''; if (UI.shr === X) shrPaint(); }); }
+    return C.json('DELETE', '/v1/shares/' + s0.id).then(r => { if (!r.ok) throw new Error(r.error); X.share = null; X.wholes = (X.wholes || []).filter(w => w.id !== s0.id); shrUndoSet(X, s0); toast('Link turned off.'); }).catch(e => { X.err = String(e.message || e); }).finally(() => { X.busy = ''; if (UI.shr === X) shrPaint(); }); }
   if (a === 'shr-reset') { /* two clicks: the first one asks */
     if (X.arm !== a) { X.arm = a; clearTimeout(X.armT); X.armT = setTimeout(() => { if (X.arm === a) { X.arm = ''; shrPaint(); } }, 4000); return shrPaint(); }
     X.arm = ''; X.busy = 'set'; shrPaint();
-    C.json('POST', '/v1/shares/' + X.share.id + '/reset').then(r => { if (!r.ok) throw new Error(r.error); X.share = r.data.share; toast('New link created. The previous link no longer works.'); })
+    C.json('POST', '/v1/shares/' + X.share.id + '/reset').then(r => { if (!r.ok) throw new Error(r.error); shrPut(X, r.data.share, r.data.old); X.share = r.data.share; toast('New link created. The previous link no longer works.'); })
       .catch(e => { X.err = String(e.message || e); }).finally(() => { X.busy = ''; if (UI.shr === X) shrPaint(); });
   }
 }
@@ -19326,11 +19359,12 @@ function shrPaint() {
   let h = `<header class="shr-head">${X.kind === 'folder' ? `<span class="shr-cov fbox">${folderFace(I.c, 80)}</span>` : `<span class="shr-cov" style="${covSt}"></span>`}<div><h2>Share ${X.kind === 'folder' ? 'folder' : X.kind === 'project' ? 'project' : 'song'}</h2><p class="shr-t">${esc(I.title)}</p><p class="faint">${sub}</p></div></header>`;
   const loaded = C && s !== undefined && X.need !== null, disc = X.kind === 'project' && shrDiscs(I).length > 1; if (X.mode === 'discs' && !disc) X.mode = 'whole';
   h += shrUndoPaint(X); /* bh-links2 */
+  if (loaded && X.kind === 'project') h += shrModesPaint(X); /* bh-sharemode */
   if (loaded && X.kind === 'project') h += `<label class="lab">What to share</label>${seg('shr-mode', [['whole', `${ico('disc', 14)} Whole project`], ...(disc ? [['discs', 'Discs']] : []), ['custom', 'Custom']], X.mode, 'shr-mode', 'full shr-seg')}`;
   if (!C) h += `<p class="shr-p">Sign in to your Compass account to make a link. Links play from your cloud library.</p><button class="btn primary shr-big" data-act="shr-signin">${ico('user', 16)} Sign in</button>`;
   else if (s === undefined || X.need === null) h += X.err ? `<p class="shr-err" role="alert">${ico('alert', 16)} ${esc(X.err)}</p><button class="btn" data-act="shr-retry">${ico('repeat', 15)} Try again</button>` : `<p class="shr-p faint">${spin} Checking your cloud…</p>`;
   else if (X.kind === 'project' && X.mode !== 'whole') h += shrSelPaint(X, I);
-  else if (!s) h += `<p class="shr-p">Anyone with the link can listen in any browser, on any phone or computer. No app is required.</p>
+  else if (!s) h += `<p class="shr-p">${X.kind === 'project' ? X.smode === 'project' ? 'Anyone with the link can listen in any browser. Signed-in listeners can get their own copy of the project to work in.' : 'Anyone with the link can listen in any browser. Signed-in listeners can follow it: it stays in their library and updates as you change it.' : 'Anyone with the link can listen in any browser, on any phone or computer. No app is required.'}</p>
       ${X.need.length ? `<div class="shr-note">${ico('upload', 18)}<span>${esc(upTxt)} Links play from your cloud, so ${audioNeed > 1 ? 'they upload' : 'it uploads'} first.</span></div>` : ''}
       <label class="lab">Permissions</label>${shrPermRows(shrNewPerms(X), 'shr-np', '', n, busy)}${shrFull(X) ? shrFullNote() : ''}
       <button class="btn primary shr-big" data-act="shr-make" ${busy || shrFull(X) ? 'disabled' : ''}>${busy ? spin : ico(X.need.length ? 'upload' : 'link', 16)} ${busy === 'up' ? 'Uploading…' : busy ? 'Creating link…' : X.need.length ? 'Upload and share' : 'Create link'}</button>`;
@@ -19343,7 +19377,7 @@ function shrPaint() {
       <div class="shr-row"><span><b>${plural(s.plays || 0, 'play')}</b><small class="faint">Since the link was made${s.created ? ' on ' + new Date(s.created).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}.</small></span>${s.disabled ? '' : `<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">${ico('link', 14)} Open page</a>`}</div>
       ${X.need.length ? `<div class="shr-note">${ico('upload', 18)}<span>${esc(upTxt)} The link plays what’s in the cloud.</span><button class="btn sm" data-act="shr-make" ${busy ? 'disabled' : ''}>${busy === 'up' ? spin + ' Uploading…' : 'Upload'}</button></div>` : ''}
       <div class="shr-danger"><button class="btn ${X.arm === 'shr-reset' ? 'armed' : ''}" data-act="shr-reset" ${busy ? 'disabled' : ''}>${ico('repeat', 15)} ${X.arm === 'shr-reset' ? 'Click again to reset' : 'Reset link'}</button>${s.disabled ? '' : `<button class="btn shr-offb" data-act="shr-off" ${busy ? 'disabled' : ''}>${ico('x', 15)} Turn off</button>`}</div>
-      <p class="faint small shr-hint">Reset makes a new link and the old one stops working. Turn off deletes the link.</p>`;
+      <p class="faint small shr-hint">Reset makes a new link and the old one stops working. Turn off deletes the link.${s.mode === 'live' ? ' Either way, people following this album stop getting your changes; it stays in their library as it was.' : ''}</p>`;
   }
   if (X.err && s !== undefined && X.need !== null) h += `<p class="shr-err" role="alert">${ico('alert', 16)} ${esc(X.err)}</p>`;
   if (loaded && X.kind === 'project') h += shrLinksPaint(X, I);
@@ -19391,7 +19425,7 @@ async function cloudSync(loud) {
     if (F.length) { UI.cloudMsg = `${plural(F.length, 'file')} couldn't upload: ${F[0][1]}`; toast(UI.cloudMsg); upEnd(UI.cloudMsg); }
     else { UI.cloudMsg = null; if (loud) toast(todo.length ? `Saved ${todo.length} file${todo.length > 1 ? 's' : ''} to the cloud` : 'Your library is up to date in the cloud'); }
   } catch (e) { UI.cloudMsg = String(e.message || e); if (loud) toast(UI.cloudMsg); upEnd(UI.cloudMsg); }
-  finally { cloudSync.busy = false; UI.cloudProg = null; upEnd(); cloudPaint(); cloudBadgePaint(); }
+  finally { cloudSync.busy = false; UI.cloudProg = null; upEnd(); cloudPaint(); cloudBadgePaint(); try { shrLiveSync().catch(() => { }); lvLoad(); } catch (e) { } } /* bh-sharemode: your live albums follow your changes; the ones you follow are looked at again */
 }
 /* ===== streaming copies (bh-stream) ===============================================================================
    Phones can't play every file: iPhone Safari can't decode 32-bit float WAV (a shared link sits at 0:00), and big files
@@ -22566,10 +22600,10 @@ async function coSendGo() {
    (and its songs in SBT) and is fetched again each time. Audio and files come through the owner's signed links (DB.get answers for them, see COSRC). It is read-only here (isFrozen);
    what a role allows beyond viewing is Contribute (the banner) and, for packages, Files & versions. It is listed in the sidebar Projects and the Projects grid with a badge. */
 const coList = () => [...COV.values()];
-const coMk = c => c && c.co ? `<i class="co-mk" title="Collaboration with ${esc(c.co.owner.name || c.co.owner.handle || 'the owner')}" aria-label="Collaboration">${ico('userPlus', 11)}</i>` : '';
-async function coBlob(x) { const k = x.pid + '|' + x.key; if (COBLOB.has(k)) return COBLOB.get(k);
+const coMk = c => c && c.co && c.co.live ? `<i class="co-mk lv-mk${c.co.F && !c.co.F.live ? ' off' : ''}" title="Live album from ${esc(c.co.owner.name || c.co.owner.handle || 'the owner')}" aria-label="Live album">LIVE</i>` : c && c.co ? `<i class="co-mk" title="Collaboration with ${esc(c.co.owner.name || c.co.owner.handle || 'the owner')}" aria-label="Collaboration">${ico('userPlus', 11)}</i>` : '';
+async function coBlob(x) { const k = x.pid + '|' + x.key; if (x.url) return lvBlob(x.url, k); /* bh-sharemode: a live album's song, from its link */ if (COBLOB.has(k)) return COBLOB.get(k);
   const u = await coLink(x.pid, x.key, false); if (!u) return null; try { const r = await fetch(u); if (!r.ok) return null; const b = await r.blob(); COBLOB.set(k, b); return b; } catch (e) { return null; } }
-async function coPrime(t) { const x = t.co; if (!x || !x.key) return false; if (srcs[t.id]) return true; const b = await coBlob({ pid: x.pid, key: x.key }); if (!b) return false; srcs[t.id] = URL.createObjectURL(b); return true; }
+async function coPrime(t) { const x = t.co; if (!x || !x.key) return false; if (srcs[t.id]) return true; const b = await coBlob({ pid: x.pid, key: x.key, url: x.url }); if (!b) return false; srcs[t.id] = URL.createObjectURL(b); return true; }
 let coRefT = 0; const coRefreshLists = () => { clearTimeout(coRefT); coRefT = setTimeout(() => { try { if (UI.modal || $('#coov')) return; if (onPage('library') || S.view === 'collection') renderMain(); renderSide(); } catch (e) { } }, 250); };
 const coSrcId = (pid, key) => { const z = pid + '|' + key; return 'cdimg:co' + hash(z).toString(36) + hash([...z].reverse().join('')).toString(36); };
 /* the owner's project, built here from what was published (a stub from the list while the full one is on its way) */
@@ -22604,14 +22638,56 @@ function coMat(D) {
 function coStub(s) { return { id: s.id, name: s.name, artist: s.artist, owner: s.owner, me: { role: s.role, levels: s.levels, scope: s.scope }, areas: null, folders: [], contribs: [] }; }
 let coQ = [], coQBusy = false;
 async function coQNext() { if (coQBusy) return; coQBusy = true; try { while (coQ.length) { const pid = coQ.shift(), r = await coApi('GET', '/v1/collab/p/' + pid); if (r && r.ok && COV.has(pid)) { coMat(r.data); coRefreshLists(); } } } finally { coQBusy = false; } }
-function coSeed(m) { if (!m) return; const keep = new Set(m.shared.filter(s => s.kind !== 'folder').map(s => s.id)); for (const id of [...COV.keys()]) if (!keep.has(id)) COV.delete(id);
+function coSeed(m) { if (!m) return; const keep = new Set(m.shared.filter(s => s.kind !== 'folder').map(s => s.id)); for (const id of [...COV.keys()]) if (!keep.has(id) && !(COV.get(id).co && COV.get(id).co.live)) COV.delete(id); /* bh-sharemode: live albums are lvLoad's */
   for (const s of m.shared) { if (s.kind === 'folder') continue; coPic(s.owner); const c = COV.get(s.id); if (!c) coMat(coStub(s)); if ((!c || c.co.stub || c.co.upd !== s.upd) && !coQ.includes(s.id)) coQ.push(s.id); } coQNext(); coRefreshLists(); }
+/* ===== Live albums (bh-sharemode) =====================================================================================================================
+   A project someone shared as a live album and you follow (Follow this album on its page). GET /v1/follows lists them (src/follow.js); each is built
+   here as a read-only project through the shared-project machinery (c.co, with live: true): it sits in COV, shows in the sidebar and the Library
+   with a LIVE chip, isFrozen, and every edit action is refused (CO_EDIT_ACTS). Audio comes straight from the link, nothing is stored on this
+   computer, so the owner's changes (songs, versions, order, cover, title) show on the next look: every minute, when the window gets focus, after
+   a sync, or with Refresh. Downloads only when the owner allows them (t.co.dl; the server checks again). When the link is turned off the album
+   stays as it last was, marked as no longer updating, until you remove it yourself (Remove from library). Files you saved are never touched. */
+const LVSIG = new Map();
+async function lvBlob(url, k) { if (COBLOB.has(k)) return COBLOB.get(k); try { const r = await fetch(url); if (!r.ok) return null; const b = await r.blob(); COBLOB.set(k, b); return b; } catch (e) { return null; } }
+function lvMat(F) {
+  const pid = 'lv_' + F.id, tid = id => 'lvt_' + F.id + '_' + id, old = COV.get(pid), c = old || newProject(F.title || 'Live album'), own = F.owner || {};
+  const T = (F.items || []).map(it => { const id = tid(it.id), o = SBT.get(id) || {}, h = hash((it.title || '') + id), key = it.src ? 'v' + it.v : null;
+    if (o.co && o.co.key !== key && srcs[id]) { try { URL.revokeObjectURL(srcs[id]); } catch (e) { } Reflect.deleteProperty(srcs, id); } /* a new version: played afresh */
+    const t = Object.assign(o, { id, title: it.title || 'Untitled', artist: F.artist || '', features: [], featInTitle: false, status: 'final', bpm: 0, key: '', dur: it.dur || 0, h1: h % 360, h2: (h >> 3) % 360, tags: '', lyrics: '', added: F.at || 0, file: !!it.src, versions: [], ver: id, ext: it.dl ? 'wav' : 'mp3', size: 0, credits: [],
+      co: { pid, it: it.id, key, dl: !!it.dl, live: true, url: it.dl || it.src || null } });
+    SBT.set(id, t); if (key) COSRC.set(id, { pid, key, url: t.co.url }); else COSRC.delete(id); return t; });
+  const names = [...new Set((F.items || []).map(i => i.d).filter(Boolean))];
+  Object.assign(c, { id: pid, name: F.title || 'Live album', type: 'album', artists: F.artist ? [F.artist] : [], tracks: T.map(t => t.id), cuts: [], inst: [], alt: [], desc: '', meta: {}, targetDate: null, released: false, vis: 'private', created: F.at || Date.now(), noCloud: true, example: false, archived: false });
+  if (names.length > 1) { c.discs = names.map((n, i) => ({ id: 'd' + i, name: n })); c.discOf = {}; (F.items || []).forEach(i => { if (i.d) c.discOf[tid(i.id)] = 'd' + names.indexOf(i.d); }); } else { delete c.discs; delete c.discOf; }
+  if (F.cover) { const cid = 'lvc' + hash(F.cover).toString(36), k = 'art:' + cid; c.covers = [{ id: cid, added: 0 }]; c.cover = cid;
+    if (!srcs[k]) lvBlob(F.cover, k).then(b => { if (!b) return; srcs[k] = URL.createObjectURL(b); try { lodRegister(cid); } catch (e) { } coRefreshLists(); }); }
+  else if (!F.live && c.cover) { /* link off: the cover we already have stays */ } else { c.covers = []; c.cover = null; }
+  c.co = { pid, live: true, F, fid: F.id, owner: { name: own.name || '', handle: own.handle || '' }, role: 'live', roleName: 'Live album', levels: { songs: F.allowDownload ? 'export' : 'view', tracklist: 'view', coverart: 'view' }, scope: null, upd: F.updated || 0, stub: false, D: null };
+  COV.set(pid, c); return c;
+}
+async function lvLoad(loud) { if (!coIn() || lvLoad.busy) return; lvLoad.busy = true; let changed = false;
+  try { const r = await coApi('GET', '/v1/follows'); if (!r || !r.ok) { if (loud) toast((r && r.error) || 'Couldn’t check your live albums'); return; }
+    const keep = new Set(); for (const F of r.data.follows || []) { const pid = 'lv_' + F.id, sig = JSON.stringify([F.live, F.title, F.artist, F.cover, F.allowDownload, (F.items || []).map(i => [i.id, i.title, i.v, i.d, i.dur, !!i.src])]); keep.add(pid); if (LVSIG.get(pid) !== sig || !COV.has(pid)) { LVSIG.set(pid, sig); lvMat(F); changed = true; } }
+    for (const [id, c] of [...COV]) if (c.co && c.co.live && !keep.has(id)) { COV.delete(id); LVSIG.delete(id); changed = true; if (S.view === 'collection' && S.colId === id) { S.view = 'library'; } }
+    if (changed) coRefreshLists(); if (loud) toast(changed ? 'Live albums updated' : 'Your live albums are up to date');
+  } catch (e) { } finally { lvLoad.busy = false; } }
+function lvBanner(c) { const X = c.co, F = X.F || {}, who = esc(X.owner.name || (X.owner.handle ? '@' + X.owner.handle : '') || F.artist || 'The owner');
+  const why = F.why === 'changed' ? `${who} changed this link to share copies instead, so this album no longer updates.` : `${who} turned this link off, so this album no longer updates.`;
+  return `<div class="co-bar lv-bar${F.live ? '' : ' off'}" role="region" aria-label="Live album"><span class="co-bl lv-bl"><span class="co-bt">${F.live ? `<i class="lv-chip">${ico('live', 13)} LIVE</i>` : `<i class="lv-chip off">${ico('alert', 13)} Not updating</i>`}<b>Live album</b><span>from ${who}</span></span>
+    <small class="lv-sub">${F.live ? `It updates as ${who} changes it. You can listen${F.allowDownload ? ' and save the songs' : ''}. Only ${who} can change it.` : why + ' It stays here as it last was until you remove it. Songs you saved are yours.'}</small></span><span class="grow"></span>
+    ${F.live ? `<button class="btn sm" data-act="co-lvref">${ico('repeat', 14)} Refresh</button>` : ''}<button class="btn sm" data-act="co-lvrm" data-k="${esc(X.fid)}">${ico('x', 14)} Remove from library</button></div>`; }
+async function lvRemove(fid) { const c = COV.get('lv_' + fid); if (!c) return; if (!(await askSure('Remove ' + c.name + ' from your library?', 'You stop following this live album. Songs you saved stay where you saved them.', 'Remove'))) return;
+  const r = await coApi('DELETE', '/v1/follows/' + fid); if (!r || (!r.ok && !/don.t follow/.test(r.error || ''))) return toast((r && r.error) || 'Couldn’t remove it');
+  COV.delete(c.id); LVSIG.delete(c.id); if (S.view === 'collection' && S.colId === c.id) S.view = 'library'; toast('Removed ' + c.name); refresh(); }
+setInterval(() => { try { if (coIn() && !document.hidden) lvLoad(); } catch (e) { } }, 60e3);
+setTimeout(() => { try { lvLoad(); } catch (e) { } }, 9500);
+window.addEventListener('focus', () => { try { if (coIn()) lvLoad(); } catch (e) { } });
 async function coLoadShared(pid) { const r = await coApi('GET', '/v1/collab/p/' + pid); if (!r || !r.ok) return null; const K = coS(); K.sh = { pid, data: r.data }; K.vopen = null; coPic(r.data.owner); coPic({ uid: r.data.me.uid, name: 'You', avatar: r.data.me.pic }); if (r.data.kind !== 'folder') coMat(r.data); return r.data; }
 async function coOpenPage(pid) { const D = await coLoadShared(pid); if (!D) { toast('That project isn\'t available any more'); await coMine().then(coSeed); coRefreshUI(); return false; }
   if (D.kind === 'folder') { const K = coS(); K.shf = pid; K.sh = null; S.view = 'library'; S.libTab = 'shared'; refresh(); return true; }
   closeDrawer(); S.view = 'collection'; S.colId = pid; UI.sel.clear(); UI.selAnchor = null; refresh(); return true; }
 /* the line at the top of the page: who it is, your role, what you can do */
-function coBanner(c) { const X = c.co, D = X.D, K = coS(), lv = X.levels || {}, own = X.owner || {}, fol = (D && D.folders) || [], ca = D && D.areas ? Object.keys(D.areas).filter(a => lv[a] === 'contribute' && fol.some(f => f.area === a)) : [], wait = D && D.areas ? Object.keys(D.areas).filter(a => lv[a] === 'contribute' && !fol.some(f => f.area === a)) : [],
+function coBanner(c) { if (c.co.live) return lvBanner(c); const X = c.co, D = X.D, K = coS(), lv = X.levels || {}, own = X.owner || {}, fol = (D && D.folders) || [], ca = D && D.areas ? Object.keys(D.areas).filter(a => lv[a] === 'contribute' && fol.some(f => f.area === a)) : [], wait = D && D.areas ? Object.keys(D.areas).filter(a => lv[a] === 'contribute' && !fol.some(f => f.area === a)) : [],
     handle = own.handle ? '@' + own.handle : (own.name || 'the owner'), nw = D && D.areas && (D.areas.projectfiles || { items: [] }).items.some(it => coPkNew(c.id, it));
   return `<div class="co-bar" role="region" aria-label="Collaboration"><span class="co-bl"><span class="co-bt"><b>Collaborating</b></span>${X.scope ? '<i class="co-chip">One song only</i>' : ''}${nw ? '<i class="co-chip co-new">New version available</i>' : ''}${D && D.contribs && D.contribs.length ? `<i class="co-chip${D.contribs.some(x => x.status === 'pending' || x.status === 'partial') ? ' st-pending' : ''}" title="What you sent ${esc(own.name || 'the owner')}">${plural(D.contribs.length, 'contribution')}${D.contribs.some(x => x.status === 'pending' || x.status === 'partial') ? ' · waiting for ' + esc(own.name || 'the owner') : ''}</i>` : ''}</span><span class="grow"></span>
     ${ca.map(a => `<button class="btn sm primary" data-act="co-contrib" data-k="${a}">${ico('upload', 14)} Contribute · ${esc(coAreaName(a))}</button>`).join('')}${!ca.length && wait.length ? `<small class="faint co-wait">${esc(own.name || 'The owner')} has not made a folder for your contributions yet</small>` : ''}
@@ -22647,6 +22723,7 @@ function coAct(a, el, e) { const k = el.dataset.k, id = el.dataset.id;
     case 'co-accept': { const code = null; coAccept(k, code); return true; } case 'co-decline': coDecline(k); return true;
     case 'co-ntside': { UI.soc.ntSide = k; if (k === 'projects') { coApi('POST', '/v1/collab/notifications/read', {}).then(() => { coS().unread = 0; }); coSync(true).then(() => socPaintFeed()); } socPaintFeed(); return true; }
     case 'co-review': coReview(el.dataset.p, k); return true; case 'co-decide': coDecide(k); return true;
+    case 'co-lvrm': lvRemove(k); return true; case 'co-lvref': lvLoad(true); return true; /* bh-sharemode */
     case 'co-newfolder': coNewFolder(k); return true; case 'co-lockfolder': coLockFolder(k); return true;
   } return false; }
 setInterval(() => { try { if (coIn() && !document.hidden) coSync(true); } catch (e) { } }, 60e3);
@@ -22659,7 +22736,8 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
   if (el && el.classList && ((el.classList.contains('navbtn') && a === 'nav' && el.dataset.view === S.view && !UI.vw && !(S.view === 'cd' && !S.cd.home) && !(S.view === 'library' && SIDE_TABS.has(S.libTab)) && !(S.view === 'cdplayer' && !UI.cpGrid) && !(S.view === 'store' && UI.ag)) || (el.parentElement && el.parentElement.classList.contains('seg') && el.classList.contains('on') && a !== 'soc-nav'))) return; // already there (Home, Explore and Notifications reload instead)
   const id = el.dataset.id, k = el.dataset.k;
   { const tt = id && trk(id), ac = S.view === 'collection' && col(S.colId), cc = (tt && tt.co && COV.get(tt.co.pid)) || (id && COV.get(id)) || (!(tt || (id && col(id))) && ac && ac.co ? ac : null);
-    if (cc && CO_EDIT_ACTS.has(a)) return toast('This is ' + (cc.co.owner.name || 'the owner') + '\u2019s project, so it can\u2019t be changed here. Use Contribute to send changes.');
+    if (cc && CO_EDIT_ACTS.has(a)) return toast(cc.co.live ? cc.name + ' is a live album from ' + (cc.co.owner.name || 'its owner') + '. You can listen; only they can change it.' : 'This is ' + (cc.co.owner.name || 'the owner') + '\u2019s project, so it can\u2019t be changed here. Use Contribute to send changes.');
+    if (cc && cc.co.live && CO_DL_ACTS.has(a) && !(tt && tt.co ? tt.co.dl : cc.co.F && cc.co.F.allowDownload)) return toast((cc.co.owner.name || 'The owner') + ' hasn\u2019t allowed downloads of ' + cc.name + '.');
     if (cc && CO_DL_ACTS.has(a) && !(tt && tt.co ? tt.co.dl : Object.values(cc.co.levels || {}).includes('export'))) return toast('Your access to ' + cc.name + ' doesn\u2019t include downloads.'); }
   { const ac = S.view === 'collection' && col(S.colId); if (ac && ac.archived && !isMine(ac) && ['add', 'add-track', 'disc-add', 'disc-ren', 'proj-edit', 'proj-artists', 'ctx-cover', 'cover-rm', 'ctx-rmcover', 'bulk-move', 'ctx-deltrack', 'ver-add', 'conv-open', 'feat-open', 'edit'].includes(a)) return toast("Archived projects can't be changed. Use New version."); }
   if (PEND_ACTS.has(a)) { const pc = col(id) || (trk(id) && ownerCol(trk(id))) || (S.view === 'collection' && col(S.colId)); if (pc && pc.srvTok && !isSealed(pc) && srvPending(pc).length) return toast(srvMode(pc) === 'stream' ? 'Download it to this computer first' : 'Wait for the download to finish first'); }

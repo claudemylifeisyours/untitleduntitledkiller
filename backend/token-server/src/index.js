@@ -42,6 +42,7 @@ import { soundcloudRoute } from './soundcloud.js'; // Add to Library by link, So
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
 import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf, checkReleased, checkTitles, songTitles } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
 import { featuresPublic, featuresAdmin } from './features.js'; // the switch for The Stream (owner, 2026-12-01)
+import { shareAdminRoute } from './follow.js';
 import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // group projects: collaborators, roles, contributions (bh-collab, docs/plan-collab.md)
 import { presenceRoute, presenceCleanup } from './presence.js'; // activity status on Social profiles (bh-presence)
 import { communitiesRoute } from './communities.js'; // Communities (migration 036)
@@ -295,6 +296,7 @@ async function route(req, env, ctx) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
     { const fa = await featuresAdmin(env, p, m, body, user, { json, fail }, audit); if (fa) return fa; } // the Features switch (src/features.js)
+    { const sh = await shareAdminRoute(env, p, m, body, url, { json, fail }); if (sh) return sh; } // Share links: modes, owners, followers, take down (src/follow.js)
     { const cr = await collabAdminRoute(env, p, m, body, { json, fail }); if (cr) return cr; } // Collaboration section of the admin panel (src/collab.js)
     { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)
     if (p === '/v1/admin/release' && m === 'POST') {

@@ -586,3 +586,12 @@ CREATE INDEX IF NOT EXISTS lib_events_at ON lib_events(at);
 -- Release date and song titles (migration 044).
 ALTER TABLE releases ADD COLUMN released TEXT;
 ALTER TABLE releases ADD COLUMN titles TEXT NOT NULL DEFAULT '{}';
+
+-- Share modes: project copies and live albums (migration 045).
+ALTER TABLE shares ADD COLUMN mode TEXT NOT NULL DEFAULT '';
+UPDATE shares SET mode = CASE WHEN allow_add = 1 THEN 'project' ELSE 'live' END WHERE kind = 'project';
+DROP INDEX IF EXISTS shares_owner_ref;
+CREATE UNIQUE INDEX IF NOT EXISTS shares_owner_ref ON shares(uid, kind, ref, sel_id, mode);
+CREATE TABLE IF NOT EXISTS share_follows (id TEXT PRIMARY KEY, uid TEXT NOT NULL, share_id TEXT NOT NULL, owner TEXT NOT NULL, at INTEGER NOT NULL, snap TEXT, snap_at INTEGER NOT NULL DEFAULT 0, off_at INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS share_follows_one ON share_follows(uid, share_id);
+CREATE INDEX IF NOT EXISTS share_follows_share ON share_follows(share_id);
