@@ -5695,7 +5695,9 @@ function wmRender() {
 function wmPaint(full) {
   wmBadge(); const root = document.getElementById('wm'); if (!root || !WM) return;
   document.documentElement.classList.toggle('wm-conv', WM.st === 'ready' && !!WM.open);
-  if (WM.st !== 'ready') { root.className = 'wm setup'; root.innerHTML = '<section class="wm-s">' + header('Messages') + wmSetupHTML() + '</section>'; wmWireSetup(); return; }
+  if (WM.st !== 'ready') { const keep = [...root.querySelectorAll('.wm-setup input')].map(i => [i.id, i.value, document.activeElement === i]).filter(x => x[0] && x[1]); /* a repaint (backup info arriving) never wipes a PIN being typed (bh-stable) */
+    root.className = 'wm setup'; root.innerHTML = '<section class="wm-s">' + header('Messages') + wmSetupHTML() + '</section>';
+    for (const [id, v, f] of keep) { const i = document.getElementById(id); if (i && !i.value) { i.value = v; if (f) i.focus(); } } wmWireSetup(); return; }
   if (!document.getElementById('wm-l')) { root.innerHTML = '<section class="wm-l" id="wm-l"></section><section class="wm-c" id="wm-c"></section>'; }
   root.className = 'wm' + (WM.open ? ' open' : ''); wmPaintList(); const ce = $('#wm-c'), c = WM.open && wmChat(WM.open);
   if (full || !c || !ce || ce.dataset.chat !== wmConvKey(c)) wmPaintConv(); }
