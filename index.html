@@ -157,7 +157,7 @@ h1 { font-size: 36px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1
 
 /* track rows */
 .row[data-row="col"] .c-add { font-size: 12px; color: var(--ink3); text-align: center; white-space: nowrap; overflow: hidden; }
-.colhead, .row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 142px 104px 64px 50px 36px; gap: 12px; align-items: center; }
+.colhead, .row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 142px 132px 64px 50px 36px; gap: 12px; align-items: center; }
 .row .c-add { font-size: 12px; color: var(--ink3); text-align: left; white-space: nowrap; overflow: hidden; }
 .row .hov { overflow: hidden; text-overflow: ellipsis; text-align: right; opacity: 0; transform: translateX(6px); transition: opacity .2s, transform .3s var(--ease); white-space: nowrap; }
 .row:hover .hov, .row:focus-within .hov { opacity: 1; transform: none; }
@@ -424,6 +424,14 @@ textarea.field { resize: vertical; }
 .zd-ut { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--panel2); border: 1px solid var(--line); }
 .zd-ut > span { flex: 1; display: flex; flex-direction: column; min-width: 0; } .zd-ut small { color: var(--ink2); font-size: 13px; }
 .ut-row { flex-wrap: nowrap; } .ut-row .field { flex: 1; min-width: 0; } .ut-row .btn { flex: none; }
+/* bh-linkhist: Conversion history in the Convert window, the source icon on song rows */
+.cvh { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .cvh-head { display: flex; align-items: center; gap: 8px; } .cvh-head .lab { margin: 0; } .cvh-head small { font-size: 12.5px; }
+.cvh-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 236px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.cvh-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--field); border: 1px solid transparent; min-width: 0; } .cvh-row.pin { border-color: var(--line); }
+.cvh-ic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--panel); color: var(--ink); } .cvh-ic svg { width: 18px; height: 18px; }
+.cvh-t { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; } .cvh-t b, .cvh-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cvh-t b { font-size: 14px; color: var(--ink); } .cvh-t small { font-size: 12px; color: var(--ink2); }
+.cvh-row .btn.sm { flex: none; } .cvh-pin.on { color: var(--ink); font-weight: 700; } .cvh-pin.on svg { fill: currentColor; } .cvh-rm { flex: none; width: 30px; height: 30px; } .cvh-empty { margin: 8px 0 0; }
+.srcb { color: var(--ink2); } .srcb:hover { color: var(--ink); } .srcb svg { width: 18px; height: 18px; } .tcard .tc-foot .srcb { display: inline-grid; place-items: center; }
 .lk-sec { margin: 12px 0 8px; padding: 12px 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } .lk-kind { margin-top: 8px; align-items: center; gap: 10px; } .lk-st { margin: 6px 0 0; color: var(--ink2); min-height: 1.5em; } .lk-st.err { color: var(--ink); font-weight: 600; }
 .ug-body { margin-top: 10px; min-height: 120px; } .ug-wait { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); } .ug-wait small { display: block; color: var(--ink2); margin-top: 2px; } .ug-wait.err { border-color: var(--ink3); }
 .ug-spin { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--panel3); border-top-color: var(--acc); animation: ugs .9s linear infinite; } @keyframes ugs { to { transform: rotate(360deg); } }
@@ -821,7 +829,7 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .dk-bar { display: flex; justify-content: flex-end; padding: 2px 10px 6px; } .dk-bar .sv-seg button { font-size: 13px; }
 .cuts-list.dk-sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; padding: 8px 10px 12px; } .dk-sgrid > .dk-bar, .dk-sgrid > .cuts-empty, .dk-sgrid > .inst-add { grid-column: 1 / -1; }
 .dk-sgrid > .row.tcard { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); content-visibility: visible; min-width: 0; opacity: 1; }
-.cuts-list.dk-scols { column-width: 520px; column-gap: 28px; } .dk-scols > .dk-bar, .dk-scols > .inst-add { column-span: all; } .dk-scols > .row { break-inside: avoid; }
+.cuts-list.dk-scols { column-width: 520px; column-gap: 28px; } .dk-scols > .dk-bar, .dk-scols > .inst-add { column-span: all; } .dk-scols > .row { break-inside: avoid; } @media (min-width: 760.02px) { .cuts-list.dk-scols > .row { grid-template-columns: 36px minmax(0, 1fr) 116px 58px 46px 32px; } .cuts-list.dk-scols > .row .hov { display: none; } } /* a folder's list column is narrow: like a disc column, no BPM/key, so the title has room */
 
 /* the folder deck: pills that wrap, each folder's contents open full width below the pills */
 .drawers.deck { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; } .drawers.deck .cuts-h { order: 1; max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .drawers.deck .cuts-list { order: 2; flex: 1 1 100%; min-width: 0; margin: 0; box-sizing: border-box; }
@@ -1293,7 +1301,7 @@ img { -webkit-user-drag: none; }
 .list.discs-on > .disc-add, .list.discs-on > .pfoot, .list.discs-on > .drawers { grid-column: 1 / -1; } /* bh-instrumentals: the drawers span the discs too */
 .discol { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-bottom: 8px; border-radius: 12px; } .discol.over, .discol:has(> .dischead.over) { background: var(--hover); }
 .discol .dischead { margin-top: 0; }
-.discol .row { grid-template-columns: 36px minmax(0, 1fr) 92px 58px 46px 32px; } .discol .row .hov { display: none; } .list.ro .discol .row .c-add { display: none; }
+.discol .row { grid-template-columns: 36px minmax(0, 1fr) 116px 58px 46px 32px; } .discol .row .hov { display: none; } .list.ro .discol .row .c-add { display: none; }
 .colhead:has(+ .list.discs-on) { display: none; }
 /* All songs: song folders, list or grid (bh-songs) */
 .songtools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 4px 0 10px; }
@@ -6908,7 +6916,7 @@ function rowHTML(t, i, inCol) {
     <button class="rowplay ${inCol ? '' : 'nonum'}" data-act="play" data-id="${t.id}" aria-label="${on && S.playing ? 'Pause' : 'Play'} ${esc(t.title)}">${inCol ? `<span class="num">${i + 1}</span>` : ''}${on && S.playing ? `<span class="eqb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : ''}${ico(on && S.playing ? 'pause' : 'play', 16)}</button>
     <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}${srvNewTag(t)}</span></span>
     <span class="mono hov">${[t.bpm ? t.bpm + ' BPM' : '', t.key ? esc(t.key) : ''].filter(Boolean).join(' · ')}</span>
-    <span class="stw"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${dawBadge(t)}</span>
+    <span class="stw"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${dawBadge(t)}${srcBadge(t)}</span>
     <span class="c-add mono" title="Date of the version that plays (${esc(t.ver && t.ver !== t.id ? ((t.versions || []).find(x => x.id === t.ver) || {}).name || 'Version' : 'Original')})">${(v => { const ts = v && v.added || (!v && t.added); return ts ? dayFmt(ts, new Date(ts).getFullYear() !== new Date().getFullYear()) : addedOn(t); })(t.ver && t.ver !== t.id ? (t.versions || []).find(x => x.id === t.ver) : null)}</span>
     <span class="mono c-dur">${fmt(verDur(t))}</span>
     <span class="acts"><button class="ico" data-act="row-menu" data-id="${t.id}" aria-label="More options for ${esc(t.title)}" title="More">${ico('dots', 18)}</button></span>
@@ -7276,7 +7284,7 @@ function undesListHTML() { const f = UI.udDir && cutDirs().find(x => x.id === UI
   return G.map(g => `<section class="ud-g">${g.c ? `<button class="ud-h" data-act="col" data-id="${g.c.id}" title="Open ${esc(g.c.name)}"><span class="ud-cov" style="${pcov(g.c, 44)}"${covAt(g.c, 44)}></span><b>${esc(g.c.name)}</b><small>${plural(g.ids.length, 'song')}</small></button>` : `<div class="ud-h ud-none"><span class="ud-cov">${ico('folder', 18)}</span><b>Not in a project</b><small>${plural(g.ids.length, 'song')}</small></div>`}${g.ids.map((id, i) => udRow(trk(id), i, g.c && g.c.id, '')).join('')}</section>`).join('')
     || `<div class="empty"><p><b>No undesignated songs</b></p><p class="faint">Songs you move to a project’s Undesignated drawer show here, grouped by project.</p></div>`; }
 function udMenu(t, cid) { const c = col(cid) || udHome(t.id), f = udDirOf(t.id), on = S.cur === t.id && S.playing, others = S.cols.filter(o => dgEditable(o) && o !== c);
-  return [{ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t), { sep: 1 },
+  return [{ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t), ...srcItems(t), { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, icon: 'sheet' }, { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, { sep: 1 },
     ...exportItems(t), { sep: 1 },
     ...(c ? [{ label: 'Move to tracklist', act: 'ud-tl', id: t.id, k: c.id, icon: 'up' }, { label: 'Move to instrumentals', act: 'ud-inst', id: t.id, k: c.id, icon: 'wave' }] : []),
@@ -7476,7 +7484,7 @@ function songCard(t) { const on = S.cur === t.id, live = on && S.playing, L = ma
   return `<div class="row tcard ${on ? 'playing' : ''} ${live ? 'live' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''} ${UI.hlNew && UI.hlNew.has(t.id) ? 'hl-new' : ''}" draggable="true" data-id="${t.id}" data-row="lib">
     <span class="tc-art" style="${tcov(t)}"><button class="rowplay tc-play" data-act="play" data-id="${t.id}" aria-label="${live ? 'Pause' : 'Play'} ${esc(t.title)}">${ico(live ? 'pause' : 'play', 18)}</button></span>
     <span class="meta"><b title="${esc(dispTitle(t))}">${instTitle(t)}</b><span>${esc([dispArtist(t), fmt(verDur(t))].filter(Boolean).join(' · '))}</span>${srcChip(t, 'card')}</span>
-    <span class="tc-foot"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${L ? dawBadge(t) : window.tpDesktop && tpDesktop.proj ? `<button class="dawb tc-link" data-act="tr-daw" data-id="${t.id}" title="Link DAW session" aria-label="Link DAW session">${ico('link', 14)}</button>` : ''}<button class="ico" data-act="row-menu" data-id="${t.id}" aria-label="More options for ${esc(t.title)}" title="More">${ico('dots', 18)}</button></span>
+    <span class="tc-foot"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${L ? dawBadge(t) : window.tpDesktop && tpDesktop.proj ? `<button class="dawb tc-link" data-act="tr-daw" data-id="${t.id}" title="Link DAW session" aria-label="Link DAW session">${ico('link', 14)}</button>` : ''}${srcBadge(t)}<button class="ico" data-act="row-menu" data-id="${t.id}" aria-label="More options for ${esc(t.title)}" title="More">${ico('dots', 18)}</button></span>
   </div>`; }
 function libSummary() {
   const songsOf = cs => { const ids = new Set(cs.flatMap(c => c.tracks)); return S.tracks.filter(t => ids.has(t.id)); };
@@ -7905,7 +7913,8 @@ function openModal(kind, id, x = {}) {
     <p class="faint small" style="margin:6px 0 0">Any audio or video file. Video keeps only its sound. Tags and cover art are kept where the format allows.</p>
     <div class="two"><div><label class="lab" for="cv-dest">Save to</label><div class="sel box wide"><select id="cv-dest">${desk ? `<option value="folder" ${x.colId ? '' : 'selected'}>A folder on this computer…</option>` : ''}<option value="newproj" title="Named after the playlist, link or first file">New project</option><option value="songs">All songs</option>${S.cols.filter(c => !isMine(c) && !isFolder(c) && !c.archived).map(c => `<option value="${c.id}" ${x.colId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
     <div id="cv-placew" ${x.colId ? '' : 'hidden'}><label class="lab" for="cv-place">Put it in</label><div class="sel box wide"><select id="cv-place"><option value="inst" selected>Instrumentals</option><option value="cuts">Undesignated</option><option value="tracks">The tracklist</option></select></div></div></div>
-    <p class="faint small" id="cv-st" role="status" style="margin:8px 0 0"></p>`;
+    <p class="faint small" id="cv-st" role="status" style="margin:8px 0 0"></p>
+    <div class="cvh" id="cvh">${cvhHTML()}</div>`;
   } else if (kind === 'addtrack') {
     const c = col(id);
     h = `<h2>Add a track to ${esc(c.name)}</h2>
@@ -21198,7 +21207,8 @@ async function convRun() {
       }
       if (UI.convCancel) throw new Error('cancelled');
       if (dest === 'folder') { const r = await tpDesktop.conv.save(title + '.' + ext, new Uint8Array(await out.arrayBuffer()), S.convDir || '', !S.convDir); if (!r) throw new Error('No folder chosen'); S.convDir = r.dir; save(); last = r.file; }
-      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest, dest === 'songs' || dest === 'newproj' ? 'tracks' : cvPlace, ext); if (last && last.id) cvNew.push(last.id);
+      else last = await addAudioBlob(out, title, dest === 'songs' ? null : dest === 'newproj' ? npFor(j.r, title) : dest, dest === 'songs' || dest === 'newproj' ? 'tracks' : cvPlace, ext); if (last && last.id) { cvNew.push(last.id); last.src = { file: String(j.file.name).slice(0, 200) }; }
+      { const dc = dest === 'folder' ? null : dest === 'newproj' ? np : col(dest); cvhAdd({ file: j.file.name, title, n: 1, where: dest === 'folder' ? (S.convDir || '').split(/[\\/]/).pop() || 'A folder' : dc ? dc.name + (dest === 'newproj' ? '' : cvPlace === 'inst' ? ' › Instrumentals' : cvPlace === 'cuts' ? ' › Undesignated' : '') : 'All songs', colId: dc ? dc.id : '' }); } /* bh-linkhist */
       done++; upStep(j.k, 'done');
     } catch (e) { upStep(j.k, 'err'); if (e && e.message === 'cancelled') { UI.convCancel = true; continue; } toast(e.message || String(e)); }
   }
@@ -21833,6 +21843,7 @@ const LK_UT_UNK = 'lk-ut-unknown';
    SoundCloud and chooses the files here; they get the playlist's titles, order and cover (UI.lkPeek). */
 function lkPickOffer(link, P) {
   const e = $('#lk-st'); if (!e) return; UI.lkLink = link; UI.lkPeek = P || null; e.classList.remove('err');
+  cvhAdd({ url: lkHttps(link), title: P ? P.title : '', n: 0, where: '' }); cvhPaint(); /* remembered now; the count and the project come when the files are chosen */
   const href = esc(P && P.url ? P.url : /^https?:\/\//.test(link) ? link : 'https://' + link);
   e.innerHTML = P ? `<span>SoundCloud only lets people signed in to SoundCloud download songs. ${P.free === P.all ? (P.all === 1 ? 'The song in' : `All ${P.all} songs in`) : `${P.free} of the ${P.all} songs in`} ${esc(P.title)} ${P.free === 1 ? 'is' : 'are'} free to download. Download ${P.free === 1 ? 'it' : 'them'} on SoundCloud, then choose the files here.</span><span class="crow" style="margin-top:8px"><a class="btn sm" href="${href}" target="_blank" rel="noopener">${ico('link', 14)} Open on SoundCloud</a><button class="btn sm primary" data-act="lk-zip">${ico('upload', 14)} Choose the files…</button></span>`
     : `<span>Untitled doesn't let other apps read its links. Open the project on Untitled, download it, then choose the .zip here.</span><span class="crow" style="margin-top:8px"><a class="btn sm" href="${href}" target="_blank" rel="noopener">${ico('link', 14)} Open in Untitled</a><button class="btn sm primary" data-act="lk-zip">${ico('upload', 14)} Choose the .zip…</button></span>`;
@@ -21850,6 +21861,7 @@ function lkZipPick() {
     await importZipInto(c, fs);
     if (!(c.tracks || []).length) { S.cols = S.cols.filter(x => x !== c); save(); refresh(); return toast(P ? 'No songs were found in those files, so nothing was added.' : 'No songs were found in that zip, so nothing was added.'); }
     if (P && P.tracks.length) { const M = utMatch(c, P.tracks), ids = M.map.filter(m => m.tid).map(m => { const t = trk(m.tid); if (t) t.title = m.title; return m.tid; }); if (ids.length) c.tracks = ids.concat(M.extra); } // the playlist's order and titles
+    if (UI.lkLink) { const tag = srcTagFor(UI.lkLink, P ? 'SoundCloud' : 'Untitled'); if (tag) c.tracks.forEach(id => { const t = trk(id); if (t && !t.src) t.src = { ...tag.src }; }); cvhAdd({ url: lkHttps(UI.lkLink), title: c.name, n: c.tracks.length, where: c.name, colId: c.id }); }
     S.view = 'collection'; S.colId = c.id; save(); refresh(); toast(`${c.name} was added with ${plural(c.tracks.length, 'song')}.${(c.covers || []).length ? '' : ' Add a cover from the project page.'}`); };
   inp.click();
 }
@@ -21862,7 +21874,7 @@ async function lkFile(path) { // one song's file through the worker: { blob, ext
 }
 /* what the worker read, as { src, title, artist, cover, tracks: [{ title, artist, audio }], skipped: [{ title, why }] }, or an Error with the one line to show */
 function lkRead(d, ut) {
-  d = d || {}; const tracks = (Array.isArray(d.tracks) ? d.tracks : []).filter(t => t && typeof t.title === 'string').map(t => ({ title: t.title.trim().slice(0, 200) || 'Untitled', artist: String(t.artist || d.artist || '').trim().slice(0, 120), audio: typeof t.audio === 'string' ? t.audio : '' }));
+  d = d || {}; const tracks = (Array.isArray(d.tracks) ? d.tracks : []).filter(t => t && typeof t.title === 'string').map(t => ({ title: t.title.trim().slice(0, 200) || 'Untitled', artist: String(t.artist || d.artist || '').trim().slice(0, 120), audio: typeof t.audio === 'string' ? t.audio : '', page: typeof t.page === 'string' && /^https:\/\/(www\.|m\.)?soundcloud\.com\/\S+$/.test(t.page) ? t.page.slice(0, 500) : '' }));
   if (ut && !d.canImport) throw new Error(d.downloads === false || d.accounts === true ? LK_UT_NO : LK_UT_UNK); /* null: the page could not be read (Untitled's browser check stops servers) */
   if (!ut && d.direct === false) { /* SoundCloud: the person downloads the free songs there (see lkPickOffer) */
     const all = tracks.length + (Array.isArray(d.skipped) ? d.skipped.length : 0); if (!tracks.length) throw new Error('None of the songs in that playlist are free to download, so nothing was added.');
@@ -21891,13 +21903,14 @@ async function lkImport(res, kind, link) {
     for (const j of jobs) {
       upStep(j.k, 'up');
       try {
-        const g = await lkFile(j.audio); if (!g || !g.blob || !g.blob.size) throw new Error('empty'); const ext = String(g.ext || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3', f = new File([g.blob], safeName(j.title) + '.' + ext, { type: g.blob.type || '' }), t = newTrack(f, j.title, j.artist), url = URL.createObjectURL(f);
+        const g = await lkFile(j.audio); if (!g || !g.blob || !g.blob.size) throw new Error('empty'); const ext = String(g.ext || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3', f = new File([g.blob], safeName(j.title) + '.' + ext, { type: g.blob.type || '' }), t = newTrack(f, j.title, j.artist, srcTagFor(j.page || res.url || link, res.src)), url = URL.createObjectURL(f);
         await DB.put(t.id, f); t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); c.tracks.push(t.id); added.push([t, f]);
         if (!made) { S.cols.push(c); made = true; } upStep(j.k, 'done');
       } catch (e) { failed.push(j.title); upStep(j.k, 'err'); }
     }
   } finally { upEnd(); setTimeout(() => { UP.force = false; }, 6000); }
   if (!added.length) { toast('Nothing could be downloaded, so nothing was added.'); return; }
+  cvhAdd({ url: lkHttps(link || res.url), title: res.title, n: added.length, where: c.name, colId: c.id }); /* conversion history */
   save(); queueAnalysis(added.map(([t]) => keyOf(t))); copyToDataFolder(c, added);
   UI.lkRes = { id: c.id, name: c.name, n: added.length, skipped: [...res.skipped, ...failed.map(title => ({ title, why: 'It could not be downloaded' }))], src: res.src, kind };
   S.view = 'collection'; S.colId = c.id; refresh(); toast(`Added ${plural(added.length, 'song')} to ${c.name}`);
@@ -21908,6 +21921,53 @@ function lkDoneHTML() {
   return `<h2>Added to your Library</h2><p class="faint">${esc(plural(R.n, 'song'))} added to the ${R.kind === 'album' ? 'album' : 'project'} <b>${esc(R.name)}</b>.${R.skipped.length ? ` ${esc(plural(R.skipped.length, 'song'))} ${R.skipped.length === 1 ? 'was' : 'were'} not added:` : ''}</p>
     ${R.skipped.length ? `<ol class="zd-list lk-skip">${R.skipped.slice(0, 40).map(x => `<li><b>${esc(x.title)}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>${R.skipped.length > 40 ? `<p class="faint small">and ${plural(R.skipped.length - 40, 'more song')}</p>` : ''}` : ''}`;
 }
+/* ---------- bh-linkhist: Conversion history and where a song came from ----------
+   Every link used in Add to Library by link (Untitled or SoundCloud) and every converted file is remembered in S.prefs.convHist:
+   { id, url | file, title, site ('untitled' | 'soundcloud' | 'file'), at, n (songs added), where (project name), colId, pin }. The Convert window lists
+   it under Conversion history: Use (puts the link back in the box), Save (pinned: stays on top and is never trimmed), Remove, Clear history (unsaved only).
+   At most CVH_MAX unsaved entries are kept, newest first. A link used again moves to the top and keeps its Save.
+   A song that came from a link carries t.src = { url, site } (the song's own SoundCloud page when the playlist gives it, else the link used): its
+   site icon shows next to the DAW icon on song rows and cards (tracklist, Undesignated, Instrumentals, Alternates, All songs), in its own place, and
+   clicking it opens the link in the browser. A converted file carries t.src = { file } (no icon). Only https links are kept or opened. */
+const CVH_MAX = 200;
+const SRC_SITES = { soundcloud: 'SoundCloud', untitled: 'Untitled' };
+const SRC_SVG = { soundcloud: '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 18H18a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 8.5 9.2"/><path d="M5.5 11v7"/><path d="M2.5 13v5"/></svg>',
+  untitled: '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8.8 8v4.6a3.2 3.2 0 0 0 6.4 0V8"/></svg>',
+  file: '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10 17.5a1.5 1.5 0 1 1-1.5-1.5H10v-5l4 1"/></svg>' };
+const lkHttps = link => { const u = String(link || '').trim(); return !u ? '' : /^https:\/\//i.test(u) ? u : /^[a-z]+:/i.test(u) ? '' : 'https://' + u; };
+const srcSiteOf = url => LK_SC.test(url || '') ? 'soundcloud' : LK_UT.test(url || '') ? 'untitled' : '';
+/* newTrack's extra for a song from a link: { src: { url, site } }, or {} for a link that is not https Untitled / SoundCloud */
+function srcTagFor(link, site) { const url = lkHttps(link).slice(0, 500), k = srcSiteOf(url); if (!/^https:\/\//.test(url) || !k) return {}; return { src: { url, site: k } }; }
+const srcLink = t => { const s = t && t.src; return s && typeof s.url === 'string' && /^https:\/\/\S+$/.test(s.url) && SRC_SITES[s.site] && srcSiteOf(s.url) === s.site ? s : null; };
+const srcLabel = s => 'From ' + SRC_SITES[s.site] + ': ' + s.url;
+const srcBadge = t => { const s = srcLink(t); return s ? `<button class="dawb srcb srcb-${s.site}" data-act="lksrc-open" data-id="${esc(t.id)}" title="${esc(srcLabel(s))}" aria-label="${esc(srcLabel(s) + '. Open the link')}">${SRC_SVG[s.site]}</button>` : ''; };
+const srcItems = t => { const s = srcLink(t); return s ? [{ label: 'Source link', svg: SRC_SVG[s.site], kbd: SRC_SITES[s.site], sub: [{ head: s.url.replace(/^https:\/\/(www\.)?/, '').slice(0, 60) }, { label: 'Open on ' + SRC_SITES[s.site], act: 'lksrc-open', id: t.id, icon: 'link' }, { label: 'Copy link', act: 'lksrc-copy', id: t.id, icon: 'copy' }] }] : []; };
+function srcOpen(t) { const s = srcLink(t); if (!s) return; try { window.open(s.url, '_blank', 'noopener'); } catch (e) { } } /* the shell opens web links in the default browser */
+async function srcCopy(t) { const s = srcLink(t); if (!s) return; try { await navigator.clipboard.writeText(s.url); toast('Link copied'); } catch (e) { toast('Couldn\'t copy the link'); } }
+const cvhList = () => { const P = S.prefs || (S.prefs = {}); if (!Array.isArray(P.convHist)) P.convHist = []; return P.convHist; };
+const cvhKey = x => x.url ? 'u:' + x.url.toLowerCase() : 'f:' + String(x.file || '').toLowerCase() + '|' + (x.colId || x.where || '');
+const cvhSorted = () => { const L = cvhList().filter(x => x && (x.url || x.file)); return [...L.filter(x => x.pin).sort((a, b) => (b.at || 0) - (a.at || 0)), ...L.filter(x => !x.pin).sort((a, b) => (b.at || 0) - (a.at || 0))]; };
+function cvhTrim() { const L = cvhSorted(), un = L.filter(x => !x.pin); S.prefs.convHist = [...L.filter(x => x.pin), ...un.slice(0, CVH_MAX)]; }
+/* e: { url } or { file }, plus title, n, where, colId. A link already in the list is updated and moves to the top. */
+function cvhAdd(e) { if (!e) return; if (e.url) { e.url = lkHttps(e.url).slice(0, 500); if (!/^https:\/\//.test(e.url) || !srcSiteOf(e.url)) return; } else if (!e.file) return;
+  const L = cvhList(), k = cvhKey(e), old = L.find(x => x && cvhKey(x) === k);
+  const it = { ...(old || {}), id: old ? old.id : 'h' + uid() + uid(), ...(e.url ? { url: e.url, site: srcSiteOf(e.url) } : { file: String(e.file).slice(0, 200), site: 'file' }), title: String(e.title || (old && old.title) || '').slice(0, 160), at: Date.now(),
+    n: e.n || (old && !e.where ? old.n : 0) || 0, where: String(e.where || (old && old.where) || '').slice(0, 120), colId: e.colId || (old && !e.where ? old.colId : '') || '', pin: !!(old && old.pin) };
+  S.prefs.convHist = [it, ...L.filter(x => x !== old)]; cvhTrim(); save(); }
+const cvhAgo = at => { const d = Date.now() - (at || 0); return d < 60e3 ? 'just now' : d < 3600e3 ? Math.floor(d / 60e3) + ' min ago' : d < 86400e3 ? Math.floor(d / 3600e3) + ' h ago' : dayFmt(at, new Date(at).getFullYear() !== new Date().getFullYear()); };
+function cvhRowHTML(x) { const site = x.site === 'file' ? 'File' : SRC_SITES[x.site] || 'Link', main = x.title || (x.url ? x.url.replace(/^https:\/\/(www\.)?/, '') : x.file);
+  const sub = [x.n ? plural(x.n, 'song') + (x.where ? ' › ' + x.where : '') : x.url ? 'Not added yet' : '', cvhAgo(x.at), x.url ? x.url.replace(/^https:\/\/(www\.)?/, '') : x.file].filter(Boolean).join(' · ');
+  return `<li class="cvh-row${x.pin ? ' pin' : ''}" data-k="${esc(x.id)}"><span class="cvh-ic srcb-${esc(x.site)}" title="${esc(site)}" aria-hidden="true">${SRC_SVG[x.site] || SRC_SVG.file}</span><span class="cvh-t"><b title="${esc(main)}">${esc(main)}</b><small title="${esc(x.url || x.file || '')}">${esc(sub)}</small></span>
+    ${x.url ? `<button class="btn sm" data-act="cvh-use" data-k="${esc(x.id)}" title="Put this link in the box above">${ico('undo', 13)} Use</button>` : ''}<button class="btn sm cvh-pin${x.pin ? ' on' : ''}" data-act="cvh-pin" data-k="${esc(x.id)}" aria-pressed="${!!x.pin}" title="${x.pin ? 'Saved: stays at the top. Click to unsave' : 'Save: keep it at the top, never cleared'}">${ico('star', 13)} ${x.pin ? 'Saved' : 'Save'}</button><button class="ico cvh-rm" data-act="cvh-rm" data-k="${esc(x.id)}" aria-label="Remove ${esc(main)} from the history" title="Remove">${ico('x', 15)}</button></li>`; }
+function cvhHTML() { const L = cvhSorted(), un = L.filter(x => !x.pin).length;
+  return `<div class="cvh-head"><span class="lab">Conversion history</span><small class="faint">${L.length ? plural(L.length, 'item') : ''}</small><span class="grow"></span><button class="btn sm" data-act="cvh-clear" ${un ? '' : 'disabled'} title="Remove everything that is not saved">${ico('trash', 13)} Clear history</button></div>
+    ${L.length ? `<ol class="cvh-list">${L.map(cvhRowHTML).join('')}</ol>` : '<p class="faint small cvh-empty">Links you add and files you convert show here, so you can use them again.</p>'}`; }
+function cvhPaint() { const e = $('#cvh'); if (e) e.innerHTML = cvhHTML(); }
+function cvhAct(a, k) { const L = cvhList(), x = L.find(o => o && o.id === k);
+  if (a === 'cvh-use') { if (!x || !x.url) return; const i = $('#lk-url'); if (i) { i.value = x.url; i.focus(); } const st = $('#lk-st'); if (st) { st.classList.remove('err'); st.textContent = 'Choose Convert to add it to your Library.'; } return; }
+  if (a === 'cvh-pin') { if (!x) return; x.pin = !x.pin; cvhTrim(); save(); cvhPaint(); return; }
+  if (a === 'cvh-rm') { S.prefs.convHist = L.filter(o => o !== x); save(); cvhPaint(); return; }
+  if (a === 'cvh-clear') { const n = L.filter(o => o && !o.pin).length; if (!n) return; S.prefs.convHist = L.filter(o => o && o.pin); save(); cvhPaint(); toast(`Cleared ${plural(n, 'item')} from the history. Saved ones stay.`); } }
 /* ---------- bh-utgrid: the Untitled dialog (Match to an Untitled link, Download project) ----------
    Paste a link, or leave it empty to browse your own Untitled library, and what was found shows as a grid of project cards (cover, title, artist, songs).
    Click a card, then Match to <this project> (the review-and-apply flow, utmatch) or Download project (a new Album or Project, lkImport: only when the owner
@@ -23392,6 +23452,9 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cv-pick': { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = CV_ACCEPT; inp.onchange = () => { UI.convFiles = [...inp.files]; const s2 = $('#cv-files'); if (s2) s2.textContent = UI.convFiles.map(f => f.name).join(', '); }; inp.click(); break; }
     case 'cv-ok': if ((($('#lk-url') || {}).value || '').trim()) { lkGo(); break; } if (!UI.convBusy) convRun(); break; /* owner: one Convert button; a link in Add to Library by link is added to the Library */
     case 'lk-zip': lkZipPick(); break;
+    case 'cvh-use': case 'cvh-pin': case 'cvh-rm': case 'cvh-clear': cvhAct(a, k); break; /* bh-linkhist */
+    case 'lksrc-open': srcOpen(trk(id)); break;
+    case 'lksrc-copy': srcCopy(trk(id)); break;
     case 'cv-cancel': UI.convCancel = true; ffaCancel(); el.disabled = true; el.textContent = 'Cancelling…'; break;
     case 'lk-go': lkGo(); break; /* bh-linkadd */
     case 'lk-kind': { $$('#modal [data-act="lk-kind"]').forEach(b => b.classList.toggle('on', b === el)); S.lkKind = k; applySlides(); break; }
@@ -24414,7 +24477,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place];
   return [so || ap ? { head: dispTitle(t) + (so ? ' (' + instName(so) + ')' : '') + (ap ? ' (alternate of ' + instName(ap) + ')' : ''), headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
-    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t),
+    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t), ...srcItems(t),
     ...(srvVerItem(t) ? [{ label: 'Change version', icon: 'vers', kbd: srvVerName(srvVerItem(t).versions.find(v => v.id === srvVerItem(t).current) || {}), sub: srvVerMenu(t) }] : [{ label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }]), /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'ds-open', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' },
     { label: 'Notes…', act: 'tr-notes', id: t.id, icon: 'edit', kbd: dsCur(t).note ? '1 note' : '' }, /* owner: Notes in the song menu */
@@ -24474,7 +24537,7 @@ function dsHTML(id, x) {
       card([ro ? '' : row('ds-edit', 'edit', 'Edit song'), row('ds-meta', 'list', 'Details & credits'), ro ? '' : row('ds-notes', 'sheet', 'Notes', { small: dsCur(t).note ? '1 note' : '', more: 1 }), ro ? '' : row('ds-replace', 'upload', 'Replace audio'), stems && !ro ? row('ds-stems', 'wave', 'Split stems') : '']),
       card([row('ds-queue', 'next', 'Add to queue'), row('ds-insights', 'chart', 'Insights', { small: plural(t.plays || 0, 'play'), more: 1 })]),
       card([row('ds-export', 'save', 'Export…'), here ? row('ds-move', 'move', 'Move', { more: 1 }) : '', ro ? '' : row('ds-dup', 'copy', 'Duplicate', { more: 1 })]),
-      card([window.tpDesktop && tpDesktop.proj && !ro ? ((L => L ? row('ds-daw', DAW_SVG[L.daw] || 'play', `Open in ${dawName(L.daw)}`) : row('ds-daw', 'link', 'Link DAW session', { more: 1 }))((t.links || [])[t.linkDef] || (t.links || [])[0])) : '', ro ? '' : row('ds-tm', 'folder', 'Track Menu', { small: [((t.versions || []).length ? plural((t.versions || []).length + 1, 'version') : ''), ((t.links || []).length ? plural((t.links || []).length, 'project file') : '')].filter(Boolean).join(' · '), more: 1 })]),
+      card([window.tpDesktop && tpDesktop.proj && !ro ? ((L => L ? row('ds-daw', DAW_SVG[L.daw] || 'play', `Open in ${dawName(L.daw)}`) : row('ds-daw', 'link', 'Link DAW session', { more: 1 }))((t.links || [])[t.linkDef] || (t.links || [])[0])) : '', srcLink(t) ? row('ds-src', SRC_SVG[srcLink(t).site], 'Source link', { small: SRC_SITES[srcLink(t).site], more: 1 }) : '', ro ? '' : row('ds-tm', 'folder', 'Track Menu', { small: [((t.versions || []).length ? plural((t.versions || []).length + 1, 'version') : ''), ((t.links || []).length ? plural((t.links || []).length, 'project file') : '')].filter(Boolean).join(' · '), more: 1 })]),
       card([inCol && !ro ? row('tr-remove', 'x', 'Remove from project') : '', ro ? '' : row('tr-delete', 'trash', 'Delete', { danger: 1, confirm: 'Click again to delete' })])].join('');
     return `<div class="ds ds-main"><section class="ds-l"><span class="ds-lx">${X}</span><span class="ds-cd" aria-hidden="true"><span class="ds-disc cmark ${S.cur === t.id && S.playing ? 'on' : ''}" style="--m:${cmarkMask()}"></span></span><h2 class="ds-title">${esc(dispTitle(t))}</h2>
       <p class="ds-meta">${esc([verDur(t) ? dsLen(verDur(t)) : '', dsKeyTxt(t.key), t.bpm ? t.bpm + ' BPM' : ''].filter(Boolean).join(' • '))}</p>${srcChip(t, 'src-ds')}
@@ -24585,6 +24648,7 @@ function dsAct(a, el, id, k) {
     case 'ds-share': openShare('track', t.id); break;
     case 'ds-copylink': if (typeof shareCopyLink === 'function') shareCopyLink('track', t.id); else openShare('track', t.id); break;
     case 'ds-daw': { const L = (t.links || [])[t.linkDef] || (t.links || [])[0]; if (L) act('proj-open', { dataset: { id, k: String(t.links.indexOf(L)) } }); else near([{ head: 'Link DAW session' }, ...dawLinkItems(t.id)]); break; }
+    case 'ds-src': { const s0 = srcLink(t); if (s0) near([{ head: s0.url.replace(/^https:\/\/(www\.)?/, '').slice(0, 60) }, { label: 'Open on ' + SRC_SITES[s0.site], act: 'lksrc-open', id, icon: 'link' }, { label: 'Copy link', act: 'lksrc-copy', id, icon: 'copy' }]); break; } /* bh-linkhist */
     case 'ds-tools': { const ro = dsRO(t), nv = (t.versions || []).length, nl = (t.links || []).length;
       near([{ head: 'More tools' }, ...(ro ? [] : [{ label: 'Edit song', act: 'ds-edit', id, icon: 'edit' }]), { label: 'Details & credits', act: 'ds-meta', id, icon: 'list' },
         { label: 'Project files & folders', act: 'ds-tm', id, icon: 'folder', kbd: [nv ? plural(nv + 1, 'version') : '', nl ? plural(nl, 'project file') : ''].filter(Boolean).join(' · ') }]); break; }

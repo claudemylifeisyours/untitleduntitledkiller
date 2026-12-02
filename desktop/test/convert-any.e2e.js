@@ -91,6 +91,10 @@ const magic = (b, fmt) => ({ mp3: () => b.slice(0, 3).toString() === 'ID3' || (b
     const inst = await ev(cid => { const c = col(cid), t = trk((c.inst || []).slice(-1)[0]); return t && { ext: t.ext, title: t.title, dur: Math.round(t.dur), hl: (UI.hlNew || new Set()).has(t.id), view: S.view + ':' + S.colId }; }, cid);
     ok(inst && inst.ext === 'opus' && inst.dur === 3 && inst.hl && inst.view === 'collection:' + cid, 'WMA -> Opus into the project\'s Instrumentals, shown and highlighted', inst);
     await shot('convert-instrumentals');
+    /* bh-linkhist: every converted file is in the Conversion history, with where it went; the song remembers the file it came from (no icon) */
+    { const h = await ev(() => cvhSorted().filter(x => x.site === 'file').map(x => ({ file: x.file, where: x.where, n: x.n })));
+      ok(h.some(x => x.file === 'tone.wma' && x.where === 'Fixture Album › Instrumentals' && x.n === 1) && h.some(x => x.file === 'clip.mp4' && x.where === 'All songs'), 'converted files are in the Conversion history with where they went', h);
+      ok(await ev(cid => { const t = trk((col(cid).inst || []).slice(-1)[0]); return !!t && t.src && t.src.file === 'tone.wma' && srcBadge(t) === ''; }, cid), 'a converted song remembers its file, with no link icon'); }
 
     { const n = await ev(() => S.tracks.length); await open(); await ev(() => { UI.convFiles = [window.__in['tone.wav']]; }); await w.locator('#cv-fmt').selectOption('aiff'); await w.locator('#cv-dest').selectOption('songs'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(300);
       ok(await said(/AIFF songs can't play/) && await ev(n => S.tracks.length === n && !UI.convBusy, n), 'AIFF into the Library is refused with a reason (the player cannot play AIFF)'); await ev(() => closeModal()); }
