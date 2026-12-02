@@ -6785,11 +6785,11 @@ addEventListener('resize', () => { clearTimeout(sideFit.t); sideFit.t = setTimeo
    Communities tabs, the profile and community chips, the phone bar); the code stays (branch stream-saved has the full copy). The admin panel's
    Features switch (GET /v1/features) turns it back on later: featuresLoad() reads it at start. While it is off the page that used to be The
    Stream is the Messages page: S.view stays 'social' inside, the sidebar and the title say Messages. */
-const FEATURES = { stream: false };
-try { if (S && S.featStream === true) FEATURES.stream = true; } catch (e) { } /* what the server said last time, so the first screen is right */
+const FEATURES = { stream: false, links: true }; /* links: the desktop Convert window downloads YouTube and SoundCloud links on this computer (admin switch; on unless switched off) */
+try { if (S && S.featStream === true) FEATURES.stream = true; if (S && S.featLinks === false) FEATURES.links = false; } catch (e) { } /* what the server said last time, so the first screen is right */
 const socName = () => FEATURES.stream ? 'The Stream' : 'Messages';
 async function featuresLoad() { /* GET /v1/features (public); the admin panel's switch. An offline or old server leaves things as they were. */
-  try { const x = await fetch((UI.socApi || STORE_API) + '/v1/features', { cache: 'no-store' }); if (!x.ok) return; const j = await x.json(), on = j && j.stream === true;
+  try { const x = await fetch((UI.socApi || STORE_API) + '/v1/features', { cache: 'no-store' }); if (!x.ok) return; const j = await x.json(), on = j && j.stream === true; if (j && typeof j.links === 'boolean') { FEATURES.links = j.links; S.featLinks = j.links; }
     S.featStream = on; if (on === FEATURES.stream) { save(); return; } FEATURES.stream = on; save(); NAV_ITEMS.find(n => n[0] === 'social')[1] = socName();
     renderSide(); if (S.view === 'social') { S.socFull = on ? S.socFull : 'msg'; renderMain(); } } catch (e) { } }
 const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', socName()], ['store', 'Music Store'], ['cd', 'Creator'], ['drawer', 'Content Drawer'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
@@ -7919,7 +7919,7 @@ function openModal(kind, id, x = {}) {
     const desk = !!(window.tpDesktop && tpDesktop.conv); UI.convFiles = [];
     h = `<h2>Convert & download</h2><p class="faint small" style="margin:0">Paste a link or pick a file. Only download music you have the rights to.</p>
     <div class="lk-sec" id="lk-sec"><label class="lab" for="lk-url">Add to Library by link</label>
-      <div class="crow ut-row"><input class="field" id="lk-url" placeholder="Untitled or SoundCloud link" autocomplete="off" spellcheck="false" aria-label="Untitled project link or SoundCloud playlist or album link"></div>
+      <div class="crow ut-row"><input class="field" id="lk-url" placeholder="${lkLocalOk() ? 'YouTube, SoundCloud or Untitled link' : 'Untitled or SoundCloud link'}" autocomplete="off" spellcheck="false" aria-label="${lkLocalOk() ? 'YouTube, SoundCloud or Untitled link' : 'Untitled project link or SoundCloud playlist or album link'}"></div>
       <div class="crow lk-kind"><span class="faint small">Add it as</span>${seg('lkkind', [['project', 'Project'], ['album', 'Album']], S.lkKind === 'album' ? 'album' : 'project', 'lk-kind')}</div>
       <p class="small lk-st" id="lk-st" role="status" aria-live="polite"></p></div>
     <div class="crow" style="margin-top:8px"><button class="btn sm" data-act="cv-pick">${ico('upload', 14)} Choose video or audio files…</button><span class="faint small" id="cv-files"></span></div>
@@ -21869,6 +21869,28 @@ async function utCoverBlob(path) { // through the worker: the desktop page can't
    UI.utTest (json, cover, audio) stands in for the network in tests. The desktop's own Untitled window reads titles and the cover only, never the
    download settings, so it is not used for this. */
 const LK_UT = /^(https:\/\/)?(www\.)?untitled\.stream\/\S+$/i, LK_SC = /^(https:\/\/)?((www|m|on)\.)?soundcloud\.com\/\S+$/i;
+/* YouTube and SoundCloud on this computer (owner, 2026-12-02). The desktop app downloads the link itself with its link tool (yt-dlp, in the
+   installed shell: tpDesktop.conv.link, one video or song per call). This covers YouTube and the SoundCloud songs whose artist did not
+   switch on free downloads. Web and phone have no such tool and the Compass server never downloads from these sites, so there only
+   Untitled and free SoundCloud downloads work. The admin panel's Features switch (FEATURES.links) turns it off everywhere. */
+const LK_YT = /^(https:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\/\S+$/i;
+const lkLocalOk = () => !!(window.tpDesktop && tpDesktop.conv && typeof tpDesktop.conv.link === 'function') && FEATURES.links !== false;
+const lkYtList = u => { try { const x = new URL(lkHttps(u)); return x.searchParams.has('list') && !x.searchParams.get('v') && !/youtu\.be$/i.test(x.hostname); } catch (e) { return false; } };
+async function lkLocal(url) { /* -> { blob, ext, title } */
+  const r = await tpDesktop.conv.link(lkHttps(url)); if (!r || !r.ok || !r.data) throw new Error((r && r.error) || 'The link could not be downloaded');
+  const name = String(r.name || 'Download'), ext = ((name.match(/\.([a-z0-9]{1,5})$/i) || [])[1] || 'm4a').toLowerCase();
+  return { blob: new Blob([r.data]), ext, title: name.replace(/\.[a-z0-9]{1,5}$/i, '').trim().slice(0, 200) };
+}
+/* a SoundCloud playlist read by the server, for the desktop app: free songs come through the server's link, the rest are downloaded here */
+function lkReadSc(d) {
+  d = d || {}; const pg = x => typeof x === 'string' && /^https:\/\/(www\.|m\.)?soundcloud\.com\/\S+$/.test(x) ? x.slice(0, 500) : '';
+  const all = [...(Array.isArray(d.tracks) ? d.tracks : []).map(t => ({ ...t, audio: d.direct !== false && typeof t.audio === 'string' ? t.audio : '' })), ...(Array.isArray(d.skipped) ? d.skipped : []).map(t => ({ ...t, audio: '' }))]
+    .filter(t => t && typeof t.title === 'string').sort((a, b) => (+a.pos || 0) - (+b.pos || 0))
+    .map(t => ({ title: t.title.trim().slice(0, 200) || 'Untitled', artist: String(t.artist || d.artist || '').trim().slice(0, 120), audio: t.audio, page: pg(t.page) }));
+  const tracks = all.filter(t => t.audio || t.page), skipped = all.filter(t => !t.audio && !t.page).map(t => ({ title: t.title, why: 'SoundCloud gave no link for it' }));
+  if (!tracks.length) throw new Error('Nothing in that link could be downloaded.');
+  return { src: 'SoundCloud', title: String(d.title || '').trim().slice(0, 120) || 'SoundCloud playlist', artist: String(d.artist || '').trim().slice(0, 120), cover: typeof d.cover === 'string' ? d.cover : '', url: '', tracks, skipped };
+}
 const LK_NO = 'Only an Untitled project link or a SoundCloud playlist or album link can be added here.';
 const LK_UT_NO = 'This Untitled project cannot be added: its owner has not turned on downloads for everyone, or requires an account. Nothing was added.';
 const LK_UT_UNK = 'lk-ut-unknown';
@@ -21926,15 +21948,19 @@ function lkRead(d, ut) {
 async function lkGo() {
   const msg = (t, bad) => { const e = $('#lk-st'); if (e) { e.textContent = t; e.classList.toggle('err', !!bad); } }, inp = $('#lk-url'), link = (inp ? inp.value : '').trim(), btn = $('#lk-go'), kind = S.lkKind === 'album' ? 'album' : 'project';
   if (UI.lkBusy) return; if (!link) return msg('Paste the link of an Untitled project, or of a SoundCloud playlist or album.', true);
-  const ut = LK_UT.test(link); if (!ut && !LK_SC.test(link)) return msg(LK_NO, true);
+  const ut = LK_UT.test(link), yt = LK_YT.test(link), local = lkLocalOk(); if (!ut && !LK_SC.test(link) && !(yt && local)) return msg(yt ? 'YouTube links work in the desktop app.' : local ? 'Paste a YouTube, SoundCloud or Untitled link.' : LK_NO, true);
+  if (yt) { if (lkYtList(link)) return msg('Whole YouTube playlists come with the next app update. For now, paste the link of one video.', true);
+    closeModal(); toast('Downloading from YouTube in the background. You can keep working.'); UI.lkBusy = true; try { await lkImport({ src: 'YouTube', one: true, title: '', artist: '', cover: '', url: '', tracks: [{ title: '', artist: '', audio: '', page: lkHttps(link) }], skipped: [] }, kind, link); } finally { UI.lkBusy = false; } return; }
   UI.lkBusy = true; if (btn) btn.disabled = true; msg('Reading the link…'); let res;
-  try { const r = await lkJson(ut ? '/v1/untitled/peek' : '/v1/soundcloud/peek', { url: link }); if (!r || !r.ok) throw new Error((r && r.error) || 'The link could not be read'); res = lkRead(r.data, ut); }
+  try { const r = await lkJson(ut ? '/v1/untitled/peek' : '/v1/soundcloud/peek', { url: link });
+    if (!ut && local && (!r || !r.ok)) res = { src: 'SoundCloud', one: true, title: '', artist: '', cover: '', url: '', tracks: [{ title: '', artist: '', audio: '', page: lkHttps(link) }], skipped: [] }; /* one song (the server reads playlists and albums): downloaded here */
+    else { if (!r || !r.ok) throw new Error((r && r.error) || 'The link could not be read'); res = !ut && local ? lkReadSc(r.data) : lkRead(r.data, ut); } }
   catch (e) { UI.lkBusy = false; if (btn && btn.isConnected) btn.disabled = false; if (e.pick) return lkPickOffer(link, e.pick); if (ut && e.message !== LK_UT_NO && !/Sign in/.test(e.message || '')) return lkUtFallback(link); return msg(e.message || String(e), true); }
   closeModal(); toast(`Adding ${res.title} to your Library in the background. You can keep working.`); await lkImport(res, kind, link); UI.lkBusy = false;
 }
 async function lkImport(res, kind, link) {
   const jobs = res.tracks.map((t, i) => ({ ...t, k: 'lk' + i })); upStart(jobs.map(j => ({ k: j.k, name: j.title, size: 1, noSize: true })), 'Downloading'); UP.force = true; UP.min = false; upPaint();
-  const c = newProject(res.title), added = [], failed = []; if (res.artist) c.artists = [res.artist];
+  const c = newProject(res.title || (res.src === 'YouTube' ? 'YouTube download' : 'SoundCloud download')), added = [], failed = []; if (res.artist) c.artists = [res.artist];
   if (kind === 'album') Object.assign(c, { mine: true, fromProject: false, released: true, type: 'album' }); if (res.src === 'Untitled') c.source = res.url || link;
   let made = false;
   try {
@@ -21942,13 +21968,13 @@ async function lkImport(res, kind, link) {
     for (const j of jobs) {
       upStep(j.k, 'up');
       try {
-        const g = await lkFile(j.audio); if (!g || !g.blob || !g.blob.size) throw new Error('empty'); const ext = String(g.ext || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3', f = new File([g.blob], safeName(j.title) + '.' + ext, { type: g.blob.type || '' }), t = newTrack(f, j.title, j.artist, srcTagFor(j.page || res.url || link, res.src)), url = URL.createObjectURL(f);
+        const g = j.audio ? await lkFile(j.audio) : await lkLocal(j.page); if (!g || !g.blob || !g.blob.size) throw new Error('empty'); if (!j.title) { j.title = g.title || 'Untitled'; if (res.one) { c.name = j.title; res.title = j.title; } } const ext = String(g.ext || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3', f = new File([g.blob], safeName(j.title) + '.' + ext, { type: g.blob.type || '' }), t = newTrack(f, j.title, j.artist, srcTagFor(j.page || res.url || link, res.src)), url = URL.createObjectURL(f);
         await DB.put(t.id, f); t.dur = await probeDur(url); srcs[t.id] = url; S.tracks.push(t); c.tracks.push(t.id); added.push([t, f]);
         if (!made) { S.cols.push(c); made = true; } upStep(j.k, 'done');
-      } catch (e) { failed.push(j.title); upStep(j.k, 'err'); }
+      } catch (e) { failed.push(j.title || e.message || 'The link'); if (res.one) UI.lkErr = e.message || String(e); upStep(j.k, 'err'); }
     }
   } finally { upEnd(); setTimeout(() => { UP.force = false; }, 6000); }
-  if (!added.length) { toast('Nothing could be downloaded, so nothing was added.'); return; }
+  if (!added.length) { toast(res.one && UI.lkErr ? 'Couldn\'t download it: ' + UI.lkErr : 'Nothing could be downloaded, so nothing was added.'); UI.lkErr = ''; return; }
   cvhAdd({ url: lkHttps(link || res.url), title: res.title, n: added.length, where: c.name, colId: c.id }); /* conversion history */
   save(); queueAnalysis(added.map(([t]) => keyOf(t))); copyToDataFolder(c, added);
   UI.lkRes = { id: c.id, name: c.name, n: added.length, skipped: [...res.skipped, ...failed.map(title => ({ title, why: 'It could not be downloaded' }))], src: res.src, kind };
@@ -21969,12 +21995,13 @@ function lkDoneHTML() {
    site icon shows next to the DAW icon on song rows and cards (tracklist, Undesignated, Instrumentals, Alternates, All songs), in its own place, and
    clicking it opens the link in the browser. A converted file carries t.src = { file } (no icon). Only https links are kept or opened. */
 const CVH_MAX = 200;
-const SRC_SITES = { soundcloud: 'SoundCloud', untitled: 'Untitled' };
+const SRC_SITES = { soundcloud: 'SoundCloud', untitled: 'Untitled', youtube: 'YouTube' };
 const SRC_SVG = { soundcloud: '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 18H18a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 8.5 9.2"/><path d="M5.5 11v7"/><path d="M2.5 13v5"/></svg>',
+  youtube: '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>',
   untitled: '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8.8 8v4.6a3.2 3.2 0 0 0 6.4 0V8"/></svg>',
   file: '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10 17.5a1.5 1.5 0 1 1-1.5-1.5H10v-5l4 1"/></svg>' };
 const lkHttps = link => { const u = String(link || '').trim(); return !u ? '' : /^https:\/\//i.test(u) ? u : /^[a-z]+:/i.test(u) ? '' : 'https://' + u; };
-const srcSiteOf = url => LK_SC.test(url || '') ? 'soundcloud' : LK_UT.test(url || '') ? 'untitled' : '';
+const srcSiteOf = url => LK_SC.test(url || '') ? 'soundcloud' : LK_UT.test(url || '') ? 'untitled' : LK_YT.test(url || '') ? 'youtube' : '';
 /* newTrack's extra for a song from a link: { src: { url, site } }, or {} for a link that is not https Untitled / SoundCloud */
 function srcTagFor(link, site) { const url = lkHttps(link).slice(0, 500), k = srcSiteOf(url); if (!/^https:\/\//.test(url) || !k) return {}; return { src: { url, site: k } }; }
 const srcLink = t => { const s = t && t.src; return s && typeof s.url === 'string' && /^https:\/\/\S+$/.test(s.url) && SRC_SITES[s.site] && srcSiteOf(s.url) === s.site ? s : null; };

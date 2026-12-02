@@ -25,6 +25,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   const WAVS = [440, 550, 660].map(h => wav(h).toString('base64'));
   try {
     await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.uiMode = 'advanced'; save(); });
+    await ev(() => { FEATURES.links = false; }); /* this suite is the server path (as on web and phone); conv-ytlink.e2e.js covers the desktop app's own downloads */
     /* the stand-in network: every answer the worker would give, by link */
     await ev(async wavs => {
       const blob = (b64, ty) => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: ty });

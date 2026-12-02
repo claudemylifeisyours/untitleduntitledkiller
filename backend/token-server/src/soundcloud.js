@@ -2,7 +2,7 @@
 // download, with their titles, their order and the cover. Songs the artist did not make free to download are never fetched: they come back in
 // "skipped" so the app can list them. Nothing about the person (name, email, uid) is sent to SoundCloud. No other site.
 // Routes:
-//   POST /v1/soundcloud/peek {url}   (signed in) { title, artist, kind, url, cover, direct, tracks: [{ n, title, artist, page, audio? }], skipped: [{ title, why }] }
+//   POST /v1/soundcloud/peek {url}   (signed in) { title, artist, kind, url, cover, direct, tracks: [{ n, pos, title, artist, page, audio? }], skipped: [{ pos, title, artist, why, page }] }
 //                                    tracks are the free-to-download songs; cover is a /v1/soundcloud/file/<ticket> path, or null.
 //                                    direct: true when this worker can fetch the official downloads itself (then each track has audio, a
 //                                    /v1/soundcloud/file/<ticket> path). false: SoundCloud gives its downloads only to people signed in to SoundCloud,
@@ -135,7 +135,7 @@ export async function soundcloudRoute(req, env, p, m, { firebaseUser, json, fail
       const body = await req.json().catch(() => ({})) || {}, href = scUrl(body.url);
       if (!href) return fail(400, 'Paste the link of a SoundCloud playlist or album (it starts with https://soundcloud.com/)');
       const set = await readSet(href, env), direct = scDirect(env), tracks = [], skipped = [];
-      for (const it of set.items) { if (it.free) tracks.push({ n: tracks.length + 1, title: it.title, artist: it.artist, page: it.page, ...(direct ? { audio: '/v1/soundcloud/file/' + await ticketSign(env, 'soundcloud-file', { k: 'a', i: String(it.id) }) } : {}) }); else skipped.push({ title: it.title, why: it.why }); }
+      for (const [pos, it] of set.items.entries()) { if (it.free) tracks.push({ n: tracks.length + 1, pos, title: it.title, artist: it.artist, page: it.page, ...(direct ? { audio: '/v1/soundcloud/file/' + await ticketSign(env, 'soundcloud-file', { k: 'a', i: String(it.id) }) } : {}) }); else skipped.push({ pos, title: it.title, artist: it.artist, why: it.why, page: it.page }); } /* pos and page: the desktop app downloads these itself, on the person's computer (index.html lkReadSc); this server never does */
       return json({ title: set.title, artist: set.artist, kind: set.kind, url: set.url, direct, cover: set.cover ? '/v1/soundcloud/file/' + await ticketSign(env, 'soundcloud-file', { k: 'c', u: set.cover }) : null, tracks, skipped });
     }
     const fm = p.match(/^\/v1\/soundcloud\/file\/([A-Za-z0-9_-]{8,2400}\.[A-Za-z0-9_-]{20,100})$/);
