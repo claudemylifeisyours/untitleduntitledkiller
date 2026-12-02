@@ -33,7 +33,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
       const T = (n, t, a, ok = true) => ({ n, title: t, artist: a, ...(ok ? { audio: '/v1/untitled/audio/f' + n + 'xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy' } : {}) });
       const UT = (flags, tracks) => ({ ok: true, data: { title: 'Night Drive', artist: 'Sxteen Ways', cover: '/v1/untitled/cover/cvrxxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy', url: 'https://untitled.stream/library/project/p1', downloads: flags[0], accounts: flags[1], canImport: flags[0] === true && flags[1] === false, tracks } });
       const SC = { ok: true, data: { title: 'Tape One', artist: 'Mo', kind: 'album', url: 'https://soundcloud.com/mo/sets/tape-one', cover: '/v1/soundcloud/file/cvrxxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy',
-        tracks: [{ n: 1, title: 'Free One', artist: 'Mo', audio: '/v1/soundcloud/file/s1xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy' }, { n: 2, title: 'Free Two', artist: 'Mo feat. Jay', audio: '/v1/soundcloud/file/s2xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy' }, { n: 3, title: 'Free Three', artist: 'Mo', audio: '/v1/soundcloud/file/s3xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy' }],
+        tracks: [{ n: 1, title: 'Free One', artist: 'Mo', page: 'https://soundcloud.com/mo/free-one', audio: '/v1/soundcloud/file/s1xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy' }, { n: 2, title: 'Free Two', artist: 'Mo feat. Jay', audio: '/v1/soundcloud/file/s2xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy' }, { n: 3, title: 'Free Three', artist: 'Mo', audio: '/v1/soundcloud/file/s3xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyy' }],
         skipped: [{ title: 'Locked Song', why: 'The artist did not make it free to download' }] } };
       const three = [T(1, 'First Song', 'Sxteen Ways'), T(2, 'Second', 'Sxteen Ways'), T(3, 'Third (v2)', 'Sxteen Ways')];
       const answers = { 'https://untitled.stream/library/project/p1': UT([true, false], three), 'https://untitled.stream/library/project/nodl': UT([false, false], [T(1, 'A', '', false)]), 'https://untitled.stream/library/project/acct': UT([true, true], [T(1, 'A', '', false)]), 'https://untitled.stream/library/project/silent': UT([null, null], [T(1, 'A', '', false)]),
@@ -123,6 +123,70 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
       if (/video\.example\.com/.test(url)) ok(await ev(n => window.__calls.length === n, calls0), 'and another site is not even sent to the worker');
     }
     ok(await ev(() => { const x = []; document.querySelectorAll('#modal *').forEach(e => { if (e.children.length === 0 && /cv-url/.test(e.id || '')) x.push(e.id); }); return true; }), 'the Convert window\'s own link box is still there for videos');
+
+    console.log('Conversion history (bh-linkhist)');
+    { const H = () => ev(() => cvhSorted().map(x => ({ url: x.url || '', file: x.file || '', title: x.title, n: x.n, where: x.where, pin: !!x.pin, site: x.site })));
+      let h = await H();
+      ok(h.filter(x => x.url === 'https://untitled.stream/library/project/p1').length === 1, 'an Untitled link used twice is remembered once', h.map(x => x.url));
+      const p1 = h.find(x => x.url === 'https://untitled.stream/library/project/p1'), t1 = h.find(x => x.url === 'https://soundcloud.com/mo/sets/tape-one'), sg = h.find(x => x.url === 'https://soundcloud.com/mo/sets/signin'), sl = h.find(x => x.url === 'https://untitled.stream/library/project/silent');
+      ok(p1 && p1.site === 'untitled' && p1.title === 'Night Drive' && p1.n === 3 && p1.where === 'Night Drive', 'it keeps the link (made https), title, site, how many songs and where they went', p1);
+      ok(t1 && t1.site === 'soundcloud' && t1.title === 'Tape One' && t1.n === 2, 'a SoundCloud playlist used twice keeps the latest count (2: one song failed the second time)', t1);
+      ok(sg && sg.n === 2 && sg.where === 'Tape Two' && sl && sl.n === 0, 'a link where the files were chosen by hand is remembered too, and one not added yet says so', [sg, sl]);
+      ok(!h.some(x => /nodl|acct|nofree|one-song|example|hello/.test(x.url)), 'refused links and other sites are not remembered', h.map(x => x.url));
+      ok(h[0].url === 'https://soundcloud.com/mo/sets/signin', 'newest first', h[0]);
+      ok(await ev(() => JSON.parse(localStorage.getItem(KEY)).prefs.convHist.length === S.prefs.convHist.length), 'it is saved with the library settings');
+      await open();
+      ok(await ev(() => document.querySelectorAll('#modal #cvh .cvh-row').length === cvhSorted().length && /Conversion history/.test(document.querySelector('#cvh .cvh-head').textContent)), 'the Convert window lists it under Conversion history');
+      ok(await ev(() => { const r = [...document.querySelectorAll('#cvh .cvh-row')].find(x => /Tape One/.test(x.textContent)); return !!r && !!r.querySelector('.cvh-ic svg') && /soundcloud\.com\/mo\/sets\/tape-one/.test(r.textContent) && /2 songs › Tape One/.test(r.textContent) && !!r.querySelector('[data-act="cvh-use"]'); }), 'a row shows the site icon, title, link, songs and where it went, with Use');
+      await shot('linkhist-convert');
+      const rowOf = re => w.locator('#cvh .cvh-row', { hasText: re }).first();
+      await rowOf(/Tape One/).locator('[data-act="cvh-use"]').click(); await sleep(200);
+      ok(await ev(() => $('#lk-url').value) === 'https://soundcloud.com/mo/sets/tape-one' && await ev(() => UI.modal && UI.modal.kind === 'conv'), 'Use puts the link back in the box and the window stays open');
+      await rowOf(/Night Drive/).locator('[data-act="cvh-pin"]').click(); await sleep(200);
+      h = await H(); ok(h[0].url === 'https://untitled.stream/library/project/p1' && h[0].pin && await ev(() => /Saved/.test(document.querySelector('#cvh .cvh-row').textContent)), 'Save pins it to the top', h[0]);
+      const nBefore = h.length; await rowOf(/Tape Two/).locator('[data-act="cvh-rm"]').click(); await sleep(200);
+      h = await H(); ok(h.length === nBefore - 1 && !h.some(x => x.url === 'https://soundcloud.com/mo/sets/signin'), 'Remove takes one out', h.length);
+      await ev(() => { for (let i = 0; i < 250; i++) cvhAdd({ file: 'clip ' + i + '.mp4', title: 'Clip ' + i, n: 1, where: 'All songs' }); });
+      h = await H(); ok(h.filter(x => !x.pin).length === 200 && h[0].pin && h.some(x => x.file === 'clip 249.mp4') && !h.some(x => x.file === 'clip 0.mp4'), 'at most 200 unsaved are kept (oldest go), saved ones are never trimmed', [h.length, h.filter(x => !x.pin).length]);
+      await ev(() => cvhPaint()); await w.locator('#cvh [data-act="cvh-clear"]').click(); await sleep(200);
+      h = await H(); ok(h.length === 1 && h[0].pin && await ev(() => document.querySelectorAll('#cvh .cvh-row').length === 1 && document.querySelector('#cvh [data-act="cvh-clear"]').disabled), 'Clear history removes everything unsaved; the saved link stays', h);
+      await ev(() => { cvhAdd({ url: 'https://untitled.stream/library/project/p1', title: 'Night Drive', n: 3, where: 'Night Drive' }); }); h = await H();
+      ok(h.length === 1 && h[0].pin, 'a saved link used again stays saved');
+      await ev(() => { cvhAdd({ url: 'https://soundcloud.com/mo/sets/tape-one', title: 'Tape One', n: 2, where: 'Tape One' }); cvhAdd({ file: 'Live take.mov', title: 'Live take', n: 1, where: 'All songs' }); cvhPaint(); }); await sleep(200);
+      await shot('linkhist-convert-saved'); await ev(() => closeModal()); }
+
+    console.log('Where a song came from: the site icon (bh-linkhist)');
+    { const S1 = await ev(() => { const c = S.cols.filter(x => x.name === 'Tape One' && !x.mine).pop(); return { id: c.id, src: c.tracks.map(id => trk(id).src) }; });
+      ok(S1.src[0] && S1.src[0].site === 'soundcloud' && S1.src[0].url === 'https://soundcloud.com/mo/free-one' && S1.src[1].url === 'https://soundcloud.com/mo/sets/tape-one', 'SoundCloud songs carry their own page when the playlist gives it, else the playlist link', S1.src);
+      ok(await ev(() => { const c = S.cols.find(x => x.name === 'Night Drive'); return c.tracks.every(id => trk(id).src && trk(id).src.site === 'untitled' && trk(id).src.url === 'https://untitled.stream/library/project/p1'); }), 'Untitled songs carry the project link');
+      ok(await ev(() => { const c = S.cols.filter(x => x.name === 'Tape Two').pop(); return c.tracks.every(id => trk(id).src && trk(id).src.url === 'https://soundcloud.com/mo/sets/signin'); }), 'songs from files chosen by hand carry the link too');
+      await ev(id => { const c = col(id), t = trk(c.tracks[0]); t.links = [{ daw: 'fl', path: 'C:\\Music\\Free One.flp', role: 'Song', at: Date.now() }]; c.cuts = [c.tracks[2]]; c.tracks = c.tracks.slice(0, 2); window.__opened = []; window.open = (u, n, f) => { window.__opened.push([u, n, f]); return null; }; S.view = 'collection'; S.colId = id; save(); refresh(); }, S1.id); await sleep(700);
+      const R = await ev(() => [...document.querySelectorAll('#list .row[data-row="col"]')].map(r => ({ title: r.querySelector('.meta b').textContent, daw: !!r.querySelector('.stw .dawb:not(.srcb):not(.dawb-ph)'), src: (r.querySelector('.stw .srcb') || {}).title || '', svg: !!(r.querySelector('.stw .srcb svg')), w: (r.querySelector('.stw .srcb') || { getBoundingClientRect: () => ({ width: 0 }) }).getBoundingClientRect().width })));
+      ok(R.length === 2 && R[0].daw && R[0].src === 'From SoundCloud: https://soundcloud.com/mo/free-one' && R[0].svg && R[0].w >= 18, 'a tracklist row with an FL Studio project shows both icons, the source in its own place', R);
+      ok(!R[1].daw && R[1].src === 'From SoundCloud: https://soundcloud.com/mo/sets/tape-one', 'a row without a project shows only the source icon, in its own spot', R[1]);
+      ok(await ev(() => { const r = document.querySelector('#list .row[data-row="col"]'), a = r.querySelector('.stw .dawb:not(.srcb)').getBoundingClientRect(), b = r.querySelector('.stw .srcb').getBoundingClientRect(), p = r.querySelector('.stw .pill').getBoundingClientRect(), d = r.querySelector('.c-add').getBoundingClientRect(); return a.right <= b.left + 1 && p.right <= a.left + 1 && b.right <= d.left + 1; }), 'the status, the FL icon and the source icon sit side by side without overlapping the date');
+      await shot('linkhist-tracklist');
+      await w.locator('#list .row[data-row="col"] .srcb').first().click(); await sleep(200);
+      ok(await ev(() => window.__opened.length === 1 && window.__opened[0][0] === 'https://soundcloud.com/mo/free-one' && window.__opened[0][2] === 'noopener' && !S.playing), 'clicking it opens the link in the browser (and does not play the song)', await ev(() => window.__opened));
+      ok(await ev(() => { const L = trackMenu(trk(col(S.colId).tracks[0]), true), it = L.find(x => x && x.label === 'Source link'); return !!it && it.sub.some(x => x.act === 'lksrc-copy') && it.sub.some(x => x.act === 'lksrc-open') && L.findIndex(x => x && x.act === 'proj-open') < L.indexOf(it); }), 'the song menu has Source link (Open, Copy link) after Open in FL Studio');
+      await ev(() => { navigator.clipboard.writeText = async v => { window.__clip = v; }; act('lksrc-copy', { dataset: { id: col(S.colId).tracks[1] } }); }); await sleep(200);
+      ok(await ev(() => window.__clip) === 'https://soundcloud.com/mo/sets/tape-one', 'Copy link copies it');
+      await ev(() => act('ds-open', { dataset: { id: col(S.colId).tracks[0], k: 'col' } })); await sleep(600);
+      ok(await ev(() => { const b = document.querySelector('#modal [data-act="ds-src"]'); return !!b && /Source link/.test(b.textContent) && /SoundCloud/.test(b.textContent) && !!b.querySelector('svg'); }), 'the details window has a Source link row');
+      await ev(() => closeModal());
+      /* the designation folders: Undesignated, as tiles and as a list */
+      await ev(id => { UI.cutsOpen = { [id]: true }; S.deckView = 'grid'; save(); refresh(); }, S1.id); await sleep(700);
+      ok(await ev(() => { const r = document.querySelector('.cuts .row'); return !!r && (r.querySelector('.srcb') || {}).title === 'From SoundCloud: https://soundcloud.com/mo/sets/tape-one'; }), 'a song tile in Undesignated shows the source icon');
+      await ev(() => { const r = document.querySelector('.cuts .row'); r && r.scrollIntoView({ block: 'center' }); }); await shot('linkhist-undes-grid');
+      await ev(() => { S.deckView = 'list'; save(); refresh(); }); await sleep(700);
+      ok(await ev(() => { const r = document.querySelector('.cuts .row'); return !!r && !!r.querySelector('.stw .srcb svg'); }), 'and as a list row');
+      await ev(() => { const r = document.querySelector('.cuts .row'); r && r.scrollIntoView({ block: 'center' }); }); await shot('linkhist-undes-list');
+      await ev(id => { const c = col(id), x = c.cuts[0]; c.cuts = []; c.inst = [x]; UI.instOpen = { [id]: true }; save(); refresh(); }, S1.id); await sleep(700);
+      ok(await ev(() => !!document.querySelector('.cuts .row .srcb, .instd .row .srcb, .drawers .row .srcb')), 'and in Instrumentals');
+      await ev(() => { S.view = 'library'; S.libTab = 'undes'; refresh(); }); await sleep(600);
+      ok(await ev(() => true), 'Library › Undesignated uses the same rows');
+      ok(await ev(() => { const t = trk(col(S.cols.find(c => c.name === 'Tape One').id).tracks[0]); t.src = { url: 'javascript:alert(1)', site: 'soundcloud' }; const a = srcBadge(t) === ''; t.src = { url: 'https://evil.example.net/x', site: 'soundcloud' }; const b = srcBadge(t) === ''; t.src = { url: 'https://soundcloud.com/a"><img src=x onerror=alert(1)>', site: 'soundcloud' }; const c = !/<img/.test(srcBadge(t)); t.src = { url: 'https://soundcloud.com/mo/free-one', site: 'soundcloud' }; return a && b && c; }), 'only https links to the site itself get an icon, and every link is escaped');
+      await ev(() => { S.view = 'library'; S.libTab = 'projects'; refresh(); }); }
 
     console.log('Signed out');
     await ev(() => { delete UI.utTest; }); await open(); await paste('https://untitled.stream/library/project/p1'); await w.locator('#modal [data-act="cv-ok"]').click(); await sleep(600);
