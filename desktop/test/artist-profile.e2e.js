@@ -249,9 +249,7 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     ok(await ev(() => __srv.follows.has('fan1') && /Following/.test($('[data-act="pfx-follow"]').textContent) && /89\s*Followers/.test($('.pfx-cnt').textContent)), 'Follow from their profile');
     await w.click('[data-act="pfx-follow"]'); await sleep(500); ok(await ev(() => UI.modal && UI.modal.kind === 'confirm' && __srv.follows.has('fan1')), 'unfollowing asks first (bh-social2)');
     await w.click('#modal [data-act="confirm-ok"]'); await sleep(700); ok(await ev(() => UI.modal && UI.modal.kind === 'profile' && !__srv.follows.has('fan1') && /Follow/.test($('[data-act="pfx-follow"]').textContent)), 'and unfollow (the profile window comes back)');
-    await w.click('[data-act="pfx-tab"][data-k="music"]'); await sleep(500); // Music holds releases, songs and the collection (there is no Collection tab any more)
-    ok(await ev(() => $$('.pfx-gi').length) === 2, 'their Music tab: a square grid of albums');
-    await shot('profile-other-collection', [[1500, 900]]);
+    ok(await ev(() => !$('#modal [data-act="pfx-tab"][data-k="music"]') && !$('#modal [data-act="pfx-new"]')), 'their profile is one Portfolio (no Music tab since 2026-12-01), with no New post');
     await ev(() => closeModal());
 
     console.log('Your profile');
@@ -260,10 +258,8 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     await w.click('[data-act="pfx-tab"][data-k="posts"]'); await sleep(500);
     ok(await ev(() => !!$('.pfx-empty') && /No posts yet/.test($('.pfx-tab').textContent)), 'Posts: the route is not live yet (404): a friendly empty state', await ev(() => $('.pfx-tab').textContent));
     ok(await ev(() => /Joined/.test($('.pfx-meta').textContent) && /Atlanta/.test($('.pfx-meta').textContent) && /idris\.example\.com/.test($('.pfx-meta').textContent)), 'location, website, joined');
-    ok(/^music,posts,replies,media,likes,artist$/.test(await ev(() => [...$$('.pfx-tabs button')].map(b => b.dataset.k).join())), 'tabs: Music, Posts, Replies, Media, Likes, Artist profile (followers, following and friends open from the counts)', await ev(() => [...$$('.pfx-tabs button')].map(b => b.dataset.k).join()));
+    ok(/notif/.test(await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join())) && /artist/.test(await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join())) && await ev(() => !!$('#modal [data-act="pfx-new"]')), 'your Portfolio: New post, Notifications and Artist profile (followers, following and friends open from the counts)', await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join()));
     await shot('profile-own', ALL, BOTH);
-    await w.click('[data-act="pfx-tab"][data-k="music"]'); await sleep(400);
-    await shot('profile-own-collection', [[1100, 700]]);
     // Edit profile
     await w.click('.pfx-r1 [data-act="pfx-edit"]'); await sleep(400);
     ok(await ev(() => !!$('.pfe') && $('#pfe-name').value === 'Idris'), 'Edit profile opens a sheet with your details');
@@ -301,8 +297,8 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     await ev(() => openProfile(null, 'artist')); await sleep(1200);
     ok(await ev(() => !!$('.pfa-head') && !!$('[data-act="pfa-view"]') && !!$('[data-act="pfa-edit"]') && !$('#pfa-name') && !$('.pfa-hero')), 'the profile window\'s Artist profile tab is short: Open and Edit, the settings moved into the page');
     ok(await ev(() => /You can change it again on/.test($('.pfa-note').textContent) && /2027/.test($('.pfa-note').textContent)), 'artist_next shows as "You can change it again on <date>"', await ev(() => $('.pfa-note').textContent));
-    ok(/^music,posts,replies,media,likes,artist$/.test(await ev(() => [...$$('.pfx-tabs button')].map(b => b.dataset.k).join())), 'with releases the tabs stay Music, Posts, Replies, Media, Likes, Artist profile (releases live in Music)', await ev(() => [...$$('.pfx-tabs button')].map(b => b.dataset.k).join()));
-    ok(await ev(() => /Artist profile/.test($('.pfx-tabs [data-k="artist"]').textContent) && !/artist page/i.test($('#modal').textContent)), 'the tab, buttons and text say Artist profile (never "artist page")');
+    ok(/artist/.test(await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join())), 'with releases the Portfolio keeps its Artist profile button', await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join()));
+    ok(await ev(() => /Artist profile/.test($('#modal [data-act="pfx-tab"][data-k="artist"]').textContent) && !/artist page/i.test($('#modal').textContent)), 'the tab, buttons and text say Artist profile (never "artist page")');
     await shot('artist-tab', ALL, BOTH);
     await w.click('[data-act="pfa-edit"]'); await sleep(1500);
     ok(await ev(() => !UI.modal && UI.ag && UI.ag.edit && !!$('.ag-ed') && $$('.pfa-ts').length === 25), 'Edit Artist profile opens the page itself in Edit mode, with the songs of the linked releases', await ev(() => [!!UI.modal, UI.ag && UI.ag.edit, $$('.pfa-ts').length]));
