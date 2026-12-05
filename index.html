@@ -12400,7 +12400,7 @@ function dwiWave() {
   const pr = $('#dwisl .dwi-pr'); if (!pr) return; const t = dwIslCtx().t, k = t ? keyOf(t) : '';
   if (k && !DS.pk[k] && !DS.bad.has(k) && PB.iwant !== k) { PB.iwant = k; const url = audio.dataset.tid === t.id && /^(https?|blob):/i.test(audio.src || '') ? audio.src : ''; dsPeaks(k, url).then(p => { PB.iwant = null; if (p) DS.pk[k] = p; else DS.bad.add(k); dwiWave(); }, () => { PB.iwant = null; DS.bad.add(k); dwiWave(); }); }
   const r = pr.getBoundingClientRect(), dpr = devicePixelRatio || 1, w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (!w || !h) return;
-  const sig = k + '|' + w + '|' + h + '|' + (DS.pk[k] ? 1 : DS.bad.has(k) ? 2 : 0); if (pr.dataset.sig === sig) return; pr.dataset.sig = sig;
+  const sig = k + '|' + w + '|' + h + '|' + (DS.pk[k] ? 1 : DS.bad.has(k) ? 2 : 0) + '|' + [...pr.querySelectorAll('canvas')].map(cv => getComputedStyle(cv).color).join(); /* colours too: a theme switch redraws it */ if (pr.dataset.sig === sig) return; pr.dataset.sig = sig;
   const P = DS.pk[k] || null, n = Math.floor(w / Math.max(3, Math.round(3 * dpr))), hs = P ? 0 : hash(String(k || 'x'));
   pr.querySelectorAll('canvas').forEach(cv => { cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.fillStyle = getComputedStyle(cv).color; const step = w / n, bw = Math.max(1, Math.round(step * .62)); let hh = hs;
     for (let i = 0; i < n; i++) { let v; if (P) v = P[Math.min(P.length - 1, Math.floor((i + .5) / n * P.length))] || 0; else if (DS.bad.has(k)) { hh = (hh * 1103515245 + 12345) >>> 0; v = Math.max(.12, (Math.sin(i / n * Math.PI) * .5 + .3) * (.45 + (hh % 100) / 140)); } else v = 0;
