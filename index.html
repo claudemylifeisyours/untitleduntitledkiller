@@ -1074,6 +1074,7 @@ body[data-view="cdplayer"] #main { background: radial-gradient(120% 85% at 50% 2
 .cdr-list { display: flex; flex-direction: column; gap: 2px; } .cdr { display: grid; grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1fr) 140px 32px; gap: 14px; align-items: center; padding: 6px 10px; border-radius: 10px; cursor: pointer; } .cdr:hover { background: var(--hover); } .cdr > span { color: var(--ink2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cdr-art { position: relative; width: 44px; height: 44px; border-radius: 4px; overflow: hidden; } .cdr-art img, .cdr-art > span { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .psd-home { align-self: center; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--ink2); margin-right: 4px; } .psd-home:hover { background: var(--hover); color: var(--ink); }
+.cdp-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 34px; } .cdp-row > .cdp-sec { flex: 0 1 auto; min-width: 0; } .cdp-row > .cdp-sec > .cdf-grid { display: flex; flex-wrap: wrap; } .cdp-row > .cdp-sec > .cdf-grid > .cdf { width: 190px; flex: none; }
 .cdp-sec { margin: 0 0 30px; } .cdp-sec > h3 { margin: 0 0 14px; font-size: 19px; font-weight: 700; color: var(--ink); } .cdp-sec > h3 small { font-size: 14px; font-weight: 500; } /* bh-cover-stickers: a project's Creator screen */
 .cdp-pic { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--panel2, var(--panel)); box-shadow: 0 6px 18px rgba(0,0,0,.35); color: var(--ink2); }
 .cdp-pic img, .cdp-pic canvas, .cdp-pic > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; } .cdp-pic.none > .ic { position: static; } .cdp-pic.none { border: 2px dashed var(--line); box-shadow: none; background: transparent; } .cdp-pic.none .ic { width: 40px; height: 40px; }
@@ -26328,7 +26329,7 @@ function cdProjHTML(c, H) { psdCheck(c); const tile = (act, th, name, sub, o = {
   requestAnimationFrame(artPrevPaint); requestAnimationFrame(() => $$('.cdp .cdf[data-act="cdh-cov"]').forEach(t => { t.draggable = true; }));
   const SECS = { cds: () => sec('cds', 'CDs', vs.length ? plural(vs.length, 'design') : '', cds), vinyls: () => sec('vinyls', 'Vinyls', '', vin), covers: () => sec('covers', 'Covers', '', covers) };
   return `<div class="cdh">${cdhSideHTML(H)}<section class="cdh-main cdp"><header class="cdh-top"><h2 class="cdh-crumbs"><button data-act="cdh-proj" data-id="">Projects</button>${ico('chevR', 14)}<span>${esc(c.name)}</span></h2><span class="grow"></span></header>
-    ${cdpOrder().map(k => SECS[k]()).join('')}</section></div>`; }
+    <div class="cdp-row">${cdpOrder().map(k => SECS[k]()).join('')}</div></section></div>`; } /* owner (Dec 5): CDs, Vinyls and Covers in one row */
 /* owner: CDs come first, then Vinyls and Covers; drag a section's heading to put them in any order (kept for every project),
    and drag covers to put them in any order (the project's covers, numbered by that order) */
 const cdpOrder = () => { const d = ['cds', 'vinyls', 'covers'], o = ((S.prefs && S.prefs.cdpOrder) || []).filter(k => d.includes(k)); return [...o, ...d.filter(k => !o.includes(k))]; };
