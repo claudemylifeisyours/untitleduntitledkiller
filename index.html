@@ -834,6 +834,7 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .dk-bar { display: flex; justify-content: flex-end; padding: 2px 10px 6px; } .dk-bar .sv-seg button { font-size: 13px; }
 .cuts-list.dk-sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; padding: 8px 10px 12px; } .dk-sgrid > .dk-bar, .dk-sgrid > .cuts-empty, .dk-sgrid > .inst-add { grid-column: 1 / -1; }
 .dk-sgrid > .row.tcard { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); content-visibility: visible; min-width: 0; opacity: 1; }
+.cuts-un > .row .meta b { font-weight: 500; font-size: 14px; } .cuts-un > .row .stw .pill { opacity: .7; }
 .cuts-list.dk-scols { column-width: 520px; column-gap: 28px; } .dk-scols > .dk-bar, .dk-scols > .inst-add { column-span: all; } .dk-scols > .row { break-inside: avoid; } @media (min-width: 760.02px) { .cuts-list.dk-scols > .row { grid-template-columns: 36px minmax(0, 1fr) 116px 58px 46px 32px; } .cuts-list.dk-scols > .row .hov { display: none; } } /* a folder's list column is narrow: like a disc column, no BPM/key, so the title has room */
 
 /* the folder deck: pills that wrap, each folder's contents open full width below the pills */
@@ -6988,7 +6989,10 @@ function deckSongsHTML(c, ids, kind, empty, extra) { const g = deckView() === 'g
   const body = ids.map((id, i) => g ? songCard(trk(id)).replace('data-row="lib"', `data-row="${kind}"`) : rowHTML(trk(id), i, true).replace('data-row="col"', `data-row="${kind}"`)).join('') || empty;
   return `<div class="cuts-list ${g ? 'dk-sgrid' : 'dk-scols'}">${bar}${body}${extra || ''}</div>`; }
 function cutsHTML(c) { if (!cutsShown(c)) return ''; const ids = cutIds(c), open = deckOpen(c, DECK_UN);
-  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_UN}">${deckPillHTML(c, DECK_UN, 'Undesignated', ids.length, open)}${open ? `${deckSongsHTML(c, ids, 'cut', '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>')}` : ''}</div>`; }
+  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_UN}">${deckPillHTML(c, DECK_UN, 'Undesignated', ids.length, open)}${open ? cutsSongsHTML(ids, '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>') : ''}</div>`; }
+/* Undesignated: no Grid / List switch, one flowing list in columns, the newest song first, no track numbers, quiet type */
+function cutsSongsHTML(ids, empty) { const T = ids.map(trk).filter(Boolean).sort((a, b) => (b.added || 0) - (a.added || 0));
+  return `<div class="cuts-list dk-scols cuts-un">${T.map((t, i) => rowHTML(t, i, false).replace('data-row="lib"', 'data-row="cut"')).join('') || empty}</div>`; }
 function cutsMove(c, id, into, disc) { if (!c) return false; c.cuts = (c.cuts || []).filter(x => x !== id); if (c.inst) c.inst = c.inst.filter(x => x !== id); if (c.alt) c.alt = c.alt.filter(x => x !== id); /* bh-instrumentals: a song is in one place only */
   if (into) { if (c.tracks.includes(id)) return false; c.tracks.push(id); if (disc && hasDiscs(c) && c.discs.some(d => d.id === disc)) { c.discOf = c.discOf || {}; c.discOf[id] = disc; } }
   else { c.tracks = c.tracks.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.cuts.push(id); }
