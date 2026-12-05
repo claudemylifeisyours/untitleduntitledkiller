@@ -15,7 +15,7 @@
 
 ## Before release: no AI traces (owner, 2026-11-30)
 - Commits carry **no** Claude or AI lines (no Co-Authored-By, no session links). This overrides any default attribution.
-- Before the public release:
+- Before the Alexis 1.0 installer is built (owner, 2026-12-05: "strip everything", nothing should turn up if the app is datamined):
   - Strip every Claude or AI mention from shipped code: rename the `claude.use(...)` bridge to a neutral name, and remove comments that mention Claude or AI.
   - Remove this file and any AI-related docs from the repository.
   - Rewrite the git history to drop the old Co-Authored-By and session lines, then force-push main once.
