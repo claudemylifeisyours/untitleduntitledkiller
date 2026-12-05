@@ -60,7 +60,11 @@ The API key needs the **Admin** role, so Xcode can create the signing certificat
 ## Not done yet
 - **Sign in with Apple.** App Review requires it once Google sign-in is offered. It isn't needed for internal TestFlight.
 - **Native player.** Playback uses the web view's audio with the media session (lock screen and Control Center). Background play needs checking on a device; if iOS pauses it, the next step is a native AVPlayer plugin.
-- **3D CD/vinyl editor (simple) and image editor (simple view).** Owner asked for them on mobile, at 120 Hz and full resolution on ProMotion iPhones. They come in the next build.
+- **3D CD/vinyl editor (simple) and image editor (simple view).** Owner asked for them on mobile, on every supported iPhone, at 120 Hz and full resolution on ProMotion iPhones. Being ported now.
+- **iPad (owner, 2026-12-05; waits for an iPad tester).**
+  - iPadOS looks 1:1 like the desktop version: sidebar, Library grid, player bar, pages. The Launcher is left out.
+  - Editors offer Simple and Advanced on iPad; iPhone stays Simple only.
+  - Until then, iPad runs the phone layout.
 - **Saving a song to Files** (the page's download button) depends on the web view's download support. It needs checking on a device.
 - **Push notifications**, uploads from the phone, CarPlay.
 - To check on a device: that `capacitor://localhost` counts as a secure context, which Messages' end-to-end encryption needs (`crypto.subtle`).
