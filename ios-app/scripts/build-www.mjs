@@ -46,8 +46,9 @@ let html = mobilePage({ apiKey, authDomain: projectId + '.firebaseapp.com', proj
 
 // Android signs in like the desktop app (an installed-app client; its secret is not confidential and ships in the desktop app too)
 const googleClientId = process.env.GOOGLE_CLIENT_ID || online.googleClientId || '', googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || online.googleClientSecret || '';
-const CFG = { api: API, iosClientId, googleClientId, googleClientSecret, built: new Date().toISOString() };
-const pre = fs.readFileSync(path.join(APP, 'web/native-pre.js'), 'utf8'), post = fs.readFileSync(path.join(APP, 'web/native.js'), 'utf8');
+const googleTvClientId = process.env.GOOGLE_TV_CLIENT_ID || online.googleTvClientId || '', googleTvClientSecret = process.env.GOOGLE_TV_CLIENT_SECRET || online.googleTvClientSecret || '';
+const CFG = { api: API, iosClientId, googleClientId, googleClientSecret, googleTvClientId, googleTvClientSecret, built: new Date().toISOString() };
+const pre = fs.readFileSync(path.join(APP, 'web/native-pre.js'), 'utf8'), post = fs.readFileSync(path.join(APP, 'web/native.js'), 'utf8') + '\n' + fs.readFileSync(path.join(APP, 'web/tv.js'), 'utf8');
 
 // head: the native config and pre-script first, then <base> so every relative path goes to the Compass server
 html = swap(html, '<head><meta charset="utf-8">', '<head><meta charset="utf-8">' + inlineScript('window.CMP_CFG = ' + JSON.stringify(CFG) + ';\n' + pre) + '<base href="' + API + '/">');
@@ -67,7 +68,7 @@ html = html.split('\n').map(l => /postMessage|e\.origin/.test(l) ? l : l.split('
 html = swap(html, "(location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host", "CMP_ORIGIN.replace(/^http/, 'ws')");
 if (/[^.]location\.host\b/.test(html.replace(/location\.hostname/g, ''))) console.warn('build-www: the page still reads location.host somewhere');
 // the app's Apple look (web/apple.css), after the page's own styles
-html = swap(html, '</head>', '<style id="cmp-apple">' + fs.readFileSync(path.join(APP, 'web/apple.css'), 'utf8') + '</style></head>');
+html = swap(html, '</head>', '<style id="cmp-apple">' + fs.readFileSync(path.join(APP, 'web/apple.css'), 'utf8') + '</style><style id="cmp-tv">' + fs.readFileSync(path.join(APP, 'web/tv.css'), 'utf8') + '</style></head>');
 // the native layer, after the page script
 html = swap(html, '</script></body></html>', '</script>' + inlineScript(post) + '</body></html>');
 

@@ -1,0 +1,42 @@
+/* TV mode (web/tv.js): the 10-foot look. Large type, a bright focus ring, no touch-only controls. Movie colours. */
+html.tv { --tvbar: 84px; font-size: 22px; }
+html.tv body { cursor: none; }
+html.tv #nav, html.tv #mini, html.tv #getapp, html.tv #sidex, html.tv #pops { display: none !important; }
+html.tv #view { padding-top: calc(var(--tvbar) + 12px) !important; padding-left: 48px !important; padding-right: 48px !important; }
+html.tv #cd { top: var(--tvbar) !important; }
+
+#tvbar { display: none; }
+html.tv #tvbar { display: flex; align-items: center; gap: 14px; position: fixed; z-index: 9000; left: 0; right: 0; top: 0; height: var(--tvbar); padding: 0 48px;
+  background: linear-gradient(#0f131a, rgba(15, 19, 26, .92)); border-bottom: 1px solid rgba(255, 255, 255, .08); font-family: Arial, sans-serif; }
+#tvbar .tv-logo { font-weight: bold; color: #eef3fa; font-size: 24px; margin-right: 28px; letter-spacing: .2px; }
+#tvbar button { font: bold 22px Arial, sans-serif; color: #a9b4c4; background: none; border: 0; border-radius: 999px; padding: 12px 26px; }
+#tvbar button.on { color: #0b0e13; background: linear-gradient(#f4f6fa, #b9c0cb); box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(0, 0, 0, .5); }
+#tvbar .tv-hint { margin-left: auto; color: #a9b4c4; font-size: 18px; }
+#tvbar .tv-hint b { color: #eef3fa; background: rgba(255, 255, 255, .1); border-radius: 8px; padding: 3px 9px; margin: 0 6px 0 18px; font-size: 16px; }
+
+/* the focus ring: on everything the remote can reach */
+html.tv :focus { outline: none; }
+html.tv :focus-visible, html.tv #tvbar button:focus, html.tv #view button:focus, html.tv #cd button:focus, html.tv #sheet button:focus, html.tv #tvsignin button:focus, html.tv input:focus, html.tv select:focus {
+  outline: 4px solid #78bcff !important; outline-offset: 4px; box-shadow: 0 0 0 8px rgba(120, 188, 255, .25) !important; border-radius: 14px; }
+html.tv #cd .cdg-i:focus { transform: scale(1.06); transition: transform .15s; }
+html.tv #view .card:focus-within { transform: scale(1.04); transition: transform .15s; }
+
+/* the CD Player: just the turning case, what's playing and the transport. The remote does the rest. */
+html.tv #cd .cdtop-l, html.tv #cd .cdg-top .x, html.tv #cd .dsel, html.tv #cd .cdtools, html.tv #cd .cdfmt { display: none !important; }
+html.tv #cd .cap-top { font-size: 34px; }
+html.tv #cd .cap-top span:first-child { font-size: 44px; font-weight: bold; }
+html.tv #cd #cdcap { font-size: 24px; }
+html.tv #cd .cdc { max-width: 900px; margin: 0 auto; transform: scale(1.25); transform-origin: center bottom; }
+html.tv #cd .cdg { gap: 34px !important; }
+html.tv #cd .cdg-i b { font-size: 22px; } html.tv #cd .cdg-i small { font-size: 18px; }
+
+/* the Store: no editing or sharing bits */
+html.tv #view .sec-h { font-size: 28px; }
+
+/* sign-in */
+#tvsignin { position: fixed; inset: var(--tvbar) 0 0 0; z-index: 8999; display: grid; place-items: center; text-align: center; background: radial-gradient(ellipse at 50% 30%, #18202c, #06080c 70%); color: #eef3fa; font-family: Arial, sans-serif; }
+#tvsignin h1 { font-size: 56px; margin: 0 0 12px; } #tvsignin p { font-size: 26px; color: #a9b4c4; margin: 0 0 34px; }
+#tvsignin .tv-big { font: bold 28px Arial, sans-serif; padding: 20px 46px; border-radius: 999px; border: 0; color: #0b0e13; background: linear-gradient(#f4f6fa, #b9c0cb); box-shadow: inset 0 1px 0 #fff, 0 4px 16px rgba(0, 0, 0, .6); }
+#tvsignin .tv-ghost { display: block; margin: 26px auto 0; font: bold 22px Arial, sans-serif; padding: 14px 30px; border-radius: 999px; color: #eef3fa; background: linear-gradient(#2a313c, #161b23); border: 1px solid rgba(255, 255, 255, .12); }
+#tvsignin .tv-code { margin-top: 34px; color: #eef3fa; line-height: 1.6; }
+#tvsignin .tv-uc { display: inline-block; margin-top: 12px; font: bold 54px/1 'Courier New', monospace; letter-spacing: 6px; color: #78bcff; }

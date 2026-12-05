@@ -52,6 +52,65 @@ public class CompassNativePlugin extends Plugin {
         try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
     }
 
+    /** a TV (Fire TV, Android TV): the app shows its TV player */
+    @PluginMethod
+    public void isTV(PluginCall call) {
+        boolean tv = false;
+        try {
+            android.app.UiModeManager ui = (android.app.UiModeManager) getContext().getSystemService(android.content.Context.UI_MODE_SERVICE);
+            tv = ui != null && ui.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+            if (!tv) tv = getContext().getPackageManager().hasSystemFeature("android.software.leanback") || getContext().getPackageManager().hasSystemFeature("amazon.hardware.fire_tv");
+        } catch (Exception ignored) { }
+        JSObject r = new JSObject();
+        r.put("tv", tv);
+        call.resolve(r);
+    }
+
+    /** TV sign-in, step 1: a code to enter at google.com/device (a "TVs and limited input devices" client) */
+    @PluginMethod
+    public void deviceCode(PluginCall call) {
+        final String clientId = call.getString("clientId", "");
+        new Thread(() -> {
+            try {
+                JSONObject j = post("https://oauth2.googleapis.com/device/code", "client_id=" + enc(clientId) + "&scope=" + enc("openid email profile"));
+                JSObject r = new JSObject();
+                r.put("device_code", j.optString("device_code"));
+                r.put("user_code", j.optString("user_code"));
+                r.put("verification_url", j.optString("verification_url", j.optString("verification_uri", "https://www.google.com/device")));
+                r.put("interval", j.optInt("interval", 5));
+                r.put("expires_in", j.optInt("expires_in", 900));
+                call.resolve(r);
+            } catch (Exception e) { call.reject(e.getMessage() != null ? e.getMessage() : "Could not start sign-in"); }
+        }).start();
+    }
+
+    /** TV sign-in, step 2: asked every few seconds until the person has entered the code ({error: authorization_pending} until then) */
+    @PluginMethod
+    public void devicePoll(PluginCall call) {
+        final String clientId = call.getString("clientId", ""), secret = call.getString("clientSecret", ""), code = call.getString("deviceCode", "");
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            try {
+                JSONObject j = post("https://oauth2.googleapis.com/token", "client_id=" + enc(clientId) + (secret.isEmpty() ? "" : "&client_secret=" + enc(secret))
+                        + "&device_code=" + enc(code) + "&grant_type=" + enc("urn:ietf:params:oauth:grant-type:device_code"));
+                r.put("idToken", j.optString("id_token", ""));
+                r.put("accessToken", j.optString("access_token", ""));
+            } catch (Exception e) { r.put("error", e.getMessage() != null ? e.getMessage() : "error"); }
+            call.resolve(r);
+        }).start();
+    }
+
+    /** keep the screen on (the TV player while music plays: the case keeps turning instead of the screensaver) */
+    @PluginMethod
+    public void keepOn(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+        call.resolve();
+    }
+
     @PluginMethod
     public void audioActive(PluginCall call) {
         call.resolve();
@@ -75,7 +134,15 @@ public class CompassNativePlugin extends Plugin {
                 final String url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + enc(clientId) + "&redirect_uri=" + enc(redirect)
                         + "&response_type=code&scope=" + enc("openid email profile") + "&code_challenge=" + challenge
                         + "&code_challenge_method=S256&state=" + state + "&prompt=select_account";
-                getActivity().runOnUiThread(() -> getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
+                final boolean[] opened = { true };
+                final Object lock = new Object();
+                getActivity().runOnUiThread(() -> {
+                    try { getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+                    catch (Exception e) { opened[0] = false; }
+                    synchronized (lock) { lock.notifyAll(); }
+                });
+                synchronized (lock) { lock.wait(3000); }
+                if (!opened[0]) { call.reject("This device has no web browser to sign in with"); return; }
 
                 String code = null, err = null;
                 while (code == null && err == null) {
@@ -159,7 +226,7 @@ public class CompassNativePlugin extends Plugin {
         StringBuilder sb = new StringBuilder();
         if (in != null) { BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)); String l; while ((l = r.readLine()) != null) sb.append(l); }
         JSONObject j = sb.length() > 0 ? new JSONObject(sb.toString()) : new JSONObject();
-        if (code >= 400) throw new Exception(j.optString("error_description", j.optString("error", "HTTP " + code)));
+        if (code >= 400) { String e = j.optString("error", ""); if (e.equals("authorization_pending") || e.equals("slow_down") || e.equals("access_denied") || e.equals("expired_token")) throw new Exception(e); throw new Exception(j.optString("error_description", e.isEmpty() ? "HTTP " + code : e)); }
         return j;
     }
 }

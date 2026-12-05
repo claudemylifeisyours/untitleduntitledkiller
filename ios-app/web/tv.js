@@ -1,0 +1,143 @@
+/* TV mode (Fire TV; later Android TV): the listening player only, run by the remote. Runs after native.js in the page's global scope.
+   Owner, 2026-12-05: "listen and view cd's only... CD's and vinyl's cases spinning on the screen. u can also use the music store on it."
+   - Three tabs at the top: Library (all your discs), CD Player (the turning 3D case, the home screen), Music Store.
+   - CD Player: Left / Right change disc, Down switches CD and vinyl, OK plays or pauses, Up goes to the tabs,
+     rewind / fast-forward change song, play-pause plays or pauses. Back: from the tabs or a list to the player; on the player, leave.
+   - Library and Music Store: the arrows move a focus ring between items (nearest in that direction), OK opens.
+   - Nothing else: no editing, uploads, Creator, Messages, Launcher or Marketplace (those buttons are hidden on the TV). */
+(() => {
+  const C = window.Capacitor;
+  if (!C || !(C.isNativePlatform && C.isNativePlatform()) || C.getPlatform() !== 'android') return;
+  const N = (p, m, o) => C.nativePromise(p, m, o || {});
+  const guess = /\bAFT|Android TV|GoogleTV|BRAVIA|SMART-TV/i.test(navigator.userAgent);
+  let on = false;
+  const start = () => { if (on) return; on = true; try { boot(); } catch (e) { console.warn('tv', e); } };
+  if (guess) start();
+  N('CompassNative', 'isTV').then(r => { if (r && r.tv) start(); }).catch(() => { });
+
+  function boot() {
+    const H = document.documentElement; H.classList.add('tv');
+    const bar = document.createElement('nav'); bar.id = 'tvbar';
+    bar.innerHTML = '<span class="tv-logo">Compass Music Player</span>' + [['lib', 'Library'], ['cd', 'CD Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
+      + '<span class="tv-hint" id="tvhint"></span>';
+    document.body.appendChild(bar);
+    const hint = document.getElementById('tvhint');
+    const G = { ring: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg>' };
+    const setHint = h => { hint.innerHTML = h; };
+    let tab = 'cd';
+    const cd = () => document.getElementById('cd');
+    const player = () => { const c = cd(); return c && !c.hidden && !c.classList.contains('grid-on') && !!document.getElementById('cdpp'); };
+    const grid = () => { const c = cd(); return c && !c.hidden && c.classList.contains('grid-on'); };
+    const sheetOpen = () => { const s = document.getElementById('sheet'); return s && !s.hidden; };
+    const paintTabs = () => { bar.querySelectorAll('[data-tv]').forEach(b => b.classList.toggle('on', b.dataset.tv === tab));
+      setHint(tab === 'cd' ? '<b>◀ ▶</b> Disc <b>▼</b> CD / Vinyl <b>OK</b> Play / pause <b>▲</b> Menu' : '<b>Arrows</b> Move <b>OK</b> Open <b>Back</b> CD Player'); };
+
+    function go(k) {
+      tab = k; paintTabs();
+      if (k === 'store') { try { cdHide(); } catch (e) { } rHome('store'); setTimeout(() => focusFirst(document.getElementById('view') || document.body), 300); return; }
+      if (k === 'lib') { try { if (!grid()) openDiscs(); } catch (e) { } setTimeout(() => focusFirst(cd()), 200); return; }
+      try { if (!player()) openCD(); } catch (e) { } if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    }
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-tv]'); if (b) go(b.dataset.tv); });
+
+    /* the case keeps turning while you listen: open the player once the library is in, and come back to it after any sign-in */
+    let tries = 0;
+    const home = () => { if (!auth.currentUser) return signedOut(); signedIn();
+      let L = []; try { L = discs(); } catch (e) { }
+      if (L.length) { if (!player() && !grid() && tab === 'cd') go('cd'); return; }
+      if (++tries < 60) setTimeout(home, 500); };
+    auth.onAuthStateChanged(() => { tries = 0; setTimeout(home, 400); });
+
+    /* sign-in on the TV */
+    let si = null;
+    function signedIn() { if (si) { si.remove(); si = null; } }
+    function signedOut() { if (si) return; si = document.createElement('div'); si.id = 'tvsignin';
+      si.innerHTML = '<div><h1>Compass Music Player</h1><p>Sign in to play your albums and projects on this TV.</p><button id="tvsi" class="tv-big">Sign in with Google</button><p class="tv-code" id="tvcode" hidden></p>'
+        + '<button id="tvstore" class="tv-ghost">Browse the Music Store</button></div>';
+      document.body.appendChild(si); const b = si.querySelector('#tvsi');
+      b.onclick = () => tvSignIn(si.querySelector('#tvcode'), b);
+      si.querySelector('#tvstore').onclick = () => { si.remove(); si = null; go('store'); };
+      setTimeout(() => b.focus(), 50); }
+
+    /* With a TV sign-in client (GOOGLE_TV_CLIENT_ID): a code to type at google.com/device on a phone or computer, no typing on the TV.
+       Without one: Google in the TV's browser, as on the phone. */
+    let polling = 0;
+    async function tvSignIn(box, btn) {
+      const id = CMPN.cfg.googleTvClientId;
+      if (!id) return signIn();
+      try { btn.disabled = true; const run = ++polling;
+        const d = await N('CompassNative', 'deviceCode', { clientId: id });
+        box.hidden = false; box.innerHTML = 'On your phone or computer, go to <b>' + String(d.verification_url || 'google.com/device').replace(/^https?:\/\//, '') + '</b><br>and enter <span class="tv-uc">' + d.user_code + '</span>';
+        const until = Date.now() + (d.expires_in || 900) * 1000; let wait = Math.max(5, d.interval || 5) * 1000;
+        while (run === polling && Date.now() < until && !auth.currentUser) {
+          await new Promise(r => setTimeout(r, wait));
+          const r = await N('CompassNative', 'devicePoll', { clientId: id, clientSecret: CMPN.cfg.googleTvClientSecret || '', deviceCode: d.device_code });
+          if (r.idToken) { await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.idToken, r.accessToken || null)); return; }
+          if (r.error === 'slow_down') wait += 5000; else if (r.error && r.error !== 'authorization_pending') throw new Error(r.error === 'access_denied' ? 'Sign-in was cancelled' : r.error);
+        }
+        if (!auth.currentUser) { box.textContent = 'The code ran out. Choose Sign in to get a new one.'; }
+      } catch (e) { box.hidden = false; box.textContent = (e && e.message) || 'Could not sign in'; }
+      finally { btn.disabled = false; }
+    }
+
+    /* ---------- focus: the nearest item in the arrow's direction ---------- */
+    const FOC = 'button:not([disabled]), a[href], input, select, [tabindex]:not([tabindex="-1"])';
+    const vis = el => { if (el.closest('[hidden]')) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight + 400 && getComputedStyle(el).visibility !== 'hidden'; };
+    const scope = () => sheetOpen() ? document.getElementById('sheet') : si || (grid() ? cd() : tab === 'store' ? document.getElementById('view') : null);
+    function focusFirst(root) { if (!root) return; const L = [...root.querySelectorAll(FOC)].filter(vis).filter(x => !x.classList.contains('x')); const f = L.find(x => x.matches('[data-cdk], [data-store]')) || L[0]; if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); } }
+    function move(dir) {
+      const root = scope(), cur = document.activeElement;
+      const L = [...(root || document).querySelectorAll(FOC)].filter(vis).filter(x => x !== cur);
+      if (!cur || cur === document.body || !(root || document).contains(cur)) { focusFirst(root); return true; }
+      const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+      let best = null, bs = Infinity;
+      for (const el of L) { const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, dx = x - ax, dy = y - ay;
+        const main = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy, side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
+        if (main <= 4) continue; const s = main + side * 2.2; if (s < bs) { bs = s; best = el; } }
+      if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); return true; }
+      return false;
+    }
+    const inBar = () => bar.contains(document.activeElement);
+    const barFocus = () => { const b = bar.querySelector('[data-tv="' + tab + '"]') || bar.querySelector('[data-tv]'); b.focus(); };
+    const click = id => { const b = document.getElementById(id) || document.querySelector(id); if (b && !b.hidden) { b.click(); return true; } return false; };
+
+    function back() {
+      if (sheetOpen()) { const s = document.getElementById('sheet'); if (s) s.hidden = true; return; }
+      if (inBar()) { document.activeElement.blur(); if (tab !== 'cd') focusFirst(scope()); return; }
+      if (si) { N('App', 'exitApp').catch(() => { }); return; }
+      if (tab === 'store' && (st.open || st.uview || location.hash.length > 1)) { history.back(); return; }
+      if (tab !== 'cd' || !player()) { go('cd'); return; }
+      N('App', 'exitApp').catch(() => { });
+    }
+    try { C.addListener('App', 'backButton', back); } catch (e) { console.warn('tv back', e); }
+
+    document.addEventListener('keydown', e => {
+      const k = e.key, tag = (e.target && e.target.tagName) || '';
+      if ((tag === 'INPUT' || tag === 'TEXTAREA') && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
+      const media = { MediaPlayPause: 'pp', MediaPlay: 'pp', MediaPause: 'pp', ' ': 'pp', MediaRewind: 'prev', MediaTrackPrevious: 'prev', MediaFastForward: 'next', MediaTrackNext: 'next' }[k];
+      if (media) { e.preventDefault(); if (media === 'pp') { if (player()) click('cdpp'); else if (Q.i >= 0) (A.paused ? A.play() : A.pause()); } else if (media === 'prev') (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); return; }
+      if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); back(); return; }
+      const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k];
+      if (inBar()) { if (dir === 'down') { e.preventDefault(); document.activeElement.blur(); if (tab !== 'cd') focusFirst(scope()); }
+        else if (dir === 'left' || dir === 'right') { e.preventDefault(); const bs = [...bar.querySelectorAll('[data-tv]')], i = bs.indexOf(document.activeElement); const n = bs[Math.max(0, Math.min(bs.length - 1, i + (dir === 'left' ? -1 : 1)))]; if (n) n.focus(); }
+        return; }
+      if (player() && !sheetOpen() && !si) {
+        if (!dir && k !== 'Enter') return; e.preventDefault();
+        if (dir === 'left') click('dprev'); else if (dir === 'right') click('dnext'); else if (dir === 'up') barFocus();
+        else if (dir === 'down') { const b = document.querySelector('#cd [data-fmt]:not(.on)'); if (b) b.click(); }
+        else if (k === 'Enter') click('cdpp');
+        return; }
+      if (dir) { e.preventDefault(); if (!move(dir) && dir === 'up' && !sheetOpen() && !si) barFocus(); }
+    }, true);
+
+    /* the page's own view changes: keep the tab in step */
+    const v = document.getElementById('view');
+    if (v) new MutationObserver(() => { if (tab === 'store' && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected)) focusFirst(scope()); }).observe(v, { childList: true });
+    const sh = document.getElementById('sheet'); if (sh) new MutationObserver(() => { if (!sh.hidden) setTimeout(() => focusFirst(sh), 30); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { const now = player() ? 'cd' : grid() ? 'lib' : tab === 'store' ? 'store' : tab; if (now !== tab) { tab = now; paintTabs(); } }).observe(cd(), { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    /* the screensaver stays away while music plays */
+    const awake = () => N('CompassNative', 'keepOn', { on: !A.paused }).catch(() => { });
+    ['play', 'pause', 'ended'].forEach(ev => A.addEventListener(ev, awake));
+    paintTabs(); setTimeout(home, 300);
+  }
+})();
