@@ -766,7 +766,7 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 .ft-cv { display: flex; align-items: center; gap: 7px; position: relative; } .ft-cv::before { content: ''; position: absolute; left: -12px; top: 50%; width: 10px; height: 2px; background: var(--line); }
 .ft-cvb { width: 38px; height: 38px; flex: none; padding: 0; border-radius: 6px; border: 1.5px solid var(--line); background: var(--panel2) center/cover no-repeat; cursor: pointer; } .ft-cvb:hover, .ft-cvb:focus-visible { border-color: var(--accent, #78bcff); outline: none; }
 .ft-cv b { flex: 1; min-width: 0; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); text-align: left; }
-.ft-cv .ico { width: 28px; height: 28px; flex: none; }
+.ft-cv .ico { width: 30px; height: 30px; flex: none; color: var(--ink); opacity: 1; border: 1.5px solid var(--line); border-radius: 8px; } .ft-cv .ico svg { width: 16px; height: 16px; }
 .eb-ro {  font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); font-weight: 700; }
 .sgrp { margin: 10px 10px 2px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
 .shead .ico.on { color: var(--ink); background: var(--panel3); }
@@ -7628,6 +7628,24 @@ function laToProject(c) { /* the album itself becomes a project again: same song
 function laOpenOrig(id) { const c = col(id), s = laSrc(c); closeModal(); if (!s) return; s.archived = false; Reflect.deleteProperty(s, 'publishedTo'); save(); S.view = 'collection'; S.colId = s.id; refresh(); toast(s.name + ' is out of the Archive. The album stays in Albums.'); }
 async function laNewProject(id) { const c = col(id); closeModal(); if (!laOk(c)) return; await duplicateProject(c.id, true); const n = S.cols[S.cols.indexOf(c) + 1]; if (!n || n === c) return toast("Couldn't make a project. Try again.");
   n.name = c.name; n.mine = false; n.archived = false; ['fromProject', 'publishedFrom', 'release', 'intro', 'srvRel', 'catId', 'publishedTo', 'pinned'].forEach(k => Reflect.deleteProperty(n, k)); delete n.parent; save(); S.view = 'collection'; S.colId = n.id; refresh(); toast('New project ' + n.name + ' made from the album. The album is unchanged.'); }
+/* L57: starting an edit on a local album asks first: Move it back to Projects (Back to projects, then the edit) or Make a new version (the album stays as it is; you edit a
+   copy, a project linked in its family tree). laAskOn: the question is on (S.prefs.laAsk === false turns it off). The edit then runs again on the album or on the new copy. */
+const LA_COL_ACTS = new Set(['proj-edit', 'proj-artists', 'add-track', 'cov-open']), LA_VIEW_ACTS = new Set(['add', 'disc-add', 'disc-menu', 'tr-remove', 'bulk-rm', 'edit', 'tr-rename', 'ctx-replaudio', 'ctx-deltrack', 'rm', 'cover-pick', 'cover-rm']);
+const laAskOn = c => laOk(c) && !UI.laGo && S.prefs.laAsk !== false;
+function laEditTarget(a, el) { const id = el && el.dataset && el.dataset.id;
+  if (LA_COL_ACTS.has(a)) { const c = col(id || S.colId); return laOk(c) ? c : null; }
+  if (LA_VIEW_ACTS.has(a) && S.view === 'collection' && !UI.modal) { const c = col(S.colId); if (!laOk(c)) return null; if (a === 'add' || a === 'disc-add' || a === 'disc-menu' || a === 'bulk-rm' || a === 'cover-pick' || a === 'cover-rm' || (id && c.tracks.includes(String(id).split(',')[0]))) return c; }
+  return null; }
+function laAsk(c, a, el) { UI.laRe = { a, cid: c.id, id: el && el.dataset ? el.dataset.id : '', k: el && el.dataset ? el.dataset.k : '' }; openModal('laedit', c.id); }
+function laRerun(m, cid, map) { UI.laGo = true; try { if (m.a === 'focus-name') { setTimeout(() => { const f = $('#p-name'); if (f) f.focus(); }, 150); return; } const b = document.createElement('button'), id = m.id === m.cid ? cid : (map && map[m.id]) || m.id; if (id) b.dataset.id = id; if (m.k) b.dataset.k = m.k; act(m.a, b); } finally { UI.laGo = false; } }
+async function albNewVersion(id) { /* a copy of the album as a project, with its own copy of every song, linked in the album's family tree */
+  const src = col(id); if (!laOk(src)) return null; await duplicateProject(id, true); const n = S.cols[S.cols.indexOf(src) + 1]; if (!n || n === src) { toast("Couldn't make a new version. Try again."); return null; }
+  const map = {}; for (const tid of n.tracks) { const t = trk(tid); if (!t) continue; const nt = await ownTrack(t, { cow: 1 }); if (nt) { Reflect.deleteProperty(nt, 'dupOf'); map[tid] = nt.id; } }
+  n.tracks = n.tracks.map(x => map[x] || x); for (const k of ['discOf', 'addedAt']) if (n[k]) n[k] = Object.fromEntries(Object.entries(n[k]).map(([a, b]) => [map[a] || a, b]));
+  ['fromProject', 'publishedFrom', 'release', 'intro', 'srvRel', 'catId', 'publishedTo', 'pinned', 'userVer', 'srvTok', 'parent'].forEach(k => Reflect.deleteProperty(n, k));
+  Object.assign(n, { name: src.name + ' (New version)', mine: false, archived: false, versionOf: src.id }); const r = famRoot(src) || (famStart(src.id), src); famSet([...famMembers(r), n]);
+  save(); S.view = 'collection'; S.colId = n.id; refresh(); toast(n.name + ' is a project in ' + src.name + '’s family. The album is unchanged.'); return { c: n, map }; }
+document.addEventListener('focusin', e => { const f = e.target; if (!f || f.id !== 'p-name' || f.readOnly || S.view !== 'collection' || UI.modal) return; const c = col(S.colId); if (laAskOn(c)) { f.blur(); laAsk(c, 'focus-name', null); } }, true);
 /* ---------- All songs: every song once, in a list or a grid, with song folders (bh-songs) ----------
    Folders: All, Not in a project (songs in no project or album), and your own song folders. A song can be in several folders. */
 const songDirs = () => (S.songDirs = Array.isArray(S.songDirs) ? S.songDirs : []);
@@ -7881,6 +7899,10 @@ function openModal(kind, id, x = {}) {
       <p class="lab">Why are you removing it? <span class="faint">(optional)</span></p><div class="rm-why" role="radiogroup" aria-label="Reason">${RM_WHY.map(([k, l]) => `<button class="btn rm-w" role="radio" aria-checked="false" data-act="rm-why" data-k="${k}">${esc(l)}</button>`).join('')}</div>
       <label class="lab" for="rm-note">Note <span class="faint">(optional)</span></label><input class="field" id="rm-note" maxlength="200" placeholder="Anything you would like to add" autocomplete="off">
       <div class="crow" style="margin-top:12px"><button class="btn danger" data-act="rm-go">${ico('trash', 14)} Remove</button><button class="btn" data-act="rm-skip" title="Remove it without giving a reason">Skip</button></div>`;
+  } else if (kind === 'laedit') {
+    const c = col(id); h = `<h2>Change ${esc(c.name)}?</h2><p class="faint small" style="margin:-4px 0 6px">It is a local album. Choose how to edit it. Nothing is deleted either way.</p><div class="exp-opts del-opts">
+      <button class="exp-o" data-act="la-ed-back" data-id="${c.id}">${ico('up', 22)}<b>Move it back to Projects</b><span>The album becomes a project again and you change it there.</span></button>
+      <button class="exp-o" data-act="la-ed-new" data-id="${c.id}">${ico('copy', 22)}<b>Make a new version</b><span>The album stays as it is. You edit a copy, which sits in its family tree.</span></button></div>`;
   } else if (kind === 'laback') {
     const c = col(id), s = laSrc(c); h = `<h2>Back to projects</h2><p class="faint small" style="margin:-4px 0 6px">${esc(c.name)} was published from ${s ? '<b>' + esc(s.name) + '</b>, which is in the Archive' : 'a project'}. Nothing is deleted either way.</p><div class="exp-opts del-opts">
       <button class="exp-o" data-act="la-open-orig" data-id="${c.id}">${ico('disc', 22)}<b>Open the original project</b><span>Takes ${s ? esc(s.name) : 'it'} out of the Archive. The album stays in Albums.</span></button>
@@ -23260,9 +23282,10 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
   { const ac = S.view === 'collection' && col(S.colId); if (ac && ac.archived && !isMine(ac) && ['add', 'add-track', 'disc-add', 'disc-ren', 'proj-edit', 'proj-artists', 'ctx-cover', 'cover-rm', 'ctx-rmcover', 'bulk-move', 'ctx-deltrack', 'ver-add', 'conv-open', 'feat-open', 'edit'].includes(a)) return toast("Archived projects can't be changed. Use New version."); }
   if (PEND_ACTS.has(a)) { const pc = col(id) || (trk(id) && ownerCol(trk(id))) || (S.view === 'collection' && col(S.colId)); if (pc && pc.srvTok && !isSealed(pc) && srvPending(pc).length) return toast(srvMode(pc) === 'stream' ? 'Download it to this computer first' : 'Wait for the download to finish first'); }
   if (SEAL_ACTS.has(a)) { const sc = sealedHit(id) || (!col(id) && !trk(id) && S.view === 'collection' && isSealed(col(S.colId)) ? col(S.colId) : null) || (a === 'exp-go' && UI.modal && sealedHit(UI.modal.id)); if (sc) return sealedGo(sc); } // sealed: its page, with Open album
+  { const lc = laEditTarget(a, el); if (lc && laAskOn(lc)) return laAsk(lc, a, el); } /* L57 */
   { const roCol = RO_COL_ACTS.has(a) ? col(id) : RO_TRK_ACTS.has(a) ? (trk(id) && ownerCol(trk(id))) || (S.view === 'collection' && col(S.colId)) : null;
-    if (roCol && isVerifiedRO(roCol)) { askSure(roCol.name + ' is a verified digital album', 'Its songs, details and CD can\u2019t be changed. Make My Version gives you your own project from it to change.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: roCol.id } }); }); return; } }
-  if (CD_EDIT_ACTS.has(a) && cdNoEdit(col(id))) { const c = col(id), src = c.cdOnly ? col(c.linkTo || c.copyOf) || c : c; askSure('Make your own version to edit the CD?', src.name + ' is a verified digital album, so its CD can\u2019t be changed. Make My Version gives you your own project from it, with a CD you can edit.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: src.id } }); }); return; }
+    if (roCol && isVerifiedRO(roCol)) { askSure(roCol.name + ' is a verified digital album', 'Its songs, details and CD can\u2019t be changed. Make My Version gives you your own editable version of it, with the same token ID and verified badge. The original stays as it is.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: roCol.id } }); }); return; } }
+  if (CD_EDIT_ACTS.has(a) && cdNoEdit(col(id))) { const c = col(id), src = c.cdOnly ? col(c.linkTo || c.copyOf) || c : c; askSure('Make your own version to edit the CD?', src.name + ' is a verified digital album, so its CD can\u2019t be changed. Make My Version gives you your own editable version of it, with a CD you can edit, the same token ID and verified badge.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: src.id } }); }); return; }
   if (a.startsWith('co-') && coAct(a, el, e)) return; /* group projects (bh-collab) */
   if (a.startsWith('cdr-') && drwAct(a, el)) return;
   if (a.startsWith('te-') && teAct(a, el)) return; /* the App theme editor (bh-themeed) */
@@ -23816,6 +23839,8 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'fam-leave': { const r = famRoot(col(id)); famLeave(id); if (UI.modal && UI.modal.kind === 'family') { const nr = r && (famRoot(r) || famRoot(col((r.fam || [])[0]))); nr ? openModal('family', nr.id) : closeModal(); } break; }
     case 'ctx-newver': { const c = col(id); if (!c) break; duplicateProject(id, true).then(() => { const n = S.cols[S.cols.indexOf(c) + 1]; if (n && n !== c) { n.archived = false; n.name = c.name.replace(/ \(copy\)$/, '') + ' (new version)'; save(); S.view = 'collection'; S.colId = n.id; S.libTab = 'projects'; refresh(); toast('New version made. The archived one stays as it was.'); } }); break; }
     case 'la-back': laBack(id); break;
+    case 'la-ed-back': { const m = UI.laRe; closeModal(); const c = col(id); if (!m || !laOk(c)) break; const sr = laSrc(c); if (sr && sr.archived) { openModal('laback', c.id); break; } laToProject(c); laRerun(m, c.id); break; }
+    case 'la-ed-new': { const m = UI.laRe; closeModal(); albNewVersion(id).then(r => { if (r && m) laRerun(m, r.c.id, r.map); }); break; }
     case 'rm-hide': rmHide(col(id), true); break;
     case 'rm-unhide': rmHide(col(id), false); break;
     case 'rm-remove': if (rmOk(col(id))) openModal('rmremove', id); break;
@@ -25552,7 +25577,7 @@ function publishSave() {
   apply(c); save(); refresh(); toast(`${c.name} is in the Store: ${usd(price)}${cd != null ? ' · CD ' + usd(cd) : ''}${size ? ' · ' + size + ' copies' : ' · unlimited'}`);
 }
 function digitalMenuBase(c) {
-  return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(laOk(c) ? [{ label: 'Back to projects', act: 'la-back', id: c.id, icon: 'up' }, { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, { label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, { label: 'Add a track…', act: 'add-track', id: c.id, icon: 'plus' }, { label: 'Family tree…', act: 'fam-open', id: c.id, icon: 'folder' }] : []), ...(isVerified(c) ? [{ label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' }] : []),
+  return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(laOk(c) ? [{ label: 'Back to projects', act: 'la-back', id: c.id, icon: 'up' }, { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, { label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, { label: 'Add a track…', act: 'add-track', id: c.id, icon: 'plus' }, { label: 'Family tree…', act: 'fam-open', id: c.id, icon: 'folder' }] : []), { label: 'Tracklist settings…', act: 'tl-open', id: c.id, icon: 'list' }, ...(isVerified(c) ? [{ label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' }] : []),
     ...(isMyArtist(c) ? [{ label: 'Make deluxe', act: 'ctx-deluxe', id: c.id, icon: 'disc' }, { label: 'New sequel…', act: 'ctx-sequel', id: c.id, icon: 'plus' }] : []),
     ...(cdNoEdit(c) ? [] : [{ sep: 1 }, { label: cdOwn(c) ? 'Open in Creator' : 'Edit the CD (your copy)', act: 'ctx-editany', id: c.id, icon: 'disc' }]),
     { sep: 1 }, { label: 'Export as .zip…', act: 'ctx-disc', id: c.id, icon: 'save' }, { label: window.tpDesktop ? 'Save to data folder' : 'Download', act: 'ctx-dlproj', id: c.id, icon: 'save' },
@@ -25571,7 +25596,7 @@ const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then th
   ['Export & files', 'save', ['ctx-disc', 'ctx-dlproj', 'pdir-open', 'pdir-pick', 'pdir-reset', 'cloud-keep']],
   ['Release', 'upload', ['publish', 'ctx-myver', 'ctx-arch', 'proj-undes']],
   ['Family & folder', 'folder', ['ctx-dupcol', 'ctx-unfold', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'fold-split', 'fold-disband', 'pj-split']]];
-const MENU_ONE = new Set(['Share', 'New edition']); /* a group of one is just that row */
+const MENU_ONE = new Set(['Share', 'New edition', 'Edit']); /* a group of one is just that row */
 const FOLDER_NO = new Set(['ctx-sequel', 'ctx-deluxe', 'ctx-myver', 'ctx-newver', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'publish', 'add-track']);
 function compactMenu(items, c) {
   const flat = []; for (const it of items) { if (it && it.sub && !it.act && /^Data folder/.test(it.label || '')) it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Data folder: ' + x.label })); else if (it && it.sub && !it.act && it.label === 'Send to phone') it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Send to phone: ' + x.label })); else if (it && it.sub && !it.act && it.label === 'Post to my profile' && c) flat.push({ label: 'Post to my profile…', act: 'sb-ppmenu', id: c.id, icon: 'social' }); /* sits in Share; it opens its own version picker, so the menu stays at 12 rows */ else flat.push(it); } // no submenu inside a submenu
@@ -25579,6 +25604,7 @@ function compactMenu(items, c) {
   for (const it of flat) { if (!it || it.sep || (it.act === 'publish' && it.disabled)) continue; if (it.head) { if (!top.length) top.push(it); continue; } // section headings inside groups are dropped
     if (it.act === 'ctx-arch') { danger.unshift({ ...it, danger: 0 }); continue; } /* owner: Archive sits just above Delete, under the line */
     if (it.act === 'ctx-delcol' || it.act === 'rm-remove') { danger.push(it); continue; }
+    if (it.act === 'tl-open' && c && edRO(c)) { top.push(it); continue; } /* L57: a locked album has no Edit group: Tracklist settings is a plain row */
     const g = MENU_GROUPS.findIndex(x => x[2].includes(it.act)); if (g >= 0 && !MENU_TOP.has(it.act)) groups[g].sub.push(it); else top.push(it); }
   const head = top[0] && top[0].head ? [top.shift()] : []; top.sort((x, y) => ['col', 'play-col'].includes(y.act) - ['col', 'play-col'].includes(x.act)); groups.forEach(g => { if (MENU_ONE.has(g.label) && g.sub.length === 1) top.push(g.sub.pop()); }); const used = groups.filter(g => g.sub.length);
   return [...head, ...top, ...(used.length ? [{ sep: 1 }, ...used] : []), ...(danger.length ? [{ sep: 1 }, ...danger] : [])];

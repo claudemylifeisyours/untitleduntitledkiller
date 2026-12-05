@@ -26,6 +26,7 @@ const errs = [];
     S.tracks = Object.values(t); S.cols = [P('LA Project', ['p'], {}), loc, old, P('LA Loose', ['l'], { mine: true, fromProject: false, released: true, targetDate: '2026-04-01', artists: ['Tom Ray'] }), P('LA Verified', ['v'], { mine: true, released: true, artists: ['Luna Park'], srvTok: { id: 'latok', rel: 'larel', sealed: false } })];
     S.songDirs = []; S.side = { ...S.side, sort: 'custom', type: 'all', rel: 'all', pinOnly: false }; const sc = sideSec(); sc.hide = {}; sc.view = { projects: 'list', albums: 'grid' }; sc.order = ['projects', 'albums'];
     window.__I = { loc: loc.id, old: old.id, loose: S.cols[3].id, ver: S.cols[4].id, proj: S.cols[0].id, tr: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.id])) };
+    S.prefs.laAsk = false; /* L57: editing a local album normally asks first (album-edit.e2e.js); this suite tests the edits themselves */
     save(); S.view = 'library'; S.libTab = 'mine'; refresh(); });
   const open = id => ev(id => { S.view = 'collection'; S.colId = id; refresh(); }, id);
   const col = k => ev(k => { const c = col(__I[k]); return c && { name: c.name, mine: !!c.mine, archived: !!c.archived, artists: c.artists, date: c.targetDate, desc: c.desc, tracks: c.tracks.length, pf: c.publishedFrom || null, pt: c.publishedTo || null, fp: cloudFp(c) }; }, k);
