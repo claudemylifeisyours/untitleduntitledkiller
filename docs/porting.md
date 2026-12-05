@@ -4,6 +4,13 @@ Owner, 2026-12-05: "i want a Samsung smart tv os, firestick tv, PS5/xbox of the 
 
 Every port starts from the phone web app (`backend/token-server/src/mobile.js`, served at `/app`), the same way the iPhone app does (`ios-app/`, see `docs/ios-app.md`). The phone page is built into each app by a build script, with a small native layer per platform. No port ships before 1.0 rules allow it (owner: no releases until Alexis; the iPhone TestFlight build is the one exception).
 
+## What the TV and console apps are (owner, 2026-12-05)
+"these versions of the app will be listen and view cd's only. very simple versions that only allow u to listen to music with CD's and vinyl's cases spinning on the screen. u can also use the music store on it."
+- **Listen and look only:** your shelf of CDs and vinyls, the case or jacket turning on screen while the album plays, Open case, CD | Vinyl.
+- **The Music Store:** browse and buy; bought albums land on the shelf.
+- **Nothing else:** no editing, no uploads, no CD Creator or cover art, no Messages, no Launcher, no Marketplace.
+- Preview (made from a real release export, KGB's Ballad Of The Bullshit): CD Player tab with the turning 3D case, Now Playing panel, the shelf and the Store tile, remote hints at the bottom. Not committed: it shows the artist's artwork.
+
 ## Order and status
 | # | Platform | How it's built | Store / install | Status |
 |---|---|---|---|---|
@@ -19,7 +26,6 @@ Every port starts from the phone web app (`backend/token-server/src/mobile.js`, 
 - **Remote and controller input:** arrows, OK/Enter, Back (Tizen key 10009, Android KEYCODE_BACK, gamepad B), play/pause and media keys. A focus manager in the page moves between rows and items.
 - **Sign-in on a TV:** no keyboard-friendly Google sign-in. Use a device code: the TV shows a short code and a QR, the phone or computer signs in at `/link`. Worker routes for this go in the admin panel (CLAUDE.md: every online feature gets admin controls) with worker tests.
 - **Playback:** the page's audio with the platform's media session where one exists (Android MediaSession on Fire TV; Tizen AVPlay or HTML audio; Xbox SMTC through Windows).
-- **What's left out on TV:** the editors (CD Creator, cover art), uploads, Messages typing (read only), the Launcher.
 - **3D CD Player:** keep it, at 60 Hz, sized for TV GPUs (`devQ`), with the remote turning the case.
 
 ## Per platform notes
