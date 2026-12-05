@@ -67,10 +67,12 @@ const wav = (secs, hz) => { const rate = 8000, n = Math.round(secs * rate), b = 
 
     console.log('project menu');
     await ev(cid => ctxMenu(300, 200, projectMenu(col(cid))), ids.cid);
-    ok('the project menu has Post to my profile', (await menuItems()).some(t => /Post to my profile/.test(t)), await menuItems());
-    ok('with the cover and name, each song and each version on its own row', await openSub() && await ev(() => { const L = [...document.querySelectorAll('#ctxsub .ctx-i')].map(e => e.textContent.trim()); return /cover and name/.test(L[0]) && L.some(t => /Night Drive · Original/.test(t)) && L.some(t => /Night Drive · Radio edit/.test(t)) && L.some(t => /^Low Tide$/.test(t)); }), await menuItems());
+    ok('the project menu stays at 12 rows at most', await ev(() => document.querySelectorAll('#ctx > .ctx-i').length <= 12), await menuItems());
+    ok('Share holds Post to my profile…', await ev(() => { const b = [...document.querySelectorAll('#ctx .ctx-i.has-sub')].find(e => /^Share/.test(e.textContent.trim())); if (!b) return false; ctxOpenSub(b); const p = [...document.querySelectorAll('#ctxsub .ctx-i')].find(e => /Post to my profile/.test(e.textContent)); if (!p) return false; p.click(); return true; }), await menuItems());
+    await sleep(300);
+    ok('with the cover and name, each song and each version on its own row', await ev(() => { const L = [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim()); return /cover and name/.test(L[0]) && L.some(t => /Night Drive · Original/.test(t)) && L.some(t => /Night Drive · Radio edit/.test(t)) && L.some(t => /^Low Tide$/.test(t)); }), await menuItems());
     await shot('pm-proj-menu');
-    await ev(() => [...document.querySelectorAll('#ctxsub .ctx-i')].find(e => /cover and name/.test(e.textContent)).click());
+    await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].find(e => /cover and name/.test(e.textContent)).click());
     ok('the cover-and-name post opens with the project name', await until(() => !!document.querySelector('#stm-cmp.open') && /Night Tapes/.test(document.querySelector('#soc-text').value)), await ev(() => (document.querySelector('#soc-text') || {}).value));
     await ev(() => socCmpClose(true)); await sleep(300);
     ok('no page errors', !errs.length, errs);
