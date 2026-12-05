@@ -157,7 +157,7 @@ h1 { font-size: 36px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1
 .pick-opts button:hover { color: var(--ink); background: var(--hover); } .pick-opts button.on { color: var(--onink); background: var(--ink); }
 
 /* track rows */
-.row[data-row="col"] .c-add { font-size: 12px; color: var(--ink3); text-align: center; white-space: nowrap; overflow: hidden; }
+.row:is([data-row="col"], [data-row="undes"]) .c-add { font-size: 12px; color: var(--ink3); text-align: center; white-space: nowrap; overflow: hidden; }
 .colhead, .row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 142px 132px 64px 50px 36px; gap: 12px; align-items: center; }
 .row .c-add { font-size: 12px; color: var(--ink3); text-align: left; white-space: nowrap; overflow: hidden; }
 .row .hov { overflow: hidden; text-overflow: ellipsis; text-align: right; opacity: 0; transform: translateX(6px); transition: opacity .2s, transform .3s var(--ease); white-space: nowrap; }
@@ -7324,14 +7324,18 @@ function undesListHTML() { const f = UI.udDir && cutDirs().find(x => x.id === UI
   const G = udGroups(); curListIds = G.flatMap(g => g.ids);
   return G.map(g => `<section class="ud-g">${g.c ? `<button class="ud-h" data-act="col" data-id="${g.c.id}" title="Open ${esc(g.c.name)}"><span class="ud-cov" style="${pcov(g.c, 44)}"${covAt(g.c, 44)}></span><b>${esc(g.c.name)}</b><small>${plural(g.ids.length, 'song')}</small></button>` : `<div class="ud-h ud-none"><span class="ud-cov">${ico('folder', 18)}</span><b>Not in a project</b><small>${plural(g.ids.length, 'song')}</small></div>`}${g.ids.map((id, i) => udRow(trk(id), i, g.c && g.c.id, '')).join('')}</section>`).join('')
     || `<div class="empty"><p><b>No undesignated songs</b></p><p class="faint">Songs you move to a project’s Undesignated drawer show here, grouped by project.</p></div>`; }
-function udMenu(t, cid) { const c = col(cid) || udHome(t.id), f = udDirOf(t.id), on = S.cur === t.id && S.playing, others = S.cols.filter(o => dgEditable(o) && o !== c);
-  return [{ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t), ...srcItems(t), { sep: 1 },
-    { label: 'Details…', act: 'ds-open', id: t.id, icon: 'sheet' }, { sep: 1 },
-    ...exportItems(t), { sep: 1 },
-    ...(c ? [{ label: 'Move to tracklist', act: 'ud-tl', id: t.id, k: c.id, icon: 'up' }, { label: 'Move to instrumentals', act: 'ud-inst', id: t.id, k: c.id, icon: 'wave' }] : []),
+function udMenu(t, cid) { /* an undesignated song gets the project song menu (Versions, Notes, Share, Status, Add to, Export settings, Post to my profile, mods...), with its own Move rows: tracklist, instrumentals, project, folder */
+  const c = col(cid) || udHome(t.id), f = udDirOf(t.id), others = S.cols.filter(o => dgEditable(o) && o !== c);
+  const move = [...(c ? [{ label: 'Move to tracklist', act: 'ud-tl', id: t.id, k: c.id, icon: 'up' }, { label: 'Move to instrumentals', act: 'ud-inst', id: t.id, k: c.id, icon: 'wave' }] : []),
     ...(others.length ? [{ label: 'Move to project', icon: 'move', sub: others.slice(0, 20).map(o => ({ label: o.name, act: 'ud-proj', id: t.id, k: o.id, icon: 'disc' })) }] : []),
-    { label: 'Move to folder', icon: 'folder', sub: [...cutDirs().map(x => ({ label: x.name, act: 'ud-dir', id: t.id, k: x.id, icon: x === f ? 'check' : 'folder' })), ...(f ? [{ label: 'Out of ' + f.name, act: 'ud-dir', id: t.id, k: 'none', icon: 'x' }] : []), { sep: 1 }, { label: 'New folder…', act: 'ud-newwith', id: t.id, icon: 'plus' }] },
-    { label: 'Remove from Undesignated', act: 'ud-rm', id: t.id, icon: 'x' }, { sep: 1 }, { label: 'Delete', act: 'ctx-deltrack', id: t.id, icon: 'trash', danger: 1, confirm: 'Click again to delete' }]; }
+    { label: 'Move to folder', icon: 'folder', sub: [...cutDirs().map(x => ({ label: x.name, act: 'ud-dir', id: t.id, k: x.id, icon: x === f ? 'check' : 'folder' })), ...(f ? [{ label: 'Out of ' + f.name, act: 'ud-dir', id: t.id, k: 'none', icon: 'x' }] : []), { sep: 1 }, { label: 'New folder…', act: 'ud-newwith', id: t.id, icon: 'plus' }] }];
+  const out = []; let moved = false;
+  trackMenu(t, false).forEach((x, i) => {
+    if (i === 0 && x && x.head != null) { out.push({ head: (c ? c.name : 'Not in a project') + ' · Undesignated' }); return; }
+    if (x && x.label === 'Add to' && !moved) { out.push({ label: 'Move', icon: 'move', sub: move }); moved = true; }
+    if (x && x.act === 'tr-delete') { out.push({ label: 'Remove from Undesignated', act: 'ud-rm', id: t.id, icon: 'x' }, { ...x, act: 'ctx-deltrack' }); return; }
+    out.push(x); });
+  if (!moved) out.splice(1, 0, { label: 'Move', icon: 'move', sub: move }); return out; }
 const udDirMenu = f => [{ head: f.name }, { label: 'Open', act: 'ud-open', k: f.id, icon: 'folder' }, { label: 'Play', act: 'ud-play', k: f.id, icon: 'play' }, { label: 'Rename…', act: 'ud-ren', k: f.id, icon: 'edit' }, { sep: 1 }, { label: 'Convert to project', act: 'ud-conv', k: f.id, icon: 'disc' }, { label: 'Delete folder', act: 'ud-del', k: f.id, icon: 'trash', danger: 1 }];
 /* artists: from the song's artist, else its project's artist, else an "Artist - Title" file name */
 const titleArtist = title => { const m = String(title || '').match(/^(.+?)\s+-\s+(.+)$/); return m && !/^(?:\(?\d{4}\)?\s*)?(?:remaster|remix|live|version|edit|mix|demo|instrumental|acoustic|radio|extended|clean|explicit|sped|slowed|interlude|intro|outro|skit|bonus|prod)/i.test(m[2]) ? m[1].trim() : ''; };
@@ -25302,7 +25306,7 @@ function onContext(e) {
     const f = findLayer(t.closest('[data-psl]').dataset.psl); if (f) { S.cd.sheet = f.sheet; if (!selLayers().includes(f.L)) cdPick(f.sheet, [f.L.id]); else cdPick(f.sheet, [f.L.id, ...selIds()]); renderCdPanel(); cdDirty(); menu = layerMenu(f.L); }
   } else if (t.closest('.psg-h, .psbg')) { const k = (t.closest('.psg-h') || t.closest('.psbg').querySelector('[data-k]')).dataset.k; menu = panelMenu(k); }
   else if (t.closest('.ps-canvas, .ps-scroll')) menu = S.cd.lock ? viewOnlyMenu() : panelMenu(S.cd.sheet);
-  else if (t.closest('#list .row[data-row="undes"]')) { const r = t.closest('.row'), tr = trk(r.dataset.id); if (tr) { if (!UI.sel.has(tr.id)) selectRow(tr.id, {}); menu = udMenu(tr, r.dataset.col); } } /* bh-instrumentals: Library › Undesignated */
+  else if (t.closest('#list .row[data-row="undes"]')) { const r = t.closest('.row'), tr = trk(r.dataset.id); if (UI.sel.size > 1 && UI.sel.has(r.dataset.id)) menu = bulkMenu([...UI.sel].filter(trk)); else if (tr) { if (!UI.sel.has(tr.id)) selectRow(tr.id, {}); menu = udMenu(tr, r.dataset.col); } } /* bh-instrumentals: Library › Undesignated */
   else if (t.closest('.ud-dirs [data-udrop]')) { const f = cutDirs().find(x => x.id === t.closest('[data-udrop]').dataset.udrop); if (f) menu = udDirMenu(f); }
   else if (t.closest('.drawers.deck') && !t.closest('.row')) { const d = t.closest('.drawers.deck'), c = col(d.dataset.id), p = t.closest('.deck-p[data-k]'), q = t.closest('.cuts[data-k]'); if (c) menu = deckMenu(c, (p || q || {}).dataset ? (p || q).dataset.k : null); } /* the folder deck: right-click anywhere on it */
   else if (t.closest('.instd .cuts-h')) { const id = t.closest('.cuts-h').dataset.id; menu = [{ head: 'Instrumentals' }, ...(dgEditable(col(id)) ? [{ label: 'Add instrumentals…', act: 'inst-addfiles', id, icon: 'upload' }, { sep: 1 }] : []), { label: 'Hide in this project', act: 'inst-hide1', id, icon: 'x' }, { label: 'Hide in all projects', act: 'inst-hideall', id, icon: 'x' }, { sep: 1 }, { label: 'Settings…', act: 'nav', view: 'settings', icon: 'gear' }]; } /* bh-instrumentals */
