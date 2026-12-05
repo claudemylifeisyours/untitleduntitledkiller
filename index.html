@@ -731,6 +731,7 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 #errpop.corner .ep-ic svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { #errpop, #errpop .ep-card { transition: none; } }
 .toast.tmini { right: 20px !important; left: auto !important; top: auto !important; bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important; padding: 6px 12px; font-size: 12.5px; border-radius: 8px; }
+/* compact notices (owner, Dec 5) */ html body .toast:not(.act) { padding: 6px 12px; font-size: 12.5px; font-weight: 400; line-height: 1.35; border-radius: 9px; max-width: min(360px, calc(100% - var(--side) - 40px)); }
 .toast.near { right: auto !important; bottom: auto !important; transform: translateY(6px); max-width: min(420px, calc(100vw - 24px)); } .toast.near.show { transform: none; } /* next to what you clicked (toastNear) */
 .pgrid, .list, .side, .acard, .colitem, .row { -webkit-user-select: none; user-select: none; }
 
@@ -27678,7 +27679,7 @@ function popOut(v, at) {
   Object.assign(P, popRect(P, B)); P.z = Math.max(P.z, ...POP_VIEWS.filter(popOn).map(x => (popS()[x].z || 0) + 1)); popS()[v] = P; popSync.anim = v;
   if (S.view === v) S.view = popMainView(); /* its page leaves the main area: the Library takes it (the next free page when the Library is the one popping out); what the page had open (a Store artist, the theme editor) stays with its panel */
   save(); refresh(); popSync(); popFront(v); if (v === 'player') { renderBar(); return toast('Player popped out. Use Put it back, or the X on its title bar, to return it.'); }
-  if (!S.popTip) { S.popTip = 1; saveSoon(true); toast(popName(v) + ' popped out. Drag its title bar back onto the sidebar to put it back.'); } }
+  if (!S.popTip) { S.popTip = 1; saveSoon(true); toast(popName(v) + ' popped out. Drag to the sidebar to return.'); } }
 /* back in the sidebar (where it was in your order); what the page had open closes as if you had left it */
 function popBack(v, quiet) { const P = popS()[v]; if (!P) return; delete popS()[v]; popSplitSync(); if (POP_SIDES[P.dock]) popDocked().forEach(x => popPlace(x, null, true)); const el = popEl(v);
   if (el) { if (motionOff()) el.remove(); else { el.classList.add('popw-out'); setTimeout(() => el.remove(), 170); } }
@@ -27690,7 +27691,7 @@ function popBack(v, quiet) { const P = popS()[v]; if (!P) return; delete popS()[
   }
   if (v === 'player') { save(); renderBar(); if (!quiet) refresh(); return; } /* the island comes back where it was */
   if (v === 'plugin:soundboard') plugPlace(); save(); if (!quiet) { refresh(); const b = document.querySelector(`#side .navbtn[data-view="${CSS.escape(v)}"]`); if (b && !motionOff()) b.animate([{ boxShadow: '0 0 0 2px var(--accent, #78bcff)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' }); } }
-function popReset() { const L = POP_VIEWS.filter(v => popS()[v]); if (!L.length) return; L.forEach(v => popBack(v, true)); S.popouts = {}; save(); refresh(); toast(L.length === 1 ? popName(L[0]) + ' is back in the sidebar' : 'The popped-out pages are back in the sidebar'); }
+function popReset() { const L = POP_VIEWS.filter(v => popS()[v]); if (!L.length) return; L.forEach(v => popBack(v, true)); S.popouts = {}; save(); refresh(); toast(L.length === 1 ? popName(L[0]) + ' is back in the sidebar' : 'Pages are back in the sidebar'); }
 function popDock(v, corner) { const P = popS()[v], el = popEl(v); if (!P) return; if (!corner && P.dock) { const r = popRect(P); P.x = r.x; P.y = r.y; if (POP_SIDES[P.dock]) { P.w = Math.min(P.w || 680, r.w); P.h = Math.min(P.h || 600, r.h); } } if (POP_SIDES[corner] && P.dock !== corner) { popDocked().forEach(x => { popS()[x].sw = null; }); P.sw = null; P.dord = Date.now(); } /* docking another page: the columns share the room evenly */ P.dock = POP_SIDES[corner] || corner && POP_CORNERS[corner] ? corner : null; setTimeout(() => POP_VIEWS.filter(popOn).forEach(x => x !== v && popPlace(x, null, true)), 0); save(); popPlace(v, el, true); popFront(v); }
 function popMenu(v, x, y) { const P = popS()[v] || {}; ctxMenu(x, y, [{ head: popName(v) },
   ...(v === 'player' ? [] : [{ label: 'Dock left of the page', act: 'pop-dock', k: v + '|lside', icon: P.dock === 'lside' ? 'check' : 'dock' }, { label: 'Dock right of the page', act: 'pop-dock', k: v + '|side', icon: P.dock === 'side' ? 'check' : 'dock' }]),
