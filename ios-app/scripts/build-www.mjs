@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { extractCore } from './extract-core.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), APP = path.join(HERE, '..'), ROOT = path.join(APP, '..');
 const WWW = path.join(APP, 'www');
@@ -72,4 +73,9 @@ fs.rmSync(WWW, { recursive: true, force: true });
 fs.mkdirSync(path.join(WWW, 'vendor'), { recursive: true });
 fs.writeFileSync(path.join(WWW, 'index.html'), html);
 for (const n of ['three.min.js', 'GLTFLoader.js']) fs.writeFileSync(path.join(WWW, 'vendor', n), await vendor(n));
+// the CD Creator on the phone: the desktop's model and painting (copied out of index.html), then the touch editor
+fs.mkdirSync(path.join(WWW, 'creator'), { recursive: true });
+const wrap = fs.readFileSync(path.join(APP, 'web/creator/core-wrap.js'), 'utf8');
+fs.writeFileSync(path.join(WWW, 'creator/core.js'), swap(wrap, '/*@CORE@*/', extractCore(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'))));
+for (const n of fs.readdirSync(path.join(APP, 'web/creator'))) if (n !== 'core-wrap.js') fs.copyFileSync(path.join(APP, 'web/creator', n), path.join(WWW, 'creator', n));
 console.log('build-www: www/index.html ' + (html.length / 1024 / 1024).toFixed(2) + ' MB, API ' + API + (iosClientId ? ', Google sign-in on' : ', Google sign-in off'));
