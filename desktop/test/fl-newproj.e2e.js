@@ -71,10 +71,10 @@ function makeZip(file, entries) { const parts = [], cds = []; let pos = 0; for (
     await ev(([f]) => { flRename(f); }, [OLD]); await sleep(400); await ev(() => closeModal('a?b')); await sleep(500); ok((await toasts()).some(t => /cannot contain/.test(t)), 'illegal characters refused');
     await ev(([f]) => { flRename(f); }, [OLD]); await sleep(400); await ev(() => closeModal('New Name')); await sleep(1000);
     const NEW = path.join(PR, 'New Name', 'New Name.flp');
-    ok(fs.existsSync(NEW) && !fs.existsSync(path.join(PR, 'Old Beat')), 'the folder AND the .flp inside got the new name');
+    ok(fs.existsSync(NEW) && fs.existsSync(OLD), 'the folder AND the .flp inside got the new name (signed out: the old copy stays until the cloud has it)');
     ok(path.normalize(await oldLinkOk()) === NEW, 'the song link follows', await oldLinkOk()); ok(await ev(f => S.flOpened.some(o => o.path === f), NEW), 'the recent list follows');
     await tabGo('zip'); await ev(([f]) => { flRename(f); }, [ZIP]); await sleep(400); ok(await ev(() => /zipped loop package/.test(document.querySelector('#modal h2').textContent)), 'a zipped loop package says so'); await ev(() => closeModal('Better Pack')); await sleep(1000);
-    const NZ = path.join(PR, 'Better Pack.zip'); ok(fs.existsSync(NZ) && !fs.existsSync(ZIP), 'the .zip is renamed');
+    const NZ = path.join(PR, 'Better Pack.zip'); ok(fs.existsSync(NZ) && fs.existsSync(ZIP), 'the .zip is renamed (the old one kept while signed out)');
     ok(await ev(f => { return true; }, 0) && fs.readFileSync(NZ).includes(Buffer.from('Better Pack.flp')), 'and so is the .flp inside it');
     await tabGo('backup'); await ev(([f]) => { flRename(f); }, [BAK]); await sleep(400); await ev(() => closeModal('Backup Two')); await sleep(800); ok(fs.existsSync(path.join(PR, 'Backup', 'Backup Two.flp')), 'a backup can be renamed');
     await tabGo('tpl'); await ev(([f]) => { flRename(f); }, [STARTER]); await sleep(400); await ev(() => closeModal('Starter Two')); await sleep(800); ok(fs.existsSync(path.join(PR, 'Templates', 'Starter Two.flp')), 'a template can be renamed');

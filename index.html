@@ -5287,6 +5287,13 @@ html[data-skin] .dwhost .cdr-box .cdr-dh { background: color-mix(in srgb, var(--
 .flr:hover .flr-star, .flr:hover .flr-dots, .flr:focus-within .flr-star, .flr:focus-within .flr-dots, .flr-star.on { opacity: 1; }
 .flr-star:hover, .flr-dots:hover { background: var(--hover); color: var(--ink); } .flr-star.on { color: var(--accent, #78bcff); } .flr-star.on svg { fill: currentColor; }
 .flr-def { font: 800 10.5px/1 Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; background: var(--accent, #78bcff); color: #06080c; vertical-align: 1px; }
+.flr-pv { font: 800 11px/1 Arial, sans-serif; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line2); color: var(--ink); vertical-align: 1px; white-space: nowrap; }
+.fl-ch { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; margin: 6px 0 10px; } .fl-ch .btn { justify-content: flex-start; }
+.fl-dl { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; } .fl-dl .btn { align-self: flex-start; } .fl-dl p { margin: 0; }
+.fl-setrow { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 4px 0; } .fl-setrow > span { flex: 1; min-width: 0; font-size: 14px; }
+.fl-path { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; } .fl-path code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 8px 10px; border-radius: 8px; background: var(--panel2); color: var(--ink); font-size: 13px; }
+.fl-vlist { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 50vh; overflow: auto; } .fl-vrow { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--panel2); } .fl-vrow > span { flex: 1; min-width: 0; }
+@media (max-width: 560px) { .fl-ch { grid-template-columns: 1fr; } }
 .flrows.grid .flr-act { position: absolute; top: 4px; right: 4px; } .flrows.grid .flr-star, .flrows.grid .flr-dots { background: var(--panel2); }
 .fl-hidden { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; } .fl-hidden .flr { opacity: .75; }
 .fl-favonly.on { color: var(--accent, #78bcff); } .fl-favonly.on svg { fill: currentColor; }
@@ -8392,6 +8399,11 @@ function openModal(kind, id, x = {}) {
     ${x.daw === 'fl' ? `<label class="search pl-search">${ico('search', 15)}<input id="pl-q" placeholder="Search FL Studio projects and zipped loop packages" autocomplete="off" aria-label="Search projects"></label><div class="pl-list" id="pl-list">${plRows('')}</div>` : `<p class="faint small">Compass only lists FL Studio projects for now. Open the ${esc(dawName(x.daw))} project from your files.</p>`}
     <button class="btn" data-act="pl-file" style="align-self:flex-start">${ico('folder', 15)} Open from files…</button>`;
   } else if (kind === 'flnew') { h = flNewHTML();
+  } else if (kind === 'flver') { h = flVerHTML();
+  } else if (kind === 'flset') { h = flSetHTML();
+  } else if (kind === 'flguide') { h = flGuideHTML();
+  } else if (kind === 'flcrash') { h = flCrashHTML();
+  } else if (kind === 'flvers') { h = flVersHTML();
   } else if (kind === 'qr') {
     h = `<h2>Scan a QR code</h2><p class="faint small" style="margin:0">Point the camera at the QR code on the back of an album.</p>
     <div class="qrbox"><video id="qr-video" playsinline muted></video><div class="qr-frame"><i></i></div><p class="qr-msg" id="qr-msg">Starting camera…</p></div>
@@ -8411,7 +8423,7 @@ function openModal(kind, id, x = {}) {
     <div class="dropzone" id="m-drop">${ico('import', 26)}<b>Drop the .zip here</b><span class="faint small">or loose audio and image files</span><button class="btn sm primary" data-act="zip-pick">Choose files</button></div>
     <p class="faint small" id="m-status" role="status"></p>`;
   }
-  md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'zipdone' || kind === 'lkdone' || kind === 'instlink' || kind === 'tlset' ? 'Done' : kind === 'cloudask' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'sgproj' ? `<button class="btn primary" data-act="sg-ok">${x.mode === 'combine' ? 'Combine' : 'Convert'}</button>` : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
+  md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'flset' || kind === 'flguide' || kind === 'flvers' || kind === 'zipdone' || kind === 'lkdone' || kind === 'instlink' || kind === 'tlset' ? 'Done' : kind === 'cloudask' || kind === 'flcrash' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'sgproj' ? `<button class="btn primary" data-act="sg-ok">${x.mode === 'combine' ? 'Combine' : 'Convert'}</button>` : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
   md.classList.toggle('wide', kind === 'meta' || kind === 'lstyle' || kind === 'family' || kind === 'cloudmgr' || kind === 'utmatch' || kind === 'utgrid'); md.classList.toggle('xwide', kind === 'cloudmgr' || kind === 'themes'); md.classList.toggle('covm', kind === 'stems' || kind === 'covers' || kind === 'covcam' || kind === 'trackmenu' || kind === 'ficon'); md.classList.toggle('clogm', kind === 'changelog' || kind === 'qr');
   md.classList.toggle('pfm', kind === 'profile'); /* bh-artist-desk: the profile window, header picture edge to edge */
   md.classList.toggle('ownfoot', kind === 'dsend' || kind === 'dtool' || kind === 'qdraw' || kind === 'dstyle'); md.classList.toggle('qdm', kind === 'qdraw'); /* these windows have their own Close/Cancel in the footer: no second row under it */ md.classList.toggle('dsm', kind === 'details'); if (kind !== 'details') md.classList.remove('dsv'); /* Song Details sheet (bh-details) */
@@ -18592,11 +18604,16 @@ const DAW_LOST = /program was not found|can't find FL Studio|can’t find FL Stu
 function dawFind(id, retry) { if (!(window.tpDesktop && tpDesktop.daw && tpDesktop.daw.locate)) return; const name = (DAWS.find(d => d[0] === id) || [, id])[1];
   askSure('Where is ' + name + '?', 'Compass Music Player can\'t use the ' + name + ' it had saved. Find its program file (for FL Studio: FL64.exe in Program Files › Image-Line).', 'Find ' + name + '…').then(ok => { if (!ok) return;
     tpDesktop.daw.locate(name).then(p => { if (!p) return; (S.daws = S.daws || {})[id] = p; if (S.dawPick) delete S.dawPick[id]; save(); renderMain(); toast(name + ' found'); if (retry) retry(); }); }); }
-async function flOpen(file) {
-  if (!file || !(window.tpDesktop && tpDesktop.flp)) return; const r = await tpDesktop.flp.open(file, flExe());
+async function flOpen(file, how) {
+  if (!file || !(window.tpDesktop && tpDesktop.flp)) return; let r, vi = null, pref = 0;
+  if (tpDesktop.flCare) { /* 50: saved in another FL Studio than your preferred one: ask (or do what Launcher Settings says) */
+    vi = await tpDesktop.flCare.ver(file).catch(() => null), pref = vi && vi.major ? flPrefMajor(vi.installs) : 0;
+    if (!how && vi && vi.major && pref && pref !== vi.major) { const mode = S.flVerMode || 'ask'; if (mode === 'ask') { UI.flVer = { file, vi, pref }; return openModal('flver'); } how = mode; }
+    r = await flOpenAs(file, how && vi && vi.major && pref !== vi.major ? how : '', vi); if (r === undefined) return; }
+  else r = await tpDesktop.flp.open(file, flExe());
   if (!r || !r.ok) { const er = (r && r.error) || "Couldn't open that project"; if (DAW_LOST.test(er)) return dawFind('fl', () => flOpen(file)); return toast(er); }
   if (/\.flp$/i.test(file)) { S.flOpened = [{ path: file, time: Date.now() }, ...(S.flOpened || []).filter(x => x.path !== file)].slice(0, 20); save(); }
-  toast('Opening ' + file.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '') + ' in FL Studio'); UI.lRecent = null; if (UI.flScreen) flLoad(); else if (onPage('launcher')) pageRedraw('launcher');
+  toast('Opening ' + file.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '') + ' in FL Studio' + (vi && vi.major && how === 'forward' ? ' ' + flVerLabel(flPrefMajor(vi.installs)) : vi && vi.major && how === 'project' ? ' ' + flVerLabel(vi.major) : '')); UI.lRecent = null; if (UI.flScreen) flLoad(); else if (onPage('launcher')) pageRedraw('launcher');
 }
 /* FL Studio screen: tabs (Recent, All projects, Zipped loops, Backups), one toolbar, a compact list, 12 per page */
 const FL_TABS = [['recent', 'Recent'], ['flp', 'All projects'], ['zip', 'Zipped loops'], ['backup', 'Backups'], ['tpl', 'Templates']];
@@ -18640,7 +18657,7 @@ function flRowHTML(p, tab, icon) {
   const m = flMark(p.path), def = S.flNewDef && flKey(S.flNewDef.path) === flKey(p.path);
   return `<button class="flr ${m.fav ? 'fav' : ''}" role="listitem" data-act="${tab === 'tpl' ? 'fl-tpl-new' : 'fl-proj'}" data-k="${esc(p.path)}" title="${esc(p.path)}">
       <span class="flr-ic">${icon ? `<img src="${icon}" alt="" draggable="false">` : DAW_SVG.fl}${/\.zip$/i.test(p.path) ? '<i class="flp-zip">ZIP</i>' : flVerTag(p)}</span>
-      <span class="flr-n">${esc(p.name)}${def ? ' <small class="flr-def">Default</small>' : ''}${S.flTemplate === p.path ? ' <small class="faint">· Opens at start</small>' : ''}</span><span class="flr-f">${esc(flWhere(p))}</span>
+      <span class="flr-n">${esc(p.name)}${flPVTag(p.path)}${def ? ' <small class="flr-def">Default</small>' : ''}${S.flTemplate === p.path ? ' <small class="faint">· Opens at start</small>' : ''}</span><span class="flr-f">${esc(flWhere(p))}</span>
       <span class="flr-t">${p.how === 'opened' ? 'Opened' : 'Saved'} ${flAgo(p.time)}</span><span class="flr-s">${flSize(p.size)}</span>
       <span class="flr-act"><span class="flr-star ${m.fav ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${!!m.fav}" aria-label="${m.fav ? 'Remove from favorites' : 'Add to favorites'}" title="${m.fav ? 'Remove from favorites' : 'Favorite'}" data-act="fl-star" data-k="${esc(p.path)}">${ico('star', 15)}</span><span class="flr-dots" role="button" tabindex="0" aria-label="More options" title="More" data-act="fl-more" data-k="${esc(p.path)}" data-tab="${tab}">${ico('dots', 16)}</span></span>
       <span class="flr-go">${ico('play', 12)}</span></button>`;
@@ -18702,7 +18719,7 @@ function renderFlScreen(m) {
   if (!UI.flRecent) flLoad(); const exe = flExe(), icon = exe && UI.dawIcons[exe];
   m.innerHTML = `<header class="fl-head"><button class="fl-back" data-act="fl-back">${ico('chevL', 14)} Launcher</button>
       <div class="fl-titlerow"><span class="fl-logo">${icon ? `<img src="${icon}" alt="" draggable="false">` : ico('disc', 24)}</span><h1>FL Studio</h1>
-        <span class="grow"></span><button class="btn" data-act="fl-newdef" title="A new project from your default template">${ico('plus', 15)} New from default</button><button class="btn" data-act="fl-newempty" title="A blank project">${ico('plus', 15)} New empty project</button><button class="btn" data-act="fl-new" title="Name a new project, pick a template and a song to link it to">${ico('plus', 15)} New FL Studio project…</button><button class="btn" data-act="fl-pick" title="Open any .flp or zipped loop package">${ico('folder', 15)} Open file…</button><button class="btn primary" data-act="daw-open" data-k="fl">${ico('play', 14)} Open FL Studio</button></div></header>
+        <span class="grow"></span><button class="btn" data-act="fl-newpkg" title="Clone your default into a zipped loop package named New Project 01, 02…, starting at Ver. 0.1">${ico('plus', 15)} New Project</button><button class="btn" data-act="fl-newdef" title="A new project from your default template">${ico('plus', 15)} New from default</button><button class="btn" data-act="fl-newempty" title="A blank project">${ico('plus', 15)} New empty project</button><button class="btn" data-act="fl-new" title="Name a new project, pick a template and a song to link it to">${ico('plus', 15)} New FL Studio project…</button><button class="btn" data-act="fl-pick" title="Open any .flp or zipped loop package">${ico('folder', 15)} Open file…</button><button class="btn" data-act="flset" title="Launcher Settings: FL Studio version, crash recovery" aria-label="Launcher Settings">${ico('gear', 16)}</button><button class="btn primary" data-act="daw-open" data-k="fl">${ico('play', 14)} Open FL Studio</button></div></header>
     <div class="fl-bar">${flTabsHTML()}<span class="grow"></span>${seg('flview', [['list', 'List'], ['grid', 'Grid']], S.flView === 'grid' ? 'grid' : 'list', 'fl-view')}${flToolsHTML()}<button class="btn sm" data-act="fl-folders" title="${flTab() === 'tpl' ? 'Where Compass Music Player looks for templates' : 'Where Compass Music Player looks for projects and backups'}">${ico('folder', 14)} Folders</button></div>
     <div id="fl-all-list">${flAllListHTML()}</div>`;
 }
@@ -18713,7 +18730,7 @@ function flMenu(f, tab) {
   return menuGroup([{ head: name }, ...(/\.zip$/i.test(f) ? collab : []),
     ...(tab === 'tpl' ? [] : [{ label: 'Open in FL Studio', act: 'fl-proj', k: f, icon: 'play' }]),
     { label: 'New project from this', act: 'fl-newfrom', k: f, icon: 'plus' },
-    { label: 'Rename…', act: 'fl-rename', k: f, icon: 'edit' }, { sep: 1 },
+    { label: 'Rename…', act: 'fl-rename', k: f, icon: 'edit' }, ...(tab === 'tpl' || tab === 'backup' ? [] : [{ label: 'Versions…', act: 'fl-vers', k: f, icon: 'vers' }]), { sep: 1 },
     { label: m.fav ? 'Remove from favorites' : 'Favorite', act: 'fl-star', k: f, icon: 'star' },
     isDef ? { label: 'Remove as default', act: 'fl-setdef', k: '', icon: 'x' } : { label: 'Set as default', act: 'fl-setdef', k: f, icon: 'check' },
     ...(tab === 'tpl' ? [S.flTemplate === f ? { label: 'Stop launching into this', act: 'fl-tpl-def', k: '', icon: 'x' } : { label: 'Launch into this every time', act: 'fl-tpl-def', k: f, icon: 'check' }] : []),
@@ -18731,7 +18748,7 @@ function flRemap(r) {
   S.tracks.forEach(t => { (t.links || []).forEach(L => { if (L.path) L.path = map(L.path); }); (t.versions || []).forEach(v => (v.links || []).forEach(L => { if (L.path) L.path = map(L.path); })); });
   S.flOpened = (S.flOpened || []).map(o => ({ ...o, path: map(o.path) })); if (S.flTemplate) S.flTemplate = map(S.flTemplate); if (S.flNewDef) S.flNewDef = { ...S.flNewDef, path: map(S.flNewDef.path) };
   S.flNewRecent = (S.flNewRecent || []).map(o => o.path ? { ...o, path: map(o.path) } : o);
-  const M = {}; for (const [key, v] of Object.entries(S.flMarks || {})) { const np = map(key.replace(/\//g, sep)); M[flKey(np)] = v; } S.flMarks = M; // keys are lower-case, so compare through nk
+  const M = {}; for (const [key, v] of Object.entries(S.flMarks || {})) { const np = map(key.replace(/\//g, sep)); M[flKey(np)] = v; } S.flMarks = M; const PV = {}; for (const [key, v] of Object.entries(S.flPV || {})) PV[flKey(map(key.replace(/\//g, sep)))] = v; S.flPV = PV; /* project versions follow too */ // keys are lower-case, so compare through nk
   try { if (typeof window.coRenamed === 'function') window.coRenamed(r.from, r.to); } catch (e) { }
   save(); UI.lRecentStale = true; UI.lRecent = null; UI.flAll = UI.flZip = UI.flBak = UI.flTpl = null; if (UI.flScreen) { flLoad(); flAllPaint(); } else if (onPage('launcher')) pageRedraw('launcher');
 }
@@ -18741,8 +18758,12 @@ async function flRename(file) {
   const what = info.kind === 'zip' ? 'zipped loop package' : info.kind === 'folder' ? 'project and its folder' : /\.flp$/i.test(file) ? 'project' : 'file';
   const v = await askText('Rename ' + what, info.name, 100); if (v == null) return; const nm = v.trim().replace(/\.(flp|zip)$/i, '').trim(); if (!nm || nm === info.name) return;
   const bad = flNameProblem(nm); if (bad) return toast(bad);
-  const r = await tpDesktop.flProj.rename(file, nm, S.flDirs || []); if (!r || !r.ok) return toast((r && r.error) || "Couldn't rename that project.");
-  flRemap(r); toast('Renamed to ' + nm);
+  /* 49: projects keep their old state (cloud version, then the old copy goes); templates and FL Studio's own backups are simply renamed */
+  const safe = tpDesktop.flProj.renameSafe && !(UI.flScreen && ['tpl', 'backup'].includes(flTab()));
+  const r = await (safe ? tpDesktop.flProj.renameSafe : tpDesktop.flProj.rename)(file, nm, S.flDirs || []); if (!r || !r.ok) return r && r.open ? askSure('Close it in FL Studio first', r.error, 'OK') : toast((r && r.error) || "Couldn't rename that project.");
+  const pv = flPVOf(file); flRemap(r); if (!pv && r.token) { flPVAdd(r.to, 'First version Compass Music Player knows of'); }
+  if (!r.token) return toast('Renamed to ' + nm);
+  return flCloudVersion(r, nm, info.name);
 }
 /* New FL Studio project: name, optional song to link, and where it starts from */
 function flNewOpen(src) {
@@ -18770,20 +18791,121 @@ function flNewHTML() {
     <div class="crow" style="justify-content:flex-end"><button class="btn primary" data-act="flnew-go">${ico('play', 14)} Create and open</button></div>`;
 }
 function flNewPaint() { const a = $('#fn-src'), b = $('#fn-songs'); if (a) a.innerHTML = flNewSrcHTML(); if (b) b.innerHTML = flNewSongs(); }
+document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.flset === 'pref') { S.flPrefVer = +t.value || 0; save(); toast('Preferred: ' + flVerLabel(S.flPrefVer)); } });
 document.addEventListener('input', e => { const t = e.target; if (!UI.flNew || !t) return; if (t.id === 'fn-name') UI.flNew.name = t.value; else if (t.id === 'fn-q') { UI.flNew.q = t.value; const b = $('#fn-songs'); if (b) b.innerHTML = flNewSongs(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'fn-name' && UI.flNew) { e.preventDefault(); flNewGo(); } });
 async function flNewGo() {
   const N = UI.flNew; if (!N || N.busy) return; if (!(window.tpDesktop && tpDesktop.flProj)) return toast(FL_NEEDS);
   const name = ($('#fn-name') || { value: N.name }).value.trim().replace(/\.(flp|zip)$/i, '').trim(), bad = flNameProblem(name); if (bad) return toast(bad); if (!N.src) return toast('Choose where the project starts from.');
-  N.busy = true; const r = await tpDesktop.flProj.create({ name, kind: N.src.kind, src: N.src.path || '', exe: flExe() }).catch(e => ({ ok: false, error: String(e.message || e) })); N.busy = false;
+  N.busy = true; const r = await tpDesktop.flProj.create({ name, kind: N.src.kind, src: N.src.path || '', exe: flExe(), bak: flBakDirs(), care: !S.flCrashOff }).catch(e => ({ ok: false, error: String(e.message || e) })); N.busy = false;
   if (!r || !r.ok) return toast((r && r.error) || "Couldn't create that project.");
   const song = N.song && trk(N.song), src = N.src; closeModal(); UI.flNew = null;
   if (song) { const tr = trk(cowId(song.id)) || song; tr.links = [...(tr.links || []), { daw: 'fl', path: r.flp, role: (tr.links || []).length ? 'Instrumental' : 'Song', at: Date.now() }]; }
-  S.flOpened = [{ path: r.flp, time: Date.now() }, ...(S.flOpened || [])].slice(0, 20);
+  S.flOpened = [{ path: r.flp, time: Date.now() }, ...(S.flOpened || [])].slice(0, 20); flPVAdd(r.flp, 'Created from ' + flSrcName(src).replace(/ \(zipped.*/, ''));
   if (src.path) S.flNewRecent = [{ kind: src.kind, path: src.path }, ...(S.flNewRecent || []).filter(x => x && x.path !== src.path)].slice(0, 6);
   save(); refresh(); UI.lRecentStale = true; UI.flAll = UI.flZip = null; if (UI.flScreen) { flLoad(); flAllPaint(); } else if (onPage('launcher')) pageRedraw('launcher');
   if (r.openError) { if (DAW_LOST.test(r.openError)) dawFind('fl'); else toast('Created ' + name + (song ? ' and linked it to ' + dispTitle(song) : '') + '. ' + r.openError); } else toast('Created ' + name + (song ? ' and linked it to ' + dispTitle(song) : ''));
 }
+/* ===== Launcher › FL Studio care (owner, Dec 5; FL Studio only): project versions (Ver. 0.1…), New Project as a zipped package, rename that keeps the old state
+   in the cloud, FL Studio version prompts, Launcher Settings and crash recovery. The shell does the file work (flproj-main.js, flcare-main.js). ===== */
+const flPVOf = p => (S.flPV || {})[flKey(p)] || null;
+const flPVName = v => 'Ver. 0.' + Math.max(1, v | 0);
+const flPVTag = p => { const r = flPVOf(p); return r ? ` <small class="flr-pv" title="Compass Music Player project version">${flPVName(r.v)}</small>` : ''; };
+function flPVAdd(p, what, extra) { const P = S.flPV = S.flPV || {}, k = flKey(p), r = P[k] = P[k] || { v: 1, hist: [] }; r.hist = [...(r.hist || []), { v: r.v, at: Date.now(), what, ...(extra || {}) }].slice(-200); return r; }
+const flBakDirs = () => S.flBackupDir ? [S.flBackupDir] : [];
+const flVerLabel = m => !m ? 'FL Studio' : 'FL Studio ' + (m >= 24 ? 2000 + m : m);
+const flInstalls = () => { const V = (((UI.dawScan && UI.dawScan !== 'busy' && UI.dawScan.versions) || {}).fl || []); return V.map(x => { const n = +((/(\d{2,4})/.exec(x.label || '') || [])[1] || 0); return { label: x.label, path: x.path, major: n >= 2000 ? n - 2000 : n }; }).filter(x => x.major); };
+function flPrefMajor(inst) { inst = inst || flInstalls(); if (!inst.length) return 0; const p = +S.flPrefVer || 0; return inst.some(x => x.major === p) ? p : Math.max(...inst.map(x => x.major)); }
+const FL_DL = 'https://www.image-line.com/fl-studio-download/';
+const flDlHTML = m => `<div class="fl-dl"><a class="btn" href="${FL_DL}" target="_blank" rel="noopener noreferrer" data-act="fl-dl">${ico('down', 15)} Download ${m ? esc(flVerLabel(m)) : 'FL Studio'} from Image-Line</a>
+  <p class="faint small">Opens Image-Line's official FL Studio download page in your browser. Compass Music Player isn't made by Image-Line: it doesn't download, install or sell FL Studio, and FL Studio needs its own license from Image-Line.</p></div>`;
+
+/* 48. New Project: the default (yours, else FL Studio's) cloned into a zipped loop package named "New Project 01", "New Project 02"…, the .flp inside renamed
+   too, starting at Ver. 0.1. Everything happens here: no file manager. */
+async function flNewPkg() {
+  if (!(window.tpDesktop && tpDesktop.flProj)) return toast(FL_NEEDS); if (flNewPkg.busy) return; flNewPkg.busy = true;
+  const d = S.flNewDef && S.flNewDef.path, from = d ? { kind: /\.zip$/i.test(d) ? 'zip' : 'flp', src: d } : { kind: 'fl' };
+  const r = await tpDesktop.flProj.create({ kind: 'pkg', from, exe: flExe(), bak: flBakDirs(), care: !S.flCrashOff }).catch(e => ({ ok: false, error: String(e.message || e) })); flNewPkg.busy = false;
+  if (!r || !r.ok) return toast((r && r.error) || "Couldn't make the new project.");
+  flPVAdd(r.zip, 'Created from ' + (d ? flSrcName({ kind: from.kind, path: d }).replace(/ \(zipped.*/, '') : "FL Studio's default"));
+  S.flOpened = [{ path: r.zip, time: Date.now() }, ...(S.flOpened || []).filter(x => x.path !== r.zip)].slice(0, 20);
+  if (UI.flScreen) S.flView = { ...(S.flView && typeof S.flView === 'object' ? S.flView : {}), kind: 'zip', folder: '' };
+  save(); UI.lRecentStale = true; UI.flAll = UI.flZip = null; if (UI.flScreen) { flLoad(); renderMain(); } else if (onPage('launcher')) pageRedraw('launcher');
+  if (r.openError) { if (DAW_LOST.test(r.openError)) dawFind('fl'); else toast('Made ' + r.name + ' (Ver. 0.1). ' + r.openError); } else toast('Made ' + r.name + ' (Ver. 0.1), a zipped loop package, and opened it in FL Studio');
+}
+
+/* 49. Rename keeps the old state: the shell copies the project under the new name, the old copy is uploaded to your Compass cloud as a version, and the old
+   local copy is deleted only after the cloud confirms it has it. Offline, signed out or a failed upload: both copies stay, and the message says so. */
+async function flCloudVersion(r, nm, oldName) {
+  const keep = why => { tpDesktop.flProj.keepOld(r.token); flPVAdd(r.to, 'Renamed from ' + oldName + ' (the old copy stayed on this computer)'); save(); flAllPaint();
+    toast(`Renamed to ${nm}. ${why} Nothing was deleted: ${oldName} is still on this computer.`); return false; };
+  const C = CLD(); if (!C) return keep(navigator.onLine === false ? "You're offline, so the old version wasn't saved to your Compass cloud." : "You're not signed in to your Compass account, so the old version wasn't saved to the cloud.");
+  const pk = await tpDesktop.flProj.pack(r.token).catch(e => ({ ok: false, error: String(e.message || e) })); if (!pk || !pk.ok) return keep("The old version couldn't be packed (" + ((pk && pk.error) || 'unknown error') + ').');
+  const key = 'flver-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '-' + oldName.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 60) + '.zip';
+  toast('Saving ' + oldName + ' to your Compass cloud…');
+  let up; try { up = pk.data.length > 40e6 && C.big ? await C.big(key, pk.data, 'application/zip') : await C.put(key, pk.data, 'application/zip'); } catch (e) { up = { ok: false, error: String(e.message || e) }; }
+  if (!up || !up.ok) return keep("The upload to your Compass cloud didn't finish (" + ((up && up.error) || 'no answer') + ').');
+  const hv = await C.json('POST', '/v1/cloud/have', JSON.stringify({ keys: [key] })).catch(() => null);
+  if (!(hv && hv.ok && hv.data && (hv.data.have || []).includes(key))) return keep("Your Compass cloud didn't confirm the upload.");
+  const rec = flPVAdd(r.to, 'Before the rename (was ' + oldName + ')', { key, size: pk.size, name: oldName }); const was = rec.v; rec.v = was + 1; rec.hist.push({ v: rec.v, at: Date.now(), what: 'Renamed to ' + nm }); save(); flAllPaint();
+  const d = await tpDesktop.flProj.dropOld(r.token).catch(e => ({ ok: false, error: String(e.message || e) }));
+  if (!d || !d.ok) { toast(`Renamed to ${nm}. ${oldName} is saved in your Compass cloud as ${flPVName(was)}, but the old copy stayed on this computer: ${(d && d.error) || 'it could not be removed'}.`); return true; }
+  toast(`Renamed to ${nm}. ${oldName} is saved in your Compass cloud as ${flPVName(was)}, and the old copy was removed from this computer.`); return true;
+}
+function flVersHTML() { const f = UI.flVersOf, r = flPVOf(f), name = String(f || '').split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '');
+  return `<h2>Versions of ${esc(name)}</h2><p class="faint small" style="margin:0">Now at <b>${r ? flPVName(r.v) : flPVName(1)}</b>. Old versions saved when you renamed the project are kept in your Compass cloud.</p>
+    <div class="fl-vlist">${r && r.hist.length ? [...r.hist].reverse().map((h, i) => `<div class="fl-vrow"><b>${flPVName(h.v)}</b><span>${esc(h.what)}<small class="faint"> · ${esc(new Date(h.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}${h.size ? ' · ' + flSize(h.size) : ''}</small></span>${h.key ? `<button class="btn sm" data-act="fl-vdl" data-k="${r.hist.length - 1 - i}">${ico('down', 13)} Download</button>` : ''}</div>`).join('') : '<p class="faint">No versions yet.</p>'}</div>`; }
+async function flVerDownload(i) { const r = flPVOf(UI.flVersOf), h = r && r.hist[+i], C = CLD(); if (!h || !h.key) return; if (!C) return toast('Sign in to your Compass account to download it.');
+  toast('Downloading ' + (h.name || 'the old version') + '…'); const g = await C.get(h.key).catch(() => null); if (!g || !g.ok) return toast("Couldn't download it from your Compass cloud.");
+  const f = window.tpDesktop && tpDesktop.saveToDownloads ? await tpDesktop.saveToDownloads((h.name || 'Project') + ' (' + flPVName(h.v) + ').zip', g.data) : null; toast(f ? 'Saved in Downloads' : "Couldn't save it"); }
+
+/* 50. FL Studio versions: the version a project was saved in against your preferred one. Different: "Open in Project's Version" or "Bring Forward" */
+async function flOpenAs(file, how, vi) {
+  const C = tpDesktop.flCare; let exe = flExe(), exact = false;
+  if (how && vi) { const inst = vi.installs || [], m = how === 'project' ? vi.major : flPrefMajor(inst), hit = inst.find(x => x.major === m);
+    if (!hit) { UI.flVer = { file, vi, pref: flPrefMajor(inst) }; return openModal('flver'); } exe = hit.path; exact = true; }
+  return C.open(file, exe, { exact, bak: flBakDirs(), care: !S.flCrashOff });
+}
+function flVerHTML() { const V = UI.flVer, vi = V.vi, name = V.file.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, ''), has = (vi.installs || []).some(x => x.major === vi.major), newer = vi.major > V.pref;
+  return `<h2>Saved in a different FL Studio</h2>
+    <p><b>${esc(name)}</b> was saved in <b>${esc(flVerLabel(vi.major))}</b>${vi.ver ? ` (${esc(vi.ver)})` : ''}. Your preferred version is <b>${esc(flVerLabel(V.pref))}</b>.</p>
+    <div class="fl-ch"><button class="btn" data-act="flver-go" data-k="project" ${has ? '' : 'disabled'}>${ico('play', 14)} Open in Project's Version</button><span class="faint small">${has ? `Opens it in ${esc(flVerLabel(vi.major))}, so it stays readable there.` : `${esc(flVerLabel(vi.major))} isn't installed on this computer.`}</span>
+    <button class="btn primary" data-act="flver-go" data-k="forward">${ico('up', 14)} ${newer ? 'Open in ' + esc(flVerLabel(V.pref)) + ' anyway' : 'Bring Forward'}</button><span class="faint small">${newer ? `${esc(flVerLabel(V.pref))} is older than the version it was saved in and may not open it.` : `Opens it in ${esc(flVerLabel(V.pref))}. Once you save it there, ${esc(flVerLabel(vi.major))} can't open it any more.`}</span></div>
+    <label class="check"><input type="checkbox" id="flver-rem"><span>Remember my choice (change it in Launcher Settings)</span></label>
+    ${has ? '' : flDlHTML(vi.major)}`; }
+function flSetHTML() { const inst = flInstalls(), pref = flPrefMajor(inst), mode = S.flVerMode || 'ask', uniq = [...new Map(inst.map(x => [x.major, x])).values()].sort((a, b) => b.major - a.major);
+  return `<h2>Launcher Settings</h2><p class="faint small" style="margin:0">FL Studio</p>
+    <label class="lab" for="fs-pref">Preferred FL Studio version</label>${uniq.length ? `<div class="sel box wide"><select id="fs-pref" data-flset="pref">${uniq.map(x => `<option value="${x.major}" ${x.major === pref ? 'selected' : ''}>${esc(flVerLabel(x.major))}${x.major === Math.max(...uniq.map(y => y.major)) ? ' (newest installed)' : ''}</option>`).join('')}</select></div>` : '<p class="faint small">No FL Studio found on this computer yet. Use Add DAW in the Launcher, or get it below.</p>'}
+    <label class="lab">When a project was saved in another version</label>${seg('flvmode', [['ask', 'Ask me'], ['project', "Project's version"], ['forward', 'Bring forward']], mode, 'flset-mode', 'full')}
+    <label class="lab">Crash recovery</label><div class="fl-setrow"><span>Keep a checkpoint each time the Launcher opens a project, and watch FL Studio's backups for a crash</span>${`<button class="switch" role="switch" aria-checked="${!S.flCrashOff}" aria-label="Crash recovery" data-act="flset-crash"></button>`}</div>
+    <div class="fl-setrow"><span class="faint small">Backup folder: ${esc(S.flBackupDir || "FL Studio's own (Projects › Backup)")}</span><button class="btn sm" data-act="flguide">${ico('folder', 13)} Keep backups with Compass…</button></div>
+    <label class="lab">Get FL Studio</label>${flDlHTML(0)}`; }
+function flGuideHTML() { const g = UI.flGuide || {};
+  return `<h2>Keep FL Studio's backups with Compass</h2><p class="faint small" style="margin:0">FL Studio saves a backup of your project as you work. Point its backup folder at Compass Music Player's data folder, so crash backups are in one place the Launcher watches.</p>
+    <div class="fl-path"><code id="flg-dir">${esc(g.dir || '…')}</code><button class="btn sm" data-act="flguide-copy">${ico('copy', 13)} Copy</button></div>
+    <ol class="steps"><li>Press <b>Copy</b> to copy the folder above.</li><li>In FL Studio, open <b>Options › File settings</b>.</li><li>Set the <b>backup</b> folder to the copied folder. If your FL Studio has no backup folder setting, skip this: the Launcher also watches FL Studio's own Projects › Backup folder.</li><li>Press <b>Use this folder</b>, so the Backups tab and crash recovery look there.</li></ol>
+    <div class="crow"><button class="btn primary" data-act="flguide-use" ${g.dir ? '' : 'disabled'}>${ico('check', 14)} Use this folder</button>${S.flBackupDir && g.dir && flKey(S.flBackupDir) === flKey(g.dir) ? '<span class="faint small">In use</span>' : ''}</div>`; }
+async function flGuideOpen() { UI.flGuide = {}; openModal('flguide'); const r = await tpDesktop.flCare.guide().catch(() => null); if (!r || !r.ok) return toast((r && r.error) || "Couldn't make the folder"); UI.flGuide = r; if (UI.modal && UI.modal.kind === 'flguide') openModal('flguide'); }
+
+/* 51. Crash recovery: "Crash Backup Detected" with Recover (the backup opens as a new copy) and Promote (the backup becomes the project, the current file is kept) */
+UI.flCrashQ = UI.flCrashQ || [];
+function flCrashQ(c) { if (!c || !c.id || S.flCrashOff || UI.flCrashQ.some(x => x.id === c.id) || (UI.flCrashSeen || []).includes(c.id)) return; UI.flCrashQ.push(c); flCrashShow(); }
+function flCrashShow() { clearTimeout(flCrashShow.t); if (!UI.flCrashQ.length) return; if (UI.modal) { flCrashShow.t = setTimeout(flCrashShow, 2000); return; }
+  const c = UI.flCrashQ.shift(); (UI.flCrashSeen = UI.flCrashSeen || []).push(c.id); UI.flCrash = c; openModal('flcrash'); } /* Not now: it comes back the next time Compass Music Player starts */
+function flCrashHTML() { const c = UI.flCrash, t = x => new Date(x).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  return `<h2 style="display:flex;align-items:center;gap:10px">${ico('alert', 22)} Crash Backup Detected</h2><p>FL Studio closed while <b>${esc(c.name)}</b> was open, and its backup from <b>${esc(t(c.bakTime))}</b> is newer than your last save${c.savedTime ? ` (${esc(t(c.savedTime))})` : ''}.</p>
+    <div class="fl-ch"><button class="btn" data-act="flcrash-go" data-k="recover">${ico('undo', 14)} Recover</button><span class="faint small">Opens the backup as a new project, ${esc(c.name)} (recovered), next to yours. Your project isn't changed.</span>
+    <button class="btn primary" data-act="flcrash-go" data-k="promote">${ico('up', 14)} Promote</button><span class="faint small">The backup becomes ${esc(c.name)}. The project as it is now is kept as a checkpoint in Documents › Compass › FL Studio Checkpoints.</span></div>
+    <button class="linkbtn" data-act="flcrash-go" data-k="dismiss">Ignore this backup</button>`; }
+async function flCrashGo(k) { const c = UI.flCrash; if (!c || flCrashGo.busy) return; flCrashGo.busy = true;
+  const r = await tpDesktop.flCare.crash(c.id, k).catch(e => ({ ok: false, error: String(e.message || e) })); flCrashGo.busy = false;
+  if (!r || !r.ok) { toast((r && r.error) || "Couldn't do that"); if (!(r && r.open)) closeModal(); return; }
+  UI.flCrash = null; closeModal();
+  if (k === 'recover') { flPVAdd(r.to, 'Recovered from a crash backup of ' + c.name); S.flOpened = [{ path: r.to, time: Date.now() }, ...(S.flOpened || [])].slice(0, 20); save(); toast(r.openError ? 'Recovered as ' + r.to.split(/[\\/]/).pop() + '. ' + r.openError : 'Recovered: opening ' + r.to.split(/[\\/]/).pop().replace(/\.flp$/i, '') + ' in FL Studio'); }
+  else if (k === 'promote') { const rec = flPVAdd(c.file, 'Crash backup promoted (the file before is kept as a checkpoint)'); void rec; save(); toast('The backup is now ' + c.name + '. The file before it is kept as a checkpoint.'); }
+  else toast('Backup ignored');
+  UI.flAll = UI.flBak = null; if (UI.flScreen) { flLoad(); flAllPaint(); } setTimeout(flCrashShow, 400); }
+if (window.tpDesktop && tpDesktop.flCare && !(tpDesktop.cdwin && tpDesktop.cdwin.child)) { tpDesktop.flCare.onCrash(c => flCrashQ(c)); setTimeout(() => tpDesktop.flCare.crashes().then(L => (L || []).forEach(flCrashQ)).catch(() => { }), 5000); }
 /* Launcher data arrives after the page opens (scan, icons, recent projects). Updates wait until the opening animation is done
    and are merged into one, so the page never jumps while it slides in. */
 function launcherLater() { clearTimeout(launcherLater.t); const wait = Math.max(0, (renderMain.enteredAt || 0) + 460 - Date.now()); launcherLater.t = setTimeout(() => { if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); }, wait + 30); }
@@ -24030,6 +24152,17 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'fl-collab': { if (typeof window.coSendForCollab !== 'function') break; const key = flKey(k), t = S.tracks.find(x => (x.links || []).some(L => flKey(L.path) === key)), c = t && S.cols.find(x => (x.tracks || []).includes(t.id));
       window.coSendForCollab({ colId: c ? c.id : undefined, files: [{ path: k, kind: /\.zip$/i.test(k) ? 'zip' : 'flp', name: k.split(/[\\/]/).pop(), ...(/\.zip$/i.test(k) ? {} : { dataDir: k.replace(/[\\/][^\\/]*$/, '') }) }] }); break; }
     case 'fl-new': flNewOpen(null); break;
+    case 'fl-newpkg': flNewPkg(); break;
+    case 'fl-vers': UI.flVersOf = k; openModal('flvers'); break;
+    case 'fl-vdl': flVerDownload(k); break;
+    case 'flset': if (window.tpDesktop && tpDesktop.flCare) { if (!UI.dawScan && tpDesktop.daw) { UI.dawScan = 'busy'; tpDesktop.daw.scan().then(r => { UI.dawScan = r || {}; if (UI.modal && UI.modal.kind === 'flset') openModal('flset'); }).catch(() => { UI.dawScan = {}; }); } openModal('flset'); } else toast(FL_NEEDS); break;
+    case 'flset-mode': S.flVerMode = ['ask', 'project', 'forward'].includes(k) ? k : 'ask'; save(); openModal('flset'); break;
+    case 'flset-crash': S.flCrashOff = !S.flCrashOff; save(); openModal('flset'); toast(S.flCrashOff ? 'Crash recovery is off' : 'Crash recovery is on'); break;
+    case 'flguide': flGuideOpen(); break;
+    case 'flguide-copy': { const d = (UI.flGuide || {}).dir; if (d) { try { navigator.clipboard.writeText(d); toast('Folder copied. Paste it into FL Studio.'); } catch (e) { toast(d); } } break; }
+    case 'flguide-use': { const d = (UI.flGuide || {}).dir; if (!d) break; S.flBackupDir = d; save(); UI.flBak = null; if (UI.flScreen) flLoad(); openModal('flguide'); toast('The Launcher now looks for backups in ' + d.split(/[\\/]/).slice(-2).join(' › ')); break; }
+    case 'flver-go': { const V = UI.flVer; if (!V) break; const rem = $('#flver-rem'); if (rem && rem.checked) { S.flVerMode = k === 'project' ? 'project' : 'forward'; save(); } closeModal(); flOpen(V.file, k === 'project' ? 'project' : 'forward'); break; }
+    case 'flcrash-go': flCrashGo(k); break;
     case 'fl-newfrom': flNewOpen({ kind: /\.zip$/i.test(k) ? 'zip' : 'flp', path: k }); break;
     case 'fl-newempty': flNewOpen({ kind: 'empty' }); break;
     case 'fl-newdef': if (!S.flNewDef || !S.flNewDef.path) { toast('Choose a default template first: use Set as default on a project, template or zipped loop.'); S.flView = { ...(S.flView || {}), kind: 'tpl' }; UI.flPage = 1; if (UI.flScreen) { flAllPaint(); } break; } flNewOpen({ kind: /\.zip$/i.test(S.flNewDef.path) ? 'zip' : 'flp', path: S.flNewDef.path }); break;
