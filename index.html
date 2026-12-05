@@ -12402,6 +12402,9 @@ function cdAct(a, el) {
       const gone = new Set(grp.map(l => l.id)); f.sd.layers = f.sd.layers.filter(l => !gone.has(l.id)); grpFix(f.sd); if (UI.cdSel && gone.has(UI.cdSel.id)) cdPick(UI.cdSel.sheet, selIds().filter(x => !gone.has(x))); } renderCdPanel(); cdDirty(); save(); break;
     case 'cd-addimg': $('#cdimg').click(); break;
     case 'cd-drawer': drwToggle(); break;
+    case 'cd-facepng': cdFaceExport(k); break;
+    case 'cd-facesmart': cdSmartObject(k); break;
+    case 'cd-so-open': cdSmartOpen(id); break;
     case 'cd-addcover': { const src = 'art:' + c.cover; imgAR(srcs[src]).then(ar => addLayer({ type: 'img', src, name: 'Project cover', ar, w: Math.max(sh.w + 6, (sh.h + 6) * ar) })); break; }
     case 'cd-addtext': addLayer({ type: 'text', text: c.name, size: 6, lh: 1.3, ls: 0, italic: false, caps: false, color: sd.bg === '#ffffff' || sd.bg === 'silver' || sd.bg === '#f4f4f2' ? '#111111' : '#ffffff', font: key === 'disc' && sd.bg === 'silver' ? 'Permanent Marker' : 'Archivo', align: 'center', weight: 700, w: sh.w * .8 }); break;
     case 'cd-fontpick': UI.fontOpen = !(UI.fontOpen && UI.fontFrom === el.dataset.from); UI.fontFrom = el.dataset.from; renderFontDrop(); if (UI.fontOpen) { [...FONT_LIB].forEach(linkFont); const q = $('#font-q'); if (q) q.focus(); } break;
@@ -19152,7 +19155,7 @@ const cloudTracks = () => { if (!cloudPick()) return S.tracks; const ids = new S
 function cloudKeys() { // every stored file the synced part of the library uses
   const k = new Set(), cols = cloudCols(), colIds = new Set(cols.map(c => c.id)); cloudTracks().forEach(t => { k.add(t.id); (t.versions || []).forEach(v => k.add(v.id)); }); cols.forEach(c => { (c.covers || []).forEach(cv => k.add('art:' + cv.id)); if (c.logo) k.add(c.logo); const b = c.look && c.look.bg; if (b && b.img) k.add(b.img); drwOf(c).ups.forEach(u => { if (!u.file) k.add(drwRoot(u.src)); else if (drwPaid()) k.add(drwCK(drwRoot(u.src))); }); /* a light copy is the stored file it reads: named once */ /* bh-drawer: images imported into the Content Drawer; its source files (DAW, design) go up as dr:<id> for Artist and up only (bh-drawer-cloud) */ });
   if (drwPaid()) S.cols.filter(c => !c.noCloud && !c.offList && !c.example && !c.remote && !cols.includes(c) && c.drawer).forEach(c => drwOf(c).ups.forEach(u => k.add(u.file ? drwCK(drwRoot(u.src)) : drwRoot(u.src)))); /* bh-drawer-sendto: on a paid plan every project's drawer files live in the cloud */
-  designsAll(id => !cloudPick() || colIds.has(id)).forEach(d => sheetsOf(d).forEach(sd => (sd.layers || []).forEach(l => { if (l.src && /^cdimg:/.test(l.src)) k.add(l.src); if (l.mask && /^cdimg:/.test(l.mask.src || '')) k.add(l.mask.src); /* bh-psui: layer masks */ }))); (S.cd.fonts || []).forEach(f => k.add('cdfont:' + f.id));
+  designsAll(id => !cloudPick() || colIds.has(id)).forEach(d => sheetsOf(d).forEach(sd => (sd.layers || []).flatMap(l => [l, ...((l.so && l.so.layers) || [])]).forEach(l => { if (l.src && /^cdimg:/.test(l.src)) k.add(l.src); if (l.mask && /^cdimg:/.test(l.mask.src || '')) k.add(l.mask.src); /* bh-psui: layer masks */ }))); (S.cd.fonts || []).forEach(f => k.add('cdfont:' + f.id));
   S.cols.filter(c => !c.noCloud).forEach(c => (c.covers || []).forEach(cv => k.add('art:' + cv.id))); // covers for every project, except those kept on this computer (bh-connect)
   return [...k].filter(x => /^[A-Za-z0-9:_.-]{1,120}$/.test(x));
 }
@@ -20895,7 +20898,7 @@ async function backupAll() {
   S.tracks.forEach(t => { keys.add(t.id); (t.versions || []).forEach(v => keys.add(v.id)); });
   S.cols.forEach(c => (c.covers || []).forEach(cv => keys.add('art:' + cv.id)));
   [...S.cols, ...drwLibList()].forEach(c => { if (c.logo) keys.add(c.logo); drwOf(c).ups.forEach(u => keys.add(u.src)); });
-  designsAll().forEach(d => sheetsOf(d).forEach(sd => (sd.layers || []).forEach(l => { if (l.src && l.src.startsWith('cdimg:')) keys.add(l.src); if (l.mask && /^cdimg:/.test(l.mask.src || '')) keys.add(l.mask.src); /* bh-psui: layer masks */ })));
+  designsAll().forEach(d => sheetsOf(d).forEach(sd => (sd.layers || []).flatMap(l => [l, ...((l.so && l.so.layers) || [])]).forEach(l => { if (l.src && l.src.startsWith('cdimg:')) keys.add(l.src); if (l.mask && /^cdimg:/.test(l.mask.src || '')) keys.add(l.mask.src); /* bh-psui: layer masks */ })));
   (S.cd.fonts || []).forEach(f => keys.add('cdfont:' + f.id));
   S.cols.forEach(c => { const b = c.look && c.look.bg; if (b && b.img) keys.add(b.img); }); (S.lookPresets || []).forEach(p => { const b = p.look && p.look.bg; if (b && b.img) keys.add(b.img); });
   { const b = S.prefs.look && S.prefs.look.bg; if (b && b.img) keys.add(b.img); } keys.add('vwbg');
@@ -24672,7 +24675,7 @@ function layerMenu(L) {
     { label: L.hidden ? 'Show layer' : 'Hide layer', act: 'cd-eye', id: L.id, icon: 'eye', kbd: MOD + ',' },
     { label: 'Rename layer…', act: 'cd-rename', id: L.id, icon: 'edit' }, { label: 'Blending options…', act: 'cd-lstyle', icon: 'edit' },
     { label: L.clip ? 'Release Clipping Mask' : 'Create Clipping Mask', act: 'cd-ps-clip', icon: 'psClip', kbd: 'Alt+' + MOD + 'G', disabled: lk }, /* owner (Dec 5): in the layer menu too */
-    ...(L.type === 'text' ? [{ label: 'Edit text', act: 'cd-edittext', icon: 'type', disabled: lk }] : [{ label: 'Replace image…', act: 'cd-replimg', id: L.id, icon: 'image', disabled: lk }]), { sep: 1 },
+    ...(L.type === 'text' ? [{ label: 'Edit text', act: 'cd-edittext', icon: 'type', disabled: lk }] : [{ label: 'Replace image…', act: 'cd-replimg', id: L.id, icon: 'image', disabled: lk }]), ...(L.so ? [{ label: 'Edit contents', act: 'cd-so-open', id: L.id, icon: 'edit', disabled: lk }] : []), { sep: 1 },
     { label: 'Bring to front', act: 'cd-front', icon: 'front', kbd: MOD + 'Shift+]' }, { label: 'Bring forward', act: 'cd-up', id: L.id, icon: 'up', kbd: MOD + ']' },
     { label: 'Send backward', act: 'cd-down', icon: 'down', kbd: MOD + '[' }, { label: 'Send to back', act: 'cd-back', icon: 'back', kbd: MOD + 'Shift+[' }, { sep: 1 },
     { label: 'Center on panel', act: 'cd-center', icon: 'move', disabled: lk }, { label: 'Fill panel', act: 'cd-fill', icon: 'expand', disabled: lk },
@@ -24691,8 +24694,24 @@ function panelMenu(sheet, at) {
     { label: 'Panel properties', act: 'cd-bgsel', k: sheet, icon: 'folder' },
     ...(insOn(design(cdCol())) && design(cdCol())[sheet] ? [{ label: design(cdCol())[sheet].off ? 'Show the insert' : 'Leave panel blank', act: 'cd-ieye', k: sheet, icon: 'eye' }] : []), /* bh-blank-panels */
     ...(three ? [{ sep: 1 }, { label: S.cd.open ? 'Close case' : 'Open case', act: 'cd-open', icon: 'cube' }, { label: S.cd.discOut ? 'Put disc back' : 'Remove disc', act: 'cd-disc', icon: 'disc' }, { label: 'Reset view', act: 'cd-resetview', icon: 'repeat' }] : [{ sep: 1 }, { label: 'Fit on screen', act: 'cd-zoom', k: 'fit', icon: 'expand', kbd: MOD + '0' }]),
+    ...faceItems(sheet),
     { label: S.cd.lock ? 'Turn editing on' : 'View only', act: 'cd-lock', icon: 'lock' }];
 }
+/* the disc face's own rows (the disc and the vinyl labels): a picture of the face, and its layers folded into one smart object */
+const faceItems = sheet => SHEETS[sheet] && SHEETS[sheet].disc ? [{ sep: 1 }, { label: 'Export image…', act: 'cd-facepng', k: sheet, icon: 'image' }, { label: 'Convert to smart object', act: 'cd-facesmart', k: sheet, icon: 'psNewL' }, { sep: 1 }] : [];
+async function cdFaceReady(d) { const ls = cdLayers(d); await Promise.all(ls.filter(l => l.type === 'img' && srcs[l.src]).map(l => { const im = getImg(l.src) || imgCache[l.src]; return im && im.decode ? im.decode().catch(() => { }) : null; })); await waitFonts(ls); }
+async function cdFaceExport(sheet) { const c = cdCol(); if (!c || !SHEETS[sheet]) return; const d = design(c); if (sheetNone(d, sheet)) return toast(SHEETS[sheet].name + ' is blank: there is nothing to export.');
+  await cdFaceReady(d); await nextFrame(); const cv = printSheetCanvas(sheet, d, false), blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  if (!blob) return toast("Couldn't make the picture"); saveBlob(`${c.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'CD'} - ${SHEETS[sheet].name}.png`, blob); }
+/* Convert to smart object: the face's layers are drawn into one picture layer, and the layers themselves are kept inside it (layer.so). Layer menu › Edit contents puts them back. */
+async function cdSmartObject(sheet) { const c = cdCol(), sd = c && design(c)[sheet]; if (!sd) return; const nm = SHEETS[sheet].name;
+  if (!sd.layers.length) return toast(nm + ' has no layers to convert.'); if (sd.layers.length === 1 && sd.layers[0].so) return toast('It is already a smart object.');
+  await cdFaceReady(design(c)); const ls = sd.layers.slice(), vis = ls.filter(l => !l.hidden), sh = SHEETS[sheet], TW = sh.w + 2 * BLEED, TH = sh.h + 2 * BLEED, k = Math.min(10, 2400 / Math.max(TW, TH)), cv = psuCanvas(TW * k, TH * k), x = cv.getContext('2d');
+  vis.forEach(l => PSR.arr.set(l, vis)); x.translate(BLEED * k, BLEED * k); vis.forEach(l => drawLayer(x, l, k));
+  const key = 'cdimg:' + uid(); psuLive(key, cv); if (!(await psuStore(key, cv))) return toast("Couldn't make the smart object");
+  const N = { id: uid(), op: 1, rot: 0, type: 'img', src: key, name: 'Smart Object', ar: TW / TH, w: TW, x: sh.w / 2, y: sh.h / 2, so: { layers: JSON.parse(JSON.stringify(ls)) } };
+  H.t = 0; UI.psStep = 'Convert to Smart Object'; sd.layers = [N]; S.cd.sheet = sheet; cdPick(sheet, [N.id]); save(); renderCdPanel(); cdDirty(); if (UI.sxIn) sxPanel(); toast('Converted to a smart object. Layer menu › Edit contents brings the layers back.'); }
+function cdSmartOpen(id) { const f = findLayer(id); if (!f || !f.L.so || !Array.isArray(f.L.so.layers)) return; const back = JSON.parse(JSON.stringify(f.L.so.layers)), i = f.sd.layers.indexOf(f.L); H.t = 0; UI.psStep = 'Edit Smart Object'; f.sd.layers.splice(i, 1, ...back); grpFix(f.sd); cdPick(f.sheet, back.map(l => l.id)); save(); renderCdPanel(); cdDirty(); if (UI.sxIn) sxPanel(); }
 function viewOnlyMenu() {
   const three = S.cd.view === '3d';
   return [{ head: 'View only' }, ...(three ? [{ label: S.cd.open ? 'Close case' : 'Open case', act: 'cd-open', icon: 'cube' }, { label: S.cd.discOut ? 'Put disc back' : 'Remove disc', act: 'cd-disc', icon: 'disc' }, { label: 'Reset view', act: 'cd-resetview', icon: 'repeat' }, { label: 'Open viewer', act: 'vw-open-case', icon: 'cube' }] : [{ label: 'Fit on screen', act: 'cd-zoom', k: 'fit', icon: 'expand' }]), { sep: 1 }, { label: 'Turn editing on', act: 'cd-lock', icon: 'unlock' }];
@@ -25276,7 +25295,7 @@ function onContext(e) {
   } else if (t.classList && t.classList.contains('cd3d') && !UI.vw && S.view === 'cd') {
     if (S.cd.lock) menu = viewOnlyMenu(); else { const h = pick(e); if (h) { const L = hitLayer(design(cdCol())[h.sheet], h.x, h.y); S.cd.sheet = h.sheet; if (!L) cdPick(h.sheet, []); else if (!selLayers().includes(L)) cdPick(h.sheet, [L.id]); else cdPick(h.sheet, [L.id, ...selIds()]); renderCdPanel(); menu = L ? (UI.sxIn ? sxLayerMenu(L) : layerMenu(L)) : panelMenu(h.sheet, h); } else menu = panelMenu(S.cd.sheet); }
   } else if (UI.sxIn && t.id === 'sxcv') {
-    if (!S.cd.lock) { const c = cdCol(), r = t.getBoundingClientRect(), k = r.width / t.clientWidth || 1, [mx, my] = sxMm((e.clientX - r.left) / k, (e.clientY - r.top) / k), L = c && SX.v ? sxStackAt(design(c)[S.cd.sheet], mx, my)[0] : null; if (L && sxCtxPick(L)) menu = sxLayerMenu(L); else e.preventDefault(); }
+    if (!S.cd.lock) { const c = cdCol(), r = t.getBoundingClientRect(), k = r.width / t.clientWidth || 1, [mx, my] = sxMm((e.clientX - r.left) / k, (e.clientY - r.top) / k), L = c && SX.v ? sxStackAt(design(c)[S.cd.sheet], mx, my)[0] : null; if (L && sxCtxPick(L)) menu = sxLayerMenu(L); else if (SHEETS[S.cd.sheet].disc) menu = [{ head: SHEETS[S.cd.sheet].name }, ...faceItems(S.cd.sheet).filter(x => !x.sep)]; else e.preventDefault(); }
   } else if (UI.sxIn && t.closest('.sx-tlr[data-lid], .sx-lrow[data-lid]')) {
     const f = findLayer(t.closest('[data-lid]').dataset.lid); if (f && !S.cd.lock && sxCtxPick(f.L)) menu = sxLayerMenu(f.L);
   } else if (t.closest('[data-psl]')) {
