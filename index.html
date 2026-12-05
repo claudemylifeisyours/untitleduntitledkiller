@@ -9800,6 +9800,25 @@ function dsgItems(c, did, want) {
   if (d && dsgShared(c, d)) out.push({ label: 'Unlink (keep a copy here)', act: 'dsg-unlink', k, icon: 'x' });
   return out;
 }
+/* bh-covdesign: the cover menu (a project's Cover window, right-click on its cover) puts a cover on a CD or vinyl design.
+   Use on CD / Use on vinyl: the cover becomes that design's front (the booklet front, or the vinyl jacket front), the rest of the design stays.
+   */
+const covFrontLayer = async (src, key) => { const sh = SHEETS[key], full = sh.w + (key === 'vFront' ? 8 : 6), ar = await imgAR(srcs[src]); return { id: uid(), op: 1, rot: 0, type: 'img', src, name: 'Project cover', ar, x: sh.w / 2, y: sh.h / 2, w: Math.max(full, full * ar) }; };
+async function covSetFront(d, covId, vin) {
+  const V = vin ? d.vinyl : d, key = vin ? 'vFront' : 'front', src = 'art:' + covId; if (!V || typeof V !== 'object' || !srcs[src]) return false;
+  const sd = V[key] && typeof V[key] === 'object' ? V[key] : (V[key] = { bg: vin ? '#111111' : '#ffffff', layers: [] }); sd.layers = [await covFrontLayer(src, key)]; delete sd.off; return true;
+}
+const covOptItems = (c, k) => [{ label: 'Replace picture…', act: 'cov-rep', id: c.id, k, icon: 'image' }, { label: 'Export cover', act: 'cov-export', id: c.id, k, icon: 'save' }, { label: 'Delete cover', act: 'cov-del', id: c.id, k, icon: 'trash', danger: true }, ...covDsgItems(c, k)];
+function covDsgItems(c, covId) {
+  const M = c && !isFolder(c) && !cdNoEdit(c) ? (S.cd.designs || {})[c.id] : null; if (!M || !covId || covId === 'creator' || !srcs['art:' + covId]) return [];
+  const all = dsgAll(c), vins = all.filter(d => d.vinyl && typeof d.vinyl === 'object'), cdN = (d, i) => cdCaseName(c, d, i) + (d === M ? ' · Main' : ''), vN = (d, i) => cdCaseName(c, dsgById(c, dsgVo(c, d)) || d, i, true) + (d === M ? ' · Main' : '');
+  const list = (act, ds, nm) => ds.map((d, i) => ({ label: nm(d, i), act, id: c.id, k: covId + '/' + d.$.id, icon: 'disc' }));
+    return [{ sep: 1 }, { label: 'Use on CD', icon: 'disc', sub: list('cov-usecd', all, cdN) }, ...(vins.length ? [{ label: 'Use on vinyl', icon: 'disc', sub: list('cov-usevin', vins, vN) }] : [])];
+}
+async function covToDesign(c, covId, did, vin) { /* Use on CD / Use on vinyl */
+  const d = dsgById(c, did); if (!d || cdNoEdit(c)) return; if (!await covSetFront(d, covId, vin)) return toast('That cover is not ready yet');
+  dsgDone(c, (vin ? 'Vinyl' : 'CD') + ' front changed in ' + cdCaseName(c, vin ? dsgById(c, dsgVo(c, d)) || d : d, 0, vin));
+}
 /* the CD Player's menu: this disc's design, and the project's other designs to make main */
 function dsgPlayerItems(c) {
   if (!c || cdNoEdit(c) || !(S.cd.designs || {})[c.id]) return []; const all = dsgAll(c), M = S.cd.designs[c.id], cur = dsgItems(c, M.$.id).filter(x => x.sub || x.act === 'dsg-unlink'), out = [{ sep: 1 }, { head: M.$.name + ' · Main' }, ...cur];
@@ -23130,7 +23149,8 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'cov-up': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = null; $('#art').click(); break;
     case 'cov-save': if (UI.covSel === 'creator') { const c = col(UI.modal && UI.modal.id); closeModal(); if (c) artUse(c); break; } { const c = col(UI.modal && UI.modal.id); if (c && UI.covSel && c.cover !== UI.covSel) { c.cover = UI.covSel; designForCover(c); save(); toast('Cover art saved'); } closeModal(); refresh(); break; }
     case 'cov-rep': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = k || UI.covSel; $('#art').click(); break;
-    case 'cov-opts': { const r = el.getBoundingClientRect(), c = col(UI.modal.id); ctxMenu(r.left, r.bottom + 4, [{ label: 'Replace picture…', act: 'cov-rep', id: c.id, k, icon: 'image' }, { label: 'Export cover', act: 'cov-export', id: c.id, k, icon: 'save' }, { label: 'Delete cover', act: 'cov-del', id: c.id, k, icon: 'trash', danger: true }]); break; }
+    case 'cov-usecd': case 'cov-usevin': { closeCtx(); const [cid, did] = String(k || '').split('/'), c = col(id); if (c) covToDesign(c, cid, did, /vin/.test(a)); break; } /* bh-covdesign */
+    case 'cov-opts': { const r = el.getBoundingClientRect(), c = col(UI.modal.id); ctxMenu(r.left, r.bottom + 4, covOptItems(c, k)); break; }
     case 'qd-open': openModal('qdraw', id, {}); break;
     case 'qd-pick': qvPick(k, e); break;
     case 'qd-expsel': qvExportSel(); break;
@@ -25330,7 +25350,8 @@ function onContext(e) {
   { const ds = t.closest('.dsg[data-k]'), c = ds && cdCol(); if (c) { const d = dsgById(c, ds.dataset.k); if (d) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: d.$.name || 'Design' }, ...dsgItems(c, d.$.id)]); } } } /* bh-cdlink */
   { const d = t.closest('#psdrawerp'); if (d) { e.preventDefault(); const m = drwMenu(t); if (m) ctxMenu(e.clientX, e.clientY, m); return; } } /* bh-drawer: the Content Drawer's own menus */
   { const ck = t.closest('.cdkey[data-act="cd-vis"]'); if (ck) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: 'CD Player button' }, { label: 'Start playing when opened', act: 'cdkey-play', icon: S.prefs.cdKeyPlay !== false ? 'check' : null }]); } }
-  { if (t.closest('#coverpop')) { e.preventDefault(); return; } const cvEl = t.closest('.bigcov'); if (cvEl && S.view === 'collection' && col(S.colId)) { e.preventDefault(); const c = col(S.colId); return ctxMenu(e.clientX, e.clientY, [{ head: c.name + ' cover' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }]); } }
+  { const th = UI.modal && UI.modal.kind === 'covers' && t.closest('.cov-th[data-act="cov-pick"]'), tc = th && col(UI.modal.id); if (tc && th.dataset.k !== 'creator') { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, covOptItems(tc, th.dataset.k)); } } /* bh-covdesign: right-click a cover in the Cover window */
+  { if (t.closest('#coverpop')) { e.preventDefault(); return; } const cvEl = t.closest('.bigcov'); if (cvEl && S.view === 'collection' && col(S.colId)) { e.preventDefault(); const c = col(S.colId); return ctxMenu(e.clientX, e.clientY, [{ head: c.name + ' cover' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...covDsgItems(c, c.cover)]); } }
   { const nb = t.closest('#side .navbtn'), na = t.closest('#side .snav'); const sb = !!nb && nb.dataset.view === 'plugin:soundboard' && plugOn('soundboard') && !!(window.tpDesktop && tpDesktop.soundboard && tpDesktop.soundboard.on); if (nb || na) { e.preventDefault(); return navMenu(e.clientX, e.clientY, sb && !UI.sbWin ? [{ label: 'Open in its own window', act: 'sb-window', icon: 'expand' }, { sep: 1 }] : null); } } /* the menu: tick items on or off; the Soundboard item: its own window */
   { const sh = t.closest('#side .ssec > .shead'); if (sh) { e.preventDefault(); return sideSecMenu(sh.parentElement.dataset.sec, e.clientX, e.clientY); } }
   if (S.view === 'collection' && t.closest('#main') && !t.closest('.acard, .row, .dischead, .flr, input, textarea, select, button, a, .modal, label, .drawers.deck') && col(S.colId)) {
