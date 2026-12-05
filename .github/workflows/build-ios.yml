@@ -1,0 +1,128 @@
+# Builds the Compass Music Player iPhone app (ios-app/) on a GitHub macOS runner and uploads it to TestFlight.
+# - Run it from the Actions tab (Build iOS app › Run workflow, pick the branch), or push a commit whose message contains [testflight].
+# - Any other push that touches ios-app/ or the phone page only compiles the app for the simulator (a check, no upload).
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (App Store Connect API key, the .p8 file's text), APPLE_TEAM_ID;
+#          ONLINE_JSON (Firebase web config, as for Windows), GOOGLE_IOS_CLIENT_ID (Google sign-in, an iOS OAuth client).
+# Signing is automatic: Xcode makes or reuses the certificate and profile through the API key (the key needs the Admin role).
+name: Build iOS app
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version shown in TestFlight (e.g. 0.5.0)'
+        required: false
+        default: '0.5.0'
+  push:
+    branches: [ios-app]
+    paths:
+      - 'ios-app/**'
+      - 'backend/token-server/src/mobile.js'
+      - '.github/workflows/build-ios.yml'
+permissions:
+  contents: read
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      UPLOAD: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]') }}
+      VERSION: ${{ github.event.inputs.version || '0.5.0' }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Web app (bundled into the app)
+        env:
+          ONLINE_JSON: ${{ secrets.ONLINE_JSON }}
+          GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          node scripts/build-www.mjs
+          test -s www/index.html
+          npx cap sync ios
+      - name: Check the secrets
+        if: env.UPLOAD == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          miss=""
+          for k in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do [ -n "${!k}" ] || miss="$miss $k"; done
+          if [ -n "$miss" ]; then echo "::error::Missing repository secrets:$miss (Settings › Secrets and variables › Actions)"; exit 1; fi
+          printf '%s' "$ASC_KEY_P8" | grep -q 'BEGIN PRIVATE KEY' || { echo "::error::ASC_KEY_P8 must be the whole .p8 file, including the BEGIN/END lines"; exit 1; }
+          [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::APPLE_TEAM_ID should be 10 letters/digits (developer.apple.com › Membership details)"; exit 1; }
+      - name: Compile check (simulator, unsigned)
+        if: env.UPLOAD != 'true'
+        working-directory: ios-app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test "${PIPESTATUS[0]}" = 0
+      - name: Archive (signed)
+        if: env.UPLOAD == 'true'
+        working-directory: ios-app/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            archive | tail -60
+          test "${PIPESTATUS[0]}" = 0
+      - name: Upload to TestFlight
+        if: env.UPLOAD == 'true'
+        working-directory: ios-app/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -60
+          test "${PIPESTATUS[0]}" = 0
+          echo "### Uploaded Compass Music Player $VERSION ($BUILD_NUMBER) to TestFlight" >> "$GITHUB_STEP_SUMMARY"
+          echo "Processing takes about 15–30 minutes. Then: App Store Connect › the app › TestFlight › Internal Testing." >> "$GITHUB_STEP_SUMMARY"
+      - name: Clean up the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8

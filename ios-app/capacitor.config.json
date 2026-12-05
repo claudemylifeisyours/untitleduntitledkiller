@@ -1,0 +1,19 @@
+{
+  "appId": "com.compass.musicplayer",
+  "appName": "Compass Music Player",
+  "webDir": "www",
+  "backgroundColor": "#06080c",
+  "ios": {
+    "scheme": "Compass Music Player",
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "backgroundColor": "#06080c",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#06080c", "showSpinner": false, "launchFadeOutDuration": 250 },
+    "Keyboard": { "resize": "native", "resizeOnFullScreen": true },
+    "StatusBar": { "overlaysWebView": true, "style": "DARK" }
+  }
+}
