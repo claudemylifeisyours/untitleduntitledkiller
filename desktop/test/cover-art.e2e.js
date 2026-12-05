@@ -60,7 +60,7 @@ const launch = async () => {
     ok(st.first && st.first.type === 'img' && st.first.src === 'art:' + st.cover && st.box.x0 <= 0 && st.box.y0 <= 0 && st.box.x1 >= 254 && st.box.y1 >= 254, "it starts from the project's cover, filling the square", st);
     ok(st.view === '2d', 'it opens flat (no 3D)');
     ok(await cdJson() === cd0, 'the CD is not changed');
-    ok(!(await ev(id => artHas(col(id)) && cdTabMenu(col(id)).some(i => i.act === 'cd-tabnewa' && i.id === id), id)), 'New cover art is no longer offered for it');
+    ok(!(await ev(id => artHas(col(id)) && cdTabMenu(col(id)).flatMap(i => i.sub || [i]).some(i => i.act === 'cd-tabnewa' && i.id === id), id)), 'New cover art is no longer offered for it');
     ok(await ev(() => !$$('#cdpanel .seg[data-slide="cdfmt"]').length), 'the cover art has no Template switch (it is not a template)');
 
     console.log('No CD-only panels (Advanced)');

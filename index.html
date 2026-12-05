@@ -9791,12 +9791,14 @@ function cdTabSet(c, v) { if (!c) return; if (v === undefined) v = cdDocEd(c); v
   UI.cdSel = null; if (wasAll !== cdAll() || cdAll()) cdPvApply(wasAll); }
 function cdOpenTab(id, v) { const c = col(id); if (!c) return; if (cdNoEdit(c)) return act('ctx-editcd', { dataset: { id: c.id } }); /* owner: a Store album's CD and vinyl (token based) can't be edited, whatever way the Creator was asked to open it: the Make My Version question instead. Local albums stay editable */ if (UI.cdForceBg) UI.cdForce = null; /* stop a background cloud save from showing its project here */ cdTabSet(c, v); if (!c3Off() && !cdArtEd(c)) S.cd.view = '3d'; /* owner: a project opens in 3D (cover art is flat) */ refresh(); }
 /* the + menu: every project's CD, vinyl and cover art that is not open yet, then a new vinyl or a new cover art for projects without one */
-function cdTabMenu(c) { const open = cdTabs(c), L = cdList(), docs = [];
-  [...(c ? [c] : []), ...L.filter(x => x !== c)].forEach(x => { if (!open.includes(x.id)) docs.push({ label: x.name + ' (CD)', act: 'cd-tabopen', id: x.id, icon: 'disc' }); if (vinHas(x) && !open.includes(tabKey(x.id, 1))) docs.push({ label: x.name + ' (Vinyl)', act: 'cd-tabopen', id: tabKey(x.id, 1), icon: 'disc' }); if (artHas(x) && !open.includes(tabKey(x.id, 'a'))) docs.push({ label: x.name + ' (Cover art)', act: 'cd-tabopen', id: tabKey(x.id, 'a'), icon: 'image' }); });
-  const news = (has, head, word, act) => { const nv = L.filter(x => !has(x) && !cdNoEdit(x)), mine = c && nv.includes(c), nvo = nv.filter(x => x !== c).map(x => ({ label: word + ' for ' + x.name, act, id: x.id, icon: 'plus' }));
-    return nv.length ? [{ head }, ...(mine ? [{ label: word + ' for ' + c.name, act, id: c.id, icon: 'plus' }] : []), ...(nvo.length > 3 ? [{ label: mine ? 'Other projects' : 'Choose a project', icon: 'plus', sub: nvo }] : nvo)] : []; };
-  const nvm = news(vinHas, 'New vinyl', 'New vinyl', 'cd-tabnewv'), nam = news(artHas, 'New cover art', 'New cover art', 'cd-tabnewa'), made = [...nvm, ...(nvm.length && nam.length ? [{ sep: 1 }] : []), ...nam];
-  return [...made, ...(docs.length ? [...(made.length ? [{ sep: 1 }] : []), { head: 'Open a document' }, ...docs] : [])]; }
+function cdTabMenu(c) { /* owner (Dec 5): compact: one row per project, each with CD, Vinyl and Cover art in a submenu (open it, or make a new one) */
+  const open = cdTabs(c), L = cdList(), out = [];
+  [...(c ? [c] : []), ...L.filter(x => x !== c)].forEach(x => { const ro = cdNoEdit(x), sub = [];
+    if (!open.includes(x.id)) sub.push({ label: 'CD', act: 'cd-tabopen', id: x.id, icon: 'disc' });
+    if (vinHas(x)) { if (!open.includes(tabKey(x.id, 1))) sub.push({ label: 'Vinyl', act: 'cd-tabopen', id: tabKey(x.id, 1), icon: 'disc' }); } else if (!ro) sub.push({ label: 'New vinyl', act: 'cd-tabnewv', id: x.id, icon: 'plus' });
+    if (artHas(x)) { if (!open.includes(tabKey(x.id, 'a'))) sub.push({ label: 'Cover art', act: 'cd-tabopen', id: tabKey(x.id, 'a'), icon: 'image' }); } else if (!ro) sub.push({ label: 'New cover art', act: 'cd-tabnewa', id: x.id, icon: 'plus' });
+    if (sub.length) out.push({ label: x.name, icon: 'grid', sub }); });
+  return out.length ? out : [{ head: 'Everything is open' }]; }
 const cdActive = () => S.view === 'cd' || cdInProject();
 /* ---------- CD editor workspace: options bar, toolbar, document tabs, canvas, status bar, Properties + Layers dock ---------- */
 Object.assign(IC, {
