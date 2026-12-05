@@ -5267,6 +5267,31 @@ html[data-skin] .dwhost .cdr-box .cdr-dh { background: color-mix(in srgb, var(--
    The panel is the theme's own panel (Movie: gunmetal #0f131a, #eef3fa text, #78bcff accent, chrome buttons; Classic and light tones follow their
    variables), on the Creator's solid ground so pages behind never read through. Moves are transforms, laid out once per frame. */
 .popdesk { position: fixed; inset: 0; pointer-events: none; z-index: 21; }
+/* ---------- bh-compact: a page compacts by its OWN width (docked beside another page, popped out, or a narrow window), not the window's.
+   data-pw on #main and each panel body: m < 960px, s < 720px, xs < 520px. Wide pages are untouched. Non-essential options step aside; nothing essential is lost
+   (every hidden label stays as the button's tooltip, and Add music, search, sort and the tabs always stay). ---------- */
+[data-pw~="s"] .head { display: grid !important; grid-template-columns: 1fr auto; align-items: start; column-gap: 10px; row-gap: 4px; margin-bottom: 14px; padding-bottom: 12px; }
+[data-pw~="s"] .head h1 { font-size: 30px; line-height: 1.1; }
+[data-pw~="s"] .head > div:first-child .faint { font-size: 13px; }
+[data-pw~="s"] .head .hact { flex-wrap: nowrap; gap: 6px; justify-content: flex-end; }
+[data-pw~="s"] .head .hact .btn:not(.primary) { font-size: 0; gap: 0; padding: 0; width: 38px; height: 38px; justify-content: center; } /* icon only; the label stays as its tooltip */
+[data-pw~="s"] .head .hact .btn:not(.primary) svg { margin: 0; }
+[data-pw~="s"] .head > .hact-sub { display: none; } /* Notifications and the other small header links: the sidebar has them */
+[data-pw~="s"] .lib-top { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 10px; }
+[data-pw~="s"] .lib-tabs { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-pw~="s"] .seg-big button { font-size: 15px; padding: 7px 16px; }
+[data-pw~="s"] .lib-tools { flex-wrap: wrap !important; justify-content: flex-start !important; margin-left: 0 !important; flex: 1 1 100% !important; gap: 8px; }
+[data-pw~="s"] .lib-tools .search { flex: 1 1 180px !important; width: auto; }
+[data-pw~="s"] .lib-tools .fnew { font-size: 0; gap: 0; padding: 0; width: 38px; height: 38px; justify-content: center; }
+[data-pw~="s"] .lib-tools .lib-grp { display: none; } /* All together / By category: a nice-to-have; the Sort menu still orders the grid */
+[data-pw~="s"] .lib-newfab { display: none; } /* the + New project tile is in the grid */
+[data-pw~="s"] .songs-foot { justify-content: center; }
+[data-pw~="xs"] .head { grid-template-columns: 1fr; }
+[data-pw~="xs"] .head .hact { justify-content: flex-start; flex-wrap: wrap; }
+[data-pw~="xs"] .head .hact [data-act="qr-scan"], [data-pw~="xs"] .head .hact .th-btn { display: none; } /* Scan QR and Your themes: rarely needed in a narrow pane */
+[data-pw~="xs"] .lib-tools .sel .faint { display: none; }
+[data-pw~="xs"] .lib-tools .search { flex-basis: 100% !important; }
+
 body.pop-split .app { padding-right: var(--pop-sw, 0px); } body.pop-split #main { margin-left: var(--pop-lw, 0px); } /* split screen: the page keeps the left part, the panel the right */
 .popw[data-dock="side"] .popw-rz:not([data-rz="w"]), .popw[data-dock="lside"] .popw-rz:not([data-rz="e"]) { display: none; } .popw[data-dock="side"], .popw[data-dock="lside"] { border-radius: 14px; box-shadow: inset 0 1px 0 var(--isl-hi, rgba(255,255,255,.06)), 0 1px 3px rgba(0,0,0,.2); } /* docked into the screen, not floating over it */
 .popw { position: fixed; left: 0; top: 0; z-index: 21; pointer-events: auto; display: flex; flex-direction: column; min-width: 0; overflow: hidden; contain: layout paint style;
@@ -7370,7 +7395,7 @@ const PAGES = new Map();
 function playSync(root) { playMarks(root); } // a kept page shows what's playing now (its songs and play buttons)
 function renderMainX() { if (S.view === 'market') { S.view = 'store'; S.storeSide = 'market'; } /* an old link to the Marketplace opens that side of the Music Store */ requestAnimationFrame(applySlides); if (S.view === 'cd' && renderMain.lastView && renderMain.lastView !== 'cd') UI.cdFrom = { view: renderMain.lastView, colId: renderMain.lastCol }; if (S.view !== 'cd') { renderMain.lastView = S.view; renderMain.lastCol = S.colId; } /* every render places the sliding keys */
   acctChip();
-  const m = $('#main'); m.dataset.cd = S.view === 'cd' ? 'page' : ''; document.body.dataset.view = S.view;
+  const m = $('#main'); m.dataset.cd = S.view === 'cd' ? 'page' : ''; try { pwWatch(m); } catch (e) { } /* bh-compact: the page compacts by its own width (defined later in the file) */ document.body.dataset.view = S.view;
   const vkey = S.view + ':' + (S.view === 'collection' ? S.colId : S.view === 'library' ? S.libTab : '');
   const enter = renderMain.last !== vkey, prevKey = renderMain.last; renderMain.last = vkey; renderMain.justEntered = enter; if (enter) renderMain.enteredAt = Date.now();
   /* pages stay built (like a game keeps loaded scenes): leaving one keeps it; coming back reuses it when nothing changed, so there is nothing to rebuild or decode */
@@ -27534,11 +27559,14 @@ function popTile(B, ghost) { const L = popSplitL(B), S0 = popS(), gap = 8, avail
   const out = new Map(); let x = L, k = 0; for (const [, q] of cols.lside) { out.set(q, { x, y: B.t, w: ws[k], h: B.b - B.t }); x += ws[k++] + gap; } const lw = x - L;
   let r = B.r; for (const [, q] of cols.side) { r -= ws[k]; out.set(q, { x: r, y: B.t, w: ws[k++], h: B.b - B.t }); r -= gap; } return { out, lw, rw: B.r - r }; }
 function popCols(B, P) { return popTile(B, P).out.get(P); }
+/* bh-compact: each page area reports its own width class, so a docked or popped-out page compacts itself */
+const PW_RO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) { const w = e.contentRect.width, t = e.target, v = w < 520 ? 'xs s m' : w < 720 ? 's m' : w < 960 ? 'm' : ''; if ((t.dataset.pw || '') !== v) { if (v) t.dataset.pw = v; else delete t.dataset.pw; } } }) : null;
+function pwWatch(el) { if (el && PW_RO && !el._pw) { el._pw = 1; PW_RO.observe(el); } }
 function popSplitL(B) { const sr = popSideRect(); return Math.max(B.l, sr ? Math.round(sr.right) + 8 : B.l); } /* the page area starts where the sidebar ends */
 function popSplitSync() { const B = popBounds(), T = popTile(B), on = T.rw > 0 || T.lw > 0, st = document.body.style; document.body.classList.toggle('pop-split', on); if (on) { st.setProperty('--pop-sw', (T.rw ? innerWidth - B.r + T.rw + 8 : 0) + 'px'); st.setProperty('--pop-lw', T.lw + 'px'); } else { st.removeProperty('--pop-sw'); st.removeProperty('--pop-lw'); } } /* the page beside it gives the panel its room */
 function popPlace(v, el, glide) { el = el || popEl(v); const P = popS()[v]; if (!el || !P) return; const r = popRect(P);
   if (glide && !motionOff()) { el.classList.add('popw-glide'); clearTimeout(el._gt); el._gt = setTimeout(() => { el.classList.remove('popw-glide'); if (v === 'plugin:soundboard') plugPlace(); }, 320); }
-  el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; el.dataset.dock = P.dock || ''; if (v === 'plugin:soundboard') plugPlace(); popSplitSync(); }
+  el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; el.dataset.dock = P.dock || ''; if (v === 'plugin:soundboard') plugPlace(); popSplitSync(); pwWatch(el.querySelector('.popw-body')); pwWatch(document.getElementById('main')); }
 function popZ() { const L = POP_VIEWS.filter(popOn).sort((a, b) => (popS()[a].z || 0) - (popS()[b].z || 0)); L.forEach((v, i) => { const el = popEl(v); if (el) el.style.zIndex = String(v === 'player' ? 21 + L.length : 21 + i); }); /* the popped-out player stays over the other panels */ POPX.z = Math.max(POPX.z, ...L.map(v => popS()[v].z || 0)); }
 function popFront(v, flash) { const P = popS()[v], el = popEl(v); if (!P) return; if (!el) popSync(); const top = Math.max(0, ...POP_VIEWS.filter(popOn).map(x => popS()[x].z || 0));
   if ((P.z || 0) < top) { P.z = top + 1; saveSoon(true); } popZ(); const e2 = popEl(v); if (v === 'plugin:soundboard') plugPlace();
