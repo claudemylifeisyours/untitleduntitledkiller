@@ -40,7 +40,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     await w.locator('#dwisl .dwi-dots').click(); await sleep(400);
     ok(await ev(() => { const t = [...document.querySelectorAll('#ctx .ctx-i')].map(b => b.textContent.trim()); return ['Simple', 'Advanced', 'Equalizer', 'Pop out', 'Show the tracklist', 'Open the CD deck'].every(x => t.some(y => y.startsWith(x))); }), 'the ⋯ menu has Simple, Advanced, Equalizer, Pop out, the tracklist and the CD deck');
     const po = await ev(() => { const b = [...document.querySelectorAll('#ctx .ctx-i')].find(x => /^Pop out/.test(x.textContent.trim())); return b && { dis: b.disabled, tip: b.title }; });
-    ok(po && po.dis && po.tip === 'Needs the next installer', 'Pop out is disabled and says it needs the next installer', po);
+    ok(po && !po.dis, 'Pop out is on now (it pops the player out as a small panel)', po);
     await w.locator('#ctx [data-act="dw-eq"]').click(); await sleep(600);
     ok(await ev(() => document.querySelector('#eqpop').classList.contains('open') && document.querySelector('#eqpop').offsetHeight > 100), 'Equalizer opens from the ⋯ menu (the player bar has its own key when the island is off)');
     await ev(() => { UI.eqOpen = false; document.querySelector('#eqpop').classList.remove('open'); });
