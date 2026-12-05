@@ -988,6 +988,14 @@ body.dg-alt :is(#list .row, #main .acard[data-id], .dischead, #covwrap .bigcov) 
 .cdimp-h { margin: 16px 0 8px; font-size: 13px; color: var(--ink2); font-weight: 600; } .cdimp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; max-height: 300px; overflow: auto; }
 .cdimp-o { display: flex; flex-direction: column; gap: 3px; padding: 6px; border-radius: 10px; text-align: left; background: none; border: 1px solid transparent; color: inherit; } .cdimp-o:hover { background: var(--panel2); border-color: var(--line); }
 .cdimp-art { position: relative; display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; } .cdimp-art img, .cdimp-art .acard-ph { width: 100%; height: 100%; object-fit: cover; display: block; } .cdimp-o b { font-size: 12.5px; } .cdimp-o small { font-size: 11px; color: var(--ink3); }
+/* Tracklist settings window */
+.tl-sec { padding: 10px 0 12px; border-top: 1px solid var(--line); } .tl-sec:first-child { border-top: 0; padding-top: 0; } .tl-h { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.tl-hd { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .tl-hd b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-rows { display: grid; gap: 4px; margin-bottom: 8px; max-height: 280px; overflow: auto; } .tl-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; background: var(--panel2); border: 1px solid transparent; } .tl-row.on { border-color: var(--accent); }
+.tl-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .tl-n { width: 22px; text-align: right; color: var(--ink2); font-size: 13px; } .tl-row .ico[disabled] { opacity: .35; }
+.tl-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 14px; } .tl-f .sel { min-width: 210px; }
+.tl-prev { max-height: 190px; overflow: auto; margin-bottom: 8px; display: grid; gap: 3px; } .tl-pr { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 3px 8px; border-radius: 6px; background: var(--panel2); } .tl-pr span, .tl-pr b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tl-pr i { color: var(--ink2); font-style: normal; }
+.tl-ex { margin: 0; }
 .dlbadge { width: 28px; height: 28px; margin-left: 8px; border-radius: 50%; display: inline-grid; place-items: center; vertical-align: middle; border: 1.75px solid #fff; background: rgba(0,0,0,.28); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); transition: transform .15s; } .dlbadge:hover { transform: scale(1.08); } .dlbadge.want { opacity: .6; animation: cpulse 1.4s ease-in-out infinite alternate; }
 .acard-art .dlbadge { position: absolute; z-index: 3; left: 8px; top: 8px; margin: 0; }
 .cb-wrap { display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; }
@@ -5698,7 +5706,7 @@ const pcolors = c => { const cv = coverObj(c); return cv && cv.colors && artOf(c
 const pgrad = c => { const k = pcolors(c); return `linear-gradient(135deg, ${k.join(', ')})`; };
 const feats = t => (t.features || []).map(s => s.trim()).filter(Boolean);
 const featPlace = (t, n) => (t.featPlace && t.featPlace[n]) || (t.featInTitle ? 'title' : 'artist');
-const featsIn = (t, where) => feats(t).filter(n => featPlace(t, n) === where);
+const featsIn = (t, where) => feats(t).filter(n => tlPlace(t, n) === where); /* tlPlace: the project's Tracklist settings can override where each featured artist shows (display only) */
 const CONTENT_TAG = { bonus: 'Bonus', demo: 'Demo', instrumental: 'Instrumental', interlude: 'Interlude' };
 const dispTitle = t => t.title + (featsIn(t, 'title').length ? ` (feat. ${andList(featsIn(t, 'title'))})` : '');
 const artistOf = () => {
@@ -6281,7 +6289,7 @@ const colTracks = c => c ? discGroups(c).flatMap(g => g.tracks) : [];
    the discs set to play on their own (d.solo: off "Play with the album"). Undesignated and Instrumentals never play with the project;
    a song there, or on a solo disc, plays that list alone (listQueue). The tracklist page still shows every disc (colTracks). */
 const discSolo = d => !!(d && d.solo);
-const playTracks = c => c ? (hasDiscs(cdLink(c) || c) ? discGroups(c).filter(g => !discSolo(g.disc)).flatMap(g => g.tracks) : colTracks(c)) : [];
+const playTracks = c => c ? (tlActive(c) && !cdLink(c) ? tlTracks(c) : hasDiscs(cdLink(c) || c) ? discGroups(c).filter(g => !discSolo(g.disc)).flatMap(g => g.tracks) : colTracks(c)) : [];
 const rowQueue = id => (S.view === 'collection' && listQueue(id, col(S.colId))) || (S.view === 'library' && S.libTab === 'undes' && undesQueue(id)) || (curListIds.length ? curListIds : null); /* a click on a row */
 function listQueue(id, c) { /* the list a click on song id plays, in project c: its drawer, its solo disc, or the project's playback order */
   if (!c || isFolder(c)) return null; if (cutIds(c).includes(id) && !c.tracks.includes(id)) return cutIds(c); if (instIds(c).includes(id)) return instIds(c); if (altIds(c).includes(id)) return altIds(c);
@@ -7914,6 +7922,7 @@ function openModal(kind, id, x = {}) {
     const c = col(id); h = `<h2>Export ${esc(c.name)}</h2><p class="faint small" style="margin:-4px 0 4px">One .zip you can keep, share or drop on the Compass release site.</p>
     <div class="exp-opts"><button class="exp-o" data-act="exp-go" data-k="music">${ico('music', 22)}<b>Music only</b><span>Every song, the cover art and the tracklist.</span></button>
       <button class="exp-o" data-act="exp-go" data-k="full">${ico('disc', 22)}<b>Export for release</b><span>Numbered songs (track numbers written into each file), cover art, the 3D CD case (.glb, opens in the Creator and the Store) and print files, with a license readme. The release site puts the CD design in the Store from this.</span></button></div>`;
+  } else if (kind === 'tlset') { h = tlModalHTML(id);
   } else if (kind === 'family') {
     const r = famRoot(col(id)) || col(id), ms = famMembers(r), others = S.cols.filter(c => !isFolder(c) && !c.archived && !ms.includes(c)).sort((a, b) => a.name.localeCompare(b.name));
     const relUp = r.famRel && col(r.famRel) ? famRoot(col(r.famRel)) || col(r.famRel) : null, relDown = S.cols.filter(x => x.famRel && (x.famRel === r.id || ms.some(m => m.id === x.famRel)) && x !== r);
@@ -8130,7 +8139,7 @@ function openModal(kind, id, x = {}) {
     <div class="dropzone" id="m-drop">${ico('import', 26)}<b>Drop the .zip here</b><span class="faint small">or loose audio and image files</span><button class="btn sm primary" data-act="zip-pick">Choose files</button></div>
     <p class="faint small" id="m-status" role="status"></p>`;
   }
-  md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'zipdone' || kind === 'lkdone' || kind === 'instlink' ? 'Done' : kind === 'cloudask' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
+  md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'zipdone' || kind === 'lkdone' || kind === 'instlink' || kind === 'tlset' ? 'Done' : kind === 'cloudask' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
   md.classList.toggle('wide', kind === 'meta' || kind === 'lstyle' || kind === 'family' || kind === 'cloudmgr' || kind === 'utmatch' || kind === 'utgrid'); md.classList.toggle('xwide', kind === 'cloudmgr' || kind === 'themes'); md.classList.toggle('covm', kind === 'covers' || kind === 'covcam' || kind === 'trackmenu' || kind === 'ficon'); md.classList.toggle('clogm', kind === 'changelog' || kind === 'qr');
   md.classList.toggle('pfm', kind === 'profile'); /* bh-artist-desk: the profile window, header picture edge to edge */
   md.classList.toggle('ownfoot', kind === 'dsend' || kind === 'dtool' || kind === 'qdraw' || kind === 'dstyle'); md.classList.toggle('qdm', kind === 'qdraw'); /* these windows have their own Close/Cancel in the footer: no second row under it */ md.classList.toggle('dsm', kind === 'details'); if (kind !== 'details') md.classList.remove('dsv'); /* Song Details sheet (bh-details) */
@@ -14314,7 +14323,7 @@ async function exportDisc(cid, mode = 'full') {
   if (!window.JSZip) return toast('Zip support did not load, so the export is unavailable');
   let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
   toast('Packing ' + c.name + '…');
-  const base = safeName(c.name), z = new JSZip(), root = z.folder(full ? releaseName(c) : base + ' - music'), ts = colTracks(c);
+  const base = safeName(c.name), z = new JSZip(), root = z.folder(full ? releaseName(c) : base + ' - music'), ts = tlTracks(c); /* the tracklist in use (Tracklist settings) */
   // artwork: every cover, the one in use first
   const covs = [...c.covers].sort((a, b) => (b.id === c.cover) - (a.id === c.cover));
   for (const [i, cv] of covs.entries()) { const b = await DB.get('art:' + cv.id); if (b) root.file(`Artwork/${i === 0 ? 'Cover' : 'Cover ' + (i + 1)}.${extOf(b, 'jpg')}`, b); }
@@ -14335,7 +14344,8 @@ async function exportDisc(cid, mode = 'full') {
   const rel = isFolder(c) || !c.targetDate || !c.released ? '' : relWord(c.targetDate) + fdate(c.targetDate);
   root.file('Tracklist.txt', `${c.name}\n${projArtist(c)} · ${KINDS[c.type]}${rel ? ' · ' + rel : ''}\n\n${lines.join('\n')}\n\n${ts.length} ${ts.length === 1 ? 'song' : 'songs'} · ${total(ts)}${inl.length ? '\n\nInstrumentals\n' + inl.map(x => `${x.title}${x.of.length ? '  (instrumental of ' + x.of.join(', ') + ')' : ''}`).join('\n') : ''}\n\nMade with Compass\n`.replace(/\n/g, '\r\n'));
   // the 3D CD with the art built in, and the print files
-  if (full) { root.file('README.txt', releaseReadme(c, ts)); root.file('release.json', JSON.stringify({ app: 'Compass', kind: 'release', v: 1, title: c.name, artist: projArtist(c), type: c.type, date: c.targetDate || null, desc: c.desc || '', tracks: ts.map((t, i) => ({ n: i + 1, title: dispTitle(t), artist: dispArtist(t) })), ...(inl.length ? { instrumentals: inl } : {}) }, null, 1)); }
+  if (!full && tlCfg(c).readme) root.file('README.txt', tlReadme(c, ts)); /* Tracklist settings: README on export */
+  if (full) { root.file('README.txt', releaseReadme(c, ts) + (tlCfg(c).readme ? '\r\n' + tlReadme(c, ts) : '')); root.file('release.json', JSON.stringify({ app: 'Compass', kind: 'release', v: 1, title: c.name, artist: projArtist(c), type: c.type, date: c.targetDate || null, desc: c.desc || '', tracks: ts.map((t, i) => ({ n: i + 1, title: dispTitle(t), artist: dispArtist(t) })), ...(inl.length ? { instrumentals: inl } : {}) }, null, 1)); }
   if (full && !isFolder(c)) { toast('Building the 3D CD…'); const ok = await addCD3D(c, root.folder('3D CD')); if (!ok) toast("Couldn't add the 3D CD. Everything else is included."); }
   const fname = full ? releaseName(c) + '.zip' : `${base} - music.zip`, jk = 'exp:' + c.id; upStart([{ k: jk, name: fname, size: 0 }], 'Exporting'); upStep(jk, 'up');
   const blob = await z.generateAsync({ type: 'blob', compression: 'STORE' }, m => upProg(jk, (m.percent || 0) / 100)); upStep(jk, 'done'); upEnd();
@@ -20827,6 +20837,11 @@ function renderSettings(m) {
       ${spDevices().length > 1 ? setRow('Phone to send to', 'The phone that gets songs sent with Send to phone and new songs sent automatically.', `<div class="sel box"><select id="set-senddev" aria-label="Phone to send to">${spTarget() ? '' : '<option value="">Choose a phone</option>'}${spDevices().map(d => `<option value="${esc(d.id)}" ${spTarget() && spTarget().id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`) : ''}
       ${setRow('Default project type', '', `<div class="sel box"><select id="set-deftype" aria-label="Default project type">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${P.defType === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`)}
     </section>
+    <section class="set-card box"><h2>Tracklists</h2>
+      ${setRow('Casing', 'The casing each project starts with in its Tracklist settings. A project can pick its own. Nothing changes until you press Apply in a project.', tlSel('casing', TL_CASE, tlDefaults().casing, false, 'Default casing'))}
+      ${setRow('Featured artists', 'How featured artists show in tracklists and exports. Only what is shown changes, never the songs. A project can pick its own.', tlSel('feats', TL_FEAT, tlDefaults().feats, false, 'Featured artists display'))}
+      ${setRow('README on export', 'Add a README.txt with the tracklist and credits to the project .zip.', `<button class="switch" role="switch" aria-checked="${tlDefaults().readme}" aria-label="README on export" data-act="tl-def-readme"></button>`)}
+    </section>
     <section class="set-card box"><h2>Exported files</h2>
       ${setRow('Export format', 'The file type the Export button makes. MP3 is small and plays everywhere; WAV is lossless; Original keeps the song\'s own file untouched. FLAC and other files export as the original.', seg('setexpfmt', [['mp3', 'MP3'], ['wav', 'WAV'], ['orig', 'Original']], expPrefs().fmt, 'exp-fmt'))}
       ${expPrefs().fmt === 'mp3' ? setRow('MP3 quality', 'Higher is better sound and a bigger file. 320 kbps is the best.', seg('setexpkbps', EXP_KBPS.map(k => [String(k), String(k)]), String(expPrefs().mp3kbps), 'exp-kbps')) : ''}
@@ -21253,6 +21268,78 @@ function openFeatures(id) {
   UI.fx = { id, list: feats(t).map(n => ({ name: n, place: featPlace(t, n), handle: (t.featHandle || {})[n] || (person(n) || {}).handle || '', p: { ...(person(n) || {}) }, open: false })) };
   openModal('feat', id);
 }
+/* ---------- Tracklist settings (a project's custom tracklists, bulk casing, featured-artist display, README on export; defaults in Settings) ---------- */
+const TL_CASE = [['keep', 'Keep as is'], ['title', 'Title Case'], ['upper', 'UPPER CASE'], ['lower', 'lower case'], ['sentence', 'Sentence case']];
+const TL_FEAT = [['auto', 'Each song’s own'], ['title', 'In the title (feat. X)'], ['hidden', 'Hidden'], ['line', 'Separate line']];
+const TL_MAX = 3, TL_SUG = ['Clean', 'Radio', 'Vinyl'];
+function tlDefaults() { const t = (S.prefs && S.prefs.tl) || {}; return { casing: TL_CASE.some(x => x[0] === t.casing) ? t.casing : 'keep', feats: TL_FEAT.some(x => x[0] === t.feats) ? t.feats : 'auto', readme: t.readme === true }; }
+function tlCfg(c) { const d = tlDefaults(), o = (c && c.tlset) || {}; return { casing: TL_CASE.some(x => x[0] === o.casing) ? o.casing : d.casing, feats: TL_FEAT.some(x => x[0] === o.feats) ? o.feats : d.feats, readme: typeof o.readme === 'boolean' ? o.readme : d.readme }; }
+function tlPlace(t, n) { if (t.features && t.features.length) { const p = projOf(t); if (p && p.tlset || (S.prefs.tl || {}).feats) { const m = tlCfg(p).feats; if (m === 'title') return 'title'; if (m === 'hidden') return 'none'; if (m === 'line') return 'artist'; } } return featPlace(t, n); }
+const tlActive = c => c && c.tlActive ? (c.tlists || []).find(l => l.id === c.tlActive) || null : null;
+function tlTracks(c) { const l = c && !cdLink(c) && tlActive(c); if (!l) return colTracks(c); const r = l.ids.filter(id => c.tracks.includes(id)).map(trk).filter(Boolean); return r.length ? r : colTracks(c); }
+const TL_SMALL = new Set('a an and as at but by for in nor of on or the to up via vs per'.split(' '));
+function tlCase(str, mode) {
+  if (mode === 'upper') return str.toUpperCase(); if (mode === 'lower') return str.toLowerCase();
+  if (mode !== 'title' && mode !== 'sentence') return str;
+  const cap = w => w.replace(/[A-Za-zÀ-ÿ]/, ch => ch.toUpperCase()), mixed = w => /[a-zà-ÿ]/.test(w) && /[A-ZÀ-Þ]/.test(w.slice(1)), parts = str.split(/(\s+)/); let first = true;
+  const words = parts.filter(p => p.trim()).length; let n = 0;
+  let brk = false; /* a word after a colon or a dash starts a new phrase */
+  return parts.map(p => { if (!p.trim()) return p; n++; const isFirst = first || (brk && mode === 'title'); first = false; brk = /[:–—]$/.test(p);
+    if (mixed(p)) return p; const low = p.toLowerCase(), bare = low.replace(/[^a-z]/g, '');
+    if (mode === 'sentence') return isFirst ? cap(low) : bare === 'i' ? low.replace('i', 'I') : low;
+    if (!isFirst && n !== words && TL_SMALL.has(bare) && bare === low.replace(/^[("']+|[)"',.!?:;]+$/g, '')) return low;
+    return low.split('-').map(cap).join('-'); }).join('');
+}
+function tlReadme(c, ts) {
+  const m = c.meta || {}, L = [c.name, [projArtist(c), KINDS[c.type], c.released && c.targetDate ? 'released ' + c.targetDate : ''].filter(Boolean).join(' · '), ''], add = (k, v) => { if (v != null && String(v).trim()) L.push(`${k}: ${v}`); };
+  add('Label', m.label); add('Genre', m.genre); add('©', m.copyright); add('℗', m.phono); add('UPC / EAN', m.upc); add('Catalog number', m.cat); if (L.length > 3) L.push('');
+  const l = tlActive(c); L.push(l ? 'TRACKLIST: ' + l.name.toUpperCase() : 'TRACKLIST', '');
+  ts.forEach((t, i) => { const d = verDur(t); L.push(`${String(i + 1).padStart(2, '0')}. ${dispTitle(t)}${feats(t).length && tlCfg(c).feats === 'line' ? ' (feat. ' + andList(feats(t)) + ')' : ''}${d ? '  ' + fmt(d) : ''}`); if (creditLine(t)) L.push('      ' + creditLine(t)); });
+  L.push('', `${ts.length} ${ts.length === 1 ? 'song' : 'songs'} · ${total(ts)}`, '', 'Exported from Compass Music Player on ' + new Date().toISOString().slice(0, 10), '');
+  return L.join('\r\n');
+}
+const tlSel = (k, opts, cur, withDef, label, defText) => `<div class="sel box"><select data-tlk="${k}" aria-label="${esc(label)}">${withDef ? `<option value="" ${cur === '' ? 'selected' : ''}>${esc(defText)}</option>` : ''}${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+function tlPreview(c, mode) { return mode === 'keep' ? [] : colTracks(c).map(t => ({ t, a: t.title, b: tlCase(t.title, mode) })).filter(x => x.a !== x.b); }
+function tlBodyHTML(c) {
+  const U = UI.tl || (UI.tl = {}), cfg = tlCfg(c), o = c.tlset || {}, d = tlDefaults(), lists = c.tlists || [], act = tlActive(c), nm = (arr, v) => (arr.find(x => x[0] === v) || [, v])[1];
+  if (U.edit && lists.find(l => l.id === U.edit)) { const l = lists.find(x => x.id === U.edit), inL = new Set(l.ids), rest = colTracks(c).filter(t => !inL.has(t.id));
+    return `<div class="tl-sec"><div class="tl-hd"><button class="btn sm" data-act="tl-back">Back</button><b>${esc(l.name)}</b><span class="faint small">${l.ids.length} of ${c.tracks.length} songs</span></div>
+      <div class="tl-rows">${l.ids.map((id, i) => { const t = trk(id); return t ? `<div class="tl-row"><span class="tl-n">${i + 1}</span><span class="tl-t">${esc(dispTitle(t))}</span><button class="ico" data-act="tl-up" data-id="${id}" data-k="${l.id}" aria-label="Move up" title="Move up" ${i ? '' : 'disabled'}>${ico('up', 13)}</button><button class="ico" data-act="tl-dn" data-id="${id}" data-k="${l.id}" aria-label="Move down" title="Move down" ${i < l.ids.length - 1 ? '' : 'disabled'}>${ico('down', 13)}</button><button class="ico" data-act="tl-rm" data-id="${id}" data-k="${l.id}" aria-label="Take out of this list" title="Take out">${ico('x', 12)}</button></div>` : ''; }).join('') || '<p class="faint small">No songs in this list.</p>'}</div>
+      ${rest.length ? `<div class="sel box"><select data-tlk="add" data-list="${l.id}" aria-label="Add a song"><option value="">Add a song…</option>${rest.map(t => `<option value="${t.id}">${esc(dispTitle(t))}</option>`).join('')}</select></div>` : ''}</div>`; }
+  const prev = tlPreview(c, cfg.casing), ex = colTracks(c).find(t => feats(t).length);
+  return `<div class="tl-sec"><h3 class="tl-h">Tracklists</h3>
+    <div class="tl-rows"><div class="tl-row ${act ? '' : 'on'}"><span class="tl-t"><b>Main tracklist</b> <small class="faint">${colTracks(c).length} songs</small></span><button class="btn sm" data-act="tl-use" data-k="main" ${act ? '' : 'disabled'}>${act ? 'Use' : ico('check', 13) + ' In use'}</button></div>
+    ${lists.map(l => `<div class="tl-row ${act === l ? 'on' : ''}"><span class="tl-t"><b>${esc(l.name)}</b> <small class="faint">${l.ids.filter(id => c.tracks.includes(id)).length} songs</small></span><button class="btn sm" data-act="tl-use" data-k="${l.id}" ${act === l ? 'disabled' : ''}>${act === l ? ico('check', 13) + ' In use' : 'Use'}</button><button class="ico" data-act="tl-edit" data-k="${l.id}" aria-label="Edit ${esc(l.name)}" title="Change songs and order">${ico('edit', 13)}</button><button class="ico" data-act="tl-ren" data-k="${l.id}" aria-label="Rename ${esc(l.name)}" title="Rename">${ico('type', 13)}</button><button class="ico" data-act="tl-del" data-k="${l.id}" aria-label="Delete ${esc(l.name)}" title="Delete">${ico('trash', 13)}</button></div>`).join('')}</div>
+    <div class="crow"><button class="btn sm" data-act="tl-new" ${lists.length >= TL_MAX ? 'disabled' : ''}>${ico('plus', 13)} Save current as new list</button><span class="faint small">${lists.length} of ${TL_MAX}. The list in use plays and exports.</span></div></div>
+  <div class="tl-sec"><h3 class="tl-h">Song titles</h3>
+    <div class="tl-f"><span>Casing</span>${tlSel('casing', TL_CASE, o.casing || '', true, 'Casing', 'Default (' + nm(TL_CASE, d.casing) + ')')}</div>
+    <div class="tl-prev" role="status">${cfg.casing === 'keep' ? '<p class="faint small">Pick a style to see the songs it would change.</p>' : prev.length ? prev.slice(0, 40).map(x => `<div class="tl-pr"><span class="faint">${esc(x.a)}</span><i aria-hidden="true">→</i><b>${esc(x.b)}</b></div>`).join('') + (prev.length > 40 ? `<p class="faint small">and ${prev.length - 40} more</p>` : '') : '<p class="faint small">Every title already looks like this.</p>'}</div>
+    <div class="crow"><button class="btn sm primary" data-act="tl-apply" ${prev.length && !isFrozen(c) ? '' : 'disabled'}>Apply to ${prev.length} ${prev.length === 1 ? 'title' : 'titles'}</button><span class="faint small">Ctrl+Z undoes it.</span></div></div>
+  <div class="tl-sec"><h3 class="tl-h">Featured artists</h3>
+    <div class="tl-f"><span>Show</span>${tlSel('feats', TL_FEAT, o.feats || '', true, 'Featured artists', 'Default (' + nm(TL_FEAT, d.feats) + ')')}</div>
+    ${ex ? `<p class="faint small tl-ex">Example: <b>${esc(dispTitle(ex))}</b>${feats(ex).length && featsIn(ex, 'artist').length ? ' · ' + esc(dispArtist(ex)) : ''}</p>` : ''}</div>
+  <div class="tl-sec"><h3 class="tl-h">Export</h3>
+    <div class="tl-f"><span>README.txt in the .zip</span>${tlSel('readme', [['on', 'On'], ['off', 'Off']], typeof o.readme === 'boolean' ? (o.readme ? 'on' : 'off') : '', true, 'README on export', 'Default (' + (d.readme ? 'On' : 'Off') + ')')}</div></div>`;
+}
+function tlModalHTML(id) { const c = col(id); UI.tl = {}; return `<h2>Tracklist settings</h2><p class="faint small" style="margin:-4px 0 6px">${esc(c.name)}. Nothing here changes your songs unless you press Apply.</p><div id="tl-body">${tlBodyHTML(c)}</div>`; }
+function tlRedraw() { const m = UI.modal, b = $('#tl-body'); if (!m || m.kind !== 'tlset' || !b) return; const c = col(m.id); if (!c) return closeModal(); const sc = b.closest('#modal'), y = sc ? sc.scrollTop : 0; b.innerHTML = tlBodyHTML(c); if (sc) sc.scrollTop = y; }
+async function tlAct(a, id, k) {
+  const m = UI.modal, c = m && m.kind === 'tlset' && col(m.id); if (!c) return; const U = UI.tl || (UI.tl = {}), l = (c.tlists || []).find(x => x.id === k);
+  if (a === 'tl-new') { if ((c.tlists || []).length >= TL_MAX) return toast('Up to ' + TL_MAX + ' tracklists');
+    const used = new Set((c.tlists || []).map(x => x.name.toLowerCase())), v = await askText('Name this tracklist', TL_SUG.find(x => !used.has(x.toLowerCase())) || 'Tracklist ' + ((c.tlists || []).length + 1), 40); if (v != null && String(v).trim() && (c.tlists || []).length < TL_MAX) { (c.tlists = c.tlists || []).push({ id: 'tl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(v).trim().slice(0, 40), ids: colTracks(c).map(t => t.id) }); save(); }
+    openModal('tlset', c.id); return; }
+  if (a === 'tl-ren' && l) { const v = await askText('Rename tracklist', l.name, 40); if (v != null && String(v).trim()) { l.name = String(v).trim().slice(0, 40); save(); } openModal('tlset', c.id); return; }
+  if (a === 'tl-use') { c.tlActive = l ? l.id : null; save(); toast(l ? l.name + ' is in use' : 'Main tracklist is in use'); }
+  else if (a === 'tl-del' && l) { c.tlists = c.tlists.filter(x => x !== l); if (c.tlActive === l.id) c.tlActive = null; save(); toast('Deleted ' + l.name); }
+  else if (a === 'tl-edit' && l) U.edit = l.id; else if (a === 'tl-back') U.edit = null;
+  else if ((a === 'tl-up' || a === 'tl-dn' || a === 'tl-rm') && l) { const i = l.ids.indexOf(id); if (i >= 0) { if (a === 'tl-rm') l.ids.splice(i, 1); else { const j = i + (a === 'tl-up' ? -1 : 1); if (j >= 0 && j < l.ids.length) [l.ids[i], l.ids[j]] = [l.ids[j], l.ids[i]]; } save(); } }
+  else if (a === 'tl-apply') { if (isFrozen(c)) return; const mode = tlCfg(c).casing; let n = 0; colTracks(c).map(t => t.id).forEach(tid => { const t0 = trk(tid); if (!t0 || tlCase(t0.title, mode) === t0.title) return; const t = trk(cowId(tid, c)) || t0; t.title = tlCase(t.title, mode); n++; }); if (n) { save(); renderList(); renderBar(); refresh(); } toast(n ? 'Changed ' + n + (n === 1 ? ' title' : ' titles') + '. Ctrl+Z undoes it' : 'Nothing to change'); }
+  tlRedraw();
+}
+document.addEventListener('change', e => { const t = e.target; if (!(t instanceof Element) || !t.dataset.tlk) return; const k = t.dataset.tlk, v = t.value;
+  if (k === 'casing' || k === 'feats') { if (t.closest('#tl-body')) { const c = col(UI.modal.id); c.tlset = { ...(c.tlset || {}) }; if (v) c.tlset[k] = v; else delete c.tlset[k]; if (!Object.keys(c.tlset).length) delete c.tlset; save(); refresh(); tlRedraw(); } else { S.prefs.tl = { ...(S.prefs.tl || {}), [k]: v }; save(); refresh(); } return; }
+  if (k === 'readme' && t.closest('#tl-body')) { const c = col(UI.modal.id); c.tlset = { ...(c.tlset || {}) }; if (v) c.tlset.readme = v === 'on'; else delete c.tlset.readme; if (!Object.keys(c.tlset).length) delete c.tlset; save(); tlRedraw(); return; }
+  if (k === 'add' && v && t.closest('#tl-body')) { const c = col(UI.modal.id), l = (c.tlists || []).find(x => x.id === t.dataset.list); if (l && trk(v) && !l.ids.includes(v)) { l.ids.push(v); save(); } tlRedraw(); } }, true);
 /* ---------- song info export (.txt) ---------- */
 function songInfoText(t, n) {
   const c = projOf(t), m = t.meta || {}, L = [], add = (k, v) => { if (v != null && String(v).trim()) L.push(`${k}: ${v}`); };
@@ -23651,6 +23738,9 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'exp-kbps': S.prefs.exp = { ...expPrefs(), mp3kbps: +k }; save(); toast('MP3 quality: ' + k + ' kbps'); if (onPage('settings')) pageRedraw('settings'); break;
     case 'exp-name': S.prefs.exp = { ...expPrefs(), name: k }; save(); if (onPage('settings')) pageRedraw('settings'); break;
     case 'exp-embed': S.prefs.embedArt = !embedArtOn(); save(); toast(embedArtOn() ? 'Cover art will be embedded in exports' : 'Cover art left out of exports'); if (onPage('settings')) pageRedraw('settings'); break;
+    case 'tl-def-readme': { const t = S.prefs.tl = { ...(S.prefs.tl || {}) }; t.readme = !tlDefaults().readme; save(); if (onPage('settings')) pageRedraw('settings'); break; }
+    case 'tl-open': if (col(id)) openModal('tlset', id); break;
+    case 'tl-new': case 'tl-use': case 'tl-ren': case 'tl-del': case 'tl-edit': case 'tl-back': case 'tl-up': case 'tl-dn': case 'tl-rm': case 'tl-apply': tlAct(a, id, k); break;
     case 'bulk-dup': dupTracks(k.split(',')); break;
     case 'dup-to': dupTracks(k.split(','), id); break;
     case 'bulk-move': sendTracks(k.split(','), id, true); break;
@@ -25437,7 +25527,7 @@ const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol
 const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then these seven, then Delete */
   ['Share', 'share', ['shr-open', 'co-send', 'sp-send', 'co-open', 'sb-ppmenu']],
   ['New edition', 'disc', ['ctx-deluxe', 'ctx-sequel']],
-  ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'ut-open', 'look-open', 'cov-open']],
+  ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'tl-open', 'ut-open', 'look-open', 'cov-open']],
   ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd', 'ctx-editany', 'lib3d-one']],
   ['Export & files', 'save', ['ctx-disc', 'ctx-dlproj', 'pdir-open', 'pdir-pick', 'pdir-reset', 'cloud-keep']],
   ['Release', 'upload', ['publish', 'ctx-myver', 'ctx-arch', 'proj-undes']],
@@ -25465,7 +25555,7 @@ function projectMenuInner(c) {
   if (c.archived && !isMine(c)) return [{ head: c.name }, { label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }, { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 }, { label: 'New version', act: 'ctx-newver', id: c.id, icon: 'copy' }, { label: 'Unarchive', act: 'ctx-arch', id: c.id, icon: 'save' }, { sep: 1 }, { label: 'Delete', act: 'ctx-delcol', id: c.id, icon: 'trash', danger: 1 }];
   return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(S.view === 'collection' && S.colId === c.id ? [] : [{ label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }]), { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 },
     { label: c.pinned ? 'Unpin' : 'Pin', act: 'col-pin', id: c.id, icon: 'tgpin' }, /* owner: pin from the Library (and the page's top) */
-    { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, ...(dgEditable(c) ? [{ label: 'Remove gaps', act: 'col-nogap', id: c.id, icon: 'next', on: !!c.noGap, tip: 'Every song in the tracklist flows into the next with no silence between them' }] : []), ...(isFolder(c) ? [] : [{ label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }]), ...(dgEditable(c) ? [{ label: 'Match to an Untitled link…', act: 'ut-open', id: c.id, icon: 'link' }] : []), { sep: 1 },
+    { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, ...(dgEditable(c) ? [{ label: 'Remove gaps', act: 'col-nogap', id: c.id, icon: 'next', on: !!c.noGap, tip: 'Every song in the tracklist flows into the next with no silence between them' }] : []), ...(isFolder(c) ? [] : [{ label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }, { label: 'Tracklist settings…', act: 'tl-open', id: c.id, icon: 'sheet' }]), ...(dgEditable(c) ? [{ label: 'Match to an Untitled link…', act: 'ut-open', id: c.id, icon: 'link' }] : []), { sep: 1 },
     ...(isFolder(c) && kidsOf(c).length > 1 ? [{ label: 'Split folder…', act: 'fold-split', id: c.id, icon: 'folder' }] : []), ...(isFolder(c) ? [{ label: 'Disband folder', act: 'fold-disband', id: c.id, icon: 'x' }] : []), { label: 'Duplicate', act: 'ctx-dupcol', id: c.id, icon: 'copy' }, ...(isFolder(c) ? [] : [{ label: 'Make deluxe', act: 'ctx-deluxe', id: c.id, icon: 'disc' }]), { label: 'New sequel…', act: 'ctx-sequel', id: c.id, icon: 'plus' }, { sep: 1 },
     ...(isFolder(c) ? [] : [{ label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }]),
     ...(c.covers.length > 1 ? [{ sep: 1 }] : []),
