@@ -23968,12 +23968,13 @@ document.addEventListener('keydown', e => {
 const RP = { on: null, last: 0 };
 document.addEventListener('pointerdown', e => {
   const ctl = e.button === 0 && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey; /* owner (Dec 5): hold Ctrl and drag to move the view; the 3D camera doesn't turn until it is let go */
+  if (RP.replay) return; /* a Ctrl-click handed on to the tools (below) */
   if ((e.button !== 2 && e.button !== 1 && !ctl) || !cdActive() || UI.vw || !(e.target instanceof Element)) return;
   const t = e.target, three = S.cd.view === '3d', in2 = !three && (t.id === 'cd2d' || t.id === 'psscroll' || t.id === 'cd2dx'), in3 = three && C3 && t === C3.r.domElement; if (!in2 && !in3) return;
   const sc = $('#psscroll'); if (in2 && sc) { const q = sc.getBoundingClientRect(); if (e.clientX - q.left >= sc.clientWidth || e.clientY - q.top >= sc.clientHeight) return; }
   if (e.button === 1 || ctl) e.preventDefault(); /* no auto-scroll */ if (ctl) e.stopImmediatePropagation(); /* Ctrl: the tools and the camera leave this drag alone */
   try { t.setPointerCapture(e.pointerId); } catch (er) { }
-  RP.on = { id: e.pointerId, btn: e.button, t, three, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, sl: sc ? sc.scrollLeft : 0, st: sc ? sc.scrollTop : 0, ctx: null };
+  RP.on = { id: e.pointerId, btn: e.button, t, three, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ctl, ev: e, moved: false, sl: sc ? sc.scrollLeft : 0, st: sc ? sc.scrollTop : 0, ctx: null };
 }, true);
 document.addEventListener('mousedown', e => { if (e.button === 1 && RP.on) e.preventDefault(); }, true);
 { const ck = e => { const on = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && cdActive() && !UI.vw && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || ''); document.body.classList.toggle('cd-ctrlpan', on); };
@@ -23985,6 +23986,8 @@ document.addEventListener('pointermove', e => { const P = RP.on; if (!P || e.poi
     C3.px = Math.max(-30, Math.min(30, (C3.px || 0) - (e.clientX - P.x) * k)); C3.py = Math.max(-30, Math.min(30, (C3.py || 0) + (e.clientY - P.y) * k)); }
   P.x = e.clientX; P.y = e.clientY; }, true);
 function rpEnd(e) { const P = RP.on; if (!P || e.pointerId !== P.id) return; RP.on = null; document.body.classList.remove('cd-panning'); if (P.moved) { RP.last = Date.now(); return; }
+  if (P.ctl && e.type === 'pointerup') { const o = P.ev; RP.replay = true; /* Ctrl without a drag is still a Ctrl-click: the tools get the press now (add or take out a layer) and the release right after */
+    try { P.t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerId: o.pointerId, pointerType: o.pointerType, isPrimary: true, button: 0, buttons: 1, clientX: o.clientX, clientY: o.clientY, screenX: o.screenX, screenY: o.screenY, ctrlKey: o.ctrlKey, metaKey: o.metaKey })); } finally { RP.replay = false; } return; }
   if (P.ctx && e.type === 'pointerup') onContext({ target: P.ctx.t, clientX: P.ctx.x, clientY: P.ctx.y, preventDefault() { }, stopPropagation() { } }); }
 document.addEventListener('pointerup', rpEnd, true); document.addEventListener('pointercancel', rpEnd, true);
 document.addEventListener('contextmenu', e => { const P = RP.on;
