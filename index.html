@@ -5275,6 +5275,11 @@ html[data-skin] .dwhost .cdr-box .cdr-dh { background: color-mix(in srgb, var(--
 .popw-body > .head:first-child { margin-top: 0; }
 .popw-body[data-view="social"] { overflow: hidden; padding: 12px; } .popw-body[data-view="social"] > .soc { --soc-bot: 0px; height: 100%; }
 .popw-body[data-view="plugin:soundboard"] { padding: 0; }
+.popw-body[data-view="player"] { padding: 10px 14px 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 10px; } /* the popped-out player */
+.ppw { display: flex; align-items: center; gap: 12px; } .ppw-cov { flex: none; width: 66px; height: 66px; border-radius: 12px; }
+.ppw-r { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .ppw-m { min-width: 0; display: flex; flex-direction: column; }
+.ppw-m b { font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ppw-m span { font-size: 14px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppw-ctl { display: flex; align-items: center; gap: 8px; } .ppw-ctl .dwi-b { width: 38px; height: 38px; } .ppw-ctl .dwi-pp { width: 44px; height: 44px; }
 .popw-body .lib-newfab { position: sticky; bottom: 0; }
 .popw-body .lib-tools { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; flex: 1 1 100%; } .popw-body .lib-tools .search { flex: 1 1 200px; } /* a narrow panel: the Library's search and sort wrap instead of running over its tabs */
 .popw-rz { position: absolute; z-index: 2; } .popw-rz[data-rz="n"], .popw-rz[data-rz="s"] { left: 12px; right: 12px; height: 8px; cursor: ns-resize; } .popw-rz[data-rz="n"] { top: -3px; } .popw-rz[data-rz="s"] { bottom: -3px; }
@@ -5361,7 +5366,7 @@ function popQ(s) { const R = POPX.root; if (s === '#main') return R; if (s.searc
 const $ = (s, r = document) => r === document && POPX.root ? popQ(s) : r.querySelector(s);
 const $$ = (s, r = document) => [...(r === document && POPX.root && s.search(POP_MAIN) >= 0 ? POPX.root.querySelectorAll(s.replace(POP_MAIN, ':scope')) : r.querySelectorAll(s))];
 /* the sidebar pages that can pop out (the CD Player stays: it shares the one 3D view and its ids with the Store and the viewer) */
-const POP_VIEWS = ['library', 'launcher', 'social', 'store', 'settings', 'plugin:soundboard'];
+const POP_VIEWS = ['library', 'launcher', 'social', 'store', 'settings', 'plugin:soundboard', 'player']; /* 'player': the playback island popped out (not a page: it has no sidebar button) */
 function popOn(v) { return !!(S && S.popouts && S.popouts[v]) && POP_VIEWS.includes(v) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child) && (v !== 'plugin:soundboard' || (typeof plugOn === 'function' && plugOn('soundboard'))); }
 function onPage(v) { return S.view === v || popOn(v); } /* the page is showing: in the main area or in its panel */
 function pageRedraw(v) { if (popOn(v)) popRender(v, POPX.cur === v); else if (S.view === v) renderMain(); } /* a page's own redraw, wherever it is */
@@ -6846,7 +6851,7 @@ async function featuresLoad() { /* GET /v1/features (public); the admin panel's 
 const NAV_ITEMS = [['library', 'Library'], ['cdplayer', 'CD Player'], ['launcher', 'Launcher'], ['social', socName()], ['store', 'Music Store'], ['cd', 'Creator'], ['drawer', 'Content Drawer'], ['settings', 'Settings'], ['plugin:soundboard', 'Soundboard']];
 const NAV_FIXED = new Set(['library', 'settings']); /* always in the menu */
 const navShown = v => NAV_FIXED.has(v) || (v === 'cd' && typeof cdActive === 'function' && cdActive()) || (S.navVis && v in S.navVis ? !!S.navVis[v] : v !== 'drawer'); /* the Creator is in the menu by default, and always while it is open. The Content Drawer is an item you add (right-click the menu, or Settings › Sidebar): it opens the drawer rather than a page, and takes the sidebar footer's drawer button's place */
-const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', get social() { return FEATURES.stream ? 'social' : 'mail'; }, store: 'music', cd: 'disc', drawer: 'folder', settings: 'gear', 'plugin:soundboard': 'vol' };
+const NAV_ICO = { library: 'lib', cdplayer: 'play', launcher: 'cube', get social() { return FEATURES.stream ? 'social' : 'mail'; }, store: 'music', cd: 'disc', drawer: 'folder', settings: 'gear', 'plugin:soundboard': 'vol', player: 'play' };
 /* bh-libfilters: the menu's pages as tick boxes, for the setup's Your menu step and Settings › Sidebar. Unticked pages leave the sidebar
    but still open from links and buttons elsewhere. Kept in S.navVis, like the menu's right-click list. */
 const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in the menu">${NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => { const fx = NAV_FIXED.has(v), on = navShown(v);
@@ -9845,6 +9850,34 @@ function dsgItems(c, did, want) {
   if (d && dsgShared(c, d)) out.push({ label: 'Unlink (keep a copy here)', act: 'dsg-unlink', k, icon: 'x' });
   return out;
 }
+/* bh-covdesign: the cover menu (a project's Cover window, right-click on its cover) puts a cover on a CD or vinyl design.
+   Use on CD / Use on vinyl: the cover becomes that design's front (the booklet front, or the vinyl jacket front), the rest of the design stays.
+   Create CD / vinyl from this cover: a separate copy of the design (the one you pick, else the main one) with this cover as its front. */
+const covFrontLayer = async (src, key) => { const sh = SHEETS[key], full = sh.w + (key === 'vFront' ? 8 : 6), ar = await imgAR(srcs[src]); return { id: uid(), op: 1, rot: 0, type: 'img', src, name: 'Project cover', ar, x: sh.w / 2, y: sh.h / 2, w: Math.max(full, full * ar) }; };
+async function covSetFront(d, covId, vin) {
+  const V = vin ? d.vinyl : d, key = vin ? 'vFront' : 'front', src = 'art:' + covId; if (!V || typeof V !== 'object' || !srcs[src]) return false;
+  const sd = V[key] && typeof V[key] === 'object' ? V[key] : (V[key] = { bg: vin ? '#111111' : '#ffffff', layers: [] }); sd.layers = [await covFrontLayer(src, key)]; delete sd.off; return true;
+}
+const covOptItems = (c, k) => [{ label: 'Replace picture…', act: 'cov-rep', id: c.id, k, icon: 'image' }, { label: 'Export cover', act: 'cov-export', id: c.id, k, icon: 'save' }, { label: 'Delete cover', act: 'cov-del', id: c.id, k, icon: 'trash', danger: true }, ...covDsgItems(c, k)];
+function covDsgItems(c, covId) {
+  const M = c && !isFolder(c) && !cdNoEdit(c) ? (S.cd.designs || {})[c.id] : null; if (!M || !covId || covId === 'creator' || !srcs['art:' + covId]) return [];
+  const all = dsgAll(c), vins = all.filter(d => d.vinyl && typeof d.vinyl === 'object'), cdN = (d, i) => cdCaseName(c, d, i) + (d === M ? ' · Main' : ''), vN = (d, i) => cdCaseName(c, dsgById(c, dsgVo(c, d)) || d, i, true) + (d === M ? ' · Main' : '');
+  const list = (act, ds, nm) => ds.map((d, i) => ({ label: nm(d, i), act, id: c.id, k: covId + '/' + d.$.id, icon: 'disc' }));
+  const make = (label, act, ds, nm) => ds.length === 1 ? [{ label, act, id: c.id, k: covId + '/' + ds[0].$.id, icon: 'plus' }] : [{ head: label }, ...list(act, ds, nm).map(x => ({ ...x, icon: 'plus' }))];
+  return [{ sep: 1 }, { label: 'CD & vinyl', icon: 'disc', sub: [{ head: 'Use on CD' }, ...list('cov-usecd', all, cdN), ...(vins.length ? [{ head: 'Use on vinyl' }, ...list('cov-usevin', vins, vN)] : []), { sep: 1 },
+    ...make('Create CD from this cover', 'cov-newcd', all, cdN), ...(vins.length ? make('Create vinyl from this cover', 'cov-newvin', vins, vN) : [{ label: 'Create vinyl from this cover', act: 'cov-newvin', id: c.id, k: covId + '/' + M.$.id, icon: 'plus' }])] }];
+}
+async function covToDesign(c, covId, did, vin) { /* Use on CD / Use on vinyl */
+  const d = dsgById(c, did); if (!d || cdNoEdit(c)) return; if (!await covSetFront(d, covId, vin)) return toast('That cover is not ready yet');
+  dsgDone(c, (vin ? 'Vinyl' : 'CD') + ' front changed in ' + cdCaseName(c, vin ? dsgById(c, dsgVo(c, d)) || d : d, 0, vin));
+}
+async function covNewDesign(c, covId, did, vin) { /* Create CD / vinyl from this cover */
+  const d = dsgById(c, did) || (S.cd.designs || {})[c.id]; if (!d || cdNoEdit(c)) return; const nd = JSON.parse(JSON.stringify(d)), n = Math.max(0, ...dsgAll(c).map(x => x.$.n || 0)) + 1, nm = String(d.$.name || '');
+  if (vin && !nd.vinyl) vinylOf(c, nd); /* a project with no vinyl yet: the copy gets a new one */
+  nd.$ = { id: uid(), name: !nm || /^Design( \d+)?$/i.test(nm) ? 'Design ' + n : (nm + ' (cover)').slice(0, 40), n, cover: null };
+  if (!await covSetFront(nd, covId, vin)) return toast('That cover is not ready yet'); dsgPut(c, nd); (S.cd.fmts = S.cd.fmts || {})[c.id] = 'cd100';
+  dsgDone(c, (vin ? 'New vinyl: ' : 'New CD: ') + cdCaseName(c, nd, 0, vin));
+}
 /* the CD Player's menu: this disc's design, and the project's other designs to make main */
 function dsgPlayerItems(c) {
   if (!c || cdNoEdit(c) || !(S.cd.designs || {})[c.id]) return []; const all = dsgAll(c), M = S.cd.designs[c.id], cur = dsgItems(c, M.$.id).filter(x => x.sub || x.act === 'dsg-unlink'), out = [{ sep: 1 }, { head: M.$.name + ' · Main' }, ...cur];
@@ -11995,7 +12028,7 @@ function dwLayers(el) { /* paint the tracklist and the deck, then set their open
 }
 function dwToggleLayer(k) { DW[k] = !DW[k]; const el = $('#dwisl'); if (el && el.classList.contains('open')) dwLayers(el); }
 function dwIslPaint() {
-  let el = $('#dwisl'); const on = dwIslOn() && !UI.vw;
+  let el = $('#dwisl'); const on = dwIslOn() && !UI.vw && !popOn('player'); /* popped out: the player lives in its own panel */
   if (!on) { if (el) { if (DW.ro) DW.ro.disconnect(); el.remove(); } DW.exp = false; DW.list = DW.deck = false; DW.key = DW.lh = DW.dh = ''; return; }
   const X = dwIslCtx(); X.proj = dwProj(); const mode = dwMode();
   const key = [DW.exp, mode, dwPinned(), X.t && X.t.id, !!S.playing, S.rep, !!S.shuf, S.vol > 0, X.u, !!X.R, !!(S.eq && S.eq.on), X.t && dispTitle(X.t), X.proj && X.proj.id + X.proj.name].join('|');
@@ -12089,7 +12122,7 @@ function dwMenu(el) {
     { label: DW.list ? 'Hide the tracklist' : 'Show the tracklist', act: 'dw-list', icon: 'npexp' }, { label: DW.deck ? 'Close the CD deck' : 'Open the CD deck', act: 'dw-deck', icon: 'npdeck' },
     { label: 'Equalizer', act: 'dw-eq', icon: 'eq' }, { sep: 1 },
     { head: 'Card' }, { label: 'Simple', act: 'dw-mode', k: 'simple', icon: m === 'simple' ? 'check' : null }, { label: 'Advanced', act: 'dw-mode', k: 'advanced', icon: m === 'advanced' ? 'check' : null },
-    { label: 'Pop out', icon: 'popout', disabled: true, tip: 'Needs the next installer' }, { sep: 1 },
+    { label: 'Pop out', icon: 'popout', act: 'pop-out', k: 'player' }, { sep: 1 },
     { label: DW.open ? 'Close the Content Drawer' : 'Open the Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' },
     ...(S.prefs.island && !(DW.open && dwPlace() === 'bottom') ? [{ label: 'Back to the player bar', act: 'dw-island', icon: 'x' }] : [])]);
 }
@@ -12453,6 +12486,7 @@ function cdAct(a, el) {
     case 'cd-lock': S.cd.lock = !S.cd.lock; UI.cdSel = { sheet: S.cd.sheet, id: null }; UI.fontOpen = false; drag2 = null; if (C3) C3.drag = null; toast(S.cd.lock ? 'View only' : 'Editing on'); refresh(); break;
     case 'cd-resetview': if (UI.cdIso) { cdIsoSet(null); renderPsFaces(); renderPsTools(); break; } if (C3 && cdAll() && S.cd.view === '3d') { C3.px = C3.py = 0; cdPvApply(); renderPsOpts(); break; } if (C3) { C3.tx = 0; C3.ty = Math.round(C3.ry / (Math.PI * 2)) * Math.PI * 2; C3.tz = 44; C3.px = C3.py = 0; } renderPsOpts(); break;
     case 'cd-bgsel': S.cd.sheet = k; UI.cdSel = { sheet: k, id: null }; renderCdPanel(); cdDirty(); break;
+    case 'cd-fbswap': cdFbSwap(c); break; /* bh-fbswap */
     case 'cd-ieye': { const D = design(c), q = D && D[k]; if (!q || !insOn(D)) break; if (S.cd.lock) { toast('View only. Turn editing on first.'); break; } /* bh-blank-panels: the Insert's eye leaves the panel blank, or gives it its paper back */
       insSet(D, [k], !q.off); toast(q.off ? SHEETS[k].name + ' left blank: no insert there' : SHEETS[k].name + ' insert is back'); renderCdPanel(); cdDirty(); save(); break; }
     case 'cd-eye': { const f = findLayer(id || (L && L.id)); if (f) { const hide = !f.L.hidden; (all ? SEL : [f.L]).forEach(l => { l.hidden = hide; }); renderPsLayers(); cdDirty(); save(); } break; }
@@ -23187,7 +23221,8 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'cov-up': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = null; $('#art').click(); break;
     case 'cov-save': if (UI.covSel === 'creator') { const c = col(UI.modal && UI.modal.id); closeModal(); if (c) artUse(c); break; } { const c = col(UI.modal && UI.modal.id); if (c && UI.covSel && c.cover !== UI.covSel) { c.cover = UI.covSel; designForCover(c); save(); toast('Cover art saved'); } closeModal(); refresh(); break; }
     case 'cov-rep': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = k || UI.covSel; $('#art').click(); break;
-    case 'cov-opts': { const r = el.getBoundingClientRect(), c = col(UI.modal.id); ctxMenu(r.left, r.bottom + 4, [{ label: 'Replace picture…', act: 'cov-rep', id: c.id, k, icon: 'image' }, { label: 'Export cover', act: 'cov-export', id: c.id, k, icon: 'save' }, { label: 'Delete cover', act: 'cov-del', id: c.id, k, icon: 'trash', danger: true }]); break; }
+    case 'cov-usecd': case 'cov-usevin': case 'cov-newcd': case 'cov-newvin': { closeCtx(); const [cid, did] = String(k || '').split('/'), c = col(id); if (c) (/new/.test(a) ? covNewDesign : covToDesign)(c, cid, did, /vin/.test(a)); break; } /* bh-covdesign */
+    case 'cov-opts': { const r = el.getBoundingClientRect(), c = col(UI.modal.id); ctxMenu(r.left, r.bottom + 4, covOptItems(c, k)); break; }
     case 'qd-open': openModal('qdraw', id, {}); break;
     case 'qd-pick': qvPick(k, e); break;
     case 'qd-expsel': qvExportSel(); break;
@@ -24785,6 +24820,16 @@ function layerMenu(L) {
     { label: 'Rotate 90°', act: 'cd-rot90', icon: 'orbit', disabled: lk }, { label: 'Flip horizontal', act: 'cd-flipx', icon: 'flipx', disabled: lk }, { label: 'Flip vertical', act: 'cd-flipy', icon: 'flipy', disabled: lk }] }, { sep: 1 },
     { label: n > 1 ? 'Delete layers' : 'Delete layer', act: 'cd-del', id: L.id, icon: 'trash', kbd: 'Del', danger: 1, disabled: lk && n < 2 }];
 }
+/* bh-fbswap: when a design's back panel holds a picture that fills it (an alternate cover), Swap front and back trades the two panels' contents.
+   The pairs are the two panels of one size: the booklet's Front and Inside on a CD, the jacket's Front and Back on a vinyl (the tray card is another size). */
+const fbPair = D => !D || isArtD(D) ? null : isVinD(D) ? ['vFront', 'vBack'] : ['front', 'inside'];
+const fbHasPic = (D, k) => { const sd = D && D[k], sh = SHEETS[k]; return !!sd && !!sh && Array.isArray(sd.layers) && sd.layers.some(l => l && l.type === 'img' && l.src && !l.hidden && (+l.w || 0) >= sh.w * .8); };
+const fbCanSwap = (D, sheet) => { const p = fbPair(D); return !!p && p.includes(sheet) && fbHasPic(D, p[1]); };
+function cdFbSwap(c) {
+  const D = design(c), p = fbPair(D); if (!p || !fbHasPic(D, p[1])) return; if (S.cd.lock) return toast('View only. Turn editing on first.');
+  [D[p[0]], D[p[1]]] = [D[p[1]], D[p[0]]]; cdPick(S.cd.sheet, []);
+  save(); cdDirty(); renderCdPanel(); toast(SHEETS[p[0]].name + ' and ' + SHEETS[p[1]].name.toLowerCase() + ' swapped');
+}
 function panelMenu(sheet, at) {
   const three = S.cd.view === '3d';
   UI.ctxAt = at ? { sheet, x: at.x, y: at.y } : null;
@@ -24794,8 +24839,9 @@ function panelMenu(sheet, at) {
     { label: at ? 'New text here' : 'New text layer', act: at ? 'cd-texthere' : 'cd-addtext', icon: 'type' },
     { label: 'Place image…', act: 'cd-addimg', icon: 'image' },
     ...(cdCol().cover && srcs['art:' + cdCol().cover] ? [{ label: 'Place project cover', act: 'cd-addcover', icon: 'plus' }] : []), { sep: 1 },
-    { label: 'Panel properties', act: 'cd-bgsel', k: sheet, icon: 'folder' },
-    ...(insOn(design(cdCol())) && design(cdCol())[sheet] ? [{ label: design(cdCol())[sheet].off ? 'Show the insert' : 'Leave panel blank', act: 'cd-ieye', k: sheet, icon: 'eye' }] : []), /* bh-blank-panels */
+    { label: 'Panel', icon: 'folder', sub: [{ label: 'Panel properties', act: 'cd-bgsel', k: sheet, icon: 'folder' },
+      ...(fbCanSwap(design(cdCol()), sheet) ? [{ label: 'Swap front and back', act: 'cd-fbswap', icon: 'repeat' }] : []), /* bh-fbswap */
+      ...(insOn(design(cdCol())) && design(cdCol())[sheet] ? [{ label: design(cdCol())[sheet].off ? 'Show the insert' : 'Leave panel blank', act: 'cd-ieye', k: sheet, icon: 'eye' }] : [])] }, /* bh-blank-panels */
     ...(three ? [{ sep: 1 }, { label: S.cd.open ? 'Close case' : 'Open case', act: 'cd-open', icon: 'cube' }, { label: S.cd.discOut ? 'Put disc back' : 'Remove disc', act: 'cd-disc', icon: 'disc' }, { label: 'Reset view', act: 'cd-resetview', icon: 'repeat' }] : [{ sep: 1 }, { label: 'Fit on screen', act: 'cd-zoom', k: 'fit', icon: 'expand', kbd: MOD + '0' }]),
     ...faceItems(sheet),
     { label: S.cd.lock ? 'Turn editing on' : 'View only', act: 'cd-lock', icon: 'lock' }], [ /* owner (Dec 5): compact menus */
@@ -25391,11 +25437,12 @@ function onContext(e) {
   if (e.target.closest('input, textarea, select, [contenteditable]')) return;
   const t = e.target; let menu = null;
   if (t.closest('#upw')) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY - 60, [{ label: 'Hide transfer status', act: 'up-hide', icon: 'x' }]); }
-  if (t.closest('#bar, #dwisl') && !t.closest('#ctx')) { e.preventDefault(); const c = barClassic(), isl = !!t.closest('#dwisl') || (typeof dwIslOn === 'function' && dwIslOn()); /* the bar's look only matters while the bar shows: the island's menu has no Waveform/Classic */ return ctxMenu(e.clientX, e.clientY - (isl ? 90 : 160), [...(isl ? [{ head: 'Player' }] : [{ head: 'Player bar' }, { label: 'Waveform', act: 'bar-style', k: 'wave', icon: c ? null : 'check' }, { label: 'Classic', act: 'bar-style', k: 'classic', icon: c ? 'check' : null }, { sep: 1 }]), { label: isl ? 'Show the player bar instead' : 'Player island', act: 'dw-island', icon: isl ? 'chevD' : (S.prefs.island ? 'check' : null) }, { label: 'Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' }]); } /* owner: switch to the classic bar from the bar's right-click menu */
+  if (t.closest('#bar, #dwisl') && !t.closest('#ctx')) { e.preventDefault(); const c = barClassic(), isl = !!t.closest('#dwisl') || (typeof dwIslOn === 'function' && dwIslOn()); /* the bar's look only matters while the bar shows: the island's menu has no Waveform/Classic */ return ctxMenu(e.clientX, e.clientY - (isl ? 90 : 160) - (document.documentElement.dataset.form === 'phone' ? 0 : 36), [...(isl ? [{ head: 'Player' }] : [{ head: 'Player bar' }, { label: 'Waveform', act: 'bar-style', k: 'wave', icon: c ? null : 'check' }, { label: 'Classic', act: 'bar-style', k: 'classic', icon: c ? 'check' : null }, { sep: 1 }]), { label: 'Player', icon: 'popout', sub: [{ label: isl ? 'Show the player bar instead' : 'Player island', act: 'dw-island', icon: isl ? 'chevD' : (S.prefs.island ? 'check' : null) }, ...(document.documentElement.dataset.form === 'phone' ? [] : [{ label: popOn('player') ? 'Put it back' : 'Pop out', act: popOn('player') ? 'pop-back' : 'pop-out', k: 'player', icon: 'popout' }])] }, { label: 'Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' }]); } /* owner: switch to the classic bar from the bar's right-click menu */
   { const ds = t.closest('.dsg[data-k]'), c = ds && cdCol(); if (c) { const d = dsgById(c, ds.dataset.k); if (d) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: d.$.name || 'Design' }, ...dsgItems(c, d.$.id)]); } } } /* bh-cdlink */
   { const d = t.closest('#psdrawerp'); if (d) { e.preventDefault(); const m = drwMenu(t); if (m) ctxMenu(e.clientX, e.clientY, m); return; } } /* bh-drawer: the Content Drawer's own menus */
   { const ck = t.closest('.cdkey[data-act="cd-vis"]'); if (ck) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: 'CD Player button' }, { label: 'Start playing when opened', act: 'cdkey-play', icon: S.prefs.cdKeyPlay !== false ? 'check' : null }]); } }
-  { if (t.closest('#coverpop')) { e.preventDefault(); return; } const cvEl = t.closest('.bigcov'); if (cvEl && S.view === 'collection' && col(S.colId)) { e.preventDefault(); const c = col(S.colId); return ctxMenu(e.clientX, e.clientY, [{ head: c.name + ' cover' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }]); } }
+  { const th = UI.modal && UI.modal.kind === 'covers' && t.closest('.cov-th[data-act="cov-pick"]'), tc = th && col(UI.modal.id); if (tc && th.dataset.k !== 'creator') { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, covOptItems(tc, th.dataset.k)); } } /* bh-covdesign: right-click a cover in the Cover window */
+  { if (t.closest('#coverpop')) { e.preventDefault(); return; } const cvEl = t.closest('.bigcov'); if (cvEl && S.view === 'collection' && col(S.colId)) { e.preventDefault(); const c = col(S.colId); return ctxMenu(e.clientX, e.clientY, [{ head: c.name + ' cover' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...covDsgItems(c, c.cover)]); } }
   { const nb = t.closest('#side .navbtn'), na = t.closest('#side .snav'); const sb = !!nb && nb.dataset.view === 'plugin:soundboard' && plugOn('soundboard') && !!(window.tpDesktop && tpDesktop.soundboard && tpDesktop.soundboard.on); if (nb || na) { e.preventDefault(); return navMenu(e.clientX, e.clientY, sb && !UI.sbWin ? [{ label: 'Open in its own window', act: 'sb-window', icon: 'expand' }, { sep: 1 }] : null); } } /* the menu: tick items on or off; the Soundboard item: its own window */
   { const sh = t.closest('#side .ssec > .shead'); if (sh) { e.preventDefault(); return sideSecMenu(sh.parentElement.dataset.sec, e.clientX, e.clientY); } }
   if (S.view === 'collection' && t.closest('#main') && !t.closest('.acard, .row, .dischead, .flr, input, textarea, select, button, a, .modal, label, .drawers.deck') && col(S.colId)) {
@@ -27219,9 +27266,10 @@ const POP_RENDER = {
   social: m => { renderSocial(m); },
   store: m => { renderStoreHub(m); },
   settings: m => { renderSettings(m); },
+  player: m => { m.innerHTML = popPlayerHTML(); tick.still = false; tick(); },
   'plugin:soundboard': m => { m.innerHTML = !plugOn('soundboard') ? '<p class="faint pad">The soundboard is off. Turn it on in Settings › Plug-ins.</p>' : UI.sbWin ? sbWinCard() : ''; },
 };
-const popName = v => v === 'social' ? socName() : (NAV_ITEMS.find(n => n[0] === v) || [v, v])[1];
+const popName = v => v === 'player' ? 'Player' : v === 'social' ? socName() : (NAV_ITEMS.find(n => n[0] === v) || [v, v])[1];
 const popS = () => (S.popouts && typeof S.popouts === 'object' && !Array.isArray(S.popouts) ? S.popouts : (S.popouts = {}));
 const popEl = v => document.querySelector(`#popdesk > .popw[data-view="${CSS.escape(v)}"]`);
 const POP_MIN = { w: 340, h: 240 }, POP_CORNERS = { tl: 'top-left', tr: 'top-right', bl: 'bottom-left', br: 'bottom-right' };
@@ -27229,20 +27277,20 @@ function popHost() { let h = document.getElementById('popdesk'); if (!h) { h = d
 function popBounds() { const bar = document.getElementById('bar'); let b = innerHeight - 8;
   if (bar && !bar.hidden && getComputedStyle(bar).display !== 'none') { const r = bar.getBoundingClientRect(); if (r.height && r.top < innerHeight && r.top > innerHeight / 2) b = Math.min(b, r.top - 8); } /* above the player bar */
   return { l: 8, t: 8, r: innerWidth - 8, b: Math.max(260, b) }; }
-function popRect(P, B = popBounds()) { const W = B.r - B.l, H = B.b - B.t, w = Math.round(Math.max(Math.min(POP_MIN.w, W), Math.min(P.w || 620, W))), h = Math.round(Math.max(Math.min(POP_MIN.h, H), Math.min(P.h || 560, H)));
+function popRect(P, B = popBounds()) { const W = B.r - B.l, H = B.b - B.t, mn = P.min || POP_MIN, w = Math.round(Math.max(Math.min(mn.w, W), Math.min(P.w || 620, W))), h = Math.round(Math.max(Math.min(mn.h, H), Math.min(P.h || 560, H)));
   let x = P.x != null ? P.x : B.l + (W - w) / 2, y = P.y != null ? P.y : B.t + (H - h) / 2;
   if (P.dock) { x = P.dock[1] === 'l' ? B.l : B.r - w; y = P.dock[0] === 't' ? B.t : B.b - h; }
   x = Math.max(B.l, Math.min(x, B.r - w)); y = Math.max(B.t, Math.min(y, B.b - h)); return { x: Math.round(x), y: Math.round(y), w, h }; }
 function popPlace(v, el, glide) { el = el || popEl(v); const P = popS()[v]; if (!el || !P) return; const r = popRect(P);
   if (glide && !motionOff()) { el.classList.add('popw-glide'); clearTimeout(el._gt); el._gt = setTimeout(() => { el.classList.remove('popw-glide'); if (v === 'plugin:soundboard') plugPlace(); }, 320); }
   el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; el.dataset.dock = P.dock || ''; if (v === 'plugin:soundboard') plugPlace(); }
-function popZ() { const L = POP_VIEWS.filter(popOn).sort((a, b) => (popS()[a].z || 0) - (popS()[b].z || 0)); L.forEach((v, i) => { const el = popEl(v); if (el) el.style.zIndex = String(21 + i); }); POPX.z = Math.max(POPX.z, ...L.map(v => popS()[v].z || 0)); }
+function popZ() { const L = POP_VIEWS.filter(popOn).sort((a, b) => (popS()[a].z || 0) - (popS()[b].z || 0)); L.forEach((v, i) => { const el = popEl(v); if (el) el.style.zIndex = String(v === 'player' ? 21 + L.length : 21 + i); }); /* the popped-out player stays over the other panels */ POPX.z = Math.max(POPX.z, ...L.map(v => popS()[v].z || 0)); }
 function popFront(v, flash) { const P = popS()[v], el = popEl(v); if (!P) return; if (!el) popSync(); const top = Math.max(0, ...POP_VIEWS.filter(popOn).map(x => popS()[x].z || 0));
   if ((P.z || 0) < top) { P.z = top + 1; saveSoon(true); } popZ(); const e2 = popEl(v); if (v === 'plugin:soundboard') plugPlace();
   if (flash && e2) { e2.classList.remove('popw-flash'); void e2.offsetWidth; e2.classList.add('popw-flash'); clearTimeout(e2._ft); e2._ft = setTimeout(() => e2.classList.remove('popw-flash'), 950); } }
 function popMake(v) { const el = document.createElement('section'); el.className = 'popw'; el.dataset.view = v; el.setAttribute('role', 'region'); el.setAttribute('aria-label', popName(v) + ' (popped out)');
-  el.innerHTML = `<header class="popw-h" title="Drag to move. Drag into a corner to dock, onto the sidebar to put it back. Right-click for more."><span class="popw-ic">${ico(NAV_ICO[v] || 'list', 17)}</span><b class="popw-t">${esc(popName(v))}</b><span class="grow"></span>`
-    + `<button class="ico popw-b" data-pop="dock" aria-haspopup="menu" title="Dock to a corner" aria-label="Dock ${esc(popName(v))} to a corner">${ico('grid', 16)}</button><button class="ico popw-b" data-pop="back" title="Return to sidebar" aria-label="Return ${esc(popName(v))} to the sidebar">${ico('x', 16)}</button></header>`
+  el.innerHTML = `<header class="popw-h" title="${v === 'player' ? 'Drag to move. Drag into a corner to dock. Right-click for more.' : 'Drag to move. Drag into a corner to dock, onto the sidebar to put it back. Right-click for more.'}"><span class="popw-ic">${ico(NAV_ICO[v] || 'list', 17)}</span><b class="popw-t">${esc(popName(v))}</b><span class="grow"></span>`
+    + `<button class="ico popw-b" data-pop="dock" aria-haspopup="menu" title="Dock to a corner" aria-label="Dock ${esc(popName(v))} to a corner">${ico('grid', 16)}</button><button class="ico popw-b" data-pop="back" title="${v === 'player' ? 'Put it back' : 'Return to sidebar'}" aria-label="${v === 'player' ? 'Put the player back' : `Return ${esc(popName(v))} to the sidebar`}">${ico('x', 16)}</button></header>`
     + `<div class="popw-body" data-view="${esc(v)}"></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(k => `<i class="popw-rz" data-rz="${k}" aria-hidden="true"></i>`).join('')}`;
   popHost().appendChild(el); popWire(el, v); return el; }
 /* the panels match S.popouts: made, placed, stacked; drawn when new (or all, with force) */
@@ -27276,11 +27324,11 @@ function popOut(v, at) {
   if (!POP_VIEWS.includes(v) || document.documentElement.dataset.form === 'phone' || (typeof CDW !== 'undefined' && CDW.child)) return;
   if (v === 'plugin:soundboard' && !plugOn('soundboard')) return toast('Turn the Soundboard on in Settings › Plug-ins first');
   if (popOn(v)) return popFront(v, true); closeCtx();
-  const B = popBounds(), n = POP_VIEWS.filter(popOn).length, P = { w: Math.min(v === 'social' ? 820 : 680, B.r - B.l), h: Math.min(v === 'social' ? 640 : 600, B.b - B.t), dock: null, z: ++POPX.z };
+  const B = popBounds(), n = POP_VIEWS.filter(popOn).length, P = v === 'player' ? { w: 340, h: 196, min: { w: 300, h: 176 }, dock: 'br', z: ++POPX.z } : { w: Math.min(v === 'social' ? 820 : 680, B.r - B.l), h: Math.min(v === 'social' ? 640 : 600, B.b - B.t), dock: null, z: ++POPX.z };
   if (at) { P.x = at.x - 70; P.y = at.y - 20; } else { P.x = B.l + (B.r - B.l - P.w) / 2 + n * 30; P.y = B.t + (B.b - B.t - P.h) / 2 + n * 30; }
   Object.assign(P, popRect(P, B)); P.z = Math.max(P.z, ...POP_VIEWS.filter(popOn).map(x => (popS()[x].z || 0) + 1)); popS()[v] = P; popSync.anim = v;
   if (S.view === v) S.view = popMainView(); /* its page leaves the main area: the Library takes it (the next free page when the Library is the one popping out); what the page had open (a Store artist, the theme editor) stays with its panel */
-  save(); refresh(); popSync(); popFront(v);
+  save(); refresh(); popSync(); popFront(v); if (v === 'player') { renderBar(); return toast('Player popped out. Use Put it back, or the X on its title bar, to return it.'); }
   if (!S.popTip) { S.popTip = 1; saveSoon(true); toast(popName(v) + ' popped out. Drag its title bar back onto the sidebar to put it back.'); } }
 /* back in the sidebar (where it was in your order); what the page had open closes as if you had left it */
 function popBack(v, quiet) { const P = popS()[v]; if (!P) return; delete popS()[v]; const el = popEl(v);
@@ -27291,12 +27339,22 @@ function popBack(v, quiet) { const P = popS()[v]; if (!P) return; delete popS()[
     if (v === 'settings' && UI.te) { UI.te = null; applyPrefs(); }
     if (v === 'library') PAGES.clear(); /* a Library kept from before it popped out is out of date */
   }
+  if (v === 'player') { save(); renderBar(); if (!quiet) refresh(); return; } /* the island comes back where it was */
   if (v === 'plugin:soundboard') plugPlace(); save(); if (!quiet) { refresh(); const b = document.querySelector(`#side .navbtn[data-view="${CSS.escape(v)}"]`); if (b && !motionOff()) b.animate([{ boxShadow: '0 0 0 2px var(--accent, #78bcff)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' }); } }
 function popReset() { const L = POP_VIEWS.filter(v => popS()[v]); if (!L.length) return; L.forEach(v => popBack(v, true)); S.popouts = {}; save(); refresh(); toast(L.length === 1 ? popName(L[0]) + ' is back in the sidebar' : 'The popped-out pages are back in the sidebar'); }
 function popDock(v, corner) { const P = popS()[v], el = popEl(v); if (!P) return; if (!corner && P.dock) { const r = popRect(P); P.x = r.x; P.y = r.y; } P.dock = corner && POP_CORNERS[corner] ? corner : null; save(); popPlace(v, el, true); popFront(v); }
 function popMenu(v, x, y) { const P = popS()[v] || {}; ctxMenu(x, y, [{ head: popName(v) },
   ...Object.entries(POP_CORNERS).map(([k, l]) => ({ label: 'Dock ' + l, act: 'pop-dock', k: v + '|' + k, icon: P.dock === k ? 'check' : null })), { label: 'Float', act: 'pop-dock', k: v + '|', icon: !P.dock ? 'check' : null }, { sep: 1 },
-  ...(v === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { label: 'Return to sidebar', act: 'pop-back', k: v, icon: 'undo' }]); POPX.ctxView = null; }
+  ...(v === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { label: v === 'player' ? 'Put it back' : 'Return to sidebar', act: 'pop-back', k: v, icon: 'undo' }]); POPX.ctxView = null; }
+/* the popped-out player: the cover, the song, previous / play / next and the progress bar. It draws from the same player the island and the bar do, so it follows them. */
+function popPlayerHTML() {
+  const X = dwIslCtx(), t = X.t, pp = `<button class="pbtn dwi-pp" data-act="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${ico(S.playing ? 'pause' : 'play', 20)}</button>`;
+  return `<div class="ppw"><span class="dwi-cov ppw-cov" style="${X.cov}"></span><div class="ppw-r"><div class="ppw-m"><b title="${t ? esc(dispTitle(t)) : ''}">${t ? esc(dispTitle(t)) : 'Nothing playing'}</b><span>${t ? esc(dispArtist(t)) : 'Pick a song'}</span></div>`
+    + `<div class="ppw-ctl"><button class="ico dwi-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 19)}</button>${pp}<button class="ico dwi-b" data-act="next" aria-label="Next" title="Next">${ico('next', 19)}</button></div></div></div>`
+    + `<div class="dwi-sk"><span class="dwi-bar" data-seek role="slider" aria-label="Position in the song"><i class="js-fill"></i></span><span class="dwi-ts mono"><span class="js-cur">0:00</span><span class="js-rem">-0:00</span></span></div>`;
+}
+function popPlayerSync() { if (!popOn('player') || POPX.painting) return; const el = popEl('player'); if (!el) return popSync(); const X = dwIslCtx(), key = [X.t && X.t.id, X.t && dispTitle(X.t), X.t && dispArtist(X.t), !!S.playing, X.u].join('|'); if (el.dataset.pk === key) return; el.dataset.pk = key; popRender('player', true); }
+{ const base = renderBar; renderBar = function () { const r = base.apply(this, arguments); try { popPlayerSync(); } catch (e) { } return r; }; }
 function popAct(a, el) { const k = (el && el.dataset && el.dataset.k) || ''; closeCtx();
   if (a === 'pop-show') popFront(k, true); else if (a === 'pop-out') popOut(k); else if (a === 'pop-back') popBack(k); else if (a === 'pop-reset') popReset();
   else if (a === 'pop-dock') { const [v, c] = k.split('|'); popDock(v, c || null); } else if (a === 'pop-win') toast('Opening pages in their own window comes with the next installer'); }
@@ -27331,13 +27389,13 @@ function popDragStart(e, el, v, h) { e.preventDefault(); closeCtx(); const P = p
     if (into && ev.type === 'pointerup') return popBack(v);
     if (snap) P.dock = snap; else { P.dock = null; P.x = Math.round(at.x); P.y = Math.round(at.y); } save(); popPlace(v, el, !!snap); };
   h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }
-function popResizeStart(e, el, v, z) { e.preventDefault(); e.stopPropagation(); const P = popS()[v]; if (!P) return; const k = z.dataset.rz, r0 = popRect(P), sx = e.clientX, sy = e.clientY; let raf = 0, last = e, r = r0;
+function popResizeStart(e, el, v, z) { e.preventDefault(); e.stopPropagation(); const P = popS()[v]; if (!P) return; const k = z.dataset.rz, r0 = popRect(P), sx = e.clientX, sy = e.clientY, mn = P.min || POP_MIN; let raf = 0, last = e, r = r0;
   try { z.setPointerCapture(e.pointerId); } catch (x) { } el.classList.add('popw-drag');
   const paint = () => { raf = 0; const B = popBounds(), dx = last.clientX - sx, dy = last.clientY - sy; let { x, y, w, h } = r0;
     if (k.includes('e')) w = Math.min(r0.w + dx, B.r - r0.x); if (k.includes('s')) h = Math.min(r0.h + dy, B.b - r0.y);
-    if (k.includes('w')) { const nx = Math.max(B.l, Math.min(r0.x + dx, r0.x + r0.w - POP_MIN.w)); w = r0.w + (r0.x - nx); x = nx; }
-    if (k.includes('n')) { const ny = Math.max(B.t, Math.min(r0.y + dy, r0.y + r0.h - POP_MIN.h)); h = r0.h + (r0.y - ny); y = ny; }
-    w = Math.max(POP_MIN.w, w); h = Math.max(POP_MIN.h, h); r = { x, y, w, h };
+    if (k.includes('w')) { const nx = Math.max(B.l, Math.min(r0.x + dx, r0.x + r0.w - mn.w)); w = r0.w + (r0.x - nx); x = nx; }
+    if (k.includes('n')) { const ny = Math.max(B.t, Math.min(r0.y + dy, r0.y + r0.h - mn.h)); h = r0.h + (r0.y - ny); y = ny; }
+    w = Math.max(mn.w, w); h = Math.max(mn.h, h); r = { x, y, w, h };
     el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px'; if (v === 'plugin:soundboard') plugPlace(); };
   const move = ev => { last = ev; if (!raf) raf = requestAnimationFrame(paint); };
   const up = ev => { z.removeEventListener('pointermove', move); z.removeEventListener('pointerup', up); z.removeEventListener('pointercancel', up); try { z.releasePointerCapture(ev.pointerId); } catch (x) { }
@@ -27360,7 +27418,7 @@ function popStale() { if (POPX.ev && POPX.ev.eventPhase === 0) popExit(); } /* a
 function popEvIn(e) { popStale(); if (POPX.cur) return; const t = e.target instanceof Element ? e.target : e.target && e.target.parentElement; if (!t) return;
   let body = t.closest('#popdesk .popw-body'), v = body && body.dataset.view;
   if (!body && POPX.ctxView && t.closest('#ctx, #ctxsub')) { const el = popEl(POPX.ctxView); body = el && el.querySelector('.popw-body'); v = POPX.ctxView; }
-  if (!body || !popOn(v)) return; popEnter(v, body); POPX.ev = e; setTimeout(() => { if (POPX.ev === e) popExit(); }, 0); }
+  if (!body || !popOn(v) || v === 'player') return; popEnter(v, body); /* the popped-out player is no page: its keys act on the app as they are */ POPX.ev = e; setTimeout(() => { if (POPX.ev === e) popExit(); }, 0); }
 function popEvOut(e) { if (POPX.ev === e) popExit(); }
 ['click', 'dblclick', 'auxclick', 'contextmenu', 'input', 'change', 'beforeinput', 'keydown', 'keyup', 'keypress', 'submit', 'search', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'focusin', 'focusout', 'paste', 'cut', 'copy', 'dragstart', 'dragenter', 'dragover', 'dragleave', 'drop', 'dragend', 'wheel']
   .forEach(k => { addEventListener(k, popEvIn, { capture: true, passive: false }); addEventListener(k, popEvOut, { passive: false }); });

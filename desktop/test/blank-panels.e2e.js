@@ -61,7 +61,7 @@ const glbMats = buf => { const b = Buffer.from(buf), n = b.readUInt32LE(12), j =
     ok(lp.bg === 0, 'no Background row on a CD panel', lp);
     ok(lp.indent > lp.top, 'the children are indented under it', lp);
     ok(await ev(() => !$$('#cdpanel .psp-lab').some(e => e.textContent === 'Background') && $$('#cdpanel .psp-lab').some(e => e.textContent === 'Insert') && !!$('#cdpanel [data-act="cd-ieye"]')), 'Properties: Insert with Leave blank');
-    ok(await ev(() => panelMenu('front').some(i => i.act === 'cd-ieye' && i.label === 'Leave panel blank')), 'the panel menu has Leave panel blank');
+    ok(await ev(() => panelMenu('front').flatMap(i => i.sub || [i]).some(i => i.act === 'cd-ieye' && i.label === 'Leave panel blank')), 'the panel menu has Leave panel blank');
     /* for the picture: a group under the Insert, and a taller Layers panel */
     const ws0 = await ev(async () => { const sd = design(cdCol()).front, ws = JSON.stringify(S.cd.ws || null); if (sd.layers.length >= 3 && !sd.layers.some(l => l.g)) { const g = uid(); sd.layers.slice(0, 2).forEach(l => { l.g = g; l.gn = 'Background art'; }); save(); }
       S.cd.ws = psuFix({ v: 1, L: { w: 250, g: [] }, R: { w: 340, g: [psuG(['props', 'adjust'], .75), psuG(['layers', 'history'], 2.2)] }, F: [] }); refresh(); await new Promise(r => setTimeout(r, 900)); return ws; });

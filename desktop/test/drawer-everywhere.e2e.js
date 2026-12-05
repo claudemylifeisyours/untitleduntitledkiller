@@ -184,8 +184,8 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
 
     console.log('The island with the drawer closed');
     await ev(() => { document.querySelector('#bar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 500, clientY: 900 })); });
-    await sleep(300); ok(await ev(() => /Player island/.test((document.querySelector('#ctx') || {}).textContent || '')), 'the player bar’s menu has Player island');
-    await w.locator('#ctx .ctx-i', { hasText: 'Player island' }).click(); await sleep(500);
+    await sleep(300); await w.locator('#ctx .has-sub', { hasText: 'Player' }).hover(); await sleep(400); ok(await ev(() => /Player island/.test((document.querySelector('#ctxsub') || {}).textContent || '')), 'the player bar’s menu has Player island (under Player)');
+    await w.locator('#ctxsub .ctx-i', { hasText: 'Player island' }).click(); await sleep(500);
     ok(await ev(() => S.prefs.island === true) && (await rect('#dwisl'))?.vis === true && !(await rect('#bar'))?.vis, 'turning it on shows the island in place of the bar, drawer closed');
     await ev(async () => { await new Promise(r => setTimeout(r, 100)); }); await w.locator('#dwisl .dwi-info').click(); await sleep(400);
     ok(await ev(() => document.querySelector('#dwisl').classList.contains('open')), 'it opens to the card here too'); await K.press('Escape'); await sleep(300);
