@@ -5342,7 +5342,7 @@ body.reduce-motion .popw, body.reduce-motion .popghost { animation: none !import
 /* Compass: music organizer, CD drafts and a concept streaming player. Vanilla JS, no build. */
 /* bh-popdesk: while a popped-out page draws or handles a click, "#main" means that page's panel (POPX.root): $('#main') is the panel's body and
    any other $() looks in the panel first, so a page's own ids (#list, #libq, #soc-mslot...) find its copy there. Elsewhere nothing changes. */
-const POPX = { root: null, cur: null, saved: null, ev: null, nav: false, painting: 0, z: 0, mainView: null, ctxView: null, ctxNav: null };
+const POPX = { root: null, cur: null, saved: null, ev: null, nav: false, painting: 0, z: 0, mainView: null, ctxView: null, ctxNav: null, ctxBtn: false };
 const POP_MAIN = /#main(?![\w-])/g;
 function popQ(s) { const R = POPX.root; if (s === '#main') return R; if (s.search(POP_MAIN) >= 0) { try { return R.querySelector(s.replace(POP_MAIN, ':scope')); } catch (e) { return null; } } return R.querySelector(s) || document.querySelector(s); }
 const $ = (s, r = document) => r === document && POPX.root ? popQ(s) : r.querySelector(s);
@@ -6827,10 +6827,16 @@ const navPickHTML = () => `<div class="navpk" role="group" aria-label="Pages in 
   return `<button class="navpk-i" role="checkbox" aria-checked="${on}" data-act="nav-vis" data-k="${v}" ${fx ? 'disabled title="Always in the menu"' : `title="${on ? 'Hide' : 'Show'} ${esc(l)} in the menu"`}><i class="navpk-box" aria-hidden="true">${on ? ico('check', 13) : ''}</i>${ico(NAV_ICO[v] || 'list', 17)}<span><b>${esc(l)}</b>${popOn(v) ? '<small>Popped out</small>' : fx ? '<small>Always on</small>' : ''}</span></button>`; }).join('')}</div>${POP_VIEWS.some(popOn) ? `<p class="navpk-pop">${ico('expand', 15)}<span>Popped out: ${POP_VIEWS.filter(popOn).map(v => esc(popName(v))).join(', ')}. ${POP_VIEWS.filter(popOn).length === 1 ? 'It is' : 'They are'} not in the menu until put back.</span><button class="btn sm" data-act="pop-reset">${ico('undo', 14)} Reset popped-out pages</button></p>` : ''}`;
 const navLit = (v) => UI.vw && !cdActive() ? v === 'cdplayer' /* owner: a CD or vinyl open in the viewer is the CD Player, whatever page is under it */ : (v === 'cd' ? cdActive() : (S.view === v && !(v === 'library' && SIDE_TABS.has(S.libTab)) && !(v === 'library' && cdActive()))) || (v === 'library' && S.view === 'collection' && !cdActive()); /* a project page is inside the Library, so Library stays lit (owner) */
 { const o = openViewer, c = closeViewer; openViewer = function () { const r = o.apply(this, arguments); try { renderSide(); } catch (e) { } return r; }; closeViewer = function () { const r = c.apply(this, arguments); try { renderSide(); } catch (e) { } return r; }; } /* the sidebar follows the viewer (CD Player lit while it's open) */
+/* every sidebar button's menu has Show its window / Put it back; they work when that page is in its own window (or popped out) and are greyed out otherwise */
+function navWin(v) { let on = false, show = 'pop-show', back = 'pop-back';
+  if (v === 'plugin:soundboard') { on = !!UI.sbWin; show = 'sb-window'; back = 'sb-popin'; }
+  else if (v === 'cd') { on = typeof CDW !== 'undefined' && !!CDW.on && !CDW.child; show = 'cdw-show'; back = 'cdw-back'; }
+  else if (v) on = popOn(v);
+  return [{ label: 'Show its window', act: show, k: v || '', icon: 'expand', disabled: !on }, { label: 'Put it back in Compass Music Player', act: back, k: v || '', icon: 'undo', disabled: !on }, { sep: 1 }]; }
 function navMenu(x, y, extra) { const items = NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => ({ label: l, act: 'nav-vis', k: v, icon: navShown(v) ? 'check' : null, disabled: NAV_FIXED.has(v) }));
-  const pv = POPX.ctxNav, popped = POP_VIEWS.some(popOn), canPop = !!pv && POP_VIEWS.includes(pv) && !popOn(pv) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child); POPX.ctxNav = null;
+  const pv = POPX.ctxNav, popped = POP_VIEWS.some(popOn), canPop = !!pv && POP_VIEWS.includes(pv) && !popOn(pv) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child); const wb = POPX.ctxBtn; POPX.ctxNav = null; POPX.ctxBtn = false;
   const pop = canPop ? [{ label: 'Pop out', act: 'pop-out', k: pv, icon: 'expand' }, ...(pv === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { sep: 1 }] : []; /* bh-popdesk: the page floats over the app; its own window needs the next installer */
-  ctxMenu(x, y, [...pop, ...(extra || []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis || popped ? [{ sep: 1 }] : []), ...(S.navOrder || S.navVis ? [{ label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : []), ...(popped ? [{ label: 'Reset popped-out pages', act: 'pop-reset', icon: 'undo' }] : [])]); }
+  ctxMenu(x, y, [...pop, ...(extra || []), ...(wb ? navWin(pv) : []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis || popped ? [{ sep: 1 }] : []), ...(S.navOrder || S.navVis ? [{ label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : []), ...(popped ? [{ label: 'Reset popped-out pages', act: 'pop-reset', icon: 'undo' }] : [])]); }
 /* Ctrl + wheel anywhere cycles the sidebar pages (bh-wheelnav). Bubble phase on window: anything that uses Ctrl + wheel itself (canvas zoom, 3D, drawer tile size...) calls preventDefault first and this stands down. One notch = one page: deltaY is gathered and a short cooldown follows. */
 const WHN = { acc: 0, at: 0, last: 0 };
 window.addEventListener('wheel', e => {
@@ -24478,7 +24484,7 @@ function cdwRoute() {
   return a0.apply(this, arguments); }; }
 /* the menus: the sidebar's CD Creator item, the Creator's tabs and menu bar, and its Window menu */
 document.addEventListener('contextmenu', e => { CDW.ctxEl = e.target; }, true);
-{ const n0 = navMenu; navMenu = function (x, y, extra) { const t = CDW.ctxEl; if (!CDW.child && cdwOk() && t instanceof Element && t.closest('#side .navbtn[data-view="cd"]')) extra = [...cdwItems(), { sep: 1 }, ...(extra || [])]; return n0.call(this, x, y, extra); }; }
+{ const n0 = navMenu; navMenu = function (x, y, extra) { const t = CDW.ctxEl; if (!CDW.child && cdwOk() && t instanceof Element && t.closest('#side .navbtn[data-view="cd"]')) if (!CDW.on) extra = [...cdwItems(), { sep: 1 }, ...(extra || [])]; return n0.call(this, x, y, extra); }; }
 document.addEventListener('contextmenu', e => { const t = e.target instanceof Element && e.target.closest('.ps-docs, #psumenu'); if (!t || !cdwOk() || e.target.closest('input, textarea, .inl-edit')) return; e.preventDefault(); e.stopImmediatePropagation(); ctxMenu(e.clientX, e.clientY, [{ head: 'Creator' }, ...cdwItems()]); });
 psuMenuAdd('window', () => cdwOk() ? [{ sep: 1 }, ...cdwItems()] : []);
 /* the plug-in's frame lives outside the page so moving between views never reloads it: sounds and hotkeys keep going */
@@ -25229,7 +25235,7 @@ function onContext(e) {
   { const d = t.closest('#psdrawerp'); if (d) { e.preventDefault(); const m = drwMenu(t); if (m) ctxMenu(e.clientX, e.clientY, m); return; } } /* bh-drawer: the Content Drawer's own menus */
   { const ck = t.closest('.cdkey[data-act="cd-vis"]'); if (ck) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: 'CD Player button' }, { label: 'Start playing when opened', act: 'cdkey-play', icon: S.prefs.cdKeyPlay !== false ? 'check' : null }]); } }
   { if (t.closest('#coverpop')) { e.preventDefault(); return; } const cvEl = t.closest('.bigcov'); if (cvEl && S.view === 'collection' && col(S.colId)) { e.preventDefault(); const c = col(S.colId); return ctxMenu(e.clientX, e.clientY, [{ head: c.name + ' cover' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }]); } }
-  { const nb = t.closest('#side .navbtn'), na = t.closest('#side .snav'); const sb = !!nb && nb.dataset.view === 'plugin:soundboard' && plugOn('soundboard') && !!(window.tpDesktop && tpDesktop.soundboard && tpDesktop.soundboard.on); if (nb || na) { e.preventDefault(); return navMenu(e.clientX, e.clientY, sb ? [{ label: UI.sbWin ? 'Show its window' : 'Open in its own window', act: 'sb-window', icon: 'expand' }, UI.sbWin ? { label: 'Put it back in Compass Music Player', act: 'sb-popin', icon: 'undo' } : null, { sep: 1 }] : null); } } /* the menu: tick items on or off; the Soundboard item: its own window */
+  { const nb = t.closest('#side .navbtn'), na = t.closest('#side .snav'); const sb = !!nb && nb.dataset.view === 'plugin:soundboard' && plugOn('soundboard') && !!(window.tpDesktop && tpDesktop.soundboard && tpDesktop.soundboard.on); if (nb || na) { e.preventDefault(); return navMenu(e.clientX, e.clientY, sb && !UI.sbWin ? [{ label: 'Open in its own window', act: 'sb-window', icon: 'expand' }, { sep: 1 }] : null); } } /* the menu: tick items on or off; the Soundboard item: its own window */
   { const sh = t.closest('#side .ssec > .shead'); if (sh) { e.preventDefault(); return sideSecMenu(sh.parentElement.dataset.sec, e.clientX, e.clientY); } }
   if (S.view === 'collection' && t.closest('#main') && !t.closest('.acard, .row, .dischead, .flr, input, textarea, select, button, a, .modal, label, .drawers.deck') && col(S.colId)) {
     e.preventDefault(); const c = col(S.colId), canAdd = !isMine(c) && !isFolder(c) && !c.archived, kind = (lookBg(c.id).kind || '');
@@ -27116,12 +27122,12 @@ function popMenu(v, x, y) { const P = popS()[v] || {}; ctxMenu(x, y, [{ head: po
   ...Object.entries(POP_CORNERS).map(([k, l]) => ({ label: 'Dock ' + l, act: 'pop-dock', k: v + '|' + k, icon: P.dock === k ? 'check' : null })), { label: 'Float', act: 'pop-dock', k: v + '|', icon: !P.dock ? 'check' : null }, { sep: 1 },
   ...(v === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { label: 'Return to sidebar', act: 'pop-back', k: v, icon: 'undo' }]); POPX.ctxView = null; }
 function popAct(a, el) { const k = (el && el.dataset && el.dataset.k) || ''; closeCtx();
-  if (a === 'pop-out') popOut(k); else if (a === 'pop-back') popBack(k); else if (a === 'pop-reset') popReset();
+  if (a === 'pop-show') popFront(k, true); else if (a === 'pop-out') popOut(k); else if (a === 'pop-back') popBack(k); else if (a === 'pop-reset') popReset();
   else if (a === 'pop-dock') { const [v, c] = k.split('|'); popDock(v, c || null); } else if (a === 'pop-win') toast('Opening pages in their own window comes with the next installer'); }
 { const a0 = act; act = function (a, el, e) { if (typeof a === 'string' && a.startsWith('pop-')) return popAct(a, el, e); return a0.apply(this, arguments); }; }
 /* a right-click menu opened from inside a panel: its items act for that panel's page */
 { const c0 = ctxMenu; ctxMenu = function () { POPX.ctxView = POPX.cur || null; return c0.apply(this, arguments); }; }
-document.addEventListener('contextmenu', e => { const b = e.target instanceof Element && e.target.closest('#side .navbtn[data-view]'); POPX.ctxNav = b ? b.dataset.view : null; }, true);
+document.addEventListener('contextmenu', e => { const b = e.target instanceof Element && e.target.closest('#side .navbtn[data-view]'); POPX.ctxNav = b ? b.dataset.view : null; POPX.ctxBtn = !!(e.target instanceof Element && e.target.closest('#side .navbtn')); }, true);
 /* ---- moving, docking, resizing ---- */
 function popGhost(r) { let g = document.getElementById('popghost'); if (!g) { if (!r) return; g = document.createElement('div'); g.id = 'popghost'; g.className = 'popghost'; document.body.appendChild(g); }
   if (!r) { g.classList.remove('on'); return; } Object.assign(g.style, { transform: `translate3d(${r.x}px, ${r.y}px, 0)`, width: r.w + 'px', height: r.h + 'px' }); g.classList.add('on'); }
