@@ -29,6 +29,24 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Convert: any audio or video file (WAV, AIFF, MP3, FLAC, M4A/AAC/ALAC, OGG, Opus, WMA, MP4, MOV, MKV, WebM, AVI and more) to MP3, WAV, FLAC, M4A, OGG Vorbis, Opus or AIFF, with a quality choice (bitrate, or 16/24-bit at 44.1/48 kHz). Video keeps only its sound; tags and cover art are kept where the format allows. On the web app it's in Settings › Convert audio or video.
 - Split stems… (Settings › AI tools, on by default): takes a song apart into drums, bass, other and vocals on your own device (the installer carries the model; the web version downloads it once). Saved stems become versions of the song tagged Stems, in a Track Menu folder called Stems.
 
+## 0.1.0 · 2026-12-05
+
+- Alexis 0.1, the first Alexis build. Versions now read Alexis 0.1; updates from Alpha 0.2 arrive by themselves.
+- Friends are people who follow each other. Only friends can comment on your posts, and only you see the comments.
+- Collaboration: publish a project to people, your Friends or a group chat, choosing the tracks, stems, DAW files and video. They add it to their library as their own version, with its history, rollback and compare.
+- Project cards in messages and group chats: preview, version tag, notes, Add Version and Open in your DAW.
+- Group chat storage: one owner, a shared pool or split, with usage per member and alerts at 80% and 90%.
+- Songs are projects: a shared song arrives as a project, and any song can become one or go into a project or folder. Drop one song project on another to make an album project or a folder.
+- Pages can dock into the app window beside the page you are on, or open in their own window.
+- Split stems: Vocals, Drums, Bass and Other, on your own computer. Settings › AI tools turns every AI tool off.
+- Tighten cuts the silence at the start and end of chosen songs, with one undo.
+- FL Studio: New Project makes a zipped clone, renaming keeps the old one in the cloud, Compass Music Player follows your FL Studio version, and crash recovery offers Recover or Promote.
+- The player is a small island, docked bottom left by default. Drag it to any corner. It shows the song's waveform and a round volume control.
+- Settings opens from your account card. The card shows Projects, Albums and Verified.
+- Export song info is per song. A release export carries all the song info in one Song info.txt.
+- Play on tells you why your other devices can't be reached, with Try again.
+- Notices are smaller, plus many small fixes across the Creator, the Library and the phone version.
+
 ## 2.0.187 · 2026-12-05
 
 - Post to your profile: your Portfolio has New post (words and up to 4 pictures) and Notifications. Others like and comment on your posts inside your profile, and can shout one onto their own profile; you are notified. Pin up to 3 posts to the top. On desktop, the web and the phone app.

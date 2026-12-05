@@ -82,7 +82,9 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
 }
 
-const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+const era = v => /^2\.0\.\d+$/.test(String(v || '')) ? 0 : 1; // the old Alpha line (2.0.<n>) comes before every Alexis number (0.1.0 and up)
+const fromFeed = i => { if (i && i.build) { i.version = i.build; i.installerVersion = i.buildInstaller || i.build; } return i; }; // latest.json tells old installs 2.0.999 (so they take the Alexis installer) and Alexis installs the real number in build
+const newer = (a, b) => { if (era(a) !== era(b)) return era(a) > era(b); const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let checking = false;
 // PLACEHOLDER before 1.0: the updater. Today it reads installer/latest.json from the GitHub repo and runs the whole
 // ~85 MB installer for every release. 1.0 needs a true updater (signed, delta/background updates, rollback), driven by
@@ -98,7 +100,7 @@ async function checkForUpdates(manual, exp, quiet) {
   try {
     let r = await net.fetch(FEED + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('Could not check for updates right now (' + r.status + '). Try again later.');
-    const info = await r.json();
+    const info = fromFeed(await r.json());
     // hotfix: only the page changed and this install's native part matches, so it downloads and loads by itself
     if (info.version && newer(info.version, appVersion()) && info.live && info.live.shell === SHELL) {
       if (manual) say0('Downloading a fix…');
@@ -506,7 +508,7 @@ app.whenReady().then(() => {
     item.once('done', (ev, state) => { if (win && !win.isDestroyed() && wc === win.webContents) win.webContents.send('tp-dl-done', state); }); // the CD window's own downloads: cdwin-main.js
   });
   ipcMain.handle('tp-check-updates', (e, exp) => checkForUpdates(true, !!exp));
-  ipcMain.handle('tp-update-info', async (e, exp) => { if (typeof exp === 'boolean') expBuild = exp; try { const r = await net.fetch(feedFor() + '?t=' + Date.now(), { cache: 'no-store' }); const i = await r.json(); const fix = i.live && i.live.shell === SHELL && newer(i.version, appVersion()); const inst = i.installerVersion || i.version; return { version: fix ? i.version : inst, available: fix || newer(inst, appVersion()), fix: !!fix }; } catch (err) { return { available: false, error: String(err.message || err) }; } });
+  ipcMain.handle('tp-update-info', async (e, exp) => { if (typeof exp === 'boolean') expBuild = exp; try { const r = await net.fetch(feedFor() + '?t=' + Date.now(), { cache: 'no-store' }); const i = fromFeed(await r.json()); const fix = i.live && i.live.shell === SHELL && newer(i.version, appVersion()); const inst = i.installerVersion || i.version; return { version: fix ? i.version : inst, available: fix || newer(inst, appVersion()), fix: !!fix }; } catch (err) { return { available: false, error: String(err.message || err) }; } });
   ipcMain.handle('tp-exp-build', (e, on) => { expBuild = !!on; });
   ipcMain.on('tp-version', e => { e.returnValue = appVersion(); });
   ipcMain.handle('tp-live-reload', () => { if (win && liveCurrent()) win.loadFile(indexPath()); });
