@@ -26,14 +26,14 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const shot = async name => { if (!SHOTS) return; require('fs').mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, name + '.png') }); };
   try {
     await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.popouts = {}; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.myTheme = null; save(); applyPrefs(); act('nav', { dataset: { view: 'library' } }); refresh(); }); await sleep(700);
-    const o0 = await side(); ok(o0.includes('settings') && o0.includes('launcher') && o0.includes('store'), 'the sidebar lists its pages', o0);
+    const o0 = await side(); ok(!o0.includes('settings') && o0.includes('launcher') && o0.includes('store'), 'the sidebar lists its pages (Settings lives in the account card)', o0);
 
     console.log('Pop out: right-click › Pop out');
-    let b = await box('#side .navbtn[data-view="settings"]'); await M.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(400);
+    let b = await box('#side .navbtn[data-view="store"]'); await M.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(400);
     const menu = await ev(() => [...$$('#ctx .ctx-i')].map(x => ({ t: x.textContent.trim(), dis: x.disabled })));
     ok(menu.some(x => x.t === 'Pop out' && !x.dis), 'the sidebar menu has Pop out', menu);
     ok(menu.some(x => /Open in its own window/.test(x.t) && !x.dis), '... and Open in its own window, enabled', menu);
-    await ctxClick('Pop out');
+    await ev(() => { closeCtx(); act('pop-out', { dataset: { k: 'settings' } }); }); await sleep(600);
     let s = await st('settings'); ok(!!s.P && !!s.r && s.r.w > 300, 'Settings is a panel over the app', s);
     ok(!(await side()).includes('settings'), 'Settings left the sidebar', await side());
     ok(await ev(() => S.view === 'library' && document.body.dataset.view === 'library' && /Library/.test($('#main .head h1').textContent)), 'the main area still shows the Library');

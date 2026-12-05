@@ -7166,7 +7166,7 @@ window.addEventListener('wheel', e => {
 }, { passive: false });
 const dwIsOpen = () => { try { return !!DW.open; } catch (e) { return false; } };
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0]) && !popOn(x[0]) && !pwOn(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0]) && !popOn(x[0]) && !pwOn(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -20633,17 +20633,15 @@ function acctChip() {
   b.style.backgroundImage = P.avatar ? `url(${P.avatar})` : ''; b.textContent = P.avatar ? '' : nm.slice(0, 1).toUpperCase(); b.classList.toggle('off', !A.signedIn);
 }
 function acctPop() {
-  const A = UI.acct || {}, P = UI.acctProfile || {}, ts = S.tracks, plays = ts.reduce((n, t) => n + (t.plays || 0), 0), secs = ts.reduce((n, t) => n + (t.listened || 0), 0);
-  const top = [...ts].sort((a, b) => (b.plays || 0) - (a.plays || 0))[0], A1 = artistIndex()[0];
+  const A = UI.acct || {}, P = UI.acctProfile || {}; /* owner: only projects, digital albums and verified */
   const stat = (v, l) => `<div><b>${v}</b><small>${l}</small></div>`;
   let el = $('#acctpop'); if (el) { el.remove(); return; }
   el = document.createElement('div'); el.id = 'acctpop'; el.className = 'acct-pop';
   el.innerHTML = `<div class="ap-head"><span class="ap-av" style="${P.avatar ? `background-image:url(${P.avatar})` : ''}">${P.avatar ? '' : esc((P.username || myArtist() || 'M').slice(0, 1).toUpperCase())}</span>
-    <div><b>${A.signedIn ? esc(A.name || 'Signed in') : 'Not signed in'}</b><small>${P.username ? '@' + esc(P.username) : A.signedIn ? '<button class="linkbtn" data-act="acct-roles">Choose a username</button>' : 'Stats from this computer'}${P.roles ? ' · ' + esc(P.roles.split(',').map(x => x[0].toUpperCase() + x.slice(1)).join(', ')) : ''}</small></div></div>
-    <div class="ap-stats">${stat(S.cols.filter(c => !isMine(c) && !isFolder(c)).length, 'projects')}${stat(S.cols.filter(c => isMine(c)).length, 'digital albums')}${stat(ts.length, 'songs')}${stat(plays, 'plays')}${stat(Math.round(secs / 3600 * 10) / 10 + ' h', 'listened')}${stat(S.cols.filter(c => isMine(c) && isVerified(c)).length, 'verified')}</div>
-    ${top && top.plays ? `<p class="ap-line">Most played: <b>${esc(dispTitle(top))}</b> · ${top.plays} plays</p>` : ''}${A1 ? `<p class="ap-line">Top artist: <b>${esc(A1.name)}</b></p>` : ''}
+    <div><b>${A.signedIn ? esc(A.name || 'Signed in') : 'Not signed in'}</b><small>${P.username ? '@' + esc(P.username) : A.signedIn ? '<button class="linkbtn" data-act="acct-roles">Choose a username</button>' : 'On this computer'}${P.roles ? ' · ' + esc(P.roles.split(',').map(x => x[0].toUpperCase() + x.slice(1)).join(', ')) : ''}</small></div></div>
+    <div class="ap-stats">${stat(S.cols.filter(c => !isMine(c) && !isFolder(c)).length, 'projects')}${stat(S.cols.filter(c => isMine(c)).length, 'digital albums')}${stat(S.cols.filter(c => isMine(c) && isVerified(c)).length, 'verified')}</div>
     
-    <div class="crow"><button class="btn sm" data-act="ap-stats">All stats</button><button class="btn sm" data-act="ap-profile">${A.signedIn ? 'Profile' : 'Sign in'}</button></div>`;
+    <div class="crow"><button class="btn sm" data-act="ap-profile">${A.signedIn ? 'Profile' : 'Sign in'}</button><button class="btn sm" data-act="ap-settings">${ico('gear', 14)} Settings</button></div>`; /* owner: Settings lives here, not in the sidebar */
   document.body.appendChild(el);
   setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!el.contains(e.target) && !(e.target instanceof Element && e.target.closest('#acctchip, .soc-me'))) { el.remove(); document.removeEventListener('pointerdown', off); } }), 0);
 }
@@ -24016,6 +24014,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'acct-lib': acctLibSync(true); break;
     case 'acct-pop': acctPop(); break;
     case 'libtab-go': if (!SIDE_TABS.has(S.libTab)) S.libLast = S.libTab; S.view = 'library'; S.libTab = k; refresh(); break;
+    case 'ap-settings': { const p = $('#acctpop'); if (p) p.remove(); if (popOn('settings')) break; S.view = 'settings'; refresh(); break; }
     case 'ap-stats': { const p = $('#acctpop'); if (p) p.remove(); S.view = 'library'; S.libTab = 'stats'; refresh(); break; }
     case 'ap-profile': { const p = $('#acctpop'); if (p) p.remove(); if (!(UI.acct && UI.acct.signedIn) && UI.acct && UI.acct.available) { acctSignIn(); break; } openProfile(); break; }
     case 'profile-open': openProfile(); break;
