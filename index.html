@@ -23604,7 +23604,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'libtab': S.libTab = k; UI.libArtist = null; UI.udDir = null; S.libQ = ''; refresh(); break;
     case 'ptab': S.projTab = k; UI.cdSel = null; refresh(); if (k === 'cd') requestAnimationFrame(() => { const ps = $('#ps'); if (ps) ps.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); break;
     case 'newcol': { closeDrawer(); const from = { view: S.view, colId: S.colId }, c = newProject(); S.cols.push(c); S.view = 'collection'; S.colId = c.id; refresh(); UI.mCover = null; openModal('proj', c.id, { isNew: true, from }); break; }
-    case 'add': UI.fileInst = null; $('#file').accept = S.view === 'library' || (S.view === 'collection' && dgEditable(col(S.colId))) ? 'audio/*,.zip,application/zip,application/x-zip-compressed' : 'audio/*'; $('#file').click(); break; /* bh-zipimp: a project takes a zip too */
+    case 'add': UI.fileInst = null; $('#file').accept = 'audio/*,.zip,application/zip,application/x-zip-compressed'; /* Add music takes a .zip on every page: its audio is unzipped here (JSZip) and added */ $('#file').click(); break; /* bh-zipimp: a project takes a zip too */
     case 'ut-open': if (UI.modal) closeModal(); ugOpen(id || S.colId); break; /* bh-utgrid: the grid replaces the old look-up window */
     case 'ug-find': ugFind(false); break; case 'ug-browse': ugFind(true); break; case 'ug-retry': ugFind(!!(UI.ug && UI.ug.browse)); break;
     case 'ug-pick': if (UI.ug && UI.ug.phase === 'grid') { UI.ug.sel = +k; ugPaint(); } break;
