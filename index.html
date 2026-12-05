@@ -684,6 +684,9 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 .eyebrow .pick-btn { height: auto; padding: 0; background: none; border: 0; gap: 4px; font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
 .eyebrow .pick-btn small { display: none; }
 .eyebrow .pick-opts button { background: none; border: 0; padding: 2px 8px; font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); } .eyebrow .pick-opts button:hover { background: none; color: var(--ink); } .eyebrow .pick-opts button.on { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; } .eyebrow .pick-btn b { font-weight: 700; } .eyebrow .pick-btn:hover { color: var(--ink); background: none; }
+.pm-det { margin: 0; font-size: 13.5px; color: var(--ink2); } .pm-det summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; font-weight: 700; color: var(--ink); } .pm-det summary::-webkit-details-marker { display: none; } .pm-det summary .ic { transition: transform .2s; } .pm-det[open] summary .ic { transform: rotate(180deg); }
+.pm-det .pm-dh { font-weight: 400; color: var(--ink2); max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pm-det[open] .pm-dh { display: none; }
+.pm-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; max-width: 520px; margin: 8px 0 2px; padding: 10px 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); } .pm-dl dt { color: var(--ink3); } .pm-dl dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .pmeta { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0; font-size: 13.5px; color: var(--ink2); }
 .pmeta > * + *::before { content: "•"; margin: 0 8px; color: var(--ink3); } .pmeta .pm-art { font-weight: 700; color: var(--ink); font-size: 13.5px; } .pmeta .pm-art:hover { text-decoration: underline; }
 .pmeta button { color: inherit; font: inherit; } .pmeta span button:hover { text-decoration: underline; }
@@ -7595,6 +7598,13 @@ function introHTML(c) {
   return `<div class="intro" id="intro" style="--k:${pcolors(c)[0]}"><div class="in-card"><span class="in-cov" style="${pcovFull(c, 220)}"${covAt(c, 220, 1)}></span><small>${plural(ts.length, 'track')} · ${total(ts)}</small><h1>${esc(c.name)}</h1><p class="in-art">${esc(projArtist(c))}</p>
     ${c.intro.notes ? `<p class="in-notes">${links(c.intro.notes)}</p>` : ''}<button class="btn primary" data-act="intro-enter">Enter ${ico('chevR', 14)}</button></div></div>`;
 }
+/* the Details line under an album or project's name: click it and the label, copyright and the rest open in place, pushing the tracklist down (it never floats over it). Only what is set shows; no details, no line. */
+function projDetailsHTML(c) { if (!c || isFolder(c)) return ''; const m = c.meta || {};
+  const rows = [['Artist', projArtists(c).join(', ')], ['Genre', m.genre], ['Released', c.released && c.targetDate ? fdate(c.targetDate) : ''], ['UPC / EAN', m.upc], ['Catalog no.', m.cat]].filter(r => r[1]);
+  if (!rows.some(r => ['Genre', 'UPC / EAN', 'Catalog no.'].includes(r[0]))) return '';
+  const hint = '';
+  return `<details class="pm-det" data-pmdet="${esc(c.id)}"${(UI.pmDet || new Set()).has(c.id) ? ' open' : ''}><summary>Details${hint ? `<span class="pm-dh">${esc(hint)}</span>` : ''}${ico('chevD', 14)}</summary><dl class="pm-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`; }
+document.addEventListener('toggle', e => { const d = e.target; if (!(d instanceof Element) || !d.matches('details.pm-det')) return; UI.pmDet = UI.pmDet || new Set(); if (d.open) UI.pmDet.add(d.dataset.pmdet); else UI.pmDet.delete(d.dataset.pmdet); }, true);
 function renderProject(m) {
   const c = col(S.colId); if (!c) { S.view = 'library'; return renderLibrary(m); }
   if (isSealed(c)) return renderSealed(m, c); /* sealed: the wrapped cover and Open album; songs, Play and Share come once it is opened */
@@ -7610,6 +7620,7 @@ function renderProject(m) {
       <div class="eyebrow">${isMine(c) ? `<span class="eb-ro">${isVerified(c) ? 'Digital album' : 'Local album'}</span>${ownBadge(c)}` : picker('ctype', '', KINDS, c.type, 'ctype')}${c.remote ? dlBadge(c) : cloudBadge(c)}</div>
       <div class="trow"><input class="title-in" id="p-name" data-cf="name" value="${esc(c.name)}" aria-label="Project name" ${isFrozen(c) ? 'readonly tabindex="-1"' : ''}></div>
       <p class="pmeta">${c.co && c.co.owner && c.co.owner.handle && projArtists(c).length ? `<span class="pm-arts"><button class="pm-art co-own" data-act="co-own" data-k="${esc(c.co.owner.handle)}" title="${esc(c.co.owner.name || c.co.owner.handle)}">${esc(projArtists(c)[0])}</button></span>` : projArtists(c).length ? `<span class="pm-arts">${projArtists(c).map((a, i) => `${i ? '<span class="pm-sep">, </span>' : ''}<button class="pm-art" data-act="proj-art" data-id="${c.id}" data-k="${esc(a)}" title="Open ${esc(a)}'s Artist profile">${esc(a)}</button>`).join('')}</span>` : `<button class="pm-art faint" data-act="proj-artists" data-id="${c.id}">Add artist</button>`}<span>${ts.length} ${ts.length === 1 ? 'song' : 'songs'}${ts.length ? ', ' + total(ts) : ''}${c.verified ? `<button class="vbadge" data-act="verified-info" title="This album is verified by its distributors and is an official release. Your digital token is irreplicable and you retain sole ownership of this copy of this release." aria-label="Verified release">${ico('check', 11)}</button>` : ''}</span>${!fol && relText(c) ? `<span>${esc(relText(c))}</span>` : ''}${c.sequelOf && col(c.sequelOf) ? `<span>Sequel to <button data-act="col" data-id="${c.sequelOf}">${esc(col(c.sequelOf).name)}</button></span>` : ''}</p>
+      ${fol ? '' : projDetailsHTML(c)}
       ${laOk(c) && c.desc ? `<p class="la-desc">${esc(c.desc)}</p>` : ''}
       ${fol ? '' : srvStrip(c)}
       ${ts.length && !fol && !c.released && !isMine(c) ? `<p class="stat"><span><i class="pill st-final"></i>${nF} final</span><span><i class="pill st-demo"></i>${nD} ${nD === 1 ? 'demo' : 'demos'}</span>${nU ? `<span><i class="pill st-unmixed"></i>${nU} unmixed</span>` : ''}</p>` : ''}
