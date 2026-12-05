@@ -1,0 +1,35 @@
+# Porting Compass Music Player: the pipeline
+
+Owner, 2026-12-05: "i want a Samsung smart tv os, firestick tv, PS5/xbox of the app to all be placed in the pipeline."
+
+Every port starts from the phone web app (`backend/token-server/src/mobile.js`, served at `/app`), the same way the iPhone app does (`ios-app/`, see `docs/ios-app.md`). The phone page is built into each app by a build script, with a small native layer per platform. No port ships before 1.0 rules allow it (owner: no releases until Alexis; the iPhone TestFlight build is the one exception).
+
+## Order and status
+| # | Platform | How it's built | Store / install | Status |
+|---|---|---|---|---|
+| 1 | iPhone | Capacitor (`ios-app/`), Xcode on GitHub Actions macOS | TestFlight (internal) | In progress: app built; 3D CD/vinyl editor and cover art editor being ported |
+| 1b | iPad | The same app, desktop layout without the Launcher | TestFlight | Waits for an iPad tester |
+| 2 | Fire TV (Fire Stick) | Capacitor **Android** (`android-app/`, shared with a later Android phone app), Leanback launcher, D-pad | Amazon Appstore; sideload (ADB) for testing | Planned |
+| 3 | Samsung smart TV (Tizen) | Tizen web app (`.wgt`) made from the same page, packaged with the Tizen CLI on GitHub Actions (Linux) | Samsung Seller Office; Developer Mode on the TV for testing | Planned |
+| 4 | Xbox | Windows app (UWP, or WebView2 in a packaged app) for the Xbox "Apps" category | Microsoft Store (Partner Center); Dev Mode on the console for testing | Planned |
+| 5 | PS5 | Media app made with Sony's tools | Needs PlayStation Partners approval: Sony accepts media apps by invitation, not open sign-up | Blocked on Sony approval |
+
+## What every TV and console port needs (shared work, do once)
+- **TV layout ("10-foot" UI):** large type, a focus ring on everything, rows of covers, no hover and no touch. Built once in the page behind a `tv` flag and shared by Fire TV, Samsung, Xbox and PS5.
+- **Remote and controller input:** arrows, OK/Enter, Back (Tizen key 10009, Android KEYCODE_BACK, gamepad B), play/pause and media keys. A focus manager in the page moves between rows and items.
+- **Sign-in on a TV:** no keyboard-friendly Google sign-in. Use a device code: the TV shows a short code and a QR, the phone or computer signs in at `/link`. Worker routes for this go in the admin panel (CLAUDE.md: every online feature gets admin controls) with worker tests.
+- **Playback:** the page's audio with the platform's media session where one exists (Android MediaSession on Fire TV; Tizen AVPlay or HTML audio; Xbox SMTC through Windows).
+- **What's left out on TV:** the editors (CD Creator, cover art), uploads, Messages typing (read only), the Launcher.
+- **3D CD Player:** keep it, at 60 Hz, sized for TV GPUs (`devQ`), with the remote turning the case.
+
+## Per platform notes
+- **Fire TV:** Android API level and a `LEANBACK_LAUNCHER` intent, a TV banner (320 × 180), `android.software.leanback` not required, touchscreen not required. Same Capacitor plugins as iOS where they exist (Filesystem, Status bar is unused on TV).
+- **Samsung (Tizen):** `config.xml` with the TV profile, privileges for internet and media keys (`tizen.tvinputdevice.registerKey`), an author certificate and a Samsung distributor certificate (made in Tizen Studio's Certificate Manager once; kept as GitHub secrets).
+- **Xbox:** Partner Center account, app identity, `Windows.Xbox` device family; Xbox apps must handle the controller's B for back and keep inside the TV-safe area.
+- **PS5:** apply to PlayStation Partners as a media app. Until Sony accepts, nothing can be built or tested.
+
+## Setup the owner will need (when each port starts)
+- Fire TV: an Amazon Developer account (free), a Fire TV Stick with Developer Options (ADB debugging) on.
+- Samsung: a Samsung Account for Seller Office, a Samsung TV with Developer Mode on (Apps › 12345 on the remote).
+- Xbox: a Microsoft Partner Center developer account, an Xbox in Dev Mode (Dev Mode Activation app).
+- PS5: a PlayStation Partners application.
