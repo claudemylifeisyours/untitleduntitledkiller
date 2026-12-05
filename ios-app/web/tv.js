@@ -17,20 +17,17 @@
 
   function boot() {
     const H = document.documentElement; H.classList.add('tv');
-    const bar = document.createElement('nav'); bar.id = 'tvbar';
+    const bar = document.createElement('div'); bar.id = 'tvbar'; bar.setAttribute('role', 'tablist');
     bar.innerHTML = '<span class="tv-logo">Compass Music Player</span>' + [['lib', 'Library'], ['cd', 'CD Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
-      + '<span class="tv-hint" id="tvhint"></span>';
+      ;
     document.body.appendChild(bar);
-    const hint = document.getElementById('tvhint');
     const G = { ring: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg>' };
-    const setHint = h => { hint.innerHTML = h; };
     let tab = 'cd';
     const cd = () => document.getElementById('cd');
     const player = () => { const c = cd(); return c && !c.hidden && !c.classList.contains('grid-on') && !!document.getElementById('cdpp'); };
     const grid = () => { const c = cd(); return c && !c.hidden && c.classList.contains('grid-on'); };
     const sheetOpen = () => { const s = document.getElementById('sheet'); return s && !s.hidden; };
-    const paintTabs = () => { bar.querySelectorAll('[data-tv]').forEach(b => b.classList.toggle('on', b.dataset.tv === tab));
-      setHint(tab === 'cd' ? '<b>◀ ▶</b> Disc <b>▼</b> CD / Vinyl <b>OK</b> Play / pause <b>▲</b> Menu' : '<b>Arrows</b> Move <b>OK</b> Open <b>Back</b> CD Player'); };
+    const paintTabs = () => { bar.querySelectorAll('[data-tv]').forEach(b => b.classList.toggle('on', b.dataset.tv === tab)); };
 
     function go(k) {
       tab = k; paintTabs();
@@ -135,6 +132,12 @@
     if (v) new MutationObserver(() => { if (tab === 'store' && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected)) focusFirst(scope()); }).observe(v, { childList: true });
     const sh = document.getElementById('sheet'); if (sh) new MutationObserver(() => { if (!sh.hidden) setTimeout(() => focusFirst(sh), 30); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
     new MutationObserver(() => { const now = player() ? 'cd' : grid() ? 'lib' : tab === 'store' ? 'store' : tab; if (now !== tab) { tab = now; paintTabs(); } }).observe(cd(), { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    /* the playing song is lit in the CD Player's song list */
+    const lit = () => { const l = document.getElementById('cdlist'); if (!l) return; const here = typeof cdD !== 'undefined' && cdD && Q.rel === cdD.rel && Q.i >= 0;
+      l.querySelectorAll('li').forEach((li, i) => { li.classList.toggle('on', here && i === Q.i); li.classList.toggle('paused', here && i === Q.i && A.paused); }); };
+    ['play', 'pause', 'loadstart'].forEach(ev => A.addEventListener(ev, () => setTimeout(lit, 30)));
+    /* the case gets the whole height: the page frames it between the title and the song line, which sit in the side panel on a TV */
+    new MutationObserver(() => { const t = document.querySelector('#cd > .cap-top'); if (t) { t.classList.remove('cap-top'); t.classList.add('tv-title'); setTimeout(() => dispatchEvent(new Event('resize')), 50); } setTimeout(lit, 30); }).observe(cd(), { childList: true });
     /* the screensaver stays away while music plays */
     const awake = () => N('CompassNative', 'keepOn', { on: !A.paused }).catch(() => { });
     ['play', 'pause', 'ended'].forEach(ev => A.addEventListener(ev, awake));
