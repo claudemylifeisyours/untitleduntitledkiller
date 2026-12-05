@@ -2648,7 +2648,7 @@ html[data-noartsh] { --art-sh: none; }
 .stm-wv u { position: absolute; top: 0; bottom: 0; width: 2px; left: var(--stm-p, 0%); background: var(--acc); pointer-events: none; }
 .stm-ms { min-width: 38px; font-weight: 800; } .stm-ms.on { background: var(--acc); color: var(--onink); }
 .stm-tr { display: flex; align-items: center; gap: 12px; } .stm-seek { flex: 1; min-width: 0; accent-color: var(--acc); } .stm-tr .mono { font-size: 14px; color: var(--ink2); min-width: 86px; text-align: right; }
-.stm-setd { font-weight: 400; color: var(--ink2); font-size: 14px; display: block; max-width: 520px; }
+.stm-setd { font-weight: 400; color: var(--ink2); font-size: 14px; display: block; max-width: 520px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.4; }
 html[data-form="phone"] .stm-row { grid-template-columns: minmax(0, 1fr) auto auto; } html[data-form="phone"] .stm-row .stm-ck { grid-column: 1 / -1; } html[data-form="phone"] .stm-row .stm-wv { grid-column: 1; } html[data-form="phone"] .stm-body { padding: 8px 16px 14px; }
 .stm-flat { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.45; color: var(--ink); } .stm-flat .mono, .stm-flat .stm-tr .mono { font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-variant-numeric: tabular-nums; }
 .stm-flat .stm-row { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 0; grid-template-columns: 96px minmax(0, 1fr) auto auto; } .stm-flat .stm-wv { height: 28px; background: none; border: 0; border-radius: 0; }
