@@ -7689,7 +7689,14 @@ function saveDetails() {
   const list = k => $$(`#modal [data-m="${k}"]`).map(i => i.value.trim()).filter(Boolean);
   if (M.kind === 'proj') {
     const c = col(M.id); if (!c) return closeModal();
-    const oldA = projArtist(c); c.name = v('m-pname') || c.name; c.artists = list('partist'); cdRenameArtist(c.id, oldA, projArtist(c)); c.type = v('m-ptype') || c.type; c.targetDate = isFolder(c) ? null : v('m-pdate') || null; c.released = !isFolder(c) && !!c.targetDate;
+    const oldA = projArtist(c); c.name = v('m-pname') || c.name; c.artists = list('partist'); cdRenameArtist(c.id, oldA, projArtist(c)); { const was = c.type, nt = v('m-ptype') || c.type; /* owner (Dec 5): project <-> folder loses nothing; switching back restores it */
+      if (nt === 'folder' && was !== 'folder') { c.asProj = { type: was, targetDate: c.targetDate || null, released: !!c.released }; c.kids = c.kids || [];
+        ((c.asFolder && c.asFolder.kids) || []).forEach(k => { const x = col(k); if (!x || x.id === c.id || x.parent === c.id) return; if (x.parent) { const o = col(x.parent); if (o && o.kids) o.kids = o.kids.filter(i => i !== k); } x.parent = c.id; if (!c.kids.includes(k)) c.kids.push(k); }); delete c.asFolder; }
+      else if (was === 'folder' && nt !== 'folder') { const ks = (c.kids || []).filter(k => col(k)), g = c.parent && col(c.parent); /* its projects go where the folder is, and come back if it turns into a folder again */
+        ks.forEach(k => { const x = col(k); if (g) { x.parent = g.id; g.kids = g.kids || []; if (!g.kids.includes(k)) g.kids.push(k); } else delete x.parent; }); c.kids = []; if (ks.length) c.asFolder = { kids: ks }; }
+      c.type = nt;
+      if (isFolder(c)) { c.targetDate = null; c.released = false; }
+      else { const P = c.asProj; c.targetDate = v('m-pdate') || (was === 'folder' && P ? P.targetDate : null) || null; c.released = !!c.targetDate && (was === 'folder' && P ? P.released !== false : true); if (was === 'folder') delete c.asProj; } }
     { const d = $('#m-pdesc'); if (d && laOk(c)) c.desc = d.value.trim().slice(0, 400); }
     if (M.x && M.x.isNew) syncApply(c, syncPickVal()); // bh-connect: Sync to cloud or Keep on this computer
     { const f = $('#m-pfmt'); if (f) { const k = f.value === 'vinyl' && !vinHas(c) ? '' : f.value; if (k) c.mainFmt = k; else delete c.mainFmt; vinSet(c, k === 'vinyl'); } }
