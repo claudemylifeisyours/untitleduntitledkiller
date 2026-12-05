@@ -9802,7 +9802,7 @@ function dsgItems(c, did, want) {
 }
 /* bh-covdesign: the cover menu (a project's Cover window, right-click on its cover) puts a cover on a CD or vinyl design.
    Use on CD / Use on vinyl: the cover becomes that design's front (the booklet front, or the vinyl jacket front), the rest of the design stays.
-   */
+   Create CD / vinyl from this cover: a separate copy of the design (the one you pick, else the main one) with this cover as its front. */
 const covFrontLayer = async (src, key) => { const sh = SHEETS[key], full = sh.w + (key === 'vFront' ? 8 : 6), ar = await imgAR(srcs[src]); return { id: uid(), op: 1, rot: 0, type: 'img', src, name: 'Project cover', ar, x: sh.w / 2, y: sh.h / 2, w: Math.max(full, full * ar) }; };
 async function covSetFront(d, covId, vin) {
   const V = vin ? d.vinyl : d, key = vin ? 'vFront' : 'front', src = 'art:' + covId; if (!V || typeof V !== 'object' || !srcs[src]) return false;
@@ -9813,11 +9813,20 @@ function covDsgItems(c, covId) {
   const M = c && !isFolder(c) && !cdNoEdit(c) ? (S.cd.designs || {})[c.id] : null; if (!M || !covId || covId === 'creator' || !srcs['art:' + covId]) return [];
   const all = dsgAll(c), vins = all.filter(d => d.vinyl && typeof d.vinyl === 'object'), cdN = (d, i) => cdCaseName(c, d, i) + (d === M ? ' · Main' : ''), vN = (d, i) => cdCaseName(c, dsgById(c, dsgVo(c, d)) || d, i, true) + (d === M ? ' · Main' : '');
   const list = (act, ds, nm) => ds.map((d, i) => ({ label: nm(d, i), act, id: c.id, k: covId + '/' + d.$.id, icon: 'disc' }));
-    return [{ sep: 1 }, { label: 'Use on CD', icon: 'disc', sub: list('cov-usecd', all, cdN) }, ...(vins.length ? [{ label: 'Use on vinyl', icon: 'disc', sub: list('cov-usevin', vins, vN) }] : [])];
+  const one = (label, act, ds, nm) => ds.length === 1 ? { label, act, id: c.id, k: covId + '/' + ds[0].$.id, icon: 'plus' } : { label, icon: 'plus', sub: list(act, ds, nm) };
+  return [{ sep: 1 }, { label: 'Use on CD', icon: 'disc', sub: list('cov-usecd', all, cdN) }, ...(vins.length ? [{ label: 'Use on vinyl', icon: 'disc', sub: list('cov-usevin', vins, vN) }] : []), { sep: 1 },
+    one('Create CD from this cover', 'cov-newcd', all, cdN), vins.length ? one('Create vinyl from this cover', 'cov-newvin', vins, vN) : { label: 'Create vinyl from this cover', act: 'cov-newvin', id: c.id, k: covId + '/' + M.$.id, icon: 'plus' }];
 }
 async function covToDesign(c, covId, did, vin) { /* Use on CD / Use on vinyl */
   const d = dsgById(c, did); if (!d || cdNoEdit(c)) return; if (!await covSetFront(d, covId, vin)) return toast('That cover is not ready yet');
   dsgDone(c, (vin ? 'Vinyl' : 'CD') + ' front changed in ' + cdCaseName(c, vin ? dsgById(c, dsgVo(c, d)) || d : d, 0, vin));
+}
+async function covNewDesign(c, covId, did, vin) { /* Create CD / vinyl from this cover */
+  const d = dsgById(c, did) || (S.cd.designs || {})[c.id]; if (!d || cdNoEdit(c)) return; const nd = JSON.parse(JSON.stringify(d)), n = Math.max(0, ...dsgAll(c).map(x => x.$.n || 0)) + 1, nm = String(d.$.name || '');
+  if (vin && !nd.vinyl) vinylOf(c, nd); /* a project with no vinyl yet: the copy gets a new one */
+  nd.$ = { id: uid(), name: !nm || /^Design( \d+)?$/i.test(nm) ? 'Design ' + n : (nm + ' (cover)').slice(0, 40), n, cover: null };
+  if (!await covSetFront(nd, covId, vin)) return toast('That cover is not ready yet'); dsgPut(c, nd); (S.cd.fmts = S.cd.fmts || {})[c.id] = 'cd100';
+  dsgDone(c, (vin ? 'New vinyl: ' : 'New CD: ') + cdCaseName(c, nd, 0, vin));
 }
 /* the CD Player's menu: this disc's design, and the project's other designs to make main */
 function dsgPlayerItems(c) {
@@ -23149,7 +23158,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'cov-up': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = null; $('#art').click(); break;
     case 'cov-save': if (UI.covSel === 'creator') { const c = col(UI.modal && UI.modal.id); closeModal(); if (c) artUse(c); break; } { const c = col(UI.modal && UI.modal.id); if (c && UI.covSel && c.cover !== UI.covSel) { c.cover = UI.covSel; designForCover(c); save(); toast('Cover art saved'); } closeModal(); refresh(); break; }
     case 'cov-rep': UI.coverFor = UI.modal.id; UI.covReopen = UI.modal.id; UI.covReplace = k || UI.covSel; $('#art').click(); break;
-    case 'cov-usecd': case 'cov-usevin': { closeCtx(); const [cid, did] = String(k || '').split('/'), c = col(id); if (c) covToDesign(c, cid, did, /vin/.test(a)); break; } /* bh-covdesign */
+    case 'cov-usecd': case 'cov-usevin': case 'cov-newcd': case 'cov-newvin': { closeCtx(); const [cid, did] = String(k || '').split('/'), c = col(id); if (c) (/new/.test(a) ? covNewDesign : covToDesign)(c, cid, did, /vin/.test(a)); break; } /* bh-covdesign */
     case 'cov-opts': { const r = el.getBoundingClientRect(), c = col(UI.modal.id); ctxMenu(r.left, r.bottom + 4, covOptItems(c, k)); break; }
     case 'qd-open': openModal('qdraw', id, {}); break;
     case 'qd-pick': qvPick(k, e); break;
