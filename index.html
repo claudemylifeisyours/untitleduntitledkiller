@@ -4272,6 +4272,7 @@ body.psu-sizing-y, body.psu-sizing-y * { cursor: row-resize !important; user-sel
 /* the tool rail: tool groups (a small corner mark: more tools there), foreground and background colours */
 .ps-tools .pst.psu-tg { position: relative; }
 .ps-tools .pst.psu-tg::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: .6; }
+.ps.psu-arm #psscroll, .ps.psu-arm #cd2d, .ps.psu-arm .cd3d { cursor: crosshair !important; }
 .psu-fgbg { flex: none; position: relative; width: 36px; height: 34px; margin: 4px 0 2px; }
 .psu-fgbg button.c { position: absolute; width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--pt); box-shadow: 0 0 0 1px var(--p2); padding: 0; }
 .psu-fgbg .fg { left: 2px; top: 2px; z-index: 2; } .psu-fgbg .bg { right: 2px; bottom: 0; }
@@ -12890,6 +12891,23 @@ const PSU_PTR = {}; /* tool → { d2, d3, down(e, at), move(e, at), up(e, at) };
 function psuAt(e, P) {
   if (S.cd.view === '3d') { if (!C3) return null; const h = pick(e); if (h) return h; const D = P && P.F; if (D) { const m = x3Sheet(e, D.F); if (m) return { sheet: D.sheet, x: m[0], y: m[1] }; } return null; }
   const cv = $('#cd2d'), p = UI.p2d; if (!cv || !p) return null; const r = cv.getBoundingClientRect(); return { sheet: S.cd.sheet, x: (e.clientX - r.left) / p - BLEED, y: (e.clientY - r.top) / p - BLEED }; }
+/* Alt-click eyedropper (like Photoshop): with a painting, shape or type tool, holding Alt and pressing on the picture samples the colour under the pointer into the foreground colour (dragging keeps sampling) instead of using the tool. Alt-click on a colour chip arms it: the next press on the picture samples into that chip's colour. */
+const PSU_ALTPICK = new Set(['brush', 'eraser', 'bucket', 'grad', 'text', 'rect', 'ellipse', 'shape']);
+const psuAltSample = { move(e, at, P) { if (!at) return; const v = CIE.doc.rgb(at.sheet, at.x, at.y, +(psuTO().pksz || 1)); if (v && v[3] > 8) psuSetColor(P.which || 'fg', psuHex(v[0], v[1], v[2])); psuInfo(e, at); }, up() { save(); } };
+psuAltSample.down = function (e, at, P) { this.move(e, at, P); };
+function psuArm(which) { PSU.arm = which; const ps = $('#ps'); if (ps) ps.classList.add('psu-arm'); toast('Click the picture to take the ' + (which === 'bg' ? 'background' : 'foreground') + ' color from it. Esc cancels.'); }
+function psuDisarm() { PSU.arm = null; const ps = $('#ps'); if (ps) ps.classList.remove('psu-arm'); }
+document.addEventListener('click', e => { const b = e.altKey && e.target instanceof Element && e.target.closest('#ps.psui [data-act="cd-ps-cpick"], #ps.psui [data-act="cd-ps-ct"]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); psuArm(b.dataset.k === 'bg' ? 'bg' : 'fg'); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && PSU.arm) { psuDisarm(); e.stopImmediatePropagation(); } }, true);
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !(e.target instanceof Element) || !cdActive() || S.cd.lock || UI.vw || !$('#ps.psui')) return;
+  const t = e.target, three = S.cd.view === '3d', tool = S.cd.tool || 'move', arm = PSU.arm;
+  if (!arm && !(e.altKey && PSU_ALTPICK.has(tool))) return;
+  const on2 = !three && (t.id === 'cd2d' || t.id === 'psscroll' || t.id === 'cdview'), on3 = three && C3 && t === C3.r.domElement; if (!on2 && !on3) { if (arm && !t.closest('#psumenu, .psu-float, .psu-dock, #pstools')) psuDisarm(); return; }
+  if (on2) { const sc = $('#psscroll'); if (sc) { const q = sc.getBoundingClientRect(); if (e.clientX - q.left >= sc.clientWidth || e.clientY - q.top >= sc.clientHeight) return; } }
+  const at = psuAt(e); if (!at) return; psuDisarm();
+  e.preventDefault(); e.stopImmediatePropagation(); try { t.setPointerCapture(e.pointerId); } catch (er) { }
+  const P = PSU.ptr = { tool: 'altpick', H: psuAltSample, id: e.pointerId, t, sheet: at.sheet, which: arm || 'fg' }; psuAltSample.down(e, at, P); }, true);
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !(e.target instanceof Element) || !cdActive() || S.cd.lock || UI.vw || !$('#ps.psui')) return;
   const t = e.target, three = S.cd.view === '3d', on2 = !three && (t.id === 'cd2d' || t.id === 'psscroll' || t.id === 'cdview'), on3 = three && C3 && t === C3.r.domElement; if (!on2 && !on3) return;
