@@ -11383,12 +11383,24 @@ function drwFolderMenu(kind, c, loc) {
   X.push(...coMenuItems(kind, c, loc, nd));
   if (nd && nd.k === 'trk') X.push({ label: 'Move Up', act: 'cdr-trkup', k: loc, icon: 'up' }, { label: 'Move Down', act: 'cdr-trkdn', k: loc, icon: 'chevD' });
   const canRen = kind === 'f' && (!pre || nd.k === 'trk' || (nd.k === 'ver' && nd.ver !== 'm')), canDel = kind === 'f' && (!pre || (nd.k === 'ver' && nd.ver !== 'm'));
-  return [{ head: kind === 'p' ? c.name : drwLocName(loc) }, { label: 'Open', act: 'cdr-go', k: loc, icon: 'folder', kbd: 'Enter' }, { label: drwPins().includes(loc) ? 'Unpin from Quick access' : 'Pin to Quick access', act: 'cdr-pin', k: loc, icon: 'star' }, ...(kind === 'p' && dwMounted() ? [{ label: 'Open project', act: 'dw-open', id: c.id, icon: 'disc' }] : []), { sep: 1 }, { label: 'New Folder', act: 'cdr-newf', k: loc, icon: 'plus' }, { label: 'Import…', act: 'cdr-import', k: loc, icon: 'import' }, ...X,
+  return menuGroup([{ head: kind === 'p' ? c.name : drwLocName(loc) }, { label: 'Open', act: 'cdr-go', k: loc, icon: 'folder', kbd: 'Enter' }, { label: drwPins().includes(loc) ? 'Unpin from Quick access' : 'Pin to Quick access', act: 'cdr-pin', k: loc, icon: 'star' }, ...(kind === 'p' && dwMounted() ? [{ label: 'Open project', act: 'dw-open', id: c.id, icon: 'disc' }] : []), { sep: 1 }, { label: 'New Folder', act: 'cdr-newf', k: loc, icon: 'plus' }, { label: 'Import…', act: 'cdr-import', k: loc, icon: 'import' }, ...X,
     ...(drwClipKind({ kind, c: c.id, k: loc }) === 'folder' ? [{ sep: 1 }, { label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }] : DRW.clip ? [{ sep: 1 }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: loc, icon: 'paste', kbd: 'Ctrl+V' }] : []),
     { sep: 1 }, { label: 'Change icon…', act: 'cdr-icon', k: loc, icon: 'image' }, ...(drwPaid() ? [{ label: 'Keep on this computer', act: 'cdr-keep', k: loc, icon: drwKept(c, P.fid || null) ? 'check' : null }] : []),
     ...(canRen || canDel ? [{ sep: 1 }, ...(canRen ? [{ label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }] : []), ...(canDel ? [{ label: 'Delete', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 }] : [])] : []),
-    { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: loc, icon: 'save' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, ...(kind === 'p' && hid ? [{ label: 'Restore Removed Assets (' + hid + ')', act: 'cdr-restore', k: c.id, icon: 'undo' }] : [])];
+    { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: loc, icon: 'save' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, ...(kind === 'p' && hid ? [{ label: 'Restore Removed Assets (' + hid + ')', act: 'cdr-restore', k: c.id, icon: 'undo' }] : [])], DRW_FGROUPS, ['cdr-del']);
 }
+/* owner (Dec 5): every menu compact; related things sit in a submenu. Groups go where their first member was; a group of one stays a plain row;
+   `last` rows (Delete) go to the bottom after a divider; doubled or loose dividers are dropped. */
+const DRW_AGROUPS = [['New', 'plus', ['cdr-newf', 'cdr-import']], ['Edit', 'edit', ['cdr-clipx', 'cdr-clipc', 'cdr-clipv', 'cdr-ren']],
+  ['File', 'folder', ['co-ver', 'cdr-show', 'cdr-copy']], ['Organize', 'tag', ['cdr-tags', 'Assign to Part']]];
+const DRW_FGROUPS = [['New', 'plus', ['cdr-newf', 'cdr-import', 'cdr-newver', 'cdr-addlink', 'cdr-linkproj', 'cdr-addaudio', 'cdr-addinst']],
+  ['Edit', 'edit', ['cdr-clipx', 'cdr-clipv', 'cdr-ren', 'cdr-trkup', 'cdr-trkdn']], ['Folder', 'folder', ['cdr-icon', 'cdr-keep', 'cdr-zip', 'cdr-copy', 'cdr-restore']]];
+function menuGroup(items, groups, last = []) {
+  const is = (x, keys) => keys.includes(x.act) || keys.includes(x.label), out = [], G = groups.map(([label, icon, keys]) => ({ label, icon, keys, sub: [], at: -1 })), tail = [];
+  for (const x of items.filter(Boolean)) { if (x.head || x.sep) { out.push(x); continue; } if (last.length && is(x, last)) { tail.push(x); continue; }
+    const g = G.find(g => is(x, g.keys)); if (!g) { out.push(x); continue; } if (g.at < 0) { g.at = out.length; out.push(g); } g.sub.push(x); }
+  const res = out.map(x => G.includes(x) ? (x.sub.length === 1 ? x.sub[0] : { label: x.label, icon: x.icon, sub: x.sub }) : x).concat(tail.length ? [{ sep: 1 }, ...tail] : []);
+  return res.filter((x, i, A) => !x.sep || (i > 0 && !A[i - 1].sep && !A[i - 1].head && i < A.length - 1)); }
 function drwMenu(t) {
   const tile = t.closest('#cdrgrid [data-kind]');
   if (tile) { const T = { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k }, c = col(T.c); if (T.kind === 't') { drwSelect(T); DRW.ctx = null; return [{ head: drwLocName(T.k) }, { label: 'Open', act: 'cdr-go', k: T.k, icon: 'folder', kbd: 'Enter' }, { label: drwPins().includes(T.k) ? 'Unpin from Quick access' : 'Pin to Quick access', act: 'cdr-pin', k: T.k, icon: 'star' }, { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: T.k, icon: 'save' }]; } if (!c) return null; if (!(DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)))) drwSelect(T); DRW.ctx = T;
@@ -11399,14 +11411,14 @@ function drwMenu(t) {
     if (/^(cdd|vnd)$/.test(a.type)) return [{ head: a.name }, { label: 'Open in Creator', act: 'cdr-open', icon: 'disc', kbd: 'Enter' }, { label: 'Export…', act: 'cdr-export', icon: 'save' }, ...(dsgItems(c, a.did, a.type === 'vnd' ? 'vin' : 'cd').length ? [{ sep: 1 }, ...dsgItems(c, a.did, a.type === 'vnd' ? 'vin' : 'cd')] : []), { sep: 1 }, { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }]; /* a view of the Creator's design: nothing to rename, delete or move here (bh-cdlink: but it can be made main, linked or duplicated) */
     const mn = DRW.multi.size > 1 && DRW.multi.has(drwMKey(T.c, T.k)) ? DRW.multi.size : 1, sendable = /^(upload|file)$/.test(a.type) && drwOf(c).ups.some(u => u.src === a.src), clipable = sendable || (a.type === 'daw' && !!a.L), mvI = clipable ? drwMoveItems(a) : [];
     const isCov = a.type === 'cover' && a.src.startsWith('art:'), covK = isCov ? a.src.slice(4) : '', covIn = isCov && (S.cloud && S.cloud.on) && cloudCols().includes(c);
-    return [{ head: a.name }, ...(isCov ? [{ label: 'Open Cover', act: 'cdr-open', icon: 'image', kbd: 'Enter' }, ...srcLinkItems(c, 'cover:' + covK), { label: covIn ? 'Saved to cloud' : 'Save to cloud', act: 'cdr-cloud', icon: covIn ? 'check' : 'upload', disabled: covIn }, { sep: 1 }] : []), oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: isCov ? undefined : 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
+    return menuGroup([{ head: a.name }, ...(isCov ? [{ label: 'Open Cover', act: 'cdr-open', icon: 'image', kbd: 'Enter' }, ...srcLinkItems(c, 'cover:' + covK), { label: covIn ? 'Saved to cloud' : 'Save to cloud', act: 'cdr-cloud', icon: covIn ? 'check' : 'upload', disabled: covIn }, { sep: 1 }] : []), oth ? { label: a.type === 'file' || drwNoPath(a) ? 'Save a Copy…' : 'Open', act: 'cdr-open', icon: a.type === 'link' ? 'link' : 'play', kbd: 'Enter' } : { label: dwPlaceLabel(a, SHEETS[S.cd.sheet]), act: 'cdr-place', icon: a.type === 'audio' ? 'play' : 'plus', kbd: isCov ? undefined : 'Enter', disabled: dwOut() ? false : !!S.cd.lock }, { sep: 1 },
       { label: 'New Folder', act: 'cdr-newf', k: at, icon: 'folder' }, { label: 'Import…', act: 'cdr-import', k: at, icon: 'import' }, { sep: 1 },
       ...(sendable ? [{ label: mn > 1 ? 'Send ' + mn + ' files to…' : 'Send to…', act: 'cdr-sendto', icon: 'share' }] : []), { label: 'Export…', act: 'cdr-export', icon: 'save' }, { sep: 1 },
       ...(clipable ? [{ label: 'Cut', act: 'cdr-clipx', icon: 'cut', kbd: 'Ctrl+X' }, { label: 'Copy', act: 'cdr-clipc', icon: 'copy', kbd: 'Ctrl+C' }] : []), ...(DRW.clip ? [{ label: 'Paste', act: 'cdr-clipv', k: at, icon: 'paste', kbd: 'Ctrl+V' }] : []), ...(mvI.length ? [{ label: 'Move to', icon: 'move', sub: mvI }] : []), ...(clipable || DRW.clip ? [{ sep: 1 }] : []),
       { label: 'Rename', act: 'cdr-ren', icon: 'edit', kbd: 'F2' }, { label: /^(upload|file|link)$/.test(a.type) ? 'Delete' : a.type === 'daw' ? 'Unlink' : 'Remove from Drawer', act: 'cdr-del', icon: 'trash', kbd: 'Delete', danger: 1 },
       ...(a.type === 'daw' && a.L && a.L.pk && (a.L.vers || []).length > 1 ? [{ label: 'Change version…', act: 'co-ver', id: a.tid, k: a.li, icon: 'vers' }] : []),
       { label: 'Show in Folder', act: 'cdr-show', icon: 'folder' }, { label: 'Copy Path', act: 'cdr-copy', icon: 'copy' }, { sep: 1 },
-      { label: 'Edit Tags…', act: 'cdr-tags', icon: 'tag' }, { label: 'Assign to Part', icon: 'disc', sub: drwPartItems(a) }]; }
+      { label: 'Edit Tags…', act: 'cdr-tags', icon: 'tag' }, { label: 'Assign to Part', icon: 'disc', sub: drwPartItems(a) }], DRW_AGROUPS, ['cdr-del']); }
   const tn = t.closest('.cdr-tn, .cdr-crumb'); const loc = tn ? tn.dataset.drop : DRW.loc, P = drwParse(loc);
   if (!P.c) { DRW.ctx = null; const c = cdCol(); return c ? [{ head: P.kind ? DRW_KINDS.find(k => k[0] === P.kind)[1] : 'Content Drawer' }, { label: 'New Folder in ' + c.name, act: 'cdr-newf', k: c.id, icon: 'plus' }, { label: 'Import into ' + c.name + '…', act: 'cdr-import', k: c.id, icon: 'import' }, { sep: 1 }, { label: 'Export as zip…', act: 'cdr-zip', k: P.kind ? 'T:' + P.kind : '', icon: 'save' }] : null; }
   DRW.ctx = { kind: P.fid && !DRW_SYS[P.fid] ? 'f' : 'p', c: P.c.id, k: loc }; return drwFolderMenu(DRW.ctx.kind, P.c, loc);
@@ -18261,7 +18273,7 @@ function renderFlScreen(m) {
 function flMenu(f, tab) {
   const m = flMark(f), name = f.split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, ''), isDef = S.flNewDef && flKey(S.flNewDef.path) === flKey(f);
   const collab = tab !== 'tpl' && typeof window.coSendForCollab === 'function' ? [{ label: 'Send for collaboration…', act: 'fl-collab', k: f, icon: 'share' }, ...(/\.zip$/i.test(f) ? [] : [{ label: 'Zipped loop packages are recommended: they include every sample.', disabled: true }])] : [];
-  return [{ head: name }, ...(/\.zip$/i.test(f) ? collab : []),
+  return menuGroup([{ head: name }, ...(/\.zip$/i.test(f) ? collab : []),
     ...(tab === 'tpl' ? [] : [{ label: 'Open in FL Studio', act: 'fl-proj', k: f, icon: 'play' }]),
     { label: 'New project from this', act: 'fl-newfrom', k: f, icon: 'plus' },
     { label: 'Rename…', act: 'fl-rename', k: f, icon: 'edit' }, { sep: 1 },
@@ -18271,7 +18283,8 @@ function flMenu(f, tab) {
     m.hide ? { label: 'Unhide', act: 'fl-unhide', k: f, icon: 'eye' } : { label: 'Hide', act: 'fl-hide', k: f, icon: 'eye' },
     { label: 'Remove from list…', act: 'fl-remove', k: f, icon: 'trash' }, { sep: 1 },
     ...(/\.zip$/i.test(f) ? [] : collab),
-    { label: 'Show in folder', act: 'fl-reveal', k: f, icon: 'folder' }];
+    { label: 'Show in folder', act: 'fl-reveal', k: f, icon: 'folder' }], [['Organize', 'star', ['fl-star', 'fl-setdef', 'fl-tpl-def', 'fl-hide', 'fl-unhide', 'fl-remove']],
+    ['Share', 'share', ['fl-collab', 'Zipped loop packages are recommended: they include every sample.']]]); /* owner (Dec 5): compact menus */
 }
 /* every Compass link follows a renamed project: song links (and so the Content Drawer), recent and default lists, marks */
 function flRemap(r) {
@@ -24719,24 +24732,20 @@ function layerMenu(L) {
   return [{ head: n > 1 ? n + ' layers selected' : layerName(L) + (lk ? ' (locked)' : '') },
     { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: MOD + 'Z', disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: MOD + 'Shift+Z', disabled: !H.redo.length }, { sep: 1 },
     { label: n > 1 ? 'Duplicate layers' : 'Duplicate layer', act: 'cd-dup', icon: 'copy', kbd: MOD + 'J' },
-    { label: 'Group layers', act: 'cd-group', icon: 'folder', kbd: MOD + 'G' }, ...(gr ? [{ label: 'Ungroup', act: 'cd-ungroup', icon: 'folder', kbd: MOD + 'Shift+G' }] : []),
     { label: 'Copy', act: 'cd-copy', icon: 'copy', kbd: MOD + 'C' }, { label: 'Cut', act: 'cd-cut', icon: 'cut', kbd: MOD + 'X', disabled: lk },
-    { label: 'Paste', act: 'cd-paste', icon: 'paste', kbd: MOD + 'V', disabled: !UI.cdClip }, { sep: 1 },
-    { label: lk ? 'Unlock layer' : 'Lock layer', act: 'cd-lockl', id: L.id, icon: lk ? 'unlock' : 'lock', kbd: MOD + '/' },
-    { label: L.hidden ? 'Show layer' : 'Hide layer', act: 'cd-eye', id: L.id, icon: 'eye', kbd: MOD + ',' },
-    { label: 'Rename layer…', act: 'cd-rename', id: L.id, icon: 'edit' }, { label: 'Blending options…', act: 'cd-lstyle', icon: 'edit' },
-    { label: L.clip ? 'Release Clipping Mask' : 'Create Clipping Mask', act: 'cd-ps-clip', icon: 'psClip', kbd: 'Alt+' + MOD + 'G', disabled: lk }, /* owner (Dec 5): in the layer menu too */
-    ...(L.type === 'text' ? [{ label: 'Edit text', act: 'cd-edittext', icon: 'type', disabled: lk }] : [{ label: 'Replace image…', act: 'cd-replimg', id: L.id, icon: 'image', disabled: lk }]), ...(L.so ? [{ label: 'Edit contents', act: 'cd-so-open', id: L.id, icon: 'edit', disabled: lk }] : []), { sep: 1 },
-    { label: 'Bring to front', act: 'cd-front', icon: 'front', kbd: MOD + 'Shift+]' }, { label: 'Bring forward', act: 'cd-up', id: L.id, icon: 'up', kbd: MOD + ']' },
-    { label: 'Send backward', act: 'cd-down', icon: 'down', kbd: MOD + '[' }, { label: 'Send to back', act: 'cd-back', icon: 'back', kbd: MOD + 'Shift+[' }, { sep: 1 },
-    { label: 'Center on panel', act: 'cd-center', icon: 'move', disabled: lk }, { label: 'Fill panel', act: 'cd-fill', icon: 'expand', disabled: lk },
-    { label: 'Rotate 90°', act: 'cd-rot90', icon: 'orbit', disabled: lk }, { label: 'Flip horizontal', act: 'cd-flipx', icon: 'flipx', disabled: lk }, { label: 'Flip vertical', act: 'cd-flipy', icon: 'flipy', disabled: lk }, { sep: 1 },
+    { label: 'Paste', act: 'cd-paste', icon: 'paste', kbd: MOD + 'V', disabled: !UI.cdClip }, { sep: 1 }, /* owner (Dec 5): compact menus, related things in submenus */
+    { label: 'Layer', icon: 'vers', sub: [{ label: lk ? 'Unlock layer' : 'Lock layer', act: 'cd-lockl', id: L.id, icon: lk ? 'unlock' : 'lock', kbd: MOD + '/' },
+    { label: L.hidden ? 'Show layer' : 'Hide layer', act: 'cd-eye', id: L.id, icon: 'eye', kbd: MOD + ',' }, { label: 'Rename layer…', act: 'cd-rename', id: L.id, icon: 'edit' }, { label: 'Blending options…', act: 'cd-lstyle', icon: 'edit' }, { sep: 1 }, { label: 'Group layers', act: 'cd-group', icon: 'folder', kbd: MOD + 'G' }, ...(gr ? [{ label: 'Ungroup', act: 'cd-ungroup', icon: 'folder', kbd: MOD + 'Shift+G' }] : []), { label: L.clip ? 'Release Clipping Mask' : 'Create Clipping Mask', act: 'cd-ps-clip', icon: 'psClip', kbd: 'Alt+' + MOD + 'G', disabled: lk }, ...(L.type === 'text' ? [{ label: 'Edit text', act: 'cd-edittext', icon: 'type', disabled: lk }] : [{ label: 'Replace image…', act: 'cd-replimg', id: L.id, icon: 'image', disabled: lk }]), ...(L.so ? [{ label: 'Edit contents', act: 'cd-so-open', id: L.id, icon: 'edit', disabled: lk }] : [])] },
+    { label: 'Arrange', icon: 'front', sub: [{ label: 'Bring to front', act: 'cd-front', icon: 'front', kbd: MOD + 'Shift+]' }, { label: 'Bring forward', act: 'cd-up', id: L.id, icon: 'up', kbd: MOD + ']' },
+    { label: 'Send backward', act: 'cd-down', icon: 'down', kbd: MOD + '[' }, { label: 'Send to back', act: 'cd-back', icon: 'back', kbd: MOD + 'Shift+[' }] },
+    { label: 'Transform', icon: 'move', sub: [{ label: 'Center on panel', act: 'cd-center', icon: 'move', disabled: lk }, { label: 'Fill panel', act: 'cd-fill', icon: 'expand', disabled: lk },
+    { label: 'Rotate 90°', act: 'cd-rot90', icon: 'orbit', disabled: lk }, { label: 'Flip horizontal', act: 'cd-flipx', icon: 'flipx', disabled: lk }, { label: 'Flip vertical', act: 'cd-flipy', icon: 'flipy', disabled: lk }] }, { sep: 1 },
     { label: n > 1 ? 'Delete layers' : 'Delete layer', act: 'cd-del', id: L.id, icon: 'trash', kbd: 'Del', danger: 1, disabled: lk && n < 2 }];
 }
 function panelMenu(sheet, at) {
   const three = S.cd.view === '3d';
   UI.ctxAt = at ? { sheet, x: at.x, y: at.y } : null;
-  return [{ head: SHEETS[sheet].name },
+  return menuGroup([{ head: SHEETS[sheet].name },
     { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: MOD + 'Z', disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: MOD + 'Shift+Z', disabled: !H.redo.length }, { sep: 1 },
     { label: at ? 'Paste here' : 'Paste', act: at ? 'cd-pastehere' : 'cd-paste', icon: 'paste', kbd: MOD + 'V', disabled: !UI.cdClip },
     { label: at ? 'New text here' : 'New text layer', act: at ? 'cd-texthere' : 'cd-addtext', icon: 'type' },
@@ -24746,7 +24755,9 @@ function panelMenu(sheet, at) {
     ...(insOn(design(cdCol())) && design(cdCol())[sheet] ? [{ label: design(cdCol())[sheet].off ? 'Show the insert' : 'Leave panel blank', act: 'cd-ieye', k: sheet, icon: 'eye' }] : []), /* bh-blank-panels */
     ...(three ? [{ sep: 1 }, { label: S.cd.open ? 'Close case' : 'Open case', act: 'cd-open', icon: 'cube' }, { label: S.cd.discOut ? 'Put disc back' : 'Remove disc', act: 'cd-disc', icon: 'disc' }, { label: 'Reset view', act: 'cd-resetview', icon: 'repeat' }] : [{ sep: 1 }, { label: 'Fit on screen', act: 'cd-zoom', k: 'fit', icon: 'expand', kbd: MOD + '0' }]),
     ...faceItems(sheet),
-    { label: S.cd.lock ? 'Turn editing on' : 'View only', act: 'cd-lock', icon: 'lock' }];
+    { label: S.cd.lock ? 'Turn editing on' : 'View only', act: 'cd-lock', icon: 'lock' }], [ /* owner (Dec 5): compact menus */
+    ['Add', 'plus', ['cd-texthere', 'cd-addtext', 'cd-addimg', 'cd-addcover']], ['Panel', 'folder', ['cd-bgsel', 'cd-ieye', 'cd-facepng', 'cd-facesmart']],
+    ['View', 'cube', ['cd-open', 'cd-disc', 'cd-resetview', 'cd-zoom']]]);
 }
 /* the disc face's own rows (the disc and the vinyl labels): a picture of the face, and its layers folded into one smart object */
 const faceItems = sheet => SHEETS[sheet] && SHEETS[sheet].disc ? [{ sep: 1 }, { label: 'Export image…', act: 'cd-facepng', k: sheet, icon: 'image' }, { label: 'Convert to smart object', act: 'cd-facesmart', k: sheet, icon: 'psNewL' }, { sep: 1 }] : [];
@@ -25274,7 +25285,7 @@ function projectMenu(c) { if (isFolder(c)) return folderMenu(c); /* bh-folders: 
 /* the project ⋯ / right-click menu, compact: the everyday actions stay on top, the rest is grouped into a few submenus */
 const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol', 'ctx-newver', 'la-back']);
 const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then these seven, then Delete */
-  ['Share', 'share', ['shr-open', 'sp-send', 'co-open', 'sb-ppmenu']],
+  ['Share', 'share', ['shr-open', 'co-send', 'sp-send', 'co-open', 'sb-ppmenu']],
   ['New edition', 'disc', ['ctx-deluxe', 'ctx-sequel']],
   ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'ut-open', 'look-open', 'cov-open']],
   ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd', 'ctx-editany', 'lib3d-one']],
@@ -25996,8 +26007,10 @@ function sxLayerMenu(L) {
   const lk = !!L.locked, m = { 'cd-dup': ['cd-sx-dup'], 'cd-del': ['cd-sx-del'], 'cd-front': ['cd-sx-move', 'front'], 'cd-back': ['cd-sx-move', 'back'], 'cd-up': ['cd-sx-move', 'up'], 'cd-down': ['cd-sx-move', 'down'],
     'cd-lockl': ['cd-sx-lock'], 'cd-eye': ['cd-sx-lhide'], 'cd-undo': ['cd-sx-undo'], 'cd-redo': ['cd-sx-redo'], 'cd-edittext': ['cd-sx-edit'], 'cd-replimg': ['cd-sx-replace'], 'cd-rot90': ['cd-sx-turn'], 'cd-center': ['cd-sx-center'] };
   const drop = new Set(['cd-group', 'cd-ungroup', 'cd-lstyle', 'cd-ps-clip', 'cd-rename']);
-  return layerMenu(L).filter(x => !x.act || !drop.has(x.act)).map(x => { const r = x.act && m[x.act]; if (!r) return x; const o = { ...x, act: r[0] }; if (r[1]) o.k = r[1]; if (x.id) o.id = x.id; return o; })
-    .flatMap(x => x.act === 'cd-sx-turn' ? [x, { label: 'Straighten', act: 'cd-sx-straight', icon: 'repeat', disabled: lk || !L.rot }] : [x]);
+  const tidy = a => a.filter((x, i, A) => !x.sep || (i > 0 && !A[i - 1].sep && i < A.length - 1)); /* no doubled or loose dividers once items are dropped */
+  const walk = list => tidy(list.filter(x => !x.act || !drop.has(x.act)).map(x => { if (x.sub) return { ...x, sub: walk(x.sub) }; const r = x.act && m[x.act]; if (!r) return x; const o = { ...x, act: r[0] }; if (r[1]) o.k = r[1]; if (x.id) o.id = x.id; return o; })
+    .flatMap(x => x.act === 'cd-sx-turn' ? [x, { label: 'Straighten', act: 'cd-sx-straight', icon: 'repeat', disabled: lk || !L.rot }] : [x]).filter(x => !x.sub || x.sub.some(y => !y.sep))); /* submenus walked too (owner: compact menus) */
+  return walk(layerMenu(L));
 }
 function sxCtxPick(L) { const f = findLayer(L.id); if (!f) return false; if (!selLayers().includes(L)) cdPick(f.sheet, [L.id]); sxPanel(); return true; }
 function sxMove(L, how) { const f = findLayer(L.id); if (!f) return; H.t = 0; const bl = sxBlocks(f.sd), i = bl.findIndex(b => b.includes(L)); if (i < 0) return;
