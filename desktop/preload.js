@@ -16,6 +16,7 @@ if (location.protocol === 'compass-plugin:') {
   storage: dirs => ipcRenderer.invoke('tp-storage', dirs),
   sounds: { dir: () => ipcRenderer.invoke('tp-sounds-dir'), open: () => ipcRenderer.invoke('tp-sounds-open') },
   pdir: { def: () => ipcRenderer.invoke('tp-pdir-default'), pick: cur => ipcRenderer.invoke('tp-pdir-pick', cur), write: (dir, files) => ipcRenderer.invoke('tp-pdir-write', dir, files), open: dir => ipcRenderer.invoke('tp-pdir-open', dir) },
+  stems: { info: () => ipcRenderer.invoke('tp-stems-info'), run: chunk => ipcRenderer.invoke('tp-stems-run', chunk), release: () => ipcRenderer.invoke('tp-stems-release') }, // Split stems… (stems-main.js)
   proj: { pick: daw => ipcRenderer.invoke('tp-proj-pick', daw), open: (f, exe) => ipcRenderer.invoke('tp-proj-open', f, exe), reveal: f => ipcRenderer.invoke('tp-proj-reveal', f) },
   flProj: { create: o => ipcRenderer.invoke('tp-fl-proj-create', o), info: (f, dirs) => ipcRenderer.invoke('tp-fl-proj-info', f, dirs || []), rename: (f, name, dirs) => ipcRenderer.invoke('tp-fl-proj-rename', f, name, dirs || []) },
   flTpl: { list: dirs => ipcRenderer.invoke('tp-fl-templates', dirs || []), newFrom: (tpl, exe) => ipcRenderer.invoke('tp-fl-newfrom', tpl, exe) },

@@ -455,6 +455,7 @@ app.whenReady().then(() => {
     if (zipped) return { ok: false, error: "Compass Music Player can't find FL Studio. Use Add DAW in the Launcher, then try again." }; // Windows would open the zip in Explorer instead
     const err = await shell.openPath(file); return err ? { ok: false, error: err } : { ok: true };
   }
+  require('./stems-main').register(ipcMain); // Split stems…: onnxruntime-node, DirectML or the processor
   require('./flproj-main').register(ipcMain, { flUserDir, flTemplates, open: flOpenFile }); // Launcher › New FL Studio project and Rename
   ipcMain.handle('tp-paths-exist', (e, list) => (Array.isArray(list) ? list : []).slice(0, 2000).map(f => { try { return G.localPathOk(f) && fs.existsSync(f); } catch (err) { return false; } }));
   ipcMain.handle('tp-fl-templates', (e, extra) => { try { return flTemplates(extra); } catch (err) { return []; } });
