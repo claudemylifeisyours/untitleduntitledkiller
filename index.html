@@ -5461,7 +5461,7 @@ function cdEditAny(c) {
 }
 const cdLink = c => c && c.cdOnly && c.linkTo ? S.cols.find(x => x.id === c.linkTo) : null; // a standalone CD's linked project
 const coverObj = c => c && c.covers && c.covers.find(x => x.id === c.cover);
-const artOf = c => { const cv = coverObj(c), u = cv && (srcs['thumb:' + cv.id] || srcs['art:' + cv.id]); if (u) return u; const src = c && (c.copyOf || c.linkTo) && !(c.covers || []).length ? col(c.copyOf || c.linkTo) : null; return src && src !== c ? artOf(src) : u; }; // a CD copy with no cover of its own shows the original's
+const artOf = c => { const cv = coverObj(c), u = cv && (srcs['thumb:' + cv.id] || srcs['art:' + cv.id]); if (u) return u; if (c && !(c.covers || []).length && artHas(c)) { const k = creCov(c); if (k) { if (!k.src) k.want = 1; return k.src || u; } } /* its own Creator cover art wins over the linked project's cover (a blank cover linked in Package showed the other project's cover) */ const src = c && (c.copyOf || c.linkTo) && !(c.covers || []).length ? col(c.copyOf || c.linkTo) : null; return src && src !== c ? artOf(src) : u; }; // a CD copy with no cover of its own shows the original's
 const artFull = c => { const cv = coverObj(c); return cv && srcs['art:' + cv.id]; };
 /* ---------- display images: everything the app shows is a display copy (webp at one fixed quality, 128/256/512/1024 px), decoded ahead and kept in memory, so no picture is ever seen loading.
    The original file stays untouched in storage for export, the CD Creator and print sheets, and uploads (artFull and the art: files). All limits are here. ---------- */
@@ -21541,7 +21541,7 @@ async function replaceCover(c, oldId, blob) {
 function creCov(c) { if (!c || !artHas(c)) return null; const K = UI.creCov = UI.creCov || {}, key = c.id + ':' + (c.mod || 0) + ':' + JSON.stringify(S.cd.designs[c.id].art).length, hit = K[c.id];
   if (hit && hit.key === key) return hit;
   const o = K[c.id] = { id: 'creator', key, src: hit && hit.src || '' };
-  artRender(c, 600, 'png').then(b => { if (!b || K[c.id] !== o) return; o.src = URL.createObjectURL(b); if (UI.modal && UI.modal.kind === 'covers' && UI.modal.id === c.id) openModal('covers', c.id); }).catch(() => { });
+  artRender(c, 600, 'png').then(b => { if (!b || K[c.id] !== o) return; o.src = URL.createObjectURL(b); if (o.want) { o.want = 0; clearTimeout(creCov.t); creCov.t = setTimeout(refresh, 60); } if (UI.modal && UI.modal.kind === 'covers' && UI.modal.id === c.id) openModal('covers', c.id); }).catch(() => { });
   return o; }
 /* a cover's name: the file it came from ("SMM CONCEPT COVER"); its kind line says which cover it is in upload order ("Cover 1"); no file name: "Cover 1" (owner) */
 function covLabel(c, cv) { const L = (c.covers || []).map((x, i) => [x, i]).sort((a, b) => (a[0].added || 0) - (b[0].added || 0) || a[1] - b[1]), n = L.findIndex(([x]) => x.id === cv.id) + 1;
