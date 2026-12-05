@@ -11392,9 +11392,9 @@ function drwFolderMenu(kind, c, loc) {
 /* owner (Dec 5): every menu compact; related things sit in a submenu. Groups go where their first member was; a group of one stays a plain row;
    `last` rows (Delete) go to the bottom after a divider; doubled or loose dividers are dropped. */
 const DRW_AGROUPS = [['New', 'plus', ['cdr-newf', 'cdr-import']], ['Edit', 'edit', ['cdr-clipx', 'cdr-clipc', 'cdr-clipv', 'cdr-ren']],
-  ['File', 'folder', ['co-ver', 'cdr-show', 'cdr-copy']], ['Organize', 'tag', ['cdr-tags', 'Assign to Part']]];
-const DRW_FGROUPS = [['New', 'plus', ['cdr-newf', 'cdr-import', 'cdr-newver', 'cdr-addlink', 'cdr-linkproj', 'cdr-addaudio', 'cdr-addinst']],
-  ['Edit', 'edit', ['cdr-clipx', 'cdr-clipv', 'cdr-ren', 'cdr-trkup', 'cdr-trkdn']], ['Folder', 'folder', ['cdr-icon', 'cdr-keep', 'cdr-zip', 'cdr-copy', 'cdr-restore']]];
+  ['File', 'folder', ['co-ver', 'cdr-show', 'cdr-copy']]];
+const DRW_FGROUPS = [['New', 'plus', ['cdr-newf', 'cdr-import']],
+  ['Edit', 'edit', ['cdr-clipx', 'cdr-clipv', 'cdr-ren']], ['Move', 'move', ['cdr-trkup', 'cdr-trkdn']], ['Folder', 'folder', ['cdr-icon', 'cdr-keep', 'cdr-zip', 'cdr-copy', 'cdr-restore']]];
 function menuGroup(items, groups, last = []) {
   const is = (x, keys) => keys.includes(x.act) || keys.includes(x.label), out = [], G = groups.map(([label, icon, keys]) => ({ label, icon, keys, sub: [], at: -1 })), tail = [];
   for (const x of items.filter(Boolean)) { if (x.head || x.sep) { out.push(x); continue; } if (last.length && is(x, last)) { tail.push(x); continue; }

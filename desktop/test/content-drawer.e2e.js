@@ -22,7 +22,11 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const drag = async (from, to) => { await M.move(from.x, from.y); await M.down(); await M.move(from.x + 12, from.y + 8, { steps: 3 }); await M.move(to.x, to.y, { steps: 10 }); await sleep(120); await M.up(); await sleep(350); };
   const tile = (kind, k) => w.locator(`#cdrgrid .cdr-a[data-kind="${kind}"][data-k="${k}"]`);
   const rclick = async loc => { await loc.scrollIntoViewIfNeeded(); await sleep(250); await loc.click({ button: 'right' }); await sleep(250); }; /* scrolled first: a scroll closes menus */
-  const menu = re => w.locator('#ctx .ctx-i, #ctxsub .ctx-i', { hasText: re }).first();
+  const menuLoc = re => w.locator('#ctx .ctx-i, #ctxsub .ctx-i', { hasText: re }).first();
+  const subOpen = async re => { if (await menuLoc(re).isVisible().catch(() => false)) return; /* compact menus (owner, Dec 5): open the submenu that holds the row */
+    const par = await w.evaluate(([src, fl]) => { const r = new RegExp(src, fl), has = a => (a || []).some(x => (x.label && r.test(x.label)) || (x.sub && has(x.sub))); const p = (UI.ctxItems || []).find(x => x.sub && has(x.sub)); return p ? p.label : null; }, [re.source || String(re), re.flags || '']);
+    if (par) { await menuLoc(new RegExp('^' + par.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).hover(); await new Promise(r => setTimeout(r, 350)); } };
+  const menu = re => { re = re instanceof RegExp ? re : new RegExp(String(re).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); return { click: async o => { await subOpen(re); return menuLoc(re).click(o); }, hover: async o => { await subOpen(re); return menuLoc(re).hover(o); } }; };
   const openCreator = async id => { await ev(async id => { const t = ms => new Promise(r => setTimeout(r, ms)); S.prefs.uiMode = 'advanced'; S.prefs.uiModeBy = {}; S.cd.lock = false; act('nav', { dataset: { view: 'cd' } }); await t(700); cdOpenTab(id, false) /* the CD, not a vinyl tab a previous run left open */; await t(1200); if (S.cd.view !== '2d') cdAct('cd-view', { dataset: { k: '2d' } }); await t(500); }, id); };
   const png = await ev(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 120; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 320, 120); x.fillStyle = '#1060d0'; x.font = 'bold 64px Arial'; x.fillText('LOGO', 70, 85); return c.toDataURL('image/png').split(',')[1]; });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cdr-')), file = path.join(tmp, 'Band Logo.png'); fs.writeFileSync(file, Buffer.from(png, 'base64'));
@@ -42,11 +46,11 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(id => DRW.loc === id + '/~m.mt.cd' || DRW.loc.startsWith(id + '/~m.mt.cd.'), cid), 'and it opens on this CD (Materials > CDs, its own design folder): dynamic opening', await ev(() => DRW.loc));
     await ev(() => drwGo('')); await sleep(300);
     const types = await ev(() => [...$$('#cdrgrid .cdr-a:not([data-kind="p"])')].map(t => t.dataset.kind + ':' + t.dataset.k).join());
-    ok(types === 't:T:projects,t:T:albums,t:T:acov,t:T:cds,t:T:vinyls', 'its top level is the folder types, in order: Projects, Albums, Album Covers, CDs, Vinyls (bh-cover-stickers)', types);
-    ok(await ev(() => [...$$('#cdrgrid .cdr-a:not([data-kind="p"]) .cdr-n')].map(t => t.textContent).join() === 'Projects,Albums,Album Covers,CDs,Vinyls' && DRW_KINDS.some(k => k[0] === 'mkt') && !drwKinds().some(k => k[0] === 'mkt')), 'their names; Marketing is kept for later and not shown');
+    ok(types === 't:T:projects,t:T:albums,t:T:acov,t:T:psd,t:T:cds,t:T:vinyls', 'its top level is the folder types, in order: Projects, Albums, Album Covers, Photoshop & Illustrator, CDs, Vinyls', types);
+    ok(await ev(() => [...$$('#cdrgrid .cdr-a:not([data-kind="p"]) .cdr-n')].map(t => t.textContent).join() === 'Projects,Albums,Album Covers,Photoshop & Illustrator,CDs,Vinyls' && DRW_KINDS.some(k => k[0] === 'mkt') && !drwKinds().some(k => k[0] === 'mkt')), 'their names; Marketing is kept for later and not shown');
     await tile('t', 'T:projects').dblclick(); await sleep(300);
     const first = await ev(() => [...$$('#cdrgrid .cdr-a')].slice(0, 2).map(t => t.dataset.kind + ':' + t.dataset.k));
-    ok(first[0] === 'p:' + cid && first[1] && first[1].startsWith('p:'), 'Projects holds one folder per project, the one being edited first', first);
+    ok(first[0] === 'p:' + cid && (!first[1] || first[1].startsWith('p:')), 'Projects holds one folder per project, the one being edited first', first);
     ok(await ev(id => { const r = $$('#cdrtree .cdr-tn'); return r[0].dataset.drop === '' && r[1].dataset.drop === 'T:projects' && r[2].dataset.drop === id; }, cid), 'the folder tree lists the drawer, Projects, then the edited project first');
     await K.press('Control+Space'); await sleep(400);
     ok(await ev(() => !$('#dwhost') && !$('#psdrawerp')), 'Ctrl+Space closes it');

@@ -22,8 +22,12 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
   const ev = (f, a) => w.evaluate(f, a), K = w.keyboard;
   const rclick = async loc => { await loc.scrollIntoViewIfNeeded(); await sleep(250); await loc.click({ button: 'right' }); await sleep(250); };
-  const menu = re => w.locator('#ctx .ctx-i, #ctxsub .ctx-i', { hasText: re }).first();
-  const menuItems = () => ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => { const c = e.cloneNode(true); c.querySelectorAll('kbd').forEach(k => k.remove()); return c.textContent.trim().replace(/\s+/g, ' '); }));
+  const menuLoc = re => w.locator('#ctx .ctx-i, #ctxsub .ctx-i', { hasText: re }).first();
+  const subOpen = async re => { if (await menuLoc(re).isVisible().catch(() => false)) return; /* compact menus (owner, Dec 5): open the submenu that holds the row */
+    const par = await w.evaluate(([src, fl]) => { const r = new RegExp(src, fl), has = a => (a || []).some(x => (x.label && r.test(x.label)) || (x.sub && has(x.sub))); const p = (UI.ctxItems || []).find(x => x.sub && has(x.sub)); return p ? p.label : null; }, [re.source || String(re), re.flags || '']);
+    if (par) { await menuLoc(new RegExp('^' + par.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).hover(); await new Promise(r => setTimeout(r, 350)); } };
+  const menu = re => { re = re instanceof RegExp ? re : new RegExp(String(re).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); return { click: async o => { await subOpen(re); return menuLoc(re).click(o); }, hover: async o => { await subOpen(re); return menuLoc(re).hover(o); } }; };
+  const menuItems = () => ev(() => { const f = a => (a || []).flatMap(x => x.sep || x.head ? [] : [x.label, ...(x.sub ? f(x.sub) : [])]); return f(UI.ctxItems); }); /* top rows and the rows inside their submenus (compact menus) */
   const tileOf = loc => w.locator(`#cdrgrid .cdr-a[data-k="${loc}"]`);
   const names = () => ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a .cdr-n')].map(e => e.textContent));
   const go = async loc => { await ev(l => drwGo(l), loc); await sleep(250); };
@@ -72,7 +76,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     ok((await names()).join() === '01 Third Song,02 Intro,03 Second Song', 'reordering the tracklist reorders the folders and renumbers them', await names());
     await ev(id => { trk(id).title = 'Opener'; save(); refresh(); renderPsDrawer(); }, T0); await sleep(300);
     ok((await names()).includes('02 Opener') && !(await names()).some(n => /Intro/.test(n)), 'renaming a song in the tracklist renames its folder');
-    await rclick(tileOf(loc('tr.' + e0))); const tm = await menuItems(); ok(tm.includes('Move Up') && tm.includes('Move Down') && tm.includes('Rename'), 'a track folder can move and be renamed', tm); await menu(/^Move Down/).click(); await sleep(400);
+    await rclick(tileOf(loc('tr.' + e0))); const tm = await menuItems(); ok(tm.includes('Move') && (tm.includes('Edit') || tm.includes('Rename')), 'a track folder can move and be renamed (Move and Edit submenus)', tm); await menu(/^Move$/).hover(); await sleep(350); await menu(/^Move Down/).click(); await sleep(400);
     ok((await names()).join() === '01 Third Song,02 Second Song,03 Opener' && await ev(c => trk(col(c).tracks[2]).title === 'Opener', cid), 'Move Down in the drawer reorders the real tracklist');
     await tileOf(loc('tr.' + e0)).click(); await K.press('F2'); await sleep(250); await K.press('Control+A'); await K.type('03 Intro again'); await K.press('Enter'); await sleep(400);
     ok(await ev(id => trk(id).title === 'Intro again', T0) && (await names()).includes('03 Intro again'), 'renaming the folder renames the song (the number is the tracklist’s)', await names());
