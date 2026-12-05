@@ -16,6 +16,8 @@
 // Signed in = a Firebase ID token in "Authorization: Bearer ...".
 
 import { adminPage } from './admin.js';
+import { friendsRoute, socialAdmin } from './friends.js'; // C1
+import { vaultRoute } from './vault.js'; // C7
 import { redeemPage } from './redeem-page.js'; // the page a code-pack QR opens: /redeem
 import { packsRoute } from './packs.js'; // wholesale code packs: /v1/me/packs, printable sheets, admin void (src/packs.js)
 import { artistsSite } from './artists-site.js'; // Music Store for Artists: /artists
@@ -220,6 +222,8 @@ async function route(req, env, ctx) {
   { const pr = await profilesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), coverLink: id => coverLink(env, id) }); if (pr) return pr; } // profiles, follows, blocks (src/profiles.js; some work signed out)
   { const hr = await hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }); if (hr) return hr; } // Compass Connect (src/hub.js); checks sign-in itself
   { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
+  { const fr = await friendsRoute(req, env, p, m, { firebaseUser, json, fail }); if (fr) return fr; } // C1: friends = mutual follows (src/friends.js)
+  { const vr = await vaultRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (vr) return vr; } // C7: group chat storage (src/vault.js)
   { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself
   { const sr = await soundcloudRoute(req, env, p, m, { firebaseUser, json, fail }); if (sr) return sr; } // bh-linkadd
   { const ur = await untitledRoute(req, env, p, m, { firebaseUser, json, fail }); if (ur) return ur; } // Match to an Untitled link (src/untitled.js); the peek checks sign-in itself, its cover link is signed
@@ -295,7 +299,8 @@ async function route(req, env, ctx) {
   if (p.startsWith('/v1/admin/')) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
-    { const fa = await featuresAdmin(env, p, m, body, user, { json, fail }, audit); if (fa) return fa; } // the Features switch (src/features.js)
+    { const fa = await featuresAdmin(env, p, m, body, user, { json, fail }, audit); if (fa) return fa; }
+    { const so = await socialAdmin(env, p, m, body, user, { json, fail }, audit); if (so) return so; } // C1 / C2: friends and private comments (src/friends.js) // the Features switch (src/features.js)
     { const sh = await shareAdminRoute(env, p, m, body, url, { json, fail }); if (sh) return sh; } // Share links: modes, owners, followers, take down (src/follow.js)
     { const cr = await collabAdminRoute(env, p, m, body, { json, fail }); if (cr) return cr; } // Collaboration section of the admin panel (src/collab.js)
     { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)

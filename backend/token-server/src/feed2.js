@@ -22,7 +22,7 @@
 // and only when they may see the post. #hashtags link to a search for them (GET /v1/search?q=%23tag finds that tag exactly).
 // Everything is rate-limited per account like the routes in posts.js, and follows its post's visibility (posts.js `visible`).
 import { hit, slowDown } from './limits.js';
-import { COLS, NOBLOCK, SEEN, PAGE, postsOut, visible, cleanText, idOk } from './posts.js';
+import { COLS, NOBLOCK, SEEN, PAGE, postsOut, visible, cleanText, idOk, socialRules } from './posts.js';
 import { mutesOn, notMuted } from './profiles.js';
 import { firstLink, linkPreview } from './linkpreview.js';
 
@@ -144,7 +144,7 @@ export async function profileTab(env, viewer, row, tab, cursor, page) {
     const out = await timeline(env, viewer, { posts: 'x.uid = ?5 AND x.reply_to IS NULL', reposts: 'r.uid = ?5' }, [row.uid], cursor);
     if (!cursor && row.pinned) { const pins = []; for (const pid of pinList(row.pinned)) { const pr = await visible(env, viewer, pid); if (pr && pr.uid === row.uid) { const [pp] = await postsOut(env, [pr], viewer); pp.pinned = true; pins.push(pp); } } if (pins.length) { out.pinned = pins[0]; out.pins = pins; } } // pinned = the first, for older apps; pins = all (up to 3)
     return out; }
-  if (tab === 'replies') return page(env, viewer, 'x.uid = ?5 AND x.reply_to IS NOT NULL AND x.thread_of IS NULL', [row.uid], cursor);
+  if (tab === 'replies') { if (viewer !== row.uid && (await socialRules(env)).privateComments) return { posts: [], next: null, hidden: true }; return page(env, viewer, 'x.uid = ?5 AND x.reply_to IS NOT NULL AND x.thread_of IS NULL', [row.uid], cursor); } // C2: someone's comments are private
   if (tab === 'media') return page(env, viewer, 'x.uid = ?5 AND x.media IS NOT NULL', [row.uid], cursor);
   if (tab === 'songs') return page(env, viewer, 'x.uid = ?5 AND x.song IS NOT NULL', [row.uid], cursor);
   if (tab === 'likes') { if (viewer !== row.uid) return { error: 'Likes are private', status: 403 }; return byAction(env, viewer, 'post_likes', cursor); }

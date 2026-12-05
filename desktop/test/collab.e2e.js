@@ -73,7 +73,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   ok('the Collaborators panel opens', await until(O, () => !!document.querySelector('#coov .co-dlg') && /Collaborators/.test(document.querySelector('#coov').textContent) && !!document.querySelector('#co-role')));
   ok('the owner publishes the project (what collaborators can see) to the worker', await until(O, () => /up to date/.test((document.querySelector('#co-msg') || {}).textContent || ''), null, 30000));
   const pid = (await db.prepare('SELECT id FROM collab_projects').first()).id;
-  ok('the project is registered on the server and its areas are published', !!pid && (await mf.getR2Bucket('FILES').then(async R => (await R.list({ prefix: `collab/${pid}/area/` })).objects.length)) === 10);
+  ok('the project is registered on the server and its areas are published', !!pid && (await mf.getR2Bucket('FILES').then(async R => (await R.list({ prefix: `collab/${pid}/area/` })).objects.length)) === 11);
 
   /* ---------- invite by link ---------- */
   ok('role presets: the list has the seven roles and Shared project (the preset used by Send for collaboration)', await ev(O, () => [...document.querySelectorAll('#co-role option')].map(o => o.textContent).join() === 'Engineer,Producer,Graphic Artist,Manager,Label,Songwriter,Collaborator,Shared project'));
@@ -140,7 +140,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await both(O, 'collaborators-closed');
   await O.w.click('.co-mem[data-co-m="ueddie01"] .co-mn'); await O.w.click('.co-mem[data-co-m="ugina001"] [data-act="co-tog"]');
   ok('clicking a card (or its arrow) opens it', await until(O, () => document.querySelectorAll('.co-mem.open').length === 2));
-  ok('the panel lists both people with role and a grid of the ten areas', await until(O, () => document.querySelectorAll('.co-mem').length === 2 && document.querySelectorAll('.co-mem')[0].querySelectorAll('[data-co-area]').length === 10));
+  ok('the panel lists both people with role and a grid of the eleven areas', await until(O, () => document.querySelectorAll('.co-mem').length === 2 && document.querySelectorAll('.co-mem')[0].querySelectorAll('[data-co-area]').length === 11));
   const grid = await ev(O, () => { const m = [...document.querySelectorAll('.co-mem')].find(x => /Eddie/.test(x.textContent)); return Object.fromEntries([...m.querySelectorAll('[data-co-area]')].map(s => [s.dataset.coArea, s.value])); });
   ok('Eddie\'s grid is the Engineer preset', grid.songs === 'contribute' && grid.demos === 'view' && grid.instrumentals === 'export' && grid.audio === 'contribute' && grid.coverart === 'hidden' && grid.tracklist === 'view', grid);
   await both(O, 'collaborators-panel');

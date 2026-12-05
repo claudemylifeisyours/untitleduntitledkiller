@@ -38,24 +38,25 @@
 // Open verses (next phase) reuse all of this: a member grant may be scoped to one item (scope_item), and a contribution may arrive from a
 // separate recipient project (source 'openverse', src_project) and target an item (item) with a time offset / marker.
 import { readObj, hit, clientIp, parseRange } from './limits.js';
+import { friendsOf } from './friends.js'; // C1 / C4
 import { account, limitOf, take, giveBack, removeOnce, enforced, tierAtLeast, hasPro, tierOf } from './cloud.js';
 
-export const AREAS = ['songs', 'demos', 'instrumentals', 'audio', 'projectfiles', 'coverart', 'cds', 'marketing', 'tracklist', 'lyrics'];
-export const AREA_NAMES = { songs: 'Songs', demos: 'Demos', instrumentals: 'Instrumentals', audio: 'Audio / stems', projectfiles: 'Project files', coverart: 'Cover Art', cds: 'CDs & Vinyls', marketing: 'Marketing', tracklist: 'Tracklist & info', lyrics: 'Lyrics & notes' };
+export const AREAS = ['songs', 'demos', 'instrumentals', 'audio', 'projectfiles', 'coverart', 'cds', 'marketing', 'tracklist', 'lyrics', 'videos']; // C4/C8: 'videos' = the project's Video Disc assets the owner permits
+export const AREA_NAMES = { songs: 'Songs', demos: 'Demos', instrumentals: 'Instrumentals', audio: 'Audio / stems', projectfiles: 'Project files', coverart: 'Cover Art', cds: 'CDs & Vinyls', marketing: 'Marketing', tracklist: 'Tracklist & info', lyrics: 'Lyrics & notes', videos: 'Video Disc assets' };
 export const LEVELS = ['hidden', 'view', 'export', 'contribute'];
 const LV = { hidden: 0, view: 1, export: 2, contribute: 3 };
 const H = 'hidden', V = 'view', X = 'export', C = 'contribute';
 const preset = (...l) => Object.fromEntries(AREAS.map((a, i) => [a, l[i]]));
-//                                  songs demos inst audio pfile cover cds  mkt  trk lyr
+//                                  songs demos inst audio pfile cover cds  mkt  trk lyr  vid
 export const ROLES = {
-  engineer: { name: 'Engineer', levels: preset(C, V, X, C, C, H, H, H, V, V) },
-  producer: { name: 'Producer', levels: preset(C, C, C, C, C, H, H, H, V, V) },
-  graphic: { name: 'Graphic Artist', levels: preset(H, H, H, H, H, C, C, C, V, H) },
-  manager: { name: 'Manager', levels: preset(V, V, V, H, H, V, V, C, V, V) },
-  label: { name: 'Label', levels: preset(X, V, X, H, H, X, X, X, V, V) },
-  songwriter: { name: 'Songwriter', levels: preset(V, C, X, H, H, H, H, H, V, C) },
-  collaborator: { name: 'Collaborator', levels: preset(H, H, H, H, H, H, H, H, V, H) },
-  shared: { name: 'Shared project', levels: preset(X, H, X, X, X, X, H, H, V, V) }, // "Send for collaboration": the songs, stems, loop package, cover, details and lyrics, all downloadable
+  engineer: { name: 'Engineer', levels: preset(C, V, X, C, C, H, H, H, V, V, H) },
+  producer: { name: 'Producer', levels: preset(C, C, C, C, C, H, H, H, V, V, H) },
+  graphic: { name: 'Graphic Artist', levels: preset(H, H, H, H, H, C, C, C, V, H, V) },
+  manager: { name: 'Manager', levels: preset(V, V, V, H, H, V, V, C, V, V, V) },
+  label: { name: 'Label', levels: preset(X, V, X, H, H, X, X, X, V, V, X) },
+  songwriter: { name: 'Songwriter', levels: preset(V, C, X, H, H, H, H, H, V, C, H) },
+  collaborator: { name: 'Collaborator', levels: preset(H, H, H, H, H, H, H, H, V, H, H) },
+  shared: { name: 'Shared project', levels: preset(X, H, X, X, X, X, H, H, V, V, H) }, // videos: only when the owner ticks "Video Disc assets" (C4) // "Send for collaboration": the songs, stems, loop package, cover, details and lyrics, all downloadable
 };
 const keyOk = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9:_.-]{1,120}$/.test(k);
 const idOk = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s);
@@ -124,6 +125,10 @@ export async function collabPublic(req, env, p, m, { json, fail }) {
   { const sm = p.match(/^\/v1\/collab\/s\/([A-Za-z0-9_.-]+)$/); if (sm && m === 'GET') {
     if (!env.FILES || !(await collabOn(env))) return fail(503, 'Collaboration is off');
     const x = await checkLink(env, sm[1]); if (!x) return fail(403, 'This link has expired');
+    if (x.t === 'pv') { // C6: an invite's preview: the invite must still be usable by its person (or they joined since)
+      const inv = await env.DB.prepare('SELECT * FROM collab_invites WHERE id = ? AND project = ?').bind(x.i, x.p).first(), pr = await env.DB.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(x.p).first(); if (!inv || !pr) return fail(404, 'Not found');
+      const mem = await access(env, x.p, x.u); if (!mem && inviteProblem(inv, x.u)) return fail(404, 'Not found');
+      const r = await fileFor(env, req, mem || { pr, owner: false, levels: cleanLevels(jp(inv.levels, {})), scope: inv.scope_item || null }, x.k, false); return r || fail(404, 'Not found'); }
     const acc = await access(env, x.p, x.u); if (!acc) return fail(404, 'Not found'); // a removed member's links stop working at once
     if (x.t === 'cf') { const c = await env.DB.prepare('SELECT * FROM collab_contribs WHERE id = ? AND project = ?').bind(x.c, x.p).first(); if (!c || !(await contribOk(env, acc, c, x.u))) return fail(404, 'Not found'); return (await contribFileResp(env, acc, c, jp(c.files, []).find(f => f.n === x.n))) || fail(404, 'Not found'); }
     const r = await fileFor(env, req, acc, x.k, !!x.x); return r || fail(404, 'Not found'); } }
@@ -148,7 +153,7 @@ async function memberView(env, acc, uid) {
   const folders = (await env.DB.prepare('SELECT * FROM collab_folders WHERE project = ? AND member = ? AND locked = 0').bind(pid, uid).all()).results.filter(f => levelOf(acc, f.area) >= 3 && inScope(acc, f.item));
   const mine = (await env.DB.prepare('SELECT * FROM collab_contribs WHERE project = ? AND member = ? ORDER BY created DESC LIMIT 500').bind(pid, uid).all()).results.filter(c => folders.some(f => f.id === c.folder) || c.source === 'openverse');
   const who = await people(env, [acc.pr.owner, uid]), kids = acc.pr.kind === 'folder' ? await folderKids(env, pid) : [];
-  return { id: pid, kind: acc.pr.kind || 'project', parent: acc.pr.parent || null, children: kids, name: acc.pr.name, artist: acc.pr.artist, owner: who[acc.pr.owner], me: { uid, role: acc.role, levels: shown, scope: acc.scope || null, pic: who[uid].avatar },
+  return { id: pid, kind: acc.pr.kind || 'project', parent: acc.pr.parent || null, children: kids, name: acc.pr.name, artist: acc.pr.artist, owner: who[acc.pr.owner], me: { uid, role: acc.role, levels: shown, scope: acc.scope || null, pic: who[uid].avatar, mode: acc.m && acc.m.mode === 'copy' ? 'copy' : 'live' }, versions: await versionsOf(env, pid, uid),
     areas, folders: folders.map(f => ({ id: f.id, area: f.area, name: f.name, item: f.item })), contribs: mine.map(c => contribOut(c)) };
 }
 async function ownerView(env, acc) {
@@ -159,8 +164,9 @@ async function ownerView(env, acc) {
   const con = (await db.prepare("SELECT * FROM collab_contribs WHERE project = ? AND status != 'draft' ORDER BY COALESCE(submitted, created) DESC LIMIT 1000").bind(pid).all()).results;
   const who = await people(env, [acc.pr.owner, ...mem.map(x => x.uid), ...inv.map(i => i.to_uid), ...con.map(c => c.member)]), now = Date.now();
   return { id: pid, kind: acc.pr.kind || 'project', parent: acc.pr.parent || null, children: acc.pr.kind === 'folder' ? await folderKids(env, pid) : [], colId: acc.pr.col_id, name: acc.pr.name, artist: acc.pr.artist, owner: who[acc.pr.owner], isOwner: true,
-    members: mem.map(x => ({ ...who[x.uid], role: x.role, levels: cleanLevels(jp(x.levels, {})), scope: x.scope_item || null, joined: x.joined, contribs: con.filter(c => c.member === x.uid).length })),
-    invites: inv.filter(i => !i.expires || i.expires > now).map(i => ({ id: i.id, kind: i.kind, role: i.role, levels: cleanLevels(jp(i.levels, {})), scope: i.scope_item || null, to: i.to_uid ? who[i.to_uid] : null, created: i.created, expires: i.expires, uses: i.uses })),
+    versions: await versionsOf(env, pid, null), adds: await addsOf(env, pid),
+    members: mem.map(x => ({ ...who[x.uid], mode: x.mode === 'copy' ? 'copy' : 'live', role: x.role, levels: cleanLevels(jp(x.levels, {})), scope: x.scope_item || null, joined: x.joined, contribs: con.filter(c => c.member === x.uid).length })),
+    invites: inv.filter(i => !i.expires || i.expires > now).map(i => ({ id: i.id, kind: i.kind, mode: i.mode === 'copy' ? 'copy' : 'live', role: i.role, levels: cleanLevels(jp(i.levels, {})), scope: i.scope_item || null, to: i.to_uid ? who[i.to_uid] : null, created: i.created, expires: i.expires, uses: i.uses })),
     folders: fol.map(f => ({ id: f.id, area: f.area, name: f.name, member: f.member, item: f.item, locked: !!f.locked })), contribs: con.map(c => ({ ...contribOut(c), by: who[c.member] })) };
 }
 
@@ -173,12 +179,12 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
   if (p === '/v1/collab/status' && m === 'GET') return json({ on: true, enforced: enforced(env), areas: AREAS.map(a => ({ id: a, name: AREA_NAMES[a] })), levels: LEVELS, roles: Object.entries(ROLES).map(([id, r]) => ({ id, name: r.name, levels: r.levels })) });
   if (p === '/v1/collab/mine' && m === 'GET') {
     const own = (await db.prepare('SELECT * FROM collab_projects WHERE owner = ? ORDER BY updated DESC').bind(uid).all()).results;
-    const shared = (await db.prepare("SELECT p.*, m.role, m.levels, m.scope_item, m.joined FROM collab_members m JOIN collab_projects p ON p.id = m.project WHERE m.uid = ? AND m.state = 'active' ORDER BY m.joined DESC").bind(uid).all()).results;
+    const shared = (await db.prepare("SELECT p.*, m.role, m.levels, m.scope_item, m.joined, m.mode FROM collab_members m JOIN collab_projects p ON p.id = m.project WHERE m.uid = ? AND m.state = 'active' ORDER BY m.joined DESC").bind(uid).all()).results;
     const inFolder = shared.filter(s => s.kind === 'folder').map(s => s.id), kids = inFolder.length ? (await db.prepare(`SELECT p.*, m.role, m.levels, m.scope_item, m.joined FROM collab_projects p JOIN collab_members m ON m.project = p.parent AND m.uid = ?1 AND m.state = 'active' AND m.scope_item IS NULL WHERE p.parent IN (${inFolder.map(() => '?').join(',')}) ORDER BY p.created`).bind(uid, ...inFolder).all()).results : [];
     shared.push(...kids); const who = await people(env, shared.map(s => s.owner));
     const counts = await Promise.all(own.map(async o => ({ m: (await db.prepare("SELECT COUNT(*) n FROM collab_members WHERE project = ? AND state = 'active'").bind(o.id).first()).n, c: (await db.prepare("SELECT COUNT(*) n FROM collab_contribs WHERE project = ? AND status IN ('pending', 'partial')").bind(o.id).first()).n })));
     return json({ owned: own.map((o, i) => ({ id: o.id, kind: o.kind || 'project', parent: o.parent || null, colId: o.col_id, name: o.name, members: counts[i].m, pending: counts[i].c })),
-      shared: shared.map(s => ({ id: s.id, kind: s.kind || 'project', parent: s.parent || null, upd: Math.max(s.updated || 0, s.joined || 0), pkAt: levelOf({ owner: false, levels: cleanLevels(jp(s.levels, {})) }, 'projectfiles') >= 1 ? s.pk_at || null : null, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
+      shared: shared.map(s => ({ id: s.id, mode: s.mode === 'copy' ? 'copy' : 'live', kind: s.kind || 'project', parent: s.parent || null, upd: Math.max(s.updated || 0, s.joined || 0), pkAt: levelOf({ owner: false, levels: cleanLevels(jp(s.levels, {})) }, 'projectfiles') >= 1 ? s.pk_at || null : null, name: s.name, artist: s.artist, owner: who[s.owner], role: s.role, levels: cleanLevels(jp(s.levels, {})), scope: s.scope_item || null, joined: s.joined })) });
   }
   if (p === '/v1/collab/projects' && m === 'POST') {
     const b = await readObj(req); if (!idOk(b.colId)) return fail(400, 'Bad project');
@@ -196,6 +202,19 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
     const inv = await inviteByCode(env, new URL(req.url).searchParams.get('code')); const bad = inviteProblem(inv, uid); if (bad) return fail(bad[0], bad[1]);
     const pr = await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(inv.project).first(), who = await people(env, [pr.owner]);
     return json({ project: pr.name, kind: pr.kind || 'project', artist: pr.artist, owner: who[pr.owner], role: inv.role, levels: cleanLevels(jp(inv.levels, {})), scope: inv.scope_item || null, expires: inv.expires });
+  }
+  /* C6: a card's audio preview before accepting: a short signed link to the first song the invite would show (its Songs level must be View or more) */
+  if (p === '/v1/collab/invites/preview-audio' && m === 'POST') {
+    if (await hit(env, uid + ':collab-pv', 60, 60e3)) return fail(429, 'Slow down a little');
+    const b = await readObj(req), inv = b.code ? await inviteByCode(env, b.code) : idOk(b.invite) ? await db.prepare('SELECT * FROM collab_invites WHERE id = ?').bind(b.invite).first() : null;
+    if (inv && !b.code && (inv.kind !== 'social' || inv.to_uid !== uid)) return fail(404, 'No such invite');
+    const pr = inv && await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(inv.project).first(); if (!pr) return fail(404, 'No such invite');
+    const member = await access(env, pr.id, uid); if (!member) { const bad = inviteProblem(inv, uid); if (bad) return fail(bad[0], bad[1]); }
+    const acc = member || { pr, owner: false, levels: cleanLevels(jp(inv.levels, {})), scope: inv.scope_item || null };
+    if (levelOf(acc, 'songs') < 1) return fail(403, 'The songs are not part of this invite');
+    const it = (filterArea(acc, await readArea(env, pr.id, 'songs')).items || []).find(i => (i.files || []).some(f => /^audio\//.test(f.type || '')));
+    const f = it && it.files.find(x => /^audio\//.test(x.type || '')); if (!f) return fail(404, 'No song to preview yet');
+    return json({ title: it.title || '', url: '/v1/collab/s/' + await signLink(env, { t: 'pv', p: pr.id, i: inv.id, k: f.key, u: uid, e: now + 10 * 60e3 }) });
   }
   if (p === '/v1/collab/invites/mine' && m === 'GET') {
     const rows = (await db.prepare("SELECT i.*, p.name, p.owner, p.kind kind_p FROM collab_invites i JOIN collab_projects p ON p.id = i.project WHERE i.to_uid = ? AND i.state = 'open' ORDER BY i.created DESC LIMIT 100").bind(uid).all()).results.filter(i => !i.expires || i.expires > now), who = await people(env, rows.map(r => r.owner));
@@ -215,6 +234,7 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
     if (inv.kind === 'link') { const was = await db.prepare("SELECT state FROM collab_members WHERE project = ? AND uid = ?").bind(pr.id, uid).first(); if (was && was.state === 'removed') return fail(403, 'The owner removed you from this project. Ask them to invite you again.'); } // a link does not bring a removed person back
     const upd = await db.prepare("UPDATE collab_invites SET uses = uses + 1, state = CASE WHEN kind = 'social' THEN 'accepted' ELSE state END, accepted_by = ? WHERE id = ? AND state = 'open' AND (max_uses IS NULL OR uses < max_uses)").bind(uid, inv.id).run(); if (!upd.meta.changes) return fail(410, 'This invite has already been used');
     await db.prepare("INSERT INTO collab_members (project, uid, role, levels, scope_item, scope_kind, state, joined) VALUES (?, ?, ?, ?, ?, ?, 'active', ?) ON CONFLICT(project, uid) DO UPDATE SET role = excluded.role, levels = excluded.levels, scope_item = excluded.scope_item, scope_kind = excluded.scope_kind, state = 'active', joined = excluded.joined, ended = NULL").bind(pr.id, uid, inv.role, inv.levels, inv.scope_item, inv.scope_kind, now).run();
+    await db.prepare('UPDATE collab_members SET mode = ? WHERE project = ? AND uid = ?').bind(inv.mode === 'copy' ? 'copy' : 'live', pr.id, uid).run().catch(() => null); // P1: live or copy, as the owner chose
     const who = await people(env, [uid]); await notify(env, pr.owner, pr.id, 'joined', uid, (who[uid].name || 'Someone') + ' joined ' + pr.name + ' as ' + (ROLES[inv.role] ? ROLES[inv.role].name : 'a collaborator'));
     return json({ ok: true, id: pr.id, name: pr.name, kind: pr.kind || 'project', parent: pr.parent || null });
   }
@@ -278,16 +298,42 @@ export async function collabRoute(req, env, user, p, m, { json, fail }) {
       await notify(env, mm[1], pid, 'role', null, 'Your access to ' + acc.pr.name + ' changed'); return json({ ok: true }); } } }
   if (rest === 'invites' && m === 'POST') {
     const no = ownerOnly(); if (no) return no; if (!(await planOk(env, uid))) return fail(402, 'Collaboration needs a paid plan for the project owner.');
-    const b = await readObj(req), role = ROLES[b.role] || b.role === 'custom' ? b.role : null; if (!role) return fail(400, 'Pick a role'); if (b.kind !== 'link' && b.kind !== 'social') return fail(400, 'Say link or social');
+    const b = await readObj(req), role = ROLES[b.role] || b.role === 'custom' ? b.role : null; if (!role) return fail(400, 'Pick a role'); if (b.kind !== 'link' && b.kind !== 'social' && b.kind !== 'friends') return fail(400, 'Say link, social or friends');
+    const mode = b.mode === 'copy' ? 'copy' : 'live'; // P1: one shared project (live) or their own copy (copy)
+    if (b.kind === 'friends') { // C4: send to Friends: every friend, or the chosen ones. Each must be a friend (mutual follow) right now (C1)
+      const all = await friendsOf(env, uid), ok = new Set(all.map(f => f.uid)), want = b.all === true ? [...ok] : (Array.isArray(b.toUids) ? b.toUids.filter(uidOk) : []).slice(0, 200);
+      if (!want.length) return fail(400, b.all === true ? 'You have no friends yet. Friends are people who follow each other.' : 'Pick at least one friend');
+      const not = want.filter(x => !ok.has(x)); if (not.length) return json({ error: 'Only friends (people who follow each other) can be sent a project this way', code: 'not_friends', uids: not }, 403);
+      const levels = b.levels && typeof b.levels === 'object' ? cleanLevels(b.levels) : ROLES[role].levels, days = Math.min(90, Math.max(0, +b.days || 30)), expires = days ? now + days * 864e5 : null, out = [];
+      for (const to of want) { const have = await access(env, pid, to); if (have) { out.push({ uid: to, member: true }); continue; }
+        const id = 'ci_' + rid(10); await db.prepare('INSERT INTO collab_invites (id, project, kind, hash, to_uid, role, levels, scope_item, scope_kind, created_by, created, expires, max_uses, mode) VALUES (?, ?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, ?, 1, ?)').bind(id, pid, 'social', to, role, JSON.stringify(levels), uid, now, expires, mode).run();
+        await notify(env, to, pid, 'invite', id, 'You were sent ' + acc.pr.name + ' for collaboration'); out.push({ uid: to, id }); }
+      return json({ ok: true, mode, invites: out });
+    }
     const levels = b.levels && typeof b.levels === 'object' ? cleanLevels(b.levels) : ROLES[role].levels, scope = idOk(b.scope_item) ? b.scope_item : null, days = Math.min(90, Math.max(0, +b.days || 7)), id = 'ci_' + rid(10);
     let to = null, code = null, hash = null;
     if (b.kind === 'social') { to = uidOk(b.toUid) ? b.toUid : null; if (!to && typeof b.toHandle === 'string') { const r = await db.prepare('SELECT uid FROM profiles WHERE handle = ?').bind(b.toHandle.replace(/^@/, '').toLowerCase()).first(); to = r && r.uid; } if (!to) return fail(404, 'No such person'); if (to === uid) return fail(400, "You can't invite yourself");
       const blocked = await db.prepare('SELECT 1 x FROM blocks WHERE (uid = ?1 AND blocked = ?2) OR (uid = ?2 AND blocked = ?1)').bind(uid, to).first().catch(() => null); if (blocked) return fail(404, 'No such person'); }
     else { code = rid(24); hash = await sha(code); }
     const expires = days ? now + days * 864e5 : null; await db.prepare('INSERT INTO collab_invites (id, project, kind, hash, to_uid, role, levels, scope_item, scope_kind, created_by, created, expires, max_uses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, pid, b.kind, hash, to, role, JSON.stringify(levels), scope, scope ? str(b.scope_kind, 20) || 'item' : null, uid, now, expires, b.kind === 'social' ? 1 : (+b.maxUses > 0 ? Math.floor(+b.maxUses) : null)).run();
+    await db.prepare('UPDATE collab_invites SET mode = ? WHERE id = ?').bind(mode, id).run();
     if (to) await notify(env, to, pid, 'invite', id, 'You were invited to ' + acc.pr.name + ' as ' + (ROLES[role] ? ROLES[role].name : 'a collaborator'));
-    return json({ ok: true, id, code, expires }); // the code is shown once; only its hash is kept
+    return json({ ok: true, id, code, expires, mode }); // the code is shown once; only its hash is kept
   }
+  /* C5: versions the owner sent (v1_base, v2_drums, ...) with their changelog line; who added which to their own library */
+  if (rest === 'versions' && m === 'GET') return json({ versions: await versionsOf(env, pid, acc.owner ? null : uid), ...(acc.owner ? { adds: await addsOf(env, pid) } : {}) });
+  if (rest === 'versions' && m === 'POST') { const no = ownerOnly(); if (no) return no;
+    const b = await readObj(req), last = await db.prepare('SELECT MAX(n) n FROM collab_versions WHERE project = ?').bind(pid).first(), n = ((last && last.n) || 0) + 1;
+    const label = String(b.label || '').toLowerCase().replace(/^v\d+_/, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || (n === 1 ? 'base' : 'update'), tag = 'v' + n + '_' + label, id = 'cv_' + rid(9), note = str(b.note, 200);
+    await db.prepare('INSERT INTO collab_versions (id, project, n, tag, note, by_uid, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, pid, n, tag, note, uid, now).run();
+    await db.prepare('UPDATE collab_projects SET updated = ?, pk_at = ? WHERE id = ?').bind(now, now, pid).run();
+    for (const mm of (await db.prepare("SELECT uid FROM collab_members WHERE project = ? AND state = 'active'").bind(pid).all()).results) await notify(env, mm.uid, pid, 'version', id, acc.pr.name + ': new version ' + tag + (note ? ' (' + note + ')' : ''));
+    return json({ ok: true, version: { id, n, tag, note, at: now } }); }
+  { const va = rest.match(/^versions\/(cv_[A-Za-z0-9_-]{6,20})\/added$/); if (va && m === 'POST') {
+    if (acc.owner) return fail(400, 'This is your own project'); const v = await db.prepare('SELECT * FROM collab_versions WHERE id = ? AND project = ?').bind(va[1], pid).first(); if (!v) return fail(404, 'No such version');
+    const r = await db.prepare('INSERT OR IGNORE INTO collab_adds (project, version, uid, at) VALUES (?, ?, ?, ?)').bind(pid, v.id, uid, now).run();
+    if (r.meta.changes) { const who = await people(env, [uid]); await notify(env, acc.pr.owner, pid, 'added', uid, (who[uid].name || 'Someone') + ' added ' + v.tag + ' of ' + acc.pr.name + ' to their library'); }
+    return json({ ok: true, version: v.tag }); } }
   { const im = rest.match(/^invites\/([A-Za-z0-9_-]{1,64})$/); if (im && m === 'DELETE') { const no = ownerOnly(); if (no) return no;
     const r = await db.prepare("UPDATE collab_invites SET state = 'revoked' WHERE id = ? AND project = ? AND state = 'open'").bind(im[1], pid).run(); return r.meta.changes ? json({ ok: true }) : fail(404, 'No such invite'); } }
   if (rest === 'folders' && m === 'POST') {
@@ -386,6 +432,10 @@ async function putContribFile(env, req, acc, c, files, n, uid, { json, fail }) {
   f.up = 1; f.size = w.size; await env.DB.prepare('UPDATE collab_contribs SET files = ?, bytes = ? WHERE id = ?').bind(JSON.stringify(files), files.reduce((x, y) => x + (y.up ? y.size : 0), 0), c.id).run(); return json({ ok: true });
 }
 
+async function versionsOf(env, pid, uid) { const rows = (await env.DB.prepare('SELECT v.*, (SELECT COUNT(*) FROM collab_adds a WHERE a.version = v.id) adds' + (uid ? ', EXISTS(SELECT 1 FROM collab_adds a WHERE a.version = v.id AND a.uid = ?2) mine' : '') + ' FROM collab_versions v WHERE v.project = ?1 ORDER BY v.n').bind(...(uid ? [pid, uid] : [pid])).all().catch(() => ({ results: [] }))).results || [];
+  return rows.map(v => ({ id: v.id, n: v.n, tag: v.tag, note: v.note, at: v.at, adds: v.adds, ...(uid ? { added: !!v.mine } : {}) })); }
+async function addsOf(env, pid) { const rows = (await env.DB.prepare('SELECT a.*, v.tag FROM collab_adds a JOIN collab_versions v ON v.id = a.version WHERE a.project = ? ORDER BY a.at DESC LIMIT 500').bind(pid).all().catch(() => ({ results: [] }))).results || [], who = await people(env, rows.map(r => r.uid));
+  return rows.map(r => ({ who: who[r.uid], version: r.version, tag: r.tag, at: r.at })); }
 async function inviteByCode(env, code) { code = String(code || '').trim().split('/').pop().replace(/[^A-Za-z0-9_-]/g, ''); if (code.length < 10) return null; return env.DB.prepare('SELECT * FROM collab_invites WHERE hash = ?').bind(await sha(code)).first(); }
 /* null if the invite can be used by this person; otherwise [status, words]. A revoked, used, declined or expired invite is gone. */
 function inviteProblem(inv, uid) {
@@ -419,7 +469,7 @@ export async function collabAdminRoute(env, p, m, body, { json, fail }) {
   { const dm = p.match(/^\/v1\/admin\/collab\/([A-Za-z0-9_-]{1,64})\/delete$/); if (dm && m === 'POST') { // take a project (and, for a folder, the projects in it) down: members lose access at once, the stored areas and uploads go
     const pr = await db.prepare('SELECT * FROM collab_projects WHERE id = ?').bind(dm[1]).first(); if (!pr) return fail(404, 'No such project');
     const ids = [pr.id, ...(pr.kind === 'folder' ? (await db.prepare('SELECT id FROM collab_projects WHERE parent = ?').bind(pr.id).all()).results.map(r => r.id) : [])];
-    for (const id of ids) { for (const t of ['collab_members', 'collab_invites', 'collab_files', 'collab_folders', 'collab_contribs', 'collab_notifs']) await db.prepare(`DELETE FROM ${t} WHERE project = ?`).bind(id).run().catch(() => null);
+    for (const id of ids) { for (const t of ['collab_members', 'collab_invites', 'collab_files', 'collab_folders', 'collab_contribs', 'collab_notifs', 'collab_versions', 'collab_adds']) await db.prepare(`DELETE FROM ${t} WHERE project = ?`).bind(id).run().catch(() => null);
       await db.prepare('DELETE FROM collab_projects WHERE id = ?').bind(id).run();
       if (env.FILES) { let cur; do { const l = await env.FILES.list({ prefix: `collab/${id}/`, cursor: cur }); if (l.objects.length) await env.FILES.delete(l.objects.map(o => o.key)); cur = l.truncated ? l.cursor : null; } while (cur); } }
     return json({ ok: true, removed: ids.length }); } }
@@ -429,7 +479,8 @@ export async function collabAdminRoute(env, p, m, body, { json, fail }) {
     const mem = (await db.prepare('SELECT * FROM collab_members WHERE project = ? ORDER BY joined').bind(pr.id).all()).results, inv = (await db.prepare('SELECT * FROM collab_invites WHERE project = ? ORDER BY created DESC LIMIT 200').bind(pr.id).all()).results;
     const con = (await db.prepare('SELECT member, status, COUNT(*) n, COALESCE(SUM(bytes), 0) bytes FROM collab_contribs WHERE project = ? AND status != ? GROUP BY member, status').bind(pr.id, 'draft').all()).results, who = await people(env, [pr.owner, ...mem.map(x => x.uid), ...inv.map(i => i.to_uid)]);
     return json({ id: pr.id, name: pr.name, kind: pr.kind || 'project', parent: pr.parent || null, owner: who[pr.owner], members: mem.map(x => ({ ...who[x.uid], role: x.role, state: x.state, scope: x.scope_item || null, joined: x.joined, contribs: con.filter(c => c.member === x.uid).reduce((s, c) => s + c.n, 0), bytes: con.filter(c => c.member === x.uid).reduce((s, c) => s + c.bytes, 0) })),
-      invites: inv.map(i => ({ id: i.id, kind: i.kind, role: i.role, state: i.state, to: i.to_uid ? who[i.to_uid] : null, created: i.created, expires: i.expires, uses: i.uses })), contribs: con }); }
+      versions: await versionsOf(env, pr.id, null), adds: await addsOf(env, pr.id),
+      invites: inv.map(i => ({ id: i.id, kind: i.kind, mode: i.mode === 'copy' ? 'copy' : 'live', role: i.role, state: i.state, to: i.to_uid ? who[i.to_uid] : null, created: i.created, expires: i.expires, uses: i.uses })), contribs: con }); }
   if (am[3] && m === 'POST') { const r = await db.prepare("UPDATE collab_invites SET state = 'revoked' WHERE id = ? AND project = ? AND state = 'open'").bind(am[3], pr.id).run(); return r.meta.changes ? json({ ok: true }) : fail(404, 'No such open invite'); }
   if (am[4] && m === 'POST') { const mem = await db.prepare("SELECT 1 x FROM collab_members WHERE project = ? AND uid = ? AND state = 'active'").bind(pr.id, am[4]).first(); if (!mem) return fail(404, 'No such member'); return json({ ok: true, ...(await removeMember(env, pr, am[4], false)) }); }
   return null;
