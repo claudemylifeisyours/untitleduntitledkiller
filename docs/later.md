@@ -23,3 +23,5 @@ The large dark rounded panel ("box canvas") that frames the 3D CD case when a si
    - **Open questions for the owner:**
      - What happens to cloud-only files if the plan ends: a grace period to download them, or read-only?
      - If the backup is bigger than the plan's storage: offer the bigger plan, or let them pick which projects to back up?
+
+- See docs/requests-2026-12-05.md for the Dec 5 request list (68 items + Collaboration & Friends spec).
