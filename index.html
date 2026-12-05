@@ -18989,7 +18989,7 @@ function quietSwap() { /* a setting changed: only the pushed control animates, n
   keep.forEach(x => x && x.classList.add('anim-ok')); r.classList.add('noanim');
   clearTimeout(quietSwap.t); quietSwap.t = setTimeout(() => { r.classList.remove('noanim'); document.querySelectorAll('.anim-ok').forEach(x => x.classList.remove('anim-ok')); }, 450);
 }
-function applyPrefs() { quietSwap(); setTimeout(() => plugTheme(), 0); if (window.tpDesktop && tpDesktop.expBuild) tpDesktop.expBuild(!!S.prefs.expBuild);
+function applyPrefs() { quietSwap(); setTimeout(() => { try { dwiWave(); } catch (e) {} }, 450); /* the island's waveform takes the new theme's colours */ setTimeout(() => plugTheme(), 0); if (window.tpDesktop && tpDesktop.expBuild) tpDesktop.expBuild(!!S.prefs.expBuild);
   const P = S.prefs || {}, r = document.documentElement;
   if (P.theme === 'light' || P.theme === 'dark') r.setAttribute('data-theme', P.theme); else r.removeAttribute('data-theme');
   const plain = P.animStyle === 'plain'; document.body.classList.toggle('anim-plain', plain); document.body.classList.toggle('reduce-motion', !!P.reduceMotion || plain); document.body.classList.toggle('no-slide', !!P.reduceMotion || plain || P.slideHl === false); document.body.dataset.rows = P.rowPad != null ? 'custom' : P.rows || 'compact'; if (P.rowPad != null) document.body.style.setProperty('--rowpad', P.rowPad + 'px');
