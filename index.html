@@ -721,6 +721,7 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 #errpop.corner .ep-card { opacity: 1; transform: none; max-width: min(440px, calc(100vw - 40px)); padding: 12px 18px; border-radius: 12px; font-size: 15px; gap: 10px; pointer-events: auto; }
 #errpop.corner .ep-ic svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { #errpop, #errpop .ep-card { transition: none; } }
+.toast.mini { right: 20px !important; left: auto !important; top: auto !important; bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important; padding: 6px 12px; font-size: 12.5px; border-radius: 8px; }
 .toast.near { right: auto !important; bottom: auto !important; transform: translateY(6px); max-width: min(420px, calc(100vw - 24px)); } .toast.near.show { transform: none; } /* next to what you clicked (toastNear) */
 .pgrid, .list, .side, .acard, .colitem, .row { -webkit-user-select: none; user-select: none; }
 
@@ -6701,7 +6702,8 @@ function errPop(msg) { let o = $('#errpop'); if (!o) { o = document.createElemen
   o.className = ''; void o.offsetWidth; o.classList.add('on'); errPop.t1 = setTimeout(() => errCorner(o), 5000); }
 function errCorner(o) { if (!o.classList.contains('on')) return; clearTimeout(errPop.t1); o.classList.replace('on', 'corner'); clearTimeout(errPop.t2); errPop.t2 = setTimeout(() => { o.classList.remove('corner'); }, 5000); }
 function toast(msg) { if (isErrMsg(msg)) { const t = $('#toast'); if (t) t.classList.remove('show'); return errPop(String(msg)); }
-  const e = $('#toast'); e.textContent = msg; toastNear(e); e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), Math.max(2600, String(msg).length * 55)); }
+  const e = $('#toast'), mini = /^(Copied|Link copied)\b/.test(String(msg)); /* owner: Copied is a small toast at the bottom right, never next to the button */
+  e.textContent = msg; e.classList.toggle('mini', mini); if (mini) { e.classList.remove('near'); e.style.left = e.style.top = ''; } else toastNear(e); e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), Math.max(2600, String(msg).length * 55)); }
 
 /* sidebar sections: Projects and Albums. Either can move above the other, be hidden (the other gets the room), and show as a grid or a list */
 const sideSec = () => { const x = S.side.sec = S.side.sec || {}; x.order = x.order && x.order.length === 2 ? x.order : ['projects', 'albums']; x.hide = x.hide || {}; x.view = x.view || {}; return x; };
