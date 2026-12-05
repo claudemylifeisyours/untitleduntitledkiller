@@ -17,6 +17,7 @@ if (location.protocol === 'compass-plugin:') {
   sounds: { dir: () => ipcRenderer.invoke('tp-sounds-dir'), open: () => ipcRenderer.invoke('tp-sounds-open') },
   pdir: { def: () => ipcRenderer.invoke('tp-pdir-default'), pick: cur => ipcRenderer.invoke('tp-pdir-pick', cur), write: (dir, files) => ipcRenderer.invoke('tp-pdir-write', dir, files), open: dir => ipcRenderer.invoke('tp-pdir-open', dir) },
   proj: { pick: daw => ipcRenderer.invoke('tp-proj-pick', daw), open: (f, exe) => ipcRenderer.invoke('tp-proj-open', f, exe), reveal: f => ipcRenderer.invoke('tp-proj-reveal', f) },
+  flProj: { create: o => ipcRenderer.invoke('tp-fl-proj-create', o), info: (f, dirs) => ipcRenderer.invoke('tp-fl-proj-info', f, dirs || []), rename: (f, name, dirs) => ipcRenderer.invoke('tp-fl-proj-rename', f, name, dirs || []) },
   flTpl: { list: dirs => ipcRenderer.invoke('tp-fl-templates', dirs || []), newFrom: (tpl, exe) => ipcRenderer.invoke('tp-fl-newfrom', tpl, exe) },
   flp: { recent: (dirs, opened, n) => ipcRenderer.invoke('tp-fl-recent', dirs, opened, n), all: (dirs, kind, bdir) => ipcRenderer.invoke('tp-fl-all', dirs, kind, bdir), reveal: file => ipcRenderer.invoke('tp-fl-reveal', file), open: (file, exe) => ipcRenderer.invoke('tp-fl-open', file, exe), pick: what => ipcRenderer.invoke('tp-fl-pick', what) },
   daw: { scan: () => ipcRenderer.invoke('tp-daw-scan'), icon: f => ipcRenderer.invoke('tp-daw-icon', f), open: f => ipcRenderer.invoke('tp-daw-open', f), locate: n => ipcRenderer.invoke('tp-daw-locate', n) },
