@@ -7600,9 +7600,10 @@ function introHTML(c) {
 }
 /* the Details line under an album or project's name: click it and the label, copyright and the rest open in place, pushing the tracklist down (it never floats over it). Only what is set shows; no details, no line. */
 function projDetailsHTML(c) { if (!c || isFolder(c)) return ''; const m = c.meta || {};
-  const rows = [['Artist', projArtists(c).join(', ')], ['Genre', m.genre], ['Released', c.released && c.targetDate ? fdate(c.targetDate) : ''], ['UPC / EAN', m.upc], ['Catalog no.', m.cat]].filter(r => r[1]);
-  if (!rows.some(r => ['Genre', 'UPC / EAN', 'Catalog no.'].includes(r[0]))) return '';
-  const hint = '';
+  const cp = m.copyright ? (/^(©|\(c\))/i.test(m.copyright) ? m.copyright : '© ' + m.copyright) : '', ph = m.phono ? (/^(℗|\(p\))/i.test(m.phono) ? m.phono : '℗ ' + m.phono) : '';
+  const rows = [['Artist', projArtists(c).join(', ')], ['Label', m.label], ['Copyright', cp], ['Sound recording', ph], ['Genre', m.genre], ['Released', c.released && c.targetDate ? fdate(c.targetDate) : ''], ['UPC / EAN', m.upc], ['Catalog no.', m.cat]].filter(r => r[1]);
+  if (!rows.some(r => ['Label', 'Copyright', 'Sound recording', 'Genre', 'UPC / EAN', 'Catalog no.'].includes(r[0]))) return '';
+  const hint = [m.label, cp || ph].filter(Boolean).join(' · ');
   return `<details class="pm-det" data-pmdet="${esc(c.id)}"${(UI.pmDet || new Set()).has(c.id) ? ' open' : ''}><summary>Details${hint ? `<span class="pm-dh">${esc(hint)}</span>` : ''}${ico('chevD', 14)}</summary><dl class="pm-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`; }
 document.addEventListener('toggle', e => { const d = e.target; if (!(d instanceof Element) || !d.matches('details.pm-det')) return; UI.pmDet = UI.pmDet || new Set(); if (d.open) UI.pmDet.add(d.dataset.pmdet); else UI.pmDet.delete(d.dataset.pmdet); }, true);
 function renderProject(m) {
