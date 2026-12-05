@@ -5,8 +5,8 @@ const N = 343980; // one chunk: 7.8 s at 44.1 kHz
 const MODEL = process.env.COMPASS_STEMS_MODEL;
 let ort = null, sess = null, provider = '';
 async function open(kind) {
-  const o = { executionProviders: [kind], graphOptimizationLevel: 'all' };
-  if (kind === 'dml') { o.enableMemPattern = false; o.executionMode = 'sequential'; } // DirectML requires both
+  const o = { executionProviders: [kind], graphOptimizationLevel: 'all', enableMemPattern: false }; // without this the second run crashes Electron's Node (SIGTRAP); DirectML requires it as well
+  if (kind === 'dml') o.executionMode = 'sequential';
   sess = await ort.InferenceSession.create(MODEL, o); provider = kind;
 }
 async function run(x) {
@@ -17,7 +17,7 @@ async function run(x) {
   let r;
   try { r = await sess.run({ mix: t() }); }
   catch (e) { if (provider !== 'dml') throw e; try { await sess.release(); } catch (e2) { /* gone */ } sess = null; await open('cpu'); r = await sess.run({ mix: t() }); } // the graphics card refused: the processor does it
-  const d = r.stems.data; return d instanceof Float32Array ? d : Float32Array.from(d);
+  const d = r.stems.data; return Float32Array.from(d); // a copy: the runtime's own memory is an external buffer that Electron's V8 refuses to serialize
 }
 process.on('message', async m => {
   if (!m || m.op !== 'run') return;
