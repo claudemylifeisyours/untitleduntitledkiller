@@ -16721,6 +16721,7 @@ async function sbAct(a, el, e) {
     case 'sb-track': sbPickTrack(k, el.dataset.id); break;
     case 'sb-ppsong': ppSong(k, el.dataset.id); break;
     case 'sb-ppcol': ppCol(el.dataset.id); break;
+    case 'sb-ppmenu': { const cc = col(el.dataset.id), m = cc && ppColMenu(cc)[0]; if (m) { const [x, y] = UI.lastPt || [innerWidth / 2, innerHeight / 2]; setTimeout(() => ctxMenu(x, y, [{ head: 'Post to my profile' }, ...m.sub]), 0); } break; }
     case 'sb-unsong': if (D.song && D.song.url) URL.revokeObjectURL(D.song.url); if (SB.id === 'draft') { SB.a.pause(); SB.id = null; } D.song = null; D.songLock = false; socPaintFeed(); break;
     case 'sb-theme': if (D.song && (k !== 'project' || D.song.proj)) { D.song.kind = k; socPaintFeed(); } break;
     case 'sb-cover': socPickFiles(async f => { try { D.song.cover = await picSquare(f[0], 600); socPaintFeed(); } catch (x) { toast('Couldn\'t read that picture'); } }, false); break;
@@ -25116,7 +25117,7 @@ function projectMenu(c) { if (isFolder(c)) return folderMenu(c); /* bh-folders: 
 /* the project ⋯ / right-click menu, compact: the everyday actions stay on top, the rest is grouped into a few submenus */
 const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol', 'ctx-newver', 'la-back']);
 const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then these seven, then Delete */
-  ['Share', 'share', ['shr-open', 'sp-send', 'co-open']],
+  ['Share', 'share', ['shr-open', 'sp-send', 'co-open', 'sb-ppmenu']],
   ['New edition', 'disc', ['ctx-deluxe', 'ctx-sequel']],
   ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'ut-open', 'look-open', 'cov-open']],
   ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd', 'ctx-editany', 'lib3d-one']],
@@ -25126,7 +25127,7 @@ const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then th
 const MENU_ONE = new Set(['Share', 'New edition']); /* a group of one is just that row */
 const FOLDER_NO = new Set(['ctx-sequel', 'ctx-deluxe', 'ctx-myver', 'ctx-newver', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'publish', 'add-track']);
 function compactMenu(items, c) {
-  const flat = []; for (const it of items) { if (it && it.sub && !it.act && /^Data folder/.test(it.label || '')) it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Data folder: ' + x.label })); else if (it && it.sub && !it.act && it.label === 'Send to phone') it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Send to phone: ' + x.label })); else flat.push(it); } // no submenu inside a submenu
+  const flat = []; for (const it of items) { if (it && it.sub && !it.act && /^Data folder/.test(it.label || '')) it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Data folder: ' + x.label })); else if (it && it.sub && !it.act && it.label === 'Send to phone') it.sub.filter(Boolean).forEach(x => flat.push({ ...x, label: 'Send to phone: ' + x.label })); else if (it && it.sub && !it.act && it.label === 'Post to my profile' && c) flat.push({ label: 'Post to my profile…', act: 'sb-ppmenu', id: c.id, icon: 'social' }); /* sits in Share; it opens its own version picker, so the menu stays at 12 rows */ else flat.push(it); } // no submenu inside a submenu
   const top = [], groups = MENU_GROUPS.map(([label, icon]) => ({ label, icon, sub: [] })), danger = [];
   for (const it of flat) { if (!it || it.sep || (it.act === 'publish' && it.disabled)) continue; if (it.head) { if (!top.length) top.push(it); continue; } // section headings inside groups are dropped
     if (it.act === 'ctx-arch') { danger.unshift({ ...it, danger: 0 }); continue; } /* owner: Archive sits just above Delete, under the line */
