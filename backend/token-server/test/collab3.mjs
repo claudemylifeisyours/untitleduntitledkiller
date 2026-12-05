@@ -46,6 +46,8 @@ ok('C2: a non-friend cannot comment (server rule)', cc.s === 403 && cc.j.code ==
   ok('C2: a comment opened by its id is hidden from others', (await api(C, '/v1/posts/' + cb.j.post.id)).s === 404 && (await api(B, '/v1/posts/' + cb.j.post.id)).s === 200);
   ok('C2: signed out, comments are hidden too', (await api(null, '/v1/posts/' + post.id)).j.replies.length === 0);
   ok('C2: someone\'s Replies tab is private', (await api(C, '/v1/u/bobby/posts?tab=replies')).j.posts.length === 0 && (await api(B, '/v1/u/bobby/posts?tab=replies')).j.posts.length === 1); }
+{ const a = await api(A, '/v1/posts/' + post.id), c = (a.j.replies || [])[0] || {};
+  ok('C2: the post\'s author may answer a comment (canComment on the comment)', c.canComment === true && c.postAuthor === true, c); }
 const ans = await api(A, '/v1/posts', { body: { text: 'Turned it down', reply_to: cb.j.post.id } });
 ok('C2: the author answers a comment, the commenter reads it, nobody else', ans.s === 200 && (await api(B, '/v1/posts/' + cb.j.post.id)).j.replies.length === 1 && (await api(C, '/v1/posts/' + ans.j.post.id)).s === 404, ans.j);
 ok('C2: comments go one level deep', (await api(B, '/v1/posts', { body: { text: 'x', reply_to: ans.j.post.id } })).s === 400);
@@ -71,6 +73,7 @@ const mp4 = new Uint8Array(2000); mp4.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 
   const dn = await api(C, `/v1/posts/audio/${st.j.id}/done`, { body: {} }); ok('C3: upload done', dn.s === 200, dn.j);
   const vp = await api(C, '/v1/posts', { body: { text: 'Studio update', video: { id: st.j.id, duration: 12.3, title: 'Day 1' } } });
   ok('C3: a video post', vp.s === 200 && vp.j.post.video && /^\/v1\/pub\/videos\//.test(vp.j.post.video.url) && vp.j.post.video.title === 'Day 1', vp.j);
+  { const ad = await api(ADM, '/v1/admin/posts?videos=1'); ok('admin: Posts can list video updates only', ad.s === 200 && ad.j.posts.length >= 1 && ad.j.posts.every(x => x.video) && ad.j.posts[0].video.size === mp4.length, ad.j); }
   const g = await mf.dispatchFetch('http://x' + vp.j.post.video.url); ok('C3: the video plays from its public link', g.status === 200 && g.headers.get('content-type') === 'video/mp4'); await g.arrayBuffer();
   const bad = await api(C, '/v1/posts/audio', { body: { size: 64 } }); ok('C3: songs still need an artist profile', bad.s === 403);
   const st2 = await api(C, '/v1/posts/audio', { body: { size: 2000, video: true } }), au = new Uint8Array(2000); au.set([0x49, 0x44, 0x33]);

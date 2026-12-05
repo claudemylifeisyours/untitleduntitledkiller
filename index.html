@@ -1730,6 +1730,20 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .co-parts { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; } .co-parts li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--panel2); } .co-parts li.done { opacity: .7; } .co-parts label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 160px; } .co-parts em { font-style: normal; color: var(--ink3); font-size: 13px; } .co-parts audio { height: 32px; max-width: 100%; }
 .co-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 2px 0; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); min-width: 230px; } .co-ci { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--panel3); } .co-cm { flex: 1; display: grid; min-width: 120px; } .co-cm small { color: var(--ink3); } .co-st { font-weight: 700; color: var(--ink2); }
 .co-card2 { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; max-width: 460px; min-width: 0; } .co-card2 .co-chd { display: flex; gap: 12px; align-items: center; min-width: 0; } .co-card2 .co-nt { font-size: 14px; color: var(--ink2); font-style: italic; } .co-card2 .co-cv { flex: none; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--panel3); color: var(--ink2); } .co-card2 .co-cv img { width: 100%; height: 100%; object-fit: cover; display: block; } .co-card2 .co-cm { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; } .co-card2 .co-cm b { font-size: 16px; overflow-wrap: anywhere; } .co-card2 .co-cm small { font-size: 14px; color: var(--ink2); }
+.cf-cv { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--ink); } .cf-cb { border-top: 1px solid var(--line, rgba(127,127,127,.25)); padding-top: 8px; }
+.cf-verc { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--ink2); } .cf-verc b { color: var(--ink); } .cf-verc i { font-style: italic; }
+.cf-pv { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; } .cf-pv video { width: 100%; max-height: 420px; border-radius: 12px; background: #000; display: block; } .cf-pv small { display: inline-flex; gap: 5px; align-items: center; color: var(--ink2); font-size: 14px; }
+.cf-vd { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: var(--panel3); } .cf-vd span { display: flex; flex-direction: column; flex: 1; min-width: 0; } .cf-vd small { color: var(--ink2); font-size: 13px; }
+.cf-cnote { display: flex; align-items: center; gap: 6px; margin: 6px 0 10px; font-size: 14px; } .cf-only { padding: 10px 12px; border-radius: 10px; background: var(--panel3); color: var(--ink); }
+.cf-cbar { display: flex; gap: 8px; margin: -4px 0 10px 56px; }
+.cf-dadd { display: inline-flex; flex-wrap: wrap; gap: 8px; } .cf-vdchip { background: color-mix(in srgb, var(--acc) 22%, var(--panel3)); color: var(--ink); }
+.cf-watch .cf-video { width: 100%; max-height: 62vh; background: #000; border-radius: 12px; display: block; } .cf-vlist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cf-vrows { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .cf-vrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel3); } .cf-vrow > span:first-child { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 3px; } .cf-vrow small { color: var(--ink2); font-size: 13px; } .cf-vrow.on { outline: 2px solid var(--acc); } .cf-vrow.new { outline: 1px dashed var(--acc); }
+.cf-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cf-seg button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: var(--panel3); color: var(--ink); cursor: pointer; font: inherit; } .cf-seg button small { color: var(--ink2); font-size: 13px; } .cf-seg button.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+.cf-fr { max-height: 220px; overflow: auto; } .cf-bar .co-chip { display: inline-flex; align-items: center; gap: 4px; }
+.cf-vm { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; margin: 6px 0; } .cf-vmb { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: var(--panel3); color: var(--ink); font: inherit; text-align: left; cursor: pointer; } .cf-vmb small { color: var(--ink2); font-size: 12px; } .cf-vmb.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); } .cf-vmb:disabled { cursor: default; opacity: .75; } .cf-vmb:disabled.on { opacity: 1; }
+.cf-use { margin: 10px 0; } .cf-use p { margin: 6px 0 0; font-size: 15px; } .cf-bar2 { height: 10px; border-radius: 99px; background: var(--panel3); overflow: hidden; } .cf-bar2 i { display: block; height: 100%; background: var(--acc); } .cf-use.l80 .cf-bar2 i { background: #e0a530; } .cf-use.l90 .cf-bar2 i { background: #e0503c; } .cf-alert { display: flex; gap: 6px; align-items: center; font-weight: 700; }
+.cf-vmem { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; } .cf-vmem > div { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; } .cf-vmem small { color: var(--ink2); }
 .co-cinc { display: flex; flex-wrap: wrap; gap: 5px; } .co-card2 .co-cb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .co-chip.co-new { background: var(--acc); color: var(--accInk, #06080c); }
 .co-sech { margin: 18px 0 8px; font-size: 18px; } .co-pk { flex-wrap: wrap; } .co-pv { display: inline-flex; flex-direction: column; gap: 2px; } .co-pv small { font-size: 14px; }
 .co-vl { flex-basis: 100%; display: grid; gap: 6px; margin-top: 8px; } .co-vr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; text-align: left; padding: 8px 12px; border-radius: 10px; background: var(--panel3); color: var(--ink); border: 1px solid var(--line); font: inherit; cursor: pointer; } .co-vr span { color: var(--ink2); font-size: 14px; flex: 1; } .co-vr.on { border-color: var(--acc); }
@@ -6322,14 +6336,14 @@ const listIds = () => curListIds.length ? curListIds : S.tracks.map(t => t.id);
 function visibleTracks() {
   const q = S.q.toLowerCase();
   if (S.view === 'library' && S.libTab === 'artists' && UI.libArtist) return artistSongs(UI.libArtist).sort((x, y) => (y.plays || 0) - (x.plays || 0) || (y.added || 0) - (x.added || 0)).slice(0, UI.artAll ? Infinity : 10);
-  let a = S.tracks.filter(t => (S.filter === 'all' || t.status === S.filter) && (!q || (dispTitle(t) + ' ' + dispArtist(t) + ' ' + t.tags + ' ' + t.key).toLowerCase().includes(q)));
+  let a = S.tracks.filter(t => !t.video && (S.filter === 'all' || t.status === S.filter) && (!q || (dispTitle(t) + ' ' + dispArtist(t) + ' ' + t.tags + ' ' + t.key).toLowerCase().includes(q)));
   if (S.view === 'library' && S.libTab === 'tracks') a = songScope(a);
   const by = { added: (x, y) => y.added - x.added, title: (x, y) => x.title.localeCompare(y.title), plays: (x, y) => (y.plays || 0) - (x.plays || 0), dur: (x, y) => (y.dur || 0) - (x.dur || 0), artist: (x, y) => dispArtist(x).localeCompare(dispArtist(y), undefined, { sensitivity: 'base' }) || x.title.localeCompare(y.title), status: (x, y) => Object.keys(ST).indexOf(x.status) - Object.keys(ST).indexOf(y.status), bpm: (x, y) => (x.bpm || 0) - (y.bpm || 0) };
   return a.sort(by[S.sort] || by.added);
 }
 /* a project can have several discs; songs keep one order in c.tracks and each song belongs to a disc */
 const hasDiscs = c => !!(c && Array.isArray(c.discs) && c.discs.length > 1);
-const discOf = (c, id) => (c.discOf && c.discOf[id] && c.discs.some(d => d.id === c.discOf[id])) ? c.discOf[id] : c.discs[0].id;
+const discOf = (c, id) => (c.discOf && c.discOf[id] && c.discs.some(d => d.id === c.discOf[id])) ? c.discOf[id] : (c.discs.find(d => !d.video) || c.discs[0]).id; /* C8: a song never falls onto a Video Disc */
 function discGroups(c) { const L = cdLink(c); if (L) return discGroups(L); if (!hasDiscs(c)) return [{ disc: null, tracks: c.tracks.map(trk).filter(Boolean) }]; return c.discs.map(d => ({ disc: d, tracks: c.tracks.filter(id => discOf(c, id) === d.id).map(trk).filter(Boolean) })); }
 const colTracks = c => c ? discGroups(c).flatMap(g => g.tracks) : [];
 /* bh-instrumentals: what plays when the project plays (Play, the CD Player, Add to queue, shuffle, next and previous): its tracklist without
@@ -7055,6 +7069,7 @@ function sendTracks(ids, to, move) {
   const c = col(to), from = S.view === 'collection' ? col(S.colId) : null; if (!c) return;
   if (edRO(c)) return toast("Albums can't be changed");
   if (c.archived) return toast('Archived projects cannot be changed. Create a new version to edit it.');
+  { const vids = ids.filter(id => isVidT(trk(id))), vd = (c.discs || []).find(vidDisc); if (vids.length) { if (!vd) { toast(VID_RULE); ids = ids.filter(id => !vids.includes(id)); if (!ids.length) return; } else { c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = discOf(c, id); }); vids.forEach(id => { c.discOf[id] = vd.id; }); } } } /* C8: videos go on a Video Disc */
   let n = 0; ids.forEach(id => { if (!c.tracks.includes(id)) { c.tracks.push(id); (c.addedAt = c.addedAt || {})[id] = Date.now(); n++; } });
   if (move && from && from !== c && !edRO(from)) from.tracks = from.tracks.filter(x => !ids.includes(x));
   UI.sel.clear(); save(); refresh(); toast(`${move && from ? 'Moved' : 'Added'} ${ids.length} ${ids.length === 1 ? 'song' : 'songs'} to ${c.name}${n < ids.length ? ` (${ids.length - n} already there)` : ''}`);
@@ -7325,11 +7340,11 @@ function renderList() {
   curListIds = arr.map(t => t.id);
   const pc = inCol && col(S.colId), ro = pc && isFrozen(pc);
   if (!inCol && S.view === 'library' && S.libTab === 'undes') { el.classList.remove('discs-on', 'tgrid'); el.innerHTML = undesListHTML(); return; } /* bh-instrumentals: Library › Undesignated */
-  const addBtn = pc && !ro && !isFolder(pc) && !edRO(pc) ? `<button class="disc-add" data-act="disc-add">${ico('plus', 15)} Add disc</button>` : '';
+  const addBtn = pc && !ro && !isFolder(pc) && !edRO(pc) ? `<span class="cf-dadd"><button class="disc-add" data-act="disc-add">${ico('plus', 15)} Add disc</button><button class="disc-add" data-act="cf-vdisc" title="${VID_RULE}">${ico('cfvid', 15)} Add Video Disc</button></span>` : '';
   if (arr.length && pc && hasDiscs(pc)) {
     let n = 0; el.classList.add('discs-on'); el.innerHTML = discGroups(pc).map(g => { const per = pc.discNum !== 'all'; if (per) n = 0;
-      return `<section class="discol" data-disc="${g.disc.id}"><div class="dischead" ${ro ? '' : 'draggable="true"'} data-disc="${g.disc.id}"><span class="dh-ico">${ico('disc', 18)}${g.tracks.length ? `<button class="dh-play" data-act="disc-play" data-k="${g.disc.id}" aria-label="Play ${esc(discLabel(pc, g.disc))}" title="Play this disc">${ico('play', 17)}</button>` : ''}</span><b ${ro ? '' : `data-discname="${g.disc.id}" title="Double-click to rename"`}>${esc(discLabel(pc, g.disc))}</b><small>${g.tracks.length} ${g.tracks.length === 1 ? 'song' : 'songs'}${g.tracks.length ? ' · ' + total(g.tracks) : ''}</small>${discSolo(g.disc) ? `<span class="disc-solo" title="Playing the album skips this disc. Its songs play on their own.">${ico('x', 11)} Not in album playback</span>` : ''}${ro ? '' : `<button class="ico" data-act="disc-menu" data-k="${g.disc.id}" aria-label="Disc options">${ico('dots', 16)}</button>`}</div>`
-        + (g.tracks.map(t => rowHTML(t, n++, true)).join('') || `<p class="faint small disc-empty">Drag songs here.</p>`) + '</section>'; }).join('') + addBtn + drawersHTML(pc) + metaFoot(pc);
+      return `<section class="discol" data-disc="${g.disc.id}"><div class="dischead" ${ro ? '' : 'draggable="true"'} data-disc="${g.disc.id}"><span class="dh-ico">${ico(vidDisc(g.disc) ? 'cfvid' : 'disc', 18)}${g.tracks.length ? `<button class="dh-play" data-act="disc-play" data-k="${g.disc.id}" aria-label="Play ${esc(discLabel(pc, g.disc))}" title="Play this disc">${ico('play', 17)}</button>` : ''}</span><b ${ro ? '' : `data-discname="${g.disc.id}" title="Double-click to rename"`}>${esc(discLabel(pc, g.disc))}</b><small>${plural(g.tracks.length, vidDisc(g.disc) ? 'video' : 'song')}${g.tracks.length ? ' · ' + total(g.tracks) : ''}</small>${vidDisc(g.disc) ? `<span class="disc-solo cf-vdchip" title="${VID_RULE}">${ico('cfvid', 11)} Video Disc</span>${ro ? '' : `<button class="btn sm" data-act="cf-vadd" data-k="${g.disc.id}">${ico('plus', 13)} Add videos</button>`}${g.tracks.length ? `<button class="btn sm" data-act="cf-vwatch" data-k="${esc(pc.id + '|' + g.disc.id)}">${ico('play', 13)} Watch</button>` : ''}` : discSolo(g.disc) ? `<span class="disc-solo" title="Playing the album skips this disc. Its songs play on their own.">${ico('x', 11)} Not in album playback</span>` : ''}${ro ? '' : `<button class="ico" data-act="disc-menu" data-k="${g.disc.id}" aria-label="Disc options">${ico('dots', 16)}</button>`}</div>`
+        + (g.tracks.map(t => rowHTML(t, n++, true)).join('') || `<p class="faint small disc-empty">${vidDisc(g.disc) ? 'Add videos here. ' + VID_RULE : 'Drag songs here.'}</p>`) + '</section>'; }).join('') + addBtn + drawersHTML(pc) + metaFoot(pc);
     return;
   }
   el.classList.remove('discs-on'); const grid = !inCol && S.view === 'library' && S.libTab === 'tracks' && S.songView === 'grid'; el.classList.toggle('tgrid', grid);
@@ -7825,7 +7840,7 @@ function renderProject(m) {
   const coPar = c.co && c.co.D && c.co.D.parent ? (((coS().mine || {}).shared || []).find(x => x.id === c.co.D.parent) || { name: 'Folder' }) : null, /* a project inside a shared folder goes back to that folder */
     back = `<div class="pback-row">${coPar ? `<button class="pback" data-act="co-golib-folder" data-k="${esc(c.co.D.parent)}" title="Back to ${esc(coPar.name)}" aria-label="Back to ${esc(coPar.name)}">${ico('chevL', 16)}<span>${esc(coPar.name)}</span></button>` : `<button class="pback" data-act="nav" data-view="library" title="Back to the Library" aria-label="Back to the Library">${ico('chevL', 16)}<span>Library</span></button>`}${isFolder(c) ? '' : `<button class="ppin${c.pinned ? ' on' : ''}" data-act="col-pin" data-id="${c.id}" aria-pressed="${!!c.pinned}" title="${c.pinned ? 'Unpin' : 'Pin'} (pinned projects can be the only ones in the sidebar)" aria-label="${c.pinned ? 'Unpin' : 'Pin'} ${esc(c.name)}">${ico('tgpin', 15)}</button>`}</div>`; /* owner: pin next to Library */ /* owner: an arrow at the top left back to the Library */
   if (fol) { m.innerHTML = back + folderHero(c) + (colTracks(c).length ? colhead : '') + '<div id="list" class="list"></div>'; S.projTab = 'tracks'; return; } /* bh-folders: the folder page */
-  m.innerHTML = back + (c.co ? coBanner(c) : '') + `<section class="chero">
+  m.innerHTML = back + (c.co ? coBanner(c) : cfLin(c) ? cfBanner(c) : '') + `<section class="chero">
     <div class="covcol"><div class="covwrap" id="covwrap"><div class="bigcov" draggable="true" style="${artFull(c) ? `background:url(${lod(artFull(c), 340)}) center/cover` : pcovFull(c)}"${lodAttr(artFull(c), 340)}></div></div></div>
     <div class="cinfo">
       <div class="eyebrow">${isMine(c) ? `<span class="eb-ro">${isVerified(c) ? 'Digital album' : 'Local album'}</span>${ownBadge(c)}${verKept(c) ? `<span class="eb-ver">Your version of ${verOrig(c) ? `<button class="linkbtn" data-act="col" data-id="${verOrig(c).id}">${esc(c.userVer.name)}</button>` : esc(c.userVer.name)}</span>` : ''}` : picker('ctype', '', KINDS, c.type, 'ctype')}${c.remote ? dlBadge(c) : cloudBadge(c)}</div>
@@ -15970,8 +15985,8 @@ function socComposer(reply) {
     <textarea class="sc-t" id="${id}" rows="${reply ? 2 : 3}" maxlength="2000" placeholder="${reply ? 'Write a reply' : 'What\'s on your mind? Share a song, an album, a moment.'}" aria-label="${reply ? 'Reply' : 'New post'}">${esc(D.text || '')}</textarea>
     ${D.pics.length ? `<div class="sc-pics n${D.pics.length}">${D.pics.map((p, i) => `<div class="sc-pic" style="background-image:url('${p.url}')"><button class="soc-ib sm" data-act="soc-unpic" data-k="${i}" data-reply="${reply ? 1 : ''}" aria-label="Remove picture" title="Remove">${ico('x', 14)}</button></div>`).join('')}</div>` : ''}
     ${rel ? `<div class="sc-rel">${rel.cover ? `<img src="${esc(rel.cover)}" alt="">` : `<span class="sc-relph">${ico('disc', 18)}</span>`}<span><b>${esc(rel.title)}</b><small>${esc(rel.artist)}</small></span><button class="soc-ib sm" data-act="soc-unrel" data-reply="${reply ? 1 : ''}" aria-label="Remove album" title="Remove">${ico('x', 14)}</button></div>` : ''}
-    ${reply ? '' : sbComposerHTML()}${reply ? '' : socComposerX(D)}
-    <div class="sc-bar"><button class="soc-ib" data-act="soc-addpic" data-reply="${reply ? 1 : ''}" title="Add pictures (up to 4)" aria-label="Add pictures" ${D.pics.length >= SOC_PICS || (!reply && D.poll) ? 'disabled' : ''}>${ico('image', 19)}</button>${reply ? '' : `<button class="soc-ib" data-act="soc-addrel" title="Attach an album" aria-label="Attach an album">${ico('disc', 19)}</button><button class="soc-ib sc-song${(UI.acctProfile || {}).artist_on ? '' : ' locked'}" data-act="sb-pick" title="${(UI.acctProfile || {}).artist_on ? 'Add a song' : 'Add a song (artist profiles)'}" aria-label="Add a song">${ico('addsong', 19)}${(UI.acctProfile || {}).artist_on ? '' : `<i class="sc-lock">${ico('lock', 10)}</i>`}</button>${socBarX(D)}`}<span class="grow"></span>
+    ${reply ? '' : sbComposerHTML()}${reply ? '' : cfVidDraftHTML(D)}${reply ? '' : socComposerX(D)}
+    <div class="sc-bar"><button class="soc-ib" data-act="soc-addpic" data-reply="${reply ? 1 : ''}" title="Add pictures (up to 4)" aria-label="Add pictures" ${D.pics.length >= SOC_PICS || (!reply && D.poll) ? 'disabled' : ''}>${ico('image', 19)}</button>${reply ? '' : `<button class="soc-ib" data-act="soc-addrel" title="Attach an album" aria-label="Attach an album">${ico('disc', 19)}</button><button class="soc-ib sc-song${(UI.acctProfile || {}).artist_on ? '' : ' locked'}" data-act="sb-pick" title="${(UI.acctProfile || {}).artist_on ? 'Add a song' : 'Add a song (artist profiles)'}" aria-label="Add a song">${ico('addsong', 19)}${(UI.acctProfile || {}).artist_on ? '' : `<i class="sc-lock">${ico('lock', 10)}</i>`}</button><button class="soc-ib" data-act="cf-addvid" title="Add a video update (up to 100 MB)" aria-label="Add a video" ${D.video || D.song ? 'disabled' : ''}>${ico('cfvid', 19)}</button>${socBarX(D)}`}<span class="grow"></span>
     <span class="sc-n ${n > SOC_MAX ? 'over' : n > SOC_MAX - 40 ? 'near' : ''}" id="${id}-n">${n ? SOC_MAX - n : ''}</span><button class="btn primary sc-go" data-act="soc-post" data-reply="${reply ? 1 : ''}" title="${reply ? 'Reply' : 'Post'}" aria-label="${reply ? 'Reply' : 'Post'}" ${UI.soc.posting ? 'disabled' : ''}>${UI.soc.posting ? 'Posting…' : reply ? 'Reply' : (D.thread || []).length ? 'Post all' : 'Post'}</button></div></div></div>`;
 }
 /* ---------- the compact composer window: opens when a picture or a song is attached (the inline box keeps plain text) ---------- */
@@ -16025,7 +16040,7 @@ function socPostHTML(p, opt = {}) {
       ${p.reply_to && !opt.inThread ? `<div class="po-rto faint">Replying to a post</div>` : ''}${p.suggested && !p.circle && !opt.big ? `<div class="po-rto faint po-sugg">${ico('explore', 13)} Suggested for you</div>` : ''}${p.circle && !opt.big ? `<div class="po-rto faint po-sugg po-circle" title="People you follow follow ${esc((p.author || {}).name || (p.author || {}).handle || 'this person')}">${ico('people', 13)} ${socCircleTxt(p.circle)}</div>` : ''}
       ${editing ? socEditHTML(p) : p.text ? `<div class="po-text">${socText(p.text)}</div>` : ''}
       ${n.length ? `<div class="po-media n${n.length}">${n.map((x, i) => `<button class="po-img" data-act="soc-img" data-k="${esc(socPic(x.url))}" aria-label="Open picture ${i + 1}"><img src="${esc(socPic(x.url))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
-      ${stmPickHTML(p)}${p.song ? sbBoxHTML(p, opt.src || (opt.big || opt.inThread ? 'thread' : 'feed'), { wave: true }) : ''}
+      ${stmPickHTML(p)}${p.song ? sbBoxHTML(p, opt.src || (opt.big || opt.inThread ? 'thread' : 'feed'), { wave: true }) + cfVerChip(p.song.version) : ''}${p.video ? cfVideoHTML(p.video) : ''}
       ${p.release ? `<button class="po-rel" data-act="soc-rel" data-k="${esc(p.release.id)}">${p.release.cover ? `<img src="${esc(socPic(p.release.cover))}" alt="" loading="lazy">` : `<span class="sc-relph">${ico('disc', 22)}</span>`}<span><small>Album</small><b>${esc(p.release.title)}</b><span>${esc(p.release.artist)}</span></span><span class="po-relgo">Open in Store ${ico('chevR', 14)}</span></button>` : ''}
       ${p.quote ? socQuoteHTML(p.quote) : ''}${p.preview && !n.length && !p.quote ? socPrevHTML(p.preview) : ''}
       ${p.thread && p.thread.count > 1 && !opt.big && !opt.inThread ? `<button class="po-thrb" data-act="soc-open" data-k="${esc(p.id)}">Show this thread</button>` : ''}
@@ -16054,7 +16069,7 @@ function socThreadHTML(s) {
   if (s.err) return `<div class="soc-empty">${ico('bubble', 34)}<h3>${esc(s.err)}</h3></div>`;
   if (!s.post) return socSkeleton();
   const T = s.thread && s.thread.length > 1 ? s.thread : null;
-  return `<div class="po-list">${T ? T.map((p, i) => socPostHTML(p.id === s.id ? s.post : p, { big: p.id === s.id, inThread: true, thr: true, last: i === T.length - 1 })).join('') : socPostHTML(s.post, { big: true })}</div>${socComposer(true)}<h3 class="pof-tab">Replies</h3>${s.replies.length ? `<div class="po-list">${s.replies.map(p => socPostHTML(p, { inThread: true })).join('')}</div>` : '<div class="soc-empty sm"><p>No replies yet.</p></div>'}`;
+  return `<div class="po-list">${T ? T.map((p, i) => socPostHTML(p.id === s.id ? s.post : p, { big: p.id === s.id, inThread: true, thr: true, last: i === T.length - 1 })).join('') : socPostHTML(s.post, { big: true })}</div>${s.post.canComment !== false ? socComposer(true) : cfNoComment}<h3 class="pof-tab">Replies</h3>${cfCommentsHead(s)}${s.replies.length ? `<div class="po-list">${s.replies.map(p => socPostHTML(p, { inThread: true })).join('')}</div>` : '<div class="soc-empty sm"><p>No replies yet.</p></div>'}`;
 }
 
 /* ---------- feed data ---------- */
@@ -16103,11 +16118,12 @@ async function socLike(id) {
 }
 async function socPost(reply) {
   const D = reply ? UI.soc.rdraft : UI.soc.draft, text = (D.text || '').trim(); if (UI.soc.posting) return;
-  if (!text && !D.pics.length && !D.rel && !(!reply && D.song) && !(!reply && D.poll)) return toast(!reply && D.quote ? 'Add a comment, or shout it instead' : 'Write something or add a picture');
+  if (!text && !D.pics.length && !D.rel && !(!reply && D.song) && !(!reply && D.video) && !(!reply && D.poll)) return toast(!reply && D.quote ? 'Add a comment, or shout it instead' : 'Write something or add a picture');
   if ([...text].length > SOC_MAX) return toast(`A post can be up to ${SOC_MAX} characters`);
   const px = reply ? {} : socPostX(D); if (px.error) return toast(px.error);
   const scr = socScr(), body = { text, media: D.pics.map(p => ({ data: p.data })), ...(D.rel ? { release: D.rel } : {}), ...(reply && scr.k === 'post' ? { reply_to: scr.id } : {}), ...px.body };
   UI.soc.posting = true; socPaintFeed();
+  if (!reply && D.video) { try { body.video = await cfVidUpload(D.video); } catch (e) { UI.soc.posting = false; D.video.pct = null; socPaintFeed(); return toast(e.message || 'Couldn\'t upload the video'); } } /* C3 */
   if (!reply && D.song) { if (SB.id === 'draft') SB.a.pause(); try { body.song = await sbUpload(D.song); } catch (e) { UI.soc.posting = false; D.song.pct = null; D.song.phase = null; socPaintFeed(); return toast(e.message || 'Couldn\'t upload the song'); } }
   const r = await srvJson('POST', '/v1/posts', body).catch(e => ({ ok: false, error: e.message })); UI.soc.posting = false;
   if (!r || !r.ok) { if (!reply && D.song && /upload the song/i.test((r && r.error) || '')) D.song.ups = null; /* expired: the next try uploads it again */ socPaintFeed(); return toast((r && r.error) || 'Couldn\'t post. Try again.'); }
@@ -16295,7 +16311,7 @@ function msgParse(kind, j) {
   if (j.voice) out.voice = tgVoiceRef(j.voice);
   if (j.poll && typeof j.poll.q === 'string' && Array.isArray(j.poll.opts)) out.poll = { q: s(j.poll.q, 300), opts: j.poll.opts.slice(0, 10).map(o => s(o, 100)), multi: !!j.poll.multi };
   if (j.nf) out.nf = true;
-  if (j.collab && typeof j.collab.inv === 'string') { const cb = j.collab, n = v => Math.max(0, Math.min(9999, +v || 0)); out.collab = { inv: s(cb.inv, 64), pid: s(cb.pid, 64), project: s(cb.project, 200), role: s(cb.role, 40), owner: s(cb.owner, 80), kind: cb.kind === 'folder' ? 'folder' : 'project', cover: /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]{20,13000}$/.test(cb.cover || '') ? cb.cover : '', inc: { wav: n(cb.inc && cb.inc.wav), zip: n(cb.inc && cb.inc.zip), info: !!(cb.inc && cb.inc.info), projects: n(cb.inc && cb.inc.projects) }, files: Array.isArray(cb.files) ? cb.files.slice(0, 4).map(x => s(x, 120)) : [], note: s(cb.note, 160), upd: !!cb.upd }; } /* a project invite card (bh-collab) */
+  if (j.collab && typeof j.collab.inv === 'string') { const cb = j.collab, n = v => Math.max(0, Math.min(9999, +v || 0)); out.collab = { inv: s(cb.inv, 64), pid: s(cb.pid, 64), project: s(cb.project, 200), role: s(cb.role, 40), owner: s(cb.owner, 80), kind: cb.kind === 'folder' ? 'folder' : 'project', cover: /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]{20,13000}$/.test(cb.cover || '') ? cb.cover : '', inc: { wav: n(cb.inc && cb.inc.wav), zip: n(cb.inc && cb.inc.zip), info: !!(cb.inc && cb.inc.info), projects: n(cb.inc && cb.inc.projects) }, files: Array.isArray(cb.files) ? cb.files.slice(0, 4).map(x => s(x, 120)) : [], note: s(cb.note, 160), upd: !!cb.upd, mode: cb.mode === 'copy' ? 'copy' : cb.mode === 'live' ? 'live' : '', ver: cb.ver && typeof cb.ver.id === 'string' && /^cv_[A-Za-z0-9_-]{6,20}$/.test(cb.ver.id) ? { id: cb.ver.id, tag: s(cb.ver.tag, 40) } : null, code: typeof cb.code === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(cb.code) ? cb.code : '' }; } /* a project invite card (bh-collab); C6: its version, Live or Copy, and a group's join code */
   if (kind === 'react') { out.hidden = true; out.react = { to: s(j.to, 64), e: TG_EMO_RE.test(s(j.e, 16)) ? j.e : '', on: j.on !== false }; } /* an emoji, never text */
   if (kind === 'vote') { out.hidden = true; out.vote = { to: s(j.to, 64), opts: Array.isArray(j.opts) ? j.opts.filter(i => Number.isInteger(i) && i >= 0 && i < 10).slice(0, 10) : [] }; }
   if (kind === 'meta') { out.hidden = true; out.about = s(j.about, 500); out.photo = j.photo ? tgImgRef(j.photo) : null; }
@@ -16350,7 +16366,7 @@ async function msgSendNow(chatId) {
     let img = null, atts = null, file = null;
     if (song) { file = song.big ? await msgUpBig(chatId, song) : await msgUpFile(chatId, song); atts = song.big ? null : [file.id]; (M.files = M.files || {})[file.id] = { url: song.url, blob: song.file }; }
     if (pic) { const E = await e2e(), bytes = new Uint8Array(await (await fetch(pic.data)).arrayBuffer()), { blob, ref } = await E.encryptAttachment(bytes);
-      const up = await srvJson('PUT', `/v1/msg/chats/${chatId}/att`, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the picture');
+      const up = await cfAttPut(chatId, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the picture');
       img = { id: up.data.att, ...ref, type: pic.type, w: pic.w, h: pic.h }; atts = [up.data.att]; M.imgs[up.data.att] = pic.url; }
     const sent = await msgSend(chatId, { text, ...(img ? { img } : {}), ...(file ? { file } : {}), ...(rp ? { reply: rp } : {}) }, atts); tmp.id = sent.id; await msgLoad(chatId);
   } catch (e) { tmp.failed = e.message || 'Not sent'; msgPaintConvBody(); toast(tmp.failed); }
@@ -17003,7 +17019,7 @@ async function sbSetSong(blob, info) {
   if (!blob || !blob.size) return toast('This song has no audio on this computer'); if (blob.size > SB_ORIG_MAX) return toast(`This song is ${sbMB(blob.size)}. Songs in posts can be up to 500 MB.`);
   const D = UI.soc.draft; if (D.song && D.song.url) URL.revokeObjectURL(D.song.url); const url = URL.createObjectURL(blob);
   const dur = info.dur || await probeDur(url).catch(() => 0) || 0, proj = info.col ? socProjTheme(info.col) : null;
-  D.song = { blob, url, title: info.title || '', dur, name: info.name || '', colId: info.col ? info.col.id : null, proj, kind: 'current', custom: proj ? { accent: proj.accent, bg: proj.bg, bg2: proj.bg2, text: proj.text } : (({ kind, ...x }) => x)(socCurTheme()), cover: null };
+  D.song = { blob, url, title: info.title || '', dur, name: info.name || '', colId: info.col ? info.col.id : null, proj, kind: 'current', custom: proj ? { accent: proj.accent, bg: proj.bg, bg2: proj.bg2, text: proj.text } : (({ kind, ...x }) => x)(socCurTheme()), cover: null, version: info.version || null };
   D.songLock = false; if (blob.size > SB_SHRINK) sbShrink(D.song); socPaintFeed(); if (!socCmpOn()) socCmpOpen(); const t = $('#soc-stitle'); if (t && !t.value) t.focus();
   if (info.col) { const u = artFull(info.col); if (u) { try { D.song.cover = await picSquare(u, 600); socPaintFeed(); } catch (e) { } } }
 }
@@ -17026,7 +17042,7 @@ async function ppSong(tid, ref) { const t = trk(tid); if (!t || !ppReady()) retu
   const vs = ppVers(t), v = vs.find(x => x.id === vid) || vs.find(x => x.id === (t.ver || t.id)) || vs[0], curId = t.ver || t.id;
   const b = await DB.get(v.id).catch(() => null) || (v.id === curId ? await DB.get(keyOf(t)).catch(() => null) : null);
   if (!b) return toast('That version of ' + dispTitle(t) + ' is not on this computer');
-  if (!(UI.modal && UI.modal.kind === 'profile' && pfOwn())) openProfile(); await sbSetSong(b, { title: dispTitle(t) + (v.id !== curId && vs.length > 1 ? ' (' + v.name + ')' : ''), dur: v.dur || t.dur || 0, col: c && !isFolder(c) ? c : null, name: c ? c.name : '' }); }
+  if (!(UI.modal && UI.modal.kind === 'profile' && pfOwn())) openProfile(); await sbSetSong(b, { title: dispTitle(t) + (v.id !== curId && vs.length > 1 ? ' (' + v.name + ')' : ''), dur: v.dur || t.dur || 0, col: c && !isFolder(c) ? c : null, name: c ? c.name : '', version: cfVerInfo(t, v, c) }); }
 async function ppCol(cid) { const c = col(cid); if (!c || !ppReady()) return; const D = UI.soc.draft; if (!(UI.modal && UI.modal.kind === 'profile' && pfOwn())) openProfile();
   if (!String(D.text || '').trim()) D.text = c.name + (projArtist(c) ? ' · ' + projArtist(c) : '');
   const u = artFull(c); if (u && (D.pics || []).length < SOC_PICS) { try { const b = await (await fetch(u)).blob(), p = await socPrepPic(new File([b], 'cover.' + ((b.type || '').split('/')[1] || 'png'), { type: b.type || 'image/png' })); D.pics.push({ ...p, url: URL.createObjectURL(await (await fetch(p.data)).blob()) }); } catch (e) { } }
@@ -17079,7 +17095,7 @@ async function sbUpload(g) {
       sbProg(g, ph, Math.min(blob.size, off + part) / blob.size * 100); }
     const dn = await srvJson('POST', `/v1/posts/audio/${id}/done`, {}); if (!dn || !dn.ok) throw new Error((dn && dn.error) || 'The upload didn\'t finish. Try again.'); (g.ups = g.ups || {})[k] = { blob, id }; return id; };
   const audio = await send(g.small || g.blob, false), original = g.small ? await send(g.blob, true) : null;
-  return { audio, ...(original ? { original } : {}), download: !!g.dl, title: (g.title || '').trim() || 'Untitled', duration: Math.max(1, Math.round((g.dur || 1) * 10) / 10), theme: sbTheme(g), ...(g.cover ? { cover: { data: g.cover } } : {}) };
+  return { audio, ...(original ? { original } : {}), download: !!g.dl, title: (g.title || '').trim() || 'Untitled', duration: Math.max(1, Math.round((g.dur || 1) * 10) / 10), theme: sbTheme(g), ...(g.cover ? { cover: { data: g.cover } } : {}), ...(g.version ? { version: g.version } : {}) };
 }
 /* downloading a post's song (bh-feed-earth). The server says what there is: a big song asks "Original (lossless, NN MB)" or
    "Compressed (MP3, NN MB)" in a menu by the button; a song without an original downloads its one file. The server hands out a
@@ -17503,7 +17519,7 @@ async function socFolToggle(h) {
   const cs = socPeopleCopies(h), x = cs[0] || { handle: h }; if (!socIn()) return toast('Sign in to follow @' + h);
   if (x.following && !(await socUnfollowSure(h, x.following))) return;
   const del = !!x.following, r = await srvJson(del ? 'DELETE' : 'POST', '/v1/follow/' + encodeURIComponent(h), del ? undefined : {}); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t follow');
-  const f = r.data.following || null; cs.forEach(y => { y.following = f; y.friend = f === 'ok' && !!y.followsYou; });
+  const f = r.data.following || null; cs.forEach(y => { y.following = f; y.friend = cfFriendRel(y); }); CF.at = 0; /* C1: friends = mutual follows */
   socFeedStale(); if (UI.agCache) Reflect.deleteProperty(UI.agCache, h); if (UI.acctSrv && UI.acctSrv.counts) UI.acctSrv.counts.following = Math.max(0, (UI.acctSrv.counts.following || 0) + (f === 'ok' ? 1 : 0) - (del && x.following === 'ok' ? 1 : 0));
   toast(del ? (x.following === 'pending' ? 'Request cancelled' : 'Unfollowed @' + h) : r.data.friend ? 'You and @' + h + ' are friends now' : f === 'pending' ? 'Follow request sent to @' + h : 'Following @' + h);
   socPaintFeed(); pfPaint(); socQPaint(); }
@@ -17600,7 +17616,7 @@ async function msgUpBig(chatId, g) { const C = CLD(); if (!C) throw new Error('S
   const ref = await srvJson('POST', `/v1/msg/chats/${chatId}/cloudref`, { key, name: g.name }); if (!ref || !ref.ok) throw new Error((ref && ref.error) || 'Couldn\'t share the file');
   return { id: ref.data.ref, ref: ref.data.ref, size: g.size, type: g.type, name: g.name, kind: 'file' }; }
 async function msgUpFile(chatId, g) { const E = await e2e(), bytes = new Uint8Array(await g.file.arrayBuffer()), { blob, ref } = await E.encryptAttachment(bytes);
-  const up = await srvJson('PUT', `/v1/msg/chats/${chatId}/att`, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the song');
+  const up = await cfAttPut(chatId, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the song');
   return { id: up.data.att, ...ref, kind: g.kind || 'audio', type: g.type, name: g.name, dur: g.dur ? Math.round(g.dur * 10) / 10 : null }; }
 const MA = { a: new Audio(), id: null, chat: null }; MA.a.preload = 'auto';
 function msgAudHTML(f) { const M = msgM(), on = MA.id === f.id, playing = on && !MA.a.paused, pct = on && MA.a.duration ? Math.min(100, MA.a.currentTime / MA.a.duration * 100) : 0, st = (M.files || {})[f.id];
@@ -17928,7 +17944,7 @@ function tgMetaCheck() { const M = msgM(); M.metaN = M.metaN || {}; M.metaT = M.
 async function tgMetaFetch(c) { const M = msgM(); M.metaTried = M.metaTried || {}; if (M.metaTried[c.id]) return; M.metaTried[c.id] = 1;
   const r = await srvJson('GET', `/v1/msg/chats/${c.id}/messages?device=${encodeURIComponent(M.dev.id)}&kind=meta`); if (r && r.ok && r.data.messages[0]) { await msgOpen(r.data.messages[0]); msgPaintList(); msgPaintConvHead(); } }
 async function tgInfoOpen(id) { const c = msgChat(id); if (!c) return; if (c.kind === 'dm') { const o = msgOther(c); if (o.handle) socProfile(o.handle); return; } if (c.kind === 'self') return;
-  UI.tgInfo = { id, invites: null, bans: null }; openModal('tg', 'info'); if (!tgAdmin(c)) return;
+  UI.tgInfo = { id, invites: null, bans: null }; delete CF.vault[id]; /* C7: fresh usage each time */ openModal('tg', 'info'); if (!tgAdmin(c)) return;
   const [a, b] = await Promise.all([srvJson('GET', `/v1/msg/chats/${id}/invites`), srvJson('GET', `/v1/msg/chats/${id}/bans`)]);
   if (!UI.tgInfo || UI.tgInfo.id !== id) return; UI.tgInfo.invites = a && a.ok ? a.data.invites : []; UI.tgInfo.bans = b && b.ok ? b.data.bans : []; tgInfoRepaint(); }
 function tgInfoRepaint() { if (UI.modal && UI.modal.kind === 'tg' && UI.modal.id === 'info') { const md = $('#modal'), y = md.scrollTop; openModal('tg', 'info'); md.scrollTop = y; } }
@@ -18050,6 +18066,7 @@ function tgModalHTML(id) {
     ${c.public ? `<h3 class="tgm-h">Link</h3><div class="tg-link"><code>compass:channel/${esc(c.handle)}</code><button class="btn sm" data-act="msg-tg-copylink" data-k="${esc('compass:channel/' + c.handle)}">${ico('tgcopy', 14)} Copy</button></div>` : ''}
     ${adm ? `<h3 class="tgm-h">Invite links</h3><div class="crow"><span class="faint small">New link that expires after</span>${TG_INV.map(([t, l]) => `<button class="btn sm" data-act="msg-tg-invmake" data-k="${esc(c.id + '|' + t)}">${l}</button>`).join('')}</div>
       <div class="tg-invs">${I.invites == null ? '<span class="soc-spin sm"></span>' : I.invites.length ? I.invites.map(v => `<div class="tg-inv"><code>${esc(tgLink(v.code, (M.ikeys || {})[v.code]).slice(0, 44))}…</code><small>${plural(v.uses, 'join')} · ${v.expires ? 'expires ' + esc(socWhen(v.expires)) : 'never expires'}${v.by ? ' · by @' + esc(v.by) : ''}</small><button class="btn sm" data-act="msg-tg-copylink" data-k="${esc(tgLink(v.code, (M.ikeys || {})[v.code]))}">${ico('tgcopy', 14)} Copy</button><button class="btn sm danger" data-act="msg-tg-invrevoke" data-k="${esc(c.id + '|' + v.code)}">Turn off</button></div>`).join('') : '<p class="faint small">No invite links. Make one to let people join.</p>'}</div>` : ''}
+    ${c.kind === 'group' ? cfVaultHTML(c) : ''}
     ${!chan || adm ? `<h3 class="tgm-h">${chan ? 'Admins' : 'Members'}</h3><div class="tg-mems">${mem.filter(x => !chan || x.role !== 'member' || x.uid === M.uid).map(x => `<div class="tg-mem">${socAv(x.handle ? (UI.soc.people[x.handle] || { handle: x.handle }) : {})}<span><b>${x.uid === M.uid ? 'You' : x.handle ? '@' + esc(x.handle) : 'Someone'}${x.handle ? whoBadge(UI.soc.people[x.handle], 13, 'in') : ''}</b><small>${x.role === 'owner' ? 'Owner' : x.role === 'admin' ? 'Admin' : chan ? 'Subscriber' : 'Member'}${x.pending ? ' · invited' : ''}</small></span>${adm && x.uid !== M.uid && x.handle && x.role !== 'owner' && (own || x.role !== 'admin') ? `<button class="soc-ib sm" data-act="msg-tg-mmenu" data-k="${esc(c.id + '|' + x.handle + '|' + x.role)}" aria-label="Manage @${esc(x.handle)}">${ico('dots', 15)}</button>` : ''}</div>`).join('')}</div>
       ${adm && !c.public ? `<form class="crow" data-form="tg-add"><input class="field grow" id="tg-iadd" placeholder="Add people: @name, @name" autocomplete="off" spellcheck="false"><button class="btn sm" data-act="msg-tg-iadd">Add</button></form>` : ''}` : ''}
     ${adm && I.bans && I.bans.length ? `<h3 class="tgm-h">Banned</h3><div class="tg-mems">${I.bans.map(b => `<div class="tg-mem">${socAv({ handle: b.handle || '?' })}<span><b>${b.handle ? '@' + esc(b.handle) : 'Someone'}</b><small>Banned ${esc(socAgo(b.at))}</small></span>${b.handle ? `<button class="btn sm" data-act="msg-tg-unban" data-k="${esc(c.id + '|' + b.handle)}">Unban</button>` : ''}</div>`).join('')}</div>` : ''}
@@ -18230,8 +18247,8 @@ function pfThreadHTML(P) { const s = P.thr || {}, w = h => `<div class="pfx-post
   if (s.err) return `<div class="pfx-empty"><b>${esc(s.err)}</b></div>`; if (!s.post) return '<p class="faint pfx-empty">Loading the post…</p>';
   const T = s.thread && s.thread.length > 1 ? s.thread : null;
   return (T ? T.map(p => w(socPostHTML(p.id === s.id ? s.post : p, { src: 'profile', big: p.id === s.id, inThread: true, thr: true }))).join('') : w(socPostHTML(s.post, { src: 'profile', big: true })))
-    + (socIn() ? `<div class="pfx-rbox"><textarea class="field" id="pfr-text" rows="2" maxlength="2000" placeholder="Write a comment" aria-label="Write a comment">${esc(P.rtext || '')}</textarea><button class="btn primary sm" data-act="pfx-rsend" ${P.rbusy ? 'disabled' : ''}>${P.rbusy ? 'Posting…' : 'Comment'}</button></div>` : '')
-    + `<h3 class="pf-h">Comments <span class="faint">${s.replies.length || ''}</span></h3>` + (s.replies.length ? s.replies.map(p => w(socPostHTML(p, { src: 'profile', inThread: true }))).join('') : '<p class="faint pfx-empty">No comments yet.</p>'); }
+    + (socIn() && s.post.canComment !== false ? `<div class="pfx-rbox"><textarea class="field" id="pfr-text" rows="2" maxlength="2000" placeholder="${s.post.reply_to && s.post.commentsPrivate ? 'Write an answer' : 'Write a comment'}" aria-label="Write a comment">${esc(P.rtext || '')}</textarea><button class="btn primary sm" data-act="pfx-rsend" ${P.rbusy ? 'disabled' : ''}>${P.rbusy ? 'Posting…' : s.post.reply_to && s.post.commentsPrivate ? 'Answer' : 'Comment'}</button></div>` : socIn() && !s.post.reply_to ? cfNoComment : '')
+    + `<h3 class="pf-h">${s.post.reply_to && s.post.commentsPrivate ? 'Answers' : 'Comments'} <span class="faint">${s.replies.length || ''}</span></h3>` + cfCommentsHead(s) + (s.replies.length ? s.replies.map(p => w(socPostHTML(p, { src: 'profile', inThread: true }) + cfCommentBar(s, p))).join('') : `<p class="faint pfx-empty">${s.post.commentsPrivate && s.post.author && s.post.author.handle !== socMe() ? 'No comments from you yet.' : 'No comments yet.'}</p>`); }
 async function pfReply() { const P = UI.pf, s = P && P.thr; if (!s || !s.post || P.rbusy) return; const t = $('#pfr-text'); if (t) P.rtext = t.value; const text = String(P.rtext || '').trim();
   if (!text) return toast('Write a comment first'); if ([...text].length > SOC_MAX) return toast(`A comment can be up to ${SOC_MAX} characters`);
   P.rbusy = true; pfPaint(); const r = await srvJson('POST', '/v1/posts', { text, media: [], reply_to: s.id }).catch(e => ({ ok: false, error: e.message })); P.rbusy = false;
@@ -20822,7 +20839,7 @@ async function pfFollow() { const P = UI.pf, d = P && P.d; if (!d || !P.h) retur
   if (d.following && !(await socUnfollowSure(P.h, d.following))) return; /* unfollowing asks first */
   const was = d.following || null, r = await srvJson(was ? 'DELETE' : 'POST', '/v1/follow/' + encodeURIComponent(P.h)); if (!r || !r.ok) return toast((r && r.error) || "Couldn't reach Compass. Try again.");
   d.following = r.data ? r.data.following ?? null : null; const dn = (was === 'ok' ? -1 : 0) + (d.following === 'ok' ? 1 : 0); d.counts = d.counts || {}; d.counts.followers = Math.max(0, (d.counts.followers || 0) + dn);
-  const fr = d.following === 'ok' && !!d.followsYou; if (fr !== !!d.friend) { d.counts.friends = Math.max(0, (d.counts.friends || 0) + (fr ? 1 : -1)); d.friend = fr; } socFeedStale(); if (P.lists) P.lists = {};
+  const fr = cfFriendRel(d); CF.at = 0; if (fr !== !!d.friend) { d.counts.friends = Math.max(0, (d.counts.friends || 0) + (fr ? 1 : -1)); d.friend = fr; } socFeedStale(); if (P.lists) P.lists = {};
   if (UI.acctSrv && UI.acctSrv.counts) UI.acctSrv.counts.following = Math.max(0, (UI.acctSrv.counts.following || 0) + dn); if (UI.agCache) Reflect.deleteProperty(UI.agCache, P.h);
   toast(was ? (was === 'pending' ? 'Request cancelled' : 'Unfollowed @' + P.h) : d.friend ? 'You and @' + P.h + ' are friends now' : d.following === 'pending' ? 'Asked to follow @' + P.h : 'Following @' + P.h); pfPaint(); }
 async function pfSave() { const v = id => ($('#' + id) || {}).value ?? '', err = m => { const e = $('#pfe-err'); if (e) e.textContent = m; };
@@ -22076,6 +22093,7 @@ async function importFiles(files) {
   const metaEnt = ents.find(e => e.name === 'project.json');
   if (metaEnt) { try { return await restoreProject(ents, metaEnt); } catch (e) { toast("Could not read the project file. Importing the audio only."); } }
   const auds = ents.filter(e => AUD.test(e.name)), imgs = ents.filter(e => /\.(jpe?g|png|webp|gif)$/i.test(e.name));
+  { const vids = ents.filter(e => VID_EXT.test(e.name)); if (vids.length) { if (!auds.length) { st(''); return toast(VID_RULE + ' Open a project, choose Add Video Disc, then Add videos.'); } toast(VID_RULE + ' ' + plural(vids.length, 'video') + ' left out.'); } } /* C8 */
   if (!auds.length) { st(''); return toast('No audio found in that download'); }
   st(`Reading ${auds.length} track${auds.length > 1 ? 's' : ''}…`);
   const P = [], seq = startsNumbered(auds.map(a => a.name));
@@ -22867,12 +22885,13 @@ function coSnap(c, T) {
   const D0 = drwOf(c), place = {}, put = (id, f) => { if (f) place[id] = f; };
   D0.ups.forEach(u => put('d' + String(u.src).replace(/\W/g, '').slice(-24), (D0.items[u.src] || {}).f)); (c.covers || []).forEach(cv => put(cv.id, (D0.items['art:' + cv.id] || {}).f)); T.forEach(t => put(t.id, (D0.items['trk:' + t.id] || {}).f));
   const det = {}; T.forEach(t => { det[t.id] = { bpm: t.bpm || 0, key: t.key || '', tags: t.tags || '', features: t.features || [], featInTitle: !!t.featInTitle, ext: t.ext || 'mp3', size: t.size || 0, added: t.added || 0 }; });
-  return { v: 1, h1: c.h1, h2: c.h2, cover: c.cover || null, desc: String(c.desc || '').slice(0, 2000), meta: c.meta || {}, order: T.map(t => t.id), discs: hasDiscs(c) ? c.discs.map(d => ({ id: d.id, name: d.name || '', solo: !!d.solo })) : null, discOf: hasDiscs(c) ? Object.fromEntries(T.map(t => [t.id, discOf(c, t.id)])) : null,
+  return { v: 1, h1: c.h1, h2: c.h2, cover: c.cover || null, desc: String(c.desc || '').slice(0, 2000), meta: c.meta || {}, order: T.map(t => t.id), discs: hasDiscs(c) ? c.discs.filter(d => !vidDisc(d)).map(d => ({ id: d.id, name: d.name || '', solo: !!d.solo })) : null, discOf: hasDiscs(c) ? Object.fromEntries(T.map(t => [t.id, discOf(c, t.id)])) : null,
     cuts: (c.cuts || []).filter(id => trk(id)), inst: (c.inst || []).filter(id => trk(id)), alt: altIds(c), altOf: Object.fromEntries([...colTracks(c), ...(c.cuts || []).map(trk), ...(c.inst || []).map(trk), ...altIds(c).map(trk)].filter(t => t && t.altOf).map(t => [t.id, t.altOf])), deck: deckList(c), tdet: det, drw: { folders: D0.folders.filter(f => !f.co).map(f => ({ id: f.id, name: f.name, p: f.p || null })), place } };
 }
 function coAreas(c, pf) {
-  const T = colTracks(c), cuts = (c.cuts || []).map(trk).filter(Boolean), inst = (c.inst || []).map(trk).filter(Boolean), out = {}, put = (a, it) => (out[a] = out[a] || { items: [], info: {} }).items.push(it);
+  let T = colTracks(c); const cuts = (c.cuts || []).map(trk).filter(Boolean), inst = (c.inst || []).map(trk).filter(Boolean), out = {}, put = (a, it) => (out[a] = out[a] || { items: [], info: {} }).items.push(it);
   const tf = t => { const k = keyOf(t); return { id: t.id, title: dispTitle(t), artist: t.artist || '', dur: t.dur || 0, status: t.status, files: [{ key: k, name: dispTitle(t) + '.' + (t.ext || 'mp3'), size: t.size || 0, type: coMime(t.ext || 'mp3') }] }; };
+  const V = T.filter(isVidT); T = T.filter(t => !isVidT(t)); V.forEach(t => { const o = tf(t); o.files[0].type = vidMime(t.ext); put('videos', o); }); /* C8: Video Disc assets are their own area */
   T.forEach(t => put(t.status === 'demo' ? 'demos' : 'songs', tf(t))); cuts.forEach(t => put('demos', tf(t))); inst.forEach(t => put('instrumentals', tf(t))); altIds(c).map(trk).forEach(t => put('demos', tf(t))); /* bh-alternates: shared like Undesignated; the snapshot says which are alternates */
   T.forEach((t, i) => put('tracklist', { id: t.id, n: i + 1, title: t.title, artist: t.artist || '', status: t.status, dur: t.dur || 0, credits: t.credits || [], files: [] }));
   out.tracklist = out.tracklist || { items: [], info: {} }; out.tracklist.info = { name: c.name, artists: projArtist(c), type: c.type || 'album', targetDate: c.targetDate || null, label: (c.meta || {}).label || '' };
@@ -22883,7 +22902,7 @@ function coAreas(c, pf) {
   (c.covers || []).forEach((cv, i) => put('coverart', { id: cv.id, title: 'Cover ' + (i + 1), files: [{ key: 'art:' + cv.id, name: 'cover-' + (i + 1) + '.jpg', size: 0, type: 'image/jpeg' }] }));
   try { drwAssets(c, true).forEach(a => { if (!/^(upload|file)$/.test(a.type) || coWhoOf(c, a)) return; const cat = drwPfCat(a), area = cat === 'audio' ? 'audio' : cat === 'cover' ? 'coverart' : cat === 'mkt' ? 'marketing' : 'projectfiles';
     put(area, { id: 'd' + String(a.src).replace(/\W/g, '').slice(-24), title: a.name, files: [{ key: drwCK(a.src), name: a.name, size: 0, type: 'application/octet-stream' }] }); }); } catch (e) { }
-  for (const a of ['songs', 'demos', 'instrumentals', 'audio', 'projectfiles', 'coverart', 'cds', 'marketing', 'tracklist', 'lyrics']) out[a] = out[a] || { items: [], info: {} };
+  for (const a of ['songs', 'demos', 'instrumentals', 'audio', 'projectfiles', 'coverart', 'cds', 'marketing', 'tracklist', 'lyrics', 'videos']) out[a] = out[a] || { items: [], info: {} };
   return out;
 }
 async function coPushKeys(keys) { const C = CLD(); if (!C || !keys.length) return 0; keys = [...new Set(keys)]; const have = new Set();
@@ -22947,9 +22966,9 @@ async function coSendCard(handle, inv, P) { const M = typeof msgM === 'function'
   await msgSend(c.id, { text: 'Invited you to a project', collab: { inv, project: col(P.colId).name, role, owner: (UI.acctProfile && (UI.acctProfile.name || UI.acctProfile.username)) || '' } }); return true; }
 /* the invite card in a chat */
 function coCardHTML(cd, mine) { const st = cd.inv ? ((S.coAcc || {})[cd.inv] || (coHas(cd.pid) ? 'accepted' : '')) : 'open', I = cd.inc || {}, chips = [cd.role && cd.role !== 'Shared project' ? 'As ' + esc(cd.role) : '', I.projects ? plural(I.projects, 'project') : '', I.wav ? plural(I.wav, 'song') + ' (WAV)' : '', I.zip ? 'Zipped loop package' : '', ...(cd.files || []).map(esc), I.info ? 'Song details' : ''].filter(Boolean);
-  const who = esc(cd.owner) || 'Someone', line = mine ? (cd.upd ? 'You sent an update' : 'You sent this for collaboration') : cd.upd ? who + ' sent an update' : who + (cd.kind === 'folder' ? ' sent you a folder for collaboration' : ' sent you a project for collaboration');
-  return `<div class="co-card co-card2" data-co-card="${esc(cd.inv || cd.pid)}"><div class="co-chd"><span class="co-cv">${cd.cover ? `<img src="${cd.cover}" alt="" draggable="false">` : ico(cd.kind === 'folder' ? 'folder' : 'disc', 26)}</span><div class="co-cm"><b>${esc(cd.project)}</b><small>${line}</small></div></div><span class="co-cinc">${chips.map(x => `<i class="co-chip">${x}</i>`).join('')}</span>${cd.note ? `<small class="co-nt">"${esc(cd.note)}"</small>` : ''}`
-    + (mine ? '' : cd.inv && st !== 'accepted' ? (st === 'declined' ? '<span class="co-st">Declined</span>' : `<span class="co-cb"><button class="btn sm primary" data-act="co-accept" data-k="${esc(cd.inv)}">Accept</button><button class="btn sm" data-act="co-decline" data-k="${esc(cd.inv)}">Decline</button></span>`) : `<span class="co-cb">${cd.inv ? '<span class="co-st">Accepted</span>' : ''}<button class="btn sm primary" data-act="co-golib" data-k="${esc(cd.pid)}">Open project</button></span>`) + '</div>'; }
+  const who = esc(cd.owner) || 'Someone', line = mine ? (cd.upd ? 'You sent an update' : 'You sent this for collaboration') : cd.upd ? who + ' sent an update' : who + (cd.kind === 'folder' ? ' sent you a folder for collaboration' : ' sent you a project for collaboration'), X = cfCardExtras(cd, mine), join = !mine && cd.code && !coHas(cd.pid); /* C6 */
+  return `<div class="co-card co-card2" data-co-card="${esc(cd.inv || cd.pid)}"><div class="co-chd"><span class="co-cv">${cd.cover ? `<img src="${cd.cover}" alt="" draggable="false">` : ico(cd.kind === 'folder' ? 'folder' : 'disc', 26)}</span><div class="co-cm"><b>${esc(cd.project)}</b><small>${line}</small>${X.head}</div></div><span class="co-cinc">${chips.map(x => `<i class="co-chip">${x}</i>`).join('')}</span>${cd.note ? `<small class="co-nt">"${esc(cd.note)}"</small>` : ''}`
+    + (mine ? '' : cd.inv && st !== 'accepted' ? (st === 'declined' ? '<span class="co-st">Declined</span>' : `<span class="co-cb">${cd.mode === 'copy' ? '' : `<button class="btn sm primary" data-act="co-accept" data-k="${esc(cd.inv)}">Accept</button>`}<button class="btn sm" data-act="co-decline" data-k="${esc(cd.inv)}">Decline</button></span>`) : join ? (cd.mode === 'copy' ? '' : `<span class="co-cb"><button class="btn sm primary" data-act="cf-join" data-k="${esc(cd.code)}">Join project</button></span>`) : `<span class="co-cb">${cd.inv ? '<span class="co-st">Accepted</span>' : ''}<button class="btn sm${cd.mode === 'copy' ? '' : ' primary'}" data-act="co-golib" data-k="${esc(cd.pid)}">Open project</button></span>`) + (X.btns ? `<span class="co-cb cf-cb">${X.btns}</span>` : '') + '</div>'; }
 const coHas = pid => !!(pid && coS().mine && coS().mine.shared.some(s => s.id === pid));
 /* accepting is safe to repeat: already in = success. From a chat card, the Notifications row or a link, it ends on the project's own page (a shared folder: its Collaborations screen) */
 async function coAccept(inv, code) { if (coAccept.busy) return false; coAccept.busy = true;
@@ -23094,7 +23113,7 @@ async function coTakeCopy(cp) { const C = CLD(); if (!C) return; let c = S.cols.
   await coApi('POST', `/v1/collab/copies/${cp.id}/ack`, {}); save(); toast('A copy of your work in ' + cp.project + ' is in your Content Drawer'); }
 
 /* ---------- Notifications > Projects, and the owner's review ---------- */
-const coNotIcon = { joined: 'userPlus', invite: 'mail', contribution: 'upload', decision: 'check', removed: 'x', left: 'x', declined: 'x', role: 'user', folder: 'folder' };
+const coNotIcon = { joined: 'userPlus', invite: 'mail', contribution: 'upload', decision: 'check', removed: 'x', left: 'x', declined: 'x', role: 'user', folder: 'folder', version: 'vers', added: 'check' };
 function coNotifHTML() { const K = coS(); if (!K.notifs.length) return `<div class="soc-empty">${ico('folder', 34)}<h3>Nothing yet</h3><p>Invitations, new members and contributions to your projects will appear here.</p></div>`;
   const inv = (S.coAcc || {});
   return `<div class="nt-list">${K.notifs.map(n => `<div class="nt nt-co${n.read ? '' : ' new'}" data-co-n="${n.id}"><span class="nt-ic">${ico(coNotIcon[n.kind] || 'bell', 22)}</span><div class="nt-m"><p>${esc(n.text)} <time class="faint">· ${socAgo(n.at)}</time></p>
@@ -23190,33 +23209,33 @@ async function coSendForCollab(opts) {
   if (!(await coInfo())) return toast('Collaboration isn\'t available right now');
   let c = opts.colId && col(opts.colId); if (c && (isMine(c) || c.example)) c = null; if (!c) c = coShareable().filter(x => !x.parent)[0] || null; if (!c) return toast('Make a project first');
   const files = (opts.files || []).filter(f => f && (f.file || f.blob || f.path || f.src)).map(f => ({ name: f.name || coBase(f.path) || 'file', kind: f.kind || coKind({ name: f.name || coBase(f.path) }), path: f.path || '', dataDir: f.dataDir || '', file: f.file || f.blob || null, src: f.src || '', on: true, pkg: f.pkg || '' }));
-  const dm = M.chats.filter(x => x.kind === 'dm' && x.state !== 'request'); const K = coS();
-  K.send = { colId: c.id, chat: opts.chat || (dm[0] && dm[0].id) || '', files, inc: { wav: true, zip: true, info: true }, note: '', busy: '', err: '', lockProject: !!opts.colId };
+  const dm = cfSendTargets(M); const K = coS(); /* C4: a chat, a group chat, or Friends */
+  K.send = { colId: c.id, chat: opts.chat || (dm[0] && dm[0].id) || '', files, inc: { wav: true, zip: true, info: true, videos: true }, note: '', busy: '', err: '', lockProject: !!opts.colId, mode: 'live', vlabel: '', vn: 0 }; cfSendVn(K.send);
   coSendPaint(); try { const z = coZips(c).filter(x => x.t && (x.zip || x.L.pk)); K.send.zip = z.length ? z[z.length - 1] : null; coSendPaint(); } catch (e) { }
 }
 window.coSendForCollab = coSendForCollab;
 function coSendInfo(c) { const T = colTracks(c); const wav = T.filter(t => /wav|aif|flac/i.test(t.ext || '') || t.status).length, pk = []; T.forEach(t => (t.links || []).forEach((L, i) => { if (L.pk && !L.by) pk.push({ t, L, i }); }));
-  return { songs: T.length, wavs: T.filter(t => /^(wav|aiff?|flac)$/i.test(t.ext || '')).length || T.length, pk, zips: coZips(c).filter(z => z.zip || z.L.pk).length, inst: (c.inst || []).length, stems: T.filter(t => (t.versions || []).length).length }; void wav; }
+  T.splice(0, T.length, ...T.filter(t => !isVidT(t))); return { songs: T.length, wavs: T.filter(t => /^(wav|aiff?|flac)$/i.test(t.ext || '')).length || T.length, pk, zips: coZips(c).filter(z => z.zip || z.L.pk).length, inst: (c.inst || []).length, stems: T.filter(t => (t.versions || []).length).length }; void wav; }
 function coSendPaint() {
   const K = coS(), S0 = K.send; if (!S0) return; const c = col(S0.colId), M = msgM(); if (!c) return coClose();
-  const dm = M.chats.filter(x => x.kind === 'dm' && x.state !== 'request'), I = coSendInfo(c), fold = isFolder(c), kids = fold ? kidsOf(c).filter(k => !isFolder(k)) : [];
+  const dm = cfSendTargets(M), I = coSendInfo(c), fold = isFolder(c), kids = fold ? kidsOf(c).filter(k => !isFolder(k)) : [];
   const projects = coShareable(); const lastZip = S0.zip;
   const ck = (id, on, label, sub) => `<label class="co-ck co-inc"><input type="checkbox" data-co-inc="${id}" ${on ? 'checked' : ''}> <span><b>${label}</b><small class="faint">${sub}</small></span></label>`;
   const rows = S0.files.map((f, i) => `<label class="co-ck co-inc"><input type="checkbox" data-co-sf="${i}" ${f.on ? 'checked' : ''}> <span><b>${esc(f.name)}</b><small class="faint">${f.kind === 'flp' ? 'FL Studio project, sent with its data folder in one zip' : f.kind === 'zip' ? 'Zipped loop package' : f.kind === 'wav' ? 'Audio' : 'File'}${f.path && !f.file && !f.src ? ' · you will pick it on your computer' : ''}</small></span><button class="btn sm" data-act="co-sf-rm" data-k="${i}" aria-label="Remove">${ico('x', 12)}</button></label>`).join('');
   coOverlay(`<h3>Send for collaboration</h3>
     <p class="faint small">${fold ? 'The whole folder goes to them: every project in it, and projects you add later.' : 'They get the files below to download, and the project appears in their Library under Collaborations. It stays in your Projects too.'}</p>
     <label class="co-g"><span>${fold ? 'Folder' : 'Project'}</span><select data-co-sproj aria-label="Project to send" ${S0.lockProject ? 'disabled' : ''}>${projects.map(p => `<option value="${p.id}" ${p.id === c.id ? 'selected' : ''}>${isFolder(p) ? 'Folder: ' : ''}${esc(p.name)}</option>`).join('')}</select></label>
-    <label class="co-g"><span>Send to</span><select data-co-schat aria-label="Chat">${dm.length ? dm.map(x => `<option value="${esc(x.id)}" ${x.id === S0.chat ? 'selected' : ''}>${esc(msgName(x))}</option>`).join('') : '<option value="">No direct messages yet</option>'}</select></label>
+    <label class="co-g"><span>Send to</span><select data-co-schat aria-label="Chat">${dm.length ? '' : '<option value="">No chats yet</option>'}${dm.filter(x => x.kind === 'dm').map(x => `<option value="${esc(x.id)}" ${x.id === S0.chat ? 'selected' : ''}>${esc(msgName(x))}</option>`).join('')}${dm.some(x => x.kind === 'group') ? `<optgroup label="Group chats">${dm.filter(x => x.kind === 'group').map(x => `<option value="${esc(x.id)}" ${x.id === S0.chat ? 'selected' : ''}>${esc(msgName(x))}</option>`).join('')}</optgroup>` : ''}${fold ? '' : `<option value="@friends" ${S0.chat === '@friends' ? 'selected' : ''}>Friends…</option>`}</select></label>${fold ? '' : cfSendExtras(S0, c)}
     <div class="co-incs"><b class="co-ih">What is included</b>
       ${fold ? `<p class="faint small">${plural(kids.length, 'project')} in this folder.</p>` : ''}
       ${ck('wav', S0.inc.wav, 'Songs and stems (WAV)', fold ? 'every song in the folder, as exported' : plural(I.songs, 'song') + (I.inst ? ', ' + plural(I.inst, 'instrumental') : '') + ' to download')}
       ${ck('zip', S0.inc.zip, 'Zipped loop package', lastZip ? 'Latest: ' + esc(lastZip.name) + '. A new zip with the same name becomes a new version.' : 'FL Studio: File › Export › Zipped loop package (.zip with the .flp and its samples). Add one below.')}
       ${rows}
-      ${ck('info', S0.inc.info, 'Song details', 'tracklist, credits and lyrics')}
+      ${ck('info', S0.inc.info, 'Song details', 'tracklist, credits and lyrics')}${fold ? '' : cfVidInc(S0, c)}
       <button class="btn sm" data-act="co-sf-add">${ico('plus', 13)} Add a zip or .flp…</button></div>
     <label class="co-g"><span>Note</span><input class="field" data-co-snote maxlength="160" placeholder="Optional: what changed in this version" value="${esc(S0.note)}"></label>
     ${S0.err ? `<p class="co-err" role="alert">${esc(S0.err)}</p>` : ''}
-    <div class="co-bot"><button class="btn" data-act="co-close">Cancel</button><button class="btn primary" data-act="co-sendgo" ${S0.busy || !S0.chat ? 'disabled' : ''}>${S0.busy ? esc(S0.busy) : 'Send'}</button></div>`, 'co-small'); }
+    <div class="co-bot"><button class="btn" data-act="co-close">Cancel</button><button class="btn primary" data-act="co-sendgo" ${S0.busy || !S0.chat || (S0.chat === '@friends' && !S0.fall && !(S0.fsel || []).length) ? 'disabled' : ''}>${S0.busy ? esc(S0.busy) : 'Send'}</button></div>`, 'co-small'); }
 document.addEventListener('change', e => { const t = e.target, K = coS(), s = K.send; if (!s || !(t instanceof Element)) return;
   if (t.dataset.coInc) { s.inc[t.dataset.coInc] = t.checked; } else if (t.dataset.coSf !== undefined) { s.files[+t.dataset.coSf].on = t.checked; } else if (t.dataset.coSproj !== undefined || 'coSproj' in t.dataset) { s.colId = t.value; s.zip = null; coSendPaint(); const c = col(s.colId); try { const z = c && coZips(c).filter(x => x.zip || x.L.pk); s.zip = z && z.length ? z[z.length - 1] : null; } catch (er) { } return coSendPaint(); } else if ('coSchat' in t.dataset) { s.chat = t.value; } });
 document.addEventListener('input', e => { const t = e.target, s = coS().send; if (s && t instanceof Element && 'coSnote' in t.dataset) s.note = t.value; });
@@ -23236,26 +23255,254 @@ async function coOpenFolderProjects(c) { /* a folder: open it and every project 
   const r = await coApi('POST', '/v1/collab/projects', { colId: c.id, name: c.name, artist: '', kind: 'folder' }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t open the folder'); (S.coMap = S.coMap || {})[c.id] = r.data.id;
   for (const k of kidsOf(c).filter(x => !isFolder(x))) { const kr = await coApi('POST', '/v1/collab/projects', { colId: k.id, name: k.name, artist: projArtist(k), parent: r.data.id }); if (!kr || !kr.ok) throw new Error((kr && kr.error) || 'Couldn\'t open ' + k.name); S.coMap[k.id] = kr.data.id; } save(); return r.data.id; }
 async function coSendGo() {
-  const K = coS(), s = K.send; if (!s || s.busy) return; const c = col(s.colId), M = msgM(), chat = M.chats.find(x => x.id === s.chat); if (!c || !chat) return; const other = msgOther(chat), fold = isFolder(c);
+  const K = coS(), s = K.send; if (!s || s.busy) return; const c = col(s.colId), M = msgM(), chat = M.chats.find(x => x.id === s.chat), toFr = s.chat === '@friends'; if (!c || (!chat && !toFr)) return; const other = chat && chat.kind === 'dm' ? msgOther(chat) : {}, fold = isFolder(c), grp = !!(chat && chat.kind === 'group');
   const go = t => { s.busy = t; s.err = ''; coSendPaint(); };
   try {
     go('Preparing…'); const note = s.note.trim(), by = (UI.acctProfile && (UI.acctProfile.name || UI.acctProfile.username)) || 'You';
     if (!fold && s.inc.zip) for (const f of s.files.filter(x => x.on)) { const file = await coResolveFile(f); go('Adding ' + file.name + '…'); const r = await coPkgAdd(c, file, { note, by, pkg: f.pkg }); if (!r) throw new Error('Couldn\'t add ' + file.name); s.sent = (s.sent || []).concat([{ name: file.name, version: r.version.name, isNew: r.isNew }]); }
     go('Opening for collaboration…'); let pid;
     if (fold) pid = await coOpenFolderProjects(c); else { const r = await coApi('POST', '/v1/collab/projects', { colId: c.id, name: c.name, artist: projArtist(c) }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t open collaboration'); pid = r.data.id; (S.coMap = S.coMap || {})[c.id] = pid; save(); }
-    const inc = s.inc, levels = { songs: inc.wav ? 'export' : 'hidden', demos: 'hidden', instrumentals: inc.wav ? 'export' : 'hidden', audio: inc.wav ? 'export' : 'hidden', projectfiles: inc.zip ? 'export' : 'hidden', coverart: 'export', cds: 'hidden', marketing: 'hidden', tracklist: 'view', lyrics: inc.info ? 'view' : 'hidden' };
+    const inc = s.inc, levels = { songs: inc.wav ? 'export' : 'hidden', demos: 'hidden', instrumentals: inc.wav ? 'export' : 'hidden', audio: inc.wav ? 'export' : 'hidden', projectfiles: inc.zip ? 'export' : 'hidden', coverart: 'export', cds: 'hidden', marketing: 'hidden', tracklist: 'view', lyrics: inc.info ? 'view' : 'hidden', videos: inc.videos && colTracks(c).some(isVidT) ? 'export' : 'hidden' };
     S.coShare = S.coShare || {}; S.coShare[pid] = 1; save();
     go('Uploading the files…'); const ps = fold ? kidsOf(c).filter(x => !isFolder(x)) : [c]; for (const p of ps) { S.coFp && delete S.coFp[(S.coMap || {})[p.id]]; if (!(await coPublish(p, false, true))) throw new Error('Couldn\'t upload the files. Check your Cloud storage, then try again.'); }
-    go('Sending…'); const pv = await coApi('GET', '/v1/collab/p/' + pid); if (!pv || !pv.ok) throw new Error('Couldn\'t read the project'); const who = other.uid && pv.data.members.find(m => m.uid === other.uid);
-    let inv = '';
-    if (who) { const r = await coApi('PUT', `/v1/collab/p/${pid}/members/${other.uid}`, { role: 'shared', levels }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t update their access'); }
-    else { const r = await coApi('POST', `/v1/collab/p/${pid}/invites`, { kind: 'social', role: 'shared', levels, ...(other.uid ? { toUid: other.uid } : { toHandle: other.handle }) }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t make the invite'); inv = r.data.id; }
+    go('Sending…'); const pv = await coApi('GET', '/v1/collab/p/' + pid); if (!pv || !pv.ok) throw new Error('Couldn\'t read the project'); const who = !fold && !grp && !toFr && other.uid && pv.data.members.find(m => m.uid === other.uid);
+    let inv = ''; const X = fold ? { mode: 'live', ver: null } : await cfSendTo(s, pid, levels, c, chat); /* C4/C5: the version tag, and the invites for a group chat or Friends */
+    if (grp || toFr) { /* their invites were made by cfSendTo */ }
+    else if (who) { const r = await coApi('PUT', `/v1/collab/p/${pid}/members/${other.uid}`, { role: 'shared', levels }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t update their access'); }
+    else { const r = await coApi('POST', `/v1/collab/p/${pid}/invites`, { kind: 'social', role: 'shared', levels, mode: X.mode, ...(other.uid ? { toUid: other.uid } : { toHandle: other.handle }) }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t make the invite'); inv = r.data.id; }
     const cover = await coCoverThumb(fold ? (kidsOf(c).find(k => !isFolder(k)) || c) : c), I = coSendInfo(c), kids = fold ? kidsOf(c).filter(x => !isFolder(x)) : [];
-    const card = { inv, pid, project: c.name, role: 'Shared project', kind: fold ? 'folder' : 'project', owner: by, cover, inc: { wav: inc.wav ? (fold ? kids.reduce((n, k) => n + colTracks(k).length, 0) : I.songs) : 0, zip: inc.zip ? (fold ? 0 : I.pk.length || I.zips) : 0, info: !!inc.info, projects: kids.length }, files: (s.sent || []).map(x => x.name + ' ' + x.version).slice(0, 4), note: note.slice(0, 160), upd: !!who };
-    await msgSend(chat.id, { text: who ? 'Sent an update for collaboration: ' + c.name : 'Sent you ' + (fold ? 'a folder' : 'a project') + ' for collaboration: ' + c.name, collab: card });
-    K.send = null; coClose(); toast((fold ? 'Folder' : 'Project') + ' sent to ' + msgName(chat) + '. It stays in your Projects.'); coRefreshUI(); try { msgPaint(); } catch (e) { }
+    const card = { inv, pid, project: c.name, role: 'Shared project', kind: fold ? 'folder' : 'project', owner: by, cover, inc: { wav: inc.wav ? (fold ? kids.reduce((n, k) => n + colTracks(k).length, 0) : I.songs) : 0, zip: inc.zip ? (fold ? 0 : I.pk.length || I.zips) : 0, info: !!inc.info, projects: kids.length }, files: (s.sent || []).map(x => x.name + ' ' + x.version).slice(0, 4), note: note.slice(0, 160), upd: !!who, mode: X.mode, ...(X.ver ? { ver: X.ver } : {}), ...(X.code ? { code: X.code } : {}) };
+    if (toFr) { const n = await cfFriendCards(X.friends || [], card); K.send = null; coClose(); toast('Sent ' + (X.ver ? X.ver.tag + ' of ' : '') + c.name + ' to ' + plural(n || (X.friends || []).length, 'friend') + '. It stays in your Projects.'); coRefreshUI(); try { msgPaint(); } catch (e) { } return; }
+    await msgSend(chat.id, { text: who ? 'Sent an update for collaboration: ' + c.name : 'Sent ' + (grp ? 'the group ' : 'you ') + (fold ? 'a folder' : 'a project') + ' for collaboration: ' + c.name, collab: card });
+    K.send = null; coClose(); toast('Sent ' + (X.ver ? X.ver.tag + ' of ' : '') + c.name + ' to ' + msgName(chat) + '. It stays in your Projects.'); coRefreshUI(); try { msgPaint(); } catch (e) { }
   } catch (e) { s.busy = ''; s.err = String(e.message || e); window.__coErr = e && e.stack; coSendPaint(); }
 }
+
+/* ===== Collaboration & Friends (C1-C8, Dec 5 list) =====================================================================================================
+   C1 a Friend is a mutual follow (the server decides: /v1/me/friends, src/friends.js). C2 comments: friends only, seen by the writer and the post's author.
+   C3 video updates and version tags on song posts. C4 sending a project to a chat, a group chat or Friends, as a Live project or as their own Copy.
+   C5 Add Version to Library: an isolated, editable copy with its lineage (c.lineage), version tags, history, rollback, compare and DAW launch.
+   C6 the cards in chats. C7 a group chat's storage (vault). C8 videos only in Video Discs. */
+Object.assign(IC, { cfvid: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', cfhist: 'M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2', cfab: 'M4 18l4-12 4 12M5.5 14h5M15 6h3.5a3 3 0 0 1 0 6H15zm0 6h4a3 3 0 0 1 0 6h-4z', cfstore: 'M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01' });
+const CF = { friends: null, at: 0, vault: {}, aud: null };
+/* C1: the one client rule, the same as the server's: both follow each other (approved), and nobody blocked anybody */
+const cfFriendRel = x => !!x && x.following === 'ok' && !!x.followsYou && !x.blocked && !x.blockedBy;
+async function cfFriends(force) { if (!force && CF.friends && Date.now() - CF.at < 60e3) return CF.friends; const r = await srvJson('GET', '/v1/me/friends').catch(() => null); if (r && r.ok) { CF.friends = r.data.friends || []; CF.at = Date.now(); } return CF.friends || []; }
+
+/* ---------- C8: Video Discs ---------- */
+const VID_RULE = 'Videos can only be added inside a dedicated Video Disc.';
+const VID_EXT = /\.(mp4|m4v|mov|webm)$/i, VID_MAX = 2 * 1024 ** 3;
+const isVidT = t => !!(t && t.video);
+const vidDisc = d => !!(d && d.video);
+const vidMime = ext => /webm/i.test(ext || '') ? 'video/webm' : /mov/i.test(ext || '') ? 'video/quicktime' : 'video/mp4';
+/* may these songs or videos go onto disc dId of project c? '' when they may, else what to tell the person */
+function vidRule(c, ids, dId) { const d = c && Array.isArray(c.discs) ? c.discs.find(x => x.id === dId) : null, T = ids.map(trk).filter(Boolean);
+  if (T.some(isVidT) && !vidDisc(d)) return VID_RULE; if (vidDisc(d) && T.some(t => !isVidT(t))) return 'A Video Disc holds videos only. Songs go on the other discs.'; return ''; }
+function addVideoDisc(c) { const d = addDisc(c, 'Video Disc'); d.video = true; d.solo = true; return d; } /* a Video Disc never plays with the album */
+function cfVidPick(cid, did) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm'; i.multiple = true; i.onchange = () => { if (i.files && i.files.length) cfAddVideos(cid, did, [...i.files]); }; i.click(); }
+async function cfAddVideos(cid, did, files) { const c = col(cid), d = c && (c.discs || []).find(x => x.id === did); if (!c || !vidDisc(d) || edRO(c)) return;
+  const ok = files.filter(f => VID_EXT.test(f.name || '') || /^video\//.test(f.type || '')), big = ok.filter(f => f.size > VID_MAX); if (!ok.length) return toast('Choose a video (MP4, MOV or WebM)'); if (big.length) toast(plural(big.length, 'video') + ' over 2 GB left out');
+  let n = 0; for (const f of ok.filter(x => x.size <= VID_MAX)) { const ext = ((f.name || '').match(/\.([a-z0-9]+)$/i) || [, 'mp4'])[1].toLowerCase(), t = newTrack(f, (f.name || 'Video').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim(), projArtist(c) || '', { status: 'final', ext });
+    t.video = 1; t.size = f.size; const url = URL.createObjectURL(f); t.dur = await probeDur(url).catch(() => 0) || 0; srcs[t.id] = url; await DB.put(t.id, f); S.tracks.push(t); c.tracks.push(t.id); c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = discOf(c, id); }); c.discOf[t.id] = d.id; (c.addedAt = c.addedAt || {})[t.id] = Date.now(); n++; }
+  save(); refresh(); if (n) toast('Added ' + plural(n, 'video') + ' to ' + discLabel(c, d)); }
+async function cfWatch(cid, did, start) { const c = col(cid) || COV.get(cid), g = c && discGroups(c).find(x => x.disc && x.disc.id === did), T = g ? g.tracks.filter(isVidT) : []; if (!T.length) return toast('No videos on this disc yet');
+  if (S.playing) try { toggle(); } catch (e) { } let i = Math.max(0, T.findIndex(t => t.id === start));
+  const src = async t => { if (srcs[t.id]) return srcs[t.id]; const b = await DB.get(keyOf(t)).catch(() => null); if (!b) return ''; return (srcs[t.id] = URL.createObjectURL(b)); };
+  const show = async () => { const t = T[i], u = await src(t); coOverlay(`<div class="co-hd"><h2>${ico('cfvid', 20)} ${esc(discLabel(c, g.disc))}</h2><button class="soc-ib" data-act="co-close" aria-label="Close">${ico('x', 18)}</button></div>
+    ${u ? `<video class="cf-video" controls autoplay playsinline src="${esc(u)}"></video>` : '<p class="faint">This video is not on this computer.</p>'}<div class="cf-vlist">${T.map((x, j) => `<button class="btn sm${j === i ? ' primary' : ''}" data-act="cf-vwatch" data-k="${esc(cid + '|' + did + '|' + x.id)}">${ico('play', 13)} ${esc(dispTitle(x))}</button>`).join('')}</div>`, 'cf-watch');
+    const v = $('#coov video'); if (v) v.onended = () => { if (i < T.length - 1) { i++; show(); } }; };
+  show(); }
+
+/* ---------- C3: video updates on your profile, and version tags on song posts ---------- */
+function cfVidDraftHTML(D) { const g = D.video; if (!g) return ''; return `<div class="cf-vd">${ico('cfvid', 18)}<span><b>${esc(g.title || 'Video')}</b><small>${sbMB(g.blob.size)}${g.dur ? ' · ' + fmt(g.dur) : ''}${g.pct != null ? ' · uploading ' + Math.round(g.pct) + '%' : ''}</small></span><button class="soc-ib sm" data-act="cf-unvid" aria-label="Remove video" title="Remove">${ico('x', 14)}</button></div>`; }
+function cfVidPost() { const D = UI.soc.draft; if (D.song) return toast('A video goes on its own post: remove the song first'); if (D.poll) return toast('A video can\'t go on a poll');
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm'; i.onchange = async () => { const f = i.files && i.files[0]; if (!f) return; if (f.size > 100 * 1048576) return toast('Videos in posts can be up to 100 MB');
+    const url = URL.createObjectURL(f), dur = await probeDur(url).catch(() => 0) || 0; URL.revokeObjectURL(url); D.video = { blob: f, title: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim(), dur, pct: null }; socPaintFeed(); if (!socCmpOn()) socCmpOpen(); }; i.click(); }
+async function cfVidUpload(g) { if (g.up) return g.up; const blob = g.blob;
+  const st = await srvJson('POST', '/v1/posts/audio', { size: blob.size, video: true }); if (!st || !st.ok) throw new Error((st && st.error) || 'Couldn\'t start the upload');
+  const { id, part } = st.data; for (let n = 1, off = 0; off < blob.size; n++, off += part) { const d = await socDataUrl(blob.slice(off, Math.min(blob.size, off + part)));
+    let r = null; for (let t = 0; t < 3; t++) { if (t) await new Promise(ok => setTimeout(ok, 1500 * t)); r = await srvJson('PUT', `/v1/posts/audio/${id}/${n}`, { data: d.slice(d.indexOf(',') + 1) }).catch(e => ({ ok: false, error: e.message })); if (r && r.ok) break; if (!/said 5\d\d|Server error|fetch|network|timed? ?out/i.test(String((r && r.error) || ''))) break; }
+    if (!r || !r.ok) throw new Error((r && r.error) || 'The upload stopped. Try again.'); g.pct = Math.min(blob.size, off + part) / blob.size * 100; socPaintFeed(); }
+  const dn = await srvJson('POST', `/v1/posts/audio/${id}/done`, {}); if (!dn || !dn.ok) throw new Error((dn && dn.error) || 'The upload didn\'t finish. Try again.'); g.pct = null;
+  return (g.up = { id, duration: Math.max(1, Math.round((g.dur || 1) * 10) / 10), title: (g.title || '').slice(0, 100) }); }
+const cfVideoHTML = v => `<div class="cf-pv" data-act="cf-noop"><video controls preload="metadata" playsinline src="${esc(socPic(v.url))}" aria-label="${esc(v.title || 'Video')}"></video>${v.title ? `<small>${ico('cfvid', 13)} ${esc(v.title)}</small>` : ''}</div>`;
+const cfVerChip = v => v && v.tag ? `<div class="cf-verc" title="${esc((v.project ? v.project + ' · ' : '') + v.tag)}">${ico('vers', 13)} <b>${esc(v.tag)}</b>${v.project ? ` <span>${esc(v.project)}</span>` : ''}${v.note ? ` <i>${esc(v.note)}</i>` : ''}</div>` : '';
+/* the version a song post carries: a version added from a collaboration (its tag), or a version you named like v2_drums */
+function cfVerInfo(t, v, c) { const L = c && c.lineage ? c : S.cols.find(x => x.lineage && (x.tracks.includes(t.id) || (x.inst || []).includes(t.id)));
+  if (L) { const rec = L.lineage.versions.slice().reverse().find(r => r.tracks && r.tracks[t.id] === v.id); if (rec) return { project: L.lineage.from || L.name, tag: rec.tag, note: rec.note || '' }; }
+  if (/^v\d+_[a-z0-9_]+$/i.test(v.name || '')) return { project: c ? c.name : '', tag: v.name, note: '' }; return null; }
+
+/* ---------- C2: comments ---------- */
+function cfCommentsHead(s) { const p = s.post || {}, mine = p.author && p.author.handle === socMe(); if (!p.commentsPrivate) return '';
+  return `<p class="faint small cf-cnote">${ico('lock', 12)} ${mine ? 'Only you see these comments. Each writer sees their own, and your answer to it.' : 'Your comment is seen only by you and ' + esc((p.author || {}).name || '@' + (p.author || {}).handle || 'the author') + '.'}</p>`; }
+function cfCommentBar(s, c) { const p = s.post || {}, mine = p.author && p.author.handle === socMe(); if (!mine || !p.commentsPrivate || c.thread_of) return '';
+  return `<div class="cf-cbar">${c.canComment !== false ? `<button class="btn sm" data-act="soc-reply" data-k="${esc(c.id)}">${ico('bubble', 13)} Answer</button>` : ''}<button class="btn sm" data-act="cf-cdel" data-k="${esc(c.id)}">${ico('trash', 13)} Delete</button></div>`; }
+async function cfCommentDel(id) { if (!(await askSure('Delete this comment?', 'It goes for you and for the person who wrote it.', 'Delete'))) return;
+  const r = await srvJson('DELETE', '/v1/posts/' + encodeURIComponent(id)); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t delete the comment');
+  const P = UI.pf; if (P && P.thr) { P.thr.replies = (P.thr.replies || []).filter(x => x.id !== id); if (P.thr.post) P.thr.post.replies = Math.max(0, (P.thr.post.replies || 1) - 1); pfPaint(); }
+  UI.soc.stack.forEach(s => { if (s.replies) s.replies = s.replies.filter(x => x.id !== id); }); try { socPaintFeed(); } catch (e) { } toast('Comment deleted'); }
+const cfNoComment = '<p class="faint cf-cnote cf-only">' + ico('people', 14) + ' Only friends can comment. Friends are people who follow each other.</p>';
+
+/* ---------- C5: Add Version to Library: your own copy, with its lineage ---------- */
+const cfLin = c => c && c.lineage;
+const cfRec = (c, id) => cfLin(c) ? c.lineage.versions.find(r => r.id === (id || c.lineage.cur)) || c.lineage.versions[c.lineage.versions.length - 1] || null : null;
+async function cfAccept(pid, inv, code) { if (coHas(pid)) return true; const r = await coApi('POST', '/v1/collab/accept', code ? { code } : { invite: inv }); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t join the project');
+  if (inv) { (S.coAcc = S.coAcc || {})[inv] = 'accepted'; save(); } await coMine(); return true; }
+async function cfFetchBlob(pid, key) { const u = await coLink(pid, key, true); if (!u) return null; const r = await fetch(u); if (!r.ok) return null; return r.blob(); }
+async function cfAddVersion(ref, quiet) { const [pid, inv, code, vid] = String(ref || '').split('|'); if (!pid || cfAddVersion.busy) return null; cfAddVersion.busy = true; const tt = quiet ? null : toast('Adding the version to your library…');
+  try { await cfAccept(pid, inv, code); const r = await coApi('GET', '/v1/collab/p/' + pid); if (!r || !r.ok) throw new Error((r && r.error) || 'That project isn\'t available any more'); const D = r.data, A = D.areas || {}, vs = D.versions || [];
+    const v = vs.find(x => x.id === vid) || vs[vs.length - 1] || null, tag = v ? v.tag : 'v1_base'; let c = S.cols.find(x => cfLin(x) && x.lineage.pid === pid);
+    if (c && c.lineage.versions.some(x => x.id === (v ? v.id : 'base'))) { S.view = 'collection'; S.colId = c.id; refresh(); toast(tag + ' is already in your library. Open Versions to switch to it.'); return c; }
+    const songs = ['songs', 'demos', 'instrumentals'].flatMap(a => ((A[a] || {}).items || []).map(it => ({ ...it, area: a }))).filter(it => (it.files || []).some(f => /^audio\//.test(f.type || '')));
+    const pks = ((A.projectfiles || {}).items || []).filter(i => (i.versions || []).length || (i.files || []).length);
+    if (!songs.length && !pks.length) throw new Error('This version has nothing you may download yet');
+    const owner = D.owner || {}, made = !c; if (!c) { c = newProject(D.name || 'Collaboration'); c.lineage = { pid, from: D.name || '', owner: { name: owner.name || '', handle: owner.handle || '' }, versions: [], cur: null }; c.artists = String(D.artist || '').split(/\s*,\s*/).filter(Boolean); S.cols.push(c); }
+    const rec = { id: v ? v.id : 'base', tag, note: v ? v.note || '' : '', sent: v ? v.at : Date.now(), at: Date.now(), tracks: {}, pkg: null }; let got = 0;
+    for (const it of songs) { const f = it.files.find(x => /^audio\//.test(x.type || '')), b = await cfFetchBlob(pid, f.key); if (!b) continue; got++;
+      let t = [...colTracks(c), ...(c.inst || []).map(trk), ...(c.cuts || []).map(trk)].find(x => x && x.lin && x.lin.it === it.id);
+      if (!t) { const ext = ((f.name || '').match(/\.([a-z0-9]+)$/i) || [, 'mp3'])[1].toLowerCase(); t = newTrack(b, it.title || 'Untitled', it.artist || '', { status: it.status || (it.area === 'demos' ? 'demo' : 'final'), ext }); t.size = b.size; t.lin = { pid, it: it.id }; t.verTag = tag;
+        const url = URL.createObjectURL(b); t.dur = await probeDur(url).catch(() => 0) || it.dur || 0; srcs[t.id] = url; await DB.put(t.id, b); S.tracks.push(t);
+        if (it.area === 'instrumentals') (c.inst = c.inst || []).push(t.id); else if (it.area === 'demos') (c.cuts = c.cuts || []).push(t.id); else c.tracks.push(t.id); (c.addedAt = c.addedAt || {})[t.id] = Date.now(); rec.tracks[t.id] = t.id; }
+      else { const nv = await verAddBlob(t, b, { name: tag, origin: 'Collaboration', active: true }); nv.name = tag; nv.note = rec.note; rec.tracks[t.id] = nv.id; } /* the tag as sent: v2_drums */ }
+    for (const pk of pks.slice(0, 4)) { const pv = (pk.versions || []).length ? (pk.versions.find(x => x.id === pk.cur) || pk.versions[pk.versions.length - 1]) : null, f = ((pv ? pv.files : pk.files) || [])[0]; if (!f) continue; const b = await cfFetchBlob(pid, f.key); if (!b) continue; got++;
+      const tid = Object.keys(rec.tracks).find(id => { const x = trk(id); return x && x.lin && pk.item && x.lin.it === pk.item; }) || Object.keys(rec.tracks)[0] || (colTracks(c)[0] || {}).id;
+      if (!tid) continue; const res = await coPkgAdd(c, new File([b], f.name || 'project.zip', { type: b.type || 'application/zip' }), { note: tag, by: owner.name || 'Collaborator', tid });
+      if (res) { res.version.name = tag; res.L.role = 'Session'; const li = (res.t.links || []).indexOf(res.L); if (!rec.pkg) rec.pkg = { tid: res.t.id, li, vid: res.version.id }; res.t.linkDef = li; } }
+    if (!got) { if (made) S.cols = S.cols.filter(x => x !== c); throw new Error('Your access to this project doesn\'t include downloads. Ask ' + (owner.name || 'the owner') + ' for View & export.'); }
+    c.lineage.versions.push(rec); c.lineage.cur = rec.id; c.lineage.at = Date.now(); c.lineage.avail = (c.lineage.avail || []).filter(x => x.id !== rec.id);
+    if (v) coApi('POST', `/v1/collab/p/${pid}/versions/${v.id}/added`, {}).catch(() => null);
+    save(); if (!quiet) { S.view = 'collection'; S.colId = c.id; refresh(); toast('Added ' + tag + ' of ' + (D.name || 'the project') + ' to your library. It is your own copy: edit it freely, the original never changes.'); } else refresh();
+    return c; } catch (e) { toast(String(e.message || e)); return null; } finally { cfAddVersion.busy = false; void tt; } }
+/* rollback: every song (and the DAW session) goes back to what that version had. Nothing is deleted. */
+function cfUseVersion(cid, rid) { const c = col(cid), rec = cfRec(c, rid); if (!rec) return; let n = 0;
+  Object.entries(rec.tracks || {}).forEach(([tid, vid]) => { const t = trk(tid); if (!t) return; if (vid === t.id || (t.versions || []).some(x => x.id === vid)) { t.ver = vid; n++; } });
+  if (rec.pkg) { const t = trk(rec.pkg.tid), L = t && (t.links || [])[rec.pkg.li]; if (L && (L.vers || []).some(x => x.id === rec.pkg.vid)) { L.vcur = rec.pkg.vid; L.file = (L.vers.find(x => x.id === rec.pkg.vid) || {}).file || L.file; t.linkDef = rec.pkg.li; } }
+  c.lineage.cur = rec.id; try { syncQueue(); } catch (e) { } save(); refresh(); if ($('#coov')) cfLinPaint(cid); toast('Now using ' + rec.tag + (n ? ' (' + plural(n, 'song') + ')' : '') + '. The other versions are still here.'); }
+async function cfDaw(cid, rid) { const c = col(cid), rec = cfRec(c, rid), P = rec && rec.pkg; if (!P) return toast('This version came without a DAW session (Zipped loop package)');
+  const t = trk(P.tid), L = t && (t.links || [])[P.li], v = L && (L.vers || []).find(x => x.id === P.vid); if (!v) return toast('That session is not on this computer any more');
+  if (!(window.tpDesktop && tpDesktop.flp && tpDesktop.saveToDownloads)) return toast('Open in FL Studio works in the desktop app');
+  const b = await DB.get(v.file).catch(() => null); if (!b) return toast('That session is not on this computer any more'); t.linkDef = P.li; save();
+  const path = await tpDesktop.saveToDownloads(safeName((c.name || 'project') + ' ' + rec.tag + '.zip'), await b.arrayBuffer()); if (!path) return toast('Couldn\'t save it to your computer');
+  const o = await tpDesktop.flp.open(path, flExe()); toast(o && o.ok ? 'Opened ' + rec.tag + ' in FL Studio' : (o && o.error) || 'Saved to Downloads, but FL Studio couldn\'t open it'); }
+/* the card's Open in DAW: the version goes into your library first when it isn't there yet */
+async function cfCardDaw(ref) { const [pid, , , vid] = String(ref).split('|'); let c = S.cols.find(x => cfLin(x) && x.lineage.pid === pid);
+  if (!c || !c.lineage.versions.some(r => r.id === vid)) c = await cfAddVersion(ref, true); if (!c) return; const rec = cfRec(c, vid && c.lineage.versions.some(r => r.id === vid) ? vid : null); cfDaw(c.id, rec && rec.id); }
+async function cfNewer(cid) { const c = col(cid); if (!cfLin(c)) return; const r = await coApi('GET', `/v1/collab/p/${c.lineage.pid}/versions`).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'Couldn\'t check for new versions');
+  const have = new Set(c.lineage.versions.map(x => x.id)), fresh = (r.data.versions || []).filter(v => !have.has(v.id)); c.lineage.avail = fresh.map(v => ({ id: v.id, tag: v.tag, note: v.note || '', at: v.at })); save(); if ($('#coov')) cfLinPaint(cid); else renderMain();
+  toast(fresh.length ? plural(fresh.length, 'new version') + ': ' + fresh.map(v => v.tag).join(', ') : 'You have every version ' + (c.lineage.owner.name || 'the owner') + ' sent'); }
+function cfBanner(c) { const L = c.lineage, rec = cfRec(c), o = L.owner || {}, nw = (L.avail || []).length;
+  return `<div class="co-bar cf-bar" role="region" aria-label="Collaboration copy"><span class="co-bl"><span class="co-bt"><b>Your copy</b> <span class="faint">of ${esc(L.from || c.name)}${o.name || o.handle ? ' by ' + esc(o.name || '@' + o.handle) : ''}</span></span>${rec ? `<i class="co-chip">${ico('vers', 12)} ${esc(rec.tag)}</i>` : ''}${nw ? `<i class="co-chip co-new">${plural(nw, 'new version')}</i>` : ''}</span><span class="grow"></span>
+    <button class="btn sm" data-act="cf-lin" data-k="${esc(c.id)}">${ico('cfhist', 14)} Versions</button>${rec && rec.pkg ? `<button class="btn sm" data-act="cf-vdaw" data-k="${esc(c.id)}">${ico('play', 14)} Open in FL Studio</button>` : ''}<button class="btn sm" data-act="cf-vnew" data-k="${esc(c.id)}">${ico('refresh', 14)} Check for new versions</button></div>`; }
+function cfLinPaint(cid) { const c = col(cid); if (!cfLin(c)) return; const L = c.lineage, list = L.versions.slice().reverse(), A = L.avail || [], cur = cfRec(c);
+  coOverlay(`<div class="co-hd"><h2>${ico('cfhist', 20)} Versions of ${esc(c.name)}</h2><button class="soc-ib" data-act="co-close" aria-label="Close">${ico('x', 18)}</button></div>
+    <p class="faint small">Each version ${esc(L.owner.name || 'the owner')} sent becomes a version of your songs (and of the DAW session). Adding one never overwrites: switch back any time.</p>
+    ${A.length ? `<div class="cf-vrows">${A.map(v => `<div class="cf-vrow new"><span><b>${esc(v.tag)}</b><small>${v.note ? esc(v.note) + ' · ' : ''}sent ${esc(socWhen(v.at))}</small></span><button class="btn sm primary" data-act="cf-addver" data-k="${esc(L.pid + '|||' + v.id)}">${ico('plus', 13)} Add Version to Library</button></div>`).join('')}</div>` : ''}
+    <div class="cf-vrows">${list.map(r => `<div class="cf-vrow${cur && cur.id === r.id ? ' on' : ''}"><span><b>${esc(r.tag)}</b>${cur && cur.id === r.id ? ' <i class="co-chip">In use</i>' : ''}<small>${r.note ? esc(r.note) + ' · ' : ''}sent ${esc(socWhen(r.sent || r.at))} · added ${esc(socWhen(r.at))} · ${plural(Object.keys(r.tracks || {}).length, 'song')}${r.pkg ? ' · DAW session' : ''}</small></span>
+      ${cur && cur.id === r.id ? '' : `<button class="btn sm" data-act="cf-vuse" data-k="${esc(c.id + '|' + r.id)}">${ico('undo', 13)} Use this version</button>`}${cur && cur.id !== r.id ? `<button class="btn sm" data-act="cf-vcmp" data-k="${esc(c.id + '|' + r.id)}">${ico('cfab', 13)} Compare</button>` : ''}${r.pkg ? `<button class="btn sm" data-act="cf-vdaw" data-k="${esc(c.id + '|' + r.id)}">${ico('play', 13)} Open in FL Studio</button>` : ''}</div>`).join('')}</div>
+    <div class="co-bot"><button class="btn" data-act="cf-vnew" data-k="${esc(c.id)}">${ico('refresh', 14)} Check for new versions</button><span class="grow"></span><button class="btn" data-act="co-close">Close</button></div>`, 'co-small'); }
+/* compare: the same song in two versions, A and B, switching at the same moment */
+function cfCompare(cid, rid) { const c = col(cid), a = cfRec(c), b = cfRec(c, rid); if (!a || !b) return; const ids = [...new Set([...Object.keys(a.tracks || {}), ...Object.keys(b.tracks || {})])].filter(trk);
+  coOverlay(`<div class="co-hd"><h2>${ico('cfab', 20)} Compare ${esc(b.tag)} with ${esc(a.tag)}</h2><button class="soc-ib" data-act="cf-cmpx" aria-label="Close">${ico('x', 18)}</button></div><p class="faint small">Switching keeps the moment, so you hear what changed.</p>
+    <div class="cf-vrows">${ids.map(id => { const t = trk(id), va = (a.tracks || {})[id], vb = (b.tracks || {})[id]; return `<div class="cf-vrow"><span><b>${esc(dispTitle(t))}</b></span>${va ? `<button class="btn sm" data-act="cf-abplay" data-k="${esc(id + '|' + va)}">A · ${esc(a.tag)}</button>` : '<span class="faint small">not in ' + esc(a.tag) + '</span>'}${vb ? `<button class="btn sm" data-act="cf-abplay" data-k="${esc(id + '|' + vb)}">B · ${esc(b.tag)}</button>` : '<span class="faint small">not in ' + esc(b.tag) + '</span>'}</div>`; }).join('')}</div>
+    <div class="co-bot"><button class="btn" data-act="cf-abstop">${ico('pause', 14)} Stop</button><span class="grow"></span><button class="btn" data-act="cf-cmpx">Close</button></div>`, 'co-small'); }
+async function cfAbPlay(tid, vid, el) { const A = CF.aud || (CF.aud = new Audio()), at = A.src && !A.paused ? A.currentTime : 0; let u = srcs[vid]; if (!u) { const b = await DB.get(vid).catch(() => null); if (!b) return toast('That version is not on this computer'); u = srcs[vid] = URL.createObjectURL(b); }
+  if (S.playing) try { toggle(); } catch (e) { } A.src = u; A.currentTime = at; A.play().catch(() => null); $$('#coov [data-act="cf-abplay"]').forEach(x => x.classList.toggle('primary', x === el)); }
+const cfAbStop = () => { if (CF.aud) { CF.aud.pause(); CF.aud.removeAttribute('src'); } $$('#coov [data-act="cf-abplay"]').forEach(x => x.classList.remove('primary')); };
+
+/* ---------- C4: send dialog extras (who it goes to, Live or Copy, the version tag, Video Disc assets) ---------- */
+function cfSendTargets(M) { return M.chats.filter(x => (x.kind === 'dm' || x.kind === 'group') && x.state !== 'request'); }
+const cfVidInc = (S0, c) => { const vids = colTracks(c).filter(isVidT).length; return vids ? `<label class="co-ck co-inc"><input type="checkbox" data-co-inc="videos" ${S0.inc.videos ? 'checked' : ''}> <span><b>Video Disc assets</b><small class="faint">${plural(vids, 'video')} from the Video Discs, to watch and download</small></span></label>` : ''; };
+function cfSendExtras(S0, c) { const fr = S0.chat === '@friends';
+  const F = fr ? (CF.friends || null) : null, sel = S0.fsel || (S0.fsel = []);
+  return `${fr ? `<div class="co-incs cf-fr"><b class="co-ih">Friends ${F ? `<span class="faint">(${F.length})</span>` : ''}</b>${F == null ? '<span class="soc-spin sm"></span>' : !F.length ? '<p class="faint small">No friends yet. Friends are people who follow each other.</p>' : `<label class="co-ck co-inc"><input type="checkbox" data-cf-fall ${S0.fall ? 'checked' : ''}> <span><b>All my friends</b><small class="faint">everyone who follows you back, ${plural(F.length, 'person', 'people')}</small></span></label>${S0.fall ? '' : F.map(f => `<label class="co-ck co-inc"><input type="checkbox" data-cf-fr="${esc(f.uid)}" ${sel.includes(f.uid) ? 'checked' : ''}> <span><b>${esc(f.name || '@' + f.handle)}</b><small class="faint">@${esc(f.handle || '')}</small></span></label>`).join('')}`}</div>` : ''}
+    <div class="co-g cf-mode"><span>They get</span><div class="cf-seg" role="radiogroup" aria-label="Kind of collaboration"><button role="radio" aria-checked="${S0.mode !== 'copy'}" class="${S0.mode !== 'copy' ? 'on' : ''}" data-act="cf-smode" data-k="live"><b>Live project</b><small>one shared project: they see each update you send</small></button><button role="radio" aria-checked="${S0.mode === 'copy'}" class="${S0.mode === 'copy' ? 'on' : ''}" data-act="cf-smode" data-k="copy"><b>Their own copy</b><small>Add Version to Library: an editable copy, yours never changes</small></button></div></div>
+    <label class="co-g"><span>Version</span><input class="field" data-cf-vlabel maxlength="24" placeholder="${(S0.vn || 0) ? 'what changed, like drums' : 'base'}" value="${esc(S0.vlabel || '')}"><small class="faint">Tagged v${(S0.vn || 0) + 1}_${esc(String(S0.vlabel || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || ((S0.vn || 0) ? 'update' : 'base'))}</small></label>`; }
+async function cfSendVn(S0) { const pid = (S.coMap || {})[S0.colId]; S0.vn = 0; if (!pid) return; const r = await coApi('GET', `/v1/collab/p/${pid}/versions`).catch(() => null); if (r && r.ok && coS().send === S0) { S0.vn = (r.data.versions || []).length; coSendPaint(); } }
+document.addEventListener('change', e => { const t = e.target, s = coS().send; if (!s || !(t instanceof Element)) return;
+  if ('cfFall' in t.dataset) { s.fall = t.checked; coSendPaint(); } else if (t.dataset.cfFr) { s.fsel = (s.fsel || []).filter(x => x !== t.dataset.cfFr); if (t.checked) s.fsel.push(t.dataset.cfFr); coSendPaint(); }
+  else if ('coSchat' in t.dataset && t.value === '@friends') { cfFriends().then(() => { if (coS().send === s) coSendPaint(); }); coSendPaint(); } else if ('coSchat' in t.dataset || 'coSproj' in t.dataset) { coSendPaint(); if ('coSproj' in t.dataset) cfSendVn(s); } });
+document.addEventListener('input', e => { const t = e.target, s = coS().send; if (s && t instanceof Element && 'cfVlabel' in t.dataset) { s.vlabel = t.value; const sm = t.parentElement.querySelector('small'); if (sm) sm.textContent = 'Tagged v' + ((s.vn || 0) + 1) + '_' + (String(t.value).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || ((s.vn || 0) ? 'update' : 'base')); } });
+/* after the files are up: the version, then the invites for each kind of target. Returns what the card needs */
+async function cfSendTo(s, pid, levels, c, chat) { const mode = s.mode === 'copy' ? 'copy' : 'live';
+  const vr = await coApi('POST', `/v1/collab/p/${pid}/versions`, { label: s.vlabel || '', note: (s.note || '').trim() }); const ver = vr && vr.ok ? { id: vr.data.version.id, tag: vr.data.version.tag } : null;
+  if (s.chat === '@friends') { const body = { kind: 'friends', role: 'shared', levels, mode, ...(s.fall ? { all: true } : { toUids: s.fsel || [] }) };
+    if (!s.fall && !(s.fsel || []).length) throw new Error('Pick at least one friend'); const r = await coApi('POST', `/v1/collab/p/${pid}/invites`, body); if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t send it to your friends');
+    return { mode, ver, friends: r.data.invites || [] }; }
+  if (chat && chat.kind === 'group') { const n = Math.max(1, (chat.count || (chat.members || []).length || 2) - 1); const r = await coApi('POST', `/v1/collab/p/${pid}/invites`, { kind: 'link', role: 'shared', levels, mode, maxUses: n + 5, days: 30 });
+    if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t make the invite for the group'); return { mode, ver, code: r.data.code }; }
+  return { mode, ver }; }
+/* one card per friend, each in your chat with them */
+async function cfFriendCards(list, card) { const F = CF.friends || [], M = msgM(); let n = 0; for (const x of list.slice(0, 60)) { const f = F.find(y => y.uid === x.uid); if (!f || !f.handle) continue;
+  const r = await srvJson('POST', '/v1/msg/chats', { kind: 'dm', with: '@' + f.handle }).catch(() => null); if (!r || !r.ok) continue; const ch = r.data.chat; if (!M.chats.some(y => y.id === ch.id)) M.chats.unshift(ch);
+  await msgSend(ch.id, { text: (x.member ? 'Sent an update for collaboration: ' : 'Sent you a project for collaboration: ') + card.project, collab: { ...card, inv: x.id || '', upd: !!x.member } }).catch(() => null); n++; } return n; }
+
+/* ---------- C6: the card's extras ---------- */
+const cfRef = cd => [cd.pid || '', cd.inv || '', cd.code || '', (cd.ver && cd.ver.id) || ''].join('|');
+function cfCardExtras(cd, mine) { const v = cd.ver, mode = cd.mode === 'copy' ? 'copy' : cd.mode === 'live' ? 'live' : '', have = cd.pid && S.cols.find(x => cfLin(x) && x.lineage.pid === cd.pid), added = have && v && have.lineage.versions.some(r => r.id === v.id);
+  const head = `${v ? `<span class="cf-cv">${ico('vers', 13)} <b>${esc(v.tag)}</b>${mode ? ` · ${mode === 'copy' ? 'Their own copy' : 'Live project'}` : ''}</span>` : ''}`;
+  if (mine || !cd.pid || !v) return { head, btns: '' };
+  return { head, btns: `<button class="btn sm" data-act="cf-pv" data-k="${esc(cfRef(cd))}" aria-label="Preview the song">${ico('play', 13)} Preview</button><button class="btn sm${mode === 'copy' && !added ? ' primary' : ''}" data-act="cf-addver" data-k="${esc(cfRef(cd))}">${ico(added ? 'check' : 'plus', 13)} ${added ? 'In your library' : 'Add Version to Library'}</button>${desktopOk() ? `<button class="btn sm" data-act="cf-carddaw" data-k="${esc(cfRef(cd))}">${ico('play', 13)} Open in DAW</button>` : ''}` }; }
+const desktopOk = () => !!(window.tpDesktop && tpDesktop.flp);
+async function cfPreview(ref, el) { const [pid, inv, code] = String(ref).split('|'), A = CF.aud || (CF.aud = new Audio());
+  if (A.ref === ref && A.src && !A.paused) { A.pause(); if (el) el.innerHTML = ico('play', 13) + ' Preview'; return; }
+  let u = null; if (coHas(pid)) { const r = await coApi('GET', '/v1/collab/p/' + pid).catch(() => null), A2 = r && r.ok && r.data.areas || {}, it = ((A2.songs || {}).items || []).find(i => (i.files || []).some(f => /^audio\//.test(f.type || ''))); const f = it && it.files.find(x => /^audio\//.test(x.type || '')); if (f) u = await coLink(pid, f.key, false); }
+  else { const r = await coApi('POST', '/v1/collab/invites/preview-audio', code ? { code } : { invite: inv }); if (!r || !r.ok) return toast((r && r.error) || 'No preview for this one'); u = socApi() + r.data.url; }
+  if (!u) return toast('No song to preview yet'); if (S.playing) try { toggle(); } catch (e) { } A.ref = ref; A.src = u; A.play().catch(() => toast('Couldn\'t play the preview')); if (el) el.innerHTML = ico('pause', 13) + ' Stop'; A.onended = () => { if (el) el.innerHTML = ico('play', 13) + ' Preview'; }; }
+
+/* ---------- C7: a group chat's storage ---------- */
+const cfGB = n => n >= 1073741824 ? (n / 1073741824).toFixed(n >= 10737418240 ? 0 : 1) + ' GB' : n >= 1048576 ? Math.round(n / 1048576) + ' MB' : Math.max(n ? 1 : 0, Math.round(n / 1024)) + ' KB';
+async function cfVaultLoad(id) { CF.vault[id] = CF.vault[id] || { loading: true }; const r = await srvJson('GET', '/v1/msg/vault/' + id).catch(() => null); CF.vault[id] = r && r.ok ? r.data : null; tgInfoRepaint(); return CF.vault[id]; }
+function cfVaultHTML(c) { const V = CF.vault[c.id]; if (V === undefined) { cfVaultLoad(c.id); return `<h3 class="tgm-h">Storage</h3><span class="soc-spin sm"></span>`; } if (V === null) return ''; if (V.loading) return `<h3 class="tgm-h">Storage</h3><span class="soc-spin sm"></span>`;
+  const adm = tgAdmin(c), M = msgM(), me = (V.members || []).find(x => x.uid === M.uid) || {}, pct = Math.min(100, V.pct || 0), lvl = V.level || 0;
+  /* PLACEHOLDER before 1.0 (docs/placeholders.md): Split billing waits on payments, so it is shown disabled */
+  const modes = [['off', 'Off', 'files last a week'], ['owner', 'Single owner', 'one member\'s plan backs it'], ['pool', 'Shared pool', 'members pledge space'], ['split', 'Split', 'coming with payments']];
+  return `<h3 class="tgm-h">${ico('cfstore', 16)} Storage</h3><p class="faint small">${V.on ? 'Files sent in this group are kept here, inside its capacity, until the storage is turned off.' : 'Files sent in chats last one week. Turn on storage to keep this group\'s files.'}</p>
+    <div class="cf-vm" role="group" aria-label="Storage mode">${modes.map(([k, l, s]) => `<button class="cf-vmb${V.mode === k ? ' on' : ''}" ${k === 'split' ? 'disabled title="Split billing (equal or per uploader) is coming with payments"' : adm ? `data-act="cf-vmode" data-k="${esc(c.id + '|' + k)}"` : 'disabled'} aria-pressed="${V.mode === k}"><b>${l}</b><small>${s}</small></button>`).join('')}</div>${adm ? '' : '<p class="faint small">Only admins change the mode.</p>'}
+    ${V.on ? `<div class="cf-use${lvl >= 90 ? ' l90' : lvl >= 80 ? ' l80' : ''}"><div class="cf-bar2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="Storage used"><i style="width:${pct}%"></i></div><p><b>${cfGB(V.used || 0)}</b> of ${cfGB(V.cap || 0)} used · ${pct}%</p>${lvl ? `<p class="cf-alert" role="status">${ico('alert', 14)} ${lvl >= 90 ? 'Almost full: over 90%. Add capacity or remove files.' : 'Over 80% full.'}</p>` : ''}</div>
+      ${V.mode === 'owner' && adm && V.sponsor === M.uid ? `<div class="crow"><label class="faint small" for="cf-vcap">Capacity (GB)</label><input class="field" id="cf-vcap" type="number" min="1" step="1" value="${Math.max(1, Math.round((V.cap || 0) / 1073741824))}" style="max-width:110px"><button class="btn sm" data-act="cf-vcap" data-k="${esc(c.id)}">Save</button></div>` : ''}
+      ${V.mode === 'pool' ? `<div class="crow"><label class="faint small" for="cf-vpl">Your pledge (GB)</label><input class="field" id="cf-vpl" type="number" min="0" step="1" value="${Math.round((me.pledge || 0) / 1073741824)}" style="max-width:110px"><button class="btn sm" data-act="cf-vpledge" data-k="${esc(c.id)}">Save</button></div>` : ''}
+      <div class="cf-vmem">${(V.members || []).map(x => `<div><span>${x.uid === M.uid ? 'You' : x.handle ? '@' + esc(x.handle) : 'Someone'}${V.sponsor === x.uid ? ' <i class="co-chip">Owner</i>' : ''}</span><small>${cfGB(x.bytes || 0)} sent${V.mode === 'pool' ? ' · pledged ' + cfGB(x.pledge || 0) : ''}</small></div>`).join('')}</div>` : ''}`; }
+async function cfVaultSet(id, body, path) { const r = await srvJson('PUT', '/v1/msg/vault/' + id + (path || ''), body).catch(e => ({ ok: false, error: e.message })); if (!r || !r.ok) { toast((r && r.error) || 'Couldn\'t change the storage'); if (!(UI.modal && UI.modal.kind === 'tg')) tgInfoOpen(id); return; } CF.vault[id] = r.data; if (UI.modal && UI.modal.kind === 'tg' && UI.modal.id === 'info') tgInfoRepaint(); else tgInfoOpen(id); return r.data; }
+/* chat files: in a group with storage on they go into it (kept), else the usual week. Soft alerts at 80% and 90% */
+async function cfAttPut(chatId, body) { const c = msgChat(chatId); let V = CF.vault[chatId];
+  if (c && c.kind === 'group' && (V === undefined || (V && V.loading))) V = await cfVaultLoad(chatId).catch(() => null);
+  if (V && V.on) { const r = await srvJson('PUT', `/v1/msg/chats/${chatId}/att?vault=1`, body).catch(e => ({ ok: false, error: e.message }));
+    if (r && r.ok) { const a = r.data.vault; if (a) { Object.assign(CF.vault[chatId] || {}, { used: a.used, pct: a.pct, level: a.level }); if (a.alert) toast(msgName(c) + '\'s storage is over ' + a.alert + '% full'); } return r; }
+    if (r && r.data && r.data.code === 'vault_full' || /storage is full/i.test((r && r.error) || '')) toast((r && r.error) || 'The group\'s storage is full. Sending it to last a week.'); else return r; }
+  return srvJson('PUT', `/v1/msg/chats/${chatId}/att`, body); }
+
+/* ---------- the actions ---------- */
+function cfAct(a, el, e) { const k = el.dataset.k || '';
+  switch (a) {
+    case 'cf-noop': return true;
+    case 'cf-vdisc': { const c = col(S.colId); if (!c || edRO(c)) return true; const d = addVideoDisc(c); save(); renderList(); toast('Added ' + discLabel(c, d) + '. Add videos to it: videos can only go on a Video Disc.'); return true; }
+    case 'cf-vadd': cfVidPick(S.colId, k); return true;
+    case 'cf-vwatch': { const [cid, did, tid] = k.split('|'); cfWatch(cid || S.colId, did, tid); return true; }
+    case 'cf-vonly': { const c = col(S.colId), d = c && (c.discs || []).find(x => x.id === k); if (!d || edRO(c)) return true; const T = c.tracks.filter(id => discOf(c, id) === d.id).map(trk).filter(Boolean);
+      if (!d.video && T.some(t => !isVidT(t))) return toast('Move the songs off this disc first: a Video Disc holds videos only'), true; if (d.video && T.some(isVidT)) return toast('Move the videos to another Video Disc first'), true;
+      if (d.video) { delete d.video; } else { d.video = true; d.solo = true; } save(); renderList(); toast(d.video ? discLabel(c, d) + ' is a Video Disc now' : discLabel(c, d) + ' is an audio disc again'); return true; }
+    case 'cf-addvid': cfVidPost(); return true;
+    case 'cf-unvid': { const D = UI.soc.draft; D.video = null; socPaintFeed(); return true; }
+    case 'cf-cdel': cfCommentDel(k); return true;
+    case 'cf-addver': cfAddVersion(k).then(() => { if ($('#coov') && S.view === 'collection' && cfLin(col(S.colId))) cfLinPaint(S.colId); try { msgPaint(); } catch (er) { } }); return true;
+    case 'cf-carddaw': cfCardDaw(k); return true;
+    case 'cf-pv': cfPreview(k, el); return true;
+    case 'cf-join': coAccept(null, k); return true;
+    case 'cf-lin': cfLinPaint(k || S.colId); return true;
+    case 'cf-vnew': cfNewer(k || S.colId); return true;
+    case 'cf-vuse': { const [cid, rid] = k.split('|'); cfUseVersion(cid, rid); return true; }
+    case 'cf-vcmp': { const [cid, rid] = k.split('|'); cfCompare(cid, rid); return true; }
+    case 'cf-vdaw': { const [cid, rid] = k.split('|'); cfDaw(cid, rid); return true; }
+    case 'cf-abplay': { const [tid, vid] = k.split('|'); cfAbPlay(tid, vid, el); return true; }
+    case 'cf-abstop': cfAbStop(); return true;
+    case 'cf-cmpx': cfAbStop(); coClose(); return true;
+    case 'cf-smode': { const s = coS().send; if (s) { s.mode = k; coSendPaint(); } return true; }
+    case 'cf-vmode': { const [id, m] = k.split('|'); if (m === 'owner') { const v = CF.vault[id] || {}; if (v.mode === 'owner') return true; askText('How much of your cloud storage backs this group (GB)?', '5', 6).then(gb => { if (gb == null || !(+gb > 0)) return tgInfoOpen(id); cfVaultSet(id, { mode: 'owner', cap: Math.round(+gb * 1073741824) }); }); }
+      else if (m === 'off') { askSure('Turn the group\'s storage off?', 'Files kept in it will then last one more week, like any chat file.', 'Turn off').then(ok => { if (ok) cfVaultSet(id, { mode: 'off' }); }); } else cfVaultSet(id, { mode: m }); return true; }
+    case 'cf-vcap': { const v = +($('#cf-vcap') || {}).value; if (!(v > 0)) return toast('Say how many GB'), true; cfVaultSet(k, { mode: 'owner', cap: Math.round(v * 1073741824) }).then(r => r && toast('Capacity saved')); return true; }
+    case 'cf-vpledge': { const v = +($('#cf-vpl') || {}).value; if (!(v >= 0)) return toast('Say how many GB'), true; cfVaultSet(k, { bytes: Math.round(v * 1073741824) }, '/pledge').then(r => r && toast(v ? 'Pledge saved' : 'Pledge taken back')); return true; }
+  }
+  return false; }
 
 /* ===== A shared project opens as a project page ======================================================================================================
    What a collaborator sees is the owner's real project page: coMat() builds a project (c.co = who, role, levels) and its songs from what the owner published (areas + the
@@ -23291,7 +23538,7 @@ function coMat(D) {
   cv.forEach(i => { const k = 'art:' + i.id; if (srcs[k] || (COV.busy = COV.busy || new Set()).has(k)) return; COV.busy.add(k); coBlob({ pid, key: i.files[0].key }).then(b => { COV.busy.delete(k); if (!b) return; srcs[k] = URL.createObjectURL(b); try { lodRegister(i.id); } catch (e) { } coRefreshLists(); }); });
   /* the Content Drawer: the owner's folders, with the files this person may see in them */
   const place = (P.drw && P.drw.place) || {}, dr = { v: 1, at: 1, folders: ((P.drw && P.drw.folders) || []).map(f => ({ id: f.id, name: f.name, p: f.p || null })), items: {}, ups: [] };
-  for (const a of ['audio', 'projectfiles', 'marketing', 'cds']) for (const it of items(a)) for (const f of (it.versions && it.versions.length ? (it.versions.find(v => v.id === it.cur) || it.versions[it.versions.length - 1]).files : it.files) || []) { const src = coSrcId(pid, f.key); if (dr.ups.some(u => u.src === src)) continue;
+  for (const a of ['audio', 'projectfiles', 'marketing', 'cds', 'videos']) for (const it of items(a)) for (const f of (it.versions && it.versions.length ? (it.versions.find(v => v.id === it.cur) || it.versions[it.versions.length - 1]).files : it.files) || []) { const src = coSrcId(pid, f.key); if (dr.ups.some(u => u.src === src)) continue;
     COSRC.set(src, { pid, key: f.key }); dr.ups.push({ src, name: f.name || it.title || 'File', ...(/\.(png|jpe?g|webp|gif)$/i.test(f.name || '') ? {} : { file: 1 }) }); if (place[it.id]) dr.items[src] = { f: place[it.id] }; }
   c.drawer = drwClean(dr) || undefined; if (!c.drawer) delete c.drawer; if (Array.isArray(P.deck)) c.deck = { f: P.deck };
   c.co = { pid, owner: D.owner, role: D.me.role, roleName: (K.roles.find(r => r.id === D.me.role) || { name: 'Custom' }).name, levels: lv, scope: D.me.scope || null, upd: (K.mine && (K.mine.shared.find(s => s.id === pid) || {}).upd) || 0, stub: !D.areas, D };
@@ -23301,8 +23548,8 @@ function coMat(D) {
 function coStub(s) { return { id: s.id, name: s.name, artist: s.artist, owner: s.owner, me: { role: s.role, levels: s.levels, scope: s.scope }, areas: null, folders: [], contribs: [] }; }
 let coQ = [], coQBusy = false;
 async function coQNext() { if (coQBusy) return; coQBusy = true; try { while (coQ.length) { const pid = coQ.shift(), r = await coApi('GET', '/v1/collab/p/' + pid); if (r && r.ok && COV.has(pid)) { coMat(r.data); coRefreshLists(); } } } finally { coQBusy = false; } }
-function coSeed(m) { if (!m) return; const keep = new Set(m.shared.filter(s => s.kind !== 'folder').map(s => s.id)); for (const id of [...COV.keys()]) if (!keep.has(id) && !(COV.get(id).co && COV.get(id).co.live)) COV.delete(id); /* bh-sharemode: live albums are lvLoad's */
-  for (const s of m.shared) { if (s.kind === 'folder') continue; coPic(s.owner); const c = COV.get(s.id); if (!c) coMat(coStub(s)); if ((!c || c.co.stub || c.co.upd !== s.upd) && !coQ.includes(s.id)) coQ.push(s.id); } coQNext(); coRefreshLists(); }
+function coSeed(m) { if (!m) return; const keep = new Set(m.shared.filter(s => s.kind !== 'folder' && s.mode !== 'copy').map(s => s.id)); /* P1: a Copy member works in their own copy (Add Version to Library), not in the shared project */ for (const id of [...COV.keys()]) if (!keep.has(id) && !(COV.get(id).co && COV.get(id).co.live)) COV.delete(id); /* bh-sharemode: live albums are lvLoad's */
+  for (const s of m.shared) { if (s.kind === 'folder' || s.mode === 'copy') continue; coPic(s.owner); const c = COV.get(s.id); if (!c) coMat(coStub(s)); if ((!c || c.co.stub || c.co.upd !== s.upd) && !coQ.includes(s.id)) coQ.push(s.id); } coQNext(); coRefreshLists(); }
 /* ===== Live albums (bh-sharemode) =====================================================================================================================
    A project someone shared as a live album and you follow (Follow this album on its page). GET /v1/follows lists them (src/follow.js); each is built
    here as a read-only project through the shared-project machinery (c.co, with live: true): it sits in COV, shows in the sidebar and the Library
@@ -23410,6 +23657,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     if (roCol && isVerifiedRO(roCol)) { askSure(roCol.name + ' is a verified digital album', 'Its songs, details and CD can\u2019t be changed. Make My Version gives you your own editable version of it, with the same token ID and verified badge. The original stays as it is.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: roCol.id } }); }); return; } }
   if (CD_EDIT_ACTS.has(a) && cdNoEdit(col(id))) { const c = col(id), src = c.cdOnly ? col(c.linkTo || c.copyOf) || c : c; askSure('Make your own version to edit the CD?', src.name + ' is a verified digital album, so its CD can\u2019t be changed. Make My Version gives you your own editable version of it, with a CD you can edit, the same token ID and verified badge.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: src.id } }); }); return; }
   if (a.startsWith('co-') && coAct(a, el, e)) return; /* group projects (bh-collab) */
+  if (a.startsWith('cf-') && cfAct(a, el, e)) return; /* Collaboration & Friends (C1-C8) */
   if (a.startsWith('cdr-') && drwAct(a, el)) return;
   if (a.startsWith('te-') && teAct(a, el)) return; /* the App theme editor (bh-themeed) */
   if (a.startsWith('cd-') && cdAct(a, el)) return;
@@ -23718,7 +23966,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'inst-unlink': { const t = trk(id), s = trk(k); if (!t || !instUnlink(t, k)) break; save(); refresh(); toast(`Unlinked ${instName(t)}${s ? ' from ' + instName(s) : ''}`); break; }
     case 'disc-add': { const c = col(S.colId); if (!c || edRO(c)) break; const d = addDisc(c); save(); renderList(); toast('Added ' + discLabel(c, d) + '. Drag songs onto it.'); break; }
     case 'disc-export': { const c = col(S.colId), d = c && c.discs.find(x => x.id === k); if (c && d) exportOneDisc(c, d); break; }
-    case 'disc-menu': { const c = col(S.colId), d = c && c.discs.find(x => x.id === k); if (!d) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, [{ head: discLabel(c, d) }, { label: 'Rename disc…', act: 'disc-ren', k, icon: 'type' }, { label: 'Play this disc', act: 'disc-play', k, icon: 'play' }, { label: 'Export disc (zip)', act: 'disc-export', k, icon: 'save' }, { label: 'Play with the album', act: 'disc-solo', k, icon: discSolo(d) ? null : 'check' }, { sep: 1 }, { label: 'Number each disc from 1', act: 'disc-num', k: 'per', icon: c.discNum !== 'all' ? 'check' : null }, { label: 'Number across all discs', act: 'disc-num', k: 'all', icon: c.discNum === 'all' ? 'check' : null }, { sep: 1 }, ...(c.discs.indexOf(d) > 0 ? [{ label: 'Move disc up', act: 'disc-mv', k, id: '-1', icon: 'up' }] : []), ...(c.discs.indexOf(d) < c.discs.length - 1 ? [{ label: 'Move disc down', act: 'disc-mv', k, id: '1', icon: 'chevD' }] : []), { label: 'Remove disc (keep songs)', act: 'disc-rm', k, icon: 'x' }]); break; }
+    case 'disc-menu': { const c = col(S.colId), d = c && c.discs.find(x => x.id === k); if (!d) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, [{ head: discLabel(c, d) }, { label: 'Rename disc…', act: 'disc-ren', k, icon: 'type' }, { label: 'Play this disc', act: 'disc-play', k, icon: 'play' }, { label: 'Export disc (zip)', act: 'disc-export', k, icon: 'save' }, { label: 'Play with the album', act: 'disc-solo', k, icon: discSolo(d) ? null : 'check' }, { label: 'Video Disc (videos only)', act: 'cf-vonly', k, icon: vidDisc(d) ? 'check' : null }, { sep: 1 }, { label: 'Number each disc from 1', act: 'disc-num', k: 'per', icon: c.discNum !== 'all' ? 'check' : null }, { label: 'Number across all discs', act: 'disc-num', k: 'all', icon: c.discNum === 'all' ? 'check' : null }, { sep: 1 }, ...(c.discs.indexOf(d) > 0 ? [{ label: 'Move disc up', act: 'disc-mv', k, id: '-1', icon: 'up' }] : []), ...(c.discs.indexOf(d) < c.discs.length - 1 ? [{ label: 'Move disc down', act: 'disc-mv', k, id: '1', icon: 'chevD' }] : []), { label: 'Remove disc (keep songs)', act: 'disc-rm', k, icon: 'x' }]); break; }
     case 'disc-mv': { const c = col(S.colId); if (!c || !hasDiscs(c)) break; const D = c.discs, i = D.findIndex(x => x.id === k), j = i + (+el.dataset.id < 0 ? -1 : 1); if (i < 0 || j < 0 || j >= D.length) break; const f = D[0].id; c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = f; }); [D[i], D[j]] = [D[j], D[i]]; save(); renderList(); break; }
     case 'disc-ren': renameDisc(k); break;
     case 'disc-solo': { const c = col(S.colId), d = c && (c.discs || []).find(x => x.id === k); if (!d || !dgEditable(c)) break; if (d.solo) Reflect.deleteProperty(d, 'solo'); else d.solo = true; syncQueue(); save(); refresh(); toast(d.solo ? discLabel(c, d) + ' plays on its own. Playing ' + c.name + ' skips it.' : discLabel(c, d) + ' plays with the album again'); break; } /* bh-instrumentals: off: the album skips this disc */
@@ -24519,10 +24767,10 @@ document.addEventListener('drop', e => {
   { const dh = e.target.closest && (e.target.closest('.dischead') || (!e.target.closest('.row') && e.target.closest('.discol'))), c = S.view === 'collection' && col(S.colId);
     if (dh && c && hasDiscs(c) && txt.startsWith('track:') && dh.dataset.disc === discOf(c, txt.slice(6))) { $$('.dischead.over').forEach(x => x.classList.remove('over')); return; }
     if (dh && c && hasDiscs(c)) { e.preventDefault(); $$('.dischead.over').forEach(x => x.classList.remove('over'));
-      if (txt.startsWith('track:')) { const ids = UI.sel.size > 1 && UI.sel.has(txt.slice(6)) ? [...UI.sel] : [txt.slice(6)]; ids.forEach(id => { if (c.tracks.includes(id)) (c.discOf = c.discOf || {})[id] = dh.dataset.disc; }); save(); renderList(); toast('Moved to ' + discLabel(c, c.discs.find(d => d.id === dh.dataset.disc))); return; }
+      if (txt.startsWith('track:')) { const ids = UI.sel.size > 1 && UI.sel.has(txt.slice(6)) ? [...UI.sel] : [txt.slice(6)]; { const why = vidRule(c, ids.filter(id => c.tracks.includes(id)), dh.dataset.disc); if (why) return toast(why); } /* C8 */ ids.forEach(id => { if (c.tracks.includes(id)) (c.discOf = c.discOf || {})[id] = dh.dataset.disc; }); save(); renderList(); toast('Moved to ' + discLabel(c, c.discs.find(d => d.id === dh.dataset.disc))); return; }
       if (txt.startsWith('disc:')) { const a = c.discs.findIndex(d => d.id === txt.slice(5)), b = c.discs.findIndex(d => d.id === dh.dataset.disc); if (a >= 0 && b >= 0 && a !== b) { c.discOf = c.discOf || {}; c.tracks.forEach(id => { c.discOf[id] = discOf(c, id); }); const [d] = c.discs.splice(a, 1); c.discs.splice(b, 0, d); save(); renderList(); } return; } } }
   if (txt.startsWith('track:') && row && S.view === 'collection' && hasDiscs(col(S.colId))) { const c = col(S.colId), a = txt.slice(6), b = row.dataset.id;
-    if (c.tracks.includes(a) && a !== b && discOf(c, a) !== discOf(c, b)) { e.preventDefault(); const ids = UI.sel.size > 1 && UI.sel.has(a) ? [...UI.sel].filter(x => c.tracks.includes(x)) : [a]; c.discOf = c.discOf || {}; c.tracks.forEach(id => { c.discOf[id] = discOf(c, id); });
+    if (c.tracks.includes(a) && a !== b && discOf(c, a) !== discOf(c, b)) { e.preventDefault(); const ids = UI.sel.size > 1 && UI.sel.has(a) ? [...UI.sel].filter(x => c.tracks.includes(x)) : [a]; { const why = vidRule(c, ids, discOf(c, b)); if (why) return toast(why); } /* C8 */ c.discOf = c.discOf || {}; c.tracks.forEach(id => { c.discOf[id] = discOf(c, id); });
       ids.forEach(id => { c.discOf[id] = c.discOf[b]; c.tracks.splice(c.tracks.indexOf(id), 1); c.tracks.splice(c.tracks.indexOf(b), 0, id); }); save(); renderList(); toast(`Moved to ${discLabel(c, c.discs.find(d => d.id === c.discOf[b]))}`); return; } }
   if (txt.startsWith('track:') && row && S.view === 'collection') { e.preventDefault(); const c = col(S.colId), a = txt.slice(6), b = row.dataset.id; if (isFrozen(c)) return; if (a !== b && c.tracks.includes(a)) flipSwap(c, a, b); else if (!c.tracks.includes(a)) { c.tracks.push(a); save(); refresh(); } return; }
   { const sd = e.target.closest && e.target.closest('[data-sdrop]'); if (sd && txt.startsWith('track:')) { e.preventDefault(); const a = txt.slice(6), ids = UI.sel.size > 1 && UI.sel.has(a) ? [...UI.sel] : [a]; act('sdir-add', { dataset: { id: sd.dataset.sdrop, k: ids.join(',') } }); return; } }
@@ -25262,7 +25510,7 @@ const dsLen = s => { s = Math.round(s || 0); const m = Math.floor(s / 60), r = s
 const dsVers = t => [{ id: t.id, name: 'Original', orig: true, added: t.added, dur: t.dur, note: t.note, origin: t.origin }, ...(t.versions || [])];
 /* where a version came from (owner, Dec 5): a small tag on the version, set by the app where it makes versions and changeable from the Versions menus.
    The Original keeps its tag on the song itself (t.origin). */
-const VER_ORIGINS = ['Export', 'FL Studio Export', 'Compass Editor', 'Converted'];
+const VER_ORIGINS = ['Export', 'FL Studio Export', 'Compass Editor', 'Converted', 'Collaboration'];
 const verOrg = v => v && VER_ORIGINS.includes(v.origin) ? v.origin : '';
 const verOrgGuess = t => { const L = (t.links || []); return L.some(l => l.daw === 'fl') ? 'FL Studio Export' : L.length ? 'Export' : ''; }; /* audio put next to a linked DAW project is that project's export */
 function verSetOrigin(tid, vid, o) { const n = cowId(tid), t = trk(n); if (!t) return; vid = cowV(n, vid); const v = vid === t.id ? t : (t.versions || []).find(x => x.id === vid); if (!v) return;
@@ -25919,6 +26167,7 @@ function dgAsk(x, y, what) {
 }
 function dgPlace(c, ids, T) {
   ids = ids.filter(trk); if (!ids.length) return 0; const dz = hasDiscs(c);
+  { const tgt = /^(alt|inst|cuts)$/.test(T.where || '') ? null : dz ? (T.disc || (T.ref && !ids.includes(T.ref) ? discOf(c, T.ref) : null)) : null, why = vidRule(c, ids, tgt); if (why) { toast(why); return 0; } } /* C8 */
   if (dz) { c.discOf = c.discOf || {}; c.tracks.forEach(id => { c.discOf[id] = discOf(c, id); }); }
   const anchor = T.ref && !ids.includes(T.ref) ? T.ref : null;
   c.tracks = c.tracks.filter(x => !ids.includes(x)); c.cuts = (c.cuts || []).filter(x => !ids.includes(x)); if (c.inst) c.inst = c.inst.filter(x => !ids.includes(x)); if (c.alt) c.alt = c.alt.filter(x => !ids.includes(x));
