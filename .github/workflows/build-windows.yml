@@ -62,7 +62,10 @@ jobs:
           const f = "../installer/Compass-Setup.exe", size = fs.statSync(f).size;
           if (size < 20e6) { console.error("Installer is too small (" + size + " bytes)"); process.exit(1); }
           const sha256 = require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");
-          fs.writeFileSync("../installer/latest.json", JSON.stringify({ version: v, installerVersion: v, live: (L => (L.installerShell = L.shell, L.shellSrc = L.shell, L))(require("./make-live")()), file: "Compass-Setup.exe", size, sha256, notes: top ? top.items.join(" ") : "", date: new Date().toISOString().slice(0, 10), changelog: changelog.slice(0, 20) }, null, 2) + "\n");
+          // Alexis (0.x and up) is numbered below the old 2.0.<n> line. Installs from that line only update to a higher number, so the
+          // feed tells them 2.0.999 (they take the installer, which is Alexis) and gives Alexis installs the real number in build.
+          const alexis = !/^2\.0\./.test(v), bridge = alexis ? { version: "2.0.999", installerVersion: "2.0.999", build: v, buildInstaller: v } : { version: v, installerVersion: v };
+          fs.writeFileSync("../installer/latest.json", JSON.stringify({ ...bridge, live: (L => (L.installerShell = L.shell, L.shellSrc = L.shell, L))(require("./make-live")()), file: "Compass-Setup.exe", size, sha256, notes: top ? top.items.join(" ") : "", date: new Date().toISOString().slice(0, 10), changelog: changelog.slice(0, 20) }, null, 2) + "\n");
           ' "$VERSION"
       - name: Collect the installer (no secrets, no binaries in git)
         working-directory: desktop
