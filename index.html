@@ -2633,6 +2633,26 @@ html[data-noartsh] { --art-sh: none; }
 .tm-grp { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 8px; } .tm-grp > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 0; list-style: none; } .tm-grp > summary::-webkit-details-marker { display: none; } .tm-grp .linkbtn { font-size: 12px; margin-left: 10px; }
 .tm-mv { max-width: 120px; height: 28px; border-radius: 8px; background: var(--field); color: var(--ink); border: 1px solid var(--line); font-size: 12px; }
 
+/* Split stems (AI tools) */
+.stm-body { display: flex; flex-direction: column; gap: 12px; padding: 8px 24px 18px; min-height: 220px; font-size: 16px; line-height: 1.45; color: var(--ink); }
+.stm-song { display: flex; flex-direction: column; gap: 2px; } .stm-song b { font-size: 19px; } .stm-song span { color: var(--ink2); font-size: 15px; }
+.stm-p { margin: 0; color: var(--ink); } .stm-p.faint { color: var(--ink2); font-size: 15px; } .stm-env { color: var(--ink2); }
+.stm-priv { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); } .stm-priv svg { flex: none; margin-top: 2px; color: var(--acc); }
+.stm-err { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--panel2); border: 1px solid #d9534f; font-weight: 600; }
+.stm-prog { height: 14px; border-radius: 8px; background: var(--panel3); overflow: hidden; border: 1px solid var(--line); } .stm-prog i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .3s; }
+.stm-stage { margin: 0; font-size: 18px; font-weight: 700; }
+.stm-list { display: flex; flex-direction: column; gap: 8px; }
+.stm-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); } .stm-row.off { opacity: .6; }
+.stm-ck { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; cursor: pointer; } .stm-ck input { width: 20px; height: 20px; accent-color: var(--acc); }
+.stm-wv { position: relative; height: 44px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); cursor: pointer; overflow: hidden; } .stm-wv canvas { width: 100%; height: 100%; display: block; }
+.stm-wv u { position: absolute; top: 0; bottom: 0; width: 2px; left: var(--stm-p, 0%); background: var(--acc); pointer-events: none; }
+.stm-ms { min-width: 38px; font-weight: 800; } .stm-ms.on { background: var(--acc); color: var(--onink); }
+.stm-tr { display: flex; align-items: center; gap: 12px; } .stm-seek { flex: 1; min-width: 0; accent-color: var(--acc); } .stm-tr .mono { font-size: 14px; color: var(--ink2); min-width: 86px; text-align: right; }
+.stm-setd { font-weight: 400; color: var(--ink2); font-size: 14px; display: block; max-width: 520px; }
+html[data-form="phone"] .stm-row { grid-template-columns: minmax(0, 1fr) auto auto; } html[data-form="phone"] .stm-row .stm-ck { grid-column: 1 / -1; } html[data-form="phone"] .stm-row .stm-wv { grid-column: 1; } html[data-form="phone"] .stm-body { padding: 8px 16px 14px; }
+.stm-flat { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.45; color: var(--ink); } .stm-flat .mono, .stm-flat .stm-tr .mono { font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-variant-numeric: tabular-nums; }
+.stm-flat .stm-row { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 0; grid-template-columns: 96px minmax(0, 1fr) auto auto; } .stm-flat .stm-wv { height: 28px; background: none; border: 0; border-radius: 0; }
+.stm-flat .stm-ck { font-weight: 600; } .stm-flat .stm-acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .stm-flat .stm-acts .grow { flex: 1; } .stm-flat .stm-prog { height: 4px; border: 0; }
 .cov-foot .grow { flex: 1; } .tm-star.def { color: #ffc940; } .tm-star.def svg { fill: currentColor; }
 
 /* sidebar covers: no hover overlays at all. Click opens, Shift+click plays */
@@ -5812,7 +5832,7 @@ function normalize() {
   S.eq = { on: false, preset: 'flat', g: [0, 0, 0, 0, 0], ...(S.eq || {}) };
   S.an = S.an && typeof S.an === 'object' ? S.an : {};
   S.docPrefs = { bits: 24, rate: 'orig', align: 'auto', bars: false, acid: true, name: true, target: '', range: 80, ...(S.docPrefs || {}) };
-  S.prefs = { theme: 'system', reduceMotion: false, animStyle: 'glass', slideHl: true, autoNext: true, clickToPlay: true, gradient: true, album3d: true, famDeluxe: true, famSequel: true, wheelNav: true, defType: 'album', embedArt: true, ...(S.prefs || {}) };
+  S.prefs = { theme: 'system', reduceMotion: false, animStyle: 'glass', slideHl: true, autoNext: true, clickToPlay: true, gradient: true, album3d: true, famDeluxe: true, famSequel: true, wheelNav: true, defType: 'album', embedArt: true, ai: true, ...(S.prefs || {}) };
   if ('wash' in S.prefs) { if (!('gradientSet' in S.prefs)) S.prefs.gradient = S.prefs.wash !== false; delete S.prefs.wash; }
   S.cd = { colId: null, view: '3d', sheet: 'front', caseType: 'jewel', tray: 'clear', mode: 'orbit', open: false, discOut: false, designs: {}, ...(S.cd || {}) }; srvTmpDrop(); famMigrate(); // Store stand-ins are never kept; 1.27.0 folder families become trees
   delete S.cd.style; delete S.cd.label; delete S.cd.skip;
@@ -7079,6 +7099,7 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
   return [{ head: ids.length + ' songs selected' }, { label: 'Play', act: 'bulk-play', k: K, icon: 'play' }, { label: 'Add ' + ids.length + ' to queue', act: 'ds-queue', k: K, icon: 'next' }, { sep: 1 },
     { label: 'Export ' + ids.length + ' songs' + (ids.some(id => trk(id) && !digitalSong(trk(id))) ? ' (' + expFmtWord() + ')' : ''), act: 'bulk-export', k: K, icon: 'save' },
     ...spMenu(ids),
+    ...(aiOn() && ids.some(i => stemsOk(trk(i))) ? [{ label: 'Split stems…', act: 'stems-open', k: K, icon: 'wave', tip: 'Drums, bass, other and vocals, one song after the other' }] : []),
     { label: 'Move', icon: 'move', sub: [...(S.view === 'collection' && !fromMine ? [...mvTop(ids, 'move', col(S.colId)), { sep: 1 }] : []), { label: ids.length > 1 ? 'Make each a project' : 'Make it a project', act: 'tr-toproj', id: ids.join(','), icon: 'disc' }, { sep: 1 }, { head: 'Add to' }, ...targetsMenu(ids, 'bulk-copy', '')] }, /* Add to is a child of Move */
     { label: 'Duplicate', icon: 'copy', sub: [{ label: 'Here', act: 'bulk-dup', k: K, icon: 'copy' }, ...(dupT.length ? [{ sep: 1 }, { head: 'To another project' }, ...dupT] : [])] },
     { label: 'Song folder', icon: 'folder', sub: [...songDirs().map(f => ({ label: f.name, act: 'sdir-add', id: f.id, k: K, icon: 'folder' })), ...(songDirs().length ? [{ sep: 1 }] : []), { label: 'New folder…', act: 'sdir-newwith', k: K, icon: 'plus' }] },
@@ -7927,6 +7948,7 @@ function openModal(kind, id, x = {}) {
       ${c.remote ? '' : `<button class="exp-o" data-act="del-local">${ico('disc', 22)}<b>Delete from this computer</b><span>Takes its songs off this computer. It stays in your cloud, with a download button to bring it back.</span></button>`}
       <button class="exp-o" data-act="del-cloud">${ico('upload', 22)}<b>Delete from the cloud</b><span>Takes it and its files out of your cloud and frees the space.${c.remote ? '' : ' It stays on this computer.'}</span></button>
       <button class="exp-o danger" data-act="del-all">${ico('trash', 22)}<b>Delete everywhere</b><span>Out of the cloud and off this computer. It waits in Recently deleted for 30 days.</span></button></div>`;
+  } else if (kind === 'stems') { h = stemsHTML(); /* Split stems (AI tools) */
   } else if (kind === 'details') { h = dsHTML(id, x); /* Song Details sheet (bh-details) */
   } else if (kind === 'trackmenu') { /* a small file browser for the song: folders you open and close, a + in each to add into it */
     const t = trk(id), G = t.tmGroups || [], links = t.links || [], SV = srvVerItem(t), vers = SV ? SV.versions.map(v => ({ id: v.id, name: srvVerName(v), orig: v.n === 1, added: v.at })) : [{ id: t.id, name: 'Original', orig: true, added: t.added, origin: t.origin }, ...(t.versions || [])], def = links[t.linkDef] ? t.linkDef : 0, desk = !!(window.tpDesktop && tpDesktop.proj);
@@ -7950,6 +7972,7 @@ function openModal(kind, id, x = {}) {
     h = `<div class="cov-head tm-head tm-dw"><nav class="cdr-crumbs" aria-label="Path to this song">${crumb(ico('folder', 14), 'Content Drawer', 'drawer')}${pc ? sep + crumb(ico('disc', 14), pc.name, 'proj') : ''}${sep}${crumb(ico('wave', 14), dispTitle(t), '', true)}</nav><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div>
       <div class="tm-body tm-dw">
         <div class="tm-i"><span class="tm-ic">${ico('list', 18)}</span><span class="tm-t"><b>Details</b><small>Title, credits, key, BPM, lyrics</small></span><button class="btn sm" data-act="meta-open" data-id="${t.id}">Open</button></div>
+        ${stemsOk(t) ? `<div class="tm-i"><span class="tm-ic">${ico('wave', 18)}</span><span class="tm-t"><b>Split stems</b><small>Drums, bass, other and vocals, made on this device</small></span><button class="btn sm" data-act="stems-open" data-id="${t.id}">Split…</button></div>` : ''}
         ${fold('ver', true, 'folder', SV ? 'Change version' : 'Versions', n(vs0.length, 'version'), SV ? '' : plus('Add a version', `data-act="tm-ver-add" data-id="${t.id}"`), vs0.length ? vs0.map(vRow).join('') : empty('Every version is in an audio folder below.'))}
         ${fold('prj', true, 'folder', 'Project files', n(ls0.length, 'file'), desk ? plus('Link a project file', `data-act="tm-link" data-id="${t.id}"`) : '', (ls0.length ? ls0.map(([L, i]) => lRow(L, i)).join('') : empty(links.length ? 'Every project file is in an audio folder below.' : 'No project files yet.')) + (ls0.length ? '<p class="faint tm-note">The starred one is what <b>Open in…</b> opens.</p>' : ''))}
         ${coTmFold(t, pc, fold, n)}
@@ -8211,7 +8234,7 @@ function openModal(kind, id, x = {}) {
     <p class="faint small" id="m-status" role="status"></p>`;
   }
   md.innerHTML = h + `<div class="crow" style="margin-top:14px;justify-content:flex-end">${EDIT_KINDS.includes(kind) && !x.isNew ? '<button class="btn edit-rev" data-act="edit-revert" title="Put everything back the way it was when this window opened">Revert changes</button><span class="grow"></span>' : ''}<button class="btn" data-act="${EDIT_KINDS.includes(kind) && !x.isNew ? 'edit-cancel' : 'close-modal'}">${kind === 'import' || kind === 'tg' || kind === 'profile' || kind === 'cloudmgr' || kind === 'themes' || kind === 'changelog' || kind === 'qr' || kind === 'prov' || kind === 'addtrack' || kind === 'artcov' || kind === 'maincover' || kind === 'family' ? 'Close' : kind === 'export' ? 'Cancel' : kind === 'family' ? 'Close' : kind === 'look' || kind === 'looktext' || kind === 'plink' || kind === 'zipdone' || kind === 'lkdone' || kind === 'instlink' || kind === 'tlset' ? 'Done' : kind === 'cloudask' ? 'Not now' : 'Cancel'}</button>${kind === 'name' ? '<button class="btn primary" data-act="name-ok">Import</button>' : ''}${kind === 'sgproj' ? `<button class="btn primary" data-act="sg-ok">${x.mode === 'combine' ? 'Combine' : 'Convert'}</button>` : ''}${kind === 'utmatch' ? `<button class="btn primary" data-act="ut-apply" id="ut-apply" ${UI.ut && UI.ut.res ? '' : 'disabled'}>Apply</button>` : ''}${kind === 'cdkit' ? `<button class="btn primary" data-act="cd-kitgo">${ico('down', 14)} Export</button>` : ''}${kind === 'ask' ? '<button class="btn primary" data-act="ask-ok">Save</button>' : ''}${kind === 'feat' ? '<button class="btn primary" data-act="fx-ok">Save</button>' : ''}${kind === 'conv' ? '<button class="btn primary" data-act="cv-ok">Convert</button>' : ''}${kind === 'lend' ? '<button class="btn primary" data-act="ln-ok">Lend</button>' : ''}${kind === 'onboard' ? '<button class="btn primary" data-act="ob-ok">Done</button>' : ''}${kind === 'cloudask' ? '<button class="btn primary" data-act="cloud-on">Save to the cloud</button>' : ''}${kind === 'publish' && (col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}${kind === 'publish' ? `<button class="btn primary" data-act="pb-save">${x.pub ? 'Publish' : (col(id) || {}).release ? 'Save' : 'Put in the Store'}</button>` : ''}${kind === 'loanadj' ? '<button class="btn primary" data-act="la-ok">Save</button>' : ''}${kind === 'sell' ? '<button class="btn primary" data-act="sl-ok">List for sale</button>' : ''}${kind === 'prov' ? provActions(col(id)) : ''}${kind === 'cedit' ? '<button class="btn primary" data-act="stm-cesave">Save</button>' : ''}${kind === 'confirm' ? `<button class="btn primary danger" data-act="confirm-ok">${esc(x.ok || 'Delete')}</button>` : ''}${kind === 'folddel' ? folderDelBtns(id) : ''}${kind === 'lstyle' ? '<button class="btn primary" data-act="ls-ok">OK</button>' : ''}${kind === 'release' ? `${(col(id) || {}).release ? '<button class="btn" data-act="rel-pull">Remove from Store</button>' : ''}<button class="btn primary" data-act="rel-ok">${(col(id) || {}).release ? 'Save' : 'Release'}</button>` : ''}${kind === 'proj' || kind === 'meta' ? `<button class="btn primary" data-act="modal-save">${x.isNew ? 'Create project' : 'Save'}</button>` : ''}${kind === 'look' || kind === 'looktext' ? '<button class="btn primary" data-act="edit-save">Save</button>' : ''}</div>`;
-  md.classList.toggle('wide', kind === 'meta' || kind === 'lstyle' || kind === 'family' || kind === 'cloudmgr' || kind === 'utmatch' || kind === 'utgrid'); md.classList.toggle('xwide', kind === 'cloudmgr' || kind === 'themes'); md.classList.toggle('covm', kind === 'covers' || kind === 'covcam' || kind === 'trackmenu' || kind === 'ficon'); md.classList.toggle('clogm', kind === 'changelog' || kind === 'qr');
+  md.classList.toggle('wide', kind === 'meta' || kind === 'lstyle' || kind === 'family' || kind === 'cloudmgr' || kind === 'utmatch' || kind === 'utgrid'); md.classList.toggle('xwide', kind === 'cloudmgr' || kind === 'themes'); md.classList.toggle('covm', kind === 'stems' || kind === 'covers' || kind === 'covcam' || kind === 'trackmenu' || kind === 'ficon'); md.classList.toggle('clogm', kind === 'changelog' || kind === 'qr');
   md.classList.toggle('pfm', kind === 'profile'); /* bh-artist-desk: the profile window, header picture edge to edge */
   md.classList.toggle('ownfoot', kind === 'dsend' || kind === 'dtool' || kind === 'qdraw' || kind === 'dstyle'); md.classList.toggle('qdm', kind === 'qdraw'); /* these windows have their own Close/Cancel in the footer: no second row under it */ md.classList.toggle('dsm', kind === 'details'); if (kind !== 'details') md.classList.remove('dsv'); /* Song Details sheet (bh-details) */
   if (kind === 'qr') qrStart();
@@ -8223,7 +8246,7 @@ function openModal(kind, id, x = {}) {
     if (fresh && !motionOff()) md.animate([{ transform: 'translateY(14px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' }); /* owner: windows open in place, centred: no flying in from the side (the old zoom from the click point also used the old translate(-50%) centring) */ applySlides(); const f = $('input:not([data-nofocus]),select', md); if (f) { f.focus(); if (f.select) f.select(); } });
 }
 const askName = (def, count, from, coverBlob, dtype) => new Promise(res => { UI.mCover = null; UI.mCoverDef = coverBlob ? URL.createObjectURL(coverBlob) : ''; UI.mCoverHint = coverBlob ? 'From the download.' : 'No cover in the download.'; UI.nameResolve = res; openModal('name', null, { def, count, from, dtype }); });
-function closeModal(v) { if (UI.modal && UI.modal.kind === 'utgrid' && !UI.ugKeep) ugLeave(); qrStop(); { ['#app', '#bar', '#acctchip'].forEach(q => { const n = $(q); if (n) n.inert = false; }); const rf = UI.mReturn; UI.mReturn = null; setTimeout(() => { if (rf && rf.isConnected && !UI.modal && rf.focus) rf.focus({ preventScroll: true }); }, 0); } { const m = UI.modal; if (m && m.kind === 'proj' && m.x && m.x.isNew && !m.done) { const c = col(m.id); if (c && !c.tracks.length) { S.cols = S.cols.filter(x => x !== c); if (S.colId === c.id) { const fr = m.x.from; if (fr && (fr.view !== 'collection' || col(fr.colId))) { S.view = fr.view; S.colId = fr.colId; } else { S.view = 'library'; S.colId = null; } } /* cancelled: back to the page it was started from */ setTimeout(refresh, 0); } } } if (UI.modal && UI.modal.kind === 'lstyle' && UI.lsSnap && !UI.lsKeep) { const f = findLayer(UI.modal.id); if (f) { Object.keys(f.L).forEach(k => delete f.L[k]); Object.assign(f.L, JSON.parse(UI.lsSnap)); cdDirty(); renderCdPanel(); } } UI.lsSnap = null; UI.lsKeep = false; const r = UI.nameResolve; UI.nameResolve = null; if (r) r(v ?? null); setTimeout(() => { UI.mCover = null; UI.mCoverDef = ''; }, 0); UI.modal = null; $('#modal').classList.remove('open'); $('#modal').inert = true; $('#scrim').classList.remove('open'); }
+function closeModal(v) { if (UI.modal && UI.modal.kind === 'stems') stemsLeave(); if (UI.modal && UI.modal.kind === 'utgrid' && !UI.ugKeep) ugLeave(); qrStop(); { ['#app', '#bar', '#acctchip'].forEach(q => { const n = $(q); if (n) n.inert = false; }); const rf = UI.mReturn; UI.mReturn = null; setTimeout(() => { if (rf && rf.isConnected && !UI.modal && rf.focus) rf.focus({ preventScroll: true }); }, 0); } { const m = UI.modal; if (m && m.kind === 'proj' && m.x && m.x.isNew && !m.done) { const c = col(m.id); if (c && !c.tracks.length) { S.cols = S.cols.filter(x => x !== c); if (S.colId === c.id) { const fr = m.x.from; if (fr && (fr.view !== 'collection' || col(fr.colId))) { S.view = fr.view; S.colId = fr.colId; } else { S.view = 'library'; S.colId = null; } } /* cancelled: back to the page it was started from */ setTimeout(refresh, 0); } } } if (UI.modal && UI.modal.kind === 'lstyle' && UI.lsSnap && !UI.lsKeep) { const f = findLayer(UI.modal.id); if (f) { Object.keys(f.L).forEach(k => delete f.L[k]); Object.assign(f.L, JSON.parse(UI.lsSnap)); cdDirty(); renderCdPanel(); } } UI.lsSnap = null; UI.lsKeep = false; const r = UI.nameResolve; UI.nameResolve = null; if (r) r(v ?? null); setTimeout(() => { UI.mCover = null; UI.mCoverDef = ''; }, 0); UI.modal = null; $('#modal').classList.remove('open'); $('#modal').inert = true; $('#scrim').classList.remove('open'); }
 
 /* ---------- CD creator: procedural clear jewel case + art compiler ---------- */
 const BLEED = 3, TEXMM = 6, PRINTMM = 300 / 25.4;
@@ -20946,6 +20969,10 @@ function renderSettings(m) {
       ${setRow('Deluxe joins the family', 'Make deluxe puts the deluxe under the original in its family (and starts one if needed).', sw('famDeluxe', S.prefs.famDeluxe !== false, 'Deluxe joins the family'))}
       ${setRow('Sequels start a related family', 'New sequel starts its own family, linked to the original’s.', sw('famSequel', S.prefs.famSequel !== false, 'Sequels start a related family'))}
     </section>
+    <section class="set-card box" id="set-ai"><h2>AI tools</h2>
+      ${setRow('AI tools', '<b class="stm-setd">Features that use machine learning, like Split stems. They work on your own device: your music is never uploaded. Turn this off to hide all of them.</b>', sw('ai', aiOn(), 'AI tools'))}
+      ${aiOn() ? setRow('Split stems', '<b class="stm-setd">' + (window.tpDesktop && tpDesktop.stems ? 'The stem model is part of Compass Music Player, so it works offline.' : 'The first split downloads a stem model (about ' + bytes(CompassStems.MODEL.webBytes) + ') and saves it in this browser.') + '</b>', window.tpDesktop && tpDesktop.stems ? '' : `<button class="btn sm" data-act="stems-clear">${ico('trash', 14)} Remove saved model</button>`) : ''}
+    </section>
     <section class="set-card box"><h2>General</h2>
       ${setRow('Library opens on', 'The Library tab that comes first and opens when Compass Music Player starts. You can also drag one Library tab onto the other to swap them. Kept on this computer.', seg('setlibfirst', [['projects', 'Projects'], ['mine', 'Albums']], P.libFirst === 'mine' ? 'mine' : 'projects', 'pref-libfirst'))}
       ${setRow('Autoplay next song', '', sw('autoNext', P.autoNext, 'Autoplay next song'))}
@@ -23403,6 +23430,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
   if (a.startsWith('pb-')) return pbAct(a, el); /* the player bar (bh-playerbar) */
   if (a === 'bar-style') { const k = el.dataset.k === 'classic' ? 'classic' : 'wave'; if ((S.prefs.barStyle || 'wave') !== k) { S.prefs.barStyle = k; save(); renderBar(); if (UI.vw) vwDock(); } closeCtx(); return; }
   switch (a) {
+    case 'stems-open': case 'stems-x': case 'stems-go': case 'stems-again': case 'stems-cancel': case 'stems-skip': case 'stems-play': case 'stems-mute': case 'stems-solo': case 'stems-save': case 'stems-export': case 'stems-clear': stemsAct(a, el, k); break;
     case 'pref-scale': S.prefs.scale = k; save(); applyScale(); renderMain(); break;
     case 'look-text': closeCtx(); if (canTheme(col(id))) openModal('looktext', id); break;
     case 'look-sw': { const mid = UI.modal && UI.modal.id; lookSet(mid, L => { L.text = L.text || {}; L.text[id] = { ...(L.text[id] || {}), color: k }; }, true); save(); openModal('looktext', mid); break; }
@@ -23501,7 +23529,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'plug-tog': plugToggle(k, el); break;
     case 'sb-window': sbPopOut(); break;
     case 'sb-popin': sbPopIn(); break;
-    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto' || k === 'msgOn') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
+    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto' || k === 'msgOn') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'ai') setTimeout(aiChanged, 0); if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
     case 'backup': backupAll(); break;
     case 'restore': if (!confirmBtn(el, 'Click again, then choose the backup')) break; $('#restorefile').click(); break;
     case 'wipe': if (!confirmBtn(el, 'Click again to erase everything')) break; try { localStorage.removeItem(KEY); } catch (e) { } try { indexedDB.deleteDatabase('glassroom'); } catch (e) { } setTimeout(() => location.reload(), 300); break;
@@ -25169,7 +25197,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   return [so || ap ? { head: dispTitle(t) + (so ? ' (' + instName(so) + ')' : '') + (ap ? ' (alternate of ' + instName(ap) + ')' : ''), headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
     { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* owner (Dec 5): Play first, then Rename */
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
-    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t), ...srcItems(t),
+    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...(stemsOk(t) ? [{ label: 'Split stems…', act: 'stems-open', id: t.id, icon: 'wave', tip: 'Drums, bass, other and vocals, made on this device' }] : []), ...dawSongItems(t), ...srcItems(t),
     ...(srvVerItem(t) ? [{ label: 'Change version', icon: 'vers', kbd: srvVerName(srvVerItem(t).versions.find(v => v.id === srvVerItem(t).current) || {}), sub: srvVerMenu(t) }] : [{ label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }]), /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'meta-open', id: t.id, icon: 'sheet' }, /* where metadata is edited (owner, Dec 5) */
     { label: 'Notes…', act: 'tr-notes', id: t.id, icon: 'edit', kbd: dsCur(t).note ? '1 note' : '' }, /* owner: Notes in the song menu */
@@ -25187,6 +25215,184 @@ const srvVerMenu = t => { const i = srvVerItem(t); return [...i.versions.map(v =
 function versMenu(t, inCol) { const ro = isVerifiedRO(ownerCol(t)), cur = dsCur(t);
   return [...dsVers(t).slice().reverse().map(v => ({ label: dsVerName(v), act: 'ds-vpick', id: t.id, k: v.id, icon: v.id === cur.id ? 'check' : null, kbd: verOrg(v) || (v.added ? new Date(v.added).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''), tip: verOrg(v) ? verOrg(v) + (v.added ? ' · ' + new Date(v.added).toLocaleDateString() : '') : '' })), { sep: 1 },
     ...(ro ? [] : [{ label: 'Add new version…', act: 'ds-vaddm', id: t.id, icon: 'plus' }, { label: 'Origin tag…', act: 'ds-vorgm', id: t.id, k: cur.id, icon: 'tag', kbd: verOrg(cur) }]), { label: 'Select version…', act: 'ds-vers', id: t.id, k: inCol ? 'col' : '', icon: 'sheet' }]; }
+/* ===================== Split stems (AI tools) =====================
+   "Split stems…" takes a song apart into drums, bass, other and vocals with htdemucs (Demucs v4, MIT licence), always on the person's own device: the desktop app uses
+   the model that ships in the installer (tpDesktop.stems), the web version and the phone download one once and keep it in the browser. The engine is page/stems-engine.js
+   (CompassStems.stemSplit). Saved stems become versions of the song tagged "Stems", put in a Track Menu audio folder called Stems: nothing new to learn, they
+   show in the Track Menu, the versions lists and the Content Drawer, and the original is never changed. Settings › AI tools turns every AI entry point off (S.prefs.ai). */
+const aiOn = () => S.prefs.ai !== false;
+const STEM_NAMES = ['Drums', 'Bass', 'Other', 'Vocals'];
+const stemsOk = t => !!t && aiOn() && !t.co && !isVerifiedRO(ownerCol(t)) && typeof CompassStems === 'object';
+const STM = { host: null, ids: [], i: 0, phase: 'intro', ac: null, res: null, sel: new Set(), mute: new Set(), solo: new Set(), prog: {}, err: '', env: null, ctx: null, srcs: [], gains: [], bufs: null, playing: false, t0: 0, off: 0, raf: 0, peaks: [], dur: 0, saved: 0, skipped: 0 };
+function stemsReset() { stemsPlayStop(); if (STM.ac) { try { STM.ac.abort(); } catch (e) { } } if (STM.ctx) { try { STM.ctx.close(); } catch (e) { } }
+  Object.assign(STM, { host: null, ids: [], i: 0, phase: 'intro', ac: null, res: null, sel: new Set([0, 1, 2, 3]), mute: new Set(), solo: new Set(), prog: {}, err: '', env: null, ctx: null, bufs: null, peaks: [], dur: 0, saved: 0, skipped: 0 }); }
+function stemsLeave() { stemsReset(); }
+function stemsOpen(ids) { /* ids: a song id, or a list / comma-separated list of them (the bulk menu); the Track Editor calls stemsOpen(trackId) */
+  if (!aiOn()) { toast('AI tools are off. Turn them on in Settings › AI tools.'); return; }
+  ids = (Array.isArray(ids) ? ids : String(ids || '').split(',')).filter(i => stemsOk(trk(i)));
+  if (!ids.length) { toast('These songs cannot be split here.'); return; }
+  closeCtx(); stemsReset(); STM.sel = new Set([0, 1, 2, 3]); STM.ids = ids; STM.env = null; openModal('stems', ids[0], {}); stemsEnv(); }
+function openStemSplitter(id) { stemsOpen(id); } /* the name the Song Details sheet looks for */
+const stemsT = () => trk(STM.ids[STM.i]);
+async function stemsEnv() { /* what this device will use, and what has to be downloaded first (shown before anything starts) */
+  const E = { kind: '', ok: true, text: '', dl: 0 };
+  try {
+    if (window.tpDesktop && tpDesktop.stems) { const i = await tpDesktop.stems.info(); E.kind = 'native'; E.ok = !!i.available; E.text = i.available ? 'The stem model is part of Compass Music Player, so this works offline. It uses your graphics card when it can, and your processor otherwise.' : (i.reason || 'The stem splitter is not available in this install.'); }
+    else { const st = await CompassStems.webModelState(), gpu = await CompassStems.webGpuOk(); E.kind = 'web'; E.dl = st.ready ? 0 : st.bytes; E.gpu = gpu;
+      E.text = (st.ready ? 'The stem model is already saved in this browser.' : 'The first time, a stem model (' + bytes(st.bytes) + ') is downloaded from Hugging Face and saved in this browser. It is not part of your library and is not downloaded again.') + (gpu ? ' It runs on your graphics card.' : ' This device has no WebGPU, so it runs on the processor, which is several times slower.'); }
+  } catch (e) { E.ok = false; E.text = 'The stem splitter could not start on this device.'; }
+  STM.env = E; if (stemsLive() && STM.phase === 'intro') stemsPaint();
+}
+const stemsFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+/* The same thing as content for a panel (the audio editor's Stems tab): stemsMount(el, songId) fills el with a plain list: Vocals, Drums, Bass, Other, each with a tick, a thin bar waveform and M / S,
+   then Save stems and Export. No window around it; the engine, the state (STM) and the saving are the same as the window's. Returns { destroy() }. */
+const STEM_ORDER = [3, 0, 1, 2];
+function stemsFlatHTML() {
+  const t = stemsT(), E = STM.env, P = STM.phase; if (!t) return '<div class="stm-flat"><p class="stm-p">This song is gone.</p></div>';
+  let h = '';
+  if (P === 'intro') h = `<p class="stm-p">Splits <b>${esc(dispTitle(t))}</b> into vocals, drums, bass and other. ${E ? esc(E.text) : 'Checking this device…'}</p><p class="stm-p faint">Private: it works on this device and nothing is uploaded.${STM.saved ? ' Last time: ' + STM.saved + ' saved.' : ''}</p>
+    <div class="stm-acts"><button class="btn primary" data-act="stems-go" ${E && E.ok ? '' : 'disabled'}>${E && E.dl ? 'Download model and split' : 'Split into stems'}</button></div>`;
+  else if (P === 'work') h = `<div class="stm-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="stm-bar"><i id="stm-fill"></i></div><p class="stm-stage mono" id="stm-stage" role="status" aria-live="polite">Starting…</p><p class="stm-p faint mono" id="stm-sub"></p><div class="stm-acts"><button class="btn" data-act="stems-cancel">Cancel</button></div>`;
+  else if (P === 'error') h = `<p class="stm-err" role="alert">${esc(STM.err || 'Something went wrong.')}</p><div class="stm-acts"><button class="btn primary" data-act="stems-again">Try again</button></div>`;
+  else if (P === 'saving') h = `<div class="stm-prog"><i style="width:100%"></i></div><p class="stm-stage mono" role="status">Saving…</p>`;
+  else h = `<div class="stm-list">${STEM_ORDER.map(i => `<div class="stm-row ${STM.sel.has(i) ? '' : 'off'}" data-i="${i}"><label class="stm-ck"><input type="checkbox" data-stmck="${i}" ${STM.sel.has(i) ? 'checked' : ''} aria-label="Keep ${STEM_NAMES[i]}"><span>${STEM_NAMES[i]}</span></label>
+      <div class="stm-wv" data-stmwv="${i}" role="button" tabindex="0" aria-label="${STEM_NAMES[i]} waveform"><canvas data-stmcv="${i}"></canvas><u></u></div>
+      <button class="btn sm stm-ms ${STM.mute.has(i) ? 'on' : ''}" data-act="stems-mute" data-k="${i}" aria-pressed="${STM.mute.has(i)}" title="Mute ${STEM_NAMES[i]}">M</button><button class="btn sm stm-ms ${STM.solo.has(i) ? 'on' : ''}" data-act="stems-solo" data-k="${i}" aria-pressed="${STM.solo.has(i)}" title="Play only ${STEM_NAMES[i]}">S</button></div>`).join('')}</div>
+    <div class="stm-tr"><button class="btn sm stm-pp" data-act="stems-play" aria-label="Play or pause" title="Play or pause">${ico(STM.playing ? 'pause' : 'play', 16)}</button><input type="range" class="stm-seek" id="stm-seek" min="0" max="1000" value="0" aria-label="Position"><span class="mono" id="stm-time">0:00 / ${stemsFmt(STM.dur)}</span></div>
+    <div class="stm-acts"><button class="btn" data-act="stems-x">Start over</button><span class="grow"></span><button class="btn" data-act="stems-export" ${STM.sel.size ? '' : 'disabled'}>${ico('save', 15)} Export</button><button class="btn primary" id="stm-save" data-act="stems-save" ${STM.sel.size ? '' : 'disabled'}>${ico('save', 15)} ${STM.sel.size ? 'Save ' + STM.sel.size + (STM.sel.size === 1 ? ' stem' : ' stems') : 'Pick a stem to save'}</button></div>`;
+  return `<div class="stm-flat">${h}</div>`;
+}
+function stemsMount(el, song) { /* song: a song id or the song */
+  const id = song && song.id || song; if (!el || !aiOn() || !stemsOk(trk(id))) { if (el) el.innerHTML = '<div class="stm-flat"><p class="stm-p faint">' + (aiOn() ? 'This song cannot be split here.' : 'AI tools are off. Turn them on in Settings › AI tools.') + '</p></div>'; return { destroy() { } }; }
+  stemsReset(); STM.sel = new Set([0, 1, 2, 3]); STM.ids = [id]; STM.host = el; stemsPaint(); stemsEnv();
+  return { destroy() { if (STM.host === el) { stemsReset(); } el.innerHTML = ''; } }; }
+function stemsEnd() { if (STM.host && STM.host.isConnected) { STM.phase = 'intro'; STM.res = null; STM.bufs = null; STM.saved = 0; stemsPaint(); } else closeModal(); }
+async function stemsExport() { /* the ticked stems as WAV files in one zip, through the browser's download */
+  const t = stemsT(), r = STM.res; if (!t || !r || !STM.sel.size) return; stemsPlayStop(); const base = dispTitle(t).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Song';
+  try { const files = [...STM.sel].sort().map(i => { const s = r.stems[i]; return [base + ' (' + STEM_NAMES[i] + ').wav', encodeWav({ numberOfChannels: 2, sampleRate: r.sampleRate, length: s.left.length, getChannelData: c => c ? s.right : s.left }, 24, { title: base + ' (' + STEM_NAMES[i] + ')', artist: dispArtist(t) })]; });
+    let blob, name; if (files.length === 1 || typeof JSZip === 'undefined') { [name, blob] = files[0]; } else { const z = new JSZip(); files.forEach(([n, b]) => z.file(n, b)); blob = await z.generateAsync({ type: 'blob' }); name = base + ' stems.zip'; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Exported ' + files.length + (files.length === 1 ? ' stem' : ' stems'));
+  } catch (e) { toast('The stems could not be exported.'); } }
+function stemsHTML(flat) {
+  if (flat) return stemsFlatHTML();
+  const t = stemsT(), n = STM.ids.length, E = STM.env, P = STM.phase;
+  const head = `<div class="cov-head"><h2>Split stems</h2><button class="ib cov-x" data-act="stems-x" aria-label="Close" title="Close">${ico('x', 16)}</button></div>`;
+  if (!t) return head + `<div class="stm-body"><p class="stm-p">This song is gone.</p></div><div class="cov-foot"><span class="grow"></span><button class="btn primary" data-act="stems-x">Close</button></div>`;
+  const song = `<div class="stm-song"><b>${esc(dispTitle(t))}</b><span>${esc(dispArtist(t) || '')}${n > 1 ? ` · Song ${STM.i + 1} of ${n}` : ''}</span></div>`;
+  let body = '', foot = '';
+  if (P === 'intro') {
+    body = `<p class="stm-p">Takes the song apart into four tracks: <b>drums</b>, <b>bass</b>, <b>other instruments</b> and <b>vocals</b>. Listen to each one, then keep the ones you want.</p>
+      <p class="stm-priv">${ico('lock', 18)}<span><b>Everything stays on this device.</b> The song is processed here. It is never uploaded and no account is needed.</span></p>
+      <p class="stm-p stm-env" id="stm-env">${E ? esc(E.text) : 'Checking this device…'}</p>
+      <p class="stm-p">A song of a few minutes usually takes a few minutes. You can cancel at any time. The original is never changed: stems are added to the song as versions tagged Stems.</p>`;
+    foot = `<button class="btn" data-act="stems-x">Cancel</button><span class="grow"></span>${n > 1 ? `<button class="btn" data-act="stems-skip">Skip this song</button>` : ''}<button class="btn primary" data-act="stems-go" ${E && E.ok ? '' : 'disabled'}>${ico('wave', 15)} ${E && E.dl ? 'Download model and split' : 'Split into stems'}</button>`;
+  } else if (P === 'work') {
+    body = `<div class="stm-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="stm-bar"><i id="stm-fill"></i></div><p class="stm-stage" id="stm-stage" role="status" aria-live="polite">Starting…</p><p class="stm-p faint" id="stm-sub"></p>
+      <p class="stm-priv">${ico('lock', 18)}<span>Working on this device. Nothing is uploaded.</span></p>`;
+    foot = `<span class="grow"></span><button class="btn" data-act="stems-cancel">Cancel</button>`;
+  } else if (P === 'error') {
+    body = `<p class="stm-err" role="alert">${esc(STM.err || 'Something went wrong.')}</p><p class="stm-p">Nothing was changed in your song.</p>`;
+    foot = `<button class="btn" data-act="stems-x">Close</button><span class="grow"></span>${n > 1 && STM.i < n - 1 ? `<button class="btn" data-act="stems-skip">Next song</button>` : ''}<button class="btn primary" data-act="stems-again">Try again</button>`;
+  } else if (P === 'saving') {
+    body = `<div class="stm-prog"><i style="width:100%"></i></div><p class="stm-stage" role="status">Saving the stems…</p>`; foot = '';
+  } else { /* done */
+    const r = STM.res, last = STM.i >= n - 1;
+    body = `<p class="stm-p">Tick the stems to keep. Listen first: <b>M</b> mutes a stem, <b>S</b> plays only that one.</p>
+      <div class="stm-list">${STEM_NAMES.map((nm, i) => `<div class="stm-row ${STM.sel.has(i) ? '' : 'off'}" data-i="${i}">
+        <label class="stm-ck"><input type="checkbox" data-stmck="${i}" ${STM.sel.has(i) ? 'checked' : ''} aria-label="Keep ${nm}"><span>${nm}</span></label>
+        <div class="stm-wv" data-stmwv="${i}" role="button" tabindex="0" aria-label="${nm} waveform, click to play from here"><canvas data-stmcv="${i}"></canvas><u></u></div>
+        <button class="btn sm stm-ms ${STM.mute.has(i) ? 'on' : ''}" data-act="stems-mute" data-k="${i}" aria-pressed="${STM.mute.has(i)}" title="Mute ${nm}">M</button><button class="btn sm stm-ms ${STM.solo.has(i) ? 'on' : ''}" data-act="stems-solo" data-k="${i}" aria-pressed="${STM.solo.has(i)}" title="Play only ${nm}">S</button></div>`).join('')}</div>
+      <div class="stm-tr"><button class="btn sm stm-pp" data-act="stems-play" aria-label="Play or pause the preview" title="Play or pause">${ico(STM.playing ? 'pause' : 'play', 16)}</button><input type="range" class="stm-seek" id="stm-seek" min="0" max="1000" value="0" aria-label="Preview position"><span class="mono" id="stm-time">0:00 / ${stemsFmt(STM.dur)}</span></div>
+      <p class="stm-p faint">Saved as versions of this song tagged <b>Stems</b>, in a Track Menu folder called Stems. Closing without saving throws these stems away.${r && r.provider ? ' Made with: ' + esc(r.provider) + '.' : ''}</p>`;
+    foot = `<button class="btn" data-act="stems-x">${last ? 'Discard' : 'Discard and stop'}</button><span class="grow"></span>${n > 1 && !last ? `<button class="btn" data-act="stems-skip">Skip this song</button>` : ''}<button class="btn primary" id="stm-save" data-act="stems-save" ${STM.sel.size ? '' : 'disabled'}>${ico('save', 15)} ${STM.sel.size ? 'Save ' + STM.sel.size + (STM.sel.size === 1 ? ' stem' : ' stems') : 'Pick a stem to save'}${n > 1 && !last ? ' and continue' : ''}</button>`;
+  }
+  return head + `<div class="stm-body">${song}${body}</div><div class="cov-foot" id="stm-foot">${foot}</div>`;
+}
+const stemsLive = () => !!(STM.host && STM.host.isConnected) || !!(UI.modal && UI.modal.kind === 'stems');
+const stemsBox = () => STM.host && STM.host.isConnected ? STM.host : UI.modal && UI.modal.kind === 'stems' ? $('#modal') : null;
+function stemsPaint() { const md = stemsBox(); if (!md) return; md.innerHTML = stemsHTML(!!(STM.host && STM.host.isConnected)); if (STM.phase === 'done') { stemsDrawAll(); stemsPos(); } if (STM.phase === 'work') stemsProg(); }
+function stemsProg() { const p = STM.prog, f = $('#stm-fill'), st = $('#stm-stage'), sub = $('#stm-sub'), bar = $('#stm-bar'); if (!f) return; const pct = Math.max(0, Math.min(100, Math.round((p.f || 0) * 100)));
+  f.style.width = pct + '%'; if (bar) bar.setAttribute('aria-valuenow', pct); if (st) st.textContent = p.text || ''; if (sub) sub.textContent = p.sub || ''; }
+async function stemsGo() {
+  const t = stemsT(); if (!t || STM.phase === 'work') return; stemsPlayStop(); STM.res = null; STM.bufs = null;
+  const ac = STM.ac = new AbortController(), sig = ac.signal; STM.phase = 'work'; STM.prog = { f: 0, text: 'Reading the song…', sub: '' }; stemsPaint();
+  let t1 = performance.now();
+  try {
+    const blob = await DB.get(keyOf(t)); if (!blob) throw Object.assign(new Error('This song’s audio is not on this device yet. Download it first, then split it.'), { code: 'nofile' });
+    const buf = await decodeNative(await blob.arrayBuffer(), 44100); if (sig.aborted) return;
+    const r = await CompassStems.stemSplit(buf, { signal: sig,
+      onStatus: m => { if (sig.aborted) return;
+        if (m.t === 'dl') STM.prog = { f: m.done / m.total * .25, text: m.cached && !m.ready ? 'Opening the saved stem model…' : m.ready ? 'Stem model ready' : 'Downloading the stem model…', sub: m.cached ? '' : bytes(m.done) + ' of ' + bytes(m.total) + '. This only happens once.' };
+        else if (m.t === 'load') STM.prog = { f: .25 + m.done / m.total * .05, text: 'Preparing the model…', sub: m.done + ' of ' + m.total };
+        else if (m.t === 'prov') { t1 = performance.now(); STM.prog.sub = m.provider === 'wasm' ? 'No WebGPU here: using the processor. This is slower.' : 'Using your graphics card.'; }
+        stemsProg(); },
+      onProgress: p => { if (sig.aborted) return; const now = performance.now(); const per = (now - t1) / p.chunk, left = (p.chunks - p.chunk) * per / 1000;
+        STM.prog = { f: .3 + p.fraction * .7, text: 'Splitting… ' + Math.round(p.fraction * 100) + '%', sub: 'Part ' + p.chunk + ' of ' + p.chunks + (p.chunk < p.chunks && p.chunk > 0 ? ' · about ' + (left < 60 ? 'a minute' : Math.ceil(left / 60) + ' minutes') + ' left' : '') }; stemsProg(); } });
+    if (sig.aborted) return;
+    STM.res = r; STM.dur = r.stems[0].left.length / r.sampleRate; STM.peaks = r.stems.map(s => stemsPeaks(s.left, s.right, 200)); STM.phase = 'done';
+    if (stemsLive()) stemsPaint();
+  } catch (e) {
+    if (sig.aborted || (e && (e.name === 'AbortError' || e.code === 'aborted'))) { if (stemsLive()) { STM.phase = 'intro'; stemsPaint(); } return; }
+    STM.err = e && e.code === 'nowebgpu' ? 'Stem splitting needs a browser with WebGPU' : (e && e.message) || 'Something went wrong.'; STM.phase = 'error'; if (stemsLive()) stemsPaint();
+  }
+}
+function stemsPeaks(L, R, n) { const out = new Float32Array(n), step = Math.max(1, Math.floor(L.length / n)); let mx = 1e-6;
+  for (let b = 0; b < n; b++) { let m = 0; for (let i = b * step, e = Math.min(L.length, i + step); i < e; i += 8) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (v > m) m = v; } out[b] = m; if (m > mx) mx = m; } return out; }
+function stemsDraw(i) { const cv = $(`[data-stmcv="${i}"]`); if (!cv || !STM.peaks[i]) return; const w = cv.clientWidth || 300, h = cv.clientHeight || 44, dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'), P = STM.peaks[i], n = P.length, bw = w / n; g.scale(dpr, dpr); g.fillStyle = mv('--ink2') || '#aaa'; const mx = Math.max(...STM.peaks.map(p => Math.max(...p)), 1e-6);
+  for (let b = 0; b < n; b++) { const hh = Math.max(1.5, P[b] / mx * (h - 4)); g.fillRect(b * bw + .5, (h - hh) / 2, Math.max(1, bw - 1), hh); } }
+function stemsDrawAll() { [0, 1, 2, 3].forEach(stemsDraw); }
+/* the preview: the four stems play together through gain nodes; M and S only move the gains */
+const stemsAudible = i => STM.solo.size ? STM.solo.has(i) : !STM.mute.has(i);
+function stemsGain() { if (!STM.ctx) return; STM.gains.forEach((g, i) => { try { g.gain.setTargetAtTime(stemsAudible(i) ? 1 : 0, STM.ctx.currentTime, .015); } catch (e) { } }); }
+function stemsNow() { return STM.playing && STM.ctx ? Math.min(STM.dur, STM.ctx.currentTime - STM.t0) : STM.off; }
+function stemsPos() { const s = $('#stm-seek'), tm = $('#stm-time'), p = STM.dur ? stemsNow() / STM.dur : 0; if (s && document.activeElement !== s) s.value = Math.round(p * 1000); if (tm) tm.textContent = stemsFmt(stemsNow()) + ' / ' + stemsFmt(STM.dur); const md = stemsBox(); if (md) md.style.setProperty('--stm-p', (p * 100).toFixed(2) + '%'); }
+function stemsTick() { stemsPos(); if (STM.playing && stemsNow() >= STM.dur - .02) { stemsPlayStop(true); return; } if (STM.playing) STM.raf = requestAnimationFrame(stemsTick); }
+function stemsPlayStop(rewind) { cancelAnimationFrame(STM.raf); if (STM.playing) STM.off = rewind ? 0 : stemsNow(); STM.playing = false; STM.srcs.forEach(s => { try { s.onended = null; s.stop(); } catch (e) { } try { s.disconnect(); } catch (e) { } }); STM.srcs = []; STM.gains = [];
+  const pp = $('.stm-pp'); if (pp) pp.innerHTML = ico('play', 16); stemsPos(); }
+function stemsPlayFrom(at) { if (!STM.res) return; stemsPlayStop(); if (S.playing) { Engine.pause(); S.playing = false; playPaint(); } /* the main player stops: two songs at once would just be noise */
+  const AC = window.AudioContext || window.webkitAudioContext; if (!STM.ctx) STM.ctx = new AC(); const ctx = STM.ctx; if (ctx.state === 'suspended') ctx.resume();
+  if (!STM.bufs) STM.bufs = STM.res.stems.map(s => s.toBuffer()); at = Math.max(0, Math.min(STM.dur - .05, at));
+  STM.gains = STM.bufs.map((b, i) => { const g = ctx.createGain(); g.gain.value = stemsAudible(i) ? 1 : 0; g.connect(ctx.destination); const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(0, at); STM.srcs.push(s); return g; });
+  STM.t0 = ctx.currentTime - at; STM.playing = true; const pp = $('.stm-pp'); if (pp) pp.innerHTML = ico('pause', 16); STM.raf = requestAnimationFrame(stemsTick); }
+function stemsToggle() { if (STM.playing) stemsPlayStop(); else stemsPlayFrom(STM.off >= STM.dur - .1 ? 0 : STM.off); }
+async function stemsSave() {
+  const t = stemsT(), r = STM.res; if (!t || !r || !STM.sel.size || STM.phase !== 'done') return; stemsPlayStop(); const sel = [...STM.sel].sort(), phone = document.documentElement.dataset.form === 'phone'; STM.phase = 'saving'; stemsPaint();
+  try {
+    let g = (t.tmGroups || []).find(x => x.name === 'Stems'); if (!g) { g = { id: uid(), name: 'Stems' }; t.tmGroups = [...(t.tmGroups || []), g]; } t.tmIn = t.tmIn || {};
+    const used = new Set(dsVers(t).map(v => dsVerName(v)));
+    for (const i of sel) { const s = r.stems[i]; let nm = dispTitle(t) + ' (' + STEM_NAMES[i] + ')'; for (let k = 2; used.has(nm); k++) nm = dispTitle(t) + ' (' + STEM_NAMES[i] + ' ' + k + ')'; used.add(nm);
+      const wav = encodeWav({ numberOfChannels: 2, sampleRate: r.sampleRate, length: s.left.length, getChannelData: c => c ? s.right : s.left }, phone ? 16 : 24, { title: nm, artist: dispArtist(t) });
+      const v = await verAddBlob(t, wav, { name: nm + '.wav', origin: 'Stems' }); t.tmIn['v:' + v.id] = g.id; await new Promise(res => setTimeout(res, 0)); }
+    save(); renderList(); STM.saved += sel.length;
+    if (STM.i < STM.ids.length - 1) { STM.i++; STM.phase = 'intro'; STM.res = null; STM.bufs = null; STM.sel = new Set([0, 1, 2, 3]); STM.mute.clear(); STM.solo.clear(); stemsPaint(); stemsGo(); return; }
+    toast('Added ' + STM.saved + (STM.saved === 1 ? ' stem' : ' stems') + ' to ' + dispTitle(t) + '. Find them in the Track Menu, in the Stems folder.'); stemsEnd();
+  } catch (e) { STM.err = 'The stems could not be saved: ' + ((e && e.message) || 'unknown error'); STM.phase = 'error'; stemsPaint(); }
+}
+function stemsNext() { stemsPlayStop(); if (STM.i < STM.ids.length - 1) { STM.i++; STM.phase = 'intro'; STM.res = null; STM.bufs = null; STM.sel = new Set([0, 1, 2, 3]); STM.mute.clear(); STM.solo.clear(); stemsPaint(); stemsGo(); } else stemsEnd(); }
+function stemsAct(act, el, k) { switch (act) {
+  case 'stems-open': stemsOpen(k ? String(k).split(',') : el.dataset.id); break;
+  case 'stems-x': if (STM.host && STM.host.isConnected) { stemsPlayStop(); STM.phase = 'intro'; STM.res = null; STM.bufs = null; stemsPaint(); } else closeModal(); break;
+  case 'stems-export': stemsExport(); break;
+  case 'stems-go': case 'stems-again': stemsGo(); break;
+  case 'stems-cancel': if (STM.ac) STM.ac.abort(); STM.phase = 'intro'; stemsPaint(); break;
+  case 'stems-skip': stemsNext(); break;
+  case 'stems-play': stemsToggle(); break;
+  case 'stems-mute': { const i = +k; if (STM.mute.has(i)) STM.mute.delete(i); else STM.mute.add(i); el.classList.toggle('on', STM.mute.has(i)); el.setAttribute('aria-pressed', STM.mute.has(i)); stemsGain(); break; }
+  case 'stems-solo': { const i = +k; if (STM.solo.has(i)) STM.solo.delete(i); else STM.solo.add(i); $$('[data-act="stems-solo"]').forEach(b => { b.classList.toggle('on', STM.solo.has(+b.dataset.k)); b.setAttribute('aria-pressed', STM.solo.has(+b.dataset.k)); }); stemsGain(); break; }
+  case 'stems-save': stemsSave(); break;
+  case 'stems-clear': CompassStems.webModelClear().then(ok => toast(ok ? 'The saved stem model was removed from this browser.' : 'No stem model is saved in this browser.')); break; } }
+document.addEventListener('change', e => { const c = e.target && e.target.dataset && e.target.dataset.stmck; if (c == null || !stemsLive()) return; const i = +c;
+  if (e.target.checked) STM.sel.add(i); else STM.sel.delete(i); const row = e.target.closest('.stm-row'), sv = $('#stm-save'), n = STM.sel.size, more = STM.ids.length > 1 && STM.i < STM.ids.length - 1;
+  if (row) row.classList.toggle('off', !e.target.checked); if (sv) { sv.disabled = !n; sv.innerHTML = ico('save', 15) + ' ' + (n ? 'Save ' + n + (n === 1 ? ' stem' : ' stems') : 'Pick a stem to save') + (n && more ? ' and continue' : ''); } });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'stm-seek' && STM.res) { const at = e.target.value / 1000 * STM.dur; if (STM.playing) stemsPlayFrom(at); else { STM.off = at; stemsPos(); } } });
+document.addEventListener('click', e => { const wv = e.target && e.target.closest && e.target.closest('.stm-wv'); if (!wv || !STM.res || !stemsLive()) return; const r = wv.getBoundingClientRect(); stemsPlayFrom((e.clientX - r.left) / r.width * STM.dur); });
+document.addEventListener('keydown', e => { const wv = e.target && e.target.classList && e.target.classList.contains('stm-wv'); if (wv && (e.key === 'Enter' || e.key === ' ') && STM.res) { e.preventDefault(); stemsToggle(); } });
+new MutationObserver(() => { if (stemsLive() && STM.phase === 'done') setTimeout(stemsDrawAll, 60); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-tone', 'class', 'style'] }); /* the waveforms are painted in the text colour: repaint when the theme changes */
+function aiChanged() { /* Settings › AI tools: off hides every AI entry point and closes the window */
+  if (!aiOn() && STM.host) { const h = STM.host; stemsReset(); if (h.isConnected) h.innerHTML = '<div class="stm-flat"><p class="stm-p faint">AI tools are off. Turn them on in Settings › AI tools.</p></div>'; }
+  if (!aiOn() && UI.modal && UI.modal.kind === 'stems') closeModal(); toast(aiOn() ? 'AI tools are on' : 'AI tools are off'); refresh(); }
+
 /* ===================== Song Details sheet (bh-details) =====================
    Details… in the song menu (⋯ or right-click on a song) opens this sheet; Versions › in that menu and Manage versions… open its versions screen. Left: the song (title, length · key · BPM, the active
    version's waveform and file name, More info). Right: what you can do with it, in grouped cards. More info turns the sheet into
@@ -25198,7 +25404,7 @@ const dsLen = s => { s = Math.round(s || 0); const m = Math.floor(s / 60), r = s
 const dsVers = t => [{ id: t.id, name: 'Original', orig: true, added: t.added, dur: t.dur, note: t.note, origin: t.origin }, ...(t.versions || [])];
 /* where a version came from (owner, Dec 5): a small tag on the version, set by the app where it makes versions and changeable from the Versions menus.
    The Original keeps its tag on the song itself (t.origin). */
-const VER_ORIGINS = ['Export', 'FL Studio Export', 'Compass Editor', 'Converted'];
+const VER_ORIGINS = ['Export', 'FL Studio Export', 'Compass Editor', 'Converted', 'Stems'];
 const verOrg = v => v && VER_ORIGINS.includes(v.origin) ? v.origin : '';
 const verOrgGuess = t => { const L = (t.links || []); return L.some(l => l.daw === 'fl') ? 'FL Studio Export' : L.length ? 'Export' : ''; }; /* audio put next to a linked DAW project is that project's export */
 function verSetOrigin(tid, vid, o) { const n = cowId(tid), t = trk(n); if (!t) return; vid = cowV(n, vid); const v = vid === t.id ? t : (t.versions || []).find(x => x.id === vid); if (!v) return;
@@ -25233,7 +25439,7 @@ function dsHTML(id, x) {
   if (sc === 'main') {
     const row = (act, icon, label, o = {}) => `<button class="ds-row ${o.danger ? 'danger' : ''}" data-act="${act}" data-id="${t.id}" ${o.confirm ? `data-confirm="${esc(o.confirm)}"` : ''}>${String(icon).startsWith('<') ? `<span class="ds-ik ds-ikd"><i class="daw-i" style="--s:22px">${icon}</i></span>` : `<span class="ds-ik">${ico(icon, 17)}</span>`}<span>${esc(label)}</span>${o.small ? `<small>${esc(o.small)}</small>` : ''}${o.more ? ico('chevR', 14) : ''}</button>`;
     const card = rows => rows.filter(Boolean).length ? `<div class="ds-grp">${rows.filter(Boolean).join('')}</div>` : '';
-    const share = typeof openShare === 'function', stems = typeof openStemSplitter === 'function', nv = (t.versions || []).length, nl = (t.links || []).length;
+    const share = typeof openShare === 'function', stems = typeof openStemSplitter === 'function' && aiOn(), nv = (t.versions || []).length, nl = (t.links || []).length;
     const right = [
       share ? `<div class="ds-grp"><div class="ds-row ds-share"><button class="ds-rb" data-act="ds-share" data-id="${t.id}"><span class="ds-ik">${ico('share', 17)}</span><span>Share</span></button><button class="btn sm" data-act="ds-copylink" data-id="${t.id}">${ico('link', 13)} Copy link</button></div></div>` : '',
       /* owner: organized by function: Edit (Edit song first), Listen, Files, DAW, then Remove / Delete (the delete window) */
@@ -27719,3 +27925,4 @@ function popEvOut(e) { if (POPX.ev === e) popExit(); }
 function socRoot() { return $('#main > .soc') || (popOn('social') && document.querySelector('#popdesk .popw-body[data-view="social"] > .soc')) || null; }
 </script>
 <script src="page/calls.js"></script>
+<script src="page/stems-engine.js"></script>
