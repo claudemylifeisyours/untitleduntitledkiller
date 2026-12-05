@@ -178,7 +178,8 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
     await w.locator(`#list .row[data-row="undes"][data-id="${I.Spare}"] .meta`).click({ position: { x: 4, y: 4 }, force: true }); await sleep(500);
     ok(await ev(id => S.cur === id && JSON.stringify(S.queue) === JSON.stringify([id]), I.Spare), 'a tap plays that project\'s Undesignated alone'); await ev(() => { if (S.playing) toggle(); });
     await w.locator(`#list .row[data-row="undes"][data-id="${I.Spare}"]`).click({ button: 'right' }); await sleep(600); M = await menu('#ctx');
-    ok(['Move to tracklist', 'Move to instrumentals', 'Move to project ›', 'Move to folder ›', 'Remove from Undesignated', 'Track Menu…'].every(x => M.includes(x)), 'its track menu: move to the tracklist, another project, a folder', M); await closeAll();
+    ok(['Move ›', 'Add to ›', 'Versions ›', 'Status ›', 'Notes…', 'Share…', 'Remove from Undesignated', 'Track Menu…'].every(x => M.includes(x)), 'its track menu: the project song menu, with Move (tracklist, instrumentals, project, folder)', M);
+    { const mv = await ev(id => { const m = udMenu(trk(id), (udHome(id) || {}).id), x = m.find(y => y.label === 'Move'); return x ? x.sub.map(y => y.label) : []; }, I.Spare); ok(['Move to tracklist', 'Move to instrumentals', 'Move to project', 'Move to folder'].every(x => mv.includes(x)), 'Move holds tracklist, instrumentals, project and folder', mv); } await closeAll();
     const f1 = await ev(() => { const f = udNewDir('Ideas'); save(); refresh(); return f.id; }); await sleep(400);
     ok(await dragTo(`#list .row[data-row="undes"][data-id="${I.Spare}"]`, `.ud-dirs [data-udrop="${f1}"]`) === 'ok' && await ev(([f, id]) => cutDirs().find(x => x.id === f).ids.includes(id), [f1, I.Spare]), 'dragging a song onto a folder files it there');
     ok(await ev(id => udDirOf(id) && !document.querySelector(`#list .ud-g .row[data-id="${id}"]`), I.Spare), 'and it leaves its project group');
