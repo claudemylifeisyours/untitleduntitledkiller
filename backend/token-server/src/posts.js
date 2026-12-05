@@ -56,6 +56,7 @@ import { artistNames } from './artists.js';
 import { onlineViews } from './presence.js';
 import { hit, clientIp, slowDown, parseRange } from './limits.js';
 import { mutesOn, notMuted } from './profiles.js';
+import { areFriends, friendsAmong } from './friends.js'; // C1 / C2
 import { rankForYou, rankCursor, readRankCursor } from './rank.js';
 import { communityPostOk, communityBadges } from './communities.js'; // posting into a community (036)
 import { veteranBadges } from './badges.js'; // CMP Veterans badge (038)
@@ -68,6 +69,12 @@ const EXT_TYPES = { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' };
 const MAX_BODY = (MAX_MEDIA + 1) * (Math.ceil(MAX_PIC * 4 / 3) + 64) + 16 * 1024; // four base64 pictures, a song cover and the text
 export const MAX_SONG = 50 * 1024 * 1024, PART = 5 * 1024 * 1024, AUDIO_TTL = 864e5, MAX_TITLE = 100;
 export const MAX_ORIG = 500 * 1024 * 1024, DL_TTL = 30 * 60e3; // bh-feed-earth: a big song's original, and how long a download link works
+const isVid = A => /^(video$|pub\/videos\/)/.test((A && A.key) || ''); // C3: a video update's upload: 'video' until the first part, then pub/videos/...
+export const MAX_VIDEO = 100 * 1024 * 1024;
+/** C3: what kind of video these first bytes are (MP4/MOV by their ftyp box, WebM by its EBML header), or null */
+export function sniffVideo(b) { if (!b || b.length < 12) return null; const s = (o, n) => String.fromCharCode(...b.subarray(o, o + n));
+  if (s(4, 4) === 'ftyp') { const brand = s(8, 4); if (/^(M4A |M4B |M4P )$/.test(brand)) return null; return brand === 'qt  ' ? { ext: 'mov', type: 'video/quicktime' } : { ext: 'mp4', type: 'video/mp4' }; }
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { ext: 'webm', type: 'video/webm' }; return null; }
 const isOrig = A => /^orig(\/|$)/.test((A && A.key) || ''); // an original upload: its key is 'orig' until the first part, then orig/songs/... (private)
 const LOSSLESS = ['audio/wav', 'audio/flac'];
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -192,16 +199,21 @@ function songOut(r) {
   let s = null; try { s = JSON.parse(r.song || 'null'); } catch (e) { } if (!s || !s.key) return null;
   return { url: pic(s.key), type: s.type, title: s.title, artist: (r.a_artist_on && r.a_artist) || r.a_name || r.a_handle || '', duration: s.duration || null, cover: s.cover ? pic(s.cover.key) : null,
     theme: s.theme || { kind: 'current' }, plays: r.plays || 0, saves: r.a_saves || 0, saved: !!r.a_saved,
+    version: s.ver || null, // C3: a project version ({ project, tag, note })
     download: !!s.dl, size: s.size || null, original: s.orig ? { size: s.orig.size, type: s.orig.type, lossless: LOSSLESS.includes(s.orig.type) } : null }; // bh-feed-earth
 }
+/* C3: a video update's player */
+function videoOut(r) { let v = null; try { v = JSON.parse(r.video || 'null'); } catch (e) { } if (!v || !v.key) return null; return { url: pic(v.key), type: v.type, size: v.size || null, duration: v.duration || null, title: v.title || '' }; }
 /** Posts as apps get them. viewer: who reads (polls, quotes); opt.nested: a quoted post (its own quote isn't embedded again). */
 export async function postsOut(env, rows, viewer, opt = {}) {
   if (!rows.length) return [];
   const rels = await releasesOf(env, rows.map(r => r.release)), CB = await communityBadges(env, rows.map(r => r.uid)), VB = await veteranBadges(env, rows.map(r => r.uid)), X = await extrasFor(env, opt.nested ? rows.map(r => ({ ...r, quote_of: null })) : rows, viewer), now = Date.now();
   const online = await onlineViews(env, rows.map(r => r.uid)); // bh-presence: the dot next to a name
+  const RL = await socialRules(env), FR = viewer ? await friendsAmong(env, viewer, rows.map(r => r.uid)) : new Set(), own = r => !!viewer && r.uid === viewer, hid = r => RL.hideCounts && !own(r); // C2 / C3
   return rows.map(r => ({ id: r.id, author: { handle: r.a_handle, name: r.a_name || '', avatar: pic(r.a_avatar), verified: !!r.a_verified, founder: isFounder(r.a_handle), artist: !!r.a_artist_on, community: CB[r.uid] || null, veteran: VB[r.uid] || null, ...(online.has(r.uid) ? { online: true, activity: online.get(r.uid) } : {}) }, text: r.text,
     media: (() => { try { return (JSON.parse(r.media || '[]') || []).map(m => ({ url: pic(m.key), w: m.w, h: m.h })); } catch (e) { return []; } })(),
-    release: r.release ? rels[r.release] || null : null, song: songOut(r), reply_to: r.reply_to || null, community: r.community || null, created: r.created, likes: r.likes, liked: !!r.a_liked, replies: r.replies,
+    release: r.release ? rels[r.release] || null : null, song: songOut(r), reply_to: r.reply_to || null, community: r.community || null, created: r.created, likes: hid(r) ? 0 : r.likes, liked: !!r.a_liked, replies: hid(r) ? 0 : r.replies, countsHidden: hid(r),
+    commentsPrivate: RL.privateComments, canComment: !!viewer && (own(r) || !RL.privateComments || FR.has(r.uid)) && !(r.reply_to && !r.thread_of && RL.privateComments && !own(r)), friend: FR.has(r.uid), video: videoOut(r),
     reposts: r.reposts || 0, reposted: !!r.a_reposted, quotes: r.quotes || 0, bookmarked: !!r.a_bookmarked, views: r.views || 0, edited: r.edited || null,
     poll: r.poll ? pollOut(r.poll, X.votes.get(r.id), r.a_voted, !!viewer && r.uid === viewer, now) : null,
     quote: r.quote_of ? (opt.nested ? { id: r.quote_of, nested: true } : X.quoted.get(r.quote_of) || { id: r.quote_of, unavailable: true }) : null,
@@ -216,7 +228,26 @@ export async function page(env, viewer, where, binds, cursor) {
   return { posts: await postsOut(env, list, viewer), next: more ? last.created + '-' + last.id : null };
 }
 // one post the viewer may see (author has a handle, no block, private only to followers), or null
-export const visible = (env, viewer, id) => env.DB.prepare(`SELECT ${COLS}, p.uid a_uid, p.private a_private FROM posts x JOIN profiles p ON p.uid = x.uid AND p.handle IS NOT NULL WHERE x.id = ?2 AND ${NOBLOCK} AND ${SEEN}`).bind(viewer || '', id).first();
+/* C2 (Collaboration & Friends launch spec): private feedback comments. Only friends (mutual follows, src/friends.js) can comment on a post,
+   and a comment is seen only by its writer and the post's author (and, for the author's answer to a comment, that comment's writer).
+   Counts are not public (C3: no public counts): likes and comment counts go to the post's author only. Both are admin settings
+   (settings key 'social': { privateComments, hideCounts }, on unless switched off; GET/POST /v1/admin/social). */
+export async function socialRules(env) { const r = env.DB ? await env.DB.prepare("SELECT value FROM settings WHERE key = 'social'").first().catch(() => null) : null; let v = {}; try { v = JSON.parse((r && r.value) || '{}') || {}; } catch (e) { }
+  return { privateComments: v.privateComments !== false, hideCounts: v.hideCounts !== false }; }
+/* a comment row (x) is seen by: its writer, the writer of what it answers, and the author of the post at the top. A thread of one's own posts is not a comment. */
+export const COMMENT_SEEN = `(x.reply_to IS NULL OR x.thread_of IS NOT NULL OR x.uid = ?1 OR EXISTS (SELECT 1 FROM posts cp WHERE cp.id = x.reply_to AND (cp.uid = ?1 OR EXISTS (SELECT 1 FROM posts cr WHERE cr.id = cp.reply_to AND cr.uid = ?1))))`;
+export const visible = async (env, viewer, id) => { const R = await socialRules(env); return env.DB.prepare(`SELECT ${COLS}, p.uid a_uid, p.private a_private FROM posts x JOIN profiles p ON p.uid = x.uid AND p.handle IS NOT NULL WHERE x.id = ?2 AND ${NOBLOCK} AND ${SEEN}${R.privateComments ? ' AND ' + COMMENT_SEEN : ''}`).bind(viewer || '', id).first(); };
+/* where a comment would go: the post it is on (root) and whether this person may write it. null = allowed. */
+async function commentProblem(env, me, target) {
+  const R = await socialRules(env); if (!R.privateComments) return null;
+  const isComment = target.reply_to && !target.thread_of;
+  if (!isComment) { if (target.uid === me || await areFriends(env, me, target.uid)) return null; return { error: 'Only friends can comment. Friends are people who follow each other.', code: 'friends_only', status: 403 }; }
+  const root = await env.DB.prepare('SELECT id, uid, reply_to, thread_of FROM posts WHERE id = ?').bind(target.reply_to).first();
+  if (!root || (root.reply_to && !root.thread_of)) return { error: 'Comments go one level deep: answer on the post itself', status: 400 };
+  if (root.uid === me) return null; // the post's author answers a comment on their post
+  if (target.uid === me && await areFriends(env, me, root.uid)) return null; // the comment's writer follows up on their own comment
+  return { error: 'Only the post\'s author can answer a comment', code: 'author_only', status: 403 };
+}
 
 /* ---------- "For you" (bh-social2): candidates and their numbers from D1; src/rank.js scores and mixes them ----------
    Everything is read "as of" one moment (the cursor carries it): posts, likes, replies, plays and saves after it don't count,
@@ -290,14 +321,14 @@ export async function forYou(env, viewer, cursor, now = Date.now()) {
 
 export async function postsRoute(req, env, ctx) {
   const p = new URL(req.url).pathname;
-  const mine = p === '/v1/feed' || p === '/v1/explore' || p === '/v1/notifications' || p === '/v1/posts' || p.startsWith('/v1/posts/') || p.startsWith('/v1/pub/posts/') || p.startsWith('/v1/pub/songs/') || p.startsWith('/v1/pub/songdl/') || p === '/v1/me/saves' || p === '/v1/me/songs' || /^\/v1\/u\/[^/]+\/posts$/.test(p);
+  const mine = p === '/v1/feed' || p === '/v1/explore' || p === '/v1/notifications' || p === '/v1/posts' || p.startsWith('/v1/posts/') || p.startsWith('/v1/pub/posts/') || p.startsWith('/v1/pub/songs/') || p.startsWith('/v1/pub/videos/') || p.startsWith('/v1/pub/songdl/') || p === '/v1/me/saves' || p === '/v1/me/songs' || /^\/v1\/u\/[^/]+\/posts$/.test(p);
   if (!mine) return null;
   try { return await postsRoutes(req, env, ctx); }
   catch (e) { if (/no such (table|column)/i.test(String(e && e.message))) return ctx.json({ error: 'The feed isn\'t available yet', code: 'feed_not_ready' }, 503); throw e; } // the database update (022, 023) isn't applied yet
 }
 async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil }) {
   const url = new URL(req.url), p = url.pathname, m = req.method, DB = env.DB;
-  const mine = p === '/v1/feed' || p === '/v1/explore' || p === '/v1/notifications' || p === '/v1/posts' || p.startsWith('/v1/posts/') || p.startsWith('/v1/pub/posts/') || p.startsWith('/v1/pub/songs/') || p.startsWith('/v1/pub/songdl/') || p === '/v1/me/saves' || p === '/v1/me/songs' || /^\/v1\/u\/[^/]+\/posts$/.test(p);
+  const mine = p === '/v1/feed' || p === '/v1/explore' || p === '/v1/notifications' || p === '/v1/posts' || p.startsWith('/v1/posts/') || p.startsWith('/v1/pub/posts/') || p.startsWith('/v1/pub/songs/') || p.startsWith('/v1/pub/videos/') || p.startsWith('/v1/pub/songdl/') || p === '/v1/me/saves' || p === '/v1/me/songs' || /^\/v1\/u\/[^/]+\/posts$/.test(p);
   if (!mine) return null;
   let me; const who = async () => me === undefined ? (me = await signedIn()) : me;
 
@@ -310,10 +341,10 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
   }
 
   /* ---------- songs (public like the pictures; Range so players can seek) ---------- */
-  if (p.startsWith('/v1/pub/songs/')) {
-    const sm = p.match(/^\/v1\/pub\/songs\/([A-Za-z0-9_-]{1,128})\/([a-f0-9]{24})\.(mp3|m4a|aac|wav|flac|ogg)$/); if (!sm) return fail(404, 'No song');
+  if (p.startsWith('/v1/pub/songs/') || p.startsWith('/v1/pub/videos/')) { // C3: videos are served like songs
+    const sm = p.match(/^\/v1\/pub\/songs\/([A-Za-z0-9_-]{1,128})\/([a-f0-9]{24})\.(mp3|m4a|aac|wav|flac|ogg)$/) || p.match(/^\/v1\/pub\/(videos)\/([A-Za-z0-9_-]{1,128})\/([a-f0-9]{24})\.(mp4|mov|webm)$/); if (!sm) return fail(404, 'No song');
     if (m !== 'GET' && m !== 'HEAD') return fail(405, 'Not allowed'); if (!env.FILES) return fail(404, 'No song');
-    const key = `pub/songs/${sm[1]}/${sm[2]}.${sm[3]}`, hd = { 'content-type': AUDIO_TYPES[sm[3]], 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range, content-length, accept-ranges' };
+    const isV = sm[1] === 'videos', key = isV ? `pub/videos/${sm[2]}/${sm[3]}.${sm[4]}` : `pub/songs/${sm[1]}/${sm[2]}.${sm[3]}`, hd = { 'content-type': isV ? ({ mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' })[sm[4]] : AUDIO_TYPES[sm[3]], 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range, content-length, accept-ranges' };
     const rg = req.headers.get('range');
     if (rg) { const head = await env.FILES.head(key); if (!head) return fail(404, 'No song'); const R = parseRange(rg, head.size);
       if (R && R.bad) return new Response(null, { status: 416, headers: { ...hd, 'content-range': `bytes */${head.size}` } });
@@ -370,7 +401,7 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
     const u = await who(), viewer = u ? u.uid : null, id = dec(pm[1]); if (!idOk(id)) return fail(404, 'No such post');
     const row = await visible(env, viewer, id); if (!row) return fail(404, 'No such post');
     // replies, less the author's own thread (shown as the thread); 025
-    const root = row.thread_of || '', reps = (await DB.prepare(`SELECT ${COLS} FROM posts x JOIN profiles p ON p.uid = x.uid AND p.handle IS NOT NULL WHERE x.reply_to = ?2 AND (x.thread_of IS NULL OR x.thread_of != ?4) AND ${NOBLOCK} AND ${SEEN} ORDER BY x.created, x.id LIMIT ?3`).bind(viewer || '', id, MAX_REPLIES, root).all()).results;
+    const RL = await socialRules(env), root = row.thread_of || '', reps = (await DB.prepare(`SELECT ${COLS} FROM posts x JOIN profiles p ON p.uid = x.uid AND p.handle IS NOT NULL WHERE x.reply_to = ?2 AND (x.thread_of IS NULL OR x.thread_of != ?4) AND ${NOBLOCK} AND ${SEEN}${RL.privateComments ? ' AND ' + COMMENT_SEEN : ''} ORDER BY x.created, x.id LIMIT ?3`).bind(viewer || '', id, MAX_REPLIES, root).all()).results; // C2: comments only for their writer and the post's author
     const thr = root ? (await DB.prepare(`SELECT ${COLS} FROM posts x JOIN profiles p ON p.uid = x.uid AND p.handle IS NOT NULL WHERE x.thread_of = ?2 AND ${NOBLOCK} AND ${SEEN} ORDER BY x.thread_n, x.created LIMIT ?3`).bind(viewer || '', root, THREAD_MAX).all()).results : [];
     const [post] = await postsOut(env, [row], viewer);
     return json({ post, replies: await postsOut(env, reps, viewer), ...(thr.length > 1 ? { thread: await postsOut(env, thr, viewer) } : {}) });
@@ -397,22 +428,26 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
   if (am) {
     if (!env.FILES) return fail(503, 'Storage is not enabled');
     const artist = await DB.prepare('SELECT handle, artist_on FROM profiles WHERE uid = ?').bind(u.uid).first();
-    if (!artist || !artist.handle) return fail(409, 'Pick a username first'); if (!artist.artist_on) return json({ error: ARTIST_ONLY, code: 'artist_only' }, 403);
+    if (!artist || !artist.handle) return fail(409, 'Pick a username first');
     if (!am[1]) { // start
       if (m !== 'POST') return fail(405, 'Not allowed');
+      const b = await req.json().catch(() => ({})), size = +(b && b.size), vid = !!b && b.video === true, orig = !vid && !!b && b.original === true; // an original: private, up to 500 MB. C3: a video update (anyone with a username), up to 100 MB
+      if (!vid && !artist.artist_on) return json({ error: ARTIST_ONLY, code: 'artist_only' }, 403);
       if (await hit(env, u.uid + ':songUp', 20, 3600e3)) return slowDown(json, 600);
-      const b = await req.json().catch(() => ({})), size = +(b && b.size), orig = !!b && b.original === true; // an original: private, up to 500 MB
-      if (!Number.isSafeInteger(size) || size < 64) return fail(400, 'Send the size of the song in bytes');
-      if (size > (orig ? MAX_ORIG : MAX_SONG)) return fail(413, orig ? 'The original file can be up to 500 MB' : 'Songs can be up to 50 MB');
+      if (!Number.isSafeInteger(size) || size < 64) return fail(400, 'Send the size of the ' + (vid ? 'video' : 'song') + ' in bytes');
+      if (vid && size > MAX_VIDEO) return fail(413, 'Videos can be up to 100 MB');
+      if (!vid && size > (orig ? MAX_ORIG : MAX_SONG)) return fail(413, orig ? 'The original file can be up to 500 MB' : 'Songs can be up to 50 MB');
       { /* owner: posting songs stopped working after a few failed posts. Uploads that were never posted no longer block new ones:
            the oldest waiting ones go to make room (at most 5 wait at once; the hourly cleanup still removes them after a day) */
         const wait = (await DB.prepare("SELECT * FROM post_audio WHERE uid = ? AND state != 'used' ORDER BY created").bind(u.uid).all()).results;
         for (const r of wait.slice(0, Math.max(0, wait.length - 4))) await audioDrop(env, r); }
-      const id = newId(); await DB.prepare('INSERT INTO post_audio (id, uid, size, key, created) VALUES (?, ?, ?, ?, ?)').bind(id, u.uid, size, orig ? 'orig' : null, Date.now()).run();
-      return json({ id, part: PART, parts: Math.max(1, Math.ceil(size / PART)), original: orig });
+      const id = newId(); await DB.prepare('INSERT INTO post_audio (id, uid, size, key, created) VALUES (?, ?, ?, ?, ?)').bind(id, u.uid, size, orig ? 'orig' : vid ? 'video' : null, Date.now()).run();
+      return json({ id, part: PART, parts: Math.max(1, Math.ceil(size / PART)), original: orig, video: vid });
     }
     const A = await DB.prepare('SELECT * FROM post_audio WHERE id = ? AND uid = ?').bind(am[1], u.uid).first();
+    if (!A && !artist.artist_on) return json({ error: ARTIST_ONLY, code: 'artist_only' }, 403);
     if (!A || A.state === 'used' || Date.now() - A.created > AUDIO_TTL) return fail(404, 'This upload has expired or was already posted. Upload the song again.');
+    if (!isVid(A) && !artist.artist_on) return json({ error: ARTIST_ONLY, code: 'artist_only' }, 403);
     const parts = JSON.parse(A.parts || '[]');
     if (am[2] === 'done') {
       if (m !== 'POST') return fail(405, 'Not allowed');
@@ -429,7 +464,9 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
     const last = A.got + bytes.length >= A.size;
     if (!bytes.length || A.got + bytes.length > A.size || (!last && bytes.length !== PART)) return fail(400, `Every part but the last must be ${PART} bytes, and all of them together ${A.size}`);
     let key = A.key, up = A.upload_id, type = A.type;
-    if (n === 1) { const k = sniffAudio(bytes); if (!k) return fail(415, 'Use an MP3, M4A/AAC, WAV, FLAC or OGG file');
+    if (n === 1 && isVid(A)) { const k = sniffVideo(bytes); if (!k) return fail(415, 'Use an MP4 or WebM video');
+      key = `pub/videos/${u.uid}/${rand()}.${k.ext}`; type = k.type; up = (await env.FILES.createMultipartUpload(key, { httpMetadata: { contentType: k.type, cacheControl: 'public, max-age=31536000, immutable' } })).uploadId; }
+    else if (n === 1) { const k = sniffAudio(bytes); if (!k) return fail(415, 'Use an MP3, M4A/AAC, WAV, FLAC or OGG file');
       const o = isOrig(A); key = `${o ? 'orig' : 'pub'}/songs/${u.uid}/${rand()}.${k.ext}`; type = k.type; up = (await env.FILES.createMultipartUpload(key, { httpMetadata: { contentType: k.type, cacheControl: o ? 'private, no-store' : 'public, max-age=31536000, immutable' } })).uploadId; }
     const part = await env.FILES.resumeMultipartUpload(key, up).uploadPart(n, bytes);
     parts.push({ n, etag: part.etag });
@@ -497,7 +534,8 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
       if (typeof b.release !== 'string' || !(await DB.prepare('SELECT 1 x FROM releases r WHERE r.id = ? AND (r.listed = 1 OR EXISTS (SELECT 1 FROM tokens t WHERE t.release = r.id AND t.owner = ?))').bind(b.release, u.uid).first())) return json({ error: 'That album is not in the Store, and you don\'t own a copy of it', field: 'release' }, 400); /* a listed Store album, or one you own (a digital album that isn't listed) */
       release = b.release; }
     let replyTo = null; if (b.reply_to != null && b.reply_to !== '') {
-      if (!idOk(b.reply_to) || !(await visible(env, u.uid, b.reply_to))) return json({ error: 'That post is gone', field: 'reply_to' }, 404);
+      const tgt = idOk(b.reply_to) && await visible(env, u.uid, b.reply_to); if (!tgt) return json({ error: 'That post is gone', field: 'reply_to' }, 404);
+      const cp = await commentProblem(env, u.uid, tgt); if (cp) return json({ error: cp.error, field: 'reply_to', ...(cp.code ? { code: cp.code } : {}) }, cp.status); // C2: friends only
       replyTo = b.reply_to; }
     /* 025: the next post of your own thread, a quote post, a poll */
     let thread = null; if (b.thread_to != null && b.thread_to !== '') {
@@ -528,9 +566,17 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
         if (!origA || !isOrig(origA)) return json({ error: 'Upload the original file first (or it has expired: upload it again)', field: 'song.original' }, 400); }
       let cover = null; if (sg.cover != null) { const c = readPicture(sg.cover && sg.cover.data); if (c.error) return json({ error: 'Cover: ' + c.error, field: 'song.cover' }, c.status || 400); cover = c; }
       song = { key: audio.key, type: audio.type, size: audio.size, title: title.value, duration: Math.round(dur * 10) / 10, cover, theme: th.value, dl: sg.download === true, ...(origA ? { orig: { key: origA.key, type: origA.type, size: origA.size } } : {}) }; }
-    if (poll && (pics.length || song)) return json({ error: 'A poll can\'t have pictures or a song', field: 'poll' }, 400);
+    let video = null, vidA = null; if (b.video != null) { // C3: a video update
+      const vv = b.video; if (!vv || typeof vv !== 'object' || Array.isArray(vv)) return json({ error: 'video must be an object', field: 'video' }, 400);
+      if (replyTo || song) return json({ error: 'A video goes on its own post', field: 'video' }, 400);
+      vidA = audioIdOk(vv.id) && await DB.prepare("SELECT * FROM post_audio WHERE id = ? AND uid = ? AND state = 'ready'").bind(vv.id, u.uid).first(); if (!vidA || !isVid(vidA)) return json({ error: 'Upload the video first (or it has expired: upload it again)', field: 'video.id' }, 400);
+      const dur = +vv.duration; const vt = cleanText(vv.title || ''); video = { key: vidA.key, type: vidA.type, size: vidA.size, duration: dur > 0 && dur < 6 * 3600 ? Math.round(dur * 10) / 10 : null, title: vt.error ? '' : String(vt.value || '').split('\n')[0].slice(0, MAX_TITLE) }; }
+    if (song && b.song && b.song.version != null) { const vr = b.song.version, tg = typeof vr.tag === 'string' ? vr.tag.trim().slice(0, 40) : '', pj = typeof vr.project === 'string' ? vr.project.trim().slice(0, 120) : '';
+      if (!vr || typeof vr !== 'object' || !tg) return json({ error: 'A version needs its tag (like v2_drums)', field: 'song.version' }, 400);
+      song.ver = { tag: tg.replace(/[\u0000-\u001f]/g, ''), project: pj.replace(/[\u0000-\u001f]/g, ''), note: typeof vr.note === 'string' ? vr.note.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200) : '' }; } // C3: a project version
+    if (poll && (pics.length || song || video)) return json({ error: 'A poll can\'t have pictures or a song', field: 'poll' }, 400);
     if (poll && !t.value) return json({ error: 'Ask something: a poll needs a question', field: 'text' }, 400);
-    if (!t.value && !pics.length && !release && !song && !poll) return json({ error: quote ? 'Add a comment, or repost it instead' : 'Write something or add a picture', field: 'text' }, 400);
+    if (!t.value && !pics.length && !release && !song && !poll && !video) return json({ error: quote ? 'Add a comment, or repost it instead' : 'Write something or add a picture', field: 'text' }, 400);
     if (pics.length && !env.FILES) return fail(503, 'Storage is not enabled');
     let community = null; if (b.community != null && b.community !== '') { const cp = await communityPostOk(env, u.uid, b.community); if (cp.error) return json({ error: cp.error, field: 'community' }, cp.status || 400); community = cp.id; }
     const keys = [];
@@ -540,6 +586,7 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
     const id = newId(), now = Date.now(), st = [DB.prepare('INSERT INTO posts (id, uid, text, media, release, reply_to, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, u.uid, t.value, keys.length ? JSON.stringify(keys) : null, release, replyTo, now)];
     if (song) { st.push(DB.prepare('UPDATE posts SET song = ? WHERE id = ?').bind(JSON.stringify(song), id)); st.push(DB.prepare("UPDATE post_audio SET state = 'used', post = ? WHERE id = ? AND state = 'ready'").bind(id, audio.id)); if (origA) st.push(DB.prepare("UPDATE post_audio SET state = 'used', post = ? WHERE id = ? AND state = 'ready'").bind(id, origA.id)); }
     if (community) st.push(DB.prepare('UPDATE posts SET community = ? WHERE id = ?').bind(community, id));
+    if (video) st.push(DB.prepare('UPDATE posts SET video = ? WHERE id = ?').bind(JSON.stringify(video), id), DB.prepare("UPDATE post_audio SET state = 'used', post = ? WHERE id = ? AND state = 'ready'").bind(id, vidA.id));
     if (replyTo) st.push(DB.prepare('UPDATE posts SET replies = replies + 1 WHERE id = ?').bind(replyTo));
     if (quote) st.push(DB.prepare('UPDATE posts SET quote_of = ? WHERE id = ?').bind(quote, id), DB.prepare('UPDATE posts SET quotes = quotes + 1 WHERE id = ?').bind(quote));
     if (poll) st.push(DB.prepare('UPDATE posts SET poll = ? WHERE id = ?').bind(JSON.stringify({ options: poll.options, ends: now + poll.hours * 3600e3 }), id));
@@ -591,12 +638,13 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
       if (!(await visible(env, u.uid, id))) return fail(404, 'No such post');
       const r = m === 'POST' ? await DB.prepare('INSERT OR IGNORE INTO post_likes (post, uid, at) VALUES (?, ?, ?)').bind(id, u.uid, Date.now()).run() : await DB.prepare('DELETE FROM post_likes WHERE post = ? AND uid = ?').bind(id, u.uid).run();
       if (r.meta.changes) await DB.prepare(`UPDATE posts SET likes = MAX(0, likes ${m === 'POST' ? '+' : '-'} 1) WHERE id = ?`).bind(id).run();
-      const n = await DB.prepare('SELECT likes FROM posts WHERE id = ?').bind(id).first();
-      return json({ ok: true, liked: m === 'POST', likes: n ? n.likes : 0 });
+      const n = await DB.prepare('SELECT likes, uid FROM posts WHERE id = ?').bind(id).first(), hide = n && n.uid !== u.uid && (await socialRules(env)).hideCounts; // C3: no public counts
+      return json({ ok: true, liked: m === 'POST', likes: n && !hide ? n.likes : 0, countsHidden: !!hide });
     }
     if (m === 'DELETE') {
       const row = await DB.prepare('SELECT * FROM posts WHERE id = ?').bind(id).first(); if (!row) return fail(404, 'No such post');
-      if (row.uid !== u.uid && !isAdmin(u)) { // someone else's: as if it weren't there unless you can see it
+      const onMine = row.reply_to && !row.thread_of && (await socialRules(env)).privateComments && !!(await DB.prepare('SELECT 1 x FROM posts a WHERE a.id = ?1 AND (a.uid = ?2 OR EXISTS (SELECT 1 FROM posts b WHERE b.id = a.reply_to AND b.uid = ?2))').bind(row.reply_to, u.uid).first()); // C2: the post's author manages the comments on it
+      if (row.uid !== u.uid && !isAdmin(u) && !onMine) { // someone else's: as if it weren't there unless you can see it
         return (await visible(env, u.uid, id)) ? fail(403, 'Only its author can delete this post') : fail(404, 'No such post'); }
       const st = [DB.prepare('DELETE FROM posts WHERE id = ?').bind(id), DB.prepare('DELETE FROM post_likes WHERE post = ?').bind(id), ...extrasOnDelete(DB, row)];
       if (row.reply_to) st.push(DB.prepare('UPDATE posts SET replies = MAX(0, replies - 1) WHERE id = ?').bind(row.reply_to));
@@ -604,6 +652,7 @@ async function postsRoutes(req, env, { json, fail, signedIn, isAdmin, waitUntil 
       await DB.batch(st);
       let keys = []; try { keys = (JSON.parse(row.media || '[]') || []).map(x => x.key).filter(k => typeof k === 'string' && k.startsWith('pub/posts/')); } catch (e) { }
       if (row.song) { try { const sg = JSON.parse(row.song); if (sg.key && sg.key.startsWith('pub/songs/')) keys.push(sg.key); if (sg.cover && sg.cover.key) keys.push(sg.cover.key); if (sg.orig && /^orig\/songs\//.test(sg.orig.key || '')) keys.push(sg.orig.key); } catch (e) { } }
+      if (row.video) { try { const vd = JSON.parse(row.video); if (vd.key && vd.key.startsWith('pub/videos/')) keys.push(vd.key); } catch (e) { } await DB.prepare("DELETE FROM post_audio WHERE post = ?").bind(id).run(); } // C3
       if (keys.length && env.FILES) await env.FILES.delete(keys);
       return json({ ok: true });
     }

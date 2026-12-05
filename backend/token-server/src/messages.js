@@ -81,6 +81,8 @@
 //   GET  /v1/msg/chats/:id/messages?device=&ids=a,b   particular messages (pinned ones, the one a reply quotes)
 //   GET  /v1/msg/chats/:id/messages?device=&kind=meta   the newest meta message (a group's encrypted name, description and photo key)
 //   GET/PUT /v1/msg/prefs {blob}              chat folders, encrypted on the device (shared/e2e.js sealForSelf)
+import { areFriends } from './friends.js';
+import { vaultRoom, vaultAlert } from './vault.js';
 import { verifyDevice, verifyMessage, importPublicKeys, b64u, unb64u, utf8 } from '../../../shared/e2e.js';
 import { parseRange, readObj } from './limits.js';
 import { audit } from './panel-api.js';
@@ -294,7 +296,7 @@ export async function gate(env, from, to) {
   const { allow } = await msgSettings(env, to);
   if (allow === 'nobody') return null;
   const theyFollow = await social.follows(env, to, from);
-  if (allow === 'friends') return theyFollow && await social.follows(env, from, to) ? 'inbox' : null;
+  if (allow === 'friends') return await areFriends(env, from, to) ? 'inbox' : null; // C1: friends = mutual approved follows, one rule (src/friends.js)
   if (theyFollow) return 'inbox';
   return allow === 'everyone' ? 'request' : null;
 }
@@ -1048,13 +1050,18 @@ export async function msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fa
       if (o.expires && now > o.expires) return fail(410, EXPIRED); if (o.preview) return fail(409, 'That attachment already has a preview');
       if (await DB.prepare('SELECT 1 FROM msg_blobs WHERE chat_id = ? AND preview = ?').bind(chat.id, of).first()) return fail(400, "A preview can't have its own preview");
       exp = o.expires || exp; }
+    /* C7: ?vault=1 keeps the file in the group's storage vault (no expiry), within the vault's capacity (src/vault.js) */
+    const toVault = new URL(req.url).searchParams.get('vault') === '1' && of == null && exp !== null;
+    if (toVault) { if (!isGroup || chat.kind !== 'group') return fail(400, 'Only group chats have a storage vault'); const room = await vaultRoom(env, chat.id, buf.byteLength); if (room.error) return json({ error: room.error[1], ...(room.code ? { code: room.code } : {}) }, room.error[0]); exp = null; }
     const att = rid(18), key = `msg/${chat.id}/${att}`;
     // chats aren't free storage: one person's files that haven't expired yet stay under MAX_ATT_LIVE (checked and counted in one step)
-    const held = await DB.prepare('INSERT INTO msg_blobs (key, chat_id, uid, size, created, expires) SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT COALESCE(SUM(size), 0) FROM msg_blobs WHERE uid = ?3 AND expires > ?5) + ?4 <= ?7')
+    const held = toVault ? await DB.prepare('INSERT INTO msg_blobs (key, chat_id, uid, size, created, expires, vault) VALUES (?1, ?2, ?3, ?4, ?5, NULL, 1)').bind(key, chat.id, uid, buf.byteLength, now).run()
+      : await DB.prepare('INSERT INTO msg_blobs (key, chat_id, uid, size, created, expires) SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT COALESCE(SUM(size), 0) FROM msg_blobs WHERE uid = ?3 AND expires > ?5) + ?4 <= ?7')
       .bind(key, chat.id, uid, buf.byteLength, now, exp, MAX_ATT_LIVE).run();
     if (!held.meta.changes) return fail(413, 'You have sent a lot of files this week. Files sent in chats last one week; try again when some have expired, or share them from your cloud.');
     try { await env.FILES.put(key, buf, { httpMetadata: { contentType: 'application/octet-stream' } }); } catch (e) { await DB.prepare('DELETE FROM msg_blobs WHERE key = ?').bind(key).run(); throw e; }
     if (of != null) { await DB.prepare('UPDATE msg_blobs SET preview = ? WHERE key = ?').bind(att, `msg/${chat.id}/${of}`).run(); return json({ att, previewOf: of, size: buf.byteLength, expires: exp }); }
+    if (toVault) return json({ att, size: buf.byteLength, expires: null, vault: await vaultAlert(env, chat.id) }); // C7: usage and the 80% / 90% alert
     return json({ att, size: buf.byteLength, expires: exp });
   }
   { const am = sub.match(/^\/att\/([A-Za-z0-9_-]{16,40})$/); if (am && m === 'GET') {

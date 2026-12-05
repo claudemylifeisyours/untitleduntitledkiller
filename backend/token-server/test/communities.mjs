@@ -8,6 +8,7 @@ const mf = new Miniflare({ modules: true, modulesRoot: new URL('../../..', impor
   d1Databases: ['DB'], r2Buckets: ['FILES'], bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', ADMIN_EMAILS: 'admin@example.com' } });
 const db = await mf.getD1Database('DB');
 for (const st of readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
+await db.prepare("INSERT INTO settings (key, value) VALUES ('social', '{\"privateComments\":false,\"hideCounts\":false}')").run(); // this suite covers the open rules (admin: Friends & comments off); test/collab3.mjs covers the default private comments (C2)
 const call = async (path, { as, body, method } = {}) => { const r = await mf.dispatchFetch('http://x' + path, { method: method || (body !== undefined ? 'POST' : 'GET'), headers: { ...(as ? { authorization: 'Bearer dev:' + as } : {}), 'content-type': 'application/json' }, body: body !== undefined ? JSON.stringify(body) : undefined });
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { } return { s: r.status, j, t, h: r.headers }; };
 const ADMIN = 'a1:admin@example.com', OWN = 'u1:own@example.com', MOD = 'u2:mod@example.com', MEM = 'u3:mem@example.com', BAD = 'u4:bad@example.com', ART = 'u5:artist@example.com', X2 = 'u6:xtwo@example.com', NOH = 'u9:n@example.com';
