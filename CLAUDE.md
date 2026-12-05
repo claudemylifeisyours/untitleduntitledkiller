@@ -1,6 +1,6 @@
 # Working on Compass Music Player
 
-## Releasing: batch of 30 (batch mode is OFF: the owner turned it off; ship each change when it's done and push without asking)
+## Releasing: batch of 30 (batch mode is OFF. Superseded by "Alexis" below: no releases until the one Windows installer)
 - Collect the owner's bug fixes and feature requests in a running batch. Build and test each one in the real Electron app as it comes in, and commit it locally. Do **not** push after each one.
 - When the batch reaches **30 items**, push them together and run the Windows build (Actions › Build Windows installer). One version and one changelog entry cover the batch.
 - Push early only when the owner says "push", or for a fix that can't wait (crash, data loss, broken updater). Say why.
@@ -38,6 +38,13 @@
 - Social is being replaced by **The Stream** (owner, 2026-11-30): the sidebar page is The Stream, with four tabs: **Feed** (blog posts and song posts), **Stream** (songs and song search, like a streaming app), **Communities** (groups around an artist or scene) and **Messages**. "Feed" is allowed again, but only as the name of that tab.
 - The app is **Compass Music Player** (Compass is the company). When text means the app ("Compass Music Player is up to date"), use the full name, never plain "Compass". Company things keep Compass: Compass account, server, profile, tokens, logo.
 - Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
+
+## Alexis: Windows only, one installer (owner, 2026-12-05)
+- The stable build is named **Alexis**. Windows only, build by build. No releases, hotfixes or worker deploys to any platform until Alexis is done; every change on the Dec 5 list (docs/requests-2026-12-05.md) ships together in ONE new Windows installer. Git commits are still pushed to the working branch as a backup (not a release).
+- Windows target: about Dec 25, 2026.
+- Testing: the owner ticks each item in the Alexis checklist (https://claude.ai/artifact/1sZYTAgPGFmwDN6ESwUbjF, source docs/checklist/checklist.html). Each item has `built`: set it to 1 when it is in the build, and republish. Read the owner's ticks and notes with ArtifactData (collection `checks`). Broken items come back as fix prompts.
+- After Alexis passes: port the needed new features to web. Mobile web then stops being developed as its own thing: it becomes the web version scaled and retargeted for phones, nothing more.
+- Then: the official iOS app (priority). Mac waits: the Launcher doesn't work on Intel Macs; Apple Silicon is untested.
 
 ## Stable first (owner, 2026-12-02)
 - Work toward the stable tester build: go through everything present, find what is not working, and fix it. Must work for stable: **collaboration**, **basic feed and profiles with posting**, **sending (Send to phone)**, and **Messages unlocked by default** (no PIN).

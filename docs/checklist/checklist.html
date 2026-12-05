@@ -1,0 +1,112 @@
+<title>Alexis Test Checklist</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a test sheet for one Windows build
+   IDEA the bench sheet a tester ticks beside the machine
+   PICTURE the progress bar of the build (passed / failed / untested) drawn large
+   COLOUR Movie theme: #06080c ground, #0f131a panels, #eef3fa ink, #78bcff accent; silver in light
+   TYPE Arial
+   LAYOUT title + progress across the top, filters, then one column of rows */
+:root{color-scheme:light dark;--bg:light-dark(#d9dee6,#06080c);--panel:light-dark(#eef1f5,#0f131a);--edge:light-dark(#aab3c0,#232a36);--ink:light-dark(#10151c,#eef3fa);--mute:light-dark(#46505e,#9aa6b6);--acc:light-dark(#1d6fc4,#78bcff);--ok:light-dark(#18804a,#5fd38f);--bad:light-dark(#c0322b,#ff7a70);--hi:light-dark(#fff,#3a4352);--lo:light-dark(#b9c2ce,#141922)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Arial,Helvetica,sans-serif;overflow-x:clip}
+.band{padding-block:24px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 18px}
+.bar{display:flex;height:22px;border-radius:11px;overflow:hidden;background:var(--lo);border:1px solid var(--edge)}
+.bar i{display:block;height:100%}
+.tally{display:flex;flex-wrap:wrap;gap:18px;margin:10px 0 18px;font-size:18px}
+.tally b{font-size:26px;font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+button,select{font:inherit;font-size:16px;color:var(--ink);min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:linear-gradient(var(--hi),var(--lo));cursor:pointer}
+button:hover{filter:brightness(1.12)}button:active{filter:brightness(.9)}
+button.main{background:linear-gradient(#fdfdfd,#b8bec8);color:#10151c;border-color:#8a929e;font-weight:700}
+button.on{outline:2px solid var(--acc);outline-offset:1px}
+button:disabled{opacity:.45;cursor:default}
+h2{font-size:22px;margin:26px 0 10px}
+.row{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.row.pass{border-left:6px solid var(--ok)}.row.fail{border-left:6px solid var(--bad)}
+.top{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start}
+.id{font-weight:700;color:var(--acc);white-space:nowrap}
+.wait{color:var(--mute);font-size:14px}
+.btns{display:flex;gap:6px}
+.btns button{min-width:44px;padding:0 12px;font-weight:700}
+.btns .p.on{background:var(--ok);color:#06080c}.btns .f.on{background:var(--bad);color:#06080c}
+.fix{margin-top:10px;display:grid;gap:8px}
+textarea{font:inherit;font-size:16px;width:100%;min-height:80px;padding:10px;border-radius:10px;border:1px solid var(--edge);background:var(--bg);color:var(--ink)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:10px;margin:0;font:15px/1.45 Arial,sans-serif}
+.msg{color:var(--mute);font-size:14px}
+@media(max-width:600px){.top{grid-template-columns:1fr}.btns{justify-content:flex-start}}
+</style>
+
+<div class="band">
+<h1>Alexis test checklist</h1>
+<p class="sub">Windows build, one installer. Tick ✓ when it works. Tick ✗ when it doesn't, type what's wrong, and copy the fix prompt back to Claude.</p>
+<div class="bar" id="bar"></div>
+<div class="tally" id="tally"></div>
+<div class="tools">
+<button id="fReady" class="on">Ready to test</button><button id="fAll">Everything</button><button id="fFail">Failed</button>
+<button id="copyAll" class="main">Copy all fix prompts</button><span class="msg" id="status">Connecting…</span>
+</div>
+<div id="list"></div>
+</div>
+
+<script>
+{
+/* id, group, size, text, built (1 = in the current Windows build, ready to test) */
+const G={r:'0.2.187 changes',c:'Collaboration & Friends',p:'Projects and parity',s:'Small',m:'Medium',l:'Large',x:'Extra large'};
+const I=[
+['r1','r','','Converter: YouTube and SoundCloud links on desktop',1],['r2','r','','Profile posts (your own Portfolio feed)',1],['r3','r','','Post to my profile from track and project menus (pick a version)',1],['r4','r','','Messages: PIN entry no longer wiped while typing (web and phone)',1],
+['c1','c','M','Friend = mutual follow, enforced everywhere'],['c2','c','M','Only friends can comment; only the post author sees comments'],['c3','c','M','Post versions, images and video updates to your feed; no reposts or public counts'],['c4','c','L','Publish a project for collaboration to people, Friends or a group chat; choose tracks, stems, DAW files, video'],['c5','c','L','Add Version to Library: isolated copy with lineage tags, history, rollback, compare, DAW launch'],['c6','c','L','Project Cards in DMs and group chats (preview, version tag, notes, Add Version, DAW launch)'],['c7','c','XL','Group chat storage: single owner, shared pool, split; usage, per-member bytes, 80%/90% alerts'],['c8','c','S','Videos only in Video Discs, never in audio discs or playlists'],
+['p1','p','L','Two kinds of collaboration project: copy, or live (edits show on both ends)'],['p2','p','M','Transfer ownership / parenthood of a project'],['p3','p','L','Project notes work like Untitled\'s notes'],['p4','p','L','Songs are projects: a shared track arrives as a project; any track can become one or go into a project or folder'],['p5','p','M','Drop a song project on another to merge into a project or folder; both stay projects'],['p6','p','M','Project ⇄ folder conversion loses nothing; switching back restores it'],
+['s1','s','S','Enter key never triggers playback controls'],['s2','s','S','"Copied" toast smaller, bottom right'],['s3','s','S','All together / By category toggle shows which is selected'],['s4','s','S','Link to song modal search box layout fixed'],['s5','s','S','Instrumental tag smaller'],['s6','s','S','Founders mark for @scarz'],['s7','s','S','Mobile album: no highlight; half-width Add track + Publish'],['s8','s','S','Folder tile cover circle plays'],['s9','s','S','Creator hub: CDs, Vinyls, Covers in one row'],['s10','s','S','Creator new-doc menu compact: Project › CD / Vinyl / Cover'],['s11','s','S','X on a lone project tab goes back to project library'],['s12','s','S','Simple mode: Print view button'],['s13','s','S','Shapes can change color'],['s14','s','S','Layer menu: Create clipping mask'],['s15','s','S','Hold Ctrl: drag screen, 3D camera off until released'],['s16','s','S','Launcher FL list: arrow keys'],['s17','s','S','Track menu: Play first, then Rename'],['s18','s','S','Blank cover no longer shows another project\'s cover'],['s19','s','S','Playing bars only on the version actually playing'],['s20','s','S','CD button: projects open editor, albums open player (web/phone: player)'],['s21','s','S','Every sidebar button has Show its window / Put it back'],['s22','s','S','Messages link preview shows the cover'],['s23','s','S','Web share player: no add-to-library options or AirPlay; Tracklist button'],['s24','s','S','Album Details line expands and pushes the tracklist down'],['s25','s','S','Album header shows copyright and label/author'],['s26','s','S','Undesignated: no grid toggle, list by date added, no numbers'],
+['m27','m','M','Simple mode: right-click menu on layers'],['m28','m','M','Alt-click eyedropper on brush tools and the swatch'],['m29','m','M','Drag on X/Y/W/H fields to change values'],['m30','m','M','Disc face: export image, convert to smart object'],['m31','m','M','Advanced mode: import CDs again'],['m32','m','M','Add music from a zip'],['m33','m','M','Mobile + Add track: Convert / Import / Record'],['m34','m','M','Undesignated tracks have every project track control'],['m35','m','M','Mobile keeps cover art offline'],['m36','m','M','Mobile download button: 2/14 count, then 14, fades to icon; tap to remove downloads'],['m37','m','M','Key-toggled view tagging lyrics, instrumentals, version count'],['m38','m','M','Version origin tags (Export, FL Studio Export, Compass Editor, Converted)'],['m39','m','M','Swap panel front/back when back is an alternate cover'],['m40','m','M','Link a cover to a CD or vinyl'],['m41','m','M','Create CD/Vinyl from cover'],['m42','m','M','CD Player: Edit in CD Creator button during playback'],['m43','m','M','Playback island pops out to its own window'],['m44','m','M','Compact track menu; Move submenu with recent project and library picker'],['m45','m','M','Settings switch hides all AI tools'],['m46','m','M','"AI was used" label on AI-made items'],['m47','m','M','Remove gaps / auto-transition with undo'],
+['l48','l','L','Launcher: New Project XX as a zipped clone (Ver. 0.1)'],['l49','l','L','Launcher rename: old state to cloud version, delete local only after upload'],['l50','l','L','FL Studio version tracking and official download button'],['l51','l','L','Crash recovery: backups, Recover / Promote'],['l52','l','L','Finalize CDs and vinyls; share by link or zip'],['l53','l','L','Album Versions with global edits'],['l54','l','L','Lend albums to one friend at a time'],['l55','l','L','Share any Compass Cloud file in Messages and by email'],['l56','l','L','Universal Tracklist Settings'],['l57','l','L','Local albums editable, digital albums locked'],['l58','l','L','Sort, filter, drag-reorder everywhere'],['l59','l','L','Dead-button and performance pass'],['l60','l','L','Gemini image expand (experimental)'],['l61','l','L','Gemini Get Tracklist from link or screenshot'],
+['x62','x','XL','Launcher delta versioning (800 MB projects)'],['x63','x','XL','Basic Launcher vs FL-only project manager tiers'],['x64','x','XL','Convert playlists with output options'],['x65','x','XL','Track Editor'],['x66','x','XL','Video assets and Video Discs'],['x67','x','XL','Release-details schema synced to Store, with payments'],['x68','x','XL','Monetization and entitlements (pricing on hold)']
+];
+const S={};let db=null,sample=null,mode='ready';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function render(){
+  const ready=I.filter(i=>i[4]),pass=ready.filter(i=>S[i[0]]?.state==='pass').length,fail=ready.filter(i=>S[i[0]]?.state==='fail').length,n=ready.length||1;
+  $('bar').innerHTML=`<i style="width:${pass/n*100}%;background:var(--ok)"></i><i style="width:${fail/n*100}%;background:var(--bad)"></i>`;
+  $('tally').innerHTML=`<span><b>${pass}</b> working</span><span><b>${fail}</b> broken</span><span><b>${ready.length-pass-fail}</b> to test</span><span><b>${I.length-ready.length}</b> not built yet</span>`;
+  const rows=I.filter(i=>mode==='all'||(mode==='ready'?i[4]:S[i[0]]?.state==='fail'));
+  let h='',g='';
+  for(const [id,gr,sz,t,b] of rows){
+    if(gr!==g){g=gr;h+=`<h2>${G[gr]}</h2>`}
+    const s=S[id]||{},st=s.state||'';
+    h+=`<div class="row ${st}" data-id="${id}"><div class="top"><span class="id">${id.toUpperCase()}</span><span>${esc(t)}${b?'':' <span class="wait">· not built yet</span>'}</span><span class="btns"><button class="p ${st==='pass'?'on':''}" data-a="pass" ${b?'':'disabled'} aria-label="Works">✓</button><button class="f ${st==='fail'?'on':''}" data-a="fail" ${b?'':'disabled'} aria-label="Broken">✗</button></span></div>`;
+    if(st==='fail')h+=`<div class="fix"><textarea id="n-${id}" placeholder="What's wrong? Say what you did and what happened.">${esc(s.note)}</textarea><div class="tools"><button data-a="gen">Write fix prompt</button>${s.prompt?'<button data-a="copy">Copy prompt</button>':''}<span class="msg" id="m-${id}"></span></div>${s.prompt?`<pre>${esc(s.prompt)}</pre>`:''}</div>`;
+    h+='</div>';
+  }
+  $('list').innerHTML=h||'<p class="sub">Nothing here.</p>';
+}
+async function save(id,patch){S[id]={...S[id],...patch,at:new Date().toLocaleString()};render();if(db)try{await db.doc('checks/'+id).set(S[id])}catch(e){$('status').textContent='Not saved: '+e.code}}
+async function copy(t,el){try{await navigator.clipboard.writeText(t);el.textContent='Copied'}catch{el.textContent='Copy failed: select the text and copy it'}}
+async function gen(id){
+  const it=I.find(i=>i[0]===id),note=$('n-'+id).value.trim(),m=$('m-'+id);
+  if(!note){m.textContent='Type what\'s wrong first.';return}
+  await save(id,{note});
+  const fallback=`Alexis checklist ${id.toUpperCase()} (${it[3]}) is broken on Windows.\nWhat I saw: ${note}\nFix it and mark it ready to re-test.`;
+  if(!sample){await save(id,{prompt:fallback});return}
+  $('m-'+id).textContent='Writing…';
+  try{const r=await sample(`You turn a tester's note into a short bug-fix request for the developer of Compass Music Player (Windows desktop app, Electron). Item ${id.toUpperCase()}: "${it[3]}". Tester's note: "${note}".\nWrite plain text, under 120 words: first line "Alexis checklist ${id.toUpperCase()}: <one-line problem>", then Expected, What happens, Steps (only if the note gives them), and end with "Fix it and mark it ready to re-test." Do not invent details the note doesn't give.`,{modelTier:'quick'});
+    await save(id,{prompt:(r.text||fallback).trim()})}catch(e){await save(id,{prompt:fallback})}
+}
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.row').dataset.id,a=b.dataset.a;
+  if(a==='pass'||a==='fail')save(id,{state:S[id]?.state===a?'':a});else if(a==='gen')gen(id);else if(a==='copy')copy(S[id].prompt,$('m-'+id))});
+$('list').addEventListener('change',e=>{if(e.target.tagName==='TEXTAREA')save(e.target.id.slice(2),{note:e.target.value})});
+const setMode=m=>{mode=m;for(const [k,v] of [['fReady','ready'],['fAll','all'],['fFail','fail']])$(k).classList.toggle('on',v===m);render()};
+$('fReady').onclick=()=>setMode('ready');$('fAll').onclick=()=>setMode('all');$('fFail').onclick=()=>setMode('fail');
+$('copyAll').onclick=e=>{const t=I.filter(i=>S[i[0]]?.state==='fail').map(i=>S[i[0]].prompt||`Alexis checklist ${i[0].toUpperCase()} (${i[3]}) is broken: ${S[i[0]].note||'no note'}`).join('\n\n');if(!t){$('status').textContent='Nothing failed.';return}copy('Fix these from the Alexis checklist:\n\n'+t,$('status'))};
+render();
+const timer=setTimeout(()=>{$('status').textContent='Offline: ticks won\'t save.'},10000);
+(async()=>{
+  sample=await window.claude?.use?.('sample').catch(()=>null)??null;
+  db=await window.claude?.use?.('db').catch(()=>null)??null;
+  if(!db){clearTimeout(timer);$('status').textContent='Sign in to save ticks.';return}
+  db.collection('checks').onSnapshot(s=>{clearTimeout(timer);for(const d of s.docs)S[d.id]=d.data();$('status').textContent='Saved automatically';if(!document.activeElement||document.activeElement.tagName!=='TEXTAREA')render()},e=>{clearTimeout(timer);$('status').textContent='Not connected: '+e.code});
+})();
+}
+</script>
