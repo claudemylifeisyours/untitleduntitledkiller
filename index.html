@@ -6381,7 +6381,7 @@ async function songToProject(ids, o = {}) {
   const fold = o.into && col(o.into), say = o.quiet ? () => {} : window.toast;
   if (fold && (!isFolder(fold) || isMine(fold))) { say('Songs go in project folders'); return []; }
   const made = [], now = Date.now();
-  for (const id of ids) { const t = trk(id), homes = S.cols.filter(x => !isFolder(x) && !isMine(x) && !x.example && cowInC(x, id)), src = (o.from && col(o.from)) || homes.find(x => dgEditable(x)) || homes[0];
+  for (const id of ids) { const t = trk(id), homes = S.cols.filter(x => !isFolder(x) && !isMine(x) && !x.example && cowInC(x, id) && !x.mergedInto), src = (o.from && col(o.from)) || homes.find(x => dgEditable(x)) || homes[0];
     const c = newProject(String(dispTitle(t) || t.title || 'Untitled song').slice(0, 200)); c.type = 'single'; c.tracks = [id]; c.addedAt = { [id]: now };
     const base = homes.find(x => coverObj(x)) || src; if (base && (base.artists || []).length) c.artists = [...base.artists]; else if (t.artist) c.artists = [t.artist];
     const cv = base && coverObj(base); if (cv) { try { const b = await DB.get('art:' + cv.id); if (b) await addCover(c, b); } catch (e) { } } /* its own copy of the picture, so removing one cover never takes the other's */
@@ -6390,6 +6390,21 @@ async function songToProject(ids, o = {}) {
     if (from && dgEditable(from)) { from.tracks = from.tracks.filter(x => x !== id); ['cuts', 'inst', 'alt'].forEach(k => { if (from[k]) from[k] = from[k].filter(x => x !== id); }); if (from.discOf) Reflect.deleteProperty(from.discOf, id); }
     udClear(id); S.cols.push(c); if (fold) { fold.kids = [...(fold.kids || []), c.id]; c.parent = fold.id; } else if (S.libSort === 'custom') S.libOrder = [c.id, ...(S.libOrder || []).filter(x => x !== c.id)]; }
   UI.sel.clear(); save(); refresh(); const n = made.length; say(n === 1 ? `${made[0][0].name} is a project${fold ? ' in ' + fold.name : ''}. Ctrl+Z undoes it.` : `${n} songs are projects${fold ? ' in ' + fold.name : ''}`); return made.map(x => x[0]); }
+/* Drop a project on another (P5): Make a folder (both stay projects inside it) or Merge into one project: the dragged project's songs are added to the
+   target's tracklist, and the dragged project is kept intact but hidden (archived, c.mergedInto) with a note on the target: c.merged = [{ id, name, tracks, added }]
+   (added: the songs the merge put there). Split back out (the target's menu) brings it back and takes those songs off. */
+function mergeAsk(a, b, x, y) { const A = col(a), B = col(b); if (!A || !B || A === B) return;
+  if (isFolder(A) || isFolder(B) || isMine(A) || isMine(B) || !dgEditable(B) || !dgEditable(A) || (A.merged || []).length) return folderFrom(a, b);
+  ctxMenu(x, y, [{ head: A.name + ' onto ' + B.name }, { label: 'Make a folder', act: 'pj-fold', id: a, k: b, icon: 'folder' }, { label: 'Merge into one project', act: 'pj-merge', id: a, k: b, icon: 'disc' }]); }
+function projMerge(a, b) { const A = col(a), B = col(b); if (!A || !B || A === B || !dgEditable(A) || !dgEditable(B) || (A.merged || []).length) return;
+  const added = A.tracks.filter(id => !B.tracks.includes(id)); B.tracks.push(...added); B.addedAt = B.addedAt || {}; added.forEach(id => { B.addedAt[id] = Date.now(); });
+  (B.merged = B.merged || []).push({ id: A.id, name: A.name, tracks: [...A.tracks], added });
+  if (A.parent) { const o = col(A.parent); if (o) o.kids = o.kids.filter(x => x !== a); delete A.parent; } A.mergedInto = B.id; A.archived = true;
+  save(); refresh(); toast(`${A.name} is merged into ${B.name}. Ctrl+Z undoes it.`); }
+function projSplit(b, a) { const B = col(b), A = col(a), m = B && (B.merged || []).find(x => x.id === a); if (!m) return;
+  B.tracks = B.tracks.filter(id => !m.added.includes(id)); if (B.cuts) B.cuts = B.cuts.filter(id => !m.added.includes(id)); if (B.discOf) m.added.forEach(id => Reflect.deleteProperty(B.discOf, id)); B.merged = B.merged.filter(x => x !== m); if (!B.merged.length) delete B.merged;
+  if (A) { delete A.mergedInto; A.archived = false; if (B.parent && col(B.parent) && !A.parent) { const f = col(B.parent); f.kids = [...f.kids, A.id]; A.parent = f.id; } }
+  save(); refresh(); toast(`${m.name} is a project again. Ctrl+Z undoes it.`); }
 /* ===== folders (bh-folders) ==========================================================================================
    The simple folder flow, the same on the desktop and in the web app (modelled on untitled.stream's):
    + New folder, drag a project onto another (or onto a folder), drag out on the folder page, and a short ⋯ menu:
@@ -7547,7 +7562,7 @@ function libMine() {
   return `${S.libQ && !all.length ? libNone() : ''}${ord.map(sec).join('')}${hidSec}`;
 }
 function libArchived() {
-  const a = libSorted(S.cols.filter(c => c.archived && !isMine(c)));
+  const a = libSorted(S.cols.filter(c => c.archived && !isMine(c) && !c.mergedInto));
   return `<p class="faint small lib-note">Archived projects are saved as they were and can't be edited. To work on one again, right-click it and choose <b>New version</b>.</p><div class="pgrid">${a.map(projCard).join('') || '<p class="faint">Nothing archived. Right-click a project and choose Archive.</p>'}</div>`;
 }
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
@@ -7630,7 +7645,7 @@ function renderLibrary(m) {
     <label class="sel box"><span class="faint">Sort</span><select data-libsort aria-label="Sort">${[['recent', 'Recent'], ['name', 'Name'], ['artist', 'Artist'], ['year', 'Year'], ['custom', 'Custom (drag)']].map(([k, l]) => `<option value="${k}" ${(S.libSort || 'recent') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${S.libTab === 'projects' ? `<div class="seg lib-grp" role="group" aria-label="Projects view"><button class="${S.libGroup !== 'type' ? 'on' : ''}" data-act="lib-group" data-k="all" aria-pressed="${S.libGroup !== 'type'}">All together</button><button class="${S.libGroup === 'type' ? 'on' : ''}" data-act="lib-group" data-k="type" aria-pressed="${S.libGroup === 'type'}">By category</button></div>${S.libGroup === 'type' ? `<button class="btn" data-act="lib-cats" title="Choose the order of the categories">${ico('list', 15)} Order…</button>` : ''}<button class="btn fnew" data-act="fold-new" title="New folder">${ico('plus', 16)} New folder</button>` : ''}</div>` : ''}
   ${S.libTab !== 'tracks' ? '' : `<label class="search box">${ico('search', 16)}<input id="q" type="search" placeholder="Search songs" value="${esc(S.q)}" autocomplete="off"></label>
     <label class="sel box"><span class="faint">Sort</span><select id="sort"><option value="added">Recently added</option><option value="title">Title</option><option value="artist">Artist</option><option value="status">Status</option><option value="bpm">Tempo</option><option value="plays">Most played</option><option value="dur">Length</option></select></label>`}</div>
-  ${S.libTab === 'mine' ? libMine() : S.libTab === 'archived' ? libArchived() : LIBVIEWS[S.libTab] ? LIBVIEWS[S.libTab]() : projects ? `${libNone()}${libProjGrid()}${S.cols.some(c => c.archived && !isMine(c)) ? `<button class="btn sm lib-arch" data-act="libtab" data-k="archived">Archived (${S.cols.filter(c => c.archived && !isMine(c)).length})</button>` : ''}`
+  ${S.libTab === 'mine' ? libMine() : S.libTab === 'archived' ? libArchived() : LIBVIEWS[S.libTab] ? LIBVIEWS[S.libTab]() : projects ? `${libNone()}${libProjGrid()}${S.cols.some(c => c.archived && !isMine(c) && !c.mergedInto) ? `<button class="btn sm lib-arch" data-act="libtab" data-k="archived">Archived (${S.cols.filter(c => c.archived && !isMine(c) && !c.mergedInto).length})</button>` : ''}`
     : `${songTools()}<div class="tools"><div class="chips">${['all', ...Object.keys(ST)].map(k => `<button class="chip ${S.filter === k ? 'on' : ''}" data-act="filter" data-k="${k}">${k === 'all' ? 'All' : ST[k]} <em>${counts[k]}</em></button>`).join('')}</div>${songFilterHTML()}</div>${colhead}<div id="list" class="list"></div>`}`;
   m.insertAdjacentHTML('beforeend', libSongsFoot()); /* owner: Songs is one button at the bottom of the Library */
   if (S.libTab === 'projects') m.insertAdjacentHTML('beforeend', `<div class="lib-newfab"><button class="btn primary" data-act="newcol" title="New project">${ico('plus', 16)} New project</button></div>`); /* owner: a New project button at the bottom right too (the + tile stays) */
@@ -23651,6 +23666,9 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'side-rel': S.side.rel = k; save(); renderSide(); applySlides(); break;
     case 'ctx-myver': if (S.ledger && col(id) && !Ledger.canExport(col(id))) { toast(lockMsg(col(id))); break; } myVersion(id); break;
     case 'ctx-unfold': outOfFolder(id); break;
+    case 'pj-fold': folderFrom(id, k); break;
+    case 'pj-merge': projMerge(id, k); break;
+    case 'pj-split': projSplit(id, k); break;
     case 'tr-toproj': songToProject(String(id).split(','), { from: S.view === 'collection' && col(S.colId) && !isFolder(col(S.colId)) ? S.colId : undefined }); break;
     case 'ctx-tofold': intoFolder(id, k); break;
     case 'fam-start': famStart(id); openModal('family', id); break;
@@ -24163,7 +24181,7 @@ document.addEventListener('pointerup', () => { seeking = null; if (drag2) { cons
 let dragId = null;
 document.addEventListener('dragstart', e => { const a = e.target.closest && e.target.closest('.acard[data-id]'); if (!a || e.target.closest('.row')) return; UI.colDrag = a.dataset.id; e.dataTransfer.setData('text/plain', 'col:' + a.dataset.id); e.dataTransfer.effectAllowed = 'move'; requestAnimationFrame(() => a.classList.add('dragging')); });
 document.addEventListener('dragover', e => { if (!UI.colDrag) return; const a = e.target.closest && e.target.closest('.acard[data-id]'); $$('.acard.over').forEach(x => { if (x !== a) x.classList.remove('over'); }); if (a && a.dataset.id !== UI.colDrag) { e.preventDefault(); a.classList.add('over'); } }, true);
-document.addEventListener('drop', e => { if (!UI.colDrag) return; const a = e.target.closest && e.target.closest('.acard[data-id]'), id = UI.colDrag; UI.colDrag = null; $$('.acard.over, .acard.dragging').forEach(x => x.classList.remove('over', 'dragging')); if (a && a.dataset.id !== id) { e.preventDefault(); e.stopPropagation(); const side = cardSide(a, e); $$('.acard.ins-b, .acard.ins-a').forEach(x => x.classList.remove('ins-b', 'ins-a')); if (side) libMove(id, a.dataset.id, side === 'a'); else folderFrom(id, a.dataset.id); } }, true);
+document.addEventListener('drop', e => { if (!UI.colDrag) return; const a = e.target.closest && e.target.closest('.acard[data-id]'), id = UI.colDrag; UI.colDrag = null; $$('.acard.over, .acard.dragging').forEach(x => x.classList.remove('over', 'dragging')); if (a && a.dataset.id !== id) { e.preventDefault(); e.stopPropagation(); const side = cardSide(a, e); $$('.acard.ins-b, .acard.ins-a').forEach(x => x.classList.remove('ins-b', 'ins-a')); if (side) libMove(id, a.dataset.id, side === 'a'); else mergeAsk(id, a.dataset.id, e.clientX, e.clientY); } }, true);
 /* P4: a song row dropped on the Library's project grid. On a project card it joins that project, on a folder card it becomes a single-song project inside it, on the empty part of the grid it becomes a project of its own */
 const libDropT = e => { if (!dragId || S.view !== 'library' || S.libTab !== 'projects' || !(e.target instanceof Element) || e.target.closest('.row, .modal, #ctx')) return null; const m = e.target.closest('#main'); if (!m) return null;
   const a = e.target.closest('.acard[data-id]:not(.acard-new)'); if (!a) return e.target.closest('.acard-new') ? null : { a: null, c: null }; const c = col(a.dataset.id); return c && !isMine(c) && !c.example && !c.archived ? { a, c } : null; };
@@ -25423,7 +25441,7 @@ const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then th
   ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd', 'ctx-editany', 'lib3d-one']],
   ['Export & files', 'save', ['ctx-disc', 'ctx-dlproj', 'pdir-open', 'pdir-pick', 'pdir-reset', 'cloud-keep']],
   ['Release', 'upload', ['publish', 'ctx-myver', 'ctx-arch', 'proj-undes']],
-  ['Family & folder', 'folder', ['ctx-dupcol', 'ctx-unfold', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'fold-split', 'fold-disband']]];
+  ['Family & folder', 'folder', ['ctx-dupcol', 'ctx-unfold', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'fold-split', 'fold-disband', 'pj-split']]];
 const MENU_ONE = new Set(['Share', 'New edition']); /* a group of one is just that row */
 const FOLDER_NO = new Set(['ctx-sequel', 'ctx-deluxe', 'ctx-myver', 'ctx-newver', 'fam-start', 'fam-add', 'fam-open', 'fam-leave', 'fam-disband', 'publish', 'add-track']);
 function compactMenu(items, c) {
@@ -25457,7 +25475,7 @@ function projectMenuInner(c) {
     ...(isMine(c) ? [{ label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' }] : []),
     ...(isFolder(c) ? [] : [{ label: 'Publish…', act: 'publish', id: c.id, icon: 'upload', disabled: PUB_OFF || !!publishBlock(c), title: PUB_OFF ? 'Publishing is being reworked' : publishBlock(c) }]),
     { label: c.archived ? 'Unarchive' : 'Archive', act: 'ctx-arch', id: c.id, icon: 'archive' }, ...(dgEditable(c) ? [{ label: 'Move to Undesignated…', act: 'proj-undes', id: c.id, icon: 'down' }] : []), /* bh-instrumentals */
-    ...famMenu(c), { sep: 1 },
+    ...famMenu(c), ...(c.merged || []).map(m => ({ label: 'Split back out: ' + m.name, act: 'pj-split', id: c.id, k: m.id, icon: 'back' })), { sep: 1 },
     { label: 'Delete', act: 'ctx-delcol', id: c.id, icon: 'trash', danger: 1 }];
 }
 function onContext(e) {
