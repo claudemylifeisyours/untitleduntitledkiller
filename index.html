@@ -1527,7 +1527,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .ps .sel.box { background: none; border: 0; padding: 0; height: auto; } .ps .sel select { width: 100%; }
 .ps select option { background: var(--panel); color: var(--ink); }
 .pso-num { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--pt2); }
-.pso-num b { font-size: 12px; font-weight: 600; } .pso-num em { font-style: normal; font-size: 12px; color: var(--pt3); }
+.pso-num b { font-size: 12px; font-weight: 600; } .pso-num:has(> input[type=number]:not(:disabled)) > b { cursor: ew-resize; touch-action: none; user-select: none; } .pso-num em { font-style: normal; font-size: 12px; color: var(--pt3); }
 .pso-num input { width: 58px; }
 .pso-font { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 26px; width: 170px; padding: 0 8px; background: var(--p1); border: 1px solid var(--p0); border-radius: 3px; font-size: 13.5px; text-align: left; }
 .pso-font span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -12777,6 +12777,16 @@ const PSU_STEPS = { 'cd-dup': 'Duplicate Layer', 'cd-del': 'Delete Layer', 'cd-a
   'cd-eye': 'Layer Visibility', 'cd-geye': 'Layer Visibility', 'cd-lockl': 'Lock Layer', 'cd-glock': 'Lock Layer', 'cd-cut': 'Cut', 'cd-paste': 'Paste', 'cd-pastehere': 'Paste', 'cd-font': 'Font', 'cd-tog': 'Character', 'cd-align': 'Paragraph Alignment',
   'cd-tracklist': 'Update Tracklist', 'cd-reset': 'Reset to Project Art', 'cd-dsg': 'Switch Design' };
 const PSU_FIELD = { text: 'Edit Type', size: 'Font Size', color: 'Color', ls: 'Tracking', lh: 'Leading', weight: 'Font Style', rot: 'Rotate', w: 'Transform', x: 'Move', y: 'Move', W: 'Transform', H: 'Transform', op: 'Opacity', blend: 'Blending Change' };
+/* Scrubby fields: press on the label of a number field in the Creator (X, Y, W, H, angle...) and drag left or right to change it. One pixel is one step of the field; Shift = 10x, Alt = 0.1x. A click with no drag still focuses the field. */
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !(e.target instanceof Element)) return; const b = e.target.closest('.pso-num > b'), inp = b && b.parentElement.querySelector(':scope > input[type=number][data-cdl], :scope > input[type=number][data-psxf]'); if (!inp || inp.disabled || inp.readOnly || !cdActive()) return;
+  const v0 = parseFloat(inp.value); if (!isFinite(v0)) return; const st = parseFloat(inp.step) || 1, min = inp.min !== '' ? +inp.min : -Infinity, max = inp.max !== '' ? +inp.max : Infinity; let moved = false;
+  e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (er) { }
+  const mv = ev => { const dx = ev.clientX - e.clientX; if (!moved && Math.abs(dx) < 3) return; moved = true; document.body.style.cursor = 'ew-resize';
+    const m = ev.shiftKey ? 10 : ev.altKey ? 0.1 : 1, v = Math.max(min, Math.min(max, +(v0 + dx * st * m).toFixed(3))); if (String(v) === inp.value) return; inp.value = String(v); inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); document.body.style.cursor = '';
+    if (moved) { inp.dispatchEvent(new Event('change', { bubbles: true })); const stop = c => { c.preventDefault(); c.stopPropagation(); }; document.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', stop, true), 0); } };
+  b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); }, true);
 document.addEventListener('input', e => { const t = e.target; if (!(t instanceof Element) || !t.closest('#ps')) return; const k = t.dataset.cdl || t.dataset.lsf || t.dataset.rv; if (k) UI.psStep = PSU_FIELD[k] || 'Properties'; }, true);
 function psuHist() { if (typeof cdHist === 'function') cdHist(); if (!H.labs || H.labsCol !== H.col) { H.labs = H.stack.map((s, i) => i ? 'Edit' : 'Open'); H.lastLab = H.stack.length ? 'Edit' : 'Open'; H.redoLabs = H.redo.map(() => 'Edit'); H.labsCol = H.col; } return H; }
 { const base = cdTrack; cdTrack = function () { const c0 = H.col, n0 = H.stack.length, l0 = H.last, t0 = H.stack[n0 - 1], r = base.apply(this, arguments);
