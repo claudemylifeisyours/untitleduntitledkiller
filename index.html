@@ -5467,6 +5467,14 @@ const RO_COL_ACTS = new Set(['proj-edit', 'proj-artists', 'add-track', 'disc-add
 const RO_TRK_ACTS = new Set(['edit', 'tr-rename', 'set-st', 'cycle-st', 'ctx-addver', 'ctx-replaudio', 'ctx-deltrack', 'rm', 'bulk-dup', 'meta-open-edit', 'inst-link', 'inst-unlink', 'inst-in', 'alt-link', 'alt-unlink', 'alt-create', 'alt-in']);
 const CD_EDIT_ACTS = new Set(['ctx-editcd', 'ctx-editany', 'cdh-open', 'cdh-variant', 'cdh-vdel', 'cdh-vuse', 'cdh-maincover']);
 const cdNoEdit = c => !!(c && ((isMine(c) && isVerified(c) && !c.cdOnly) || (c.cdOnly && (s => s && isMine(s) && isVerified(s))(col(c.linkTo || c.copyOf)))));
+/* L52: finalized discs. A CD (or a vinyl) is final when its design document carries a fin record: D.fin for the CD, D.vinyl.fin for the vinyl.
+   A final disc is locked (the Creator opens it view only), can be shared as a .zip that adds it to another library, and publishing an album finalizes its discs.
+   Un-finalize is only for a disc you made yourself that is not published (a disc that was added from a zip, or belongs to a published album, stays final). */
+const cdFinRec = (c, vin) => { const D = c && S.cd.designs && S.cd.designs[c.id], d = D && (vin ? D.vinyl : D); return d && d.fin && typeof d.fin === 'object' ? d.fin : null; };
+const cdFinCur = c => !!c && !cdArtEd(c) && !!cdFinRec(c, vinOn(c));
+const cdPublished = c => !!(c && (c.release || c.publishedFrom || c.srvTok));
+const cdUnfinReason = (c, vin) => { const f = cdFinRec(c, vin); if (!f) return 'This disc is not finalized'; if (f.imp) return 'This disc was added from a file. It stays final'; if (cdPublished(c)) return 'This disc belongs to a published album. It stays final'; if (cdNoEdit(c)) return 'This is a Store album’s disc. It stays final'; return ''; };
+function cdFinAll(c) { const f = () => ({ at: Date.now(), pub: 1 }); for (const d of dsgAll(c)) { if (!d.fin) d.fin = f(); if (d.vinyl && typeof d.vinyl === 'object' && !d.vinyl.fin) d.vinyl.fin = f(); } } /* publishing an album finalizes every CD and vinyl it has */
 function cdEditAny(c) {
   if (!c) return; if (UI.vw) { UI.cdVwBack = { id: UI.vwCol || c.id, list: UI.vwList, fromCp: !!UI.vw.fromCp }; closeViewer(); } /* Exit in the CD Creator brings this viewer back */
   const vin = !cdActive() && vinOn(c) ? true : undefined; /* from the CD Player showing the vinyl: the vinyl's tab */
@@ -9805,7 +9813,7 @@ function switchDesign(c, id, quiet) {
   const { D, alts } = designSet(c); if (D.$.id === id) return; const i = alts.findIndex(x => x.$.id === id); if (i < 0) return;
   const nd = alts.splice(i, 1)[0]; alts.push(D); S.cd.designs[c.id] = nd; UI.cdSel = null; H.col = null;
   if (!quiet && nd.$.cover && c.covers.some(k => k.id === nd.$.cover)) c.cover = nd.$.cover; // a linked design brings its cover with it
-  save();
+  save(); finSync(c);
   if (!quiet) refresh(); if (C3 && cdActive()) { buildCase(); cdDirty(); }
   return nd;
 }
@@ -9949,7 +9957,7 @@ function cdTabSet(c, v) { if (!c) return; if (v === undefined) v = cdDocEd(c); v
   const keys = docKeys(v), want = sh[docSlot(v)];
   S.cd.sheet = keys.includes(want) ? want : keys.includes(S.cd.sheet) ? S.cd.sheet : keys[0];
   if (v === 'a' && S.cd.view === '3d') S.cd.view = '2d'; /* cover art is flat */
-  UI.cdSel = null; if (wasAll !== cdAll() || cdAll()) cdPvApply(wasAll); }
+  UI.cdSel = null; finSync(c); if (wasAll !== cdAll() || cdAll()) cdPvApply(wasAll); }
 function cdOpenTab(id, v) { const c = col(id); if (!c) return; if (cdNoEdit(c)) return act('ctx-editcd', { dataset: { id: c.id } }); /* owner: a Store album's CD and vinyl (token based) can't be edited, whatever way the Creator was asked to open it: the Make My Version question instead. Local albums stay editable */ if (UI.cdForceBg) UI.cdForce = null; /* stop a background cloud save from showing its project here */ cdTabSet(c, v); if (!c3Off() && !cdArtEd(c)) S.cd.view = '3d'; /* owner: a project opens in 3D (cover art is flat) */ refresh(); }
 /* the + menu: every project's CD, vinyl and cover art that is not open yet, then a new vinyl or a new cover art for projects without one */
 function cdTabMenu(c) { /* owner (Dec 5): compact: one row per project, each with CD, Vinyl and Cover art in a submenu (open it, or make a new one) */
@@ -12219,7 +12227,7 @@ addEventListener('resize', () => { try { dwIslPlace(); dwSync(); } catch (e) { }
   openModal = function () { const r = om.apply(this, arguments); after(); return r; }; closeModal = function () { const r = cm.apply(this, arguments); after(); return r; }; } /* a window opening or closing brings the island up or puts it away */
 { let t = 0; const again = () => { clearTimeout(t); t = setTimeout(() => { try { const i = $('#dwisl'); if (i && !i.classList.contains('open')) dwIslPlace(); } catch (e) { } }, 250); }; /* a new page: the island steps off whatever the page put in its row */
   const go = () => { const m = $('#main'); if (m) new MutationObserver(again).observe(m, { childList: true, subtree: false }); else setTimeout(go, 500); }; go(); }
-function renderCdPanel() { if (!$('#ps')) return; renderPsTools(); renderPsOpts(); renderPsProps(); renderPsLayers(); renderPsDrawer(); renderPsStatus(); renderFontDrop(); applySlides(); }
+function renderCdPanel() { if (!$('#ps')) return; finSync(); renderPsTools(); renderPsOpts(); renderPsProps(); renderPsLayers(); renderPsDrawer(); renderPsStatus(); renderFontDrop(); applySlides(); }
 
 function renderPsTools() {
   const el = $('#pstools'); if (!el) return; const t = S.cd.tool || 'move', three = S.cd.view === '3d';
@@ -12238,6 +12246,10 @@ function renderPsOpts() {
   const sep = '<span class="pso-sep"></span>';
   const n = (k, label, step, unit, w = 58) => `<label class="pso-num" title="${label}"><b>${label}</b><input type="number" data-cdl="${k}" step="${step}" value="${fmtv(k, L[k] ?? 0)}" style="width:${w}px" aria-label="${label}">${unit ? `<em>${unit}</em>` : ''}</label>`;
   let mid;
+  if (S.cd.lock && cdFinCur(cdCol())) { const fc = cdCol(), fv = vinOn(fc), why = cdUnfinReason(fc, fv);
+    el.innerHTML = `<span class="pso-tool" title="Finalized">${ico('lock', 15)}</span><span class="pso-sep"></span><span class="pso-label fin-lab">Finalized ${fv ? 'vinyl' : 'CD'}: locked, no editing</span><span class="pso-hint">${why ? esc(why) + '.' : 'Un-finalize it to edit again.'}</span><span class="grow"></span><button class="pso-btn" data-act="cd-finzip">${ico('save', 14)} Share as .zip\u2026</button>${why ? '' : `<button class="pso-btn" data-act="cd-unfinalize">${ico('unlock', 14)} Un-finalize</button>`}`;
+    return;
+  }
   if (S.cd.lock) {
     el.innerHTML = `<span class="pso-tool" title="View only">${ico('lock', 15)}</span><span class="pso-sep"></span><span class="pso-label">View only</span><span class="pso-hint">${three ? 'Drag to rotate. Scroll to zoom.' : 'Ctrl + scroll to zoom.'}</span><span class="grow"></span><button class="pso-btn" data-act="cd-lock">Turn editing on</button>`;
     return;
@@ -12470,11 +12482,16 @@ async function cdAddImage(file) {
   const ar = await imgAR(srcs[id]), sh = SHEETS[S.cd.sheet];
   addLayer({ type: 'img', src: id, name: file.name.replace(/\.[^.]+$/, ''), ar, w: Math.min(sh.w * .7, sh.h * .7 * ar) });
 }
+const FIN_BLOCK = new Set(['cd-undo', 'cd-redo', 'cd-cut', 'cd-paste', 'cd-pastehere', 'cd-dup', 'cd-del', 'cd-group', 'cd-ungroup', 'cd-front', 'cd-up', 'cd-down', 'cd-back', 'cd-flipx', 'cd-flipy', 'cd-ps-rot', 'cd-addtext', 'cd-texthere', 'cd-addimg', 'cd-addcover', 'cd-lockl', 'cd-eye', 'cd-lstyle', 'cd-ps-reset', 'cd-tracklist', 'cd-fbswap', 'cd-ieye', 'cd-import', 'cd-artnew']);
 function cdAct(a, el) {
   if (typeof H !== 'undefined') H.t = 0;
   const c = cdCol(), k = el.dataset.k, id = el.dataset.id, L = selLayer(), key = S.cd.sheet;
   const sd = c ? design(c)[key] : null, sh = SHEETS[key], ssd = c && L ? design(c)[UI.cdSel.sheet] : sd, SEL = selLayers(), all = el.dataset.all && SEL.length > 1; /* ssd: the selected layer's own panel (a spine while the tray card shows) */
+  if (c && FIN_BLOCK.has(a) && cdFinCur(c)) { toast('This ' + finName(c) + ' is finalized and locked. Un-finalize it to edit.'); return true; }
   switch (a) {
+    case 'cd-finalize': cdFinalize(c); break;
+    case 'cd-unfinalize': cdUnfinalize(c); break;
+    case 'cd-finzip': cdFinZip(c); break;
     case 'cd-view': if (k === '3d' && c3Off()) { toast(c3Why()); break; } if (k === '3d' && artOn(c)) { toast('Cover art is flat: it has no 3D view.'); break; } if (UI.cdIso) cdIsoSet(null); S.cd.view = k; if (k === '3d' && C3 && cdAll()) cdPvApply(); refresh(); break;
     case 'cd-pview': { const all = k === 'all', three = S.cd.view === '3d' && !!C3; /* the parts bar's views: Assembled (Single sheet on the print sheet) or All parts */
       if (all) { if (!cdAll()) cdAllSet(true); else if (three) cdPvApply(); }
@@ -12516,7 +12533,7 @@ function cdAct(a, el) {
     case 'cd-flipx': case 'cd-flipy': if (L) { if (L.locked) { lockedToast(); break; } const fk = a === 'cd-flipx' ? 'flipX' : 'flipY'; L[fk] = !L[fk]; cdDirty(); save(); } break;
     case 'cd-rename': requestAnimationFrame(() => startRename(id)); break;
     case 'cd-edittext': { const tx = $('#cdl-text'); if (tx) { tx.focus(); tx.select(); } break; }
-    case 'cd-lock': S.cd.lock = !S.cd.lock; UI.cdSel = { sheet: S.cd.sheet, id: null }; UI.fontOpen = false; drag2 = null; if (C3) C3.drag = null; toast(S.cd.lock ? 'View only' : 'Editing on'); refresh(); break;
+    case 'cd-lock': if (S.cd.lock && c && cdFinCur(c)) { toast('This ' + finName(c) + ' is finalized and locked. Un-finalize it to edit.'); break; } S.cd.lock = !S.cd.lock; UI.finLocked = false; UI.cdSel = { sheet: S.cd.sheet, id: null }; UI.fontOpen = false; drag2 = null; if (C3) C3.drag = null; toast(S.cd.lock ? 'View only' : 'Editing on'); refresh(); break;
     case 'cd-resetview': if (UI.cdIso) { cdIsoSet(null); renderPsFaces(); renderPsTools(); break; } if (C3 && cdAll() && S.cd.view === '3d') { C3.px = C3.py = 0; cdPvApply(); renderPsOpts(); break; } if (C3) { C3.tx = 0; C3.ty = Math.round(C3.ry / (Math.PI * 2)) * Math.PI * 2; C3.tz = 44; C3.px = C3.py = 0; } renderPsOpts(); break;
     case 'cd-bgsel': S.cd.sheet = k; UI.cdSel = { sheet: k, id: null }; renderCdPanel(); cdDirty(); break;
     case 'cd-fbswap': cdFbSwap(c); break; /* bh-fbswap */
@@ -12615,10 +12632,10 @@ async function cdPrint() {
    (the design as JSON and its pictures) that CD Creator › Import opens again with every layer ---------- */
 function kitSrcs(o, out = new Set()) { if (Array.isArray(o)) o.forEach(v => kitSrcs(v, out)); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'src' && typeof v === 'string' && v) out.add(v); else kitSrcs(v, out); } return out; }
 function kitSwap(o, map) { if (Array.isArray(o)) o.forEach(v => kitSwap(v, map)); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'src' && typeof v === 'string' && map[v]) o[k] = map[v]; else kitSwap(v, map); } return o; }
-async function cdEditableBlob(c) { const D = JSON.parse(JSON.stringify(cdDesign(c))), z = new JSZip(), imgs = [];
+async function cdEditableBlob(c, extra) { const D = JSON.parse(JSON.stringify(cdDesign(c))), z = new JSZip(), imgs = [];
   let i = 0; for (const key of kitSrcs(D)) { let b = null; try { b = await DB.get(key); if (b) b = new Blob([await b.arrayBuffer()], { type: b.type || '' }); } catch (e) { b = null; } /* read it now: a picture that can no longer be read is left out instead of failing the whole file */ if (!b && srcs[key]) { try { b = await (await fetch(srcs[key])).blob(); } catch (e) { } } if (!b || !b.size) continue;
     const ext = /png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : /svg/.test(b.type) ? 'svg' : /gif/.test(b.type) ? 'gif' : 'jpg', f = 'images/' + (i++) + '.' + ext; z.file(f, b); imgs.push([key, f, b.type || '']); }
-  z.file('design.json', JSON.stringify({ app: 'Compass Music Player', kind: 'cd-design', v: 1, name: c.name, artist: projArtist(c), at: Date.now(), fmt: (S.cd.fmts || {})[c.id] || '', vinyl: !!vinOn(c), art: !!artOn(c), caseType: S.cd.caseType || 'jewel', tray: S.cd.tray || '', design: D, images: imgs }));
+  z.file('design.json', JSON.stringify({ app: 'Compass Music Player', kind: 'cd-design', v: 1, name: c.name, artist: projArtist(c), at: Date.now(), fmt: (S.cd.fmts || {})[c.id] || '', vinyl: !!vinOn(c), art: !!artOn(c), caseType: S.cd.caseType || 'jewel', tray: S.cd.tray || '', design: D, images: imgs, ...(extra || {}) }));
   return z.generateAsync({ type: 'blob' }); }
 async function cdEditableFrom(files) { if (!window.JSZip) return null;
   for (const f of files) { if (!/\.(compasscd|zip)$/i.test(f.name)) continue; let z; try { z = await JSZip.loadAsync(f); } catch (e) { continue; }
@@ -12647,6 +12664,36 @@ async function cdKitExport() { const c = cdCol(), K = UI.kit; if (!c || !K) retu
     try { if (drwPaid()) await drwAddFile(c, '~m.mt.cd', blob, nm, null, true); } catch (e) { } /* the CD kit is kept with the CDs (Artwork › CDs); Drum kits is for drum kits */
     try { await dl.save({ filename: nm, data: blob }); toast('CD kit saved: ' + plural(keys.length, 'panel') + (edit ? ' and the editable file' : '')); } catch (e) { if (e && e.code !== 'declined') toast("Couldn't save the CD kit"); }
   } catch (e) { toast("Couldn't export the CD kit: " + (e.message || e)); } }
+/* ---------- L52: finalize a CD or a vinyl; share it as a .zip that another library can add ---------- */
+const finName = (c, vin) => (vin === undefined ? vinOn(c) : vin) ? 'vinyl' : 'CD';
+function finSync(c) { /* the Creator opens a final disc view only, and gives the lock back when a disc that is not final opens */
+  c = c || cdCol(); if (!c || !cdActive()) return; const f = cdFinCur(c);
+  if (f) { if (!UI.finLocked) { UI.finWas = !!S.cd.lock; UI.finLocked = true; } S.cd.lock = true; } else if (UI.finLocked) { UI.finLocked = false; S.cd.lock = !!UI.finWas; } }
+async function cdFinalize(c) { if (!c || cdArtEd(c)) return; const vin = vinOn(c), nm = finName(c, vin);
+  if (cdFinRec(c, vin)) return toast('This ' + nm + ' is already finalized'); if (cdNoEdit(c)) return toast('A Store album’s ' + nm + ' is already final');
+  const ok = await askSure('Finalize this ' + nm + '?', 'A finalized ' + nm + ' is locked: it can’t be edited. You can share it as a .zip or add it to another library. Un-finalize unlocks it again, as long as it is yours and not published.', 'Finalize'); if (!ok) return;
+  const d = vin ? vinylOf(c) : cdDesign(c); d.fin = { at: Date.now() }; finSync(c); save(); refresh(); toast('Finalized this ' + nm + '. It is now read-only'); }
+function cdUnfinalize(c) { if (!c) return; const vin = vinOn(c), nm = finName(c, vin), why = cdUnfinReason(c, vin); if (why) return toast(why);
+  const d = vin ? vinylOf(c) : cdDesign(c); Reflect.deleteProperty(d, 'fin'); finSync(c); save(); refresh(); toast('Un-finalized: you can edit this ' + nm + ' again'); }
+function cdFinMenu(c) { const vin = vinOn(c), nm = finName(c, vin), rec = cdFinRec(c, vin), why = rec ? cdUnfinReason(c, vin) : '', no = !!cdNoEdit(c), dl = UI.canDl !== false;
+  return { label: rec ? 'Finalized ' + nm : 'Finalize', icon: 'lock', sub: [
+    rec ? { label: 'Un-finalize ' + nm, act: 'cd-unfinalize', icon: 'unlock', disabled: !!why, tip: why || 'Unlock this ' + nm + ' so you can edit it' } : { label: 'Finalize ' + nm + '…', act: 'cd-finalize', icon: 'lock', disabled: no, tip: no ? 'A Store album’s disc is already final' : 'Lock this ' + nm + ' so it can be shared' }, { sep: 1 },
+    { label: 'Share as .zip…', act: 'cd-finzip', icon: 'save', disabled: !rec || !dl, tip: !rec ? 'Finalize the ' + nm + ' first' : !dl ? 'Saving files is not available here' : 'A .zip another library can add' },
+    { label: 'Share by link', act: 'cd-finlink', icon: 'link', disabled: true, tip: 'Needs the Compass server to host discs. Not available yet: share the .zip instead' }] }; }
+async function cdFinZip(c) { if (!c) return; const vin = vinOn(c), nm = finName(c, vin), rec = cdFinRec(c, vin); if (!rec) return toast('Finalize the ' + nm + ' first'); if (!window.JSZip) return toast('Could not load zip support.');
+  let dl = null; try { dl = await claude.use('downloads'); } catch (e) { } if (!dl) return toast('Saving files is not available in this view');
+  try { const blob = await cdEditableBlob(c, { final: { fmt: vin ? 'vinyl' : 'cd', at: rec.at || Date.now() } }), fn = `${c.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Disc'} - finalized ${nm}.zip`;
+    await dl.save({ filename: fn, data: blob }); toast('Saved ' + fn + '. Add it to another library by dropping it there or with Import.'); } catch (e) { if (e && e.code !== 'declined') toast('Couldn’t save the disc: ' + (e.message || e)); } }
+async function cdFinMeta(z) { try { const m = JSON.parse(await z.file('design.json').async('string')); return m && m.kind === 'cd-design' && m.final && m.design && typeof m.design === 'object' ? m : null; } catch (e) { return null; } }
+/* a finalized disc's zip adds a new standalone, locked disc to this library (its own CD in the CD Player), never onto a project */
+async function cdFinAdd(z, name) { const m = await cdFinMeta(z); if (!m) throw new Error('That file is not a finalized disc from Compass Music Player.');
+  const map = {}; for (const [old, f, type] of (m.images || []).slice(0, 400)) { const e = typeof f === 'string' && z.file(f); if (!e) continue; let b = await e.async('blob'); if (type && /^image\/[a-z0-9.+-]+$/i.test(type)) b = new Blob([b], { type }); const key = 'cdimg:' + uid(); await DB.put(key, b); srcs[key] = URL.createObjectURL(b); map[old] = key; }
+  const nd = kitSwap(JSON.parse(JSON.stringify(m.design)), map), vin = m.final.fmt === 'vinyl' && !!nd.vinyl, at = +m.final.at || Date.now();
+  nd.$ = { id: uid(), name: 'Design 1', n: 1, cover: null }; Reflect.deleteProperty(nd, 'fin'); if (nd.vinyl) Reflect.deleteProperty(nd.vinyl, 'fin'); Reflect.deleteProperty(nd, 'art');
+  if (vin) nd.vinyl.fin = { at, imp: 1 }; else { Reflect.deleteProperty(nd, 'vinyl'); nd.fin = { at, imp: 1 }; }
+  const b = newProject(String(m.name || name || 'Finalized disc').slice(0, 120)); Object.assign(b, { cdOnly: true, tracks: [], artists: m.artist ? [String(m.artist).slice(0, 120)] : [] }); S.cds = S.cds || []; S.cds.push(b); S.cd.designs[b.id] = nd; (S.cd.fmts = S.cd.fmts || {})[b.id] = 'cd100'; if (vin) vinSet(b, true);
+  save(); refresh(); toast(`Added ${b.name} (finalized ${vin ? 'vinyl' : 'CD'}) to your library`); return b; }
+async function cdFinSniff(f) { if (!window.JSZip || !/\.zip$/i.test(f.name) || f.size > 600e6) return null; try { const z = await JSZip.loadAsync(f); return z.file('design.json') && await cdFinMeta(z) ? z : null; } catch (e) { return null; } }
 /* ==== bh-psui:js:start ==== */
 /* =====================================================================================================================
    bh-psui: the CD Creator as a Photoshop-style editor. This block is the groundwork for Compass 3D Image Editor
@@ -12974,7 +13021,7 @@ psuMenuAdd('file', () => { const c = cdCol(), open = cdTabs(c), dl = UI.canDl !=
   { label: 'Save', act: 'save-now', icon: 'check', kbd: MOD + 'S' }, { label: 'Import…', act: 'cd-import', icon: 'import' }, { sep: 1 },
   { label: 'Place Embedded…', act: 'cd-addimg', icon: 'image', kbd: MOD + 'Shift+P' }, ...(c && c.cover && srcs['art:' + c.cover] ? [{ label: 'Place Project Cover', act: 'cd-addcover', icon: 'plus' }] : []), { sep: 1 },
   { label: 'Export', icon: 'save', sub: dl ? artOn(c) ? artExpItems().filter(i => !i.head) : [{ label: 'CD Kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, { label: 'Print Files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D Model (.glb) and Print Files', act: 'cd-export3d', icon: 'cube' }, ...(S.cd.view === '3d' ? [{ label: 'Picture of This View (PNG)', act: 'cd-snap', icon: 'image' }] : []), ...(c3Off() ? [] : [{ label: 'Showcase…', act: 'cd-showcase', icon: 'camera' }])] : [] },
-  { sep: 1 }, { label: 'Exit Creator', act: 'cdc-back', icon: 'x' }]; });
+  ...(c && !artOn(c) ? [cdFinMenu(c)] : []), { sep: 1 }, { label: 'Exit Creator', act: 'cdc-back', icon: 'x' }]; });
 psuMenuAdd('edit', () => { const L = selLayer(), lk = !L || L.locked; return [
   { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: MOD + 'Z', disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: MOD + 'Shift+Z', disabled: !H.redo.length },
   { label: 'Step Backward', act: 'cd-undo', kbd: 'Alt+' + MOD + 'Z', disabled: !H.stack.length }, { sep: 1 },
@@ -15393,6 +15440,7 @@ function srvTmp(open) {
 }
 function designReplace(c, nd, name, fmt) { // the new design becomes the one you edit; the one you had stays under Designs
   const { D, alts, all } = designSet(c), num = Math.max(0, ...all.map(x => (x.$ && x.$.n) || 0)) + 1;
+  Reflect.deleteProperty(nd, 'fin'); if (nd.vinyl && typeof nd.vinyl === 'object') Reflect.deleteProperty(nd.vinyl, 'fin'); /* L52: an imported or copied design starts editable */
   nd.$ = { id: uid(), name: name || 'Design ' + num, n: num, cover: null }; alts.push(D); S.cd.designs[c.id] = nd; if (fmt) (S.cd.fmts = S.cd.fmts || {})[c.id] = fmt;
   UI.cdSel = null; H.col = null; save(); if (C3 && (cdActive() || $('#sp-3d') || UI.cpOn)) { buildCase(); cdPaintTex(); cdDirty(); } return nd;
 }
@@ -20050,7 +20098,7 @@ async function cloudMeta() { // name, tracklist, cover and details of every proj
   } catch (e) { } finally { cloudMeta.busy = false; }
 }
 document.addEventListener('change', async e => { if (e.target.id !== 'cdimp-file' || !e.target.files.length) return; const c = UI.modal && col(UI.modal.id); if (!c) return; const fl = [...e.target.files]; closeModal(); toast('Reading the CD…');
-  try { { const z = await cdEditableFrom(fl); if (z) { const n = await cdEditableImport(c, z, fl[0].name.replace(/\.[^.]+$/, '')); refresh(); toast(`Imported the editable design onto ${c.name} (${plural(n, 'layer')}). Your old design is under Designs.`); return; } }
+  try { { const z = await cdEditableFrom(fl); if (z && await cdFinMeta(z)) { await cdFinAdd(z, fl[0].name.replace(/\.[^.]+$/, '')); return; } if (z) { const n = await cdEditableImport(c, z, fl[0].name.replace(/\.[^.]+$/, '')); refresh(); toast(`Imported the editable design onto ${c.name} (${plural(n, 'layer')}). Your old design is under Designs.`); return; } }
     const { panels, meta } = await kitFromFiles(fl); if (!panels.length) throw new Error('No CD panels found. Select the .glb, the Export for release zip, or kit.json together with its panels.');
     await kitDesign(c, panels, meta, 'Imported ' + fl[0].name.replace(/\.[^.]+$/, '')); refresh(); toast(`Imported ${plural(panels.length, 'panel')} onto ${c.name}. Your old design is under Designs.`); }
   catch (err) { toast(err.message || String(err)); } });
@@ -21798,7 +21846,8 @@ async function readID3(blob) {
 const modeOf = a => { const m = {}; let b = null; a.forEach(x => { m[x] = (m[x] || 0) + 1; if (!b || m[x] > m[b]) b = x; }); return b; };
 async function importFiles(files) {
   const st = m => { const e = $('#m-status'); if (e) e.textContent = m; };
-  files = [...files]; const ents = []; let zipName = null;
+  files = [...files]; { const rest = []; for (const f of files) { const z = await cdFinSniff(f); if (z) { try { await cdFinAdd(z, f.name.replace(/\.[^.]+$/, '')); } catch (e) { toast(e.message || String(e)); } } else rest.push(f); } if (rest.length !== files.length) { files = rest; if (!files.length) return; } } /* L52: a finalized disc's zip adds the disc */
+  const ents = []; let zipName = null;
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) {
       if (!window.JSZip) { toast('Zip support did not load. Unzip the download and drop the files instead.'); continue; }
@@ -25418,9 +25467,9 @@ function publishSave() {
   const apply = c => { c.intro = intro; c.release = { ...(c.release || {}), digital: price, cd, cdUpgrade: cdOn ? up : null, size, edition: size ? 'collector' : 'open', desc, resale: rs, tradable: rs, sellerShare: rs ? share : null, maxResale: rs ? max : null, lend: true, wholesale: ws, at: (c.release && c.release.at) || Date.now() }; };
   closeModal();
   if (pub) return duplicateProject(c.id, true).then(() => { const n = S.cols[S.cols.indexOf(c) + 1]; if (!n || n === c) return toast("Couldn't publish. Try again."); Object.assign(n, { name: c.name, mine: true, fromProject: true, publishedFrom: c.id, released: true, targetDate: c.targetDate || today() }); syncApply(n, sync); delete n.release; delete n.parent; delete n.archived;
-    apply(n); mintOwn(n, 'publish'); c.publishedTo = n.id; /* owner: the project stays where it is, not in the Archive */ S.cd.tabs = (S.cd.tabs || []).filter(x => tabOf(x).id !== c.id);
+    apply(n); cdFinAll(n); mintOwn(n, 'publish'); c.publishedTo = n.id; /* owner: the project stays where it is, not in the Archive */ S.cd.tabs = (S.cd.tabs || []).filter(x => tabOf(x).id !== c.id);
     save(); S.view = 'library'; S.libTab = 'mine'; refresh(); toast(`${n.name} is in the Store. Your project is unchanged.`); ownMigrate(); });
-  apply(c); save(); refresh(); toast(`${c.name} is in the Store: ${usd(price)}${cd != null ? ' · CD ' + usd(cd) : ''}${size ? ' · ' + size + ' copies' : ' · unlimited'}`);
+  apply(c); cdFinAll(c); save(); refresh(); toast(`${c.name} is in the Store: ${usd(price)}${cd != null ? ' · CD ' + usd(cd) : ''}${size ? ' · ' + size + ' copies' : ' · unlimited'}`);
 }
 function digitalMenuBase(c) {
   return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(laOk(c) ? [{ label: 'Back to projects', act: 'la-back', id: c.id, icon: 'up' }, { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, { label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }, { label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }] : []), { label: 'Make My Version', act: 'ctx-myver', id: c.id, icon: 'copy' },
