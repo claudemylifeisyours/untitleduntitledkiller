@@ -2,13 +2,15 @@
   "name": "compass-music-player-ios",
   "private": true,
   "type": "module",
-  "description": "Compass Music Player for iPhone: the phone web app (backend/token-server/src/mobile.js) bundled into a Capacitor app.",
+  "description": "Compass Music Player for iPhone and Android: the phone web app (backend/token-server/src/mobile.js) bundled into a Capacitor app.",
   "scripts": {
     "build": "node scripts/build-www.mjs",
     "sync": "node scripts/build-www.mjs && npx cap sync ios",
-    "test": "node scripts/build-www.mjs && node test/app.e2e.mjs"
+    "test": "node scripts/build-www.mjs && node test/app.e2e.mjs",
+    "sync:android": "node scripts/build-www.mjs && npx cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.1.0",
     "@capacitor/filesystem": "^9.0.0",

@@ -12,8 +12,25 @@
     "preferredContentMode": "mobile"
   },
   "plugins": {
-    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#06080c", "showSpinner": false, "launchFadeOutDuration": 250 },
-    "Keyboard": { "resize": "native", "resizeOnFullScreen": true },
-    "StatusBar": { "overlaysWebView": true, "style": "DARK" }
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#06080c",
+      "showSpinner": false,
+      "launchFadeOutDuration": 250
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  },
+  "android": {
+    "backgroundColor": "#06080c",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
   }
 }

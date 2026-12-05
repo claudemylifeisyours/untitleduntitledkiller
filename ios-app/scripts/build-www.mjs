@@ -44,7 +44,9 @@ const inlineScript = js => '<script>' + js.replace(/<\/script/gi, '<\\/script') 
 const { mobilePage } = await import(pathToFileURL(path.join(ROOT, 'backend/token-server/src/mobile.js')).href);
 let html = mobilePage({ apiKey, authDomain: projectId + '.firebaseapp.com', projectId, selfAuth: '' });
 
-const CFG = { api: API, iosClientId, built: new Date().toISOString() };
+// Android signs in like the desktop app (an installed-app client; its secret is not confidential and ships in the desktop app too)
+const googleClientId = process.env.GOOGLE_CLIENT_ID || online.googleClientId || '', googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || online.googleClientSecret || '';
+const CFG = { api: API, iosClientId, googleClientId, googleClientSecret, built: new Date().toISOString() };
 const pre = fs.readFileSync(path.join(APP, 'web/native-pre.js'), 'utf8'), post = fs.readFileSync(path.join(APP, 'web/native.js'), 'utf8');
 
 // head: the native config and pre-script first, then <base> so every relative path goes to the Compass server

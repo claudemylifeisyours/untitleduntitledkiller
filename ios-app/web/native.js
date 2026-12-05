@@ -5,6 +5,8 @@
   const C = window.Capacitor;
   if (!C || typeof C.nativePromise !== 'function' || !(C.isNativePlatform && C.isNativePlatform())) return;
   const N = (plugin, method, opts) => C.nativePromise(plugin, method, opts || {});
+  const ANDROID = C.getPlatform && C.getPlatform() === 'android';
+  document.documentElement.classList.add(ANDROID ? 'android-app' : 'ios-app');
   const quiet = p => { try { return Promise.resolve(p).catch(() => {}); } catch (e) { return Promise.resolve(); } };
 
   /* ---------- haptics on key actions ---------- */
@@ -38,7 +40,7 @@
      The page keeps its records in IndexedDB (title, version, group...). Here the song or cover bytes go to a file in
      Library/NoCloud/Offline (not backed up to iCloud) and the record keeps only its path. Playback and covers use the file's
      local URL, so they work with no connection. */
-  const DIR = 'LIBRARY_NO_CLOUD', FOLDER = 'Offline/';
+  const DIR = ANDROID ? 'DATA' : 'LIBRARY_NO_CLOUD', FOLDER = 'Offline/';
   const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/aiff': 'aiff', 'audio/x-aiff': 'aiff', 'audio/ogg': 'ogg', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' };
   /* the extension tells iOS what the file is (the player and pictures need it) */
   const extOf = (type, key) => EXT[String(type || '').split(';')[0].trim().toLowerCase()] || ((/\.([a-z0-9]{2,4})$/i.exec(key) || [])[1] || (/art:|\0cover/.test(key) ? 'jpg' : 'mp3')).toLowerCase();
@@ -105,11 +107,12 @@
   /* ---------- sign-in: Google in the system sign-in sheet, then Firebase with that Google token ---------- */
   try {
     signIn = async function () {
-      const id = CMPN.cfg.iosClientId;
+      /* iPhone: Google's sign-in sheet (an iOS client). Android: Google in the phone's browser, as on the computer (the desktop client). */
+      const id = ANDROID ? CMPN.cfg.googleClientId : CMPN.cfg.iosClientId;
       if (!id) return toast('Sign-in is coming to the app in the next build. You can still play downloads and browse the Store.');
       try {
         tap('LIGHT');
-        const r = await N('CompassNative', 'googleSignIn', { clientId: id });
+        const r = await N('CompassNative', 'googleSignIn', ANDROID ? { clientId: id, clientSecret: CMPN.cfg.googleClientSecret || '' } : { clientId: id });
         await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.idToken, r.accessToken || null));
         buzz('SUCCESS');
       } catch (e) { if (!/cancel/i.test(String((e && (e.code || e.message)) || ''))) { buzz('ERROR'); toast((e && e.message) || 'Could not sign in'); } }

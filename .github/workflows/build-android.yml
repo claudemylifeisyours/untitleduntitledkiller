@@ -1,0 +1,90 @@
+# Builds the Compass Music Player Android app (ios-app/android: the same Capacitor app and page as the iPhone, without the editor)
+# on a GitHub Linux runner, as an APK to install on a phone (Settings › allow installs from this source). No store upload.
+# - Runs on every push to ios-app that touches the app or the phone page, or from the Actions tab (Build Android app › Run workflow).
+# - The APK is the run's artifact "compass-music-player-android".
+# - Signed with one debug key for every build (kept in the Actions cache, or the ANDROID_DEBUG_KEYSTORE_B64 secret if set),
+#   so a new build installs over the last one and keeps your downloads.
+# Secrets: ONLINE_JSON (Firebase web config and the Google sign-in client, as for Windows).
+name: Build Android app
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version shown on the phone (e.g. 0.5.0)'
+        required: false
+        default: '0.5.0'
+  push:
+    branches: [ios-app]
+    paths:
+      - 'ios-app/**'
+      - 'backend/token-server/src/mobile.js'
+      - '.github/workflows/build-android.yml'
+permissions:
+  contents: read
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ github.event.inputs.version || '0.5.0' }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Web app (bundled into the app)
+        env:
+          ONLINE_JSON: ${{ secrets.ONLINE_JSON }}
+        run: |
+          node scripts/build-www.mjs
+          test -s www/index.html
+          npx cap sync android
+      - name: Signing key (the same one every build)
+        uses: actions/cache@v4
+        with:
+          path: ~/.compass-android
+          key: compass-android-debug-key-v1
+      - name: Use the key
+        env:
+          KS_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.compass-android
+          KS=~/.compass-android/debug.keystore
+          if [ -n "$KS_B64" ]; then printf '%s' "$KS_B64" | base64 -d > "$KS"; fi
+          if [ ! -s "$KS" ]; then
+            keytool -genkeypair -v -keystore "$KS" -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          echo "ANDROID_DEBUG_KEYSTORE=$KS" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the APK
+        working-directory: ios-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$APK" "$RUNNER_TEMP/out/Compass-Music-Player-$VERSION-$BUILD_NUMBER.apk"
+          echo "### Compass Music Player $VERSION ($BUILD_NUMBER) for Android" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK: $(du -h "$APK" | cut -f1). Download the artifact below, unzip it on the phone, open the .apk." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compass-music-player-android
+          path: ${{ runner.temp }}/out/*.apk
+          if-no-files-found: error
+          retention-days: 30
