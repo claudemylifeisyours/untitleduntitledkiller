@@ -41,7 +41,7 @@ export const handleOk = h => HANDLE.test(h) && /[a-z0-9]/.test(h);
 // Compass's founders (owner, bh-feed-earth): these @handles carry founder: true wherever the server describes a person (profiles,
 // post authors, search, followers and other lists, notifications, Explore, artist pages), and the apps show a red badge that says
 // "Founder of Compass" instead of the green verified one. Lower case. Edit this list to change who is a founder; nothing else needs to.
-export const FOUNDERS = ['sxteenways', 'tamed'];
+export const FOUNDERS = ['sxteenways', 'tamed', 'scarz']; // scarz: Sean, owner Dec 5 2026
 export const isFounder = h => typeof h === 'string' && FOUNDERS.includes(h.toLowerCase());
 export const getProfileByHandle = (env, h) => { const n = normHandle(h); return handleOk(n) ? env.DB.prepare('SELECT * FROM profiles WHERE handle = ?').bind(n).first() : Promise.resolve(null); };
 export const getProfile = (env, uid) => env.DB.prepare('SELECT * FROM profiles WHERE uid = ?').bind(uid).first();
