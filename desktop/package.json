@@ -36,6 +36,7 @@
       "soundboard-main.js",
       "cdwin-main.js",
       "flproj-main.js",
+      "flcare-main.js",
       "online.json"
     ],
     "win": {

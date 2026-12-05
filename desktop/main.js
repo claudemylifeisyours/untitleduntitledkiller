@@ -455,7 +455,9 @@ app.whenReady().then(() => {
     if (zipped) return { ok: false, error: "Compass Music Player can't find FL Studio. Use Add DAW in the Launcher, then try again." }; // Windows would open the zip in Explorer instead
     const err = await shell.openPath(file); return err ? { ok: false, error: err } : { ok: true };
   }
-  require('./flproj-main').register(ipcMain, { flUserDir, flTemplates, open: flOpenFile }); // Launcher › New FL Studio project and Rename
+  const FLP = require('./flproj-main'); // Launcher › FL Studio: versions, crash recovery (flcare-main.js); New Project and Rename (flproj-main.js)
+  const flCare = require('./flcare-main').register(ipcMain, { app, win: () => win, flUserDir, dataDir: () => path.join(app.getPath('documents'), 'Compass'), dawScan, exeOk, installMajor, flOpenFile, zipRead: FLP.zipRead, zipWrite: FLP.zipWrite });
+  FLP.register(ipcMain, { flUserDir, flTemplates, open: (f, exe, o) => flCare.launch(f, exe, o), isOpen: f => flCare.isOpen(f) });
   ipcMain.handle('tp-paths-exist', (e, list) => (Array.isArray(list) ? list : []).slice(0, 2000).map(f => { try { return G.localPathOk(f) && fs.existsSync(f); } catch (err) { return false; } }));
   ipcMain.handle('tp-fl-templates', (e, extra) => { try { return flTemplates(extra); } catch (err) { return []; } });
   ipcMain.handle('tp-fl-newfrom', async (e, tpl, exe) => { try { const f = flNewFrom(tpl); const x = flExeFor(f, exe);
