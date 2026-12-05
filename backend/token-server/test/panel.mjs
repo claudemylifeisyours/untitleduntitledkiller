@@ -126,7 +126,7 @@ ok('routes it does not own fall through (404)', (await call('/v1/admin/nothing-h
     ok('social admin: signed out gets 401: ' + (mth || 'GET') + ' ' + pth, (await call(pth, { as: null, method: mth, body: b })).s === 401); }
   await db.prepare('INSERT INTO profiles (uid, handle, name, verified, joined) VALUES (?, ?, ?, ?, ?)').bind('pt', 'tamed', 'Tamed', 0, now).run();
   let r = await call('/v1/admin/founders');
-  ok('founders: the fixed list, with who has a profile', r.s === 200 && r.j.fixed === true && r.j.founders.map(x => x.handle).join() === 'sxteenways,tamed' && r.j.founders[1].exists === true && r.j.founders[1].uid === 'pt' && r.j.founders[0].exists === false, r.j);
+  ok('founders: the fixed list, with who has a profile', r.s === 200 && r.j.fixed === true && r.j.founders.map(x => x.handle).join() === 'sxteenways,tamed,scarz' && r.j.founders[1].exists === true && r.j.founders[1].uid === 'pt' && r.j.founders[0].exists === false && r.j.founders[2].exists === false, r.j);
   ok('founders: the profile list marks them', (await call('/v1/admin/profile-list?q=tamed')).j.profiles[0].founder === true && (await call('/v1/admin/profile-list?q=nova')).j.profiles[0].founder === false);
   ok('verified: an admin verifies someone (the Profiles page\'s button)', (await call('/v1/admin/profile/verified', { body: { handle: 'ivy', verified: true } })).s === 200 && (await call('/v1/admin/profile-list?verified=1')).j.profiles.some(x => x.handle === 'ivy'));
   ok('verified: a non-admin can\'t', (await call('/v1/admin/profile/verified', { as: FAN, body: { handle: 'sam', verified: true } })).s === 403);
