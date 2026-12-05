@@ -5312,6 +5312,119 @@ body.pop-split .app { padding-right: var(--pop-sw, 0px); } body.pop-split #main 
 .navpk-pop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; font-size: 14px; color: var(--ink2); } .navpk-pop svg { color: var(--accent, #78bcff); flex: none; } .navpk-pop span { flex: 1; min-width: 200px; }
 body.reduce-motion .popw, body.reduce-motion .popghost { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .popw, .popghost { animation: none !important; transition: none !important; } }
+
+/* ===== Compass Editor (Edit audio, Tighten): Movie look. Dark gunmetal #06080c / #0f131a, #eef3fa text, #78bcff accent, chrome buttons; light is Movie's silver. ===== */
+.aeo { --ae-bg: #06080c; --ae-panel: #0f131a; --ae-panel2: #151b25; --ae-line: rgba(150,185,230,.24); --ae-ink: #eef3fa; --ae-ink2: #c3cfdf; --ae-acc: #78bcff; --ae-onacc: #05121f;
+  --ae-body: #78bcff; --ae-peak: #c6e4ff; --ae-dbody: #5d6773; --ae-dpeak: #8a95a3; --ae-mid: rgba(120,188,255,.35); --ae-hatch: rgba(214,224,238,.30); --ae-tick: rgba(238,243,250,.55);
+  --ae-head: #ffffff; --ae-split: #ffb020; --ae-hw: 18px; --ae-wavebg: #0a0e14; --ae-btn1: #2a3442; --ae-btn2: #171d27; --ae-btnh: rgba(255,255,255,.14); --ae-main1: #f4f7fb; --ae-main2: #aab4c2; --ae-mainink: #0b1220; --ae-warn: #ffcf70;
+  position: fixed; inset: 0; z-index: 80; display: flex; align-items: stretch; justify-content: center; background: var(--ae-bg); color: var(--ae-ink); font: 15px/1.45 Arial, Helvetica, sans-serif; color-scheme: dark; }
+:root[data-theme="light"] .aeo, html[data-tone="light"] .aeo { --ae-bg: #d9dee5; --ae-panel: #f3f5f8; --ae-panel2: #e4e8ee; --ae-line: rgba(30,45,70,.30); --ae-ink: #0c1420; --ae-ink2: #31425a; --ae-acc: #1a5fbf; --ae-onacc: #fff;
+  --ae-body: #12489a; --ae-peak: #6ea4e6; --ae-dbody: #7d8794; --ae-dpeak: #aab2bd; --ae-mid: rgba(18,72,154,.4); --ae-hatch: rgba(40,55,80,.36); --ae-tick: rgba(12,20,32,.6);
+  --ae-head: #0c1420; --ae-split: #c25a00; --ae-wavebg: #fbfcfd; --ae-btn1: #ffffff; --ae-btn2: #d5dbe3; --ae-btnh: rgba(0,0,0,.08); --ae-main1: #2f78d6; --ae-main2: #134a96; --ae-mainink: #fff; --ae-warn: #8a4b00; color-scheme: light; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]):not([data-tone="dark"]) .aeo { --ae-bg: #d9dee5; --ae-panel: #f3f5f8; --ae-panel2: #e4e8ee; --ae-line: rgba(30,45,70,.30); --ae-ink: #0c1420; --ae-ink2: #31425a; --ae-acc: #1a5fbf; --ae-onacc: #fff;
+  --ae-body: #12489a; --ae-peak: #6ea4e6; --ae-dbody: #7d8794; --ae-dpeak: #aab2bd; --ae-mid: rgba(18,72,154,.4); --ae-hatch: rgba(40,55,80,.36); --ae-tick: rgba(12,20,32,.6);
+  --ae-head: #0c1420; --ae-split: #c25a00; --ae-wavebg: #fbfcfd; --ae-btn1: #ffffff; --ae-btn2: #d5dbe3; --ae-btnh: rgba(0,0,0,.08); --ae-main1: #2f78d6; --ae-main2: #134a96; --ae-mainink: #fff; --ae-warn: #8a4b00; color-scheme: light; } }
+.aeo * { box-sizing: border-box; } .aeo.aet { background: color-mix(in srgb, var(--ae-bg) 88%, transparent); align-items: center; padding: 20px; }
+.ae-box { width: min(1180px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--ae-panel); border: 1px solid var(--ae-line); border-radius: 0; overflow: hidden; }
+.aeo.aet .ae-box { width: min(940px, 100%); border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.55); } .aeo:not(.aet) .ae-box { border-radius: 0; border-top: 0; border-bottom: 0; }
+.ae-top { display: flex; align-items: flex-start; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--ae-line); background: linear-gradient(180deg, var(--ae-panel2), var(--ae-panel)); }
+.ae-ttl { display: flex; flex-direction: column; min-width: 0; flex: 1; } .ae-ttl b { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--ae-acc); }
+.ae-song { font-size: 24px; font-weight: 700; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ae-ttl small { font-size: 14px; color: var(--ae-ink2); margin-top: 2px; }
+.ae-topb { display: flex; gap: 8px; flex: none; }
+.ae-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.aeo .ae-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 16px; font: 700 15px Arial, Helvetica, sans-serif; color: var(--ae-ink); cursor: pointer; border-radius: 10px; border: 1px solid var(--ae-line);
+  background: linear-gradient(180deg, var(--ae-btn1), var(--ae-btn2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -2px 3px rgba(0,0,0,.28), 0 2px 4px rgba(0,0,0,.25); text-shadow: 0 1px 0 rgba(0,0,0,.35); transition: filter .15s, transform .1s; touch-action: manipulation; }
+:root[data-theme="light"] .aeo .ae-btn, html[data-tone="light"] .aeo .ae-btn { text-shadow: 0 1px 0 rgba(255,255,255,.8); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(60,75,95,.18), 0 1px 0 rgba(40,55,80,.4); }
+.aeo .ae-btn:hover:not(:disabled) { filter: brightness(1.15); } .aeo .ae-btn:active:not(:disabled) { transform: translateY(1px); } .aeo .ae-btn:disabled { opacity: .42; cursor: default; } .aeo .ae-btn.sm { min-height: 38px; padding: 6px 12px; }
+.aeo .ae-btn.pri { background: linear-gradient(180deg, var(--ae-main1), var(--ae-main2)); color: var(--ae-mainink); text-shadow: 0 1px 0 rgba(255,255,255,.4); border-color: rgba(0,0,0,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 3px rgba(0,0,0,.25), 0 2px 5px rgba(0,0,0,.35); }
+:root[data-theme="light"] .aeo .ae-btn.pri, html[data-tone="light"] .aeo .ae-btn.pri { text-shadow: 0 1px 0 rgba(0,30,80,.45); }
+.aeo .ae-btn.on { outline: 2px solid var(--ae-acc); outline-offset: -2px; } .aeo .ae-btn:focus-visible, .aeo input:focus-visible, .aeo .ae-h:focus-visible { outline: 3px solid var(--ae-acc); outline-offset: 2px; }
+.aeo .ae-big { min-height: 48px; font-size: 16px; padding: 10px 22px; } .aeo kbd { font: 700 12px Arial; padding: 1px 6px; border-radius: 5px; border: 1px solid currentColor; opacity: .75; }
+.ae-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .ae-clock { font: 700 24px/1 "Consolas", "Courier New", monospace; display: flex; align-items: baseline; gap: 4px; min-width: 250px; } .ae-clock span, .ae-clock i { font-style: normal; color: var(--ae-ink2); font-size: 17px; }
+.ae-grp { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; } .ae-gl { font-size: 13px; font-weight: 700; color: var(--ae-ink2); text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+.ae-lane { background: var(--ae-wavebg); border: 1px solid var(--ae-line); border-radius: 10px; overflow: hidden; }
+.ae-ruler { display: block; width: 100%; height: 32px; border-bottom: 1px solid var(--ae-line); background: var(--ae-panel2); }
+.ae-wave { position: relative; height: 200px; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; background: var(--ae-wavebg); } .ae-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ae-rwave { height: 96px; cursor: pointer; }
+.ae-head { position: absolute; top: 0; bottom: 0; left: 0; width: 0; pointer-events: none; z-index: 5; } .ae-head::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; background: var(--ae-head); box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 0 8px rgba(255,255,255,.35); }
+.ae-head span { position: absolute; top: 4px; left: 6px; font: 700 14px "Consolas", "Courier New", monospace; background: var(--ae-head); color: var(--ae-bg); padding: 2px 7px; border-radius: 5px; white-space: nowrap; } .ae-head.flip span { left: auto; right: 6px; }
+.ae-h { position: absolute; top: 0; bottom: 0; width: var(--ae-hw); z-index: 6; cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ae-acc) 55%, transparent); }
+.ae-h i { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ae-acc); } .ae-h.in i { right: 0; } .ae-h.out i { left: 0; } .ae-h::after { content: ""; width: 4px; height: 36px; border-radius: 3px; background: repeating-linear-gradient(180deg, var(--ae-onacc) 0 4px, transparent 4px 8px); opacity: .85; }
+.ae-h.in { border-radius: 8px 0 0 8px; } .ae-h.out { border-radius: 0 8px 8px 0; } .ae-h:hover, .ae-h.drag { background: var(--ae-acc); }
+.ae-tl { position: absolute; bottom: 6px; padding: 2px 7px; border-radius: 5px; font: 700 14px "Consolas", "Courier New", monospace; background: var(--ae-acc); color: var(--ae-onacc); white-space: nowrap; display: none; pointer-events: none; }
+.ae-h.in .ae-tl { right: 4px; } .ae-h.out .ae-tl { left: 4px; } .ae-h:hover .ae-tl, .ae-h.drag .ae-tl, .ae-sp b:hover .ae-tl, .ae-sp b.drag .ae-tl { display: block; }
+.ae-marks { position: absolute; inset: 0; pointer-events: none; z-index: 4; } .ae-sp { position: absolute; top: 0; bottom: 0; width: 0; } .ae-sp::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; background: var(--ae-split); box-shadow: 0 0 0 1px rgba(0,0,0,.45); }
+.ae-sp b { position: absolute; bottom: 8px; left: -11px; width: 22px; height: 28px; border-radius: 6px 6px 11px 11px; background: var(--ae-split); border: 2px solid rgba(0,0,0,.45); pointer-events: auto; cursor: ew-resize; touch-action: none; } .ae-sp .ae-tl { background: var(--ae-split); color: #1a1000; bottom: 34px; left: -30px; }
+.ae-scr { position: relative; height: 18px; background: var(--ae-panel2); border-top: 1px solid var(--ae-line); touch-action: none; cursor: pointer; } .ae-thumb { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; background: var(--ae-acc); opacity: .75; }
+.ae-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .ae-card { background: var(--ae-panel2); border: 1px solid var(--ae-line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ae-card h3 { margin: 0; font-size: 18px; } .ae-hint { margin: 0; color: var(--ae-ink2); font-size: 14px; }
+.ae-body > * { flex: none; } .ae-trim { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; } .ae-tg { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; } .ae-trim label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 700; color: var(--ae-ink2); text-transform: uppercase; letter-spacing: .06em; }
+.aeo .ae-time, .aeo .ae-num { height: 42px; border-radius: 8px; border: 1px solid var(--ae-line); background: var(--ae-bg); color: var(--ae-ink); font: 700 17px "Consolas", "Courier New", monospace; padding: 0 10px; width: 130px; }
+.aeo .ae-num { width: 96px; } .ae-kept { margin: 0; font-size: 15px; } .ae-kept span { color: var(--ae-ink2); }
+.ae-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .ae-fill { flex: 1; }
+.ae-marklist { display: flex; flex-wrap: wrap; gap: 8px; min-height: 36px; align-items: center; } .ae-none { color: var(--ae-ink2); font-size: 14px; }
+.ae-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-radius: 999px; border: 1px solid var(--ae-split); font: 700 15px "Consolas", "Courier New", monospace; } .ae-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--ae-split); }
+.ae-chip button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--ae-ink); } .ae-chip button:hover { background: var(--ae-btnh); }
+.ae-kth { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; } .ae-link em { font-style: normal; padding: 1px 8px; border-radius: 999px; background: var(--ae-bg); font-size: 13px; } .ae-link.on em { background: var(--ae-acc); color: var(--ae-onacc); }
+.ae-ctl { display: grid; grid-template-columns: 190px 1fr 96px auto; align-items: center; gap: 12px; } .ae-ctl label { font-weight: 700; font-size: 15px; } .ae-ctl small { color: var(--ae-ink2); font-weight: 400; }
+.aeo .ae-rng { width: 100%; height: 34px; accent-color: var(--ae-acc); margin: 0; touch-action: pan-y; }
+.ae-status { color: var(--ae-ink2); font-size: 15px; flex: 1; min-width: 200px; } .ae-status.stale { color: var(--ae-warn); font-weight: 700; }
+.ae-prog, .at-prog .ae-prog { display: inline-block; flex: 1; min-width: 160px; height: 12px; border-radius: 6px; background: var(--ae-bg); border: 1px solid var(--ae-line); overflow: hidden; } .ae-prog i { display: block; height: 100%; width: 0; background: var(--ae-acc); transition: width .12s; }
+.ae-reslane { border: 1px solid var(--ae-line); border-radius: 10px; overflow: hidden; } .ae-reshd { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; background: var(--ae-panel); font-size: 15px; } .ae-reshd span { color: var(--ae-ink2); } .ae-reshd em { color: var(--ae-warn); font-style: normal; font-weight: 700; }
+.ae-foot { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--ae-line); background: linear-gradient(0deg, var(--ae-panel2), var(--ae-panel)); flex-wrap: wrap; } .ae-seg { display: inline-flex; gap: 6px; }
+/* Tighten */
+.at-tools { display: flex; align-items: center; gap: 10px; } .at-key { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ae-ink2); } .at-key i { width: 22px; height: 12px; border-radius: 3px; display: inline-block; } .at-key .k1 { background: var(--ae-body); } .at-key .k2 { background: var(--ae-dbody); margin-left: 8px; }
+.at-list { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 120px; }
+.at-row { display: grid; grid-template-columns: 44px minmax(150px, 1fr) minmax(220px, 1.6fr) 150px; align-items: center; gap: 14px; padding: 8px 12px; border: 1px solid var(--ae-line); border-radius: 10px; background: var(--ae-panel2); } .at-row:not(.on) .at-wv { opacity: .55; }
+.at-ck, .at-gap > .at-box { position: relative; } .at-ck input, .at-gap input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 2; } .at-ck { width: 40px; height: 40px; display: block; }
+.at-box { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; border: 2px solid var(--ae-ink2); background: var(--ae-bg); color: transparent; flex: none; } input:checked + .at-box { background: var(--ae-acc); border-color: var(--ae-acc); color: var(--ae-onacc); } input:focus-visible + .at-box { outline: 3px solid var(--ae-acc); outline-offset: 2px; } input:disabled + .at-box { opacity: .4; }
+.at-nm { min-width: 0; display: flex; flex-direction: column; } .at-nm b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .at-nm small { font-size: 14px; color: var(--ae-ink2); }
+.at-wv { position: relative; height: 48px; border-radius: 6px; overflow: hidden; background: var(--ae-wavebg); border: 1px solid var(--ae-line); } .at-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.at-l { position: absolute; top: 50%; transform: translateY(-50%); font: 700 13px Arial; text-align: center; color: var(--ae-ink); text-shadow: 0 0 3px var(--ae-wavebg), 0 0 3px var(--ae-wavebg), 0 0 6px var(--ae-wavebg); pointer-events: none; } .at-l.h { left: 0; } .at-l.t { right: 0; }
+.at-lose { text-align: right; } .at-lose b { font-size: 20px; display: block; font-family: "Consolas", "Courier New", monospace; color: var(--ae-acc); } .at-lose small { font-size: 13px; color: var(--ae-ink2); }
+.at-gap { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--ae-line); border-radius: 10px; position: relative; cursor: pointer; } .at-gap b { display: block; font-size: 16px; } .at-gap small { color: var(--ae-ink2); font-size: 14px; display: block; } .at-gap input { width: 40px; height: 40px; inset: auto; left: 14px; }
+.at-foot .at-sum { margin: 0; font-size: 15px; flex: 1; min-width: 200px; } .at-foot .at-sum b { color: var(--ae-acc); font-size: 17px; } .at-prog { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 240px; } .at-prog span { font-size: 14px; color: var(--ae-ink2); max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+.ae-box { width: 100%; } .aeo { --ae-hw: 28px; font-size: 16px; } .ae-top { padding: 10px 12px; } .ae-song { font-size: 20px; } .ae-body { padding: 10px 12px; gap: 12px; }
+.ae-topb .ae-btn span { display: none; } .ae-topb .ae-btn { min-width: 48px; min-height: 48px; padding: 8px; } .aeo .ae-btn { min-height: 48px; } .aeo .ae-btn.sm { min-height: 44px; }
+.ae-bar { gap: 8px; } .ae-bar .ae-big { flex: 1 1 auto; } .ae-clock { min-width: 0; font-size: 20px; } .ae-grp { margin-left: 0; flex-wrap: wrap; width: 100%; } .ae-grp .ae-btn kbd, .aeo .ae-btn kbd { display: none; }
+.ae-wave { height: 180px; } .ae-cols { grid-template-columns: 1fr; } .ae-ctl { grid-template-columns: 1fr 96px auto; } .ae-ctl label { grid-column: 1 / -1; } .ae-ctl .ae-rng { grid-column: 1 / 2; } .ae-ctl .ae-fill { grid-column: 1 / 2; }
+.aeo .ae-time { width: 100%; } .ae-trim { grid-template-columns: 1fr; } .ae-foot { padding: 10px 12px; } .ae-foot .ae-big { flex: 1; } .ae-seg { width: 100%; } .ae-seg .ae-btn { flex: 1; } .ae-scr { height: 26px; }
+.ae-sp b { width: 32px; height: 36px; left: -16px; } .aeo.aet { padding: 0; } .aeo.aet .ae-box { border-radius: 0; } .at-row { grid-template-columns: 44px 1fr auto; } .at-row .at-wv { grid-column: 1 / -1; grid-row: 2; height: 52px; } .at-lose b { font-size: 17px; }
+}
+html[data-form="phone"] .ae-box { width: 100%; }
+html[data-form="phone"] .aeo { --ae-hw: 28px; font-size: 16px; }
+html[data-form="phone"] .ae-top { padding: 10px 12px; }
+html[data-form="phone"] .ae-song { font-size: 20px; }
+html[data-form="phone"] .ae-body { padding: 10px 12px; gap: 12px; }
+html[data-form="phone"] .ae-topb .ae-btn span { display: none; }
+html[data-form="phone"] .ae-topb .ae-btn { min-width: 48px; min-height: 48px; padding: 8px; }
+html[data-form="phone"] .aeo .ae-btn { min-height: 48px; }
+html[data-form="phone"] .aeo .ae-btn.sm { min-height: 44px; }
+html[data-form="phone"] .ae-bar { gap: 8px; }
+html[data-form="phone"] .ae-bar .ae-big { flex: 1 1 auto; }
+html[data-form="phone"] .ae-clock { min-width: 0; font-size: 20px; }
+html[data-form="phone"] .ae-grp { margin-left: 0; flex-wrap: wrap; width: 100%; }
+html[data-form="phone"] .ae-grp .ae-btn kbd, html[data-form="phone"] .aeo .ae-btn kbd { display: none; }
+html[data-form="phone"] .ae-wave { height: 180px; }
+html[data-form="phone"] .ae-cols { grid-template-columns: 1fr; }
+html[data-form="phone"] .ae-ctl { grid-template-columns: 1fr 96px auto; }
+html[data-form="phone"] .ae-ctl label { grid-column: 1 / -1; }
+html[data-form="phone"] .ae-ctl .ae-rng { grid-column: 1 / 2; }
+html[data-form="phone"] .ae-ctl .ae-fill { grid-column: 1 / 2; }
+html[data-form="phone"] .aeo .ae-time { width: 100%; }
+html[data-form="phone"] .ae-trim { grid-template-columns: 1fr; }
+html[data-form="phone"] .ae-foot { padding: 10px 12px; }
+html[data-form="phone"] .ae-foot .ae-big { flex: 1; }
+html[data-form="phone"] .ae-seg { width: 100%; }
+html[data-form="phone"] .ae-seg .ae-btn { flex: 1; }
+html[data-form="phone"] .ae-scr { height: 26px; }
+html[data-form="phone"] .ae-sp b { width: 32px; height: 36px; left: -16px; }
+html[data-form="phone"] .aeo.aet { padding: 0; }
+html[data-form="phone"] .aeo.aet .ae-box { border-radius: 0; }
+html[data-form="phone"] .at-row { grid-template-columns: 44px 1fr auto; }
+html[data-form="phone"] .at-row .at-wv { grid-column: 1 / -1; grid-row: 2; height: 52px; }
+html[data-form="phone"] .at-lose b { font-size: 17px; }
 </style>
 
 <div class="cgbg" id="cgbg" aria-hidden="true"></div>
@@ -5744,10 +5857,10 @@ let LOADED = false;
 /* Undo / Redo for the Library and project pages (owner: "control z and other key binds need to work in the projects menu"). Every save compares the
    library (projects, songs, song folders, Recently deleted) with the last one; a change becomes one undo step. Play counts and listening time don't
    count. The CD Creator keeps its own undo. Undoing a Delete for good can't bring the audio back (Recently deleted's 30 days still can). */
-const LU = { stack: [], redo: [], base: null, busy: false };
+const LU = { stack: [], redo: [], base: null, busy: false, hold: false };
 const LU_SKIP = new Set(['plays', 'lastPlayed', 'firstPlayed', 'listened', 'peaks', 'wave']);
 const luSnap = () => JSON.stringify({ cols: S.cols, tracks: S.tracks, songDirs: S.songDirs, trash: S.trash, libOrder: S.libOrder }, (k, v) => LU_SKIP.has(k) ? undefined : v);
-function luNote() { if (LU.busy || (typeof cdActive === 'function' && cdActive())) { LU.base = null; return; } const s = luSnap(); if (LU.base != null && s !== LU.base) { LU.stack.push(LU.base); if (LU.stack.length > 60) LU.stack.shift(); LU.redo = []; } LU.base = s; }
+function luNote() { if (LU.hold) return; /* a multi-song edit (Tighten, Split) is one undo step: its parts are not noted one by one */ if (LU.busy || (typeof cdActive === 'function' && cdActive())) { LU.base = null; return; } const s = luSnap(); if (LU.base != null && s !== LU.base) { LU.stack.push(LU.base); if (LU.stack.length > 60) LU.stack.shift(); LU.redo = []; } LU.base = s; }
 function luApply(snap, word) { const o = JSON.parse(snap), keep = luSnap(); LU.busy = true;
   try { const full = (cur, old) => old.map(x => { const c = cur.find(y => y.id === x.id); return c ? Object.assign(c, Object.fromEntries(Object.keys(c).filter(k => !LU_SKIP.has(k) && !(k in x)).map(k => [k, undefined])), x) : x; }); /* keep play counts: put the old fields onto the live objects */
     S.cols = full(S.cols, o.cols); S.tracks = full(S.tracks, o.tracks); if ('songDirs' in o) S.songDirs = o.songDirs; if ('trash' in o) S.trash = o.trash; if ('libOrder' in o) S.libOrder = o.libOrder;
@@ -7053,6 +7166,7 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
   const fromMine = S.view === 'collection' && isMine(col(S.colId)), K = ids.join(','), dupT = targetsMenu(ids, 'dup-to');
   return [{ head: ids.length + ' songs selected' }, { label: 'Play', act: 'bulk-play', k: K, icon: 'play' }, { label: 'Add ' + ids.length + ' to queue', act: 'ds-queue', k: K, icon: 'next' }, { sep: 1 },
     { label: 'Export ' + ids.length + ' songs' + (ids.some(id => trk(id) && !digitalSong(trk(id))) ? ' (' + expFmtWord() + ')' : ''), act: 'bulk-export', k: K, icon: 'save' },
+    { label: 'Tighten ' + ids.length + ' songs…', act: 'tighten-sel', k: K, icon: 'wave', tip: 'Cut the silent start and end of every selected song, as new versions' },
     ...spMenu(ids),
     { label: 'Move', icon: 'move', sub: [...(S.view === 'collection' && !fromMine ? [...mvTop(ids, 'move', col(S.colId)), { sep: 1 }] : []), { label: ids.length > 1 ? 'Make each a project' : 'Make it a project', act: 'tr-toproj', id: ids.join(','), icon: 'disc' }, { sep: 1 }, { head: 'Add to' }, ...targetsMenu(ids, 'bulk-copy', '')] }, /* Add to is a child of Move */
     { label: 'Duplicate', icon: 'copy', sub: [{ label: 'Here', act: 'bulk-dup', k: K, icon: 'copy' }, ...(dupT.length ? [{ sep: 1 }, { head: 'To another project' }, ...dupT] : [])] },
@@ -23611,6 +23725,9 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'ud-dir': udToDir(UI.sel.size > 1 && UI.sel.has(id) ? [...UI.sel] : [id], k); break;
     case 'ud-tl': { const c = col(k); if (!dgEditable(c) || !cutsMove(c, id, true)) break; udClear(id); save(); refresh(); toast('Moved to the tracklist of ' + c.name); break; }
     case 'ud-inst': { const c = col(k); if (!dgEditable(c) || !instMove(c, id, 'inst')) break; udClear(id); save(); refresh(); toast('Moved to the instrumentals of ' + c.name); break; }
+    case 'ae-open': aeOpen(id); break;
+    case 'tighten-open': { const c = col(id); if (c) aeTightenOpen((c.tracks || []).slice(), c.id); break; }
+    case 'tighten-sel': aeTightenOpen(String(k || '').split(',').filter(Boolean), S.view === 'collection' ? S.colId : null); break;
     case 'tr-nogap': { const t = trk(id); if (!t) break; t.noGap = !t.noGap; if (!t.noGap) Reflect.deleteProperty(t, 'noGap'); save(); refresh(); gapToast(t.noGap ? 'Gap removed after ' + dispTitle(t) : 'Gap back after ' + dispTitle(t)); break; }
     case 'col-nogap': { const c = col(id); if (!c) break; c.noGap = !c.noGap; if (!c.noGap) Reflect.deleteProperty(c, 'noGap'); save(); refresh(); gapToast(c.noGap ? 'No gaps in ' + c.name : 'Gaps are back in ' + c.name); break; }
     case 'mv-pick': openModal('projpick', id, { mode: k === 'ud' ? 'ud' : 'move' }); setTimeout(() => { const i = $('#il-q'); if (i) i.focus(); }, 60); break;
@@ -25144,7 +25261,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   return [so || ap ? { head: dispTitle(t) + (so ? ' (' + instName(so) + ')' : '') + (ap ? ' (alternate of ' + instName(ap) + ')' : ''), headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
     { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* owner (Dec 5): Play first, then Rename */
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
-    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, ...dawSongItems(t), ...srcItems(t),
+    { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, { label: 'Edit audio…', act: 'ae-open', id: t.id, icon: 'wave', tip: 'Trim, split, change key and tempo. Saves a new version.' }, ...dawSongItems(t), ...srcItems(t),
     ...(srvVerItem(t) ? [{ label: 'Change version', icon: 'vers', kbd: srvVerName(srvVerItem(t).versions.find(v => v.id === srvVerItem(t).current) || {}), sub: srvVerMenu(t) }] : [{ label: 'Versions', icon: 'vers', kbd: dsVerName(dsCur(t)), sub: versMenu(t, inCol) }]), /* owner: versions in the song menu too; Select version… opens the versions screen */ { sep: 1 },
     { label: 'Details…', act: 'meta-open', id: t.id, icon: 'sheet' }, /* where metadata is edited (owner, Dec 5) */
     { label: 'Notes…', act: 'tr-notes', id: t.id, icon: 'edit', kbd: dsCur(t).note ? '1 note' : '' }, /* owner: Notes in the song menu */
@@ -25212,7 +25329,7 @@ function dsHTML(id, x) {
     const right = [
       share ? `<div class="ds-grp"><div class="ds-row ds-share"><button class="ds-rb" data-act="ds-share" data-id="${t.id}"><span class="ds-ik">${ico('share', 17)}</span><span>Share</span></button><button class="btn sm" data-act="ds-copylink" data-id="${t.id}">${ico('link', 13)} Copy link</button></div></div>` : '',
       /* owner: organized by function: Edit (Edit song first), Listen, Files, DAW, then Remove / Delete (the delete window) */
-      card([ro ? '' : row('ds-edit', 'edit', 'Edit song'), row('ds-meta', 'list', 'Details & credits'), ro ? '' : row('ds-notes', 'sheet', 'Notes', { small: dsCur(t).note ? '1 note' : '', more: 1 }), ro ? '' : row('ds-replace', 'upload', 'Replace audio'), stems && !ro ? row('ds-stems', 'wave', 'Split stems') : '']),
+      card([ro ? '' : row('ds-edit', 'edit', 'Edit song'), ro ? '' : row('ds-aedit', 'wave', 'Edit audio…'), row('ds-meta', 'list', 'Details & credits'), ro ? '' : row('ds-notes', 'sheet', 'Notes', { small: dsCur(t).note ? '1 note' : '', more: 1 }), ro ? '' : row('ds-replace', 'upload', 'Replace audio'), stems && !ro ? row('ds-stems', 'wave', 'Split stems') : '']),
       card([row('ds-queue', 'next', 'Add to queue'), row('ds-insights', 'chart', 'Insights', { small: plural(t.plays || 0, 'play'), more: 1 })]),
       card([row('ds-export', 'save', 'Export…'), here ? row('ds-move', 'move', 'Move', { more: 1 }) : '', ro ? '' : row('ds-dup', 'copy', 'Duplicate', { more: 1 })]),
       card([window.tpDesktop && tpDesktop.proj && !ro ? ((L => L ? row('ds-daw', DAW_SVG[L.daw] || 'play', `Open in ${dawName(L.daw)}`) : row('ds-daw', 'link', 'Link DAW session', { more: 1 }))((t.links || [])[t.linkDef] || (t.links || [])[0])) : '', srcLink(t) ? row('ds-src', SRC_SVG[srcLink(t).site], 'Source link', { small: SRC_SITES[srcLink(t).site], more: 1 }) : '', ro ? '' : row('ds-tm', 'folder', 'Track Menu', { small: [((t.versions || []).length ? plural((t.versions || []).length + 1, 'version') : ''), ((t.links || []).length ? plural((t.links || []).length, 'project file') : '')].filter(Boolean).join(' · '), more: 1 })]),
@@ -25336,6 +25453,7 @@ function dsAct(a, el, id, k) {
     case 'ds-edit': closeModal(); act('edit', { dataset: { id } }); break;
     case 'ds-meta': act('meta-open', { dataset: { id } }); break;
     case 'ds-tm': act('tm-open', { dataset: { id } }); break;
+    case 'ds-aedit': closeModal(); aeOpen(id); break;
     case 'ds-export': if (digitalSong(t)) { act('bulk-export', { dataset: { k: id } }); break; } openModal('expsong', id); break; /* owner: Export opens the export controls */
     case 'ds-move': { const T = targetsMenu([id], 'ds-moveto', ''); if (!T.length) { toast('Make another project first'); break; } near([{ head: 'Move to' }, ...T]); break; }
     case 'ds-moveto': act('bulk-move', el); { const c = dsProj(); if (c && !c.tracks.includes(t.id)) closeModal(); else dsRe(); } break;
@@ -25631,7 +25749,7 @@ const MENU_TOP = new Set(['col', 'play-col', 'col-queue', 'col-pin', 'ctx-delcol
 const MENU_GROUPS = [ /* 12 rows at most: Open, Play, Add to queue, Pin, then these seven, then Delete */
   ['Share', 'share', ['shr-open', 'co-send', 'sp-send', 'co-open', 'sb-ppmenu']],
   ['New edition', 'disc', ['ctx-deluxe', 'ctx-sequel']],
-  ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'pj-conv', 'tl-open', 'ut-open', 'look-open', 'cov-open']],
+  ['Edit', 'edit', ['add-track', 'proj-edit', 'proj-artists', 'pj-conv', 'tl-open', 'ut-open', 'look-open', 'cov-open', 'tighten-open']],
   ['Cover & CD', 'disc', ['cov-export', 'kit-export', 'ctx-editcd', 'ctx-editany', 'lib3d-one']],
   ['Export & files', 'save', ['ctx-disc', 'ctx-dlproj', 'pdir-open', 'pdir-pick', 'pdir-reset', 'cloud-keep']],
   ['Release', 'upload', ['publish', 'ctx-myver', 'ctx-arch', 'proj-undes']],
@@ -25659,7 +25777,7 @@ function projectMenuInner(c) {
   if (c.archived && !isMine(c)) return [{ head: c.name }, { label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }, { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 }, { label: 'New version', act: 'ctx-newver', id: c.id, icon: 'copy' }, { label: 'Unarchive', act: 'ctx-arch', id: c.id, icon: 'save' }, { sep: 1 }, { label: 'Delete', act: 'ctx-delcol', id: c.id, icon: 'trash', danger: 1 }];
   return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(S.view === 'collection' && S.colId === c.id ? [] : [{ label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }]), { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 },
     { label: c.pinned ? 'Unpin' : 'Pin', act: 'col-pin', id: c.id, icon: 'tgpin' }, /* owner: pin from the Library (and the page's top) */
-    { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, ...(dgEditable(c) ? [{ label: 'Remove gaps', act: 'col-nogap', id: c.id, icon: 'next', on: !!c.noGap, tip: 'Every song in the tracklist flows into the next with no silence between them' }] : []), ...(isSongProj(c) && dgEditable(c) ? [{ label: 'Convert to album project…', act: 'pj-conv', id: c.id, icon: 'disc' }] : []), ...(isFolder(c) ? [] : [{ label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }, { label: 'Tracklist settings…', act: 'tl-open', id: c.id, icon: 'sheet' }]), ...(dgEditable(c) ? [{ label: 'Match to an Untitled link…', act: 'ut-open', id: c.id, icon: 'link' }] : []), { sep: 1 },
+    { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, ...(dgEditable(c) ? [{ label: 'Remove gaps', act: 'col-nogap', id: c.id, icon: 'next', on: !!c.noGap, tip: 'Every song in the tracklist flows into the next with no silence between them (playback crossfade). Tighten… edits the audio itself.' }, { label: 'Tighten…', act: 'tighten-open', id: c.id, icon: 'wave', tip: 'Cut the silent start and end of the songs, as new versions' }] : []), ...(isSongProj(c) && dgEditable(c) ? [{ label: 'Convert to album project…', act: 'pj-conv', id: c.id, icon: 'disc' }] : []), ...(isFolder(c) ? [] : [{ label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }, { label: 'Tracklist settings…', act: 'tl-open', id: c.id, icon: 'sheet' }]), ...(dgEditable(c) ? [{ label: 'Match to an Untitled link…', act: 'ut-open', id: c.id, icon: 'link' }] : []), { sep: 1 },
     ...(isFolder(c) && kidsOf(c).length > 1 ? [{ label: 'Split folder…', act: 'fold-split', id: c.id, icon: 'folder' }] : []), ...(isFolder(c) ? [{ label: 'Disband folder', act: 'fold-disband', id: c.id, icon: 'x' }] : []), { label: 'Duplicate', act: 'ctx-dupcol', id: c.id, icon: 'copy' }, ...(isFolder(c) ? [] : [{ label: 'Make deluxe', act: 'ctx-deluxe', id: c.id, icon: 'disc' }]), { label: 'New sequel…', act: 'ctx-sequel', id: c.id, icon: 'plus' }, { sep: 1 },
     ...(isFolder(c) ? [] : [{ label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }]),
     ...(c.covers.length > 1 ? [{ sep: 1 }] : []),
@@ -27689,5 +27807,328 @@ function popEvOut(e) { if (POPX.ev === e) popExit(); }
 { const mainSide = f => function () { if (!POPX.cur) return f.apply(this, arguments); const v = S.view; S.view = POPX.saved || v; try { return f.apply(this, arguments); } finally { S.view = v; } }; renderSide = mainSide(renderSide); sideNavPaint = mainSide(sideNavPaint); } /* the sidebar lights the main area's page */
 /* Messages popped out: its page root (the main area's, or the panel's) */
 function socRoot() { return $('#main > .soc') || (popOn('social') && document.querySelector('#popdesk .popw-body[data-view="social"] > .soc')) || null; }
+/* ===================== Compass Editor: Edit audio (one song) and Tighten (many songs) =====================
+   Edit audio…  (song menu): waveform, trimmer, splitter, key and tempo. Save adds a NEW VERSION tagged "Compass Editor"; Split makes new songs next to
+   the original. The original is never overwritten. Tighten…  (project menu, bulk menu): trims the silent head and tail of every checked song into a new
+   version tagged "Compass Editor", one undo step (Ctrl+Z, the Library undo). Pure Web Audio, OfflineAudio-free DSP in a Worker, Blob and Canvas, so it
+   works in the browser as well as in the desktop app. */
+const AE_THR = Math.pow(10, -50 / 20), AE_KEEP = 0.03; /* -50 dBFS; 30 ms are kept next to the audio when tightening */
+/* the DSP lives in one function so it can run here and, as source text, inside a Worker */
+const AE_DSP = () => {
+  const boxPass = (x, w) => { const n = x.length, h = (w - 1) >> 1, o = new Float32Array(n); let s = 0, c = 0;
+    for (let i = 0; i <= Math.min(h, n - 1); i++) { s += x[i]; c++; }
+    for (let i = 0; i < n; i++) { o[i] = s / c; const a = i + h + 1, b = i - h; if (a < n) { s += x[a]; c++; } if (b >= 0) { s -= x[b]; c--; } }
+    return o; };
+  /* vinyl style: play the samples at `ratio` times the speed (pitch and tempo move together), cubic interpolation */
+  const resample = (chs, ratio) => chs.map(x0 => { let x = x0;
+    if (ratio > 1.01) { const w = Math.max(3, Math.round(ratio) | 1); x = boxPass(boxPass(x, w), w); }
+    const n = x.length, m = Math.max(1, Math.floor(n / ratio)), o = new Float32Array(m);
+    for (let j = 0; j < m; j++) { const p = j * ratio, i = Math.floor(p), f = p - i, a = x[i > 0 ? i - 1 : 0], b = x[i], c = x[i + 1 < n ? i + 1 : n - 1], d = x[i + 2 < n ? i + 2 : n - 1];
+      o[j] = b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
+    return o; });
+  /* WSOLA time stretch: the length becomes alpha times as long, the pitch stays */
+  const wsola = (chs, sr, alpha, prog) => {
+    const nc = chs.length, n = chs[0].length, N = 1 << Math.max(8, Math.round(Math.log2(sr * 0.04))), Hs = N >> 1, D = 4, tol = N >> 2, outLen = Math.max(1, Math.round(n * alpha)), pad = N * 3;
+    const xs = chs.map(x => { const p = new Float32Array(n + pad); p.set(x); return p; }), mono = new Float32Array(n + pad);
+    for (let c = 0; c < nc; c++) for (let i = 0; i < n; i++) mono[i] += chs[c][i] / nc;
+    const nd = Math.floor((n + pad) / D), md = new Float32Array(nd); for (let i = 0; i < nd; i++) { let s = 0; for (let k = 0; k < D; k++) s += mono[i * D + k]; md[i] = s / D; }
+    const win = new Float32Array(N), win0 = new Float32Array(N); for (let i = 0; i < N; i++) { win[i] = .5 - .5 * Math.cos(2 * Math.PI * i / N); win0[i] = i < Hs ? 1 : win[i]; }
+    const out = chs.map(() => new Float32Array(outLen + 2 * N)), ws = new Float32Array(outLen + 2 * N), Ld = Hs / D, td = tol / D, frames = Math.ceil(outLen / Hs) + 1; let prev = 0;
+    for (let k = 0; k < frames; k++) {
+      const op = k * Hs; let pos = 0;
+      if (k > 0) { const ideal = Math.min(n, Math.round(op / alpha)), lo = Math.max(0, ideal - tol), hi = Math.min(n, ideal + tol), tp = prev + Hs;
+        if (tp >= n || hi <= lo) pos = Math.max(0, Math.min(n, ideal));
+        else { const tpd = Math.round(tp / D), id = Math.round(ideal / D); let best = -1e30, bd = id;
+          for (let d = Math.ceil(lo / D); d <= Math.floor(hi / D); d++) { let cr = 0, en = 0; for (let i = 0; i < Ld; i++) { const a = md[d + i]; cr += a * md[tpd + i]; en += a * a; }
+            const sc = cr / Math.sqrt(en + 1e-9) - 1e-7 * Math.abs(d - id); if (sc > best) { best = sc; bd = d; } }
+          let bp = bd * D, bs = -1e30; for (let c = Math.max(lo, bp - D); c <= Math.min(hi, bp + D); c++) { let cr = 0, en = 0; for (let i = 0; i < Hs; i += 2) { const a = mono[c + i]; cr += a * mono[tp + i]; en += a * a; }
+            const sc = cr / Math.sqrt(en + 1e-9) - 1e-7 * Math.abs(c - ideal); if (sc > bs) { bs = sc; bp = c; } }
+          pos = bp; } }
+      const w = k === 0 ? win0 : win; for (let c = 0; c < nc; c++) { const xc = xs[c], oc = out[c]; for (let i = 0; i < N; i++) oc[op + i] += xc[pos + i] * w[i]; }
+      for (let i = 0; i < N; i++) ws[op + i] += w[i];
+      prev = pos; if (prog && (k & 63) === 0) prog(k / frames);
+    }
+    return out.map(o => { const r = new Float32Array(outLen); for (let j = 0; j < outLen; j++) r[j] = o[j] / Math.max(ws[j], 1e-3); return r; });
+  };
+  /* semitones and tempo (1 = 100%). linked: one resample (tempo decides). unlinked: stretch to p/tempo, then resample by p */
+  const process = (chs, sr, semi, tempo, linked, prog) => {
+    prog = prog || (() => { }); const p = Math.pow(2, semi / 12);
+    if (linked) return Math.abs(tempo - 1) < 1e-4 ? chs : resample(chs, tempo);
+    const alpha = p / tempo, rs = Math.abs(p - 1) > 1e-4; let x = chs;
+    if (Math.abs(alpha - 1) > 1e-4) x = wsola(x, sr, alpha, f => prog(f * (rs ? .9 : 1)));
+    if (rs) x = resample(x, p);
+    return x; };
+  return { resample, wsola, process };
+};
+let AE_DSPM = null; const aeDsp = () => AE_DSPM || (AE_DSPM = AE_DSP());
+const AE_PROC = { w: null, rej: null };
+function aeProcess(chs, sr, o, onProg) { /* in a Worker; without one, on this thread */
+  return new Promise((res, rej) => { let w = null, fin = false;
+    const done = f => { if (fin) return; fin = true; AE_PROC.w = AE_PROC.rej = null; try { if (w) w.terminate(); } catch (e) { } f(); };
+    const local = () => done(() => { try { res(aeDsp().process(chs, sr, o.semi, o.tempo, o.linked, onProg)); } catch (e) { rej(e); } });
+    AE_PROC.rej = () => done(() => rej(Object.assign(new Error('cancelled'), { cancelled: true })));
+    try { const src = 'const DSP=(' + AE_DSP.toString() + ')();onmessage=e=>{const d=e.data;try{const out=DSP.process(d.chs,d.sr,d.semi,d.tempo,d.linked,p=>postMessage({prog:p}));postMessage({out},out.map(a=>a.buffer));}catch(err){postMessage({err:String(err)});}};';
+      w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); AE_PROC.w = w; } catch (e) { return local(); }
+    w.onmessage = ev => { const d = ev.data; if (d.prog != null) { if (onProg) onProg(d.prog); } else if (d.err) done(() => rej(new Error(d.err))); else done(() => res(d.out)); };
+    w.onerror = () => { try { w.terminate(); } catch (e) { } w = null; if (!fin) local(); };
+    try { const cp = chs.map(a => a.slice()); w.postMessage({ chs: cp, sr, semi: o.semi, tempo: o.tempo, linked: o.linked }, cp.map(a => a.buffer)); } catch (e) { local(); } }); }
+const aeCancelProc = () => { if (AE_PROC.rej) AE_PROC.rej(); };
+const aeClamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const aeT = (s, d = 3) => { s = Math.max(0, s || 0); let m = Math.floor(s / 60), r = +(s - m * 60).toFixed(d); if (r >= 60) { r -= 60; m++; } return m + ':' + (r < 10 ? '0' : '') + r.toFixed(d); };
+const aeParse = str => { str = String(str || '').trim().replace(',', '.'); if (!str) return NaN; const p = str.split(':'); if (p.length > 3 || p.some(x => x === '' || isNaN(+x))) return NaN; return p.reduce((a, x) => a * 60 + +x, 0); };
+const aeChs = buf => { const o = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) o.push(buf.getChannelData(c).slice()); return o; };
+function aeAB(chs, sr) { const ab = new AudioBuffer({ length: chs[0].length, numberOfChannels: chs.length, sampleRate: sr }); chs.forEach((x, i) => ab.copyToChannel(x, i)); return ab; }
+function aeSilence(chs) { /* first and last sample above -50 dBFS on any channel; null when it is all quiet */
+  const n = chs[0].length; let a = -1, b = -1;
+  for (let i = 0; i < n && a < 0; i++) for (let c = 0; c < chs.length; c++) { const v = chs[c][i]; if (v > AE_THR || v < -AE_THR) { a = i; break; } }
+  if (a < 0) return null; for (let i = n - 1; i >= a && b < 0; i--) for (let c = 0; c < chs.length; c++) { const v = chs[c][i]; if (v > AE_THR || v < -AE_THR) { b = i; break; } }
+  return { first: a, last: b }; }
+function aeSlice(chs, a, b, sr, fade) { const f = Math.min(Math.round(sr * .003), Math.max(0, (b - a) >> 1));
+  return chs.map(x => { const o = x.slice(a, b); if (fade && f > 1) { if (a > 0) for (let i = 0; i < f; i++) o[i] *= i / f; if (b < x.length) for (let i = 0; i < f; i++) o[o.length - 1 - i] *= i / f; } return o; }); }
+/* peaks for drawing: per block the loudest sample and the energy; the raw samples are kept (raw) when the editor needs to zoom in far */
+function aeBuildWave(chs, sr, B, keepRaw) { const n = chs[0].length, nb = Math.max(1, Math.ceil(n / B)), pk = new Float32Array(nb), sq = new Float32Array(nb), nc = chs.length; let peak = 0;
+  for (let b = 0; b < nb; b++) { let m = 0, e = 0; const s1 = Math.min(n, (b + 1) * B); for (let i = b * B; i < s1; i++) for (let c = 0; c < nc; c++) { const v = chs[c][i], a = v < 0 ? -v : v; if (a > m) m = a; e += v * v; } pk[b] = m; sq[b] = e / nc; if (m > peak) peak = m; }
+  return { n, sr, B, pk, sq, peak, chs: keepRaw ? chs : null }; }
+function aeStat(W, s0, s1) { s0 = Math.max(0, s0 | 0); s1 = Math.min(W.n, Math.max(s0 + 1, s1 | 0)); if (s0 >= W.n) return [0, 0];
+  if (W.chs && s1 - s0 < W.B * 4) { let m = 0, e = 0; for (let c = 0; c < W.chs.length; c++) { const x = W.chs[c]; for (let i = s0; i < s1; i++) { const v = x[i], a = v < 0 ? -v : v; if (a > m) m = a; e += v * v; } } return [m, Math.sqrt(e / W.chs.length / (s1 - s0))]; }
+  const b0 = Math.floor(s0 / W.B), b1 = Math.min(W.pk.length, Math.ceil(s1 / W.B)); let m = 0, e = 0; for (let b = b0; b < b1; b++) { if (W.pk[b] > m) m = W.pk[b]; e += W.sq[b]; }
+  return [m, Math.sqrt(e * W.B / Math.max(1, (b1 - b0) * W.B))]; }
+const aeCols = el => { const s = getComputedStyle(el), g = n => s.getPropertyValue(n).trim(); return { body: g('--ae-body'), peak: g('--ae-peak'), dbody: g('--ae-dbody'), dpeak: g('--ae-dpeak'), mid: g('--ae-mid'), hatch: g('--ae-hatch'), tick: g('--ae-tick'), ink: g('--ae-ink2') }; };
+function aeSizeCv(cv) { const dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr)); if (cv.width !== w) cv.width = w; if (cv.height !== h) cv.height = h; return dpr; }
+/* mirrored waveform: the lighter edge is the peak, the solid body the RMS. a..b (seconds) is the part that is kept, the rest is dim and hatched. */
+function aeDrawWave(cv, W, o) { if (!cv.clientWidth || !W) return; const dpr = aeSizeCv(cv), g = cv.getContext('2d'), w = cv.width, h = cv.height, C = o.col || aeCols(cv), mid = h / 2;
+  g.clearRect(0, 0, w, h); const span = o.t1 - o.t0, gain = 0.94 / Math.max(.2, W.peak), a = o.a == null ? -1e9 : o.a, b = o.b == null ? 1e9 : o.b, sr = W.sr;
+  g.fillStyle = C.mid; g.fillRect(0, Math.floor(mid), w, Math.max(1, Math.round(dpr)));
+  for (let x = 0; x < w; x++) { const ta = o.t0 + x / w * span, tb = o.t0 + (x + 1) / w * span; if (tb < 0 || ta > W.n / sr) continue; const [pk, rms] = aeStat(W, Math.floor(ta * sr), Math.ceil(tb * sr)), on = (ta + tb) / 2 >= a && (ta + tb) / 2 <= b;
+    const ph = Math.max(.5 * dpr, pk * gain * mid), rh = Math.min(ph, Math.max(0, rms * gain * mid));
+    g.fillStyle = on ? C.peak : C.dpeak; g.fillRect(x, mid - ph, 1, ph * 2); g.fillStyle = on ? C.body : C.dbody; g.fillRect(x, mid - rh, 1, rh * 2); }
+  const hatch = (x0, x1) => { x0 = Math.max(0, x0); x1 = Math.min(w, x1); if (x1 - x0 < 1) return; g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, h); g.clip(); g.strokeStyle = C.hatch; g.lineWidth = Math.max(1, 1.4 * dpr); g.beginPath();
+    for (let x = x0 - h; x < x1 + h; x += 8 * dpr) { g.moveTo(x, h); g.lineTo(x + h, 0); } g.stroke(); g.restore(); };
+  if (o.a != null) hatch(0, (a - o.t0) / span * w); if (o.b != null) hatch((b - o.t0) / span * w, w); }
+function aeDrawRuler(cv, t0, t1) { if (!cv.clientWidth) return; const dpr = aeSizeCv(cv), g = cv.getContext('2d'), C = aeCols(cv), w = cv.width, h = cv.height, span = t1 - t0; g.clearRect(0, 0, w, h);
+  const steps = [.01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600], pxs = w / dpr / span; let st = steps.find(s => s * pxs >= 90) || 600; const dec = st < .1 ? 2 : st < 1 ? 1 : 0;
+  g.fillStyle = C.ink; g.strokeStyle = C.tick; g.lineWidth = Math.max(1, dpr); g.font = `${Math.round(13 * dpr)}px Arial, sans-serif`; g.textBaseline = 'middle';
+  for (let t = Math.ceil(t0 / st) * st; t <= t1 + st; t += st) { const x = Math.round((t - t0) / span * w); g.beginPath(); g.moveTo(x + .5, h * .62); g.lineTo(x + .5, h); g.stroke(); g.fillText(aeT(t, dec), x + 4 * dpr, h * .36); }
+  const sub = st / 5; g.globalAlpha = .6; for (let t = Math.ceil(t0 / sub) * sub; t <= t1; t += sub) { const x = Math.round((t - t0) / span * w); g.beginPath(); g.moveTo(x + .5, h * .82); g.lineTo(x + .5, h); g.stroke(); } g.globalAlpha = 1; }
+
+/* ---------- the editor (one song) ---------- */
+const AE = { el: null, id: null, src: null, proc: null, view: { t0: 0, span: 1 }, inT: 0, outT: 0, head: 0, rhead: 0, splits: [], linked: false, semi: 0, tempo: 1, active: 'src', pl: null, ctx: null, ptrs: new Map(), drag: null, pinch: null, busy: false, armed: 0, raf: 0, keys: null };
+const aeIdent = () => !AE.linked ? (Math.abs(AE.semi) < 1e-4 && Math.abs(AE.tempo - 1) < 1e-4) : Math.abs(AE.tempo - 1) < 1e-4;
+const aeTrimmed = () => AE.src && (AE.inT > 0.0005 || AE.outT < AE.src.dur - 0.0005);
+const aeDirty = () => aeTrimmed() || !aeIdent() || AE.splits.length > 0;
+const aeSig = () => JSON.stringify([+AE.inT.toFixed(4), +AE.outT.toFixed(4), +AE.semi.toFixed(3), +AE.tempo.toFixed(4), AE.linked]);
+const aeFresh = () => !!AE.proc && AE.proc.sig === aeSig();
+const aeQ = s => AE.el && AE.el.querySelector(s);
+function aeHTML(t) { const stems = typeof stemsOpen === 'function', bpm = t.bpm > 0;
+  return `<div class="ae-box" role="document">
+  <header class="ae-top"><div class="ae-ttl"><b>Edit audio</b><span class="ae-song">${esc(dispTitle(t))}</span><small>Editing: ${esc(dsVerName(dsCur(t)))}. Save adds a new version; the original stays as it is.</small></div>
+    <div class="ae-topb">${stems ? `<button class="ae-btn" data-ae="stems" title="Split this song into stems">${ico('wave', 16)}<span>Split stems…</span></button>` : ''}<button class="ae-btn ae-x" data-ae="close" title="Close (Esc)" aria-label="Close">${ico('x', 18)}<span>Close</span></button></div></header>
+  <div class="ae-body">
+  <section class="ae-bar">
+    <button class="ae-btn pri ae-big" data-ae="play" id="ae-play" title="Play or pause (Space)"><span class="ae-pic">${ico('play', 20)}</span><span class="ae-ptx">Play</span><kbd>Space</kbd></button>
+    <div class="ae-clock" aria-live="off"><b id="ae-now">0:00.000</b><span> / </span><i id="ae-len">0:00.000</i></div>
+    <div class="ae-grp" role="group" aria-label="Zoom"><span class="ae-gl">Zoom</span><button class="ae-btn" data-ae="zout" title="Zoom out (-, or Ctrl + mouse wheel)" aria-label="Zoom out">&minus;</button><button class="ae-btn" data-ae="zin" title="Zoom in (+, or Ctrl + mouse wheel, or pinch)" aria-label="Zoom in">+</button><button class="ae-btn" data-ae="zfit" title="Show the whole song (0)">Fit</button><button class="ae-btn" data-ae="zsel" title="Zoom to the selection (Z)">Selection <kbd>Z</kbd></button></div>
+    <button class="ae-btn" data-ae="auto" title="Put the trim handles at the first and last sound above -50 dBFS">Auto-trim silence</button>
+  </section>
+  <section class="ae-lane">
+    <canvas class="ae-ruler" id="ae-ruler" aria-hidden="true"></canvas>
+    <div class="ae-wave" id="ae-wave" role="img" aria-label="Waveform of the song. Blue is kept, grey hatched is trimmed away. Click to move the playhead."><canvas class="ae-cv" id="ae-cv"></canvas><div class="ae-marks" id="ae-marks"></div>
+      <div class="ae-h in" data-hd="in" title="Drag: start of the song. Set at the playhead with I"><span class="ae-tl"></span><i></i></div><div class="ae-h out" data-hd="out" title="Drag: end of the song. Set at the playhead with O"><span class="ae-tl"></span><i></i></div>
+      <div class="ae-head" id="ae-head"><span id="ae-headl">0:00.000</span></div></div>
+    <div class="ae-scr" id="ae-scr" aria-hidden="true"><div class="ae-thumb" id="ae-thumb"></div></div>
+  </section>
+  <div class="ae-cols">
+  <section class="ae-card"><h3>Trim</h3><p class="ae-hint">Drag the large tabs on the waveform, type a time, or use the playhead.</p>
+    <div class="ae-trim"><div class="ae-tg"><label>Start<input class="ae-time" id="ae-in" inputmode="decimal" value="0:00.000" aria-label="Start time, m:ss.ms" autocomplete="off" spellcheck="false"></label><button class="ae-btn" data-ae="setin" title="Start at the playhead (I)">Set to playhead <kbd>I</kbd></button></div>
+      <div class="ae-tg"><label>End<input class="ae-time" id="ae-out" inputmode="decimal" value="0:00.000" aria-label="End time, m:ss.ms" autocomplete="off" spellcheck="false"></label><button class="ae-btn" data-ae="setout" title="End at the playhead (O)">Set to playhead <kbd>O</kbd></button></div></div>
+    <p class="ae-kept" id="ae-kept"></p></section>
+  <section class="ae-card"><h3>Split</h3><p class="ae-hint">Move the playhead, add a split point, then split. Each part becomes its own song next to this one.</p>
+    <div class="ae-marklist" id="ae-marklist"></div>
+    <div class="ae-row"><button class="ae-btn" data-ae="addsplit" title="Add a split point at the playhead (S)">Add split point <kbd>S</kbd></button><button class="ae-btn pri" data-ae="dosplit" id="ae-dosplit" title="Make the parts into songs">Split here</button><button class="ae-btn" data-ae="clrsplit" id="ae-clrsplit" title="Remove all split points">Clear</button></div></section>
+  </div>
+  <section class="ae-card ae-kt"><div class="ae-kth"><h3>Key and tempo</h3><button class="ae-btn ae-link" data-ae="link" id="ae-link" aria-pressed="false" title="Linked: pitch and speed change together, like a record. Unlinked: each on its own (time stretch).">${ico('link', 16)}<span>Link pitch and speed</span><em id="ae-linkst">Off</em></button></div>
+    <div class="ae-ctl"><label for="ae-semi">Pitch (semitones)</label><input type="range" class="ae-rng" id="ae-semi" min="-12" max="12" step="1" value="0" aria-label="Pitch in semitones"><input class="ae-num" id="ae-semin" type="number" min="-12" max="12" step="0.1" value="0" aria-label="Semitones"><button class="ae-btn sm" data-ae="rsemi" title="Reset pitch">Reset</button></div>
+    <div class="ae-ctl"><label for="ae-tempo">Tempo (%)</label><input type="range" class="ae-rng" id="ae-tempo" min="50" max="200" step="0.5" value="100" aria-label="Tempo in percent"><input class="ae-num" id="ae-tempon" type="number" min="50" max="200" step="0.1" value="100" aria-label="Tempo percent"><button class="ae-btn sm" data-ae="rtempo" title="Reset tempo">Reset</button></div>
+    ${bpm ? `<div class="ae-ctl"><label for="ae-bpm">Target BPM <small>(now ${esc(String(t.bpm))})</small></label><span class="ae-fill"></span><input class="ae-num" id="ae-bpm" type="number" min="${Math.round(t.bpm * .5)}" max="${Math.round(t.bpm * 2)}" step="0.1" value="${t.bpm}" aria-label="Target BPM"><button class="ae-btn sm" data-ae="rtempo" title="Reset tempo">Reset</button></div>` : ''}
+    <div class="ae-row"><button class="ae-btn pri" data-ae="apply" id="ae-apply" title="Render the trim, key and tempo so you can listen">Apply</button><span class="ae-status" id="ae-status" role="status"></span><span class="ae-prog" id="ae-prog" hidden><i></i></span><button class="ae-btn" data-ae="cancelproc" id="ae-cancelproc" hidden>Cancel</button></div>
+    <div class="ae-reslane" id="ae-reslane" hidden><div class="ae-reshd"><b>Result</b><span id="ae-resinfo"></span></div><div class="ae-wave ae-rwave" id="ae-rwave"><canvas class="ae-cv" id="ae-rcv"></canvas><div class="ae-head" id="ae-rhead"><span id="ae-rheadl">0:00.000</span></div></div></div>
+  </section>
+  </div>
+  <footer class="ae-foot"><div class="ae-seg" role="group" aria-label="Listen to"><button class="ae-btn on" data-ae="lane-src" id="ae-lsrc" aria-pressed="true">Original</button><button class="ae-btn" data-ae="lane-res" id="ae-lres" aria-pressed="false" disabled title="Press Apply first">Result</button></div>
+    <span class="ae-fill"></span><button class="ae-btn" data-ae="close" id="ae-cancel">Cancel</button><button class="ae-btn pri ae-big" data-ae="save" id="ae-save" title="Render a WAV and add it as a new version (Ctrl+S)" disabled>Save as new version</button></footer></div>`; }
+function aeKeyDown(e) { if (!AE.el) return; const el = e.target, tag = el && el.tagName, typing = tag === 'TEXTAREA' || (tag === 'INPUT' && el.type !== 'range');
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (typing) el.blur(); aeAskClose(); return; }
+  if (typing) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } e.stopPropagation(); return; }
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey; let used = true;
+  if (mod && k === 's') aeSave(); else if (mod) used = false; else if (e.key === ' ' && tag !== 'BUTTON') aeToggle(); else if (k === 's') aeAddSplit(); else if (k === 'i') aeSetIn(AE.head); else if (k === 'o') aeSetOut(AE.head); else if (k === 'z') aeZoomSel();
+  else if (k === '+' || k === '=') aeZoom(.5); else if (k === '-') aeZoom(2); else if (k === '0') aeFit(); else if (e.key === 'Home') aeSeek(0); else if (e.key === 'End') aeSeek(AE.src.dur);
+  else if (e.key === 'ArrowLeft' && tag !== 'INPUT') aeSeek(AE.head - (e.shiftKey ? 5 : .5)); else if (e.key === 'ArrowRight' && tag !== 'INPUT') aeSeek(AE.head + (e.shiftKey ? 5 : .5)); else used = false;
+  if (used) { e.preventDefault(); e.stopImmediatePropagation(); } else e.stopPropagation(); }
+async function aeOpen(id) { const t0 = trk(id); if (!t0) return; if (AE.el) return; closeCtx();
+  if (dsRO(t0) || t0.co) return toast('This song can’t be edited here. It is read only.');
+  if (S.playing) toggle();
+  const blob = await DB.get(keyOf(t0)).catch(() => null) || await DB.get(t0.id).catch(() => null); if (!blob) return toast('The audio file for ' + dispTitle(t0) + ' isn’t on this device, so it can’t be edited.');
+  if (blob.size > 400e6) return toast('This file is too big to edit here.');
+  toast('Reading the song…'); let buf; try { buf = await decodeAny(await blob.arrayBuffer()); } catch (e) { return toast('Compass Music Player can’t read the audio in ' + dispTitle(t0) + '.'); }
+  const t = trk(id); if (!t || AE.el) return; const chs = aeChs(buf), sr = buf.sampleRate, dur = buf.length / sr;
+  Object.assign(AE, { id, src: { chs, sr, dur, ab: aeAB(chs, sr), W: aeBuildWave(chs, sr, 128, true), ext: t.ext || extOf(blob, '') }, proc: null, view: { t0: 0, span: dur }, inT: 0, outT: dur, head: 0, rhead: 0, splits: [], linked: false, semi: 0, tempo: 1, active: 'src', pl: null, busy: false, armed: 0 });
+  const el = document.createElement('div'); el.className = 'aeo'; el.id = 'aeo'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Edit audio'); el.innerHTML = aeHTML(t); document.body.appendChild(el); AE.el = el;
+  aeWire(); AE.keys = aeKeyDown; addEventListener('keydown', AE.keys, true); aeSetKT({}); aeLayout(); aeDraw(); aeUpd(); const f = aeQ('[data-ae="play"]'); if (f) f.focus({ preventScroll: true }); }
+function aeWire() { const el = AE.el, w = aeQ('#ae-wave');
+  el.addEventListener('click', e => { const b = e.target.closest('[data-ae]'); if (!b || b.disabled) return; aeAct(b.dataset.ae, b, e); });
+  w.addEventListener('pointerdown', aeDown); w.addEventListener('pointermove', aeMove); w.addEventListener('pointerup', aeUp); w.addEventListener('pointercancel', aeUp);
+  w.addEventListener('wheel', e => { e.preventDefault(); const r = w.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) aeZoom(e.deltaY < 0 ? .8 : 1.25, AE.view.t0 + (e.clientX - r.left) / r.width * AE.view.span); else aePan((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / r.width * AE.view.span * 1.2); }, { passive: false });
+  const rw = aeQ('#ae-rwave'); rw.addEventListener('pointerdown', e => { rw.setPointerCapture(e.pointerId); const mv = ev => { if (!AE.proc) return; const r = rw.getBoundingClientRect(); AE.rhead = aeClamp((ev.clientX - r.left) / r.width, 0, 1) * AE.proc.dur; if (AE.pl && AE.pl.lane === 'res') aePlay(AE.rhead); aeHeadPos(); }; mv(e); rw.onpointermove = mv; rw.onpointerup = () => { rw.onpointermove = null; }; });
+  const scr = aeQ('#ae-scr'); scr.addEventListener('pointerdown', e => { scr.setPointerCapture(e.pointerId); const mv = ev => { const r = scr.getBoundingClientRect(); aeView(aeClamp((ev.clientX - r.left) / r.width, 0, 1) * AE.src.dur - AE.view.span / 2, AE.view.span); }; mv(e); scr.onpointermove = mv; scr.onpointerup = () => { scr.onpointermove = null; }; });
+  const on = (id, ev, fn) => aeQ(id).addEventListener(ev, fn);
+  on('#ae-semi', 'input', e => aeSetKT({ semi: +e.target.value })); on('#ae-semin', 'change', e => aeSetKT({ semi: +e.target.value })); on('#ae-tempo', 'input', e => aeSetKT({ tempo: +e.target.value / 100 })); on('#ae-tempon', 'change', e => aeSetKT({ tempo: +e.target.value / 100 }));
+  const bp = aeQ('#ae-bpm'); if (bp) bp.addEventListener('change', e => { const t = trk(AE.id); if (t && t.bpm > 0 && +e.target.value > 0) aeSetKT({ tempo: +e.target.value / t.bpm }); });
+  on('#ae-in', 'change', e => { const v = aeParse(e.target.value); if (!isNaN(v)) aeSetIn(v); aeUpd(); }); on('#ae-out', 'change', e => { const v = aeParse(e.target.value); if (!isNaN(v)) aeSetOut(v); aeUpd(); });
+  AE.ro = new ResizeObserver(() => { aeLayout(); aeDraw(); }); AE.ro.observe(w); AE.raf = requestAnimationFrame(aeTick); }
+function aeAct(a, b, e) { switch (a) {
+  case 'close': return aeAskClose(); case 'play': return aeToggle(); case 'zin': return aeZoom(.5); case 'zout': return aeZoom(2); case 'zfit': return aeFit(); case 'zsel': return aeZoomSel(); case 'auto': return aeAuto();
+  case 'setin': return aeSetIn(AE.head); case 'setout': return aeSetOut(AE.head); case 'addsplit': return aeAddSplit(); case 'dosplit': return aeSplit(); case 'clrsplit': AE.splits = []; aeLayout(); return aeUpd();
+  case 'delsplit': AE.splits.splice(+b.dataset.i, 1); aeLayout(); return aeUpd();
+  case 'link': return aeSetKT({ linked: !AE.linked }); case 'rsemi': return aeSetKT(AE.linked ? { semi: 0 } : { semi: 0 }); case 'rtempo': return aeSetKT({ tempo: 1 });
+  case 'apply': return aeApply().catch(() => { }); case 'cancelproc': return aeCancelProc(); case 'save': return aeSave();
+  case 'lane-src': AE.active = 'src'; aeStop(); return aeUpd(); case 'lane-res': if (AE.proc) { AE.active = 'res'; aeStop(); } return aeUpd();
+  case 'stems': if (typeof stemsOpen === 'function') { const id = AE.id; aeClose(); stemsOpen(id); } return; } }
+/* geometry */
+const aeX = t => (t - AE.view.t0) / AE.view.span * (aeQ('#ae-wave').clientWidth || 1);
+function aeView(t0, span) { const d = AE.src.dur; span = aeClamp(span, Math.min(d, .02), d); t0 = aeClamp(t0, 0, Math.max(0, d - span)); AE.view = { t0, span }; aeLayout(); aeDraw(); }
+function aeZoom(f, around) { const v = AE.view, c = around != null ? around : v.t0 + v.span / 2, span = aeClamp(v.span * f, Math.min(AE.src.dur, .02), AE.src.dur), k = (c - v.t0) / v.span; aeView(c - k * span, span); }
+const aePan = dt => aeView(AE.view.t0 + dt, AE.view.span); const aeFit = () => aeView(0, AE.src.dur);
+function aeZoomSel() { const a = AE.inT, b = AE.outT, s = Math.max(.02, b - a), m = s * .04; aeView(a - m, s + 2 * m); }
+function aeLayout() { if (!AE.el) return; const w = aeQ('#ae-wave'), W = w.clientWidth, d = AE.src.dur, V = AE.view, hin = aeQ('.ae-h.in'), hout = aeQ('.ae-h.out'), hw = hin.offsetWidth || 18;
+  const vis = t => t >= V.t0 - 1e-6 && t <= V.t0 + V.span + 1e-6; hin.style.left = (aeX(AE.inT) - hw) + 'px'; hout.style.left = aeX(AE.outT) + 'px'; hin.style.visibility = vis(AE.inT) ? '' : 'hidden'; hout.style.visibility = vis(AE.outT) ? '' : 'hidden';
+  aeQ('.ae-h.in .ae-tl').textContent = aeT(AE.inT); aeQ('.ae-h.out .ae-tl').textContent = aeT(AE.outT);
+  const mk = aeQ('#ae-marks'); while (mk.children.length > AE.splits.length) mk.lastChild.remove(); while (mk.children.length < AE.splits.length) { const m = document.createElement('div'); m.className = 'ae-sp'; m.innerHTML = '<b data-hd="split" title="Split point. Drag to move; double-click to remove"><span class="ae-tl"></span></b>'; mk.appendChild(m); }
+  [...mk.children].forEach((m, i) => { const t = AE.splits[i]; m.style.left = aeX(t) + 'px'; m.style.display = vis(t) ? '' : 'none'; m.firstChild.dataset.i = i; m.querySelector('.ae-tl').textContent = aeT(t); });
+  const th = aeQ('#ae-thumb'); th.style.left = (V.t0 / d * 100) + '%'; th.style.width = Math.max(4, V.span / d * 100) + '%'; aeHeadPos(); }
+function aeDraw() { if (!AE.el) return; const V = AE.view, C = aeCols(AE.el); aeDrawWave(aeQ('#ae-cv'), AE.src.W, { t0: V.t0, t1: V.t0 + V.span, a: AE.inT, b: AE.outT, col: C }); aeDrawRuler(aeQ('#ae-ruler'), V.t0, V.t0 + V.span);
+  if (AE.proc) aeDrawWave(aeQ('#ae-rcv'), AE.proc.W, { t0: 0, t1: AE.proc.dur, col: C }); }
+function aeHeadPos() { if (!AE.el) return; const h = aeQ('#ae-head'), W = aeQ('#ae-wave').clientWidth, x = aeX(AE.head), inView = x >= -2 && x <= W + 2;
+  h.style.transform = `translateX(${x}px)`; h.style.visibility = inView ? '' : 'hidden'; h.classList.toggle('flip', x > W - 110); aeQ('#ae-headl').textContent = aeT(AE.head);
+  if (AE.proc) { const rh = aeQ('#ae-rhead'), rw = aeQ('#ae-rwave').clientWidth, rx = AE.rhead / AE.proc.dur * rw; rh.style.transform = `translateX(${rx}px)`; rh.classList.toggle('flip', rx > rw - 110); aeQ('#ae-rheadl').textContent = aeT(AE.rhead); }
+  const cur = AE.active === 'res' && AE.proc ? AE.rhead : AE.head; aeQ('#ae-now').textContent = aeT(cur); aeQ('#ae-len').textContent = aeT(AE.active === 'res' && AE.proc ? AE.proc.dur : AE.src.dur); }
+function aeUpd() { if (!AE.el) return; const d = AE.src.dur, t = trk(AE.id), busy = AE.busy;
+  aeQ('#ae-in').value = aeT(AE.inT); aeQ('#ae-out').value = aeT(AE.outT); aeQ('#ae-kept').innerHTML = `Kept <b>${aeT(AE.outT - AE.inT)}</b> of ${aeT(d)}${aeTrimmed() ? `<span> &middot; cut ${aeT(AE.inT)} from the start and ${aeT(d - AE.outT)} from the end</span>` : ''}`;
+  const sp = AE.splits.slice().sort((a, b) => a - b); aeQ('#ae-marklist').innerHTML = sp.length ? sp.map((x, i) => `<span class="ae-chip"><i></i>${aeT(x)}<button data-ae="delsplit" data-i="${AE.splits.indexOf(x)}" aria-label="Remove split point ${aeT(x)}" title="Remove this split point">${ico('x', 12)}</button></span>`).join('') : '<span class="ae-none">No split points yet</span>';
+  const ds = aeQ('#ae-dosplit'); ds.textContent = sp.length ? 'Split into ' + (sp.length + 1) + ' songs' : 'Split here'; ds.disabled = busy || !sp.length; aeQ('#ae-clrsplit').disabled = !sp.length;
+  const sem = aeQ('#ae-semi'), tmp = aeQ('#ae-tempo'); sem.value = AE.semi; aeQ('#ae-semin').value = +AE.semi.toFixed(2); tmp.value = AE.tempo * 100; aeQ('#ae-tempon').value = +(AE.tempo * 100).toFixed(2); const bp = aeQ('#ae-bpm'); if (bp && t) bp.value = +(t.bpm * AE.tempo).toFixed(2);
+  const lk = aeQ('#ae-link'); lk.setAttribute('aria-pressed', AE.linked); lk.classList.toggle('on', AE.linked); aeQ('#ae-linkst').textContent = AE.linked ? 'On' : 'Off'; aeQ('#ae-semi').step = AE.linked ? '0.1' : '1';
+  const change = aeTrimmed() || !aeIdent(), fresh = aeFresh(); aeQ('#ae-apply').disabled = busy || !change; aeQ('#ae-save').disabled = busy || !change;
+  const st = aeQ('#ae-status'); if (!busy) st.textContent = !change ? 'Nothing to apply yet. Trim, or change key or tempo.' : fresh ? 'Result ready. Listen with Play, then save.' : AE.proc ? 'Changed since the last result. Press Apply to hear it.' : 'Press Apply to render and listen. Nothing plays live.';
+  st.classList.toggle('stale', !busy && change && !fresh);
+  const rl = aeQ('#ae-reslane'); rl.hidden = !AE.proc; aeQ('#ae-lres').disabled = !AE.proc; if (!AE.proc && AE.active === 'res') AE.active = 'src'; aeQ('#ae-lsrc').classList.toggle('on', AE.active === 'src'); aeQ('#ae-lres').classList.toggle('on', AE.active === 'res'); aeQ('#ae-lsrc').setAttribute('aria-pressed', AE.active === 'src'); aeQ('#ae-lres').setAttribute('aria-pressed', AE.active === 'res');
+  if (AE.proc) aeQ('#ae-resinfo').innerHTML = `${aeT(AE.proc.dur, 2)} <span>(was ${aeT(AE.outT - AE.inT, 2)} after trimming)</span>${fresh ? '' : ' <em>out of date</em>'}`;
+  const pl = !!AE.pl; aeQ('#ae-play .ae-pic').innerHTML = ico(pl ? 'pause' : 'play', 20); aeQ('#ae-play .ae-ptx').textContent = pl ? 'Pause' : 'Play'; aeHeadPos(); }
+function aeSetKT(o) { if ('linked' in o) AE.linked = !!o.linked; if ('semi' in o && isFinite(o.semi)) AE.semi = aeClamp(+o.semi, -12, 12); if ('tempo' in o && isFinite(o.tempo)) AE.tempo = aeClamp(+o.tempo, .5, 2);
+  if (AE.linked) { if ('tempo' in o && !('semi' in o)) AE.semi = 12 * Math.log2(AE.tempo); else AE.tempo = aeClamp(Math.pow(2, AE.semi / 12), .5, 2); }
+  if (AE.el) aeUpd(); }
+function aeSetIn(t) { AE.inT = aeClamp(t, 0, AE.outT - .01); aeLayout(); aeDraw(); aeUpd(); } function aeSetOut(t) { AE.outT = aeClamp(t, AE.inT + .01, AE.src.dur); aeLayout(); aeDraw(); aeUpd(); }
+function aeAddSplit(t) { t = t == null ? AE.head : t; if (t <= AE.inT + .02 || t >= AE.outT - .02) return toast('Put the playhead inside the kept part to add a split point'); if (AE.splits.some(x => Math.abs(x - t) < .02)) return; AE.splits.push(t); AE.splits.sort((a, b) => a - b); aeLayout(); aeUpd(); }
+function aeAuto() { const s = aeSilence(AE.src.chs); if (!s) return toast('This song is quieter than -50 dBFS all the way through, so there is nothing to trim to.'); const sr = AE.src.sr;
+  AE.inT = s.first / sr; AE.outT = Math.min(AE.src.dur, (s.last + 1) / sr); aeLayout(); aeDraw(); aeUpd(); toast(`Trimmed ${(AE.inT).toFixed(2)} s from the start and ${(AE.src.dur - AE.outT).toFixed(2)} s from the end`); }
+function aeSeek(t) { const lane = AE.active === 'res' && AE.proc ? 'res' : 'src'; if (lane === 'res') AE.rhead = aeClamp(t, 0, AE.proc.dur); else AE.head = aeClamp(t, 0, AE.src.dur); if (AE.pl) aePlay(lane === 'res' ? AE.rhead : AE.head); aeHeadPos(); }
+/* pointer handling on the waveform: handles, split markers, the playhead, two-finger pinch */
+function aeDown(e) { const w = e.currentTarget, r = w.getBoundingClientRect(); AE.ptrs.set(e.pointerId, e.clientX); try { w.setPointerCapture(e.pointerId); } catch (x) { }
+  if (AE.ptrs.size === 2) { const [a, b] = [...AE.ptrs.values()]; AE.pinch = { d: Math.abs(a - b) || 1, span: AE.view.span, c: AE.view.t0 + ((a + b) / 2 - r.left) / r.width * AE.view.span }; AE.drag = null; return; }
+  const hd = e.target.closest('[data-hd]'); if (hd) { AE.drag = { k: hd.dataset.hd, i: +hd.dataset.i, el: hd }; hd.classList.add('drag'); } else { AE.drag = { k: 'head' }; AE.active = AE.active === 'res' && AE.proc ? 'src' : AE.active; aeSeek(AE.view.t0 + (e.clientX - r.left) / r.width * AE.view.span); }
+  e.preventDefault(); }
+function aeMove(e) { if (!AE.ptrs.has(e.pointerId)) return; AE.ptrs.set(e.pointerId, e.clientX); const w = e.currentTarget, r = w.getBoundingClientRect();
+  if (AE.pinch && AE.ptrs.size >= 2) { const [a, b] = [...AE.ptrs.values()], d = Math.abs(a - b) || 1, span = aeClamp(AE.pinch.span * AE.pinch.d / d, Math.min(AE.src.dur, .02), AE.src.dur), k = ((a + b) / 2 - r.left) / r.width; aeView(AE.pinch.c - k * span, span); return; }
+  const D = AE.drag; if (!D) return; const t = AE.view.t0 + (e.clientX - r.left) / r.width * AE.view.span;
+  if (D.k === 'in') { AE.inT = aeClamp(t, 0, AE.outT - .01); aeLayout(); aeDraw(); aeUpd(); } else if (D.k === 'out') { AE.outT = aeClamp(t, AE.inT + .01, AE.src.dur); aeLayout(); aeDraw(); aeUpd(); }
+  else if (D.k === 'split') { AE.splits[D.i] = aeClamp(t, AE.inT + .02, AE.outT - .02); aeLayout(); aeUpd(); } else aeSeek(t); }
+function aeUp(e) { AE.ptrs.delete(e.pointerId); if (AE.ptrs.size < 2) AE.pinch = null; if (!AE.ptrs.size) { if (AE.drag && AE.drag.el) AE.drag.el.classList.remove('drag'); if (AE.drag && AE.drag.k === 'split') AE.splits.sort((a, b) => a - b); AE.drag = null; aeLayout(); aeUpd(); } }
+/* playback (Web Audio buffer source; the result lane plays the rendered buffer) */
+function aeStop() { const p = AE.pl; AE.pl = null; if (p) { p.node.onended = null; try { p.node.stop(); } catch (e) { } } if (AE.el) aeUpd(); }
+function aePlay(from) { const res = AE.active === 'res' && AE.proc, lane = res ? AE.proc : AE.src, end = res ? lane.dur : AE.outT; const old = AE.pl; AE.pl = null; if (old) { old.node.onended = null; try { old.node.stop(); } catch (e) { } }
+  if (from == null || from >= end - .02 || (!res && from < AE.inT)) from = res ? 0 : AE.inT; const ctx = AE.ctx || (AE.ctx = new (window.AudioContext || window.webkitAudioContext)()); ctx.resume();
+  const n = ctx.createBufferSource(); n.buffer = lane.ab; n.connect(ctx.destination); n.start(0, from, Math.max(.01, end - from)); const p = { node: n, t0: ctx.currentTime, from, end, lane: res ? 'res' : 'src' }; AE.pl = p;
+  n.onended = () => { if (AE.pl !== p) return; AE.pl = null; if (res) AE.rhead = end; else AE.head = end; aeUpd(); }; aeUpd(); }
+function aeToggle() { if (AE.pl) return aeStop(); const res = AE.active === 'res' && AE.proc; aePlay(res ? AE.rhead : AE.head); }
+function aeTick() { if (!AE.el) return; AE.raf = requestAnimationFrame(aeTick); const p = AE.pl; if (!p || !AE.ctx) return; const t = Math.min(p.end, p.from + AE.ctx.currentTime - p.t0);
+  if (p.lane === 'res') AE.rhead = t; else { AE.head = t; const V = AE.view; if (t > V.t0 + V.span || t < V.t0) aeView(t - V.span * .1, V.span); } aeHeadPos(); }
+/* render: trim, then key and tempo, in a Worker */
+async function aeApply() { if (AE.busy) return; const S0 = AE.src, sr = S0.sr; AE.busy = true; aeStop(); const st = aeQ('#ae-status'), pg = aeQ('#ae-prog'), cn = aeQ('#ae-cancelproc'); st.textContent = 'Rendering…'; pg.hidden = false; cn.hidden = false; pg.firstChild.style.width = '0%'; aeUpd();
+  try { let chs = aeSlice(S0.chs, Math.floor(AE.inT * sr), Math.min(S0.chs[0].length, Math.ceil(AE.outT * sr)), sr, true); const sig = aeSig();
+    if (!aeIdent()) chs = await aeProcess(chs, sr, { semi: AE.semi, tempo: AE.tempo, linked: AE.linked }, f => { if (AE.el) pg.firstChild.style.width = Math.round(f * 100) + '%'; });
+    if (!AE.el) return; AE.proc = { chs, sr, dur: chs[0].length / sr, ab: aeAB(chs, sr), W: aeBuildWave(chs, sr, 128, true), sig }; AE.active = 'res'; AE.rhead = 0; AE.busy = false; pg.hidden = true; cn.hidden = true; aeUpd(); aeLayout(); aeDraw(); return AE.proc;
+  } catch (e) { AE.busy = false; if (!AE.el) return; pg.hidden = true; cn.hidden = true; aeUpd(); if (e && e.cancelled) { st.textContent = 'Cancelled.'; } else { st.textContent = 'That didn’t render. ' + (e && e.message || ''); } throw e; } }
+const aeBits = ext => /^(wav|flac|aif|aiff)$/i.test(ext || '') ? 24 : 16;
+function aeWavOf(chs, sr, ext) { return encWav(aeAB(chs, sr), aeBits(ext)); }
+function aeReload(t) { if (S.cur !== t.id) return; const was = S.playing; try { Engine.load(t); if (was) Engine.play(); preloadNext(); } catch (e) { } }
+async function aeSave() { if (AE.busy || !AE.el) return; if (aeIdent() && !aeTrimmed()) return toast('Nothing to save yet. Trim, or change key or tempo first.');
+  try { if (!aeFresh()) await aeApply(); } catch (e) { return; } if (!AE.proc) return; const P = AE.proc; AE.busy = true; aeUpd(); const st = aeQ('#ae-status'); st.textContent = 'Saving…'; await new Promise(r => setTimeout(r, 30));
+  const parts = []; if (aeTrimmed()) parts.push('Trimmed'); if (!aeIdent()) { if (AE.linked) parts.push(Math.round(AE.tempo * 100) + '% speed'); else { if (Math.abs(AE.semi) > 1e-4) parts.push((AE.semi > 0 ? '+' : '') + +AE.semi.toFixed(1) + ' st'); if (Math.abs(AE.tempo - 1) > 1e-4) parts.push(+(AE.tempo * 100).toFixed(1) + '% tempo'); } }
+  const name = parts.join(', ') || 'Edited'; let blob; try { blob = aeWavOf(P.chs, P.sr, AE.src.ext); } catch (e) { AE.busy = false; aeUpd(); return toast('The audio couldn’t be rendered.'); }
+  const id = cowId(AE.id), t = trk(id); if (!t) { AE.busy = false; return; } const v = await verAddBlob(t, blob, { name, origin: 'Compass Editor', active: true }); save(); aeReload(t); refresh(); if (UI.modal && UI.modal.kind === 'details') dsRe();
+  AE.saved = v.id; AE.busy = false; toast(`Saved a new version of ${dispTitle(t)}: ${name} (${fmt(v.dur)}). The original is untouched.`); aeClose(); return v; }
+/* split: every part becomes a real song with its own file, placed after the original in its project */
+async function aeSplit() { if (AE.busy || !AE.splits.length) return; const t = trk(AE.id); if (!t) return; AE.busy = true; aeStop(); aeUpd(); await new Promise(r => setTimeout(r, 30));
+  const sr = AE.src.sr, cut = [AE.inT, ...AE.splits.slice().sort((a, b) => a - b), AE.outT], out = [];
+  for (let i = 0; i < cut.length - 1; i++) { const a = Math.round(cut[i] * sr), b = Math.round(cut[i + 1] * sr), chs = aeSlice(AE.src.chs, a, b, sr, true); out.push({ blob: aeWavOf(chs, sr, AE.src.ext), dur: (b - a) / sr }); }
+  const here = S.view === 'collection' ? col(S.colId) : null, c = cowInC(here, t.id) ? here : cowHomes(t.id)[0] || null, made = []; let at = t;
+  LU.hold = true; try { for (let i = 0; i < out.length; i++) { const nt = { ...JSON.parse(JSON.stringify(t)), id: uid(), title: `${t.title} (Part ${i + 1})`, versions: [], ver: null, added: Date.now(), dur: out[i].dur, ext: 'wav', links: [], file: true };
+      nt.ver = nt.id; ['dupOf', 'instOf', 'altOf', 'tmIn', 'tmGroups', 'plays', 'listened', 'lastPlayed', 'firstPlayed', 'noGap', 'origin', 'bpmAuto'].forEach(k => Reflect.deleteProperty(nt, k)); const url = URL.createObjectURL(out[i].blob); await DB.put(nt.id, out[i].blob); srcs[nt.id] = url;
+      S.tracks.splice(S.tracks.indexOf(at) + 1, 0, nt); at = nt; made.push(nt);
+      if (c) { for (const k of ['tracks', 'cuts', 'inst', 'alt']) { const arr = c[k]; if (!Array.isArray(arr)) continue; const ix = arr.indexOf(i ? made[i - 1].id : t.id); if (ix >= 0) { arr.splice(ix + 1, 0, nt.id); if (k === 'tracks' && hasDiscs(c)) { c.discOf = c.discOf || {}; c.discOf[nt.id] = discOf(c, i ? made[i - 1].id : t.id); } break; } } } } } finally { LU.hold = false; }
+  queueAnalysis(made.map(m => m.id)); altMap.m = null; save(); refresh(); AE.busy = false; toast(`Split into ${made.length} songs: ${made.map(m => dispTitle(m)).join(', ')}. Ctrl+Z undoes it.`); AE.splitMade = made.map(m => m.id); aeClose(); return made; }
+function aeAskClose() { if (AE.busy && AE_PROC.w) { aeCancelProc(); return; } if (AE.busy) return; if (aeDirty() && !AE.armed) { AE.armed = 1; const b = aeQ('#ae-cancel'); if (b) b.textContent = 'Discard changes?'; toast('You have changes that aren’t saved. Close again to discard them.'); setTimeout(() => { AE.armed = 0; const b2 = aeQ('#ae-cancel'); if (b2) b2.textContent = 'Cancel'; }, 4000); return; } aeClose(); }
+function aeClose() { if (!AE.el) return; aeCancelProc(); aeStop(); cancelAnimationFrame(AE.raf); if (AE.ro) AE.ro.disconnect(); removeEventListener('keydown', AE.keys, true); AE.el.remove(); AE.el = null; AE.src = AE.proc = null; AE.busy = false; AE.ptrs.clear(); if (AE.ctx) { try { AE.ctx.close(); } catch (e) { } AE.ctx = null; } }
+
+/* ---------- Tighten: trim the silent head and tail of many songs at once, as new versions ---------- */
+const AT = { el: null, rows: [], colId: null, busy: false, cancel: false, scan: 0, keys: null };
+const atSec = s => (s < 10 ? s.toFixed(2) : s.toFixed(1)) + ' s';
+async function aeScan(t) { const blob = await DB.get(keyOf(t)).catch(() => null) || await DB.get(t.id).catch(() => null); if (!blob) throw new Error('The audio file isn’t on this device'); if (blob.size > 400e6) throw new Error('Too big');
+  const buf = await decodeAny(await blob.arrayBuffer()), chs = aeChs(buf), n = buf.length, sr = buf.sampleRate, sil = aeSilence(chs), W = aeBuildWave(chs, sr, 256, false);
+  if (!sil) return { n, sr, dur: n / sr, W, silent: true, aS: 0, bS: n }; const k = Math.round(AE_KEEP * sr), aS = Math.max(0, sil.first - k), bS = Math.min(n, sil.last + 1 + k); return { n, sr, dur: n / sr, W, aS, bS }; }
+function atRowHTML(r) {
+  return `<div class="at-row ${r.on ? 'on' : ''} st-${r.st}" data-r="${r.id}"><label class="at-ck"><input type="checkbox" ${r.on ? 'checked' : ''} ${r.st === 'ok' ? '' : 'disabled'} data-atck="${r.id}" aria-label="Tighten ${esc(r.title)}"><span class="at-box" aria-hidden="true">${ico('check', 16)}</span></label>
+    <div class="at-nm"><b>${esc(r.title)}</b><small>${r.st === 'wait' ? 'Reading…' : r.st === 'err' ? esc(r.err || 'Can’t be read') : r.st === 'silent' ? 'All quiet (below -50 dBFS). Left as it is.' : r.st === 'tight' ? 'Already tight. Nothing to cut.' : `${aeT(r.dur, 1)} &rarr; ${aeT(r.dur - r.lossH - r.lossT, 1)}`}</small></div>
+    <div class="at-wv"><canvas class="at-cv" data-atcv="${r.id}" aria-label="Waveform of ${esc(r.title)}"></canvas><span class="at-l h" hidden></span><span class="at-l t" hidden></span></div>
+    <div class="at-lose"><b>${r.st === 'ok' ? '&minus;' + atSec(r.lossH + r.lossT) : '&ndash;'}</b><small>${r.st === 'ok' ? `head ${atSec(r.lossH)} &middot; tail ${atSec(r.lossT)}` : ''}</small></div></div>`; }
+const atSel = () => AT.rows.filter(r => r.on && r.st === 'ok');
+function atDrawRow(r) { const cv = AT.el && AT.el.querySelector(`[data-atcv="${CSS.escape(r.id)}"]`); if (!cv || !r.W) return; aeDrawWave(cv, r.W, { t0: 0, t1: r.dur, a: r.st === 'ok' ? r.aS / r.sr : null, b: r.st === 'ok' ? r.bS / r.sr : null, col: AT.cols || (AT.cols = aeCols(AT.el)) });
+  const wv = cv.parentElement, W = cv.clientWidth, hd = wv.querySelector('.at-l.h'), tl = wv.querySelector('.at-l.t'); if (r.st !== 'ok') { hd.hidden = tl.hidden = true; return; }
+  const hx = r.aS / r.n * W, tx = (r.n - r.bS) / r.n * W; hd.textContent = '−' + atSec(r.lossH); tl.textContent = '−' + atSec(r.lossT); hd.hidden = hx < 62; tl.hidden = tx < 62; hd.style.width = hx + 'px'; tl.style.width = tx + 'px'; }
+function atUpd() { if (!AT.el) return; const sel = atSel(), tot = sel.reduce((s, r) => s + r.lossH + r.lossT, 0), b = AT.el.querySelector('#at-go'), scanning = AT.rows.some(r => r.st === 'wait');
+  b.textContent = 'Tighten ' + sel.length + (sel.length === 1 ? ' song' : ' songs'); b.disabled = !sel.length || AT.busy; AT.el.querySelector('#at-sum').innerHTML = scanning ? 'Reading the songs…' : sel.length ? `<b>${atSec(tot)}</b> of silence comes off ${sel.length === 1 ? 'one song' : sel.length + ' songs'}. Unchecked songs stay exactly as they are.` : 'Nothing is checked.';
+  AT.rows.forEach(r => { const row = AT.el.querySelector(`[data-r="${CSS.escape(r.id)}"]`); if (row) row.classList.toggle('on', r.on); }); }
+async function aeTightenOpen(ids, colId) { if (AT.el || AE.el) return; closeCtx(); const c = colId && col(colId); if (c && !dgEditable(c)) return toast('This project can’t be changed here.');
+  const list = [...new Set(ids)].map(trk).filter(t => t && !t.co && !isVerifiedRO(ownerCol(t))); if (!list.length) return toast('There are no songs to tighten here.');
+  if (S.playing) { /* the songs are changed under it: stop first */ toggle(); }
+  AT.rows = list.map(t => ({ id: t.id, title: dispTitle(t), st: 'wait', on: true })); AT.colId = c ? c.id : null; AT.busy = false; AT.cancel = false; AT.cols = null; const scan = ++AT.scan;
+  const el = document.createElement('div'); el.className = 'aeo aet'; el.id = 'aet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Tighten');
+  el.innerHTML = `<div class="ae-box at-box2"><header class="ae-top"><div class="ae-ttl"><b>Tighten${c ? ' &middot; ' + esc(c.name) : ''}</b><span class="ae-song">Cut the silent start and end of each song</span><small>Anything quieter than -50 dBFS at the start or end goes; 30 ms stays next to the music. Each song gets a new version, tagged Compass Editor.</small></div><div class="ae-topb"><button class="ae-btn ae-x" data-at="close" title="Close (Esc)" aria-label="Close">${ico('x', 18)}<span>Close</span></button></div></header>
+    <div class="ae-body"><div class="at-tools"><button class="ae-btn sm" data-at="all">Select all</button><button class="ae-btn sm" data-at="none">Select none</button><span class="ae-fill"></span><span class="at-key"><i class="k1"></i>kept <i class="k2"></i>cut</span></div>
+    <div class="at-list" id="at-list">${AT.rows.map(atRowHTML).join('')}</div>
+    ${c ? `<label class="at-gap"><input type="checkbox" id="at-gap" ${c.noGap ? 'checked' : ''}><span class="at-box" aria-hidden="true">${ico('check', 16)}</span><span><b>Also crossfade playback (Remove gaps)</b><small>Tighten edits the audio itself. Remove gaps leaves the files alone and overlaps the end of one song with the start of the next while it plays. Use either, or both.</small></span></label>` : ''}</div>
+    <footer class="ae-foot at-foot"><p class="at-sum" id="at-sum" role="status"></p><div class="at-prog" id="at-prog" hidden><div class="ae-prog"><i></i></div><span id="at-pt"></span></div><span class="ae-fill"></span><button class="ae-btn" data-at="cancel" id="at-cancel">Cancel</button><button class="ae-btn pri ae-big" data-at="go" id="at-go" disabled>Tighten</button></footer></div>`;
+  document.body.appendChild(el); AT.el = el; el.addEventListener('click', e => { const b = e.target.closest('[data-at]'); if (!b || b.disabled) return; const a = b.dataset.at; if (a === 'close' || a === 'cancel') atClose(); else if (a === 'go') aeTightenGo(); else if (a === 'all' || a === 'none') { AT.rows.forEach(r => { if (r.st === 'ok') r.on = a === 'all'; }); AT.rows.forEach(r => { const i = el.querySelector(`[data-atck="${CSS.escape(r.id)}"]`); if (i) i.checked = r.on; }); atUpd(); } });
+  el.addEventListener('change', e => { const i = e.target.closest('[data-atck]'); if (i) { const r = AT.rows.find(x => x.id === i.dataset.atck); if (r) { r.on = i.checked; atUpd(); } } else if (e.target.id === 'at-gap' && AT.colId) act('col-nogap', { dataset: { id: AT.colId } }); });
+  AT.keys = e => { if (!AT.el) return; if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); atClose(); } else if (!/^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName || '') || e.ctrlKey || e.metaKey) e.stopPropagation(); }; addEventListener('keydown', AT.keys, true);
+  AT.ro = new ResizeObserver(() => { AT.cols = null; AT.rows.forEach(atDrawRow); }); AT.ro.observe(el.querySelector('#at-list')); atUpd();
+  for (const r of AT.rows) { if (AT.scan !== scan || !AT.el) return; const t = trk(r.id); try { const s = await aeScan(t); Object.assign(r, s); r.lossH = s.aS / s.sr; r.lossT = (s.n - s.bS) / s.sr; r.st = s.silent ? 'silent' : r.lossH + r.lossT < .01 ? 'tight' : 'ok'; if (r.st !== 'ok') r.on = false; } catch (e) { r.st = 'err'; r.on = false; r.err = e.message; }
+    if (!AT.el) return; const row = AT.el.querySelector(`[data-r="${CSS.escape(r.id)}"]`); if (row) { row.outerHTML = atRowHTML(r); atDrawRow(r); } atUpd(); await new Promise(x => setTimeout(x, 0)); }
+  if (AT.el) { atUpd(); AT.rows.forEach(atDrawRow); } }
+async function aeTightenGo() { if (AT.busy || !AT.el) return; const todo = atSel(); if (!todo.length) return; AT.busy = true; AT.cancel = false; const c = AT.colId && col(AT.colId), P = AT.el.querySelector('#at-prog'), bar = P.querySelector('i'), pt = AT.el.querySelector('#at-pt'), go = AT.el.querySelector('#at-go'), cn = AT.el.querySelector('#at-cancel');
+  AT.el.querySelector('#at-sum').hidden = true; P.hidden = false; go.hidden = true; cn.textContent = 'Cancel'; AT.el.querySelectorAll('input').forEach(i => { i.disabled = true; }); AT.el.querySelectorAll('[data-at="all"],[data-at="none"]').forEach(b => { b.disabled = true; });
+  const res = []; let lost = 0;
+  try { for (let i = 0; i < todo.length; i++) { const r = todo[i]; if (AT.cancel) break; pt.textContent = `Tightening ${i + 1} of ${todo.length}: ${r.title}`; bar.style.width = (i / todo.length * 100) + '%'; await new Promise(x => setTimeout(x, 0));
+      const t = trk(r.id), blob = await DB.get(keyOf(t)).catch(() => null) || await DB.get(t.id).catch(() => null); if (!blob) throw new Error(r.title + ' has no audio file here'); if (AT.cancel) break;
+      const buf = await decodeAny(await blob.arrayBuffer()), chs = aeChs(buf), sil = aeSilence(chs); if (!sil || AT.cancel) { if (AT.cancel) break; continue; } const k = Math.round(AE_KEEP * buf.sampleRate), a = Math.max(0, sil.first - k), b = Math.min(buf.length, sil.last + 1 + k);
+      const out = aeSlice(chs, a, b, buf.sampleRate, false), wav = aeWavOf(out, buf.sampleRate, t.ext || extOf(blob, '')); res.push({ id: r.id, blob: wav, loss: (buf.length - (b - a)) / buf.sampleRate }); lost += (buf.length - (b - a)) / buf.sampleRate; }
+  } catch (e) { AT.busy = false; atReset(); return toast('Tighten stopped: ' + (e.message || 'something went wrong') + '. Nothing was changed.'); }
+  if (AT.cancel) { AT.busy = false; atReset(); return toast('Cancelled. Nothing was changed.'); }
+  pt.textContent = 'Saving the new versions…'; bar.style.width = '100%'; cn.disabled = true; await new Promise(x => setTimeout(x, 0)); const made = [];
+  LU.hold = true; try { for (const x of res) { const id = c ? cowId(x.id, c) : x.id, t = trk(id); if (!t) continue; const v = await verAddBlob(t, x.blob, { name: 'Tightened', origin: 'Compass Editor', active: true }); made.push([t.id, v.id]); } } finally { LU.hold = false; }
+  save(); made.forEach(([id]) => { const t = trk(id); if (t) aeReload(t); }); refresh(); AT.made = made; AT.lost = lost; AT.busy = false; const n = made.length; atClose(true);
+  toast(`Tightened ${n} ${n === 1 ? 'song' : 'songs'}: ${atSec(lost)} of silence removed. Ctrl+Z undoes it.`); return made; }
+function atReset() { if (!AT.el) return; AT.el.querySelector('#at-prog').hidden = true; AT.el.querySelector('#at-sum').hidden = false; AT.el.querySelector('#at-go').hidden = false; AT.el.querySelector('#at-cancel').disabled = false; AT.el.querySelector('#at-cancel').textContent = 'Cancel';
+  AT.el.querySelectorAll('[data-atck]').forEach(i => { const r = AT.rows.find(x => x.id === i.dataset.atck); i.disabled = !(r && r.st === 'ok'); }); AT.el.querySelectorAll('#at-gap,[data-at="all"],[data-at="none"]').forEach(b => { b.disabled = false; }); atUpd(); }
+function atClose(force) { if (!AT.el) return; if (AT.busy && !force) { AT.cancel = true; const pt = AT.el.querySelector('#at-pt'); if (pt) pt.textContent = 'Cancelling…'; return; } AT.scan++; if (AT.ro) AT.ro.disconnect(); removeEventListener('keydown', AT.keys, true); AT.el.remove(); AT.el = null; AT.busy = false; }
 </script>
 <script src="page/calls.js"></script>
