@@ -6180,11 +6180,12 @@ const hubSeekTo = x => new Promise(res => { const t = setTimeout(res, 1500); aud
 const hubSleep = ms => new Promise(r => setTimeout(r, ms));
 async function hubCall(m, p, b) { const C = CLD(); if (!C) throw new Error('Sign in first'); let r; try { r = await C.json(m, p, b); } catch (e) { r = { ok: false, error: String(e.message || e) }; } if (!r || !r.ok) throw new Error((r && r.error) || 'Connect failed'); return r.data; }
 async function hubStart() { if (HUB.on || !CLD()) return; HUB.on = true; const g = ++HUB.gen;
-  try { hubApply(await hubCall('POST', '/v1/hub/register', { deviceId: HUB.id, name: hubName(), kind: 'desktop', os: hubOs(), sync: hubSyncOn(), canPlay: hubSyncOn(), canOpenDaw: hubSyncOn() && (!!(window.tpDesktop && tpDesktop.proj) || !!UI.cloudTest) })); } catch (e) { HUB.on = false; return; }
+  try { hubApply(await hubCall('POST', '/v1/hub/register', { deviceId: HUB.id, name: hubName(), kind: 'desktop', os: hubOs(), sync: hubSyncOn(), canPlay: hubSyncOn(), canOpenDaw: hubSyncOn() && (!!(window.tpDesktop && tpDesktop.proj) || !!UI.cloudTest) })); } catch (e) { HUB.on = false; HUB.err = String(e.message || e); return; } HUB.err = '';
   (async () => { let fails = 0; while (HUB.on && g === HUB.gen) { if (!CLD()) { HUB.on = false; break; }
     try { hubApply(await hubCall('GET', '/v1/hub?device=' + encodeURIComponent(HUB.id) + '&v=' + HUB.v + '&wait=20')); fails = 0; }
     catch (e) { if (/Register/.test(e.message)) { HUB.on = false; setTimeout(hubStart, 1000); break; } fails++; await hubSleep(Math.min(30000, 2000 * fails)); } } })(); }
 function hubStop() { if (HUB.on) hubCall('POST', '/v1/hub/bye', { device: HUB.id }).catch(() => {}); HUB.on = false; HUB.gen++; HUB.snap = null; renderBar(); }
+function hubRetry() { HUB.err = ''; hubResync(); toast('Connecting to your other devices…'); }
 function hubResync() { HUB.on = false; HUB.gen++; HUB.snap = null; HUB.follow = null; renderBar(); hubStart(); } /* Playback sync switched: register again with the new setting */
 setInterval(() => { if (!HUB.on && CLD()) hubStart(); else if (HUB.on && !CLD()) hubStop(); if (HUB.on && S.playing && !hubRemote()) hubPush(false); }, 10000);
 function hubApply(s) { if (!s || !s.devices) return; const was = HUB.snap, R0 = was && was.active; HUB.snap = s; HUB.v = s.v || HUB.v; if (s.now) hubSkew(s.now);
@@ -6353,7 +6354,7 @@ function hubMenu(el) { if (!hubSyncOn()) { const r = el.getBoundingClientRect();
   const s = HUB.snap, R = hubRemote(), others = ((s && s.devices) || []).filter(d => !d.self && d.online && d.canPlay && d.sync !== false);
   const items = [{ head: 'Play on' }, { label: 'This computer' + (R ? '' : ' · playing here'), act: 'hub-here', icon: R ? 'list' : 'check' },
     ...others.map(d => ({ label: d.name + (d.near ? ' (this computer)' : '') + (R && R.d.id === d.id ? (R.s.paused ? ' · paused' : ' · playing') : ''), act: 'hub-to', id: d.id, icon: 'devices' }))];
-  if (!others.length) items.push({ label: HUB.on ? 'No other devices are online' : 'Sign in to play on your other devices', disabled: true });
+  if (!others.length) { if (HUB.on) items.push({ label: 'No other devices are online', disabled: true }); else if (!CLD()) items.push({ label: 'Sign in to play on your other devices', disabled: true }); else items.push({ label: 'Can\'t reach your other devices' + (HUB.err ? ': ' + HUB.err : ''), disabled: true }, { label: 'Try again', act: 'hub-retry', icon: 'refresh' }); }
   const r = el.getBoundingClientRect(); ctxMenu(r.right - 260, r.top - 12 - items.length * 40, items); }
 async function hubTo(id) { const d = hubDev(id), R = hubRemote(); if (!d || (R && R.d.id === id)) return; let args;
   // position + at (server time it was read): the target adds what plays meanwhile; this one keeps playing until the target has started
@@ -24236,7 +24237,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'toggle': if (!hubCtl('toggle')) toggle(); break;
     case 'prev': if (!hubCtl('prev')) step(-1); break;
     case 'next': if (!hubCtl('next')) step(1); break;
-    case 'hub-devs': hubMenu(el); break; case 'hub-settings': closeCtx(); S.view = 'settings'; refresh(); break; case 'hub-sync-on': S.prefs.hubSync = true; save(); closeCtx(); hubResync(); toast('Playback sync is on'); if (onPage('settings')) pageRedraw('settings'); break; case 'hub-to': hubTo(id); break; case 'hub-here': hubHere(); break; // bh-connect
+    case 'hub-devs': hubMenu(el); break; case 'hub-retry': closeCtx(); hubRetry(); break; case 'hub-settings': closeCtx(); S.view = 'settings'; refresh(); break; case 'hub-sync-on': S.prefs.hubSync = true; save(); closeCtx(); hubResync(); toast('Playback sync is on'); if (onPage('settings')) pageRedraw('settings'); break; case 'hub-to': hubTo(id); break; case 'hub-here': hubHere(); break; // bh-connect
     case 'rep': { const R = hubRemote(); if (R) { const m = { off: 'all', all: 'one', one: 'off' }[R.s.repeat || 'off']; hubCtl('repeat', { mode: m }); toast(m === 'all' ? 'Repeat album' : m === 'one' ? 'Repeat this song' : 'Repeat off'); break; } } S.rep = !S.rep ? 'all' : S.rep === 'all' ? 'one' : false; save(); refresh(); toast(S.rep === 'all' ? 'Repeat album' : S.rep === 'one' ? 'Repeat this song' : 'Repeat off'); break;
     case 'edit': openDrawer(id); break;
     case 'tr-rename': renameTrack(id); break;
