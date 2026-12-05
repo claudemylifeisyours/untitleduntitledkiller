@@ -218,7 +218,7 @@ const launch = async () => {
     await ev(id => { S.cd.artPng[id].day = '2026-01-01'; const L = S.cd.designs[id].art.art.layers.find(l => l.sm === 'title'); L.text = 'Changed again'; save(); }, id); await ev(() => saveNow()); await wait(id => S.cd.artPng[id].day !== '2026-01-01', id, 20000);
     pg2 = await pngOf(); ok(pg2.n === 2 && pg2.R.src !== pg.R.src, 'on another day a changed cover adds a new dated file', pg2.names);
     await ev(() => { dwOpen(true); drwGo(''); }); await sleep(500); /* the one app-wide Content Drawer (the Creator has no drawer of its own) */
-    ok(await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.k).filter(k => /^T:/.test(k)).join() === 'T:projects,T:albums,T:acov,T:cds,T:vinyls'), 'the Content Drawer opens on its projects, then its types: Projects, Albums, Album Covers, CDs, Vinyls');
+    ok(await ev(() => [...$$('#cdrgrid .cdr-a')].map(t => t.dataset.k).filter(k => /^T:/.test(k)).join() === 'T:projects,T:albums,T:acov,T:psd,T:cds,T:vinyls'), 'the Content Drawer opens on its projects, then its types: Projects, Albums, Album Covers, CDs, Vinyls');
     await w.locator('#cdrgrid .cdr-a[data-k="T:acov"]').dblclick(); await sleep(300); await w.locator(`#cdrgrid .cdr-a[data-k="${id}/tyacov"]`).dblclick(); await sleep(500);
     ok(await ev(() => [...$$('#cdrcrumbs .cdr-crumb')].map(b => b.textContent).join(' / ')) === `Content Drawer / Album Covers / ${name}` && await ev(() => $$('#cdrgrid .cdr-a[data-kind="a"]').length) === 2, 'Album Covers › <project> holds the saved PNGs');
     await shot('drawer-album-covers');
@@ -245,22 +245,22 @@ const launch = async () => {
     ok(await ev(id => /Projects/.test($('.cdh-main h2').textContent) && !!$(`.cdh-main .cdf[data-act="cdh-proj"][data-id="${id}"], .cdh-main .cdf-stack[data-act="cdh-proj"][data-id="${id}"]`), id), 'it lists projects; each opens its Creator screen');
     await shot('creator-home');
     await w.locator(`.cdh-main [data-act="cdh-proj"][data-id="${id}"]`).first().click(); await sleep(900);
-    const pj = await ev(() => ({ h: [...$$('.cdp-sec > h3')].map(h => [...h.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()).textContent.trim()), crumbs: $('.cdh-crumbs').textContent, covers: [...$('.cdp-sec[data-sec="covers"]').querySelectorAll('.cdf')].map(t => t.dataset.act) }));
-    ok(pj.h.join() === 'CDs,Vinyls,Covers' && pj.crumbs.includes(name), 'a project shows CDs, Vinyls and Covers, CDs first (owner; the sections can be dragged into any order)', pj);
-    ok(pj.covers[0] === 'cdh-art' && pj.covers.filter(a => a === 'cdh-png').length === 2 && pj.covers.includes('cdh-cov') && pj.covers[pj.covers.length - 1] === 'cdh-psdadd', 'Covers: the cover art, the project covers, the Album Covers PNGs and Add PSD or AI…', pj.covers);
-    await ev(() => { S.prefs.cdpOrder = ['covers', 'cds', 'vinyls']; renderMain(); }); await sleep(400); /* Covers on top for the rest (the order is the user's choice) */
+    const pj = await ev(() => ({ h: [...$$('.cdp-sec > h3')].map(h => [...h.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()).textContent.trim()), crumbs: $('.cdh-crumbs').textContent, covers: [...$('.cdp-sec[data-sec="covers"]').querySelectorAll('.cdf')].map(t => t.dataset.act), adds: $$('.cdp .cdp-new').length, plus: $$('.cdp-sec > h3 .cdp-plus').length }));
+    ok(pj.h.join() === 'CDs,Vinyls,Covers,Photoshop & Illustrator' && pj.crumbs.includes(name) && !pj.adds && pj.plus === 4, 'a project shows CDs, Vinyls, Covers and Photoshop & Illustrator, CDs first, each with + in its heading and no + tiles (owner; the sections can be dragged into any order)', pj);
+    ok(pj.covers[0] === 'cdh-art' && pj.covers.filter(a => a === 'cdh-png').length === 2 && pj.covers.includes('cdh-cov'), 'Covers: the cover art, the project covers and the Album Covers PNGs', pj.covers);
+    await ev(() => { S.prefs.cdpOrder = ['covers', 'cds', 'vinyls', 'psd']; renderMain(); }); await sleep(400); /* Covers on top for the rest (the order is the user's choice) */
     /* a PSD with its thumbnail (image resource 1036), and an AI file */
     const jpg = Buffer.from(await ev(() => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#1b4f8a'; x.fillRect(0, 0, 160, 160); x.fillStyle = '#fff'; x.font = 'bold 44px Arial'; x.fillText('PSD', 32, 96); return c.toDataURL('image/jpeg').split(',')[1]; }), 'base64');
     const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; }, u16 = n => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; };
     const res = Buffer.concat([Buffer.from('8BIM'), u16(1036), Buffer.from([0, 0]), u32(28 + jpg.length), Buffer.alloc(28), jpg, Buffer.alloc((28 + jpg.length) % 2)]);
     const psdF = path.join(TMP, 'Night Cover.psd'), aiF = path.join(TMP, 'Logo Art.ai'); fs.writeFileSync(psdF, Buffer.concat([Buffer.from('8BPS'), u16(1), Buffer.alloc(6), u16(3), u32(3000), u32(3000), u16(8), u16(3), u32(0), u32(res.length), res, u32(0), u16(0)])); fs.writeFileSync(aiF, '%PDF-1.5\n%AI test\n');
     await ev(([id, d]) => { col(id).dataDir = d; }, [id, DATA]);
-    await w.locator('.cdp [data-act="cdh-psdadd"]').click(); await sleep(300); { const fc = w.waitForEvent('filechooser'); await w.locator('#ctx .ctx-i[data-act="cdh-psdcopy"]').click(); await (await fc).setFiles(psdF); } await wait(id => (col(id).psds || []).length === 1, id, 10000); await sleep(500);
+    await w.locator('.cdp .cdp-plus[data-act="cdh-psdadd"]').scrollIntoViewIfNeeded(); await sleep(400); await w.locator('.cdp .cdp-plus[data-act="cdh-psdadd"]').click(); await sleep(300); { const fc = w.waitForEvent('filechooser'); await w.locator('#ctx .ctx-i[data-act="cdh-psdcopy"]').click(); await (await fc).setFiles(psdF); } await wait(id => (col(id).psds || []).length === 1, id, 10000); await sleep(500);
     const ps1 = await ev(id => { const p = col(id).psds[0]; return { ...p, img: !!srcs[p.thumb], tile: !!$(`.cdp .cdf[data-act="cdh-psd"][data-k="${p.id}"] img`) }; }, id);
     ok(fs.existsSync(path.join(DATA, 'Covers', 'Night Cover.psd')) && ps1.how === 'copy' && ps1.path === path.join(DATA, 'Covers', 'Night Cover.psd'), 'Copy a PSD into the Project: it goes to the project’s data folder (Covers)', ps1);
     ok(ps1.w === 3000 && ps1.img && ps1.tile, 'its size and its own thumbnail (read from the file) show', ps1);
-    ok(await ev(([id, t]) => drwPathTxt(col(id), drwTypeFolder('acov', col(id)).id) === 'Album Covers / ' + col(id).name && drwAssets(col(id)).some(a => a.src === t && a.type === 'psd' && drwIn(col(id), a) === 'tyacov'), [id, ps1.thumb]), 'the Content Drawer shows it in Album Covers › <project>');
-    await w.locator('.cdp [data-act="cdh-psdadd"]').click(); await sleep(300); await w.locator('#ctx .ctx-i[data-act="cdh-psdlink"]').click(); await sleep(400); await w.locator('#m-ask').fill(aiF); await w.locator('#modal [data-act="ask-ok"]').click(); await wait(id => (col(id).psds || []).length === 2, id, 8000); await sleep(400);
+    ok(await ev(([id, t]) => drwPathTxt(col(id), drwTypeFolder('psd', col(id)).id) === 'Photoshop & Illustrator / ' + col(id).name && drwAssets(col(id)).some(a => a.src === t && a.type === 'psd' && drwIn(col(id), a) === 'typsd'), [id, ps1.thumb]), 'the Content Drawer shows it in Photoshop & Illustrator › <project>');
+    await w.locator('.cdp .cdp-plus[data-act="cdh-psdadd"]').scrollIntoViewIfNeeded(); await sleep(400); await w.locator('.cdp .cdp-plus[data-act="cdh-psdadd"]').click(); await sleep(300); await w.locator('#ctx .ctx-i[data-act="cdh-psdlink"]').click(); await sleep(400); await w.locator('#m-ask').fill(aiF); await w.locator('#modal [data-act="ask-ok"]').click(); await wait(id => (col(id).psds || []).length === 2, id, 8000); await sleep(400);
     const ai = await ev(id => { const p = col(id).psds[1]; return { ...p, badge: ($(`.cdp .cdf[data-k="${p.id}"] .cdp-badge`) || {}).textContent }; }, id);
     ok(ai.how === 'link' && ai.path === aiF && ai.badge === 'AI', 'Find and Link: an Illustrator file is linked where it is (its path kept)', ai);
     const cvId = await ev(id => col(id).covers[0].id, id);
@@ -268,13 +268,13 @@ const launch = async () => {
     await w.locator('#ctxsub .ctx-i', { hasText: 'Night Cover.psd' }).click(); await sleep(500);
     ok(await ev(([id, cv]) => srcLinkOf(col(id), 'cover:' + cv) && srcLinkOf(col(id), 'cover:' + cv).name === 'Night Cover.psd' && /Night Cover\.psd/.test($(`.cdp .cdf[data-k="${cv}"] small`).textContent), [id, cvId]), 'an image in Covers is linked to its PSD, and says so');
     await ev(() => { window.__t = []; const t0 = toast; window.toast = m => { window.__t.push(m); return t0(m); }; });
-    await w.locator(`.cdp .cdf[data-act="cdh-psd"][data-k="${ps1.id}"] .ico`).click(); await sleep(300);
+    await w.locator(`.cdp .cdf[data-act="cdh-psd"][data-k="${ps1.id}"] .ico`).scrollIntoViewIfNeeded(); await sleep(400); await w.locator(`.cdp .cdf[data-act="cdh-psd"][data-k="${ps1.id}"] .ico`).click(); await sleep(300);
     ok(await w.locator('#ctx .ctx-i', { hasText: 'Open in Photoshop' }).count() === 1, 'a PSD offers Open in Photoshop');
     await w.locator('#ctx .ctx-i', { hasText: 'Open in Photoshop' }).click(); await sleep(400);
     ok(await ev(() => psdCanOpen() || window.__t.some(m => /needs the next Compass Music Player installer/.test(m))), 'until the shell can open it, it says the next installer is needed', await ev(() => window.__t));
     const aiM = path.join(TMP, 'moved', 'Logo Art.ai'); fs.mkdirSync(path.dirname(aiM)); fs.renameSync(aiF, aiM); await ev(() => { UI.psdCk = null; renderMain(); }); await sleep(1200);
     ok(await ev(p => { const t = $(`.cdp .cdf[data-k="${p}"]`); return !!t && t.classList.contains('gone') && /Missing/.test(t.textContent); }, ai.id), 'a moved linked file shows as Missing');
-    await w.locator(`.cdp .cdf[data-act="cdh-psd"][data-k="${ai.id}"] .ico`).click(); await sleep(300); await w.locator('#ctx .ctx-i', { hasText: 'Find It…' }).click(); await sleep(400);
+    await w.locator(`.cdp .cdf[data-act="cdh-psd"][data-k="${ai.id}"] .ico`).scrollIntoViewIfNeeded(); await sleep(400); await w.locator(`.cdp .cdf[data-act="cdh-psd"][data-k="${ai.id}"] .ico`).click(); await sleep(300); await w.locator('#ctx .ctx-i', { hasText: 'Find It…' }).click(); await sleep(400);
     await w.locator('#m-ask').fill(aiM); await w.locator('#modal [data-act="ask-ok"]').click(); await sleep(400);
     ok(await ev(([id, p, f]) => col(id).psds.find(x => x.id === p).path === f, [id, ai.id, aiM]), 'Find It… links it again where it is now');
     await ev(() => window.scrollTo(0, 0)); await shot('creator-project');

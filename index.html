@@ -1076,7 +1076,7 @@ body[data-view="cdplayer"] #main { background: radial-gradient(120% 85% at 50% 2
 .psd-home { align-self: center; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--ink2); margin-right: 4px; } .psd-home:hover { background: var(--hover); color: var(--ink); }
 .cdp .cdf-th { position: relative; } .cdh-main { right: 8px; top: 8px; z-index: 2; font-size: 11px; letter-spacing: .04em; }
 .cdp-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 34px; } .cdp-row > .cdp-sec { flex: 0 1 auto; min-width: 0; } .cdp-row > .cdp-sec > .cdf-grid { display: flex; flex-wrap: wrap; } .cdp-row > .cdp-sec > .cdf-grid > .cdf { width: 190px; flex: none; }
-.cdp-sec { margin: 0 0 30px; } .cdp-sec > h3 { margin: 0 0 14px; font-size: 19px; font-weight: 700; color: var(--ink); } .cdp-sec > h3 small { font-size: 14px; font-weight: 500; } /* bh-cover-stickers: a project's Creator screen */
+.cdp-sec { margin: 0 0 30px; } .cdp-plus { margin-left: 4px; width: 28px; height: 28px; border-radius: 8px; color: var(--ink2); } .cdp-plus:hover { color: var(--accent); background: var(--hov, rgba(127,127,127,.14)); } .cdp-none { margin: 0; padding: 18px 16px; width: 190px; box-sizing: border-box; border: 1px dashed var(--line); border-radius: 12px; color: var(--ink3); font-size: 14px; line-height: 1.4; } .cdp-sec > h3 { margin: 0 0 14px; font-size: 19px; font-weight: 700; color: var(--ink); } .cdp-sec > h3 small { font-size: 14px; font-weight: 500; } /* bh-cover-stickers: a project's Creator screen */
 .cdp-pic { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--panel2, var(--panel)); box-shadow: 0 6px 18px rgba(0,0,0,.35); color: var(--ink2); }
 .cdp-pic img, .cdp-pic canvas, .cdp-pic > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; } .cdp-pic.none > .ic { position: static; } .cdp-pic.none { border: 2px dashed var(--line); box-shadow: none; background: transparent; } .cdp-pic.none .ic { width: 40px; height: 40px; }
 .cdp .cdf-th { position: relative; } .cdp-badge { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; background: #001e36; color: #31a8ff; font: 800 12px/1.4 Arial, sans-serif; font-style: normal; letter-spacing: .04em; }
@@ -10124,7 +10124,7 @@ function drwParse(loc) { loc = String(loc || ''); if (loc.startsWith('T:')) { co
    own folders and files can go inside them and they sync with the project. The type folders can't be renamed, moved or deleted.
    Marketing (materials made in the Creator) is the next type: listed here, not shown yet.
    Nothing here needs the Creator to be open: drwTypeFolder(kind, projectId) and drwAddFile(c, folderId, blob, name) work from any page. */
-const DRW_KINDS = [['projects', 'Projects', null, 'disc'], ['albums', 'Albums', 'tyalbm', 'music'], ['acov', 'Album Covers', 'tyacov', 'image'], ['cds', 'CDs', 'tycds', 'disc'], ['vinyls', 'Vinyls', 'tyvins', 'disc'], ['mkt', 'Marketing', 'tymkt', 'grid', 'later'], ['local', 'Local albums', null, 'disc', 'sub']]; /* 'sub': a folder inside Albums (not a top-level type): Albums › Local albums */
+const DRW_KINDS = [['projects', 'Projects', null, 'disc'], ['albums', 'Albums', 'tyalbm', 'music'], ['acov', 'Album Covers', 'tyacov', 'image'], ['psd', 'Photoshop & Illustrator', 'typsd', 'image'], ['cds', 'CDs', 'tycds', 'disc'], ['vinyls', 'Vinyls', 'tyvins', 'disc'], ['mkt', 'Marketing', 'tymkt', 'grid', 'later'], ['local', 'Local albums', null, 'disc', 'sub']]; /* 'sub': a folder inside Albums (not a top-level type): Albums › Local albums */
 const drwKinds = () => DRW_KINDS.filter(k => !k[4]);
 const DRW_SYS = Object.fromEntries(DRW_KINDS.filter(k => k[2]).map(k => [k[2], k]));
 /* a project's folder of that type ({ id, name, p }), made when make is set; the Projects type is the project's own folder (null) */
@@ -10456,7 +10456,7 @@ function drwPfOf(c, fid) {
   const m = r.match(/^(~[\w-]+\.mt)(?:\.(cv|mk|cd|vy|kt|pf))?/); if (!m) return fid || null; if (m[2] === 'kt') return fid || null;
   return m[1] + '.' + (m[2] === 'cv' || m[2] === 'mk' ? m[2] + '.pf' : 'pf');
 }
-const drwImgFree = fid => !fid || /^~g-/.test(fid) || fid === 'tyalbm' || fid === 'tyacov' || /^~[\w-]+\.mt(\.cv)?$/.test(fid); /* where a picture can go on any plan: the project folder, Albums and Covers, Materials and Cover Art */
+const drwImgFree = fid => !fid || /^~g-/.test(fid) || fid === 'tyalbm' || fid === 'tyacov' || fid === 'typsd' || /^~[\w-]+\.mt(\.cv)?$/.test(fid); /* where a picture can go on any plan: the project folder, Albums and Covers, Materials and Cover Art */
 async function drwDrop(files, c, fid) {
   files = [...files]; if (!c || !files.length) return; if (c.vlib) return drwLibDrop(files, c, fid); /* bh-drawer-styles: any file goes in a Producer or Manager folder */
   const T = drwTrackOf(c, fid), imgs = new Map(); let n = 0, odd = 0, denied = 0;
@@ -10664,7 +10664,7 @@ function drwFKind(f) {
   if (k === 'mat-cd') return 'cd'; if (k === 'mat-vy') return 'vinyl'; if (k === 'des') return f.vin ? 'vinyl' : 'cd'; if (k === 'mat-kt' || id === '~p-kits') return 'kits'; if (k === 'mat-mk') return 'other';
   return 'folder';
 }
-const DRW_TYKIND = { projects: 'proj', albums: 'songs', local: 'songs', acov: 'cover', cds: 'cd', vinyls: 'vinyl', mkt: 'other' };
+const DRW_TYKIND = { projects: 'proj', albums: 'songs', local: 'songs', acov: 'cover', psd: 'cover', cds: 'cd', vinyls: 'vinyl', mkt: 'other' };
 const drwZipOf = a => /\.zip$/i.test((a.L && a.L.path) || a.name || '');
 function drwAKind(a) {
   const t = a.type; if (t === 'audio') return 'song'; if (t === 'ver') return /\.i$/.test(a.vf || '') ? 'inst' : /\.a(\.g[\w-]+)?$/.test(a.vf || '') ? 'stems' : 'wave';
@@ -26300,8 +26300,8 @@ function psdInfo(buf) { try { const v = new DataView(buf); if (buf.byteLength < 
     if (id === 1036 && size > 28 && q + size <= buf.byteLength) { out.thumb = new Blob([new Uint8Array(buf, q + 28, size - 28)], { type: 'image/jpeg' }); break; } o = q + size + (size % 2); }
   return out; } catch (e) { return null; } }
 const pathSep = d => String(d).includes('\\') ? '\\' : '/';
-/* drawer: a PSD's thumbnail shows in Album Covers › <project> (it is the PSD there: placing it places the picture) */
-async function psdKeep(c, p, info) { if (info && info.thumb) { p.thumb = 'cdimg:psd' + p.id; await DB.put(p.thumb, info.thumb); srcs[p.thumb] = URL.createObjectURL(info.thumb); const f = drwTypeFolder('acov', c, true), it = drwItem(c, p.thumb); it.f = f.id; it.name = p.name; }
+/* drawer: a PSD's thumbnail shows in Photoshop & Illustrator › <project> (it is the PSD there: placing it places the picture) */
+async function psdKeep(c, p, info) { if (info && info.thumb) { p.thumb = 'cdimg:psd' + p.id; await DB.put(p.thumb, info.thumb); srcs[p.thumb] = URL.createObjectURL(info.thumb); const f = drwTypeFolder('psd', c, true), it = drwItem(c, p.thumb); it.f = f.id; it.name = p.name; }
   (c.psds = psdList(c)).push(p); UI.psdOk = Object.assign(UI.psdOk || {}, { [p.path]: true }); drwChanged(c); save(); renderMain(); }
 async function psdCopy(c, linkKey) { if (!(window.tpDesktop && tpDesktop.pdir)) return toast('Adding Photoshop and Illustrator files needs Compass Music Player for Windows.');
   const i = document.createElement('input'); i.type = 'file'; i.accept = '.psd,.ai,image/vnd.adobe.photoshop,application/postscript,application/illustrator'; i.onchange = async () => { const f = i.files[0]; if (!f) return; if (!/\.(psd|ai)$/i.test(f.name)) return toast('Choose a Photoshop (.psd) or Illustrator (.ai) file');
@@ -26319,7 +26319,7 @@ async function psdLink(c, p0, linkKey) { let path = null;
   const p = { id: uid(), name: path.split(/[\\/]/).pop(), path, how: 'link', at: Date.now() }; if (linkKey) (c.srcLinks = c.srcLinks || {})[linkKey] = p.id; await psdKeep(c, p, null); toast('Linked ' + path.split(/[\\/]/).pop() + '. It stays where it is.'); }
 async function psdOpen(p) { if (!psdCanOpen()) { toast('Opening Photoshop and Illustrator files needs the next Compass Music Player installer.'); return; } const r = await tpDesktop.psd.open(p.path); if (r && r.ok === false) toast("Couldn't open it: " + (r.error || 'unknown error')); }
 /* which linked or copied PSDs are still there (checked when the screen shows) */
-function psdCheck(c) { const L = psdList(c); if (!L.length || !(window.tpDesktop && tpDesktop.pathsExist)) return; const k = L.map(p => p.path).join('\n'); if (UI.psdCk === k + c.id) return; UI.psdCk = k + c.id;
+function psdCheck(c) { const L = psdList(c); { const D = drwOf(c), ac = drwTypeFolder('acov', c); const old = ac && D ? L.filter(p => p.thumb && D.items[p.thumb] && D.items[p.thumb].f === ac.id) : []; if (old.length) { const f = drwTypeFolder('psd', c, true); old.forEach(p => { D.items[p.thumb].f = f.id; }); drwChanged(c); save(); } } if (!L.length || !(window.tpDesktop && tpDesktop.pathsExist)) return; const k = L.map(p => p.path).join('\n'); if (UI.psdCk === k + c.id) return; UI.psdCk = k + c.id;
   tpDesktop.pathsExist(L.map(p => p.path)).then(r => { const m = UI.psdOk = UI.psdOk || {}; let ch = false; L.forEach((p, i) => { if (m[p.path] !== !!r[i]) { m[p.path] = !!r[i]; ch = true; } }); if (ch && S.view === 'cd' && UI.cdh && UI.cdh.proj === c.id) renderMain(); }).catch(() => { }); }
 /* a project's Creator screen */
 function cdProjHTML(c, H) { psdCheck(c); const tile = (act, th, name, sub, o = {}) => `<div class="cdf ${o.cls || ''}" role="button" tabindex="0" data-act="${act}" data-id="${c.id}" ${o.k ? `data-k="${esc(o.k)}"` : ''} title="${esc(o.title || name)}"><div class="cdf-th">${th}</div><div class="cdf-m"><span><b title="${esc(name)}">${esc(name)}</b><small>${sub}</small></span>${o.more ? `<button class="ico" data-act="${o.more}" data-id="${c.id}" ${o.k ? `data-k="${esc(o.k)}"` : ''} aria-label="More">${ico('dots', 16)}</button>` : ''}</div></div>`;
@@ -26327,23 +26327,26 @@ function cdProjHTML(c, H) { psdCheck(c); const tile = (act, th, name, sub, o = {
   const add = (act, label, sub) => `<div class="cdf cdp-new" role="button" tabindex="0" data-act="${act}" data-id="${c.id}"><div class="cdf-th"><span class="cdp-pic none">${ico('plus', 44)}</span></div><div class="cdf-m"><span><b>${label}</b><small>${sub}</small></span></div></div>`;
   const ac = drwTypeFolder('acov', c), pngs = ac ? drwAssets(c).filter(a => a.type === 'upload' && drwSub(c, ac.id).has(drwIn(c, a))) : [], psds = psdList(c), ok = UI.psdOk || {};
   const lk = (key, sub) => { const p = srcLinkOf(c, key); return p ? `${sub} · <span class="cdp-lnk">${ico('link', 12)} ${esc(p.name)}</span>` : sub; }; /* an image linked to its Photoshop or Illustrator file */
-  const covers = [artHas(c) ? tile('cdh-art', `<span class="cdp-pic"><canvas data-artprev="${c.id}" width="240" height="240" aria-hidden="true"></canvas></span>`, 'Cover art', lk('art', 'Compass cover art · 3000 × 3000'), { k: 'art', more: 'cdh-img' }) : add('cdh-newcover', 'New cover', 'A cover art made from the project'),
+  const covers = [artHas(c) && tile('cdh-art', `<span class="cdp-pic"><canvas data-artprev="${c.id}" width="240" height="240" aria-hidden="true"></canvas></span>`, 'Cover art', lk('art', 'Compass cover art · 3000 × 3000'), { k: 'art', more: 'cdh-img' }),
     ...(c.covers || []).map((cv, i) => tile('cdh-cov', pic(srcs['thumb:' + cv.id] || srcs['art:' + cv.id]), covLabel(c, cv), lk('cover:' + cv.id, cv.id === c.cover ? 'Main cover' : 'Picture'), { k: cv.id, more: 'cdh-cov' })),
     ...pngs.map(a => tile('cdh-png', pic(srcs[a.src]), a.name, lk(a.src, 'Album Covers · PNG'), { k: a.src, more: 'cdh-png' })),
-    ...psds.map(p => { const gone = ok[p.path] === false, ai = srcKind(p) === 'ai', used = Object.entries(c.srcLinks || {}).filter(([, v]) => v === p.id).length;
+      ].filter(Boolean).join('');
+  const psdT = [...psds.map(p => { const gone = ok[p.path] === false, ai = srcKind(p) === 'ai', used = Object.entries(c.srcLinks || {}).filter(([, v]) => v === p.id).length;
       return tile('cdh-psd', `${pic(p.thumb && srcs[p.thumb], ai ? 'cdp-ai' : 'cdp-psd')}<i class="cdp-badge ${ai ? 'ai' : ''}">${ai ? 'AI' : 'PSD'}</i>`, p.name, gone ? '<em class="cdp-miss">Missing: Find it…</em>' : srcApp(p) + (p.how === 'link' ? ' · linked' : ' · in the data folder') + (p.w ? ` · ${p.w} × ${p.h}` : '') + (used ? ` · ${plural(used, 'image')}` : ''), { k: p.id, more: 'cdh-psd', cls: gone ? 'gone' : '', title: p.path }); }),
-    add('cdh-psdadd', 'Add PSD or AI…', 'Copy one in, or link one')].join('');
+  ].join('');
   const D = S.cd.designs && S.cd.designs[c.id], vs = D ? designSet(c).all : [];
-  const cds = vs.length ? vs.map((d, i) => tile(d === D ? 'cdh-open' : 'cdh-variant', (ui3d() ? model3d(c, varArt(c, d), 'case') : `<span class="cdf-art">${varArt(c, d)}</span>`) + (d === D ? '<i class="cdr-main cdh-main" title="The project\'s main CD">MAIN</i>' : ''), cdCaseName(c, d, i), d === D ? 'Main CD' : 'CD', { k: d.$.id })).join('') : add('cdh-new', 'New CD', 'A jewel case, booklet and disc');
-  const vin = vinHas(c) ? tile('cdh-vinyl', `<span class="cdp-pic vin">${albumArt(c)}</span>`, c.name + ' Vinyl', '12 in LP') : add('cdh-newvinyl', 'New vinyl', 'A 12 in LP: jacket, sleeve and labels');
-  const sec = (k, h, n, body) => `<section class="cdp-sec" data-sec="${k}"><h3 draggable="true" data-sec="${k}" title="Drag to move this section">${ico('grip', 14)}${h}${n ? ` <small class="faint">${n}</small>` : ''}</h3><div class="cdf-grid">${body}</div></section>`;
+  const cds = vs.length ? vs.map((d, i) => tile(d === D ? 'cdh-open' : 'cdh-variant', (ui3d() ? model3d(c, varArt(c, d), 'case') : `<span class="cdf-art">${varArt(c, d)}</span>`) + (d === D ? '<i class="cdr-main cdh-main" title="The project\'s main CD">MAIN</i>' : ''), cdCaseName(c, d, i), d === D ? 'Main CD' : 'CD', { k: d.$.id })).join('') : '';
+  const vin = vinHas(c) ? tile('cdh-vinyl', `<span class="cdp-pic vin">${albumArt(c)}</span>`, c.name + ' Vinyl', '12 in LP') : '';
+  /* owner (Dec 5): no + tiles. Each type is its own drawer, with + in its heading to add more (like Projects) */
+  const sec = (k, h, n, body, plus, tip, none) => `<section class="cdp-sec" data-sec="${k}"><h3 draggable="true" data-sec="${k}" title="Drag to move this section">${ico('grip', 14)}${h}${n ? ` <small class="faint">${n}</small>` : ''}<button class="ico cdp-plus" data-act="${plus}" data-id="${c.id}" title="${tip}" aria-label="${tip}">${ico('plus', 16)}</button></h3>${body ? `<div class="cdf-grid">${body}</div>` : `<p class="cdp-none">${none}</p>`}</section>`;
   requestAnimationFrame(artPrevPaint); requestAnimationFrame(() => $$('.cdp .cdf[data-act="cdh-cov"]').forEach(t => { t.draggable = true; }));
-  const SECS = { cds: () => sec('cds', 'CDs', vs.length ? plural(vs.length, 'CD case') : '', cds), vinyls: () => sec('vinyls', 'Vinyls', '', vin), covers: () => sec('covers', 'Covers', '', covers) };
+  const SECS = { cds: () => sec('cds', 'CDs', vs.length ? plural(vs.length, 'CD case') : '', cds, 'cdh-new', 'New CD', 'No CDs yet. Press + to make one.'), vinyls: () => sec('vinyls', 'Vinyls', '', vin, 'cdh-newvinyl', vinHas(c) ? 'Open the vinyl' : 'New vinyl', 'No vinyl yet. Press + to make one.'), covers: () => sec('covers', 'Covers', '', covers, 'cdh-newcover', artHas(c) ? 'Open the cover art' : 'New cover art', 'No covers yet. Press + to make one.'),
+    psd: () => sec('psd', 'Photoshop &amp; Illustrator', psds.length ? plural(psds.length, 'file') : '', psdT, 'cdh-psdadd', 'Add a PSD or AI file', 'No PSD or AI files yet. Press + to add one.') };
   return `<div class="cdh">${cdhSideHTML(H)}<section class="cdh-main cdp"><header class="cdh-top"><h2 class="cdh-crumbs"><button data-act="cdh-proj" data-id="">Projects</button>${ico('chevR', 14)}<span>${esc(c.name)}</span></h2><span class="grow"></span></header>
     <div class="cdp-row">${cdpOrder().map(k => SECS[k]()).join('')}</div></section></div>`; } /* owner (Dec 5): CDs, Vinyls and Covers in one row */
 /* owner: CDs come first, then Vinyls and Covers; drag a section's heading to put them in any order (kept for every project),
    and drag covers to put them in any order (the project's covers, numbered by that order) */
-const cdpOrder = () => { const d = ['cds', 'vinyls', 'covers'], o = ((S.prefs && S.prefs.cdpOrder) || []).filter(k => d.includes(k)); return [...o, ...d.filter(k => !o.includes(k))]; };
+const cdpOrder = () => { const d = ['cds', 'vinyls', 'covers', 'psd'], o = ((S.prefs && S.prefs.cdpOrder) || []).filter(k => d.includes(k)); return [...o, ...d.filter(k => !o.includes(k))]; };
 { let drag = null; const clear = () => $$('.cdp .cdp-drop').forEach(n => n.classList.remove('cdp-drop'));
   document.addEventListener('dragstart', e => { const h = e.target.closest && e.target.closest('.cdp-sec > h3[data-sec]'), t = !h && e.target.closest && e.target.closest('.cdp .cdf[data-act="cdh-cov"]');
     if (!h && !t) return; drag = h ? { sec: h.dataset.sec } : { cov: t.dataset.k, c: t.dataset.id }; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.sec || drag.cov); } catch (x) { } });
@@ -26369,7 +26372,7 @@ const cdhPick = (r, act, has) => ctxMenu(r.right + 6, r.top, [{ label: act === '
     case 'cdh-blankx': { const vin = d.k === 'cdh-newvinyl', b = newProject(vin ? 'Untitled vinyl' : 'Untitled cover'); Object.assign(b, { cdOnly: true, tracks: [] }); S.cds.push(b); save(); go(b.id, vin ? true : 'a'); toast((vin ? 'New vinyl' : 'New cover') + '. Link it to a project in Package to fill in its songs.'); return; }
     case 'cdh-newcover': if (!c) return cdhPick(el.getBoundingClientRect(), 'cdh-newcover', artHas); { const made = !artHas(c); go(c.id, 'a'); if (made) toast('New cover art for ' + c.name + ' (3000 × 3000 px), in its own tab.'); } return;
     case 'cdh-newvinyl': if (!c) return cdhPick(el.getBoundingClientRect(), 'cdh-newvinyl', vinHas); { const made = !vinHas(c); go(c.id, true); if (made) toast('New vinyl for ' + c.name + ' (12 in LP), in its own tab.'); } return;
-    case 'cdh-new': if (pc && !d.id) { const had = !!(S.cd.designs && S.cd.designs[pc.id]); go(pc.id); if (had) cdAct('cd-dsg-new', { dataset: {} }); return; } break;
+    case 'cdh-new': if (pc && (!d.id || d.id === pc.id)) { const had = !!(S.cd.designs && S.cd.designs[pc.id]); go(pc.id); if (had) cdAct('cd-dsg-new', { dataset: {} }); return; } break;
     case 'cdh-art': if (c) go(c.id, 'a'); return;
     case 'cdh-vinyl': if (c) go(c.id, true); return;
     case 'cdh-cov': if (c) menuAt([{ head: c.covers.length > 1 ? 'Cover' : 'Project cover' }, { label: 'Make It the Main Cover', act: 'main-cover', id: c.id, k: d.k, icon: 'check', disabled: c.cover === d.k }, { sep: 1 }, ...srcLinkItems(c, 'cover:' + d.k)]); return;
