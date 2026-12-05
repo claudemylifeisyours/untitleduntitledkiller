@@ -5861,7 +5861,7 @@ function applyEq() { filters.forEach((f, i) => { const v = S.eq.on ? S.eq.g[i] :
 const verSrc = t => srcs[t.ver] || srcs[t.id] || '';
 const verDur = t => { const v = t.versions.find(x => x.id === t.ver); return v ? v.dur : t.dur; };
 const Engine = {
-  load(t) { try { mediaMeta(t); } catch (e) {} audio.pause(); const o = otherPlayer(); if (Engine.keep && audio.dataset.tid === t.id && audio.dataset.src === verSrc(t) && audio.readyState >= 1) { /* a transfer: this song is already loaded */ } else if (o.dataset.tid === t.id && o.dataset.src === verSrc(t)) { audio = o; if (!Engine.keep) audio.currentTime = 0; } else { audio.src = verSrc(t); audio.dataset.tid = t.id; audio.dataset.src = verSrc(t); } audio.volume = S.vol; clearTimeout(Engine.pt); Engine.pt = setTimeout(preloadNext, 1200); },
+  load(t) { if (GAP.run) gapStop(); try { mediaMeta(t); } catch (e) {} audio.pause(); const o = otherPlayer(); if (Engine.keep && audio.dataset.tid === t.id && audio.dataset.src === verSrc(t) && audio.readyState >= 1) { /* a transfer: this song is already loaded */ } else if (o.dataset.tid === t.id && o.dataset.src === verSrc(t)) { audio = o; if (!Engine.keep) audio.currentTime = 0; } else { audio.src = verSrc(t); audio.dataset.tid = t.id; audio.dataset.src = verSrc(t); } audio.volume = S.vol; clearTimeout(Engine.pt); Engine.pt = setTimeout(preloadNext, 1200); },
   play() { ensureGraph(); const r = audio.play(); r.catch(() => toast('Press play again to start audio')); return r; },
   pause() { audio.pause(); },
   pos() { return audio.currentTime || 0; },
@@ -5939,6 +5939,18 @@ function onEnd() {
   if (!id) { S.playing = false; Engine.pause(); playPaint(); return; } // end of the album or queue
   step(1);
 }
+/* Remove gap / auto-transition (owner, Dec 5): a song with t.noGap, or any song of a project with c.noGap (its tracklist), flows into the next one: the next
+   song starts GAP_XF seconds before this one ends and the two cross-fade, so there is no silence between them. Whatever is quiet at the end of a file stays. */
+const GAP_XF = 1.5, GAP = { run: false, old: null, tv: 1, t: 0 };
+const gapOn = id => { const t = trk(id), pc = UI.playColId && col(UI.playColId); return !!t && !!(t.noGap || (pc && pc.noGap && (pc.tracks || []).includes(id))); };
+function gapStop(done) { clearInterval(GAP.t); const o = GAP.old; GAP.run = false; GAP.old = null; if (o) { o.pause(); o.volume = GAP.tv; } }
+function gapGo(id) { const a = audio, o = otherPlayer(), tv = a.volume || S.vol, ms = Math.max(250, (a.duration - a.currentTime) * 1000); GAP.run = true; GAP.old = a; GAP.tv = tv;
+  ensureGraph(); o.currentTime = 0; o.volume = 0; o.play().catch(() => { }); audio = o; S.cur = id; S.playing = true; playPaint(); nudgeRow(id); clearTimeout(Engine.pt); Engine.pt = setTimeout(preloadNext, ms + 400);
+  const t0 = performance.now(); clearInterval(GAP.t); GAP.t = setInterval(() => { const f = Math.min(1, (performance.now() - t0) / ms);
+    if (!S.playing && audio === o) { gapStop(); return; } a.volume = tv * Math.cos(f * Math.PI / 2); o.volume = Math.min(tv, tv * Math.sin(f * Math.PI / 2)); if (f >= 1) { clearInterval(GAP.t); gapStop(); } }, 40); }
+setInterval(() => { if (!S.playing || !S.cur || GAP.run || S.rep === 'one' || S.prefs.autoNext === false || !gapOn(S.cur)) return; const a = audio, d = a.duration; if (!isFinite(d) || d < GAP_XF * 3) return;
+  const left = d - a.currentTime; if (left > GAP_XF || left < .03) return; const id = nextId(), t = id && trk(id), o = otherPlayer();
+  if (t && o.dataset.tid === id && o.dataset.src === verSrc(t) && o.readyState >= 2) gapGo(id); }, 80);
 /* ===== Compass Connect (bh-connect) ================================================================================
    Play on your phone or a browser from here, and control this app from them, like Spotify Connect. The server keeps a hub
    per account (backend/token-server/src/hub.js): your devices, which one is playing, and what. This page reaches it through
@@ -6734,6 +6746,7 @@ function errPop(msg) { let o = $('#errpop'); if (!o) { o = document.createElemen
   o.querySelector('.ep-ic').innerHTML = ico('alert', 30); o.querySelector('p').textContent = msg; clearTimeout(errPop.t1); clearTimeout(errPop.t2);
   o.className = ''; void o.offsetWidth; o.classList.add('on'); errPop.t1 = setTimeout(() => errCorner(o), 5000); }
 function errCorner(o) { if (!o.classList.contains('on')) return; clearTimeout(errPop.t1); o.classList.replace('on', 'corner'); clearTimeout(errPop.t2); errPop.t2 = setTimeout(() => { o.classList.remove('corner'); }, 5000); }
+function gapToast(msg) { toast(msg + '. Ctrl+Z undoes it.'); } /* the Library's own undo (luUndo) covers it: the change is one undo step */
 function toast(msg) { if (isErrMsg(msg)) { const t = $('#toast'); if (t) t.classList.remove('show'); return errPop(String(msg)); }
   const e = $('#toast'), mini = /^(Copied|Link copied)\b/.test(String(msg)); /* owner: Copied is a small toast at the bottom right, never next to the button */
   e.textContent = msg; e.classList.toggle('tmini', mini); if (mini) { e.classList.remove('near'); e.style.left = e.style.top = ''; } else toastNear(e); e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), Math.max(2600, String(msg).length * 55)); }
@@ -6951,7 +6964,7 @@ function cowId(id, c) { /* the id to change for song id: the project on screen d
 const cowV = (tid, vid) => { const t = trk(tid); if (!t || !vid || vid === t.id || (t.versions || []).some(x => x.id === vid)) return vid; return COW.v[vid] || vid; }; /* a version id from before the copy */
 /* the actions that change a song, found by name: [where the song is, which data field holds a version id] */
 const COW_ACTS = { 'set-st': ['id'], 'cycle-st': ['id'], 'status': ['edit'], 'ver-set': ['edit', 'id'], 'ver-rm-yes': ['edit', 'id'], 'tm-ver': ['id', 'k'], 'tm-def': ['id'], 'tm-gdel': ['id'], 'tm-sdir': ['id'],
-  'proj-unlink': ['id'], 'inst-unlink': ['id'], 'ds-vset': ['id', 'k'], 'ds-vdel': ['id', 'k'], 'ds-vpick': ['id', 'k'] };
+  'proj-unlink': ['id'], 'tr-nogap': ['id'], 'inst-unlink': ['id'], 'ds-vset': ['id', 'k'], 'ds-vdel': ['id', 'k'], 'ds-vpick': ['id', 'k'] };
 function cowGuard(a, el) { const w = COW_ACTS[a]; if (!w || !el || !el.dataset) return;
   const from = w[0] === 'edit' ? S.editId : el.dataset.id; if (!from) return; const n = cowId(from), t = trk(n); if (!t) return;
   if (w[0] === 'id') el.dataset.id = n; else S.editId = n;
@@ -23325,6 +23338,8 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'ud-dir': udToDir(UI.sel.size > 1 && UI.sel.has(id) ? [...UI.sel] : [id], k); break;
     case 'ud-tl': { const c = col(k); if (!dgEditable(c) || !cutsMove(c, id, true)) break; udClear(id); save(); refresh(); toast('Moved to the tracklist of ' + c.name); break; }
     case 'ud-inst': { const c = col(k); if (!dgEditable(c) || !instMove(c, id, 'inst')) break; udClear(id); save(); refresh(); toast('Moved to the instrumentals of ' + c.name); break; }
+    case 'tr-nogap': { const t = trk(id); if (!t) break; t.noGap = !t.noGap; if (!t.noGap) Reflect.deleteProperty(t, 'noGap'); save(); refresh(); gapToast(t.noGap ? 'Gap removed after ' + dispTitle(t) : 'Gap back after ' + dispTitle(t)); break; }
+    case 'col-nogap': { const c = col(id); if (!c) break; c.noGap = !c.noGap; if (!c.noGap) Reflect.deleteProperty(c, 'noGap'); save(); refresh(); gapToast(c.noGap ? 'No gaps in ' + c.name : 'Gaps are back in ' + c.name); break; }
     case 'mv-pick': openModal('projpick', id, { mode: k === 'ud' ? 'ud' : 'move' }); setTimeout(() => { const i = $('#il-q'); if (i) i.focus(); }, 60); break;
     case 'mv-to': { const M = UI.modal, mode = M && M.kind === 'projpick' && M.x.mode === 'ud' ? 'ud' : 'move'; closeModal(); if (mode === 'ud') act('ud-proj', { dataset: { id: k, k: id } }); else sendTracks(String(k).split(','), id, true); break; }
     case 'ud-proj': { const c = col(k); if (!dgEditable(c)) break; udClear(id); if (!c.tracks.includes(id)) { c.tracks.push(id); (c.addedAt = c.addedAt || {})[id] = Date.now(); } save(); refresh(); toast('Moved to ' + c.name); break; }
@@ -24819,7 +24834,8 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     ...(inCuts ? [{ label: 'Move to tracklist', act: 'cuts-out', id: t.id, icon: 'up' }, ...discSub('cuts-out'), ...(edI ? [{ label: 'Move to instrumentals', act: 'inst-in', id: t.id, icon: 'wave' }, { label: 'Move to alternates', act: 'alt-in', id: t.id, icon: 'disc' }] : []), { label: 'Remove from project', act: 'cuts-rm', id: t.id, icon: 'x' }] : [])];
   const mv = inCol && !isMine(col(S.colId)) ? mvTop([t.id], 'move', col(S.colId)) : [];
   const addFlat = [{ head: 'Add to' }, { label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Copy here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...spMenu([t.id]).flatMap(x => x.sub ? x.sub.map(d => ({ ...d, label: 'Send to phone: ' + d.label })) : [x]), ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : []), ...(dupT.length ? [{ sep: 1 }, { head: 'Copy to another project' }, ...dupT] : [])]; /* Add to is a child of Move (owner, Dec 5): one level only, so its rows are flat */
-  const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place, ...(mv.length || place.length ? [{ sep: 1 }] : []), ...addFlat];
+  const gapRow = inCol && !isFrozen(col(S.colId)) ? [{ label: 'Remove gap', act: 'tr-nogap', id: t.id, icon: 'next', on: !!t.noGap, tip: 'This song flows into the next one with no silence between them' }] : []; /* kept inside Move so the main menu stays as the owner listed it */
+  const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place, ...gapRow, ...(mv.length || place.length || gapRow.length ? [{ sep: 1 }] : []), ...addFlat];
   const postFlat = ppTrackMenu(t, inCol ? col(S.colId) : null).flatMap(x => x.sub ? [{ sep: 1 }, { head: 'Post to my profile' }, ...x.sub] : [{ sep: 1 }, x]);
   const shareSub = [...(typeof openShare === 'function' ? [{ label: 'Share…', act: 'tr-share', id: t.id, icon: 'share' }] : []), ...postFlat].filter((x, i, a) => !(x.sep && i === 0));
   return [so || ap ? { head: dispTitle(t) + (so ? ' (' + instName(so) + ')' : '') + (ap ? ' (alternate of ' + instName(ap) + ')' : ''), headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
@@ -25340,7 +25356,7 @@ function projectMenuInner(c) {
   if (c.archived && !isMine(c)) return [{ head: c.name }, { label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }, { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 }, { label: 'New version', act: 'ctx-newver', id: c.id, icon: 'copy' }, { label: 'Unarchive', act: 'ctx-arch', id: c.id, icon: 'save' }, { sep: 1 }, { label: 'Delete', act: 'ctx-delcol', id: c.id, icon: 'trash', danger: 1 }];
   return [{ head: c.name + (projArtist(c) ? ' · ' + projArtist(c) : '') }, ...(S.view === 'collection' && S.colId === c.id ? [] : [{ label: 'Open', act: 'col', id: c.id, icon: 'grid' }, { label: 'Play', act: 'play-col', id: c.id, icon: 'play' }]), { label: 'Add to queue', act: 'col-queue', id: c.id, icon: 'next' }, { sep: 1 },
     { label: c.pinned ? 'Unpin' : 'Pin', act: 'col-pin', id: c.id, icon: 'tgpin' }, /* owner: pin from the Library (and the page's top) */
-    { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, ...(isFolder(c) ? [] : [{ label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }]), ...(dgEditable(c) ? [{ label: 'Match to an Untitled link…', act: 'ut-open', id: c.id, icon: 'link' }] : []), { sep: 1 },
+    { label: 'Edit details…', act: 'proj-edit', id: c.id, icon: 'edit' }, ...(dgEditable(c) ? [{ label: 'Remove gaps', act: 'col-nogap', id: c.id, icon: 'next', on: !!c.noGap, tip: 'Every song in the tracklist flows into the next with no silence between them' }] : []), ...(isFolder(c) ? [] : [{ label: 'Edit artists…', act: 'proj-artists', id: c.id, icon: 'user' }]), ...(dgEditable(c) ? [{ label: 'Match to an Untitled link…', act: 'ut-open', id: c.id, icon: 'link' }] : []), { sep: 1 },
     ...(isFolder(c) && kidsOf(c).length > 1 ? [{ label: 'Split folder…', act: 'fold-split', id: c.id, icon: 'folder' }] : []), ...(isFolder(c) ? [{ label: 'Disband folder', act: 'fold-disband', id: c.id, icon: 'x' }] : []), { label: 'Duplicate', act: 'ctx-dupcol', id: c.id, icon: 'copy' }, ...(isFolder(c) ? [] : [{ label: 'Make deluxe', act: 'ctx-deluxe', id: c.id, icon: 'disc' }]), { label: 'New sequel…', act: 'ctx-sequel', id: c.id, icon: 'plus' }, { sep: 1 },
     ...(isFolder(c) ? [] : [{ label: 'Select cover…', act: 'cov-open', id: c.id, icon: 'image' }, ...(c.cover ? [{ label: 'Export cover', act: 'cov-export', id: c.id, k: c.cover, icon: 'save' }] : []), { label: 'Get CD kit', act: 'kit-export', id: c.id, icon: 'disc' }]),
     ...(c.covers.length > 1 ? [{ sep: 1 }] : []),
