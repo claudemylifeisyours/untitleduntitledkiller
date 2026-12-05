@@ -390,7 +390,7 @@ ok('posts of a deleted profile are not shown', (await call('/v1/u/eve/posts')).s
 { const { FOUNDERS, isFounder } = await import('../src/profiles.js'); const T = 'ut:tamed@example.com', V = 'uv:vera@example.com', W = 'uw:wes@example.com';
   for (const [u, h] of [[T, 'tamed'], [V, 'vera'], [W, 'wes']]) await call('/v1/me/handle', { as: u, body: { handle: h } });
   await db.prepare("UPDATE profiles SET verified = 1, artist_on = 1, artist = 'Tamed' WHERE handle IN ('tamed', 'vera')").run();
-  ok('founders: the list is in one place', FOUNDERS.join() === 'sxteenways,tamed' && isFounder('Tamed') && !isFounder('vera') && !isFounder(null));
+  ok('founders: the list is in one place', FOUNDERS.join() === 'sxteenways,tamed,scarz' && isFounder('Tamed') && isFounder('scarz') && !isFounder('vera') && !isFounder(null));
   let r = await call('/v1/u/tamed'); ok('founders: a founder\'s profile says founder (and still verified)', r.s === 200 && r.j.profile ? r.j.profile.founder === true : r.j.founder === true, r.j);
   const prof = x => x.profile || x;
   ok('founders: a verified person who isn\'t a founder: verified only', (x => x.verified === true && x.founder === false)(prof((await call('/v1/u/vera')).j)));
