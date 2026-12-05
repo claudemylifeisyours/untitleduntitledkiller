@@ -24845,7 +24845,7 @@ function panelMenu(sheet, at) {
     ...(three ? [{ sep: 1 }, { label: S.cd.open ? 'Close case' : 'Open case', act: 'cd-open', icon: 'cube' }, { label: S.cd.discOut ? 'Put disc back' : 'Remove disc', act: 'cd-disc', icon: 'disc' }, { label: 'Reset view', act: 'cd-resetview', icon: 'repeat' }] : [{ sep: 1 }, { label: 'Fit on screen', act: 'cd-zoom', k: 'fit', icon: 'expand', kbd: MOD + '0' }]),
     ...faceItems(sheet),
     { label: S.cd.lock ? 'Turn editing on' : 'View only', act: 'cd-lock', icon: 'lock' }], [ /* owner (Dec 5): compact menus */
-    ['Add', 'plus', ['cd-texthere', 'cd-addtext', 'cd-addimg', 'cd-addcover']], ['Panel', 'folder', ['cd-bgsel', 'cd-ieye', 'cd-facepng', 'cd-facesmart']],
+    ['Add', 'plus', ['cd-texthere', 'cd-addtext', 'cd-addimg', 'cd-addcover']], ['Disc face', 'disc', ['cd-facepng', 'cd-facesmart']],
     ['View', 'cube', ['cd-open', 'cd-disc', 'cd-resetview', 'cd-zoom']]]);
 }
 /* the disc face's own rows (the disc and the vinyl labels): a picture of the face, and its layers folded into one smart object */
