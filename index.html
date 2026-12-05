@@ -2502,6 +2502,10 @@ html[data-btn3d]:not([data-skin]) .pressed:is(.btn, .tbtn, .pso-btn) { box-shado
 html[data-flatbtn] :is(.btn, .tbtn, .pso-btn, .cp-b, .cp-mode, .cp-arr) { background: var(--panel2) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: var(--d-btn) !important; text-shadow: none !important; }
 html[data-flatbtn] :is(.btn.primary, .pbtn, .playbig) { background: var(--ink) !important; color: var(--onink, var(--bg)) !important; border-color: transparent !important; box-shadow: var(--d-btn2) !important; text-shadow: none !important; }
 html[data-flatbtn] .cdkey { box-shadow: none; } html[data-flatbtn] .seg > .thumb { box-shadow: var(--d-btn) !important; }
+/* owner (Dec 5): no 3D buttons in the Creator's editors: flat, whatever the button setting */
+:is(.ps, .ps-top, .cdp-ed) :is(.btn, .tbtn, .pso-btn, .cp-b, .cp-mode, .cp-arr, .psd-add) { background: var(--panel2) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important; text-shadow: none !important; background-image: none !important; }
+:is(.ps, .ps-top, .cdp-ed) :is(.btn.primary, .pbtn) { background: var(--ink) !important; color: var(--onink, var(--bg)) !important; border-color: transparent !important; box-shadow: none !important; }
+:is(.ps, .ps-top, .cdp-ed) .seg > .thumb { box-shadow: none !important; } :is(.ps, .ps-top, .cdp-ed) :is(.btn, .tbtn)::before, :is(.ps, .ps-top, .cdp-ed) :is(.btn, .tbtn)::after { display: none !important; }
 
 .ps-proj > summary { cursor: pointer; list-style: none; } .ps-proj > summary > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .ps-proj > summary::-webkit-details-marker { display: none; } .ps-proj[open] > summary svg { transform: rotate(180deg); }
 .pp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 8px; } .pp-key { display: flex; gap: 12px; font-size: 12px; color: var(--ink3); } .pp-key span { display: inline-flex; align-items: center; gap: 5px; }
