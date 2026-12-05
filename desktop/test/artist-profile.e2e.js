@@ -297,7 +297,7 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     await ev(() => openProfile(null, 'artist')); await sleep(1200);
     ok(await ev(() => !!$('.pfa-head') && !!$('[data-act="pfa-view"]') && !!$('[data-act="pfa-edit"]') && !$('#pfa-name') && !$('.pfa-hero')), 'the profile window\'s Artist profile tab is short: Open and Edit, the settings moved into the page');
     ok(await ev(() => /You can change it again on/.test($('.pfa-note').textContent) && /2027/.test($('.pfa-note').textContent)), 'artist_next shows as "You can change it again on <date>"', await ev(() => $('.pfa-note').textContent));
-    ok(/artist/.test(await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join())), 'with releases the Portfolio keeps its Artist profile button', await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join()));
+    ok(/posts/.test(await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join())), 'on the Artist profile tab, a Back to Portfolio button shows', await ev(() => [...new Set([...$$('#modal [data-act="pfx-tab"]')].map(b => b.dataset.k))].join()));
     ok(await ev(() => /Artist profile/.test($('#modal [data-act="pfx-tab"][data-k="artist"]').textContent) && !/artist page/i.test($('#modal').textContent)), 'the tab, buttons and text say Artist profile (never "artist page")');
     await shot('artist-tab', ALL, BOTH);
     await w.click('[data-act="pfa-edit"]'); await sleep(1500);
