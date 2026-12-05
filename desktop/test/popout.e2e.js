@@ -32,7 +32,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     let b = await box('#side .navbtn[data-view="settings"]'); await M.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(400);
     const menu = await ev(() => [...$$('#ctx .ctx-i')].map(x => ({ t: x.textContent.trim(), dis: x.disabled })));
     ok(menu.some(x => x.t === 'Pop out' && !x.dis), 'the sidebar menu has Pop out', menu);
-    ok(menu.some(x => /Open in its own window/.test(x.t) && x.dis && /Next installer/.test(x.t)), '... and Open in its own window, disabled (next installer)', menu);
+    ok(menu.some(x => /Open in its own window/.test(x.t) && !x.dis), '... and Open in its own window, enabled', menu);
     await ctxClick('Pop out');
     let s = await st('settings'); ok(!!s.P && !!s.r && s.r.w > 300, 'Settings is a panel over the app', s);
     ok(!(await side()).includes('settings'), 'Settings left the sidebar', await side());

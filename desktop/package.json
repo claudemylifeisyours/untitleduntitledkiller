@@ -35,6 +35,7 @@
       "shell-hash.js",
       "soundboard-main.js",
       "cdwin-main.js",
+      "pagewin-main.js",
       "flproj-main.js",
       "online.json"
     ],
