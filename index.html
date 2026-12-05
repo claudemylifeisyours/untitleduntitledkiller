@@ -2666,6 +2666,7 @@ html[data-flatbtn] :is(.shead-l, .linkbtn, .lib-sub button, .colmore):hover { ba
 
 /* drag to reorder: a line shows where a card or section lands */
 .acard.ins-b { box-shadow: -3px 0 0 var(--ink); } .acard.ins-a { box-shadow: 3px 0 0 var(--ink); }
+[data-srtdrag].ins-b { box-shadow: -3px 0 0 var(--accent); } [data-srtdrag].ins-a { box-shadow: 3px 0 0 var(--accent); } [data-srtdrag].dragging { opacity: .45; } .srt-sel select { max-width: 150px; } .st-tools { margin: 0 0 14px; justify-content: flex-start; margin-left: 0; }
 .alb-sec.ins-b { box-shadow: inset 0 3px 0 var(--ink); } .alb-sec.ins-a { box-shadow: inset 0 -3px 0 var(--ink); }
 .alb-h[draggable="true"] { cursor: grab; } .alb-h[draggable="true"]:active { cursor: grabbing; }
 
@@ -7262,6 +7263,17 @@ function renderList() {
 
 const albumArt = c => isFolder(c) ? folderFace(c, 210) /* bh-folders: its icon or its projects' covers */ : artOf(c) ? `<img src="${lod(artOf(c), 210)}"${lodAttr(artOf(c), 210)} alt="" draggable="false">` : isFolder(c) && kidsOf(c).length ? folderArt(c) : `<span class="acard-ph" style="${cover(c.h1, c.h2)}"></span>${isMine(c) ? `<span class="acard-disc">${ico('disc', 44)}</span>` : ''}`;
 const libYear = c => c.targetDate || '';
+/* L58 sort everywhere: the small Sort control of any list (the same select as the Library's), its choice kept per list in S.prefs.sorts, and a drag order that is its own "Custom" sort (S.prefs.orders) */
+const srtKey = (k, d) => { const v = ((S.prefs || {}).sorts || {})[k]; return v || d; };
+const srtSet = (k, v) => { const P = S.prefs || (S.prefs = {}); if (!P.sorts || typeof P.sorts !== 'object' || Array.isArray(P.sorts)) P.sorts = {}; P.sorts[k] = v; };
+const srtSel = (k, opts, d, label) => { let cur = srtKey(k, d); if (!opts.some(x => x[0] === cur)) cur = d; return `<label class="sel box srt-sel"><span class="faint">Sort</span><select data-srtsort="${k}" aria-label="${esc(label || 'Sort')}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`; };
+const srtOrdered = (k, a, idOf) => { const P = S.prefs || {}, o = (P.orders && Array.isArray(P.orders[k])) ? P.orders[k] : [], at = x => { const i = o.indexOf(idOf(x)); return i < 0 ? 1e6 : i; }; return a.map((x, n) => [x, n]).sort((x, y) => at(x[0]) - at(y[0]) || x[1] - y[1]).map(x => x[0]); };
+function srtMove(k, id, to, after) { const ids = [...document.querySelectorAll('[data-srtdrag="' + k + '"]')].map(x => x.dataset.srtid), o = ids.filter(x => x !== id); if (!ids.includes(to)) return; o.splice(o.indexOf(to) + (after ? 1 : 0), 0, id); const P = S.prefs || (S.prefs = {}); if (!P.orders || typeof P.orders !== 'object' || Array.isArray(P.orders)) P.orders = {}; P.orders[k] = o; srtSet(k, 'custom'); save(); UI.flipUntil = Date.now() + 700; renderMain(); }
+const srtDrag = (k, id) => `draggable="true" data-srtdrag="${k}" data-srtid="${esc(id)}"`;
+document.addEventListener('dragstart', e => { const a = e.target instanceof Element && e.target.closest('[data-srtdrag]'); if (!a) return; UI.srtDrag = { k: a.dataset.srtdrag, id: a.dataset.srtid }; try { e.dataTransfer.setData('text/plain', 'ls:' + a.dataset.srtid); e.dataTransfer.effectAllowed = 'move'; } catch (x) { } requestAnimationFrame(() => a.classList.add('dragging')); });
+document.addEventListener('dragover', e => { const D = UI.srtDrag; if (!D) return; const a = e.target instanceof Element && e.target.closest('[data-srtdrag="' + D.k + '"]'); $$('[data-srtdrag].ins-b, [data-srtdrag].ins-a').forEach(x => { if (x !== a) x.classList.remove('ins-b', 'ins-a'); }); if (!a || a.dataset.srtid === D.id) return; e.preventDefault(); const r = a.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2; a.classList.toggle('ins-b', !after); a.classList.toggle('ins-a', after); }, true);
+document.addEventListener('drop', e => { const D = UI.srtDrag; if (!D) return; UI.srtDrag = null; const a = e.target instanceof Element && e.target.closest('[data-srtdrag="' + D.k + '"]'); $$('[data-srtdrag].ins-b, [data-srtdrag].ins-a, [data-srtdrag].dragging').forEach(x => x.classList.remove('ins-b', 'ins-a', 'dragging')); if (!a || a.dataset.srtid === D.id) return; e.preventDefault(); e.stopPropagation(); const r = a.getBoundingClientRect(); srtMove(D.k, D.id, a.dataset.srtid, e.clientX > r.left + r.width / 2); }, true);
+document.addEventListener('dragend', () => { UI.srtDrag = null; $$('[data-srtdrag].ins-b, [data-srtdrag].ins-a, [data-srtdrag].dragging').forEach(x => x.classList.remove('ins-b', 'ins-a', 'dragging')); });
 const libSorted = a => { { const q = (S.libQ || '').trim().toLowerCase(); if (q) a = a.filter(c => (c.name + ' ' + projArtist(c)).toLowerCase().includes(q)); } if ((S.libSort || 'recent') === 'custom') { const o = S.libOrder || [], at = c => { const i = o.indexOf(c.id); if (i >= 0) return i; const k = isFolder(c) ? (c.kids || []).map(x => o.indexOf(x)).filter(x => x >= 0) : []; return k.length ? Math.min(...k) - .5 : 1e6 + S.cols.indexOf(c); }; return [...a].sort((x, y) => at(x) - at(y)); } const k = S.libSort || 'recent', nm = (x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }), yr = (x, y) => libYear(y).localeCompare(libYear(x));
   const q = (S.libQ || '').trim().toLowerCase(); if (q) a = a.filter(c => (c.name + ' ' + projArtist(c)).toLowerCase().includes(q));
   return k === 'recent' ? a : [...a].sort(k === 'name' ? nm : k === 'year' ? (x, y) => yr(x, y) || nm(x, y) : (x, y) => (projArtist(x) || '~').localeCompare(projArtist(y) || '~', undefined, { sensitivity: 'base' }) || yr(x, y) || nm(x, y)); };
@@ -15425,6 +15437,15 @@ async function srvBuyCheck(asked) { const b = UI.srvBuy; if (!b) return clearInt
 const srvCover = (r, px) => r.cover ? `background:url('${lod(STORE_API + r.cover, px || 200)}') center/cover` : cover(200, 260); // single quotes: this sits inside a double-quoted style attribute; the smaller copy shows from the next draw
 const srvOwned = r => S.cols.find(c => c.srvTok && c.srvTok.rel === r.id);
 const srvPrice = r => r.free ? 'Free' : usd((r.price || 0) / 100);
+/* L58: the Store's releases, searched, filtered and sorted (the server's own order stays the default; no drag here) */
+const ST_SORT = [['new', 'Newest'], ['title', 'Title'], ['artist', 'Artist'], ['low', 'Price: low to high'], ['high', 'Price: high to low']], ST_FILT = [['all', 'All releases'], ['free', 'Free'], ['paid', 'Paid'], ['owned', 'In your library']];
+function srvShown(R) {
+  const q = (UI.srvQ || '').trim().toLowerCase(), f = UI.srvF || 'all', so = srtKey('store', 'new'), nm = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' });
+  let L = R.filter(r => (!q || (r.title + ' ' + r.artist).toLowerCase().includes(q)) && (f === 'all' || (f === 'free' ? r.free : f === 'paid' ? !r.free : !!srvOwned(r))));
+  const cmp = { title: (a, b) => nm(a.title, b.title), artist: (a, b) => nm(a.artist, b.artist) || nm(a.title, b.title), low: (a, b) => (a.free ? 0 : a.price || 0) - (b.free ? 0 : b.price || 0), high: (a, b) => (b.free ? 0 : b.price || 0) - (a.free ? 0 : a.price || 0) }[so];
+  return cmp ? [...L].sort(cmp) : L;
+}
+const srvTools = () => `<div class="lib-tools st-tools"><label class="search box">${ico('search', 16)}<input id="st-q" type="search" placeholder="Search releases or artists" value="${esc(UI.srvQ || '')}" autocomplete="off" aria-label="Search the Store"></label>${srtSel('store', ST_SORT, 'new', 'Sort releases')}<label class="sel box"><span class="faint">Show</span><select id="st-filt" aria-label="Filter releases">${ST_FILT.map(([k, l]) => `<option value="${k}" ${(UI.srvF || 'all') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
 const srvSong = n => n.replace(/\.[^.]+$/, '').replace(/^\d+\s*[-.]?\s*/, '');
 /* the album page shows the CD Creator's 3D model. Albums you don't own get a stand-in project (never saved) with the Store cover and songs. */
 function srvTmp(open) {
@@ -15571,19 +15592,20 @@ function srvStage(open) {
 }
 /* CD Player: one disc at a time, arrows either side of the case, or a grid of every disc */
 /* the discs in the CD Player, searched, filtered and sorted */
-const CP_SORT = [['recent', 'Recent'], ['name', 'Name'], ['artist', 'Artist'], ['year', 'Year'], ['tracks', 'Tracks']], CP_FILT = [['all', 'All discs'], ['proj', 'Projects'], ['digital', 'Digital albums'], ['local', 'Local albums'], ['cd', 'Standalone CDs']];
+const CP_SORT = [['recent', 'Recent'], ['name', 'Name'], ['artist', 'Artist'], ['year', 'Year'], ['tracks', 'Tracks'], ['custom', 'Custom (drag)']], CP_FILT = [['all', 'All discs'], ['proj', 'Projects'], ['digital', 'Digital albums'], ['local', 'Local albums'], ['cd', 'Standalone CDs']];
 function cpList() {
-  const src = c => cdLink(c) || c, q = (UI.cpQ || '').trim().toLowerCase(), f = S.cpF || 'all', so = S.cpSort || 'recent';
+  const src = c => cdLink(c) || c, q = (UI.cpQ || '').trim().toLowerCase(), f = S.cpF || 'all', so = srtKey('cp', S.cpSort || 'recent');
   let L = cdList();
   if (f === 'proj') L = L.filter(c => !c.cdOnly && !isMine(c)); else if (f === 'digital') L = L.filter(c => isMine(c) && isVerified(c)); else if (f === 'local') L = L.filter(c => isMine(c) && !isVerified(c)); else if (f === 'cd') L = L.filter(c => c.cdOnly);
   if (q) L = L.filter(c => (c.name + ' ' + projArtist(src(c))).toLowerCase().includes(q));
   const yr = c => src(c).targetDate || (src(c).created ? new Date(src(c).created).toISOString() : '');
   const cmp = { recent: (a, b) => (b.created || 0) - (a.created || 0), name: (a, b) => a.name.localeCompare(b.name), artist: (a, b) => (projArtist(src(a)) || '~').localeCompare(projArtist(src(b)) || '~') || a.name.localeCompare(b.name), year: (a, b) => yr(b).localeCompare(yr(a)), tracks: (a, b) => colTracks(src(b)).length - colTracks(src(a)).length }[so];
+  if (so === 'custom') return srtOrdered('cp', L, c => c.id); /* L58: your own drag order, nothing grouped */
   const dig = c => isMine(c) && isVerified(c) ? 0 : 1; /* digital albums always come first (owner), then the chosen sort */
   return [...L].sort((a, b) => dig(a) - dig(b) || (cmp ? cmp(a, b) : 0));
 }
 const cpTools = () => `<label class="search box cp-q">${ico('search', 15)}<input id="cp-q" type="search" placeholder="Search discs" value="${esc(UI.cpQ || '')}" autocomplete="off" aria-label="Search discs"></label>
-  <label class="sel box"><span class="faint">Sort</span><select id="cp-sort" aria-label="Sort discs">${CP_SORT.map(([k, l]) => `<option value="${k}" ${(S.cpSort || 'recent') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  <label class="sel box"><span class="faint">Sort</span><select id="cp-sort" aria-label="Sort discs">${CP_SORT.map(([k, l]) => `<option value="${k}" ${srtKey('cp', S.cpSort || 'recent') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   <label class="sel box"><span class="faint">Show</span><select id="cp-filt" aria-label="Filter discs">${CP_FILT.map(([k, l]) => `<option value="${k}" ${(S.cpF || 'all') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 function renderCDPlayer(m) {
   const L = cpList();
@@ -15596,7 +15618,7 @@ function renderCDPlayer(m) {
   if (UI.cpGrid) {
     if (UI.cpOn) { UI.cpOn = false; spLeave(); }
     if (L[UI.cpI || 0]) cdPrepare(L[Math.min(UI.cpI || 0, L.length - 1)]); /* the disc you're most likely to open is made ready while you look at the grid */
-    m.innerHTML = `<section class="cp cp-g">${top}<h2 class="cp-gh">ALL DISCS <span>${L.length}</span></h2><div class="cdgrid m3grid">${L.map((x, n) => { const xs = colTracks(cdLink(x) || x); return `<div class="cdcard" role="button" tabindex="0" data-act="cp-pick" data-k="${n}" style="--n:${n}">${model3d(x, undefined, vinKind(cdLink(x) || x))}<b>${esc(x.name)}${isMine(x) && isVerified(x) ? `<span class="cp-seal">${sealBtn(x, 15)}</span>` : ''}</b><span>${esc(projArtist(cdLink(x) || x) || '')}</span><small>${x.example && !xs.length ? 'Example disc' : plural(xs.length, 'track')}</small></div>`; }).join('')}</div></section>`;
+    m.innerHTML = `<section class="cp cp-g">${top}<h2 class="cp-gh">ALL DISCS <span>${L.length}</span></h2><div class="cdgrid m3grid">${L.map((x, n) => { const xs = colTracks(cdLink(x) || x); return `<div class="cdcard" role="button" tabindex="0" ${srtDrag('cp', x.id)} data-act="cp-pick" data-k="${n}" style="--n:${n}">${model3d(x, undefined, vinKind(cdLink(x) || x))}<b>${esc(x.name)}${isMine(x) && isVerified(x) ? `<span class="cp-seal">${sealBtn(x, 15)}</span>` : ''}</b><span>${esc(projArtist(cdLink(x) || x) || '')}</span><small>${x.example && !xs.length ? 'Example disc' : plural(xs.length, 'track')}</small></div>`; }).join('')}</div></section>`;
     return;
   }
   const html = `<section class="cp ${UI.cpBare ? 'bare' : ''}">${top}
@@ -15680,7 +15702,7 @@ function renderStore(m) {
     ${hero ? `<section class="shero ${F.ink === 'dark' ? 'dark' : ''} ${F.align === 'center' ? 'center' : ''}" style="${F.image ? `background:url('${STORE_API + F.image}') center/cover` : srvCover(hero)};--shade:${F.shade >= 0 ? F.shade / 100 : .75}"><div><small>${esc(F.kicker || 'New release')}</small><h2>${esc(F.title || hero.title)}</h2><p>${esc(F.sub || hero.artist)}${!F.sub || F.sub === hero.artist ? srvBadge(hero, 15) : ''}</p><div class="crow"><button class="btn primary" data-act="srv-open" data-id="${hero.id}">${esc(F.button || 'View album')}</button></div></div></section>` : ''}
     
     ${isArtistAcct() ? `<p class="faint small" style="margin:0 0 12px">Artists make and edit their releases on the website. ${artistsBtn()}</p>` : ''}
-    ${R.length ? `<h3 class="srow-h">Releases</h3><div class="sgrid">${R.map(card).join('')}</div>` : UI.srvErr ? '' : '<div class="empty"><p><b>The Store is empty</b></p><p class="faint">New albums from artists on Compass Music Player appear here.</p></div>'}`;
+    ${R.length ? `<h3 class="srow-h">Releases</h3>${srvTools()}${(L => L.length ? `<div class="sgrid">${L.map(card).join('')}</div>` : '<p class="faint">No releases match. <button class="linkbtn" data-act="st-clear">Show all releases</button></p>')(srvShown(R))}` : UI.srvErr ? '' : '<div class="empty"><p><b>The Store is empty</b></p><p class="faint">New albums from artists on Compass Music Player appear here.</p></div>'}`;
 }
 /* Store › Resale: collector editions people are selling. Every sale pays the artist 5% and Compass 2.5%. */
 function wholesaleHTML() {
@@ -18521,11 +18543,11 @@ async function renderLauncher(m) {
   if (desk && !UI.dawScan) { UI.dawScan = 'busy'; tpDesktop.daw.scan().then(r => { UI.dawScan = r || {}; launcherLater(); }).catch(() => { UI.dawScan = {}; }); }
   const found = id => S.daws[id] || (UI.dawScan && UI.dawScan !== 'busy' && UI.dawScan[id]);
   const macOnly = ['logic', 'garageband'], onMac = /Mac/i.test(navigator.platform || navigator.userAgent);
-  const all = DAWS.filter(([id]) => onMac || !macOnly.includes(id)).map(([id, n]) => ({ id, n, path: found(id) })), list = desk ? all.filter(d => d.path) : all, missing = all.filter(d => !d.path);
+  const all = DAWS.filter(([id]) => onMac || !macOnly.includes(id)).map(([id, n]) => ({ id, n, path: found(id) })), list0 = desk ? all.filter(d => d.path) : all, list = (so => so === 'name' ? [...list0].sort((a, b) => a.n.localeCompare(b.n)) : so === 'custom' ? srtOrdered('daws', list0, d => d.id) : list0)(srtKey('daws', 'found')), missing = all.filter(d => !d.path);
   if (desk && tpDesktop.daw.icon) list.filter(d => d.path && !(d.path in UI.dawIcons)).forEach(d => { UI.dawIcons[d.path] = null; tpDesktop.daw.icon(d.path).then(u => { if (u) { UI.dawIcons[d.path] = u; launcherLater(); } }); });
   m.innerHTML = `<header class="head"><div><h1>Launcher</h1><p class="faint">${desk ? (UI.dawScan === 'busy' ? 'Scanning for DAWs…' : (list.length ? `${list.length} found on this computer` : 'No DAWs found. Use Add DAW to find yours.')) : 'Opening DAWs requires Compass Music Player for Windows.'}</p></div>
-    ${desk ? `<div class="hact"><button class="btn" data-act="daw-rescan">${ico('repeat', 15)} Scan again</button></div>` : ''}</header>
-    <div class="dawgrid">${list.map(d => `<div class="daw ${d.path ? 'ok' : ''} ${d.id === 'fl' && d.path && desk && tpDesktop.flp ? 'daw-fl' : ''}" data-daw="${d.id}" ${d.id === 'fl' && d.path && desk && tpDesktop.flp ? 'data-act="fl-screen" role="button" tabindex="0" title="Recent FL Studio projects"' : ''}>${dawTile(d.id, d.path)}<b>${esc(d.n)}</b><small title="${esc((S.dawPick || {})[d.id] || d.path || '')}">${d.path ? esc((((UI.dawScan || {}).versions || {})[d.id] || []).length > 1 ? (((S.dawPick || {})[d.id] || d.path).split(/[\\/]/).slice(-2, -1)[0] + ' · right-click for others') : d.path.split(/[\\/]/).pop()) : 'Not found'}</small>
+    ${desk ? `<div class="hact">${list0.length > 1 ? srtSel('daws', [['found', 'Found order'], ['name', 'Name'], ['custom', 'Custom (drag)']], 'found', 'Sort DAWs') : ''}<button class="btn" data-act="daw-rescan">${ico('repeat', 15)} Scan again</button></div>` : ''}</header>
+    <div class="dawgrid">${list.map(d => `<div ${list.length > 1 && d.path ? srtDrag('daws', d.id) : ''} class="daw ${d.path ? 'ok' : ''} ${d.id === 'fl' && d.path && desk && tpDesktop.flp ? 'daw-fl' : ''}" data-daw="${d.id}" ${d.id === 'fl' && d.path && desk && tpDesktop.flp ? 'data-act="fl-screen" role="button" tabindex="0" title="Recent FL Studio projects"' : ''}>${dawTile(d.id, d.path)}<b>${esc(d.n)}</b><small title="${esc((S.dawPick || {})[d.id] || d.path || '')}">${d.path ? esc((((UI.dawScan || {}).versions || {})[d.id] || []).length > 1 ? (((S.dawPick || {})[d.id] || d.path).split(/[\\/]/).slice(-2, -1)[0] + ' · right-click for others') : d.path.split(/[\\/]/).pop()) : 'Not found'}</small>
       <div class="crow">${d.path ? `<button class="btn sm primary" data-act="daw-open" data-k="${d.id}" ${desk ? '' : 'disabled'}>${ico('play', 13)} Open</button>` : ''}${d.id === 'fl' && d.path && desk && tpDesktop.flp ? `<button class="btn sm daw-proj" data-act="fl-screen" title="FL Studio projects" aria-label="FL Studio projects">${ico('folder', 14)}</button>` : ''}${desk ? `<button class="btn sm" data-act="daw-forget" data-k="${d.id}" title="Remove from Launcher" aria-label="Remove from Launcher">${ico('x', 13)}</button>` : ''}</div></div>`).join('')}
       ${desk && missing.length ? `<button class="daw daw-add" data-act="daw-add">${ico('plus', 26)}<b>Add DAW</b><small>Not listed? Find it</small></button>` : ''}</div>
     ${launcherRecentHTML(found('fl'))}`;
@@ -23456,6 +23478,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'cp-tnext': act('next', { dataset: {} }); break;
     case 'cp-adv': { const L = cpList(), c = L[UI.cpI || 0]; if (!c) break; S.cpAdv = true; save(); viewerFor(c.id, { list: L.map(x => x.id) }); if (UI.vw) { UI.vw.fromCp = true; const b = $('#vwsimple'); if (b) b.hidden = false; } break; }
     case 'cp-grid': UI.cpGrid = !UI.cpGrid; renderMain(); $('#main').scrollTop = 0; break;
+    case 'st-clear': UI.srvQ = ''; UI.srvF = 'all'; renderMain(); break;
     case 'cp-clear': UI.cpQ = ''; S.cpF = 'all'; save(); renderMain(); break;
     case 'cp-pick': UI.cpI = +k; UI.cpId = (cpList()[+k] || {}).id; UI.cpGrid = false; UI.cpOpen = UI.cpDisc = false; renderMain(); break;
     case 'cp-open': { const vc = col(S.cd.colId), vn = vinOn(vc); snd(S.cd.open ? 'tray-close' : 'tray-open'); UI.cpOpen = !S.cd.open; S.cd.open = UI.cpOpen; if (vn) UI.cpDisc = S.cd.discOut = UI.cpOpen; if (!UI.cpOpen) { UI.cpDisc = false; S.cd.discOut = false; } el.innerHTML = ico('expand', 15) + (vn ? (UI.cpOpen ? ' Put record back' : ' Take out record') : UI.cpOpen ? ' Close case' : ' Open case'); } { const st = $('.cp-stage'); if (st) st.classList.toggle('wide', UI.cpOpen); } break;
@@ -24091,6 +24114,7 @@ document.addEventListener('click', e => {
   act(el.dataset.act, el, e);
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'st-q') { UI.srvQ = e.target.value; clearTimeout(UI.srvQt); UI.srvQt = setTimeout(() => { renderMain(); const i = $('#st-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 220); return; }
   if (e.target.id === 'cp-q') { UI.cpQ = e.target.value; clearTimeout(UI.cpQt); UI.cpQt = setTimeout(() => { renderMain(); const i = $('#cp-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 220); return; }
   if (e.target.id === 'lk-color' || e.target.id === 'lk-dim') { const mid = UI.modal && UI.modal.id, v = e.target.value; lookSet(mid, L => { L.bg = { ...(L.bg || {}), ...(e.target.id === 'lk-color' ? { color: v } : { dim: +v / 100 }) }; }); clearTimeout(applyLook.st); applyLook.st = setTimeout(save, 300); return; }
   if (e.target.dataset && e.target.dataset.lkpart) { const mid = UI.modal && UI.modal.id, { lkpart: pt, lkprop: pr } = e.target.dataset, v = e.target.value; lookSet(mid, L => { L.text = L.text || {}; L.text[pt] = { ...(L.text[pt] || {}), [pr]: v || undefined }; }, true); const rb = $(`#modal [data-act="look-txreset"][data-k="${pt}"]`); if (rb) rb.disabled = false; { const cc = col(mid), pv = $('#lt-prev'); if (cc && pv) pv.outerHTML = ltPrevHTML(cc); } if (pr === 'color') { const lb = e.target.closest('.lt-custom'); if (lb) { lb.style.setProperty('--sw', v); $$('.lt-sw.on', lb.parentElement).forEach(x => x.classList.remove('on')); lb.classList.add('on'); } } if (pr === 'font') e.target.style.fontFamily = v ? fontStack(v) : ''; clearTimeout(applyLook.st); applyLook.st = setTimeout(save, 300); return; }
@@ -24136,11 +24160,13 @@ document.addEventListener('change', e => {
   if (t.id === 'pb-cdon') { $$('#pb-cdbox .field, #pb-upbox .field').forEach(x => { x.disabled = !t.checked; }); return; }
   if (t.id === 'pb-ws') { const b = $('#pb-wsbox'); if (b) b.classList.toggle('hide-folder', !t.checked); return; }
   if (t.id === 'pb-rs') { const b = $('#pb-rsbox'); if (b) b.classList.toggle('hide-folder', !t.checked); return; }
+  if (t.id === 'st-filt') { UI.srvF = t.value; renderMain(); return; }
+  if (t.dataset.srtsort !== undefined) { srtSet(t.dataset.srtsort, t.value); save(); renderMain(); return; }
   if (t.dataset.libsort !== undefined) { S.libSort = t.value; save(); renderMain(); return; }
   if (t.dataset.fsort !== undefined) { const f = col(t.dataset.fsort); if (f && isFolder(f) && FOLD_SORTS.some(x => x[0] === t.value)) { if (t.value === 'custom' && !f.customSet) { f.kids = folderKids(f).map(x => x.id); f.customSet = 1; } f.sort = t.value; /* the first Custom starts from what you see; after that it comes back as you left it */ save(); renderMain(); } return; }
   if (t.id === 'cd-linksel') { act('cd-link', { dataset: { k: t.value } }); return; }
   if (t.id === 'cd-name') { const c = cdCol(); if (c && c.cdOnly) { c.name = t.value.trim() || 'Untitled CD'; save(); } return; }
-  if (t.id === 'cp-sort' || t.id === 'cp-filt') { if (t.id === 'cp-sort') S.cpSort = t.value; else S.cpF = t.value; save(); renderMain(); return; }
+  if (t.id === 'cp-sort' || t.id === 'cp-filt') { if (t.id === 'cp-sort') srtSet('cp', t.value); else S.cpF = t.value; save(); renderMain(); return; }
   if (t.id === 'mine-f') { S.mineF = t.value; save(); renderMain(); return; }
   if (t.id === 'set-modtheme') { S.prefs.modTheme = t.value; save(); applyModTheme(); if (C3) buildCase(); refresh(); return; }
   if (t.dataset.modtoggle) { const id = t.dataset.modtoggle; S.mods = { ...(S.mods || {}), [id]: t.checked }; save(); const m = MODS.list.find(x => x.id === id); if (m) { if (t.checked) modStart(m); else modStop(id); } applyModTheme(); if (onPage('settings')) pageRedraw('settings'); toast(t.checked ? 'Mod on' : 'Mod off'); return; }
