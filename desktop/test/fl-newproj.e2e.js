@@ -94,7 +94,7 @@ function makeZip(file, entries) { const parts = [], cds = []; let pos = 0; for (
     await clickAct('fl-unremove'); ok((await names()).length === first.length, 'Show removed items again brings it back');
     ok(await ev(() => JSON.stringify(S.flMarks).length > 2 && Array.isArray(Object.keys(S)) && 'flMarks' in S), 'marks are saved with the settings');
     await ev(() => { const r = document.querySelector('#fl-all-list .flr'); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); }); await sleep(300);
-    const L = await ev(() => [...document.querySelectorAll('#ctx .ctx-i span:not(.ctx-ic)')].map(e => e.textContent)); ok(['Rename…', 'Hide', 'Remove from list…', 'Set as default', 'New project from this'].every(x => L.includes(x)) && L.some(x => /avorite/.test(x)), 'the right-click menu has every action', L); await shot('fl-menu'); await ev(() => closeCtx());
+    const L = await ev(() => { const out = []; const walk = a => (a || []).forEach(i => { if (i && i.label) out.push(i.label); if (i && i.sub) walk(i.sub); }); walk(UI.ctxItems); return out; }); /* the menu is compact: Organize and Share are submenus */ ok(['Rename…', 'Hide', 'Remove from list…', 'Set as default', 'New project from this'].every(x => L.includes(x)) && L.some(x => /avorite/.test(x)), 'the right-click menu has every action', L); await shot('fl-menu'); await ev(() => closeCtx());
     console.log(errs.length ? 'page errors: ' + JSON.stringify(errs) : 'no page errors'); ok(!errs.length, 'no page errors');
   } finally { await app.close(); fs.rmSync(HOME, { recursive: true, force: true }); }
   console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
