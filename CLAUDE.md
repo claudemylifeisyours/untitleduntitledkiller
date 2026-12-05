@@ -41,6 +41,7 @@
 
 ## Alexis: Windows only, one installer (owner, 2026-12-05)
 - Builds are named **Alexis** (owner, 2026-12-05). The Windows installer being built now is **Alexis 0.5**. After it, only **5 more builds**, then **Alexis 1.0**, the public release. Windows only, build by build. No releases, hotfixes or worker deploys to any platform until Alexis is done; every change on the Dec 5 list (docs/requests-2026-12-05.md) ships together in ONE new Windows installer. Git commits are still pushed to the working branch as a backup (not a release).
+- **Alexis 0.1 first (owner, Dec 5):** once C1–C8 are done, all new work halts and the first Alexis Windows installer ships as **Alexis 0.1** (internal 0.1.0; the updater learns the reset from 2.0.x). It holds everything merged so far plus C1–C8, the stem splitter and Launcher items 48–51 (those agents finish first). Alexis 0.5 comes later with the rest of the Dec 5 list.
 - Windows target: about Dec 25, 2026.
 - Testing: the owner ticks each item in the Alexis checklist (https://claude.ai/artifact/1sZYTAgPGFmwDN6ESwUbjF, source docs/checklist/checklist.html). Each item has `built`: set it to 1 when it is in the build, and republish. Read the owner's ticks and notes with ArtifactData (collection `checks`). Broken items come back as fix prompts.
 - After Alexis passes: port the needed new features to web. Mobile web then stops being developed as its own thing: it becomes the web version scaled and retargeted for phones, nothing more.
