@@ -8,6 +8,8 @@ Every port starts from the phone web app (`backend/token-server/src/mobile.js`, 
 "these versions of the app will be listen and view cd's only. very simple versions that only allow u to listen to music with CD's and vinyl's cases spinning on the screen. u can also use the music store on it."
 - **Listen and look only:** your shelf of CDs and vinyls, the case or jacket turning on screen while the album plays, Open case, CD | Vinyl.
 - **The Music Store:** browse and buy; bought albums land on the shelf.
+- **Screen (owner's preview, 2026-12-05):** two tabs only, CD Player and Music Store. The turning case on the left; Now Playing (title, artist, songs, progress, back / play / next) on the right; Your shelf below, each album shown as its simple 3D CD or vinyl. No Library tab, clock, account button or CD | Vinyl | Open case buttons.
+- **Remote:** Down switches between the CD and the vinyl (on the vinyl, back to the CD). Hints at the bottom show each platform's own buttons: Samsung (ring and OK, Back), Fire TV (ring, rewind / fast-forward, play-pause, Back), PS5 (D-pad, L1 / R1, left stick, cross, circle).
 - **Nothing else:** no editing, no uploads, no CD Creator or cover art, no Messages, no Launcher, no Marketplace.
 - Preview (made from a real release export, KGB's Ballad Of The Bullshit): CD Player tab with the turning 3D case, Now Playing panel, the shelf and the Store tile, remote hints at the bottom. Not committed: it shows the artist's artwork.
 
