@@ -6922,6 +6922,7 @@ function cowEnsure(id, c) { /* the song to change in project c: its own copy whe
   const Q = UI.qCol, own = Q && Q.id === c.id; /* the queue of this project follows the copy; what plays in another project goes on */
   if (own) { S.queue = S.queue.map(x => x === id ? nid : x); if (Q.ids) Q.ids = Q.ids.map(x => x === id ? nid : x); if (UI.pbOrder) UI.pbOrder = UI.pbOrder.map(x => x === id ? nid : x); if (S.cur === id) S.cur = nid; }
   COW.map[c.id + '|' + id] = nid; cowRetarget(id, nid);
+  if (S.cur === nid) for (const ms of [0, 250]) setTimeout(() => { const m = $('#main'); if (m && ['collection', 'library'].includes(S.view) && !UI.vw) playMarks(m); }, ms); /* the playing bars follow the copy: the row of the song it was copied from stops showing them */
   const nm = others.map(x => x.name); setTimeout(() => toast(`Made a separate copy for ${c.name}; ${nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] + ' keep' : nm[0] + ' keeps'} the original.`), 40);
   return nid; }
 function cowId(id, c) { /* the id to change for song id: the project on screen decides (nothing to do from the Library) */
