@@ -28,6 +28,13 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Admin panel (Removals page): who hid or removed which album, when, why and how much they had listened, with filters and totals per release. The artists site shows each release's removals and hides as totals with the reasons, never who.
 - Convert: any audio or video file (WAV, AIFF, MP3, FLAC, M4A/AAC/ALAC, OGG, Opus, WMA, MP4, MOV, MKV, WebM, AVI and more) to MP3, WAV, FLAC, M4A, OGG Vorbis, Opus or AIFF, with a quality choice (bitrate, or 16/24-bit at 44.1/48 kHz). Video keeps only its sound; tags and cover art are kept where the format allows. On the web app it's in Settings › Convert audio or video.
 
+## 2.0.187 · 2026-12-05
+
+- Post to your profile: your Portfolio has New post (words and up to 4 pictures) and Notifications. Others like and comment on your posts inside your profile, and can shout one onto their own profile; you are notified. Pin up to 3 posts to the top. On desktop, the web and the phone app.
+- Post a song or a project from its right-click menu: Post to my profile, then pick the version (Original or one you added). A project can also post its cover and name.
+- Convert: paste a YouTube link, or any SoundCloud song or playlist. The desktop app downloads it on your computer. One YouTube video at a time for now; whole YouTube playlists come with the next app update.
+- Messages on the web and phone: a PIN you are typing is no longer cleared, and a wrong PIN says how many tries are left.
+
 ## 2.0.186 · 2026-12-02
 
 - Share a project two ways: Share as project gives people their own copy to edit, and Share as live album lets them follow it and hear your changes as you make them. You choose whether they can download.
