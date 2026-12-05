@@ -29,7 +29,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
 
     console.log('Add to another project: the same song is in both');
     await w.locator(`#list .row[data-id="${I.Beta}"]`).click({ button: 'right' }); await sleep(300);
-    await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Add to' }).first().hover(); await sleep(300);
+    await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Move' }).first().hover(); await sleep(300);
     await w.locator('#ctxsub .ctx-i', { hasText: 'Project B' }).first().click(); await sleep(400);
     await ev(([ids, B]) => sendTracks([ids.Gamma, ids.Delta], B, false), [I, P.B]); await sleep(200);
     ok(await ev(([B, ids]) => col(B).tracks.join() === [ids.Beta, ids.Gamma, ids.Delta].join(), [P.B, I]), 'Beta, Gamma and Delta are now in both projects with the same song ids');
