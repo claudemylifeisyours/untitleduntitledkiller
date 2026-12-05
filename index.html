@@ -6413,6 +6413,9 @@ async function ficonUpload(id, file) { const f = col(id); if (!f || !file || !/^
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fic-file') { const fl = t.files && t.files[0]; if (fl && UI.modal) ficonUpload(UI.modal.id, fl); t.value = ''; }
   if (t && t.id === 'fic-type' && t.value.trim() && UI.modal) { ficonAct('fic-emoji', [...t.value.trim()].slice(0, 2).join('')); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'fic-type') { e.preventDefault(); e.target.blur(); } }, true);
+/* owner rule (Dec 5): the Enter key never works a playback control (play, pause, previous, next, shuffle, mute...). Space and the media keys still do. */
+const PB_ACT = /(^|-)(pp|play|prev|next|shuffle|repeat|loop|mute|seek|playall|playalb|prevcd|nextcd)(-|$)|^(prev|next|play|eq)$/;
+document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (!(t instanceof Element)) return; const b = t.closest('button,[role="button"],[data-act]'); if (!b) return; if (PB_ACT.test(b.dataset.act || '') || b.closest('#bar, #vwbar, .cp-isl')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 /* drag a project out of the folder it's in: drop it on the bar the folder page shows while you drag */
 document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.acard[data-id]')) document.body.classList.add('cdrag'); });
 document.addEventListener('pointermove', () => { if (!UI.colDrag && document.body.classList.contains('cdrag')) document.body.classList.remove('cdrag'); }); /* the dragged card can be redrawn away before its dragend */
