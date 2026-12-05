@@ -596,6 +596,9 @@ CREATE TABLE IF NOT EXISTS share_follows (id TEXT PRIMARY KEY, uid TEXT NOT NULL
 CREATE UNIQUE INDEX IF NOT EXISTS share_follows_one ON share_follows(uid, share_id);
 CREATE INDEX IF NOT EXISTS share_follows_share ON share_follows(share_id);
 
+-- Local album links (migration 047).
+ALTER TABLE shares ADD COLUMN album INTEGER NOT NULL DEFAULT 0;
+
 -- @@046: migrations-046-collab-friends.sql, unchanged.
 -- 046 Collaboration & Friends (C1-C8, Dec 2026 launch spec). Apply once before deploying the Worker
 -- (wrangler d1 execute compass-ledger --remote --file migrations-046-collab-friends.sql). schema.sql has the same.
