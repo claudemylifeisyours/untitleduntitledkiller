@@ -26,6 +26,70 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Admin panel (The Stream page): Global room, Regions, Genre chats, Seasonal themes and CMP Veterans controls. Worker migration 038 (migrations-038-ideas.sql) is needed.
 - Digital albums: Hide keeps an album you own but takes it out of Albums and the sidebar (Library › Albums shows it under Hidden, with Unhide). Remove from library takes it off your devices and frees the space its songs used; it stays yours and comes back with Restore in Settings › Removed albums. On desktop and on the web or phone app, and the same on all your devices. Removing asks why, optionally. Worker migration 042 (migrations-042-library-removals.sql) is needed.
 - Admin panel (Removals page): who hid or removed which album, when, why and how much they had listened, with filters and totals per release. The artists site shows each release's removals and hides as totals with the reasons, never who.
+- Convert: any audio or video file (WAV, AIFF, MP3, FLAC, M4A/AAC/ALAC, OGG, Opus, WMA, MP4, MOV, MKV, WebM, AVI and more) to MP3, WAV, FLAC, M4A, OGG Vorbis, Opus or AIFF, with a quality choice (bitrate, or 16/24-bit at 44.1/48 kHz). Video keeps only its sound; tags and cover art are kept where the format allows. On the web app it's in Settings › Convert audio or video.
+
+## 2.0.186 · 2026-12-02
+
+- Share a project two ways: Share as project gives people their own copy to edit, and Share as live album lets them follow it and hear your changes as you make them. You choose whether they can download.
+- Convert remembers what you used in a Conversion history: links and converted files, with where they went. Use a link again, or Save it to keep it at the top.
+- Songs added from a SoundCloud or Untitled link show where they came from, next to the FL Studio icon, in the tracklist and in Undesignated, Instrumentals and Alternates. Click the icon to open the link.
+- Converting inside a project: choose Instrumentals, Undesignated or The tracklist. Your choice is remembered.
+- Phone: Add tracks now offers Convert audio or video and add.
+- Sidebar pages can pop out as panels you can move, resize and dock. Drag one back onto the sidebar to put it back.
+- Creator: drag the bar on top of the Layers panel to make it taller or shorter.
+- Album pages show the release date and song titles set in the Music Store.
+- Web: the album page puts the cover beside the tracklist, with the verified badge and the release date on top.
+
+## 2.0.185 · 2026-12-02
+
+- Turning a share link off deletes it. You get 8 seconds to Undo.
+- Each project has at most two share links, and sharing the same part again reuses its link.
+- Each share link has its own permissions: downloads, add to library, and ask to collaborate. Set them on desktop, web or phone.
+- Phone: the song title no longer sits on the CD, and the playing bars sit centred in the tracklist.
+
+## 2.0.184 · 2026-12-01
+
+- Showcase pictures save into one folder (like "The Master Plan - Vinyl showcase"), or one zip. You pick the place once.
+- Showcase video: drag the highlighted part of the song as a whole, type the start time, or use the scroll wheel (Shift for 5 s).
+- Showcase remembers your last settings for video and pictures.
+- Only one sound plays at a time everywhere. Starting a preview pauses the player. The Soundboard still plays over music.
+
+## 2.0.183 · 2026-12-01
+
+- CD and vinyl viewer: an Edit button (pencil) opens the design in the Creator. Fixed the viewer sometimes hiding it.
+- Export menu: CD kit is there too.
+- Big cover view: move the cursor anywhere in the square around the cover to tilt it, with no jump.
+- Soundboard: Drum Pad is gone. Favorites is a star, first in the row.
+- Cover Art: Delete button (or the Delete key) for the selected covers. They go to Recently deleted.
+
+## 2.0.182 · 2026-12-01
+
+- Creator: Layers are in the panel, under the tools. Each part has its own group; switch between all parts and just the one you are editing. The floating Layers button only shows when the panel is closed.
+- Creator: the Photo tool no longer shows a grid of pictures. Replace opens the Quick Drawer.
+- Library: a New project button at the bottom right. The + tile stays.
+- Drag-select is smooth, keeps scrolling near the edge, and no longer leaves boxes behind. Its colour follows your theme (red on Classic).
+- Store: the CMP Veteran seal is gone from artist names.
+
+## 2.0.181 · 2026-12-01
+
+- Project menu: Archive is now just above Delete.
+
+## 2.0.180 · 2026-12-01
+
+- Fixed: exporting a whole project as a zip stopped working in 0.2.179.
+- Library: drag Albums and Projects to swap them. The first one is where the Library opens. Also in Settings: Library opens on.
+- Library: Songs is one button at the bottom. It opens Undesignated first and switches to All songs. Collaborations is on the Projects tab.
+- Convert: any audio or video file to MP3, WAV, FLAC, M4A, OGG, Opus or AIFF, with quality settings. Video files keep only the sound.
+- SoundCloud links: shows which songs are free, opens SoundCloud to download them, then fills in titles, order and cover from the files you pick.
+- Untitled links: clearer steps for downloading the zip and adding it.
+- Profile headers are no longer zoomed in or shifted next to the profile picture.
+
+## 2.0.179 · 2026-12-01
+
+- Profiles: the bottom section is now called Portfolio, with compact posts and up to 3 pinned at the top.
+- Shared projects you work on open like your own project page, with a Collaborating banner and the owner's name linking to their profile.
+- Export disc: save one disc of a project as a zip from its menu.
+- Fixed the stray green dot on profile pictures.
 
 ## 2.0.178 · 2026-12-01
 
