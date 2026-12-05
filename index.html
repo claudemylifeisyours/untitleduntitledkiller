@@ -7997,7 +7997,6 @@ function renderProject(m) {
           ${window.tpDesktop && tpDesktop.pdir && !isFolder(c) && !c.remote && !c.co ? `<button class="btn sm" data-act="ctx-dlproj" data-id="${c.id}">${ico('folder', 14)} Save to data folder</button>` : ''} <!-- owner: Share and Export are one key -->
           ${isMine(c) || c.example || c.co ? '' : `<button class="btn sm" data-act="co-send" data-id="${c.id}">${ico('userPlus', 14)} Send for collaboration…</button>`}
           ${isFolder(c) || isMine(c) || c.example || c.co ? '' : `<button class="btn sm" data-act="co-open" data-id="${c.id}">${ico('userPlus', 14)} Collaborators…</button>`}
-          <button class="btn sm" data-act="meta-export-all" data-id="${c.id}">${ico('save', 14)} Export song info (.txt)</button>
           ${isMine(c) && isVerified(c) && S.ledger && Ledger.access(c).state === 'owned' && Ledger.access(c).r.lend !== false ? `<button class="btn sm" data-act="tok-lend" data-id="${c.id}">${ico('user', 14)} Lend to someone…</button>` : ''}</div></span>
         <button class="ico pa" data-act="proj-more" data-id="${c.id}" title="More" aria-label="More options">${ico('dots', 22)}</button>
       </div>
@@ -14668,6 +14667,7 @@ async function exportDisc(cid, mode = 'full') {
   root.file('Tracklist.txt', `${c.name}\n${projArtist(c)} · ${KINDS[c.type]}${rel ? ' · ' + rel : ''}\n\n${lines.join('\n')}\n\n${ts.length} ${ts.length === 1 ? 'song' : 'songs'} · ${total(ts)}${inl.length ? '\n\nInstrumentals\n' + inl.map(x => `${x.title}${x.of.length ? '  (instrumental of ' + x.of.join(', ') + ')' : ''}`).join('\n') : ''}\n\nMade with Compass\n`.replace(/\n/g, '\r\n'));
   // the 3D CD with the art built in, and the print files
   if (!full && tlCfg(c).readme) root.file('README.txt', tlReadme(c, ts)); /* Tracklist settings: README on export */
+  if (full) root.file('Song info.txt', projectInfoText(c)); /* owner: every song's info in one text file, sent out with the release export (not a separate project-menu export) */
   if (full) { root.file('README.txt', releaseReadme(c, ts) + (tlCfg(c).readme ? '\r\n' + tlReadme(c, ts) : '')); root.file('release.json', JSON.stringify({ app: 'Compass', kind: 'release', v: 1, title: c.name, artist: projArtist(c), type: c.type, date: c.targetDate || null, desc: c.desc || '', tracks: ts.map((t, i) => ({ n: i + 1, title: dispTitle(t), artist: dispArtist(t) })), ...(inl.length ? { instrumentals: inl } : {}) }, null, 1)); }
   if (full && !isFolder(c)) { toast('Building the 3D CD…'); const ok = await addCD3D(c, root.folder('3D CD')); if (!ok) toast("Couldn't add the 3D CD. Everything else is included."); }
   const fname = full ? releaseName(c) + '.zip' : `${base} - music.zip`, jk = 'exp:' + c.id; upStart([{ k: jk, name: fname, size: 0 }], 'Exporting'); upStep(jk, 'up');
