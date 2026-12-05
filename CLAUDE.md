@@ -40,7 +40,7 @@
 - Hotfixes (Actions › Hotfix) only reach installs whose shell (main.js, preload.js, online.js) matches. A change to those files needs the full installer build.
 
 ## Alexis: Windows only, one installer (owner, 2026-12-05)
-- The stable build is named **Alexis**. Windows only, build by build. No releases, hotfixes or worker deploys to any platform until Alexis is done; every change on the Dec 5 list (docs/requests-2026-12-05.md) ships together in ONE new Windows installer. Git commits are still pushed to the working branch as a backup (not a release).
+- The release build is named **Alexis 1.0** (owner, 2026-12-05): the Windows installer this work produces is shown to users as "Alexis 1.0". Windows only, build by build. No releases, hotfixes or worker deploys to any platform until Alexis is done; every change on the Dec 5 list (docs/requests-2026-12-05.md) ships together in ONE new Windows installer. Git commits are still pushed to the working branch as a backup (not a release).
 - Windows target: about Dec 25, 2026.
 - Testing: the owner ticks each item in the Alexis checklist (https://claude.ai/artifact/1sZYTAgPGFmwDN6ESwUbjF, source docs/checklist/checklist.html). Each item has `built`: set it to 1 when it is in the build, and republish. Read the owner's ticks and notes with ArtifactData (collection `checks`). Broken items come back as fix prompts.
 - After Alexis passes: port the needed new features to web. Mobile web then stops being developed as its own thing: it becomes the web version scaled and retargeted for phones, nothing more.
