@@ -24,6 +24,7 @@ if (location.protocol === 'compass-plugin:') {
   flTpl: { list: dirs => inv('tp-fl-templates', dirs || []), newFrom: (tpl, exe) => inv('tp-fl-newfrom', tpl, exe) },
   flp: { recent: (dirs, opened, n) => inv('tp-fl-recent', dirs, opened, n), all: (dirs, kind, bdir) => inv('tp-fl-all', dirs, kind, bdir), reveal: file => inv('tp-fl-reveal', file), open: (file, exe) => inv('tp-fl-open', file, exe), pick: what => inv('tp-fl-pick', what) },
   daw: { scan: () => inv('tp-daw-scan'), icon: f => inv('tp-daw-icon', f), open: f => inv('tp-daw-open', f), locate: n => inv('tp-daw-locate', n) },
+  stems: { info: () => inv('tp-stems-info'), run: chunk => inv('tp-stems-run', chunk), release: () => inv('tp-stems-release') }, // Split stems… (stems-main.js)
   // Match to an Untitled link: a window on untitled.stream in the person's own Untitled session; the page gets back only the project it read
   untitled: { open: url => inv('tp-ut-open', String(url || '')), use: () => inv('tp-ut-use'), close: () => inv('tp-ut-close'), show: () => inv('tp-ut-show'), details: () => inv('tp-ut-details'),
     onState: fn => { const f = (e, st) => fn(st); ipcRenderer.on('tp-ut-state', f); return () => ipcRenderer.removeListener('tp-ut-state', f); } },

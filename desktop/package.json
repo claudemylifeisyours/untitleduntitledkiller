@@ -37,6 +37,12 @@
       "cdwin-main.js",
       "pagewin-main.js",
       "flproj-main.js",
+      "stems-main.js",
+      "stems-child.js",
+      "node_modules/onnxruntime-node/**/*",
+      "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
       "online.json"
     ],
     "win": {
@@ -60,6 +66,18 @@
       "shortcutName": "Compass Music Player",
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/bin/**"
+    ],
+    "extraResources": [
+      {
+        "from": "models/htdemucs_fp16weights.onnx",
+        "to": "models/htdemucs_fp16weights.onnx"
+      }
+    ]
+  },
+  "dependencies": {
+    "onnxruntime-node": "1.22.0"
   }
 }

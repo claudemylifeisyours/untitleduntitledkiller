@@ -20,7 +20,20 @@ jobs:
           node-version: 20
       - name: Install
         working-directory: desktop
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip # stem splitting uses DirectML on Windows; onnxruntime-node's optional CUDA download is not needed
         run: npm ci --no-audit --no-fund
+      - name: Stem model (kept out of git; pinned revision, checked hash)
+        working-directory: desktop
+        run: |
+          # htdemucs (Demucs v4, MIT) as one ONNX file with fp16 weights, from Hugging Face adowu/htdemucs-onnx at a fixed commit.
+          # The installer carries it so Split stems works offline; it is never committed (docs/stems.md).
+          REV=e6b688a9a9f977e2efaba79d0f18b9b0cfc606ea
+          SHA=d05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a
+          mkdir -p models
+          curl -fL --retry 4 --retry-delay 5 -o models/htdemucs_fp16weights.onnx "https://huggingface.co/adowu/htdemucs-onnx/resolve/$REV/htdemucs_fp16weights.onnx"
+          echo "$SHA  models/htdemucs_fp16weights.onnx" | sha256sum -c -
+          test "$(stat -c%s models/htdemucs_fp16weights.onnx)" = 165612636
       - name: Sign-in config (kept out of the repo)
         working-directory: desktop
         env:
