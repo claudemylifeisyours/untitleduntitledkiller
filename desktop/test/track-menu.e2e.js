@@ -86,7 +86,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await ev(id => dsOpen(id, { inCol: true, screen: 'info' }), P.ids[0]); await sleep(600);
     ok(await w.locator('#modal .ds-ver.on', { hasText: 'Active Version' }).count() === 1, 'the active version card is labelled Active Version');
     await w.locator('#modal .ds-ver', { hasText: 'Intro v2' }).locator('[data-act="ds-vmenu"]').click(); await sleep(300);
-    const VM = await menu('#ctx'); ok(VM && VM.slice(1, 5).join(',') === 'Make active,Rename,Export,—' && VM.includes('Delete'), "a version's ⋯: Make active, Rename, Export, Delete", VM);
+    const VM = await menu('#ctx'); ok(VM && VM.slice(1, 6).join(',') === 'Make active,Rename,Origin ›,Export,—' && VM.includes('Delete'), "a version's ⋯: Make active, Rename, Origin ›, Export, Delete", VM);
     await shot('tm-version-dots');
     await w.locator('#ctx .ctx-i', { hasText: 'Make active' }).click(); await sleep(500);
     ok(await ev(([id, v]) => trk(id).ver === v, [P.ids[0], P.vid]), 'Make active switches the version');
