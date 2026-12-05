@@ -12396,6 +12396,7 @@ function cdAct(a, el) {
     case 'cd-lock': S.cd.lock = !S.cd.lock; UI.cdSel = { sheet: S.cd.sheet, id: null }; UI.fontOpen = false; drag2 = null; if (C3) C3.drag = null; toast(S.cd.lock ? 'View only' : 'Editing on'); refresh(); break;
     case 'cd-resetview': if (UI.cdIso) { cdIsoSet(null); renderPsFaces(); renderPsTools(); break; } if (C3 && cdAll() && S.cd.view === '3d') { C3.px = C3.py = 0; cdPvApply(); renderPsOpts(); break; } if (C3) { C3.tx = 0; C3.ty = Math.round(C3.ry / (Math.PI * 2)) * Math.PI * 2; C3.tz = 44; C3.px = C3.py = 0; } renderPsOpts(); break;
     case 'cd-bgsel': S.cd.sheet = k; UI.cdSel = { sheet: k, id: null }; renderCdPanel(); cdDirty(); break;
+    case 'cd-fbswap': cdFbSwap(c); break; /* bh-fbswap */
     case 'cd-ieye': { const D = design(c), q = D && D[k]; if (!q || !insOn(D)) break; if (S.cd.lock) { toast('View only. Turn editing on first.'); break; } /* bh-blank-panels: the Insert's eye leaves the panel blank, or gives it its paper back */
       insSet(D, [k], !q.off); toast(q.off ? SHEETS[k].name + ' left blank: no insert there' : SHEETS[k].name + ' insert is back'); renderCdPanel(); cdDirty(); save(); break; }
     case 'cd-eye': { const f = findLayer(id || (L && L.id)); if (f) { const hide = !f.L.hidden; (all ? SEL : [f.L]).forEach(l => { l.hidden = hide; }); renderPsLayers(); cdDirty(); save(); } break; }
@@ -24726,6 +24727,16 @@ function layerMenu(L) {
     { label: 'Rotate 90°', act: 'cd-rot90', icon: 'orbit', disabled: lk }, { label: 'Flip horizontal', act: 'cd-flipx', icon: 'flipx', disabled: lk }, { label: 'Flip vertical', act: 'cd-flipy', icon: 'flipy', disabled: lk }, { sep: 1 },
     { label: n > 1 ? 'Delete layers' : 'Delete layer', act: 'cd-del', id: L.id, icon: 'trash', kbd: 'Del', danger: 1, disabled: lk && n < 2 }];
 }
+/* bh-fbswap: when a design's back panel holds a picture that fills it (an alternate cover), Swap front and back trades the two panels' contents.
+   The pairs are the two panels of one size: the booklet's Front and Inside on a CD, the jacket's Front and Back on a vinyl (the tray card is another size). */
+const fbPair = D => !D || isArtD(D) ? null : isVinD(D) ? ['vFront', 'vBack'] : ['front', 'inside'];
+const fbHasPic = (D, k) => { const sd = D && D[k], sh = SHEETS[k]; return !!sd && !!sh && Array.isArray(sd.layers) && sd.layers.some(l => l && l.type === 'img' && l.src && !l.hidden && (+l.w || 0) >= sh.w * .8); };
+const fbCanSwap = (D, sheet) => { const p = fbPair(D); return !!p && p.includes(sheet) && fbHasPic(D, p[1]); };
+function cdFbSwap(c) {
+  const D = design(c), p = fbPair(D); if (!p || !fbHasPic(D, p[1])) return; if (S.cd.lock) return toast('View only. Turn editing on first.');
+  [D[p[0]], D[p[1]]] = [D[p[1]], D[p[0]]]; cdPick(S.cd.sheet, []);
+  save(); cdDirty(); renderCdPanel(); toast(SHEETS[p[0]].name + ' and ' + SHEETS[p[1]].name.toLowerCase() + ' swapped');
+}
 function panelMenu(sheet, at) {
   const three = S.cd.view === '3d';
   UI.ctxAt = at ? { sheet, x: at.x, y: at.y } : null;
@@ -24736,6 +24747,7 @@ function panelMenu(sheet, at) {
     { label: 'Place image…', act: 'cd-addimg', icon: 'image' },
     ...(cdCol().cover && srcs['art:' + cdCol().cover] ? [{ label: 'Place project cover', act: 'cd-addcover', icon: 'plus' }] : []), { sep: 1 },
     { label: 'Panel properties', act: 'cd-bgsel', k: sheet, icon: 'folder' },
+    ...(fbCanSwap(design(cdCol()), sheet) ? [{ label: 'Swap front and back', act: 'cd-fbswap', icon: 'repeat' }] : []), /* bh-fbswap */
     ...(insOn(design(cdCol())) && design(cdCol())[sheet] ? [{ label: design(cdCol())[sheet].off ? 'Show the insert' : 'Leave panel blank', act: 'cd-ieye', k: sheet, icon: 'eye' }] : []), /* bh-blank-panels */
     ...(three ? [{ sep: 1 }, { label: S.cd.open ? 'Close case' : 'Open case', act: 'cd-open', icon: 'cube' }, { label: S.cd.discOut ? 'Put disc back' : 'Remove disc', act: 'cd-disc', icon: 'disc' }, { label: 'Reset view', act: 'cd-resetview', icon: 'repeat' }] : [{ sep: 1 }, { label: 'Fit on screen', act: 'cd-zoom', k: 'fit', icon: 'expand', kbd: MOD + '0' }]),
     ...faceItems(sheet),
