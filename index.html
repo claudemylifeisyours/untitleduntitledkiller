@@ -200,6 +200,9 @@ body .row.playing { background: transparent; border-color: transparent; } body .
 .cov { width: 44px; height: 44px; border-radius: 12px; flex: none; position: relative; background-color: var(--field); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px -4px var(--shadow); }
 .cov.ghost { background: var(--field); box-shadow: none; }
 .meta { display: flex; flex-direction: column; min-width: 0; }
+.row .meta .ttags { display: flex; gap: 6px; margin-top: 2px; overflow: hidden; }
+.ttag { flex: none; font-style: normal; font: 700 11.5px/16px var(--f); padding: 0 8px; border-radius: 6px; white-space: nowrap; color: var(--ink); background: color-mix(in srgb, var(--accent, var(--ink)) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, var(--ink)) 45%, transparent); }
+.list .row .meta .ttag, .list .row.live .meta .ttag, .list .row.picked .meta .ttag { color: var(--ink); }
 .meta b, .meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .meta b { font-weight: 700; } .meta span { font-size: 12.5px; color: var(--ink2); }
 .vtag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 700; border: 1px solid var(--edge); color: var(--ink2); vertical-align: 1px; }
 .pill { justify-self: start; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink2); white-space: nowrap; padding: 4px 9px 4px 7px; border-radius: 99px; transition: background .2s, color .2s, transform .3s var(--ease); }
@@ -6966,12 +6969,16 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
     { label: 'Status', icon: 'list', sub: Object.entries(ST).map(([k, l]) => ({ label: l, act: 'bulk-st', id: k, k: K, icon: null })) }, { sep: 1 },
     ...(S.view === 'collection' && !fromMine ? [{ label: 'Remove from project', act: 'bulk-rm', k: K, icon: 'x' }] : []), { label: 'Delete ' + ids.length + ' songs', act: 'bulk-del', k: K, icon: 'trash', danger: 1 }];
 }
+/* track view mode (owner, Dec 5): the T key shows small tags under each song: lyrics, instrumentals, versions. Remembered in S.prefs.trackTags. */
+function trTags(t) { if (!S.prefs.trackTags) return ''; const ni = instsFor(t).length, nv = (t.versions || []).length, a = [];
+  if (t.lyrics && String(t.lyrics).trim()) a.push('<i class="ttag t-lyr">Lyrics</i>'); if (ni) a.push(`<i class="ttag t-inst">${plural(ni, 'instrumental')}</i>`); if (nv) a.push(`<i class="ttag t-ver">${plural(nv + 1, 'version')}</i>`);
+  return a.length ? `<span class="ttags">${a.join('')}</span>` : ''; }
 function rowHTML(t, i, inCol) {
   const on = S.cur === t.id, nv = t.versions.length;
   const v = nv ? t.versions.find(x => x.id === t.ver) : null;
   return `<div class="row ${on ? 'playing' : ''} ${on && S.playing ? 'live' : ''} ${t.pend && navigator.onLine === false ? 'off' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''} ${UI.hlNew && UI.hlNew.has(t.id) ? 'hl-new' : ''}" draggable="true" data-id="${t.id}" data-row="${inCol ? 'col' : 'lib'}">
     <button class="rowplay ${inCol ? '' : 'nonum'}" data-act="play" data-id="${t.id}" aria-label="${on && S.playing ? 'Pause' : 'Play'} ${esc(t.title)}">${inCol ? `<span class="num">${i + 1}</span>` : ''}${on && S.playing ? `<span class="eqb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : ''}${ico(on && S.playing ? 'pause' : 'play', 16)}</button>
-    <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}${srvNewTag(t)}</span></span>
+    <span class="meta"><b>${instTitle(t)}</b><span>${(s => esc(s) + srcChip(t, s ? '' : 'solo'))([inCol && col(S.colId) && dispArtist(t) === projArtist(col(S.colId)) ? '' : dispArtist(t), t.tags].filter(Boolean).join(' · '))}${t.pend ? srvTag(t) : ''}${srvNewTag(t)}</span>${trTags(t)}</span>
     <span class="mono hov">${[t.bpm ? t.bpm + ' BPM' : '', t.key ? esc(t.key) : ''].filter(Boolean).join(' · ')}</span>
     <span class="stw"><button class="pill st-${t.status}" data-act="cycle-st" data-id="${t.id}" title="Change status">${ST[t.status]}</button>${dawBadge(t) || (srcLink(t) ? '<span class="dawb dawb-ph" aria-hidden="true"></span>' : '')}${srcBadge(t)}</span>
     <span class="c-add mono" title="Date of the version that plays (${esc(t.ver && t.ver !== t.id ? ((t.versions || []).find(x => x.id === t.ver) || {}).name || 'Version' : 'Original')})">${(v => { const ts = v && v.added || (!v && t.added); return ts ? dayFmt(ts, new Date(ts).getFullYear() !== new Date().getFullYear()) : addedOn(t); })(t.ver && t.ver !== t.id ? (t.versions || []).find(x => x.id === t.ver) : null)}</span>
@@ -20741,7 +20748,7 @@ function renderSettings(m) {
       ${window.tpDesktop && tpDesktop.recover ? setRow('Find an older copy', 'Looks for an earlier version of your library list on this computer, if songs or projects went missing.', `<button class="btn sm" data-act="recover">Find…</button>`) : ''}
     </section>
     <section class="set-card box"><h2>Keyboard shortcuts</h2>
-      <dl class="keys"><dt>Space</dt><dd>Play or pause</dd><dt>Esc</dt><dd>Close panels and menus</dd></dl>
+      <dl class="keys"><dt>Space</dt><dd>Play or pause</dd><dt>Esc</dt><dd>Close panels and menus</dd><dt>T</dt><dd>Show or hide song tags in lists: lyrics, instrumentals, versions</dd></dl>
       <details class="mdet"><summary>Creator</summary><dl class="keys"><dt>V / R / T / I</dt><dd>Move, rotate case, type, place image</dd><dt>${MOD}Z / ${MOD}Shift+Z</dt><dd>Undo / redo</dd>
       <dt>${MOD}J</dt><dd>Duplicate layer</dd><dt>${MOD}C / X / V</dt><dd>Copy, cut, paste layer</dd><dt>${MOD}] / ${MOD}[</dt><dd>Bring forward / send backward (add Shift for front / back)</dd>
       <dt>${MOD}/</dt><dd>Lock or unlock layer</dd><dt>${MOD},</dt><dd>Hide or show layer</dd><dt>Arrows</dt><dd>Nudge layer (Shift for 5 mm)</dd><dt>${MOD}0 / = / -</dt><dd>Fit, zoom in, zoom out</dd></dl></details>
@@ -23943,6 +23950,7 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); saveNow(); return; }
   if ((S.view === 'library' || S.view === 'collection') && !cdActive() && !UI.modal && !UI.vw && !$('#ctx') && !S.editId && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.isContentEditable) { /* the Library and project pages */
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), sel = UI.sel ? [...UI.sel].filter(id => trk(id)) : [];
+    if (!mod && !e.altKey && !e.shiftKey && k === 't') { e.preventDefault(); S.prefs.trackTags = !S.prefs.trackTags; save(); refresh(); return toast(S.prefs.trackTags ? 'Song tags on: lyrics, instrumentals, versions. Press T to hide.' : 'Song tags off'); } /* track view mode */
     if (mod && !e.altKey && k === 'z') { e.preventDefault(); return e.shiftKey ? luRedo() : luUndo(); }
     if (mod && !e.altKey && k === 'y') { e.preventDefault(); return luRedo(); }
     if (mod && !e.altKey && !e.shiftKey && k === 'a') { const ids = [...new Set($$('#main .row[data-id]').map(r => r.dataset.id))].filter(id => trk(id)); if (ids.length) { e.preventDefault(); UI.sel = UI.sel || new Set(); ids.forEach(id => UI.sel.add(id)); refresh(); toast(`${plural(ids.length, 'song')} selected`); } return; }
