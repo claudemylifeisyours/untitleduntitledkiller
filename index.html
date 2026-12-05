@@ -2052,6 +2052,19 @@ body.dw-moving, body.dw-moving * { cursor: grabbing !important; }
 /* the Now Playing card, part 2 (owner, 2026-11-29): Simple / Advanced, the tracklist and the CD deck. Springy, soft motion; all of it off for reduced motion. */
 body.dw-modal #dwisl { z-index: 90; } /* above a window's backdrop (70) and the window (71) */
 #dwsnap { position: fixed; inset: 0; z-index: 44; pointer-events: none; } #dwsnap i { position: absolute; border-radius: 22px; border: 2px dashed color-mix(in srgb, var(--accent, #78bcff) 60%, transparent); background: color-mix(in srgb, var(--accent, #78bcff) 8%, transparent); opacity: .7; transition: opacity .2s, background .2s; } #dwsnap i.on { opacity: 1; border-style: solid; background: color-mix(in srgb, var(--accent, #78bcff) 24%, transparent); }
+/* the island, large by default: cover + title, transport and volume on one row, a wide waveform scrubber under it */
+.dwi-s { padding-bottom: 12px; } #dwisl:not(.open) .dwi-pr { height: 4px; }
+#dwisl.wide:not(.open) .dwi-s { padding-bottom: 40px; } #dwisl.wide:not(.open) .dwi-pr { left: 14px; right: 14px; bottom: 8px; height: 28px; background: none; }
+.dwi-wc { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; color: var(--ink); } .dwi-wb { opacity: .3; } .dwi-wo { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); pointer-events: none; display: none; } .dwi-wo .dwi-wc { color: var(--accent, #78bcff); }
+#dwisl.wide:not(.open) .dwi-wc, #dwisl.wide:not(.open) .dwi-wo { display: block; } #dwisl.wide:not(.open) .dwi-pr .js-fill { display: none; }
+.dwi-vs { display: none; flex: none; width: 96px; margin: 0 6px 0 10px; } #dwisl.wide:not(.open) .dwi-vs { display: flex; } .dwi-vs input { width: 100%; }
+/* volume: a rounded track with a round thumb, filled to the level (--v), in the theme's colours */
+:is(#vol, input[type=range][data-vol]) { -webkit-appearance: none; appearance: none; background: transparent; height: 22px; margin: 0; cursor: pointer; accent-color: var(--accent, #78bcff); }
+:is(#vol, input[type=range][data-vol])::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--accent, #78bcff) var(--v, 100%), var(--panel3) var(--v, 100%)); box-shadow: inset 0 0 0 1px var(--line); }
+:is(#vol, input[type=range][data-vol])::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; border: 1px solid var(--line); background: radial-gradient(circle at 35% 30%, #fff, #c9d2de 70%, #9aa6b6); box-shadow: 0 2px 5px var(--shadow); }
+:is(#vol, input[type=range][data-vol])::-moz-range-track { height: 6px; border-radius: 6px; background: var(--panel3); box-shadow: inset 0 0 0 1px var(--line); }
+:is(#vol, input[type=range][data-vol])::-moz-range-progress { height: 6px; border-radius: 6px; background: var(--accent, #78bcff); }
+:is(#vol, input[type=range][data-vol])::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); background: radial-gradient(circle at 35% 30%, #fff, #c9d2de 70%, #9aa6b6); box-shadow: 0 2px 5px var(--shadow); }
 #dwisl { --spr: cubic-bezier(.2, .9, .25, 1.15); }
 #dwisl.open.simple { width: 380px; }
 #dwisl.morph { transition: width .55s var(--spr), height .55s var(--spr); }
@@ -6394,7 +6407,7 @@ function tick() {
   if (!S.cur || hubRemote()) return; /* bh-connect: the bar shows the other device's time */
   const p = Engine.pos(), d = Engine.dur() || 1, pct = Math.min(100, p / d * 100);
   const put = (q, v) => { for (const e of document.querySelectorAll(q)) if (e.textContent !== v) e.textContent = v; }; /* only what changed: the times change once a second */
-  { const w = pct.toFixed(2) + '%'; for (const e of document.querySelectorAll('.js-fill')) if (e.style.width !== w) e.style.width = w; }
+  { const w = pct.toFixed(2) + '%'; for (const e of document.querySelectorAll('.js-fill')) if (e.style.width !== w) e.style.width = w; const wo = $('#dwisl .dwi-wo'); if (wo && wo.dataset.p !== w) { wo.dataset.p = w; wo.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`; } }
   pbPaint(p, Engine.dur()); /* bh-playerbar: the waveform's clip and playhead */
   put('.js-cur', fmt(p)); put('.js-rem', '-' + fmt(d - p)); put('.js-dur', fmt(d));
   const ly = $$('.js-lyr'); if (ly.length) { const a = Math.min(ly.length - 1, Math.floor(p / d * ly.length)); ly.forEach((e, i) => e.classList.toggle('on', i === a)); }
@@ -12014,7 +12027,7 @@ const dwInsetR = () => DW.open && dwPlace() === 'right' ? dwW('right') + 32 : 0;
 /* the drawer acts on the page when it stands beside the Creator or not: outside the Creator an image is used as a cover and a song plays, inside it places on the canvas */
 const dwOut = () => dwMounted() && !cdActive();
 const dwMounted = () => !!document.querySelector('#dwhost #psdrawerp');
-const dwIslOn = () => dwOn() && !!(S.prefs.island || (DW.open && dwPlace() === 'bottom') || (UI.modal && S.cur)); /* with a window open over the page the island is shown even in bar mode: the controls stay reachable */
+const dwIslOn = () => dwOn() && !!(S.prefs.island !== false || (DW.open && dwPlace() === 'bottom') || (UI.modal && S.cur)); /* with a window open over the page the island is shown even in bar mode: the controls stay reachable */
 const dwH = () => Math.round(Math.max(200, Math.min(+S.prefs.dwH || 320, innerHeight - 140)));
 const dwPlaceLabel = (a, sh) => a.type === 'audio' ? (S.cur === a.src.slice(4) && S.playing ? 'Pause' : 'Play') : dwOut() ? 'Use as cover' : 'Place on ' + (sh || SHEETS[S.cd.sheet]).name;
 function dwHost() {
@@ -12278,7 +12291,8 @@ function dwIslS(X) {
   const t = X.t, pp = `<button class="pbtn dwi-pp" data-act="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${ico(S.playing ? 'pause' : 'play', 18)}</button>`;
   return `<div class="dwi-s"><button class="dwi-info" data-act="dw-exp" aria-expanded="false" aria-label="Open the player" title="Open the player"><span class="dwi-cov" style="${X.cov}"></span><span class="dwi-m"><b>${t ? esc(dispTitle(t)) : 'Nothing playing'}</b><span>${t ? esc(dispArtist(t)) : 'Pick a song'}</span></span></button>`
     + `<button class="ico dwi-b" data-act="prev" aria-label="Previous" title="Previous">${ico('prev', 17)}</button>${pp}<button class="ico dwi-b" data-act="next" aria-label="Next" title="Next">${ico('next', 17)}</button>`
-    + `<span class="dwi-pr" data-seek role="slider" aria-label="Position in the song"><i class="js-fill"></i></span></div>`;
+    + `<span class="dwi-vs"><input type="range" min="0" max="1" step="0.01" value="${S.vol}" data-vol aria-label="Volume"></span>`
+    + `<span class="dwi-pr" data-seek role="slider" aria-label="Position in the song"><canvas class="dwi-wc dwi-wb" aria-hidden="true"></canvas><span class="dwi-wo"><canvas class="dwi-wc" aria-hidden="true"></canvas></span></span></div>`;
 }
 Object.assign(IC, { npexp: 'M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4', npgo: 'M7 17L17 7M9 7h8v8', npdeck: 'M12 3a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM12 8.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8M4 20h16', popout: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' });
 /* The Now Playing card has two looks (S.prefs.npMode): Advanced (the full card, the default) and Simple (cover, song, progress, prev/play/next, the tracklist key and the go-to-project key).
@@ -12352,8 +12366,21 @@ function dwIslPaint() {
     if (window.ResizeObserver) { DW.ro = new ResizeObserver(() => { if (!(dwPress && dwPress.on)) dwIslPlace(); }); DW.ro.observe(el); } } /* the card grows and shrinks with the tracklist and the deck, and stays inside the window while it does */
   el.classList.toggle('open', DW.exp); el.classList.toggle('simple', DW.exp && mode === 'simple');
   if (DW.key !== key) { DW.key = key; el.querySelector('.dwi-top').innerHTML = DW.exp ? (mode === 'simple' ? dwIslC(X) : dwIslX(X)) : dwIslS(X); tick.still = false; tick(); }
-  dwLayers(el); dwIslPlace();
+  dwLayers(el); dwIslPlace(); dwiWave(); volPaint();
 }
+/* the island's waveform: the same peaks as the bar's; a stand-in shape only when the file truly can't be decoded */
+function dwiWave() {
+  const pr = $('#dwisl .dwi-pr'); if (!pr) return; const t = dwIslCtx().t, k = t ? keyOf(t) : '';
+  if (k && !DS.pk[k] && !DS.bad.has(k) && PB.iwant !== k) { PB.iwant = k; const url = audio.dataset.tid === t.id && /^(https?|blob):/i.test(audio.src || '') ? audio.src : ''; dsPeaks(k, url).then(p => { PB.iwant = null; if (p) DS.pk[k] = p; else DS.bad.add(k); dwiWave(); }, () => { PB.iwant = null; DS.bad.add(k); dwiWave(); }); }
+  const r = pr.getBoundingClientRect(), dpr = devicePixelRatio || 1, w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (!w || !h) return;
+  const sig = k + '|' + w + '|' + h + '|' + (DS.pk[k] ? 1 : DS.bad.has(k) ? 2 : 0); if (pr.dataset.sig === sig) return; pr.dataset.sig = sig;
+  const P = DS.pk[k] || null, n = Math.floor(w / Math.max(3, Math.round(3 * dpr))), hs = P ? 0 : hash(String(k || 'x'));
+  pr.querySelectorAll('canvas').forEach(cv => { cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.fillStyle = getComputedStyle(cv).color; const step = w / n, bw = Math.max(1, Math.round(step * .62)); let hh = hs;
+    for (let i = 0; i < n; i++) { let v; if (P) v = P[Math.min(P.length - 1, Math.floor((i + .5) / n * P.length))] || 0; else if (DS.bad.has(k)) { hh = (hh * 1103515245 + 12345) >>> 0; v = Math.max(.12, (Math.sin(i / n * Math.PI) * .5 + .3) * (.45 + (hh % 100) / 140)); } else v = 0;
+      const bh = P || DS.bad.has(k) ? Math.max(Math.round(2 * dpr), Math.round(Math.pow(v, .8) * h * .95)) : Math.max(2, Math.round(2 * dpr)); x.fillRect(Math.round(i * step), Math.round((h - bh) / 2), bw, bh); } });
+}
+function volPaint() { $$('#vol, input[data-vol]').forEach(r => { const v = String(r.value); if (r.dataset.v !== v) { r.dataset.v = v; r.style.setProperty('--v', (+v * 100).toFixed(1) + '%'); } }); }
+document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('#vol, input[data-vol]')) volPaint(); }, true);
 function dwSetMode(m) { /* Simple <-> Advanced: the card's width and height glide to the new look */
   m = m === 'simple' ? 'simple' : 'advanced'; if (dwMode() === m) return; S.prefs.npMode = m; save();
   const el = $('#dwisl'); if (!el || !el.classList.contains('open') || motionOff()) { DW.key = ''; dwIslPaint(); return; }
@@ -12404,7 +12431,11 @@ function dwIslPlace0() {
   const el = $('#dwisl'); if (!el) return; const open = el.classList.contains('open'), M = DWC_GAP, B = dwPageBox();
   el.style.maxWidth = Math.max(240, B.r - B.l - 2 * M - (dwInsetR() ? 48 : 0)) + 'px'; el.style.maxHeight = Math.max(120, innerHeight - 2 * M - dwBotGap()) + 'px'; /* it always fits the page area, whatever the window or the dock */
   if (UI.modal) { const mo = dwModalSpot(el.offsetWidth, el.offsetHeight, M); el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.left = Math.round(mo.x) + 'px'; el.style.top = Math.round(mo.y) + 'px'; return; }
-  const w = el.offsetWidth, h = el.offsetHeight, spot = S.prefs.dwSpot, free = open ? dwCard() : (S.prefs.dwMin || null); let x, y;
+  if (!open && !el.classList.contains('morph')) { /* the minimized island is large by default (cover, title, a wide waveform, transport, volume): about half the page area, never over an album's tracklist column; narrow windows shrink it, then it falls back to the compact look */
+    const avail = B.r - B.l - 2 * M; let tw = Math.min(760, Math.round(avail * .5)); const tr = document.querySelector('#main .trow'), tr0 = tr && tr.getBoundingClientRect();
+    if (tr0 && tr0.width && tr0.width < (B.r - B.l) * .7 && tr0.left > B.l + 2 * M + 200) /* a tracklist that is its own column: stay left of it (a full-width list sits above the island's row) */ tw = Math.min(tw, Math.round(tr0.left - B.l - 2 * M - 8)); const wide = tw >= 480; el.classList.toggle('wide', wide); el.style.width = wide ? tw + 'px' : ''; }
+  else if (open) { el.classList.remove('wide'); if (!el.classList.contains('morph')) el.style.width = ''; }
+  const w = el.offsetWidth, h = el.offsetHeight, free = open ? dwCard() : (S.prefs.dwMin || null), spot = S.prefs.dwSpot || (!open && !(free && free.hx) ? 'bl' : null); let x, y;
   const lo = document.body.classList.contains('dw-side') ? B.l + M : M, hiX = Math.max(lo, innerWidth - w - M - dwInsetR());
   if (DW_SPOTS.includes(spot)) ({ x, y } = dwSpotXY(spot, w, h));
   else if (!open && !(free && free.hx)) ({ x, y } = dwIslSpot(w, h, M)); /* minimized, never moved: top row, centred over the page area, nudged off any control it would cover */
@@ -12437,7 +12468,7 @@ function dwMenu(el) {
     { head: 'Card' }, { label: 'Simple', act: 'dw-mode', k: 'simple', icon: m === 'simple' ? 'check' : null }, { label: 'Advanced', act: 'dw-mode', k: 'advanced', icon: m === 'advanced' ? 'check' : null },
     { label: 'Pop out', icon: 'popout', act: 'pop-out', k: 'player' }, { sep: 1 },
     { label: DW.open ? 'Close the Content Drawer' : 'Open the Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' },
-    ...(S.prefs.island && !(DW.open && dwPlace() === 'bottom') ? [{ label: 'Back to the player bar', act: 'dw-island', icon: 'x' }] : [])]);
+    ...(S.prefs.island !== false && !(DW.open && dwPlace() === 'bottom') ? [{ label: 'Back to the player bar', act: 'dw-island', icon: 'x' }] : [])]);
 }
 function dwAct(a, el) {
   switch (a) {
@@ -12445,7 +12476,7 @@ function dwAct(a, el) {
     case 'dw-place': closeCtx(); dwSetPlace(el.dataset.k); break;
     case 'dw-placemenu': dwPlaceMenu(el); break;
     case 'dw-dockpin': closeCtx(); S.prefs.dwPin = !S.prefs.dwPin; save(); toast(S.prefs.dwPin ? 'Pinned: the drawer reopens here at launch' : 'Unpinned'); break;
-    case 'dw-island': closeCtx(); S.prefs.island = !S.prefs.island; if (!S.prefs.island) DW.exp = false; save(); dwSync(); toast(S.prefs.island ? 'Player island on' : 'Player bar back'); break;
+    case 'dw-island': closeCtx(); S.prefs.island = S.prefs.island === false; if (!S.prefs.island) DW.exp = false; save(); dwSync(); toast(S.prefs.island ? 'Player island on' : 'Player bar back'); break;
     case 'dw-exp': dwExp(!DW.exp); break;
     case 'dw-pin': { const c = dwCard(); S.prefs.dwCard = { ...c, pin: !c.pin }; save(); DW.key = ''; dwIslPaint(); toast(S.prefs.dwCard.pin ? 'Card pinned here' : 'Card unpinned'); break; }
     case 'dw-menu': dwMenu(el); break;
@@ -21487,7 +21518,7 @@ function pbMount(el) { if (!el || el.dataset.on) return; el.dataset.on = '1';
 /* which waveform: the song's own peaks (the same ones the Details sheet uses), flat until they are in */
 function pbWave(t) { const el = $('#bar .pbw'); if (!el) return; const R = hubRemote(); if (R) t = trk(hubRid(R.s.trackId));
   const k = t ? keyOf(t) : ''; if (el.dataset.k === k && (el.dataset.pk === '1' || !k || PB.want === k)) return; el.dataset.k = k; el.dataset.pk = DS.pk[k] ? '1' : ''; pbDraw(el); /* PB.want: a read is on its way (before, a bar that already showed this song never asked) */
-  if (k && !DS.pk[k] && t) { const url = !R && audio.dataset.tid === t.id && /^https?:/i.test(audio.src || '') ? audio.src : ''; clearTimeout(PB.wt); PB.want = k; PB.wt = setTimeout(() => dsPeaks(k, url).then(p => { if (PB.want === k) PB.want = null; if (p) { DS.pk[k] = p; const e2 = $('#bar .pbw'); if (e2 && e2.dataset.k === k) { e2.dataset.pk = '1'; pbDraw(e2); } } }), 400); } } /* read after the song has started, not in its way */
+  if (k && !DS.pk[k] && t) { const url = !R && audio.dataset.tid === t.id && /^(https?|blob):/i.test(audio.src || '') ? audio.src : ''; clearTimeout(PB.wt); PB.want = k; PB.wt = setTimeout(() => dsPeaks(k, url).then(p => { if (PB.want === k) PB.want = null; if (p) { DS.pk[k] = p; const e2 = $('#bar .pbw'); if (e2 && e2.dataset.k === k) { e2.dataset.pk = '1'; pbDraw(e2); } } }), 400); } } /* read after the song has started, not in its way */
 function pbDraw(el) { if (!el || !el.isConnected) return; const P = DS.pk[el.dataset.k || ''] || null, cs = [...el.querySelectorAll('canvas.pbw-c')]; if (!cs.length) return;
   const r = el.getBoundingClientRect(), dpr = devicePixelRatio || 1, w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (!w || !h) return;
   for (const cv of cs) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'), st = getComputedStyle(cv); x.clearRect(0, 0, w, h); x.fillStyle = st.color;
@@ -25674,7 +25705,7 @@ function aiChanged() { /* Settings › AI tools: off hides every AI entry point 
    version's waveform and file name, More info). Right: what you can do with it, in grouped cards. More info turns the sheet into
    the versions screen. Every row calls a feature that already exists here; rows with nothing behind them are left out
    (Comments and Post to profile have no feature yet; Share and Split stems show once openShare / openStemSplitter exist). */
-const DS = { peaks: new Map(), pk: {}, files: {}, raf: 0, lastP: null, lastPl: null };
+const DS = { bad: new Set(), peaks: new Map(), pk: {}, files: {}, raf: 0, lastP: null, lastPl: null };
 const dsKeyTxt = k => String(k || '').replace(/\s*major$/i, ' Maj').replace(/\s*minor$/i, ' Min');
 const dsLen = s => { s = Math.round(s || 0); const m = Math.floor(s / 60), r = s % 60; return m ? `${m}m ${r}s` : `${r}s`; };
 const dsVers = t => [{ id: t.id, name: 'Original', orig: true, added: t.added, dur: t.dur, note: t.note, origin: t.origin }, ...(t.versions || [])];
@@ -26186,7 +26217,7 @@ function onContext(e) {
   if (e.target.closest('input, textarea, select, [contenteditable]')) return;
   const t = e.target; let menu = null;
   if (t.closest('#upw')) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY - 60, [{ label: 'Hide transfer status', act: 'up-hide', icon: 'x' }]); }
-  if (t.closest('#bar, #dwisl') && !t.closest('#ctx')) { e.preventDefault(); const c = barClassic(), isl = !!t.closest('#dwisl') || (typeof dwIslOn === 'function' && dwIslOn()); /* the bar's look only matters while the bar shows: the island's menu has no Waveform/Classic */ return ctxMenu(e.clientX, e.clientY - (isl ? 90 : 160) - (document.documentElement.dataset.form === 'phone' ? 0 : 36), [...(isl ? [{ head: 'Player' }] : [{ head: 'Player bar' }, { label: 'Waveform', act: 'bar-style', k: 'wave', icon: c ? null : 'check' }, { label: 'Classic', act: 'bar-style', k: 'classic', icon: c ? 'check' : null }, { sep: 1 }]), { label: 'Player', icon: 'popout', sub: [{ label: isl ? 'Show the player bar instead' : 'Player island', act: 'dw-island', icon: isl ? 'chevD' : (S.prefs.island ? 'check' : null) }, ...(document.documentElement.dataset.form === 'phone' ? [] : [{ label: popOn('player') ? 'Put it back' : 'Pop out', act: popOn('player') ? 'pop-back' : 'pop-out', k: 'player', icon: 'popout' }])] }, { label: 'Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' }]); } /* owner: switch to the classic bar from the bar's right-click menu */
+  if (t.closest('#bar, #dwisl') && !t.closest('#ctx')) { e.preventDefault(); const c = barClassic(), isl = !!t.closest('#dwisl') || (typeof dwIslOn === 'function' && dwIslOn()); /* the bar's look only matters while the bar shows: the island's menu has no Waveform/Classic */ return ctxMenu(e.clientX, e.clientY - (isl ? 90 : 160) - (document.documentElement.dataset.form === 'phone' ? 0 : 36), [...(isl ? [{ head: 'Player' }] : [{ head: 'Player bar' }, { label: 'Waveform', act: 'bar-style', k: 'wave', icon: c ? null : 'check' }, { label: 'Classic', act: 'bar-style', k: 'classic', icon: c ? 'check' : null }, { sep: 1 }]), { label: 'Player', icon: 'popout', sub: [{ label: isl ? 'Show the player bar instead' : 'Player island', act: 'dw-island', icon: isl ? 'chevD' : (S.prefs.island !== false ? 'check' : null) }, ...(document.documentElement.dataset.form === 'phone' ? [] : [{ label: popOn('player') ? 'Put it back' : 'Pop out', act: popOn('player') ? 'pop-back' : 'pop-out', k: 'player', icon: 'popout' }])] }, { label: 'Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' }]); } /* owner: switch to the classic bar from the bar's right-click menu */
   { const ds = t.closest('.dsg[data-k]'), c = ds && cdCol(); if (c) { const d = dsgById(c, ds.dataset.k); if (d) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: d.$.name || 'Design' }, ...dsgItems(c, d.$.id)]); } } } /* bh-cdlink */
   { const d = t.closest('#psdrawerp'); if (d) { e.preventDefault(); const m = drwMenu(t); if (m) ctxMenu(e.clientX, e.clientY, m); return; } } /* bh-drawer: the Content Drawer's own menus */
   { const ck = t.closest('.cdkey[data-act="cd-vis"]'); if (ck) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: 'CD Player button' }, { label: 'Start playing when opened', act: 'cdkey-play', icon: S.prefs.cdKeyPlay !== false ? 'check' : null }]); } }

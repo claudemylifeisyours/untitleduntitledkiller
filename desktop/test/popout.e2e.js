@@ -25,7 +25,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     for (let i = 1; i <= 12; i++) { await M.move(x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12); await sleep(16); } await sleep(120); await M.up(); await sleep(450); };
   const shot = async name => { if (!SHOTS) return; require('fs').mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, name + '.png') }); };
   try {
-    await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.popouts = {}; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.myTheme = null; save(); applyPrefs(); act('nav', { dataset: { view: 'library' } }); refresh(); }); await sleep(700);
+    await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.popouts = {}; S.prefs.island = false; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.myTheme = null; save(); applyPrefs(); act('nav', { dataset: { view: 'library' } }); refresh(); }); await sleep(700);
     const o0 = await side(); ok(o0.includes('settings') && o0.includes('launcher') && o0.includes('store'), 'the sidebar lists its pages', o0);
 
     console.log('Pop out: right-click › Pop out');
