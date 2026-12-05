@@ -17,6 +17,15 @@
   opened('sheet', () => quiet(N('Haptics', 'selectionChanged')));
   opened('np', () => tap('LIGHT'));
 
+  /* ---------- themes: the app has four, in Apple's style (web/apple.css): Crystal in Liquid Glass (the default), Rose, Movie, Classic ---------- */
+  try {
+    const byKey = {}; THEMES.forEach(t => { byKey[t[0]] = t; }); byKey.rose = ['rose', 'Rose', ['#130a0e', '#ff8fb8', '#321d28']];
+    THEMES.splice(0, THEMES.length, ...['crystal', 'rose', 'dk', 'classic'].map(k => byKey[k]).filter(Boolean));
+    themePick = function () { const loc = localStorage.getItem('skin'), pr = (st.prof || {}).skin; for (const k of [loc, pr]) if (k && THEMES.some(t => t[0] === k) && themeOk(k)) return k; return 'crystal'; };
+    try { THEME_IC.rose = 'background: radial-gradient(circle at 35% 30%, #ffd1e2, #ff8fb8 45%, #5a1d3b 100%);'; } catch (e) { }
+    applyTheme();
+  } catch (e) { console.warn('native themes', e); }
+
   /* ---------- status bar follows the theme (light text on dark themes) ---------- */
   const bar = () => { const light = document.documentElement.dataset.tone === 'light'; quiet(N('StatusBar', 'setStyle', { style: light ? 'LIGHT' : 'DARK' })); };
   new MutationObserver(bar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tone'] }); bar();

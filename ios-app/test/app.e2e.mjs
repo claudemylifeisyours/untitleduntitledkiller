@@ -71,6 +71,8 @@ for (const tone of ['dark', 'light']) {
   ok(tone + ': the page runs as the app (native layer on, API at the server, history on the app page)', await ev(() => CMP_ORIGIN === 'https://api.test' && document.baseURI === 'https://api.test/' && offPutRec.toString().includes('writeBlob')));
   ok(tone + ': status bar follows the theme', CALLS.includes('StatusBar.setStyle:' + (tone === 'light' ? 'LIGHT' : 'DARK')), CALLS);
   ok(tone + ': the launch screen is hidden', CALLS.includes('SplashScreen.hide'), CALLS);
+  ok(tone + ': four app themes, Crystal (Liquid Glass) by default', await ev(() => THEMES.map(t => t[0]).join() === 'crystal,rose,dk,classic' && document.documentElement.dataset.skin === 'crystal' && !!document.getElementById('cmp-apple')), await ev(() => [THEMES.map(t => t[0]).join(), document.documentElement.dataset.skin]));
+  ok(tone + ': the tab bar floats as a glass capsule', await ev(() => { const n = getComputedStyle(document.querySelector('nav')); return parseFloat(n.borderTopLeftRadius) >= 28 && parseFloat(n.left) >= 16 && /blur/.test(n.backdropFilter || n.webkitBackdropFilter); }));
   ok(tone + ': interface text is not selectable', await ev(() => getComputedStyle(document.body).webkitUserSelect === 'none' || getComputedStyle(document.body).userSelect === 'none'));
   await ev(() => { st.tab = 'library'; st.chip = 'projects'; render(); }); await sleep(700); await shot(page, tone + '-1-library');
   ok(tone + ': library shows the cloud projects', await ev(() => /Compass Nights/.test(document.getElementById('view').innerText)), await ev(() => document.getElementById('view').innerText.slice(0, 300)));
@@ -86,6 +88,9 @@ for (const tone of ['dark', 'light']) {
   await ev(() => sheet('Glass Hearts', [{ label: 'Play next', icon: I.lib, run: () => { } }, { label: 'Save for offline', icon: I.lib, run: () => { } }, { label: 'Share', icon: I.share, run: () => { } }])); await sleep(700);
   await shot(page, tone + '-4-sheet'); ok(tone + ': sheet opens with a selection haptic', CALLS.includes('Haptics.selectionChanged'), CALLS);
   await ev(() => { document.getElementById('sheet').hidden = true; });
+  /* the other app themes, in Apple style */
+  for (const sk of ['rose', 'classic']) { await ev(k => { localStorage.setItem('skin', k); applyTheme(); st.proj = null; st.chip = 'projects'; render(); }, sk); await sleep(500); await shot(page, tone + '-theme-' + sk); }
+  await ev(() => { localStorage.removeItem('skin'); applyTheme(); render(); });
   /* the server goes away: the saved project still plays from app storage, with its cover */
   server = false; await boot(page);
   if (process.env.DEBUG) console.log(await ev(() => ({ keys: Object.keys(localStorage), cloud: st.cloud && st.cloud.cols.length, mine: String(loadCloud).slice(0, 80) })));

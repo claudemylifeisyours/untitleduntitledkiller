@@ -1,0 +1,75 @@
+/* The iPhone app's look: Apple UI for the four app themes (Crystal, the default, in Liquid Glass; Rose; Movie; Classic).
+   Only in the app (html.native-app); the web page at /app keeps its own look. Loaded after the page's styles. */
+
+/* ---------- Rose (the desktop's Rose style: wine-black with a rose-pink accent; blush-white light mode) ---------- */
+html[data-skin="rose"] { --bg: #130a0e; --bgimg: radial-gradient(110% 60% at 0% 0%, rgba(255,143,184,.20), transparent 60%), radial-gradient(90% 50% at 100% 35%, rgba(186,92,140,.16), transparent 60%), linear-gradient(180deg, #1d0f16, #0d0609);
+  --panel: #1f1218; --panel2: #321d28; --line: rgba(255,170,200,.16); --ink: #fbeef3; --ink2: rgba(251,238,243,.82); --ink3: rgba(240,206,220,.62); --acc: #ff8fb8; --onacc: #2a0d18;
+  --btn: rgba(255,255,255,.09); --btnhi: rgba(255,255,255,.3); --btnsh: 0 8px 22px -12px rgba(0,0,0,.7); --bar: rgba(28,13,20,.78); --glass: blur(20px) saturate(1.6); --play: #ff8fb8; --pa: #ff8fb8; --hl: #ff8fb8; }
+html[data-skin="rose"][data-tone="light"] { --bg: #fbf1f4; --bgimg: radial-gradient(110% 60% at 0% 0%, rgba(255,143,184,.30), transparent 60%), radial-gradient(90% 50% at 100% 35%, rgba(214,66,122,.12), transparent 60%), linear-gradient(180deg, #fdf5f7, #f6e6ec);
+  --panel: #ffffff; --panel2: #f4e2e8; --line: rgba(120,40,70,.14); --ink: #2a1019; --ink2: rgba(42,16,25,.78); --ink3: rgba(42,16,25,.56); --acc: #d6427a; --onacc: #fff;
+  --btn: rgba(255,255,255,.78); --btnhi: #fff; --btnsh: 0 6px 18px -10px rgba(120,40,70,.35); --bar: rgba(252,243,246,.8); --play: #d6427a; --pa: #d6427a; --hl: #d6427a; }
+
+/* ---------- materials: Liquid Glass on Crystal; Apple's frosted materials, tinted by the theme, on the others ---------- */
+html.native-app { --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --mat: var(--bar); --mat-edge: rgba(255,255,255,.12); --mat-hi: rgba(255,255,255,.14); --mat-blur: blur(22px) saturate(180%); --mat-sheen: none; --mat-shadow: 0 10px 30px -12px rgba(0,0,0,.55);
+  --tab-b: max(10px, calc(var(--safe-b) - 8px)); --tab-h: 62px; --r: 12px; }
+html.native-app[data-tone="light"] { --mat-edge: rgba(255,255,255,.7); --mat-hi: rgba(255,255,255,.9); --mat-shadow: 0 10px 28px -14px rgba(30,40,70,.35); }
+html.native-app[data-skin="crystal"] { --mat: rgba(255,255,255,.09); --mat-edge: rgba(255,255,255,.32); --mat-hi: rgba(255,255,255,.6); --mat-blur: blur(14px) saturate(220%) brightness(1.08);
+  --mat-sheen: linear-gradient(180deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.04) 38%, rgba(255,255,255,0) 60%, rgba(255,255,255,.06) 100%);
+  --mat-shadow: 0 14px 40px -14px rgba(5,8,25,.65); }
+html.native-app[data-skin="crystal"][data-tone="light"] { --mat: rgba(255,255,255,.36); --mat-edge: rgba(255,255,255,.95); --mat-hi: #fff; --mat-blur: blur(14px) saturate(200%) brightness(1.04);
+  --mat-sheen: linear-gradient(180deg, rgba(255,255,255,.65) 0%, rgba(255,255,255,.12) 40%, rgba(255,255,255,0) 62%, rgba(255,255,255,.25) 100%); --mat-shadow: 0 14px 36px -16px rgba(40,60,120,.4); }
+html.native-app[data-skin="rose"] { --mat: rgba(40,18,28,.7); --mat-edge: rgba(255,190,215,.16); --mat-hi: rgba(255,220,232,.2); }
+html.native-app[data-skin="rose"][data-tone="light"] { --mat: rgba(255,248,250,.76); --mat-edge: rgba(255,255,255,.95); }
+html.native-app[data-skin="dk"] { --mat: rgba(20,25,34,.78); --mat-edge: rgba(255,255,255,.11); --mat-hi: rgba(255,255,255,.18); }
+html.native-app[data-skin="dk"][data-tone="light"] { --mat: rgba(236,239,243,.8); --mat-edge: rgba(255,255,255,.95); }
+html.native-app[data-skin="classic"] { --mat: rgba(30,30,33,.8); --mat-edge: rgba(255,255,255,.08); --mat-hi: rgba(255,255,255,.12); }
+html.native-app[data-skin="classic"][data-tone="light"] { --mat: rgba(250,250,248,.82); --mat-edge: rgba(255,255,255,.95); }
+
+/* ---------- type: San Francisco, large titles ---------- */
+html.native-app, html.native-app body, html.native-app button, html.native-app input, html.native-app textarea, html.native-app select { font-family: var(--sf); letter-spacing: -0.01em; }
+html.native-app .top { margin: 4px 0 16px; } html.native-app .top h1 { font-size: 32px; font-weight: 700; letter-spacing: 0.005em; line-height: 1.15; }
+html.native-app .top .logo { display: none; }
+html.native-app .card b { font-weight: 600; font-size: 15px; } html.native-app .card small, html.native-app .row small { font-size: 13px; }
+html.native-app :is(h2, h3) { letter-spacing: -0.01em; }
+
+/* ---------- the glass surface ---------- */
+html.native-app :is(nav, #mini, #sheet > div, .top .ib, .chip, .btn.ghost, .toast) {
+  background-color: var(--mat); background-image: var(--mat-sheen);
+  -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur);
+  border: 0.5px solid var(--mat-edge);
+  box-shadow: inset 0 1px 0 var(--mat-hi), inset 0 -0.5px 0 color-mix(in srgb, var(--mat-hi) 40%, transparent), var(--mat-shadow); }
+html.native-app[data-skin="crystal"] :is(nav, #mini, #sheet > div, .top .ib, .chip, .btn.ghost, .toast) {
+  box-shadow: inset 0 1px 0 var(--mat-hi), inset 1px 0 0 color-mix(in srgb, var(--mat-hi) 35%, transparent), inset -1px 0 0 color-mix(in srgb, var(--mat-hi) 25%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--mat-hi) 30%, transparent), var(--mat-shadow); }
+
+/* ---------- tab bar: a floating capsule; the page scrolls underneath ---------- */
+html.native-app #view { bottom: 0; padding-bottom: calc(var(--tab-b) + var(--tab-h) + 96px); }
+html.native-app nav { left: 18px; right: 18px; bottom: var(--tab-b); height: var(--tab-h); padding: 4px; border-radius: calc(var(--tab-h) / 2); border-top: 0.5px solid var(--mat-edge); }
+html.native-app nav button { border-radius: calc((var(--tab-h) - 8px) / 2); font-size: 10.5px; font-weight: 600; gap: 1px; transition: background-color .25s, color .2s; }
+html.native-app nav button.on { color: var(--acc); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+html.native-app[data-skin="crystal"] nav button.on { background: color-mix(in srgb, #fff 16%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+html.native-app[data-skin="crystal"][data-tone="light"] nav button.on { background: rgba(255,255,255,.55); box-shadow: inset 0 1px 0 #fff, 0 2px 8px -4px rgba(40,60,120,.3); }
+html.native-app nav button svg { width: 24px; height: 24px; }
+
+/* ---------- mini player: floats above the tab bar ---------- */
+html.native-app #mini { left: 18px; right: 18px; bottom: calc(var(--tab-b) + var(--tab-h) + 8px); height: 58px; border-radius: 29px; padding: 6px 8px 6px 6px; }
+html.native-app #mini b { font-size: 14.5px; font-weight: 600; } html.native-app #mini small { font-size: 12.5px; }
+
+/* ---------- sheets: inset, large corners, a real grabber ---------- */
+html.native-app #sheet { background: rgba(0,0,0,.28); }
+html.native-app #sheet > div { margin: 0 8px calc(max(8px, var(--safe-b) - 22px)); width: calc(100% - 16px); border-radius: 34px; padding: 8px 12px 16px; }
+html.native-app #sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 28%, transparent); margin: 4px auto 8px; }
+html.native-app #sheet h3 { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink3); margin: 8px 12px 6px; }
+html.native-app #sheet .si { height: 52px; padding: 0 14px; border-radius: 16px; font-size: 17px; font-weight: 500; }
+html.native-app #sheet .si:active { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+
+/* ---------- controls: capsules ---------- */
+html.native-app .chip { height: 36px; padding: 0 16px; border-radius: 18px; font-weight: 600; font-size: 15px; color: var(--ink); }
+html.native-app .chip.on, html.native-app :is(.chips, .lchips) .chip.on { background: var(--acc) !important; background-image: none !important; color: var(--onacc) !important; border-color: transparent; }
+html.native-app .btn { height: 48px; border-radius: 24px; font-weight: 600; font-size: 17px; }
+html.native-app .top .ib { width: 44px; height: 44px; border-radius: 22px; }
+html.native-app .toast { bottom: calc(var(--tab-b) + var(--tab-h) + 80px); color: var(--ink); font-weight: 600; font-size: 15px; border-radius: 22px; padding: 12px 18px; }
+
+/* ---------- Now Playing: Apple-style controls ---------- */
+html.native-app #np h2 { font-size: 22px; font-weight: 700; } html.native-app #np p { font-size: 17px; }
+html.native-app #np .npb .pp { width: 72px; height: 72px; }

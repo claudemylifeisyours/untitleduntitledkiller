@@ -63,6 +63,8 @@ html = swap(html, 'auth.getRedirectResult().catch(e => toast(e.message));', '(wi
 html = html.split('\n').map(l => /postMessage|e\.origin/.test(l) ? l : l.split('location.origin').join('CMP_ORIGIN')).join('\n');
 html = swap(html, "(location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host", "CMP_ORIGIN.replace(/^http/, 'ws')");
 if (/[^.]location\.host\b/.test(html.replace(/location\.hostname/g, ''))) console.warn('build-www: the page still reads location.host somewhere');
+// the app's Apple look (web/apple.css), after the page's own styles
+html = swap(html, '</head>', '<style id="cmp-apple">' + fs.readFileSync(path.join(APP, 'web/apple.css'), 'utf8') + '</style></head>');
 // the native layer, after the page script
 html = swap(html, '</script></body></html>', '</script>' + inlineScript(post) + '</body></html>');
 
