@@ -5413,8 +5413,12 @@ function popQ(s) { const R = POPX.root; if (s === '#main') return R; if (s.searc
 const $ = (s, r = document) => r === document && POPX.root ? popQ(s) : r.querySelector(s);
 const $$ = (s, r = document) => [...(r === document && POPX.root && s.search(POP_MAIN) >= 0 ? POPX.root.querySelectorAll(s.replace(POP_MAIN, ':scope')) : r.querySelectorAll(s))];
 /* the sidebar pages that can pop out (the CD Player stays: it shares the one 3D view and its ids with the Store and the viewer) */
+/* sidebar pages in their own windows (bh-pagewin): kids = the windows the main window has open, view -> its sync state; the page window itself has CDW.page */
+const PW = { kids: new Map(), t: 0 };
+const PW_VIEWS = ['library', 'cdplayer', 'launcher', 'social', 'store', 'settings'];
+function pwOn(v) { return PW.kids.has(v); }
 const POP_VIEWS = ['library', 'cdplayer', 'launcher', 'social', 'store', 'settings', 'plugin:soundboard', 'player']; /* 'player': the playback island popped out (not a page: it has no sidebar button) */
-function popOn(v) { return !!(S && S.popouts && S.popouts[v]) && POP_VIEWS.includes(v) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child) && (v !== 'plugin:soundboard' || (typeof plugOn === 'function' && plugOn('soundboard'))); }
+function popOn(v) { return !!(S && S.popouts && S.popouts[v]) && POP_VIEWS.includes(v) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child && !CDW.page) && (typeof CDW === 'undefined' || !CDW.page || (v !== CDW.page && v !== 'plugin:soundboard')) && (v !== 'plugin:soundboard' || (typeof plugOn === 'function' && plugOn('soundboard'))); }
 function onPage(v) { return S.view === v || popOn(v); } /* the page is showing: in the main area or in its panel */
 function pageRedraw(v) { if (popOn(v)) popRender(v, POPX.cur === v); else if (S.view === v) renderMain(); } /* a page's own redraw, wherever it is */
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -5789,7 +5793,7 @@ function luApply(snap, word) { const o = JSON.parse(snap), keep = luSnap(); LU.b
   LU.base = luSnap(); toast(word); return keep; }
 function luUndo() { if (!LU.stack.length) return; /* owner: nothing to undo is silent (no note over the page) */ LU.redo.push(luApply(LU.stack.pop(), 'Undone')); }
 function luRedo() { if (!LU.redo.length) return; LU.stack.push(luApply(LU.redo.pop(), 'Redone')); }
-const save = () => { if (!LOADED) return; DRWLK = null; try { syncQueue(); } catch (e) { } /* a changed tracklist updates the queue before the next song */ luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false }, ...(POPX.cur ? { view: POPX.saved || 'library' } : {}) })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
+const save = () => { if (!LOADED) return; DRWLK = null; try { syncQueue(); } catch (e) { } /* a changed tracklist updates the queue before the next song */ luNote(); if (!UI.inNav && !save.quiet) UI.pv = (UI.pv || 0) + 1; /* a change: kept pages and the sidebar redraw; a quiet save (the deferred one, play state, listening time) only writes */ if (CDW.child) return cdwSave(); if (CDW.on) cdwSoon(); if (PW.kids.size) pwSoon(); /* bh-cdwin: the CD Creator's own window sends its changes here; only this window writes */  /* a changed CD design goes to the cloud a few seconds later */ if (typeof cloudSoon === 'function' && !cloudSync.busy) cloudSoon(); if (typeof acctLibSync === 'function' && UI.acct && UI.acct.signedIn && !save.inLib) { save.inLib = true; acctLibSync(); save.inLib = false; } stampAdds(); if (typeof cdTrack === 'function') cdTrack(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, playing: false, q: '', libQ: '', editId: null, cx: { ...S.cx, open: false }, ...(POPX.cur ? { view: POPX.saved || 'library' } : {}) })); const f = document.getElementById('savefail'); if (f) f.remove(); } catch (e) { if (!document.getElementById('savefail')) document.body.insertAdjacentHTML('beforeend', `<div id="savefail" role="alert">Couldn't save your changes. Your disk may be full.<button class="btn" data-act="save-retry">Try again</button></div>`); } };
 
 /* saving the whole library takes a few ms: redraws and plays gather into one save when the app is idle; leaving or hiding the window saves at once */
 function saveSoon(keep) { if (!UI.inNav && !keep) UI.pv = (UI.pv || 0) + 1; if (saveSoon.t) return; saveSoon.t = setTimeout(() => { const go = () => { saveSoon.t = null; saveQuiet(); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : go(); }, 700); } /* keep: nothing shown changed (the playing song, the window), so kept pages stay */
@@ -6996,12 +7000,14 @@ const navLit = (v) => UI.vw && !cdActive() ? v === 'cdplayer' /* owner: a CD or 
 function navWin(v) { let on = false, show = 'pop-show', back = 'pop-back';
   if (v === 'plugin:soundboard') { on = !!UI.sbWin; show = 'sb-window'; back = 'sb-popin'; }
   else if (v === 'cd') { on = typeof CDW !== 'undefined' && !!CDW.on && !CDW.child; show = 'cdw-show'; back = 'cdw-back'; }
+  else if (v && pwOn(v)) { on = true; show = 'pw-show'; back = 'pw-back'; }
   else if (v) on = popOn(v);
   return [{ label: 'Show its window', act: show, k: v || '', icon: 'expand', disabled: !on }, { label: 'Put it back in Compass Music Player', act: back, k: v || '', icon: 'undo', disabled: !on }, { sep: 1 }]; }
 function navMenu(x, y, extra) { const items = NAV_ITEMS.filter(([v]) => v !== 'plugin:soundboard' || plugOn('soundboard')).map(([v, l]) => ({ label: l, act: 'nav-vis', k: v, icon: navShown(v) ? 'check' : null, disabled: NAV_FIXED.has(v) }));
-  const pv = POPX.ctxNav, popped = POP_VIEWS.some(popOn), canPop = !!pv && POP_VIEWS.includes(pv) && !popOn(pv) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child); const wb = POPX.ctxBtn; POPX.ctxNav = null; POPX.ctxBtn = false;
-  const pop = canPop ? [{ label: 'Pop out', act: 'pop-out', k: pv, icon: 'expand' }, ...(pv === 'player' ? [] : [{ label: 'Dock into the screen', act: 'pop-beside', k: pv, icon: 'dock' }]), ...(pv === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { sep: 1 }] : []; /* bh-popdesk: the page floats over the app; its own window needs the next installer */
-  ctxMenu(x, y, [...pop, ...(extra || []), ...(wb ? navWin(pv) : []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis || popped ? [{ sep: 1 }] : []), ...(S.navOrder || S.navVis ? [{ label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : []), ...(popped ? [{ label: 'Reset popped-out pages', act: 'pop-reset', icon: 'undo' }] : [])]); }
+  const pv = POPX.ctxNav, popped = POP_VIEWS.some(popOn), canPop = !!pv && POP_VIEWS.includes(pv) && !popOn(pv) && !pwOn(pv) && document.documentElement.dataset.form !== 'phone' && !(typeof CDW !== 'undefined' && CDW.child && !CDW.page); const wb = POPX.ctxBtn; POPX.ctxNav = null; POPX.ctxBtn = false;
+  const pwList = [...PW.kids.keys()], pwItems = pwList.length ? [...pwList.map(v => ({ label: 'Show ' + popName(v) + ' window', act: 'pw-show', k: v, icon: 'expand' })), { label: 'Put windowed pages back', act: 'pw-reset', icon: 'undo' }, { sep: 1 }] : []; /* bh-pagewin: a page in its own window has no sidebar button */
+  const pop = canPop ? [{ label: 'Pop out', act: 'pop-out', k: pv, icon: 'expand' }, ...(pv === 'player' ? [] : [{ label: 'Dock into the screen', act: 'pop-beside', k: pv, icon: 'dock' }]), ...(!pwOk() || !PW_VIEWS.includes(pv) ? [] : [{ label: 'Open in its own window', act: 'pop-win', k: pv, icon: 'expand' }]), { sep: 1 }] : []; /* bh-popdesk: the page floats over the app; its own window needs the next installer */
+  ctxMenu(x, y, [...pop, ...pwItems, ...(extra || []), ...(wb ? navWin(pv) : []), { head: 'Show in menu' }, ...items, ...(S.navOrder || S.navVis || popped ? [{ sep: 1 }] : []), ...(S.navOrder || S.navVis ? [{ label: 'Reset menu', act: 'nav-reset', icon: 'undo' }] : []), ...(popped ? [{ label: 'Reset popped-out pages', act: 'pop-reset', icon: 'undo' }] : [])]); }
 /* Ctrl + wheel anywhere cycles the sidebar pages (bh-wheelnav). Bubble phase on window: anything that uses Ctrl + wheel itself (canvas zoom, 3D, drawer tile size...) calls preventDefault first and this stands down. One notch = one page: deltaY is gathered and a short cooldown follows. */
 const WHN = { acc: 0, at: 0, last: 0 };
 window.addEventListener('wheel', e => {
@@ -7019,7 +7025,7 @@ window.addEventListener('wheel', e => {
 }, { passive: false });
 const dwIsOpen = () => { try { return !!DW.open; } catch (e) { return false; } };
 function renderSide() {
-  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0]) && !popOn(x[0])), ord = S.navOrder || [];
+  const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ['settings', 'gear', 'Settings'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0]) && !popOn(x[0]) && !pwOn(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
   <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
@@ -24728,21 +24734,26 @@ if (window.tpDesktop && tpDesktop.soundboard && tpDesktop.soundboard.on) tpDeskt
    the window's play, previous, next, seek and volume controls are commands to it, and it reports what plays. The undo history,
    selection and clipboard go with the editor both ways. Closing the window puts the editor back (Save / Revert changes when a
    dialog still holds unsaved changes); quitting closes it after it handed over its changes. */
-const CDW = { child: !!(window.tpDesktop && tpDesktop.cdwin && tpDesktop.cdwin.child), on: false, base: null, seq: 0, ack: 0, log: [], t: 0, ready: false, pend: new Set(), play: null, going: false, rt: 0, ctxEl: null };
+/* bh-pagewin: the same child machinery serves a sidebar page's window (?pagewin=<view>): CDW.page is its page, CDW.T the line to the main process */
+const CDW = { page: (window.tpDesktop && tpDesktop.pagewin && tpDesktop.pagewin.view) || '', child: !!(window.tpDesktop && ((tpDesktop.cdwin && tpDesktop.cdwin.child) || (tpDesktop.pagewin && tpDesktop.pagewin.view))), T: null, on: false, base: null, seq: 0, ack: 0, log: [], t: 0, ready: false, pend: new Set(), play: null, going: false, rt: 0, ctxEl: null };
+CDW.T = !window.tpDesktop ? null : CDW.page ? tpDesktop.pagewin : tpDesktop.cdwin;
 const cdwOk = () => !!(window.tpDesktop && tpDesktop.cdwin);
 const CDW_SEP = '\u0001', CDW_BAD = /^(__proto__|constructor|prototype)$/;
 /* kept apart in each window: what page it shows, and the player (the window gets the player's state through its own messages) */
 const CDW_SKIP = new Set(['view', 'libTab', 'colId', 'filter', 'sort', 'q', 'libQ', 'editId', 'cx', 'projTab', 'cur', 'playing', 'queue', 'rep', 'vol', 'volPrev']);
 /* changes that never change what the CD Creator shows (listening time, the update log): no redraw in the window for those */
+/* a page window keeps its own docked panels: they are not shared */
+const PW_SKIP = new Set(['popouts']);
+const cdwFlatMine = () => cdwFlat(CDW.page ? PW_SKIP : null);
 const CDW_QUIET = new Set(['an', 'updLog', 'lastVer', 'pendingFix', 'dedupV', 'trash', 'side', 'navOrder', 'navVis', 'sideOff', 'lib3dOne', 'daws', 'dawPick', 'flTemplate', 'ledger', 'cloud']);
 const cdwPlain = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const cdwIdArr = v => Array.isArray(v) && v.length > 0 && v.every(cdwPlain);
 /* an item's name in its list: its id (a second item with the same id, or one without, also gets its place among those) */
 function cdwKeys(arr) { const n = new Map(); return arr.map(x => { const id = typeof x.id === 'string' ? x.id : '', k = n.get(id) || 0; n.set(id, k + 1); return k || !id ? id + '\u0002' + k : id; }); }
 /* the state as paths: 'k' + key for object keys (three levels: S, S.cd, S.cd.designs), 'i' + id for a project, song or CD, 'o' for their order */
-function cdwFlat() {
+function cdwFlat(skip) {
   const out = new Map(), put = (p, v) => { if (v !== undefined && typeof v !== 'function') out.set(p, JSON.stringify(v)); };
-  const obj = (o, p, d) => { for (const k of Object.keys(o)) { if (CDW_BAD.test(k) || (d === 0 && CDW_SKIP.has(k))) continue; const v = o[k], q = p + CDW_SEP + 'k' + k;
+  const obj = (o, p, d) => { for (const k of Object.keys(o)) { if (CDW_BAD.test(k) || (d === 0 && (CDW_SKIP.has(k) || (skip && skip.has(k))))) continue; const v = o[k], q = p + CDW_SEP + 'k' + k;
     if (cdwPlain(v) && d < 2) obj(v, q, d + 1);
     else if (d === 0 && cdwIdArr(v)) { const ks = cdwKeys(v); out.set(q + CDW_SEP + 'o', JSON.stringify(ks)); v.forEach((it, i) => obj(it, q + CDW_SEP + 'i' + ks[i], 2)); }
     else put(q, v); } };
@@ -24775,14 +24786,14 @@ function cdwApply(ch) {
 async function cdwSend() {
   CDW.t = 0; if (!(CDW.child ? CDW.ready && !CDW.going : CDW.on && CDW.base)) return;
   if (CDW.pend.size) await Promise.all([...CDW.pend]).catch(() => { });
-  const cur = cdwFlat(), ch = cdwDiff(CDW.base, cur); if (!ch.length) return; CDW.base = cur;
-  if (CDW.child) tpDesktop.cdwin.send({ t: 'patch', ack: CDW.ack, ch });
+  const cur = cdwFlatMine(), ch = cdwDiff(CDW.base, cur); if (!ch.length) return; CDW.base = cur;
+  if (CDW.child) CDW.T.send({ t: 'patch', ack: CDW.ack, ch });
   else { const seq = ++CDW.seq; CDW.log.push({ seq, paths: new Set(ch.map(c => c[0])) }); if (CDW.log.length > 200) CDW.log.shift(); tpDesktop.cdwin.send({ t: 'patch', seq, ch }); }
 }
 const cdwSoon = () => { if (!CDW.t) CDW.t = setTimeout(cdwSend, 120); };
 const cdwFlush = () => { clearTimeout(CDW.t); return cdwSend(); };
 /* save() in the window: the undo history and the patch for the main window; nothing is written here */
-function cdwSave() { stampAdds(); if (typeof cdTrack === 'function') cdTrack(); cdwSoon(); }
+function cdwSave() { stampAdds(); if (typeof cdTrack === 'function') cdTrack(); cdwSoon(); if (CDW.page) pwLayoutSoon(); }
 /* pictures, logos and fonts the other window added: loaded from IndexedDB (the same files) */
 async function cdwFiles(fonts) {
   const want = new Set(), add = k => { if (k && typeof k === 'string' && !srcs[k]) want.add(k); };
@@ -24809,12 +24820,12 @@ function cdwRedraw() {
 }
 addEventListener('pointerdown', () => { CDW.down = true; }, true); addEventListener('pointerup', () => { CDW.down = false; }, true); addEventListener('blur', () => { CDW.down = false; });
 /* a patch from the window, in the main window: anything the main window changed since the window last heard from it stays (main wins) */
-function cdwTake(m) {
-  const P = m && m.patch ? m.patch : m; if (!P || !Array.isArray(P.ch) || !P.ch.length) return null;
-  const mine = new Set(); CDW.log = CDW.log.filter(x => x.seq > (P.ack || 0)); CDW.log.forEach(x => x.paths.forEach(p => mine.add(p)));
+function cdwTake(m, K) {
+  K = K || CDW; const P = m && m.patch ? m.patch : m; if (!P || !Array.isArray(P.ch) || !P.ch.length) return null;
+  const mine = new Set(); K.log = K.log.filter(x => x.seq > (P.ack || 0)); K.log.forEach(x => x.paths.forEach(p => mine.add(p)));
   const ch = P.ch.filter(c => Array.isArray(c) && typeof c[0] === 'string' && !mine.has(c[0]));
   if (!ch.length) return null;
-  const top = cdwApply(ch); if (CDW.base) for (const [p, j] of ch) { if (j == null) CDW.base.delete(p); else CDW.base.set(p, j); }
+  const top = cdwApply(ch); if (K.base) for (const [p, j] of ch) { if (j == null) K.base.delete(p); else K.base.set(p, j); }
   save(); return { top, ch };
 }
 /* ---------- the main window ---------- */
@@ -24847,10 +24858,11 @@ function cdwClosed(m) { /* the window is gone; with open, the CD Creator page op
 }
 /* what plays, for the window's controls: sent when it changes, and the position about once a second while playing */
 function cdwPlayPush(force) {
-  if (!CDW.on) return; const q = S.queue || [], qk = q.length + ':' + q[0] + ':' + q[q.length - 1], key = [S.cur, !!S.playing, S.rep, S.vol, qk].join('|'), now = Date.now();
+  if (!CDW.on && !PW.kids.size) return; const q = S.queue || [], qk = q.length + ':' + q[0] + ':' + q[q.length - 1], key = [S.cur, !!S.playing, S.rep, S.vol, qk].join('|'), now = Date.now();
   if (!force && key === CDW.pk && !(S.playing && now - CDW.pt > 1000)) return;
   const sendQ = force || qk !== CDW.qk; CDW.pk = key; CDW.qk = qk; CDW.pt = now;
-  tpDesktop.cdwin.send({ t: 'pstate', cur: S.cur, playing: !!S.playing, rep: S.rep, vol: S.vol, ...(sendQ ? { queue: q } : {}), pos: Engine.pos(), dur: Engine.dur() });
+  const ps = { t: 'pstate', cur: S.cur, playing: !!S.playing, rep: S.rep, vol: S.vol, ...(sendQ ? { queue: q } : {}), pos: Engine.pos(), dur: Engine.dur() };
+  if (CDW.on) tpDesktop.cdwin.send(ps); if (PW.kids.size) tpDesktop.pagewin.send(ps, '*');
 }
 function cdwCmd(m) { /* the window's play controls, run here */
   const c = m.cmd;
@@ -24872,14 +24884,14 @@ function cdwHost(m) {
   if (m.t === 'closed') { cdwClosed(null); return; } /* closed without handing over (it stopped): what it sent is kept */
 }
 /* ---------- the window ---------- */
-async function cdwPlay(cmd, a) { tpDesktop.cdwin.send({ t: 'play', cmd, ...(a || {}) }); }
+async function cdwPlay(cmd, a) { CDW.T.send({ t: 'play', cmd, ...(a || {}) }); }
 function cdwChild(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'full' && Array.isArray(m.map)) { const full = new Map(m.map), ch = cdwDiff(cdwFlat(), full); const top = cdwApply(ch); CDW.base = full; CDW.ack = m.seq || 0; CDW.ready = true; if (ch.length) cdwAfter(top, ch); return; }
+  if (m.t === 'full' && Array.isArray(m.map)) { const full = new Map(m.map), ch = cdwDiff(cdwFlatMine(), full); const top = cdwApply(ch); CDW.base = full; CDW.ack = m.seq || 0; CDW.ready = true; if (ch.length) cdwAfter(top, ch); return; }
   if (m.t === 'patch' && Array.isArray(m.ch)) { const top = cdwApply(m.ch); if (CDW.base) for (const [p, j] of m.ch) { if (j == null) CDW.base.delete(p); else CDW.base.set(p, j); } CDW.ack = Math.max(CDW.ack, m.seq || 0); cdwAfter(top, m.ch); return; }
   if (m.t === 'pstate') { const was = S.cur + ':' + S.playing; if (m.playing && !S.playing) oneSound('main'); /* the main window started playing: this window's previews stop */ S.cur = m.cur || null; S.playing = !!m.playing; if (m.rep !== undefined) S.rep = m.rep; if (Number.isFinite(m.vol)) { S.vol = m.vol; $$('input[type=range][data-vol]').forEach(r => { if (document.activeElement !== r) r.value = S.vol; }); } if (Array.isArray(m.queue)) S.queue = m.queue;
     CDW.play = { pos: +m.pos || 0, dur: +m.dur || 0, at: performance.now() }; if (was !== S.cur + ':' + S.playing) { renderBar(); if (UI.vw) { renderViewerBar(); renderVwList(); } } tick.still = false; return; }
-  if (m.t === 'need') { cdwFlush().finally(() => tpDesktop.cdwin.send({ t: 'ready' })); return; } /* the main window's page started again */
+  if (m.t === 'need') { cdwFlush().finally(() => CDW.T.send({ t: 'ready' })); return; } /* the main window's page started again */
   if (m.t === 'close' || m.t === 'putback') return cdwClosing(m);
 }
 /* unsaved changes a dialog still holds: an edit window (Revert changes), Blending Options, or an Image adjustment dialog */
@@ -24905,9 +24917,9 @@ async function cdwClosing(m) {
   const u = cdwUnsaved();
   if (u) {
     if (m.t === 'close' && !m.quit) { /* the window's close button: ask, like an edit window's Save and Revert changes */
-      tpDesktop.cdwin.call('stay').catch(() => { }); CDW.asking = true; if (u.kind === 'dlg') PSU.dlg = null; /* its keys must not answer the question */
+      CDW.T.call('stay').catch(() => { }); CDW.asking = true; if (u.kind === 'dlg') PSU.dlg = null; /* its keys must not answer the question */
       if (UI.modal && u.kind !== 'dlg') { UI.modal = null; } let ans; try { ans = await cdwAsk(); } finally { CDW.asking = false; }
-      if (ans === 'cancel') { if (u.kind === 'dlg') PSU.dlg = u.d; else if (u.kind === 'edit') openModal(u.m.kind, u.m.id, u.m.x); else if (u.kind === 'ls') { UI.lsSnap = u.snap; openModal('lstyle', u.m.id, u.m.x); UI.lsSnap = u.snap; } tpDesktop.cdwin.call('cancel').catch(() => { }); return; }
+      if (ans === 'cancel') { if (u.kind === 'dlg') PSU.dlg = u.d; else if (u.kind === 'edit') openModal(u.m.kind, u.m.id, u.m.x); else if (u.kind === 'ls') { UI.lsSnap = u.snap; openModal('lstyle', u.m.id, u.m.x); UI.lsSnap = u.snap; } CDW.T.call('cancel').catch(() => { }); return; }
       cdwResolve(u, ans);
     } else cdwResolve(u, 'save'); /* quitting, or put back from the main window: what you changed is kept */
   }
@@ -24918,14 +24930,14 @@ async function cdwBack(open) { /* hands the editor back: its last changes, undo 
   try { const a = document.activeElement; if (a && a.classList && a.classList.contains('inl-edit')) a.blur(); } catch (e) { } /* a name being typed is kept */
   saveFlush();
   if (CDW.pend.size) await Promise.all([...CDW.pend]).catch(() => { });
-  const ch = CDW.ready ? cdwDiff(CDW.base, cdwFlat()) : [];
+  const ch = CDW.ready ? cdwDiff(CDW.base, cdwFlatMine()) : [];
   try { cdHist(); } catch (e) { }
   const hand = { H: JSON.parse(JSON.stringify(H)), HM: JSON.parse(JSON.stringify(HM)), ui: { cdSel: UI.cdSel || null, cdClip: UI.cdClip || null } };
-  try { await tpDesktop.cdwin.call('back', { open: !!open, hand, patch: { ack: CDW.ack, ch } }); } catch (e) { CDW.going = false; }
+  try { await CDW.T.call('back', { open: !!open, hand, patch: { ack: CDW.ack, ch } }); } catch (e) { CDW.going = false; }
 }
 if (cdwOk() && CDW.child) {
-  document.body.classList.add('cdwin', 'side-off');
-  { const st = document.createElement('style'); st.id = 'cdwin-css'; st.textContent = 'body.cdwin #side, body.cdwin .side-show, body.cdwin #bar, body.cdwin #ptabs, body.cdwin .acct-chip { display: none !important; } body.cdwin .app { grid-template-columns: minmax(0, 1fr); padding-left: max(16px, env(safe-area-inset-left, 0px)); } body.cdwin .app > :not(#side) { grid-column: 1 / -1; } body.cdwin .toast { right: auto; left: 20px; } body.cdwin .viewer:not(.vw-full), body.cdwin .pwash { left: 0; } body.cdwin .main[data-cd="page"] { padding-top: 8px; padding-bottom: 0; } @media (min-width: 901px) { body.cdwin .ps { height: max(520px, calc(100vh - 16px)); } } body.cdwin .viewer:not(.vw-full) { bottom: 0; } body.cdwin .ps { position: fixed; inset: 0; height: auto !important; margin: 0; border: 0; border-radius: 0; box-shadow: none; z-index: 5; } body.cdwin .app { padding: 0; } body.cdwin .main { padding: 0; overflow: hidden; }'; /* owner: the detached CD Creator fills its window edge to edge, no inset card */ document.body.appendChild(st); }
+  document.body.classList.add(CDW.page ? 'pagewin' : 'cdwin', 'side-off');
+  if (CDW.page) pwChildStyle(); else { const st = document.createElement('style'); st.id = 'cdwin-css'; st.textContent = 'body.cdwin #side, body.cdwin .side-show, body.cdwin #bar, body.cdwin #ptabs, body.cdwin .acct-chip { display: none !important; } body.cdwin .app { grid-template-columns: minmax(0, 1fr); padding-left: max(16px, env(safe-area-inset-left, 0px)); } body.cdwin .app > :not(#side) { grid-column: 1 / -1; } body.cdwin .toast { right: auto; left: 20px; } body.cdwin .viewer:not(.vw-full), body.cdwin .pwash { left: 0; } body.cdwin .main[data-cd="page"] { padding-top: 8px; padding-bottom: 0; } @media (min-width: 901px) { body.cdwin .ps { height: max(520px, calc(100vh - 16px)); } } body.cdwin .viewer:not(.vw-full) { bottom: 0; } body.cdwin .ps { position: fixed; inset: 0; height: auto !important; margin: 0; border: 0; border-radius: 0; box-shadow: none; z-index: 5; } body.cdwin .app { padding: 0; } body.cdwin .main { padding: 0; overflow: hidden; }'; /* owner: the detached CD Creator fills its window edge to edge, no inset card */ document.body.appendChild(st); }
   Object.defineProperty(UI, 'lastInput', { get: () => Date.now(), set() { }, configurable: true }); /* the idle CD viewer belongs to the main window */
   addEventListener('unhandledrejection', e => { const r = e.reason; if (/Not allowed/.test(String(r && r.message || r))) e.preventDefault(); }); /* the main window's own calls, refused here on purpose */
   /* playback: commands to the main window; this window never loads audio */
@@ -24939,10 +24951,10 @@ if (cdwOk() && CDW.child) {
   { const p0 = DB.put, d0 = DB.del, cache = id => /^(img\d+|lod\d+):|^imgmeta$/.test(String(id)); DB.put = (id, b) => cache(id) ? Promise.resolve() : p0(id, b); DB.del = id => cache(id) ? Promise.resolve() : d0.call(DB, id); }
   toggle = () => cdwPlay('toggle', { queue: S.queue });
   step = d => cdwPlay('step', { d });
-  { const l0 = load; load = function () { const r = l0.apply(this, arguments); S.view = 'cd'; return r; }; }
-  { const s0 = saveNow; saveNow = function () { const r = s0.apply(this, arguments); cdwFlush().then(() => tpDesktop.cdwin.send({ t: 'saveNow' })); return r; }; }
-  CDW.hello = tpDesktop.cdwin.call('hello').catch(() => ({}));
-  tpDesktop.cdwin.on(cdwChild);
+  { const l0 = load; load = function () { const r = l0.apply(this, arguments); S.view = CDW.page || 'cd'; if (CDW.page) S.popouts = {}; /* the panels docked in a page window are its own: the saved ones are the main window's */ return r; }; }
+  { const s0 = saveNow; saveNow = function () { const r = s0.apply(this, arguments); cdwFlush().then(() => CDW.T.send({ t: 'saveNow' })); return r; }; }
+  CDW.hello = CDW.T.call('hello').catch(() => ({}));
+  CDW.T.on(cdwChild);
 } else if (cdwOk()) {
   tpDesktop.cdwin.on(cdwHost);
   tpDesktop.cdwin.call('state').then(s => { if (!(s && s.open)) return; CDW.on = true; const go = () => { if (!LOADED || !$('#side .snav')) return setTimeout(go, 200); cdwLeave(); refresh(); tpDesktop.cdwin.send({ t: 'need' }); }; go(); }).catch(() => { }); /* this page started again while the window is open */
@@ -24955,13 +24967,16 @@ async function cdwBoot() {
   try { if (tpDesktop.mods) { MODS.list = (await tpDesktop.mods.list()).map(m => ({ ...m, js: '' })); MODS.list.forEach(modStart); applyModTheme(); } } catch (e) { } /* mods' looks and themes; their scripts run in the main window */
   const h = await CDW.hello, d = h && h.hand;
   if (d && d.H && typeof d.H === 'object' && Array.isArray(d.H.stack)) { H = d.H; HM = d.HM && typeof d.HM === 'object' ? d.HM : {}; const u = d.ui || {}; if (u.cdSel) UI.cdSel = u.cdSel; if (u.cdClip) UI.cdClip = u.cdClip; }
-  tpDesktop.cdwin.send({ t: 'ready' }); refresh();
+  if (CDW.page) { const lay = h && h.layout; if (lay && typeof lay === 'object') S.popouts = lay; try { await Promise.all([acctLoad(), featuresLoad()]); } catch (e) { } pwChildBoot(h); }
+  CDW.T.send({ t: 'ready' }); refresh();
 }
 /* where the editor is: in the main window the CD Creator (and a project's CD tab) brings its window forward instead; in the window
    every other page opens in the main window */
+/* the pages a window keeps: the CD Creator, or its page (the Library also shows a project) */
+function cdwHome(v) { return CDW.page ? (v === CDW.page || (CDW.page === 'library' && v === 'collection')) : v === 'cd'; }
 function cdwRoute() {
   if (!LOADED || !cdwOk()) return;
-  if (CDW.child && S.view !== 'cd') { const to = { t: 'nav', view: S.view, colId: S.colId, libTab: S.libTab }; S.view = 'cd'; tpDesktop.cdwin.send(to); tpDesktop.cdwin.call('focusMain').catch(() => { }); }
+  if (CDW.child && !cdwHome(S.view)) { const to = { t: 'nav', view: S.view, colId: S.colId, libTab: S.libTab }; S.view = CDW.page || 'cd'; CDW.T.send(to); CDW.T.call('focusMain').catch(() => { }); }
   else if (!CDW.child && CDW.on && (S.view === 'cd' || cdInProject())) { cdwLeave(); cdwFlush(); cdwShow(); }
 }
 { const f0 = refresh; refresh = Object.assign(function () { cdwRoute(); return f0.apply(this, arguments); }, f0); }
@@ -24971,6 +24986,7 @@ function cdwRoute() {
   if (a === 'cdw-show') return cdwShow();
   if (a === 'cdw-back') { if (CDW.child) return cdwClosing({ t: 'close' }); if (CDW.on) tpDesktop.cdwin.call('close', true).catch(() => { }); return; }
   if (a === 'cdw-save' || a === 'cdw-revert') return closeModal(a === 'cdw-save' ? 'save' : 'revert');
+  if (CDW.page && a === 'pw-menu') return pwChildMenu(el);
   if (CDW.child && a === 'cdc-back') return cdwClosing({ t: 'putback', open: false }); /* Exit: the window closes and the main window stays where it is */
   if (CDW.child && a === 'side-toggle') return;
   if (!CDW.child && CDW.on && ((a === 'nav' && el && el.dataset && el.dataset.view === 'cd') || a === 'go-cdcreator')) return cdwShow();
@@ -24980,6 +24996,85 @@ document.addEventListener('contextmenu', e => { CDW.ctxEl = e.target; }, true);
 { const n0 = navMenu; navMenu = function (x, y, extra) { const t = CDW.ctxEl; if (!CDW.child && cdwOk() && t instanceof Element && t.closest('#side .navbtn[data-view="cd"]')) if (!CDW.on) extra = [...cdwItems(), { sep: 1 }, ...(extra || [])]; return n0.call(this, x, y, extra); }; }
 document.addEventListener('contextmenu', e => { const t = e.target instanceof Element && e.target.closest('.ps-docs, #psumenu'); if (!t || !cdwOk() || e.target.closest('input, textarea, .inl-edit')) return; e.preventDefault(); e.stopImmediatePropagation(); ctxMenu(e.clientX, e.clientY, [{ head: 'Creator' }, ...cdwItems()]); });
 psuMenuAdd('window', () => cdwOk() ? [{ sep: 1 }, ...cdwItems()] : []);
+/* ===== sidebar pages in their own windows (bh-pagewin) ===============================================================
+   Right-click a sidebar button or a popped-out panel's title bar: "Open in its own window". The window (desktop/pagewin-main.js) loads this
+   same page with ?pagewin=<view> and shows that page (CDW.page), plus the panels docked into it. It is the CD Creator window's machinery
+   (CDW above: one library, patches both ways, the main window the only one that writes, playback commands to the main window), once per page:
+   PW.kids holds, per open window, what the main window last sent it (base), so each gets its own patches. The page leaves the sidebar while
+   its window is open; closing the window, or "Put it back in Compass Music Player", returns it. Open windows and their bounds are remembered
+   by the main process and open again at the next start. A window's panels (S.popouts there) are its own and are not shared. */
+const pwOk = () => !!(window.tpDesktop && tpDesktop.pagewin) && document.documentElement.dataset.form !== 'phone';
+function pwChildStyle() {
+  const st = document.createElement('style'); st.id = 'pagewin-css';
+  st.textContent = 'body.pagewin #side, body.pagewin .side-show, body.pagewin #bar, body.pagewin #ptabs, body.pagewin .acct-chip { display: none !important; } body.pagewin .app { grid-template-columns: minmax(0, 1fr); padding-top: 52px; padding-left: 0; } body.pagewin .app > :not(#side) { grid-column: 1 / -1; } body.pagewin .toast { right: auto; left: 20px; } body.pagewin .viewer:not(.vw-full), body.pagewin .pwash { left: 0; }'
+    + ' #pwbar { position: fixed; top: 0; left: 0; right: 0; height: 46px; z-index: 70; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; background: var(--panel); border-bottom: 1px solid var(--edge, var(--line)); color: var(--ink); font: 700 17px Arial, Helvetica, sans-serif; }'
+    + ' #pwbar .pw-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #pwbar .btn { padding: 7px 15px; font-size: 14.5px; } #pwbar .pw-ic { display: inline-flex; color: var(--acc, #78bcff); }';
+  document.body.appendChild(st);
+}
+function pwChildBar() {
+  let b = document.getElementById('pwbar'); if (!b) { b = document.createElement('header'); b.id = 'pwbar'; document.body.insertBefore(b, document.body.firstChild); }
+  const v = CDW.page; b.innerHTML = `<span class="pw-ic">${ico(NAV_ICO[v] || 'list', 20)}</span><span class="pw-t">${esc(popName(v))}</span><button class="btn" data-act="pw-menu" aria-haspopup="menu" title="Dock another page beside this one">${ico('dock', 16)}<span>Dock a page</span></button><button class="btn primary" data-act="cdw-back" title="Close this window and put the page back in the sidebar">${ico('undo', 16)}<span>Put it back</span></button>`;
+  document.title = popName(v) + ' – Compass Music Player';
+}
+function pwChildBoot() { pwChildBar(); }
+function pwChildMenu(el) {
+  const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: innerWidth - 240, bottom: 48 };
+  ctxMenu(r.left, r.bottom + 4, [{ head: 'Dock beside this page' }, ...POP_VIEWS.filter(v => v !== CDW.page && v !== 'plugin:soundboard').flatMap(v => popOn(v)
+    ? [{ label: popName(v) + ' (close)', act: 'pop-back', k: v, icon: 'x' }]
+    : [{ label: popName(v), act: 'pop-beside', k: v, icon: 'dock' }])]);
+}
+/* the panels docked in this window are remembered by the main process (they come back with the window) */
+function pwLayoutSoon() { clearTimeout(pwLayoutSoon.t); pwLayoutSoon.t = setTimeout(() => { const j = JSON.stringify(S.popouts || {}); if (j === pwLayoutSoon.j) return; pwLayoutSoon.j = j; CDW.T.call('layout', JSON.parse(j)).catch(() => { }); }, 500); }
+/* ---------- the main window ---------- */
+async function pwOpen(v) {
+  if (!pwOk() || CDW.child || !PW_VIEWS.includes(v)) return;
+  if (pwOn(v)) return pwShow(v);
+  closeCtx(); if (UI.vw) closeViewer(); if (PSU.dlg) psuDlgClose(true);
+  if (popOn(v)) popBack(v, true); /* a popped-out panel becomes the window */
+  saveFlush(); save(); /* the window starts from the saved library */
+  const r = document.documentElement, tone = r.dataset.tone || (r.dataset.theme === 'light' ? 'light' : 'dark');
+  PW.kids.set(v, { base: null, seq: 0, log: [] });
+  try { await tpDesktop.pagewin.call('open', v, { dark: tone !== 'light', name: popName(v) }); } catch (e) { PW.kids.delete(v); toast('The window could not open: ' + (e.message || e)); return; }
+  if (S.view === v || (v === 'library' && S.view === 'collection')) S.view = popMainView();
+  refresh();
+}
+const pwShow = v => { if (pwOn(v)) tpDesktop.pagewin.call('show', v).catch(() => { }); };
+const pwBack = v => { if (pwOn(v)) tpDesktop.pagewin.call('close', v).catch(() => { }); };
+function pwReset() { [...PW.kids.keys()].forEach(pwBack); }
+function pwGone(v) { if (!PW.kids.delete(v)) return; if (v === 'library') PAGES.clear(); save(); refresh(); }
+/* changes made here reach every open window, each from what it last had */
+const pwSoon = () => { if (!PW.t) PW.t = setTimeout(pwSend, 120); };
+async function pwSend() {
+  PW.t = 0; const ks = [...PW.kids].filter(([, K]) => K.base); if (!ks.length) return;
+  if (CDW.pend.size) await Promise.all([...CDW.pend]).catch(() => { });
+  const cur = cdwFlat(PW_SKIP);
+  for (const [v, K] of ks) { if (!PW.kids.has(v) || !K.base) continue; const ch = cdwDiff(K.base, cur); if (!ch.length) continue; K.base = cur; const seq = ++K.seq; K.log.push({ seq, paths: new Set(ch.map(c => c[0])) }); if (K.log.length > 200) K.log.shift(); tpDesktop.pagewin.send({ t: 'patch', seq, ch }, v); }
+}
+function pwHost(m) {
+  if (!m || typeof m !== 'object' || typeof m.v !== 'string') return;
+  const v = m.v;
+  if (m.t === 'closed') { pwGone(v); return; } /* closed without handing over: what it sent is kept */
+  let K = PW.kids.get(v);
+  if (m.t === 'ready') { if (!K) PW.kids.set(v, K = { base: null, seq: 0, log: [] }); K.base = cdwFlat(PW_SKIP); const seq = ++K.seq; K.log = [{ seq, paths: new Set(K.base.keys()) }]; tpDesktop.pagewin.send({ t: 'full', seq, map: [...K.base] }, v); cdwPlayPush(true); if (S.view === v) { S.view = popMainView(); refresh(); } return; }
+  if (!K) return;
+  if (m.t === 'patch') { const r = cdwTake(m, K); if (r) { cdwAfter(r.top, r.ch); pwSoon(); } return; } /* the other windows hear about it from the next send */
+  if (m.t === 'play') return cdwCmd(m);
+  if (m.t === 'saveNow') { save(); return; }
+  if (m.t === 'nav' && typeof m.view === 'string') {
+    closeCtx(); if (UI.vw) closeViewer();
+    if (m.view === 'cd') { act('nav', { dataset: { view: 'cd' } }); return; }
+    if (pwOn(m.view) && m.view !== v) { pwShow(m.view); return; }
+    S.view = m.view; if (m.colId && col(m.colId)) S.colId = m.colId; if (m.libTab) S.libTab = m.libTab; if (S.view === 'collection' && !col(S.colId)) S.view = 'library'; refresh(); return;
+  }
+  if (m.t === 'back') { const r = cdwTake(m, K); PW.kids.delete(v); if (v === 'library') PAGES.clear(); if (r) cdwFiles(r.ch.some(c => c[0].startsWith(CDW_SEP + 'kcd' + CDW_SEP + 'kfonts'))).then(n => { if (n) refresh(); }).catch(() => { }); tpDesktop.pagewin.call('saved', v).catch(() => { }); save(); refresh(); return; }
+}
+if (!CDW.child && pwOk()) {
+  tpDesktop.pagewin.on(pwHost);
+  /* this page started again while windows are open, and windows left open when the app last closed come back */
+  tpDesktop.pagewin.call('state').then(s => { if (!s) return; const go = () => { if (!LOADED || !$('#side .snav')) return setTimeout(go, 200);
+    (s.open || []).forEach(v => { PW.kids.set(v, { base: null, seq: 0, log: [] }); tpDesktop.pagewin.send({ t: 'need' }, v); });
+    setTimeout(() => (s.remembered || []).forEach(v => pwOpen(v)), 600); }; go(); }).catch(() => { });
+}
 /* the plug-in's frame lives outside the page so moving between views never reloads it: sounds and hotkeys keep going */
 function plugBox() {
   if (PLUG.box) return PLUG.box;
@@ -27590,7 +27685,7 @@ document.addEventListener('drop', e => { if (!sxOn() || !(e.target instanceof El
    (popEvIn/popEvOut around the event), so a page's own handlers that check S.view and call renderMain() redraw the panel, not the main area.
    After each main-area draw the panels are refreshed (never while you type in one). Going to a popped-out page from anywhere else brings its panel
    to the front with a flash instead of drawing it in the main area; the main area always shows a page (the Library when its page pops out).
-   Real windows of their own need the app shell (next installer): the menu shows that item disabled. */
+   "Open in its own window" (bh-pagewin, further down) makes a real window of a page. */
 const POP_RENDER = {
   library: m => { renderLibrary(m); renderList(); },
   launcher: m => { renderLauncher(m); },
@@ -27608,7 +27703,7 @@ const POP_MIN = { w: 340, h: 240 }, POP_CORNERS = { tl: 'top-left', tr: 'top-rig
 function popHost() { let h = document.getElementById('popdesk'); if (!h) { h = document.createElement('div'); h.id = 'popdesk'; h.className = 'popdesk'; document.body.insertBefore(h, document.getElementById('plugbox')); } return h; } /* before the Soundboard's frame, which sits over its panel */
 function popBounds() { const bar = document.getElementById('bar'); let b = innerHeight - 8;
   if (bar && !bar.hidden && getComputedStyle(bar).display !== 'none') { const r = bar.getBoundingClientRect(); if (r.height && r.top < innerHeight && r.top > innerHeight / 2) b = Math.min(b, r.top - 8); } /* above the player bar */
-  return { l: 8, t: 8, r: innerWidth - 8, b: Math.max(260, b) }; }
+  return { l: 8, t: CDW.page ? 54 : 8, r: innerWidth - 8, b: Math.max(260, b) }; }
 function popRect(P, B = popBounds()) { const W = B.r - B.l, H = B.b - B.t, mn = P.min || POP_MIN, w = Math.round(Math.max(Math.min(mn.w, W), Math.min(P.w || 620, W))), h = Math.round(Math.max(Math.min(mn.h, H), Math.min(P.h || 560, H)));
   let x = P.x != null ? P.x : B.l + (W - w) / 2, y = P.y != null ? P.y : B.t + (H - h) / 2;
   if (POP_SIDES[P.dock]) return popCols(B, P); /* docked into the screen: a column beside the page */
@@ -27668,12 +27763,12 @@ function popRender(v, own) { const el = popEl(v); if (!el || !POP_RENDER[v] || P
   if (v === 'plugin:soundboard') plugPlace(); }
 document.addEventListener('focusout', e => { const el = e.target instanceof Element && e.target.closest('.popw[data-dirty]'); if (el) setTimeout(() => { if (el.isConnected && el.dataset.dirty && !popTyping(document.activeElement)) popRender(el.dataset.view); }, 0); }, true); /* drawn once you leave the field */
 /* the main area shows a page that is not popped out: the one it had, else the Library, else the first free page */
-function popMainView() { const ok = v => !!v && !popOn(v) && v !== 'drawer' && (v !== 'collection' || !!col(S.colId)); if (ok(POPX.mainView)) return POPX.mainView;
+function popMainView() { if (CDW.page) return cdwHome(S.view) ? S.view : CDW.page; const ok = v => !!v && !popOn(v) && !pwOn(v) && v !== 'drawer' && (v !== 'collection' || !!col(S.colId)); if (ok(POPX.mainView)) return POPX.mainView;
   for (const v of ['library', 'cdplayer', 'launcher', 'social', 'store', 'settings']) if (ok(v)) return v; return 'cdplayer'; }
 function popOut(v, at) {
-  if (!POP_VIEWS.includes(v) || document.documentElement.dataset.form === 'phone' || (typeof CDW !== 'undefined' && CDW.child)) return;
+  if (!POP_VIEWS.includes(v) || document.documentElement.dataset.form === 'phone' || (typeof CDW !== 'undefined' && CDW.child && !CDW.page)) return;
   if (v === 'plugin:soundboard' && !plugOn('soundboard')) return toast('Turn the Soundboard on in Settings › Plug-ins first');
-  if (popOn(v)) return popFront(v, true); closeCtx();
+  if (popOn(v)) return popFront(v, true); if (pwOn(v)) return pwShow(v); closeCtx();
   const B = popBounds(), n = POP_VIEWS.filter(popOn).length, P = v === 'player' ? { w: 340, h: 196, min: { w: 300, h: 176 }, dock: 'br', z: ++POPX.z } : { w: Math.min(v === 'social' ? 820 : 680, B.r - B.l), h: Math.min(v === 'social' ? 640 : 600, B.b - B.t), dock: null, z: ++POPX.z };
   if (at) { P.x = at.x - 70; P.y = at.y - 20; } else { P.x = B.l + (B.r - B.l - P.w) / 2 + n * 30; P.y = B.t + (B.b - B.t - P.h) / 2 + n * 30; }
   Object.assign(P, popRect(P, B)); P.z = Math.max(P.z, ...POP_VIEWS.filter(popOn).map(x => (popS()[x].z || 0) + 1)); popS()[v] = P; popSync.anim = v;
@@ -27696,7 +27791,7 @@ function popDock(v, corner) { const P = popS()[v], el = popEl(v); if (!P) return
 function popMenu(v, x, y) { const P = popS()[v] || {}; ctxMenu(x, y, [{ head: popName(v) },
   ...(v === 'player' ? [] : [{ label: 'Dock left of the page', act: 'pop-dock', k: v + '|lside', icon: P.dock === 'lside' ? 'check' : 'dock' }, { label: 'Dock right of the page', act: 'pop-dock', k: v + '|side', icon: P.dock === 'side' ? 'check' : 'dock' }]),
   ...Object.entries(POP_CORNERS).map(([k, l]) => ({ label: 'Dock ' + l, act: 'pop-dock', k: v + '|' + k, icon: P.dock === k ? 'check' : null })), { label: 'Float', act: 'pop-dock', k: v + '|', icon: !P.dock ? 'check' : null }, { sep: 1 },
-  ...(v === 'plugin:soundboard' ? [] : [{ label: 'Open in its own window', act: 'pop-win', disabled: true, kbd: 'Next installer', tip: 'Comes with the next installer' }]), { label: v === 'player' ? 'Put it back' : 'Return to sidebar', act: 'pop-back', k: v, icon: 'undo' }]); POPX.ctxView = null; }
+  ...(!pwOk() || CDW.child || !PW_VIEWS.includes(v) ? [] : [{ label: 'Open in its own window', act: 'pop-win', k: v, icon: 'expand' }]), { label: v === 'player' ? 'Put it back' : 'Return to sidebar', act: 'pop-back', k: v, icon: 'undo' }]); POPX.ctxView = null; }
 /* the popped-out player: the cover, the song, previous / play / next and the progress bar. It draws from the same player the island and the bar do, so it follows them. */
 function popPlayerHTML() {
   const X = dwIslCtx(), t = X.t, pp = `<button class="pbtn dwi-pp" data-act="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${ico(S.playing ? 'pause' : 'play', 20)}</button>`;
@@ -27708,8 +27803,8 @@ function popPlayerSync() { if (!popOn('player') || POPX.painting) return; const 
 { const base = renderBar; renderBar = function () { const r = base.apply(this, arguments); try { popPlayerSync(); } catch (e) { } return r; }; }
 function popAct(a, el) { const k = (el && el.dataset && el.dataset.k) || ''; closeCtx();
   if (a === 'pop-show') popFront(k, true); else if (a === 'pop-out') popOut(k); else if (a === 'pop-beside') { popOut(k); if (popOn(k)) popDock(k, 'side'); } else if (a === 'pop-back') popBack(k); else if (a === 'pop-reset') popReset();
-  else if (a === 'pop-dock') { const [v, c] = k.split('|'); popDock(v, c || null); } else if (a === 'pop-win') toast('Opening pages in their own window comes with the next installer'); }
-{ const a0 = act; act = function (a, el, e) { if (typeof a === 'string' && a.startsWith('pop-')) return popAct(a, el, e); return a0.apply(this, arguments); }; }
+  else if (a === 'pop-dock') { const [v, c] = k.split('|'); popDock(v, c || null); } else if (a === 'pop-win') pwOpen(k); else if (a === 'pw-show') pwShow(k); else if (a === 'pw-back') pwBack(k); else if (a === 'pw-reset') pwReset(); }
+{ const a0 = act; act = function (a, el, e) { if (typeof a === 'string' && (a.startsWith('pop-') || /^pw-(show|back|reset)$/.test(a))) return popAct(a, el, e); return a0.apply(this, arguments); }; }
 /* a right-click menu opened from inside a panel: its items act for that panel's page */
 { const c0 = ctxMenu; ctxMenu = function () { POPX.ctxView = POPX.cur || null; return c0.apply(this, arguments); }; }
 document.addEventListener('contextmenu', e => { const b = e.target instanceof Element && e.target.closest('#side .navbtn[data-view]'); POPX.ctxNav = b ? b.dataset.view : null; POPX.ctxBtn = !!(e.target instanceof Element && e.target.closest('#side .navbtn')); }, true);
@@ -27779,8 +27874,9 @@ function popEvOut(e) { if (POPX.ev === e) popExit(); }
       if (popOn(S.view)) { const to = S.view; S.view = v; popFront(to, true); popRender(to); return; } /* a link in one panel to another */
       POPX.nav = true; POPX.cur = POPX.root = null; } /* a link in a panel to a page in the main area: that page opens there */
     else if (popOn(S.view)) { const to = S.view; S.view = popMainView(); popFront(to, true); popRender(to); sideNavPaint(); return; } /* going to a popped-out page: its panel comes to the front */
+    else if (!CDW.child && pwOn(S.view)) { const to = S.view; S.view = popMainView(); pwShow(to); } /* a page in its own window: the window comes forward */
     const r = rm0.apply(this, arguments); POPX.mainView = S.view; popSoon(); return r; }; }
-{ const rf0 = refresh; refresh = function () { popStale(); if (!POPX.cur && popOn(S.view)) { const to = S.view; S.view = popMainView(); popFront(to, true); } return rf0.apply(this, arguments); }; }
+{ const rf0 = refresh; refresh = function () { popStale(); if (!POPX.cur && popOn(S.view)) { const to = S.view; S.view = popMainView(); popFront(to, true); } else if (!POPX.cur && !CDW.child && pwOn(S.view)) { const to = S.view; S.view = popMainView(); pwShow(to); } return rf0.apply(this, arguments); }; }
 { const mainSide = f => function () { if (!POPX.cur) return f.apply(this, arguments); const v = S.view; S.view = POPX.saved || v; try { return f.apply(this, arguments); } finally { S.view = v; } }; renderSide = mainSide(renderSide); sideNavPaint = mainSide(sideNavPaint); } /* the sidebar lights the main area's page */
 /* Messages popped out: its page root (the main area's, or the panel's) */
 function socRoot() { return $('#main > .soc') || (popOn('social') && document.querySelector('#popdesk .popw-body[data-view="social"] > .soc')) || null; }

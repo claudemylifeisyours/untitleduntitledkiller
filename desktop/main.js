@@ -77,7 +77,7 @@ function createWindow() {
      visibility doesn't change on every computer when minimized, so the shell says so too. Background throttling stays on. */
   const hiddenState = () => { if (win && !win.isDestroyed()) win.webContents.send('tp-win-hidden', win.isMinimized() || !win.isVisible()); };
   for (const ev of ['minimize', 'restore', 'hide', 'show']) win.on(ev, hiddenState);
-  win.on('close', e => { soundboard.closeWindow(); cdwin.mainClosing(e); }); // the board's own window goes with Compass Music Player's; the CD Creator's hands over its changes first
+  win.on('close', e => { soundboard.closeWindow(); if (!cdwin.mainClosing(e)) pagewin.mainClosing(e); }); // the board's own window goes with Compass Music Player's; the CD Creator's hands over its changes first
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
 }
@@ -375,6 +375,8 @@ function ytGet(url) {
 
 const soundboard = require('./soundboard-main');
 const cdwin = require('./cdwin-main'); // the CD Creator in its own window
+const pagewin = require('./pagewin-main'); // sidebar pages in their own windows
+const TPH = {}; // every tp- handler, so a page window's relayed calls (pagewin:rpc) run the main window's own
 /* official plug-ins are served from compass-plugin://<name>/: a secure origin of their own, so they can't reach Compass's bridge */
 require('electron').protocol.registerSchemesAsPrivileged([{ scheme: 'compass-plugin', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]); // the Compass Soundboard plug-in: off until turned on in Settings › Plug-ins
 /* data folders the page may write into: the default one, and folders the user chose in a native dialog (remembered).
@@ -391,11 +393,12 @@ async function dataRootAsk(d) {
 }
 app.whenReady().then(() => {
   /* every tp- call comes from the main window's own page (file:), never from another window, frame or plug-in */
-  const fromMainWin = (e, ch) => (!!win && !win.isDestroyed() && e.sender === win.webContents && (!e.senderFrame || (e.senderFrame === win.webContents.mainFrame && /^file:/i.test(e.senderFrame.url || '')))) || cdwin.mayCall(e, ch); // the CD window: only a few read-only calls
+  const fromMainWin = (e, ch) => (!!win && !win.isDestroyed() && e.sender === win.webContents && (!e.senderFrame || (e.senderFrame === win.webContents.mainFrame && /^file:/i.test(e.senderFrame.url || '')))) || cdwin.mayCall(e, ch) || pagewin.mayCall(e, ch); // the CD window: only a few read-only calls
   const _handle = ipcMain.handle.bind(ipcMain), _on = ipcMain.on.bind(ipcMain);
-  ipcMain.handle = (ch, fn) => _handle(ch, /^tp-/.test(ch) ? (e, ...a) => fromMainWin(e, ch) ? fn(e, ...a) : Promise.reject(new Error('Not allowed')) : fn);
+  ipcMain.handle = (ch, fn) => { if (/^tp-/.test(ch)) TPH[ch] = fn; return _handle(ch, /^tp-/.test(ch) ? (e, ...a) => fromMainWin(e, ch) ? fn(e, ...a) : Promise.reject(new Error('Not allowed')) : fn); };
   ipcMain.on = (ch, fn) => _on(ch, /^tp-/.test(ch) ? (e, ...a) => { if (fromMainWin(e, ch)) return fn(e, ...a); e.returnValue = null; } : fn);
   cdwin.register(() => win, { preload: path.join(__dirname, 'preload.js'), icon: path.join(__dirname, 'app', 'icon.png'), indexPath });
+  pagewin.register(() => win, { preload: path.join(__dirname, 'preload.js'), icon: path.join(__dirname, 'app', 'icon.png'), indexPath, call: (ch, a) => TPH[ch] ? Promise.resolve(TPH[ch]({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, ...a)) : Promise.reject(new Error('Not allowed')) });
   soundboard.register(() => win, { preload: path.join(__dirname, 'preload.js'), icon: path.join(__dirname, 'app', 'icon.png') }); // the board's own window uses the same preload, which gives it only the soundboard calls
   require('electron').protocol.handle('compass-plugin', req => { try { const u = new URL(req.url), name = u.hostname; if (!/^[a-z0-9-]{1,40}$/.test(name)) return new Response('', { status: 404 });
       const base = path.join(path.dirname(indexPath()), 'plugins', name), f = path.resolve(base, '.' + decodeURIComponent(u.pathname));
