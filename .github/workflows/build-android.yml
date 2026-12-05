@@ -4,7 +4,8 @@
 # - The APK is the run's artifact "compass-music-player-android".
 # - Signed with one debug key for every build (kept in the Actions cache, or the ANDROID_DEBUG_KEYSTORE_B64 secret if set),
 #   so a new build installs over the last one and keeps your downloads.
-# Secrets: ONLINE_JSON (Firebase web config and the Google sign-in client, as for Windows).
+# Secrets: ONLINE_JSON (Firebase web config and the Google sign-in client, as for Windows);
+#          GOOGLE_TV_CLIENT_ID, GOOGLE_TV_CLIENT_SECRET (optional: a "TVs and Limited Input devices" OAuth client, so Fire TV signs in with a code).
 name: Build Android app
 on:
   workflow_dispatch:
@@ -49,6 +50,8 @@ jobs:
       - name: Web app (bundled into the app)
         env:
           ONLINE_JSON: ${{ secrets.ONLINE_JSON }}
+          GOOGLE_TV_CLIENT_ID: ${{ secrets.GOOGLE_TV_CLIENT_ID }}
+          GOOGLE_TV_CLIENT_SECRET: ${{ secrets.GOOGLE_TV_CLIENT_SECRET }}
         run: |
           node scripts/build-www.mjs
           test -s www/index.html
