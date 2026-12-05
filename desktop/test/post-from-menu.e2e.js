@@ -30,7 +30,7 @@ const wav = (secs, hz) => { const rate = 8000, n = Math.round(secs * rate), b = 
     UI.tokTest = { json: async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { authorization: 'Bearer dev:' + uid + ':' + email, 'content-type': 'application/json' }, body: b == null ? undefined : typeof b === 'string' ? b : JSON.stringify(b) }); const j = await r.json().catch(() => ({})); return r.ok ? { ok: true, data: j } : { ok: false, error: j.error || 'HTTP ' + r.status }; } };
     UI.acct = { available: true, signedIn: true, uid, name: 'alice', email }; UI.acctProfile = null; await profSync(); acctChip(); }, [base, 'ua', 'alice@example.com']);
   const menuItems = () => ev(() => [...document.querySelectorAll('#ctx .ctx-i, #ctxsub .ctx-i, #ctxsub .ctx-head')].map(e => e.textContent.trim()));
-  const openSub = () => ev(() => { const b = [...document.querySelectorAll('#ctx .ctx-i.has-sub')].find(e => /Post to my profile/.test(e.textContent)); if (!b) return false; ctxOpenSub(b); return !!document.querySelector('#ctxsub'); });
+  const openSub = () => ev(() => { const b = [...document.querySelectorAll('#ctx .ctx-i.has-sub')].find(e => /^Share/.test(e.textContent.trim())); if (!b) return false; ctxOpenSub(b); return !!document.querySelector('#ctxsub'); }); /* the song menu: Share › holds Post to my profile */
   try {
     await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; save(); }); await signIn(); await ev(() => { window.__t = []; const o = toast; window.toast = (m, ...r) => { window.__t.push(String(m)); return o(m, ...r); }; });
     /* a project with two songs; the first gets a second version */
@@ -44,8 +44,8 @@ const wav = (secs, hz) => { const rate = 8000, n = Math.round(secs * rate), b = 
 
     console.log('song menu, listener');
     await ev(([tid, cid]) => { ctxMenu(300, 200, trackMenu(trk(tid), true)); }, [ids.tid, ids.cid]);
-    ok('the song menu has Post to my profile', (await menuItems()).some(t => /Post to my profile/.test(t)), await menuItems());
-    ok('its sub-menu lists the versions, playing one first', await openSub() && await ev(() => { const L = [...document.querySelectorAll('#ctxsub .ctx-i')].map(e => e.textContent.trim()); return L.length === 2 && /Original \(playing now\)/.test(L[0]) && /Radio edit/.test(L[1]); }), await menuItems());
+    ok('the song menu has Share ›, with Post to my profile in it', await openSub() && (await menuItems()).some(t => /Post to my profile/.test(t)), await menuItems());
+    ok('its sub-menu lists the versions, playing one first', await openSub() && await ev(() => { const L = [...document.querySelectorAll('#ctxsub .ctx-i')].map(e => e.textContent.trim()); return L.length === 3 && /^Share/.test(L[0]) && /Original \(playing now\)/.test(L[1]) && /Radio edit/.test(L[2]); }), await menuItems());
     await shot('pm-song-menu');
     await ev(() => [...document.querySelectorAll('#ctxsub .ctx-i')].find(e => /Radio edit/.test(e.textContent)).click());
     ok('a listener is sent to Artist profile', await until(() => UI.modal && UI.modal.kind === 'profile' && UI.pf && UI.pf.tab === 'artist'), await ev(() => ({ toasts: window.__t, modal: UI.modal && UI.modal.kind, tab: UI.pf && UI.pf.tab, me: socMe(), ctx: !!document.querySelector('#ctx') })));

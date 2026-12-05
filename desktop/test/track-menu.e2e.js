@@ -37,15 +37,16 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await w.locator(`#list .row[data-id="${P.ids[0]}"]`).click({ button: 'right' }); await sleep(300);
     const M = await menu('#ctx'); console.log('   ', M.join(' | '));
     ok(M[0] === '#Night Drive', 'the project name heads the menu', M[0]);
-    const want = ['Play', 'Rename', 'Add to queue', 'Track Menu…', 'Link DAW project ›', 'Versions ›', '—', 'Details…', 'Notes…', 'Share…', 'Status ›', '—', 'Move ›', 'Add to ›', 'Post to my profile ›', 'Export MP3', 'Export settings ›', '—', 'Remove from project', 'Delete']; /* owner: Remove from project above Delete; no delete window */ /* owner: Export settings back, simplified (format, cover art, More in Settings…) */ /* the short menu: song folders, versions, project files, instrumentals, Send to phone and Edit moved into Track Menu… */
+    const want = ['Play', 'Rename', 'Add to queue', 'Track Menu…', 'Link DAW project ›', 'Versions ›', '—', 'Details…', 'Notes…', 'Share ›', 'Status ›', '—', 'Move ›', 'Export MP3', 'Export settings ›', '—', 'Remove from project', 'Delete']; /* owner: Remove from project above Delete; no delete window */ /* owner: Export settings back, simplified (format, cover art, More in Settings…) */ /* the short menu: song folders, versions, project files, instrumentals, Send to phone and Edit moved into Track Menu… */
     const got = M.slice(1).map(x => x.startsWith('Versions') ? 'Versions ›' : x); /* Versions shows the active one's name (owner: versions in the song menu too) */
     ok(JSON.stringify(got) === JSON.stringify(want), 'the short song menu: Play, Add to queue, Track Menu…, Link DAW project, Versions · Details…, Rename, Status · Move, Add to, Export · Delete', got);
     ok(!M.some(x => /^Song folder|Link instrumental|^Edit$|^Send to phone|^Duplicate/.test(x)), 'Song folder, instrumentals, Send to phone, Edit and Duplicate are no longer in the menu', M);
     ok(await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].some(b => b.textContent.trim() === 'Delete')), 'Delete is there');
     ok(/Demo/.test(await w.locator('#ctx .ctx-i.has-sub', { hasText: 'Status' }).textContent()), 'Status › shows the current status');
     await shot('tm-menu');
-    const A = await sub('Add to'); ok(A && A[0] === 'Queue' && A.includes('Copy here') && A.some(x => /^Send to phone/.test(x)), 'Add to › starts with Queue, has Copy here and Send to phone', A);
+    const SH = await sub('Share'); ok(SH && SH[0] === 'Share…' && SH.includes('#Post to my profile'), 'Share › holds Share… and Post to my profile', SH);
     const MV = await sub('Move'); ok(MV && ['Move to undesignated', 'Move to instrumentals', 'Remove from project'].every(x => MV.includes(x)), 'Move › has Move to undesignated, Move to instrumentals and Remove from project', MV);
+    ok(MV && MV.includes('#Add to') && MV.indexOf('Queue') > MV.indexOf('Remove from project') && MV.includes('Copy here') && MV.some(x => /^Send to phone/.test(x)), 'Add to is a child of Move: Queue, Copy here and Send to phone at its end', MV);
 
     console.log('Track Menu… holds the rest');
     await w.locator('#ctx .ctx-i', { hasText: 'Track Menu…' }).click(); await sleep(500);
@@ -86,7 +87,7 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await ev(id => dsOpen(id, { inCol: true, screen: 'info' }), P.ids[0]); await sleep(600);
     ok(await w.locator('#modal .ds-ver.on', { hasText: 'Active Version' }).count() === 1, 'the active version card is labelled Active Version');
     await w.locator('#modal .ds-ver', { hasText: 'Intro v2' }).locator('[data-act="ds-vmenu"]').click(); await sleep(300);
-    const VM = await menu('#ctx'); ok(VM && VM.slice(1, 5).join(',') === 'Make active,Rename,Export,—' && VM.includes('Delete'), "a version's ⋯: Make active, Rename, Export, Delete", VM);
+    const VM = await menu('#ctx'); ok(VM && VM.slice(1, 6).join(',') === 'Make active,Rename,Origin ›,Export,—' && VM.includes('Delete'), "a version's ⋯: Make active, Rename, Origin ›, Export, Delete", VM);
     await shot('tm-version-dots');
     await w.locator('#ctx .ctx-i', { hasText: 'Make active' }).click(); await sleep(500);
     ok(await ev(([id, v]) => trk(id).ver === v, [P.ids[0], P.vid]), 'Make active switches the version');
@@ -119,6 +120,39 @@ function wav(hz, secs = 1.5, sr = 22050) { const n = Math.round(secs * sr), b = 
     await ev(id => { closeModal(); act('ds-vaddm', { dataset: { id } }); }, P.ids[1]); await sleep(300); await w.setInputFiles('#verfile', NEW);
     done = false; for (let i = 0; i < 40 && !done; i++) { await sleep(250); done = await ev(([id, n]) => trk(id).versions.length > n, [P.ids[1], n1]); }
     ok(await ev(id => { const t = trk(id); return t.versions.length === 1 && t.ver === t.versions[0].id; }, P.ids[1]), 'Add new version… adds a version and makes it active');
+
+    console.log('Version origin tags');
+    { const id = P.ids[0], vid = P.vid;
+      ok(await ev(([id]) => versMenu(trk(id), true).some(x => x.label === 'Origin tag…'), [id]), 'the Versions menu has Origin tag…');
+      await ev(([id, vid]) => act('ds-vorg', { dataset: { id, k: vid + '~Compass Editor' } }), [id, vid]);
+      ok(await ev(([id, vid]) => trk(id).versions.find(v => v.id === vid).origin === 'Compass Editor' && versMenu(trk(id), true).some(x => x.kbd === 'Compass Editor'), [id, vid]), 'a tag set from the menu is saved on the version and shown in the Versions menu');
+      await ev(([id, vid]) => act('ds-vorg', { dataset: { id, k: vid + '~' } }), [id, vid]);
+      ok(await ev(([id, vid]) => !('origin' in trk(id).versions.find(v => v.id === vid)), [id, vid]), 'No tag removes it');
+      const nv = await ev(async id => { const v = await verAddBlob(trk(id), new File([new Uint8Array(2000)], 'Edit.wav', { type: 'audio/wav' }), { name: 'Edit', origin: 'Compass Editor', active: true }); return [v.origin, trk(id).ver === v.id]; }, id);
+      ok(nv[0] === 'Compass Editor' && nv[1], 'a version made by the editor is tagged Compass Editor', nv);
+      await ev(() => closeModal()); }
+
+    console.log('Track view mode (T)');
+    await ev(([c]) => { closeModal(); closeCtx(); act('col', { dataset: { id: c } }); }, [P.c]); await sleep(600);
+    await w.locator('body').press('t'); await sleep(400);
+    ok(await ev(() => S.prefs.trackTags === true && document.querySelectorAll('#list .ttag').length > 0), 'T shows tags on the song rows (and remembers the choice)');
+    ok(await ev(() => [...document.querySelectorAll('#list .ttag')].some(e => /version/.test(e.textContent))), 'a song with versions is tagged with its version count');
+    await w.locator('body').press('t'); await sleep(300);
+    ok(await ev(() => S.prefs.trackTags === false && !document.querySelector('#list .ttag')), 'T again hides them');
+
+    console.log('Move: recent project and Select project from library');
+    const MVL = id => ev(id => trackMenu(trk(id), true).find(x => x.label === 'Move').sub.map(x => x.sep ? '—' : x.head ? '#' + x.head : x.label), id);
+    const O = await ev(() => { const c = newProject('Other Place'); c.artists = []; S.cols.push(c); save(); return c.id; });
+    let mv = await MVL(P.ids[1]); ok(mv[0] === 'Select project from library…' && mv[1] === '—', 'with nothing moved yet Move › starts with Select project from library…, a divider, then the places', mv);
+    await ev(([o, id]) => act('bulk-copy', { dataset: { id: o, k: id } }), [O, P.ids[1]]);
+    mv = await MVL(P.ids[1]); ok(mv[0] === 'Other Place' && mv[1] === 'Select project from library…' && mv[2] === '—' && /^Move to/.test(mv[3]), 'after adding a song to Other Place, Move › starts with that project, then Select project from library…, a divider, then the places', mv);
+    await ev(id => act('mv-pick', { dataset: { id, k: 'move' } }), P.ids[1]); await sleep(400);
+    ok(await ev(() => UI.modal && UI.modal.kind === 'projpick' && !!document.querySelector('#il-list [data-act="mv-to"]')), 'Select project from library… opens a searchable list of projects');
+    await w.locator('#il-q').fill('zzz'); await sleep(200); ok(await ev(() => !document.querySelector('#il-list [data-act="mv-to"]')), 'the search narrows it');
+    await w.locator('#il-q').fill('other'); await sleep(200); await w.locator('#il-list [data-act="mv-to"]', { hasText: 'Other Place' }).click(); await sleep(500);
+    ok(await ev(([c, o, id]) => !col(c).tracks.includes(id) && col(o).tracks.includes(id), [P.c, O, P.ids[1]]), 'picking a project moves the song there');
+    { const bm = await ev(([c]) => { act('col', { dataset: { id: c } }); const ids = col(c).tracks.slice(0, 2); const m = bulkMenu(ids), x = m.find(y => y.label === 'Move'); return { top: m.map(y => y.label || ''), sub: x ? x.sub.map(y => y.sep ? '—' : y.head ? '#' + y.head : y.label) : [] }; }, [O]);
+      ok(!bm.top.includes('Add to') && bm.sub.includes('#Add to'), 'the multi-select menu has Add to inside Move ›', bm); }
 
     ok(!errs.length, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL threw ' + (e.stack || e.message)); }
