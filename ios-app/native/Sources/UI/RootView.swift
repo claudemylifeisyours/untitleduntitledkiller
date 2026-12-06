@@ -89,7 +89,7 @@ struct RootView: View {
                 }
             }.compassSheet()
         }
-        .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }) }
+        .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows behind while swiping Messages away
         .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
         // signed in from guest mode with music on this iPhone: "Move your music to your account?"

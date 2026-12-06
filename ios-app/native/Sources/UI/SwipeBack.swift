@@ -41,3 +41,43 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
         g === fullSwipe && other is UIPanGestureRecognizer && other.view is UIScrollView && !(other.view is UITextView)
     }
 }
+
+import SwiftUI
+
+/// Swipe right from anywhere to leave a full-screen screen (Messages, a chat, the editor), as on a pushed page (owner:
+/// "I should be able to hold and swipe out from anywhere"). The screen follows the finger; let go past a third of the
+/// width (or with a quick flick) and it leaves, otherwise it springs back. Up and down stays the scroll.
+struct SwipeOut: ViewModifier {
+    var action: () -> Void
+    @State private var dx: CGFloat = 0
+    @State private var engaged: Bool?
+    func body(content: Content) -> some View {
+        GeometryReader { g in
+            content
+                .offset(x: dx)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 14, coordinateSpace: .global)
+                        .onChanged { v in
+                            if engaged == nil { engaged = v.translation.width > 0 && abs(v.translation.width) > abs(v.translation.height) * 1.3 }
+                            guard engaged == true else { return }
+                            dx = max(0, v.translation.width)
+                        }
+                        .onEnded { v in
+                            defer { engaged = nil }
+                            guard engaged == true else { return }
+                            let w = g.size.width
+                            if dx > w / 3 || v.predictedEndTranslation.width > w * 0.6 {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                withAnimation(.easeOut(duration: 0.2)) { dx = w }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { action(); dx = 0 }
+                            } else {
+                                withAnimation(.spring(duration: 0.3)) { dx = 0 }
+                            }
+                        })
+        }
+    }
+}
+
+extension View {
+    func swipeOut(_ action: @escaping () -> Void) -> some View { modifier(SwipeOut(action: action)) }
+}

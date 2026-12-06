@@ -36,6 +36,8 @@ struct MessagesView: View {
                 MessagesSetupView(store: store, close: close)
             }
         }
+        // swipe right from anywhere: a chat goes back to the list, the list closes Messages (owner)
+        .swipeOut { if store.open != nil { withAnimation(.spring(duration: 0.3)) { store.open = nil } } else { close() } }
         .font(.compass(17))
         .foregroundStyle(t.ink)
         .task { await store.start() }
