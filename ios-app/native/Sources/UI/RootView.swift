@@ -41,8 +41,13 @@ struct RootView: View {
                 .padding(.bottom, hasSong ? 88 : 16)
                 .zIndex(3)
 
-                if blades { Blades(close: { withAnimation(.spring(duration: 0.3)) { blades = false } }, pick: { s in blades = false; sheet = s })
-                        .padding(.bottom, hasSong ? 158 : 86).zIndex(2) }
+                if blades {
+                    // the dim covers the whole screen, edge to edge (owner: the bottom strip stayed undimmed); only the
+                    // keys sit above the + key
+                    Backdrop().onTapGesture { withAnimation(.spring(duration: 0.3)) { blades = false } }.transition(.opacity).zIndex(2)
+                    Blades(close: { withAnimation(.spring(duration: 0.3)) { blades = false } }, pick: { s in blades = false; sheet = s })
+                        .padding(.bottom, hasSong ? 158 : 86).zIndex(2)
+                }
 
                 if hasSong { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
@@ -390,7 +395,7 @@ struct Blades: View {
     @State private var shown = false
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            Backdrop().onTapGesture(perform: close)
+            Color.clear
             VStack(alignment: .trailing, spacing: 14) {
                 blade("Import Audio", "square.and.arrow.down", .importSong, 4)
                 blade("Import Album", "square.stack.3d.down.right", .importAlbum, 3) // the quick way to an album, no project (owner)
