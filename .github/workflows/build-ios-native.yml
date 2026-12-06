@@ -73,6 +73,13 @@ jobs:
           APPLE_UPLOAD: ${{ secrets.APPLE_UPLOAD }}
         run: |
           NAMES="ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID"
+          # The whole list pasted into one of the four secrets also works: take it apart.
+          for k in $NAMES; do
+            v="${!k}"
+            if [ -z "$APPLE_UPLOAD" ] && printf '%s' "$v" | grep -qE '^[[:space:]]*(ASC_ISSUER_ID|APPLE_TEAM_ID|ASC_KEY_P8|ASC_KEY_ID)[[:space:]]*$'; then
+              APPLE_UPLOAD="$v"; printf -v "$k" '%s' ""
+            fi
+          done
           if [ -n "$APPLE_UPLOAD" ]; then
             declare -A V; cur=""
             while IFS= read -r l; do
@@ -84,7 +91,8 @@ jobs:
           fi
           miss=""
           for k in $NAMES; do [ -n "${!k}" ] || miss="$miss $k"; done
-          if [ -n "$miss" ]; then echo "::error::Missing repository secrets:$miss (Settings › Secrets and variables › Actions)"; exit 1; fi
+          # (the names are spelled with a dash here so the log does not hide them)
+          if [ -n "$miss" ]; then echo "::error::Missing values:$(echo "$miss" | tr '_' '-') (Settings › Secrets and variables › Actions)"; exit 1; fi
           printf '%s' "$ASC_KEY_P8" | grep -q 'BEGIN PRIVATE KEY' || { echo "::error::ASC_KEY_P8 must be the whole .p8 file, including the BEGIN/END lines"; exit 1; }
           # hand the values to the next steps (hidden in the log)
           for k in $NAMES; do
