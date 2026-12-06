@@ -62,7 +62,7 @@ async function context(tone) {
     if (/^\/v1\/store\/[^/]+\/cover/.test(p) || /cover/.test(p)) return r.fulfill({ contentType: 'image/svg+xml', body: svg(['p1','p2','p3','p4'][p.length % 4]) }); if (p === '/v1/me/profile') return J(r, { handle: 'alice', name: 'Alice' });
     if (/^\/app\/icon/.test(p)) return r.fulfill({ status: 404 });
     return J(r, {}); });
-  const page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
+  const page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('crash', () => console.log('PAGE CRASH'));
   return { ctx, page, errs };
 }
 const boot = async page => { await page.goto(LOCAL + '/index.html'); await page.waitForFunction(() => { try { return typeof render === 'function' && typeof st === 'object' && !!st.cloud && typeof CMPN === 'object'; } catch (e) { return false; } }, null, { timeout: 30000 }); await sleep(900); };
@@ -114,6 +114,7 @@ await page.evaluate(() => { const s = document.getElementById('tvsignin'); if (s
 await page.evaluate(() => openCD(discFor('col:p1'))); await sleep(9000); const ok3d = await page.evaluate(() => document.getElementById('cd').classList.contains('tv3d')); console.log('p1 state', await page.evaluate(() => [document.getElementById('cd').className, !!document.querySelector('#cd canvas.cd3d'), !!window.THREE, document.documentElement.className]));
 await page.evaluate(() => openCD(discFor('col:p2'))); await sleep(9000);
 console.log('3D on good cover:', ok3d, '| bad cover stays flat:', await page.evaluate(() => { const c = document.getElementById('cd'); return !c.classList.contains('tv3d') && !c.querySelector('canvas.cd3d'); }));
+if (process.env.TV_QUICK === '1') process.exit(0);
 await key('ArrowLeft'); await sleep(300); await shot(page, 'tv-13-badcover');
 /* holding fast-forward seeks, a press changes song */
 await page.evaluate(() => { openCD(discFor('col:p1')); }); await sleep(1200); await page.evaluate(() => document.getElementById('cdpp').click()); await sleep(1200);
@@ -124,12 +125,27 @@ await page.evaluate(() => { openCD(discFor('col:p1')); }); await sleep(1200); aw
 { await page.evaluate(() => { document.getElementById('cdpp').focus(); A.currentTime = 0; }); await key('ArrowDown'); const on = await page.evaluate(() => document.activeElement.className);
   await key('ArrowRight'); console.log('time line', on, '->', (await page.evaluate(() => A.currentTime)).toFixed(1)); await shot(page, 'tv-13t-timeline'); await key('ArrowUp'); }
 { const r = await page.evaluate(async () => { playAt(Q.list.length - 1); await new Promise(r => setTimeout(r, 400)); const last = Q.i; document.getElementById('cdnext').click(); await new Promise(r => setTimeout(r, 400)); return [last, Q.i]; }); console.log('next on last ->', r); }
-/* 3D / Cover / Disc: Disc shows only the disc, spinning while it plays */
-await page.evaluate(() => document.getElementById('tvm-disc').click()); for (const ms of [1500, 1200, 1200, 1500]) { await sleep(ms); await shot(page, 'tv-14o-out-' + ms + '-' + Date.now() % 1000); } await sleep(2500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
-console.log('disc view', await page.evaluate(() => [(document.querySelector('#tvmodes .on') || {}).textContent, !!document.querySelector('#cd > .tvdv'), document.getElementById('cd').classList.contains('tv-spin'), 'disc3d:' + !!(document.getElementById('cddisc') && document.getElementById('cddisc').classList.contains('on')), document.getElementById('cd').classList.contains('tv3d')]).catch(e => e.message));
+/* the CD / Vinyl keys: twice for the flat cover (and back), held 3 s for the disc out of its case (and back in) */
+const fmtFocus = () => page.evaluate(() => { if (!document.querySelector('#cd [data-fmt]')) document.getElementById('cd').insertAdjacentHTML('beforeend', '<div class="cdfmt"><button data-fmt="cd" class="on">CD</button></div>'); /* a vinyl disc's keys (the test discs have none) */ const b = document.querySelector('#cd [data-fmt].on') || document.querySelector('#cd [data-fmt]'); if (b) b.focus(); return !!b; });
+await fmtFocus(); await sleep(300); await shot(page, 'tv-14k-key'); console.log('plain case faces front', await page.evaluate(() => [cdRot.ry, cdRot.rx]));
+await fmtFocus(); await page.keyboard.press('Enter'); await sleep(150); await page.keyboard.press('Enter'); await sleep(1500);
+const v1 = await page.evaluate(() => hubView()); await shot(page, 'tv-14f-flat');
+await fmtFocus(); await page.keyboard.press('Enter'); await sleep(150); await page.keyboard.press('Enter'); await sleep(1500);
+console.log('double press', v1, '->', await page.evaluate(() => hubView())); await sleep(6000);
+/* (the test discs have no vinyl, so no CD / Vinyl keys: the hold is called straight) */ await page.evaluate(() => window.__tvOut());
+for (const ms of [500, 500, 500, 600, 700]) { await sleep(ms); await shot(page, 'tv-14o-out-' + ms + '-' + Date.now() % 1000); } await sleep(1500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
+console.log('disc view', await page.evaluate(() => ['Disc', !!document.querySelector('#cd > .tvdv'), document.getElementById('cd').classList.contains('tv-spin'), 'disc3d:' + !!(document.getElementById('cddisc') && document.getElementById('cddisc').classList.contains('on')), document.getElementById('cd').classList.contains('tv3d')]).catch(e => e.message));
 await shot(page, 'tv-14-disc');
 await page.evaluate(() => A.pause()); await sleep(2500); await shot(page, 'tv-14b-disc-paused');
-await page.evaluate(() => document.getElementById('tvm-3d').click()); await sleep(1500);
+await page.evaluate(() => window.__tvOut());
+for (const ms of [500, 700, 900, 1200]) { await sleep(ms); await shot(page, 'tv-14i-in-' + ms + '-' + Date.now() % 1000); } await sleep(1500);
+if (process.env.TV_QUICK === '2') { console.log('back in case', await page.evaluate(() => [!!(cdCase.isDisc && cdCase.isDisc()), !!(cdCase.isOpen && cdCase.isOpen())])); process.exit(0); }
+console.log('back in case', await page.evaluate(() => [!!(cdCase.isDisc && cdCase.isDisc()), !!(cdCase.isOpen && cdCase.isOpen())]));
+/* dark mode: a toggle under Theme in Settings */
+{ await page.evaluate(() => settingsSheet()); await sleep(400);
+  const r = await page.evaluate(() => { const b = [...document.querySelectorAll('#sheet button, #sheet [role="button"], #sheet .row, #sheet li')].find(x => /Dark mode/.test(x.textContent)); if (!b) return 'no toggle'; b.click(); return document.documentElement.dataset.tone; });
+  await sleep(400); await shot(page, 'tv-8d-dark'); console.log('dark mode toggle ->', r);
+  await page.evaluate(() => { localStorage.removeItem('tvtone'); applyTheme(); const s = document.getElementById('sheet'); if (s) s.hidden = true; }); await sleep(300); }
 /* a short press of the menu key: the song list alone, compact */
 await page.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ContextMenu', bubbles: true })); }); await sleep(600);
 console.log('list only', await page.evaluate(() => [document.getElementById('cd').classList.contains('tv-listonly'), document.activeElement.textContent.trim()])); await shot(page, 'tv-15-listonly');

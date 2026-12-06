@@ -401,3 +401,16 @@ html.tv #tvmini .tvm-t:focus { background-color: color-mix(in srgb, var(--ink) 1
 /* owner: "button clipping fix across app": the remote's pick no longer grows the item (a grown key was cut by the box around it); the soft shade shows it */
 html.tv button:focus, html.tv select:focus, html.tv #view .card:focus-within, html.tv #cd .cdg-f .chip:focus { transform: none !important; }
 html.tv #cd > #tvmodes, html.tv #cd > .cdfmt, html.tv #cd .tv-card, html.tv #cd .cdg-f, html.tv #tvbar, html.tv #tvmini { overflow: visible !important; }
+/* owner: the 3D / Cover / Disc island is gone (the CD and Vinyl keys do it: press twice for the flat cover, hold 3 s for the disc) */
+html.tv #cd > #tvmodes { display: none !important; }
+/* holding CD or Vinyl: the key fills up over the 3 s */
+html.tv #cd [data-fmt].tv-hold { background-image: linear-gradient(var(--acc, #78bcff), var(--acc, #78bcff)) !important; background-repeat: no-repeat !important; background-size: 0% 100%; animation: tvhold 3s linear forwards !important; }
+@keyframes tvhold { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+/* the case made from the cover only floats (it doesn't turn), on the idle screen too */
+html.tv.tv-idle #cd.tv3d > canvas.cd3d { animation: tvfloat 6s ease-in-out infinite !important; }
+/* the TV's own CD key (a disc with no vinyl): one key, lit */
+html.tv #cd > .cdfmt.tv-one .th { display: none; }
+html.tv #cd > .cdfmt.tv-one button.on { background: var(--acc); color: var(--onacc, #fff); border-radius: 999px; }
+/* owner: the CD / Vinyl switch sits in the top bar, just after Music Player (--tvtabs: the right edge of Music Player), level with the tabs */
+html.tv #cd:not(.grid-on) > .cdfmt { position: fixed !important; left: var(--tvtabs, 380px) !important; right: auto !important; top: calc((var(--tvbar) + var(--tvy)) / 2) !important; bottom: auto !important; transform: translateY(-50%) !important; translate: none !important; margin: 0 !important; z-index: 9001 !important; overflow: visible !important; }
+html.tv #cd:not(.grid-on) > .cdfmt button { height: 40px; font-size: 17px; }

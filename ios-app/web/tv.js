@@ -25,9 +25,17 @@
     try { devQ = () => ({ dpr: 1, aa: true, tex: 1024 }); /* smoothed edges (owner: the case's outline was jagged and flickered); affordable at 30 fps */ } catch (e) { }
     /* owner: "switching is just so goddamn slow". Building a 3D case freezes the TV for a moment, so it waits until you stay on a disc
        (the flat cover shows at once); flicking through discs never builds the ones you pass. */
-    try { const cd3d0 = cd3d; let t3 = 0; cd3d = (c, d, f) => { clearTimeout(t3); t3 = setTimeout(() => { if (!c.hidden && cdD === d) { art = []; cd3d0(c, d, f); } }, 550); }; } catch (e) { }
+    try { const cd3d0 = cd3d; let t3 = 0; cd3d = (c, d, f) => { clearTimeout(t3); t3 = setTimeout(() => { if (!c.hidden && cdD === d) { art = []; cd3d0(c, d, f); } }, 300); }; } catch (e) { }
     /* owner: light mode on the TV. The theme is yours (Settings), or localStorage tvskin */
     try { const own = themePick; themePick = () => { let k = ''; try { k = localStorage.getItem('tvskin') || ''; } catch (e) { } return k || own(); }; tonePick = () => 'light'; applyTheme(); } catch (e) { }
+    /* owner: "bring back dark mode as a toggle in theme settings": Light by default; Dark mode On / Off sits under Theme in Settings */
+    const tvDark = () => { try { return localStorage.getItem('tvtone') === 'dark'; } catch (e) { return false; } };
+    try { tonePick = () => tvDark() ? 'dark' : 'light'; applyTheme(); } catch (e) { }
+    try { const sh0 = sheet; sheet = (title, items, ...rest) => { if (title === 'Settings' && Array.isArray(items)) { try {
+        const h = items.findIndex(x => x && x.head === 'Light or dark'); if (h >= 0) { let n = h + 1; while (n < items.length && items[n] && /^(Match this phone|Light|Dark)$/.test(items[n].label || '')) n++; items.splice(h, n - h); }
+        const t = items.findIndex(x => x && x.head === 'Theme'); let at = t + 1; while (at < items.length && items[at] && !items[at].head) at++;
+        if (t >= 0) items.splice(at, 0, { label: 'Dark mode: ' + (tvDark() ? 'On' : 'Off'), on: tvDark(), icon: (typeof I === 'object' && I.gear) || '', run: () => { try { localStorage.setItem('tvtone', tvDark() ? 'light' : 'dark'); } catch (e) { } try { applyTheme(); render(); } catch (e) { } try { settingsSheet(); } catch (e) { } } });
+      } catch (e) { } } return sh0(title, items, ...rest); }; } catch (e) { }
     try { localStorage.setItem('compass.walk', String(Date.now())); walkAuto = () => { }; walkStart = () => { }; getAppSheet = () => { }; } catch (e) { }
     /* owner: "when they're loading inside the CD player they should show a 2d cover and transition to the 3d version once loaded".
        The flat cover shows at once; the 3D canvas stays clear until its pictures are decoded and it has drawn, then fades in over it. */
@@ -58,12 +66,12 @@
       if (!m) { m = document.createElement('i'); m.className = 'tvwait'; c.appendChild(m); }
       const b = c.querySelector(':scope > .case'); if (!b) return; const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (!r.height) return;
       m.style.left = (r.left - cr.left + r.width / 2) + 'px'; m.style.top = (r.top - cr.top + r.height / 2) + 'px'; };
-    const reveal = cv => { const t0 = performance.now(); let calm = 0;
-      const step = () => { const c0 = document.getElementById('cd'); if (!cv.isConnected) { if (c0 && !c0.querySelector('canvas.cd3d')) spinMark(c0, false); return; } const c = cv.closest('#cd'); if (!c) return; const dt = performance.now() - t0;
+    const reveal = cv => { if (cv.__tvRev && performance.now() - (cv.__tvLast || 0) < 600) return; cv.__tvRev = 1; cv.__tvLast = performance.now(); const t0 = performance.now(); let calm = 0;
+      const step = () => { cv.__tvLast = performance.now(); const c0 = document.getElementById('cd'); if (!cv.isConnected) { if (c0 && !c0.querySelector('canvas.cd3d')) spinMark(c0, false); return; } const c = cv.closest('#cd'); if (!c) return; const dt = performance.now() - t0;
         spinMark(c, !c.classList.contains('tv3d') && dt < 9500);
         if (coverFailed()) { flat(c); return; } /* no cover picture: the flat cover stays */
         calm = pics ? 0 : calm + 1; /* pictures decoded for several frames in a row, or 8 s at most */
-        if (!c.classList.contains('tv3d') && (coverKnown() || (!art.length && dt > 2500)) && ((calm > 12 && dt > 500) || dt > 8000)) { if (dt - (cv.__tvP || -1e9) > 300) { cv.__tvP = dt; if (drew(cv)) { c.classList.add('tv3d'); if (curMode() === 'disc') setTimeout(takeOut, 300); } else if (dt > 9000) { flat(c); return; } } } /* looked at 3 times a second: reading a WebGL picture back is slow on a Fire Stick */
+        if (!c.classList.contains('tv3d') && (coverKnown() || (!art.length && dt > 2500)) && ((calm > 12 && dt > 500) || dt > 8000)) { if (dt - (cv.__tvP || -1e9) > 300) { cv.__tvP = dt; const dw = drew(cv); if (dw) { cv.__tvOk = 1; c.classList.add('tv3d'); setTimeout(warm, 600); } else if (dt > 9000) { flat(c); return; } } } /* looked at 3 times a second: reading a WebGL picture back is slow on a Fire Stick */
         if (dt > 20000) return; /* a cover that fails late (the model, then the cover) still falls back to the flat cover */ /* a project's own 3D model brings its pictures inside: nothing to wait for */
         requestAnimationFrame(step); };
       requestAnimationFrame(step); };
@@ -276,7 +284,7 @@
       const tvv = c.querySelector('.cdtop-l #tvview'); if (tvv) c.appendChild(tvv); /* Cosmo's cover / 3D key: out of the hidden top-left group, under the case */
       if (t) layout(c, t);
       views(c);
-      if (t) { c.classList.remove('tv3d'); t.classList.remove('cap-top'); t.classList.add('tv-title'); const m = document.createElement('div'); m.className = 'cap-top tv-room'; c.appendChild(m); setTimeout(() => dispatchEvent(new Event('resize')), 50);
+      if (t) { const cv0 = c.querySelector(':scope > canvas.cd3d'); if (!(cv0 && cv0.__tvOk)) c.classList.remove('tv3d'); t.classList.remove('cap-top'); t.classList.add('tv-title'); const m = document.createElement('div'); m.className = 'cap-top tv-room'; c.appendChild(m); setTimeout(() => dispatchEvent(new Event('resize')), 50);
         /* a new disc rebuilds the screen: the ring stays on the key you pressed (the disc arrow), or goes to Play */
         if (!inBar() && !si && !sheetOpen() && player()) setTimeout(() => { const b = (was && (document.getElementById(was) || c.querySelector(was))) || document.getElementById('cdpp'); if (b && vis(b)) b.focus(); }, 60); }
       H.classList.toggle('tv-cd', player() || grid()); if (t) tint();
@@ -288,6 +296,7 @@
     /* the backdrop behind the player (tv.css), and a see-through 3D studio: the page gives the case a backdrop of its own (scene.background),
        which the TV drops so the case sits on the same background as the text */
     const bg = document.createElement('div'); bg.id = 'tvbg'; document.body.appendChild(bg);
+    let sc3 = null; /* the 3D case's scene, for the disc-out animation */
     const clear3d = () => { const T = window.THREE; if (!T || !T.Scene) return setTimeout(clear3d, 50); if (T.Scene.prototype.__tv) return; T.Scene.prototype.__tv = 1;
       Object.defineProperty(T.Scene.prototype, 'background', { configurable: true, get() { return null; }, set(v) { } });
       /* owner: the Fire Stick is slow. The case is drawn 30 times a second, not 60 (a frame skipped is drawn a moment later, so it
@@ -304,14 +313,20 @@
           else { const r = ((-this.__acc % TAU) + TAU) % TAU, left = r < .002 ? 0 : TAU - r; step = left < .002 ? 0 : -Math.min(left, Math.max(.004, left * .05)); }
           if (!step) return this; this.__acc += step; return ro.call(this, ax, step); }; }
       if (T.WebGLRenderer && !T.WebGLRenderer.prototype.__tv30) { const R0 = T.WebGLRenderer.prototype.render; T.WebGLRenderer.prototype.__tv30 = 1;
-        T.WebGLRenderer.prototype.render = function (sc, cam) { const now = performance.now(); clearTimeout(this.__tvT);
+        T.WebGLRenderer.prototype.render = function (sc, cam) { const now = performance.now(); clearTimeout(this.__tvT); if (this.domElement && this.domElement.classList.contains('cd3d')) sc3 = sc;
           if (now - (this.__tvAt || 0) < 30) { this.__tvT = setTimeout(() => { this.__tvAt = performance.now(); R0.call(this, sc, cam); }, 34); return; }
           this.__tvAt = now; return R0.call(this, sc, cam); }; }
       /* owner: "app keeps freezing or reloading". Every disc made a WebGL renderer and the old ones were never freed: the TV ran out of
          graphics memory and Android killed the page (the app then reloads it). A renderer whose canvas has left the page is now released. */
       const R0 = T.WebGLRenderer, live = new Set();
       const sweep = () => { for (const r of live) if (!r.domElement.isConnected) { live.delete(r); try { r.dispose(); } catch (e) { } try { r.forceContextLoss(); } catch (e) { } } };
-      T.WebGLRenderer = function (p) { sweep(); const r = new R0(p); live.add(r); return r; }; T.WebGLRenderer.prototype = R0.prototype;
+      /* three.js r128 gives each renderer its own render(): the 30-a-second limit and the scene capture go on each one */
+      T.WebGLRenderer = function (p) { sweep(); const r = new R0(p); live.add(r);
+        if (r.render && !r.__tvR) { const R1 = r.render; r.__tvR = 1;
+          r.render = function (sc, cam) { const now = performance.now(); clearTimeout(this.__tvT); if (this.domElement && this.domElement.classList.contains('cd3d')) sc3 = sc;
+            if (now - (this.__tvAt || 0) < 30) { this.__tvT = setTimeout(() => { this.__tvAt = performance.now(); R1.call(this, sc, cam); }, 34); return; }
+            this.__tvAt = now; return R1.call(this, sc, cam); }; }
+        return r; }; T.WebGLRenderer.prototype = R0.prototype;
       setInterval(sweep, 3000); };
     /* three.js loads later, on the first disc: catch it the moment it arrives, before the first case is made */
     if (!window.THREE) try { Object.defineProperty(window, 'THREE', { configurable: true, get() { }, set(v) { delete window.THREE; window.THREE = v; setTimeout(clear3d, 0); } }); } catch (e) { }
@@ -459,25 +474,83 @@
       side.appendChild(head); side.appendChild(card); side.appendChild(dots); c.appendChild(side);
     }
 
-    /* how the player shows the album (owner): 3D (the turning case), Cover (the flat cover art), Disc (only the disc, or the record on
-       vinyl, spinning while it plays). Cover and Disc use Cosmo's cover view (no 3D); the phone's playback sync can switch it too. */
-    const MODES = [['3d', '3D'], ['cover', 'Cover'], ['disc', 'Disc']];
-    /* Disc (owner: "why isn't the 3D CD animation 3D?"): the 3D case opens and its own disc comes out, in 3D; the drawn disc only
-       where the 3D case can't load */
-    const curMode = () => { let k = ''; try { k = localStorage.getItem('tv.disc'); } catch (e) { } if (k === '1') return 'disc'; let v = '3d'; try { v = hubView(); } catch (e) { } return v === 'cover' ? 'cover' : '3d'; };
-    let discOut = false; /* switching to Disc: the disc comes out of its case (views) */
-    function setMode(m) { discOut = m === 'disc' && curMode() !== 'disc'; try { localStorage.setItem('tv.disc', m === 'disc' ? '1' : ''); } catch (e) { } was = 'tvm-' + m;
-      const want = m === 'cover' ? 'cover' : '3d'; let now = '3d'; try { now = hubView(); } catch (e) { }
-      try { if (want !== now) hubSetView(want); else if (typeof cdD !== 'undefined' && cdD) openCD(cdD); } catch (e) { } }
-    /* the 3D case is up in Disc: open it (when you just picked Disc), then the disc comes out on its own */
-    function takeOut() { const o = document.getElementById('cdopen'), d = document.getElementById('cddisc'); if (!d) return;
-      if (discOut && o) { discOut = false; o.click(); setTimeout(() => { if (d.isConnected && curMode() === 'disc') d.click(); }, 1700); } else d.click(); }
+    /* how the player shows the album (owner): 3D by default. The 3D / Cover / Disc island is gone (owner: "broken, remove it"); on the
+       CD and Vinyl keys instead: press twice for the flat cover (twice again for 3D); hold 3 s and the disc (or the record) comes out of
+       its case, hold 3 s again and it goes back in. Out stays for that disc only. */
+    let outFor = ''; /* the disc that is out of its case */
+    try { localStorage.removeItem('tv.disc'); if (hubView() === 'cover') hubSetView('3d'); } catch (e) { } /* owner: "by default it should be 3D" */
+    const curMode = () => { try { if (cdD && outFor === cdD.key) return 'disc'; } catch (e) { } let v = '3d'; try { v = hubView(); } catch (e) { } return v === 'cover' ? 'cover' : '3d'; };
+    let discOut = false; /* the drawn disc (no 3D): comes out of its drawn case (views) */
+    const fmtNow = () => { const b = cd() && cd().querySelector('[data-fmt].on'); return b ? b.dataset.fmt : undefined; };
+    /* owner: a disc with its full 3D kit turns; the case made from the cover only floats, its cover facing the front */
+    /* a full kit is a model from the cloud; the case made from the cover says so (made) */
+    const madeFor = new Map(); try { const cm0 = caseModel; caseModel = async d => { const e = await cm0(d); try { madeFor.set(d.modelKey || d.model || d.key, !!(e && e.made)); madeFor.set('last', !!(e && e.made)); } catch (x) { } return e; }; } catch (e) { }
+    const kit = () => { try { if (!cdD) return false; const m = modelOf(cdD, fmtNow()); if (!m.model) return false; const k = m.modelKey || m.model || m.key; return madeFor.has(k) ? !madeFor.get(k) : false; } catch (e) { return false; } };
+    const front = () => { try { return !!cdD && !kit() && !(cdCase.isDisc && cdCase.isDisc()); } catch (e) { return false; } };
+    let bumpOn = 0; const bump = () => { bumpOn = 1; cdRot.n++; bumpOn = 0; }; /* draw the case again (the plain case is otherwise drawn only when it moves) */
+    try { const R3 = { rx: cdRot.rx, ry: cdRot.ry, n: cdRot.n }; let wasF = false;
+      ['rx', 'ry', 'n'].forEach(k => Object.defineProperty(cdRot, k, { configurable: true,
+        get: () => { const f = front(); if (f !== wasF) { wasF = f; R3.n++; } return f && k !== 'n' ? 0 : R3[k]; },
+        set: v => { if (k === 'n' && front() && !bumpOn) return; R3[k] = v; } })); } catch (e) { }
+    const flatToggle = () => { let v = '3d'; try { v = hubView(); } catch (e) { } try { hubSetView(v === 'cover' ? '3d' : 'cover'); } catch (e) { } };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    /* never stuck: a frame that fails, or frames that stop coming, still end it */
+    const tween = (ms, fn) => new Promise(r => { let t0 = 0, done = false; const end = () => { if (!done) { done = true; try { fn(1); bump(); } catch (e) { } r(); } }; setTimeout(end, ms + 400);
+      const st = t => { if (done) return; t0 = t0 || t; const k = Math.min(1, (t - t0) / ms); try { fn(ease(k)); bump(); } catch (e) { console.warn('tv tween', e && e.message); return end(); } if (k < 1) requestAnimationFrame(st); else end(); }; requestAnimationFrame(st); });
+    const find3 = n => { let f = null; try { sc3 && sc3.traverse(o => { if (!f && o.name === n) f = o; }); } catch (e) { } return f; };
+    const fade = (cv, to, ms) => new Promise(r => { if (!cv || !cv.animate) return r(); setTimeout(r, ms + 300); const a = cv.animate([{ opacity: to ? 0 : 1 }, { opacity: to ? 1 : 0 }], { duration: ms, fill: 'forwards' }); a.onfinish = () => { r(); setTimeout(() => a.cancel(), 50); }; });
+    /* where the CD sits when it has come out of the open case: to the right of it and a little towards you */
+    const outAt = dObj => { const V = THREE.Vector3, box = new THREE.Box3().setFromObject(dObj), w = box.getSize(new V()).x, wp = dObj.getWorldPosition(new V());
+      return dObj.parent.worldToLocal(wp.add(new V(w * .78, 0, w * .12))); };
+    let moving = false;
+    /* the CD: the lid swings open, the disc slides out of the tray, then it turns on its own, centred; back: the reverse */
+    window.__tvOut = () => outToggle(); /* the tests */
+    async function cdOut(c, cv, on) { const o = document.getElementById('cdopen'), dB = document.getElementById('cddisc');
+      if (on) { if (!(cdCase.isOpen && cdCase.isOpen())) o.click(); await wait(950); const dObj = find3('Disc');
+        if (dObj && dB && !dB.hidden) { const p0 = dObj.position.clone(), p1 = outAt(dObj); await tween(900, k => dObj.position.lerpVectors(p0, p1, k));
+          await fade(cv, 0, 220); dObj.position.copy(p0); dB.click(); await wait(80); await fade(cv, 1, 380); } return; }
+      if (cdCase.isDisc && cdCase.isDisc()) { await fade(cv, 0, 220); dB.click(); const dObj = find3('Disc'); let p0 = null, p1 = null;
+        if (dObj) { p0 = dObj.position.clone(); p1 = outAt(dObj); dObj.position.copy(p1); } o.click(); bump(); await fade(cv, 1, 300); await wait(700);
+        if (dObj) await tween(900, k => dObj.position.lerpVectors(p1, p0, k)); await wait(150); }
+      if (cdCase.isOpen && cdCase.isOpen()) o.click(); }
+    async function outToggle() { const c = cd(); if (!c || !player() || moving || typeof cdD === 'undefined' || !cdD) return; moving = true;
+      const on = outFor !== cdD.key; outFor = on ? cdD.key : ''; const cv = c.querySelector(':scope > canvas.cd3d');
+      try { if (c.classList.contains('tv3d') && cv && cdCase.toggle) { const vin = fmtNow() === 'vinyl', dB = document.getElementById('cddisc');
+          if (vin || !dB || dB.hidden) { const o = document.getElementById('cdopen'); if (!!(cdCase.isOpen && cdCase.isOpen()) !== on) o.click(); await wait(2200); } /* a record: the page's own slide out of the jacket */
+          else await cdOut(c, cv, on); }
+        else { discOut = on; views(c); } } catch (e) { console.warn('tv out', e); }
+      moving = false; }
+    /* the CD and Vinyl keys: a double press, or a 3 s hold (remote: OK held; touch or mouse: pressed and held) */
+    { let last = { k: '', t: 0 }, hT = 0, held = false, hb = null;
+      const isF = b => !!(b && b.matches && b.matches('#cd [data-fmt]'));
+      const stop = () => { clearTimeout(hT); hT = 0; if (hb) hb.classList.remove('tv-hold'); hb = null; setTimeout(() => { held = false; }, 60); };
+      const go = b => { stop(); held = false; hb = b; b.classList.add('tv-hold'); hT = setTimeout(() => { held = true; if (hb) hb.classList.remove('tv-hold'); last.k = ''; outToggle(); }, 3000); };
+      addEventListener('keydown', e => { if (!(e.key === 'Enter' || e.key === ' ')) return; const b = document.activeElement; if (!isF(b)) return;
+        if (e.repeat || hT || held) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* a held key doesn't press it again */
+        go(b); }, true);
+      addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') stop(); }, true);
+      addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#cd [data-fmt]'); if (b) go(b); }, true);
+      ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, stop, true));
+      addEventListener('click', e => { const b = e.target.closest && e.target.closest('#cd [data-fmt]'); if (!b) return;
+        if (held) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        const now = performance.now(), k = b.dataset.fmt;
+        if (last.k === k && now - last.t < 500) { last.k = ''; e.preventDefault(); e.stopImmediatePropagation(); was = '[data-fmt="' + k + '"]'; flatToggle(); return; }
+        last = { k, t: now }; }, true); }
+    /* owner: "make sure it's all loaded beforehand". The 3D library, the cases (with the full kit) and the covers of this disc and the
+       ones either side are fetched ahead, so the next case is ready when you get there */
+    const warmed = new Set();
+    function warm() { try { if (typeof loadThree === 'function') loadThree().catch(() => { }); } catch (e) { }
+      try { const L = discs(); if (!L || !L.length) return; let i = L.findIndex(x => typeof cdD !== 'undefined' && cdD && x.key === cdD.key); if (i < 0) i = 0;
+        [0, 1, -1, 2].forEach(j => { const d = L[(i + j + L.length) % L.length]; if (!d || warmed.has(d.key)) return; warmed.add(d.key);
+          try { const m = modelOf(d); if (m.model && typeof caseModel === 'function') caseModel(m).catch(() => { }); } catch (e) { }
+          const a = (/url\(["']?(.*?)["']?\)/.exec(d.art || '') || [])[1]; if (a) { const im = new Image(); im.decoding = 'async'; im.src = a; } }); } catch (e) { } }
+    setTimeout(warm, 1500); setInterval(() => { if (player() || grid()) warm(); }, 4000);
+    setInterval(() => { const cv = document.querySelector('#cd > canvas.cd3d'); if (cv && !cv.__tvOk) reveal(cv); }, 300);
     function views(c) {
       if (!player()) return; const m = curMode();
-      let bx = c.querySelector(':scope > #tvmodes'); if (!bx) { bx = document.createElement('div'); bx.id = 'tvmodes'; bx.setAttribute('role', 'radiogroup');
-        bx.innerHTML = MODES.map(([k, l]) => '<button id="tvm-' + k + '" data-tvm="' + k + '" role="radio">' + l + '</button>').join(''); c.appendChild(bx);
-        bx.addEventListener('click', e => { const b = e.target.closest('[data-tvm]'); if (b && b.dataset.tvm !== curMode()) setMode(b.dataset.tvm); }); }
-      bx.querySelectorAll('[data-tvm]').forEach(b => { const on = b.dataset.tvm === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      { const bx = c.querySelector(':scope > #tvmodes'); if (bx) bx.remove(); }
+      { const g = c.querySelector(':scope > .cdfmt.tv-one'); if (g) g.remove(); } /* owner: no vinyl, no CD key */
       const disc = m === 'disc' && (c.classList.contains('tvflat') || (typeof cdD !== 'undefined' && !!cdD && c.dataset.nogl === cdD.key)); c.classList.toggle('tv-discv', disc);
       /* vinyl (owner): while the 3D record loads, and in Cover, the simple vinyl (the jacket with the record peeking out), not a CD case */
       { const fb = c.querySelector('[data-fmt].on'), vin = !disc && !!(fb && fb.dataset.fmt === 'vinyl'); c.classList.toggle('tv-vinf', vin); let vv = c.querySelector(':scope > .tvvin');
@@ -535,7 +608,7 @@
       const turn = t => { requestAnimationFrame(turn); const dt = t0 ? Math.min(.1, (t - t0) / 1000) : 0; t0 = t;
         const c = cd(); if (!c || !player() || !c.classList.contains('tv3d') || typeof cdRot === 'undefined') { still = 0; return; }
         let busy = false; try { busy = !!((cdCase.isOpen && cdCase.isOpen()) || (cdCase.isDisc && cdCase.isDisc())); } catch (e) { }
-        if (busy) { still = 0; myN = cdRot.n; return; }
+        if (busy || front()) { still = 0; myN = cdRot.n; return; }
         if (cdRot.n !== myN) { still = 0; myN = cdRot.n; return; } /* the page is turning it */
         if (++still < 20) return;
         cdRot.ry += dt * 15; cdRot.n++; myN = cdRot.n; };
