@@ -18,6 +18,7 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
   const call = async (who, p, { method, body } = {}) => { const [uid, em] = U[who]; const r = await fetch(base + p, { method: method || (body ? 'POST' : 'GET'), headers: { authorization: 'Bearer dev:' + uid + ':' + em, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
   for (const w of ['alice', 'bob']) { await call(w, '/v1/me/handle', { body: { handle: w } }); await call(w, '/v1/me/profile', { method: 'PUT', body: { name: U[w][2] } }); }
   ok('The Stream is off', (await call('alice', '/v1/features')).j.stream === false);
+  await call('alice', '/v1/follow/bob', { method: 'POST' }); await call('bob', '/v1/follow/alice', { method: 'POST' }); /* friends (owner rule, Dec 5): only people who follow each other can comment */
   const browser = await chromium.launch(), pages = {};
   const open = async (who, scheme) => { const [uid, em, nm] = U[who]; const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: scheme });
     const fb = 'window.firebase = { initializeApp(){}, auth: Object.assign(() => window.__auth, { GoogleAuthProvider: function(){ this.setCustomParameters = () => {}; } }) };\n'

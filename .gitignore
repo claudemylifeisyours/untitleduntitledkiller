@@ -9,6 +9,10 @@ backend/token-server/.wrangler/
 backend/token-server/.dev.vars
 desktop/*.png
 
+# The stem model (166 MB) is downloaded by the Windows build, never committed.
+desktop/models/
+*.onnx
+
 # Installers and build outputs NEVER go in git — they live in Cloudflare R2.
 # This is what got the old account suspended (85 MB committed every build). Keep it out.
 installer/

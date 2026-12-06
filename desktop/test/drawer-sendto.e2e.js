@@ -25,7 +25,9 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const tile = name => w.locator('#cdrgrid .cdr-a', { has: w.locator('.cdr-n', { hasText: new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) });
   const rclick = async (loc, o) => { await loc.click({ button: 'right', ...(o || {}) }); await sleep(250); };
   const menuItems = () => ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
-  const menu = re => w.locator('#ctx .ctx-i').filter({ hasText: re }).first();
+  const menu = re => ({ click: async () => { const l = w.locator('#ctx .ctx-i').filter({ hasText: re }).first(); if (await l.count()) return l.click(); /* compact menus: the row may sit in a group's submenu */
+    for (const g of await w.locator('#ctx .ctx-i.has-sub').all()) { await g.hover(); await sleep(250); const s = w.locator('#ctxsub .ctx-i').filter({ hasText: re }).first(); if (await s.count()) return s.click(); } return l.click(); } });
+  const subItems = () => ev(async () => { const out = []; for (const g of document.querySelectorAll('#ctx .ctx-i.has-sub')) { g.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true })); g.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); await new Promise(r => setTimeout(r, 200)); out.push(...[...document.querySelectorAll('#ctxsub .ctx-i')].map(e => e.textContent.trim().replace(/\s+/g, ' '))); } return out; });
   const until = async (f, a, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(f, a)) return true; await sleep(100); } return false; };
   /* a file's stored bytes read through the drawer (follows a light copy), and what is stored under its own name */
   const size = src => ev(async s => { const b = await DB.get(s); return b ? b.size : -1; }, src);
@@ -202,7 +204,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await go(A + '/fa1'); ok(await marks('.cdr-clm') >= 1, 'Stems is not kept yet: its files show the cloud mark too');
     await go(A); 
     await rclick(tile('Stems'));
-    const fm = await menuItems(); ok(fm.includes('Keep on this computer'), 'a folder’s menu has Keep on this computer', fm);
+    const fm = [...await menuItems(), ...await subItems()]; ok(fm.includes('Keep on this computer'), 'a folder’s menu has Keep on this computer', fm);
     await menu(/^Keep on this computer/).click(); await sleep(500);
     ok(await ev(a => !!(drwOf(col(a)).keep || {}).fa1 && drwKept(col(a), 'fa1'), A), 'switched on: the folder is kept');
     await go(A + '/fa1'); ok(await marks('.cdr-clm') === 0, 'a kept folder’s files show no cloud mark', await marks('.cdr-clm'));

@@ -32,11 +32,14 @@ jobs:
           node -e '
           const fs = require("fs"), v = process.argv[1], f = "../installer/latest.json";
           const old = JSON.parse(fs.readFileSync(f, "utf8"));
-          const newer = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-          if (!newer(v, old.version)) { console.error("Bump the version in index.html first (" + v + " is not newer than " + old.version + ")"); process.exit(1); }
+          const era = a => /^2\.0\./.test(String(a)) ? 0 : 1; /* the old 2.0.<n> line is older than every Alexis number (0.1.0 and up) */
+          const newer = (a, b) => { if (era(a) !== era(b)) return era(a) > era(b); const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+          const cur = old.build || old.version;
+          if (!newer(v, cur)) { console.error("Bump the version in index.html first (" + v + " is not newer than " + cur + ")"); process.exit(1); }
+          const vers = era(v) ? { version: "2.0.999", installerVersion: "2.0.999", build: v, buildInstaller: old.buildInstaller || old.build || v } : { version: v, installerVersion: old.installerVersion || old.version }; /* old installs see 2.0.999 and take the Alexis installer */
           let changelog = old.changelog || []; try { changelog = JSON.parse(fs.readFileSync("changelog.json", "utf8")).slice(0, 20); } catch (e) {}
           const top = changelog.find(e => e.v === v);
-          fs.writeFileSync(f, JSON.stringify({ ...old, version: v, installerVersion: old.installerVersion || old.version, live: (L => { const I = old.live || {}; if (I.shellSrc && I.installerShell && L.shell === I.shellSrc) { L.shell = I.installerShell; L.installerShell = I.installerShell; L.shellSrc = I.shellSrc; } else console.error("Shell changed since the installer: this hotfix reaches only installs built from these shell files"); return L; })(require("./make-live")()), notes: top ? top.items.join(" ") : old.notes, date: new Date().toISOString().slice(0, 10), changelog }, null, 2) + "\n");
+          fs.writeFileSync(f, JSON.stringify({ ...old, ...vers, live: (L => { const I = old.live || {}; if (I.shellSrc && I.installerShell && L.shell === I.shellSrc) { L.shell = I.installerShell; L.installerShell = I.installerShell; L.shellSrc = I.shellSrc; } else console.error("Shell changed since the installer: this hotfix reaches only installs built from these shell files"); return L; })(require("./make-live")()), notes: top ? top.items.join(" ") : old.notes, date: new Date().toISOString().slice(0, 10), changelog }, null, 2) + "\n");
           ' "$VERSION"
       - name: Publish page files to Cloudflare R2 (never to git)
         working-directory: desktop

@@ -3,7 +3,7 @@
 // Run: node test/hub.mjs
 import { Miniflare } from 'miniflare';
 import { readFileSync } from 'node:fs';
-import { cleanArgs, cleanState, cleanDevice, Hub } from '../src/hub.js';
+import { cleanArgs, cleanState, cleanDevice, Hub, KINDS, PLATFORMS, deviceLabel } from '../src/hub.js';
 
 const { privateKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
 const TOKEN_KEY = JSON.stringify(await crypto.subtle.exportKey('jwk', privateKey));
@@ -212,6 +212,41 @@ ok('after bye the desktop is offline and commands to it are refused', (await api
     const blk = pg.slice(pg.indexOf('bh-sendphone): songs the computer sent'), pg.indexOf('CD Player: a jewel case'));
     ok('phone page: the Send to phone words never say sync or cloud, and nothing is uploaded', blk.length > 1000 && !/\bsync/i.test(blk.replace(/Playback sync/g, '')) && !/cloud/i.test(blk) && !/\/v1\/cloud\/(file|put)|method: 'PUT'/.test(blk)); }
   await db.prepare('DELETE FROM send_daily WHERE uid = ?').bind('sam').run(); await send('sendusr0001', SP, 'abc'); ok('send: the person can clear their own waiting songs', (await api(S, '/v1/hub/send-clear', { body: {} })).j.cleared === 1);
+}
+
+/* ---------- TV (Fire TV today): controlled by others, controls nothing ---------- */
+{
+  const TVU = 'tvuser:tv@example.com', TV = 'firetv-00000001', CP = 'tvphone-000001', CD = 'tvdesk-0000001', TV2 = 'firetv-00000002';
+  ok('tv unit: kind tv is known and its default name and label are Fire TV', KINDS.includes('tv') && cleanDevice({ deviceId: TV, kind: 'tv', platform: 'firetv' }).name === 'Fire TV' && PLATFORMS.firetv === 'Fire TV');
+  ok('tv unit: no platform means the first one; an unknown platform is refused; platform only on a tv', cleanDevice({ deviceId: TV, kind: 'tv' }).platform === 'firetv' && cleanDevice({ deviceId: TV, kind: 'tv', platform: 'toaster' }) === null && cleanDevice({ deviceId: TV, kind: 'phone', platform: 'firetv' }).platform === '' && cleanDevice({ deviceId: TV, kind: 'tv', platform: '__proto__' }) === null);
+  ok('tv unit: a tv never opens projects and has no os', (d => !d.canOpenDaw && d.os === '')(cleanDevice({ deviceId: TV, kind: 'tv', platform: 'firetv', canOpenDaw: true, os: 'android' })));
+  ok('tv unit: labels', deviceLabel({ kind: 'tv', platform: 'firetv' }) === 'Fire TV' && deviceLabel({ kind: 'desktop', os: 'windows' }) === 'Computer · Windows' && deviceLabel({ kind: 'phone' }) === 'Phone' && deviceLabel({ kind: 'web' }) === 'Web browser' && deviceLabel({ kind: 'desktop' }) === 'Computer');
+  const r = await api(TVU, '/v1/hub/register', { body: { deviceId: TV, kind: 'tv', platform: 'firetv', canPlay: true } });
+  const me = r.s === 200 && r.j.devices.find(d => d.id === TV);
+  ok('tv: registers with kind tv and platform firetv, named Fire TV', !!me && me.kind === 'tv' && me.platform === 'firetv' && me.name === 'Fire TV' && me.label === 'Fire TV' && me.canPlay && me.online, r);
+  ok('tv: an unknown platform is refused by the route', (await api(TVU, '/v1/hub/register', { body: { deviceId: TV2, kind: 'tv', platform: 'toaster' } })).s === 400);
+  ok('tv: a named tv keeps its name and a platform label', (await api(TVU, '/v1/hub/register', { body: { deviceId: TV, kind: 'tv', platform: 'firetv', name: 'Living room' } })).j.devices.find(d => d.id === TV).name === 'Living room');
+  await api(TVU, '/v1/hub/register', { body: { deviceId: CP, name: 'iPhone', kind: 'phone', canPlay: true } });
+  await api(TVU, '/v1/hub/register', { body: { deviceId: CD, name: 'PC', kind: 'desktop', os: 'windows', canPlay: true } });
+  const snap = (await api(TVU, '/v1/hub?device=' + CP)).j, by = id => snap.devices.find(d => d.id === id);
+  ok('tv: every device carries its kind, os and a plain label', by(CP).label === 'Phone' && by(CD).label === 'Computer · Windows' && by(CD).os === 'windows' && by(TV).label === 'Fire TV');
+  const play = { colId: 'c1', trackIds: ['t1', 't2'], index: 0 };
+  for (const [cmd, args] of [['play', play], ['transfer', play], ['pause', {}], ['resume', {}], ['next', {}], ['prev', {}], ['seek', { position: 5 }], ['volume', { volume: 0.5 }], ['repeat', { mode: 'all' }], ['daw-open', { trackId: 't1' }]]) {
+    const x = await api(TVU, '/v1/hub/cmd', { body: { device: TV, to: CD, cmd, args } });
+    ok('tv: ' + cmd + ' sent by a tv is refused with 403 and a plain message', x.s === 403 && /TV can't control/.test(x.j.error), x);
+  }
+  ok('tv: a tv cannot command a phone either', (await api(TVU, '/v1/hub/cmd', { body: { device: TV, to: CP, cmd: 'play', args: play } })).s === 403);
+  ok('tv: the phone and the computer can play on the tv', (await api(TVU, '/v1/hub/cmd', { body: { device: CP, to: TV, cmd: 'play', args: play } })).s === 200 && (await api(TVU, '/v1/hub/cmd', { body: { device: CD, to: TV, cmd: 'transfer', args: play } })).s === 200);
+  ok('tv: pause, seek and volume reach the tv', (await api(TVU, '/v1/hub/cmd', { body: { device: CP, to: TV, cmd: 'pause' } })).s === 200 && (await api(TVU, '/v1/hub/cmd', { body: { device: CP, to: TV, cmd: 'volume', args: { volume: 0.3 } } })).s === 200);
+  const got = (await api(TVU, '/v1/hub?device=' + TV)).j.cmds || [];
+  ok('tv: the tv receives them (play, transfer, pause, volume), from the right device', got.map(c => c.cmd).join() === 'play,transfer,pause,volume' && got[0].from === CP, got);
+  ok('tv: the tv can still answer a transfer (handoff-ack) and report what it plays', (await api(TVU, '/v1/hub/cmd', { body: { device: TV, to: CD, cmd: 'handoff-ack', args: { xid: 'x1234', state: 'playing' } } })).s === 200 && (await api(TVU, '/v1/hub/state', { body: { device: TV, claim: true, state: { trackIds: ['t1'], trackId: 't1', title: 'Song', paused: false } } })).j.taken === true);
+  ok('tv: the other devices see the tv as the active player', (await api(TVU, '/v1/hub?device=' + CP)).j.active === TV);
+  ok('tv view: the phone switches the tv between cover art and the 3D model', (await api(TVU, '/v1/hub/cmd', { body: { device: CP, to: TV, cmd: 'view', args: { mode: 'cover' } } })).s === 200 && (await api(TVU, '/v1/hub/cmd', { body: { device: CD, to: TV, cmd: 'view', args: { mode: '3d' } } })).s === 200 && (await api(TVU, '/v1/hub?device=' + TV)).j.cmds.map(c => c.cmd + ':' + c.args.mode).join() === 'view:cover,view:3d');
+  ok('tv view: a bad mode is refused, a view command to a non-tv is refused, a tv cannot send it', (await api(TVU, '/v1/hub/cmd', { body: { device: CP, to: TV, cmd: 'view', args: { mode: 'sepia' } } })).s === 400 && (await api(TVU, '/v1/hub/cmd', { body: { device: CP, to: CD, cmd: 'view', args: { mode: 'cover' } } })).s === 400 && (await api(TVU, '/v1/hub/cmd', { body: { device: TV, to: CD, cmd: 'view', args: { mode: 'cover' } } })).s === 403);
+  ok('tv view: the tv reports its view in its state', (await api(TVU, '/v1/hub/state', { body: { device: TV, claim: true, state: { trackIds: ['t1'], trackId: 't1', paused: false, view: 'cover' } } })).s === 200 && (await api(TVU, '/v1/hub?device=' + CP)).j.state.view === 'cover' && cleanState({ view: 'x' }).view === '');
+  ok('tv: a tv cannot ask a computer for files or open projects', (await api(TVU, '/v1/hub/cmd', { body: { device: TV, to: CD, cmd: 'file-req', args: { key: 'k1' } } })).s === 403);
+  ok('tv: a phone cannot ask a tv for files (only a computer can)', (await api(TVU, '/v1/hub/cmd', { body: { device: CP, to: TV, cmd: 'file-req', args: { key: 'k1' } } })).s === 400);
 }
 await mf.dispose();
 console.log(fails ? `${fails} FAILED` : 'all hub tests passed'); process.exit(fails ? 1 : 0);

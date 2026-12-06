@@ -27,6 +27,7 @@ const MAX_JSON = 8 * 1024, PICS = { avatar: { dir: 'avatars', max: 300 * 1024, w
 const ADMIN_HANDLE = 'sxteenways';
 import { artistNext } from './artists.js';
 import { friendsInbox } from './messages.js';
+import { isFriendRel } from './friends.js';
 import { activityFor, presenceDrop } from './presence.js';
 import { veteranBadges, officialCommunities, syncVeterans } from './badges.js';
 const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(u);
@@ -254,7 +255,7 @@ export async function profilesRoute(req, env, { json, fail, signedIn, isAdmin, c
       if (seeCollection) { const cp = await collectionPage(DB, row.uid, 20, null, coverLink); out.collection = cp.items; out.collectionNext = cp.next; } else out.collectionHidden = true; // the first 20; more from /collection
       const act = await activityFor(env, row.uid); if (act) out.activity = act; // bh-presence: only when they have not hidden it
     } else out.limited = true; // private (or blocked by you): only the card
-    if (viewer) Object.assign(out, { me: self, followsYou: !!r.followsYou, following: self ? null : r.following || null, friend: !self && r.following === 'ok' && !!r.followsYou, blocked: !!r.blocked, muted: !self && await mutesOn(env) && !!(await DB.prepare('SELECT 1 x FROM mutes WHERE uid = ? AND muted = ?').bind(viewer, row.uid).first()) });
+    if (viewer) Object.assign(out, { me: self, followsYou: !!r.followsYou, following: self ? null : r.following || null, friend: !self && isFriendRel(r) /* C1: one rule, src/friends.js */, blocked: !!r.blocked, muted: !self && await mutesOn(env) && !!(await DB.prepare('SELECT 1 x FROM mutes WHERE uid = ? AND muted = ?').bind(viewer, row.uid).first()) });
     return json({ profile: out });
   } }
 

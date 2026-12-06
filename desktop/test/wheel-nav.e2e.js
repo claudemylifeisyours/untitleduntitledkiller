@@ -19,7 +19,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const notch = async (dy, x = 800, y = 450) => { await M.move(x, y); await K.down('Control'); await M.wheel(0, dy); await sleep(60); await K.up('Control'); await sleep(350); };
   try {
     await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.prefs.wheelNav = true; save(); refresh(); }); await sleep(500);
-    const o = await order(); ok(o.length >= 5 && o[0] === 'library' && o.includes('settings'), 'the sidebar lists its pages', o);
+    const o = await order(); ok(o.length >= 5 && o[0] === 'library' && !o.includes('settings'), 'the sidebar lists its pages', o);
     await go('library'); await sleep(300);
     console.log('Next and previous');
     await notch(100); ok(await view() === o[1], 'Ctrl+wheel down goes to the next page, from over the main content', await view());

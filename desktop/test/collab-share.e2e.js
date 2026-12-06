@@ -80,7 +80,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   await O.w.click('#coov [data-act="co-sendgo"]');
   ok('the invite is sent (the picker closes)', await until(O, () => !document.querySelector('#coov'), null, 60000), [await toasts(O), await ev(O, () => window.__coErr)]);
   const pid = (await db.prepare("SELECT id FROM collab_projects WHERE col_id = ?").bind(CID).first()).id;
-  ok('on the server: a Shared project invite for Eddie and the areas published', (await db.prepare("SELECT role, to_uid, state FROM collab_invites WHERE project = ?").bind(pid).first()).role === 'shared' && (await mf.getR2Bucket('FILES').then(async R => (await R.list({ prefix: `collab/${pid}/area/` })).objects.length)) === 10);
+  ok('on the server: a Shared project invite for Eddie and the areas published', (await db.prepare("SELECT role, to_uid, state FROM collab_invites WHERE project = ?").bind(pid).first()).role === 'shared' && (await mf.getR2Bucket('FILES').then(async R => (await R.list({ prefix: `collab/${pid}/area/` })).objects.length)) === 11);
   ok('the owner keeps the project in their own Projects', await ev(O, ([cid]) => { S.view = 'library'; S.libTab = 'projects'; refresh(); return !!document.querySelector('.pgrid') && col(cid) && !isMine(col(cid)); }, [CID]));
   ok('the zip is kept in the project as a package with one version', await ev(O, cid => { const L = colTracks(col(cid))[0].links.find(l => l.pk); return !!L && L.vers.length === 1 && L.vers[0].note === 'first bounce'; }, CID));
 

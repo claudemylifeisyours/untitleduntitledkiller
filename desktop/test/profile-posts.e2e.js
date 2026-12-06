@@ -20,6 +20,7 @@ let fails = 0, passes = 0; const ok = (name, v, info) => { console.log((v ? '  o
   for (const st of fs.readFileSync(WT + '/backend/token-server/schema.sql', 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
   const call = async (as, p, { method, body } = {}) => { const r = await fetch(base + p, { method: method || (body ? 'POST' : 'GET'), headers: { authorization: 'Bearer dev:' + as, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
   const U = { alice: 'ua:alice@example.com', bob: 'ub:bob@example.com' };
+  for (const [a, b] of [['ua', 'ub'], ['ub', 'ua']]) await db.prepare("INSERT INTO follows (follower, followee, at, state) VALUES (?, ?, ?, 'ok')").bind(a, b, Date.now()).run(); // C2: only friends (mutual follows) comment
   for (const [h, as, name] of [['alice', U.alice, 'Alice Moreno'], ['bob', U.bob, 'Bob Okafor']]) { await call(as, '/v1/me/handle', { body: { handle: h } }); await call(as, '/v1/me/profile', { method: 'PUT', body: { name, bio: name + ' makes music.' } }); }
   ok('The Stream is off on this server (as live)', (await call(U.alice, '/v1/features')).j.stream === false);
 

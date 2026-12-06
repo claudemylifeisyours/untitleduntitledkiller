@@ -25,15 +25,15 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     for (let i = 1; i <= 12; i++) { await M.move(x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12); await sleep(16); } await sleep(120); await M.up(); await sleep(450); };
   const shot = async name => { if (!SHOTS) return; require('fs').mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, name + '.png') }); };
   try {
-    await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.popouts = {}; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.myTheme = null; save(); applyPrefs(); act('nav', { dataset: { view: 'library' } }); refresh(); }); await sleep(700);
-    const o0 = await side(); ok(o0.includes('settings') && o0.includes('launcher') && o0.includes('store'), 'the sidebar lists its pages', o0);
+    await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.popouts = {}; S.prefs.island = false; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.myTheme = null; save(); applyPrefs(); act('nav', { dataset: { view: 'library' } }); refresh(); }); await sleep(700);
+    const o0 = await side(); ok(!o0.includes('settings') && o0.includes('launcher') && o0.includes('store'), 'the sidebar lists its pages (Settings lives in the account card)', o0);
 
     console.log('Pop out: right-click › Pop out');
-    let b = await box('#side .navbtn[data-view="settings"]'); await M.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(400);
+    let b = await box('#side .navbtn[data-view="store"]'); await M.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(400);
     const menu = await ev(() => [...$$('#ctx .ctx-i')].map(x => ({ t: x.textContent.trim(), dis: x.disabled })));
     ok(menu.some(x => x.t === 'Pop out' && !x.dis), 'the sidebar menu has Pop out', menu);
-    ok(menu.some(x => /Open in its own window/.test(x.t) && x.dis && /Next installer/.test(x.t)), '... and Open in its own window, disabled (next installer)', menu);
-    await ctxClick('Pop out');
+    ok(menu.some(x => /Open in its own window/.test(x.t) && !x.dis), '... and Open in its own window, enabled', menu);
+    await ev(() => { closeCtx(); act('pop-out', { dataset: { k: 'settings' } }); }); await sleep(600);
     let s = await st('settings'); ok(!!s.P && !!s.r && s.r.w > 300, 'Settings is a panel over the app', s);
     ok(!(await side()).includes('settings'), 'Settings left the sidebar', await side());
     ok(await ev(() => S.view === 'library' && document.body.dataset.view === 'library' && /Library/.test($('#main .head h1').textContent)), 'the main area still shows the Library');
@@ -149,7 +149,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => [...$$('#ctx .ctx-i')].some(x => /Reset popped-out pages/.test(x.textContent))), 'the sidebar menu has Reset popped-out pages');
     await ctxClick('Reset popped-out pages'); await sleep(500);
     ok(await ev(() => !Object.keys(S.popouts || {}).length && !document.querySelector('#popdesk .popw:not(.popw-out)')), 'Reset popped-out pages closes every panel');
-    const o9 = await side(); ok(['library', 'settings', 'social', 'launcher', 'store'].every(v => o9.includes(v)), '... and every page is back in the sidebar', o9);
+    const o9 = await side(); ok(['library', 'social', 'launcher', 'store'].every(v => o9.includes(v)), '... and every page is back in the sidebar', o9);
     ok(await ev(() => { act('nav', { dataset: { view: 'settings' } }); return S.view === 'settings' && !!$('#main .settings'); }), 'Settings opens in the main area again');
     ok(!(await ev(() => [...$$('#ctx .ctx-i')].length)), 'no menu left open');
     ok(errs.length === 0, 'no page errors', errs);

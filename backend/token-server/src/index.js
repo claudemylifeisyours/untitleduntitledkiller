@@ -16,6 +16,8 @@
 // Signed in = a Firebase ID token in "Authorization: Bearer ...".
 
 import { adminPage } from './admin.js';
+import { friendsRoute, socialAdmin } from './friends.js'; // C1
+import { vaultRoute } from './vault.js'; // C7
 import { redeemPage } from './redeem-page.js'; // the page a code-pack QR opens: /redeem
 import { packsRoute } from './packs.js'; // wholesale code packs: /v1/me/packs, printable sheets, admin void (src/packs.js)
 import { artistsSite } from './artists-site.js'; // Music Store for Artists: /artists
@@ -162,14 +164,14 @@ async function route(req, env, ctx) {
      redirect through this same address instead: /__/auth/* is passed through to Firebase's own sign-in pages, so the whole round trip stays inside the app. */
   if (p.startsWith('/__/auth/') || p.startsWith('/__/firebase/')) { const up = new URL(p + url.search, 'https://' + env.FIREBASE_PROJECT + '.firebaseapp.com'); const r = await fetch(up, { method: m, headers: req.headers, body: m === 'GET' || m === 'HEAD' ? undefined : req.body, redirect: 'manual' }); return new Response(r.body, { status: r.status, headers: r.headers }); }
   const fbCfg = { apiKey: env.FIREBASE_WEB_KEY || '', authDomain: env.FIREBASE_PROJECT + '.firebaseapp.com', projectId: env.FIREBASE_PROJECT, selfAuth: url.host };
-  if ((p === '/download' || p === '/download/' || p === '/') && req.method === 'GET') return new Response(downloadPage(await downloadInfo(REPO, macRelease, env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...PAGE_HDRS } }); /* the download site: Windows and Mac */
+  if ((p === '/download' || p === '/download/' || p === '/') && req.method === 'GET') return new Response(downloadPage({ ...(await downloadInfo(REPO, macRelease, env)), ...(await appsAvailable(env)) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...PAGE_HDRS } }); /* the download site: Windows and Mac */
   if (p.startsWith('/download/') && req.method === 'GET') return downloadApp(p.slice(10), env); /* Get desktop app: the newest Windows installer or Mac .dmg */
   { let dp = p; try { dp = decodeURIComponent(p); } catch (e) { } const dm = dp.match(/^\/dl\/([A-Za-z0-9][A-Za-z0-9 ._()\/-]*)$/); /* names with spaces and brackets too (store songs like "01 Movie Intro.wav"), the same names the app's updater accepts */ if (dm && !dm[1].includes('..') && !dm[1].includes('//') && (req.method === 'GET' || req.method === 'HEAD')) { /* Compass's own download + update store (installer, update feed, hotfix page files, icon): served from R2, never from GitHub, so the app never uses the repo as a CDN and no outage or suspension can break it */
     /* live app files are also kept per version (dl/apps/<version>/...): the updater asks for ?v=<version>, so a check that lands
        while a new version is being uploaded still gets a matching set (owner hit "A downloaded file did not match" mid-publish) */
     let o = null, key = 'dl/' + dm[1]; { let v = ''; try { v = new URL(req.url).searchParams.get('v') || ''; } catch (e) { } if (env.FILES && /^app\//.test(dm[1]) && /^\d+(\.\d+){1,3}$/.test(v)) o = await env.FILES.get('dl/apps/' + v + '/' + dm[1].slice(4)); }
     if (!o) o = env.FILES && await env.FILES.get(key); if (!o) return new Response('Not found', { status: 404 });
-    const isExe = /\.(exe|dmg|zip|blockmap)$/.test(dm[1]), feed = dm[1].endsWith('latest.json');
+    const isExe = /\.(exe|dmg|zip|blockmap|apk)$/.test(dm[1]), feed = dm[1].endsWith('latest.json');
     const h = new Headers({ 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'content-length': String(o.size), 'cache-control': feed ? 'public, max-age=60' : isExe ? 'public, max-age=600' : 'public, max-age=300', 'access-control-allow-origin': '*' });
     if (isExe) h.set('content-disposition', 'attachment; filename=\"' + dm[1].split('/').pop() + '\"');
     return new Response(req.method === 'HEAD' ? null : o.body, { headers: h }); } }
@@ -220,6 +222,8 @@ async function route(req, env, ctx) {
   { const pr = await profilesRoute(req, env, { json, fail, signedIn: () => firebaseUser(req, env), isAdmin: u => isAdmin(u, env), coverLink: id => coverLink(env, id) }); if (pr) return pr; } // profiles, follows, blocks (src/profiles.js; some work signed out)
   { const hr = await hubRoute(req, env, p, m, { firebaseUser, json, fail, streamLink }); if (hr) return hr; } // Compass Connect (src/hub.js); checks sign-in itself
   { const cr = await callRoute(req, env, p, m, { firebaseUser, json, fail }); if (cr) return cr; } // calls (src/calls.js); checks sign-in itself
+  { const fr = await friendsRoute(req, env, p, m, { firebaseUser, json, fail }); if (fr) return fr; } // C1: friends = mutual follows (src/friends.js)
+  { const vr = await vaultRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (vr) return vr; } // C7: group chat storage (src/vault.js)
   { const mr = await msgRoute(req, env, p, m, { firebaseUser, isAdmin, json, fail }); if (mr) return mr; } // encrypted messages (src/messages.js); checks sign-in itself
   { const sr = await soundcloudRoute(req, env, p, m, { firebaseUser, json, fail }); if (sr) return sr; } // bh-linkadd
   { const ur = await untitledRoute(req, env, p, m, { firebaseUser, json, fail }); if (ur) return ur; } // Match to an Untitled link (src/untitled.js); the peek checks sign-in itself, its cover link is signed
@@ -295,7 +299,8 @@ async function route(req, env, ctx) {
   if (p.startsWith('/v1/admin/')) {
     if (!isAdmin(user, env)) return fail(403, 'Admins only');
     { const pr = await panelRoute(req, env, p, m, body, user, { json, fail }); if (pr) return pr; }
-    { const fa = await featuresAdmin(env, p, m, body, user, { json, fail }, audit); if (fa) return fa; } // the Features switch (src/features.js)
+    { const fa = await featuresAdmin(env, p, m, body, user, { json, fail }, audit); if (fa) return fa; }
+    { const so = await socialAdmin(env, p, m, body, user, { json, fail }, audit); if (so) return so; } // C1 / C2: friends and private comments (src/friends.js) // the Features switch (src/features.js)
     { const sh = await shareAdminRoute(env, p, m, body, url, { json, fail }); if (sh) return sh; } // Share links: modes, owners, followers, take down (src/follow.js)
     { const cr = await collabAdminRoute(env, p, m, body, { json, fail }); if (cr) return cr; } // Collaboration section of the admin panel (src/collab.js)
     { const sr = await sendAdminRoute(env, p, m, body, { json, fail }); if (sr) return sr; } // Send to phone: pending, bytes in flight, 7-day totals, clear (src/hub.js)
@@ -448,7 +453,13 @@ export async function macRelease() {
         await cache.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } } } catch (e) { }
   return out;
 }
+const APK = 'dl/Compass-Music-Player.apk'; /* the Android app (phones and Fire TV), copied to Compass's own storage like the installers */
+const tfUrl = env => { const u = String((env && env.TESTFLIGHT_URL) || '').trim(); return /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/.test(u) ? u : ''; }; /* the public TestFlight invite, a worker setting; unset = no iPhone button */
+async function appsAvailable(env) { let android = false; try { android = !!(env && env.FILES && await env.FILES.head(APK)); } catch (e) { } return { android, iphone: !!tfUrl(env) }; }
 async function downloadApp(k, env) {
+  if (k === 'available') return new Response(JSON.stringify(await appsAvailable(env)), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } }); /* the web app asks which phone apps exist */
+  if (k === 'android') return new Response(null, { status: 302, headers: { location: (await appsAvailable(env)).android ? '/' + APK : '/download#android' } }); /* Compass's own copy only, never GitHub */
+  if (k === 'iphone') { const u = tfUrl(env); return new Response(null, { status: 302, headers: { location: u || '/download#iphone' } }); }
   if (k === 'windows') { if (env && env.FILES && await env.FILES.head('dl/Compass-Setup.exe')) return new Response(null, { status: 302, headers: { location: '/dl/Compass-Setup.exe' } }); /* Compass's own copy first */
     return Response.redirect('https://raw.githubusercontent.com/' + REPO + '/main/installer/Compass-Setup.exe', 302); }
   if (k !== 'mac-arm' && k !== 'mac-intel') return Response.redirect(RELEASES, 302);

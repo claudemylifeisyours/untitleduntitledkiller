@@ -223,7 +223,8 @@ export async function panelRoute(req, env, p, m, body, user, h) {
     const live = uid => String(uid || '').replace(/^~/, '');
     const postRow = r => { const sg = songOf(r); return { id: r.id, uid: live(r.uid), handle: r.handle || null, name: r.name || '', text: r.text || '', created: r.created, likes: r.likes || 0, replies: r.replies || 0, reply_to: r.reply_to || null,
       pictures: (() => { try { return (JSON.parse(r.media || '[]') || []).length; } catch (e) { return 0; } })(), removed: String(r.uid || '').startsWith('~'),
-      song: sg && sg.key ? { title: sg.title, type: sg.type, size: sg.size || 0, download: !!sg.dl, original: sg.orig ? { type: sg.orig.type, size: sg.orig.size || 0 } : null, plays: r.plays || 0 } : null }; };
+      song: sg && sg.key ? { title: sg.title, type: sg.type, size: sg.size || 0, download: !!sg.dl, original: sg.orig ? { type: sg.orig.type, size: sg.orig.size || 0 } : null, plays: r.plays || 0, version: sg.ver || null } : null,
+      video: (() => { try { const v = JSON.parse(r.video || 'null'); return v && v.key ? { type: v.type, size: v.size || 0, title: v.title || '' } : null; } catch (e) { return null; } })() }; }; // C3: video updates
     const AUTHOR = "LEFT JOIN profiles a ON a.uid = CASE WHEN substr(x.uid, 1, 1) = '~' THEN substr(x.uid, 2) ELSE x.uid END";
     /* ---------- storage: who uses the cloud, biggest first (owner: click Cloud storage used on the overview) ---------- */
     if (p === '/v1/admin/storage' && m === 'GET') {
@@ -240,7 +241,7 @@ export async function panelRoute(req, env, p, m, body, user, h) {
       if (before) { where.push('x.created < ?'); v.push(before); }
       if (text) { if (/^[A-Za-z0-9_-]{16}$/.test(text)) { where.push('(x.id = ? OR x.text LIKE ? ESCAPE \'\\\')'); v.push(text); } else where.push('x.text LIKE ? ESCAPE \'\\\''); v.push('%' + text.replace(/[\\%_]/g, c => '\\' + c) + '%'); }
       if (h) { where.push('a.handle = ?'); v.push(h); }
-      if (q.get('songs') === '1') where.push('x.song IS NOT NULL');
+      if (q.get('songs') === '1') where.push('x.song IS NOT NULL'); if (q.get('videos') === '1') where.push('x.video IS NOT NULL'); if (q.get('comments') === '1') where.push('x.reply_to IS NOT NULL AND x.thread_of IS NULL');
       if (q.get('removed') === '1') where.push("substr(x.uid, 1, 1) = '~'");
       const rows = (await DB.prepare(`SELECT x.*, a.handle, a.name FROM posts x ${AUTHOR}${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY x.created DESC LIMIT ?`).bind(...v, limit + 1).all()).results;
       const more = rows.length > limit; if (more) rows.pop();

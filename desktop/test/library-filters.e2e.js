@@ -101,7 +101,7 @@ async function open() {
     for (const k of ['social', 'store']) { await w.locator(`.ob-card .navpk-i[data-k="${k}"]`).click(); await sleep(350); }
     const side = () => ev(() => [...document.querySelectorAll('#side .navbtn')].map(b => b.dataset.view).join(','));
     p = await pk(); ok(!p.social[0] && !p.store[0], 'unticked in the step', p);
-    ok(!/social|store/.test(await side()) && /library/.test(await side()) && /settings/.test(await side()), 'unticked pages leave the sidebar', await side());
+    ok(!/social|store/.test(await side()) && /library/.test(await side()), 'unticked pages leave the sidebar (Settings opens from the account card now)', await side());
     await w.locator('.ob-card .navpk-i[data-k="library"]').click({ force: true }).catch(() => { }); await sleep(200);
     ok(/library/.test(await side()), 'Library cannot be hidden');
     await shot('lf-onboard-menu');

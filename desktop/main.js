@@ -77,12 +77,14 @@ function createWindow() {
      visibility doesn't change on every computer when minimized, so the shell says so too. Background throttling stays on. */
   const hiddenState = () => { if (win && !win.isDestroyed()) win.webContents.send('tp-win-hidden', win.isMinimized() || !win.isVisible()); };
   for (const ev of ['minimize', 'restore', 'hide', 'show']) win.on(ev, hiddenState);
-  win.on('close', e => { soundboard.closeWindow(); cdwin.mainClosing(e); }); // the board's own window goes with Compass Music Player's; the CD Creator's hands over its changes first
+  win.on('close', e => { soundboard.closeWindow(); if (!cdwin.mainClosing(e)) pagewin.mainClosing(e); }); // the board's own window goes with Compass Music Player's; the CD Creator's hands over its changes first
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
 }
 
-const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+const era = v => /^2\.0\.\d+$/.test(String(v || '')) ? 0 : 1; // the old Alpha line (2.0.<n>) comes before every Alexis number (0.1.0 and up)
+const fromFeed = i => { if (i && i.build) { i.version = i.build; i.installerVersion = i.buildInstaller || i.build; } return i; }; // latest.json tells old installs 2.0.999 (so they take the Alexis installer) and Alexis installs the real number in build
+const newer = (a, b) => { if (era(a) !== era(b)) return era(a) > era(b); const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let checking = false;
 // PLACEHOLDER before 1.0: the updater. Today it reads installer/latest.json from the GitHub repo and runs the whole
 // ~85 MB installer for every release. 1.0 needs a true updater (signed, delta/background updates, rollback), driven by
@@ -98,7 +100,7 @@ async function checkForUpdates(manual, exp, quiet) {
   try {
     let r = await net.fetch(FEED + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('Could not check for updates right now (' + r.status + '). Try again later.');
-    const info = await r.json();
+    const info = fromFeed(await r.json());
     // hotfix: only the page changed and this install's native part matches, so it downloads and loads by itself
     if (info.version && newer(info.version, appVersion()) && info.live && info.live.shell === SHELL) {
       if (manual) say0('Downloading a fix…');
@@ -375,6 +377,8 @@ function ytGet(url) {
 
 const soundboard = require('./soundboard-main');
 const cdwin = require('./cdwin-main'); // the CD Creator in its own window
+const pagewin = require('./pagewin-main'); // sidebar pages in their own windows
+const TPH = {}; // every tp- handler, so a page window's relayed calls (pagewin:rpc) run the main window's own
 /* official plug-ins are served from compass-plugin://<name>/: a secure origin of their own, so they can't reach Compass's bridge */
 require('electron').protocol.registerSchemesAsPrivileged([{ scheme: 'compass-plugin', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]); // the Compass Soundboard plug-in: off until turned on in Settings › Plug-ins
 /* data folders the page may write into: the default one, and folders the user chose in a native dialog (remembered).
@@ -391,11 +395,12 @@ async function dataRootAsk(d) {
 }
 app.whenReady().then(() => {
   /* every tp- call comes from the main window's own page (file:), never from another window, frame or plug-in */
-  const fromMainWin = (e, ch) => (!!win && !win.isDestroyed() && e.sender === win.webContents && (!e.senderFrame || (e.senderFrame === win.webContents.mainFrame && /^file:/i.test(e.senderFrame.url || '')))) || cdwin.mayCall(e, ch); // the CD window: only a few read-only calls
+  const fromMainWin = (e, ch) => (!!win && !win.isDestroyed() && e.sender === win.webContents && (!e.senderFrame || (e.senderFrame === win.webContents.mainFrame && /^file:/i.test(e.senderFrame.url || '')))) || cdwin.mayCall(e, ch) || pagewin.mayCall(e, ch); // the CD window: only a few read-only calls
   const _handle = ipcMain.handle.bind(ipcMain), _on = ipcMain.on.bind(ipcMain);
-  ipcMain.handle = (ch, fn) => _handle(ch, /^tp-/.test(ch) ? (e, ...a) => fromMainWin(e, ch) ? fn(e, ...a) : Promise.reject(new Error('Not allowed')) : fn);
+  ipcMain.handle = (ch, fn) => { if (/^tp-/.test(ch)) TPH[ch] = fn; return _handle(ch, /^tp-/.test(ch) ? (e, ...a) => fromMainWin(e, ch) ? fn(e, ...a) : Promise.reject(new Error('Not allowed')) : fn); };
   ipcMain.on = (ch, fn) => _on(ch, /^tp-/.test(ch) ? (e, ...a) => { if (fromMainWin(e, ch)) return fn(e, ...a); e.returnValue = null; } : fn);
   cdwin.register(() => win, { preload: path.join(__dirname, 'preload.js'), icon: path.join(__dirname, 'app', 'icon.png'), indexPath });
+  pagewin.register(() => win, { preload: path.join(__dirname, 'preload.js'), icon: path.join(__dirname, 'app', 'icon.png'), indexPath, call: (ch, a) => TPH[ch] ? Promise.resolve(TPH[ch]({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, ...a)) : Promise.reject(new Error('Not allowed')) });
   soundboard.register(() => win, { preload: path.join(__dirname, 'preload.js'), icon: path.join(__dirname, 'app', 'icon.png') }); // the board's own window uses the same preload, which gives it only the soundboard calls
   require('electron').protocol.handle('compass-plugin', req => { try { const u = new URL(req.url), name = u.hostname; if (!/^[a-z0-9-]{1,40}$/.test(name)) return new Response('', { status: 404 });
       const base = path.join(path.dirname(indexPath()), 'plugins', name), f = path.resolve(base, '.' + decodeURIComponent(u.pathname));
@@ -455,7 +460,10 @@ app.whenReady().then(() => {
     if (zipped) return { ok: false, error: "Compass Music Player can't find FL Studio. Use Add DAW in the Launcher, then try again." }; // Windows would open the zip in Explorer instead
     const err = await shell.openPath(file); return err ? { ok: false, error: err } : { ok: true };
   }
-  require('./flproj-main').register(ipcMain, { flUserDir, flTemplates, open: flOpenFile }); // Launcher › New FL Studio project and Rename
+  require('./stems-main').register(ipcMain); // Split stems…: onnxruntime-node, DirectML or the processor
+  const FLP = require('./flproj-main'); // Launcher › FL Studio: versions, crash recovery (flcare-main.js); New Project and Rename (flproj-main.js)
+  const flCare = require('./flcare-main').register(ipcMain, { app, win: () => win, flUserDir, dataDir: () => path.join(app.getPath('documents'), 'Compass'), dawScan, exeOk, installMajor, flOpenFile, zipRead: FLP.zipRead, zipWrite: FLP.zipWrite });
+  FLP.register(ipcMain, { flUserDir, flTemplates, open: (f, exe, o) => flCare.launch(f, exe, o), isOpen: f => flCare.isOpen(f) });
   ipcMain.handle('tp-paths-exist', (e, list) => (Array.isArray(list) ? list : []).slice(0, 2000).map(f => { try { return G.localPathOk(f) && fs.existsSync(f); } catch (err) { return false; } }));
   ipcMain.handle('tp-fl-templates', (e, extra) => { try { return flTemplates(extra); } catch (err) { return []; } });
   ipcMain.handle('tp-fl-newfrom', async (e, tpl, exe) => { try { const f = flNewFrom(tpl); const x = flExeFor(f, exe);
@@ -500,7 +508,7 @@ app.whenReady().then(() => {
     item.once('done', (ev, state) => { if (win && !win.isDestroyed() && wc === win.webContents) win.webContents.send('tp-dl-done', state); }); // the CD window's own downloads: cdwin-main.js
   });
   ipcMain.handle('tp-check-updates', (e, exp) => checkForUpdates(true, !!exp));
-  ipcMain.handle('tp-update-info', async (e, exp) => { if (typeof exp === 'boolean') expBuild = exp; try { const r = await net.fetch(feedFor() + '?t=' + Date.now(), { cache: 'no-store' }); const i = await r.json(); const fix = i.live && i.live.shell === SHELL && newer(i.version, appVersion()); const inst = i.installerVersion || i.version; return { version: fix ? i.version : inst, available: fix || newer(inst, appVersion()), fix: !!fix }; } catch (err) { return { available: false, error: String(err.message || err) }; } });
+  ipcMain.handle('tp-update-info', async (e, exp) => { if (typeof exp === 'boolean') expBuild = exp; try { const r = await net.fetch(feedFor() + '?t=' + Date.now(), { cache: 'no-store' }); const i = fromFeed(await r.json()); const fix = i.live && i.live.shell === SHELL && newer(i.version, appVersion()); const inst = i.installerVersion || i.version; return { version: fix ? i.version : inst, available: fix || newer(inst, appVersion()), fix: !!fix }; } catch (err) { return { available: false, error: String(err.message || err) }; } });
   ipcMain.handle('tp-exp-build', (e, on) => { expBuild = !!on; });
   ipcMain.on('tp-version', e => { e.returnValue = appVersion(); });
   ipcMain.handle('tp-live-reload', () => { if (win && liveCurrent()) win.loadFile(indexPath()); });
