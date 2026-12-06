@@ -363,13 +363,14 @@ function ytGet(url) {
   return new Promise(async (resolve, reject) => {
     let bin; try { bin = await ensureYt(); } catch (e) { return reject(e); }
     const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'compass-'));
-    const p = spawn(bin, ['--no-playlist', '--no-progress', '--js-runtimes', 'node:' + process.execPath, '-f', 'bestaudio/best', '-o', path.join(tmp, '%(title).120B.%(ext)s'), '--print', 'after_move:filepath', url], { windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+    const p = spawn(bin, ['--no-playlist', '--no-progress', '--js-runtimes', 'node:' + process.execPath, '-f', 'bestaudio[format_id!*=preview]/best[format_id!*=preview]' /* never a 30-second preview: yt-dlp names SoundCloud's snipped streams *_preview */, '-o', path.join(tmp, '%(title).120B.%(ext)s'), '--print', 'after_move:filepath', url], { windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
     let out = '', err = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
     const timer = setTimeout(() => { p.kill(); reject(new Error('The download took too long')); }, 15 * 60 * 1000);
     p.on('error', e => { clearTimeout(timer); reject(e); });
     p.on('close', code => { clearTimeout(timer);
       const file = out.trim().split(/\r?\n/).filter(Boolean).pop();
       if (code !== 0 || !file || !fs.existsSync(file)) { const L = err.trim().split(/\r?\n/).filter(Boolean), msg = L.filter(l => /^ERROR:/.test(l)).pop() || L.filter(l => !/^WARNING:/.test(l)).pop() || 'The link could not be downloaded';
+        if (/soundcloud\.com/i.test(url) && /Requested format is not available/i.test(msg)) return reject(new Error('Only a 30-second preview is available')); /* SoundCloud offers only a preview (e.g. SoundCloud Go+ songs): nothing is added */
         return reject(new Error(msg.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, ''))); }
       try { const data = fs.readFileSync(file); resolve({ name: path.basename(file), data }); } catch (e) { reject(e); } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {} } });
   });

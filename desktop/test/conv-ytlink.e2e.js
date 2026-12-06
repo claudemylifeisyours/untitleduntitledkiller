@@ -69,6 +69,9 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     n0 = await ev(() => S.cols.length); await go('https://soundcloud.com/mo/one-song');
     ok(await until(n => S.cols.length === n + 1 && S.cols[S.cols.length - 1].tracks.length === 1 && UI.lkBusy === false, n0), 'a single SoundCloud song link is downloaded here');
     ok((await last()).src[0].site === 'soundcloud', 'with the SoundCloud icon');
+    ok(calls().pop().includes('bestaudio[format_id!*=preview]'), 'the link tool is told never to take a 30-second preview');
+    n0 = await ev(() => S.cols.length); await go('https://soundcloud.com/mo/preview-only');
+    ok(await until(() => UI.lkBusy === false && (window.__t || []).some(m => /Only a 30-second preview is available/.test(m))) && await ev(() => S.cols.length) === n0, 'a song SoundCloud only previews is not added, and says why', await ev(() => window.__t));
 
     console.log('The admin switch');
     await ev(() => { FEATURES.links = false; }); n0 = await ev(() => S.cols.length); await go('https://www.youtube.com/watch?v=abc123'); await sleep(500);
