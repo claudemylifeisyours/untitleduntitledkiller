@@ -44,7 +44,8 @@ import SwiftUI
     struct TokensReply: Decodable { var tokens: [Owned] }
 
     func refreshUnread() async {
-        if let j = try? await API.json("/v1/msg/unread") { unread = ((j["unread"] as? Int) ?? (j["total"] as? Int) ?? 0) + ((j["requests"] as? Int) ?? 0) // as the web app: chats plus requests }
+        // as the web app: unread chats plus message requests
+        if let j = try? await API.json("/v1/msg/unread") { unread = ((j["unread"] as? Int) ?? (j["total"] as? Int) ?? 0) + ((j["requests"] as? Int) ?? 0) }
         await refreshNotes()
     }
 
