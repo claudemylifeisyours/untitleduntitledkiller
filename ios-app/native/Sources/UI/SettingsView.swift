@@ -20,6 +20,7 @@ struct SettingsView: View {
                 }
                 .listRowBackground(t.panel2)
                 Section { ProjectsSetting() } header: { Text("Projects") }
+                Section { CoverSwitchSetting() } header: { Text("Covers") }
                     .listRowBackground(t.panel2)
                 AccountSection(moving: $moving)
                 if !auth.guest { Section { PublicLibrarySetting() } header: { Text("Profile") }.listRowBackground(t.panel2) } // a profile needs an account

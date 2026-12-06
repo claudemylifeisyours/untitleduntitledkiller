@@ -13,11 +13,18 @@ struct AlbumArt3D: View {
     /// The Music Player shows the chosen CD or vinyl whatever the album page's 3D / Flat choice.
     var ignoreFlat = false
     @Environment(\.theme) private var t
-    @AppStorage private var flat: Bool
+    @AppStorage private var threeD: Bool
+    @AppStorage private var vinyl: Bool
+    @AppStorage("cover.switch.hidden") private var switchHidden = false
     @State private var scene: SCNScene?
+    private var flat: Bool { !threeD }
+    /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
+    private var shownFmt: CaseModels.Fmt { ignoreFlat ? fmt : (vinyl ? .vinyl : .cd) }
     init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false) {
         self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
-        _flat = AppStorage(wrappedValue: false, "cover.flat." + ref.id)
+        // the cover art until the owner turns 3D on for this project (owner: art by default, kept per project)
+        _threeD = AppStorage(wrappedValue: false, "cover.3d." + ref.id)
+        _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + ref.id)
     }
     var body: some View {
         ZStack {
@@ -28,9 +35,14 @@ struct AlbumArt3D: View {
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
             }
         }
-        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil { CoverModeSwitch(id: ref.id).offset(x: 6, y: 14) } }
+        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id).padding(.trailing, 20).padding(.bottom, 4) } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
-        .task(id: ref.id + fmt.rawValue) { scene = nil; scene = await CaseModels.shared.scene(ref, fmt) }
+        .task(id: ref.id + shownFmt.rawValue) {
+            scene = nil
+            var sc = await CaseModels.shared.scene(ref, shownFmt)
+            if sc == nil && shownFmt == .vinyl { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD
+            scene = sc
+        }
     }
 }
 

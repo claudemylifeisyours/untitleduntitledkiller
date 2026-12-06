@@ -436,7 +436,7 @@ extension AlbumMenu {
         } else {
             let id = ref.id
             rows.append(MenuRow(sym: "opticaldisc", title: "Cover & CD", note: CoverModeSwitch.isFlat(id) ? "Flat" : "3D", chevron: true) {
-                UserDefaults.standard.set(!CoverModeSwitch.isFlat(id), forKey: "cover.flat." + id); lib.objectWillChange.send() })
+                UserDefaults.standard.set(CoverModeSwitch.isFlat(id), forKey: "cover.3d." + id); lib.objectWillChange.send() })
         }
         if !lib.guest {
             // 3D editing comes later (owner); a quick album has to become a project first

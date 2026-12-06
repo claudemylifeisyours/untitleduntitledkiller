@@ -222,15 +222,82 @@ struct ExplicitMark: View {
     }
 }
 
-/// 3D or Flat for this project on the Music Player (owner: chosen per project, in the cover's corner).
+/// The cover key in the cover's corner (owner): one small key, the art icon on the art and the 3D icon on the case.
+///  - Tap: art or 3D, kept per project (art until turned on).
+///  - Hold in 3D: vinyl; hold again: the CD.
+///  - Hold 10 seconds: the key hides everywhere; Settings brings it back.
 struct CoverModeSwitch: View {
     var id: String
-    @AppStorage private var flat: Bool
-    init(id: String) { self.id = id; _flat = AppStorage(wrappedValue: false, "cover.flat." + id) }
-    var body: some View {
-        Segmented(items: [(false, "3D"), (true, "Flat")], value: $flat, font: .compass(12.5, .heavy)).frame(width: 112)
+    @AppStorage private var threeD: Bool
+    @AppStorage private var vinyl: Bool
+    @AppStorage("cover.switch.hidden") private var hidden = false
+    @State private var down: Date?
+    @State private var held = false
+    @State private var timer: Task<Void, Never>?
+    init(id: String) {
+        self.id = id
+        _threeD = AppStorage(wrappedValue: false, "cover.3d." + id)
+        _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + id)
     }
-    static func isFlat(_ id: String) -> Bool { UserDefaults.standard.bool(forKey: "cover.flat." + id) }
+    var body: some View {
+        Image(systemName: threeD ? (vinyl ? "record.circle" : "cube") : "photo")
+            .font(.system(size: 13, weight: .bold))
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: 30, height: 30)
+            .background(Circle().fill(.ultraThinMaterial))
+            .overlay(Circle().stroke(Color.white.opacity(0.35)))
+            .foregroundStyle(.primary)
+            .scaleEffect(down != nil ? 0.9 : 1)
+            .animation(.snappy(duration: 0.15), value: down != nil)
+            .frame(width: 44, height: 44).contentShape(Rectangle()) // a full-size target around the small key
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in if down == nil { press() } }
+                .onEnded { _ in release() })
+            .accessibilityLabel(threeD ? (vinyl ? "Vinyl. Tap for the cover art, hold for the CD" : "3D. Tap for the cover art, hold for vinyl") : "Cover art. Tap for 3D")
+            .accessibilityAction { toggle() }
+    }
+    private func press() {
+        down = Date(); held = false
+        timer?.cancel()
+        timer = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, down != nil else { return }
+            if threeD {
+                held = true
+                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                withAnimation(.snappy) { vinyl.toggle() }
+            }
+            try? await Task.sleep(for: .milliseconds(9500))
+            guard !Task.isCancelled, down != nil else { return }
+            held = true
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            withAnimation(.easeOut(duration: 0.25)) { hidden = true }
+        }
+    }
+    private func release() {
+        timer?.cancel(); timer = nil
+        let was = held
+        down = nil; held = false
+        if !was { toggle() }
+    }
+    private func toggle() {
+        UISelectionFeedbackGenerator().selectionChanged()
+        withAnimation(.snappy) { threeD.toggle() }
+    }
+    static func isFlat(_ id: String) -> Bool { !UserDefaults.standard.bool(forKey: "cover.3d." + id) }
+}
+
+/// Settings: brings back the cover key after it was hidden by holding it 10 seconds.
+struct CoverSwitchSetting: View {
+    @AppStorage("cover.switch.hidden") private var hidden = false
+    var body: some View {
+        Toggle(isOn: Binding(get: { !hidden }, set: { hidden = !$0 })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Cover key").font(.compass(17, .bold))
+                Text("The key on an album's cover that switches between the art and 3D. Hold it 10 seconds to hide it.").font(.compass(14)).foregroundStyle(.secondary)
+            }
+        }
+    }
 }
 
 /// Publish: what happens, then the key. Partners will also be able to put the album in the Music Store from here
