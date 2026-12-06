@@ -53,7 +53,7 @@ async function context(tone) {
       nativePromise: (p, m, o) => window.__native(p, m, JSON.parse(JSON.stringify(o || {}))).catch(e => { throw Object.assign(new Error(e.message), { code: /cancel/i.test(e.message) ? 'cancelled' : '' }); }) }; }, tone);
   await ctx.route('**/_capacitor_file_/**', r => { const k = new URL(r.request().url()).pathname.replace(/^\/_capacitor_file_\/lib\//, ''), b = FILES.get(decodeURIComponent(k)); return b ? r.fulfill({ body: b, contentType: /\.svg$/.test(k) ? 'image/svg+xml' : /\.wav$/.test(k) ? 'audio/wav' : 'application/octet-stream' }) : r.fulfill({ status: 404 }); });
   const J = (r, o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
-  await ctx.route('https://files.test/**', r => { if (!server) return r.abort('internetdisconnected'); const n = new URL(r.request().url()).pathname.slice(1); return /^art:/.test(decodeURIComponent(n)) ? (process.env.COVERS ? r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(process.env.COVERS, 'cov-' + decodeURIComponent(n).slice(4).replace(/\..*$/, '') + '.png')) }) : r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: svg(decodeURIComponent(n).slice(4).replace(/\..*$/, '')) })) : r.fulfill({ contentType: 'audio/wav', body: wav(3) }); });
+  await ctx.route('https://files.test/**', r => { if (!server) return r.abort('internetdisconnected'); const n = new URL(r.request().url()).pathname.slice(1); if (decodeURIComponent(n).startsWith('art:p2')) return r.fulfill({ status: 404 }); /* a cover the TV can't fetch */ return /^art:/.test(decodeURIComponent(n)) ? (process.env.COVERS ? r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(process.env.COVERS, 'cov-' + decodeURIComponent(n).slice(4).replace(/\..*$/, '') + '.png')) }) : r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: svg(decodeURIComponent(n).slice(4).replace(/\..*$/, '')) })) : r.fulfill({ contentType: 'audio/wav', body: wav(3) }); });
   await ctx.route(API + '/**', r => { if (!server) return r.abort('internetdisconnected'); const u = new URL(r.request().url()), p = u.pathname;
     if (p === '/v1/cloud/library') return J(r, lib()); if (p === '/v1/cloud') return J(r, { used: 2e9, quota: 1e11, plan: 'listener' });
     if (p === '/v1/cloud/have') return J(r, { have: (r.request().postDataJSON() || {}).keys || [] });
@@ -82,8 +82,8 @@ const foc = () => page.evaluate(() => { const a = document.activeElement; return
 console.log('starts on', await foc());
 { const walk = []; for (const k of ['ArrowLeft', 'ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) { await key(k); walk.push(k.replace('Arrow', '') + '>' + await foc()); } console.log('walk:', walk.join(' ')); await page.evaluate(() => document.getElementById('cdpp').focus()); }
 await key('Enter'); await sleep(1500); await shot(page, 'tv-2-playing');
-for (let i = 0; i < 6 && (await foc()) !== 'dnext'; i++) await key('ArrowLeft');
-console.log('left to', await foc()); await key('Enter'); await sleep(2200); await shot(page, 'tv-3-next-disc'); console.log('after new disc', await foc());
+await key('ArrowUp'); for (let i = 0; i < 4 && (await foc()) !== 'dnext'; i++) await key('ArrowRight');
+console.log('up and right to', await foc()); await key('Enter'); await sleep(2200); await shot(page, 'tv-3-next-disc'); console.log('after new disc', await foc());
 await key('ArrowDown'); console.log('down to', await foc()); await key('ArrowRight'); console.log('then', await foc()); await key('Enter'); await sleep(2200); await shot(page, 'tv-4-vinyl');
 for (let i = 0; i < 6 && !(await page.evaluate(() => !!document.activeElement.closest('#tvbar'))); i++) await key('ArrowUp');
 await key('ArrowLeft'); await shot(page, 'tv-5-tabs');
@@ -109,6 +109,31 @@ for (let i = 0; i < 8; i++) { await page.evaluate(() => document.getElementById(
 await sleep(3500); console.log('contexts alive:', await page.evaluate(() => window.__gl));
 const st0 = await page.evaluate(() => ({ tv: document.documentElement.className, tab: [...document.querySelectorAll('#tvbar .on')].map(b => b.textContent), playing: Q.i, fmt: (document.querySelector('#cd [data-fmt].on') || {}).textContent }));
 console.log(JSON.stringify(st0), 'errors:', errs);
+/* a disc whose cover can't be fetched keeps its flat cover, no blank 3D case (owner: "should still have cover"); one that can goes 3D */
+await page.evaluate(() => { const s = document.getElementById('tvsignin'); if (s) s.remove(); });
+await page.evaluate(() => openCD(discFor('col:p1'))); await sleep(9000); const ok3d = await page.evaluate(() => document.getElementById('cd').classList.contains('tv3d')); console.log('p1 state', await page.evaluate(() => [document.getElementById('cd').className, !!document.querySelector('#cd canvas.cd3d'), !!window.THREE, document.documentElement.className]));
+await page.evaluate(() => openCD(discFor('col:p2'))); await sleep(9000);
+console.log('3D on good cover:', ok3d, '| bad cover stays flat:', await page.evaluate(() => { const c = document.getElementById('cd'); return !c.classList.contains('tv3d') && !c.querySelector('canvas.cd3d'); }));
+await key('ArrowLeft'); await sleep(300); await shot(page, 'tv-13-badcover');
+/* holding fast-forward seeks, a press changes song */
+await page.evaluate(() => { openCD(discFor('col:p1')); }); await sleep(1200); await page.evaluate(() => document.getElementById('cdpp').click()); await sleep(1200);
+{ const t0 = await page.evaluate(() => A.currentTime); const ev = (t, rep) => page.evaluate(([t, rep]) => document.dispatchEvent(new KeyboardEvent(t, { key: 'MediaFastForward', repeat: rep, bubbles: true })), [t, rep]);
+  await ev('keydown', false); for (let i = 0; i < 3; i++) await ev('keydown', true); await ev('keyup', false);
+  console.log('hold seek', t0.toFixed(1), '->', (await page.evaluate(() => A.currentTime)).toFixed(1), 'song', await page.evaluate(() => Q.i)); }
+/* 3D / Cover / Disc: Disc shows only the disc, spinning while it plays */
+await page.evaluate(() => document.getElementById('tvm-disc').click()); await sleep(1500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
+console.log('disc view', await page.evaluate(() => [(document.querySelector('#tvmodes .on') || {}).textContent, !!document.querySelector('#cd > .tvdv'), document.getElementById('cd').classList.contains('tv-spin')]).catch(e => e.message));
+await shot(page, 'tv-14-disc');
+await page.evaluate(() => A.pause()); await sleep(2500); await shot(page, 'tv-14b-disc-paused');
+await page.evaluate(() => document.getElementById('tvm-3d').click()); await sleep(1500);
+/* a short press of the menu key: the song list alone, compact */
+await page.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ContextMenu', bubbles: true })); }); await sleep(600);
+console.log('list only', await page.evaluate(() => [document.getElementById('cd').classList.contains('tv-listonly'), document.activeElement.textContent.trim()])); await shot(page, 'tv-15-listonly');
+await key('Escape'); await sleep(300);
+/* the menu key held refreshes from the cloud, in the Library and on the player (the song keeps playing) */
+{ const n0 = await page.evaluate(() => { window.__lib = 0; const f0 = window.fetch; window.fetch = (u, o) => { if (/cloud\/library/.test(String(u))) window.__lib++; return f0(u, o); }; return [Q.i, A.paused]; });
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }))); await sleep(1500); await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ContextMenu', bubbles: true })));
+  console.log('refresh on player', n0, '->', await page.evaluate(() => [Q.i, A.paused, window.__lib, (document.querySelector('.toast, #toast') || {}).textContent])); }
 /* the signed-out screen covers the page completely (owner: it was see-through on Crystal) */
 await page.evaluate(() => { const d = document.createElement('div'); d.id = 'tvsignin'; d.innerHTML = '<div><h1>Compass Music Player</h1><p>Sign in to play your albums and projects on this TV.</p><button class="tv-big">Sign in with Google</button></div>'; document.body.appendChild(d); }); await sleep(400); await shot(page, 'tv-12-signin');
 await browser.close(); srv.close();

@@ -25,19 +25,32 @@
     try { devQ = () => ({ dpr: 1, aa: false, tex: 1024 }); } catch (e) { }
     /* owner: "switching is just so goddamn slow". Building a 3D case freezes the TV for a moment, so it waits until you stay on a disc
        (the flat cover shows at once); flicking through discs never builds the ones you pass. */
-    try { const cd3d0 = cd3d; let t3 = 0; cd3d = (c, d, f) => { clearTimeout(t3); t3 = setTimeout(() => { if (!c.hidden && cdD === d) cd3d0(c, d, f); }, 550); }; } catch (e) { }
+    try { const cd3d0 = cd3d; let t3 = 0; cd3d = (c, d, f) => { clearTimeout(t3); t3 = setTimeout(() => { if (!c.hidden && cdD === d) { art = []; cd3d0(c, d, f); } }, 550); }; } catch (e) { }
     /* owner: light mode on the TV. The theme is yours (Settings), or localStorage tvskin */
     try { const own = themePick; themePick = () => { let k = ''; try { k = localStorage.getItem('tvskin') || ''; } catch (e) { } return k || own(); }; tonePick = () => 'light'; applyTheme(); } catch (e) { }
     try { localStorage.setItem('compass.walk', String(Date.now())); walkAuto = () => { }; walkStart = () => { }; getAppSheet = () => { }; } catch (e) { }
     /* owner: "when they're loading inside the CD player they should show a 2d cover and transition to the 3d version once loaded".
        The flat cover shows at once; the 3D canvas stays clear until its pictures are decoded and it has drawn, then fades in over it. */
-    let pics = 0;
+    let pics = 0, art = [];
+    /* owner: "disc ain't loading, should still have cover". The 3D case paints the album's colours when its cover can't be fetched or
+       decoded, a dark blank box: the case's pictures are logged (ok / failed), and when the cover fails the flat cover stays. Pictures
+       are also decoded at 1024 px at most, so a huge cover doesn't run the TV out of memory. */
+    /* a failed picture counts only when it is this disc's (a late failure from the disc before must not hide this one's case) */
+    const mine = u => { try { const d = cdD; if (!d || !u) return false; const U = decodeURIComponent(String(u)), id = String(d.key).split(':').slice(1).join(':');
+      return U.includes(id) || (!!d.artKey && U.includes(d.artKey.replace(/^art:/, ''))); } catch (e) { return false; } };
     if (window.createImageBitmap) { const cib = window.createImageBitmap.bind(window);
-      window.createImageBitmap = (...a) => { pics++; const p = cib(...a); p.then(() => pics--, () => pics--); return p; }; }
+      window.createImageBitmap = (...a) => { pics++; const plain = a.length === 1 && a[0] instanceof Blob;
+        const p = plain ? cib(a[0], { resizeWidth: 1024, resizeQuality: 'medium' }).catch(() => cib(a[0])) : cib(...a);
+        p.then(() => { pics--; if (plain) art.push('ok'); }, () => pics--); return p; }; }
+    { const w0 = console.warn.bind(console); console.warn = (...a) => { if (a[0] === 'cd art' && mine(a[1])) art.push('x'); w0(...a); }; }
+    const coverFailed = () => art[0] === 'x' && art[1] === 'x', coverKnown = () => art[0] === 'ok' || art[1] === 'ok' || coverFailed();
+    const flat = c => { const cv = c.querySelector('canvas.cd3d'); if (cv) cv.remove(); c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; };
     const reveal = cv => { const t0 = performance.now(); let calm = 0;
-      const step = () => { if (!cv.isConnected) return; const c = cv.closest('#cd'); if (!c) return;
+      const step = () => { if (!cv.isConnected) return; const c = cv.closest('#cd'); if (!c) return; const dt = performance.now() - t0;
+        if (coverFailed()) { flat(c); return; } /* no cover picture: the flat cover stays */
         calm = pics ? 0 : calm + 1; /* pictures decoded for several frames in a row, or 8 s at most */
-        if ((calm > 12 && performance.now() - t0 > 500) || performance.now() - t0 > 8000) { c.classList.add('tv3d'); return; }
+        if (!c.classList.contains('tv3d') && (coverKnown() || (!art.length && dt > 2500)) && ((calm > 12 && dt > 500) || dt > 8000)) c.classList.add('tv3d');
+        if (dt > 20000) return; /* a cover that fails late (the model, then the cover) still falls back to the flat cover */ /* a project's own 3D model brings its pictures inside: nothing to wait for */
         requestAnimationFrame(step); };
       requestAnimationFrame(step); };
     /* a 3D case the GPU drops (context lost) falls back to the flat case instead of a blank or white box */
@@ -127,11 +140,41 @@
       return false;
     }
     const side0 = el => !!(el.closest && el.closest('.tv-side'));
+    let hold = null;
+    document.addEventListener('keyup', e => { if (!hold || e.key !== hold.k) return; const h = hold; hold = null; if (h.n) return;
+      if (/Rewind|Previous/.test(h.k)) (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); }, true);
+    /* while seeking, the time shows at the bottom of the screen */
+    const seekBox = document.createElement('div'); seekBox.id = 'tvseek'; document.body.appendChild(seekBox); let seekT = 0;
+    const seekShow = () => { const f = x => { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+      seekBox.innerHTML = '<b>' + f(A.currentTime) + ' / ' + f(A.duration) + '</b><i style="transform:scaleX(' + (A.duration ? A.currentTime / A.duration : 0) + ')"></i>';
+      seekBox.classList.add('on'); clearTimeout(seekT); seekT = setTimeout(() => seekBox.classList.remove('on'), 1200); };
+    /* refresh (owner: the menu key held): the latest library from the cloud. In the Library the new list shows at once (before any disc
+       opens). On the player: a disc that isn't playing is shown afresh; the playing one keeps its songs, and only its names change. */
+    let menuT = 0, busy = false;
+    let menuHeld = false, menuDown = false;
+    /* a short press of the menu key on the player shows or hides the song list (owner) */
+    document.addEventListener('keyup', e => { if (!(e.key === 'ContextMenu' || e.key === 'Menu' || e.keyCode === 82)) return; clearTimeout(menuT); if (!menuDown) return; menuDown = false;
+      if (!menuHeld && player()) { const c = cd(), on = c.classList.toggle('tv-listonly');
+        /* list only: the play keys step aside, compact rows; the ring goes to the playing song (or the first), and back to Play after */
+        setTimeout(() => { const l = document.getElementById('cdlist'), b = on ? (l && (l.querySelector('li.on button') || l.querySelector('li button'))) : document.getElementById('cdpp'); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest' }); } }, 30); } }, true);
+    async function refresh() {
+      if (busy) return; busy = true; const say = m => { try { toast(m); } catch (e) { } }; say('Refreshing…');
+      try {
+        await Promise.all([loadCloud(), loadMine().catch(() => { }), loadStore().catch(() => { })]);
+        DISC.clear(); THUMB.clear(); try { Object.keys(localStorage).filter(k => k.startsWith('tvdisc:')).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+        if (Q.i >= 0 && Q.rel && Q.rel.startsWith('p:')) { const c = colOf(Q.rel.slice(2)); if (c) { const T = colTracks(c); Q.t.title = c.name; Q.t.artist = (c.artists && c.artists[0]) || Q.t.artist;
+          Q.list.forEach(x => { const t = x.k && T.find(t => tkey(t) === x.k); if (t) x.n = t.title; }); } }
+        if (grid()) openDiscs(); else if (player() && cdD) { const d = discFor(cdD.key); if (d) openCD(d); }
+        say('Up to date');
+      } catch (e) { say('Could not refresh: ' + ((e && e.message) || 'no connection')); }
+      finally { busy = false; }
+    }
     const inBar = () => bar.contains(document.activeElement);
     const barFocus = () => { const b = bar.querySelector('[data-tv="' + tab + '"]') || bar.querySelector('[data-tv]'); b.focus(); };
     const click = id => { const b = document.getElementById(id) || document.querySelector(id); if (b && !b.hidden) { b.click(); return true; } return false; };
 
     function back() {
+      if (player() && cd().classList.contains('tv-listonly')) { cd().classList.remove('tv-listonly'); const b = document.getElementById('cdpp'); if (b) b.focus(); return; }
       if (sheetOpen()) { const s = document.getElementById('sheet'); if (s) s.hidden = true; return; }
       if (inBar()) { document.activeElement.blur(); focusFirst(scope()); return; }
       if (si) { N('App', 'exitApp').catch(() => { }); return; }
@@ -143,11 +186,19 @@
 
     document.addEventListener('keydown', e => {
       if (skip) { e.preventDefault(); skip(); return; } /* a key during the intro skips it */
-      if (H.classList.contains('tv-idle')) return; /* the idle screen's own key handler wakes it */
       const k = e.key, tag = (e.target && e.target.tagName) || '';
       if ((tag === 'INPUT' || tag === 'TEXTAREA') && (k === 'ArrowLeft' || k === 'ArrowRight') && e.target.value) return; /* typing: the arrows move the caret; an empty box lets the remote move on */
       const media = { MediaPlayPause: 'pp', MediaPlay: 'pp', MediaPause: 'pp', ' ': 'pp', MediaRewind: 'prev', MediaTrackPrevious: 'prev', MediaFastForward: 'next', MediaTrackNext: 'next' }[k];
-      if (media) { e.preventDefault(); if (media === 'pp') { if (player()) click('cdpp'); else if (Q.i >= 0) (A.paused ? A.play() : A.pause()); } else if (media === 'prev') (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); return; }
+      /* owner: "holding forward and backward can adjust playback position": held, fast-forward / rewind seek (faster the longer you hold);
+         a quick press still changes song (on release) */
+      if (media === 'next' || media === 'prev') { e.preventDefault(); if (Q.i < 0) return;
+        if (!e.repeat) { hold = { k, n: 0 }; return; }
+        if (hold && hold.k === k && A.duration) { hold.n++; const step = hold.n < 8 ? 5 : hold.n < 20 ? 10 : 20; A.currentTime = Math.max(0, Math.min(A.duration - 1, A.currentTime + (media === 'next' ? step : -step))); seekShow(); }
+        return; }
+      if (media) { e.preventDefault(); if (media === 'pp') { if (player() && !H.classList.contains('tv-idle')) click('cdpp'); else if (Q.i >= 0) (A.paused ? A.play() : A.pause()); } return; }
+      /* the menu key (three lines) held: refresh from the cloud */
+      if (k === 'ContextMenu' || k === 'Menu' || e.keyCode === 82) { e.preventDefault(); if (!e.repeat) { clearTimeout(menuT); menuHeld = false; menuDown = true; menuT = setTimeout(() => { menuHeld = true; refresh(); }, 700); } return; }
+      if (H.classList.contains('tv-idle')) return; /* the idle screen's own key handler wakes it; the playback keys above work on it */
       if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); back(); return; }
       const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k];
       if (inBar()) { if (dir === 'down') { e.preventDefault(); document.activeElement.blur(); focusFirst(scope()); }
@@ -163,7 +214,8 @@
     new MutationObserver(() => { const now = player() ? 'cd' : grid() ? 'lib' : tab; if (now !== tab) { tab = now; paintTabs(); } }).observe(cd(), { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     /* the playing song is lit in the CD Player's song list */
     const lit = () => { const l = document.getElementById('cdlist'); if (!l) return; const here = typeof cdD !== 'undefined' && cdD && Q.rel === cdD.rel && Q.i >= 0;
-      l.querySelectorAll('li').forEach((li, i) => { li.classList.toggle('on', here && i === Q.i); li.classList.toggle('paused', here && i === Q.i && A.paused); }); };
+      l.querySelectorAll('li').forEach((li, i) => { li.classList.toggle('on', here && i === Q.i); li.classList.toggle('paused', here && i === Q.i && A.paused); });
+      const on = l.querySelector('li.on'); if (on && !l.contains(document.activeElement)) { const r = on.getBoundingClientRect(), lr = l.getBoundingClientRect(); if (r.top < lr.top || r.bottom > lr.bottom) l.scrollTop += r.top - lr.top - lr.height / 3; } };
     ['play', 'pause', 'loadstart'].forEach(ev => A.addEventListener(ev, () => setTimeout(lit, 30)));
     /* the case gets the whole height: the page frames it between the title and the song line, which sit in the side panel on a TV */
     /* owner: "cd is way too zoomed in". The page sizes the case to the room between .cap-top and #cdcap: an invisible marker and the
@@ -174,12 +226,13 @@
       for (const m of muts) for (const n of m.addedNodes) if (n.classList && n.classList.contains('cd3d')) reveal(n);
       const tvv = c.querySelector('.cdtop-l #tvview'); if (tvv) c.appendChild(tvv); /* Cosmo's cover / 3D key: out of the hidden top-left group, under the case */
       if (t) layout(c, t);
+      views(c);
       if (t) { c.classList.remove('tv3d'); t.classList.remove('cap-top'); t.classList.add('tv-title'); const m = document.createElement('div'); m.className = 'cap-top tv-room'; c.appendChild(m); setTimeout(() => dispatchEvent(new Event('resize')), 50);
         /* a new disc rebuilds the screen: the ring stays on the key you pressed (the disc arrow), or goes to Play */
         if (!inBar() && !si && !sheetOpen() && player()) setTimeout(() => { const b = (was && (document.getElementById(was) || c.querySelector(was))) || document.getElementById('cdpp'); if (b && vis(b)) b.focus(); }, 60); }
       H.classList.toggle('tv-cd', player() || grid()); if (t) tint();
       seals(); setTimeout(seals, 300);
-      setTimeout(lit, 30); }).observe(cd(), { childList: true });
+      setTimeout(lit, 30); setTimeout(() => { nowLine(); listNames(); }, 40); }).observe(cd(), { childList: true });
     /* the screensaver stays away while music plays */
     const awake = () => N('CompassNative', 'keepOn', { on: !A.paused }).catch(() => { });
     ['play', 'pause', 'ended'].forEach(ev => A.addEventListener(ev, awake));
@@ -339,6 +392,46 @@
       side.appendChild(head); side.appendChild(card); c.appendChild(side);
     }
 
+    /* how the player shows the album (owner): 3D (the turning case), Cover (the flat cover art), Disc (only the disc, or the record on
+       vinyl, spinning while it plays). Cover and Disc use Cosmo's cover view (no 3D); the phone's playback sync can switch it too. */
+    const MODES = [['3d', '3D'], ['cover', 'Cover'], ['disc', 'Disc']];
+    const curMode = () => { let v = '3d'; try { v = hubView(); } catch (e) { } if (v !== 'cover') return '3d'; let k = ''; try { k = localStorage.getItem('tv.disc'); } catch (e) { } return k === '1' ? 'disc' : 'cover'; };
+    function setMode(m) { try { localStorage.setItem('tv.disc', m === 'disc' ? '1' : ''); } catch (e) { } was = 'tvm-' + m; try { hubSetView(m === '3d' ? '3d' : 'cover'); } catch (e) { } }
+    function views(c) {
+      if (!player()) return; const m = curMode();
+      let bx = c.querySelector(':scope > #tvmodes'); if (!bx) { bx = document.createElement('div'); bx.id = 'tvmodes'; bx.setAttribute('role', 'radiogroup');
+        bx.innerHTML = MODES.map(([k, l]) => '<button id="tvm-' + k + '" data-tvm="' + k + '" role="radio">' + l + '</button>').join(''); c.appendChild(bx);
+        bx.addEventListener('click', e => { const b = e.target.closest('[data-tvm]'); if (b && b.dataset.tvm !== curMode()) setMode(b.dataset.tvm); }); }
+      bx.querySelectorAll('[data-tvm]').forEach(b => { const on = b.dataset.tvm === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      const disc = m === 'disc' && c.classList.contains('tvflat'); c.classList.toggle('tv-discv', disc);
+      /* vinyl (owner): while the 3D record loads, and in Cover, the simple vinyl (the jacket with the record peeking out), not a CD case */
+      { const fb = c.querySelector('[data-fmt].on'), vin = !disc && !!(fb && fb.dataset.fmt === 'vinyl'); c.classList.toggle('tv-vinf', vin); let vv = c.querySelector(':scope > .tvvin');
+        if (!vin) { if (vv) vv.remove(); } else if (!vv && typeof cdD !== 'undefined' && cdD) { vv = document.createElement('i'); vv.className = 'tvvin';
+          const a0 = (/url\([^)]*\)/.exec(cdD.art || '') || [''])[0]; if (a0) vv.style.setProperty('--art', a0.replace(/"/g, "'")); vv.innerHTML = '<i class="tvv-rec"></i><i class="tvv-jk"></i>'; c.appendChild(vv); align(); setTimeout(align, 120); } }
+      let dv = c.querySelector(':scope > .tvdv'); if (!disc) { if (dv) dv.remove(); return; }
+      const d = typeof cdD !== 'undefined' && cdD; if (!d) return; const fb = c.querySelector('[data-fmt].on'), vin = !!(fb && fb.dataset.fmt === 'vinyl');
+      const key = d.key + (vin ? ':v' : ''); if (dv && dv.dataset.k === key) return; if (dv) dv.remove();
+      dv = document.createElement('i'); dv.className = 'tvdv ' + (vin ? 'rec' : 'tvdv-cd'); dv.dataset.k = key; dv.innerHTML = '<i class="tvdv-edge"></i><i class="tvdv-face"></i>';
+      const artBg = (/url\([^)]*\)/.exec(d.art || '') || [''])[0]; if (artBg) dv.style.setProperty('--art', artBg.replace(/"/g, "'")); /* inherited by the face */
+      c.appendChild(dv); if (!vin) discOn(dv.querySelector('.tvdv-face'), d.key); spin(); align(); setTimeout(align, 120); discGo(); }
+    /* the disc and the simple vinyl sit exactly where the case is */
+    const align = () => { const c = cd(); if (!c) return; const b = c.querySelector(':scope > .case'); if (!b) return; const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (!r.height) return;
+      c.querySelectorAll(':scope > .tvdv, :scope > .tvvin').forEach(el => { const h = r.height, w = el.classList.contains('tvdv') ? h : h * 1.45;
+        el.style.left = (r.left - cr.left + r.width / 2 - w / 2) + 'px'; el.style.top = (r.top - cr.top + r.height / 2 - h / 2) + 'px'; el.style.height = h + 'px'; el.style.width = w + 'px'; }); };
+    /* the disc (owner): tilted in 3D and turning slowly while it plays; paused, it turns on to its upright position and lies flat, so the art
+       reads the right way (it eases there, no snap) */
+    let ang = 0, tilt = 0, spinOn = false, lastT = 0;
+    function discLoop(t) { const dv = document.querySelector('#cd > .tvdv'); if (!dv) { spinOn = false; return; }
+      const dt = Math.min(.1, lastT ? (t - lastT) / 1000 : 0); lastT = t; const play = cd().classList.contains('tv-spin'), rec = dv.classList.contains('rec');
+      if (play) { ang = (ang + dt * (rec ? 90 : 40)) % 360; tilt += (24 - tilt) * Math.min(1, dt * 2.5); }
+      else { const left = (360 - ang) % 360; if (left > .3) ang = (ang + Math.max(.4, left * Math.min(1, dt * 2.2))) % 360; else ang = 0; tilt += (0 - tilt) * Math.min(1, dt * 2.5); }
+      dv.style.transform = 'perspective(1100px) rotateX(' + tilt.toFixed(2) + 'deg)'; dv.querySelector('.tvdv-face').style.transform = 'rotate(' + ang.toFixed(2) + 'deg)'; /* it turns in its own plane, as in a disc player; the tilt only shows it in 3D */
+      requestAnimationFrame(discLoop); }
+    const discGo = () => { if (!spinOn) { spinOn = true; lastT = 0; requestAnimationFrame(discLoop); } };
+    addEventListener('resize', () => setTimeout(align, 60));
+    const spin = () => { const c = cd(); if (c) c.classList.toggle('tv-spin', !A.paused && Q.i >= 0 && typeof cdD !== 'undefined' && !!cdD && Q.rel === cdD.rel); };
+    ['play', 'pause', 'ended', 'loadstart'].forEach(ev => A.addEventListener(ev, () => setTimeout(spin, 30)));
+
     /* Library speed (owner: "app is laggiest in library ... lower resolution images"): every tile's cover is shrunk once to 160 px and
        kept, so the grid paints small pictures instead of full covers; one at a time, the remote stays quick */
     const THUMB = new Map(), THUMBOK = new Map(); let thumbQ = Promise.resolve();
@@ -372,7 +465,7 @@
       const on = Q.i >= 0 && !!Q.list[Q.i] && !player() && !idleOn && !document.getElementById('tvintro');
       if (on !== mini.classList.contains('on')) { mini.classList.toggle('on', on); if (!on && mini.contains(document.activeElement)) focusFirst(scope()); }
       if (!on) return;
-      mini.querySelector('b').textContent = Q.list[Q.i].n || ''; mini.querySelector('small').textContent = (Q.t && Q.t.artist) || '';
+      mini.querySelector('b').textContent = nowName(); mini.querySelector('small').textContent = (Q.t && Q.t.artist) || '';
       const pp = mini.querySelector('.tvm-pp'), want = A.paused ? 'play' : 'pause'; if (pp.dataset.s !== want) { pp.dataset.s = want; pp.innerHTML = (A.paused ? I.play : I.pause) || ''; }
       const u = Q.t && Q.t.cover; if (u && u !== miniArt) { miniArt = u; const a = mini.querySelector('.tvm-art'); a.style.backgroundImage = "url('" + u + "')"; thumb(u).then(s => { if (s && miniArt === u) a.style.backgroundImage = "url('" + s + "')"; }); }
       mini.querySelector('.tvm-bar i').style.transform = 'scaleX(' + (A.duration ? Math.min(1, A.currentTime / A.duration) : 0) + ')';
@@ -381,6 +474,24 @@
     setInterval(miniPaint, 1000);
     new MutationObserver(() => setTimeout(miniPaint, 0)).observe(cd(), { attributes: true, attributeFilter: ['hidden', 'class'], childList: true });
 
+    /* featured artists in song titles (owner: "Song (featuring Name)"), from the project's track; titles that already say it stay as they are */
+    const trackOf = x => { try { return x && x.id && ((st.cloud && st.cloud.tracks) || []).find(t => t.id === x.id); } catch (e) { return null; } };
+    const ft = (name, t) => { const F = t && !t.featInTitle && Array.isArray(t.features) ? t.features.filter(Boolean) : []; return F.length && !/\b(feat\.?|ft\.|featuring)\b/i.test(name || '') ? name + ' (featuring ' + F.join(', ') + ')' : name || ''; };
+    const nowName = () => Q.i >= 0 && Q.list[Q.i] ? ft(Q.list[Q.i].n, trackOf(Q.list[Q.i])) : '';
+    const here = () => typeof cdD !== 'undefined' && !!cdD && Q.rel === cdD.rel && Q.i >= 0;
+    /* under the album's name and song count: the song playing, in bold, with moving bars while it plays (owner) */
+    function nowLine() { const c = cd(); const h = c && c.querySelector('.tv-head .tv-title'); if (!h) return; let n = h.querySelector('.tv-now');
+      if (!here()) { if (n) n.remove(); return; }
+      if (!n) { n = document.createElement('span'); n.className = 'tv-now'; n.innerHTML = '<i class="tv-wave"><i></i><i></i><i></i><i></i></i><b></b>'; h.appendChild(n); }
+      n.querySelector('b').textContent = nowName(); n.classList.toggle('on', !A.paused); }
+    /* the songs in the list get their featured artists too (projects) */
+    function listNames() { const l = document.getElementById('cdlist'); if (!l || typeof cdD === 'undefined' || !cdD || !String(cdD.key).startsWith('col:')) return;
+      let T = []; try { T = colTracks(colOf(cdD.key.slice(4))); } catch (e) { return; }
+      l.querySelectorAll('li').forEach((li, i) => { const b = li.querySelector('button'), t = T[i]; if (!b || !t || b.dataset.ft) return; const w = [...b.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()) || b.querySelector('b, span:last-child');
+        if (w && w.textContent.trim() === (t.title || '').trim()) { w.textContent = ft(t.title, t); b.dataset.ft = 1; }
+        const sec = +(t.dur || t.duration || 0); if (sec > 0 && !b.querySelector('.tv-dur')) b.insertAdjacentHTML('beforeend', '<em class="tv-dur">' + mmss(sec) + '</em>'); }); }
+    ['play', 'pause', 'loadstart', 'ended'].forEach(ev => A.addEventListener(ev, () => setTimeout(() => { nowLine(); listNames(); }, 40)));
+
     /* the idle screen (owner): 15 s without the remote on the player, only the case stays, with the album above it and the song and its
        time below; any key brings the player back (that key does nothing else) */
     const idle = document.createElement('div'); idle.id = 'tvidle'; idle.innerHTML = '<div class="tvi-top"><b></b><span></span></div><div class="tvi-bot"><b></b><span></span></div>'; document.body.appendChild(idle);
@@ -388,12 +499,25 @@
     const mmss = x => { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
     function idlePaint() { if (!idleOn) return; const d = typeof cdD !== 'undefined' && cdD; const here = d && Q.rel === d.rel && Q.i >= 0;
       idle.querySelector('.tvi-top b').textContent = d ? d.title : ''; idle.querySelector('.tvi-top span').textContent = d ? d.artist || '' : '';
-      idle.querySelector('.tvi-bot b').textContent = here ? (d.songs || [])[Q.i] || '' : '';
+      idle.querySelector('.tvi-bot b').textContent = here ? nowName() || (d.songs || [])[Q.i] || '' : '';
       idle.querySelector('.tvi-bot span').textContent = here ? mmss(A.currentTime) + ' / ' + mmss(A.duration) : ''; }
-    function idleSet(on) { if (on === idleOn) return; idleOn = on; H.classList.toggle('tv-idle', on); idlePaint(); miniPaint(); setTimeout(() => dispatchEvent(new Event('resize')), 30); }
-    const idleArm = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (player() && !sheetOpen() && !si && !document.getElementById('tvintro')) idleSet(true); else idleArm(); }, 15000); };
-    document.addEventListener('keydown', e => { if (idleOn) { e.preventDefault(); e.stopImmediatePropagation(); idleSet(false); } idleArm(); }, true);
-    setInterval(idlePaint, 1000); A.addEventListener('loadstart', () => setTimeout(idlePaint, 100)); idleArm();
+    /* the idle screen's backdrop comes from the playing album's cover (owner), darkened so the white words stay readable */
+    let idleKey = '';
+    async function idleTint() { if (H.dataset.skin !== 'crystal') return; /* Crystal only (owner); the other themes keep their own */ const u = Q.t && Q.t.cover; if (!u || u === idleKey) return; idleKey = u;
+      try { const bmp = await createImageBitmap(await (await fetch(u)).blob(), { resizeWidth: 24, resizeHeight: 24 });
+        const k = document.createElement('canvas'); k.width = k.height = 24; const x = k.getContext('2d'); x.drawImage(bmp, 0, 0, 24, 24); bmp.close && bmp.close();
+        const px = x.getImageData(0, 0, 24, 24).data, all = [];
+        for (let i = 0; i < px.length; i += 4) { const c = [px[i], px[i + 1], px[i + 2]], mx = Math.max(...c), mn = Math.min(...c); all.push({ c, s: mx ? (mx - mn) / mx : 0, v: mx }); }
+        const avg = all.reduce((a, p) => a.map((v, i) => v + p.c[i] / all.length), [0, 0, 0]), vivid = all.filter(p => p.v > 40).sort((a, b) => b.s - a.s);
+        const c1 = (vivid[0] || { c: avg }).c, c2 = (vivid.find(p => Math.hypot(p.c[0] - c1[0], p.c[1] - c1[1], p.c[2] - c1[2]) > 90) || vivid[Math.floor(vivid.length / 3)] || { c: avg }).c;
+        /* every colour is pulled down until white text has at least 7:1 contrast on it */
+        const dark = c => { for (let i = 0; i < 20 && (1.05 / (lum(c) + .05)) < 7; i++) c = mix(c, [0, 0, 0], .12); return c; };
+        H.style.setProperty('--idlebg', 'radial-gradient(90% 80% at 15% 10%, ' + rgb(dark(c1)) + ', transparent 70%), radial-gradient(80% 70% at 90% 90%, ' + rgb(dark(c2)) + ', transparent 70%), ' + rgb(dark(mix(avg, [0, 0, 0], .3))));
+      } catch (e) { idleKey = ''; } }
+    function idleSet(on) { if (on) idleTint(); if (on === idleOn) return; idleOn = on; H.classList.toggle('tv-idle', on); idlePaint(); miniPaint(); setTimeout(() => dispatchEvent(new Event('resize')), 30); }
+    const idleArm = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (player() && Q.i >= 0 && !A.paused && !sheetOpen() && !si && !document.getElementById('tvintro')) idleSet(true); else idleArm(); }, 15000); }; /* only while a song plays (owner: it came on before anything played) */
+    document.addEventListener('keydown', e => { if (idleOn && !/^Media|^ $/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); idleSet(false); } idleArm(); }, true);
+    setInterval(idlePaint, 1000); A.addEventListener('pause', idleArm); A.addEventListener('play', idleArm); A.addEventListener('loadstart', () => setTimeout(() => { idlePaint(); if (idleOn) idleTint(); }, 100)); idleArm();
 
     /* the Library's search sits in the top bar, after the last tab */
     const tabsEnd = () => { const b = bar.querySelector('[data-tv="store"]'); if (b) H.style.setProperty('--tvtabs', Math.round(b.getBoundingClientRect().right + 18) + 'px'); };

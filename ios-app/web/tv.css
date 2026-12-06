@@ -218,3 +218,81 @@ html.tv, html.tv button, html.tv input, html.tv select { -webkit-font-smoothing:
 html.tv #cd .cdg-i b, html.tv #view .card b { font-weight: 700; letter-spacing: .01em; color: color-mix(in srgb, var(--ink) 92%, var(--bg)); }
 html.tv #cd .cdg-i small, html.tv #view .card small { font-weight: 600; letter-spacing: .01em; }
 html.tv #cd .cdg-i:focus { transform: none; } html.tv #cd .cdg-i:focus .jc { transform: perspective(500px) rotateY(0deg) scale(1.06) !important; }
+/* the Cover / 3D key stays off the TV screen (owner: "CDs 3D don't even load any more": Left from the player landed on it and OK
+   turned 3D off). The phone's playback sync can still show the cover. */
+html.tv #cd #tvview { display: none !important; }
+/* the idle screen on Crystal: the playing cover's colours, darkened (tv.js keeps white text at 7:1 or better on them) */
+html.tv.tv-idle[data-skin="crystal"] #tvbg { background: var(--idlebg, var(--bg)) !important; transition: background .8s ease; }
+html.tv.tv-idle[data-skin="crystal"] #tvidle { color: #fff; } html.tv.tv-idle[data-skin="crystal"] #tvidle span { color: rgba(255, 255, 255, .82); }
+html.tv.tv-idle[data-skin="crystal"] #tvidle b, html.tv.tv-idle[data-skin="crystal"] #tvidle span { text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+/* seeking with fast-forward / rewind held: the time, bottom centre */
+#tvseek { display: none; }
+html.tv #tvseek { display: block; position: fixed; left: 50%; bottom: 6vh; z-index: 9600; transform: translateX(-50%); min-width: 240px; padding: 10px 18px 14px; border-radius: 16px; text-align: center;
+  background: color-mix(in srgb, var(--panel, #fff) 88%, transparent); border: 1px solid var(--line); color: var(--ink); font: bold 18px Arial, sans-serif; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .25s !important; pointer-events: none; }
+html.tv #tvseek.on { opacity: 1; }
+html.tv #tvseek i { display: block; margin-top: 8px; height: 4px; border-radius: 2px; background: var(--acc); transform-origin: 0 50%; }
+
+/* ---------- 3D / Cover / Disc (tv.js views): one switch at the bottom left of the case's side; the one showing is filled ---------- */
+html.tv #cd:not(.grid-on) > #tvmodes { position: absolute; left: var(--tvx); bottom: 5%; z-index: 3; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+html.tv #cd.grid-on > #tvmodes { display: none; }
+html.tv #tvmodes button { height: 32px; min-width: 62px; padding: 0 12px; border: 0; border-radius: 999px !important; background: none; color: var(--ink2); font: bold 14px Arial, sans-serif; }
+html.tv #tvmodes button.on { background: var(--acc); color: var(--onacc, #fff); }
+html.tv.tv-idle #cd > #tvmodes { opacity: 0; pointer-events: none; }
+/* Disc: only the disc (its printed face when the album has one, else silver with the cover as the label) or the record, spinning while it plays */
+html.tv #cd.tv-discv > .case { opacity: 0 !important; pointer-events: none; }
+html.tv #cd > .tvdv { position: absolute; left: 0; top: 0; z-index: 1; will-change: transform; }
+/* the disc's edge, a little below the face: it reads as a solid disc when tilted, and carries the shadow */
+html.tv #cd > .tvdv .tvdv-edge { position: absolute; inset: 0; border-radius: 50%; transform: translateY(5px); background: #8d96a1; box-shadow: 0 22px 40px rgba(0, 0, 0, .38); }
+html.tv #cd > .tvdv.rec .tvdv-edge { background: #050506; }
+html.tv #cd > .tvdv .tvdv-face { position: absolute; inset: 0; border-radius: 50%; will-change: transform; -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); }
+html.tv #cd > .tvdv.tvdv-cd .tvdv-face { background: radial-gradient(circle, transparent 0 6%, rgba(255, 255, 255, .95) 6.5% 8%, transparent 8.5%), conic-gradient(from 0deg, #eef1f5, #b5bec9, #fafbfc, #a7b1be, #e9edf2, #c4ccd5, #fafbfc, #b5bec9, #eef1f5); }
+html.tv #cd > .tvdv.tvdv-cd .tvdv-face::before { content: ''; position: absolute; inset: 21%; border-radius: 50%; background: var(--art) center / cover; -webkit-mask: radial-gradient(circle, transparent 0 17%, #000 18%); mask: radial-gradient(circle, transparent 0 17%, #000 18%); }
+html.tv #cd > .tvdv.tvdv-cd .tvdv-face.img { background: var(--disc) center / cover, #d6dbe1; }
+html.tv #cd > .tvdv.tvdv-cd .tvdv-face.img::before { display: none; }
+html.tv #cd > .tvdv.rec .tvdv-face { background: conic-gradient(from 20deg, transparent, rgba(255, 255, 255, .14), transparent 22%, transparent 50%, rgba(255, 255, 255, .14), transparent 72%), repeating-radial-gradient(circle, #101012 0 2px, #1b1b1f 2px 4px); }
+html.tv #cd > .tvdv.rec .tvdv-face::before { content: ''; position: absolute; inset: 33%; border-radius: 50%; background: var(--art, #333) center / cover; }
+
+/* ---------- the idle screen: the case (or disc) floats gently, no turning; a faint Compass-mark pattern drifts behind it ---------- */
+@keyframes tvfloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+html.tv.tv-idle #cd > .case, html.tv.tv-idle #cd > canvas.cd3d, html.tv.tv-idle #cd > .tvdv { animation-name: tvfloat; animation-duration: 6s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+html.tv #tvbg::after { content: ''; position: absolute; inset: -80px; opacity: 0; background: var(--ink); -webkit-mask: var(--tvlogo) 0 0 / 72px 72px repeat; mask: var(--tvlogo) 0 0 / 72px 72px repeat; transition: opacity .8s ease !important; }
+html.tv.tv-idle #tvbg::after { opacity: .05; animation: tvdrift 40s linear infinite; }
+html.tv.tv-idle[data-skin="crystal"] #tvbg::after { background: #fff; opacity: .07; }
+@keyframes tvdrift { from { translate: 0 0; } to { translate: 72px 72px; } }
+/* the simple vinyl (tv.js views): the jacket, the record peeking out of its right side */
+html.tv #cd.tv-vinf > .case { opacity: 0 !important; pointer-events: none; }
+html.tv #cd > .tvvin { position: absolute; left: 50%; top: calc(50vh - var(--tvbar)); height: calc((100vh - var(--tvbar)) * .56); aspect-ratio: 1.45; transform-origin: 50% 50%; transform: translate(-50%, -50%); z-index: 1; transition: opacity .6s ease !important; }
+html.tv #cd.tv3d > .tvvin { opacity: 0; }
+html.tv #cd > .tvvin .tvv-jk { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; background: var(--art, #333) center / cover; border-radius: 3px; box-shadow: 0 18px 40px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .12); }
+html.tv #cd > .tvvin .tvv-rec { position: absolute; right: 0; top: 3%; height: 94%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 10px 26px rgba(0, 0, 0, .45);
+  background: conic-gradient(from 20deg, transparent, rgba(255, 255, 255, .14), transparent 22%, transparent 50%, rgba(255, 255, 255, .14), transparent 72%), repeating-radial-gradient(circle, #101012 0 2px, #1b1b1f 2px 4px); }
+html.tv #cd > .tvvin .tvv-rec::before { content: ''; position: absolute; inset: 33%; border-radius: 50%; background: var(--art, #333) center / cover; -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); }
+/* owner: "idle animations whenever 3d is present": the 3D case floats gently on the player too, not only on the idle screen */
+html.tv #cd.tv3d > canvas.cd3d { animation: tvfloat 6s ease-in-out infinite; }
+html.tv.tv-idle #cd > .tvvin { animation: tvfloat 6s ease-in-out infinite; }
+
+/* the song playing, under the album's name (tv.js nowLine): bold, with four moving bars while it plays */
+html.tv #cd .tv-head .tv-now { display: flex !important; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; font-size: 15px; color: var(--ink); min-width: 0; }
+html.tv #cd .tv-head .tv-now b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html.tv .tv-wave { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
+html.tv .tv-wave i { width: 3px; height: 30%; border-radius: 1px; background: var(--acc); }
+html.tv .tv-now.on .tv-wave i { animation: tvbar .9s ease-in-out infinite; }
+html.tv .tv-now.on .tv-wave i:nth-child(2) { animation-delay: -.3s; } html.tv .tv-now.on .tv-wave i:nth-child(3) { animation-delay: -.6s; } html.tv .tv-now.on .tv-wave i:nth-child(4) { animation-delay: -.15s; }
+@keyframes tvbar { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+/* the playing song in the list: filled with the accent, so it shows from across the room (owner) */
+html.tv #cdlist li.on button { background: var(--acc) !important; color: var(--onacc, #fff) !important; font-weight: bold; }
+html.tv #cdlist li.on button span { color: var(--onacc, #fff) !important; opacity: .85; }
+/* the menu key: the song list alone (the play keys step aside), compact rows so more songs show; menu or Back again brings the keys back */
+html.tv #cd.tv-listonly .tv-card > .cdc { display: none !important; }
+html.tv #cd.tv-listonly .tv-card #cdlist { margin-top: 0 !important; border-top: 0 !important; }
+html.tv #cd.tv-listonly #cdlist li button { font-size: 14px; padding: 4px 10px; gap: 10px; line-height: 1.2; }
+html.tv #cd.tv-listonly #cdlist li button span { width: 18px; }
+
+/* the song list on its own (menu key), like the computer's list: number, name, length; the playing song in the accent with moving bars */
+html.tv #cd.tv-listonly #cdlist li button { align-items: center; }
+html.tv #cdlist .tv-dur { margin-left: auto; padding-left: 10px; font-style: normal; font-size: .9em; color: var(--ink3); font-variant-numeric: tabular-nums; }
+html.tv #cd.tv-listonly #cdlist li.on button { background: color-mix(in srgb, var(--ink) 9%, transparent) !important; color: var(--acc) !important; }
+html.tv #cd.tv-listonly #cdlist li.on button span:first-child { color: transparent !important; position: relative; }
+html.tv #cd.tv-listonly #cdlist li.on button span:first-child::after { content: ''; position: absolute; right: 0; top: 50%; width: 13px; height: 11px; transform: translateY(-50%);
+  background: linear-gradient(var(--acc), var(--acc)) 0 100% / 3px 60% no-repeat, linear-gradient(var(--acc), var(--acc)) 5px 100% / 3px 100% no-repeat, linear-gradient(var(--acc), var(--acc)) 10px 100% / 3px 40% no-repeat; }
+html.tv #cd.tv-listonly #cdlist li.on .tv-dur { color: var(--acc); font-weight: bold; }
