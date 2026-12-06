@@ -116,6 +116,10 @@ jobs:
           GID=$(printf '%s' "${GOOGLE_IOS_CLIENT_ID:-$GID_JSON}" | tr -d '[:space:]"')
           # the reverse form (com.googleusercontent.apps.N-x) also works
           case "$GID" in com.googleusercontent.apps.*) GID="${GID#com.googleusercontent.apps.}.apps.googleusercontent.com";; esac
+          # a bare id (digits-letters, no suffix) gets the suffix
+          [[ "$GID" =~ ^[0-9]+-[a-z0-9]+$ ]] && GID="$GID.apps.googleusercontent.com"
+          # the shape only (9 = digit, a = letter), so a wrong value can be recognized without printing it
+          echo "Google iOS client from: $([ -n "$GOOGLE_IOS_CLIENT_ID" ] && echo GOOGLE_IOS_CLIENT_ID || echo ONLINE_JSON.googleIosClientId); shape: $(printf '%s' "${GID%%.apps.googleusercontent.com}" | sed -E 's/[0-9]/9/g; s/[A-Za-z]/a/g')"
           echo "Firebase key: ${#FB_KEY} characters; Google iOS client: ${#GID} characters, ends right: $([[ "$GID" == *.apps.googleusercontent.com ]] && echo yes || echo no)"
           if [ -n "$FB_KEY" ] && [[ "$GID" == *.apps.googleusercontent.com ]]; then echo "Sign-in: on"; else echo "::warning::Sign-in is off in this build (ONLINE_JSON or GOOGLE_IOS_CLIENT_ID is missing or wrong)"; fi
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"; printf '%s\n' "$ASC_KEY_P8" > "$KEY"; echo "KEY=$KEY" >> "$GITHUB_ENV"
