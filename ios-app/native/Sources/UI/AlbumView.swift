@@ -119,6 +119,14 @@ struct AlbumView: View {
                         .padding(.leading, 22).padding(.trailing, 8).frame(minHeight: 62).padding(.vertical, 6)
                         .contentShape(Rectangle())
                         .onTapGesture { Player.shared.play(rows.map(\.item), at: r.n - 1) }
+                        // hold a song: the system menu (owner: "context menus like every other version"); it never holds back the scroll
+                        .contextMenu {
+                            Button { Player.shared.play(rows.map(\.item), at: r.n - 1) } label: { Label("Play", systemImage: "play.fill") }
+                            Button { Player.shared.playNext([r.item]) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+                            Button { Player.shared.addToQueue([r.item]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+                            Divider()
+                            Button { if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } } label: { Label("More…", systemImage: "ellipsis.circle") }
+                        }
                         .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .bottom)
                     }
                 }.padding(.top, 16)
@@ -184,6 +192,13 @@ struct AlbumView: View {
                                 }
                                 .padding(.leading, 54).padding(.trailing, 6).frame(minHeight: 54).padding(.vertical, 6).contentShape(Rectangle())
                                 .onTapGesture { Player.shared.play(items, at: i) }
+                                .contextMenu {
+                                    Button { Player.shared.play(items, at: i) } label: { Label("Play", systemImage: "play.fill") }
+                                    Button { Player.shared.playNext([items[i]]) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+                                    Button { Player.shared.addToQueue([items[i]]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+                                    Divider()
+                                    Button { menuFor = tr } label: { Label("More…", systemImage: "ellipsis.circle") }
+                                }
                                 .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .top)
                             }
                         }
