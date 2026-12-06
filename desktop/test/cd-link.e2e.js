@@ -81,10 +81,9 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     console.log('The CD Player');
     await ev(() => { S.prefs.uiMode = 'simple'; S.prefs.uiModeBy = {}; if (UI.vw) closeViewer(); act('nav', { dataset: { view: 'cdplayer' } }); }, 0); await sleep(2500); /* the simple player (the advanced one opens the full viewer) */
     await ev(c => { UI.cpId = c; UI.cpGrid = false; renderMain(); }, P.c); await sleep(2000);
-    ok(await ev(() => !!document.querySelector('[data-act="cp-dsgmenu"]')), 'the CD Player has a Designs button');
-    await w.locator('[data-act="cp-dsgmenu"]').click(); await sleep(400); const pm = await menuItems();
-    ok(pm.includes('Link to project') && pm.includes('Duplicate to project') && pm.includes('Make main CD') && pm.includes('Make main vinyl'), 'its menu: this disc\'s Link and Duplicate, and the other designs to make main', pm);
-    await shot('cdlink-player-menu'); await w.keyboard.press('Escape'); await ev(() => closeCtx());
+    ok(await ev(() => !document.querySelector('[data-act="cp-dsgmenu"]') && !!document.querySelector('.cp-crbig[data-act="cd-fromplayer"]')), 'the CD Player has no Designs button, and a big Creator button in its bottom-right corner (owner)');
+    { const r = await ev(() => { const b = document.querySelector('.cp-crbig').getBoundingClientRect(), m = document.querySelector('#main').getBoundingClientRect(); return { dr: m.right - b.right, db: m.bottom - b.bottom, h: b.height }; }); ok(r.h >= 44 && r.dr < 40 && r.db < 120, 'the Creator button is big and sits in the bottom-right corner', r); }
+    await shot('cdlink-player-creator');
     await ev(() => { UI.cpGrid = true; renderMain(); }, 0); await sleep(1500);
     await rclick(w.locator('.cdcard').first()); const gm = await menuItems(); ok(gm.includes('Link to project') && gm.includes('Duplicate to project') && gm.includes('Play CD'), 'a disc in All discs has the same items in its right-click menu', gm); await w.keyboard.press('Escape'); await ev(() => closeCtx());
     await ev(() => { UI.cpGrid = false; }, 0);

@@ -193,7 +193,7 @@ const crypto = require('crypto');
   /* CD Player */
   await go(A, 'cdplayer'); await sleep(1500);
   await A.w.click('[data-act="cp-pick"]'); await until(A, () => !!document.querySelector('.cp-info'), null, 15000); await sleep(1500);
-  ok('cd player: the song panel header has no title and no playback buttons, only the fold key (owner)', await A.w.evaluate(() => { const h = document.querySelector('.cp-isl header'); return !!h && !h.querySelector('b, [data-act="cp-tprev"], [data-act="cp-tpp"], [data-act="cp-tnext"]') && !!h.querySelector('[data-act="cp-isl"]'); }));
+  ok('cd player: the song panel has no title and no playback buttons, only the fold key in its corner (owner)', await A.w.evaluate(() => { const h = document.querySelector('.cp-isl header'); return !!h && !h.querySelector('b, [data-act="cp-tprev"], [data-act="cp-tpp"], [data-act="cp-tnext"]') && !!h.querySelector('[data-act="cp-isl"]'); }));
   await A.w.evaluate(() => act('cp-tpp', { dataset: {} })); await waitPlay(A); await sleep(1500);
   await noBad(A, 'cd player: every play button agrees');
   await shots(A, 'playstate-cdplayer-playing');
