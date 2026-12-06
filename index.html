@@ -12068,7 +12068,7 @@ const dwInsetR = () => DW.open && dwPlace() === 'right' ? dwW('right') + 32 : 0;
 /* the drawer acts on the page when it stands beside the Creator or not: outside the Creator an image is used as a cover and a song plays, inside it places on the canvas */
 const dwOut = () => dwMounted() && !cdActive();
 const dwMounted = () => !!document.querySelector('#dwhost #psdrawerp');
-const dwIslOn = () => dwOn() && !!(S.prefs.island !== false || (DW.open && dwPlace() === 'bottom') || (UI.modal && S.cur)); /* with a window open over the page the island is shown even in bar mode: the controls stay reachable */
+const dwIslOn = () => dwOn() && !!(S.prefs.island === true || /* owner (Dec 6): the full-width player bar is the desktop default; the island is opt-in */ (DW.open && dwPlace() === 'bottom') || (UI.modal && S.cur)); /* with a window open over the page the island is shown even in bar mode: the controls stay reachable */
 const dwH = () => Math.round(Math.max(200, Math.min(+S.prefs.dwH || 320, innerHeight - 140)));
 const dwPlaceLabel = (a, sh) => a.type === 'audio' ? (S.cur === a.src.slice(4) && S.playing ? 'Pause' : 'Play') : dwOut() ? 'Use as cover' : 'Place on ' + (sh || SHEETS[S.cd.sheet]).name;
 function dwHost() {
@@ -12517,7 +12517,7 @@ function dwMenu(el) {
     { head: 'Card' }, { label: 'Simple', act: 'dw-mode', k: 'simple', icon: m === 'simple' ? 'check' : null }, { label: 'Advanced', act: 'dw-mode', k: 'advanced', icon: m === 'advanced' ? 'check' : null },
     { label: 'Pop out', icon: 'popout', act: 'pop-out', k: 'player' }, { sep: 1 },
     { label: DW.open ? 'Close the Content Drawer' : 'Open the Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' },
-    ...(S.prefs.island !== false && !(DW.open && dwPlace() === 'bottom') ? [{ label: 'Back to the player bar', act: 'dw-island', icon: 'x' }] : [])]);
+    ...(S.prefs.island === true && !(DW.open && dwPlace() === 'bottom') ? [{ label: 'Back to the player bar', act: 'dw-island', icon: 'x' }] : [])]);
 }
 function dwAct(a, el) {
   switch (a) {
@@ -12525,7 +12525,7 @@ function dwAct(a, el) {
     case 'dw-place': closeCtx(); dwSetPlace(el.dataset.k); break;
     case 'dw-placemenu': dwPlaceMenu(el); break;
     case 'dw-dockpin': closeCtx(); S.prefs.dwPin = !S.prefs.dwPin; save(); toast(S.prefs.dwPin ? 'Pinned: the drawer reopens here at launch' : 'Unpinned'); break;
-    case 'dw-island': closeCtx(); S.prefs.island = S.prefs.island === false; if (!S.prefs.island) DW.exp = false; save(); dwSync(); toast(S.prefs.island ? 'Player island on' : 'Player bar back'); break;
+    case 'dw-island': closeCtx(); S.prefs.island = S.prefs.island !== true; if (!S.prefs.island) DW.exp = false; save(); dwSync(); toast(S.prefs.island ? 'Player island on' : 'Player bar back'); break;
     case 'dw-exp': dwExp(!DW.exp); break;
     case 'dw-pin': { const c = dwCard(); S.prefs.dwCard = { ...c, pin: !c.pin }; save(); DW.key = ''; dwIslPaint(); toast(S.prefs.dwCard.pin ? 'Card pinned here' : 'Card unpinned'); break; }
     case 'dw-menu': dwMenu(el); break;
@@ -26622,7 +26622,7 @@ function onContext(e) {
   if (e.target.closest('input, textarea, select, [contenteditable]')) return;
   const t = e.target; let menu = null;
   if (t.closest('#upw')) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY - 60, [{ label: 'Hide transfer status', act: 'up-hide', icon: 'x' }]); }
-  if (t.closest('#bar, #dwisl') && !t.closest('#ctx')) { e.preventDefault(); const c = barClassic(), isl = !!t.closest('#dwisl') || (typeof dwIslOn === 'function' && dwIslOn()); /* the bar's look only matters while the bar shows: the island's menu has no Waveform/Classic */ return ctxMenu(e.clientX, e.clientY - (isl ? 90 : 160) - (document.documentElement.dataset.form === 'phone' ? 0 : 36), [...(isl ? [{ head: 'Player' }] : [{ head: 'Player bar' }, { label: 'Waveform', act: 'bar-style', k: 'wave', icon: c ? null : 'check' }, { label: 'Classic', act: 'bar-style', k: 'classic', icon: c ? 'check' : null }, { sep: 1 }]), { label: 'Player', icon: 'popout', sub: [{ label: isl ? 'Show the player bar instead' : 'Player island', act: 'dw-island', icon: isl ? 'chevD' : (S.prefs.island !== false ? 'check' : null) }, ...(document.documentElement.dataset.form === 'phone' ? [] : [{ label: popOn('player') ? 'Put it back' : 'Pop out', act: popOn('player') ? 'pop-back' : 'pop-out', k: 'player', icon: 'popout' }])] }, { label: 'Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' }]); } /* owner: switch to the classic bar from the bar's right-click menu */
+  if (t.closest('#bar, #dwisl') && !t.closest('#ctx')) { e.preventDefault(); const c = barClassic(), isl = !!t.closest('#dwisl') || (typeof dwIslOn === 'function' && dwIslOn()); /* the bar's look only matters while the bar shows: the island's menu has no Waveform/Classic */ return ctxMenu(e.clientX, e.clientY - (isl ? 90 : 160) - (document.documentElement.dataset.form === 'phone' ? 0 : 36), [...(isl ? [{ head: 'Player' }] : [{ head: 'Player bar' }, { label: 'Waveform', act: 'bar-style', k: 'wave', icon: c ? null : 'check' }, { label: 'Classic', act: 'bar-style', k: 'classic', icon: c ? 'check' : null }, { sep: 1 }]), { label: 'Player', icon: 'popout', sub: [{ label: isl ? 'Show the player bar instead' : 'Player island', act: 'dw-island', icon: isl ? 'chevD' : (S.prefs.island === true ? 'check' : null) }, ...(document.documentElement.dataset.form === 'phone' ? [] : [{ label: popOn('player') ? 'Put it back' : 'Pop out', act: popOn('player') ? 'pop-back' : 'pop-out', k: 'player', icon: 'popout' }])] }, { label: 'Content Drawer', act: 'dw-toggle', icon: 'folder', kbd: 'Ctrl+Space' }]); } /* owner: switch to the classic bar from the bar's right-click menu */
   { const ds = t.closest('.dsg[data-k]'), c = ds && cdCol(); if (c) { const d = dsgById(c, ds.dataset.k); if (d) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: d.$.name || 'Design' }, ...dsgItems(c, d.$.id)]); } } } /* bh-cdlink */
   { const d = t.closest('#psdrawerp'); if (d) { e.preventDefault(); const m = drwMenu(t); if (m) ctxMenu(e.clientX, e.clientY, m); return; } } /* bh-drawer: the Content Drawer's own menus */
   { const ck = t.closest('.cdkey[data-act="cd-vis"]'); if (ck) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, [{ head: 'CD Player button' }, { label: 'Start playing when opened', act: 'cdkey-play', icon: S.prefs.cdKeyPlay !== false ? 'check' : null }]); } }
