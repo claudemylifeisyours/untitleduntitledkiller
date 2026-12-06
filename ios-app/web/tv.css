@@ -320,3 +320,6 @@ html.tv #cd > .tvout.tvo-lid { z-index: 2; transform-origin: 0 50%; background: 
 html.tv #cd > .tvout.tvo-jk { z-index: 2; background: var(--art, #333) center / cover; box-shadow: 0 18px 40px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .12); }
 /* owner: no "All discs" chip (pressing Albums or Projects again shows everything) */
 html.tv #cd .cdg-f [data-cdf="all"] { display: none !important; }
+/* owner: the playback island and the song list take turns (the three-lines key switches): never both */
+html.tv #cd:not(.tv-listonly) .tv-card #cdlist, html.tv #cd:not(.tv-listonly) .tv-card #cdlist[hidden] { display: none !important; }
+html.tv #cd:not(.tv-listonly) .tv-card { flex: none; }
