@@ -515,6 +515,10 @@
     addEventListener('resize', () => setTimeout(align, 60));
     const spin = () => { const c = cd(); if (c) c.classList.toggle('tv-spin', !A.paused && Q.i >= 0 && typeof cdD !== 'undefined' && !!cdD && Q.rel === cdD.rel); if (c && c.querySelector(':scope > .tvdv')) discGo(); };
     ['play', 'pause', 'ended', 'loadstart'].forEach(ev => A.addEventListener(ev, () => setTimeout(spin, 30)));
+    /* owner: "the spinning randomly stops". A rebuilt player (new disc, Disc / Cover / 3D) lost the "playing" mark until the next
+       play or pause: it's set again whenever the player changes, and checked every second */
+    new MutationObserver(() => setTimeout(spin, 30)).observe(cd(), { childList: true, attributes: true, attributeFilter: ['class'] });
+    setInterval(() => { if (player()) spin(); }, 1000);
 
     /* Library speed (owner: "app is laggiest in library ... lower resolution images"): every tile's cover is shrunk once to 160 px and
        kept, so the grid paints small pictures instead of full covers; one at a time, the remote stays quick */
