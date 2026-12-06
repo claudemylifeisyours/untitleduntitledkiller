@@ -38,48 +38,13 @@ struct PlayerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // the grabber: tap it or pull it down to close (owner: it did nothing)
-            Capsule().fill(t.ink.opacity(0.25)).frame(width: 40, height: 5).padding(.vertical, 12)
-                .frame(maxWidth: .infinity).contentShape(Rectangle())
-                .onTapGesture { close() }
-                .accessibilityAddTraits(.isButton).accessibilityLabel("Close")
-            if hasCD || hasVinyl { formatSwitch.padding(.top, 10) } else { Color.clear.frame(height: 44) }
-
-            // the album fills the width and takes the height left over, so nothing bunches up in the middle of a tall
-            // phone with empty space below (owner)
-            stage.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, 10).padding(.bottom, 14)
-
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    (Text(item?.title ?? "") + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
-                        .font(.compass(24, .bold)).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
-                    Text(item?.artist ?? "").font(.compass(18, .bold)).foregroundStyle(t.ink3).lineLimit(2)
-                }
-                Spacer(minLength: 0)
-                if track != nil {
-                    Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 20, weight: .bold)) }.buttonStyle(.key(40))
-                }
-            }.padding(.horizontal, 24)
-
-            VStack(spacing: 4) {
-                Scrubber(progress: p.duration > 0 ? p.time / p.duration : 0, height: 4, knob: 14) { p.seek($0 * p.duration) }
-                HStack { LCD(text: clock(p.time), size: 13); Spacer(); LCD(text: "-" + clock(max(0, p.duration - p.time)), size: 13) }
-            }.padding(.horizontal, 24).padding(.top, 14)
-
-            HStack(spacing: 0) {
-                Spacer()
-                Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(58))
-                Spacer()
-                Button { p.toggle() } label: { PlayPauseIcon(playing: p.playing, font: .system(size: 32)) }.buttonStyle(.key(82, silver: true))
-                Spacer()
-                Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(58))
-                Spacer()
-            }.padding(.horizontal, 24).padding(.top, 20)
-
-            bottomBar.padding(.horizontal, 18).padding(.top, 26).padding(.bottom, 10)
+            Spacer(minLength: 22)
+            island
+            Spacer(minLength: 12)
+            // Queue, Notes, Comments and Edit float outside the island, over the page (owner's reference)
+            bottomBar.padding(.horizontal, 18).padding(.bottom, 6)
         }
         .foregroundStyle(t.ink)
-        .background(ZStack { t.ground; RadialGradient(colors: [Wash.shared.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) })
         .overlay(alignment: .top) { if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).island(14).padding(.top, 60).transition(.opacity) } }
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in wake() })
         .task(id: item?.id) { await findCases() }
@@ -97,6 +62,56 @@ struct PlayerView: View {
         .fullScreenCover(isPresented: $editor) { if let tr = track { EditorView(track: tr, col: col) } }
     }
 
+    /// The island (owner's reference): the song centred on top, the album, the scrubber with the times, then the keys.
+    /// Its handle sits on its top edge: tap it, or pull the island down, to close.
+    private var island: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                VStack(spacing: 3) {
+                    (Text(item?.title ?? "") + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
+                        .font(.compass(21, .bold)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(item?.artist ?? "").font(.compass(16)).foregroundStyle(t.ink3).lineLimit(1)
+                }
+                .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40)
+                if track != nil {
+                    Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(34))
+                }
+            }
+            if hasCD || hasVinyl { formatSwitch.padding(.top, 12) }
+
+            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+                .overlay { stage }
+                .padding(.top, 16)
+
+            VStack(spacing: 6) {
+                Scrubber(progress: p.duration > 0 ? p.time / p.duration : 0, height: 4, knob: 14) { p.seek($0 * p.duration) }
+                LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
+            }.padding(.top, 20)
+
+            HStack(spacing: 0) {
+                Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
+                Spacer()
+                Button { p.toggle() } label: { PlayPauseIcon(playing: p.playing, font: .system(size: 30)) }.buttonStyle(.key(76, silver: true))
+                Spacer()
+                Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
+            }.padding(.horizontal, 26).padding(.top, 16)
+        }
+        .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 20)
+        .background(ZStack { t.ground; RadialGradient(colors: [Wash.shared.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) })
+        .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1))
+        .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
+        .overlay(alignment: .top) {
+            // the handle, on the island's top edge
+            Capsule().fill(t.ink.opacity(0.55)).frame(width: 46, height: 6)
+                .padding(.vertical, 12).padding(.horizontal, 30).contentShape(Rectangle())
+                .offset(y: -18)
+                .onTapGesture { close() }
+                .accessibilityAddTraits(.isButton).accessibilityLabel("Close")
+        }
+        .padding(.horizontal, 12)
+    }
+
     // MARK: the album
 
     @ViewBuilder private var stage: some View {
@@ -104,8 +119,7 @@ struct PlayerView: View {
             AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: p.playing).id(ref.id + (fmt == .vinyl ? "v" : "c"))
         } else {
             Cover(url: item?.art).aspectRatio(1, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 10)).shadow(color: .black.opacity(0.6), radius: 26, y: 18)
-                .padding(.horizontal, 24)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 18, y: 10)
         }
     }
 

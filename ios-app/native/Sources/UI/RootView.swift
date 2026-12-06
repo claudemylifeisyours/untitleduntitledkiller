@@ -41,15 +41,14 @@ struct RootView: View {
                 if player.current != nil { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
-                    // the page around the island stays in sight; a tap there closes the player
-                    Color.black.opacity(0.001).ignoresSafeArea().onTapGesture(perform: close).zIndex(5)
+                    // the page stays in sight behind the island, softened; a tap on it closes the player
+                    ZStack { Rectangle().fill(.ultraThinMaterial); Color.black.opacity(0.25) }
+                        .ignoresSafeArea().onTapGesture(perform: close)
+                        .opacity(1 - min(1, max(0, drag) / 400))
+                        .transition(.opacity).zIndex(5)
                     // the Music Player is an island in front of the page (owner): the page shows around its edges, never
-                    // through it. Pull it down anywhere (or tap its grabber) to close it; it follows the finger.
+                    // through it. Pull it down anywhere (or tap its handle) to close it; it follows the finger.
                     PlayerView(close: close)
-                        .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 38, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
-                        .padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 4)
                         .offset(y: max(0, drag))
                         .simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
                             .onChanged { v in if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height } }
