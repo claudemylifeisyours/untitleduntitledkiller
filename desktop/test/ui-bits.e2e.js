@@ -34,6 +34,11 @@ const errs = [];
     { const g = await ev(() => [...document.querySelectorAll('.acard-t')].filter(t => t.querySelector('.sealbtn')).map(t => { const s = t.querySelector('.sealbtn svg').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(t.firstChild); const x = r.getBoundingClientRect(), cs = getComputedStyle(t), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = c.measureText('H'), base = x.top + (x.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2; return { dy: s.top + s.height / 2 - (base - m.actualBoundingBoxAscent / 2), gap: s.left - x.right }; }));
       console.log('   ', JSON.stringify(g)); ok(g.length >= 1 && g.every(v => Math.abs(v.dy) <= 1 && v.gap >= 3 && v.gap <= 7), 'the seal is centred on the title (within 1px) and sits just after it'); }
     await shot('seal-grid', { x: 230, y: 240, width: 700, height: 380 });
+    console.log('Store: Collectibles, coming soon');
+    await ev(() => { UI.srv = UI.srv || []; S.storeSide = 'music'; S.view = 'store'; refresh(); }); await sleep(900);
+    ok(await w.locator('#main .collect .collect-c').count() === 3 && /Coming soon/.test(await w.locator('#main .collect h3').textContent()), 'the Store shows three collectibles under Coming soon');
+    await w.evaluate(() => document.querySelector('#main .collect').scrollIntoView({ block: 'center' })); await sleep(300);
+    { const b = await ev(() => { const r = document.querySelector('#main .collect').getBoundingClientRect(); return { x: Math.max(0, r.x - 16), y: Math.max(0, r.y - 16), width: Math.min(1100, r.width + 32), height: r.height + 32 }; }); await shot('store-collect', b); }
     await ev(() => { S.view = 'collection'; S.colId = window.__ub.dig; refresh(); }); await sleep(700);
 
     console.log('Digital album seal');
