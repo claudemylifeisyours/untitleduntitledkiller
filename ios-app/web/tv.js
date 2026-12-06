@@ -86,7 +86,7 @@
       ;
     document.body.appendChild(bar);
     const G = { ring: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg>' };
-    let tab = 'cd';
+    let tab = 'lib'; /* owner: the app opens in the Library, not on a disc */
     const cd = () => document.getElementById('cd');
     const player = () => { const c = cd(); return c && !c.hidden && !c.classList.contains('grid-on') && !!document.getElementById('cdpp'); };
     const grid = () => { const c = cd(); return c && !c.hidden && c.classList.contains('grid-on'); };
@@ -113,7 +113,7 @@
     const home = () => { if (!auth.currentUser) { clearTimeout(outT); outT = setTimeout(() => { if (!auth.currentUser) { signedOut(); loaded(); } }, load.isConnected ? 2500 : 0); return; }
       clearTimeout(outT); signedIn();
       let L = []; try { L = discs(); } catch (e) { }
-      if (L.length) { if (!player() && !grid() && tab === 'cd') go('cd'); setTimeout(loaded, 600); return; }
+      if (L.length) { if (!player() && !grid()) go(tab); setTimeout(loaded, 600); return; }
       if (++tries < 60) setTimeout(home, 500); else loaded(); };
     auth.onAuthStateChanged(() => { tries = 0; setTimeout(home, 400); });
 
@@ -486,7 +486,7 @@
     /* a full kit is a model from the cloud; the case made from the cover says so (made) */
     const madeFor = new Map(); try { const cm0 = caseModel; caseModel = async d => { const e = await cm0(d); try { madeFor.set(d.modelKey || d.model || d.key, !!(e && e.made)); madeFor.set('last', !!(e && e.made)); } catch (x) { } return e; }; } catch (e) { }
     const kit = () => { try { if (!cdD) return false; const m = modelOf(cdD, fmtNow()); if (!m.model) return false; const k = m.modelKey || m.model || m.key; return madeFor.has(k) ? !madeFor.get(k) : false; } catch (e) { return false; } };
-    const front = () => { try { return !!cdD && !kit() && !(cdCase.isDisc && cdCase.isDisc()); } catch (e) { return false; } };
+    let fAt = 0, fV = false; const front = () => { const t = performance.now(); if (t - fAt < 150) return fV; fAt = t; try { fV = !!cdD && !kit() && !(cdCase.isDisc && cdCase.isDisc()); } catch (e) { fV = false; } return fV; };
     let bumpOn = 0; const bump = () => { bumpOn = 1; cdRot.n++; bumpOn = 0; }; /* draw the case again (the plain case is otherwise drawn only when it moves) */
     try { const R3 = { rx: cdRot.rx, ry: cdRot.ry, n: cdRot.n }; let wasF = false;
       ['rx', 'ry', 'n'].forEach(k => Object.defineProperty(cdRot, k, { configurable: true,
@@ -539,13 +539,16 @@
         last = { k, t: now }; }, true); }
     /* owner: "make sure it's all loaded beforehand". The 3D library, the cases (with the full kit) and the covers of this disc and the
        ones either side are fetched ahead, so the next case is ready when you get there */
-    const warmed = new Set();
-    function warm() { try { if (typeof loadThree === 'function') loadThree().catch(() => { }); } catch (e) { }
-      try { const L = discs(); if (!L || !L.length) return; let i = L.findIndex(x => typeof cdD !== 'undefined' && cdD && x.key === cdD.key); if (i < 0) i = 0;
-        [0, 1, -1, 2].forEach(j => { const d = L[(i + j + L.length) % L.length]; if (!d || warmed.has(d.key)) return; warmed.add(d.key);
-          try { const m = modelOf(d); if (m.model && typeof caseModel === 'function') caseModel(m).catch(() => { }); } catch (e) { }
-          const a = (/url\(["']?(.*?)["']?\)/.exec(d.art || '') || [])[1]; if (a) { const im = new Image(); im.decoding = 'async'; im.src = a; } }); } catch (e) { } }
-    setTimeout(warm, 1500); setInterval(() => { if (player() || grid()) warm(); }, 4000);
+    /* owner: "laggy". Unpacking a 3D model freezes a Fire Stick for a moment, so only the next disc's model is fetched ahead, and only
+       once the remote has been still for 4 s and the current case is up; covers either side are fetched too (cheap) */
+    const warmed = new Set(); let lastKey = performance.now();
+    addEventListener('keydown', () => { lastKey = performance.now(); }, true);
+    function warm() { try { if (performance.now() - lastKey < 4000) return; const L = discs(); if (!L || !L.length) return; let i = L.findIndex(x => typeof cdD !== 'undefined' && cdD && x.key === cdD.key); if (i < 0) return;
+        const c = cd(); if (!c || !c.classList.contains('tv3d')) return;
+        [1, -1].forEach(j => { const d = L[(i + j + L.length) % L.length]; if (!d) return; const a = (/url\(["']?(.*?)["']?\)/.exec(d.art || '') || [])[1]; if (a && !warmed.has('a' + a)) { warmed.add('a' + a); const im = new Image(); im.decoding = 'async'; im.src = a; } });
+        const d = L[(i + 1) % L.length]; if (d && !warmed.has(d.key)) { warmed.add(d.key); try { const m = modelOf(d); if (m.model && typeof caseModel === 'function') setTimeout(() => caseModel(m).catch(() => { }), 0); } catch (e) { } } } catch (e) { } }
+    setInterval(() => { if (player()) warm(); }, 2500);
+    setTimeout(() => { try { if (typeof loadThree === 'function') loadThree().catch(() => { }); } catch (e) { } }, 4000); /* the 3D library, once, while the Library is up: the first disc then opens in 3D straight away */
     setInterval(() => { const cv = document.querySelector('#cd > canvas.cd3d'); if (cv && !cv.__tvOk) reveal(cv); }, 300);
     function views(c) {
       if (!player()) return; const m = curMode();

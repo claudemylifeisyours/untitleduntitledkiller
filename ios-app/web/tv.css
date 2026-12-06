@@ -414,3 +414,7 @@ html.tv #cd > .cdfmt.tv-one button.on { background: var(--acc); color: var(--ona
 /* owner: the CD / Vinyl switch sits in the top bar, just after Music Player (--tvtabs: the right edge of Music Player), level with the tabs */
 html.tv #cd:not(.grid-on) > .cdfmt { position: fixed !important; left: var(--tvtabs, 380px) !important; right: auto !important; top: calc((var(--tvbar) + var(--tvy)) / 2) !important; bottom: auto !important; transform: translateY(-50%) !important; translate: none !important; margin: 0 !important; z-index: 9001 !important; overflow: visible !important; }
 html.tv #cd:not(.grid-on) > .cdfmt button { height: 40px; font-size: 17px; }
+/* owner: "laggy". The hover moves the case on the graphics chip only (transform, its own layer), never redrawing the page */
+@keyframes tvfloatT { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
+html.tv #cd.tv3d > canvas.cd3d, html.tv.tv-idle #cd.tv3d > canvas.cd3d { animation: tvfloatT 6s ease-in-out infinite !important; will-change: transform; }
+html.tv #cd:not(.grid-on) > .case { animation-name: tvfloatT; will-change: transform; } /* (the drawn disc keeps its own: it tilts with transform) */

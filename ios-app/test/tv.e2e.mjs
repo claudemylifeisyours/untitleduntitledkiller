@@ -75,9 +75,23 @@ await boot(page);
 await page.evaluate(() => { const c = (st.cloud.cols || []).find(x => x.type !== 'folder'); if (c) c.verified = true; }); /* one verified album: its seal shows */
 const key = async (k, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(k); await sleep(350); } };
 page.on("console", m => { if (/tv/.test(m.text())) console.log("console:", m.text()); });
+/* owner: the app opens in the Library */
+await page.waitForFunction(() => document.documentElement.classList.contains("tv") && document.querySelector('#cd.grid-on .cdg-i'), null, { timeout: 20000 }).catch(() => { });
+console.log('boots in', await page.evaluate(() => [[...document.querySelectorAll('#tvbar .on')].map(b => b.textContent).join(), document.getElementById('cd').classList.contains('grid-on')])); await shot(page, 'tv-00-boot');
+await page.evaluate(() => document.querySelector('#tvbar [data-tv="cd"]').click());
 await page.waitForFunction(() => document.documentElement.classList.contains("tv") && !!document.getElementById("cdpp"), null, { timeout: 20000 }).catch(async e => { console.log("state", await page.evaluate(() => [document.documentElement.className, !!document.getElementById("cdpp"), !!document.getElementById("tvsignin")]), errs); throw e; });
 await sleep(150); await shot(page, 'tv-0-flat-cover');
 await sleep(2500); await shot(page, 'tv-1-player');
+if (process.env.TV_PERF) { const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable'); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  const M = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+  const meas = async (name, ms) => { const a = await M(); await sleep(ms); const b = await M(); const d = k => ((b[k] - a[k]) / (ms / 1000) * 100).toFixed(0) + '%';
+    console.log('perf', name, 'task', d('TaskDuration'), 'script', d('ScriptDuration'), 'style', d('RecalcStyleDuration'), 'layout', d('LayoutDuration'), 'styleN', ((b.RecalcStyleCount - a.RecalcStyleCount) / (ms / 1000)).toFixed(0) + '/s'); };
+  await page.evaluate(() => document.getElementById('cdpp').click()); await sleep(4000); await meas('player playing', 5000);
+  await page.evaluate(() => A.pause()); await sleep(1000); await meas('player paused', 5000);
+  console.log('mutations', await page.evaluate(() => new Promise(r => { const n = {}; const mo = new MutationObserver(ms => ms.forEach(m => { const t = m.target, k = m.type + ':' + (m.attributeName || '') + ':' + (t.id || t.className && String(t.className).slice(0, 30) || t.nodeName); n[k] = (n[k] || 0) + 1; })); mo.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true }); setTimeout(() => { mo.disconnect(); r(JSON.stringify(n)); }, 1000); })));
+  await page.evaluate(() => document.querySelector('#tvbar [data-tv="lib"]').click()); await sleep(3000); await meas('library', 5000);
+  await page.evaluate(() => A.play()); await sleep(3000); await meas('library playing (mini)', 5000);
+  process.exit(0); }
 const foc = () => page.evaluate(() => { const a = document.activeElement; return a ? (a.id || a.getAttribute('aria-label') || a.dataset.fmt || a.textContent.trim().slice(0, 20)) : ''; });
 console.log('starts on', await foc());
 { const walk = []; for (const k of ['ArrowLeft', 'ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) { await key(k); walk.push(k.replace('Arrow', '') + '>' + await foc()); } console.log('walk:', walk.join(' ')); await page.evaluate(() => document.getElementById('cdpp').focus()); }
