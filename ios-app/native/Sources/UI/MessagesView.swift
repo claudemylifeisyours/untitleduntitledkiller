@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
 
 /// Messages: the same end-to-end encrypted chats as the desktop app and the phone web app (src/messages.js on the worker,
 /// shared/e2e.js for the crypto, ported in Sources/Core/E2E.swift). This phone is one of the account's devices: it makes its
@@ -119,31 +121,59 @@ struct MsgPlain: Equatable {
     var fwd = false
     var reply: String?
     var collab: String?
+    /// The full details (the desktop's msgParse): what the bubble shows and plays.
+    var imgW = 0
+    var imgH = 0
+    var fileInfo: MsgFile?
+    var voiceInfo: MsgFile?
+    var pollInfo: MsgPoll?
+    var collabInfo: MsgCollab?
+    var fwdName: String?
+    var replyId: String?
+    var replySender: String?
+    /// kind 'react' and 'vote' (hidden): tallied onto the message they point to.
+    var react: MsgReact?
+    var vote: MsgVote?
 
     static func parse(kind: String, _ j: [String: Any]) -> MsgPlain {
         var p = MsgPlain()
         func s(_ v: Any?, _ n: Int) -> String? { (v as? String).map { String($0.prefix(n)) } }
         p.text = s(j["text"], 20000) ?? ""
         p.name = s(j["name"], 80)
-        if let im = j["img"] as? [String: Any], let r = ref(im, name: "photo") { p.img = r }
-        if let f = j["file"] as? [String: Any], ref(f, name: "File") != nil {
-            let n = s(f["name"], 200) ?? "File"
-            p.file = (f["kind"] as? String) == "file" ? "File: " + n : "Audio: " + n
+        if let im = j["img"] as? [String: Any], var r = ref(im, name: "photo") {
+            if r.type.range(of: "^image/(webp|jpeg|png|gif)$", options: .regularExpression) == nil { r.type = "image/webp" }
+            p.img = r; p.imgW = num(im["w"]).map { Int($0) } ?? 0; p.imgH = num(im["h"]).map { Int($0) } ?? 0
         }
-        if let v = j["voice"] as? [String: Any] { p.isVoice = true; p.voice = (v["dur"] as? Double).map { min(3600, $0) } }
-        if let po = j["poll"] as? [String: Any], let q = s(po["q"], 300) { p.poll = q }
-        if j["fwd"] is [String: Any] { p.fwd = true }
-        if let r = j["reply"] as? [String: Any], r["id"] is String { p.reply = s(r["snippet"], 160) ?? "" }
-        if let c = j["collab"] as? [String: Any], c["inv"] is String { p.collab = s(c["project"], 200) ?? "" }
+        if let f = j["file"] as? [String: Any], let mf = MsgFile.parse(f) {
+            p.fileInfo = mf
+            p.file = mf.kind == "file" ? "File: " + mf.name : "Audio: " + mf.name
+        }
+        if let v = j["voice"] as? [String: Any] {
+            p.isVoice = true; p.voice = num(v["dur"]).map { min(3600, $0) }
+            p.voiceInfo = MsgFile.parseVoice(v)
+        }
+        if let po = j["poll"] as? [String: Any], let q = s(po["q"], 300), let opts = po["opts"] as? [Any] {
+            p.poll = q
+            let multi = (po["multi"] as? Bool) ?? (num(po["multi"]).map { $0 != 0 } ?? false)
+            p.pollInfo = MsgPoll(q: q, opts: opts.prefix(10).map { s($0, 100) ?? "" }, multi: multi)
+        }
+        if let f = j["fwd"] as? [String: Any] { p.fwd = true; p.fwdName = s(f["name"], 80) }
+        if let r = j["reply"] as? [String: Any], let rid = r["id"] as? String { p.reply = s(r["snippet"], 160) ?? ""; p.replyId = String(rid.prefix(64)); p.replySender = s(r["sender"], 128) }
+        if let c = j["collab"] as? [String: Any], c["inv"] is String { p.collab = s(c["project"], 200) ?? ""; p.collabInfo = MsgCollab.parse(c) }
+        if kind == "react" { p.react = MsgReact(to: s(j["to"], 64) ?? "", e: s(j["e"], 16) ?? "", on: (j["on"] as? Bool) != false) }
+        if kind == "vote" { p.vote = MsgVote(to: s(j["to"], 64) ?? "", opts: Array(((j["opts"] as? [Any]) ?? []).compactMap { $0 as? Int }.filter { $0 >= 0 && $0 < 10 }.prefix(10))) }
         if kind == "react" || kind == "vote" || kind == "meta" { p.hidden = true }
         return p
     }
 
+    static func num(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
+
     /// An attachment reference, checked as on the desktop (mobile.js wmRefOk).
     static func ref(_ f: [String: Any], name: String) -> E2E.AttRef? {
         guard let id = f["id"] as? String, id.range(of: "^[A-Za-z0-9_-]{16,40}$", options: .regularExpression) != nil,
-              let k = f["k"] as? String, let size = f["size"] as? Int, size >= 0, let cs = f["cs"] as? Int, cs > 0, let hash = f["hash"] as? String else { return nil }
-        let type = (f["type"] as? String) ?? "application/octet-stream"
+              let k = f["k"] as? String, let size = num(f["size"]).map({ Int($0) }), size >= 0, let cs = num(f["cs"]).map({ Int($0) }), cs > 0, let hash = f["hash"] as? String else { return nil }
+        var type = (f["type"] as? String) ?? ""
+        if type.range(of: "^[\\w.+-]{1,40}/[\\w.+-]{1,80}$", options: .regularExpression) == nil { type = "application/octet-stream" }
         return E2E.AttRef(id: id, k: k, size: size, cs: cs, hash: hash, type: type, name: (f["name"] as? String) ?? name)
     }
 
@@ -201,6 +231,17 @@ struct MsgThread: Equatable {
     @Published var listLoaded = false
     @Published var changedKeys: Set<String> = []
     @Published var open: String?
+    /// Attachments on their way out, by chat (MessageAttachments.swift): what the outgoing bubble shows, with its progress.
+    @Published var outgoing: [String: [MsgOutgoing]] = [:]
+    /// Decrypted files ready to play, watch or share (attachment id -> a file in this app's temporary folder, removed when
+    /// Messages closes), the ones being fetched, and the ones that could not be opened (with a formal reason).
+    @Published var fileURLs: [String: URL] = [:]
+    @Published var fileBusy: Set<String> = []
+    @Published var fileFailed: [String: String] = [:]
+    /// Collaboration invites answered on this phone (invite id -> accepted or declined).
+    @Published var collabSeen: [String: String] = [:]
+    /// Link cards for share links (/s/<id>): their public details, or nil when the link is off.
+    @Published var linkCards: [String: MsgLinkState] = [:]
 
     private(set) var uid = ""
     private var identity: E2E.KeySet?
@@ -240,6 +281,7 @@ struct MsgThread: Equatable {
         if stage == .ready && uid == u.uid { startPolling(); return }
         if uid != u.uid { listLoaded = false }
         uid = u.uid
+        collabSeen = (UserDefaults.standard.dictionary(forKey: "msg.collab." + uid) as? [String: String]) ?? [:]
         stage = .busy("Opening your messages…")
         do {
             let r = try await API.call("/v1/msg/identity", as: IdentityReply.self)
@@ -259,7 +301,7 @@ struct MsgThread: Equatable {
         } catch { stage = .failed(FeedAPI.message(error, fallback: "Messages could not be opened. Check your connection and try again.")) }
     }
 
-    func stop() { poll?.cancel(); poll = nil; closeSocket() }
+    func stop() { poll?.cancel(); poll = nil; closeSocket(); clearFiles() }
 
     private func ready() {
         stage = .ready
@@ -600,24 +642,31 @@ struct MsgThread: Equatable {
 
     /// Encrypted for every member device (and identity), as mobile.js wmSend; a public channel's posts are signed, not encrypted.
     func send(_ text: String, to chatId: String) async throws {
+        try await send(body: ["text": text], to: chatId)
+    }
+
+    /// Any message (mobile.js wmSend): `body` is the JSON the desktop reads (text, img, file, voice, poll, reply…),
+    /// `kind` is msg, react or vote, and `atts` names the attachments uploaded for it.
+    func send(body raw: [String: Any], kind: String = "msg", atts: [String]? = nil, to chatId: String) async throws {
         guard let dev = device, let c = chat(chatId) else { throw E2E.Failure("This chat is not available.") }
         if banned != nil { throw E2E.Failure(banned ?? "") }
         let plainPost = c.isPublic == true
         if plainPost && e2eSeen.contains(chatId) { throw E2E.Failure("This chat was end-to-end encrypted and now says it is public. Compass Music Player will not send anything unencrypted to it.") }
         if !plainPost { markEncrypted(chatId) }
-        var body: [String: Any] = ["text": text]
-        if fwdNobody { body["nf"] = 1 }
-        if plainPost { body["k"] = "msg" }
+        var body = raw
+        if fwdNobody && kind == "msg" { body["nf"] = 1 }
+        if plainPost { body["k"] = kind }
         let pt = try JSONSerialization.data(withJSONObject: body)
         for i in 0..<2 {
             let env: E2E.Envelope
-            if plainPost { env = try E2E.signPlain(chatId: chatId, from: dev, plaintext: pt) }
-            else { let k = try await keys(chatId, fresh: i > 0); env = try E2E.encryptMessage(chatId: chatId, from: dev, to: k.recipients, plaintext: pt) }
+            if plainPost { env = try E2E.signPlain(chatId: chatId, kind: kind, from: dev, plaintext: pt) }
+            else { let k = try await keys(chatId, fresh: i > 0); env = try E2E.encryptMessage(chatId: chatId, kind: kind, from: dev, to: k.recipients, plaintext: pt) }
             var post: [String: Any] = ["id": env.id, "device": dev.id, "kind": env.kind, "ct": env.ct, "sig": env.sig]
             if plainPost { post["plain"] = true } else { post["keys"] = env.keys.map { ["device": $0.device, "wrapped": $0.wrapped] } }
+            if let atts, !atts.isEmpty { post["atts"] = atts }
             do {
                 let r = try await API.json("/v1/msg/chats/\(chatId)/messages", body: post)
-                decoded[env.id + ":" + String(r["ver"] as? Int ?? 0)] = MsgPlain.parse(kind: "msg", body)
+                decoded[env.id + ":" + String(r["ver"] as? Int ?? 0)] = MsgPlain.parse(kind: kind, body)
                 await load(chatId)
                 return
             } catch let e as API.Failure where i == 0 && (e.message.localizedCaseInsensitiveContains("changed") || e.message.localizedCaseInsensitiveContains("Encrypt again") || e.message.localizedCaseInsensitiveContains("Register this device")) {
@@ -894,6 +943,14 @@ private struct ConversationView: View {
     @State private var sending: [String] = []
     @State private var error: String?
     @FocusState private var focused: Bool
+    // attaching (MessageAttachments.swift)
+    @State private var photosOpen = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var cameraOpen = false
+    @State private var filesOpen = false
+    @State private var songsOpen = false
+    @State private var pollOpen = false
+    @StateObject private var recorder = MsgVoiceRecorder()
 
     private var chat: MsgChat? { store.chat(chatId) }
 
@@ -907,6 +964,41 @@ private struct ConversationView: View {
             if let c = chat, c.state == "request" { requestBar(c) }
             else if let c = chat, !c.canPost { notice("Only the admins of this channel can post.") }
             else { composer }
+        }
+        .photosPicker(isPresented: $photosOpen, selection: $photoItems, maxSelectionCount: 10, matching: .any(of: [.images, .videos]))
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            photoItems = []
+            Task { await sendPhotos(items) }
+        }
+        .fullScreenCover(isPresented: $cameraOpen) {
+            MsgCamera { pick in
+                cameraOpen = false
+                if let pick { store.sendPick(pick, to: chatId) }
+            }.ignoresSafeArea()
+        }
+        .fileImporter(isPresented: $filesOpen, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
+            guard case .success(let urls) = r else { if case .failure = r { error = "The file could not be opened." }; return }
+            Task {
+                for u in urls.prefix(10) {
+                    do { let f = try ImportedFile.copy(u); store.sendPick(await MsgPrep.file(f, name: u.lastPathComponent), to: chatId) }
+                    catch { self.error = "The file " + u.lastPathComponent + " could not be opened." }
+                }
+            }
+        }
+        .sheet(isPresented: $songsOpen) { MsgSongSheet { t in store.sendSong(t, to: chatId) }.compassSheet() }
+        .sheet(isPresented: $pollOpen) { MsgPollSheet { q, o, m in try await store.sendPoll(q, options: o, multi: m, to: chatId) }.compassSheet() }
+    }
+
+    /// Photos and videos from the photo library: each one is its own message, as on the desktop.
+    private func sendPhotos(_ items: [PhotosPickerItem]) async {
+        for it in items {
+            if it.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                if let m = try? await it.loadTransferable(type: MsgMovie.self) { store.sendPick(await MsgPrep.file(m.url), to: chatId) }
+                else { error = "The video could not be opened." }
+            } else if let d = try? await it.loadTransferable(type: Data.self), let img = UIImage(data: d), let pick = MsgPrep.photo(img) {
+                store.sendPick(pick, to: chatId)
+            } else { error = "The photo could not be opened." }
         }
     }
 
@@ -947,20 +1039,23 @@ private struct ConversationView: View {
                     if !th.loaded {
                         if let e = th.error { Text(e).font(.compass(15)).foregroundStyle(t.danger).padding(.top, 40) }
                         else { ProgressView().padding(.top, 40) }
-                    } else if rows.isEmpty && sending.isEmpty {
+                    } else if rows.isEmpty && sending.isEmpty && (store.outgoing[chatId] ?? []).isEmpty {
                         Text(chat?.kind == "self" ? "Saved Messages are end-to-end encrypted notes that only your devices can read." : "No messages yet. Messages here are end-to-end encrypted.")
                             .font(.compass(15)).foregroundStyle(t.ink3).multilineTextAlignment(.center).padding(.horizontal, 30).padding(.top, 40)
                     }
+                    let tally = store.tally(chatId)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, m in
                         if i == 0 || dayTitle(rows[i - 1].at) != dayTitle(m.at) {
                             Text(dayTitle(m.at)).font(.compass(13, .bold)).foregroundStyle(t.ink3).padding(.vertical, 8)
                         }
-                        Bubble(store: store, chat: chat, message: m, showName: chat?.isGroup == true && m.sender != store.me && (i == 0 || rows[i - 1].sender != m.sender))
+                        Bubble(store: store, chat: chat, message: m, showName: chat?.isGroup == true && m.sender != store.me && (i == 0 || rows[i - 1].sender != m.sender),
+                               reactions: tally.rx[m.id] ?? [], votes: tally.votes[m.id] ?? [:], failed: { error = $0 })
                             .id(m.id)
                     }
                     ForEach(Array(sending.enumerated()), id: \.offset) { _, s in
                         PendingBubble(text: s)
                     }
+                    ForEach(store.outgoing[chatId] ?? []) { o in MsgOutgoingBubble(store: store, item: o) }
                     if let e = error { Text(e).font(.compass(14)).foregroundStyle(t.danger).multilineTextAlignment(.center).padding(.horizontal, 20) }
                     Color.clear.frame(height: 4).id("end")
                 }
@@ -970,24 +1065,71 @@ private struct ConversationView: View {
             .defaultScrollAnchor(.bottom)
             .onChange(of: rows.last?.id) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: sending.count) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: store.outgoing[chatId]?.count ?? 0) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: focused) { _, f in if f { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { proxy.scrollTo("end", anchor: .bottom) } } } }
         }
     }
 
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("Message", text: $draft, axis: .vertical)
-                .font(.compass(17)).lineLimit(1...6)
-                .focused($focused)
-                .padding(.horizontal, 16).padding(.vertical, 11)
-                .slot()
-                .onChange(of: draft) { _, v in if !v.isEmpty { store.typed(in: chatId) } }
-            Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)) }
-                .buttonStyle(.key(44, silver: true))
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.banned != nil)
-                .accessibilityLabel("Send")
+    @ViewBuilder private var composer: some View {
+        if recorder.recording { recordingBar }
+        else {
+            VStack(spacing: 6) {
+                if let e = recorder.error { Text(e).font(.compass(14)).foregroundStyle(t.danger).multilineTextAlignment(.center) }
+                HStack(alignment: .bottom, spacing: 10) {
+                    attachKey
+                    TextField("Message", text: $draft, axis: .vertical)
+                        .font(.compass(17)).lineLimit(1...6)
+                        .focused($focused)
+                        .padding(.horizontal, 16).padding(.vertical, 11)
+                        .slot()
+                        .onChange(of: draft) { _, v in if !v.isEmpty { store.typed(in: chatId) } }
+                    if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Button { recorder.error = nil; recorder.start() } label: { Image(systemName: "mic.fill").font(.system(size: 18, weight: .semibold)) }
+                            .buttonStyle(.key(44, silver: true))
+                            .disabled(store.banned != nil)
+                            .accessibilityLabel("Record a voice message")
+                    } else {
+                        Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)) }
+                            .buttonStyle(.key(44, silver: true))
+                            .disabled(store.banned != nil)
+                            .accessibilityLabel("Send")
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 10)
         }
-        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 10)
+    }
+
+    /// The + key: photos and videos, the camera, any file, a song from the Library, a poll.
+    private var attachKey: some View {
+        Menu {
+            Button { photosOpen = true } label: { Label("Photos and videos", systemImage: "photo.on.rectangle") }
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button { cameraOpen = true } label: { Label("Camera", systemImage: "camera") }
+            }
+            Button { filesOpen = true } label: { Label("Files", systemImage: "folder") }
+            if !Library.shared.cloud.tracks.isEmpty {
+                Button { songsOpen = true } label: { Label("A song from your Library", systemImage: "music.note") }
+            }
+            Button { pollOpen = true } label: { Label("Poll", systemImage: "chart.bar.xaxis") }
+        } label: { Image(systemName: "plus").font(.system(size: 19, weight: .bold)) }
+            .buttonStyle(.key(44))
+            .disabled(store.banned != nil)
+            .accessibilityLabel("Attach")
+    }
+
+    /// Recording a voice message: its length, Cancel and Send.
+    private var recordingBar: some View {
+        HStack(spacing: 12) {
+            Circle().fill(t.danger).frame(width: 12, height: 12)
+            Text(clock(recorder.time)).font(.compass(17, .bold).monospacedDigit())
+            Text("Recording…").font(.compass(15)).foregroundStyle(t.ink2)
+            Spacer()
+            Button("Cancel") { recorder.cancel() }.buttonStyle(.key)
+            Button { if let p = recorder.finish() { store.sendPick(p, to: chatId) } } label: { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)) }
+                .buttonStyle(.key(44, silver: true)).accessibilityLabel("Send the voice message")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10).island(22).padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 10)
     }
 
     private func requestBar(_ c: MsgChat) -> some View {
@@ -1025,33 +1167,48 @@ private struct Bubble: View {
     var chat: MsgChat?
     var message: MsgRow
     var showName: Bool
+    var reactions: [MsgTally.Chip] = []
+    var votes: [String: [Int]] = [:]
+    var failed: (String) -> Void = { _ in }
     @Environment(\.theme) private var t
+    @State private var viewing: UIImage?
 
     var body: some View {
         let mine = message.sender == store.me
         let p = store.plain(of: message) ?? MsgPlain()
+        let sender = store.who(chat, message.sender)
         HStack {
             if mine { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 3) {
-                if showName { Text(store.who(chat, message.sender)).font(.compass(13, .bold)).foregroundStyle(t.ink2).padding(.horizontal, 6) }
+                if showName { Text(sender).font(.compass(13, .bold)).foregroundStyle(t.ink2).padding(.horizontal, 6) }
                 VStack(alignment: .leading, spacing: 6) {
-                    if p.fwd { Text("Forwarded").font(.compass(13, .bold)).foregroundStyle(t.ink3) }
-                    if let r = p.reply, !r.isEmpty {
-                        Text(r).font(.compass(14)).foregroundStyle(t.ink2).lineLimit(2)
-                            .padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(t.ink3).frame(width: 2) }
+                    if p.fwd {
+                        Text("Forwarded" + (p.fwdName.map { " from " + $0 } ?? "")).font(.compass(13, .bold)).foregroundStyle(t.ink3)
                     }
-                    if let ref = p.img { photo(ref) }
+                    if let r = p.reply {
+                        VStack(alignment: .leading, spacing: 1) {
+                            if let s = p.replySender { Text(store.who(chat, s)).font(.compass(13, .bold)).foregroundStyle(t.ink2) }
+                            Text(r.isEmpty ? "Message" : r).font(.compass(14)).foregroundStyle(t.ink2).lineLimit(2)
+                        }
+                        .padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(t.ink3).frame(width: 2) }
+                    }
                     if p.deleted {
                         Text("This message was deleted.").font(.compass(16)).italic().foregroundStyle(t.ink3)
                     } else if p.bad {
                         Text("This message could not be decrypted on this phone.").font(.compass(16)).italic().foregroundStyle(t.ink3)
-                    } else if !p.text.isEmpty {
-                        Text(p.text).font(.compass(17)).foregroundStyle(t.ink).textSelection(.enabled)
-                    } else if p.img == nil {
-                        // PLACEHOLDER before 1.0: voice messages, files, polls and collaboration cards are shown as a line of text;
-                        // play, download, vote and open are on the desktop and the phone web app for now.
-                        Text(p.preview.isEmpty ? "Message" : p.preview).font(.compass(16)).foregroundStyle(t.ink2)
-                        Text("Open it in Compass Music Player on your computer.").font(.compass(13)).foregroundStyle(t.ink3)
+                    } else {
+                        if let ref = p.img { photo(ref, w: p.imgW, h: p.imgH) }
+                        if let v = p.voiceInfo { MsgFileView(store: store, file: v, chatId: message.chatId, sender: sender) }
+                        if let f = p.fileInfo { MsgFileView(store: store, file: f, chatId: message.chatId, sender: sender) }
+                        if let poll = p.pollInfo { MsgPollView(store: store, message: message, poll: poll, votes: votes) }
+                        if let c = p.collabInfo { MsgCollabCard(store: store, collab: c, mine: mine) }
+                        if !p.text.isEmpty {
+                            MsgLinkedText(text: p.text)
+                            if let l = MsgLinkedText.shareId(p.text) { MsgLinkCardView(store: store, id: l.id, url: l.url) }
+                        }
+                        if p.text.isEmpty && p.img == nil && p.voiceInfo == nil && p.fileInfo == nil && p.pollInfo == nil && p.collabInfo == nil {
+                            Text(p.preview.isEmpty ? "This message cannot be shown on this phone." : p.preview).font(.compass(16)).foregroundStyle(t.ink2)
+                        }
                     }
                     HStack(spacing: 4) {
                         if message.edited != nil { Text("Edited").font(.compass(12)).foregroundStyle(t.ink3) }
@@ -1061,19 +1218,46 @@ private struct Bubble: View {
                 .padding(.horizontal, 13).padding(.vertical, 9)
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(mine ? t.sel : t.panel2))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(t.line, lineWidth: 1))
-                .contextMenu { if !p.text.isEmpty { Button { UIPasteboard.general.string = p.text } label: { Label("Copy", systemImage: "doc.on.doc") } } }
+                .contextMenu {
+                    if !p.deleted && !p.bad && chat?.state != "request" {
+                        Menu {
+                            ForEach(MessagesStore.reactionEmoji, id: \.self) { e in
+                                Button(e) { react(e) }
+                            }
+                        } label: { Label("React", systemImage: "face.smiling") }
+                    }
+                    if !p.text.isEmpty { Button { UIPasteboard.general.string = p.text } label: { Label("Copy", systemImage: "doc.on.doc") } }
+                    if let ref = p.img, let img = store.images[ref.id] {
+                        Button { UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil) } label: { Label("Save to Photos", systemImage: "square.and.arrow.down") }
+                    }
+                }
+                if !reactions.isEmpty {
+                    MsgReactions(store: store, chatId: message.chatId, messageId: message.id, chips: reactions, failed: failed)
+                }
             }
             if !mine { Spacer(minLength: 48) }
         }
+        .fullScreenCover(isPresented: Binding(get: { viewing != nil }, set: { if !$0 { viewing = nil } })) { if let img = viewing { MsgImageViewer(image: img) } }
     }
 
-    @ViewBuilder private func photo(_ ref: E2E.AttRef) -> some View {
+    private func react(_ e: String) {
+        Task {
+            do { try await store.react(message.chatId, to: message.id, e) }
+            catch { failed(FeedAPI.message(error, fallback: "The reaction was not sent. Please try again.")) }
+        }
+    }
+
+    @ViewBuilder private func photo(_ ref: E2E.AttRef, w: Int, h: Int) -> some View {
         if let img = store.images[ref.id] {
-            Image(uiImage: img).resizable().scaledToFit().frame(maxWidth: 240, maxHeight: 320).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Button { viewing = img } label: {
+                Image(uiImage: img).resizable().scaledToFit().frame(maxWidth: 240, maxHeight: 320).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain).accessibilityLabel("Photo. Opens full screen.")
         } else if store.imageFailed.contains(ref.id) {
-            Text("This photo could not be opened.").font(.compass(15)).italic().foregroundStyle(t.ink3)
+            Text("This photo could not be opened. Photos sent in chats are kept for one week.").font(.compass(15)).italic().foregroundStyle(t.ink3)
         } else {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel).frame(width: 200, height: 150)
+            let ratio = w > 0 && h > 0 ? max(0.5, min(2.4, CGFloat(w) / CGFloat(h))) : 4.0 / 3.0
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel).frame(width: 220, height: 220 / ratio)
                 .overlay { ProgressView() }
                 .onAppear { store.image(ref, chatId: message.chatId) }
         }

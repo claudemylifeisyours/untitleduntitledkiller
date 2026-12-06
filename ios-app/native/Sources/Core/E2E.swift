@@ -411,6 +411,26 @@ enum E2E {
 
     struct AttRef: Equatable, Sendable { var id: String; var k: String; var size: Int; var cs: Int; var hash: String; var type: String; var name: String }
 
+    /// shared/e2e.js ATTACHMENT_CHUNK: 1 MiB of plaintext a chunk.
+    static let attachmentChunk = 1 << 20
+
+    /// shared/e2e.js encryptAttachment: a fresh AES-256-GCM key per file, chunks of 1 MiB, each sealed with
+    /// iv = 8 zero bytes || chunk index (big-endian) and aad ctx('att', i, last). Upload `blob`; put `k`, `size`, `cs`
+    /// and `hash` (base64url SHA-256 of the blob) inside the encrypted message, next to the id the server gives.
+    static func encryptAttachment(_ data: Data, chunkSize: Int = attachmentChunk) throws -> (blob: Data, k: String, size: Int, cs: Int, hash: String) {
+        let raw = randomBytes(32), key = SymmetricKey(data: raw)
+        let src = Data(data), n = max(1, (src.count + chunkSize - 1) / chunkSize)
+        var out = Data(capacity: src.count + 16 * n)
+        for i in 0..<n {
+            let a = i * chunkSize, b = min(src.count, a + chunkSize)
+            var iv = Data(count: 12)
+            iv[8] = UInt8((i >> 24) & 0xff); iv[9] = UInt8((i >> 16) & 0xff); iv[10] = UInt8((i >> 8) & 0xff); iv[11] = UInt8(i & 0xff)
+            let box = try AES.GCM.seal(src.subdata(in: a..<b), using: key, nonce: try AES.GCM.Nonce(data: iv), authenticating: ctx(.s("att"), .i(i), .i(i == n - 1 ? 1 : 0)))
+            out.append(box.ciphertext); out.append(box.tag)
+        }
+        return (out, b64u(raw), src.count, chunkSize, b64u(sha256(out)))
+    }
+
     static func decryptAttachment(_ blob: Data, _ ref: AttRef) throws -> Data {
         guard ref.cs > 0, ref.size >= 0 else { throw Failure("The attachment is damaged.") }
         let src = Data(blob), n = max(1, (ref.size + ref.cs - 1) / ref.cs)
