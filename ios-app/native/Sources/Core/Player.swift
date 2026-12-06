@@ -83,6 +83,30 @@ struct QueueItem: Identifiable, Equatable {
         load(i)
     }
 
+    /// Shuffle on or off from the Music Player: the song playing stays, the rest is reshuffled (or put back in order).
+    func toggleShuffle() { shuffle.toggle(); if index >= 0 { makeOrder(start: index) } }
+    /// Off, then the whole queue, then this song.
+    func cycleRepeat() { repeatMode = repeatMode == .off ? .all : repeatMode == .all ? .one : .off }
+    /// Takes a song out of the queue (the Queue sheet). The song playing cannot be taken out.
+    func remove(at i: Int) {
+        guard queue.indices.contains(i), i != index else { return }
+        queue.remove(at: i); if i < index { index -= 1 }
+        makeOrder(start: index)
+    }
+    /// Moves songs in the queue (the Queue sheet's drag handles); the song playing keeps playing.
+    func move(from: IndexSet, to: Int) {
+        let playingId = current.map { _ in index }
+        var ids = Array(queue.indices); ids.move(fromOffsets: from, toOffset: to)
+        queue = ids.map { queue[$0] }
+        if let pi = playingId, let n = ids.firstIndex(of: pi) { index = n }
+        makeOrder(start: index)
+    }
+    /// Clears everything after the song playing.
+    func clearUpNext() {
+        guard queue.indices.contains(index) else { return }
+        queue = Array(queue[...index]); makeOrder(start: index)
+    }
+
     private func makeOrder(start: Int) {
         order = Array(queue.indices)
         if shuffle { order.removeAll { $0 == start }; order.shuffle(); order.insert(start, at: 0) }

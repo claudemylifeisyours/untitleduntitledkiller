@@ -94,12 +94,22 @@ struct PlayerView: View {
             }.padding(.top, 20)
 
             HStack(spacing: 0) {
+                // shuffle and repeat at the ends, as on the web app's player (lit when on)
+                Button { UISelectionFeedbackGenerator().selectionChanged(); p.toggleShuffle() } label: {
+                    Image(systemName: "shuffle").font(.system(size: 17, weight: .bold)).foregroundStyle(p.shuffle ? t.ink : t.ink3)
+                }.buttonStyle(.plain).frame(width: 44, height: 44).accessibilityLabel(p.shuffle ? "Shuffle on" : "Shuffle off")
+                Spacer()
                 Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
                 Spacer()
                 Button { p.toggle() } label: { if p.waiting { ProgressView() } else { PlayPauseIcon(playing: p.playing, font: .system(size: 30)) } }.buttonStyle(.key(76, silver: true))
                 Spacer()
                 Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
-            }.padding(.horizontal, 26).padding(.top, 16)
+                Spacer()
+                Button { UISelectionFeedbackGenerator().selectionChanged(); p.cycleRepeat() } label: {
+                    Image(systemName: p.repeatMode == .one ? "repeat.1" : "repeat").font(.system(size: 17, weight: .bold)).foregroundStyle(p.repeatMode == .off ? t.ink3 : t.ink)
+                }.buttonStyle(.plain).frame(width: 44, height: 44)
+                    .accessibilityLabel(p.repeatMode == .off ? "Repeat off" : p.repeatMode == .all ? "Repeat all" : "Repeat this song")
+            }.padding(.horizontal, 4).padding(.top, 16)
         }
         .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 20)
         // the cover's glow is Crystal's only (Movie and Classic ignore the wash)
@@ -247,10 +257,20 @@ struct QueueSheet: View {
                             if i == p.index { Image(systemName: "speaker.wave.2.fill").foregroundStyle(t.ink) }
                         }
                     }.listRowBackground(Color.clear)
+                    .deleteDisabled(i == p.index)
                 }
+                // swipe a song left to take it out; drag the handles to change the order (as on the web app)
+                .onDelete { set in for i in set.sorted(by: >) { p.remove(at: i) } }
+                .onMove { from, to in p.move(from: from, to: to) }
             }
             .scrollContentBackground(.hidden)
             .navigationTitle("Queue").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Clear") { p.clearUpNext() }.disabled(p.queue.count <= max(0, p.index) + 1)
+                }
+                ToolbarItem(placement: .topBarLeading) { EditButton() }
+            }
         }
         .presentationDetents([.medium, .large])
     }
