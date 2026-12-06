@@ -237,7 +237,7 @@
       const t = c.querySelector('.tv-title span'); if (t && !t.querySelector('.seal') && typeof cdD !== 'undefined' && cdD && isVer(cdD.key)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>');
       c.querySelectorAll('.cdg-i[data-cdk] .jc:not(.vin)').forEach(j => { if (j.querySelector('.tv-disc')) return; const a = j.querySelector('.jc-art'), bg = a && a.style.backgroundImage;
         j.insertAdjacentHTML('afterbegin', '<i class="tv-disc"' + (bg ? ' style="--art:' + bg.replace(/"/g, "'") + '"' : '') + '></i>'); discOn(j.querySelector('.tv-disc'), j.closest('[data-cdk]').dataset.cdk); });
-      c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { const t = b.querySelector('b'); if (t && !t.querySelector('.tv-seal') && isVer(b.dataset.cdk)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>'); }); }
+      c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { const t = b.querySelector('b'); if (t && !t.querySelector('.tv-seal') && isVer(b.dataset.cdk)) t.insertAdjacentHTML('beforeend', '\u00a0<i class="tv-seal" title="Verified">' + SEAL() + '</i>'); }); }
     new MutationObserver(seals).observe(cd(), { childList: true, subtree: true }); /* the Library repaints its grid on its own (chips, search) */
 
     /* the build in Settings, so you can tell which one is installed */

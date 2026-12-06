@@ -142,9 +142,10 @@ html.tv #cd .cdg-f .chip:focus { transform: scale(1.1); }
 /* ---------- the player, laid out like the desktop's (owner's screenshot) ---------- */
 html.tv #cd:not(.grid-on) { right: 36vw !important; }
 html.tv #cd .tv-side { position: absolute; left: calc(100% + 1vw); width: calc(35vw - var(--tvx)); top: 2%; bottom: 7%; z-index: 3; display: flex; flex-direction: column; gap: 12px; }
-html.tv #cd .tv-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 10px; flex: none; }
+html.tv #cd .tv-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 6px; flex: none; }
+html.tv #cd .tv-head .tv-seal { display: inline-block; vertical-align: -2px; white-space: nowrap; } html.tv #cd .tv-head .tv-seal svg { width: 18px; height: 18px; }
 html.tv #cd .tv-head .tv-title { position: static !important; min-width: 0; text-align: center !important; width: auto !important; }
-html.tv #cd .tv-head .tv-title span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 22px; line-height: 1.2; white-space: normal; }
+html.tv #cd .tv-head .tv-title span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 20px; line-height: 1.2; white-space: normal; }
 html.tv #cd .tv-head .tv-title span + span { display: block; font-size: 15px; margin-top: 3px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.tv #cd .tv-head button { flex: none; width: 40px; height: 40px; border-radius: 50% !important; display: grid; place-items: center; color: var(--ink); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
 html.tv #cd .tv-head button svg { width: 20px; height: 20px; }
