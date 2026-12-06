@@ -22,7 +22,7 @@ struct ProfilePosts: View {
             HStack {
                 Text("Posts").font(.compass(18, .bold)).foregroundStyle(t.ink)
                 Spacer()
-                if isMe {
+                if isMe && !handle.isEmpty {
                     Button { composing = true } label: {
                         HStack(spacing: 7) { Image(systemName: "square.and.pencil").font(.system(size: 15, weight: .semibold)); Text("New post").font(.compass(15, .bold)) }
                     }.buttonStyle(.silver)
@@ -38,7 +38,7 @@ struct ProfilePosts: View {
             }
             ForEach(posts) { p in
                 PostCard(post: p, changed: update, onOpen: { thread = FeedPostRef(id: p.id) }, own: isMe,
-                         removed: { id in posts.removeAll { $0.id == id } })
+                         removed: { id in posts.removeAll { $0.id == id } }, hostHandle: handle)
                     .onAppear { if p.id == posts.last?.id { Task { await more() } } }
             }
             if loading && !posts.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(12) }

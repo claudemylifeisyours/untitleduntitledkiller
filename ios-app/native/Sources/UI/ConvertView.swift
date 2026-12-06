@@ -63,10 +63,10 @@ struct ConvertView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("Convert").font(.compass(26, .bold))
+            Text("Convert").font(.compass(22, .bold))
             Spacer()
             Button { close() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .bold)) }
-                .buttonStyle(.key(42)).accessibilityLabel("Close")
+                .buttonStyle(.key(44)).accessibilityLabel("Close")
         }
     }
 
@@ -107,7 +107,7 @@ struct ConvertView: View {
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(t.ink3)
             }
-            .padding(.horizontal, 12).frame(height: 44).slot(10)
+            .padding(.horizontal, 12).frame(height: 44).slot()
         }
         .frame(maxWidth: .infinity)
     }
@@ -179,7 +179,7 @@ struct ConvertView: View {
                             }
                             .buttonStyle(.key).accessibilityValue(x.pin ? "Saved: stays at the top" : "Not saved")
                             Button { removeHistory(x) } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)) }
-                                .buttonStyle(.key(34)).accessibilityLabel("Remove " + (x.title.isEmpty ? x.file : x.title) + " from the history")
+                                .buttonStyle(.key(44)).accessibilityLabel("Remove " + (x.title.isEmpty ? x.file : x.title) + " from the history")
                         }
                         .padding(.horizontal, 12).padding(.vertical, 9)
                         if x.id != L.last?.id { Rectangle().fill(t.line).frame(height: 1).padding(.leading, 12) }
@@ -282,7 +282,7 @@ struct ConvertView: View {
                     try? FileManager.default.removeItem(at: src)
                 } catch {
                     if f.on || error is CancellationError { items[i].state = .waiting; stopped = true; try? FileManager.default.removeItem(at: dst); break }
-                    items[i].state = .failed(error.localizedDescription)
+                    items[i].state = .failed(FeedAPI.message(error, fallback: "This file could not be converted."))
                 }
                 try? FileManager.default.removeItem(at: dst)
             }
@@ -447,9 +447,9 @@ enum ConvertHistory {
     }
     static func ago(_ at: Double) -> String {
         let d = Date().timeIntervalSince1970 * 1000 - at
-        if d < 60_000 { return "just now" }
-        if d < 3_600_000 { return "\(Int(d / 60_000)) min ago" }
-        if d < 86_400_000 { return "\(Int(d / 3_600_000)) h ago" }
+        if d < 60_000 { return "Just now" }
+        if d < 3_600_000 { let n = Int(d / 60_000); return n == 1 ? "1 minute ago" : "\(n) minutes ago" }
+        if d < 86_400_000 { let n = Int(d / 3_600_000); return n == 1 ? "1 hour ago" : "\(n) hours ago" }
         return Date(timeIntervalSince1970: at / 1000).formatted(.dateTime.month(.abbreviated).day())
     }
 }

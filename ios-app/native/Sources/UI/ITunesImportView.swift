@@ -6,6 +6,8 @@ struct ITunesImportView: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
+    /// Called once albums have come in (Import Album then closes too); not called on Cancel.
+    var done: () -> Void = {}
     @State private var albums: [ITunesLibrary.Album]?
     @State private var denied = false
     @State private var chosen: Set<UInt64> = []
@@ -82,9 +84,9 @@ struct ITunesImportView: View {
                 do {
                     _ = try await ITunesLibrary.importAlbum(a, lib: lib) { s in busy = picks.count > 1 ? "\(a.title) (\(n + 1) of \(picks.count)): \(s)" : s }
                     chosen.remove(a.id)
-                } catch { self.error = "\(a.title): \(error.localizedDescription)"; busy = nil; await lib.load(); return }
+                } catch { self.error = a.title + ": " + FeedAPI.message(error, fallback: "This album could not be imported. Please try again."); busy = nil; await lib.load(); return }
             }
-            busy = nil; await lib.load(); dismiss()
+            busy = nil; await lib.load(); done(); dismiss()
         }
     }
 }

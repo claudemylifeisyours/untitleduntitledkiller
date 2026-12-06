@@ -193,6 +193,10 @@ struct MsgThread: Equatable {
     @Published var people: [String: MsgPerson] = [:]
     @Published var names: [String: String] = [:]
     @Published var images: [String: UIImage] = [:]
+    /// Photos that could not be fetched or decrypted (attachment ids): they show a line of text instead of spinning.
+    @Published var imageFailed: Set<String> = []
+    /// The first inbox answer has come (or failed): until then the list shows a spinner, not "No conversations yet."
+    @Published var listLoaded = false
     @Published var changedKeys: Set<String> = []
     @Published var open: String?
 
@@ -232,6 +236,7 @@ struct MsgThread: Equatable {
     func start() async {
         guard let u = Auth.shared.user else { stage = .failed("Sign in to your Compass account to use Messages."); return }
         if stage == .ready && uid == u.uid { startPolling(); return }
+        if uid != u.uid { listLoaded = false }
         uid = u.uid
         stage = .busy("Opening your messages…")
         do {
@@ -249,7 +254,7 @@ struct MsgThread: Equatable {
             }
             await loadBackupInfo()
             stage = backup.exists && !backup.locked ? .pin : .locked
-        } catch { stage = .failed(error.localizedDescription) }
+        } catch { stage = .failed(FeedAPI.message(error, fallback: "Messages could not be opened. Check your connection and try again.")) }
     }
 
     func stop() { poll?.cancel(); poll = nil; closeSocket() }
@@ -311,7 +316,7 @@ struct MsgThread: Equatable {
             resetting = false; pinError = nil
             await loadBackupInfo()
             ready()
-        } catch { pinError = error.localizedDescription; stage = .new }
+        } catch { pinError = FeedAPI.message(error, fallback: "Messages could not be turned on. Please try again."); stage = .new }
     }
 
     func askReset() { resetting = true; pinError = nil; stage = .new }
@@ -341,7 +346,7 @@ struct MsgThread: Equatable {
             try await registerDevice()
             pinError = nil
             ready()
-        } catch { pinError = error.localizedDescription; stage = .pin }
+        } catch { pinError = FeedAPI.message(error, fallback: "Your messages could not be unlocked. Please try again."); stage = .pin }
     }
 
     /// Set (or change) the messages PIN: the identity, encrypted under the PIN, goes to PUT /v1/msg/backup.
@@ -479,6 +484,7 @@ struct MsgThread: Equatable {
         do { inbox = try await API.call("/v1/msg/chats?box=inbox&device=\(d)" + (full || since == 0 ? "" : "&since=\(Int64(since))"), as: ChatList.self) }
         catch let e as API.Failure where e.message.localizedCaseInsensitiveContains("Register this device") { try? await registerDevice() }
         catch { }
+        listLoaded = true
         var reqs: ChatList?
         if both { reqs = try? await API.call("/v1/msg/chats?box=requests&device=\(d)", as: ChatList.self) }
         if let a = inbox {
@@ -538,7 +544,7 @@ struct MsgThread: Equatable {
         let r: MsgList
         do { r = try await API.call("/v1/msg/chats/\(chatId)/messages?device=\(enc(dev.id))&\(q)", as: MsgList.self) }
         catch {
-            if !th.loaded { th.error = error.localizedDescription; threads[chatId] = th }
+            if !th.loaded { th.error = FeedAPI.message(error, fallback: "This conversation could not be loaded. Please try again."); threads[chatId] = th }
             return
         }
         let c = chat(chatId)
@@ -667,13 +673,13 @@ struct MsgThread: Equatable {
     // MARK: photos (encrypted attachments)
 
     func image(_ ref: E2E.AttRef, chatId: String) {
-        guard images[ref.id] == nil, !imageBusy.contains(ref.id) else { return }
+        guard images[ref.id] == nil, !imageBusy.contains(ref.id), !imageFailed.contains(ref.id) else { return }
         imageBusy.insert(ref.id)
         Task {
             defer { imageBusy.remove(ref.id) }
-            guard let blob = try? await API.raw("/v1/msg/chats/\(chatId)/att/\(ref.id)") else { return }
+            guard let blob = try? await API.raw("/v1/msg/chats/\(chatId)/att/\(ref.id)") else { imageFailed.insert(ref.id); return }
             let data = try? await Task.detached(priority: .utility) { try E2E.decryptAttachment(blob, ref) }.value
-            if let data, let img = UIImage(data: data) { images[ref.id] = img }
+            if let data, let img = UIImage(data: data) { images[ref.id] = img } else { imageFailed.insert(ref.id) }
         }
     }
 
@@ -764,7 +770,7 @@ private struct ChatAvatar: View {
         ZStack {
             Circle().fill(Color(hex: 0x3a4660))
             Image(systemName: s).font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(.white)
-        }.frame(width: size, height: size).overlay(Circle().stroke(Color.white.opacity(0.2)))
+        }.frame(width: size, height: size).overlay(Circle().stroke(t.line)) // a theme edge: white vanished in light mode
     }
 }
 
@@ -805,11 +811,15 @@ private struct ChatListView: View {
             if let e = savedError { Text(e).font(.compass(15)).foregroundStyle(t.danger).padding(.horizontal, 16).padding(.bottom, 8) }
 
             let list = store.list()
-            if list.isEmpty {
+            if list.isEmpty && !store.listLoaded {
+                Spacer()
+                ProgressView()
+                Spacer()
+            } else if list.isEmpty {
                 Spacer()
                 VStack(spacing: 10) {
                     Image(systemName: store.box == .inbox ? "bubble.left.and.bubble.right" : "tray").font(.system(size: 40, weight: .regular)).foregroundStyle(t.ink3)
-                    Text(store.box == .inbox ? "No conversations yet" : "No message requests").font(.compass(19, .bold))
+                    Text(store.box == .inbox ? "No conversations yet." : "No message requests.").font(.compass(19, .bold))
                     Text(store.box == .inbox ? "Start one with New message. Messages are end-to-end encrypted: only you and the people you talk to can read them."
                          : "Messages from people you do not follow arrive here first.")
                         .font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center).padding(.horizontal, 36)
@@ -832,7 +842,7 @@ private struct ChatListView: View {
         savedError = nil
         Task {
             do { let id = try await store.savedMessages(); store.openChat(id) }
-            catch { savedError = error.localizedDescription }
+            catch { savedError = FeedAPI.message(error, fallback: "Saved Messages could not be opened. Please try again.") }
         }
     }
 }
@@ -845,7 +855,7 @@ private struct ChatRow: View {
         let unread = chat.muted == true ? 0 : (chat.unread ?? 0)
         let preview: String = {
             if store.typing(chat) { return "typing…" }
-            guard let l = chat.last else { return chat.kind == "self" ? "Notes to yourself, on all your devices" : "No messages yet" }
+            guard let l = chat.last else { return chat.kind == "self" ? "Notes to yourself, on all your devices." : "No messages yet." }
             guard let p = store.plain(of: l) else { return "Decrypting…" }
             let who = chat.isGroup && l.sender != nil && !p.deleted && !p.bad ? store.who(chat, l.sender) + ": " : (l.sender == store.me && !p.deleted && !p.bad ? "You: " : "")
             return who + p.preview
@@ -968,7 +978,7 @@ private struct ConversationView: View {
                 .font(.compass(17)).lineLimit(1...6)
                 .focused($focused)
                 .padding(.horizontal, 16).padding(.vertical, 11)
-                .slot(22)
+                .slot()
                 .onChange(of: draft) { _, v in if !v.isEmpty { store.typed(in: chatId) } }
             Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)) }
                 .buttonStyle(.key(44, silver: true))
@@ -1002,7 +1012,7 @@ private struct ConversationView: View {
         sending.append(text)
         Task {
             do { try await store.send(text, to: chatId) }
-            catch { self.error = "The message was not sent: " + error.localizedDescription; if draft.isEmpty { draft = text } }
+            catch { self.error = FeedAPI.message(error, fallback: "The message was not sent. Please try again."); if draft.isEmpty { draft = text } }
             if let i = sending.firstIndex(of: text) { sending.remove(at: i) }
         }
     }
@@ -1042,7 +1052,7 @@ private struct Bubble: View {
                         Text("Open it in Compass Music Player on your computer.").font(.compass(13)).foregroundStyle(t.ink3)
                     }
                     HStack(spacing: 4) {
-                        if message.edited != nil { Text("edited").font(.compass(12)).foregroundStyle(t.ink3) }
+                        if message.edited != nil { Text("Edited").font(.compass(12)).foregroundStyle(t.ink3) }
                         Text(msgDate(message.at).formatted(date: .omitted, time: .shortened)).font(.compass(12)).foregroundStyle(t.ink3)
                     }.frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -1058,6 +1068,8 @@ private struct Bubble: View {
     @ViewBuilder private func photo(_ ref: E2E.AttRef) -> some View {
         if let img = store.images[ref.id] {
             Image(uiImage: img).resizable().scaledToFit().frame(maxWidth: 240, maxHeight: 320).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        } else if store.imageFailed.contains(ref.id) {
+            Text("This photo could not be opened.").font(.compass(15)).italic().foregroundStyle(t.ink3)
         } else {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel).frame(width: 200, height: 150)
                 .overlay { ProgressView() }
@@ -1141,7 +1153,7 @@ private struct MessagesSetupView: View {
                 .font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center)
             SecureField("Messages PIN", text: $pin)
                 .font(.compass(20)).keyboardType(.numberPad).textContentType(.password).multilineTextAlignment(.center)
-                .padding(.vertical, 12).padding(.horizontal, 16).slot(12)
+                .padding(.vertical, 12).padding(.horizontal, 16).slot()
                 .onSubmit(unlock)
             errorText
             Text(store.tries(store.backup.triesLeft) + " left. After 10 wrong PINs the backup locks.").font(.compass(14)).foregroundStyle(t.ink3)
@@ -1189,22 +1201,22 @@ private struct MessagesPinSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(store.hasPin ? "Change the messages PIN" : "Set a messages PIN").font(.compass(21, .bold))
+                Text(store.hasPin ? "Change the messages PIN" : "Set a messages PIN").font(.compass(22, .bold))
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(38)).accessibilityLabel("Cancel")
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Cancel")
             }
             Text("Use 4 to 12 digits. You will need this PIN to read your messages on another phone or computer. Compass cannot recover it.")
                 .font(.compass(16)).foregroundStyle(t.ink2)
             SecureField("PIN", text: $a).font(.compass(19)).keyboardType(.numberPad).textContentType(.newPassword)
-                .padding(.vertical, 12).padding(.horizontal, 16).slot(12)
+                .padding(.vertical, 12).padding(.horizontal, 16).slot()
             SecureField("PIN again", text: $b).font(.compass(19)).keyboardType(.numberPad).textContentType(.newPassword)
-                .padding(.vertical, 12).padding(.horizontal, 16).slot(12)
+                .padding(.vertical, 12).padding(.horizontal, 16).slot()
             if let e = error { Text(e).font(.compass(15)).foregroundStyle(t.danger) }
             Button(busy ? "Saving…" : "Save PIN", action: save).buttonStyle(.silver).frame(maxWidth: .infinity).disabled(busy)
             Spacer()
         }
         .padding(20)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 
     private func save() {
@@ -1213,7 +1225,7 @@ private struct MessagesPinSheet: View {
         busy = true; error = nil
         Task {
             do { try await store.setPin(a); dismiss() }
-            catch { self.error = "The PIN was not saved: " + error.localizedDescription; busy = false }
+            catch { self.error = FeedAPI.message(error, fallback: "The PIN was not saved. Please try again."); busy = false }
         }
     }
 }
@@ -1237,9 +1249,9 @@ private struct NewMessageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("New message").font(.compass(21, .bold))
+                Text("New message").font(.compass(22, .bold))
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(38)).accessibilityLabel("Cancel")
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Cancel")
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink3)
@@ -1247,7 +1259,7 @@ private struct NewMessageSheet: View {
                     .font(.compass(17)).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
                     .submitLabel(.go).onSubmit(submit)
             }
-            .padding(.horizontal, 14).padding(.vertical, 12).slot(12)
+            .padding(.horizontal, 14).padding(.vertical, 12).slot()
             if let e = error { Text(e).font(.compass(15)).foregroundStyle(t.danger) }
             ScrollView {
                 VStack(spacing: 2) {
@@ -1257,7 +1269,7 @@ private struct NewMessageSheet: View {
                                 ZStack { Circle().fill(Color(hex: 0x3a4660)); Image(systemName: "bookmark.fill").font(.system(size: 18)).foregroundStyle(.white) }.frame(width: 44, height: 44)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Saved Messages").font(.compass(17, .bold))
-                                    Text("Encrypted notes to yourself").font(.compass(14)).foregroundStyle(t.ink3)
+                                    Text("Encrypted notes to yourself.").font(.compass(14)).foregroundStyle(t.ink3)
                                 }
                                 Spacer()
                             }.padding(.vertical, 8).contentShape(Rectangle())
@@ -1293,9 +1305,16 @@ private struct NewMessageSheet: View {
         guard !q.isEmpty else { results = []; searched = false; return }
         try? await Task.sleep(nanoseconds: 220_000_000)
         guard !Task.isCancelled else { return }
-        let r = try? await API.call("/v1/search?type=users&q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? q), as: Reply.self)
-        guard !Task.isCancelled, query.trimmingCharacters(in: .whitespaces) == q else { return }
-        results = r?.users ?? []; searched = true
+        do {
+            let r = try await API.call("/v1/search?type=users&q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? q), as: Reply.self)
+            guard !Task.isCancelled, query.trimmingCharacters(in: .whitespaces) == q else { return }
+            results = r.users ?? []; searched = true; error = nil
+        } catch {
+            // a newer search replaced this one: say nothing
+            guard !Task.isCancelled, query.trimmingCharacters(in: .whitespaces) == q else { return }
+            results = []; searched = false
+            self.error = "People could not be searched. Check your connection and try again."
+        }
     }
 
     /// Enter: the typed @username, or the first person found when what was typed is not a username.
@@ -1311,7 +1330,7 @@ private struct NewMessageSheet: View {
         busy = true; error = nil
         Task {
             do { let id = try await store.startChat(with: handle); dismiss(); store.openChat(id) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = FeedAPI.message(error, fallback: "The conversation could not be started. Please try again.") }
             busy = false
         }
     }
@@ -1320,7 +1339,7 @@ private struct NewMessageSheet: View {
         busy = true; error = nil
         Task {
             do { let id = try await store.savedMessages(); dismiss(); store.openChat(id) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = FeedAPI.message(error, fallback: "Saved Messages could not be opened. Please try again.") }
             busy = false
         }
     }

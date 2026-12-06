@@ -13,6 +13,8 @@ struct NotificationsView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var open: FeedPostRef?
+    /// Someone's profile, opened from their picture or from a follow.
+    @State private var person: NoteProfileRef?
     /// Requests answered here: uid → "approve" or "deny".
     @State private var answered: [String: String] = [:]
     @State private var answering: String?
@@ -20,9 +22,9 @@ struct NotificationsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Notifications").font(.compass(24, .bold))
+                Text("Notifications").font(.compass(22, .bold))
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(38)).accessibilityLabel("Close")
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Close")
             }
             .padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 12)
             ScrollView {
@@ -49,6 +51,7 @@ struct NotificationsView: View {
         .presentationDragIndicator(.visible)
         .task { if !loaded { await load(more: false) } }
         .sheet(item: $open) { r in PostThreadView(id: r.id).compassSheet() }
+        .sheet(item: $person) { r in ProfileView(handle: r.handle).compassSheet() }
     }
 
     private func note(_ s: String, symbol: String) -> some View {
@@ -63,6 +66,8 @@ struct NotificationsView: View {
         HStack(alignment: .top, spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
                 FeedAvatar(url: n.who.avatar, name: n.who.display, size: 44)
+                    .contentShape(Circle())
+                    .onTapGesture { if !n.who.handle.isEmpty { person = NoteProfileRef(handle: n.who.handle) } }
                 IconKey(symbol: n.symbol, size: 22, tint: n.kind == "like" ? Color(hex: 0xff3b5c) : nil).offset(x: 5, y: 5)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -75,13 +80,21 @@ struct NotificationsView: View {
                 if n.kind == "request", let uid = n.who.uid { requestKeys(uid) }
             }
             Spacer(minLength: 0)
-            if n.postId != nil { Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(t.ink3).padding(.top, 14) }
+            if n.postId != nil || opensProfile(n) { Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(t.ink3).padding(.top, 14) }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .compassSurface(RoundedRectangle(cornerRadius: 14, style: .continuous), theme: t, fill: t.panel)
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .onTapGesture { if let id = n.postId { open = FeedPostRef(id: id) } }
-        .accessibilityAddTraits(n.postId != nil ? .isButton : [])
+        .onTapGesture {
+            if let id = n.postId { open = FeedPostRef(id: id) }
+            else if opensProfile(n) { person = NoteProfileRef(handle: n.who.handle) }
+        }
+        .accessibilityAddTraits(n.postId != nil || opensProfile(n) ? .isButton : [])
+    }
+
+    /// A follow (or a follow request) opens the follower's profile.
+    private func opensProfile(_ n: FeedNote) -> Bool {
+        (n.kind == "follow" || n.kind == "request") && !n.who.handle.isEmpty
     }
 
     @ViewBuilder private func requestKeys(_ uid: String) -> some View {
@@ -118,7 +131,7 @@ struct NotificationsView: View {
         if more, let c = next { path += "?cursor=" + (c.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? c) }
         do {
             let r: FeedNotes = try await API.call(path)
-            if more { let have = Set(items.map(\.id)); items += r.items.filter { !have.contains($0.id) } } else { items = r.items; answered = [:] }
+            if more { let have = Set(items.map(\.id)); items += r.items.filter { !have.contains($0.id) } } else { items = r.items }
             next = r.next; error = nil
         } catch {
             self.error = FeedAPI.message(error, fallback: "Notifications could not be loaded.")
@@ -126,6 +139,9 @@ struct NotificationsView: View {
         loading = false; loaded = true
     }
 }
+
+/// A profile to open in its own sheet, by username.
+struct NoteProfileRef: Identifiable, Hashable { var handle: String; var id: String { handle } }
 
 struct FeedNotes: Decodable {
     var items: [FeedNote]

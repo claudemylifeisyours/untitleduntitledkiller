@@ -82,7 +82,7 @@ struct MyProfile: Codable, Equatable {
             let r: Reply = try await API.call("/v1/me/profile")
             keep(r.profile, uid: uid); error = nil
         } catch {
-            self.error = "The profile could not be loaded from the Compass server. " + error.localizedDescription
+            self.error = FeedAPI.message(error, fallback: "The profile could not be loaded from the Compass server. Please try again.")
         }
     }
 
@@ -352,6 +352,12 @@ struct PublicLibrarySetting: View {
             }
             .disabled(busy || store.profile == nil)
             if let error { Text(error).font(.compass(14)).foregroundStyle(t.danger) }
+            // The profile did not load, so the switch cannot be used: say so, with a way to try again.
+            if store.profile == nil, !store.loading, let e = store.error {
+                Text(e).font(.compass(14)).foregroundStyle(t.danger).fixedSize(horizontal: false, vertical: true)
+                Button("Try again") { Task { await store.load(force: true); on = store.profile?.showCollection ?? true } }
+                    .font(.compass(15, .bold)).buttonStyle(.key)
+            }
         }
         .task { await store.load(); on = store.profile?.showCollection ?? true }
         .onChange(of: store.profile?.showCollection) { _, v in if !busy, let v { on = v } }
@@ -362,7 +368,7 @@ struct PublicLibrarySetting: View {
         on = v; busy = true; error = nil
         Task {
             do { try await store.setShowCollection(v) }
-            catch { on = was; self.error = "The setting could not be saved. " + error.localizedDescription }
+            catch { on = was; self.error = FeedAPI.message(error, fallback: "The setting could not be saved. Please try again.") }
             busy = false
         }
     }
@@ -431,7 +437,7 @@ struct DigitalTileView: View {
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { Cover(url: tile.cover) }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.08)))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(t.line))
                 .padding(.bottom, 5)
             title.lineLimit(2).fixedSize(horizontal: false, vertical: true)
             if !tile.artist.isEmpty {
@@ -502,6 +508,7 @@ struct ProfileView: View {
     @State private var otherError: String?
     @State private var otherLoading = false
     @State private var moreLoading = false
+    @State private var moreError: String?
 
     init(uid: String? = nil, handle: String? = nil) { self.uid = uid; self.handle = handle }
 
@@ -632,6 +639,9 @@ struct ProfileView: View {
                             Group { if moreLoading { ProgressView() } else { Text("Show more").font(.compass(16, .bold)) } }.frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.key).disabled(moreLoading)
+                        if let e = moreError {
+                            Text(e).font(.compass(14)).foregroundStyle(t.danger).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
             }
@@ -710,13 +720,13 @@ struct ProfileView: View {
             otherOnline = x.activity?.online ?? false
             otherError = nil
         } catch {
-            otherError = "The profile could not be loaded from the Compass server. " + error.localizedDescription
+            otherError = FeedAPI.message(error, fallback: "The profile could not be loaded from the Compass server. Please try again.")
         }
     }
 
     private func loadMore() async {
         guard let h = other?.handle ?? wantedHandle, let next = otherNext else { return }
-        moreLoading = true; defer { moreLoading = false }
+        moreLoading = true; moreError = nil; defer { moreLoading = false }
         let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
         let cur = next.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? next
         do {
@@ -726,7 +736,7 @@ struct ProfileView: View {
             otherTiles += (page.items ?? []).map(\.tile).filter { !have.contains($0.id) }
             otherNext = page.next
         } catch {
-            otherError = "More albums could not be loaded. " + error.localizedDescription
+            moreError = FeedAPI.message(error, fallback: "More albums could not be loaded. Please try again.")
         }
     }
 
@@ -771,7 +781,7 @@ private struct ProfileTabs: View {
     }
     private func item(_ v: ProfileTab, _ title: String) -> some View {
         Button { withAnimation(.easeOut(duration: 0.18)) { tab = v } } label: {
-            Text(title).font(.compass(15.5, .bold)).foregroundStyle(tab == v ? t.panel : t.ink2)
+            Text(title).font(.compass(15.5, .bold)).foregroundStyle(tab == v ? t.bg : t.ink2)
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity).frame(height: 38)
                 .background { if tab == v { Capsule().fill(t.ink).matchedGeometryEffect(id: "pill", in: ns) } }

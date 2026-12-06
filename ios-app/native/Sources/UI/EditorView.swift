@@ -50,6 +50,7 @@ struct EditorView: View {
                         }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 20)
                     }
                     .scrollDisabled(drag != nil)
+                    .scrollDismissesKeyboard(.interactively)
                     footer
                 }
             }
@@ -91,15 +92,19 @@ struct EditorView: View {
                     Text(edT(m.head)).font(.compass(24, .bold).monospacedDigit()).foregroundStyle(t.ink)
                     LCD(text: "of " + edT(m.dur), size: 13)
                 }
-                Spacer(minLength: 6)
-                Button("Auto-trim silence") { m.autoTrim() }.buttonStyle(.key).disabled(m.busy != nil)
+                Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
                 Text("Zoom").font(.compass(13, .bold)).foregroundStyle(t.ink3)
-                Button { m.zoom(2) } label: { Image(systemName: "minus").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(40)).accessibilityLabel("Zoom out")
-                Button { m.zoom(0.5) } label: { Image(systemName: "plus").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(40)).accessibilityLabel("Zoom in")
+                Button { m.zoom(2) } label: { Image(systemName: "minus").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Zoom out")
+                Button { m.zoom(0.5) } label: { Image(systemName: "plus").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Zoom in")
                 Button("Fit") { m.fit() }.buttonStyle(.key)
                 Button("Selection") { m.zoomSelection() }.buttonStyle(.key)
+                Spacer(minLength: 0)
+            }
+            // its own row, so the rows above fit a 375-point screen
+            HStack {
+                Button("Auto-trim silence") { m.autoTrim() }.buttonStyle(.key).disabled(m.busy != nil)
                 Spacer(minLength: 0)
             }
         }
@@ -169,17 +174,20 @@ struct EditorView: View {
     private var splitCard: some View {
         card("Split", hint: "Move the playhead, add a split point, then split. Each part becomes its own song next to this one.") {
             if m.splits.isEmpty {
-                Text("No split points yet").font(.compass(14)).foregroundStyle(t.ink3)
+                Text("No split points yet.").font(.compass(14)).foregroundStyle(t.ink3)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Array(m.splits.enumerated()), id: \.offset) { i, x in
                             HStack(spacing: 6) {
                                 Text(edT(x)).font(.compass(14, .bold).monospacedDigit())
-                                Button { m.removeSplit(i) } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                                    .buttonStyle(.plain).accessibilityLabel("Remove split point " + edT(x))
+                                Button { m.removeSplit(i) } label: {
+                                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
+                                        .frame(width: 44, height: 34).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain).accessibilityLabel("Remove split point " + edT(x))
                             }
-                            .padding(.horizontal, 12).frame(height: 34).slot(10)
+                            .padding(.leading, 12).frame(height: 34).slot()
                         }
                     }
                 }
@@ -329,7 +337,7 @@ private struct EditorTimeField: View {
                 .font(.compass(17, .bold).monospacedDigit())
                 .keyboardType(.numbersAndPunctuation).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .focused($focus).submitLabel(.done)
-                .padding(.horizontal, 12).frame(height: 44).slot(10)
+                .padding(.horizontal, 12).frame(height: 44).slot()
                 .onSubmit(apply)
                 .onChange(of: focus) { _, on in if !on { apply() } }
                 .accessibilityLabel(label + " time, minutes and seconds")
@@ -357,7 +365,14 @@ private struct EditorNumberField: View {
                 .font(.compass(17, .bold).monospacedDigit())
                 .keyboardType(.decimalPad)
                 .focused($focus)
-                .padding(.horizontal, 12).frame(height: 44).slot(10)
+                .padding(.horizontal, 12).frame(height: 44).slot()
+                // the decimal pad has no Return key: Done closes it (leaving the field applies the number)
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { focus = false }.font(.compass(17, .bold))
+                    }
+                }
                 .onSubmit(apply)
                 .onChange(of: focus) { _, on in if !on { apply() } }
         }
@@ -452,8 +467,10 @@ private struct EditorNumberField: View {
             inT = 0; outT = dur; head = 0; t0 = 0; span = max(0.02, dur)
             makeEngine()
             phase = .ready
+        } catch let e as API.Failure where e.status == 404 && e.message == "This song is not in your cloud yet." {
+            phase = .failed(e.message) // written by fetch below
         } catch {
-            phase = .failed(error.localizedDescription)
+            phase = .failed(FeedAPI.message(error, fallback: "The song could not be opened for editing. Please try again."))
         }
     }
 
@@ -528,7 +545,7 @@ private struct EditorNumberField: View {
         do {
             try AVAudioSession.sharedInstance().setActive(true)
             if !e.isRunning { try e.start() }
-        } catch { say("Playback could not start: " + error.localizedDescription); return }
+        } catch { say("Playback could not start. Please try again."); return }
         Player.shared.pause()
         applyParams()
         gen += 1; let g = gen, me = self
@@ -668,7 +685,7 @@ private struct EditorNumberField: View {
                 shutdown(); done()
             } catch {
                 busy = nil; progress = nil; cancellable = false
-                if error is CancellationError { say("Cancelled.") } else { say("That did not save. " + error.localizedDescription) }
+                if error is CancellationError { say("Cancelled.") } else { say(FeedAPI.message(error, fallback: "The new version was not saved. Please try again.")) }
             }
         }
     }
@@ -715,7 +732,7 @@ private struct EditorNumberField: View {
             } catch {
                 busy = nil
                 await Library.shared.load()
-                say("The split did not finish. " + error.localizedDescription)
+                say(FeedAPI.message(error, fallback: "The split did not finish. Please try again."))
             }
         }
     }

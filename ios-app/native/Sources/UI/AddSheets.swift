@@ -11,6 +11,7 @@ struct Destination: Equatable {
 struct DestinationPicker: View {
     @Binding var dest: Destination
     @EnvironmentObject private var lib: Library
+    @Environment(\.theme) private var t
     var body: some View {
         Section("Add it to") {
             Picker("Project", selection: $dest.colId) {
@@ -24,6 +25,7 @@ struct DestinationPicker: View {
                 }.pickerStyle(.segmented)
             }
         }
+        .listRowBackground(t.panel2)
     }
 }
 
@@ -32,6 +34,7 @@ struct DestinationPicker: View {
 struct NewProjectSheet: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var t
     @State private var name = ""
     @State private var artists = ""
     @State private var busy = false
@@ -40,8 +43,10 @@ struct NewProjectSheet: View {
         NavigationStack {
             Form {
                 Section { TextField("Project name", text: $name); TextField("Artists (comma between names)", text: $artists) }
-                if let e = error { Text(e).foregroundStyle(.red) }
+                    .listRowBackground(t.panel2)
+                if let e = error { Text(e).foregroundStyle(t.danger).listRowBackground(t.panel2) }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("New project").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -53,7 +58,7 @@ struct NewProjectSheet: View {
         busy = true
         Task {
             do { _ = try await lib.newProject(name: name.trimmingCharacters(in: .whitespaces), artists: artists.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }); dismiss() }
-            catch { self.error = error.localizedDescription; busy = false }
+            catch { self.error = FeedAPI.message(error, fallback: "The project could not be created. Please try again."); busy = false }
         }
     }
 }
@@ -64,6 +69,7 @@ struct NewProjectSheet: View {
 struct NewFolderSheet: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var t
     @State private var name = ""
     @State private var picked: Set<String> = []
     @State private var busy = false
@@ -72,17 +78,20 @@ struct NewFolderSheet: View {
         NavigationStack {
             Form {
                 Section { TextField("Folder name", text: $name) }
+                    .listRowBackground(t.panel2)
                 if !lib.projects.isEmpty {
                     Section("Put these projects in it") {
                         ForEach(lib.projects) { c in
                             Button { if picked.contains(c.id) { picked.remove(c.id) } else { picked.insert(c.id) } } label: {
                                 HStack { Text(c.name); Spacer(); if picked.contains(c.id) { Image(systemName: "checkmark").bold() } }
-                            }.foregroundStyle(.primary)
+                            }.foregroundStyle(t.ink)
                         }
                     }
+                    .listRowBackground(t.panel2)
                 }
-                if let e = error { Text(e).foregroundStyle(.red) }
+                if let e = error { Text(e).foregroundStyle(t.danger).listRowBackground(t.panel2) }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("New folder").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -98,7 +107,7 @@ struct NewFolderSheet: View {
                 var ops: [[String: Any]] = [["op": "newFolder", "col": ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]]]
                 ops += picked.map { ["op": "moveIntoFolder", "colId": $0, "folderId": id] }
                 try await Edits.send(ops); await lib.load(); dismiss()
-            } catch { self.error = error.localizedDescription; busy = false }
+            } catch { self.error = FeedAPI.message(error, fallback: "The folder could not be created. Please try again."); busy = false }
         }
     }
 }
@@ -109,6 +118,7 @@ struct NewFolderSheet: View {
 struct ImportSheet: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var t
     @State private var picking = true
     @State private var file: URL?
     @State private var title = ""
@@ -122,13 +132,16 @@ struct ImportSheet: View {
             Form {
                 if file != nil {
                     Section("Song") { TextField("Title", text: $title); TextField("Artist", text: $artist); LabeledContent("Length", value: clock(dur)) }
+                        .listRowBackground(t.panel2)
                     DestinationPicker(dest: $dest)
                 } else {
                     Button("Choose a file") { picking = true } // albums (and iTunes) come in through Import Album
+                        .listRowBackground(t.panel2)
                 }
-                if let b = busy { HStack { ProgressView(); Text(b) } }
-                if let e = error { Text(e).foregroundStyle(.red) }
+                if let b = busy { HStack { ProgressView(); Text(b) }.listRowBackground(t.panel2) }
+                if let e = error { Text(e).foregroundStyle(t.danger).listRowBackground(t.panel2) }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("Import Audio").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -142,10 +155,15 @@ struct ImportSheet: View {
             do {
                 busy = "Reading the file…"; defer { busy = nil }
                 var f = try ImportedFile.copy(u)
-                if UTType(filenameExtension: f.pathExtension)?.conforms(to: .movie) == true { busy = "Taking the audio out of the video…"; f = try await AudioOnly.extract(f) }
+                if UTType(filenameExtension: f.pathExtension)?.conforms(to: .movie) == true {
+                    busy = "Taking the audio out of the video…"
+                    // AudioOnly's own messages are written for this place: show them as they are
+                    do { f = try await AudioOnly.extract(f) }
+                    catch let e as API.Failure where e.status == 0 { self.error = e.message; return }
+                }
                 dur = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
                 title = u.deletingPathExtension().lastPathComponent; file = f
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = FeedAPI.message(error, fallback: "The file could not be read. Please choose it again.") }
         }
     }
     private func add() {
@@ -157,7 +175,7 @@ struct ImportSheet: View {
                 if to == nil && lib.guest { to = try await lib.importedAlbum() }
                 _ = try await lib.addSong(file: f, title: title, artist: artist, dur: dur, to: to, place: dest.colId == nil ? "tracks" : dest.place); dismiss()
             }
-            catch { self.error = error.localizedDescription; busy = nil }
+            catch { self.error = FeedAPI.message(error, fallback: "The song could not be added. Please try again."); busy = nil }
         }
     }
 }
@@ -166,10 +184,10 @@ struct ImportSheet: View {
 enum AudioOnly {
     static func extract(_ video: URL) async throws -> URL {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
-        guard let ex = AVAssetExportSession(asset: AVURLAsset(url: video), presetName: AVAssetExportPresetAppleM4A) else { throw API.Failure(message: "This video has no audio Compass Music Player can read", status: 0) }
+        guard let ex = AVAssetExportSession(asset: AVURLAsset(url: video), presetName: AVAssetExportPresetAppleM4A) else { throw API.Failure(message: "This video has no audio that Compass Music Player can read.", status: 0) }
         ex.outputURL = out; ex.outputFileType = .m4a
         await ex.export()
-        if ex.status != .completed { throw ex.error ?? API.Failure(message: "Couldn't take the audio out of this video", status: 0) }
+        if ex.status != .completed { throw ex.error ?? API.Failure(message: "The audio could not be taken out of this video.", status: 0) }
         return out
     }
 }
@@ -192,7 +210,7 @@ struct RecordSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 22) {
-                Text(clock(rec.time)).font(.system(size: 54, weight: .heavy, design: .monospaced)).foregroundStyle(t.ink)
+                Text(clock(rec.time)).font(.compass(54, .bold).monospacedDigit()).foregroundStyle(t.ink)
                 LevelBars(levels: rec.levels).frame(height: 70).padding(.horizontal, 20)
                 HStack(spacing: 30) {
                     if rec.file != nil && !rec.recording {
@@ -209,10 +227,10 @@ struct RecordSheet: View {
                     }
                 }
                 if rec.file != nil && !rec.recording {
-                    Form { Section { TextField("Title", text: $title) } footer: { Text("Saved in Demos in " + project.name + ".") } }
+                    Form { Section { TextField("Title", text: $title) } footer: { Text("Saved in Demos in " + project.name + ".").foregroundStyle(t.ink3) }.listRowBackground(t.panel2) }
                         .scrollContentBackground(.hidden).frame(minHeight: 150)
                 } else { Spacer() }
-                if let b = busy { HStack { ProgressView(); Text(b) } }
+                if let b = busy { HStack { ProgressView(); Text(b).foregroundStyle(t.ink2) } }
                 if let e = error ?? rec.error { Text(e).foregroundStyle(t.danger).font(.compass(15)) }
             }
             .padding(.top, 30)
@@ -236,7 +254,7 @@ struct RecordSheet: View {
                 await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]])
                 dismiss()
             }
-            catch { self.error = error.localizedDescription; busy = nil }
+            catch { self.error = FeedAPI.message(error, fallback: "The recording could not be saved. Please try again."); busy = nil }
         }
     }
 }
@@ -278,10 +296,10 @@ struct LevelBars: View {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("rec-" + UUID().uuidString + ".m4a")
                 let r = try AVAudioRecorder(url: url, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 256000])
                 r.isMeteringEnabled = true
-                guard r.record() else { error = "Couldn't start recording"; return }
+                guard r.record() else { error = "Recording could not start."; return }
                 rec = r; file = url; recording = true; error = nil; levels = []
                 timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = FeedAPI.message(error, fallback: "Recording could not start.") }
         }
     }
     private func tick() {

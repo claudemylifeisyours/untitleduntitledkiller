@@ -21,6 +21,8 @@ struct ImportAlbumSheet: View {
     @State private var picking = false
     @State private var pickingCoverFile = false
     @State private var itunes = false
+    /// Albums came in from the iTunes library: Import Album closes with it. Cancelling the picker keeps this sheet open.
+    @State private var itunesImported = false
     @State private var busy: String?
     @State private var error: String?
 
@@ -39,24 +41,28 @@ struct ImportAlbumSheet: View {
                     TextField("Album title", text: $name)
                     TextField("Artist", text: $artist)
                 }
+                .listRowBackground(t.panel2)
                 Section {
                     ForEach($songs) { $s in
                         HStack {
-                            Text(String((songs.firstIndex { $0.id == s.id } ?? 0) + 1)).font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundStyle(t.ink3).frame(width: 26, alignment: .leading)
+                            Text(String((songs.firstIndex { $0.id == s.id } ?? 0) + 1)).font(.compass(15, .bold).monospacedDigit()).foregroundStyle(t.ink3).frame(width: 26, alignment: .leading)
                             TextField("Title", text: $s.title)
-                            Text(clock(s.dur)).font(.system(size: 14, design: .monospaced)).foregroundStyle(t.ink3)
+                            Text(clock(s.dur)).font(.compass(14).monospacedDigit()).foregroundStyle(t.ink3)
                         }
                     }
                     .onMove { songs.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { songs.remove(atOffsets: $0) }
                     Button { picking = true } label: { Label(songs.isEmpty ? "Add the songs from Files" : "Add more songs", systemImage: "plus") }
                 } header: { Text(songs.isEmpty ? "Songs" : "Songs · drag to reorder") }
+                .listRowBackground(t.panel2)
                 Section {
                     Button { itunes = true } label: { HStack { Label("Albums from your iTunes library", systemImage: "music.note.list"); Spacer(); AppleMusicBadge(size: 18) } }
                 } footer: { Text("Quick albums have a flat cover. To edit one any way you like, choose Convert to project in its ⋯ menu.") }
-                if let b = busy { HStack { ProgressView(); Text(b).lineLimit(2) } }
-                if let e = error { Text(e).foregroundStyle(t.danger) }
+                .listRowBackground(t.panel2)
+                if let b = busy { HStack { ProgressView(); Text(b).lineLimit(2) }.listRowBackground(t.panel2) }
+                if let e = error { Text(e).foregroundStyle(t.danger).listRowBackground(t.panel2) }
             }
+            .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(songs.count > 1 ? .active : .inactive))
             .navigationTitle("Import Album").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy != nil) } }
@@ -69,7 +75,9 @@ struct ImportAlbumSheet: View {
             .fileImporter(isPresented: $pickingCoverFile, allowedContentTypes: [.image]) { r in
                 if case .success(let u) = r, let f = try? ImportedFile.copy(u), let d = try? Data(contentsOf: f) { cover = UIImage(data: d) } }
             .onChange(of: photo) { _, p in Task { if let d = try? await p?.loadTransferable(type: Data.self) { cover = UIImage(data: d) } } }
-            .sheet(isPresented: $itunes, onDismiss: { dismiss() }) { ITunesImportView().compassSheet() }
+            .sheet(isPresented: $itunes, onDismiss: { if itunesImported { dismiss() } }) {
+                ITunesImportView(done: { itunesImported = true }).compassSheet()
+            }
         }
         .interactiveDismissDisabled(busy != nil)
     }
@@ -96,7 +104,7 @@ struct ImportAlbumSheet: View {
                     if cover == nil, let i = AVMetadataItem.metadataItems(from: md, filteredByIdentifier: .commonIdentifierArtwork).first, let d = try? await i.load(.dataValue) { cover = UIImage(data: d) }
                     let n = Int(u.lastPathComponent.prefix { $0.isNumber }) ?? Int.max
                     new.append((Song(file: f, title: title, dur: dur), n))
-                } catch { self.error = error.localizedDescription }
+                } catch { self.error = FeedAPI.message(error, fallback: "A song could not be read. Please choose it again.") }
             }
             songs += new.sorted { $0.1 < $1.1 }.map(\.0)
         }
@@ -121,7 +129,7 @@ struct ImportAlbumSheet: View {
                     _ = try await lib.addSong(file: s.file, title: s.title, artist: by, dur: s.dur, to: colId, reload: i == songs.count - 1)
                 }
                 busy = nil; dismiss()
-            } catch { busy = nil; self.error = error.localizedDescription; await lib.load() }
+            } catch { busy = nil; self.error = FeedAPI.message(error, fallback: "The album could not be finished. Please try again."); await lib.load() }
         }
     }
 }

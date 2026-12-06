@@ -159,10 +159,13 @@ enum FeedAPI {
             case 409 where f.message.localizedCaseInsensitiveContains("username"): return "Choose a username on your Compass profile before you post."
             case 503: return "Posts are not available on the Compass server yet."
             case 429: return "Please wait a moment before trying again."
-            case 0: return fallback
-            default: return f.message
+            // status 0: written by this app (file and audio checks); full sentences are shown as they are
+            case 0 where f.message.hasSuffix("."): return f.message
+            default: return fallback
             }
         }
+        // Messages this app writes itself as full sentences (encryption and message checks) are shown as they are.
+        if let f = e as? E2E.Failure, f.message.hasSuffix(".") { return f.message }
         if (e as? URLError) != nil { return "The Compass server could not be reached. Check your connection and try again." }
         return fallback
     }
@@ -192,13 +195,14 @@ struct FeedAvatar: View {
     var url: String?
     var name: String
     var size: CGFloat = 40
+    @Environment(\.theme) private var t
     var body: some View {
         ZStack {
             Circle().fill(Color(hex: 0x3a4660))
             Text(String(name.replacingOccurrences(of: "@", with: "").prefix(1)).uppercased()).font(.compass(size * 0.42, .bold)).foregroundStyle(.white)
             if let u = feedURL(url) { Cover(url: u, clearWhileLoading: true) }
         }
-        .frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(Color.white.opacity(0.2)))
+        .frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(t.line)) // a theme edge: white vanished in light mode
     }
 }
 
@@ -213,7 +217,10 @@ struct PostCard: View {
     /// Your own post: the ⋯ menu with Pin, Edit and Delete, as on the desktop.
     var own = false
     var removed: (String) -> Void = { _ in }
+    /// The profile these posts are shown on: tapping its own author opens nothing more (the page is already open).
+    var hostHandle: String? = nil
     @Environment(\.theme) private var t
+    @State private var showAuthor = false
     @State private var busy = false
     @State private var err: String?
     @State private var editing = false
@@ -232,14 +239,24 @@ struct PostCard: View {
             }
             HStack(alignment: .top, spacing: 10) {
                 FeedAvatar(url: post.author.avatar, name: post.author.display, size: 42)
+                    .contentShape(Circle())
+                    .onTapGesture { openAuthor() }
+                    .accessibilityAddTraits(canOpenAuthor ? .isButton : [])
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
                             Text(post.author.display).font(.compass(16, .bold)).lineLimit(1)
-                            if post.author.verified { VerifiedSeal(size: 14) }
+                            if post.author.founder { FounderSeal(size: 14) } else if post.author.verified { VerifiedSeal(size: 14) }
                         }
-                        Text("@" + post.author.handle + " · " + feedAgo(post.created) + (post.edited != nil ? " · Edited" : "")).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
+                        HStack(spacing: 0) {
+                            Text("@" + post.author.handle).lineLimit(1).truncationMode(.middle)
+                            Text(" · " + feedAgo(post.created) + (post.edited != nil ? " · Edited" : "")).lineLimit(1).fixedSize()
+                        }
+                        .font(.compass(13)).foregroundStyle(t.ink3)
                     }
+                    .padding(.trailing, own ? 48 : 0) // room for the ⋯ key, so a long name never runs under it
+                    .contentShape(Rectangle())
+                    .onTapGesture { openAuthor() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .topTrailing) { if own { ownMenu } }
                     if !post.text.isEmpty {
@@ -262,20 +279,31 @@ struct PostCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture { onOpen?() }
         .sheet(isPresented: $editing) { PostEditSheet(post: post, saved: changed).compassSheet() }
+        .sheet(isPresented: $showAuthor) { ProfileView(handle: post.author.handle).compassSheet() }
         .confirmationDialog("Delete this post?", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { delete() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Its pictures, likes and comments are deleted too. This cannot be undone.") }
     }
 
+    /// Tapping the author's picture or name opens their profile, unless it is the profile already open.
+    private var canOpenAuthor: Bool {
+        let h = post.author.handle.lowercased()
+        return !h.isEmpty && h != (hostHandle ?? "").lowercased()
+    }
+    private func openAuthor() {
+        if canOpenAuthor { showAuthor = true } else { onOpen?() }
+    }
+
     private var ownMenu: some View {
         Menu {
-            Button { run(FeedAPI.pin, optimistic: { $0.pinned.toggle() }) } label: { Label(post.pinned ? "Unpin from profile" : "Pin to profile", systemImage: post.pinned ? "pin.slash" : "pin") }
+            // No guess here: the list reloads (pinned posts move to the top) only once the server has answered.
+            Button { run(FeedAPI.pin, optimistic: { _ in }) } label: { Label(post.pinned ? "Unpin from profile" : "Pin to profile", systemImage: post.pinned ? "pin.slash" : "pin") }
             if FeedAPI.canEdit(post) { Button { editing = true } label: { Label("Edit", systemImage: "pencil") } }
             Button(role: .destructive) { askDelete = true } label: { Label("Delete", systemImage: "trash") }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(t.ink2)
-                .frame(width: 36, height: 28).contentShape(Rectangle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("Post options")
     }
@@ -317,7 +345,7 @@ struct PostCard: View {
                 if let n = count, n > 0, !post.countsHidden { Text(String(n)).font(.compass(14, .bold)).monospacedDigit() }
             }
             .foregroundStyle(tint ?? (on ? t.ink : t.ink3))
-            .frame(minWidth: 44, minHeight: 36, alignment: .leading).contentShape(Rectangle())
+            .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(busy).accessibilityLabel(label)
     }
@@ -446,7 +474,7 @@ struct PostThreadView: View {
             HStack {
                 Text("Post").font(.compass(22, .bold))
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(38)).accessibilityLabel("Close")
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Close")
             }.padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 10)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
@@ -455,7 +483,9 @@ struct PostThreadView: View {
                         Text(replies.isEmpty ? "Comments" : "Comments (\(replies.count))").font(.compass(18, .bold)).padding(.top, 6)
                         if replies.isEmpty { Text("There are no comments yet.").font(.compass(15)).foregroundStyle(t.ink3) }
                         ForEach(replies) { r in
-                            PostCard(post: r, changed: { q in if let i = replies.firstIndex(where: { $0.id == q.id }) { replies[i] = q } })
+                            PostCard(post: r, changed: { q in if let i = replies.firstIndex(where: { $0.id == q.id }) { replies[i] = q } },
+                                     own: isMine(r),
+                                     removed: { rid in replies.removeAll { $0.id == rid } })
                         }
                     } else if let e = error {
                         Text(e).font(.compass(16)).foregroundStyle(t.ink2).frame(maxWidth: .infinity).padding(.vertical, 40)
@@ -479,9 +509,9 @@ struct PostThreadView: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Write a comment", text: $text, axis: .vertical)
                         .font(.compass(16)).lineLimit(1...5)
-                        .padding(.horizontal, 14).padding(.vertical, 11).slot(20)
+                        .padding(.horizontal, 14).padding(.vertical, 11).slot()
                     Button { Task { await send() } } label: {
-                        if sending { ProgressView() } else { Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)) }
+                        if sending { ProgressView().tint(t.silverInk) } else { Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)) }
                     }
                     .buttonStyle(.key(44, silver: true)).accessibilityLabel("Post comment")
                     .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -491,6 +521,12 @@ struct PostThreadView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(t.panel.ignoresSafeArea(edges: .bottom).overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .top))
+    }
+
+    /// A comment you wrote yourself: it gets the ⋯ menu (Edit, Delete).
+    private func isMine(_ r: FeedPost) -> Bool {
+        let me = (ProfileStore.shared.profile?.handle ?? "").lowercased()
+        return !me.isEmpty && r.author.handle.lowercased() == me
     }
 
     private struct Thread: Decodable {
@@ -560,7 +596,7 @@ struct FeedComposer: View {
             HStack {
                 Button("Cancel") { dismiss() }.buttonStyle(.key)
                 Spacer()
-                Text("New post").font(.compass(18, .bold))
+                Text("New post").font(.compass(22, .bold))
                 Spacer()
                 Button { Task { await post() } } label: {
                     if busy { ProgressView().tint(t.silverInk) } else { Text("Post") }
@@ -588,7 +624,7 @@ struct FeedComposer: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
                                         Button { pics.removeAll { $0.id == p.id } } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)) }
-                                            .buttonStyle(.keyOnArt(30)).padding(6).accessibilityLabel("Remove picture")
+                                            .buttonStyle(.keyOnArt(44)).padding(4).accessibilityLabel("Remove picture")
                                     }
                             }
                         }
@@ -602,7 +638,7 @@ struct FeedComposer: View {
                                 Text(a.artist.isEmpty ? "Album" : "Album · " + a.artist).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            Button { album = nil } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)) }.buttonStyle(.key(30)).accessibilityLabel("Remove album")
+                            Button { album = nil } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Remove album")
                         }.padding(8).slot(12)
                     }
                     HStack(spacing: 10) {
@@ -611,10 +647,12 @@ struct FeedComposer: View {
                         }
                         .buttonStyle(.key).disabled(pics.count >= Self.maxPics || preparing)
                         Menu {
-                            if lib.owned.isEmpty {
+                            // Only albums with a release can be attached (the post sends the release).
+                            let attachable = lib.owned.filter { !$0.release.isEmpty }
+                            if attachable.isEmpty {
                                 Text("You do not own any digital albums yet.")
                             } else {
-                                ForEach(lib.owned) { o in
+                                ForEach(attachable) { o in
                                     Button { album = o } label: { Text(o.artist.isEmpty ? o.title : o.title + " · " + o.artist) }
                                 }
                             }
@@ -705,7 +743,7 @@ struct PostEditSheet: View {
             HStack {
                 Button("Cancel") { dismiss() }.buttonStyle(.key)
                 Spacer()
-                Text("Edit post").font(.compass(18, .bold))
+                Text("Edit post").font(.compass(22, .bold))
                 Spacer()
                 Button { Task { await save() } } label: { if busy { ProgressView().tint(t.silverInk) } else { Text("Save") } }
                     .buttonStyle(.silver).disabled(busy || trimmed.count > FeedComposer.maxText || trimmed == post.text)

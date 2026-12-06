@@ -55,22 +55,26 @@ struct GuestCard: View {
 struct AccountSection: View {
     @EnvironmentObject private var auth: Auth
     @ObservedObject private var migration = LocalMigration.shared
-    @State private var moving = false
+    /// Set while Move music is open; the sheet itself hangs on the Settings Form (SettingsView), which stays put.
+    @Binding var moving: Bool
+    @Environment(\.theme) private var t
     var body: some View {
         if auth.guest {
             Section {
                 Button { auth.signIn() } label: { Label("Sign in", systemImage: "person.crop.circle") }
-                if let e = auth.error { Text(e).font(.compass(14)).foregroundStyle(.red) }
+                if let e = auth.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
             } header: { Text("Account") } footer: {
                 Text("You are using Compass Music Player without an account. Your music is on this iPhone only. Sign in to use the cloud, the Store and your profile.")
             }
-        } else if auth.user != nil, migration.hasLocalMusic || migration.done {
+            .listRowBackground(t.panel2)
+        } else if auth.user != nil, migration.hasLocalMusic || moving {
+            // stays while the move runs (moving), and goes once nothing is left on this iPhone
             Section {
                 Button { migration.reset(); moving = true } label: { Label("Move music on this iPhone to your account", systemImage: "arrow.up.circle") }
             } header: { Text("Account") } footer: {
                 Text("Music you added without an account is still on this iPhone.")
             }
-            .sheet(isPresented: $moving) { MoveMusicSheet().compassSheet() }
+            .listRowBackground(t.panel2)
         }
     }
 }
