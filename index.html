@@ -8428,7 +8428,7 @@ function openModal(kind, id, x = {}) {
     <div class="artcov-grid">${covs.map(o => `<div class="artcov"><img src="${lod(srcs[o.key], 160)}"${lodAttr(srcs[o.key], 160)} alt=""><b>${esc(o.c.name)}</b><div class="crow"><button class="btn sm" data-act="art-usecov" data-k="pic|${o.key}|${esc(name)}">Picture</button><button class="btn sm" data-act="art-usecov" data-k="bg|${o.key}|${esc(name)}">Header</button></div></div>`).join('') || '<p class="faint">None of their projects has a cover yet.</p>'}</div>`;
   } else if (kind === 'conv') {
     const desk = !!(window.tpDesktop && tpDesktop.conv); UI.convFiles = [];
-    h = `<h2>Convert & download</h2><p class="faint small" style="margin:0">Paste a link or pick a file. Only download music you have the rights to.</p>
+    h = `<h2>Convert & download</h2><p class="faint small" style="margin:0">Paste a link or pick a file. Only download music you have the rights to. Copyrighted music may be removed if its owner or distributor asks.</p>
     <div class="lk-sec" id="lk-sec"><label class="lab" for="lk-url">Add to Library by link</label>
       <div class="crow ut-row"><input class="field" id="lk-url" placeholder="${lkLocalOk() ? 'YouTube, SoundCloud or Untitled link' : 'Untitled or SoundCloud link'}" autocomplete="off" spellcheck="false" aria-label="${lkLocalOk() ? 'YouTube, SoundCloud or Untitled link' : 'Untitled project link or SoundCloud playlist or album link'}"></div>
       <div class="crow lk-kind"><span class="faint small">Add it as</span>${seg('lkkind', [['project', 'Project'], ['album', 'Album']], S.lkKind === 'album' ? 'album' : 'project', 'lk-kind')}</div>
