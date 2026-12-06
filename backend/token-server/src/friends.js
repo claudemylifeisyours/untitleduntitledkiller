@@ -3,8 +3,11 @@
 // unfollowing (or blocking) ends a friendship at once, everywhere. Every server rule that says "friends" uses areFriends/friendsSql:
 // private comments (C2, src/posts.js), "Friends only" messages (src/messages.js gate), sending a project for collaboration to Friends
 // (C4, src/collab.js), and the lists below.
-//   GET /v1/me/friends                 your friends: { friends: [{ uid, handle, name, avatar }] } (newest friendship first, up to 500)
+//   GET /v1/me/friends                 your friends: { friends: [{ uid, handle, name, avatar, online, activity? }], online: n } (newest friendship first,
+//                                      up to 500; online/activity from presence.js, never for someone who hid their activity)
 //   GET /v1/friends/:who               { friend: bool, following, followsYou } between you and :who (a uid or @handle)
+
+import { onlineViews } from './presence.js';
 
 /** SQL for "?A and the uid in column col are friends" (both follows approved, no block either way). */
 export const friendsSql = (a, col) => `(EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower = ${a} AND f1.followee = ${col} AND f1.state = 'ok') AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower = ${col} AND f2.followee = ${a} AND f2.state = 'ok') AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.uid = ${a} AND bk.blocked = ${col}) OR (bk.uid = ${col} AND bk.blocked = ${a})))`;
@@ -33,7 +36,9 @@ export async function friendsRoute(req, env, p, m, { firebaseUser, json, fail })
   if (p !== '/v1/me/friends' && !p.startsWith('/v1/friends/')) return null;
   const u = await firebaseUser(req, env); if (!u) return fail(401, 'Sign in first');
   if (m !== 'GET') return fail(405, 'GET only');
-  if (p === '/v1/me/friends') return json({ friends: await friendsOf(env, u.uid) });
+  if (p === '/v1/me/friends') { const friends = await friendsOf(env, u.uid), on = await onlineViews(env, friends.map(f => f.uid)); // online: only friends who have not hidden their activity
+    for (const f of friends) { const v = on.get(f.uid); f.online = !!v; if (v) f.activity = v; }
+    return json({ friends, online: friends.filter(f => f.online).length }); }
   const w = decodeURIComponent(p.slice('/v1/friends/'.length));
   const row = w.startsWith('@') ? await env.DB.prepare('SELECT uid FROM profiles WHERE handle = ?').bind(w.slice(1).toLowerCase()).first() : /^[A-Za-z0-9]{6,128}$/.test(w) ? { uid: w } : null;
   if (!row) return fail(404, 'No such person');
