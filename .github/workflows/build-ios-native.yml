@@ -178,7 +178,8 @@ jobs:
           xcodebuild -project CompassMusicPlayer.xcodeproj -scheme CompassMusicPlayer -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD " || true
-          test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/CompassMusicPlayer.app"
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name "*.app" | head -1)
+          test -n "$APP" && echo "APP=$APP" >> "$GITHUB_ENV"
       - name: Take the screenshots
         env:
           DEVICE: ${{ inputs.device || 'iPhone 17 Pro Max' }}
@@ -191,14 +192,15 @@ jobs:
           print((ids or alt)[0])')
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
-          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/CompassMusicPlayer.app"
+          xcrun simctl install "$UDID" "$APP"
+          BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
           for mode in dark light; do
             [ $mode = dark ] && D=YES || D=NO
             xcrun simctl ui "$UDID" appearance $mode || true
             for s in signin setup library player; do
-              xcrun simctl terminate "$UDID" com.compass.musicplayer 2>/dev/null || true
-              xcrun simctl launch "$UDID" com.compass.musicplayer -demo YES -demoDark $D -demoScreen $s
+              xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+              xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoScreen $s
               sleep $([ $s = player ] && echo 9 || echo 6)
               xcrun simctl io "$UDID" screenshot "$OUT/$mode-$s.png"
             done
