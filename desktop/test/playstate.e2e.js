@@ -193,13 +193,11 @@ const crypto = require('crypto');
   /* CD Player */
   await go(A, 'cdplayer'); await sleep(1500);
   await A.w.click('[data-act="cp-pick"]'); await until(A, () => !!document.querySelector('.cp-info'), null, 15000); await sleep(1500);
-  ok('cd player: the song panel has Play', await A.w.evaluate(() => !!document.querySelector('[data-act="cp-tpp"]')), await A.w.evaluate(() => ({ v: S.view, cp: (document.querySelector('#main') || {}).innerHTML.slice(0, 300), acts: [...document.querySelectorAll('#main [data-act]')].map(e => e.dataset.act).slice(0, 30) })));
-  await A.w.click('[data-act="cp-tpp"]'); await waitPlay(A); await sleep(1500);
-  ok('cd player: the panel button shows Pause and wears the playing look while the disc plays', await A.w.evaluate(() => { const b = document.querySelector('[data-act="cp-tpp"]'); return b.classList.contains('pp-live') && b.querySelector('svg path').getAttribute('d') === IC.pause; }));
+  ok('cd player: the song panel header has no title and no playback buttons, only the fold key (owner)', await A.w.evaluate(() => { const h = document.querySelector('.cp-isl header'); return !!h && !h.querySelector('b, [data-act="cp-tprev"], [data-act="cp-tpp"], [data-act="cp-tnext"]') && !!h.querySelector('[data-act="cp-isl"]'); }));
+  await A.w.evaluate(() => act('cp-tpp', { dataset: {} })); await waitPlay(A); await sleep(1500);
   await noBad(A, 'cd player: every play button agrees');
   await shots(A, 'playstate-cdplayer-playing');
-  await A.w.click('[data-act="cp-tpp"]'); await waitPlay(A, false); await sleep(1500);
-  ok('cd player: and Play again after pausing', await A.w.evaluate(() => { const b = document.querySelector('[data-act="cp-tpp"]'); return !b.classList.contains('pp-live') && b.querySelector('svg path').getAttribute('d') === IC.play; }));
+  await A.w.evaluate(() => act('cp-tpp', { dataset: {} })); await waitPlay(A, false); await sleep(1500);
   /* ---------- the keys that have no page in this fixture (Store preview rows, Content Drawer, artist page, deck, CD cards, folders): one button each, driven by the player's state ---------- */
   const syn = await A.w.evaluate(() => {
     const t = S.tracks[0], t2 = S.tracks[1], c = S.cols[0], nm = songArtists(t)[0] || 'Nobody', h = document.createElement('div'); h.id = 'pp-syn'; document.body.appendChild(h);
