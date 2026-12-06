@@ -10,7 +10,11 @@ struct SetupView: View {
         VStack(spacing: 22) {
             Spacer()
             LogoDisc().frame(width: 92, height: 92)
-            Text("How will you use Compass Music Player?").font(.compass(28, .heavy)).multilineTextAlignment(.center)
+            // the app's name stays on one line (owner)
+            VStack(spacing: 2) {
+                Text("How will you use")
+                Text("Compass Music Player?").lineLimit(1).minimumScaleFactor(0.6)
+            }.font(.compass(28, .heavy)).multilineTextAlignment(.center)
             VStack(spacing: 12) {
                 choice(true, "I make music", "Projects for your songs in progress, plus your albums.", "square.stack")
                 choice(false, "I just listen", "Your albums only. No projects.", "headphones")
