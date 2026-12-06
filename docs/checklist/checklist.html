@@ -48,13 +48,30 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;padding:10px;bor
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:10px;margin:0;font:15px/1.45 Arial,sans-serif}
 .msg{color:var(--mute);font-size:14px}
 ul.plan{margin:6px 0 0;padding-left:22px}
+.find{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;margin-bottom:8px}
+.find input{font:inherit;font-size:18px;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:var(--ink)}
+.find input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.hits{display:grid;gap:6px;margin-top:8px;max-height:60vh;overflow:auto}
+.hit{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;min-height:44px;padding:6px 12px;font-size:16px}
+.hit small{color:var(--mute);font-size:13px;white-space:nowrap}
+.row.flash{outline:3px solid var(--acc);outline-offset:2px}
+.shots{display:flex;flex-wrap:wrap;gap:8px}
+.shot{position:relative}.shot img{display:block;height:96px;max-width:180px;object-fit:cover;border-radius:8px;border:1px solid var(--edge);background:var(--bg)}
+.shot button{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border-radius:14px;font-size:14px}
+.rep{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;margin:0 0 18px}
+.rep>summary{cursor:pointer;font-size:19px;font-weight:700;min-height:32px;list-style-position:inside}
+.rcard{border:1px solid var(--edge);border-radius:10px;padding:10px 12px;margin-top:10px;display:grid;gap:8px;background:var(--bg)}
+.rcard.fixed{opacity:.65}.rcard .meta{color:var(--mute);font-size:14px}
+.drop{border:2px dashed var(--acc)}
 @media(max-width:600px){.top{grid-template-columns:1fr}.btns{justify-content:flex-start}}
 </style>
 
 <div class="band">
 <h1>Alexis checklist</h1>
-<p class="sub">Ten Windows builds, Alexis 0.1 to Alexis 1.0. A build's list opens when that build is published. The next build can't start until every item in the one before works. Tick ✓ when it works. Tick ✗ when it doesn't, say what's wrong, and copy the fix prompt back to Claude; fixed items come back marked "Fixed, test again".</p>
+<p class="sub">✓ works, ✗ broken. Ctrl+F finds anything.</p>
+<div class="find"><input id="q" type="search" autocomplete="off" placeholder="Find (Ctrl+F)" aria-label="Find a feature or bug"><div class="hits" id="hits"></div></div>
 <div class="road" id="road"></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
 <div id="build"></div>
 </div>
 
@@ -68,16 +85,17 @@ const B=[
  ['Collaboration & Friends',[['c1','Friend = mutual follow, enforced everywhere'],['c2','Only friends can comment; only the post author sees comments'],['c3','Post versions, images and video updates to your feed; no reposts or public counts'],['c4','Publish a project for collaboration to people, Friends or a group chat; choose tracks, stems, DAW files, video'],['c5','Add Version to Library: isolated copy with lineage tags, history, rollback, compare, DAW launch'],['c6','Project Cards in DMs and group chats (preview, version tag, notes, Add Version, DAW launch)'],['c7','Group chat storage: single owner, shared pool, split; usage, per-member bytes, 80%/90% alerts (billing comes in 0.6)'],['c8','Videos only in Video Discs, never in audio discs or playlists']]],
  ['Projects',[['p4','Songs are projects: a shared track arrives as a project; any track can become one or go into a project or folder'],['p5','Drop a song project on another: album project or folder, your choice'],['p6','Project ⇄ folder conversion loses nothing; switching back restores it'],['w2','Right-click a song project › Convert to album project']]],
  ['Windows and layout',[['w1','Dock pages into the app window, Snap-style (left or right of the page, drag the divider)'],['w9','Open any sidebar page in its own window; it comes back when closed'],['w8','Narrow pages compact themselves; notices are small'],['s21','Every sidebar button has Show its window / Put it back'],['m43','Playback island pops out to its own window']]],
- ['Player and account',[['b1','Player island: docked bottom left by default, drag to any corner, round volume, waveform in light and dark'],['b2','Settings opens from the account card (not the sidebar); the card shows only Projects, Albums, Verified'],['b3','Export song info only per song; a release export has Song info.txt with every song'],['b4','Play on menu: says why other devices can\'t be reached, with Try again'],['b5','Notices (toasts) are compact']]],
+ ['Player and account',[['b1','Player: full-width bar by default; the island (right-click the bar) stays centred, never covers the sidebar, drag its top edge to resize; round volume and waveform in light and dark'],['b2','Settings opens from the account card (not the sidebar); the card shows only Projects, Albums, Verified'],['b3','Export song info only per song; a release export has Song info.txt with every song'],['b4','Play on menu: says why other devices can\'t be reached, with Try again'],['b5','Notices (toasts) are compact']]],
  ['Audio tools',[['w5','Stem splitter: Vocals, Drums, Bass, Other (off when the AI tools switch is off)'],['m45','Settings switch hides all AI tools'],['w4','Tighten: cut the silent start and end of chosen songs, one undo'],['m47','Remove gaps / auto-transition with undo']]],
  ['FL Studio Launcher',[['l48','Launcher: New Project XX as a zipped clone (Ver. 0.1)'],['l49','Launcher rename: old state to cloud version, delete local only after upload'],['l50','FL Studio version tracking and official download button'],['l51','Crash recovery: backups, Recover / Promote'],['s16','Launcher FL list: arrow keys']]],
  ['Animated covers',[['v3','GIF covers on desktop, web and phone: they play while the song plays and freeze when it stops (pages, player, Store; CDs and vinyl stay still)'],['t2','Fire TV: switch between cover art and the 3D disc, from the remote or your phone']]],
+ ['Fix build 0.1.1',[['st1','Stem splitter is much faster'],['st2','Stems window: Export saves the ticked stems as WAV files']]],
  ['Small fixes',[['s1','Enter key never triggers playback controls'],['s2','"Copied" toast smaller, bottom right'],['s3','All together / By category toggle shows which is selected'],['s4','Link to song modal search box layout fixed'],['s5','Instrumental tag smaller'],['s6','Founders mark for @scarz'],['s7','Mobile album: no highlight; half-width Add track + Publish'],['s8','Folder tile cover circle plays'],['s9','Creator hub: CDs, Vinyls, Covers in one row'],['s10','Creator new-doc menu compact: Project › CD / Vinyl / Cover'],['s11','X on a lone project tab goes back to project library'],['s12','Simple mode: Print view button'],['s13','Shapes can change color'],['s14','Layer menu: Create clipping mask'],['s15','Hold Ctrl: drag screen, 3D camera off until released'],['s17','Track menu: Play first, then Rename'],['s18','Blank cover no longer shows another project\'s cover'],['s19','Playing bars only on the version actually playing'],['s20','CD button: projects open editor, albums open player (web/phone: player)'],['s22','Messages link preview shows the cover'],['s23','Web share player: no add-to-library options or AirPlay; Tracklist button'],['s24','Album Details line expands and pushes the tracklist down'],['s25','Album header shows copyright and label/author'],['s26','Undesignated: no grid toggle, list by date added, no numbers']]],
  ['Creator and library',[['m27','Simple mode: right-click menu on layers'],['m28','Alt-click eyedropper on brush tools and the swatch'],['m29','Drag on X/Y/W/H fields to change values'],['m30','Disc face: export image, convert to smart object'],['m31','Advanced mode: import CDs again'],['m32','Add music from a zip'],['m33','Mobile + Add track: Convert / Import / Record'],['m34','Undesignated tracks have every project track control'],['m35','Mobile keeps cover art offline'],['m36','Mobile download button: 2/14 count, then 14, fades to icon; tap to remove downloads'],['m37','Key-toggled view tagging lyrics, instrumentals, version count'],['m38','Version origin tags (Export, FL Studio Export, Compass Editor, Converted)'],['m39','Swap panel front/back when back is an alternate cover'],['m40','Link a cover to a CD or vinyl'],['m41','Create CD/Vinyl from cover'],['m42','CD Player: Edit in CD Creator button during playback'],['m44','Compact track menu; Move submenu with recent project and library picker'],['l52','Finalize CDs and vinyls; share by link or zip'],['l56','Universal Tracklist Settings'],['l57','Local albums editable (move back to Projects or new version), digital albums locked'],['l58','Sort, filter, drag-reorder everywhere']]]
 ]},
 {v:'0.2',name:'Alexis 0.2',what:'The simple editor and the controls pass.',g:[
- ['Editor',[['w3','Track editor rebuilt like Untitled\'s: big bar waveform, centred playhead, Speed/Pitch rulers, overview strip, Adjust | Stems | FX'],['x65','Editor on desktop, web and phone: trim, split, key and tempo, saved as a new version'],['w8','Even out loudness: songs in a project or album play at the same level, none louder or quieter (new version, undo)']]],
- ['Controls',[['w7','Every keybind can be changed in Settings'],['l59','Dead-button and performance pass'],['d1','Credits text']]],
+ ['Editor',[['w3','Track editor rebuilt like Untitled\'s: big bar waveform, centred playhead, Speed/Pitch rulers, overview strip, Adjust | Stems | FX; as simple as Untitled\'s, stems window included'],['x65','Editor on desktop, web and phone: trim, split, key and tempo, saved as a new version'],['w8','Even out loudness: songs in a project or album play at the same level, none louder or quieter (new version, undo)']]],
+ ['Controls',[['w7','Every keybind can be changed in Settings'],['l59','Dead-button and performance pass'],['l62','Library: the Notifications tab can be turned off'],['d1','Credits text']]],
  ['Albums',[['a3','Share a local album by link: they get their own editable copy (never live)'],['a4','Folders in the Albums section: make, rename, drag albums in and out; deleting keeps the albums'],['a5','Share an album folder by link: local albums copy over into a folder of the same name; Store albums show as Store links'],['a6','Album folders show on web and phone']]]
 ]},
 {v:'0.3',name:'Alexis 0.3',what:'Sharing deeper: live projects, lending and cloud files.',g:[
@@ -108,61 +126,129 @@ const B=[
 ]}
 ];
 const ALL=B.flatMap(b=>b.g.flatMap(g=>g[1].map(i=>({id:i[0],t:i[1],v:b.v}))));
-const S={},P={};let db=null,sample=null,mode='all',sel=null;
+const S={},P={},R={};let db=null,sample=null,assets=null,mode='all',sel=null,repOpen=false,pick=null;
+const draft={text:'',imgs:[]};
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const safeUrl=u=>typeof u==='string'&&(/^\/_blob\/[\w.-]+$/.test(u)||/^https:\/\//.test(u))?u:'';
 const items=b=>b.g.flatMap(g=>g[1].map(i=>i[0]));
 const stat=b=>{const ids=items(b),pass=ids.filter(i=>S[i]?.state==='pass').length,fail=ids.filter(i=>S[i]?.state==='fail').length;return{n:ids.length,pass,fail,done:ids.length>0&&pass===ids.length}};
 /* a build is open when it is published and every build before it is 100% working */
 function state(k){const b=B[k];if(!P[b.v]?.published)return{open:false,why:`Opens when ${b.name} is published.`};
   for(let j=0;j<k;j++)if(!stat(B[j]).done){const s=stat(B[j]);return{open:false,why:`Opens when every ${B[j].name} item works (${s.pass} of ${s.n} so far).`}}
   return{open:true}}
+const shots=(imgs,a,key)=>imgs&&imgs.length?`<div class="shots">${imgs.map((m,i)=>safeUrl(m.url)?`<span class="shot"><a href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener"><img src="${esc(safeUrl(m.url))}" alt="Screenshot ${i+1}"></a><button data-a="${a}" data-key="${esc(key)}" data-i="${i}" aria-label="Remove screenshot ${i+1}">✕</button></span>`:'').join('')}</div>`:'';
+const shotNote=imgs=>imgs&&imgs.length?`\nScreenshots: ${imgs.length} in the checklist (asset ids: ${imgs.map(m=>m.id).join(', ')}).`:'';
+function reports(){
+  const L=Object.entries(R).sort((a,b)=>(b[1].t||0)-(a[1].t||0)),open=L.filter(r=>r[1].state!=='fixed').length;
+  let h=`<details class="rep" id="rep" ${repOpen?'open':''}><summary>Bug reports${open?` (${open})`:''}</summary>`;
+  h+=`<div class="fix"><textarea id="rt" placeholder="What's wrong? Paste screenshots with Ctrl+V.">${esc(draft.text)}</textarea>${shots(draft.imgs,'rmdraft','d')}<div class="tools"><button data-a="rimg">Add screenshot</button><button class="main" data-a="rsend">Send report</button>${open?'<button data-a="rcopyall">Copy all</button>':''}<span class="msg" id="rm"></span></div></div>`;
+  for(const [rid,r] of L)h+=`<div class="rcard ${r.state==='fixed'?'fixed':''}" data-rid="${esc(rid)}"><div class="meta">${esc(rid.toUpperCase())} · Alexis ${esc(r.build)} · ${esc(r.at)}${r.state==='fixed'?' · Fixed':''}</div><div>${esc(r.text)}</div>${shots(r.imgs,'rmrimg',rid)}${r.prompt?`<pre>${esc(r.prompt)}</pre>`:''}<div class="tools"><button data-a="rcopy">Copy prompt</button><button data-a="rfix">${r.state==='fixed'?'Reopen':'Mark fixed'}</button><button data-a="rdel">Delete</button><span class="msg" id="rm-${esc(rid)}"></span></div></div>`;
+  return h+'</details>'}
 function render(){
   if(sel===null){sel=0;for(let k=0;k<B.length;k++)if(state(k).open&&!stat(B[k]).done){sel=k;break}}
   $('road').innerHTML=B.map((b,k)=>{const s=stat(b),o=state(k).open;return`<button class="stop ${s.done?'done':o?'open':'locked'} ${k===sel?'sel':''}" data-k="${k}" aria-label="${b.name}"><b>${b.v}</b><small>${s.done?'Passed':o?'Testing':P[b.v]?.published?'Waiting':'Not out'}</small><span class="mini"><i style="width:${s.n?s.pass/s.n*100:0}%"></i></span></button>`}).join('');
   const b=B[sel],s=stat(b),st=state(sel);
   let h=`<h2>${b.name}</h2><p class="sub">${esc(b.what)}${P[b.v]?.at?' Published '+esc(P[b.v].at)+'.':''}</p>`;
-  if(!st.open){h+=`<div class="lock"><b>Locked.</b> ${esc(st.why)}<ul class="plan">${b.g.map(g=>g[1].map(i=>`<li>${esc(i[1])}</li>`).join('')).join('')}</ul></div>`;$('build').innerHTML=h;return}
+  if(!st.open){h+=`<div class="lock"><b>Locked.</b> ${esc(st.why)}<ul class="plan">${b.g.map(g=>g[1].map(i=>`<li>${esc(i[1])}</li>`).join('')).join('')}</ul></div>`+reports();$('build').innerHTML=h;return}
   h+=`<div class="bar"><i style="width:${s.pass/s.n*100}%;background:var(--ok)"></i><i style="width:${s.fail/s.n*100}%;background:var(--bad)"></i></div>`;
   h+=`<div class="tally"><span><b>${s.pass}</b> working</span><span><b>${s.fail}</b> broken</span><span><b>${s.n-s.pass-s.fail}</b> to test</span>${s.done?'<span><b>100%</b> ready for the next build</span>':''}</div>`;
+  h+=reports();
   h+=`<div class="tools"><button data-m="all" class="${mode==='all'?'on':''}">Everything</button><button data-m="todo" class="${mode==='todo'?'on':''}">To test</button><button data-m="fail" class="${mode==='fail'?'on':''}">Failed</button><button data-a="copyall" class="main">Copy all fix prompts</button><span class="msg" id="status">${esc($('status')?.textContent||'Connecting…')}</span></div>`;
   for(const [gn,its] of b.g){
     const rows=its.filter(([id])=>{const x=S[id]?.state||'';return mode==='all'||(mode==='todo'?!x:x==='fail')});if(!rows.length)continue;
     h+=`<h3>${esc(gn)}</h3>`;
     for(const [id,t] of rows){const x=S[id]||{},c=x.state||'';
-      h+=`<div class="row ${c}" data-id="${id}"><div class="top"><span class="id">${id.toUpperCase()}</span><span>${esc(t)}${x.fixed&&!c?'<span class="tag">Fixed, test again</span>':''}</span><span class="btns"><button class="p ${c==='pass'?'on':''}" data-a="pass" aria-label="Works">✓</button><button class="f ${c==='fail'?'on':''}" data-a="fail" aria-label="Broken">✗</button></span></div>`;
-      if(c==='fail')h+=`<div class="fix"><textarea id="n-${id}" placeholder="What's wrong? Say what you did and what happened.">${esc(x.note)}</textarea><div class="tools"><button data-a="gen">Write fix prompt</button>${x.prompt?'<button data-a="copy">Copy prompt</button>':''}<span class="msg" id="m-${id}"></span></div>${x.prompt?`<pre>${esc(x.prompt)}</pre>`:''}</div>`;
+      h+=`<div class="row ${c}" data-id="${id}" id="row-${id}"><div class="top"><span class="id">${id.toUpperCase()}</span><span>${esc(t)}${x.fixed&&!c?'<span class="tag">Fixed, test again</span>':''}${x.imgs?.length&&c!=='fail'?`<span class="tag">${x.imgs.length} screenshot${x.imgs.length>1?'s':''}</span>`:''}</span><span class="btns"><button class="p ${c==='pass'?'on':''}" data-a="pass" aria-label="Works">✓</button><button class="f ${c==='fail'?'on':''}" data-a="fail" aria-label="Broken">✗</button></span></div>`;
+      if(c==='fail')h+=`<div class="fix"><textarea id="n-${id}" placeholder="What's wrong? Paste screenshots with Ctrl+V.">${esc(x.note)}</textarea>${shots(x.imgs,'rmimg',id)}<div class="tools"><button data-a="img">Add screenshot</button><button data-a="gen">Write fix prompt</button>${x.prompt?'<button data-a="copy">Copy prompt</button>':''}<span class="msg" id="m-${id}"></span></div>${x.prompt?`<pre>${esc(x.prompt)}</pre>`:''}</div>`;
       h+='</div>'}}
   $('build').innerHTML=h;
 }
-const say=t=>{const e=$('status');if(e)e.textContent=t};
+const say=t=>{const e=$('status');if(e)e.textContent=t;const r=$('rm');if(r&&repOpen)r.textContent=t};
 async function save(id,patch){S[id]={...S[id],...patch,at:new Date().toLocaleString()};render();if(db)try{await db.doc('checks/'+id).set(S[id])}catch(e){say('Not saved: '+e.code)}}
-async function copy(t,el){try{await navigator.clipboard.writeText(t);el.textContent='Copied'}catch{el.textContent='Copy failed: select the text and copy it'}}
+async function saveRep(rid,r){if(r)R[rid]=r;else delete R[rid];render();if(!db){say('Sign in to save reports.');return}try{r?await db.doc('reports/'+rid).set(r):await db.doc('reports/'+rid).delete()}catch(e){say('Not saved: '+e.code)}}
+async function copy(t,el){try{await navigator.clipboard.writeText(t);if(el)el.textContent='Copied'}catch{if(el)el.textContent='Copy failed: select the text and copy it'}}
+async function up(files){
+  const imgs=[...files].filter(f=>f&&/^image\//.test(f.type));if(!imgs.length)return[];
+  if(!assets){say('Screenshots need you signed in with edit access to this checklist.');return[]}
+  const out=[];say('Uploading '+imgs.length+' screenshot'+(imgs.length>1?'s':'')+'…');
+  for(const f of imgs){try{const r=await assets.upload(f);out.push({id:r.id,url:r.url})}catch(e){say('Upload failed: '+(e.code||e.message))}}
+  if(out.length)say('Screenshot added');return out}
+async function attach(target,files){const got=await up(files);if(!got.length)return;
+  if(target==='d'){draft.imgs.push(...got);render();return}
+  if(R[target]){await saveRep(target,{...R[target],imgs:[...(R[target].imgs||[]),...got]});return}
+  const n=$('n-'+target);await save(target,{imgs:[...(S[target]?.imgs||[]),...got],...(n?{note:n.value}:{})})}
 async function gen(id){
-  const it=ALL.find(i=>i.id===id),note=$('n-'+id).value.trim(),m=$('m-'+id);
-  if(!note){m.textContent='Type what\'s wrong first.';return}
+  const it=ALL.find(i=>i.id===id),note=$('n-'+id).value.trim(),m=$('m-'+id),imgs=S[id]?.imgs||[];
+  if(!note&&!imgs.length){m.textContent='Type what\'s wrong first.';return}
   await save(id,{note});
-  const fallback=`Alexis ${it.v} checklist ${id.toUpperCase()} (${it.t}) is broken on Windows.\nWhat I saw: ${note}\nFix it and mark it ready to re-test.`;
+  const fallback=`Alexis ${it.v} checklist ${id.toUpperCase()} (${it.t}) is broken on Windows.\nWhat I saw: ${note||'see screenshots'}${shotNote(imgs)}\nFix it and mark it ready to re-test.`;
   if(!sample){await save(id,{prompt:fallback});return}
   $('m-'+id).textContent='Writing…';
   try{const r=await sample(`You turn a tester's note into a short bug-fix request for the developer of Compass Music Player (Windows desktop app, Electron). Build Alexis ${it.v}, item ${id.toUpperCase()}: "${it.t}". Tester's note: "${note}".\nWrite plain text, under 120 words: first line "Alexis ${it.v} checklist ${id.toUpperCase()}: <one-line problem>", then Expected, What happens, Steps (only if the note gives them), and end with "Fix it and mark it ready to re-test." Do not invent details the note doesn't give.`,{modelTier:'quick'});
-    await save(id,{prompt:(r.text||fallback).trim()})}catch(e){await save(id,{prompt:fallback})}
+    await save(id,{prompt:(r.text||fallback).trim()+shotNote(imgs)})}catch(e){await save(id,{prompt:fallback})}
 }
+async function sendReport(){
+  const t=($('rt')?.value||'').trim();draft.text=t;if(!t&&!draft.imgs.length){say('Type what\'s wrong first.');return}
+  const rid='r'+Date.now().toString(36),v=B[sel].v,imgs=draft.imgs.slice();
+  const fallback=`Alexis ${v} bug report ${rid.toUpperCase()}.\nWhat I saw: ${t||'see screenshots'}${shotNote(imgs)}\nFix it and mark the report fixed.`;
+  const base={text:t,imgs,build:v,state:'open',at:new Date().toLocaleString(),t:Date.now(),prompt:fallback};
+  draft.text='';draft.imgs=[];await saveRep(rid,base);
+  if(!sample)return;say('Writing the prompt…');
+  try{const r=await sample(`You turn a tester's bug report into a short bug-fix request for the developer of Compass Music Player (Windows desktop app, Electron; also web and phone). Build under test: Alexis ${v}. Report: "${t}".\nWrite plain text, under 120 words: first line "Alexis ${v} bug report ${rid.toUpperCase()}: <one-line problem>", then Expected, What happens, Steps (only if the report gives them), and end with "Fix it and mark the report fixed." Do not invent details the report doesn't give.`,{modelTier:'quick'});
+    if(R[rid])await saveRep(rid,{...R[rid],prompt:(r.text||fallback).trim()+shotNote(imgs)});say('Report saved')}catch(e){say('Report saved')}
+}
+/* Ctrl+F: find any feature, in every build, plus bug reports */
+function find(){
+  const q=$('q').value.trim().toLowerCase(),out=$('hits');if(!q){out.innerHTML='';return}
+  const w=q.split(/\s+/),hit=txt=>w.every(x=>txt.includes(x));const res=[];
+  B.forEach((b,k)=>b.g.forEach(([gn,its])=>its.forEach(([id,t])=>{const x=S[id]||{};if(hit((id+' '+t+' '+gn+' '+b.name+' '+(x.note||'')).toLowerCase()))res.push(`<button class="hit" data-go="${id}" data-k="${k}"><span class="id">${id.toUpperCase()}</span><span>${esc(t)}</span><small>${esc(b.name)}${x.state==='pass'?' · works':x.state==='fail'?' · broken':''}${state(k).open?'':' · locked'}</small></button>`)})));
+  for(const [rid,r] of Object.entries(R))if(hit((rid+' '+r.text+' bug report').toLowerCase()))res.push(`<button class="hit" data-gorep="${esc(rid)}"><span class="id">${esc(rid.toUpperCase())}</span><span>${esc(r.text)}</span><small>Bug report${r.state==='fixed'?' · fixed':''}</small></button>`);
+  out.innerHTML=res.length?res.slice(0,60).join(''):'<p class="msg">Nothing matches.</p>'}
+function go(k,id,rid){$('q').value='';$('hits').innerHTML='';sel=k;mode='all';if(rid)repOpen=true;render();
+  const el=rid?document.querySelector(`[data-rid="${CSS.escape(rid)}"]`):$('row-'+id)||null;
+  if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('q').focus();$('q').select()}
+  else if(e.key==='Escape'&&document.activeElement===$('q')){$('q').value='';find();$('q').blur()}});
+$('q').addEventListener('input',find);
+$('file').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(pick)attach(pick,f)});
+document.addEventListener('paste',e=>{const t=e.target;if(!t||t.tagName!=='TEXTAREA')return;const f=[...(e.clipboardData?.files||[])].filter(x=>/^image\//.test(x.type));if(!f.length)return;e.preventDefault();
+  attach(t.id==='rt'?(draft.text=t.value,'d'):t.id.slice(2),f)});
+document.addEventListener('dragover',e=>{if(e.target.tagName==='TEXTAREA')e.preventDefault()});
+document.addEventListener('drop',e=>{const t=e.target;if(t.tagName!=='TEXTAREA')return;const f=[...(e.dataTransfer?.files||[])];if(!f.length)return;e.preventDefault();attach(t.id==='rt'?(draft.text=t.value,'d'):t.id.slice(2),f)});
+document.addEventListener('toggle',e=>{if(e.target.id==='rep')repOpen=e.target.open},true);
+document.addEventListener('input',e=>{if(e.target.id==='rt')draft.text=e.target.value});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go){go(+b.dataset.k,b.dataset.go);return}
+  if(b.dataset.gorep){go(sel,null,b.dataset.gorep);return}
   if(b.dataset.k!==undefined){sel=+b.dataset.k;render();return}
   if(b.dataset.m){mode=b.dataset.m;render();return}
   const a=b.dataset.a;
-  if(a==='copyall'){const t=items(B[sel]).filter(i=>S[i]?.state==='fail').map(i=>{const it=ALL.find(x=>x.id===i);return S[i].prompt||`Alexis ${it.v} checklist ${i.toUpperCase()} (${it.t}) is broken: ${S[i].note||'no note'}`}).join('\n\n');if(!t){say('Nothing failed.');return}copy(`Fix these from the ${B[sel].name} checklist:\n\n`+t,$('status'));return}
+  if(a==='copyall'){const t=items(B[sel]).filter(i=>S[i]?.state==='fail').map(i=>{const it=ALL.find(x=>x.id===i);return S[i].prompt||`Alexis ${it.v} checklist ${i.toUpperCase()} (${it.t}) is broken: ${S[i].note||'no note'}${shotNote(S[i].imgs)}`}).join('\n\n');if(!t){say('Nothing failed.');return}copy(`Fix these from the ${B[sel].name} checklist:\n\n`+t,$('status'));return}
+  if(a==='rimg'){draft.text=$('rt')?.value||draft.text;pick='d';$('file').click();return}
+  if(a==='rsend'){sendReport();return}
+  if(a==='rmdraft'){draft.text=$('rt')?.value||draft.text;draft.imgs.splice(+b.dataset.i,1);render();return}
+  if(a==='rcopyall'){const t=Object.entries(R).filter(r=>r[1].state!=='fixed').map(r=>r[1].prompt).join('\n\n');copy('Fix these bug reports from the Alexis checklist:\n\n'+t,$('rm'));return}
+  const card=b.closest('.rcard');
+  if(card){const rid=card.dataset.rid,r=R[rid];if(!r)return;
+    if(a==='rcopy')copy(r.prompt||r.text,$('rm-'+rid));
+    else if(a==='rfix')saveRep(rid,{...r,state:r.state==='fixed'?'open':'fixed'});
+    else if(a==='rdel'){if(confirm('Delete this bug report?')){for(const m of r.imgs||[])assets?.delete(m.id).catch(()=>{});saveRep(rid,null)}}
+    else if(a==='rmrimg'){const im=(r.imgs||[]).slice(),[m]=im.splice(+b.dataset.i,1);if(m)assets?.delete(m.id).catch(()=>{});saveRep(rid,{...r,imgs:im})}
+    return}
   const row=b.closest('.row');if(!row)return;const id=row.dataset.id;
+  if(a==='img'){const n=$('n-'+id);if(n&&n.value!==(S[id]?.note||''))save(id,{note:n.value});pick=id;$('file').click();return}
+  if(a==='rmimg'){const im=(S[id]?.imgs||[]).slice(),[m]=im.splice(+b.dataset.i,1);if(m)assets?.delete(m.id).catch(()=>{});save(id,{imgs:im});return}
   if(a==='pass'||a==='fail')save(id,{state:S[id]?.state===a?'':a});else if(a==='gen')gen(id);else if(a==='copy')copy(S[id].prompt,$('m-'+id))});
 document.addEventListener('change',e=>{if(e.target.tagName==='TEXTAREA'&&e.target.id.startsWith('n-'))save(e.target.id.slice(2),{note:e.target.value})});
 render();
 const timer=setTimeout(()=>say('Offline: ticks won\'t save.'),10000);
-const live=()=>{if(!document.activeElement||document.activeElement.tagName!=='TEXTAREA')render()};
+const live=()=>{const a=document.activeElement;if(!a||a.tagName!=='TEXTAREA')render();if($('q').value)find()};
 (async()=>{
-  sample=await window.claude?.use?.('sample').catch(()=>null)??null;
-  db=await window.claude?.use?.('db').catch(()=>null)??null;
+  const use=n=>window.claude?.use?.(n).catch(()=>null)??null;
+  [sample,db,assets]=await Promise.all([use('sample'),use('db'),use('assets')]);
   if(!db){clearTimeout(timer);say('Sign in to save ticks.');return}
   db.collection('builds').onSnapshot(s=>{for(const d of s.docs)P[d.id]=d.data();live()},()=>{});
+  db.collection('reports').onSnapshot(s=>{for(const k of Object.keys(R))delete R[k];for(const d of s.docs)R[d.id]=d.data();live()},()=>{});
   db.collection('checks').onSnapshot(s=>{clearTimeout(timer);for(const d of s.docs)S[d.id]=d.data();live();say('Saved automatically')},e=>{clearTimeout(timer);say('Not connected: '+e.code)});
 })();
 }
