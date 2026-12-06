@@ -1,6 +1,7 @@
 package com.compass.musicplayer;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import com.getcapacitor.WebViewListener;
@@ -27,6 +28,22 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+    }
+
+    /* the remote's three-lines (menu) key: Android keeps it for itself, so the page never saw it (owner: "3 lines button not working").
+       Hand it to the page as the ContextMenu key: a press switches the playback island and the song list, held it refreshes from the cloud */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && getBridge() != null && getBridge().getWebView() != null) {
+            int a = event.getAction();
+            if (a == KeyEvent.ACTION_DOWN || a == KeyEvent.ACTION_UP) {
+                String type = a == KeyEvent.ACTION_DOWN ? "keydown" : "keyup";
+                boolean rep = a == KeyEvent.ACTION_DOWN && event.getRepeatCount() > 0;
+                getBridge().getWebView().evaluateJavascript("document.dispatchEvent(new KeyboardEvent('" + type + "',{key:'ContextMenu',keyCode:82,repeat:" + rep + ",bubbles:true}))", null);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     /* keep the page's timers running with the screen off or another app in front, so the next song starts */
