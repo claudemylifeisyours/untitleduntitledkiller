@@ -1,7 +1,9 @@
 # Builds the Compass Music Player Android app (ios-app/android: the same Capacitor app and page as the iPhone, without the editor)
 # on a GitHub Linux runner, as an APK to install on a phone (Settings › allow installs from this source). No store upload.
 # - Runs on every push to ios-app that touches the app or the phone page, or from the Actions tab (Build Android app › Run workflow).
-# - The APK is the run's artifact "compass-music-player-android".
+# - The APK is the run's artifact "compass-music-player-android", and is published as a plain .apk at one fixed link
+#   (pre-release android-latest; the web app's Download APK button and /download/android point there):
+#   https://github.com/claudemylifeisyours/untitleduntitledkiller/releases/download/android-latest/Compass-Music-Player.apk
 # - Signed with one debug key for every build (kept in the Actions cache, or the ANDROID_DEBUG_KEYSTORE_B64 secret if set),
 #   so a new build installs over the last one and keeps your downloads.
 # Secrets: ONLINE_JSON (Firebase web config and the Google sign-in client, as for Windows);
@@ -21,7 +23,7 @@ on:
       - 'backend/token-server/src/mobile.js'
       - '.github/workflows/build-android.yml'
 permissions:
-  contents: read
+  contents: write   # publishes the APK to the android-latest pre-release (the download link)
 concurrency:
   group: build-android-${{ github.ref }}
   cancel-in-progress: true
@@ -91,3 +93,17 @@ jobs:
           path: ${{ runner.temp }}/out/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish the APK (one fixed download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: |
+          cp "$RUNNER_TEMP"/out/*.apk "$RUNNER_TEMP/Compass-Music-Player.apk"
+          NOTES="Compass Music Player for Android phones and Fire TV, test build $VERSION ($BUILD_NUMBER) from ${GITHUB_SHA::7}. Not a release."
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest "$RUNNER_TEMP/Compass-Music-Player.apk" --clobber
+            gh release edit android-latest --notes "$NOTES" --prerelease
+          else
+            gh release create android-latest "$RUNNER_TEMP/Compass-Music-Player.apk" --prerelease --title "Android test build" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/android-latest/Compass-Music-Player.apk" >> "$GITHUB_STEP_SUMMARY"
