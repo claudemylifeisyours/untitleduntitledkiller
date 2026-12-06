@@ -206,7 +206,7 @@ extension Font {
 struct KeyStyle: ButtonStyle {
     var silver = false
     var size: CGFloat? = nil
-    var shape: AnyShape = AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    var shape: AnyShape = AnyShape(Capsule()) // labelled keys are pills, never squares (owner)
     /// Floats over artwork: solid in every theme (desktop rule: Crystal's glass is unreadable over a cover).
     var onArt = false
     @Environment(\.theme) private var t
@@ -248,7 +248,7 @@ extension ButtonStyle where Self == KeyStyle {
     /// A round key on a cover (the play key on a Library card): solid under its glass.
     static func roundOnArt(_ size: CGFloat) -> KeyStyle { KeyStyle(size: size, shape: AnyShape(Circle()), onArt: true) }
     static func key(_ size: CGFloat, silver: Bool = false) -> KeyStyle {
-        KeyStyle(silver: silver, size: size, shape: silver ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: min(12, size * 0.28), style: .continuous)))
+        KeyStyle(silver: silver, size: size, shape: AnyShape(Circle()))
     }
 }
 

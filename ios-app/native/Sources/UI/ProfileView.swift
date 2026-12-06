@@ -288,10 +288,12 @@ struct ProfileCard: View {
             }
             .accessibilityElement(children: .combine)
 
-            HStack(spacing: 8) {
-                StatTile(value: presence.friendsOnline, label: "friends online", compact: true)
-                StatTile(value: store.profile?.counts.followers, label: store.profile?.counts.followers == 1 ? "follower" : "followers", compact: true)
-                StatTile(value: store.profile?.counts.following, label: "following", compact: true)
+            // One compact line, no boxes (owner: no squares): 4 online · 1,208 followers · 312 following
+            HStack(spacing: 12) {
+                CardStat(value: presence.friendsOnline, label: "online", dot: true)
+                CardStat(value: store.profile?.counts.followers, label: store.profile?.counts.followers == 1 ? "follower" : "followers")
+                CardStat(value: store.profile?.counts.following, label: "following")
+                Spacer(minLength: 0)
             }
 
             HStack(spacing: 10) {
@@ -736,6 +738,23 @@ struct ProfileView: View {
 }
 
 /// A number with its label, in a slot. nil: not counted yet (a dash).
+/// A number and its word on one line, for the profile card (no tile behind it).
+private struct CardStat: View {
+    var value: Int?
+    var label: String
+    var dot = false
+    @Environment(\.theme) private var t
+    var body: some View {
+        HStack(spacing: 5) {
+            if dot { Circle().fill(Color(red: 0.18, green: 0.81, blue: 0.31)).frame(width: 8, height: 8) }
+            Text(value.map { $0.formatted() } ?? "–").font(.compass(16, .bold)).foregroundStyle(t.ink)
+            Text(label).font(.compass(13.5)).foregroundStyle(t.ink3)
+        }
+        .lineLimit(1).fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct StatTile: View {
     var value: Int?
     var label: String

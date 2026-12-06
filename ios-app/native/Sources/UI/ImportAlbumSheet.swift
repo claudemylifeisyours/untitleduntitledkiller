@@ -86,7 +86,10 @@ struct ImportAlbumSheet: View {
                     let f = try ImportedFile.copy(u), a = AVURLAsset(url: f)
                     let dur = (try? await a.load(.duration).seconds) ?? 0
                     let md = (try? await a.load(.commonMetadata)) ?? []
-                    func tag(_ k: AVMetadataKey) async -> String? { guard let i = AVMetadataItem.metadataItems(from: md, filteredByIdentifier: AVMetadataIdentifier.commonIdentifier(for: k)).first else { return nil }; return try? await i.load(.stringValue) }
+                    func tag(_ k: AVMetadataKey) async -> String? {
+                        guard let i = AVMetadataItem.metadataItems(from: md, withKey: k, keySpace: .common).first else { return nil }
+                        return (try? await i.load(.stringValue)) ?? nil
+                    }
                     let title = await tag(.commonKeyTitle) ?? u.deletingPathExtension().lastPathComponent
                     if name.isEmpty, let al = await tag(.commonKeyAlbumName) { name = al }
                     if artist.isEmpty, let ar = await tag(.commonKeyArtist) { artist = ar }

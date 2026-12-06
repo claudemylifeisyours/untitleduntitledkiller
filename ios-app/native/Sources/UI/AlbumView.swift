@@ -67,9 +67,12 @@ struct AlbumView: View {
                 HStack(spacing: 18) {
                     Button { player.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 19, weight: .bold)) }.buttonStyle(.key(52))
                     Button { player.play(rows.map(\.item)) } label: { Image(systemName: "play.fill").font(.system(size: 25)) }.buttonStyle(.key(68, silver: true))
-                    Button { saveAll() } label: {
-                        Image(systemName: allSaved ? "checkmark" : "arrow.down").font(.system(size: 19, weight: .bold))
-                    }.buttonStyle(.key(52))
+                    // Already downloaded: no download key (owner)
+                    if !allSaved {
+                        Button { saveAll() } label: {
+                            Image(systemName: "arrow.down").font(.system(size: 19, weight: .bold))
+                        }.buttonStyle(.key(52))
+                    }
                 }.padding(.top, 16).disabled(rows.isEmpty)
 
                 if let c = col, isProject(c), c.co == nil {
