@@ -5,7 +5,8 @@ import ImageIO
 /// the player island at the bottom, the Music Player (the only playback screen) that swipes down into the island,
 /// the + key with its blades, and the ☰ side menu.
 struct RootView: View {
-    @EnvironmentObject private var player: Player
+    // Player is not observed here: its time ticks four times a second and would rebuild the Library each time. Only
+    // whether a song is loaded matters for the layout (hasSong); MiniPlayer and PlayerView observe Player themselves.
     @EnvironmentObject private var library: Library
     @ObservedObject private var migration = LocalMigration.shared
     @Environment(\.theme) private var t
@@ -17,6 +18,11 @@ struct RootView: View {
     @State private var blades = false
     @State private var side = false
     @State private var sheet: AddSheet?
+    @State private var hasSong = false
+    @State private var currentId: String?
+    /// The Music Player's album art on screen, and whether the current drag started on it (it turns the 3D case then).
+    @State private var artFrame: CGRect = .zero
+    @State private var dragFromArt: Bool?
     enum AddSheet: String, Identifiable { case importSong, importAlbum, convert, newProject, newFolder; var id: String { rawValue } }
 
     var body: some View {
@@ -24,7 +30,7 @@ struct RootView: View {
             ZStack(alignment: .bottom) {
                 t.ground.ignoresSafeArea()
                 LibraryView(openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }, openMessages: { messages = true })
-                .safeAreaInset(edge: .bottom) { Color.clear.frame(height: player.current == nil ? 70 : 84) } // nothing hides under the island
+                .safeAreaInset(edge: .bottom) { Color.clear.frame(height: hasSong ? 152 : 84) } // nothing hides under the island or the + key
 
                 // the + key: the only thing the island moves (it sits right above it)
                 Button { withAnimation(.spring(duration: 0.4, bounce: 0.35)) { blades.toggle() } } label: {
@@ -32,13 +38,13 @@ struct RootView: View {
                 }
                 .buttonStyle(.key(58, silver: true))
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18)
-                .padding(.bottom, (player.current == nil ? 16 : 88))
+                .padding(.bottom, hasSong ? 88 : 16)
                 .zIndex(3)
 
                 if blades { Blades(close: { withAnimation(.spring(duration: 0.3)) { blades = false } }, pick: { s in blades = false; sheet = s })
-                        .padding(.bottom, player.current == nil ? 86 : 158).zIndex(2) }
+                        .padding(.bottom, hasSong ? 158 : 86).zIndex(2) }
 
-                if player.current != nil { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
+                if hasSong { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
                     // the page stays in sight behind the island, softened; a tap on it closes the player
@@ -48,12 +54,20 @@ struct RootView: View {
                         .transition(.opacity).zIndex(5)
                     // the Music Player is an island in front of the page (owner): the page shows around its edges, never
                     // through it. Pull it down anywhere (or tap its handle) to close it; it follows the finger.
+                    // A drag that starts on the album art turns the 3D case instead of closing the player.
                     PlayerView(close: close)
+                        .onPreferenceChange(PlayerArtFrameKey.self) { artFrame = $0 }
                         .offset(y: max(0, drag))
                         .simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
-                            .onChanged { v in if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height } }
+                            .onChanged { v in
+                                if dragFromArt == nil { dragFromArt = artFrame.contains(v.startLocation) }
+                                if dragFromArt == true { return }
+                                if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height }
+                            }
                             .onEnded { v in
-                                if drag > 120 || (drag > 20 && v.predictedEndTranslation.height > 380) { close() }
+                                let fromArt = dragFromArt == true
+                                dragFromArt = nil
+                                if !fromArt && (drag > 120 || (drag > 20 && v.predictedEndTranslation.height > 380)) { close() }
                                 else { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
                             })
                         .transition(.move(edge: .bottom)).zIndex(6)
@@ -80,7 +94,17 @@ struct RootView: View {
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
         // signed in from guest mode with music on this iPhone: "Move your music to your account?"
         .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
-        .onChange(of: player.current?.id) { old, new in Wash.shared.playing(player.current?.art); if old == nil && new != nil { open() } } // Crystal: the playing cover's colours fill the screen
+        // the song that plays (Crystal: its cover's colours fill the screen); the first song opens the Music Player
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openPlayer)) { _ in open() } // screenshots only
+        .onReceive(Player.shared.$index) { i in
+            let q = Player.shared.queue, cur = q.indices.contains(i) ? q[i] : nil
+            hasSong = cur != nil
+            guard cur?.id != currentId else { return }
+            let was = currentId
+            currentId = cur?.id
+            Wash.shared.playing(cur?.art)
+            if was == nil && cur != nil { open() }
+        }
     }
     private func open() { drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
     private func close() { withAnimation(.spring(duration: 0.38)) { playerOpen = false; drag = 0 } }
@@ -202,9 +226,9 @@ struct MiniPlayer: View {
 
     private func transport(prev: Bool) -> some View {
         HStack(spacing: 6) {
-            if prev { Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(36)) }
+            if prev { Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44)) }
             Button { p.toggle() } label: { PlayPauseIcon(playing: p.playing, font: .system(size: 17)) }.buttonStyle(.key(44, silver: true))
-            Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(36))
+            Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44))
         }
     }
 }
@@ -252,7 +276,7 @@ struct WaveStrip: View {
                     let r = CGRect(x: CGFloat(i) * 3.2, y: (size.height - h) / 2, width: 2, height: h)
                     ctx.fill(Path(roundedRect: r, cornerRadius: 1), with: .color(Double(i) / Double(bars) < progress ? t.ink : t.ink.opacity(0.3)))
                 }
-                ctx.fill(Path(CGRect(x: size.width * progress - 1, y: 0, width: 2, height: size.height)), with: .color(Color(hex: 0x5aa8ff))) // the blue playhead, as on the desktop
+                ctx.fill(Path(CGRect(x: size.width * progress - 1, y: 0, width: 2, height: size.height)), with: .color(t.accent)) // the playhead (no blue: the accent is the ink)
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onEnded { v in seek?(min(1, max(0, v.location.x / g.size.width))) })
@@ -432,7 +456,7 @@ struct SideMenu: View {
             IconKey(symbol: sym)
             VStack(alignment: .leading, spacing: 2) { Text(n).font(.compass(17, .bold)); Text(sub).font(.compass(13)).foregroundStyle(t.ink3) }
             Spacer()
-            Text("LATER").font(.compass(10.5, .heavy)).foregroundStyle(t.accent).padding(.horizontal, 6).padding(.vertical, 3).overlay(RoundedRectangle(cornerRadius: 6).stroke(t.accent.opacity(0.4)))
+            Text("LATER").font(.compass(10.5, .heavy)).foregroundStyle(t.accent).padding(.horizontal, 6).padding(.vertical, 3).overlay(Capsule().stroke(t.accent.opacity(0.4)))
         }.padding(.vertical, 8).opacity(0.7)
     }
 }

@@ -27,16 +27,17 @@ struct Theme: Equatable {
     var panel: Color { clear ? (dark ? Color(hex: 0x12141c, alpha: 0.34) : Color.white.opacity(0.42)) : pick(dk: (0x131315, 0xf6f6f7), classic: (0x0e0e0f, 0xf7f7f7), crystal: (0, 0)) }
     /// keys, fields, tiles (desktop #1b1b1e; Crystal: white .08 / .5)
     var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x1b1b1e, 0xdedee1), classic: (0x161617, 0xececed), crystal: (0, 0)) }
-    /// the chosen row or segment (desktop #27272b; Crystal: white .16 / .6)
-    var sel: Color { clear ? Color.white.opacity(dark ? 0.16 : 0.6) : pick(dk: (0x27272b, 0xcfcfd3), classic: (0x232325, 0xdcdcde), crystal: (0, 0)) }
+    /// the chosen row or segment (desktop #27272b; Crystal: white .16, and in light a dark veil: white on Crystal's white
+    /// panels did not show). Movie's silver is a step darker than its keys (#dedee1) so the choice reads.
+    var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x27272b, 0xc6c6cb), classic: (0x232325, 0xd6d6d9), crystal: (0, 0)) }
     var field: Color { clear ? (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.45)) : panel2 }
     /// A solid panel for menus and sheets (the glass sits on this so the page behind never reads through).
     var solid: Color { clear ? (dark ? Color(hex: 0x181c26, alpha: 0.8) : Color.white.opacity(0.78)) : panel }
     var ink: Color { dark ? Color(hex: 0xf5f5f7) : (clear ? Color(hex: 0x0a0d12) : Color(hex: 0x111113)) }
     var ink2: Color { ink.opacity(0.82) }
     var ink3: Color { ink.opacity(clear && !dark ? 0.66 : 0.6) }
-    /// hairline edges (desktop #262627; Crystal: white .13 / .55)
-    var line: Color { clear ? Color.white.opacity(dark ? 0.13 : 0.55) : (dark ? Color(hex: 0x262627) : Color(hex: 0xcfcfd2)) }
+    /// hairline edges (desktop #262627; Crystal: white .13, and in light a dark hairline: a white one vanished on the pale wash)
+    var line: Color { clear ? (dark ? Color.white.opacity(0.13) : Color(hex: 0x0a0d12, alpha: 0.14)) : (dark ? Color(hex: 0x262627) : Color(hex: 0xcfcfd2)) }
     /// No blue (owner): the accent is the ink itself; colour comes from the art.
     var accent: Color { ink }
     var lcd: Color { ink }
@@ -184,7 +185,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     private func fallback(_ content: Content) -> some View {
         content
             .background { ZStack { if solidBase { shape.fill(t.solid) }; shape.fill(fill) } }
-            .overlay(shape.stroke(LinearGradient(colors: t.dark ? [.white.opacity(0.26), .white.opacity(0.05), .white.opacity(0.1)] : [.white, .white.opacity(0.5), .white.opacity(0.8)],
+            .overlay(shape.stroke(LinearGradient(colors: t.dark ? [.white.opacity(0.26), .white.opacity(0.05), .white.opacity(0.1)] : [.white, t.line, t.line], // light: a white rim alone vanished on the light ground
                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1))
     }
 }
@@ -262,7 +263,7 @@ struct IconKey: View {
         Image(systemName: symbol).font(.system(size: size * 0.48, weight: .semibold))
             .foregroundStyle(tint ?? t.keyInk)
             .frame(width: size, height: size)
-            .compassSurface(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous), theme: t)
+            .compassSurface(Circle(), theme: t)
     }
 }
 
@@ -310,10 +311,10 @@ struct Segmented<T: Hashable>: View {
                     Text(it.1).font(font).lineLimit(1).fixedSize()
                         .foregroundStyle(value == it.0 ? t.ink : t.ink2)
                         .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 36)
-                        .background { if value == it.0 { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(t.sel).matchedGeometryEffect(id: "k", in: ns) } }
+                        .background { if value == it.0 { Capsule().fill(t.sel).matchedGeometryEffect(id: "k", in: ns) } }
                 }.buttonStyle(.plain)
             }
-        }.padding(3).slot()
+        }.padding(3).compassSurface(Capsule(), theme: t)
     }
 }
 

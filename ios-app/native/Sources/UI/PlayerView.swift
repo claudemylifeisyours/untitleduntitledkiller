@@ -14,6 +14,7 @@ struct PlayerView: View {
     @EnvironmentObject private var p: Player
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
+    @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
     @State private var fmt: Fmt = .cd
     @State private var touched = Date()
     @State private var awake = true
@@ -69,18 +70,21 @@ struct PlayerView: View {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 3) {
                     (Text(item?.title ?? "") + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
-                        .font(.compass(21, .bold)).lineLimit(2).minimumScaleFactor(0.7)
-                    Text(item?.artist ?? "").font(.compass(16)).foregroundStyle(t.ink3).lineLimit(1)
+                        .font(.compass(21, .bold)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                    Text(item?.artist ?? "").font(.compass(16)).foregroundStyle(t.ink3).lineLimit(2)
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40)
                 if track != nil {
-                    Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(34))
+                    Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(44))
+                        .accessibilityLabel("Song menu")
                 }
             }
             if hasCD || hasVinyl { formatSwitch.padding(.top, 12) }
 
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { stage }
+                // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
+                .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
                 .padding(.top, 16)
 
             VStack(spacing: 6) {
@@ -97,7 +101,8 @@ struct PlayerView: View {
             }.padding(.horizontal, 26).padding(.top, 16)
         }
         .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 20)
-        .background(ZStack { t.ground; RadialGradient(colors: [Wash.shared.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) })
+        // the cover's glow is Crystal's only (Movie and Classic ignore the wash)
+        .background(ZStack { t.ground; if t.clear { RadialGradient(colors: [wash.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) } })
         .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1))
         .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
@@ -116,7 +121,8 @@ struct PlayerView: View {
 
     @ViewBuilder private var stage: some View {
         if let ref, fmt != .cover, (fmt == .cd ? hasCD : hasVinyl) {
-            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: p.playing).id(ref.id + (fmt == .vinyl ? "v" : "c"))
+            // the player shows the chosen CD or vinyl even when the album page is set to Flat
+            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: p.playing, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c"))
         } else {
             Cover(url: item?.art).aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 18, y: 10)
@@ -141,14 +147,15 @@ struct PlayerView: View {
             if hasVinyl { seg(.vinyl) { Text("VINYL") } }
         }
         .font(.compass(12.5, .bold)).kerning(1.2)
-        .padding(3)
+        .padding(.horizontal, 3) // each segment adds its own 3 above and below: 44 points to tap
         .modifier(Ambient(awake: awake))
         .onTapGesture { wake() }
     }
     private func seg<L: View>(_ f: Fmt, @ViewBuilder _ label: () -> L) -> some View {
         Button { wake(); withAnimation(.spring(duration: 0.3)) { fmt = f } } label: {
-            label().foregroundStyle(fmt == f ? t.ink : t.ink3).frame(minWidth: f == .cover ? 34 : 70, minHeight: 30)
-                .background { if fmt == f && awake { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(t.sel) } }
+            label().foregroundStyle(fmt == f ? t.ink : t.ink3).frame(minWidth: f == .cover ? 38 : 70, minHeight: 38)
+                .background { if fmt == f && awake { Capsule().fill(t.sel) } }
+                .padding(.vertical, 3).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
     private func wake() { touched = Date(); if !awake { withAnimation(.easeOut(duration: 0.25)) { awake = true } } }
@@ -159,8 +166,9 @@ struct PlayerView: View {
         HStack(spacing: 10) {
             HStack(spacing: 4) {
                 barIcon("text.badge.plus", "Queue") { sheet = .queue }
-                barIcon("doc.text", "Notes") { sheet = .notes }
-                if !lib.guest { barIcon("bubble.left", "Comments") { sheet = .comments } } // song comments are a cloud feature
+                // Notes and Comments belong to a library song: none for a digital album's song (no track)
+                if track != nil { barIcon("doc.text", "Notes") { sheet = .notes } }
+                if !lib.guest && track != nil { barIcon("bubble.left", "Comments") { sheet = .comments } } // song comments are a cloud feature
             }
             .padding(5).compassSurface(Capsule(), theme: t, fill: t.panel)
             Spacer(minLength: 0)
@@ -182,7 +190,7 @@ struct PlayerView: View {
         }
     }
     private func barIcon(_ sym: String, _ name: String, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { Image(systemName: sym).font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 40).contentShape(Rectangle()) }
+        Button(action: go) { Image(systemName: sym).font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain).accessibilityLabel(name)
     }
 
@@ -205,9 +213,15 @@ struct Ambient: ViewModifier {
     @Environment(\.theme) private var t
     func body(content: Content) -> some View {
         content
-            .background { Capsule().fill(.clear).compassSurface(RoundedRectangle(cornerRadius: 11, style: .continuous), theme: t).opacity(awake ? 1 : 0) }
+            .background { Capsule().fill(.clear).compassSurface(Capsule(), theme: t).opacity(awake ? 1 : 0) }
             .opacity(awake ? 1 : 0.3)
     }
+}
+
+/// The Music Player's album art, in global coordinates (RootView keeps the pull-to-close off it).
+struct PlayerArtFrameKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { let n = nextValue(); if n != .zero { value = n } }
 }
 
 // MARK: - The bottom bar's sheets
@@ -219,8 +233,9 @@ struct QueueSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(Array(p.queue.enumerated()), id: \.element.id) { i, q in
-                    Button { p.play(p.queue, at: i) } label: {
+                // by place: the same song can be in the queue twice
+                ForEach(Array(p.queue.enumerated()), id: \.offset) { i, q in
+                    Button { p.jump(to: i) } label: {
                         HStack(spacing: 12) {
                             Cover(url: q.art).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
                             VStack(alignment: .leading, spacing: 2) {

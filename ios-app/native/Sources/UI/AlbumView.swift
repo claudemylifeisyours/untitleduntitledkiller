@@ -6,7 +6,7 @@ struct AlbumView: View {
     var ref: AlbumRef
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
-    @EnvironmentObject private var player: Player
+    // Player is not observed here (its time ticks four times a second): the playing song's id is kept in playingId.
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var art: URL?
@@ -18,6 +18,10 @@ struct AlbumView: View {
     @State private var publishing = false
     @State private var publishError: String?
     @State private var openDrawer: String?
+    /// The rows, made once and refreshed when the album, its songs or its cover change (not on every render).
+    @State private var rows: [Row] = []
+    @State private var rowsReady = false
+    @State private var playingId: String?
 
     struct Row: Identifiable { var id: String; var n: Int; var title: String; var explicit: Bool; var item: QueueItem; var track: Track?; var key: String }
 
@@ -25,7 +29,9 @@ struct AlbumView: View {
     private var owned: Owned? { if case .owned(let o) = ref { return o }; return nil }
     private var title: String { col?.name ?? owned?.title ?? "" }
     private var artist: String { col?.artistLine ?? owned?.artist ?? "" }
-    private var rows: [Row] {
+    /// What the rows are made from: refresh them when it changes.
+    private var rowSource: [Track] { col.map { lib.tracks(of: $0) } ?? [] }
+    private func makeRows() -> [Row] {
         if let c = col {
             return lib.tracks(of: c).enumerated().map { i, tr in Row(id: tr.id, n: i + 1, title: tr.title, explicit: tr.explicit, item: Offline.item(tr, in: c, art: art), track: tr, key: tr.fileKey) }
         }
@@ -48,7 +54,11 @@ struct AlbumView: View {
                     Spacer()
                     if let c = col, isProject(c) {
                         // Record lives in projects only (owner): never on albums (digital or local) or the Converted folder
-                        Button { recording = true } label: { Circle().fill(t.danger).frame(width: 16, height: 16) }.buttonStyle(.key(42))
+                        // a red dot in an ink ring (as the Record sheet's key), so it reads as a key in light and dark
+                        Button { recording = true } label: {
+                            ZStack { Circle().stroke(t.ink, lineWidth: 2).frame(width: 26, height: 26); Circle().fill(t.danger).frame(width: 16, height: 16) }
+                        }.buttonStyle(.key(42))
+                            .accessibilityLabel("Record")
                     }
                     AlbumMenuButton(ref: ref, big: true)
                 }.padding(.horizontal, 16)
@@ -65,8 +75,8 @@ struct AlbumView: View {
                 }.padding(.top, 24).padding(.horizontal, 20)
 
                 HStack(spacing: 18) {
-                    Button { player.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 19, weight: .bold)) }.buttonStyle(.key(52))
-                    Button { player.play(rows.map(\.item)) } label: { Image(systemName: "play.fill").font(.system(size: 25)) }.buttonStyle(.key(68, silver: true))
+                    Button { Player.shared.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 19, weight: .bold)) }.buttonStyle(.key(52))
+                    Button { Player.shared.play(rows.map(\.item)) } label: { Image(systemName: "play.fill").font(.system(size: 25)) }.buttonStyle(.key(68, silver: true))
                     // Already downloaded: no download key (owner); none without an account (the songs are on this iPhone)
                     if !allSaved && !lib.guest {
                         Button { saveAll() } label: {
@@ -76,11 +86,12 @@ struct AlbumView: View {
                 }.padding(.top, 16).disabled(rows.isEmpty)
 
                 if let c = col, isProject(c), c.co == nil, !lib.guest { // publishing is a cloud feature: not without an account
-                    // Publish (owner): white, black text, an oval as wide as shuffle-to-download, under play. It makes a local album.
+                    // Publish (owner): the silver main key (white with black ink; dark in light mode), an oval as wide as
+                    // shuffle-to-download, under play. It makes a local album.
                     Button { confirmPublish = true } label: {
-                        Text(publishing ? "Publishing…" : "Publish").font(.compass(17, .heavy)).foregroundStyle(.black)
+                        Text(publishing ? "Publishing…" : "Publish").font(.compass(17, .heavy)).foregroundStyle(t.silverInk)
                             .frame(width: 52 + 18 + 68 + 18 + 52, height: 46)
-                            .background(Capsule().fill(.white))
+                            .background(Capsule().fill(t.silverFill))
                     }
                     .buttonStyle(.plain).padding(.top, 14).disabled(publishing || rows.isEmpty)
                     .sheet(isPresented: $confirmPublish) { PublishSheet(project: c) { publish(c) }.compassSheet() }
@@ -89,9 +100,9 @@ struct AlbumView: View {
 
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { r in
-                        let on = player.current?.id == r.item.id
+                        let on = playingId == r.item.id
                         HStack(spacing: 16) {
-                            Text(String(r.n)).font(.system(size: 16, weight: .bold, design: .monospaced)).foregroundStyle(on ? t.accent : t.ink3).frame(width: 24, alignment: .trailing)
+                            Text(String(r.n)).font(.compass(16, .bold).monospacedDigit()).foregroundStyle(on ? t.accent : t.ink3).frame(width: 24, alignment: .trailing)
                             HStack(spacing: 7) {
                                 Text(r.title).font(.compass(20, .bold)).foregroundStyle(on ? t.accent : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                                 if r.explicit { ExplicitMark() }
@@ -105,20 +116,32 @@ struct AlbumView: View {
                                 Image(systemName: "ellipsis").font(.system(size: 18, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44)
                             }.buttonStyle(.plain)
                         }
-                        .padding(.leading, 22).padding(.trailing, 8).frame(height: 62)
+                        .padding(.leading, 22).padding(.trailing, 8).frame(minHeight: 62).padding(.vertical, 6)
                         .contentShape(Rectangle())
-                        .onTapGesture { player.play(rows.map(\.item), at: r.n - 1) }
+                        .onTapGesture { Player.shared.play(rows.map(\.item), at: r.n - 1) }
                         .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .bottom)
                     }
                 }.padding(.top, 16)
                 if let c = col, isProject(c) { drawers(c) }
-                if rows.isEmpty, col != nil { Text(lib.guest ? "No songs in this project yet." : "No songs in the cloud for this project yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
+                if rowsReady, rows.isEmpty, let c = col {
+                    let kind = isProject(c) ? "project" : "album"
+                    Text(lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
             }.padding(.bottom, 24)
         }
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task(id: ref.id) { if let c = col { art = await lib.coverURL(c) } else if let o = owned { art = lib.coverURL(o) } }
-        .onChange(of: art) { _, u in Wash.shared.open(u) } // Crystal: the open album's colours lead while it is open
+        .onChange(of: art) { _, u in Wash.shared.open(u); refreshRows() } // Crystal: the open album's colours lead while it is open
+        .onAppear(perform: refreshRows)
+        .onChange(of: ref) { _, _ in refreshRows() }
+        .onChange(of: rowSource) { _, _ in refreshRows() }
+        .onReceive(Player.shared.$index) { i in
+            // published before the change lands: the queue is already the new one, so read the song from it
+            let q = Player.shared.queue
+            playingId = q.indices.contains(i) ? q[i].id : nil
+        }
+        // the album was deleted (here or on another device): leave its page instead of showing it blank
+        .onChange(of: col == nil) { _, gone in if gone, case .col = ref { dismiss() } }
         .onDisappear { Wash.shared.open(nil) }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet() }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
@@ -155,12 +178,12 @@ struct AlbumView: View {
                             let items = f.2.map { Offline.item($0, in: c, art: art) }
                             ForEach(Array(f.2.enumerated()), id: \.element.id) { i, tr in
                                 HStack(spacing: 12) {
-                                    Text(tr.title).font(.compass(18, .bold)).foregroundStyle(player.current?.id == items[i].id ? t.accent : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                                    Text(tr.title).font(.compass(18, .bold)).foregroundStyle(playingId == items[i].id ? t.accent : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
                                     Button { menuFor = tr } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44) }.buttonStyle(.plain)
                                 }
-                                .padding(.leading, 54).padding(.trailing, 6).frame(height: 54).contentShape(Rectangle())
-                                .onTapGesture { player.play(items, at: i) }
+                                .padding(.leading, 54).padding(.trailing, 6).frame(minHeight: 54).padding(.vertical, 6).contentShape(Rectangle())
+                                .onTapGesture { Player.shared.play(items, at: i) }
                                 .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .top)
                             }
                         }
@@ -180,7 +203,9 @@ struct AlbumView: View {
     }
 
     /// A project, not an album: digital albums have no col, local albums are isLocalAlbum, Converted by Compass is a folder.
-    private func isProject(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.name != Library.convertedName }
+    private func isProject(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.archived != true && c.name != Library.convertedName }
+
+    private func refreshRows() { rows = makeRows(); rowsReady = true }
 
     private var allSaved: Bool { !rows.isEmpty && rows.allSatisfy { offline.has($0.key) || LocalMigration.isOnThisPhone($0.key) } }
     private func saveAll() {

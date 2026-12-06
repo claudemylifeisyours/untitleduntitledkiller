@@ -4,7 +4,9 @@ import AVFoundation
 
 /// One row of a Compass menu, as in the desktop's menus: a plain icon, the label, a side note.
 struct MenuRow: Identifiable {
-    var id = UUID()
+    /// Stable between renders (a fresh UUID each time made SwiftUI rebuild every row): the title and symbol, or `key`
+    /// where titles can repeat (versions with the same name).
+    var id: String { key ?? title + "|" + sym }
     var sym: String
     var title: String
     /// A picture from the asset catalogue shown instead of the symbol (the DAW's own icon), when the app has it.
@@ -16,6 +18,8 @@ struct MenuRow: Identifiable {
     /// Shown but cannot be chosen (the note says why).
     var off = false
     var danger = false
+    /// Names the row when its title is not unique in its group.
+    var key: String? = nil
     var run: () -> Void = {}
 }
 
@@ -36,7 +40,7 @@ struct MenuGroup: View {
                         }.frame(width: 24)
                         Text(r.title).font(.compass(16.5)).foregroundStyle(r.danger ? t.danger : t.ink)
                         Spacer(minLength: 6)
-                        if let n = r.note ?? (r.soon ? "Not available yet" : nil) { Text(n).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1) }
+                        if let n = r.note ?? (r.soon ? "Not available yet" : nil) { Text(n).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(3).multilineTextAlignment(.trailing) }
                         if r.chevron { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(t.ink3) }
                     }
                     .padding(.horizontal, 12).frame(minHeight: 46).contentShape(Rectangle())
@@ -222,10 +226,10 @@ struct TrackMenu: View {
                 do { try FileManager.default.copyItem(at: f, to: out); exportURL = out } catch { busy = "The file could not be exported." }
                 return
             }
-            busy = "Downloading the file…"; defer { busy = nil }
-            // downloads always get the original file (not the streaming copy)
+            busy = "Downloading the file…"
+            // downloads always get the original file (not the streaming copy); a failure keeps its message on screen
             guard let u = await lib.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { busy = "The file could not be downloaded."; return }
-            try? FileManager.default.moveItem(at: tmp, to: dst); exportURL = dst
+            try? FileManager.default.moveItem(at: tmp, to: dst); exportURL = dst; busy = nil
         }
     }
     private func replaceAudio(_ picked: URL) {
@@ -235,7 +239,7 @@ struct TrackMenu: View {
                 let f = try ImportedFile.copy(picked)
                 let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
                 try await lib.addVersion(of: tr, file: f, name: "Replaced " + Date().formatted(date: .abbreviated, time: .omitted), dur: d)
-                busy = "Added as a new version"
+                busy = "It was added as a new version."
             } catch { busy = error.localizedDescription }
         }
     }
@@ -304,7 +308,7 @@ struct VersionsView: View {
             Text("Versions").font(.compass(24, .heavy)).frame(maxWidth: .infinity, alignment: .leading)
             let active = tr.fileKey
             MenuGroup(rows: tr.versions.reversed().map { v in
-                MenuRow(sym: v.id == active ? "checkmark.circle.fill" : "circle", title: v.name ?? "Version", note: v.added.map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .omitted) }) {
+                MenuRow(sym: v.id == active ? "checkmark.circle.fill" : "circle", title: v.name ?? "Version", note: v.added.map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .omitted) }, key: v.id) {
                     Task { await lib.apply(["op": "setActiveVersion", "trackId": tr.id, "versionId": v.id]) } }
             } + [MenuRow(sym: active == tr.id ? "checkmark.circle.fill" : "circle", title: "Original") {
                 Task { await lib.apply(["op": "setActiveVersion", "trackId": tr.id, "versionId": tr.id]) } }])
@@ -319,6 +323,7 @@ struct OwnedSongMenu: View {
     var n: Int
     var file: String
     @EnvironmentObject private var offline: Offline
+    @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         let it = Offline.item(o, file: file, n: n), key = Offline.ownedKey(o, n: n)
@@ -327,7 +332,7 @@ struct OwnedSongMenu: View {
                 Cover(url: Library.shared.coverURL(o)).frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(o.songTitle(file)).font(.compass(18, .bold)).lineLimit(3)
-                    Text(o.title + " · " + o.artist).font(.compass(14)).opacity(0.65).lineLimit(2)
+                    Text(o.title + " · " + o.artist).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }.padding(.horizontal, 12).padding(.bottom, 10)
@@ -350,7 +355,8 @@ struct AlbumMenuButton: View {
     var body: some View {
         Group {
             if big { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42)) }
-            else { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 28, height: 28) }.buttonStyle(.plain) }
+            // a 44-point target that takes the old 28 points in the card's layout
+            else { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).padding(-8).accessibilityLabel("More") }
         }.sheet(isPresented: $open) { AlbumMenu(ref: ref).compassSheet() }
     }
 }
@@ -426,7 +432,7 @@ extension AlbumMenu {
             Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } })
         rows.append(MenuRow(sym: "arrow.up.arrow.down", title: "Sort", chevron: true, soon: true))
         if !c.shows3D || !CaseModels.shared.has(ref, .cd) {
-            rows.append(MenuRow(sym: "photo", title: "Cover", note: "Flat")) // 3D only for a case its author or the user saved (owner)
+            rows.append(MenuRow(sym: "photo", title: "Cover", note: "Flat", off: true)) // nothing to choose: 3D only for a case its author or the user saved (owner)
         } else {
             let id = ref.id
             rows.append(MenuRow(sym: "opticaldisc", title: "Cover & CD", note: CoverModeSwitch.isFlat(id) ? "Flat" : "3D", chevron: true) {
@@ -459,6 +465,8 @@ struct AlbumDetails: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""; @State private var artists = ""; @State private var type = "album"; @State private var date = ""; @State private var desc = ""
     @State private var m: [String: String] = [:]
+    @State private var dateError: String?
+    @Environment(\.theme) private var t
     private let metaKeys = [("genre", "Genre"), ("label", "Record label"), ("copyright", "© Copyright"), ("phono", "℗ Sound recording"), ("upc", "UPC / EAN"), ("cat", "Catalog number")]
     var body: some View {
         NavigationStack {
@@ -473,6 +481,7 @@ struct AlbumDetails: View {
                             TextField("Title", text: $name); TextField("Artists (comma between names)", text: $artists)
                             Picker("Type", selection: $type) { ForEach(["album", "ep", "mixtape", "single"], id: \.self) { Text($0 == "ep" ? "EP" : $0.capitalized).tag($0) } }
                             TextField("Release date (YYYY-MM-DD)", text: $date)
+                            if let e = dateError { Text(e).foregroundStyle(t.danger) }
                             LabeledContent("Songs", value: String(c.tracks.count))
                         }
                         Section("Label, copyright and codes") { ForEach(metaKeys, id: \.0) { k in TextField(k.1, text: Binding(get: { m[k.0] ?? "" }, set: { m[k.0] = $0 })) } }
@@ -496,7 +505,11 @@ struct AlbumDetails: View {
         guard case .col(let id) = ref, let c = lib.col(id) else { return }
         var f: [String: Any] = ["artists": artists.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, "type": type, "meta": m]
         let d = date.trimmingCharacters(in: .whitespaces)
-        if d.isEmpty { f["targetDate"] = NSNull() } else if d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil { f["targetDate"] = d }
+        // a date in another form is not dropped silently: say how to write it, and save nothing until it is right
+        if d.isEmpty { f["targetDate"] = NSNull() }
+        else if d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil { f["targetDate"] = d }
+        else { dateError = "Enter the date as YYYY-MM-DD."; return }
+        dateError = nil
         if c.isLocalAlbum { f["desc"] = desc }
         Task {
             let n = name.trimmingCharacters(in: .whitespaces)

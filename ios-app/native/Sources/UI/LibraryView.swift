@@ -60,7 +60,7 @@ struct LibraryView: View {
                         Menu {
                             Picker("Sort", selection: $sortRaw) { ForEach(Sort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
                         } label: { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .bold)) }
-                        .buttonStyle(.key(38))
+                        .buttonStyle(.key(44)).accessibilityLabel("Sort")
                     }
                     if let e = lib.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
                     // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order
@@ -79,6 +79,12 @@ struct LibraryView: View {
                         }
                     }
                     if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
+                    // an empty shelf says what to do instead of showing nothing
+                    if !lib.loading && shelfItems.isEmpty {
+                        Text(shelf.wrappedValue == .projects ? "No projects yet. Tap + to start one." : "No albums yet. Tap + to import one.")
+                            .font(.compass(17)).foregroundStyle(t.ink3).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.top, 40)
+                    }
                 }
                 .padding(.horizontal, 20).padding(.top, 6)
             }
@@ -145,12 +151,13 @@ struct LibraryView: View {
 struct Avatar: View {
     var user: Auth.User?
     var size: CGFloat
+    @Environment(\.theme) private var t
     var body: some View {
         ZStack {
             Circle().fill(Color(hex: 0x3a4660))
             Text(String((user?.name ?? "?").prefix(1)).uppercased()).font(.compass(size * 0.42, .heavy)).foregroundStyle(.white)
             if let p = user?.photo, let u = URL(string: p) { Cover(url: u, clearWhileLoading: true) }
-        }.frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(Color.white.opacity(0.2)))
+        }.frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(t.line))
     }
 }
 
@@ -187,7 +194,7 @@ struct CardFrame<Art: View, Menu: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { art }.clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.08)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                 .overlay(alignment: .bottomTrailing) {
                     Button(action: play) { Image(systemName: "play.fill").font(.system(size: 18)).offset(x: 1.5) }
                         .buttonStyle(.roundOnArt(48)).padding(8).accessibilityLabel("Play")
@@ -332,7 +339,7 @@ struct FolderItemCard: View {
         .task(id: key) { tiles = await load() }
     }
     private var key: String {
-        switch kind { case .songs(let c): "s" + c.id + String(c.tracks.count); case .projects(let f): "p" + f.id + lib.kids(of: f).map(\.id).joined(); case .archive(let L): "a" + L.map(\.id).joined() }
+        switch kind { case .songs(let c): "s" + c.id + "|\(c.tracks.count)|\(c.cuts.count)|\(c.inst.count)"; case .projects(let f): "p" + f.id + lib.kids(of: f).map(\.id).joined(); case .archive(let L): "a" + L.map(\.id).joined() }
     }
     private func load() async -> [FolderTile] {
         let cols: [Col]
@@ -375,6 +382,8 @@ struct FolderView: View {
                 HStack(spacing: 10) {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
                     Text(id == Self.archivedId ? "Archived" : lib.col(id)?.name ?? "Folder").font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
+                    Spacer()
+                    if id != Self.archivedId { AlbumMenuButton(ref: .folder(id), big: true) } // Archived is not a real folder: no menu
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
                     ForEach(items) { c in ColCard(c: c).contentShape(Rectangle()).onTapGesture { open(.col(c.id)) } }

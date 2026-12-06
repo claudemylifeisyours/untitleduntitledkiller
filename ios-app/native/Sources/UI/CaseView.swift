@@ -10,23 +10,26 @@ struct AlbumArt3D: View {
     var turning = false
     /// Shows the 3D/Flat switch in the corner once a real case is found (owner: never for a case the app would make).
     var showSwitch = false
+    /// The Music Player shows the chosen CD or vinyl whatever the album page's 3D / Flat choice.
+    var ignoreFlat = false
+    @Environment(\.theme) private var t
     @AppStorage private var flat: Bool
     @State private var scene: SCNScene?
-    init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false) {
-        self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch
+    init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false) {
+        self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
         _flat = AppStorage(wrappedValue: false, "cover.flat." + ref.id)
     }
     var body: some View {
         ZStack {
-            if let scene, !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
             else {
                 Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.1)))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
             }
         }
         .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil { CoverModeSwitch(id: ref.id).offset(x: 6, y: 14) } }
-        .animation(.easeOut(duration: 0.35), value: scene != nil && !flat)
+        .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .task(id: ref.id + fmt.rawValue) { scene = nil; scene = await CaseModels.shared.scene(ref, fmt) }
     }
 }

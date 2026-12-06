@@ -69,6 +69,12 @@ struct QueueItem: Identifiable, Equatable {
     func addToQueue(_ items: [QueueItem]) { if queue.isEmpty { play(items) } else { queue.append(contentsOf: items); makeOrder(start: index) } }
     func playNext(_ items: [QueueItem]) { if queue.isEmpty { play(items) } else { queue.insert(contentsOf: items, at: index + 1); makeOrder(start: index) } }
 
+    /// Plays the song at `i` in the current queue, keeping the queue, its order and shuffle (the Queue sheet).
+    func jump(to i: Int) {
+        guard queue.indices.contains(i) else { return }
+        load(i)
+    }
+
     private func makeOrder(start: Int) {
         order = Array(queue.indices)
         if shuffle { order.removeAll { $0 == start }; order.shuffle(); order.insert(start, at: 0) }

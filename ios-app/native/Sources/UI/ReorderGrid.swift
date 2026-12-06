@@ -18,15 +18,19 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     @State private var frames: [String: CGRect] = [:]
     @State private var finger: CGPoint = .zero
     @State private var grab: CGSize?
+    /// True while a card is held; it goes back to false however the gesture ends, even when the system cancels it
+    /// (onEnded does not run then, and the card stayed lifted).
+    @GestureState private var pressing = false
 
     private let space = "reorder"
     private var order: [String] { live ?? items.map(\.id) }
     private var byId: [String: Item] { Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
 
     var body: some View {
+        let map = byId // made once per render, not once per card
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
             ForEach(order, id: \.self) { id in
-                if let it = byId[id] {
+                if let it = map[id] {
                     let on = held == id
                     cell(it)
                         // card places are measured only while a card is held: measuring them on every scroll frame
@@ -44,6 +48,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
         }
         .coordinateSpace(name: space)
         .onPreferenceChange(FramesKey.self) { frames = $0 }
+        .onChange(of: pressing) { _, now in if !now { drop() } }
     }
 
     /// The finger, less where it took hold of the card, less the card's current place.
@@ -55,6 +60,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     private func press(_ id: String) -> some Gesture {
         LongPressGesture(minimumDuration: 0.35)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
+            .updating($pressing) { v, state, _ in if case .second(true, _) = v { state = true } }
             .onChanged { v in
                 guard case .second(true, let d) = v else { return }
                 if held == nil { lift(id) }
