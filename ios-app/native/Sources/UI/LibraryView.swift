@@ -69,7 +69,9 @@ struct LibraryView: View {
                                 onReorder: { ids in
                                     LibraryOrder.set(shelfKey, ids.filter { $0 != "archived" && $0 != lib.converted.map { "c:" + $0.id } })
                                     sortRaw = Sort.custom.rawValue
-                                }) { item in
+                                },
+                                canMerge: { a, b in canJoin(a, b) },
+                                onMerge: { a, b in join(a, b) }) { item in
                         switch item {
                         case .folder(let c): FolderItemCard(kind: .songs(c))
                         case .userFolder(let f): FolderItemCard(kind: .projects(f))
@@ -119,6 +121,28 @@ struct LibraryView: View {
         .sheet(isPresented: $showProfile) { ProfileView().compassSheet() }
         .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
+    }
+
+    /// A project dropped on a project makes a folder of the two; a project dropped on a folder goes into it (owner).
+    private func canJoin(_ a: String, _ b: String) -> Bool {
+        guard shelf.wrappedValue == .projects, let x = shelfItems.first(where: { $0.id == a }), let y = shelfItems.first(where: { $0.id == b }) else { return false }
+        if case .col = x { switch y { case .col, .userFolder: return true; default: return false } }
+        return false
+    }
+    private func join(_ a: String, _ b: String) {
+        let items = shelfItems
+        guard case .col(let x)? = items.first(where: { $0.id == a }), let y = items.first(where: { $0.id == b }) else { return }
+        var ops: [[String: Any]] = []
+        switch y {
+        case .userFolder(let f): ops = [["op": "moveIntoFolder", "colId": x.id, "folderId": f.id]]
+        case .col(let c):
+            let id = Edits.newId()
+            ops = [["op": "newFolder", "col": ["id": id, "name": "New Folder", "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]],
+                   ["op": "moveIntoFolder", "colId": c.id, "folderId": id], ["op": "moveIntoFolder", "colId": x.id, "folderId": id]]
+        default: return
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Task { do { try await Edits.send(ops); await lib.load() } catch { lib.error = FeedAPI.message(error, fallback: "The folder could not be made. Please try again.") } }
     }
 
     private var shelfKey: String { shelf.wrappedValue == .projects ? "projects" : "albums" }

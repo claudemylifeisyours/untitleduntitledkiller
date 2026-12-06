@@ -11,15 +11,23 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     var dragging: Binding<Bool>
     var onTap: (Item) -> Void
     var onReorder: ([String]) -> Void
+    /// Drop one card onto the middle of another (owner): a folder is made of the two, or the card goes into the folder.
+    /// Return true when the pair can be joined (both projects, or a project onto a folder).
+    var canMerge: (String, String) -> Bool = { _, _ in false }
+    var onMerge: (String, String) -> Void = { _, _ in }
     @ViewBuilder var cell: (Item) -> Cell
 
     @State private var live: [String]?
     @State private var held: String?
+    /// Every place in the grid, measured once when a card is lifted (the places stay put while cards move between them;
+    /// the scroll is held still while dragging).
+    @State private var slots: [Int: CGRect] = [:]
     @State private var frames: [String: CGRect] = [:]
     @State private var finger: CGPoint = .zero
     @State private var grab: CGSize?
-    /// True while a card is held; it goes back to false however the gesture ends, even when the system cancels it
-    /// (onEnded does not run then, and the card stayed lifted).
+    @State private var merge: String?
+    @State private var pending: (String, Bool)?
+    @State private var wait: Task<Void, Never>?
     @GestureState private var pressing = false
 
     private let space = "reorder"
@@ -27,33 +35,42 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     private var byId: [String: Item] { Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
 
     var body: some View {
-        let map = byId // made once per render, not once per card
+        let map = byId
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
             ForEach(order, id: \.self) { id in
                 if let it = map[id] {
                     let on = held == id
                     cell(it)
-                        // card places are measured only while a card is held: measuring them on every scroll frame
-                        // redrew the whole grid each frame and made scrolling stall (owner)
-                        .background { if held != nil { GeometryReader { g in Color.clear.preference(key: FramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
+                        .background { if held != nil && slots.isEmpty { GeometryReader { g in Color.clear.preference(key: FramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
                         .contentShape(Rectangle())
-                        .scaleEffect(on ? 1.06 : 1)
-                        .opacity(held != nil && !on ? 0.85 : 1)
+                        .overlay { if merge == id { RoundedRectangle(cornerRadius: 18).stroke(Color.accentColor, lineWidth: 3).padding(-4) } }
+                        .scaleEffect(on ? (merge != nil ? 0.8 : 1.06) : merge == id ? 1.08 : 1)
+                        .opacity(held != nil && !on && merge != id ? 0.85 : 1)
                         .offset(on ? offset(id) : .zero)
                         .zIndex(on ? 10 : 0)
+                        .animation(.spring(duration: 0.22), value: merge)
                         .onTapGesture { if held == nil { onTap(it) } }
                         .gesture(press(id), including: locked.contains(id) ? .subviews : .all)
                 }
             }
         }
         .coordinateSpace(name: space)
-        .onPreferenceChange(FramesKey.self) { frames = $0 }
+        .onPreferenceChange(FramesKey.self) { f in
+            frames = f
+            // the places by position in the order, from where the cards sat when one was lifted
+            guard held != nil, slots.isEmpty, !f.isEmpty else { return }
+            var s: [Int: CGRect] = [:]
+            for (i, id) in order.enumerated() { if let r = f[id] { s[i] = r } }
+            slots = s
+        }
         .onChange(of: pressing) { _, now in if !now { drop() } }
     }
 
-    /// The finger, less where it took hold of the card, less the card's current place.
+    private func slot(of id: String) -> CGRect? { order.firstIndex(of: id).flatMap { slots[$0] } }
+
+    /// The finger, less where it took hold of the card, less the card's place in the grid.
     private func offset(_ id: String) -> CGSize {
-        guard let f = frames[id], let g = grab else { return .zero }
+        guard let f = slot(of: id), let g = grab else { return .zero }
         return CGSize(width: finger.x - f.midX - g.width, height: finger.y - f.midY - g.height)
     }
 
@@ -65,37 +82,62 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
                 guard case .second(true, let d) = v else { return }
                 if held == nil { lift(id) }
                 guard let d else { return }
-                if grab == nil, let f = frames[id] { grab = CGSize(width: d.startLocation.x - f.midX, height: d.startLocation.y - f.midY) }
+                if grab == nil, let f = slot(of: id) { grab = CGSize(width: d.startLocation.x - f.midX, height: d.startLocation.y - f.midY) }
                 finger = d.location
-                slide(to: d.location)
+                hover(d.location)
             }
             .onEnded { _ in drop() }
     }
 
     private func lift(_ id: String) {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        live = items.map(\.id); grab = nil
+        live = items.map(\.id); grab = nil; slots = [:]; merge = nil; pending = nil
         withAnimation(.spring(duration: 0.22)) { held = id }
         dragging.wrappedValue = true
     }
 
-    private func slide(to p: CGPoint) {
-        guard let h = held, var o = live,
-              let target = frames.first(where: { $0.key != h && !locked.contains($0.key) && $0.value.contains(p) })?.key,
-              let from = o.firstIndex(of: h), let to = o.firstIndex(of: target) else { return }
-        o.remove(at: from); o.insert(h, at: to)
-        UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(.spring(duration: 0.28, bounce: 0.15)) { live = o }
+    /// Over the middle of a card that can be joined: after a short wait it lights up, and letting go makes the folder.
+    /// Over the rest of a card: after a shorter wait the cards trade places. Passing over on the way somewhere does nothing.
+    private func hover(_ p: CGPoint) {
+        guard let h = held, let o = live,
+              let (i, r) = slots.first(where: { $0.value.contains(p) }), i < o.count else { settle(nil); return }
+        let target = o[i]
+        if target == h || locked.contains(target) { settle(nil); return }
+        let middle = r.insetBy(dx: r.width * 0.22, dy: r.height * 0.22).contains(p) && canMerge(h, target)
+        if merge == target && middle { return }
+        if merge != nil && merge != target || (merge == target && !middle) { merge = nil }
+        if let pd = pending, pd.0 == target, pd.1 == middle { return }
+        settle((target, middle))
+    }
+
+    private func settle(_ next: (String, Bool)?) {
+        wait?.cancel(); pending = next
+        guard let (target, middle) = next else { if merge != nil { merge = nil }; return }
+        wait = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(middle ? 380 : 160))
+            guard !Task.isCancelled, let pd = pending, pd.0 == target, pd.1 == middle, let h = held, var o = live else { return }
+            pending = nil
+            if middle {
+                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                merge = target
+            } else if let from = o.firstIndex(of: h), let to = o.firstIndex(of: target) {
+                o.remove(at: from); o.insert(h, at: to)
+                UISelectionFeedbackGenerator().selectionChanged()
+                withAnimation(.spring(duration: 0.28, bounce: 0.15)) { live = o }
+            }
+        }
     }
 
     private func drop() {
-        guard held != nil else { return }
-        let o = live
+        guard let h = held else { return }
+        wait?.cancel(); wait = nil; pending = nil
+        let o = live, m = merge
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        withAnimation(.spring(duration: 0.3, bounce: 0.2)) { held = nil; grab = nil }
+        withAnimation(.spring(duration: 0.3, bounce: 0.2)) { held = nil; grab = nil; merge = nil }
         dragging.wrappedValue = false
+        live = nil; frames = [:]; slots = [:]
+        if let m { onMerge(h, m); return }
         if let o, o != items.map(\.id) { onReorder(o) }
-        live = nil; frames = [:]
     }
 }
 

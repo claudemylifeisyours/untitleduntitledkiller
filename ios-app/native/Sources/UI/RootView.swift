@@ -448,7 +448,7 @@ struct SideMenu: View {
                 }.buttonStyle(.plain).padding(.bottom, 24)
             }
             .padding(.horizontal, 18).padding(.top, 70).frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
-            .background(t.panel.ignoresSafeArea().overlay(Rectangle().fill(t.line).frame(width: 1), alignment: .trailing))
+            .background(ZStack { t.ground; t.solid }.ignoresSafeArea().overlay(Rectangle().fill(t.line).frame(width: 1), alignment: .trailing)) // solid: the Library never shows through the menu (owner)
         }
     }
     private func row(_ n: String, _ sym: String, _ sub: String) -> some View {

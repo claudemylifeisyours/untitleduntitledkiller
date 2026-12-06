@@ -29,6 +29,8 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
         super.init()
         guest = UserDefaults.standard.bool(forKey: "guest")
         if let d = UserDefaults.standard.data(forKey: "user"), let u = try? JSONDecoder().decode(User.self, from: d) { user = u }
+        // signed in means the account's library, never the empty no-account one (owner: library showed "No projects yet")
+        if user != nil && guest { guest = false; UserDefaults.standard.set(false, forKey: "guest") }
         Task { await restore() }
     }
 
