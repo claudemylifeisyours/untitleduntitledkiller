@@ -87,7 +87,6 @@ struct TrackMenu: View {
     @State private var details = false
     @State private var versions = false
     @State private var renaming = false
-    @State private var confirmDisband = false
     @State private var name = ""
     @State private var editingTitle = false
     @FocusState private var titleFocus: Bool
@@ -372,6 +371,7 @@ struct AlbumMenu: View {
     @State private var confirmDelete = false
     @State private var renaming = false
     @State private var newName = ""
+    @State private var confirmDisband = false
     var body: some View {
         CompassSheet {
             switch ref {
