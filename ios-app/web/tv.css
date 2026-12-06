@@ -132,3 +132,5 @@ html.tv #cd .cdg-i b .tv-seal svg { width: 15px; height: 15px; vertical-align: -
 /* the album's own disc picture (a store album's disc panel), with the centre hole */
 .tv-disc.img, .tvi-face.img { background: var(--disc) center / cover, #d6dbe1; -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); }
 .tv-disc.img::before, .tvi-face.img::before { display: none; }
+/* cover art or 3D (Cosmo's #tvview; the phone can switch it too): a round key at the bottom left of the case's side */
+html.tv #cd:not(.grid-on) > #tvview { position: absolute; left: var(--tvx); bottom: 5%; z-index: 3; width: auto; height: 42px; padding: 0 18px; font: bold 15px Arial, sans-serif; border-radius: 999px !important; display: flex; align-items: center; gap: 8px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 3px 10px rgba(0, 0, 0, .25); }
