@@ -172,7 +172,7 @@ async function route(req, env, ctx) {
     let o = null, key = 'dl/' + dm[1]; { let v = ''; try { v = new URL(req.url).searchParams.get('v') || ''; } catch (e) { } if (env.FILES && /^app\//.test(dm[1]) && /^\d+(\.\d+){1,3}$/.test(v)) o = await env.FILES.get('dl/apps/' + v + '/' + dm[1].slice(4)); }
     if (!o) o = env.FILES && await env.FILES.get(key); if (!o) return new Response('Not found', { status: 404 });
     const isExe = /\.(exe|dmg|zip|blockmap|apk)$/.test(dm[1]), feed = dm[1].endsWith('latest.json');
-    const h = new Headers({ 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'content-length': String(o.size), 'cache-control': feed ? 'public, max-age=60' : isExe ? 'public, max-age=600' : 'public, max-age=300', 'access-control-allow-origin': '*' });
+    const h = new Headers({ 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'content-length': String(o.size), 'cache-control': /\.apk$/.test(dm[1]) ? 'no-cache' /* a new phone build replaces the APK in place: never hand out a stale one */ : feed ? 'public, max-age=60' : isExe ? 'public, max-age=600' : 'public, max-age=300', 'access-control-allow-origin': '*' });
     if (isExe) h.set('content-disposition', 'attachment; filename=\"' + dm[1].split('/').pop() + '\"');
     return new Response(req.method === 'HEAD' ? null : o.body, { headers: h }); } }
   { const ic2 = p.match(/^\/app\/icon-(navy|red)-(180|192|512)\.png$/); if (ic2) { const b = Uint8Array.from(atob(APPICON[ic2[1].toUpperCase() + '_' + ic2[2]]), c => c.charCodeAt(0)); return new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } }); } } /* the admin (Releases) icon is navy, the artists site's red */
