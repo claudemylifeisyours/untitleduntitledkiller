@@ -379,3 +379,7 @@ html.tv #view .card:focus-within { transform: scale(1.04); }
 html.tv #cd .tv-card .tl-bar:focus .tl-th::before { opacity: 1 !important; transform: none !important; }
 html.tv #cd .tv-card .tl-bar:focus::before, html.tv #cd .tv-card .tl-bar:focus .tl-fill { height: 7px; margin-top: -3.5px; }
 html.tv #cd .tv-card .tl-bar:focus { transform: none; }
+/* owner: the playback island is an oval (the song list keeps its rounded box) */
+html.tv #cd:not(.tv-listonly) .tv-card { border-radius: 999px; padding: 14px 40px 12px; }
+html.tv #cd .tv-card .pbx .pp { flex: none !important; width: 60px !important; height: 60px !important; min-width: 0 !important; aspect-ratio: 1; padding: 0 !important; }
+html.tv #cd .tv-card .pbx { gap: 10px; }
