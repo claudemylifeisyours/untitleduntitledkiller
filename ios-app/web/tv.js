@@ -22,7 +22,7 @@
     window.CMPN_DEVICE = { kind: 'tv', platform: /\bAFT/.test(navigator.userAgent) ? 'firetv' : 'androidtv', name: /\bAFT/.test(navigator.userAgent) ? 'Fire TV' : 'Android TV' };
     /* owner, Fire TV: "WAYYY too slow", the 3D case "flickers". The TV's GPU draws the case at screen pixels (not twice them), without antialiasing,
        with small textures; no glass blur; the desktop-app walkthrough ("download the Windows version") never shows. */
-    try { devQ = () => ({ dpr: 1, aa: false, tex: 1024 }); } catch (e) { }
+    try { devQ = () => ({ dpr: 1, aa: true, tex: 1024 }); /* smoothed edges (owner: the case's outline was jagged and flickered); affordable at 30 fps */ } catch (e) { }
     /* owner: "switching is just so goddamn slow". Building a 3D case freezes the TV for a moment, so it waits until you stay on a disc
        (the flat cover shows at once); flicking through discs never builds the ones you pass. */
     try { const cd3d0 = cd3d; let t3 = 0; cd3d = (c, d, f) => { clearTimeout(t3); t3 = setTimeout(() => { if (!c.hidden && cdD === d) { art = []; cd3d0(c, d, f); } }, 550); }; } catch (e) { }
