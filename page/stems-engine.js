@@ -2,7 +2,7 @@
    Splits a song into drums, bass, other and vocals with htdemucs (Demucs v4, MIT licence, Meta AI). Everything runs on the user's own device.
 
    CompassStems.stemSplit(audioBuffer, { onProgress, signal }) -> { names, sampleRate, backend, provider, stems: [{ name, left, right, toBuffer() }] }
-   - resamples to 44.1 kHz and makes mono / multichannel songs stereo, cuts the song into 7.8 s chunks that overlap by a quarter, and joins
+   - resamples to 44.1 kHz and makes mono / multichannel songs stereo, cuts the song into 7.8 s chunks that overlap by an eighth, and joins
      the results with a linear cross-fade (every sample is divided by the sum of the fade weights that reached it);
    - desktop (window.tpDesktop.stems): the chunks go to onnxruntime-node in the app's shell (DirectML on Windows when it works, else the processor);
    - web and phone: onnxruntime-web on WebGPU, in a Worker, with the 21-piece browser export of htdemucs (monteslu/htdemucs-web-onnx). The pieces are
@@ -11,7 +11,7 @@
    The same file is the Worker's code (compassStemsFactory is stringified into the Worker), so it must stay a single self-contained function. */
 function compassStemsFactory(G) {
   'use strict';
-  const SR = 44100, N = 343980, OV = N >> 2, STRIDE = N - OV, NAMES = ['drums', 'bass', 'other', 'vocals'];
+  const SR = 44100, N = 343980, OV = N >> 3, STRIDE = N - OV, NAMES = ['drums', 'bass', 'other', 'vocals'];
   const NFFT = 4096, HOP = 1024, FR = 2048, TF = 336; /* htdemucs spectrogram: 4096-point FFT, hop 1024, 2048 bins kept, 336 frames per chunk */
   const MAX_SECONDS = 15 * 60; /* four stems of float32 stereo take about 1.3 GB at this length */
   const ORT_VER = '1.20.1', ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@' + ORT_VER + '/dist/';
@@ -60,11 +60,14 @@ function compassStemsFactory(G) {
   async function separate(mix, runChunk, o) {
     o = o || {}; const total = mix[0].length, starts = plan(total), W = makeWindow();
     const out = NAMES.map(() => [new Float32Array(total), new Float32Array(total)]), wsum = new Float32Array(total);
+    const start = k => { const s = starts[k], len = Math.min(N, total - s), x = new Float32Array(2 * N); x.set(mix[0].subarray(s, s + len), 0); x.set(mix[1].subarray(s, s + len), N); return runChunk(x, k); };
+    let next = null; /* o.pipeline (desktop): the next chunk is sent before this one is joined, so the model never waits for the page */
     for (let k = 0; k < starts.length; k++) {
       if (o.signal && o.signal.aborted) throw abortErr();
-      const s = starts[k], len = Math.min(N, total - s), x = new Float32Array(2 * N);
-      x.set(mix[0].subarray(s, s + len), 0); x.set(mix[1].subarray(s, s + len), N);
-      const y = await runChunk(x, k);
+      const s = starts[k], len = Math.min(N, total - s);
+      const cur = next || start(k); next = null;
+      if (o.pipeline && k + 1 < starts.length) { next = start(k + 1); next.catch(() => { }); }
+      const y = await cur;
       if (o.signal && o.signal.aborted) throw abortErr();
       if (!y || y.length !== 8 * N) throw err('The model returned an unexpected result.', 'badout');
       let probe = 0; for (let i = 0; i < y.length; i += 997) probe += y[i];
@@ -218,7 +221,7 @@ function compassStemsFactory(G) {
     let res, backend, provider = '';
     if (nat || custom) { backend = custom ? 'custom' : 'native'; const run = custom ? (x, k) => custom.run(x, k) : async x => { const r = await nat.run(x); return r instanceof Float32Array ? r : new Float32Array(r.buffer || r); };
       if (nat && nat.info) { try { const i = await nat.info(); provider = i && i.provider || ''; } catch (e) { } }
-      res = await separate(mix, run, o); if (nat && nat.info) { try { const i = await nat.info(); provider = i && i.provider || provider; } catch (e) { } } }
+      res = await separate(mix, run, Object.assign({ pipeline: !!nat && !custom }, o)); if (nat && nat.info) { try { const i = await nat.info(); provider = i && i.provider || provider; } catch (e) { } } }
     else { backend = 'web'; const r = await webSeparate(mix, o); res = r.stems; provider = r.provider; }
     return { names: NAMES.slice(), sampleRate: SR, backend, provider, stems: res.map((s, i) => ({ name: NAMES[i], left: s[0], right: s[1], toBuffer: toBuf(s[0], s[1]) })) };
   }

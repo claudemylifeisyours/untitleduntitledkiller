@@ -67,6 +67,14 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     ok(await ev(() => STM.mute.has(3) && stemsAudible(0) && !stemsAudible(3)), 'Mute silences one stem'); await sleep(500);
     ok(await ev(() => stemsNow() > .3), 'the position moves'); await shot('stems-3-done');
     await w.locator('.stm-pp').click(); ok(await wait(() => !STM.playing), 'Pause stops it');
+    /* Export: the ticked stems as "<song> - <Stem>.wav" into the picked folder (the folder is stubbed; the write is the real one) */
+    ok(await ev(() => !!document.querySelector('#modal .cov-foot [data-act="stems-export"]')), 'the window has an Export button next to Save');
+    const exDir = path.join(await ev(() => tpDesktop.pdir.def()), 'stm-export'); fs.rmSync(exDir, { recursive: true, force: true }); /* inside the default data folder, which the shell lets the page write to without the folder dialog */
+    await ev(d => { window.showDirPick = async () => d; window.showDirOk = () => true; window.__w = null; const w0 = tpDesktop.pdir.write; }, exDir);
+    await w.locator('[data-stmck="3"]').uncheck(); await w.locator('#modal [data-act="stems-export"]').click(); await sleep(1500);
+    const exFiles = fs.existsSync(exDir) ? fs.readdirSync(exDir).sort() : [], tt = await ev(id => dispTitle(trk(id)), P.ids[0]);
+    ok(exFiles.length === 3 && exFiles.every(f => /^.+ - (Drums|Bass|Other)\.wav$/.test(f)) && exFiles.every(f => f.startsWith(tt.replace(/[\\/:*?"<>|]+/g, ' ').trim())), 'Export writes three WAV files named song - Stem into the folder', exFiles);
+    await w.locator('[data-stmck="3"]').check();
     /* checkboxes and save */
     await w.locator('[data-stmck="3"]').uncheck(); ok(await ev(() => STM.sel.size === 3), 'unticking Vocals leaves three');
     ok(await ev(() => /Save 3 stems/.test(document.querySelector('#stm-save').textContent)), 'the Save button counts the ticked stems', await ev(() => document.querySelector('#stm-save').textContent));
