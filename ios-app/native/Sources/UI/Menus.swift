@@ -93,6 +93,9 @@ struct TrackMenu: View {
     @State private var replace = false
     @State private var exportURL: URL?
     @State private var busy: String?
+    @State private var status = false
+    @State private var moveTo = false
+    @State private var addTo = false
 
     private var tr: Track { lib.track(track.id) ?? track }
     private var item: QueueItem { Offline.item(tr, in: col, art: art) }
@@ -139,10 +142,10 @@ struct TrackMenu: View {
                 MenuRow(sym: "slider.horizontal.3", title: "Edit") { editor = true }])
             MenuGroup(rows: shareRows + [
                 MenuRow(sym: "square.and.arrow.down", title: "Export", note: tr.ext.uppercased()) { export() },
-                MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { cycleStatus() },
+                MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
                 MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
                 MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
-                MenuRow(sym: "plus.square.on.square", title: "Duplicate", soon: true)], divider: !moveRows.isEmpty || col != nil)
+                ] + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }]), divider: !moveRows.isEmpty || col != nil)
             if !moveRows.isEmpty { MenuGroup(rows: moveRows, divider: col != nil) }
             if let c = col {
                 MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
@@ -153,6 +156,12 @@ struct TrackMenu: View {
         .fullScreenCover(isPresented: $editor) { EditorView(track: tr, col: col) }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
+        .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
+        .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
+            Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
+        .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
+            guard let c = col else { return }
+            Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load(); dismiss() } }.compassSheet() }
         .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
         .fileImporter(isPresented: $replace, allowedContentTypes: [.audio, .movie]) { r in if case .success(let u) = r { replaceAudio(u) } }
         .alert("Rename", isPresented: $renaming) {
@@ -202,6 +211,7 @@ struct TrackMenu: View {
     private var moveRows: [MenuRow] {
         guard let c = col, !c.isLocalAlbum else { return [] }
         var r: [MenuRow] = []
+        if !lib.guest { r.append(MenuRow(sym: "arrow.right.square", title: "Move to project…", chevron: true) { moveTo = true }) }
         if c.tracks.contains(tr.id) {
             r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") { Task { await lib.apply(["op": "moveToCuts", "colId": c.id, "trackId": tr.id]); dismiss() } })
             r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { Task { await lib.apply(["op": "moveToInst", "colId": c.id, "trackId": tr.id]); dismiss() } })
@@ -300,6 +310,9 @@ struct TrackDetails: View {
 /// Every version of a song, newest first; the one that plays is ticked.
 struct VersionsView: View {
     var track: Track
+    @State private var vRename = false
+    @State private var vName = ""
+    @State private var vDelete = false
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     private var tr: Track { lib.track(track.id) ?? track }
@@ -312,6 +325,20 @@ struct VersionsView: View {
                     Task { await lib.apply(["op": "setActiveVersion", "trackId": tr.id, "versionId": v.id]) } }
             } + [MenuRow(sym: active == tr.id ? "checkmark.circle.fill" : "circle", title: "Original") {
                 Task { await lib.apply(["op": "setActiveVersion", "trackId": tr.id, "versionId": tr.id]) } }])
+            // the one that plays can be renamed or deleted (the web's Versions sheet); the original stays
+            if let v = tr.versions.first(where: { $0.id == active }) {
+                MenuGroup(rows: [
+                    MenuRow(sym: "pencil", title: "Rename this version") { vName = v.name ?? ""; vRename = true },
+                    MenuRow(sym: "trash", title: "Delete this version", danger: true) { vDelete = true }], divider: false)
+                    .alert("Rename version", isPresented: $vRename) {
+                        TextField("Name", text: $vName)
+                        Button("Cancel", role: .cancel) {}
+                        Button("Rename") { let n = vName.trimmingCharacters(in: .whitespaces); if !n.isEmpty { Task { await lib.apply(["op": "renameVersion", "trackId": tr.id, "versionId": v.id, "name": n]); await lib.load() } } }
+                    }
+                    .confirmationDialog("Delete \(v.name ?? "this version")?", isPresented: $vDelete, titleVisibility: .visible) {
+                        Button("Delete version", role: .destructive) { Task { await lib.apply(["op": "deleteVersion", "trackId": tr.id, "versionId": v.id]); await lib.load() } }
+                    } message: { Text("The original and the other versions stay.") }
+            }
         }.presentationDetents([.medium, .large])
     }
 }
@@ -372,6 +399,10 @@ struct AlbumMenu: View {
     @State private var renaming = false
     @State private var newName = ""
     @State private var confirmDisband = false
+    @State private var pRename = false
+    @State private var pName = ""
+    @State private var pFolder: Col?
+    @State private var confirmUndes = false
     var body: some View {
         CompassSheet {
             switch ref {
@@ -414,6 +445,8 @@ struct AlbumMenu: View {
             case .col(let id):
                 if let c = lib.col(id) {
                     Text(c.name).font(.compass(23, .heavy))
+                    // the web app's project menu (owner: everything the phone web app has): rename, duplicate, folders, Undesignated
+                    MenuGroup(rows: manageRows(c))
                     // Without an account: no Insights, Comments, profile, sharing, collaboration or distribution (all cloud)
                     MenuGroup(rows: lib.guest ? [MenuRow(sym: "note.text", title: "Notes", soon: true)] : [
                         MenuRow(sym: "chart.bar", title: "Insights", soon: true),
@@ -442,6 +475,15 @@ struct AlbumMenu: View {
         }
         .presentationDetents([.large])
         .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
+        .sheet(item: $pFolder) { c in FolderPicker(col: c) { dismiss() }.compassSheet() }
+        .alert("Rename", isPresented: $pRename) {
+            TextField("Name", text: $pName)
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") { if case .col(let id) = ref { let n = pName.trimmingCharacters(in: .whitespaces); if !n.isEmpty { Task { await lib.apply(["op": "renameProject", "colId": id, "name": n]) } } } }
+        }
+        .confirmationDialog("Move to Undesignated?", isPresented: $confirmUndes, titleVisibility: .visible) {
+            Button("Move to Undesignated") { if case .col(let id) = ref, let c = lib.col(id) { moveToUndes(c) } }
+        } message: { Text("Its songs go into a Library › Undesignated folder, and the project is archived as it is.") }
         .confirmationDialog(lib.guest ? "Delete this from this iPhone? It cannot be undone." : "Delete this from your library on every device?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { if case .col(let id) = ref { Task { await lib.apply(["op": "deleteProject", "colId": id]); dismiss() } } }
         }
@@ -449,6 +491,29 @@ struct AlbumMenu: View {
 }
 
 extension AlbumMenu {
+    /// Rename, Duplicate, Move to folder, Move to Undesignated (the web's phoneProjMenu / edProjMenu).
+    func manageRows(_ c: Col) -> [MenuRow] {
+        guard c.co == nil, c.archived != true else { return [] }
+        var r = [MenuRow(sym: "pencil", title: "Rename") { pName = c.name; pRename = true }]
+        if !lib.guest {
+            r.append(MenuRow(sym: "plus.square.on.square", title: c.isLocalAlbum ? "Duplicate album" : "Duplicate project") {
+                Task { await lib.apply(["op": "duplicateProject", "colId": c.id, "newId": Edits.newId()]); await lib.load(); dismiss() } })
+        }
+        if !c.isLocalAlbum {
+            r.append(MenuRow(sym: "folder", title: "Move to folder…", chevron: true) { pFolder = c })
+            if !lib.guest && !(c.tracks.isEmpty && c.cuts.isEmpty) {
+                r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated…") { confirmUndes = true })
+            }
+        }
+        return r
+    }
+    /// Its songs into an Undesignated folder named "<name> (undesignated)", then the project is archived (projectToCutFolder).
+    func moveToUndes(_ c: Col) {
+        Task {
+            await lib.apply(["op": "projectToCutFolder", "colId": c.id, "folderId": Edits.newId(), "name": c.name + " (undesignated)"])
+            await lib.load(); dismiss()
+        }
+    }
     /// Distribute, pin, sort and the cover. Without an account no Distribute and no 3D cover (both are cloud features).
     func arrangeRows(_ c: Col) -> [MenuRow] {
         var rows: [MenuRow] = []
