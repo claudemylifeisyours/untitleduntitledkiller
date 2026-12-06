@@ -81,13 +81,13 @@ jobs:
             fi
           done
           if [ -n "$APPLE_UPLOAD" ]; then
-            declare -A V; cur=""
+            cur=""; V_ASC_KEY_ID=""; V_ASC_ISSUER_ID=""; V_ASC_KEY_P8=""; V_APPLE_TEAM_ID="" # macOS bash 3.2: no maps
             while IFS= read -r l; do
               t="${l%$'\r'}"; t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"
               case " $NAMES " in *" $t "*) cur="$t"; continue;; esac
-              if [ -n "$cur" ] && [ -n "$t" ]; then V[$cur]+="${V[$cur]:+$'\n'}$t"; fi
+              if [ -n "$cur" ] && [ -n "$t" ]; then vn="V_$cur"; old="${!vn}"; printf -v "$vn" '%s' "${old:+$old$'\n'}$t"; fi
             done <<< "$APPLE_UPLOAD"
-            for k in $NAMES; do [ -n "${!k}" ] || printf -v "$k" '%s' "${V[$k]}"; done
+            for k in $NAMES; do vn="V_$k"; [ -n "${!k}" ] || printf -v "$k" '%s' "${!vn}"; done
           fi
           miss=""
           for k in $NAMES; do [ -n "${!k}" ] || miss="$miss $k"; done
