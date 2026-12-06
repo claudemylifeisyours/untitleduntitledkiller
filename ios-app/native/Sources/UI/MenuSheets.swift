@@ -120,7 +120,7 @@ struct ShareLinkSheet: View {
         return ["id": tr.id, "title": tr.title.isEmpty ? "Untitled" : tr.title, "key": tr.fileKey, "dur": Int(d.rounded())]
     }
     private func make() {
-        var b: [String: Any] = ["skin": "dk"]
+        var b: [String: Any] = [:]
         switch kind {
         case .track(let tr, let c):
             b["kind"] = "track"; b["ref"] = tr.id; b["title"] = tr.title; b["artist"] = tr.artist.isEmpty ? (c?.artists.first ?? "") : tr.artist
