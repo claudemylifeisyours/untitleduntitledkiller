@@ -367,3 +367,11 @@ html.tv.tv-idle[data-skin="crystal"] #tvbg::after { opacity: .056; }
 /* the ring sits inside the item where a neighbour or the list's edge would cut it (owner: "clipping into the other options") */
 html.tv #cdlist li button:focus, html.tv #cd > #tvmodes button:focus, html.tv #cd > .cdfmt button:focus, html.tv #cd .cdg-f .chip:focus { outline-offset: -3px !important; }
 html.tv #cdlist { padding: 4px !important; }
+/* owner: no blue selection outline. What the remote is on shows by a soft shade and a slight lift instead (Library tiles keep their own) */
+html.tv :focus, html.tv :focus-visible, html.tv #tvbar button:focus, html.tv #view button:focus, html.tv #cd button:focus, html.tv #sheet button:focus, html.tv #tvsignin button:focus, html.tv input:focus, html.tv select:focus,
+html.tv #cdlist li button:focus, html.tv #cd > #tvmodes button:focus, html.tv #cd > .cdfmt button:focus, html.tv #cd .cdg-f .chip:focus { outline: none !important; }
+html.tv button:focus:not(.on):not(.pp):not(.tvm-pp):not(.cdg-i), html.tv select:focus, html.tv input:focus { background-color: color-mix(in srgb, var(--ink) 13%, transparent) !important; }
+html.tv button:focus, html.tv select:focus { transform: scale(1.08); transition: transform .12s ease, background-color .12s ease !important; }
+html.tv #cdlist li button:focus { transform: none; }
+html.tv #cd .pbx button.pp:focus, html.tv #tvmini .tvm-pp:focus, html.tv button.on:focus { filter: brightness(1.15); }
+html.tv #view .card:focus-within { transform: scale(1.04); }
