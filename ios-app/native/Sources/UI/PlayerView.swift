@@ -41,7 +41,9 @@ struct PlayerView: View {
             Capsule().fill(t.ink.opacity(0.25)).frame(width: 40, height: 5).padding(.top, 8)
             if hasCD || hasVinyl { formatSwitch.padding(.top, 10) } else { Color.clear.frame(height: 44) }
 
-            stage.frame(maxWidth: .infinity).frame(height: 330).padding(.top, 6)
+            // the album fills the width and takes the height left over, so nothing bunches up in the middle of a tall
+            // phone with empty space below (owner)
+            stage.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, 10).padding(.bottom, 14)
 
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -53,21 +55,24 @@ struct PlayerView: View {
                 if track != nil {
                     Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 20, weight: .bold)) }.buttonStyle(.key(40))
                 }
-            }.padding(.horizontal, 24).padding(.top, 14)
+            }.padding(.horizontal, 24)
 
             VStack(spacing: 4) {
                 Scrubber(progress: p.duration > 0 ? p.time / p.duration : 0, height: 4, knob: 14) { p.seek($0 * p.duration) }
                 HStack { LCD(text: clock(p.time), size: 13); Spacer(); LCD(text: "-" + clock(max(0, p.duration - p.time)), size: 13) }
             }.padding(.horizontal, 24).padding(.top, 14)
 
-            HStack(spacing: 46) {
-                Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(54))
-                Button { p.toggle() } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.system(size: 30)) }.buttonStyle(.key(78, silver: true))
-                Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(54))
-            }.padding(.top, 18)
+            HStack(spacing: 0) {
+                Spacer()
+                Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(58))
+                Spacer()
+                Button { p.toggle() } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.system(size: 32)) }.buttonStyle(.key(82, silver: true))
+                Spacer()
+                Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(58))
+                Spacer()
+            }.padding(.horizontal, 24).padding(.top, 20)
 
-            Spacer(minLength: 10)
-            bottomBar.padding(.horizontal, 18).padding(.bottom, 10)
+            bottomBar.padding(.horizontal, 18).padding(.top, 26).padding(.bottom, 10)
         }
         .foregroundStyle(t.ink)
         .background(ZStack { t.ground; RadialGradient(colors: [Wash.shared.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) }.ignoresSafeArea())
@@ -95,8 +100,9 @@ struct PlayerView: View {
         if let ref, fmt != .cover, (fmt == .cd ? hasCD : hasVinyl) {
             AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: p.playing).id(ref.id + (fmt == .vinyl ? "v" : "c"))
         } else {
-            Cover(url: item?.art).aspectRatio(1, contentMode: .fit).frame(width: 290)
+            Cover(url: item?.art).aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10)).shadow(color: .black.opacity(0.6), radius: 26, y: 18)
+                .padding(.horizontal, 24)
         }
     }
 
