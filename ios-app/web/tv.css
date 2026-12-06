@@ -109,7 +109,7 @@ html.tv #sheet > div { margin: auto !important; max-height: 86vh; overflow: auto
 /* ---------- Library (owner): the picked disc stands out, the others dim; its CD rolls out of the case. No ring on the tiles. ---------- */
 html.tv #cd .cdg-i { animation: none !important; position: relative; transition: opacity .6s ease, transform .2s ease !important; }
 html.tv #cd .cdg-i:focus { outline: none !important; box-shadow: none !important; transform: scale(1.05); z-index: 2; }
-html.tv #cd.tv-dim .cdg-i:not(:focus) { opacity: .35; }
+html.tv #cd.tv-dim .cdg-i:not(:focus) { opacity: .55; /* owner: 20% more than before (.35) */ }
 /* the cases stand slanted, as on the computer; the picked one turns to face you */
 html.tv #cd .cdg-i .jc { transform: perspective(500px) rotateY(-16deg) !important; overflow: visible; transition: transform .3s cubic-bezier(.2, .8, .2, 1) !important; }
 html.tv #cd .cdg-i:focus .jc { transform: perspective(500px) rotateY(0deg) !important; }
@@ -335,3 +335,6 @@ html.tv #cd .tv-dots { display: flex; justify-content: center; gap: 10px; flex: 
 html.tv #cd .tv-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); opacity: .25; transition: opacity .25s ease, transform .25s ease !important; }
 html.tv #cd:not(.tv-listonly) .tv-dots i:first-child, html.tv #cd.tv-listonly .tv-dots i:last-child { opacity: .85; transform: scale(1.15); }
 html.tv.tv-idle #cd .tv-dots { opacity: 0; }
+/* owner: Library and Music Player closer to the Compass mark (not too close) and bigger */
+html.tv #tvbar { padding-left: calc(2.2vw + 58px + 28px); gap: 10px; }
+html.tv #tvbar button[data-tv="lib"], html.tv #tvbar button[data-tv="cd"] { font-size: 18px; padding: 9px 20px; }

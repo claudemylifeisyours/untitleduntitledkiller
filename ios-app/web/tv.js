@@ -45,11 +45,18 @@
     { const w0 = console.warn.bind(console); console.warn = (...a) => { if (a[0] === 'cd art' && mine(a[1])) art.push('x'); w0(...a); }; }
     const coverFailed = () => art[0] === 'x' && art[1] === 'x', coverKnown = () => art[0] === 'ok' || art[1] === 'ok' || coverFailed();
     const flat = c => { const cv = c.querySelector('canvas.cd3d'); if (cv) cv.remove(); c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; };
+    /* owner's TV showed a blank white box where the case should be: the 3D case only shows once its canvas really has a picture
+       (sampled small: not one flat colour); one that never draws leaves the flat cover */
+    const probe = document.createElement('canvas'); probe.width = probe.height = 24;
+    const drew = cv => { try { const g = probe.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 24, 24); g.drawImage(cv, 0, 0, 24, 24);
+      const d = g.getImageData(0, 0, 24, 24).data; let mn = 765, mx = 0, seen = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 40) continue; seen++; const v = d[i] + d[i + 1] + d[i + 2]; if (v < mn) mn = v; if (v > mx) mx = v; }
+      return seen > 20 && mx - mn > 60; } catch (e) { return true; } };
     const reveal = cv => { const t0 = performance.now(); let calm = 0;
       const step = () => { if (!cv.isConnected) return; const c = cv.closest('#cd'); if (!c) return; const dt = performance.now() - t0;
         if (coverFailed()) { flat(c); return; } /* no cover picture: the flat cover stays */
         calm = pics ? 0 : calm + 1; /* pictures decoded for several frames in a row, or 8 s at most */
-        if (!c.classList.contains('tv3d') && (coverKnown() || (!art.length && dt > 2500)) && ((calm > 12 && dt > 500) || dt > 8000)) c.classList.add('tv3d');
+        if (!c.classList.contains('tv3d') && (coverKnown() || (!art.length && dt > 2500)) && ((calm > 12 && dt > 500) || dt > 8000)) { if (drew(cv)) c.classList.add('tv3d'); else if (dt > 9000) { flat(c); return; } }
         if (dt > 20000) return; /* a cover that fails late (the model, then the cover) still falls back to the flat cover */ /* a project's own 3D model brings its pictures inside: nothing to wait for */
         requestAnimationFrame(step); };
       requestAnimationFrame(step); };
