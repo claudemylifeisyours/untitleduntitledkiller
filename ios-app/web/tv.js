@@ -1,8 +1,9 @@
 /* TV mode (Fire TV; later Android TV): the listening player only, run by the remote. Runs after native.js in the page's global scope.
    Owner, 2026-12-05: "listen and view cd's only... CD's and vinyl's cases spinning on the screen. u can also use the music store on it."
    - Three tabs at the top: Library (all your discs), CD Player (the turning 3D case, the home screen), Music Store.
-   - CD Player: Left / Right change disc, Down switches CD and vinyl, OK plays or pauses, Up goes to the tabs,
-     rewind / fast-forward change song, play-pause plays or pauses. Back: from the tabs or a list to the player; on the player, leave.
+   - CD Player: the arrows move a focus ring over what's on screen (the disc arrows beside the case, CD / Vinyl under it, the songs,
+     the play keys); OK presses it. It starts on Play. Rewind / fast-forward change song, play-pause plays or pauses.
+     Back: from the tabs or a list to the player; on the player, leave.
    - Library and Music Store: the arrows move a focus ring between items (nearest in that direction), OK opens.
    - Nothing else: no editing, uploads, Creator, Messages, Launcher or Marketplace (those buttons are hidden on the TV). */
 (() => {
@@ -17,6 +18,25 @@
 
   function boot() {
     const H = document.documentElement; H.classList.add('tv');
+    /* owner, Fire TV: "WAYYY too slow", the 3D case "flickers". The TV's GPU draws the case at screen pixels (not twice them), without antialiasing,
+       with small textures; Movie (no glass blur) is the theme; the desktop-app walkthrough ("download the Windows version") never shows. */
+    try { devQ = () => ({ dpr: 1, aa: false, tex: 1024 }); } catch (e) { }
+    try { themePick = () => 'dk'; tonePick = () => 'dark'; applyTheme(); } catch (e) { }
+    try { localStorage.setItem('compass.walk', String(Date.now())); walkAuto = () => { }; walkStart = () => { }; getAppSheet = () => { }; } catch (e) { }
+    /* owner: "when they're loading inside the CD player they should show a 2d cover and transition to the 3d version once loaded".
+       The flat cover shows at once; the 3D canvas stays clear until its pictures are decoded and it has drawn, then fades in over it. */
+    let pics = 0;
+    if (window.createImageBitmap) { const cib = window.createImageBitmap.bind(window);
+      window.createImageBitmap = (...a) => { pics++; const p = cib(...a); p.then(() => pics--, () => pics--); return p; }; }
+    const reveal = cv => { const t0 = performance.now(); let calm = 0;
+      const step = () => { if (!cv.isConnected) return; const c = cv.closest('#cd'); if (!c) return;
+        calm = pics ? 0 : calm + 1; /* pictures decoded for several frames in a row, or 8 s at most */
+        if ((calm > 12 && performance.now() - t0 > 500) || performance.now() - t0 > 8000) { c.classList.add('tv3d'); return; }
+        requestAnimationFrame(step); };
+      requestAnimationFrame(step); };
+    /* a 3D case the GPU drops (context lost) falls back to the flat case instead of a blank or white box */
+    document.addEventListener('webglcontextlost', e => { const cv = e.target; if (!cv || !cv.classList || !cv.classList.contains('cd3d')) return; const c = cv.closest('#cd'); cv.remove();
+      if (c) { c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; } }, true);
     const bar = document.createElement('div'); bar.id = 'tvbar'; bar.setAttribute('role', 'tablist');
     bar.innerHTML = '<span class="tv-logo">Compass Music Player</span>' + [['lib', 'Library'], ['cd', 'CD Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
       ;
@@ -33,7 +53,7 @@
       tab = k; paintTabs();
       if (k === 'store') { try { cdHide(); } catch (e) { } rHome('store'); setTimeout(() => focusFirst(document.getElementById('view') || document.body), 300); return; }
       if (k === 'lib') { try { if (!grid()) openDiscs(); } catch (e) { } setTimeout(() => focusFirst(cd()), 200); return; }
-      try { if (!player()) openCD(); } catch (e) { } if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      try { if (!player()) openCD(); } catch (e) { } setTimeout(() => focusFirst(cd()), 120);
     }
     bar.addEventListener('click', e => { const b = e.target.closest('[data-tv]'); if (b) go(b.dataset.tv); });
 
@@ -79,9 +99,9 @@
 
     /* ---------- focus: the nearest item in the arrow's direction ---------- */
     const FOC = 'button:not([disabled]), a[href], input, select, [tabindex]:not([tabindex="-1"])';
-    const vis = el => { if (el.closest('[hidden]')) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight + 400 && getComputedStyle(el).visibility !== 'hidden'; };
-    const scope = () => sheetOpen() ? document.getElementById('sheet') : si || (grid() ? cd() : tab === 'store' ? document.getElementById('view') : null);
-    function focusFirst(root) { if (!root) return; const L = [...root.querySelectorAll(FOC)].filter(vis).filter(x => !x.classList.contains('x')); const f = L.find(x => x.matches('[data-cdk], [data-store]')) || L[0]; if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); } }
+    const vis = el => { if (el.closest('[hidden], .tl, .cdtools, .cdtop-l')) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight + 400 && getComputedStyle(el).visibility !== 'hidden'; };
+    const scope = () => sheetOpen() ? document.getElementById('sheet') : si || (grid() || player() ? cd() : tab === 'store' ? document.getElementById('view') : null);
+    function focusFirst(root) { if (!root) return; const L = [...root.querySelectorAll(FOC)].filter(vis).filter(x => !x.classList.contains('x')); const f = L.find(x => x.matches('#cdpp, [data-cdk], [data-store]')) || L[0]; if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); } }
     function move(dir) {
       const root = scope(), cur = document.activeElement;
       const L = [...(root || document).querySelectorAll(FOC)].filter(vis).filter(x => x !== cur);
@@ -100,7 +120,7 @@
 
     function back() {
       if (sheetOpen()) { const s = document.getElementById('sheet'); if (s) s.hidden = true; return; }
-      if (inBar()) { document.activeElement.blur(); if (tab !== 'cd') focusFirst(scope()); return; }
+      if (inBar()) { document.activeElement.blur(); focusFirst(scope()); return; }
       if (si) { N('App', 'exitApp').catch(() => { }); return; }
       if (tab === 'store' && (st.open || st.uview || location.hash.length > 1)) { history.back(); return; }
       if (tab !== 'cd' || !player()) { go('cd'); return; }
@@ -115,14 +135,8 @@
       if (media) { e.preventDefault(); if (media === 'pp') { if (player()) click('cdpp'); else if (Q.i >= 0) (A.paused ? A.play() : A.pause()); } else if (media === 'prev') (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); return; }
       if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); back(); return; }
       const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k];
-      if (inBar()) { if (dir === 'down') { e.preventDefault(); document.activeElement.blur(); if (tab !== 'cd') focusFirst(scope()); }
+      if (inBar()) { if (dir === 'down') { e.preventDefault(); document.activeElement.blur(); focusFirst(scope()); }
         else if (dir === 'left' || dir === 'right') { e.preventDefault(); const bs = [...bar.querySelectorAll('[data-tv]')], i = bs.indexOf(document.activeElement); const n = bs[Math.max(0, Math.min(bs.length - 1, i + (dir === 'left' ? -1 : 1)))]; if (n) n.focus(); }
-        return; }
-      if (player() && !sheetOpen() && !si) {
-        if (!dir && k !== 'Enter') return; e.preventDefault();
-        if (dir === 'left') click('dprev'); else if (dir === 'right') click('dnext'); else if (dir === 'up') barFocus();
-        else if (dir === 'down') { const b = document.querySelector('#cd [data-fmt]:not(.on)'); if (b) b.click(); }
-        else if (k === 'Enter') click('cdpp');
         return; }
       if (dir) { e.preventDefault(); if (!move(dir) && dir === 'up' && !sheetOpen() && !si) barFocus(); }
     }, true);
@@ -137,7 +151,16 @@
       l.querySelectorAll('li').forEach((li, i) => { li.classList.toggle('on', here && i === Q.i); li.classList.toggle('paused', here && i === Q.i && A.paused); }); };
     ['play', 'pause', 'loadstart'].forEach(ev => A.addEventListener(ev, () => setTimeout(lit, 30)));
     /* the case gets the whole height: the page frames it between the title and the song line, which sit in the side panel on a TV */
-    new MutationObserver(() => { const t = document.querySelector('#cd > .cap-top'); if (t) { t.classList.remove('cap-top'); t.classList.add('tv-title'); setTimeout(() => dispatchEvent(new Event('resize')), 50); } setTimeout(lit, 30); }).observe(cd(), { childList: true });
+    /* owner: "cd is way too zoomed in". The page sizes the case to the room between .cap-top and #cdcap: an invisible marker and the
+       hidden song line keep that room to the middle two thirds of the screen, centred (the page measures from the top of the window). */
+    let was = '';
+    document.addEventListener('focusin', e => { const t = e.target; if (cd() && cd().contains(t)) was = t.id || (t.dataset.fmt ? '[data-fmt="' + t.dataset.fmt + '"]' : ''); });
+    new MutationObserver(muts => { const c = cd(), t = document.querySelector('#cd > .cap-top:not(.tv-room)');
+      for (const m of muts) for (const n of m.addedNodes) if (n.classList && n.classList.contains('cd3d')) reveal(n);
+      if (t) { c.classList.remove('tv3d'); t.classList.remove('cap-top'); t.classList.add('tv-title'); const m = document.createElement('div'); m.className = 'cap-top tv-room'; c.appendChild(m); setTimeout(() => dispatchEvent(new Event('resize')), 50);
+        /* a new disc rebuilds the screen: the ring stays on the key you pressed (the disc arrow), or goes to Play */
+        if (!inBar() && !si && !sheetOpen() && player()) setTimeout(() => { const b = (was && (document.getElementById(was) || c.querySelector(was))) || document.getElementById('cdpp'); if (b && vis(b)) b.focus(); }, 60); }
+      setTimeout(lit, 30); }).observe(cd(), { childList: true });
     /* the screensaver stays away while music plays */
     const awake = () => N('CompassNative', 'keepOn', { on: !A.paused }).catch(() => { });
     ['play', 'pause', 'ended'].forEach(ev => A.addEventListener(ev, awake));

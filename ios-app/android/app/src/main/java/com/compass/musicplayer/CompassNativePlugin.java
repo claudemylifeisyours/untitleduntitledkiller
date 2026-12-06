@@ -37,6 +37,24 @@ import java.security.SecureRandom;
 public class CompassNativePlugin extends Plugin {
     private static final SecureRandom RNG = new SecureRandom();
     private volatile ServerSocket waiting;
+    /* a sign-in already open in the browser: tapping Sign in again opens the same page (and answers both taps), instead of
+       closing its port, which left that browser tab with "127.0.0.1 refused to connect" */
+    private volatile String pendingUrl;
+    private final java.util.List<PluginCall> calls = new java.util.ArrayList<>();
+
+    private void openUrl(String url) {
+        getActivity().runOnUiThread(() -> {
+            try { getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+        });
+    }
+
+    private void finish(JSObject ok, String err) {
+        java.util.List<PluginCall> L;
+        synchronized (calls) { L = new java.util.ArrayList<>(calls); calls.clear(); }
+        for (PluginCall c : L) { if (ok != null) c.resolve(ok); else c.reject(err); }
+        pendingUrl = null;
+        SignInService.stop(getContext());
+    }
 
     private static String b64url(byte[] b) {
         return Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
@@ -121,7 +139,11 @@ public class CompassNativePlugin extends Plugin {
         final String clientId = call.getString("clientId", "");
         final String secret = call.getString("clientSecret", "");
         if (clientId.isEmpty()) { call.reject("Sign-in is not set up in this build"); return; }
-        try { if (waiting != null) waiting.close(); } catch (Exception ignored) { }
+        synchronized (calls) {
+            calls.add(call);
+            if (waiting != null && pendingUrl != null) { openUrl(pendingUrl); return; }
+        }
+        SignInService.start(getContext());
         new Thread(() -> {
             ServerSocket srv = null;
             try {
@@ -134,6 +156,7 @@ public class CompassNativePlugin extends Plugin {
                 final String url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + enc(clientId) + "&redirect_uri=" + enc(redirect)
                         + "&response_type=code&scope=" + enc("openid email profile") + "&code_challenge=" + challenge
                         + "&code_challenge_method=S256&state=" + state + "&prompt=select_account";
+                pendingUrl = url;
                 final boolean[] opened = { true };
                 final Object lock = new Object();
                 getActivity().runOnUiThread(() -> {
@@ -142,7 +165,7 @@ public class CompassNativePlugin extends Plugin {
                     synchronized (lock) { lock.notifyAll(); }
                 });
                 synchronized (lock) { lock.wait(3000); }
-                if (!opened[0]) { call.reject("This device has no web browser to sign in with"); return; }
+                if (!opened[0]) { finish(null, "This device has no web browser to sign in with"); return; }
 
                 String code = null, err = null;
                 while (code == null && err == null) {
@@ -162,27 +185,28 @@ public class CompassNativePlugin extends Plugin {
                         try { s.close(); } catch (Exception ignored) { }
                     }
                 }
-                if (code == null) { call.reject(err); return; }
+                if (code == null) { finish(null, err); return; }
 
                 String body = "client_id=" + enc(clientId) + (secret.isEmpty() ? "" : "&client_secret=" + enc(secret)) + "&code=" + enc(code)
                         + "&code_verifier=" + enc(verifier) + "&redirect_uri=" + enc(redirect) + "&grant_type=authorization_code";
                 JSONObject tok = post("https://oauth2.googleapis.com/token", body);
                 String idToken = tok.optString("id_token", "");
-                if (idToken.isEmpty()) { call.reject("Google did not return an ID token"); return; }
+                if (idToken.isEmpty()) { finish(null, "Google did not return an ID token"); return; }
                 JSObject r = new JSObject();
                 r.put("idToken", idToken);
                 r.put("accessToken", tok.optString("access_token", ""));
-                call.resolve(r);
+                finish(r, null);
                 bringBack();
             } catch (SocketTimeoutException e) {
-                call.reject("Sign-in timed out");
+                finish(null, "Sign-in timed out");
             } catch (java.net.SocketException e) {
-                call.reject("Sign-in was cancelled");
+                finish(null, "Sign-in was cancelled");
             } catch (Exception e) {
-                call.reject(e.getMessage() != null ? e.getMessage() : "Could not sign in");
+                finish(null, e.getMessage() != null ? e.getMessage() : "Could not sign in");
             } finally {
                 try { if (srv != null) srv.close(); } catch (Exception ignored) { }
                 if (waiting == srv) waiting = null;
+                if (pendingUrl != null) finish(null, "Sign-in was cancelled");
             }
         }).start();
     }

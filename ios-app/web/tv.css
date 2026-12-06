@@ -21,23 +21,42 @@ html.tv #cd .cdg-i:focus { transform: scale(1.06); transition: transform .15s; }
 html.tv #view .card:focus-within { transform: scale(1.04); transition: transform .15s; }
 
 /* the CD Player, as in the owner's preview: the turning case on the left, Now Playing on the right (title, artist, songs, time, transport).
-   No buttons or hints on screen: the remote does it all (tv.js). */
-html.tv #cd .cdtop-l, html.tv #cd .cdg-top .x, html.tv #cd .dsel, html.tv #cd .cdtools, html.tv #cd .cdfmt { display: none !important; }
-html.tv #cd #cdcap { position: absolute; bottom: 2%; left: 0; right: 0; visibility: hidden; margin: 0; } /* only marks where the case's room ends */
+   The remote's focus ring walks everything on screen: the disc arrows beside the case, CD / Vinyl under it, the songs, the play keys (tv.js). */
+html.tv #cd .cdtop-l, html.tv #cd .cdg-top .x, html.tv #cd .cdtools, html.tv #cd .cdhint { display: none !important; }
+/* the case's room (the page frames the case between .cap-top and #cdcap, measured from the top of the window): the middle two thirds, centred */
+html.tv #cd .tv-room { position: absolute; left: 0; top: 0; width: 1px; height: calc(17% - var(--tvbar) * .83); visibility: hidden; pointer-events: none; }
+html.tv #cd #cdcap { position: absolute; top: calc(83% - var(--tvbar) * .83 + 18px); left: 0; right: 0; visibility: hidden; margin: 0; }
+/* the flat cover, centred in the case's room, shows while the 3D case loads; the 3D case fades in over it (tv.js adds .tv3d) */
+html.tv #cd:not(.grid-on) > .case { position: absolute !important; left: 50%; top: calc(50vh - var(--tvbar)); transform: translate(-50%, -50%); margin: 0 !important; flex: none !important;
+  --h: calc((100vh - var(--tvbar)) * .56) !important; --w: calc((100vh - var(--tvbar)) * .56 / .88) !important; width: var(--w) !important; height: var(--h) !important; min-height: 0 !important;
+  visibility: visible !important; opacity: 1; transition: opacity .5s ease !important; perspective: none; }
+html.tv #cd .case .o { transform: none !important; transition: none !important; width: 100%; height: 100%; }
+html.tv #cd .case .cback, html.tv #cd .case .hinge { display: none; }
+html.tv #cd .case .front { box-shadow: 0 18px 40px rgba(0, 0, 0, .6); }
+html.tv #cd > canvas.cd3d { opacity: 0; transition: opacity .6s ease !important; }
+html.tv #cd.tv3d > canvas.cd3d { opacity: 1; }
+html.tv #cd.tv3d > .case { opacity: 0; pointer-events: none; }
+/* previous / next disc: round chrome keys at the sides of the case */
+html.tv #cd:not(.grid-on) > .dsel { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: space-between; padding: 0 18px; pointer-events: none; z-index: 3; margin: 0; }
+html.tv #cd .dsel button { pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; color: #eef3fa; background: linear-gradient(#2a313c, #161b23); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 3px 10px rgba(0, 0, 0, .6); }
+html.tv #cd .dsel button svg { width: 26px; height: 26px; }
+/* CD / Vinyl under the case */
+html.tv #cd:not(.grid-on) > .cdfmt { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); margin: 0; z-index: 3; background: #0f131a; }
+html.tv #cd .cdfmt button { font-size: 16px; height: 38px; min-width: 96px; }
 html.tv #cd .tv-title span { display: block; } html.tv #cd .tv-title { font-weight: 700; }
 html.tv #cd:not(.grid-on) { right: 44vw !important; overflow: visible; padding-bottom: 0; box-shadow: 44vw 0 0 0 #0f131a; }
 html.tv #cd:not(.grid-on) > .case { margin: 0; }
 html.tv #cd:not(.grid-on) > .tv-title { position: absolute; left: calc(100% + 4vw); width: 36vw; top: 9%; margin: 0; text-align: left; min-height: 0; }
 html.tv #cd .tv-title span:first-child { font-size: 30px; line-height: 1.15; }
 html.tv #cd .tv-title span + span { font-size: 18px; margin-top: 6px; }
-html.tv #cd:not(.grid-on) #cdlist, html.tv #cd:not(.grid-on) #cdlist[hidden] { display: block !important; position: absolute; left: calc(100% + 4vw); width: 36vw; top: 30%; bottom: 31%; overflow: hidden; margin: 0; padding: 0; background: none; border: 0; box-shadow: none;
+html.tv #cd:not(.grid-on) #cdlist, html.tv #cd:not(.grid-on) #cdlist[hidden] { display: block !important; position: absolute; left: calc(100% + 4vw); width: 36vw; top: 30%; bottom: 31%; overflow: hidden auto; scrollbar-width: none; margin: 0; padding: 4px 8px; background: none; border: 0; box-shadow: none;
   -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
 html.tv #cdlist ol { list-style: none; margin: 0; padding: 0; }
-html.tv #cdlist li button { display: flex; gap: 14px; width: 100%; text-align: left; font: 17px/1.25 Arial, sans-serif; color: #a9b4c4; background: none; border: 0; padding: 7px 12px; border-radius: 10px; pointer-events: none; }
+html.tv #cdlist li button { display: flex; gap: 14px; width: 100%; text-align: left; font: 17px/1.25 Arial, sans-serif; color: #a9b4c4; background: none; border: 0; padding: 7px 12px; border-radius: 10px; }
 html.tv #cdlist li button span { width: 22px; flex: none; text-align: right; color: #6f7a8a; font-variant-numeric: tabular-nums; }
 html.tv #cdlist li.on button { color: #eef3fa; font-weight: bold; background: rgba(120, 188, 255, .14); }
 html.tv #cdlist li.on button span { color: #78bcff; }
-html.tv #cd:not(.grid-on) > .cdc { position: absolute; left: calc(100% + 4vw); right: auto; width: 36vw; box-sizing: border-box; overflow: hidden; bottom: 9%; padding: 0; max-width: none; }
+html.tv #cd:not(.grid-on) > .cdc { position: absolute; left: calc(100% + 4vw); right: auto; width: 36vw; box-sizing: border-box; overflow: visible; bottom: 9%; padding: 10px 6px 0; max-width: none; }
 html.tv #cd .cdg-top .x { display: none !important; }
 
 /* the Store: no editing or sharing bits */
@@ -50,3 +69,8 @@ html.tv #view .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr
 #tvsignin .tv-ghost { display: block; margin: 18px auto 0; font: bold 16px Arial, sans-serif; padding: 10px 22px; border-radius: 999px; color: #eef3fa; background: linear-gradient(#2a313c, #161b23); border: 1px solid rgba(255, 255, 255, .12); }
 #tvsignin .tv-code { margin-top: 34px; color: #eef3fa; line-height: 1.6; }
 #tvsignin .tv-uc { display: inline-block; margin-top: 12px; font: bold 38px/1 'Courier New', monospace; letter-spacing: 6px; color: #78bcff; }
+
+/* speed (owner: "WAYYY too slow"): the TV's GPU can't blur glass or animate shadows behind every panel */
+html.tv *, html.tv *::before, html.tv *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transition-duration: 0s !important; }
+html.tv #cd .cdg-i:focus, html.tv #view .card:focus-within { transition: none; }
+html.tv #walk { display: none !important; }
