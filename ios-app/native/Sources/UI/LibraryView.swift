@@ -149,7 +149,7 @@ struct Avatar: View {
         ZStack {
             Circle().fill(Color(hex: 0x3a4660))
             Text(String((user?.name ?? "?").prefix(1)).uppercased()).font(.compass(size * 0.42, .heavy)).foregroundStyle(.white)
-            if let p = user?.photo, let u = URL(string: p) { AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }
+            if let p = user?.photo, let u = URL(string: p) { Cover(url: u, clearWhileLoading: true) }
         }.frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(Color.white.opacity(0.2)))
     }
 }

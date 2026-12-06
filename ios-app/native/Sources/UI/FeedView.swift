@@ -196,7 +196,7 @@ struct FeedAvatar: View {
         ZStack {
             Circle().fill(Color(hex: 0x3a4660))
             Text(String(name.replacingOccurrences(of: "@", with: "").prefix(1)).uppercased()).font(.compass(size * 0.42, .bold)).foregroundStyle(.white)
-            if let u = feedURL(url) { AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }
+            if let u = feedURL(url) { Cover(url: u, clearWhileLoading: true) }
         }
         .frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(Color.white.opacity(0.2)))
     }

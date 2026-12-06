@@ -267,6 +267,8 @@ struct WaveStrip: View {
 struct Cover: View {
     var url: URL?
     var key: String? = nil
+    /// Nothing behind while it loads (a profile picture over its initial), instead of the grey square.
+    var clearWhileLoading = false
     @Environment(\.theme) private var t
     @State private var img: UIImage?
     private var cacheKey: String? { key ?? url.map(CoverCache.key) }
@@ -275,6 +277,7 @@ struct Cover: View {
     var body: some View {
         Color.clear.overlay {
             if let i = img ?? cacheKey.flatMap(CoverCache.shared.memory) { Image(uiImage: i).resizable().scaledToFill() }
+            else if clearWhileLoading { Color.clear }
             else { t.panel2 }
         }.clipped()
         .task(id: (cacheKey ?? "") + "|" + (url?.absoluteString ?? "")) {

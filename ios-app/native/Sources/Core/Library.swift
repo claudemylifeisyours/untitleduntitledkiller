@@ -6,7 +6,15 @@ import SwiftUI
 @MainActor final class Library: ObservableObject {
     static let shared = Library()
 
-    @Published private(set) var cloud = CloudLibrary()
+    @Published private(set) var cloud = CloudLibrary() { didSet { reindex() } }
+    /// Songs and projects by id, rebuilt when the library changes: looking them up one by one through the whole list,
+    /// for every card on every redraw, made big libraries slow (owner).
+    private var trackIndex: [String: Track] = [:]
+    private var colIndex: [String: Col] = [:]
+    private func reindex() {
+        trackIndex = Dictionary(cloud.tracks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        colIndex = Dictionary(cloud.cols.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
     @Published private(set) var owned: [Owned] = []
     @Published private(set) var loading = false
     @Published var error: String?
@@ -23,8 +31,8 @@ import SwiftUI
         return try await newProject(name: Self.importedName, localAlbum: true)
     }
 
-    func col(_ id: String) -> Col? { cloud.cols.first { $0.id == id } }
-    func track(_ id: String) -> Track? { cloud.tracks.first { $0.id == id } }
+    func col(_ id: String) -> Col? { colIndex[id] }
+    func track(_ id: String) -> Track? { trackIndex[id] }
     func tracks(of c: Col) -> [Track] { c.tracks.compactMap(track) }
     /// Projects at the top of the Library: not folders, not inside a folder, not Converted by Compass.
     var projects: [Col] { let inside = Set(folders.flatMap(\.kids)); return cloud.cols.filter { !$0.isFolder && !$0.isLocalAlbum && $0.archived != true && $0.parent == nil && !inside.contains($0.id) && $0.name != Self.convertedName } }
@@ -42,12 +50,18 @@ import SwiftUI
 
     func load() async {
         if guest { cloud = LocalLibrary.shared.library(); owned = []; unread = 0; newNotes = 0; error = nil; return }
-        guard Auth.shared.user != nil else { cloud = CloudLibrary(); owned = []; return }
+        guard let uid = Auth.shared.user?.uid else { cloud = CloudLibrary(); owned = []; return }
+        // the library as it was last time shows at once, while the fresh copy loads (owner: nothing loaded at first)
+        if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = LibraryDiskCache.read(uid) { cloud = l; owned = t.tokens }
         loading = true; defer { loading = false }
         do {
-            async let lib: CloudLibrary = API.call("/v1/cloud/library")
-            async let tok: TokensReply = API.call("/v1/tokens")
-            let (l, t) = try await (lib, tok)
+            async let libData = API.raw("/v1/cloud/library")
+            async let tokData = API.raw("/v1/tokens")
+            let (ld, td) = try await (libData, tokData)
+            guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else {
+                throw API.Failure(message: "The Compass server sent something this app cannot read.", status: 0)
+            }
+            LibraryDiskCache.write(uid, library: ld, tokens: td)
             cloud = l; owned = t.tokens; error = nil
             Offline.shared.remember(self)
             // someone who already has music in the account is not a new user: skip the setup question (owner).
@@ -216,5 +230,24 @@ import SwiftUI
 
     static func mime(_ ext: String) -> String {
         switch ext { case "mp3": "audio/mpeg"; case "wav": "audio/wav"; case "m4a", "aac", "mp4": "audio/mp4"; case "flac": "audio/flac"; case "ogg", "opus": "audio/ogg"; case "aif", "aiff": "audio/aiff"; case "webm": "audio/webm"; default: "application/octet-stream" }
+    }
+}
+
+/// The last library and owned albums the server sent, kept on this iPhone per account so the Library opens at once.
+enum LibraryDiskCache {
+    private static func url(_ uid: String, _ part: String) -> URL {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("library", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        let safe = uid.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
+        return d.appendingPathComponent(safe + "-" + part + ".json")
+    }
+    @MainActor static func read(_ uid: String) -> (CloudLibrary, Library.TokensReply)? {
+        guard let ld = try? Data(contentsOf: url(uid, "library")), let td = try? Data(contentsOf: url(uid, "tokens")),
+              let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(Library.TokensReply.self, from: td) else { return nil }
+        return (l, t)
+    }
+    static func write(_ uid: String, library: Data, tokens: Data) {
+        let a = url(uid, "library"), b = url(uid, "tokens")
+        Task.detached(priority: .utility) { try? library.write(to: a, options: .atomic); try? tokens.write(to: b, options: .atomic) }
     }
 }
