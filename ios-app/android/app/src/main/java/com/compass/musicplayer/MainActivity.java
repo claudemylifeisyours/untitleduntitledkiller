@@ -34,12 +34,15 @@ public class MainActivity extends BridgeActivity {
        Hand it to the page as the ContextMenu key: a press switches the playback island and the song list, held it refreshes from the cloud */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && getBridge() != null && getBridge().getWebView() != null) {
+        /* also the remote's rewind and fast-forward (owner: moving through the song didn't work): held they seek, a press changes song */
+        int kc = event.getKeyCode();
+        String key = kc == KeyEvent.KEYCODE_MENU ? "ContextMenu" : kc == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ? "MediaFastForward" : kc == KeyEvent.KEYCODE_MEDIA_REWIND ? "MediaRewind" : null;
+        if (key != null && getBridge() != null && getBridge().getWebView() != null) {
             int a = event.getAction();
             if (a == KeyEvent.ACTION_DOWN || a == KeyEvent.ACTION_UP) {
                 String type = a == KeyEvent.ACTION_DOWN ? "keydown" : "keyup";
                 boolean rep = a == KeyEvent.ACTION_DOWN && event.getRepeatCount() > 0;
-                getBridge().getWebView().evaluateJavascript("document.dispatchEvent(new KeyboardEvent('" + type + "',{key:'ContextMenu',keyCode:82,repeat:" + rep + ",bubbles:true}))", null);
+                getBridge().getWebView().evaluateJavascript("document.dispatchEvent(new KeyboardEvent('" + type + "',{key:'" + key + "',repeat:" + rep + ",bubbles:true}))", null);
             }
             return true;
         }

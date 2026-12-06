@@ -375,3 +375,7 @@ html.tv button:focus, html.tv select:focus { transform: scale(1.08); transition:
 html.tv #cdlist li button:focus { transform: none; }
 html.tv #cd .pbx button.pp:focus, html.tv #tvmini .tvm-pp:focus, html.tv button.on:focus { filter: brightness(1.15); }
 html.tv #view .card:focus-within { transform: scale(1.04); }
+/* the player's time line, picked with the remote: the knob shows and the line thickens; left / right move through the song */
+html.tv #cd .tv-card .tl-bar:focus .tl-th::before { opacity: 1 !important; transform: none !important; }
+html.tv #cd .tv-card .tl-bar:focus::before, html.tv #cd .tv-card .tl-bar:focus .tl-fill { height: 7px; margin-top: -3.5px; }
+html.tv #cd .tv-card .tl-bar:focus { transform: none; }

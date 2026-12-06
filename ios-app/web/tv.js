@@ -143,7 +143,7 @@
 
     /* ---------- focus: the nearest item in the arrow's direction ---------- */
     const FOC = 'button:not([disabled]), a[href], input, select, [tabindex]:not([tabindex="-1"])';
-    const vis = el => { if (el.closest('[hidden]:not(#cdlist), .tl, .cdtools, .cdtop-l')) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight + 400 && getComputedStyle(el).visibility !== 'hidden'; };
+    const vis = el => { if (el.closest('[hidden]:not(#cdlist), .cdtools, .cdtop-l')) return false; if (el.closest('.tl') && !(el.classList.contains('tl-bar') && el.closest('#cd .tv-card'))) return false; /* the player's time line can be picked (owner: seeking was missing) */ const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight + 400 && getComputedStyle(el).visibility !== 'hidden'; };
     const scope = () => sheetOpen() ? document.getElementById('sheet') : si || (grid() || player() ? cd() : tab === 'store' ? document.getElementById('view') : null);
     function focusFirst(root) { if (!root) return; const L = [...root.querySelectorAll(FOC)].filter(vis).filter(x => !x.classList.contains('x')); const f = L.find(x => x.matches('#cdpp, [data-cdk], [data-store]')) || L[0]; if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); } }
     function move(dir) {
@@ -164,7 +164,9 @@
     }
     const side0 = el => !!(el.closest && el.closest('.tv-side'));
     let hold = null;
-    let libHold = null;
+    let libHold = null, tlRep = 0;
+    /* owner: Next on the last song starts the album or project again from the first song (a skip only: an album that plays to its end still stops) */
+    try { const pa0 = playAt; playAt = i => { if (Q.list && Q.list.length && i >= Q.list.length && !A.ended) i = 0; return pa0(i); }; } catch (e) { }
     /* owner: no "All discs" chip; Albums and Projects are toggles: pressing the one that's on shows all discs again */
     document.addEventListener('click', e => { const f = e.target.closest && e.target.closest('#cd [data-cdf]'); if (!f || f.dataset.cdf === 'all' || !f.classList.contains('on')) return;
       const a = f.parentNode.querySelector('[data-cdf="all"]'); if (!a) return; e.preventDefault(); e.stopPropagation(); a.click(); f.focus(); }, true);
@@ -240,6 +242,10 @@
       if (H.classList.contains('tv-idle')) return; /* the idle screen's own key handler wakes it; the playback keys above work on it */
       if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); back(); return; }
       const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k];
+      /* on the time line, left / right move through the song (5 s a press; held, faster) */
+      if ((dir === 'left' || dir === 'right') && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('tl-bar')) { e.preventDefault(); e.stopPropagation();
+        if (Q.i < 0 || !A.duration) return; tlRep = e.repeat ? tlRep + 1 : 0; const st2 = tlRep < 6 ? 5 : tlRep < 16 ? 10 : 20;
+        A.currentTime = Math.max(0, Math.min(A.duration - 1, A.currentTime + (dir === 'right' ? st2 : -st2))); seekShow(); return; }
       if (inBar()) { if (dir === 'down') { e.preventDefault(); document.activeElement.blur(); focusFirst(scope()); }
         else if (dir === 'left' || dir === 'right') { e.preventDefault(); const bs = [...bar.querySelectorAll('[data-tv]')], i = bs.indexOf(document.activeElement); const n = bs[Math.max(0, Math.min(bs.length - 1, i + (dir === 'left' ? -1 : 1)))]; if (n) n.focus(); }
         return; }

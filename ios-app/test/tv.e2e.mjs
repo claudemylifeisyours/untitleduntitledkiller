@@ -120,6 +120,10 @@ await page.evaluate(() => { openCD(discFor('col:p1')); }); await sleep(1200); aw
 { const t0 = await page.evaluate(() => A.currentTime); const ev = (t, rep) => page.evaluate(([t, rep]) => document.dispatchEvent(new KeyboardEvent(t, { key: 'MediaFastForward', repeat: rep, bubbles: true })), [t, rep]);
   await ev('keydown', false); for (let i = 0; i < 3; i++) await ev('keydown', true); await ev('keyup', false);
   console.log('hold seek', t0.toFixed(1), '->', (await page.evaluate(() => A.currentTime)).toFixed(1), 'song', await page.evaluate(() => Q.i)); }
+/* the time line: Down from Play reaches it; Right moves through the song */
+{ await page.evaluate(() => { document.getElementById('cdpp').focus(); A.currentTime = 0; }); await key('ArrowDown'); const on = await page.evaluate(() => document.activeElement.className);
+  await key('ArrowRight'); console.log('time line', on, '->', (await page.evaluate(() => A.currentTime)).toFixed(1)); await shot(page, 'tv-13t-timeline'); await key('ArrowUp'); }
+{ const r = await page.evaluate(async () => { playAt(Q.list.length - 1); await new Promise(r => setTimeout(r, 400)); const last = Q.i; document.getElementById('cdnext').click(); await new Promise(r => setTimeout(r, 400)); return [last, Q.i]; }); console.log('next on last ->', r); }
 /* 3D / Cover / Disc: Disc shows only the disc, spinning while it plays */
 await page.evaluate(() => document.getElementById('tvm-disc').click()); for (const ms of [1500, 1200, 1200, 1500]) { await sleep(ms); await shot(page, 'tv-14o-out-' + ms + '-' + Date.now() % 1000); } await sleep(2500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
 console.log('disc view', await page.evaluate(() => [(document.querySelector('#tvmodes .on') || {}).textContent, !!document.querySelector('#cd > .tvdv'), document.getElementById('cd').classList.contains('tv-spin'), 'disc3d:' + !!(document.getElementById('cddisc') && document.getElementById('cddisc').classList.contains('on')), document.getElementById('cd').classList.contains('tv3d')]).catch(e => e.message));
