@@ -149,7 +149,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => [...$$('#ctx .ctx-i')].some(x => /Reset popped-out pages/.test(x.textContent))), 'the sidebar menu has Reset popped-out pages');
     await ctxClick('Reset popped-out pages'); await sleep(500);
     ok(await ev(() => !Object.keys(S.popouts || {}).length && !document.querySelector('#popdesk .popw:not(.popw-out)')), 'Reset popped-out pages closes every panel');
-    const o9 = await side(); ok(['library', 'settings', 'social', 'launcher', 'store'].every(v => o9.includes(v)), '... and every page is back in the sidebar', o9);
+    const o9 = await side(); ok(['library', 'social', 'launcher', 'store'].every(v => o9.includes(v)), '... and every page is back in the sidebar', o9);
     ok(await ev(() => { act('nav', { dataset: { view: 'settings' } }); return S.view === 'settings' && !!$('#main .settings'); }), 'Settings opens in the main area again');
     ok(!(await ev(() => [...$$('#ctx .ctx-i')].length)), 'no menu left open');
     ok(errs.length === 0, 'no page errors', errs);

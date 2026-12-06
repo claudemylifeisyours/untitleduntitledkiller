@@ -33,7 +33,7 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     console.log('Entry points');
     await w.locator(`#list .row[data-id="${P.ids[0]}"]`).click({ button: 'right' }); await sleep(300);
     let M = await items('#ctx'); ok(M.some(x => /^Split stems…/.test(x)), 'the song menu has Split stems…', M);
-    ok(M.indexOf(M.find(x => /^Track Menu…/.test(x))) + 1 === M.indexOf(M.find(x => /^Split stems…/.test(x))), 'it sits right under Track Menu…');
+    ok(M.indexOf(M.find(x => /^Edit audio…/.test(x))) + 1 === M.indexOf(M.find(x => /^Split stems…/.test(x))), 'it sits with Track Menu…, right under Edit audio…', M);
     await ev(() => closeCtx());
     await ev(ids => { UI.sel = new Set(ids); const e = document.createElement('i'); const r = document.querySelector('#list').getBoundingClientRect(); ctxMenu(r.left + 80, r.top + 80, bulkMenu(ids)); }, P.ids.slice(0, 2)).catch(() => { });
     const bm = await ev(ids => bulkMenu(ids).map(x => x.label || ''), P.ids.slice(0, 2)); ok(bm.includes('Split stems…'), 'the bulk menu has Split stems…', bm);

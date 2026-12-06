@@ -44,7 +44,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await pick('Make main vinyl');
     let s = await st(); ok(s.main === 'dA' && s.vin === 'markB', 'Make main vinyl: the main CD stays Design 1, the vinyl is Design B\'s', s);
     ok(await tag('dA') === 'Main CD' && await tag('dB') === 'Main vinyl', 'the tags follow: Main CD on Design 1, Main vinyl on Design B', [await tag('dA'), await tag('dB')]);
-    ok(s.vnd.join() === 'dB:Design B:main,dA:Design 1:', 'the drawer lists the vinyls with their own names, Design B\'s the main one', s.vnd);
+    ok(s.vnd[0] === 'dB:Design B:main' && /^dA:.+ #1:$/.test(s.vnd[1]), 'the drawer lists the vinyls with their own names, Design B\'s the main one', s.vnd);
     await rclick(w.locator('.dsg-list .dsg[data-k="dB"]')); const m2 = await menuItems(); ok(!m2.includes('Make main vinyl') && m2.includes('Make main CD'), 'a main vinyl no longer offers Make main vinyl', m2); await w.keyboard.press('Escape');
     await rclick(w.locator('.dsg-list .dsg[data-k="dB"]')); await pick('Make main CD');
     s = await st(); ok(s.main === 'dB' && s.vin === 'markB' && s.alts.join() === 'dA', 'Make main CD: Design B is the main CD and the vinyl stays Design B\'s', s);

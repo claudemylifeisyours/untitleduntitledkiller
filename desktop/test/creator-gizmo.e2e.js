@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, what, info) => { if (c) console.log('  ok  ' + wha
     await ev(() => { UI.cdv.auto = true; }); await clickBall('z', 1); ok(await ev(() => !UI.cdv.auto), 'choosing a view ends Auto-rotate');
     /* the canvas still orbits and the gizmo follows */
     await ev(() => { C3.tx = C3.rx = 0; C3.ty = C3.ry = 0; C3.dirty = true; }); await sleep(300);
-    const mv = await ev(() => { const r = C3.r.domElement.getBoundingClientRect(); return { x: r.left + 40, y: r.bottom - 120 }; }); await w.mouse.move(mv.x, mv.y); await w.mouse.down(); await w.mouse.move(mv.x + 60, mv.y, { steps: 6 }); await w.mouse.up(); await sleep(500);
+    const mv = await ev(() => { const r = C3.r.domElement.getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; /* clear of the island, which floats over the canvas's bottom corner */ }); await w.mouse.move(mv.x, mv.y); await w.mouse.down(); await w.mouse.move(mv.x + 60, mv.y, { steps: 6 }); await w.mouse.up(); await sleep(500);
     const f = await ev(() => { const o = C3.giz.balls.find(b => b.k === 'z' && b.sg === 1), x = C3.giz.balls.find(b => b.k === 'x' && b.sg === 1); return { zx: o.sx - 46, xz: x.z, ry: C3.ry }; });
     ok(Math.abs(f.ry) > .2 && Math.abs(f.zx) > 3, 'orbiting the canvas turns the gizmo live', f);
   };

@@ -1,6 +1,6 @@
 // Themes end-to-end test in the real Electron app: only the kept themes are listed (Movie, Crystal, Red Bitch, Green Dickhead, Unnamed Bitch, Pudding Cap, Soundboard, Classic),
 // with the right names and circular icons (Movie's is the sxteen ways Movie cover); a saved deleted theme (Chrome, Visualizer,
-// Aluminum, Space Cadet, Aero) moves to Movie after a reload; the sidebar shows "Alpha 0.2.<n>"; every kept theme applies, light and dark, without errors.
+// Aluminum, Space Cadet, Aero) moves to Movie after a reload; the sidebar shows "Alexis <n>"; every kept theme applies, light and dark, without errors.
 // Run (Linux):  xvfb-run -a node desktop/test/themes.e2e.js   (use a short TMPDIR, e.g. TMPDIR=/tmp/mt-th)
 // Env: ELECTRON, PLAYWRIGHT, SHOTS (folder for screenshots, optional). Build first: cd desktop && node make-page.js
 const path = require('path'), fs = require('fs');
@@ -56,16 +56,16 @@ const errs = [];
     ok(await ev(() => verLabel('2.0.133')) === 'Alpha 0.2.133' && await ev(() => verLabel('v2.0.7')) === 'Alpha 0.2.7', 'verLabel maps 2.0.<n> to Alpha 0.2.<n>');
     await ev(() => act('nav', { dataset: { view: 'library' } })); await sleep(600);
     const sv = await ev(() => (document.querySelector('.sfoot .sver') || {}).textContent);
-    ok(/^Alpha 0\.2\.\d+$/.test(sv || ''), 'the sidebar shows "Alpha 0.2.<n>"', sv);
+    ok(/^Alexis \d+\.\d+(\.\d+)?$/.test(sv || ''), 'the sidebar shows "Alexis <n>" (owner, Dec 5: builds are named Alexis)', sv);
     const src = await ev(() => ({ page: PAGE_VERSION, shell: tpDesktop.version, top: CHANGELOG[0].v, sver: document.querySelector('.sfoot .sver').textContent, title: document.querySelector('.sfoot .sver').title, ab: (() => { act('nav', { dataset: { view: 'settings' } }); return ''; })() }));
     await sleep(600);
-    const about = await ev(() => [...document.querySelectorAll('#main .set-row .set-txt b')].map(b => b.textContent).find(t => /^Compass Music Player (Alpha|v)/.test(t)));
+    const about = await ev(() => [...document.querySelectorAll('#main .set-row .set-txt b')].map(b => b.textContent).find(t => /^Compass Music Player (Alpha|Alexis|v)/.test(t)));
     ok(await ev(() => { const a = tpDesktop.version, b = CHANGELOG[0].v; return PAGE_VERSION === (cmpVer(a, b) > 0 ? a : b); }), 'the label source is the running page (newest CHANGELOG entry, or the installer if newer), not the installer alone', src);
     ok(src.sver === (await ev(v => verLabel(v), src.page)) && src.title.includes('App shell ' + src.shell), 'the sidebar label is that version, and the installer version shows as App shell in its tooltip', src);
     ok(about === 'Compass Music Player ' + src.sver, 'Settings › About shows the same label', about);
     ok(await ev(() => { const keep = tpDesktop.version; return cmpVer('2.0.119', '2.0.133') < 0 && verLabel('2.0.133') === 'Alpha 0.2.133' && keep != null; }), 'an installer on 2.0.119 with a 2.0.133 page labels Alpha 0.2.133');
     await ev(() => act('nav', { dataset: { view: 'library' } })); await sleep(500);
-    ok(await ev(() => /^2\.0\.\d+$/.test(APP_VERSION) && CHANGELOG[0].v === APP_VERSION || /^2\.0\.\d+$/.test(CHANGELOG[0].v)), 'the internal version and the CHANGELOG stay 2.0.<n>');
+    ok(await ev(() => /^0\.\d+\.\d+$/.test(CHANGELOG[0].v) && verEra(CHANGELOG[0].v) === 1 && cmpVer(CHANGELOG[0].v, '2.0.999') > 0), 'the CHANGELOG is on the Alexis numbers (0.x.y), which count as newer than every 2.0.<n>');
     ok(await ev(() => changelogHTML(CHANGELOG.slice(0, 3), null).includes('Alpha 0.2.')), 'the changelog headings use the Alpha label');
 
     console.log('Every kept theme applies, light and dark');

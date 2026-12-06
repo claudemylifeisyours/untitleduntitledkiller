@@ -77,7 +77,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     const db = await rect('#dwhost'), bar = await rect('#bar'); ok(db && Math.abs(db.b - (IH - 8)) < 3 && db.w > 1300 && db.h > 250, 'it sits at the bottom across the app', db);
     ok(!bar || !bar.vis, 'it takes the playback deck’s place: the player bar is hidden');
     ok(await sideShown(), 'the sidebar is back in this placement');
-    const isl = await rect('#dwisl'); ok(isl && isl.vis && isl.r <= IW && isl.y < 40, 'the player turns into an island in the top row', isl);
+    const isl = await rect('#dwisl'); ok(isl && isl.vis && isl.r <= IW && isl.y > (await ev(() => innerHeight)) / 2, 'the player turns into an island, docked low (above the drawer when it is open along the bottom)', isl);
     ok(await ev(() => { const l = document.querySelector('#list'); const r = l && l.getBoundingClientRect(); const d = document.querySelector('#dwhost').getBoundingClientRect(); return !!r && r.top < d.top; }), 'the tracklist is above the drawer, not under it');
     ok(await noOverflow(), 'no horizontal scroll');
     { const X = await ev(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => !!a && !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
@@ -107,7 +107,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     await ev(() => { UI.socBadge = 0; S.msgFloat = false; mfSync(); }); await sleep(200);
     ok(await ev(() => document.querySelector('#msgfab').hidden === true), 'with no unread messages the Message button is gone');
     ok(await ev(() => document.body.classList.contains('mf-zone')), 'its corner stays reserved for it even then');
-    ok(await ev(() => !!document.querySelector('#side .navbtn[data-view="social"]') && /^\s*The Stream/.test(document.querySelector('#side .navbtn[data-view="social"]').textContent)), 'Social (the way to Messages) is in the sidebar, named The Stream');
+    ok(await ev(() => !!document.querySelector('#side .navbtn[data-view="social"]') && /^\s*Messages/.test(document.querySelector('#side .navbtn[data-view="social"]').textContent)), 'Social (the way to Messages) is in the sidebar, named Messages');
     await ev(() => { UI.socBadge = 3; mfSync(); }); await sleep(250);
     ok(await ev(() => !document.querySelector('#msgfab').hidden && /Message/.test(document.querySelector('#msgfab').textContent)), 'with unread messages the button shows');
     ok(await ev(() => (document.querySelector('#msgfab .soc-badge') || {}).textContent === '3'), 'and carries a badge with the count');
@@ -143,7 +143,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')), 'a click outside folds it back');
 
     console.log('Dragging and pinning the card');
-    const mini = await rect('#dwisl'); ok(mini && mini.r <= IW && mini.y < 40, 'the small island stays in the top row', mini);
+    const mini = await rect('#dwisl'); ok(mini && mini.r <= IW && mini.y > (await ev(() => innerHeight)) / 2, 'the small island stays docked low', mini);
     await M.move(mini.x + 60, mini.y + 24); await M.down(); await M.move(mini.x + 20, mini.y + 60, { steps: 4 }); await M.move(mini.x - 300, mini.y + 160, { steps: 8 }); await M.up(); await sleep(400);
     ok(await ev(() => !document.querySelector('#dwisl').classList.contains('open')) && Math.abs(((await rect('#dwisl')).x) - mini.x) > 50, 'the minimized island can be dragged like the card');
     await w.locator('#dwisl .dwi-info').click(); await sleep(500);

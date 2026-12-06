@@ -161,7 +161,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   const saveP = id => ev(A, async id => { const r = await srvJson('GET', '/v1/posts/' + id); if (!r.ok) return { err: r.error }; SB.known.set(id, r.data.post); await sbSave(id); const t = S.tracks.find(x => x.post && x.post.id === id); return t ? { id: t.id, from: t.from } : { err: 'not added' }; }, id);
   const tp = await saveP('pRoot00000000001'), tr = await saveP('pReply0000000001'), tt = await saveP('pThr000000000002');
   ok('feed: a song post saved to the library is tagged as a post by @bob', tp.from && tp.from.kind === 'post' && tp.from.postId === 'pRoot00000000001' && tp.from.handle === 'bob' && !tp.from.threadId, tp);
-  ok('feed: a reply\'s song is tagged as a reply', tr.from && tr.from.kind === 'reply' && tr.from.postId === 'pReply0000000001', tr);
+  ok('feed: a reply is seen only by the post\'s owner (owner rule, Dec 5), so others can\'t save its song', !!tr.err, tr);
   ok('feed: a thread\'s song remembers its thread (a post of the thread, not a reply)', tt.from && tt.from.kind === 'post' && tt.from.threadId === 'pThr000000000001' && tt.from.postId === 'pThr000000000002', tt);
   await lib(A); await until(A, id => !!document.querySelector(`#list .row[data-id="${id}"] .src-chip`), tp.id);
   await A.w.click(`#list .row[data-id="${tp.id}"] .src-go`);
@@ -169,7 +169,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   await shot(A, 'srctag-feed-origin', false);
   await lib(A); await A.w.click(`#list .row[data-id="${tt.id}"] .src-go`);
   ok('feed origin: a thread\'s tag opens the thread', await until(A, () => { const s = socScr(); return s && s.k === 'post' && s.id === 'pThr000000000002' && s.thread && s.thread.length === 2; }, null, 15000));
-  ok('feed: old post songs (saved before tags) get one, once', await ev(A, () => { const t = S.tracks.find(x => x.post && x.post.id === 'pReply0000000001'); const f = t.from; delete t.from; srcMigrate(); const again = t.from && t.from.kind === 'post' && t.from.handle === 'bob'; t.from = f; return again; }));
+  ok('feed: old post songs (saved before tags) get one, once', await ev(A, () => { const t = S.tracks.find(x => x.post && x.post.id === 'pRoot00000000001'); const f = t.from; delete t.from; srcMigrate(); const again = t.from && t.from.kind === 'post' && t.from.handle === 'bob'; t.from = f; return again; }));
 
   /* ---------- 7. the origin is gone ---------- */
   const t2 = await (async () => { await openChat(B, "c.kind === 'dm'"); await until(B, () => !!document.querySelector('#soc-mtext')); await attach(B, wav('gone soon.wav', 600, 2)); await B.w.click('[data-act="msg-send"]');
@@ -202,7 +202,7 @@ const apps = [], want = k => !process.env.ONLY || process.env.ONLY.split(',').in
   /* ---------- 9. Remove tag; the web's Remove tag; export ---------- */
   await lib(A); await A.w.click(`#list .row[data-id="${tg.id}"] .src-more`); await until(A, () => !!document.querySelector('#ctx [data-act="src-rm"]')); await A.w.click('#ctx [data-act="src-rm"]');
   ok('remove tag: from the chip menu, the tag goes', await until(A, id => trk(id).from === null && !document.querySelector(`#list .row[data-id="${id}"] .src-chip`), tg.id));
-  ok('remove tag: a post song stays untagged (not tagged again)', await ev(A, id => { const t = trk(id); t.from = null; srcMigrate(); return t.from === null; }, tr.id));
+  ok('remove tag: a post song stays untagged (not tagged again)', await ev(A, id => { const t = trk(id); t.from = null; srcMigrate(); return t.from === null; }, tp.id));
   ok('web: Remove tag from the phone or web (clearSource) applies here', await ev(A, async id => { const r = await webEditApply(null, { op: 'clearSource', trackId: id }, { skip: new Set() }); const again = await webEditApply(null, { op: 'clearSource', trackId: id }, { skip: new Set() }); return r === true && again === false && trk(id).from === null; }, keep.copyId));
   ok('export: a release zip writes the tag in the file\'s comment (WAV, MP3, FLAC)', await ev(A, () => { const w = new Uint8Array(44); w.set([82, 73, 70, 70], 0); w.set([87, 65, 86, 69], 8); w.set([102, 109, 116, 32], 12); w[16] = 16;
     const out = tagSong(w.buffer, 'wav', { n: 1, of: 1, title: 'x', artist: 'y', album: 'z', comment: 'From Bob Okafor on Compass' }), txt = new TextDecoder().decode(out);

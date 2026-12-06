@@ -47,11 +47,11 @@ const wav = (secs, hz, rate = 8000) => { const n = Math.round(secs * rate), b = 
     await w.click(box(A) + ' [data-act="sb-play"]');
     ok('play from the post: the main player plays it', await until(id => !audio.paused && audio.currentTime > 0.3 && trk(S.cur).post && trk(S.cur).post.id === id, A));
     ok('the bar shows its title and artist', await w.evaluate(() => /Night Drive/.test(document.querySelector('#bar').textContent) && /Bob O/.test(document.querySelector('#bar').textContent)));
-    const b1 = await bar(); ok('the bar button shows pause (playing)', b1.playing && await w.evaluate(() => { const b = document.querySelector('#bar #play, #bar [data-act="toggle"]'); return !!b && /Pause/i.test((b.getAttribute('aria-label') || '') + (b.title || '')); }), b1);
+    const b1 = await bar(); ok('the bar button shows pause (playing)', b1.playing && await w.evaluate(() => { const b = document.querySelector('#dwisl .dwi-pp'); return !!b && /Pause/i.test((b.getAttribute('aria-label') || '') + (b.title || '')); }), b1);
     ok('the box shows pause and moves with the main player', await until(id => { const b = document.querySelector(`#soc-fb .sbx[data-song="${id}"]`); return b.classList.contains('playing') && b.querySelector('.sbx-play').title === 'Pause' && !!b.querySelector('.stm-bars i.on'); }, A));
     ok('only one media element is playing', await playingEls() === 1);
     await shot('feed-deck-playing');
-    await w.click('#bar #play, #bar [data-act="toggle"]');
+    await w.click('#dwisl .dwi-pp');
     ok('pausing in the bar flips the box to play', await until(id => { const b = document.querySelector(`#soc-fb .sbx[data-song="${id}"]`); return !b.classList.contains('playing') && b.querySelector('.sbx-play').title === 'Play' && !!b.querySelector('.sbx-play svg'); }, A)  && await w.evaluate(() => audio.paused));
     await w.click(box(A) + ' [data-act="sb-play"]');
     ok('play in the box resumes the same audio (bar plays again)', await until(() => S.playing && !audio.paused));

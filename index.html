@@ -1940,7 +1940,7 @@ body.dw-nobar #bar { display: none !important; }
 body.dw-bottom { --mf-bot: calc(var(--dw-h, 320px) + 24px) !important; } /* the Message button and its pills sit above the drawer */
 .side .snav, .side .brand, .side .sfoot { flex: none; } .side { overflow-y: auto; scrollbar-width: none; } .side .ssec:not(.first), .side .ssec.alone { min-height: 84px; } .side .ssec.first:not(.alone) { min-height: 56px; } .side .ssec > .shead { flex: none; } .side .sfoot { position: relative; z-index: 1; margin-top: auto; } /* the lists scroll above the footer at any height */
 body.dw-nobar:not(.dw-bottom) #main { padding-bottom: 40px; }
-body.isl-res:not(.dw-bottom):not([data-view="cdplayer"]):not([data-view="social"]) #main { padding-bottom: max(40px, var(--isl-res)); }
+body.isl-res:not(.dw-bottom):not([data-view="cdplayer"]) #main { padding-bottom: max(40px, var(--isl-res)); } body.isl-res:not(.dw-bottom)[data-view="social"] #main { padding-bottom: var(--isl-res); }
 .dwhost:is(.dwside, .dwright) .cdr-head [data-act="cdr-import"] { display: none; } /* Add › Import is in the menu: the path gets the room */
 /* the sidebar column is narrow: the buttons share the first line and the path gets a line of its own (middle steps fold to the ellipsis, the current folder keeps its full name) */
 .dwhost:is(.dwside, .dwright) .ps-drawer.open .cdr-box, .ps.psui .dwhost:is(.dwside, .dwright) .ps-drawer.open .cdr-box { grid-template-rows: auto minmax(0, 1fr); }
@@ -12128,7 +12128,7 @@ function dwSetPlace(k, o) {
 function dwSync() {
   if (!dwOn()) return;
   const pl = dwPlace(), B = document.body.classList, open = DW.open, isl = dwIslOn();
-  B.toggle('dw-side', open && pl === 'side'); B.toggle('dw-right', open && pl === 'right'); B.toggle('dw-float', open && pl === 'float'); B.toggle('dw-bottom', open && pl === 'bottom'); B.toggle('dw-nobar', isl); B.toggle('dw-modal', !!UI.modal); B.toggle('side-off', !!S.sideOff || (open && pl === 'right' && innerWidth - dwW('right') - 32 < 760)); /* a narrow window with a right dock: the sidebar steps aside so the page and the bar keep room */
+  B.toggle('dw-side', open && pl === 'side'); B.toggle('dw-right', open && pl === 'right'); B.toggle('dw-float', open && pl === 'float'); B.toggle('dw-bottom', open && pl === 'bottom'); B.toggle('dw-nobar', isl); if (!isl) requestAnimationFrame(() => islRes()); B.toggle('dw-modal', !!UI.modal); B.toggle('side-off', !!S.sideOff || (open && pl === 'right' && innerWidth - dwW('right') - 32 < 760)); /* a narrow window with a right dock: the sidebar steps aside so the page and the bar keep room */
   const rs = document.documentElement.style; rs.setProperty('--dw-sw', dwW('side') + 'px'); rs.setProperty('--dw-rw', dwW('right') + 'px');
   const fh = $('#dwhost'); if (open && pl === 'float' && fh && fh.classList.contains('dwfloat')) { const f = dwF(); fh.style.left = f.x + 'px'; fh.style.top = f.y + 'px'; fh.style.width = f.w + 'px'; fh.style.height = f.h + 'px'; }
   document.documentElement.style.setProperty('--dw-h', dwH() + 'px');
@@ -12471,7 +12471,10 @@ function dwModalSpot(w, h, M) { /* a window is open: the island takes a free spo
 /* owner: in the Creator's Simple view the universal island takes the place of the Creator's own little player (#sxplay):
    that one hides and the minimized island sits exactly where it was */
 const sxIslSpot = () => { const sp = typeof dwIslOn === 'function' && dwIslOn() && cdActive() ? $('#sxplay') : null; document.body.classList.toggle('sx-isl', !!sp); if (!sp) return null; const r = sp.getBoundingClientRect(); return r.width ? r : null; };
-function dwIslPlace() { const el0 = $('#dwisl'), spot = sxIslSpot(); if (el0 && spot && !el0.classList.contains('open')) { el0.style.right = 'auto'; el0.style.bottom = 'auto'; el0.style.left = Math.round(spot.left) + 'px'; el0.style.top = Math.round(spot.top) + 'px'; return; } return dwIslPlace0(); }
+function dwIslPlace() { const el0 = $('#dwisl'), spot = sxIslSpot(); if (el0 && spot && !el0.classList.contains('open')) { if (!el0.classList.contains('morph')) { el0.classList.remove('wide', 'full'); el0.style.width = ''; } /* the Creator's player slot holds the small island, never the wide one */ el0.style.right = 'auto'; el0.style.bottom = 'auto'; el0.style.left = Math.round(spot.left) + 'px'; el0.style.top = Math.round(spot.top) + 'px'; return; } return dwIslPlace0(); }
+function islRes(res) { /* the player along the bottom (the island docked there, or the bar): the page keeps that much room under its last row, so nothing ends up behind it */
+  if (res === undefined) { const b = document.querySelector('#bar'), r = b && !document.body.classList.contains('dw-nobar') && getComputedStyle(b).display !== 'none' ? b.getBoundingClientRect() : null; /* the bar is fixed: no offsetParent */ res = r && r.height ? Math.round(innerHeight - r.top + 8) : 0; }
+  document.body.style.setProperty('--isl-res', res + 'px'); document.body.classList.toggle('isl-res', res > 0); }
 function dwIslPlace0() {
   const el = $('#dwisl'); if (!el) return; const open = el.classList.contains('open'), M = DWC_GAP, B = dwPageBox();
   el.style.maxWidth = Math.max(240, B.r - B.l - 2 * M - (dwInsetR() ? 48 : 0)) + 'px'; el.style.maxHeight = Math.max(120, innerHeight - 2 * M - dwBotGap()) + 'px'; /* it always fits the page area, whatever the window or the dock */
@@ -12489,7 +12492,7 @@ function dwIslPlace0() {
   if (dwInsetR() && y < 54) x = Math.min(x, Math.max(lo, hiX - 48)); /* the account button sits at the top of the page area beside a right dock */
   if (open) { const Z = dwZone(); if (x + w > Z.l && y + h > Z.t) y = Math.max(M, Z.t - h); } /* never over the Message button's corner: it moves up out of it */
   el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
-  const res = !open && !UI.modal && y + h > innerHeight - h - 3 * M ? Math.round(innerHeight - y + M) : 0; document.body.style.setProperty('--isl-res', res + 'px'); document.body.classList.toggle('isl-res', res > 0); /* docked along the bottom: the page keeps that much room under its last row, so nothing ends up behind the island */
+  islRes(!open && !UI.modal && y + h > innerHeight - h - 3 * M ? Math.round(innerHeight - y + M) : 0);
 }
 function dwSnapShow(on, near) { /* soft targets while the island is dragged */
   let z = $('#dwsnap'); if (!on) { if (z) z.remove(); return; } const el = $('#dwisl'); if (!el) return;
