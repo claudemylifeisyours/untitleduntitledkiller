@@ -36,7 +36,8 @@ h3{font-size:19px;margin:22px 0 8px;color:var(--mute)}
 .lock{background:var(--panel);border:1px dashed var(--edge);border-radius:12px;padding:16px;margin:12px 0}
 .lock b{color:var(--acc)}
 .row{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;margin-bottom:8px}
-.row.pass{border-left:6px solid var(--ok)}.row.fail{border-left:6px solid var(--bad)}
+.row.pass{border-left:6px solid var(--ok)}.row.fail{border-left:6px solid var(--bad)}.row.sent{border-left:6px solid var(--acc)}
+.sent-log{display:grid;gap:6px}.sent-log pre{opacity:.85}
 .top{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start}
 .id{font-weight:700;color:var(--acc);white-space:nowrap}
 .tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:8px;border:1px solid var(--acc);color:var(--acc);margin-left:6px}
@@ -126,12 +127,12 @@ const B=[
 ]}
 ];
 const ALL=B.flatMap(b=>b.g.flatMap(g=>g[1].map(i=>({id:i[0],t:i[1],v:b.v}))));
-const S={},P={},R={};let db=null,sample=null,assets=null,mode='all',sel=null,repOpen=false,pick=null;
+const S={},P={},R={};let db=null,sample=null,assets=null,comments=null,mode='all',sel=null,repOpen=false,pick=null;
 const draft={text:'',imgs:[]};
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const safeUrl=u=>typeof u==='string'&&(/^\/_blob\/[\w.-]+$/.test(u)||/^https:\/\//.test(u))?u:'';
 const items=b=>b.g.flatMap(g=>g[1].map(i=>i[0]));
-const stat=b=>{const ids=items(b),pass=ids.filter(i=>S[i]?.state==='pass').length,fail=ids.filter(i=>S[i]?.state==='fail').length;return{n:ids.length,pass,fail,done:ids.length>0&&pass===ids.length}};
+const stat=b=>{const ids=items(b),pass=ids.filter(i=>S[i]?.state==='pass').length,fail=ids.filter(i=>S[i]?.state==='fail').length,sent=ids.filter(i=>S[i]?.state==='sent').length;return{n:ids.length,pass,fail,sent,done:ids.length>0&&pass===ids.length}};
 /* a build is open when it is published and every build before it is 100% working */
 function state(k){const b=B[k];if(!P[b.v]?.published)return{open:false,why:`Opens when ${b.name} is published.`};
   for(let j=0;j<k;j++)if(!stat(B[j]).done){const s=stat(B[j]);return{open:false,why:`Opens when every ${B[j].name} item works (${s.pass} of ${s.n} so far).`}}
@@ -142,7 +143,7 @@ function reports(){
   const L=Object.entries(R).sort((a,b)=>(b[1].t||0)-(a[1].t||0)),open=L.filter(r=>r[1].state!=='fixed').length;
   let h=`<details class="rep" id="rep" ${repOpen?'open':''}><summary>Bug reports${open?` (${open})`:''}</summary>`;
   h+=`<div class="fix"><textarea id="rt" placeholder="What's wrong? Paste screenshots with Ctrl+V.">${esc(draft.text)}</textarea>${shots(draft.imgs,'rmdraft','d')}<div class="tools"><button data-a="rimg">Add screenshot</button><button class="main" data-a="rsend">Send report</button>${open?'<button data-a="rcopyall">Copy all</button>':''}<span class="msg" id="rm"></span></div></div>`;
-  for(const [rid,r] of L)h+=`<div class="rcard ${r.state==='fixed'?'fixed':''}" data-rid="${esc(rid)}"><div class="meta">${esc(rid.toUpperCase())} · Alexis ${esc(r.build)} · ${esc(r.at)}${r.state==='fixed'?' · Fixed':''}</div><div>${esc(r.text)}</div>${shots(r.imgs,'rmrimg',rid)}${r.prompt?`<pre>${esc(r.prompt)}</pre>`:''}<div class="tools"><button data-a="rcopy">Copy prompt</button><button data-a="rfix">${r.state==='fixed'?'Reopen':'Mark fixed'}</button><button data-a="rdel">Delete</button><span class="msg" id="rm-${esc(rid)}"></span></div></div>`;
+  for(const [rid,r] of L)h+=`<div class="rcard ${r.state==='fixed'?'fixed':''}" data-rid="${esc(rid)}"><div class="meta">${esc(rid.toUpperCase())} · Alexis ${esc(r.build)} · ${esc(r.at)}${r.state==='fixed'?' · Fixed':''}</div><div>${esc(r.text)}</div>${shots(r.imgs,'rmrimg',rid)}${r.prompt?`<pre>${esc(r.prompt)}</pre>`:''}<div class="tools">${r.state==='sent'?'<span class="tag">Fix pending</span>':`<button class="main" data-a="rsend1">Send</button>`}<button data-a="rcopy">Copy prompt</button><button data-a="rfix">${r.state==='fixed'?'Reopen':'Mark fixed'}</button><button data-a="rdel">Delete</button><span class="msg" id="rm-${esc(rid)}"></span></div></div>`;
   return h+'</details>'}
 function render(){
   if(sel===null){sel=0;for(let k=0;k<B.length;k++)if(state(k).open&&!stat(B[k]).done){sel=k;break}}
@@ -150,21 +151,22 @@ function render(){
   const b=B[sel],s=stat(b),st=state(sel);
   let h=`<h2>${b.name}</h2><p class="sub">${esc(b.what)}${P[b.v]?.at?' Published '+esc(P[b.v].at)+'.':''}</p>`;
   if(!st.open){h+=`<div class="lock"><b>Locked.</b> ${esc(st.why)}<ul class="plan">${b.g.map(g=>g[1].map(i=>`<li>${esc(i[1])}</li>`).join('')).join('')}</ul></div>`+reports();$('build').innerHTML=h;return}
-  h+=`<div class="bar"><i style="width:${s.pass/s.n*100}%;background:var(--ok)"></i><i style="width:${s.fail/s.n*100}%;background:var(--bad)"></i></div>`;
-  h+=`<div class="tally"><span><b>${s.pass}</b> working</span><span><b>${s.fail}</b> broken</span><span><b>${s.n-s.pass-s.fail}</b> to test</span>${s.done?'<span><b>100%</b> ready for the next build</span>':''}</div>`;
+  h+=`<div class="bar"><i style="width:${s.pass/s.n*100}%;background:var(--ok)"></i><i style="width:${s.fail/s.n*100}%;background:var(--bad)"></i><i style="width:${s.sent/s.n*100}%;background:var(--acc)"></i></div>`;
+  h+=`<div class="tally"><span><b>${s.pass}</b> working</span><span><b>${s.fail}</b> broken</span><span><b>${s.sent}</b> fix pending</span><span><b>${s.n-s.pass-s.fail-s.sent}</b> to test</span>${s.done?'<span><b>100%</b> ready for the next build</span>':''}</div>`;
   h+=reports();
-  h+=`<div class="tools"><button data-m="all" class="${mode==='all'?'on':''}">Everything</button><button data-m="todo" class="${mode==='todo'?'on':''}">To test</button><button data-m="fail" class="${mode==='fail'?'on':''}">Failed</button><button data-a="copyall" class="main">Copy all fix prompts</button><span class="msg" id="status">${esc($('status')?.textContent||'Connecting…')}</span></div>`;
+  h+=`<div class="tools"><button data-m="all" class="${mode==='all'?'on':''}">Everything</button><button data-m="todo" class="${mode==='todo'?'on':''}">To test</button><button data-m="fail" class="${mode==='fail'?'on':''}">Failed</button><button data-m="sent" class="${mode==='sent'?'on':''}">Pending</button><button data-a="copyall" class="main">Copy all fix prompts</button><span class="msg" id="status">${esc($('status')?.textContent||'Connecting…')}</span></div>`;
   for(const [gn,its] of b.g){
-    const rows=its.filter(([id])=>{const x=S[id]?.state||'';return mode==='all'||(mode==='todo'?!x:x==='fail')});if(!rows.length)continue;
+    const rows=its.filter(([id])=>{const x=S[id]?.state||'';return mode==='all'||(mode==='todo'?!x:x===mode)});if(!rows.length)continue;
     h+=`<h3>${esc(gn)}</h3>`;
     for(const [id,t] of rows){const x=S[id]||{},c=x.state||'';
-      h+=`<div class="row ${c}" data-id="${id}" id="row-${id}"><div class="top"><span class="id">${id.toUpperCase()}</span><span>${esc(t)}${x.fixed&&!c?'<span class="tag">Fixed, test again</span>':''}${x.imgs?.length&&c!=='fail'?`<span class="tag">${x.imgs.length} screenshot${x.imgs.length>1?'s':''}</span>`:''}</span><span class="btns"><button class="p ${c==='pass'?'on':''}" data-a="pass" aria-label="Works">✓</button><button class="f ${c==='fail'?'on':''}" data-a="fail" aria-label="Broken">✗</button></span></div>`;
-      if(c==='fail')h+=`<div class="fix"><textarea id="n-${id}" placeholder="What's wrong? Paste screenshots with Ctrl+V.">${esc(x.note)}</textarea>${shots(x.imgs,'rmimg',id)}<div class="tools"><button data-a="img">Add screenshot</button><button data-a="gen">Write fix prompt</button>${x.prompt?'<button data-a="copy">Copy prompt</button>':''}<span class="msg" id="m-${id}"></span></div>${x.prompt?`<pre>${esc(x.prompt)}</pre>`:''}</div>`;
+      h+=`<div class="row ${c}" data-id="${id}" id="row-${id}"><div class="top"><span class="id">${id.toUpperCase()}</span><span>${esc(t)}${x.fixed&&!c?'<span class="tag">Fixed, test again</span>':''}${c==='sent'?'<span class="tag">Fix pending</span>':''}${x.imgs?.length&&c!=='fail'?`<span class="tag">${x.imgs.length} screenshot${x.imgs.length>1?'s':''}</span>`:''}</span><span class="btns"><button class="p ${c==='pass'?'on':''}" data-a="pass" aria-label="Works">✓</button><button class="f ${c==='fail'?'on':''}" data-a="fail" aria-label="Broken">✗</button></span></div>`;
+      if(c==='fail')h+=`<div class="fix"><textarea id="n-${id}" placeholder="What's wrong? Paste screenshots with Ctrl+V.">${esc(x.note)}</textarea>${shots(x.imgs,'rmimg',id)}<div class="tools"><button data-a="img">Add screenshot</button><button data-a="gen">Write fix prompt</button>${x.prompt?'<button data-a="copy">Copy prompt</button>':''}<button class="main" data-a="send">Send</button><span class="msg" id="m-${id}"></span></div>${x.prompt?`<pre>${esc(x.prompt)}</pre>`:''}</div>`;
+      if(c==='sent')h+=`<div class="fix"><div class="sent-log">${(x.sends||[]).map(m=>`<pre>${esc(m.at)}\n${esc(m.text)}</pre>`).join('')}</div><textarea id="n-${id}" data-more="1" placeholder="Add more to this fix. Paste screenshots with Ctrl+V.">${esc(x.more||'')}</textarea>${shots(x.moreImgs,'rmmore',id)}<div class="tools"><button data-a="img">Add screenshot</button><button class="main" data-a="send">Send</button><span class="msg" id="m-${id}"></span></div></div>`;
       h+='</div>'}}
   $('build').innerHTML=h;
 }
 const say=t=>{const e=$('status');if(e)e.textContent=t;const r=$('rm');if(r&&repOpen)r.textContent=t};
-async function save(id,patch){S[id]={...S[id],...patch,at:new Date().toLocaleString()};render();if(db)try{await db.doc('checks/'+id).set(S[id])}catch(e){say('Not saved: '+e.code)}}
+async function save(id,patch,quiet){S[id]={...S[id],...patch,at:new Date().toLocaleString()};if(!quiet)render();if(db)try{await db.doc('checks/'+id).set(S[id])}catch(e){say('Not saved: '+e.code)}}
 async function saveRep(rid,r){if(r)R[rid]=r;else delete R[rid];render();if(!db){say('Sign in to save reports.');return}try{r?await db.doc('reports/'+rid).set(r):await db.doc('reports/'+rid).delete()}catch(e){say('Not saved: '+e.code)}}
 async function copy(t,el){try{await navigator.clipboard.writeText(t);if(el)el.textContent='Copied'}catch{if(el)el.textContent='Copy failed: select the text and copy it'}}
 async function up(files){
@@ -176,7 +178,22 @@ async function up(files){
 async function attach(target,files){const got=await up(files);if(!got.length)return;
   if(target==='d'){draft.imgs.push(...got);render();return}
   if(R[target]){await saveRep(target,{...R[target],imgs:[...(R[target].imgs||[]),...got]});return}
-  const n=$('n-'+target);await save(target,{imgs:[...(S[target]?.imgs||[]),...got],...(n?{note:n.value}:{})})}
+  const n=$('n-'+target);if(S[target]?.state==='sent'){await save(target,{moreImgs:[...(S[target].moreImgs||[]),...got],...(n?{more:n.value}:{})});return}
+  await save(target,{imgs:[...(S[target]?.imgs||[]),...got],...(n?{note:n.value}:{})})}
+/* Send: the fix goes straight to Claude as a comment on this row; the item waits as "Fix pending" and more can be added and sent */
+async function toClaude(el,text){if(!comments)throw{code:'off'};const c=await comments.canSendToClaude().catch(()=>'off');if(c!=='available')throw{code:c};
+  return comments.sendToClaude({anchor:await comments.anchorFor(el),text:text.slice(0,3900)})}
+const whyNot=e=>({writers_only:'Only editors of this checklist can send to Claude.',no_session:'No Claude chat is open to receive it. Copied instead: paste it in the chat.',off:'Sending isn\'t available here. Copied instead: paste it in the chat.',consent_required:'Allow comments for this page, then Send again.',claude_unavailable:'Claude couldn\'t take it right now. Copied instead: paste it in the chat.'})[e&&e.code]||'Couldn\'t send. Copied instead: paste it in the chat.';
+async function sendItem(id){const it=ALL.find(i=>i.id===id),x=S[id]||{},n=$('n-'+id),m=$('m-'+id),row=$('row-'+id);let text;
+  if(x.state==='sent'){const more=(n?.value||'').trim(),imgs=x.moreImgs||[];if(!more&&!imgs.length){m.textContent='Type what to add first.';return}
+    text=`Alexis ${it.v} checklist ${id.toUpperCase()} (${it.t}), more for the pending fix:\n${more||'see screenshots'}${shotNote(imgs)}`}
+  else{const note=(n?.value||x.note||'').trim(),imgs=x.imgs||[];if(!note&&!imgs.length&&!x.prompt){m.textContent='Type what\'s wrong first.';return}
+    text=x.prompt||`Alexis ${it.v} checklist ${id.toUpperCase()} (${it.t}) is broken on Windows.\nWhat I saw: ${note||'see screenshots'}${shotNote(imgs)}\nFix it and mark it ready to re-test.`}
+  m.textContent='Sending…';let sent=true;try{await toClaude(row,text)}catch(e){sent=false;await copy(text,null);m.textContent=whyNot(e)}
+  const log=[...(x.sends||[]),{at:new Date().toLocaleString(),text,sent}];
+  await save(id,{state:'sent',sends:log,more:'',moreImgs:[],...(x.state!=='sent'&&n?{note:n.value}:{})});if(sent){const mm=$('m-'+id);if(mm)mm.textContent='Sent to Claude'}}
+async function sendRep(rid){const r=R[rid],card=document.querySelector(`[data-rid="${CSS.escape(rid)}"]`),m=$('rm-'+rid);if(!r)return;const text=r.prompt||r.text;
+  if(m)m.textContent='Sending…';try{await toClaude(card,text);await saveRep(rid,{...r,state:'sent'});say('Sent to Claude')}catch(e){await copy(text,null);await saveRep(rid,{...r,state:'sent'});say(whyNot(e))}}
 async function gen(id){
   const it=ALL.find(i=>i.id===id),note=$('n-'+id).value.trim(),m=$('m-'+id),imgs=S[id]?.imgs||[];
   if(!note&&!imgs.length){m.textContent='Type what\'s wrong first.';return}
@@ -230,22 +247,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(a==='rcopyall'){const t=Object.entries(R).filter(r=>r[1].state!=='fixed').map(r=>r[1].prompt).join('\n\n');copy('Fix these bug reports from the Alexis checklist:\n\n'+t,$('rm'));return}
   const card=b.closest('.rcard');
   if(card){const rid=card.dataset.rid,r=R[rid];if(!r)return;
-    if(a==='rcopy')copy(r.prompt||r.text,$('rm-'+rid));
+    if(a==='rsend1')sendRep(rid);else if(a==='rcopy')copy(r.prompt||r.text,$('rm-'+rid));
     else if(a==='rfix')saveRep(rid,{...r,state:r.state==='fixed'?'open':'fixed'});
     else if(a==='rdel'){if(confirm('Delete this bug report?')){for(const m of r.imgs||[])assets?.delete(m.id).catch(()=>{});saveRep(rid,null)}}
     else if(a==='rmrimg'){const im=(r.imgs||[]).slice(),[m]=im.splice(+b.dataset.i,1);if(m)assets?.delete(m.id).catch(()=>{});saveRep(rid,{...r,imgs:im})}
     return}
   const row=b.closest('.row');if(!row)return;const id=row.dataset.id;
-  if(a==='img'){const n=$('n-'+id);if(n&&n.value!==(S[id]?.note||''))save(id,{note:n.value});pick=id;$('file').click();return}
+  if(a==='img'){const n=$('n-'+id);if(n&&!n.dataset.more&&n.value!==(S[id]?.note||''))save(id,{note:n.value});pick=id;$('file').click();return}
+  if(a==='send'){sendItem(id);return}
+  if(a==='rmmore'){const im=(S[id]?.moreImgs||[]).slice(),[m]=im.splice(+b.dataset.i,1);if(m)assets?.delete(m.id).catch(()=>{});save(id,{moreImgs:im});return}
   if(a==='rmimg'){const im=(S[id]?.imgs||[]).slice(),[m]=im.splice(+b.dataset.i,1);if(m)assets?.delete(m.id).catch(()=>{});save(id,{imgs:im});return}
   if(a==='pass'||a==='fail')save(id,{state:S[id]?.state===a?'':a});else if(a==='gen')gen(id);else if(a==='copy')copy(S[id].prompt,$('m-'+id))});
-document.addEventListener('change',e=>{if(e.target.tagName==='TEXTAREA'&&e.target.id.startsWith('n-'))save(e.target.id.slice(2),{note:e.target.value})});
+document.addEventListener('change',e=>{if(e.target.tagName==='TEXTAREA'&&e.target.id.startsWith('n-'))save(e.target.id.slice(2),e.target.dataset.more?{more:e.target.value}:{note:e.target.value},true)});
 render();
 const timer=setTimeout(()=>say('Offline: ticks won\'t save.'),10000);
 const live=()=>{const a=document.activeElement;if(!a||a.tagName!=='TEXTAREA')render();if($('q').value)find()};
 (async()=>{
   const use=n=>window.claude?.use?.(n).catch(()=>null)??null;
-  [sample,db,assets]=await Promise.all([use('sample'),use('db'),use('assets')]);
+  [sample,db,assets,comments]=await Promise.all([use('sample'),use('db'),use('assets'),use('comments')]);
   if(!db){clearTimeout(timer);say('Sign in to save ticks.');return}
   db.collection('builds').onSnapshot(s=>{for(const d of s.docs)P[d.id]=d.data();live()},()=>{});
   db.collection('reports').onSnapshot(s=>{for(const k of Object.keys(R))delete R[k];for(const d of s.docs)R[d.id]=d.data();live()},()=>{});
