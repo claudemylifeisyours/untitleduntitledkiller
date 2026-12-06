@@ -86,7 +86,10 @@ console.log('left to', await foc()); await key('Enter'); await sleep(2200); awai
 await key('ArrowDown'); console.log('down to', await foc()); await key('ArrowRight'); console.log('then', await foc()); await key('Enter'); await sleep(2200); await shot(page, 'tv-4-vinyl');
 for (let i = 0; i < 6 && !(await page.evaluate(() => !!document.activeElement.closest('#tvbar'))); i++) await key('ArrowUp');
 await key('ArrowLeft'); await shot(page, 'tv-5-tabs');
-await key('Enter'); await sleep(900); await key('ArrowRight'); await shot(page, 'tv-6-library');
+await key('Enter'); await sleep(900); await key('ArrowRight'); await shot(page, 'tv-6-library'); await key('ArrowUp'); await shot(page, 'tv-6b-chips');
+await key('ArrowDown'); await sleep(500); await shot(page, 'tv-6c-picked');
+await page.keyboard.press('Enter'); for (const t of [120, 280, 300, 300, 300, 400]) { await sleep(t); await shot(page, 'tv-6d-intro-' + t + '-' + Date.now() % 100000); }
+await sleep(1200); await shot(page, 'tv-6e-after-intro'); await page.evaluate(() => openDiscs()); await sleep(800);
 await page.evaluate(() => window.__lis['App.backButton']()); await sleep(1200);
 await key('ArrowUp'); await key('ArrowRight'); await key('Enter'); await sleep(1500); await key('ArrowDown'); await shot(page, 'tv-7-store');
 await page.evaluate(() => document.querySelector('#tvbar [data-tv="set"]').click()); await sleep(1200); await shot(page, 'tv-8-settings');

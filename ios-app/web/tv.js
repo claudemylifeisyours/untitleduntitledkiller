@@ -116,7 +116,7 @@
       for (const el of L) { const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, dx = x - ax, dy = y - ay;
         const main = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy, side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
         if (main <= 4) continue; const s = main + side * 2.2; if (s < bs) { bs = s; best = el; } }
-      if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); return true; }
+      if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true; }
       return false;
     }
     const inBar = () => bar.contains(document.activeElement);
@@ -134,6 +134,7 @@
     try { C.addListener('App', 'backButton', back); } catch (e) { console.warn('tv back', e); }
 
     document.addEventListener('keydown', e => {
+      if (skip) { e.preventDefault(); skip(); return; } /* a key during the intro skips it */
       const k = e.key, tag = (e.target && e.target.tagName) || '';
       if ((tag === 'INPUT' || tag === 'TEXTAREA') && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
       const media = { MediaPlayPause: 'pp', MediaPlay: 'pp', MediaPause: 'pp', ' ': 'pp', MediaRewind: 'prev', MediaTrackPrevious: 'prev', MediaFastForward: 'next', MediaTrackNext: 'next' }[k];
@@ -149,7 +150,7 @@
     /* the page's own view changes: keep the tab in step */
     const v = document.getElementById('view');
     if (v) new MutationObserver(() => { if (tab === 'store' && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected)) focusFirst(scope()); }).observe(v, { childList: true });
-    const sh = document.getElementById('sheet'); if (sh) new MutationObserver(() => { if (!sh.hidden) setTimeout(() => { sh.querySelectorAll('button').forEach(b => { if (/desktop app/i.test(b.textContent)) b.hidden = true; }); focusFirst(sh); }, 30); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
+    const sh = document.getElementById('sheet'); if (sh) new MutationObserver(() => { if (!sh.hidden) setTimeout(() => { sh.querySelectorAll('button').forEach(b => { if (/desktop app/i.test(b.textContent)) b.hidden = true; }); ver(sh); focusFirst(sh); }, 30); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
     new MutationObserver(() => { const now = player() ? 'cd' : grid() ? 'lib' : tab; if (now !== tab) { tab = now; paintTabs(); } }).observe(cd(), { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     /* the playing song is lit in the CD Player's song list */
     const lit = () => { const l = document.getElementById('cdlist'); if (!l) return; const here = typeof cdD !== 'undefined' && cdD && Q.rel === cdD.rel && Q.i >= 0;
@@ -165,7 +166,7 @@
       if (t) { c.classList.remove('tv3d'); t.classList.remove('cap-top'); t.classList.add('tv-title'); const m = document.createElement('div'); m.className = 'cap-top tv-room'; c.appendChild(m); setTimeout(() => dispatchEvent(new Event('resize')), 50);
         /* a new disc rebuilds the screen: the ring stays on the key you pressed (the disc arrow), or goes to Play */
         if (!inBar() && !si && !sheetOpen() && player()) setTimeout(() => { const b = (was && (document.getElementById(was) || c.querySelector(was))) || document.getElementById('cdpp'); if (b && vis(b)) b.focus(); }, 60); }
-      H.classList.toggle('tv-cd', player()); if (t) tint();
+      H.classList.toggle('tv-cd', player() || grid()); if (t) tint();
       seals(); setTimeout(seals, 300);
       setTimeout(lit, 30); }).observe(cd(), { childList: true });
     /* the screensaver stays away while music plays */
@@ -179,7 +180,7 @@
     /* three.js loads later, on the first disc: catch it the moment it arrives, before the first case is made */
     if (!window.THREE) try { Object.defineProperty(window, 'THREE', { configurable: true, get() { }, set(v) { delete window.THREE; window.THREE = v; setTimeout(clear3d, 0); } }); } catch (e) { }
     clear3d();
-    new MutationObserver(() => H.classList.toggle('tv-cd', player())).observe(cd(), { attributes: true, attributeFilter: ['hidden', 'class'] });
+    new MutationObserver(() => H.classList.toggle('tv-cd', player() || grid())).observe(cd(), { attributes: true, attributeFilter: ['hidden', 'class'] });
 
     /* Crystal follows the album (owner: "on crystal the whole app is synced to the album cover art as is everywhere else"): the playing
        disc's cover gives the whole app its backdrop and accent. Other themes keep their own colours. */
@@ -217,8 +218,50 @@
     const SEAL = () => (typeof I === 'object' && I.seal) || '';
     function seals() { const c = cd(); if (!c || !SEAL()) return;
       const t = c.querySelector('.tv-title span'); if (t && !t.querySelector('.seal') && typeof cdD !== 'undefined' && cdD && isVer(cdD.key)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>');
+      c.querySelectorAll('.cdg-i[data-cdk] .jc:not(.vin)').forEach(j => { if (j.querySelector('.tv-disc')) return; const a = j.querySelector('.jc-art'), bg = a && a.style.backgroundImage;
+        j.insertAdjacentHTML('afterbegin', '<i class="tv-disc"' + (bg ? ' style="--art:' + bg.replace(/"/g, "'") + '"' : '') + '></i>'); });
       c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { if (!b.querySelector('.tv-vs') && isVer(b.dataset.cdk)) b.insertAdjacentHTML('beforeend', '<i class="tv-vs" title="Verified">' + SEAL() + '</i>'); }); }
     new MutationObserver(seals).observe(cd(), { childList: true, subtree: false });
+
+    /* the build in Settings, so you can tell which one is installed */
+    let info = null; N('App', 'getInfo').then(r => { info = r; }).catch(() => { });
+    function ver(sh) { const box = sh.firstElementChild; if (!box || !info || box.querySelector('#tvver')) return; box.insertAdjacentHTML('beforeend', '<p id="tvver">Compass Music Player ' + (info.version || '') + ' (build ' + (info.build || '?') + ')</p>'); }
+
+    /* Library: the other discs dim while one is picked */
+    document.addEventListener('focusin', () => { const c = cd(); if (c) c.classList.toggle('tv-dim', grid() && !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#cd .cdg-i'))); });
+
+    /* opening a disc from the Library (owner: "think gamecube start up intro"): the disc flies to the middle spinning, turns into the Compass mark,
+       which grows over the screen; the player opens underneath and shows when it clears. Any key skips it. */
+    let pass = null, skip = null;
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#cd .cdg-i[data-cdk]'); if (!b || b === pass || !grid() || document.getElementById('tvintro')) return;
+      e.preventDefault(); e.stopPropagation(); intro(b); }, true);
+    function intro(b) {
+      const src = b.querySelector('.tv-disc, .jc-rec, .jc') || b, r = src.getBoundingClientRect(), a = b.querySelector('.jc-art'), art = a && a.style.backgroundImage;
+      const o = document.createElement('div'); o.id = 'tvintro';
+      o.innerHTML = '<i class="tvi-bg"></i><div class="tvi-spin"><i class="tvi-face"' + (art ? ' style="--art:' + art.replace(/"/g, "'") + '"' : '') + '></i><i class="tvi-logo"></i></div>';
+      document.body.appendChild(o);
+      const sp = o.querySelector('.tvi-spin'), D = sp.getBoundingClientRect().width || 1, dx = r.left + r.width / 2 - innerWidth / 2, dy = r.top + r.height / 2 - innerHeight / 2, s0 = r.width / D;
+      const T = 1500, opts = (d, x) => Object.assign({ duration: d, fill: 'forwards', easing: 'cubic-bezier(.3,.7,.2,1)' }, x || {});
+      const anims = [
+        o.querySelector('.tvi-bg').animate([{ opacity: 0 }, { opacity: 1 }], opts(380, { easing: 'ease-out' })),
+        sp.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s0 + ') rotate(0deg)' },
+          { offset: .42, transform: 'translate(0,0) scale(1) rotate(420deg)' },
+          { offset: .72, transform: 'translate(0,0) scale(1.05) rotate(760deg)' },
+          { transform: 'translate(0,0) scale(26) rotate(1060deg)', easing: 'ease-in' }], opts(T, { easing: 'linear' })),
+        o.querySelector('.tvi-face').animate([{ opacity: 1 }, { offset: .42, opacity: 1 }, { offset: .64, opacity: 0 }, { opacity: 0 }], opts(T, { easing: 'linear' })),
+        o.querySelector('.tvi-logo').animate([{ opacity: 0 }, { offset: .46, opacity: 0 }, { offset: .66, opacity: 1 }, { opacity: 1 }], opts(T, { easing: 'linear' }))];
+      /* the screen is covered: open the player underneath, so the case loads during the intro */
+      const open = setTimeout(() => { pass = b; try { b.click(); } finally { pass = null; } }, 420);
+      let done = false;
+      const end = () => { if (done) return; done = true; skip = null; clearTimeout(open); if (grid()) { pass = b; try { b.click(); } finally { pass = null; } }
+        const f = o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' }); f.onfinish = () => o.remove(); setTimeout(() => o.remove(), 600); };
+      skip = end; setTimeout(end, T);
+    }
+
+    /* speed: with the 3D case on screen the TV draws it at 30 frames a second, leaving time for the remote */
+    const raf0 = window.requestAnimationFrame.bind(window); let odd = false;
+    window.requestAnimationFrame = cb => raf0(function f(t) { if (H.classList.contains('tv-cd') && player() && !document.getElementById('tvintro') && (odd = !odd)) return raf0(f); cb(t); });
 
     paintTabs(); setTimeout(home, 300);
   }
