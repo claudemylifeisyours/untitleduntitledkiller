@@ -37,6 +37,8 @@ import SwiftUI
 
     /// Using the app without an account: the library is the one on this iPhone (LocalLibrary).
     var guest: Bool { Auth.shared.guest }
+    /// The first load after sign-in has finished, so the app knows whether this account is new (see load).
+    @Published var setupChecked = false
 
     func load() async {
         if guest { cloud = LocalLibrary.shared.library(); owned = []; unread = 0; newNotes = 0; error = nil; return }
@@ -48,7 +50,14 @@ import SwiftUI
             let (l, t) = try await (lib, tok)
             cloud = l; owned = t.tokens; error = nil
             Offline.shared.remember(self)
+            // someone who already has music in the account is not a new user: skip the setup question (owner).
+            // Projects stay on if the account has any; a library of only owned albums means a listener.
+            if !AppMode.shared.setupDone && (!l.cols.isEmpty || !t.tokens.isEmpty) {
+                AppMode.shared.projects = !projects.isEmpty || t.tokens.isEmpty
+                AppMode.shared.setupDone = true
+            }
         } catch { self.error = error.localizedDescription }
+        setupChecked = true
         Task { await refreshUnread() }
     }
     struct TokensReply: Decodable { var tokens: [Owned] }

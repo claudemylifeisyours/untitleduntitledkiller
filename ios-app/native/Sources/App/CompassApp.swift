@@ -22,7 +22,12 @@ struct CompassApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if auth.user != nil || auth.guest { if mode.setupDone { RootView() } else { SetupView() } }
+                if auth.user != nil || auth.guest {
+                    if mode.setupDone { RootView() }
+                    // wait for the account's library before asking: an existing user never sees the question
+                    else if auth.guest || library.setupChecked { SetupView() }
+                    else { themes.theme.ground.ignoresSafeArea() }
+                }
                 else if auth.restoring { themes.theme.ground.ignoresSafeArea() }
                 else { SignInView() }
             }
