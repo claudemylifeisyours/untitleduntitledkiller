@@ -17,6 +17,7 @@ struct CompassApp: App {
         nav.largeTitleTextAttributes = [.font: UIFont(name: "Arial-BoldMT", size: 26) ?? .boldSystemFont(ofSize: 26)]
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: UIFont(name: "ArialMT", size: 17) ?? .systemFont(ofSize: 17)], for: .normal)
         UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont(name: "Arial-BoldMT", size: 14) ?? .boldSystemFont(ofSize: 14)], for: .normal)
+        DemoMode.setUp() // only with -demo YES (the screenshots workflow)
     }
 
     var body: some Scene {
