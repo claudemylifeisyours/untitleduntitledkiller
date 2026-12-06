@@ -2,162 +2,15 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-/// The social feed, as on the desktop (Stream › Feed) and the phone web app: For you, Following (with a Friends filter) and
-/// Compass Picks; a composer with text, up to four pictures and an attached album; likes, shouts, bookmarks and comments.
-/// Server routes (backend/token-server/src/posts.js, feed2.js, stream.js):
-///   GET  /v1/feed?tab=foryou|following|friends&cursor=      { posts, next }
-///   GET  /v1/stream/picks?cursor=                           { posts (each with pick: { note }), next }
+/// Posts, as on the desktop's profile (Portfolio). There is no global feed (owner): posts live on profiles only (ProfilePosts).
+/// Server routes (backend/token-server/src/posts.js, feed2.js):
+///   GET  /v1/u/:handle/posts?tab=posts&cursor=              { posts (page one starts with up to 3 pinned), next }
+///   POST /v1/posts/:id/pin, DELETE /v1/posts/:id/pin; POST /v1/posts/:id/edit { text } (30 minutes, 5 times); DELETE /v1/posts/:id
 ///   POST /v1/posts { text, media: [{ data: data:image/jpeg;base64,... }], release?, reply_to? }   { ok, post }
 ///   GET  /v1/posts/:id                                      { post, replies }
 ///   POST|DELETE /v1/posts/:id/like | /repost | /bookmark
-struct FeedView: View {
-    var close: () -> Void
-    @Environment(\.theme) private var t
-    @ObservedObject private var auth = Auth.shared
-    @StateObject private var model = FeedModel()
-    @State private var composing = false
-    @State private var thread: FeedPostRef?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            header.padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 10)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    if model.tab == .following {
-                        HStack {
-                            Spacer()
-                            Button { model.friendsOnly.toggle(); Task { await model.reload() } } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: model.friendsOnly ? "checkmark.circle.fill" : "circle").font(.system(size: 14, weight: .bold))
-                                    Text("Friends only").font(.compass(14, .bold))
-                                }.padding(.horizontal, 12).frame(height: 34).slot(17)
-                            }.buttonStyle(.plain).foregroundStyle(model.friendsOnly ? t.ink : t.ink2)
-                        }
-                    }
-                    if let e = model.error, model.posts.isEmpty {
-                        message(e, symbol: "exclamationmark.triangle")
-                    } else if !model.loaded {
-                        ProgressView().frame(maxWidth: .infinity).padding(40)
-                    } else if model.posts.isEmpty {
-                        message(model.emptyText, symbol: "text.bubble")
-                    }
-                    ForEach(model.posts) { p in
-                        PostCard(post: p, changed: { model.update($0) }, onOpen: { thread = FeedPostRef(id: p.id) })
-                            .onAppear { if p.id == model.posts.last?.id { Task { await model.more() } } }
-                    }
-                    if model.loading && !model.posts.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(16) }
-                    if let e = model.error, !model.posts.isEmpty { Text(e).font(.compass(14)).foregroundStyle(t.danger).frame(maxWidth: .infinity) }
-                }
-                .padding(.horizontal, 16).padding(.bottom, 30)
-            }
-            .refreshable { await model.reload() }
-            .scrollContentBackground(.hidden)
-        }
-        .background(t.ground.ignoresSafeArea())
-        .task { if !model.loaded { await model.reload() } }
-        .onChange(of: model.tab) { _, _ in Task { await model.reload() } }
-        .sheet(isPresented: $composing) {
-            FeedComposer(onPosted: { p in model.posted(p) }).compassSheet()
-        }
-        .sheet(item: $thread) { r in
-            PostThreadView(id: r.id, changed: { model.update($0) }).compassSheet()
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
-                    .accessibilityLabel("Close")
-                Text("Feed").font(.compass(26, .bold)).lineLimit(1)
-                Spacer()
-                Button { composing = true } label: { Image(systemName: "square.and.pencil").font(.system(size: 18, weight: .semibold)) }
-                    .buttonStyle(.key(42, silver: true)).accessibilityLabel("New post")
-                    .disabled(auth.user == nil)
-            }
-            Segmented(items: [(FeedModel.Tab.foryou, "For you"), (.following, "Following"), (.picks, "Compass Picks")], value: $model.tab)
-        }
-    }
-
-    private func message(_ s: String, symbol: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 30, weight: .semibold)).foregroundStyle(t.ink3)
-            Text(s).font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center)
-        }.frame(maxWidth: .infinity).padding(.vertical, 50).padding(.horizontal, 20)
-    }
-}
-
 /// A post to open in its own sheet (comments).
 struct FeedPostRef: Identifiable, Hashable { var id: String }
-
-// MARK: - the feed's data
-
-@MainActor final class FeedModel: ObservableObject {
-    enum Tab: String, Hashable { case foryou, following, picks }
-    @Published var tab: Tab = .foryou
-    @Published var friendsOnly = false
-    @Published private(set) var posts: [FeedPost] = []
-    @Published private(set) var next: String?
-    @Published private(set) var loading = false
-    @Published private(set) var loaded = false
-    @Published private(set) var error: String?
-    private var gen = 0
-
-    var emptyText: String {
-        switch tab {
-        case .foryou: "There is nothing for you yet. Follow a few people to make this feed yours."
-        case .following: friendsOnly ? "There are no posts from friends yet. Friends are people who follow each other." : "Your feed is quiet. Follow people to see their posts here."
-        case .picks: "There are no Compass Picks yet. Posts the Compass team picks appear here, with a short note."
-        }
-    }
-
-    private func path(_ cursor: String?) -> String {
-        let base = tab == .picks ? "/v1/stream/picks" : "/v1/feed?tab=" + (tab == .following && friendsOnly ? "friends" : tab.rawValue)
-        guard let c = cursor else { return base }
-        return base + (base.contains("?") ? "&" : "?") + "cursor=" + (c.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? c)
-    }
-
-    func reload() async {
-        guard Auth.shared.user != nil else { loaded = true; posts = []; error = "Sign in to your Compass account to see the feed."; return }
-        gen += 1; let g = gen
-        loading = true
-        do {
-            let r: FeedPage = try await API.call(path(nil))
-            guard g == gen else { return }
-            posts = r.posts; next = r.next; error = nil
-        } catch {
-            guard g == gen else { return }
-            self.error = FeedAPI.message(error, fallback: "The feed could not be loaded.")
-        }
-        loading = false; loaded = true
-    }
-
-    func more() async {
-        guard let n = next, !loading else { return }
-        let g = gen; loading = true
-        do {
-            let r: FeedPage = try await API.call(path(n))
-            guard g == gen else { return }
-            let have = Set(posts.map(\.id))
-            posts += r.posts.filter { !have.contains($0.id) }; next = r.next; error = nil
-        } catch {
-            guard g == gen else { return }
-            self.error = FeedAPI.message(error, fallback: "More posts could not be loaded.")
-        }
-        loading = false
-    }
-
-    func update(_ p: FeedPost) {
-        for i in posts.indices where posts[i].id == p.id {
-            // keep how the post came into this feed (a shout, a pick, a suggestion)
-            var q = p; q.repost = posts[i].repost; q.suggested = posts[i].suggested; q.pickNote = posts[i].pickNote; q.isPick = posts[i].isPick
-            posts[i] = q
-        }
-    }
-
-    /// Your new post tops For you and Following (as on the desktop).
-    func posted(_ p: FeedPost) { if tab != .picks { posts.insert(p, at: 0) } }
-}
 
 struct FeedPage: Decodable {
     var posts: [FeedPost]
@@ -214,6 +67,9 @@ struct FeedPost: Decodable, Identifiable, Equatable {
     var suggested: Bool
     var isPick: Bool
     var pickNote: String?
+    /// When the text was last edited (ms), or nil.
+    var edited: Double?
+    var pinned: Bool
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: K.self)
@@ -240,8 +96,10 @@ struct FeedPost: Decodable, Identifiable, Equatable {
         let pick = try? c.decode(Pick.self, forKey: .pick)
         isPick = pick != nil
         pickNote = pick?.note
+        edited = try? c.decode(Double.self, forKey: .edited)
+        pinned = (try? c.decode(Bool.self, forKey: .pinned)) ?? false
     }
-    enum K: String, CodingKey { case id, author, text, media, release, song, reply_to, created, likes, liked, replies, countsHidden, canComment, reposts, reposted, bookmarked, poll, video, repost, suggested, pick }
+    enum K: String, CodingKey { case id, author, text, media, release, song, reply_to, created, likes, liked, replies, countsHidden, canComment, reposts, reposted, bookmarked, poll, video, repost, suggested, pick, edited, pinned }
 }
 
 /// Calls on one post, and the wording of what goes wrong.
@@ -274,12 +132,32 @@ enum FeedAPI {
     }
     struct Created: Decodable { var post: FeedPost }
 
+    static func pin(_ p: FeedPost) async throws -> FeedPost {
+        var p = p
+        _ = try await API.json(path(p.id) + "/pin", method: p.pinned ? "DELETE" : "POST")
+        p.pinned.toggle()
+        return p
+    }
+    static func delete(_ id: String) async throws { _ = try await API.raw(path(id), method: "DELETE") }
+    static func edit(_ p: FeedPost, text: String) async throws -> FeedPost {
+        var p = p
+        let j = try await API.json(path(p.id) + "/edit", body: ["text": text])
+        p.text = text
+        p.edited = (j["edited"] as? Double) ?? Date().timeIntervalSince1970 * 1000
+        return p
+    }
+    /// The server allows an edit for 30 minutes after posting.
+    static func canEdit(_ p: FeedPost) -> Bool {
+        let ms = p.created < 1e12 ? p.created * 1000 : p.created
+        return Date().timeIntervalSince1970 * 1000 - ms < 30 * 60 * 1000
+    }
+
     static func message(_ e: Error, fallback: String) -> String {
         if let f = e as? API.Failure {
             switch f.status {
             case 401: return "Sign in to your Compass account first."
             case 409 where f.message.localizedCaseInsensitiveContains("username"): return "Choose a username on your Compass profile before you post."
-            case 503: return "The feed is not available on the Compass server yet."
+            case 503: return "Posts are not available on the Compass server yet."
             case 429: return "Please wait a moment before trying again."
             case 0: return fallback
             default: return f.message
@@ -331,13 +209,20 @@ struct PostCard: View {
     var changed: (FeedPost) -> Void
     /// Opens the post with its comments; nil inside that sheet.
     var onOpen: (() -> Void)? = nil
+    /// Your own post: the ⋯ menu with Pin, Edit and Delete, as on the desktop.
+    var own = false
+    var removed: (String) -> Void = { _ in }
     @Environment(\.theme) private var t
     @State private var busy = false
     @State private var err: String?
+    @State private var editing = false
+    @State private var askDelete = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let r = post.repost {
+            if post.pinned {
+                context("pin.fill", "Pinned")
+            } else if let r = post.repost {
                 context("arrow.2.squarepath", (r.by.name?.isEmpty == false ? r.by.name! : "@" + (r.by.handle ?? "")) + " shouted this")
             } else if post.isPick {
                 context("star.fill", "Compass Pick" + (post.pickNote.map { $0.isEmpty ? "" : ": " + $0 } ?? ""))
@@ -352,8 +237,10 @@ struct PostCard: View {
                             Text(post.author.display).font(.compass(16, .bold)).lineLimit(1)
                             if post.author.verified { VerifiedSeal(size: 14) }
                         }
-                        Text("@" + post.author.handle + " · " + feedAgo(post.created)).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
+                        Text("@" + post.author.handle + " · " + feedAgo(post.created) + (post.edited != nil ? " · Edited" : "")).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) { if own { ownMenu } }
                     if !post.text.isEmpty {
                         Text(post.text).font(.compass(16)).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
                     }
@@ -373,6 +260,32 @@ struct PostCard: View {
         .compassSurface(RoundedRectangle(cornerRadius: 16, style: .continuous), theme: t, fill: t.panel)
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture { onOpen?() }
+        .sheet(isPresented: $editing) { PostEditSheet(post: post, saved: changed).compassSheet() }
+        .confirmationDialog("Delete this post?", isPresented: $askDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { delete() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Its pictures, likes and comments are deleted too. This cannot be undone.") }
+    }
+
+    private var ownMenu: some View {
+        Menu {
+            Button { run(FeedAPI.pin, optimistic: { $0.pinned.toggle() }) } label: { Label(post.pinned ? "Unpin from profile" : "Pin to profile", systemImage: post.pinned ? "pin.slash" : "pin") }
+            if FeedAPI.canEdit(post) { Button { editing = true } label: { Label("Edit", systemImage: "pencil") } }
+            Button(role: .destructive) { askDelete = true } label: { Label("Delete", systemImage: "trash") }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(t.ink2)
+                .frame(width: 36, height: 28).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Post options")
+    }
+
+    private func delete() {
+        busy = true; err = nil
+        Task {
+            do { try await FeedAPI.delete(post.id); removed(post.id) }
+            catch { err = FeedAPI.message(error, fallback: "The post could not be deleted. Please try again.") }
+            busy = false
+        }
     }
 
     private func context(_ sym: String, _ s: String) -> some View {
@@ -436,7 +349,7 @@ struct PostCard: View {
     }
 
     /// A song post plays in the Music Player, like any other song.
-    /// PLACEHOLDER before 1.0: count the play (POST /v1/posts/:id/play {source: "feed"}) once about 30 seconds have been heard;
+    /// PLACEHOLDER before 1.0: count the play (POST /v1/posts/:id/play {source: "profile"}) once about 30 seconds have been heard;
     /// that needs a hook in Player.
     private func play(_ s: FeedPost.Song) {
         guard let u = feedURL(s.url) else { return }
@@ -758,6 +671,52 @@ struct FeedComposer: View {
         } catch {
             self.error = FeedAPI.message(error, fallback: "The post could not be published. Please try again.")
         }
+        busy = false
+    }
+}
+
+// MARK: - editing a post
+
+/// Edit your post's text: within 30 minutes of posting, up to 5 times (the server says when it is too late).
+struct PostEditSheet: View {
+    var post: FeedPost
+    var saved: (FeedPost) -> Void
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var busy = false
+    @State private var error: String?
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button("Cancel") { dismiss() }.buttonStyle(.key)
+                Spacer()
+                Text("Edit post").font(.compass(18, .bold))
+                Spacer()
+                Button { Task { await save() } } label: { if busy { ProgressView().tint(t.silverInk) } else { Text("Save") } }
+                    .buttonStyle(.silver).disabled(busy || trimmed.count > FeedComposer.maxText || trimmed == post.text)
+            }
+            TextEditor(text: $text).font(.compass(17)).scrollContentBackground(.hidden).frame(minHeight: 150).padding(8).slot(14)
+            HStack {
+                Text("A post can be edited for 30 minutes after it is published.").font(.compass(13)).foregroundStyle(t.ink3)
+                Spacer()
+                Text("\(trimmed.count) / \(FeedComposer.maxText)").font(.compass(13, .bold).monospacedDigit())
+                    .foregroundStyle(trimmed.count > FeedComposer.maxText ? t.danger : t.ink3)
+            }
+            if let e = error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
+            Spacer()
+        }
+        .padding(16)
+        .presentationDetents([.medium, .large])
+        .onAppear { text = post.text }
+    }
+
+    private func save() async {
+        busy = true; error = nil
+        do { saved(try await FeedAPI.edit(post, text: trimmed)); dismiss() }
+        catch { self.error = FeedAPI.message(error, fallback: "The post could not be edited. Please try again.") }
         busy = false
     }
 }

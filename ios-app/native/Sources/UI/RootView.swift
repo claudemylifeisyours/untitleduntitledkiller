@@ -10,7 +10,6 @@ struct RootView: View {
     @State private var messages = false
     @State private var notes = false
     @State private var settings = false
-    @State private var feed = false
     @State private var playerOpen = false
     @State private var drag: CGFloat = 0
     @State private var blades = false
@@ -48,8 +47,7 @@ struct RootView: View {
                 }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
                                    openNotes: { withAnimation(.spring(duration: 0.3)) { side = false }; notes = true },
-                                   openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true },
-                                   openFeed: { withAnimation(.spring(duration: 0.3)) { side = false }; feed = true })
+                                   openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true })
                         .zIndex(6).transition(.move(edge: .leading)) }
             }
         }
@@ -67,7 +65,6 @@ struct RootView: View {
         .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }) }
         .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
-        .fullScreenCover(isPresented: $feed) { FeedView(close: { feed = false }) }
         .onChange(of: player.current?.id) { old, new in Wash.shared.playing(player.current?.art); if old == nil && new != nil { open() } } // Crystal: the playing cover's colours fill the screen
     }
     private func open() { drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
@@ -305,7 +302,6 @@ struct SideMenu: View {
     var close: () -> Void
     var openNotes: () -> Void
     var openSettings: () -> Void
-    var openFeed: () -> Void
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     var body: some View {
@@ -319,13 +315,6 @@ struct SideMenu: View {
                         .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
                         .accessibilityLabel(lib.newNotes > 0 ? "Notifications, \(lib.newNotes) new" : "Notifications")
                 }.padding(.bottom, 18)
-                Button(action: openFeed) {
-                    HStack(spacing: 13) {
-                        IconKey(symbol: "text.bubble")
-                        VStack(alignment: .leading, spacing: 2) { Text("Feed").font(.compass(17, .bold)); Text("Posts from people you follow").font(.compass(13)).foregroundStyle(t.ink3) }
-                        Spacer()
-                    }.foregroundStyle(t.ink).padding(.vertical, 8).contentShape(Rectangle())
-                }.buttonStyle(.plain)
                 row("Launcher", "arrow.up.forward.app", "Start projects on your computer")
                 row("CD Player", "opticaldisc", "Every disc you own")
                 row("Creator", "paintbrush.pointed", "Design CDs, vinyl and covers")

@@ -539,6 +539,7 @@ struct ProfileView: View {
                             }
                             .frame(maxWidth: .infinity)
                             if !details(p).isEmpty { detailsList(p) }
+                            ProfilePosts(handle: p.handle ?? "", isMe: isMe).padding(.top, 6)
                         } else {
                             digitalLibrary(p)
                         }
