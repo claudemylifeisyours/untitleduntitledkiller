@@ -29,6 +29,13 @@ const errs = [];
       S.view = 'collection'; S.colId = dig.id; refresh(); });
     await sleep(700);
 
+    console.log('Seal after a title sits centred on its capitals');
+    await ev(() => { S.view = 'library'; S.libTab = 'mine'; refresh(); }); await sleep(900);
+    { const g = await ev(() => [...document.querySelectorAll('.acard-t')].filter(t => t.querySelector('.sealbtn')).map(t => { const s = t.querySelector('.sealbtn svg').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(t.firstChild); const x = r.getBoundingClientRect(), cs = getComputedStyle(t), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = c.measureText('H'), base = x.top + (x.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2; return { dy: s.top + s.height / 2 - (base - m.actualBoundingBoxAscent / 2), gap: s.left - x.right }; }));
+      console.log('   ', JSON.stringify(g)); ok(g.length >= 1 && g.every(v => Math.abs(v.dy) <= 1 && v.gap >= 3 && v.gap <= 7), 'the seal is centred on the title (within 1px) and sits just after it'); }
+    await shot('seal-grid', { x: 230, y: 240, width: 700, height: 380 });
+    await ev(() => { S.view = 'collection'; S.colId = window.__ub.dig; refresh(); }); await sleep(700);
+
     console.log('Digital album seal');
     ok((await w.locator('#main .eyebrow .eb-ro').textContent()) === 'Digital album' && await w.locator('#main .eyebrow .sealbtn').count() === 1, 'the eyebrow reads Digital album and shows a seal');
     ok(await w.locator('#sealpop').count() === 0, 'no popover until the seal is clicked');

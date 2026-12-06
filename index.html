@@ -677,7 +677,7 @@ body.frost[data-view="collection"] #main .arch-note { border-radius: 0; border-t
 .acard-play { position: absolute; right: 8px; bottom: 8px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--onink); box-shadow: 0 8px 18px -6px rgba(0,0,0,.6); opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .35s var(--ease); } .acard-play { box-shadow: 0 0 0 1.5px rgba(255,255,255,.6), 0 4px 12px -4px rgba(0,0,0,.6); } /* owner: an outline so it shows on dark covers */
 .acard:hover .acard-play, .acard:focus-within .acard-play { opacity: 1; transform: none; }
 .acard-play:hover { transform: scale(1.06) !important; }
-.acard-t { font-weight: 800; font-size: 15px; line-height: 1.25; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow-wrap: anywhere; } .acard-t .seal { display: inline-block; vertical-align: -3px; margin-left: 5px; }
+.acard-t { font-weight: 800; font-size: 15px; line-height: 1.25; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow-wrap: anywhere; } .acard-t .seal { display: block; margin-left: 5px; }
 .acard-s { font-size: 13px; line-height: 1.35; color: var(--ink2); min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .lcard .acard-art { margin-bottom: 4px; }
 @media (max-width: 760px) { .pgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); margin: 0 -8px; } .acard { padding: 8px; } .acard-play { opacity: 1; transform: none; width: 40px; height: 40px; } }
@@ -830,7 +830,7 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 @media (max-width: 760px) { .mk-row { grid-template-columns: 34px 44px minmax(0, 1fr) 84px; } .mk-row .mk-n, .mk-row .mono { display: none; } }
 
 /* discs, credits footer, logo, stats */
-.sealbtn { display: inline-flex; cursor: pointer; border-radius: 50%; vertical-align: middle; } .sealbtn:hover { filter: brightness(1.15); } .sealbtn:focus-visible { outline: 2px solid var(--accent, #78bcff); outline-offset: 2px; }
+.sealbtn { display: inline-flex; cursor: pointer; border-radius: 50%; vertical-align: calc(.36em - var(--sz, 16px) / 2); } /* centred on the capitals of the title it follows */ .sealbtn:hover { filter: brightness(1.15); } .sealbtn:focus-visible { outline: 2px solid var(--accent, #78bcff); outline-offset: 2px; }
 .sealpop { position: fixed; z-index: 10050; min-width: 230px; max-width: 320px; padding: 12px 14px; border-radius: 12px; background: var(--panel2, #0f131a); color: var(--ink, #eef3fa); border: 1px solid var(--line2, var(--line)); box-shadow: 0 12px 34px rgba(0,0,0,.45); font-size: 15px; }
 .sealpop .sp-h { display: flex; align-items: center; gap: 7px; font-size: 15px; margin-bottom: 8px; } .sealpop dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; } .sealpop dt { color: var(--ink2, #9aa7b8); } .sealpop dd { margin: 0; font-weight: 700; } .sealpop small { font-weight: 400; color: var(--ink2, #9aa7b8); }
 .dh-ico { position: relative; display: inline-flex; width: 18px; height: 18px; flex: none; } .dh-ico .ic { transition: opacity .12s; }
@@ -15716,7 +15716,7 @@ const TOK = () => UI.tokTest || (window.tpDesktop && tpDesktop.tokens); // UI.to
 const srvOn = () => !!(TOK() && UI.acct && UI.acct.signedIn);
 const srvTokOf = r => ({ id: r.token || r.id, rel: r.release, cert: r.cert, no: r.no ?? null, size: r.size ?? null, at: Date.now(), sealed: r.redeemed === null, redeemed: r.redeemed ?? null, edition: r.edition || r.editionName || null, minted: r.minted || r.mintedAt || r.created || r.createdAt || null, songs: (r.files || []).filter(f => !/\.(jpe?g|png|webp|gif)$/i.test(f)).length || null }); // sealed only when the server says so (redeemed: null)
 /* the green seal on an owned copy opens a small popover: copy number, edition, mint date */
-const sealBtn = (c, sz, cls = '') => `<span class="sealbtn ${cls}" role="button" tabindex="0" data-act="seal-pop" data-id="${c.id}" aria-label="About this copy: ${esc(copyLabel(c))}" title="${esc(copyLabel(c))}">${seal(sz)}</span>`;
+const sealBtn = (c, sz, cls = '') => `<span class="sealbtn ${cls}" style="--sz:${sz || 16}px" role="button" tabindex="0" data-act="seal-pop" data-id="${c.id}" aria-label="About this copy: ${esc(copyLabel(c))}" title="${esc(copyLabel(c))}">${seal(sz)}</span>`;
 const copyLabel = c => { const t = c && c.srvTok; if (!t && verKept(c)) return 'Verified · your version of ' + c.userVer.name; return t ? 'Verified Digital Album' + (t.no ? ` #${t.no}` + (t.size ? ` of ${t.size}` : '') : '') : ''; }; // e.g. Verified Digital Album #12 of 500; unlimited editions show just #12
 async function storeGet(catId, origin = 'free', srv) {
   if (!srv && srvOn() && origin === 'free') { const r = await TOK().claim(catId); if (r && r.ok && r.verified) srv = r; else if (r && !r.ok) toast(r.error); }
