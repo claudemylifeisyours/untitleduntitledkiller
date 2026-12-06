@@ -14,7 +14,6 @@ struct PlayerView: View {
     @EnvironmentObject private var p: Player
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
-    @State private var pull: CGFloat = 0 // how far the sheet is pulled down
     @State private var fmt: Fmt = .cd
     @State private var touched = Date()
     @State private var awake = true
@@ -80,16 +79,9 @@ struct PlayerView: View {
             bottomBar.padding(.horizontal, 18).padding(.top, 26).padding(.bottom, 10)
         }
         .foregroundStyle(t.ink)
-        .background(ZStack { t.ground; RadialGradient(colors: [Wash.shared.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) }.ignoresSafeArea())
+        .background(ZStack { t.ground; RadialGradient(colors: [Wash.shared.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) })
         .overlay(alignment: .top) { if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).island(14).padding(.top, 60).transition(.opacity) } }
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in wake() })
-        .offset(y: pull)
-        .simultaneousGesture(DragGesture(minimumDistance: 12)
-            .onChanged { v in if v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) { pull = v.translation.height } }
-            .onEnded { v in
-                if pull > 110 || v.predictedEndTranslation.height > 320 { close() }
-                withAnimation(.spring(duration: 0.3)) { pull = 0 }
-            })
         .task(id: item?.id) { await findCases() }
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); if awake, Date().timeIntervalSince(touched) > 3.5 { withAnimation(.easeOut(duration: 0.6)) { awake = false } } } }
         .sheet(item: $sheet) { s in

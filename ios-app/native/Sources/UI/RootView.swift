@@ -41,9 +41,23 @@ struct RootView: View {
                 if player.current != nil { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
-                    // pulling down is handled inside the player (its grabber and a downward pull anywhere)
+                    // the page around the island stays in sight; a tap there closes the player
+                    Color.black.opacity(0.001).ignoresSafeArea().onTapGesture(perform: close).zIndex(5)
+                    // the Music Player is an island in front of the page (owner): the page shows around its edges, never
+                    // through it. Pull it down anywhere (or tap its grabber) to close it; it follows the finger.
                     PlayerView(close: close)
-                        .transition(.move(edge: .bottom)).zIndex(5)
+                        .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 38, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
+                        .padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 4)
+                        .offset(y: max(0, drag))
+                        .simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
+                            .onChanged { v in if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height } }
+                            .onEnded { v in
+                                if drag > 120 || (drag > 20 && v.predictedEndTranslation.height > 380) { close() }
+                                else { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
+                            })
+                        .transition(.move(edge: .bottom)).zIndex(6)
                 }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
                                    openNotes: { withAnimation(.spring(duration: 0.3)) { side = false }; notes = true },
