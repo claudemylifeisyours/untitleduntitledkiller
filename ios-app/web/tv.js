@@ -80,10 +80,17 @@
 
     /* the case keeps turning while you listen: open the player once the library is in, and come back to it after any sign-in */
     let tries = 0;
-    const home = () => { if (!auth.currentUser) return signedOut(); signedIn();
+    /* the loading screen stays until your account and library are in (owner: the Sign in button flashed before the account loaded):
+       "signed out" only counts once it has held for 2.5 s; 15 s at most */
+    const load = document.createElement('div'); load.id = 'tvload'; load.innerHTML = '<i></i>'; document.body.appendChild(load);
+    const loaded = () => { if (!load.isConnected) return; load.classList.add('off'); setTimeout(() => load.remove(), 500); };
+    setTimeout(loaded, 15000);
+    let outT = 0;
+    const home = () => { if (!auth.currentUser) { clearTimeout(outT); outT = setTimeout(() => { if (!auth.currentUser) { signedOut(); loaded(); } }, load.isConnected ? 2500 : 0); return; }
+      clearTimeout(outT); signedIn();
       let L = []; try { L = discs(); } catch (e) { }
-      if (L.length) { if (!player() && !grid() && tab === 'cd') go('cd'); return; }
-      if (++tries < 60) setTimeout(home, 500); };
+      if (L.length) { if (!player() && !grid() && tab === 'cd') go('cd'); setTimeout(loaded, 600); return; }
+      if (++tries < 60) setTimeout(home, 500); else loaded(); };
     auth.onAuthStateChanged(() => { tries = 0; setTimeout(home, 400); });
 
     /* sign-in on the TV */
@@ -141,6 +148,18 @@
     }
     const side0 = el => !!(el.closest && el.closest('.tv-side'));
     let hold = null;
+    let libHold = null;
+    /* owner: no "All discs" chip; Albums and Projects are toggles: pressing the one that's on shows all discs again */
+    document.addEventListener('click', e => { const f = e.target.closest && e.target.closest('#cd [data-cdf]'); if (!f || f.dataset.cdf === 'all' || !f.classList.contains('on')) return;
+      const a = f.parentNode.querySelector('[data-cdf="all"]'); if (!a) return; e.preventDefault(); e.stopPropagation(); a.click(); f.focus(); }, true);
+    document.addEventListener('keyup', e => { if (!libHold || e.key !== libHold.k) return; const h = libHold; libHold = null; clearTimeout(h.t); h.b.classList.remove('tv-held'); e.preventDefault();
+      if (!h.held) { if (Q.i >= 0) (A.paused ? A.play() : A.pause()); return; }
+      h.b.click(); /* opens the album (the intro), then plays it from the top and goes to the idle screen */
+      let n = 0; const go2 = () => { if (++n > 80) return; const pp = document.getElementById('cdpp');
+        if (!player() || !pp || document.getElementById('tvintro')) return setTimeout(go2, 100);
+        const k0 = typeof cdD !== 'undefined' && cdD && cdD.rel; if (!(Q.rel === k0 && Q.i >= 0 && !A.paused)) pp.click();
+        let m = 0; const idle2 = () => { if (!A.paused && Q.i >= 0) return idleSet(true); if (++m < 60) setTimeout(idle2, 100); }; setTimeout(idle2, 200); };
+      setTimeout(go2, 100); }, true);
     document.addEventListener('keyup', e => { if (!hold || e.key !== hold.k) return; const h = hold; hold = null; if (h.n) return;
       if (/Rewind|Previous/.test(h.k)) (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); }, true);
     /* while seeking, the time shows at the bottom of the screen */
@@ -194,6 +213,10 @@
       if (media === 'next' || media === 'prev') { e.preventDefault(); if (Q.i < 0) return;
         if (!e.repeat) { hold = { k, n: 0 }; return; }
         if (hold && hold.k === k && A.duration) { hold.n++; const step = hold.n < 8 ? 5 : hold.n < 20 ? 10 : 20; A.currentTime = Math.max(0, Math.min(A.duration - 1, A.currentTime + (media === 'next' ? step : -step))); seekShow(); }
+        return; }
+      /* owner: in the Library, holding Play on an album and letting go plays it and goes straight to the idle CD screen; a quick press is play / pause */
+      if (media === 'pp' && grid() && document.activeElement && document.activeElement.closest && document.activeElement.closest('#cd .cdg-i[data-cdk]')) { e.preventDefault();
+        if (!e.repeat && !libHold) { const b = document.activeElement.closest('#cd .cdg-i[data-cdk]'); libHold = { k, b, held: false }; libHold.t = setTimeout(() => { if (libHold) { libHold.held = true; b.classList.add('tv-held'); } }, 550); }
         return; }
       if (media) { e.preventDefault(); if (media === 'pp') { if (player() && !H.classList.contains('tv-idle')) click('cdpp'); else if (Q.i >= 0) (A.paused ? A.play() : A.pause()); } return; }
       /* the menu key (three lines) held: refresh from the cloud */
@@ -340,8 +363,7 @@
     function discOn(el, k) { if (!el || !k) return; discURL(k).then(u => { if (u && el.isConnected) { el.style.setProperty('--disc', "url('" + u + "')"); el.classList.add('img'); } }); }
 
     /* Library: the other discs dim while one is picked */
-    /* the Library's All discs / Albums / Projects work like the tabs: the one you move onto is the one shown (owner: it wasn't clear which was on) */
-    document.addEventListener('focusin', e => { const f = e.target.closest && e.target.closest('#cd [data-cdf]'); if (f && !f.classList.contains('on')) f.click(); });
+    /* the Albums / Projects chips change on OK only (owner: they're toggles; the one that's on, pressed again, shows all discs) */
     document.addEventListener('focusin', () => { const c = cd(); if (c) c.classList.toggle('tv-dim', grid() && !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#cd .cdg-i'))); });
 
     /* opening a disc from the Library (owner: "think gamecube start up intro"): the disc flies to the middle spinning, turns into the Compass mark,
@@ -396,7 +418,8 @@
        vinyl, spinning while it plays). Cover and Disc use Cosmo's cover view (no 3D); the phone's playback sync can switch it too. */
     const MODES = [['3d', '3D'], ['cover', 'Cover'], ['disc', 'Disc']];
     const curMode = () => { let v = '3d'; try { v = hubView(); } catch (e) { } if (v !== 'cover') return '3d'; let k = ''; try { k = localStorage.getItem('tv.disc'); } catch (e) { } return k === '1' ? 'disc' : 'cover'; };
-    function setMode(m) { try { localStorage.setItem('tv.disc', m === 'disc' ? '1' : ''); } catch (e) { } was = 'tvm-' + m; try { hubSetView(m === '3d' ? '3d' : 'cover'); } catch (e) { } }
+    let discOut = false; /* switching to Disc: the disc comes out of its case (views) */
+    function setMode(m) { discOut = m === 'disc' && curMode() !== 'disc'; try { localStorage.setItem('tv.disc', m === 'disc' ? '1' : ''); } catch (e) { } was = 'tvm-' + m; try { hubSetView(m === '3d' ? '3d' : 'cover'); } catch (e) { } }
     function views(c) {
       if (!player()) return; const m = curMode();
       let bx = c.querySelector(':scope > #tvmodes'); if (!bx) { bx = document.createElement('div'); bx.id = 'tvmodes'; bx.setAttribute('role', 'radiogroup');
@@ -413,7 +436,25 @@
       const key = d.key + (vin ? ':v' : ''); if (dv && dv.dataset.k === key) return; if (dv) dv.remove();
       dv = document.createElement('i'); dv.className = 'tvdv ' + (vin ? 'rec' : 'tvdv-cd'); dv.dataset.k = key; dv.innerHTML = '<i class="tvdv-edge"></i><i class="tvdv-face"></i>';
       const artBg = (/url\([^)]*\)/.exec(d.art || '') || [''])[0]; if (artBg) dv.style.setProperty('--art', artBg.replace(/"/g, "'")); /* inherited by the face */
-      c.appendChild(dv); if (!vin) discOn(dv.querySelector('.tvdv-face'), d.key); spin(); align(); setTimeout(align, 120); discGo(); }
+      c.appendChild(dv); if (!vin) discOn(dv.querySelector('.tvdv-face'), d.key); spin(); align(); setTimeout(align, 120); discGo();
+      if (discOut) { discOut = false; outOfCase(c, dv, vin, artBg); } }
+    /* owner: switching to Disc, the case opens, the disc comes out, the case goes and the disc takes its place
+       (a record slides out of its jacket) */
+    function outOfCase(c, dv, vin, art) {
+      const b = c.querySelector(':scope > .case'); if (!b || !dv.animate) return; const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (!r.height) return;
+      const h = r.height, w = vin ? h : h * 1.1, x = r.left - cr.left + r.width / 2 - w / 2, y = r.top - cr.top + r.height / 2 - h / 2;
+      const mk = cls => { const e = document.createElement('i'); e.className = 'tvout ' + cls; Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (art) e.style.setProperty('--art', art.replace(/"/g, "'")); c.appendChild(e); return e; };
+      const T = 1500, o = { duration: T, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'both' };
+      const gone = [{ opacity: 1 }, { offset: .5, opacity: 1 }, { offset: .78, opacity: 0 }, { opacity: 0 }];
+      if (vin) { const jk = mk('tvo-jk');
+        jk.animate(gone, o);
+        dv.animate([{ translate: '0 0', scale: .97, zIndex: 0 }, { offset: .45, translate: (w * .62) + 'px 0', scale: .97 }, { offset: .6, translate: (w * .62) + 'px 0', scale: 1, zIndex: 3 }, { translate: '0 0', scale: 1, zIndex: 3 }], o);
+        setTimeout(() => jk.remove(), T + 50); return; }
+      const tray = mk('tvo-tray'), lid = mk('tvo-lid');
+      lid.animate([{ transform: 'perspective(1200px) rotateY(0deg)', opacity: 1 }, { offset: .3, transform: 'perspective(1200px) rotateY(-118deg)', opacity: 1 }, { offset: .55, transform: 'perspective(1200px) rotateY(-118deg)', opacity: 1 }, { offset: .78, transform: 'perspective(1200px) rotateY(-118deg)', opacity: 0 }, { transform: 'perspective(1200px) rotateY(-118deg)', opacity: 0 }], o);
+      tray.animate(gone, o);
+      dv.animate([{ scale: .9, translate: '0 0' }, { offset: .3, scale: .9, translate: '0 0' }, { offset: .55, scale: 1.08, translate: '0 -4%' }, { scale: 1, translate: '0 0' }], o);
+      setTimeout(() => { tray.remove(); lid.remove(); }, T + 50); }
     /* the disc and the simple vinyl sit exactly where the case is */
     const align = () => { const c = cd(); if (!c) return; const b = c.querySelector(':scope > .case'); if (!b) return; const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (!r.height) return;
       c.querySelectorAll(':scope > .tvdv, :scope > .tvvin').forEach(el => { const h = r.height, w = el.classList.contains('tvdv') ? h : h * 1.45;

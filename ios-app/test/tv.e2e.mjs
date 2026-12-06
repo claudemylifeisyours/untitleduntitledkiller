@@ -87,7 +87,7 @@ console.log('up and right to', await foc()); await key('Enter'); await sleep(220
 await key('ArrowDown'); console.log('down to', await foc()); await key('ArrowRight'); console.log('then', await foc()); await key('Enter'); await sleep(2200); await shot(page, 'tv-4-vinyl');
 for (let i = 0; i < 6 && !(await page.evaluate(() => !!document.activeElement.closest('#tvbar'))); i++) await key('ArrowUp');
 await key('ArrowLeft'); await shot(page, 'tv-5-tabs');
-await key('Enter'); await sleep(900); await key('ArrowRight'); await shot(page, 'tv-6-library'); await page.evaluate(() => document.querySelector('#cd [data-cdf]').focus()); await sleep(300); await shot(page, 'tv-6b-chips'); await key('ArrowRight'); await shot(page, 'tv-6b2-chips'); console.log('chip-walk', await page.evaluate(() => [document.activeElement.tagName + '.' + document.activeElement.className + ':' + document.activeElement.textContent, document.querySelector('#cd [data-cdf].on').textContent, document.querySelectorAll('#cdg .cdg-i').length])); await key('ArrowLeft'); await key('ArrowLeft'); console.log('chip-walk back', await page.evaluate(() => [document.activeElement.tagName + '.' + document.activeElement.className + ':' + document.activeElement.textContent, document.querySelector('#cd [data-cdf].on').textContent, document.querySelectorAll('#cdg .cdg-i').length]));
+await key('Enter'); await sleep(900); await key('ArrowRight'); await shot(page, 'tv-6-library'); await page.evaluate(() => document.querySelector('#cd [data-cdf]').focus()); await sleep(300); await shot(page, 'tv-6b-chips'); await key('Enter'); await sleep(300); await shot(page, 'tv-6b2-chips'); console.log('chip-walk', await page.evaluate(() => [document.activeElement.tagName + '.' + document.activeElement.className + ':' + document.activeElement.textContent, document.querySelector('#cd [data-cdf].on').textContent, document.querySelectorAll('#cdg .cdg-i').length])); await key('Enter'); await sleep(300); console.log('chip-walk back', await page.evaluate(() => [document.activeElement.tagName + '.' + document.activeElement.className + ':' + document.activeElement.textContent, document.querySelector('#cd [data-cdf].on').textContent, document.querySelectorAll('#cdg .cdg-i').length]));
 await key('ArrowDown'); await sleep(500); await shot(page, 'tv-6c-picked');
 await page.keyboard.press('Enter'); for (const t of [120, 280, 300, 300, 300, 400]) { await sleep(t); await shot(page, 'tv-6d-intro-' + t + '-' + Date.now() % 100000); }
 await sleep(1200); await shot(page, 'tv-6e-after-intro'); await page.evaluate(() => openDiscs()); await sleep(800);
@@ -121,7 +121,7 @@ await page.evaluate(() => { openCD(discFor('col:p1')); }); await sleep(1200); aw
   await ev('keydown', false); for (let i = 0; i < 3; i++) await ev('keydown', true); await ev('keyup', false);
   console.log('hold seek', t0.toFixed(1), '->', (await page.evaluate(() => A.currentTime)).toFixed(1), 'song', await page.evaluate(() => Q.i)); }
 /* 3D / Cover / Disc: Disc shows only the disc, spinning while it plays */
-await page.evaluate(() => document.getElementById('tvm-disc').click()); await sleep(1500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
+await page.evaluate(() => document.getElementById('tvm-disc').click()); for (const ms of [500, 350, 350]) { await sleep(ms); await shot(page, 'tv-14o-out-' + ms + '-' + Date.now() % 1000); } await sleep(500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
 console.log('disc view', await page.evaluate(() => [(document.querySelector('#tvmodes .on') || {}).textContent, !!document.querySelector('#cd > .tvdv'), document.getElementById('cd').classList.contains('tv-spin')]).catch(e => e.message));
 await shot(page, 'tv-14-disc');
 await page.evaluate(() => A.pause()); await sleep(2500); await shot(page, 'tv-14b-disc-paused');
@@ -135,5 +135,13 @@ await key('Escape'); await sleep(300);
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }))); await sleep(1500); await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ContextMenu', bubbles: true })));
   console.log('refresh on player', n0, '->', await page.evaluate(() => [Q.i, A.paused, window.__lib, (document.querySelector('.toast, #toast') || {}).textContent])); }
 /* the signed-out screen covers the page completely (owner: it was see-through on Crystal) */
+/* the Library: hold Play on an album, let go: it plays and the idle screen comes up */
+{ await page.evaluate(() => { A.pause(); openDiscs(); }); await sleep(900);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('#cd .cdg-i[data-cdk]')][1]; b.focus(); });
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'MediaPlayPause', bubbles: true })));
+  await sleep(800); await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'MediaPlayPause', bubbles: true })));
+  await sleep(5000);
+  const r = await page.evaluate(() => [document.documentElement.classList.contains('tv-idle'), Q.i, A.paused, typeof cdD !== 'undefined' && cdD && cdD.rel === Q.rel]);
+  console.log('hold play in library ->', r); await shot(page, 'tv-16-holdplay'); }
 await page.evaluate(() => { const d = document.createElement('div'); d.id = 'tvsignin'; d.innerHTML = '<div><h1>Compass Music Player</h1><p>Sign in to play your albums and projects on this TV.</p><button class="tv-big">Sign in with Google</button></div>'; document.body.appendChild(d); }); await sleep(400); await shot(page, 'tv-12-signin');
 await browser.close(); srv.close();
