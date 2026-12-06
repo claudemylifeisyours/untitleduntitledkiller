@@ -46,7 +46,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await go('');
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join()) === 'Quick access,Projects,Browse by type', 'the top level has Quick access, the Projects and Browse by type (Recent comes once you have been somewhere)');
     ok(await ev(([c]) => [...document.querySelectorAll('#cdrgrid .cdr-qa')].map(q => q.dataset.k).join() === c + '/~m.tr,' + c + '/~m.mt', [cid]), 'Quick access starts with the current project’s Songs and Artwork');
-    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a[data-kind="t"] .cdr-n')].map(e => e.textContent).join()) === 'Projects,Albums,Album Covers,CDs,Vinyls', 'Browse by type is the Creator’s types (the pins are not tiles)');
+    ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-a[data-kind="t"] .cdr-n')].map(e => e.textContent).join()) === 'Projects,Albums,Album Covers,Photoshop & Illustrator,CDs,Vinyls', 'Browse by type is the Creator’s types (the pins are not tiles)');
     await go(L('~m.mt.cv')); await go(L('~m.mt.pf')); await go('');
     ok(await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-sec h3')].map(h => h.textContent).join()) === 'Quick access,Recent,Projects,Browse by type' && await ev(([c]) => { const r = [...document.querySelectorAll('#cdrgrid .cdr-qrow')][1]; return !!r && r.querySelector('.cdr-qa').dataset.k === c + '/~m.mt.pf'; }, [cid]), 'Recent lists the folders you opened last, newest first');
     await go(L('~m.mt.pf')); ok(await ev(() => !document.querySelector('#cdrpin').hidden && document.querySelector('#cdrpin').getAttribute('aria-pressed') === 'false'), 'a folder has a pin star next to its path');
@@ -99,7 +99,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => !!document.querySelector('#cdrgrid .cdr-a[data-type="cdd"] .cdr-case img') && !!document.querySelector('#cdrgrid .cdr-a[data-type="cdd"] .cdr-sp') && !!document.querySelector('#cdrgrid .cdr-a[data-type="cdd"] .cdr-gs')), 'a CD design is a jewel case (the cover, a spine and a gloss)', DE);
     ok(DE.some(t => t.ty === 'cube' && t.pics >= 1) && DE.some(t => t.ty === 'cover' || t.name === 'CD images'), 'the design folder holds its CD images and a cube for the 3D model', DE);
     await go(L('~m.mt.vy.' + P.vdes));
-    ok(await ev(() => !!document.querySelector('#cdrgrid .cdr-a[data-type="vnd"] .cdr-vy .cdr-rec') && !!document.querySelector('#cdrgrid .cdr-a[data-type="vnd"] .cdr-vy > img')), 'a vinyl design is a record in its jacket');
+    ok(await ev(() => (!!document.querySelector('#cdrgrid .cdr-a[data-type="vnd"] .cdr-vy .cdr-rec') && !!document.querySelector('#cdrgrid .cdr-a[data-type="vnd"] .cdr-vy > img')) || !!document.querySelector('#cdrgrid .cdr-a[data-type="vnd"] .m3.m3v')), 'a vinyl design is a record in its jacket (flat, or the 3D model)');
     await go(L('~m.mt.cv')); ok(await ev(() => { const i = document.querySelector('#cdrgrid .cdr-a[data-type="cover"] .cdr-th img'); return !!i && i.naturalWidth > 0; }), 'a cover is the cover itself');
     await go(L('~m.mt.kt')); ok((await names()).join() === 'Trap kit.zip' && (await tiles())[0].ty === 'zip', 'Drum kits holds what is filed there (a zip, by its picture)', await names());
     await go(cid + '/~g-design'); ok((await names()).includes('Marketing') && (await names()).includes('Imported pic'), 'Other holds Marketing and the loose pictures', await names());
