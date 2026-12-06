@@ -18,6 +18,8 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     /// What the card under a held card shows while they are about to be joined (owner: it turns into the folder, with
     /// the held card's cover going in next to its own). Given the card under the finger and the held card.
     var mergeCell: ((Item, Item) -> AnyView)? = nil
+    /// Held and let go without sliding (owner: menus like every other version): the card's menu, as on the iPhone's Home Screen.
+    var onHold: (Item) -> Void = { _ in }
     @ViewBuilder var cell: (Item) -> Cell
 
     @State private var live: [String]?
@@ -31,6 +33,8 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     @State private var merge: String?
     @State private var pending: (String, Bool)?
     @State private var wait: Task<Void, Never>?
+    @State private var start: CGPoint?
+    @State private var moved = false
 
     private let space = "reorder"
     private var order: [String] { live ?? items.map(\.id) }
@@ -58,11 +62,13 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
                         .holdDrag(space: space) { phase, p in
                             guard !locked.contains(id) else { return }
                             switch phase {
-                            case .began: if held == nil { lift(id); finger = p; if p != .zero, let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) } }
+                            case .began: if held == nil { lift(id); finger = p; start = p != .zero ? p : nil; moved = false; if p != .zero, let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) } }
                             case .changed:
                                 guard held == id else { return }
                                 if grab == nil, let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) }
-                                finger = p; hover(p)
+                                if start == nil { start = p }
+                                if let s0 = start, hypot(p.x - s0.x, p.y - s0.y) > 12 { moved = true }
+                                finger = p; if moved { hover(p) }
                             default: drop()
                             }
                         }
@@ -70,6 +76,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
             }
         }
         .coordinateSpace(name: space)
+        .onDisappear { if held != nil { drop() } } // never leave the Library's scroll switched off
         .onPreferenceChange(FramesKey.self) { f in
             frames = f
             // the places by position in the order, from where the cards sat when one was lifted
@@ -130,13 +137,15 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     private func drop() {
         guard let h = held else { return }
         wait?.cancel(); wait = nil; pending = nil
-        let o = live, m = merge
+        let o = live, m = merge, still = !moved
+        start = nil; moved = false
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.spring(duration: 0.3, bounce: 0.2)) { held = nil; grab = nil; merge = nil }
         dragging.wrappedValue = false
         live = nil; frames = [:]; slots = [:]
         if let m { onMerge(h, m); return }
-        if let o, o != items.map(\.id) { onReorder(o) }
+        if let o, o != items.map(\.id) { onReorder(o); return }
+        if still, let it = byId[h] { onHold(it) }
     }
 }
 

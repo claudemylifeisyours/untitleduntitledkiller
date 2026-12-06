@@ -29,6 +29,7 @@ struct LibraryView: View {
     @State private var showCard = false
     @State private var showSettings = false
     @State private var dragging = false
+    @State private var menuRef: AlbumRef?
 
     /// A listener (Projects off in setup or Settings) only has Albums.
     private var shelf: Binding<Shelf> { Binding(get: { shelfRaw == 0 && mode.projects ? .projects : .albums }, set: { shelfRaw = $0 == .projects ? 0 : 1 }) }
@@ -72,7 +73,8 @@ struct LibraryView: View {
                                 },
                                 canMerge: { a, b in canJoin(a, b) },
                                 onMerge: { a, b in join(a, b) },
-                                mergeCell: { under, held in AnyView(MergePreview(under: under, held: held)) }) { item in
+                                mergeCell: { under, held in AnyView(MergePreview(under: under, held: held)) },
+                                onHold: { item in menuRef = item.ref }) { item in
                         switch item {
                         case .folder(let c): FolderItemCard(kind: .songs(c))
                         case .userFolder(let f): FolderItemCard(kind: .projects(f))
@@ -120,6 +122,7 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $showProfile) { ProfileView().compassSheet() }
+        .sheet(item: $menuRef) { r in AlbumMenu(ref: r).compassSheet().menuDetents() }
         .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
     }
@@ -434,6 +437,7 @@ struct FolderView: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
+    @State private var menu: AlbumRef?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -444,13 +448,30 @@ struct FolderView: View {
                     if id != Self.archivedId { AlbumMenuButton(ref: .folder(id), big: true) } // Archived is not a real folder: no menu
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
-                    ForEach(items) { c in ColCard(c: c).contentShape(Rectangle()).onTapGesture { open(.col(c.id)) } }
+                    ForEach(items) { c in
+                        ColCard(c: c).contentShape(Rectangle()).onTapGesture { open(.col(c.id)) }
+                            // hold a card: its menu (owner: menus like every other version); a scroll is never held back
+                            .contextMenu {
+                                Button { open(.col(c.id)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+                                Button { Task { Player.shared.play(await PlayActions.items(col: c)) } } label: { Label("Play", systemImage: "play.fill") }
+                                Button { Task { Player.shared.addToQueue(await PlayActions.items(col: c)) } } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+                                Divider()
+                                if id == Self.archivedId {
+                                    Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": false]) } } label: { Label("Restore from Archived", systemImage: "tray.and.arrow.up") }
+                                } else {
+                                    Button { Task { try? await Edits.send([["op": "moveOutOfFolder", "colId": c.id]]); await lib.load() } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
+                                    Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": true]) } } label: { Label("Archive", systemImage: "archivebox") }
+                                }
+                                Button { menu = .col(c.id) } label: { Label("More…", systemImage: "ellipsis.circle") }
+                            }
+                    }
                 }
                 if items.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
             }.padding(.horizontal, 20).padding(.top, 6)
         }
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(item: $menu) { r in AlbumMenu(ref: r).compassSheet().menuDetents() }
     }
     private var items: [Col] { id == Self.archivedId ? lib.archived : lib.col(id).map { lib.kids(of: $0) } ?? [] }
 }

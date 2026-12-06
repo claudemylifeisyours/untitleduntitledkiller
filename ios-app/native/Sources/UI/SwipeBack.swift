@@ -1,4 +1,5 @@
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Swipe right from anywhere on a screen to go back (owner: "should be able to swipe outta pages from a wider range"),
 /// not only from the left edge. The app hides the system navigation bar on its pages, and iOS turns the edge swipe off
@@ -46,36 +47,93 @@ import SwiftUI
 
 /// Swipe right from anywhere to leave a full-screen screen (Messages, a chat, the editor), as on a pushed page (owner:
 /// "I should be able to hold and swipe out from anywhere"). The screen follows the finger; let go past a third of the
-/// width (or with a quick flick) and it leaves, otherwise it springs back. Up and down stays the scroll.
+/// width (or with a quick flick) and it leaves, otherwise it springs back. Up and down stays the scroll: this is a UIKit
+/// pan that only starts on a rightward, mostly sideways swipe and runs alongside the scroll (a SwiftUI DragGesture
+/// around a ScrollView held back vertical swipes; owner: "scrolling still broken").
 struct SwipeOut: ViewModifier {
     var action: () -> Void
     @State private var dx: CGFloat = 0
-    @State private var engaged: Bool?
     func body(content: Content) -> some View {
         GeometryReader { g in
             content
                 .offset(x: dx)
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 14, coordinateSpace: .global)
-                        .onChanged { v in
-                            if engaged == nil { engaged = v.translation.width > 0 && abs(v.translation.width) > abs(v.translation.height) * 1.3 }
-                            guard engaged == true else { return }
-                            dx = max(0, v.translation.width)
-                        }
-                        .onEnded { v in
-                            defer { engaged = nil }
-                            guard engaged == true else { return }
-                            let w = g.size.width
-                            if dx > w / 3 || v.predictedEndTranslation.width > w * 0.6 {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                withAnimation(.easeOut(duration: 0.2)) { dx = w }
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { action(); dx = 0 }
-                            } else {
-                                withAnimation(.spring(duration: 0.3)) { dx = 0 }
-                            }
-                        })
+                .sideSwipe { phase, tx, vx in
+                    let w = g.size.width
+                    switch phase {
+                    case .began, .changed: dx = max(0, tx)
+                    case .ended:
+                        if dx > w / 3 || vx > 900 {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            withAnimation(.easeOut(duration: 0.2)) { dx = w }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { action(); dx = 0 }
+                        } else { withAnimation(.spring(duration: 0.3)) { dx = 0 } }
+                    default: withAnimation(.spring(duration: 0.3)) { dx = 0 }
+                    }
+                }
         }
     }
+}
+
+extension View {
+    /// iOS 18 and later: the UIKit pan below. iOS 17: a SwiftUI drag alongside (as before).
+    @ViewBuilder func sideSwipe(_ action: @escaping (UIGestureRecognizer.State, CGFloat, CGFloat) -> Void) -> some View {
+        if #available(iOS 18.0, *) { gesture(SideSwipe(action: action)) }
+        else {
+            simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
+                .onChanged { v in if v.translation.width > 0 && abs(v.translation.width) > abs(v.translation.height) * 1.3 { action(.changed, v.translation.width, 0) } }
+                .onEnded { v in action(.ended, v.translation.width, (v.predictedEndTranslation.width - v.translation.width) * 4) })
+        }
+    }
+    /// Any touch calls `onTouch` without taking the touch (iOS 18 and later); iOS 17 keeps the SwiftUI drag.
+    @ViewBuilder func touchWatch(_ onTouch: @escaping () -> Void) -> some View {
+        if #available(iOS 18.0, *) { gesture(TouchWatch(onTouch: onTouch)) }
+        else { simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in onTouch() }) }
+    }
+}
+
+/// A one-finger pan that begins only when moving right and mostly sideways, and never blocks a scroll view.
+@available(iOS 18.0, *)
+struct SideSwipe: UIGestureRecognizerRepresentable {
+    var action: (UIGestureRecognizer.State, CGFloat, CGFloat) -> Void
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let g = UIPanGestureRecognizer()
+        g.maximumNumberOfTouches = 1
+        g.delegate = context.coordinator
+        return g
+    }
+    func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
+        action(g.state, g.translation(in: nil).x, g.velocity(in: nil).x)
+    }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let p = g as? UIPanGestureRecognizer else { return false }
+            let v = p.velocity(in: nil)
+            return v.x > 0 && abs(v.x) > abs(v.y) * 1.3
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+/// Notes that the screen was touched without taking the touch from anything (buttons, scrolls, sliders keep it).
+@available(iOS 18.0, *)
+struct TouchWatch: UIGestureRecognizerRepresentable {
+    var onTouch: () -> Void
+    func makeUIGestureRecognizer(context: Context) -> TouchSeen {
+        let g = TouchSeen(); g.cancelsTouchesInView = false; g.delaysTouchesBegan = false; g.delaysTouchesEnded = false
+        g.onTouch = onTouch; g.delegate = context.coordinator
+        return g
+    }
+    func updateUIGestureRecognizer(_ g: TouchSeen, context: Context) { g.onTouch = onTouch }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+final class TouchSeen: UIGestureRecognizer {
+    var onTouch: (() -> Void)?
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { onTouch?(); state = .failed }
 }
 
 extension View {
