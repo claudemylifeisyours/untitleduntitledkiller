@@ -108,7 +108,7 @@ function drawEdit() {
     + '<div class="row"><h1 class="grow">' + esc(r.title) + '</h1>' + (r.down ? '<span class="badge bad">Taken down</span>' : r.listed ? '<span class="badge ok">In the Store</span>' : '<span class="badge">Draft</span>') + '</div>'
     + (r.down ? '<p class="msg bad">Compass took this release down' + (r.down.note ? ': ' + esc(r.down.note) : '') + '. Contact support to put it back.</p>' : '')
     + '<div class="busy" id="busy" role="status" hidden></div><div class="msg" id="msg" role="status"></div>'
-    + '<div class="card edit"><div><div class="cv" style="' + (r.cover ? 'background-image:url(&quot;' + esc(r.cover) + '&quot;)' : '') + '"></div><button class="sm" data-a="cover">' + (r.cover ? 'Change cover' : 'Add cover') + '</button><input type="file" id="cover-f" accept="image/jpeg,image/png,image/webp" hidden></div>'
+    + '<div class="card edit"><div><div class="cv" style="' + (r.cover ? 'background-image:url(&quot;' + esc(r.cover) + '&quot;)' : '') + '"></div><button class="sm" data-a="cover">' + (r.cover ? 'Change cover' : 'Add cover') + '</button><input type="file" id="cover-f" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>'
     + '<div><label for="e-title">Title</label><input id="e-title" maxlength="200" value="' + esc(r.title) + '"><label for="e-artist">Artist name</label><input id="e-artist" maxlength="200" value="' + esc(r.artist) + '">'
     + '<label for="e-released">Release date <span class="faint small">(optional: the day it came out or comes out, e.g. 2001-09-11)</span></label><input id="e-released" type="date" min="1900-01-01" max="2099-12-31" value="' + esc(r.released || '') + '">'
     + '<div class="two"><div><label for="e-price">Price (USD)</label><input id="e-price" inputmode="decimal" value="' + (r.free ? '' : (r.price / 100).toFixed(2)) + '"' + (r.free ? ' disabled' : '') + '></div><div><label for="e-size">Copies (empty = unlimited)</label><input id="e-size" inputmode="numeric" value="' + (r.size == null ? '' : r.size) + '"></div></div>'
@@ -206,7 +206,7 @@ var ACT = {
 };
 function move(i, d) { var r = rel(), au = (r.files || []).filter(function (f) { return AUDIO.test(f); }), j = i + d; if (j < 0 || j >= au.length) return; var t = au[i]; au[i] = au[j]; au[j] = t; var n = 0;
   guard('Saving the order…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/tracklist', { body: { order: (r.files || []).map(function (f) { return AUDIO.test(f) ? au[n++] : f; }) } }); await reload(); drawEdit(); }); }
-async function doCover(f) { if (f.size > 8e6) return say('Keep the cover under 8 MB', true); var r = rel(); guard('Uploading the cover…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/cover', { body: { data: await dataUrl(f) } }); await reload(); drawEdit(); say('Cover saved'); }); }
+async function doCover(f) { if (f.type === 'image/gif' ? f.size > 15e6 : f.size > 8e6) return say(f.type === 'image/gif' ? 'GIF covers can be up to 15 MB' : 'Keep the cover under 8 MB', true); var r = rel(); guard('Uploading the cover…', async function () { await api('/v1/me/releases/' + encodeURIComponent(r.id) + '/cover', { body: { data: await dataUrl(f) } }); await reload(); drawEdit(); say('Cover saved'); }); }
 async function uploadSong(id, f, name, J, label) { // f: a File or Blob (a zip entry is a slice of the zip: nothing is copied); sent as raw bytes, 5 MiB at a time
   var base = '/v1/me/releases/' + encodeURIComponent(id), P = 5 * 1024 * 1024, sig = J && J.ac.signal, q = function (o) { return '?' + Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); }; name = name || f.name;
   if (f.size <= 8e6) { busy((label || name) + '…'); return api(base + '/file' + q({ name: name }), { raw: f, signal: sig }); }
@@ -301,7 +301,7 @@ async function readZip(file, J) {
   var tl = null; for (var i = 0; i < txts.length && !tl; i++) { var b = txts[i].name.split('/').pop(); if (/(track|song|playlist|release|album|info|meta)/i.test(b)) { busy('Reading ' + b + '…'); try { tl = tracklistOf(await (await zipBlob(z, txts[i], '', J)).text(), /\.json$/i.test(b)); } catch (er) { J.check(); notes.push(b + " couldn't be read."); } } }
   J.check(); var cover = null; if (imgs.length) { // pick by name and size from the zip's directory; only the chosen picture is read
     var best = null; imgs.forEach(function (e) { var want = /^(cover|folder|front|artwork|album|art)\b/i.test(e.name.split('/').pop()); if (!best || (want && !best.want) || (want === best.want && e.size > best.e.size)) best = { e: e, want: want }; });
-    try { cover = { name: best.e.name, blob: await zipBlob(z, best.e, /\.png$/i.test(best.e.name) ? 'image/png' : /\.webp$/i.test(best.e.name) ? 'image/webp' : 'image/jpeg', J) }; } catch (er) { J.check(); notes.push(er.message); } }
+    try { cover = { name: best.e.name, blob: await zipBlob(z, best.e, /\.png$/i.test(best.e.name) ? 'image/png' : /\.webp$/i.test(best.e.name) ? 'image/webp' : /\.gif$/i.test(best.e.name) ? 'image/gif' : 'image/jpeg', J) }; } catch (er) { J.check(); notes.push(er.message); } }
   var songs = []; for (var s = 0; s < audio.length; s++) { J.check(); var e = audio[s], base = e.name.split('/').pop(), x = { path: e.name, ent: e, ext: (base.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase(), size: e.size };
     x.num = (/^\s*(\d{1,3})\b/.exec(base) || [])[1] ? +/^\s*(\d{1,3})\b/.exec(base)[1] : 0; x.fname = base.replace(/\.[^.]+$/, '').replace(/^\s*\d{1,3}\s*[-.)_]*\s*/, '').replace(/_/g, ' ').trim() || base.replace(/\.[^.]+$/, '');
     if (x.ext === 'mp3' && x.size) { busy('Reading the songs: ' + (s + 1) + ' of ' + audio.length + '…'); try { var hd = new Uint8Array(await zipHead(z, e, 10)), tsz = hd.length === 10 && hd[0] === 73 ? ((hd[6] & 127) << 21) | ((hd[7] & 127) << 14) | ((hd[8] & 127) << 7) | (hd[9] & 127) : 0;
@@ -349,7 +349,7 @@ async function impGo() {
     if (meta && T.trim() && A.trim()) { busy('Saving the title and artist…'); await api(base, { body: { title: T.trim(), artist: A.trim() } }); }
     var have = (r.files || []).filter(function (f) { return AUDIO.test(f); }).length, note = [];
     if (I.src === 'zip') {
-      if (cov) { busy('Uploading the cover…'); var cb = I.cover.blob; if (cb.size > 7.5e6) cb = await shrink(cb); await api(base + '/cover', { body: { data: await dataUrl(cb) } }); }
+      if (cov) { busy('Uploading the cover…'); var cb = I.cover.blob; if (cb.size > (cb.type === 'image/gif' ? 15e6 : 7.5e6)) { if (cb.type === 'image/gif') throw new Error('GIF covers can be up to 15 MB'); cb = await shrink(cb); } await api(base + '/cover', { body: { data: await dataUrl(cb) } }); }
       var J = job(), done = 0; // one song at a time, straight from the zip; Cancel stops after what is already sent
       try { for (var i = 0; i < use.length; i++) { J.check(); var s = use[i], lab = 'Uploading ' + s.title + ' (' + (i + 1) + ' of ' + use.length + ')', nm = String(have + i + 1).padStart(2, '0') + ' ' + (nm1(s.title).slice(0, 120) || 'Song') + '.' + s.ext;
           busy(lab + '…'); await uploadSong(r.id, await zipBlob(I.zip, s.ent, '', J), nm, J, lab); done++; } }

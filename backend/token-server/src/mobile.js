@@ -1537,41 +1537,59 @@ function items() { const out = [], cols = (st.cloud && st.cloud.cols) || [], inF
 const sorted = L => { const by = st.sort; return [...L].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (by === 'name' ? a.title.localeCompare(b.title) : by === 'artist' ? (a.sub || '').localeCompare(b.sub || '') : (b.when || 0) - (a.when || 0))); };
 /* covers (as in the desktop app): what is shown is a display copy (webp, or jpeg where the browser can't make webp) at the size it is shown, made once in this browser
    from the full file and kept (Cache API), and decoded ahead in memory (newest DC.max). The full file is only fetched to make the copy, or to download it. */
-const DC = { mem: new Map(), q: new Map(), max: 90, run: 0, wait: [] };
+const DC = { mem: new Map(), q: new Map(), max: 90, run: 0, wait: [], own: new Set() };
 const dcPx = el => { const w = (el.offsetWidth || 160) * Math.min(3, devicePixelRatio || 1); return w <= 256 ? 256 : w <= 512 ? 512 : 1024; };
 const dcId = u => { const L = st.clinks || {}; for (const k in L) if (L[k] === u) return 'k:' + k; return u; }; /* cloud links change, the cover id they point at does not */
 function dcUrlOf(el) { const s = el.style.backgroundImage || '', i = s.indexOf('url('); if (i < 0) return ''; let u = s.slice(i + 4, s.indexOf(')', i)).trim(); if (u[0] === '"' || u[0] === "'") u = u.slice(1, -1); return u; }
 const dcSlot = () => new Promise(r => { if (DC.run < 2) { DC.run++; r(); } else DC.wait.push(r); }); /* two copies made at once at most: phones have little memory */
 const dcFree = () => { const n = DC.wait.shift(); if (n) n(); else DC.run--; };
 async function dcMake(id, u, px) {
-  const ck = location.origin + '/__dc/' + px + '/' + encodeURIComponent(id); let c = null, r = null, b = null;
-  try { c = await caches.open('dc1'); r = await c.match(ck); if (r && !id.startsWith('k:') && Date.now() - (+r.headers.get('x-made') || 0) > 6 * 3600e3) r = null; if (r) b = await r.blob(); } catch (e) { }
+  const ck = location.origin + '/__dc/' + px + '/' + encodeURIComponent(id); let c = null, r = null, b = null, gif = false;
+  try { c = await caches.open('dc1'); r = await c.match(ck); if (r && !id.startsWith('k:') && Date.now() - (+r.headers.get('x-made') || 0) > 6 * 3600e3) r = null; if (r) { b = await r.blob(); if (r.headers.get('x-gif') === '1') GIFC.ids.add(id); } } catch (e) { }
   if (!b) { await dcSlot();
-    try { const hd = u.indexOf('/v1/store/') > 0 && auth.currentUser ? { headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken() } } : undefined, rs = await fetch(u, hd); if (!rs.ok) throw new Error('cover ' + rs.status); const full = await rs.blob(), bm = await createImageBitmap(full), k = Math.min(1, px / Math.min(bm.width, bm.height)), w = Math.max(1, Math.round(bm.width * k)), h = Math.max(1, Math.round(bm.height * k));
+    try { const hd = u.indexOf('/v1/store/') > 0 && auth.currentUser ? { headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken() } } : undefined, rs = await fetch(u, hd); if (!rs.ok) throw new Error('cover ' + rs.status); const full = await rs.blob(); if (await gifMagic(full)) { gif = true; GIFC.ids.add(id); } /* a GIF cover: this copy is its first frame (still); the file itself is kept and shown only while its song plays */ const bm = await createImageBitmap(full), k = Math.min(1, px / Math.min(bm.width, bm.height)), w = Math.max(1, Math.round(bm.width * k)), h = Math.max(1, Math.round(bm.height * k));
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bm, 0, 0, w, h); bm.close && bm.close();
       b = await new Promise(res => cv.toBlob(res, 'image/webp', .9)); if (!b || b.type !== 'image/webp') b = await new Promise(res => cv.toBlob(res, 'image/jpeg', .9)); cv.width = cv.height = 0;
     } finally { dcFree(); }
-    if (!b) throw new Error('no copy'); if (c) c.put(ck, new Response(b, { headers: { 'content-type': b.type, 'x-made': String(Date.now()) } })).catch(() => {}); }
-  const url = URL.createObjectURL(b), im = new Image(); im.src = url; try { await im.decode(); } catch (e) { URL.revokeObjectURL(url); throw e; } return { url, im };
+    if (!b) throw new Error('no copy'); if (c && !/^blob:/.test(u)) c.put(ck, new Response(b, { headers: { 'content-type': b.type, 'x-made': String(Date.now()), ...(gif ? { 'x-gif': '1' } : {}) } })).catch(() => {}); }
+  const url = URL.createObjectURL(b), im = new Image(); im.src = url; try { await im.decode(); } catch (e) { URL.revokeObjectURL(url); throw e; } DC.own.add(url); return { url, im };
 }
 function dcGet(id, u, px) { const k = px + '|' + id, e = DC.mem.get(k); if (e) { DC.mem.delete(k); DC.mem.set(k, e); return Promise.resolve(e); }
   if (!DC.q.has(k)) DC.q.set(k, dcMake(id, u, px).then(e => { DC.q.delete(k); DC.mem.set(k, e); dcTrim(); return e; }, er => { DC.q.delete(k); throw er; })); return DC.q.get(k); }
 function dcTrim() { if (DC.mem.size <= DC.max) return; const used = new Set([...document.querySelectorAll('[data-dck]')].map(e => e.dataset.dck));
-  for (const [k, e] of [...DC.mem]) { if (DC.mem.size <= DC.max) break; if (used.has(k)) continue; DC.mem.delete(k); URL.revokeObjectURL(e.url); e.im.src = ''; } }
+  for (const [k, e] of [...DC.mem]) { if (DC.mem.size <= DC.max) break; if (used.has(k)) continue; DC.mem.delete(k); DC.own.delete(e.url); URL.revokeObjectURL(e.url); e.im.src = ''; } }
+/* GIF covers: a cover that is a GIF is kept as the original file everywhere (upload, cloud, sync). The display copies above are its first frame, so it is
+   still in lists, grids and pages; only the cover of the song that is playing right now shows the file itself, so it moves. Paused, ended, another
+   song, or "reduce motion" on: still again. Discs and vinyl (3D and flat) never move: they use the copy. */
+const GIFC = { ids: new Set(), on: new Set(), t: 0 };
+async function gifMagic(b) { try { const h = new Uint8Array(await b.slice(0, 4).arrayBuffer()); return h[0] === 71 && h[1] === 73 && h[2] === 70 && h[3] === 56; } catch (e) { return false; } }
+const GIF_MAX = 15 * 1048576, GIF_BIG = 'That GIF is too big. GIF covers can be up to 15 MB.';
+async function gifStill(blob) { const bm = await createImageBitmap(blob), k = Math.min(1, 1024 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * k)); cv.height = Math.max(1, Math.round(bm.height * k)); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); bm.close && bm.close();
+  const b = await new Promise(r => cv.toBlob(r, 'image/webp', .9)); return URL.createObjectURL(b); }
+const gifUrl = st => { const i = String(st || '').indexOf('url('); if (i < 0) return ''; let u = st.slice(i + 4, st.indexOf(')', i)).trim(); if (u[0] === '"' || u[0] === "'") u = u.slice(1, -1); return u; };
+function gifPlaying() { const out = new Set(); try { if (Q.i < 0 || !Q.list[Q.i] || A.paused || A.ended || matchMedia('(prefers-reduced-motion: reduce)').matches) return out;
+  for (let u of [Q.t && Q.t.cover, gifUrl(Q.t && Q.t.art), gifUrl(Q.list[Q.i].art)]) { if (!u) continue; if (u[0] === '/' && u[1] !== '/') u = location.origin + u; out.add(dcId(u)); } } catch (e) { } return out; }
+function gifSoon() { if (!GIFC.t) GIFC.t = requestAnimationFrame(gifSync); }
+function gifSync() { GIFC.t = 0; if (!GIFC.ids.size && !GIFC.on.size) return; const live = gifPlaying();
+  document.querySelectorAll('[data-dcu]').forEach(el => { const id = dcId(el.dataset.dcu), want = GIFC.ids.has(id) && live.has(id) && !el.closest('.disc, .ring, .dsw-disc, .jc, #cd, [data-still]');
+    if (want && !el.dataset.gifon) { el.dataset.gifon = '1'; GIFC.on.add(el); el.style.backgroundImage = 'url("' + el.dataset.dcu + '")'; }
+    else if (!want && el.dataset.gifon) { delete el.dataset.gifon; GIFC.on.delete(el); dcEl(el); } });
+  GIFC.on.forEach(el => { if (!el.isConnected) GIFC.on.delete(el); }); }
+['play', 'playing', 'pause', 'ended', 'emptied', 'loadstart'].forEach(ev => A.addEventListener(ev, gifSoon)); try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', gifSoon); } catch (e) { }
 const dcWarmSoon = () => { clearTimeout(dcWarm.t); dcWarm.t = setTimeout(dcWarm, 400); };
 function dcWarm() { const L = st.clinks || {}, us = Object.keys(L).filter(k => k.indexOf('art:') === 0).map(k => L[k]); (st.mine || []).forEach(t => us.push(location.origin + coverUrl(t.release))); (st.store || []).forEach(r => { if (r.cover) us.push(location.origin + r.cover); });
   let i = 0; const next = () => { if (i >= us.length) return; const u = us[i++], id = dcId(u); Promise.all([256, 512].map(px => dcGet(id, u, px).catch(() => {}))).then(() => (window.requestIdleCallback || setTimeout)(next)); }; next(); next(); } /* every cover is made and decoded ahead, so pages open with their pictures already there */
 function dcEl(el) {
-  let u = dcUrlOf(el); if (u && u[0] === '/' && u[1] !== '/') u = location.origin + u; /* Store covers are same-site paths; unlisted ones need the owner's sign-in */ if (!/^https?:/.test(u) || el.dataset.dcno === u) return; /* already a copy, or the copy failed: the original stays */
+  let u = dcUrlOf(el); if (u && u[0] === '/' && u[1] !== '/') u = location.origin + u; /* Store covers are same-site paths; unlisted ones need the owner's sign-in */ if (!/^(https?|blob):/.test(u) || DC.own.has(u)) return; if (el.dataset.gifon) { if (u === el.dataset.dcu) return; delete el.dataset.gifon; GIFC.on.delete(el); } el.dataset.dcu = u; if (el.dataset.dcno === u) return; /* already a copy, or the copy failed: the original stays */
   const id = dcId(u), px = dcPx(el), k = px + '|' + id, e = DC.mem.get(k); el.dataset.dck = k;
   if (e) { DC.mem.delete(k); DC.mem.set(k, e); el.style.backgroundImage = 'url("' + e.url + '")'; return; } /* decoded already: shows in this frame */
   /* no copy yet: the original stays on screen (never a blank); the copy replaces it once ready */
-  dcGet(id, u, px).then(x => { if (el.dataset.dck !== k || !el.isConnected) return; el.style.backgroundImage = 'url("' + x.url + '")'; })
+  dcGet(id, u, px).then(x => { if (el.dataset.dck !== k || !el.isConnected || el.dataset.gifon) return; el.style.backgroundImage = 'url("' + x.url + '")'; gifSoon(); })
     .catch(() => { if (el.dataset.dck !== k) return; el.dataset.dcno = u; });
 }
 const dcScan = n => { if (!(n instanceof Element)) return; if (n.style && n.style.backgroundImage) dcEl(n); n.querySelectorAll('[style*="background-image"]').forEach(dcEl); };
 /* runs before the browser draws what was just put on the page, so originals are swapped out before they load */
-new MutationObserver(ms => { for (const m of ms) { if (m.type === 'attributes') dcScan(m.target); else m.addedNodes.forEach(dcScan); } }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
+new MutationObserver(ms => { for (const m of ms) { if (m.type === 'attributes') dcScan(m.target); else m.addedNodes.forEach(dcScan); } if (GIFC.ids.size) gifSoon(); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
 function artHTML(x, cls) { if (x.kind === 'folder') return fArt(colOf(x.id), cls); /* bh-folders: its icon, or its projects' covers */ if (x.sealed) return '<span class="' + cls + ' sealed" style="' + x.art + '"><i class="sealwrap"></i><i class="sealtag">New · Sealed</i></span>'; /* sealed: wrapped, with its badge */ return '<span class="' + cls + '" style="' + x.art + '">' + (x.off ? '<i class="dlb" title="On your computer, not uploaded to the cloud">' + I.dl + '</i>' : '') + '</span>'; }
 function cardHTML(x) { const sub = (x.pin ? I.pin : '') + (x.live ? '<i class="co-b lv-b' + (x.loff ? ' off' : '') + '" title="Live album">Live</i>' : x.co ? '<i class="co-b" title="Collaboration">Collab</i>' : '') + '<span>' + esc(x.sub || '') + '</span>' + (x.sealed && st.layout === 'list' ? '<span class="sealtxt">· New · Sealed</span>' : '') + (x.hidden ? '<span class="unhide" role="button" tabindex="0" data-unhide="' + esc(x.id) + '">Unhide</span>' : ''), key = 'data-k="' + x.kind + ':' + esc(x.id) + '"';
   const dk = (x.kind === 'col' || x.kind === 'folder') && fDragOk(colOf(x.id)) ? ' draggable="true" data-fdrag="' + esc(x.id) + '" data-fdrop="' + esc(x.id) + '"' : ''; /* bh-folders: drag onto another to make a folder */
@@ -3845,7 +3863,7 @@ const edNewBtn = () => auth.currentUser && edWide() ? '<button class="btn pw-new
 
 /* ---------- Cover window: the project's covers on the left, a big preview, Upload / Camera / Featured, Done ---------- */
 const CV = { c: null, items: [], sel: 0, removed: new Set(), cam: null, hasCam: false, feat: false, busy: false, opt: false };
-const cvStyle = x => !x ? '' : x.kind === 'grad' ? colArt({ h1: CV.c.h1, h2: CV.c.h2 }) : x.kind === 'new' ? "background-image:url('" + x.url + "')" : (st.clinks || {})['art:' + x.id] ? "background-image:url('" + st.clinks['art:' + x.id] + "')" : '';
+const cvStyle = x => !x ? '' : x.kind === 'grad' ? colArt({ h1: CV.c.h1, h2: CV.c.h2 }) : x.kind === 'new' ? (x.gif ? (x.still ? "background-image:url('" + x.still + "')" : '') : "background-image:url('" + x.url + "')") : (st.clinks || {})['art:' + x.id] ? "background-image:url('" + st.clinks['art:' + x.id] + "')" : '';
 const PRESETS = [['#7da2ff', '#e7b6ff'], ['#0b0f17', '#3a7be0'], ['#ff8a65', '#7b1fa2'], ['#1b2236', '#78bcff'], ['#f4f4f2', '#9aa3ae'], ['#16a085', '#0b3d2e'], ['#f5a623', '#d0021b'], ['#121214', '#4a4a50']];
 async function edCoverOpen(c) { cvCamStop(); Object.assign(CV, { c, feat: false, busy: false, opt: false, removed: new Set() });
   CV.items = [...(c.covers || [])].reverse().map(x => ({ kind: 'cloud', id: x.id, added: x.added })); if (!c.cover || !(c.covers || []).length) CV.items.push({ kind: 'grad' }) /* the colour cover is offered only while the project has no picture cover */; CV.sel = Math.max(0, CV.items.findIndex(x => x.kind === 'cloud' && x.id === c.cover)); if (!c.cover) CV.sel = CV.items.length - 1;
@@ -3871,9 +3889,9 @@ function cvPaint() { const m = $('#cvm'); if (!m || m.hidden) return; const cur 
   m.querySelectorAll('[data-cvop]').forEach(b => b.onclick = () => cvOption(b.dataset.cvop));
   m.querySelectorAll('[data-cvp]').forEach(b => b.onclick = async () => { const p = PRESETS[+b.dataset.cvp]; cvAdd(await cvGrad(p[0], p[1])); });
   m.querySelectorAll('[data-cvo]').forEach(b => b.onclick = async () => { try { const r = await fetch(st.clinks['art:' + b.dataset.cvo]); if (!r.ok) throw new Error('That cover didn’t load'); cvAdd(await edSquare(await r.blob())); } catch (e) { $('#cverr').textContent = e.message; } }); }
-function cvAdd(blob) { CV.items.unshift({ kind: 'new', blob, url: URL.createObjectURL(blob), added: Date.now() }); CV.sel = 0; CV.feat = false; CV.opt = false; cvPaint(); }
-async function cvFile(f) { if (String(f.type).indexOf('image/') !== 0) return; if (f.size > 40e6) { const e = $('#cverr'); if (e) e.textContent = 'That image is too big (over 40 MB).'; return; } try { cvAdd(await edSquare(f)); } catch (e) { const er = $('#cverr'); if (er) er.textContent = "Couldn't read that image"; } }
-async function edSquare(blob, max = 2000) { const bm = await createImageBitmap(blob), s = Math.min(bm.width, bm.height), n = Math.min(s, max), cv = document.createElement('canvas'); cv.width = cv.height = n;
+function cvAdd(blob) { const it = { kind: 'new', blob, url: URL.createObjectURL(blob), added: Date.now(), gif: blob.type === 'image/gif' }; CV.items.unshift(it); if (it.gif) gifStill(blob).then(u => { it.still = u; if ($('#cvm') && !$('#cvm').hidden) cvPaint(); }).catch(() => {}); CV.sel = 0; CV.feat = false; CV.opt = false; cvPaint(); }
+async function cvFile(f) { if (String(f.type).indexOf('image/') !== 0) return; if ((f.type === 'image/gif' || await gifMagic(f)) && f.size > GIF_MAX) { const e = $('#cverr'); if (e) e.textContent = GIF_BIG; return; } if (f.size > 40e6) { const e = $('#cverr'); if (e) e.textContent = 'That image is too big (over 40 MB).'; return; } try { cvAdd(await edSquare(f)); } catch (e) { const er = $('#cverr'); if (er) er.textContent = "Couldn't read that image"; } }
+async function edSquare(blob, max = 2000) { if (blob.type === 'image/gif' || await gifMagic(blob)) return blob.type === 'image/gif' ? blob : new Blob([blob], { type: 'image/gif' }); /* a GIF stays the file it is (a canvas would make it a still picture) */ const bm = await createImageBitmap(blob), s = Math.min(bm.width, bm.height), n = Math.min(s, max), cv = document.createElement('canvas'); cv.width = cv.height = n;
   cv.getContext('2d').drawImage(bm, (bm.width - s) / 2, (bm.height - s) / 2, s, s, 0, 0, n, n); if (bm.close) bm.close(); return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("Couldn't read that image")), blob.type === 'image/png' ? 'image/png' : 'image/jpeg', .92)); } /* centre square, at most 2000 px */
 function cvGrad(a, b) { const cv = document.createElement('canvas'); cv.width = cv.height = 1400; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 1400, 1400); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 1400, 1400); return new Promise(res => cv.toBlob(res, 'image/jpeg', .92)); }
 async function cvCam() { if (CV.cam) { const v = $('#cvvid'), w = v.videoWidth, h = v.videoHeight, s = Math.min(w, h); if (!s) return; const n = Math.min(s, 2000), cv = document.createElement('canvas'); cv.width = cv.height = n; const x = cv.getContext('2d'); x.translate(n, 0); x.scale(-1, 1); x.drawImage(v, (w - s) / 2, (h - s) / 2, s, s, 0, 0, n, n); cvCamStop(); cv.toBlob(b => b && cvAdd(b), 'image/jpeg', .92); return; }
@@ -3882,7 +3900,7 @@ function cvCamStop() { if (CV.cam) CV.cam.getTracks().forEach(t => t.stop()); CV
 function cvClose() { cvCamStop(); const m = $('#cvm'); if (m) { m.hidden = true; m.innerHTML = ''; } CV.busy = false; }
 async function cvOption(k) { const cur = CV.items[CV.sel]; CV.opt = false; if (!cur) return cvPaint();
   if (k === 'set') return cvDone();
-  if (k === 'dl') { try { const url = cur.kind === 'new' ? cur.url : cur.kind === 'grad' ? URL.createObjectURL(await cvGradOf(CV.c)) : (await links(['art:' + cur.id], true))['art:' + cur.id]; await saveFile(url, (CV.c.name || 'cover').replace(/[^A-Za-z0-9 _.-]/g, '') + ' cover.jpg'); } catch (e) { toast(e.message); } return cvPaint(); }
+  if (k === 'dl') { try { const url = cur.kind === 'new' ? cur.url : cur.kind === 'grad' ? URL.createObjectURL(await cvGradOf(CV.c)) : (await links(['art:' + cur.id], true))['art:' + cur.id]; await saveFile(url, (CV.c.name || 'cover').replace(/[^A-Za-z0-9 _.-]/g, '') + ' cover.' + (cur.kind === 'new' ? (cur.gif ? 'gif' : 'jpg') : GIFC.ids.has(dcId(url)) ? 'gif' : 'jpg')); } catch (e) { toast(e.message); } return cvPaint(); }
   if (k === 'rm') { if (cur.kind === 'grad') { if (CV.items.filter(x => x.kind !== 'grad' && !(x.kind === 'cloud' && CV.removed.has(x.id))).length) { CV.items.splice(CV.sel, 1); CV.sel = Math.max(0, CV.items.findIndex(x => !(x.kind === 'cloud' && CV.removed.has(x.id)))); } return cvPaint(); } /* the colour cover can be removed while another cover exists */ if (cur.kind === 'new') CV.items.splice(CV.sel, 1); else CV.removed.add(cur.id); CV.sel = Math.max(0, CV.items.findIndex(x => !(x.kind === 'cloud' && CV.removed.has(x.id)))); cvPaint(); } }
 const cvGradOf = c => cvGrad('hsl(' + ((c.h1 || 200) % 360) + ',45%,35%)', 'hsl(' + ((c.h2 || 260) % 360) + ',45%,22%)');
 async function cvDone() { const c = CV.c, cur = CV.items[CV.sel]; if (CV.busy) return; CV.busy = true; CV.opt = false; cvCamStop(); cvPaint();
@@ -3992,7 +4010,7 @@ function fIconClose() { const m = $('#fim'); if (m) { m.hidden = true; m.innerHT
 function fIconPaint() { const m = $('#fim'), f = FIM.f; if (!m || m.hidden || !f) return; const ic = FIM.icon, sym = ic ? (ic.kind === 'emoji' ? 'e:' + ic.e : ic.kind === 'glyph' ? 'g:' + ic.g : '') : '', L = st.clinks || {};
   const pics = fIconPics(f).filter(id => L['art:' + id]), cap = !ic ? 'Its projects’ covers' : ic.kind === 'cover' ? (FIM.blob ? 'New picture · saved when you press Done' : 'Picture') : ic.kind === 'emoji' ? 'Emoji on colour' : 'Symbol on colour';
   m.innerHTML = '<div class="cvm-box fim-box" role="dialog" aria-modal="true" aria-labelledby="fimh"><div class="cvm-h"><h2 id="fimh">Folder icon</h2><button class="ib rb" id="fimx" aria-label="Close">' + I.x + '</button></div>'
-    + '<div class="fim-main"><div>' + fArt(f, 'fim-pv', ic, ic && ic.kind === 'cover' && FIM.blob ? FIM.url : null) + '<p class="fim-cap"><b>' + esc(f.name) + '</b>' + esc(cap) + '</p></div><div class="fim-opts">'
+    + '<div class="fim-main"><div>' + fArt(f, 'fim-pv', ic, ic && ic.kind === 'cover' && FIM.blob ? (FIM.pv || FIM.url) : null) + '<p class="fim-cap"><b>' + esc(f.name) + '</b>' + esc(cap) + '</p></div><div class="fim-opts">'
     + '<p class="lab">Colour</p><div class="fim-cols" role="radiogroup" aria-label="Colour">' + FCOLORS.map(c => { const on = !!(ic && ic.color === c); return '<button class="fim-col' + (on ? ' on' : '') + '" data-fimc="' + c + '" role="radio" aria-checked="' + on + '" aria-label="Colour ' + c + '" style="--c:' + c + '"></button>'; }).join('') + '</div>'
     + '<p class="lab">Emoji</p><div class="fim-emo">' + FEMOJI.map(e => '<button class="fim-e' + (sym === 'e:' + e ? ' on' : '') + '" data-fime="' + e + '" aria-label="' + e + '">' + e + '</button>').join('') + '<input class="fim-in" id="fimtype" maxlength="8" placeholder="Type one" aria-label="Type an emoji" autocomplete="off"></div>'
     + '<p class="lab">Symbol</p><div class="fim-gl">' + Object.keys(FPATHS).map(g => '<button class="fim-g' + (sym === 'g:' + g ? ' on' : '') + '" data-fimg="' + g + '" aria-label="' + g + '" title="' + g.charAt(0).toUpperCase() + g.slice(1) + '">' + fglyph(g, 24) + '</button>').join('') + '</div>'
@@ -4006,12 +4024,12 @@ function fIconPaint() { const m = $('#fim'), f = FIM.f; if (!m || m.hidden || !f
   m.querySelectorAll('[data-fimg]').forEach(b => b.onclick = () => set({ kind: 'glyph', g: b.dataset.fimg, color: color() }));
   m.querySelectorAll('[data-fimp]').forEach(b => b.onclick = () => set({ kind: 'cover', id: b.dataset.fimp }));
   const t = $('#fimtype'); t.onchange = () => { const v = [...t.value.trim()].slice(0, 2).join(''); if (v) set({ kind: 'emoji', e: v, color: color() }); }; t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); t.blur(); } }; }
-async function fIconFile(fl) { if (String(fl.type).indexOf('image/') !== 0) return; if (fl.size > 40e6) { const e = $('#fimerr'); if (e) e.textContent = 'That image is too big (over 40 MB).'; return; }
-  try { const b = await edSquare(fl, 1400); if (FIM.url) URL.revokeObjectURL(FIM.url); FIM.blob = b; FIM.url = URL.createObjectURL(b); FIM.icon = { kind: 'cover', id: 'new' }; fIconPaint(); } catch (e) { const er = $('#fimerr'); if (er) er.textContent = 'Couldn’t read that image'; } }
+async function fIconFile(fl) { if (String(fl.type).indexOf('image/') !== 0) return; if ((fl.type === 'image/gif' || await gifMagic(fl)) && fl.size > GIF_MAX) { const e = $('#fimerr'); if (e) e.textContent = GIF_BIG; return; } if (fl.size > 40e6) { const e = $('#fimerr'); if (e) e.textContent = 'That image is too big (over 40 MB).'; return; }
+  try { const b = await edSquare(fl, 1400); if (FIM.url) URL.revokeObjectURL(FIM.url); FIM.blob = b; FIM.url = URL.createObjectURL(b); FIM.pv = b.type === 'image/gif' ? await gifStill(b) : null; FIM.icon = { kind: 'cover', id: 'new' }; fIconPaint(); } catch (e) { const er = $('#fimerr'); if (er) er.textContent = 'Couldn’t read that image'; } }
 async function fIconDone() { const f = FIM.f; if (!f || FIM.busy) return; let ic = FIM.icon;
   if (JSON.stringify(ic || null) === JSON.stringify(f.icon || null) && !FIM.blob) return fIconClose();
   FIM.busy = true; fIconPaint();
-  try { if (ic && ic.kind === 'cover' && FIM.blob) { const id = edId(); await edXhr(null, 'PUT', '/v1/cloud/file/' + encodeURIComponent('art:' + id), FIM.blob, 'image/jpeg'); await links(['art:' + id], true).catch(() => {}); ic = { kind: 'cover', id }; api('/v1/cloud').then(x => { st.cinfo = x; }).catch(() => {}); } /* the picture goes up first, like a cover */
+  try { if (ic && ic.kind === 'cover' && FIM.blob) { const id = edId(); await edXhr(null, 'PUT', '/v1/cloud/file/' + encodeURIComponent('art:' + id), FIM.blob, FIM.blob.type || 'image/jpeg'); await links(['art:' + id], true).catch(() => {}); ic = { kind: 'cover', id }; api('/v1/cloud').then(x => { st.cinfo = x; }).catch(() => {}); } /* the picture goes up first, like a cover */
     edOp({ op: 'setFolderIcon', folderId: f.id, icon: ic || null }); fIconClose(); render(); }
   catch (e) { FIM.busy = false; fIconPaint(); const er = $('#fimerr'); if (er) er.textContent = edErrText(e); report('web-folder-icon', e); } }
 /* ---------- drag and drop: onto a project makes a folder with both, onto a folder puts it in, onto the bar (or Library) takes it out ---------- */
