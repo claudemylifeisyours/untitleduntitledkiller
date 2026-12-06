@@ -143,10 +143,10 @@ struct AlbumView: View {
         // the album was deleted (here or on another device): leave its page instead of showing it blank
         .onChange(of: col == nil) { _, gone in if gone, case .col = ref { dismiss() } }
         .onDisappear { Wash.shared.open(nil) }
-        .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet() }
+        .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet().menuDetents() }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
         .sheet(isPresented: Binding(get: { ownedMenu != nil }, set: { if !$0 { ownedMenu = nil } })) {
-            Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet() }
+            Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet().menuDetents() }
     }
 
     /// The project's folders under the tracklist: Demos (its Undesignated songs marked Demo: recordings land here, and the

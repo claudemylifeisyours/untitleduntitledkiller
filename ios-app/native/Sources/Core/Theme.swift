@@ -330,3 +330,5 @@ struct SheetBackground: ViewModifier {
     func body(content: Content) -> some View { content.presentationBackground(t.clear ? t.solid : t.panel) }
 }
 extension View { func compassSheet() -> some View { modifier(SheetBackground()) } }
+/// Menus open at half the screen and snap there; pulled up, they go full height (owner).
+extension View { func menuDetents() -> some View { presentationDetents([.medium, .large]).presentationDragIndicator(.visible) } }

@@ -357,7 +357,7 @@ struct AlbumMenuButton: View {
             if big { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42)) }
             // a 44-point target that takes the old 28 points in the card's layout
             else { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).padding(-8).accessibilityLabel("More") }
-        }.sheet(isPresented: $open) { AlbumMenu(ref: ref).compassSheet() }
+        }.sheet(isPresented: $open) { AlbumMenu(ref: ref).compassSheet().menuDetents() }
     }
 }
 
@@ -453,6 +453,9 @@ extension AlbumMenu {
     func arrangeRows(_ c: Col) -> [MenuRow] {
         var rows: [MenuRow] = []
         if !lib.guest { rows.append(MenuRow(sym: "dot.radiowaves.left.and.right", title: "Distribute", chevron: true, soon: true)) }
+        // Archive (owner): any project or album goes to Archived as it is, and comes back from there
+        rows.append(MenuRow(sym: c.archived == true ? "tray.and.arrow.up" : "archivebox", title: c.archived == true ? "Restore from Archived" : "Archive") {
+            Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": c.archived != true]) } })
         rows.append(MenuRow(sym: c.pinned == true ? "pin.slash" : "pin", title: c.pinned == true ? "Unpin" : "Pin to the top") {
             Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } })
         rows.append(MenuRow(sym: "arrow.up.arrow.down", title: "Sort", chevron: true, soon: true))

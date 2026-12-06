@@ -160,6 +160,7 @@ struct RawLibrary {
         case "renameProject": if let c, let n = o["name"] as? String { cols[c]["name"] = n }
         case "renameFolder": if let f = ci(o["folderId"]), let n = o["name"] as? String { cols[f]["name"] = n }
         case "pinProject": if let c { cols[c]["pinned"] = (o["on"] as? Bool) == true }
+        case "archiveProject": if let c { if (o["on"] as? Bool) == true { unparent(c); cols[c]["archived"] = true } else { cols[c].removeValue(forKey: "archived") } }
         case "deleteProject":
             guard let c else { return [] }
             let gone = cols.remove(at: c), gid = gone["id"] as? String ?? ""

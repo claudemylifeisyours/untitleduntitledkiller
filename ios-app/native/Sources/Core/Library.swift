@@ -159,6 +159,7 @@ import SwiftUI
             }
         case "removeTrack": if let i = ci(op["colId"]) { L.cols[i].tracks.removeAll { $0 == op["trackId"] as? String }; L.cols[i].cuts.removeAll { $0 == op["trackId"] as? String }; L.cols[i].inst.removeAll { $0 == op["trackId"] as? String } }
         case "pinProject": if let i = ci(op["colId"]) { L.cols[i].pinned = op["on"] as? Bool }
+        case "archiveProject": if let i = ci(op["colId"]) { L.cols[i].archived = (op["on"] as? Bool) == true ? true : nil }
         case "deleteProject": L.cols.removeAll { $0.id == op["colId"] as? String }
         case "setActiveVersion": if let i = ti(op["trackId"]) { L.tracks[i].ver = op["versionId"] as? String }
         case "moveToCuts": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; if !L.cols[i].cuts.contains(t) { L.cols[i].cuts.append(t) } }

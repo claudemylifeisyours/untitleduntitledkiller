@@ -59,7 +59,7 @@ struct PlayerView: View {
                 }
             }.compassSheet()
         }
-        .sheet(isPresented: $menu) { if let tr = track { TrackMenu(track: tr, col: col, art: item?.art).compassSheet() } }
+        .sheet(isPresented: $menu) { if let tr = track { TrackMenu(track: tr, col: col, art: item?.art).compassSheet().menuDetents() } }
         .fullScreenCover(isPresented: $editor) { if let tr = track { EditorView(track: tr, col: col) } }
     }
 
