@@ -184,7 +184,7 @@ struct MiniPlayer: View {
 
     private var island: some View {
         HStack(spacing: 10) {
-            Cover(url: p.current?.art).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            Cover(url: p.current?.art).frame(width: 44, height: 44).clipShape(Circle()).overlay(Circle().stroke(t.line)) // round in the round island (owner)
             VStack(alignment: .leading, spacing: 3) {
                 names(15)
                 HStack(spacing: 8) {
