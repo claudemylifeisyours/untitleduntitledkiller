@@ -418,3 +418,11 @@ html.tv #cd:not(.grid-on) > .cdfmt button { height: 40px; font-size: 17px; }
 @keyframes tvfloatT { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
 html.tv #cd.tv3d > canvas.cd3d, html.tv.tv-idle #cd.tv3d > canvas.cd3d { animation: tvfloatT 6s ease-in-out infinite !important; will-change: transform; }
 html.tv #cd:not(.grid-on) > .case { animation-name: tvfloatT; will-change: transform; } /* (the drawn disc keeps its own: it tilts with transform) */
+/* owner: "extreme performance". The playing bars grow on the graphics chip (scale, not height: no page layout every frame) */
+html.tv .tv-wave i { height: 100% !important; transform-origin: 50% 100%; transform: scaleY(.3); will-change: transform; }
+html.tv .tv-now.on .tv-wave i { animation-name: tvbarS !important; }
+@keyframes tvbarS { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+/* Library tiles off screen aren't drawn at all (a big library stays quick) */
+html.tv #cd.grid-on .cdg-i { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+/* the player's panels are drawn on their own (a change in one doesn't redraw the page) */
+html.tv #cd .tv-card, html.tv #tvmini, html.tv #tvbar { contain: layout style; }

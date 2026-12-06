@@ -218,14 +218,19 @@
     const barFocus = () => { const b = bar.querySelector('[data-tv="' + tab + '"]') || bar.querySelector('[data-tv]'); b.focus(); };
     const click = id => { const b = document.getElementById(id) || document.querySelector(id); if (b && !b.hidden) { b.click(); return true; } return false; };
 
-    function back() {
+    /* owner: "back just takes us home or crashes the app". The Library is home now: Back closes what's open, then goes to the Library;
+       in the Library a second Back within 2 s leaves the app. One press is one step (the remote's Back can arrive twice). */
+    let backAt = 0, exitAt = 0;
+    function back() { const t = performance.now(); if (t - backAt < 250) return; backAt = t;
+      try { if (typeof idleOn !== 'undefined' && idleOn) { idleSet(false); return; } } catch (e) { }
       if (player() && cd().classList.contains('tv-listonly')) { cd().classList.remove('tv-listonly'); const b = document.getElementById('cdpp'); if (b) b.focus(); return; }
       if (sheetOpen()) { const s = document.getElementById('sheet'); if (s) s.hidden = true; return; }
       if (inBar()) { document.activeElement.blur(); focusFirst(scope()); return; }
       if (si) { N('App', 'exitApp').catch(() => { }); return; }
       if (tab === 'store' && (st.open || st.uview || location.hash.length > 1)) { history.back(); return; }
-      if (tab !== 'cd' || !player()) { go('cd'); return; }
-      N('App', 'exitApp').catch(() => { });
+      if (tab !== 'lib' || !grid()) { go('lib'); return; }
+      if (t - exitAt < 2000) { N('App', 'exitApp').catch(() => { }); return; }
+      exitAt = t; try { toast('Press Back again to leave Compass Music Player'); } catch (e) { }
     }
     try { C.addListener('App', 'backButton', back); } catch (e) { console.warn('tv back', e); }
 
