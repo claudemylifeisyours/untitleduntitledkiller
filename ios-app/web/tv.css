@@ -383,3 +383,21 @@ html.tv #cd .tv-card .tl-bar:focus { transform: none; }
 html.tv #cd:not(.tv-listonly) .tv-card { border-radius: 999px; padding: 14px 40px 12px; }
 html.tv #cd .tv-card .pbx .pp { flex: none !important; width: 60px !important; height: 60px !important; min-width: 0 !important; aspect-ratio: 1; padding: 0 !important; }
 html.tv #cd .tv-card .pbx { gap: 10px; }
+/* owner: the idle Compass pattern 30% fainter again */
+html.tv.tv-idle #tvbg::after { opacity: .028; }
+html.tv.tv-idle[data-skin="crystal"] #tvbg::after { opacity: .039; }
+/* the time line when the remote is on it: a shaded strip behind it and a big knob, so it's clear left / right move through the song */
+html.tv #cd .tv-card .tl:has(.tl-bar:focus) { background: color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 999px; }
+html.tv #cd .tv-card .tl { padding: 4px 12px; margin: 2px -12px 0; transition: background-color .12s ease !important; }
+html.tv #cd .tv-card .tl-bar:focus .tl-th::before { width: 18px !important; height: 18px !important; left: -9px !important; top: -9px !important; background: var(--acc) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 30%, transparent) !important; }
+html.tv #cd .tv-card .tl-bar:focus .tl-fill { background: var(--acc) !important; }
+/* owner: the 3D case as big as the flat cover on the player (it sits under the buttons, so it can't cover them) */
+html.tv #cd:not(.grid-on) > canvas.cd3d { scale: 1.15; }
+/* the mini player docked flush into the bottom-right corner off the player page; on the player, at the bottom in the middle */
+html.tv #tvmini.dock { right: 0; bottom: 0; border-radius: 22px 0 0 0 !important; border-right: 0 !important; border-bottom: 0 !important; padding-right: calc(var(--tvx) * .5); padding-bottom: 18px; }
+html.tv #tvmini:not(.dock) { right: auto; left: 50%; translate: -50% 0; }
+html.tv #tvmini .tvm-t { border-radius: 12px; padding: 4px 6px; margin: -4px -6px; outline: none !important; }
+html.tv #tvmini .tvm-t:focus { background-color: color-mix(in srgb, var(--ink) 13%, transparent); }
+/* owner: "button clipping fix across app": the remote's pick no longer grows the item (a grown key was cut by the box around it); the soft shade shows it */
+html.tv button:focus, html.tv select:focus, html.tv #view .card:focus-within, html.tv #cd .cdg-f .chip:focus { transform: none !important; }
+html.tv #cd > #tvmodes, html.tv #cd > .cdfmt, html.tv #cd .tv-card, html.tv #cd .cdg-f, html.tv #tvbar, html.tv #tvmini { overflow: visible !important; }

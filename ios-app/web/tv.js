@@ -242,6 +242,10 @@
       if (H.classList.contains('tv-idle')) return; /* the idle screen's own key handler wakes it; the playback keys above work on it */
       if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); back(); return; }
       const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k];
+      /* Down from any play key goes to the time line; Up from it goes back to Play (owner: there was no way to move through the song) */
+      { const ae = document.activeElement, bar = document.querySelector('#cd .tv-card .tl-bar');
+        if (bar && ae && dir === 'down' && ae.closest && ae.closest('#cd .tv-card .pbx')) { e.preventDefault(); e.stopPropagation(); bar.focus(); return; }
+        if (bar && ae === bar && dir === 'up') { e.preventDefault(); e.stopPropagation(); const pp = document.getElementById('cdpp'); if (pp) pp.focus(); return; } }
       /* on the time line, left / right move through the song (5 s a press; held, faster) */
       if ((dir === 'left' || dir === 'right') && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('tl-bar')) { e.preventDefault(); e.stopPropagation();
         if (Q.i < 0 || !A.duration) return; tlRep = e.repeat ? tlRep + 1 : 0; const st2 = tlRep < 6 ? 5 : tlRep < 16 ? 10 : 20;
@@ -525,6 +529,17 @@
        play or pause: it's set again whenever the player changes, and checked every second */
     new MutationObserver(() => setTimeout(spin, 30)).observe(cd(), { childList: true, attributes: true, attributeFilter: ['class'] });
     setInterval(() => { if (player()) spin(); }, 1000);
+    /* owner: "fix spin as it keeps stopping". The page's own turn switches off now and then; when the 3D case hasn't moved for a
+       moment (and isn't open or showing its disc), the TV turns it itself, slowly */
+    { let myN = -1, still = 0, t0 = 0;
+      const turn = t => { requestAnimationFrame(turn); const dt = t0 ? Math.min(.1, (t - t0) / 1000) : 0; t0 = t;
+        const c = cd(); if (!c || !player() || !c.classList.contains('tv3d') || typeof cdRot === 'undefined') { still = 0; return; }
+        let busy = false; try { busy = !!((cdCase.isOpen && cdCase.isOpen()) || (cdCase.isDisc && cdCase.isDisc())); } catch (e) { }
+        if (busy) { still = 0; myN = cdRot.n; return; }
+        if (cdRot.n !== myN) { still = 0; myN = cdRot.n; return; } /* the page is turning it */
+        if (++still < 20) return;
+        cdRot.ry += dt * 15; cdRot.n++; myN = cdRot.n; };
+      requestAnimationFrame(turn); }
 
     /* Library speed (owner: "app is laggiest in library ... lower resolution images"): every tile's cover is shrunk once to 160 px and
        kept, so the grid paints small pictures instead of full covers; one at a time, the remote stays quick */
@@ -552,11 +567,17 @@
     const mini = document.createElement('div'); mini.id = 'tvmini';
     mini.innerHTML = '<i class="tvm-art"></i><div class="tvm-t"><b></b><small></small></div><button class="tvm-b" data-m="prev" aria-label="Previous">' + (I.prev || '') + '</button><button class="tvm-b tvm-pp" data-m="pp" aria-label="Play or pause"></button><button class="tvm-b" data-m="next" aria-label="Next">' + (I.next || '') + '</button><span class="tvm-bar"><i></i></span>';
     document.body.appendChild(mini);
-    mini.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m;
+    /* owner: pressing the island itself (its cover and song name) takes you to the playing album on the player */
+    { const t = mini.querySelector('.tvm-t'); if (t) { t.tabIndex = 0; t.setAttribute('role', 'button'); t.setAttribute('aria-label', 'Open the playing album'); } }
+    const toPlaying = () => { let d = null; try { d = discs().find(x => x.rel === Q.rel); } catch (e) { } if (!d) return; tab = 'cd'; paintTabs(); try { openCD(d); } catch (e) { } setTimeout(() => { const pp = document.getElementById('cdpp'); if (pp) pp.focus(); }, 400); };
+    mini.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('tvm-t')) { e.preventDefault(); toPlaying(); } });
+    mini.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) { if (e.target.closest('.tvm-t, .tvm-art')) toPlaying(); return; } const m = b.dataset.m;
       if (m === 'pp') (A.paused ? A.play() : A.pause()); else if (m === 'prev') (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); miniPaint(); });
     let miniArt = '';
     function miniPaint() {
-      const on = Q.i >= 0 && !!Q.list[Q.i] && !player() && !idleOn && !document.getElementById('tvintro');
+      /* also on the player when it shows another album than the one playing (owner: after the disc arrows, bring up the island) */
+      const on = Q.i >= 0 && !!Q.list[Q.i] && (!player() || !(typeof cdD !== 'undefined' && cdD && Q.rel === cdD.rel)) && !idleOn && !document.getElementById('tvintro');
+      mini.classList.toggle('dock', !player()); /* owner: docked in the bottom-right corner off the player; on the player (another album shown) it sits at the bottom middle */
       if (on !== mini.classList.contains('on')) { mini.classList.toggle('on', on); if (!on && mini.contains(document.activeElement)) focusFirst(scope()); }
       if (!on) return;
       mini.querySelector('b').textContent = nowName(); mini.querySelector('small').textContent = (Q.t && Q.t.artist) || '';
@@ -609,7 +630,16 @@
         H.style.setProperty('--idlebg', 'radial-gradient(90% 80% at 15% 10%, ' + rgb(dark(c1)) + ', transparent 70%), radial-gradient(80% 70% at 90% 90%, ' + rgb(dark(c2)) + ', transparent 70%), ' + rgb(dark(mix(avg, [0, 0, 0], .3))));
       } catch (e) { idleKey = ''; } }
     function idleSet(on) { if (on) idleTint(); if (on === idleOn) return; idleOn = on; H.classList.toggle('tv-idle', on); idlePaint(); miniPaint(); setTimeout(() => dispatchEvent(new Event('resize')), 30); }
-    const idleArm = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (player() && Q.i >= 0 && !A.paused && !sheetOpen() && !si && !document.getElementById('tvintro')) idleSet(true); else idleArm(); }, 15000); }; /* only while a song plays (owner: it came on before anything played) */
+    /* the idle screen only while a song plays, and only on the player showing that album, or left alone in the Library (owner): from the
+       Library the playing album opens first */
+    const idleOk = () => Q.i >= 0 && !A.paused && !sheetOpen() && !si && !document.getElementById('tvintro') && ((player() && here()) || grid());
+    const idleArm = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (!idleOk()) return idleArm();
+      if (player()) return idleSet(true);
+      let d = null; try { d = discs().find(x => x.rel === Q.rel); } catch (e) { } if (!d) return idleArm();
+      try { openCD(d); } catch (e) { return idleArm(); }
+      setTimeout(() => { if (player() && here() && !A.paused) idleSet(true); else idleArm(); }, 1500); }, 15000); };
+    /* the idle screen goes when the player stops showing the playing album */
+    setInterval(() => { if (idleOn && (!player() || !here())) idleSet(false); }, 1000);
     document.addEventListener('keydown', e => { if (idleOn && !/^Media|^ $/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); idleSet(false); } idleArm(); }, true);
     setInterval(idlePaint, 1000); A.addEventListener('pause', idleArm); A.addEventListener('play', idleArm); A.addEventListener('loadstart', () => setTimeout(() => { idlePaint(); if (idleOn) idleTint(); }, 100)); idleArm();
 
