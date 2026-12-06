@@ -53,7 +53,8 @@ function cleanOp(x) {
     case 'setCover': case 'addCover': case 'removeCover': return need('colId', 'coverId') || o; // the art is uploaded first as art:<coverId>
     case 'setLogo': { const e = need('colId'); if (e) return e; if (x.logoId == null) { o.logoId = null; return o; } return need('logoId') || o; } // bh-plogo: the art is uploaded first as logo:<logoId>; null removes it
     case 'deleteProject': return need('colId') || o;
-    case 'pinProject': { const e = need('colId'); if (e) return e; o.on = x.on === true; return o; } // pinned to the top of the Library (phone and web)
+    case 'pinProject': { const e = need('colId'); if (e) return e; o.on = x.on === true; return o; }
+    case 'archiveProject': { const e = need('colId'); if (e) return e; o.on = x.on === true; return o; } // Archive or unarchive any project or album (phone and web); archiving takes it out of its folder // pinned to the top of the Library (phone and web)
     case 'duplicateProject': return need('colId', 'newId') || o; // a copy next to it, same songs; newId is the copy's id
     case 'addTrack': { const e = need('colId'); if (e) return e; const t = x.track; if (!t || typeof t !== 'object' || !IDV.test(t.id || '')) return 'Bad song';
       if (x.disc != null) { if (!IDV.test(x.disc)) return 'Bad disc'; o.disc = x.disc; } if (x.inst === true) o.inst = true; /* bh-instrumentals: into the Instrumentals drawer */

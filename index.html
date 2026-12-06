@@ -20472,6 +20472,8 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
   const c = o.colId ? col(o.colId) : null, t = o.trackId ? trk(o.trackId) : null;
   if (o.op !== 'newProject' && o.colId && !c) return 'later';
   if (!o.colId && o.trackId && !t) return 'later';
+  if (o.op === 'archiveProject') { if (!c || isFolder(c) || !!c.archived === !!o.on) return false; /* Archive from the phone or web (any project or album): archiving takes it out of its folder */
+    if (o.on) { if (c.parent) { const f = col(c.parent); if (f) f.kids = (f.kids || []).filter(x => x !== c.id); } Reflect.deleteProperty(c, 'parent'); c.archived = true; } else c.archived = false; return true; }
   if (c && (isFrozen(c) || (isMine(c) && !c.webOk) || isFolder(c))) return false; /* bh-sharealbum: webOk = a copy of a shared local album, which keeps arriving as edits; digital albums, archived projects and folders aren't edited from the web */
   const ensureDiscs = first => { if (!Array.isArray(c.discs) || !c.discs.length) c.discs = [{ id: first || uid(), name: '' }]; c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = discOf(c, id); }); };
   switch (o.op) {

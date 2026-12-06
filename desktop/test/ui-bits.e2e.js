@@ -34,6 +34,12 @@ const errs = [];
     { const g = await ev(() => [...document.querySelectorAll('.acard-t')].filter(t => t.querySelector('.sealbtn')).map(t => { const s = t.querySelector('.sealbtn svg').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(t.firstChild); const x = r.getBoundingClientRect(), cs = getComputedStyle(t), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = c.measureText('H'), base = x.top + (x.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2; return { dy: s.top + s.height / 2 - (base - m.actualBoundingBoxAscent / 2), gap: s.left - x.right }; }));
       console.log('   ', JSON.stringify(g)); ok(g.length >= 1 && g.every(v => Math.abs(v.dy) <= 1 && v.gap >= 3 && v.gap <= 7), 'the seal is centred on the title (within 1px) and sits just after it'); }
     await shot('seal-grid', { x: 230, y: 240, width: 700, height: 380 });
+    console.log('Archive from the phone or web (archiveProject)');
+    { const r = await ev(async () => { const f = newProject('Arc folder'); f.type = 'folder'; f.kids = []; S.cols.push(f); const p = newProject('Arc proj'); S.cols.push(p); p.parent = f.id; f.kids.push(p.id);
+        const a1 = await webEditApply({}, { op: 'archiveProject', colId: p.id, on: true }), st1 = { arch: p.archived, parent: p.parent || null, kids: f.kids.slice() };
+        const a2 = await webEditApply({}, { op: 'archiveProject', colId: p.id, on: true }), a3 = await webEditApply({}, { op: 'archiveProject', colId: p.id, on: false });
+        return { a1, st1, a2, a3, arch: p.archived }; });
+      ok(r.a1 === true && r.st1.arch === true && r.st1.parent === null && r.st1.kids.length === 0 && r.a2 === false && r.a3 === true && r.arch === false, 'archiveProject archives (out of its folder) and unarchives on the desktop', r); }
     console.log('Store: Collectibles, coming soon');
     await ev(() => { UI.srv = UI.srv || []; S.storeSide = 'music'; S.view = 'store'; refresh(); }); await sleep(900);
     ok(await w.locator('#main .collect .collect-c').count() === 3 && /Coming soon/.test(await w.locator('#main .collect h3').textContent()), 'the Store shows three collectibles under Coming soon');
