@@ -23,6 +23,9 @@
     /* owner, Fire TV: "WAYYY too slow", the 3D case "flickers". The TV's GPU draws the case at screen pixels (not twice them), without antialiasing,
        with small textures; no glass blur; the desktop-app walkthrough ("download the Windows version") never shows. */
     try { devQ = () => ({ dpr: 1, aa: false, tex: 1024 }); } catch (e) { }
+    /* owner: "switching is just so goddamn slow". Building a 3D case freezes the TV for a moment, so it waits until you stay on a disc
+       (the flat cover shows at once); flicking through discs never builds the ones you pass. */
+    try { const cd3d0 = cd3d; let t3 = 0; cd3d = (c, d, f) => { clearTimeout(t3); t3 = setTimeout(() => { if (!c.hidden && cdD === d) cd3d0(c, d, f); }, 550); }; } catch (e) { }
     /* owner: light mode on the TV. The theme is yours (Settings), or localStorage tvskin */
     try { const own = themePick; themePick = () => { let k = ''; try { k = localStorage.getItem('tvskin') || ''; } catch (e) { } return k || own(); }; tonePick = () => 'light'; applyTheme(); } catch (e) { }
     try { localStorage.setItem('compass.walk', String(Date.now())); walkAuto = () => { }; walkStart = () => { }; getAppSheet = () => { }; } catch (e) { }
@@ -220,7 +223,7 @@
       const t = c.querySelector('.tv-title span'); if (t && !t.querySelector('.seal') && typeof cdD !== 'undefined' && cdD && isVer(cdD.key)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>');
       c.querySelectorAll('.cdg-i[data-cdk] .jc:not(.vin)').forEach(j => { if (j.querySelector('.tv-disc')) return; const a = j.querySelector('.jc-art'), bg = a && a.style.backgroundImage;
         j.insertAdjacentHTML('afterbegin', '<i class="tv-disc"' + (bg ? ' style="--art:' + bg.replace(/"/g, "'") + '"' : '') + '></i>'); });
-      c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { if (!b.querySelector('.tv-vs') && isVer(b.dataset.cdk)) b.insertAdjacentHTML('beforeend', '<i class="tv-vs" title="Verified">' + SEAL() + '</i>'); }); }
+      c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { const t = b.querySelector('b'); if (t && !t.querySelector('.tv-seal') && isVer(b.dataset.cdk)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>'); }); }
     new MutationObserver(seals).observe(cd(), { childList: true, subtree: false });
 
     /* the build in Settings, so you can tell which one is installed */
@@ -241,7 +244,7 @@
       o.innerHTML = '<i class="tvi-bg"></i><div class="tvi-spin"><i class="tvi-face"' + (art ? ' style="--art:' + art.replace(/"/g, "'") + '"' : '') + '></i><i class="tvi-logo"></i></div>';
       document.body.appendChild(o);
       const sp = o.querySelector('.tvi-spin'), D = sp.getBoundingClientRect().width || 1, dx = r.left + r.width / 2 - innerWidth / 2, dy = r.top + r.height / 2 - innerHeight / 2, s0 = r.width / D;
-      const T = 1500, opts = (d, x) => Object.assign({ duration: d, fill: 'forwards', easing: 'cubic-bezier(.3,.7,.2,1)' }, x || {});
+      const T = 1150, opts = (d, x) => Object.assign({ duration: d, fill: 'forwards', easing: 'cubic-bezier(.3,.7,.2,1)' }, x || {});
       const anims = [
         o.querySelector('.tvi-bg').animate([{ opacity: 0 }, { opacity: 1 }], opts(380, { easing: 'ease-out' })),
         sp.animate([
@@ -252,7 +255,7 @@
         o.querySelector('.tvi-face').animate([{ opacity: 1 }, { offset: .42, opacity: 1 }, { offset: .64, opacity: 0 }, { opacity: 0 }], opts(T, { easing: 'linear' })),
         o.querySelector('.tvi-logo').animate([{ opacity: 0 }, { offset: .46, opacity: 0 }, { offset: .66, opacity: 1 }, { opacity: 1 }], opts(T, { easing: 'linear' }))];
       /* the screen is covered: open the player underneath, so the case loads during the intro */
-      const open = setTimeout(() => { pass = b; try { b.click(); } finally { pass = null; } }, 420);
+      const open = setTimeout(() => { pass = b; try { b.click(); } finally { pass = null; } }, 360);
       let done = false;
       const end = () => { if (done) return; done = true; skip = null; clearTimeout(open); if (grid()) { pass = b; try { b.click(); } finally { pass = null; } }
         const f = o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' }); f.onfinish = () => o.remove(); setTimeout(() => o.remove(), 600); };

@@ -109,7 +109,9 @@ html.tv #sheet > div { margin: auto !important; max-height: 86vh; overflow: auto
 html.tv #cd .cdg-i { animation: none !important; position: relative; transition: opacity .18s ease, transform .2s ease !important; }
 html.tv #cd .cdg-i:focus { outline: none !important; box-shadow: none !important; transform: scale(1.05); z-index: 2; }
 html.tv #cd.tv-dim .cdg-i:not(:focus) { opacity: .35; }
-html.tv #cd .cdg-i .jc { transform: none !important; overflow: visible; }
+/* the cases stand slanted, as on the computer; the picked one turns to face you */
+html.tv #cd .cdg-i .jc { transform: perspective(500px) rotateY(-16deg) !important; overflow: visible; transition: transform .3s cubic-bezier(.2, .8, .2, 1) !important; }
+html.tv #cd .cdg-i:focus .jc { transform: perspective(500px) rotateY(0deg) !important; }
 html.tv #cd .cdg-i .jc-art { z-index: 1; } html.tv #cd .cdg-i .jc-hinge, html.tv #cd .cdg-i .jc-gloss { z-index: 2; }
 .tv-disc, .tvi-face { border-radius: 50%; background: radial-gradient(circle, transparent 0 6%, rgba(255, 255, 255, .95) 6.5% 8%, transparent 8.5%),
   conic-gradient(from 0deg, #eef1f5, #b5bec9, #fafbfc, #a7b1be, #e9edf2, #c4ccd5, #fafbfc, #b5bec9, #eef1f5); box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
@@ -126,3 +128,4 @@ html.tv #cd .cdg-i:focus .jc-rec { transform: translateX(34%) rotate(160deg); }
 #tvintro .tvi-spin { position: absolute; left: 50%; top: 50%; width: 36vh; height: 36vh; margin: -18vh 0 0 -18vh; will-change: transform; }
 #tvintro .tvi-face { position: absolute; inset: 0; }
 #tvintro .tvi-logo { position: absolute; inset: -6%; background: var(--acc); -webkit-mask: var(--tvlogo) center / contain no-repeat; mask: var(--tvlogo) center / contain no-repeat; opacity: 0; }
+html.tv #cd .cdg-i b .tv-seal svg { width: 15px; height: 15px; vertical-align: -2px; }
