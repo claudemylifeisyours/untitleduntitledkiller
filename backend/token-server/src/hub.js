@@ -17,6 +17,7 @@
 //   POST /v1/hub/state {device, state, claim}   what this device is playing (claim: the person started playback here)
 //   POST /v1/hub/cmd {device, to, cmd, args}    a command to another of your devices (see CMDS)
 //   POST /v1/hub/bye {device}                   this device goes offline
+//   POST /v1/hub/forget {device, id}            remove another of your devices from the list (it comes back only if it signs in and opens again)
 //   POST /v1/hub/ws-ticket {device}             one-minute single-use ticket; then GET /v1/hub/ws?t=&device= (WebSocket)
 //   PUT  /v1/cloud/file/relay~<key> (or /v1/hub/relay/<key>)  the desktop sends a computer-only file for your phone: kept 24 h,
 //        never counted against cloud storage (R2 relay/<uid>/<key>)
@@ -30,7 +31,7 @@
 //   POST /v1/hub/send-clear                           drop everything waiting for this account
 import { hit, slowDown, clientIp, readObj } from './limits.js';
 
-export const RELAY_TTL = 864e5, RELAY_MAX = 95 * 1024 * 1024, MAX_DEVICES = 12, ONLINE_MS = 45e3, CMD_TTL = 60e3;
+export const RELAY_TTL = 864e5, RELAY_MAX = 95 * 1024 * 1024, MAX_DEVICES = 12, ONLINE_MS = 45e3, SHOW_MS = 7 * 864e5, KEEP_MS = 30 * 864e5, CMD_TTL = 60e3;
 const ID = /^[A-Za-z0-9_-]{8,64}$/, TID = /^[A-Za-z0-9:_.-]{1,120}$/;
 export const KINDS = ['desktop', 'phone', 'web', 'tv'];
 /* TV platforms we ship on: key -> label. Add a line here for a new one (e.g. tizen: 'Samsung TV'); nothing else changes. */
@@ -102,15 +103,24 @@ export class Hub {
   constructor(data, io) { this.io = io; const d = data || {}; this.devices = d.devices || {}; this.active = d.active || null; this.state = d.state || null; this.settings = d.settings || null; this.v = d.v || 1; this.q = {}; this.waiters = new Set(); this.rate = {}; this.waiting = {}; }
   persist() { this.io.save({ devices: this.devices, active: this.active, state: this.state, settings: this.settings, v: this.v }); }
   online(id, now = this.io.now()) { const d = this.devices[id]; return !!d && !d.gone && (this.io.sockets(id) > 0 || (this.waiting[id] || 0) > 0 || now - (d.seen || 0) < ONLINE_MS); }
-  snapshot(id) { const now = this.io.now(), me = this.devices[id]; return { v: this.v, now, self: id || null, active: this.active, state: this.state, settings: this.settings, devices: Object.values(this.devices).sort((a, b) => (b.seen || 0) - (a.seen || 0)).map(d => ({ id: d.id, name: d.name, kind: d.kind, os: d.os || '', platform: d.platform || '', label: deviceLabel(d), canPlay: d.canPlay, canOpenDaw: d.canOpenDaw, sync: d.sync !== false, near: nearBy(me, d), online: this.online(d.id, now), lastSeen: d.seen || 0, self: d.id === id })) }; }
+  snapshot(id) { const now = this.io.now(), me = this.devices[id]; return { v: this.v, now, self: id || null, active: this.active, state: this.state, settings: this.settings, devices: this.visible(id, now).map(d => ({ id: d.id, name: d.name, kind: d.kind, os: d.os || '', platform: d.platform || '', label: deviceLabel(d), canPlay: d.canPlay, canOpenDaw: d.canOpenDaw, sync: d.sync !== false, near: nearBy(me, d), online: this.online(d.id, now), lastSeen: d.seen || 0, self: d.id === id })) }; }
+  /* owner, privacy: the list shows only devices that are on now or were used this week, and one row for devices that look the same
+     (a reinstall or a new browser gets a new id); older ones are dropped from storage after 30 days. Forget removes one at once. */
+  visible(id, now = this.io.now()) { const seen = new Map();
+    const L = Object.values(this.devices).filter(d => d.id === id || this.online(d.id, now) || now - (d.last || d.seen || 0) < SHOW_MS)
+      .sort((a, b) => (b.id === id) - (a.id === id) || this.online(b.id, now) - this.online(a.id, now) || (b.last || b.seen || 0) - (a.last || a.seen || 0));
+    return L.filter(d => { const k = [d.name, d.kind, d.os || '', d.platform || ''].join('|'); if (seen.has(k) && d.id !== id && !this.online(d.id, now)) return false; seen.set(k, 1); return true; }); }
+  prune(now = this.io.now()) { let n = 0; for (const d of Object.values(this.devices)) if (!this.online(d.id, now) && now - (d.last || d.seen || 0) > KEEP_MS) { delete this.devices[d.id]; delete this.q[d.id]; if (this.active === d.id) { this.active = null; this.state = null; } n++; } return n; }
+  forget(from, id) { if (!this.devices[from]) return { error: [404, 'Register this device first'] }; if (!this.devices[id] || id === from) return { error: [404, 'No such device'] };
+    delete this.devices[id]; delete this.q[id]; if (this.active === id) { this.active = null; this.state = null; } this.io.push(id, () => ({ t: 'forgot' })); this.bump(); return { ok: this.snapshot(from) }; }
   bump(persist = true) { this.v++; if (persist) this.persist(); const w = [...this.waiters]; this.waiters.clear(); w.forEach(f => f()); this.io.push(null, dev => ({ t: 'hub', ...this.snapshot(dev) })); }
   limited(id, n = 40, ms = 10e3) { const now = this.io.now(), r = this.rate[id] && now - this.rate[id].at < ms ? this.rate[id] : (this.rate[id] = { at: now, n: 0 }); return ++r.n > n; }
-  touch(id) { const d = this.devices[id]; if (!d) return false; const was = this.online(id); d.seen = this.io.now(); delete d.gone; if (!was) this.bump(); return true; }
+  touch(id) { const d = this.devices[id]; if (!d) return false; const was = this.online(id); d.seen = d.last = this.io.now(); delete d.gone; if (!was) this.bump(); return true; }
   register(b, iph) {
     const d = cleanDevice(b); if (d && iph) d.iph = iph; if (!d) return { error: [400, 'Bad device'] }; if (this.limited('reg:' + d.id, 10, 60e3)) return { error: [429, 'Too many requests. Wait a moment and try again.'] };
-    const now = this.io.now(), list = Object.values(this.devices);
+    const now = this.io.now(); this.prune(now); const list = Object.values(this.devices);
     if (!this.devices[d.id] && list.length >= MAX_DEVICES) { const old = list.filter(x => !this.online(x.id, now)).sort((a, b) => (a.seen || 0) - (b.seen || 0))[0]; if (!old) return { error: [429, 'Too many devices are online'] }; delete this.devices[old.id]; delete this.q[old.id]; if (this.active === old.id) this.active = null; }
-    this.devices[d.id] = { ...(this.devices[d.id] || {}), ...d, seen: now }; delete this.devices[d.id].gone; if (!d.sync && this.active === d.id) { this.active = null; this.state = null; } this.bump(); return { ok: this.snapshot(d.id) };
+    this.devices[d.id] = { ...(this.devices[d.id] || {}), ...d, seen: now, last: now }; delete this.devices[d.id].gone; if (!d.sync && this.active === d.id) { this.active = null; this.state = null; } this.bump(); return { ok: this.snapshot(d.id) };
   }
   bye(id) { const d = this.devices[id]; if (!d) return { error: [404, 'Register this device first'] }; d.seen = 0; d.gone = true; this.bump(); /* gone until it registers or asks again (a poll still waiting doesn't count) */ return { ok: { ok: true } }; }
   setState(id, s, claim) {
@@ -182,6 +192,7 @@ export class DeviceHub {
       case '/state': return out(H.setState(device, b.state, !!b.claim));
       case '/cmd': return out(H.command(device, String(b.to || ''), String(b.cmd || ''), b.args));
       case '/bye': return out(H.bye(device));
+      case '/forget': return out(H.forget(device, String(b.id || '')));
     }
     return new Response('Not found', { status: 404 });
   }
@@ -293,6 +304,6 @@ export async function hubRoute(req, env, p, m, { firebaseUser, json, fail, strea
   if (p === '/v1/hub' && m === 'GET') { if (!devOk(q('device'))) return fail(400, 'Bad device'); return to('/poll', q('device'), { qs: `&v=${+q('v') || 0}&wait=${Math.min(25, +q('wait') || 0)}` }); }
   const post = sub => async () => { const b = await req.json().catch(() => null); if (!b || typeof b !== 'object') return fail(400, 'Bad request'); const d = sub === '/register' ? b.deviceId : b.device; if (!devOk(d)) return fail(400, 'Bad device');
     return to(sub, d, { method: 'POST', body: JSON.stringify(b), headers: { 'content-type': 'application/json' } }); };
-  if (m === 'POST' && ['/v1/hub/register', '/v1/hub/state', '/v1/hub/cmd', '/v1/hub/bye', '/v1/hub/settings'].includes(p)) { if (p === '/v1/hub/register' && await hit(env, uid + ':hubreg', 30, 60e3)) return slowDown(json); return post(p.slice(7))(); }
+  if (m === 'POST' && ['/v1/hub/register', '/v1/hub/state', '/v1/hub/cmd', '/v1/hub/bye', '/v1/hub/settings', '/v1/hub/forget'].includes(p)) { if (p === '/v1/hub/register' && await hit(env, uid + ':hubreg', 30, 60e3)) return slowDown(json); return post(p.slice(7))(); }
   return fail(404, 'Not found');
 }

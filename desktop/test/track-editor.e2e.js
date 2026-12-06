@@ -106,7 +106,12 @@ function wav(head, tone, tail, hz = 440, sr = 22050) { const n = Math.round((hea
     ok(await ev(ids => ids.every(id => trk(id).versions.length === 0), [Dd, E, F]) && await ev(() => !!AT.el && !AT.busy), 'Cancel changes nothing and keeps the window open');
     console.log('Tighten: go');
     const orderB = await ev(c => col(c).tracks.slice(), P.c);
-    await ev(() => aeTightenGo()); await sleep(600);
+    const bg = await ev(() => { window.__atp = aeTightenGo(); document.querySelector('#aet [data-at="close"]').click(); return { open: !!AT.el, busy: AT.busy, job: AT.job ? [...AT.job.values()] : null }; });
+    ok(!bg.open && bg.busy && bg.job && bg.job.length === 2, 'closing the window while it works keeps Tighten going in the background', bg);
+    ok(await ev(() => document.querySelectorAll('.atb').length >= 1), 'the song rows show Tighten progress');
+    await ev(() => window.__atp); await sleep(600);
+    ok(await ev(() => !AT.job && !document.querySelector('.atb')), 'the progress badges go when it finishes');
+    if (process.env.SHOTS) { await ev(ids => { AT.job = new Map([[ids[0], 'done'], [ids[1], 'run'], [ids[2], 'wait']]); refresh(); }, [Dd, E, F]); await sleep(300); await shot('tighten-rows'); await ev(() => { AT.job = null; refresh(); }); }
     const T = await ev(ids => ids.map(id => { const t = trk(id), v = t.versions[0]; return { n: t.versions.length, origin: v && v.origin, active: v && t.ver === v.id, dur: v && v.dur, base: t.dur }; }), [Dd, E, F]);
     ok(T[0].n === 1 && T[1].n === 1 && T[0].origin === 'Compass Editor' && T[0].active, 'the checked songs get a new version tagged Compass Editor', T);
     ok(near(T[0].dur, 2.06, .1) && near(T[1].dur, 2.56, .1), 'with the head and tail cut and 30 ms kept (2.06 s, 2.56 s)', T.map(x => x.dur));

@@ -32,6 +32,19 @@ ok('unit: a cover must be a cloud key or https', cleanState({ cover: 'javascript
   let lim = 0; for (let i = 0; i < 60; i++) if (h.command(PH, PC, 'pause', {}).error) lim++; ok('unit: commands are rate-limited per device', lim > 0 && lim < 60);
   t = 1e6; ok('unit: a device is offline after 45 s without a sign of life', h.command(PC, PH, 'pause', {}).error[0] === 409); }
 
+/* privacy (owner): only this week's devices show, look-alikes show once, 30-day-old ones are dropped, Forget removes one */
+{ let t = 1e9; const D = 864e5, h = new Hub(null, { now: () => t, save() {}, push() {}, sockets: () => 0 });
+  h.register({ deviceId: 'web-old-000001', name: 'Chrome', kind: 'web' }); t += 8 * D; h.register({ deviceId: PC, name: 'PC', kind: 'desktop' });
+  const ids = () => h.snapshot(PC).devices.map(d => d.id);
+  ok('privacy: a device not used for a week is not listed', !ids().includes('web-old-000001') && ids().includes(PC), ids());
+  h.register({ deviceId: 'web-a-00000001', name: 'Chrome', kind: 'web' }); t += 60e3; h.register({ deviceId: 'web-b-00000001', name: 'Chrome', kind: 'web' }); t += 60e3; h.touch(PC);
+  ok('privacy: look-alike devices (same name and kind) are listed once', ids().filter(i => i.startsWith('web-')).length === 1 && ids().includes('web-b-00000001'), ids());
+  t += 31 * D; h.register({ deviceId: PH, name: 'Phone', kind: 'phone' });
+  ok('privacy: devices unused for 30 days are dropped from storage', !h.devices['web-old-000001'] && !h.devices['web-a-00000001'] && !h.devices[PC], Object.keys(h.devices));
+  h.register({ deviceId: PC, name: 'PC', kind: 'desktop' }); const f = h.forget(PH, PC);
+  ok('privacy: Forget removes another device', f.ok && !h.devices[PC] && !f.ok.devices.some(d => d.id === PC));
+  ok('privacy: a device cannot forget itself or a missing one', h.forget(PH, PH).error && h.forget(PH, 'nope-00000000').error); }
+
 /* ---------- worker + Durable Object ---------- */
 ok('signed out is refused', (await api(null, '/v1/hub?device=' + PC)).s === 401);
 const reg = await api(A, '/v1/hub/register', { body: { deviceId: PC, name: 'Windows PC', kind: 'desktop', canPlay: true, canOpenDaw: true } });
@@ -44,6 +57,7 @@ ok('both devices are listed and online', (await api(A, '/v1/hub?device=' + PH)).
 await api(B, '/v1/hub/register', { body: { deviceId: 'bob-device-01', name: 'Bob phone', kind: 'phone' } });
 ok("sec: bob's hub has only his device", (await api(B, '/v1/hub?device=bob-device-01')).j.devices.map(d => d.id).join() === 'bob-device-01');
 ok("sec: bob can't command alice's desktop", (await api(B, '/v1/hub/cmd', { body: { device: 'bob-device-01', to: PC, cmd: 'pause' } })).s === 404);
+ok("sec: bob can't forget alice's devices", (await api(B, '/v1/hub/forget', { body: { device: 'bob-device-01', id: PC } })).s === 404);
 ok("sec: bob can't use alice's device id to read her hub", !(await api(B, '/v1/hub?device=' + PC)).j.devices);
 
 // phone on a WebSocket (ticket, as the browser does)

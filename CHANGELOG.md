@@ -30,7 +30,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Split stems… (Settings › AI tools, on by default): takes a song apart into drums, bass, other and vocals on your own device (the installer carries the model; the web version downloads it once). Saved stems become versions of the song tagged Stems, in a Track Menu folder called Stems.
 - Local albums can be shared by link: Share… is in the album's ⋯ menu and on its page (never on Store albums). The link gives people their own copy of the album (every song, the cover and details); it lands in their Albums as a local album they can edit. Worker migration 047 (migrations-047-share-album.sql) is needed.
 
-## 0.1.0 · 2026-12-05
+## 0.1.0 · 2026-12-06
 
 - Alexis 0.1, the first Alexis build. Versions now read Alexis 0.1; updates from Alpha 0.2 arrive by themselves.
 - Friends are people who follow each other. Only friends can comment on your posts, and only you see the comments.
@@ -46,6 +46,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Settings opens from your account card. The card shows Projects, Albums and Verified.
 - Export song info is per song. A release export carries all the song info in one Song info.txt.
 - Play on tells you why your other devices can't be reached, with Try again.
+- Playback sync knows each device: Computer, Phone, Web browser or TV. Your phone or the web controls a Fire TV; a TV is controlled but controls nothing, and it can show the cover art or the 3D disc.
+- Animated GIF covers on desktop, web and phone: they move while their song plays and freeze when it stops. CDs and vinyl stay still.
+- The full-width player bar is the default again; the player island is optional (right-click the bar), stays centred, never covers the sidebar, and grows or shrinks from its top edge.
+- CD Player: a big Creator button in the bottom-right corner, no Designs button, and a cleaner song list.
+- The update menu no longer lists recent downloads and uploads.
 - Notices are smaller, plus many small fixes across the Creator, the Library and the phone version.
 
 ## 2.0.187 · 2026-12-05
