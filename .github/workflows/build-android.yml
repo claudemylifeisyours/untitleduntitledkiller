@@ -4,9 +4,10 @@
 # - The APK is the run's artifact "compass-music-player-android", and is published as a plain .apk at one fixed link
 #   (pre-release android-latest; the web app's Download APK button and /download/android point there):
 #   https://github.com/claudemylifeisyours/untitleduntitledkiller/releases/download/android-latest/Compass-Music-Player.apk
+# - It is also put in Compass's own storage (R2 dl/Compass-Music-Player.apk), which the web app's Download APK button serves.
 # - Signed with one debug key for every build (kept in the Actions cache, or the ANDROID_DEBUG_KEYSTORE_B64 secret if set),
 #   so a new build installs over the last one and keeps your downloads.
-# Secrets: ONLINE_JSON (Firebase web config and the Google sign-in client, as for Windows);
+# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (as hotfix.yml: the R2 upload); ONLINE_JSON (Firebase web config and the Google sign-in client, as for Windows);
 #          GOOGLE_TV_CLIENT_ID, GOOGLE_TV_CLIENT_SECRET (optional: a "TVs and Limited Input devices" OAuth client, so Fire TV signs in with a code).
 name: Build Android app
 on:
@@ -107,3 +108,12 @@ jobs:
             gh release create android-latest "$RUNNER_TEMP/Compass-Music-Player.apk" --prerelease --title "Android test build" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
           echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/android-latest/Compass-Music-Player.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish to Compass's own storage (what the web app's Download APK button serves, /download/android)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: desktop
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::No CLOUDFLARE_API_TOKEN: the APK is only on the GitHub link"; exit 0; fi
+          node r2-publish.js "dl/Compass-Music-Player.apk=$RUNNER_TEMP/Compass-Music-Player.apk"
+          echo "Web app: https://compass-tokens.compassmusicplayer.workers.dev/download/android" >> "$GITHUB_STEP_SUMMARY"
