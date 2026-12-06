@@ -4,7 +4,15 @@
 // page reaches the server only through its sign-in bridge). Only the same user's devices ever meet: the hub is picked by the
 // signed-in uid on the server, never by anything the client sends.
 // Routes (signed in):
-//   POST /v1/hub/register {deviceId, name, kind, canPlay, canOpenDaw}   add or refresh this device; answers the snapshot
+//   POST /v1/hub/register {deviceId, name, kind, os, platform, sync, canPlay, canOpenDaw}   add or refresh this device; answers the snapshot
+//        kind: 'desktop' (the Windows/Mac/Linux app; os says which), 'phone' (phone app or a browser on a phone), 'web' (any other
+//        browser) or 'tv'. A TV also sends platform, one of PLATFORMS below (today only 'firetv', shown as "Fire TV"; a new TV
+//        platform such as 'tizen' = Samsung TV is one more entry in PLATFORMS). A TV with no platform is taken as the first one.
+//        A TV can be controlled from any other device but cannot control anything: /v1/hub/cmd with a play or transfer
+//        command sent by a TV answers 403. cmd 'view' {mode:'cover'|'3d'} (only TO a TV) switches its CD Player screen between the flat cover
+//        art and the 3D model; the TV reports its current view as state.view.
+//        A TV with a play or transfer command sent by it answers 403. A TV still reports what it plays (/v1/hub/state) and answers a transfer (handoff-ack).
+//        Snapshot devices carry {id, name, kind, os, platform, label, ...}; label is the plain-words kind ("Fire TV", "Computer · Windows", "Phone", "Web browser").
 //   GET  /v1/hub?device=&v=&wait=   snapshot {v, devices, active, state, cmds}; wait (s, max 25) holds it until something changes
 //   POST /v1/hub/state {device, state, claim}   what this device is playing (claim: the person started playback here)
 //   POST /v1/hub/cmd {device, to, cmd, args}    a command to another of your devices (see CMDS)
@@ -24,13 +32,21 @@ import { hit, slowDown, clientIp, readObj } from './limits.js';
 
 export const RELAY_TTL = 864e5, RELAY_MAX = 95 * 1024 * 1024, MAX_DEVICES = 12, ONLINE_MS = 45e3, CMD_TTL = 60e3;
 const ID = /^[A-Za-z0-9_-]{8,64}$/, TID = /^[A-Za-z0-9:_.-]{1,120}$/;
-export const KINDS = ['desktop', 'phone', 'web'];
-export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'file-req', 'file-ready', 'cloud-on', 'send-ready', 'handoff-ack'];
+export const KINDS = ['desktop', 'phone', 'web', 'tv'];
+/* TV platforms we ship on: key -> label. Add a line here for a new one (e.g. tizen: 'Samsung TV'); nothing else changes. */
+export const PLATFORMS = { firetv: 'Fire TV' };
+const OS_LABEL = { windows: 'Windows', mac: 'Mac', linux: 'Linux', chromeos: 'ChromeOS', ios: 'iPhone', android: 'Android' };
+export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'file-req', 'file-ready', 'cloud-on', 'send-ready', 'handoff-ack', 'view'];
+/* what a TV may not send (besides every play command); it may still answer a transfer (handoff-ack) */
+const TV_NO = new Set(['daw-open', 'file-req', 'cloud-on', 'send-ready', 'view']);
+export const VIEWS = ['cover', '3d']; /* what a TV's CD Player screen shows: the flat cover art or the 3D model */
 const PLAY_CMDS = new Set(['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer']);
 /* bh-connect3: with Playback sync off a device is out of the hub, except these (songs only on your computer, and the cloud setting) */
 export const ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on', 'send-ready']);
 export const OSES = ['windows', 'mac', 'linux', 'chromeos', 'ios', 'android'];
 const REPEAT = ['off', 'all', 'one'];
+/* the plain-words kind of a device, for menus: "Fire TV", "Computer · Windows", "Phone", "Web browser" */
+export const deviceLabel = d => d.kind === 'tv' ? PLATFORMS[d.platform] || 'TV' : d.kind === 'desktop' ? 'Computer' + (OS_LABEL[d.os] ? ' · ' + OS_LABEL[d.os] : '') : d.kind === 'phone' ? 'Phone' : 'Web browser';
 /* the Compass Music Player app and a browser on the same computer: same public address (only a salted hash is kept) and same OS */
 export const nearBy = (a, b) => !!(a && b && a.id !== b.id && a.iph && a.iph === b.iph && a.os && a.os === b.os && ((a.kind === 'web' && b.kind === 'desktop') || (a.kind === 'desktop' && b.kind === 'web')));
 const str = (x, n) => typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, '').trim().slice(0, n) : '';
@@ -42,13 +58,15 @@ const COVER = /^(art:[A-Za-z0-9_.-]{1,100}|\/v1\/[A-Za-z0-9_\-./%?=&:~]{1,400}|h
 export function cleanDevice(b) {
   if (!b || !ID.test(String(b.deviceId || ''))) return null;
   const kind = KINDS.includes(b.kind) ? b.kind : 'web';
+  const platform = kind !== 'tv' ? '' : b.platform == null || b.platform === '' ? Object.keys(PLATFORMS)[0] : Object.hasOwn(PLATFORMS, b.platform) ? b.platform : null;
+  if (platform === null) return null; /* an unknown TV platform is refused, not guessed */
   const sync = b.sync !== false; /* Playback sync (bh-connect3): off = not a player, not a remote, no commands but ALWAYS */
-  return { id: b.deviceId, name: str(b.name, 60) || (kind === 'desktop' ? 'Computer' : kind === 'phone' ? 'Phone' : 'Web browser'), kind, os: OSES.includes(b.os) ? b.os : '', sync, canPlay: sync && b.canPlay !== false, canOpenDaw: sync && kind === 'desktop' && !!b.canOpenDaw };
+  return { id: b.deviceId, name: str(b.name, 60) || (kind === 'tv' ? PLATFORMS[platform] : kind === 'desktop' ? 'Computer' : kind === 'phone' ? 'Phone' : 'Web browser'), kind, platform, os: kind !== 'tv' && OSES.includes(b.os) ? b.os : '', sync, canPlay: sync && b.canPlay !== false, canOpenDaw: sync && kind === 'desktop' && !!b.canOpenDaw };
 }
 export function cleanState(s) {
   if (!s || typeof s !== 'object') return null;
   const o = { colId: tid(s.colId), trackId: tid(s.trackId), trackIds: ids(s.trackIds), index: num(s.index, 0, 499) ?? 0, title: str(s.title, 200), artist: str(s.artist, 200), album: str(s.album, 200),
-    cover: typeof s.cover === 'string' && COVER.test(s.cover) ? s.cover : '', position: num(s.position, 0, 86400) ?? 0, duration: num(s.duration, 0, 86400) ?? 0, paused: s.paused !== false, volume: num(s.volume, 0, 1) ?? 1, muted: s.muted === true, repeat: REPEAT.includes(s.repeat) ? s.repeat : 'off', age: num(s.age, 0, 5000) ?? 0 };
+    cover: typeof s.cover === 'string' && COVER.test(s.cover) ? s.cover : '', position: num(s.position, 0, 86400) ?? 0, duration: num(s.duration, 0, 86400) ?? 0, paused: s.paused !== false, volume: num(s.volume, 0, 1) ?? 1, muted: s.muted === true, repeat: REPEAT.includes(s.repeat) ? s.repeat : 'off', view: VIEWS.includes(s.view) ? s.view : '', age: num(s.age, 0, 5000) ?? 0 };
   o.index = Math.round(o.index); return o;
 }
 /* every command's arguments, checked; null = refused */
@@ -58,6 +76,7 @@ export function cleanArgs(cmd, a) {
     case 'play': case 'transfer': { const o = { colId: tid(a.colId), trackIds: ids(a.trackIds), index: Math.round(num(a.index, 0, 499) ?? 0), position: num(a.position, 0, 86400) ?? 0, paused: a.paused === true };
       if (!o.trackIds.length && !o.colId) return null; if (o.trackIds.length && o.index >= o.trackIds.length) o.index = 0; if (a.volume != null) o.volume = num(a.volume, 0, 1); if (a.at != null) o.at = num(a.at, 0, 9e15); if (REPEAT.includes(a.repeat)) o.repeat = a.repeat; if (a.muted != null) o.muted = a.muted === true; if (a.xid != null && /^[A-Za-z0-9_-]{4,40}$/.test(String(a.xid))) o.xid = String(a.xid); return o; } /* at: server time the position was read (the target adds what has played since) */
     case 'handoff-ack': return /^[A-Za-z0-9_-]{4,40}$/.test(String(a.xid || '')) && ['loading', 'playing', 'failed'].includes(a.state) ? { xid: String(a.xid), state: a.state } : null; /* bh-handoff: the target tells the source it is loading / playing / could not start */
+    case 'view': return VIEWS.includes(a.mode) ? { mode: a.mode } : null; /* only TO a TV: show the cover art or the 3D model */
     case 'pause': case 'resume': case 'next': case 'prev': return {};
     case 'seek': { const p = num(a.position, 0, 86400); return p == null ? null : { position: p }; }
     case 'volume': { const v = num(a.volume, 0, 1); return v == null ? null : { volume: v, ...(a.muted != null ? { muted: a.muted === true } : {}) }; }
@@ -83,7 +102,7 @@ export class Hub {
   constructor(data, io) { this.io = io; const d = data || {}; this.devices = d.devices || {}; this.active = d.active || null; this.state = d.state || null; this.settings = d.settings || null; this.v = d.v || 1; this.q = {}; this.waiters = new Set(); this.rate = {}; this.waiting = {}; }
   persist() { this.io.save({ devices: this.devices, active: this.active, state: this.state, settings: this.settings, v: this.v }); }
   online(id, now = this.io.now()) { const d = this.devices[id]; return !!d && !d.gone && (this.io.sockets(id) > 0 || (this.waiting[id] || 0) > 0 || now - (d.seen || 0) < ONLINE_MS); }
-  snapshot(id) { const now = this.io.now(), me = this.devices[id]; return { v: this.v, now, self: id || null, active: this.active, state: this.state, settings: this.settings, devices: Object.values(this.devices).sort((a, b) => (b.seen || 0) - (a.seen || 0)).map(d => ({ id: d.id, name: d.name, kind: d.kind, canPlay: d.canPlay, canOpenDaw: d.canOpenDaw, sync: d.sync !== false, near: nearBy(me, d), online: this.online(d.id, now), lastSeen: d.seen || 0, self: d.id === id })) }; }
+  snapshot(id) { const now = this.io.now(), me = this.devices[id]; return { v: this.v, now, self: id || null, active: this.active, state: this.state, settings: this.settings, devices: Object.values(this.devices).sort((a, b) => (b.seen || 0) - (a.seen || 0)).map(d => ({ id: d.id, name: d.name, kind: d.kind, os: d.os || '', platform: d.platform || '', label: deviceLabel(d), canPlay: d.canPlay, canOpenDaw: d.canOpenDaw, sync: d.sync !== false, near: nearBy(me, d), online: this.online(d.id, now), lastSeen: d.seen || 0, self: d.id === id })) }; }
   bump(persist = true) { this.v++; if (persist) this.persist(); const w = [...this.waiters]; this.waiters.clear(); w.forEach(f => f()); this.io.push(null, dev => ({ t: 'hub', ...this.snapshot(dev) })); }
   limited(id, n = 40, ms = 10e3) { const now = this.io.now(), r = this.rate[id] && now - this.rate[id].at < ms ? this.rate[id] : (this.rate[id] = { at: now, n: 0 }); return ++r.n > n; }
   touch(id) { const d = this.devices[id]; if (!d) return false; const was = this.online(id); d.seen = this.io.now(); delete d.gone; if (!was) this.bump(); return true; }
@@ -103,12 +122,15 @@ export class Hub {
   }
   command(from, to, cmd, a) {
     if (!this.devices[from]) return { error: [404, 'Register this device first'] }; if (this.limited(from)) return { error: [429, 'Too many requests. Wait a moment and try again.'] };
-    if (!CMDS.includes(cmd)) return { error: [400, 'Unknown command'] }; const T = this.devices[to]; if (!T || to === from) return { error: [404, 'No such device'] };
+    if (!CMDS.includes(cmd)) return { error: [400, 'Unknown command'] };
+    if (this.devices[from].kind === 'tv' && (PLAY_CMDS.has(cmd) || TV_NO.has(cmd))) return { error: [403, "A TV can't control other devices. Control it from your phone, computer or the web."] };
+    const T = this.devices[to]; if (!T || to === from) return { error: [404, 'No such device'] };
     const args = cleanArgs(cmd, a); if (!args) return { error: [400, 'Bad command'] };
     if (!ALWAYS.has(cmd) && this.devices[from].sync === false) return { error: [400, 'Playback sync is off on this device'] };
     if (!ALWAYS.has(cmd) && T.sync === false) return { error: [409, 'Playback sync is off on that device'] };
     if (PLAY_CMDS.has(cmd) && !T.canPlay) return { error: [400, "This device cannot play music"] };
     if ((cmd === 'daw-open' || cmd === 'file-req' || cmd === 'cloud-on') && T.kind !== 'desktop') return { error: [400, 'Only the desktop app can do that'] };
+    if (cmd === 'view' && T.kind !== 'tv') return { error: [400, 'Only a TV has that'] };
     if (cmd === 'send-ready' && T.kind === 'desktop') return { error: [400, 'Songs are sent to a phone or browser'] };
     if (cmd === 'daw-open' && !T.canOpenDaw) return { error: [400, "This computer cannot open projects"] };
     if (!this.online(to)) return { error: [409, 'This device is offline'] };
