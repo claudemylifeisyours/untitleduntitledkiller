@@ -44,6 +44,7 @@ const crypto = require('crypto');
   for (const st of fs.readFileSync(WT + '/backend/token-server/schema.sql', 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
   const call = async (as, p, { method, body, raw, type, headers } = {}) => { const r = await fetch(base + p, { method: method || (body !== undefined || raw !== undefined ? 'POST' : 'GET'), headers: { ...(as ? { authorization: 'Bearer dev:' + as } : {}), 'content-type': type || 'application/json', ...headers }, body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { } return { s: r.status, j, t }; };
   const U = { alice: 'ua:alice@example.com', bob: 'ub:bob@example.com', cara: 'uc:cara@example.com', dave: 'ud:dave@example.com', admin: 'a1:admin@example.com' };
+  await call(U.admin, '/v1/admin/features', { body: { stream: true } }); /* the Stream is off at launch; this suite tests it */
   for (const [h, as, name] of [['alice', U.alice, 'Alice Moreno'], ['bob', U.bob, 'Bob Okafor'], ['cara', U.cara, 'Cara Lin'], ['dave', U.dave, 'Dave Reyes']]) { await call(as, '/v1/me/handle', { body: { handle: h } }); await call(as, '/v1/me/profile', { method: 'PUT', body: { name } }); }
   await db.prepare("UPDATE profiles SET verified = 1, artist_on = 1, artist = 'Bob Okafor' WHERE handle = 'bob'").run();
   await db.prepare("UPDATE profiles SET verified = 1, artist_on = 1, artist = 'Dave Reyes' WHERE handle = 'dave'").run();
@@ -81,7 +82,7 @@ const crypto = require('crypto');
     const w = await app.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(e.message));
     await w.setViewportSize({ width: 1500, height: 900 }); await sleep(6000);
     const [uid, email] = U[who].split(':');
-    await w.evaluate(async ([base, uid, email, name]) => { UI.socApi = base;
+    await w.evaluate(async ([base, uid, email, name]) => { UI.socApi = base; FEATURES.stream = true; /* the Stream is hidden at launch; this suite tests its feed and song cards */
       UI.tokTest = { json: async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { authorization: 'Bearer dev:' + uid + ':' + email, 'content-type': 'application/json' }, body: b == null ? undefined : typeof b === 'string' ? b : JSON.stringify(b) }); const j = await r.json().catch(() => ({})); return r.ok ? { ok: true, status: r.status, data: j } : { ok: false, status: r.status, error: j.error || ('HTTP ' + r.status), data: j }; } };
       UI.acct = { available: true, signedIn: true, uid, name, email }; UI.acctProfile = null; await profSync(); acctChip(); window.open = u => { window.__opened = u; return null; }; }, [base, uid, email, who]);
     const o = { app, w, errs, who }; apps.push(o); return o; }
@@ -217,7 +218,7 @@ const crypto = require('crypto');
     + 'window.__auth = { currentUser: { uid: ' + JSON.stringify(uid) + ', displayName: ' + JSON.stringify(who) + ', email: ' + JSON.stringify(email) + ', photoURL: "", getIdToken: async () => ' + JSON.stringify('dev:' + uid + ':' + email) + ' }, getRedirectResult: () => Promise.resolve(), onAuthStateChanged(f) { setTimeout(() => f(this.currentUser), 0); }, signOut: () => Promise.resolve() };'; };
   const webs = [];
   const wopen = async (who, kind, url) => { const ctx = await browser.newContext(kind === 'phone' ? { ...devices['iPhone 13'], colorScheme: 'dark' } : { viewport: { width: 1400, height: 880 }, colorScheme: 'dark' }); const [uid] = U[who].split(':');
-    await ctx.addInitScript(uid => { try { localStorage.setItem('compass.walk', '1'); localStorage.setItem('compass.askedName.' + uid, '1'); } catch (e) { } }, uid);
+    await ctx.addInitScript(uid => { try { localStorage.setItem('compass.walk', '1'); localStorage.setItem('feat.stream', '1'); localStorage.setItem('compass.askedName.' + uid, '1'); } catch (e) { } }, uid);
     await ctx.route('https://www.gstatic.com/**', r => r.fulfill({ contentType: 'application/javascript', body: r.request().url().includes('app-compat') ? fb(who) : '' }));
     const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto(base + url); await p.waitForFunction(() => typeof stmRender === 'function'); const o = { p, ctx, errs, who, kind }; webs.push(o); return o; };
