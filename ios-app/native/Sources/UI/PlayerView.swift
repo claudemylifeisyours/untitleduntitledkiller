@@ -96,7 +96,7 @@ struct PlayerView: View {
             HStack(spacing: 0) {
                 Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
                 Spacer()
-                Button { p.toggle() } label: { PlayPauseIcon(playing: p.playing, font: .system(size: 30)) }.buttonStyle(.key(76, silver: true))
+                Button { p.toggle() } label: { if p.waiting { ProgressView() } else { PlayPauseIcon(playing: p.playing, font: .system(size: 30)) } }.buttonStyle(.key(76, silver: true))
                 Spacer()
                 Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
             }.padding(.horizontal, 26).padding(.top, 16)

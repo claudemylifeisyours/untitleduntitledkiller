@@ -220,14 +220,14 @@ struct MiniPlayer: View {
     private func names(_ size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(p.current?.title ?? "").font(.compass(size, .bold)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(p.current?.artist ?? "").font(.compass(size - 2)).foregroundStyle(t.ink3).lineLimit(1).minimumScaleFactor(0.7)
+            Text(p.error ?? p.current?.artist ?? "").font(.compass(size - 2)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
     private func transport(prev: Bool) -> some View {
         HStack(spacing: 6) {
             if prev { Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44)) }
-            Button { p.toggle() } label: { PlayPauseIcon(playing: p.playing, font: .system(size: 17)) }.buttonStyle(.key(44, silver: true))
+            Button { p.toggle() } label: { if p.waiting { ProgressView().controlSize(.small) } else { PlayPauseIcon(playing: p.playing, font: .system(size: 17)) } }.buttonStyle(.key(44, silver: true))
             Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44))
         }
     }

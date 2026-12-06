@@ -34,6 +34,8 @@ struct QueueItem: Identifiable, Equatable {
     @Published var repeatMode: Repeat = .off
     @Published var volume: Float = 1 { didSet { av.volume = volume } }
     @Published var error: String?
+    /// The song is loading (shown as a spinner instead of pause, so a song that cannot start does not look like it plays).
+    @Published private(set) var waiting = false
 
     var current: QueueItem? { queue.indices.contains(index) ? queue[index] : nil }
 
@@ -52,6 +54,12 @@ struct QueueItem: Identifiable, Equatable {
                 self.time = t.seconds.isFinite ? t.seconds : 0
                 if let d = self.av.currentItem?.duration.seconds, d.isFinite, d > 0 { self.duration = d }
                 self.playing = self.av.timeControlStatus != .paused
+                let w = self.av.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                if self.waiting != w { self.waiting = w }
+                if let it = self.av.currentItem, it.status == .failed {
+                    self.av.pause(); self.playing = false; self.waiting = false
+                    if self.error == nil { self.error = "This song could not be played." }
+                }
             }
         }
         endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
@@ -115,7 +123,7 @@ struct QueueItem: Identifiable, Equatable {
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
                 try? AVAudioSession.sharedInstance().setActive(true)
-                let pi = AVPlayerItem(url: url); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
+                let pi = AVPlayerItem(asset: Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
                 av.automaticallyWaitsToMinimizeStalling = true
                 av.replaceCurrentItem(with: pi); av.volume = volume; av.play(); playing = true; error = nil
                 nowPlaying(); loadArt(it); warmNext()
@@ -123,6 +131,35 @@ struct QueueItem: Identifiable, Equatable {
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
                 if url.isFileURL { Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) } }
             } catch { self.error = error.localizedDescription; if queue.count > 1 { next() } }
+        }
+    }
+
+    /// The server's links carry no file extension, and the type it sends is the one saved with the upload (often none,
+    /// sent as audio/mpeg, or application/octet-stream). AVPlayer then cannot read a WAV, M4A or FLAC and sits at 0:00
+    /// (owner). The file name is inside the signed link, so the real type is given to AVPlayer from its extension.
+    static func asset(_ url: URL) -> AVURLAsset {
+        guard !url.isFileURL, let m = mime(url) else { return AVURLAsset(url: url) }
+        return AVURLAsset(url: url, options: ["AVURLAssetOverrideMIMETypeKey": m])
+    }
+    static func mime(_ url: URL) -> String? {
+        var ext = url.pathExtension.lowercased()
+        if url.path.contains("/v1/s/"), let tok = url.path.components(separatedBy: "/v1/s/").last, let body = tok.split(separator: ".").first {
+            var b = body.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+            while b.count % 4 != 0 { b += "=" }
+            if let d = Data(base64Encoded: b), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let n = j["n"] as? String {
+                ext = (n as NSString).pathExtension.lowercased()
+            }
+        }
+        switch ext {
+        case "mp3": return "audio/mpeg"
+        case "m4a", "aac", "alac", "m4b": return "audio/mp4"
+        case "wav", "wave": return "audio/wav"
+        case "aif", "aiff", "aifc": return "audio/aiff"
+        case "flac": return "audio/flac"
+        case "caf": return "audio/x-caf"
+        case "mp4", "m4v": return "video/mp4"
+        case "mov": return "video/quicktime"
+        default: return nil
         }
     }
 
