@@ -72,6 +72,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SH, name + '.png'
 const { page, errs } = await context('dark');
 if (process.env.TV_SKIN) await page.addInitScript(k => localStorage.setItem('tvskin', k), process.env.TV_SKIN);
 await boot(page);
+await page.evaluate(() => { const c = (st.cloud.cols || []).find(x => x.type !== 'folder'); if (c) c.verified = true; }); /* one verified album: its seal shows */
 const key = async (k, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(k); await sleep(350); } };
 page.on("console", m => { if (/tv/.test(m.text())) console.log("console:", m.text()); });
 await page.waitForFunction(() => document.documentElement.classList.contains("tv") && !!document.getElementById("cdpp"), null, { timeout: 20000 }).catch(async e => { console.log("state", await page.evaluate(() => [document.documentElement.className, !!document.getElementById("cdpp"), !!document.getElementById("tvsignin")]), errs); throw e; });

@@ -149,7 +149,7 @@
     /* the page's own view changes: keep the tab in step */
     const v = document.getElementById('view');
     if (v) new MutationObserver(() => { if (tab === 'store' && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected)) focusFirst(scope()); }).observe(v, { childList: true });
-    const sh = document.getElementById('sheet'); if (sh) new MutationObserver(() => { if (!sh.hidden) setTimeout(() => focusFirst(sh), 30); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
+    const sh = document.getElementById('sheet'); if (sh) new MutationObserver(() => { if (!sh.hidden) setTimeout(() => { sh.querySelectorAll('button').forEach(b => { if (/desktop app/i.test(b.textContent)) b.hidden = true; }); focusFirst(sh); }, 30); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
     new MutationObserver(() => { const now = player() ? 'cd' : grid() ? 'lib' : tab; if (now !== tab) { tab = now; paintTabs(); } }).observe(cd(), { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     /* the playing song is lit in the CD Player's song list */
     const lit = () => { const l = document.getElementById('cdlist'); if (!l) return; const here = typeof cdD !== 'undefined' && cdD && Q.rel === cdD.rel && Q.i >= 0;
@@ -166,6 +166,7 @@
         /* a new disc rebuilds the screen: the ring stays on the key you pressed (the disc arrow), or goes to Play */
         if (!inBar() && !si && !sheetOpen() && player()) setTimeout(() => { const b = (was && (document.getElementById(was) || c.querySelector(was))) || document.getElementById('cdpp'); if (b && vis(b)) b.focus(); }, 60); }
       H.classList.toggle('tv-cd', player()); if (t) tint();
+      seals(); setTimeout(seals, 300);
       setTimeout(lit, 30); }).observe(cd(), { childList: true });
     /* the screensaver stays away while music plays */
     const awake = () => N('CompassNative', 'keepOn', { on: !A.paused }).catch(() => { });
@@ -210,6 +211,14 @@
         tintKey = url;
       } catch (e) { console.warn('tv tint', e); }
     }
+
+    /* verified albums keep their green seal on the TV (owner): after the title on the player, on the tile in Library */
+    const isVer = k => { k = String(k || ''); if (k.startsWith('dig:')) return true; if (!k.startsWith('col:')) return false; try { const c = colOf(k.slice(4)); return !!(c && verified(c)); } catch (e) { return false; } };
+    const SEAL = () => (typeof I === 'object' && I.seal) || '';
+    function seals() { const c = cd(); if (!c || !SEAL()) return;
+      const t = c.querySelector('.tv-title span'); if (t && !t.querySelector('.seal') && typeof cdD !== 'undefined' && cdD && isVer(cdD.key)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>');
+      c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { if (!b.querySelector('.tv-vs') && isVer(b.dataset.cdk)) b.insertAdjacentHTML('beforeend', '<i class="tv-vs" title="Verified">' + SEAL() + '</i>'); }); }
+    new MutationObserver(seals).observe(cd(), { childList: true, subtree: false });
 
     paintTabs(); setTimeout(home, 300);
   }

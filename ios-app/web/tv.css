@@ -91,3 +91,11 @@ html.tv #walk { display: none !important; }
 /* sheets (Settings...): solid on the TV, since there's no glass blur behind them */
 html.tv #sheet { background: rgba(0, 0, 0, .4) !important; left: 0 !important; }
 html.tv #sheet > div { background-color: var(--bg) !important; background-image: var(--bgimg, none) !important; opacity: 1 !important; }
+html.tv #sheet { z-index: 9500 !important; } /* above the top bar, and the dim covers it too */
+/* the verified seal */
+html.tv .tv-seal { font-style: normal; color: var(--ok, #2fcf4f); } html.tv .tv-seal svg { width: 24px; height: 24px; vertical-align: -1px; }
+html.tv #cd .cdg-i { position: relative; }
+html.tv .tv-vs { position: absolute; right: 12%; top: 50%; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--panel); color: var(--ok, #2fcf4f); box-shadow: 0 1px 4px rgba(0, 0, 0, .35); font-style: normal; }
+html.tv .tv-vs svg { width: 18px; height: 18px; display: block; }
+html.tv #sheet { right: 0 !important; display: flex; align-items: center !important; justify-content: center !important; }
+html.tv #sheet > div { margin: auto !important; max-height: 86vh; overflow: auto; }
