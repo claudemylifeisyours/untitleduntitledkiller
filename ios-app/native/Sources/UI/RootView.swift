@@ -115,7 +115,7 @@ struct RootView: View {
 struct Backdrop: View {
     @Environment(\.theme) private var t
     var body: some View {
-        Color.black.opacity(t.dark ? 0.5 : 0.3).ignoresSafeArea().contentShape(Rectangle())
+        Color.black.opacity(t.dark ? 0.6 : 0.45).ignoresSafeArea().contentShape(Rectangle())
     }
 }
 
@@ -397,7 +397,7 @@ struct Blades: View {
                 blade("Convert", "link", .convert, 2)
                 if mode.projects { // a listener has no projects (owner)
                     Spacer().frame(height: 6)
-                    blade("Project", "square.stack.badge.plus", .newProject, 1)
+                    blade("Project", "plus.square.on.square", .newProject, 1)
                     blade("Folder", "folder.badge.plus", .newFolder, 0)
                 }
             }.padding(.trailing, 18)
@@ -406,8 +406,14 @@ struct Blades: View {
     }
     private func blade(_ n: String, _ sym: String, _ s: RootView.AddSheet, _ order: Int, tint: Color? = nil) -> some View {
         Button { pick(s) } label: {
-            HStack(spacing: 12) { Text(n).font(.compass(18, .heavy)); IconKey(symbol: sym, size: 38, tint: tint) }
-                .foregroundStyle(t.ink).padding(.leading, 18).padding(.trailing, 10).frame(height: 58).contentShape(Rectangle()) // no panel behind a blade (owner)
+            HStack(spacing: 12) {
+                // the name on its own solid chip, so it reads over any cover in light and dark (owner: "unreadable")
+                Text(n).font(.compass(18, .heavy)).padding(.horizontal, 14).frame(height: 38)
+                    .background(Capsule().fill(t.dark ? Color(hex: 0x0f131a) : .white)).overlay(Capsule().stroke(t.line))
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                IconKey(symbol: sym, size: 44, tint: tint)
+            }
+                .foregroundStyle(t.ink).padding(.leading, 18).padding(.trailing, 10).frame(height: 58).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .offset(y: shown ? 0 : CGFloat(order + 1) * 70)

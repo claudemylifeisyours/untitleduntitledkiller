@@ -15,6 +15,9 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     /// Return true when the pair can be joined (both projects, or a project onto a folder).
     var canMerge: (String, String) -> Bool = { _, _ in false }
     var onMerge: (String, String) -> Void = { _, _ in }
+    /// What the card under a held card shows while they are about to be joined (owner: it turns into the folder, with
+    /// the held card's cover going in next to its own). Given the card under the finger and the held card.
+    var mergeCell: ((Item, Item) -> AnyView)? = nil
     @ViewBuilder var cell: (Item) -> Cell
 
     @State private var live: [String]?
@@ -40,11 +43,12 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
             ForEach(order, id: \.self) { id in
                 if let it = map[id] {
                     let on = held == id
-                    cell(it)
+                    Group {
+                        if merge == id, let h = held, let hi = map[h], let mc = mergeCell { mc(it, hi) } else { cell(it) }
+                    }
                         .background { if held != nil && slots.isEmpty { GeometryReader { g in Color.clear.preference(key: FramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
                         .contentShape(Rectangle())
-                        .overlay { if merge == id { RoundedRectangle(cornerRadius: 18).stroke(Color.accentColor, lineWidth: 3).padding(-4) } }
-                        .scaleEffect(on ? (merge != nil ? 0.8 : 1.06) : merge == id ? 1.08 : 1)
+                                                .scaleEffect(on ? (merge != nil ? 0.42 : 1.06) : merge == id ? 1.05 : 1)
                         .opacity(held != nil && !on && merge != id ? 0.85 : 1)
                         .offset(on ? offset(id) : .zero)
                         .zIndex(on ? 10 : 0)

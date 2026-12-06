@@ -141,6 +141,10 @@ struct RawLibrary {
             col["type"] = "folder"; col["kids"] = [String](); col["tracks"] = [String](); col["covers"] = [[String: Any]]()
             col["artists"] = [String](); col["mine"] = false; col["vis"] = "private"
             cols.append(col)
+            // made by dropping one project on another: both go in (the server's form)
+            if let from = o["from"] as? [String], let f = ci(col["id"]) {
+                for k in from { if let c = ci(k), !Self.isFolder(cols[c]) { unparent(c); setList(f, "kids", list(f, "kids").filter { $0 != k } + [k]); cols[c]["parent"] = col["id"] } }
+            }
         case "moveIntoFolder":
             guard let c, let f = ci(o["folderId"]), f != c, Self.isFolder(cols[f]), let colId = cols[c]["id"] as? String else { return [] }
             unparent(c)

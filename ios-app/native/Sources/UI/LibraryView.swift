@@ -71,7 +71,8 @@ struct LibraryView: View {
                                     sortRaw = Sort.custom.rawValue
                                 },
                                 canMerge: { a, b in canJoin(a, b) },
-                                onMerge: { a, b in join(a, b) }) { item in
+                                onMerge: { a, b in join(a, b) },
+                                mergeCell: { under, held in AnyView(MergePreview(under: under, held: held)) }) { item in
                         switch item {
                         case .folder(let c): FolderItemCard(kind: .songs(c))
                         case .userFolder(let f): FolderItemCard(kind: .projects(f))
@@ -137,8 +138,9 @@ struct LibraryView: View {
         case .userFolder(let f): ops = [["op": "moveIntoFolder", "colId": x.id, "folderId": f.id]]
         case .col(let c):
             let id = Edits.newId()
-            ops = [["op": "newFolder", "col": ["id": id, "name": "New Folder", "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]],
-                   ["op": "moveIntoFolder", "colId": c.id, "folderId": id], ["op": "moveIntoFolder", "colId": x.id, "folderId": id]]
+            // the desktop's and the web app's own form: the folder is made with the two projects in it, in one change
+            let h = Int.random(in: 0..<360)
+            ops = [["op": "newFolder", "col": ["id": id, "name": "New folder", "h1": h, "h2": (h + 70) % 360, "created": Int(Date().timeIntervalSince1970 * 1000)], "from": [x.id, c.id]]]
         default: return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -297,6 +299,29 @@ struct OwnedCard: View {
 
 /// What a folder holds, for its four tiles: a cover, or a song file (shown as the iOS audio file icon).
 enum FolderTile { case art(URL?), audio }
+
+/// The card under a held project, while letting go would join them (owner, from the desktop): it shows as the folder
+/// it will be, its own cover first and the held one going in next.
+struct MergePreview: View {
+    var under: LibItem
+    var held: LibItem
+    @EnvironmentObject private var lib: Library
+    @State private var tiles: [FolderTile] = []
+    var body: some View {
+        FolderCard(name: name, count: count, unit: "project", tiles: tiles)
+            .task { tiles = await load() }
+    }
+    private var name: String { if case .userFolder(let f) = under { return "Add to " + f.name }; return "New folder" }
+    private var count: Int { if case .userFolder(let f) = under { return lib.kids(of: f).count + 1 }; return 2 }
+    private func load() async -> [FolderTile] {
+        var cols: [Col] = []
+        switch under { case .userFolder(let f): cols = Array(lib.kids(of: f).prefix(3)); case .col(let c): cols = [c]; default: break }
+        if case .col(let h) = held { cols.append(h) }
+        var out: [FolderTile] = []
+        for c in cols.prefix(4) { out.append(.art(await lib.coverURL(c))) }
+        return out
+    }
+}
 
 /// A folder: four tiles of what is inside (owner). Projects and albums show their covers; songs show the audio file icon.
 struct FolderCard: View {
