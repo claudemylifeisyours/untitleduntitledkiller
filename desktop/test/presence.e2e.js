@@ -147,7 +147,7 @@ const apps = []; let browser;
   await pshot('presence-phone-profile');
   ok('phone: the post header has the dot', await C.p.evaluate(() => { rGo('#/u/alice'); return true; }).then(() => pwait(C, () => document.querySelector('.pf-post .pres-dot') || document.querySelector('.pf-tab'))) );
   /* her own profile and Settings on the phone */
-  await C.p.evaluate(() => { st.uview = null; st.acct = true; st.pset = false; st.prof = st.prof || { username: 'cara', name: 'Cara Lin' }; render(); }); ok('phone: your profile has the switch', await pwait(C, () => !!document.querySelector('#pressw')));
+  await C.p.evaluate(() => { st.uview = null; st.acct = true; st.pset = false; st.prof = st.prof || { username: 'cara', name: 'Cara Lin' }; render(); }); ok('phone: your profile stays simple (no switch there, no repeated activity line, one Artist profile card at most)', await pwait(C, () => !!document.querySelector('.pf-name')) && await C.p.evaluate(() => !document.querySelector('#pressw') && !document.querySelector('.pf-ap') && document.querySelectorAll('.pf-art').length <= 1 && document.querySelectorAll('.pf-act').length <= 1 && /^@/.test((document.querySelector('.pf-h') || {}).textContent || '')));
   await pshot('presence-phone-own');
   await C.p.evaluate(() => { st.pset = true; render(); }); ok('phone: Settings has the switch', await pwait(C, () => !!document.querySelector('#pressw2')));
   await C.p.click('#pressw2'); ok('phone: it hides her activity', await pwait(C, () => st.pres.hidden === true) && (await stored('uc')).includes('"hidden":1'));
