@@ -52,7 +52,7 @@ struct FolderPicker: View {
     }
     private func send(_ ops: [[String: Any]]) {
         Task {
-            if lib.guest { lib.applyGuest(ops) } else { do { try await Edits.send(ops) } catch { lib.error = error.localizedDescription }; await lib.load() }
+            await lib.apply(ops) // here at once and animated; a folder it leaves empty is deleted (owner)
             dismiss(); done()
         }
     }

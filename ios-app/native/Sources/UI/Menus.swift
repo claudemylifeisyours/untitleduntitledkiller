@@ -379,14 +379,29 @@ struct OwnedSongMenu: View {
 struct AlbumMenuButton: View {
     var ref: AlbumRef
     var big = false
-    @State private var open = false
+    @State private var ask: QuickAsk?
+    @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
+    // the small menu (owner: "context should display like this"); More options in it opens the full menu
     var body: some View {
-        Group {
-            if big { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42)) }
+        Menu {
+            QuickMenuItems(sections: QuickMenu.sections(ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: ref) })
+        } label: {
+            if big { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }
             // a 44-point target that takes the old 28 points in the card's layout
-            else { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).padding(-8).accessibilityLabel("More") }
-        }.sheet(isPresented: $open) { AlbumMenu(ref: ref).compassSheet().menuDetents() }
+            else { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44).contentShape(Rectangle()) }
+        }
+        .modifier(MenuKeyLook(big: big))
+        .accessibilityLabel("More")
+        .quickMenuHost($ask)
+    }
+}
+
+/// The ⋯ key's look: the round key on a page, a plain dot row on a card.
+private struct MenuKeyLook: ViewModifier {
+    var big: Bool
+    func body(content: Content) -> some View {
+        if big { content.buttonStyle(.key(42)) } else { content.buttonStyle(.plain).padding(-8) }
     }
 }
 
@@ -417,15 +432,15 @@ struct AlbumMenu: View {
                         MenuRow(sym: "pencil", title: "Rename folder") { newName = f.name; renaming = true },
                         MenuRow(sym: "link", title: "Share folder", soon: true),
                         MenuRow(sym: f.pinned == true ? "pin.slash" : "pin", title: f.pinned == true ? "Unpin folder" : "Pin folder") {
-                            Task { try? await Edits.send([["op": "pinProject", "colId": id, "on": f.pinned != true]]); await lib.load(); dismiss() } },
+                            Task { await lib.apply(["op": "pinProject", "colId": id, "on": f.pinned != true]); dismiss() } },
                         MenuRow(sym: "arrow.uturn.left", title: "Move folder", soon: true),
                         MenuRow(sym: "folder", title: "Empty folder", off: lib.kids(of: f).isEmpty) {
                             let ops = lib.kids(of: f).map { ["op": "moveOutOfFolder", "colId": $0.id] as [String: Any] }
-                            Task { try? await Edits.send(ops); await lib.load(); dismiss() } }])
+                            Task { await lib.apply(ops); dismiss() } }])
                     MenuGroup(rows: [MenuRow(sym: "trash", title: "Delete folder", danger: true) { confirmDisband = true }])
                         .confirmationDialog("Delete \(f.name)?", isPresented: $confirmDisband, titleVisibility: .visible) {
                             Button("Delete folder", role: .destructive) {
-                                Task { try? await Edits.send([["op": "disbandFolder", "folderId": id]]); await lib.load(); dismiss() }
+                                Task { await lib.apply(["op": "disbandFolder", "folderId": id]); dismiss() }
                             }
                         } message: { Text("The projects in it go back to your Library. Nothing is deleted from them.") }
                         .alert("Rename folder", isPresented: $renaming) {
@@ -433,7 +448,7 @@ struct AlbumMenu: View {
                             Button("Cancel", role: .cancel) {}
                             Button("Rename") {
                                 let n = newName.trimmingCharacters(in: .whitespaces)
-                                if !n.isEmpty { Task { try? await Edits.send([["op": "renameFolder", "folderId": id, "name": n]]); await lib.load(); dismiss() } }
+                                if !n.isEmpty { Task { await lib.apply(["op": "renameFolder", "folderId": id, "name": n]); dismiss() } }
                             }
                         }
                 }
@@ -525,7 +540,7 @@ extension AlbumMenu {
         // in a folder: take it out (owner: "3 dots for projects so I can remove them from folders")
         if let f = lib.folders.first(where: { $0.kids.contains(c.id) }) ?? (c.parent.flatMap { lib.col($0) }) {
             rows.append(MenuRow(sym: "folder.badge.minus", title: "Remove from " + f.name) {
-                Task { try? await Edits.send([["op": "moveOutOfFolder", "colId": c.id]]); await lib.load(); dismiss() } })
+                Task { await lib.apply(["op": "moveOutOfFolder", "colId": c.id]); dismiss() } })
         }
         // Archive (owner): any project or album goes to Archived as it is, and comes back from there
         rows.append(MenuRow(sym: c.archived == true ? "tray.and.arrow.up" : "archivebox", title: c.archived == true ? "Restore from Archived" : "Archive") {

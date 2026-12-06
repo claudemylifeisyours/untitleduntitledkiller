@@ -24,6 +24,9 @@ struct SettingsView: View {
                     .listRowBackground(t.panel2)
                 Section { CoverSwitchSetting() } header: { Text("Covers") }
                     .listRowBackground(t.panel2)
+                // owner: "emptying a folder should delete it by default"
+                Section { EmptyFolderSetting() } header: { Text("Folders") }
+                    .listRowBackground(t.panel2)
                 AccountSection(moving: $moving)
                 if !auth.guest { Section { PublicLibrarySetting() } header: { Text("Profile") }.listRowBackground(t.panel2) } // a profile needs an account
                 Section {
@@ -50,5 +53,13 @@ struct SettingsView: View {
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
         }
+    }
+}
+
+/// Settings › Folders: a folder whose last project leaves it is deleted, unless this is turned off (Library.apply).
+struct EmptyFolderSetting: View {
+    @AppStorage("folders.deleteEmpty") private var deleteEmpty = true
+    var body: some View {
+        Toggle("Delete a folder when it is emptied", isOn: $deleteEmpty)
     }
 }

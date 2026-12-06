@@ -193,7 +193,8 @@ struct MiniPlayer: View {
             VStack(alignment: .leading, spacing: 3) {
                 names(15)
                 HStack(spacing: 8) {
-                    WaveStrip(peaks: p.peaks, progress: progress) { p.seek($0 * p.duration) }.frame(height: 20)
+                    // a plain progress bar (owner: "wave form is ugly remove wave form ... add progress bar instead")
+                    Scrubber(progress: progress, height: 4, knob: 0) { p.seek($0 * p.duration) }
                     Text(clock(p.time)).font(.compass(11, .bold).monospacedDigit()).foregroundStyle(t.ink3).fixedSize()
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)

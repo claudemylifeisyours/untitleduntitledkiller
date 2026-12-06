@@ -29,7 +29,9 @@ struct LibraryView: View {
     @State private var showCard = false
     @State private var showSettings = false
     @State private var dragging = false
-    @State private var menuRef: AlbumRef?
+    /// The card held and let go: its small menu shows next to it. `ask` is what a pick in it opens next.
+    @State private var quickRef: AlbumRef?
+    @State private var ask: QuickAsk?
 
     /// A listener (Projects off in setup or Settings) only has Albums.
     private var shelf: Binding<Shelf> { Binding(get: { shelfRaw == 0 && mode.projects ? .projects : .albums }, set: { shelfRaw = $0 == .projects ? 0 : 1 }) }
@@ -74,13 +76,21 @@ struct LibraryView: View {
                                 canMerge: { a, b in canJoin(a, b) },
                                 onMerge: { a, b in join(a, b) },
                                 mergeCell: { under, held in AnyView(MergePreview(under: under, held: held)) },
-                                onHold: { item in menuRef = item.ref }) { item in
-                        switch item {
-                        case .folder(let c): FolderItemCard(kind: .songs(c))
-                        case .userFolder(let f): FolderItemCard(kind: .projects(f))
-                        case .archive: FolderItemCard(kind: .archive(lib.archived))
-                        case .col(let c): ColCard(c: c)
-                        case .owned(let o): OwnedCard(o: o)
+                                onHold: { item in quickRef = item.ref }) { item in
+                        Group {
+                            switch item {
+                            case .folder(let c): FolderItemCard(kind: .songs(c))
+                            case .userFolder(let f): FolderItemCard(kind: .projects(f))
+                            case .archive: FolderItemCard(kind: .archive(lib.archived))
+                            case .col(let c): ColCard(c: c)
+                            case .owned(let o): OwnedCard(o: o)
+                            }
+                        }
+                        // hold and let go: the small menu next to the card (owner: "context should display like this")
+                        .popover(isPresented: Binding(get: { quickRef == item.ref }, set: { if !$0 { quickRef = nil } })) {
+                            QuickMenuList(sections: QuickMenu.sections(item.ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: item.ref) },
+                                          close: { quickRef = nil })
+                                .presentationCompactAdaptation(.popover)
                         }
                     }
                     if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
@@ -122,7 +132,7 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $showProfile) { ProfileView().compassSheet() }
-        .sheet(item: $menuRef) { r in AlbumMenu(ref: r).compassSheet().menuDetents() }
+        .quickMenuHost($ask)
         .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
     }
@@ -147,7 +157,7 @@ struct LibraryView: View {
         default: return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        Task { do { try await Edits.send(ops); await lib.load() } catch { lib.error = FeedAPI.message(error, fallback: "The folder could not be made. Please try again.") } }
+        Task { await lib.apply(ops) } // made here at once, with the cards moving into place (owner: animations)
     }
 
     private var shelfKey: String { shelf.wrappedValue == .projects ? "projects" : "albums" }
@@ -202,6 +212,8 @@ struct CardFrame<Art: View, Menu: View>: View {
     var onThisPhone = false
     var badge: CardBadge? = nil
     var downloaded = false
+    /// Whether a song in the queue is from this card (its key then shows pause while it plays).
+    var playMatch: ((QueueItem) -> Bool)? = nil
     var play: () -> Void
     @ViewBuilder var art: Art
     @ViewBuilder var menu: Menu
@@ -226,8 +238,7 @@ struct CardFrame<Art: View, Menu: View>: View {
                 .overlay { art }.clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                 .overlay(alignment: .bottomTrailing) {
-                    Button(action: play) { Image(systemName: "play.fill").font(.system(size: 18)).offset(x: 1.5) }
-                        .buttonStyle(.roundOnArt(48)).padding(8).accessibilityLabel("Play")
+                    CardPlayKey(match: playMatch, play: play)
                 }
             HStack(alignment: .top, spacing: 6) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -280,7 +291,7 @@ struct ColCard: View {
         let saved: Bool = !lib.guest && !tracks.isEmpty && tracks.allSatisfy { offline.has($0.fileKey) }
         CardFrame(title: c.name, sub: c.artistLine.isEmpty ? (c.isLocalAlbum ? "Local album" : "Project") : c.artistLine,
                   onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, onThisPhone: onPhone,
-                  badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved,
+                  badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, playMatch: { $0.colId == c.id },
                   play: { Task { await PlayActions.play(col: c) } }) {
             Cover(url: art, key: c.cover.map { "art:" + $0 })
         } menu: { AlbumMenuButton(ref: .col(c.id)) }
@@ -290,6 +301,27 @@ struct ColCard: View {
 
 enum CardBadge { case verified, itunes }
 
+/// The round key on a card: play, or pause while a song from this card plays (owner circled the key on the album
+/// that was playing). It listens only to the song and play state, not the clock, so cards are not redrawn each tick.
+struct CardPlayKey: View {
+    var match: ((QueueItem) -> Bool)?
+    var play: () -> Void
+    @State private var mine = false
+    @State private var playing = false
+    private var on: Bool { mine && playing }
+    var body: some View {
+        Button { if mine { Player.shared.toggle() } else { play() } } label: {
+            Image(systemName: on ? "pause.fill" : "play.fill").font(.system(size: 18)).offset(x: on ? 0 : 1.5)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.roundOnArt(48)).padding(8).accessibilityLabel(on ? "Pause" : "Play")
+        .onReceive(Player.shared.$index) { _ in check() }
+        .onReceive(Player.shared.$queue) { _ in check() }
+        .onReceive(Player.shared.$playing) { playing = $0 }
+    }
+    private func check() { mine = Player.shared.current.map { match?($0) ?? false } ?? false }
+}
+
 struct OwnedCard: View {
     var o: Owned
     @EnvironmentObject private var lib: Library
@@ -297,6 +329,7 @@ struct OwnedCard: View {
     var body: some View {
         CardFrame(title: o.title, sub: o.artist, badge: .verified,
                   downloaded: !o.songs.isEmpty && o.songs.indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) },
+                  playMatch: { $0.release == o.release },
                   play: { PlayActions.play(owned: o) }) { Cover(url: lib.coverURL(o)) } menu: { AlbumMenuButton(ref: .owned(o)) }
     }
 }
@@ -459,7 +492,7 @@ struct FolderView: View {
                                 if id == Self.archivedId {
                                     Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": false]) } } label: { Label("Restore from Archived", systemImage: "tray.and.arrow.up") }
                                 } else {
-                                    Button { Task { try? await Edits.send([["op": "moveOutOfFolder", "colId": c.id]]); await lib.load() } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
+                                    Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": c.id]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
                                     Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": true]) } } label: { Label("Archive", systemImage: "archivebox") }
                                 }
                                 Button { menu = .col(c.id) } label: { Label("More…", systemImage: "ellipsis.circle") }
@@ -472,6 +505,8 @@ struct FolderView: View {
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $menu) { r in AlbumMenu(ref: r).compassSheet().menuDetents() }
+        // the folder was deleted (emptied, or from its menu): back to the Library
+        .onChange(of: id != Self.archivedId && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
     }
     private var items: [Col] { id == Self.archivedId ? lib.archived : lib.col(id).map { lib.kids(of: $0) } ?? [] }
 }

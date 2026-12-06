@@ -55,12 +55,15 @@ import SwiftUI
         guard let edits, let e = (try? JSONSerialization.jsonObject(with: edits)) as? [String: Any],
               let ops = e["ops"] as? [[String: Any]], !ops.isEmpty,
               var top = (try? JSONSerialization.jsonObject(with: lib)) as? [String: Any] else { return lib }
+        return withOps(&top, ops) ?? lib
+    }
+    nonisolated private static func withOps(_ top: inout [String: Any], _ ops: [[String: Any]]) -> Data? {
         var raw = RawLibrary()
         raw.cols = (top["cols"] as? [[String: Any]]) ?? []
         raw.tracks = (top["tracks"] as? [[String: Any]]) ?? []
         for o in ops { _ = raw.apply(o) }
         top["cols"] = raw.cols; top["tracks"] = raw.tracks
-        return (try? JSONSerialization.data(withJSONObject: top)) ?? lib
+        return try? JSONSerialization.data(withJSONObject: top)
     }
 
     func load() async {
@@ -87,7 +90,9 @@ import SwiftUI
                 throw API.Failure(message: "The Compass server sent something this app cannot read.", status: 0)
             }
             LibraryDiskCache.write(uid, library: ld, tokens: td)
-            cloud = l; owned = t.tokens.filter { $0.hold != "removed" }; error = nil
+            rawLib = ld
+            withAnimation(Self.motion) { cloud = l; owned = t.tokens.filter { $0.hold != "removed" } }
+            error = nil
             Offline.shared.remember(self)
             // someone who already has music in the account is not a new user: skip the setup question (owner).
             // Projects stay on if the account has any; a library of only owned albums means a listener.
@@ -151,10 +156,43 @@ import SwiftUI
 
     // MARK: edits (each applied here, then sent)
 
-    func apply(_ op: [String: Any]) async {
-        if guest { applyGuest([op]); return }
-        applyLocally(op)
-        do { try await Edits.send([op]) } catch { self.error = error.localizedDescription; await load() }
+    /// How the Library moves when something changes (owner: animations for all such functions): cards slide to their
+    /// new places, new ones fade in, removed ones fade out.
+    static let motion = Animation.spring(duration: 0.38, bounce: 0.18)
+    /// The library as the server last sent it (with the changes made since), for applying edits with the web's rules.
+    private var rawLib: Data?
+    /// Settings › Library: a folder that is emptied is deleted (owner: by default).
+    static var deleteEmptyFolders: Bool { UserDefaults.standard.object(forKey: "folders.deleteEmpty") as? Bool ?? true }
+
+    func apply(_ op: [String: Any]) async { await apply([op]) }
+
+    /// Applies the changes here at once (animated), then sends them. A folder that they leave empty is deleted too,
+    /// unless Settings keeps empty folders (owner: "emptying a folder should delete it by default").
+    func apply(_ ops: [[String: Any]]) async {
+        guard !ops.isEmpty else { return }
+        let full = Set(folders.filter { !kids(of: $0).isEmpty }.map(\.id))
+        await applyHere(ops)
+        var sent = ops
+        if Self.deleteEmptyFolders {
+            let emptied = folders.filter { full.contains($0.id) && kids(of: $0).isEmpty }.map { ["op": "disbandFolder", "folderId": $0.id] as [String: Any] }
+            if !emptied.isEmpty { await applyHere(emptied); sent += emptied }
+        }
+        if guest { return }
+        do { try await Edits.send(sent) } catch { self.error = error.localizedDescription; await load() }
+    }
+
+    private func applyHere(_ ops: [[String: Any]]) async {
+        if guest { withAnimation(Self.motion) { applyGuest(ops) }; return }
+        // every change with the web app's rules (folders, duplicates, moves), on the library as the server sent it
+        if let r = rawLib, let od = try? JSONSerialization.data(withJSONObject: ["ops": ops]) {
+            let out: (CloudLibrary, Data)? = await Task.detached(priority: .userInitiated) {
+                let d = Self.withPendingEdits(r, od)
+                guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: d) else { return nil }
+                return (l, d)
+            }.value
+            if let (l, d) = out { rawLib = d; withAnimation(Self.motion) { cloud = l } }
+        }
+        withAnimation(Self.motion) { for o in ops { applyLocally(o) } }
     }
 
     /// A guest's edits: applied to the library on this iPhone and saved there (see Edits.send).
