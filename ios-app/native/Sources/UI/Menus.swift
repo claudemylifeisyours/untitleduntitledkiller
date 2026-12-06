@@ -87,6 +87,7 @@ struct TrackMenu: View {
     @State private var details = false
     @State private var versions = false
     @State private var renaming = false
+    @State private var confirmDisband = false
     @State private var name = ""
     @State private var editingTitle = false
     @FocusState private var titleFocus: Bool
@@ -369,14 +370,38 @@ struct AlbumMenu: View {
     @Environment(\.dismiss) private var dismiss
     @State private var details = false
     @State private var confirmDelete = false
+    @State private var renaming = false
+    @State private var newName = ""
     var body: some View {
         CompassSheet {
             switch ref {
             case .folder(let id):
                 if let f = lib.col(id) {
+                    // the desktop's folder menu (owner): rename, share, pin, move, empty, delete
                     Text(f.name).font(.compass(23, .heavy))
-                    MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Take the projects out", danger: true) {
-                        Task { try? await Edits.send([["op": "disbandFolder", "folderId": id]]); await lib.load(); dismiss() } }])
+                    MenuGroup(rows: [
+                        MenuRow(sym: "pencil", title: "Rename folder") { newName = f.name; renaming = true },
+                        MenuRow(sym: "link", title: "Share folder", soon: true),
+                        MenuRow(sym: f.pinned == true ? "pin.slash" : "pin", title: f.pinned == true ? "Unpin folder" : "Pin folder") {
+                            Task { try? await Edits.send([["op": "pinProject", "colId": id, "on": f.pinned != true]]); await lib.load(); dismiss() } },
+                        MenuRow(sym: "arrow.uturn.left", title: "Move folder", soon: true),
+                        MenuRow(sym: "folder", title: "Empty folder", off: lib.kids(of: f).isEmpty) {
+                            let ops = lib.kids(of: f).map { ["op": "moveOutOfFolder", "colId": $0.id] as [String: Any] }
+                            Task { try? await Edits.send(ops); await lib.load(); dismiss() } }])
+                    MenuGroup(rows: [MenuRow(sym: "trash", title: "Delete folder", danger: true) { confirmDisband = true }])
+                        .confirmationDialog("Delete \(f.name)?", isPresented: $confirmDisband, titleVisibility: .visible) {
+                            Button("Delete folder", role: .destructive) {
+                                Task { try? await Edits.send([["op": "disbandFolder", "folderId": id]]); await lib.load(); dismiss() }
+                            }
+                        } message: { Text("The projects in it go back to your Library. Nothing is deleted from them.") }
+                        .alert("Rename folder", isPresented: $renaming) {
+                            TextField("Name", text: $newName)
+                            Button("Cancel", role: .cancel) {}
+                            Button("Rename") {
+                                let n = newName.trimmingCharacters(in: .whitespaces)
+                                if !n.isEmpty { Task { try? await Edits.send([["op": "renameFolder", "folderId": id, "name": n]]); await lib.load(); dismiss() } }
+                            }
+                        }
                 }
             case .owned(let o):
                 Text(o.title).font(.compass(23, .heavy))

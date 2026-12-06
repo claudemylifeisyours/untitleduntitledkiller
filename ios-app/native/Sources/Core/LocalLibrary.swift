@@ -158,6 +158,7 @@ struct RawLibrary {
             for i in cols.indices where kids.contains(cols[i]["id"] as? String ?? "") || cols[i]["parent"] as? String == fid { cols[i].removeValue(forKey: "parent") }
             cols.remove(at: f)
         case "renameProject": if let c, let n = o["name"] as? String { cols[c]["name"] = n }
+        case "renameFolder": if let f = ci(o["folderId"]), let n = o["name"] as? String { cols[f]["name"] = n }
         case "pinProject": if let c { cols[c]["pinned"] = (o["on"] as? Bool) == true }
         case "deleteProject":
             guard let c else { return [] }

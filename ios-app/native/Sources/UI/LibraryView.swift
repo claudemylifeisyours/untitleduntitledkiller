@@ -329,6 +329,8 @@ struct FolderCard: View {
     var count: Int
     var unit = "song"
     var tiles: [FolderTile] = []
+    /// The folder's ⋯ menu (owner: every card has its options), for the folders you make.
+    var menu: AlbumRef? = nil
     @Environment(\.theme) private var t
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -342,8 +344,14 @@ struct FolderCard: View {
                     }.padding(6)
                 }
                 .compassSurface(RoundedRectangle(cornerRadius: 10, style: .continuous), theme: t, fill: t.panel)
-            Text(name).font(.compass(16, .bold)).lineLimit(4).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
-            Text(count == 1 ? "1 " + unit : "\(count) \(unit)s").font(.compass(14)).foregroundStyle(t.ink3).padding(.top, -5)
+            HStack(alignment: .top, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(.compass(16, .bold)).lineLimit(4).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                    Text(count == 1 ? "1 " + unit : "\(count) \(unit)s").font(.compass(14)).foregroundStyle(t.ink3)
+                }
+                Spacer(minLength: 0)
+                if let menu { AlbumMenuButton(ref: menu) }
+            }
         }
     }
     @ViewBuilder private func tile(_ f: FolderTile?) -> some View {
@@ -381,7 +389,7 @@ struct FolderItemCard: View {
         Group {
             switch kind {
             case .songs(let c): FolderCard(name: c.name, count: c.tracks.count + c.cuts.count + c.inst.count, tiles: tiles)
-            case .projects(let f): FolderCard(name: f.name, count: lib.kids(of: f).count, unit: "project", tiles: tiles)
+            case .projects(let f): FolderCard(name: f.name, count: lib.kids(of: f).count, unit: "project", tiles: tiles, menu: .folder(f.id))
             case .archive(let L): FolderCard(name: "Archived", count: L.count, unit: "item", tiles: tiles)
             }
         }
