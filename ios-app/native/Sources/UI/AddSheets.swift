@@ -196,7 +196,7 @@ struct RecordSheet: View {
                 LevelBars(levels: rec.levels).frame(height: 70).padding(.horizontal, 20)
                 HStack(spacing: 30) {
                     if rec.file != nil && !rec.recording {
-                        Button { rec.togglePlayback() } label: { Image(systemName: rec.playingBack ? "pause.fill" : "play.fill").font(.system(size: 22)) }.buttonStyle(.key(58))
+                        Button { rec.togglePlayback() } label: { PlayPauseIcon(playing: rec.playingBack, font: .system(size: 22)) }.buttonStyle(.key(58))
                     }
                     Button { rec.recording ? rec.stop() : rec.start() } label: {
                         ZStack {

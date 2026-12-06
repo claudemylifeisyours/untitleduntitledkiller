@@ -85,7 +85,7 @@ struct EditorView: View {
     private var transport: some View {
         VStack(spacing: 12) {
             HStack(spacing: 14) {
-                Button { m.toggle() } label: { Image(systemName: m.playing ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .semibold)) }
+                Button { m.toggle() } label: { PlayPauseIcon(playing: m.playing, font: .system(size: 22, weight: .semibold)) }
                     .buttonStyle(.key(58, silver: true)).accessibilityLabel(m.playing ? "Pause" : "Play")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(edT(m.head)).font(.compass(24, .bold).monospacedDigit()).foregroundStyle(t.ink)

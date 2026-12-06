@@ -71,7 +71,7 @@ struct PlayerView: View {
                 Spacer()
                 Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(58))
                 Spacer()
-                Button { p.toggle() } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.system(size: 32)) }.buttonStyle(.key(82, silver: true))
+                Button { p.toggle() } label: { PlayPauseIcon(playing: p.playing, font: .system(size: 32)) }.buttonStyle(.key(82, silver: true))
                 Spacer()
                 Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 26)) }.buttonStyle(.key(58))
                 Spacer()

@@ -345,7 +345,7 @@ struct PostCard: View {
             Spacer(minLength: 0)
             let mine = player.current?.id == "post:" + post.id
             Button { if mine { player.toggle() } else { play(s) } } label: {
-                Image(systemName: mine && player.playing ? "pause.fill" : "play.fill").font(.system(size: 16)).offset(x: mine && player.playing ? 0 : 1)
+                PlayPauseIcon(playing: mine && player.playing, font: .system(size: 16))
             }
             .buttonStyle(.key(42, silver: true)).accessibilityLabel((mine && player.playing ? "Pause " : "Play ") + s.title)
         }

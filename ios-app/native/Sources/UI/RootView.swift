@@ -190,7 +190,7 @@ struct MiniPlayer: View {
     private func transport(prev: Bool) -> some View {
         HStack(spacing: 6) {
             if prev { Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(36)) }
-            Button { p.toggle() } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.system(size: 17)) }.buttonStyle(.key(44, silver: true))
+            Button { p.toggle() } label: { PlayPauseIcon(playing: p.playing, font: .system(size: 17)) }.buttonStyle(.key(44, silver: true))
             Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(36))
         }
     }
@@ -418,5 +418,16 @@ struct SideMenu: View {
             Spacer()
             Text("LATER").font(.compass(10.5, .heavy)).foregroundStyle(t.accent).padding(.horizontal, 6).padding(.vertical, 3).overlay(RoundedRectangle(cornerRadius: 6).stroke(t.accent.opacity(0.4)))
         }.padding(.vertical, 8).opacity(0.7)
+    }
+}
+
+/// The play and pause sign: one symbol that turns into the other in place (owner: the swap jumped and faded badly).
+struct PlayPauseIcon: View {
+    var playing: Bool
+    var font: Font
+    var body: some View {
+        Image(systemName: playing ? "pause.fill" : "play.fill").font(font)
+            .contentTransition(.symbolEffect(.replace.downUp.byLayer, options: .speed(1.6)))
+            .animation(.snappy(duration: 0.18), value: playing)
     }
 }
