@@ -70,6 +70,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SH, name + '.png'
 
 
 const { page, errs } = await context('dark');
+if (process.env.TV_SKIN) await page.addInitScript(k => localStorage.setItem('tvskin', k), process.env.TV_SKIN);
 await boot(page);
 const key = async (k, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(k); await sleep(350); } };
 page.on("console", m => { if (/tv/.test(m.text())) console.log("console:", m.text()); });

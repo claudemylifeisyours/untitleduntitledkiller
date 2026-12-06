@@ -19,9 +19,10 @@
   function boot() {
     const H = document.documentElement; H.classList.add('tv');
     /* owner, Fire TV: "WAYYY too slow", the 3D case "flickers". The TV's GPU draws the case at screen pixels (not twice them), without antialiasing,
-       with small textures; Movie (no glass blur) is the theme; the desktop-app walkthrough ("download the Windows version") never shows. */
+       with small textures; no glass blur; the desktop-app walkthrough ("download the Windows version") never shows. */
     try { devQ = () => ({ dpr: 1, aa: false, tex: 1024 }); } catch (e) { }
-    try { themePick = () => 'dk'; tonePick = () => 'dark'; applyTheme(); } catch (e) { }
+    /* owner: light mode on the TV. The theme is yours (Settings), or localStorage tvskin */
+    try { const own = themePick; themePick = () => { let k = ''; try { k = localStorage.getItem('tvskin') || ''; } catch (e) { } return k || own(); }; tonePick = () => 'light'; applyTheme(); } catch (e) { }
     try { localStorage.setItem('compass.walk', String(Date.now())); walkAuto = () => { }; walkStart = () => { }; getAppSheet = () => { }; } catch (e) { }
     /* owner: "when they're loading inside the CD player they should show a 2d cover and transition to the 3d version once loaded".
        The flat cover shows at once; the 3D canvas stays clear until its pictures are decoded and it has drawn, then fades in over it. */
@@ -38,7 +39,7 @@
     document.addEventListener('webglcontextlost', e => { const cv = e.target; if (!cv || !cv.classList || !cv.classList.contains('cd3d')) return; const c = cv.closest('#cd'); cv.remove();
       if (c) { c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; } }, true);
     const bar = document.createElement('div'); bar.id = 'tvbar'; bar.setAttribute('role', 'tablist');
-    bar.innerHTML = '<span class="tv-logo">Compass Music Player</span>' + [['lib', 'Library'], ['cd', 'CD Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
+    bar.innerHTML = '<span class="tv-logo" aria-label="Compass Music Player"><i></i>Music Player</span>' + [['lib', 'Library'], ['cd', 'CD Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
       ;
     document.body.appendChild(bar);
     const G = { ring: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg>' };
@@ -160,6 +161,7 @@
       if (t) { c.classList.remove('tv3d'); t.classList.remove('cap-top'); t.classList.add('tv-title'); const m = document.createElement('div'); m.className = 'cap-top tv-room'; c.appendChild(m); setTimeout(() => dispatchEvent(new Event('resize')), 50);
         /* a new disc rebuilds the screen: the ring stays on the key you pressed (the disc arrow), or goes to Play */
         if (!inBar() && !si && !sheetOpen() && player()) setTimeout(() => { const b = (was && (document.getElementById(was) || c.querySelector(was))) || document.getElementById('cdpp'); if (b && vis(b)) b.focus(); }, 60); }
+      const art = c.querySelector('.case .cart'); c.style.setProperty('--tvart', art ? getComputedStyle(art).backgroundImage : 'none');
       setTimeout(lit, 30); }).observe(cd(), { childList: true });
     /* the screensaver stays away while music plays */
     const awake = () => N('CompassNative', 'keepOn', { on: !A.paused }).catch(() => { });
