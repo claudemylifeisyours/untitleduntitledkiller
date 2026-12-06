@@ -5381,8 +5381,8 @@ body.pop-split .app { padding-right: var(--pop-sw, 0px); } body.pop-split #main 
   will-change: transform; transition: box-shadow .2s var(--ease2, ease-out); }
 .popw.popw-in { animation: popwIn .22s var(--ease2, cubic-bezier(.2,.85,.25,1)) both; } @keyframes popwIn { from { opacity: 0; scale: .96; } }
 .popw.popw-out { animation: popwOut .16s ease-in both; pointer-events: none; } @keyframes popwOut { to { opacity: 0; scale: .96; } }
-.popw.popw-glide { transition: transform .3s var(--ease2, cubic-bezier(.2,.85,.25,1)), width .3s var(--ease2, ease-out), height .3s var(--ease2, ease-out), box-shadow .2s; }
-.popw.popw-drag { box-shadow: inset 0 1px 0 var(--isl-hi, rgba(255,255,255,.06)), 0 40px 90px -20px rgba(0,0,0,.8), 0 0 0 2px color-mix(in srgb, var(--accent, #78bcff) 45%, transparent); }
+.popw.popw-glide { transition: transform .12s ease-out; } /* a short slide into place; the size changes at once (animating the width would re-lay-out the whole page every frame) */
+.popw.popw-drag { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #78bcff) 55%, transparent); will-change: transform; } /* no big blurred shadow while it moves: that is repainted every frame */
 .popw.popw-flash { animation: popwFlash .9s ease-out; } @keyframes popwFlash { 0%, 35% { box-shadow: 0 0 0 3px var(--accent, #78bcff), 0 0 34px 4px color-mix(in srgb, var(--accent, #78bcff) 55%, transparent), 0 28px 70px -22px rgba(0,0,0,.7); } }
 .popw-h { flex: none; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 8px 6px 14px; cursor: grab; user-select: none; touch-action: none;
   background: linear-gradient(var(--panel2), var(--panel2)), var(--sxsolid, #0f131a); border-bottom: 1px solid var(--line); }
@@ -5409,7 +5409,7 @@ body.pop-split .app { padding-right: var(--pop-sw, 0px); } body.pop-split #main 
 /* docked: the sides that touch the window's edges don't resize */
 .popw[data-dock^="t"] .popw-rz[data-rz*="n"], .popw[data-dock^="b"] .popw-rz[data-rz*="s"], .popw[data-dock$="l"] .popw-rz[data-rz*="w"], .popw[data-dock$="r"] .popw-rz[data-rz*="e"] { display: none; }
 .popw[data-dock$="r"] .popw-rz[data-rz="se"]::after { display: none; } .popw[data-dock^="b"] .popw-rz[data-rz="se"]::after { display: none; }
-.popghost { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; border-radius: 16px; border: 2px dashed var(--accent, #78bcff); background: color-mix(in srgb, var(--accent, #78bcff) 12%, transparent); opacity: 0; transition: opacity .15s, transform .18s var(--ease2, ease-out), width .18s, height .18s; }
+.popghost { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; border-radius: 16px; border: 2px dashed var(--accent, #78bcff); background: color-mix(in srgb, var(--accent, #78bcff) 12%, transparent); opacity: 0; transition: opacity .08s linear; will-change: transform, width, height; } /* the preview follows the pointer at once: only a quick fade, no gliding */
 .popghost.on { opacity: 1; }
 #side.pop-into { outline: 2px dashed var(--accent, #78bcff); outline-offset: -6px; background-color: color-mix(in srgb, var(--accent, #78bcff) 10%, transparent); }
 .pophint { position: fixed; left: 0; top: 0; z-index: 210; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; font: 700 14px/1.2 Arial, Helvetica, sans-serif;
@@ -28551,9 +28551,9 @@ const PW_RO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { 
 function pwWatch(el) { if (el && PW_RO && !el._pw) { el._pw = 1; PW_RO.observe(el); } }
 function popSplitL(B) { const sr = popSideRect(); return Math.max(B.l, sr ? Math.round(sr.right) + 8 : B.l); } /* the page area starts where the sidebar ends */
 function popSplitSync() { const B = popBounds(), T = popTile(B), on = T.rw > 0 || T.lw > 0, st = document.body.style; document.body.classList.toggle('pop-split', on); if (on) { st.setProperty('--pop-sw', (T.rw ? innerWidth - B.r + T.rw + 8 : 0) + 'px'); st.setProperty('--pop-lw', T.lw + 'px'); } else { st.removeProperty('--pop-sw'); st.removeProperty('--pop-lw'); } } /* the page beside it gives the panel its room */
-function popPlace(v, el, glide) { el = el || popEl(v); const P = popS()[v]; if (!el || !P) return; const r = popRect(P);
+function popPlace(v, el, glide, nosync) { el = el || popEl(v); const P = popS()[v]; if (!el || !P) return; const r = popRect(P);
   if (glide && !motionOff()) { el.classList.add('popw-glide'); clearTimeout(el._gt); el._gt = setTimeout(() => { el.classList.remove('popw-glide'); if (v === 'plugin:soundboard') plugPlace(); }, 320); }
-  el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; el.dataset.dock = P.dock || ''; if (v === 'plugin:soundboard') plugPlace(); popSplitSync(); pwWatch(el.querySelector('.popw-body')); pwWatch(document.getElementById('main')); }
+  el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; el.dataset.dock = P.dock || ''; if (v === 'plugin:soundboard') plugPlace(); if (!nosync) popSplitSync(); pwWatch(el.querySelector('.popw-body')); pwWatch(document.getElementById('main')); }
 function popZ() { const L = POP_VIEWS.filter(popOn).sort((a, b) => (popS()[a].z || 0) - (popS()[b].z || 0)); L.forEach((v, i) => { const el = popEl(v); if (el) el.style.zIndex = String(v === 'player' ? 21 + L.length : 21 + i); }); /* the popped-out player stays over the other panels */ POPX.z = Math.max(POPX.z, ...L.map(v => popS()[v].z || 0)); }
 function popFront(v, flash) { const P = popS()[v], el = popEl(v); if (!P) return; if (!el) popSync(); const top = Math.max(0, ...POP_VIEWS.filter(popOn).map(x => popS()[x].z || 0));
   if ((P.z || 0) < top) { P.z = top + 1; saveSoon(true); } popZ(); const e2 = popEl(v); if (v === 'plugin:soundboard') plugPlace();
@@ -28566,7 +28566,7 @@ function popMake(v) { const el = document.createElement('section'); el.className
 /* the panels match S.popouts: made, placed, stacked; drawn when new (or all, with force) */
 function popSync(force) { if (!LOADED) return; const host = popHost(), want = POP_VIEWS.filter(popOn);
   for (const el of [...host.children]) if (el.classList.contains('popw') && !want.includes(el.dataset.view) && !el.classList.contains('popw-out')) el.remove();
-  for (const v of want) { let el = popEl(v); const fresh = !el; if (fresh) { el = popMake(v); if (!motionOff() && popSync.anim === v) { el.classList.add('popw-in'); setTimeout(() => el.classList.remove('popw-in'), 260); } } popPlace(v, el); if (fresh || force) popRender(v); }
+  for (const v of want) { let el = popEl(v); const fresh = !el; if (fresh) { el = popMake(v); if (!motionOff() && popSync.anim === v && !POP_SIDES[popS()[v].dock]) { el.classList.add('popw-in'); setTimeout(() => el.classList.remove('popw-in'), 260); } } popPlace(v, el); if (fresh || force) popRender(v); }
   popSync.anim = null; popZ(); }
 /* after the main area draws: every panel draws too (its data may have changed), on the next frame, all at once */
 function popSoon() { if (popSoon.r || !POP_VIEWS.some(popOn) && !document.querySelector('#popdesk > .popw')) return; popSoon.r = requestAnimationFrame(() => { popSoon.r = 0; try { popSync(); POP_VIEWS.filter(popOn).forEach(v => popRender(v)); } catch (e) { console.error(e); } }); }
@@ -28590,11 +28590,12 @@ document.addEventListener('focusout', e => { const el = e.target instanceof Elem
 /* the main area shows a page that is not popped out: the one it had, else the Library, else the first free page */
 function popMainView() { if (CDW.page) return cdwHome(S.view) ? S.view : CDW.page; const ok = v => !!v && !popOn(v) && !pwOn(v) && v !== 'drawer' && (v !== 'collection' || !!col(S.colId)); if (ok(POPX.mainView)) return POPX.mainView;
   for (const v of ['library', 'cdplayer', 'launcher', 'social', 'store', 'settings']) if (ok(v)) return v; return 'cdplayer'; }
-function popOut(v, at) {
+function popOut(v, at, dock) {
   if (!POP_VIEWS.includes(v) || document.documentElement.dataset.form === 'phone' || (typeof CDW !== 'undefined' && CDW.child && !CDW.page)) return;
   if (v === 'plugin:soundboard' && !plugOn('soundboard')) return toast('Turn the Soundboard on in Settings › Plug-ins first');
   if (popOn(v)) return popFront(v, true); if (pwOn(v)) return pwShow(v); closeCtx();
   const B = popBounds(), n = POP_VIEWS.filter(popOn).length, P = v === 'player' ? { w: 340, h: 196, min: { w: 300, h: 176 }, dock: 'br', z: ++POPX.z } : { w: Math.min(v === 'social' ? 820 : 680, B.r - B.l), h: Math.min(v === 'social' ? 640 : 600, B.b - B.t), dock: null, z: ++POPX.z };
+  if (POP_SIDES[dock] && v !== 'player') { popDocked().forEach(x => { popS()[x].sw = null; }); P.dock = dock; P.dord = Date.now(); P.sw = null; at = null; } /* docked from the start: it is placed once, in its column */
   if (at) { P.x = at.x - 70; P.y = at.y - 20; } else { P.x = B.l + (B.r - B.l - P.w) / 2 + n * 30; P.y = B.t + (B.b - B.t - P.h) / 2 + n * 30; }
   Object.assign(P, popRect(P, B)); P.z = Math.max(P.z, ...POP_VIEWS.filter(popOn).map(x => (popS()[x].z || 0) + 1)); popS()[v] = P; popSync.anim = v;
   if (S.view === v) S.view = popMainView(); /* its page leaves the main area: the Library takes it (the next free page when the Library is the one popping out); what the page had open (a Store artist, the theme editor) stays with its panel */
@@ -28612,7 +28613,7 @@ function popBack(v, quiet) { const P = popS()[v]; if (!P) return; delete popS()[
   if (v === 'player') { save(); renderBar(); if (!quiet) refresh(); return; } /* the island comes back where it was */
   if (v === 'plugin:soundboard') plugPlace(); save(); if (!quiet) { refresh(); const b = document.querySelector(`#side .navbtn[data-view="${CSS.escape(v)}"]`); if (b && !motionOff()) b.animate([{ boxShadow: '0 0 0 2px var(--accent, #78bcff)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' }); } }
 function popReset() { const L = POP_VIEWS.filter(v => popS()[v]); if (!L.length) return; L.forEach(v => popBack(v, true)); S.popouts = {}; save(); refresh(); toast(L.length === 1 ? popName(L[0]) + ' is back in the sidebar' : 'Pages are back in the sidebar'); }
-function popDock(v, corner) { const P = popS()[v], el = popEl(v); if (!P) return; if (!corner && P.dock) { const r = popRect(P); P.x = r.x; P.y = r.y; if (POP_SIDES[P.dock]) { P.w = Math.min(P.w || 680, r.w); P.h = Math.min(P.h || 600, r.h); } } if (POP_SIDES[corner] && P.dock !== corner) { popDocked().forEach(x => { popS()[x].sw = null; }); P.sw = null; P.dord = Date.now(); } /* docking another page: the columns share the room evenly */ P.dock = POP_SIDES[corner] || corner && POP_CORNERS[corner] ? corner : null; setTimeout(() => POP_VIEWS.filter(popOn).forEach(x => x !== v && popPlace(x, null, true)), 0); save(); popPlace(v, el, true); popFront(v); }
+function popDock(v, corner) { const P = popS()[v], el = popEl(v); if (!P) return; if (!corner && P.dock) { const r = popRect(P); P.x = r.x; P.y = r.y; if (POP_SIDES[P.dock]) { P.w = Math.min(P.w || 680, r.w); P.h = Math.min(P.h || 600, r.h); } } if (POP_SIDES[corner] && P.dock !== corner) { popDocked().forEach(x => { popS()[x].sw = null; }); P.sw = null; P.dord = Date.now(); } /* docking another page: the columns share the room evenly */ P.dock = POP_SIDES[corner] || corner && POP_CORNERS[corner] ? corner : null; save(); POP_VIEWS.filter(popOn).forEach(x => x !== v && popPlace(x, null, true, true)); popPlace(v, el, !POP_SIDES[P.dock]); popFront(v); } /* a side dock lands at once: the dashed preview already showed where */
 function popMenu(v, x, y) { const P = popS()[v] || {}; ctxMenu(x, y, [{ head: popName(v) },
   ...(v === 'player' ? [] : [{ label: 'Dock left of the page', act: 'pop-dock', k: v + '|lside', icon: P.dock === 'lside' ? 'check' : 'dock' }, { label: 'Dock right of the page', act: 'pop-dock', k: v + '|side', icon: P.dock === 'side' ? 'check' : 'dock' }]),
   ...Object.entries(POP_CORNERS).map(([k, l]) => ({ label: 'Dock ' + l, act: 'pop-dock', k: v + '|' + k, icon: P.dock === k ? 'check' : null })), { label: 'Float', act: 'pop-dock', k: v + '|', icon: !P.dock ? 'check' : null }, { sep: 1 },
@@ -28627,7 +28628,7 @@ function popPlayerHTML() {
 function popPlayerSync() { if (!popOn('player') || POPX.painting) return; const el = popEl('player'); if (!el) return popSync(); const X = dwIslCtx(), key = [X.t && X.t.id, X.t && dispTitle(X.t), X.t && dispArtist(X.t), !!S.playing, X.u].join('|'); if (el.dataset.pk === key) return; el.dataset.pk = key; popRender('player', true); }
 { const base = renderBar; renderBar = function () { const r = base.apply(this, arguments); try { popPlayerSync(); } catch (e) { } return r; }; }
 function popAct(a, el) { const k = (el && el.dataset && el.dataset.k) || ''; closeCtx();
-  if (a === 'pop-show') popFront(k, true); else if (a === 'pop-out') popOut(k); else if (a === 'pop-beside') { popOut(k); if (popOn(k)) popDock(k, 'side'); } else if (a === 'pop-back') popBack(k); else if (a === 'pop-reset') popReset();
+  if (a === 'pop-show') popFront(k, true); else if (a === 'pop-out') popOut(k); else if (a === 'pop-beside') popOut(k, null, 'side'); else if (a === 'pop-back') popBack(k); else if (a === 'pop-reset') popReset();
   else if (a === 'pop-dock') { const [v, c] = k.split('|'); popDock(v, c || null); } else if (a === 'pop-win') pwOpen(k); else if (a === 'pw-show') pwShow(k); else if (a === 'pw-back') pwBack(k); else if (a === 'pw-reset') pwReset(); }
 { const a0 = act; act = function (a, el, e) { if (typeof a === 'string' && (a.startsWith('pop-') || /^pw-(show|back|reset)$/.test(a))) return popAct(a, el, e); return a0.apply(this, arguments); }; }
 /* a right-click menu opened from inside a panel: its items act for that panel's page */
@@ -28646,13 +28647,14 @@ function popWire(el, v) { const h = el.querySelector('.popw-h');
   el.querySelectorAll('.popw-rz').forEach(z => z.addEventListener('pointerdown', e => { if (e.button === 0) popResizeStart(e, el, v, z); })); }
 const popSideRect = () => { const s = document.getElementById('side'); if (!s || document.body.classList.contains('side-off')) return null; const r = s.getBoundingClientRect(); return r.width > 20 ? r : null; };
 function popDragStart(e, el, v, h) { e.preventDefault(); closeCtx(); const P = popS()[v]; if (!P) return; const r0 = popRect(P), sx = e.clientX, sy = e.clientY, side = document.getElementById('side');
-  let moved = false, raf = 0, last = e, snap = null, into = false, at = r0; try { h.setPointerCapture(e.pointerId); } catch (x) { }
-  const paint = () => { raf = 0; const B = popBounds(); let x = r0.x + last.clientX - sx, y = r0.y + last.clientY - sy; x = Math.max(B.l, Math.min(x, B.r - r0.w)); y = Math.max(B.t, Math.min(y, B.b - r0.h)); at = { x, y, w: r0.w, h: r0.h };
-    el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; el.dataset.dock = '';
-    const sr = popSideRect(), px = last.clientX, py = last.clientY, nearTL = px < B.l + 70 && py < B.t + 70;
+  let moved = false, raf = 0, last = e, snap = null, into = false, at = r0, gk = '', ox = null, oy = null; try { h.setPointerCapture(e.pointerId); } catch (x) { }
+  const B = popBounds(), sr = popSideRect(), PL = popSplitL(B); /* measured once, before anything moves: reading layout after writing it on every move forced a layout per frame */
+  const paint = () => { raf = 0; let x = r0.x + last.clientX - sx, y = r0.y + last.clientY - sy; x = Math.max(B.l, Math.min(x, B.r - r0.w)); y = Math.max(B.t, Math.min(y, B.b - r0.h)); at = { x, y, w: r0.w, h: r0.h };
+    const rx = Math.round(x), ry = Math.round(y); if (rx !== ox || ry !== oy) { ox = rx; oy = ry; el.style.transform = `translate3d(${rx}px, ${ry}px, 0)`; } if (el.dataset.dock) el.dataset.dock = '';
+    const px = last.clientX, py = last.clientY, nearTL = px < B.l + 70 && py < B.t + 70;
     into = !!sr && !nearTL && px >= sr.left && px <= sr.right && py >= sr.top && py <= sr.bottom;
-    snap = null; const PL = popSplitL(B); if (!into && px > B.r - 26 && py > B.t + 70 && py < B.b - 70) snap = 'side'; /* the right edge, away from the corners: dock into the screen */ else if (!into && px < PL + 30 && px >= PL - 8 && py > B.t + 70 && py < B.b - 70) snap = 'lside'; /* the page's left edge, next to the sidebar */ else if (!into) { const L = x - B.l < 28, R = B.r - (x + r0.w) < 28, T = y - B.t < 28, Bo = B.b - (y + r0.h) < 28; snap = T && L ? 'tl' : T && R ? 'tr' : Bo && L ? 'bl' : Bo && R ? 'br' : null; }
-    if (side) side.classList.toggle('pop-into', into); el.style.opacity = into ? '.72' : ''; popGhost(snap ? popRect({ ...P, dock: snap }, B) : null); if (v === 'plugin:soundboard') plugPlace(); };
+    snap = null; if (!into && px > B.r - 26 && py > B.t + 70 && py < B.b - 70) snap = 'side'; /* the right edge, away from the corners: dock into the screen */ else if (!into && px < PL + 30 && px >= PL - 8 && py > B.t + 70 && py < B.b - 70) snap = 'lside'; /* the page's left edge, next to the sidebar */ else if (!into) { const L = x - B.l < 28, R = B.r - (x + r0.w) < 28, T = y - B.t < 28, Bo = B.b - (y + r0.h) < 28; snap = T && L ? 'tl' : T && R ? 'tr' : Bo && L ? 'bl' : Bo && R ? 'br' : null; }
+    const k2 = (snap || '') + (into ? 'i' : ''); if (k2 !== gk) { gk = k2; if (side) side.classList.toggle('pop-into', into); el.style.opacity = into ? '.72' : ''; popGhost(snap ? popRect({ ...P, dock: snap }, B) : null); } if (v === 'plugin:soundboard') plugPlace(); };
   const move = ev => { last = ev; if (!moved) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return; moved = true; el.classList.add('popw-drag'); } if (!raf) raf = requestAnimationFrame(paint); };
   const up = ev => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); try { h.releasePointerCapture(ev.pointerId); } catch (x) { }
     if (raf) { cancelAnimationFrame(raf); raf = 0; } if (moved) { last = ev.type === 'pointerup' ? ev : last; paint(); }
@@ -28660,27 +28662,32 @@ function popDragStart(e, el, v, h) { e.preventDefault(); closeCtx(); const P = p
     if (into && ev.type === 'pointerup') return popBack(v);
     if (POP_SIDES[snap]) { save(); return popDock(v, snap); } if (snap) P.dock = snap; else { if (POP_SIDES[P.dock]) { P.w = Math.min(P.w || 680, at.w); } P.dock = null; P.x = Math.round(at.x); P.y = Math.round(at.y); } save(); popPlace(v, el, !!snap); };
   h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }
-function popResizeStart(e, el, v, z) { e.preventDefault(); e.stopPropagation(); const P = popS()[v]; if (!P) return; const k = z.dataset.rz, r0 = popRect(P), sx = e.clientX, sy = e.clientY, mn = P.min || POP_MIN; let raf = 0, last = e, r = r0;
+function popResizeStart(e, el, v, z) { e.preventDefault(); e.stopPropagation(); const P = popS()[v]; if (!P) return; const k = z.dataset.rz, r0 = popRect(P), sx = e.clientX, sy = e.clientY, mn = P.min || POP_MIN, B = popBounds(); let raf = 0, last = e, r = r0, o = {}; /* B measured once: no layout reads while it is being resized */
   try { z.setPointerCapture(e.pointerId); } catch (x) { } el.classList.add('popw-drag');
-  const paint = () => { raf = 0; const B = popBounds(), dx = last.clientX - sx, dy = last.clientY - sy; let { x, y, w, h } = r0;
+  const paint = () => { raf = 0; const dx = last.clientX - sx, dy = last.clientY - sy; let { x, y, w, h } = r0;
     if (k.includes('e')) w = Math.min(r0.w + dx, B.r - r0.x); if (k.includes('s')) h = Math.min(r0.h + dy, B.b - r0.y);
     if (k.includes('w')) { const nx = Math.max(B.l, Math.min(r0.x + dx, r0.x + r0.w - mn.w)); w = r0.w + (r0.x - nx); x = nx; }
     if (k.includes('n')) { const ny = Math.max(B.t, Math.min(r0.y + dy, r0.y + r0.h - mn.h)); h = r0.h + (r0.y - ny); y = ny; }
     w = Math.max(mn.w, w); h = Math.max(mn.h, h); r = { x, y, w, h };
-    el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px'; if (v === 'plugin:soundboard') plugPlace(); };
+    const t = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; if (t !== o.t) { o.t = t; el.style.transform = t; } if (Math.round(w) !== o.w) { o.w = Math.round(w); el.style.width = o.w + 'px'; } if (Math.round(h) !== o.h) { o.h = Math.round(h); el.style.height = o.h + 'px'; } if (v === 'plugin:soundboard') plugPlace(); };
   const move = ev => { last = ev; if (!raf) raf = requestAnimationFrame(paint); };
   const up = ev => { z.removeEventListener('pointermove', move); z.removeEventListener('pointerup', up); z.removeEventListener('pointercancel', up); try { z.releasePointerCapture(ev.pointerId); } catch (x) { }
     if (raf) { cancelAnimationFrame(raf); raf = 0; } last = ev; paint(); el.classList.remove('popw-drag');
-    if (POP_SIDES[P.dock]) { P.sw = Math.round(r.w); save(); popPlace(v, el); POP_VIEWS.forEach(x => x !== v && popOn(x) && popPlace(x)); return; } P.w = Math.round(r.w); P.h = Math.round(r.h); if (!P.dock) { P.x = Math.round(r.x); P.y = Math.round(r.y); } save(); popPlace(v, el); if (v === 'social') popRender(v); };
+    if (POP_SIDES[P.dock]) { P.sw = Math.round(r.w); save(); POP_VIEWS.forEach(x => x !== v && popOn(x) && popPlace(x, null, false, true)); popPlace(v, el); return; } /* the page and the other columns are laid out once, on release */ P.w = Math.round(r.w); P.h = Math.round(r.h); if (!P.dock) { P.x = Math.round(r.x); P.y = Math.round(r.y); } save(); popPlace(v, el); if (v === 'social') popRender(v); };
   z.addEventListener('pointermove', move); z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up); }
 addEventListener('resize', () => { if (popSoon.rz) return; popSoon.rz = requestAnimationFrame(() => { popSoon.rz = 0; POP_VIEWS.filter(popOn).forEach(v => popPlace(v)); }); }); /* panels stay inside the window, docked ones in their corner */
 /* ---- dragging a sidebar button off the sidebar pops its page out ---- */
-function popHint(e, v) { let h = document.getElementById('pophint'); if (!v) { if (h) h.remove(); return; } if (!h) { h = document.createElement('div'); h.id = 'pophint'; h.className = 'pophint'; document.body.appendChild(h); }
-  const t = 'Drop to pop out ' + popName(v); if (h.dataset.t !== t) { h.dataset.t = t; h.innerHTML = `${ico('expand', 16)}<span>${esc(t)}</span>`; } h.style.transform = `translate3d(${e.clientX + 18}px, ${e.clientY + 14}px, 0)`; }
+/* Dropping a sidebar page on the screen docks it Snap-style: the left or right half of the page area (dashed preview). The player has no dock, so it still pops out. Its own window stays in the sidebar's right-click menu. */
+const popDrag = { B: null, PL: 0, key: '', ghost: {} };
+function popHint(e, v, dock) { let h = document.getElementById('pophint'); if (!v) { if (h) h.remove(); return; } if (!h) { h = document.createElement('div'); h.id = 'pophint'; h.className = 'pophint'; document.body.appendChild(h); }
+  const t = dock ? 'Drop to dock ' + popName(v) + (dock === 'lside' ? ' on the left' : ' on the right') : 'Drop to pop out ' + popName(v); if (h.dataset.t !== t) { h.dataset.t = t; h.innerHTML = `${ico(dock ? 'dock' : 'expand', 16)}<span>${esc(t)}</span>`; } h.style.transform = `translate3d(${e.clientX + 18}px, ${e.clientY + 14}px, 0)`; }
+const popDropSide = (v, x) => { if (v === 'player') return null; if (!popDrag.B) { popDrag.B = popBounds(); popDrag.PL = popSplitL(popDrag.B); } return x < (popDrag.PL + popDrag.B.r) / 2 ? 'lside' : 'side'; }; /* measured once per drag */
+function popDragEnd() { popHint(null); popGhost(null); popDrag.B = null; popDrag.key = ''; }
 document.addEventListener('dragover', e => { const v = UI.navDrag; if (!v || !POP_VIEWS.includes(v) || popOn(v)) return; const out = e.target instanceof Element && !e.target.closest('#side');
-  if (out && !(v === 'plugin:soundboard' && !plugOn('soundboard')) && document.documentElement.dataset.form !== 'phone') { e.preventDefault(); popHint(e, v); } else popHint(null); });
-document.addEventListener('drop', e => { const v = UI.navDrag; popHint(null); if (!v || !POP_VIEWS.includes(v) || !(e.target instanceof Element) || e.target.closest('#side')) return; e.preventDefault(); popOut(v, { x: e.clientX, y: e.clientY }); });
-['dragend', 'pointerdown'].forEach(k => document.addEventListener(k, () => popHint(null), true));
+  if (out && !(v === 'plugin:soundboard' && !plugOn('soundboard')) && document.documentElement.dataset.form !== 'phone') { e.preventDefault(); const dock = popDropSide(v, e.clientX); popHint(e, v, dock);
+    const k = dock || ''; if (k !== popDrag.key) { popDrag.key = k; popGhost(dock ? popRect({ ...popDrag.ghost, dock, min: POP_MIN }, popDrag.B) : null); } } else popDragEnd(); });
+document.addEventListener('drop', e => { const v = UI.navDrag, dock = v && popDrag.B ? popDropSide(v, e.clientX) : v ? popDropSide(v, e.clientX) : null; popDragEnd(); if (!v || !POP_VIEWS.includes(v) || !(e.target instanceof Element) || e.target.closest('#side')) return; e.preventDefault(); popOut(v, { x: e.clientX, y: e.clientY }, dock); });
+['dragend', 'pointerdown'].forEach(k => document.addEventListener(k, () => popDragEnd(), true));
 /* ---- a panel's events run as its page ---- */
 function popEnter(v, body) { POPX.saved = S.view; POPX.cur = v; POPX.root = body; POPX.nav = false; S.view = v; }
 function popExit() { const v = POPX.cur; POPX.ev = null; if (!v || POPX.painting) return; POPX.cur = POPX.root = null;

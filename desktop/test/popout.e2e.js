@@ -49,12 +49,13 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => S.view === 'library' && !!$('#main .head') && /Library/.test($('#main .head h1').textContent) && !$('#main .settings')), '... while the main area stays the Library');
     await w.locator(swSel).click(); await sleep(300); ok(await ev(v => (S.prefs.wheelNav !== false) === v, sw0), '... and back');
 
-    console.log('Pop out: drag the button off the sidebar');
+    console.log('Drag the button off the sidebar: docks (default drop)');
     await w.dragAndDrop('#side .navbtn[data-view="launcher"]', '#main', { targetPosition: { x: 520, y: 380 }, force: true }); await sleep(700);
     s = await st('launcher'); ok(!!s.P && !!s.r, 'Launcher dragged off the sidebar pops out', s);
     ok(!(await side()).includes('launcher'), 'Launcher left the sidebar');
     ok(await ev(() => /Launcher/.test(document.querySelector('#popdesk .popw[data-view="launcher"] .popw-body h1').textContent)), 'its panel shows the Launcher');
-    ok(Math.abs(s.r.x - (await ev(() => $('#main').getBoundingClientRect().x)) - 520 + 70) < 80, 'it lands where it was dropped', s.r);
+    ok(s.P.dock === 'lside' && s.r.h > 500, 'dropped on the left half it docks left of the page (docking is the default drop, not a floating pop-out)', s);
+    await ev(() => popDock('launcher', 'br')); await sleep(500); s = await st('launcher'); /* out of the way in a corner: the steps below use it */
     await w.dragAndDrop('#side .navbtn[data-view="library"]', '#side .navbtn[data-view="store"]'); await sleep(500);
     const o1 = await side(); ok(o1[0] !== 'library' && Math.abs(o1.indexOf('library') - o1.indexOf('store')) === 1, 'dragging within the sidebar still reorders', o1);
     ok(await ev(() => !(S.popouts || {}).library), '... without popping it out');
@@ -151,6 +152,24 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => !Object.keys(S.popouts || {}).length && !document.querySelector('#popdesk .popw:not(.popw-out)')), 'Reset popped-out pages closes every panel');
     const o9 = await side(); ok(['library', 'social', 'launcher', 'store'].every(v => o9.includes(v)), '... and every page is back in the sidebar', o9);
     ok(await ev(() => { act('nav', { dataset: { view: 'settings' } }); return S.view === 'settings' && !!$('#main .settings'); }), 'Settings opens in the main area again');
+
+    console.log('Drag a sidebar page onto the screen: docking is the default drop');
+    const sdrag = (v, x, y, drop) => ev(([v, x, y, drop]) => { const btn = document.querySelector(`#side .navbtn[data-view="${v}"]`), dt = new DataTransfer(), mk = (t, cx, cy) => new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true, clientX: cx, clientY: cy }), tgt = () => document.elementFromPoint(x, y) || document.getElementById('main');
+      btn.dispatchEvent(mk('dragstart', 50, 200)); tgt().dispatchEvent(mk('dragover', x, y)); const g = document.getElementById('popghost'), r = g && g.getBoundingClientRect(), hint = (document.getElementById('pophint') || {}).textContent || '', on = !!g && g.classList.contains('on');
+      if (drop) { tgt().dispatchEvent(mk('drop', x, y)); btn.dispatchEvent(mk('dragend', x, y)); } else btn.dispatchEvent(mk('dragend', x, y)); return { on, hint, gx: r && Math.round(r.x), gw: r && Math.round(r.width), iw: innerWidth, ghostAfter: !!(document.getElementById('popghost') || { classList: { contains: () => false } }).classList.contains('on') }; }, [v, x, y, drop]);
+    let d1 = await sdrag('cdplayer', 1300, 400, false);
+    ok(d1.on && /Drop to dock .* on the right/.test(d1.hint) && d1.gx > d1.iw / 2, 'over the right half the dashed preview shows the right column, not "Drop to pop out"', d1);
+    ok(!d1.ghostAfter && !(await ev(() => S.popouts.cdplayer)), '... and cancelling the drag clears it and docks nothing', d1);
+    d1 = await sdrag('cdplayer', 500, 400, false);
+    ok(d1.on && /on the left/.test(d1.hint) && d1.gx < d1.iw / 2, 'over the left half the preview shows the left column', d1);
+    await sdrag('cdplayer', 1300, 400, true); await sleep(400);
+    let c1 = await st('cdplayer'); ok(c1.P && c1.P.dock === 'side' && c1.r && c1.r.x > c1.iw / 2 && !(await side()).includes('cdplayer'), 'dropping on the right half docks it there and takes it out of the sidebar', c1);
+    await ev(() => popBack('cdplayer')); await sleep(400);
+    await sdrag('cdplayer', 500, 400, true); await sleep(400);
+    c1 = await st('cdplayer'); ok(c1.P && c1.P.dock === 'lside' && c1.r && c1.r.x < c1.iw / 2, 'dropping on the left half docks it left of the page', c1);
+    await ev(() => popBack('cdplayer')); await sleep(300);
+    ok(await ev(() => { const b = document.querySelector('#side .navbtn[data-view="cdplayer"]'); b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 60, clientY: 300 })); return [...$$('#ctx .ctx-i')].some(x => /Pop out/.test(x.textContent)) && [...$$('#ctx .ctx-i')].some(x => /Dock into the screen/.test(x.textContent)); }), 'Pop out and Dock into the screen stay in the sidebar right-click menu');
+    await ev(() => closeCtx());
     ok(!(await ev(() => [...$$('#ctx .ctx-i')].length)), 'no menu left open');
     ok(errs.length === 0, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL threw ' + (e.stack || e)); }
