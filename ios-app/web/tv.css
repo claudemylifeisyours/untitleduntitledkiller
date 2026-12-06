@@ -358,3 +358,12 @@ html.tv #cd .tv-head .tv-title span + span { white-space: normal !important; ove
 html.tv #cd .tv-head .tv-now b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: center; }
 html.tv #cdlist li button, html.tv #cdlist li button span { white-space: normal !important; text-overflow: clip !important; }
 html.tv #tvidle b, html.tv #tvidle span { white-space: normal !important; text-overflow: clip !important; overflow: visible !important; }
+/* owner: the 3D case ran into the buttons around it: it sits under them, a little smaller */
+html.tv #cd:not(.grid-on) > canvas.cd3d { z-index: 0 !important; scale: .86; }
+html.tv #cd:not(.grid-on) > .cdfmt, html.tv #cd:not(.grid-on) > #tvmodes, html.tv #cd .tv-side, html.tv #cd > .tvwait { z-index: 6 !important; }
+/* owner: the idle screen's Compass mark pattern 20% fainter */
+html.tv.tv-idle #tvbg::after { opacity: .04; }
+html.tv.tv-idle[data-skin="crystal"] #tvbg::after { opacity: .056; }
+/* the ring sits inside the item where a neighbour or the list's edge would cut it (owner: "clipping into the other options") */
+html.tv #cdlist li button:focus, html.tv #cd > #tvmodes button:focus, html.tv #cd > .cdfmt button:focus, html.tv #cd .cdg-f .chip:focus { outline-offset: -3px !important; }
+html.tv #cdlist { padding: 4px !important; }
