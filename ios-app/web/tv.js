@@ -34,17 +34,17 @@
     let pics = 0, art = [];
     /* owner: "disc ain't loading, should still have cover". The 3D case paints the album's colours when its cover can't be fetched or
        decoded, a dark blank box: the case's pictures are logged (ok / failed), and when the cover fails the flat cover stays. Pictures
-       are also decoded at 1024 px at most, so a huge cover doesn't run the TV out of memory. */
+       are also decoded at 768 px at most (the Fire Stick is slow), so a huge cover doesn't run the TV out of memory. */
     /* a failed picture counts only when it is this disc's (a late failure from the disc before must not hide this one's case) */
     const mine = u => { try { const d = cdD; if (!d || !u) return false; const U = decodeURIComponent(String(u)), id = String(d.key).split(':').slice(1).join(':');
       return U.includes(id) || (!!d.artKey && U.includes(d.artKey.replace(/^art:/, ''))); } catch (e) { return false; } };
     if (window.createImageBitmap) { const cib = window.createImageBitmap.bind(window);
       window.createImageBitmap = (...a) => { pics++; const plain = a.length === 1 && a[0] instanceof Blob;
-        const p = plain ? cib(a[0], { resizeWidth: 1024, resizeQuality: 'medium' }).catch(() => cib(a[0])) : cib(...a);
+        const p = plain ? cib(a[0], { resizeWidth: 768, resizeQuality: 'medium' }).catch(() => cib(a[0])) : cib(...a);
         p.then(() => { pics--; if (plain) art.push('ok'); }, () => pics--); return p; }; }
     { const w0 = console.warn.bind(console); console.warn = (...a) => { if (a[0] === 'cd art' && mine(a[1])) art.push('x'); w0(...a); }; }
     const coverFailed = () => art[0] === 'x' && art[1] === 'x', coverKnown = () => art[0] === 'ok' || art[1] === 'ok' || coverFailed();
-    const flat = c => { const cv = c.querySelector('canvas.cd3d'); if (cv) cv.remove(); c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; };
+    const flat = c => { try { if (cdD) c.dataset.nogl = cdD.key; } catch (e) { } const w = c.querySelector(':scope > .tvwait'); if (w) w.remove(); const cv = c.querySelector('canvas.cd3d'); if (cv) cv.remove(); c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; };
     /* owner's TV showed a blank white box where the case should be: the 3D case only shows once its canvas really has a picture
        (sampled small: not one flat colour); one that never draws leaves the flat cover */
     const probe = document.createElement('canvas'); probe.width = probe.height = 24;
@@ -52,11 +52,18 @@
       const d = g.getImageData(0, 0, 24, 24).data; let mn = 765, mx = 0, seen = 0;
       for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 40) continue; seen++; const v = d[i] + d[i + 1] + d[i + 2]; if (v < mn) mn = v; if (v > mx) mx = v; }
       return seen > 20 && mx - mn > 60; } catch (e) { return true; } };
+    /* owner: while the 3D case loads, the Compass mark turns in the middle of the cover */
+    const spinMark = (c, on) => { let m = c.querySelector(':scope > .tvwait');
+      if (!on) { if (m) m.remove(); return; }
+      if (!m) { m = document.createElement('i'); m.className = 'tvwait'; c.appendChild(m); }
+      const b = c.querySelector(':scope > .case'); if (!b) return; const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (!r.height) return;
+      m.style.left = (r.left - cr.left + r.width / 2) + 'px'; m.style.top = (r.top - cr.top + r.height / 2) + 'px'; };
     const reveal = cv => { const t0 = performance.now(); let calm = 0;
-      const step = () => { if (!cv.isConnected) return; const c = cv.closest('#cd'); if (!c) return; const dt = performance.now() - t0;
+      const step = () => { const c0 = document.getElementById('cd'); if (!cv.isConnected) { if (c0 && !c0.querySelector('canvas.cd3d')) spinMark(c0, false); return; } const c = cv.closest('#cd'); if (!c) return; const dt = performance.now() - t0;
+        spinMark(c, !c.classList.contains('tv3d') && dt < 9500);
         if (coverFailed()) { flat(c); return; } /* no cover picture: the flat cover stays */
         calm = pics ? 0 : calm + 1; /* pictures decoded for several frames in a row, or 8 s at most */
-        if (!c.classList.contains('tv3d') && (coverKnown() || (!art.length && dt > 2500)) && ((calm > 12 && dt > 500) || dt > 8000)) { if (drew(cv)) c.classList.add('tv3d'); else if (dt > 9000) { flat(c); return; } }
+        if (!c.classList.contains('tv3d') && (coverKnown() || (!art.length && dt > 2500)) && ((calm > 12 && dt > 500) || dt > 8000)) { if (dt - (cv.__tvP || -1e9) > 300) { cv.__tvP = dt; if (drew(cv)) { c.classList.add('tv3d'); if (curMode() === 'disc') setTimeout(takeOut, 300); } else if (dt > 9000) { flat(c); return; } } } /* looked at 3 times a second: reading a WebGL picture back is slow on a Fire Stick */
         if (dt > 20000) return; /* a cover that fails late (the model, then the cover) still falls back to the flat cover */ /* a project's own 3D model brings its pictures inside: nothing to wait for */
         requestAnimationFrame(step); };
       requestAnimationFrame(step); };
@@ -273,6 +280,23 @@
     const bg = document.createElement('div'); bg.id = 'tvbg'; document.body.appendChild(bg);
     const clear3d = () => { const T = window.THREE; if (!T || !T.Scene) return setTimeout(clear3d, 50); if (T.Scene.prototype.__tv) return; T.Scene.prototype.__tv = 1;
       Object.defineProperty(T.Scene.prototype, 'background', { configurable: true, get() { return null; }, set(v) { } });
+      /* owner: the Fire Stick is slow. The case is drawn 30 times a second, not 60 (a frame skipped is drawn a moment later, so it
+         never stops on an old picture) */
+      /* the 3D disc out of its case turns in its own plane, slowly while the song plays (the page spins it fast, always); paused, it
+         carries on to upright and stops there, so the art reads the right way */
+      if (T.Object3D && !T.Object3D.prototype.__tvSpin) { const ro = T.Object3D.prototype.rotateOnAxis; T.Object3D.prototype.__tvSpin = 1;
+        T.Object3D.prototype.rotateOnAxis = function (ax, a) {
+          if (this.__tvDisc === undefined) this.__tvDisc = !!(this.isGroup && this.children.some(o => o.name === 'Disc'));
+          if (!this.__tvDisc || Math.abs(a) > .2) return ro.call(this, ax, a);
+          const c = document.getElementById('cd'), play = !!(c && c.classList.contains('tv-spin')), TAU = Math.PI * 2; this.__acc = this.__acc || 0;
+          let step;
+          if (play) step = a * (.7 / 2.4);
+          else { const r = ((-this.__acc % TAU) + TAU) % TAU, left = r < .002 ? 0 : TAU - r; step = left < .002 ? 0 : -Math.min(left, Math.max(.004, left * .05)); }
+          if (!step) return this; this.__acc += step; return ro.call(this, ax, step); }; }
+      if (T.WebGLRenderer && !T.WebGLRenderer.prototype.__tv30) { const R0 = T.WebGLRenderer.prototype.render; T.WebGLRenderer.prototype.__tv30 = 1;
+        T.WebGLRenderer.prototype.render = function (sc, cam) { const now = performance.now(); clearTimeout(this.__tvT);
+          if (now - (this.__tvAt || 0) < 30) { this.__tvT = setTimeout(() => { this.__tvAt = performance.now(); R0.call(this, sc, cam); }, 34); return; }
+          this.__tvAt = now; return R0.call(this, sc, cam); }; }
       /* owner: "app keeps freezing or reloading". Every disc made a WebGL renderer and the old ones were never freed: the TV ran out of
          graphics memory and Android killed the page (the app then reloads it). A renderer whose canvas has left the page is now released. */
       const R0 = T.WebGLRenderer, live = new Set();
@@ -428,16 +452,23 @@
     /* how the player shows the album (owner): 3D (the turning case), Cover (the flat cover art), Disc (only the disc, or the record on
        vinyl, spinning while it plays). Cover and Disc use Cosmo's cover view (no 3D); the phone's playback sync can switch it too. */
     const MODES = [['3d', '3D'], ['cover', 'Cover'], ['disc', 'Disc']];
-    const curMode = () => { let v = '3d'; try { v = hubView(); } catch (e) { } if (v !== 'cover') return '3d'; let k = ''; try { k = localStorage.getItem('tv.disc'); } catch (e) { } return k === '1' ? 'disc' : 'cover'; };
+    /* Disc (owner: "why isn't the 3D CD animation 3D?"): the 3D case opens and its own disc comes out, in 3D; the drawn disc only
+       where the 3D case can't load */
+    const curMode = () => { let k = ''; try { k = localStorage.getItem('tv.disc'); } catch (e) { } if (k === '1') return 'disc'; let v = '3d'; try { v = hubView(); } catch (e) { } return v === 'cover' ? 'cover' : '3d'; };
     let discOut = false; /* switching to Disc: the disc comes out of its case (views) */
-    function setMode(m) { discOut = m === 'disc' && curMode() !== 'disc'; try { localStorage.setItem('tv.disc', m === 'disc' ? '1' : ''); } catch (e) { } was = 'tvm-' + m; try { hubSetView(m === '3d' ? '3d' : 'cover'); } catch (e) { } }
+    function setMode(m) { discOut = m === 'disc' && curMode() !== 'disc'; try { localStorage.setItem('tv.disc', m === 'disc' ? '1' : ''); } catch (e) { } was = 'tvm-' + m;
+      const want = m === 'cover' ? 'cover' : '3d'; let now = '3d'; try { now = hubView(); } catch (e) { }
+      try { if (want !== now) hubSetView(want); else if (typeof cdD !== 'undefined' && cdD) openCD(cdD); } catch (e) { } }
+    /* the 3D case is up in Disc: open it (when you just picked Disc), then the disc comes out on its own */
+    function takeOut() { const o = document.getElementById('cdopen'), d = document.getElementById('cddisc'); if (!d) return;
+      if (discOut && o) { discOut = false; o.click(); setTimeout(() => { if (d.isConnected && curMode() === 'disc') d.click(); }, 1700); } else d.click(); }
     function views(c) {
       if (!player()) return; const m = curMode();
       let bx = c.querySelector(':scope > #tvmodes'); if (!bx) { bx = document.createElement('div'); bx.id = 'tvmodes'; bx.setAttribute('role', 'radiogroup');
         bx.innerHTML = MODES.map(([k, l]) => '<button id="tvm-' + k + '" data-tvm="' + k + '" role="radio">' + l + '</button>').join(''); c.appendChild(bx);
         bx.addEventListener('click', e => { const b = e.target.closest('[data-tvm]'); if (b && b.dataset.tvm !== curMode()) setMode(b.dataset.tvm); }); }
       bx.querySelectorAll('[data-tvm]').forEach(b => { const on = b.dataset.tvm === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-      const disc = m === 'disc' && c.classList.contains('tvflat'); c.classList.toggle('tv-discv', disc);
+      const disc = m === 'disc' && (c.classList.contains('tvflat') || (typeof cdD !== 'undefined' && !!cdD && c.dataset.nogl === cdD.key)); c.classList.toggle('tv-discv', disc);
       /* vinyl (owner): while the 3D record loads, and in Cover, the simple vinyl (the jacket with the record peeking out), not a CD case */
       { const fb = c.querySelector('[data-fmt].on'), vin = !disc && !!(fb && fb.dataset.fmt === 'vinyl'); c.classList.toggle('tv-vinf', vin); let vv = c.querySelector(':scope > .tvvin');
         if (!vin) { if (vv) vv.remove(); } else if (!vv && typeof cdD !== 'undefined' && cdD) { vv = document.createElement('i'); vv.className = 'tvvin';
@@ -477,11 +508,12 @@
       const dt = Math.min(.1, lastT ? (t - lastT) / 1000 : 0); lastT = t; const play = cd().classList.contains('tv-spin'), rec = dv.classList.contains('rec');
       if (play) { ang = (ang + dt * (rec ? 90 : 40)) % 360; tilt += (24 - tilt) * Math.min(1, dt * 2.5); }
       else { const left = (360 - ang) % 360; if (left > .3) ang = (ang + Math.max(.4, left * Math.min(1, dt * 2.2))) % 360; else ang = 0; tilt += (0 - tilt) * Math.min(1, dt * 2.5); }
+      if (!play && ang === 0 && Math.abs(tilt) < .05) { tilt = 0; spinOn = false; dv.style.transform = 'perspective(1100px) rotateX(0deg)'; dv.querySelector('.tvdv-face').style.transform = 'rotate(0deg)'; return; } /* at rest: no more frames */
       dv.style.transform = 'perspective(1100px) rotateX(' + tilt.toFixed(2) + 'deg)'; dv.querySelector('.tvdv-face').style.transform = 'rotate(' + ang.toFixed(2) + 'deg)'; /* it turns in its own plane, as in a disc player; the tilt only shows it in 3D */
       requestAnimationFrame(discLoop); }
     const discGo = () => { if (!spinOn) { spinOn = true; lastT = 0; requestAnimationFrame(discLoop); } };
     addEventListener('resize', () => setTimeout(align, 60));
-    const spin = () => { const c = cd(); if (c) c.classList.toggle('tv-spin', !A.paused && Q.i >= 0 && typeof cdD !== 'undefined' && !!cdD && Q.rel === cdD.rel); };
+    const spin = () => { const c = cd(); if (c) c.classList.toggle('tv-spin', !A.paused && Q.i >= 0 && typeof cdD !== 'undefined' && !!cdD && Q.rel === cdD.rel); if (c && c.querySelector(':scope > .tvdv')) discGo(); };
     ['play', 'pause', 'ended', 'loadstart'].forEach(ev => A.addEventListener(ev, () => setTimeout(spin, 30)));
 
     /* Library speed (owner: "app is laggiest in library ... lower resolution images"): every tile's cover is shrunk once to 160 px and

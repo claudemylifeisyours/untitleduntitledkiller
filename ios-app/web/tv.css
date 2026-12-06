@@ -338,3 +338,23 @@ html.tv.tv-idle #cd .tv-dots { opacity: 0; }
 /* owner: Library and Music Player closer to the Compass mark (not too close) and bigger */
 html.tv #tvbar { padding-left: calc(2.2vw + 58px + 28px); gap: 10px; }
 html.tv #tvbar button[data-tv="lib"], html.tv #tvbar button[data-tv="cd"] { font-size: 18px; padding: 9px 20px; }
+/* the 3D case loading: the Compass mark turns over the middle of the cover (tv.js spinMark) */
+html.tv #cd > .tvwait { position: absolute; z-index: 4; width: 84px; height: 84px; margin: -42px 0 0 -42px; pointer-events: none; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .6)); } /* just the mark (owner); the shadow keeps it seen on a light cover */
+html.tv #cd > .tvwait::before { content: ''; position: absolute; inset: 14px; background: #fff; -webkit-mask: var(--tvlogo) center / contain no-repeat; mask: var(--tvlogo) center / contain no-repeat; animation: tvwaitspin 1.4s linear infinite !important; }
+@keyframes tvwaitspin { to { transform: rotate(360deg); } }
+html.tv #cd.tv3d > .tvwait { display: none; }
+/* owner: Cover is just the cover, no case border, floating */
+html.tv #cd.tvflat:not(.tv-discv):not(.tv-vinf) > .case, html.tv #cd.tvflat:not(.tv-discv):not(.tv-vinf) > .case .o { background: none !important; box-shadow: none !important; border: 0 !important; }
+html.tv #cd.tvflat:not(.tv-discv):not(.tv-vinf) .case .front { background: none !important; box-shadow: none !important; overflow: visible; }
+html.tv #cd.tvflat:not(.tv-discv):not(.tv-vinf) .case .front .cart { top: 0; bottom: 0; left: 50%; right: auto; height: 100%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 3px; box-shadow: 0 22px 44px rgba(0, 0, 0, .38), 0 4px 10px rgba(0, 0, 0, .2); }
+html.tv #cd.tvflat .case .hinge, html.tv #cd.tvflat .case .gloss { display: none !important; }
+/* owner: "text cropping is unacceptable": names wrap onto more lines, never cut off with "…" */
+html.tv #cd .cdg-i b, html.tv #cd .cdg-i small, html.tv #view .card b, html.tv #view .card small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; -webkit-line-clamp: unset !important; display: block !important; overflow-wrap: anywhere; line-height: 1.25; }
+html.tv #tvmini { width: 440px; padding-top: 10px; padding-bottom: 14px; }
+html.tv #tvmini b, html.tv #tvmini small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.2; }
+html.tv #tvmini b { font-size: 16px; }
+html.tv #cd .tv-head .tv-title span:first-child { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; }
+html.tv #cd .tv-head .tv-title span + span { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+html.tv #cd .tv-head .tv-now b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: center; }
+html.tv #cdlist li button, html.tv #cdlist li button span { white-space: normal !important; text-overflow: clip !important; }
+html.tv #tvidle b, html.tv #tvidle span { white-space: normal !important; text-overflow: clip !important; overflow: visible !important; }

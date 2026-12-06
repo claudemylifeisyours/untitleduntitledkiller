@@ -121,8 +121,8 @@ await page.evaluate(() => { openCD(discFor('col:p1')); }); await sleep(1200); aw
   await ev('keydown', false); for (let i = 0; i < 3; i++) await ev('keydown', true); await ev('keyup', false);
   console.log('hold seek', t0.toFixed(1), '->', (await page.evaluate(() => A.currentTime)).toFixed(1), 'song', await page.evaluate(() => Q.i)); }
 /* 3D / Cover / Disc: Disc shows only the disc, spinning while it plays */
-await page.evaluate(() => document.getElementById('tvm-disc').click()); for (const ms of [500, 350, 350]) { await sleep(ms); await shot(page, 'tv-14o-out-' + ms + '-' + Date.now() % 1000); } await sleep(500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
-console.log('disc view', await page.evaluate(() => [(document.querySelector('#tvmodes .on') || {}).textContent, !!document.querySelector('#cd > .tvdv'), document.getElementById('cd').classList.contains('tv-spin')]).catch(e => e.message));
+await page.evaluate(() => document.getElementById('tvm-disc').click()); for (const ms of [1500, 1200, 1200, 1500]) { await sleep(ms); await shot(page, 'tv-14o-out-' + ms + '-' + Date.now() % 1000); } await sleep(2500); await page.evaluate(() => { if (A.paused) A.play(); }); await sleep(800);
+console.log('disc view', await page.evaluate(() => [(document.querySelector('#tvmodes .on') || {}).textContent, !!document.querySelector('#cd > .tvdv'), document.getElementById('cd').classList.contains('tv-spin'), 'disc3d:' + !!(document.getElementById('cddisc') && document.getElementById('cddisc').classList.contains('on')), document.getElementById('cd').classList.contains('tv3d')]).catch(e => e.message));
 await shot(page, 'tv-14-disc');
 await page.evaluate(() => A.pause()); await sleep(2500); await shot(page, 'tv-14b-disc-paused');
 await page.evaluate(() => document.getElementById('tvm-3d').click()); await sleep(1500);
