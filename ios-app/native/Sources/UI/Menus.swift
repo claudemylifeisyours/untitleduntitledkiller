@@ -96,6 +96,7 @@ struct TrackMenu: View {
     @State private var status = false
     @State private var moveTo = false
     @State private var addTo = false
+    @State private var sharing = false
 
     private var tr: Track { lib.track(track.id) ?? track }
     private var item: QueueItem { Offline.item(tr, in: col, art: art) }
@@ -157,6 +158,7 @@ struct TrackMenu: View {
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
+        .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col)).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
@@ -207,7 +209,7 @@ struct TrackMenu: View {
         return [MenuRow(sym: "arrow.down.circle", title: offline.busy.contains(tr.fileKey) ? "Downloading…" : "Download") { download() }]
     }
     /// Share (a cloud feature): not without an account.
-    private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share", soon: true)] }
+    private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }] }
     private var moveRows: [MenuRow] {
         guard let c = col, !c.isLocalAlbum else { return [] }
         var r: [MenuRow] = []
@@ -403,6 +405,7 @@ struct AlbumMenu: View {
     @State private var pName = ""
     @State private var pFolder: Col?
     @State private var confirmUndes = false
+    @State private var pShare: Col?
     var body: some View {
         CompassSheet {
             switch ref {
@@ -455,7 +458,7 @@ struct AlbumMenu: View {
                     if !lib.guest {
                         MenuGroup(rows: [
                             MenuRow(sym: "person.crop.circle", title: "Post to profile", soon: true),
-                            MenuRow(sym: "square.and.arrow.up", title: "Share", soon: true),
+                            MenuRow(sym: "square.and.arrow.up", title: "Share…", off: c.isLocalAlbum && c.verified) { pShare = c },
                             MenuRow(sym: "person.2", title: "Collaborate", chevron: true, soon: true)])
                     }
                     MenuGroup(rows: arrangeRows(c))
@@ -476,6 +479,7 @@ struct AlbumMenu: View {
         .presentationDetents([.large])
         .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
         .sheet(item: $pFolder) { c in FolderPicker(col: c) { dismiss() }.compassSheet() }
+        .sheet(item: $pShare) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
         .alert("Rename", isPresented: $pRename) {
             TextField("Name", text: $pName)
             Button("Cancel", role: .cancel) {}
