@@ -129,3 +129,6 @@ html.tv #cd .cdg-i:focus .jc-rec { transform: translateX(34%) rotate(160deg); }
 #tvintro .tvi-face { position: absolute; inset: 0; }
 #tvintro .tvi-logo { position: absolute; inset: -6%; background: var(--acc); -webkit-mask: var(--tvlogo) center / contain no-repeat; mask: var(--tvlogo) center / contain no-repeat; opacity: 0; }
 html.tv #cd .cdg-i b .tv-seal svg { width: 15px; height: 15px; vertical-align: -2px; }
+/* the album's own disc picture (a store album's disc panel), with the centre hole */
+.tv-disc.img, .tvi-face.img { background: var(--disc) center / cover, #d6dbe1; -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); mask: radial-gradient(circle, transparent 0 7%, #000 7.5%); }
+.tv-disc.img::before, .tvi-face.img::before { display: none; }

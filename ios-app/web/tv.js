@@ -226,13 +226,29 @@
     function seals() { const c = cd(); if (!c || !SEAL()) return;
       const t = c.querySelector('.tv-title span'); if (t && !t.querySelector('.seal') && typeof cdD !== 'undefined' && cdD && isVer(cdD.key)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>');
       c.querySelectorAll('.cdg-i[data-cdk] .jc:not(.vin)').forEach(j => { if (j.querySelector('.tv-disc')) return; const a = j.querySelector('.jc-art'), bg = a && a.style.backgroundImage;
-        j.insertAdjacentHTML('afterbegin', '<i class="tv-disc"' + (bg ? ' style="--art:' + bg.replace(/"/g, "'") + '"' : '') + '></i>'); });
+        j.insertAdjacentHTML('afterbegin', '<i class="tv-disc"' + (bg ? ' style="--art:' + bg.replace(/"/g, "'") + '"' : '') + '></i>'); discOn(j.querySelector('.tv-disc'), j.closest('[data-cdk]').dataset.cdk); });
       c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { const t = b.querySelector('b'); if (t && !t.querySelector('.tv-seal') && isVer(b.dataset.cdk)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>'); }); }
     new MutationObserver(seals).observe(cd(), { childList: true, subtree: false });
 
     /* the build in Settings, so you can tell which one is installed */
     let info = null; N('App', 'getInfo').then(r => { info = r; }).catch(() => { });
     function ver(sh) { const box = sh.firstElementChild; if (!box || !info || box.querySelector('#tvver')) return; box.insertAdjacentHTML('beforeend', '<p id="tvver">Compass Music Player ' + (info.version || '') + ' (build ' + (info.build || '?') + ')</p>'); }
+
+    /* the real disc (owner: "the actual CD the author made for it, but image version"): a store album's disc panel, the same picture its
+       3D disc wears, shrunk once to 256 px and kept; projects (their disc is only inside the 3D model) wear the cover as the label */
+    const DISC = new Map(); let discQ = Promise.resolve();
+    function discURL(k) {
+      if (DISC.has(k)) return DISC.get(k);
+      let d = null; try { d = discFor(k); } catch (e) { }
+      const K = d && d.kit, src = K && K.base && (K.keys || []).includes('disc') ? K.base + 'disc' : null;
+      const p = !src ? Promise.resolve(null) : (discQ = discQ.then(async () => { /* one at a time: the TV stays responsive */
+        const r = await fetch(src); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const bm = await createImageBitmap(await r.blob(), { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'medium' });
+        const cv = document.createElement('canvas'); cv.width = cv.height = 256; cv.getContext('2d').drawImage(bm, 0, 0); bm.close && bm.close();
+        return URL.createObjectURL(await new Promise(res => cv.toBlob(res, 'image/webp', .85))); }).catch(() => null));
+      DISC.set(k, p); return p;
+    }
+    function discOn(el, k) { if (!el || !k) return; discURL(k).then(u => { if (u && el.isConnected) { el.style.setProperty('--disc', "url('" + u + "')"); el.classList.add('img'); } }); }
 
     /* Library: the other discs dim while one is picked */
     document.addEventListener('focusin', () => { const c = cd(); if (c) c.classList.toggle('tv-dim', grid() && !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#cd .cdg-i'))); });
@@ -247,6 +263,7 @@
       const o = document.createElement('div'); o.id = 'tvintro';
       o.innerHTML = '<i class="tvi-bg"></i><div class="tvi-spin"><i class="tvi-face"' + (art ? ' style="--art:' + art.replace(/"/g, "'") + '"' : '') + '></i><i class="tvi-logo"></i></div>';
       document.body.appendChild(o);
+      const td = b.querySelector('.tv-disc.img'); if (td) { const f = o.querySelector('.tvi-face'); f.style.setProperty('--disc', td.style.getPropertyValue('--disc')); f.classList.add('img'); }
       const sp = o.querySelector('.tvi-spin'), D = sp.getBoundingClientRect().width || 1, dx = r.left + r.width / 2 - innerWidth / 2, dy = r.top + r.height / 2 - innerHeight / 2, s0 = r.width / D;
       const T = 1150, opts = (d, x) => Object.assign({ duration: d, fill: 'forwards', easing: 'cubic-bezier(.3,.7,.2,1)' }, x || {});
       const anims = [
