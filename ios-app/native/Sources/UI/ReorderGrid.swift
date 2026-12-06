@@ -53,22 +53,19 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
                         .zIndex(on ? 10 : 0)
                         .animation(.spring(duration: 0.22), value: merge)
                         .onTapGesture { if held == nil { onTap(it) } }
-                        // the hold and the slide no longer take the touch from the scroll (owner: scrolling needed
-                        // several tries): the hold is a plain long press, and the slide follows alongside the scroll,
-                        // doing nothing until a card is lifted (then the scroll is held still)
                         // a UIKit hold that never takes the touch from the scroll (SwiftUI's long press inside a
                         // scroll view held every swipe back; owner: "scrolling still broken")
-                        .gesture(HoldDrag(space: space) { phase, p in
+                        .holdDrag(space: space) { phase, p in
                             guard !locked.contains(id) else { return }
                             switch phase {
-                            case .began: if held == nil { lift(id); finger = p; if let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) } }
+                            case .began: if held == nil { lift(id); finger = p; if p != .zero, let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) } }
                             case .changed:
                                 guard held == id else { return }
                                 if grab == nil, let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) }
                                 finger = p; hover(p)
                             default: drop()
                             }
-                        })
+                        }
                 }
             }
         }
@@ -144,6 +141,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
 }
 
 /// Hold 0.35 s, then slide: a UIKit long press that lets the scroll view have every swipe that starts moving first.
+@available(iOS 18.0, *)
 struct HoldDrag: UIGestureRecognizerRepresentable {
     var space: String
     var action: (UIGestureRecognizer.State, CGPoint) -> Void
@@ -160,6 +158,18 @@ struct HoldDrag: UIGestureRecognizerRepresentable {
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+extension View {
+    /// The UIKit hold on iOS 18 and later; before that, SwiftUI's long press and drag.
+    @ViewBuilder func holdDrag(space: String, _ action: @escaping (UIGestureRecognizer.State, CGPoint) -> Void) -> some View {
+        if #available(iOS 18.0, *) { gesture(HoldDrag(space: space, action: action)) }
+        else {
+            simultaneousGesture(LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
+                .onChanged { v in if case .second(true, let d) = v, let d { action(.changed, d.location) } else if case .second(true, nil) = v { action(.began, .zero) } }
+                .onEnded { _ in action(.ended, .zero) })
+        }
     }
 }
 
