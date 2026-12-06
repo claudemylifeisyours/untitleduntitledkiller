@@ -88,6 +88,7 @@ await key('ArrowLeft'); await shot(page, 'tv-5-tabs');
 await key('Enter'); await sleep(900); await key('ArrowRight'); await shot(page, 'tv-6-library');
 await page.evaluate(() => window.__lis['App.backButton']()); await sleep(1200);
 await key('ArrowUp'); await key('ArrowRight'); await key('Enter'); await sleep(1500); await key('ArrowDown'); await shot(page, 'tv-7-store');
+await page.evaluate(() => document.querySelector('#tvbar [data-tv="set"]').click()); await sleep(1200); await shot(page, 'tv-8-settings');
 const st0 = await page.evaluate(() => ({ tv: document.documentElement.className, tab: [...document.querySelectorAll('#tvbar .on')].map(b => b.textContent), playing: Q.i, fmt: (document.querySelector('#cd [data-fmt].on') || {}).textContent }));
 console.log(JSON.stringify(st0), 'errors:', errs);
 await browser.close(); srv.close();
