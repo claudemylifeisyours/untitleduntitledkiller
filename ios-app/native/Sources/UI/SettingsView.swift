@@ -20,6 +20,7 @@ struct SettingsView: View {
                 }
                 .listRowBackground(t.panel2)
                 Section { ProjectsSetting() } header: { Text("Projects") }
+                    .listRowBackground(t.panel2)
                 Section { CoverSwitchSetting() } header: { Text("Covers") }
                     .listRowBackground(t.panel2)
                 AccountSection(moving: $moving)
