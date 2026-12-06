@@ -5,7 +5,7 @@ export function downloadPage(info) {
   const v = info || {}, esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const win = v.win ? esc(alphaLabel(v.win)) : '', mac = v.mac ? esc(alphaLabel(v.mac)) : ''; /* owner: versions read Alexis 0.<n> (0.1.0 = Alexis 0.1; the old 2.0.<n> line reads Alpha 0.2.<n>), the newest update, not the installer's own number */
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Download Compass Music Player</title><meta name="description" content="Compass Music Player for Windows and Mac: your music, your CDs and vinyl in 3D, the Creator and the Music Store.">
+<title>Download Compass Music Player</title><meta name="description" content="Compass Music Player for Windows, Mac and phones: your music, your CDs and vinyl in 3D, the Creator and the Music Store.">
 <meta name="theme-color" content="#06080c"><link rel="icon" href="${ICON_URL}">
 <style>
 :root { --bg: #06080c; --panel: #0f131a; --panel2: #161b24; --line: #273041; --ink: #eef3fa; --ink2: #b9c4d4; --acc: #78bcff; color-scheme: dark; }
@@ -39,6 +39,8 @@ footer { margin-top: 48px; color: var(--ink2); font-size: 15px; display: flex; f
   <section class="card" data-os="win"><h2>${ICON.win} Windows</h2><p>Windows 10 and 11, 64-bit. ${win}</p><a class="btn" href="/download/windows">Download${win ? ' ' + win : ''}</a></section>
   <section class="card" data-os="mac-arm"><h2>${ICON.mac} Mac with Apple silicon</h2><p>M1, M2, M3 and newer. ${mac}</p><a class="btn" href="/download/mac-arm">Download${mac ? ' ' + mac : ''}</a></section>
   <section class="card" data-os="mac-intel"><h2>${ICON.mac} Mac with Intel</h2><p>Intel Macs. ${mac}</p><a class="btn" href="/download/mac-intel">Download${mac ? ' ' + mac : ''}</a></section>
+  ${v.android ? `<section class="card" data-os="android" id="android"><h2>${ICON.phone} Android phone or Fire TV</h2><p>The APK. Your phone asks once to allow installing apps from your browser.</p><a class="btn" href="/download/android">Download APK</a></section>` : ''}
+  ${v.iphone ? `<section class="card" data-os="iphone" id="iphone"><h2>${ICON.phone} iPhone (TestFlight)</h2><p>Install Apple's TestFlight app, then open the invite.</p><a class="btn" href="/download/iphone">Join on TestFlight</a></section>` : ''}
 </div>
 <details id="macopen"><summary>Opening it on a Mac the first time</summary><p class="note">This test build isn't notarized by Apple yet, so macOS asks once before opening it.</p><ol>
   <li>Open the downloaded file and drag Compass Music Player into Applications, then open it. macOS says it can't verify it: choose Done (not Move to Trash).</li>
@@ -67,6 +69,7 @@ footer { margin-top: 48px; color: var(--ink2); font-size: 15px; display: flex; f
 }
 const ICON_URL = '/dl/icon.png'; /* Compass's own copy (was on GitHub) */
 const ICON = {
+  phone: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
   win: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.4 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg>',
   mac: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.9-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.7c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>'
 };
