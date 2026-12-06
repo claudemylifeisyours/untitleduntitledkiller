@@ -25807,17 +25807,14 @@ function cdUngroup() { const sel = selLayers(), gs = new Set(sel.map(l => l.g).f
   sd.layers.forEach(l => { if (gs.has(l.g)) { delete l.g; delete l.gn; } }); renderCdPanel(); cdDirty(); save(); toast(gs.size > 1 ? 'Ungrouped ' + gs.size + ' groups' : 'Ungrouped'); }
 
 /* one context menu for the whole app */
-/* the update button: check or install, recent downloads and uploads, and every update the app installed by itself */
+/* the update button: check or install, and every update the app installed by itself */
 const agoShort = t => { const s = Math.max(1, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
 async function updMenu(x, y) {
   if (tpDesktop.updateInfo && !(UI.updAt > Date.now() - 60000)) { try { const i = await tpDesktop.updateInfo(!!S.prefs.expBuild); UI.updAt = Date.now(); UI.updAvail = i && i.available ? i.version : null; } catch (e) { } }
-  const XL = S.xferLog || [], PH = XL.filter(x => /phones/i.test(x.verb || '')), X = XL.filter(x => !/phones|3D cases/i.test(x.verb || '')).slice(0, 5), cut = t => (t = String(t || '')).length > 26 ? t.slice(0, 25) + '…' : t, U = (S.updLog || []).slice(0, 20);
+  const U = (S.updLog || []).slice(0, 20);
   const items = [{ head: 'Compass Music Player ' + verLabel(PAGE_VERSION) },
     UI.updAvail ? { label: 'Install new update (' + verLabel(UI.updAvail) + ')', act: 'upd-check', icon: 'download' } : { label: 'Check for updates', act: 'upd-check', icon: 'repeat' },
-    { sep: 1 }, { head: 'Recent downloads and uploads' },
-    ...(UI.convBusy ? (UP.items || []).filter(x => /^cv/.test(x.k) && x.st !== 'done').slice(0, 3).map(x => ({ label: 'Converting: ' + cut(x.name) + (x.st === 'up' ? ' · ' + Math.round(x.pct) + '%' : x.st === 'err' ? ' · failed' : ' · waiting'), act: 'xfer-show', icon: 'download' })) : []), /* owner: the converter's progress shows here too */
-    ...(PH.length ? [{ label: 'Phone copies ready · ' + PH.reduce((n, x) => n + (x.n || 1), 0) + ' songs · ' + agoShort(PH[0].at), act: 'xfer-show', icon: 'download' }] : []), /* background phone copies: one quiet line, not one per batch */
-    ...(X.length || PH.length ? X.map(x => ({ label: (x.err ? '✕ ' : '') + x.verb + ': ' + cut(x.name) + (x.n > 1 ? ' +' + (x.n - 1) : '') + ' · ' + agoShort(x.at), act: 'xfer-show', icon: /^Up/.test(x.verb) ? 'upload' : 'download' })) : [{ label: 'None', act: 'xfer-show', icon: 'list' }]),
+    /* owner (Dec 6): the Recent downloads and uploads list is removed completely */
     { sep: 1 },
     { label: 'Background updates' + (U.length ? ' (' + U.length + ')' : ''), icon: 'update', sub: U.length ? U.map(u => ({ label: verLabel(u.v) + ' · ' + (u.fix ? 'fix, installed by itself' : 'installed') + ' · ' + agoShort(u.at), act: 'upd-log', icon: u.fix ? 'check' : 'download' })) : [{ label: 'None', act: 'upd-log', icon: 'list' }] },
     { label: "What's new", act: 'upd-log', icon: 'list' }];
