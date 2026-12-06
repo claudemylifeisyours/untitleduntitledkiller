@@ -35,7 +35,8 @@ struct CompassApp: App {
             .environment(\.theme, themes.theme)
             .font(.compass(17))
             .environmentObject(auth).environmentObject(themes).environmentObject(library).environmentObject(player).environmentObject(offline).environmentObject(mode)
-            .preferredColorScheme(themes.dark ? .dark : .light)
+            .background(SystemSchemeReader())
+            .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
             .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register() } }
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never

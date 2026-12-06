@@ -136,11 +136,27 @@ extension Color {
     static let shared = ThemeStore()
     @Published var style: Theme.Style { didSet { UserDefaults.standard.set(style.rawValue, forKey: "theme.style") } }
     @Published var dark: Bool { didSet { UserDefaults.standard.set(dark, forKey: "theme.dark") } }
+    /// Light or dark as the iPhone is set (Settings, Look), as the web app's Auto.
+    @Published var auto: Bool { didSet { UserDefaults.standard.set(auto, forKey: "theme.auto") } }
     var theme: Theme { Theme(style: style, dark: dark) }
     init() {
         style = Theme.Style(rawValue: UserDefaults.standard.string(forKey: "theme.style") ?? "") ?? .movie /* the desktop look in Liquid Glass is the default (owner, Dec 6) */
         dark = UserDefaults.standard.object(forKey: "theme.dark") as? Bool ?? true
+        auto = UserDefaults.standard.bool(forKey: "theme.auto")
     }
+}
+
+/// Follows the iPhone's light or dark setting while Match the iPhone is on.
+struct SystemSchemeReader: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var store = ThemeStore.shared
+    var body: some View {
+        Color.clear
+            .onAppear { sync() }
+            .onChange(of: scheme) { _, _ in sync() }
+            .onChange(of: store.auto) { _, _ in sync() }
+    }
+    private func sync() { if store.auto, store.dark != (scheme == .dark) { store.dark = scheme == .dark } }
 }
 
 private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme(style: .movie, dark: true) }

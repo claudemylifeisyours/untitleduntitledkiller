@@ -16,7 +16,8 @@ struct SettingsView: View {
                 Section("Look") {
                     Picker("Theme", selection: $themes.style) { ForEach(Theme.Style.allCases) { Text($0.rawValue).tag($0) } }
                         .pickerStyle(.segmented)
-                    Toggle("Dark mode", isOn: $themes.dark)
+                    Toggle("Match the iPhone", isOn: $themes.auto)
+                    Toggle("Dark mode", isOn: $themes.dark).disabled(themes.auto)
                 }
                 .listRowBackground(t.panel2)
                 Section { ProjectsSetting() } header: { Text("Projects") }
