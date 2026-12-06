@@ -83,8 +83,13 @@ import UIKit
 /// "from iTunes" yet (asked of Cosmo: a src field on newProject). Other devices show these as plain local albums.
 enum ITunesMarks {
     private static let key = "itunes.albums"
-    private static var map: [String: String] { (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:] }
-    static func mark(_ colId: String, album: UInt64) { var m = map; m[colId] = String(album); UserDefaults.standard.set(m, forKey: key) }
+    // read once, then kept: every card asks, on every redraw
+    private static var cached: [String: String]?
+    private static var map: [String: String] {
+        if let c = cached { return c }
+        let m = (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]; cached = m; return m
+    }
+    static func mark(_ colId: String, album: UInt64) { var m = map; m[colId] = String(album); cached = m; UserDefaults.standard.set(m, forKey: key) }
     static func isITunes(_ colId: String) -> Bool { map[colId] != nil }
     static func colId(forAlbum a: UInt64) -> String? { map.first { $0.value == String(a) }?.key }
 }
