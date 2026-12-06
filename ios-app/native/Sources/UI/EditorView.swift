@@ -460,7 +460,7 @@ private struct EditorNumberField: View {
     /// The song's file: the saved copy on this phone, or the original from the cloud (never the small streaming copy).
     private func fetch(_ t: Track) async throws -> URL {
         let key = t.fileKey
-        if let f = Offline.shared.file(key) { return f }
+        if let f = Offline.shared.file(key) ?? LocalFiles.file(key) { return f } // saved, or kept on this iPhone (no account)
         phase = .loading("Getting the file…")
         guard let u = await Library.shared.links([key])[key] else { throw API.Failure(message: "This song is not in your cloud yet.", status: 404) }
         let (tmp, resp) = try await URLSession.shared.download(from: u)
@@ -661,7 +661,7 @@ private struct EditorNumberField: View {
                     try EditorDSP.writeWAV(buf, bits: bits, to: url)
                     return (url, Double(buf.frameLength) / buf.format.sampleRate)
                 }.value
-                busy = "Uploading the new version…"; progress = nil; cancellable = false
+                busy = Library.shared.guest ? "Saving the new version…" : "Uploading the new version…"; progress = nil; cancellable = false
                 try await Library.shared.addVersion(of: t, file: url, name: name, dur: d)
                 try? FileManager.default.removeItem(at: url)
                 busy = nil
@@ -699,7 +699,7 @@ private struct EditorNumberField: View {
                 let place: String = c.map { $0.cuts.contains(t.id) ? "cuts" : $0.inst.contains(t.id) ? "inst" : "tracks" } ?? "tracks"
                 var made: [String] = []
                 for (i, p) in parts.enumerated() {
-                    busy = "Uploading part \(i + 1) of \(parts.count)…"
+                    busy = (lib.guest ? "Saving part " : "Uploading part ") + "\(i + 1) of \(parts.count)…"
                     let id = try await lib.addSong(file: p.0, title: t.title + " (Part \(i + 1))", artist: t.artist, dur: p.1, to: c?.id, place: place, reload: false)
                     made.append(id)
                     try? FileManager.default.removeItem(at: p.0)

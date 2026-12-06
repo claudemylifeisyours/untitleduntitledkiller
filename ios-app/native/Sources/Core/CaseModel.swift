@@ -26,6 +26,7 @@ import GLTFKit2
 
     /// Whether this album has a saved case in this format (a quick check; the model itself is fetched by `scene`).
     func has(_ ref: AlbumRef, _ f: Fmt) -> Bool {
+        if Auth.shared.guest { return false } // 3D cases are in the cloud: without an account, the flat cover
         switch ref {
         case .col(let id): guard let c = Library.shared.col(id), !c.isQuickAlbum else { return false }
             return f == .vinyl ? c.vinyl3d != nil : none[key(ref, f)] == nil
@@ -36,6 +37,7 @@ import GLTFKit2
 
     /// The model, ready to show, or nil when there is none (then the flat cover).
     func scene(_ ref: AlbumRef, _ f: Fmt) async -> SCNScene? {
+        if Auth.shared.guest { return nil } // no network call without an account: the flat cover
         let k = key(ref, f)
         if let s = cache[k] { return s }
         if let t = none[k], t > Date().addingTimeInterval(-3600) { return nil }

@@ -110,14 +110,14 @@ struct ImportAlbumSheet: View {
                 busy = "Making the album…"
                 let colId = try await lib.newProject(name: title, artists: by.isEmpty ? [] : [by], localAlbum: true)
                 if let c = cover, let jpg = c.jpegData(compressionQuality: 0.9) {
-                    busy = "Uploading the cover…"
+                    busy = lib.guest ? "Saving the cover…" : "Uploading the cover…"
                     let coverId = Edits.newId(), f = FileManager.default.temporaryDirectory.appendingPathComponent(coverId + ".jpg")
                     try jpg.write(to: f)
                     try await API.upload(key: "art:" + coverId, file: f, type: "image/jpeg")
                     await lib.apply(["op": "setCover", "colId": colId, "coverId": coverId])
                 }
                 for (i, s) in songs.enumerated() {
-                    busy = "Uploading \(i + 1) of \(songs.count): \(s.title)"
+                    busy = (lib.guest ? "Saving " : "Uploading ") + "\(i + 1) of \(songs.count): \(s.title)"
                     _ = try await lib.addSong(file: s.file, title: s.title, artist: by, dur: s.dur, to: colId, reload: i == songs.count - 1)
                 }
                 busy = nil; dismiss()

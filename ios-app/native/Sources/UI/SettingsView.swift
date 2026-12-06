@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// App settings, opened from the ☰ menu (owner): the look (Crystal, Movie, Classic; light or dark) and Projects
-/// (on for makers, off for listeners).
+/// (on for makers, off for listeners). Account: Sign in without an account; moving music on this iPhone into the account.
 struct SettingsView: View {
     @EnvironmentObject private var themes: ThemeStore
     @EnvironmentObject private var auth: Auth
@@ -15,7 +15,8 @@ struct SettingsView: View {
                     Toggle("Dark mode", isOn: $themes.dark)
                 }
                 Section { ProjectsSetting() } header: { Text("Projects") }
-                Section { PublicLibrarySetting() } header: { Text("Profile") }
+                AccountSection()
+                if !auth.guest { Section { PublicLibrarySetting() } header: { Text("Profile") } } // a profile needs an account
                 Section {
                     if let u = auth.user { LabeledContent("Signed in as", value: u.name) }
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")

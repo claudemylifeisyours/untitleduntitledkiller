@@ -16,6 +16,9 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
     @Published private(set) var user: User?
     @Published private(set) var restoring = true
     @Published var error: String?
+    /// Using the app without an account (owner): the music stays on this iPhone (LocalLibrary), no cloud features. Kept
+    /// until the person signs in. Never true while someone is signed in.
+    @Published private(set) var guest = false
 
     private var idToken = ""
     private var expires = Date.distantPast
@@ -24,6 +27,7 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
 
     override init() {
         super.init()
+        guest = UserDefaults.standard.bool(forKey: "guest")
         if let d = UserDefaults.standard.data(forKey: "user"), let u = try? JSONDecoder().decode(User.self, from: d) { user = u }
         Task { await restore() }
     }
@@ -50,6 +54,16 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
         expires = Date().addingTimeInterval(Double(j["expires_in"] as? String ?? "3600") ?? 3600)
         if let nr = j["refresh_token"] as? String { refresh = nr }
         return t
+    }
+
+    /// "Use without an account" on the sign-in screen.
+    func useWithoutAccount() {
+        error = nil
+        setGuest(true)
+    }
+    private func setGuest(_ on: Bool) {
+        guest = on
+        UserDefaults.standard.set(on, forKey: "guest")
     }
 
     func signIn() {
@@ -112,13 +126,19 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
         expires = Date().addingTimeInterval(Double(fj["expiresIn"] as? String ?? "3600") ?? 3600)
         refresh = r
         let u = User(uid: fj["localId"] as? String ?? "", email: fj["email"] as? String ?? "", name: fj["displayName"] as? String ?? (fj["email"] as? String ?? ""), photo: fj["photoUrl"] as? String ?? "")
+        let wasGuest = guest
+        if wasGuest { setGuest(false) }
         user = u
         UserDefaults.standard.set(try? JSONEncoder().encode(u), forKey: "user")
+        // Signing in from guest mode: the music on this iPhone stays as it is, and the account's library shows. If there
+        // is music on this iPhone, offer to move it into the account (LocalMigration).
+        if wasGuest { LocalMigration.shared.offerIfNeeded() }
     }
 
     func signOut() {
         refresh = nil; idToken = ""; expires = .distantPast; user = nil
         UserDefaults.standard.removeObject(forKey: "user")
+        setGuest(false)
     }
 
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {

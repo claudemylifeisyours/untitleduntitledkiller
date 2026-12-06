@@ -14,7 +14,8 @@ struct DestinationPicker: View {
     var body: some View {
         Section("Add it to") {
             Picker("Project", selection: $dest.colId) {
-                Text("Library only").tag(String?.none)
+                // without an account a song needs a place to show: Library only puts it in the Imported songs album
+                Text(lib.guest ? Library.importedName : "Library only").tag(String?.none)
                 ForEach(lib.projects) { c in Text(c.name).tag(Optional(c.id)) }
             }
             if dest.colId != nil {
@@ -150,8 +151,12 @@ struct ImportSheet: View {
     private func add() {
         guard let f = file else { return }
         Task {
-            busy = "Uploading…"
-            do { _ = try await lib.addSong(file: f, title: title, artist: artist, dur: dur, to: dest.colId, place: dest.place); dismiss() }
+            busy = lib.guest ? "Saving…" : "Uploading…"
+            do {
+                var to = dest.colId
+                if to == nil && lib.guest { to = try await lib.importedAlbum() }
+                _ = try await lib.addSong(file: f, title: title, artist: artist, dur: dur, to: to, place: dest.colId == nil ? "tracks" : dest.place); dismiss()
+            }
             catch { self.error = error.localizedDescription; busy = nil }
         }
     }
@@ -225,7 +230,7 @@ struct RecordSheet: View {
     private func save() {
         guard let f = rec.file else { return }
         Task {
-            busy = "Uploading…"
+            busy = lib.guest ? "Saving…" : "Uploading…"
             do {
                 let id = try await lib.addSong(file: f, title: title.isEmpty ? "Demo" : title, artist: project.artists.first ?? "", dur: rec.time, to: project.id, place: "cuts")
                 await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]])

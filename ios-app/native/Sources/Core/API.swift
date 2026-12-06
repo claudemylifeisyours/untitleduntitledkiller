@@ -22,7 +22,9 @@ enum API {
         var req = URLRequest(url: url(path))
         req.httpMethod = method ?? (body == nil && bytes == nil ? "GET" : "POST")
         req.timeoutInterval = 60
-        let signedIn = await MainActor.run { Auth.shared.user != nil }
+        let (signedIn, guest) = await MainActor.run { (Auth.shared.user != nil, Auth.shared.guest) }
+        // Without an account nothing goes to the Compass server (owner: no cloud features at all).
+        if guest && !signedIn { throw Failure(message: "Sign in to use this.", status: 401) }
         if signedIn { req.setValue("Bearer " + (try await Auth.shared.token()), forHTTPHeaderField: "Authorization") }
         if let bytes { req.setValue(contentType, forHTTPHeaderField: "Content-Type"); req.httpBody = bytes }
         else if let body { req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.httpBody = try JSONSerialization.data(withJSONObject: body) }
@@ -36,7 +38,9 @@ enum API {
     }
 
     /// Uploads a file to the person's cloud (PUT /v1/cloud/file/<key>). Big files go up in parts.
+    /// Without an account the file is copied onto this iPhone instead (LocalFiles), under the same key.
     static func upload(key: String, file: URL, type: String) async throws {
+        if await MainActor.run(body: { Auth.shared.guest }) { try LocalFiles.put(key: key, file: file); return }
         let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
         let enc = key.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: ":"))) ?? key
         if size < 90 * 1_048_576 {
@@ -63,7 +67,7 @@ enum API {
 }
 
 /// Changes to the cloud library go to the server as edits (POST /v1/cloud/edits); the desktop applies them to its library,
-/// and the phone applies them to its own copy right away. Ids are made here, like the desktop's.
+/// and the phone applies them to its own copy right away. Without an account they are applied on this iPhone only. Ids are made here, like the desktop's.
 enum Edits {
     static func newId(_ n: Int = 12) -> String {
         let a = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
@@ -71,6 +75,12 @@ enum Edits {
     }
     static func send(_ ops: [[String: Any]]) async throws {
         let withIds = ops.map { o -> [String: Any] in var o = o; if o["id"] == nil { o["id"] = newId(16) }; o["at"] = Int(Date().timeIntervalSince1970 * 1000); return o }
+        // Without an account the edits are applied to the library on this iPhone (LocalLibrary), never sent.
+        if await MainActor.run(body: { Auth.shared.guest }) {
+            let data = try JSONSerialization.data(withJSONObject: withIds)
+            await MainActor.run { Library.shared.applyGuest(json: data) }
+            return
+        }
         _ = try await API.json("/v1/cloud/edits", body: ["ops": withIds])
     }
 }

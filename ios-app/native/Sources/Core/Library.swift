@@ -16,6 +16,12 @@ import SwiftUI
     private var links: [String: (url: URL, at: Date)] = [:]
 
     static let convertedName = "Converted by Compass"
+    /// Without an account, songs imported to "Library only" go to this local album (a loose song would not show anywhere).
+    static let importedName = "Imported songs"
+    func importedAlbum() async throws -> String {
+        if let c = cloud.cols.first(where: { $0.name == Self.importedName && $0.isLocalAlbum && $0.archived != true }) { return c.id }
+        return try await newProject(name: Self.importedName, localAlbum: true)
+    }
 
     func col(_ id: String) -> Col? { cloud.cols.first { $0.id == id } }
     func track(_ id: String) -> Track? { cloud.tracks.first { $0.id == id } }
@@ -29,7 +35,11 @@ import SwiftUI
     var archived: [Col] { cloud.cols.filter { $0.archived == true && !$0.isFolder } }
     var converted: Col? { cloud.cols.first { $0.name == Self.convertedName && !$0.isLocalAlbum } }
 
+    /// Using the app without an account: the library is the one on this iPhone (LocalLibrary).
+    var guest: Bool { Auth.shared.guest }
+
     func load() async {
+        if guest { cloud = LocalLibrary.shared.library(); owned = []; unread = 0; newNotes = 0; error = nil; return }
         guard Auth.shared.user != nil else { cloud = CloudLibrary(); owned = []; return }
         loading = true; defer { loading = false }
         do {
@@ -44,6 +54,7 @@ import SwiftUI
     struct TokensReply: Decodable { var tokens: [Owned] }
 
     func refreshUnread() async {
+        guard !guest, Auth.shared.user != nil else { return }
         // as the web app: unread chats plus message requests
         if let j = try? await API.json("/v1/msg/unread") { unread = ((j["unread"] as? Int) ?? (j["total"] as? Int) ?? 0) + ((j["requests"] as? Int) ?? 0) }
         await refreshNotes()
@@ -67,6 +78,11 @@ import SwiftUI
     // MARK: links
 
     func links(_ keys: [String], play: Bool = false) async -> [String: URL] {
+        // Files on this iPhone (a guest's library, or music kept on the phone) play from here, with no link to fetch.
+        var local: [String: URL] = [:]
+        for k in keys { if let f = LocalFiles.file(k) { local[k] = f } }
+        if guest || local.count == keys.count { return local }
+        let keys = keys.filter { local[$0] == nil }
         let fresh = Date().addingTimeInterval(-5 * 3600)
         let want = keys.filter { k in links[(play ? "p:" : "") + k].map { $0.at < fresh } ?? true }
         if !want.isEmpty {
@@ -75,7 +91,7 @@ import SwiftUI
                 for (k, v) in L { if let u = URL(string: v) { links[(play ? "p:" : "") + k] = (u, Date()) } }
             }
         }
-        var out: [String: URL] = [:]
+        var out = local
         for k in keys { if let l = links[(play ? "p:" : "") + k] { out[k] = l.url } }
         return out
     }
@@ -85,9 +101,14 @@ import SwiftUI
     // MARK: edits (each applied here, then sent)
 
     func apply(_ op: [String: Any]) async {
+        if guest { applyGuest([op]); return }
         applyLocally(op)
         do { try await Edits.send([op]) } catch { self.error = error.localizedDescription; await load() }
     }
+
+    /// A guest's edits: applied to the library on this iPhone and saved there (see Edits.send).
+    func applyGuest(_ ops: [[String: Any]]) { cloud = LocalLibrary.shared.apply(ops) }
+    func applyGuest(json: Data) { applyGuest(((try? JSONSerialization.jsonObject(with: json)) as? [[String: Any]]) ?? []) }
 
     private func applyLocally(_ op: [String: Any]) {
         guard let kind = op["op"] as? String else { return }

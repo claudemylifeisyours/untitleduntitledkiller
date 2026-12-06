@@ -124,18 +124,16 @@ struct TrackMenu: View {
 
             MenuGroup(rows: [
                 MenuRow(sym: "play.fill", title: "Play") { Player.shared.play([item]); dismiss() }]
-                + (tr.daw.map { d in [MenuRow(sym: "desktopcomputer", title: "Open in \(d.name)", img: "daw-" + d.id, note: "On your computer") { openDAW(d) }] } ?? [])
+                + dawRows
                 + (tr.src.map { s in [MenuRow(sym: "link", title: "Open on \(s.name)") { if let u = URL(string: s.url) { UIApplication.shared.open(u) } }] } ?? [])
                 + [MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() },
                    MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([item]); dismiss() }]
-                // Already downloaded: no Download row (owner); the badge on the title says it is on the phone.
-                + (offline.has(tr.fileKey) ? [] : [MenuRow(sym: "arrow.down.circle", title: offline.busy.contains(tr.fileKey) ? "Downloading…" : "Download") { download() }]))
+                + downloadRows)
             MenuGroup(rows: [
                 MenuRow(sym: "info.circle", title: "Details…") { details = true },
                 MenuRow(sym: "pencil", title: "Rename") { name = tr.title; editingTitle = true; titleFocus = true },
                 MenuRow(sym: "slider.horizontal.3", title: "Edit") { editor = true }])
-            MenuGroup(rows: [
-                MenuRow(sym: "square.and.arrow.up", title: "Share", soon: true),
+            MenuGroup(rows: shareRows + [
                 MenuRow(sym: "square.and.arrow.down", title: "Export", note: tr.ext.uppercased()) { export() },
                 MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { cycleStatus() },
                 MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
@@ -184,6 +182,19 @@ struct TrackMenu: View {
         if let s = tr.status { c.append(s.capitalized) }
         return c.joined(separator: " · ")
     }
+    /// Open in <DAW> on the computer (Compass Connect): not without an account.
+    private var dawRows: [MenuRow] {
+        guard !lib.guest, let d = tr.daw else { return [] }
+        return [MenuRow(sym: "desktopcomputer", title: "Open in \(d.name)", img: "daw-" + d.id, note: "On your computer") { openDAW(d) }]
+    }
+    /// Already downloaded: no Download row (owner); the badge on the title says it is on the phone. Without an account, or
+    /// for a song whose audio is kept on this iPhone, it is here already: no Download row either.
+    private var downloadRows: [MenuRow] {
+        if lib.guest || offline.has(tr.fileKey) || LocalMigration.isOnThisPhone(tr.fileKey) { return [] }
+        return [MenuRow(sym: "arrow.down.circle", title: offline.busy.contains(tr.fileKey) ? "Downloading…" : "Download") { download() }]
+    }
+    /// Share (a cloud feature): not without an account.
+    private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share", soon: true)] }
     private var moveRows: [MenuRow] {
         guard let c = col, !c.isLocalAlbum else { return [] }
         var r: [MenuRow] = []
@@ -202,16 +213,24 @@ struct TrackMenu: View {
     private func download() { Task { busy = "Downloading…"; if let u = try? await item.resolve() { try? await offline.save(tr.fileKey, from: u) }; busy = nil } }
     private func export() {
         Task {
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(safeName(tr.title) + "." + tr.ext)
+            try? FileManager.default.removeItem(at: dst)
+            // a file on this iPhone (without an account, or kept here): a copy of it, nothing to download
+            if let f = LocalFiles.file(tr.fileKey) {
+                let out = dst.deletingPathExtension().appendingPathExtension(f.pathExtension.isEmpty ? tr.ext : f.pathExtension)
+                try? FileManager.default.removeItem(at: out)
+                do { try FileManager.default.copyItem(at: f, to: out); exportURL = out } catch { busy = "The file could not be exported." }
+                return
+            }
             busy = "Downloading the file…"; defer { busy = nil }
             // downloads always get the original file (not the streaming copy)
             guard let u = await lib.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { busy = "The file could not be downloaded."; return }
-            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(safeName(tr.title) + "." + tr.ext)
-            try? FileManager.default.removeItem(at: dst); try? FileManager.default.moveItem(at: tmp, to: dst); exportURL = dst
+            try? FileManager.default.moveItem(at: tmp, to: dst); exportURL = dst
         }
     }
     private func replaceAudio(_ picked: URL) {
         Task {
-            busy = "Uploading the new version…"
+            busy = lib.guest ? "Saving the new version…" : "Uploading the new version…"
             do {
                 let f = try ImportedFile.copy(picked)
                 let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
@@ -364,34 +383,26 @@ struct AlbumMenu: View {
             case .col(let id):
                 if let c = lib.col(id) {
                     Text(c.name).font(.compass(23, .heavy))
-                    MenuGroup(rows: [
+                    // Without an account: no Insights, Comments, profile, sharing, collaboration or distribution (all cloud)
+                    MenuGroup(rows: lib.guest ? [MenuRow(sym: "note.text", title: "Notes", soon: true)] : [
                         MenuRow(sym: "chart.bar", title: "Insights", soon: true),
                         MenuRow(sym: "note.text", title: "Notes", soon: true),
                         MenuRow(sym: "bubble.left", title: "Comments", soon: true)])
-                    MenuGroup(rows: [
-                        MenuRow(sym: "person.crop.circle", title: "Post to profile", soon: true),
-                        MenuRow(sym: "square.and.arrow.up", title: "Share", soon: true),
-                        MenuRow(sym: "person.2", title: "Collaborate", chevron: true, soon: true)])
-                    MenuGroup(rows: [
-                        MenuRow(sym: "dot.radiowaves.left.and.right", title: "Distribute", chevron: true, soon: true),
-                        MenuRow(sym: c.pinned == true ? "pin.slash" : "pin", title: c.pinned == true ? "Unpin" : "Pin to the top") { Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } },
-                        MenuRow(sym: "arrow.up.arrow.down", title: "Sort", chevron: true, soon: true),
-                        !c.shows3D || !CaseModels.shared.has(ref, .cd)
-                            ? MenuRow(sym: "photo", title: "Cover", note: "Flat") // 3D only for a case its author or the user saved (owner)
-                            : MenuRow(sym: "opticaldisc", title: "Cover & CD", note: CoverModeSwitch.isFlat(ref.id) ? "Flat" : "3D", chevron: true) {
-                                UserDefaults.standard.set(!CoverModeSwitch.isFlat(ref.id), forKey: "cover.flat." + ref.id); lib.objectWillChange.send() },
-                        // 3D editing comes later (owner); a quick album has to become a project first
-                        c.isQuickAlbum
-                            ? MenuRow(sym: "cube", title: "Edit 3D cover", note: "Convert to project first", off: true)
-                            : MenuRow(sym: "cube", title: "Edit 3D cover", soon: true)])
-                    MenuGroup(rows: (lib.tracks(of: c).allSatisfy { offline.has($0.fileKey) } ? [] : [
+                    if !lib.guest {
+                        MenuGroup(rows: [
+                            MenuRow(sym: "person.crop.circle", title: "Post to profile", soon: true),
+                            MenuRow(sym: "square.and.arrow.up", title: "Share", soon: true),
+                            MenuRow(sym: "person.2", title: "Collaborate", chevron: true, soon: true)])
+                    }
+                    MenuGroup(rows: arrangeRows(c))
+                    MenuGroup(rows: (lib.guest || lib.tracks(of: c).allSatisfy { offline.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) } ? [] : [
                         MenuRow(sym: "arrow.down.circle", title: "Download") { Task { let L = await PlayActions.items(col: c); for (tr, it) in zip(lib.tracks(of: c), L) where !offline.has(tr.fileKey) { if let u = try? await it.resolve() { try? await offline.save(tr.fileKey, from: u) } } } }]) + [
                         MenuRow(sym: "text.badge.plus", title: "Add to queue") { Task { Player.shared.addToQueue(await PlayActions.items(col: c)); dismiss() } },
                         MenuRow(sym: "info.circle", title: c.isLocalAlbum ? "Album details" : "Project details") { details = true }])
                     if c.isQuickAlbum && c.archived != true {
                         // a quick album: back to a project to change it any way you like (owner)
                         MenuGroup(rows: [MenuRow(sym: "square.stack", title: "Convert to project", note: busy) { toProject(c) }])
-                    } else if c.isLocalAlbum && c.archived != true {
+                    } else if c.isLocalAlbum && c.archived != true && !lib.guest {
                         MenuGroup(rows: [MenuRow(sym: "arrow.uturn.backward", title: "Unpublish", note: busy) { unpublish(c) }])
                     }
                     MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Delete album" : "Delete project", danger: true) { confirmDelete = true }])
@@ -400,13 +411,35 @@ struct AlbumMenu: View {
         }
         .presentationDetents([.large])
         .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
-        .confirmationDialog("Delete this from your library on every device?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog(lib.guest ? "Delete this from this iPhone? It cannot be undone." : "Delete this from your library on every device?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { if case .col(let id) = ref { Task { await lib.apply(["op": "deleteProject", "colId": id]); dismiss() } } }
         }
     }
 }
 
 extension AlbumMenu {
+    /// Distribute, pin, sort and the cover. Without an account no Distribute and no 3D cover (both are cloud features).
+    func arrangeRows(_ c: Col) -> [MenuRow] {
+        var rows: [MenuRow] = []
+        if !lib.guest { rows.append(MenuRow(sym: "dot.radiowaves.left.and.right", title: "Distribute", chevron: true, soon: true)) }
+        rows.append(MenuRow(sym: c.pinned == true ? "pin.slash" : "pin", title: c.pinned == true ? "Unpin" : "Pin to the top") {
+            Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } })
+        rows.append(MenuRow(sym: "arrow.up.arrow.down", title: "Sort", chevron: true, soon: true))
+        if !c.shows3D || !CaseModels.shared.has(ref, .cd) {
+            rows.append(MenuRow(sym: "photo", title: "Cover", note: "Flat")) // 3D only for a case its author or the user saved (owner)
+        } else {
+            let id = ref.id
+            rows.append(MenuRow(sym: "opticaldisc", title: "Cover & CD", note: CoverModeSwitch.isFlat(id) ? "Flat" : "3D", chevron: true) {
+                UserDefaults.standard.set(!CoverModeSwitch.isFlat(id), forKey: "cover.flat." + id); lib.objectWillChange.send() })
+        }
+        if !lib.guest {
+            // 3D editing comes later (owner); a quick album has to become a project first
+            rows.append(c.isQuickAlbum
+                ? MenuRow(sym: "cube", title: "Edit 3D cover", note: "Convert to project first", off: true)
+                : MenuRow(sym: "cube", title: "Edit 3D cover", soon: true))
+        }
+        return rows
+    }
     /// Unpublish: the album to Archived, a copy back in Projects to edit (with all its songs' versions).
     func unpublish(_ c: Col) {
         busy = "Working…"

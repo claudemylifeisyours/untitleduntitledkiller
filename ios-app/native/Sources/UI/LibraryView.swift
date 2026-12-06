@@ -43,11 +43,15 @@ struct LibraryView: View {
                             .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
                         Text("Library").font(.compass(26, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer()
-                        // Messages takes the bell's old place, just left of the profile picture
-                        Button(action: openMessages) { Image(systemName: "message").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
-                            .overlay(alignment: .topTrailing) { if lib.unread > 0 { Badge(n: lib.unread).offset(x: 6, y: -4) } }
-                        Button { withAnimation(.spring(duration: 0.3)) { showCard.toggle() } } label: { ProfileAvatar(size: 42) }
-                            .buttonStyle(.plain).accessibilityLabel("Account")
+                        // Messages takes the bell's old place, just left of the profile picture (not without an account)
+                        if !auth.guest {
+                            Button(action: openMessages) { Image(systemName: "message").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
+                                .overlay(alignment: .topTrailing) { if lib.unread > 0 { Badge(n: lib.unread).offset(x: 6, y: -4) } }
+                        }
+                        Button { withAnimation(.spring(duration: 0.3)) { showCard.toggle() } } label: {
+                            if auth.guest { GuestAvatar(size: 42) } else { ProfileAvatar(size: 42) }
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(auth.guest ? "Not signed in" : "Account")
                     }
                     HStack {
                         if mode.projects { Segmented(items: [(.projects, "Projects"), (.albums, "Albums")], value: shelf).frame(width: 220) }
@@ -92,15 +96,22 @@ struct LibraryView: View {
                 ZStack(alignment: .topTrailing) {
                     Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                         .onTapGesture { withAnimation(.spring(duration: 0.25)) { showCard = false } }
-                    ProfileCard(
-                        openProfile: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showProfile = true },
-                        openSettings: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showSettings = true })
-                        .padding(.top, 56).padding(.trailing, 14)
-                        .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+                    Group {
+                        if auth.guest {
+                            GuestCard(openSettings: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showSettings = true })
+                        } else {
+                            ProfileCard(
+                                openProfile: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showProfile = true },
+                                openSettings: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showSettings = true })
+                        }
+                    }
+                    .padding(.top, 56).padding(.trailing, 14)
+                    .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
                 }
             }
         }
         .sheet(isPresented: $showProfile) { ProfileView().compassSheet() }
+        .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
     }
 
@@ -150,6 +161,8 @@ struct CardFrame<Art: View, Menu: View>: View {
     var title: String
     var sub: String
     var onComputerOnly = false
+    /// The songs are in the account, their audio only on this iPhone (moved on the free plan, LocalMigration).
+    var onThisPhone = false
     var badge: CardBadge? = nil
     var downloaded = false
     var play: () -> Void
@@ -167,6 +180,7 @@ struct CardFrame<Art: View, Menu: View>: View {
         }
         if downloaded { x = x + Text("\u{00A0}") + Text(Image(systemName: "arrow.down.circle.fill")).foregroundColor(t.ink).font(.system(size: 14)).baselineOffset(0.36 * 16 - 0.3525 * 14) }
         if onComputerOnly { x = x + Text(" ") + Text(Image(systemName: "laptopcomputer")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
+        if onThisPhone { x = x + Text(" ") + Text(Image(systemName: "iphone")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
         return x
     }
     var body: some View {
@@ -225,9 +239,11 @@ struct ColCard: View {
     @State private var art: URL?
     var body: some View {
         let tracks = lib.tracks(of: c)
+        let onPhone: Bool = !lib.guest && !tracks.isEmpty && tracks.allSatisfy { LocalMigration.isOnThisPhone($0.fileKey) }
+        let saved: Bool = !lib.guest && !tracks.isEmpty && tracks.allSatisfy { offline.has($0.fileKey) }
         CardFrame(title: c.name, sub: c.artistLine.isEmpty ? (c.isLocalAlbum ? "Local album" : "Project") : c.artistLine,
-                  onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, badge: ITunesMarks.isITunes(c.id) ? .itunes : nil,
-                  downloaded: !tracks.isEmpty && tracks.allSatisfy { offline.has($0.fileKey) },
+                  onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, onThisPhone: onPhone,
+                  badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved,
                   play: { Task { await PlayActions.play(col: c) } }) {
             Cover(url: art)
         } menu: { AlbumMenuButton(ref: .col(c.id)) }

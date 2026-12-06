@@ -137,11 +137,11 @@ struct PlayerView: View {
             HStack(spacing: 4) {
                 barIcon("text.badge.plus", "Queue") { sheet = .queue }
                 barIcon("doc.text", "Notes") { sheet = .notes }
-                barIcon("bubble.left", "Comments") { sheet = .comments }
+                if !lib.guest { barIcon("bubble.left", "Comments") { sheet = .comments } } // song comments are a cloud feature
             }
             .padding(5).compassSurface(Capsule(), theme: t, fill: t.panel)
             Spacer(minLength: 0)
-            if let d = track?.daw {
+            if !lib.guest, let d = track?.daw { // Compass Connect: not without an account
                 Button { openDAW(d) } label: {
                     Text(d.id == "fl" ? "FL" : String(d.name.prefix(2)).uppercased())
                         .font(.compass(15, .bold)).foregroundStyle(d.id == "fl" ? Color(hex: 0xff9b1a) : t.ink)

@@ -6,6 +6,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var library: Library
+    @ObservedObject private var migration = LocalMigration.shared
     @Environment(\.theme) private var t
     @State private var messages = false
     @State private var notes = false
@@ -65,6 +66,8 @@ struct RootView: View {
         .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }) }
         .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
+        // signed in from guest mode with music on this iPhone: "Move your music to your account?"
+        .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
         .onChange(of: player.current?.id) { old, new in Wash.shared.playing(player.current?.art); if old == nil && new != nil { open() } } // Crystal: the playing cover's colours fill the screen
     }
     private func open() { drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
@@ -303,6 +306,7 @@ struct SideMenu: View {
     var openNotes: () -> Void
     var openSettings: () -> Void
     @EnvironmentObject private var lib: Library
+    @EnvironmentObject private var auth: Auth
     @Environment(\.theme) private var t
     var body: some View {
         ZStack(alignment: .leading) {
@@ -311,9 +315,11 @@ struct SideMenu: View {
                 HStack {
                     LogoDisc().frame(width: 34, height: 34); Text("Music Player").font(.compass(22, .heavy)) // owner: the logo, then "Music Player"
                     Spacer()
-                    Button(action: openNotes) { Image(systemName: "bell").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
-                        .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
-                        .accessibilityLabel(lib.newNotes > 0 ? "Notifications, \(lib.newNotes) new" : "Notifications")
+                    if !auth.guest { // notifications are from the Compass server: not without an account
+                        Button(action: openNotes) { Image(systemName: "bell").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
+                            .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
+                            .accessibilityLabel(lib.newNotes > 0 ? "Notifications, \(lib.newNotes) new" : "Notifications")
+                    }
                 }.padding(.bottom, 18)
                 row("Launcher", "arrow.up.forward.app", "Start projects on your computer")
                 row("CD Player", "opticaldisc", "Every disc you own")

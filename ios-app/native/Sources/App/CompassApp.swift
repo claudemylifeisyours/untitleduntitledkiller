@@ -22,7 +22,7 @@ struct CompassApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if auth.user != nil { if mode.setupDone { RootView() } else { SetupView() } }
+                if auth.user != nil || auth.guest { if mode.setupDone { RootView() } else { SetupView() } }
                 else if auth.restoring { themes.theme.ground.ignoresSafeArea() }
                 else { SignInView() }
             }
@@ -31,8 +31,9 @@ struct CompassApp: App {
             .environmentObject(auth).environmentObject(themes).environmentObject(library).environmentObject(player).environmentObject(offline).environmentObject(mode)
             .preferredColorScheme(themes.dark ? .dark : .light)
             .tint(themes.theme.accent)
-            .task(id: auth.user?.uid) { await library.load(); if auth.user != nil { await Hub.shared.register() } }
-            // online status for friends (Compass Connect presence), and this phone among the account's devices
+            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register() } }
+            // online status for friends (Compass Connect presence), and this phone among the account's devices; never
+            // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in
                 if p == .active { PresenceStore.shared.start() } else if p == .background { PresenceStore.shared.stop() } }
             .onChange(of: auth.user?.uid) { _, u in

@@ -67,15 +67,15 @@ struct AlbumView: View {
                 HStack(spacing: 18) {
                     Button { player.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 19, weight: .bold)) }.buttonStyle(.key(52))
                     Button { player.play(rows.map(\.item)) } label: { Image(systemName: "play.fill").font(.system(size: 25)) }.buttonStyle(.key(68, silver: true))
-                    // Already downloaded: no download key (owner)
-                    if !allSaved {
+                    // Already downloaded: no download key (owner); none without an account (the songs are on this iPhone)
+                    if !allSaved && !lib.guest {
                         Button { saveAll() } label: {
                             Image(systemName: "arrow.down").font(.system(size: 19, weight: .bold))
                         }.buttonStyle(.key(52))
                     }
                 }.padding(.top, 16).disabled(rows.isEmpty)
 
-                if let c = col, isProject(c), c.co == nil {
+                if let c = col, isProject(c), c.co == nil, !lib.guest { // publishing is a cloud feature: not without an account
                     // Publish (owner): white, black text, an oval as wide as shuffle-to-download, under play. It makes a local album.
                     Button { confirmPublish = true } label: {
                         Text(publishing ? "Publishing…" : "Publish").font(.compass(17, .heavy)).foregroundStyle(.black)
@@ -96,6 +96,9 @@ struct AlbumView: View {
                                 Text(r.title).font(.compass(20, .bold)).foregroundStyle(on ? t.accent : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                                 if r.explicit { ExplicitMark() }
                                 if offline.has(r.key) { Image(systemName: "arrow.down.circle.fill").font(.system(size: 13)).foregroundStyle(t.ink3) }
+                                if !lib.guest && LocalMigration.isOnThisPhone(r.key) {
+                                    Image(systemName: "iphone").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone")
+                                }
                             }
                             Spacer(minLength: 0)
                             Button { if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } } label: {
@@ -109,7 +112,7 @@ struct AlbumView: View {
                     }
                 }.padding(.top, 16)
                 if let c = col, isProject(c) { drawers(c) }
-                if rows.isEmpty, col != nil { Text("No songs in the cloud for this project yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
+                if rows.isEmpty, col != nil { Text(lib.guest ? "No songs in this project yet." : "No songs in the cloud for this project yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
             }.padding(.bottom, 24)
         }
         .background(t.ground.ignoresSafeArea())
@@ -179,7 +182,7 @@ struct AlbumView: View {
     /// A project, not an album: digital albums have no col, local albums are isLocalAlbum, Converted by Compass is a folder.
     private func isProject(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.name != Library.convertedName }
 
-    private var allSaved: Bool { !rows.isEmpty && rows.allSatisfy { offline.has($0.key) } }
+    private var allSaved: Bool { !rows.isEmpty && rows.allSatisfy { offline.has($0.key) || LocalMigration.isOnThisPhone($0.key) } }
     private func saveAll() {
         let list = rows
         Task { for r in list where !offline.has(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } } }

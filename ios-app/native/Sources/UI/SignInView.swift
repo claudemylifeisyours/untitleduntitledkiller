@@ -3,6 +3,7 @@ import SwiftUI
 /// Shown while no one is signed in (CompassApp). The Compass logo and the app's name at the top, then the one way in that
 /// Compass accounts have on the phone: Google (Auth.signIn, the same sign-in as the phone web app and the desktop).
 /// There is no email and password sign-in and no Sign in with Apple on the Compass server, so neither is offered here.
+/// Under it, "Use without an account" (Auth.useWithoutAccount): the library stays on this iPhone (LocalLibrary).
 struct SignInView: View {
     @EnvironmentObject private var auth: Auth
     @Environment(\.theme) private var t
@@ -34,6 +35,16 @@ struct SignInView: View {
                             .frame(maxWidth: .infinity, minHeight: 54)
                         }
                         .buttonStyle(.silver)
+
+                        // Use without an account (owner): basic management on this iPhone, no cloud features
+                        Button { auth.useWithoutAccount() } label: {
+                            Text("Use without an account").font(.compass(17, .bold))
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                        }
+                        .buttonStyle(.key)
+                        Text("Your music stays on this iPhone. Sign in later to use the cloud, the Store and your profile.")
+                            .font(.compass(14)).foregroundStyle(t.ink3)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
 
                         if let e = auth.error {
                             Text(e).font(.compass(15)).foregroundStyle(t.danger)

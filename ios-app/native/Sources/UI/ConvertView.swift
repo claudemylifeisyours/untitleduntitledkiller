@@ -136,7 +136,7 @@ struct ConvertView: View {
         switch s {
         case .waiting: "Waiting"
         case .converting(let p): "\(Int((p * 100).rounded()))%"
-        case .uploading: "Uploading…"
+        case .uploading: Library.shared.guest ? "Saving…" : "Uploading…"
         case .done: "Done"
         case .failed: "Failed"
         }

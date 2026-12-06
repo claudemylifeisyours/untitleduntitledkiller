@@ -1,0 +1,117 @@
+import SwiftUI
+
+/// The header's account key without an account: a plain person icon (no profile picture, no online dot).
+struct GuestAvatar: View {
+    var size: CGFloat
+    @Environment(\.theme) private var t
+    var body: some View {
+        Image(systemName: "person.fill").font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(t.ink2)
+            .frame(width: size, height: size)
+            .background(Circle().fill(t.panel2))
+            .overlay(Circle().stroke(t.line))
+    }
+}
+
+/// The small card under the header's person icon without an account: Not signed in, Sign in (Google) and Settings.
+struct GuestCard: View {
+    var openSettings: () -> Void
+    @EnvironmentObject private var auth: Auth
+    @Environment(\.theme) private var t
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                GuestAvatar(size: 54)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Not signed in").font(.compass(18, .bold)).foregroundStyle(t.ink)
+                    Text("Your music is on this iPhone only.").font(.compass(14.5)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            if let e = auth.error {
+                Text(e).font(.compass(14)).foregroundStyle(t.danger).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 10) {
+                Button { auth.signIn() } label: { Text("Sign in").font(.compass(16, .bold)).frame(maxWidth: .infinity) }
+                    .buttonStyle(.silver)
+                Button(action: openSettings) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "gearshape").font(.system(size: 15, weight: .semibold))
+                        Text("Settings").font(.compass(16, .bold))
+                    }.frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.key)
+            }
+        }
+        .padding(16)
+        .frame(width: 300)
+        .island(20)
+        .shadow(color: .black.opacity(t.dark ? 0.45 : 0.18), radius: 24, y: 12)
+    }
+}
+
+/// Settings › Account. Without an account: Sign in (Google). Signed in with music still on this iPhone from before:
+/// "Move music on this iPhone to your account" (the same prompt as right after signing in).
+struct AccountSection: View {
+    @EnvironmentObject private var auth: Auth
+    @ObservedObject private var migration = LocalMigration.shared
+    @State private var moving = false
+    var body: some View {
+        if auth.guest {
+            Section {
+                Button { auth.signIn() } label: { Label("Sign in", systemImage: "person.crop.circle") }
+                if let e = auth.error { Text(e).font(.compass(14)).foregroundStyle(.red) }
+            } header: { Text("Account") } footer: {
+                Text("You are using Compass Music Player without an account. Your music is on this iPhone only. Sign in to use the cloud, the Store and your profile.")
+            }
+        } else if auth.user != nil, migration.hasLocalMusic || migration.done {
+            Section {
+                Button { migration.reset(); moving = true } label: { Label("Move music on this iPhone to your account", systemImage: "arrow.up.circle") }
+            } header: { Text("Account") } footer: {
+                Text("Music you added without an account is still on this iPhone.")
+            }
+            .sheet(isPresented: $moving) { MoveMusicSheet().compassSheet() }
+        }
+    }
+}
+
+/// "Move your music to your account?" after signing in from guest mode (LocalMigration), and from Settings › Account.
+struct MoveMusicSheet: View {
+    @ObservedObject private var migration = LocalMigration.shared
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                LogoDisc().frame(width: 64, height: 64).padding(.top, 8).accessibilityHidden(true)
+                Text("Move your music to your account?").font(.compass(24, .heavy)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                Text("The projects, albums and songs you added without an account are on this iPhone. Move them into your Compass account to keep them with the rest of your library.")
+                    .font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                if let b = migration.busy {
+                    HStack(spacing: 10) { ProgressView(); Text(b).font(.compass(15)).foregroundStyle(t.ink2).lineLimit(2) }
+                }
+                if let m = migration.message {
+                    Text(m).font(.compass(15)).foregroundStyle(migration.done ? t.ink2 : t.danger)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+                if migration.done {
+                    Button { close() } label: { Text("Done").font(.compass(18, .heavy)).frame(maxWidth: .infinity, minHeight: 52) }
+                        .buttonStyle(.silver)
+                } else {
+                    Button { migration.move() } label: { Text("Move").font(.compass(18, .heavy)).frame(maxWidth: .infinity, minHeight: 52) }
+                        .buttonStyle(.silver).disabled(migration.busy != nil).opacity(migration.busy != nil ? 0.5 : 1)
+                    Button { close() } label: { Text("Not now").font(.compass(17, .bold)).frame(maxWidth: .infinity, minHeight: 48) }
+                        .buttonStyle(.key).disabled(migration.busy != nil)
+                    Text("Not now keeps your music on this iPhone as it is. You can move it later in Settings › Account.")
+                        .font(.compass(14)).foregroundStyle(t.ink3).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 24).padding(.vertical, 20)
+        }
+        .background(t.panel.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(migration.busy != nil)
+    }
+    private func close() { migration.offer = false; dismiss() }
+}
