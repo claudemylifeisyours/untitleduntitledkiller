@@ -81,7 +81,9 @@ extension View {
         else {
             simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
                 .onChanged { v in if v.translation.width > 0 && abs(v.translation.width) > abs(v.translation.height) * 1.3 { action(.changed, v.translation.width, 0) } }
-                .onEnded { v in action(.ended, v.translation.width, (v.predictedEndTranslation.width - v.translation.width) * 4) })
+                .onEnded { v in
+                    let side = v.translation.width > 0 && abs(v.translation.width) > abs(v.translation.height) * 1.3 // up and down never leaves
+                    action(.ended, side ? v.translation.width : 0, side ? (v.predictedEndTranslation.width - v.translation.width) * 4 : 0) })
         }
     }
     /// Any touch calls `onTouch` without taking the touch (iOS 18 and later); iOS 17 keeps the SwiftUI drag.
