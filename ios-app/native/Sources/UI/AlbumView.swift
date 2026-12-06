@@ -21,6 +21,9 @@ struct AlbumView: View {
     /// The rows, made once and refreshed when the album, its songs or its cover change (not on every render).
     @State private var rows: [Row] = []
     @State private var rowsReady = false
+    @State private var listDragging = false
+    /// Your own projects and local albums can be put in a new order; digital albums, collabs and archived ones can't.
+    private var canReorder: Bool { guard let c = col else { return false }; return c.co == nil && c.archived != true && !c.verified }
     @State private var playingId: String?
 
     struct Row: Identifiable { var id: String; var n: Int; var title: String; var explicit: Bool; var item: QueueItem; var track: Track?; var key: String }
@@ -98,44 +101,31 @@ struct AlbumView: View {
                 }
                 if let e = publishError { Text(e).font(.compass(14)).foregroundStyle(t.danger).padding(.top, 8).padding(.horizontal, 24).multilineTextAlignment(.center) }
 
-                LazyVStack(spacing: 0) {
-                    ForEach(rows) { r in
-                        let on = playingId == r.item.id
-                        HStack(spacing: 16) {
-                            Text(String(r.n)).font(.compass(16, .bold).monospacedDigit()).foregroundStyle(on ? t.accent : t.ink3).frame(width: 24, alignment: .trailing)
-                            HStack(spacing: 7) {
-                                Text(r.title).font(.compass(20, .bold)).foregroundStyle(on ? t.accent : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
-                                if r.explicit { ExplicitMark() }
-                                if offline.has(r.key) { Image(systemName: "arrow.down.circle.fill").font(.system(size: 13)).foregroundStyle(t.ink3) }
-                                if !lib.guest && LocalMigration.isOnThisPhone(r.key) {
-                                    Image(systemName: "iphone").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone")
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            Button { if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } } label: {
-                                Image(systemName: "ellipsis").font(.system(size: 18, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44)
-                            }.buttonStyle(.plain)
-                        }
-                        .padding(.leading, 22).padding(.trailing, 8).frame(minHeight: 62).padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                        .onTapGesture { Player.shared.play(rows.map(\.item), at: r.n - 1) }
-                        // hold a song: the system menu (owner: "context menus like every other version"); it never holds back the scroll
-                        .contextMenu {
-                            Button { Player.shared.play(rows.map(\.item), at: r.n - 1) } label: { Label("Play", systemImage: "play.fill") }
-                            Button { Player.shared.playNext([r.item]) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                            Button { Player.shared.addToQueue([r.item]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
-                            Divider()
-                            Button { if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } } label: { Label("More…", systemImage: "ellipsis.circle") }
-                        }
-                        .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .bottom)
-                    }
-                }.padding(.top, 16)
+                // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
+                TrackList(lines: rows.map { r in
+                              TrackLine(id: r.id, n: r.n, title: r.title,
+                                        artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
+                                        dur: r.track.map { tr in tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur } ?? 0,
+                                        explicit: r.explicit, downloaded: offline.has(r.key),
+                                        onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key)) },
+                          playingId: rows.first(where: { $0.item.id == playingId })?.id,
+                          canReorder: canReorder,
+                          onTap: { i in Player.shared.play(rows.map(\.item), at: i) },
+                          onMenu: { i in let r = rows[i]; if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } },
+                          onReorder: { ids in
+                              guard let c = col else { return }
+                              let full = ids + c.tracks.filter { !ids.contains($0) } // songs not in the cloud yet keep their places at the end
+                              Task { await lib.apply(["op": "reorder", "colId": c.id, "order": full]) }
+                          },
+                          dragging: $listDragging)
+                .padding(.top, 16)
                 if let c = col, isProject(c) { drawers(c) }
                 if rowsReady, rows.isEmpty, let c = col {
                     let kind = isProject(c) ? "project" : "album"
                     Text(lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
-            }.padding(.bottom, 24)
+            }.padding(.bottom, 150) // the last song stays clear of the + key and the mini player
         }
+        .scrollDisabled(listDragging)
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task(id: ref.id) { if let c = col { art = await lib.coverURL(c) } else if let o = owned { art = lib.coverURL(o) } }
