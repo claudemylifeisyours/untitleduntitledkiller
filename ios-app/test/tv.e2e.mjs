@@ -80,6 +80,7 @@ await sleep(150); await shot(page, 'tv-0-flat-cover');
 await sleep(2500); await shot(page, 'tv-1-player');
 const foc = () => page.evaluate(() => { const a = document.activeElement; return a ? (a.id || a.getAttribute('aria-label') || a.dataset.fmt || a.textContent.trim().slice(0, 20)) : ''; });
 console.log('starts on', await foc());
+{ const walk = []; for (const k of ['ArrowLeft', 'ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) { await key(k); walk.push(k.replace('Arrow', '') + '>' + await foc()); } console.log('walk:', walk.join(' ')); await page.evaluate(() => document.getElementById('cdpp').focus()); }
 await key('Enter'); await sleep(1500); await shot(page, 'tv-2-playing');
 for (let i = 0; i < 6 && (await foc()) !== 'dnext'; i++) await key('ArrowLeft');
 console.log('left to', await foc()); await key('Enter'); await sleep(2200); await shot(page, 'tv-3-next-disc'); console.log('after new disc', await foc());

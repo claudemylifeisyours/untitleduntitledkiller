@@ -107,7 +107,7 @@
 
     /* ---------- focus: the nearest item in the arrow's direction ---------- */
     const FOC = 'button:not([disabled]), a[href], input, select, [tabindex]:not([tabindex="-1"])';
-    const vis = el => { if (el.closest('[hidden], .tl, .cdtools, .cdtop-l')) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight + 400 && getComputedStyle(el).visibility !== 'hidden'; };
+    const vis = el => { if (el.closest('[hidden]:not(#cdlist), .tl, .cdtools, .cdtop-l')) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight + 400 && getComputedStyle(el).visibility !== 'hidden'; };
     const scope = () => sheetOpen() ? document.getElementById('sheet') : si || (grid() || player() ? cd() : tab === 'store' ? document.getElementById('view') : null);
     function focusFirst(root) { if (!root) return; const L = [...root.querySelectorAll(FOC)].filter(vis).filter(x => !x.classList.contains('x')); const f = L.find(x => x.matches('#cdpp, [data-cdk], [data-store]')) || L[0]; if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); } }
     function move(dir) {
@@ -118,10 +118,14 @@
       let best = null, bs = Infinity;
       for (const el of L) { const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, dx = x - ax, dy = y - ay;
         const main = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy, side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
-        if (main <= 4) continue; const s = main + side * 2.2; if (s < bs) { bs = s; best = el; } }
+        if (main <= 4) continue; let s = main + side * 2.2;
+        /* on the player, Up and Down stay on their side: the songs and play keys on the right, the disc keys on the left */
+        if ((dir === 'up' || dir === 'down') && player() && side0(cur) !== side0(el)) s += 5000;
+        if (s < bs) { bs = s; best = el; } }
       if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true; }
       return false;
     }
+    const side0 = el => { const c = cd(); return !!(c && c.contains(el) && el.getBoundingClientRect().left >= c.getBoundingClientRect().right); };
     const inBar = () => bar.contains(document.activeElement);
     const barFocus = () => { const b = bar.querySelector('[data-tv="' + tab + '"]') || bar.querySelector('[data-tv]'); b.focus(); };
     const click = id => { const b = document.getElementById(id) || document.querySelector(id); if (b && !b.hidden) { b.click(); return true; } return false; };
