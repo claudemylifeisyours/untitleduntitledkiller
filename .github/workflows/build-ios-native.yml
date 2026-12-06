@@ -206,6 +206,11 @@ jobs:
             done
           done
           ls -la "$OUT"
+          # small copies in the log too (artifact storage is not reachable from every machine that reads these)
+          for f in "$OUT"/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "SHOT-BEGIN $(basename "${f%.png}")"; base64 -i "${f%.png}.jpg" | tr -d '\n'; echo; echo "SHOT-END"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: iphone-screens
