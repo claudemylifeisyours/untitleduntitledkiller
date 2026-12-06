@@ -247,15 +247,41 @@
     /* the real disc (owner: "the actual CD the author made for it, but image version"): a store album's disc panel, the same picture its
        3D disc wears, shrunk once to 256 px and kept; projects (their disc is only inside the 3D model) wear the cover as the label */
     const DISC = new Map(); let discQ = Promise.resolve();
+    /* a project's disc is only inside its 3D model (the computer names that part "Disc"): its picture is read out of the model once,
+       shrunk, and kept on the TV (owner: "certain discs that I know are made aren't showing") */
+    async function glbDisc(url) {
+      const buf = await (await fetch(url)).arrayBuffer(), dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a glb');
+      const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
+      const N = J.nodes || [], root = N.find(n => n.name === 'Disc'); if (!root) return null;
+      const meshes = [], walk = n => { if (n.mesh != null) meshes.push(J.meshes[n.mesh]); (n.children || []).forEach(i => walk(N[i])); }; walk(root);
+      let best = null;
+      for (const m of meshes) for (const pr of m.primitives || []) { const mt = J.materials && J.materials[pr.material], t = mt && mt.pbrMetallicRoughness && mt.pbrMetallicRoughness.baseColorTexture;
+        const im = t && J.textures[t.index] && J.images[J.textures[t.index].source], bv = im && J.bufferViews[im.bufferView];
+        if (bv && (!best || bv.byteLength > best.bv.byteLength)) best = { bv, type: im.mimeType || 'image/png' }; }
+      return best ? new Blob([new Uint8Array(buf, bin + (best.bv.byteOffset || 0), best.bv.byteLength)], { type: best.type }) : null;
+    }
+    const shrink = async blob => { const bm = await createImageBitmap(blob, { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'medium' });
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; cv.getContext('2d').drawImage(bm, 0, 0); bm.close && bm.close();
+      return new Promise(res => cv.toBlob(res, 'image/webp', .85)); };
+    const DAY = 864e5;
     function discURL(k) {
       if (DISC.has(k)) return DISC.get(k);
       let d = null; try { d = discFor(k); } catch (e) { }
-      const K = d && d.kit, src = K && K.base && (K.keys || []).includes('disc') ? K.base + 'disc' : null;
-      const p = !src ? Promise.resolve(null) : (discQ = discQ.then(async () => { /* one at a time: the TV stays responsive */
-        const r = await fetch(src); if (!r.ok) throw new Error('HTTP ' + r.status);
-        const bm = await createImageBitmap(await r.blob(), { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'medium' });
-        const cv = document.createElement('canvas'); cv.width = cv.height = 256; cv.getContext('2d').drawImage(bm, 0, 0); bm.close && bm.close();
-        return URL.createObjectURL(await new Promise(res => cv.toBlob(res, 'image/webp', .85))); }).catch(() => null));
+      if (!d) return Promise.resolve(null);
+      if (k.startsWith('dig:') && !st.store) return Promise.resolve(null); /* the store list isn't in yet: ask again later, don't remember "none" */
+      const K = d.kit, src = K && K.base && (K.keys || []).includes('disc') ? K.base + 'disc' : null;
+      const LS = 'tvdisc:' + k; let kept = null; try { kept = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { }
+      if (kept && Date.now() - kept.t < (kept.u ? 7 : 1) * DAY) { const p = Promise.resolve(kept.u || null); DISC.set(k, p); return p; }
+      const model = !src && typeof d.model === 'function' ? d.model : null;
+      if (!src && !model) return Promise.resolve(null);
+      const p = discQ = discQ.then(async () => { /* one at a time: the TV stays responsive */
+        let blob;
+        if (src) { const r = await fetch(src); if (!r.ok) throw new Error('HTTP ' + r.status); blob = await r.blob(); }
+        else { const u = await model(); if (!u) return null; blob = await glbDisc(u); if (!blob) throw new Error('no disc in the model'); }
+        const small = await shrink(blob);
+        const du = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(small); });
+        try { localStorage.setItem(LS, JSON.stringify({ u: du, t: Date.now() })); } catch (e) { }
+        return du; }).catch(e => { console.warn('tv disc', k, e); try { localStorage.setItem(LS, JSON.stringify({ u: '', t: Date.now() })); } catch (x) { } return null; }); /* no disc in it: not asked again for a day */
       DISC.set(k, p); return p;
     }
     function discOn(el, k) { if (!el || !k) return; discURL(k).then(u => { if (u && el.isConnected) { el.style.setProperty('--disc', "url('" + u + "')"); el.classList.add('img'); } }); }
@@ -282,9 +308,9 @@
         o.querySelector('.tvi-bg').animate([{ opacity: 0 }, { opacity: 1 }], opts(380, { easing: 'ease-out' })),
         sp.animate([
           { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s0 + ') rotate(0deg)' },
-          { offset: .42, transform: 'translate(0,0) scale(1) rotate(420deg)' },
-          { offset: .72, transform: 'translate(0,0) scale(1.05) rotate(760deg)' },
-          { transform: 'translate(0,0) scale(26) rotate(1060deg)', easing: 'ease-in' }], opts(T, { easing: 'linear' })),
+          { offset: .42, transform: 'translate(0,0) scale(' + (1 / 3) + ') rotate(420deg)' },
+          { offset: .72, transform: 'translate(0,0) scale(' + (1.05 / 3) + ') rotate(760deg)' },
+          { transform: 'translate(0,0) scale(4) rotate(1060deg)', easing: 'ease-in' }], opts(T, { easing: 'linear' })),
         o.querySelector('.tvi-face').animate([{ opacity: 1 }, { offset: .42, opacity: 1 }, { offset: .64, opacity: 0 }, { opacity: 0 }], opts(T, { easing: 'linear' })),
         o.querySelector('.tvi-logo').animate([{ opacity: 0 }, { offset: .46, opacity: 0 }, { offset: .66, opacity: 1 }, { opacity: 1 }], opts(T, { easing: 'linear' }))];
       /* the screen is covered: open the player underneath, so the case loads during the intro */
@@ -369,6 +395,9 @@
     document.addEventListener('keydown', e => { if (idleOn) { e.preventDefault(); e.stopImmediatePropagation(); idleSet(false); } idleArm(); }, true);
     setInterval(idlePaint, 1000); A.addEventListener('loadstart', () => setTimeout(idlePaint, 100)); idleArm();
 
+    /* the Library's search sits in the top bar, after the last tab */
+    const tabsEnd = () => { const b = bar.querySelector('[data-tv="store"]'); if (b) H.style.setProperty('--tvtabs', Math.round(b.getBoundingClientRect().right + 18) + 'px'); };
+    addEventListener('resize', tabsEnd); setTimeout(tabsEnd, 50); setTimeout(tabsEnd, 1000);
     paintTabs(); setTimeout(home, 300);
   }
 })();
