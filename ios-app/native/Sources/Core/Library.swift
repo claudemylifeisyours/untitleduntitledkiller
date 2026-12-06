@@ -52,13 +52,18 @@ import SwiftUI
         if guest { cloud = LocalLibrary.shared.library(); owned = []; unread = 0; newNotes = 0; error = nil; return }
         guard let uid = Auth.shared.user?.uid else { cloud = CloudLibrary(); owned = []; return }
         // the library as it was last time shows at once, while the fresh copy loads (owner: nothing loaded at first)
-        if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = LibraryDiskCache.read(uid) { cloud = l; owned = t.tokens }
+        if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = await LibraryDiskCache.read(uid) { cloud = l; owned = t.tokens }
         loading = true; defer { loading = false }
         do {
             async let libData = API.raw("/v1/cloud/library")
             async let tokData = API.raw("/v1/tokens")
             let (ld, td) = try await (libData, tokData)
-            guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else {
+            // decoded away from the main thread: a big library froze scrolling while it was read (owner)
+            let decoded: (CloudLibrary, TokensReply)? = await Task.detached(priority: .userInitiated) {
+                guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else { return nil }
+                return (l, t)
+            }.value
+            guard let (l, t) = decoded else {
                 throw API.Failure(message: "The Compass server sent something this app cannot read.", status: 0)
             }
             LibraryDiskCache.write(uid, library: ld, tokens: td)
@@ -114,7 +119,7 @@ import SwiftUI
         if !want.isEmpty {
             for part in stride(from: 0, to: want.count, by: 100).map({ Array(want[$0..<min($0 + 100, want.count)]) }) {
                 guard let j = try? await API.json("/v1/cloud/links", body: ["keys": part, "play": play]), let L = j["links"] as? [String: String] else { continue }
-                for (k, v) in L { if let u = URL(string: v) { links[(play ? "p:" : "") + k] = (u, Date()) } }
+                for (k, v) in L { if let u = feedURL(v) { links[(play ? "p:" : "") + k] = (u, Date()) } } // the server sends /v1/s/… paths: on its own address
             }
         }
         var out = local
@@ -241,10 +246,13 @@ enum LibraryDiskCache {
         let safe = uid.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
         return d.appendingPathComponent(safe + "-" + part + ".json")
     }
-    @MainActor static func read(_ uid: String) -> (CloudLibrary, Library.TokensReply)? {
-        guard let ld = try? Data(contentsOf: url(uid, "library")), let td = try? Data(contentsOf: url(uid, "tokens")),
-              let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(Library.TokensReply.self, from: td) else { return nil }
-        return (l, t)
+    static func read(_ uid: String) async -> (CloudLibrary, Library.TokensReply)? {
+        let a = url(uid, "library"), b = url(uid, "tokens")
+        return await Task.detached(priority: .userInitiated) {
+            guard let ld = try? Data(contentsOf: a), let td = try? Data(contentsOf: b),
+                  let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(Library.TokensReply.self, from: td) else { return nil }
+            return (l, t)
+        }.value
     }
     static func write(_ uid: String, library: Data, tokens: Data) {
         let a = url(uid, "library"), b = url(uid, "tokens")

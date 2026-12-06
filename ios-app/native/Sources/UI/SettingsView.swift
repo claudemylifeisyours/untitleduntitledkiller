@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(\.theme) private var t
     /// Move music on this iPhone: the sheet hangs on the Form, so it stays open while the Account section changes.
     @State private var moving = false
+    @State private var confirmSignOut = false
     var body: some View {
         NavigationStack {
             Form {
@@ -27,6 +28,19 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 }
                 .listRowBackground(t.panel2)
+                // Sign out, or Sign in without an account (owner: "add a sign out / sign in button here, dynamic")
+                Section {
+                    if auth.user != nil {
+                        Button(role: .destructive) { confirmSignOut = true } label: { Text("Sign out").font(.compass(17, .bold)).frame(maxWidth: .infinity) }
+                    } else {
+                        Button { auth.signIn() } label: { Text("Sign in").font(.compass(17, .bold)).frame(maxWidth: .infinity) }
+                    }
+                }
+                .listRowBackground(t.panel2)
+                .confirmationDialog("Sign out of Compass Music Player?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                    Button("Sign out", role: .destructive) { auth.signOut() }
+                    Button("Cancel", role: .cancel) {}
+                } message: { Text("Your music stays in your Compass account. Songs saved on this iPhone stay until you sign in again.") }
             }
             .scrollContentBackground(.hidden)
             .sheet(isPresented: $moving) { MoveMusicSheet().compassSheet() }

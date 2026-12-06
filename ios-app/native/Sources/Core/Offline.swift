@@ -68,12 +68,12 @@ actor StreamLinks {
     private var got: [String: (urls: [String: String], at: Date)] = [:]
     private var pending: [String: Task<[String: String], Error>] = [:]
     func url(release: String, file: String) async throws -> URL? {
-        if let g = got[release], Date().timeIntervalSince(g.at) < 1800, let s = g.urls[file] { return URL(string: s) }
+        if let g = got[release], Date().timeIntervalSince(g.at) < 1800, let s = g.urls[file] { return feedURL(s) }
         let t = pending[release] ?? Task { (try await API.json("/v1/stream", body: ["release": release])["urls"] as? [String: String]) ?? [:] }
         pending[release] = t
         defer { pending[release] = nil }
         let urls = try await t.value
         got[release] = (urls, Date())
-        return urls[file].flatMap(URL.init(string:))
+        return feedURL(urls[file]) // a /v1/s/… path on the server's address (owner: songs never started)
     }
 }

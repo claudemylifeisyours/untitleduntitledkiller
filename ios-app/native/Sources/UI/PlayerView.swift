@@ -63,11 +63,19 @@ struct PlayerView: View {
         .fullScreenCover(isPresented: $editor) { if let tr = track { EditorView(track: tr, col: col) } }
     }
 
-    /// The island (owner's reference): the song centred on top, the album, the scrubber with the times, then the keys.
+    /// The island (owner): CD or Vinyl, the album, the song and artist under it, the scrubber with the times, then the keys.
     /// Its handle sits on its top edge: tap it, or pull the island down, to close.
     private var island: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
+            if hasCD || hasVinyl { formatSwitch.padding(.top, 4) }
+
+            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+                .overlay { stage }
+                // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
+                .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
+                .padding(.top, 16)
+            // the song and artist under the album (owner)
+            ZStack(alignment: .trailing) {
                 VStack(spacing: 3) {
                     (Text(item?.title ?? "") + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
                         .font(.compass(21, .bold)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
@@ -78,14 +86,7 @@ struct PlayerView: View {
                     Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(44))
                         .accessibilityLabel("Song menu")
                 }
-            }
-            if hasCD || hasVinyl { formatSwitch.padding(.top, 12) }
-
-            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
-                .overlay { stage }
-                // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
-                .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
-                .padding(.top, 16)
+            }.padding(.top, 16)
 
             VStack(spacing: 6) {
                 Scrubber(progress: p.duration > 0 ? p.time / p.duration : 0, height: 4, knob: 14) { p.seek($0 * p.duration) }
