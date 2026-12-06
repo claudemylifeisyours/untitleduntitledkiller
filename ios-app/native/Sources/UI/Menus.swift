@@ -453,6 +453,11 @@ extension AlbumMenu {
     func arrangeRows(_ c: Col) -> [MenuRow] {
         var rows: [MenuRow] = []
         if !lib.guest { rows.append(MenuRow(sym: "dot.radiowaves.left.and.right", title: "Distribute", chevron: true, soon: true)) }
+        // in a folder: take it out (owner: "3 dots for projects so I can remove them from folders")
+        if let f = lib.folders.first(where: { $0.kids.contains(c.id) }) ?? (c.parent.flatMap { lib.col($0) }) {
+            rows.append(MenuRow(sym: "folder.badge.minus", title: "Remove from " + f.name) {
+                Task { try? await Edits.send([["op": "moveOutOfFolder", "colId": c.id]]); await lib.load(); dismiss() } })
+        }
         // Archive (owner): any project or album goes to Archived as it is, and comes back from there
         rows.append(MenuRow(sym: c.archived == true ? "tray.and.arrow.up" : "archivebox", title: c.archived == true ? "Restore from Archived" : "Archive") {
             Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": c.archived != true]) } })

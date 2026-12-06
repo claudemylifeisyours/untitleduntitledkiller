@@ -31,7 +31,6 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     @State private var merge: String?
     @State private var pending: (String, Bool)?
     @State private var wait: Task<Void, Never>?
-    @GestureState private var pressing = false
 
     private let space = "reorder"
     private var order: [String] { live ?? items.map(\.id) }
@@ -57,8 +56,19 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
                         // the hold and the slide no longer take the touch from the scroll (owner: scrolling needed
                         // several tries): the hold is a plain long press, and the slide follows alongside the scroll,
                         // doing nothing until a card is lifted (then the scroll is held still)
-                        .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 8) { if !locked.contains(id) && held == nil { lift(id) } }
-                        .simultaneousGesture(follow(id), including: locked.contains(id) ? .subviews : .all)
+                        // a UIKit hold that never takes the touch from the scroll (SwiftUI's long press inside a
+                        // scroll view held every swipe back; owner: "scrolling still broken")
+                        .gesture(HoldDrag(space: space) { phase, p in
+                            guard !locked.contains(id) else { return }
+                            switch phase {
+                            case .began: if held == nil { lift(id); finger = p; if let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) } }
+                            case .changed:
+                                guard held == id else { return }
+                                if grab == nil, let f = slot(of: id) { grab = CGSize(width: p.x - f.midX, height: p.y - f.midY) }
+                                finger = p; hover(p)
+                            default: drop()
+                            }
+                        })
                 }
             }
         }
@@ -71,7 +81,6 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
             for (i, id) in order.enumerated() { if let r = f[id] { s[i] = r } }
             slots = s
         }
-        .onChange(of: pressing) { _, now in if !now { drop() } }
     }
 
     private func slot(of id: String) -> CGRect? { order.firstIndex(of: id).flatMap { slots[$0] } }
@@ -80,18 +89,6 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     private func offset(_ id: String) -> CGSize {
         guard let f = slot(of: id), let g = grab else { return .zero }
         return CGSize(width: finger.x - f.midX - g.width, height: finger.y - f.midY - g.height)
-    }
-
-    private func follow(_ id: String) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
-            .updating($pressing) { _, state, _ in state = true }
-            .onChanged { d in
-                guard held == id else { return }
-                if grab == nil, let f = slot(of: id) { grab = CGSize(width: d.location.x - f.midX, height: d.location.y - f.midY) }
-                finger = d.location
-                hover(d.location)
-            }
-            .onEnded { _ in drop() }
     }
 
     private func lift(_ id: String) {
@@ -143,6 +140,26 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
         live = nil; frames = [:]; slots = [:]
         if let m { onMerge(h, m); return }
         if let o, o != items.map(\.id) { onReorder(o) }
+    }
+}
+
+/// Hold 0.35 s, then slide: a UIKit long press that lets the scroll view have every swipe that starts moving first.
+struct HoldDrag: UIGestureRecognizerRepresentable {
+    var space: String
+    var action: (UIGestureRecognizer.State, CGPoint) -> Void
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let g = UILongPressGestureRecognizer()
+        g.minimumPressDuration = 0.35
+        g.allowableMovement = 10
+        g.delegate = context.coordinator
+        return g
+    }
+    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+        action(g.state, context.converter.location(in: .named(space)))
+    }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 
