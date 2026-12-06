@@ -35,10 +35,11 @@ import SwiftUI
     func track(_ id: String) -> Track? { trackIndex[id] }
     func tracks(of c: Col) -> [Track] { c.tracks.compactMap(track) }
     /// Projects at the top of the Library: not folders, not inside a folder, not Converted by Compass.
-    var projects: [Col] { let inside = Set(folders.flatMap(\.kids)); return cloud.cols.filter { !$0.isFolder && !$0.isLocalAlbum && $0.archived != true && $0.parent == nil && !inside.contains($0.id) && $0.name != Self.convertedName } }
+    var projects: [Col] { let inside = Set(folders.flatMap(\.kids)); return cloud.cols.filter { !$0.isFolder && !$0.isLocalAlbum && !$0.offShelf && $0.archived != true && $0.parent == nil && !inside.contains($0.id) && $0.name != Self.convertedName } }
     var folders: [Col] { cloud.cols.filter { $0.isFolder && $0.archived != true } }
     func kids(of f: Col) -> [Col] { f.kids.compactMap(col) }
-    var localAlbums: [Col] { cloud.cols.filter { $0.isLocalAlbum && $0.archived != true } }
+    /// Local albums on the Albums shelf. A verified one is left out: its owned digital copy is already there (owner: duplicates).
+    var localAlbums: [Col] { cloud.cols.filter { $0.isLocalAlbum && $0.archived != true && !$0.verified && !$0.offShelf } }
     /// Archived projects and unpublished albums: kept as they were, not edited (the desktop's Archive).
     var archived: [Col] { cloud.cols.filter { $0.archived == true && !$0.isFolder } }
     var converted: Col? { cloud.cols.first { $0.name == Self.convertedName && !$0.isLocalAlbum } }
@@ -52,7 +53,7 @@ import SwiftUI
         if guest { cloud = LocalLibrary.shared.library(); owned = []; unread = 0; newNotes = 0; error = nil; return }
         guard let uid = Auth.shared.user?.uid else { cloud = CloudLibrary(); owned = []; return }
         // the library as it was last time shows at once, while the fresh copy loads (owner: nothing loaded at first)
-        if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = await LibraryDiskCache.read(uid) { cloud = l; owned = t.tokens }
+        if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = await LibraryDiskCache.read(uid) { cloud = l; owned = t.tokens.filter { $0.hold != "removed" } }
         loading = true; defer { loading = false }
         do {
             async let libData = API.raw("/v1/cloud/library")
@@ -67,7 +68,7 @@ import SwiftUI
                 throw API.Failure(message: "The Compass server sent something this app cannot read.", status: 0)
             }
             LibraryDiskCache.write(uid, library: ld, tokens: td)
-            cloud = l; owned = t.tokens; error = nil
+            cloud = l; owned = t.tokens.filter { $0.hold != "removed" }; error = nil
             Offline.shared.remember(self)
             // someone who already has music in the account is not a new user: skip the setup question (owner).
             // Projects stay on if the account has any; a library of only owned albums means a listener.

@@ -46,6 +46,11 @@ struct Col: Decodable, Identifiable, Hashable {
     var vinyl3d: String?
     /// "vinyl" or "cd": which one the Music Player shows first (Project details on the computer).
     var mainFmt: String?
+    /// A local album the server verified as a store release (srvTok or verified): the owned digital copy stands for it
+    /// in the Library, so it is not shown twice (as on the web app).
+    var verified = false
+    /// Only for the CD Player, or an example the app ships: never a Library card (as on the web app).
+    var offShelf = false
 
     struct Disc: Decodable, Hashable { var id: String; var name: String? }
     struct CoInfo: Decodable, Hashable { var id: String? }
@@ -85,8 +90,10 @@ struct Col: Decodable, Identifiable, Hashable {
         co = try? c.decode(CoInfo.self, forKey: .co)
         publishedFrom = try? c.decode(String.self, forKey: .publishedFrom)
         fromProject = try? c.decode(String.self, forKey: .fromProject)
+        verified = (try? c.decodeNil(forKey: .srvTok)) == false || (try? c.decode(Bool.self, forKey: .verified)) == true
+        offShelf = (try? c.decode(Bool.self, forKey: .cdOnly)) == true || (try? c.decode(Bool.self, forKey: .example)) == true
     }
-    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt }
+    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example }
 }
 
 /// A song in the cloud library. Its file is <id>, or the active version's id (t.ver); the small streaming copy is s:<that>.
@@ -162,6 +169,8 @@ struct Owned: Decodable, Identifiable, Hashable {
     var artist: String
     var files: [String]
     var titles: [String: String]
+    /// "removed": taken off the Library (Settings, Removed albums); "hidden": kept but tucked away. As on the web app.
+    var hold: String?
 
     var songs: [String] { files.filter { !Owned.isImage($0) } }
     func songTitle(_ f: String) -> String {
@@ -180,8 +189,9 @@ struct Owned: Decodable, Identifiable, Hashable {
         artist = (try? c.decode(String.self, forKey: .artist)) ?? ""
         files = (try? c.decode([String].self, forKey: .files)) ?? []
         titles = (try? c.decode([String: String].self, forKey: .titles)) ?? [:]
+        hold = try? c.decode(String.self, forKey: .hold)
     }
-    enum K: String, CodingKey { case id, release, title, artist, files, titles }
+    enum K: String, CodingKey { case id, release, title, artist, files, titles, hold }
 }
 
 /// Decodes an element, or nil when it is malformed (one bad entry never empties the whole list).
