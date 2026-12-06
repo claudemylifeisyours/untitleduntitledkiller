@@ -72,16 +72,16 @@ jobs:
           # Or all four in one secret, APPLE_UPLOAD: each name on its own line, its value on the line(s) under it.
           APPLE_UPLOAD: ${{ secrets.APPLE_UPLOAD }}
         run: |
-          NAMES="ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID"
+          NAMES="ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID"; FROM=""
           # The whole list pasted into one of the four secrets also works: take it apart.
           for k in $NAMES; do
             v="${!k}"
             if [ -z "$APPLE_UPLOAD" ] && printf '%s' "$v" | grep -qE '^[[:space:]]*(ASC_ISSUER_ID|APPLE_TEAM_ID|ASC_KEY_P8|ASC_KEY_ID)[[:space:]]*$'; then
-              APPLE_UPLOAD="$v"; printf -v "$k" '%s' ""
+              APPLE_UPLOAD="$v"; FROM="$k"; printf -v "$k" '%s' "" # lines above the first name belong to this secret
             fi
           done
           if [ -n "$APPLE_UPLOAD" ]; then
-            cur=""; V_ASC_KEY_ID=""; V_ASC_ISSUER_ID=""; V_ASC_KEY_P8=""; V_APPLE_TEAM_ID="" # macOS bash 3.2: no maps
+            cur="$FROM"; V_ASC_KEY_ID=""; V_ASC_ISSUER_ID=""; V_ASC_KEY_P8=""; V_APPLE_TEAM_ID="" # macOS bash 3.2: no maps
             while IFS= read -r l; do
               t="${l%$'\r'}"; t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"
               case " $NAMES " in *" $t "*) cur="$t"; continue;; esac
