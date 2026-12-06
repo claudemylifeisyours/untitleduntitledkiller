@@ -8,13 +8,13 @@ html.tv #view .top .ib, html.tv #view .top .logo { display: none !important; } /
 html.tv #cd { top: var(--tvbar) !important; left: 0 !important; }
 
 #tvbar { display: none; }
-html.tv #tvbar { display: flex; align-items: center; gap: 14px; position: fixed; z-index: 9000; left: 0; right: 0; top: 0; height: var(--tvbar); padding: var(--tvy) var(--tvx) 0; box-sizing: border-box;
+html.tv #tvbar { display: flex; align-items: center; gap: 6px; position: fixed; z-index: 9000; left: 0; right: 0; top: 0; height: var(--tvbar); padding: var(--tvy) var(--tvx) 0; box-sizing: border-box;
   background: linear-gradient(var(--bg) 55%, transparent); font-family: Arial, sans-serif; } /* owner: "blend": no bar of its own */
 html.tv.tv-cd #tvbar { background: none; }
 #tvbar .tv-set { margin-left: auto; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); }
 #tvbar .tv-set svg { width: 24px; height: 24px; } #tvbar .tv-set.on { color: var(--onacc); }
 /* the Compass mark alone (owner), as on the TV's app tile (the mark takes the theme's ink: dark in light mode) */
-#tvbar .tv-logo { display: flex; align-items: center; gap: 10px; font-weight: bold; color: var(--ink); font-size: 20px; white-space: nowrap; margin-right: 22px; letter-spacing: .2px; }
+#tvbar .tv-logo { display: flex; align-items: center; gap: 10px; font-weight: bold; color: var(--ink); font-size: 20px; white-space: nowrap; margin-right: 0; letter-spacing: .2px; }
 #tvbar .tv-logo i { width: 36px; height: 36px; flex: none; background: var(--ink); -webkit-mask: var(--tvlogo) center / contain no-repeat; mask: var(--tvlogo) center / contain no-repeat; }
 #tvbar button { font: bold 16px Arial, sans-serif; white-space: nowrap; color: var(--ink2); background: none; border: 0; border-radius: 999px; padding: 8px 18px; width: auto; height: auto; }
 #tvbar button.on { color: var(--onacc); background: var(--acc); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
