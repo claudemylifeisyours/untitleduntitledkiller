@@ -35,6 +35,7 @@ const wav = (secs, hz, rate = 8000) => { const n = Math.round(secs * rate), b = 
   try {
     await w.evaluate(async ([base, uid, email]) => { UI.socApi = base; await featuresLoad(); UI.tokTest = { json: async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { authorization: 'Bearer dev:' + uid + ':' + email, 'content-type': 'application/json' }, body: b == null ? undefined : typeof b === 'string' ? b : JSON.stringify(b) }); const j = await r.json().catch(() => ({})); return r.ok ? { ok: true, data: j } : { ok: false, error: j.error || 'HTTP ' + r.status }; } };
       UI.acct = { available: true, signedIn: true, uid, name: 'Alice', email }; UI.acctProfile = null; await profSync(); acctChip(); try { obClose('skip'); } catch (e) { } }, [base, ...U.alice.split(':')]);
+    await w.evaluate(() => { S.prefs.island = true; save(); dwSync(); }); /* the island is opt-in; this suite drives its play button */
     /* a Library song with real audio, to start "another song" */
     await w.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'Lib Song.wav', { type: 'audio/wav' }), t = newTrack(f, 'Lib Song', 'Me'); t.dur = 30; await DB.put(t.id, f); srcs[t.id] = URL.createObjectURL(f); S.tracks.push(t); window.__lib = t.id; refresh(); }, wav(30, 220).toString('base64'));
     await w.evaluate(() => act('nav', { dataset: { view: 'social' } }));
