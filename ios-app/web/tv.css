@@ -21,13 +21,13 @@ html.tv.tv-cd #tvbar { background: none; }
 /* the focus ring: on everything the remote can reach */
 html.tv :focus { outline: none; }
 html.tv :focus-visible, html.tv #tvbar button:focus, html.tv #view button:focus, html.tv #cd button:focus, html.tv #sheet button:focus, html.tv #tvsignin button:focus, html.tv input:focus, html.tv select:focus {
-  outline: 3px solid var(--acc) !important; outline-offset: 3px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--acc) 28%, transparent) !important; }
+  outline: 2px solid var(--acc) !important; outline-offset: 2px; box-shadow: none !important; } /* owner: smaller and more precise: a thin ring right on the item, no glow */
 /* round keys stay round, and so does their ring (owner: "circular") */
 html.tv #cd .pbx button, html.tv #cd .dsel button { border-radius: 50% !important; }
 html.tv #cd .pbx .pp { width: 64px; height: 64px; }
 html.tv #cdlist li button:focus { border-radius: 10px; }
-html.tv #cd .cdg-i:focus { transform: scale(1.06); transition: transform .15s; }
-html.tv #view .card:focus-within { transform: scale(1.04); transition: transform .15s; }
+html.tv #cd .cdg-i:focus { transform: scale(1.03); outline-offset: 0 !important; }
+html.tv #view .card:focus-within { transform: scale(1.03); }
 
 /* the CD Player, as in the owner's preview: the turning case on the left, Now Playing on the right (title, artist, songs, time, transport).
    The remote's focus ring walks everything on screen: the disc arrows beside the case, CD / Vinyl under it, the songs, the play keys (tv.js). */
