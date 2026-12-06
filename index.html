@@ -1940,6 +1940,7 @@ body.dw-nobar #bar { display: none !important; }
 body.dw-bottom { --mf-bot: calc(var(--dw-h, 320px) + 24px) !important; } /* the Message button and its pills sit above the drawer */
 .side .snav, .side .brand, .side .sfoot { flex: none; } .side { overflow-y: auto; scrollbar-width: none; } .side .ssec:not(.first), .side .ssec.alone { min-height: 84px; } .side .ssec.first:not(.alone) { min-height: 56px; } .side .ssec > .shead { flex: none; } .side .sfoot { position: relative; z-index: 1; margin-top: auto; } /* the lists scroll above the footer at any height */
 body.dw-nobar:not(.dw-bottom) #main { padding-bottom: 40px; }
+body.isl-res:not(.dw-bottom):not([data-view="cdplayer"]):not([data-view="social"]) #main { padding-bottom: max(40px, var(--isl-res)); }
 .dwhost:is(.dwside, .dwright) .cdr-head [data-act="cdr-import"] { display: none; } /* Add › Import is in the menu: the path gets the room */
 /* the sidebar column is narrow: the buttons share the first line and the path gets a line of its own (middle steps fold to the ellipsis, the current folder keeps its full name) */
 .dwhost:is(.dwside, .dwright) .ps-drawer.open .cdr-box, .ps.psui .dwhost:is(.dwside, .dwright) .ps-drawer.open .cdr-box { grid-template-rows: auto minmax(0, 1fr); }
@@ -12455,7 +12456,7 @@ function dwIslSpot(w, h, M) { /* default spot: top row, centred in the page area
   let yb = y0; rs.forEach(r => { if (r.top < y0 + h) yb = Math.max(yb, r.bottom + 8); }); return { x: ctr, y: Math.min(innerHeight - h - M, yb) };
 }
 const DW_SPOTS = ['tl', 'tc', 'tr', 'bl', 'bc', 'br'], DWC_SNAPD = 24; /* the island's snap spots: the four corners and the top and bottom centre of the page area */
-const dwBotGap = () => document.body.classList.contains('dw-bottom') && DW.open ? dwH() + 16 : 0;
+const dwBotGap = () => { const st = Math.max(0, ...['#psstatus', '#psfaces'].map(q => { const e = document.querySelector(q), r = e && e.offsetParent ? e.getBoundingClientRect() : null; return r && r.height && r.top > innerHeight - 200 ? Math.round(innerHeight - r.top) : 0; })); /* the Creator's status bar and its row of sides along the bottom: the island sits above them */ return Math.max(st, document.body.classList.contains('dw-bottom') && DW.open ? dwH() + 16 : 0); };
 function dwSpotXY(k, w, h) {
   const B = dwPageBox(), M = DWC_GAP, rp = DWC_DEF.dx; /* the top right keeps clear of the account button */
   const x = k[1] === 'l' ? B.l + M : k[1] === 'r' ? B.r - w - rp : Math.round((B.l + B.r - w) / 2), y = k[0] === 't' ? Math.max(M, DWC_DEF.dy) : innerHeight - h - M - dwBotGap();
@@ -12474,10 +12475,10 @@ function dwIslPlace() { const el0 = $('#dwisl'), spot = sxIslSpot(); if (el0 && 
 function dwIslPlace0() {
   const el = $('#dwisl'); if (!el) return; const open = el.classList.contains('open'), M = DWC_GAP, B = dwPageBox();
   el.style.maxWidth = Math.max(240, B.r - B.l - 2 * M - (dwInsetR() ? 48 : 0)) + 'px'; el.style.maxHeight = Math.max(120, innerHeight - 2 * M - dwBotGap()) + 'px'; /* it always fits the page area, whatever the window or the dock */
-  if (UI.modal) { const mo = dwModalSpot(el.offsetWidth, el.offsetHeight, M); el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.left = Math.round(mo.x) + 'px'; el.style.top = Math.round(mo.y) + 'px'; return; }
+  if (UI.modal) { if (!open && !el.classList.contains('morph')) { el.classList.remove('wide', 'full'); el.style.width = ''; } /* over a window the island goes back to its small look, so it can find a spot clear of the window */ document.body.classList.remove('isl-res'); const mo = dwModalSpot(el.offsetWidth, el.offsetHeight, M); el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.left = Math.round(mo.x) + 'px'; el.style.top = Math.round(mo.y) + 'px'; return; }
   if (!open && !el.classList.contains('morph')) { /* the minimized island is large by default (cover, title, a wide waveform, transport, volume): about half the page area, never over an album's tracklist column; narrow windows shrink it, then it falls back to the compact look */
     const avail = B.r - B.l - 2 * M; let tw = Math.min(860, Math.max(Math.round(avail * .5), Math.min(avail, 720))); const tr = document.querySelector('#main .trow'), tr0 = tr && tr.getBoundingClientRect();
-    if (tr0 && tr0.width && tr0.width < (B.r - B.l) * .7 && tr0.left > B.l + 2 * M + 200) /* a tracklist that is its own column: stay left of it (a full-width list sits above the island's row) */ tw = Math.min(tw, Math.round(tr0.left - B.l - 2 * M - 8)); const wide = tw >= 480; el.classList.toggle('wide', wide); el.classList.toggle('full', wide && tw >= 700); el.style.width = wide ? tw + 'px' : ''; }
+    if (tr0 && tr0.width && tr0.width < (B.r - B.l) * .7 && tr0.left > B.l + 2 * M + 200) /* a tracklist that is its own column: stay left of it (a full-width list sits above the island's row) */ tw = Math.min(tw, Math.round(tr0.left - B.l - 2 * M - 8)); const ps = document.querySelector('#psstatus'), wide = tw >= 480 && !(ps && ps.offsetParent); /* the Creator's workspace is full of tools: the small island there */ el.classList.toggle('wide', wide); el.classList.toggle('full', wide && tw >= 700); el.style.width = wide ? tw + 'px' : ''; }
   else if (open) { el.classList.remove('wide'); if (!el.classList.contains('morph')) el.style.width = ''; }
   const w = el.offsetWidth, h = el.offsetHeight, free = open ? dwCard() : (S.prefs.dwMin || null), spot = S.prefs.dwSpot || (!open && !(free && free.hx) ? 'bl' : null); let x, y;
   const lo = document.body.classList.contains('dw-side') ? B.l + M : M, hiX = Math.max(lo, innerWidth - w - M - dwInsetR());
@@ -12488,6 +12489,7 @@ function dwIslPlace0() {
   if (dwInsetR() && y < 54) x = Math.min(x, Math.max(lo, hiX - 48)); /* the account button sits at the top of the page area beside a right dock */
   if (open) { const Z = dwZone(); if (x + w > Z.l && y + h > Z.t) y = Math.max(M, Z.t - h); } /* never over the Message button's corner: it moves up out of it */
   el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+  const res = !open && !UI.modal && y + h > innerHeight - h - 3 * M ? Math.round(innerHeight - y + M) : 0; document.body.style.setProperty('--isl-res', res + 'px'); document.body.classList.toggle('isl-res', res > 0); /* docked along the bottom: the page keeps that much room under its last row, so nothing ends up behind the island */
 }
 function dwSnapShow(on, near) { /* soft targets while the island is dragged */
   let z = $('#dwsnap'); if (!on) { if (z) z.remove(); return; } const el = $('#dwisl'); if (!el) return;
