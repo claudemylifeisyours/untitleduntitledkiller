@@ -143,7 +143,7 @@
     document.addEventListener('keydown', e => {
       if (skip) { e.preventDefault(); skip(); return; } /* a key during the intro skips it */
       const k = e.key, tag = (e.target && e.target.tagName) || '';
-      if ((tag === 'INPUT' || tag === 'TEXTAREA') && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
+      if ((tag === 'INPUT' || tag === 'TEXTAREA') && (k === 'ArrowLeft' || k === 'ArrowRight') && e.target.value) return; /* typing: the arrows move the caret; an empty box lets the remote move on */
       const media = { MediaPlayPause: 'pp', MediaPlay: 'pp', MediaPause: 'pp', ' ': 'pp', MediaRewind: 'prev', MediaTrackPrevious: 'prev', MediaFastForward: 'next', MediaTrackNext: 'next' }[k];
       if (media) { e.preventDefault(); if (media === 'pp') { if (player()) click('cdpp'); else if (Q.i >= 0) (A.paused ? A.play() : A.pause()); } else if (media === 'prev') (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); return; }
       if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); back(); return; }
@@ -235,7 +235,7 @@
       c.querySelectorAll('.cdg-i[data-cdk] .jc:not(.vin)').forEach(j => { if (j.querySelector('.tv-disc')) return; const a = j.querySelector('.jc-art'), bg = a && a.style.backgroundImage;
         j.insertAdjacentHTML('afterbegin', '<i class="tv-disc"' + (bg ? ' style="--art:' + bg.replace(/"/g, "'") + '"' : '') + '></i>'); discOn(j.querySelector('.tv-disc'), j.closest('[data-cdk]').dataset.cdk); });
       c.querySelectorAll('.cdg-i[data-cdk]').forEach(b => { const t = b.querySelector('b'); if (t && !t.querySelector('.tv-seal') && isVer(b.dataset.cdk)) t.insertAdjacentHTML('beforeend', ' <i class="tv-seal" title="Verified">' + SEAL() + '</i>'); }); }
-    new MutationObserver(seals).observe(cd(), { childList: true, subtree: false });
+    new MutationObserver(seals).observe(cd(), { childList: true, subtree: true }); /* the Library repaints its grid on its own (chips, search) */
 
     /* the build in Settings, so you can tell which one is installed */
     let info = null; N('App', 'getInfo').then(r => { info = r; }).catch(() => { });
@@ -258,6 +258,8 @@
     function discOn(el, k) { if (!el || !k) return; discURL(k).then(u => { if (u && el.isConnected) { el.style.setProperty('--disc', "url('" + u + "')"); el.classList.add('img'); } }); }
 
     /* Library: the other discs dim while one is picked */
+    /* the Library's All discs / Albums / Projects work like the tabs: the one you move onto is the one shown (owner: it wasn't clear which was on) */
+    document.addEventListener('focusin', e => { const f = e.target.closest && e.target.closest('#cd [data-cdf]'); if (f && !f.classList.contains('on')) f.click(); });
     document.addEventListener('focusin', () => { const c = cd(); if (c) c.classList.toggle('tv-dim', grid() && !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#cd .cdg-i'))); });
 
     /* opening a disc from the Library (owner: "think gamecube start up intro"): the disc flies to the middle spinning, turns into the Compass mark,
