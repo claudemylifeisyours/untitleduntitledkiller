@@ -43,7 +43,7 @@ import { commitReplace, newVid, validVid, has041, NEED as NEED41, renameSong, dr
 export const FRESH_SECS = 300; // a publish needs a sign-in no older than this
 const ID = /^[a-z0-9-]{3,64}$/, KEY = /^[a-zA-Z]{2,12}$/, CTRL = /[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/;
 const AUDIO = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg', aif: 'audio/aiff', aiff: 'audio/aiff' };
-const IMG = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const IMG = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' }, GIF_MAX = 15e6; // a GIF cover is kept as the file it is
 const VIN_KEYS = ['vFront', 'vBack', 'vSpine', 'vInner', 'vInnerB', 'vLabelA', 'vLabelB'], CD_KEYS = ['front', 'inside', 'tray', 'trayIn', 'spineL', 'spineR', 'disc'];
 const PART = 5 * 1024 * 1024, MAX_PARTS = 60, MAX_SMALL = 8 * 1024 * 1024, MAX_FILES = 100, MAX_RELS = 200, MAX_PRICE = 100000; // price in cents
 const NEED = 'Apply migration 034 first (migrations-034-partners.sql)';
@@ -54,8 +54,8 @@ const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-�
 const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 const b64 = s => { try { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; } catch (e) { return null; } };
 const fileName = n => { const t = String(n == null ? '' : n).replace(/[\\/]/g, '_').replace(/\s+/g, ' ').trim(); return t && t.length <= 200 && !CTRL.test(t) && !t.startsWith('.') ? t : null; };
-const sniff = u => !u ? null : u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47 ? 'png' : u[0] === 0xff && u[1] === 0xd8 && u[2] === 0xff ? 'jpg' : u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46 && u[8] === 0x57 && u[9] === 0x45 ? 'webp' : null;
-const dataUrl = (s, types) => { const m = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(String(s || '')); if (!m) return null; const u = b64(String(s).slice(m[0].length)); const k = sniff(u); return u && k && types.includes(k) && m[1] === IMG[k] ? { bytes: u, ext: k } : null; };
+const sniff = u => !u ? null : u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47 ? 'png' : u[0] === 0xff && u[1] === 0xd8 && u[2] === 0xff ? 'jpg' : u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46 && u[8] === 0x57 && u[9] === 0x45 ? 'webp' : u[0] === 0x47 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x38 ? 'gif' : null;
+const dataUrl = (s, types) => { const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,/.exec(String(s || '')); if (!m) return null; const u = b64(String(s).slice(m[0].length)); const k = sniff(u); return u && k && types.includes(k) && m[1] === IMG[k] ? { bytes: u, ext: k } : null; };
 
 /* the artist's Compass cloud library (users/<uid>/library.json, written by the desktop app): projects and their songs, for "Add from my library" */
 const libTkey = t => (t.ver && (t.versions || []).some(v => v.id === t.ver)) ? t.ver : t.id;
@@ -277,7 +277,7 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
   const setFiles = async (list, extra) => touch({ files: JSON.stringify(list), ...(extra || {}) });
   const songName = n => { const f = fileName(n); return f && AUDIO[ext(f)] && !/^cover\./i.test(f) ? f : null; };
   if (sub === 'cover' && m === 'POST') {
-    if (big(12e6)) return fail(413, 'Keep the cover under 8 MB'); const b = await jbody(), im = dataUrl(b.data, ['jpg', 'png', 'webp']); if (!im) return fail(400, 'Send { data: a data: URL of a JPEG, PNG or WebP picture }'); if (im.bytes.length > 8e6) return fail(413, 'Keep the cover under 8 MB');
+    if (big(21e6)) return fail(413, 'Keep the cover under 8 MB (a GIF cover can be up to 15 MB)'); const b = await jbody(), im = dataUrl(b.data, ['jpg', 'png', 'webp', 'gif']); if (!im) return fail(400, 'Send { data: a data: URL of a JPEG, PNG, WebP or GIF picture }'); if (im.bytes.length > (im.ext === 'gif' ? GIF_MAX : 8e6)) return fail(413, im.ext === 'gif' ? 'GIF covers can be up to 15 MB.' : 'Keep the cover under 8 MB');
     const name = 'cover.' + im.ext; await env.FILES.put(`releases/${id}/${name}`, im.bytes, { httpMetadata: { contentType: IMG[im.ext] } });
     if (rel.cover && rel.cover !== name) await env.FILES.delete(`releases/${id}/${rel.cover}`); await touch({ cover: name }); return json({ ok: true, cover: relOut(rel).cover });
   }
@@ -299,7 +299,7 @@ export async function partnerRoute(req, env, p, m, { json, fail, firebaseUser, i
     if (added.length) await setFiles(list);
     let cover = false;
     if (b.cover !== false && c.cover && libOk('art:' + c.cover)) { const o = await env.FILES.get(`users/${user.uid}/files/art:${c.cover}`);
-      if (o && o.size <= 8e6) { const u = new Uint8Array(await o.arrayBuffer()), k = sniff(u); if (k) { const name = 'cover.' + k; await env.FILES.put(`releases/${id}/${name}`, u, { httpMetadata: { contentType: IMG[k] } }); if (rel.cover && rel.cover !== name) await env.FILES.delete(`releases/${id}/${rel.cover}`); await touch({ cover: name }); cover = true; } } }
+      if (o && o.size <= GIF_MAX) { const u = new Uint8Array(await o.arrayBuffer()), k = sniff(u); if (k && (k === 'gif' || o.size <= 8e6)) { const name = 'cover.' + k; await env.FILES.put(`releases/${id}/${name}`, u, { httpMetadata: { contentType: IMG[k] } }); if (rel.cover && rel.cover !== name) await env.FILES.delete(`releases/${id}/${rel.cover}`); await touch({ cover: name }); cover = true; } } }
     await audit(env, user, 'release-import', id, { col: c.id, songs: added.length, cover }); return json({ ok: true, added, skipped, cover, release: relOut(rel) });
   }
   if (sub === 'file' && m === 'POST') {

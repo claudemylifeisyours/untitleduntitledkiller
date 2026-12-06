@@ -14,6 +14,7 @@
 import { readObj } from './limits.js';
 export const TRIAL_BYTES = 5 * 1024 ** 3, TRIAL_MS = 7 * 864e5;
 const keysOf = v => Array.isArray(v) ? v.filter(keyOk) : []; // a list of file names from a request body; anything else is no names
+const GIF_COVER_MAX = 15 * 1048576; // a GIF cover is kept as the file it is, up to this size
 const keyOk = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9:_.-]{1,120}$/.test(k);
 /* streaming copies (bh-stream): for every non-MP3 song the desktop also uploads a small MP3 under s:<key> (phones can't play
    32-bit float WAV, and big files stream slowly). Playing (share links, the phone app, chats) prefers it; downloads always get
@@ -326,12 +327,15 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (p === '/v1/cloud/mpu/abort' && m === 'POST') { const body = await readObj(req); if (keyOk(body.key) && body.id) { try { await env.FILES.resumeMultipartUpload(base + 'files/' + body.key, body.id).abort(); } catch (e) { } await mpuRelease(env, user.uid, String(body.id)); await fresh(); } return json({ ok: true }); }
   const fm = p.match(/^\/v1\/cloud\/file\/([^/]+)$/); if (fm) {
     const k = decodeURIComponent(fm[1]); if (!keyOk(k)) return fail(400, 'Invalid file name'); const key = base + 'files/' + k;
-    if (m === 'GET') { const o = await env.FILES.get(key); if (!o) return fail(404, 'Not in the cloud'); return new Response(o.body, { headers: { 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } }); }
+    if (m === 'GET') { const o = await env.FILES.get(key); if (!o) return fail(404, 'Not in the cloud'); let ctype = o.httpMetadata && o.httpMetadata.contentType || 'application/octet-stream';
+      if (/^art:/.test(k) && !/^image\//.test(ctype)) { const hd = await env.FILES.get(key, { range: { offset: 0, length: 4 } }), h = hd ? new Uint8Array(await new Response(hd.body).arrayBuffer()) : []; if (h[0] === 71 && h[1] === 73 && h[2] === 70 && h[3] === 56) ctype = 'image/gif'; } /* a GIF cover that came with the wrong type is still served as a GIF */
+      return new Response(o.body, { headers: { 'content-type': ctype, 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } }); }
     if (m === 'PUT') {
       if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, DRAWER_NO);
       if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
       const len = +req.headers.get('content-length'), old = await env.FILES.head(key);
       const body = len > 0 && req.body ? req.body : await req.arrayBuffer(), size = len > 0 ? len : body.byteLength, grow = size - (old ? old.size : 0);
+      if (/^art:/.test(k) && /^image\/gif/i.test(req.headers.get('content-type') || '') && size > GIF_COVER_MAX) return fail(413, 'GIF covers can be up to 15 MB.');
       if (!(await take(env, user.uid, grow, limitOf(a)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // room is taken before the upload, in one step
       // replacing a file only works if it is still the one measured above, so parallel replacements can't each give its space back
       let w = null; try { w = await env.FILES.put(key, body, { httpMetadata: { contentType: req.headers.get('content-type') || 'application/octet-stream' }, ...(old ? { onlyIf: { etagMatches: old.etag } } : {}) }); } finally { if (!w) await giveBack(env, user.uid, grow); }

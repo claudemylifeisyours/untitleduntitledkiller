@@ -38,7 +38,7 @@ function wav(hz, secs = 30, sr = 8000) { const n = Math.round(secs * sr), b = Bu
         await go(v); await ev(() => dwIslPlace()); await sleep(500);
         const r = await ev(() => { const m = document.querySelector('#main'), i = document.querySelector('#dwisl'), mr = m.getBoundingClientRect(), ir = i.getBoundingClientRect(); return { pt: parseFloat(getComputedStyle(m).paddingTop), gap: document.body.classList.contains('dw-islgap'), mt: mr.top, il: ir.left, ir: ir.right, it: ir.top, ib: ir.bottom, ml: mr.left, mr: mr.right, vis: !!i.offsetWidth }; });
         ok(r.vis && !r.gap && r.pt < 60 && r.mt < 20, v + ': island is on, no strip, main starts at the top', r);
-        ok(r.il >= r.ml && r.ir <= r.mr + 1 && (r.it > 400 || v === 'cd'), v + ': the island sits bottom-left (the default spot) inside the page area', r);
+        ok(r.il >= r.ml && r.ir <= r.mr + 1 && (r.it > 400 || v === 'cd') && (v === 'cd' || Math.abs((r.il + r.ir) / 2 - (r.ml + r.mr) / 2) < 4), v + ': the island sits bottom-centre (the default spot) inside the page area, off the sidebar', r);
         const c = await covers({ x: r.il, r: r.ir, y: r.it, b: r.ib }); ok(c.length === 0 || v === 'cdplayer' || v === 'settings', v + ': the island covers no page control (the CD Player keeps its Advanced key under the default bottom-left island: known)', c);
         if (v === 'library' || v === 'cd') await shot((v === 'cd' ? 'creator' : 'library') + '-island');
       }
@@ -66,7 +66,7 @@ function wav(hz, secs = 30, sr = 8000) { const n = Math.round(secs * sr), b = Bu
       await ev(() => dwExp(false)); await sleep(400);
       console.log('Bottom and floating');
       await place('bottom', true); d = await rect('#dwhost'); il = await rect('#dwisl'); ok(il.vis && il.b <= d.y + 1 && d.b > 900, 'bottom dock: island above it', { il, d });
-      await place('float', true); il = await rect('#dwisl'); ok(il.vis && il.y > 400, 'floating: island stays at its default bottom-left spot', il);
+      await place('float', true); il = await rect('#dwisl'); ok(il.vis && il.y > 400, 'floating: island stays at its default bottom-centre spot', il);
       await place('side', false);
       console.log('Island over an open window (profile)');
       for (const mode of ['bar', 'island']) {

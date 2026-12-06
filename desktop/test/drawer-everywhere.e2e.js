@@ -155,7 +155,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     { const g = await rect('#dwisl .dwi-grip'); await M.move(g.x + 8, g.y + 12); await M.down(); await M.move(g.x - 20, g.y + 30, { steps: 4 }); await M.move(g.x - 60, g.y + 60, { steps: 4 }); await M.up(); await sleep(400);
       const i1b = await rect('#dwisl'); ok(Math.abs((i1b.x - i1a.x) + 68) < 8 && Math.abs((i1b.y - i1a.y) - 48) < 8, 'the grip drags it too', { i1a, i1b }); await ev(() => { S.prefs.dwCard = { ...S.prefs.dwCard }; }); }
     { const E = await rect('#dwisl'); await M.move(E.x + 8, E.y + 100); await M.down(); await M.move(E.x + 2, E.y + 100, { steps: 3 }); await M.move(-6, E.y + 100, { steps: 6 }); await M.up(); await sleep(400);
-      const e1 = await rect('#dwisl'); ok(Math.abs(e1.x - 8) < 2, 'it snaps to the left edge when dropped within 16 px of it', e1);
+      const e1 = await rect('#dwisl'), ml = await ev(() => Math.max(0, document.querySelector('#main').getBoundingClientRect().left)); ok(Math.abs(e1.x - (ml + 8)) < 2, 'dropped at the left edge it stops at the page area\'s left edge, never over the sidebar', { e1, ml });
       await M.move(e1.x + 8, e1.y + 100); await M.down(); await M.move(e1.x + 20, e1.y + 100, { steps: 3 }); await M.move(e1.x + 300, e1.y + 100, { steps: 6 }); await M.up(); await sleep(400); }
     const i1c = await rect('#dwisl'); const pos = { x: i1c.x, y: i1c.y };
     await w.locator('#dwisl [data-act="dw-pin"]').click(); await sleep(400);

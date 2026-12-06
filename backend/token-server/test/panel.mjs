@@ -170,7 +170,7 @@ ok('routes it does not own fall through (404)', (await call('/v1/admin/nothing-h
   ok('page: DEV_AUTH offers the local test sign-in, without Firebase', html.includes('id="dev-uid"') && !html.includes('firebase-app-compat')); }
 for (const dev of [false, true]) { const html = adminPage({ apiKey: 'k', authDomain: 'a', projectId: 'p' }, dev), inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   let compiles = true; for (const s of inline) { try { new Function(s); } catch (e) { compiles = false; console.log(e.message); } }
-  ok('page (' + (dev ? 'dev' : 'production') + '): its scripts compile', inline.length === 2 && compiles);
+  ok('page (' + (dev ? 'dev' : 'production') + '): its scripts compile (the page, its data and the GIF still-frame helper)', inline.length === 3 && compiles);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); ok('page (' + (dev ? 'dev' : 'production') + '): ids are unique', ids.length === new Set(ids).size);
   if (!dev) ok('page (production): Google sign-in only, no dev token', !html.includes('id="dev-uid"') && html.includes('firebase-auth-compat') && html.includes('const CFG = {"apiKey":"k"') && html.includes('DEV = false'));
   ok('page (' + (dev ? 'dev' : 'production') + '): every sidebar page has a section', ['overview', 'releases', 'artists', 'store', 'codes', 'accounts', 'profiles', 'reports', 'sales', 'logs', 'audit', 'settings'].every(p => html.includes('href="#/' + p + '"') && html.includes('data-page="' + p + '"')));
