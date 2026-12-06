@@ -141,7 +141,8 @@ struct Track: Decodable, Identifiable, Hashable {
         versions = ((try? c.decode([Lossy<Version>].self, forKey: .versions)) ?? []).compactMap(\.value)
         ver = try? c.decode(String.self, forKey: .ver)
         from = try? c.decode(String.self, forKey: .from)
-        instOf = ((try? c.decode([String].self, forKey: .instOf)) ?? []).filter { $0 != id }
+        let myId = id
+        instOf = ((try? c.decode([String].self, forKey: .instOf)) ?? []).filter { $0 != myId }
         let links = ((try? c.decode([Lossy<Link>].self, forKey: .links)) ?? []).map(\.value)
         let def = (try? c.decode(Int.self, forKey: .linkDef)) ?? 0
         let picked: Link? = links.indices.contains(def) ? links[def] : (links.first ?? nil)
