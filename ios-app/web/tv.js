@@ -112,8 +112,9 @@
     function focusFirst(root) { if (!root) return; const L = [...root.querySelectorAll(FOC)].filter(vis).filter(x => !x.classList.contains('x')); const f = L.find(x => x.matches('#cdpp, [data-cdk], [data-store]')) || L[0]; if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); } }
     function move(dir) {
       const root = scope(), cur = document.activeElement;
-      const L = [...(root || document).querySelectorAll(FOC)].filter(vis).filter(x => x !== cur);
-      if (!cur || cur === document.body || !(root || document).contains(cur)) { focusFirst(root); return true; }
+      const M = mini.classList.contains('on') && !sheetOpen() && !si ? [...mini.querySelectorAll('button')] : [];
+      const L = [...(root || document).querySelectorAll(FOC), ...M].filter(vis).filter(x => x !== cur);
+      if (!cur || cur === document.body || !((root || document).contains(cur) || mini.contains(cur))) { focusFirst(root); return true; }
       const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
       let best = null, bs = Infinity;
       for (const el of L) { const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, dx = x - ax, dy = y - ay;
@@ -125,7 +126,7 @@
       if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true; }
       return false;
     }
-    const side0 = el => { const c = cd(); return !!(c && c.contains(el) && el.getBoundingClientRect().left >= c.getBoundingClientRect().right); };
+    const side0 = el => !!(el.closest && el.closest('.tv-side'));
     const inBar = () => bar.contains(document.activeElement);
     const barFocus = () => { const b = bar.querySelector('[data-tv="' + tab + '"]') || bar.querySelector('[data-tv]'); b.focus(); };
     const click = id => { const b = document.getElementById(id) || document.querySelector(id); if (b && !b.hidden) { b.click(); return true; } return false; };
@@ -142,6 +143,7 @@
 
     document.addEventListener('keydown', e => {
       if (skip) { e.preventDefault(); skip(); return; } /* a key during the intro skips it */
+      if (H.classList.contains('tv-idle')) return; /* the idle screen's own key handler wakes it */
       const k = e.key, tag = (e.target && e.target.tagName) || '';
       if ((tag === 'INPUT' || tag === 'TEXTAREA') && (k === 'ArrowLeft' || k === 'ArrowRight') && e.target.value) return; /* typing: the arrows move the caret; an empty box lets the remote move on */
       const media = { MediaPlayPause: 'pp', MediaPlay: 'pp', MediaPause: 'pp', ' ': 'pp', MediaRewind: 'prev', MediaTrackPrevious: 'prev', MediaFastForward: 'next', MediaTrackNext: 'next' }[k];
@@ -171,6 +173,7 @@
     new MutationObserver(muts => { const c = cd(), t = document.querySelector('#cd > .cap-top:not(.tv-room)');
       for (const m of muts) for (const n of m.addedNodes) if (n.classList && n.classList.contains('cd3d')) reveal(n);
       const tvv = c.querySelector('.cdtop-l #tvview'); if (tvv) c.appendChild(tvv); /* Cosmo's cover / 3D key: out of the hidden top-left group, under the case */
+      if (t) layout(c, t);
       if (t) { c.classList.remove('tv3d'); t.classList.remove('cap-top'); t.classList.add('tv-title'); const m = document.createElement('div'); m.className = 'cap-top tv-room'; c.appendChild(m); setTimeout(() => dispatchEvent(new Event('resize')), 50);
         /* a new disc rebuilds the screen: the ring stays on the key you pressed (the disc arrow), or goes to Play */
         if (!inBar() && !si && !sheetOpen() && player()) setTimeout(() => { const b = (was && (document.getElementById(was) || c.querySelector(was))) || document.getElementById('cdpp'); if (b && vis(b)) b.focus(); }, 60); }
@@ -295,6 +298,76 @@
     /* speed: with the 3D case on screen the TV draws it at 30 frames a second, leaving time for the remote */
     const raf0 = window.requestAnimationFrame.bind(window); let odd = false;
     window.requestAnimationFrame = cb => raf0(function f(t) { if (H.classList.contains('tv-cd') && player() && !document.getElementById('tvintro') && (odd = !odd)) return raf0(f); cb(t); });
+
+    /* the player, laid out like the desktop's (owner): the case in the middle, CD / Vinyl above it; at the top right the title between the
+       disc arrows, with "artist · N songs"; under it a card with the play keys, the time line and the songs */
+    function layout(c, t) {
+      if (c.querySelector('.tv-side')) return;
+      const side = document.createElement('div'), head = document.createElement('div'), card = document.createElement('div');
+      side.className = 'tv-side'; head.className = 'tv-head'; card.className = 'tv-card';
+      const pv = c.querySelector('#dprev'), nx = c.querySelector('#dnext');
+      if (pv) head.appendChild(pv); head.appendChild(t); if (nx) head.appendChild(nx);
+      const sub = t.querySelector('span + span'); if (sub && typeof cdD !== 'undefined' && cdD) { const n = (cdD.songs || []).length; sub.textContent = (cdD.artist ? cdD.artist + ' · ' : '') + n + (n === 1 ? ' song' : ' songs'); }
+      const cc = c.querySelector(':scope > .cdc'), list = c.querySelector('#cdlist');
+      if (cc) card.appendChild(cc); if (list) card.appendChild(list);
+      side.appendChild(head); side.appendChild(card); c.appendChild(side);
+    }
+
+    /* Library speed (owner: "app is laggiest in library ... lower resolution images"): every tile's cover is shrunk once to 160 px and
+       kept, so the grid paints small pictures instead of full covers; one at a time, the remote stays quick */
+    const THUMB = new Map(), THUMBOK = new Map(); let thumbQ = Promise.resolve();
+    function thumb(url) {
+      if (THUMB.has(url)) return THUMB.get(url);
+      const p = thumbQ = thumbQ.then(async () => { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const bm = await createImageBitmap(await r.blob(), { resizeWidth: 160, resizeHeight: 160, resizeQuality: 'medium' });
+        const cv = document.createElement('canvas'); cv.width = cv.height = 160; cv.getContext('2d').drawImage(bm, 0, 0); bm.close && bm.close();
+        const u = URL.createObjectURL(await new Promise(res => cv.toBlob(res, 'image/webp', .8))); THUMBOK.set(url, u); return u; }).catch(() => null);
+      THUMB.set(url, p); return p;
+    }
+    const artOf = el => { const m = /url\(["']?(.*?)["']?\)/.exec(el.style.backgroundImage || ''); return m && !m[1].startsWith('blob:') ? m[1] : null; };
+    function smalls() { const c = cd(); if (!c || !grid()) return;
+      c.querySelectorAll('.cdg-i .jc-art, .cdg-i .jc-lab, .cdg-i .tv-disc').forEach(el => {
+        const st0 = el.classList.contains('tv-disc') ? el.style.getPropertyValue('--art') : null;
+        const u = st0 != null ? (/url\(["']?(.*?)["']?\)/.exec(st0) || [])[1] : artOf(el); if (!u || u.startsWith('blob:')) return;
+        const put = s => { if (!s || !el.isConnected) return; if (st0 != null) el.style.setProperty('--art', "url('" + s + "')"); else el.style.backgroundImage = "url('" + s + "')"; };
+        if (THUMBOK.has(u)) put(THUMBOK.get(u)); else thumb(u).then(put); }); }
+    new MutationObserver(() => smalls()).observe(cd(), { childList: true, subtree: true });
+
+    /* the mini player (owner: "a dynamic island player that travels outside the music player screen during playback ... dock to the bottom
+       right", in the theme's colours, see-through): away from the player while a song is on, a pill at the bottom right with the cover,
+       the song, the artist, back / play / next and the time line. It grows out of the player when you leave it. */
+    const mini = document.createElement('div'); mini.id = 'tvmini';
+    mini.innerHTML = '<i class="tvm-art"></i><div class="tvm-t"><b></b><small></small></div><button class="tvm-b" data-m="prev" aria-label="Previous">' + (I.prev || '') + '</button><button class="tvm-b tvm-pp" data-m="pp" aria-label="Play or pause"></button><button class="tvm-b" data-m="next" aria-label="Next">' + (I.next || '') + '</button><span class="tvm-bar"><i></i></span>';
+    document.body.appendChild(mini);
+    mini.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m;
+      if (m === 'pp') (A.paused ? A.play() : A.pause()); else if (m === 'prev') (A.currentTime > 3 ? (A.currentTime = 0) : playAt(Q.i - 1)); else playAt(Q.i + 1); miniPaint(); });
+    let miniArt = '';
+    function miniPaint() {
+      const on = Q.i >= 0 && !!Q.list[Q.i] && !player() && !idleOn && !document.getElementById('tvintro');
+      if (on !== mini.classList.contains('on')) { mini.classList.toggle('on', on); if (!on && mini.contains(document.activeElement)) focusFirst(scope()); }
+      if (!on) return;
+      mini.querySelector('b').textContent = Q.list[Q.i].n || ''; mini.querySelector('small').textContent = (Q.t && Q.t.artist) || '';
+      const pp = mini.querySelector('.tvm-pp'), want = A.paused ? 'play' : 'pause'; if (pp.dataset.s !== want) { pp.dataset.s = want; pp.innerHTML = (A.paused ? I.play : I.pause) || ''; }
+      const u = Q.t && Q.t.cover; if (u && u !== miniArt) { miniArt = u; const a = mini.querySelector('.tvm-art'); a.style.backgroundImage = "url('" + u + "')"; thumb(u).then(s => { if (s && miniArt === u) a.style.backgroundImage = "url('" + s + "')"; }); }
+      mini.querySelector('.tvm-bar i').style.transform = 'scaleX(' + (A.duration ? Math.min(1, A.currentTime / A.duration) : 0) + ')';
+    }
+    ['play', 'pause', 'loadstart', 'ended'].forEach(ev => A.addEventListener(ev, () => setTimeout(miniPaint, 30)));
+    setInterval(miniPaint, 1000);
+    new MutationObserver(() => setTimeout(miniPaint, 0)).observe(cd(), { attributes: true, attributeFilter: ['hidden', 'class'], childList: true });
+
+    /* the idle screen (owner): 15 s without the remote on the player, only the case stays, with the album above it and the song and its
+       time below; any key brings the player back (that key does nothing else) */
+    const idle = document.createElement('div'); idle.id = 'tvidle'; idle.innerHTML = '<div class="tvi-top"><b></b><span></span></div><div class="tvi-bot"><b></b><span></span></div>'; document.body.appendChild(idle);
+    let idleT = 0, idleOn = false;
+    const mmss = x => { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+    function idlePaint() { if (!idleOn) return; const d = typeof cdD !== 'undefined' && cdD; const here = d && Q.rel === d.rel && Q.i >= 0;
+      idle.querySelector('.tvi-top b').textContent = d ? d.title : ''; idle.querySelector('.tvi-top span').textContent = d ? d.artist || '' : '';
+      idle.querySelector('.tvi-bot b').textContent = here ? (d.songs || [])[Q.i] || '' : '';
+      idle.querySelector('.tvi-bot span').textContent = here ? mmss(A.currentTime) + ' / ' + mmss(A.duration) : ''; }
+    function idleSet(on) { if (on === idleOn) return; idleOn = on; H.classList.toggle('tv-idle', on); idlePaint(); miniPaint(); setTimeout(() => dispatchEvent(new Event('resize')), 30); }
+    const idleArm = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (player() && !sheetOpen() && !si && !document.getElementById('tvintro')) idleSet(true); else idleArm(); }, 15000); };
+    document.addEventListener('keydown', e => { if (idleOn) { e.preventDefault(); e.stopImmediatePropagation(); idleSet(false); } idleArm(); }, true);
+    setInterval(idlePaint, 1000); A.addEventListener('loadstart', () => setTimeout(idlePaint, 100)); idleArm();
 
     paintTabs(); setTimeout(home, 300);
   }

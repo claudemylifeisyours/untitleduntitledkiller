@@ -94,6 +94,14 @@ await sleep(1200); await shot(page, 'tv-6e-after-intro'); await page.evaluate(()
 await page.evaluate(() => window.__lis['App.backButton']()); await sleep(1200);
 await key('ArrowUp'); await key('ArrowRight'); await key('Enter'); await sleep(1500); await key('ArrowDown'); await shot(page, 'tv-7-store');
 await page.evaluate(() => document.querySelector('#tvbar [data-tv="set"]').click()); await sleep(1200); await shot(page, 'tv-8-settings');
+/* the idle screen after 15 s without the remote, while a song plays */
+await key('Escape'); await sleep(500);
+await page.evaluate(() => { const L = discs(); openCD(L[0]); }); await sleep(1500); await page.evaluate(() => document.getElementById('cdpp').click()); await sleep(16500); await shot(page, 'tv-9-idle');
+await key('ArrowDown'); await sleep(800); await shot(page, 'tv-9b-awake');
+/* the mini player in the Library while the song plays; Down from the grid reaches it */
+await page.evaluate(() => document.querySelector('#tvbar [data-tv="lib"]').click()); await sleep(1500); await shot(page, 'tv-10-mini');
+for (let i = 0; i < 6; i++) await key('ArrowDown'); await key('ArrowRight'); await sleep(300); console.log('mini focus:', await page.evaluate(() => document.activeElement.closest('#tvmini') ? document.activeElement.dataset.m : document.activeElement.className));
+await page.evaluate(() => document.querySelector('#tvbar [data-tv="store"]').click()); await sleep(1500); await shot(page, 'tv-11-mini-store');
 /* memory: flick through discs many times; only one WebGL context may stay alive */
 await page.evaluate(() => { window.__gl = 0; const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { const c = g.call(this, k, o); if (c && /webgl/.test(k) && !this.__c) { this.__c = 1; window.__gl++; this.addEventListener('webglcontextlost', () => window.__gl--); } return c; }; });
 await page.evaluate(() => { const L = discs(); openCD(L[0]); }); await sleep(800);
