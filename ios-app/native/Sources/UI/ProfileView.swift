@@ -481,6 +481,7 @@ struct ProfileView: View {
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var askSignOut = false
+    @State private var tab: ProfileTab = .social
 
     // someone else's profile
     @State private var other: MyProfile?
@@ -519,15 +520,19 @@ struct ProfileView: View {
                         Button("Try again") { Task { await reload() } }.buttonStyle(.key)
                     }
                     if let p = profile {
-                        section("On Compass") {
-                            HStack(spacing: 8) {
-                                StatTile(value: p.counts.followers, label: p.counts.followers == 1 ? "follower" : "followers")
-                                StatTile(value: p.counts.following, label: "following")
-                                StatTile(value: p.counts.releases, label: p.counts.releases == 1 ? "release" : "releases")
+                        // Two sections (owner): the social profile and the digital library, switched by a pill.
+                        ProfileTabs(tab: $tab)
+                        if tab == .social {
+                            HStack(spacing: 22) {
+                                CardStat(value: p.counts.followers, label: p.counts.followers == 1 ? "follower" : "followers")
+                                CardStat(value: p.counts.following, label: "following")
+                                CardStat(value: p.counts.releases, label: p.counts.releases == 1 ? "release" : "releases")
                             }
+                            .frame(maxWidth: .infinity)
+                            if !details(p).isEmpty { detailsList(p) }
+                        } else {
+                            digitalLibrary(p)
                         }
-                        digitalLibrary(p)
-                        if !details(p).isEmpty { detailsList(p) }
                     }
                     if isMe { signOutKey }
                 }
@@ -597,7 +602,7 @@ struct ProfileView: View {
     @ViewBuilder private func digitalLibrary(_ p: MyProfile) -> some View {
         let tiles = isMe ? lib.owned.map { o in DigitalTile(id: o.id, title: o.title, artist: o.artist, cover: lib.coverURL(o), songs: o.songs.count, year: nil) } : otherTiles
         // PLACEHOLDER before 1.0: GET /v1/tokens sends no release year for an owned album; the tiles show it once it does.
-        section("Digital library") {
+        Group { // the tab names it
             VStack(alignment: .leading, spacing: 12) {
                 if isMe && !p.showCollection {
                     Text("Only you can see this. Other people see how many albums you own. Change this in Settings.")
@@ -738,6 +743,35 @@ struct ProfileView: View {
 }
 
 /// A number with its label, in a slot. nil: not counted yet (a dash).
+enum ProfileTab { case social, library }
+
+/// The profile's two sections: Social profile and Digital library. A pill switch, as the Library's tabs (no squares).
+private struct ProfileTabs: View {
+    @Binding var tab: ProfileTab
+    @Environment(\.theme) private var t
+    @Namespace private var ns
+    var body: some View {
+        HStack(spacing: 4) {
+            item(.social, "Social profile")
+            item(.library, "Digital library")
+        }
+        .padding(4)
+        .background(Capsule().fill(t.sel.opacity(0.6)))
+        .overlay(Capsule().stroke(t.line, lineWidth: 1))
+    }
+    private func item(_ v: ProfileTab, _ title: String) -> some View {
+        Button { withAnimation(.easeOut(duration: 0.18)) { tab = v } } label: {
+            Text(title).font(.compass(15.5, .bold)).foregroundStyle(tab == v ? t.panel : t.ink2)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity).frame(height: 38)
+                .background { if tab == v { Capsule().fill(t.ink).matchedGeometryEffect(id: "pill", in: ns) } }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(tab == v ? .isSelected : [])
+    }
+}
+
 /// A number and its word on one line, for the profile card (no tile behind it).
 private struct CardStat: View {
     var value: Int?
