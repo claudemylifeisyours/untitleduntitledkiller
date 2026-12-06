@@ -108,10 +108,11 @@
        "signed out" only counts once it has held for 2.5 s; 15 s at most */
     const load = document.createElement('div'); load.id = 'tvload'; load.innerHTML = '<i></i>'; document.body.appendChild(load);
     const loaded = () => { if (!load.isConnected) return; load.classList.add('off'); setTimeout(() => load.remove(), 500); };
-    setTimeout(loaded, 15000);
+    setTimeout(loaded, 16000);
     let outT = 0;
-    const home = () => { if (!auth.currentUser) { clearTimeout(outT); outT = setTimeout(() => { if (!auth.currentUser) { signedOut(); loaded(); } }, load.isConnected ? 2500 : 0); return; }
-      clearTimeout(outT); signedIn();
+    const home = () => { if (!auth.currentUser) { clearTimeout(outT); const was = (() => { try { return localStorage.getItem('tv.wasIn') === '1'; } catch (e) { return false; } })();
+        outT = setTimeout(() => { if (!auth.currentUser) { try { localStorage.removeItem('tv.wasIn'); } catch (e) { } signedOut(); loaded(); } }, load.isConnected ? (was ? 12000 : 2500) : 0); return; }
+      clearTimeout(outT); signedIn(); try { localStorage.setItem('tv.wasIn', '1'); } catch (e) { } /* owner: the sign-in flashed at boot on a slow Fire Stick: signed in before, it waits up to 12 s for the account */
       let L = []; try { L = discs(); } catch (e) { }
       if (L.length) { if (!player() && !grid()) go(tab); setTimeout(loaded, 600); return; }
       if (++tries < 60) setTimeout(home, 500); else loaded(); };
