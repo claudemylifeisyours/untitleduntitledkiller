@@ -88,6 +88,14 @@ struct QueueItem: Identifiable, Equatable {
         let p = order.firstIndex(of: index) ?? 0
         if p > 0 { load(order[p - 1]) } else { seek(0) }
     }
+    /// Gets the next song's link (and cover) ready while this one plays, so it starts at once.
+    private func warmNext() {
+        let p = order.firstIndex(of: index) ?? 0
+        guard p + 1 < order.count, queue.indices.contains(order[p + 1]) else { return }
+        let nx = queue[order[p + 1]]
+        Task { _ = try? await nx.resolve() }
+        if let a = nx.art { Task { _ = await CoverCache.shared.fetch(a, key: CoverCache.key(a)) } }
+    }
     private func ended() { if repeatMode == .one { seek(0); av.play() } else { next() } }
 
     private func load(_ i: Int) {
@@ -104,7 +112,7 @@ struct QueueItem: Identifiable, Equatable {
                 let pi = AVPlayerItem(url: url); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
                 av.automaticallyWaitsToMinimizeStalling = true
                 av.replaceCurrentItem(with: pi); av.volume = volume; av.play(); playing = true; error = nil
-                nowPlaying(); loadArt(it)
+                nowPlaying(); loadArt(it); warmNext()
                 // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
                 if url.isFileURL { Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) } }
