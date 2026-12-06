@@ -47,9 +47,11 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   /* the Settings switch is on by default */
   await ev(() => { S.view = 'settings'; refresh(); }); await sleep(600);
   const sw = await ev(() => { const b = document.querySelector('[data-act="pref-tog"][data-k="sendAuto"]'); return b ? b.getAttribute('aria-checked') : null; });
-  ok(sw === 'true', 'Settings: "Send new songs to my phone automatically" is on by default', sw);
+  ok(sw === 'false', 'Settings: "Send new songs to my phone automatically" is off by default', sw);
   ok(await ev(() => /Send new songs to my phone automatically/.test(document.body.innerText)), 'Settings: the switch has its own words');
 
+  ok(await ev(() => { spTick(); return SPQ.q.length === 0; }), 'nothing is sent while it is off');
+  await ev(() => { S.prefs.sendAuto = true; save(); });
   /* a new song is queued and sent */
   const newId = await mk('Fresh song', Date.now());
   ok(await wait(() => window.__calls.some(c => c.p === '/v1/hub/send-begin'), null, 20000), 'a new song is queued: send-begin reaches the worker');
