@@ -118,6 +118,17 @@ const old = await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref:
 ok('no mode sent: Add to library on makes a project link, off a live album', old.j.share.mode === 'project' && old2.j.share.mode === 'live');
 ok('an older app turning Add to library on makes it a project link', (await J('/v1/shares/' + old2.j.share.id, { as: O, method: 'PATCH', body: { allowAdd: true } })).j.share.mode === 'project');
 
+/* ---------- a local album's link (bh-sharealbum): the copy is a local album ---------- */
+{ const al = (await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref: 'P1', mode: 'project', album: true, title: 'Night Drive (album)' } }));
+  ok('an album link is made on a project link of its own mode', al.s === 200 || al.s === 409, al.j);
+  const fresh = (await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref: 'AL1', mode: 'project', album: true, title: 'Local Album' } })).j.share;
+  ok('a local album link says album (older links never do)', fresh && fresh.album === true && !pj.j.share.album && (await J('/s/' + fresh.id + '/meta')).j.album === true && !(await J('/s/' + P + '/meta')).j.album, fresh);
+  const lv2 = (await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref: 'AL2', mode: 'live', album: true } })).j.share; ok('a live link never carries album', lv2 && !lv2.album);
+  const g = await J('/v1/shares/' + fresh.id + '/add', { as: G, method: 'POST', body: { mode: 'album' } });
+  const lg = (await J('/v1/cloud/library', { as: G })).j, ag = lg.cols && lg.cols.find(c => c.id === g.j.colId);
+  ok('Get a copy of a local album link: it lands as a local album (mine) with every song', g.s === 200 && g.j.added === 3 && ag && ag.mine === true && ag.tracks.length === 3 && g.j.edits[0].col.mine === true, g.j);
+  const pp = (await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref: 'PX', mode: 'project' } })).j.share, g2 = await J('/v1/shares/' + pp.id + '/add', { as: G, method: 'POST', body: { mode: 'album' } }); const lg2 = (await J('/v1/cloud/library', { as: G })).j;
+  ok('a project link still copies as a plain project', g2.s === 200 && !(lg2.cols.find(c => c.id === g2.j.colId) || {}).mine, g2); }
 /* ---------- admin panel: Share links ---------- */
 { const A = 'adm:admin@example.com';
   ok('admin share links: only admins', (await J('/v1/admin/shares', { as: G })).s === 403 && (await J('/v1/admin/shares')).s === 401);

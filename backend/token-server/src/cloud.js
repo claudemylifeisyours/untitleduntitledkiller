@@ -35,7 +35,7 @@ function cleanOp(x) {
   if (FOLDER_OPS.includes(x.op)) return cleanFolderOp(x, o, need, named); /* folders (bh-folders): see below */
   switch (x.op) {
     case 'newProject': { const c = x.col; if (!c || typeof c !== 'object' || !IDV.test(c.id || '')) return 'Bad project';
-      o.col = { id: c.id, name: str(c.name).trim() || 'Untitled project', type: KINDS.includes(c.type) ? c.type : 'album', artists: (Array.isArray(c.artists) ? c.artists : []).filter(a => typeof a === 'string' && a.trim()).slice(0, 10).map(a => a.trim().slice(0, 100)), h1: (+c.h1 || 0) % 360, h2: (+c.h2 || 0) % 360, created: +c.created || Date.now() }; return o; }
+      o.col = { id: c.id, name: str(c.name).trim() || 'Untitled project', type: KINDS.includes(c.type) ? c.type : 'album', artists: (Array.isArray(c.artists) ? c.artists : []).filter(a => typeof a === 'string' && a.trim()).slice(0, 10).map(a => a.trim().slice(0, 100)), h1: (+c.h1 || 0) % 360, h2: (+c.h2 || 0) % 360, created: +c.created || Date.now(), ...(c.mine === true ? { mine: true } : {}) }; return o; } /* bh-sharealbum: a copy of a local album is a local album */
     case 'renameProject': return need('colId') || named('name') || (o.name ? o : 'A project needs a name');
     case 'setProjectMeta': { const e = need('colId'); if (e) return e; const f = x.fields; if (!f || typeof f !== 'object') return 'Bad fields'; const out = {};
       if ('artists' in f) { if (!Array.isArray(f.artists)) return 'Bad artists'; out.artists = f.artists.filter(a => typeof a === 'string' && a.trim()).slice(0, 10).map(a => a.trim().slice(0, 100)); }
