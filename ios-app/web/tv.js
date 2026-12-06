@@ -1,6 +1,6 @@
 /* TV mode (Fire TV; later Android TV): the listening player only, run by the remote. Runs after native.js in the page's global scope.
    Owner, 2026-12-05: "listen and view cd's only... CD's and vinyl's cases spinning on the screen. u can also use the music store on it."
-   - Three tabs at the top: Library (all your discs), CD Player (the turning 3D case, the home screen), Music Store.
+   - Three tabs at the top: Library (all your discs), Music Player (the CD Player: the turning 3D case, the home screen; owner named the tab), Music Store.
    - CD Player: the arrows move a focus ring over what's on screen (the disc arrows beside the case, CD / Vinyl under it, the songs,
      the play keys); OK presses it. It starts on Play. Rewind / fast-forward change song, play-pause plays or pauses.
      Back: from the tabs or a list to the player; on the player, leave.
@@ -41,7 +41,7 @@
     document.addEventListener('webglcontextlost', e => { const cv = e.target; if (!cv || !cv.classList || !cv.classList.contains('cd3d')) return; const c = cv.closest('#cd'); cv.remove();
       if (c) { c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; } }, true);
     const bar = document.createElement('div'); bar.id = 'tvbar'; bar.setAttribute('role', 'tablist');
-    bar.innerHTML = '<span class="tv-logo" aria-label="Compass Music Player"><i></i>Music Player</span>' + [['lib', 'Library'], ['cd', 'CD Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
+    bar.innerHTML = '<span class="tv-logo" aria-label="Compass Music Player"><i></i></span>' + [['lib', 'Library'], ['cd', 'Music Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
       ;
     document.body.appendChild(bar);
     const G = { ring: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg>' };
