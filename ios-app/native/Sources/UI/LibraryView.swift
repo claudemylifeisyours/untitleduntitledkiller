@@ -1,0 +1,371 @@
+import SwiftUI
+
+/// A project, a local album or a digital album, as the Library and the album page see it.
+enum AlbumRef: Hashable, Identifiable {
+    case col(String), owned(Owned), folder(String)
+    var id: String { switch self { case .col(let i): "c:" + i; case .owned(let o): "o:" + o.id; case .folder(let i): "f:" + i } }
+}
+
+/// One card on a Library shelf.
+enum LibItem: Identifiable {
+    case folder(Col), userFolder(Col), col(Col), owned(Owned), archive(Int)
+    var id: String { switch self { case .folder(let c), .userFolder(let c), .col(let c): "c:" + c.id; case .owned(let o): "o:" + o.id; case .archive: "archived" } }
+    var ref: AlbumRef { switch self { case .folder(let c), .col(let c): .col(c.id); case .userFolder(let c): .folder(c.id); case .owned(let o): .owned(o); case .archive: .folder(FolderView.archivedId) } }
+}
+
+struct LibraryView: View {
+    var openSide: () -> Void
+    var openMessages: () -> Void
+    @EnvironmentObject private var lib: Library
+    @EnvironmentObject private var auth: Auth
+    @EnvironmentObject private var mode: AppMode
+    @Environment(\.theme) private var t
+    enum Shelf: Hashable { case projects, albums }
+    enum Sort: String, CaseIterable { case custom = "Your order", recent = "Recently added", name = "Name", artist = "Artist" }
+    @AppStorage("lib.shelf") private var shelfRaw = 1
+    @AppStorage("lib.sort") private var sortRaw = Sort.recent.rawValue
+    @State private var path: [AlbumRef] = []
+    @State private var showProfile = false
+    @State private var showCard = false
+    @State private var showSettings = false
+    @State private var dragging = false
+
+    /// A listener (Projects off in setup or Settings) only has Albums.
+    private var shelf: Binding<Shelf> { Binding(get: { shelfRaw == 0 && mode.projects ? .projects : .albums }, set: { shelfRaw = $0 == .projects ? 0 : 1 }) }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 10) {
+                        // ☰ carries the notifications badge (the bell lives inside the ☰ menu, owner)
+                        Button(action: openSide) { Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .bold)) }.buttonStyle(.key(42))
+                            .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
+                        Text("Library").font(.compass(26, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer()
+                        // Messages takes the bell's old place, just left of the profile picture
+                        Button(action: openMessages) { Image(systemName: "message").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
+                            .overlay(alignment: .topTrailing) { if lib.unread > 0 { Badge(n: lib.unread).offset(x: 6, y: -4) } }
+                        Button { withAnimation(.spring(duration: 0.3)) { showCard.toggle() } } label: { ProfileAvatar(size: 42) }
+                            .buttonStyle(.plain).accessibilityLabel("Account")
+                    }
+                    HStack {
+                        if mode.projects { Segmented(items: [(.projects, "Projects"), (.albums, "Albums")], value: shelf).frame(width: 220) }
+                        else { Text("Albums").font(.compass(20, .bold)) }
+                        Spacer()
+                        Menu {
+                            Picker("Sort", selection: $sortRaw) { ForEach(Sort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
+                        } label: { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .bold)) }
+                        .buttonStyle(.key(38))
+                    }
+                    if let e = lib.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
+                    // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order
+                    ReorderGrid(items: shelfItems, locked: Set(["archived"] + (lib.converted.map { ["c:" + $0.id] } ?? [])), dragging: $dragging,
+                                onTap: { path.append($0.ref) },
+                                onReorder: { ids in
+                                    LibraryOrder.set(shelfKey, ids.filter { $0 != "archived" && $0 != lib.converted.map { "c:" + $0.id } })
+                                    sortRaw = Sort.custom.rawValue
+                                }) { item in
+                        switch item {
+                        case .folder(let c): FolderItemCard(kind: .songs(c))
+                        case .userFolder(let f): FolderItemCard(kind: .projects(f))
+                        case .archive: FolderItemCard(kind: .archive(lib.archived))
+                        case .col(let c): ColCard(c: c)
+                        case .owned(let o): OwnedCard(o: o)
+                        }
+                    }
+                    if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
+                }
+                .padding(.horizontal, 20).padding(.top, 6)
+            }
+            .scrollDisabled(dragging)
+            .refreshable { await lib.load() }
+            .scrollContentBackground(.hidden)
+            .background(t.ground.ignoresSafeArea())
+            .navigationDestination(for: AlbumRef.self) { r in
+                if case .folder(let id) = r { FolderView(id: id, open: { path.append($0) }) } else { AlbumView(ref: r) }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .overlay(alignment: .topTrailing) {
+            if showCard {
+                ZStack(alignment: .topTrailing) {
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                        .onTapGesture { withAnimation(.spring(duration: 0.25)) { showCard = false } }
+                    ProfileCard(
+                        openProfile: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showProfile = true },
+                        openSettings: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showSettings = true })
+                        .padding(.top, 56).padding(.trailing, 14)
+                        .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+                }
+            }
+        }
+        .sheet(isPresented: $showProfile) { ProfileView().compassSheet() }
+        .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
+    }
+
+    private var shelfKey: String { shelf.wrappedValue == .projects ? "projects" : "albums" }
+    /// The shelf in the chosen order. Your order: the one you made by hand (new ones first). Otherwise pinned first, then the sort.
+    private var shelfItems: [LibItem] {
+        var L: [LibItem]
+        if shelf.wrappedValue == .projects { L = sorted(lib.folders).map { .userFolder($0) } + sorted(lib.projects).map { .col($0) } }
+        else { L = lib.owned.map { .owned($0) } + sorted(lib.localAlbums).map { .col($0) } }
+        // a listener has no Projects shelf, so Converted by Compass sits with the albums
+        if !mode.projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
+        if Sort(rawValue: sortRaw) == .custom { L = LibraryOrder.apply(shelfKey, L) }
+        if shelf.wrappedValue == .projects, !lib.archived.isEmpty { L.insert(.archive(lib.archived.count), at: 0) }
+        if shelf.wrappedValue == .projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
+        return L
+    }
+
+    private func sorted(_ cs: [Col]) -> [Col] {
+        let pinned = cs.filter { $0.pinned == true }, rest = cs.filter { $0.pinned != true }
+        let s: ([Col]) -> [Col] = { l in
+            switch Sort(rawValue: sortRaw) ?? .recent {
+            case .recent, .custom: l.sorted { ($0.created ?? 0) > ($1.created ?? 0) }
+            case .name: l.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            case .artist: l.sorted { $0.artistLine.localizedCaseInsensitiveCompare($1.artistLine) == .orderedAscending }
+            }
+        }
+        return s(pinned) + s(rest)
+    }
+}
+
+struct Avatar: View {
+    var user: Auth.User?
+    var size: CGFloat
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(hex: 0x3a4660))
+            Text(String((user?.name ?? "?").prefix(1)).uppercased()).font(.compass(size * 0.42, .heavy)).foregroundStyle(.white)
+            if let p = user?.photo, let u = URL(string: p) { AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }
+        }.frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(Color.white.opacity(0.2)))
+    }
+}
+
+/// A card: the cover with a round play key, then the title and the artist, never cut short (owner): a long name wraps
+/// onto more lines. Badges sit right after the name: the green seal (verified), the red Apple Music badge (from
+/// iTunes), the downloaded badge (every song is on this phone), the computer badge (songs only on your computer so far).
+struct CardFrame<Art: View, Menu: View>: View {
+    var title: String
+    var sub: String
+    var onComputerOnly = false
+    var badge: CardBadge? = nil
+    var downloaded = false
+    var play: () -> Void
+    @ViewBuilder var art: Art
+    @ViewBuilder var menu: Menu
+    @Environment(\.theme) private var t
+    private var titleText: Text {
+        var x = Text(title)
+        switch badge {
+        case .verified: x = x + Text(" ") + Text(Image(systemName: "checkmark.seal.fill")).foregroundColor(Color(hex: 0x2fcf4f)).font(.system(size: 15))
+        case .itunes: if let i = BadgeImages.itunes { x = x + Text(" ") + Text(Image(uiImage: i)).baselineOffset(-2) }
+        case nil: break
+        }
+        if downloaded { x = x + Text(" ") + Text(Image(systemName: "arrow.down.circle.fill")).foregroundColor(t.ink).font(.system(size: 15)) }
+        if onComputerOnly { x = x + Text(" ") + Text(Image(systemName: "laptopcomputer")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
+        return x
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+                .overlay { art }.clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.08)))
+                .overlay(alignment: .bottomTrailing) {
+                    Button(action: play) { Image(systemName: "play.fill").font(.system(size: 18)).offset(x: 1.5) }
+                        .buttonStyle(.roundOnArt(48)).padding(8).accessibilityLabel("Play")
+                }
+            HStack(alignment: .top, spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
+                    // the badges flow right after the last word, as part of the name (owner's picture); the name
+                    // takes the whole width up to ⋯, so a long one still fits on one line when it can
+                    titleText.font(.compass(16, .bold)).lineLimit(4).minimumScaleFactor(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(sub).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                menu
+            }
+        }
+    }
+}
+
+/// Badges that sit inside a line of text (Text(Image)): drawn once as pictures.
+@MainActor enum BadgeImages {
+    static let itunes: UIImage? = {
+        let r = ImageRenderer(content: AppleMusicBadge(size: 16)); r.scale = UIScreen.main.scale; return r.uiImage
+    }()
+}
+
+/// Downloaded: every song of it is on this phone. A filled badge the size of the verified seal.
+struct DownloadedBadge: View {
+    var size: CGFloat = 16
+    @Environment(\.theme) private var t
+    var body: some View {
+        Image(systemName: "arrow.down.circle.fill").font(.system(size: size)).foregroundStyle(t.ink).accessibilityLabel("Downloaded")
+    }
+}
+
+/// The songs are on your computer and not yet in your cloud.
+struct ComputerBadge: View {
+    var size: CGFloat = 16
+    @Environment(\.theme) private var t
+    var body: some View {
+        Image(systemName: "laptopcomputer").font(.system(size: size * 0.8, weight: .semibold)).foregroundStyle(t.ink3).frame(height: size).accessibilityLabel("On your computer only")
+    }
+}
+
+struct ColCard: View {
+    var c: Col
+    @EnvironmentObject private var lib: Library
+    @EnvironmentObject private var offline: Offline
+    @State private var art: URL?
+    var body: some View {
+        let tracks = lib.tracks(of: c)
+        CardFrame(title: c.name, sub: c.artistLine.isEmpty ? (c.isLocalAlbum ? "Local album" : "Project") : c.artistLine,
+                  onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, badge: ITunesMarks.isITunes(c.id) ? .itunes : nil,
+                  downloaded: !tracks.isEmpty && tracks.allSatisfy { offline.has($0.fileKey) },
+                  play: { Task { await PlayActions.play(col: c) } }) {
+            Cover(url: art)
+        } menu: { AlbumMenuButton(ref: .col(c.id)) }
+        .task(id: c.cover) { art = await lib.coverURL(c) }
+    }
+}
+
+enum CardBadge { case verified, itunes }
+
+struct OwnedCard: View {
+    var o: Owned
+    @EnvironmentObject private var lib: Library
+    @EnvironmentObject private var offline: Offline
+    var body: some View {
+        CardFrame(title: o.title, sub: o.artist, badge: .verified,
+                  downloaded: !o.songs.isEmpty && o.songs.indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) },
+                  play: { PlayActions.play(owned: o) }) { Cover(url: lib.coverURL(o)) } menu: { AlbumMenuButton(ref: .owned(o)) }
+    }
+}
+
+/// What a folder holds, for its four tiles: a cover, or a song file (shown as the iOS audio file icon).
+enum FolderTile { case art(URL?), audio }
+
+/// A folder: four tiles of what is inside (owner). Projects and albums show their covers; songs show the audio file icon.
+struct FolderCard: View {
+    var name: String
+    var count: Int
+    var unit = "song"
+    var tiles: [FolderTile] = []
+    @Environment(\.theme) private var t
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+                .overlay {
+                    let cells = Array(tiles.prefix(4))
+                    Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                        ForEach(0..<2, id: \.self) { r in
+                            GridRow { ForEach(0..<2, id: \.self) { c in tile(r * 2 + c < cells.count ? cells[r * 2 + c] : nil) } }
+                        }
+                    }.padding(6)
+                }
+                .compassSurface(RoundedRectangle(cornerRadius: 10, style: .continuous), theme: t, fill: t.panel)
+            Text(name).font(.compass(16, .bold)).lineLimit(4).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+            Text(count == 1 ? "1 " + unit : "\(count) \(unit)s").font(.compass(14)).foregroundStyle(t.ink3).padding(.top, -5)
+        }
+    }
+    @ViewBuilder private func tile(_ f: FolderTile?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+            .overlay {
+                switch f {
+                case .art(let u): Cover(url: u)
+                case .audio: ZStack { t.panel2; AudioFileIcon().padding(12) }
+                case nil: t.panel2.opacity(0.5)
+                }
+            }
+            .clipShape(shape)
+    }
+}
+
+/// The audio file icon, as in the iOS Files app: a page with a turned corner and a music note.
+struct AudioFileIcon: View {
+    @Environment(\.theme) private var t
+    var body: some View {
+        ZStack {
+            Image(systemName: "doc.fill").resizable().scaledToFit().foregroundStyle(Color(hex: 0xf2f2f4))
+            Image(systemName: "music.note").resizable().scaledToFit().foregroundStyle(Color(hex: 0xfa2d48)).padding(.horizontal, 9).padding(.top, 12).padding(.bottom, 6)
+        }
+    }
+}
+
+/// A folder card that fills its tiles from what the folder holds.
+struct FolderItemCard: View {
+    enum Kind { case songs(Col), projects(Col), archive([Col]) }
+    var kind: Kind
+    @EnvironmentObject private var lib: Library
+    @State private var tiles: [FolderTile] = []
+    var body: some View {
+        Group {
+            switch kind {
+            case .songs(let c): FolderCard(name: c.name, count: c.tracks.count + c.cuts.count + c.inst.count, tiles: tiles)
+            case .projects(let f): FolderCard(name: f.name, count: lib.kids(of: f).count, unit: "project", tiles: tiles)
+            case .archive(let L): FolderCard(name: "Archived", count: L.count, unit: "item", tiles: tiles)
+            }
+        }
+        .task(id: key) { tiles = await load() }
+    }
+    private var key: String {
+        switch kind { case .songs(let c): "s" + c.id + String(c.tracks.count); case .projects(let f): "p" + f.id + lib.kids(of: f).map(\.id).joined(); case .archive(let L): "a" + L.map(\.id).joined() }
+    }
+    private func load() async -> [FolderTile] {
+        let cols: [Col]
+        switch kind {
+        case .songs(let c): return Array(repeating: .audio, count: min(4, c.tracks.count + c.cuts.count + c.inst.count))
+        case .projects(let f): cols = lib.kids(of: f)
+        case .archive(let L): cols = L
+        }
+        var out: [FolderTile] = []
+        for c in cols.prefix(4) { out.append(.art(await lib.coverURL(c))) }
+        return out
+    }
+}
+
+/// Starting playback from anywhere.
+@MainActor enum PlayActions {
+    static func items(col c: Col) async -> [QueueItem] {
+        let lib = Library.shared, art = await lib.coverURL(c)
+        return lib.tracks(of: c).map { Offline.item($0, in: c, art: art) }
+    }
+    static func play(col c: Col, at i: Int = 0, shuffle: Bool = false) async {
+        let q = await items(col: c); if !q.isEmpty { Player.shared.play(q, at: i, shuffled: shuffle) }
+    }
+    static func items(owned o: Owned) -> [QueueItem] { o.songs.enumerated().map { Offline.item(o, file: $0.element, n: $0.offset) } }
+    static func play(owned o: Owned, at i: Int = 0, shuffle: Bool = false) { let q = items(owned: o); if !q.isEmpty { Player.shared.play(q, at: i, shuffled: shuffle) } }
+}
+
+/// A Library folder: its projects, in a grid like the Library's. Also Archived (archivedId): archived projects and
+/// unpublished albums, kept as they were.
+struct FolderView: View {
+    static let archivedId = "__archived"
+    var id: String
+    var open: (AlbumRef) -> Void
+    @EnvironmentObject private var lib: Library
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 10) {
+                    Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
+                    Text(id == Self.archivedId ? "Archived" : lib.col(id)?.name ?? "Folder").font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
+                    ForEach(items) { c in ColCard(c: c).contentShape(Rectangle()).onTapGesture { open(.col(c.id)) } }
+                }
+                if items.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
+            }.padding(.horizontal, 20).padding(.top, 6)
+        }
+        .background(t.ground.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+    private var items: [Col] { id == Self.archivedId ? lib.archived : lib.col(id).map { lib.kids(of: $0) } ?? [] }
+}

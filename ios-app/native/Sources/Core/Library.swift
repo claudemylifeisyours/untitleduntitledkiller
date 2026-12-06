@@ -1,0 +1,186 @@
+import Foundation
+import SwiftUI
+
+/// Everything in the person's Library: projects and local albums from the cloud library, and the digital albums they own.
+/// Edits made on the phone go to the server as edit operations and are applied to this copy at once.
+@MainActor final class Library: ObservableObject {
+    static let shared = Library()
+
+    @Published private(set) var cloud = CloudLibrary()
+    @Published private(set) var owned: [Owned] = []
+    @Published private(set) var loading = false
+    @Published var error: String?
+    @Published private(set) var unread = 0
+
+    /// Short-lived links (about 6 hours) for cloud files: covers (art:<id>) and songs (their streaming copy when there is one).
+    private var links: [String: (url: URL, at: Date)] = [:]
+
+    static let convertedName = "Converted by Compass"
+
+    func col(_ id: String) -> Col? { cloud.cols.first { $0.id == id } }
+    func track(_ id: String) -> Track? { cloud.tracks.first { $0.id == id } }
+    func tracks(of c: Col) -> [Track] { c.tracks.compactMap(track) }
+    /// Projects at the top of the Library: not folders, not inside a folder, not Converted by Compass.
+    var projects: [Col] { let inside = Set(folders.flatMap(\.kids)); return cloud.cols.filter { !$0.isFolder && !$0.isLocalAlbum && $0.archived != true && $0.parent == nil && !inside.contains($0.id) && $0.name != Self.convertedName } }
+    var folders: [Col] { cloud.cols.filter { $0.isFolder && $0.archived != true } }
+    func kids(of f: Col) -> [Col] { f.kids.compactMap(col) }
+    var localAlbums: [Col] { cloud.cols.filter { $0.isLocalAlbum && $0.archived != true } }
+    /// Archived projects and unpublished albums: kept as they were, not edited (the desktop's Archive).
+    var archived: [Col] { cloud.cols.filter { $0.archived == true && !$0.isFolder } }
+    var converted: Col? { cloud.cols.first { $0.name == Self.convertedName && !$0.isLocalAlbum } }
+
+    func load() async {
+        guard Auth.shared.user != nil else { cloud = CloudLibrary(); owned = []; return }
+        loading = true; defer { loading = false }
+        do {
+            async let lib: CloudLibrary = API.call("/v1/cloud/library")
+            async let tok: TokensReply = API.call("/v1/tokens")
+            let (l, t) = try await (lib, tok)
+            cloud = l; owned = t.tokens; error = nil
+            Offline.shared.remember(self)
+        } catch { self.error = error.localizedDescription }
+        Task { await refreshUnread() }
+    }
+    struct TokensReply: Decodable { var tokens: [Owned] }
+
+    func refreshUnread() async {
+        if let j = try? await API.json("/v1/msg/unread") { unread = (j["total"] as? Int) ?? (j["unread"] as? Int) ?? 0 }
+        await refreshNotes()
+    }
+
+    /// New notifications since you last opened them: the badge on the ☰ key and on the bell inside the ☰ menu.
+    @Published private(set) var newNotes = 0
+    /// The badge counts the notifications newer than the last time you opened them (GET /v1/notifications, as the web app).
+    func refreshNotes() async {
+        let seen = UserDefaults.standard.double(forKey: "notes.seen")
+        if let j = try? await API.json("/v1/notifications") {
+            newNotes = ((j["items"] as? [[String: Any]]) ?? []).filter { (($0["at"] as? Double) ?? 0) > seen }.count
+        }
+    }
+    /// Opening Notifications clears the badges.
+    func notesSeen() {
+        UserDefaults.standard.set(Date().timeIntervalSince1970 * 1000, forKey: "notes.seen")
+        newNotes = 0
+    }
+
+    // MARK: links
+
+    func links(_ keys: [String], play: Bool = false) async -> [String: URL] {
+        let fresh = Date().addingTimeInterval(-5 * 3600)
+        let want = keys.filter { k in links[(play ? "p:" : "") + k].map { $0.at < fresh } ?? true }
+        if !want.isEmpty {
+            for part in stride(from: 0, to: want.count, by: 100).map({ Array(want[$0..<min($0 + 100, want.count)]) }) {
+                guard let j = try? await API.json("/v1/cloud/links", body: ["keys": part, "play": play]), let L = j["links"] as? [String: String] else { continue }
+                for (k, v) in L { if let u = URL(string: v) { links[(play ? "p:" : "") + k] = (u, Date()) } }
+            }
+        }
+        var out: [String: URL] = [:]
+        for k in keys { if let l = links[(play ? "p:" : "") + k] { out[k] = l.url } }
+        return out
+    }
+    func coverURL(_ c: Col) async -> URL? { guard let id = c.cover else { return nil }; return await links(["art:" + id])["art:" + id] }
+    func coverURL(_ o: Owned) -> URL { API.url("/v1/store/\(o.release.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? o.release)/cover") }
+
+    // MARK: edits (each applied here, then sent)
+
+    func apply(_ op: [String: Any]) async {
+        applyLocally(op)
+        do { try await Edits.send([op]) } catch { self.error = error.localizedDescription; await load() }
+    }
+
+    private func applyLocally(_ op: [String: Any]) {
+        guard let kind = op["op"] as? String else { return }
+        var L = cloud
+        func ci(_ id: Any?) -> Int? { L.cols.firstIndex { $0.id == id as? String } }
+        func ti(_ id: Any?) -> Int? { L.tracks.firstIndex { $0.id == id as? String } }
+        switch kind {
+        case "renameTrack": if let i = ti(op["trackId"]), let n = op["title"] as? String { L.tracks[i].title = n }
+        case "renameProject": if let i = ci(op["colId"]), let n = op["name"] as? String { L.cols[i].name = n }
+        case "setTrackMeta":
+            if let i = ti(op["trackId"]), let f = op["fields"] as? [String: Any] {
+                if let v = f["artist"] as? String { L.tracks[i].artist = v }
+                if let v = f["bpm"] as? Double { L.tracks[i].bpm = v }
+                if let v = f["key"] as? String { L.tracks[i].key = v }
+                if let v = f["status"] as? String { L.tracks[i].status = v }
+                if let v = f["lyrics"] as? String { L.tracks[i].lyrics = v }
+            }
+        case "removeTrack": if let i = ci(op["colId"]) { L.cols[i].tracks.removeAll { $0 == op["trackId"] as? String }; L.cols[i].cuts.removeAll { $0 == op["trackId"] as? String }; L.cols[i].inst.removeAll { $0 == op["trackId"] as? String } }
+        case "pinProject": if let i = ci(op["colId"]) { L.cols[i].pinned = op["on"] as? Bool }
+        case "deleteProject": L.cols.removeAll { $0.id == op["colId"] as? String }
+        case "setActiveVersion": if let i = ti(op["trackId"]) { L.tracks[i].ver = op["versionId"] as? String }
+        case "moveToCuts": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; if !L.cols[i].cuts.contains(t) { L.cols[i].cuts.append(t) } }
+        case "moveToInst": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; L.cols[i].cuts.removeAll { $0 == t }; if !L.cols[i].inst.contains(t) { L.cols[i].inst.append(t) } }
+        case "reorder": if let i = ci(op["colId"]), let o = op["order"] as? [String] { L.cols[i].tracks = o }
+        default: break /* the next load brings the rest */
+        }
+        cloud = L
+    }
+
+    /// Adds an audio file to the cloud (upload first, then the edit). Returns the new track id.
+    func addSong(file: URL, title: String, artist: String, dur: Double, to colId: String?, place: String = "tracks", source: String? = nil, reload: Bool = true) async throws -> String {
+        let id = Edits.newId(), ext = file.pathExtension.lowercased().isEmpty ? "m4a" : file.pathExtension.lowercased()
+        try await API.upload(key: id, file: file, type: Self.mime(ext))
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
+        let track: [String: Any] = ["id": id, "title": title, "artist": artist, "ext": ext, "dur": dur, "size": size, "added": Int(Date().timeIntervalSince1970 * 1000)]
+        var op: [String: Any] = ["op": "addTrack", "track": track]
+        if let colId { op["colId"] = colId }
+        if place == "inst" { op["inst"] = true }
+        if colId == nil { op = ["op": "importTrack", "track": track] }
+        try await Edits.send([op])
+        if place == "cuts", let colId { try await Edits.send([["op": "moveToCuts", "colId": colId, "trackId": id]]) }
+        if reload { await load() }
+        return id
+    }
+
+    /// A new project (returns its id).
+    /// `localAlbum`: a local album (mine), e.g. one brought in from iTunes, instead of a project.
+    func newProject(name: String, artists: [String] = [], localAlbum: Bool = false) async throws -> String {
+        let id = Edits.newId()
+        var col: [String: Any] = ["id": id, "name": name, "type": "album", "artists": artists, "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]
+        if localAlbum { col["mine"] = true }
+        try await Edits.send([["op": "newProject", "col": col]])
+        await load(); return id
+    }
+
+    /// Publish (owner): the project becomes a local album, the desktop's Publish without the Store. The songs, with all
+    /// their versions, stay the same songs.
+    /// PLACEHOLDER: needs the worker ops publishProject / unpublishAlbum (asked of Cosmo); until they are deployed the
+    /// server refuses them and this says so.
+    func publish(_ c: Col) async throws {
+        do { try await Edits.send([["op": "publishProject", "colId": c.id]]) }
+        catch let e as API.Failure where e.status == 400 { throw API.Failure(message: "Publishing from the phone needs a Compass server update that isn't out yet.", status: 400) }
+        await load()
+    }
+
+    /// Convert to project (owner): a quick album becomes a project again, the same songs and cover, nothing deleted (the
+    /// desktop's "back to projects"). Then it can be edited any way, 3D cover included.
+    /// PLACEHOLDER before 1.0: needs a worker op albumToProject (asked of Cosmo); until then the server refuses it.
+    func albumToProject(_ c: Col) async throws {
+        do { try await Edits.send([["op": "albumToProject", "colId": c.id]]) }
+        catch let e as API.Failure where e.status == 400 { throw API.Failure(message: "Converting to a project from the phone needs a Compass server update that isn't out yet.", status: 400) }
+        await load()
+    }
+
+    /// Unpublish (owner): the album goes to Archived as it is, and a copy comes back to Projects for editing, with every
+    /// version its songs had in the project.
+    func unpublish(_ c: Col) async throws -> String {
+        let id = Edits.newId()
+        do { try await Edits.send([["op": "unpublishAlbum", "colId": c.id, "newId": id]]) }
+        catch let e as API.Failure where e.status == 400 { throw API.Failure(message: "Unpublishing from the phone needs a Compass server update that isn't out yet.", status: 400) }
+        await load(); return id
+    }
+
+    /// A new version of a song from the editor or Replace audio (never overwrites; it becomes the one that plays).
+    func addVersion(of t: Track, file: URL, name: String, dur: Double) async throws {
+        let vid = Edits.newId(), ext = file.pathExtension.lowercased()
+        try await API.upload(key: vid, file: file, type: Self.mime(ext))
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
+        try await Edits.send([["op": "addVersion", "trackId": t.id, "version": ["id": vid, "name": name, "ext": ext, "dur": dur, "size": size, "added": Int(Date().timeIntervalSince1970 * 1000)]],
+                              ["op": "setActiveVersion", "trackId": t.id, "versionId": vid]])
+        await load()
+    }
+
+    static func mime(_ ext: String) -> String {
+        switch ext { case "mp3": "audio/mpeg"; case "wav": "audio/wav"; case "m4a", "aac", "mp4": "audio/mp4"; case "flac": "audio/flac"; case "ogg", "opus": "audio/ogg"; case "aif", "aiff": "audio/aiff"; case "webm": "audio/webm"; default: "application/octet-stream" }
+    }
+}

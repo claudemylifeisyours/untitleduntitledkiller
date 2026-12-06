@@ -1,0 +1,90 @@
+import Foundation
+import MediaPlayer
+import AVFoundation
+import UIKit
+
+/// Albums you own in the iPhone's music library (owner: bring owned iTunes albums in; they wear a red Apple Music badge
+/// where a verified album has its seal).
+///
+/// What counts as owned: songs downloaded to this iPhone with an unprotected file, which is what iTunes Store purchases
+/// are (DRM-free since 2009) and what you synced from your computer. Apple Music subscription songs are locked to
+/// Apple's player (no file is handed out), and songs bought but not downloaded have no file yet: those can't come in,
+/// and the import says how many it skipped.
+///
+/// Each album becomes a local album (mine: true) in your Compass library: the audio is copied out of the music library
+/// as AAC (.m4a, no re-encode where it can pass through) and uploaded with its cover.
+@MainActor enum ITunesLibrary {
+    struct Album: Identifiable, Hashable {
+        var id: UInt64          // the music library's persistent id for the album
+        var title: String
+        var artist: String
+        var songs: [MPMediaItem]   // the ones that can come in, in disc and track order
+        var skipped: Int           // songs on the album that can't (Apple Music, not downloaded)
+        var art: UIImage?
+    }
+
+    /// Asks for access to the music library (Settings › Privacy › Media & Apple Music).
+    static func allow() async -> Bool {
+        if MPMediaLibrary.authorizationStatus() == .authorized { return true }
+        return await withCheckedContinuation { c in MPMediaLibrary.requestAuthorization { c.resume(returning: $0 == .authorized) } }
+    }
+
+    static func ownable(_ i: MPMediaItem) -> Bool { i.assetURL != nil && !i.hasProtectedAsset && !i.isCloudItem }
+
+    /// The albums on this iPhone with at least one song you own.
+    static func albums() -> [Album] {
+        let q = MPMediaQuery.albums()
+        q.addFilterPredicate(MPMediaPropertyPredicate(value: MPMediaType.music.rawValue, forProperty: MPMediaItemPropertyMediaType, comparisonType: .contains))
+        return (q.collections ?? []).compactMap { c in
+            let all = c.items.sorted { ($0.discNumber, $0.albumTrackNumber) < ($1.discNumber, $1.albumTrackNumber) }
+            let ok = all.filter(ownable)
+            guard let r = c.representativeItem, !ok.isEmpty else { return nil }
+            return Album(id: r.albumPersistentID, title: r.albumTitle ?? "Untitled album", artist: r.albumArtist ?? r.artist ?? "",
+                         songs: ok, skipped: all.count - ok.count, art: r.artwork?.image(at: CGSize(width: 1200, height: 1200)))
+        }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    /// Brings one album in as a local album. Returns the new album's id.
+    static func importAlbum(_ a: Album, lib: Library, progress: @escaping (String) -> Void) async throws -> String {
+        let colId = try await lib.newProject(name: a.title, artists: a.artist.isEmpty ? [] : [a.artist], localAlbum: true)
+        ITunesMarks.mark(colId, album: a.id)
+        if let img = a.art, let jpg = img.jpegData(compressionQuality: 0.9) {
+            let coverId = Edits.newId(), f = FileManager.default.temporaryDirectory.appendingPathComponent(coverId + ".jpg")
+            try jpg.write(to: f)
+            try await API.upload(key: "art:" + coverId, file: f, type: "image/jpeg")
+            await lib.apply(["op": "setCover", "colId": colId, "coverId": coverId])
+            try? FileManager.default.removeItem(at: f)
+        }
+        for (n, s) in a.songs.enumerated() {
+            progress("Copying \(n + 1) of \(a.songs.count): \(s.title ?? "")")
+            let f = try await copyOut(s)
+            _ = try await lib.addSong(file: f, title: s.title ?? "Untitled", artist: s.artist ?? a.artist, dur: s.playbackDuration, to: colId, reload: n == a.songs.count - 1)
+            try? FileManager.default.removeItem(at: f)
+        }
+        return colId
+    }
+
+    /// The song's audio as an .m4a file in temp (pass-through when it's already AAC, so no quality is lost).
+    static func copyOut(_ s: MPMediaItem) async throws -> URL {
+        guard let src = s.assetURL else { throw API.Failure(message: "“\(s.title ?? "This song")” isn't on this iPhone.", status: 0) }
+        let asset = AVURLAsset(url: src)
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
+        let preset = AVAssetExportSession.exportPresets(compatibleWith: asset).contains(AVAssetExportPresetPassthrough) ? AVAssetExportPresetPassthrough : AVAssetExportPresetAppleM4A
+        guard let x = AVAssetExportSession(asset: asset, presetName: preset) else { throw API.Failure(message: "Couldn't read “\(s.title ?? "this song")”.", status: 0) }
+        x.outputURL = out; x.outputFileType = .m4a
+        await x.export()
+        guard x.status == .completed else { throw x.error ?? API.Failure(message: "Couldn't copy “\(s.title ?? "this song")”.", status: 0) }
+        return out
+    }
+}
+
+/// Which local albums came from the iPhone's music library (for the red badge, and so an album isn't brought in twice).
+/// PLACEHOLDER before 1.0: kept on this phone; the server drops unknown project fields, so the account can't carry
+/// "from iTunes" yet (asked of Cosmo: a src field on newProject). Other devices show these as plain local albums.
+enum ITunesMarks {
+    private static let key = "itunes.albums"
+    private static var map: [String: String] { (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:] }
+    static func mark(_ colId: String, album: UInt64) { var m = map; m[colId] = String(album); UserDefaults.standard.set(m, forKey: key) }
+    static func isITunes(_ colId: String) -> Bool { map[colId] != nil }
+    static func colId(forAlbum a: UInt64) -> String? { map.first { $0.value == String(a) }?.key }
+}

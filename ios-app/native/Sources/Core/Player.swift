@@ -1,0 +1,168 @@
+import Foundation
+import AVFoundation
+import MediaPlayer
+import UIKit
+
+/// One song in the queue. `resolve` gives a playable URL (a saved file, or a fresh streaming link).
+struct QueueItem: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var artist: String
+    var album: String
+    var art: URL?
+    var trackId: String?       // a cloud song
+    var colId: String?
+    var release: String?       // a digital album
+    var file: String?          // the file in that album
+    var explicit = false
+    var resolve: () async throws -> URL
+    static func == (a: QueueItem, b: QueueItem) -> Bool { a.id == b.id }
+}
+
+/// Playback: one AVPlayer, a queue, shuffle and repeat, the lock screen and the remote.
+@MainActor final class Player: ObservableObject {
+    static let shared = Player()
+
+    enum Repeat { case off, all, one }
+    @Published private(set) var queue: [QueueItem] = []
+    @Published private(set) var index = -1
+    @Published private(set) var playing = false
+    @Published private(set) var time: Double = 0
+    @Published private(set) var duration: Double = 0
+    @Published private(set) var peaks: [Float] = []
+    @Published var shuffle = false
+    @Published var repeatMode: Repeat = .off
+    @Published var volume: Float = 1 { didSet { av.volume = volume } }
+    @Published var error: String?
+
+    var current: QueueItem? { queue.indices.contains(index) ? queue[index] : nil }
+
+    private let av = AVPlayer()
+    private var tick: Any?
+    private var endObs: NSObjectProtocol?
+    private var order: [Int] = []
+    private var artwork: MPMediaItemArtwork?
+
+    init() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        av.automaticallyWaitsToMinimizeStalling = true
+        tick = av.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.time = t.seconds.isFinite ? t.seconds : 0
+                if let d = self.av.currentItem?.duration.seconds, d.isFinite, d > 0 { self.duration = d }
+                self.playing = self.av.timeControlStatus != .paused
+            }
+        }
+        endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
+            MainActor.assumeIsolated { guard let self, (n.object as? AVPlayerItem) === self.av.currentItem else { return }; self.ended() }
+        }
+        remote()
+    }
+
+    // MARK: queue
+
+    func play(_ items: [QueueItem], at i: Int = 0, shuffled: Bool = false) {
+        queue = items; shuffle = shuffled; makeOrder(start: i)
+        load(shuffled ? order.first ?? i : i)
+    }
+    func addToQueue(_ items: [QueueItem]) { if queue.isEmpty { play(items) } else { queue.append(contentsOf: items); makeOrder(start: index) } }
+    func playNext(_ items: [QueueItem]) { if queue.isEmpty { play(items) } else { queue.insert(contentsOf: items, at: index + 1); makeOrder(start: index) } }
+
+    private func makeOrder(start: Int) {
+        order = Array(queue.indices)
+        if shuffle { order.removeAll { $0 == start }; order.shuffle(); order.insert(start, at: 0) }
+    }
+
+    func toggle() { if current == nil { return }; if av.timeControlStatus == .paused { av.play() } else { av.pause() }; playing = av.timeControlStatus != .paused; nowPlaying() }
+    func pause() { av.pause(); playing = false; nowPlaying() }
+    func seek(_ s: Double) { av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); time = s; nowPlaying() }
+
+    func next() {
+        guard !queue.isEmpty else { return }
+        let p = order.firstIndex(of: index) ?? 0
+        if p + 1 < order.count { load(order[p + 1]) } else if repeatMode == .all { makeOrder(start: order.first ?? 0); load(order[0]) } else { pause(); seek(0) }
+    }
+    func previous() {
+        if time > 3 { seek(0); return }
+        let p = order.firstIndex(of: index) ?? 0
+        if p > 0 { load(order[p - 1]) } else { seek(0) }
+    }
+    private func ended() { if repeatMode == .one { seek(0); av.play() } else { next() } }
+
+    private func load(_ i: Int) {
+        guard queue.indices.contains(i) else { return }
+        index = i; time = 0; duration = 0; peaks = []; artwork = nil
+        let it = queue[i]
+        Task {
+            do {
+                let url = try await it.resolve()
+                guard current?.id == it.id else { return }
+                av.replaceCurrentItem(with: AVPlayerItem(url: url)); av.volume = volume; av.play(); playing = true; error = nil
+                nowPlaying(); loadArt(it); Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) }
+            } catch { self.error = error.localizedDescription; if queue.count > 1 { next() } }
+        }
+    }
+
+    // MARK: waveform (the mini player's and the Music Player's scrubber)
+
+    nonisolated private func makePeaks(_ url: URL, for id: String) async {
+        var local = url
+        if !url.isFileURL {
+            guard let (tmp, _) = try? await URLSession.shared.download(from: url) else { return }
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("peaks-" + UUID().uuidString + "." + (url.pathExtension.isEmpty ? "mp3" : url.pathExtension))
+            try? FileManager.default.moveItem(at: tmp, to: dst); local = dst
+        }
+        let p = Waveform.peaks(of: local, count: 160)
+        if !url.isFileURL { try? FileManager.default.removeItem(at: local) }
+        await MainActor.run { if self.current?.id == id { self.peaks = p } }
+    }
+
+    // MARK: lock screen and remote
+
+    private func loadArt(_ it: QueueItem) {
+        guard let u = it.art else { return }
+        Task {
+            guard let (d, _) = try? await URLSession.shared.data(from: u), let img = UIImage(data: d), current?.id == it.id else { return }
+            artwork = MPMediaItemArtwork(boundsSize: img.size) { _ in img }; nowPlaying()
+        }
+    }
+    private func nowPlaying() {
+        guard let it = current else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
+        var d: [String: Any] = [MPMediaItemPropertyTitle: it.title, MPMediaItemPropertyArtist: it.artist, MPMediaItemPropertyAlbumTitle: it.album,
+                                MPNowPlayingInfoPropertyElapsedPlaybackTime: time, MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0]
+        if duration > 0 { d[MPMediaItemPropertyPlaybackDuration] = duration }
+        if let artwork { d[MPMediaItemPropertyArtwork] = artwork }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = d
+    }
+    private func remote() {
+        let c = MPRemoteCommandCenter.shared()
+        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.av.play(); self?.playing = true; self?.nowPlaying() }; return .success }
+        c.pauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.pause() }; return .success }
+        c.togglePlayPauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.toggle() }; return .success }
+        c.nextTrackCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.next() }; return .success }
+        c.previousTrackCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.previous() }; return .success }
+        c.changePlaybackPositionCommand.addTarget { [weak self] e in
+            if let e = e as? MPChangePlaybackPositionCommandEvent { MainActor.assumeIsolated { self?.seek(e.positionTime) } }; return .success }
+    }
+}
+
+/// Peak levels of an audio file (for the waveform strips).
+enum Waveform {
+    static func peaks(of url: URL, count: Int) -> [Float] {
+        guard let f = try? AVAudioFile(forReading: url), f.length > 0,
+              let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: 65536) else { return [] }
+        let per = max(1, Int(f.length) / count); var out: [Float] = []; var cur: Float = 0; var n = 0
+        while f.framePosition < f.length {
+            do { try f.read(into: buf) } catch { break }
+            guard let ch = buf.floatChannelData else { break }
+            for i in 0..<Int(buf.frameLength) {
+                cur = max(cur, abs(ch[0][i])); n += 1
+                if n >= per { out.append(cur); cur = 0; n = 0 }
+            }
+        }
+        if n > 0 { out.append(cur) }
+        let m = out.max() ?? 1
+        return m > 0 ? out.map { $0 / m } : out
+    }
+}

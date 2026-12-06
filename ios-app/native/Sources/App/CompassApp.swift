@@ -1,0 +1,42 @@
+import SwiftUI
+
+@main
+struct CompassApp: App {
+    @StateObject private var auth = Auth.shared
+    @StateObject private var themes = ThemeStore.shared
+    @StateObject private var library = Library.shared
+    @StateObject private var player = Player.shared
+    @StateObject private var offline = Offline.shared
+    @StateObject private var mode = AppMode.shared
+    @Environment(\.scenePhase) private var phase
+
+    /// Arial everywhere, the system's own bars included (owner: no Apple font).
+    init() {
+        let nav = UINavigationBar.appearance()
+        nav.titleTextAttributes = [.font: UIFont(name: "Arial-BoldMT", size: 17) ?? .boldSystemFont(ofSize: 17)]
+        nav.largeTitleTextAttributes = [.font: UIFont(name: "Arial-BoldMT", size: 26) ?? .boldSystemFont(ofSize: 26)]
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: UIFont(name: "ArialMT", size: 17) ?? .systemFont(ofSize: 17)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont(name: "Arial-BoldMT", size: 14) ?? .boldSystemFont(ofSize: 14)], for: .normal)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if auth.user != nil { if mode.setupDone { RootView() } else { SetupView() } }
+                else if auth.restoring { themes.theme.ground.ignoresSafeArea() }
+                else { SignInView() }
+            }
+            .environment(\.theme, themes.theme)
+            .font(.compass(17))
+            .environmentObject(auth).environmentObject(themes).environmentObject(library).environmentObject(player).environmentObject(offline).environmentObject(mode)
+            .preferredColorScheme(themes.dark ? .dark : .light)
+            .tint(themes.theme.accent)
+            .task(id: auth.user?.uid) { await library.load(); if auth.user != nil { await Hub.shared.register() } }
+            // online status for friends (Compass Connect presence), and this phone among the account's devices
+            .onChange(of: phase) { _, p in
+                if p == .active { PresenceStore.shared.start() } else if p == .background { PresenceStore.shared.stop() } }
+            .onChange(of: auth.user?.uid) { _, u in
+                if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear() } else { PresenceStore.shared.start() } }
+        }
+    }
+}

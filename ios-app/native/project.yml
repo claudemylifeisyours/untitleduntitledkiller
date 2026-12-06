@@ -1,0 +1,52 @@
+# Compass Music Player for iPhone, native (SwiftUI). The Xcode project is made from this file on the Mac build machine:
+#   brew install xcodegen && xcodegen generate   (then open CompassMusicPlayer.xcodeproj)
+name: CompassMusicPlayer
+options:
+  bundleIdPrefix: com.compass
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  GLTFKit2:
+    url: https://github.com/warrenm/GLTFKit2
+    from: 0.5.11
+targets:
+  CompassMusicPlayer:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+    dependencies:
+      - package: GLTFKit2
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Compass Music Player
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: ""
+        UIBackgroundModes: [audio]
+        NSMicrophoneUsageDescription: Compass Music Player records with the microphone when you choose Record.
+        NSAppleMusicUsageDescription: Compass Music Player brings albums you own in your music library into your Library when you choose Import.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationQueriesSchemes: []
+        CompassAPI: $(COMPASS_API)
+        CompassFirebaseKey: $(COMPASS_FIREBASE_KEY)
+        CompassGoogleClientID: $(COMPASS_GOOGLE_CLIENT_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compass.musicplayer
+        PRODUCT_NAME: Compass Music Player
+        MARKETING_VERSION: "0.5.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_PREVIEWS: YES
+        COMPASS_API: https://compass-tokens.compassmusicplayer.workers.dev
+        COMPASS_FIREBASE_KEY: ""
+        COMPASS_GOOGLE_CLIENT_ID: ""

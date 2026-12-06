@@ -1,0 +1,754 @@
+import SwiftUI
+
+// MARK: - A profile as the Compass server sends it
+
+/// A Compass profile: your own (GET /v1/me/profile, profiles.js ownJson) or someone else's (GET /v1/u/:handle, the same
+/// card fields plus their counts). Every field is read leniently: a missing or unexpected value becomes empty instead of
+/// failing the whole profile.
+struct MyProfile: Codable, Equatable {
+    struct Counts: Codable, Equatable {
+        var followers = 0, following = 0, friends = 0, releases = 0, collection = 0
+        enum CodingKeys: String, CodingKey { case followers, following, friends, releases, collection }
+    }
+    var uid = ""
+    var handle: String?
+    var name = ""
+    var bio = ""
+    var location = ""
+    var website = ""
+    var avatar: String?
+    var banner: String?
+    var verified = false
+    var founder = false
+    var roles: [String] = []
+    var artist = ""
+    var joined: Double?
+    var counts = Counts()
+    /// Show my digital library on my profile (the profile field show_collection; on unless turned off).
+    var showCollection = true
+
+    enum CodingKeys: String, CodingKey { case uid, handle, name, bio, location, website, avatar, banner, verified, founder, roles, artist, joined, counts, showCollection = "show_collection" }
+
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        func s(_ k: CodingKeys) -> String { ((try? c.decodeIfPresent(String.self, forKey: k)) ?? nil) ?? "" }
+        func b(_ k: CodingKeys, _ dflt: Bool) -> Bool { ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? dflt }
+        uid = s(.uid); name = s(.name); bio = s(.bio); location = s(.location); website = s(.website); artist = s(.artist)
+        handle = (try? c.decodeIfPresent(String.self, forKey: .handle)) ?? nil
+        avatar = (try? c.decodeIfPresent(String.self, forKey: .avatar)) ?? nil
+        banner = (try? c.decodeIfPresent(String.self, forKey: .banner)) ?? nil
+        verified = b(.verified, false); founder = b(.founder, false); showCollection = b(.showCollection, true)
+        roles = ((try? c.decodeIfPresent([String].self, forKey: .roles)) ?? nil) ?? []
+        joined = (try? c.decodeIfPresent(Double.self, forKey: .joined)) ?? nil
+        if let n = try? c.nestedContainer(keyedBy: Counts.CodingKeys.self, forKey: .counts) {
+            func i(_ k: Counts.CodingKeys) -> Int { ((try? n.decodeIfPresent(Int.self, forKey: k)) ?? nil) ?? 0 }
+            counts = Counts(followers: i(.followers), following: i(.following), friends: i(.friends), releases: i(.releases), collection: i(.collection))
+        }
+    }
+
+    /// The roles as the desktop's card shows them: "Artist, Producer".
+    var roleLine: String { roles.filter { !$0.isEmpty }.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: ", ") }
+    /// A picture or cover path from the server ("/v1/…") as a full link; links that are already whole are kept.
+    static func link(_ p: String?) -> URL? {
+        guard let p, !p.isEmpty else { return nil }
+        if p.hasPrefix("http://") || p.hasPrefix("https://") { return URL(string: p) }
+        return API.url(p)
+    }
+}
+
+/// Loads your own profile and keeps the last copy on this phone, so the card at the top right shows at once.
+@MainActor final class ProfileStore: ObservableObject {
+    static let shared = ProfileStore()
+    @Published private(set) var profile: MyProfile?
+    @Published private(set) var loading = false
+    @Published private(set) var error: String?
+    private var forUid: String?
+    private var fetched = false
+
+    init() {
+        if let d = UserDefaults.standard.data(forKey: "profile.me"), let p = try? JSONDecoder().decode(MyProfile.self, from: d) { profile = p; forUid = p.uid }
+    }
+
+    struct Reply: Decodable { var profile: MyProfile }
+
+    /// Fetches the profile (always when `force`; otherwise once per account and launch).
+    func load(force: Bool = false) async {
+        guard let uid = Auth.shared.user?.uid else { clear(); return }
+        if forUid != nil && forUid != uid { profile = nil }
+        if !force, profile != nil, forUid == uid, fetched { return }
+        loading = true; defer { loading = false }
+        do {
+            let r: Reply = try await API.call("/v1/me/profile")
+            keep(r.profile, uid: uid); error = nil
+        } catch {
+            self.error = "The profile could not be loaded from the Compass server. " + error.localizedDescription
+        }
+    }
+
+    /// Show my digital library on my profile (PUT /v1/me/profile {show_collection}).
+    func setShowCollection(_ on: Bool) async throws {
+        guard let uid = Auth.shared.user?.uid else { return }
+        let r: Reply = try await API.call("/v1/me/profile", method: "PUT", body: ["show_collection": on])
+        keep(r.profile, uid: uid)
+    }
+
+    private func keep(_ p: MyProfile, uid: String) {
+        profile = p; forUid = uid; fetched = true
+        UserDefaults.standard.set(try? JSONEncoder().encode(p), forKey: "profile.me")
+    }
+
+    /// Signing out forgets the copy on this phone.
+    func clear() {
+        profile = nil; forUid = nil; fetched = false; error = nil
+        UserDefaults.standard.removeObject(forKey: "profile.me")
+    }
+}
+
+/// "@handle · Artist", as under the name on the desktop's card.
+private func handleLine(_ p: MyProfile?, loading: Bool) -> String {
+    guard let p else { return loading ? "Loading the profile" : "Compass account" }
+    var parts: [String] = [(p.handle ?? "").isEmpty ? "No username yet" : "@" + (p.handle ?? "")]
+    if !p.roleLine.isEmpty { parts.append(p.roleLine) }
+    return parts.joined(separator: " · ")
+}
+
+/// Your picture: the one on your Compass profile, or the account's own (Google) picture, or your initial, with the
+/// green online indicator while you are active (`status: false` leaves it off).
+struct ProfileAvatar: View {
+    var size: CGFloat
+    var status = true
+    @EnvironmentObject private var auth: Auth
+    @ObservedObject private var store = ProfileStore.shared
+    @ObservedObject private var presence = PresenceStore.shared
+    var body: some View {
+        let u = auth.user, p = store.profile
+        let photo = MyProfile.link(p?.avatar)?.absoluteString ?? u?.photo ?? ""
+        let name = (p?.name).flatMap { $0.isEmpty ? nil : $0 } ?? u?.name ?? (p?.handle ?? "")
+        Avatar(user: Auth.User(uid: u?.uid ?? "", email: u?.email ?? "", name: name, photo: photo), size: size)
+            .onlineStatus(status && presence.meOnline, size: size)
+    }
+}
+
+// MARK: - Activity status (presence.js)
+
+/// Your activity status and your friends' (the desktop's bh-presence), from the Compass server:
+///  - GET /v1/me/presence: { hidden, adminHidden, activity: { online, at, … } }. You are online while any device of
+///    yours reported in the last 2 minutes and you have not hidden your activity.
+///  - POST /v1/me/presence {kind, playing, dev}: this phone's report, about every 60 seconds while the app is open;
+///    {bye: true, dev} when it goes to the background.
+///  - Friends online: GET /v1/me/friends (mutual follows), then each friend's GET /v1/u/:handle `activity.online`.
+/// PLACEHOLDER before 1.0: presence.js accepts dev "desktop" or "web" only, so the phone reports as "web"; it needs
+/// "ios" in DEVS. And there is no route that counts friends online: /v1/me/friends should add `online: true`
+/// (presence.js onlineSet, as posts.js does for authors) so this needs one request instead of one per friend. This
+/// reads that field as soon as the worker sends it.
+@MainActor final class PresenceStore: ObservableObject {
+    static let shared = PresenceStore()
+    /// You are active (and have not hidden your activity): the green indicator on your picture.
+    @Published private(set) var meOnline = false
+    @Published private(set) var hidden = false
+    /// Friends in the app right now; nil until counted.
+    @Published private(set) var friendsOnline: Int?
+    private var loop: Task<Void, Never>?
+    private var friendsAt = Date.distantPast
+    private static let dev = "web"
+    private static let fanOutMax = 60
+
+    /// Call when the app becomes active (and after sign-in): reports now, then about every 60 seconds.
+    func start() {
+        guard loop == nil, Auth.shared.user != nil else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.report()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+    /// Call when the app goes to the background or the account signs out.
+    func stop(signedOut: Bool = false) {
+        loop?.cancel(); loop = nil
+        if !signedOut, Auth.shared.user != nil, !hidden { Task { _ = try? await API.json("/v1/me/presence", body: ["bye": true, "dev": Self.dev]) } }
+        if signedOut { meOnline = false; hidden = false; friendsOnline = nil; friendsAt = .distantPast }
+    }
+
+    /// Your own status as others see it (GET /v1/me/presence).
+    func refreshMe() async {
+        guard Auth.shared.user != nil, let j = try? await API.json("/v1/me/presence") else { return }
+        hidden = (j["hidden"] as? Bool ?? false) || (j["adminHidden"] as? Bool ?? false)
+        meOnline = !hidden && ((j["activity"] as? [String: Any])?["online"] as? Bool ?? false)
+    }
+
+    private func report() async {
+        guard Auth.shared.user != nil else { return }
+        if hidden { await refreshMe(); return }
+        var body: [String: Any] = ["kind": "library", "dev": Self.dev]
+        if Player.shared.playing { body["playing"] = true }
+        guard let j = try? await API.json("/v1/me/presence", body: body) else { await refreshMe(); return }
+        if j["stored"] as? Bool == false {
+            hidden = (j["hidden"] as? Bool ?? false) || (j["adminHidden"] as? Bool ?? false)
+            meOnline = false
+        } else { meOnline = !hidden }
+    }
+
+    /// Counts friends online (at most once a minute unless `force`).
+    func refreshFriends(force: Bool = false) async {
+        guard Auth.shared.user != nil, force || friendsAt.timeIntervalSinceNow < -60 else { return }
+        friendsAt = Date()
+        guard let j = try? await API.json("/v1/me/friends"), let list = j["friends"] as? [[String: Any]] else { friendsAt = .distantPast; return }
+        if list.contains(where: { $0["online"] != nil }) { friendsOnline = list.filter { $0["online"] as? Bool == true }.count; return }
+        let handles = list.compactMap { $0["handle"] as? String }.filter { !$0.isEmpty }.prefix(Self.fanOutMax)
+        let n = await withTaskGroup(of: Bool.self) { g -> Int in
+            for h in handles {
+                g.addTask {
+                    let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
+                    guard let p = try? await API.json("/v1/u/" + enc) else { return false }
+                    return (p["activity"] as? [String: Any])?["online"] as? Bool ?? false
+                }
+            }
+            var c = 0; for await on in g where on { c += 1 }; return c
+        }
+        friendsOnline = n
+    }
+}
+
+/// The online indicator, as on the desktop (.pres-dot.adot): a green dot (#22b455) on the picture's bottom-right edge,
+/// about 22% of its size, ringed in the panel colour. On the phone it also breathes: a soft green halo grows out of it
+/// and fades, every 1.8 seconds (still when Reduce Motion is on).
+struct AvatarStatus: View {
+    var size: CGFloat
+    @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var pulse = false
+    private static let green = Color(hex: 0x22b455)
+    var body: some View {
+        let d = max(9, size * 0.22), ring = size >= 80 ? 3.0 : 2.0
+        ZStack {
+            if !still {
+                Circle().fill(Self.green.opacity(0.55))
+                    .frame(width: d, height: d)
+                    .scaleEffect(pulse ? 2.1 : 1)
+                    .opacity(pulse ? 0 : 0.9)
+            }
+            Circle().fill(Self.green)
+                .frame(width: d, height: d)
+                .padding(ring)
+                .background(Circle().fill(t.clear ? t.solid : t.panel))
+        }
+        .onAppear { guard !still else { return }; withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true } }
+        .allowsHitTesting(false)
+        .accessibilityLabel("Online")
+    }
+}
+
+extension View {
+    /// Puts the online indicator on a round picture of this size while `online`.
+    func onlineStatus(_ online: Bool, size: CGFloat) -> some View {
+        overlay(alignment: .bottomTrailing) {
+            if online { AvatarStatus(size: size).offset(x: size * 0.04, y: size * 0.04).transition(.scale.combined(with: .opacity)) }
+        }
+        .animation(.spring(duration: 0.3), value: online)
+    }
+}
+
+/// The red seal for Compass's founders (the phone web app's whoB: "Founder of Compass").
+struct FounderSeal: View {
+    var size: CGFloat = 18
+    var body: some View {
+        Image(systemName: "checkmark.seal.fill").font(.system(size: size)).foregroundStyle(Color(hex: 0xff3b30)).accessibilityLabel("Founder of Compass")
+    }
+}
+
+// MARK: - The card (drops down from the avatar, top right)
+
+/// The account card, as on the desktop (acctPop): your picture (with the green indicator while you are active), your
+/// name in bold, "@handle · Artist" under it, three tiles (owner: friends online, followers, following), then Profile
+/// and Settings. A floating island on a solid base, 300 pt wide.
+/// LibraryView shows it under the avatar with a tap-outside backdrop.
+struct ProfileCard: View {
+    var openProfile: () -> Void
+    var openSettings: () -> Void
+    @EnvironmentObject private var auth: Auth
+    @ObservedObject private var store = ProfileStore.shared
+    @ObservedObject private var presence = PresenceStore.shared
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                ProfileAvatar(size: 54)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text(displayName).font(.compass(18, .bold)).foregroundStyle(t.ink).lineLimit(1).minimumScaleFactor(0.75)
+                        if store.profile?.founder == true { FounderSeal(size: 15) } else if store.profile?.verified == true { VerifiedSeal(size: 15) }
+                    }
+                    Text(handleLine(store.profile, loading: store.loading))
+                        .font(.compass(14.5)).foregroundStyle(t.ink3).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+
+            HStack(spacing: 8) {
+                StatTile(value: presence.friendsOnline, label: "friends online", compact: true)
+                StatTile(value: store.profile?.counts.followers, label: store.profile?.counts.followers == 1 ? "follower" : "followers", compact: true)
+                StatTile(value: store.profile?.counts.following, label: "following", compact: true)
+            }
+
+            HStack(spacing: 10) {
+                Button(action: openProfile) {
+                    Text("Profile").font(.compass(16, .bold)).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.key)
+                Button(action: openSettings) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "gearshape").font(.system(size: 15, weight: .semibold))
+                        Text("Settings").font(.compass(16, .bold))
+                    }.frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.key)
+            }
+        }
+        .padding(16)
+        .frame(width: 300)
+        .island(20)
+        .shadow(color: .black.opacity(t.dark ? 0.45 : 0.18), radius: 24, y: 12)
+        .task(id: auth.user?.uid) {
+            await store.load(force: true)
+            await presence.refreshMe()
+            await presence.refreshFriends() // one request per friend until the worker counts them: last
+        }
+    }
+
+    private var displayName: String {
+        if let n = store.profile?.name, !n.isEmpty { return n }
+        if let n = auth.user?.name, !n.isEmpty { return n }
+        return "Signed in"
+    }
+}
+
+// MARK: - The privacy setting
+
+/// Settings: "Show my digital library on my profile" (on by default). Kept on the account as the profile field
+/// show_collection; when it is off, other people see only how many digital albums you own (GET /v1/u/:handle/collection
+/// answers hidden: true with the count).
+struct PublicLibrarySetting: View {
+    @ObservedObject private var store = ProfileStore.shared
+    @State private var on = true
+    @State private var busy = false
+    @State private var error: String?
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { on }, set: { save($0) })) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Show my digital library on my profile").font(.compass(17))
+                    Text("Albums you own from the Compass Store. When this is off, other people see only how many you own.")
+                        .font(.compass(13.5)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(busy || store.profile == nil)
+            if let error { Text(error).font(.compass(14)).foregroundStyle(t.danger) }
+        }
+        .task { await store.load(); on = store.profile?.showCollection ?? true }
+        .onChange(of: store.profile?.showCollection) { _, v in if !busy, let v { on = v } }
+    }
+
+    private func save(_ v: Bool) {
+        let was = on
+        on = v; busy = true; error = nil
+        Task {
+            do { try await store.setShowCollection(v) }
+            catch { on = was; self.error = "The setting could not be saved. " + error.localizedDescription }
+            busy = false
+        }
+    }
+}
+
+// MARK: - The digital library (verified albums from the Compass Store)
+
+/// One album in a digital library: the square cover, the title with the green seal, the artist, "N songs" and the year.
+struct DigitalTile: Identifiable, Hashable {
+    var id: String
+    var title: String
+    var artist: String
+    var cover: URL?
+    var songs: Int?
+    var year: String?
+}
+
+/// One page of GET /v1/u/:handle/collection (and the first page inside GET /v1/u/:handle).
+private struct CollectionItem: Decodable {
+    var release: String
+    var title: String?
+    var artist: String?
+    var cover: String?
+    var acquired: Double?
+    // PLACEHOLDER before 1.0: collectionPage (profiles.js) sends no song count and no release year; it needs
+    // `songs` (the release's track count) and `year` (or the release date) per item. Until then a tile of someone
+    // else's library shows the artist only. Read here as soon as the worker sends them.
+    var songs: Int?
+    var year: String?
+    var tile: DigitalTile { DigitalTile(id: release, title: title ?? "Album", artist: artist ?? "", cover: MyProfile.link(cover), songs: songs, year: year) }
+}
+
+/// The grid: 4 columns on a wide screen; on the iPhone as many columns as fit at about 100 pt a tile, never fewer than 3.
+struct DigitalLibraryGrid: View {
+    var tiles: [DigitalTile]
+    @Environment(\.horizontalSizeClass) private var size
+    @State private var width: CGFloat = 0
+    private let gap: CGFloat = 12
+
+    var body: some View {
+        let n = size == .regular ? 4 : max(3, Int((width + gap) / (100 + gap)))
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: n), alignment: .leading, spacing: 16) {
+            ForEach(tiles) { DigitalTileView(tile: $0) }
+        }
+        .background(GeometryReader { g in
+            Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w }
+        })
+    }
+}
+
+struct DigitalTileView: View {
+    var tile: DigitalTile
+    @Environment(\.theme) private var t
+    private let titleSize: CGFloat = 14.5
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+                .overlay { Cover(url: tile.cover) }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.08)))
+                .padding(.bottom, 5)
+            title.lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            if !tile.artist.isEmpty {
+                Text(tile.artist).font(.compass(13)).foregroundStyle(t.ink2).lineLimit(1)
+            }
+            if !meta.isEmpty {
+                Text(meta).font(.compass(12.5)).foregroundStyle(t.ink3).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([tile.title + ", verified album", tile.artist, meta].filter { !$0.isEmpty }.joined(separator: ", "))
+    }
+
+    /// The title in bold with the green seal right after the last word, on the same line. The seal is set a little
+    /// smaller than the text and lifted so its middle sits on the middle of Arial's capitals (cap height 0.716 em;
+    /// SF Symbols centre on about 0.35 em of their own size), instead of sinking toward the baseline.
+    private var title: Text {
+        let k: CGFloat = 0.86
+        let lift = (0.358 - 0.3525 * k) * titleSize
+        let seal = Text(Image(systemName: "checkmark.seal.fill"))
+            .font(.system(size: titleSize * k, weight: .semibold))
+            .foregroundStyle(Color(hex: 0x2fcf4f))
+            .baselineOffset(lift)
+        let name = Text(tile.title).font(.compass(titleSize, .bold)).foregroundStyle(t.ink)
+        return Text("\(name)\u{00A0}\(seal)") // a no-break space: the seal never wraps onto a line of its own
+    }
+
+    private var meta: String {
+        var p: [String] = []
+        if let n = tile.songs { p.append(n == 1 ? "1 song" : "\(n) songs") }
+        if let y = tile.year, !y.isEmpty { p.append(y) }
+        return p.joined(separator: " · ")
+    }
+}
+
+// MARK: - The profile page (a sheet)
+
+/// A profile page: yours (`ProfileView()`), or someone else's by username (`ProfileView(handle:)`).
+/// Picture, name, @handle, roles, followers, following and releases, the Digital library (verified albums from the
+/// Compass Store, never projects or local albums), details, and on your own, Sign out.
+/// PLACEHOLDER before 1.0: editing the profile (name, username, picture, bio, roles) is only on the computer and the
+/// phone web app for now; this page shows it and does not change it.
+struct ProfileView: View {
+    /// Someone else's account id. The Compass server opens other profiles by username only (GET /v1/u/:handle), so a
+    /// uid alone is shown as unavailable unless it is your own.
+    /// PLACEHOLDER before 1.0: a route that opens a profile by uid (for example GET /v1/uid/:uid, answering like
+    /// GET /v1/u/:handle) is needed for that.
+    var uid: String? = nil
+    /// Someone else's username (with or without the @).
+    var handle: String? = nil
+
+    @EnvironmentObject private var auth: Auth
+    @EnvironmentObject private var lib: Library
+    @ObservedObject private var store = ProfileStore.shared
+    @ObservedObject private var presence = PresenceStore.shared
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+    @State private var askSignOut = false
+
+    // someone else's profile
+    @State private var other: MyProfile?
+    @State private var otherTiles: [DigitalTile] = []
+    @State private var otherNext: String?
+    @State private var otherHidden = false
+    @State private var otherLimited = false
+    @State private var otherOnline = false
+    @State private var otherError: String?
+    @State private var otherLoading = false
+    @State private var moreLoading = false
+
+    init(uid: String? = nil, handle: String? = nil) { self.uid = uid; self.handle = handle }
+
+    private var wantedHandle: String? {
+        guard let h = handle?.trimmingCharacters(in: .whitespaces), !h.isEmpty else { return nil }
+        return h.hasPrefix("@") ? String(h.dropFirst()) : h
+    }
+    private var isMe: Bool {
+        if let u = uid, !u.isEmpty, u != auth.user?.uid { return false }
+        if let h = wantedHandle, h.lowercased() != (store.profile?.handle ?? "").lowercased() { return false }
+        return true
+    }
+    private var profile: MyProfile? { isMe ? store.profile : other }
+    private var loading: Bool { isMe ? store.loading : otherLoading }
+    private var loadError: String? { isMe ? store.error : otherError }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    header
+                    if let e = loadError, profile == nil {
+                        Text(e).font(.compass(15)).foregroundStyle(t.danger).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+                        Button("Try again") { Task { await reload() } }.buttonStyle(.key)
+                    }
+                    if let p = profile {
+                        section("On Compass") {
+                            HStack(spacing: 8) {
+                                StatTile(value: p.counts.followers, label: p.counts.followers == 1 ? "follower" : "followers")
+                                StatTile(value: p.counts.following, label: "following")
+                                StatTile(value: p.counts.releases, label: p.counts.releases == 1 ? "release" : "releases")
+                            }
+                        }
+                        digitalLibrary(p)
+                        if !details(p).isEmpty { detailsList(p) }
+                    }
+                    if isMe { signOutKey }
+                }
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 30)
+            }
+            .refreshable { await reload() }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(isMe ? "Profile" : (profile?.handle).map { "@" + $0 } ?? "Profile").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
+            .confirmationDialog("Sign out of your Compass account?", isPresented: $askSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { signOut() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Your library stays in your Compass account. Songs saved on this phone for offline listening stay on this phone.")
+            }
+        }
+        .task(id: (uid ?? "") + "|" + (handle ?? "") + "|" + (auth.user?.uid ?? "")) { await reload() }
+    }
+
+    // MARK: parts
+
+    private var header: some View {
+        let p = profile
+        return VStack(spacing: 8) {
+            ZStack(alignment: .bottom) {
+                if let b = MyProfile.link(p?.banner) {
+                    Cover(url: b).frame(height: 130).frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(.bottom, 48)
+                }
+                Group {
+                    if isMe { ProfileAvatar(size: 96, status: false) }
+                    else { Avatar(user: Auth.User(uid: p?.uid ?? "", email: "", name: p?.name.isEmpty == false ? p!.name : (p?.handle ?? "?"), photo: MyProfile.link(p?.avatar)?.absoluteString ?? ""), size: 96) }
+                }
+                .overlay(Circle().stroke(t.panel, lineWidth: 4))
+                .onlineStatus(isMe ? presence.meOnline : otherOnline, size: 96) // over the ring, as on the desktop
+            }
+            HStack(spacing: 6) {
+                Text(name).font(.compass(26, .bold)).foregroundStyle(t.ink).multilineTextAlignment(.center)
+                if p?.founder == true { FounderSeal(size: 20) } else if p?.verified == true { VerifiedSeal(size: 20) }
+            }
+            Text(handleLine(p, loading: loading)).font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+            if let a = p?.artist, !a.isEmpty, a != name {
+                Text("Artist name: " + a).font(.compass(15)).foregroundStyle(t.ink3)
+            }
+            if let bio = p?.bio, !bio.isEmpty {
+                Text(bio).font(.compass(16)).foregroundStyle(t.ink).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+            }
+            if !isMe && otherLimited {
+                Text("This profile is private.").font(.compass(15)).foregroundStyle(t.ink3).padding(.top, 4)
+            }
+            if loading && p == nil { ProgressView().padding(.top, 6) }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var name: String {
+        if let n = profile?.name, !n.isEmpty { return n }
+        if isMe, let n = auth.user?.name, !n.isEmpty { return n }
+        if let h = profile?.handle, !h.isEmpty { return h }
+        return "Profile"
+    }
+
+    /// Verified albums from the Compass Store only. Yours: the albums this account owns (Library.owned, with their song
+    /// counts). Someone else's: GET /v1/u/:handle (first 20) then /collection pages, unless they turned it off.
+    @ViewBuilder private func digitalLibrary(_ p: MyProfile) -> some View {
+        let tiles = isMe ? lib.owned.map { o in DigitalTile(id: o.id, title: o.title, artist: o.artist, cover: lib.coverURL(o), songs: o.songs.count, year: nil) } : otherTiles
+        // PLACEHOLDER before 1.0: GET /v1/tokens sends no release year for an owned album; the tiles show it once it does.
+        section("Digital library") {
+            VStack(alignment: .leading, spacing: 12) {
+                if isMe && !p.showCollection {
+                    Text("Only you can see this. Other people see how many albums you own. Change this in Settings.")
+                        .font(.compass(14)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+                }
+                if !isMe && (otherHidden || otherLimited) {
+                    Text(p.counts.collection == 1 ? "1 verified album. This digital library is not shown publicly."
+                                                  : "\(p.counts.collection) verified albums. This digital library is not shown publicly.")
+                        .font(.compass(15)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+                } else if tiles.isEmpty {
+                    Text(isMe ? "Albums you buy in the Compass Store appear here." : "No verified albums yet.")
+                        .font(.compass(15)).foregroundStyle(t.ink3)
+                } else {
+                    DigitalLibraryGrid(tiles: tiles)
+                    if !isMe, otherNext != nil {
+                        Button { Task { await loadMore() } } label: {
+                            Group { if moreLoading { ProgressView() } else { Text("Show more").font(.compass(16, .bold)) } }.frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.key).disabled(moreLoading)
+                    }
+                }
+            }
+        }
+    }
+
+    private func detailsList(_ p: MyProfile) -> some View {
+        section("Details") {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(details(p).enumerated()), id: \.offset) { i, d in
+                    if i > 0 { Rectangle().fill(t.line).frame(height: 1) }
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(d.0).font(.compass(15)).foregroundStyle(t.ink3)
+                        Spacer(minLength: 8)
+                        Text(d.1).font(.compass(16, .bold)).foregroundStyle(t.ink).multilineTextAlignment(.trailing).textSelection(.enabled)
+                    }.padding(.vertical, 11)
+                }
+            }
+            .padding(.horizontal, 14).slot(14)
+        }
+    }
+
+    private var signOutKey: some View {
+        VStack(spacing: 10) {
+            Button { askSignOut = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 16, weight: .semibold))
+                    Text("Sign out").font(.compass(17, .bold))
+                }
+                .foregroundStyle(t.danger).frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.key)
+            if let e = auth.user?.email, !e.isEmpty {
+                Text("Signed in as " + e).font(.compass(14)).foregroundStyle(t.ink3).frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    private func details(_ p: MyProfile) -> [(String, String)] {
+        var d: [(String, String)] = []
+        if !p.location.isEmpty { d.append(("Location", p.location)) }
+        if !p.website.isEmpty { d.append(("Website", p.website)) }
+        if p.counts.friends > 0 { d.append(("Friends", p.counts.friends.formatted())) }
+        if let j = p.joined, j > 0 {
+            d.append(("Joined", Date(timeIntervalSince1970: j / 1000).formatted(.dateTime.month(.wide).year())))
+        }
+        return d
+    }
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.compass(15, .bold)).foregroundStyle(t.ink3).padding(.leading, 4)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: loading
+
+    private func reload() async {
+        if isMe { await store.load(force: true); await presence.refreshMe(); return }
+        guard let h = wantedHandle else {
+            otherError = "This profile cannot be opened yet: the Compass server opens profiles by username only."
+            return
+        }
+        otherLoading = true; defer { otherLoading = false }
+        do {
+            let data = try await API.raw("/v1/u/" + (h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h))
+            other = try JSONDecoder().decode(MyProfile.self, from: data)
+            let x = try JSONDecoder().decode(PublicExtras.self, from: data)
+            otherTiles = (x.collection ?? []).map(\.tile)
+            otherNext = x.collectionNext
+            otherHidden = x.collectionHidden ?? false
+            otherLimited = x.limited ?? false
+            otherOnline = x.activity?.online ?? false
+            otherError = nil
+        } catch {
+            otherError = "The profile could not be loaded from the Compass server. " + error.localizedDescription
+        }
+    }
+
+    private func loadMore() async {
+        guard let h = other?.handle ?? wantedHandle, let next = otherNext else { return }
+        moreLoading = true; defer { moreLoading = false }
+        let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
+        let cur = next.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? next
+        do {
+            let page: CollectionPage = try await API.call("/v1/u/\(enc)/collection?limit=50&cursor=\(cur)")
+            if page.hidden == true { otherHidden = true; otherNext = nil; return }
+            let have = Set(otherTiles.map(\.id))
+            otherTiles += (page.items ?? []).map(\.tile).filter { !have.contains($0.id) }
+            otherNext = page.next
+        } catch {
+            otherError = "More albums could not be loaded. " + error.localizedDescription
+        }
+    }
+
+    private struct PublicExtras: Decodable {
+        var collection: [CollectionItem]?
+        var collectionNext: String?
+        var collectionHidden: Bool?
+        var limited: Bool?
+        var activity: Activity?
+        struct Activity: Decodable { var online: Bool? }
+    }
+    private struct CollectionPage: Decodable {
+        var hidden: Bool?
+        var items: [CollectionItem]?
+        var next: String?
+    }
+
+    private func signOut() {
+        PresenceStore.shared.stop(signedOut: true)
+        ProfileStore.shared.clear()
+        auth.signOut()
+        dismiss()
+    }
+}
+
+/// A number with its label, in a slot. nil: not counted yet (a dash).
+struct StatTile: View {
+    var value: Int?
+    var label: String
+    var compact = false
+    @Environment(\.theme) private var t
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(value?.formatted() ?? "–").font(.compass(compact ? 20 : 22, .bold)).foregroundStyle(t.ink).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.compass(compact ? 12.5 : 13)).foregroundStyle(t.ink3).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: compact ? 60 : 66)
+        .padding(.horizontal, 4).padding(.vertical, 6)
+        .slot(12)
+        .accessibilityElement(children: .combine)
+    }
+}

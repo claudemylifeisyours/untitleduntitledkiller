@@ -1,0 +1,138 @@
+import SwiftUI
+import SceneKit
+
+/// An album's cover as its real case when it has one (CaseModels), else the flat cover. The flat cover shows while the
+/// model loads, so nothing is ever blank.
+struct AlbumArt3D: View {
+    var ref: AlbumRef
+    var fmt: CaseModels.Fmt = .cd
+    var art: URL?
+    var turning = false
+    /// Shows the 3D/Flat switch in the corner once a real case is found (owner: never for a case the app would make).
+    var showSwitch = false
+    @AppStorage private var flat: Bool
+    @State private var scene: SCNScene?
+    init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false) {
+        self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch
+        _flat = AppStorage(wrappedValue: false, "cover.flat." + ref.id)
+    }
+    var body: some View {
+        ZStack {
+            if let scene, !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
+            else {
+                Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.1)))
+                    .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil { CoverModeSwitch(id: ref.id).offset(x: 6, y: 14) } }
+        .animation(.easeOut(duration: 0.35), value: scene != nil && !flat)
+        .task(id: ref.id + fmt.rawValue) { scene = nil; scene = await CaseModels.shared.scene(ref, fmt) }
+    }
+}
+
+/// The real case in 3D, centred and floating, as on the desktop and the TV: it hovers, sways a little, turns slowly while
+/// its music plays, and follows a drag (then settles back).
+/// Phone quality (owner): 2× antialiasing, 30 frames a second, no shadows, and nothing drawn while it is off screen.
+struct CaseView: UIViewRepresentable {
+    var scene: SCNScene
+    var turning = false
+
+    func makeUIView(context: Context) -> SCNView {
+        let v = SCNView(frame: .zero)
+        v.backgroundColor = .clear
+        v.antialiasingMode = .multisampling2X
+        v.preferredFramesPerSecond = 30
+        v.autoenablesDefaultLighting = false
+        v.isJitteringEnabled = false
+        v.allowsCameraControl = false
+        v.scene = context.coordinator.stage(scene)
+        v.pointOfView = context.coordinator.camera
+        v.isPlaying = true
+        v.addGestureRecognizer(UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:))))
+        return v
+    }
+
+    func updateUIView(_ v: SCNView, context: Context) {
+        if context.coordinator.source !== scene { v.scene = context.coordinator.stage(scene); v.pointOfView = context.coordinator.camera }
+        context.coordinator.turn(turning)
+    }
+
+    static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject {
+        let camera = SCNNode()
+        var model: SCNNode?
+        var source: SCNScene?
+        private let spin = SCNNode()   // drag and slow turn
+        private let hover = SCNNode()  // up and down
+        private var turningNow = false
+
+        /// The model in a fresh stage: centred on its own middle, sized to fill the view, lit softly from the front.
+        func stage(_ s: SCNScene) -> SCNScene {
+            let stage = SCNScene(); source = s
+            let m = s.rootNode.clone()
+            let (lo, hi) = m.boundingBox
+            let size = SCNVector3(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
+            m.pivot = SCNMatrix4MakeTranslation((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
+            let r = max(size.x, size.y, 0.001)
+            m.scale = SCNVector3(2 / r, 2 / r, 2 / r)       // the case's long side is 2 units
+            spin.childNodes.forEach { $0.removeFromParentNode() }
+            hover.childNodes.forEach { $0.removeFromParentNode() }
+            spin.eulerAngles = SCNVector3(0.06, 0, 0)
+            spin.addChildNode(m); hover.addChildNode(spin)
+            stage.rootNode.addChildNode(hover)
+            model = m
+            // float up and down (owner: centred, hovering)
+            hover.removeAllActions()
+            let up = SCNAction.moveBy(x: 0, y: 0.06, z: 0, duration: 2.2); up.timingMode = .easeInEaseOut
+            hover.runAction(.repeatForever(.sequence([up, up.reversed()])))
+            // camera: framed so the case fills the view with a little room
+            let cam = SCNCamera(); cam.fieldOfView = 28; cam.zNear = 0.1; cam.zFar = 50
+            camera.camera = cam; camera.position = SCNVector3(0, 0, 4.9)
+            stage.rootNode.addChildNode(camera)
+            // light: soft ambient plus a key light from the top left, a fill from the right, no shadows
+            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 520
+            let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900; key.eulerAngles = SCNVector3(-0.5, -0.6, 0)
+            let fill = SCNNode(); fill.light = SCNLight(); fill.light!.type = .directional; fill.light!.intensity = 380; fill.eulerAngles = SCNVector3(-0.2, 0.9, 0)
+            [amb, key, fill].forEach { $0.light!.castsShadow = false; stage.rootNode.addChildNode($0) }
+            stage.lightingEnvironment.contents = UIColor(white: 0.55, alpha: 1)
+            stage.lightingEnvironment.intensity = 1.2
+            turningNow = false; sway()
+            return stage
+        }
+
+        /// While its music plays the case turns slowly; otherwise it sways a little, front on.
+        func turn(_ on: Bool) {
+            guard on != turningNow else { return }
+            turningNow = on
+            spin.removeAction(forKey: "move")
+            if on { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") }
+            else { settle() }
+        }
+
+        private func sway() {
+            let a = SCNAction.rotateTo(x: 0.06, y: 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); a.timingMode = .easeInEaseOut
+            let b = SCNAction.rotateTo(x: 0.06, y: -0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); b.timingMode = .easeInEaseOut
+            spin.runAction(.repeatForever(.sequence([a, b])), forKey: "move")
+        }
+        private func settle() {
+            let back = SCNAction.rotateTo(x: 0.06, y: 0, z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
+            spin.runAction(.sequence([back, .run { [weak self] _ in DispatchQueue.main.async { if self?.turningNow == false { self?.sway() } } }]), forKey: "move")
+        }
+
+        @objc func pan(_ g: UIPanGestureRecognizer) {
+            switch g.state {
+            case .began: spin.removeAction(forKey: "move")
+            case .changed:
+                let d = g.translation(in: g.view); g.setTranslation(.zero, in: g.view)
+                spin.eulerAngles.y += Float(d.x) * 0.012
+                spin.eulerAngles.x = max(-0.6, min(0.6, spin.eulerAngles.x + Float(d.y) * 0.008))
+            default:
+                if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { settle() }
+            }
+        }
+    }
+}

@@ -1,0 +1,199 @@
+import Foundation
+
+/// The cloud library list the desktop app writes (GET /v1/cloud/library). Only the fields the phone uses are read;
+/// everything else in the file is left alone (the phone never writes the list: it sends edits, see `Edits`).
+struct CloudLibrary: Decodable {
+    var cols: [Col] = []
+    var tracks: [Track] = []
+    var empty: Bool? = nil
+
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        empty = try? c.decode(Bool.self, forKey: .empty)
+        cols = ((try? c.decode([Lossy<Col>].self, forKey: .cols)) ?? []).compactMap(\.value)
+        tracks = ((try? c.decode([Lossy<Track>].self, forKey: .tracks)) ?? []).compactMap(\.value)
+    }
+    enum K: String, CodingKey { case cols, tracks, empty }
+}
+
+/// A project, a local album or a folder in the Library.
+struct Col: Decodable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var type: String?          // album, ep, mixtape, single
+    var kind: String?          // "folder" for folders
+    var tracks: [String]       // track ids, in order
+    var cuts: [String]
+    var inst: [String]
+    var discs: [Disc]?
+    var discOf: [String: String]?
+    var cover: String?         // cover id: the file is art:<cover>
+    var artists: [String]
+    var mine: Bool?            // a local album (made from the person's own files), not a project
+    var pinned: Bool?
+    var archived: Bool?
+    var parent: String?        // the folder it is in
+    var kids: [String]         // a folder's projects
+    var created: Double?
+    var targetDate: String?
+    var desc: String?
+    var meta: [String: String]?
+    var co: CoInfo?            // a collab project
+    var publishedFrom: String? // a local album published from a project (the desktop's Publish)
+    var fromProject: String?
+    /// The desktop sent this project's vinyl 3D model (cd3dv:<id>): its version stamp. nil: no saved vinyl.
+    var vinyl3d: String?
+    /// "vinyl" or "cd": which one the Music Player shows first (Project details on the computer).
+    var mainFmt: String?
+
+    struct Disc: Decodable, Hashable { var id: String; var name: String? }
+    struct CoInfo: Decodable, Hashable { var id: String? }
+
+    var isFolder: Bool { type == "folder" || kind == "folder" }
+    var isCollab: Bool { co != nil }
+    var isLocalAlbum: Bool { mine == true }
+    /// A quick album (owner): dropped in with Import Album (or from iTunes), not published from a project. A flat cover
+    /// only, never a 3D case; to change it any way you like, Convert to project first.
+    var isQuickAlbum: Bool { isLocalAlbum && publishedFrom == nil && fromProject == nil }
+    var artistLine: String { artists.joined(separator: ", ") }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = (try? c.decode(String.self, forKey: .name)) ?? "Untitled project"
+        type = try? c.decode(String.self, forKey: .type)
+        kind = try? c.decode(String.self, forKey: .kind)
+        tracks = (try? c.decode([String].self, forKey: .tracks)) ?? []
+        cuts = (try? c.decode([String].self, forKey: .cuts)) ?? []
+        inst = (try? c.decode([String].self, forKey: .inst)) ?? []
+        discs = try? c.decode([Disc].self, forKey: .discs)
+        discOf = try? c.decode([String: String].self, forKey: .discOf)
+        cover = try? c.decode(String.self, forKey: .cover)
+        artists = (try? c.decode([String].self, forKey: .artists)) ?? []
+        mine = try? c.decode(Bool.self, forKey: .mine)
+        pinned = try? c.decode(Bool.self, forKey: .pinned)
+        archived = try? c.decode(Bool.self, forKey: .archived)
+        parent = try? c.decode(String.self, forKey: .parent)
+        kids = (try? c.decode([String].self, forKey: .kids)) ?? []
+        created = try? c.decode(Double.self, forKey: .created)
+        vinyl3d = (try? c.decode(String.self, forKey: .vinyl3d)) ?? (try? c.decode(Double.self, forKey: .vinyl3d)).map { String($0) }
+        mainFmt = try? c.decode(String.self, forKey: .mainFmt)
+        targetDate = try? c.decode(String.self, forKey: .targetDate)
+        desc = try? c.decode(String.self, forKey: .desc)
+        meta = try? c.decode([String: String].self, forKey: .meta)
+        co = try? c.decode(CoInfo.self, forKey: .co)
+        publishedFrom = try? c.decode(String.self, forKey: .publishedFrom)
+        fromProject = try? c.decode(String.self, forKey: .fromProject)
+    }
+    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt }
+}
+
+/// A song in the cloud library. Its file is <id>, or the active version's id (t.ver); the small streaming copy is s:<that>.
+struct Track: Decodable, Identifiable, Hashable {
+    var id: String
+    var title: String
+    var artist: String
+    var ext: String
+    var dur: Double
+    var size: Double
+    var added: Double
+    var bpm: Double?
+    var key: String?
+    var status: String?        // demo, unmixed, final
+    var lyrics: String?
+    var meta: Meta?
+    var versions: [Version]
+    var ver: String?
+    var from: String?          // who it came from (source tag)
+    var instOf: [String]       // this is the instrumental of these songs (linkInst)
+    var daw: DAW?              // the DAW project it's linked to on the computer (t.links[t.linkDef])
+    var src: Source?           // the Untitled / SoundCloud link it was added from
+
+    struct DAW: Hashable { var id: String; var file: String
+        static let names = ["fl": "FL Studio", "ableton": "Ableton Live", "logic": "Logic Pro", "studioone": "Studio One", "reaper": "REAPER", "cubase": "Cubase", "bitwig": "Bitwig Studio", "protools": "Pro Tools", "reason": "Reason", "garageband": "GarageBand"]
+        var name: String { Self.names[id] ?? id } }
+    struct Source: Decodable, Hashable { var url: String; var site: String
+        var name: String { site == "soundcloud" ? "SoundCloud" : "Untitled" } }
+    private struct Link: Decodable { var daw: String?; var path: String?; var file: String? }
+
+    struct Version: Decodable, Hashable, Identifiable { var id: String; var name: String?; var ext: String?; var dur: Double?; var added: Double? }
+    struct Meta: Decodable, Hashable { var genre: String?; var year: String?; var isrc: String?; var label: String?; var copyright: String?; var explicit: Bool? }
+
+    /// The file that plays: the active version when it is one of the versions, else the original.
+    var fileKey: String { if let v = ver, versions.contains(where: { $0.id == v }) { return v }; return id }
+    var explicit: Bool { meta?.explicit == true }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = (try? c.decode(String.self, forKey: .title)) ?? "Untitled"
+        artist = (try? c.decode(String.self, forKey: .artist)) ?? ""
+        ext = (try? c.decode(String.self, forKey: .ext)) ?? "mp3"
+        dur = (try? c.decode(Double.self, forKey: .dur)) ?? 0
+        size = (try? c.decode(Double.self, forKey: .size)) ?? 0
+        added = (try? c.decode(Double.self, forKey: .added)) ?? 0
+        bpm = try? c.decode(Double.self, forKey: .bpm)
+        key = try? c.decode(String.self, forKey: .key)
+        status = try? c.decode(String.self, forKey: .status)
+        lyrics = try? c.decode(String.self, forKey: .lyrics)
+        meta = try? c.decode(Meta.self, forKey: .meta)
+        versions = ((try? c.decode([Lossy<Version>].self, forKey: .versions)) ?? []).compactMap(\.value)
+        ver = try? c.decode(String.self, forKey: .ver)
+        from = try? c.decode(String.self, forKey: .from)
+        instOf = ((try? c.decode([String].self, forKey: .instOf)) ?? []).filter { $0 != id }
+        let links = ((try? c.decode([Lossy<Link>].self, forKey: .links)) ?? []).map(\.value)
+        let def = (try? c.decode(Int.self, forKey: .linkDef)) ?? 0
+        let picked: Link? = links.indices.contains(def) ? links[def] : (links.first ?? nil)
+        if let l = picked, let d = l.daw, !d.isEmpty {
+            daw = DAW(id: d, file: String((l.path ?? l.file ?? "").split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""))
+        }
+        if let x = try? c.decode(Source.self, forKey: .src), ["soundcloud", "untitled"].contains(x.site), x.url.hasPrefix("https://"), x.url.count <= 500 { src = x }
+    }
+    enum K: String, CodingKey { case id, title, artist, ext, dur, size, added, bpm, key, status, lyrics, meta, versions, ver, from, instOf, links, linkDef, src }
+}
+
+/// A digital album the person owns (GET /v1/tokens).
+struct Owned: Decodable, Identifiable, Hashable {
+    var id: String
+    var release: String
+    var title: String
+    var artist: String
+    var files: [String]
+    var titles: [String: String]
+
+    var songs: [String] { files.filter { !Owned.isImage($0) } }
+    func songTitle(_ f: String) -> String {
+        if let t = titles[f], !t.isEmpty { return t }
+        var s = (f as NSString).deletingPathExtension
+        if let r = s.range(of: #"^\s*\d+\s*[-._)]?\s*"#, options: .regularExpression) { s.removeSubrange(r) }
+        return s.isEmpty ? f : s
+    }
+    static func isImage(_ f: String) -> Bool { f.range(of: #"\.(jpe?g|png|gif|webp|avif)$"#, options: [.regularExpression, .caseInsensitive]) != nil }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? UUID().uuidString
+        release = (try? c.decode(String.self, forKey: .release)) ?? ""
+        title = (try? c.decode(String.self, forKey: .title)) ?? "Album"
+        artist = (try? c.decode(String.self, forKey: .artist)) ?? ""
+        files = (try? c.decode([String].self, forKey: .files)) ?? []
+        titles = (try? c.decode([String: String].self, forKey: .titles)) ?? [:]
+    }
+    enum K: String, CodingKey { case id, release, title, artist, files, titles }
+}
+
+/// Decodes an element, or nil when it is malformed (one bad entry never empties the whole list).
+struct Lossy<T: Decodable>: Decodable {
+    var value: T?
+    init(from d: Decoder) throws { value = try? T(from: d) }
+}
+
+
+/// 3D cases (owner, Dec 6): only the real case shows, the one its author or the user made and saved: the desktop's
+/// CD Creator uploads each project's case to the cloud as a 3D model (cd3d:<id>, its vinyl cd3dv:<id>), and a Store
+/// release carries its author's (/v1/store/<id>/cd/model). The case the app would lay out by itself from the cover never
+/// shows: with no saved model, the flat cover. (CaseModel checks the cloud; a project's own 3D/Flat choice applies on top.)
+extension Col {
+    var shows3D: Bool { !isQuickAlbum }
+}

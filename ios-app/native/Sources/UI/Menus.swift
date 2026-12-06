@@ -1,0 +1,438 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import AVFoundation
+
+/// One row of a Compass menu: an icon on a chrome key, the label, a side note. "Soon" rows are shown but not ready yet.
+struct MenuRow: Identifiable {
+    var id = UUID()
+    var sym: String
+    var title: String
+    var note: String? = nil
+    var chevron = false
+    var soon = false
+    /// Shown but can't be chosen (the note says why); no SOON tag.
+    var off = false
+    var danger = false
+    var run: () -> Void = {}
+}
+
+struct MenuGroup: View {
+    var rows: [MenuRow]
+    @Environment(\.theme) private var t
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(rows) { r in
+                Button(action: r.run) {
+                    HStack(spacing: 13) {
+                        IconKey(symbol: r.sym, tint: r.danger ? t.danger : nil)
+                        Text(r.title).font(.compass(17, .bold)).foregroundStyle(r.danger ? t.danger : t.ink)
+                        Spacer(minLength: 6)
+                        if let n = r.note { Text(n).font(.compass(14, .bold)).foregroundStyle(t.ink3).lineLimit(1) }
+                        if r.soon { Text("SOON").font(.compass(10.5, .heavy)).foregroundStyle(t.accent).padding(.horizontal, 6).padding(.vertical, 3).overlay(RoundedRectangle(cornerRadius: 6).stroke(t.accent.opacity(0.4))) }
+                        if r.chevron { Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(t.ink3) }
+                    }.padding(.leading, 8).padding(.trailing, 12).frame(minHeight: 50).contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(r.soon || r.off).opacity(r.soon || r.off ? 0.55 : 1)
+            }
+        }.padding(6).island(18)
+    }
+}
+
+/// A sheet in the Compass look.
+struct CompassSheet<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.theme) private var t
+    var body: some View {
+        ScrollView { VStack(spacing: 14) { content }.padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 30) }
+            .background(t.panel.ignoresSafeArea())
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(30)
+            .environment(\.theme, t)
+    }
+}
+
+// MARK: - a song in the cloud
+
+struct TrackMenu: View {
+    var track: Track
+    var col: Col?
+    var art: URL?
+    @EnvironmentObject private var lib: Library
+    @EnvironmentObject private var offline: Offline
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+    @State private var editor = false
+    @State private var details = false
+    @State private var versions = false
+    @State private var renaming = false
+    @State private var name = ""
+    @State private var editingTitle = false
+    @FocusState private var titleFocus: Bool
+    @State private var replace = false
+    @State private var exportURL: URL?
+    @State private var busy: String?
+
+    private var tr: Track { lib.track(track.id) ?? track }
+    private var item: QueueItem { Offline.item(tr, in: col, art: art) }
+
+    var body: some View {
+        CompassSheet {
+            VStack(spacing: 8) {
+                LogoDisc().frame(width: 78, height: 78)
+                // tap the title to rename it in place (owner); Return or tapping away saves, an empty title is ignored
+                if editingTitle {
+                    TextField("Title", text: $name)
+                        .font(.compass(23, .heavy)).multilineTextAlignment(.center)
+                        .focused($titleFocus).submitLabel(.done)
+                        .padding(.horizontal, 12).frame(minHeight: 44).slot(12)
+                        .onSubmit(saveTitle)
+                        .onChange(of: titleFocus) { _, on in if !on { saveTitle() } }
+                } else {
+                    Text(tr.title).font(.compass(23, .heavy)).multilineTextAlignment(.center)
+                        .contentShape(Rectangle())
+                        .onTapGesture { name = tr.title; editingTitle = true; titleFocus = true }
+                        .accessibilityAddTraits(.isButton).accessibilityHint("Rename")
+                }
+                HStack(spacing: 8) { ForEach(chips, id: \.self) { Text($0).font(.system(size: 13.5, weight: .bold, design: .monospaced)).padding(.horizontal, 11).frame(height: 32).background(RoundedRectangle(cornerRadius: 9).fill(t.keyFill)).overlay(RoundedRectangle(cornerRadius: 9).stroke(t.keyEdge)).foregroundStyle(t.keyInk) } }
+                if let b = busy { Text(b).font(.compass(14)).foregroundStyle(t.accent) }
+            }
+            MenuGroup(rows: [
+                MenuRow(sym: "square.and.arrow.up", title: "Sharing", note: "Link off", chevron: true, soon: true),
+                MenuRow(sym: "person.crop.circle", title: "Post to profile", soon: true)])
+            MenuGroup(rows: [
+                MenuRow(sym: "slider.horizontal.3", title: "Edit track") { editor = true },
+                MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
+                MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
+                MenuRow(sym: "chart.bar.xaxis", title: "Split stems", soon: true)])
+            MenuGroup(rows: [
+                MenuRow(sym: "chart.bar", title: "Insights", soon: true),
+                MenuRow(sym: "note.text", title: "Notes", soon: true),
+                MenuRow(sym: "bubble.left", title: "Comments", soon: true),
+                MenuRow(sym: "play.rectangle", title: "Share snippet", soon: true)])
+            MenuGroup(rows: [
+                offline.has(tr.fileKey)
+                    ? MenuRow(sym: "arrow.down.circle.fill", title: "Remove download") { offline.remove(tr.fileKey) }
+                    : MenuRow(sym: "arrow.down.circle", title: offline.busy.contains(tr.fileKey) ? "Downloading…" : "Download") { download() },
+                MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() },
+                MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([item]); dismiss() }])
+            MenuGroup(rows: [
+                MenuRow(sym: "info.circle", title: "Details & credits") { details = true },
+                MenuRow(sym: "pencil", title: "Rename") { name = tr.title; renaming = true },
+                MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { cycleStatus() },
+                MenuRow(sym: "square.and.arrow.down", title: "Export audio", note: tr.ext.uppercased()) { export() }]
+                + moveRows
+                + [MenuRow(sym: "plus.square.on.square", title: "Duplicate", soon: true)])
+            if let c = col {
+                MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
+                    Task { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); dismiss() } }])
+            }
+        }
+        .presentationDetents([.large])
+        .fullScreenCover(isPresented: $editor) { EditorView(track: tr, col: col) }
+        .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
+        .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
+        .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
+        .fileImporter(isPresented: $replace, allowedContentTypes: [.audio, .movie]) { r in if case .success(let u) = r { replaceAudio(u) } }
+        .alert("Rename", isPresented: $renaming) {
+            TextField("Title", text: $name)
+            Button("Save") { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { Task { await lib.apply(["op": "renameTrack", "trackId": tr.id, "title": n]) } } }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func saveTitle() {
+        guard editingTitle else { return }
+        editingTitle = false
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty, n != tr.title { Task { await lib.apply(["op": "renameTrack", "trackId": tr.id, "title": n]) } }
+    }
+
+    private var chips: [String] {
+        var c: [String] = []
+        if tr.dur > 0 { c.append(clock(tr.dur)) }
+        if let k = tr.key, !k.isEmpty { c.append(k) }
+        if let b = tr.bpm, b > 0 { c.append("\(Int(b.rounded())) BPM") }
+        if let s = tr.status { c.append(s.capitalized) }
+        return c
+    }
+    private var moveRows: [MenuRow] {
+        guard let c = col, !c.isLocalAlbum else { return [] }
+        var r: [MenuRow] = []
+        if c.tracks.contains(tr.id) {
+            r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") { Task { await lib.apply(["op": "moveToCuts", "colId": c.id, "trackId": tr.id]); dismiss() } })
+            r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { Task { await lib.apply(["op": "moveToInst", "colId": c.id, "trackId": tr.id]); dismiss() } })
+        } else {
+            r.append(MenuRow(sym: "list.number", title: "Move to the tracklist") { Task { await lib.apply(["op": c.inst.contains(tr.id) ? "moveFromInst" : "moveFromCuts", "colId": c.id, "trackId": tr.id, "to": "tracks"]); await lib.load(); dismiss() } })
+        }
+        return r
+    }
+    private func cycleStatus() {
+        let order = ["demo", "unmixed", "final"], cur = order.firstIndex(of: tr.status ?? "demo") ?? 0
+        Task { await lib.apply(["op": "setTrackMeta", "trackId": tr.id, "fields": ["status": order[(cur + 1) % 3]]]) }
+    }
+    private func download() { Task { busy = "Downloading…"; if let u = try? await item.resolve() { try? await offline.save(tr.fileKey, from: u) }; busy = nil } }
+    private func export() {
+        Task {
+            busy = "Getting the file…"; defer { busy = nil }
+            // downloads always get the original file (not the streaming copy)
+            guard let u = await lib.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { busy = "Couldn't get the file"; return }
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(safeName(tr.title) + "." + tr.ext)
+            try? FileManager.default.removeItem(at: dst); try? FileManager.default.moveItem(at: tmp, to: dst); exportURL = dst
+        }
+    }
+    private func replaceAudio(_ picked: URL) {
+        Task {
+            busy = "Uploading the new version…"
+            do {
+                let f = try ImportedFile.copy(picked)
+                let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
+                try await lib.addVersion(of: tr, file: f, name: "Replaced " + Date().formatted(date: .abbreviated, time: .omitted), dur: d)
+                busy = "Added as a new version"
+            } catch { busy = error.localizedDescription }
+        }
+    }
+}
+
+func safeName(_ s: String) -> String { String(s.map { "/\\:*?\"<>|".contains($0) ? "_" : $0 }).trimmingCharacters(in: .whitespaces) }
+
+extension URL: @retroactive Identifiable { public var id: String { absoluteString } }
+
+/// Copies a picked file into this app's temporary folder (the picker's link only lasts while it's open).
+enum ImportedFile {
+    static func copy(_ u: URL) throws -> URL {
+        let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+        let dst = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + u.lastPathComponent)
+        try FileManager.default.copyItem(at: u, to: dst); return dst
+    }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    var items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+/// Details & credits: what the desktop's Details window edits (setTrackMeta).
+struct TrackDetails: View {
+    var track: Track
+    @EnvironmentObject private var lib: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var artist = ""; @State private var bpm = ""; @State private var key = ""; @State private var genre = ""; @State private var year = ""
+    @State private var isrc = ""; @State private var label = ""; @State private var copyright = ""; @State private var explicit = false; @State private var lyrics = ""
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Song") { TextField("Artist", text: $artist); TextField("Tempo (BPM)", text: $bpm).keyboardType(.decimalPad); TextField("Key", text: $key); Toggle("Explicit", isOn: $explicit) }
+                Section("Release") { TextField("Genre", text: $genre); TextField("Year", text: $year).keyboardType(.numberPad); TextField("ISRC", text: $isrc); TextField("Label", text: $label); TextField("Copyright", text: $copyright) }
+                Section("Lyrics") { TextEditor(text: $lyrics).frame(minHeight: 180) }
+            }
+            .navigationTitle("Details & credits").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.bold() }
+            }
+        }
+        .onAppear {
+            artist = track.artist; bpm = track.bpm.map { String(format: "%g", $0) } ?? ""; key = track.key ?? ""; lyrics = track.lyrics ?? ""
+            genre = track.meta?.genre ?? ""; year = track.meta?.year ?? ""; isrc = track.meta?.isrc ?? ""; label = track.meta?.label ?? ""; copyright = track.meta?.copyright ?? ""; explicit = track.explicit
+        }
+    }
+    private func save() {
+        var f: [String: Any] = ["artist": artist, "key": key, "lyrics": lyrics,
+                                "meta": ["genre": genre, "year": year, "isrc": isrc, "label": label, "copyright": copyright, "explicit": explicit]]
+        if let b = Double(bpm.replacingOccurrences(of: ",", with: ".")) { f["bpm"] = b }
+        Task { await lib.apply(["op": "setTrackMeta", "trackId": track.id, "fields": f]); dismiss() }
+    }
+}
+
+/// Every version of a song, newest first; the one that plays is ticked.
+struct VersionsView: View {
+    var track: Track
+    @EnvironmentObject private var lib: Library
+    @Environment(\.theme) private var t
+    private var tr: Track { lib.track(track.id) ?? track }
+    var body: some View {
+        CompassSheet {
+            Text("Versions").font(.compass(24, .heavy)).frame(maxWidth: .infinity, alignment: .leading)
+            let active = tr.fileKey
+            MenuGroup(rows: tr.versions.reversed().map { v in
+                MenuRow(sym: v.id == active ? "checkmark.circle.fill" : "circle", title: v.name ?? "Version", note: v.added.map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .omitted) }) {
+                    Task { await lib.apply(["op": "setActiveVersion", "trackId": tr.id, "versionId": v.id]) } }
+            } + [MenuRow(sym: active == tr.id ? "checkmark.circle.fill" : "circle", title: "Original") {
+                Task { await lib.apply(["op": "setActiveVersion", "trackId": tr.id, "versionId": tr.id]) } }])
+        }.presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - a song on a digital album
+
+struct OwnedSongMenu: View {
+    var o: Owned
+    var n: Int
+    var file: String
+    @EnvironmentObject private var offline: Offline
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let it = Offline.item(o, file: file, n: n), key = Offline.ownedKey(o, n: n)
+        CompassSheet {
+            VStack(spacing: 8) { LogoDisc().frame(width: 70, height: 70); Text(o.songTitle(file)).font(.compass(22, .heavy)); Text(o.title + " · " + o.artist).font(.compass(14)).opacity(0.6) }
+            MenuGroup(rows: [
+                offline.has(key) ? MenuRow(sym: "arrow.down.circle.fill", title: "Remove download") { offline.remove(key) }
+                    : MenuRow(sym: "arrow.down.circle", title: "Download") { Task { if let u = try? await it.resolve() { try? await offline.save(key, from: u) } } },
+                MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([it]); dismiss() },
+                MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([it]); dismiss() }])
+            MenuGroup(rows: [MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Change version", soon: true), MenuRow(sym: "info.circle", title: "Details", soon: true)])
+        }.presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - an album or project
+
+struct AlbumMenuButton: View {
+    var ref: AlbumRef
+    var big = false
+    @State private var open = false
+    @Environment(\.theme) private var t
+    var body: some View {
+        Group {
+            if big { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42)) }
+            else { Button { open = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 28, height: 28) }.buttonStyle(.plain) }
+        }.sheet(isPresented: $open) { AlbumMenu(ref: ref).compassSheet() }
+    }
+}
+
+struct AlbumMenu: View {
+    var ref: AlbumRef
+    @State private var busy: String?
+    @EnvironmentObject private var lib: Library
+    @EnvironmentObject private var offline: Offline
+    @Environment(\.dismiss) private var dismiss
+    @State private var details = false
+    @State private var confirmDelete = false
+    var body: some View {
+        CompassSheet {
+            switch ref {
+            case .folder(let id):
+                if let f = lib.col(id) {
+                    Text(f.name).font(.compass(23, .heavy))
+                    MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Take the projects out", danger: true) {
+                        Task { try? await Edits.send([["op": "disbandFolder", "folderId": id]]); await lib.load(); dismiss() } }])
+                }
+            case .owned(let o):
+                Text(o.title).font(.compass(23, .heavy))
+                MenuGroup(rows: [
+                    MenuRow(sym: "play.fill", title: "Play") { PlayActions.play(owned: o); dismiss() },
+                    MenuRow(sym: "shuffle", title: "Shuffle") { PlayActions.play(owned: o, shuffle: true); dismiss() },
+                    MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue(PlayActions.items(owned: o)); dismiss() },
+                    MenuRow(sym: "arrow.down.circle", title: "Download") { let L = PlayActions.items(owned: o); Task { for (i, it) in L.enumerated() { let k = Offline.ownedKey(o, n: i); if !offline.has(k), let u = try? await it.resolve() { try? await offline.save(k, from: u) } } } }])
+                MenuGroup(rows: [MenuRow(sym: "info.circle", title: "Album details") { details = true }, MenuRow(sym: "clock.arrow.circlepath", title: "Ownership & history", soon: true)])
+            case .col(let id):
+                if let c = lib.col(id) {
+                    Text(c.name).font(.compass(23, .heavy))
+                    MenuGroup(rows: [
+                        MenuRow(sym: "chart.bar", title: "Insights", soon: true),
+                        MenuRow(sym: "note.text", title: "Notes", soon: true),
+                        MenuRow(sym: "bubble.left", title: "Comments", soon: true)])
+                    MenuGroup(rows: [
+                        MenuRow(sym: "person.crop.circle", title: "Post to profile", soon: true),
+                        MenuRow(sym: "square.and.arrow.up", title: "Share", soon: true),
+                        MenuRow(sym: "person.2", title: "Collaborate", chevron: true, soon: true)])
+                    MenuGroup(rows: [
+                        MenuRow(sym: "dot.radiowaves.left.and.right", title: "Distribute", chevron: true, soon: true),
+                        MenuRow(sym: c.pinned == true ? "pin.slash" : "pin", title: c.pinned == true ? "Unpin" : "Pin to the top") { Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } },
+                        MenuRow(sym: "arrow.up.arrow.down", title: "Sort", chevron: true, soon: true),
+                        !c.shows3D || !CaseModels.shared.has(ref, .cd)
+                            ? MenuRow(sym: "photo", title: "Cover", note: "Flat") // 3D only for a case its author or the user saved (owner)
+                            : MenuRow(sym: "opticaldisc", title: "Cover & CD", note: CoverModeSwitch.isFlat(ref.id) ? "Flat" : "3D", chevron: true) {
+                                UserDefaults.standard.set(!CoverModeSwitch.isFlat(ref.id), forKey: "cover.flat." + ref.id); lib.objectWillChange.send() },
+                        // 3D editing comes later (owner); a quick album has to become a project first
+                        c.isQuickAlbum
+                            ? MenuRow(sym: "cube", title: "Edit 3D cover", note: "Convert to project first", off: true)
+                            : MenuRow(sym: "cube", title: "Edit 3D cover", soon: true)])
+                    MenuGroup(rows: [
+                        MenuRow(sym: "arrow.down.circle", title: "Download") { Task { let L = await PlayActions.items(col: c); for (tr, it) in zip(lib.tracks(of: c), L) where !offline.has(tr.fileKey) { if let u = try? await it.resolve() { try? await offline.save(tr.fileKey, from: u) } } } },
+                        MenuRow(sym: "text.badge.plus", title: "Add to queue") { Task { Player.shared.addToQueue(await PlayActions.items(col: c)); dismiss() } },
+                        MenuRow(sym: "info.circle", title: c.isLocalAlbum ? "Album details" : "Project details") { details = true }])
+                    if c.isQuickAlbum && c.archived != true {
+                        // a quick album: back to a project to change it any way you like (owner)
+                        MenuGroup(rows: [MenuRow(sym: "square.stack", title: "Convert to project", note: busy) { toProject(c) }])
+                    } else if c.isLocalAlbum && c.archived != true {
+                        MenuGroup(rows: [MenuRow(sym: "arrow.uturn.backward", title: "Unpublish", note: busy) { unpublish(c) }])
+                    }
+                    MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Delete album" : "Delete project", danger: true) { confirmDelete = true }])
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
+        .confirmationDialog("Delete this from your library on every device?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { if case .col(let id) = ref { Task { await lib.apply(["op": "deleteProject", "colId": id]); dismiss() } } }
+        }
+    }
+}
+
+extension AlbumMenu {
+    /// Unpublish: the album to Archived, a copy back in Projects to edit (with all its songs' versions).
+    func unpublish(_ c: Col) {
+        busy = "Working…"
+        Task { do { _ = try await lib.unpublish(c); dismiss() } catch { busy = error.localizedDescription } }
+    }
+    /// Convert to project: the quick album becomes a project (same songs and cover), editable any way.
+    func toProject(_ c: Col) {
+        busy = "Working…"
+        Task { do { try await lib.albumToProject(c); dismiss() } catch { busy = error.localizedDescription } }
+    }
+}
+
+/// Album details: every field the desktop keeps (owner: a local album's ⋯ shows its metadata). Editable on projects and local albums.
+struct AlbumDetails: View {
+    var ref: AlbumRef
+    @EnvironmentObject private var lib: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""; @State private var artists = ""; @State private var type = "album"; @State private var date = ""; @State private var desc = ""
+    @State private var m: [String: String] = [:]
+    private let metaKeys = [("genre", "Genre"), ("label", "Record label"), ("copyright", "© Copyright"), ("phono", "℗ Sound recording"), ("upc", "UPC / EAN"), ("cat", "Catalog number")]
+    var body: some View {
+        NavigationStack {
+            Form {
+                switch ref {
+                case .folder: EmptyView()
+                case .owned(let o):
+                    Section("Digital album") { LabeledContent("Title", value: o.title); LabeledContent("Artist", value: o.artist); LabeledContent("Songs", value: String(o.songs.count)) }
+                case .col(let id):
+                    if let c = lib.col(id) {
+                        Section(c.isLocalAlbum ? "Local album" : "Project") {
+                            TextField("Title", text: $name); TextField("Artists (comma between names)", text: $artists)
+                            Picker("Type", selection: $type) { ForEach(["album", "ep", "mixtape", "single"], id: \.self) { Text($0 == "ep" ? "EP" : $0.capitalized).tag($0) } }
+                            TextField("Release date (YYYY-MM-DD)", text: $date)
+                            LabeledContent("Songs", value: String(c.tracks.count))
+                        }
+                        Section("Label, copyright and codes") { ForEach(metaKeys, id: \.0) { k in TextField(k.1, text: Binding(get: { m[k.0] ?? "" }, set: { m[k.0] = $0 })) } }
+                        if c.isLocalAlbum { Section("Description") { TextEditor(text: $desc).frame(minHeight: 100) } }
+                    }
+                }
+            }
+            .navigationTitle("Details").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                if case .col = ref { ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.bold() } }
+            }
+        }
+        .onAppear {
+            if case .col(let id) = ref, let c = lib.col(id) {
+                name = c.name; artists = c.artists.joined(separator: ", "); type = c.type ?? "album"; date = c.targetDate ?? ""; desc = c.desc ?? ""; m = c.meta ?? [:]
+            }
+        }
+    }
+    private func save() {
+        guard case .col(let id) = ref, let c = lib.col(id) else { return }
+        var f: [String: Any] = ["artists": artists.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, "type": type, "meta": m]
+        let d = date.trimmingCharacters(in: .whitespaces)
+        if d.isEmpty { f["targetDate"] = NSNull() } else if d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil { f["targetDate"] = d }
+        if c.isLocalAlbum { f["desc"] = desc }
+        Task {
+            let n = name.trimmingCharacters(in: .whitespaces)
+            if !n.isEmpty && n != c.name { await lib.apply(["op": "renameProject", "colId": id, "name": n]) }
+            await lib.apply(["op": "setProjectMeta", "colId": id, "fields": f]); await lib.load(); dismiss()
+        }
+    }
+}
