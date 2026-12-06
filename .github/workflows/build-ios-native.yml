@@ -69,18 +69,30 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Or all four in one secret, APPLE_UPLOAD: each name on its own line, its value on the line(s) under it.
+          APPLE_UPLOAD: ${{ secrets.APPLE_UPLOAD }}
         run: |
+          NAMES="ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID"
+          if [ -n "$APPLE_UPLOAD" ]; then
+            declare -A V; cur=""
+            while IFS= read -r l; do
+              t="${l%$'\r'}"; t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"
+              case " $NAMES " in *" $t "*) cur="$t"; continue;; esac
+              if [ -n "$cur" ] && [ -n "$t" ]; then V[$cur]+="${V[$cur]:+$'\n'}$t"; fi
+            done <<< "$APPLE_UPLOAD"
+            for k in $NAMES; do [ -n "${!k}" ] || printf -v "$k" '%s' "${V[$k]}"; done
+          fi
           miss=""
-          for k in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do [ -n "${!k}" ] || miss="$miss $k"; done
+          for k in $NAMES; do [ -n "${!k}" ] || miss="$miss $k"; done
           if [ -n "$miss" ]; then echo "::error::Missing repository secrets:$miss (Settings › Secrets and variables › Actions)"; exit 1; fi
           printf '%s' "$ASC_KEY_P8" | grep -q 'BEGIN PRIVATE KEY' || { echo "::error::ASC_KEY_P8 must be the whole .p8 file, including the BEGIN/END lines"; exit 1; }
+          # hand the values to the next steps (hidden in the log)
+          for k in $NAMES; do
+            while IFS= read -r l; do [ -n "$l" ] && echo "::add-mask::$l"; done <<< "${!k}"
+            { echo "$k<<EOV_$k"; printf '%s\n' "${!k}"; echo "EOV_$k"; } >> "$GITHUB_ENV"
+          done
       - name: Archive (signed)
         if: env.UPLOAD == 'true'
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"; printf '%s\n' "$ASC_KEY_P8" > "$KEY"; echo "KEY=$KEY" >> "$GITHUB_ENV"
@@ -91,10 +103,6 @@ jobs:
             archive 2>&1 | tail -60
       - name: Upload to TestFlight
         if: env.UPLOAD == 'true'
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
           cat > "$RUNNER_TEMP/export.plist" <<EOF
