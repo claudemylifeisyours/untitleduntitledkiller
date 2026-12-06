@@ -18,15 +18,15 @@ Every port starts from the phone web app (`backend/token-server/src/mobile.js`, 
 |---|---|---|---|---|
 | 1 | iPhone | Capacitor (`ios-app/`), Xcode on GitHub Actions macOS | TestFlight (internal) | In progress: app built; 3D CD/vinyl editor and cover art editor being ported |
 | 1b | iPad | The same app, desktop layout without the Launcher | TestFlight | Waits for an iPad tester |
-| 2 | Fire TV (Fire Stick) | Capacitor **Android** (`android-app/`, shared with a later Android phone app), Leanback launcher, D-pad | Amazon Appstore; sideload (ADB) for testing | Planned |
-| 3 | Samsung smart TV (Tizen) | Tizen web app (`.wgt`) made from the same page, packaged with the Tizen CLI on GitHub Actions (Linux) | Samsung Seller Office; Developer Mode on the TV for testing | Planned |
-| 4 | Xbox | Windows app (UWP, or WebView2 in a packaged app) for the Xbox "Apps" category | Microsoft Store (Partner Center); Dev Mode on the console for testing | Planned |
-| 5 | PS5 | Media app made with Sony's tools | Needs PlayStation Partners approval: Sony accepts media apps by invitation, not open sign-up | Blocked on Sony approval |
+| 2 | Fire TV (Fire Stick) | The **Android** app (`ios-app/android`, the same Capacitor app as the iPhone and Android phone), TV mode in `ios-app/web/tv.js`, Leanback launcher, remote | Amazon Appstore; sideload for testing | Built (APK from Actions › Build Android app); being tested on the owner's Fire TV |
+| 3 | Samsung smart TV (Tizen) | Tizen web app (`.wgt`) made from the same page, packaged with the Tizen CLI on GitHub Actions (Linux) | Samsung Seller Office; Developer Mode on the TV for testing | On hold (owner, 2026-12-06: "no xbox or samsung tv yet") |
+| 4 | Xbox | Windows app (UWP, or WebView2 in a packaged app) for the Xbox "Apps" category | Microsoft Store (Partner Center); Dev Mode on the console for testing | On hold (owner, 2026-12-06: "no xbox or samsung tv yet") |
+| 5 | PS5 | Media app made with Sony's tools | Needs PlayStation Partners approval: Sony accepts media apps by invitation, not open sign-up | On hold (owner, 2026-12-05: "dont develop for playstation yet"); needs Sony approval too |
 
 ## What every TV and console port needs (shared work, do once)
 - **TV layout ("10-foot" UI):** large type, a focus ring on everything, rows of covers, no hover and no touch. Built once in the page behind a `tv` flag and shared by Fire TV, Samsung, Xbox and PS5.
 - **Remote and controller input:** arrows, OK/Enter, Back (Tizen key 10009, Android KEYCODE_BACK, gamepad B), play/pause and media keys. A focus manager in the page moves between rows and items.
-- **Sign-in on a TV:** no keyboard-friendly Google sign-in. Use a device code: the TV shows a short code and a QR, the phone or computer signs in at `/link`. Worker routes for this go in the admin panel (CLAUDE.md: every online feature gets admin controls) with worker tests.
+- **Sign-in on a TV:** (QR sign-in for TVs and consoles is queued with the main app session as T1, docs/requests-2026-12-05.md on fx-stable.) no keyboard-friendly Google sign-in. Use a device code: the TV shows a short code and a QR, the phone or computer signs in at `/link`. Worker routes for this go in the admin panel (CLAUDE.md: every online feature gets admin controls) with worker tests.
 - **Playback:** the page's audio with the platform's media session where one exists (Android MediaSession on Fire TV; Tizen AVPlay or HTML audio; Xbox SMTC through Windows).
 - **3D CD Player:** keep it, at 60 Hz, sized for TV GPUs (`devQ`), with the remote turning the case.
 
