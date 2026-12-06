@@ -54,10 +54,26 @@ import Foundation
         let key = "r-" + o.release + "-" + String(n)
         return QueueItem(id: "r:\(o.release):\(n)", title: o.songTitle(f), artist: o.artist, album: o.title, art: Library.shared.coverURL(o), release: o.release, file: f) {
             if let file = await Offline.shared.file(key) { return file }
-            let j = try await API.json("/v1/stream", body: ["release": o.release])
-            guard let s = (j["urls"] as? [String: String])?[f], let u = URL(string: s) else { throw API.Failure(message: "This song can't be played right now", status: 0) }
+            guard let u = try await StreamLinks.shared.url(release: o.release, file: f) else { throw API.Failure(message: "This song cannot be played right now.", status: 0) }
             return u
         }
     }
     static func ownedKey(_ o: Owned, n: Int) -> String { "r-" + o.release + "-" + String(n) }
+}
+
+/// The streaming links of an album, fetched once (one request gives every song's link) and kept for 30 minutes, so the
+/// next song starts without another round trip.
+actor StreamLinks {
+    static let shared = StreamLinks()
+    private var got: [String: (urls: [String: String], at: Date)] = [:]
+    private var pending: [String: Task<[String: String], Error>] = [:]
+    func url(release: String, file: String) async throws -> URL? {
+        if let g = got[release], Date().timeIntervalSince(g.at) < 1800, let s = g.urls[file] { return URL(string: s) }
+        let t = pending[release] ?? Task { (try await API.json("/v1/stream", body: ["release": release])["urls"] as? [String: String]) ?? [:] }
+        pending[release] = t
+        defer { pending[release] = nil }
+        let urls = try await t.value
+        got[release] = (urls, Date())
+        return urls[file].flatMap(URL.init(string:))
+    }
 }

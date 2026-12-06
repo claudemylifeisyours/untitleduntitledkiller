@@ -98,8 +98,16 @@ struct QueueItem: Identifiable, Equatable {
             do {
                 let url = try await it.resolve()
                 guard current?.id == it.id else { return }
-                av.replaceCurrentItem(with: AVPlayerItem(url: url)); av.volume = volume; av.play(); playing = true; error = nil
-                nowPlaying(); loadArt(it); Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) }
+                // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
+                try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+                try? AVAudioSession.sharedInstance().setActive(true)
+                let pi = AVPlayerItem(url: url); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
+                av.automaticallyWaitsToMinimizeStalling = true
+                av.replaceCurrentItem(with: pi); av.volume = volume; av.play(); playing = true; error = nil
+                nowPlaying(); loadArt(it)
+                // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
+                // time for it took the bandwidth the song itself needed, and playback stalled (owner)
+                if url.isFileURL { Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) } }
             } catch { self.error = error.localizedDescription; if queue.count > 1 { next() } }
         }
     }
@@ -123,7 +131,7 @@ struct QueueItem: Identifiable, Equatable {
     private func loadArt(_ it: QueueItem) {
         guard let u = it.art else { return }
         Task {
-            guard let (d, _) = try? await URLSession.shared.data(from: u), let img = UIImage(data: d), current?.id == it.id else { return }
+            guard let img = await CoverCache.shared.fetch(u, key: CoverCache.key(u)), current?.id == it.id else { return }
             artwork = MPMediaItemArtwork(boundsSize: img.size) { _ in img }; nowPlaying()
         }
     }

@@ -205,6 +205,7 @@ struct FeedAvatar: View {
 // MARK: - one post
 
 struct PostCard: View {
+    @ObservedObject private var player = Player.shared // the song's own play and pause key, and its progress
     var post: FeedPost
     var changed: (FeedPost) -> Void
     /// Opens the post with its comments; nil inside that sheet.
@@ -342,10 +343,21 @@ struct PostCard: View {
                     .font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
             }
             Spacer(minLength: 0)
-            Button { play(s) } label: { Image(systemName: "play.fill").font(.system(size: 16)).offset(x: 1) }
-                .buttonStyle(.key(42, silver: true)).accessibilityLabel("Play " + s.title)
+            let mine = player.current?.id == "post:" + post.id
+            Button { if mine { player.toggle() } else { play(s) } } label: {
+                Image(systemName: mine && player.playing ? "pause.fill" : "play.fill").font(.system(size: 16)).offset(x: mine && player.playing ? 0 : 1)
+            }
+            .buttonStyle(.key(42, silver: true)).accessibilityLabel((mine && player.playing ? "Pause " : "Play ") + s.title)
         }
-        .padding(8).slot(12)
+        .padding(8)
+        // while this song plays: where it is, and a scrubber to move through it (owner: there were no playback controls)
+        .overlay(alignment: .bottom) {
+            if player.current?.id == "post:" + post.id {
+                Scrubber(progress: player.duration > 0 ? player.time / player.duration : 0, height: 3, knob: 10) { player.seek($0 * player.duration) }
+                    .padding(.horizontal, 14).padding(.bottom, 3)
+            }
+        }
+        .slot(12)
     }
 
     /// A song post plays in the Music Player, like any other song.

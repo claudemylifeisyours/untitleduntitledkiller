@@ -41,10 +41,8 @@ struct RootView: View {
                 if player.current != nil { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
+                    // pulling down is handled inside the player (its grabber and a downward pull anywhere)
                     PlayerView(close: close)
-                        .offset(y: max(0, drag))
-                        .gesture(DragGesture(minimumDistance: 12).onChanged { v in if v.startLocation.y < geo.size.height * 0.22 { drag = v.translation.height } }
-                            .onEnded { v in if drag > 140 || v.predictedEndTranslation.height > 400 { close() } else { withAnimation(.spring(duration: 0.3)) { drag = 0 } } })
                         .transition(.move(edge: .bottom)).zIndex(5)
                 }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
@@ -305,6 +303,15 @@ final class CoverCache: @unchecked Sendable {
                                   kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 900]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
+    /// A cover on the Compass server goes with the sign-in: an unlisted release's cover opens only for its owners
+    /// (the player's cover stayed blank without it).
+    static func request(_ u: URL) async -> URLRequest {
+        var r = URLRequest(url: u)
+        if u.host == Config.api.host, await MainActor.run(body: { Auth.shared.user != nil }), let t = try? await Auth.shared.token() {
+            r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization")
+        }
+        return r
+    }
     func memory(_ k: String) -> UIImage? { mem.object(forKey: k as NSString) }
     func disk(_ k: String) async -> UIImage? {
         let f = file(k)
@@ -318,7 +325,7 @@ final class CoverCache: @unchecked Sendable {
     func fetch(_ u: URL, key k: String) async -> UIImage? {
         let data: Data?
         if u.isFileURL { data = try? Data(contentsOf: u) }
-        else if let (d, r) = try? await URLSession.shared.data(from: u), (r as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true { data = d }
+        else if let (d, r) = try? await URLSession.shared.data(for: await Self.request(u)), (r as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true { data = d }
         else { data = nil }
         guard let d = data else { return nil }
         let f = u.isFileURL ? nil : file(k)
