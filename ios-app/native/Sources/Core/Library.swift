@@ -58,6 +58,9 @@ import SwiftUI
             }
         } catch { self.error = error.localizedDescription }
         setupChecked = true
+        // every cover link in one request, rather than one request per card
+        let arts = cloud.cols.compactMap { $0.cover.map { "art:" + $0 } }
+        if !arts.isEmpty { Task { _ = await links(arts) } }
         Task { await refreshUnread() }
     }
     struct TokensReply: Decodable { var tokens: [Owned] }

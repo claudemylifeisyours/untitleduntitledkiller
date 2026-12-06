@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 
 /// The app: the Library (no tab bar: owner removed the Library and Messages deck; Messages opens from the top bar),
 /// the player island at the bottom, the Music Player (the only playback screen) that swipes down into the island,
@@ -248,18 +249,87 @@ struct WaveStrip: View {
     }
 }
 
-/// A cover picture from a link (a grey square while it loads).
+/// A cover picture from a link (a grey square while it loads). Covers are kept in memory and on disk (CoverCache), so
+/// a cover seen once shows at once afterwards, even before a fresh link has been fetched (owner: albums must load
+/// instantly). `key` names the picture when the link changes each time (a signed cloud link); by default it is the
+/// link without its query.
 struct Cover: View {
     var url: URL?
+    var key: String? = nil
     @Environment(\.theme) private var t
+    @State private var img: UIImage?
+    private var cacheKey: String? { key ?? url.map(CoverCache.key) }
     /// The art never sets its own size: it fills whatever frame it's given and is cropped to it,
     /// so a wide or tall picture can't push a card past the screen edge.
     var body: some View {
         Color.clear.overlay {
-            AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { ph in
-                if let img = ph.image { img.resizable().scaledToFill() } else { t.panel2 }
-            }
+            if let i = img ?? cacheKey.flatMap(CoverCache.shared.memory) { Image(uiImage: i).resizable().scaledToFill() }
+            else { t.panel2 }
         }.clipped()
+        .task(id: (cacheKey ?? "") + "|" + (url?.absoluteString ?? "")) {
+            guard let k = cacheKey else { img = nil; return }
+            if let i = CoverCache.shared.memory(k) { img = i; return }
+            if let i = await CoverCache.shared.disk(k) { img = i; return }
+            guard let u = url, let i = await CoverCache.shared.fetch(u, key: k) else { return }
+            withAnimation(.easeOut(duration: 0.2)) { img = i }
+        }
+    }
+}
+
+/// Cover pictures, in memory and in the Caches folder (iOS may clear it when space runs low; they are then fetched again).
+final class CoverCache: @unchecked Sendable {
+    static let shared = CoverCache()
+    private let mem = NSCache<NSString, UIImage>()
+    private let dir: URL = {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("covers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }()
+    init() { mem.countLimit = 400 }
+    static func key(_ u: URL) -> String {
+        if u.isFileURL { return u.path }
+        var c = URLComponents(url: u, resolvingAgainstBaseURL: true); c?.query = nil; c?.fragment = nil
+        return c?.string ?? u.absoluteString
+    }
+    private func file(_ k: String) -> URL {
+        let safe = k.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
+        return dir.appendingPathComponent(String(safe.suffix(120)) + "-" + String(Self.fnv(k), radix: 36))
+    }
+    /// A hash that stays the same between launches (String.hashValue does not).
+    static func fnv(_ s: String) -> UInt64 { s.utf8.reduce(14695981039346656037) { ($0 ^ UInt64($1)) &* 1099511628211 } }
+    /// Covers are drawn at most about 600 points wide, so a big picture is shrunk once instead of decoded in full on
+    /// every scroll (owner: scrolling stalled while full-size covers loaded).
+    static func thumb(_ d: Data) -> UIImage? {
+        guard let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
+        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                  kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 900]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
+    }
+    func memory(_ k: String) -> UIImage? { mem.object(forKey: k as NSString) }
+    func disk(_ k: String) async -> UIImage? {
+        let f = file(k)
+        let i: UIImage? = await Task.detached(priority: .userInitiated) {
+            guard let d = try? Data(contentsOf: f) else { return nil }
+            return CoverCache.thumb(d)
+        }.value
+        if let i { mem.setObject(i, forKey: k as NSString) }
+        return i
+    }
+    func fetch(_ u: URL, key k: String) async -> UIImage? {
+        let data: Data?
+        if u.isFileURL { data = try? Data(contentsOf: u) }
+        else if let (d, r) = try? await URLSession.shared.data(from: u), (r as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true { data = d }
+        else { data = nil }
+        guard let d = data else { return nil }
+        let f = u.isFileURL ? nil : file(k)
+        // shrink and write off the main thread; the small copy is what is kept on disk
+        let i: UIImage? = await Task.detached(priority: .userInitiated) {
+            guard let i = CoverCache.thumb(d) else { return nil }
+            if let f, let j = i.jpegData(compressionQuality: 0.85) { try? j.write(to: f, options: .atomic) }
+            return i
+        }.value
+        if let i { mem.setObject(i, forKey: k as NSString) }
+        return i
     }
 }
 

@@ -29,7 +29,9 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
                 if let it = byId[id] {
                     let on = held == id
                     cell(it)
-                        .background(GeometryReader { g in Color.clear.preference(key: FramesKey.self, value: [id: g.frame(in: .named(space))]) })
+                        // card places are measured only while a card is held: measuring them on every scroll frame
+                        // redrew the whole grid each frame and made scrolling stall (owner)
+                        .background { if held != nil { GeometryReader { g in Color.clear.preference(key: FramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
                         .contentShape(Rectangle())
                         .scaleEffect(on ? 1.06 : 1)
                         .opacity(held != nil && !on ? 0.85 : 1)
@@ -87,7 +89,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
         withAnimation(.spring(duration: 0.3, bounce: 0.2)) { held = nil; grab = nil }
         dragging.wrappedValue = false
         if let o, o != items.map(\.id) { onReorder(o) }
-        live = nil
+        live = nil; frames = [:]
     }
 }
 

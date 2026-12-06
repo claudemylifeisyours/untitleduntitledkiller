@@ -245,7 +245,7 @@ struct ColCard: View {
                   onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, onThisPhone: onPhone,
                   badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved,
                   play: { Task { await PlayActions.play(col: c) } }) {
-            Cover(url: art)
+            Cover(url: art, key: c.cover.map { "art:" + $0 })
         } menu: { AlbumMenuButton(ref: .col(c.id)) }
         .task(id: c.cover) { art = await lib.coverURL(c) }
     }
