@@ -43,7 +43,7 @@ const frames = b => { let n = 0; for (let i = 0; i < b.length - 1; i++) if (b[i]
     w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
     const url = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })), c = colOf('p1'); Q = { rel: 'p:p1', t: { title: c.name, artist: 'A', art: colArt(c), cover: st.clinks['art:g1'] }, list: [{ n: 'one', url, id: 't1' }], i: -1 }; playAt(0); });
 
-  for (const scheme of ['light', 'dark']) for (const kind of ['phone', 'wide']) {
+  for (const scheme of (process.env.ONLY_PAGES ? [] : ['light', 'dark'])) for (const kind of ['phone', 'wide']) {
     const tag = scheme + ' ' + kind;
     const ctx0 = await browser.newContext({ ...(kind === 'phone' ? devices['iPhone 13'] : { viewport: { width: 1280, height: 800 } }), colorScheme: scheme }); await ctx0.close();
     let { ctx, p } = await open(kind === 'phone' ? { ...devices['iPhone 13'] } : { viewport: { width: 1280, height: 800 } }, scheme);
@@ -71,6 +71,14 @@ const frames = b => { let n = 0; for (let i = 0; i < b.length - 1; i++) if (b[i]
     ok(tag + ': with reduced motion the cover stays still while playing', r && !r.on && r.blob && !r.moves, r);
     await ctx.close();
   }
+  /* artist site and admin pages: a GIF cover shown directly is a still there (their helper script, run on a page with a GIF and a PNG cover) */
+  { const { gifStillJS } = await import(path.join(WT, 'backend/token-server/src/gifstill.js')), ctx = await browser.newContext(), p = await ctx.newPage();
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await ctx.route('https://site.test/v1/store/g/cover', r => r.fulfill({ contentType: 'image/gif', body: GIF })); await ctx.route('https://site.test/v1/store/n/cover', r => r.fulfill({ contentType: 'image/png', body: PNG }));
+    await ctx.route('https://site.test/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body><img id="a" src="/v1/store/g/cover"><div id="b" style="width:50px;height:50px;background-image:url(&quot;/v1/store/g/cover&quot;)"></div><img id="c" src="/v1/store/n/cover"></body>' }));
+    await p.goto('https://site.test/'); await p.addScriptTag({ content: gifStillJS }); await sleep(1500);
+    const r = await p.evaluate(() => ({ a: document.getElementById('a').src, b: document.getElementById('b').style.backgroundImage, c: document.getElementById('c').src }));
+    ok('artist site / admin: a GIF cover image becomes a still copy', r.a.startsWith('blob:'), r); ok('...a GIF cover background too', r.b.indexOf('blob:') >= 0, r); ok('...and a PNG cover is left as it is', r.c === 'https://site.test/v1/store/n/cover', r); await ctx.close(); }
   ok('no page errors', !errs.length, errs);
   await browser.close(); await mf.dispose(); console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
