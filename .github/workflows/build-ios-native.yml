@@ -107,10 +107,16 @@ jobs:
           GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
         run: |
           set -o pipefail
-          FB_KEY=$(printf '%s' "$ONLINE_JSON" | python3 -c "import json,sys
-          try: print(json.load(sys.stdin).get('firebaseApiKey',''))
-          except Exception: print('')")
-          GID=$(printf '%s' "$GOOGLE_IOS_CLIENT_ID" | tr -d '[:space:]')
+          read -r FB_KEY GID_JSON < <(printf '%s' "$ONLINE_JSON" | python3 -c 'import json,sys
+          raw=sys.stdin.read().lstrip("\ufeff").strip()
+          try: c=json.loads(raw)
+          except Exception as e: print("- -"); sys.stderr.write("ONLINE_JSON is not valid JSON: %s\n" % type(e).__name__); sys.exit(0)
+          print((c.get("firebaseApiKey") or "-").strip(), (c.get("googleIosClientId") or "-").strip())')
+          [ "$FB_KEY" = "-" ] && FB_KEY=""; [ "$GID_JSON" = "-" ] && GID_JSON=""
+          GID=$(printf '%s' "${GOOGLE_IOS_CLIENT_ID:-$GID_JSON}" | tr -d '[:space:]"')
+          # the reverse form (com.googleusercontent.apps.N-x) also works
+          case "$GID" in com.googleusercontent.apps.*) GID="${GID#com.googleusercontent.apps.}.apps.googleusercontent.com";; esac
+          echo "Firebase key: ${#FB_KEY} characters; Google iOS client: ${#GID} characters, ends right: $([[ "$GID" == *.apps.googleusercontent.com ]] && echo yes || echo no)"
           if [ -n "$FB_KEY" ] && [[ "$GID" == *.apps.googleusercontent.com ]]; then echo "Sign-in: on"; else echo "::warning::Sign-in is off in this build (ONLINE_JSON or GOOGLE_IOS_CLIENT_ID is missing or wrong)"; fi
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"; printf '%s\n' "$ASC_KEY_P8" > "$KEY"; echo "KEY=$KEY" >> "$GITHUB_ENV"
           xcodebuild -project CompassMusicPlayer.xcodeproj -scheme CompassMusicPlayer -configuration Release \
