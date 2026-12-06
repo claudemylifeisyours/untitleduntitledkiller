@@ -22,7 +22,7 @@ targets:
     info:
       path: Resources/Info.plist
       properties:
-        CFBundleDisplayName: Compass Music Player
+        CFBundleDisplayName: Music Player # the name under the icon (owner); the App Store name stays Compass Music Player
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
