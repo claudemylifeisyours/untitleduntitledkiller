@@ -159,11 +159,13 @@ struct CardFrame<Art: View, Menu: View>: View {
     private var titleText: Text {
         var x = Text(title)
         switch badge {
-        case .verified: x = x + Text(" ") + Text(Image(systemName: "checkmark.seal.fill")).foregroundColor(Color(hex: 0x2fcf4f)).font(.system(size: 15))
+        // The seal's middle sits on the middle of the capitals (0.36 em above the baseline), as on the desktop (Cosmo, 48f9f1a);
+        // a no-break space keeps it on the title's last line.
+        case .verified: x = x + Text("\u{00A0}") + Text(Image(systemName: "checkmark.seal.fill")).foregroundColor(Color(hex: 0x2fcf4f)).font(.system(size: 14, weight: .semibold)).baselineOffset(0.36 * 16 - 0.3525 * 14)
         case .itunes: if let i = BadgeImages.itunes { x = x + Text(" ") + Text(Image(uiImage: i)).baselineOffset(-2) }
         case nil: break
         }
-        if downloaded { x = x + Text(" ") + Text(Image(systemName: "arrow.down.circle.fill")).foregroundColor(t.ink).font(.system(size: 15)) }
+        if downloaded { x = x + Text("\u{00A0}") + Text(Image(systemName: "arrow.down.circle.fill")).foregroundColor(t.ink).font(.system(size: 14)).baselineOffset(0.36 * 16 - 0.3525 * 14) }
         if onComputerOnly { x = x + Text(" ") + Text(Image(systemName: "laptopcomputer")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
         return x
     }

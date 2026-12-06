@@ -386,11 +386,19 @@ private struct CollectionItem: Decodable {
     var artist: String?
     var cover: String?
     var acquired: Double?
-    // PLACEHOLDER before 1.0: collectionPage (profiles.js) sends no song count and no release year; it needs
-    // `songs` (the release's track count) and `year` (or the release date) per item. Until then a tile of someone
-    // else's library shows the artist only. Read here as soon as the worker sends them.
+    // songs and year per item: worker commit 9a0ab50 (year from the release date, else the created date).
     var songs: Int?
     var year: String?
+    enum CodingKeys: String, CodingKey { case release, title, artist, cover, acquired, songs, year }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        release = try c.decode(String.self, forKey: .release)
+        title = try? c.decodeIfPresent(String.self, forKey: .title); artist = try? c.decodeIfPresent(String.self, forKey: .artist)
+        cover = try? c.decodeIfPresent(String.self, forKey: .cover); acquired = try? c.decodeIfPresent(Double.self, forKey: .acquired)
+        songs = try? c.decodeIfPresent(Int.self, forKey: .songs)
+        // the year may come as a number or a string
+        if let y = try? c.decodeIfPresent(Int.self, forKey: .year) { year = String(y) } else { year = try? c.decodeIfPresent(String.self, forKey: .year) }
+    }
     var tile: DigitalTile { DigitalTile(id: release, title: title ?? "Album", artist: artist ?? "", cover: MyProfile.link(cover), songs: songs, year: year) }
 }
 

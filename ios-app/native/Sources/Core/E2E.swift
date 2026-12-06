@@ -361,7 +361,7 @@ enum E2E {
                                      pw.baseAddress?.assumingMemoryBound(to: CChar.self), pw.count,
                                      sl.baseAddress?.assumingMemoryBound(to: UInt8.self), sl.count,
                                      CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), UInt32(iterations),
-                                     &out, out.count)
+                                     &out, 32)
             }
         }
         guard status == Int32(kCCSuccess) else { throw Failure("Could not derive the PIN key") }
@@ -412,8 +412,9 @@ enum E2E {
     struct AttRef: Equatable, Sendable { var id: String; var k: String; var size: Int; var cs: Int; var hash: String; var type: String; var name: String }
 
     static func decryptAttachment(_ blob: Data, _ ref: AttRef) throws -> Data {
+        guard ref.cs > 0, ref.size >= 0 else { throw Failure("The attachment is damaged.") }
         let src = Data(blob), n = max(1, (ref.size + ref.cs - 1) / ref.cs)
-        guard ref.cs > 0, src.count == ref.size + 16 * n, b64u(sha256(src)) == ref.hash else { throw Failure("The attachment is damaged.") }
+        guard src.count == ref.size + 16 * n, b64u(sha256(src)) == ref.hash else { throw Failure("The attachment is damaged.") }
         let key = SymmetricKey(data: try unb64u(ref.k))
         var out = Data(capacity: ref.size)
         for i in 0..<n {
