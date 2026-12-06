@@ -49,6 +49,20 @@ import SwiftUI
     /// The first load after sign-in has finished, so the app knows whether this account is new (see load).
     @Published var setupChecked = false
 
+    /// The library with the changes still waiting for the computer (GET /v1/cloud/edits) applied, with the web app's
+    /// rules (RawLibrary). Everything else in the library is kept as it came.
+    nonisolated static func withPendingEdits(_ lib: Data, _ edits: Data?) -> Data {
+        guard let edits, let e = (try? JSONSerialization.jsonObject(with: edits)) as? [String: Any],
+              let ops = e["ops"] as? [[String: Any]], !ops.isEmpty,
+              var top = (try? JSONSerialization.jsonObject(with: lib)) as? [String: Any] else { return lib }
+        var raw = RawLibrary()
+        raw.cols = (top["cols"] as? [[String: Any]]) ?? []
+        raw.tracks = (top["tracks"] as? [[String: Any]]) ?? []
+        for o in ops { _ = raw.apply(o) }
+        top["cols"] = raw.cols; top["tracks"] = raw.tracks
+        return (try? JSONSerialization.data(withJSONObject: top)) ?? lib
+    }
+
     func load() async {
         if guest { cloud = LocalLibrary.shared.library(); owned = []; unread = 0; newNotes = 0; error = nil; return }
         guard let uid = Auth.shared.user?.uid else { cloud = CloudLibrary(); owned = []; return }
@@ -58,13 +72,18 @@ import SwiftUI
         do {
             async let libData = API.raw("/v1/cloud/library")
             async let tokData = API.raw("/v1/tokens")
-            let (ld, td) = try await (libData, tokData)
+            async let editData = try? API.raw("/v1/cloud/edits")
+            let (ld0, td) = try await (libData, tokData)
+            let ed = await editData
             // decoded away from the main thread: a big library froze scrolling while it was read (owner)
-            let decoded: (CloudLibrary, TokensReply)? = await Task.detached(priority: .userInitiated) {
+            let decoded: (CloudLibrary, TokensReply, Data)? = await Task.detached(priority: .userInitiated) {
+                // Changes made on a phone wait on the server until the computer applies them; they are applied here
+                // too, as the web app does (owner: a deleted folder came back on the next load).
+                let ld = Self.withPendingEdits(ld0, ed)
                 guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else { return nil }
-                return (l, t)
+                return (l, t, ld)
             }.value
-            guard let (l, t) = decoded else {
+            guard let (l, t, ld) = decoded else {
                 throw API.Failure(message: "The Compass server sent something this app cannot read.", status: 0)
             }
             LibraryDiskCache.write(uid, library: ld, tokens: td)
