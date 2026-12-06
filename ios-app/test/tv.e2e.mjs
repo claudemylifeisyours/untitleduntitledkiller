@@ -94,6 +94,11 @@ await sleep(1200); await shot(page, 'tv-6e-after-intro'); await page.evaluate(()
 await page.evaluate(() => window.__lis['App.backButton']()); await sleep(1200);
 await key('ArrowUp'); await key('ArrowRight'); await key('Enter'); await sleep(1500); await key('ArrowDown'); await shot(page, 'tv-7-store');
 await page.evaluate(() => document.querySelector('#tvbar [data-tv="set"]').click()); await sleep(1200); await shot(page, 'tv-8-settings');
+/* memory: flick through discs many times; only one WebGL context may stay alive */
+await page.evaluate(() => { window.__gl = 0; const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { const c = g.call(this, k, o); if (c && /webgl/.test(k) && !this.__c) { this.__c = 1; window.__gl++; this.addEventListener('webglcontextlost', () => window.__gl--); } return c; }; });
+await page.evaluate(() => { const L = discs(); openCD(L[0]); }); await sleep(800);
+for (let i = 0; i < 8; i++) { await page.evaluate(() => document.getElementById('dnext').click()); await sleep(1400); }
+await sleep(3500); console.log('contexts alive:', await page.evaluate(() => window.__gl));
 const st0 = await page.evaluate(() => ({ tv: document.documentElement.className, tab: [...document.querySelectorAll('#tvbar .on')].map(b => b.textContent), playing: Q.i, fmt: (document.querySelector('#cd [data-fmt].on') || {}).textContent }));
 console.log(JSON.stringify(st0), 'errors:', errs);
 await browser.close(); srv.close();

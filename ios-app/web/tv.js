@@ -184,7 +184,13 @@
        which the TV drops so the case sits on the same background as the text */
     const bg = document.createElement('div'); bg.id = 'tvbg'; document.body.appendChild(bg);
     const clear3d = () => { const T = window.THREE; if (!T || !T.Scene) return setTimeout(clear3d, 50); if (T.Scene.prototype.__tv) return; T.Scene.prototype.__tv = 1;
-      Object.defineProperty(T.Scene.prototype, 'background', { configurable: true, get() { return null; }, set(v) { } }); };
+      Object.defineProperty(T.Scene.prototype, 'background', { configurable: true, get() { return null; }, set(v) { } });
+      /* owner: "app keeps freezing or reloading". Every disc made a WebGL renderer and the old ones were never freed: the TV ran out of
+         graphics memory and Android killed the page (the app then reloads it). A renderer whose canvas has left the page is now released. */
+      const R0 = T.WebGLRenderer, live = new Set();
+      const sweep = () => { for (const r of live) if (!r.domElement.isConnected) { live.delete(r); try { r.dispose(); } catch (e) { } try { r.forceContextLoss(); } catch (e) { } } };
+      T.WebGLRenderer = function (p) { sweep(); const r = new R0(p); live.add(r); return r; }; T.WebGLRenderer.prototype = R0.prototype;
+      setInterval(sweep, 3000); };
     /* three.js loads later, on the first disc: catch it the moment it arrives, before the first case is made */
     if (!window.THREE) try { Object.defineProperty(window, 'THREE', { configurable: true, get() { }, set(v) { delete window.THREE; window.THREE = v; setTimeout(clear3d, 0); } }); } catch (e) { }
     clear3d();
