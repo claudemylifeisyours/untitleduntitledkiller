@@ -10,7 +10,7 @@ enum API {
     static func call<T: Decodable>(_ path: String, method: String? = nil, body: Any? = nil, as: T.Type = T.self) async throws -> T {
         let data = try await raw(path, method: method, body: body)
         do { return try JSONDecoder().decode(T.self, from: data) }
-        catch { throw Failure(message: "The Compass server sent something this app can't read", status: 0) }
+        catch { throw Failure(message: "The Compass server sent something this app cannot read", status: 0) }
     }
 
     static func json(_ path: String, method: String? = nil, body: Any? = nil) async throws -> [String: Any] {
@@ -22,7 +22,8 @@ enum API {
         var req = URLRequest(url: url(path))
         req.httpMethod = method ?? (body == nil && bytes == nil ? "GET" : "POST")
         req.timeoutInterval = 60
-        if Auth.shared.user != nil { req.setValue("Bearer " + (try await Auth.shared.token()), forHTTPHeaderField: "Authorization") }
+        let signedIn = await MainActor.run { Auth.shared.user != nil }
+        if signedIn { req.setValue("Bearer " + (try await Auth.shared.token()), forHTTPHeaderField: "Authorization") }
         if let bytes { req.setValue(contentType, forHTTPHeaderField: "Content-Type"); req.httpBody = bytes }
         else if let body { req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let (data, resp) = try await URLSession.shared.data(for: req)

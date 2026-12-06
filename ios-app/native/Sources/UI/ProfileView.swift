@@ -195,6 +195,7 @@ struct ProfileAvatar: View {
         guard Auth.shared.user != nil, force || friendsAt.timeIntervalSinceNow < -60 else { return }
         friendsAt = Date()
         guard let j = try? await API.json("/v1/me/friends"), let list = j["friends"] as? [[String: Any]] else { friendsAt = .distantPast; return }
+        if let n = j["online"] as? Int { friendsOnline = n; return } // worker 0df4f59
         if list.contains(where: { $0["online"] != nil }) { friendsOnline = list.filter { $0["online"] as? Bool == true }.count; return }
         let handles = list.compactMap { $0["handle"] as? String }.filter { !$0.isEmpty }.prefix(Self.fanOutMax)
         let n = await withTaskGroup(of: Bool.self) { g -> Int in
