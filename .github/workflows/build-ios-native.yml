@@ -99,7 +99,7 @@ jobs:
             while IFS= read -r l; do [ -n "$l" ] && echo "::add-mask::$l"; done <<< "${!k}"
             { echo "$k<<EOV_$k"; printf '%s\n' "${!k}"; echo "EOV_$k"; } >> "$GITHUB_ENV"
           done
-      - name: Archive (signed when exported: Apple signs it with the cloud distribution certificate)
+      - name: Archive (unsigned; the export step signs it)
         if: env.UPLOAD == 'true'
         run: |
           set -o pipefail
