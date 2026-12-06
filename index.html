@@ -5829,7 +5829,7 @@ function imgDrop(id) { const m = IMG.meta[id]; for (const b of IMG_CFG.sizes) { 
 /* a copy is ready: everything on screen waiting for it shows it now (a colour stand-in fades over in 110 ms; a smaller or larger copy just sharpens) */
 function imgPaint(e) {
   for (const el of document.querySelectorAll('[data-lodp]')) {
-    if (imgId(el.dataset.lodbig) !== e.id) continue; const want = +el.dataset.lodb, was = el.dataset.lods;
+    if (imgId(el.dataset.lodbig) !== e.id || el.dataset.gifon) continue; const want = +el.dataset.lodb, was = el.dataset.lods;
     if (e.b !== want && was !== 'f') continue;
     if (el.tagName === 'IMG') el.src = e.u; else el.style.backgroundImage = `url("${e.u}")`; el.dataset.lods = e.b;
     if (e.b === want) el.removeAttribute('data-lodp');
@@ -5845,7 +5845,7 @@ function imgScan(root) {
 }
 /* a kept page coming back: anything that changed while it was away is put right before it shows */
 function lodRefresh(root) {
-  for (const el of root.querySelectorAll('[data-lodb]')) { const big = el.dataset.lodbig, b = +el.dataset.lodb, id = imgId(big), cur = el.tagName === 'IMG' ? el.getAttribute('src') || '' : ((el.style.backgroundImage || '').match(/url\("?([^")]*)"?\)/) || [])[1] || '';
+  for (const el of root.querySelectorAll('[data-lodb]')) { if (el.dataset.gifon) continue; const big = el.dataset.lodbig, b = +el.dataset.lodb, id = imgId(big), cur = el.tagName === 'IMG' ? el.getAttribute('src') || '' : ((el.style.backgroundImage || '').match(/url\("?([^")]*)"?\)/) || [])[1] || '';
     const e = imgHit(id, b); if (e) { if (cur !== e.u) { if (el.tagName === 'IMG') el.src = e.u; else el.style.backgroundImage = `url("${e.u}")`; } el.dataset.lods = b; el.removeAttribute('data-lodp'); continue; }
     if (cur.startsWith('data:image/svg') || (!cur.startsWith('data:') && !IMG.live.has(cur))) { const a = imgAlt(id, b), u = a ? a.u : imgFill(id); if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = `url("${u}")`; el.dataset.lods = a ? a.b : 'f'; }
     el.dataset.lodp = '1'; el.removeAttribute('data-lodo'); }
@@ -5921,10 +5921,40 @@ function imgMigrate() { /* covers from before this version get their copies, a f
 const pcovFull = (c, px = 400) => artFull(c) ? `background:url(${lod(artFull(c), px)}) center/cover` : cover(c.h1, c.h2);
 const covAt = (c, px, full) => lodAttr(full ? artFull(c) : artOf(c), px); /* goes next to style="${pcov(c)}" so the copy can swap in and stay in memory */
 async function makeThumb(id, blob) {
-  try { const bm = await createImageBitmap(blob), k = 720 / Math.max(bm.width, bm.height); if (k >= 1) { bm.close(); lodRegister(id); return; }
+  try { if (await gifMagic(blob)) { /* a GIF cover: its thumb is the first frame (still), so every list and grid that reads the thumb shows a still; the file itself stays as it is */
+      const bm = await createImageBitmap(blob), k = Math.min(1, 720 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * k)); cv.height = Math.max(1, Math.round(bm.height * k)); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); bm.close();
+      const t = await new Promise(r => cv.toBlob(r, 'image/png')); if (!t) return; await DB.put('thumb:' + id, t); srcs['thumb:' + id] = URL.createObjectURL(t); lodRegister(id); return; }
+    const bm = await createImageBitmap(blob), k = 720 / Math.max(bm.width, bm.height); if (k >= 1) { bm.close(); lodRegister(id); return; }
     const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); bm.close();
     const t = await new Promise(r => cv.toBlob(r, 'image/jpeg', .88)); if (!t) return; await DB.put('thumb:' + id, t); srcs['thumb:' + id] = URL.createObjectURL(t); lodRegister(id); } catch (e) {}
 }
+/* GIF covers (Alexis 0.1). The cover file is kept as the GIF it is (stored, synced, sent, backed up). Everything that lists or shows many covers reads the still thumb
+   or the still display copies (first frame). Only the flat cover of the album that is playing right now swaps to the file and moves; pause, end, another song or
+   reduced motion put the still back. CDs, vinyl and the CD Player never move, and exports use a still PNG. */
+const GIF_MAX = 15 * 1048576, GIFC = { is: new Map(), busy: new Set(), on: new Set(), t: 0 };
+const isGifFile = f => !!f && (f.type === 'image/gif' || /\.gif$/i.test(f.name || ''));
+const gifBig = f => { if (isGifFile(f) && f.size > GIF_MAX) { toast('That GIF is too big. GIF covers can be up to 15 MB.'); return true; } return false; };
+async function gifMagic(b) { try { const h = new Uint8Array(await b.slice(0, 4).arrayBuffer()); return h[0] === 71 && h[1] === 73 && h[2] === 70 && h[3] === 56; } catch (e) { return false; } }
+async function stillBlob(b) { /* a GIF as its first frame (PNG); anything else as it is */
+  if (!b || !(await gifMagic(b))) return b; try { const bm = await createImageBitmap(b), cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); bm.close(); return (await new Promise(r => cv.toBlob(r, 'image/png'))) || b; } catch (e) { return b; } }
+function gifCheck(big) { if (GIFC.busy.has(big) || GIFC.is.has(big)) return; GIFC.busy.add(big);
+  (async () => { let g = false; const ac = new AbortController(); try { const r = await fetch(big, { signal: ac.signal }); if (/^blob:/.test(big)) g = await gifMagic(await r.blob()); else { g = /^image\/gif/i.test(r.headers.get('content-type') || ''); ac.abort(); } } catch (e) { }
+    GIFC.is.set(big, g); GIFC.busy.delete(big); if (g) gifSoon(); })(); }
+function gifLive() { const out = new Set(); try { if (!S.playing || !S.cur || motionOff()) return out; const t = trk(S.cur), c = t && ((UI.playColId && col(UI.playColId)) || ownerCol(t)); if (!c) return out;
+  const cid = imgCid(c); if (cid) out.add(cid); const rel = c.srvTok && c.srvTok.rel, r = rel && (UI.srv || []).find(x => x.id === rel); if (r && r.cover) out.add('u:' + STORE_API + r.cover); } catch (e) { } return out; }
+const GIF_STILL = '.m3-disc, .cdr-peek, .c3-ph, .cdf, .cp-3d, .c3, [data-still]';
+function gifPut(el, big) { /* big: the GIF file (moves), or null: the still copy again */
+  if (big) { el.dataset.gifon = '1'; GIFC.on.add(el); if (el.tagName === 'IMG') el.src = big; else el.style.backgroundImage = `url("${big}")`; return; }
+  delete el.dataset.gifon; GIFC.on.delete(el); const id = imgId(el.dataset.lodbig), b = +el.dataset.lodb, e = imgHit(id, b) || imgAlt(id, b), u = e ? e.u : imgFill(id);
+  if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = `url("${u}")`; el.dataset.lods = e ? e.b : 'f'; if (e && e.b === b) el.removeAttribute('data-lodp'); else { el.dataset.lodp = '1'; imgScanSoon(); } }
+function gifSoon() { if (!GIFC.t) GIFC.t = requestAnimationFrame(gifSync); }
+function gifSync() { GIFC.t = 0; const live = gifLive(); if (!live.size && !GIFC.on.size) return;
+  for (const el of document.querySelectorAll('[data-lodbig]')) { const id = imgId(el.dataset.lodbig), want = live.has(id) && !(S.view === 'cdplayer' && el.closest('#main')) && !el.closest(GIF_STILL);
+    if (want && !el.dataset.gifon) { const big = id.startsWith('u:') ? el.dataset.lodbig : srcs['art:' + id]; if (!big) continue; const g = GIFC.is.get(big); if (g === undefined) { gifCheck(big); continue; } if (g) gifPut(el, big); }
+    else if (!want && el.dataset.gifon) gifPut(el, null); }
+  GIFC.on.forEach(el => { if (!el.isConnected) GIFC.on.delete(el); }); }
+new MutationObserver(() => { if (GIFC.on.size || gifLive().size) gifSoon(); }).observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(gifSoon).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 const pcovFit = (c, px = 200) => artOf(c) ? `background:url(${lod(artOf(c), px)}) center/cover no-repeat` : cover(c.h1, c.h2);
 const pcov = (c, px = 120) => artOf(c) ? `background:url(${lod(artOf(c), px)}) center/cover` : cover(c.h1, c.h2);
 const imgNow = (big, px) => { if (!imgOk(big)) return big; const id = imgId(big), b = imgB(px), e = imgHit(id, b) || imgAlt(id, b); if (!e) imgW(big, px, 1); return e ? e.u : big; };
@@ -6351,14 +6381,14 @@ async function spFileFor(t) { const src = await DB.get(keyOf(t)); if (!src) retu
   if (!/^(mp3|m4a|aac|ogg|opus)$/.test(ext) || src.size > SP_MAX) { try { blob = await encMp3(await decodeAny(await src.arrayBuffer()), null, 320); e = 'mp3'; } catch (err) { /* sent as it is, if it fits */ } }
   return { blob, ext: e, type: SP_MIME[e] || 'audio/mpeg' }; }
 async function spCover(c) { if (!c || !c.cover) return null; if (SPQ.covers.has(c.id)) return SPQ.covers.get(c.id);
-  const p = (async () => { try { const b = await DB.get('art:' + c.cover); if (!b) return null; const bm = await createImageBitmap(b), s = Math.min(1, 640 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * s)); cv.height = Math.max(1, Math.round(bm.height * s));
+  const p = (async () => { try { const b = await DB.get('art:' + c.cover); if (!b) return null; if (b.size <= 3 * 1024 * 1024 && await gifMagic(b)) return b.type === 'image/gif' ? b : new Blob([b], { type: 'image/gif' }); /* a small GIF cover goes as the GIF */ const bm = await createImageBitmap(b), s = Math.min(1, 640 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * s)); cv.height = Math.max(1, Math.round(bm.height * s));
     cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); return await new Promise(r => cv.toBlob(r, 'image/jpeg', .86)); } catch (e) { return null; } })(); SPQ.covers.set(c.id, p); return p; }
 async function spSendOne(j) { const t = trk(j.id), C = CLD(); if (!t) return 'gone'; if (!C) throw new Error('Sign in first');
   const why = hubFileOk(keyOf(t)); if (why) throw new Error(dispTitle(t) + ': ' + why);
   const f = await spFileFor(t); if (!f) throw new Error('The audio file for ' + dispTitle(t) + ' is missing on this computer'); if (f.blob.size > SP_MAX) throw new Error(dispTitle(t) + ' is too large to send to your phone (over 95 MB)');
   const c = ownerCol(t) || projOf(t), cv = await spCover(c), bytes = new Uint8Array(await f.blob.arrayBuffer());
   await hubCall('POST', '/v1/hub/send-begin', { id: j.sid, to: j.dev, size: f.blob.size + (cv ? cv.size : 0), meta: { title: dispTitle(t), artist: dispArtist(t), album: c ? c.name : '', from: hubName(), file: safeName(dispTitle(t)) + '.' + f.ext, project: c ? c.name : '', dur: verDur(t) || 0, type: f.type } });
-  if (cv && cv.size <= 3 * 1024 * 1024) { try { await C.put('sendc~' + j.sid, new Uint8Array(await cv.arrayBuffer()), 'image/jpeg'); } catch (e) { /* the song goes without its cover */ } }
+  if (cv && cv.size <= 3 * 1024 * 1024) { try { await C.put('sendc~' + j.sid, new Uint8Array(await cv.arrayBuffer()), cv.type === 'image/gif' ? 'image/gif' : 'image/jpeg'); } catch (e) { /* the song goes without its cover */ } }
   await C.put('send~' + j.sid, bytes, f.type); hubSend(j.dev, 'send-ready', { id: j.sid }).catch(() => {}); return 'ok'; }
 async function spRun() { if (SPQ.busy) return; SPQ.busy = true;
   try { while (SPQ.q.length) {
@@ -6450,7 +6480,7 @@ function tick() {
 }
 /* the playing state, painted in place: song rows, play buttons, the player bar. Nothing is re-drawn, so nothing else animates. */
 function playPaint() {
-  const main = $('#main');
+  gifSoon(); const main = $('#main');
   if (main && !UI.vw && S.view === 'cdplayer') { UI.cpCur = UI.cpPlay = undefined; tick(); renderBar(); saveSoon(true); return; } /* the CD Player: its song panel and Load button update in place; the 3D case is never rebuilt */
   if (main && !UI.vw && ['settings', 'launcher', 'market', 'plugin:soundboard'].includes(S.view)) { renderBar(); saveSoon(true); return; } /* nothing on these pages shows what's playing */
   if (!main || !['collection', 'library'].includes(S.view) || UI.vw) { refresh(); return; }
@@ -6757,12 +6787,13 @@ function ficonAct(a, k) { /* the icon window's buttons */
   if (a === 'fic-def') return ficonSet(id, null);
   if (a === 'fic-up') { const i = $('#fic-file'); if (i) i.click(); }
 }
-async function squareBlob(blob, max = 1400) { /* the centre square, at most max px, as a JPEG */
+async function squareBlob(blob, max = 1400) { /* the centre square, at most max px, as a JPEG (a GIF stays the file it is) */
+  if (await gifMagic(blob)) return blob.type === 'image/gif' ? blob : new Blob([blob], { type: 'image/gif' });
   const bm = await createImageBitmap(blob), s = Math.min(bm.width, bm.height), n = Math.min(s, max), cv = document.createElement('canvas'); cv.width = cv.height = n;
   cv.getContext('2d').drawImage(bm, (bm.width - s) / 2, (bm.height - s) / 2, s, s, 0, 0, n, n); if (bm.close) bm.close();
   return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("Couldn't read that image")), 'image/jpeg', .9));
 }
-async function ficonUpload(id, file) { const f = col(id); if (!f || !file || !/^image\//.test(file.type || '')) return;
+async function ficonUpload(id, file) { const f = col(id); if (!f || !file || !/^image\//.test(file.type || '') || gifBig(file)) return;
   try { const b = await squareBlob(file), cid = uid(); await DB.put('art:' + cid, b); srcs['art:' + cid] = URL.createObjectURL(b); await makeThumb(cid, b); f.covers = f.covers || []; f.covers.push({ id: cid, added: Date.now() }); ficonSet(id, { kind: 'cover', id: cid }); }
   catch (e) { toast("Couldn't use that picture: " + (e.message || e)); } }
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fic-file') { const fl = t.files && t.files[0]; if (fl && UI.modal) ficonUpload(UI.modal.id, fl); t.value = ''; }
@@ -8066,6 +8097,7 @@ function coverPickHTML(defUrl, hint) {
 }
 function setModalCover(file) {
   if (!file || !/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|gif)$/i.test(file.name || '')) return toast('Choose an image file (JPG, PNG, WebP or GIF)');
+  if (gifBig(file)) return;
   if (UI.mCover && UI.mCover.url) URL.revokeObjectURL(UI.mCover.url);
   UI.mCover = { file, url: URL.createObjectURL(file) }; refreshCoverPick();
 }
@@ -12985,7 +13017,7 @@ async function cdPrint() {
 function kitSrcs(o, out = new Set()) { if (Array.isArray(o)) o.forEach(v => kitSrcs(v, out)); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'src' && typeof v === 'string' && v) out.add(v); else kitSrcs(v, out); } return out; }
 function kitSwap(o, map) { if (Array.isArray(o)) o.forEach(v => kitSwap(v, map)); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'src' && typeof v === 'string' && map[v]) o[k] = map[v]; else kitSwap(v, map); } return o; }
 async function cdEditableBlob(c, extra) { const D = JSON.parse(JSON.stringify(cdDesign(c))), z = new JSZip(), imgs = [];
-  let i = 0; for (const key of kitSrcs(D)) { let b = null; try { b = await DB.get(key); if (b) b = new Blob([await b.arrayBuffer()], { type: b.type || '' }); } catch (e) { b = null; } /* read it now: a picture that can no longer be read is left out instead of failing the whole file */ if (!b && srcs[key]) { try { b = await (await fetch(srcs[key])).blob(); } catch (e) { } } if (!b || !b.size) continue;
+  let i = 0; for (const key of kitSrcs(D)) { let b = null; try { b = await DB.get(key); if (b) b = new Blob([await b.arrayBuffer()], { type: b.type || '' }); } catch (e) { b = null; } /* read it now: a picture that can no longer be read is left out instead of failing the whole file */ if (!b && srcs[key]) { try { b = await (await fetch(srcs[key])).blob(); } catch (e) { } } if (!b || !b.size) continue; b = await stillBlob(b); /* a GIF in a CD design goes out as its first frame */
     const ext = /png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : /svg/.test(b.type) ? 'svg' : /gif/.test(b.type) ? 'gif' : 'jpg', f = 'images/' + (i++) + '.' + ext; z.file(f, b); imgs.push([key, f, b.type || '']); }
   z.file('design.json', JSON.stringify({ app: 'Compass Music Player', kind: 'cd-design', v: 1, name: c.name, artist: projArtist(c), at: Date.now(), fmt: (S.cd.fmts || {})[c.id] || '', vinyl: !!vinOn(c), art: !!artOn(c), caseType: S.cd.caseType || 'jewel', tray: S.cd.tray || '', design: D, images: imgs, ...(extra || {}) }));
   return z.generateAsync({ type: 'blob' }); }
@@ -14716,7 +14748,7 @@ async function exportDisc(cid, mode = 'full') {
   const base = safeName(c.name), z = new JSZip(), root = z.folder(full ? releaseName(c) : base + ' - music'), ts = tlTracks(c); /* the tracklist in use (Tracklist settings) */
   // artwork: every cover, the one in use first
   const covs = [...c.covers].sort((a, b) => (b.id === c.cover) - (a.id === c.cover));
-  for (const [i, cv] of covs.entries()) { const b = await DB.get('art:' + cv.id); if (b) root.file(`Artwork/${i === 0 ? 'Cover' : 'Cover ' + (i + 1)}.${extOf(b, 'jpg')}`, b); }
+  for (const [i, cv] of covs.entries()) { const b = await stillBlob(await DB.get('art:' + cv.id)); if (b) root.file(`Artwork/${i === 0 ? 'Cover' : 'Cover ' + (i + 1)}.${extOf(b, 'jpg')}`, b); } /* a GIF cover goes out as its first frame */
   // tracks: the version you're using for each song, numbered in order
   const lines = [], dArt = await coverArt(c.cover); // bh-embed-art: the project cover, embedded into every exported track
   for (const [i, t] of ts.entries()) {
@@ -22349,6 +22381,7 @@ function covLabel(c, cv) { const L = (c.covers || []).map((x, i) => [x, i]).sort
   return cv.name ? cv.name : (c.covers || []).length > 1 ? 'Cover ' + n : 'Project cover'; }
 const covNum = (c, cv) => 'Cover ' + ((c.covers || []).map((x, i) => [x, i]).sort((a, b) => (a[0].added || 0) - (b[0].added || 0) || a[1] - b[1]).findIndex(([x]) => x.id === cv.id) + 1); /* the numbered part, in upload order */
 async function addCover(c, blob, name) {
+  if (blob && blob.size > GIF_MAX && await gifMagic(blob)) throw new Error('That GIF is too big. GIF covers can be up to 15 MB.');
   const id = uid(); await DB.put('art:' + id, blob); srcs['art:' + id] = URL.createObjectURL(blob); await makeThumb(id, blob);
   const cv = { id, added: Date.now(), colors: await extractColors(srcs['art:' + id]) }; { const n = String(name || blob && blob.name || '').split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,5}$/i, '').trim().slice(0, 80); if (n) cv.name = n; } c.covers.push(cv); c.cover = id;
 }
@@ -22498,7 +22531,7 @@ async function exportOneDisc(c, d) {
   const ts = colTracks(c).filter(t => discOf(c, t.id) === d.id); if (!ts.length) return toast('This disc has no songs yet');
   toast('Packing ' + discLabel(c, d) + '…'); const z = new JSZip();
   for (const [i, t] of ts.entries()) { const b = await DB.get(t.id); if (b) z.file(String(i + 1).padStart(2, '0') + ' ' + safeName(dispTitle(t)) + '.' + (t.ext || extOf(b)), b); }
-  const cb = c.cover && await DB.get('art:' + c.cover); if (cb) z.file('cover.' + extOf(cb, 'jpg'), cb);
+  const cb = c.cover && await stillBlob(await DB.get('art:' + c.cover)); if (cb) z.file('cover.' + extOf(cb, 'jpg'), cb);
   const blob = await z.generateAsync({ type: 'blob', compression: 'STORE' });
   try { await dl.save({ filename: safeName(c.name) + ' - ' + safeName(discLabel(c, d)) + '.zip', data: blob }); toast('Download ready'); } catch (e) { if (e && e.code !== 'declined') toast('The download could not be saved'); } }
 /* Download on the desktop: the project's songs, versions, covers and project.json, unzipped, into its data folder */
@@ -24879,7 +24912,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'file' && UI.fileInst) { const c = col(UI.fileInst), fl = [...t.files].filter(f => !/\.zip$/i.test(f.name)); UI.fileInst = null; t.value = ''; if (c && fl.length) dgFiles(fl, { where: 'inst', c }); } /* bh-instrumentals: Add instrumentals… */
   else if (t.id === 'file') { const fl = [...t.files], zs = fl.filter(f => /\.zip$/i.test(f.name)), au = fl.filter(f => !/\.zip$/i.test(f.name)); t.value = ''; if (zs.length && S.view === 'collection' && dgEditable(col(S.colId))) { importZipInto(col(S.colId), fl); return; } /* bh-zipimp */ if (zs.length) { UI.importMine = S.view === 'library' && S.libTab === 'mine'; importFiles(zs); } if (au.length) handleFiles(au); }
   else if (t.id === 'zipfile') { importFiles(t.files); t.value = ''; }
-  else if (t.id === 'art') { const f = t.files[0], c = col(UI.coverFor || S.colId), rp = UI.covReplace; UI.coverFor = null; UI.covReplace = null; if (f && c) (rp ? replaceCover(c, rp, f) : addCover(c, f).then(() => c.cover)).then(nid => { save(); refresh(); toast(rp ? 'Picture replaced' : 'Cover changed for ' + c.name); if (UI.covReopen === c.id) { UI.covSel = rp ? nid : c.cover; openModal('covers', c.id); } UI.covReopen = null; if (rp && typeof C3 !== 'undefined' && C3) { C3.texSigCur = null; } }); t.value = ''; }
+  else if (t.id === 'art') { const f = t.files[0], c = col(UI.coverFor || S.colId), rp = UI.covReplace; UI.coverFor = null; UI.covReplace = null; if (f && gifBig(f)) { t.value = ''; return; } if (f && c) (rp ? replaceCover(c, rp, f) : addCover(c, f).then(() => c.cover)).then(nid => { save(); refresh(); toast(rp ? 'Picture replaced' : 'Cover changed for ' + c.name); if (UI.covReopen === c.id) { UI.covSel = rp ? nid : c.cover; openModal('covers', c.id); } UI.covReopen = null; if (rp && typeof C3 !== 'undefined' && C3) { C3.texSigCur = null; } }); t.value = ''; }
   else if (t.id === 'docfile') { const fl = [...t.files]; t.value = ''; if (fl.length) docUpload(fl); }
   else if (t.id === 'doc-target') { S.docPrefs.target = t.value; save(); }
   else if (t.id === 'doc-midi') { S.docPrefs.midiOut = t.value; FL.pong = 0; FL.msg = ''; save(); renderFlBox(); }
