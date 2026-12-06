@@ -203,7 +203,8 @@ struct ProfileAvatar: View {
                 g.addTask {
                     let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
                     guard let p = try? await API.json("/v1/u/" + enc) else { return false }
-                    return (p["activity"] as? [String: Any])?["online"] as? Bool ?? false
+                    let prof = (p["profile"] as? [String: Any]) ?? p // the server nests it under "profile"
+                    return (prof["activity"] as? [String: Any])?["online"] as? Bool ?? false
                 }
             }
             var c = 0; for await on in g where on { c += 1 }; return c
@@ -386,6 +387,8 @@ struct DigitalTile: Identifiable, Hashable {
     var year: String?
 }
 
+private struct FollowRel: Decodable { var following: String?; var followsYou: Bool? }
+
 /// One page of GET /v1/u/:handle/collection (and the first page inside GET /v1/u/:handle).
 private struct CollectionItem: Decodable {
     var release: String
@@ -500,6 +503,10 @@ struct ProfileView: View {
 
     // someone else's profile
     @State private var other: MyProfile?
+    /// You and this person: "ok" (you follow them), "pending" (asked, private account) or nil; and whether they follow you.
+    @State private var followState: String?
+    @State private var followsYou = false
+    @State private var followBusy = false
     @State private var otherTiles: [DigitalTile] = []
     @State private var otherNext: String?
     @State private var otherHidden = false
@@ -545,6 +552,7 @@ struct ProfileView: View {
                                 CardStat(value: p.counts.releases, label: p.counts.releases == 1 ? "release" : "releases")
                             }
                             .frame(maxWidth: .infinity)
+                            if !isMe, let h = p.handle, !h.isEmpty { followKey(h) }
                             if !details(p).isEmpty { detailsList(p) }
                             ProfilePosts(handle: p.handle ?? "", isMe: isMe).padding(.top, 6)
                         } else {
@@ -700,6 +708,33 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Follow / Following / Requested, as on the web app (POST or DELETE /v1/follow/:handle).
+    private func followKey(_ h: String) -> some View {
+        let on = followState != nil
+        return Button {
+            followBusy = true
+            Task {
+                defer { followBusy = false }
+                let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
+                do {
+                    let j = try await API.json("/v1/follow/" + enc, method: on ? "DELETE" : "POST", body: on ? nil : [String: Any]())
+                    let was = followState
+                    followState = j["following"] as? String
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    if var o = other {
+                        if was != "ok" && followState == "ok" { o.counts.followers += 1 } else if was == "ok" && followState != "ok" { o.counts.followers = max(0, o.counts.followers - 1) }
+                        other = o
+                    }
+                } catch { otherError = FeedAPI.message(error, fallback: "That did not go through. Please try again.") }
+            }
+        } label: {
+            Text(followState == "ok" ? "Following" : followState == "pending" ? "Requested" : followsYou ? "Follow back" : "Follow")
+                .font(.compass(17, .heavy)).frame(maxWidth: .infinity, minHeight: 46)
+        }
+        .buttonStyle(.silver).disabled(followBusy).opacity(followBusy ? 0.6 : 1)
+        .accessibilityHint(on ? "Tap to unfollow" : "")
+    }
+
     // MARK: loading
 
     private func reload() async {
@@ -710,8 +745,12 @@ struct ProfileView: View {
         }
         otherLoading = true; defer { otherLoading = false }
         do {
-            let data = try await API.raw("/v1/u/" + (h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h))
+            let raw = try await API.raw("/v1/u/" + (h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h))
+            // the server sends { profile: { … } }: read the profile itself (it was read from the outer level and came out empty)
+            let data = ((try? JSONSerialization.jsonObject(with: raw)) as? [String: Any])?["profile"].flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? raw
             other = try JSONDecoder().decode(MyProfile.self, from: data)
+            let rel = try? JSONDecoder().decode(FollowRel.self, from: data)
+            followState = rel?.following; followsYou = rel?.followsYou ?? false
             let x = try JSONDecoder().decode(PublicExtras.self, from: data)
             otherTiles = (x.collection ?? []).map(\.tile)
             otherNext = x.collectionNext
