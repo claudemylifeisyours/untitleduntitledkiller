@@ -109,4 +109,6 @@ for (let i = 0; i < 8; i++) { await page.evaluate(() => document.getElementById(
 await sleep(3500); console.log('contexts alive:', await page.evaluate(() => window.__gl));
 const st0 = await page.evaluate(() => ({ tv: document.documentElement.className, tab: [...document.querySelectorAll('#tvbar .on')].map(b => b.textContent), playing: Q.i, fmt: (document.querySelector('#cd [data-fmt].on') || {}).textContent }));
 console.log(JSON.stringify(st0), 'errors:', errs);
+/* the signed-out screen covers the page completely (owner: it was see-through on Crystal) */
+await page.evaluate(() => { const d = document.createElement('div'); d.id = 'tvsignin'; d.innerHTML = '<div><h1>Compass Music Player</h1><p>Sign in to play your albums and projects on this TV.</p><button class="tv-big">Sign in with Google</button></div>'; document.body.appendChild(d); }); await sleep(400); await shot(page, 'tv-12-signin');
 await browser.close(); srv.close();

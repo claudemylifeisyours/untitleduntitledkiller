@@ -82,7 +82,7 @@ html.tv #cd .cdg-top .x { display: none !important; }
 html.tv #view .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
 
 /* sign-in */
-#tvsignin { position: fixed; inset: var(--tvbar) 0 0 0; z-index: 8999; display: grid; place-items: center; text-align: center; background: var(--bg) var(--bgimg, none); color: var(--ink); font-family: Arial, sans-serif; }
+#tvsignin { position: fixed; inset: 0; padding-top: var(--tvbar); box-sizing: border-box; z-index: 8999; display: grid; place-items: center; text-align: center; background-color: var(--bg, #f2f2f2); background-image: var(--bgimg, none); color: var(--ink); font-family: Arial, sans-serif; }
 #tvsignin h1 { font-size: 36px; margin: 0 0 8px; } #tvsignin p { font-size: 18px; color: var(--ink2); margin: 0 0 22px; }
 #tvsignin .tv-big { font: bold 20px Arial, sans-serif; padding: 14px 32px; border-radius: 999px; border: 0; color: var(--onacc); background: var(--acc); box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
 #tvsignin .tv-ghost { display: block; margin: 18px auto 0; font: bold 16px Arial, sans-serif; padding: 10px 22px; border-radius: 999px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); }
