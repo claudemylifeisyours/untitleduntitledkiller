@@ -27,7 +27,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: build-ios-native-${{ github.ref }}
+  group: build-ios-native-${{ github.ref }}-${{ inputs.screens && 'screens' || 'build' }}
   cancel-in-progress: true
 jobs:
   build:
