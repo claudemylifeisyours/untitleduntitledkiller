@@ -322,12 +322,12 @@ struct Segmented<T: Hashable>: View {
     @Environment(\.theme) private var t
     @Namespace private var ns
     @State private var order: [String] = []
-    @State private var downAt: Date?
-    @State private var mode: Mode = .idle
-    @State private var holdTask: Task<Void, Never>?
     @State private var lifted: Int?
     @State private var liftX: CGFloat = 0
-    private enum Mode { case idle, pill, reorder }
+    /// Where the held option was taken up (finger and place), and when the last hold ended (its release is not a tap).
+    @State private var startX: CGFloat = 0
+    @State private var startIdx = 0
+    @State private var holdEnded = Date.distantPast
 
     /// The options in the owner's order (owner: hold one, feel the click, slide it to swap Projects and Albums).
     private var shown: [(T, String)] {
@@ -355,42 +355,38 @@ struct Segmented<T: Hashable>: View {
             }
             .padding(3)
             .contentShape(Capsule())
-            // one touch, three uses: a tap picks; a slide moves the dark pill (owner: "grab and drag that darker thingy");
-            // a still hold lifts the option under the finger with a click, and sliding it swaps the order
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { v in
-                    let i = index(v.location.x, w, list.count)
-                    if downAt == nil {
-                        downAt = Date(); mode = .idle
-                        if orderKey != nil {
-                            holdTask?.cancel()
-                            holdTask = Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(420))
-                                guard !Task.isCancelled, mode == .idle, downAt != nil else { return }
-                                mode = .reorder; lifted = i; liftX = 0
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            }
-                        }
+            // three uses: a tap picks; a sideways slide moves the dark pill (owner: "grab and drag that darker thingy");
+            // a still hold lifts the option under the finger with a click, and sliding it swaps the order. A swipe up
+            // or down that starts here goes to the scroll around it (owner: "scrolling still broken"; a SwiftUI drag
+            // from zero distance took every swipe that started on the switch).
+            .onTapGesture(coordinateSpace: .local) { p in
+                guard lifted == nil, Date().timeIntervalSince(holdEnded) > 0.3 else { return }
+                pick(list[index(p.x, w, list.count)].0)
+            }
+            .segTouch(.slide) { s, p in
+                guard lifted == nil, s == .began || s == .changed else { return }
+                let it = list[index(p.x, w, list.count)].0
+                if it != value { UISelectionFeedbackGenerator().selectionChanged(); withAnimation(.spring(duration: 0.22)) { value = it } }
+            }
+            .segTouch(.hold) { s, p in
+                guard orderKey != nil else { return }
+                switch s {
+                case .began, .changed:
+                    guard let l = lifted else {
+                        let i = index(p.x, w, list.count)
+                        lifted = i; startIdx = i; startX = p.x; liftX = 0
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        return
                     }
-                    switch mode {
-                    case .idle:
-                        if abs(v.translation.width) > 6 { mode = .pill; holdTask?.cancel() }
-                    case .pill:
-                        let it = list[i].0
-                        if it != value { UISelectionFeedbackGenerator().selectionChanged(); withAnimation(.spring(duration: 0.22)) { value = it } }
-                    case .reorder:
-                        guard let l = lifted else { return }
-                        liftX = v.translation.width
-                        let target = index(v.startLocation.x + v.translation.width, w, list.count)
-                        if target != l { swap(l, target, list); lifted = target; liftX = v.translation.width - CGFloat(target - l) * w }
-                    }
-                }
-                .onEnded { v in
-                    holdTask?.cancel()
-                    if mode == .idle { pick(list[index(v.location.x, w, list.count)].0) }
+                    let target = index(p.x, w, list.count)
+                    if target != l { swap(l, target, list); lifted = target }
+                    // the option stays under the finger, measured from the place it was taken from
+                    liftX = (p.x - startX) - CGFloat(target - startIdx) * w
+                default:
+                    holdEnded = Date()
                     withAnimation(.spring(duration: 0.25)) { lifted = nil; liftX = 0 }
-                    downAt = nil; mode = .idle
-                })
+                }
+            }
             .compassSurface(Capsule(), theme: t)
         }
         .frame(height: 42)
@@ -409,6 +405,59 @@ struct Segmented<T: Hashable>: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.spring(duration: 0.25)) { order = names }
         if let k = orderKey { UserDefaults.standard.set(names, forKey: "seg.order." + k) }
+    }
+}
+
+/// What the switch listens for: a sideways slide, or a still hold.
+enum SegTouchKind { case slide, hold }
+
+/// The switch's slide and hold as UIKit recognizers that run alongside the scroll around it: the slide only begins on a
+/// mostly sideways swipe, so up and down always scroll.
+@available(iOS 18.0, *)
+struct SegTouch: UIGestureRecognizerRepresentable {
+    var kind: SegTouchKind
+    var action: (UIGestureRecognizer.State, CGPoint) -> Void
+    func makeUIGestureRecognizer(context: Context) -> UIGestureRecognizer {
+        let g: UIGestureRecognizer
+        switch kind {
+        case .slide:
+            let p = UIPanGestureRecognizer(); p.maximumNumberOfTouches = 1; g = p
+        case .hold:
+            let l = UILongPressGestureRecognizer(); l.minimumPressDuration = 0.42; l.allowableMovement = 10; g = l
+        }
+        g.delegate = context.coordinator
+        return g
+    }
+    func handleUIGestureRecognizerAction(_ g: UIGestureRecognizer, context: Context) {
+        action(g.state, context.converter.location(in: .local))
+    }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let p = g as? UIPanGestureRecognizer else { return true }
+            let v = p.velocity(in: p.view)
+            return abs(v.x) > abs(v.y)
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+extension View {
+    /// The UIKit slide and hold on iOS 18 and later; before that, SwiftUI gestures alongside the scroll.
+    @ViewBuilder func segTouch(_ kind: SegTouchKind, _ action: @escaping (UIGestureRecognizer.State, CGPoint) -> Void) -> some View {
+        if #available(iOS 18.0, *) { gesture(SegTouch(kind: kind, action: action)) }
+        else {
+            switch kind {
+            case .slide:
+                simultaneousGesture(DragGesture(minimumDistance: 8)
+                    .onChanged { v in if abs(v.translation.width) > abs(v.translation.height) { action(.changed, v.location) } }
+                    .onEnded { v in action(.ended, v.location) })
+            case .hold:
+                simultaneousGesture(LongPressGesture(minimumDuration: 0.42).sequenced(before: DragGesture(minimumDistance: 0))
+                    .onChanged { v in if case .second(true, let d?) = v { action(.changed, d.location) } }
+                    .onEnded { _ in action(.ended, .zero) })
+            }
+        }
     }
 }
 
