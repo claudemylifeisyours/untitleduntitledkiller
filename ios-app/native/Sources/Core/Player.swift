@@ -129,7 +129,17 @@ struct QueueItem: Identifiable, Equatable {
                 nowPlaying(); loadArt(it); warmNext()
                 // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
-                if url.isFileURL { Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) } }
+                if let p = Self.peakCache[it.id] { peaks = p }
+                else if url.isFileURL { Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) } }
+                else {
+                    // a streamed song gets its waveform too (owner: the mini player showed a flat dotted line), once it
+                    // has played a few seconds, so the song itself has the bandwidth first
+                    Task {
+                        try? await Task.sleep(for: .seconds(6))
+                        guard self.current?.id == it.id else { return }
+                        Task.detached(priority: .background) { await self.makePeaks(url, for: it.id) }
+                    }
+                }
             } catch { self.error = error.localizedDescription; if queue.count > 1 { next() } }
         }
     }
@@ -140,6 +150,15 @@ struct QueueItem: Identifiable, Equatable {
     static func asset(_ url: URL) -> AVURLAsset {
         guard !url.isFileURL, let m = mime(url) else { return AVURLAsset(url: url) }
         return AVURLAsset(url: url, options: ["AVURLAssetOverrideMIMETypeKey": m])
+    }
+    /// The file extension of the file a server link stands for (its name is inside the signed link).
+    nonisolated static func linkExt(_ url: URL) -> String? {
+        guard url.path.contains("/v1/s/"), let tok = url.path.components(separatedBy: "/v1/s/").last, let body = tok.split(separator: ".").first else { return nil }
+        var b = body.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b.count % 4 != 0 { b += "=" }
+        guard let d = Data(base64Encoded: b), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let n = j["n"] as? String else { return nil }
+        let e = (n as NSString).pathExtension.lowercased()
+        return e.isEmpty ? nil : e
     }
     static func mime(_ url: URL) -> String? {
         var ext = url.pathExtension.lowercased()
@@ -169,13 +188,16 @@ struct QueueItem: Identifiable, Equatable {
         var local = url
         if !url.isFileURL {
             guard let (tmp, _) = try? await URLSession.shared.download(from: url) else { return }
-            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("peaks-" + UUID().uuidString + "." + (url.pathExtension.isEmpty ? "mp3" : url.pathExtension))
+            let ext = Self.linkExt(url) ?? (url.pathExtension.isEmpty ? "mp3" : url.pathExtension)
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("peaks-" + UUID().uuidString + "." + ext)
             try? FileManager.default.moveItem(at: tmp, to: dst); local = dst
         }
         let p = Waveform.peaks(of: local, count: 160)
         if !url.isFileURL { try? FileManager.default.removeItem(at: local) }
-        await MainActor.run { if self.current?.id == id { self.peaks = p } }
+        await MainActor.run { if !p.isEmpty { Self.peakCache[id] = p }; if self.current?.id == id { self.peaks = p } }
     }
+    /// Waveforms already made this session, so a song played again shows its waveform at once.
+    private static var peakCache: [String: [Float]] = [:]
 
     // MARK: lock screen and remote
 
