@@ -57,7 +57,9 @@
     document.addEventListener('webglcontextlost', e => { const cv = e.target; if (!cv || !cv.classList || !cv.classList.contains('cd3d')) return; const c = cv.closest('#cd'); cv.remove();
       if (c) { c.classList.remove('has3d', 'lt3d', 'tv3d'); const b = c.querySelector('.case'); if (b) b.style.visibility = ''; } }, true);
     const bar = document.createElement('div'); bar.id = 'tvbar'; bar.setAttribute('role', 'tablist');
-    bar.innerHTML = '<span class="tv-logo" aria-label="Compass Music Player"><i></i></span>' + [['lib', 'Library'], ['cd', 'Music Player'], ['store', 'Music Store']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
+    bar.innerHTML = '<span class="tv-logo" aria-label="Compass Music Player"><i></i></span>' + [['lib', 'Library'], ['cd', 'Music Player']].map(([k, n]) => '<button data-tv="' + k + '">' + n + '</button>').join('')
+      /* owner: the Music Store is a cart key, next to Settings */
+      + '<button data-tv="store" class="tv-set tv-cart" aria-label="Music Store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.6 11.6a1.6 1.6 0 0 0 1.6 1.2h8.2a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6.4"/></svg></button>'
       + '<button data-tv="set" class="tv-set" aria-label="Settings">' + ((typeof I === 'object' && I.gear) || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>') + '</button>'
       ;
     document.body.appendChild(bar);
@@ -411,7 +413,9 @@
       const sub = t.querySelector('span + span'); if (sub && typeof cdD !== 'undefined' && cdD) { const n = (cdD.songs || []).length; sub.textContent = (cdD.artist ? cdD.artist + ' · ' : '') + n + (n === 1 ? ' song' : ' songs'); }
       const cc = c.querySelector(':scope > .cdc'), list = c.querySelector('#cdlist');
       if (cc) card.appendChild(cc); if (list) card.appendChild(list);
-      side.appendChild(head); side.appendChild(card); c.appendChild(side);
+      /* owner: two dots under the card show which one you're on: the playback island, then the song list (the three-lines key switches) */
+      const dots = document.createElement('div'); dots.className = 'tv-dots'; dots.innerHTML = '<i></i><i></i>';
+      side.appendChild(head); side.appendChild(card); side.appendChild(dots); c.appendChild(side);
     }
 
     /* how the player shows the album (owner): 3D (the turning case), Cover (the flat cover art), Disc (only the disc, or the record on
@@ -561,7 +565,7 @@
     setInterval(idlePaint, 1000); A.addEventListener('pause', idleArm); A.addEventListener('play', idleArm); A.addEventListener('loadstart', () => setTimeout(() => { idlePaint(); if (idleOn) idleTint(); }, 100)); idleArm();
 
     /* the Library's search sits in the top bar, after the last tab */
-    const tabsEnd = () => { const b = bar.querySelector('[data-tv="store"]'); if (b) H.style.setProperty('--tvtabs', Math.round(b.getBoundingClientRect().right + 18) + 'px'); };
+    const tabsEnd = () => { const b = bar.querySelector('[data-tv="cd"]'); if (b) H.style.setProperty('--tvtabs', Math.round(b.getBoundingClientRect().right + 18) + 'px'); };
     addEventListener('resize', tabsEnd); setTimeout(tabsEnd, 50); setTimeout(tabsEnd, 1000);
     paintTabs(); setTimeout(home, 300);
   }

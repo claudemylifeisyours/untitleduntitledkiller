@@ -323,3 +323,15 @@ html.tv #cd .cdg-f [data-cdf="all"] { display: none !important; }
 /* owner: the playback island and the song list take turns (the three-lines key switches): never both */
 html.tv #cd:not(.tv-listonly) .tv-card #cdlist, html.tv #cd:not(.tv-listonly) .tv-card #cdlist[hidden] { display: none !important; }
 html.tv #cd:not(.tv-listonly) .tv-card { flex: none; }
+/* the cart (Music Store) sits next to the gear, on the right */
+#tvbar .tv-cart { margin-left: auto; } #tvbar .tv-cart + .tv-set { margin-left: 4px; }
+html.tv #cd.grid-on .cdg-tools { right: calc(var(--tvx) + 100px); }
+/* owner: the player's side (title, playback island or song list) sits in the middle of the screen's height, on its side */
+html.tv #cd .tv-side { justify-content: center; }
+html.tv #cd.tv-listonly .tv-card { flex: 0 1 auto; }
+html.tv #cd.tv-listonly .tv-card #cdlist { flex: 0 1 auto; }
+/* which card is showing: the first dot for the playback island, the second for the song list */
+html.tv #cd .tv-dots { display: flex; justify-content: center; gap: 10px; flex: none; margin-top: 2px; }
+html.tv #cd .tv-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); opacity: .25; transition: opacity .25s ease, transform .25s ease !important; }
+html.tv #cd:not(.tv-listonly) .tv-dots i:first-child, html.tv #cd.tv-listonly .tv-dots i:last-child { opacity: .85; transform: scale(1.15); }
+html.tv.tv-idle #cd .tv-dots { opacity: 0; }
