@@ -60,7 +60,7 @@ await api(A, '/v1/me/presence', { body: { bye: true, dev: 'desktop' } });
 a = await act(B, 'alice'); ok('bye from the last device: last active just now', a.online === false && Date.now() - a.at < 5000, a);
 
 /* friends online (GET /v1/me/friends) */
-await api(A, '/v1/me/presence', { body: { kind: 'creator', dev: 'desktop' } });
+await db.prepare("UPDATE presence SET live = 1, at = ?, kind = 'creator' WHERE uid = 'alice001'").bind(Date.now()).run(); // straight in the table: another report would use up the rate limit
 for (const [x, y] of [['alice001', 'bob00001'], ['bob00001', 'alice001']]) await db.prepare("INSERT INTO follows (follower, followee, at, state) VALUES (?, ?, ?, 'ok')").bind(x, y, Date.now()).run();
 { const f = (await api(B, '/v1/me/friends')).j, al = f.friends.find(x => x.handle === 'alice'); ok('friends list: alice online with her activity, count 1', al && al.online === true && al.activity && al.activity.kind === 'creator' && f.online === 1, f); }
 /* hidden */
@@ -68,6 +68,7 @@ await api(A, '/v1/me/presence', { body: { kind: 'creator', project: 'Hidden Soon
 const h1 = await api(A, '/v1/me/presence', { method: 'PUT', body: { hidden: true } });
 ok('hiding: ok and says hidden', h1.s === 200 && h1.j.hidden === true && h1.j.activity === null, h1);
 { const f = (await api(B, '/v1/me/friends')).j, al = f.friends.find(x => x.handle === 'alice'); ok('friends list: hidden means not online, no activity', al && al.online === false && !al.activity && f.online === 0, f); }
+await db.prepare("DELETE FROM follows WHERE follower IN ('alice001', 'bob00001') AND followee IN ('alice001', 'bob00001')").run();
 ok('hidden: the profile has no activity at all', (await act(B, 'alice')) === undefined && !JSON.stringify((await api(B, '/v1/u/alice')).j).includes('activity'));
 { const r = await row('alice001'); ok('hidden: nothing is left in the database', r.hidden === 1 && r.at === 0 && r.project === '' && r.song === '' && r.live === 0, r); }
 const r3 = await api(A, '/v1/me/presence', { body: { kind: 'creator', project: 'Leak', song: 'Leak song', dev: 'desktop' } });
