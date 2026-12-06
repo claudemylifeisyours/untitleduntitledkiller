@@ -156,8 +156,9 @@ struct LibraryView: View {
         // a listener has no Projects shelf, so Converted by Compass sits with the albums
         if !mode.projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
         if Sort(rawValue: sortRaw) == .custom { L = LibraryOrder.apply(shelfKey, L) }
-        if shelf.wrappedValue == .projects, !lib.archived.isEmpty { L.insert(.archive(lib.archived.count), at: 0) }
         if shelf.wrappedValue == .projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
+        // Archived is always the last card on the shelf (owner)
+        if shelf.wrappedValue == .projects, !lib.archived.isEmpty { L.append(.archive(lib.archived.count)) }
         return L
     }
 
