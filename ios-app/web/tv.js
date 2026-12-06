@@ -18,6 +18,8 @@
 
   function boot() {
     const H = document.documentElement; H.classList.add('tv');
+    /* playback sync (Cosmo's hub): this TV is a device the phone controls; it shows no remote-control UI of its own */
+    window.CMPN_DEVICE = { kind: 'tv', platform: /\bAFT/.test(navigator.userAgent) ? 'firetv' : 'androidtv', name: /\bAFT/.test(navigator.userAgent) ? 'Fire TV' : 'Android TV' };
     /* owner, Fire TV: "WAYYY too slow", the 3D case "flickers". The TV's GPU draws the case at screen pixels (not twice them), without antialiasing,
        with small textures; no glass blur; the desktop-app walkthrough ("download the Windows version") never shows. */
     try { devQ = () => ({ dpr: 1, aa: false, tex: 1024 }); } catch (e) { }
