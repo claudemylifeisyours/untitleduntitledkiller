@@ -63,10 +63,10 @@ export const notMuted = (on, col) => on ? `NOT EXISTS (SELECT 1 FROM mutes mu WH
 // albums someone owns, newest first. Only public facts: no token ids, no certificates.
 async function collectionPage(DB, uid, limit, cursor, coverLink) {
   const cur = String(cursor || '').match(/^(\d{1,16})-([a-z0-9-]{3,64})$/), cAt = cur ? +cur[1] : Number.MAX_SAFE_INTEGER, cRel = cur ? cur[2] : '';
-  const rows = (await DB.prepare('SELECT t.release, t.no, t.minted, r.title, r.artist, r.cover, r.size, r.listed FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ?1 AND (t.minted < ?2 OR (t.minted = ?2 AND t.release < ?3)) ORDER BY t.minted DESC, t.release DESC LIMIT ?4').bind(uid, cAt, cRel, limit + 1).all()).results;
+  const rows = (await DB.prepare('SELECT t.release, t.no, t.minted, r.title, r.artist, r.cover, r.size, r.listed, r.files, r.released, r.created FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ?1 AND (t.minted < ?2 OR (t.minted = ?2 AND t.release < ?3)) ORDER BY t.minted DESC, t.release DESC LIMIT ?4').bind(uid, cAt, cRel, limit + 1).all()).results;
   const page = rows.slice(0, limit), last = page[page.length - 1];
   /* an unlisted release's cover (a draft the owner holds a copy of) only opens with a signed, expiring link; a listed one is public */
-  const items = []; for (const x of page) items.push({ release: x.release, title: x.title, artist: x.artist, cover: !x.cover ? null : x.listed || !coverLink ? `/v1/store/${encodeURIComponent(x.release)}/cover` : await coverLink(x.release), verified: true, no: x.no ?? null, size: x.size ?? null, acquired: x.minted });
+  const items = []; for (const x of page) items.push({ release: x.release, title: x.title, artist: x.artist, cover: !x.cover ? null : x.listed || !coverLink ? `/v1/store/${encodeURIComponent(x.release)}/cover` : await coverLink(x.release), verified: true, no: x.no ?? null, size: x.size ?? null, acquired: x.minted, songs: (() => { try { return JSON.parse(x.files || '[]').length; } catch (e) { return 0; } })(), year: (d => d ? new Date(d).getUTCFullYear() : null)(x.released || x.created) });
   return { items, next: rows.length > limit ? last.minted + '-' + last.release : null };
 }
 

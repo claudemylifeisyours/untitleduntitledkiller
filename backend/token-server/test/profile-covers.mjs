@@ -30,6 +30,11 @@ ok('the listed album keeps the plain public cover link', !!mv && mv.cover === '/
 ok('albums are marked verified (minted copies)', !!bp && bp.verified === true);
 const same = ((await prof()).profile.collection).find(x => x.release === 'blueprint');
 ok('the link is stable within the hour (the browser can keep it)', same.cover === bp.cover);
+await db.prepare("UPDATE releases SET files = ?, released = '2024-05-01' WHERE id = 'movie'").bind(JSON.stringify([{ name: 'a' }, { name: 'b' }])).run();
+{ const mvc = ((await call('/v1/u/ann/collection', { as: EVE })).j.items || []).find(x => x.release === 'movie'); ok('collection items carry song count and year', mvc && mvc.songs === 2 && mvc.year === 2024, mvc); }
+await call('/v1/me/profile', { as: ANN, method: 'PUT', body: { show_collection: false } });
+{ const h = (await call('/v1/u/ann/collection', { as: EVE })).j; ok('toggle off: others see the count only', h.hidden === true && h.items.length === 0 && h.count === 2, h); }
+await call('/v1/me/profile', { as: ANN, method: 'PUT', body: { show_collection: true } });
 ok('the collection page endpoint signs too', ((await call('/v1/u/ann/collection', { as: EVE })).j.items || []).some(x => x.release === 'blueprint' && /[?&]g=/.test(x.cover)));
 const sOut = await raw(bp.cover);
 ok('the signed link opens with no sign-in (a plain image request)', sOut.status === 200 && /image\/png/.test(sOut.headers.get('content-type')) && /private/.test(sOut.headers.get('cache-control')), sOut.status);
