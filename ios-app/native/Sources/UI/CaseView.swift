@@ -64,7 +64,9 @@ struct CaseView: UIViewRepresentable {
         v.scene = context.coordinator.stage(scene)
         v.pointOfView = context.coordinator.camera
         v.isPlaying = true
-        v.addGestureRecognizer(UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:))))
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
+        pan.delegate = context.coordinator // inside a scrolling page, up and down stays the scroll (owner: "scrolling still broken")
+        v.addGestureRecognizer(pan)
         return v
     }
 
@@ -77,7 +79,17 @@ struct CaseView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// In a scroll view (the album page) the case only turns on a sideways swipe, so an up or down swipe that starts
+        /// on it scrolls the page; on its own (the Music Player) it turns any way.
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let p = g as? UIPanGestureRecognizer else { return true }
+            var v = p.view?.superview, inScroll = false
+            while let x = v { if x is UIScrollView { inScroll = true; break }; v = x.superview }
+            if !inScroll { return true }
+            let s = p.velocity(in: p.view)
+            return abs(s.x) > abs(s.y)
+        }
         let camera = SCNNode()
         var model: SCNNode?
         var source: SCNScene?
