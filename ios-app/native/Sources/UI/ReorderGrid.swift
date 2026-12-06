@@ -50,7 +50,11 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
                         .zIndex(on ? 10 : 0)
                         .animation(.spring(duration: 0.22), value: merge)
                         .onTapGesture { if held == nil { onTap(it) } }
-                        .gesture(press(id), including: locked.contains(id) ? .subviews : .all)
+                        // the hold and the slide no longer take the touch from the scroll (owner: scrolling needed
+                        // several tries): the hold is a plain long press, and the slide follows alongside the scroll,
+                        // doing nothing until a card is lifted (then the scroll is held still)
+                        .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 8) { if !locked.contains(id) && held == nil { lift(id) } }
+                        .simultaneousGesture(follow(id), including: locked.contains(id) ? .subviews : .all)
                 }
             }
         }
@@ -74,15 +78,12 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
         return CGSize(width: finger.x - f.midX - g.width, height: finger.y - f.midY - g.height)
     }
 
-    private func press(_ id: String) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
-            .updating($pressing) { v, state, _ in if case .second(true, _) = v { state = true } }
-            .onChanged { v in
-                guard case .second(true, let d) = v else { return }
-                if held == nil { lift(id) }
-                guard let d else { return }
-                if grab == nil, let f = slot(of: id) { grab = CGSize(width: d.startLocation.x - f.midX, height: d.startLocation.y - f.midY) }
+    private func follow(_ id: String) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
+            .updating($pressing) { _, state, _ in state = true }
+            .onChanged { d in
+                guard held == id else { return }
+                if grab == nil, let f = slot(of: id) { grab = CGSize(width: d.location.x - f.midX, height: d.location.y - f.midY) }
                 finger = d.location
                 hover(d.location)
             }
