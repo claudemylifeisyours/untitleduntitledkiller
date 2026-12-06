@@ -301,20 +301,98 @@ struct Segmented<T: Hashable>: View {
     var items: [(T, String)]
     @Binding var value: T
     var font: Font = .compass(15, .bold)
+    /// Set to let the owner hold an option and slide it to another place (the order is kept under this name).
+    var orderKey: String? = nil
     @Environment(\.theme) private var t
     @Namespace private var ns
+    @State private var order: [String] = []
+    @State private var downAt: Date?
+    @State private var mode: Mode = .idle
+    @State private var holdTask: Task<Void, Never>?
+    @State private var lifted: Int?
+    @State private var liftX: CGFloat = 0
+    private enum Mode { case idle, pill, reorder }
+
+    /// The options in the owner's order (owner: hold one, feel the click, slide it to swap Projects and Albums).
+    private var shown: [(T, String)] {
+        guard orderKey != nil, !order.isEmpty else { return items }
+        let at = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return items.sorted { (at[$0.1] ?? 99) < (at[$1.1] ?? 99) }
+    }
+
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(items, id: \.0) { it in
-                Button { withAnimation(.spring(duration: 0.25)) { value = it.0 } } label: {
+        GeometryReader { g in
+            let list = shown, w = (g.size.width - 6) / CGFloat(max(1, list.count))
+            HStack(spacing: 0) {
+                ForEach(Array(list.enumerated()), id: \.element.0) { i, it in
                     // never clipped (owner): the label keeps its full width; spare room is shared out
-                    Text(it.1).font(font).lineLimit(1).fixedSize()
+                    Text(it.1).font(font).lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(value == it.0 ? t.ink : t.ink2)
-                        .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 36)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                         .background { if value == it.0 { Capsule().fill(t.sel).matchedGeometryEffect(id: "k", in: ns) } }
-                }.buttonStyle(.plain)
+                        .scaleEffect(lifted == i ? 1.08 : 1)
+                        .offset(x: lifted == i ? liftX : 0)
+                        .zIndex(lifted == i ? 1 : 0)
+                        .accessibilityAddTraits(value == it.0 ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { pick(it.0) }
+                }
             }
-        }.padding(3).compassSurface(Capsule(), theme: t)
+            .padding(3)
+            .contentShape(Capsule())
+            // one touch, three uses: a tap picks; a slide moves the dark pill (owner: "grab and drag that darker thingy");
+            // a still hold lifts the option under the finger with a click, and sliding it swaps the order
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    let i = index(v.location.x, w, list.count)
+                    if downAt == nil {
+                        downAt = Date(); mode = .idle
+                        if orderKey != nil {
+                            holdTask?.cancel()
+                            holdTask = Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(420))
+                                guard !Task.isCancelled, mode == .idle, downAt != nil else { return }
+                                mode = .reorder; lifted = i; liftX = 0
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            }
+                        }
+                    }
+                    switch mode {
+                    case .idle:
+                        if abs(v.translation.width) > 6 { mode = .pill; holdTask?.cancel() }
+                    case .pill:
+                        let it = list[i].0
+                        if it != value { UISelectionFeedbackGenerator().selectionChanged(); withAnimation(.spring(duration: 0.22)) { value = it } }
+                    case .reorder:
+                        guard let l = lifted else { return }
+                        liftX = v.translation.width
+                        let target = index(v.startLocation.x + v.translation.width, w, list.count)
+                        if target != l { swap(l, target, list); lifted = target; liftX = v.translation.width - CGFloat(target - l) * w }
+                    }
+                }
+                .onEnded { v in
+                    holdTask?.cancel()
+                    if mode == .idle { pick(list[index(v.location.x, w, list.count)].0) }
+                    withAnimation(.spring(duration: 0.25)) { lifted = nil; liftX = 0 }
+                    downAt = nil; mode = .idle
+                })
+            .compassSurface(Capsule(), theme: t)
+        }
+        .frame(height: 42)
+        .onAppear { if let k = orderKey { order = UserDefaults.standard.stringArray(forKey: "seg.order." + k) ?? [] } }
+    }
+
+    private func index(_ x: CGFloat, _ w: CGFloat, _ n: Int) -> Int { min(n - 1, max(0, Int((x - 3) / max(1, w)))) }
+    private func pick(_ it: T) {
+        guard it != value else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+        withAnimation(.spring(duration: 0.25)) { value = it }
+    }
+    private func swap(_ a: Int, _ b: Int, _ list: [(T, String)]) {
+        var names = list.map(\.1)
+        names.swapAt(a, b)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.spring(duration: 0.25)) { order = names }
+        if let k = orderKey { UserDefaults.standard.set(names, forKey: "seg.order." + k) }
     }
 }
 

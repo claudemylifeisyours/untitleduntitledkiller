@@ -55,7 +55,7 @@ struct LibraryView: View {
                         .buttonStyle(.plain).accessibilityLabel(auth.guest ? "Not signed in" : "Account")
                     }
                     HStack {
-                        if mode.projects { Segmented(items: [(.projects, "Projects"), (.albums, "Albums")], value: shelf).frame(width: 220) }
+                        if mode.projects { Segmented(items: [(.projects, "Projects"), (.albums, "Albums")], value: shelf, orderKey: "library.shelf").frame(width: 220) }
                         else { Text("Albums").font(.compass(20, .bold)) }
                         Spacer()
                         Menu {
