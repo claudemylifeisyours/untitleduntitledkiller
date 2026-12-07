@@ -156,13 +156,13 @@ struct PlayerView: View {
         async let vin = CaseModels.shared.scene(ref, .vinyl)
         let (c, v) = await (cd, vin)
         hasCD = c != nil; hasVinyl = v != nil || item?.art != nil // no saved vinyl: one made from the cover (owner, Dec 7)
-        // the pick stays for the next song (it went back to CD on each new song, owner); where the album hasn't got it,
-        // its own main format
-        switch chosenFmt {
-        case "cover": fmt = .cover
-        case "vinyl" where hasVinyl: fmt = .vinyl
-        case "cd" where hasCD: fmt = .cd
-        default: fmt = col?.mainFmt == "vinyl" && hasVinyl ? .vinyl : hasCD ? .cd : hasVinyl ? .vinyl : .cover
+        // the album's cover setting, its own or the Library's, as on its page (owner, Dec 7: the player showed the CD
+        // while the page showed the vinyl)
+        switch CoverPrefs.shared.shown(ref.id) {
+        case .art: fmt = .cover
+        case .cd where hasCD: fmt = .cd
+        case .vinyl where hasVinyl: fmt = .vinyl
+        default: fmt = hasVinyl ? .vinyl : hasCD ? .cd : .cover
         }
     }
 
