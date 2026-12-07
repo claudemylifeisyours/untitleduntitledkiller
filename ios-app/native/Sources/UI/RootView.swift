@@ -62,7 +62,7 @@ struct RootView: View {
                         }
                         .allowsHitTesting(false).transition(.opacity).zIndex(1)
                 }
-                if hasSong { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
+                if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
                     // the page stays in sight behind the island, softened; a tap on it closes the player
@@ -126,6 +126,18 @@ struct RootView: View {
             // the first song no longer opens the Music Player (owner: "play without it forcing the expanded island card");
             // the mini player shows it, and a tap there opens the Music Player
         }
+    }
+    /// The island pulled up: the Music Player rises with the finger (`by` is how far it has been pulled).
+    private func lift(_ by: CGFloat) {
+        let h = UIScreen.main.bounds.height
+        if !playerOpen { var tx = Transaction(); tx.disablesAnimations = true; withTransaction(tx) { playerOpen = true } }
+        drag = max(0, h - by)
+    }
+    /// The pull ends: past a third of the way (or flicked up) it opens; otherwise it drops back.
+    private func lifted(_ by: CGFloat, _ flick: CGFloat) {
+        let h = UIScreen.main.bounds.height
+        if by > h / 3 || flick < -300 { withAnimation(.spring(duration: 0.38, bounce: 0.1)) { drag = 0 } }
+        else { withAnimation(.spring(duration: 0.32)) { drag = h } completion: { playerOpen = false; drag = 0 } }
     }
     private func open() { drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
     private func close() { withAnimation(.spring(duration: 0.38)) { playerOpen = false; drag = 0 } }
@@ -193,30 +205,90 @@ struct MiniPlayer: View {
     @AppStorage("mini.classic") private var classic = false
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
-    @State private var pressedAt: Date?
+    /// The waveform's place on screen: a hold that starts there zooms it; a hold on the name opens its page.
+    @State private var waveFrame: CGRect = .zero
+    @State private var onName = false
+    @State private var nameFrame: CGRect = .zero
     private var progress: Double { p.duration > 0 ? p.time / p.duration : 0 }
+
+    var lift: (CGFloat) -> Void = { _ in }
+    var lifted: (CGFloat, CGFloat) -> Void = { _, _ in }
+    /// A hold on the island: the waveform zooms in under a fixed needle and slides with the finger (owner).
+    @State private var scrubbing = false
+    /// Where the song stood when the hold began, and where the finger has slid it.
+    @State private var scrubFrom: Double = 0
+    @State private var scrubAt: Double?
+    @State private var touch: Date?
+    @State private var moved = false
+    @State private var lifting = false
+    /// Seconds of song across the zoomed waveform.
+    private let window: Double = 24
 
     var body: some View {
         Group { if classic { bar } else { island } }
             .contentShape(Rectangle())
-            .onTapGesture(perform: open)
-            // a hold: let go after half a second and the island and the classic bar swap; keep holding for ten seconds
-            // and the player closes and everything stops (owner)
-            .onLongPressGesture(minimumDuration: 10, maximumDistance: 40) {
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                withAnimation(.spring(duration: 0.35)) { p.stopAll() }
-            } onPressingChanged: { down in
-                if down {
-                    pressedAt = Date()
-                    Task { try? await Task.sleep(for: .seconds(0.5)); if pressedAt != nil { UIImpactFeedbackGenerator(style: .medium).impactOccurred() } }
-                } else if let s = pressedAt {
-                    pressedAt = nil
-                    let held = Date().timeIntervalSince(s)
-                    if held >= 0.5 && held < 10 { withAnimation(.spring(duration: 0.35)) { classic.toggle() } }
+            .overlay(alignment: .top) {
+                if scrubbing {
+                    Text(clock(scrubAt ?? p.time) + " / " + clock(p.duration))
+                        .font(.compass(15, .bold).monospacedDigit()).foregroundStyle(t.dark ? Color.black : Color.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(t.accent))
+                        .offset(y: -34).transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }
-            .gesture(DragGesture().onEnded { v in if v.translation.height < -30 { open() } })
-            .accessibilityHint("Hold to switch between the waveform island and the classic bar")
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { v in
+                    if touch == nil {
+                        touch = Date(); moved = false
+                        let started = touch
+                        let atWave = waveFrame.insetBy(dx: -10, dy: -14).contains(v.startLocation)
+                        onName = nameFrame.contains(v.startLocation)
+                        Task {
+                            try? await Task.sleep(for: .seconds(0.35))
+                            guard touch == started, !moved, !classic else { return }
+                            if onName {
+                                // a hold on the song's name: its project or album page (owner)
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                touch = nil; openSource(of: p.current); return
+                            }
+                            guard atWave else { return }
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            scrubFrom = p.time
+                            withAnimation(.spring(duration: 0.25)) { scrubbing = true }
+                            // still held ten seconds without sliding: the player closes and everything stops (owner)
+                            try? await Task.sleep(for: .seconds(9.65))
+                            if touch == started, scrubAt == nil {
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                touch = nil; scrubbing = false
+                                withAnimation(.spring(duration: 0.35)) { p.stopAll() }
+                            }
+                        }
+                    }
+                    let dx = v.translation.width, dy = v.translation.height
+                    if scrubbing {
+                        // finger left: forward in the song, as when dragging a tape under the needle
+                        let w: Double = 128, secPerPt = window / w
+                        scrubAt = min(max(0, p.duration), max(0, scrubFrom - Double(dx) * secPerPt))
+                        return
+                    }
+                    if abs(dx) > 8 || abs(dy) > 8 { moved = true }
+                    if lifting || (dy < -10 && abs(dy) > abs(dx)) { lifting = true; lift(max(0, -dy)) }
+                }
+                .onEnded { v in
+                    let wasHeld = touch == nil && !scrubbing && !lifting
+                    defer { touch = nil; moved = false; lifting = false }
+                    if wasHeld { return } // the hold already opened the song's page
+                    if scrubbing {
+                        if let a = scrubAt { p.seek(a) }
+                        withAnimation(.spring(duration: 0.25)) { scrubbing = false }
+                        scrubAt = nil
+                        return
+                    }
+                    if lifting { lifted(max(0, -v.translation.height), v.predictedEndTranslation.height - v.translation.height); return }
+                    if !moved { open() }
+                })
+            .accessibilityAction(named: "Open the player") { open() }
+            .accessibilityHint("Hold the waveform and slide to move through the song. Hold the name to open its page. Pull up to open the player.")
     }
 
     /// The owner's reference (the phone web app): the round cover is the play and pause key, the song with
@@ -241,8 +313,13 @@ struct MiniPlayer: View {
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            WaveStrip(peaks: p.peaks, progress: progress, head: t.accent) { p.seek($0 * p.duration) }
-                .frame(width: 128, height: 34)
+            .background(GeometryReader { g in Color.clear.onAppear { nameFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameFrame = f } })
+            Group {
+                if scrubbing { ZoomWave(peaks: p.peaks, time: scrubAt ?? scrubFrom, duration: p.duration, window: window) }
+                else { WaveStrip(peaks: p.peaks, progress: progress, head: t.accent) { p.seek($0 * p.duration) } }
+            }
+            .frame(width: 128, height: 34)
+            .background(GeometryReader { g in Color.clear.onAppear { waveFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveFrame = f } })
             Button { if shareTrack != nil { sharing = true } } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
             }
@@ -288,6 +365,35 @@ struct MiniPlayer: View {
             if prev { Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44)) }
             Button { p.toggle() } label: { if p.waiting { ProgressView().controlSize(.small) } else { PlayPauseIcon(playing: p.playing, font: .system(size: 17)) } }.buttonStyle(.key(44, silver: true))
             Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44))
+        }
+    }
+}
+
+/// The held island's waveform: zoomed to `window` seconds around `time`, which sits under a fixed needle in the
+/// middle (the theme's accent); the song slides under it with the finger.
+struct ZoomWave: View {
+    var peaks: [Float]
+    var time: Double
+    var duration: Double
+    var window: Double
+    @Environment(\.theme) private var t
+    var body: some View {
+        Canvas { ctx, size in
+            let pps = size.width / window, step: CGFloat = 3.2
+            var x: CGFloat = 0
+            while x < size.width {
+                let at = time + Double(x - size.width / 2) / pps
+                if at >= 0 && at <= duration && duration > 0 {
+                    let v: Float = peaks.isEmpty ? 0.18 : peaks[min(peaks.count - 1, max(0, Int(at / duration * Double(peaks.count))))]
+                    let h = max(2, CGFloat(v) * size.height * 0.92)
+                    ctx.fill(Path(roundedRect: CGRect(x: x, y: (size.height - h) / 2, width: 2, height: h), cornerRadius: 1),
+                             with: .color(at <= time ? t.ink : t.ink.opacity(0.3)))
+                } else {
+                    ctx.fill(Path(CGRect(x: x, y: size.height / 2 - 0.5, width: 2, height: 1)), with: .color(t.ink.opacity(0.2)))
+                }
+                x += step
+            }
+            ctx.fill(Path(CGRect(x: size.width / 2 - 1, y: -6, width: 2, height: size.height + 12)), with: .color(t.accent))
         }
     }
 }
