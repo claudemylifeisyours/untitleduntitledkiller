@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct CompassApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var auth = Auth.shared
     @StateObject private var themes = ThemeStore.shared
     @StateObject private var library = Library.shared
@@ -47,5 +48,13 @@ struct CompassApp: App {
             .onChange(of: auth.user?.uid) { _, u in
                 if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear(); Hub.shared.disconnect() } else { PresenceStore.shared.start() } }
         }
+    }
+}
+
+/// Portrait everywhere; Compass Station (StationView) turns landscape on while it is open.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    static var orientations: UIInterfaceOrientationMask = .portrait
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        AppDelegate.orientations
     }
 }

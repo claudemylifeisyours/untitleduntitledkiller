@@ -13,6 +13,7 @@ struct RootView: View {
     @Environment(\.theme) private var t
     @State private var messages = false
     @State private var launcher = false
+    @State private var station = false
     @State private var notes = false
     @State private var settings = false
     @State private var playerOpen = false
@@ -98,7 +99,8 @@ struct RootView: View {
                                    openNotes: { withAnimation(.spring(duration: 0.3)) { side = false }; notes = true },
                                    openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true },
                                    openLauncher: { withAnimation(.spring(duration: 0.3)) { side = false }; launcher = true },
-                                   openMessages: { withAnimation(.spring(duration: 0.3)) { side = false }; messages = true })
+                                   openMessages: { withAnimation(.spring(duration: 0.3)) { side = false }; messages = true },
+                                   openStation: { withAnimation(.spring(duration: 0.3)) { side = false }; station = true })
                         .zIndex(6).transition(.move(edge: .leading)) }
             }
         }
@@ -115,6 +117,7 @@ struct RootView: View {
         }
         .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows behind while swiping Messages away
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
+        .fullScreenCover(isPresented: $station) { StationView(close: { station = false }) } // the games console, landscape
         .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
         // a song started here while another device plays: there, or here on its own (Spotify's way; owner, Dec 7)
@@ -610,6 +613,7 @@ struct SideMenu: View {
     var openSettings: () -> Void
     var openLauncher: () -> Void
     var openMessages: () -> Void
+    var openStation: () -> Void
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var auth: Auth
     @Environment(\.theme) private var t
@@ -632,6 +636,7 @@ struct SideMenu: View {
                 row("Feed", "social", tag: "SOON")
                 row("Music Store", "music", sub: "And the Marketplace", tag: "SOON")
                 row("Creator", "disc", sub: "CDs and vinyl", tag: "LATER")
+                row("Compass Station", symbol: "gamecontroller", sub: "Games", tap: openStation)
                 Spacer()
                 row("Settings", "gear", tap: openSettings).padding(.bottom, 24)
             }
@@ -641,12 +646,15 @@ struct SideMenu: View {
     }
     /// One page, as a desktop nav button: its icon, its name, a count. The page you are on is lit; one that is not on
     /// the phone yet is dimmed with its tag (SOON: after launch; LATER: Creator).
-    private func row(_ n: String, _ icon: String, sub: String? = nil, on: Bool = false, badge: Int = 0, tag: String? = nil, tap: (() -> Void)? = nil) -> some View {
+    private func row(_ n: String, _ icon: String = "", symbol: String? = nil, sub: String? = nil, on: Bool = false, badge: Int = 0, tag: String? = nil, tap: (() -> Void)? = nil) -> some View {
         Button { tap?() } label: {
             HStack(spacing: 14) {
                 // only the name and icon dim; the SOON/LATER tag stays at full strength so it reads in light mode too
                 HStack(spacing: 14) {
-                    NavIcon(name: icon, size: 22).frame(width: 30)
+                    Group {
+                        // Compass Station has no desktop nav icon: an SF Symbol in its place
+                        if let symbol { Image(systemName: symbol).font(.system(size: 19, weight: .semibold)) } else { NavIcon(name: icon, size: 22) }
+                    }.frame(width: 30)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(n).font(.compass(18, .bold))
                         if let sub { Text(sub).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1) }
