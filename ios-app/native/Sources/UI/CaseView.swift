@@ -40,6 +40,11 @@ struct AlbumArt3D: View {
     /// Cards: while something plays, every other card's record slides into its sleeve; the album playing keeps its record out.
     /// The album page (owner, Dec 7): the record rests inside its sleeve and pops out, the whole case re-centring, only
     /// while a song from this album plays; on pause it goes back in.
+    /// A CD case simply turns while a song from its album plays, on its page and on its Library card (owner, Dec 7).
+    private var spinning: Bool {
+        if ignoreFlat { return turning }
+        return (turning && !still) || (shownFmt == .cd && playKey != nil && records.playing == playKey)
+    }
     private var recordIn: Bool {
         if still { return records.playing != nil && records.playing != playKey }
         if ignoreFlat { return false }
@@ -61,7 +66,7 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning && !still, still: still, recordIn: recordIn).transition(.opacity) }
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn).transition(.opacity) }
             else {
                 let flatCover = Cover(url: art, key: coverKey).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
