@@ -127,8 +127,18 @@ struct QueueItem: Identifiable, Equatable {
         let p = order.firstIndex(of: index) ?? 0
         if p + 1 < order.count { load(order[p + 1]) } else if repeatMode == .all { makeOrder(start: order.first ?? 0); load(order[0]) } else { pause(); seek(0) }
     }
-    func previous() {
-        if time > 3 { seek(0); return }
+    /// The songs either side of this one, in the order they play (the Music Player's cover swipe shows their covers).
+    var nextItem: QueueItem? {
+        guard let p = order.firstIndex(of: index), p + 1 < order.count, queue.indices.contains(order[p + 1]) else { return nil }
+        return queue[order[p + 1]]
+    }
+    var previousItem: QueueItem? {
+        guard let p = order.firstIndex(of: index), p > 0, queue.indices.contains(order[p - 1]) else { return nil }
+        return queue[order[p - 1]]
+    }
+    /// restart: past 3 seconds the first press starts the song again (the previous key); a swipe always goes back.
+    func previous(restart: Bool = true) {
+        if restart && time > 3 { seek(0); return }
         let p = order.firstIndex(of: index) ?? 0
         if p > 0 { load(order[p - 1]) } else { seek(0) }
     }

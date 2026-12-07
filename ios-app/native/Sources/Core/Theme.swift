@@ -236,8 +236,10 @@ struct KeyStyle: ButtonStyle {
             .padding(.horizontal, size == nil ? 18 : 0)
             .frame(minHeight: size == nil ? 44 : nil)
             .modifier(KeySurface(bare: size != nil && !silver && !onArt, shape: shape, silver: silver, onArt: onArt, pressed: pressed))
-            .opacity(pressed ? 0.75 : 1)
-            .animation(.easeOut(duration: 0.08), value: pressed)
+            // pressed: the key gives under the finger and springs back when let go (owner: "very responsive and fluid")
+            .scaleEffect(pressed ? 0.9 : 1)
+            .opacity(pressed ? 0.85 : 1)
+            .animation(pressed ? .spring(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: pressed)
     }
 }
 
@@ -320,8 +322,9 @@ struct Segmented<T: Hashable>: View {
     /// Set to let the owner hold an option and slide it to another place (the order is kept under this name).
     var orderKey: String? = nil
     @Environment(\.theme) private var t
-    @Namespace private var ns
     @State private var order: [String] = []
+    /// Where the pill is while a finger slides it (nil: on the chosen option). It follows the finger and snaps on release.
+    @State private var slideX: CGFloat?
     @State private var lifted: Int?
     @State private var liftX: CGFloat = 0
     /// Where the held option was taken up (finger and place), and when the last hold ended (its release is not a tap).
@@ -338,20 +341,29 @@ struct Segmented<T: Hashable>: View {
 
     var body: some View {
         GeometryReader { g in
-            let list = shown, w = (g.size.width - 6) / CGFloat(max(1, list.count))
+            let list = shown, n = list.count, w = (g.size.width - 6) / CGFloat(max(1, n))
+            let sel = list.firstIndex { $0.0 == value } ?? 0
+            // the pill's centre: under the finger while it slides, else on the chosen option
+            let px = slideX ?? 3 + w * (CGFloat(sel) + 0.5)
+            let hot = slideX == nil ? sel : index(px, w, n)
             HStack(spacing: 0) {
                 ForEach(Array(list.enumerated()), id: \.element.0) { i, it in
                     // never clipped (owner): the label keeps its full width; spare room is shared out
                     Text(it.1).font(font).lineLimit(1).minimumScaleFactor(0.7)
-                        .foregroundStyle(value == it.0 ? t.ink : t.ink2)
+                        .foregroundStyle(i == hot ? t.ink : t.ink2)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background { if value == it.0 { Capsule().fill(t.sel).matchedGeometryEffect(id: "k", in: ns) } }
                         .scaleEffect(lifted == i ? 1.08 : 1)
                         .offset(x: lifted == i ? liftX : 0)
                         .zIndex(lifted == i ? 1 : 0)
                         .accessibilityAddTraits(value == it.0 ? [.isButton, .isSelected] : .isButton)
                         .accessibilityAction { pick(it.0) }
                 }
+            }
+            .background(alignment: .leading) {
+                let up = lifted != nil && lifted == sel // the chosen option is held: the pill goes with it
+                Capsule().fill(t.sel).frame(width: w, height: 36)
+                    .scaleEffect(up ? 1.08 : 1)
+                    .offset(x: px - 3 - w / 2 + (up ? liftX : 0))
             }
             .padding(3)
             .contentShape(Capsule())
@@ -363,10 +375,21 @@ struct Segmented<T: Hashable>: View {
                 guard lifted == nil, Date().timeIntervalSince(holdEnded) > 0.3 else { return }
                 pick(list[index(p.x, w, list.count)].0)
             }
+            // the pill follows the finger, like the sliders in Control Center (owner: "physical swiping", "with snap"):
+            // past the ends it moves at a quarter of the finger's pace, it ticks at each option, and it springs onto the
+            // nearest one when let go
             .segTouch(.slide) { s, p in
-                guard lifted == nil, s == .began || s == .changed else { return }
-                let it = list[index(p.x, w, list.count)].0
-                if it != value { UISelectionFeedbackGenerator().selectionChanged(); withAnimation(.spring(duration: 0.22)) { value = it } }
+                guard lifted == nil, n > 0 else { return }
+                let lo = 3 + w / 2, hi = 3 + w * (CGFloat(n) - 0.5)
+                switch s {
+                case .began, .changed:
+                    let nx = p.x < lo ? lo - (lo - p.x) * 0.25 : p.x > hi ? hi + (p.x - hi) * 0.25 : p.x
+                    if index(nx, w, n) != index(px, w, n) { UISelectionFeedbackGenerator().selectionChanged() }
+                    if slideX == nil { withAnimation(.spring(duration: 0.18)) { slideX = nx } } else { slideX = nx }
+                default:
+                    let i = index(slideX ?? p.x, w, n)
+                    withAnimation(.spring(duration: 0.34, bounce: 0.28)) { value = list[i].0; slideX = nil }
+                }
             }
             .segTouch(.hold) { s, p in
                 guard orderKey != nil else { return }

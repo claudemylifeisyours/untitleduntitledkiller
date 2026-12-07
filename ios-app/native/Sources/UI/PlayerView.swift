@@ -22,6 +22,8 @@ struct PlayerView: View {
     @State private var sheet: Sheet?
     @State private var menu = false
     @State private var coverSheet = false
+    /// Where the format switch's pill is while a finger moves it (nil: on the chosen format).
+    @State private var fmtDrag: CGFloat?
     @State private var editor = false
     @State private var note: String?
     @State private var hasCD = false
@@ -136,14 +138,17 @@ struct PlayerView: View {
         if let ref, fmt != .cover, (fmt == .cd ? hasCD : hasVinyl) {
             // the player shows the chosen CD or vinyl even when the album page is set to Flat
             AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: spin, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c"))
-                .contentShape(Rectangle()).onTapGesture { spin.toggle() }
-                .accessibilityAddTraits(.isButton).accessibilityLabel(spin ? "Stop turning" : "Turn the case")
-        } else {
-            Cover(url: item?.art).aspectRatio(1, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 18, y: 10)
-                // tap: the cover sheet (every cover, the CD and the vinyl), as on the album page
+                // a tap flips the case to its back and back again (owner); a hold starts or stops its turning
                 .contentShape(Rectangle())
-                .onTapGesture { if ref != nil { coverSheet = true } }
+                .onLongPressGesture(minimumDuration: 0.4) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); spin.toggle() }
+                .accessibilityAddTraits(.isButton).accessibilityLabel(spin ? "Stop turning" : "Turn the case")
+                .accessibilityAction { spin.toggle() }
+        } else {
+            // swipe the cover: the next or the previous song (owner), its cover sliding in beside; tap: the cover sheet
+            // (every cover, the CD and the vinyl), as on the album page
+            CoverSwipe(current: item?.art, before: p.previousItem?.art, after: p.nextItem?.art, id: item?.id ?? "",
+                       next: { p.next() }, previous: { p.previous(restart: false) },
+                       tap: { if ref != nil { coverSheet = true } })
                 .sheet(isPresented: $coverSheet) { if let ref { CoverSheet(ref: ref).compassSheet() } }
         }
     }
@@ -159,23 +164,71 @@ struct PlayerView: View {
 
     // MARK: CD | 🎨 | Vinyl (ambient)
 
+    /// The formats in the switch, left to right.
+    private var fmts: [Fmt] { (hasCD ? [.cd] : []) + [.cover] + (hasVinyl ? [.vinyl] : []) }
+    private func fmtWidth(_ f: Fmt) -> CGFloat { f == .cover ? 38 : 70 }
+
+    /// A tap picks; a finger on the switch moves the pill with it, like the sliders in Control Center (owner: "allow for
+    /// physical swiping", "like that but with snap"): it stretches a little past the ends, ticks at each option it
+    /// crosses, and springs onto the nearest one when let go.
     private var formatSwitch: some View {
-        HStack(spacing: 2) {
-            if hasCD { seg(.cd) { LogoDisc(color: fmt == .cd ? t.ink : t.ink3).frame(width: 30, height: 30).accessibilityLabel("CD") } } // the Compass CD logo, not the word (owner)
-            seg(.cover) { Image(systemName: "paintpalette").font(.system(size: 15, weight: .semibold)) }
-            if hasVinyl { seg(.vinyl) { Text("VINYL") } }
+        let L = fmts, gap: CGFloat = 2
+        let lefts = L.indices.map { i in L[..<i].reduce(0) { $0 + fmtWidth($1) + gap } }
+        let mids = L.indices.map { lefts[$0] + fmtWidth(L[$0]) / 2 }
+        let total = (lefts.last ?? 0) + fmtWidth(L.last ?? .cover)
+        let nearest = { (x: CGFloat) -> Int in mids.indices.min { abs(mids[$0] - x) < abs(mids[$1] - x) } ?? 0 }
+        let cur = L.firstIndex(of: fmt) ?? 0
+        let x = fmtDrag ?? mids[cur]
+        let hot = nearest(x)
+        // the pill's width eases from one option's to the next as it moves between them
+        let w: CGFloat = {
+            guard let i = mids.lastIndex(where: { $0 <= x }), i + 1 < mids.count else { return fmtWidth(L[hot]) }
+            let k = (x - mids[i]) / max(1, mids[i + 1] - mids[i])
+            return fmtWidth(L[i]) + (fmtWidth(L[i + 1]) - fmtWidth(L[i])) * k
+        }()
+        return ZStack(alignment: .leading) {
+            if awake { Capsule().fill(t.sel).frame(width: w, height: 38).offset(x: x - w / 2) }
+            HStack(spacing: gap) {
+                ForEach(L, id: \.self) { f in
+                    fmtLabel(f, on: L[hot] == f).foregroundStyle(L[hot] == f ? t.ink : t.ink3).frame(width: fmtWidth(f), height: 38)
+                }
+            }
         }
+        .frame(width: total, height: 38)
+        .padding(.vertical, 3) // 44 points to touch
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                wake()
+                guard fmtDrag != nil || abs(v.translation.width) > 3 else { return } // still a tap
+                // past the ends it follows at a quarter of the finger's pace, then springs back
+                let lo = mids.first ?? 0, hi = mids.last ?? 0, p = v.location.x
+                let nx = p < lo ? lo - (lo - p) * 0.25 : p > hi ? hi + (p - hi) * 0.25 : p
+                if nearest(nx) != nearest(fmtDrag ?? mids[cur]) { UISelectionFeedbackGenerator().selectionChanged() }
+                if fmtDrag == nil { withAnimation(.spring(duration: 0.18)) { fmtDrag = nx } } else { fmtDrag = nx }
+            }
+            .onEnded { v in
+                let i = nearest(fmtDrag ?? v.location.x)
+                if fmtDrag == nil && L[i] != fmt { UISelectionFeedbackGenerator().selectionChanged() }
+                withAnimation(.spring(duration: 0.34, bounce: 0.3)) { fmt = L[i]; fmtDrag = nil }
+            })
         .font(.compass(12.5, .bold)).kerning(1.2)
-        .padding(.horizontal, 3) // each segment adds its own 3 above and below: 44 points to tap
+        .padding(.horizontal, 3)
         .modifier(Ambient(awake: awake))
-        .onTapGesture { wake() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Show")
+        .accessibilityValue(fmt == .cd ? "CD" : fmt == .vinyl ? "Vinyl" : "Cover art")
+        .accessibilityAdjustableAction { d in
+            let i = cur + (d == .increment ? 1 : -1)
+            if L.indices.contains(i) { withAnimation(.spring(duration: 0.3)) { fmt = L[i] } }
+        }
     }
-    private func seg<L: View>(_ f: Fmt, @ViewBuilder _ label: () -> L) -> some View {
-        Button { wake(); withAnimation(.spring(duration: 0.3)) { fmt = f } } label: {
-            label().foregroundStyle(fmt == f ? t.ink : t.ink3).frame(minWidth: f == .cover ? 38 : 70, minHeight: 38)
-                .background { if fmt == f && awake { Capsule().fill(t.sel) } }
-                .padding(.vertical, 3).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+    @ViewBuilder private func fmtLabel(_ f: Fmt, on: Bool) -> some View {
+        switch f {
+        case .cd: LogoDisc(color: on ? t.ink : t.ink3).frame(width: 30, height: 30) // the Compass CD logo, not the word (owner)
+        case .cover: Image(systemName: "paintpalette").font(.system(size: 15, weight: .semibold))
+        case .vinyl: Text("VINYL")
+        }
     }
     private func wake() { touched = Date(); if !awake { withAnimation(.easeOut(duration: 0.25)) { awake = true } } }
 
@@ -329,5 +382,74 @@ struct CommentsSheet: View {
             .navigationTitle("Comments").navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium])
+    }
+}
+
+/// The Music Player's flat cover, between the covers of the songs either side (owner: "allow for swiping in cover to
+/// switch to next or previous song"). It follows the finger; let go past a third of its width (or with a flick) and it
+/// snaps on to that song, else it springs back. Where there is no song that way it only gives a little.
+struct CoverSwipe: View {
+    var current: URL?
+    var before: URL?
+    var after: URL?
+    /// The song shown: when it changes the cover is back in the middle.
+    var id: String
+    var next: () -> Void
+    var previous: () -> Void
+    var tap: () -> Void
+    @State private var dx: CGFloat = 0
+    @State private var sideways: Bool?
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, gap: CGFloat = 28
+            ZStack {
+                if dx > 0, before != nil { card(before).offset(x: dx - w - gap) }
+                card(current).offset(x: dx).scaleEffect(1 - min(1, abs(dx) / w) * 0.06)
+                if dx < 0, after != nil { card(after).offset(x: dx + w + gap) }
+            }
+            .frame(width: w, height: g.size.height)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: tap)
+            .gesture(DragGesture(minimumDistance: 10)
+                .onChanged { v in
+                    if sideways == nil { sideways = abs(v.translation.width) > abs(v.translation.height) }
+                    guard sideways == true else { return }
+                    let x = v.translation.width
+                    // nothing that way: it only gives a little
+                    dx = (x < 0 && after == nil) || (x > 0 && before == nil) ? x * 0.25 : x
+                }
+                .onEnded { v in
+                    defer { sideways = nil }
+                    guard sideways == true else { return }
+                    let flick = v.predictedEndTranslation.width
+                    let goNext = after != nil && (dx < -w / 3 || flick < -w * 0.7)
+                    let goBack = before != nil && (dx > w / 3 || flick > w * 0.7)
+                    if goNext || goBack {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        withAnimation(.spring(duration: 0.28, bounce: 0.1)) { dx = goNext ? -(w + gap) : w + gap }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { goNext ? next() : previous() }
+                        // the song did not change (nothing loaded): back to the middle
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if dx != 0 { withAnimation(.spring(duration: 0.35)) { dx = 0 } } }
+                    } else {
+                        withAnimation(.spring(duration: 0.35, bounce: 0.35)) { dx = 0 }
+                    }
+                })
+        }
+        .aspectRatio(1, contentMode: .fit)
+        // the new song's cover has slid into the middle: it is the current one now, with no jump
+        .onChange(of: id) { _, _ in var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { dx = 0 } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Cover")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: "Next song") { next() }
+        .accessibilityAction(named: "Previous song") { previous() }
+        .accessibilityAction { tap() }
+    }
+
+    private func card(_ u: URL?) -> some View {
+        Cover(url: u).aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
     }
 }
