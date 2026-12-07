@@ -1,0 +1,58 @@
+/* Compass Station on the phone, in landscape: the tube in the middle at full height, the console and the d-pad on
+   the left, the face buttons on the right. A game or an app fills the screen (.ws2.is-full). Nothing here puts a
+   filter or backdrop-filter on a parent of the full-screen layer: either one would trap position: fixed inside it. */
+html, body { height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+body { color: #eef3fa; font-family: Arial, Helvetica, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+:root { --font-cover: Impact, "Arial Narrow", Arial, sans-serif; }
+
+.ws2 { position: fixed; inset: 0; display: block; max-width: none; margin: 0; background: #000; }
+.ws2-arena {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+  gap: 12px; width: 100%; height: 100%;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.ws2-set { grid-column: 2; grid-row: 1; gap: 4px; }
+.ws2-tv { width: min(calc((100vh - 64px) * 1.25), 58vw); padding: 8px 8px 4px; border-radius: 14px 14px 10px 10px; }
+.ws2-tv-chin { padding-top: 4px; }
+.ws2-status { color: rgba(238, 243, 250, 0.72); font-size: 0.58rem; min-height: 1.2em; }
+
+.st-side { display: grid; justify-items: center; align-content: center; gap: 14px; min-width: 0; }
+.ws2-console { filter: none; width: 100%; max-width: 170px; }
+.ws2-top { height: 12px; }
+.ws2-front { grid-template-columns: minmax(0, 1fr) auto; height: 64px; padding: 0 10px; gap: 8px; }
+.ws2-front::after { display: none; }
+.ws2-logo b { font-size: 0.7rem; letter-spacing: 0.04em; }
+.ws2-logo small { font-size: 0.36rem; letter-spacing: 0.14em; }
+.ws2-btn { width: 36px; height: 24px; }
+.ws2-power { width: 50px; }
+
+/* the pad, split in two: bigger keys for thumbs */
+.st-pad button { font-family: var(--font-cover); color: #d9dbe6; border: 1px solid #050506; background: linear-gradient(180deg, #34343a, #1a1a1e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 0 #050506; touch-action: manipulation; }
+.st-pad button.is-down, .st-pad button:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 #050506; }
+.ws2-dpad, .ws2-face { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 2px; }
+.ws2-dpad button { font-size: 0.85rem; border-radius: 6px; }
+.ws2-face button { font-size: 1.2rem; }
+.ws2-mid button { padding: 8px 12px; font-size: 0.55rem; }
+.ws2-sound { margin: 0; padding: 8px 12px; font-size: 0.55rem; }
+
+/* full screen: the tube's picture becomes the whole phone screen */
+.ws2.is-full .ws2-screen { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+.ws2.is-full .ws2-glass { display: none; }
+.ws2.is-full .ws2-app .app-head { padding: 10px max(110px, calc(env(safe-area-inset-right) + 110px)) 10px max(64px, calc(env(safe-area-inset-left) + 64px)); }
+.ws2-app .app-back { display: none; }                  /* BACK in the bar does it */
+.st-bar { position: fixed; z-index: 60; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.st-btn { padding: 10px 16px; font: 700 14px/1 Arial, sans-serif; letter-spacing: 0.08em; color: #06080c;
+  background: linear-gradient(180deg, #ffffff 0%, #d7dee8 48%, #aab4c3 52%, #e7ecf3 100%); border: 1px solid #5b6472; border-radius: 10px;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 #2a2f38, 0 6px 14px rgba(0, 0, 0, 0.5); }
+.st-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #2a2f38; }
+
+/* the boards, over Flappy Jesse */
+.st-scores { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-content: center;
+  padding: 60px max(24px, env(safe-area-inset-right)) 20px max(24px, env(safe-area-inset-left)); background: rgba(6, 8, 12, 0.9); }
+.st-scores .ws2-board { transform: none; }
+.st-scores .ws2-board-list li { font-size: 0.75rem; }
+.ws2-name { inset: auto 20% 10%; }
+.ws2-name-input { font-size: 16px; }                  /* 16px: Safari does not zoom into the field */
+.ws2-item { font-size: 1rem; }
+.ws2-toast .btn { display: none; }
