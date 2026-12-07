@@ -26,6 +26,8 @@ struct Col: Decodable, Identifiable, Hashable {
     var tracks: [String]       // track ids, in order
     var cuts: [String]
     var inst: [String]
+    /// Alternates (desktop bh-alternates): other takes of the project's songs, a folder under the tracklist.
+    var alt: [String] = []
     var discs: [Disc]?
     var discOf: [String: String]?
     var cover: String?         // cover id: the file is art:<cover>
@@ -107,6 +109,7 @@ struct Col: Decodable, Identifiable, Hashable {
         tracks = (try? c.decode([String].self, forKey: .tracks)) ?? []
         cuts = (try? c.decode([String].self, forKey: .cuts)) ?? []
         inst = (try? c.decode([String].self, forKey: .inst)) ?? []
+        alt = (try? c.decode([String].self, forKey: .alt)) ?? []
         discs = try? c.decode([Disc].self, forKey: .discs)
         discOf = try? c.decode([String: String].self, forKey: .discOf)
         cover = try? c.decode(String.self, forKey: .cover)
@@ -136,7 +139,7 @@ struct Col: Decodable, Identifiable, Hashable {
     }
     /// One entry of `covers`: a broken one is skipped, not the whole list.
     private struct FailableCover: Decodable { var item: CoverItem?; init(from d: Decoder) { item = try? CoverItem(from: d) } }
-    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, fold, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, cd3d, mainFmt, srvTok, verified, cdOnly, example, cutsHidden, instHidden, actShow }
+    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, alt, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, fold, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, cd3d, mainFmt, srvTok, verified, cdOnly, example, cutsHidden, instHidden, actShow }
 }
 
 /// A song in the cloud library. Its file is <id>, or the active version's id (t.ver); the small streaming copy is s:<that>.

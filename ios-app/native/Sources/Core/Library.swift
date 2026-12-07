@@ -317,8 +317,21 @@ import SwiftUI
         case "archiveProject": if let i = ci(op["colId"]) { L.cols[i].archived = (op["on"] as? Bool) == true ? true : nil }
         case "deleteProject": L.cols.removeAll { $0.id == op["colId"] as? String }
         case "setActiveVersion": if let i = ti(op["trackId"]) { L.tracks[i].ver = op["versionId"] as? String }
-        case "moveToCuts": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; if !L.cols[i].cuts.contains(t) { L.cols[i].cuts.append(t) } }
-        case "moveToInst": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; L.cols[i].cuts.removeAll { $0 == t }; if !L.cols[i].inst.contains(t) { L.cols[i].inst.append(t) } }
+        // the folders under the tracklist (owner, Dec 7: moving between them did not show): each move here at once, as the
+        // worker applies it (mobile.js moveToCuts, moveFromCuts, moveToInst, moveFromInst, moveToAlt, moveFromAlt)
+        case "moveToCuts", "moveToInst", "moveToAlt", "moveFromCuts", "moveFromInst", "moveFromAlt":
+            if let i = ci(op["colId"]), let t = op["trackId"] as? String {
+                var c = L.cols[i]
+                let from: WritableKeyPath<Col, [String]>? = kind == "moveFromCuts" ? \.cuts : kind == "moveFromInst" ? \.inst : kind == "moveFromAlt" ? \.alt : nil
+                if let f = from, !c[keyPath: f].contains(t) { break }
+                let to: WritableKeyPath<Col, [String]> = kind == "moveToCuts" ? \.cuts : kind == "moveToInst" ? \.inst : kind == "moveToAlt" ? \.alt
+                    : (op["to"] as? String == "cuts" ? \.cuts : \.tracks)
+                for k in [\Col.tracks, \Col.cuts, \Col.inst, \Col.alt] where k != to { c[keyPath: k].removeAll { $0 == t } }
+                if to != \Col.tracks { c.discOf?[t] = nil }
+                if !c[keyPath: to].contains(t) { c[keyPath: to].append(t) }
+                if to == \Col.tracks, let d = op["disc"] as? String { var m = c.discOf ?? [:]; m[t] = d; c.discOf = m }
+                L.cols[i] = c
+            }
         case "reorder": if let i = ci(op["colId"]), let o = op["order"] as? [String] { L.cols[i].tracks = o }
         case "setProjectMeta":
             if let i = ci(op["colId"]), let f = op["fields"] as? [String: Any] {

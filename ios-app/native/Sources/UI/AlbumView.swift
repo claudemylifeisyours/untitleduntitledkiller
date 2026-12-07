@@ -217,12 +217,14 @@ struct AlbumView: View {
     /// within its folder only, never with the tracklist.
     @ViewBuilder private func drawers(_ c: Col) -> some View {
         let cuts = c.cutsHidden ? [] : c.cuts.compactMap(lib.track), inst = c.instHidden ? [] : c.inst.compactMap(lib.track) // Project settings can hide either drawer
+        let alt = c.alt.compactMap(lib.track)
         let folders: [(String, String, [Track])] = [
             // PLACEHOLDER: the server has no folders inside a project yet, so Demos is the desktop's own definition (the
             // Undesignated songs whose status is Demo). A real Demos folder needs a project-folder op from Cosmo.
             ("demos", "Demos", cuts.filter { $0.status == "demo" }),
             ("cuts", "Undesignated", cuts.filter { $0.status != "demo" }),
-            ("inst", "Instrumentals", inst)].filter { !$0.2.isEmpty }
+            ("inst", "Instrumentals", inst),
+            ("alt", "Alternates", alt)].filter { !$0.2.isEmpty }
         if !folders.isEmpty {
             VStack(spacing: 10) {
                 ForEach(folders, id: \.0) { f in
@@ -230,7 +232,7 @@ struct AlbumView: View {
                     VStack(spacing: 0) {
                         Button { withAnimation(.spring(duration: 0.3)) { openDrawer = open ? nil : f.0 } } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: f.0 == "demos" ? "mic" : f.0 == "inst" ? "pianokeys" : "tray").font(.system(size: 17, weight: .semibold)).frame(width: 26)
+                                Image(systemName: f.0 == "demos" ? "mic" : f.0 == "inst" ? "pianokeys" : f.0 == "alt" ? "square.stack" : "tray").font(.system(size: 17, weight: .semibold)).frame(width: 26)
                                 Text(f.1).font(.compass(18, .bold))
                                 Text(String(f.2.count)).font(.compass(15, .bold)).foregroundStyle(t.ink3)
                                 Spacer()

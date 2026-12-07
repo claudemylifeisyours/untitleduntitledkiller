@@ -252,13 +252,21 @@ struct RawLibrary {
             setList(c, "tracks", ord + list(c, "tracks").filter { !k.contains($0) })
         case "moveToCuts":
             guard let c, let tid, t != nil else { return [] }
-            drop(c, tid, from: ["tracks", "cuts", "inst"]); setList(c, "cuts", list(c, "cuts") + [tid])
+            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); setList(c, "cuts", list(c, "cuts") + [tid])
         case "moveFromCuts":
             guard let c, let tid, t != nil else { return [] }
             drop(c, tid, from: ["cuts"]); if !list(c, "tracks").contains(tid) { setList(c, "tracks", list(c, "tracks") + [tid]) }
         case "moveToInst":
             guard let c, let tid, t != nil else { return [] }
-            drop(c, tid, from: ["tracks", "cuts", "inst"]); setList(c, "inst", list(c, "inst") + [tid])
+            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); setList(c, "inst", list(c, "inst") + [tid])
+        case "moveToAlt":
+            guard let c, let tid, t != nil else { return [] }
+            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); setList(c, "alt", list(c, "alt") + [tid])
+        case "moveFromAlt":
+            guard let c, let tid, t != nil, list(c, "alt").contains(tid) else { return [] }
+            drop(c, tid, from: ["alt"])
+            if o["to"] as? String == "cuts" { drop(c, tid, from: ["tracks", "cuts"]); setList(c, "cuts", list(c, "cuts") + [tid]) }
+            else { drop(c, tid, from: ["cuts"]); if !list(c, "tracks").contains(tid) { setList(c, "tracks", list(c, "tracks") + [tid]) } }
         case "moveFromInst":
             guard let c, let tid, t != nil, list(c, "inst").contains(tid) else { return [] }
             drop(c, tid, from: ["inst"])

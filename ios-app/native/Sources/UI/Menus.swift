@@ -112,6 +112,7 @@ struct TrackMenu: View {
     @State private var busy: String?
     @State private var status = false
     @State private var moveTo = false
+    @State private var moving = false
     @State private var addTo = false
     @State private var dupTo = false
     @State private var snippet = false
@@ -130,7 +131,8 @@ struct TrackMenu: View {
                                       : MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }]
         if !lib.guest { r.append(MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }) }
         // in the compact menu too (owner, Dec 7): Move and Duplicate
-        if !lib.guest, let c = col, !c.isLocalAlbum { r.append(MenuRow(sym: "arrow.right.square", title: "Move to project…", chevron: true) { moveTo = true }) }
+        // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
+        if let c = col, !c.isLocalAlbum { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
         if !lib.guest { r.append(MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }) }
         // kept out of More options (owner, Dec 7): Versions and Notes
         let vCount: String? = tr.versions.isEmpty ? nil : String(tr.versions.count + 1)
@@ -193,7 +195,7 @@ struct TrackMenu: View {
                     MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
                     MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
                     ] + (lib.guest ? [] : makeProjectRows)
-                    + moveRows, divider: false)
+                    , divider: false)
             }
         }
         .presentationDetents([.fraction(0.7), .large], selection: $detent)
@@ -210,6 +212,12 @@ struct TrackMenu: View {
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
         .sheet(isPresented: $snippet) { SnippetSheet(track: tr, col: col).compassSheet() }
+        .sheet(isPresented: $moving) {
+            CompassSheet {
+                MenuGroup(rows: placeRows + (lib.guest ? [] : [MenuRow(sym: "arrow.right.square", title: "Another project…", chevron: true) {
+                    moving = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { moveTo = true } }]), divider: false)
+            }.menuDetents()
+        }
         .sheet(isPresented: $dupTo) { ProjectPicker(title: "Duplicate \(tr.title) into", first: col) { o in duplicate(into: o) }.compassSheet() }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
             guard let c = col else { return }
@@ -272,23 +280,31 @@ struct TrackMenu: View {
             Task { do { try await lib.songToProject(tr, from: col.flatMap { lib.col($0.id) }); busy = nil; dismiss() } catch { busy = FeedAPI.message(error, fallback: "The song could not be made a project. Please try again.") } } }]
     }
     private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }] }
-    private var moveRows: [MenuRow] {
-        guard let c = col, !c.isLocalAlbum else { return [] }
+    /// Where the song can go in its project, from where it is now (desktop trackMenuBase `place`): the tracklist (or one
+    /// of its discs), Undesignated, Instrumentals, Alternates. Shown in the Move sheet with Another project….
+    private var placeRows: [MenuRow] {
+        guard let c0 = col, !c0.isLocalAlbum, let c = lib.col(c0.id) else { return [] }
+        let id = tr.id
+        let here = c.tracks.contains(id) ? "tracks" : c.cuts.contains(id) ? "cuts" : c.inst.contains(id) ? "inst" : c.alt.contains(id) ? "alt" : ""
+        let outOp = here == "cuts" ? "moveFromCuts" : here == "inst" ? "moveFromInst" : "moveFromAlt"
+        func go(_ op: [String: Any]) { Task { await lib.apply(op); dismiss() } }
         var r: [MenuRow] = []
-        // Move to another disc (desktop songMove): one row per other disc of the project
-        if let cc = lib.col(c.id), cc.hasDiscs, cc.tracks.contains(tr.id), !lib.guest {
-            let here = cc.discId(of: tr.id)
-            for d in (cc.discs ?? []) where d.id != here && d.video != true {
-                r.append(MenuRow(sym: "opticaldisc", title: "Move to \(cc.discLabel(d))") {
-                    Task { await lib.apply(["op": "moveTrackDisc", "colId": cc.id, "trackId": tr.id, "discId": d.id]); dismiss() } })
+        let discs = c.hasDiscs ? (c.discs ?? []).filter { $0.video != true } : []
+        if here == "tracks" {
+            let now = c.discId(of: id)
+            for d in discs where d.id != now {
+                r.append(MenuRow(sym: "opticaldisc", title: "Move to \(c.discLabel(d))") { go(["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": d.id]) })
             }
+        } else if !here.isEmpty {
+            if discs.isEmpty { r.append(MenuRow(sym: "list.number", title: "Move to the tracklist") { go(["op": outOp, "colId": c.id, "trackId": id, "to": "tracks"]) }) }
+            for d in discs { r.append(MenuRow(sym: "opticaldisc", title: "Move to \(c.discLabel(d))") { go(["op": outOp, "colId": c.id, "trackId": id, "to": "tracks", "disc": d.id]) }) }
         }
-        if c.tracks.contains(tr.id) {
-            r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") { Task { await lib.apply(["op": "moveToCuts", "colId": c.id, "trackId": tr.id]); dismiss() } })
-            r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { Task { await lib.apply(["op": "moveToInst", "colId": c.id, "trackId": tr.id]); dismiss() } })
-        } else {
-            r.append(MenuRow(sym: "list.number", title: "Move to the tracklist") { Task { await lib.apply(["op": c.inst.contains(tr.id) ? "moveFromInst" : "moveFromCuts", "colId": c.id, "trackId": tr.id, "to": "tracks"]); await lib.load(); dismiss() } })
+        if here != "cuts" {
+            r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") {
+                go(here == "tracks" || here.isEmpty ? ["op": "moveToCuts", "colId": c.id, "trackId": id] : ["op": outOp, "colId": c.id, "trackId": id, "to": "cuts"]) })
         }
+        if here != "inst" { r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { go(["op": "moveToInst", "colId": c.id, "trackId": id]) }) }
+        if here != "alt" { r.append(MenuRow(sym: "square.stack", title: "Move to Alternates") { go(["op": "moveToAlt", "colId": c.id, "trackId": id]) }) }
         return r
     }
     private func cycleStatus() {
