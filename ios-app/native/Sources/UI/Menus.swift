@@ -421,6 +421,7 @@ struct AlbumMenu: View {
     @State private var pFolder: Col?
     @State private var confirmUndes = false
     @State private var pShare: Col?
+    @State private var pPublish: Col?
     var body: some View {
         CompassSheet {
             switch ref {
@@ -474,6 +475,10 @@ struct AlbumMenu: View {
                         MenuGroup(rows: [
                             MenuRow(sym: "person.crop.circle", title: "Post to profile", soon: true),
                             MenuRow(sym: "square.and.arrow.up", title: "Share…", off: c.isLocalAlbum && c.verified) { pShare = c },
+                        ] + (Self.canPublish(c) ? [
+                            // Publish (moved here from the album page's key, owner): it makes a local album
+                            MenuRow(sym: "arrow.up.circle", title: "Publish…", note: busy) { pPublish = c },
+                        ] : []) + [
                             MenuRow(sym: "person.2", title: "Collaborate", chevron: true, soon: true)])
                     }
                     MenuGroup(rows: arrangeRows(c))
@@ -495,6 +500,7 @@ struct AlbumMenu: View {
         .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
         .sheet(item: $pFolder) { c in FolderPicker(col: c) { dismiss() }.compassSheet() }
         .sheet(item: $pShare) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
+        .sheet(item: $pPublish) { c in PublishSheet(project: c) { publish(c) }.compassSheet() }
         .alert("Rename", isPresented: $pRename) {
             TextField("Name", text: $pName)
             Button("Cancel", role: .cancel) {}
@@ -562,6 +568,12 @@ extension AlbumMenu {
                 : MenuRow(sym: "cube", title: "Edit 3D cover", soon: true))
         }
         return rows
+    }
+    /// A project of your own (not an album, a folder, a collab, an archived project or Converted by Compass).
+    static func canPublish(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.co == nil && c.archived != true && c.name != Library.convertedName }
+    func publish(_ c: Col) {
+        busy = "Publishing…"
+        Task { do { try await lib.publish(c); busy = nil; dismiss() } catch { busy = error.localizedDescription } }
     }
     /// Unpublish: the album to Archived, a copy back in Projects to edit (with all its songs' versions).
     func unpublish(_ c: Col) {

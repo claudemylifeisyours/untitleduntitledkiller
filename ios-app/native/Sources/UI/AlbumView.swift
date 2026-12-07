@@ -14,9 +14,7 @@ struct AlbumView: View {
     @State private var ownedMenu: (Int, String)?
     @State private var showMenu = false
     @State private var recording = false
-    @State private var confirmPublish = false
-    @State private var publishing = false
-    @State private var publishError: String?
+    @State private var sharing: Col?
     @State private var openDrawer: String?
     /// The rows, made once and refreshed when the album, its songs or its cover change (not on every render).
     @State private var rows: [Row] = []
@@ -80,40 +78,42 @@ struct AlbumView: View {
                     .aspectRatio(1, contentMode: .fit).padding(.horizontal, 40) // one square: the cover, the CD and the vinyl all the same size, and big (owner)
                     .padding(.top, 8)
 
-                VStack(spacing: 4) {
-                    Text(title).font(.compass(25, .heavy)).multilineTextAlignment(.center)
-                    Text(artist).font(.compass(18, .bold)).foregroundStyle(t.ink2)
-                    Text(subline).font(.compass(14)).foregroundStyle(t.ink3).padding(.top, 2)
-                }.padding(.top, 24).padding(.horizontal, 20)
+                // preview 3 (owner): the title and one line under it, at the left; then one row of round keys:
+                // shuffle, the CD key, play, download and share
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.compass(25, .heavy)).multilineTextAlignment(.leading)
+                    Text(([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ")).font(.compass(15, .bold)).foregroundStyle(t.ink3)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
 
-                HStack(spacing: 18) {
-                    Button { Player.shared.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 19, weight: .bold)) }.buttonStyle(.key(52))
+                HStack(spacing: 0) {
+                    Button { Player.shared.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
+                        .buttonStyle(.roundOnArt(48)).accessibilityLabel("Shuffle")
+                    Spacer(minLength: 8)
+                    // the CD key (desktop: the CD visualizer): starts the album and opens the Music Player on the CD
+                    Button { openCD() } label: { LogoDisc().frame(width: 26, height: 26) }
+                        .buttonStyle(.roundOnArt(48)).accessibilityLabel("CD")
+                    Spacer(minLength: 8)
                     // pause while this album plays, play again from where it is (owner: the key stayed "static")
                     Button { if mine { Player.shared.toggle() } else { Player.shared.play(rows.map(\.item)) } } label: {
-                        Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 25)).offset(x: mine && playingNow ? 0 : 2)
+                        Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 24)).offset(x: mine && playingNow ? 0 : 2)
                             .contentTransition(.symbolEffect(.replace))
-                    }.buttonStyle(.key(68, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
+                    }.buttonStyle(.key(62, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
                     .playingNow(playMatch, mine: $mine, playing: $playingNow)
                     // Already downloaded: no download key (owner); none without an account (the songs are on this iPhone)
                     if !allSaved && !lib.guest {
-                        Button { saveAll() } label: {
-                            Image(systemName: "arrow.down").font(.system(size: 19, weight: .bold))
-                        }.buttonStyle(.key(52))
+                        Spacer(minLength: 8)
+                        Button { saveAll() } label: { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
+                            .buttonStyle(.roundOnArt(48)).accessibilityLabel("Download")
                     }
-                }.padding(.top, 16).disabled(rows.isEmpty)
-
-                if let c = col, isProject(c), c.co == nil, !lib.guest { // publishing is a cloud feature: not without an account
-                    // Publish (owner): the silver main key (white with black ink; dark in light mode), an oval as wide as
-                    // shuffle-to-download, under play. It makes a local album.
-                    Button { confirmPublish = true } label: {
-                        Text(publishing ? "Publishing…" : "Publish").font(.compass(17, .heavy)).foregroundStyle(t.silverInk)
-                            .frame(width: 52 + 18 + 68 + 18 + 52, height: 46)
-                            .background(Capsule().fill(t.silverFill))
+                    if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
+                        Spacer(minLength: 8)
+                        Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
+                            .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
                     }
-                    .buttonStyle(.plain).padding(.top, 14).disabled(publishing || rows.isEmpty)
-                    .sheet(isPresented: $confirmPublish) { PublishSheet(project: c) { publish(c) }.compassSheet() }
                 }
-                if let e = publishError { Text(e).font(.compass(14)).foregroundStyle(t.danger).padding(.top, 8).padding(.horizontal, 24).multilineTextAlignment(.center) }
+                .padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
+                // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
                 // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
                 TrackList(lines: rows.map { r in
@@ -156,6 +156,7 @@ struct AlbumView: View {
         .onChange(of: col == nil) { _, gone in if gone, case .col = ref { dismiss() } }
         .onDisappear { Wash.shared.open(nil) }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet().menuDetents() }
+        .sheet(item: $sharing) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
         .sheet(isPresented: Binding(get: { ownedMenu != nil }, set: { if !$0 { ownedMenu = nil } })) {
             Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet().menuDetents() }
@@ -212,13 +213,11 @@ struct AlbumView: View {
         }
     }
 
-    private func publish(_ c: Col) {
-        publishing = true; publishError = nil
-        Task {
-            do { try await lib.publish(c); dismiss() }
-            catch { publishError = error.localizedDescription }
-            publishing = false
-        }
+    /// The CD key, as the desktop's: the album starts (unless it plays already) and the Music Player opens on the CD.
+    private func openCD() {
+        UserDefaults.standard.set("cd", forKey: "player.fmt")
+        if !mine { Player.shared.play(rows.map(\.item)) } else if !playingNow { Player.shared.toggle() }
+        NotificationCenter.default.post(name: .compassOpenPlayer, object: nil)
     }
 
     /// A project, not an album: digital albums have no col, local albums are isLocalAlbum, Converted by Compass is a folder.
@@ -354,4 +353,9 @@ struct PublishSheet: View {
             }
         }.presentationDetents([.medium])
     }
+}
+
+extension Notification.Name {
+    /// Opens the Music Player (RootView listens).
+    static let compassOpenPlayer = Notification.Name("compass.openPlayer")
 }
