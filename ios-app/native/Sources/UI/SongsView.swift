@@ -23,8 +23,9 @@ struct SongsList: View {
                 Text("Undesignated · \(lib.undesignated.count)").tag("undes")
                 Text("All songs · \(lib.cloud.tracks.count)").tag("all")
             }.pickerStyle(.segmented)
-            Text(tab == "all" ? "Every song in your library, newest first." : "Songs that aren't on a project's tracklist. Make one a project, or add it to one, from its menu.")
-                .font(.compass(14)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+            // one short line, not a paragraph (owner, Dec 7: less convoluted screens); the ⋯ menu says the rest
+            Text(tab == "all" ? "Newest first." : "Not on any project's tracklist.")
+                .font(.compass(14)).foregroundStyle(t.ink3)
             let L = songs
             LazyVStack(spacing: 0) {
                 ForEach(Array(L.enumerated()), id: \.element.id) { i, tr in
