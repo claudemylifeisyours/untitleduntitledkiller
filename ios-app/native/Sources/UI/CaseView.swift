@@ -128,7 +128,14 @@ struct AlbumArt3D: View {
     /// The choices the Library's ⋯ key offers (owner, Dec 7: vinyl by default; CD or flat covers).
     static let choices: [Mode] = [.vinyl, .cd, .art]
     @Published var global: Mode = { let m = Mode(rawValue: UserDefaults.standard.string(forKey: "lib.covers") ?? "") ?? .vinyl; return m == .own ? .vinyl : m }() {
-        didSet { UserDefaults.standard.set(global.rawValue, forKey: "lib.covers") }
+        didSet {
+            let d = UserDefaults.standard
+            d.set(global.rawValue, forKey: "lib.covers")
+            // the Library's switch is global (owner, Dec 7): every project and album, its card, its page and the player,
+            // drops its own choice and follows it; a page can still pick its own again afterwards
+            for k in d.dictionaryRepresentation().keys where k.hasPrefix("cover.own.") || k.hasPrefix("cover.tile.") { d.removeObject(forKey: k) }
+            tick += 1
+        }
     }
     @Published private(set) var tick = 0
     /// This item's own choice: art, CD or vinyl.
