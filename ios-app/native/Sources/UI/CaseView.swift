@@ -122,7 +122,7 @@ struct CaseView: UIViewRepresentable {
             m.scale = SCNVector3(2 / r, 2 / r, 2 / r)       // the case's long side is 2 units
             spin.childNodes.forEach { $0.removeFromParentNode() }
             hover.childNodes.forEach { $0.removeFromParentNode() }
-            spin.eulerAngles = SCNVector3(0.06, 0, 0); face = 0
+            spin.eulerAngles = SCNVector3(0, 0, 0); face = 0
             spin.addChildNode(m); hover.addChildNode(spin)
             stage.rootNode.addChildNode(hover)
             model = m
@@ -154,13 +154,12 @@ struct CaseView: UIViewRepresentable {
             else { face = Self.nearestFace(spin.presentation.eulerAngles.y); settle() }
         }
 
+        /// At rest the case stands straight, front on (owner: "fix that tilt, it should be straight"): no lean, no sway.
         private func sway() {
-            let a = SCNAction.rotateTo(x: 0.06, y: CGFloat(face) + 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); a.timingMode = .easeInEaseOut
-            let b = SCNAction.rotateTo(x: 0.06, y: CGFloat(face) - 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); b.timingMode = .easeInEaseOut
-            spin.runAction(.repeatForever(.sequence([a, b])), forKey: "move")
+            spin.runAction(.rotateTo(x: 0, y: CGFloat(face), z: 0, duration: 0.3, usesShortestUnitArc: true), forKey: "move")
         }
         private func settle() {
-            let back = SCNAction.rotateTo(x: 0.06, y: CGFloat(face), z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
+            let back = SCNAction.rotateTo(x: 0, y: CGFloat(face), z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
             spin.runAction(.sequence([back, .run { [weak self] _ in DispatchQueue.main.async { if self?.turningNow == false { self?.sway() } } }]), forKey: "move")
         }
 
@@ -179,7 +178,7 @@ struct CaseView: UIViewRepresentable {
             spin.eulerAngles = SCNVector3(x, y, 0)
             let turn = SCNAction.customAction(duration: time) { n, t in
                 let k = Float(min(1, t / time)), e = 1 - pow(1 - k, 3) // eases out, like the desktop's
-                n.eulerAngles = SCNVector3(x + (0.06 - x) * e, y + (target - y) * e, 0)
+                n.eulerAngles = SCNVector3(x - x * e, y + (target - y) * e, 0)
             }
             spin.runAction(.sequence([turn, .run { [weak self] _ in DispatchQueue.main.async { self?.rest() } }]), forKey: "move")
             UIImpactFeedbackGenerator(style: flip ? .light : .medium).impactOccurred()

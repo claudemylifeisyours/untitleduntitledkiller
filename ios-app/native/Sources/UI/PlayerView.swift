@@ -16,7 +16,7 @@ struct PlayerView: View {
     @Environment(\.theme) private var t
     @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
     @State private var fmt: Fmt = .cd
-    @State private var spin = false // the case turns only after a tap on it (owner: no auto spin here)
+    @AppStorage("player.fmt") private var chosenFmt = "" // CD, art or vinyl as last picked: kept from song to song (owner)
     @State private var touched = Date()
     @State private var awake = true
     @State private var sheet: Sheet?
@@ -135,9 +135,7 @@ struct PlayerView: View {
     @ViewBuilder private var stage: some View {
         if let ref, fmt != .cover, (fmt == .cd ? hasCD : hasVinyl) {
             // the player shows the chosen CD or vinyl even when the album page is set to Flat
-            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: spin, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c"))
-                .contentShape(Rectangle()).onTapGesture { spin.toggle() }
-                .accessibilityAddTraits(.isButton).accessibilityLabel(spin ? "Stop turning" : "Turn the case")
+            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: false, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c")) // never turns on its own: a tap flips or spins it (owner)
         } else {
             Cover(url: item?.art).aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 18, y: 10)
@@ -154,7 +152,14 @@ struct PlayerView: View {
         async let vin = CaseModels.shared.scene(ref, .vinyl)
         let (c, v) = await (cd, vin)
         hasCD = c != nil; hasVinyl = v != nil
-        fmt = col?.mainFmt == "vinyl" && hasVinyl ? .vinyl : hasCD ? .cd : hasVinyl ? .vinyl : .cover
+        // the pick stays for the next song (it went back to CD on each new song, owner); where the album hasn't got it,
+        // its own main format
+        switch chosenFmt {
+        case "cover": fmt = .cover
+        case "vinyl" where hasVinyl: fmt = .vinyl
+        case "cd" where hasCD: fmt = .cd
+        default: fmt = col?.mainFmt == "vinyl" && hasVinyl ? .vinyl : hasCD ? .cd : hasVinyl ? .vinyl : .cover
+        }
     }
 
     // MARK: CD | 🎨 | Vinyl (ambient)
@@ -171,7 +176,7 @@ struct PlayerView: View {
         .onTapGesture { wake() }
     }
     private func seg<L: View>(_ f: Fmt, @ViewBuilder _ label: () -> L) -> some View {
-        Button { wake(); withAnimation(.spring(duration: 0.3)) { fmt = f } } label: {
+        Button { wake(); chosenFmt = f == .cd ? "cd" : f == .vinyl ? "vinyl" : "cover"; withAnimation(.spring(duration: 0.3)) { fmt = f } } label: {
             label().foregroundStyle(fmt == f ? t.ink : t.ink3).frame(minWidth: f == .cover ? 38 : 70, minHeight: 38)
                 .background { if fmt == f && awake { Capsule().fill(t.sel) } }
                 .padding(.vertical, 3).contentShape(Rectangle())
