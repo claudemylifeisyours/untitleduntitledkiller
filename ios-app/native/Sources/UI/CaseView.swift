@@ -211,7 +211,9 @@ struct CaseView: UIViewRepresentable {
     var recordSpin = false
 
     func makeUIView(context: Context) -> SCNView {
-        let v = SCNView(frame: .zero)
+        let v = SizedSCNView(frame: .zero)
+        let c = context.coordinator
+        v.onLayout = { [weak c] size in c?.fit(size) }
         v.backgroundColor = .clear
         v.antialiasingMode = .multisampling2X
         v.preferredFramesPerSecond = 60
@@ -233,6 +235,7 @@ struct CaseView: UIViewRepresentable {
 
     func updateUIView(_ v: SCNView, context: Context) {
         if context.coordinator.source !== scene { v.scene = context.coordinator.stage(scene); v.pointOfView = context.coordinator.camera }
+        context.coordinator.fit(v.bounds.size)
         context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
         context.coordinator.spinRecord(recordSpin && !recordIn)
@@ -270,7 +273,7 @@ struct CaseView: UIViewRepresentable {
 
         /// Finds the record (and the inner sleeve) of a vinyl and works out where they sit inside the jacket.
         private func findRecord(_ m: SCNNode) {
-            slides = []; recNode = nil; centreOut = m.position; centreIn = m.position; outScale = 1; spin.scale = SCNVector3(1, 1, 1)
+            slides = []; fullOut = []; geo = nil; fitted = .zero; recNode = nil; centreOut = m.position; centreIn = m.position; outScale = 1; spin.scale = SCNVector3(1, 1, 1)
             // by name ("Record", "Jacket"), or in an older export by its prints: the label's part and the front's part
             // (owner: a saved vinyl kept its record out and over the cover)
             let named: (String) -> SCNNode? = { n in
@@ -336,14 +339,15 @@ struct CaseView: UIViewRepresentable {
                 let toIn = parent.convertVector(SCNVector3(jx - c.x, jy - c.y, backZ - c.z), from: m)
                 let p = n.position
                 let out = SCNVector3(p.x + toOut.x, p.y + toOut.y, p.z + toOut.z), inside = SCNVector3(p.x + toIn.x, p.y + toIn.y, p.z + toIn.z)
-                if n === sleeve { slides.append((n, inside, inside)); n.position = inside; continue }
-                slides.append((n, out, inside)); n.position = out
+                if n === sleeve { slides.append((n, inside, inside)); fullOut.append(inside); n.position = inside; continue }
+                slides.append((n, out, inside)); fullOut.append(out); n.position = out
             }
             recNode = rec; recAxis = rec.parent?.convertVector(SCNVector3(0, 0, 1), from: m) ?? SCNVector3(0, 0, 1)
             // the whole vinyl is centred: with the record out, from the jacket's left edge to the record's right edge;
             // with it in, on the jacket
             let piv = SCNVector3(m.pivot.m41, m.pivot.m42, m.pivot.m43), sc = m.scale.x
             let outMid = (jb.lo.x + max(jb.hi.x, outX + rw / 2)) / 2
+            geo = (lo: jb.lo.x, hi: jb.hi.x, jx: jx, d: outX - jx, jw: jw, rw: rw, piv: piv.x, sc: sc, x0: m.position.x)
             centreOut = SCNVector3(m.position.x - (outMid - piv.x) * sc, m.position.y, m.position.z)
             centreIn = SCNVector3(m.position.x - (jx - piv.x) * sc, m.position.y, m.position.z)
             m.position = centreOut
@@ -354,6 +358,27 @@ struct CaseView: UIViewRepresentable {
             spin.scale = SCNVector3(outScale, outScale, outScale)
         }
         private var outScale: Float = 1
+        /// The record's full slide (40 % of the jacket) and what is needed to shorten it.
+        private var fullOut: [SCNVector3] = []
+        private var geo: (lo: Float, hi: Float, jx: Float, d: Float, jw: Float, rw: Float, piv: Float, sc: Float, x0: Float)?
+        private var fitted: CGSize = .zero
+        /// The record comes out only as far as the view shows it whole, jacket and record at full size (owner, Dec 7:
+        /// "the vinyl should come out as much as it can before the sleeve crops").
+        func fit(_ size: CGSize) {
+            guard size.width > 1, size.height > 1, size != fitted, let g = geo, let m = model, g.d > 0, fullOut.count == slides.count else { return }
+            fitted = size
+            // the camera's field of view (28°) is vertical, at 4.15 units: what shows across, in the model's own units
+            let visW = 2 * 4.15 * Float(tan(14 * Double.pi / 180)) * Float(size.width / size.height)
+            let dMax = visW * 0.96 / max(g.sc * outScale, 0.0001) - g.jw / 2 - g.rw / 2
+            let k = max(0, min(1, dMax / g.d))
+            for i in slides.indices {
+                let a = slides[i].inside, b = fullOut[i]
+                slides[i].out = SCNVector3(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k)
+            }
+            let outMid = (g.lo + max(g.hi, g.jx + g.d * k + g.rw / 2)) / 2
+            centreOut = SCNVector3(g.x0 - (outMid - g.piv) * g.sc, centreOut.y, centreOut.z)
+            if !recIn { for sl in slides { sl.node.removeAction(forKey: "slide"); sl.node.position = sl.out }; m.removeAction(forKey: "slide"); m.position = centreOut }
+        }
         private var recNode: SCNNode?
         private var recAxis = SCNVector3(0, 0, 1)
         private var recSpinning = false
@@ -614,4 +639,10 @@ struct CaseView: UIViewRepresentable {
             .removeDuplicates()
             .sink { [weak self] in self?.playing = $0 }
     }
+}
+
+/// An SCNView that reports its size once laid out, so the vinyl's record comes out only as far as it shows whole.
+final class SizedSCNView: SCNView {
+    var onLayout: ((CGSize) -> Void)?
+    override func layoutSubviews() { super.layoutSubviews(); onLayout?(bounds.size) }
 }
