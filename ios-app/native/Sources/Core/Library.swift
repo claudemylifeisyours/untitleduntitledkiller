@@ -234,7 +234,7 @@ import SwiftUI
     func applyGuest(json: Data) { applyGuest(((try? JSONSerialization.jsonObject(with: json)) as? [[String: Any]]) ?? []) }
 
     /// One disc op on a project (the desktop's webEditApply cases).
-    static func discOp(_ kind: String, _ op: [String: Any], _ did: String, _ c: inout Col) {
+    nonisolated static func discOp(_ kind: String, _ op: [String: Any], _ did: String, _ c: inout Col) {
         func ensure(_ first: String?) {
             if (c.discs ?? []).isEmpty { c.discs = [.init(id: first ?? UUID().uuidString.lowercased(), name: "")] }
             var m = c.discOf ?? [:]
@@ -304,9 +304,6 @@ import SwiftUI
                 if let v = f["instHidden"] as? Bool { L.cols[i].instHidden = v }
                 if let v = f["actShow"] as? Bool { L.cols[i].actShow = v }
             }
-        // discs, as the desktop applies them (webEditApply): songs keep one order in tracks, each belongs to a disc
-        case "addDisc", "moveTrackDisc", "renameDisc", "moveDisc", "removeDisc", "setDiscPlay":
-            if let i = ci(op["colId"]), let did = op["discId"] as? String { Self.discOp(kind, op, did, &L.cols[i]) }
         // covers change here at once (they waited for the next load from the server, owner: "saved in realtime")
         case "addCover", "setCover":
             if let i = ci(op["colId"]), let id = op["coverId"] as? String {

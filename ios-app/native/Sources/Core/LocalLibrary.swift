@@ -167,8 +167,23 @@ struct RawLibrary {
             for i in cols.indices where Self.isFolder(cols[i]) { setList(i, "kids", list(i, "kids").filter { $0 != gid }) }
             if Self.isFolder(gone) { for i in cols.indices where cols[i]["parent"] as? String == gid { cols[i].removeValue(forKey: "parent") } }
             return dropOrphans(Set(Self.songIds(gone))) + unusedCover(gone["cover"] as? String)
+        // discs, as the desktop applies them (webEditApply): songs keep one order in tracks, each belongs to a disc
+        case "addDisc", "moveTrackDisc", "renameDisc", "moveDisc", "removeDisc", "setDiscPlay":
+            guard let c, let did = o["discId"] as? String, let kind = o["op"] as? String,
+                  let d = try? JSONSerialization.data(withJSONObject: cols[c]), var col = try? JSONDecoder().decode(Col.self, from: d) else { return [] }
+            Library.discOp(kind, o, did, &col)
+            if let D = col.discs, !D.isEmpty {
+                cols[c]["discs"] = D.map { x -> [String: Any] in
+                    var m: [String: Any] = ["id": x.id, "name": x.name ?? ""]
+                    if x.solo == true { m["solo"] = true }
+                    if x.video == true { m["video"] = true }
+                    return m
+                }
+                cols[c]["discOf"] = col.discOf ?? [:]
+            } else { cols[c].removeValue(forKey: "discs"); cols[c].removeValue(forKey: "discOf") }
         case "setProjectMeta":
             guard let c, let f = o["fields"] as? [String: Any] else { return [] }
+            for k in ["cutsHidden", "instHidden", "actShow"] { if let v = f[k] as? Bool { cols[c][k] = v } }
             if let v = f["artists"] as? [String] { cols[c]["artists"] = v }
             if let v = f["type"] as? String { cols[c]["type"] = v }
             if f.keys.contains("targetDate") { if let d = f["targetDate"] as? String { cols[c]["targetDate"] = d } else { cols[c].removeValue(forKey: "targetDate") } }

@@ -35,7 +35,7 @@ struct FolderPicker: View {
         CompassSheet {
             Text("Move \(col.name) to").font(.compass(23, .heavy)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 8)
             MenuGroup(rows: [MenuRow(sym: "folder.badge.plus", title: "New folder…") { name = ""; naming = true }])
-            MenuGroup(rows: lib.folders.filter { $0.id != col.parent }.map { f in
+            MenuGroup(rows: lib.folders.filter { $0.id != col.parent && !Self.within($0.id, col.id, lib) }.map { f in
                 MenuRow(sym: "folder", title: f.name, key: f.id) { send([["op": "moveIntoFolder", "colId": col.id, "folderId": f.id]]) }
             }, divider: false)
         }
@@ -49,6 +49,16 @@ struct FolderPicker: View {
                 send([["op": "newFolder", "col": f], ["op": "moveIntoFolder", "colId": col.id, "folderId": id]])
             }
         }
+    }
+    /// A folder can't go into itself or into a folder inside it.
+    static func within(_ target: String, _ moving: String, _ lib: Library) -> Bool {
+        var id: String? = target, seen = Set<String>()
+        while let x = id, !seen.contains(x) {
+            if x == moving { return true }
+            seen.insert(x)
+            id = lib.folders.first { $0.kids.contains(x) }?.id ?? lib.col(x)?.parent
+        }
+        return false
     }
     private func send(_ ops: [[String: Any]]) {
         Task {

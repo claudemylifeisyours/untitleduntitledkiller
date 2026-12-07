@@ -444,16 +444,30 @@ struct AlbumMenu: View {
                         MenuRow(sym: "link", title: "Share folder", soon: true),
                         MenuRow(sym: f.pinned == true ? "pin.slash" : "pin", title: f.pinned == true ? "Unpin folder" : "Pin folder") {
                             Task { await lib.apply(["op": "pinProject", "colId": id, "on": f.pinned != true]); dismiss() } },
-                        MenuRow(sym: "arrow.uturn.left", title: "Move folder", soon: true),
+                        MenuRow(sym: "folder", title: "Move folder…", chevron: true) { pFolder = f },
                         MenuRow(sym: "folder", title: "Empty folder", off: lib.kids(of: f).isEmpty) {
                             let ops = lib.kids(of: f).map { ["op": "moveOutOfFolder", "colId": $0.id] as [String: Any] }
                             Task { await lib.apply(ops); dismiss() } }])
-                    MenuGroup(rows: [MenuRow(sym: "trash", title: "Delete folder", danger: true) { confirmDisband = true }])
+                    // inside another folder: back out to it (desktop "Move out of <parent>")
+                    if let p = lib.folders.first(where: { $0.kids.contains(id) }) {
+                        MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Move out of " + p.name) {
+                            Task { await lib.apply(["op": "moveOutOfFolder", "colId": id]); dismiss() } }])
+                    }
+                    // Disband or Delete, as the desktop's fDisband / fDelete
+                    MenuGroup(rows: [MenuRow(sym: "trash", title: "Delete folder…", danger: true) { confirmDisband = true }])
                         .confirmationDialog("Delete \(f.name)?", isPresented: $confirmDisband, titleVisibility: .visible) {
-                            Button("Delete folder", role: .destructive) {
+                            Button("Delete folder, keep its projects") {
                                 Task { await lib.apply(["op": "disbandFolder", "folderId": id]); dismiss() }
                             }
-                        } message: { Text("The projects in it go back to your Library. Nothing is deleted from them.") }
+                            if !lib.kids(of: f).isEmpty {
+                                Button("Delete folder and its \(lib.kids(of: f).count == 1 ? "project" : "\(lib.kids(of: f).count) projects")", role: .destructive) {
+                                    let ops = lib.kids(of: f).filter { !$0.isFolder }.map { ["op": "deleteProject", "colId": $0.id] as [String: Any] }
+                                        + [["op": "disbandFolder", "folderId": id]]
+                                    Task { await lib.apply(ops); dismiss() }
+                                }
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: { Text(lib.guest ? "Keep its projects: they go back to your Library. Deleting them cannot be undone on this iPhone." : "Keep its projects: they go back to your Library. Deleting them takes them off every device.") }
                         .alert("Rename folder", isPresented: $renaming) {
                             TextField("Name", text: $newName)
                             Button("Cancel", role: .cancel) {}

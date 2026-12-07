@@ -194,7 +194,7 @@ struct LibraryView: View {
     /// The shelf in the chosen order. Your order: the one you made by hand (new ones first). Otherwise pinned first, then the sort.
     private var shelfItems: [LibItem] {
         var L: [LibItem]
-        if shelf.wrappedValue == .projects { L = sorted(lib.folders).map { .userFolder($0) } + sorted(lib.projects).map { .col($0) } }
+        if shelf.wrappedValue == .projects { let inside = Set(lib.folders.flatMap(\.kids)); L = sorted(lib.folders.filter { !inside.contains($0.id) }).map { .userFolder($0) } + sorted(lib.projects).map { .col($0) } } // a folder inside another shows there, not here
         else { L = lib.owned.map { .owned($0) } + sorted(lib.localAlbums).map { .col($0) } }
         // a listener has no Projects shelf, so Converted by Compass sits with the albums
         if !mode.projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
@@ -531,7 +531,12 @@ struct FolderView: View {
                     if id != Self.archivedId { AlbumMenuButton(ref: .folder(id), big: true) } // Archived is not a real folder: no menu
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
-                    ForEach(items) { c in
+                    // folders inside this one (desktop nested folders): open like any folder
+                    ForEach(items.filter(\.isFolder)) { f in
+                        FolderItemCard(kind: .projects(f)).contentShape(Rectangle()).onTapGesture { open(.folder(f.id)) }
+                            .contextMenu { Button { menu = .folder(f.id) } label: { Label("More…", systemImage: "ellipsis.circle") } }
+                    }
+                    ForEach(items.filter { !$0.isFolder }) { c in
                         ColCard(c: c).contentShape(Rectangle()).onTapGesture { open(.col(c.id)) }
                             // hold a card: its menu (owner: menus like every other version); a scroll is never held back
                             .contextMenu {

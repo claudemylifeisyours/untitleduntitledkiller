@@ -32,7 +32,7 @@ struct QuickAsk: Identifiable {
                 QuickItem(title: "Share folder", sym: "link", off: true) {},
                 QuickItem(title: f.pinned == true ? "Unpin folder" : "Pin folder", sym: f.pinned == true ? "pin.slash" : "pin") {
                     Task { await lib.apply(["op": "pinProject", "colId": id, "on": f.pinned != true]) } },
-                QuickItem(title: "Move folder", sym: "arrow.uturn.left", off: true) {},
+                QuickItem(title: "Move folder", sym: "folder") { ask(.move) },
                 // the projects go back to the Library; the folder goes too unless Settings keeps empty folders (owner)
                 QuickItem(title: "Empty folder", sym: "folder", off: kids.isEmpty) {
                     Task { await lib.apply(kids.map { ["op": "moveOutOfFolder", "colId": $0.id] as [String: Any] }) } },
@@ -134,7 +134,9 @@ struct QuickMenuHost: ViewModifier {
         content
             .sheet(item: sheetAsk) { a in
                 switch a.kind {
-                case .move: if case .col(let id) = a.ref, let c = lib.col(id) { FolderPicker(col: c) {}.compassSheet() }
+                case .move:
+                    if case .col(let id) = a.ref, let c = lib.col(id) { FolderPicker(col: c) {}.compassSheet() }
+                    else if case .folder(let id) = a.ref, let f = lib.col(id) { FolderPicker(col: f) {}.compassSheet() }
                 case .share: if case .col(let id) = a.ref, let c = lib.col(id) { ShareLinkSheet(kind: .project(c)).compassSheet() }
                 case .post: if case .col(let id) = a.ref, let c = lib.col(id) { FeedComposer(onPosted: { _ in }, draftCol: c).compassSheet() }
                 default: AlbumMenu(ref: a.ref).compassSheet().menuDetents()
