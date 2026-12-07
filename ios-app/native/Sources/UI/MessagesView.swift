@@ -1208,8 +1208,11 @@ private struct Bubble: View {
                         if let poll = p.pollInfo { MsgPollView(store: store, message: message, poll: poll, votes: votes) }
                         if let c = p.collabInfo { MsgCollabCard(store: store, collab: c, mine: mine) }
                         if !p.text.isEmpty {
-                            MsgLinkedText(text: p.text)
-                            if let l = MsgLinkedText.shareId(p.text) { MsgLinkCardView(store: store, id: l.id, url: l.url) }
+                            // a share link shows as its card only, without the address written out (owner, Dec 7)
+                            let l = MsgLinkedText.shareId(p.text)
+                            let shown = l.map { p.text.replacingOccurrences(of: $0.url.absoluteString, with: "").trimmingCharacters(in: .whitespacesAndNewlines) } ?? p.text
+                            if !shown.isEmpty { MsgLinkedText(text: shown) }
+                            if let l { MsgLinkCardView(store: store, id: l.id, url: l.url) }
                         }
                         if p.text.isEmpty && p.img == nil && p.voiceInfo == nil && p.fileInfo == nil && p.pollInfo == nil && p.collabInfo == nil {
                             Text(p.preview.isEmpty ? "This message cannot be shown on this phone." : p.preview).font(.compass(16)).foregroundStyle(t.ink2)

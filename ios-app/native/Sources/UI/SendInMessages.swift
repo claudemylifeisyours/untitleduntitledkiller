@@ -9,6 +9,8 @@ struct SendInMessagesSheet: View {
     var text: String
     /// what is being sent, for the title ("Send <what>")
     var what: String
+    /// a song: the song itself goes too, as an encrypted audio file that plays in the chat (owner: "Both")
+    var song: Track? = nil
     @ObservedObject private var store = MessagesStore.shared
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
@@ -85,6 +87,7 @@ struct SendInMessagesSheet: View {
             do {
                 let id = try await store.startChat(with: h)
                 try await store.send(text, to: id)
+                if let s = song { store.sendSong(s, to: id) }
                 busy = "Sent to \(at)."
                 try? await Task.sleep(for: .seconds(0.8)); dismiss()
             } catch { busy = nil; err = error.localizedDescription }

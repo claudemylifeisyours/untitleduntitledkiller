@@ -38,7 +38,8 @@ struct ShareLinkSheet: View {
     @State private var pickTitle = ""
     @State private var sending: URL?
     @State private var msgSend: MsgShare?
-    private struct MsgShare: Identifiable { var id: String { text }; var text: String; var what: String }
+    private struct MsgShare: Identifiable { var id: String { text }; var text: String; var what: String; var song: Track? = nil }
+    private var song: Track? { if case .track(let tr, _) = kind { return tr }; return nil }
     @State private var coverURL: URL?
 
     private static let maxLinks = 2
@@ -118,7 +119,7 @@ struct ShareLinkSheet: View {
         .menuDetents()
         .task { await load() }
         .sheet(item: $sending) { u in ShareSheet(items: [u]) }
-        .sheet(item: $msgSend) { m in SendInMessagesSheet(text: m.text, what: m.what).compassSheet() }
+        .sheet(item: $msgSend) { m in SendInMessagesSheet(text: m.text, what: m.what, song: m.song).compassSheet() }
         .overlay(alignment: .bottom) {
             if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(t.ink)).foregroundStyle(t.panel).padding(.bottom, 24).transition(.opacity) }
         }
@@ -246,7 +247,7 @@ struct ShareLinkSheet: View {
                 Button { copy(url) } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.silver).disabled(off)
                 Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key).disabled(off)
             }.padding(.horizontal, 10).padding(.top, 10)
-            Button { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title) } label: {
+            Button { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) } label: {
                 Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
             }.buttonStyle(.key).disabled(off).padding(.horizontal, 10).padding(.top, 8)
             if off { noteBox("This link is off. Anyone who opens it sees “This link is off”.", warn: true, button: "Turn on") { put(id, ["disabled": false], "Link turned on.") } }
@@ -428,7 +429,7 @@ struct ShareLinkSheet: View {
             guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Couldn't make a link. Try again.", status: 0) }
             putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
             let url = s["url"] as? String ?? ""
-            if message { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title) } else { copy(url) }
+            if message { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) } else { copy(url) }
         }
     }
     private func makeSel(_ I: Info, order: [String]) {
