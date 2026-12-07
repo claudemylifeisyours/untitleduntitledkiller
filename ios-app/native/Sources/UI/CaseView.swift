@@ -37,7 +37,14 @@ struct AlbumArt3D: View {
     /// This card's album, as the player names what it plays.
     private var playKey: String? { switch ref { case .col(let id): "c:" + id; case .owned(let o): "r:" + o.release; case .folder: nil } }
     /// While something plays, every other card's record slides into its sleeve; the album playing keeps its record out.
-    private var recordIn: Bool { still && records.playing != nil && records.playing != playKey }
+    /// Cards: while something plays, every other card's record slides into its sleeve; the album playing keeps its record out.
+    /// The album page (owner, Dec 7): the record rests inside its sleeve and pops out, the whole case re-centring, only
+    /// while a song from this album plays; on pause it goes back in.
+    private var recordIn: Bool {
+        if still { return records.playing != nil && records.playing != playKey }
+        if ignoreFlat { return false }
+        return records.playing != playKey
+    }
     init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false, still: Bool = false) {
         self.still = still
         self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
