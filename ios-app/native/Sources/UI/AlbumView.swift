@@ -161,6 +161,7 @@ struct AlbumView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task(id: ref.id + "|" + (col?.cover ?? "")) { if let c = col { art = await lib.coverURL(c) } else if let o = owned { art = lib.coverURL(o) } }
         .onChange(of: art) { _, u in Wash.shared.open(u); refreshRows() } // Crystal: the open album's colours lead while it is open
+        .task(id: playRows.map(\.id)) { Player.shared.warm(playRows.map(\.item)) } // the songs get ready while the page is open
         .onAppear { refreshRows(); if art != nil { Wash.shared.open(art) } } // back on this page from one opened over it: its colours again
         .onChange(of: ref) { _, _ in refreshRows() }
         .onChange(of: rowSource) { _, _ in refreshRows() }

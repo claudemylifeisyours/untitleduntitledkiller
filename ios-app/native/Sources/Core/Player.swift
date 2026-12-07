@@ -210,6 +210,21 @@ struct QueueItem: Identifiable, Equatable {
         if p > 0 { load(order[p - 1]) } else { seek(0) }
     }
     /// Gets the next song's link (and cover) ready while this one plays, so it starts at once.
+    /// Songs made ready while their page is open (as Spotify does): the link is fetched and the file's opening read, so
+    /// a tap starts at once. Kept ten minutes; a song is taken out when it plays.
+    private var warmed: [String: (url: URL, asset: AVURLAsset, at: Date)] = [:]
+    func warm(_ items: [QueueItem], first: Int = 8) {
+        warmed = warmed.filter { Date().timeIntervalSince($0.value.at) < 600 }
+        for it in items.prefix(first) where warmed[it.id] == nil {
+            Task {
+                guard let url = try? await it.resolve() else { return }
+                let a = Self.asset(url)
+                _ = try? await a.load(.isPlayable, .duration)
+                self.warmed[it.id] = (url, a, Date())
+            }
+        }
+    }
+
     private func warmNext() {
         let p = order.firstIndex(of: index) ?? 0
         guard p + 1 < order.count, queue.indices.contains(order[p + 1]) else { return }
@@ -270,13 +285,15 @@ struct QueueItem: Identifiable, Equatable {
         index = i; time = 0; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
         Task {
             do {
-                let url = try await it.resolve()
+                let w = warmed.removeValue(forKey: it.id).flatMap { Date().timeIntervalSince($0.at) < 600 ? $0 : nil }
+                let url: URL
+                if let w { url = w.url } else { url = try await it.resolve() }
                 guard current?.id == it.id else { return }
                 fetching = false
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
                 try? AVAudioSession.sharedInstance().setActive(true)
-                let pi = AVPlayerItem(asset: Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
+                let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
