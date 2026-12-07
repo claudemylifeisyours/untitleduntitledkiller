@@ -102,7 +102,7 @@ import GLTFKit2
         let front = plane(1.2, 1.2, img); front.position = SCNVector3(Float(W / 2 - 0.62), 0, Float(D / 2 + 0.002)); root.addChildNode(front)
         let back = plane(1.2, 1.2, img); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
         let spine = box(0.16, H, D, UIColor(white: 0.12, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.08), 0, 0); root.addChildNode(spine)
-        root.addChildNode(box(W, H, D + 0.01, .white, clear: true))                     // the clear case over it all
+        let lid = box(W, H, D + 0.01, .white, clear: true); lid.name = "Lid"; root.addChildNode(lid) // the clear case over it all (named like the desktop's lid, so the Library card can leave it out)
         s.rootNode.addChildNode(root); return s
     }
     /// A record sleeve with the cover on both sides and the black record half out to the right, its label the cover.

@@ -163,7 +163,7 @@ struct CaseView: UIViewRepresentable {
 
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
 
-    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.noPlastic = still; return c }
+    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = still; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         /// In a scroll view (the album page) the case only turns on a sideways swipe, so an up or down swipe that starts
@@ -179,10 +179,25 @@ struct CaseView: UIViewRepresentable {
         let camera = SCNNode()
         var model: SCNNode?
         var source: SCNScene?
-        /// The Library card: the jewel case's plastic becomes faint glass, so the cover shows at its own colours (owner: the
-        /// cards looked grey through it; "make it so that the shader is toned down and is glass like instead of plastic").
-        /// The album page and the player keep the case as it is.
-        var noPlastic = false
+        /// The Library card: the front lid's clear plastic is left out, so nothing lies over the cover; the back and the
+        /// tray stay as they are (owner, Dec 7: "front clear, but back tray normal ... nothing obstructing from showing the
+        /// cover"). The lid's printed cover and its edge lines stay. The album page and the player keep the whole case.
+        var clearFront = false
+
+        /// Hides the clear plastic of the front lid in a cloned case: every mesh under the "Lid" node (the desktop's
+        /// export names it so; the case the phone makes names its clear front "Lid" too) that has no picture on it and
+        /// is not an edge line. Only the clone's node lets go of the mesh, so the cached case other screens show is unchanged.
+        static func clearLid(_ root: SCNNode) {
+            guard let lid = root.childNode(withName: "Lid", recursively: true) else { return }
+            lid.enumerateHierarchy { n, _ in
+                guard let g = n.geometry else { return }
+                if g.elements.contains(where: { $0.primitiveType == .line }) { return }
+                let pic = g.materials.contains { m in
+                    m.diffuse.contents is UIImage || (m.diffuse.contents.map { CFGetTypeID($0 as CFTypeRef) == CGImage.typeID } ?? false)
+                }
+                if !pic { n.geometry = nil } // only this node's mesh: its edge lines (child nodes) stay
+            }
+        }
         private let spin = SCNNode()   // drag and slow turn
         private let hover = SCNNode()  // up and down
         private var turningNow = false
@@ -192,43 +207,11 @@ struct CaseView: UIViewRepresentable {
         private var taps: [Date] = []
         private var spins = 0
 
-        /// Turns the clear plastic of a cloned case into glass: see-through materials with no picture on them only add their
-        /// shine (additive blend, black body, smooth), so they never lay grey over the cover. The clone gets its own geometry
-        /// and materials first (clone() shares them), so the cached case other screens show is unchanged.
-        static func dropPlastic(_ root: SCNNode) {
-            root.enumerateHierarchy { n, _ in
-                guard let g = n.geometry else { return }
-                let clear: (SCNMaterial) -> Bool = { m in
-                    let pic = m.diffuse.contents is UIImage || (m.diffuse.contents.map { CFGetTypeID($0 as CFTypeRef) == CGImage.typeID } ?? false)
-                    var alpha: CGFloat = 1 // the colour's own alpha (glTF baseColorFactor), as a UIColor or a CGColor
-                    if let c = m.diffuse.contents as? UIColor { alpha = c.cgColor.alpha }
-                    else if let c = m.diffuse.contents, CFGetTypeID(c as CFTypeRef) == CGColor.typeID { alpha = (c as! CGColor).alpha }
-                    return !pic && (m.transparency < 0.6 || alpha < 0.6)
-                }
-                guard g.materials.contains(where: clear) else { return }
-                let copy = g.copy() as! SCNGeometry
-                copy.materials = g.materials.map { m in
-                    guard clear(m) else { return m }
-                    let x = m.copy() as! SCNMaterial
-                    // (owner: the additive glass drew the case black) plain clear plastic, very faint: a light veil
-                    // at 7 %, a small soft shine, never the white haze of before
-                    x.lightingModel = .blinn
-                    x.diffuse.contents = UIColor.white; x.transparent.contents = nil; x.emission.contents = nil
-                    x.specular.contents = UIColor(white: 1, alpha: 1); x.specular.intensity = 0.25; x.shininess = 0.6
-                    x.reflective.contents = nil
-                    x.blendMode = .alpha; x.transparency = 0.07
-                    x.writesToDepthBuffer = false; x.isDoubleSided = true
-                    return x
-                }
-                n.geometry = copy
-            }
-        }
-
         /// The model in a fresh stage: centred on its own middle, sized to fill the view, lit softly from the front.
         func stage(_ s: SCNScene) -> SCNScene {
             let stage = SCNScene(); source = s
             let m = s.rootNode.clone()
-            if noPlastic { Self.dropPlastic(m) }
+            if clearFront { Self.clearLid(m) }
             let (lo, hi) = m.boundingBox
             let size = SCNVector3(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
             m.pivot = SCNMatrix4MakeTranslation((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)

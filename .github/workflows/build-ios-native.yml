@@ -23,6 +23,10 @@ on:
         description: 'Themes to shoot (Movie, Crystal, Classic; space between)'
         required: false
         default: 'Movie'
+      args:
+        description: 'Extra launch arguments for the screenshots (e.g. -lib.covers CD shows every card as a CD case)'
+        required: false
+        default: ''
   push:
     branches: [ios-app]
     paths:
@@ -188,6 +192,7 @@ jobs:
         env:
           DEVICE: ${{ inputs.device || 'iPhone 17 Pro Max' }}
           STYLES: ${{ inputs.styles || 'Movie' }}
+          ARGS: ${{ inputs.args }}
         run: |
           set -x
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os
@@ -208,7 +213,7 @@ jobs:
             xcrun simctl ui "$UDID" appearance $mode || true
             for s in signin setup library album covers project player settings; do
               xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
-              xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoStyle "$st" -demoScreen $s
+              xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoStyle "$st" -demoScreen $s $ARGS
               sleep $([ $s = player ] && echo 9 || echo 6)
               xcrun simctl io "$UDID" screenshot "$OUT/$mode-$s$SUF.png"
             done
