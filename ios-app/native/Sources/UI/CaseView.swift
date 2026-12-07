@@ -349,8 +349,8 @@ struct CaseView: UIViewRepresentable {
             m.position = centreOut
             // out, the case and its record are wider: smaller, so both stay inside the frame (owner, Dec 7: it clipped)
             let span = max(jb.hi.x, outX + rw / 2) - jb.lo.x, jh = jb.hi.y - jb.lo.y
-            // vinyls too, centred with equal margins (owner, Dec 7: the record was cut off at the right edge)
-            outScale = tile && m.childNode(withName: "Lid", recursively: true) == nil ? 1 : min(1, 0.94 * max(jw, jh) / max(span, 0.001))
+            // CD cases only: a vinyl keeps its size, the jacket moving left as the record slides out (owner, Dec 7, twice)
+            outScale = m.childNode(withName: "Lid", recursively: true) == nil ? 1 : min(1, 0.94 * max(jw, jh) / max(span, 0.001))
             spin.scale = SCNVector3(outScale, outScale, outScale)
         }
         private var outScale: Float = 1
