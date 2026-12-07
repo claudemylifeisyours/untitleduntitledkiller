@@ -293,20 +293,11 @@ struct MiniPlayer: View {
 
     /// The owner's reference (the phone web app): the round cover is the play and pause key, the song with
     /// "album • artist" under it, the waveform with a yellow playhead, then Share (in place of the next key).
-    private var islandRef: AlbumRef? {
-        if let c = p.current?.colId { return .col(c) }
-        if let r = p.current?.release, let o = lib.owned.first(where: { $0.release == r }) { return .owned(o) }
-        return nil
-    }
-    @ObservedObject private var coverPrefs = CoverPrefs.shared
-    private var island3D: Bool { guard let r = islandRef else { return false }; _ = coverPrefs.tick; return coverPrefs.shown(r.id) != .art }
     private var island: some View {
         HStack(spacing: 12) {
             Button { p.toggle() } label: {
                 ZStack {
-                    // the album's page setting (its own choice, else the Library's): vinyl, CD or the flat cover (owner, Dec 7)
-                    if let r = islandRef, island3D { AlbumArt3D(ref: r, fmt: CoverPrefs.shared.shown(r.id) == .vinyl ? .vinyl : .cd, art: p.current?.art).id(r.id) }
-                    else { Cover(url: p.current?.art) }
+                    Cover(url: p.current?.art)
                     // a song with no cover of its own (a loose song): the Compass disc (owner)
                     if p.current?.art == nil { ZStack { t.panel2; LogoDisc(color: t.ink2).padding(11) } }
                     // the key sits on the art itself, no dark wash (owner): white with a shadow so it reads on any cover
@@ -316,7 +307,7 @@ struct MiniPlayer: View {
                     }
                     .shadow(color: .black.opacity(0.55), radius: 3, y: 1).shadow(color: .black.opacity(0.3), radius: 8)
                 }
-                .frame(width: 52, height: 52).clipShape(island3D ? AnyShape(Rectangle()) : AnyShape(Circle())).overlay(Circle().stroke(island3D ? .clear : t.line))
+                .frame(width: 52, height: 52).clipShape(Circle()).overlay(Circle().stroke(t.line))
             }
             .buttonStyle(.plain).accessibilityLabel(p.playing ? "Pause" : "Play")
             VStack(alignment: .leading, spacing: 2) {
