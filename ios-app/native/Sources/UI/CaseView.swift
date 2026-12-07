@@ -5,6 +5,11 @@ import Combine
 /// An album's cover as its real case when it has one (CaseModels), else the flat cover. The flat cover shows while the
 /// model loads, so nothing is ever blank.
 struct AlbumArt3D: View {
+    static func hasLines(_ n: SCNNode) -> Bool {
+        var found = false
+        n.enumerateHierarchy { x, stop in if x.geometry?.elements.contains(where: { $0.primitiveType == .line }) == true { found = true; stop.pointee = true } }
+        return found
+    }
     var ref: AlbumRef
     var fmt: CaseModels.Fmt = .cd
     var art: URL?
@@ -92,7 +97,8 @@ struct AlbumArt3D: View {
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
         .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "")) {
-            if let c = CaseModels.shared.cached(ref, shownFmt) ?? CaseModels.shared.madeCached(ref, shownFmt) { if scene !== c { scene = c }; return }
+            let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { still && shownFmt == .cd && !Self.hasLines($0.rootNode) ? nil : $0 }
+            if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt) { if scene !== c { scene = c }; return }
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
             // a Library card's vinyl: the saved one, or one made from the cover art (owner: no CD in its place; cards show
@@ -101,6 +107,9 @@ struct AlbumArt3D: View {
                 if sc == nil { sc = await CaseModels.shared.made(ref, .vinyl, art: art) }
                 scene = sc; return
             }
+            // a Library card's CD from an older export (no edge lines): its clear lid takes the frame with it and leaves a grey
+            // strip (owner, Dec 7: KGB DIVA); the card shows only the front, so the case made from the cover stands in
+            if still && shownFmt == .cd, let c = sc, !Self.hasLines(c.rootNode) { sc = nil }
             // CD or Vinyl chosen for every item: an item with no saved case of that kind gets one made from its cover
             let forced = !ignoreFlat && (still ? !prefs.tileOwn(ref.id) : !prefs.hasOwn(ref.id))
             // no saved vinyl: one made from the cover, its back the CD's back cover (owner, Dec 7: pushed digital albums
