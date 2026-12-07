@@ -46,6 +46,7 @@ struct AlbumView: View {
     private var col: Col? { if case .col(let i) = ref { return lib.col(i) }; return nil }
     private var owned: Owned? { if case .owned(let o) = ref { return o }; return nil }
     private var title: String { col?.name ?? owned?.title ?? "" }
+    private var isVerified: Bool { owned != nil || col?.verified == true }
     private var artist: String { col?.artistLine ?? owned?.artist ?? "" }
     /// What the rows are made from: refresh them when it changes.
     private var rowSource: [Track] { col.map { lib.tracks(of: $0) } ?? [] }
@@ -89,7 +90,9 @@ struct AlbumView: View {
                 // preview 3 (owner): the title and one line under it, at the left; then one row of round keys:
                 // shuffle, the CD key, play, download and share
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.compass(25, .heavy)).multilineTextAlignment(.leading)
+                    // a verified (digital) album carries the green seal after its name (owner)
+                    (Text(title) + (isVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 25)) : Text("")))
+                        .font(.compass(25, .heavy)).multilineTextAlignment(.leading)
                     Text(([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ")).font(.compass(15, .bold)).foregroundStyle(t.ink3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
@@ -291,7 +294,7 @@ struct AlbumView: View {
                                 artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
                                 dur: r.track.map { tr in tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur } ?? 0,
                                 explicit: r.explicit, downloaded: offline.has(r.key),
-                                onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key)) },
+                                onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key), verified: isVerified) },
                   playingId: part.first(where: { $0.item.id == playingId })?.id,
                   canReorder: canReorder,
                   onTap: { i in

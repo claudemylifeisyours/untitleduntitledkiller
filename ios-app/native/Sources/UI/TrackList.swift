@@ -12,6 +12,8 @@ struct TrackLine: Identifiable, Equatable {
     var explicit: Bool
     var downloaded: Bool
     var onPhone: Bool
+    /// A song of a verified (digital) album: the green seal after its name (owner).
+    var verified = false
 }
 
 /// The song list of an album or project page. Tap plays. Hold a song (a haptic) and slide it: it follows the finger and the
@@ -99,6 +101,7 @@ struct TrackList: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(l.title).font(.compass(17, .bold)).foregroundStyle(on ? t.play : t.ink).lineLimit(2)
+                    if l.verified { VerifiedSeal(size: 15) }
                     if l.explicit { ExplicitMark() }
                     if l.downloaded { Image(systemName: "arrow.down.circle.fill").font(.system(size: 12)).foregroundStyle(t.ink3) }
                     if l.onPhone { Image(systemName: "iphone").font(.system(size: 12, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone") }
