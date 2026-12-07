@@ -41,6 +41,12 @@ import SwiftUI
     /// Local albums on the Albums shelf. A verified one is left out: its owned digital copy is already there (owner: duplicates).
     var localAlbums: [Col] { cloud.cols.filter { $0.isLocalAlbum && $0.archived != true && !$0.verified && !$0.offShelf } }
     /// Archived projects and unpublished albums: kept as they were, not edited (the desktop's Archive).
+    /// Songs in no project, album or drawer ("Library only" imports): shown on the Songs card (owner: they did not
+    /// appear anywhere).
+    var loose: [Track] {
+        let held = Set(cloud.cols.flatMap { $0.tracks + $0.cuts + $0.inst })
+        return cloud.tracks.filter { !held.contains($0.id) }
+    }
     var archived: [Col] { cloud.cols.filter { $0.archived == true && !$0.isFolder } }
     var converted: Col? { cloud.cols.first { $0.name == Self.convertedName && !$0.isLocalAlbum } }
 

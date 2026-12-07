@@ -8,9 +8,9 @@ enum AlbumRef: Hashable, Identifiable {
 
 /// One card on a Library shelf.
 enum LibItem: Identifiable {
-    case folder(Col), userFolder(Col), col(Col), owned(Owned), archive(Int)
-    var id: String { switch self { case .folder(let c), .userFolder(let c), .col(let c): "c:" + c.id; case .owned(let o): "o:" + o.id; case .archive: "archived" } }
-    var ref: AlbumRef { switch self { case .folder(let c), .col(let c): .col(c.id); case .userFolder(let c): .folder(c.id); case .owned(let o): .owned(o); case .archive: .folder(FolderView.archivedId) } }
+    case folder(Col), userFolder(Col), col(Col), owned(Owned), archive(Int), loose(Int)
+    var id: String { switch self { case .folder(let c), .userFolder(let c), .col(let c): "c:" + c.id; case .owned(let o): "o:" + o.id; case .archive: "archived"; case .loose: "loose" } }
+    var ref: AlbumRef { switch self { case .folder(let c), .col(let c): .col(c.id); case .userFolder(let c): .folder(c.id); case .owned(let o): .owned(o); case .archive: .folder(FolderView.archivedId); case .loose: .folder(FolderView.songsId) } }
 }
 
 struct LibraryView: View {
@@ -97,7 +97,7 @@ struct LibraryView: View {
                     // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order. Switching
                     // Projects | Albums slides the shelves: the new one comes in from its option's side as the old one leaves.
                     ZStack(alignment: .top) {
-                    ReorderGrid(items: shelfItems, locked: Set(["archived"] + (lib.converted.map { ["c:" + $0.id] } ?? [])), dragging: $dragging,
+                    ReorderGrid(items: shelfItems, locked: Set(["archived", "loose"] + (lib.converted.map { ["c:" + $0.id] } ?? [])), dragging: $dragging,
                                 onTap: { path.append($0.ref) },
                                 onReorder: { ids in
                                     LibraryOrder.set(shelfKey, ids.filter { $0 != "archived" && $0 != lib.converted.map { "c:" + $0.id } })
@@ -112,6 +112,7 @@ struct LibraryView: View {
                             case .folder(let c): FolderItemCard(kind: .songs(c))
                             case .userFolder(let f): FolderItemCard(kind: .projects(f))
                             case .archive: FolderItemCard(kind: .archive(lib.archived))
+                            case .loose(let n): FolderCard(name: "Songs", count: n, unit: "song", tiles: [])
                             case .col(let c): ColCard(c: c)
                             case .owned(let o): OwnedCard(o: o)
                             }
@@ -216,6 +217,8 @@ struct LibraryView: View {
         if !mode.projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
         if Sort(rawValue: sortRaw) == .custom { L = LibraryOrder.apply(shelfKey, L) }
         if shelf.wrappedValue == .projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
+        // songs in no project: their own card, first after Converted (owner: they did not show anywhere)
+        if shelf.wrappedValue == .projects, !lib.loose.isEmpty { L.insert(.loose(lib.loose.count), at: lib.converted == nil ? 0 : 1) }
         // Archived is always the last card on the shelf (owner)
         if shelf.wrappedValue == .projects, !lib.archived.isEmpty { L.append(.archive(lib.archived.count)) }
         return L
@@ -541,6 +544,7 @@ struct FolderItemCard: View {
 /// unpublished albums, kept as they were.
 struct FolderView: View {
     static let archivedId = "__archived"
+    static let songsId = "__songs"
     var id: String
     var open: (AlbumRef) -> Void
     @EnvironmentObject private var lib: Library
@@ -552,9 +556,9 @@ struct FolderView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
-                    Text(id == Self.archivedId ? "Archived" : lib.col(id)?.name ?? "Folder").font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(id == Self.archivedId ? "Archived" : id == Self.songsId ? "Songs" : lib.col(id)?.name ?? "Folder").font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
                     Spacer()
-                    if id != Self.archivedId { AlbumMenuButton(ref: .folder(id), big: true) } // Archived is not a real folder: no menu
+                    if id != Self.archivedId && id != Self.songsId { AlbumMenuButton(ref: .folder(id), big: true) } // Archived is not a real folder: no menu
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
                     // folders inside this one (desktop nested folders): open like any folder
@@ -580,14 +584,29 @@ struct FolderView: View {
                             }
                     }
                 }
-                if items.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
+                if id == Self.songsId {
+                    let songs = lib.loose
+                    ForEach(Array(songs.enumerated()), id: \.element.id) { i, tr in
+                        Button { Player.shared.play(songs.map { Offline.item($0, in: nil, art: nil) }, at: i) } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "music.note").font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink3).frame(width: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(tr.title.isEmpty ? "Untitled" : tr.title).font(.compass(17, .bold)).lineLimit(1)
+                                    if !tr.artist.isEmpty { Text(tr.artist).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1) }
+                                }
+                                Spacer()
+                            }.padding(.vertical, 8).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                    if songs.isEmpty { Text("Every song is in a project.").foregroundStyle(t.ink3).padding(.top, 20) }
+                } else if items.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
             }.padding(.horizontal, 20).padding(.top, 6)
         }
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $menu) { r in AlbumMenu(ref: r).compassSheet().menuDetents() }
         // the folder was deleted (emptied, or from its menu): back to the Library
-        .onChange(of: id != Self.archivedId && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
+        .onChange(of: id != Self.archivedId && id != Self.songsId && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
     }
     private var items: [Col] { id == Self.archivedId ? lib.archived : lib.col(id).map { lib.kids(of: $0) } ?? [] }
 }
