@@ -12,6 +12,8 @@ struct AlbumArt3D: View {
     var showSwitch = false
     /// The Music Player shows the chosen CD or vinyl whatever the album page's 3D / Flat choice.
     var ignoreFlat = false
+    /// The Library card: the case only hovers; it cannot be turned, flipped or spun (owner).
+    var still = false
     @Environment(\.theme) private var t
     @AppStorage private var threeD: Bool
     @AppStorage private var vinyl: Bool
@@ -22,7 +24,8 @@ struct AlbumArt3D: View {
     private var flat: Bool { !threeD }
     /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
     private var shownFmt: CaseModels.Fmt { ignoreFlat ? fmt : (vinyl ? .vinyl : .cd) }
-    init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false) {
+    init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false, still: Bool = false) {
+        self.still = still
         self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
         // the cover art until the owner turns 3D on for this project (owner: art by default, kept per project)
         _threeD = AppStorage(wrappedValue: false, "cover.3d." + ref.id)
@@ -33,7 +36,7 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning && !still, still: still).transition(.opacity) }
             else {
                 let flatCover = Cover(url: art, key: coverKey).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
@@ -95,6 +98,8 @@ struct CoverPress: ButtonStyle {
 struct CaseView: UIViewRepresentable {
     var scene: SCNScene
     var turning = false
+    /// No touches at all: it only hovers (the Library card), and a tap goes to the card.
+    var still = false
 
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView(frame: .zero)
@@ -107,6 +112,7 @@ struct CaseView: UIViewRepresentable {
         v.scene = context.coordinator.stage(scene)
         v.pointOfView = context.coordinator.camera
         v.isPlaying = true
+        if still { v.isUserInteractionEnabled = false; return v }
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
         pan.delegate = context.coordinator // inside a scrolling page, up and down stays the scroll (owner: "scrolling still broken")
         v.addGestureRecognizer(pan)

@@ -328,7 +328,12 @@ struct ColCard: View {
                   onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, onThisPhone: onPhone,
                   badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, playMatch: { $0.colId == c.id },
                   play: { Task { await PlayActions.play(col: c) } }) {
-            Cover(url: art, key: c.cover.map { "art:" + $0 })
+            // the 3D case when it is this project's main cover (its page's 3D key), hovering only (owner)
+            if UserDefaults.standard.bool(forKey: "cover.3d." + AlbumRef.col(c.id).id) {
+                AlbumArt3D(ref: .col(c.id), art: art, still: true)
+            } else {
+                Cover(url: art, key: c.cover.map { "art:" + $0 })
+            }
         } menu: { AlbumMenuButton(ref: .col(c.id)) }
         .task(id: c.cover) { art = await lib.coverURL(c) }
     }
@@ -385,7 +390,11 @@ struct OwnedCard: View {
         CardFrame(title: o.title, sub: o.artist, badge: .verified,
                   downloaded: !o.songs.isEmpty && o.songs.indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) },
                   playMatch: { $0.release == o.release },
-                  play: { PlayActions.play(owned: o) }) { Cover(url: lib.coverURL(o)) } menu: { AlbumMenuButton(ref: .owned(o)) }
+                  play: { PlayActions.play(owned: o) }) {
+                    // the 3D case when it is this album's main cover, hovering only (owner)
+                    if UserDefaults.standard.bool(forKey: "cover.3d." + AlbumRef.owned(o).id) { AlbumArt3D(ref: .owned(o), art: lib.coverURL(o), still: true) }
+                    else { Cover(url: lib.coverURL(o)) }
+                } menu: { AlbumMenuButton(ref: .owned(o)) }
     }
 }
 
