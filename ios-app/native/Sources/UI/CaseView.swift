@@ -32,7 +32,7 @@ struct AlbumArt3D: View {
         ZStack {
             if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
             else {
-                Cover(url: art).aspectRatio(1, contentMode: .fit).frame(maxWidth: 268, maxHeight: 268).clipShape(RoundedRectangle(cornerRadius: 10))
+                Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
                     .contentShape(Rectangle())
@@ -132,7 +132,7 @@ struct CaseView: UIViewRepresentable {
             hover.runAction(.repeatForever(.sequence([up, up.reversed()])))
             // camera: framed so the case fills the view with a little room
             let cam = SCNCamera(); cam.fieldOfView = 28; cam.zNear = 0.1; cam.zFar = 50
-            camera.camera = cam; camera.position = SCNVector3(0, 0, 4.9)
+            camera.camera = cam; camera.position = SCNVector3(0, 0, 4.15) // the case's long side fills the view, as big as the flat cover (owner)
             stage.rootNode.addChildNode(camera)
             // light: soft ambient plus a key light from the top left, a fill from the right, no shadows
             // (less flat light than before: the grey ambient and the grey surroundings both washed the colours out, and the
