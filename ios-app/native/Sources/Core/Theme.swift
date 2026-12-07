@@ -149,14 +149,32 @@ struct Theme: Equatable {
         }
     }
     private func set(_ c: (Color, Color)) { withAnimation(.easeInOut(duration: 0.9)) { c1 = c.0; c2 = c.1 } }
-    /// The cover shrunk to 2 × 2: its top-left and bottom-right colours.
+    /// Two colours from the cover: it is drawn into a 16 × 16 RGBA grid (an explicit byte order: the renderer's own
+    /// images are BGRA, which turned a blue cover brown, owner: "the gradient does not match the project at all"),
+    /// then each half (top, bottom) gives the average of its most colourful cells, so white or black areas do not
+    /// wash the colour out.
     static func two(_ img: UIImage) -> (Color, Color)? {
-        let r = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }())
-        let small = r.image { _ in img.draw(in: CGRect(x: 0, y: 0, width: 2, height: 2)) }
-        guard let cg = small.cgImage, let data = cg.dataProvider?.data, let p = CFDataGetBytePtr(data) else { return nil }
-        let bpr = cg.bytesPerRow
-        func px(_ x: Int, _ y: Int) -> Color { let o = y * bpr + x * 4; return Color(.sRGB, red: Double(p[o]) / 255, green: Double(p[o + 1]) / 255, blue: Double(p[o + 2]) / 255) }
-        return (px(0, 0), px(1, 1))
+        guard let src = img.cgImage ?? UIGraphicsImageRenderer(size: img.size).image(actions: { _ in img.draw(at: .zero) }).cgImage else { return nil }
+        let n = 16
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        guard let ctx = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .medium
+        ctx.draw(src, in: CGRect(x: 0, y: 0, width: n, height: n))
+        func half(_ rows: Range<Int>) -> Color {
+            var cells: [(r: Double, g: Double, b: Double, s: Double)] = []
+            for y in rows { for x in 0..<n {
+                let o = (y * n + x) * 4
+                let r = Double(px[o]) / 255, g = Double(px[o + 1]) / 255, b = Double(px[o + 2]) / 255
+                let mx = max(r, g, b), mn = min(r, g, b)
+                cells.append((r, g, b, mx == 0 ? 0 : (mx - mn) / mx * min(1, mx * 1.6)))
+            } }
+            let top = cells.sorted { $0.s > $1.s }.prefix(max(1, cells.count / 4))
+            let k = Double(top.count)
+            return Color(.sRGB, red: top.map(\.r).reduce(0, +) / k, green: top.map(\.g).reduce(0, +) / k, blue: top.map(\.b).reduce(0, +) / k)
+        }
+        // CGContext rows run bottom-up in memory order here: row 0 is the image's top in this buffer layout
+        return (half(0..<n / 2), half(n / 2..<n))
     }
 }
 
