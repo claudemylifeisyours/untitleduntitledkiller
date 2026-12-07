@@ -214,15 +214,14 @@ struct CaseView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = still; c.recIn = recordIn; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        /// In a scroll view (the album page) the case only turns on a sideways swipe, so an up or down swipe that starts
-        /// on it scrolls the page; on its own (the Music Player) it turns any way.
+        /// The case only turns on a sideways swipe on its upper half, everywhere.
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return true }
-            var v = p.view?.superview, inScroll = false
-            while let x = v { if x is UIScrollView { inScroll = true; break }; v = x.superview }
-            if !inScroll { return true }
+            // (owner, Dec 7) 3D never gets in the way: an up or down swipe always goes to the page or the card (closing the
+            // Music Player), and nothing that starts on the lower half of the case turns it
+            if let v = p.view, p.location(in: v).y > v.bounds.height * 0.5 { return false }
             let s = p.velocity(in: p.view)
-            return abs(s.x) > abs(s.y)
+            return abs(s.x) > abs(s.y) * 1.2
         }
         let camera = SCNNode()
         var model: SCNNode?
