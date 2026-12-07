@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// An album or project page: the cover (with this project's 3D / Flat choice), the round keys, then the songs.
 /// Songs are 20% bigger than before; each row ends in ⋯ (no length).
@@ -185,10 +186,10 @@ struct AlbumView: View {
         .onAppear { refreshRows(); if art != nil { Wash.shared.open(art) } } // back on this page from one opened over it: its colours again
         .onChange(of: ref) { _, _ in refreshRows() }
         .onChange(of: rowSource) { _, _ in refreshRows() }
-        .onReceive(Player.shared.$index) { i in
-            // published before the change lands: the queue is already the new one, so read the song from it
-            let q = Player.shared.queue
-            playingId = q.indices.contains(i) ? q[i].id : nil
+        // the playing song, read once the change has landed: a song from another project changes the queue and the
+        // index in either order, and reading at once kept this page's old row lit (owner, Dec 7)
+        .onReceive(Player.shared.$index.combineLatest(Player.shared.$queue)) { _ in
+            DispatchQueue.main.async { playingId = Player.shared.current?.id }
         }
         // the album was deleted (here or on another device): leave its page instead of showing it blank
         .onChange(of: col == nil) { _, gone in if gone, case .col = ref { dismiss() } }
