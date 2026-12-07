@@ -1096,6 +1096,7 @@ html.wm-page .top { gap: 6px; } html.wm-page .top h1 { flex: 0 1 auto; } .wm-sp 
 .wm-rq { display: block; width: 100%; text-align: left; margin: 0 0 5px; padding: 5px 9px; border-left: 3px solid currentColor; border-radius: 8px; background: color-mix(in srgb, currentColor 12%, transparent); }
 .wm-rq b, .wm-rq span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .wm-rq b { font-size: 13.5px; } .wm-rq span { font-size: 14.5px; opacity: .9; }
 .wm-img { display: block; width: min(300px, 62vw); min-height: 120px; margin: 2px 0 4px; border-radius: 13px; overflow: hidden; background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; font-size: 14px; } .wm-img img { display: block; width: 100%; height: 100%; object-fit: cover; } .wm-img.busy { animation: wmPulse 1.2s ease-in-out infinite; } @keyframes wmPulse { 50% { opacity: .55; } }
+.wm-lc { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; padding: 6px; border-radius: 12px; background: var(--panel2, rgba(128,128,128,.18)); color: inherit; text-decoration: none; min-width: 220px; max-width: 340px; } .wm-lcc { flex: none; width: 52px; height: 52px; border-radius: 9px; background: var(--panel3, rgba(128,128,128,.25)); display: grid; place-items: center; } .wm-lct { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .wm-lct small { font-size: 12px; opacity: .75; } .wm-lct b { font-size: 15px; } .wm-own { margin-top: 6px; }
 .wm-voice, .wm-aud, .wm-file { display: flex; align-items: center; gap: 10px; min-width: min(270px, 64vw); margin: 2px 0 2px; }
 .wm-ap { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, currentColor 16%, transparent); } .wm-ap svg { margin-left: 1px; }
 .wm-vw { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 2px; height: 30px; } .wm-vw i { flex: 1; min-width: 2px; border-radius: 2px; background: currentColor; opacity: .38; } .wm-vw i.on { opacity: 1; }
@@ -5552,8 +5553,29 @@ async function wmSongSheet() { wmSheet('<p class="wm-p">Loading your library…<
   if (!st.cloud) await loadCloud().catch(() => { st.cloud = { cols: [], tracks: [] }; });
   const T = (st.cloud.tracks || []).filter(t => t.title && (st.have || {})[tkey(t)] !== false).slice(0, 400);
   wmSheet(T.length ? '<div class="wm-pick">' + T.map(t => '<button class="si" data-wm="songsend" data-k="' + esc(t.id) + '">' + wi('song') + '<span>' + esc(t.title) + '</span></button>').join('') + '</div>' : '<p class="wm-p">No songs in your cloud library yet. Songs you upload from Compass Music Player on your computer show here.</p>', 'Send a song from your library'); }
+/* Songs in Messages (owner, Dec 7), as on the desktop and iOS: your own songs go whole; a song of a Store album you BOUGHT goes as a 30-second preview, "Preview · title · artist" and the Store link <app>/app#/album/<release>. A received preview of an album you own offers the whole song. */
+const WM_PREV_S = 30;
+async function wmOwnRel() { if (!WM.ownRel) { try { WM.ownRel = new Set(((await apiM('GET', '/v1/me/releases')).releases || []).map(x => x.id)); } catch (e) { return new Set(); } } return WM.ownRel; }
+const wmAlbumOf = t => t ? ((st.cloud && st.cloud.cols) || []).find(c => c.srvTok && c.srvTok.rel && [].concat(c.tracks || [], c.cuts || [], c.inst || []).includes(t.id)) : null;
+const wmPreviewText = (title, by, rel) => 'Preview · ' + title + (by ? ' · ' + by : '') + '\\n' + location.origin + '/app#/album/' + encodeURIComponent(rel);
+function wmWav(buf, from, n) { const ch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, o = new DataView(new ArrayBuffer(44 + n * ch * 2)), w = (i, t) => { for (let k = 0; k < t.length; k++) o.setUint8(i + k, t.charCodeAt(k)); };
+  w(0, 'RIFF'); o.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVEfmt '); o.setUint32(16, 16, true); o.setUint16(20, 1, true); o.setUint16(22, ch, true); o.setUint32(24, sr, true); o.setUint32(28, sr * ch * 2, true); o.setUint16(32, ch * 2, true); o.setUint16(34, 16, true); w(36, 'data'); o.setUint32(40, n * ch * 2, true);
+  const d = []; for (let c = 0; c < ch; c++) d.push(buf.getChannelData(c)); let q = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = Math.max(-1, Math.min(1, d[c][from + i])); o.setInt16(q, v < 0 ? v * 32768 : v * 32767, true); q += 2; }
+  return new Blob([o.buffer], { type: 'audio/wav' }); }
+/* the 30 seconds from a little way in (past the intro), as a WAV */
+async function wmPreviewOf(blob) { const ac = new (window.AudioContext || window.webkitAudioContext)(); try { const buf = await ac.decodeAudioData(await blob.arrayBuffer()), sr = buf.sampleRate, from = buf.duration > 60 ? Math.min(45, buf.duration - 30) : 0, f = Math.round(from * sr), n = Math.min(Math.round(WM_PREV_S * sr), buf.length - f); return { blob: wmWav(buf, f, n), dur: n / sr }; } finally { try { ac.close(); } catch (e) { } } }
+/* a share link shows as its card only, without the address */
+const WM_SHARE = /https:\\/\\/[^\\s<]+\\/s\\/([A-Za-z0-9_-]{10,12})(?![A-Za-z0-9_-])/;
+function wmLinkCard(text) { const m = String(text).match(WM_SHARE); if (!m) return ''; const id = m[1], v = (WM.lc = WM.lc || {})[id];
+  if (v === undefined) { WM.lc[id] = null; fetch('/s/' + id + '/meta').then(r => r.ok ? r.json() : null).then(j => { WM.lc[id] = j && typeof j.title === 'string' ? { title: j.title.slice(0, 200), artist: String(j.artist || '').slice(0, 200) } : false; }).catch(() => { WM.lc[id] = false; }).then(() => { if (WM.open) wmPaintBody(); }); }
+  return '<a class="wm-lc" href="' + esc(m[0]) + '" target="_blank" rel="noopener noreferrer"><span class="wm-lcc">' + wi('song', 22) + '</span><span class="wm-lct"><small>Compass Music Player</small><b>' + (v ? esc(v.title) : v === false ? 'This link is off' : 'Loading…') + '</b>' + (v && v.artist ? '<span>' + esc(v.artist) + '</span>' : '') + '</span></a>'; }
+function wmOwnedFull(text) { const m = /^Preview · ([^\\n]*?)(?: · [^\\n]*)?\\n[^\\n]*#\\/album\\/([^\\s]+)/.exec(String(text || '')); if (!m || !st.cloud) return null; let rel; try { rel = decodeURIComponent(m[2]); } catch (e) { return null; }
+  const c = (st.cloud.cols || []).find(x => x.srvTok && x.srvTok.rel === rel && !x.srvTok.sealed); if (!c) return null; const want = m[1].trim().toLowerCase(), t = (st.cloud.tracks || []).find(x => c.tracks.includes(x.id) && String(x.title || '').toLowerCase() === want); return t ? { c, t } : null; }
+function wmOwnedFullHTML(text) { const o = wmOwnedFull(text); return o ? '<button class="btn sm wm-own" data-wm="ownfull" data-k="' + esc(o.t.id) + '" data-c="' + esc(o.c.id) + '">' + wi('play', 14) + ' Play the whole song</button>' : ''; }
 async function wmSongSend(id) { const t = (st.cloud.tracks || []).find(x => x.id === id); if (!t || !WM.open) return; wmClose(); const chat = WM.open; ptoast('Getting ' + t.title + ' ready…');
   try { const k = tkey(t); await plinks([k]); const r = await fetch(st.plinks[k]); if (!r.ok) throw new Error('This song isn’t in your cloud'); const b = await r.blob(); if (b.size > WM_MAXF) throw new Error('This song is over 25 MB. Share it from your cloud instead.');
+    const al = wmAlbumOf(t); if (al && !(await wmOwnRel()).has(al.srvTok.rel)) { const pv = await wmPreviewOf(b), by = String(t.artist || (al.artists || [])[0] || ''), url0 = URL.createObjectURL(pv.blob), txt = wmPreviewText(t.title, by, al.srvTok.rel); /* never the whole song */
+      WM.pend[chat] = { kind: 'audio', blob: pv.blob, name: t.title + ' (preview).wav', type: 'audio/wav', size: pv.blob.size, url: url0, dur: pv.dur }; WM.drafts[chat] = txt; const tx = $('#wm-text'); if (tx && WM.open === chat) tx.value = txt; if (WM.open === chat) wmPaintPend(); return; }
     const mp3 = /mpeg/.test(b.type) || !/^audio\\//.test(b.type) && /\\.mp3$/i.test(st.plinks[k].split('?')[0]), ext = mp3 ? 'mp3' : t.ext || 'wav', url = URL.createObjectURL(b);
     WM.pend[chat] = { kind: 'audio', blob: b, name: t.title + '.' + ext, type: mp3 ? 'audio/mpeg' : wmAudType(b.type, '.' + ext), size: b.size, url, dur: t.dur || await wmDur(url) }; if (WM.open === chat) wmPaintPend(); }
   catch (e) { toast(e.message || 'Couldn’t get that song'); } }
@@ -5850,7 +5872,9 @@ function wmBubble(m, p, o) {
     if (p.file) parts.push(wmFileHTML(p.file));
     if (p.poll) parts.push(wmPollHTML(m, p, o.T.votes[m.id]));
     if (p.collab) parts.push(wmCollabHTML(p.collab, o.mine));
-    if (p.text) parts.push('<span class="wm-t">' + wmMark(wmText(p.text), o.Q) + '</span>');
+    const shown = p.text ? String(p.text).replace(WM_SHARE, '').trim() : '';
+    if (shown) parts.push('<span class="wm-t">' + wmMark(wmText(shown), o.Q) + '</span>');
+    if (p.text) { const lc = wmLinkCard(p.text); if (lc) parts.push(lc); const of = wmOwnedFullHTML(p.text); if (of) parts.push(of); }
     body = parts.join(''); }
   const rx = o.T.rx[m.id], rxH = rx && rx.size ? '<div class="wm-rx">' + [...rx].map(([e, z]) => '<button class="wm-rc' + (z.has(WM.uid) ? ' on' : '') + '" data-wm="rx" data-k="' + esc(m.id) + '" data-e="' + esc(e) + '" aria-pressed="' + z.has(WM.uid) + '" aria-label="' + esc(e) + ' ' + z.size + '">' + e + '<b>' + z.size + '</b></button>').join('') + '</div>' : '';
   let tick = ''; if (o.mine && c.kind === 'dm' && o.o.uid) { const read = (o.o.lastRead || 0) >= m.seq, del = (o.o.delivered || 0) >= m.seq; tick = '<i class="wm-tk' + (read ? ' read' : '') + '" title="' + (read ? 'Seen' : del ? 'Delivered' : 'Sent') + '" aria-label="' + (read ? 'Seen' : del ? 'Delivered' : 'Sent') + '">' + wi(read || del ? 'checks' : 'check', 15) + '</i>'; }
@@ -6032,6 +6056,7 @@ async function wmDo(a, k, b) {
     case 'pickfile': wmClose(); return wmPickFile();
     case 'song': return wmSongSheet();
     case 'songsend': return wmSongSend(k);
+    case 'ownfull': { const c = colOf(b.dataset.c); return c ? playIds(c, [k], 0) : undefined; }
     case 'poll': return wmPollSheet();
     case 'mkpoll': { const q = (($('#wm-pq') || {}).value || '').trim(), opts = [...document.querySelectorAll('.wm-poi')].map(i => i.value.trim()).filter(Boolean), multi = !!(($('#wm-pm') || {}).checked);
       if (!q || opts.length < 2) { $('#wm-err').textContent = 'Write a question and at least two choices'; return; } wmClose(); await wmSend(chat, { text: '', poll: { q, opts, multi } }); return wmLoad(chat); }

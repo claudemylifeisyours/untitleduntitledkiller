@@ -17890,6 +17890,36 @@ async function msgUpBig(chatId, g) { const C = CLD(); if (!C) throw new Error('S
 async function msgUpFile(chatId, g) { const E = await e2e(), bytes = new Uint8Array(await g.file.arrayBuffer()), { blob, ref } = await E.encryptAttachment(bytes);
   const up = await cfAttPut(chatId, { data: E.b64u(blob) }); if (!up || !up.ok) throw new Error((up && up.error) || 'Couldn\'t send the song');
   return { id: up.data.att, ...ref, kind: g.kind || 'audio', type: g.type, name: g.name, dur: g.dur ? Math.round(g.dur * 10) / 10 : null }; }
+/* Songs sent in Messages (owner, Dec 7). Your own songs, released ones too, go whole: the encrypted audio file and the share link (shown as a card, without the address). A song of a Store album you BOUGHT from someone else never goes whole: a 30-second preview, "Preview · <title> · <artist>" and the Store link <api>/app#/album/<release>, the same text iOS sends. */
+const MSG_PREVIEW_S = 30;
+const msgBoughtCol = t => { const c = t && S.cols.find(x => x.srvTok && x.srvTok.rel && [...(x.tracks || []), ...(x.cuts || []), ...(x.inst || [])].includes(t.id)); return c && !((UI.relOwn && UI.relOwn.has(c.srvTok.rel)) || isMyArtist(c)) ? c : null; };
+const msgSongBy = t => songArtists(t).filter(a => a !== 'Unknown artist').join(', ');
+const msgPreviewText = (title, by, rel) => 'Preview · ' + title + (by ? ' · ' + by : '') + '\n' + srvBase() + '/app#/album/' + encodeURIComponent(rel);
+async function msgSongBlob(t) { let b = await DB.get(keyOf(t)); if (!b && srcs[t.id]) { try { b = await (await fetch(srcs[t.id])).blob(); } catch (e) { } } if (!b || !b.size) throw new Error('This song is not on this computer yet'); return b; }
+/* the 30 seconds from a little way in (past the intro) as a WAV: the same decode and WAV encoder as Convert */
+async function msgPreview(t) { const buf = await decodeAny(await (await msgSongBlob(t)).arrayBuffer()), sr = buf.sampleRate, from = buf.duration > 60 ? Math.min(45, buf.duration - 30) : 0, f = Math.round(from * sr), n = Math.min(Math.round(MSG_PREVIEW_S * sr), buf.length - f), ch = Math.min(2, buf.numberOfChannels);
+  const out = new AudioBuffer({ length: n, numberOfChannels: ch, sampleRate: sr }); for (let i = 0; i < ch; i++) out.copyToChannel(buf.getChannelData(i).subarray(f, f + n), i);
+  return { blob: encWav(out, 16), dur: n / sr }; }
+/* what goes into the chat for a song: { text, g } (g is the file msgUpFile sends); url is the song's share link */
+async function msgSongPart(t, url) { const title = dispTitle(t) || 'Song', by = msgSongBy(t), safe = title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Song', bc = msgBoughtCol(t);
+  if (bc) { const p = await msgPreview(t); return { preview: true, text: msgPreviewText(title, by, bc.srvTok.rel), g: { file: p.blob, name: safe + ' (preview).wav', type: 'audio/wav', size: p.blob.size, dur: p.dur } }; }
+  const b = await msgSongBlob(t), ext = (b.type.match(/mpeg/) ? 'mp3' : (t.ext || (b.type.split('/')[1] || 'mp3'))).toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3', name = safe + '.' + ext;
+  return { preview: false, text: title + (by ? ' · ' + by : '') + (url ? '\n' + url : ''), g: { file: b, name, type: msgAudType(b.type, name), size: b.size, dur: t.dur || null, big: b.size > MSG_MAXF } }; }
+async function msgSendSongTo(chatId, t, url) { const M = msgM(), P = await msgSongPart(t, url), g = P.g, file = g.big ? await msgUpBig(chatId, g) : await msgUpFile(chatId, g);
+  if (!g.big) (M.files = M.files || {})[file.id] = { url: URL.createObjectURL(g.file), blob: g.file };
+  await msgSend(chatId, { text: P.text, file }, g.big ? null : [file.id]); await msgLoad(chatId); }
+async function msgDmWith(handle) { const M = msgM(), h = String(handle || '').trim().replace(/^@/, '').toLowerCase(); if (!/^[a-z0-9_.]{2,20}$/.test(h)) throw new Error('Type a username, like @name'); if (h === socMe()) throw new Error('That\'s you');
+  const r = await srvJson('POST', '/v1/msg/chats', { kind: 'dm', with: '@' + h }); if (!r || !r.ok) throw new Error(/not set up/i.test((r && r.error) || '') ? `@${h} hasn't turned on messages yet` : /Select a recipient/i.test((r && r.error) || '') ? `@${h} doesn't exist` : (r && r.error) || 'Couldn\'t start the chat');
+  const c = r.data.chat; if (!M.chats.some(x => x.id === c.id)) M.chats.unshift(c); return c.id; }
+/* Send in Messages… (the Share window's key, and "Send a preview in Messages" on a bought song): asks for @name, then sends */
+async function msgSendSongUI(tid, url) { const t = trk(tid); if (!t) return; if (!socIn()) return toast('Sign in to send in Messages');
+  const who = await askText('Send in Messages', '@', 21); if (!who || who === '@') return;
+  try { msgInit(); for (let i = 0; i < 80 && (!msgM() || msgM().st === 'busy'); i++) await srcSleep(200); const M = msgM(); if (!M || M.st !== 'ready') return toast('Unlock Messages first, then try again');
+    toast('Sending…'); const id = await msgDmWith(who); await msgSendSongTo(id, t, url); toast('Sent to ' + (/^@/.test(who) ? who : '@' + who)); } catch (e) { toast(e.message || 'Couldn\'t send it'); } }
+/* a received preview of an album you own (bought, or your own release): the whole song plays from your Library, matched by the release id in its link and the song title */
+function msgOwnedFull(text) { const m = /^Preview · ([^\n]*?)(?: · [^\n]*)?\n[^\n]*#\/album\/([^\s]+)/.exec(String(text || '')); if (!m) return null; let rel; try { rel = decodeURIComponent(m[2]); } catch (e) { return null; }
+  const want = m[1].trim().toLowerCase(), c = S.cols.find(x => x.srvTok && x.srvTok.rel === rel && !x.srvTok.sealed); if (!c) return null; const t = colTracks(c).find(x => dispTitle(x).toLowerCase() === want || (x.title || '').toLowerCase() === want); return t ? t.id : null; }
+const msgOwnedFullHTML = text => { const id = msgOwnedFull(text); return id ? `<button class="btn sm mb-own" data-act="play" data-id="${esc(id)}">${ico('play', 14)} Play the whole song</button>` : ''; };
 const MA = { a: new Audio(), id: null, chat: null }; MA.a.preload = 'auto';
 function msgAudHTML(f) { const M = msgM(), on = MA.id === f.id, playing = on && !MA.a.paused, pct = on && MA.a.duration ? Math.min(100, MA.a.currentTime / MA.a.duration * 100) : 0, st = (M.files || {})[f.id];
   return `<span class="mb-aud${playing ? ' playing' : ''}" data-aud="${esc(f.id)}"><button class="mb-ap" data-act="msg-aplay" data-k="${esc(f.id)}" aria-label="${playing ? 'Pause' : 'Play'} ${esc(f.name)}" title="${playing ? 'Pause' : 'Play'}">${st === 'busy' ? '<span class="soc-spin sm"></span>' : ico(playing ? 'pause' : 'play', 16)}</button>
@@ -18047,8 +18077,9 @@ function tgBubble(m, p, o) {
     if (p.file) parts.push(p.file.kind === 'file' ? (tgIsVid(p.file) ? tgVideoHTML(p.file) : p.file.kind === 'file' && p.file.ref ? tgRefHTML(p.file) : tgFileHTML(p.file)) : msgAudHTML(p.file));
     if (p.poll) parts.push(tgPollHTML(m, p, T.votes[m.id]));
     if (p.collab) parts.push(coCardHTML(p.collab, mine));
-    if (p.text) parts.push(`<span class="mb-t">${tgMark(tgText(p.text), Q)}</span>`);
-    if (p.text) { const lc = tgLinkCard(p.text); if (lc) parts.push(lc); }
+    const shown = p.text ? String(p.text).replace(TG_SHARE, '').replace(/[ \t]+$/gm, '').trim() : ''; /* a share link shows as its card only, without the address (owner, Dec 7) */
+    if (shown) parts.push(`<span class="mb-t">${tgMark(tgText(shown), Q)}</span>`);
+    if (p.text) { const lc = tgLinkCard(p.text); if (lc) parts.push(lc); const of = msgOwnedFullHTML(p.text); if (of) parts.push(of); }
     body = parts.join(''); }
   const rx = T.rx[m.id], rxHTML = rx && rx.size ? `<div class="mb-rx">${[...rx].map(([e, s]) => `<button class="mb-rc${s.has(M.uid) ? ' on' : ''}" data-act="msg-tg-rx" data-k="${esc(m.id)}" data-e="${esc(e)}" aria-pressed="${s.has(M.uid)}" title="${esc(chan ? plural(s.size, 'reaction') : [...s].map(u => tgWho(c, u)).join(', '))}">${e}<b>${s.size}</b></button>`).join('')}</div>` : '';
   const meta = `<span class="mb-meta">${m.edited && !p.deleted ? '<i class="mb-ed">edited</i>' : ''}${chan && m.views ? `<i title="${plural(m.views, 'view')}">${ico('tgeye', 12)} ${m.views}</i>` : ''}${m.expires ? `<i title="Disappears ${esc(socWhen(m.expires))}">${ico('tgtimer', 12)}</i>` : ''}<time>${esc(new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</time></span>`;
@@ -20240,6 +20271,7 @@ function shrAct(a, el) {
       .catch(e => { X.err = String(e.message || e); }).finally(() => { clearTimeout(X.undoT); X.undo = null; X.busy = ''; if (UI.shr === X) shrPaint(); }); }
   if (!X.share || !C) return;
   if (a === 'shr-copy') return shrCopy(X.share.url);
+  if (a === 'shr-msg') return X.kind === 'track' ? msgSendSongUI(X.id, X.share.url) : undefined;
   if (a === 'shr-vis') return shrSet({ requireAccount: el.dataset.k === 'signed' }, el.dataset.k === 'signed' ? 'Only signed-in users can listen.' : 'Anyone with the link can listen.');
   if (a === 'shr-perm') { const k = el.dataset.k, on = !X.share[k], t = (SHR_PERMS.find(x => x[0] === k) || [])[1]; if (!t) return; return shrSet({ [k]: on }, t + (on ? ': on' : ': off')); } /* bh-links2 */
   if (a === 'shr-on') return shrSet({ disabled: false }, 'Link turned on.');
@@ -20272,7 +20304,7 @@ function shrPaint() {
       <label class="lab">Permissions</label>${shrPermRows(shrNewPerms(X), 'shr-np', '', n, busy)}${shrFull(X) ? shrFullNote() : ''}
       <button class="btn primary shr-big" data-act="shr-make" ${busy || shrFull(X) ? 'disabled' : ''}>${busy ? spin : ico(X.need.length ? 'upload' : 'link', 16)} ${busy === 'up' ? 'Uploading…' : busy ? 'Creating link…' : X.need.length ? 'Upload and share' : 'Create link'}</button>`;
   else {
-    h += `<label class="lab">Link</label><div class="link box shr-link ${s.disabled ? 'off' : ''}">${ico(s.disabled ? 'lock' : 'link', 18)}<code title="${esc(s.url)}">${esc(s.url.replace(/^https?:\/\//, ''))}</code><button class="btn primary" data-act="shr-copy" ${s.disabled ? 'disabled' : ''}>${ico('copy', 15)} Copy link</button></div>
+    h += `<label class="lab">Link</label><div class="link box shr-link ${s.disabled ? 'off' : ''}">${ico(s.disabled ? 'lock' : 'link', 18)}<code title="${esc(s.url)}">${esc(s.url.replace(/^https?:\/\//, ''))}</code><button class="btn primary" data-act="shr-copy" ${s.disabled ? 'disabled' : ''}>${ico('copy', 15)} Copy link</button>${X.kind === 'track' ? `<button class="btn" data-act="shr-msg" ${s.disabled ? 'disabled' : ''}>${ico('mail', 15)} Send in Messages</button>` : ''}</div>
       ${s.disabled ? `<div class="shr-note warn">${ico('lock', 18)}<span><b>This link is off.</b> Anyone who opens it sees “This link is off”.</span><button class="btn sm" data-act="shr-on" ${busy ? 'disabled' : ''}>Turn on</button></div>` : ''}
       <label class="lab">Who has access</label>${seg('shr-vis', [['anyone', `${ico('link', 14)} Anyone with the link`], ['signed', `${ico('user', 14)} Only people signed in`]], s.requireAccount ? 'signed' : 'anyone', 'shr-vis', 'full shr-seg')}
       <p class="faint shr-hint">${s.requireAccount ? 'Listeners sign in with a Compass account before they can play.' : 'No sign-in required. Anyone with the link can play it.'}</p>
@@ -24676,6 +24708,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'set-fl-install': if (window.tpDesktop && tpDesktop.fl) tpDesktop.fl.install().then(r => { if (r && r.ok) toast('Installed. Restart FL Studio if it was open.'); else if (r && r.error) toast('The plugin could not be installed'); }); break;
     case 'set-st': { const t = trk(id); if (t) { t.status = k; refresh(); } break; }
     case 'tr-share': openShare('track', id); break;
+    case 'tr-msgprev': msgSendSongUI(id); break;
     case 'tr-notes': dsOpen(id, { inCol: S.view === 'collection', screen: 'notes' }); break;
     case 'xs-set': { const [f, v] = String(k).split(':'); if (f === 'fmt') S.prefs.exp = { ...expPrefs(), fmt: v }; else if (f === 'kbps') S.prefs.exp = { ...expPrefs(), mp3kbps: +v }; else if (f === 'name') S.prefs.exp = { ...expPrefs(), name: v }; else if (f === 'art') S.prefs.embedArt = v === 'on'; save(); openModal('expsong', UI.modal && UI.modal.id); break; }
     case 'xs-go': { const id2 = UI.modal && UI.modal.id; closeModal(); if (id2) act('exp-song', { dataset: { id: id2 } }); break; }
@@ -25965,7 +25998,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   const mkProj = t.co || isMine(here || {}) ? [] : [{ label: 'Make it a project', act: 'tr-toproj', id: t.id, icon: 'disc', tip: 'A project of its own, named after the song' }]; /* P4: Songs are projects */
   const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place, ...gapRow, ...(mv.length || place.length || gapRow.length ? [{ sep: 1 }] : []), ...mkProj, ...(mkProj.length ? [{ sep: 1 }] : []), ...addFlat];
   const postFlat = ppTrackMenu(t, inCol ? col(S.colId) : null).flatMap(x => x.sub ? [{ sep: 1 }, { head: 'Post to my profile' }, ...x.sub] : [{ sep: 1 }, x]);
-  const shareSub = [...(typeof openShare === 'function' ? [{ label: 'Share…', act: 'tr-share', id: t.id, icon: 'share' }] : []), ...postFlat].filter((x, i, a) => !(x.sep && i === 0));
+  const shareSub = [...(typeof openShare === 'function' ? [{ label: 'Share…', act: 'tr-share', id: t.id, icon: 'share' }] : []), ...(msgBoughtCol(t) ? [{ label: 'Send a preview in Messages', act: 'tr-msgprev', id: t.id, icon: 'mail' }] : []), ...postFlat].filter((x, i, a) => !(x.sep && i === 0));
   return [so || ap ? { head: dispTitle(t) + (so ? ' (' + instName(so) + ')' : '') + (ap ? ' (alternate of ' + instName(ap) + ')' : ''), headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
     { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* owner (Dec 5): Play first, then Rename */
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
