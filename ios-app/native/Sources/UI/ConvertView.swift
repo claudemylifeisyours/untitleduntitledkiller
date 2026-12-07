@@ -19,6 +19,7 @@ struct ConvertView: View {
     @AppStorage("cvFmt") private var fmtStored = "m4a"
     @State private var quality = ""
     @State private var picking = false
+    @State private var setUpNew = false
     @State private var history: [ConvertHistory.Entry] = ConvertHistory.load()
     @State private var historyNote: String?
     private var t: Theme { store.theme }
@@ -71,14 +72,18 @@ struct ConvertView: View {
         }
     }
 
-    /// Put the converted songs in a new project instead of Converted by Compass (owner).
+    /// Put the converted songs in a new project instead of Converted by Compass (owner), set up in the full New project
+    /// window (type, cover, artists and the rest).
     private var projectRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle("Make a new project from them", isOn: $job.toNew).font(.compass(16, .bold)).disabled(job.busy)
             if job.toNew {
-                TextField("Project name", text: $job.newName).textFieldStyle(.roundedBorder).disabled(job.busy)
+                NewProjectSummary(spec: job.newSpec) { setUpNew = true }
+                    .padding(10).background(RoundedRectangle(cornerRadius: 12).fill(t.panel2)).disabled(job.busy)
             }
         }
+        .sheet(isPresented: $setUpNew) { NewProjectSheet(spec: job.newSpec, allowFolder: false) { job.newSpec = $0 } }
+        .onChange(of: job.toNew) { _, on in if on && job.newSpec.name.isEmpty { setUpNew = true } }
     }
 
     private var pickRow: some View {
@@ -249,7 +254,7 @@ struct ConvertView: View {
     struct Item: Identifiable { let id = UUID(); var name: String; var file: URL?; var state: State }
     /// A new project for this run's songs (owner), its name, and the project once made.
     @Published var toNew = false
-    @Published var newName = ""
+    @Published var newSpec = Library.NewProjectSpec()
     private var madeId: String?
     private var madeName: String?
 
@@ -317,9 +322,9 @@ struct ConvertView: View {
     private func target() async throws -> String {
         guard toNew else { return try await convertedFolder() }
         if let id = madeId { return id }
-        let n = newName.trimmingCharacters(in: .whitespaces)
+        let n = newSpec.name.trimmingCharacters(in: .whitespaces)
         let name = n.isEmpty ? "Untitled project" : n
-        let id = try await Library.shared.newProject(name: name)
+        let id = try await Library.shared.createProject(newSpec, fallbackName: name)
         madeId = id; madeName = name
         return id
     }

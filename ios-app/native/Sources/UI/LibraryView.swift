@@ -129,6 +129,12 @@ struct LibraryView: View {
                     }
                     .animation(.spring(duration: 0.38, bounce: 0.1), value: shelfKey)
                     if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
+                    // Songs (the desktop's one button at the bottom of the Library): Undesignated and All songs
+                    if shelf.wrappedValue == .projects && !lib.cloud.tracks.isEmpty {
+                        Button { path.append(.folder(FolderView.songsId)) } label: {
+                            Label("Songs", systemImage: "music.note").font(.compass(17, .bold)).frame(maxWidth: .infinity)
+                        }.buttonStyle(.key).padding(.top, 8)
+                    }
                     // an empty shelf says what to do instead of showing nothing
                     if !lib.loading && shelfItems.isEmpty {
                         Text(shelf.wrappedValue == .projects ? "No projects yet. Tap + to start one." : "No albums yet. Tap + to import one.")
@@ -218,7 +224,7 @@ struct LibraryView: View {
         if Sort(rawValue: sortRaw) == .custom { L = LibraryOrder.apply(shelfKey, L) }
         if shelf.wrappedValue == .projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
         // songs in no project: their own card, first after Converted (owner: they did not show anywhere)
-        if shelf.wrappedValue == .projects, !lib.loose.isEmpty { L.insert(.loose(lib.loose.count), at: lib.converted == nil ? 0 : 1) }
+        // songs: the Songs button under the grid (the desktop's), not a card
         // Archived is always the last card on the shelf (owner)
         if shelf.wrappedValue == .projects, !lib.archived.isEmpty { L.append(.archive(lib.archived.count)) }
         return L
@@ -585,20 +591,7 @@ struct FolderView: View {
                     }
                 }
                 if id == Self.songsId {
-                    let songs = lib.loose
-                    ForEach(Array(songs.enumerated()), id: \.element.id) { i, tr in
-                        Button { Player.shared.play(songs.map { Offline.item($0, in: nil, art: nil) }, at: i) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "music.note").font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink3).frame(width: 28)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(tr.title.isEmpty ? "Untitled" : tr.title).font(.compass(17, .bold)).lineLimit(1)
-                                    if !tr.artist.isEmpty { Text(tr.artist).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1) }
-                                }
-                                Spacer()
-                            }.padding(.vertical, 8).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                    }
-                    if songs.isEmpty { Text("Every song is in a project.").foregroundStyle(t.ink3).padding(.top, 20) }
+                    SongsList()
                 } else if items.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
             }.padding(.horizontal, 20).padding(.top, 6)
         }

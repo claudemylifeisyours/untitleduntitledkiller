@@ -150,7 +150,7 @@ struct TrackMenu: View {
                 MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
                 MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
                 ] + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true },
-                                        MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }]), divider: !moveRows.isEmpty || col != nil)
+                                        MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }] + makeProjectRows), divider: !moveRows.isEmpty || col != nil)
             if !moveRows.isEmpty { MenuGroup(rows: moveRows, divider: col != nil) }
             if let c = col {
                 MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
@@ -215,6 +215,14 @@ struct TrackMenu: View {
         return [MenuRow(sym: "arrow.down.circle", title: offline.busy.contains(tr.fileKey) ? "Downloading…" : "Download") { download() }]
     }
     /// Share (a cloud feature): not without an account.
+    /// Songs are projects (the desktop's Make it a project): a project of its own, type Single, named after the song. Not for
+    /// a local album's or group project's song, or a single that is already just this song.
+    private var makeProjectRows: [MenuRow] {
+        if let c = col, c.isLocalAlbum || c.co != nil || (c.type == "single" && c.tracks == [tr.id]) { return [] }
+        return [MenuRow(sym: "square.stack.3d.up", title: "Make it a project") {
+            busy = "Making the project…"
+            Task { do { try await lib.songToProject(tr, from: col.flatMap { lib.col($0.id) }); busy = nil; dismiss() } catch { busy = FeedAPI.message(error, fallback: "The song could not be made a project. Please try again.") } } }]
+    }
     private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }] }
     private var moveRows: [MenuRow] {
         guard let c = col, !c.isLocalAlbum else { return [] }

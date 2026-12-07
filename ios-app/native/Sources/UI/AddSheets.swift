@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import AVFoundation
 import UniformTypeIdentifiers
 
@@ -6,8 +7,9 @@ import UniformTypeIdentifiers
 struct Destination: Equatable {
     var colId: String?
     var place = "tracks"   // tracks, cuts, inst
-    /// The name of a project made for this song (colId is `Destination.newProject` while it is chosen).
-    var newName = ""
+    /// The project made for this song, set up in the full New project window (colId is `Destination.newProject` while
+    /// it is chosen).
+    var newSpec = Library.NewProjectSpec()
     static let newProject = "__new__"
 }
 
@@ -15,6 +17,7 @@ struct DestinationPicker: View {
     @Binding var dest: Destination
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
+    @State private var setUp = false
     var body: some View {
         Section("Add it to") {
             Picker("Project", selection: $dest.colId) {
@@ -24,7 +27,7 @@ struct DestinationPicker: View {
                 if !lib.guest { Text("New project…").tag(Optional(Destination.newProject)) } // made from this song (owner)
             }
             if dest.colId == Destination.newProject {
-                TextField("Project name", text: $dest.newName)
+                NewProjectSummary(spec: dest.newSpec) { setUp = true }
             }
             if dest.colId != nil {
                 Picker("Where", selection: $dest.place) {
@@ -33,38 +36,171 @@ struct DestinationPicker: View {
             }
         }
         .listRowBackground(t.panel2)
+        .sheet(isPresented: $setUp) { NewProjectSheet(spec: dest.newSpec, allowFolder: false) { dest.newSpec = $0 } }
+        .onChange(of: dest.colId) { _, v in if v == Destination.newProject && dest.newSpec.name.isEmpty { setUp = true } }
+    }
+}
+
+/// The new project as set up so far (name, type, cover), with Set up… to open the full window again.
+struct NewProjectSummary: View {
+    var spec: Library.NewProjectSpec
+    var edit: () -> Void
+    @Environment(\.theme) private var t
+    var body: some View {
+        Button(action: edit) {
+            HStack(spacing: 12) {
+                Group {
+                    if let c = spec.cover { Image(uiImage: c).resizable().scaledToFill() }
+                    else { Image(systemName: "square.stack").font(.system(size: 18, weight: .semibold)).foregroundStyle(t.ink3) }
+                }.frame(width: 44, height: 44).background(t.panel).clipShape(RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(spec.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Named after the song" : spec.name).font(.compass(16, .bold)).foregroundStyle(t.ink).lineLimit(1)
+                    Text(([Library.NewProjectSpec.kinds.first { $0.0 == spec.type }?.1 ?? "Album"] + spec.cleanArtists.prefix(2)).joined(separator: " · ")).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
+                }
+                Spacer()
+                Text("Set up…").font(.compass(15, .bold)).foregroundStyle(t.accent)
+            }
+        }.buttonStyle(.plain)
     }
 }
 
 // MARK: - Project
 
+/// New project, the same window as the desktop's (owner): name, cover art, where the files live, artists, type, release
+/// date, label, copyright and codes, and the project logo. With `onSave` it only sets the project up (Import and
+/// Convert make it when the songs arrive); without, Create makes it now.
 struct NewProjectSheet: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
-    @State private var name = ""
-    @State private var artists = ""
+    @State private var spec: Library.NewProjectSpec
+    @State private var hasDate: Bool
+    @State private var coverPick: PhotosPickerItem?
+    @State private var logoPick: PhotosPickerItem?
+    @State private var codesOpen: Bool
     @State private var busy = false
     @State private var error: String?
+    private let allowFolder: Bool
+    private let onSave: ((Library.NewProjectSpec) -> Void)?
+
+    init(spec: Library.NewProjectSpec = .init(), allowFolder: Bool = true, onSave: ((Library.NewProjectSpec) -> Void)? = nil) {
+        _spec = State(initialValue: spec); _hasDate = State(initialValue: spec.date != nil)
+        _codesOpen = State(initialValue: spec.meta.values.contains { !$0.isEmpty })
+        self.allowFolder = allowFolder; self.onSave = onSave
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Project name", text: $name); TextField("Artists (comma between names)", text: $artists) }
+                Section {
+                    TextField(onSave == nil ? "Name your project" : "Name (empty: the song's name)", text: $spec.name)
+                } header: { Text("Name") }
+                .listRowBackground(t.panel2)
+
+                if !spec.isFolder {
+                    Section("Cover art") {
+                        HStack(spacing: 14) {
+                            Group {
+                                if let c = spec.cover { Image(uiImage: c).resizable().scaledToFill() }
+                                else { Image(systemName: "photo").font(.system(size: 22, weight: .semibold)).foregroundStyle(t.ink3) }
+                            }.frame(width: 72, height: 72).background(t.panel).clipShape(RoundedRectangle(cornerRadius: 10))
+                            VStack(alignment: .leading, spacing: 8) {
+                                PhotosPicker(selection: $coverPick, matching: .images) { Text(spec.cover == nil ? "Choose an image" : "Change image").bold() }
+                                if spec.cover != nil { Button("Remove", role: .destructive) { spec.cover = nil } }
+                            }
+                        }
+                    }.listRowBackground(t.panel2)
+
+                    if !lib.guest {
+                        Section {
+                            Picker("Files", selection: $spec.keepLocal) {
+                                Text("Sync to cloud").tag(false); Text("Keep on this computer").tag(true)
+                            }.pickerStyle(.segmented)
+                        } header: { Text("Files") } footer: {
+                            Text(spec.keepLocal ? "Songs and files stay on your computer. Names, covers and tracklists still sync. Songs you add from this iPhone are still uploaded."
+                                                : "Songs and files go up to your cloud, so every device can play them.").font(.compass(13))
+                        }.listRowBackground(t.panel2)
+                    }
+
+                    Section("Artists") {
+                        ForEach(spec.artists.indices, id: \.self) { i in
+                            HStack {
+                                TextField("Artist", text: Binding(get: { i < spec.artists.count ? spec.artists[i] : "" }, set: { if i < spec.artists.count { spec.artists[i] = $0 } }))
+                                if spec.artists.count > 1 { Button { spec.artists.remove(at: i) } label: { Image(systemName: "minus.circle.fill").foregroundStyle(t.ink3) }.buttonStyle(.plain).accessibilityLabel("Remove artist") }
+                            }
+                        }
+                        Button { spec.artists.append("") } label: { Label("Add artist", systemImage: "plus") }.disabled(spec.artists.count >= 10)
+                    }.listRowBackground(t.panel2)
+                }
+
+                Section {
+                    Picker("Type", selection: $spec.type) {
+                        ForEach(Library.NewProjectSpec.kinds.filter { allowFolder || $0.0 != "folder" }, id: \.0) { k in Text(k.1).tag(k.0) }
+                    }
+                    if !spec.isFolder {
+                        Toggle("Release date", isOn: $hasDate)
+                        if hasDate { DatePicker("Date", selection: Binding(get: { spec.date ?? Date() }, set: { spec.date = $0 }), displayedComponents: .date) }
+                    }
+                } footer: { if !spec.isFolder { Text("The release date is optional.").font(.compass(13)) } else { Text("A folder holds projects. Drop projects on it in the Library.").font(.compass(13)) } }
+                .listRowBackground(t.panel2)
+
+                if !spec.isFolder {
+                    Section {
+                        DisclosureGroup("Label, copyright and codes", isExpanded: $codesOpen) {
+                            ForEach(Library.NewProjectSpec.metaFields, id: \.0) { f in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(f.1).font(.compass(13, .bold)).foregroundStyle(t.ink2)
+                                    TextField(f.2, text: Binding(get: { spec.meta[f.0] ?? "" }, set: { spec.meta[f.0] = $0 }))
+                                        .keyboardType(f.0 == "upc" ? .numberPad : .default)
+                                }
+                            }
+                        }
+                    }.listRowBackground(t.panel2)
+
+                    Section {
+                        HStack(spacing: 14) {
+                            Group {
+                                if let l = spec.logo { Image(uiImage: l).resizable().scaledToFit().padding(6) }
+                                else { Image(systemName: "photo").font(.system(size: 20, weight: .semibold)).foregroundStyle(t.ink3) }
+                            }.frame(width: 64, height: 64).background(t.panel).clipShape(RoundedRectangle(cornerRadius: 10))
+                            VStack(alignment: .leading, spacing: 8) {
+                                PhotosPicker(selection: $logoPick, matching: .images) { Text(spec.logo == nil ? "Upload" : "Replace").bold() }
+                                if spec.logo != nil { Button("Remove", role: .destructive) { spec.logo = nil } }
+                            }
+                        }
+                    } header: { Text("Project logo") } footer: { Text("Shows on the CD and on shared links. PNG with a transparent background works best.").font(.compass(13)) }
                     .listRowBackground(t.panel2)
+                }
+
                 if let e = error { Text(e).foregroundStyle(t.danger).listRowBackground(t.panel2) }
             }
             .scrollContentBackground(.hidden)
+            .background(t.ground.ignoresSafeArea())
             .navigationTitle("New project").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Create") { create() }.bold().disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(onSave == nil ? "Create" : "Done") { done() }.bold()
+                        .disabled(busy || (onSave == nil && spec.name.trimmingCharacters(in: .whitespaces).isEmpty))
+                }
             }
-        }.presentationDetents([.medium])
+            .onChange(of: coverPick) { _, p in guard let p else { return }; Task { spec.cover = await image(p); coverPick = nil } }
+            .onChange(of: logoPick) { _, p in guard let p else { return }; Task { spec.logo = await image(p); logoPick = nil } }
+            .onChange(of: hasDate) { _, on in spec.date = on ? (spec.date ?? Date()) : nil }
+            .onChange(of: spec.type) { _, k in if k == "folder" { hasDate = false } }
+        }
     }
-    private func create() {
+
+    private func image(_ p: PhotosPickerItem) async -> UIImage? {
+        guard let d = try? await p.loadTransferable(type: Data.self), let ui = UIImage(data: d) else { error = "That picture could not be read. Choose another one."; return nil }
+        error = nil; return ui
+    }
+
+    private func done() {
+        if let onSave { onSave(spec); dismiss(); return }
         busy = true
         Task {
-            do { _ = try await lib.newProject(name: name.trimmingCharacters(in: .whitespaces), artists: artists.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }); dismiss() }
+            do { _ = try await lib.createProject(spec); dismiss() }
             catch { self.error = FeedAPI.message(error, fallback: "The project could not be created. Please try again."); busy = false }
         }
     }
@@ -181,8 +317,9 @@ struct ImportSheet: View {
                 var to = dest.colId
                 if to == nil && lib.guest { to = try await lib.importedAlbum() }
                 if to == Destination.newProject {
-                    let n = dest.newName.trimmingCharacters(in: .whitespaces)
-                    to = try await lib.newProject(name: n.isEmpty ? (title.isEmpty ? "Untitled project" : title) : n)
+                    busy = "Making the project…"
+                    to = try await lib.createProject(dest.newSpec, fallbackName: title.isEmpty ? "Untitled project" : title)
+                    busy = lib.guest ? "Saving…" : "Uploading…"
                 }
                 _ = try await lib.addSong(file: f, title: title, artist: artist, dur: dur, to: to, place: dest.colId == nil ? "tracks" : dest.place); dismiss()
             }

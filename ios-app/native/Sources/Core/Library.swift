@@ -352,6 +352,81 @@ import SwiftUI
         await load(); return id
     }
 
+    /// Everything the desktop's New project window asks (owner: the same window on the iPhone). Kept as a value so Import
+    /// and Convert can set it up first and make the project when the songs arrive.
+    struct NewProjectSpec: Equatable {
+        static let kinds: [(String, String)] = [("album", "Album"), ("ep", "EP"), ("mixtape", "Mixtape"), ("single", "Single"), ("folder", "Folder")]
+        static let metaFields: [(String, String, String)] = [("label", "Record label", "Independent"), ("genre", "Genre", "Hip-Hop/Rap"), ("copyright", "© Copyright", "Artist or label name"),
+                                                             ("phono", "℗ Sound recording", "Artist or label name"), ("upc", "UPC / EAN", "12 or 13 digits"), ("cat", "Catalog number", "ABC-001")]
+        var name = ""
+        var artists: [String] = [""]
+        var type = "album"
+        var cover: UIImage?
+        /// Sync to cloud (false) or Keep on this computer (true): where the songs' files live on the person's computer
+        var keepLocal = false
+        var date: Date?
+        var meta: [String: String] = [:]
+        var logo: UIImage?
+        var isFolder: Bool { type == "folder" }
+        var cleanArtists: [String] { artists.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+    }
+
+    /// Makes the project (or folder) from a spec: newProject with its type, then its details, cover and logo, one load at
+    /// the end. Returns the new id. `fallbackName` names it when the name was left empty (e.g. the song's title).
+    func createProject(_ s: NewProjectSpec, fallbackName: String = "Untitled project") async throws -> String {
+        let id = Edits.newId(), h = Int.random(in: 0..<360), now = Int(Date().timeIntervalSince1970 * 1000)
+        let n = s.name.trimmingCharacters(in: .whitespaces), name = n.isEmpty ? fallbackName : n
+        if s.isFolder {
+            try await Edits.send([["op": "newFolder", "col": ["id": id, "name": name, "h1": h, "h2": (h + 70) % 360, "created": now, "fold": "project"]]])
+            await load(); return id
+        }
+        try await Edits.send([["op": "newProject", "col": ["id": id, "name": name, "type": s.type, "artists": s.cleanArtists, "h1": h, "h2": (h + 70) % 360, "created": now]]])
+        var f: [String: Any] = [:]
+        if let d = s.date { let fm = DateFormatter(); fm.calendar = Calendar(identifier: .gregorian); fm.locale = Locale(identifier: "en_US_POSIX"); fm.dateFormat = "yyyy-MM-dd"; f["targetDate"] = fm.string(from: d) }
+        let meta = s.meta.mapValues { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.value.isEmpty }
+        if !meta.isEmpty { f["meta"] = meta }
+        if s.keepLocal && !guest { f["noCloud"] = true }
+        var ops: [[String: Any]] = []
+        if !f.isEmpty { ops.append(["op": "setProjectMeta", "colId": id, "fields": f]) }
+        if let c = s.cover, let jpg = c.jpegData(compressionQuality: 0.9) {
+            let cid = Edits.newId(), file = FileManager.default.temporaryDirectory.appendingPathComponent(cid + ".jpg")
+            try jpg.write(to: file); defer { try? FileManager.default.removeItem(at: file) }
+            try await API.upload(key: "art:" + cid, file: file, type: "image/jpeg")
+            ops.append(["op": "setCover", "colId": id, "coverId": cid])
+        }
+        if let l = s.logo, let png = l.pngData() {
+            let lid = Edits.newId(), file = FileManager.default.temporaryDirectory.appendingPathComponent(lid + ".png")
+            try png.write(to: file); defer { try? FileManager.default.removeItem(at: file) }
+            try await API.upload(key: "logo:" + lid, file: file, type: "image/png")
+            ops.append(["op": "setLogo", "colId": id, "logoId": lid])
+        }
+        if !ops.isEmpty { try await Edits.send(ops) }
+        await load(); return id
+    }
+
+    /// Songs are projects (the desktop's Make it a project, P4): the song becomes a project of its own, type Single, named
+    /// after it, with its project's artists and cover, and leaves the project it was in. `into`: a project folder to put it in.
+    @discardableResult
+    func songToProject(_ t: Track, from: Col? = nil, into folder: Col? = nil) async throws -> String {
+        let homes = cloud.cols.filter { !$0.isFolder && !$0.isLocalAlbum && $0.co == nil && ($0.tracks + $0.cuts + $0.inst).contains(t.id) }
+        let src = from ?? (homes.count == 1 ? homes[0] : nil), base = homes.first { $0.cover != nil } ?? src
+        let id = Edits.newId(), h = Int.random(in: 0..<360)
+        let artists = base.map(\.artists).flatMap { $0.isEmpty ? nil : $0 } ?? (t.artist.isEmpty ? [] : [t.artist])
+        var ops: [[String: Any]] = [["op": "newProject", "col": ["id": id, "name": String((t.title.isEmpty ? "Untitled song" : t.title).prefix(200)), "type": "single", "artists": artists, "h1": h, "h2": (h + 70) % 360, "created": Int(Date().timeIntervalSince1970 * 1000)]],
+                                    ["op": "addTrack", "colId": id, "track": trackPayload(t)]]
+        if let cv = base?.cover { ops.append(["op": "setCover", "colId": id, "coverId": cv]) } // the same picture (art:<id>), as the project shows it
+        if let src { ops.append(["op": "removeTrack", "colId": src.id, "trackId": t.id]) }
+        if let folder { ops.append(["op": "moveIntoFolder", "colId": id, "folderId": folder.id]) }
+        try await Edits.send(ops)
+        await load(); return id
+    }
+
+    /// Songs on no project's tracklist (the desktop's Undesignated): drawer songs and Library-only imports.
+    var undesignated: [Track] {
+        let listed = Set(cloud.cols.filter { !$0.isFolder }.flatMap(\.tracks))
+        return cloud.tracks.filter { !listed.contains($0.id) }.sorted { $0.added > $1.added }
+    }
+
     /// Publish (owner): the project becomes a local album, the desktop's Publish without the Store. The songs, with all
     /// their versions, stay the same songs.
     /// PLACEHOLDER: needs the worker ops publishProject / unpublishAlbum (asked of Cosmo); until they are deployed the
