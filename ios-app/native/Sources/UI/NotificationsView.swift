@@ -7,10 +7,12 @@ import SwiftUI
 struct NotificationsView: View {
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
-    @State private var items: [FeedNote] = []
-    @State private var next: String?
+    /// Kept in memory between openings (NotesCache), so the list shows at once and refreshes quietly behind it.
+    @ObservedObject private var c = NotesCache.shared
+    private var items: [FeedNote] { get { c.items } nonmutating set { c.items = newValue } }
+    private var next: String? { get { c.next } nonmutating set { c.next = newValue } }
     @State private var loading = false
-    @State private var loaded = false
+    private var loaded: Bool { get { c.loaded } nonmutating set { c.loaded = newValue } }
     @State private var error: String?
     @State private var open: FeedPostRef?
     /// Someone's profile, opened from their picture or from a follow.
@@ -49,7 +51,7 @@ struct NotificationsView: View {
             .refreshable { await load(more: false) }
         }
         .presentationDragIndicator(.visible)
-        .task { if !loaded { await load(more: false) } }
+        .task { await load(more: false) }
         .sheet(item: $open) { r in PostThreadView(id: r.id).compassSheet() }
         .sheet(item: $person) { r in ProfileView(handle: r.handle).compassSheet() }
     }
@@ -125,6 +127,7 @@ struct NotificationsView: View {
 
     private func load(more: Bool) async {
         guard Auth.shared.user != nil else { loaded = true; error = "Sign in to your Compass account to see your notifications."; return }
+        if c.uid != Auth.shared.user?.uid { c.items = []; c.next = nil; c.loaded = false; c.uid = Auth.shared.user?.uid }
         if more && next == nil { return }
         loading = true
         var path = "/v1/notifications"
@@ -138,6 +141,15 @@ struct NotificationsView: View {
         }
         loading = false; loaded = true
     }
+}
+
+/// The notifications list, kept in memory for as long as the app runs (cleared when the account changes).
+@MainActor final class NotesCache: ObservableObject {
+    static let shared = NotesCache()
+    @Published var items: [FeedNote] = []
+    @Published var next: String?
+    @Published var loaded = false
+    var uid: String?
 }
 
 /// A profile to open in its own sheet, by username.

@@ -9,7 +9,7 @@ struct SendInMessagesSheet: View {
     var text: String
     /// what is being sent, for the title ("Send <what>")
     var what: String
-    @StateObject private var store = MessagesStore()
+    @ObservedObject private var store = MessagesStore.shared
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var friends: [MsgPerson] = []

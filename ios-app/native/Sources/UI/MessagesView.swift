@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 /// Shown as a full-screen cover from RootView.
 struct MessagesView: View {
     var close: () -> Void
-    @StateObject private var store = MessagesStore()
+    @ObservedObject private var store = MessagesStore.shared
     @Environment(\.theme) private var t
     @State private var newMessage = false
     @State private var pinSheet = false
@@ -207,6 +207,8 @@ struct MsgThread: Equatable {
 // MARK: - The store
 
 @MainActor final class MessagesStore: ObservableObject {
+    /// One store for the whole app run: closing and reopening Messages shows the chats from memory at once.
+    static let shared = MessagesStore()
     enum Stage: Equatable { case busy(String), failed(String), new, pin, locked, ready }
     enum Box: String { case inbox, requests }
     struct BackupInfo: Equatable { var exists = false; var vsalt = ""; var iter = E2E.pinIterations; var triesLeft: Int?; var locked = false }
@@ -278,7 +280,7 @@ struct MsgThread: Equatable {
 
     func start() async {
         guard let u = Auth.shared.user else { stage = .failed("Sign in to your Compass account to use Messages."); return }
-        if stage == .ready && uid == u.uid { startPolling(); return }
+        if stage == .ready && uid == u.uid { startPolling(); Task { await refresh(full: false) }; return }
         if uid != u.uid { listLoaded = false }
         uid = u.uid
         collabSeen = (UserDefaults.standard.dictionary(forKey: "msg.collab." + uid) as? [String: String]) ?? [:]
