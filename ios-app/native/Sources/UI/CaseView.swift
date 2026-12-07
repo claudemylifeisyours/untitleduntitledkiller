@@ -66,7 +66,12 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn).transition(.opacity) }
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn)
+                // dark mode: a soft light rim around the case, so a black sleeve or record still stands off the black page
+                // (owner: "can't see on dark mode for darker covers")
+                .shadow(color: t.dark ? Color.white.opacity(0.16) : .clear, radius: 1.5)
+                .shadow(color: t.dark ? t.accent.opacity(0.10) : .clear, radius: 14)
+                .transition(.opacity) }
             else {
                 let flatCover = Cover(url: art, key: coverKey).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
