@@ -268,6 +268,49 @@ struct CaseView: UIViewRepresentable {
             }
             spin.runAction(.sequence([turn, .run { [weak self] _ in DispatchQueue.main.async { self?.rest() } }]), forKey: "move")
             UIImpactFeedbackGenerator(style: flip ? .light : .medium).impactOccurred()
+            if spins >= 5, let v = g.view { taps = []; spins = 0; dizzy(v) }
+        }
+
+        /// Spun too much: the case sways and stars circle above it for 3.2 s, as on the desktop (owner).
+        private var dizzyUntil = Date.distantPast
+        private func dizzy(_ v: UIView) {
+            guard Date() > dizzyUntil else { return }
+            dizzyUntil = Date().addingTimeInterval(3.2)
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            let still = UIAccessibility.isReduceMotionEnabled
+            if !still {
+                let w = CAKeyframeAnimation(keyPath: "transform")
+                func tf(_ deg: CGFloat, _ x: CGFloat) -> NSValue { NSValue(caTransform3D: CATransform3DConcat(CATransform3DMakeRotation(deg * .pi / 180, 0, 0, 1), CATransform3DMakeTranslation(x, 0, 0))) }
+                w.values = [tf(0, 0), tf(-4, -6), tf(4, 6), tf(0, 0)]
+                w.keyTimes = [0, 0.25, 0.75, 1]
+                w.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                w.duration = 1.1; w.repeatCount = 3
+                v.layer.add(w, forKey: "dizzy")
+            }
+            let b = v.bounds, cx = b.midX, cy = b.height * 0.14
+            let rx = min(b.height * 0.22, 190), ry = rx * 0.32
+            let ring = UIBezierPath(ovalIn: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2)).cgPath
+            let holder = UIView(frame: b); holder.isUserInteractionEnabled = false
+            v.addSubview(holder)
+            for (i, sym) in ["★", "✦", "★", "✦", "★"].enumerated() {
+                let l = UILabel(); l.text = sym; l.font = .systemFont(ofSize: 24, weight: .bold)
+                l.textColor = UIColor(red: 1, green: 0xd8 / 255, blue: 0x4a / 255, alpha: 1)
+                l.layer.shadowColor = UIColor(red: 0xb8 / 255, green: 0x8a / 255, blue: 0, alpha: 1).cgColor
+                l.layer.shadowOffset = CGSize(width: 0, height: 2); l.layer.shadowRadius = 2; l.layer.shadowOpacity = 1
+                l.sizeToFit()
+                let a = 2 * CGFloat.pi * CGFloat(i) / 5
+                l.center = CGPoint(x: cx + rx * cos(a), y: cy + ry * sin(a))
+                holder.addSubview(l)
+                if !still {
+                    let o = CAKeyframeAnimation(keyPath: "position")
+                    o.path = ring; o.duration = 1.1; o.repeatCount = .infinity; o.calculationMode = .paced
+                    o.timeOffset = 0.22 * Double(i)
+                    l.layer.add(o, forKey: "orbit")
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) {
+                UIView.animate(withDuration: 0.5, animations: { holder.alpha = 0 }) { _ in holder.removeFromSuperview() }
+            }
         }
         /// The angle of the face (front or back) nearest to this one.
         static func nearestFace(_ y: Float) -> Float { (y / .pi).rounded() * .pi }
