@@ -32,9 +32,27 @@ function bigFile(f, mb) { const fd = fs.openSync(f, 'w'); for (let i = 0; i < mb
   const midw = create(root, { openRead: f => { const r = fs.createReadStream(f); if (/a\.txt$/.test(f)) r.once('end', () => fs.appendFileSync(f, ' more')); return r; } });
   fs.writeFileSync(path.join(p1, 'a.txt'), 'mid write'); await assert.rejects(midw.snapshot(p1, 'p1'), { code: 'APM_BUSY' });
   assert.equal(st.list('p1').length, 2, 'no half-saved version');
+  // export zip: names, contents, collision suffix, no overwrite, no leftovers; verified by python's zipfile
+  const { spawnSync } = require('child_process');
+  const pyZip = z => { const r = spawnSync('python3', ['-I', '-c', 'import sys,zipfile,hashlib,json\nz=zipfile.ZipFile(sys.argv[1])\nbad=z.testzip()\nprint(json.dumps({"bad":bad,"e":{i.filename:hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist()}}))', z], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+  const ex = path.join(tmp, 'exports'), z1 = await st.exportZip('p1', 1, ex);
+  assert.equal(path.basename(z1), 'Song - (Ver. 0.1).zip'); const r1 = pyZip(z1); assert.equal(r1.bad, null);
+  assert.deepEqual(Object.keys(r1.e).sort(), v1.files.map(f => f.path).sort()); for (const f of v1.files) assert.equal(r1.e[f.path], f.hash, 'zip content ' + f.path);
+  const z1b = await st.exportZip('p1', 1, ex), z1c = await st.exportZip('p1', 1, ex);
+  assert.deepEqual([path.basename(z1b), path.basename(z1c)], ['Song - (Ver. 0.1) 2.zip', 'Song - (Ver. 0.1) 3.zip']);
+  const p4 = path.join(tmp, 'Two'); fs.mkdirSync(p4); fs.writeFileSync(path.join(p4, 'one.txt'), 'first file'); fs.mkdirSync(path.join(p4, 'sub')); fs.writeFileSync(path.join(p4, 'sub', 'two.bin'), Buffer.from([0, 1, 2, 255]));
+  await st.snapshot(p4, 'p4', { name: 'Two' }); const z4 = await st.exportZip('p4', 1, ex), c4 = spawnSync('python3', ['-I', '-m', 'zipfile', '-t', z4], { encoding: 'utf8' }); assert.equal(c4.status, 0, c4.stderr);
+  const e4 = pyZip(z4).e, h = b => crypto.createHash('sha256').update(b).digest('hex'); assert.deepEqual(e4, { 'one.txt': h('first file'), 'sub/two.bin': h(Buffer.from([0, 1, 2, 255])) });
+  assert.ok(!fs.readdirSync(ex).some(f => f.endsWith('.part')), 'no .part left');
+  await assert.rejects(st.exportZip('p4', 9, ex), /no such version/);
+  const ZS = require('../zip-stream'); assert.ok(['/a', '\\a', 'C:\\a', 'a/../b', '..\\b', '..'].every(ZS.badName) && !ZS.badName('a/b..c/d'), 'path guard');
+  fs.rmSync(ex, { recursive: true, force: true }); fs.rmSync(out, { recursive: true, force: true }); // free disk for the big one
   // memory: 300 MB file
   const p3 = path.join(tmp, 'Big'); fs.mkdirSync(p3); bigFile(path.join(p3, 'Big.flp'), 300);
   const r0 = process.memoryUsage().rss; let peak = r0; const iv = setInterval(() => peak = Math.max(peak, process.memoryUsage().rss), 50);
   await st.snapshot(p3, 'p3'); clearInterval(iv); const grow = (peak - r0) / 1048576; console.log('rss growth MB', grow.toFixed(1)); assert.ok(grow < 150);
+  const r1m = process.memoryUsage().rss; peak = r1m; const iv2 = setInterval(() => peak = Math.max(peak, process.memoryUsage().rss), 50);
+  const zb = await st.exportZip('p3', 1, ex); clearInterval(iv2); const g2 = (peak - r1m) / 1048576; console.log('export rss growth MB', g2.toFixed(1)); assert.ok(g2 < 150);
+  assert.ok(fs.statSync(zb).size > 300 * 1048576); assert.equal(spawnSync('python3', ['-I', '-m', 'zipfile', '-t', zb]).status, 0, '300 MB zip valid'); fs.unlinkSync(zb);
   console.log('apm-store: all tests passed');
 })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));

@@ -7,6 +7,7 @@
 // shortcut: no garbage collection of objects, versions are never pruned (pruning belongs to a later step).
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const { pipeline } = require('stream/promises');
+const ZIP = require('./zip-stream');
 const RAW = /\.(mp3|ogg|flac|m4a|aac|opus|zip|7z|rar|png|jpg)$/i;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const idOk = s => typeof s === 'string' && /^[\w.-]{1,80}$/.test(s) && s !== '.' && s !== '..';
@@ -90,6 +91,22 @@ function create(root, o = {}) {
     return out;
   }
 
+  // streams every object (gunzipped when z) into a store-only zip at its stored path; .part then rename; never overwrites
+  async function exportZip(id, n, destDir) {
+    const v = get(id, n); if (!v) throw new Error('no such version');
+    const safeName = String(v.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'project', base = `${safeName} - (Ver. 0.${v.n})`;
+    for (const f of v.files) if (ZIP.badName(f.path)) throw new Error('bad path in version');
+    fs.mkdirSync(destDir, { recursive: true });
+    let out = path.join(destDir, base + '.zip'); for (let i = 2; exists(out); i++) out = path.join(destDir, `${base} ${i}.zip`);
+    const part = out + '.part', z = ZIP.create(part); let cur = null;
+    try {
+      for (const f of v.files) { const obj = path.join(objDir(f.hash), f.hash + (f.z ? '.gz' : '')), rs = fs.createReadStream(obj), src = f.z ? rs.pipe(zlib.createGunzip()) : rs;
+        rs.on('error', e => src.destroy(e)); cur = [rs, src]; await z.add(f.path, src, f.size, f.mtimeMs); }
+      await z.finish(); if (exists(out)) throw new Error('file exists'); fs.renameSync(part, out);
+    } catch (e) { if (cur) cur.forEach(x => x.destroy()); z.abort(); try { fs.unlinkSync(part); } catch (x) { } throw e; }
+    return out;
+  }
+
   function usage() {
     const sizes = new Map(); let total = 0; const od = path.join(root, 'objects');
     try { for (const a of fs.readdirSync(od, { withFileTypes: true })) { if (!a.isDirectory()) continue;
@@ -99,6 +116,6 @@ function create(root, o = {}) {
       for (const n of versionNums(id)) { const v = get(id, n); if (v) for (const f of v.files) if (!seen.has(f.hash)) { seen.add(f.hash); b += sizes.get(f.hash) || 0; } } perProject[id] = b; } } catch (e) { }
     return { total, perProject };
   }
-  return { snapshot, list, get, setMeta, restore, usage };
+  return { snapshot, list, get, setMeta, restore, exportZip, usage };
 }
 module.exports = { create };

@@ -45,6 +45,7 @@
       "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
       "flcare-main.js",
       "apm-store.js",
+      "zip-stream.js",
       "apm-main.js",
       "apm-worker.js",
       "online.json"

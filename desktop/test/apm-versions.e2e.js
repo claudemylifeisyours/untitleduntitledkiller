@@ -51,6 +51,16 @@ const errs = [];
     const dirs = fs.readdirSync(out); ok(dirs.length === 1 && fs.existsSync(path.join(out, dirs[0], 'Song.flp')) && fs.readFileSync(path.join(out, dirs[0], 'Song.flp'), 'utf8') === 'FLhd-first-version', 'restored file exists with the old content', dirs);
     ok(fs.readFileSync(flp, 'utf8') === 'FLhd-second-version-longer', 'project itself untouched');
     await shot('apm-restored');
+    // export zip: asks for the folder, shows Saved <file> + Open folder, writes a real zip
+    const zdir = path.join(tmp, 'zips'); fs.mkdirSync(zdir);
+    ok(await w.locator('.apm-row [data-act="apm-zip"]').count() === 1 && /Export zip/.test(await txt()), 'Export zip button on the row');
+    await click('.apm-row [data-act="apm-zip"]'); ok(await w.inputValue('#m-ask') === proj, 'zip folder defaults to the project folder', await w.inputValue('#m-ask'));
+    await w.fill('#m-ask', zdir); await click('[data-act="ask-ok"]'); await sleep(1500);
+    const zf = fs.readdirSync(zdir); ok(zf.length === 1 && zf[0] === 'Song - (Ver. 0.1).zip', 'zip named after the version', zf);
+    ok(/Saved\s+Song - \(Ver\. 0\.1\)\.zip/.test(await txt()) && !!(await w.locator('[data-act="apm-open"]').count()), 'Saved <file> with Open folder', await txt());
+    const zr = require('child_process').spawnSync('python3', ['-I', '-c', 'import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1]);print(z.testzip(),z.namelist(),z.read("Song.flp").decode())', path.join(zdir, zf[0])], { encoding: 'utf8' });
+    ok(zr.stdout.trim() === "None ['Song.flp'] FLhd-first-version", 'zip holds the old content', zr.stdout + zr.stderr);
+    await shot('apm-export');
     ok(errs.length === 0, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL exception', e.message); }
   await app.close().catch(() => { }); fs.rmSync(tmp, { recursive: true, force: true });
