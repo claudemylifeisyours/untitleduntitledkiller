@@ -156,7 +156,7 @@ struct PlayerView: View {
 
     private var formatSwitch: some View {
         HStack(spacing: 2) {
-            if hasCD { seg(.cd) { Text("CD") } }
+            if hasCD { seg(.cd) { LogoDisc(color: fmt == .cd ? t.ink : t.ink3).frame(width: 30, height: 30).accessibilityLabel("CD") } } // the Compass CD logo, not the word (owner)
             seg(.cover) { Image(systemName: "paintpalette").font(.system(size: 15, weight: .semibold)) }
             if hasVinyl { seg(.vinyl) { Text("VINYL") } }
         }
