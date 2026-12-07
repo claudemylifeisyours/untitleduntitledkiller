@@ -163,7 +163,7 @@ struct CaseView: UIViewRepresentable {
 
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.noPlastic = still; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         /// In a scroll view (the album page) the case only turns on a sideways swipe, so an up or down swipe that starts
@@ -179,6 +179,9 @@ struct CaseView: UIViewRepresentable {
         let camera = SCNNode()
         var model: SCNNode?
         var source: SCNScene?
+        /// The Library card: the jewel case's clear plastic is left out, so the cover shows at its own colours (owner: the
+        /// cards looked grey through it, "remove it, for this at least"). The album page and the player keep it.
+        var noPlastic = false
         private let spin = SCNNode()   // drag and slow turn
         private let hover = SCNNode()  // up and down
         private var turningNow = false
@@ -188,10 +191,34 @@ struct CaseView: UIViewRepresentable {
         private var taps: [Date] = []
         private var spins = 0
 
+        /// Hides the clear plastic parts of a cloned case: see-through materials with no picture on them. The clone gets its own
+        /// geometry and materials first (clone() shares them), so the cached case other screens show keeps its plastic.
+        static func dropPlastic(_ root: SCNNode) {
+            root.enumerateHierarchy { n, _ in
+                guard let g = n.geometry else { return }
+                let clear: (SCNMaterial) -> Bool = { m in
+                    let pic = m.diffuse.contents is UIImage || (m.diffuse.contents.map { CFGetTypeID($0 as CFTypeRef) == CGImage.typeID } ?? false)
+                    var alpha: CGFloat = 1 // the colour's own alpha (glTF baseColorFactor), as a UIColor or a CGColor
+                    if let c = m.diffuse.contents as? UIColor { alpha = c.cgColor.alpha }
+                    else if let c = m.diffuse.contents, CFGetTypeID(c as CFTypeRef) == CGColor.typeID { alpha = (c as! CGColor).alpha }
+                    return !pic && (m.transparency < 0.6 || alpha < 0.6)
+                }
+                guard g.materials.contains(where: clear) else { return }
+                if g.materials.allSatisfy(clear) { n.isHidden = true; return }
+                let copy = g.copy() as! SCNGeometry
+                copy.materials = g.materials.map { m in
+                    guard clear(m) else { return m }
+                    let x = m.copy() as! SCNMaterial; x.transparency = 0; x.writesToDepthBuffer = false; return x
+                }
+                n.geometry = copy
+            }
+        }
+
         /// The model in a fresh stage: centred on its own middle, sized to fill the view, lit softly from the front.
         func stage(_ s: SCNScene) -> SCNScene {
             let stage = SCNScene(); source = s
             let m = s.rootNode.clone()
+            if noPlastic { Self.dropPlastic(m) }
             let (lo, hi) = m.boundingBox
             let size = SCNVector3(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
             m.pivot = SCNMatrix4MakeTranslation((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
