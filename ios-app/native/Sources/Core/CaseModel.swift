@@ -219,27 +219,27 @@ import GLTFKit2
     }
 }
 
-/// The record's face: near black (#0c0c0e) with fine grooves, the gaps between songs and a soft sheen, as on the desktop.
+/// The record's face: 20 % off black (#333336, owner: "no true black") with fine grooves, the gaps between songs and a soft sheen, as on the desktop.
 private let recordGrooves: UIImage = {
     let n: CGFloat = 512, c = CGPoint(x: n / 2, y: n / 2)
     let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
     return UIGraphicsImageRenderer(size: CGSize(width: n, height: n), format: f).image { ctx in
         let g = ctx.cgContext
-        g.setFillColor(UIColor(red: 0.047, green: 0.047, blue: 0.055, alpha: 1).cgColor); g.fill(CGRect(x: 0, y: 0, width: n, height: n))
+        g.setFillColor(UIColor(red: 0.2, green: 0.2, blue: 0.21, alpha: 1).cgColor); g.fill(CGRect(x: 0, y: 0, width: n, height: n))
         var r: CGFloat = 80
         while r < n / 2 {
-            g.setStrokeColor(UIColor(white: 1, alpha: 0.02 + 0.03 * abs(sin(r * 0.74))).cgColor); g.setLineWidth(0.5)
+            g.setStrokeColor(UIColor(white: 1, alpha: 0.03 + 0.05 * abs(sin(r * 0.74))).cgColor); g.setLineWidth(0.5)
             g.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)); r += 0.8
         }
         for r in [114, 150, 184, 215] as [CGFloat] { // the gaps between songs
-            g.setStrokeColor(UIColor(white: 0, alpha: 0.9).cgColor); g.setLineWidth(1.2)
+            g.setStrokeColor(UIColor(white: 0.06, alpha: 1).cgColor); g.setLineWidth(1.6) // dark gaps keep it reading as a black record
             g.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
         }
         // the sheen: two soft light wedges across the grooves
         for a in [CGFloat(0.6), 0.6 + .pi] {
             g.saveGState(); g.translateBy(x: c.x, y: c.y); g.rotate(by: a)
             g.move(to: .zero); g.addArc(center: .zero, radius: n / 2, startAngle: -0.35, endAngle: 0.35, clockwise: false); g.closePath(); g.clip()
-            let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(white: 1, alpha: 0.10).cgColor, UIColor(white: 1, alpha: 0).cgColor] as CFArray, locations: [0, 1])!
+            let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(white: 1, alpha: 0.16).cgColor, UIColor(white: 1, alpha: 0).cgColor] as CFArray, locations: [0, 1])!
             g.drawRadialGradient(grad, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: n / 2, options: [])
             g.restoreGState()
         }
