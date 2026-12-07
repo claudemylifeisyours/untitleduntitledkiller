@@ -241,11 +241,7 @@ struct MiniPlayer: View {
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // the title goes to the song's project or album page (owner); the rest of the island opens the player
-            .contentShape(Rectangle())
-            .onTapGesture { openSource(of: p.current) }
-            .accessibilityAddTraits(.isButton).accessibilityHint("Opens its album or project")
-            WaveStrip(peaks: p.peaks, progress: progress, head: Color(hex: 0xffd60a)) { p.seek($0 * p.duration) }
+            WaveStrip(peaks: p.peaks, progress: progress, head: t.accent) { p.seek($0 * p.duration) }
                 .frame(width: 128, height: 34)
             Button { if shareTrack != nil { sharing = true } } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
