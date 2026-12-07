@@ -5338,6 +5338,10 @@ html[data-skin] .dwhost .cdr-box .cdr-dh { background: color-mix(in srgb, var(--
 .fl-setrow { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 4px 0; } .fl-setrow > span { flex: 1; min-width: 0; font-size: 14px; }
 .fl-path { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; } .fl-path code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 8px 10px; border-radius: 8px; background: var(--panel2); color: var(--ink); font-size: 13px; }
 .fl-vlist { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 50vh; overflow: auto; } .fl-vrow { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--panel2); } .fl-vrow > span { flex: 1; min-width: 0; }
+.apm-bar { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; flex-wrap: wrap; } .apm-seg { display: inline-flex; gap: 6px; } .apm-h3 { margin: 16px 0 4px; font-size: 15px; }
+.apm-row { align-items: flex-start; flex-wrap: wrap; } .fl-vrow.apm-row > .apm-main { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; } .apm-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .apm-star { color: var(--accent, #78bcff); display: inline-flex; } .apm-star svg { fill: currentColor; }
+.apm-label { font-weight: 700; color: var(--ink); } .apm-tags { display: flex; gap: 6px; flex-wrap: wrap; } .apm-tag { display: inline-flex; align-items: center; gap: 4px; font: 700 12px/1 Arial, sans-serif; padding: 4px 4px 4px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--ink); } .apm-tx { display: inline-flex; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 3px; border-radius: 50%; } .apm-tx:hover { background: var(--hover); }
+.apm-msg svg { vertical-align: -2px; } .fl-vrow.apm-row > .apm-acts { flex: 1 1 100%; display: flex; gap: 6px; flex-wrap: wrap; } .apm-msg { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel2); word-break: break-all; }
 @media (max-width: 560px) { .fl-ch { grid-template-columns: 1fr; } }
 .flrows.grid .flr-act { position: absolute; top: 4px; right: 4px; } .flrows.grid .flr-star, .flrows.grid .flr-dots { background: var(--panel2); }
 .fl-hidden { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; } .fl-hidden .flr { opacity: .75; }
@@ -18985,9 +18989,43 @@ async function flCloudVersion(r, nm, oldName) {
   if (!d || !d.ok) { toast(`Renamed to ${nm}. ${oldName} is saved in your Compass cloud as ${flPVName(was)}, but the old copy stayed on this computer: ${(d && d.error) || 'it could not be removed'}.`); return true; }
   toast(`Renamed to ${nm}. ${oldName} is saved in your Compass cloud as ${flPVName(was)}, and the old copy was removed from this computer.`); return true;
 }
-function flVersHTML() { const f = UI.flVersOf, r = flPVOf(f), name = String(f || '').split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, '');
-  return `<h2>Versions of ${esc(name)}</h2><p class="faint small" style="margin:0">Now at <b>${r ? flPVName(r.v) : flPVName(1)}</b>. Old versions saved when you renamed the project are kept in your Compass cloud.</p>
-    <div class="fl-vlist">${r && r.hist.length ? [...r.hist].reverse().map((h, i) => `<div class="fl-vrow"><b>${flPVName(h.v)}</b><span>${esc(h.what)}<small class="faint"> · ${esc(new Date(h.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}${h.size ? ' · ' + flSize(h.size) : ''}</small></span>${h.key ? `<button class="btn sm" data-act="fl-vdl" data-k="${r.hist.length - 1 - i}">${ico('down', 13)} Download</button>` : ''}</div>`).join('') : '<p class="faint">No versions yet.</p>'}</div>`; }
+/* APM versions (desktop store): UI.apmV = { file, id, list, busy, msg }; the filter is remembered per project in S.apmFilter */
+const apmOn = () => !!(window.tpDesktop && tpDesktop.apm && tpDesktop.apm.idOf);
+try { if (window.tpDesktop && tpDesktop.apm && tpDesktop.apm.enabled) tpDesktop.apm.enabled(true); } catch (e) { }
+const apmDir = f => String(f || '').replace(/[\\/][^\\/]*$/, '');
+const apmUnwrap = r => { if (r && r.ok) return r.v; throw new Error((r && r.error) || 'APM is not available'); };
+async function apmLoad(file) { if (!apmOn()) return; const A = UI.apmV = UI.apmV && UI.apmV.file === file ? UI.apmV : { file, id: '', list: null, msg: '' };
+  try { if (!A.id) A.id = apmUnwrap(await tpDesktop.apm.idOf(file)); A.list = apmUnwrap(await tpDesktop.apm.list(A.id)) || []; A.err = ''; } catch (e) { A.list = A.list || []; A.err = String(e.message || e); }
+  if (UI.modal && UI.modal.kind === 'flvers' && UI.flVersOf === file) { const md = $('#modal'), sc = md && md.querySelector('.fl-vlist'), top = sc ? sc.scrollTop : 0; openModal('flvers'); const n = $('#modal .fl-vlist'); if (n) n.scrollTop = top; } }
+const apmFilter = id => ((S.apmFilter || {})[id]) === 'ms' ? 'ms' : 'all';
+function apmRowHTML(v) { const when = new Date(v.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), tags = v.tags || [];
+  return `<div class="fl-vrow apm-row" data-n="${v.n}"><span class="apm-main"><span class="apm-top"><b>Ver. 0.${v.n}</b>${v.milestone ? `<span class="apm-star" title="Milestone">${ico('star', 14)}</span>` : ''}<small class="faint">${esc(when)} · ${flSize(v.size) || '0 KB'} · ${v.files} file${v.files === 1 ? '' : 's'}</small></span>
+    ${v.label ? `<span class="apm-label">${esc(v.label)}</span>` : ''}<span class="apm-tags">${tags.map((t, i) => `<span class="apm-tag">${ico('tag', 11)} ${esc(t)}<button class="apm-tx" data-act="apm-untag" data-k="${v.n}" data-i="${i}" title="Remove tag ${esc(t)}" aria-label="Remove tag ${esc(t)}">${ico('x', 11)}</button></span>`).join('')}</span></span>
+    <span class="apm-acts"><button class="btn sm" data-act="apm-label" data-k="${v.n}">${ico('edit', 13)} ${v.label ? 'Rename' : 'Add label'}</button><button class="btn sm ${v.milestone ? 'primary' : ''}" data-act="apm-ms" data-k="${v.n}" aria-pressed="${!!v.milestone}">${ico('star', 13)} Milestone</button><button class="btn sm" data-act="apm-tag" data-k="${v.n}">${ico('tag', 13)} Add tag</button><button class="btn sm" data-act="apm-restore" data-k="${v.n}">${ico('down', 13)} Restore</button></span></div>`; }
+function apmHTML() { const A = UI.apmV; if (!A || A.file !== UI.flVersOf) return ''; const fl = A.id ? apmFilter(A.id) : 'all', all = [...(A.list || [])].reverse(), rows = fl === 'ms' ? all.filter(v => v.milestone) : all;
+  return `<div class="apm-bar"><button class="btn primary sm" data-act="apm-now" ${A.busy ? 'disabled' : ''}>${ico('plus', 13)} ${A.busy ? 'Saving…' : 'Save a version now'}</button><span class="grow"></span><span class="apm-seg" role="group" aria-label="Show"><button class="btn sm ${fl === 'ms' ? 'primary' : ''}" data-act="apm-filter" data-k="ms">${ico('star', 13)} Milestones</button><button class="btn sm ${fl === 'all' ? 'primary' : ''}" data-act="apm-filter" data-k="all">All</button></span></div>
+    ${A.msg ? `<div class="apm-msg"><span>${ico('check', 14)} Restored to <b>${esc(A.msg)}</b></span><button class="btn sm" data-act="apm-open" data-k="1">${ico('folder', 13)} Open folder</button></div>` : ''}${A.err ? `<p class="faint small">${esc(A.err)}</p>` : ''}
+    <div class="fl-vlist apm-list">${A.list === null ? '<p class="faint">Loading…</p>' : rows.length ? rows.map(apmRowHTML).join('') : all.length ? '<p class="faint">No milestones yet. Star a version to find it here.</p>' : '<p class="faint">No versions yet. Every save in FL Studio makes one.</p>'}</div>`; }
+function flVersHTML() { const f = UI.flVersOf, r = flPVOf(f), name = String(f || '').split(/[\\/]/).pop().replace(/\.(flp|zip)$/i, ''), apm = apmOn() && /\.flp$/i.test(f || '');
+  if (apm && (!UI.apmV || UI.apmV.file !== f)) { UI.apmV = { file: f, id: '', list: null, msg: '' }; setTimeout(() => apmLoad(f), 0); }
+  const old = r && r.hist.length ? `<div class="fl-vlist">${[...r.hist].reverse().map((h, i) => `<div class="fl-vrow"><b>${flPVName(h.v)}</b><span>${esc(h.what)}<small class="faint"> · ${esc(new Date(h.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}${h.size ? ' · ' + flSize(h.size) : ''}</small></span>${h.key ? `<button class="btn sm" data-act="fl-vdl" data-k="${r.hist.length - 1 - i}">${ico('down', 13)} Download</button>` : ''}</div>`).join('')}</div>` : '';
+  if (apm) return `<h2>Versions of ${esc(name)}</h2><p class="faint small" style="margin:0">Compass Music Player keeps a version every time FL Studio saves this project. Restoring puts a copy in a new folder and never replaces your project.</p>${apmHTML()}${old ? `<h3 class="apm-h3">Older history</h3><p class="faint small" style="margin:0">Now at <b>${r ? flPVName(r.v) : flPVName(1)}</b>. Old versions saved when you renamed the project are kept in your Compass cloud.</p>${old}` : ''}`;
+  return `<h2>Versions of ${esc(name)}</h2><p class="faint small" style="margin:0">Now at <b>${r ? flPVName(r.v) : flPVName(1)}</b>. Old versions saved when you renamed the project are kept in your Compass cloud.</p>${old || '<div class="fl-vlist"><p class="faint">No versions yet.</p></div>'}`; }
+async function apmAct(k, el) { const A = UI.apmV; if (!A || !apmOn()) return; const n = +(el.dataset.k), v = (A.list || []).find(x => x.n === n), api = tpDesktop.apm, again = () => apmLoad(A.file);
+  try {
+    if (k === 'filter') { (S.apmFilter = S.apmFilter || {})[A.id] = el.dataset.k; save(); openModal('flvers'); return; }
+    if (k === 'open') { if (A.msg) apmUnwrap(await api.openFolder(A.msgDir || A.msg)); return; }
+    if (k === 'now') { const before = (A.list || []).length; A.busy = true; A.msg = ''; openModal('flvers'); apmUnwrap(await api.snapshotNow(A.file));
+      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 250)); const l = apmUnwrap(await api.list(A.id)) || []; if (l.length > before) break; } A.busy = false; return again(); }
+    if (!v) return;
+    if (k === 'label') { const t = await askText('Label for Ver. 0.' + n, v.label || '', 200, { text: 'A short name so you can find this version again.' }); if (t != null) apmUnwrap(await api.setMeta(A.id, n, { label: String(t).trim() })); }
+    else if (k === 'ms') apmUnwrap(await api.setMeta(A.id, n, { milestone: !v.milestone }));
+    else if (k === 'tag') { const t = await askText('Add a tag to Ver. 0.' + n, '', 40); const s = t == null ? '' : String(t).trim(); if (s && !(v.tags || []).includes(s)) apmUnwrap(await api.setMeta(A.id, n, { tags: [...(v.tags || []), s] })); }
+    else if (k === 'untag') apmUnwrap(await api.setMeta(A.id, n, { tags: (v.tags || []).filter((t, i) => i !== +el.dataset.i) }));
+    else if (k === 'restore') { const d = await askText('Restore Ver. 0.' + n + ' into which folder?', apmDir(A.file), 500, { text: 'A new folder is made there. Your project is not changed.' }); if (d == null || !String(d).trim()) return;
+      const out = apmUnwrap(await api.restore(A.id, n, String(d).trim())); A.msg = out; }
+  } catch (e) { A.busy = false; A.err = String(e.message || e); toast(A.err); }
+  if (!UI.modal || UI.modal.kind !== 'flvers') openModal('flvers'); return again(); }
 async function flVerDownload(i) { const r = flPVOf(UI.flVersOf), h = r && r.hist[+i], C = CLD(); if (!h || !h.key) return; if (!C) return toast('Sign in to your Compass account to download it.');
   toast('Downloading ' + (h.name || 'the old version') + '…'); const g = await C.get(h.key).catch(() => null); if (!g || !g.ok) return toast("Couldn't download it from your Compass cloud.");
   const f = window.tpDesktop && tpDesktop.saveToDownloads ? await tpDesktop.saveToDownloads((h.name || 'Project') + ' (' + flPVName(h.v) + ').zip', g.data) : null; toast(f ? 'Saved in Downloads' : "Couldn't save it"); }
@@ -24520,6 +24558,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'fl-newpkg': flNewPkg(); break;
     case 'fl-vers': UI.flVersOf = k; openModal('flvers'); break;
     case 'fl-vdl': flVerDownload(k); break;
+    case 'apm-now': case 'apm-label': case 'apm-ms': case 'apm-tag': case 'apm-untag': case 'apm-restore': case 'apm-filter': case 'apm-open': apmAct(a.slice(4), el); break;
     case 'flset': if (window.tpDesktop && tpDesktop.flCare) { if (!UI.dawScan && tpDesktop.daw) { UI.dawScan = 'busy'; tpDesktop.daw.scan().then(r => { UI.dawScan = r || {}; if (UI.modal && UI.modal.kind === 'flset') openModal('flset'); }).catch(() => { UI.dawScan = {}; }); } openModal('flset'); } else toast(FL_NEEDS); break;
     case 'flset-mode': S.flVerMode = ['ask', 'project', 'forward'].includes(k) ? k : 'ask'; save(); openModal('flset'); break;
     case 'flset-crash': S.flCrashOff = !S.flCrashOff; save(); openModal('flset'); toast(S.flCrashOff ? 'Crash recovery is off' : 'Crash recovery is on'); break;

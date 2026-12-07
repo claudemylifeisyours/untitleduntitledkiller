@@ -27,6 +27,8 @@ function register(ipcMain, h) { // h: { root: Documents\Compass\APM, debounceMs?
   ipcMain.handle('apm:get', wrap((id, n) => st.get(id, n)));
   ipcMain.handle('apm:setMeta', wrap((id, n, m) => st.setMeta(id, n, m)));
   ipcMain.handle('apm:restore', wrap((id, n, dest) => { if (!G.localPathOk(dest)) throw new Error('bad folder'); return st.restore(id, n, dest); }));
+  ipcMain.handle('apm:idOf', wrap(file => { if (!G.localPathOk(file)) throw new Error('bad file'); return pid(file); }));
+  ipcMain.handle('apm:openFolder', wrap(async dir => { if (!G.localPathOk(dir) || !fs.existsSync(dir)) throw new Error('That folder is gone'); const err = await require('electron').shell.openPath(dir); if (err) throw new Error(err); return true; }));
   ipcMain.handle('apm:usage', wrap(() => st.usage()));
   ipcMain.handle('apm:snapshotNow', wrap(file => { if (!G.projOk(file, 'fl') || !fs.existsSync(file)) throw new Error('That project file is gone'); run(file); return pid(file); }));
   return { onSave, projectId: pid };
