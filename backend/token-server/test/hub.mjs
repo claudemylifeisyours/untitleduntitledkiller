@@ -93,6 +93,8 @@ ok('sec: bad args are refused', (await api(A, '/v1/hub/cmd', { body: { device: P
 ok('sec: unknown commands are refused', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'exec', args: { file: 'C:/x.exe' } } })).s === 400);
 ok('sec: a phone cannot be asked to open a DAW project', (await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'daw-open', args: { trackId: 't1' } } })).s === 400);
 ok('daw-open goes to the desktop', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'daw-open', args: { trackId: 't1' } } })).s === 200 && (await api(A, `/v1/hub?device=${PC}`)).j.cmds[0].args.trackId === 't1');
+ok('daw-launch (phone Launcher: a DAW on its own) goes to the desktop', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'daw-launch', args: { daw: 'fl' } } })).s === 200);
+ok('daw-launch refuses a bad DAW id and a phone target', cleanArgs('daw-launch', { daw: '../x' }) === null && (await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'daw-launch', args: { daw: 'fl' } } })).s === 400);
 ok('cloudset: sec: a phone cannot be asked to turn on a cloud library', (await api(A, '/v1/hub/cmd', { body: { device: PC, to: PH, cmd: 'cloud-on' } })).s === 400);
 ok('cloudset: cloud-on goes to the desktop', (await api(A, '/v1/hub/cmd', { body: { device: PH, to: PC, cmd: 'cloud-on', args: { x: 1 } } })).s === 200 && (await api(A, `/v1/hub?device=${PC}`)).j.cmds.some(c => c.cmd === 'cloud-on' && !Object.keys(c.args).length));
 ok('sec: a device cannot command itself', (await api(A, '/v1/hub/cmd', { body: { device: PC, to: PC, cmd: 'pause' } })).s === 404);

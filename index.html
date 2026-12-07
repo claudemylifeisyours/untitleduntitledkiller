@@ -6325,6 +6325,7 @@ async function hubCmd(ev) { const a = { ...(ev.args || {}), from: ev.from }, fro
     case 'daw-open': { const t = trk(a.trackId), m = t && mainLink(t); if (!t) return toast(from + ' asked to open a song that is not on this computer');
       if (isVerifiedRO(ownerCol(t))) return toast("Store albums do not have project files"); if (!m) return toast(dispTitle(t) + ' has no linked project to open');
       toast('Opening ' + dispTitle(t) + ' for ' + from); act('proj-open', { dataset: { id: t.id, k: String(m[0]) } }); break; } // the Launcher's own path: tp-proj-open checks the file and the DAW
+    case 'daw-launch': if (!DAWS.some(d => d[0] === a.daw)) return toast(from + ' asked for a DAW this computer does not know'); toast('Opening ' + (DAWS.find(d => d[0] === a.daw) || [, a.daw])[1] + ' for ' + from); act('daw-open', { dataset: { k: a.daw } }); break; /* the phone's Launcher: the DAW on its own, the Launcher's own path */
     case 'file-req': HUB.files = HUB.files.then(() => hubSendFile(ev)).catch(() => {}); break;
     case 'cloud-on': if (!(S.cloud && S.cloud.on) && !(await cloudSetPull())) { S.cloud = { ...(S.cloud || {}), on: true, asked: true, scope: S.cloud && S.cloud.scope === 'all' ? 'all' : 'pick' }; save(); cloudSetPut(); cloudStart(); cloudSync(true); cloudPaint(); toast('The cloud library was turned on from ' + from + '.'); } break; /* bh-cloudset */
   } }

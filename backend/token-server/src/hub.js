@@ -36,9 +36,9 @@ export const KINDS = ['desktop', 'phone', 'web', 'tv'];
 /* TV platforms we ship on: key -> label. Add a line here for a new one (e.g. tizen: 'Samsung TV'); nothing else changes. */
 export const PLATFORMS = { firetv: 'Fire TV' };
 const OS_LABEL = { windows: 'Windows', mac: 'Mac', linux: 'Linux', chromeos: 'ChromeOS', ios: 'iPhone', android: 'Android' };
-export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'file-req', 'file-ready', 'cloud-on', 'send-ready', 'handoff-ack', 'view'];
+export const CMDS = ['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer', 'daw-open', 'daw-launch', 'file-req', 'file-ready', 'cloud-on', 'send-ready', 'handoff-ack', 'view'];
 /* what a TV may not send (besides every play command); it may still answer a transfer (handoff-ack) */
-const TV_NO = new Set(['daw-open', 'file-req', 'cloud-on', 'send-ready', 'view']);
+const TV_NO = new Set(['daw-open', 'daw-launch', 'file-req', 'cloud-on', 'send-ready', 'view']);
 export const VIEWS = ['cover', '3d']; /* what a TV's CD Player screen shows: the flat cover art or the 3D model */
 const PLAY_CMDS = new Set(['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer']);
 /* bh-connect3: with Playback sync off a device is out of the hub, except these (songs only on your computer, and the cloud setting) */
@@ -82,6 +82,7 @@ export function cleanArgs(cmd, a) {
     case 'volume': { const v = num(a.volume, 0, 1); return v == null ? null : { volume: v, ...(a.muted != null ? { muted: a.muted === true } : {}) }; }
     case 'repeat': return REPEAT.includes(a.mode) ? { mode: a.mode } : null;
     case 'daw-open': return tid(a.trackId) ? { trackId: a.trackId } : null;
+    case 'daw-launch': return typeof a.daw === 'string' && /^[a-z0-9]{1,20}$/.test(a.daw) ? { daw: a.daw } : null; /* the phone's Launcher: open a DAW on its own */
     case 'file-req': return tid(a.key) ? { key: a.key } : null;
     case 'send-ready': return /^[A-Za-z0-9_-]{8,64}$/.test(String(a.id || '')) ? { id: a.id } : null; /* bh-sendphone: a song is waiting for you */
     case 'cloud-on': return {}; /* bh-cloudset: the web asks the computer to turn its cloud library on (the account setting is saved first) */
@@ -129,10 +130,10 @@ export class Hub {
     if (!ALWAYS.has(cmd) && this.devices[from].sync === false) return { error: [400, 'Playback sync is off on this device'] };
     if (!ALWAYS.has(cmd) && T.sync === false) return { error: [409, 'Playback sync is off on that device'] };
     if (PLAY_CMDS.has(cmd) && !T.canPlay) return { error: [400, "This device cannot play music"] };
-    if ((cmd === 'daw-open' || cmd === 'file-req' || cmd === 'cloud-on') && T.kind !== 'desktop') return { error: [400, 'Only the desktop app can do that'] };
+    if ((cmd === 'daw-open' || cmd === 'daw-launch' || cmd === 'file-req' || cmd === 'cloud-on') && T.kind !== 'desktop') return { error: [400, 'Only the desktop app can do that'] };
     if (cmd === 'view' && T.kind !== 'tv') return { error: [400, 'Only a TV has that'] };
     if (cmd === 'send-ready' && T.kind === 'desktop') return { error: [400, 'Songs are sent to a phone or browser'] };
-    if (cmd === 'daw-open' && !T.canOpenDaw) return { error: [400, "This computer cannot open projects"] };
+    if ((cmd === 'daw-open' || cmd === 'daw-launch') && !T.canOpenDaw) return { error: [400, "This computer cannot open projects"] };
     if (!this.online(to)) return { error: [409, 'This device is offline'] };
     const now = this.io.now(); this.devices[from].seen = now;
     const ev = { t: 'cmd', id: crypto.randomUUID(), from, fromName: this.devices[from].name, cmd, args, at: now };
