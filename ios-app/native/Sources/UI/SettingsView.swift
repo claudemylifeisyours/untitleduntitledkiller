@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var moving = false
     @State private var confirmSignOut = false
     @AppStorage("haptics") private var haptics = true
+    @State private var darkIcon = UIApplication.shared.alternateIconName == "AppIconDark"
     @ObservedObject private var hub = Hub.shared
     var body: some View {
         NavigationStack {
@@ -20,6 +21,10 @@ struct SettingsView: View {
                     Toggle("Match the iPhone", isOn: $themes.auto)
                     Toggle("Dark mode", isOn: $themes.dark).disabled(themes.auto)
                     Toggle("Haptics", isOn: $haptics)
+                    // the Home Screen icon (owner): iOS shows the built-in dark icon only when the Home Screen's icons are set to Dark
+                    Toggle("Dark app icon", isOn: Binding<Bool>(get: { darkIcon }, set: { on in
+                        UIApplication.shared.setAlternateIconName(on ? "AppIconDark" : nil) { e in if e == nil { darkIcon = on } }
+                    }))
                 }
                 .listRowBackground(t.panel2)
                 Section { ProjectsSetting() } header: { Text("Projects") }
