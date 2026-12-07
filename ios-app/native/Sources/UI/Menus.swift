@@ -81,7 +81,9 @@ struct CompassSheet<Content: View>: View {
     @Environment(\.theme) private var t
     var body: some View {
         ScrollView { VStack(spacing: 0) { content }.padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 30) }
-            .background(t.panel.ignoresSafeArea())
+            // the sheet's own background only: a second panel here stopped short of the sheet's edges in a part-way sheet
+            // (owner, Dec 7: a lighter box inside the menu)
+            .modifier(SheetBackground())
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(24)
             .environment(\.theme, t)
