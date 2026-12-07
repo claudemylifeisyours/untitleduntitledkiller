@@ -119,6 +119,8 @@ struct TrackMenu: View {
     @State private var notes = false
     /// Swiping the menu up shows every option (owner, Dec 7); the compact menu opens part way.
     @State private var detent: PresentationDetent = .fraction(0.7)
+    /// Screenshots only: open already swiped up.
+    var demoMore = false
 
     /// compacted (owner, Dec 7: "menus are too convoluted on mobile"): Share holds the link, Messages, Snippet
     /// and Export; the rarer actions fold under More options; the editor is cut for now (owner: revisit later).
@@ -197,6 +199,7 @@ struct TrackMenu: View {
         .presentationDetents([.fraction(0.7), .large], selection: $detent)
         .onChange(of: detent) { _, d in withAnimation(.easeOut(duration: 0.2)) { moreOpen = d == .large } }
         .onChange(of: moreOpen) { _, o in if o { detent = .large } }
+        .onAppear { if demoMore { moreOpen = true } }
         .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }

@@ -13,6 +13,7 @@ struct AlbumView: View {
     @State private var art: URL?
     @State private var refreshed = 0
     @State private var menuFor: Track?
+    @State private var demoMore = false
     @State private var ownedMenu: (Int, String)?
     @State private var showMenu = false
     @State private var recording = false
@@ -196,7 +197,9 @@ struct AlbumView: View {
         .onDisappear { Wash.shared.open(nil) }
         // pull down: the latest from the cloud (songs, details, the cover and the saved CD and vinyl) made on other devices (owner, Dec 7)
         .refreshable { CaseModels.shared.forget(ref); await lib.load(); refreshed += 1 }
-        .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet().menuDetents() }
+        .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art, demoMore: demoMore).compassSheet().menuDetents() }
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openMenu)) { n in // screenshots only
+            demoMore = n.object as? Bool ?? false; menuFor = col?.tracks.first.flatMap { lib.track($0) } }
         .alert("Rename disc", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Disc name", text: $discName)
             Button("Save") { if let d = renaming, let c = col { Task { await lib.apply(["op": "renameDisc", "colId": c.id, "discId": d.id, "name": discName.trimmingCharacters(in: .whitespaces)]) } }; renaming = nil }

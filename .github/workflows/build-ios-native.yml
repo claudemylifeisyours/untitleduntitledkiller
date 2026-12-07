@@ -27,6 +27,10 @@ on:
         description: 'Mac runner for the build, upload and screenshots (macos-26, or macos-15-intel when 26 has no capacity)'
         required: false
         default: 'macos-26'
+      only:
+        description: 'Only these screens (space between), e.g. menu menumore library'
+        required: false
+        default: ''
       args:
         description: 'Extra launch arguments for the screenshots (e.g. -lib.covers CD shows every card as a CD case)'
         required: false
@@ -197,6 +201,7 @@ jobs:
           DEVICE: ${{ inputs.device || 'iPhone 17 Pro Max' }}
           STYLES: ${{ inputs.styles || 'Movie' }}
           ARGS: ${{ inputs.args }}
+          SCREENS: ${{ inputs.only }}
         run: |
           set -x
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os
@@ -215,7 +220,7 @@ jobs:
           for mode in dark light; do
             [ $mode = dark ] && D=YES || D=NO
             xcrun simctl ui "$UDID" appearance $mode || true
-            for s in signin setup library album covers project player settings; do
+            for s in ${SCREENS:-signin setup library album covers project player settings}; do
               xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
               xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoStyle "$st" -demoScreen $s $ARGS
               sleep $([ $s = player ] && echo 15 || echo 12)

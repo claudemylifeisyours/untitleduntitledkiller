@@ -6,8 +6,8 @@ import UIKit
 /// covers, generated tones), so every screen can be shown in light and dark.
 ///  - `-demoDark YES|NO` picks dark or light.
 ///  - `-demoStyle Movie|Crystal|Classic` picks the theme.
-///  - `-demoScreen library|player|signin|setup|album|project|covers|settings` picks the screen (album: a local album's page; project: a
-///    project's page; covers: the album page's Cover window).
+///  - `-demoScreen library|player|signin|setup|album|project|covers|settings|menu|menumore` picks the screen (album: a local album's
+///    page; project: a project's page; covers: the album page's Cover window; menu: a project song's menu; menumore: that menu swiped up).
 /// Nothing here runs in a normal launch.
 @MainActor enum DemoMode {
     static var on: Bool { UserDefaults.standard.bool(forKey: "demo") }
@@ -23,6 +23,8 @@ import UIKit
     static let openLauncher = Notification.Name("demo.openLauncher")
     /// The album page's cover opens its Cover window when this is posted.
     static let openCovers = Notification.Name("demo.openCovers")
+    /// The page opens its first song's menu when this is posted (the object is true for the swiped-up menu).
+    static let openMenu = Notification.Name("demo.openMenu")
 
     static func setUp() {
         guard on else { return }
@@ -40,11 +42,13 @@ import UIKit
         }
         Auth.shared.useWithoutAccount()
         seed()
-        if screen == "album" || screen == "project" || (screen == "covers" && !UserDefaults.standard.bool(forKey: "demoPanel")) {
-            let id = screen == "project" ? "demoproj0" : "demo0album"
+        let menu = screen == "menu" || screen == "menumore"
+        if screen == "album" || screen == "project" || menu || (screen == "covers" && !UserDefaults.standard.bool(forKey: "demoPanel")) {
+            let id = screen == "project" || menu ? "demoproj0" : "demo0album"
             Task {
                 try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: openAlbum, object: id)
                 if screen == "covers" { try? await Task.sleep(for: .seconds(1.2)); NotificationCenter.default.post(name: openCovers, object: id) }
+                if menu { try? await Task.sleep(for: .seconds(1.2)); NotificationCenter.default.post(name: openMenu, object: screen == "menumore") }
             }
         }
         if UserDefaults.standard.bool(forKey: "demoPanel"), screen == "library" || screen == "covers" {
