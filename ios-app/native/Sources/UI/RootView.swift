@@ -85,7 +85,7 @@ struct RootView: View {
                             .onChanged { v in
                                 // on the art only a sideways drag is the art's (turning the case, the next song); a downward
                                 // pull closes the player from anywhere on it (owner, Dec 7)
-                                if dragFromArt == nil { dragFromArt = artFrame.contains(v.startLocation) && abs(v.translation.width) > abs(v.translation.height) }
+                                if dragFromArt == nil { dragFromArt = abs(v.translation.width) > abs(v.translation.height) } // one way per drag: sideways never pulls, a pull never slides (owner)
                                 if dragFromArt == true { return }
                                 if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height }
                             }
