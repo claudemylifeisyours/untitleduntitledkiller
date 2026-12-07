@@ -503,6 +503,13 @@ struct DevicesSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Play on").font(.compass(22, .bold)).foregroundStyle(t.ink)
+            // Playback sync can be switched here at any time (owner, Dec 7)
+            Toggle(isOn: Binding<Bool>(get: { hub.syncOn }, set: { hub.setSync($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Playback sync").font(.compass(17, .bold)).foregroundStyle(t.ink)
+                    Text(hub.sessionOff ? "Off until you close the app" : "See and control what your devices play").font(.compass(14)).foregroundStyle(t.ink3)
+                }
+            }.tint(t.accent)
             if hub.syncOn {
                 row("iphone", "This iPhone", "Phone", hub.remote == nil) { Task { await hub.transfer(to: nil) }; dismiss() }
                 ForEach(others) { d in
@@ -512,8 +519,7 @@ struct DevicesSheet: View {
                     Text("No other device is online. Open Compass Music Player on another device signed in to this account.").font(.compass(16)).foregroundStyle(t.ink3)
                 }
             } else {
-                Text("Playback sync is off. Turn it on to see and control what your other devices play.").font(.compass(16)).foregroundStyle(t.ink3)
-                Button { hub.setSync(true) } label: { Text("Turn on").font(.compass(17, .bold)).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.key(48, silver: true))
+                Text("Playback sync is off: this iPhone plays on its own.").font(.compass(16)).foregroundStyle(t.ink3)
             }
             Spacer(minLength: 0)
         }

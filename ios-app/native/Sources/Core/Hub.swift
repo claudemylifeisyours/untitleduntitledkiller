@@ -52,8 +52,13 @@ import Combine
     @Published private(set) var remote: Remote?
     /// A short plain message for the player to show (a command that failed, a move that began).
     @Published var toast: String?
-    /// Playback sync (Settings), off until turned on, as on the web app.
-    @Published private(set) var syncOn: Bool = UserDefaults.standard.bool(forKey: "hub.sync")
+    /// Playback sync, on by default (owner, Dec 7: "exactly how Spotify handles it"). Playing on your own when another device
+    /// plays turns it off for this session only (`sessionOff`); the switch in Settings and in the player's devices sheet keeps it.
+    @Published private(set) var syncOn: Bool = (UserDefaults.standard.object(forKey: "hub.sync") as? Bool) ?? true
+    @Published private(set) var sessionOff = false
+    /// A song was started here while another device plays: ask where it should play (Spotify's way).
+    struct Ask: Identifiable { let id = UUID(); var items: [QueueItem]; var index: Int; var shuffled: Bool; var device: Device }
+    @Published var ask: Ask?
     private var rawState: RState?
     private var seenSnapshot = false
     private var skew: Double = 0
@@ -210,8 +215,10 @@ import Combine
 
     // MARK: Playback sync (the Settings switch)
 
-    func setSync(_ on: Bool) {
-        UserDefaults.standard.set(on, forKey: "hub.sync")
+    /// session: only until the app is closed (the "Play on this iPhone" answer); the stored choice stays as it was.
+    func setSync(_ on: Bool, session: Bool = false) {
+        if !session { UserDefaults.standard.set(on, forKey: "hub.sync") }
+        sessionOff = session && !on
         syncOn = on
         if !on { target = nil; endHandoff() }
         refreshRemote()
@@ -255,8 +262,13 @@ import Combine
     }
 
     /// A new song or album started while another device plays (or was picked): it plays there, as on the web app.
-    func routePlay(_ items: [QueueItem], at i: Int) -> Bool {
+    func routePlay(_ items: [QueueItem], at i: Int, shuffled: Bool = false) -> Bool {
         guard !applying, syncOn, items.indices.contains(i) else { return false }
+        // another device is playing and none was picked here: ask, as Spotify does (play there, or here on its own)
+        if let r = remote, target != r.device.id {
+            ask = Ask(items: items, index: i, shuffled: shuffled, device: r.device)
+            return true
+        }
         var dest: Device? = remote?.device
         if dest == nil, let t = target { dest = devices.first { $0.id == t && $0.online && $0.canPlay && $0.sync } }
         guard let d = dest else { return false }
@@ -273,6 +285,18 @@ import Combine
         if let t = it.trackId { return t }
         if it.release != nil { return it.id }
         return nil
+    }
+
+    /// The answer to `ask`: play it on the device already playing.
+    func playThere(_ a: Ask) {
+        ask = nil; target = a.device.id
+        _ = routePlay(a.items, at: a.index, shuffled: a.shuffled)
+    }
+    /// The answer to `ask`: play it here, on its own. Playback sync is off until the app is closed.
+    func playHere(_ a: Ask) {
+        ask = nil
+        setSync(false, session: true)
+        Player.shared.play(a.items, at: a.index, shuffled: a.shuffled)
     }
 
     /// Moves what plays to another device (or, with a nil device, brings it back to this phone).
@@ -547,7 +571,6 @@ import Combine
 
     /// Opens the song's DAW project on the computer. Throws with a plain reason when no computer can do it.
     func openInDAW(trackId: String) async throws -> String {
-        if !syncOn { throw API.Failure(message: "Turn on Playback sync in Settings to open projects on your computer.", status: 0) }
         if computer == nil { await refresh() }
         guard let pc = computer else {
             throw API.Failure(message: "Open Compass Music Player on your computer, signed in to this account, to open the project there.", status: 0)

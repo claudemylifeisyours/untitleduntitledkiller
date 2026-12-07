@@ -9,6 +9,7 @@ struct RootView: View {
     // whether a song is loaded matters for the layout (hasSong); MiniPlayer and PlayerView observe Player themselves.
     @EnvironmentObject private var library: Library
     @ObservedObject private var migration = LocalMigration.shared
+    @ObservedObject private var hub = Hub.shared // Compass Connect: where a song plays while another device plays
     @Environment(\.theme) private var t
     @State private var messages = false
     @State private var launcher = false
@@ -116,6 +117,12 @@ struct RootView: View {
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }) }
         .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
+        // a song started here while another device plays: there, or here on its own (Spotify's way; owner, Dec 7)
+        .confirmationDialog(hub.ask.map { "\($0.device.name) is playing" } ?? "", isPresented: Binding(get: { hub.ask != nil }, set: { if !$0 { hub.ask = nil } }), titleVisibility: .visible, presenting: hub.ask) { a in
+            Button("Play on \(a.device.name)") { hub.playThere(a) }
+            Button("Play on this iPhone") { hub.playHere(a) }
+            Button("Cancel", role: .cancel) { hub.ask = nil }
+        } message: { _ in Text("Play on this iPhone turns Playback sync off until you close the app. Turn it back on in the player.") }
         // signed in from guest mode with music on this iPhone: "Move your music to your account?"
         .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
         // the song that plays (Crystal: its cover's colours fill the screen)

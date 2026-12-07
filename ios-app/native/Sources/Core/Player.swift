@@ -116,7 +116,7 @@ struct QueueItem: Identifiable, Equatable {
     // MARK: queue
 
     func play(_ items: [QueueItem], at i: Int = 0, shuffled: Bool = false) {
-        if Hub.shared.routePlay(items, at: i) { return } // another device is the one playing: it plays there (Compass Connect)
+        if Hub.shared.routePlay(items, at: i, shuffled: shuffled) { return } // another device is the one playing: it plays there (Compass Connect)
         queue = items; shuffle = shuffled; makeOrder(start: i)
         load(shuffled ? order.first ?? i : i)
     }
