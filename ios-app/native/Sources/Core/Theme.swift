@@ -715,7 +715,11 @@ func clock(_ s: Double) -> String {
 /// A sheet's own background: the solid desktop panel, so iOS 26's frosted sheet glass never shows (owner: no frosting).
 struct SheetBackground: ViewModifier {
     @Environment(\.theme) private var t
-    func body(content: Content) -> some View { content.toggleStyle(.compass).presentationBackground(t.clear ? t.solid : t.panel) } // sheets don't always carry the app's switch style
+    // Crystal: the theme's own wash from the album under the sheet, as on the pages (owner, Dec 7: sheets stayed navy)
+    func body(content: Content) -> some View {
+        content.toggleStyle(.compass) // sheets don't always carry the app's switch style
+            .presentationBackground { if t.clear { ZStack { t.solid; t.ground } } else { t.panel } }
+    }
 }
 extension View { func compassSheet() -> some View { modifier(SheetBackground()) } }
 /// Menus open at half the screen and snap there; pulled up, they go full height (owner).
