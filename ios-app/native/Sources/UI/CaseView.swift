@@ -32,7 +32,7 @@ struct AlbumArt3D: View {
         ZStack {
             if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
             else {
-                Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
+                Cover(url: art).aspectRatio(1, contentMode: .fit).frame(maxWidth: 268, maxHeight: 268).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
                     .contentShape(Rectangle())
