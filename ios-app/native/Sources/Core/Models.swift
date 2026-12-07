@@ -36,7 +36,9 @@ struct Col: Decodable, Identifiable, Hashable {
     var pinned: Bool?
     var archived: Bool?
     var parent: String?        // the folder it is in
-    var kids: [String]         // a folder's projects
+    var kids: [String]         // a folder's projects (and, in an album folder, digital albums as o:<release>)
+    /// What an album folder holds (owner, Dec 7): project, digital (Store albums, kids o:<release>) or local. nil on older folders.
+    var fold: String?
     var created: Double?
     var targetDate: String?
     var desc: String?
@@ -113,6 +115,7 @@ struct Col: Decodable, Identifiable, Hashable {
         archived = try? c.decode(Bool.self, forKey: .archived)
         parent = try? c.decode(String.self, forKey: .parent)
         kids = (try? c.decode([String].self, forKey: .kids)) ?? []
+        fold = try? c.decode(String.self, forKey: .fold)
         created = try? c.decode(Double.self, forKey: .created)
         vinyl3d = (try? c.decode(String.self, forKey: .vinyl3d)) ?? (try? c.decode(Double.self, forKey: .vinyl3d)).map { String($0) }
         mainFmt = try? c.decode(String.self, forKey: .mainFmt)
@@ -130,7 +133,7 @@ struct Col: Decodable, Identifiable, Hashable {
     }
     /// One entry of `covers`: a broken one is skipped, not the whole list.
     private struct FailableCover: Decodable { var item: CoverItem?; init(from d: Decoder) { item = try? CoverItem(from: d) } }
-    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example, cutsHidden, instHidden, actShow }
+    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, fold, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example, cutsHidden, instHidden, actShow }
 }
 
 /// A song in the cloud library. Its file is <id>, or the active version's id (t.ver); the small streaming copy is s:<that>.

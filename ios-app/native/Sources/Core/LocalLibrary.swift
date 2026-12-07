@@ -94,6 +94,10 @@ struct RawLibrary {
     private func list(_ c: Int, _ k: String) -> [String] { (cols[c][k] as? [String]) ?? [] }
     private mutating func setList(_ c: Int, _ k: String, _ v: [String]) { cols[c][k] = v }
     private mutating func drop(_ c: Int, _ id: String, from keys: [String]) { for k in keys { setList(c, k, list(c, k).filter { $0 != id }) } }
+    /// Takes a digital album (o:<release>) out of every folder.
+    private mutating func dropOwned(_ k: String) {
+        for i in cols.indices where Self.isFolder(cols[i]) { setList(i, "kids", list(i, "kids").filter { $0 != k }) }
+    }
     private mutating func unparent(_ c: Int) {
         guard let cid = cols[c]["id"] as? String else { return }
         for i in cols.indices where Self.isFolder(cols[i]) { setList(i, "kids", list(i, "kids").filter { $0 != cid }) }
@@ -143,14 +147,21 @@ struct RawLibrary {
             cols.append(col)
             // made by dropping one project on another: both go in (the server's form)
             if let from = o["from"] as? [String], let f = ci(col["id"]) {
-                for k in from { if let c = ci(k), !Self.isFolder(cols[c]) { unparent(c); setList(f, "kids", list(f, "kids").filter { $0 != k } + [k]); cols[c]["parent"] = col["id"] } }
+                // album folders: a digital album (o:<release>) is no col; it is kept in kids only, in one folder at a time
+                for k in from where k.hasPrefix("o:") { dropOwned(k); setList(f, "kids", list(f, "kids") + [k]) }
+                for k in from where !k.hasPrefix("o:") { if let c = ci(k), !Self.isFolder(cols[c]) { unparent(c); setList(f, "kids", list(f, "kids").filter { $0 != k } + [k]); cols[c]["parent"] = col["id"] } }
             }
         case "moveIntoFolder":
+            if let k = o["colId"] as? String, k.hasPrefix("o:") {
+                guard let f = ci(o["folderId"]), Self.isFolder(cols[f]), !list(f, "kids").contains(k) else { return [] }
+                dropOwned(k); setList(f, "kids", list(f, "kids") + [k]); return []
+            }
             guard let c, let f = ci(o["folderId"]), f != c, Self.isFolder(cols[f]), let colId = cols[c]["id"] as? String else { return [] }
             unparent(c)
             setList(f, "kids", list(f, "kids").filter { $0 != colId } + [colId])
             cols[c]["parent"] = cols[f]["id"]
         case "moveOutOfFolder":
+            if let k = o["colId"] as? String, k.hasPrefix("o:") { dropOwned(k) }
             if let c { unparent(c) }
         case "disbandFolder":
             guard let f = ci(o["folderId"]), Self.isFolder(cols[f]) else { return [] }

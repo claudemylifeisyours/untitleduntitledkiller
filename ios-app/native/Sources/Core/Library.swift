@@ -38,8 +38,25 @@ import SwiftUI
     var projects: [Col] { let inside = Set(folders.flatMap(\.kids)); return cloud.cols.filter { !$0.isFolder && !$0.isLocalAlbum && !$0.offShelf && $0.archived != true && $0.parent == nil && !inside.contains($0.id) && $0.name != Self.convertedName } }
     var folders: [Col] { cloud.cols.filter { $0.isFolder && $0.archived != true } }
     func kids(of f: Col) -> [Col] { f.kids.compactMap(col) }
+    /// Album folders (owner, Dec 7): the digital albums in a folder (kept as o:<release>; owned copies are no cols).
+    func ownedIn(_ f: Col) -> [Owned] { f.kids.filter { $0.hasPrefix("o:") }.compactMap { k in owned.first { "o:" + $0.release == k } } }
+    /// Everything a folder holds: projects or local albums, and digital albums.
+    func members(of f: Col) -> Int { kids(of: f).count + ownedIn(f).count }
+    /// What a folder holds: "project", "digital" or "local" (older folders: what is in them, else mine = local).
+    func foldKind(_ f: Col) -> String {
+        if let k = f.fold, ["project", "digital", "local"].contains(k) { return k }
+        if f.kids.contains(where: { $0.hasPrefix("o:") }) { return "digital" }
+        if kids(of: f).contains(where: { $0.isLocalAlbum }) || f.mine == true { return "local" }
+        return "project"
+    }
+    var projectFolders: [Col] { folders.filter { foldKind($0) == "project" } }
+    var albumFolders: [Col] { folders.filter { foldKind($0) != "project" } }
+    /// Digital albums not in a folder (the Albums shelf shows the rest inside their folders).
+    var ownedOnShelf: [Owned] { let filed = Set(folders.flatMap(\.kids)); return owned.filter { !filed.contains("o:" + $0.release) } }
     /// Local albums on the Albums shelf. A verified one is left out: its owned digital copy is already there (owner: duplicates).
     var localAlbums: [Col] { cloud.cols.filter { $0.isLocalAlbum && $0.archived != true && !$0.verified && !$0.offShelf } }
+    /// Local albums on the shelf itself: not in a folder.
+    var localOnShelf: [Col] { let inside = Set(folders.flatMap(\.kids)); return localAlbums.filter { $0.parent == nil && !inside.contains($0.id) } }
     /// Archived projects and unpublished albums: kept as they were, not edited (the desktop's Archive).
     /// Songs in no project, album or drawer ("Library only" imports): shown on the Songs card (owner: they did not
     /// appear anywhere).
@@ -198,11 +215,11 @@ import SwiftUI
     /// unless Settings keeps empty folders (owner: "emptying a folder should delete it by default").
     func apply(_ ops: [[String: Any]]) async {
         guard !ops.isEmpty else { return }
-        let full = Set(folders.filter { !kids(of: $0).isEmpty }.map(\.id))
+        let full = Set(folders.filter { members(of: $0) > 0 }.map(\.id))
         await applyHere(ops)
         var sent = ops
         if Self.deleteEmptyFolders {
-            let emptied = folders.filter { full.contains($0.id) && kids(of: $0).isEmpty }.map { ["op": "disbandFolder", "folderId": $0.id] as [String: Any] }
+            let emptied = folders.filter { full.contains($0.id) && members(of: $0) == 0 }.map { ["op": "disbandFolder", "folderId": $0.id] as [String: Any] }
             if !emptied.isEmpty { await applyHere(emptied); sent += emptied }
         }
         if guest { return }

@@ -191,22 +191,37 @@ struct LibraryView: View {
     }
 
     /// A project dropped on a project makes a folder of the two; a project dropped on a folder goes into it (owner).
+    /// On the Albums shelf the same, but only like with like (owner, Dec 7): digital albums with digital albums, local
+    /// albums with local albums (the server checks it too).
     private func canJoin(_ a: String, _ b: String) -> Bool {
-        guard shelf.wrappedValue == .projects, let x = shelfItems.first(where: { $0.id == a }), let y = shelfItems.first(where: { $0.id == b }) else { return false }
-        if case .col = x { switch y { case .col, .userFolder: return true; default: return false } }
-        return false
+        guard let x = shelfItems.first(where: { $0.id == a }), let y = shelfItems.first(where: { $0.id == b }) else { return false }
+        if shelf.wrappedValue == .projects {
+            if case .col = x { switch y { case .col, .userFolder: return true; default: return false } }
+            return false
+        }
+        switch (x, y) {
+        case (.owned, .owned): return true
+        case (.owned, .userFolder(let f)): return lib.foldKind(f) == "digital"
+        case (.col(let c), .col(let d)): return c.isLocalAlbum && d.isLocalAlbum
+        case (.col(let c), .userFolder(let f)): return c.isLocalAlbum && lib.foldKind(f) == "local"
+        default: return false
+        }
     }
+    /// The id a shelf item has in a folder's kids: a col id, or o:<release> for a digital album.
+    private func kidId(_ i: LibItem) -> String? { switch i { case .col(let c): c.id; case .owned(let o): "o:" + o.release; default: nil } }
     private func join(_ a: String, _ b: String) {
         let items = shelfItems
-        guard case .col(let x)? = items.first(where: { $0.id == a }), let y = items.first(where: { $0.id == b }) else { return }
+        guard let xi = items.first(where: { $0.id == a }), let x = kidId(xi), let y = items.first(where: { $0.id == b }) else { return }
+        let fold: String = { if case .owned = xi { return "digital" }; if case .col(let c) = xi, c.isLocalAlbum { return "local" }; return "project" }()
         var ops: [[String: Any]] = []
         switch y {
-        case .userFolder(let f): ops = [["op": "moveIntoFolder", "colId": x.id, "folderId": f.id]]
-        case .col(let c):
+        case .userFolder(let f): ops = [["op": "moveIntoFolder", "colId": x, "folderId": f.id]]
+        case .col, .owned:
+            guard let other = kidId(y) else { return }
             let id = Edits.newId()
-            // the desktop's and the web app's own form: the folder is made with the two projects in it, in one change
+            // the desktop's and the web app's own form: the folder is made with the two in it, in one change
             let h = Int.random(in: 0..<360)
-            ops = [["op": "newFolder", "col": ["id": id, "name": "New folder", "h1": h, "h2": (h + 70) % 360, "created": Int(Date().timeIntervalSince1970 * 1000)], "from": [x.id, c.id]]]
+            ops = [["op": "newFolder", "col": ["id": id, "name": "New folder", "h1": h, "h2": (h + 70) % 360, "created": Int(Date().timeIntervalSince1970 * 1000), "fold": fold], "from": [x, other]]]
         default: return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -217,8 +232,10 @@ struct LibraryView: View {
     /// The shelf in the chosen order. Your order: the one you made by hand (new ones first). Otherwise pinned first, then the sort.
     private var shelfItems: [LibItem] {
         var L: [LibItem]
-        if shelf.wrappedValue == .projects { let inside = Set(lib.folders.flatMap(\.kids)); L = sorted(lib.folders.filter { !inside.contains($0.id) }).map { .userFolder($0) } + sorted(lib.projects).map { .col($0) } } // a folder inside another shows there, not here
-        else { L = lib.owned.map { .owned($0) } + sorted(lib.localAlbums).map { .col($0) } }
+        let inside = Set(lib.folders.flatMap(\.kids)) // a folder inside another shows there, not here
+        if shelf.wrappedValue == .projects { L = sorted(lib.projectFolders.filter { !inside.contains($0.id) }).map { .userFolder($0) } + sorted(lib.projects).map { .col($0) } }
+        // album folders (owner, Dec 7): on the Albums shelf, before the albums not in one
+        else { L = sorted(lib.albumFolders.filter { !inside.contains($0.id) }).map { .userFolder($0) } + lib.ownedOnShelf.map { .owned($0) } + sorted(lib.localOnShelf).map { .col($0) } }
         // a listener has no Projects shelf, so Converted by Compass sits with the albums
         if !mode.projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
         if Sort(rawValue: sortRaw) == .custom { L = LibraryOrder.apply(shelfKey, L) }
@@ -430,18 +447,24 @@ struct MergePreview: View {
     @EnvironmentObject private var lib: Library
     @State private var tiles: [FolderTile] = []
     var body: some View {
-        FolderCard(name: name, count: count, unit: "project", tiles: tiles)
+        FolderCard(name: name, count: count, unit: unit, tiles: tiles)
             .task { tiles = await load() }
     }
     private var name: String { if case .userFolder(let f) = under { return "Add to " + f.name }; return "New folder" }
-    private var count: Int { if case .userFolder(let f) = under { return lib.kids(of: f).count + 1 }; return 2 }
+    private var count: Int { if case .userFolder(let f) = under { return lib.members(of: f) + 1 }; return 2 }
+    private var unit: String { switch held { case .owned: "album"; case .col(let c): c.isLocalAlbum ? "album" : "project"; default: "project" } }
     private func load() async -> [FolderTile] {
-        var cols: [Col] = []
-        switch under { case .userFolder(let f): cols = Array(lib.kids(of: f).prefix(3)); case .col(let c): cols = [c]; default: break }
-        if case .col(let h) = held { cols.append(h) }
         var out: [FolderTile] = []
-        for c in cols.prefix(4) { out.append(.art(await lib.coverURL(c))) }
-        return out
+        switch under {
+        case .userFolder(let f):
+            if lib.foldKind(f) == "digital" { out = lib.ownedIn(f).prefix(3).map { .art(lib.coverURL($0)) } }
+            else { for c in lib.kids(of: f).prefix(3) { out.append(.art(await lib.coverURL(c))) } }
+        case .col(let c): out = [.art(await lib.coverURL(c))]
+        case .owned(let o): out = [.art(lib.coverURL(o))]
+        default: break
+        }
+        switch held { case .col(let h): out.append(.art(await lib.coverURL(h))); case .owned(let o): out.append(.art(lib.coverURL(o))); default: break }
+        return Array(out.prefix(4))
     }
 }
 
@@ -511,20 +534,21 @@ struct FolderItemCard: View {
         Group {
             switch kind {
             case .songs(let c): FolderCard(name: c.name, count: c.tracks.count + c.cuts.count + c.inst.count, tiles: tiles)
-            case .projects(let f): FolderCard(name: f.name, count: lib.kids(of: f).count, unit: "project", tiles: tiles, menu: .folder(f.id))
+            case .projects(let f): FolderCard(name: f.name, count: lib.members(of: f), unit: lib.foldKind(f) == "project" ? "project" : "album", tiles: tiles, menu: .folder(f.id))
             case .archive(let L): FolderCard(name: "Archived", count: L.count, unit: "item", tiles: tiles)
             }
         }
         .task(id: key) { tiles = await load() }
     }
     private var key: String {
-        switch kind { case .songs(let c): "s" + c.id + "|\(c.tracks.count)|\(c.cuts.count)|\(c.inst.count)"; case .projects(let f): "p" + f.id + lib.kids(of: f).map(\.id).joined(); case .archive(let L): "a" + L.map(\.id).joined() }
+        switch kind { case .songs(let c): "s" + c.id + "|\(c.tracks.count)|\(c.cuts.count)|\(c.inst.count)"; case .projects(let f): "p" + f.id + f.kids.joined() + "\(lib.owned.count)"; case .archive(let L): "a" + L.map(\.id).joined() }
     }
     private func load() async -> [FolderTile] {
         let cols: [Col]
         switch kind {
         case .songs(let c): return Array(repeating: .audio, count: min(4, c.tracks.count + c.cuts.count + c.inst.count))
         case .projects(let f): cols = lib.kids(of: f)
+            if lib.foldKind(f) == "digital" { return lib.ownedIn(f).prefix(4).map { .art(lib.coverURL($0)) } } // album folder of Store albums
         case .archive(let L): cols = L
         }
         var out: [FolderTile] = []
@@ -572,6 +596,18 @@ struct FolderView: View {
                         FolderItemCard(kind: .projects(f)).contentShape(Rectangle()).onTapGesture { open(.folder(f.id)) }
                             .contextMenu { Button { menu = .folder(f.id) } label: { Label("More…", systemImage: "ellipsis.circle") } }
                     }
+                    // album folders: the digital albums in it (owned copies, kept as o:<release>)
+                    ForEach(ownedItems) { o in
+                        OwnedCard(o: o).contentShape(Rectangle()).onTapGesture { open(.owned(o)) }
+                            .contextMenu {
+                                Button { open(.owned(o)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+                                Button { PlayActions.play(owned: o) } label: { Label("Play", systemImage: "play.fill") }
+                                Button { Player.shared.addToQueue(PlayActions.items(owned: o)) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+                                Divider()
+                                Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": "o:" + o.release]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
+                                Button { menu = .owned(o) } label: { Label("More…", systemImage: "ellipsis.circle") }
+                            }
+                    }
                     ForEach(items.filter { !$0.isFolder }) { c in
                         ColCard(c: c).contentShape(Rectangle()).onTapGesture { open(.col(c.id)) }
                             // hold a card: its menu (owner: menus like every other version); a scroll is never held back
@@ -592,7 +628,7 @@ struct FolderView: View {
                 }
                 if id == Self.songsId {
                     SongsList()
-                } else if items.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
+                } else if items.isEmpty && ownedItems.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : lib.col(id).map { lib.foldKind($0) != "project" } == true ? "No albums in this folder yet." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
             }.padding(.horizontal, 20).padding(.top, 6)
         }
         .background(t.ground.ignoresSafeArea())
@@ -602,6 +638,7 @@ struct FolderView: View {
         .onChange(of: id != Self.archivedId && id != Self.songsId && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
     }
     private var items: [Col] { id == Self.archivedId ? lib.archived : lib.col(id).map { lib.kids(of: $0) } ?? [] }
+    private var ownedItems: [Owned] { id == Self.archivedId || id == Self.songsId ? [] : lib.col(id).map { lib.ownedIn($0) } ?? [] }
 }
 
 /// The verified seal as a picture: a white check on the green seal (in text, a symbol takes one colour, and the check
