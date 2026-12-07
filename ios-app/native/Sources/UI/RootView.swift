@@ -202,7 +202,6 @@ struct MiniPlayer: View {
     var open: () -> Void
     @EnvironmentObject private var p: Player
     @Environment(\.theme) private var t
-    @AppStorage("mini.classic") private var classic = false
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
     /// The waveform's place on screen: a hold that starts there zooms it; a hold on the name opens its page.
@@ -225,7 +224,7 @@ struct MiniPlayer: View {
     private let window: Double = 24
 
     var body: some View {
-        Group { if classic { bar } else { island } }
+        island
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 if scrubbing {
@@ -245,7 +244,7 @@ struct MiniPlayer: View {
                         onName = nameFrame.contains(v.startLocation)
                         Task {
                             try? await Task.sleep(for: .seconds(0.35))
-                            guard touch == started, !moved, !classic else { return }
+                            guard touch == started, !moved else { return }
                             if onName {
                                 // a hold on the song's name: its project or album page (owner)
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -334,39 +333,6 @@ struct MiniPlayer: View {
     /// A song in the Library can be shared (a digital album's song has no link of its own).
     private var shareTrack: Track? { p.current?.trackId.flatMap(lib.track) }
 
-    private var bar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                Cover(url: p.current?.art).frame(width: 42, height: 42).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                names(14.5).frame(maxWidth: .infinity, alignment: .leading)
-                transport(prev: true)
-            }
-            HStack(spacing: 8) {
-                LCD(text: clock(p.time), size: 11)
-                Scrubber(progress: progress, height: 3, knob: 9) { p.seek($0 * p.duration) }
-                LCD(text: clock(p.duration), size: 11)
-            }
-        }
-        .padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 4)
-        .background(t.panel.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(t.line).frame(height: 1) }
-        .padding(.horizontal, -12) // edge to edge, like the desktop's bar
-    }
-
-    private func names(_ size: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(p.current?.title ?? "").font(.compass(size, .bold)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(p.error ?? p.current?.artist ?? "").font(.compass(size - 2)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1).minimumScaleFactor(0.7)
-        }
-    }
-
-    private func transport(prev: Bool) -> some View {
-        HStack(spacing: 6) {
-            if prev { Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44)) }
-            Button { p.toggle() } label: { if p.waiting { ProgressView().controlSize(.small) } else { PlayPauseIcon(playing: p.playing, font: .system(size: 17)) } }.buttonStyle(.key(44, silver: true))
-            Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 15)) }.buttonStyle(.key(44))
-        }
-    }
 }
 
 /// The held island's waveform: zoomed to `window` seconds around `time`, which sits under a fixed needle in the
