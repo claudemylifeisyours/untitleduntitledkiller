@@ -257,6 +257,17 @@ import SwiftUI
         case "moveToCuts": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; if !L.cols[i].cuts.contains(t) { L.cols[i].cuts.append(t) } }
         case "moveToInst": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; L.cols[i].cuts.removeAll { $0 == t }; if !L.cols[i].inst.contains(t) { L.cols[i].inst.append(t) } }
         case "reorder": if let i = ci(op["colId"]), let o = op["order"] as? [String] { L.cols[i].tracks = o }
+        // covers change here at once (they waited for the next load from the server, owner: "saved in realtime")
+        case "addCover", "setCover":
+            if let i = ci(op["colId"]), let id = op["coverId"] as? String {
+                if !L.cols[i].covers.contains(where: { $0.id == id }) { L.cols[i].covers.append(.init(id: id, added: Date().timeIntervalSince1970 * 1000)) }
+                if kind == "setCover" { L.cols[i].cover = id }
+            }
+        case "removeCover":
+            if let i = ci(op["colId"]), let id = op["coverId"] as? String {
+                L.cols[i].covers.removeAll { $0.id == id }
+                if L.cols[i].cover == id { L.cols[i].cover = L.cols[i].covers.last?.id }
+            }
         default: break /* the next load brings the rest */
         }
         cloud = L

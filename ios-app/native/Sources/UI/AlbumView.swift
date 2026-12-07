@@ -153,7 +153,7 @@ struct AlbumView: View {
         .scrollDisabled(listDragging)
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: ref.id) { if let c = col { art = await lib.coverURL(c) } else if let o = owned { art = lib.coverURL(o) } }
+        .task(id: ref.id + "|" + (col?.cover ?? "")) { if let c = col { art = await lib.coverURL(c) } else if let o = owned { art = lib.coverURL(o) } }
         .onChange(of: art) { _, u in Wash.shared.open(u); refreshRows() } // Crystal: the open album's colours lead while it is open
         .onAppear(perform: refreshRows)
         .onChange(of: ref) { _, _ in refreshRows() }

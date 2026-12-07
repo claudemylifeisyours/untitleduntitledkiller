@@ -58,6 +58,7 @@ struct Col: Decodable, Identifiable, Hashable {
     struct CoverItem: Decodable, Hashable {
         var id: String
         var added: Double?
+        init(id: String, added: Double?) { self.id = id; self.added = added }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             id = try c.decode(String.self, forKey: .id); added = try? c.decode(Double.self, forKey: .added)
