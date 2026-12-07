@@ -241,7 +241,7 @@ struct CaseView: UIViewRepresentable {
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
 
     // no clear plastic over the cover anywhere: cards, pages and the player (owner, Dec 7)
-    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = true; c.recIn = recordIn; return c }
+    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = true; c.recIn = recordIn; c.tile = still; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         /// The case only turns on a sideways swipe on its upper half, everywhere.
@@ -260,6 +260,8 @@ struct CaseView: UIViewRepresentable {
         /// tray stay as they are (owner, Dec 7: "front clear, but back tray normal ... nothing obstructing from showing the
         /// cover"). The lid's printed cover and its edge lines stay. The album page and the player keep the whole case.
         var clearFront = false
+        /// A Library card: a vinyl keeps its full size there (owner, Dec 7: "why are they so small now").
+        var tile = false
         /// The record slides into its sleeve and the sleeve moves to the middle (Library cards, owner): the parts that
         /// move, where each sits out and in, and where the whole model sits out and in.
         var recIn = false
@@ -348,7 +350,7 @@ struct CaseView: UIViewRepresentable {
             // out, the case and its record are wider: smaller, so both stay inside the frame (owner, Dec 7: it clipped)
             let span = max(jb.hi.x, outX + rw / 2) - jb.lo.x, jh = jb.hi.y - jb.lo.y
             // vinyls too, centred with equal margins (owner, Dec 7: the record was cut off at the right edge)
-            outScale = min(1, 0.94 * max(jw, jh) / max(span, 0.001))
+            outScale = tile && m.childNode(withName: "Lid", recursively: true) == nil ? 1 : min(1, 0.94 * max(jw, jh) / max(span, 0.001))
             spin.scale = SCNVector3(outScale, outScale, outScale)
         }
         private var outScale: Float = 1
