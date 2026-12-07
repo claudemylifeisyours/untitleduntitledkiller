@@ -448,9 +448,11 @@ struct CoverModeSwitch: View {
     }
     var body: some View {
         // a clear glass key with no label: a white sheen over the frosted glass, a bright rim and a soft drop shadow
-        Image(systemName: mode == .art ? "photo" : mode == .vinyl ? "record.circle" : "opticaldisc")
-            .font(.system(size: 13, weight: .bold))
-            .contentTransition(.symbolEffect(.replace))
+        // the CD: the Compass logo's disc (owner, Dec 7)
+        Group {
+            if mode == .cd { Image("nav-disc").resizable().scaledToFit().frame(width: 16, height: 16) }
+            else { Image(systemName: mode == .art ? "photo" : "record.circle").font(.system(size: 13, weight: .bold)).contentTransition(.symbolEffect(.replace)) }
+        }
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
             .frame(width: 30, height: 30)
