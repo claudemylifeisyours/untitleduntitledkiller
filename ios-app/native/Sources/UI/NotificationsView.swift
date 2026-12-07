@@ -150,6 +150,11 @@ struct NotificationsView: View {
     @Published var next: String?
     @Published var loaded = false
     var uid: String?
+    /// Filled at app start, so the page opens already loaded (owner, Dec 7: "all pages should be loaded in memory").
+    func warm() async {
+        guard let u = Auth.shared.user?.uid, !(loaded && uid == u) else { return }
+        if let r: FeedNotes = try? await API.call("/v1/notifications") { uid = u; items = r.items; next = r.next; loaded = true }
+    }
 }
 
 /// A profile to open in its own sheet, by username.

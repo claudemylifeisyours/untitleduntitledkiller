@@ -21,6 +21,16 @@ struct CompassApp: App {
         DemoMode.setUp() // only with -demo YES (the screenshots workflow)
     }
 
+    /// Every page's data at app start, kept in memory, so no page shows loading when opened (owner, Dec 7). Messages
+    /// opens its chats once and stops listening until its page is open.
+    @MainActor static func warm() async {
+        async let p: Void = ProfileStore.shared.load()
+        async let n: Void = NotesCache.shared.warm()
+        let m = MessagesStore.shared
+        if m.stage != .ready { await m.start(); m.stop() }
+        _ = await (p, n)
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -40,7 +50,7 @@ struct CompassApp: App {
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
             .toggleStyle(.compass)
-            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect() } }
+            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never
             // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in

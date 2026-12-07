@@ -182,7 +182,8 @@ struct MsgPlain: Equatable {
         if deleted { return "Message deleted" }
         if bad { return "This message could not be decrypted on this phone." }
         let body: String
-        if !text.isEmpty { body = text }
+        // a share link reads as its title line, without the address (owner, Dec 7)
+        if !text.isEmpty { body = MsgLinkedText.shareId(text).map { text.replacingOccurrences(of: $0.url.absoluteString, with: "").trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? "Link" : $0 } ?? text }
         else if isVoice { body = "Voice message" + (voice.map { " (" + clock($0) + ")" } ?? "") }
         else if let q = poll { body = "Poll: " + q }
         else if let c = collab { body = "Project for collaboration: " + c }
