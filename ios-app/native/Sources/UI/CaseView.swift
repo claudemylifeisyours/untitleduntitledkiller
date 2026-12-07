@@ -69,7 +69,7 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn)
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: shownFmt == .vinyl && playKey != nil && records.playing == playKey)
                 // dark mode: a faint light rim so a dark sleeve still stands off the black page (owner: "can't see on dark
                 // mode for darker covers"); the record itself is 20 % off black
                 .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
@@ -184,6 +184,8 @@ struct CaseView: UIViewRepresentable {
     var still = false
     /// The record is in its sleeve (a Library card while another album plays).
     var recordIn = false
+    /// The record turns (its album is playing).
+    var recordSpin = false
 
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView(frame: .zero)
@@ -210,6 +212,7 @@ struct CaseView: UIViewRepresentable {
         if context.coordinator.source !== scene { v.scene = context.coordinator.stage(scene); v.pointOfView = context.coordinator.camera }
         context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
+        context.coordinator.spinRecord(recordSpin && !recordIn)
     }
 
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
@@ -241,7 +244,7 @@ struct CaseView: UIViewRepresentable {
 
         /// Finds the record (and the inner sleeve) of a vinyl and works out where they sit inside the jacket.
         private func findRecord(_ m: SCNNode) {
-            slides = []; centreOut = m.position; centreIn = m.position
+            slides = []; recNode = nil; centreOut = m.position; centreIn = m.position
             // by name ("Record", "Jacket"), or in an older export by its prints: the label's part and the front's part
             // (owner: a saved vinyl kept its record out and over the cover)
             let named: (String) -> SCNNode? = { n in
@@ -261,17 +264,53 @@ struct CaseView: UIViewRepresentable {
             let guessJacket = parts.filter { $0 !== guessRec }.max { width($0) < width($1) }
             guard let rec = named("Record") ?? named("Side A")?.parent ?? guessRec,
                   let jacket = named("Jacket") ?? named("Front")?.parent ?? guessJacket, rec !== jacket, rec !== m, jacket !== m else { return }
-            let mid: (SCNNode) -> SCNVector3 = { n in let (lo, hi) = n.boundingBox; return n.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0), to: m) }
-            let jc = mid(jacket)
-            for n in [rec, m.childNode(withName: "Sleeve", recursively: true)].compactMap({ $0 }) {
-                let c = mid(n)
-                guard let parent = n.parent else { continue }
-                let d = parent.convertVector(SCNVector3(jc.x - c.x, jc.y - c.y, 0), from: m)
-                slides.append((n, n.position, SCNVector3(n.position.x + d.x, n.position.y + d.y, n.position.z)))
+            // every vinyl gets the same pose (owner: a saved vinyl showed its record in front of the cover, on the left):
+            // out, the record sits behind the jacket and 40 % out to the right; in, it sits behind the jacket's middle
+            let box: (SCNNode) -> (lo: SCNVector3, hi: SCNVector3) = { n in
+                let (lo, hi) = n.boundingBox
+                let a = n.convertPosition(lo, to: m), b = n.convertPosition(hi, to: m)
+                return (SCNVector3(min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)), SCNVector3(max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)))
             }
-            // the model is centred with its record out; with the record in, the jacket goes to the middle
+            // the record turns about its own middle
+            do {
+                let (lo, hi) = rec.boundingBox
+                let c = SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
+                if let p = rec.parent { let at = rec.convertPosition(c, to: p); rec.pivot = SCNMatrix4Mult(SCNMatrix4MakeTranslation(c.x, c.y, c.z), rec.pivot); rec.position = at }
+            }
+            let jb = box(jacket), rb = box(rec)
+            let jw = jb.hi.x - jb.lo.x, rw = rb.hi.x - rb.lo.x, rd = rb.hi.z - rb.lo.z
+            let jx = (jb.lo.x + jb.hi.x) / 2, jy = (jb.lo.y + jb.hi.y) / 2
+            let backZ = jb.lo.z - rd / 2 - 0.001
+            let outX = jx + jw * 0.4
+            for n in [rec, m.childNode(withName: "Sleeve", recursively: true)].compactMap({ $0 }) {
+                guard let parent = n.parent else { continue }
+                let b = box(n), c = SCNVector3((b.lo.x + b.hi.x) / 2, (b.lo.y + b.hi.y) / 2, (b.lo.z + b.hi.z) / 2)
+                let toOut = parent.convertVector(SCNVector3(outX - c.x, jy - c.y, backZ - c.z), from: m)
+                let toIn = parent.convertVector(SCNVector3(jx - c.x, jy - c.y, backZ - c.z), from: m)
+                let p = n.position
+                let out = SCNVector3(p.x + toOut.x, p.y + toOut.y, p.z + toOut.z), inside = SCNVector3(p.x + toIn.x, p.y + toIn.y, p.z + toIn.z)
+                slides.append((n, out, inside)); n.position = out
+            }
+            recNode = rec; recAxis = rec.parent?.convertVector(SCNVector3(0, 0, 1), from: m) ?? SCNVector3(0, 0, 1)
+            // the whole vinyl is centred: with the record out, from the jacket's left edge to the record's right edge;
+            // with it in, on the jacket
             let piv = SCNVector3(m.pivot.m41, m.pivot.m42, m.pivot.m43), sc = m.scale.x
-            centreIn = SCNVector3(m.position.x - (jc.x - piv.x) * sc, m.position.y, m.position.z)
+            let outMid = (jb.lo.x + max(jb.hi.x, outX + rw / 2)) / 2
+            centreOut = SCNVector3(m.position.x - (outMid - piv.x) * sc, m.position.y, m.position.z)
+            centreIn = SCNVector3(m.position.x - (jx - piv.x) * sc, m.position.y, m.position.z)
+            m.position = centreOut
+        }
+        private var recNode: SCNNode?
+        private var recAxis = SCNVector3(0, 0, 1)
+        private var recSpinning = false
+        /// The record turns on its own while its album plays (owner: "make it spin").
+        func spinRecord(_ on: Bool) {
+            guard let r = recNode, on != recSpinning else { return }
+            recSpinning = on
+            r.removeAction(forKey: "turn")
+            if on && !UIAccessibility.isReduceMotionEnabled {
+                r.runAction(.repeatForever(.rotate(by: -.pi * 2, around: recAxis, duration: 1.8)), forKey: "turn") // 33⅓ rpm
+            }
         }
 
         /// Slides the record in or out (smoothly, unless the card is only now being drawn).
@@ -332,7 +371,7 @@ struct CaseView: UIViewRepresentable {
             spin.addChildNode(m); hover.addChildNode(spin)
             stage.rootNode.addChildNode(hover)
             model = m
-            findRecord(m); if recIn { recIn = false; record(in: true, animated: false) }
+            recSpinning = false; findRecord(m); if recIn { recIn = false; record(in: true, animated: false) }
             // float up and down (owner: centred, hovering)
             hover.removeAllActions()
             let up = SCNAction.moveBy(x: 0, y: 0.06, z: 0, duration: 2.2); up.timingMode = .easeInEaseOut
