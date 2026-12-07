@@ -164,7 +164,7 @@ struct EqBars: View {
     /// Each bar's period and head start, as the desktop's (1, 0.8, 1.15 and 0.9 seconds).
     private static let bars: [(Double, Double)] = [(1.0, 0), (0.8, 0.45), (1.15, 0.2), (0.9, 0.7)]
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || still)) { tl in
+        TimelineView(.animation(minimumInterval: nil, paused: !playing || still)) { tl in
             let s = tl.date.timeIntervalSinceReferenceDate
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(0..<4, id: \.self) { i in

@@ -158,7 +158,10 @@ struct Theme: Equatable {
 struct ThemeGround: View {
     var t: Theme
     @ObservedObject private var w = Wash.shared
-    var body: some View {
+    /// Drawn as one flat layer (owner: menus not fluid): the gradients and the brushed lines are not redrawn on each frame
+    /// while a page or menu slides over them.
+    var body: some View { layers.drawingGroup() }
+    @ViewBuilder private var layers: some View {
         if t.chrome {
             GeometryReader { g in
                 let m = max(g.size.width, g.size.height)
