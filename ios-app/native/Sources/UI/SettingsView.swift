@@ -58,6 +58,7 @@ struct SettingsView: View {
             .foregroundStyle(t.ink)
             .environment(\.colorScheme, t.dark ? .dark : .light)
             .headerProminence(.increased)
+            .toggleStyle(.compass)
             .sheet(isPresented: $moving) { MoveMusicSheet().compassSheet() }
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(t.panel, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
