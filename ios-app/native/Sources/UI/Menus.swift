@@ -20,6 +20,8 @@ struct MenuRow: Identifiable {
     var danger = false
     /// Names the row when its title is not unique in its group.
     var key: String? = nil
+    /// A drop-down instead of an action: each choice's name, whether it is the current one, and what it does.
+    var choices: [(String, Bool, () -> Void)]? = nil
     var run: () -> Void = {}
 }
 
@@ -32,7 +34,23 @@ struct MenuGroup: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(rows) { r in
-                Button(action: r.run) {
+                if let cs = r.choices {
+                    // a drop-down row (owner: the cover choice with "Use global")
+                    Menu {
+                        ForEach(Array(cs.enumerated()), id: \.offset) { _, c in
+                            Button(action: c.2) { if c.1 { Label(c.0, systemImage: "checkmark") } else { Text(c.0) } }
+                        }
+                    } label: { rowLabel(r, dropDown: true) }
+                    .buttonStyle(MenuRowStyle())
+                } else {
+                Button(action: r.run) { rowLabel(r) }
+                .buttonStyle(MenuRowStyle()).disabled(r.soon || r.off).opacity(r.soon || r.off ? 0.5 : 1)
+                }
+            }
+            if divider { Rectangle().fill(t.line).frame(height: 1).padding(.vertical, 5).padding(.horizontal, 8) }
+        }
+    }
+    private func rowLabel(_ r: MenuRow, dropDown: Bool = false) -> some View {
                     HStack(spacing: 14) {
                         Group {
                             if let i = r.img, UIImage(named: i) != nil { Image(i).resizable().scaledToFit().frame(width: 22, height: 22) }
@@ -41,14 +59,10 @@ struct MenuGroup: View {
                         Text(r.title).font(.compass(16.5)).foregroundStyle(r.danger ? t.danger : t.ink)
                         Spacer(minLength: 6)
                         if let n = r.note ?? (r.soon ? "Not available yet" : nil) { Text(n).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(3).multilineTextAlignment(.trailing) }
-                        if r.chevron { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(t.ink3) }
+                        if dropDown { Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(t.ink3) }
+                        else if r.chevron { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(t.ink3) }
                     }
                     .padding(.horizontal, 12).frame(minHeight: 46).contentShape(Rectangle())
-                }
-                .buttonStyle(MenuRowStyle()).disabled(r.soon || r.off).opacity(r.soon || r.off ? 0.5 : 1)
-            }
-            if divider { Rectangle().fill(t.line).frame(height: 1).padding(.vertical, 5).padding(.horizontal, 8) }
-        }
     }
 }
 
@@ -602,13 +616,12 @@ extension AlbumMenu {
         rows.append(MenuRow(sym: "square.grid.2x2", title: "Library icon", note: own ? "This page's cover" : "Library setting") {
             if !own && !CoverPrefs.shared.hasOwn(tid) { CoverPrefs.shared.setOwn(tid, CoverPrefs.shared.shown(tid)) }
             CoverPrefs.shared.setTileOwn(tid, !own); lib.objectWillChange.send() })
-        if !c.shows3D || !CaseModels.shared.has(ref, .cd) {
-            rows.append(MenuRow(sym: "photo", title: "Cover", note: "Flat", off: true)) // nothing to choose: 3D only for a case its author or the user saved (owner)
-        } else {
-            let id = ref.id
-            rows.append(MenuRow(sym: "opticaldisc", title: "Cover & CD", note: CoverModeSwitch.isFlat(id) ? "Flat" : "3D", chevron: true) {
-                UserDefaults.standard.set(CoverModeSwitch.isFlat(id), forKey: "cover.3d." + id); lib.objectWillChange.send() })
-        }
+        // the page's cover: the Library's setting ("Use global") or its own, saved for this page only (owner, Dec 7)
+        let cp = CoverPrefs.shared, cid = ref.id, mine = cp.hasOwn(cid), cur = cp.shown(cid)
+        let name: (CoverPrefs.Mode) -> String = { $0 == .art ? "Flat cover" : $0.rawValue }
+        rows.append(MenuRow(sym: "opticaldisc", title: "Cover", note: mine ? name(cur) : "Global (" + name(cp.global) + ")",
+            choices: [("Use global", !mine, { UserDefaults.standard.set(false, forKey: "cover.own." + cid); cp.setTileOwn(cid, false); lib.objectWillChange.send() })]
+                + CoverPrefs.choices.map { m in (name(m), mine && cur == m, { cp.setOwn(cid, m); lib.objectWillChange.send() }) }))
         if !lib.guest {
             // 3D editing comes later (owner); a quick album has to become a project first
             rows.append(c.isQuickAlbum
