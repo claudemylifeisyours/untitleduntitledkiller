@@ -17,6 +17,8 @@ struct SendInMessagesSheet: View {
     @State private var busy: String?
     @State private var err: String?
     @State private var started = false
+    /// the shared store was not running before this sheet: only then does closing the sheet stop it (Messages may be open behind)
+    @State private var owned = false
 
     var body: some View {
         CompassSheet {
@@ -34,12 +36,13 @@ struct SendInMessagesSheet: View {
         .menuDetents()
         .task {
             guard !started else { return }; started = true
+            owned = store.stage != .ready
             await store.start()
             if let j = try? await API.json("/v1/me/friends"), let list = j["friends"] as? [[String: Any]] {
                 friends = list.compactMap { f in (f["handle"] as? String).flatMap { $0.isEmpty ? nil : MsgPerson(handle: $0, name: f["name"] as? String, avatar: f["avatar"] as? String) } }
             }
         }
-        .onDisappear { store.stop() }
+        .onDisappear { if owned { store.stop() } }
     }
 
     private var picker: some View {
