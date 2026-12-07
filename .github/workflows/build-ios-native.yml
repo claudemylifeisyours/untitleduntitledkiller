@@ -19,6 +19,10 @@ on:
         description: 'Take simulator screenshots instead (light and dark, demo library)'
         type: boolean
         default: false
+      styles:
+        description: 'Themes to shoot (Movie, Crystal, Classic; space between)'
+        required: false
+        default: 'Movie'
   push:
     branches: [ios-app]
     paths:
@@ -183,6 +187,7 @@ jobs:
       - name: Take the screenshots
         env:
           DEVICE: ${{ inputs.device || 'iPhone 17 Pro Max' }}
+          STYLES: ${{ inputs.styles || 'Movie' }}
         run: |
           set -x
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os
@@ -195,15 +200,19 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
+          for st in ${STYLES:-Movie}; do
+          # Movie keeps the plain names; another theme's shots end in its name
+          [ "$st" = Movie ] && SUF= || SUF="-$(echo "$st" | tr '[:upper:]' '[:lower:]')"
           for mode in dark light; do
             [ $mode = dark ] && D=YES || D=NO
             xcrun simctl ui "$UDID" appearance $mode || true
             for s in signin setup library album covers project player; do
               xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
-              xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoScreen $s
+              xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoStyle "$st" -demoScreen $s
               sleep $([ $s = player ] && echo 9 || echo 6)
-              xcrun simctl io "$UDID" screenshot "$OUT/$mode-$s.png"
+              xcrun simctl io "$UDID" screenshot "$OUT/$mode-$s$SUF.png"
             done
+          done
           done
           ls -la "$OUT"
           # small copies in the log too (artifact storage is not reachable from every machine that reads these)

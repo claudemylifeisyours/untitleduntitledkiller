@@ -5,6 +5,7 @@ import UIKit
 /// launched with `-demo YES`, the app uses its no-account mode with a made-up library of original albums (generated
 /// covers, generated tones), so every screen can be shown in light and dark.
 ///  - `-demoDark YES|NO` picks dark or light.
+///  - `-demoStyle Movie|Crystal|Classic` picks the theme.
 ///  - `-demoScreen library|player|signin|setup|album|project|covers` picks the screen (album: a local album's page; project: a
 ///    project's page; covers: the album page's Cover window).
 /// Nothing here runs in a normal launch.
@@ -21,6 +22,7 @@ import UIKit
     static func setUp() {
         guard on else { return }
         if UserDefaults.standard.object(forKey: "demoDark") != nil { ThemeStore.shared.dark = UserDefaults.standard.bool(forKey: "demoDark") }
+        if let s = Theme.Style(rawValue: UserDefaults.standard.string(forKey: "demoStyle") ?? "") { ThemeStore.shared.style = s }
         switch screen {
         case "signin":
             UserDefaults.standard.set(false, forKey: "guest")

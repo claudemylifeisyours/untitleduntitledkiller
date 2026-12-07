@@ -1,45 +1,68 @@
 import SwiftUI
 import UIKit
 
-/// Compass's look on the phone: the desktop app's UI (owner, Dec 6: "reference the desktop version as far as UI goes")
-/// made of Liquid Glass with no frosting (owner: "just use liquid glass without the frosting. combine the ui looking
-/// desktop with liquid glass"). Arial, a white main button with black ink, no blue.
-///  - Movie (the default): the desktop's own colours (#0b0b0c ground, #131315 panels, #1b1b1e keys, #27272b chosen,
-///    #262627 edges). Every panel, key and island is clear Liquid Glass tinted with that colour: the desktop's look, with
-///    glass's lensing, bright rim and touch response. Nothing is blurred.
-///  - Crystal: the same clear glass, lightly tinted, over the open (or playing) album's colour wash (Wash below), as the
-///    desktop's Crystal.
+/// Compass's look on the phone: the desktop's themes as the desktop draws them (owner, Dec 7: "evaluate movie and crystal
+/// themes and understand how they worked on desktop, and apply them to ios"). Arial throughout.
+///  - Movie (the default; the desktop's skin "dk"): dark gunmetal (#06080c ground under two soft blue lights, #0f131a
+///    panels, #eef3fa ink, #78bcff accent). Keys are chrome and tactile, after a Discman: a gunmetal gradient lit from
+///    above with a dark edge, and the main key silver with a ledge under it. Fields and the segmented track are recessed;
+///    the chosen segment is a silver key. Islands (menus, sheets, cards) are the desktop's chrome glass: a sheen over
+///    #0f131a with a bright top edge. Light is the silver version: brushed metal ground, white chrome keys, and the main
+///    key in the desktop's blue gel.
+///  - Crystal: Liquid Glass, lightly tinted, over the open (or playing) album's colour wash (Wash below), as the
+///    desktop's Crystal; flat keys, a white glass chosen segment, #bfe0ff accent.
 ///  - Classic: flat, pure black (or white), no glass.
-/// Menus and sheets are glass on a solid base so nothing behind reads through; anything over artwork is solid under its glass.
-/// Light mode is each theme's silver version.
+/// Menus and sheets sit on a solid base so nothing behind reads through; anything over artwork is solid.
 struct Theme: Equatable {
     enum Style: String, CaseIterable, Identifiable { case movie = "Movie", crystal = "Crystal", classic = "Classic"; var id: String { rawValue } }
     var style: Style
     var dark: Bool
 
-    /// Movie and Crystal are made of glass; Classic is flat.
-    var glass: Bool { style != .classic }
-    /// Crystal's see-through panels (over the wash); Movie's glass carries the desktop's solid colours.
+    /// Crystal is made of Liquid Glass; Movie is the desktop's chrome; Classic is flat.
+    var glass: Bool { style == .crystal }
+    /// Movie's chrome: tactile 3D keys, recessed fields, chrome-glass islands.
+    var chrome: Bool { style == .movie }
+    /// Crystal's see-through panels (over the wash).
     var clear: Bool { style == .crystal }
 
-    var bg: Color { pick(dk: (0x0b0b0c, 0xe9e9eb), classic: (0x000000, 0xffffff), crystal: (0x0a0c12, 0xf4f6fa)) }
-    /// panels and the player bar (desktop #131315; Crystal: rgba(18,20,28,.34) / white .42)
-    var panel: Color { clear ? (dark ? Color(hex: 0x12141c, alpha: 0.34) : Color.white.opacity(0.42)) : pick(dk: (0x131315, 0xf6f6f7), classic: (0x0e0e0f, 0xf7f7f7), crystal: (0, 0)) }
-    /// keys, fields, tiles (desktop #1b1b1e; Crystal: white .08 / .5)
-    var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x1b1b1e, 0xdedee1), classic: (0x161617, 0xececed), crystal: (0, 0)) }
-    /// the chosen row or segment (desktop #27272b; Crystal: white .16, and in light a dark veil: white on Crystal's white
-    /// panels did not show). Movie's silver is a step darker than its keys (#dedee1) so the choice reads.
-    var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x27272b, 0xc6c6cb), classic: (0x232325, 0xd6d6d9), crystal: (0, 0)) }
-    var field: Color { clear ? (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.45)) : panel2 }
+    var bg: Color { pick(dk: (0x06080c, 0xd9dee4), classic: (0x000000, 0xffffff), crystal: (0x0a0c12, 0xf4f6fa)) }
+    /// panels and the player bar (desktop Movie #0f131a / #eef1f4; Crystal: rgba(18,20,28,.34) / white .42)
+    var panel: Color { clear ? (dark ? Color(hex: 0x12141c, alpha: 0.34) : Color.white.opacity(0.42)) : pick(dk: (0x0f131a, 0xeef1f4), classic: (0x0e0e0f, 0xf7f7f7), crystal: (0, 0)) }
+    /// keys, fields, tiles (desktop Movie #161b24 / #e2e6eb; Crystal: white .08 / .5)
+    var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x161b24, 0xe2e6eb), classic: (0x161617, 0xececed), crystal: (0, 0)) }
+    /// the chosen row (desktop Movie #222a36 / #d6dce3; Crystal: white .16, and in light a dark veil: white on Crystal's
+    /// white panels did not show)
+    var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x222a36, 0xd6dce3), classic: (0x232325, 0xd6d6d9), crystal: (0, 0)) }
+    /// a recessed field (desktop Movie #090c11 / #f7f9fb)
+    var field: Color { clear ? (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.45)) : chrome ? Color(hex: dark ? 0x090c11 : 0xf7f9fb) : panel2 }
     /// A solid panel for menus and sheets (the glass sits on this so the page behind never reads through).
     var solid: Color { clear ? (dark ? Color(hex: 0x181c26, alpha: 0.8) : Color.white.opacity(0.78)) : panel }
-    var ink: Color { dark ? Color(hex: 0xf5f5f7) : (clear ? Color(hex: 0x0a0d12) : Color(hex: 0x111113)) }
-    var ink2: Color { ink.opacity(0.82) }
+    var ink: Color {
+        switch style {
+        case .movie, .crystal: dark ? Color(hex: 0xeef3fa) : Color(hex: clear ? 0x0a0d12 : 0x0d1117)
+        case .classic: dark ? Color(hex: 0xf5f5f7) : Color(hex: 0x111113)
+        }
+    }
+    var ink2: Color { ink.opacity(0.8) }
     var ink3: Color { ink.opacity(clear && !dark ? 0.66 : 0.6) }
-    /// hairline edges (desktop #262627; Crystal: white .13, and in light a dark hairline: a white one vanished on the pale wash)
-    var line: Color { clear ? (dark ? Color.white.opacity(0.13) : Color(hex: 0x0a0d12, alpha: 0.14)) : (dark ? Color(hex: 0x262627) : Color(hex: 0xcfcfd2)) }
-    /// No blue (owner): the accent is the ink itself; colour comes from the art.
-    var accent: Color { ink }
+    /// hairline edges (desktop Movie: a cool blue-white at .10 / a slate at .14; Crystal: white .13, and in light a dark
+    /// hairline: a white one vanished on the pale wash)
+    var line: Color {
+        clear ? (dark ? Color.white.opacity(0.13) : Color(hex: 0x0a0d12, alpha: 0.14))
+            : chrome ? (dark ? Color(.sRGB, red: 196 / 255, green: 218 / 255, blue: 1, opacity: 0.10) : Color(.sRGB, red: 40 / 255, green: 55 / 255, blue: 75 / 255, opacity: 0.14))
+            : (dark ? Color(hex: 0x262627) : Color(hex: 0xcfcfd2))
+    }
+    /// The theme's accent, as on the desktop: Movie #78bcff (#1f6fd6 in light), Crystal #bfe0ff (#1a5fbf in light).
+    /// Classic has none: its accent is the ink.
+    var accent: Color {
+        switch style {
+        case .movie: Color(hex: dark ? 0x78bcff : 0x1f6fd6)
+        case .crystal: Color(hex: dark ? 0xbfe0ff : 0x1a5fbf)
+        case .classic: ink
+        }
+    }
+    /// The playing song's title and its live bars (desktop --play: the ink).
+    var play: Color { ink }
     var lcd: Color { ink }
     var danger: Color { Color(hex: dark ? 0xff5a5f : 0xd2302f) }
 
@@ -47,12 +70,47 @@ struct Theme: Equatable {
     var ground: some View { ThemeGround(t: self) }
 
     var keyFill: Color { panel2 }
-    var keyInk: Color { ink }
+    var keyInk: Color { chrome ? chromeInk : ink }
     var keyEdge: Color { line }
-    /// The main action (play, +, Publish): white with black ink; in light, dark with white ink (as on the desktop).
-    var silverFill: Color { dark ? Color(hex: 0xf4f4f2) : (clear ? Color(hex: 0x141923, alpha: 0.9) : Color(hex: 0x111113)) }
-    var silverInk: Color { dark ? Color(hex: 0x0b0e13) : .white }
-    var silverEdge: Color { .clear }
+    /// The main action (play, +, Save). Movie: the desktop's silver key (blue gel in light). Crystal: the ink, flat, as the
+    /// desktop's flat keys. Classic: white with black ink; in light, dark with white ink.
+    var silverFill: Color {
+        switch style {
+        case .movie: Color(hex: dark ? 0xe4e8ed : 0x3f8fe8)
+        case .crystal: dark ? Color(hex: 0xeef3fa) : Color(hex: 0x0a0d12)
+        case .classic: dark ? Color(hex: 0xf4f4f2) : Color(hex: 0x111113)
+        }
+    }
+    /// The main key's face: Movie's silver (or blue gel) gradient, split at the middle like brushed chrome; flat elsewhere.
+    var silverStyle: AnyShapeStyle {
+        guard chrome else { return AnyShapeStyle(silverFill) }
+        let s: [(UInt32, Double)] = dark ? [(0xffffff, 0), (0xe4e8ed, 0.46), (0xc8ced6, 0.54), (0xe9edf1, 1)] : [(0xd7ecff, 0), (0x74b6f7, 0.46), (0x2f83e3, 0.54), (0x5aa6f2, 1)]
+        return AnyShapeStyle(LinearGradient(stops: s.map { Gradient.Stop(color: Color(hex: $0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom))
+    }
+    var silverInk: Color { chrome ? (dark ? Color(hex: 0x10141a) : .white) : dark ? Color(hex: 0x0b0e13) : .white }
+    /// Movie's silver key: its edge and the ledge under it (desktop --s-edge, --s-ledge).
+    var silverEdge: Color { chrome ? Color(hex: dark ? 0x7a828d : 0x1b5fb8) : .clear }
+    var silverLedge: Color { chrome ? Color(hex: dark ? 0x4d545d : 0x134a92) : .clear }
+    /// Movie's gunmetal key (white chrome in light): the face, edge and drop (desktop --b-bg, --b-edge, --b-drop).
+    var chromeKey: LinearGradient {
+        let s: [(UInt32, Double)] = dark ? [(0x414955, 0), (0x2a3039, 0.5), (0x1f242b, 0.51), (0x262c34, 1)] : [(0xffffff, 0), (0xe8ecf0, 0.46), (0xcdd3db, 0.54), (0xeef1f4, 1)]
+        return LinearGradient(stops: s.map { Gradient.Stop(color: Color(hex: $0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom)
+    }
+    var chromeEdge: Color { Color(hex: dark ? 0x07090c : 0x8d95a0) }
+    var chromeDrop: Color { dark ? Color.black.opacity(0.65) : Color(.sRGB, red: 40 / 255, green: 55 / 255, blue: 80 / 255, opacity: 0.35) }
+    var chromeInk: Color { dark ? Color(hex: 0xeef2f7) : Color(hex: 0x10141a) }
+    /// The chosen segment of a switch: Movie's silver key (blue gel in light); Crystal's white glass key (dark glass in
+    /// light), as the desktop's --s-bg; Classic's lighter block.
+    var segPill: AnyShapeStyle {
+        switch style {
+        case .movie: silverStyle
+        case .crystal: AnyShapeStyle(LinearGradient(colors: dark ? [.white.opacity(0.98), Color(hex: 0xecf1f8, alpha: 0.86)] : [Color(hex: 0x141923, alpha: 0.9), Color(hex: 0x141923, alpha: 0.74)],
+                                                    startPoint: .top, endPoint: .bottom))
+        case .classic: AnyShapeStyle(sel)
+        }
+    }
+    /// The chosen segment's label.
+    var segInk: Color { style == .classic ? ink : silverInk }
 
     private func pick(dk: (UInt32, UInt32), classic: (UInt32, UInt32), crystal: (UInt32, UInt32)) -> Color {
         let p = style == .movie ? dk : style == .classic ? classic : crystal
@@ -95,12 +153,34 @@ struct Theme: Equatable {
 }
 
 /// The ground under everything. Crystal: the wash (two soft colour lights over a deep or pale blend of them, as on the
-/// desktop). Movie and Classic: flat.
+/// desktop). Movie: the desktop's ground (near-black under a soft blue light at the top right and a fainter one at the
+/// bottom left; in light, brushed metal). Classic: flat.
 struct ThemeGround: View {
     var t: Theme
     @ObservedObject private var w = Wash.shared
     var body: some View {
-        if t.clear {
+        if t.chrome {
+            GeometryReader { g in
+                let m = max(g.size.width, g.size.height)
+                if t.dark {
+                    ZStack {
+                        LinearGradient(colors: [Color(hex: 0x080b11), Color(hex: 0x05070a)], startPoint: .top, endPoint: .bottom)
+                        RadialGradient(colors: [Color(.sRGB, red: 70 / 255, green: 130 / 255, blue: 1, opacity: 0.16), .clear], center: UnitPoint(x: 0.88, y: -0.12), startRadius: 0, endRadius: m * 0.78)
+                        RadialGradient(colors: [Color(.sRGB, red: 150 / 255, green: 185 / 255, blue: 1, opacity: 0.10), .clear], center: UnitPoint(x: -0.12, y: 1.12), startRadius: 0, endRadius: m * 0.66)
+                    }
+                } else {
+                    ZStack {
+                        LinearGradient(colors: [Color(hex: 0xe6e9ed), Color(hex: 0xcfd5dc)], startPoint: .top, endPoint: .bottom)
+                        RadialGradient(colors: [Color.white.opacity(0.9), .clear], center: UnitPoint(x: 0.85, y: -0.1), startRadius: 0, endRadius: m * 0.7)
+                        // brushed metal: a fine white line every 3 points
+                        Canvas { ctx, size in
+                            var x: CGFloat = 2
+                            while x < size.width { ctx.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(.white.opacity(0.22))); x += 3 }
+                        }
+                    }
+                }
+            }
+        } else if t.clear {
             GeometryReader { g in
                 ZStack {
                     LinearGradient(colors: [w.c1.mix(t.dark ? 0.48 : 0.3, with: t.dark ? Color(hex: 0x05060a) : Color(hex: 0xf4f6fa)),
@@ -164,14 +244,20 @@ extension EnvironmentValues { var theme: Theme { get { self[ThemeKey.self] } set
 
 // MARK: - Surfaces
 
+/// What a surface is, for Movie's chrome: a key (raised gunmetal), a field (recessed) or a panel (an island of chrome glass).
+enum SurfaceRole { case key, field, panel }
+
 extension View {
-    /// A surface in this shape. Movie and Crystal: clear Liquid Glass tinted with the surface's colour (the desktop colour
-    /// in Movie), never frosted. Before iOS 26: that colour, solid, with glass's bright rim; no blur. `solidBase`: glass on
-    /// a solid panel (menus, sheets, anything over artwork). Classic: flat, a solid fill and a hairline edge. `prominent`
-    /// is the main action, always solid white (or dark in light mode).
-    @ViewBuilder func compassSurface<S: Shape>(_ shape: S, theme t: Theme, prominent: Bool = false, fill: Color? = nil, solidBase: Bool = false) -> some View {
+    /// A surface in this shape. Movie: the desktop's chrome, by `role` (a key without a fill, a panel with one, unless
+    /// told). Crystal: clear Liquid Glass tinted with the surface's colour, never frosted; before iOS 26 that colour, with
+    /// glass's bright rim. `solidBase`: on a solid panel (menus, sheets, anything over artwork). Classic: flat, a solid fill
+    /// and a hairline edge. `prominent` is the main action: Movie's silver key, or the solid main colour.
+    @ViewBuilder func compassSurface<S: Shape>(_ shape: S, theme t: Theme, prominent: Bool = false, fill: Color? = nil, solidBase: Bool = false, role: SurfaceRole? = nil, pressed: Bool = false) -> some View {
         if prominent {
-            self.background(shape.fill(t.silverFill))
+            if t.chrome { self.modifier(SilverKeySurface(shape: shape, t: t, pressed: pressed)) }
+            else { self.background(shape.fill(t.silverFill)) }
+        } else if t.chrome {
+            self.modifier(ChromeSurface(shape: shape, t: t, role: role ?? (fill == nil ? .key : .panel), solidBase: solidBase, pressed: pressed))
         } else if t.glass {
             self.modifier(GlassSurface(shape: shape, t: t, fill: fill ?? t.panel2, solidBase: solidBase))
         } else {
@@ -203,6 +289,97 @@ private struct GlassSurface<S: Shape>: ViewModifier {
             .background { ZStack { if solidBase { shape.fill(t.solid) }; shape.fill(fill) } }
             .overlay(shape.stroke(LinearGradient(colors: t.dark ? [.white.opacity(0.26), .white.opacity(0.05), .white.opacity(0.1)] : [.white, t.line, t.line], // light: a white rim alone vanished on the light ground
                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1))
+    }
+}
+
+/// A line just inside a shape's edge, bright at the top and dark at the bottom: a raised surface lit from above
+/// (the desktop's inset 0 1px 0 highlight and inset 0 -1px 0 shade).
+private struct EdgeLight<S: Shape>: View {
+    var shape: S
+    var top: Color
+    var bottom: Color
+    var body: some View {
+        shape.stroke(LinearGradient(stops: [.init(color: top, location: 0), .init(color: .clear, location: 0.3), .init(color: .clear, location: 0.72), .init(color: bottom, location: 1)],
+                                    startPoint: .top, endPoint: .bottom), lineWidth: 2.5)
+            .clipShape(shape)
+            .allowsHitTesting(false)
+    }
+}
+
+/// Movie's chrome, as the desktop draws it (skin "dk").
+///  - key: raised gunmetal (white chrome in light), lit from above, a dark edge, a soft drop; pressed, it sinks in.
+///  - field: recessed, darker than the panel, shaded inside its top edge.
+///  - panel: an island of chrome glass: a sheen over #0f131a, a cool bright edge, lit along the top, a deep soft drop.
+private struct ChromeSurface<S: Shape>: ViewModifier {
+    var shape: S
+    var t: Theme
+    var role: SurfaceRole
+    var solidBase: Bool
+    var pressed = false
+    func body(content: Content) -> some View {
+        switch role {
+        case .key:
+            content.background {
+                ZStack {
+                    if pressed {
+                        shape.fill(t.chromeKey.shadow(.inner(color: .black.opacity(t.dark ? 0.55 : 0.25), radius: 2.5, y: 2))).brightness(-0.03)
+                    } else {
+                        shape.fill(t.chromeKey)
+                        EdgeLight(shape: shape, top: t.dark ? .white.opacity(0.24) : .white, bottom: t.dark ? .black.opacity(0.35) : Color(hex: 0x3c4b5f, alpha: 0.14))
+                    }
+                    shape.stroke(t.chromeEdge, lineWidth: 1)
+                }
+                .background { if !t.dark && !pressed { shape.fill(Color(hex: 0x7f8893)).offset(y: 1) } } // light: a thin ledge under the key
+                .shadow(color: pressed ? .clear : t.chromeDrop, radius: 3.5, y: 3)
+            }
+        case .field:
+            content.background {
+                ZStack {
+                    shape.fill(t.field.shadow(.inner(color: t.dark ? .black.opacity(0.45) : Color(hex: 0x283750, alpha: 0.16), radius: 2, y: 2)))
+                    EdgeLight(shape: shape, top: .clear, bottom: t.dark ? .white.opacity(0.05) : .white)
+                    shape.stroke(t.line, lineWidth: 1)
+                }
+            }
+        case .panel:
+            content.background {
+                ZStack {
+                    if solidBase || !t.dark { shape.fill(t.panel) }
+                    if t.dark {
+                        shape.fill(Color(hex: 0x0f131a, alpha: 0.9))
+                        shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.10), location: 0), .init(color: .white.opacity(0.025), location: 0.4),
+                                                          .init(color: Color(.sRGB, red: 120 / 255, green: 170 / 255, blue: 1, opacity: 0.035), location: 1)],
+                                                  startPoint: UnitPoint(x: 0.32, y: 0), endPoint: UnitPoint(x: 0.68, y: 1)))
+                    } else {
+                        shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.97), location: 0), .init(color: Color(hex: 0xf0f3f7, alpha: 0.92), location: 0.46),
+                                                          .init(color: Color(hex: 0xd6dce5, alpha: 0.94), location: 1)],
+                                                  startPoint: UnitPoint(x: 0.32, y: 0), endPoint: UnitPoint(x: 0.68, y: 1)))
+                    }
+                    EdgeLight(shape: shape, top: t.dark ? .white.opacity(0.16) : .white, bottom: t.dark ? .black.opacity(0.45) : Color(hex: 0x3c4b5f, alpha: 0.18))
+                    shape.stroke(t.dark ? Color(.sRGB, red: 205 / 255, green: 225 / 255, blue: 1, opacity: 0.15) : Color(hex: 0xb4bcc7), lineWidth: 1)
+                }
+                .shadow(color: t.dark ? .black.opacity(0.5) : Color(hex: 0x1e2d46, alpha: 0.18), radius: 11, y: 10)
+            }
+        }
+    }
+}
+
+/// Movie's main key: brushed silver (the desktop's blue gel in light), lit along the top, standing on a ledge; pressed,
+/// it sinks onto the ledge.
+private struct SilverKeySurface<S: Shape>: ViewModifier {
+    var shape: S
+    var t: Theme
+    var pressed = false
+    func body(content: Content) -> some View {
+        content.background {
+            ZStack {
+                if pressed { shape.fill(t.silverStyle.shadow(.inner(color: .black.opacity(0.3), radius: 2.5, y: 2))) }
+                else { shape.fill(t.silverStyle); EdgeLight(shape: shape, top: .white.opacity(0.95), bottom: .black.opacity(0.14)) }
+                shape.stroke(t.silverEdge, lineWidth: 1)
+            }
+            .background { if !pressed { shape.fill(t.silverLedge).offset(y: 2) } }
+            .shadow(color: pressed ? .clear : (t.dark ? .black.opacity(0.6) : Color(hex: 0x1e2d46, alpha: 0.28)), radius: 5, y: 5)
+        }
+        .offset(y: pressed ? 2 : 0)
     }
 }
 
@@ -254,7 +431,7 @@ private struct KeySurface: ViewModifier {
     @Environment(\.theme) private var t
     func body(content: Content) -> some View {
         if bare { content.contentShape(Circle()).background(Circle().fill(t.sel.opacity(pressed ? 1 : 0)).padding(-2)) }
-        else { content.compassSurface(shape, theme: t, prominent: silver, solidBase: onArt) }
+        else { content.compassSurface(shape, theme: t, prominent: silver, solidBase: onArt, pressed: pressed) }
     }
 }
 
@@ -285,14 +462,14 @@ struct IconKey: View {
     }
 }
 
-/// A slot (fields, segmented controls): a dark field with a thin border.
+/// A slot (fields, segmented controls): a field with a thin border; recessed in Movie, as the desktop's.
 struct Slot: ViewModifier {
     var radius: CGFloat = 999
     @Environment(\.theme) private var t
-    func body(content: Content) -> some View { content.compassSurface(RoundedRectangle(cornerRadius: radius, style: .continuous), theme: t) }
+    func body(content: Content) -> some View { content.compassSurface(RoundedRectangle(cornerRadius: radius, style: .continuous), theme: t, role: .field) }
 }
 
-/// An island: a menu or sheet panel. Crystal: glass on a solid base; Movie and Classic: the desktop's #131315 with a hairline edge.
+/// An island: a menu or sheet panel. Movie: the desktop's chrome glass; Crystal: glass on a solid base; Classic: the panel with a hairline edge.
 struct Island: ViewModifier {
     var radius: CGFloat = 18
     @Environment(\.theme) private var t
@@ -350,7 +527,7 @@ struct Segmented<T: Hashable>: View {
                 ForEach(Array(list.enumerated()), id: \.element.0) { i, it in
                     // never clipped (owner): the label keeps its full width; spare room is shared out
                     Text(it.1).font(font).lineLimit(1).minimumScaleFactor(0.7)
-                        .foregroundStyle(i == hot ? t.ink : t.ink2)
+                        .foregroundStyle(i == hot ? t.segInk : t.ink2)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .scaleEffect(lifted == i ? 1.08 : 1)
                         .offset(x: lifted == i ? liftX : 0)
@@ -361,7 +538,7 @@ struct Segmented<T: Hashable>: View {
             }
             .background(alignment: .leading) {
                 let up = lifted != nil && lifted == sel // the chosen option is held: the pill goes with it
-                Capsule().fill(t.sel).frame(width: w, height: 36)
+                SegPill().frame(width: w, height: 36)
                     .scaleEffect(up ? 1.08 : 1)
                     .offset(x: px - 3 - w / 2 + (up ? liftX : 0))
             }
@@ -410,7 +587,7 @@ struct Segmented<T: Hashable>: View {
                     withAnimation(.spring(duration: 0.25)) { lifted = nil; liftX = 0 }
                 }
             }
-            .compassSurface(Capsule(), theme: t)
+            .compassSurface(Capsule(), theme: t, role: .field)
         }
         .frame(height: 42)
         .onAppear { if let k = orderKey { order = UserDefaults.standard.stringArray(forKey: "seg.order." + k) ?? [] } }
@@ -428,6 +605,17 @@ struct Segmented<T: Hashable>: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.spring(duration: 0.25)) { order = names }
         if let k = orderKey { UserDefaults.standard.set(names, forKey: "seg.order." + k) }
+    }
+}
+
+/// The chosen segment's key: Movie's silver key on its ledge, lit along the top; Crystal's white glass; Classic's block.
+struct SegPill: View {
+    @Environment(\.theme) private var t
+    var body: some View {
+        Capsule().fill(t.segPill)
+            .overlay { if t.style != .classic { Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(t.dark || t.chrome ? 0.9 : 0.25), .clear], startPoint: .top, endPoint: .center), lineWidth: 1) } }
+            .background { if t.chrome { Capsule().fill(t.silverLedge).offset(y: 1) } }
+            .shadow(color: t.style == .classic ? .clear : .black.opacity(t.dark ? 0.5 : 0.2), radius: 2.5, y: 2)
     }
 }
 

@@ -191,7 +191,7 @@ struct AlbumView: View {
                             let items = f.2.map { Offline.item($0, in: c, art: art) }
                             ForEach(Array(f.2.enumerated()), id: \.element.id) { i, tr in
                                 HStack(spacing: 12) {
-                                    Text(tr.title).font(.compass(18, .bold)).foregroundStyle(playingId == items[i].id ? t.accent : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                                    Text(tr.title).font(.compass(18, .bold)).foregroundStyle(playingId == items[i].id ? t.play : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
                                     Button { menuFor = tr } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44) }.buttonStyle(.plain)
                                 }

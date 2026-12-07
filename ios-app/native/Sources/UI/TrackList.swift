@@ -92,13 +92,13 @@ struct TrackList: View {
         return HStack(spacing: 14) {
             // the song that plays: the desktop's live bars in place of its number (they stop while it is paused)
             Group {
-                if on { EqBars(color: t.accent).accessibilityLabel("Now playing") }
+                if on { EqBars(color: t.play).accessibilityLabel("Now playing") }
                 else { Text(String(n)).font(.compass(15, .bold).monospacedDigit()).foregroundStyle(t.ink3) }
             }
             .frame(width: 24, alignment: .trailing)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(l.title).font(.compass(17, .bold)).foregroundStyle(on ? t.accent : t.ink).lineLimit(2)
+                    Text(l.title).font(.compass(17, .bold)).foregroundStyle(on ? t.play : t.ink).lineLimit(2)
                     if l.explicit { ExplicitMark() }
                     if l.downloaded { Image(systemName: "arrow.down.circle.fill").font(.system(size: 12)).foregroundStyle(t.ink3) }
                     if l.onPhone { Image(systemName: "iphone").font(.system(size: 12, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone") }

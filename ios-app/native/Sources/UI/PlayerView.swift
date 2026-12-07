@@ -189,10 +189,10 @@ struct PlayerView: View {
             return fmtWidth(L[i]) + (fmtWidth(L[i + 1]) - fmtWidth(L[i])) * k
         }()
         return ZStack(alignment: .leading) {
-            if awake { Capsule().fill(t.sel).frame(width: w, height: 38).offset(x: x - w / 2) }
+            if awake { SegPill().frame(width: w, height: 38).offset(x: x - w / 2) }
             HStack(spacing: gap) {
                 ForEach(L, id: \.self) { f in
-                    fmtLabel(f, on: L[hot] == f).foregroundStyle(L[hot] == f ? t.ink : t.ink3).frame(width: fmtWidth(f), height: 38)
+                    fmtLabel(f, on: L[hot] == f).foregroundStyle(L[hot] == f ? (awake ? t.segInk : t.ink) : t.ink3).frame(width: fmtWidth(f), height: 38)
                 }
             }
         }
@@ -292,7 +292,7 @@ struct Ambient: ViewModifier {
     @Environment(\.theme) private var t
     func body(content: Content) -> some View {
         content
-            .background { Capsule().fill(.clear).compassSurface(Capsule(), theme: t).opacity(awake ? 1 : 0) }
+            .background { Capsule().fill(.clear).compassSurface(Capsule(), theme: t, role: .field).opacity(awake ? 1 : 0) }
             .opacity(awake ? 1 : 0.3)
     }
 }

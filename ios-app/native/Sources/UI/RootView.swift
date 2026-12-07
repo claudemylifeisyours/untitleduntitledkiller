@@ -278,7 +278,7 @@ struct Scrubber: View {
             let x = CGFloat(min(1, max(0, held ?? progress))) * g.size.width, k = held == nil ? knob : knob + 6
             ZStack(alignment: .leading) {
                 Capsule().fill(t.ink.opacity(0.18)).frame(height: height)
-                Capsule().fill(t.accent).frame(width: max(height, x), height: height)
+                Capsule().fill(t.ink).frame(width: max(height, x), height: height) // the desktop's fill is the ink
                 Circle().fill(t.ink).frame(width: k, height: k).offset(x: x - k / 2)
             }
             .frame(height: g.size.height)
@@ -310,7 +310,7 @@ struct WaveStrip: View {
                     let r = CGRect(x: CGFloat(i) * 3.2, y: (size.height - h) / 2, width: 2, height: h)
                     ctx.fill(Path(roundedRect: r, cornerRadius: 1), with: .color(Double(i) / Double(bars) < progress ? t.ink : t.ink.opacity(0.3)))
                 }
-                ctx.fill(Path(CGRect(x: size.width * progress - 1, y: 0, width: 2, height: size.height)), with: .color(head ?? t.accent)) // the playhead (no blue: the accent is the ink)
+                ctx.fill(Path(CGRect(x: size.width * progress - 1, y: 0, width: 2, height: size.height)), with: .color(head ?? t.ink)) // the playhead: the ink, as the desktop's
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onEnded { v in seek?(min(1, max(0, v.location.x / g.size.width))) })
