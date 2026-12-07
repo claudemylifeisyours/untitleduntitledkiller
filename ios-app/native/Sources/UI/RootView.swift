@@ -228,15 +228,6 @@ struct MiniPlayer: View {
     var body: some View {
         island
             .contentShape(Rectangle())
-            .overlay(alignment: .top) {
-                if scrubbing {
-                    Text(clock(scrubAt ?? p.time) + " / " + clock(p.duration))
-                        .font(.compass(15, .bold).monospacedDigit()).foregroundStyle(t.dark ? Color.black : Color.white)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Capsule().fill(t.accent))
-                        .offset(y: -34).transition(.opacity.combined(with: .scale(scale: 0.9)))
-                }
-            }
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { v in
                     if touch == nil {
@@ -268,7 +259,7 @@ struct MiniPlayer: View {
                     let dx = v.translation.width, dy = v.translation.height
                     if scrubbing {
                         // finger left: forward in the song, as when dragging a tape under the needle
-                        let w: Double = 128, secPerPt = window / w
+                        let w: Double = 150, secPerPt = window / w
                         scrubAt = min(max(0, p.duration), max(0, scrubFrom - Double(dx) * secPerPt))
                         return
                     }
@@ -317,11 +308,19 @@ struct MiniPlayer: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GeometryReader { g in Color.clear.onAppear { nameFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameFrame = f } })
-            Group {
-                if scrubbing { ZoomWave(peaks: p.peaks, time: scrubAt ?? scrubFrom, duration: p.duration, window: window) }
-                else { WaveStrip(peaks: p.peaks, progress: progress, head: t.accent) { p.seek($0 * p.duration) } }
-            }
-            .frame(width: 128, height: 34)
+            // always the zoomed waveform: the song slides under a fixed needle in the middle, with the time over it (owner's reference)
+            ZoomWave(peaks: p.peaks, time: scrubAt ?? p.time, duration: p.duration, window: window)
+                .frame(width: 150, height: 34)
+                .overlay { Rectangle().fill(t.accent).frame(width: 3, height: 62).offset(y: -6).allowsHitTesting(false) }
+                .overlay(alignment: .top) {
+                    Text(clock(scrubAt ?? p.time) + " / " + clock(p.duration))
+                        .font(.system(size: scrubbing ? 15 : 13, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(t.dark ? Color.black : Color.white)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(t.accent))
+                        .fixedSize().offset(y: -44)
+                        .allowsHitTesting(false)
+                }
             .background(GeometryReader { g in Color.clear.onAppear { waveFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveFrame = f } })
             Button { if shareTrack != nil { sharing = true } } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
@@ -358,12 +357,11 @@ struct ZoomWave: View {
                     let h = max(2, CGFloat(v) * size.height * 0.92)
                     ctx.fill(Path(roundedRect: CGRect(x: x, y: (size.height - h) / 2, width: 2, height: h), cornerRadius: 1),
                              with: .color(at <= time ? t.ink : t.ink.opacity(0.3)))
-                } else {
-                    ctx.fill(Path(CGRect(x: x, y: size.height / 2 - 0.5, width: 2, height: 1)), with: .color(t.ink.opacity(0.2)))
+                } else if at > duration && duration > 0 {
+                    ctx.fill(Path(CGRect(x: x, y: size.height / 2 - 0.5, width: 2, height: 1)), with: .color(t.ink.opacity(0.25)))
                 }
                 x += step
             }
-            ctx.fill(Path(CGRect(x: size.width / 2 - 1, y: -6, width: 2, height: size.height + 12)), with: .color(t.accent))
         }
     }
 }
