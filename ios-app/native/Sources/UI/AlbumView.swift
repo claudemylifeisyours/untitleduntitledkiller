@@ -31,6 +31,7 @@ struct AlbumView: View {
     @State private var playingNow = false
     /// The hollow download key was tapped: the offer to remove the download, with the room it takes.
     @State private var removeAsk = false
+    @State private var messaging = false
     @State private var removeSize = ""
     private var playMatch: (QueueItem) -> Bool {
         switch ref {
@@ -133,9 +134,11 @@ struct AlbumView: View {
                     if let o = owned, let u = URL(string: Config.api.absoluteString + "/#/album/" + o.release) {
                         Menu {
                             ShareLink(item: u, subject: Text(o.title), message: Text(o.title + " · " + o.artist)) { Label("Share link", systemImage: "link") }
+                            Button { messaging = true } label: { Label("Send in Messages", systemImage: "message") }
                             Button {} label: { Label("Lend… (coming soon)", systemImage: "person") }.disabled(true)
                         } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
                         .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
+                        .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
                     }
                     if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
                         Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
