@@ -68,16 +68,22 @@ struct PlayerView: View {
     }
 
     /// The island (owner): CD or Vinyl, the album, the song and artist under it, the scrubber with the times, then the keys.
-    /// Its handle sits on its top edge: tap it, or pull the island down, to close.
+    /// Its handle sits just inside its top edge: tap it, or pull the island down, to close.
     private var island: some View {
         VStack(spacing: 0) {
-            if hasCD || hasVinyl { formatSwitch.padding(.top, 4) }
+            // the handle, inside the island's top edge, with the album straight under it (owner: no empty band there)
+            Capsule().fill(t.ink.opacity(0.55)).frame(width: 46, height: 5)
+                .padding(.top, 8).padding(.bottom, 11).padding(.horizontal, 30).contentShape(Rectangle())
+                .onTapGesture { close() }
+                .accessibilityAddTraits(.isButton).accessibilityLabel("Close")
+
+            if hasCD || hasVinyl { formatSwitch }
 
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { stage }
                 // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
                 .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
-                .padding(.top, 16)
+                .padding(.top, hasCD || hasVinyl ? 14 : 0)
             // the song and artist under the album (owner)
             ZStack(alignment: .trailing) {
                 VStack(spacing: 3) {
@@ -115,20 +121,12 @@ struct PlayerView: View {
                     .accessibilityLabel(p.repeatMode == .off ? "Repeat off" : p.repeatMode == .all ? "Repeat all" : "Repeat this song")
             }.padding(.horizontal, 4).padding(.top, 16)
         }
-        .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 20)
+        .padding(.horizontal, 20).padding(.bottom, 20)
         // the cover's glow is Crystal's only (Movie and Classic ignore the wash)
         .background(ZStack { t.ground; if t.clear { RadialGradient(colors: [wash.c1.opacity(0.35), .clear], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 360) } })
         .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1))
         .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
-        .overlay(alignment: .top) {
-            // the handle, on the island's top edge
-            Capsule().fill(t.ink.opacity(0.55)).frame(width: 46, height: 6)
-                .padding(.vertical, 12).padding(.horizontal, 30).contentShape(Rectangle())
-                .offset(y: -18)
-                .onTapGesture { close() }
-                .accessibilityAddTraits(.isButton).accessibilityLabel("Close")
-        }
         .padding(.horizontal, 12)
     }
 

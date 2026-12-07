@@ -102,25 +102,45 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
         dragging.wrappedValue = true
     }
 
-    /// Over the middle of a card that can be joined: after a short wait it lights up, and letting go makes the folder.
-    /// Over the rest of a card: after a shorter wait the cards trade places. Passing over on the way somewhere does nothing.
+    /// Over a card that can be joined (owner: "mad hard to make a folder"): the held card's middle, or the finger, on most
+    /// of it (all but a thin rim) lights it up at once, and letting go makes the folder; it stays lit while the held card
+    /// is anywhere on it. Only a pause on the rim trades places, so going towards a card never pushes it away first.
+    /// Over a card that cannot be joined: the cards trade places after a short wait, as before.
     private func hover(_ p: CGPoint) {
-        guard let h = held, let o = live,
-              let (i, r) = slots.first(where: { $0.value.contains(p) }), i < o.count else { settle(nil); return }
-        let target = o[i]
-        if target == h || locked.contains(target) { settle(nil); return }
-        let middle = r.insetBy(dx: r.width * 0.22, dy: r.height * 0.22).contains(p) && canMerge(h, target)
-        if merge == target && middle { return }
-        if merge != nil && merge != target || (merge == target && !middle) { merge = nil }
-        if let pd = pending, pd.0 == target, pd.1 == middle { return }
-        settle((target, middle))
+        guard let h = held, let o = live else { settle(nil); return }
+        // where the held card itself is (the finger may hold it by a corner)
+        let mid = grab.map { CGPoint(x: p.x - $0.width, y: p.y - $0.height) } ?? p
+        func card(at q: CGPoint, pad: CGFloat = 0) -> (String, CGRect)? {
+            guard let (i, r) = slots.first(where: { $0.value.insetBy(dx: -pad, dy: -pad).contains(q) }), i < o.count else { return nil }
+            let id = o[i]
+            return id == h || locked.contains(id) ? nil : (id, r)
+        }
+        // already lit: it stays lit while the held card's middle is anywhere on that card (or just off its edge)
+        if let m = merge, [card(at: mid, pad: 14)?.0, card(at: p, pad: 14)?.0].contains(m) { return }
+        func inner(_ q: CGPoint) -> String? {
+            guard let (id, r) = card(at: q), canMerge(h, id),
+                  r.insetBy(dx: r.width * 0.12, dy: r.height * 0.12).contains(q) else { return nil }
+            return id
+        }
+        if let id = inner(mid) ?? inner(p) {
+            if merge != nil && merge != id { merge = nil }
+            if let pd = pending, pd.0 == id, pd.1 { return }
+            settle((id, true)); return
+        }
+        guard let (target, _) = card(at: mid) else { settle(nil); return }
+        if merge != nil { merge = nil }
+        if let pd = pending, pd.0 == target, !pd.1 { return }
+        settle((target, false))
     }
 
     private func settle(_ next: (String, Bool)?) {
         wait?.cancel(); pending = next
         guard let (target, middle) = next else { if merge != nil { merge = nil }; return }
+        // joining lights up quickly; trading places with a card that could be joined waits longer, so passing over
+        // its rim on the way to its middle never moves it
+        let ms = middle ? 200 : canMerge(held ?? "", target) ? 420 : 160
         wait = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(middle ? 380 : 160))
+            try? await Task.sleep(for: .milliseconds(ms))
             guard !Task.isCancelled, let pd = pending, pd.0 == target, pd.1 == middle, let h = held, var o = live else { return }
             pending = nil
             if middle {
@@ -136,8 +156,10 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
 
     private func drop() {
         guard let h = held else { return }
+        // let go squarely on a card that can be joined, before it had time to light up: still a folder
+        let quick: String? = if let pd = pending, pd.1 { pd.0 } else { nil }
         wait?.cancel(); wait = nil; pending = nil
-        let o = live, m = merge, still = !moved
+        let o = live, m = merge ?? quick, still = !moved
         start = nil; moved = false
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.spring(duration: 0.3, bounce: 0.2)) { held = nil; grab = nil; merge = nil }
