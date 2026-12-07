@@ -188,6 +188,10 @@ struct CoverPress: ButtonStyle {
 /// its music plays, and follows a drag (then settles back).
 /// Phone quality: 2× antialiasing, no shadows, and nothing drawn while it is off screen. 60 frames a second at rest and
 /// the screen's full rate (120 on ProMotion) while a finger turns or flips it (owner: not fluid at 30).
+private extension SCNNode {
+    func hasAncestor(_ a: SCNNode) -> Bool { var p = parent; while let x = p { if x === a { return true }; p = x.parent }; return false }
+}
+
 struct CaseView: UIViewRepresentable {
     var scene: SCNScene
     var turning = false
@@ -295,7 +299,23 @@ struct CaseView: UIViewRepresentable {
             let outX = jx + jw * 0.4
             // the inner sleeve stays in the jacket (owner, Dec 7: the paper sleeve came out over the record): only the
             // record slides
-            let sleeve = m.childNode(withName: "Sleeve", recursively: true)
+            // any part named like a sleeve (also inside the record's own group, which used to carry it out with the
+            // record), or a square printed part inside the record's group, stays in the jacket
+            let isSleeve: (SCNNode) -> Bool = { n in (n.name ?? "").lowercased().contains("sleeve") || (n.name ?? "").lowercased().contains("inner") }
+            let sleeve = m.childNodes(passingTest: { n, _ in isSleeve(n) }).first
+            if let sl = sleeve, sl.parent != nil, sl.hasAncestor(rec) {
+                let w = sl.worldTransform; sl.removeFromParentNode(); jacket.addChildNode(sl); sl.setWorldTransform(w)
+            }
+            // a record group whose largest part is square (a printed inner sleeve with the record behind it): only the
+            // round part slides; the square one goes into the jacket
+            if sleeve == nil, rec.childNodes.count >= 2 {
+                for k in rec.childNodes {
+                    let (lo, hi) = k.boundingBox
+                    let w = hi.x - lo.x, h = hi.y - lo.y
+                    let pts = k.geometry?.sources(for: .vertex).first?.vectorCount ?? 0
+                    if w > 0, abs(w - h) / w < 0.05, pts > 0, pts <= 64 { let tw = k.worldTransform; k.removeFromParentNode(); jacket.addChildNode(k); k.setWorldTransform(tw) }
+                }
+            }
             for n in [rec, sleeve].compactMap({ $0 }) {
                 guard let parent = n.parent else { continue }
                 let b = box(n), c = SCNVector3((b.lo.x + b.hi.x) / 2, (b.lo.y + b.hi.y) / 2, (b.lo.z + b.hi.z) / 2)
