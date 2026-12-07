@@ -10,6 +10,7 @@ struct AlbumView: View {
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var art: URL?
+    @State private var refreshed = 0
     @State private var menuFor: Track?
     @State private var ownedMenu: (Int, String)?
     @State private var showMenu = false
@@ -88,7 +89,7 @@ struct AlbumView: View {
                 }.padding(.horizontal, 16)
 
                 // the real case when the album has one in the cloud (the CD Creator's, or the Store author's); else the flat cover
-                AlbumArt3D(ref: ref, art: art, showSwitch: true)
+                AlbumArt3D(ref: ref, art: art, showSwitch: true).id(refreshed)
                     .aspectRatio(1, contentMode: .fit).padding(.horizontal, 40) // one square: the cover, the CD and the vinyl all the same size, and big (owner)
                     .padding(.top, 8)
 
@@ -192,6 +193,8 @@ struct AlbumView: View {
         // the album was deleted (here or on another device): leave its page instead of showing it blank
         .onChange(of: col == nil) { _, gone in if gone, case .col = ref { dismiss() } }
         .onDisappear { Wash.shared.open(nil) }
+        // pull down: the latest from the cloud (songs, details, the cover and the saved CD and vinyl) made on other devices (owner, Dec 7)
+        .refreshable { CaseModels.shared.forget(ref); await lib.load(); refreshed += 1 }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet().menuDetents() }
         .alert("Rename disc", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Disc name", text: $discName)

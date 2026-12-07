@@ -87,6 +87,15 @@ import GLTFKit2
         return s
     }
     func madeCached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? { cache[key(ref, f) + "|made"] }
+    /// Drops this item's cases from memory and from the phone, so the next look fetches them again (pull to refresh).
+    func forget(_ ref: AlbumRef) {
+        for f in [Fmt.cd, .vinyl] { let k = key(ref, f); cache[k] = nil; cache[k + "|made"] = nil; none[k] = nil }
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("cases", isDirectory: true)
+        let pre = ref.id.replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression) + "-"
+        for n in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where n.hasPrefix(pre) {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(n))
+        }
+    }
 
     private static func plane(_ w: CGFloat, _ h: CGFloat, _ c: Any) -> SCNNode {
         let g = SCNPlane(width: w, height: h); let m = SCNMaterial(); m.diffuse.contents = c; m.lightingModel = .constant
