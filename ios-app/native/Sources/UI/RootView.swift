@@ -621,7 +621,7 @@ struct SideMenu: View {
                 if !auth.guest { row("Messages", "mail", badge: lib.unread, tap: openMessages) }
                 row("Feed", "social", tag: "SOON")
                 row("Music Store", "music", sub: "And the Marketplace", tag: "SOON")
-                row("Creator", "disc", sub: "Design CDs, vinyl and covers", tag: "LATER")
+                row("Creator", "disc", sub: "CDs, vinyl and covers", tag: "LATER")
                 Spacer()
                 row("Settings", "gear", tap: openSettings).padding(.bottom, 24)
             }
@@ -634,23 +634,28 @@ struct SideMenu: View {
     private func row(_ n: String, _ icon: String, sub: String? = nil, on: Bool = false, badge: Int = 0, tag: String? = nil, tap: (() -> Void)? = nil) -> some View {
         Button { tap?() } label: {
             HStack(spacing: 14) {
-                NavIcon(name: icon, size: 22).frame(width: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(n).font(.compass(18, .bold))
-                    if let sub { Text(sub).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(2) }
+                // only the name and icon dim; the SOON/LATER tag stays at full strength so it reads in light mode too
+                HStack(spacing: 14) {
+                    NavIcon(name: icon, size: 22).frame(width: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(n).font(.compass(18, .bold))
+                        if let sub { Text(sub).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1) }
+                    }
                 }
+                .opacity(tag != nil ? (t.dark ? 0.6 : 0.72) : 1)
                 Spacer(minLength: 6)
                 if badge > 0 { Badge(n: badge) }
                 if let tag {
                     Text(tag).font(.compass(11, .heavy)).foregroundStyle(t.accent).padding(.horizontal, 7).padding(.vertical, 3)
-                        .overlay(Capsule().stroke(t.accent.opacity(0.5)))
+                        .background(Capsule().fill(t.accent.opacity(t.dark ? 0.14 : 0.12)))
+                        .overlay(Capsule().stroke(t.accent.opacity(0.7)))
                 }
             }
             .foregroundStyle(t.ink).padding(.horizontal, 12).frame(minHeight: 54)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? t.sel : .clear))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(tap == nil).opacity(tag != nil ? 0.6 : 1)
+        .buttonStyle(.plain).disabled(tap == nil)
         .accessibilityLabel(tag == "SOON" ? "\(n), coming soon" : tag == "LATER" ? "\(n), later" : n)
     }
 }
