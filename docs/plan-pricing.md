@@ -43,7 +43,7 @@ Source of truth in code: `PLANS`, `ADDONS`, `OWNED_COPY`, `CUT_PCT` in `backend/
 - Released albums are exempt.
 - The Terms of Service say cloud files are "evicted" after notice.
 
-## Free app vs Music Player Pro (owner, 2026-11-28)
+## Free app vs Music Player Pro (owner, 2026-11-28) — SUPERSEDED by "Tiers" above (2026-12-07): Pro is now the $9.99 owned copy; its free month is 250 GB on Windows and web, 100 GB on the Mac App Store. Kept for history.
 - **Goal:** give away free whatever the competition charges for; charge for cloud storage and for Pro.
 - **Music Player (free):** the whole music manager.
   - Everything Untitled charges for, except cloud storage and cloud features, is free out of the box.
