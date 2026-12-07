@@ -414,17 +414,7 @@ struct AlbumMenuButton: View {
     // the small menu (owner: "context should display like this"); More options in it opens the full menu
     var body: some View {
         Menu {
-            // how this item's cover shows: its art, the 3D CD or the vinyl (owner)
-            if case .folder = ref {} else {
-                // plain buttons, not a Picker: the Picker's rows showed greyed out and could not be chosen (owner)
-                Menu {
-                    ForEach([(CoverPrefs.Mode.art, "Art", "photo"), (.cd, "CD", "opticaldisc"), (.vinyl, "Vinyl", "record.circle")], id: \.0) { m, name, sym in
-                        Button { CoverPrefs.shared.setOwn(ref.id, m) } label: {
-                            Label(name, systemImage: CoverPrefs.shared.own(ref.id) == m ? "checkmark" : sym)
-                        }
-                    }
-                } label: { Label("Cover", systemImage: "square.on.circle") }
-            }
+            // no cover choice here: Library cards follow the Library's ⋯ key (owner, Dec 7)
             QuickMenuItems(sections: QuickMenu.sections(ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: ref) })
         } label: {
             if big { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }
@@ -606,6 +596,12 @@ extension AlbumMenu {
         rows.append(MenuRow(sym: c.pinned == true ? "pin.slash" : "pin", title: c.pinned == true ? "Unpin" : "Pin to the top") {
             Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } })
         rows.append(MenuRow(sym: "arrow.up.arrow.down", title: "Sort", chevron: true, soon: true))
+        // the Library card follows the Library's cover setting unless this page turns that off; then it shows this page's
+        // own choice (owner, Dec 7)
+        let tid = ref.id, own = CoverPrefs.shared.tileOwn(tid)
+        rows.append(MenuRow(sym: "square.grid.2x2", title: "Library icon", note: own ? "This page's cover" : "Library setting") {
+            if !own && !CoverPrefs.shared.hasOwn(tid) { CoverPrefs.shared.setOwn(tid, CoverPrefs.shared.shown(tid)) }
+            CoverPrefs.shared.setTileOwn(tid, !own); lib.objectWillChange.send() })
         if !c.shows3D || !CaseModels.shared.has(ref, .cd) {
             rows.append(MenuRow(sym: "photo", title: "Cover", note: "Flat", off: true)) // nothing to choose: 3D only for a case its author or the user saved (owner)
         } else {
