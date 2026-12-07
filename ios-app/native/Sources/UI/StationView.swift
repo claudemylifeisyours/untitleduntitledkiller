@@ -1,7 +1,8 @@
 import SwiftUI
 import WebKit
 
-/// Compass Station: the games (Flappy Jesse, First Flight), web pages bundled in Resources/Station. A plain list of the
+/// Compass Station: the games. Flappy Jesse is a web page bundled in Resources/Station; First Flight is native
+/// (UI/FirstFlight, SceneKit). A plain list of the
 /// games; each plays on the whole screen with no console drawn around it (owner, Dec 7). It plays in landscape, so the
 /// app turns landscape on while it is open and back to portrait when it closes; until the phone is turned, a prompt asks.
 struct StationView: View {
@@ -10,13 +11,14 @@ struct StationView: View {
     @State private var game: String?
     private static let games: [(page: String, title: String, sym: String)] = [
         ("games/flappy.html", "Flappy Jesse", "bird.fill"),
-        ("games/first-flight.html", "First Flight", "airplane")]
+        (FirstFlight.id, "First Flight", "airplane")]
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
                 Color(red: 0.024, green: 0.031, blue: 0.047).ignoresSafeArea()
-                if let game { StationWeb(page: game).ignoresSafeArea().id(game) } else { picker }
+                if game == FirstFlight.id { FirstFlightView().ignoresSafeArea() }
+                else if let game { StationWeb(page: game).ignoresSafeArea().id(game) } else { picker }
                 if portrait { RotatePrompt() }
                 Button { if game != nil { game = nil } else { shut() } } label: {
                     Image(systemName: game != nil ? "chevron.left" : "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
@@ -68,6 +70,9 @@ struct StationView: View {
         scene?.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
     }
 }
+
+/// The id First Flight has in the games list (it is not a page).
+enum FirstFlight { static let id = "native:first-flight" }
 
 /// Shown while the phone is still upright.
 private struct RotatePrompt: View {
