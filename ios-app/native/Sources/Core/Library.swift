@@ -295,6 +295,15 @@ import SwiftUI
         case "moveToCuts": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; if !L.cols[i].cuts.contains(t) { L.cols[i].cuts.append(t) } }
         case "moveToInst": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; L.cols[i].cuts.removeAll { $0 == t }; if !L.cols[i].inst.contains(t) { L.cols[i].inst.append(t) } }
         case "reorder": if let i = ci(op["colId"]), let o = op["order"] as? [String] { L.cols[i].tracks = o }
+        case "setProjectMeta":
+            if let i = ci(op["colId"]), let f = op["fields"] as? [String: Any] {
+                if let v = f["type"] as? String { L.cols[i].type = v }
+                if let v = f["artists"] as? [String] { L.cols[i].artists = v }
+                if let v = f["desc"] as? String { L.cols[i].desc = v }
+                if let v = f["cutsHidden"] as? Bool { L.cols[i].cutsHidden = v }
+                if let v = f["instHidden"] as? Bool { L.cols[i].instHidden = v }
+                if let v = f["actShow"] as? Bool { L.cols[i].actShow = v }
+            }
         // discs, as the desktop applies them (webEditApply): songs keep one order in tracks, each belongs to a disc
         case "addDisc", "moveTrackDisc", "renameDisc", "moveDisc", "removeDisc", "setDiscPlay":
             if let i = ci(op["colId"]), let did = op["discId"] as? String { Self.discOp(kind, op, did, &L.cols[i]) }

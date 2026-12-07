@@ -429,6 +429,8 @@ struct AlbumMenu: View {
     @State private var pFolder: Col?
     @State private var confirmUndes = false
     @State private var pShare: Col?
+    @State private var pPost: Col?
+    @State private var pSettings: Col?
     @State private var pPublish: Col?
     var body: some View {
         CompassSheet {
@@ -481,7 +483,7 @@ struct AlbumMenu: View {
                         MenuRow(sym: "bubble.left", title: "Comments", soon: true)])
                     if !lib.guest {
                         MenuGroup(rows: [
-                            MenuRow(sym: "person.crop.circle", title: "Post to profile", soon: true),
+                            MenuRow(sym: "person.crop.circle", title: "Post to feed") { pPost = c },
                             MenuRow(sym: "square.and.arrow.up", title: "Share…", off: c.isLocalAlbum && c.verified) { pShare = c },
                         ] + (Self.canPublish(c) ? [
                             // Publish (moved here from the album page's key, owner): it makes a local album
@@ -508,6 +510,8 @@ struct AlbumMenu: View {
         .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
         .sheet(item: $pFolder) { c in FolderPicker(col: c) { dismiss() }.compassSheet() }
         .sheet(item: $pShare) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
+        .sheet(item: $pSettings) { c in ProjectSettingsSheet(id: c.id).compassSheet() }
+        .sheet(item: $pPost) { c in FeedComposer(onPosted: { _ in }, draftCol: c).compassSheet() }
         .sheet(item: $pPublish) { c in PublishSheet(project: c) { publish(c) }.compassSheet() }
         .alert("Rename", isPresented: $pRename) {
             TextField("Name", text: $pName)
@@ -533,6 +537,7 @@ extension AlbumMenu {
                 Task { await lib.apply(["op": "duplicateProject", "colId": c.id, "newId": Edits.newId()]); await lib.load(); dismiss() } })
         }
         if !c.isLocalAlbum {
+            r.append(MenuRow(sym: "gearshape", title: "Project settings", chevron: true) { pSettings = c })
             r.append(MenuRow(sym: "folder", title: "Move to folder…", chevron: true) { pFolder = c })
             if !lib.guest && !(c.tracks.isEmpty && c.cuts.isEmpty) {
                 r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated…") { confirmUndes = true })
@@ -593,6 +598,43 @@ extension AlbumMenu {
         busy = "Working…"
         Task { do { try await lib.albumToProject(c); dismiss() } catch { busy = error.localizedDescription } }
     }
+}
+
+/// Project settings (desktop edProjSettings): its type, which drawers show on its page, and whether it shows in your
+/// activity. Each change is saved at once (setProjectMeta).
+struct ProjectSettingsSheet: View {
+    var id: String
+    @EnvironmentObject private var lib: Library
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let c = lib.col(id) {
+                    Section("Type") {
+                        Picker("Type", selection: Binding(get: { c.type ?? "album" }, set: { set(["type": $0]) })) {
+                            ForEach(["album", "ep", "mixtape", "single"], id: \.self) { Text($0 == "ep" ? "EP" : $0.capitalized).tag($0) }
+                        }
+                    }.listRowBackground(t.panel2)
+                    Section {
+                        Toggle("Show Undesignated", isOn: Binding(get: { !c.cutsHidden }, set: { set(["cutsHidden": !$0]) }))
+                        Toggle("Show Instrumentals", isOn: Binding(get: { !c.instHidden }, set: { set(["instHidden": !$0]) }))
+                    } header: { Text("Drawers on this project's page") }.listRowBackground(t.panel2)
+                    if !lib.guest {
+                        Section {
+                            Toggle("Show in my activity", isOn: Binding(get: { c.actShow }, set: { set(["actShow": $0]) }))
+                        } footer: { Text("Friends see when you work on this project.") }.listRowBackground(t.panel2)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .foregroundStyle(t.ink)
+            .toggleStyle(.compass)
+            .navigationTitle("Project settings").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(KeyStyle(silver: true)) } }
+        }
+    }
+    private func set(_ f: [String: Any]) { Task { await lib.apply(["op": "setProjectMeta", "colId": id, "fields": f]) } }
 }
 
 /// Album details: every field the desktop keeps (owner: a local album's ⋯ shows its metadata). Editable on projects and local albums.

@@ -53,6 +53,11 @@ struct Col: Decodable, Identifiable, Hashable {
     var verified = false
     /// Only for the CD Player, or an example the app ships: never a Library card (as on the web app).
     var offShelf = false
+    /// Project settings (desktop edProjSettings): its Undesignated or Instrumentals drawer hidden in this project, and
+    /// whether it shows in the owner's activity.
+    var cutsHidden = false
+    var instHidden = false
+    var actShow = false
 
     /// A disc of the project (the desktop's c.discs): its name ("Disc N" when empty), `solo` when it plays on its own
     /// (off "Play with the album"), `video` for a Video Disc (songs never fall onto it).
@@ -119,10 +124,13 @@ struct Col: Decodable, Identifiable, Hashable {
         fromProject = try? c.decode(String.self, forKey: .fromProject)
         verified = (try? c.decodeNil(forKey: .srvTok)) == false || (try? c.decode(Bool.self, forKey: .verified)) == true
         offShelf = (try? c.decode(Bool.self, forKey: .cdOnly)) == true || (try? c.decode(Bool.self, forKey: .example)) == true
+        cutsHidden = (try? c.decode(Bool.self, forKey: .cutsHidden)) == true
+        instHidden = (try? c.decode(Bool.self, forKey: .instHidden)) == true
+        actShow = (try? c.decode(Bool.self, forKey: .actShow)) == true
     }
     /// One entry of `covers`: a broken one is skipped, not the whole list.
     private struct FailableCover: Decodable { var item: CoverItem?; init(from d: Decoder) { item = try? CoverItem(from: d) } }
-    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example }
+    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example, cutsHidden, instHidden, actShow }
 }
 
 /// A song in the cloud library. Its file is <id>, or the active version's id (t.ver); the small streaming copy is s:<that>.

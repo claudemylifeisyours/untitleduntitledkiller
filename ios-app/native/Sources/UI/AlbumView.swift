@@ -175,7 +175,7 @@ struct AlbumView: View {
     /// folder appears with the first one), Undesignated (the rest of the drawer) and Instrumentals. Tap to open; a song plays
     /// within its folder only, never with the tracklist.
     @ViewBuilder private func drawers(_ c: Col) -> some View {
-        let cuts = c.cuts.compactMap(lib.track), inst = c.inst.compactMap(lib.track)
+        let cuts = c.cutsHidden ? [] : c.cuts.compactMap(lib.track), inst = c.instHidden ? [] : c.inst.compactMap(lib.track) // Project settings can hide either drawer
         let folders: [(String, String, [Track])] = [
             // PLACEHOLDER: the server has no folders inside a project yet, so Demos is the desktop's own definition (the
             // Undesignated songs whose status is Demo). A real Demos folder needs a project-folder op from Cosmo.

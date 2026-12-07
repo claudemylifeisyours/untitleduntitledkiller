@@ -14,7 +14,7 @@ struct QuickItem: Identifiable {
 
 /// What a pick in the small menu asks the screen to show next.
 struct QuickAsk: Identifiable {
-    enum Kind { case full, move, share, delete, disband }
+    enum Kind { case full, move, share, delete, disband, post }
     var kind: Kind
     var ref: AlbumRef
     var id: String { "\(kind)|" + ref.id }
@@ -50,7 +50,7 @@ struct QuickAsk: Identifiable {
             var share: [QuickItem] = []
             if !lib.guest {
                 share = [QuickItem(title: "Share \(noun)", sym: "link", off: c.isLocalAlbum && c.verified) { ask(.share) },
-                         QuickItem(title: "Post to profile", sym: "person.crop.circle", off: true) {}]
+                         QuickItem(title: "Post to feed", sym: "person.crop.circle") { ask(.post) }]
             }
             var manage = [
                 QuickItem(title: "Add to queue", sym: "text.badge.plus") { Task { Player.shared.addToQueue(await PlayActions.items(col: c)) } },
@@ -120,7 +120,7 @@ struct QuickMenuHost: ViewModifier {
     @Binding var ask: QuickAsk?
     @EnvironmentObject private var lib: Library
     private var sheetAsk: Binding<QuickAsk?> {
-        Binding(get: { ask.flatMap { [QuickAsk.Kind.full, .move, .share].contains($0.kind) ? $0 : nil } }, set: { if $0 == nil { ask = nil } })
+        Binding(get: { ask.flatMap { [QuickAsk.Kind.full, .move, .share, .post].contains($0.kind) ? $0 : nil } }, set: { if $0 == nil { ask = nil } })
     }
     private var dialogShown: Binding<Bool> {
         Binding(get: { ask.map { $0.kind == .delete || $0.kind == .disband } ?? false }, set: { if !$0 { ask = nil } })
@@ -136,6 +136,7 @@ struct QuickMenuHost: ViewModifier {
                 switch a.kind {
                 case .move: if case .col(let id) = a.ref, let c = lib.col(id) { FolderPicker(col: c) {}.compassSheet() }
                 case .share: if case .col(let id) = a.ref, let c = lib.col(id) { ShareLinkSheet(kind: .project(c)).compassSheet() }
+                case .post: if case .col(let id) = a.ref, let c = lib.col(id) { FeedComposer(onPosted: { _ in }, draftCol: c).compassSheet() }
                 default: AlbumMenu(ref: a.ref).compassSheet().menuDetents()
                 }
             }

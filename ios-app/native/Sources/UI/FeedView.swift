@@ -573,6 +573,9 @@ struct PostThreadView: View {
 /// web app does) and, optionally, one of your digital albums (the desktop's "Attach an album").
 struct FeedComposer: View {
     var onPosted: (FeedPost) -> Void
+    /// Post to feed from a project or album's menu (desktop ppCol "The cover and name"): the draft starts with
+    /// "<name> · <artist>" and its cover as the first picture.
+    var draftCol: Col? = nil
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var lib = Library.shared
@@ -671,6 +674,15 @@ struct FeedComposer: View {
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(busy)
         .onAppear { focus = true }
+        .task {
+            guard let c = draftCol, text.isEmpty, pics.isEmpty else { return }
+            text = c.artistLine.isEmpty ? c.name : c.name + " · " + c.artistLine
+            if let id = c.cover, let u = await lib.coverURL(c) {
+                preparing = true
+                if let img = await CoverCache.shared.fetch(u, key: "art:" + id), let p = Self.jpeg(img) { pics.append(p) }
+                preparing = false
+            }
+        }
         .onChange(of: picks) { _, items in
             guard !items.isEmpty else { return }
             picks = []
