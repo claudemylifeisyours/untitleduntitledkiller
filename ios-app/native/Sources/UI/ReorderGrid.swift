@@ -42,7 +42,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
 
     var body: some View {
         let map = byId
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)], spacing: 18) {
             ForEach(order, id: \.self) { id in
                 if let it = map[id] {
                     let on = held == id
