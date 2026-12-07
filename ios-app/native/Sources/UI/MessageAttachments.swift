@@ -1188,3 +1188,24 @@ struct MsgSongSheet: View {
         .presentationDetents([.large])
     }
 }
+
+/// A 30-second preview of a Store song, received by someone who owns that album (bought, or their own release): the
+/// whole song plays from their own Library (owner, Dec 7).
+struct MsgOwnedFull: View {
+    var item: QueueItem
+    @Environment(\.theme) private var t
+    /// "Preview · <title> · <artist>\n<api>/app#/album/<release>": the owned album's song of that title.
+    @MainActor static func find(_ text: String) -> QueueItem? {
+        guard text.hasPrefix("Preview · "), let r = text.range(of: "#/album/") else { return nil }
+        let release = String(text[r.upperBound...].prefix { !$0.isWhitespace }).removingPercentEncoding ?? ""
+        let title = text.dropFirst("Preview · ".count).components(separatedBy: " · ").first?.components(separatedBy: "\n").first ?? ""
+        guard let o = Library.shared.owned.first(where: { $0.release == release }) else { return nil }
+        let songs = o.songs
+        guard let n = songs.firstIndex(where: { o.songTitle($0).caseInsensitiveCompare(title) == .orderedSame }) else { return nil }
+        return Offline.item(o, file: songs[n], n: n)
+    }
+    var body: some View {
+        Button { Player.shared.play([item]) } label: { Label("You own this album. Play the whole song", systemImage: "play.fill").font(.compass(15, .bold)) }
+            .buttonStyle(.key).padding(.top, 6)
+    }
+}

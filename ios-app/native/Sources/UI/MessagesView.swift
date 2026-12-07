@@ -1213,6 +1213,7 @@ private struct Bubble: View {
                             let shown = l.map { p.text.replacingOccurrences(of: $0.url.absoluteString, with: "").trimmingCharacters(in: .whitespacesAndNewlines) } ?? p.text
                             if !shown.isEmpty { MsgLinkedText(text: shown) }
                             if let l { MsgLinkCardView(store: store, id: l.id, url: l.url) }
+                            if let own = MsgOwnedFull.find(p.text) { MsgOwnedFull(item: own) }
                         }
                         if p.text.isEmpty && p.img == nil && p.voiceInfo == nil && p.fileInfo == nil && p.pollInfo == nil && p.collabInfo == nil {
                             Text(p.preview.isEmpty ? "This message cannot be shown on this phone." : p.preview).font(.compass(16)).foregroundStyle(t.ink2)
