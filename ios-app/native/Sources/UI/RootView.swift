@@ -77,13 +77,15 @@ struct RootView: View {
                         .transition(.opacity).zIndex(5)
                     // the Music Player is an island in front of the page (owner): the page shows around its edges, never
                     // through it. Pull it down anywhere (or tap its handle) to close it; it follows the finger.
-                    // A drag that starts on the album art turns the 3D case instead of closing the player.
+                    // A sideways drag on the album art turns the 3D case or changes the song instead.
                     PlayerView(close: close)
                         .onPreferenceChange(PlayerArtFrameKey.self) { artFrame = $0 }
                         .offset(y: max(0, drag))
                         .simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
                             .onChanged { v in
-                                if dragFromArt == nil { dragFromArt = artFrame.contains(v.startLocation) }
+                                // on the art only a sideways drag is the art's (turning the case, the next song); a downward
+                                // pull closes the player from anywhere on it (owner, Dec 7)
+                                if dragFromArt == nil { dragFromArt = artFrame.contains(v.startLocation) && abs(v.translation.width) > abs(v.translation.height) }
                                 if dragFromArt == true { return }
                                 if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height }
                             }
