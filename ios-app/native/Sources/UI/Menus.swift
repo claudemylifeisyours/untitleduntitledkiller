@@ -71,6 +71,7 @@ struct MenuRowStyle: ButtonStyle {
     @Environment(\.theme) private var t
     func makeBody(configuration c: Configuration) -> some View {
         c.label.background(Capsule().fill(t.sel.opacity(c.isPressed ? 1 : 0)))
+            .onChange(of: c.isPressed) { _, down in if down { Haptic.tap() } }
     }
 }
 

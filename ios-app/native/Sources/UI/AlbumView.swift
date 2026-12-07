@@ -477,7 +477,7 @@ struct CoverModeSwitch: View {
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled, down != nil else { return }
             held = true
-            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            if Haptic.on { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
             onHold()
         }
     }
@@ -489,7 +489,7 @@ struct CoverModeSwitch: View {
     }
     /// A tap: cover art, then CD, then vinyl, then the cover art again (owner, Dec 7).
     private func toggle() {
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptic.tick()
         let next: CoverPrefs.Mode = mode == .art ? .cd : mode == .cd ? .vinyl : .art
         withAnimation(.snappy) { prefs.setOwn(id, next) } // this page's own choice, over the Library-wide one
     }
@@ -557,7 +557,7 @@ extension Notification.Name {
     if let c = it.colId, lib.col(c) != nil { ref = .col(c) }
     else if let r = it.release, let o = lib.owned.first(where: { $0.release == r }) { ref = .owned(o) }
     guard let ref else { return }
-    UISelectionFeedbackGenerator().selectionChanged()
+    Haptic.tick()
     NotificationCenter.default.post(name: .compassOpenAlbum, object: ref)
 }
 

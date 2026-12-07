@@ -119,19 +119,19 @@ struct PlayerView: View {
                         let pos: Double = hub.position(r.state)
                         let dur: Double = r.state.duration
                         VStack(spacing: 6) {
-                            Scrubber(progress: dur > 0 ? pos / dur : 0, height: 4, knob: 14) { _ = hub.drive(.seek($0 * dur)) }
+                            DialWave(peaks: [], time: { pos }, duration: dur) { _ = hub.drive(.seek($0)) }.frame(height: 44)
                             LCD(text: clock(pos) + " / " + clock(dur), size: 14)
                         }
                     }
                 } else {
-                    Scrubber(progress: p.duration > 0 ? p.time / p.duration : 0, height: 4, knob: 14) { p.seek($0 * p.duration) }
+                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration) { p.seek($0) }.frame(height: 44)
                     LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
                 }
             }.padding(.top, 20)
 
             HStack(spacing: 0) {
                 // shuffle and repeat at the ends, as on the web app's player (lit when on)
-                Button { UISelectionFeedbackGenerator().selectionChanged(); p.toggleShuffle() } label: {
+                Button { Haptic.tick(); p.toggleShuffle() } label: {
                     Image(systemName: "shuffle").font(.system(size: 17, weight: .bold)).foregroundStyle(p.shuffle ? t.ink : t.ink3)
                 }.buttonStyle(.plain).frame(width: 44, height: 44).accessibilityLabel(p.shuffle ? "Shuffle on" : "Shuffle off")
                 Spacer()
@@ -141,7 +141,7 @@ struct PlayerView: View {
                 Spacer()
                 Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
                 Spacer()
-                Button { UISelectionFeedbackGenerator().selectionChanged(); p.cycleRepeat() } label: {
+                Button { Haptic.tick(); p.cycleRepeat() } label: {
                     Image(systemName: p.repeatMode == .one ? "repeat.1" : "infinity") // looping the project: the infinity sign (owner).font(.system(size: 17, weight: .bold)).foregroundStyle(p.repeatMode == .off ? t.ink3 : t.ink)
                 }.buttonStyle(.plain).frame(width: 44, height: 44)
                     .accessibilityLabel(p.repeatMode == .off ? "Repeat off" : p.repeatMode == .all ? "Repeat all" : "Repeat this song")
@@ -230,12 +230,12 @@ struct PlayerView: View {
                 // past the ends it follows at a quarter of the finger's pace, then springs back
                 let lo = mids.first ?? 0, hi = mids.last ?? 0, p = v.location.x
                 let nx = p < lo ? lo - (lo - p) * 0.25 : p > hi ? hi + (p - hi) * 0.25 : p
-                if nearest(nx) != nearest(fmtDrag ?? mids[cur]) { UISelectionFeedbackGenerator().selectionChanged() }
+                if nearest(nx) != nearest(fmtDrag ?? mids[cur]) { Haptic.tick() }
                 if fmtDrag == nil { withAnimation(.spring(duration: 0.18)) { fmtDrag = nx } } else { fmtDrag = nx }
             }
             .onEnded { v in
                 let i = nearest(fmtDrag ?? v.location.x)
-                if fmtDrag == nil && L[i] != fmt { UISelectionFeedbackGenerator().selectionChanged() }
+                if fmtDrag == nil && L[i] != fmt { Haptic.tick() }
                 choose(L[i]); withAnimation(.spring(duration: 0.34, bounce: 0.3)) { fmt = L[i]; fmtDrag = nil }
             })
         .font(.compass(12.5, .bold)).kerning(1.2)
@@ -462,7 +462,7 @@ struct CoverSwipe: View {
                     let goNext = after != nil && (dx < -w / 3 || flick < -w * 0.7)
                     let goBack = before != nil && (dx > w / 3 || flick > w * 0.7)
                     if goNext || goBack {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        Haptic.tap()
                         withAnimation(.spring(duration: 0.28, bounce: 0.1)) { dx = goNext ? -(w + gap) : w + gap }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { goNext ? next() : previous() }
                         // the song did not change (nothing loaded): back to the middle

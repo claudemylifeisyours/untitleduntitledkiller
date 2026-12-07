@@ -88,7 +88,7 @@ struct SwipeOut: ViewModifier {
                     case .began, .changed: dx = max(0, tx)
                     case .ended:
                         if dx > w / 3 || vx > 900 {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            Haptic.tap()
                             withAnimation(.easeOut(duration: 0.2)) { dx = w }
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { action(); dx = 0 }
                         } else { withAnimation(.spring(duration: 0.3)) { dx = 0 } }

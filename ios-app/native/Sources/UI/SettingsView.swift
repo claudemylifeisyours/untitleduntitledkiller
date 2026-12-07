@@ -10,6 +10,7 @@ struct SettingsView: View {
     /// Move music on this iPhone: the sheet hangs on the Form, so it stays open while the Account section changes.
     @State private var moving = false
     @State private var confirmSignOut = false
+    @AppStorage("haptics") private var haptics = true
     @ObservedObject private var hub = Hub.shared
     var body: some View {
         NavigationStack {
@@ -18,6 +19,7 @@ struct SettingsView: View {
                     ThemeSwitch()
                     Toggle("Match the iPhone", isOn: $themes.auto)
                     Toggle("Dark mode", isOn: $themes.dark).disabled(themes.auto)
+                    Toggle("Haptics", isOn: $haptics)
                 }
                 .listRowBackground(t.panel2)
                 Section { ProjectsSetting() } header: { Text("Projects") }

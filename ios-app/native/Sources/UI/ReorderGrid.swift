@@ -96,7 +96,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
     }
 
     private func lift(_ id: String) {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptic.hold()
         live = items.map(\.id); grab = nil; slots = [:]; merge = nil; pending = nil
         withAnimation(.spring(duration: 0.22)) { held = id }
         dragging.wrappedValue = true
@@ -144,11 +144,11 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
             guard !Task.isCancelled, let pd = pending, pd.0 == target, pd.1 == middle, let h = held, var o = live else { return }
             pending = nil
             if middle {
-                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                if Haptic.on { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
                 merge = target
             } else if let from = o.firstIndex(of: h), let to = o.firstIndex(of: target) {
                 o.remove(at: from); o.insert(h, at: to)
-                UISelectionFeedbackGenerator().selectionChanged()
+                Haptic.tick()
                 withAnimation(.spring(duration: 0.28, bounce: 0.15)) { live = o }
             }
         }
@@ -161,7 +161,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
         wait?.cancel(); wait = nil; pending = nil
         let o = live, m = merge ?? quick, still = !moved
         start = nil; moved = false
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptic.tap()
         withAnimation(.spring(duration: 0.3, bounce: 0.2)) { held = nil; grab = nil; merge = nil }
         dragging.wrappedValue = false
         live = nil; frames = [:]; slots = [:]

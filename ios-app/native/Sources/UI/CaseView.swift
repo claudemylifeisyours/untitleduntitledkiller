@@ -188,6 +188,7 @@ struct CoverPress: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(configuration.isPressed ? .spring(duration: 0.15) : .spring(duration: 0.35, bounce: 0.45), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, down in if down { Haptic.tap() } }
     }
 }
 
@@ -508,7 +509,7 @@ struct CaseView: UIViewRepresentable {
                 n.eulerAngles = SCNVector3(x - x * e, y + (target - y) * e, 0)
             }
             spin.runAction(.sequence([turn, .run { [weak self] _ in DispatchQueue.main.async { self?.rest() } }]), forKey: "move")
-            UIImpactFeedbackGenerator(style: flip ? .light : .medium).impactOccurred()
+            if flip { Haptic.tap() } else { Haptic.hold() }
             if spins >= 5, let v = g.view { taps = []; spins = 0; dizzy(v) }
         }
 
@@ -517,7 +518,7 @@ struct CaseView: UIViewRepresentable {
         private func dizzy(_ v: UIView) {
             guard Date() > dizzyUntil else { return }
             dizzyUntil = Date().addingTimeInterval(3.2)
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            Haptic.done(.warning)
             let still = UIAccessibility.isReduceMotionEnabled
             if !still {
                 let w = CAKeyframeAnimation(keyPath: "transform")

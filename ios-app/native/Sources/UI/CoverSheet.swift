@@ -98,7 +98,7 @@ struct CoverSheet: View {
             foot(cur)
         }
         .animation(.spring(duration: 0.3), value: sel)
-        .onChange(of: sel) { _, _ in UISelectionFeedbackGenerator().selectionChanged(); Task { await loadShare() } }
+        .onChange(of: sel) { _, _ in Haptic.tick(); Task { await loadShare() } }
         .task {
             let keys = L.compactMap { (it: Item) -> String? in if case .cover(let id, _) = it { return "art:" + id }; return nil }
             if !keys.isEmpty { links = await lib.links(keys) }
@@ -258,7 +258,7 @@ struct CoverSheet: View {
     /// Save cover (desktop): the cover you are looking at becomes the cover art and the window closes. For the CD or the
     /// vinyl: the album page shows it in place of the cover.
     private func save(_ it: Item) {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Haptic.done(.success)
         if case .cover(let id, _) = it, editable, !isMain(it), let c = col {
             Task { await lib.apply(["op": "setCover", "colId": c.id, "coverId": id]) }
         }
@@ -279,7 +279,7 @@ struct CoverSheet: View {
     /// server's and the desktop's rule).
     private func delete(_ it: Item?) {
         guard let c = col, case .cover(let id, _)? = it else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        Haptic.done(.warning)
         Task {
             await lib.apply(["op": "removeCover", "colId": c.id, "coverId": id])
             let L = items
@@ -318,7 +318,7 @@ struct CoverSheet: View {
                 if old == nil { threeD = false }
                 sel = items.firstIndex { if case .cover(let k, _) = $0 { return k == id }; return false } ?? sel
             }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptic.done(.success)
             await loadShare()
         } catch { self.error = "The cover could not be uploaded. Try again." }
     }

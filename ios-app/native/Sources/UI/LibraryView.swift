@@ -164,7 +164,7 @@ struct LibraryView: View {
                 // ☰ key does (owner, Dec 7: "you can swipe it open"); every other swipe switches the shelves
                 if dir > 0 && (!mode.projects || Self.place(shelf.wrappedValue) == 0) { openSide(); return }
                 guard mode.projects else { return }
-                UISelectionFeedbackGenerator().selectionChanged()
+                Haptic.tick()
                 withAnimation(.spring(duration: 0.3)) { shelf.wrappedValue = shelf.wrappedValue == .projects ? .albums : .projects }
             }
             .refreshable { await lib.load() }
@@ -242,7 +242,7 @@ struct LibraryView: View {
             ops = [["op": "newFolder", "col": ["id": id, "name": "New folder", "h1": h, "h2": (h + 70) % 360, "created": Int(Date().timeIntervalSince1970 * 1000), "fold": fold], "from": [x, other]]]
         default: return
         }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Haptic.done(.success)
         Task { await lib.apply(ops) } // made here at once, with the cards moving into place (owner: animations)
     }
 

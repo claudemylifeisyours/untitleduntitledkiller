@@ -41,7 +41,7 @@ struct SetupView: View {
         .background(t.ground.ignoresSafeArea())
     }
     private func choice(_ maker: Bool, _ title: String, _ sub: String, _ sym: String) -> some View {
-        Button { pick = maker; UISelectionFeedbackGenerator().selectionChanged() } label: {
+        Button { pick = maker; Haptic.tick() } label: {
             HStack(spacing: 14) {
                 IconKey(symbol: sym, size: 44)
                 VStack(alignment: .leading, spacing: 3) {

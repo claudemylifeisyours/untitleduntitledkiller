@@ -446,6 +446,7 @@ struct KeyStyle: ButtonStyle {
             .scaleEffect(pressed ? 0.9 : 1)
             .opacity(pressed ? 0.85 : 1)
             .animation(pressed ? .spring(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: pressed)
+            .onChange(of: pressed) { _, down in if down { Haptic.tap() } }
     }
 }
 
@@ -753,3 +754,19 @@ struct CompassToggle: ToggleStyle {
     }
 }
 extension ToggleStyle where Self == CompassToggle { static var compass: CompassToggle { CompassToggle() } }
+
+/// Haptics in one place, so the Settings switch ("haptics", on by default) turns every one of them off.
+enum Haptic {
+    static var on: Bool { UserDefaults.standard.object(forKey: "haptics") as? Bool ?? true }
+    /// A key pressed.
+    static func tap() { if on { UIImpactFeedbackGenerator(style: .light).impactOccurred() } }
+    /// Something grabbed and held.
+    static func hold() { if on { UIImpactFeedbackGenerator(style: .medium).impactOccurred() } }
+    private static var last = Date.distantPast
+    /// A tick while dragging, as a dial or scroll wheel: at most one every 35 ms, so a fast drag never buzzes.
+    static func tick() {
+        guard on, Date().timeIntervalSince(last) > 0.035 else { return }
+        last = Date(); UISelectionFeedbackGenerator().selectionChanged()
+    }
+    static func done(_ kind: UINotificationFeedbackGenerator.FeedbackType = .success) { if on { UINotificationFeedbackGenerator().notificationOccurred(kind) } }
+}

@@ -720,7 +720,7 @@ struct ProfileView: View {
                     let j = try await API.json("/v1/follow/" + enc, method: on ? "DELETE" : "POST", body: on ? nil : [String: Any]())
                     let was = followState
                     followState = j["following"] as? String
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptic.tick()
                     if var o = other {
                         if was != "ok" && followState == "ok" { o.counts.followers += 1 } else if was == "ok" && followState != "ok" { o.counts.followers = max(0, o.counts.followers - 1) }
                         other = o

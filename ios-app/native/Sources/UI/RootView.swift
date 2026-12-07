@@ -261,17 +261,17 @@ struct MiniPlayer: View {
                             guard touch == started, !moved else { return }
                             if onName {
                                 // a hold on the song's name: its project or album page (owner)
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                Haptic.hold()
                                 touch = nil; openSource(of: p.current); return
                             }
                             guard atWave else { return }
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            Haptic.hold()
                             scrubFrom = p.time
                             withAnimation(.spring(duration: 0.25)) { scrubbing = true }
                             // still held ten seconds without sliding: the player closes and everything stops (owner)
                             try? await Task.sleep(for: .seconds(9.65))
                             if touch == started, scrubAt == nil {
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                Haptic.done(.success)
                                 touch = nil; scrubbing = false
                                 withAnimation(.spring(duration: 0.35)) { p.stopAll() }
                             }
@@ -280,14 +280,16 @@ struct MiniPlayer: View {
                     let dx = v.translation.width, dy = v.translation.height
                     // a sideways drag on the waveform turns it at once, like a dial: no hold needed (owner's recording)
                     if !scrubbing && onWave && !moved && !lifting && abs(dx) > 4 && abs(dx) > abs(dy) {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        Haptic.tap()
                         scrubFrom = p.time + Double(dx) * window / 150
                         withAnimation(.spring(duration: 0.2)) { scrubbing = true }
                     }
                     if scrubbing {
                         // finger left: forward in the song, as when dragging a tape under the needle
                         let w: Double = 150, secPerPt = window / w
+                        let was = scrubAt ?? scrubFrom
                         scrubAt = min(max(0, p.duration), max(0, scrubFrom - Double(dx) * secPerPt))
+                        if let n = scrubAt, Int(n * 2) != Int(was * 2) { Haptic.tick() } // a tick each half second passing the needle
                         return
                     }
                     if abs(dx) > 8 || abs(dy) > 8 { moved = true }
@@ -408,6 +410,39 @@ struct ZoomWave: View {
                 k += 1
             }
         }
+    }
+}
+
+/// The Music Player's waveform (owner: the same zoom as the island): `window` seconds under a fixed accent needle,
+/// redrawn every frame. A sideways drag turns it like a dial (finger left: forward), ticking as the song passes the
+/// needle; it seeks when let go.
+struct DialWave: View {
+    var peaks: [Float]
+    var time: () -> Double
+    var duration: Double
+    var seek: (Double) -> Void
+    var window: Double = 24
+    @Environment(\.theme) private var t
+    @State private var from: Double?
+    @State private var at: Double?
+    var body: some View {
+        GeometryReader { g in
+            TimelineView(.animation) { _ in
+                ZoomWave(peaks: peaks, time: at ?? time(), duration: duration, window: window)
+            }
+            .overlay { Capsule().fill(t.accent).frame(width: 2).allowsHitTesting(false) }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 4)
+                .onChanged { v in
+                    if from == nil { from = time(); Haptic.hold() }
+                    let was = at ?? from!
+                    at = min(max(0, duration), max(0, from! - Double(v.translation.width) * window / Double(max(1, g.size.width))))
+                    if let n = at, Int(n * 2) != Int(was * 2) { Haptic.tick() }
+                }
+                .onEnded { _ in if let a = at { seek(a) }; from = nil; at = nil })
+        }
+        .accessibilityElement().accessibilityLabel("Song position")
+        .accessibilityAdjustableAction { d in seek(min(duration, max(0, time() + (d == .increment ? 10 : -10)))) }
     }
 }
 

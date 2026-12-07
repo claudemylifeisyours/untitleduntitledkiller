@@ -132,7 +132,7 @@ struct TrackList: View {
         return finger.y - f.midY - g
     }
     private func lift(_ id: String) {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptic.hold()
         live = lines.map(\.id); slots = [:]; grabDY = nil
         withAnimation(.spring(duration: 0.2)) { held = id }
         dragging = true
@@ -142,13 +142,13 @@ struct TrackList: View {
         guard let h = held, var o = live, let from = o.firstIndex(of: h) else { return }
         guard let (to, _) = slots.first(where: { $0.value.minY <= y && y < $0.value.maxY }), to < o.count, to != from else { return }
         o.remove(at: from); o.insert(h, at: to)
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptic.tick()
         withAnimation(.spring(duration: 0.25, bounce: 0.12)) { live = o }
     }
     private func drop() {
         guard let h = held else { return }
         let o = live, still = !moved
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptic.tap()
         withAnimation(.spring(duration: 0.28, bounce: 0.15)) { held = nil; grabDY = nil }
         dragging = false; start = nil; moved = false; slots = [:]
         if let o, o != lines.map(\.id) {
