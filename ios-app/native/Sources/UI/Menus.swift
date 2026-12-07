@@ -164,6 +164,9 @@ struct TrackMenu: View {
             MenuGroup(rows: [lib.guest ? MenuRow(sym: "square.and.arrow.up", title: "Export", note: tr.ext.uppercased()) { export() }
                                        : MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }]
                 + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }])
+                // in the compact menu too (owner, Dec 7): Move and Duplicate
+                + (lib.guest || col == nil || col?.isLocalAlbum == true ? [] : [MenuRow(sym: "arrow.right.square", title: "Move to project…", chevron: true) { moveTo = true }])
+                + (lib.guest ? [] : [MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }])
                 // kept out of More options (owner, Dec 7): Versions and Notes
                 + [MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
                    MenuRow(sym: "note.text", title: "Notes", note: (tr.lyrics ?? "").isEmpty ? nil : "Written") { notes = true },
@@ -174,7 +177,7 @@ struct TrackMenu: View {
                 MenuGroup(rows: [
                     MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
                     MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
-                    ] + (lib.guest ? [] : [MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }] + makeProjectRows)
+                    ] + (lib.guest ? [] : makeProjectRows)
                     + moveRows, divider: col != nil)
             }
             if let c = col {
@@ -260,7 +263,6 @@ struct TrackMenu: View {
     private var moveRows: [MenuRow] {
         guard let c = col, !c.isLocalAlbum else { return [] }
         var r: [MenuRow] = []
-        if !lib.guest { r.append(MenuRow(sym: "arrow.right.square", title: "Move to project…", chevron: true) { moveTo = true }) }
         // Move to another disc (desktop songMove): one row per other disc of the project
         if let cc = lib.col(c.id), cc.hasDiscs, cc.tracks.contains(tr.id), !lib.guest {
             let here = cc.discId(of: tr.id)
