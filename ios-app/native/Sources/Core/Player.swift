@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import MediaPlayer
 import UIKit
+import Combine
 
 /// One song in the queue. `resolve` gives a playable URL (a saved file, or a fresh streaming link).
 struct QueueItem: Identifiable, Equatable {
@@ -31,7 +32,7 @@ struct QueueItem: Identifiable, Equatable {
     @Published private(set) var duration: Double = 0
     @Published private(set) var peaks: [Float] = []
     @Published var shuffle = false
-    @Published var repeatMode: Repeat = .off
+    @Published var repeatMode: Repeat = .off { didSet { refreshPreload() } }
     @Published var volume: Float = 1 { didSet { av.volume = volume } }
     @Published var error: String?
     /// The song is loading (shown as a spinner instead of pause, so a song that cannot start does not look like it plays).
@@ -39,7 +40,12 @@ struct QueueItem: Identifiable, Equatable {
 
     var current: QueueItem? { queue.indices.contains(index) ? queue[index] : nil }
 
-    private let av = AVPlayer()
+    /// A queue player: the next song waits behind the one playing, so it starts with no gap (owner: gapless playback).
+    private let av = AVQueuePlayer()
+    /// The next song, already loaded behind this one: its place in the queue and its id.
+    private var pre: (index: Int, id: String, item: AVPlayerItem)?
+    private var preTask: Task<Void, Never>?
+    private var itemSub: AnyCancellable?
     private var tick: Any?
     /// Follows the real audio at once (owner's rule: pause shows while it plays, play while it does not).
     private var statusObs: NSKeyValueObservation?
@@ -49,7 +55,7 @@ struct QueueItem: Identifiable, Equatable {
     /// A song is being fetched: it shows pause from the tap, whatever the previous song's audio does meanwhile.
     private var fetching = false
     private var endObs: NSObjectProtocol?
-    private var order: [Int] = []
+    private var order: [Int] = [] { didSet { refreshPreload() } }
     private var artwork: MPMediaItemArtwork?
     private var artKey: String?
 
@@ -99,6 +105,10 @@ struct QueueItem: Identifiable, Equatable {
         }
         endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             MainActor.assumeIsolated { guard let self, (n.object as? AVPlayerItem) === self.av.currentItem else { return }; self.ended() }
+        }
+        // the queue player moved on to the song loaded behind: that song is now the one playing
+        itemSub = av.publisher(for: \.currentItem).receive(on: DispatchQueue.main).sink { [weak self] item in
+            MainActor.assumeIsolated { guard let self, let p = self.pre, let item, item === p.item else { return }; self.adopt(p) }
         }
         remote()
     }
@@ -171,7 +181,7 @@ struct QueueItem: Identifiable, Equatable {
     func pause() { av.pause(); playing = false; nowPlaying() }
     /// Everything stops and the queue empties: the mini player goes away (owner: hold the island for ten seconds).
     func stopAll() {
-        av.pause(); av.replaceCurrentItem(with: nil)
+        dropPreload(); av.pause(); av.removeAllItems()
         queue = []; order = []; index = -1
         playing = false; waiting = false; fetching = false; time = 0; duration = 0; peaks = []; artwork = nil; artKey = nil; error = nil
         nowPlaying()
@@ -207,7 +217,50 @@ struct QueueItem: Identifiable, Equatable {
         Task { _ = try? await nx.resolve() }
         if let a = nx.art { Task { _ = await CoverCache.shared.fetch(a, key: CoverCache.key(a)) } }
     }
-    private func ended() { if repeatMode == .one { seek(0); av.play() } else { next() } }
+    private func ended() {
+        if repeatMode == .one { seek(0); av.play() }
+        else if pre == nil { next() } // with the next song loaded behind, the queue player has already gone on to it
+    }
+
+    // MARK: gapless
+
+    /// The song that plays after this one, by the queue's order and repeat.
+    private var upcoming: Int? {
+        guard repeatMode != .one, index >= 0, let p = order.firstIndex(of: index) else { return nil }
+        if p + 1 < order.count { return order[p + 1] }
+        return repeatMode == .all && !shuffle && !order.isEmpty ? order[0] : nil
+    }
+    private func dropPreload() {
+        preTask?.cancel(); preTask = nil
+        if let p = pre { av.remove(p.item) }
+        pre = nil; av.actionAtItemEnd = .pause
+    }
+    /// Loads the next song behind the one playing (again when the queue, its order or repeat changed).
+    private func refreshPreload() {
+        guard av.currentItem != nil, !fetching else { return }
+        let want = upcoming.flatMap { queue.indices.contains($0) ? ($0, queue[$0].id) : nil }
+        if let p = pre, let w = want, p.index == w.0, p.id == w.1 { return }
+        dropPreload()
+        guard let (i, id) = want else { return }
+        let it = queue[i]
+        preTask = Task {
+            guard let url = try? await it.resolve(), !Task.isCancelled, self.upcoming == i, self.queue.indices.contains(i), self.queue[i].id == id,
+                  let cur = self.av.currentItem else { return }
+            let item = AVPlayerItem(asset: Self.asset(url)); item.preferredForwardBufferDuration = 8
+            self.av.insert(item, after: cur)
+            self.pre = (i, id, item); self.av.actionAtItemEnd = .advance
+        }
+    }
+    /// The song loaded behind is playing now: everything else follows it, as when a song is loaded.
+    private func adopt(_ p: (index: Int, id: String, item: AVPlayerItem)) {
+        pre = nil; preTask = nil; av.actionAtItemEnd = .pause
+        guard queue.indices.contains(p.index) else { return }
+        let it = queue[p.index]
+        index = p.index; time = 0; duration = 0; error = nil
+        peaks = Self.peakCache[it.id] ?? Self.storedPeaks(it.id) ?? Self.standIn(it.id)
+        if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }
+        nowPlaying(); loadArt(it); warmNext(); refreshPreload()
+    }
 
     private func load(_ i: Int) {
         guard queue.indices.contains(i) else { return }
@@ -225,8 +278,8 @@ struct QueueItem: Identifiable, Equatable {
                 try? AVAudioSession.sharedInstance().setActive(true)
                 let pi = AVPlayerItem(asset: Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
                 av.automaticallyWaitsToMinimizeStalling = true
-                av.replaceCurrentItem(with: pi); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
-                nowPlaying(); loadArt(it); warmNext()
+                dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
+                nowPlaying(); loadArt(it); warmNext(); refreshPreload()
                 // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
                 if let p = Self.peakCache[it.id] ?? Self.storedPeaks(it.id) { peaks = p; Self.peakCache[it.id] = p }
