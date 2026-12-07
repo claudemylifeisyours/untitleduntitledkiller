@@ -483,7 +483,9 @@ struct Cover: View {
             else { t.panel2 }
         }.clipped()
         .task(id: (cacheKey ?? "") + "|" + (url?.absoluteString ?? "")) {
-            guard let k = cacheKey else { img = nil; return }
+            // no key for a moment (the library reloading, a link being refreshed): keep the picture already shown
+            // (owner, Dec 7: an album page's cover turned into a grey square)
+            guard let k = cacheKey else { return }
             if let i = CoverCache.shared.memory(k) { img = i; return }
             if let i = await CoverCache.shared.disk(k) { img = i; return }
             guard let u = url, let i = await CoverCache.shared.fetch(u, key: k) else { return }
