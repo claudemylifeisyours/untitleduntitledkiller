@@ -135,12 +135,21 @@ struct CaseView: UIViewRepresentable {
             camera.camera = cam; camera.position = SCNVector3(0, 0, 4.9)
             stage.rootNode.addChildNode(camera)
             // light: soft ambient plus a key light from the top left, a fill from the right, no shadows
-            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 520
-            let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900; key.eulerAngles = SCNVector3(-0.5, -0.6, 0)
+            // (less flat light than before: the grey ambient and the grey surroundings both washed the colours out, and the
+            // case looked foggy, owner)
+            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 260
+            let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 1050; key.eulerAngles = SCNVector3(-0.5, -0.6, 0)
             let fill = SCNNode(); fill.light = SCNLight(); fill.light!.type = .directional; fill.light!.intensity = 380; fill.eulerAngles = SCNVector3(-0.2, 0.9, 0)
             [amb, key, fill].forEach { $0.light!.castsShadow = false; stage.rootNode.addChildNode($0) }
             stage.lightingEnvironment.contents = UIColor(white: 0.55, alpha: 1)
-            stage.lightingEnvironment.intensity = 1.2
+            stage.lightingEnvironment.intensity = 0.45
+            // the clear plastic let through only part of the print under it, which read as fog: it is clearer now, so the
+            // cover and the inlay show in their real colours (set, not multiplied: the materials are shared between stages)
+            m.enumerateHierarchy { n, _ in
+                for mat in n.geometry?.materials ?? [] where mat.blendMode == .alpha {
+                    mat.transparency = 0.45
+                }
+            }
             turningNow = false; sway()
             return stage
         }
