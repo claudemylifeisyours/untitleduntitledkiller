@@ -1,11 +1,12 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
-/// The cover sheet, as on the phone web app and the desktop (owner: "clicking on 2d cover should allow u to cycle between
-/// the different covers to display as main and cds and even sleeve vinyl to be displayed instead"). Tap the flat cover on
-/// an album page or in the Music Player. Every cover the project has had, newest first, then its CD and its vinyl, one
-/// page each: swipe between them (they snap) or tap the strip. A cover can be made the main one, shared or removed, and
-/// a new one added; the CD or the vinyl can be shown on the album page in place of the cover.
+/// The Cover window, rebuilt from the desktop's (Select cover…): the cover you are looking at, big; under it when it was
+/// added, whether it is the cover art, and Options (Replace picture…, Export cover, Delete cover); then a strip of every
+/// cover the project has, the cover art marked with a star, and the album's CD and vinyl after them; at the bottom
+/// Upload, Camera and Replace, and Save cover, which makes the cover you are looking at the cover art and closes.
+/// Opened by tapping the cover on an album page (owner). Swipe the big cover, or tap the strip, to go through them.
 struct CoverSheet: View {
     var ref: AlbumRef
     @EnvironmentObject private var lib: Library
@@ -18,8 +19,12 @@ struct CoverSheet: View {
     @State private var placed = false
     @State private var links: [String: URL] = [:]
     @State private var shareImage: UIImage?
-    @State private var askRemove = false
+    @State private var askDelete = false
+    @State private var picking = false
     @State private var photo: PhotosPickerItem?
+    /// The cover whose picture Replace puts a new one in place of (nil: Upload adds a new cover).
+    @State private var replacing: String?
+    @State private var camera = false
     @State private var busy: String?
     @State private var error: String?
 
@@ -34,34 +39,34 @@ struct CoverSheet: View {
     private var col: Col? { if case .col(let i) = ref { return lib.col(i) }; return nil }
     /// Covers can be changed on your own projects and local albums (not a collab, an archived project or a store album).
     private var editable: Bool { guard let c = col else { return false }; return c.co == nil && c.archived != true && !c.verified }
+    private var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
+    /// In the desktop's order: the project's covers as they were added, then the CD and the vinyl (the desktop puts the
+    /// Creator's cover there).
     private var items: [Item] {
         var L: [Item] = []
         if let c = col {
-            L = c.covers.reversed().map { Item.cover($0.id, $0.added) }
+            L = c.covers.map { Item.cover($0.id, $0.added) }
             if let m = c.cover, !c.covers.contains(where: { $0.id == m }) { L.insert(.cover(m, nil), at: 0) }
         } else if case .owned = ref { L = [.store] }
         if CaseModels.shared.has(ref, .cd) { L.append(.cd) }
         if CaseModels.shared.has(ref, .vinyl) { L.append(.vinyl) }
         return L
     }
+    private func isMain(_ it: Item) -> Bool { if case .cover(let id, _) = it { return id == col?.cover }; return false }
     /// What the album page shows now.
-    private var shown: Item? {
-        if threeD && vinyl && CaseModels.shared.has(ref, .vinyl) { return .vinyl }
-        if threeD && CaseModels.shared.has(ref, .cd) { return .cd }
-        if case .owned = ref { return .store }
-        guard let c = col, let m = c.cover else { return nil }
-        return Item.cover(m, c.covers.first { $0.id == m }?.added)
-    }
     private func isShown(_ it: Item) -> Bool {
-        switch (it, shown) {
-        case (.cover(let a, _), .cover(let b, _)?): return a == b
-        default: return it == shown
+        switch it {
+        case .vinyl: return threeD && vinyl
+        case .cd: return threeD && !vinyl
+        case .store: return !threeD
+        case .cover: return !threeD && isMain(it)
         }
     }
 
     var body: some View {
         let L = items
+        let cur: Item? = L.isEmpty ? nil : L[min(sel, L.count - 1)]
         VStack(spacing: 0) {
             HStack {
                 Text("Cover").font(.compass(24, .heavy))
@@ -69,62 +74,101 @@ struct CoverSheet: View {
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .bold)) }
                     .buttonStyle(.key(42)).accessibilityLabel("Close")
             }
-            .padding(.horizontal, 20).padding(.top, 18)
+            .padding(.leading, 24).padding(.trailing, 20).padding(.top, 18)
 
-            if L.isEmpty {
-                Text("This album has no cover yet.").font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, minHeight: 300)
-            } else {
-                // one page each; a swipe snaps to the next or the previous one
+            if let cur {
+                // the cover you are looking at; a swipe snaps to the next or the previous one
                 TabView(selection: $sel) {
                     ForEach(Array(L.enumerated()), id: \.offset) { i, it in
-                        page(it).padding(.horizontal, 34).padding(.vertical, 12).tag(i)
+                        page(it).frame(maxWidth: 340, maxHeight: 340).padding(.horizontal, 30).padding(.vertical, 12).tag(i)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 360)
+                .frame(height: 364)
 
-                Text(caption(L[min(sel, L.count - 1)])).font(.compass(15, .bold)).foregroundStyle(t.ink3)
-                    .contentTransition(.opacity).padding(.top, 4).padding(.horizontal, 20).multilineTextAlignment(.center)
-
+                meta(cur).padding(.top, 2).padding(.horizontal, 20)
                 strip(L)
-                actions(L[min(sel, L.count - 1)])
+            } else {
+                Text("No cover. Upload one or take a photo.").font(.compass(17)).foregroundStyle(t.ink3)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 300).padding(.horizontal, 24)
             }
-            if let e = error { Text(e).font(.compass(14)).foregroundStyle(t.danger).padding(.top, 10).padding(.horizontal, 24).multilineTextAlignment(.center) }
+            if let e = error { Text(e).font(.compass(15)).foregroundStyle(t.danger).padding(.top, 8).padding(.horizontal, 24).multilineTextAlignment(.center) }
             Spacer(minLength: 0)
+            foot(cur)
         }
         .animation(.spring(duration: 0.3), value: sel)
         .onChange(of: sel) { _, _ in UISelectionFeedbackGenerator().selectionChanged(); Task { await loadShare() } }
         .task {
             let keys = L.compactMap { (it: Item) -> String? in if case .cover(let id, _) = it { return "art:" + id }; return nil }
             if !keys.isEmpty { links = await lib.links(keys) }
-            // open on what the album page shows
-            if !placed { placed = true; sel = L.firstIndex(where: isShown) ?? 0 }
+            // open on the cover art (the desktop), or on the CD or the vinyl when the album page shows it
+            if !placed { placed = true; sel = L.firstIndex(where: isShown) ?? L.firstIndex(where: isMain) ?? 0 }
             await loadShare()
         }
-        .onChange(of: photo) { _, p in if let p { Task { await add(p) } } }
-        .confirmationDialog("Remove this cover?", isPresented: $askRemove, titleVisibility: .visible) {
-            Button("Remove cover", role: .destructive) { remove(L) }
-        } message: { Text("It is removed from this project on every device.") }
+        .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
+        .onChange(of: photo) { _, p in if let p { Task { await pick(p) } } }
+        .fullScreenCover(isPresented: $camera) {
+            CoverCamera { img in camera = false; if let img { Task { await upload(img) } } }.ignoresSafeArea()
+        }
+        .confirmationDialog("Delete this cover?", isPresented: $askDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { delete(cur) }
+        } message: { Text("It comes off " + (col?.name ?? "this project") + " on every device.") }
     }
 
-    // MARK: pages
+    // MARK: the cover you are looking at
 
     @ViewBuilder private func page(_ it: Item) -> some View {
         switch it {
         case .cover(let id, _):
             Cover(url: links["art:" + id], key: "art:" + id).aspectRatio(1, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(t.line))
-                .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(t.line))
+                .shadow(color: .black.opacity(0.6), radius: 22, y: 14)
         case .store:
             if case .owned(let o) = ref {
                 Cover(url: lib.coverURL(o)).aspectRatio(1, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).shadow(color: .black.opacity(0.6), radius: 22, y: 14)
             }
         case .cd: AlbumArt3D(ref: ref, fmt: .cd, art: nil, ignoreFlat: true)
         case .vinyl: AlbumArt3D(ref: ref, fmt: .vinyl, art: nil, ignoreFlat: true)
         }
     }
+
+    /// "Added Dec 1 · Cover art · Options", as under the desktop's big cover.
+    private func meta(_ it: Item) -> some View {
+        HStack(spacing: 6) {
+            Text(caption(it)).font(.compass(16)).foregroundStyle(t.ink2).contentTransition(.opacity)
+            if case .cover = it, editable || shareImage != nil {
+                Text("·").font(.compass(16)).foregroundStyle(t.ink3)
+                Menu {
+                    if editable { Button { replace(it) } label: { Label("Replace picture…", systemImage: "photo") } }
+                    if let ui = shareImage {
+                        ShareLink(item: Image(uiImage: ui), preview: SharePreview((col?.name ?? "Album") + " cover", image: Image(uiImage: ui))) {
+                            Label("Export cover", systemImage: "square.and.arrow.down")
+                        }
+                    }
+                    if editable { Button(role: .destructive) { askDelete = true } label: { Label("Delete cover", systemImage: "trash") } }
+                } label: { Text("Options").font(.compass(16, .heavy)).foregroundStyle(t.ink) }
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.8)
+    }
+    private func caption(_ it: Item) -> String {
+        var p: [String] = []
+        switch it {
+        case .cover(let id, let added):
+            if let a = added { p.append("Added " + Date(timeIntervalSince1970: a > 1e12 ? a / 1000 : a).formatted(.dateTime.month(.abbreviated).day())) }
+            else { p.append("Cover " + String((col?.covers.firstIndex { $0.id == id } ?? 0) + 1)) }
+            if isMain(it) { p.append("Cover art") }
+        case .store: p.append("The album cover")
+        case .cd: p.append("The CD")
+        case .vinyl: p.append("The vinyl")
+        }
+        if isShown(it) && !isMain(it) { p.append("On the album page") }
+        return p.joined(separator: " · ")
+    }
+
+    // MARK: the strip
 
     @ViewBuilder private func thumb(_ it: Item) -> some View {
         switch it {
@@ -133,7 +177,7 @@ struct CoverSheet: View {
         case .cd, .vinyl:
             VStack(spacing: 2) {
                 Image(systemName: it == .cd ? "opticaldisc" : "record.circle").font(.system(size: 22, weight: .semibold))
-                Text(it == .cd ? "CD" : "Vinyl").font(.compass(11, .heavy))
+                Text(it == .cd ? "CD" : "Vinyl").font(.compass(12, .heavy))
             }
             .foregroundStyle(t.ink).frame(maxWidth: .infinity, maxHeight: .infinity).background(t.sel)
         }
@@ -142,87 +186,81 @@ struct CoverSheet: View {
     private func strip(_ L: [Item]) -> some View {
         ScrollViewReader { sp in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     ForEach(Array(L.enumerated()), id: \.offset) { i, it in
                         Button { sel = i } label: {
-                            thumb(it).frame(width: 58, height: 58)
-                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(i == sel ? t.accent : t.line, lineWidth: i == sel ? 3 : 1))
-                                .scaleEffect(i == sel ? 1.08 : 1)
+                            thumb(it).frame(width: 64, height: 64)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    // the cover art: a gold star, as on the desktop
+                                    if isMain(it) {
+                                        Image(systemName: "star.fill").font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(Color(red: 1, green: 0.79, blue: 0.25))
+                                            .frame(width: 18, height: 18).background(Circle().fill(.black.opacity(0.65))).padding(3)
+                                    }
+                                }
+                                .opacity(i == sel ? 1 : 0.72)
+                                // the desktop's ring: a gap in the panel's colour, then the accent
+                                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(t.accent, lineWidth: i == sel ? 2.5 : 0).padding(-4.5))
                         }
                         .buttonStyle(.plain).id(i)
                         .accessibilityLabel(label(it)).accessibilityAddTraits(i == sel ? .isSelected : [])
                     }
                 }
-                .padding(.horizontal, 20).padding(.vertical, 10)
+                .padding(.horizontal, 24).padding(.vertical, 12)
             }
             .onChange(of: sel) { _, i in withAnimation(.spring(duration: 0.3)) { sp.scrollTo(i, anchor: .center) } }
         }
-        .padding(.top, 8)
+        .padding(.top, 6)
     }
-
-    // MARK: what can be done
-
-    @ViewBuilder private func actions(_ it: Item) -> some View {
-        VStack(spacing: 10) {
-            switch it {
-            case .cover(let id, _):
-                if editable && id != col?.cover {
-                    Button { setMain(id) } label: { Text("Set as main cover") }.buttonStyle(.silver)
-                } else if threeD {
-                    Button { show(it) } label: { Text("Show the cover on the album page") }.buttonStyle(.silver)
-                }
-                HStack(spacing: 10) {
-                    if let ui = shareImage {
-                        ShareLink(item: Image(uiImage: ui), preview: SharePreview(col?.name ?? "Cover", image: Image(uiImage: ui))) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }.buttonStyle(.key)
-                    }
-                    if editable { Button(role: .destructive) { askRemove = true } label: { Label("Remove", systemImage: "trash") }.buttonStyle(.key) }
-                }
-            case .store:
-                if threeD { Button { show(it) } label: { Text("Show the cover on the album page") }.buttonStyle(.silver) }
-            case .cd, .vinyl:
-                if !isShown(it) {
-                    Button { show(it) } label: { Text(it == .cd ? "Show the CD on the album page" : "Show the vinyl on the album page") }.buttonStyle(.silver)
-                }
-            }
-            if editable {
-                PhotosPicker(selection: $photo, matching: .images) {
-                    Label(busy ?? "Add a cover", systemImage: "photo.badge.plus")
-                }
-                .buttonStyle(.key).disabled(busy != nil)
-            }
-        }
-        .padding(.top, 14).padding(.horizontal, 24)
-    }
-
     private func label(_ it: Item) -> String {
-        switch it { case .cover: "Cover"; case .store: "Album cover"; case .cd: "CD"; case .vinyl: "Vinyl" }
-    }
-    private func caption(_ it: Item) -> String {
-        var p: [String] = []
         switch it {
-        case .cover(let id, let added):
-            p.append(added.map { "Added " + Self.day.string(from: Date(timeIntervalSince1970: ($0 > 1e12 ? $0 / 1000 : $0))) } ?? "In your cloud")
-            if id == col?.cover { p.append("Main cover") }
-        case .store: p.append("The album cover")
-        case .cd: p.append("The CD")
-        case .vinyl: p.append("The vinyl")
+        case .cover: isMain(it) ? "Cover art" : "Cover"
+        case .store: "Album cover"
+        case .cd: "CD"
+        case .vinyl: "Vinyl"
         }
-        if isShown(it) { p.append("On the album page") }
-        return p.joined(separator: " · ")
     }
-    private static let day: DateFormatter = { let f = DateFormatter(); f.dateStyle = .long; f.timeStyle = .none; return f }()
 
-    private func setMain(_ id: String) {
-        guard let c = col else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        withAnimation(.spring(duration: 0.35)) { threeD = false }
-        Task { await lib.apply(["op": "setCover", "colId": c.id, "coverId": id]) }
+    // MARK: the foot: Upload, Camera, Replace, Save cover
+
+    private func foot(_ cur: Item?) -> some View {
+        VStack(spacing: 12) {
+            if editable {
+                HStack(spacing: 10) {
+                    Button { replacing = nil; picking = true } label: { Label("Upload", systemImage: "photo").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                    if hasCamera { Button { replacing = nil; camera = true } label: { Label("Camera", systemImage: "camera").frame(maxWidth: .infinity) }.buttonStyle(.key) }
+                    if let cur, case .cover = cur { Button { replace(cur) } label: { Label("Replace", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key) }
+                }
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .disabled(busy != nil)
+            }
+            if let b = busy {
+                HStack(spacing: 8) { ProgressView(); Text(b).font(.compass(15, .bold)).foregroundStyle(t.ink2) }
+            }
+            if let cur {
+                Button { save(cur) } label: { Label(saveTitle(cur), systemImage: "checkmark").frame(maxWidth: .infinity) }
+                    .buttonStyle(.silver).disabled(!canSave(cur) || busy != nil)
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
+        .overlay(alignment: .top) { Rectangle().fill(t.line).frame(height: 1) }
     }
-    private func show(_ it: Item) {
+    private func saveTitle(_ it: Item) -> String {
+        switch it { case .cd: "Show the CD"; case .vinyl: "Show the vinyl"; default: "Save cover" }
+    }
+    /// Another cover can be made the cover art only where covers can be changed.
+    private func canSave(_ it: Item) -> Bool { if case .cover = it { return editable || isMain(it) }; return true }
+
+    // MARK: what is done
+
+    /// Save cover (desktop): the cover you are looking at becomes the cover art and the window closes. For the CD or the
+    /// vinyl: the album page shows it in place of the cover.
+    private func save(_ it: Item) {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if case .cover(let id, _) = it, editable, !isMain(it), let c = col {
+            Task { await lib.apply(["op": "setCover", "colId": c.id, "coverId": id]) }
+        }
         withAnimation(.spring(duration: 0.35)) {
             switch it {
             case .cd: threeD = true; vinyl = false
@@ -230,34 +268,96 @@ struct CoverSheet: View {
             default: threeD = false
             }
         }
+        dismiss()
     }
-    private func remove(_ L: [Item]) {
-        guard let c = col, case .cover(let id, _)? = L.indices.contains(sel) ? L[sel] : nil else { return }
-        // as the web app: when the main cover goes, the newest one left becomes the main one (done by the edit rules)
-        Task { await lib.apply(["op": "removeCover", "colId": c.id, "coverId": id]); sel = max(0, sel - 1) }
+    private func replace(_ it: Item) {
+        guard case .cover(let id, _) = it else { return }
+        replacing = id; picking = true
     }
-    private func add(_ p: PhotosPickerItem) async {
+    /// Delete cover: it comes off the project; when it was the cover art, the newest cover left takes its place (the
+    /// server's and the desktop's rule).
+    private func delete(_ it: Item?) {
+        guard let c = col, case .cover(let id, _)? = it else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        Task {
+            await lib.apply(["op": "removeCover", "colId": c.id, "coverId": id])
+            let L = items
+            sel = L.firstIndex(where: isMain) ?? min(sel, max(0, L.count - 1))
+        }
+    }
+    private func pick(_ p: PhotosPickerItem) async {
+        defer { photo = nil }
+        guard let d = try? await p.loadTransferable(type: Data.self), let ui = UIImage(data: d) else {
+            replacing = nil; error = "That picture could not be read. Choose another one."; return
+        }
+        await upload(ui)
+    }
+    /// Upload (or a photo from the camera) adds the picture as the cover art; Replace puts it in place of the cover you
+    /// are looking at (it stays the cover art if it was).
+    private func upload(_ ui: UIImage) async {
         guard let c = col else { return }
-        busy = lib.guest ? "Saving the cover…" : "Uploading the cover…"; error = nil
-        defer { busy = nil; photo = nil }
+        let old = replacing; replacing = nil
+        busy = old == nil ? "Adding the cover…" : "Replacing the picture…"; error = nil
+        defer { busy = nil }
         do {
-            guard let d = try await p.loadTransferable(type: Data.self), let ui = UIImage(data: d),
-                  let jpg = ui.jpegData(compressionQuality: 0.9) else { error = "That picture could not be read. Choose another one."; return }
-            let coverId = Edits.newId(), f = FileManager.default.temporaryDirectory.appendingPathComponent(coverId + ".jpg")
+            guard let jpg = ui.jpegData(compressionQuality: 0.9) else { error = "That picture could not be read. Choose another one."; return }
+            let id = Edits.newId(), f = FileManager.default.temporaryDirectory.appendingPathComponent(id + ".jpg")
             try jpg.write(to: f)
-            try await API.upload(key: "art:" + coverId, file: f, type: "image/jpeg")
-            await lib.apply(["op": "setCover", "colId": c.id, "coverId": coverId])
-            links = await lib.links(["art:" + coverId]).merging(links) { a, _ in a }
-            withAnimation(.spring(duration: 0.35)) { threeD = false; sel = 0 }
+            try await API.upload(key: "art:" + id, file: f, type: "image/jpeg")
+            links = await lib.links(["art:" + id]).merging(links) { a, _ in a }
+            var ops: [[String: Any]] = []
+            if let old {
+                ops.append(["op": old == c.cover ? "setCover" : "addCover", "colId": c.id, "coverId": id])
+                ops.append(["op": "removeCover", "colId": c.id, "coverId": old])
+            } else {
+                ops.append(["op": "setCover", "colId": c.id, "coverId": id])
+            }
+            await lib.apply(ops)
+            withAnimation(.spring(duration: 0.35)) {
+                if old == nil { threeD = false }
+                sel = items.firstIndex { if case .cover(let k, _) = $0 { return k == id }; return false } ?? sel
+            }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            await loadShare()
         } catch { self.error = "The cover could not be uploaded. Try again." }
     }
-    /// The selected cover as a picture, for Share (Save Image is in the share sheet).
+    /// The selected cover as a picture, for Export cover (Save Image is in the share sheet).
     private func loadShare() async {
         shareImage = nil
         let L = items
         guard L.indices.contains(sel), case .cover(let id, _) = L[sel], let u = links["art:" + id] else { return }
         if u.isFileURL { shareImage = UIImage(contentsOfFile: u.path); return }
         if let (d, _) = try? await URLSession.shared.data(from: u), let ui = UIImage(data: d) { shareImage = ui }
+    }
+}
+
+/// Camera (desktop: Take a cover photo): one photo, cut to a square from its middle ("Square photos work best").
+struct CoverCamera: UIViewControllerRepresentable {
+    var done: (UIImage?) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let p = UIImagePickerController()
+        p.sourceType = .camera
+        p.cameraCaptureMode = .photo
+        p.delegate = context.coordinator
+        return p
+    }
+    func updateUIViewController(_ vc: UIImagePickerController, context: Context) {}
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (UIImage?) -> Void
+        init(done: @escaping (UIImage?) -> Void) { self.done = done }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done((info[.originalImage] as? UIImage).map(Self.square))
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
+        /// The middle square, at most 1600 pixels a side (as the desktop's camera).
+        static func square(_ img: UIImage) -> UIImage {
+            let w = img.size.width, h = img.size.height, s = min(w, h), out = min(s * img.scale, 1600)
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1
+            return UIGraphicsImageRenderer(size: CGSize(width: out, height: out), format: f).image { _ in
+                let k = out / s
+                img.draw(in: CGRect(x: (s - w) / 2 * k, y: (s - h) / 2 * k, width: w * k, height: h * k))
+            }
+        }
     }
 }

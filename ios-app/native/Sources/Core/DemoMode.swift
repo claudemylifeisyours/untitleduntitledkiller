@@ -5,7 +5,8 @@ import UIKit
 /// launched with `-demo YES`, the app uses its no-account mode with a made-up library of original albums (generated
 /// covers, generated tones), so every screen can be shown in light and dark.
 ///  - `-demoDark YES|NO` picks dark or light.
-///  - `-demoScreen library|player|signin|setup|album|project` picks the screen (album: a local album's page; project: a project's page).
+///  - `-demoScreen library|player|signin|setup|album|project|covers` picks the screen (album: a local album's page; project: a
+///    project's page; covers: the album page's Cover window).
 /// Nothing here runs in a normal launch.
 @MainActor enum DemoMode {
     static var on: Bool { UserDefaults.standard.bool(forKey: "demo") }
@@ -14,6 +15,8 @@ import UIKit
     static let openPlayer = Notification.Name("demo.openPlayer")
     /// LibraryView opens this album or project page (the object is its id) when this is posted.
     static let openAlbum = Notification.Name("demo.openAlbum")
+    /// The album page's cover opens its Cover window when this is posted.
+    static let openCovers = Notification.Name("demo.openCovers")
 
     static func setUp() {
         guard on else { return }
@@ -30,9 +33,12 @@ import UIKit
         }
         Auth.shared.useWithoutAccount()
         seed()
-        if screen == "album" || screen == "project" {
-            let id = screen == "album" ? "demo0album" : "demoproj0"
-            Task { try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: openAlbum, object: id) }
+        if screen == "album" || screen == "project" || screen == "covers" {
+            let id = screen == "project" ? "demoproj0" : "demo0album"
+            Task {
+                try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: openAlbum, object: id)
+                if screen == "covers" { try? await Task.sleep(for: .seconds(1.2)); NotificationCenter.default.post(name: openCovers, object: id) }
+            }
         }
         if screen == "player" {
             Task {
@@ -61,6 +67,11 @@ import UIKit
             let cid = "demo\(n)album", cover = "demo\(n)cover"
             ops.append(["op": "newProject", "col": ["id": cid, "name": a.0, "type": "album", "artists": [a.1], "mine": true, "created": now - Double(n) * 86_400_000]])
             if let f = coverFile(a.3, seed: n) { try? LocalFiles.put(key: "art:" + cover, file: f) }
+            // the first album has an older cover too, so its Cover window shows a strip
+            if n == 0, let f = coverFile((0x3a1c71, 0xffaf7b), seed: 20) {
+                try? LocalFiles.put(key: "art:demo0cover0", file: f)
+                ops.append(["op": "addCover", "colId": cid, "coverId": "demo0cover0"])
+            }
             ops.append(["op": "setCover", "colId": cid, "coverId": cover])
             for (i, title) in a.2.enumerated() {
                 let tid = "demo\(n)t\(i)"

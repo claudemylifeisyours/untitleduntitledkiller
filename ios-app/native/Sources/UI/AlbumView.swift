@@ -259,15 +259,19 @@ struct CoverModeSwitch: View {
         _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + id)
     }
     var body: some View {
+        // a clear glass key with no label: a white sheen over the frosted glass, a bright rim and a soft drop shadow
         Image(systemName: threeD ? (vinyl ? "record.circle" : "cube") : "photo")
             .font(.system(size: 13, weight: .bold))
             .contentTransition(.symbolEffect(.replace))
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
             .frame(width: 30, height: 30)
-            .background(Circle().fill(.ultraThinMaterial))
-            .overlay(Circle().stroke(Color.white.opacity(0.35)))
-            .foregroundStyle(.primary)
-            .scaleEffect(down != nil ? 0.9 : 1)
-            .animation(.snappy(duration: 0.15), value: down != nil)
+            .background { ZStack { Circle().fill(.ultraThinMaterial); Circle().fill(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.22)], startPoint: .top, endPoint: .bottom)) } }
+            .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1))
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
+            .scaleEffect(down != nil ? 0.88 : 1)
+            .animation(down != nil ? .spring(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: down != nil)
             .frame(width: 44, height: 44).contentShape(Rectangle()) // a full-size target around the small key
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in if down == nil { press() } }

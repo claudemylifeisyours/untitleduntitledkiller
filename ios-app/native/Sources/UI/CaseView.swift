@@ -32,23 +32,36 @@ struct AlbumArt3D: View {
         ZStack {
             if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
             else {
-                Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
+                let flatCover = Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
-                    .contentShape(Rectangle())
-                    .onTapGesture { if showSwitch { coverSheet = true } }
-                    .accessibilityAddTraits(showSwitch ? .isButton : [])
+                // the album page: pushing the cover opens the Cover window (owner), with a little give under the finger
+                if showSwitch {
+                    Button { coverSheet = true } label: { flatCover }.buttonStyle(CoverPress())
+                        .accessibilityLabel("Cover").accessibilityHint("Opens the Cover window")
+                } else { flatCover }
             }
         }
-        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id).padding(.trailing, 20).padding(.bottom, 4) } }
+        // the cover key sits in the cover's own bottom-right corner, 10 points in (owner)
+        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id).padding(3) } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
         .task(id: ref.id + shownFmt.rawValue) {
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
             if sc == nil && shownFmt == .vinyl { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD
             scene = sc
         }
+    }
+}
+
+/// A cover that is a key: it gives a little under the finger and springs back.
+struct CoverPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(configuration.isPressed ? .spring(duration: 0.15) : .spring(duration: 0.35, bounce: 0.45), value: configuration.isPressed)
     }
 }
 
