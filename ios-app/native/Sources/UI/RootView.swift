@@ -222,6 +222,7 @@ struct MiniPlayer: View {
     @State private var touch: Date?
     @State private var moved = false
     @State private var lifting = false
+    @State private var onWave = false
     /// Seconds of song across the zoomed waveform.
     private let window: Double = 24
 
@@ -234,6 +235,7 @@ struct MiniPlayer: View {
                         touch = Date(); moved = false
                         let started = touch
                         let atWave = waveFrame.insetBy(dx: -10, dy: -14).contains(v.startLocation)
+                        onWave = atWave
                         onName = nameFrame.contains(v.startLocation)
                         Task {
                             try? await Task.sleep(for: .seconds(0.35))
@@ -257,6 +259,12 @@ struct MiniPlayer: View {
                         }
                     }
                     let dx = v.translation.width, dy = v.translation.height
+                    // a sideways drag on the waveform turns it at once, like a dial: no hold needed (owner's recording)
+                    if !scrubbing && onWave && !moved && !lifting && abs(dx) > 4 && abs(dx) > abs(dy) {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        scrubFrom = p.time + Double(dx) * window / 150
+                        withAnimation(.spring(duration: 0.2)) { scrubbing = true }
+                    }
                     if scrubbing {
                         // finger left: forward in the song, as when dragging a tape under the needle
                         let w: Double = 150, secPerPt = window / w
@@ -280,7 +288,7 @@ struct MiniPlayer: View {
                     if !moved { open() }
                 })
             .accessibilityAction(named: "Open the player") { open() }
-            .accessibilityHint("Hold the waveform and slide to move through the song. Hold the name to open its page. Pull up to open the player.")
+            .accessibilityHint("Slide the waveform to move through the song. Hold the name to open its page. Pull up to open the player.")
     }
 
     /// The owner's reference (the phone web app): the round cover is the play and pause key, the song with
@@ -313,15 +321,17 @@ struct MiniPlayer: View {
             // always the zoomed waveform: the song slides under a fixed needle in the middle, with the time over it (owner's reference)
             ZoomWave(peaks: p.peaks, time: scrubAt ?? p.time, duration: p.duration, window: window)
                 .frame(width: 150, height: 34)
-                .overlay { Rectangle().fill(t.accent).frame(width: 3, height: 62).offset(y: -6).allowsHitTesting(false) }
+                // the needle: inside the waveform at rest; while it turns, taller, with the time over it (owner's recording)
+                .overlay { Rectangle().fill(t.accent).frame(width: scrubbing ? 3 : 2, height: scrubbing ? 62 : 34).offset(y: scrubbing ? -6 : 0).allowsHitTesting(false) }
                 .overlay(alignment: .top) {
-                    Text(clock(scrubAt ?? p.time) + " / " + clock(p.duration))
-                        .font(.system(size: scrubbing ? 15 : 13, weight: .semibold, design: .monospaced))
+                    if scrubbing { Text(clock(scrubAt ?? p.time) + " / " + clock(p.duration))
+                        .font(.system(size: 15, weight: .semibold, design: .monospaced))
                         .foregroundStyle(t.dark ? Color.black : Color.white)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(t.accent))
                         .fixedSize().offset(y: -44)
                         .allowsHitTesting(false)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9))) }
                 }
             .background(GeometryReader { g in Color.clear.onAppear { waveFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveFrame = f } })
             Button { if shareTrack != nil { sharing = true } } label: {
