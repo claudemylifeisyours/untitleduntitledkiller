@@ -184,7 +184,7 @@ struct ShareLinkSheet: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) { Text(title).font(.compass(16, .bold)); Text(sub).font(.compass(13)).foregroundStyle(t.ink3) }
             Spacer()
-            Toggle("", isOn: Binding(get: { on }, set: { _ in act() })).labelsHidden().disabled(fixed || busy).tint(t.accent)
+            Toggle("", isOn: Binding(get: { on }, set: { _ in act() })).labelsHidden().fixedSize().disabled(fixed || busy)
         }.padding(.vertical, 8).padding(.horizontal, 2)
     }
 

@@ -114,6 +114,7 @@ struct RootView: View {
         .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
         // the song that plays (Crystal: its cover's colours fill the screen)
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openPlayer)) { _ in open() } // screenshots only
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openSettings)) { _ in settings = true } // screenshots only
         .onReceive(NotificationCenter.default.publisher(for: .compassOpenPlayer)) { _ in open() } // the album page's CD key
         .onReceive(Player.shared.$index) { i in
             let q = Player.shared.queue, cur = q.indices.contains(i) ? q[i] : nil

@@ -6,7 +6,7 @@ import UIKit
 /// covers, generated tones), so every screen can be shown in light and dark.
 ///  - `-demoDark YES|NO` picks dark or light.
 ///  - `-demoStyle Movie|Crystal|Classic` picks the theme.
-///  - `-demoScreen library|player|signin|setup|album|project|covers` picks the screen (album: a local album's page; project: a
+///  - `-demoScreen library|player|signin|setup|album|project|covers|settings` picks the screen (album: a local album's page; project: a
 ///    project's page; covers: the album page's Cover window).
 /// Nothing here runs in a normal launch.
 @MainActor enum DemoMode {
@@ -16,6 +16,8 @@ import UIKit
     static let openPlayer = Notification.Name("demo.openPlayer")
     /// LibraryView opens this album or project page (the object is its id) when this is posted.
     static let openAlbum = Notification.Name("demo.openAlbum")
+    /// RootView opens Settings when this is posted.
+    static let openSettings = Notification.Name("demo.openSettings")
     /// The album page's cover opens its Cover window when this is posted.
     static let openCovers = Notification.Name("demo.openCovers")
 
@@ -42,6 +44,7 @@ import UIKit
                 if screen == "covers" { try? await Task.sleep(for: .seconds(1.2)); NotificationCenter.default.post(name: openCovers, object: id) }
             }
         }
+        if screen == "settings" { Task { try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: openSettings, object: nil) } }
         if screen == "player" {
             Task {
                 try? await Task.sleep(for: .seconds(1.5))

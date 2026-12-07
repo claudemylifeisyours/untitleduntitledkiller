@@ -691,3 +691,32 @@ struct SheetBackground: ViewModifier {
 extension View { func compassSheet() -> some View { modifier(SheetBackground()) } }
 /// Menus open at half the screen and snap there; pulled up, they go full height (owner).
 extension View { func menuDetents() -> some View { presentationDetents([.medium, .large]).presentationDragIndicator(.visible) } }
+
+/// A switch that reads in every theme (owner: Settings unreadable; Classic's accent is the ink, so the system switch went
+/// white on white). On: the accent track with a knob in the ground colour. Off: a recessed field with an edge and a dim
+/// knob. Used app-wide (CompassApp sets it).
+struct CompassToggle: ToggleStyle {
+    @Environment(\.theme) private var t
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration c: Configuration) -> some View {
+        HStack(spacing: 12) {
+            c.label.frame(maxWidth: .infinity, alignment: .leading)
+            ZStack(alignment: c.isOn ? .trailing : .leading) {
+                Capsule().fill(c.isOn ? t.accent : t.field)
+                    .overlay(Capsule().strokeBorder(c.isOn ? Color.clear : t.ink3.opacity(0.7), lineWidth: 1.5))
+                Circle().fill(c.isOn ? t.bg : t.ink3)
+                    .padding(c.isOn ? 3 : 5)
+                    .shadow(color: .black.opacity(c.isOn ? 0.3 : 0), radius: 1.5, y: 1)
+            }
+            .frame(width: 52, height: 32)
+            .animation(.spring(duration: 0.25), value: c.isOn)
+            .opacity(enabled ? 1 : 0.4)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if enabled { c.isOn.toggle() } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(c.isOn ? "On" : "Off")
+    }
+}
+extension ToggleStyle where Self == CompassToggle { static var compass: CompassToggle { CompassToggle() } }

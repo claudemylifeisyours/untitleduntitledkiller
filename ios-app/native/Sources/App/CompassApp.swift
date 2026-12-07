@@ -38,6 +38,7 @@ struct CompassApp: App {
             .background(SystemSchemeReader())
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
+            .toggleStyle(.compass)
             .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register() } }
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never
             // without an account (PresenceStore.start needs a signed-in account)

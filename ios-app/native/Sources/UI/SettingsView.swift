@@ -14,8 +14,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Look") {
-                    Picker("Theme", selection: $themes.style) { ForEach(Theme.Style.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented)
+                    ThemeSwitch()
                     Toggle("Match the iPhone", isOn: $themes.auto)
                     Toggle("Dark mode", isOn: $themes.dark).disabled(themes.auto)
                 }
@@ -49,10 +48,43 @@ struct SettingsView: View {
                 } message: { Text("Your music stays in your Compass account. Songs saved on this iPhone stay until you sign in again.") }
             }
             .scrollContentBackground(.hidden)
+            .background(t.ground.ignoresSafeArea())
+            // owner: Settings readable in every theme, as the desktop's: the ink on the panels, large clear headings
+            .foregroundStyle(t.ink)
+            .environment(\.colorScheme, t.dark ? .dark : .light)
+            .headerProminence(.increased)
             .sheet(isPresented: $moving) { MoveMusicSheet().compassSheet() }
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
+            .toolbarBackground(t.panel, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) { Text("Settings").font(.compass(18, .bold)).foregroundStyle(t.ink) }
+                // a real key, the theme's main (silver) one, not a faint system word
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(KeyStyle(silver: true)).controlSize(.small) }
+            }
         }
+    }
+}
+
+/// Settings › Look: the three themes as the desktop's switch (the system segmented control lost its chosen segment in
+/// Classic and in light mode).
+struct ThemeSwitch: View {
+    @EnvironmentObject private var themes: ThemeStore
+    @Environment(\.theme) private var t
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Theme.Style.allCases) { s in
+                let on = themes.style == s
+                Button { withAnimation(.spring(duration: 0.3)) { themes.style = s } } label: {
+                    Text(s.rawValue).font(.compass(16, .bold)).foregroundStyle(on ? t.segInk : t.ink2)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background { if on { SegPill() } }
+                        .contentShape(Capsule())
+                }.buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(t.field)).overlay(Capsule().strokeBorder(t.line, lineWidth: 1))
     }
 }
 
