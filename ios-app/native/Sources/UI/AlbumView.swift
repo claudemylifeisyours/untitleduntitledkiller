@@ -321,9 +321,6 @@ struct AlbumView: View {
                     .font(.compass(13, .bold)).foregroundStyle(t.ink3)
             }
             Spacer()
-            Button { let part = rows.filter { c.discId(of: $0.id) == d.id }; if !part.isEmpty { Player.shared.play(part.map(\.item)) } } label: {
-                Image(systemName: "play.fill").font(.system(size: 15, weight: .bold))
-            }.buttonStyle(.key(40)).accessibilityLabel("Play \(c.discLabel(d))").disabled(count == 0)
             if canEditDiscs {
                 Menu {
                     Button { discName = d.name ?? ""; renaming = d } label: { Label("Rename disc", systemImage: "pencil") }
@@ -341,6 +338,11 @@ struct AlbumView: View {
             }
         }
         .padding(.leading, 20).padding(.trailing, 8).padding(.top, 6)
+        // the disc itself is the play key (owner: no play button): a tap plays it from its first song, and tapping
+        // again starts it over
+        .contentShape(Rectangle())
+        .onTapGesture { let part = rows.filter { c.discId(of: $0.id) == d.id }; if !part.isEmpty { Player.shared.play(part.map(\.item)) } }
+        .accessibilityAddTraits(.isButton).accessibilityLabel("Play \(c.discLabel(d))")
         // owner, Dec 7: hold a disc and drag it onto another disc to reorder the discs, as songs are dragged. Sent as Move
         // disc up/down steps (moveDisc), which the desktop, the web and the server already know. Its songs stay on it.
         .background(RoundedRectangle(cornerRadius: 12).fill(t.accent.opacity(discOver == d.id ? 0.18 : 0)))
