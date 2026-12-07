@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<base href="../"><!-- the game loads images/… from the Station folder -->
+<title>Flappy Jesse</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #06080c; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head><body>
+<!-- Flappy Jesse on the whole screen, no console around it (owner, Dec 7). Tap to flap. -->
+<canvas id="c"></canvas>
+<script src="js/unlocks.js"></script>
+<script src="js/games.js"></script>
+<script>window.kgbFlappy.mount(document.getElementById("c"), {}); window.kgbFlappy.start();</script>
+</body></html>

@@ -1,26 +1,30 @@
 import SwiftUI
 import WebKit
 
-/// Compass Station: the KGB games console (Flappy Jesse, First Flight and the media apps), a web page bundled in
-/// Resources/Station and shown full screen. It plays in landscape (owner), so the app turns landscape on while it is
-/// open and back to portrait when it closes; until the phone is turned, a prompt asks for it.
+/// Compass Station: the games (Flappy Jesse, First Flight), web pages bundled in Resources/Station. A plain list of the
+/// games; each plays on the whole screen with no console drawn around it (owner, Dec 7). It plays in landscape, so the
+/// app turns landscape on while it is open and back to portrait when it closes; until the phone is turned, a prompt asks.
 struct StationView: View {
     var close: () -> Void
     @State private var portrait = true
+    @State private var game: String?
+    private static let games: [(page: String, title: String, sym: String)] = [
+        ("games/flappy.html", "Flappy Jesse", "bird.fill"),
+        ("games/first-flight.html", "First Flight", "airplane")]
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
-                Color.black.ignoresSafeArea()
-                StationWeb().ignoresSafeArea()
+                Color(red: 0.024, green: 0.031, blue: 0.047).ignoresSafeArea()
+                if let game { StationWeb(page: game).ignoresSafeArea().id(game) } else { picker }
                 if portrait { RotatePrompt() }
-                Button(action: shut) {
-                    Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                Button { if game != nil { game = nil } else { shut() } } label: {
+                    Image(systemName: game != nil ? "chevron.left" : "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 40, height: 40).background(Circle().fill(Color.black.opacity(0.55)))
                         .overlay(Circle().stroke(Color.white.opacity(0.35)))
                 }
                 .padding(.leading, 12).padding(.top, 8)
-                .accessibilityLabel("Close Compass Station")
+                .accessibilityLabel(game != nil ? "Back to the games" : "Close Compass Station")
             }
             .onAppear { portrait = g.size.height > g.size.width }
             .onChange(of: g.size) { _, s in portrait = s.height > s.width }
@@ -28,6 +32,27 @@ struct StationView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear { turn(.landscape) }
+    }
+
+    private var picker: some View {
+        VStack(spacing: 18) {
+            Text("Compass Station").font(.compass(26, .heavy)).foregroundStyle(Color(red: 0.933, green: 0.953, blue: 0.98))
+            HStack(spacing: 16) {
+                ForEach(Self.games, id: \.page) { gm in
+                    Button { game = gm.page } label: {
+                        VStack(spacing: 10) {
+                            Image(systemName: gm.sym).font(.system(size: 40, weight: .semibold))
+                            Text(gm.title).font(.compass(20, .bold))
+                        }
+                        .foregroundStyle(Color(red: 0.933, green: 0.953, blue: 0.98))
+                        .frame(width: 200, height: 150)
+                        .background(RoundedRectangle(cornerRadius: 18).fill(Color(red: 0.059, green: 0.075, blue: 0.102)))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(red: 0.47, green: 0.737, blue: 1).opacity(0.6), lineWidth: 1.5))
+                    }.buttonStyle(.plain).accessibilityLabel("Play \(gm.title)")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func shut() {
@@ -58,8 +83,9 @@ private struct RotatePrompt: View {
     }
 }
 
-/// The page itself: Station/index.html from the app bundle, with read access to the whole Station folder.
+/// A game page from Station/ in the app bundle, with read access to the whole Station folder.
 private struct StationWeb: UIViewRepresentable {
+    var page: String
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -72,7 +98,7 @@ private struct StationWeb: UIViewRepresentable {
         web.scrollView.isScrollEnabled = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         if let folder = Bundle.main.url(forResource: "Station", withExtension: nil) {
-            web.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
+            web.loadFileURL(folder.appendingPathComponent(page), allowingReadAccessTo: folder)
         }
         return web
     }
