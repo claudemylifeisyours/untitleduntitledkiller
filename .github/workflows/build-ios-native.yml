@@ -44,7 +44,7 @@ concurrency:
 jobs:
   build:
     if: ${{ !inputs.screens }}
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 60
     env:
       UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
