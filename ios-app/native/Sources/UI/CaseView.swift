@@ -28,11 +28,14 @@ struct AlbumArt3D: View {
         _threeD = AppStorage(wrappedValue: false, "cover.3d." + ref.id)
         _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + ref.id)
     }
+    /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
+    /// project loaded its cover again)
+    private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
             if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
             else {
-                let flatCover = Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
+                let flatCover = Cover(url: art, key: coverKey).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .artShadow(10)
                 // the album page: pushing the cover opens the Cover window (owner), with a little give under the finger
