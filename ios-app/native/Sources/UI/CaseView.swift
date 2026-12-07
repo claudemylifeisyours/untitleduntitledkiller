@@ -24,7 +24,16 @@ struct AlbumArt3D: View {
     @State private var coverSheet = false
     private var flat: Bool { _ = threeD; _ = vinyl; _ = prefs.tick; return prefs.shown(ref.id) == .art }
     /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
-    private var shownFmt: CaseModels.Fmt { _ = vinyl; _ = prefs.tick; return ignoreFlat ? fmt : prefs.shown(ref.id) == .vinyl ? .vinyl : .cd }
+    private var shownFmt: CaseModels.Fmt {
+        _ = vinyl; _ = prefs.tick
+        if ignoreFlat { return fmt }
+        // Library cards show the vinyl when the item is in 3D (owner: "vinyl view works fine, probably should be the default
+        // instead of CD for library"); only an item's own CD choice (picked with its cover key) keeps the CD there
+        if still { return cardCD ? .cd : .vinyl }
+        return prefs.shown(ref.id) == .vinyl ? .vinyl : .cd
+    }
+    /// This item's own cover choice is the CD (picked with its cover key, not the Library-wide setting).
+    private var cardCD: Bool { let d = UserDefaults.standard; return d.bool(forKey: "cover.own." + ref.id) && !d.bool(forKey: "cover.vinyl." + ref.id) }
     init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false, still: Bool = false) {
         self.still = still
         self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
@@ -62,6 +71,12 @@ struct AlbumArt3D: View {
             if let c = CaseModels.shared.cached(ref, shownFmt) ?? CaseModels.shared.madeCached(ref, shownFmt) { if scene !== c { scene = c }; return }
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
+            // a Library card's vinyl: the saved one, or one made from the cover art (owner: no CD in its place; cards show
+            // only the front, so a made sleeve is all a card needs)
+            if still && shownFmt == .vinyl {
+                if sc == nil { sc = await CaseModels.shared.made(ref, .vinyl, art: art) }
+                scene = sc; return
+            }
             // CD or Vinyl chosen for every item: an item with no saved case of that kind gets one made from its cover
             let forced = !ignoreFlat && (prefs.global == .cd || prefs.global == .vinyl) && !UserDefaults.standard.bool(forKey: "cover.own." + ref.id)
             if sc == nil && shownFmt == .vinyl && !forced { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD
