@@ -114,6 +114,13 @@ struct AlbumView: View {
                                 Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold))
                             }
                             .buttonStyle(HollowKey(size: 48)).accessibilityLabel("Downloaded")
+                            // on the key itself, so it opens from the key (owner: "make it a child of the button")
+                            .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
+                                Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
+                            }
                         } else {
                             Button { saveAll() } label: {
                                 if downloading { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
@@ -160,12 +167,6 @@ struct AlbumView: View {
             Button("Cancel", role: .cancel) { renaming = nil }
         } message: { Text("Leave it empty for \"Disc 1\", \"Disc 2\"…") }
         .sheet(item: $sharing) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
-        .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
-            Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
-        }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
         .sheet(isPresented: Binding(get: { ownedMenu != nil }, set: { if !$0 { ownedMenu = nil } })) {
             Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet().menuDetents() }
