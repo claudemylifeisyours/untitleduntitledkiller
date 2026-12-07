@@ -22,10 +22,10 @@ ok('plan rules on: a big drawer upload is refused to start', (await mf.dispatchF
 ok('plan rules on: the app cannot set its own plan', (await mf.dispatchFetch('http://x/v1/admin/plan', { method: 'POST', headers: { ...me, 'content-type': 'application/json' }, body: JSON.stringify({ uid, plan: 'label' }) })).status === 403);
 ok('plan rules on: a plan needs a valid name', (await setPlan('Gold Plan!')).s === 400);
 { const r = await setPlan('listener'), c = await cl(); ok('Listener brings 100 GB and no drawer sync', r.s === 200 && c.tier === 'listener' && c.limit === 100 * 1024 ** 3 && c.drawerSync === false && (await put('dr:abc1', 'DAW')).status === 403); }
-{ const r = await setPlan('artist'), c = await cl(); ok('Artist brings 500 GB and drawer sync (the app reads it from the worker)', r.s === 200 && c.tier === 'artist' && c.limit === 500 * 1024 ** 3 && c.drawerSync === true && c.plan === 'artist'); }
+{ const r = await setPlan('artist'), c = await cl(); ok('Artist brings 250 GB and drawer sync (the app reads it from the worker)', r.s === 200 && c.tier === 'artist' && c.limit === 250 * 1024 ** 3 && c.drawerSync === true && c.plan === 'artist'); }
 ok('Artist uploads drawer files', (await put('dr:abc1', 'DAWFILE')).status === 200 && (await put('dr:abc2', 'MORE')).status === 200);
 { const big = await mf.dispatchFetch('http://x/v1/cloud/mpu', { method: 'POST', headers: me, body: JSON.stringify({ key: 'dr:big1', size: 6e6 }) }); ok('Artist may start a big drawer upload', big.status === 200); }
-for (const [plan, gbs] of [['producer', 1024], ['collective', 3072], ['label', 10240]]) { await setPlan(plan); const c = await cl(); ok(plan + ' has ' + gbs + ' GB and drawer sync', c.tier === plan && c.limit === gbs * 1024 ** 3 && c.drawerSync); }
+for (const [plan, gbs] of [['producer', 500], ['collective', 1024], ['label', 3072]]) { await setPlan(plan); const c = await cl(); ok(plan + ' has ' + gbs + ' GB and drawer sync', c.tier === plan && c.limit === gbs * 1024 ** 3 && c.drawerSync); }
 await setPlan('supporter', { gb: 500 }); ok('the old supporter plan counts as Artist level (nobody loses anything)', (await cl()).tier === 'artist' && (await cl()).drawerSync === true && (await put('dr:abc4', 'S')).status === 200);
 await setPlan('custom', { gb: 50 }); ok('and so does a custom plan', (await cl()).tier === 'artist' && (await cl()).drawerSync === true);
 await setPlan('artist');

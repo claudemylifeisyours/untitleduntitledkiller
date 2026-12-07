@@ -2,18 +2,46 @@
 
 Source: "Compass Music Player: Subscription Tiers, Monetization Architecture & Competitive Ecosystem" (owner's PDF), plus the answers below.
 
-## Tiers
-| Tier | Price | Cloud storage | Catalog album streaming | Self-hosted server | Seats | Fees and discounts |
-|---|---|---|---|---|---|---|
-| Free | $0 | 5 GB, always (song details always sync) | Purchase or token only | Same Wi-Fi only: streams, never downloads | 1 | 25% marketplace fee, 10% store fee |
-| Listener | $2.99/mo, ~$29/yr | 100 GB | Unlimited (day 1 and after 45 days) | None (cloud locker and stream only) | 1 | Subscribe on mobile and web (usable on desktop) |
-| Artist | $4.99/mo, ~$49/yr | 500 GB | Unlimited | Anywhere (cellular + Wi-Fi) | 1 | 15% marketplace fee (annual); buyers get 10% off in the store |
-| Producer | $6.99/mo, ~$69/yr | 1 TB | Unlimited | Anywhere | 1 | 15% marketplace fee (annual); 15% off in the store |
-| Artist Pro | $12.99/mo | 1 TB | Unlimited | Anywhere | 1 | Everything in Artist, plus one free printed CD for the first release, and distribution to Apple Music, YouTube Music and Spotify (owner, 2026-11-30) |
-| Collective | $12.99/mo, ~$129/yr | 3 TB | Unlimited, all 6 seats | Anywhere | up to 6, with per-user storage caps | 15% marketplace fee (annual); 15% off in the store |
-| Label | $49.99/mo, ~$499/yr | 10 TB | Unlimited, all 25 seats | Anywhere | up to 25, with per-user storage caps | Verified fast-track and takedown portal; 20% off in the store |
+## Tiers (owner, 2026-12-07; replaces the older table)
+Source of truth in code: `PLANS`, `ADDONS`, `OWNED_COPY`, `CUT_PCT` in `backend/token-server/src/cloud.js`. Each account stores its own `limit_bytes`, so changing these tables only affects NEW grants; existing accounts are never shrunk and nothing is migrated.
 
-Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
+| Plan | Monthly | Yearly | Storage | Seats | Sell and tips | APM |
+|---|---|---|---|---|---|---|
+| Free trial | $0 | n/a | 5 GB for 7 days, ONE per person, no restart | 1 | No | No |
+| Listener | $2.99 | $29 | 100 GB | 1 | No (can upload and stream own music; no selling, no APM, no cloud projects) | No |
+| Artist | $5.99 | $59 | 250 GB | 1 | Yes | Yes |
+| Producer | $7.99 | $79 | 500 GB | 1 | Yes | Yes |
+| Collective | $19.99 | $199 | 1 TB (1024 GB) | 5, per-user caps | Yes | Yes |
+| Label | $69.99 | none | 3 TB (3072 GB) | 15, per-user caps | Yes | Yes |
+
+- **Free has no lasting cloud storage:** 5 GB only during one 7-day trial per person.
+- **Add-ons (paid plans only), per month:** +250 GB $2.49, +500 GB $4.99, +1 TB $9.99. There is no permanent storage option. (Not built yet.)
+- **Owned copy, $9.99 one time:** Advanced Project Management (APM) plus 1 free month of Artist features. That month has 250 GB on Windows and web, 100 GB on the Mac App Store. (Not built yet.)
+- **APM (Advanced Project Management):** Artist and above, or an owned copy. Listener and free: no APM and no selling.
+- **Yearly billing:** not built yet.
+- **Compass's cut of tips and sales, after Stripe's fee:** Artist 15%, Producer 13%, Collective 10%, Label 8%. Lapsed or no plan: 15%. (Listener cannot sell; its tips setting falls back to 15%.) The admin panel's "Not subscribed" percentage overrides the lapsed 15%; its "Subscribed" box is empty by default (cut by plan) and, when filled, is one flat cut for every paid plan.
+- **Older plans:** Supporter and Custom stay Artist level for accounts that already have them; the admin panel hides Supporter unless the account already has it.
+
+## Lapse and eviction (owner, 2026-12-07) (eviction is not built yet)
+**Free trial.** Cloud data is evicted on day 30 from the trial start. Warnings on day 7, 21 and 28, then a final 24-hour notice. On day 7 the app asks:
+- **Upgrade.**
+- **Download everything back:** deletes the cloud copies and locks cloud until the person pays.
+- **"I'll think about it":** shows a countdown. No extension; the banner stays.
+
+**Paid plans that lapse.**
+- Paid for 6 months or more: 6 months read-only, then evict.
+- Paid for less than 6 months: about 14 days of card retries with full access, then 60 days read-only, then evict.
+- $9.99 owned-copy buyer who never subscribes after the free month: 60 days read-only, then evict.
+- Reinstating before eviction restores full access.
+- Regular notices all the way, and a final 24-hour notice.
+- Downgrade to a plan the account is over the limit of: read-only until under the limit or upgraded, on the same clock.
+
+**Safeguards.**
+- A cloud copy is evicted only after the app verifies a complete local copy on the user's drive.
+- Not enough space on the drive: warn, do not evict.
+- Local files are never touched.
+- Released albums are exempt.
+- The Terms of Service say cloud files are "evicted" after notice.
 
 ## Free app vs Music Player Pro (owner, 2026-11-28)
 - **Goal:** give away free whatever the competition charges for; charge for cloud storage and for Pro.
@@ -38,7 +66,7 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
 
 ## Rules
 - **Free app:** everything Untitled does, plus more, is free out of the box. Only cloud storage and sync are paid.
-- **Trial:** one week with 5 GB of cloud storage. To keep cloud files after the week, upgrade ($2.99 Listener or any higher tier). Otherwise Compass prompts the user to move their cloud files to local files on their computer, then deletes them from the cloud.
+- **Trial:** 5 GB for 7 days, once per person, no restart. Eviction timing is in "Lapse and eviction" above (it replaces the older "delete right after the week").
 - **Payment fees:** Compass covers Stripe's processing fees; they come out of Compass's share, not the buyer's or seller's.
 - **Business:** payments run through the owner's company, Keep Getting Bigger, on its existing Stripe account.
 - **"X% off store"** is a discount for the subscriber as a **buyer**, not a seller fee.
@@ -51,7 +79,7 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
 
 ## Decided since
 - **Storage provider:** Cloudflare R2. Downloads are free, the first 10 GB are free, and it is in the same Cloudflare account as the server. Revisit Backblaze B2 (cheaper per TB) only if stored data grows past tens of TB.
-- **Free users after the trial:** no grace period. They move their files to local storage, and the cloud copies are deleted.
+- **Free users after the trial:** see "Lapse and eviction (owner, 2026-12-07)" above; it replaces the earlier no-grace rule.
 
 ## Open
 - **Store seller fee for paid tiers.** The table only gives the Free tier's 10%.
@@ -83,7 +111,7 @@ Any paid plan can add +500 GB for $2.99/mo. Permanent storage costs $25 per TB.
    work, so the button promises something it can't do.
 3. **"Will need to be downloaded":** a song that's only on the computer can't be downloaded on the phone, since it was
    never uploaded. The message has to say where it is ("Only on <computer name>").
-4. **Pricing table says Free has no cloud after the 1-week trial.** The new rule is 5 GB free, always. Table needs updating.
+4. **Pricing table says Free has no cloud after the 1-week trial.** (Superseded 2026-12-07: free has no lasting cloud storage; 5 GB only during the one 7-day trial.)
 5. **Pricing says Free's self-hosted server works on the same Wi-Fi.** The new rule says over-5 GB songs are completely
    local (no same-Wi-Fi playing), and the drawer rules also say no same-Wi-Fi access on Free.
 

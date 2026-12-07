@@ -5,15 +5,16 @@ import { Miniflare } from 'miniflare';
 import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 import { splitTip, estimateFee, CUT, TIP } from '../src/stream.js';
+import { CUT_PCT } from '../src/cloud.js';
 
 let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL ') + name + (!v && info !== undefined ? '  ' + JSON.stringify(info).slice(0, 500) : '')); if (!v) fails++; };
 const WHSEC = 'whsec_stream_0123456789', sign = (body, t = Math.floor(Date.now() / 1000), sec = WHSEC) => 't=' + t + ',v1=' + createHmac('sha256', sec).update(t + '.' + body).digest('hex');
 
 /* ---------- the math ---------- */
-{ const free = splitTip(1000, estimateFee(1000), CUT.free), paid = splitTip(1000, estimateFee(1000), CUT.paid);
+{ const free = splitTip(1000, estimateFee(1000), CUT.free), paid = splitTip(1000, estimateFee(1000), CUT_PCT.label);
   ok('fee estimate: 2.9% + 30 cents', estimateFee(1000) === 59);
   ok('not subscribed: 15% of what is left after the fee', free.fee === 59 && free.after === 941 && free.cut === 141 && free.net === 800 && free.gross === free.fee + free.cut + free.net, free);
-  ok('subscribed: 8% of what is left after the fee', paid.cut === 75 && paid.net === 866 && paid.gross === paid.fee + paid.cut + paid.net, paid);
+  ok('Label: 8% of what is left after the fee', paid.cut === 75 && paid.net === 866 && paid.gross === paid.fee + paid.cut + paid.net, paid);
   ok('the split always adds up to the gross', [100, 101, 333, 999, 50000, 12345].every(g => [0, 8, 15, 33.3].every(p => { const s = splitTip(g, estimateFee(g), p); return s.fee + s.cut + s.net === g && s.net >= 0; })));
   ok('a fee above the gross cannot make the net negative', splitTip(100, 500, 15).net === 0 && splitTip(100, 500, 15).cut === 0);
   ok('a cut over the limit is held at the limit', splitTip(1000, 0, 90).pct === CUT.max); }
@@ -160,19 +161,20 @@ const sess = async (id, amount, o = {}) => ({ id, object: 'checkout.session', mo
   const sentList = await call('/v1/me/tips/sent', { as: FAN }); ok('fan: "You tipped" list', sentList.j.tips.length === 2 && sentList.j.tips.some(x => x.to.handle === 'nova' && x.gross === 1000), sentList.j); }
 { await db.prepare("INSERT INTO cloud_users (uid, bytes, trial_start, plan) VALUES (?, 0, ?, 'artist')").bind(await uid('ivy'), now).run();
   S.feeFails = true; await hook(await sess('cs_t3', 1000, { artist: await uid('ivy') })); const t = await db.prepare("SELECT * FROM tips WHERE stripe_session = 'cs_t3'").first(); S.feeFails = false;
-  ok('webhook: Artist plan: 8%; fee estimated (flagged) when Stripe\'s figure cannot be read', t.cut_pct === 8 && t.stripe_fee === 59 && t.fee_estimated === 1 && t.cut === 75 && t.net === 866, t);
+  ok('webhook: Artist plan: 15%; fee estimated (flagged) when Stripe\'s figure cannot be read', t.cut_pct === 15 && t.stripe_fee === 59 && t.fee_estimated === 1 && t.cut === 141 && t.net === 800, t);
   await db.prepare("UPDATE cloud_users SET plan = 'listener' WHERE uid = ?").bind(await uid('ivy')).run(); await hook(await sess('cs_t4', 1000, { artist: await uid('ivy') }));
-  ok('cut: any paid storage plan counts as subscribed', (await db.prepare("SELECT cut_pct FROM tips WHERE stripe_session = 'cs_t4'").first()).cut_pct === 8);
+  ok('cut: a paid storage plan counts as subscribed (Listener 15)', (await db.prepare("SELECT cut_pct FROM tips WHERE stripe_session = 'cs_t4'").first()).cut_pct === 15);
+  for (const [pl, pct] of [['producer', 13], ['collective', 10], ['label', 8]]) { await db.prepare('UPDATE cloud_users SET plan = ? WHERE uid = ?').bind(pl, await uid('ivy')).run(); await hook(await sess('cs_p_' + pl, 1000, { artist: await uid('ivy') })); ok('cut: ' + pl + ' ' + pct + '%', (await db.prepare('SELECT cut_pct FROM tips WHERE stripe_session = ?').bind('cs_p_' + pl).first()).cut_pct === pct); }
   await db.prepare("UPDATE cloud_users SET plan = 'artist', plan_until = ? WHERE uid = ?").bind(now - 1000, await uid('ivy')).run(); await hook(await sess('cs_t5', 1000, { artist: await uid('ivy') }));
   ok('cut: a plan that ended is not subscribed (15%)', (await db.prepare("SELECT cut_pct FROM tips WHERE stripe_session = 'cs_t5'").first()).cut_pct === 15);
   await db.prepare("UPDATE cloud_users SET plan = 'trial', plan_until = NULL WHERE uid = ?").bind(await uid('ivy')).run(); await hook(await sess('cs_t6', 1000, { artist: await uid('ivy') }));
   ok('cut: the free trial is not subscribed (15%)', (await db.prepare("SELECT cut_pct FROM tips WHERE stripe_session = 'cs_t6'").first()).cut_pct === 15); }
-{ const s0 = await call('/v1/admin/stream/settings', { as: ADMIN }); ok('admin settings: defaults 15 and 8', s0.j.free === 15 && s0.j.paid === 8, s0.j);
+{ const s0 = await call('/v1/admin/stream/settings', { as: ADMIN }); ok('admin settings: free 15, paid by plan (null)', s0.j.free === 15 && s0.j.paid === null && s0.j.defaults.byTier.label === 8, s0.j);
   ok('admin settings: refuses over the limit and non-numbers', (await call('/v1/admin/stream/settings', { as: ADMIN, body: { free: 99 } })).s === 400 && (await call('/v1/admin/stream/settings', { as: ADMIN, body: { paid: 'a' } })).s === 400 && (await call('/v1/admin/stream/settings', { as: ADMIN, body: { paid: -1 } })).s === 400);
   ok('admin settings: needs the admin', (await call('/v1/admin/stream/settings', { as: FAN, body: { free: 10 } })).s === 403);
   await call('/v1/admin/stream/settings', { as: ADMIN, body: { free: 20, paid: 5 } }); await hook(await sess('cs_t7', 1000)); const t = await db.prepare("SELECT * FROM tips WHERE stripe_session = 'cs_t7'").first();
   ok('admin settings: new tips use the new percentages, old tips keep theirs', t.cut_pct === 20 && (await db.prepare("SELECT cut_pct FROM tips WHERE stripe_session = 'cs_t1'").first()).cut_pct === 15);
-  await call('/v1/admin/stream/settings', { as: ADMIN, body: { free: 15, paid: 8 } }); }
+  await call('/v1/admin/stream/settings', { as: ADMIN, body: { free: 15, paid: '' } }); ok('admin settings: empty paid goes back to per-plan cuts', (await call('/v1/admin/stream/settings', { as: ADMIN })).j.paid === null); }
 
 /* ---------- earnings, Connect and payouts ---------- */
 { const e0 = await call('/v1/me/tips', { as: ART }); ok('earnings: the exact breakdown per tip, balance, totals', e0.j.connect === 'none' && e0.j.balance.pending === 800 + (await db.prepare("SELECT net FROM tips WHERE stripe_session IN ('cs_t2')").first()).net + (await db.prepare("SELECT net FROM tips WHERE stripe_session = 'cs_t7'").first()).net && e0.j.tips[0].gross > 0 && 'fee' in e0.j.tips[0] && 'cut' in e0.j.tips[0] && 'net' in e0.j.tips[0] && e0.j.tips.every(t => t.payout === 'held'), e0.j);

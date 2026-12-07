@@ -208,7 +208,25 @@ export async function mpuCleanup(env, now = Date.now()) {
 }
 /* The plan (cloud_users.plan, set from the admin panel until payments are wired) is the one store: trial (the free week; free after it), supporter and custom
    (the old plans, treated as Artist level so nobody loses anything), and the tiers of docs/plan-pricing.md. Drawer sync needs Artist or higher. */
-export const TIER_GB = { listener: 100, artist: 500, producer: 1024, collective: 3072, label: 10240 };
+/* Single source of truth for NEW grants (owner pricing, 2026-12-07, docs/plan-pricing.md). Each account stores its own limit_bytes, so changing
+   these tables never shrinks an existing account. Prices are in cents; year null = no yearly price; gb is the plan's storage (seats share it by
+   per-user caps); canSell = may sell and take tips as an artist; apm = Advanced Project Management. Yearly billing, add-ons and the owned copy
+   are not built yet: these are the numbers they will use. */
+export const PLANS = {
+  listener: { month: 299, year: 2900, gb: 100, seats: 1, canSell: false, apm: false },
+  artist: { month: 599, year: 5900, gb: 250, seats: 1, canSell: true, apm: true },
+  producer: { month: 799, year: 7900, gb: 500, seats: 1, canSell: true, apm: true },
+  collective: { month: 1999, year: 19900, gb: 1024, seats: 5, canSell: true, apm: true },
+  label: { month: 6999, year: null, gb: 3072, seats: 15, canSell: true, apm: true },
+};
+export const TRIAL = { gb: 5, days: 7, perPerson: 1, restart: false };
+/* extra storage per month for paid plans; there is no permanent storage option */
+export const ADDONS = [{ gb: 250, month: 249 }, { gb: 500, month: 499 }, { gb: 1024, month: 999 }];
+/* $9.99 once: APM, plus 1 free month of Artist features with this much storage (Mac App Store has less) */
+export const OWNED_COPY = { price: 999, apm: true, freeMonthTier: 'artist', freeMonthGb: { windows: 250, web: 250, mac: 100 } };
+/* Compass's cut (percent of a tip or sale after Stripe's fee) by the seller's tier; lapsed (no plan) pays the most */
+export const CUT_PCT = { listener: 15, artist: 15, producer: 13, collective: 10, label: 8, lapsed: 15 };
+export const TIER_GB = Object.fromEntries(Object.entries(PLANS).map(([k, v]) => [k, v.gb]));
 const TIER_RANK = { free: 0, listener: 1, artist: 2, producer: 3, collective: 4, label: 5 };
 export const tierOf = a => { const p = a && a.plan; if (!p || p === 'trial') return 'free'; if (a.plan_until && Date.now() >= a.plan_until) return 'free'; /* an ended plan is no plan */ return TIER_RANK[p] != null ? p : 'artist'; /* supporter, custom and other named plans: Artist level */ };
 export const tierAtLeast = (a, t) => TIER_RANK[tierOf(a)] >= TIER_RANK[t];

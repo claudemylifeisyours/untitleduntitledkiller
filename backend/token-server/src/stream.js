@@ -22,12 +22,12 @@
 import { hit, slowDown, readObj } from './limits.js';
 import { COLS, NOBLOCK, SEEN, PAGE, postsOut, visible, idOk } from './posts.js';
 import { mutesOn, notMuted, getProfile, getProfileByHandle, isBlocked, isFounder } from './profiles.js';
-import { tierOf } from './cloud.js';
+import { tierOf, CUT_PCT } from './cloud.js';
 import { stripeCall, jparse } from './charts.js';
 import { trending } from './feed2.js';
 
 export const TIP = Object.freeze({ amounts: [300, 500, 1000, 2500, 5000], min: 100, max: 50000, msg: 140, minPayout: 500 });
-export const CUT = Object.freeze({ free: 15, paid: 8, max: 50 }); // percent of a tip after Stripe's fee, by the artist's plan
+export const CUT = Object.freeze({ free: CUT_PCT.lapsed, max: 50 }); // percent of a tip after Stripe's fee; free = no plan or lapsed. Paid tiers use CUT_PCT (cloud.js) unless the admin panel sets one flat 'paid' percentage.
 export const TC = Object.freeze({ text: 140, maxPer: 300, perHour: 40, maxAt: 6 * 3600 });
 const rid = (n = 12) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 const pic = k => k ? '/v1/' + k : null;
@@ -45,7 +45,7 @@ export function splitTip(gross, fee, pct) {
 /** Stripe's usual US card fee, used only when Stripe's own figure cannot be read: 2.9% + 30 cents. */
 export const estimateFee = gross => Math.round(gross * 0.029 + 30);
 export async function cutSettings(env) {
-  const out = { free: CUT.free, paid: CUT.paid };
+  const out = { free: CUT.free, paid: null }; /* paid null = by tier (CUT_PCT); a number = the admin panel's flat override for every paid tier */
   try { for (const r of (await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('tip_cut_free', 'tip_cut_paid')").all()).results) { const v = parseFloat(r.value); if (Number.isFinite(v) && v >= 0 && v <= CUT.max) out[r.key === 'tip_cut_free' ? 'free' : 'paid'] = v; } } catch (e) { }
   return out;
 }
@@ -54,7 +54,11 @@ export async function isSubscribed(env, uid) {
   let row = null; try { row = await env.DB.prepare('SELECT plan, plan_until FROM cloud_users WHERE uid = ?').bind(uid).first(); } catch (e) { }
   return !!row && tierOf(row) !== 'free';
 }
-export async function cutFor(env, uid) { const s = await cutSettings(env), sub = await isSubscribed(env, uid); return { pct: sub ? s.paid : s.free, subscribed: sub }; }
+export async function cutFor(env, uid) {
+  const s = await cutSettings(env); let row = null; try { row = await env.DB.prepare('SELECT plan, plan_until FROM cloud_users WHERE uid = ?').bind(uid).first(); } catch (e) { }
+  const tier = row ? tierOf(row) : 'free', sub = tier !== 'free';
+  return { pct: sub ? (s.paid != null ? s.paid : CUT_PCT[tier] != null ? CUT_PCT[tier] : CUT_PCT.lapsed) : s.free, subscribed: sub, tier };
+}
 
 /* ---------- Stripe reads ---------- */
 async function stripeGet(env, path) {
@@ -351,9 +355,9 @@ export async function streamAdmin(req, env, p, m, body, user, { json, fail }, au
       await audit(env, user, 'stream.pick', id, { note }); return json({ ok: true });
     }
     { const dm = p.match(/^\/v1\/admin\/stream\/picks\/([A-Za-z0-9_-]{16})$/); if (dm && m === 'DELETE') { await DB.prepare('DELETE FROM stream_picks WHERE post = ?').bind(dm[1]).run(); await audit(env, user, 'stream.unpick', dm[1], null); return json({ ok: true }); } }
-    if (p === '/v1/admin/stream/settings' && m === 'GET') return json({ ...(await cutSettings(env)), defaults: { free: CUT.free, paid: CUT.paid }, max: CUT.max });
+    if (p === '/v1/admin/stream/settings' && m === 'GET') return json({ ...(await cutSettings(env)), defaults: { free: CUT.free, paid: null, byTier: CUT_PCT }, max: CUT.max });
     if (p === '/v1/admin/stream/settings' && m === 'POST') {
-      const out = {}; for (const [k, key] of [['free', 'tip_cut_free'], ['paid', 'tip_cut_paid']]) { if (b[k] == null) continue; const v = Number(b[k]); if (!Number.isFinite(v) || v < 0 || v > CUT.max) return fail(400, 'A cut is a percentage from 0 to ' + CUT.max + '.'); out[key] = Math.round(v * 100) / 100; }
+      const out = {}; for (const [k, key] of [['free', 'tip_cut_free'], ['paid', 'tip_cut_paid']]) { if (b[k] == null) continue; if (b[k] === '') { await DB.prepare('DELETE FROM settings WHERE key = ?').bind(key).run(); continue; } const v = Number(b[k]); if (!Number.isFinite(v) || v < 0 || v > CUT.max) return fail(400, 'A cut is a percentage from 0 to ' + CUT.max + '.'); out[key] = Math.round(v * 100) / 100; }
       for (const [k, v] of Object.entries(out)) await DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, String(v)).run();
       await audit(env, user, 'stream.cuts', null, out); return json({ ok: true, ...(await cutSettings(env)) });
     }

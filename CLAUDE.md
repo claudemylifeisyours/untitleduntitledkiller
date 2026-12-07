@@ -61,10 +61,11 @@
 - The advanced project tools (drum kit scanning and linking, kits sent with projects, plug-in tools) are **FL Studio only** for now: we can't test other DAWs. Other DAWs keep project management and Launcher features. Saving your sound library (kits, MIDI, plug-ins) works for everyone from the Launcher, with a default "Sounds" folder in the Content Drawer. FL Studio's data folders (presets, templates, settings and the user data folder) are saved to the cloud too, so a new computer gets them back (owner, 2026-11-30).
 
 ## Money (owner, 2026-11-30)
-- Compass's cut of artist tips (and later sales): **15%** when the artist has no paid plan, **8%** when they do. Both are admin-panel settings. Stripe's fee comes off the gross first.
+- Compass's cut of artist tips (and later sales), by plan: **Artist 15%, Producer 13%, Collective 10%, Label 8%**; lapsed or no plan **15%** (owner, 2026-12-07). The cuts are admin-panel settings (the no-plan percentage, and an optional flat paid percentage that overrides the per-plan ones). Stripe's fee comes off the gross first.
 - The Stream is free for everyone and has no ads; uploads are unlimited. Offline downloads need Listener+, count against the person's storage limits and stay on the device they were downloaded to; only after a release is removed or delisted can they keep it, by duplicating their download to Local albums. Lossless (originals kept in the cloud) needs a Listener plan or higher. Released songs stream royalty-free; artists earn from selling copies and from tips. See docs/plan-stream-phase2.md. **Artist Pro** (owner, 2026-11-30): a tier above Artist, $12.99/mo, 1 TB, one free printed CD for the first release, and distribution to Apple Music, YouTube Music and Spotify (docs/plan-pricing.md).
 
 ## Storage on the free plan (owner, 2026-12-01)
+- Free has no lasting cloud storage: 5 GB only during one 7-day trial per person (owner, 2026-12-07).
 - **No storage optimization on free accounts.** No automatic compression and no "Free up this computer" or similar space-saving tools. Those are paid-plan features; the Content Drawer's automatic compression is already paid-only (`drwPaid`).
 - **Compression is only ever for streaming copies,** so playback is fast. Originals are kept full size, on every plan.
 - Deleting your own files, or taking a project out of the cloud, stays available to everyone.
