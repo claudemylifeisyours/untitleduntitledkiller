@@ -51,6 +51,7 @@ struct QueueItem: Identifiable, Equatable {
     private var endObs: NSObjectProtocol?
     private var order: [Int] = []
     private var artwork: MPMediaItemArtwork?
+    private var artKey: String?
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
@@ -172,7 +173,7 @@ struct QueueItem: Identifiable, Equatable {
     func stopAll() {
         av.pause(); av.replaceCurrentItem(with: nil)
         queue = []; order = []; index = -1
-        playing = false; waiting = false; fetching = false; time = 0; duration = 0; peaks = []; artwork = nil; error = nil
+        playing = false; waiting = false; fetching = false; time = 0; duration = 0; peaks = []; artwork = nil; artKey = nil; error = nil
         nowPlaying()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -213,7 +214,7 @@ struct QueueItem: Identifiable, Equatable {
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
         let it = queue[i]
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
-        index = i; time = 0; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); artwork = nil; playing = true; fetching = true
+        index = i; time = 0; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
         Task {
             do {
                 let url = try await it.resolve()
@@ -337,9 +338,16 @@ struct QueueItem: Identifiable, Equatable {
 
     private func loadArt(_ it: QueueItem) {
         guard let u = it.art else { return }
+        let k = CoverCache.key(u)
+        // the same cover as the song before (same project): keep it, nothing is loaded again (owner)
+        if k == artKey, artwork != nil { return }
+        // from memory, then this iPhone, and from the server only the first time (owner: no reload per song)
+        if let img = CoverCache.shared.memory(k) { artKey = k; artwork = MPMediaItemArtwork(boundsSize: img.size) { _ in img }; nowPlaying(); return }
         Task {
-            guard let img = await CoverCache.shared.fetch(u, key: CoverCache.key(u)), current?.id == it.id else { return }
-            artwork = MPMediaItemArtwork(boundsSize: img.size) { _ in img }; nowPlaying()
+            var img = await CoverCache.shared.disk(k)
+            if img == nil { img = await CoverCache.shared.fetch(u, key: k) }
+            guard let img, current?.id == it.id else { return }
+            artKey = k; artwork = MPMediaItemArtwork(boundsSize: img.size) { _ in img }; nowPlaying()
         }
     }
     private func nowPlaying() {

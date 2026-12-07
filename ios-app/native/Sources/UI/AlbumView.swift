@@ -344,6 +344,9 @@ struct AlbumView: View {
     private var downloading: Bool { rows.contains { offline.busy.contains($0.key) } }
     private func saveAll() {
         let list = rows
+        // the cover goes with the songs, so the album shows it offline too (owner)
+        if let a = art { Task { let k = CoverCache.key(a); if await CoverCache.shared.disk(k) == nil { _ = await CoverCache.shared.fetch(a, key: k) }
+            if let c = col, let id = c.cover { _ = await CoverCache.shared.fetch(a, key: "art:" + id) } } }
         Task { for r in list where !offline.has(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } } }
     }
 }
