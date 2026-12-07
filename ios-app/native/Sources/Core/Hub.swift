@@ -28,7 +28,77 @@ import UIKit
         if let j = try? await API.json("/v1/hub?device=" + deviceId) { read(j) } else { await register() }
     }
 
+    // MARK: live library sync (owner: changes made on another device have to show here right away)
+    // The hub snapshot carries lib {n, at, from}: n goes up each time the account's cloud library changes (a song added, a
+    // cover changed, any edit), from is the device that made it. A socket is open while the app is in front; when n moves
+    // and the change came from another device, the library is read again.
+    private var socket: URLSessionWebSocketTask?
+    private var libN: Int?
+    private var socketFails = 0
+    private var pingTask: Task<Void, Never>?
+    private var reloadTask: Task<Void, Never>?
+
+    /// Opens the live connection (when the app comes to the front). Safe to call again.
+    func connect() async {
+        guard socket == nil, Auth.shared.user != nil else { return }
+        guard let r = try? await API.json("/v1/hub/ws-ticket", body: ["device": deviceId]), let path = r["url"] as? String,
+              var comps = URLComponents(url: API.url(path), resolvingAgainstBaseURL: true), socket == nil else { return }
+        comps.scheme = comps.scheme == "http" ? "ws" : "wss"
+        guard let url = comps.url else { return }
+        let task = URLSession.shared.webSocketTask(with: url)
+        socket = task; task.resume(); receive(task)
+        pingTask?.cancel()
+        pingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 25_000_000_000)
+                guard let self, let t = self.socket, t === task else { return }
+                t.sendPing { _ in }
+            }
+        }
+    }
+
+    /// Closes it (app in the background, or signed out). The library is read again on the next connect if it moved meanwhile.
+    func disconnect() {
+        pingTask?.cancel(); pingTask = nil
+        socket?.cancel(with: .goingAway, reason: nil); socket = nil
+    }
+
+    private func receive(_ task: URLSessionWebSocketTask) {
+        task.receive { [weak self] result in
+            Task { @MainActor in
+                guard let self, self.socket === task else { return }
+                switch result {
+                case .failure:
+                    self.socket = nil; self.socketFails += 1
+                    let wait = UInt64(min(30, 2 * self.socketFails)) * 1_000_000_000
+                    Task { try? await Task.sleep(nanoseconds: wait); await self.connect() }
+                case .success(let msg):
+                    self.socketFails = 0
+                    var text: String?
+                    switch msg {
+                    case .string(let s): text = s
+                    case .data(let d): text = String(data: d, encoding: .utf8)
+                    @unknown default: text = nil
+                    }
+                    if let text, let d = text.data(using: .utf8), let ev = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], (ev["t"] as? String) == "hub" { self.read(ev) }
+                    if self.socket === task { self.receive(task) }
+                }
+            }
+        }
+    }
+
+    /// The library moved on another device: read it again (a short wait, so a burst of changes is one read).
+    private func libIn(_ j: [String: Any]) {
+        guard let lib = j["lib"] as? [String: Any], let n = lib["n"] as? Int else { return }
+        let first = libN == nil, from = (lib["from"] as? String) ?? ""
+        defer { libN = n }
+        if first || n == libN || from == deviceId { return }
+        reloadTask?.cancel()
+        reloadTask = Task { try? await Task.sleep(nanoseconds: 600_000_000); if !Task.isCancelled { await Library.shared.load() } }
+    }
+
     private func read(_ j: [String: Any]) {
+        libIn(j)
         let L = (j["devices"] as? [[String: Any]]) ?? []
         devices = L.compactMap { d in
             guard let id = d["id"] as? String, id != deviceId else { return nil }

@@ -81,6 +81,8 @@ enum Edits {
             await MainActor.run { Library.shared.applyGuest(json: data) }
             return
         }
-        _ = try await API.json("/v1/cloud/edits", body: ["ops": withIds])
+        // ?device=: the account's other devices are told about the change at once, this phone isn't told about its own
+        let dev = await MainActor.run { Hub.shared.deviceId }
+        _ = try await API.json("/v1/cloud/edits?device=" + dev, body: ["ops": withIds])
     }
 }

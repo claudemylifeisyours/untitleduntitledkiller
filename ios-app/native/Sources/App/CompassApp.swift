@@ -39,13 +39,13 @@ struct CompassApp: App {
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
             .toggleStyle(.compass)
-            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register() } }
+            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect() } }
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never
             // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in
-                if p == .active { PresenceStore.shared.start() } else if p == .background { PresenceStore.shared.stop() } }
+                if p == .active { PresenceStore.shared.start(); Task { await Hub.shared.connect() } } else if p == .background { PresenceStore.shared.stop(); Hub.shared.disconnect() } }
             .onChange(of: auth.user?.uid) { _, u in
-                if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear() } else { PresenceStore.shared.start() } }
+                if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear(); Hub.shared.disconnect() } else { PresenceStore.shared.start() } }
         }
     }
 }
