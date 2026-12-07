@@ -1,0 +1,446 @@
+import SwiftUI
+import UIKit
+
+/// The share window, as on the desktop and the phone web app (owner: "give this the ACTUAL share menu"): the same
+/// choices, wording and order, against the same server routes (/v1/shares, /v1/cloud/have).
+///  - A project: How to share (as project: they get their own copy / as live album: they follow it), What to share
+///    (Whole project, Discs, Custom), then the link: Copy link, Send…, Who has access, Permissions, plays, Open page,
+///    Reset link, Turn off (with Undo). Links for parts of the project are listed under it. Two links at most.
+///  - A song: the link and its settings.
+///  - A local album: shared as a copy only ("Share album").
+struct ShareLinkSheet: View {
+    enum Kind { case track(Track, Col?), project(Col) }
+    var kind: Kind
+    @EnvironmentObject private var lib: Library
+    @Environment(\.theme) private var t
+    @Environment(\.openURL) private var openURL
+
+    @State private var loaded = false
+    @State private var share: [String: Any]?          // the whole link being shown (of the chosen mode)
+    @State private var wholes: [[String: Any]] = []   // whole-project links (one per mode)
+    @State private var links: [[String: Any]] = []    // links for parts (discs / custom)
+    @State private var need: [String] = []            // keys not in the cloud yet
+    @State private var busy = false
+    @State private var err: String?
+    @State private var note: String?
+    @State private var smode = "live"                 // project / live
+    @State private var what = "whole"                 // whole / discs / custom
+    @State private var np: [String: Bool] = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
+    @State private var armReset = false
+    @State private var undo: (id: String, title: String)?
+    @State private var permOpen: String?
+    @State private var pickDiscs: Set<String> = []
+    @State private var pickOn: Set<String> = []
+    @State private var pickOrder: [String] = []
+    @State private var pickTitle = ""
+    @State private var sending: URL?
+    @State private var coverURL: URL?
+
+    private static let maxLinks = 2
+    private static let perms: [(String, String, (Int) -> String)] = [
+        ("allowDownload", "Downloads", { $0 == 1 ? "Listeners can save the audio file." : "Listeners can save the audio files." }),
+        ("allowAdd", "Add to library", { $0 == 1 ? "Signed-in listeners can copy the song into their own Compass Music Player." : "Signed-in listeners can copy the songs into their own Compass Music Player." }),
+        ("allowCollab", "Ask to collaborate", { _ in "Signed-in listeners can send you a request. It shows in Notifications." })]
+
+    // MARK: what is shared
+
+    private struct Item { var id: String; var title: String; var key: String; var dur: Int; var d: String? }
+    private struct Info { var kind: String; var id: String; var title: String; var artist: String; var cover: String?; var items: [Item]; var album: Bool; var col: Col? }
+
+    private var info: Info? {
+        func dur(_ tr: Track) -> Int { Int((tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur).rounded()) }
+        func item(_ tr: Track, _ d: String? = nil) -> Item { Item(id: tr.id, title: tr.title.isEmpty ? "Untitled" : tr.title, key: tr.fileKey, dur: dur(tr), d: d) }
+        switch kind {
+        case .track(let tr0, let c):
+            let tr = lib.track(tr0.id) ?? tr0
+            return Info(kind: "track", id: tr.id, title: tr.title.isEmpty ? "Untitled" : tr.title, artist: tr.artist.isEmpty ? (c?.artists.first ?? "") : tr.artist,
+                        cover: c?.cover.map { "art:" + $0 }, items: [item(tr)], album: false, col: c)
+        case .project(let c0):
+            let c = lib.col(c0.id) ?? c0, T = lib.tracks(of: c), ds = c.discs ?? []
+            func disc(_ tid: String) -> String? {
+                guard ds.count > 1 else { return nil }
+                let did = c.discOf?[tid] ?? ds.first?.id
+                guard let i = ds.firstIndex(where: { $0.id == did }) else { return nil }
+                let n = (ds[i].name ?? "").trimmingCharacters(in: .whitespaces)
+                return n.isEmpty ? "Disc \(i + 1)" : n
+            }
+            return Info(kind: "project", id: c.id, title: c.name, artist: c.artists.first ?? "", cover: c.cover.map { "art:" + $0 },
+                        items: T.map { item($0, disc($0.id)) }, album: c.isLocalAlbum, col: c)
+        }
+    }
+    private func discNames(_ I: Info) -> [String] { var seen: [String] = []; for i in I.items { if let d = i.d, !seen.contains(d) { seen.append(d) } }; return seen }
+    private func body(_ I: Info, withCover: Bool) -> [String: Any] {
+        var b: [String: Any] = ["kind": I.kind, "ref": I.id, "title": I.title, "artist": I.artist,
+                                "items": I.items.map { i -> [String: Any] in var o: [String: Any] = ["id": i.id, "title": i.title, "key": i.key, "dur": i.dur]; if let d = i.d { o["d"] = d }; return o }]
+        b["cover"] = withCover && I.cover != nil && !need.contains(I.cover!) ? I.cover! : NSNull()
+        if I.kind == "project" && I.album { b["album"] = true }
+        return b
+    }
+    private func newPerms(_ I: Info) -> [String: Any] {
+        guard I.kind == "project" else { return np }
+        var p: [String: Any] = np
+        if smode == "project" { p["allowAdd"] = true; p["allowDownload"] = true; p["mode"] = "project" } else { p["allowAdd"] = false; p["mode"] = "live" }
+        return p
+    }
+    private var liveCount: Int { (info?.kind == "project" ? wholes.count : (share != nil ? 1 : 0)) + links.count }
+    private var full: Bool { liveCount >= Self.maxLinks }
+
+    // MARK: the window
+
+    var body: some View {
+        CompassSheet {
+            if let I = info {
+                head(I)
+                if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
+                if !loaded { line("Checking your cloud…", faint: true) }
+                else {
+                    if I.kind == "project" { modes(I); whatSeg(I) }
+                    if I.kind == "project" && what != "whole" { picker(I) }
+                    else if let s = share { linkPanel(s, I) }
+                    else { makePanel(I) }
+                    if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).padding(12) }
+                    if I.kind == "project" && !links.isEmpty { partLinks(I) }
+                }
+            } else { line("There is nothing to share.", faint: false) }
+        }
+        .menuDetents()
+        .task { await load() }
+        .sheet(item: $sending) { u in ShareSheet(items: [u]) }
+        .overlay(alignment: .bottom) {
+            if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(t.ink)).foregroundStyle(t.panel).padding(.bottom, 24).transition(.opacity) }
+        }
+    }
+
+    private func head(_ I: Info) -> some View {
+        HStack(spacing: 14) {
+            Cover(url: coverURL).frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Share " + (I.album ? "album" : I.kind == "project" ? "project" : "song")).font(.compass(23, .heavy))
+                Text(I.title).font(.compass(17, .bold)).lineLimit(2)
+                Text([I.kind == "project" ? "\(I.items.count) \(I.items.count == 1 ? "song" : "songs")" : "Song", I.artist].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.compass(14)).foregroundStyle(t.ink3)
+            }
+            Spacer()
+        }.padding(.horizontal, 12).padding(.bottom, 10)
+    }
+    private func lab(_ s: String) -> some View { Text(s).font(.compass(14, .heavy)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 6) }
+    private func line(_ s: String, faint: Bool) -> some View { Text(s).font(.compass(15)).foregroundStyle(faint ? t.ink3 : t.ink).frame(maxWidth: .infinity, alignment: .leading).padding(12) }
+    private func noteBox(_ s: String, warn: Bool = false, button: String? = nil, action: @escaping () -> Void = {}) -> some View {
+        HStack(spacing: 10) {
+            Text(s).font(.compass(14)).foregroundStyle(t.ink).frame(maxWidth: .infinity, alignment: .leading)
+            if let b = button { Button(b, action: action).buttonStyle(.key).disabled(busy) }
+        }
+        .padding(12).background(RoundedRectangle(cornerRadius: 12).fill(warn ? t.danger.opacity(0.12) : t.sel)).padding(.horizontal, 10).padding(.vertical, 4)
+    }
+
+    private func modes(_ I: Info) -> some View {
+        let list: [(String, String, String, String)] = I.album
+            ? [("project", "Share album", "doc.on.doc", "They get their own copy of this album: every song, the cover and details.")]
+            : [("project", "Share as project", "doc.on.doc", "They get their own copy to edit: every song file, the discs, covers and details. Your project and theirs stay separate."),
+               ("live", "Share as live album", "dot.radiowaves.left.and.right", "They follow along and listen. It updates as you change it. You choose whether they can download.")]
+        return VStack(spacing: 8) {
+            lab("How to share")
+            ForEach(list, id: \.0) { m in
+                let on = smode == m.0, has = wholes.contains { ($0["mode"] as? String) == m.0 }
+                Button { pickMode(m.0) } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: on ? "largecircle.fill.circle" : "circle").font(.system(size: 18)).foregroundStyle(on ? t.accent : t.ink3)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) { Image(systemName: m.2).font(.system(size: 14, weight: .semibold)); Text(m.1).font(.compass(16, .bold)); if has { Text("Has a link").font(.compass(11, .heavy)).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().stroke(t.line)) } }
+                            Text(m.3).font(.compass(13)).foregroundStyle(t.ink3).multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(12).background(RoundedRectangle(cornerRadius: 12).fill(on ? t.sel : Color.clear)).overlay(RoundedRectangle(cornerRadius: 12).stroke(t.line))
+                }.buttonStyle(.plain).disabled(busy).padding(.horizontal, 10)
+            }
+        }
+    }
+    private func whatSeg(_ I: Info) -> some View {
+        let opts = [("whole", I.album ? "Whole album" : "Whole project")] + (discNames(I).count > 1 ? [("discs", "Discs")] : []) + [("custom", "Custom")]
+        return VStack(spacing: 0) {
+            lab("What to share")
+            HStack(spacing: 6) {
+                ForEach(opts, id: \.0) { o in
+                    Button { what = o.0; err = nil } label: {
+                        Text(o.1).font(.compass(15, .bold)).frame(maxWidth: .infinity, minHeight: 40)
+                            .background(Capsule().fill(what == o.0 ? t.sel : Color.clear)).overlay(Capsule().stroke(t.line))
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 10)
+        }
+    }
+
+    private func permRows(_ p: [String: Any], n: Int, toggle: @escaping (String) -> Void) -> some View {
+        let md = p["mode"] as? String ?? ""
+        let list = Self.perms.filter { !(md == "live" && $0.0 == "allowAdd") && !(md == "project" && ($0.0 == "allowAdd" || $0.0 == "allowDownload")) }
+        return VStack(spacing: 0) {
+            permRow("Play", "Always on.", on: true, fixed: true) {}
+            if md == "project" { permRow("Their own copy", "Always on: signed-in listeners get a copy of the \(info?.album == true ? "album" : "project") with every song file, to change as they like. Changes you make later don’t reach their copy.", on: true, fixed: true) {} }
+            ForEach(list, id: \.0) { q in permRow(q.1, q.2(n), on: p[q.0] as? Bool == true, fixed: false) { toggle(q.0) } }
+        }.padding(.horizontal, 10)
+    }
+    private func permRow(_ title: String, _ sub: String, on: Bool, fixed: Bool, _ act: @escaping () -> Void) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) { Text(title).font(.compass(16, .bold)); Text(sub).font(.compass(13)).foregroundStyle(t.ink3) }
+            Spacer()
+            Toggle("", isOn: Binding(get: { on }, set: { _ in act() })).labelsHidden().disabled(fixed || busy).tint(t.accent)
+        }.padding(.vertical, 8).padding(.horizontal, 2)
+    }
+
+    private func missingCount(_ I: Info) -> Int { I.items.filter { need.contains($0.key) }.count }
+    private func missingText(_ I: Info) -> String {
+        let n = I.items.count, m = missingCount(I)
+        return (n == 1 ? "This song is" : m == n ? "These songs are" : m == 1 ? "1 of these songs is" : "\(m) of these songs are")
+            + " still only on your computer. Open Compass Music Player there to upload " + (m == 1 ? "it" : "them") + ", then share."
+    }
+
+    private func makePanel(_ I: Info) -> some View {
+        VStack(spacing: 0) {
+            line(I.kind == "project"
+                 ? (smode == "project" ? "Anyone with the link can listen in any browser. Signed-in listeners can get their own copy of the \(I.album ? "album" : "project") to work in."
+                    : "Anyone with the link can listen in any browser. Signed-in listeners can follow it: it stays in their library and updates as you change it.")
+                 : "Anyone with the link can listen in any browser, on any phone or computer.", faint: false)
+            if missingCount(I) > 0 { noteBox(missingText(I)) }
+            else {
+                lab("Permissions")
+                permRows(newPerms(I), n: I.items.count) { q in np[q] = !(np[q] ?? false) }
+                if full { noteBox("You can have two links for this. Turn one off first.", warn: true) }
+                Button { make(I) } label: { Label(busy ? "Creating link…" : "Create link", systemImage: "link").frame(maxWidth: .infinity) }
+                    .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 14)
+            }
+        }
+    }
+
+    private func linkPanel(_ s: [String: Any], _ I: Info) -> some View {
+        let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true, signed = s["requireAccount"] as? Bool == true
+        let id = s["id"] as? String ?? "", plays = s["plays"] as? Int ?? 0
+        return VStack(spacing: 0) {
+            lab("Link")
+            HStack(spacing: 8) {
+                Image(systemName: off ? "lock" : "link").foregroundStyle(t.ink3)
+                Text(url.replacingOccurrences(of: "https://", with: "")).font(.compass(15).monospaced()).foregroundStyle(off ? t.ink3 : t.ink).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+            }.padding(12).background(RoundedRectangle(cornerRadius: 12).stroke(t.line)).padding(.horizontal, 10)
+            HStack(spacing: 10) {
+                Button { copy(url) } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.silver).disabled(off)
+                Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key).disabled(off)
+            }.padding(.horizontal, 10).padding(.top, 10)
+            if off { noteBox("This link is off. Anyone who opens it sees “This link is off”.", warn: true, button: "Turn on") { put(id, ["disabled": false], "Link turned on.") } }
+            lab("Who has access")
+            HStack(spacing: 6) {
+                ForEach([(false, "Anyone with the link"), (true, "Only people signed in")], id: \.0) { o in
+                    Button { if signed != o.0 { put(id, ["requireAccount": o.0], o.0 ? "Only signed-in users can listen." : "Anyone with the link can listen.") } } label: {
+                        Text(o.1).font(.compass(14, .bold)).frame(maxWidth: .infinity, minHeight: 40).background(Capsule().fill(signed == o.0 ? t.sel : Color.clear)).overlay(Capsule().stroke(t.line))
+                    }.buttonStyle(.plain).disabled(busy)
+                }
+            }.padding(.horizontal, 10)
+            Text(signed ? "Listeners sign in with a Compass account before they can play." : "No sign-in required. Anyone with the link can play it.")
+                .font(.compass(13)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 6)
+            lab("Permissions")
+            permRows(s, n: I.items.count) { q in
+                let title = Self.perms.first { $0.0 == q }?.1 ?? "", v = !(s[q] as? Bool ?? false)
+                put(id, [q: v], title + (v ? ": on" : ": off"))
+            }
+            HStack {
+                VStack(alignment: .leading, spacing: 2) { Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(16, .bold)); Text("Since the link was created.").font(.compass(13)).foregroundStyle(t.ink3) }
+                Spacer()
+                if !off, let u = URL(string: url) { Button("Open page") { openURL(u) }.buttonStyle(.key) }
+            }.padding(.horizontal, 12).padding(.top, 12)
+            HStack(spacing: 10) {
+                Button { reset(id) } label: { Label(armReset ? "Tap again to reset" : "Reset link", systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.buttonStyle(.key).disabled(busy)
+                if !off { Button { turnOff(s, part: false) } label: { Label("Turn off", systemImage: "xmark").frame(maxWidth: .infinity) }.buttonStyle(.key).foregroundStyle(t.danger).disabled(busy) }
+            }.padding(.horizontal, 10).padding(.top, 14)
+            Text("Reset makes a new link and the old one stops working. Turn off deletes the link." + ((s["mode"] as? String) == "live" ? " Either way, people following this album stop getting your changes; it stays in their library as it was." : ""))
+                .font(.compass(13)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 8)
+        }
+    }
+
+    // Discs / Custom
+    private func picker(_ I: Info) -> some View {
+        let order = pickOrder.filter { id in I.items.contains { $0.id == id } } + I.items.map(\.id).filter { !pickOrder.contains($0) }
+        let sel = selNow(I), want = sel.map { pick(I, $0) } ?? [], miss = Set(want.map(\.key)).filter { need.contains($0) }.count
+        let same = sel.flatMap { s in links.first { selKey($0["sel"]) == selKey(s) } }
+        return VStack(spacing: 0) {
+            if what == "discs" {
+                lab("Discs to share")
+                ForEach(discNames(I), id: \.self) { d in
+                    let n = I.items.filter { $0.d == d }.count
+                    checkRow(on: pickDiscs.contains(d), title: d, sub: "\(n) \(n == 1 ? "song" : "songs")") { if pickDiscs.contains(d) { pickDiscs.remove(d) } else { pickDiscs.insert(d) } }
+                }
+                Text("The link follows these discs: songs you add to them later are shared too.").font(.compass(13)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 6)
+            } else {
+                lab("Title")
+                TextField("Title", text: $pickTitle).font(.compass(16)).padding(12).background(RoundedRectangle(cornerRadius: 12).stroke(t.line)).padding(.horizontal, 10)
+                HStack {
+                    Text("Songs and order").font(.compass(14, .heavy)).foregroundStyle(t.ink2)
+                    Spacer()
+                    Text(pickOn.isEmpty ? "Tick the songs to share" : "\(pickOn.count) \(pickOn.count == 1 ? "song" : "songs") chosen").font(.compass(13)).foregroundStyle(t.ink3)
+                    Button(pickOn.count == I.items.count ? "Clear" : "Select all") { pickOn = pickOn.count == I.items.count ? [] : Set(I.items.map(\.id)) }.font(.compass(13, .bold))
+                }.padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 6)
+                ForEach(Array(order.enumerated()), id: \.element) { k, id in
+                    if let it = I.items.first(where: { $0.id == id }) {
+                        HStack(spacing: 4) {
+                            checkRow(on: pickOn.contains(id), title: it.title, sub: it.dur > 0 ? clock(Double(it.dur)) : "") { if pickOn.contains(id) { pickOn.remove(id) } else { pickOn.insert(id) } }
+                            Button { move(order, k, -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(.key(36)).disabled(k == 0).accessibilityLabel("Move \(it.title) up")
+                            Button { move(order, k, 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(.key(36)).disabled(k == order.count - 1).accessibilityLabel("Move \(it.title) down")
+                        }.padding(.trailing, 8)
+                    }
+                }
+                Text("The link keeps these songs in this order. Songs you take out of the project drop out of it.").font(.compass(13)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 6)
+            }
+            if miss > 0 { noteBox(miss == 1 ? "1 of these songs is still only on your computer. Open Compass Music Player there to upload it, then share." : "\(miss) of these songs are still only on your computer. Open Compass Music Player there to upload them, then share.") }
+            if same != nil { line("This part already has a link. Creating it again copies that link.", faint: true) }
+            else { lab("Permissions"); permRows(newPerms(I), n: max(2, want.count)) { q in np[q] = !(np[q] ?? false) } }
+            if same == nil && full { noteBox("You can have two links for this. Turn one off first.", warn: true) }
+            Button { makeSel(I, order: order) } label: {
+                Label(busy ? "Creating link…" : sel != nil ? "Create link for \(want.count) \(want.count == 1 ? "song" : "songs")" : what == "discs" ? "Pick a disc" : "Pick songs", systemImage: "link").frame(maxWidth: .infinity)
+            }.buttonStyle(.silver).disabled(busy || sel == nil || miss > 0 || (same == nil && full)).padding(.horizontal, 10).padding(.top, 14)
+        }
+    }
+    private func checkRow(on: Bool, title: String, sub: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            HStack(spacing: 10) {
+                Image(systemName: on ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(on ? t.accent : t.ink3)
+                Text(title).font(.compass(16, .bold)).lineLimit(1)
+                Spacer()
+                Text(sub).font(.compass(13).monospacedDigit()).foregroundStyle(t.ink3)
+            }.padding(.vertical, 10).padding(.horizontal, 12).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+    private func move(_ order: [String], _ k: Int, _ d: Int) { var o = order; let j = k + d; guard o.indices.contains(j) else { return }; o.swapAt(k, j); pickOrder = o }
+    private func selNow(_ I: Info) -> [String: Any]? {
+        if what == "discs" { let d = discNames(I).filter { pickDiscs.contains($0) }; return d.isEmpty ? nil : ["mode": "discs", "discs": d] }
+        let order = pickOrder.filter { id in I.items.contains { $0.id == id } } + I.items.map(\.id).filter { !pickOrder.contains($0) }
+        let ids = order.filter { pickOn.contains($0) }; return ids.isEmpty ? nil : ["mode": "custom", "ids": ids]
+    }
+    private func pick(_ I: Info, _ sel: [String: Any]) -> [Item] {
+        if sel["mode"] as? String == "discs" { let ds = sel["discs"] as? [String] ?? []; return I.items.filter { $0.d.map(ds.contains) ?? false } }
+        return (sel["ids"] as? [String] ?? []).compactMap { id in I.items.first { $0.id == id } }.map { var x = $0; x.d = nil; return x }
+    }
+    private func selKey(_ v: Any?) -> String { guard let v, JSONSerialization.isValidJSONObject(v), let d = try? JSONSerialization.data(withJSONObject: v, options: .sortedKeys) else { return "" }; return String(decoding: d, as: UTF8.self) }
+
+    private func partLinks(_ I: Info) -> some View {
+        VStack(spacing: 0) {
+            lab("Links for parts of this project")
+            ForEach(Array(links.reversed().enumerated()), id: \.offset) { _, L in
+                let id = L["id"] as? String ?? "", url = L["url"] as? String ?? "", items = (L["items"] as? [Any])?.count ?? 0
+                let sel = L["sel"] as? [String: Any], mode = L["mode"] as? String
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Text(L["title"] as? String ?? "").font(.compass(16, .bold)).lineLimit(1)
+                        if let m = mode { Text(m == "live" ? "LIVE ALBUM" : "PROJECT").font(.compass(11, .heavy)).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().stroke(t.line)) }
+                    }
+                    Text(((sel?["mode"] as? String) == "discs" ? ((sel?["discs"] as? [String]) ?? []).joined(separator: ", ") : "Custom") + " · \(items) \(items == 1 ? "song" : "songs") · " + url.replacingOccurrences(of: "https://", with: ""))
+                        .font(.compass(13)).foregroundStyle(t.ink3).lineLimit(2)
+                    HStack(spacing: 8) {
+                        Button("Copy link") { copy(url) }.buttonStyle(.key)
+                        Button("Permissions") { permOpen = permOpen == id ? nil : id }.buttonStyle(.key)
+                        Button("Turn off") { turnOff(L, part: true) }.buttonStyle(.key).foregroundStyle(t.danger).disabled(busy)
+                    }
+                    if permOpen == id { permRows(L, n: items) { q in put(id, [q: !(L[q] as? Bool ?? false)], nil) } }
+                }.padding(12).background(RoundedRectangle(cornerRadius: 12).stroke(t.line)).padding(.horizontal, 10).padding(.vertical, 4)
+            }
+        }
+    }
+
+    // MARK: server
+
+    private func load() async {
+        guard let I = info else { return }
+        if I.col?.verified == true { err = "Digital albums can’t be shared"; loaded = true; return }
+        pickTitle = I.title + " (selection)"
+        if let c = I.col { coverURL = await lib.coverURL(c) }
+        if I.album { smode = "project" }
+        let keys = Array(Set(I.items.map(\.key) + (I.cover.map { [$0] } ?? [])))
+        do {
+            async let r = API.json("/v1/shares?ref=" + (I.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? I.id) + "&kind=" + I.kind)
+            async let h = API.json("/v1/cloud/have", method: "POST", body: ["keys": keys])
+            let (rj, hj) = try await (r, h)
+            let have = Set(hj["have"] as? [String] ?? [])
+            need = keys.filter { !have.contains($0) }
+            let all = rj["shares"] as? [[String: Any]] ?? []
+            links = all.filter { $0["sel"] != nil && !($0["sel"] is NSNull) }
+            if I.kind == "project" {
+                wholes = all.filter { $0["sel"] == nil || $0["sel"] is NSNull }
+                if !I.album { smode = wholes.contains { ($0["mode"] as? String) == "live" } || wholes.isEmpty ? "live" : "project" }
+                share = wholes.first { ($0["mode"] as? String) == smode }
+            } else { share = rj["share"] as? [String: Any] }
+            // a whole link follows the project: when its songs changed, the link is sent again (as the desktop does)
+            if !I.items.contains(where: { need.contains($0.key) }) {
+                let b = body(I, withCover: true)
+                for w in (I.kind == "project" ? wholes : share.map { [$0] } ?? []) where sig(w) != sig(b) {
+                    var bb = b; if let m = w["mode"] as? String { bb["mode"] = m }
+                    if let s = try? await API.json("/v1/shares", method: "POST", body: bb)["share"] as? [String: Any] { putLocal(s) }
+                }
+            }
+        } catch { err = error.localizedDescription }
+        loaded = true
+    }
+    private func sig(_ x: [String: Any]) -> String {
+        let items = (x["items"] as? [[String: Any]] ?? []).map { "\($0["id"] ?? "")|\($0["title"] ?? "")|\($0["key"] ?? "")" }
+        return "\(x["title"] ?? "")#" + items.joined(separator: ",")
+    }
+    private func putLocal(_ s: [String: Any], old: String? = nil) {
+        let id = s["id"] as? String
+        if let sel = s["sel"], !(sel is NSNull) { links = links.filter { ($0["id"] as? String) != id && ($0["id"] as? String) != old } + [s]; return }
+        wholes = wholes.filter { ($0["id"] as? String) != id && ($0["id"] as? String) != old } + [s]
+        if info?.kind != "project" || (s["mode"] as? String) == smode { share = s }
+    }
+    private func pickMode(_ m: String) { smode = m; share = wholes.first { ($0["mode"] as? String) == m }; err = nil; armReset = false }
+    private func run(_ msg: String?, _ f: @escaping () async throws -> Void) {
+        guard !busy else { return }
+        busy = true; err = nil
+        Task { do { try await f(); if let m = msg { toast(m) } } catch { err = error.localizedDescription }; busy = false }
+    }
+    private func toast(_ m: String) {
+        withAnimation { note = m }
+        Task { try? await Task.sleep(for: .seconds(2)); withAnimation { if note == m { note = nil } } }
+    }
+    private func copy(_ url: String, _ msg: String = "Link copied") { UIPasteboard.general.string = url; toast(msg) }
+    private func make(_ I: Info) {
+        run(nil) {
+            var b = body(I, withCover: true); newPerms(I).forEach { b[$0.key] = $0.value }
+            let j = try await API.json("/v1/shares", method: "POST", body: b)
+            guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Couldn't make a link. Try again.", status: 0) }
+            putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
+            copy(s["url"] as? String ?? "")
+        }
+    }
+    private func makeSel(_ I: Info, order: [String]) {
+        guard let sel = selNow(I) else { return }
+        let title = sel["mode"] as? String == "custom" ? (pickTitle.trimmingCharacters(in: .whitespaces).isEmpty ? I.title + " (selection)" : pickTitle) : I.title + " (" + (sel["discs"] as? [String] ?? []).joined(separator: ", ") + ")"
+        run(nil) {
+            var b = body(I, withCover: true); newPerms(I).forEach { b[$0.key] = $0.value }; b["title"] = title; b["sel"] = sel
+            let j = try await API.json("/v1/shares", method: "POST", body: b)
+            guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Couldn't make a link. Try again.", status: 0) }
+            putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
+            copy(s["url"] as? String ?? "", (j["existing"] as? Bool) == true ? "This part already had a link. Copied it." : "Link copied")
+        }
+    }
+    private func put(_ id: String, _ patch: [String: Any], _ msg: String?) {
+        run(msg) { if let s = try await API.json("/v1/shares/" + id, method: "PUT", body: patch)["share"] as? [String: Any] { putLocal(s) } }
+    }
+    private func reset(_ id: String) {
+        if !armReset { armReset = true; Task { try? await Task.sleep(for: .seconds(4)); armReset = false }; return }
+        armReset = false
+        run("New link created. The previous link no longer works.") { if let s = try await API.json("/v1/shares/" + id + "/reset", method: "POST", body: [String: Any]())["share"] as? [String: Any] { putLocal(s, old: id) } }
+    }
+    private func turnOff(_ s: [String: Any], part: Bool) {
+        guard let id = s["id"] as? String else { return }
+        run("Link turned off.") {
+            _ = try await API.json("/v1/shares/" + id, method: "DELETE")
+            if part { links.removeAll { ($0["id"] as? String) == id } }
+            else { wholes.removeAll { ($0["id"] as? String) == id }; share = nil }
+            let u = (id: id, title: part ? (s["title"] as? String ?? "The link") : "The link"); undo = u
+            Task { try? await Task.sleep(for: .seconds(8)); if undo?.id == u.id { undo = nil } }
+        }
+    }
+    private func restore(_ id: String) {
+        run("Link is back.") {
+            defer { undo = nil }
+            if let s = try await API.json("/v1/shares/" + id, method: "PUT", body: ["disabled": false])["share"] as? [String: Any] { putLocal(s) }
+        }
+    }
+}
+
