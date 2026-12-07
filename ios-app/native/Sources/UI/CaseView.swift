@@ -303,13 +303,8 @@ struct CaseView: UIViewRepresentable {
             let jb = box(jacket), rb = box(rec)
             let jw = jb.hi.x - jb.lo.x, rw = rb.hi.x - rb.lo.x, rd = rb.hi.z - rb.lo.z
             let jx = (jb.lo.x + jb.hi.x) / 2, jy = (jb.lo.y + jb.hi.y) / 2
-            // a model whose printed front faces away (its "Front" part behind the jacket's middle) is turned round, so
-            // the cover faces the viewer (owner, Dec 7: Power Of The Dollar showed its back with the record on the left)
-            let flip: Bool = { guard let f = named("Front") else { return false }; let b = box(f); return (b.lo.z + b.hi.z) / 2 < (jb.lo.z + jb.hi.z) / 2 }()
-            if flip { m.eulerAngles.y = .pi }
-            let dir: Float = flip ? -1 : 1
-            let backZ: Float = flip ? jb.hi.z + rd / 2 + 0.001 : jb.lo.z - rd / 2 - 0.001
-            let outX: Float = jx + dir * jw * 0.4
+            let backZ = jb.lo.z - rd / 2 - 0.001
+            let outX = jx + jw * 0.4
             // the inner sleeve stays in the jacket (owner, Dec 7: the paper sleeve came out over the record): only the
             // record slides
             // any part named like a sleeve (also inside the record's own group, which used to carry it out with the
@@ -343,13 +338,12 @@ struct CaseView: UIViewRepresentable {
             // the whole vinyl is centred: with the record out, from the jacket's left edge to the record's right edge;
             // with it in, on the jacket
             let piv = SCNVector3(m.pivot.m41, m.pivot.m42, m.pivot.m43), sc = m.scale.x
-            let outMid: Float = flip ? (min(jb.lo.x, outX - rw / 2) + jb.hi.x) / 2 : (jb.lo.x + max(jb.hi.x, outX + rw / 2)) / 2
-            centreOut = SCNVector3(m.position.x - dir * (outMid - piv.x) * sc, m.position.y, m.position.z)
-            centreIn = SCNVector3(m.position.x - dir * (jx - piv.x) * sc, m.position.y, m.position.z)
+            let outMid = (jb.lo.x + max(jb.hi.x, outX + rw / 2)) / 2
+            centreOut = SCNVector3(m.position.x - (outMid - piv.x) * sc, m.position.y, m.position.z)
+            centreIn = SCNVector3(m.position.x - (jx - piv.x) * sc, m.position.y, m.position.z)
             m.position = centreOut
             // out, the case and its record are wider: smaller, so both stay inside the frame (owner, Dec 7: it clipped)
-            let span: Float = flip ? jb.hi.x - min(jb.lo.x, outX - rw / 2) : max(jb.hi.x, outX + rw / 2) - jb.lo.x
-            let jh = jb.hi.y - jb.lo.y
+            let span = max(jb.hi.x, outX + rw / 2) - jb.lo.x, jh = jb.hi.y - jb.lo.y
             // CD cases only (they have a "Lid"): vinyls keep their size (owner, Dec 7)
             outScale = m.childNode(withName: "Lid", recursively: true) == nil ? 1 : min(1, max(jw, jh) / max(span, 0.001))
             spin.scale = SCNVector3(outScale, outScale, outScale)
