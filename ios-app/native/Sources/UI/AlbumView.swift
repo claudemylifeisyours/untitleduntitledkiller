@@ -21,6 +21,7 @@ struct AlbumView: View {
     @State private var rowsReady = false
     @State private var listDragging = false
     /// Rename disc: the disc being named, and the name typed.
+    @State private var discOver: String?
     @State private var renaming: Col.Disc?
     @State private var discName = ""
     /// Your own projects and local albums can be put in a new order; digital albums, collabs and archived ones can't.
@@ -340,6 +341,14 @@ struct AlbumView: View {
             }
         }
         .padding(.leading, 20).padding(.trailing, 8).padding(.top, 6)
+        // owner, Dec 7: hold a disc and drag it onto another disc to reorder the discs, as songs are dragged. Sent as Move
+        // disc up/down steps (moveDisc), which the desktop, the web and the server already know. Its songs stay on it.
+        .background(RoundedRectangle(cornerRadius: 12).fill(t.accent.opacity(discOver == d.id ? 0.18 : 0)))
+        .modifier(DiscDrag(on: canEditDiscs && D.count > 1, id: d.id, label: c.discLabel(d), over: $discOver) { from in
+            guard let i = D.firstIndex(where: { $0.id == from }), i != k else { return }
+            let ops = (0..<abs(k - i)).map { _ in ["op": "moveDisc", "colId": c.id, "discId": from, "dir": k > i ? 1 : -1] as [String: Any] }
+            Task { await lib.apply(ops) }
+        })
     }
 
     /// Add disc: the first time, the songs so far become Disc 1 and an empty Disc 2 follows (desktop edAddDisc).
@@ -521,4 +530,23 @@ extension Notification.Name {
     guard let ref else { return }
     UISelectionFeedbackGenerator().selectionChanged()
     NotificationCenter.default.post(name: .compassOpenAlbum, object: ref)
+}
+
+/// A disc header that can be lifted and dropped on another disc header (AlbumView's disc order).
+private struct DiscDrag: ViewModifier {
+    var on: Bool
+    var id: String
+    var label: String
+    @Binding var over: String?
+    var drop: (String) -> Void
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .draggable("disc:" + id) { Label(label, systemImage: "opticaldisc").padding(10).background(.regularMaterial, in: Capsule()) }
+                .dropDestination(for: String.self) { items, _ in
+                    guard let s = items.first, s.hasPrefix("disc:") else { return false }
+                    drop(String(s.dropFirst(5))); over = nil; return true
+                } isTargeted: { t in if t { over = id } else if over == id { over = nil } }
+        } else { content }
+    }
 }
