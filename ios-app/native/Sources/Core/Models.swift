@@ -29,6 +29,8 @@ struct Col: Decodable, Identifiable, Hashable {
     var discs: [Disc]?
     var discOf: [String: String]?
     var cover: String?         // cover id: the file is art:<cover>
+    /// Every cover the project has had (the main one is `cover`), oldest first. Kept so any can be made the main one again.
+    var covers: [CoverItem] = []
     var artists: [String]
     var mine: Bool?            // a local album (made from the person's own files), not a project
     var pinned: Bool?
@@ -53,6 +55,15 @@ struct Col: Decodable, Identifiable, Hashable {
     var offShelf = false
 
     struct Disc: Decodable, Hashable { var id: String; var name: String? }
+    struct CoverItem: Decodable, Hashable {
+        var id: String
+        var added: Double?
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            id = try c.decode(String.self, forKey: .id); added = try? c.decode(Double.self, forKey: .added)
+        }
+        enum K: String, CodingKey { case id, added }
+    }
     struct CoInfo: Decodable, Hashable { var id: String? }
 
     var isFolder: Bool { type == "folder" || kind == "folder" }
@@ -75,6 +86,7 @@ struct Col: Decodable, Identifiable, Hashable {
         discs = try? c.decode([Disc].self, forKey: .discs)
         discOf = try? c.decode([String: String].self, forKey: .discOf)
         cover = try? c.decode(String.self, forKey: .cover)
+        covers = ((try? c.decode([FailableCover].self, forKey: .covers)) ?? []).compactMap(\.item)
         artists = (try? c.decode([String].self, forKey: .artists)) ?? []
         mine = try? c.decode(Bool.self, forKey: .mine)
         pinned = try? c.decode(Bool.self, forKey: .pinned)
@@ -93,7 +105,9 @@ struct Col: Decodable, Identifiable, Hashable {
         verified = (try? c.decodeNil(forKey: .srvTok)) == false || (try? c.decode(Bool.self, forKey: .verified)) == true
         offShelf = (try? c.decode(Bool.self, forKey: .cdOnly)) == true || (try? c.decode(Bool.self, forKey: .example)) == true
     }
-    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example }
+    /// One entry of `covers`: a broken one is skipped, not the whole list.
+    private struct FailableCover: Decodable { var item: CoverItem?; init(from d: Decoder) { item = try? CoverItem(from: d) } }
+    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example }
 }
 
 /// A song in the cloud library. Its file is <id>, or the active version's id (t.ver); the small streaming copy is s:<that>.

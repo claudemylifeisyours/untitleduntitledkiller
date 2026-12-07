@@ -184,6 +184,15 @@ struct RawLibrary {
             if !covers.contains(where: { $0["id"] as? String == id }) { covers.append(["id": id, "added": (o["at"] as? Double) ?? Date().timeIntervalSince1970 * 1000]) }
             cols[c]["covers"] = covers
             if op == "setCover" { cols[c]["cover"] = id }
+        case "removeCover":
+            // as the web app: the cover leaves the list; when it was the main one, the newest left takes its place
+            guard let c, let id = o["coverId"] as? String else { return [] }
+            let covers = ((cols[c]["covers"] as? [[String: Any]]) ?? []).filter { $0["id"] as? String != id }
+            cols[c]["covers"] = covers
+            if cols[c]["cover"] as? String == id {
+                if let last = covers.last?["id"] as? String { cols[c]["cover"] = last } else { cols[c].removeValue(forKey: "cover") }
+            }
+            return unusedCover(id)
         case "albumToProject":
             // a quick album becomes a project: the same songs and cover (the desktop's "back to projects")
             if let c { cols[c].removeValue(forKey: "mine") }

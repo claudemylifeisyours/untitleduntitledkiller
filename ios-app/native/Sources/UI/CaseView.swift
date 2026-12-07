@@ -17,6 +17,8 @@ struct AlbumArt3D: View {
     @AppStorage private var vinyl: Bool
     @AppStorage("cover.switch.hidden") private var switchHidden = false
     @State private var scene: SCNScene?
+    /// Tapping the flat cover on the album page opens the cover sheet (every cover, the CD and the vinyl).
+    @State private var coverSheet = false
     private var flat: Bool { !threeD }
     /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
     private var shownFmt: CaseModels.Fmt { ignoreFlat ? fmt : (vinyl ? .vinyl : .cd) }
@@ -33,10 +35,14 @@ struct AlbumArt3D: View {
                 Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if showSwitch { coverSheet = true } }
+                    .accessibilityAddTraits(showSwitch ? .isButton : [])
             }
         }
         .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id).padding(.trailing, 20).padding(.bottom, 4) } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
+        .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .task(id: ref.id + shownFmt.rawValue) {
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
@@ -67,6 +73,9 @@ struct CaseView: UIViewRepresentable {
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
         pan.delegate = context.coordinator // inside a scrolling page, up and down stays the scroll (owner: "scrolling still broken")
         v.addGestureRecognizer(pan)
+        // tap: flip it over, front to back and back to front; tap again and again and it spins (the desktop's case)
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:)))
+        v.addGestureRecognizer(tap)
         return v
     }
 
@@ -96,6 +105,11 @@ struct CaseView: UIViewRepresentable {
         private let spin = SCNNode()   // drag and slow turn
         private let hover = SCNNode()  // up and down
         private var turningNow = false
+        /// The angle it rests at: a whole number of half turns (even: the front, odd: the back). It grows with each flip,
+        /// so every flip turns the same way.
+        private var face: Float = 0
+        private var taps: [Date] = []
+        private var spins = 0
 
         /// The model in a fresh stage: centred on its own middle, sized to fill the view, lit softly from the front.
         func stage(_ s: SCNScene) -> SCNScene {
@@ -108,7 +122,7 @@ struct CaseView: UIViewRepresentable {
             m.scale = SCNVector3(2 / r, 2 / r, 2 / r)       // the case's long side is 2 units
             spin.childNodes.forEach { $0.removeFromParentNode() }
             hover.childNodes.forEach { $0.removeFromParentNode() }
-            spin.eulerAngles = SCNVector3(0.06, 0, 0)
+            spin.eulerAngles = SCNVector3(0.06, 0, 0); face = 0
             spin.addChildNode(m); hover.addChildNode(spin)
             stage.rootNode.addChildNode(hover)
             model = m
@@ -137,17 +151,43 @@ struct CaseView: UIViewRepresentable {
             turningNow = on
             spin.removeAction(forKey: "move")
             if on { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") }
-            else { settle() }
+            else { face = Self.nearestFace(spin.presentation.eulerAngles.y); settle() }
         }
 
         private func sway() {
-            let a = SCNAction.rotateTo(x: 0.06, y: 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); a.timingMode = .easeInEaseOut
-            let b = SCNAction.rotateTo(x: 0.06, y: -0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); b.timingMode = .easeInEaseOut
+            let a = SCNAction.rotateTo(x: 0.06, y: CGFloat(face) + 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); a.timingMode = .easeInEaseOut
+            let b = SCNAction.rotateTo(x: 0.06, y: CGFloat(face) - 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); b.timingMode = .easeInEaseOut
             spin.runAction(.repeatForever(.sequence([a, b])), forKey: "move")
         }
         private func settle() {
-            let back = SCNAction.rotateTo(x: 0.06, y: 0, z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
+            let back = SCNAction.rotateTo(x: 0.06, y: CGFloat(face), z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
             spin.runAction(.sequence([back, .run { [weak self] _ in DispatchQueue.main.async { if self?.turningNow == false { self?.sway() } } }]), forKey: "move")
+        }
+
+        /// One or two taps flip it over (owner: "clicking 3d cover should flip it to the back cover"); a third quick tap
+        /// and more spin it, faster each time, as on the desktop. It always lands on a face, front or back.
+        @objc func tap(_ g: UITapGestureRecognizer) {
+            let now = Date()
+            taps = taps.filter { now.timeIntervalSince($0) < 1.2 } + [now]
+            let y = spin.presentation.eulerAngles.y, x = spin.presentation.eulerAngles.x
+            let flip = taps.count < 3
+            spins = flip ? 0 : spins + 1
+            let target = Self.nearestFace(y) + (flip ? .pi : .pi * 2 * min(3, 1 + Float(spins) / 2))
+            let time: CGFloat = flip ? 0.65 : 0.9
+            face = target
+            spin.removeAction(forKey: "move")
+            spin.eulerAngles = SCNVector3(x, y, 0)
+            let turn = SCNAction.customAction(duration: time) { n, t in
+                let k = Float(min(1, t / time)), e = 1 - pow(1 - k, 3) // eases out, like the desktop's
+                n.eulerAngles = SCNVector3(x + (0.06 - x) * e, y + (target - y) * e, 0)
+            }
+            spin.runAction(.sequence([turn, .run { [weak self] _ in DispatchQueue.main.async { self?.rest() } }]), forKey: "move")
+            UIImpactFeedbackGenerator(style: flip ? .light : .medium).impactOccurred()
+        }
+        /// The angle of the face (front or back) nearest to this one.
+        static func nearestFace(_ y: Float) -> Float { (y / .pi).rounded() * .pi }
+        private func rest() {
+            if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { sway() }
         }
 
         @objc func pan(_ g: UIPanGestureRecognizer) {
@@ -158,6 +198,8 @@ struct CaseView: UIViewRepresentable {
                 spin.eulerAngles.y += Float(d.x) * 0.012
                 spin.eulerAngles.x = max(-0.6, min(0.6, spin.eulerAngles.x + Float(d.y) * 0.008))
             default:
+                // it settles on the face it is nearest, front or back (owner: "with snap")
+                face = Self.nearestFace(spin.eulerAngles.y)
                 if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { settle() }
             }
         }

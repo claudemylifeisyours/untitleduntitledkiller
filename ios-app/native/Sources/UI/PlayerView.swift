@@ -20,6 +20,7 @@ struct PlayerView: View {
     @State private var awake = true
     @State private var sheet: Sheet?
     @State private var menu = false
+    @State private var coverSheet = false
     @State private var editor = false
     @State private var note: String?
     @State private var hasCD = false
@@ -137,6 +138,10 @@ struct PlayerView: View {
         } else {
             Cover(url: item?.art).aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+                // tap: the cover sheet (every cover, the CD and the vinyl), as on the album page
+                .contentShape(Rectangle())
+                .onTapGesture { if ref != nil { coverSheet = true } }
+                .sheet(isPresented: $coverSheet) { if let ref { CoverSheet(ref: ref).compassSheet() } }
         }
     }
 
