@@ -331,8 +331,8 @@ struct AlbumView: View {
     /// Add disc: the first time, the songs so far become Disc 1 and an empty Disc 2 follows (desktop edAddDisc).
     private func addDiscKey(_ c: Col) -> some View {
         Button {
-            var op: [String: Any] = ["op": "addDisc", "colId": c.id, "discId": API.newId(), "name": ""]
-            if (c.discs ?? []).isEmpty { op["firstId"] = API.newId() }
+            var op: [String: Any] = ["op": "addDisc", "colId": c.id, "discId": Edits.newId(), "name": ""]
+            if (c.discs ?? []).isEmpty { op["firstId"] = Edits.newId() }
             Task { await lib.apply(op) }
         } label: { Label("Add disc", systemImage: "plus") }
         .buttonStyle(.key).frame(maxWidth: .infinity).padding(.top, 4)
