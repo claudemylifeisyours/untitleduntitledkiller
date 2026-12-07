@@ -20,7 +20,8 @@ Mostly built already (bh-sharemode); no new routes needed.
 - Sharer: `POST /v1/shares {kind:'project', ref:<album id>, mode:'project', title, artist, cover, items, ...}` makes the copy link (`mode:'live'` is the followed kind; this item is the copy kind). The response is `{share:{id, url, mode, ...}}`.
 - Receiver (signed in): `GET /v1/shares/:id/add` lists what can be added. Then `POST /v1/shares/:id/add {mode:'album'}` makes a full independent copy in their library: songs in order, discs, covers, logo, details. The files are copied into their own cloud and counted against their storage first, so a full cloud is refused before anything is copied.
 - Public page and metadata: `GET /s/:id`, `GET /s/:id/meta`.
-- To do on desktop: make sure Library › Albums (local albums) offers Share › "Send a copy" using the above. iOS needs the same two calls.
+- Optional `as: 'album'|'project'` on the add call picks where the copy lands (branch fx-addas, waiting for deploy). iOS already has this (Add to Albums / Add to Projects in the link card).
+- To do: desktop Library › Albums offers Share › "Send a copy"; iOS opens share links from outside Messages via universal links (apple-app-site-association on the worker + Associated Domains), not started.
 
 ### Album folders, and sharing an album folder by link, Alexis 0.2
 - Album folders (make, rename, drag albums in and out; deleting a folder keeps its albums) are library structure. They sync in the existing cloud library doc: a folder entry `{id, name, albums:[album ids]}` under `albumFolders`. Exact field to be confirmed when desktop builds it; iOS reads it to show folders (a6).
