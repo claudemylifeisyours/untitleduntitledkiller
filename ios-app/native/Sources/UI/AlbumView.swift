@@ -409,6 +409,9 @@ struct CoverModeSwitch: View {
     @AppStorage private var threeD: Bool
     @AppStorage private var vinyl: Bool
     @AppStorage("cover.switch.hidden") private var hidden = false
+    @ObservedObject private var prefs = CoverPrefs.shared
+    /// What this page shows now (its own choice, or the Library-wide one until it has its own).
+    private var mode: CoverPrefs.Mode { _ = threeD; _ = vinyl; _ = prefs.tick; return prefs.shown(id) }
     @State private var down: Date?
     @State private var held = false
     @State private var timer: Task<Void, Never>?
@@ -419,7 +422,7 @@ struct CoverModeSwitch: View {
     }
     var body: some View {
         // a clear glass key with no label: a white sheen over the frosted glass, a bright rim and a soft drop shadow
-        Image(systemName: threeD ? (vinyl ? "record.circle" : "cube") : "photo")
+        Image(systemName: mode == .art ? "photo" : mode == .vinyl ? "record.circle" : "cube")
             .font(.system(size: 13, weight: .bold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
@@ -435,7 +438,7 @@ struct CoverModeSwitch: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in if down == nil { press() } }
                 .onEnded { _ in release() })
-            .accessibilityLabel(threeD ? (vinyl ? "Vinyl. Tap for the cover art, hold for the CD" : "3D. Tap for the cover art, hold for vinyl") : "Cover art. Tap for 3D")
+            .accessibilityLabel(mode != .art ? (mode == .vinyl ? "Vinyl. Tap for the cover art, hold for the CD" : "3D. Tap for the cover art, hold for vinyl") : "Cover art. Tap for 3D")
             .accessibilityAction { toggle() }
     }
     private func press() {
@@ -444,10 +447,10 @@ struct CoverModeSwitch: View {
         timer = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled, down != nil else { return }
-            if threeD {
+            if mode != .art {
                 held = true
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-                withAnimation(.snappy) { vinyl.toggle() }
+                withAnimation(.snappy) { prefs.setOwn(id, mode == .vinyl ? .cd : .vinyl) }
             }
             try? await Task.sleep(for: .milliseconds(9500))
             guard !Task.isCancelled, down != nil else { return }
@@ -464,7 +467,7 @@ struct CoverModeSwitch: View {
     }
     private func toggle() {
         UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(.snappy) { threeD.toggle() }
+        withAnimation(.snappy) { prefs.setOwn(id, mode == .art ? .cd : .art) } // this page's own choice, over the Library-wide one
     }
     static func isFlat(_ id: String) -> Bool { !UserDefaults.standard.bool(forKey: "cover.3d." + id) }
 }

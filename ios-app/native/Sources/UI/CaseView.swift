@@ -22,9 +22,9 @@ struct AlbumArt3D: View {
     @State private var scene: SCNScene?
     /// Tapping the flat cover on the album page opens the cover sheet (every cover, the CD and the vinyl).
     @State private var coverSheet = false
-    private var flat: Bool { prefs.global == .own ? !threeD : prefs.global == .art }
+    private var flat: Bool { _ = threeD; _ = vinyl; _ = prefs.tick; return prefs.shown(ref.id) == .art }
     /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
-    private var shownFmt: CaseModels.Fmt { ignoreFlat ? fmt : prefs.global == .vinyl ? .vinyl : prefs.global == .cd ? .cd : (vinyl ? .vinyl : .cd) }
+    private var shownFmt: CaseModels.Fmt { _ = vinyl; _ = prefs.tick; return ignoreFlat ? fmt : prefs.shown(ref.id) == .vinyl ? .vinyl : .cd }
     init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false, still: Bool = false) {
         self.still = still
         self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
@@ -63,7 +63,7 @@ struct AlbumArt3D: View {
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
             // CD or Vinyl chosen for every item: an item with no saved case of that kind gets one made from its cover
-            let forced = !ignoreFlat && (prefs.global == .cd || prefs.global == .vinyl)
+            let forced = !ignoreFlat && (prefs.global == .cd || prefs.global == .vinyl) && !UserDefaults.standard.bool(forKey: "cover.own." + ref.id)
             if sc == nil && shownFmt == .vinyl && !forced { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD
             if sc == nil && forced { sc = await CaseModels.shared.made(ref, shownFmt, art: art) }
             scene = sc
@@ -88,12 +88,12 @@ struct AlbumArt3D: View {
     func setOwn(_ id: String, _ m: Mode) {
         let d = UserDefaults.standard
         d.set(m == .cd || m == .vinyl, forKey: "cover.3d." + id); d.set(m == .vinyl, forKey: "cover.vinyl." + id)
-        // choosing one item's cover hands covers back to each item's own choice, or the choice would not show
-        if global != .own { global = .own }
+        // an item's own choice overrides the Library-wide one (owner: projects could not override it)
+        d.set(true, forKey: "cover.own." + id)
         tick += 1
     }
     /// What shows for this item now.
-    func shown(_ id: String) -> Mode { global == .own ? own(id) : global }
+    func shown(_ id: String) -> Mode { global == .own || UserDefaults.standard.bool(forKey: "cover.own." + id) ? own(id) : global }
 }
 
 /// The desktop's cover shadow (--art-sh): tucked under the cover, so it shows only as a soft dark pool below it, never as
