@@ -83,7 +83,8 @@ struct PlayerView: View {
                 .overlay { stage }
                 // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
                 .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
-                .padding(.top, hasCD || hasVinyl ? 14 : 0)
+                // room for the turning case's near corners, which reach a little past its square
+                .padding(.top, hasCD || hasVinyl ? 22 : 0)
             // the song and artist under the album (owner)
             ZStack(alignment: .trailing) {
                 VStack(spacing: 3) {
@@ -290,7 +291,12 @@ struct Ambient: ViewModifier {
     @Environment(\.theme) private var t
     func body(content: Content) -> some View {
         content
-            .background { Capsule().fill(.clear).compassSurface(Capsule(), theme: t, role: .field).opacity(awake ? 1 : 0) }
+            // a faint tint of the ink and a hairline, not a dark sunken bar: it blends into the island (owner: "blend it better")
+            .background {
+                Capsule().fill(t.ink.opacity(t.dark ? 0.06 : 0.05))
+                    .overlay(Capsule().strokeBorder(t.ink.opacity(0.09), lineWidth: 1))
+                    .opacity(awake ? 1 : 0)
+            }
             .opacity(awake ? 1 : 0.3)
     }
 }

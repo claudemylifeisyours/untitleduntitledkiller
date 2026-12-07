@@ -170,17 +170,21 @@ struct CaseView: UIViewRepresentable {
             // light: soft ambient plus a key light from the top left, a fill from the right, no shadows
             // (less flat light than before: the grey ambient and the grey surroundings both washed the colours out, and the
             // case looked foggy, owner)
-            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 260
-            let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 1050; key.eulerAngles = SCNVector3(-0.5, -0.6, 0)
-            let fill = SCNNode(); fill.light = SCNLight(); fill.light!.type = .directional; fill.light!.intensity = 380; fill.eulerAngles = SCNVector3(-0.2, 0.9, 0)
+            // (owner, Dec 7: "why is it so white?") the lights together came to about one and a half times full light on
+            // the front, which bleached the print: now they add up to about full light, so the cover shows in its own
+            // colours, with the key light still the strongest
+            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 190
+            let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 780; key.eulerAngles = SCNVector3(-0.5, -0.6, 0)
+            let fill = SCNNode(); fill.light = SCNLight(); fill.light!.type = .directional; fill.light!.intensity = 240; fill.eulerAngles = SCNVector3(-0.2, 0.9, 0)
             [amb, key, fill].forEach { $0.light!.castsShadow = false; stage.rootNode.addChildNode($0) }
             stage.lightingEnvironment.contents = UIColor(white: 0.55, alpha: 1)
-            stage.lightingEnvironment.intensity = 0.45
-            // the clear plastic let through only part of the print under it, which read as fog: it is clearer now, so the
-            // cover and the inlay show in their real colours (set, not multiplied: the materials are shared between stages)
+            stage.lightingEnvironment.intensity = 0.28
+            // the clear plastic was drawn at 45 %, a white veil over the print. It is as clear as the desktop's now (6 to
+            // 20 %): plain plastic (no picture on it) at 10 %. A print or sticker with see-through parts keeps its full
+            // colour. (Set, not multiplied: the materials are shared between stages.)
             m.enumerateHierarchy { n, _ in
                 for mat in n.geometry?.materials ?? [] where mat.blendMode == .alpha {
-                    mat.transparency = 0.45
+                    mat.transparency = Self.picture(mat.diffuse.contents) ? 1 : 0.1
                 }
             }
             turningNow = false; sway()
@@ -227,6 +231,12 @@ struct CaseView: UIViewRepresentable {
         }
         /// The angle of the face (front or back) nearest to this one.
         static func nearestFace(_ y: Float) -> Float { (y / .pi).rounded() * .pi }
+        /// Whether a material's colour is a picture (a print, a sticker) rather than one plain colour (the clear plastic).
+        static func picture(_ c: Any?) -> Bool {
+            guard let c else { return false }
+            if c is UIImage || c is URL || c is String { return true }
+            return CFGetTypeID(c as CFTypeRef) == CGImage.typeID
+        }
         private func rest() {
             if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { sway() }
         }
