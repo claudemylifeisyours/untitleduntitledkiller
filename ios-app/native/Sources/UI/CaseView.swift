@@ -30,6 +30,10 @@ struct AlbumArt3D: View {
         // the cover art until the owner turns 3D on for this project (owner: art by default, kept per project)
         _threeD = AppStorage(wrappedValue: false, "cover.3d." + ref.id)
         _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + ref.id)
+        // a case already in memory shows from the first frame: no flat cover, no fade (owner)
+        let v = UserDefaults.standard.bool(forKey: "cover.vinyl." + ref.id)
+        let f: CaseModels.Fmt = ignoreFlat ? fmt : (v ? .vinyl : .cd)
+        _scene = State(initialValue: CaseModels.shared.cached(ref, f) ?? (f == .vinyl ? CaseModels.shared.cached(ref, .cd) : nil))
     }
     /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
     /// project loaded its cover again)
@@ -54,6 +58,7 @@ struct AlbumArt3D: View {
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
         .task(id: ref.id + shownFmt.rawValue) {
+            if let c = CaseModels.shared.cached(ref, shownFmt) { if scene !== c { scene = c }; return }
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
             if sc == nil && shownFmt == .vinyl { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD

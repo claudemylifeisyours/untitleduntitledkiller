@@ -21,6 +21,9 @@ import GLTFKit2
     private var none: [String: Date] = [:]
     private var loading: [String: Task<SCNScene?, Never>] = [:]
 
+    /// Models kept in memory: more on phones with plenty of memory (an iPhone 17 Pro Max has 12 GB).
+    nonisolated static let keep = ProcessInfo.processInfo.physicalMemory > 7_000_000_000 ? 16 : ProcessInfo.processInfo.physicalMemory > 5_000_000_000 ? 8 : 4
+
     /// Pictures on the model are shrunk to this many pixels on the long side.
     nonisolated static let maxTexture: CGFloat = ProcessInfo.processInfo.physicalMemory > 5_000_000_000 ? 1024 : 768
 
@@ -34,6 +37,9 @@ import GLTFKit2
         case .folder: return false
         }
     }
+
+    /// The model if it is already in memory: the album page starts on the case, with no flat cover first (owner).
+    func cached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? { Auth.shared.guest ? nil : cache[key(ref, f)] }
 
     /// The model, ready to show, or nil when there is none (then the flat cover).
     func scene(_ ref: AlbumRef, _ f: Fmt) async -> SCNScene? {
@@ -53,7 +59,7 @@ import GLTFKit2
         loading[k] = nil
         if let s {
             cache[k] = s; order.removeAll { $0 == k }; order.append(k)
-            if order.count > 4 { cache[order.removeFirst()] = nil }
+            if order.count > Self.keep { cache[order.removeFirst()] = nil }
         } else { none[k] = Date() }
         return s
     }
