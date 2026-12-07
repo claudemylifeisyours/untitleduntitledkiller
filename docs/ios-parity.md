@@ -23,14 +23,14 @@ Swift's `Col` model (`S/Core/Models.swift`) lacks several fields many items belo
 
 ## Project / album screen
 
-- **`phoneProjMenu` "Settings"** (`edProjSettings`): Type picker, logo, hide undesignated/instrumentals drawers, "Show in my activity", "Match to an Untitled link" (`utwOpen`). Ops: `setProjectMeta {type|cutsHidden|instHidden|actShow}`, `setLogo`. Swift: `AlbumDetails` has type but not the rest. Add a settings sheet in `Menus.swift`.
-- **Rename from the menu**: Swift has no Rename row on `AlbumMenu` `.col`. Op `renameProject` already exists in `AlbumDetails`.
-- **Cover management** (`coverChoose`, `coverUpload`, `pcvOpen`, `coverRows`): choose among covers, upload, set main, download, remove. Ops: `addCover`, `setCover`, `removeCover`. Swift: "Cover" row is a flat/3D note only. Add `CoverSheet` and the `covers` field.
-- **Duplicate project**: op `duplicateProject`. Swift: `AlbumMenu` `.col`.
-- **Share** (`openShareW`, `shwPaint`, `shwAct`): link CRUD, whole/discs/custom selection, access, permissions, reset, off. Routes: `GET/POST /v1/shares`, `PUT/DELETE /v1/shares/:id`, `POST /v1/shares/:id/reset`. PLACEHOLDER: "Share" in `AlbumMenu` `.col`, and "Share folder". Add `ShareLinkSheet`.
+- ✅ partly (Dec 7: type, drawers, activity; logo and Untitled match left) **`phoneProjMenu` "Settings"** (`edProjSettings`): Type picker, logo, hide undesignated/instrumentals drawers, "Show in my activity", "Match to an Untitled link" (`utwOpen`). Ops: `setProjectMeta {type|cutsHidden|instHidden|actShow}`, `setLogo`. Swift: `AlbumDetails` has type but not the rest. Add a settings sheet in `Menus.swift`.
+- ✅ **Rename from the menu**: Swift has no Rename row on `AlbumMenu` `.col`. Op `renameProject` already exists in `AlbumDetails`.
+- ✅ (Gizmo's CoverSheet) **Cover management** (`coverChoose`, `coverUpload`, `pcvOpen`, `coverRows`): choose among covers, upload, set main, download, remove. Ops: `addCover`, `setCover`, `removeCover`. Swift: "Cover" row is a flat/3D note only. Add `CoverSheet` and the `covers` field.
+- ✅ **Duplicate project**: op `duplicateProject`. Swift: `AlbumMenu` `.col`.
+- ✅ (Dec 7, ShareWindow) **Share** (`openShareW`, `shwPaint`, `shwAct`): link CRUD, whole/discs/custom selection, access, permissions, reset, off. Routes: `GET/POST /v1/shares`, `PUT/DELETE /v1/shares/:id`, `POST /v1/shares/:id/reset`. PLACEHOLDER: "Share" in `AlbumMenu` `.col`, and "Share folder". Add `ShareLinkSheet`.
 - **Download as zip, Export cover, Open CD Player** (`downloadCol`, `coverDownload`, `openCD`): client-side. Swift has `Export` on songs only. Add to `AlbumMenu`.
-- **Move to Undesignated…** (`projUndes`): op `projectToCutFolder` (the project is archived with its songs in a new folder). Swift: `AlbumMenu`.
-- **Disc support** (`discGroups`, `edAddDisc`, `dmore`): Add disc, rename, remove, move songs between discs, "Play with the album". Ops: `addDisc`, `renameDisc`, `removeDisc`, `moveDisc`, `moveTrackDisc`, `setDiscPlay`. Swift's `AlbumView.makeRows` ignores `Col.discs`. Add disc headings and a disc menu.
+- ✅ **Move to Undesignated…** (`projUndes`): op `projectToCutFolder` (the project is archived with its songs in a new folder). Swift: `AlbumMenu`.
+- ✅ (Dec 7) **Disc support** (`discGroups`, `edAddDisc`, `dmore`): Add disc, rename, remove, move songs between discs, "Play with the album". Ops: `addDisc`, `renameDisc`, `removeDisc`, `moveDisc`, `moveTrackDisc`, `setDiscPlay`. Swift's `AlbumView.makeRows` ignores `Col.discs`. Add disc headings and a disc menu.
 - **Add tracks** (`addTracksPick`): file picker or "Convert and add". Swift has `ImportSheet` only from the + key, not from the project menu. Ops: `addTrack`, plus a `place` of `inst` or tracklist.
 - **Content Drawer** (`pDrawer`): browse and multi-select cover art and songs to download. Swift: new `AlbumView` sheet.
 - **Alternates drawer** (`DK.alt`, `drawerMenu`): Swift `drawers()` shows Undesignated, Instrumentals and a synthetic Demos only.
@@ -42,7 +42,7 @@ Swift's `Col` model (`S/Core/Models.swift`) lacks several fields many items belo
 - **PLACEHOLDER (`soon: true`), all in `AlbumMenu` `.col`**:
   - Insights: web has per-song insights in `dswSub('insights')`; the project-level meaning is unclear, so check with the owner.
   - Notes, Comments.
-  - Post to profile: `POST /v1/posts`, as in `mpCompose`.
+  - ✅ (Dec 7) Post to feed: the cover and name. "With a song" (post_audio, artist profile) still open.
   - Collaborate: the web phone app only receives collabs; sending is desktop-only.
   - Distribute: no web equivalent found.
   - Sort: `F_SORTS` per folder, saved per folder.
@@ -51,11 +51,11 @@ Swift's `Col` model (`S/Core/Models.swift`) lacks several fields many items belo
 
 ## Song menu (`songMenu`, `edTrackMenu`)
 
-- **PLACEHOLDER Share** (`TrackMenu.shareRows`): `openShareW('track', …)` and "Copy link" in `dswMain`, routes `/v1/shares`.
+- ✅ (Dec 7) **PLACEHOLDER Share** (`TrackMenu.shareRows`): `openShareW('track', …)` and "Copy link" in `dswMain`, routes `/v1/shares`.
 - **PLACEHOLDER Duplicate** (`songDupSheet`, `songDup`): re-upload then `addTrack` + `setTrackMeta` + `reorder` (Here, or to another project).
-- **Move** (`songMove`, `songMoveRows`): to another disc (`moveTrackDisc`) or project (`addTrack` + `removeTrack`). Swift `moveRows` has only undesignated/instrumentals.
-- **Add to ▸ another project** (`songAddSheet`): `addTrack`.
-- **Status as a picker**: Swift `cycleStatus` cycles instead. Add a sheet with `setTrackMeta {status}`.
+- ✅ (Dec 7, discs and projects) **Move** (`songMove`, `songMoveRows`): to another disc (`moveTrackDisc`) or project (`addTrack` + `removeTrack`). Swift `moveRows` has only undesignated/instrumentals.
+- ✅ **Add to ▸ another project** (`songAddSheet`): `addTrack`.
+- ✅ **Status as a picker**: Swift `cycleStatus` cycles instead. Add a sheet with `setTrackMeta {status}`.
 - **Versions**: Swift `VersionsView` only switches the active version. Missing from `dswSub`:
   - rename: `renameVersion`
   - delete: `deleteVersion`
@@ -71,11 +71,11 @@ Swift's `Col` model (`S/Core/Models.swift`) lacks several fields many items belo
 
 ## Folder (`fMenu`, `fHero`)
 
-- **PLACEHOLDER**: "Share folder" (`openShareW('folder', id)`) and "Move folder" (`moveIntoFolder` / `moveOutOfFolder`, supports nested folders).
+- ✅ Move folder, nested folders (Dec 7); Share folder still open. **PLACEHOLDER**: "Share folder" (`openShareW('folder', id)`) and "Move folder" (`moveIntoFolder` / `moveOutOfFolder`, supports nested folders).
 - **Change icon…** (`fIconOpen`): op `setFolderIcon`.
-- **Disband vs Delete** (`fDisband`, `fDelete`): Swift has a single Delete, which is `disbandFolder`. Web's Delete can also trash the contents. Op: `deleteProject` per child plus the folder.
+- ✅ (Dec 7) **Disband vs Delete** (`fDisband`, `fDelete`): Swift has a single Delete, which is `disbandFolder`. Web's Delete can also trash the contents. Op: `deleteProject` per child plus the folder.
 - **Folder sort** (`F_SORTS`) and a folder hero with Play/Shuffle/Share. Swift: `FolderView`.
-- **Nested folders and "Move out of <parent>"**: Swift `FolderView` is one level.
+- ✅ (Dec 7) **Nested folders and "Move out of <parent>"**: Swift `FolderView` is one level.
 
 ## Player / queue
 
