@@ -564,7 +564,10 @@ struct MsgThread: Equatable {
     var requestCount: Int { requests.count }
 
     func list() -> [MsgChat] {
-        (box == .inbox ? chats : requests).sorted { a, b in max(a.last?.at ?? 0, a.created ?? 0) > max(b.last?.at ?? 0, b.created ?? 0) }
+        // typed out: an Intel compiler could not type-check the one-line version in time
+        let all: [MsgChat] = box == .inbox ? chats : requests
+        func when(_ c: MsgChat) -> Double { let l: Double = c.last?.at ?? 0, m: Double = c.created ?? 0; return max(l, m) }
+        return all.sorted { when($0) > when($1) }
     }
 
     // MARK: one chat
