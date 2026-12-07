@@ -39,6 +39,7 @@ struct ConvertView: View {
                     .font(.compass(15)).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
                 pickRow
                 settings
+                projectRow
                 if !job.items.isEmpty { fileList }
                 if let msg = job.message { Text(msg).font(.compass(15, .bold)).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true) }
                 actions
@@ -67,6 +68,16 @@ struct ConvertView: View {
             Spacer()
             Button { close() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .bold)) }
                 .buttonStyle(.key(44)).accessibilityLabel("Close")
+        }
+    }
+
+    /// Put the converted songs in a new project instead of Converted by Compass (owner).
+    private var projectRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Make a new project from them", isOn: $job.toNew).font(.compass(16, .bold)).disabled(job.busy)
+            if job.toNew {
+                TextField("Project name", text: $job.newName).textFieldStyle(.roundedBorder).disabled(job.busy)
+            }
         }
     }
 
@@ -236,6 +247,11 @@ struct ConvertView: View {
         var isFailed: Bool { if case .failed = self { return true }; return false }
     }
     struct Item: Identifiable { let id = UUID(); var name: String; var file: URL?; var state: State }
+    /// A new project for this run's songs (owner), its name, and the project once made.
+    @Published var toNew = false
+    @Published var newName = ""
+    private var madeId: String?
+    private var madeName: String?
 
     @Published var items: [Item] = []
     @Published private(set) var busy = false
@@ -275,10 +291,10 @@ struct ConvertView: View {
                     }.value
                     if f.on { items[i].state = .waiting; stopped = true; try? FileManager.default.removeItem(at: dst); break }
                     items[i].state = .uploading
-                    let folder = try await convertedFolder()
+                    let folder = try await target()
                     _ = try await Library.shared.addSong(file: dst, title: base.isEmpty ? name : base, artist: "", dur: dur, to: folder, place: "tracks", reload: false)
                     items[i].state = .done; n += 1
-                    remember(ConvertHistory.Entry(file: name, title: (base.isEmpty ? name : base) + "." + fmt, where_: Library.convertedName, fmt: fmt))
+                    remember(ConvertHistory.Entry(file: name, title: (base.isEmpty ? name : base) + "." + fmt, where_: toNew ? (madeName ?? Library.convertedName) : Library.convertedName, fmt: fmt))
                     try? FileManager.default.removeItem(at: src)
                 } catch {
                     if f.on || error is CancellationError { items[i].state = .waiting; stopped = true; try? FileManager.default.removeItem(at: dst); break }
@@ -295,6 +311,17 @@ struct ConvertView: View {
 
     private func set(_ id: UUID, _ s: State) {
         if let i = items.firstIndex(where: { $0.id == id }), case .converting = items[i].state { items[i].state = s }
+    }
+
+    /// Where this run's songs go: the new project (made once, with the first song), or Converted by Compass.
+    private func target() async throws -> String {
+        guard toNew else { return try await convertedFolder() }
+        if let id = madeId { return id }
+        let n = newName.trimmingCharacters(in: .whitespaces)
+        let name = n.isEmpty ? "Untitled project" : n
+        let id = try await Library.shared.newProject(name: name)
+        madeId = id; madeName = name
+        return id
     }
 
     /// Converted by Compass: found by its name, or made the first time something is converted.

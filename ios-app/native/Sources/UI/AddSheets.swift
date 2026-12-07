@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 struct Destination: Equatable {
     var colId: String?
     var place = "tracks"   // tracks, cuts, inst
+    /// The name of a project made for this song (colId is `Destination.newProject` while it is chosen).
+    var newName = ""
+    static let newProject = "__new__"
 }
 
 struct DestinationPicker: View {
@@ -18,6 +21,10 @@ struct DestinationPicker: View {
                 // without an account a song needs a place to show: Library only puts it in the Imported songs album
                 Text(lib.guest ? Library.importedName : "Library only").tag(String?.none)
                 ForEach(lib.projects) { c in Text(c.name).tag(Optional(c.id)) }
+                if !lib.guest { Text("New project…").tag(Optional(Destination.newProject)) } // made from this song (owner)
+            }
+            if dest.colId == Destination.newProject {
+                TextField("Project name", text: $dest.newName)
             }
             if dest.colId != nil {
                 Picker("Where", selection: $dest.place) {
@@ -173,6 +180,10 @@ struct ImportSheet: View {
             do {
                 var to = dest.colId
                 if to == nil && lib.guest { to = try await lib.importedAlbum() }
+                if to == Destination.newProject {
+                    let n = dest.newName.trimmingCharacters(in: .whitespaces)
+                    to = try await lib.newProject(name: n.isEmpty ? (title.isEmpty ? "Untitled project" : title) : n)
+                }
                 _ = try await lib.addSong(file: f, title: title, artist: artist, dur: dur, to: to, place: dest.colId == nil ? "tracks" : dest.place); dismiss()
             }
             catch { self.error = FeedAPI.message(error, fallback: "The song could not be added. Please try again."); busy = nil }
