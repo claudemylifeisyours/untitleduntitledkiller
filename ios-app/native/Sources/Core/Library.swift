@@ -101,12 +101,40 @@ import SwiftUI
         for id in ids { gone[id] = now }
         UserDefaults.standard.set(gone, forKey: goneKey)
     }
+    /// Undesignated's song folders, as the worker applies them (mobile.js newCutFolder … moveToCutFolder). A song is in
+    /// one folder at most.
+    nonisolated static func cutDirOp(_ dirs: inout [[String: Any]], _ o: [String: Any], tracks: Set<String>) {
+        let fid = o["folderId"] as? String
+        func ids(_ d: [String: Any]) -> [String] { d["ids"] as? [String] ?? [] }
+        switch o["op"] as? String {
+        case "newCutFolder":
+            guard let fid, !dirs.contains(where: { $0["id"] as? String == fid }) else { return }
+            let add = (o["trackIds"] as? [String] ?? []).filter(tracks.contains)
+            for i in dirs.indices { dirs[i]["ids"] = ids(dirs[i]).filter { !add.contains($0) } }
+            dirs.append(["id": fid, "name": o["name"] as? String ?? "New folder", "ids": add, "at": o["at"] ?? Int(Date().timeIntervalSince1970 * 1000)])
+        case "renameCutFolder":
+            if let i = dirs.firstIndex(where: { $0["id"] as? String == fid }) { dirs[i]["name"] = o["name"] as? String ?? "" }
+        case "deleteCutFolder": dirs.removeAll { $0["id"] as? String == fid }
+        case "moveToCutFolder":
+            guard let t = o["trackId"] as? String, tracks.contains(t) else { return }
+            if let fid, let i = dirs.firstIndex(where: { $0["id"] as? String == fid }) {
+                for k in dirs.indices { dirs[k]["ids"] = ids(dirs[k]).filter { $0 != t } }
+                dirs[i]["ids"] = ids(dirs[i]) + [t]
+            } else if fid == nil { for k in dirs.indices { dirs[k]["ids"] = ids(dirs[k]).filter { $0 != t } } }
+        default: break
+        }
+    }
     nonisolated private static func withOps(_ top: inout [String: Any], _ ops: [[String: Any]]) -> Data? {
         var raw = RawLibrary()
         raw.cols = (top["cols"] as? [[String: Any]]) ?? []
         raw.tracks = (top["tracks"] as? [[String: Any]]) ?? []
         for o in ops { _ = raw.apply(o) }
         top["cols"] = raw.cols; top["tracks"] = raw.tracks
+        if ops.contains(where: { ($0["op"] as? String ?? "").hasSuffix("CutFolder") }) {
+            var dirs = (top["cutDirs"] as? [[String: Any]]) ?? []
+            for o in ops { cutDirOp(&dirs, o, tracks: Set(raw.tracks.compactMap { $0["id"] as? String })) }
+            top["cutDirs"] = dirs
+        }
         return try? JSONSerialization.data(withJSONObject: top)
     }
 

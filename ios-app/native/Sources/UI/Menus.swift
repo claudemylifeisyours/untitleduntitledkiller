@@ -113,6 +113,7 @@ struct TrackMenu: View {
     @State private var status = false
     @State private var moveTo = false
     @State private var moving = false
+    @State private var newFolder: String?
     @State private var addTo = false
     @State private var dupTo = false
     @State private var snippet = false
@@ -132,7 +133,7 @@ struct TrackMenu: View {
         if !lib.guest { r.append(MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }) }
         // in the compact menu too (owner, Dec 7): Move and Duplicate
         // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
-        if let c = col, !c.isLocalAlbum { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
+        if (col.map { !$0.isLocalAlbum } ?? false) || isUndes { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
         if !lib.guest { r.append(MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }) }
         // kept out of More options (owner, Dec 7): Versions and Notes
         let vCount: String? = tr.versions.isEmpty ? nil : String(tr.versions.count + 1)
@@ -214,9 +215,19 @@ struct TrackMenu: View {
         .sheet(isPresented: $snippet) { SnippetSheet(track: tr, col: col).compassSheet() }
         .sheet(isPresented: $moving) {
             CompassSheet {
-                MenuGroup(rows: placeRows + (lib.guest ? [] : [MenuRow(sym: "arrow.right.square", title: "Another project…", chevron: true) {
-                    moving = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { moveTo = true } }]), divider: false)
+                MenuGroup(rows: placeRows + (lib.guest || col == nil ? [] : [MenuRow(sym: "arrow.right.square", title: "Another project…", chevron: true) {
+                    moving = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { moveTo = true } }]), divider: !folderRows.isEmpty)
+                if !folderRows.isEmpty { MenuGroup(rows: folderRows, divider: false) }
             }.menuDetents()
+            .alert("New folder", isPresented: Binding(get: { newFolder != nil }, set: { if !$0 { newFolder = nil } })) {
+                TextField("Name", text: Binding(get: { newFolder ?? "" }, set: { newFolder = $0 }))
+                Button("Create") {
+                    let n = String((newFolder ?? "").trimmingCharacters(in: .whitespaces).prefix(120)), id = tr.id
+                    Task { await lib.apply(["op": "newCutFolder", "folderId": Edits.newId(), "name": n.isEmpty ? "New folder" : n, "trackIds": [id], "at": Int(Date().timeIntervalSince1970 * 1000)]); dismiss() }
+                    newFolder = nil
+                }
+                Button("Cancel", role: .cancel) { newFolder = nil }
+            }
         }
         .sheet(isPresented: $dupTo) { ProjectPicker(title: "Duplicate \(tr.title) into", first: col) { o in duplicate(into: o) }.compassSheet() }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
@@ -282,6 +293,18 @@ struct TrackMenu: View {
     private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }] }
     /// Where the song can go in its project, from where it is now (desktop trackMenuBase `place`): the tracklist (or one
     /// of its discs), Undesignated, Instrumentals, Alternates. Shown in the Move sheet with Another project….
+    /// On no project's tracklist: Undesignated, where its song folders are.
+    private var isUndes: Bool { !lib.cloud.cols.contains { !$0.isFolder && $0.tracks.contains(tr.id) } }
+    /// Undesignated's song folders (desktop ud-dir): into one, out of its folder, or a new folder with this song in it.
+    private var folderRows: [MenuRow] {
+        guard isUndes, !lib.guest else { return [] }
+        let id = tr.id, dirs = lib.cloud.cutDirs, mine = dirs.first { $0.ids.contains(id) }
+        func go(_ op: [String: Any]) { Task { await lib.apply(op); dismiss() } }
+        var r = dirs.filter { $0.id != mine?.id }.map { f in MenuRow(sym: "folder", title: "Move to " + f.name) { go(["op": "moveToCutFolder", "trackId": id, "folderId": f.id]) } }
+        if let m = mine { r.append(MenuRow(sym: "folder.badge.minus", title: "Out of " + m.name) { go(["op": "moveToCutFolder", "trackId": id]) }) }
+        r.append(MenuRow(sym: "folder.badge.plus", title: "New folder…") { newFolder = "" })
+        return r
+    }
     private var placeRows: [MenuRow] {
         guard let c0 = col, !c0.isLocalAlbum, let c = lib.col(c0.id) else { return [] }
         let id = tr.id

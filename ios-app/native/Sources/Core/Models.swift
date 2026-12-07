@@ -6,6 +6,9 @@ struct CloudLibrary: Decodable {
     var cols: [Col] = []
     var tracks: [Track] = []
     var empty: Bool? = nil
+    /// Undesignated's song folders (desktop cutDirs; newCutFolder, renameCutFolder, deleteCutFolder, moveToCutFolder).
+    var cutDirs: [CutDir] = []
+    struct CutDir: Decodable, Identifiable, Hashable { var id: String; var name: String; var ids: [String] }
 
     init() {}
     init(from d: Decoder) throws {
@@ -13,8 +16,9 @@ struct CloudLibrary: Decodable {
         empty = try? c.decode(Bool.self, forKey: .empty)
         cols = ((try? c.decode([Lossy<Col>].self, forKey: .cols)) ?? []).compactMap(\.value)
         tracks = ((try? c.decode([Lossy<Track>].self, forKey: .tracks)) ?? []).compactMap(\.value)
+        cutDirs = ((try? c.decode([Lossy<CutDir>].self, forKey: .cutDirs)) ?? []).compactMap(\.value)
     }
-    enum K: String, CodingKey { case cols, tracks, empty }
+    enum K: String, CodingKey { case cols, tracks, empty, cutDirs }
 }
 
 /// A project, a local album or a folder in the Library.

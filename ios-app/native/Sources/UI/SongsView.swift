@@ -10,10 +10,41 @@ struct SongsList: View {
     @Environment(\.theme) private var t
     @AppStorage("lib.songsTab") private var tab = "undes"
     @State private var menuFor: Track?
+    /// Undesignated's song folders (desktop ud-dirs, owner, Dec 7): nil shows every Undesignated song.
+    @State private var folder: String?
+    @State private var naming: (id: String?, name: String)?
 
     private var songs: [Track] {
-        let L = tab == "all" ? lib.cloud.tracks.sorted { $0.added > $1.added } : lib.undesignated
+        var L = tab == "all" ? lib.cloud.tracks.sorted { $0.added > $1.added } : lib.undesignated
+        if tab != "all", let f = lib.cloud.cutDirs.first(where: { $0.id == folder }) { let k = Set(f.ids); L = L.filter { k.contains($0.id) } }
         return query.isEmpty ? L : L.filter { Search.hit(query, $0.title, $0.artist, home($0)?.name ?? "") }
+    }
+    /// The folder chips: All, each folder (hold: Rename, Delete), and New folder.
+    @ViewBuilder private var folderChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("All", on: folder == nil) { folder = nil }
+                ForEach(lib.cloud.cutDirs) { f in
+                    chip(f.name + " · " + String(inUndes(f)), on: folder == f.id) { folder = f.id }
+                        .contextMenu {
+                            Button { naming = (f.id, f.name) } label: { Label("Rename", systemImage: "pencil") }
+                            Button(role: .destructive) { if folder == f.id { folder = nil }; Task { await lib.apply(["op": "deleteCutFolder", "folderId": f.id]) } } label: { Label("Delete folder", systemImage: "trash") }
+                        }
+                }
+                if !lib.guest {
+                    Button { naming = (nil, "") } label: { Label("New folder", systemImage: "folder.badge.plus").font(.compass(15, .bold)) }
+                        .buttonStyle(.plain).padding(.horizontal, 14).frame(height: 36).foregroundStyle(t.ink2)
+                        .overlay(Capsule().strokeBorder(t.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                }
+            }
+        }
+    }
+    private func inUndes(_ f: CloudLibrary.CutDir) -> Int { let u = Set(lib.undesignated.map(\.id)); return f.ids.filter(u.contains).count }
+    private func chip(_ name: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) { Text(name).font(.compass(15, .bold)).lineLimit(1) }
+            .buttonStyle(.plain).padding(.horizontal, 14).frame(height: 36)
+            .foregroundStyle(on ? t.segInk : t.ink2)
+            .background { if on { SegPill() } else { Capsule().fill(t.field) } }
     }
     private func home(_ tr: Track) -> Col? { lib.cloud.cols.first { !$0.isFolder && ($0.tracks + $0.cuts + $0.inst).contains(tr.id) } }
 
@@ -26,6 +57,7 @@ struct SongsList: View {
             // one short line, not a paragraph (owner, Dec 7: less convoluted screens); the ⋯ menu says the rest
             Text(tab == "all" ? "Newest first." : "Not on any project's tracklist.")
                 .font(.compass(14)).foregroundStyle(t.ink3)
+            if tab != "all" && (!lib.guest || !lib.cloud.cutDirs.isEmpty) { folderChips }
             let L = songs
             LazyVStack(spacing: 0) {
                 ForEach(Array(L.enumerated()), id: \.element.id) { i, tr in
@@ -61,5 +93,16 @@ struct SongsList: View {
             }
         }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: home(tr), art: nil).compassSheet().menuDetents() }
+        .alert(naming?.id == nil ? "New folder" : "Rename folder", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            TextField("Name", text: Binding(get: { naming?.name ?? "" }, set: { naming?.name = $0 }))
+            Button(naming?.id == nil ? "Create" : "Save") {
+                guard let n = naming else { return }
+                let name = String(n.name.trimmingCharacters(in: .whitespaces).prefix(120))
+                if let id = n.id { if !name.isEmpty { Task { await lib.apply(["op": "renameCutFolder", "folderId": id, "name": name]) } } }
+                else { let id = Edits.newId(); Task { await lib.apply(["op": "newCutFolder", "folderId": id, "name": name.isEmpty ? "New folder" : name, "trackIds": [String](), "at": Int(Date().timeIntervalSince1970 * 1000)]); folder = id } }
+                naming = nil
+            }
+            Button("Cancel", role: .cancel) { naming = nil }
+        }
     }
 }
