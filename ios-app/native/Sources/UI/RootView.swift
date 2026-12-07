@@ -297,6 +297,8 @@ struct MiniPlayer: View {
             Button { p.toggle() } label: {
                 ZStack {
                     Cover(url: p.current?.art)
+                    // a song with no cover of its own (a loose song): the Compass disc (owner)
+                    if p.current?.art == nil { ZStack { t.panel2; LogoDisc(color: t.ink2).padding(11) } }
                     // the key sits on the art itself, no dark wash (owner): white with a shadow so it reads on any cover
                     Group {
                         if p.waiting { ProgressView().tint(.white) }

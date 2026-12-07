@@ -143,6 +143,7 @@ struct LibraryView: View {
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 6)
+                .padding(.bottom, 130) // room under the player island, so the last row (Songs) can be tapped (owner)
             }
             .scrollDisabled(dragging)
             // a sideways swipe anywhere on the page switches Projects | Albums, either way (owner)
