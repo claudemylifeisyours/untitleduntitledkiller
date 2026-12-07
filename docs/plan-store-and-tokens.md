@@ -56,4 +56,6 @@ Status: partly built (2026-12-07): tokens, editions and serials, the events log,
   - **Lend** it to a friend (a loan, returned later).
 - Albums left unclaimed: kept for **60 days** after deletion. If the person doesn't come back, claim them and move them in that time, they **return to the Store and are resold**. The artist or distributor sets the resale price, which matters most for limited editions (rare serials). The serial number stays with the copy.
 - Every move, send, hold, lend and return is written to `events`.
-- Open: who gets the resale money (the artist or distributor, Compass's cut as usual?), and how a returning person proves the new account is theirs.
+- Resale of an unclaimed album: the artist gets a percentage, the rest goes to Compass (percentage to be set; an admin-panel setting).
+- The Terms and the delete screen say plainly that unclaimed albums are given up after 60 days, so the irrevocable lease holds while the account (or a claim) exists.
+- **ID verification (owner, 2026-12-07):** albums show on any account with their badge, and they play; full activation (reselling, lending, sending, and claiming albums back after a deletion) needs an ID-verified account. Proposed: Stripe Identity (we already use Stripe).
