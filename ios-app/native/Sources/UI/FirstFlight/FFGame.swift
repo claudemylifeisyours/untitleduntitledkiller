@@ -116,7 +116,7 @@ final class FFGame: NSObject, SCNSceneRendererDelegate {
         func solid(_ c: UIColor) -> UIImage { UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { x in c.setFill(); x.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) } }
         let s = side()
         scene.background.contents = [s, s, solid(top), solid(fog), s, s]
-        scene.fogColor = fog; scene.fogStartDistance = 140; scene.fogEndDistance = 1500; scene.fogDensityExponent = 1.4
+        scene.fogColor = fog; scene.fogStartDistance = 120; scene.fogEndDistance = 1150; scene.fogDensityExponent = 1.4
         // light: a warm sun with shadows that follow Samson, and a cool sky fill
         let amb = SCNLight(); amb.type = .ambient; amb.color = UIColor(red: 0.78, green: 0.84, blue: 0.95, alpha: 1); amb.intensity = 520
         let an = SCNNode(); an.light = amb; r.addChildNode(an)
@@ -840,7 +840,7 @@ final class FFGame: NSObject, SCNSceneRendererDelegate {
         var top: Float
         if flyMode { top = sonic ? 130 : sprint ? 72 : 30 } else if superRun { top = lerpf(14, 42, superRamp) } else { top = sprint ? 11.5 : 5.2 }
         top *= held != nil ? 0.85 : rHeld ? 0.9 : 1
-        var bk: Float
+        let bk: Float
         if flyMode { bk = moving ? 3.2 : 2.6 } else if footDown { bk = moving ? (hsNow > 16 ? 2.4 : sprint ? 6 : 10) : (hsNow > 12 ? 1.8 : 12) } else { bk = 1.5 }
         let blend = min(1, dt * bk)
         launchT = max(0, launchT - dt)
@@ -862,7 +862,8 @@ final class FFGame: NSObject, SCNSceneRendererDelegate {
         // the floor is the street, a roof, or the top of the blocks below inside a broken building
         let fyv = city.floorAt(P.x, prevP.y - 1.04, P.z), onBld = fyv > 0.5
         let sea = !onBld && !FFCity.onIsland(P.x, P.z)
-        let fl0: Float = onBld ? fyv + 1.04 : !sea ? 1.04 : superRun ? 1.6 : (onFoot || flyMode && (kDn || vel.y < -14)) ? -0.62 : 0.6
+        var fl0: Float = 0.6
+        if onBld { fl0 = fyv + 1.04 } else if !sea { fl0 = 1.04 } else if superRun { fl0 = 1.6 } else if onFoot || (flyMode && (kDn || vel.y < -14)) { fl0 = -0.62 }
         let wasDown = footDown
         footDown = false
         // coming down onto the ground slowly in flight lands on its own; Jump in flight comes straight down to land
@@ -1295,7 +1296,7 @@ final class FFGame: NSObject, SCNSceneRendererDelegate {
         if r.stun <= 0 { r.splat = 0 }
         var rTo = P - r.pos; let L = max(0.001, rTo.len); rTo /= L
         r.iframes = max(0, r.iframes - dt); r.hurtT = max(0, r.hurtT - dt * 2.5)
-        let idx = Float(foes.firstIndex { $0 === r } ?? 0)
+        let idx = Float(foes.firstIndex(where: { $0 === r }) ?? 0)
         if r.launched > 0 { tumble(r, dt); if r.dead { return } }
         else if r.stun > 0 { r.stun -= dt; r.v *= max(0, 1 - dt * 6); if r.splat > 0 { r.splat -= dt; r.v = .zero } }
         else if let m = r.move, !target, playerBusy, moveP(r) < m.def.hit { r.move = nil; r.comboLeft = 0; r.lastMoveEnd = time }
@@ -1470,7 +1471,10 @@ final class FFGame: NSObject, SCNSceneRendererDelegate {
         let xRot = lerpf(pitch - fPI / 2, hoverLean, uprightAmt)
         var pos = P
         pos.y -= 0.1 * stLow
-        pos.y += sin(time * 2.1) * 0.05 * uprightAmt * (1 - groundAmt) - max(0.32 * min(1, landT), 0.46 * clampf(heroT / 0.45, 0, 1)) * groundAmt - 0.05 * walkAmt * (1 - abs(cos(walkPh)))
+        let bobY: Float = sin(time * 2.1) * 0.05 * uprightAmt * (1 - groundAmt)
+        let crouchY: Float = max(0.32 * min(1, landT), 0.46 * clampf(heroT / 0.45, 0, 1)) * groundAmt
+        let stepY: Float = 0.05 * walkAmt * (1 - abs(cos(walkPh)))
+        pos.y += bobY - crouchY - stepY
         var q = Q4(angle: yaw, axis: AX_Y) * Q4(angle: xRot, axis: AX_X)
         // bank (yaw-pitch-roll order, as the web version's 'YXZ' Euler)
         q = q * (Q4(angle: bank * (1 - uprightAmt), axis: AX_Y) * Q4(angle: -0.16 * hmx * uprightAmt * dashK * (1 - groundAmt), axis: AX_Z))

@@ -58,7 +58,7 @@ final class FFFx {
         debris[(id - 1 + debris.count) % debris.count] = q
     }
 
-    func update(_ dt: Float, floor: (V3) -> Float) {
+    func update(_ dt: Float, floor: @escaping (V3) -> Float) {
         func step(_ arr: inout [P], scale: Bool) {
             for i in 0..<arr.count where arr[i].age < arr[i].life {
                 arr[i].age += dt

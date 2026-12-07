@@ -212,7 +212,7 @@ final class FFHumanoid {
     private var wnS: Float = 12, zS: Float = 0.62
     private(set) var chestW = Q4(angle: 0, axis: AX_Y)
     private var spine2: SCNNode?
-    let cape: SCNNode?
+    private(set) var cape: SCNNode? = nil
     private var hinges: [SCNNode] = []
     private var capeT: Float = 0
     static let keys = ["spine", "chest", "neck", "head", "shR", "elR", "shL", "elL", "hpR", "knR", "anR", "hpL", "knL", "anL"]
@@ -253,7 +253,7 @@ final class FFHumanoid {
                 hinges.append(hinge)
             }
             node.addChildNode(c); cape = c
-        } else { cape = nil }
+        }
         setupLinks()
     }
 

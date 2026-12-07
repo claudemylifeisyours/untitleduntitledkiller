@@ -142,10 +142,11 @@ final class FFCity {
         return n
     }
 
+    /// Mends every broken building (only their chunks are rebuilt, so a new run starts without a stall).
     func reset() {
+        let keys = Set(carved.keys.map { k -> String in let p = k.split(separator: ",").compactMap { Int($0) }; return p.count == 2 ? chunkKey(p[0], p[1]) : "" })
         carved.removeAll(); dirty.removeAll(); broken.removeAll(); carvedCount = 0; piercedCount = 0
-        for (_, c) in chunks { c.removeFromParentNode() }
-        chunks.removeAll(); pending.removeAll(); lastCX = Int.min; lastCZ = Int.min
+        for k in keys where chunks[k] != nil { let p = k.split(separator: ",").compactMap { Int($0) }; if p.count == 2 { place(p[0], p[1]) } }
     }
 
     private func chunkKey(_ ix: Int, _ iz: Int) -> String {
