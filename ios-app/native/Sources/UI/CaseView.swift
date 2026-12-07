@@ -43,7 +43,8 @@ struct AlbumArt3D: View {
     /// A CD case simply turns while a song from its album plays, on its page and on its Library card (owner, Dec 7).
     private var spinning: Bool {
         if ignoreFlat { return turning }
-        return (turning && !still) || (shownFmt == .cd && playKey != nil && records.playing == playKey)
+        // (owner, Dec 7) a CD case no longer turns while its album plays: its disc comes out and spins, as a record does
+        return turning && !still
     }
     private var recordIn: Bool {
         if still { return records.playing != nil && records.playing != playKey }
@@ -69,7 +70,7 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: shownFmt == .vinyl && playKey != nil && records.playing == playKey)
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey)
                 // dark mode: a faint light rim so a dark sleeve still stands off the black page (owner: "can't see on dark
                 // mode for darker covers"); the record itself is 20 % off black
                 .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
@@ -254,7 +255,7 @@ struct CaseView: UIViewRepresentable {
 
         /// Finds the record (and the inner sleeve) of a vinyl and works out where they sit inside the jacket.
         private func findRecord(_ m: SCNNode) {
-            slides = []; recNode = nil; centreOut = m.position; centreIn = m.position
+            slides = []; recNode = nil; centreOut = m.position; centreIn = m.position; outScale = 1; spin.scale = SCNVector3(1, 1, 1)
             // by name ("Record", "Jacket"), or in an older export by its prints: the label's part and the front's part
             // (owner: a saved vinyl kept its record out and over the cover)
             let named: (String) -> SCNNode? = { n in
@@ -292,13 +293,17 @@ struct CaseView: UIViewRepresentable {
             let jx = (jb.lo.x + jb.hi.x) / 2, jy = (jb.lo.y + jb.hi.y) / 2
             let backZ = jb.lo.z - rd / 2 - 0.001
             let outX = jx + jw * 0.4
-            for n in [rec, m.childNode(withName: "Sleeve", recursively: true)].compactMap({ $0 }) {
+            // the inner sleeve stays in the jacket (owner, Dec 7: the paper sleeve came out over the record): only the
+            // record slides
+            let sleeve = m.childNode(withName: "Sleeve", recursively: true)
+            for n in [rec, sleeve].compactMap({ $0 }) {
                 guard let parent = n.parent else { continue }
                 let b = box(n), c = SCNVector3((b.lo.x + b.hi.x) / 2, (b.lo.y + b.hi.y) / 2, (b.lo.z + b.hi.z) / 2)
                 let toOut = parent.convertVector(SCNVector3(outX - c.x, jy - c.y, backZ - c.z), from: m)
                 let toIn = parent.convertVector(SCNVector3(jx - c.x, jy - c.y, backZ - c.z), from: m)
                 let p = n.position
                 let out = SCNVector3(p.x + toOut.x, p.y + toOut.y, p.z + toOut.z), inside = SCNVector3(p.x + toIn.x, p.y + toIn.y, p.z + toIn.z)
+                if n === sleeve { slides.append((n, inside, inside)); n.position = inside; continue }
                 slides.append((n, out, inside)); n.position = out
             }
             recNode = rec; recAxis = rec.parent?.convertVector(SCNVector3(0, 0, 1), from: m) ?? SCNVector3(0, 0, 1)
@@ -309,7 +314,12 @@ struct CaseView: UIViewRepresentable {
             centreOut = SCNVector3(m.position.x - (outMid - piv.x) * sc, m.position.y, m.position.z)
             centreIn = SCNVector3(m.position.x - (jx - piv.x) * sc, m.position.y, m.position.z)
             m.position = centreOut
+            // out, the case and its record are wider: smaller, so both stay inside the frame (owner, Dec 7: it clipped)
+            let span = max(jb.hi.x, outX + rw / 2) - jb.lo.x, jh = jb.hi.y - jb.lo.y
+            outScale = min(1, max(jw, jh) / max(span, 0.001))
+            spin.scale = SCNVector3(outScale, outScale, outScale)
         }
+        private var outScale: Float = 1
         private var recNode: SCNNode?
         private var recAxis = SCNVector3(0, 0, 1)
         private var recSpinning = false
@@ -340,6 +350,8 @@ struct CaseView: UIViewRepresentable {
             }
             let a = SCNAction.move(to: inside ? centreIn : centreOut, duration: t); a.timingMode = .easeInEaseOut
             m.removeAction(forKey: "slide"); m.runAction(a, forKey: "slide")
+            let z = SCNAction.scale(to: CGFloat(inside ? 1 : outScale), duration: t); z.timingMode = .easeInEaseOut
+            spin.removeAction(forKey: "size"); spin.runAction(z, forKey: "size")
         }
 
         /// Hides the clear plastic of the front lid in a cloned case: every mesh under the "Lid" node (the desktop's
