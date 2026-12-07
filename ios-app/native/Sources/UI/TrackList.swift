@@ -90,7 +90,12 @@ struct TrackList: View {
     private func row(_ l: TrackLine, n: Int) -> some View {
         let on = playingId == l.id
         return HStack(spacing: 14) {
-            Text(String(n)).font(.compass(15, .bold).monospacedDigit()).foregroundStyle(on ? t.accent : t.ink3).frame(width: 24, alignment: .trailing)
+            // the song that plays: the desktop's live bars in place of its number (they stop while it is paused)
+            Group {
+                if on { EqBars(color: t.accent).accessibilityLabel("Now playing") }
+                else { Text(String(n)).font(.compass(15, .bold).monospacedDigit()).foregroundStyle(t.ink3) }
+            }
+            .frame(width: 24, alignment: .trailing)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(l.title).font(.compass(17, .bold)).foregroundStyle(on ? t.accent : t.ink).lineLimit(2)
@@ -148,4 +153,29 @@ struct TrackList: View {
 private struct TrackFramesKey: PreferenceKey {
     static var defaultValue: [String: CGRect] = [:]
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { $1 } }
+}
+
+/// The desktop's live indicator for the song that plays (.eqb): four thin bars rising and falling, each at its own pace;
+/// they hold still where they are while the song is paused. With Reduce Motion: still bars.
+struct EqBars: View {
+    var color: Color
+    @State private var playing = false // set at once by the publisher (it sends the current value first)
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// Each bar's period and head start, as the desktop's (1, 0.8, 1.15 and 0.9 seconds).
+    private static let bars: [(Double, Double)] = [(1.0, 0), (0.8, 0.45), (1.15, 0.2), (0.9, 0.7)]
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || still)) { tl in
+            let s = tl.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(0..<4, id: \.self) { i in
+                    let (d, lead) = Self.bars[i]
+                    // 0.25 to 1 and back, eased (the desktop's ease-in-out keyframes)
+                    let k = still ? 0.6 : 0.25 + 0.75 * (0.5 - 0.5 * cos(2 * .pi * (s + lead) / d))
+                    RoundedRectangle(cornerRadius: 1).fill(color).frame(width: 2.5, height: 13 * k)
+                }
+            }
+            .frame(height: 13, alignment: .bottom)
+        }
+        .onReceive(Player.shared.$playing) { playing = $0 }
+    }
 }
