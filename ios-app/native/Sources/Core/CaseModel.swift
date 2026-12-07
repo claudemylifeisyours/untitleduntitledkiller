@@ -106,7 +106,7 @@ import GLTFKit2
             n.castsShadow = false
             for m in n.geometry?.materials ?? [] {
                 for p in [m.diffuse, m.emission, m.normal, m.metalness, m.roughness, m.ambientOcclusion, m.transparent, m.specular] { shrink(p) }
-                richer(m.diffuse)
+                // no colour boost: option U (owner: "U is perfect") is the print exactly as the file has it, unlit
             }
         }
         return scene
