@@ -302,7 +302,10 @@ struct CaseView: UIViewRepresentable {
             guard let rec = named("Record") ?? named("Side A")?.parent ?? guessRec else { return }
             // the jacket is guessed from the parts other than the record found (a named record that was not the part with
             // the most points left the jacket guess on the record itself, so no pose was set and the record stayed in front)
-            let guessJacket = parts.filter { $0 !== rec && !$0.hasAncestor(rec) && !rec.hasAncestor($0) }.max { width($0) < width($1) }
+            // never the inner sleeve: it is as wide as the jacket, and taken for it, the sleeve showed in front (owner, Dec 7:
+            // the dark knight)
+            let sleeveNamed: (SCNNode) -> Bool = { n in let l = (n.name ?? "").lowercased(); return l.contains("sleeve") || l.contains("inner") }
+            let guessJacket = parts.filter { $0 !== rec && !$0.hasAncestor(rec) && !rec.hasAncestor($0) && !sleeveNamed($0) }.max { width($0) < width($1) }
             guard let jacket = named("Jacket") ?? named("Front")?.parent ?? guessJacket, rec !== jacket, rec !== m, jacket !== m else { return }
             // every vinyl gets the same pose (owner: a saved vinyl showed its record in front of the cover, on the left):
             // out, the record sits behind the jacket and 40 % out to the right; in, it sits behind the jacket's middle
