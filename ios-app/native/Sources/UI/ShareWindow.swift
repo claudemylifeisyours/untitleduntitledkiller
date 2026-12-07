@@ -11,6 +11,8 @@ import UIKit
 struct ShareLinkSheet: View {
     enum Kind { case track(Track, Col?), project(Col) }
     var kind: Kind
+    /// More ways to share, under the link (owner, Dec 7: Export tucked into Share): icon, title, action.
+    var extras: [(String, String, () -> Void)] = []
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @Environment(\.openURL) private var openURL
@@ -103,6 +105,13 @@ struct ShareLinkSheet: View {
                     else { makePanel(I) }
                     if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).padding(12) }
                     if I.kind == "project" && !links.isEmpty { partLinks(I) }
+                    if !extras.isEmpty {
+                        lab("More")
+                        ForEach(extras.indices, id: \.self) { i in
+                            Button { extras[i].2() } label: { Label(extras[i].1, systemImage: extras[i].0).frame(maxWidth: .infinity) }
+                                .buttonStyle(.key).padding(.horizontal, 10).padding(.top, i == 0 ? 0 : 8)
+                        }
+                    }
                 }
             } else { line("There is nothing to share.", faint: false) }
         }

@@ -262,12 +262,7 @@ struct PlayerView: View {
                 .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
                 .accessibilityLabel("Open in \(d.name) on your computer")
             }
-            if track != nil {
-                Button { editor = true } label: {
-                    Label("Edit", systemImage: "pencil").font(.compass(16, .bold)).padding(.horizontal, 18).frame(height: 50)
-                }
-                .buttonStyle(.plain).compassSurface(Capsule(), theme: t, fill: t.panel)
-            }
+            // the Edit key (the editor) is cut for now (owner, Dec 7: revisit later)
         }
     }
     private func barIcon(_ sym: String, _ name: String, _ go: @escaping () -> Void) -> some View {

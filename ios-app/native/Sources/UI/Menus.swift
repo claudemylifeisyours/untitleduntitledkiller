@@ -97,7 +97,7 @@ struct TrackMenu: View {
     @EnvironmentObject private var offline: Offline
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
-    @State private var editor = false
+    @State private var moreOpen = false
     @State private var details = false
     @State private var versions = false
     @State private var renaming = false
@@ -153,30 +153,34 @@ struct TrackMenu: View {
                 + [MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() },
                    MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([item]); dismiss() }]
                 + downloadRows)
-            MenuGroup(rows: [
-                MenuRow(sym: "info.circle", title: "Details…") { details = true },
-                MenuRow(sym: "pencil", title: "Rename") { name = tr.title; editingTitle = true; titleFocus = true },
-                MenuRow(sym: "slider.horizontal.3", title: "Edit") { editor = true }])
-            MenuGroup(rows: shareRows + [
-                MenuRow(sym: "square.and.arrow.down", title: "Export", note: tr.ext.uppercased()) { export() },
-                ] + (lib.guest ? [] : [MenuRow(sym: "scissors", title: "Snippet…") { snippet = true }]) + [
-                MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
-                MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
-                MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
-                ] + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true },
-                                        MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }] + makeProjectRows), divider: !moveRows.isEmpty || col != nil)
-            if !moveRows.isEmpty { MenuGroup(rows: moveRows, divider: col != nil) }
+            // compacted (owner, Dec 7: "menus are too convoluted on mobile"): Share holds the link, Messages, Snippet
+            // and Export; the rarer actions fold under More options; the editor is cut for now (owner: revisit later)
+            MenuGroup(rows: [lib.guest ? MenuRow(sym: "square.and.arrow.up", title: "Export", note: tr.ext.uppercased()) { export() }
+                                       : MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }]
+                + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }])
+                + [MenuRow(sym: "info.circle", title: "Details…") { details = true },
+                   MenuRow(sym: "ellipsis.circle", title: moreOpen ? "Fewer options" : "More options") { withAnimation(.easeOut(duration: 0.2)) { moreOpen.toggle() } }],
+                      divider: moreOpen || col != nil)
+            if moreOpen {
+                MenuGroup(rows: [
+                    MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
+                    MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
+                    MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
+                    ] + (lib.guest ? [] : [MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }] + makeProjectRows)
+                    + moveRows, divider: col != nil)
+            }
             if let c = col {
                 MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
                     Task { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); dismiss() } }], divider: false)
             }
         }
         .presentationDetents([.large])
-        .fullScreenCover(isPresented: $editor) { EditorView(track: tr, col: col) }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
-        .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col)).compassSheet() }
+        .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col), extras: [
+            ("square.and.arrow.down", "Export file (" + tr.ext.uppercased() + ")", { after { export() } }),
+            ("scissors", "Snippet…", { after { snippet = true } })]).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
         .sheet(isPresented: $snippet) { SnippetSheet(track: tr, col: col).compassSheet() }
@@ -218,6 +222,8 @@ struct TrackMenu: View {
         return c.joined(separator: " · ")
     }
     /// Open in <DAW> on the computer (Compass Connect): not without an account.
+    /// Closes the share window, then does `f` (a second window cannot open over one that is closing).
+    private func after(_ f: @escaping () -> Void) { sharing = false; Task { try? await Task.sleep(for: .milliseconds(450)); f() } }
     private var dawRows: [MenuRow] {
         guard !lib.guest, let d = tr.daw else { return [] }
         return [MenuRow(sym: "desktopcomputer", title: "Open in \(d.name)", img: "daw-" + d.id, note: "On your computer") { openDAW(d) }]
