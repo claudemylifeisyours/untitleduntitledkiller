@@ -28,6 +28,10 @@ function bigFile(f, mb) { const fd = fs.openSync(f, 'w'); for (let i = 0; i < mb
   fs.writeFileSync(path.join(p1, 'a.txt'), 'changed again'); await assert.rejects(busy.snapshot(p1, 'p1'), { code: 'EBUSY' });
   assert.equal(tries, 5); assert.equal(st.list('p1').length, 2, 'no partial manifest');
   assert.ok(!fs.readdirSync(path.join(root, 'objects')).some(f => f.startsWith('.tmp-')), 'no temp left');
+  // mid-write: the file grows while it is read -> APM_BUSY, no manifest
+  const midw = create(root, { openRead: f => { const r = fs.createReadStream(f); if (/a\.txt$/.test(f)) r.once('end', () => fs.appendFileSync(f, ' more')); return r; } });
+  fs.writeFileSync(path.join(p1, 'a.txt'), 'mid write'); await assert.rejects(midw.snapshot(p1, 'p1'), { code: 'APM_BUSY' });
+  assert.equal(st.list('p1').length, 2, 'no half-saved version');
   // memory: 300 MB file
   const p3 = path.join(tmp, 'Big'); fs.mkdirSync(p3); bigFile(path.join(p3, 'Big.flp'), 300);
   const r0 = process.memoryUsage().rss; let peak = r0; const iv = setInterval(() => peak = Math.max(peak, process.memoryUsage().rss), 50);

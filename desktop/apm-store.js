@@ -56,6 +56,8 @@ function create(root, o = {}) {
       const s = fs.statSync(it.abs), p = pf.get(it.rel);
       if (p && p.size === s.size && p.mtimeMs === s.mtimeMs) { files.push({ ...p }); continue; }
       const r = await putRetry(it.abs); // a throw here leaves no manifest
+      // the DAW was still writing it: a half-saved file must never land in a version (the next save snapshots again)
+      const s2 = fs.statSync(it.abs); if (s2.size !== s.size || s2.mtimeMs !== s.mtimeMs || r.size !== s.size) { const e = new Error('file changed while saving: ' + it.rel); e.code = 'APM_BUSY'; throw e; }
       files.push({ path: it.rel, hash: r.hash, size: r.size, mtimeMs: s.mtimeMs, z: r.z });
     }
     files.sort((a, b) => a.path < b.path ? -1 : 1);
