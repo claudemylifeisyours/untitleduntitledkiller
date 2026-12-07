@@ -239,6 +239,10 @@ struct CaseView: UIViewRepresentable {
         // tap: flip it over, front to back and back to front; tap again and again and it spins (the desktop's case)
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:)))
         v.addGestureRecognizer(tap)
+        // hold: the disc or record alone, centred (owner, Dec 7), with a click
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.hold(_:)))
+        hold.minimumPressDuration = 0.3
+        v.addGestureRecognizer(hold)
         return v
     }
 
@@ -282,7 +286,7 @@ struct CaseView: UIViewRepresentable {
 
         /// Finds the record (and the inner sleeve) of a vinyl and works out where they sit inside the jacket.
         private func findRecord(_ m: SCNNode) {
-            slides = []; fullOut = []; geo = nil; fitted = .zero; recNode = nil; centreOut = m.position; centreIn = m.position; outScale = 1; spin.scale = SCNVector3(1, 1, 1)
+            slides = []; fullOut = []; geo = nil; fitted = .zero; recNode = nil; others = []; soloing = false; centreOut = m.position; centreIn = m.position; outScale = 1; spin.scale = SCNVector3(1, 1, 1)
             // by name ("Record", "Jacket"), or in an older export by its prints: the label's part and the front's part
             // (owner: a saved vinyl kept its record out and over the cover)
             let named: (String) -> SCNNode? = { n in
@@ -326,7 +330,14 @@ struct CaseView: UIViewRepresentable {
             let jb = box(jacket), rb = box(rec)
             let jw = jb.hi.x - jb.lo.x, rw = rb.hi.x - rb.lo.x, rd = rb.hi.z - rb.lo.z
             let jx = (jb.lo.x + jb.hi.x) / 2, jy = (jb.lo.y + jb.hi.y) / 2
-            let backZ = jb.lo.z - rd / 2 - 0.001
+            // the record sits inside the jacket, between its front and back, flattened to fit (owner, Dec 7: flipped over
+            // while it played, a record kept behind the jacket lay over the back cover and on the left)
+            let jd = jb.hi.z - jb.lo.z, midZ = (jb.lo.z + jb.hi.z) / 2
+            if rd > jd * 0.4, rd > 0 {
+                let f = max(jd * 0.4, 0.00001) / rd, a = rec.convertVector(SCNVector3(0, 0, 1), from: m)
+                if abs(a.x) >= abs(a.y) && abs(a.x) >= abs(a.z) { rec.scale.x *= f } else if abs(a.y) >= abs(a.z) { rec.scale.y *= f } else { rec.scale.z *= f }
+            }
+            let backZ = midZ
             let outX = jx + jw * 0.4
             // the inner sleeve stays in the jacket (owner, Dec 7: the paper sleeve came out over the record): only the
             // record slides
@@ -353,13 +364,17 @@ struct CaseView: UIViewRepresentable {
                 let toOut = parent.convertVector(SCNVector3(outX - c.x, jy - c.y, backZ - c.z), from: m)
                 // in, the inner sleeve sits inside the jacket, between its front and back; behind it, its print covered the
                 // jacket's back cover while the record was out (owner, Dec 7: Power Of The Dollar)
-                let inZ = n === sleeve ? (jb.lo.z + jb.hi.z) / 2 : backZ
+                let inZ = n === sleeve ? midZ + jd * 0.3 : backZ
                 let toIn = parent.convertVector(SCNVector3(jx - c.x, jy - c.y, inZ - c.z), from: m)
                 let p = n.position
                 let out = SCNVector3(p.x + toOut.x, p.y + toOut.y, p.z + toOut.z), inside = SCNVector3(p.x + toIn.x, p.y + toIn.y, p.z + toIn.z)
                 if n === sleeve { slides.append((n, inside, inside)); fullOut.append(inside); n.position = inside; continue }
                 slides.append((n, out, inside)); fullOut.append(out); n.position = out
+                if n === rec { recCentre = inside }
             }
+            // a hold shows the record alone: everything beside it on the way up to the model fades
+            var a = rec
+            while let p = a.parent, a !== m { others += p.childNodes.filter { $0 !== a }; a = p }
             recNode = rec; recAxis = rec.parent?.convertVector(SCNVector3(0, 0, 1), from: m) ?? SCNVector3(0, 0, 1)
             // the whole vinyl is centred: with the record out, from the jacket's left edge to the record's right edge;
             // with it in, on the jacket
@@ -395,9 +410,33 @@ struct CaseView: UIViewRepresentable {
             }
             let outMid = (g.lo + max(g.hi, g.jx + g.d * k + g.rw / 2)) / 2
             centreOut = SCNVector3(g.x0 - (outMid - g.piv) * g.sc, centreOut.y, centreOut.z)
-            if !recIn { for sl in slides { sl.node.removeAction(forKey: "slide"); sl.node.position = sl.out }; m.removeAction(forKey: "slide"); m.position = centreOut }
+            if !recIn && !soloing { for sl in slides { sl.node.removeAction(forKey: "slide"); sl.node.position = sl.out }; m.removeAction(forKey: "slide"); m.position = centreOut }
         }
         private var recNode: SCNNode?
+        /// Hold a CD or vinyl: only its disc or record shows, centred where the case is; let go and the rest comes back
+        /// (owner, Dec 7). Not on Library cards: holding a card moves it or opens its menu.
+        private var others: [SCNNode] = []
+        private var recCentre = SCNVector3Zero
+        private var soloing = false
+        @objc func hold(_ g: UILongPressGestureRecognizer) {
+            switch g.state {
+            case .began: fast(g.view); if recNode != nil { Haptic.hold() }; solo(true)
+            case .ended, .cancelled, .failed: solo(false)
+            default: break
+            }
+        }
+        private func solo(_ on: Bool) {
+            guard let m = model, let r = recNode, on != soloing else { return }
+            soloing = on
+            let t = UIAccessibility.isReduceMotionEnabled ? 0 : 0.3
+            for n in others { n.removeAction(forKey: "solo"); n.runAction(on ? .fadeOut(duration: t) : .fadeIn(duration: t), forKey: "solo") }
+            guard on else { place(animated: true); return }
+            let a = SCNAction.move(to: recCentre, duration: t); a.timingMode = .easeInEaseOut
+            r.removeAction(forKey: "slide"); r.runAction(.group([.fadeIn(duration: t * 0.5), a]), forKey: "slide")
+            let c = SCNAction.move(to: centreIn, duration: t); c.timingMode = .easeInEaseOut
+            m.removeAction(forKey: "slide"); m.runAction(c, forKey: "slide")
+            spin.removeAction(forKey: "size"); spin.runAction(.scale(to: 1, duration: t), forKey: "size")
+        }
         private var recAxis = SCNVector3(0, 0, 1)
         private var recSpinning = false
         /// The record turns on its own while its album plays (owner: "make it spin").
@@ -412,9 +451,14 @@ struct CaseView: UIViewRepresentable {
 
         /// Slides the record in or out (smoothly, unless the card is only now being drawn).
         func record(in inside: Bool, animated: Bool) {
-            guard let m = model, !slides.isEmpty else { recIn = inside; return }
+            guard model != nil, !slides.isEmpty else { recIn = inside; return }
             if inside == recIn && animated { return }
             recIn = inside
+            if !soloing { place(animated: animated) }
+        }
+        private func place(animated: Bool) {
+            guard let m = model else { return }
+            let inside = recIn
             let t = animated && !UIAccessibility.isReduceMotionEnabled ? 0.6 : 0
             for s in slides {
                 let a = SCNAction.move(to: inside ? s.inside : s.out, duration: t); a.timingMode = .easeInEaseOut
