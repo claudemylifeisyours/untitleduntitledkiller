@@ -210,11 +210,13 @@ struct CaseView: UIViewRepresentable {
                 copy.materials = g.materials.map { m in
                     guard clear(m) else { return m }
                     let x = m.copy() as! SCNMaterial
-                    x.lightingModel = .physicallyBased
-                    x.diffuse.contents = UIColor.black      // no body colour: nothing grey over the art
-                    x.metalness.contents = 0.0; x.roughness.contents = 0.06 // smooth, so the lights make thin bright edges
-                    x.emission.contents = UIColor.black; x.transparent.contents = nil
-                    x.blendMode = .add; x.transparency = 0.55 // only the shine is added, softly
+                    // (owner: the additive glass drew the case black) plain clear plastic, very faint: a light veil
+                    // at 7 %, a small soft shine, never the white haze of before
+                    x.lightingModel = .blinn
+                    x.diffuse.contents = UIColor.white; x.transparent.contents = nil; x.emission.contents = nil
+                    x.specular.contents = UIColor(white: 1, alpha: 1); x.specular.intensity = 0.25; x.shininess = 0.6
+                    x.reflective.contents = nil
+                    x.blendMode = .alpha; x.transparency = 0.07
                     x.writesToDepthBuffer = false; x.isDoubleSided = true
                     return x
                 }
