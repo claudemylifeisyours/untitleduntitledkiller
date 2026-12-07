@@ -239,7 +239,8 @@ struct CaseView: UIViewRepresentable {
 
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
 
-    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = true; // no clear plastic over the cover anywhere: cards, pages and the player (owner, Dec 7) c.recIn = recordIn; return c }
+    // no clear plastic over the cover anywhere: cards, pages and the player (owner, Dec 7)
+    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = true; c.recIn = recordIn; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         /// The case only turns on a sideways swipe on its upper half, everywhere.
