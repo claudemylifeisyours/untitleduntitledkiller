@@ -1,0 +1,12 @@
+# Ports: desktop features for every client
+
+Owner (2026-12-07): what the desktop gets, every client gets, **iOS first** (Gizmo), then web and phone web.
+Each row: the feature, where it lives on desktop, its server contract, and its state per client.
+
+| Feature | Build | Desktop | Server contract | iOS | Web |
+|---|---|---|---|---|---|
+| Share a local album by link (own editable copy, never live) | 0.2 | not started | to write | waiting | waiting |
+| Album folders (make, rename, drag in and out) | 0.2 | not started | to write | waiting | waiting |
+| Share an album folder by link | 0.2 | not started | to write | waiting | waiting |
+| APM versions (list, milestones, tags, restore) | 0.2 | in progress (fx-apm) | local only for now; cloud backup later | read-only view later | later |
+| Editor: trim, split, key and tempo, even out loudness | 0.2 | not started | new version upload (existing) | waiting | waiting |
