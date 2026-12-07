@@ -129,7 +129,17 @@ import GLTFKit2
             let z: Float = n.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), to: nil).z
             if best == nil || z < best!.z { best = (z, c) }
         }
-        return best?.c
+        // a blank back (all white or all black: never authored) is no back cover: the gradient with the songs stands in
+        // (owner, Dec 7: a made vinyl showed a plain white back)
+        guard let c = best?.c else { return nil }
+        let cg: CGImage? = (c as? UIImage)?.cgImage ?? (CFGetTypeID(c as CFTypeRef) == CGImage.typeID ? (c as! CGImage) : nil)
+        guard let cg else { return nil }
+        var px = [UInt8](repeating: 0, count: 4)
+        guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return c }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let avg = (Int(px[0]) + Int(px[1]) + Int(px[2])) / 3
+        return avg > 240 || avg < 8 ? nil : c
     }
     /// The cover under a dark gradient: the back of a made vinyl when the album has no back cover.
     /// The album's song names, in order.

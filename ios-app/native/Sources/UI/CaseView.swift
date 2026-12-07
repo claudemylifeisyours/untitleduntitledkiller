@@ -351,7 +351,10 @@ struct CaseView: UIViewRepresentable {
                 guard let parent = n.parent else { continue }
                 let b = box(n), c = SCNVector3((b.lo.x + b.hi.x) / 2, (b.lo.y + b.hi.y) / 2, (b.lo.z + b.hi.z) / 2)
                 let toOut = parent.convertVector(SCNVector3(outX - c.x, jy - c.y, backZ - c.z), from: m)
-                let toIn = parent.convertVector(SCNVector3(jx - c.x, jy - c.y, backZ - c.z), from: m)
+                // in, the inner sleeve sits inside the jacket, between its front and back; behind it, its print covered the
+                // jacket's back cover while the record was out (owner, Dec 7: Power Of The Dollar)
+                let inZ = n === sleeve ? (jb.lo.z + jb.hi.z) / 2 : backZ
+                let toIn = parent.convertVector(SCNVector3(jx - c.x, jy - c.y, inZ - c.z), from: m)
                 let p = n.position
                 let out = SCNVector3(p.x + toOut.x, p.y + toOut.y, p.z + toOut.z), inside = SCNVector3(p.x + toIn.x, p.y + toIn.y, p.z + toIn.z)
                 if n === sleeve { slides.append((n, inside, inside)); fullOut.append(inside); n.position = inside; continue }
