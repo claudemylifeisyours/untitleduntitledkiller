@@ -413,6 +413,10 @@ final class CoverCache: @unchecked Sendable {
         return r
     }
     func memory(_ k: String) -> UIImage? { mem.object(forKey: k as NSString) }
+    /// Settings › Storage: empty the covers kept on disk (those on screen stay in memory; the rest are fetched again).
+    func clearDisk() {
+        for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+    }
     func disk(_ k: String) async -> UIImage? {
         let f = file(k)
         let i: UIImage? = await Task.detached(priority: .userInitiated) {

@@ -21,6 +21,11 @@ struct SettingsView: View {
                 .listRowBackground(t.panel2)
                 Section { ProjectsSetting() } header: { Text("Projects") }
                     .listRowBackground(t.panel2)
+                // owner: manage storage, cloud or local: what takes the most room, what can go from this iPhone, what is backed up
+                Section {
+                    NavigationLink { StorageView() } label: { Label("Project storage", systemImage: "internaldrive") }
+                } header: { Text("Storage") }
+                    .listRowBackground(t.panel2)
                 Section { CoverSwitchSetting() } header: { Text("Covers") }
                     .listRowBackground(t.panel2)
                 // owner: "emptying a folder should delete it by default"
