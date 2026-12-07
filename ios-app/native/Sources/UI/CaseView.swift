@@ -102,8 +102,9 @@ struct AlbumArt3D: View {
             }
             // CD or Vinyl chosen for every item: an item with no saved case of that kind gets one made from its cover
             let forced = !ignoreFlat && (still ? !prefs.tileOwn(ref.id) : !prefs.hasOwn(ref.id))
-            if sc == nil && shownFmt == .vinyl && !forced { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD
-            if sc == nil && forced { sc = await CaseModels.shared.made(ref, shownFmt, art: art) }
+            // no saved vinyl: one made from the cover, its back the CD's back cover (owner, Dec 7: pushed digital albums
+            // with no vinyl showed no vinyl on the page or in the island)
+            if sc == nil && (forced || shownFmt == .vinyl) { sc = await CaseModels.shared.made(ref, shownFmt, art: art) }
             scene = sc
         }
     }

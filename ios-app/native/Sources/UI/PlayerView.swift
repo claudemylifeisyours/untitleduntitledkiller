@@ -155,7 +155,7 @@ struct PlayerView: View {
         async let cd = CaseModels.shared.scene(ref, .cd)
         async let vin = CaseModels.shared.scene(ref, .vinyl)
         let (c, v) = await (cd, vin)
-        hasCD = c != nil; hasVinyl = v != nil
+        hasCD = c != nil; hasVinyl = v != nil || item?.art != nil // no saved vinyl: one made from the cover (owner, Dec 7)
         // the pick stays for the next song (it went back to CD on each new song, owner); where the album hasn't got it,
         // its own main format
         switch chosenFmt {

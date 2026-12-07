@@ -77,7 +77,10 @@ import GLTFKit2
         if img == nil { img = await CoverCache.shared.disk(ck) }
         if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
         guard let img else { return nil }
-        let s = f == .vinyl ? Self.sleeve(img) : Self.jewel(img)
+        // a made vinyl's back: the saved CD's back cover, else the cover in a gradient (owner, Dec 7)
+        var back: Any? = nil
+        if f == .vinyl, let cd = await scene(ref, .cd) { back = Self.backCover(cd) }
+        let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img)) : Self.jewel(img)
         cache[k] = s; order.removeAll { $0 == k }; order.append(k)
         if order.count > Self.keep { cache[order.removeFirst()] = nil }
         return s
@@ -106,7 +109,31 @@ import GLTFKit2
         s.rootNode.addChildNode(root); return s
     }
     /// A record sleeve with the cover on both sides and the black record half out to the right, its label the cover.
-    private static func sleeve(_ img: UIImage) -> SCNScene {
+    /// The back cover of a saved CD: the textured part that sits furthest back (most negative z), as its texture.
+    private static func backCover(_ cd: SCNScene) -> Any? {
+        var best: (z: Float, c: Any)? = nil
+        cd.rootNode.enumerateChildNodes { n, _ in
+            guard let g = n.geometry, n.name != "Lid", let c = g.firstMaterial?.diffuse.contents, c is UIImage || c is CGImage || c is URL || c is String else { return }
+            let (lo, hi) = n.boundingBox
+            guard hi.x - lo.x > 0.001, hi.y - lo.y > 0.001 else { return }
+            let z: Float = n.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), to: nil).z
+            if best == nil || z < best!.z { best = (z, c) }
+        }
+        return best?.c
+    }
+    /// The cover under a dark gradient: the back of a made vinyl when the album has no back cover.
+    static func gradient(_ img: UIImage) -> UIImage {
+        let r = CGRect(x: 0, y: 0, width: 512, height: 512)
+        return UIGraphicsImageRenderer(size: r.size).image { ctx in
+            img.draw(in: r)
+            let cs = CGColorSpaceCreateDeviceRGB()
+            let cols = [UIColor.black.withAlphaComponent(0.15).cgColor, UIColor.black.withAlphaComponent(0.8).cgColor] as CFArray
+            if let gr = CGGradient(colorsSpace: cs, colors: cols, locations: [0, 1]) {
+                ctx.cgContext.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: r.height), options: [])
+            }
+        }
+    }
+    private static func sleeve(_ img: UIImage, back backImg: Any) -> SCNScene {
         let s = SCNScene(), root = SCNNode()
         let disc = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.01))
         // the normal black vinyl, grooves and sheen drawn in (the desktop's record), unlit so the lights never turn it grey
@@ -122,7 +149,7 @@ import GLTFKit2
         label.eulerAngles.x = .pi / 2; record.addChildNode(label)
         let jacket = box(1.0, 1.0, 0.016, UIColor(white: 0.9, alpha: 1)); jacket.name = "Jacket"; root.addChildNode(jacket)
         let front = plane(1.0, 1.0, img); front.position = SCNVector3(0, 0, 0.0085); root.addChildNode(front)
-        let back = plane(1.0, 1.0, img); back.position = SCNVector3(0, 0, -0.0085); back.eulerAngles.y = .pi; root.addChildNode(back)
+        let back = plane(1.0, 1.0, backImg); back.position = SCNVector3(0, 0, -0.0085); back.eulerAngles.y = .pi; root.addChildNode(back)
         s.rootNode.addChildNode(root); return s
     }
 
