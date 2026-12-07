@@ -42,10 +42,10 @@ struct EditorView: View {
                 case .ready:
                     ScrollView {
                         VStack(spacing: 14) {
+                            // the editor is trimming and speed and pitch only (owner, Dec 7); the stem splitter comes later
                             transport
                             lane
                             trimCard
-                            splitCard
                             keyTempoCard
                         }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 20)
                     }
@@ -92,19 +92,6 @@ struct EditorView: View {
                     Text(edT(m.head)).font(.compass(24, .bold).monospacedDigit()).foregroundStyle(t.ink)
                     LCD(text: "of " + edT(m.dur), size: 13)
                 }
-                Spacer(minLength: 0)
-            }
-            HStack(spacing: 8) {
-                Text("Zoom").font(.compass(13, .bold)).foregroundStyle(t.ink3)
-                Button { m.zoom(2) } label: { Image(systemName: "minus").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Zoom out")
-                Button { m.zoom(0.5) } label: { Image(systemName: "plus").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Zoom in")
-                Button("Fit") { m.fit() }.buttonStyle(.key)
-                Button("Selection") { m.zoomSelection() }.buttonStyle(.key)
-                Spacer(minLength: 0)
-            }
-            // its own row, so the rows above fit a 375-point screen
-            HStack {
-                Button("Auto-trim silence") { m.autoTrim() }.buttonStyle(.key).disabled(m.busy != nil)
                 Spacer(minLength: 0)
             }
         }
@@ -203,7 +190,7 @@ struct EditorView: View {
     }
 
     private var keyTempoCard: some View {
-        card("Key and tempo", hint: m.linked ? "Linked: pitch and speed change together, like a record." : "Unlinked: pitch and tempo each change on their own (time stretch).") {
+        card("Speed and pitch", hint: m.linked ? "Linked: pitch and speed change together, like a record." : "Unlinked: speed and pitch each change on their own.") {
             Button { m.setKT(linked: !m.linked) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "link").font(.system(size: 15, weight: .bold))
@@ -214,16 +201,8 @@ struct EditorView: View {
             }.buttonStyle(.key).accessibilityValue(m.linked ? "On" : "Off")
             sliderRow("Pitch (semitones)", value: Binding(get: { m.semi }, set: { m.setKT(semi: $0) }), range: -12...12, step: m.linked ? 0.1 : 1,
                       shown: (m.semi > 0.00005 ? "+" : "") + edNum(m.semi, 2)) { m.setKT(semi: 0) }
-            sliderRow("Tempo (%)", value: Binding(get: { m.tempo * 100 }, set: { m.setKT(tempo: $0 / 100) }), range: 50...200, step: 0.5,
+            sliderRow("Speed (%)", value: Binding(get: { m.tempo * 100 }, set: { m.setKT(tempo: $0 / 100) }), range: 50...200, step: 0.5,
                       shown: edNum(m.tempo * 100, 2) + " %") { m.setKT(tempo: 1) }
-            if let bpm = m.bpm, bpm > 0 {
-                HStack(alignment: .bottom, spacing: 10) {
-                    EditorNumberField(label: "Target BPM (now " + edNum(bpm, 2) + ")", value: bpm * m.tempo) { v in
-                        if v >= bpm * 0.5 && v <= bpm * 2 { m.setKT(tempo: v / bpm) } else { m.say("Choose a tempo from \(edNum(bpm * 0.5, 1)) to \(edNum(bpm * 2, 1)) BPM.") }
-                    }
-                    Button("Reset") { m.setKT(tempo: 1) }.buttonStyle(.key)
-                }
-            }
         }
     }
 
@@ -441,7 +420,7 @@ private struct EditorNumberField: View {
     var dirty: Bool { changed || !splits.isEmpty }
     var statusText: String {
         changed ? "Play to listen. Save renders the result and adds it as a new version."
-                : "Nothing to save yet. Trim, or change key or tempo."
+                : "Nothing to save yet. Trim, or change the speed or pitch."
     }
 
     // MARK: open and close
