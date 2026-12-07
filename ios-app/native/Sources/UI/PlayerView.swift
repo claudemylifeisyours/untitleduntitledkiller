@@ -14,6 +14,8 @@ struct PlayerView: View {
     @EnvironmentObject private var p: Player
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
+    @ObservedObject private var hub = Hub.shared // Compass Connect: another device may be the one playing
+    @State private var devicesOpen = false
     @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
     @State private var fmt: Fmt = .cd
     @AppStorage("player.fmt") private var chosenFmt = "" // CD, art or vinyl as last picked: kept from song to song (owner)
@@ -33,6 +35,9 @@ struct PlayerView: View {
     enum Sheet: String, Identifiable { case queue, notes, comments; var id: String { rawValue } }
 
     private var item: QueueItem? { p.current }
+    private var shownTitle: String { hub.remote?.state.title ?? item?.title ?? "" }
+    private var shownArtist: String { hub.remote?.state.artist ?? item?.artist ?? "" }
+    private var shownPlaying: Bool { hub.remote.map { !$0.state.paused } ?? p.playing }
     private var track: Track? { item?.trackId.flatMap(lib.track) }
     private var col: Col? { item?.colId.flatMap(lib.col) }
     private var ref: AlbumRef? {
@@ -51,6 +56,8 @@ struct PlayerView: View {
         }
         .foregroundStyle(t.ink)
         .overlay(alignment: .top) { if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).island(14).padding(.top, 60).transition(.opacity) } }
+        .onChange(of: hub.toast) { _, m in if let m { show(m) } }
+        .sheet(isPresented: $devicesOpen) { DevicesSheet().compassSheet() }
         .touchWatch { wake() } // any touch wakes the controls; a SwiftUI drag here held back scrolls and sliders
         .task(id: item?.id) { await findCases() }
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); if awake, Date().timeIntervalSince(touched) > 3.5 { withAnimation(.easeOut(duration: 0.6)) { awake = false } } } }
@@ -88,9 +95,12 @@ struct PlayerView: View {
             // the song and artist under the album (owner)
             ZStack(alignment: .trailing) {
                 VStack(spacing: 3) {
-                    (Text(item?.title ?? "") + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
+                    (Text(shownTitle) + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
                         .font(.compass(21, .bold)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                    Text(item?.artist ?? "").font(.compass(16)).foregroundStyle(t.ink3).lineLimit(2)
+                    Text(shownArtist).font(.compass(16)).foregroundStyle(t.ink3).lineLimit(2)
+                    if let r = hub.remote {
+                        Label("Playing on " + r.device.name, systemImage: "hifispeaker.2").font(.compass(15, .bold)).foregroundStyle(t.ink).lineLimit(1).padding(.top, 2)
+                    }
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40)
                 if track != nil {
@@ -100,8 +110,20 @@ struct PlayerView: View {
             }.padding(.top, 16)
 
             VStack(spacing: 6) {
-                Scrubber(progress: p.duration > 0 ? p.time / p.duration : 0, height: 4, knob: 14) { p.seek($0 * p.duration) }
-                LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
+                if let r = hub.remote {
+                    // the other device's place, moved on a second at a time between its reports
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let pos: Double = hub.position(r.state)
+                        let dur: Double = r.state.duration
+                        VStack(spacing: 6) {
+                            Scrubber(progress: dur > 0 ? pos / dur : 0, height: 4, knob: 14) { _ = hub.drive(.seek($0 * dur)) }
+                            LCD(text: clock(pos) + " / " + clock(dur), size: 14)
+                        }
+                    }
+                } else {
+                    Scrubber(progress: p.duration > 0 ? p.time / p.duration : 0, height: 4, knob: 14) { p.seek($0 * p.duration) }
+                    LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
+                }
             }.padding(.top, 20)
 
             HStack(spacing: 0) {
@@ -112,7 +134,7 @@ struct PlayerView: View {
                 Spacer()
                 Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
                 Spacer()
-                Button { p.toggle() } label: { if p.waiting { ProgressView() } else { PlayPauseIcon(playing: p.playing, font: .system(size: 30)) } }.buttonStyle(.key(76, silver: true))
+                Button { p.toggle() } label: { if p.waiting && hub.remote == nil { ProgressView() } else { PlayPauseIcon(playing: shownPlaying, font: .system(size: 30)) } }.buttonStyle(.key(76, silver: true))
                 Spacer()
                 Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
                 Spacer()
@@ -247,6 +269,14 @@ struct PlayerView: View {
             }
             .padding(5).compassSurface(Capsule(), theme: t, fill: t.panel)
             Spacer(minLength: 0)
+            if !lib.guest {
+                // Compass Connect: pick the device that plays (the web app's devices key)
+                Button { devicesOpen = true } label: {
+                    Image(systemName: "hifispeaker.2").font(.system(size: 20, weight: .semibold)).foregroundStyle(hub.remote == nil ? t.ink3 : t.ink).frame(width: 50, height: 50)
+                }
+                .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
+                .accessibilityLabel("Devices")
+            }
             if !lib.guest, let d = track?.daw { // Compass Connect: not without an account
                 Button { openDAW(d) } label: {
                     // the DAW's own icon when the app has it (the FL Studio logo, as on the desktop), else its initials
@@ -459,5 +489,69 @@ struct CoverSwipe: View {
         Cover(url: u).aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+    }
+}
+
+/// Compass Connect: the account's online devices; tap one to play there, or This iPhone to take playback back.
+struct DevicesSheet: View {
+    @ObservedObject private var hub = Hub.shared
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+
+    private var others: [Hub.Device] { hub.devices.filter { $0.online && $0.canPlay && $0.sync } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Play on").font(.compass(22, .bold)).foregroundStyle(t.ink)
+            // Playback sync can be switched here at any time (owner, Dec 7)
+            Toggle(isOn: Binding<Bool>(get: { hub.syncOn }, set: { hub.setSync($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Playback sync").font(.compass(17, .bold)).foregroundStyle(t.ink)
+                    Text(hub.sessionOff ? "Off until you close the app" : "See and control what your devices play").font(.compass(14)).foregroundStyle(t.ink3)
+                }
+            }.tint(t.accent)
+            if hub.syncOn {
+                row("iphone", "This iPhone", "Phone", hub.remote == nil) { Task { await hub.transfer(to: nil) }; dismiss() }
+                ForEach(others) { d in
+                    row(icon(d), d.name, d.label, hub.remote?.device.id == d.id) { Task { await hub.transfer(to: d) }; dismiss() }
+                }
+                if others.isEmpty {
+                    Text("No other device is online. Open Compass Music Player on another device signed in to this account.").font(.compass(16)).foregroundStyle(t.ink3)
+                }
+            } else {
+                Text("Playback sync is off: this iPhone plays on its own.").font(.compass(16)).foregroundStyle(t.ink3)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(t.ground.ignoresSafeArea())
+        .task { await hub.refresh() }
+    }
+
+    private func icon(_ d: Hub.Device) -> String {
+        switch d.kind {
+        case "desktop": return "desktopcomputer"
+        case "phone": return "iphone"
+        case "tv": return "tv"
+        default: return "globe"
+        }
+    }
+
+    private func row(_ sym: String, _ name: String, _ label: String, _ on: Bool, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            HStack(spacing: 14) {
+                Image(systemName: sym).font(.system(size: 22, weight: .semibold)).frame(width: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.compass(17, .bold)).lineLimit(1)
+                    Text(label).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if on { Image(systemName: "checkmark").font(.system(size: 17, weight: .bold)) }
+            }
+            .foregroundStyle(t.ink).padding(.horizontal, 16).frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).compassSurface(RoundedRectangle(cornerRadius: 18, style: .continuous), theme: t, fill: t.panel)
+        .accessibilityLabel(name + (on ? ", playing here" : ""))
     }
 }
