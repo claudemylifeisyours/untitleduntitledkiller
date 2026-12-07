@@ -11,6 +11,8 @@ struct SendInMessagesSheet: View {
     var what: String
     /// a song: the song itself goes too, as an encrypted audio file that plays in the chat (owner: "Both")
     var song: Track? = nil
+    /// a song of a bought Store album: only its 30-second preview goes, with the Store link (text is not sent)
+    var preview: (Owned, Int, String)? = nil
     @ObservedObject private var store = MessagesStore.shared
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
@@ -86,8 +88,8 @@ struct SendInMessagesSheet: View {
         Task {
             do {
                 let id = try await store.startChat(with: h)
-                // a digital album's song: no full-listen link, only its preview (sendSong)
-                if (song.map { MessagesStore.digital($0) } ?? nil) == nil { try await store.send(text, to: id) }
+                if let (o, n, f) = preview { store.sendPreview(o, n: n, file: f, to: id) }
+                else { try await store.send(text, to: id) }
                 if let s = song { store.sendSong(s, to: id) }
                 busy = "Sent to \(at)."
                 try? await Task.sleep(for: .seconds(0.8)); dismiss()

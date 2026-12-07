@@ -401,6 +401,7 @@ struct OwnedSongMenu: View {
     var o: Owned
     var n: Int
     var file: String
+    @State private var sending = false
     @EnvironmentObject private var offline: Offline
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
@@ -418,9 +419,11 @@ struct OwnedSongMenu: View {
             MenuGroup(rows: (offline.has(key) ? [] : [
                 MenuRow(sym: "arrow.down.circle", title: "Download") { Task { if let u = try? await it.resolve() { try? await offline.save(key, from: u) } } }]) + [
                 MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([it]); dismiss() },
-                MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([it]); dismiss() }])
+                MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([it]); dismiss() },
+                MenuRow(sym: "bubble.left.and.bubble.right", title: "Send a preview in Messages") { sending = true }])
             MenuGroup(rows: [MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Change version", soon: true), MenuRow(sym: "info.circle", title: "Details", soon: true)])
         }.presentationDetents([.medium, .large])
+        .sheet(isPresented: $sending) { SendInMessagesSheet(text: "", what: "a preview of " + o.songTitle(file), preview: (o, n, file)).compassSheet() }
     }
 }
 
