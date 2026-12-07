@@ -65,6 +65,60 @@ import GLTFKit2
         return s
     }
 
+    /// A case the app makes from the cover art, for an item with no saved case when CD or Vinyl is chosen for every
+    /// item (owner: "force CD and vinyl even on projects that don't have them"): a jewel case, or a sleeve with its
+    /// record half out. Kept in memory like a real case.
+    func made(_ ref: AlbumRef, _ f: Fmt, art: URL?) async -> SCNScene? {
+        let k = key(ref, f) + "|made"
+        if let s = cache[k] { return s }
+        guard let u = art else { return nil }
+        let ck = CoverCache.key(u)
+        var img = CoverCache.shared.memory(ck)
+        if img == nil { img = await CoverCache.shared.disk(ck) }
+        if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
+        guard let img else { return nil }
+        let s = f == .vinyl ? Self.sleeve(img) : Self.jewel(img)
+        cache[k] = s; order.removeAll { $0 == k }; order.append(k)
+        if order.count > Self.keep { cache[order.removeFirst()] = nil }
+        return s
+    }
+    func madeCached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? { cache[key(ref, f) + "|made"] }
+
+    private static func plane(_ w: CGFloat, _ h: CGFloat, _ c: Any) -> SCNNode {
+        let g = SCNPlane(width: w, height: h); let m = SCNMaterial(); m.diffuse.contents = c; m.lightingModel = .constant
+        m.isDoubleSided = false; g.materials = [m]; return SCNNode(geometry: g)
+    }
+    private static func box(_ w: CGFloat, _ h: CGFloat, _ l: CGFloat, _ c: UIColor, clear: Bool = false) -> SCNNode {
+        let g = SCNBox(width: w, height: h, length: l, chamferRadius: min(w, h, l) * 0.08)
+        let m = SCNMaterial(); m.diffuse.contents = c
+        if clear { m.blendMode = .alpha; m.transparency = 0.05; m.writesToDepthBuffer = false; m.specular.intensity = 0 }
+        g.materials = [m]; return SCNNode(geometry: g)
+    }
+    /// A CD jewel case (142 × 125 mm): the cover behind clear plastic, a dark spine hinge on the left, the cover on the back too.
+    private static func jewel(_ img: UIImage) -> SCNScene {
+        let s = SCNScene(), root = SCNNode()
+        let W: CGFloat = 1.42, H: CGFloat = 1.25, D: CGFloat = 0.1
+        root.addChildNode(box(W, H, D * 0.6, UIColor(white: 0.08, alpha: 1)))           // the tray
+        let front = plane(1.2, 1.2, img); front.position = SCNVector3(Float(W / 2 - 0.62), 0, Float(D / 2 + 0.002)); root.addChildNode(front)
+        let back = plane(1.2, 1.2, img); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
+        let spine = box(0.16, H, D, UIColor(white: 0.12, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.08), 0, 0); root.addChildNode(spine)
+        root.addChildNode(box(W, H, D + 0.01, .white, clear: true))                     // the clear case over it all
+        s.rootNode.addChildNode(root); return s
+    }
+    /// A record sleeve with the cover on both sides and the black record half out to the right, its label the cover.
+    private static func sleeve(_ img: UIImage) -> SCNScene {
+        let s = SCNScene(), root = SCNNode()
+        let disc = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.01))
+        disc.geometry!.firstMaterial!.diffuse.contents = UIColor(white: 0.04, alpha: 1); disc.geometry!.firstMaterial!.specular.contents = UIColor(white: 0.5, alpha: 1)
+        disc.eulerAngles.x = .pi / 2; disc.position = SCNVector3(0.32, 0, -0.012); root.addChildNode(disc)
+        let label = plane(0.32, 0.32, img); label.geometry = SCNCylinder(radius: 0.16, height: 0.012); label.geometry!.firstMaterial = { let m = SCNMaterial(); m.diffuse.contents = img; m.lightingModel = .constant; return m }()
+        label.eulerAngles.x = .pi / 2; label.position = SCNVector3(0.32, 0, -0.012); root.addChildNode(label)
+        root.addChildNode(box(1.0, 1.0, 0.016, UIColor(white: 0.9, alpha: 1)))
+        let front = plane(1.0, 1.0, img); front.position = SCNVector3(0, 0, 0.0085); root.addChildNode(front)
+        let back = plane(1.0, 1.0, img); back.position = SCNVector3(0, 0, -0.0085); back.eulerAngles.y = .pi; root.addChildNode(back)
+        s.rootNode.addChildNode(root); return s
+    }
+
     private func key(_ ref: AlbumRef, _ f: Fmt) -> String { ref.id + "|" + f.rawValue }
 
     /// The .glb, kept on the phone (Caches) so it is fetched once. Stale after a week; a new vinyl3d stamp fetches it again.

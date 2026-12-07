@@ -58,11 +58,14 @@ struct AlbumArt3D: View {
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
-        .task(id: ref.id + shownFmt.rawValue) {
-            if let c = CaseModels.shared.cached(ref, shownFmt) { if scene !== c { scene = c }; return }
+        .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "")) {
+            if let c = CaseModels.shared.cached(ref, shownFmt) ?? CaseModels.shared.madeCached(ref, shownFmt) { if scene !== c { scene = c }; return }
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
-            if sc == nil && shownFmt == .vinyl { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD
+            // CD or Vinyl chosen for every item: an item with no saved case of that kind gets one made from its cover
+            let forced = !ignoreFlat && (prefs.global == .cd || prefs.global == .vinyl)
+            if sc == nil && shownFmt == .vinyl && !forced { sc = await CaseModels.shared.scene(ref, .cd) } // no vinyl made: the CD
+            if sc == nil && forced { sc = await CaseModels.shared.made(ref, shownFmt, art: art) }
             scene = sc
         }
     }
