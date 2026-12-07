@@ -36,23 +36,39 @@ struct StorageView: View {
     }
 
     private var rows: [Row] {
-        lib.cloud.cols.filter { !$0.isFolder }.map { c in
+        // in steps: one long chain took the compiler too long to type-check (Intel Macs)
+        let all: [Row] = lib.cloud.cols.filter { !$0.isFolder }.map { (c: Col) -> Row in
             let ids = c.tracks + c.cuts + c.inst
             var keys: [String] = []
             for id in ids { keys.append(id); if let tr = lib.track(id) { keys += tr.versions.map(\.id) } }
             keys = Array(Set(keys))
             let songs = ids.compactMap(lib.track)
             let inCloud: (String) -> Bool = { cloud[$0] != nil }
-            let cb = keys.reduce(Int64(0)) { $0 + (cloud[$1] ?? 0) + (cloud["s:" + $1] ?? 0) } + c.covers.reduce(Int64(0)) { $0 + (cloud["art:" + $1.id] ?? 0) }
-            let pb = keys.reduce(Int64(0)) { $0 + (phone[$1] ?? 0) }
-            return Row(c: c, keys: keys, cloudBytes: cb, phoneBytes: pb,
-                       up: songs.filter { inCloud($0.fileKey) }.count,
-                       here: songs.filter { phone[$0.fileKey] != nil }.count,
-                       notBacked: songs.filter { phone[$0.fileKey] != nil && !inCloud($0.fileKey) && (lib.guest || local.contains($0.fileKey)) }.count,
-                       removable: keys.filter { offline.has($0) && inCloud($0) })
+            var cb: Int64 = 0
+            for k in keys { cb += (cloud[k] ?? 0) + (cloud["s:" + k] ?? 0) }
+            for cv in c.covers { cb += cloud["art:" + cv.id] ?? 0 }
+            var pb: Int64 = 0
+            for k in keys { pb += phone[k] ?? 0 }
+            let up: Int = songs.filter { inCloud($0.fileKey) }.count
+            let here: Int = songs.filter { phone[$0.fileKey] != nil }.count
+            let notBacked: Int = songs.filter { (t: Track) -> Bool in
+                guard phone[t.fileKey] != nil, !inCloud(t.fileKey) else { return false }
+                return lib.guest || local.contains(t.fileKey)
+            }.count
+            let removable: [String] = keys.filter { offline.has($0) && inCloud($0) }
+            return Row(c: c, keys: keys, cloudBytes: cb, phoneBytes: pb, up: up, here: here, notBacked: notBacked, removable: removable)
         }
-        .filter { filter == .all ? ($0.cloudBytes + $0.phoneBytes > 0 || !$0.keys.isEmpty) : filter == .phone ? $0.phoneBytes > 0 : $0.notBacked > 0 }
-        .sorted { ($0.cloudBytes + $0.phoneBytes, $1.c.name) > ($1.cloudBytes + $1.phoneBytes, $0.c.name) }
+        let shown: [Row] = all.filter { (r: Row) -> Bool in
+            switch filter {
+            case .all: return r.cloudBytes + r.phoneBytes > 0 || !r.keys.isEmpty
+            case .phone: return r.phoneBytes > 0
+            default: return r.notBacked > 0
+            }
+        }
+        return shown.sorted { (a: Row, b: Row) -> Bool in
+            let sa = a.cloudBytes + a.phoneBytes, sb = b.cloudBytes + b.phoneBytes
+            return sa != sb ? sa > sb : a.c.name < b.c.name
+        }
     }
     private var phoneTotal: Int64 { phone.values.reduce(0, +) + covers }
 
