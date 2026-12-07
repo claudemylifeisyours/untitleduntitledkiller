@@ -319,7 +319,10 @@ struct MiniPlayer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GeometryReader { g in Color.clear.onAppear { nameFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameFrame = f } })
             // always the zoomed waveform: the song slides under a fixed needle in the middle, with the time over it (owner's reference)
-            ZoomWave(peaks: p.peaks, time: scrubAt ?? p.time, duration: p.duration, window: window)
+            // drawn every frame while playing, from the player's own clock (owner: it moved at about 2 frames a second)
+            TimelineView(.animation(minimumInterval: nil, paused: !p.playing || scrubbing)) { _ in
+                ZoomWave(peaks: p.peaks, time: scrubAt ?? (p.playing ? p.liveTime : p.time), duration: p.duration, window: window)
+            }
                 .frame(width: 150, height: 34)
                 // the needle: inside the waveform at rest; while it turns, taller, with the time over it (owner's recording)
                 .overlay { Rectangle().fill(t.accent).frame(width: scrubbing ? 3 : 2, height: scrubbing ? 62 : 34).offset(y: scrubbing ? -6 : 0).allowsHitTesting(false) }
@@ -361,19 +364,24 @@ struct ZoomWave: View {
     @Environment(\.theme) private var t
     var body: some View {
         Canvas { ctx, size in
-            let pps = size.width / window, step: CGFloat = 3.2
-            var x: CGFloat = 0
-            while x < size.width {
-                let at = time + Double(x - size.width / 2) / pps
-                if at >= 0 && at <= duration && duration > 0 {
-                    let v: Float = peaks.isEmpty ? 0.18 : peaks[min(peaks.count - 1, max(0, Int(at / duration * Double(peaks.count))))]
-                    let h = max(2, CGFloat(v) * size.height * 0.92)
-                    ctx.fill(Path(roundedRect: CGRect(x: x, y: (size.height - h) / 2, width: 2, height: h), cornerRadius: 1),
+            // the bars belong to the song, not to the screen: each stands for a fixed slice of time, so they glide past
+            // the needle instead of flickering (owner: more detail)
+            let pps = size.width / window, step: CGFloat = 2.6, dt = Double(step) / pps
+            guard duration > 0 else { return }
+            let first = floor((time - window / 2) / dt), last = ceil((time + window / 2) / dt)
+            var k = first
+            while k <= last {
+                let at = k * dt, x = size.width / 2 + CGFloat(at - time) * pps
+                if at >= 0 && at <= duration {
+                    let f = at / duration * Double(max(1, peaks.count - 1)), i = Int(f), w = Float(f - Double(i))
+                    let v: Float = peaks.isEmpty ? 0.18 : peaks[min(peaks.count - 1, i)] * (1 - w) + peaks[min(peaks.count - 1, i + 1)] * w
+                    let h = max(2, CGFloat(v) * size.height * 0.94)
+                    ctx.fill(Path(roundedRect: CGRect(x: x - 0.8, y: (size.height - h) / 2, width: 1.6, height: h), cornerRadius: 0.8),
                              with: .color(at <= time ? t.ink : t.ink.opacity(0.3)))
-                } else if at > duration && duration > 0 {
-                    ctx.fill(Path(CGRect(x: x, y: size.height / 2 - 0.5, width: 2, height: 1)), with: .color(t.ink.opacity(0.25)))
+                } else if at > duration {
+                    ctx.fill(Path(CGRect(x: x - 0.8, y: size.height / 2 - 0.5, width: 1.6, height: 1)), with: .color(t.ink.opacity(0.25)))
                 }
-                x += step
+                k += 1
             }
         }
     }

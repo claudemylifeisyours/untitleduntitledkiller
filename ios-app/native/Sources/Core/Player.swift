@@ -42,6 +42,8 @@ struct QueueItem: Identifiable, Equatable {
 
     /// A queue player: the next song waits behind the one playing, so it starts with no gap (owner: gapless playback).
     private let av = AVQueuePlayer()
+    /// Where the song is this instant (the published time ticks four times a second; the island's waveform moves every frame).
+    var liveTime: Double { let s = CMTimeGetSeconds(av.currentTime()); return s.isFinite ? s : time }
     /// The next song, already loaded behind this one: its place in the queue and its id.
     private var pre: (index: Int, id: String, item: AVPlayerItem)?
     private var preTask: Task<Void, Never>?
@@ -366,7 +368,7 @@ struct QueueItem: Identifiable, Equatable {
             let dst = FileManager.default.temporaryDirectory.appendingPathComponent("peaks-" + UUID().uuidString + "." + ext)
             try? FileManager.default.moveItem(at: tmp, to: dst); local = dst
         }
-        let p = Waveform.peaks(of: local, count: 160)
+        let p = Waveform.peaks(of: local, count: 1600) // fine enough for the island's zoomed waveform (owner: more detail)
         if !url.isFileURL { try? FileManager.default.removeItem(at: local) }
         if !p.isEmpty { Self.storePeaks(p, id) }
         await MainActor.run { if !p.isEmpty { Self.peakCache[id] = p }; if self.current?.id == id { self.peaks = p } }
@@ -393,7 +395,7 @@ struct QueueItem: Identifiable, Equatable {
         return d
     }
     nonisolated private static func peakFile(_ id: String) -> URL {
-        peakDir.appendingPathComponent(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? String(id.hashValue)).appendingPathExtension("bin")
+        peakDir.appendingPathComponent((id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? String(id.hashValue)) + "-1600").appendingPathExtension("bin")
     }
     nonisolated private static func storePeaks(_ p: [Float], _ id: String) {
         let d = p.withUnsafeBufferPointer { Data(buffer: $0) }
