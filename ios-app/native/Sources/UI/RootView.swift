@@ -371,12 +371,14 @@ struct ZoomWave: View {
             let first = floor((time - window / 2) / dt), last = ceil((time + window / 2) / dt)
             var k = first
             while k <= last {
-                let at = k * dt, x = size.width / 2 + CGFloat(at - time) * pps
+                let at: Double = k * dt
+                let x: CGFloat = size.width * 0.5 + CGFloat(at - time) * pps
                 if at >= 0 && at <= duration {
                     let f = at / duration * Double(max(1, peaks.count - 1)), i = Int(f), w = Float(f - Double(i))
                     let v: Float = peaks.isEmpty ? 0.18 : peaks[min(peaks.count - 1, i)] * (1 - w) + peaks[min(peaks.count - 1, i + 1)] * w
-                    let h = max(2, CGFloat(v) * size.height * 0.94)
-                    ctx.fill(Path(roundedRect: CGRect(x: x - 0.8, y: (size.height - h) / 2, width: 1.6, height: h), cornerRadius: 0.8),
+                    let h: CGFloat = max(2, CGFloat(v) * size.height * 0.94)
+                    let top: CGFloat = (size.height - h) * 0.5
+                    ctx.fill(Path(roundedRect: CGRect(x: x - 0.8, y: top, width: 1.6, height: h), cornerRadius: 0.8),
                              with: .color(at <= time ? t.ink : t.ink.opacity(0.3)))
                 } else if at > duration {
                     ctx.fill(Path(CGRect(x: x - 0.8, y: size.height / 2 - 0.5, width: 1.6, height: 1)), with: .color(t.ink.opacity(0.25)))
