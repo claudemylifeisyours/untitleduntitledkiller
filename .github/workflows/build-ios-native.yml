@@ -198,7 +198,7 @@ jobs:
           for mode in dark light; do
             [ $mode = dark ] && D=YES || D=NO
             xcrun simctl ui "$UDID" appearance $mode || true
-            for s in signin setup library player; do
+            for s in signin setup library album project player; do
               xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
               xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoScreen $s
               sleep $([ $s = player ] && echo 9 || echo 6)

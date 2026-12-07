@@ -111,6 +111,7 @@ struct LibraryView: View {
                 if case .folder(let id) = r { FolderView(id: id, open: { path.append($0) }) } else { AlbumView(ref: r) }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .onReceive(NotificationCenter.default.publisher(for: DemoMode.openAlbum)) { n in if let id = n.object as? String { path.append(.col(id)) } } // screenshots only
         }
         .overlay(alignment: .topTrailing) {
             if showCard {

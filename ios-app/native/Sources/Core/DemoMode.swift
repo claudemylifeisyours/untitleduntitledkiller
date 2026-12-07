@@ -5,13 +5,15 @@ import UIKit
 /// launched with `-demo YES`, the app uses its no-account mode with a made-up library of original albums (generated
 /// covers, generated tones), so every screen can be shown in light and dark.
 ///  - `-demoDark YES|NO` picks dark or light.
-///  - `-demoScreen library|player|signin|setup` picks the screen.
+///  - `-demoScreen library|player|signin|setup|album|project` picks the screen (album: a local album's page; project: a project's page).
 /// Nothing here runs in a normal launch.
 @MainActor enum DemoMode {
     static var on: Bool { UserDefaults.standard.bool(forKey: "demo") }
     static var screen: String { UserDefaults.standard.string(forKey: "demoScreen") ?? "library" }
     /// RootView opens the Music Player when this is posted.
     static let openPlayer = Notification.Name("demo.openPlayer")
+    /// LibraryView opens this album or project page (the object is its id) when this is posted.
+    static let openAlbum = Notification.Name("demo.openAlbum")
 
     static func setUp() {
         guard on else { return }
@@ -28,6 +30,10 @@ import UIKit
         }
         Auth.shared.useWithoutAccount()
         seed()
+        if screen == "album" || screen == "project" {
+            let id = screen == "album" ? "demo0album" : "demoproj0"
+            Task { try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: openAlbum, object: id) }
+        }
         if screen == "player" {
             Task {
                 try? await Task.sleep(for: .seconds(1.5))
