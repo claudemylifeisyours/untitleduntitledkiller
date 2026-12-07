@@ -341,7 +341,7 @@ struct ColCard: View {
                   play: { Task { await PlayActions.play(col: c) } }) {
             // the 3D case when it is this project's main cover (its page's 3D key), hovering only (owner)
             if CoverPrefs.shared.shown(AlbumRef.col(c.id).id) != .art {
-                AlbumArt3D(ref: .col(c.id), art: art, still: true)
+                AlbumArt3D(ref: .col(c.id), art: art, still: true).id(prefs.shown(AlbumRef.col(c.id).id)) // a new choice redraws at once
             } else {
                 Cover(url: art, key: c.cover.map { "art:" + $0 })
             }
@@ -404,7 +404,7 @@ struct OwnedCard: View {
                   playMatch: { $0.release == o.release },
                   play: { PlayActions.play(owned: o) }) {
                     // the 3D case when it is this album's main cover, hovering only (owner)
-                    if CoverPrefs.shared.shown(AlbumRef.owned(o).id) != .art { AlbumArt3D(ref: .owned(o), art: lib.coverURL(o), still: true) }
+                    if CoverPrefs.shared.shown(AlbumRef.owned(o).id) != .art { AlbumArt3D(ref: .owned(o), art: lib.coverURL(o), still: true).id(prefs.shown(AlbumRef.owned(o).id)) }
                     else { Cover(url: lib.coverURL(o)) }
                 } menu: { AlbumMenuButton(ref: .owned(o)) }
     }
