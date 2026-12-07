@@ -113,6 +113,7 @@ struct TrackMenu: View {
     @State private var status = false
     @State private var moveTo = false
     @State private var moving = false
+    @State private var trackScreen = false
     @State private var newFolder: String?
     @State private var addTo = false
     @State private var dupTo = false
@@ -141,6 +142,8 @@ struct TrackMenu: View {
         r.append(MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: vCount, chevron: true) { versions = true })
         r.append(MenuRow(sym: "note.text", title: "Notes", note: written) { notes = true })
         r.append(MenuRow(sym: "info.circle", title: "Details…") { details = true })
+        // the desktop's Track Menu… (owner, Dec 7): the song's own screen of folders
+        r.append(MenuRow(sym: "folder", title: "Track Menu…", chevron: true) { trackScreen = true })
         // Delete in the compact menu too (owner, Dec 7); a whole-song delete waits on the worker's trashTrack op
         if let c = col {
             let id = tr.id
@@ -203,6 +206,7 @@ struct TrackMenu: View {
         .onChange(of: detent) { _, d in withAnimation(.easeOut(duration: 0.2)) { moreOpen = d == .large } }
         .onChange(of: moreOpen) { _, o in if o { detent = .large } }
         .onAppear { if demoMore { moreOpen = true } }
+        .sheet(isPresented: $trackScreen) { TrackMenuScreen(track: tr, col: col).compassSheet().menuDetents() }
         .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }

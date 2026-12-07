@@ -164,6 +164,7 @@ struct Track: Decodable, Identifiable, Hashable {
     var ver: String?
     var from: String?          // who it came from (source tag)
     var instOf: [String]       // this is the instrumental of these songs (linkInst)
+    var altOf: String?         // this is an alternate take of that song (linkAlt)
     var daw: DAW?              // the DAW project it's linked to on the computer (t.links[t.linkDef])
     var src: Source?           // the Untitled / SoundCloud link it was added from
 
@@ -200,6 +201,7 @@ struct Track: Decodable, Identifiable, Hashable {
         from = try? c.decode(String.self, forKey: .from)
         let myId = id
         instOf = ((try? c.decode([String].self, forKey: .instOf)) ?? []).filter { $0 != myId }
+        altOf = (try? c.decode(String.self, forKey: .altOf)).flatMap { $0 == myId ? nil : $0 }
         let links = ((try? c.decode([Lossy<Link>].self, forKey: .links)) ?? []).map(\.value)
         let def = (try? c.decode(Int.self, forKey: .linkDef)) ?? 0
         let picked: Link? = links.indices.contains(def) ? links[def] : (links.first ?? nil)
@@ -208,7 +210,7 @@ struct Track: Decodable, Identifiable, Hashable {
         }
         if let x = try? c.decode(Source.self, forKey: .src), ["soundcloud", "untitled"].contains(x.site), x.url.hasPrefix("https://"), x.url.count <= 500 { src = x }
     }
-    enum K: String, CodingKey { case id, title, artist, ext, dur, size, added, bpm, key, status, lyrics, meta, versions, ver, from, instOf, links, linkDef, src }
+    enum K: String, CodingKey { case id, title, artist, ext, dur, size, added, bpm, key, status, lyrics, meta, versions, ver, from, instOf, altOf, links, linkDef, src }
 }
 
 /// A digital album the person owns (GET /v1/tokens).
