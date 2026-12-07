@@ -86,7 +86,8 @@ struct SendInMessagesSheet: View {
         Task {
             do {
                 let id = try await store.startChat(with: h)
-                try await store.send(text, to: id)
+                // a digital album's song: no full-listen link, only its preview (sendSong)
+                if (song.map { MessagesStore.digital($0) } ?? nil) == nil { try await store.send(text, to: id) }
                 if let s = song { store.sendSong(s, to: id) }
                 busy = "Sent to \(at)."
                 try? await Task.sleep(for: .seconds(0.8)); dismiss()

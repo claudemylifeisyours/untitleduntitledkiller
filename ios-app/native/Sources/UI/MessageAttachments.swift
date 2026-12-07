@@ -297,6 +297,16 @@ extension MessagesStore {
     }
 
     /// A song from the Library: its streaming copy (MP3) when there is one, as the desktop and the phone web app send it.
+    /// A song of a digital album (a project verified as a Store release): its Store page ("" when the release is not
+    /// found among the owned albums), or nil for any other song.
+    static func digital(_ t: Track) -> String? {
+        let lib = Library.shared
+        guard let c = lib.cloud.cols.first(where: { $0.verified && ($0.tracks + $0.cuts + $0.inst).contains(t.id) }) else { return nil }
+        // shortcut: the release is matched by its title; a real release id on the project would be exact
+        guard let o = lib.owned.first(where: { $0.title.caseInsensitiveCompare(c.name) == .orderedSame }) else { return "" }
+        return API.url("/app").absoluteString + "#/album/" + (o.release.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? o.release)
+    }
+
     func sendSong(_ t: Track, to chatId: String) {
         let o = MsgOutgoing(chatId: chatId, label: t.title, symbol: "music.note", progress: nil)
         outgoing[chatId, default: []].append(o)
@@ -312,6 +322,22 @@ extension MessagesStore {
                     if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { throw E2E.Failure("The song could not be downloaded.") }
                     if (resp.mimeType ?? "").contains("mpeg") || u.path.lowercased().hasSuffix(".mp3") { ext = "mp3" }
                     src = tmp
+                }
+                // a song of a digital album never goes whole: a 30-second preview, with its Store link (owner, Dec 7)
+                if let store = Self.digital(t) {
+                    let name = MsgFile.safeName(t.title, "Song") + " (preview).m4a"
+                    let dst = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + name)
+                    let asset = AVURLAsset(url: src)
+                    let len = try await asset.load(.duration).seconds
+                    guard let ex = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else { throw E2E.Failure("The preview could not be made.") }
+                    let from = len > 60 ? min(45, len - 30) : 0 // from a little way in, past the intro
+                    ex.outputURL = dst; ex.outputFileType = .m4a
+                    ex.timeRange = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 600), duration: CMTime(seconds: min(30, len), preferredTimescale: 600))
+                    await ex.export()
+                    guard ex.status == .completed else { throw E2E.Failure("The preview could not be made.") }
+                    let text = "Preview · " + t.title + (t.artist.isEmpty ? "" : " · " + t.artist) + (store.isEmpty ? "" : "\n" + store)
+                    await deliver(.file(dst, name: name, type: "audio/mp4", audio: true, dur: min(30, len)), text: text, oid: o.id, chatId: chatId)
+                    return
                 }
                 let name = MsgFile.safeName(t.title, "Song") + "." + ext
                 let dst = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + name)
