@@ -408,12 +408,14 @@ struct AlbumMenuButton: View {
         Menu {
             // how this item's cover shows: its art, the 3D CD or the vinyl (owner)
             if case .folder = ref {} else {
-                Picker(selection: Binding(get: { CoverPrefs.shared.own(ref.id) }, set: { CoverPrefs.shared.setOwn(ref.id, $0) })) {
-                    Label("Art", systemImage: "photo").tag(CoverPrefs.Mode.art)
-                    Label("CD", systemImage: "opticaldisc").tag(CoverPrefs.Mode.cd)
-                    Label("Vinyl", systemImage: "record.circle").tag(CoverPrefs.Mode.vinyl)
+                // plain buttons, not a Picker: the Picker's rows showed greyed out and could not be chosen (owner)
+                Menu {
+                    ForEach([(CoverPrefs.Mode.art, "Art", "photo"), (.cd, "CD", "opticaldisc"), (.vinyl, "Vinyl", "record.circle")], id: \.0) { m, name, sym in
+                        Button { CoverPrefs.shared.setOwn(ref.id, m) } label: {
+                            Label(name, systemImage: CoverPrefs.shared.own(ref.id) == m ? "checkmark" : sym)
+                        }
+                    }
                 } label: { Label("Cover", systemImage: "square.on.circle") }
-                .pickerStyle(.menu)
             }
             QuickMenuItems(sections: QuickMenu.sections(ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: ref) })
         } label: {

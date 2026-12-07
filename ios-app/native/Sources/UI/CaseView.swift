@@ -85,6 +85,8 @@ struct AlbumArt3D: View {
     func setOwn(_ id: String, _ m: Mode) {
         let d = UserDefaults.standard
         d.set(m == .cd || m == .vinyl, forKey: "cover.3d." + id); d.set(m == .vinyl, forKey: "cover.vinyl." + id)
+        // choosing one item's cover hands covers back to each item's own choice, or the choice would not show
+        if global != .own { global = .own }
         tick += 1
     }
     /// What shows for this item now.
