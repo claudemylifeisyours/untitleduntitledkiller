@@ -97,6 +97,7 @@ struct TrackMenu: View {
     @State private var moveTo = false
     @State private var addTo = false
     @State private var dupTo = false
+    @State private var snippet = false
     @State private var sharing = false
 
     private var tr: Track { lib.track(track.id) ?? track }
@@ -144,6 +145,7 @@ struct TrackMenu: View {
                 MenuRow(sym: "slider.horizontal.3", title: "Edit") { editor = true }])
             MenuGroup(rows: shareRows + [
                 MenuRow(sym: "square.and.arrow.down", title: "Export", note: tr.ext.uppercased()) { export() },
+                ] + (lib.guest ? [] : [MenuRow(sym: "scissors", title: "Snippet…") { snippet = true }]) + [
                 MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
                 MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
                 MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
@@ -163,6 +165,7 @@ struct TrackMenu: View {
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col)).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
+        .sheet(isPresented: $snippet) { SnippetSheet(track: tr, col: col).compassSheet() }
         .sheet(isPresented: $dupTo) { ProjectPicker(title: "Duplicate \(tr.title) into", first: col) { o in duplicate(into: o) }.compassSheet() }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
             guard let c = col else { return }
