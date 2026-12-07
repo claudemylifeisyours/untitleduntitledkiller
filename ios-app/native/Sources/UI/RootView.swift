@@ -128,6 +128,8 @@ struct RootView: View {
         // the song that plays (Crystal: its cover's colours fill the screen)
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openPlayer)) { _ in open() } // screenshots only
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openSettings)) { _ in settings = true } // screenshots only
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openSide)) { _ in side = true } // screenshots only
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openLauncher)) { _ in launcher = true } // screenshots only
         .onReceive(NotificationCenter.default.publisher(for: .compassOpenAlbum)) { _ in close() } // its page shows under the player
         .onReceive(NotificationCenter.default.publisher(for: .compassOpenPlayer)) { _ in open() } // the album page's CD key
         .onReceive(Player.shared.$index) { i in
