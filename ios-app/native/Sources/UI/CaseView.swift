@@ -57,9 +57,12 @@ struct AlbumArt3D: View {
         _threeD = AppStorage(wrappedValue: false, "cover.3d." + ref.id)
         _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + ref.id)
         // a case already in memory shows from the first frame: no flat cover, no fade (owner)
-        let v = UserDefaults.standard.bool(forKey: "cover.vinyl." + ref.id)
-        let f: CaseModels.Fmt = ignoreFlat ? fmt : (v ? .vinyl : .cd)
-        _scene = State(initialValue: CaseModels.shared.cached(ref, f) ?? (f == .vinyl ? CaseModels.shared.cached(ref, .cd) : nil))
+        // the same choice the view will show (the Library's setting or the page's own), and the case made from the cover
+        // when there is no saved one, so opening a page shows the vinyl its card already had (owner: the art flashed first)
+        let m = still ? CoverPrefs.shared.tile(ref.id) : CoverPrefs.shared.shown(ref.id)
+        let f: CaseModels.Fmt = ignoreFlat ? fmt : (m == .cd ? .cd : .vinyl)
+        let c = CaseModels.shared
+        _scene = State(initialValue: c.cached(ref, f) ?? c.madeCached(ref, f) ?? (f == .vinyl && !still ? c.cached(ref, .cd) : nil))
     }
     /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
     /// project loaded its cover again)
