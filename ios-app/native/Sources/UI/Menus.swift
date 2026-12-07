@@ -170,19 +170,18 @@ struct TrackMenu: View {
                 // kept out of More options (owner, Dec 7): Versions and Notes
                 + [MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
                    MenuRow(sym: "note.text", title: "Notes", note: (tr.lyrics ?? "").isEmpty ? nil : "Written") { notes = true },
-                   MenuRow(sym: "info.circle", title: "Details…") { details = true },
-                   MenuRow(sym: "ellipsis.circle", title: moreOpen ? "Fewer options" : "More options") { withAnimation(.easeOut(duration: 0.2)) { moreOpen.toggle() } }],
-                      divider: moreOpen || col != nil)
+                   MenuRow(sym: "info.circle", title: "Details…") { details = true }]
+                // Delete in the compact menu too (owner, Dec 7)
+                + (col.map { c in [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
+                    Task { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); dismiss() } }] } ?? [])
+                + [MenuRow(sym: "ellipsis.circle", title: moreOpen ? "Fewer options" : "More options") { withAnimation(.easeOut(duration: 0.2)) { moreOpen.toggle() } }],
+                      divider: moreOpen)
             if moreOpen {
                 MenuGroup(rows: [
                     MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
                     MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
                     ] + (lib.guest ? [] : makeProjectRows)
-                    + moveRows, divider: col != nil)
-            }
-            if let c = col {
-                MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
-                    Task { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); dismiss() } }], divider: false)
+                    + moveRows, divider: false)
             }
         }
         .presentationDetents([.fraction(0.7), .large], selection: $detent)
