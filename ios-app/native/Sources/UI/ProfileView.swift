@@ -604,7 +604,8 @@ struct ProfileView: View {
                 Text("Artist name: " + a).font(.compass(15)).foregroundStyle(t.ink3)
             }
             if let bio = p?.bio, !bio.isEmpty {
-                Text(bio).font(.compass(16)).foregroundStyle(t.ink).multilineTextAlignment(.center)
+                // links in a bio open (a tester: "link in bios don't direct anywhere")
+                Text(MsgLinkedText.attributed(bio)).font(.compass(16)).foregroundStyle(t.ink).tint(t.accent).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
             if !isMe && otherLimited {
@@ -664,7 +665,7 @@ struct ProfileView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(d.0).font(.compass(15)).foregroundStyle(t.ink3)
                         Spacer(minLength: 8)
-                        Text(d.1).font(.compass(16, .bold)).foregroundStyle(t.ink).multilineTextAlignment(.trailing).textSelection(.enabled)
+                        Text(MsgLinkedText.attributed(d.1)).font(.compass(16, .bold)).foregroundStyle(t.ink).tint(t.accent).multilineTextAlignment(.trailing).textSelection(.enabled)
                     }.padding(.vertical, 11)
                 }
             }

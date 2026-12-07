@@ -355,11 +355,14 @@ struct RecordSheet: View {
     @State private var title = ""
     @State private var busy: String?
     @State private var error: String?
+    @State private var importing = false
     var body: some View {
         NavigationStack {
             VStack(spacing: 22) {
-                Text(clock(rec.time)).font(.compass(54, .bold).monospacedDigit()).foregroundStyle(t.ink)
-                LevelBars(levels: rec.levels).frame(height: 70).padding(.horizontal, 20)
+                // playing back: where it is, of how long (a tester: "it doesn't show a playback")
+                Text(rec.playingBack ? clock(rec.playTime) + " / " + clock(rec.time) : clock(rec.time))
+                    .font(.compass(rec.playingBack ? 40 : 54, .bold).monospacedDigit()).foregroundStyle(t.ink)
+                LevelBars(levels: rec.levels, progress: rec.recording ? nil : (rec.time > 0 ? rec.playTime / rec.time : 0)).frame(height: 70).padding(.horizontal, 20)
                 HStack(spacing: 30) {
                     if rec.file != nil && !rec.recording {
                         Button { rec.togglePlayback() } label: { PlayPauseIcon(playing: rec.playingBack, font: .system(size: 22)) }.buttonStyle(.key(58))
@@ -373,6 +376,11 @@ struct RecordSheet: View {
                     if rec.file != nil && !rec.recording {
                         Button { rec.discard() } label: { Image(systemName: "trash").font(.system(size: 20)) }.buttonStyle(.key(58))
                     }
+                }
+                // memos from Voice Memos (Share › Save to Files) or anywhere in Files go to Demos too (owner, Dec 7)
+                if rec.file == nil && !rec.recording && busy == nil {
+                    Button { importing = true } label: { Label("Add voice memos…", systemImage: "waveform.badge.plus").font(.compass(16, .bold)) }
+                        .buttonStyle(.key).padding(.top, 4)
                 }
                 if rec.file != nil && !rec.recording {
                     Form { Section { TextField("Title", text: $title) } footer: { Text("Saved in Demos in " + project.name + ".").foregroundStyle(t.ink3) }.listRowBackground(t.panel2) }
@@ -392,6 +400,27 @@ struct RecordSheet: View {
             .onAppear { title = "Demo " + Date().formatted(date: .abbreviated, time: .shortened) }
         }
         .interactiveDismissDisabled(rec.recording)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: true) { r in
+            if case .success(let urls) = r { addMemos(urls) }
+        }
+    }
+    /// Each memo into the project's Demos (its Undesignated, marked Demo), named after its file.
+    private func addMemos(_ urls: [URL]) {
+        Task {
+            for (i, u) in urls.enumerated() {
+                busy = urls.count > 1 ? "Adding \(i + 1) of \(urls.count)…" : "Adding the voice memo…"
+                let open = u.startAccessingSecurityScopedResource()
+                defer { if open { u.stopAccessingSecurityScopedResource() } }
+                let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + (u.pathExtension.isEmpty ? "m4a" : u.pathExtension))
+                do {
+                    try FileManager.default.copyItem(at: u, to: tmp)
+                    let dur = (try? await AVURLAsset(url: tmp).load(.duration).seconds) ?? 0
+                    let id = try await lib.addSong(file: tmp, title: u.deletingPathExtension().lastPathComponent, artist: project.artists.first ?? "", dur: dur.isFinite ? dur : 0, to: project.id, place: "cuts")
+                    await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]])
+                } catch { self.error = FeedAPI.message(error, fallback: "A voice memo could not be added. Please try again."); busy = nil; return }
+            }
+            busy = nil; dismiss()
+        }
     }
     private func save() {
         guard let f = rec.file else { return }
@@ -409,13 +438,21 @@ struct RecordSheet: View {
 
 struct LevelBars: View {
     var levels: [Float]
+    /// Recorded (not live): the whole take fits the width, and the part played so far is lit (0…1).
+    var progress: Double? = nil
     @Environment(\.theme) private var t
     var body: some View {
         Canvas { ctx, size in
-            let n = max(1, Int(size.width / 5)), L = levels.suffix(n)
+            let n = max(1, Int(size.width / 5))
+            var L = Array(levels.suffix(n))
+            if progress != nil, levels.count > n { // the whole take, each bar the loudest of its stretch
+                let k = Double(levels.count) / Double(n)
+                L = (0..<n).map { i in levels[Int(Double(i) * k)..<min(levels.count, max(Int(Double(i) * k) + 1, Int(Double(i + 1) * k)))].max() ?? 0 }
+            }
             for (i, v) in L.enumerated() {
                 let h = max(3, CGFloat(v) * size.height), x = size.width - CGFloat(L.count - i) * 5
-                ctx.fill(Path(roundedRect: CGRect(x: x, y: (size.height - h) / 2, width: 3, height: h), cornerRadius: 1.5), with: .color(t.accent))
+                let played = progress.map { Double(i) / Double(max(1, L.count)) < $0 } ?? true
+                ctx.fill(Path(roundedRect: CGRect(x: x, y: (size.height - h) / 2, width: 3, height: h), cornerRadius: 1.5), with: .color(played ? t.accent : t.ink3.opacity(0.45)))
             }
         }
     }
@@ -424,6 +461,7 @@ struct LevelBars: View {
 @MainActor final class Recorder: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var recording = false
     @Published var playingBack = false
+    @Published var playTime: Double = 0
     @Published var time: Double = 0
     @Published var levels: [Float] = []
     @Published var file: URL?
@@ -438,7 +476,8 @@ struct LevelBars: View {
             do {
                 Player.shared.pause()
                 let s = AVAudioSession.sharedInstance()
-                try s.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+                // other sound (a screen recording, another app) is mixed with, not cut or turned down (a tester: "muffled")
+                try s.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
                 try s.setActive(true)
                 discard()
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("rec-" + UUID().uuidString + ".m4a")
@@ -454,21 +493,28 @@ struct LevelBars: View {
         guard let r = rec, recording else { return }
         r.updateMeters(); time = r.currentTime
         levels.append(max(0, min(1, (r.averagePower(forChannel: 0) + 50) / 50)))
-        if levels.count > 400 { levels.removeFirst(levels.count - 400) }
+        if levels.count > 24_000 { levels.removeFirst(levels.count - 24_000) } // 20 minutes
     }
     func stop() {
         rec?.stop(); rec = nil; timer?.invalidate(); timer = nil; recording = false
         try? AVAudioSession.sharedInstance().setCategory(.playback)
     }
     func togglePlayback() {
-        if playingBack { player?.stop(); playingBack = false; return }
+        if playingBack { player?.stop(); playingBack = false; timer?.invalidate(); timer = nil; return }
         guard let f = file, let p = try? AVAudioPlayer(contentsOf: f) else { return }
-        p.delegate = self; p.play(); player = p; playingBack = true
+        // out of the loudspeaker at full sound: left in record mode it came from the earpiece, muffled (a tester)
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .default); try? s.setActive(true)
+        p.delegate = self; p.play(); player = p; playingBack = true; playTime = 0
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in Task { @MainActor in if let self, let p = self.player, self.playingBack { self.playTime = p.currentTime } } }
     }
-    nonisolated func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully: Bool) { Task { @MainActor in self.playingBack = false } }
+    nonisolated func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully: Bool) {
+        Task { @MainActor in self.playingBack = false; self.playTime = 0; self.timer?.invalidate(); self.timer = nil }
+    }
     func discard() {
         if recording { stop() }
-        player?.stop(); playingBack = false
+        player?.stop(); playingBack = false; playTime = 0; timer?.invalidate(); timer = nil
         if let f = file { try? FileManager.default.removeItem(at: f) }
         file = nil; time = 0; levels = []
     }
