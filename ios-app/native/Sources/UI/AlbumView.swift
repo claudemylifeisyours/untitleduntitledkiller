@@ -14,6 +14,9 @@ struct AlbumView: View {
     @State private var ownedMenu: (Int, String)?
     @State private var showMenu = false
     @State private var recording = false
+    /// Search in this page's songs (owner, Dec 7: next to the record key).
+    @State private var findOpen = false
+    @State private var find = ""
     @State private var sharing: Col?
     @State private var openDrawer: String?
     /// The rows, made once and refreshed when the album, its songs or its cover change (not on every render).
@@ -70,6 +73,7 @@ struct AlbumView: View {
                 HStack {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
                     Spacer()
+                    if !rows.isEmpty { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen.toggle(); if !findOpen { find = "" } } } }
                     if let c = col, isProject(c) {
                         // Record lives in projects only (owner): never on albums (digital or local) or the Converted folder
                         // a red dot in an ink ring (as the Record sheet's key), so it reads as a key in light and dark
@@ -150,7 +154,17 @@ struct AlbumView: View {
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
                 // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
-                songList.padding(.top, 16)
+                if findOpen {
+                    SearchField(text: $find, prompt: "Search songs", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
+                        .padding(.horizontal, 20).padding(.top, 16)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                if find.isEmpty { songList.padding(.top, 16) } else {
+                    // while searching: one list of the matching songs (discs set aside); a tap plays from that song
+                    let hits = rows.filter { Search.hit(find, $0.title, $0.track?.artist ?? "") }
+                    if hits.isEmpty { Text("No songs match “\(find)”.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
+                    else { list(hits, queue: playRows, renumber: false, c: col).padding(.top, 12) }
+                }
                 if let c = col, isProject(c) { drawers(c) }
                 if rowsReady, rows.isEmpty, let c = col {
                     let kind = isProject(c) ? "project" : "album"
@@ -293,7 +307,7 @@ struct AlbumView: View {
                                 explicit: r.explicit, downloaded: offline.has(r.key),
                                 onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key)) },
                   playingId: part.first(where: { $0.item.id == playingId })?.id,
-                  canReorder: canReorder,
+                  canReorder: canReorder && find.isEmpty, // no reordering a search's hits
                   onTap: { i in
                       let id = part[i].id
                       let q = queue.contains(where: { $0.id == id }) ? queue : part
