@@ -126,18 +126,26 @@ struct Theme: Equatable {
     @Published private(set) var c2 = Color(hex: 0x2c3346)
     private var playing: URL?
     private var open: URL?
-    private var cache: [URL: (Color, Color)] = [:]
-    /// The playing song's cover.
+    /// Colours by cover (keyed without the link's signature, which changes each time).
+    private var cache: [String: (Color, Color)] = [:]
+    /// The playing song's cover: the colours everywhere except an open album or project page.
     func playing(_ u: URL?) { playing = u; follow() }
-    /// An album page opened (its cover) or closed (nil): while open, its colours lead.
+    /// An album or project page opened (its cover) or closed (nil): while open, its own cover's colours stay, even
+    /// while something else plays (owner).
     func open(_ u: URL?) { open = u; follow() }
     private func follow() {
         guard let u = open ?? playing else { return }
-        if let c = cache[u] { set(c); return }
+        let k = CoverCache.key(u)
+        if let c = cache[k] { set(c); return }
         Task {
-            guard let (d, _) = try? await URLSession.shared.data(from: u), let img = UIImage(data: d), let c = Self.two(img) else { return }
-            cache[u] = c
-            if (open ?? playing) == u { set(c) }
+            // through the cover cache: the sign-in goes with Compass links, and a cover seen once is on the phone
+            // (a bare download failed on signed links, so the colours never changed, owner: "crystal isn't working")
+            var img = CoverCache.shared.memory(k)
+            if img == nil { img = await CoverCache.shared.disk(k) }
+            if img == nil { img = await CoverCache.shared.fetch(u, key: k) }
+            guard let img, let c = Self.two(img) else { return }
+            cache[k] = c
+            if let now = open ?? playing, CoverCache.key(now) == k { set(c) }
         }
     }
     private func set(_ c: (Color, Color)) { withAnimation(.easeInOut(duration: 0.9)) { c1 = c.0; c2 = c.1 } }
