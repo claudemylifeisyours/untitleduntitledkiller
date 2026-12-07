@@ -105,44 +105,13 @@ import GLTFKit2
         let lid = box(W, H, D + 0.01, .white, clear: true); lid.name = "Lid"; root.addChildNode(lid) // the clear case over it all (named like the desktop's lid, so the Library card can leave it out)
         s.rootNode.addChildNode(root); return s
     }
-    /// The record's face: near black (#0c0c0e) with fine grooves, the gaps between songs and a soft sheen, as on the desktop.
-    private static let grooves: UIImage = {
-        let n: CGFloat = 512, c = CGPoint(x: n / 2, y: n / 2)
-        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
-        return UIGraphicsImageRenderer(size: CGSize(width: n, height: n), format: f).image { ctx in
-            let g = ctx.cgContext
-            g.setFillColor(UIColor(red: 0.047, green: 0.047, blue: 0.055, alpha: 1).cgColor); g.fill(CGRect(x: 0, y: 0, width: n, height: n))
-            var r: CGFloat = 80
-            while r < n / 2 {
-                g.setStrokeColor(UIColor(white: 1, alpha: 0.02 + 0.03 * abs(sin(r * 0.74))).cgColor); g.setLineWidth(0.5)
-                g.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)); r += 0.8
-            }
-            for r in [114, 150, 184, 215] as [CGFloat] { // the gaps between songs
-                g.setStrokeColor(UIColor(white: 0, alpha: 0.9).cgColor); g.setLineWidth(1.2)
-                g.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-            }
-            // the sheen: two soft light wedges across the grooves
-            for a in [CGFloat(0.6), 0.6 + .pi] {
-                g.saveGState(); g.translateBy(x: c.x, y: c.y); g.rotate(by: a)
-                g.move(to: .zero); g.addArc(center: .zero, radius: n / 2, startAngle: -0.35, endAngle: 0.35, clockwise: false); g.closePath(); g.clip()
-                let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(white: 1, alpha: 0.10).cgColor, UIColor(white: 1, alpha: 0).cgColor] as CFArray, locations: [0, 1])!
-                g.drawRadialGradient(grad, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: n / 2, options: [])
-                g.restoreGState()
-            }
-            // a faint light on the edge, so the black record reads against a dark card (owner, Dec 7)
-            let e = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(white: 1, alpha: 0).cgColor, UIColor(white: 1, alpha: 0.30).cgColor] as CFArray, locations: [0, 1])!
-            g.saveGState(); g.addEllipse(in: CGRect(x: 0, y: 0, width: n, height: n)); g.clip()
-            g.drawRadialGradient(e, startCenter: c, startRadius: n / 2 - 10, endCenter: c, endRadius: n / 2, options: [])
-            g.restoreGState()
-        }
-    }()
     /// A record sleeve with the cover on both sides and the black record half out to the right, its label the cover.
     private static func sleeve(_ img: UIImage) -> SCNScene {
         let s = SCNScene(), root = SCNNode()
         let disc = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.01))
         // the normal black vinyl, grooves and sheen drawn in (the desktop's record), unlit so the lights never turn it grey
         // (owner: records with no colour set showed as a faint grey ghost; they should be solid black like the rest)
-        let rec = SCNMaterial(); rec.diffuse.contents = grooves; rec.lightingModel = .constant; rec.transparency = 1; rec.blendMode = .replace
+        let rec = SCNMaterial(); rec.diffuse.contents = recordGrooves; rec.lightingModel = .constant; rec.transparency = 1; rec.blendMode = .replace
         let rim = SCNMaterial(); rim.diffuse.contents = UIColor(white: 0.22, alpha: 1); rim.lightingModel = .constant // the lit edge
         disc.geometry!.materials = [rim, rec, rec] // side, top, bottom
         // the record and its label as one part, "Record", half out to the right: a Library card slides it into the
@@ -204,8 +173,16 @@ import GLTFKit2
         // the record of a saved vinyl is solid: no see-through faces (owner: a faint grey ghost record on some cards)
         if let rec = scene.rootNode.childNode(withName: "Record", recursively: true) {
             rec.enumerateHierarchy { n, _ in
-                guard !(n.name ?? "").hasPrefix("Side "), let g = n.geometry else { return }
-                for m in g.materials { m.transparency = 1; m.blendMode = .alpha; m.writesToDepthBuffer = true; m.transparent.contents = nil }
+                guard let g = n.geometry else { return }
+                // the labels ("Side A", "Side B", or a part under one) keep their print
+                var p: SCNNode? = n
+                while let x = p, x !== rec { if (x.name ?? "").hasPrefix("Side ") { return }; p = x.parent }
+                // (owner, Dec 7, the album page: the record still showed grey) every face gets the black grooved vinyl,
+                // unlit, the same record the phone makes: solid, never lit grey by the scene's lights
+                g.materials = g.materials.map { _ in
+                    let m = SCNMaterial(); m.diffuse.contents = recordGrooves; m.lightingModel = .constant
+                    m.transparency = 1; m.blendMode = .replace; m.writesToDepthBuffer = true; m.isDoubleSided = true; return m
+                }
             }
         }
         return scene
@@ -241,3 +218,35 @@ import GLTFKit2
         p.mipFilter = .linear
     }
 }
+
+/// The record's face: near black (#0c0c0e) with fine grooves, the gaps between songs and a soft sheen, as on the desktop.
+private let recordGrooves: UIImage = {
+    let n: CGFloat = 512, c = CGPoint(x: n / 2, y: n / 2)
+    let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+    return UIGraphicsImageRenderer(size: CGSize(width: n, height: n), format: f).image { ctx in
+        let g = ctx.cgContext
+        g.setFillColor(UIColor(red: 0.047, green: 0.047, blue: 0.055, alpha: 1).cgColor); g.fill(CGRect(x: 0, y: 0, width: n, height: n))
+        var r: CGFloat = 80
+        while r < n / 2 {
+            g.setStrokeColor(UIColor(white: 1, alpha: 0.02 + 0.03 * abs(sin(r * 0.74))).cgColor); g.setLineWidth(0.5)
+            g.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)); r += 0.8
+        }
+        for r in [114, 150, 184, 215] as [CGFloat] { // the gaps between songs
+            g.setStrokeColor(UIColor(white: 0, alpha: 0.9).cgColor); g.setLineWidth(1.2)
+            g.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+        }
+        // the sheen: two soft light wedges across the grooves
+        for a in [CGFloat(0.6), 0.6 + .pi] {
+            g.saveGState(); g.translateBy(x: c.x, y: c.y); g.rotate(by: a)
+            g.move(to: .zero); g.addArc(center: .zero, radius: n / 2, startAngle: -0.35, endAngle: 0.35, clockwise: false); g.closePath(); g.clip()
+            let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(white: 1, alpha: 0.10).cgColor, UIColor(white: 1, alpha: 0).cgColor] as CFArray, locations: [0, 1])!
+            g.drawRadialGradient(grad, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: n / 2, options: [])
+            g.restoreGState()
+        }
+        // a faint light on the edge, so the black record reads against a dark card (owner, Dec 7)
+        let e = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(white: 1, alpha: 0).cgColor, UIColor(white: 1, alpha: 0.30).cgColor] as CFArray, locations: [0, 1])!
+        g.saveGState(); g.addEllipse(in: CGRect(x: 0, y: 0, width: n, height: n)); g.clip()
+        g.drawRadialGradient(e, startCenter: c, startRadius: n / 2 - 10, endCenter: c, endRadius: n / 2, options: [])
+        g.restoreGState()
+    }
+}()
