@@ -303,7 +303,9 @@ struct MiniPlayer: View {
             }
             .buttonStyle(.plain).accessibilityLabel(p.playing ? "Pause" : "Play")
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.current?.title ?? "").font(.compass(16, .bold)).lineLimit(1)
+                // a song from a verified (digital) album carries the green seal after its name (owner)
+                (Text(p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : Text("")))
+                    .font(.compass(16, .bold)).lineLimit(1)
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -332,6 +334,7 @@ struct MiniPlayer: View {
         .background(IslandBlur())
         .sheet(isPresented: $sharing) { if let tr = shareTrack { ShareLinkSheet(kind: .track(tr, p.current?.colId.flatMap(lib.col))).compassSheet() } }
     }
+    private var fromVerified: Bool { p.current?.release != nil || p.current?.colId.flatMap(lib.col)?.verified == true }
     private var subline: String { [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ") }
     /// A song in the Library can be shared (a digital album's song has no link of its own).
     private var shareTrack: Track? { p.current?.trackId.flatMap(lib.track) }

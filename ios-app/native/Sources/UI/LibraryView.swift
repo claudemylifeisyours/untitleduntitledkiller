@@ -296,11 +296,11 @@ struct CardFrame<Art: View, Menu: View>: View {
         switch badge {
         // The seal's middle sits on the middle of the capitals (0.36 em above the baseline), as on the desktop (Cosmo, 48f9f1a);
         // a no-break space keeps it on the title's last line.
-        case .verified: x = x + Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(0.36 * 16 - 0.3525 * 14) // white check on the green seal (owner)
+        case .verified: x = x + Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) // white check on the green seal (owner)
         case .itunes: if let i = BadgeImages.itunes { x = x + Text(" ") + Text(Image(uiImage: i)).baselineOffset(-2) }
         case nil: break
         }
-        if downloaded { x = x + Text("\u{00A0}") + Text(Image(systemName: "arrow.down.circle.fill")).foregroundColor(t.ink).font(.system(size: 14)).baselineOffset(0.36 * 16 - 0.3525 * 14) }
+        if downloaded { x = x + Text("\u{00A0}") + Text(Image(systemName: "arrow.down.circle.fill")).foregroundColor(t.ink).font(.system(size: 14)) }
         if onComputerOnly { x = x + Text(" ") + Text(Image(systemName: "laptopcomputer")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
         if onThisPhone { x = x + Text(" ") + Text(Image(systemName: "iphone")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
         return x
@@ -645,9 +645,17 @@ struct FolderView: View {
 /// The verified seal as a picture: a white check on the green seal (in text, a symbol takes one colour, and the check
 /// showed the page through it).
 enum VerifiedSealPic {
+    /// Drawn into a plain bitmap (always its own colours): a symbol picture inside text is tinted with the text's
+    /// colour, which made the seal black (owner: "green and white").
     static let image: UIImage = {
         let cfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
             .applying(UIImage.SymbolConfiguration(paletteColors: [.white, UIColor(red: 0x2f / 255, green: 0xcf / 255, blue: 0x4f / 255, alpha: 1)]))
-        return UIImage(systemName: "checkmark.seal.fill", withConfiguration: cfg) ?? UIImage()
+        guard let sym = UIImage(systemName: "checkmark.seal.fill", withConfiguration: cfg) else { return UIImage() }
+        let pic = UIGraphicsImageRenderer(size: sym.size).image { _ in sym.draw(at: .zero) }
+        return pic.withRenderingMode(.alwaysOriginal)
     }()
+    /// How far to lift the seal so its middle sits on the middle of the capitals of a title of this size.
+    static func offset(capsOf size: CGFloat) -> CGFloat {
+        UIFont.systemFont(ofSize: size, weight: .bold).capHeight / 2 - image.size.height / 2
+    }
 }
