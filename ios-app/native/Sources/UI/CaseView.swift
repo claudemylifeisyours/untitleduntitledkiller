@@ -285,9 +285,11 @@ struct CaseView: UIViewRepresentable {
             }
             let width: (SCNNode) -> Float = { n in let (lo, hi) = n.boundingBox; return (hi.x - lo.x) * (hi.y - lo.y) }
             let guessRec = parts.count >= 2 ? parts.max { points($0) < points($1) } : nil
-            let guessJacket = parts.filter { $0 !== guessRec }.max { width($0) < width($1) }
-            guard let rec = named("Record") ?? named("Side A")?.parent ?? guessRec,
-                  let jacket = named("Jacket") ?? named("Front")?.parent ?? guessJacket, rec !== jacket, rec !== m, jacket !== m else { return }
+            guard let rec = named("Record") ?? named("Side A")?.parent ?? guessRec else { return }
+            // the jacket is guessed from the parts other than the record found (a named record that was not the part with
+            // the most points left the jacket guess on the record itself, so no pose was set and the record stayed in front)
+            let guessJacket = parts.filter { $0 !== rec && !$0.hasAncestor(rec) && !rec.hasAncestor($0) }.max { width($0) < width($1) }
+            guard let jacket = named("Jacket") ?? named("Front")?.parent ?? guessJacket, rec !== jacket, rec !== m, jacket !== m else { return }
             // every vinyl gets the same pose (owner: a saved vinyl showed its record in front of the cover, on the left):
             // out, the record sits behind the jacket and 40 % out to the right; in, it sits behind the jacket's middle
             let box: (SCNNode) -> (lo: SCNVector3, hi: SCNVector3) = { n in
