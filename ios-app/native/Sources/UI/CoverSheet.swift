@@ -80,13 +80,14 @@ struct CoverSheet: View {
                 // the cover you are looking at; a swipe snaps to the next or the previous one
                 TabView(selection: $sel) {
                     ForEach(Array(L.enumerated()), id: \.offset) { i, it in
-                        page(it).frame(maxWidth: 340, maxHeight: 340).padding(.horizontal, 30).padding(.vertical, 12).tag(i)
+                        // room under the cover for its whole shadow (the page would cut it off)
+                        page(it).frame(maxWidth: 340, maxHeight: 340).padding(.horizontal, 30).padding(.top, 10).padding(.bottom, 34).tag(i)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 364)
+                .frame(height: 384)
 
-                meta(cur).padding(.top, 2).padding(.horizontal, 20)
+                meta(cur).padding(.top, -14).padding(.horizontal, 20)
                 strip(L)
             } else {
                 Text("No cover. Upload one or take a photo.").font(.compass(17)).foregroundStyle(t.ink3)
