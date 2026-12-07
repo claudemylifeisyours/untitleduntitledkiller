@@ -179,8 +179,9 @@ struct CaseView: UIViewRepresentable {
         let camera = SCNNode()
         var model: SCNNode?
         var source: SCNScene?
-        /// The Library card: the jewel case's clear plastic is left out, so the cover shows at its own colours (owner: the
-        /// cards looked grey through it, "remove it, for this at least"). The album page and the player keep it.
+        /// The Library card: the jewel case's plastic becomes faint glass, so the cover shows at its own colours (owner: the
+        /// cards looked grey through it; "make it so that the shader is toned down and is glass like instead of plastic").
+        /// The album page and the player keep the case as it is.
         var noPlastic = false
         private let spin = SCNNode()   // drag and slow turn
         private let hover = SCNNode()  // up and down
@@ -191,8 +192,9 @@ struct CaseView: UIViewRepresentable {
         private var taps: [Date] = []
         private var spins = 0
 
-        /// Hides the clear plastic parts of a cloned case: see-through materials with no picture on them. The clone gets its own
-        /// geometry and materials first (clone() shares them), so the cached case other screens show keeps its plastic.
+        /// Turns the clear plastic of a cloned case into glass: see-through materials with no picture on them only add their
+        /// shine (additive blend, black body, smooth), so they never lay grey over the cover. The clone gets its own geometry
+        /// and materials first (clone() shares them), so the cached case other screens show is unchanged.
         static func dropPlastic(_ root: SCNNode) {
             root.enumerateHierarchy { n, _ in
                 guard let g = n.geometry else { return }
@@ -204,11 +206,17 @@ struct CaseView: UIViewRepresentable {
                     return !pic && (m.transparency < 0.6 || alpha < 0.6)
                 }
                 guard g.materials.contains(where: clear) else { return }
-                if g.materials.allSatisfy(clear) { n.isHidden = true; return }
                 let copy = g.copy() as! SCNGeometry
                 copy.materials = g.materials.map { m in
                     guard clear(m) else { return m }
-                    let x = m.copy() as! SCNMaterial; x.transparency = 0; x.writesToDepthBuffer = false; return x
+                    let x = m.copy() as! SCNMaterial
+                    x.lightingModel = .physicallyBased
+                    x.diffuse.contents = UIColor.black      // no body colour: nothing grey over the art
+                    x.metalness.contents = 0.0; x.roughness.contents = 0.06 // smooth, so the lights make thin bright edges
+                    x.emission.contents = UIColor.black; x.transparent.contents = nil
+                    x.blendMode = .add; x.transparency = 0.55 // only the shine is added, softly
+                    x.writesToDepthBuffer = false; x.isDoubleSided = true
+                    return x
                 }
                 n.geometry = copy
             }
