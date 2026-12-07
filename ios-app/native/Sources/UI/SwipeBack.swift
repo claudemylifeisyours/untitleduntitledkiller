@@ -86,6 +86,16 @@ extension View {
                     action(.ended, side ? v.translation.width : 0, side ? (v.predictedEndTranslation.width - v.translation.width) * 4 : 0) })
         }
     }
+    /// A sideways flick either way (left or right), mostly sideways, that never blocks a scroll: `done` gets +1 for a
+    /// flick to the right and -1 for one to the left. Used to switch between two tabs (Library: Projects | Albums).
+    @ViewBuilder func flickSideways(_ done: @escaping (Int) -> Void) -> some View {
+        let end: (CGFloat, CGFloat) -> Void = { dx, vx in if abs(dx) > 60 || abs(vx) > 600 { done((dx + vx * 0.1) > 0 ? 1 : -1) } }
+        if #available(iOS 18.0, *) { gesture(SideSwipe(action: { st, dx, vx in if st == .ended { end(dx, vx) } }, both: true)) }
+        else {
+            simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
+                .onEnded { v in if abs(v.translation.width) > abs(v.translation.height) * 1.3 { end(v.translation.width, (v.predictedEndTranslation.width - v.translation.width) * 4) } })
+        }
+    }
     /// Any touch calls `onTouch` without taking the touch (iOS 18 and later); iOS 17 keeps the SwiftUI drag.
     @ViewBuilder func touchWatch(_ onTouch: @escaping () -> Void) -> some View {
         if #available(iOS 18.0, *) { gesture(TouchWatch(onTouch: onTouch)) }
@@ -97,6 +107,7 @@ extension View {
 @available(iOS 18.0, *)
 struct SideSwipe: UIGestureRecognizerRepresentable {
     var action: (UIGestureRecognizer.State, CGFloat, CGFloat) -> Void
+    var both = false // true: left as well as right
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let g = UIPanGestureRecognizer()
         g.maximumNumberOfTouches = 1
@@ -106,12 +117,14 @@ struct SideSwipe: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
         action(g.state, g.translation(in: nil).x, g.velocity(in: nil).x)
     }
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(both: both) }
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let both: Bool
+        init(both: Bool) { self.both = both }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return false }
             let v = p.velocity(in: nil)
-            return v.x > 0 && abs(v.x) > abs(v.y) * 1.3
+            return (both || v.x > 0) && abs(v.x) > abs(v.y) * 1.3
         }
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }

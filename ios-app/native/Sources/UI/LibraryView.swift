@@ -104,6 +104,12 @@ struct LibraryView: View {
                 .padding(.horizontal, 20).padding(.top, 6)
             }
             .scrollDisabled(dragging)
+            // a sideways swipe anywhere on the page switches Projects | Albums, either way (owner)
+            .flickSideways { _ in
+                guard mode.projects, !dragging else { return }
+                UISelectionFeedbackGenerator().selectionChanged()
+                withAnimation(.spring(duration: 0.3)) { shelf.wrappedValue = shelf.wrappedValue == .projects ? .albums : .projects }
+            }
             .refreshable { await lib.load() }
             .scrollContentBackground(.hidden)
             .background(t.ground.ignoresSafeArea())
