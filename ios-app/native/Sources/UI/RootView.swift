@@ -115,6 +115,7 @@ struct RootView: View {
         // the song that plays (Crystal: its cover's colours fill the screen)
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openPlayer)) { _ in open() } // screenshots only
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openSettings)) { _ in settings = true } // screenshots only
+        .onReceive(NotificationCenter.default.publisher(for: .compassOpenAlbum)) { _ in close() } // its page shows under the player
         .onReceive(NotificationCenter.default.publisher(for: .compassOpenPlayer)) { _ in open() } // the album page's CD key
         .onReceive(Player.shared.$index) { i in
             let q = Player.shared.queue, cur = q.indices.contains(i) ? q[i] : nil
@@ -240,6 +241,10 @@ struct MiniPlayer: View {
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // the title goes to the song's project or album page (owner); the rest of the island opens the player
+            .contentShape(Rectangle())
+            .onTapGesture { openSource(of: p.current) }
+            .accessibilityAddTraits(.isButton).accessibilityHint("Opens its album or project")
             WaveStrip(peaks: p.peaks, progress: progress, head: Color(hex: 0xffd60a)) { p.seek($0 * p.duration) }
                 .frame(width: 128, height: 34)
             Button { if shareTrack != nil { sharing = true } } label: {

@@ -93,6 +93,9 @@ struct PlayerView: View {
                     Text(item?.artist ?? "").font(.compass(16)).foregroundStyle(t.ink3).lineLimit(2)
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40)
+                // tap the song: its project or album page (owner)
+                .contentShape(Rectangle()).onTapGesture { openSource(of: item) }
+                .accessibilityAddTraits(.isButton).accessibilityHint("Opens its album or project")
                 if track != nil {
                     Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(44))
                         .accessibilityLabel("Song menu")

@@ -490,4 +490,18 @@ struct PublishSheet: View {
 extension Notification.Name {
     /// Opens the Music Player (RootView listens).
     static let compassOpenPlayer = Notification.Name("compass.openPlayer")
+    /// Open a project's or album's page (object: AlbumRef): the playing song's title, in the island and the Music Player.
+    static let compassOpenAlbum = Notification.Name("compass.openAlbum")
+}
+
+/// The page of the project or album a queued song comes from (owner: tap the playing title to go back to it).
+@MainActor func openSource(of it: QueueItem?) {
+    guard let it else { return }
+    let lib = Library.shared
+    var ref: AlbumRef?
+    if let c = it.colId, lib.col(c) != nil { ref = .col(c) }
+    else if let r = it.release, let o = lib.owned.first(where: { $0.release == r }) { ref = .owned(o) }
+    guard let ref else { return }
+    UISelectionFeedbackGenerator().selectionChanged()
+    NotificationCenter.default.post(name: .compassOpenAlbum, object: ref)
 }

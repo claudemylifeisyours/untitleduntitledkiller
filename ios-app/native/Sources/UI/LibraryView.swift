@@ -134,6 +134,11 @@ struct LibraryView: View {
                 withAnimation(.spring(duration: 0.3)) { shelf.wrappedValue = shelf.wrappedValue == .projects ? .albums : .projects }
             }
             .refreshable { await lib.load() }
+            // the playing song's title was tapped: its page, on top of the Library (already open: stay)
+            .onReceive(NotificationCenter.default.publisher(for: .compassOpenAlbum)) { n in
+                guard let r = n.object as? AlbumRef, path.last != r else { return }
+                path = [r]
+            }
             .scrollContentBackground(.hidden)
             .background(t.ground.ignoresSafeArea())
             .navigationDestination(for: AlbumRef.self) { r in
