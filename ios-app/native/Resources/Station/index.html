@@ -46,7 +46,6 @@
               <p class="ws2-menu-head"><span>COMPASS STATION</span> DASHBOARD</p>
               <div class="ws2-blades" id="ws2List" role="listbox" aria-label="Dashboard">
                 <section class="blade" data-blade="games"><h4>GAMES</h4><ul><li class="ws2-item" role="option" data-game="flappy" aria-selected="true"><b>FLAPPY JESSE</b><small>PLAY</small></li><li class="ws2-item" role="option" data-game="firstflight"><b>FIRST FLIGHT</b><small>PLAY</small></li></ul></section>
-                <section class="blade" data-blade="media"><h4>MEDIA</h4><ul><li class="ws2-item" role="option" data-game="dvd"><b>KGB DVD</b><small>MUSIC VIDEOS</small></li><li class="ws2-item" role="option" data-game="movies"><b>MOVIES</b><small>WATCH</small></li><li class="ws2-item" role="option" data-game="youtube"><b>YOUTUBE</b><small>BROWSE</small></li></ul></section>
                 <section class="blade" data-blade="system"><h4>SYSTEM</h4><ul><li class="ws2-item" role="option" data-game="sound"><b>SOUND</b><small>ON / OFF</small></li></ul></section>
               </div>
               <p class="ws2-hint"><kbd>&#9664;&#9654;</kbd> BLADE &nbsp;<kbd>&#9650;&#9660;</kbd> PICK &nbsp;<kbd>&#10005;</kbd> OPEN &nbsp;<kbd>&#9675;</kbd> BACK &nbsp;OR TAP</p>
@@ -63,19 +62,6 @@
                   <button type="button" class="ws2-name-skip" id="ws2NameSkip">NOT NOW</button>
                 </span>
               </form>
-              <!-- the leaderboards: on the phone they open over the game from SCORES -->
-              <div class="st-scores" id="stScores" hidden>
-                <aside class="ws2-board is-left" id="ws2BoardDaily" data-board="daily" aria-label="Today's top scores">
-                  <p class="ws2-board-head"><b>TODAY</b><small>TOP 10</small></p>
-                  <ol class="ws2-board-list" id="ws2ListDaily"></ol>
-                  <p class="ws2-board-foot" id="ws2FootDaily"></p>
-                </aside>
-                <aside class="ws2-board is-right" id="ws2BoardAll" data-board="lifetime" aria-label="All-time top scores">
-                  <p class="ws2-board-head"><b>ALL TIME</b><small>TOP 10</small></p>
-                  <ol class="ws2-board-list" id="ws2ListAll"></ol>
-                  <p class="ws2-board-foot" id="ws2FootAll"></p>
-                </aside>
-              </div>
             </div>
             <div class="ws2-toast" id="ws2Toast" hidden aria-live="polite"></div>
             <i class="ws2-glass" aria-hidden="true"></i>
@@ -106,9 +92,8 @@
       </div>
     </div>
 
-    <!-- full screen play: BACK leaves the game; SCORES opens the boards over Flappy Jesse -->
+    <!-- full screen play: BACK leaves the game -->
     <div class="st-bar" id="stBar" hidden>
-      <button type="button" class="st-btn" id="stScoresBtn" hidden>SCORES</button>
       <button type="button" class="st-btn" id="stBack">BACK</button>
     </div>
     <div class="ws2-pad" id="ws2Pad" hidden></div>
@@ -116,10 +101,7 @@
 
   <script src="js/unlocks.js"></script>
   <script src="js/games.js"></script>
-  <script src="js/scores.js"></script>
   <script src="js/ws2-audio.js"></script>
-  <script src="js/movies.js"></script>
-  <script src="js/dvd.js"></script>
   <script src="js/ws2-os.js"></script>
   <script src="js/ws2.js"></script>
 </body>
