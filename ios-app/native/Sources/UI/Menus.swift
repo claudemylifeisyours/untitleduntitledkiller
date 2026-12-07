@@ -114,6 +114,9 @@ struct TrackMenu: View {
     @State private var dupTo = false
     @State private var snippet = false
     @State private var sharing = false
+    @State private var notes = false
+    /// Swiping the menu up shows every option (owner, Dec 7); the compact menu opens part way.
+    @State private var detent: PresentationDetent = .fraction(0.7)
 
     private var tr: Track { lib.track(track.id) ?? track }
     private var item: QueueItem { Offline.item(tr, in: col, art: art) }
@@ -159,13 +162,15 @@ struct TrackMenu: View {
             MenuGroup(rows: [lib.guest ? MenuRow(sym: "square.and.arrow.up", title: "Export", note: tr.ext.uppercased()) { export() }
                                        : MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }]
                 + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }])
-                + [MenuRow(sym: "info.circle", title: "Details…") { details = true },
+                // kept out of More options (owner, Dec 7): Versions and Notes
+                + [MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
+                   MenuRow(sym: "note.text", title: "Notes", note: (tr.lyrics ?? "").isEmpty ? nil : "Written") { notes = true },
+                   MenuRow(sym: "info.circle", title: "Details…") { details = true },
                    MenuRow(sym: "ellipsis.circle", title: moreOpen ? "Fewer options" : "More options") { withAnimation(.easeOut(duration: 0.2)) { moreOpen.toggle() } }],
                       divider: moreOpen || col != nil)
             if moreOpen {
                 MenuGroup(rows: [
                     MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
-                    MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
                     MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
                     ] + (lib.guest ? [] : [MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }] + makeProjectRows)
                     + moveRows, divider: col != nil)
@@ -175,7 +180,10 @@ struct TrackMenu: View {
                     Task { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); dismiss() } }], divider: false)
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.fraction(0.7), .large], selection: $detent)
+        .onChange(of: detent) { _, d in withAnimation(.easeOut(duration: 0.2)) { moreOpen = d == .large } }
+        .onChange(of: moreOpen) { _, o in if o { detent = .large } }
+        .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
@@ -226,7 +234,9 @@ struct TrackMenu: View {
     /// Closes the share window, then does `f` (a second window cannot open over one that is closing).
     private func after(_ f: @escaping () -> Void) { sharing = false; Task { try? await Task.sleep(for: .milliseconds(450)); f() } }
     private var dawRows: [MenuRow] {
-        guard !lib.guest, let d = tr.daw else { return [] }
+        guard !lib.guest else { return [] }
+        // always there (owner, Dec 7): a song with no linked project says how to link one
+        guard let d = tr.daw else { return [MenuRow(sym: "desktopcomputer", title: "Open in FL Studio", img: "daw-fl", note: "Link a project on your computer") {}] }
         return [MenuRow(sym: "desktopcomputer", title: "Open in \(d.name)", img: "daw-" + d.id, note: "On your computer") { openDAW(d) }]
     }
     /// Already downloaded: no Download row (owner); the badge on the title says it is on the phone. Without an account, or
