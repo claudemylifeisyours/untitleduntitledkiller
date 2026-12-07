@@ -14568,6 +14568,12 @@ async function caseGLBx(c, maxTex, quiet, fmt) {
   if (!(await loadGLTFExporter())) { if (!quiet) toast("Could not load the 3D exporter. Check your connection."); return null; }
   const d = design(c), layers = Object.values(d).flatMap(sd => sd.layers || []);
   await waitFonts(layers);
+  /* an image layer whose picture isn't loaded yet (back art, sleeve) would be skipped and the model sent with a bare back: load it first (from this computer, else the cloud); offline, send nothing yet */
+  for (const l of layers) if (l.type === 'img' && l.src && !srcs[l.src]) {
+    let b = await DB.get(l.src).catch(() => null);
+    const Cl = !b && typeof CLD === 'function' && CLD(); if (Cl && Cl.get) { const r = await Cl.get(l.src).catch(() => undefined); if (!r) { if (!quiet) toast("Some pictures in this design aren't on this computer yet. Try again when you're online."); return null; } /* offline: try later, never send a bare back */
+      if (r.ok) { b = new Blob([r.data], { type: r.type }); await DB.put(l.src, b); } } /* gone from the cloud too: draw without it */
+    if (b) srcs[l.src] = URL.createObjectURL(b); }
   await Promise.all(layers.filter(l => l.type === 'img' && srcs[l.src]).map(l => { getImg(l.src); const im = imgCache[l.src]; return im && im.decode ? im.decode().catch(() => { }) : null; }));
   buildCase();
   if (fmt && (cdCol() !== c || !!C3.vinyl !== (fmt === 'vinyl'))) return null; /* you opened a project meanwhile: nothing is built from it under this one's name */
@@ -19916,7 +19922,7 @@ function cloudKeys() { // every stored file the synced part of the library uses
 async function libPut(C) { const body = JSON.stringify(libDoc()), sig = (() => { const t = body.replace(/"(at|savedAt|updated|sent)":\d+,?/g, ''); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return t.length + ':' + h; })();
   if (S.cloud && S.cloud.libSig === sig) return { ok: true, data: { same: true } }; const r = await C.json('PUT', '/v1/cloud/library', body); if (r && r.ok && S.cloud) { S.cloud.libSig = sig; saveSoon(); } return r; }
 const libDoc = () => { const files = new Set(cloudCols().map(c => c.id)); // every project's metadata always goes up; songs and files only for the chosen ones
-  return { app: 'Compass', v: 2, at: Date.now(), cols: S.cols.filter(c => !c.example && !c.offList).map(c => ({ ...c, ...(c.drawer ? { drawer: drwForCloud(c.drawer) } : {}), inCloud: c.remote ? !!c.inCloud : files.has(c.id), local: !!c.noCloud && !c.remote, vinyl3d: c.remote ? c.vinyl3d : S.cloud && S.cloud.fp3dv && S.cloud.fp3dv[c.id] && vinMain(c) ? S.cloud.fp3dv[c.id] : undefined })), /* vinyl3d: its vinyl is in the cloud (cd3dv:<id>) */ tracks: S.tracks, cd: { designs: S.cd.designs || {}, fmts: S.cd.fmts || {}, fonts: S.cd.fonts || [] }, lookPresets: S.lookPresets || [], cutDirs: cutDirs(), cutLoose: cutLoose() }; }; /* cutDirs, cutLoose: Library › Undesignated (bh-instrumentals) */
+  return { app: 'Compass', v: 2, at: Date.now(), cols: S.cols.filter(c => !c.example && !c.offList).map(c => ({ ...c, ...(c.drawer ? { drawer: drwForCloud(c.drawer) } : {}), inCloud: c.remote ? !!c.inCloud : files.has(c.id), local: !!c.noCloud && !c.remote, vinyl3d: c.remote ? c.vinyl3d : S.cloud && S.cloud.fp3dv && S.cloud.fp3dv[c.id] && vinMain(c) ? S.cloud.fp3dv[c.id] : undefined, cd3d: c.remote ? c.cd3d : S.cloud && S.cloud.fp3d && S.cloud.fp3d[c.id] || undefined /* the CD model's stamp: phones re-download when it changes */ })), /* vinyl3d: its vinyl is in the cloud (cd3dv:<id>) */ tracks: S.tracks, cd: { designs: S.cd.designs || {}, fmts: S.cd.fmts || {}, fonts: S.cd.fonts || [] }, lookPresets: S.lookPresets || [], cutDirs: cutDirs(), cutLoose: cutLoose() }; }; /* cutDirs, cutLoose: Library › Undesignated (bh-instrumentals) */
 /* per-project sync state: a fingerprint of what syncs (details, songs, covers, CD design; not play counts) at the last sync */
 function cloudFp(c) {
   if (!c) return ''; const strip = t => { const { plays, listened, lastPlayed, firstPlayed, ...r } = t; return r; };
@@ -20414,8 +20420,8 @@ async function strmBackfill(force) { /* songs already in the cloud without a cop
    A project with a vinyl and a main format (Project details) also sends its vinyl as cd3dv:<id>; the library list then names it (vinyl3d), so the web
    app shows the CD | Vinyl switch. Rebuilt only when that design, cover or name changed; one at a time, at phone texture size. */
 const fpHash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
-const fp3d = c => { const D = S.cd.designs && S.cd.designs[c.id] || null, { vinyl, art, ...cd } = D || {}; return fpHash(JSON.stringify([c.name, (c.covers || []).map(x => x.id), c.cover || null, D ? cd : null, S.cd.caseType || 'jewel'])); }; /* the vinyl has its own (a vinyl edit does not send the CD again) */
-const fp3dV = c => vinMain(c) ? fpHash(JSON.stringify(['vinyl2' /* v2: exported assembled and facing front; every vinyl goes up again once */, c.name, (c.covers || []).map(x => x.id), c.cover || null, S.cd.designs[c.id].vinyl])) : null;
+const fp3d = c => { const D = S.cd.designs && S.cd.designs[c.id] || null, { vinyl, art, ...cd } = D || {}; return fpHash(JSON.stringify(['cd2' /* v2: back pictures loaded before export; every CD goes up again once */, c.name, (c.covers || []).map(x => x.id), c.cover || null, D ? cd : null, S.cd.caseType || 'jewel'])); }; /* the vinyl has its own (a vinyl edit does not send the CD again) */
+const fp3dV = c => vinMain(c) ? fpHash(JSON.stringify(['vinyl3' /* v3: back pictures loaded before export (v2: assembled, facing front); every vinyl goes up again once */, c.name, (c.covers || []).map(x => x.id), c.cover || null, S.cd.designs[c.id].vinyl])) : null;
 const v3dNeed = c => !!fp3dV(c) && S.cloud.fp3dv[c.id] !== fp3dV(c);
 async function cloud3D(C, loud) {
   if (cloud3D.busy || !C || !C.put) return; S.cloud.fp3d = S.cloud.fp3d || {}; S.cloud.fp3dv = S.cloud.fp3dv || {};
