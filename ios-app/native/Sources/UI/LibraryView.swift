@@ -158,8 +158,12 @@ struct LibraryView: View {
             }
             .scrollDisabled(dragging)
             // a sideways swipe anywhere on the page switches Projects | Albums, either way (owner)
-            .flickSideways { _ in
-                guard mode.projects, !dragging else { return }
+            .flickSideways { dir in
+                guard !dragging else { return }
+                // a swipe right on the left-hand shelf (or for a listener, who has one shelf) opens the ☰ menu, as the
+                // ☰ key does (owner, Dec 7: "you can swipe it open"); every other swipe switches the shelves
+                if dir > 0 && (!mode.projects || Self.place(shelf.wrappedValue) == 0) { openSide(); return }
+                guard mode.projects else { return }
                 UISelectionFeedbackGenerator().selectionChanged()
                 withAnimation(.spring(duration: 0.3)) { shelf.wrappedValue = shelf.wrappedValue == .projects ? .albums : .projects }
             }
