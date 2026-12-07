@@ -16,6 +16,7 @@ struct PlayerView: View {
     @Environment(\.theme) private var t
     @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
     @State private var fmt: Fmt = .cd
+    @State private var spin = false // the case turns only after a tap on it (owner: no auto spin here)
     @State private var touched = Date()
     @State private var awake = true
     @State private var sheet: Sheet?
@@ -133,7 +134,9 @@ struct PlayerView: View {
     @ViewBuilder private var stage: some View {
         if let ref, fmt != .cover, (fmt == .cd ? hasCD : hasVinyl) {
             // the player shows the chosen CD or vinyl even when the album page is set to Flat
-            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: p.playing, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c"))
+            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: spin, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c"))
+                .contentShape(Rectangle()).onTapGesture { spin.toggle() }
+                .accessibilityAddTraits(.isButton).accessibilityLabel(spin ? "Stop turning" : "Turn the case")
         } else {
             Cover(url: item?.art).aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 18, y: 10)
