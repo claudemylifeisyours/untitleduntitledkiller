@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Compass Station</title>
+  <!-- Compass Station: the KGB games console (keepgettingbigger.com/games), trimmed to the console alone and bundled
+       into Compass Music Player for iPhone. It loads from file:// inside StationView (a WKWebView), so nothing here may
+       depend on the site: no shop, sign-in or store scripts. Phones keep the flat CSS console (no 3D CRT). -->
+  <link rel="stylesheet" href="css/station.css">
+  <link rel="stylesheet" href="css/phone.css">
+</head>
+<body>
+  <div class="ws2" id="ws2" data-power="off">
+    <div class="ws2-arena">
+      <!-- the console: the slab with RESET and POWER, and the on-screen pad under it -->
+      <div class="st-side is-left">
+        <div class="ws2-console" aria-label="Compass Station console">
+          <div class="ws2-top" aria-hidden="true"></div>
+          <div class="ws2-front">
+            <div class="ws2-logo" aria-hidden="true"><b>COMPASS</b><small>STATION</small></div>
+            <div class="ws2-power-block">
+              <button type="button" class="ws2-btn ws2-reset" id="ws2Reset" aria-label="Reset"><span></span></button>
+              <button type="button" class="ws2-btn ws2-power" id="ws2Power" aria-label="Power" aria-pressed="false"><span class="ws2-led"></span></button>
+              <small>RESET &nbsp; POWER</small>
+            </div>
+          </div>
+        </div>
+        <div class="ws2-dpad st-pad" data-pad>
+          <button type="button" data-in="up" aria-label="Up">&#9650;</button>
+          <button type="button" data-in="left" aria-label="Left">&#9664;</button>
+          <button type="button" data-in="right" aria-label="Right">&#9654;</button>
+          <button type="button" data-in="down" aria-label="Down">&#9660;</button>
+        </div>
+      </div>
+
+      <div class="ws2-set">
+        <div class="ws2-tv">
+          <div class="ws2-screen" id="ws2Screen" tabindex="0" aria-label="Compass Station screen">
+            <div class="ws2-off" id="ws2Off"><span>NO SIGNAL</span></div>
+            <div class="ws2-boot" id="ws2Boot" hidden aria-hidden="true">
+              <div class="ws2-towers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <p class="ws2-wordmark">COMPASS<b>STATION</b></p>
+            </div>
+            <div class="ws2-menu ws2-dash" id="ws2Menu" hidden>
+              <p class="ws2-menu-head"><span>COMPASS STATION</span> DASHBOARD</p>
+              <div class="ws2-blades" id="ws2List" role="listbox" aria-label="Dashboard">
+                <section class="blade" data-blade="games"><h4>GAMES</h4><ul><li class="ws2-item" role="option" data-game="flappy" aria-selected="true"><b>FLAPPY JESSE</b><small>PLAY</small></li><li class="ws2-item" role="option" data-game="firstflight"><b>FIRST FLIGHT</b><small>PLAY</small></li></ul></section>
+                <section class="blade" data-blade="media"><h4>MEDIA</h4><ul><li class="ws2-item" role="option" data-game="dvd"><b>KGB DVD</b><small>MUSIC VIDEOS</small></li><li class="ws2-item" role="option" data-game="movies"><b>MOVIES</b><small>WATCH</small></li><li class="ws2-item" role="option" data-game="youtube"><b>YOUTUBE</b><small>BROWSE</small></li></ul></section>
+                <section class="blade" data-blade="system"><h4>SYSTEM</h4><ul><li class="ws2-item" role="option" data-game="sound"><b>SOUND</b><small>ON / OFF</small></li></ul></section>
+              </div>
+              <p class="ws2-hint"><kbd>&#9664;&#9654;</kbd> BLADE &nbsp;<kbd>&#9650;&#9660;</kbd> PICK &nbsp;<kbd>&#10005;</kbd> OPEN &nbsp;<kbd>&#9675;</kbd> BACK &nbsp;OR TAP</p>
+            </div>
+            <div class="ws2-app" id="ws2App" hidden></div>
+            <div class="ws2-game" id="ws2Game" hidden>
+              <canvas id="flappyCanvas" width="380" height="580" aria-label="Flappy Jesse: tap anywhere to flap"></canvas>
+              <form class="ws2-name" id="ws2Name" hidden>
+                <p class="ws2-name-head" id="ws2NameHead">YOU MADE THE BOARD</p>
+                <p class="ws2-name-sub" id="ws2NameSub"></p>
+                <input class="ws2-name-input" id="ws2NameInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR NAME" aria-label="Your name for the leaderboard">
+                <span class="ws2-name-row">
+                  <button type="submit" class="ws2-name-go">POST IT</button>
+                  <button type="button" class="ws2-name-skip" id="ws2NameSkip">NOT NOW</button>
+                </span>
+              </form>
+              <!-- the leaderboards: on the phone they open over the game from SCORES -->
+              <div class="st-scores" id="stScores" hidden>
+                <aside class="ws2-board is-left" id="ws2BoardDaily" data-board="daily" aria-label="Today's top scores">
+                  <p class="ws2-board-head"><b>TODAY</b><small>TOP 10</small></p>
+                  <ol class="ws2-board-list" id="ws2ListDaily"></ol>
+                  <p class="ws2-board-foot" id="ws2FootDaily"></p>
+                </aside>
+                <aside class="ws2-board is-right" id="ws2BoardAll" data-board="lifetime" aria-label="All-time top scores">
+                  <p class="ws2-board-head"><b>ALL TIME</b><small>TOP 10</small></p>
+                  <ol class="ws2-board-list" id="ws2ListAll"></ol>
+                  <p class="ws2-board-foot" id="ws2FootAll"></p>
+                </aside>
+              </div>
+            </div>
+            <div class="ws2-toast" id="ws2Toast" hidden aria-live="polite"></div>
+            <i class="ws2-glass" aria-hidden="true"></i>
+          </div>
+          <div class="ws2-tv-chin"><span>COMPASS</span><em>STATION</em><i class="ws2-tv-led"></i></div>
+        </div>
+        <p class="ws2-status" id="ws2Status" aria-live="polite">PRESS POWER</p>
+      </div>
+
+      <div class="st-side is-right">
+        <button type="button" class="ws2-sound" id="ws2Sound" aria-pressed="true" aria-label="Turn console sound off">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"></path>
+            <path class="ws2-wave" d="M16.5 8.6a4.6 4.6 0 0 1 0 6.8M19 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+            <path class="ws2-slash" d="M16.5 8.5l5 7M21.5 8.5l-5 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+          </svg><span>SOUND ON</span>
+        </button>
+        <div class="ws2-face st-pad" data-pad>
+          <button type="button" data-in="tri" class="is-tri" aria-label="Triangle">&#9651;</button>
+          <button type="button" data-in="sq" class="is-sq" aria-label="Square">&#9633;</button>
+          <button type="button" data-in="b" class="is-circle" aria-label="Circle, back">&#9675;</button>
+          <button type="button" data-in="a" class="is-cross" aria-label="Cross, open">&#10005;</button>
+        </div>
+        <div class="ws2-mid st-pad" data-pad>
+          <button type="button" data-in="select" aria-label="Select">SELECT</button>
+          <button type="button" data-in="start" aria-label="Start">START</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- full screen play: BACK leaves the game; SCORES opens the boards over Flappy Jesse -->
+    <div class="st-bar" id="stBar" hidden>
+      <button type="button" class="st-btn" id="stScoresBtn" hidden>SCORES</button>
+      <button type="button" class="st-btn" id="stBack">BACK</button>
+    </div>
+    <div class="ws2-pad" id="ws2Pad" hidden></div>
+  </div>
+
+  <script src="js/unlocks.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/scores.js"></script>
+  <script src="js/ws2-audio.js"></script>
+  <script src="js/movies.js"></script>
+  <script src="js/dvd.js"></script>
+  <script src="js/ws2-os.js"></script>
+  <script src="js/ws2.js"></script>
+</body>
+</html>

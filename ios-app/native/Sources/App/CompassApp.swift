@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct CompassApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var auth = Auth.shared
     @StateObject private var themes = ThemeStore.shared
     @StateObject private var library = Library.shared
@@ -43,9 +44,17 @@ struct CompassApp: App {
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never
             // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in
-                if p == .active { PresenceStore.shared.start(); Task { await Hub.shared.connect() } } else if p == .background { PresenceStore.shared.stop(); Hub.shared.disconnect() } }
+                if p == .active { PresenceStore.shared.start(); Task { await Hub.shared.connect() } } else if p == .background { PresenceStore.shared.stop(); if !Player.shared.playing { Hub.shared.disconnect() } } } // music playing keeps the link, so other devices can still control it
             .onChange(of: auth.user?.uid) { _, u in
                 if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear(); Hub.shared.disconnect() } else { PresenceStore.shared.start() } }
         }
+    }
+}
+
+/// Portrait everywhere; Compass Station (StationView) turns landscape on while it is open.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    static var orientations: UIInterfaceOrientationMask = .portrait
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        AppDelegate.orientations
     }
 }

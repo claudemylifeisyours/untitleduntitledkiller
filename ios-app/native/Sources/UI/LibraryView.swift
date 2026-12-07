@@ -33,6 +33,8 @@ struct LibraryView: View {
     /// The card held and let go: its small menu shows next to it. `ask` is what a pick in it opens next.
     @State private var quickRef: AlbumRef?
     @State private var ask: QuickAsk?
+    /// The Library's search (owner, Dec 7: the round key under Projects | Albums).
+    @State private var searching = false
 
     /// The side the new shelf slides in from: the side its option sits on in the switch (owner: "when switching, animation
     /// should slide").
@@ -78,10 +80,7 @@ struct LibraryView: View {
                         if mode.projects { Segmented(items: [(.projects, "Projects"), (.albums, "Albums")], value: shelf, orderKey: "library.shelf").frame(width: 220) }
                         else { Text("Albums").font(.compass(20, .bold)) }
                         Spacer()
-                        Menu {
-                            Picker("Sort", selection: $sortRaw) { ForEach(Sort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
-                        } label: { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .bold)) }
-                        .buttonStyle(.key(44)).accessibilityLabel("Sort")
+                        // one ⋯ key holds Sort and Show covers as (a separate Sort key repeated the same picker)
                         // more: sorting and how covers show (art, CD or vinyl), for every item or each its own (owner)
                         Menu {
                             Section("Sort by") {
@@ -93,6 +92,18 @@ struct LibraryView: View {
                         } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)) }
                         .buttonStyle(.key(44)).accessibilityLabel("More")
                     }
+                    // under the switch (owner, Dec 7): the round search key, and Collaborations beside it, smaller than
+                    // the switch, set in under Projects so it reads as part of the Projects shelf
+                    HStack(spacing: 8) {
+                        SearchKey(size: 36) { searching = true }
+                        if mode.projects && shelf.wrappedValue == .projects {
+                            CollabKey(count: lib.collabs.count) { path.append(.folder(FolderView.collabsId)) }
+                                .transition(.opacity.combined(with: .move(edge: .leading)))
+                        }
+                        Spacer()
+                    }
+                    .padding(.leading, 4).padding(.top, -6)
+                    .animation(.spring(duration: 0.3), value: shelfKey)
                     if let e = lib.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
                     // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order. Switching
                     // Projects | Albums slides the shelves: the new one comes in from its option's side as the old one leaves.
@@ -147,8 +158,12 @@ struct LibraryView: View {
             }
             .scrollDisabled(dragging)
             // a sideways swipe anywhere on the page switches Projects | Albums, either way (owner)
-            .flickSideways { _ in
-                guard mode.projects, !dragging else { return }
+            .flickSideways { dir in
+                guard !dragging else { return }
+                // a swipe right on the left-hand shelf (or for a listener, who has one shelf) opens the ☰ menu, as the
+                // ☰ key does (owner, Dec 7: "you can swipe it open"); every other swipe switches the shelves
+                if dir > 0 && (!mode.projects || Self.place(shelf.wrappedValue) == 0) { openSide(); return }
+                guard mode.projects else { return }
                 UISelectionFeedbackGenerator().selectionChanged()
                 withAnimation(.spring(duration: 0.3)) { shelf.wrappedValue = shelf.wrappedValue == .projects ? .albums : .projects }
             }
@@ -165,6 +180,7 @@ struct LibraryView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .onReceive(NotificationCenter.default.publisher(for: DemoMode.openAlbum)) { n in if let id = n.object as? String { path.append(.col(id)) } } // screenshots only
+            .task { if DemoMode.on, UserDefaults.standard.string(forKey: "demoSearch") != nil { try? await Task.sleep(for: .seconds(1)); searching = true } } // screenshots only
         }
         .overlay(alignment: .topTrailing) {
             if showCard {
@@ -189,6 +205,7 @@ struct LibraryView: View {
         .quickMenuHost($ask)
         .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
+        .sheet(isPresented: $searching) { LibrarySearch(open: { path.append($0) }).compassSheet().presentationDetents([.large]) }
     }
 
     /// A project dropped on a project makes a folder of the two; a project dropped on a folder goes into it (owner).
@@ -576,6 +593,12 @@ struct FolderItemCard: View {
 struct FolderView: View {
     static let archivedId = "__archived"
     static let songsId = "__songs"
+    /// Collaborations (owner, Dec 7): every project you share with others, under Projects.
+    static let collabsId = "__collabs"
+    /// Shelves made from the library, not folders of their own: no menu, never "deleted".
+    private var virtual: Bool { [Self.archivedId, Self.songsId, Self.collabsId].contains(id) }
+    @State private var findOpen = false
+    @State private var find = ""
     var id: String
     var open: (AlbumRef) -> Void
     @EnvironmentObject private var lib: Library
@@ -587,9 +610,15 @@ struct FolderView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
-                    Text(id == Self.archivedId ? "Archived" : id == Self.songsId ? "Songs" : lib.col(id)?.name ?? "Folder").font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(id == Self.archivedId ? "Archived" : id == Self.songsId ? "Songs" : id == Self.collabsId ? "Collaborations" : lib.col(id)?.name ?? "Folder").font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
                     Spacer()
-                    if id != Self.archivedId && id != Self.songsId { AlbumMenuButton(ref: .folder(id), big: true) } // Archived is not a real folder: no menu
+                    // search in this folder (owner, Dec 7: "a search button in the song folder")
+                    if !findOpen { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
+                    if !virtual { AlbumMenuButton(ref: .folder(id), big: true) } // Archived, Songs and Collaborations are not real folders: no menu
+                }
+                if findOpen {
+                    SearchField(text: $find, prompt: id == Self.songsId ? "Search songs" : "Search this folder", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
                     // folders inside this one (desktop nested folders): open like any folder
@@ -628,18 +657,26 @@ struct FolderView: View {
                     }
                 }
                 if id == Self.songsId {
-                    SongsList()
-                } else if items.isEmpty && ownedItems.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : lib.col(id).map { lib.foldKind($0) != "project" } == true ? "No albums in this folder yet." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
+                    SongsList(query: find)
+                } else if !find.isEmpty && items.isEmpty && ownedItems.isEmpty {
+                    Text("Nothing matches “\(find)”.").foregroundStyle(t.ink3).padding(.top, 20)
+                } else if items.isEmpty && ownedItems.isEmpty { Text(id == Self.archivedId ? "Nothing archived." : id == Self.collabsId ? "No collaborations yet. Invite someone from a project's menu." : lib.col(id).map { lib.foldKind($0) != "project" } == true ? "No albums in this folder yet." : "No projects in this folder yet.").foregroundStyle(t.ink3).padding(.top, 20) }
             }.padding(.horizontal, 20).padding(.top, 6)
         }
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $menu) { r in AlbumMenu(ref: r).compassSheet().menuDetents() }
         // the folder was deleted (emptied, or from its menu): back to the Library
-        .onChange(of: id != Self.archivedId && id != Self.songsId && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
+        .onChange(of: !virtual && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
     }
-    private var items: [Col] { id == Self.archivedId ? lib.archived : lib.col(id).map { lib.kids(of: $0) } ?? [] }
-    private var ownedItems: [Owned] { id == Self.archivedId || id == Self.songsId ? [] : lib.col(id).map { lib.ownedIn($0) } ?? [] }
+    private var items: [Col] {
+        let all = id == Self.archivedId ? lib.archived : id == Self.collabsId ? lib.collabs : lib.col(id).map { lib.kids(of: $0) } ?? []
+        return find.isEmpty || id == Self.songsId ? all : all.filter { Search.hit(find, $0.name, $0.artistLine) }
+    }
+    private var ownedItems: [Owned] {
+        let all = virtual ? [] : lib.col(id).map { lib.ownedIn($0) } ?? []
+        return find.isEmpty ? all : all.filter { Search.hit(find, $0.title, $0.artist) }
+    }
 }
 
 /// The verified seal as a picture: a white check on the green seal (in text, a symbol takes one colour, and the check

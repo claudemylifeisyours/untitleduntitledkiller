@@ -218,7 +218,7 @@ jobs:
             for s in signin setup library album covers project player settings; do
               xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
               xcrun simctl launch "$UDID" "$BID" -demo YES -demoDark $D -demoStyle "$st" -demoScreen $s $ARGS
-              sleep $([ $s = player ] && echo 9 || echo 6)
+              sleep $([ $s = player ] && echo 15 || echo 12)
               xcrun simctl io "$UDID" screenshot "$OUT/$mode-$s$SUF.png"
             done
           done
