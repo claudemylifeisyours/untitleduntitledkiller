@@ -155,7 +155,7 @@ struct PlayerView: View {
         async let cd = CaseModels.shared.scene(ref, .cd)
         async let vin = CaseModels.shared.scene(ref, .vinyl)
         let (c, v) = await (cd, vin)
-        hasCD = c != nil; hasVinyl = v != nil || item?.art != nil // no saved vinyl: one made from the cover (owner, Dec 7)
+        hasCD = c != nil || item?.art != nil; hasVinyl = v != nil || item?.art != nil // never authored: made from the cover (owner, Dec 7)
         // the album's cover setting, its own or the Library's, as on its page (owner, Dec 7: the player showed the CD
         // while the page showed the vinyl)
         switch CoverPrefs.shared.shown(ref.id) {

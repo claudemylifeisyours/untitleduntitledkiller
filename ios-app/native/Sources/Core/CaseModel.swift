@@ -77,10 +77,11 @@ import GLTFKit2
         if img == nil { img = await CoverCache.shared.disk(ck) }
         if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
         guard let img else { return nil }
-        // a made vinyl's back: the saved CD's back cover, else the cover in a gradient (owner, Dec 7)
+        // a made case's back: the saved CD's back cover, else the track list on the cover in a gradient (owner, Dec 7)
         var back: Any? = nil
         if f == .vinyl, let cd = await scene(ref, .cd) { back = Self.backCover(cd) }
-        let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img)) : Self.jewel(img)
+        let list = Self.songTitles(ref)
+        let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img, list)) : Self.jewel(img, back: Self.gradient(img, list))
         cache[k] = s; order.removeAll { $0 == k }; order.append(k)
         if order.count > Self.keep { cache[order.removeFirst()] = nil }
         return s
@@ -98,12 +99,12 @@ import GLTFKit2
         g.materials = [m]; return SCNNode(geometry: g)
     }
     /// A CD jewel case (142 × 125 mm): the cover behind clear plastic, a dark spine hinge on the left, the cover on the back too.
-    private static func jewel(_ img: UIImage) -> SCNScene {
+    private static func jewel(_ img: UIImage, back backImg: Any) -> SCNScene {
         let s = SCNScene(), root = SCNNode()
         let W: CGFloat = 1.42, H: CGFloat = 1.25, D: CGFloat = 0.1
         root.addChildNode(box(W, H, D * 0.6, UIColor(white: 0.08, alpha: 1)))           // the tray
         let front = plane(1.2, 1.2, img); front.position = SCNVector3(Float(W / 2 - 0.62), 0, Float(D / 2 + 0.002)); root.addChildNode(front)
-        let back = plane(1.2, 1.2, img); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
+        let back = plane(1.2, 1.2, backImg); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
         let spine = box(0.16, H, D, UIColor(white: 0.12, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.08), 0, 0); root.addChildNode(spine)
         let lid = box(W, H, D + 0.01, .white, clear: true); lid.name = "Lid"; root.addChildNode(lid) // the clear case over it all (named like the desktop's lid, so the Library card can leave it out)
         s.rootNode.addChildNode(root); return s
@@ -122,14 +123,32 @@ import GLTFKit2
         return best?.c
     }
     /// The cover under a dark gradient: the back of a made vinyl when the album has no back cover.
-    static func gradient(_ img: UIImage) -> UIImage {
+    /// The album's song names, in order.
+    private static func songTitles(_ ref: AlbumRef) -> [String] {
+        let lib = Library.shared
+        switch ref {
+        case .col(let id): return lib.col(id).map { lib.tracks(of: $0).map(\.title) } ?? []
+        case .owned(let o): return o.songs.map { o.songTitle($0) }
+        case .folder: return []
+        }
+    }
+    static func gradient(_ img: UIImage, _ list: [String] = []) -> UIImage {
         let r = CGRect(x: 0, y: 0, width: 512, height: 512)
         return UIGraphicsImageRenderer(size: r.size).image { ctx in
             img.draw(in: r)
             let cs = CGColorSpaceCreateDeviceRGB()
-            let cols = [UIColor.black.withAlphaComponent(0.15).cgColor, UIColor.black.withAlphaComponent(0.8).cgColor] as CFArray
+            let cols = [UIColor.black.withAlphaComponent(0.15).cgColor, UIColor.black.withAlphaComponent(0.85).cgColor] as CFArray
             if let gr = CGGradient(colorsSpace: cs, colors: cols, locations: [0, 1]) {
                 ctx.cgContext.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: r.height), options: [])
+            }
+            // the track list, numbered, in white on the gradient; smaller for long albums so every song fits
+            guard !list.isEmpty else { return }
+            let n = CGFloat(list.count), line: CGFloat = min(26, 440 / n), font = UIFont(name: "Arial-BoldMT", size: line * 0.72) ?? .boldSystemFont(ofSize: line * 0.72)
+            let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.white]
+            var y: CGFloat = (r.height - n * line) / 2
+            for (i, t) in list.enumerated() {
+                NSString(string: "\(i + 1).  " + t).draw(with: CGRect(x: 40, y: y, width: r.width - 80, height: line), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attrs, context: nil)
+                y += line
             }
         }
     }
