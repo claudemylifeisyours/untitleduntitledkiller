@@ -9,4 +9,4 @@ Each row: the feature, where it lives on desktop, its server contract, and its s
 | Album folders (make, rename, drag in and out) | 0.2 | not started | to write | waiting | waiting |
 | Share an album folder by link | 0.2 | not started | to write | waiting | waiting |
 | APM versions (list, milestones, tags, restore) | 0.2 | in progress (fx-apm) | local only for now; cloud backup later | read-only view later | later |
-| Editor: trim, split, key and tempo, even out loudness | 0.2 | not started | new version upload (existing) | waiting | waiting |
+| Editor: trim, split, key and tempo, even out loudness | 0.2 | not started | new version upload (existing) | on hold: owner cut the iOS editor (2026-12-07), until the owner reopens it | waiting |
