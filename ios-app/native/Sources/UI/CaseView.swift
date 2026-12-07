@@ -236,8 +236,13 @@ struct CaseView: UIViewRepresentable {
         /// Finds the record (and the inner sleeve) of a vinyl and works out where they sit inside the jacket.
         private func findRecord(_ m: SCNNode) {
             slides = []; centreOut = m.position; centreIn = m.position
-            guard let rec = m.childNode(withName: "Record", recursively: true),
-                  let jacket = m.childNode(withName: "Jacket", recursively: true) else { return }
+            // by name ("Record", "Jacket"), or in an older export by its prints: the label's part and the front's part
+            // (owner: a saved vinyl kept its record out and over the cover)
+            let named: (String) -> SCNNode? = { n in
+                m.childNode(withName: n, recursively: true) ?? m.childNodes(passingTest: { x, _ in x.name?.caseInsensitiveCompare(n) == .orderedSame }).first
+            }
+            guard let rec = named("Record") ?? named("Side A")?.parent,
+                  let jacket = named("Jacket") ?? named("Front")?.parent, rec !== jacket, rec !== m, jacket !== m else { return }
             let mid: (SCNNode) -> SCNVector3 = { n in let (lo, hi) = n.boundingBox; return n.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0), to: m) }
             let jc = mid(jacket)
             for n in [rec, m.childNode(withName: "Sleeve", recursively: true)].compactMap({ $0 }) {
@@ -259,7 +264,12 @@ struct CaseView: UIViewRepresentable {
             let t = animated && !UIAccessibility.isReduceMotionEnabled ? 0.6 : 0
             for s in slides {
                 let a = SCNAction.move(to: inside ? s.inside : s.out, duration: t); a.timingMode = .easeInEaseOut
-                s.node.removeAction(forKey: "slide"); s.node.runAction(a, forKey: "slide")
+                // once in, the record is hidden: in a saved vinyl the record lies in front of the jacket, so sliding it
+                // alone left it showing over the cover (owner: "glitched"); it shows again as it slides out
+                let move: SCNAction = inside
+                    ? .sequence([a, .fadeOut(duration: t * 0.25)])
+                    : .group([.fadeIn(duration: t * 0.25), a])
+                s.node.removeAction(forKey: "slide"); s.node.runAction(move, forKey: "slide")
             }
             let a = SCNAction.move(to: inside ? centreIn : centreOut, duration: t); a.timingMode = .easeInEaseOut
             m.removeAction(forKey: "slide"); m.runAction(a, forKey: "slide")
