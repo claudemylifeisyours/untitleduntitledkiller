@@ -119,6 +119,9 @@ import SwiftUI
                 AppMode.shared.projects = !projects.isEmpty || t.tokens.isEmpty
                 AppMode.shared.setupDone = true
             }
+        } catch where Self.isCancel(error) {
+            // a load stopped part way (the page closed, or a newer load started): not a problem, so nothing is shown
+            // (owner: "cancelled" showed under the Albums / Projects switch)
         } catch { self.error = error.localizedDescription }
         setupChecked = true
         // every cover link in one request, rather than one request per card
@@ -202,7 +205,14 @@ import SwiftUI
             Self.rememberGone(sent)
             // the copy shown first on the next start has the change too (it showed the old library until the fresh one came)
             if let uid = Auth.shared.user?.uid, let r = rawLib { LibraryDiskCache.writeLibrary(uid, library: r) }
-        } catch { self.error = error.localizedDescription; await load() }
+        } catch where Self.isCancel(error) { await load() }
+        catch { self.error = error.localizedDescription; await load() }
+    }
+    /// A request stopped on purpose, not a failure: never shown.
+    nonisolated static func isCancel(_ e: Error) -> Bool {
+        if e is CancellationError { return true }
+        if let u = e as? URLError, u.code == .cancelled { return true }
+        return (e as NSError).domain == NSURLErrorDomain && (e as NSError).code == NSURLErrorCancelled
     }
 
     private func applyHere(_ ops: [[String: Any]]) async {
