@@ -96,6 +96,7 @@ struct TrackMenu: View {
     @State private var status = false
     @State private var moveTo = false
     @State private var addTo = false
+    @State private var dupTo = false
     @State private var sharing = false
 
     private var tr: Track { lib.track(track.id) ?? track }
@@ -146,7 +147,8 @@ struct TrackMenu: View {
                 MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
                 MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: tr.versions.isEmpty ? nil : String(tr.versions.count + 1), chevron: true) { versions = true },
                 MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
-                ] + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }]), divider: !moveRows.isEmpty || col != nil)
+                ] + (lib.guest ? [] : [MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true },
+                                        MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }]), divider: !moveRows.isEmpty || col != nil)
             if !moveRows.isEmpty { MenuGroup(rows: moveRows, divider: col != nil) }
             if let c = col {
                 MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
@@ -161,6 +163,7 @@ struct TrackMenu: View {
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col)).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
+        .sheet(isPresented: $dupTo) { ProjectPicker(title: "Duplicate \(tr.title) into", first: col) { o in duplicate(into: o) }.compassSheet() }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
             guard let c = col else { return }
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load(); dismiss() } }.compassSheet() }
@@ -250,6 +253,13 @@ struct TrackMenu: View {
             // downloads always get the original file (not the streaming copy); a failure keeps its message on screen
             guard let u = await lib.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { busy = "The file could not be downloaded."; return }
             try? FileManager.default.moveItem(at: tmp, to: dst); exportURL = dst; busy = nil
+        }
+    }
+    private func duplicate(into o: Col) {
+        Task {
+            busy = "Duplicating \(tr.title)…"
+            do { try await lib.duplicate(tr, from: col, to: o); busy = o.id == col?.id ? "Duplicated \(tr.title)." : "Duplicated \(tr.title) into \(o.name)." }
+            catch { busy = error.localizedDescription }
         }
     }
     private func replaceAudio(_ picked: URL) {

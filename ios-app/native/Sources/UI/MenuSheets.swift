@@ -7,17 +7,20 @@ import SwiftUI
 struct ProjectPicker: View {
     var title: String
     var exclude: String?
+    /// a project offered first as "Here" (Duplicate's same-project copy)
+    var first: Col? = nil
     var pick: (Col) -> Void
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
     private var others: [Col] {
-        lib.cloud.cols.filter { $0.id != exclude && !$0.isFolder && !$0.isLocalAlbum && $0.archived != true && $0.co == nil }
+        lib.cloud.cols.filter { $0.id != exclude && $0.id != first?.id && !$0.isFolder && !$0.isLocalAlbum && $0.archived != true && $0.co == nil }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
     var body: some View {
         CompassSheet {
             Text(title).font(.compass(23, .heavy)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 8)
-            if others.isEmpty { Text("Make another project first.").font(.compass(16)).padding(12) }
+            if let f = first { MenuGroup(rows: [MenuRow(sym: "arrow.turn.down.right", title: "Here", note: f.name) { pick(f); dismiss() }], divider: !others.isEmpty) }
+            else if others.isEmpty { Text("Make another project first.").font(.compass(16)).padding(12) }
             MenuGroup(rows: others.map { c in MenuRow(sym: "square.stack", title: c.name, key: c.id) { pick(c); dismiss() } }, divider: false)
         }.menuDetents()
     }

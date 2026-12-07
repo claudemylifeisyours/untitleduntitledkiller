@@ -384,6 +384,36 @@ import SwiftUI
         await load()
     }
 
+    /// Duplicate a song (the web's songDup): the file that plays is uploaded again as a new song, "<title> (copy)", with
+    /// its key, BPM, status and lyrics. In the same project the copy sits right after the song, on the same disc.
+    func duplicate(_ t: Track, from c: Col?, to target: Col) async throws {
+        let dst = FileManager.default.temporaryDirectory.appendingPathComponent(Edits.newId() + "." + t.ext)
+        if let f = LocalFiles.file(t.fileKey) { try FileManager.default.copyItem(at: f, to: dst) }
+        else {
+            guard let u = await links([t.fileKey])[t.fileKey] else { throw API.Failure(message: "This song has not been uploaded to the cloud.", status: 404) }
+            let (tmp, _) = try await URLSession.shared.download(from: u)
+            try FileManager.default.moveItem(at: tmp, to: dst)
+        }
+        defer { try? FileManager.default.removeItem(at: dst) }
+        let nid = Edits.newId(), v = t.versions.first(where: { $0.id == t.fileKey })
+        let ext = v?.ext ?? t.ext, size = (try? FileManager.default.attributesOfItem(atPath: dst.path)[.size] as? Int) ?? 0
+        try await API.upload(key: nid, file: dst, type: Self.mime(ext))
+        var tr = trackPayload(t); tr["id"] = nid; tr["title"] = t.title + " (copy)"; tr["ext"] = ext; tr["dur"] = v?.dur ?? t.dur; tr["size"] = size
+        tr["added"] = Int(Date().timeIntervalSince1970 * 1000)
+        var ops: [[String: Any]] = [["op": "addTrack", "colId": target.id, "track": tr]]
+        var f: [String: Any] = [:]
+        if let x = t.key, !x.isEmpty { f["key"] = x }; if let x = t.bpm, x > 0 { f["bpm"] = x }
+        if let x = t.status { f["status"] = x }; if let x = t.lyrics, !x.isEmpty { f["lyrics"] = x }
+        if !f.isEmpty { ops.append(["op": "setTrackMeta", "trackId": nid, "fields": f]) }
+        if let c, c.id == target.id {
+            var o = c.tracks.filter { $0 != nid }
+            if let at = o.firstIndex(of: t.id) { o.insert(nid, at: at + 1); ops.append(["op": "reorder", "colId": c.id, "order": o]) }
+            if c.hasDiscs, let d = c.discId(of: t.id) { ops.append(["op": "moveTrackDisc", "colId": c.id, "trackId": nid, "discId": d]) }
+        }
+        await apply(ops)
+        await load()
+    }
+
     static func mime(_ ext: String) -> String {
         switch ext { case "mp3": "audio/mpeg"; case "wav": "audio/wav"; case "m4a", "aac", "mp4": "audio/mp4"; case "flac": "audio/flac"; case "ogg", "opus": "audio/ogg"; case "aif", "aiff": "audio/aiff"; case "webm": "audio/webm"; default: "application/octet-stream" }
     }

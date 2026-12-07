@@ -52,13 +52,11 @@ Swift's `Col` model (`S/Core/Models.swift`) lacks several fields many items belo
 ## Song menu (`songMenu`, `edTrackMenu`)
 
 - ✅ (Dec 7) **PLACEHOLDER Share** (`TrackMenu.shareRows`): `openShareW('track', …)` and "Copy link" in `dswMain`, routes `/v1/shares`.
-- **PLACEHOLDER Duplicate** (`songDupSheet`, `songDup`): re-upload then `addTrack` + `setTrackMeta` + `reorder` (Here, or to another project).
+- ✅ (Dec 7) **PLACEHOLDER Duplicate** (`songDupSheet`, `songDup`): re-upload then `addTrack` + `setTrackMeta` + `reorder` (Here, or to another project).
 - ✅ (Dec 7, discs and projects) **Move** (`songMove`, `songMoveRows`): to another disc (`moveTrackDisc`) or project (`addTrack` + `removeTrack`). Swift `moveRows` has only undesignated/instrumentals.
 - ✅ **Add to ▸ another project** (`songAddSheet`): `addTrack`.
 - ✅ **Status as a picker**: Swift `cycleStatus` cycles instead. Add a sheet with `setTrackMeta {status}`.
-- **Versions**: Swift `VersionsView` only switches the active version. Missing from `dswSub`:
-  - rename: `renameVersion`
-  - delete: `deleteVersion`
+- **Versions**: rename and delete ✅ (VersionsView). Still missing from `dswSub`:
   - "Add new version…": `addVersion` + `setActiveVersion` (Swift has this under "Replace audio")
   - waveform preview
   - Key/BPM chips: `setTrackMeta`
