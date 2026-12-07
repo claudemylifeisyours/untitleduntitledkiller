@@ -207,6 +207,7 @@ struct LogoDisc: View {
 struct MiniPlayer: View {
     var open: () -> Void
     @EnvironmentObject private var p: Player
+    @ObservedObject private var hub = Hub.shared // Compass Connect: "Playing on <device>"
     @Environment(\.theme) private var t
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
@@ -306,8 +307,8 @@ struct MiniPlayer: View {
                     if p.current?.art == nil { ZStack { t.panel2; LogoDisc(color: t.ink2).padding(11) } }
                     // the key sits on the art itself, no dark wash (owner): white with a shadow so it reads on any cover
                     Group {
-                        if p.waiting { ProgressView().tint(.white) }
-                        else { PlayPauseIcon(playing: p.playing, font: .system(size: 20, weight: .heavy)).foregroundStyle(.white) }
+                        if p.waiting && hub.remote == nil { ProgressView().tint(.white) }
+                        else { PlayPauseIcon(playing: hub.remote.map { !$0.state.paused } ?? p.playing, font: .system(size: 20, weight: .heavy)).foregroundStyle(.white) }
                     }
                     .shadow(color: .black.opacity(0.55), radius: 3, y: 1).shadow(color: .black.opacity(0.3), radius: 8)
                 }
@@ -316,7 +317,7 @@ struct MiniPlayer: View {
             .buttonStyle(.plain).accessibilityLabel(p.playing ? "Pause" : "Play")
             VStack(alignment: .leading, spacing: 2) {
                 // a song from a verified (digital) album carries the green seal after its name (owner)
-                (Text(p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : Text("")))
+                (Text(hub.remote?.state.title ?? p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : Text("")))
                     .font(.compass(16, .bold)).lineLimit(1)
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
@@ -349,7 +350,10 @@ struct MiniPlayer: View {
         .sheet(isPresented: $sharing) { if let tr = shareTrack { ShareLinkSheet(kind: .track(tr, p.current?.colId.flatMap(lib.col))).compassSheet() } }
     }
     private var fromVerified: Bool { p.current?.release != nil || p.current?.colId.flatMap(lib.col)?.verified == true }
-    private var subline: String { [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ") }
+    private var subline: String {
+        if let r = hub.remote { return "Playing on " + r.device.name }
+        return [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
+    }
     /// A song in the Library can be shared (a digital album's song has no link of its own).
     private var shareTrack: Track? { p.current?.trackId.flatMap(lib.track) }
 
