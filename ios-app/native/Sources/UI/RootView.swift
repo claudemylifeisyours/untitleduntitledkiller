@@ -621,7 +621,7 @@ struct SideMenu: View {
                 if !auth.guest { row("Messages", "mail", badge: lib.unread, tap: openMessages) }
                 row("Feed", "social", tag: "SOON")
                 row("Music Store", "music", sub: "And the Marketplace", tag: "SOON")
-                row("Creator", "disc", sub: "CDs, vinyl and covers", tag: "LATER")
+                row("Creator", "disc", sub: "CDs and vinyl", tag: "LATER")
                 Spacer()
                 row("Settings", "gear", tap: openSettings).padding(.bottom, 24)
             }
