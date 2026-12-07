@@ -32,7 +32,7 @@ struct AlbumArt3D: View {
         ZStack {
             if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning).transition(.opacity) }
             else {
-                Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
+                Cover(url: art).aspectRatio(1, contentMode: .fit).frame(maxWidth: 268, maxHeight: 268).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
                     .contentShape(Rectangle())
@@ -122,7 +122,7 @@ struct CaseView: UIViewRepresentable {
             m.scale = SCNVector3(2 / r, 2 / r, 2 / r)       // the case's long side is 2 units
             spin.childNodes.forEach { $0.removeFromParentNode() }
             hover.childNodes.forEach { $0.removeFromParentNode() }
-            spin.eulerAngles = SCNVector3(0.06, 0, 0); face = 0
+            spin.eulerAngles = SCNVector3(0, 0, 0); face = 0
             spin.addChildNode(m); hover.addChildNode(spin)
             stage.rootNode.addChildNode(hover)
             model = m
@@ -135,12 +135,21 @@ struct CaseView: UIViewRepresentable {
             camera.camera = cam; camera.position = SCNVector3(0, 0, 4.9)
             stage.rootNode.addChildNode(camera)
             // light: soft ambient plus a key light from the top left, a fill from the right, no shadows
-            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 520
-            let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900; key.eulerAngles = SCNVector3(-0.5, -0.6, 0)
+            // (less flat light than before: the grey ambient and the grey surroundings both washed the colours out, and the
+            // case looked foggy, owner)
+            let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 260
+            let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 1050; key.eulerAngles = SCNVector3(-0.5, -0.6, 0)
             let fill = SCNNode(); fill.light = SCNLight(); fill.light!.type = .directional; fill.light!.intensity = 380; fill.eulerAngles = SCNVector3(-0.2, 0.9, 0)
             [amb, key, fill].forEach { $0.light!.castsShadow = false; stage.rootNode.addChildNode($0) }
             stage.lightingEnvironment.contents = UIColor(white: 0.55, alpha: 1)
-            stage.lightingEnvironment.intensity = 1.2
+            stage.lightingEnvironment.intensity = 0.45
+            // the clear plastic let through only part of the print under it, which read as fog: it is clearer now, so the
+            // cover and the inlay show in their real colours (set, not multiplied: the materials are shared between stages)
+            m.enumerateHierarchy { n, _ in
+                for mat in n.geometry?.materials ?? [] where mat.blendMode == .alpha {
+                    mat.transparency = 0.45
+                }
+            }
             turningNow = false; sway()
             return stage
         }
@@ -154,13 +163,12 @@ struct CaseView: UIViewRepresentable {
             else { face = Self.nearestFace(spin.presentation.eulerAngles.y); settle() }
         }
 
+        /// At rest the case stands straight, front on (owner: "fix that tilt, it should be straight"): no lean, no sway.
         private func sway() {
-            let a = SCNAction.rotateTo(x: 0.06, y: CGFloat(face) + 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); a.timingMode = .easeInEaseOut
-            let b = SCNAction.rotateTo(x: 0.06, y: CGFloat(face) - 0.16, z: 0, duration: 3.2, usesShortestUnitArc: true); b.timingMode = .easeInEaseOut
-            spin.runAction(.repeatForever(.sequence([a, b])), forKey: "move")
+            spin.runAction(.rotateTo(x: 0, y: CGFloat(face), z: 0, duration: 0.3, usesShortestUnitArc: true), forKey: "move")
         }
         private func settle() {
-            let back = SCNAction.rotateTo(x: 0.06, y: CGFloat(face), z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
+            let back = SCNAction.rotateTo(x: 0, y: CGFloat(face), z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
             spin.runAction(.sequence([back, .run { [weak self] _ in DispatchQueue.main.async { if self?.turningNow == false { self?.sway() } } }]), forKey: "move")
         }
 
@@ -179,7 +187,7 @@ struct CaseView: UIViewRepresentable {
             spin.eulerAngles = SCNVector3(x, y, 0)
             let turn = SCNAction.customAction(duration: time) { n, t in
                 let k = Float(min(1, t / time)), e = 1 - pow(1 - k, 3) // eases out, like the desktop's
-                n.eulerAngles = SCNVector3(x + (0.06 - x) * e, y + (target - y) * e, 0)
+                n.eulerAngles = SCNVector3(x - x * e, y + (target - y) * e, 0)
             }
             spin.runAction(.sequence([turn, .run { [weak self] _ in DispatchQueue.main.async { self?.rest() } }]), forKey: "move")
             UIImpactFeedbackGenerator(style: flip ? .light : .medium).impactOccurred()

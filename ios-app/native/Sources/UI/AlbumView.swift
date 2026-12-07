@@ -77,7 +77,7 @@ struct AlbumView: View {
 
                 // the real case when the album has one in the cloud (the CD Creator's, or the Store author's); else the flat cover
                 AlbumArt3D(ref: ref, art: art, showSwitch: true)
-                    .frame(width: 300, height: 268)
+                    .frame(maxWidth: .infinity).frame(height: 360) // the CD and the vinyl at full width (owner: too small); the flat cover keeps its size
                     .padding(.top, 8)
 
                 VStack(spacing: 4) {

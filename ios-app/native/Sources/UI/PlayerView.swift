@@ -16,7 +16,7 @@ struct PlayerView: View {
     @Environment(\.theme) private var t
     @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
     @State private var fmt: Fmt = .cd
-    @State private var spin = false // the case turns only after a tap on it (owner: no auto spin here)
+    @AppStorage("player.fmt") private var chosenFmt = "" // CD, art or vinyl as last picked: kept from song to song (owner)
     @State private var touched = Date()
     @State private var awake = true
     @State private var sheet: Sheet?
@@ -137,12 +137,7 @@ struct PlayerView: View {
     @ViewBuilder private var stage: some View {
         if let ref, fmt != .cover, (fmt == .cd ? hasCD : hasVinyl) {
             // the player shows the chosen CD or vinyl even when the album page is set to Flat
-            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: spin, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c"))
-                // a tap flips the case to its back and back again (owner); a hold starts or stops its turning
-                .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: 0.4) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); spin.toggle() }
-                .accessibilityAddTraits(.isButton).accessibilityLabel(spin ? "Stop turning" : "Turn the case")
-                .accessibilityAction { spin.toggle() }
+            AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: false, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c")) // never turns on its own: a tap flips or spins it (owner)
         } else {
             // swipe the cover: the next or the previous song (owner), its cover sliding in beside; tap: the cover sheet
             // (every cover, the CD and the vinyl), as on the album page
@@ -159,7 +154,14 @@ struct PlayerView: View {
         async let vin = CaseModels.shared.scene(ref, .vinyl)
         let (c, v) = await (cd, vin)
         hasCD = c != nil; hasVinyl = v != nil
-        fmt = col?.mainFmt == "vinyl" && hasVinyl ? .vinyl : hasCD ? .cd : hasVinyl ? .vinyl : .cover
+        // the pick stays for the next song (it went back to CD on each new song, owner); where the album hasn't got it,
+        // its own main format
+        switch chosenFmt {
+        case "cover": fmt = .cover
+        case "vinyl" where hasVinyl: fmt = .vinyl
+        case "cd" where hasCD: fmt = .cd
+        default: fmt = col?.mainFmt == "vinyl" && hasVinyl ? .vinyl : hasCD ? .cd : hasVinyl ? .vinyl : .cover
+        }
     }
 
     // MARK: CD | 🎨 | Vinyl (ambient)
@@ -210,7 +212,7 @@ struct PlayerView: View {
             .onEnded { v in
                 let i = nearest(fmtDrag ?? v.location.x)
                 if fmtDrag == nil && L[i] != fmt { UISelectionFeedbackGenerator().selectionChanged() }
-                withAnimation(.spring(duration: 0.34, bounce: 0.3)) { fmt = L[i]; fmtDrag = nil }
+                choose(L[i]); withAnimation(.spring(duration: 0.34, bounce: 0.3)) { fmt = L[i]; fmtDrag = nil }
             })
         .font(.compass(12.5, .bold)).kerning(1.2)
         .padding(.horizontal, 3)
@@ -220,9 +222,11 @@ struct PlayerView: View {
         .accessibilityValue(fmt == .cd ? "CD" : fmt == .vinyl ? "Vinyl" : "Cover art")
         .accessibilityAdjustableAction { d in
             let i = cur + (d == .increment ? 1 : -1)
-            if L.indices.contains(i) { withAnimation(.spring(duration: 0.3)) { fmt = L[i] } }
+            if L.indices.contains(i) { choose(L[i]); withAnimation(.spring(duration: 0.3)) { fmt = L[i] } }
         }
     }
+    /// CD, art or vinyl as picked: kept from song to song (owner).
+    private func choose(_ f: Fmt) { chosenFmt = f == .cd ? "cd" : f == .vinyl ? "vinyl" : "cover" }
     @ViewBuilder private func fmtLabel(_ f: Fmt, on: Bool) -> some View {
         switch f {
         case .cd: LogoDisc(color: on ? t.ink : t.ink3).frame(width: 30, height: 30) // the Compass CD logo, not the word (owner)
