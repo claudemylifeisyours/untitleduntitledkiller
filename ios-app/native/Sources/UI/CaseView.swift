@@ -336,7 +336,8 @@ struct CaseView: UIViewRepresentable {
             m.position = centreOut
             // out, the case and its record are wider: smaller, so both stay inside the frame (owner, Dec 7: it clipped)
             let span = max(jb.hi.x, outX + rw / 2) - jb.lo.x, jh = jb.hi.y - jb.lo.y
-            outScale = min(1, max(jw, jh) / max(span, 0.001))
+            // CD cases only (they have a "Lid"): vinyls keep their size (owner, Dec 7)
+            outScale = m.childNode(withName: "Lid", recursively: true) == nil ? 1 : min(1, max(jw, jh) / max(span, 0.001))
             spin.scale = SCNVector3(outScale, outScale, outScale)
         }
         private var outScale: Float = 1
