@@ -113,6 +113,15 @@ struct AlbumArt3D: View {
 /// Library's ⋯ key). Cards observe it so a change shows at once.
 @MainActor final class CoverPrefs: ObservableObject {
     static let shared = CoverPrefs()
+    /// Once: pages drop the cover choices left over from earlier builds (the old card menu and cover key), so every page
+    /// starts on the Library's setting (owner: Movie (Deluxe) stayed 3D with the Library set to cover art).
+    private init() {
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "cover.reset.dec7") {
+            for k in d.dictionaryRepresentation().keys where k.hasPrefix("cover.own.") || k.hasPrefix("cover.tile.") { d.removeObject(forKey: k) }
+            d.set(true, forKey: "cover.reset.dec7")
+        }
+    }
     enum Mode: String, CaseIterable { case own = "Each item's own", art = "Art", cd = "CD", vinyl = "Vinyl" }
     /// The choices the Library's ⋯ key offers (owner, Dec 7: vinyl by default; CD or flat covers).
     static let choices: [Mode] = [.vinyl, .cd, .art]
