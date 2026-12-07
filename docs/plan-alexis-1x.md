@@ -2,14 +2,13 @@
 
 The name is literally "Alexis 1.X". Starts after Alexis 0.2 is ready. Not started.
 
-## Debug build on every platform
-A build for the owner to view and use the app as any plan: Free, Listener, Artist, Producer, Collective, Label (and lifetime Pro).
+## Debug mode on every platform (owner, 2026-12-07)
+Not a separate build: a debug mode included in every test build (desktop, web, iOS), for the owner to view and use the app as any plan: Free, Listener, Artist, Producer, Collective, Label (and lifetime Pro).
 
-- Desktop: a separate debug installer ("Alexis 1.X") from the Windows workflow, installed side by side with the normal app (own app id and data folder).
-- Web: the same plan picker on /app, shown only to debug accounts.
-- iOS: a debug build on TestFlight (Gizmo).
-- Plan picker in the account card: switching it changes what the app allows (uploads, storage limit, Content Drawer sync, APM, Store and so on) exactly as that plan would.
-- Safety: the server decides. A `debug` flag on the account, set only from the admin panel, lets the account pick a test plan (`plan_test`, kept apart from its real plan) and turn plan rules on for itself while ENFORCE_PLANS stays off for everyone else. Release builds never show the picker, and the server ignores test-plan requests from accounts without the flag.
+- Plan picker (in the account card, shown only in debug mode): switching it changes what the app allows (uploads, storage limit, Content Drawer sync, APM, Store and so on) exactly as that plan would.
+- Release builds: debug mode and every trace of it are removed. All debug code sits between `DEBUG-START` / `DEBUG-END` markers (desktop and web) or behind a compile flag (iOS, Debug/TestFlight configuration only), and the release build strips it. A release check fails the build if any marker, debug route name or debug string is left in the shipped files.
+- After release it stays our own internal testing tool: test builds keep it, public builds never have it. It is proprietary and never documented for users.
+- Server: a `debug` flag on the account, set only from the admin panel, lets that account pick a test plan (`plan_test`, kept apart from its real plan) and turn plan rules on for itself while ENFORCE_PLANS stays off for everyone else. The server ignores debug requests from accounts without the flag, so a public build could never use it even if code were left in.
 - Needs a worker deploy (owner OK first).
 
 ## Publishing on mobile (App Store)
