@@ -94,6 +94,7 @@
 ## Look of everything we make
 - Movie theme is cut everywhere (owner 2026-12-07): the app on every client, and anything we make. Don't build on it or mention it. The album Movie by sxteen ways stays. The app's default is Crystal. The internal `data-skin="dk"` stays only as the engine other styles build on.
 - Every page, panel, tool or site made for this project (bug tracker, admin panel, release site, website) uses Crystal's look (liquid glass, neutral colours), Arial, in light and dark. Keep text large and high contrast.
+- Develop and check every UI change in Crystal and Classic, each in light and dark (owner 2026-12-07).
 
 ## Bug tracker
 - https://claude.ai/artifact/VL6gMpzvNqRXFckRY3D1fF (source: docs/tracker/bugs.json + docs/tracker/template.html, built by docs/tracker/build.py into docs/bug-tracker.html). Before updating it, read the live page and copy any reported bugs (by: "report") into bugs.json; then rebuild and republish the same file.
