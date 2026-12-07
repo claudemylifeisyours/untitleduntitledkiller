@@ -34,6 +34,7 @@ struct PlayerView: View {
 
     private var item: QueueItem? { p.current }
     private var track: Track? { item?.trackId.flatMap(lib.track) }
+    private var fromVerified: Bool { item?.release != nil || item?.colId.flatMap(lib.col)?.verified == true }
     private var col: Col? { item?.colId.flatMap(lib.col) }
     private var ref: AlbumRef? {
         if let c = item?.colId { return .col(c) }
@@ -88,7 +89,9 @@ struct PlayerView: View {
             // the song and artist under the album (owner)
             ZStack(alignment: .trailing) {
                 VStack(spacing: 3) {
-                    (Text(item?.title ?? "") + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
+                    // a song from a verified (digital) album carries the green seal after its name (owner)
+                    (Text(item?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 21)) : Text(""))
+                        + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
                         .font(.compass(21, .bold)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                     Text(item?.artist ?? "").font(.compass(16)).foregroundStyle(t.ink3).lineLimit(2)
                 }
