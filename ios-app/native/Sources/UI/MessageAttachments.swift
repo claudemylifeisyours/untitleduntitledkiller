@@ -146,7 +146,9 @@ struct MsgOutgoing: Identifiable, Equatable {
     var thumb: UIImage?
 }
 
-struct MsgLinkCard: Equatable { var title: String; var artist: String; var kind: String; var cover: URL? }
+struct MsgLinkCard: Equatable { var title: String; var artist: String; var kind: String; var cover: URL?
+    /// the link lets people copy it (allowAdd), it isn't a live album, and it isn't your own link
+    var canAdd = false }
 enum MsgLinkState: Equatable { case loading, off, ready(MsgLinkCard) }
 
 /// Reactions and votes, counted from the hidden messages of a chat (mobile.js wmTally).
@@ -441,7 +443,8 @@ extension MessagesStore {
         Task {
             guard let j = try? await API.json("/s/" + pathEnc(id) + "/meta"), let title = j["title"] as? String else { linkCards[id] = .off; return }
             let cover = (j["cover"] as? String).flatMap { $0.range(of: "^/s/[A-Za-z0-9_-]+/cover", options: .regularExpression) != nil ? API.url($0) : nil }
-            linkCards[id] = .ready(MsgLinkCard(title: String(title.prefix(200)), artist: String(((j["artist"] as? String) ?? "").prefix(200)), kind: (j["kind"] as? String) ?? "", cover: cover))
+            linkCards[id] = .ready(MsgLinkCard(title: String(title.prefix(200)), artist: String(((j["artist"] as? String) ?? "").prefix(200)), kind: (j["kind"] as? String) ?? "", cover: cover,
+                canAdd: j["allowAdd"] as? Bool == true && (j["mode"] as? String) != "live" && j["mine"] as? Bool != true))
         }
     }
 }
@@ -621,6 +624,7 @@ struct MsgLinkCardView: View {
     @Environment(\.openURL) private var openURL
     var body: some View {
         let st = store.linkCards[id] ?? .loading
+        VStack(spacing: 0) {
         Button { openURL(url) } label: {
             HStack(spacing: 10) {
                 Group {
@@ -644,10 +648,37 @@ struct MsgLinkCardView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(8).frame(maxWidth: 260).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel))
+            .padding(8).frame(maxWidth: 260, alignment: .leading)
         }
         .buttonStyle(.plain)
+        if case .ready(let c) = st, c.canAdd, c.kind == "project" || c.kind == "track" {
+            VStack(spacing: 6) {
+                // owner (Dec 7): Add To Projects is the main (silver) key, Add To Albums an ordinary dark key; both make your own copy, files included
+                Button { add(c, as: "project") } label: { Text(adding == "project" ? "Adding…" : "Add To Projects").frame(maxWidth: .infinity) }.buttonStyle(.silver)
+                if c.kind == "project" { Button { add(c, as: "album") } label: { Text(adding == "album" ? "Adding…" : "Add To Albums").frame(maxWidth: .infinity) }.buttonStyle(.key) }
+                if let d = done { Text(d).font(.compass(13, .bold)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading) }
+            }.disabled(adding != nil).padding([.horizontal, .bottom], 8)
+        }
+        }
+        .frame(maxWidth: 260).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel))
         .onAppear { store.loadLinkCard(id) }
+    }
+
+    @State private var adding: String?
+    @State private var done: String?
+    /// POST /v1/shares/:id/add: a whole project or album copied as a project or a local album (as), a song as a single.
+    private func add(_ c: MsgLinkCard, as kind: String) {
+        adding = kind; done = nil
+        Task {
+            var body: [String: Any] = ["mode": c.kind == "track" ? "single" : "album"]
+            if c.kind == "project" { body["as"] = kind }
+            do {
+                _ = try await API.json("/v1/shares/" + id + "/add", body: body)
+                await Library.shared.load()
+                done = kind == "album" ? "Added to your Albums." : "Added to your Projects."
+            } catch { done = error.localizedDescription }
+            adding = nil
+        }
     }
 }
 
