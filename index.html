@@ -6270,7 +6270,7 @@ const hubSeekTo = x => new Promise(res => { const t = setTimeout(res, 1500); aud
 const hubSleep = ms => new Promise(r => setTimeout(r, ms));
 async function hubCall(m, p, b) { const C = CLD(); if (!C) throw new Error('Sign in first'); let r; try { r = await C.json(m, p, b); } catch (e) { r = { ok: false, error: String(e.message || e) }; } if (!r || !r.ok) throw new Error((r && r.error) || 'Connect failed'); return r.data; }
 async function hubStart() { if (HUB.on || !CLD()) return; HUB.on = true; const g = ++HUB.gen;
-  try { hubApply(await hubCall('POST', '/v1/hub/register', { deviceId: HUB.id, name: hubName(), kind: 'desktop', os: hubOs(), sync: hubSyncOn(), canPlay: hubSyncOn(), canOpenDaw: hubSyncOn() && (!!(window.tpDesktop && tpDesktop.proj) || !!UI.cloudTest) })); } catch (e) { HUB.on = false; HUB.err = String(e.message || e); return; } HUB.err = '';
+  try { hubApply(await hubCall('POST', '/v1/hub/register', { deviceId: HUB.id, name: hubName(), kind: 'desktop', os: hubOs(), sync: hubSyncOn(), canPlay: hubSyncOn(), canOpenDaw: (!!(window.tpDesktop && tpDesktop.proj) || !!UI.cloudTest) })); } catch (e) { HUB.on = false; HUB.err = String(e.message || e); return; } HUB.err = '';
   (async () => { let fails = 0; while (HUB.on && g === HUB.gen) { if (!CLD()) { HUB.on = false; break; }
     try { hubApply(await hubCall('GET', '/v1/hub?device=' + encodeURIComponent(HUB.id) + '&v=' + HUB.v + '&wait=20')); fails = 0; }
     catch (e) { if (/Register/.test(e.message)) { HUB.on = false; setTimeout(hubStart, 1000); break; } fails++; await hubSleep(Math.min(30000, 2000 * fails)); } } })(); }

@@ -42,7 +42,7 @@ const TV_NO = new Set(['daw-open', 'daw-launch', 'file-req', 'cloud-on', 'send-r
 export const VIEWS = ['cover', '3d']; /* what a TV's CD Player screen shows: the flat cover art or the 3D model */
 const PLAY_CMDS = new Set(['play', 'pause', 'resume', 'seek', 'next', 'prev', 'volume', 'repeat', 'transfer']);
 /* bh-connect3: with Playback sync off a device is out of the hub, except these (songs only on your computer, and the cloud setting) */
-export const ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on', 'send-ready']);
+export const ALWAYS = new Set(['file-req', 'file-ready', 'cloud-on', 'send-ready', 'daw-open', 'daw-launch']); /* the Launcher works with Playback sync off (owner, Dec 7) */
 export const OSES = ['windows', 'mac', 'linux', 'chromeos', 'ios', 'android'];
 const REPEAT = ['off', 'all', 'one'];
 /* the plain-words kind of a device, for menus: "Fire TV", "Computer · Windows", "Phone", "Web browser" */
@@ -61,7 +61,7 @@ export function cleanDevice(b) {
   const platform = kind !== 'tv' ? '' : b.platform == null || b.platform === '' ? Object.keys(PLATFORMS)[0] : Object.hasOwn(PLATFORMS, b.platform) ? b.platform : null;
   if (platform === null) return null; /* an unknown TV platform is refused, not guessed */
   const sync = b.sync !== false; /* Playback sync (bh-connect3): off = not a player, not a remote, no commands but ALWAYS */
-  return { id: b.deviceId, name: str(b.name, 60) || (kind === 'tv' ? PLATFORMS[platform] : kind === 'desktop' ? 'Computer' : kind === 'phone' ? 'Phone' : 'Web browser'), kind, platform, os: kind !== 'tv' && OSES.includes(b.os) ? b.os : '', sync, canPlay: sync && b.canPlay !== false, canOpenDaw: sync && kind === 'desktop' && !!b.canOpenDaw };
+  return { id: b.deviceId, name: str(b.name, 60) || (kind === 'tv' ? PLATFORMS[platform] : kind === 'desktop' ? 'Computer' : kind === 'phone' ? 'Phone' : 'Web browser'), kind, platform, os: kind !== 'tv' && OSES.includes(b.os) ? b.os : '', sync, canPlay: sync && b.canPlay !== false, canOpenDaw: kind === 'desktop' && !!b.canOpenDaw };
 }
 export function cleanState(s) {
   if (!s || typeof s !== 'object') return null;

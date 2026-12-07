@@ -139,10 +139,10 @@ ok('after bye the desktop is offline and commands to it are refused', (await api
   await api(C, '/v1/hub/state', { body: { device: 'c-desk-0001', claim: true, state: { trackId: 't1', title: 'x', paused: false } } });
   const off = await reg('c-desk-0001', 'desktop', 'windows', '203.0.113.5', { sync: false });
   const dk = off.j.devices.find(d => d.id === 'c-desk-0001');
-  ok('sync off: listed as not syncing and not a player', dk.sync === false && dk.canPlay === false && dk.canOpenDaw === false);
+  ok('sync off: listed as not syncing and not a player', dk.sync === false && dk.canPlay === false);
   ok('sync off: it stops being the active player', off.j.active === null && off.j.state === null);
   ok('sync off: playback commands to it are refused', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'pause' } })).s === 409);
-  ok('sync off: Open in FL Studio is refused', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'daw-open', args: { trackId: 't1' } } })).s >= 400);
+  ok('sync off: Open in FL Studio still works (the Launcher is not playback)', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'daw-open', args: { trackId: 't1' } } })).s === 200);
   ok('sync off: songs only on the computer can still be asked for', (await api(C, '/v1/hub/cmd', { body: { device: 'c-phone-001', to: 'c-desk-0001', cmd: 'file-req', args: { key: 't1' } } })).s === 200);
   ok('sync off: it can answer a file request', (await api(C, '/v1/hub/cmd', { body: { device: 'c-desk-0001', to: 'c-phone-001', cmd: 'file-ready', args: { key: 't1', ok: true } } })).s === 200);
   ok('sync off: it cannot command others', (await api(C, '/v1/hub/cmd', { body: { device: 'c-desk-0001', to: 'c-phone-001', cmd: 'pause' } })).s === 400);
