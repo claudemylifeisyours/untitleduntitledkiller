@@ -136,9 +136,11 @@ struct Badge: View {
 /// broken by two gaps with a small hole in the middle. One colour, the theme's ink. Used for every disc in the app
 /// (tab bar, menus, folders, sign-in). Flat, no 3D (owner).
 struct LogoDisc: View {
+    var color: Color? = nil // nil: the theme's ink
     @Environment(\.theme) private var t
     var body: some View {
-        Canvas { ctx, size in
+        let ink = color ?? t.ink
+        return Canvas { ctx, size in
             let k = min(size.width, size.height) / 512
             ctx.translateBy(x: size.width / 2, y: size.height / 2)
             ctx.scaleBy(x: k, y: k)
@@ -153,10 +155,10 @@ struct LogoDisc: View {
                 return p
             }
             let ring = StrokeStyle(lineWidth: 22, lineCap: .butt, lineJoin: .round)
-            ctx.stroke(arc(56, 225), with: .color(t.ink), style: ring)
-            ctx.stroke(arc(237, 404), with: .color(t.ink), style: ring)
+            ctx.stroke(arc(56, 225), with: .color(ink), style: ring)
+            ctx.stroke(arc(237, 404), with: .color(ink), style: ring)
             ctx.rotate(by: .degrees(3))
-            ctx.fill(Path(ellipseIn: CGRect(x: -15, y: -10, width: 30, height: 20)), with: .color(t.ink))
+            ctx.fill(Path(ellipseIn: CGRect(x: -15, y: -10, width: 30, height: 20)), with: .color(ink))
         }
         .aspectRatio(1, contentMode: .fit)
     }

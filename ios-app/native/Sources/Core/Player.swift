@@ -52,8 +52,14 @@ struct QueueItem: Identifiable, Equatable {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.time = t.seconds.isFinite ? t.seconds : 0
-                if let d = self.av.currentItem?.duration.seconds, d.isFinite, d > 0 { self.duration = d }
-                self.playing = self.av.timeControlStatus != .paused
+                // the lock screen and Control Center learn the length only from nowPlaying(): it wasn't known yet when
+                // the song started, so the panel showed "--:--" and an empty bar (owner)
+                var refresh = false
+                if let d = self.av.currentItem?.duration.seconds, d.isFinite, d > 0, abs(d - self.duration) > 0.5 { self.duration = d; refresh = true }
+                let p = self.av.timeControlStatus != .paused
+                if p != self.playing { refresh = true }
+                self.playing = p
+                if refresh { self.nowPlaying() }
                 let w = self.av.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 if self.waiting != w { self.waiting = w }
                 if let it = self.av.currentItem, it.status == .failed {

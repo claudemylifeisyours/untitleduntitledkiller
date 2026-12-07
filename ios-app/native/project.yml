@@ -28,6 +28,7 @@ targets:
         UILaunchScreen:
           UIColorName: ""
         UIBackgroundModes: [audio]
+        CADisableMinimumFrameDurationOnPhone: true # ProMotion: scrolling and animations at up to 120 Hz on iPhone Pro (owner)
         NSMicrophoneUsageDescription: Compass Music Player records with the microphone when you choose Record.
         NSCameraUsageDescription: Compass Music Player uses the camera when you take a photo or video to send in Messages.
         NSPhotoLibraryAddUsageDescription: Compass Music Player saves photos from your messages to your photo library when you choose Save to Photos.
