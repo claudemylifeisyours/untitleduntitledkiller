@@ -27,6 +27,7 @@ struct ShareLinkSheet: View {
     @State private var what = "whole"                 // whole / discs / custom
     @State private var np: [String: Bool] = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
     @State private var armReset = false
+    @State private var optsOpen = false               // the link's permissions, folded away until asked for
     @State private var undo: (id: String, title: String)?
     @State private var permOpen: String?
     @State private var pickDiscs: Set<String> = []
@@ -206,11 +207,18 @@ struct ShareLinkSheet: View {
                  : "Anyone with the link can listen in any browser, on any phone or computer.", faint: false)
             if missingCount(I) > 0 { noteBox(missingText(I)) }
             else {
-                lab("Permissions")
-                permRows(newPerms(I), n: I.items.count) { q in np[q] = !(np[q] ?? false) }
+                // share via Messages or via a link, no "Create link" step first (owner, Dec 7): both make the link with
+                // the options below; Messages then opens the friend picker, the link is copied
                 if full { noteBox("You can have two links for this. Turn one off first.", warn: true) }
-                Button { make(I) } label: { Label(busy ? "Creating link…" : "Create link", systemImage: "link").frame(maxWidth: .infinity) }
-                    .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 14)
+                Button { make(I, message: true) } label: { Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
+                    .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 6)
+                Button { make(I) } label: { Label(busy ? "Creating link…" : "Create and copy link", systemImage: "link").frame(maxWidth: .infinity) }
+                    .buttonStyle(.key).disabled(busy || full).padding(.horizontal, 10).padding(.top, 8)
+                Button { withAnimation(.easeOut(duration: 0.2)) { optsOpen.toggle() } } label: {
+                    HStack { Text("Link options").font(.compass(15, .heavy)); Spacer(); Image(systemName: "chevron.down").rotationEffect(.degrees(optsOpen ? 180 : 0)) }
+                        .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint(optsOpen ? "Hides the permissions" : "Shows the permissions")
+                if optsOpen { permRows(newPerms(I), n: I.items.count) { q in np[q] = !(np[q] ?? false) } }
             }
         }
     }
@@ -404,13 +412,14 @@ struct ShareLinkSheet: View {
         Task { try? await Task.sleep(for: .seconds(2)); withAnimation { if note == m { note = nil } } }
     }
     private func copy(_ url: String, _ msg: String = "Link copied") { UIPasteboard.general.string = url; toast(msg) }
-    private func make(_ I: Info) {
+    private func make(_ I: Info, message: Bool = false) {
         run(nil) {
             var b = body(I, withCover: true); newPerms(I).forEach { b[$0.key] = $0.value }
             let j = try await API.json("/v1/shares", method: "POST", body: b)
             guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Couldn't make a link. Try again.", status: 0) }
             putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
-            copy(s["url"] as? String ?? "")
+            let url = s["url"] as? String ?? ""
+            if message { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title) } else { copy(url) }
         }
     }
     private func makeSel(_ I: Info, order: [String]) {

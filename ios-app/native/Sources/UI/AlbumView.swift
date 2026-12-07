@@ -15,6 +15,7 @@ struct AlbumView: View {
     @State private var showMenu = false
     @State private var recording = false
     @State private var sharing: Col?
+    @State private var shareSong: Track?
     @State private var openDrawer: String?
     /// The rows, made once and refreshed when the album, its songs or its cover change (not on every render).
     @State private var rows: [Row] = []
@@ -184,6 +185,7 @@ struct AlbumView: View {
             Button("Cancel", role: .cancel) { renaming = nil }
         } message: { Text("Leave it empty for \"Disc 1\", \"Disc 2\"…") }
         .sheet(item: $sharing) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
+        .sheet(item: $shareSong) { tr in ShareLinkSheet(kind: .track(tr, col)).compassSheet() }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
         .sheet(isPresented: Binding(get: { ownedMenu != nil }, set: { if !$0 { ownedMenu = nil } })) {
             Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet().menuDetents() }
@@ -311,7 +313,9 @@ struct AlbumView: View {
                       full += ids.filter { !full.contains($0) }
                       Task { await lib.apply(["op": "reorder", "colId": c.id, "order": full]) }
                   },
-                  dragging: $listDragging)
+                  dragging: $listDragging,
+                  onShare: lib.guest ? nil : { i in shareSong = part[i].track },
+                  canShare: { i in part[i].track != nil })
     }
 
     private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {

@@ -28,6 +28,9 @@ struct TrackList: View {
     var onMenu: (Int) -> Void
     var onReorder: ([String]) -> Void
     @Binding var dragging: Bool
+    /// A share key beside each song's ⋯ key (owner, Dec 7); nil for a song that cannot be shared.
+    var onShare: ((Int) -> Void)? = nil
+    var canShare: (Int) -> Bool = { _ in true }
     @Environment(\.theme) private var t
 
     @State private var live: [String]?
@@ -110,6 +113,11 @@ struct TrackList: View {
             }
             Spacer(minLength: 6)
             if l.dur > 0 { Text(clock(l.dur)).font(.compass(14).monospacedDigit()).foregroundStyle(t.ink3) }
+            if let onShare, let k = lines.firstIndex(where: { $0.id == l.id }), canShare(k) {
+                Button { onShare(k) } label: {
+                    Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(t.ink2).frame(width: 36, height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Share \(l.title)")
+            }
             Button { if let k = lines.firstIndex(where: { $0.id == l.id }) { onMenu(k) } } label: {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 40, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("More for \(l.title)")
