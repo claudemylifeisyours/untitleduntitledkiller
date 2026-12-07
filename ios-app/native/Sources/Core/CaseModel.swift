@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import SceneKit
 import UIKit
@@ -105,9 +106,26 @@ import GLTFKit2
             n.castsShadow = false
             for m in n.geometry?.materials ?? [] {
                 for p in [m.diffuse, m.emission, m.normal, m.metalness, m.roughness, m.ambientOcclusion, m.transparent, m.specular] { shrink(p) }
+                richer(m.diffuse)
             }
         }
         return scene
+    }
+
+    /// Prints a little richer (saturation +20 %, vibrance, a touch of contrast), so the art reads strongly through the
+    /// case (owner: "raise the color saturation and vibrance of the art").
+    nonisolated private static func richer(_ p: SCNMaterialProperty) {
+        let cg: CGImage?
+        if let c = p.contents, CFGetTypeID(c as CFTypeRef) == CGImage.typeID { cg = (c as! CGImage) }
+        else if let u = p.contents as? UIImage { cg = u.cgImage }
+        else { cg = nil }
+        guard let cg else { return }
+        var img = CIImage(cgImage: cg)
+        let cc = CIFilter(name: "CIColorControls")!
+        cc.setValue(img, forKey: kCIInputImageKey); cc.setValue(1.2, forKey: kCIInputSaturationKey); cc.setValue(1.05, forKey: kCIInputContrastKey)
+        img = cc.outputImage ?? img
+        if let v = CIFilter(name: "CIVibrance") { v.setValue(img, forKey: kCIInputImageKey); v.setValue(0.3, forKey: "inputAmount"); img = v.outputImage ?? img }
+        if let out = CIContext(options: [.useSoftwareRenderer: false]).createCGImage(img, from: img.extent) { p.contents = out }
     }
 
     nonisolated private static func shrink(_ p: SCNMaterialProperty) {

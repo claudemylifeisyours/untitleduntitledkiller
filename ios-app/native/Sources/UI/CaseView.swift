@@ -231,8 +231,10 @@ struct CaseView: UIViewRepresentable {
                 for mat in n.geometry?.materials ?? [] {
                     let pic = Self.picture(mat.diffuse.contents)
                     if pic {
-                        mat.emission.contents = mat.diffuse.contents; mat.emission.intensity = 0.32
-                        mat.specular.intensity = 0.15
+                        // (owner: "they look so grey and washed out") the print shows in its own full colour, as the
+                        // flat cover and as the file has it (the GLB marks prints unlit): no light can grey it
+                        mat.lightingModel = .constant
+                        mat.emission.contents = nil
                         if mat.blendMode == .alpha { mat.transparency = 1 }
                     } else if mat.blendMode == .alpha || mat.transparency < 1 {
                         mat.transparency = 0.05
