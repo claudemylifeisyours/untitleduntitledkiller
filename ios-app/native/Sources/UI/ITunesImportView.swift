@@ -108,6 +108,6 @@ struct AppleMusicBadge: View {
 struct VerifiedSeal: View {
     var size: CGFloat = 18
     var body: some View {
-        Image(systemName: "checkmark.seal.fill").font(.system(size: size)).foregroundStyle(Color(hex: 0x2fcf4f)).accessibilityLabel("Verified")
+        Image(systemName: "checkmark.seal.fill").font(.system(size: size)).symbolRenderingMode(.palette).foregroundStyle(.white, Color(hex: 0x2fcf4f)).accessibilityLabel("Verified")
     }
 }

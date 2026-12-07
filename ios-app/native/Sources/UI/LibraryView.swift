@@ -269,7 +269,7 @@ struct CardFrame<Art: View, Menu: View>: View {
         switch badge {
         // The seal's middle sits on the middle of the capitals (0.36 em above the baseline), as on the desktop (Cosmo, 48f9f1a);
         // a no-break space keeps it on the title's last line.
-        case .verified: x = x + Text("\u{00A0}") + Text(Image(systemName: "checkmark.seal.fill")).foregroundColor(Color(hex: 0x2fcf4f)).font(.system(size: 14, weight: .semibold)).baselineOffset(0.36 * 16 - 0.3525 * 14)
+        case .verified: x = x + Text("\u{00A0}") + Text(Image(uiImage: VerifiedSeal.image)).baselineOffset(0.36 * 16 - 0.3525 * 14) // white check on the green seal (owner)
         case .itunes: if let i = BadgeImages.itunes { x = x + Text(" ") + Text(Image(uiImage: i)).baselineOffset(-2) }
         case nil: break
         }
@@ -590,4 +590,14 @@ struct FolderView: View {
         .onChange(of: id != Self.archivedId && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
     }
     private var items: [Col] { id == Self.archivedId ? lib.archived : lib.col(id).map { lib.kids(of: $0) } ?? [] }
+}
+
+/// The verified seal as a picture: a white check on the green seal (in text, a symbol takes one colour, and the check
+/// showed the page through it).
+enum VerifiedSeal {
+    static let image: UIImage = {
+        let cfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+            .applying(UIImage.SymbolConfiguration(paletteColors: [.white, UIColor(red: 0x2f / 255, green: 0xcf / 255, blue: 0x4f / 255, alpha: 1)]))
+        return UIImage(systemName: "checkmark.seal.fill", withConfiguration: cfg) ?? UIImage()
+    }()
 }

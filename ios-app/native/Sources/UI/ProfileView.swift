@@ -460,9 +460,9 @@ struct DigitalTileView: View {
     private var title: Text {
         let k: CGFloat = 0.86
         let lift = (0.358 - 0.3525 * k) * titleSize
-        let seal = Text(Image(systemName: "checkmark.seal.fill"))
+        let seal = Text(Image(systemName: "checkmark.seal.fill").symbolRenderingMode(.palette))
             .font(.system(size: titleSize * k, weight: .semibold))
-            .foregroundStyle(Color(hex: 0x2fcf4f))
+            .foregroundStyle(.white, Color(hex: 0x2fcf4f))
             .baselineOffset(lift)
         let name = Text(tile.title).font(.compass(titleSize, .bold)).foregroundStyle(t.ink)
         return Text("\(name)\u{00A0}\(seal)") // a no-break space: the seal never wraps onto a line of its own
