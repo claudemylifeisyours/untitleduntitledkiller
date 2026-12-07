@@ -1,5 +1,6 @@
 import SwiftUI
 import SceneKit
+import Combine
 
 /// An album's cover as its real case when it has one (CaseModels), else the flat cover. The flat cover shows while the
 /// model loads, so nothing is ever blank.
@@ -29,9 +30,18 @@ struct AlbumArt3D: View {
         if ignoreFlat { return fmt }
         // Library cards show the vinyl when the item is in 3D (owner: "vinyl view works fine, probably should be the default
         // instead of CD for library"); only an item's own CD choice (picked with its cover key) keeps the CD there
-        if still { return cardCD ? .cd : .vinyl }
+        // (owner, Dec 7: "no 3D CDs in the Library for now") the vinyl sleeve is the only card style; set cardsShowCD
+        // to let an item's own CD choice show again
+        if still { return Self.cardsShowCD && cardCD ? .cd : .vinyl }
         return prefs.shown(ref.id) == .vinyl ? .vinyl : .cd
     }
+    /// Library cards may show the CD again (an item's own CD choice). Off for now (owner).
+    static let cardsShowCD = false
+    @ObservedObject private var records = RecordState.shared
+    /// This card's album, as the player names what it plays.
+    private var playKey: String? { switch ref { case .col(let id): "c:" + id; case .owned(let o): "r:" + o.release; case .folder: nil } }
+    /// While something plays, every other card's record slides into its sleeve; the album playing keeps its record out.
+    private var recordIn: Bool { still && records.playing != nil && records.playing != playKey }
     /// This item's own cover choice is the CD (picked with its cover key, not the Library-wide setting).
     private var cardCD: Bool { let d = UserDefaults.standard; return d.bool(forKey: "cover.own." + ref.id) && !d.bool(forKey: "cover.vinyl." + ref.id) }
     init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false, still: Bool = false) {
@@ -50,7 +60,7 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning && !still, still: still).transition(.opacity) }
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: turning && !still, still: still, recordIn: recordIn).transition(.opacity) }
             else {
                 let flatCover = Cover(url: art, key: coverKey).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
@@ -149,6 +159,8 @@ struct CaseView: UIViewRepresentable {
     var turning = false
     /// No touches at all: it only hovers (the Library card), and a tap goes to the card.
     var still = false
+    /// The record is in its sleeve (a Library card while another album plays).
+    var recordIn = false
 
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView(frame: .zero)
@@ -174,11 +186,12 @@ struct CaseView: UIViewRepresentable {
     func updateUIView(_ v: SCNView, context: Context) {
         if context.coordinator.source !== scene { v.scene = context.coordinator.stage(scene); v.pointOfView = context.coordinator.camera }
         context.coordinator.turn(turning)
+        context.coordinator.record(in: recordIn, animated: true)
     }
 
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
 
-    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = still; return c }
+    func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = still; c.recIn = recordIn; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         /// In a scroll view (the album page) the case only turns on a sideways swipe, so an up or down swipe that starts
@@ -198,6 +211,43 @@ struct CaseView: UIViewRepresentable {
         /// tray stay as they are (owner, Dec 7: "front clear, but back tray normal ... nothing obstructing from showing the
         /// cover"). The lid's printed cover and its edge lines stay. The album page and the player keep the whole case.
         var clearFront = false
+        /// The record slides into its sleeve and the sleeve moves to the middle (Library cards, owner): the parts that
+        /// move, where each sits out and in, and where the whole model sits out and in.
+        var recIn = false
+        private var slides: [(node: SCNNode, out: SCNVector3, inside: SCNVector3)] = []
+        private var centreOut = SCNVector3Zero, centreIn = SCNVector3Zero
+
+        /// Finds the record (and the inner sleeve) of a vinyl and works out where they sit inside the jacket.
+        private func findRecord(_ m: SCNNode) {
+            slides = []; centreOut = m.position; centreIn = m.position
+            guard let rec = m.childNode(withName: "Record", recursively: true),
+                  let jacket = m.childNode(withName: "Jacket", recursively: true) else { return }
+            let mid: (SCNNode) -> SCNVector3 = { n in let (lo, hi) = n.boundingBox; return n.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0), to: m) }
+            let jc = mid(jacket)
+            for n in [rec, m.childNode(withName: "Sleeve", recursively: true)].compactMap({ $0 }) {
+                let c = mid(n)
+                guard let parent = n.parent else { continue }
+                let d = parent.convertVector(SCNVector3(jc.x - c.x, jc.y - c.y, 0), from: m)
+                slides.append((n, n.position, SCNVector3(n.position.x + d.x, n.position.y + d.y, n.position.z)))
+            }
+            // the model is centred with its record out; with the record in, the jacket goes to the middle
+            let piv = SCNVector3(m.pivot.m41, m.pivot.m42, m.pivot.m43), sc = m.scale.x
+            centreIn = SCNVector3(m.position.x - (jc.x - piv.x) * sc, m.position.y, m.position.z)
+        }
+
+        /// Slides the record in or out (smoothly, unless the card is only now being drawn).
+        func record(in inside: Bool, animated: Bool) {
+            guard let m = model, !slides.isEmpty else { recIn = inside; return }
+            if inside == recIn && animated { return }
+            recIn = inside
+            let t = animated && !UIAccessibility.isReduceMotionEnabled ? 0.6 : 0
+            for s in slides {
+                let a = SCNAction.move(to: inside ? s.inside : s.out, duration: t); a.timingMode = .easeInEaseOut
+                s.node.removeAction(forKey: "slide"); s.node.runAction(a, forKey: "slide")
+            }
+            let a = SCNAction.move(to: inside ? centreIn : centreOut, duration: t); a.timingMode = .easeInEaseOut
+            m.removeAction(forKey: "slide"); m.runAction(a, forKey: "slide")
+        }
 
         /// Hides the clear plastic of the front lid in a cloned case: every mesh under the "Lid" node (the desktop's
         /// export names it so; the case the phone makes names its clear front "Lid" too) that has no picture on it and
@@ -238,6 +288,7 @@ struct CaseView: UIViewRepresentable {
             spin.addChildNode(m); hover.addChildNode(spin)
             stage.rootNode.addChildNode(hover)
             model = m
+            findRecord(m); if recIn { recIn = false; record(in: true, animated: false) }
             // float up and down (owner: centred, hovering)
             hover.removeAllActions()
             let up = SCNAction.moveBy(x: 0, y: 0.06, z: 0, duration: 2.2); up.timingMode = .easeInEaseOut
@@ -402,5 +453,26 @@ struct CaseView: UIViewRepresentable {
                 if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { settle() }
             }
         }
+    }
+}
+
+/// What the Library's records follow: the album playing now ("c:<project>" or "r:<release>"), or nil when nothing plays.
+/// Only changes of that are published, so cards are not redrawn on every tick of the player.
+@MainActor final class RecordState: ObservableObject {
+    static let shared = RecordState()
+    @Published private(set) var playing: String?
+    private var sub: AnyCancellable?
+    private init() {
+        let p = Player.shared
+        // @Published sends before the value is stored: read the player on the next turn of the run loop
+        sub = p.$playing.combineLatest(p.$index, p.$queue.map(\.count))
+            .receive(on: RunLoop.main)
+            .map { _ -> String? in
+                guard p.playing, let c = p.current else { return nil }
+                if let r = c.release { return "r:" + r }
+                return c.colId.map { "c:" + $0 }
+            }
+            .removeDuplicates()
+            .sink { [weak self] in self?.playing = $0 }
     }
 }

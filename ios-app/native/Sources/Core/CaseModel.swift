@@ -129,6 +129,11 @@ import GLTFKit2
                 g.drawRadialGradient(grad, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: n / 2, options: [])
                 g.restoreGState()
             }
+            // a faint light on the edge, so the black record reads against a dark card (owner, Dec 7)
+            let e = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(white: 1, alpha: 0).cgColor, UIColor(white: 1, alpha: 0.30).cgColor] as CFArray, locations: [0, 1])!
+            g.saveGState(); g.addEllipse(in: CGRect(x: 0, y: 0, width: n, height: n)); g.clip()
+            g.drawRadialGradient(e, startCenter: c, startRadius: n / 2 - 10, endCenter: c, endRadius: n / 2, options: [])
+            g.restoreGState()
         }
     }()
     /// A record sleeve with the cover on both sides and the black record half out to the right, its label the cover.
@@ -138,12 +143,15 @@ import GLTFKit2
         // the normal black vinyl, grooves and sheen drawn in (the desktop's record), unlit so the lights never turn it grey
         // (owner: records with no colour set showed as a faint grey ghost; they should be solid black like the rest)
         let rec = SCNMaterial(); rec.diffuse.contents = grooves; rec.lightingModel = .constant; rec.transparency = 1; rec.blendMode = .replace
-        let rim = SCNMaterial(); rim.diffuse.contents = UIColor(white: 0.04, alpha: 1); rim.lightingModel = .constant
+        let rim = SCNMaterial(); rim.diffuse.contents = UIColor(white: 0.22, alpha: 1); rim.lightingModel = .constant // the lit edge
         disc.geometry!.materials = [rim, rec, rec] // side, top, bottom
-        disc.eulerAngles.x = .pi / 2; disc.position = SCNVector3(0.32, 0, -0.012); root.addChildNode(disc)
+        // the record and its label as one part, "Record", half out to the right: a Library card slides it into the
+        // sleeve ("Jacket") while another album plays
+        let record = SCNNode(); record.name = "Record"; record.position = SCNVector3(0.32, 0, -0.012); root.addChildNode(record)
+        disc.eulerAngles.x = .pi / 2; record.addChildNode(disc)
         let label = plane(0.32, 0.32, img); label.geometry = SCNCylinder(radius: 0.16, height: 0.012); label.geometry!.firstMaterial = { let m = SCNMaterial(); m.diffuse.contents = img; m.lightingModel = .constant; return m }()
-        label.eulerAngles.x = .pi / 2; label.position = SCNVector3(0.32, 0, -0.012); root.addChildNode(label)
-        root.addChildNode(box(1.0, 1.0, 0.016, UIColor(white: 0.9, alpha: 1)))
+        label.eulerAngles.x = .pi / 2; record.addChildNode(label)
+        let jacket = box(1.0, 1.0, 0.016, UIColor(white: 0.9, alpha: 1)); jacket.name = "Jacket"; root.addChildNode(jacket)
         let front = plane(1.0, 1.0, img); front.position = SCNVector3(0, 0, 0.0085); root.addChildNode(front)
         let back = plane(1.0, 1.0, img); back.position = SCNVector3(0, 0, -0.0085); back.eulerAngles.y = .pi; root.addChildNode(back)
         s.rootNode.addChildNode(root); return s
