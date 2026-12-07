@@ -17,9 +17,13 @@ targets:
     sources:
       - path: Sources
       - path: Resources
-        excludes: ["Station/**"]
+        excludes: ["Station/**", "FirstFlight/**"]
       # Compass Station (the games console, a web page) as a folder reference, so its js/css/games subfolders are kept
       - path: Resources/Station
+        type: folder
+        buildPhase: resources
+      # First Flight's model and animation clips (.glb), read at run time with GLTFKit2
+      - path: Resources/FirstFlight
         type: folder
         buildPhase: resources
     dependencies:
