@@ -128,6 +128,15 @@ struct AlbumView: View {
                             .buttonStyle(.roundOnArt(48)).accessibilityLabel(downloading ? "Downloading" : "Download")
                         }
                     }
+                    // a digital album from the Store: Share, not Export (owner). Its public Store page by link; lending
+                    // waits for the server (Cosmo: no loan route yet)
+                    if let o = owned, let u = URL(string: Config.api.absoluteString + "/#/album/" + o.release) {
+                        Menu {
+                            ShareLink(item: u, subject: Text(o.title), message: Text(o.title + " · " + o.artist)) { Label("Share link", systemImage: "link") }
+                            Button {} label: { Label("Lend… (coming soon)", systemImage: "person") }.disabled(true)
+                        } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
+                        .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
+                    }
                     if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
                         Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
                             .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
