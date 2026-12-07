@@ -241,8 +241,20 @@ struct CaseView: UIViewRepresentable {
             let named: (String) -> SCNNode? = { n in
                 m.childNode(withName: n, recursively: true) ?? m.childNodes(passingTest: { x, _ in x.name?.caseInsensitiveCompare(n) == .orderedSame }).first
             }
-            guard let rec = named("Record") ?? named("Side A")?.parent,
-                  let jacket = named("Jacket") ?? named("Front")?.parent, rec !== jacket, rec !== m, jacket !== m else { return }
+            // exports from before Nov 29 have no names: the record is the part with the most points (a round disc), the
+            // jacket the widest of the others (Cosmo)
+            var parts = m.childNodes
+            while parts.count == 1, let only = parts.first { parts = only.childNodes }
+            let points: (SCNNode) -> Int = { n in
+                var c = 0
+                n.enumerateHierarchy { x, _ in c += x.geometry?.sources(for: .vertex).first?.vectorCount ?? 0 }
+                return c
+            }
+            let width: (SCNNode) -> Float = { n in let (lo, hi) = n.boundingBox; return (hi.x - lo.x) * (hi.y - lo.y) }
+            let guessRec = parts.count >= 2 ? parts.max { points($0) < points($1) } : nil
+            let guessJacket = parts.filter { $0 !== guessRec }.max { width($0) < width($1) }
+            guard let rec = named("Record") ?? named("Side A")?.parent ?? guessRec,
+                  let jacket = named("Jacket") ?? named("Front")?.parent ?? guessJacket, rec !== jacket, rec !== m, jacket !== m else { return }
             let mid: (SCNNode) -> SCNVector3 = { n in let (lo, hi) = n.boundingBox; return n.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0), to: m) }
             let jc = mid(jacket)
             for n in [rec, m.childNode(withName: "Sleeve", recursively: true)].compactMap({ $0 }) {
