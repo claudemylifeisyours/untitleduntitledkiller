@@ -138,7 +138,8 @@ struct QueueItem: Identifiable, Equatable {
 
     private func load(_ i: Int) {
         guard queue.indices.contains(i) else { return }
-        index = i; time = 0; duration = 0; peaks = []; artwork = nil
+        // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
+        index = i; time = 0; duration = 0; peaks = []; artwork = nil; playing = true
         let it = queue[i]
         Task {
             do {
@@ -164,7 +165,7 @@ struct QueueItem: Identifiable, Equatable {
                         Task.detached(priority: .background) { await self.makePeaks(url, for: it.id) }
                     }
                 }
-            } catch { self.error = error.localizedDescription; if queue.count > 1 { next() } }
+            } catch { self.error = error.localizedDescription; if queue.count > 1 { next() } else { playing = false; nowPlaying() } }
         }
     }
 

@@ -185,9 +185,12 @@ struct PlayerView: View {
             Spacer(minLength: 0)
             if !lib.guest, let d = track?.daw { // Compass Connect: not without an account
                 Button { openDAW(d) } label: {
-                    Text(d.id == "fl" ? "FL" : String(d.name.prefix(2)).uppercased())
-                        .font(.compass(15, .bold)).foregroundStyle(d.id == "fl" ? Color(hex: 0xff9b1a) : t.ink)
-                        .frame(width: 50, height: 50)
+                    // the DAW's own icon when the app has it (the FL Studio logo, as on the desktop), else its initials
+                    Group {
+                        if UIImage(named: "daw-" + d.id) != nil { Image("daw-" + d.id).resizable().scaledToFit().frame(height: 26) }
+                        else { Text(String(d.name.prefix(2)).uppercased()).font(.compass(15, .bold)).foregroundStyle(t.ink) }
+                    }
+                    .frame(width: 50, height: 50)
                 }
                 .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
                 .accessibilityLabel("Open in \(d.name) on your computer")

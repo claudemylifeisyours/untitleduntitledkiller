@@ -51,11 +51,30 @@ import SwiftUI
 
     /// The library with the changes still waiting for the computer (GET /v1/cloud/edits) applied, with the web app's
     /// rules (RawLibrary). Everything else in the library is kept as it came.
-    nonisolated static func withPendingEdits(_ lib: Data, _ edits: Data?) -> Data {
-        guard let edits, let e = (try? JSONSerialization.jsonObject(with: edits)) as? [String: Any],
-              let ops = e["ops"] as? [[String: Any]], !ops.isEmpty,
-              var top = (try? JSONSerialization.jsonObject(with: lib)) as? [String: Any] else { return lib }
+    nonisolated static func withPendingEdits(_ lib: Data, _ edits: Data?, extra: [[String: Any]] = []) -> Data {
+        let e = edits.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+        let ops = ((e?["ops"] as? [[String: Any]]) ?? []) + extra
+        guard !ops.isEmpty, var top = (try? JSONSerialization.jsonObject(with: lib)) as? [String: Any] else { return lib }
         return withOps(&top, ops) ?? lib
+    }
+
+    /// Folders deleted on this iPhone, kept 30 days (id: when). Compass Music Player on the computer applies the change,
+    /// then its next read of the cloud list brought the folder back as if it were new, and sent it up again (owner:
+    /// "disbanded and deleted folders came back after restarting app"). Until that is fixed there, each load deletes them
+    /// again here. A folder's id is never used twice, so nothing else is hidden.
+    nonisolated private static let goneKey = "folders.gone"
+    nonisolated static func goneFolderOps() -> [[String: Any]] {
+        let now = Date().timeIntervalSince1970
+        let gone = (UserDefaults.standard.dictionary(forKey: goneKey) as? [String: Double]) ?? [:]
+        return gone.filter { now - $0.value < 30 * 86400 }.keys.sorted().map { ["op": "disbandFolder", "folderId": $0] }
+    }
+    private static func rememberGone(_ ops: [[String: Any]]) {
+        let ids = ops.filter { $0["op"] as? String == "disbandFolder" }.compactMap { $0["folderId"] as? String }
+        guard !ids.isEmpty else { return }
+        let now = Date().timeIntervalSince1970
+        var gone = ((UserDefaults.standard.dictionary(forKey: goneKey) as? [String: Double]) ?? [:]).filter { now - $0.value < 30 * 86400 }
+        for id in ids { gone[id] = now }
+        UserDefaults.standard.set(gone, forKey: goneKey)
     }
     nonisolated private static func withOps(_ top: inout [String: Any], _ ops: [[String: Any]]) -> Data? {
         var raw = RawLibrary()
@@ -82,7 +101,7 @@ import SwiftUI
             let decoded: (CloudLibrary, TokensReply, Data)? = await Task.detached(priority: .userInitiated) {
                 // Changes made on a phone wait on the server until the computer applies them; they are applied here
                 // too, as the web app does (owner: a deleted folder came back on the next load).
-                let ld = Self.withPendingEdits(ld0, ed)
+                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps())
                 guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else { return nil }
                 return (l, t, ld)
             }.value
@@ -178,7 +197,12 @@ import SwiftUI
             if !emptied.isEmpty { await applyHere(emptied); sent += emptied }
         }
         if guest { return }
-        do { try await Edits.send(sent) } catch { self.error = error.localizedDescription; await load() }
+        do {
+            try await Edits.send(sent)
+            Self.rememberGone(sent)
+            // the copy shown first on the next start has the change too (it showed the old library until the fresh one came)
+            if let uid = Auth.shared.user?.uid, let r = rawLib { LibraryDiskCache.writeLibrary(uid, library: r) }
+        } catch { self.error = error.localizedDescription; await load() }
     }
 
     private func applyHere(_ ops: [[String: Any]]) async {
@@ -316,5 +340,9 @@ enum LibraryDiskCache {
     static func write(_ uid: String, library: Data, tokens: Data) {
         let a = url(uid, "library"), b = url(uid, "tokens")
         Task.detached(priority: .utility) { try? library.write(to: a, options: .atomic); try? tokens.write(to: b, options: .atomic) }
+    }
+    static func writeLibrary(_ uid: String, library: Data) {
+        let a = url(uid, "library")
+        Task.detached(priority: .utility) { try? library.write(to: a, options: .atomic) }
     }
 }

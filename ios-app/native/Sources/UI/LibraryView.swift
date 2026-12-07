@@ -315,11 +315,31 @@ struct CardPlayKey: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.roundOnArt(48)).padding(8).accessibilityLabel(on ? "Pause" : "Play")
-        .onReceive(Player.shared.$index) { _ in check() }
-        .onReceive(Player.shared.$queue) { _ in check() }
-        .onReceive(Player.shared.$playing) { playing = $0 }
+        .playingNow(match, mine: $mine, playing: $playing)
     }
-    private func check() { mine = Player.shared.current.map { match?($0) ?? false } ?? false }
+}
+
+/// Whether the song that plays belongs to this card or page (mine), and whether it plays now. The player's values arrive
+/// before they are set, so the song is read from the values that arrive, never from the player itself.
+struct PlayingNow: ViewModifier {
+    var match: ((QueueItem) -> Bool)?
+    @Binding var mine: Bool
+    @Binding var playing: Bool
+    func body(content: Content) -> some View {
+        content
+            .onReceive(Player.shared.$index.combineLatest(Player.shared.$queue)) { i, q in
+                let m = q.indices.contains(i) && (match?(q[i]) ?? false)
+                if m != mine { withAnimation(.spring(duration: 0.25)) { mine = m } }
+            }
+            .onReceive(Player.shared.$playing) { p in
+                if p != playing { withAnimation(.spring(duration: 0.25)) { playing = p } }
+            }
+    }
+}
+extension View {
+    func playingNow(_ match: ((QueueItem) -> Bool)?, mine: Binding<Bool>, playing: Binding<Bool>) -> some View {
+        modifier(PlayingNow(match: match, mine: mine, playing: playing))
+    }
 }
 
 struct OwnedCard: View {

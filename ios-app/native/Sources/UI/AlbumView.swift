@@ -25,6 +25,15 @@ struct AlbumView: View {
     /// Your own projects and local albums can be put in a new order; digital albums, collabs and archived ones can't.
     private var canReorder: Bool { guard let c = col else { return false }; return c.co == nil && c.archived != true && !c.verified }
     @State private var playingId: String?
+    /// The song that plays is from this album (mine), and it plays now: the big key shows pause.
+    @State private var mine = false
+    @State private var playingNow = false
+    private var playMatch: (QueueItem) -> Bool {
+        switch ref {
+        case .owned(let o): return { $0.release == o.release }
+        case .col(let id), .folder(let id): return { $0.colId == id }
+        }
+    }
 
     struct Row: Identifiable { var id: String; var n: Int; var title: String; var explicit: Bool; var item: QueueItem; var track: Track?; var key: String }
 
@@ -79,7 +88,12 @@ struct AlbumView: View {
 
                 HStack(spacing: 18) {
                     Button { Player.shared.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 19, weight: .bold)) }.buttonStyle(.key(52))
-                    Button { Player.shared.play(rows.map(\.item)) } label: { Image(systemName: "play.fill").font(.system(size: 25)) }.buttonStyle(.key(68, silver: true))
+                    // pause while this album plays, play again from where it is (owner: the key stayed "static")
+                    Button { if mine { Player.shared.toggle() } else { Player.shared.play(rows.map(\.item)) } } label: {
+                        Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 25)).offset(x: mine && playingNow ? 0 : 2)
+                            .contentTransition(.symbolEffect(.replace))
+                    }.buttonStyle(.key(68, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
+                    .playingNow(playMatch, mine: $mine, playing: $playingNow)
                     // Already downloaded: no download key (owner); none without an account (the songs are on this iPhone)
                     if !allSaved && !lib.guest {
                         Button { saveAll() } label: {

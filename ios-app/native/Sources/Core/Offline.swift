@@ -14,7 +14,46 @@ import Foundation
         return d
     }()
 
-    init() { saved = Set(((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).map { ($0 as NSString).deletingPathExtension }) }
+    init() {
+        Self.repair(dir)
+        saved = Set(((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).map { ($0 as NSString).deletingPathExtension })
+    }
+
+    /// The audio extensions iOS plays from a file on the phone.
+    nonisolated static let audioExts: Set<String> = ["mp3", "m4a", "aac", "wav", "flac", "aif", "aiff", "caf", "mp4", "m4b"]
+    nonisolated static let mimeExts: [String: String] = [
+        "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/m4a": "m4a", "audio/aac": "aac",
+        "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/flac": "flac", "audio/x-flac": "flac", "audio/aiff": "aif", "audio/x-aiff": "aif"]
+
+    /// The kind of audio file by its first bytes (a server link has no extension, and the type it sends can be wrong).
+    nonisolated static func sniff(_ file: URL) -> String? {
+        guard let h = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? h.close() }
+        let b = [UInt8]((try? h.read(upToCount: 12)) ?? Data())
+        guard b.count >= 4 else { return nil }
+        func s(_ from: Int, _ n: Int) -> String? { b.count >= from + n ? String(bytes: b[from..<from + n], encoding: .ascii) : nil }
+        if s(0, 3) == "ID3" { return "mp3" }
+        if s(4, 4) == "ftyp" { return "m4a" }
+        if s(0, 4) == "RIFF" { return "wav" }
+        if s(0, 4) == "fLaC" { return "flac" }
+        if s(0, 4) == "FORM" { return "aif" }
+        if s(0, 4) == "caff" { return "caf" }
+        if b[0] == 0xFF && b[1] & 0xE0 == 0xE0 { return b[1] & 0x06 == 0 ? "aac" : "mp3" } // ADTS (AAC) or an MPEG audio frame
+        return nil
+    }
+
+    /// Songs downloaded before this fix were saved under the signed link's extension (letters of its signature), so iOS
+    /// could not tell what they were and did not play them (owner: "downloaded projects literally do not play"). Each is
+    /// renamed by its first bytes; one that is not audio at all (an error page saved as a song) is removed.
+    nonisolated private static func repair(_ dir: URL) {
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where !audioExts.contains(f.pathExtension.lowercased()) {
+            if let ext = sniff(f) {
+                let dst = f.deletingPathExtension().appendingPathExtension(ext)
+                try? fm.removeItem(at: dst); try? fm.moveItem(at: f, to: dst)
+            } else { try? fm.removeItem(at: f) }
+        }
+    }
 
     func file(_ key: String) -> URL? {
         guard saved.contains(key) else { return nil }
@@ -25,9 +64,21 @@ import Foundation
     func save(_ key: String, from url: URL) async throws {
         busy.insert(key); defer { busy.remove(key) }
         let (tmp, resp) = try await URLSession.shared.download(from: url)
-        let ext = (resp.suggestedFilename as NSString?)?.pathExtension.lowercased()
-        let dst = dir.appendingPathComponent(key + "." + ((ext?.isEmpty == false ? ext : nil) ?? (url.pathExtension.isEmpty ? "mp3" : url.pathExtension)))
-        try? FileManager.default.removeItem(at: dst)
+        // an expired or missing link answers with an error page: never keep that as the song
+        if let code = (resp as? HTTPURLResponse)?.statusCode, !(200..<300).contains(code) {
+            try? FileManager.default.removeItem(at: tmp)
+            throw API.Failure(message: code == 404 ? "This song is not in your cloud yet." : "This song could not be downloaded. Try again.", status: code)
+        }
+        // what the file is: its own first bytes, then the name inside the signed link, then the type the server sent
+        let named = Player.linkExt(url).flatMap { Self.audioExts.contains($0) ? $0 : nil }
+        guard let ext = Self.sniff(tmp) ?? named ?? resp.mimeType.flatMap({ Self.mimeExts[$0] }) else {
+            try? FileManager.default.removeItem(at: tmp)
+            throw API.Failure(message: "This song could not be downloaded. Try again.", status: 0)
+        }
+        let dst = dir.appendingPathComponent(key + "." + ext)
+        for old in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where old.deletingPathExtension().lastPathComponent == key {
+            try? FileManager.default.removeItem(at: old)
+        }
         try FileManager.default.moveItem(at: tmp, to: dst)
         saved.insert(key)
     }

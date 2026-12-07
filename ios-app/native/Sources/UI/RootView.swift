@@ -99,16 +99,16 @@ struct RootView: View {
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
         // signed in from guest mode with music on this iPhone: "Move your music to your account?"
         .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
-        // the song that plays (Crystal: its cover's colours fill the screen); the first song opens the Music Player
+        // the song that plays (Crystal: its cover's colours fill the screen)
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openPlayer)) { _ in open() } // screenshots only
         .onReceive(Player.shared.$index) { i in
             let q = Player.shared.queue, cur = q.indices.contains(i) ? q[i] : nil
             hasSong = cur != nil
             guard cur?.id != currentId else { return }
-            let was = currentId
             currentId = cur?.id
             Wash.shared.playing(cur?.art)
-            if was == nil && cur != nil { open() }
+            // the first song no longer opens the Music Player (owner: "play without it forcing the expanded island card");
+            // the mini player shows it, and a tap there opens the Music Player
         }
     }
     private func open() { drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
@@ -173,6 +173,8 @@ struct MiniPlayer: View {
     @EnvironmentObject private var p: Player
     @Environment(\.theme) private var t
     @AppStorage("mini.classic") private var classic = false
+    @EnvironmentObject private var lib: Library
+    @State private var sharing = false
     private var progress: Double { p.duration > 0 ? p.time / p.duration : 0 }
 
     var body: some View {
@@ -187,22 +189,43 @@ struct MiniPlayer: View {
             .accessibilityHint("Hold to switch between the waveform island and the classic bar")
     }
 
+    /// The owner's reference (the phone web app): the round cover is the play and pause key, the song with
+    /// "album • artist" under it, the waveform with a yellow playhead, then Share (in place of the next key).
     private var island: some View {
-        HStack(spacing: 10) {
-            Cover(url: p.current?.art).frame(width: 44, height: 44).clipShape(Circle()).overlay(Circle().stroke(t.line)) // round in the round island (owner)
-            VStack(alignment: .leading, spacing: 3) {
-                names(15)
-                HStack(spacing: 8) {
-                    // a plain progress bar (owner: "wave form is ugly remove wave form ... add progress bar instead")
-                    Scrubber(progress: progress, height: 4, knob: 0) { p.seek($0 * p.duration) }
-                    Text(clock(p.time)).font(.compass(11, .bold).monospacedDigit()).foregroundStyle(t.ink3).fixedSize()
+        HStack(spacing: 12) {
+            Button { p.toggle() } label: {
+                ZStack {
+                    Cover(url: p.current?.art)
+                    // the key sits on the art itself, no dark wash (owner): white with a shadow so it reads on any cover
+                    Group {
+                        if p.waiting { ProgressView().tint(.white) }
+                        else { PlayPauseIcon(playing: p.playing, font: .system(size: 20, weight: .heavy)).foregroundStyle(.white) }
+                    }
+                    .shadow(color: .black.opacity(0.55), radius: 3, y: 1).shadow(color: .black.opacity(0.3), radius: 8)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            transport(prev: false)
+                .frame(width: 52, height: 52).clipShape(Circle()).overlay(Circle().stroke(t.line))
+            }
+            .buttonStyle(.plain).accessibilityLabel(p.playing ? "Pause" : "Play")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.current?.title ?? "").font(.compass(16, .bold)).lineLimit(1)
+                Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            WaveStrip(peaks: p.peaks, progress: progress, head: Color(hex: 0xffd60a)) { p.seek($0 * p.duration) }
+                .frame(width: 128, height: 34)
+            Button { if shareTrack != nil { sharing = true } } label: {
+                Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
+            }
+            .buttonStyle(.plain).foregroundStyle(shareTrack != nil ? t.ink : t.ink3).disabled(shareTrack == nil)
+            .accessibilityLabel("Share")
         }
-        .padding(.leading, 10).padding(.trailing, 12).padding(.vertical, 9)
+        .padding(.leading, 8).padding(.trailing, 10).padding(.vertical, 8)
         .compassSurface(Capsule(), theme: t, fill: t.panel)
+        .sheet(isPresented: $sharing) { if let tr = shareTrack { ShareLinkSheet(kind: .track(tr, p.current?.colId.flatMap(lib.col))).compassSheet() } }
     }
+    private var subline: String { [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ") }
+    /// A song in the Library can be shared (a digital album's song has no link of its own).
+    private var shareTrack: Track? { p.current?.trackId.flatMap(lib.track) }
 
     private var bar: some View {
         VStack(spacing: 6) {
@@ -270,6 +293,8 @@ struct Scrubber: View {
 struct WaveStrip: View {
     var peaks: [Float]
     var progress: Double
+    /// The playhead's colour (the mini player's is yellow, as on the phone web app).
+    var head: Color? = nil
     var seek: ((Double) -> Void)? = nil
     @Environment(\.theme) private var t
     var body: some View {
@@ -282,7 +307,7 @@ struct WaveStrip: View {
                     let r = CGRect(x: CGFloat(i) * 3.2, y: (size.height - h) / 2, width: 2, height: h)
                     ctx.fill(Path(roundedRect: r, cornerRadius: 1), with: .color(Double(i) / Double(bars) < progress ? t.ink : t.ink.opacity(0.3)))
                 }
-                ctx.fill(Path(CGRect(x: size.width * progress - 1, y: 0, width: 2, height: size.height)), with: .color(t.accent)) // the playhead (no blue: the accent is the ink)
+                ctx.fill(Path(CGRect(x: size.width * progress - 1, y: 0, width: 2, height: size.height)), with: .color(head ?? t.accent)) // the playhead (no blue: the accent is the ink)
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onEnded { v in seek?(min(1, max(0, v.location.x / g.size.width))) })
