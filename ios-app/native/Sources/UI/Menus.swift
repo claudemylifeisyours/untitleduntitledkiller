@@ -475,21 +475,14 @@ struct AlbumMenu: View {
                         MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Move out of " + p.name) {
                             Task { await lib.apply(["op": "moveOutOfFolder", "colId": id]); dismiss() } }])
                     }
-                    // Disband or Delete, as the desktop's fDisband / fDelete
-                    MenuGroup(rows: [MenuRow(sym: "trash", title: "Delete folder…", danger: true) { confirmDisband = true }])
-                        .confirmationDialog("Delete \(f.name)?", isPresented: $confirmDisband, titleVisibility: .visible) {
-                            Button("Delete folder, keep its projects") {
+                    // Disband only (owner, Dec 7): a folder is never deleted with its content; its projects go back to the shelf
+                    MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Disband folder…") { confirmDisband = true }])
+                        .confirmationDialog("Disband \(f.name)?", isPresented: $confirmDisband, titleVisibility: .visible) {
+                            Button("Disband folder") {
                                 Task { await lib.apply(["op": "disbandFolder", "folderId": id]); dismiss() }
                             }
-                            if !lib.kids(of: f).isEmpty {
-                                Button("Delete folder and its \(lib.kids(of: f).count == 1 ? "project" : "\(lib.kids(of: f).count) projects")", role: .destructive) {
-                                    let ops = lib.kids(of: f).filter { !$0.isFolder }.map { ["op": "deleteProject", "colId": $0.id] as [String: Any] }
-                                        + [["op": "disbandFolder", "folderId": id]]
-                                    Task { await lib.apply(ops); dismiss() }
-                                }
-                            }
                             Button("Cancel", role: .cancel) {}
-                        } message: { Text(lib.guest ? "Keep its projects: they go back to your Library. Deleting them cannot be undone on this iPhone." : "Keep its projects: they go back to your Library. Deleting them takes them off every device.") }
+                        } message: { Text("Its projects go back to your Library. Nothing in it is deleted.") }
                         .alert("Rename folder", isPresented: $renaming) {
                             TextField("Name", text: $newName)
                             Button("Cancel", role: .cancel) {}

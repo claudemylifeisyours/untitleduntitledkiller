@@ -36,7 +36,7 @@ struct QuickAsk: Identifiable {
                 // the projects go back to the Library; the folder goes too unless Settings keeps empty folders (owner)
                 QuickItem(title: "Empty folder", sym: "folder", off: kids.isEmpty) {
                     Task { await lib.apply(kids.map { ["op": "moveOutOfFolder", "colId": $0.id] as [String: Any] }) } },
-            ], [more], [QuickItem(title: "Delete folder", sym: "trash", danger: true) { ask(.disband) }]]
+            ], [more], [QuickItem(title: "Disband folder", sym: "folder.badge.minus") { ask(.disband) }]] // owner, Dec 7: a folder is never deleted with its content
         case .owned(let o):
             return [[
                 QuickItem(title: "Play", sym: "play.fill") { PlayActions.play(owned: o) },
@@ -127,7 +127,7 @@ struct QuickMenuHost: ViewModifier {
     }
     private var dialogTitle: String {
         guard let a = ask else { return "" }
-        if a.kind == .disband, case .folder(let id) = a.ref { return "Delete \(lib.col(id)?.name ?? "this folder")?" }
+        if a.kind == .disband, case .folder(let id) = a.ref { return "Disband \(lib.col(id)?.name ?? "this folder")?" }
         return lib.guest ? "Delete this from this iPhone? It cannot be undone." : "Delete this from your library on every device?"
     }
     func body(content: Content) -> some View {
@@ -144,7 +144,7 @@ struct QuickMenuHost: ViewModifier {
             }
             .confirmationDialog(dialogTitle, isPresented: dialogShown, titleVisibility: .visible, presenting: ask) { a in
                 if a.kind == .disband, case .folder(let id) = a.ref {
-                    Button("Delete folder", role: .destructive) { Task { await lib.apply(["op": "disbandFolder", "folderId": id]) } }
+                    Button("Disband folder") { Task { await lib.apply(["op": "disbandFolder", "folderId": id]) } }
                 } else if case .col(let id) = a.ref {
                     Button("Delete", role: .destructive) { Task { await lib.apply(["op": "deleteProject", "colId": id]) } }
                 }
