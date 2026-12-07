@@ -87,7 +87,7 @@ struct AlbumArt3D: View {
             }
         }
         // the cover key sits in the cover's own bottom-right corner, 10 points in (owner)
-        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id).padding(3) } }
+        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id, onHold: { coverSheet = true }).padding(3) } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only

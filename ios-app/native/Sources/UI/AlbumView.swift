@@ -427,6 +427,7 @@ struct ExplicitMark: View {
 ///  - Hold 10 seconds: the key hides everywhere; Settings brings it back.
 struct CoverModeSwitch: View {
     var id: String
+    var onHold: () -> Void = {}
     @AppStorage private var threeD: Bool
     @AppStorage private var vinyl: Bool
     @AppStorage("cover.switch.hidden") private var hidden = false
@@ -436,14 +437,14 @@ struct CoverModeSwitch: View {
     @State private var down: Date?
     @State private var held = false
     @State private var timer: Task<Void, Never>?
-    init(id: String) {
-        self.id = id
+    init(id: String, onHold: @escaping () -> Void = {}) {
+        self.id = id; self.onHold = onHold
         _threeD = AppStorage(wrappedValue: false, "cover.3d." + id)
         _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + id)
     }
     var body: some View {
         // a clear glass key with no label: a white sheen over the frosted glass, a bright rim and a soft drop shadow
-        Image(systemName: mode == .art ? "photo" : mode == .vinyl ? "record.circle" : "cube")
+        Image(systemName: mode == .art ? "photo" : mode == .vinyl ? "record.circle" : "opticaldisc")
             .font(.system(size: 13, weight: .bold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
@@ -459,25 +460,21 @@ struct CoverModeSwitch: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in if down == nil { press() } }
                 .onEnded { _ in release() })
-            .accessibilityLabel(mode != .art ? (mode == .vinyl ? "Vinyl. Tap for the cover art, hold for the CD" : "3D. Tap for the cover art, hold for vinyl") : "Cover art. Tap for 3D")
+            .accessibilityLabel(mode == .art ? "Cover art" : mode == .cd ? "CD" : "Vinyl")
+            .accessibilityHint("Tap for the next one: cover art, CD, vinyl. Hold for the Cover window.")
             .accessibilityAction { toggle() }
+            .accessibilityAction(named: "Cover window") { onHold() }
     }
     private func press() {
         down = Date(); held = false
         timer?.cancel()
+        // (owner, Dec 7) hold: the Cover window (every cover, the CD and the vinyl)
         timer = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled, down != nil else { return }
-            if mode != .art {
-                held = true
-                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-                withAnimation(.snappy) { prefs.setOwn(id, mode == .vinyl ? .cd : .vinyl) }
-            }
-            try? await Task.sleep(for: .milliseconds(9500))
+            try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled, down != nil else { return }
             held = true
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            withAnimation(.easeOut(duration: 0.25)) { hidden = true }
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            onHold()
         }
     }
     private func release() {
@@ -486,9 +483,11 @@ struct CoverModeSwitch: View {
         down = nil; held = false
         if !was { toggle() }
     }
+    /// A tap: cover art, then CD, then vinyl, then the cover art again (owner, Dec 7).
     private func toggle() {
         UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(.snappy) { prefs.setOwn(id, mode == .art ? .cd : .art) } // this page's own choice, over the Library-wide one
+        let next: CoverPrefs.Mode = mode == .art ? .cd : mode == .cd ? .vinyl : .art
+        withAnimation(.snappy) { prefs.setOwn(id, next) } // this page's own choice, over the Library-wide one
     }
     static func isFlat(_ id: String) -> Bool { !UserDefaults.standard.bool(forKey: "cover.3d." + id) }
 }
