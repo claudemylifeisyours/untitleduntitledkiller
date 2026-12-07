@@ -233,6 +233,44 @@ import SwiftUI
     func applyGuest(_ ops: [[String: Any]]) { cloud = LocalLibrary.shared.apply(ops) }
     func applyGuest(json: Data) { applyGuest(((try? JSONSerialization.jsonObject(with: json)) as? [[String: Any]]) ?? []) }
 
+    /// One disc op on a project (the desktop's webEditApply cases).
+    static func discOp(_ kind: String, _ op: [String: Any], _ did: String, _ c: inout Col) {
+        func ensure(_ first: String?) {
+            if (c.discs ?? []).isEmpty { c.discs = [.init(id: first ?? UUID().uuidString.lowercased(), name: "")] }
+            var m = c.discOf ?? [:]
+            for t in c.tracks where m[t] == nil { m[t] = c.discId(of: t) }
+            c.discOf = m
+        }
+        var D = c.discs ?? []
+        switch kind {
+        case "addDisc":
+            guard !D.contains(where: { $0.id == did }) else { return }
+            ensure(op["firstId"] as? String)
+            c.discs?.append(.init(id: did, name: op["name"] as? String ?? ""))
+        case "moveTrackDisc":
+            guard c.hasDiscs, D.contains(where: { $0.id == did }), let t = op["trackId"] as? String, c.tracks.contains(t) else { return }
+            ensure(nil); c.discOf?[t] = did
+        case "renameDisc":
+            if let k = D.firstIndex(where: { $0.id == did }) { c.discs?[k].name = op["name"] as? String ?? "" }
+        case "setDiscPlay":
+            if let k = D.firstIndex(where: { $0.id == did }) { c.discs?[k].solo = (op["on"] as? Bool) == false ? true : nil }
+        case "moveDisc":
+            guard D.count > 1, let k = D.firstIndex(where: { $0.id == did }) else { return }
+            let j = k + ((op["dir"] as? Int ?? 1) < 0 ? -1 : 1)
+            guard j >= 0, j < D.count else { return }
+            ensure(nil); D.swapAt(k, j); c.discs = D
+        case "removeDisc":
+            guard D.count > 1, let k = D.firstIndex(where: { $0.id == did }) else { return }
+            ensure(nil)
+            let to = D[k == 0 ? 1 : k - 1].id
+            var m = c.discOf ?? [:]
+            for (t, d) in m where d == did { m[t] = to }
+            D.remove(at: k)
+            if D.count < 2 { c.discs = nil; c.discOf = nil } else { c.discs = D; c.discOf = m }
+        default: break
+        }
+    }
+
     private func applyLocally(_ op: [String: Any]) {
         guard let kind = op["op"] as? String else { return }
         var L = cloud
@@ -257,6 +295,9 @@ import SwiftUI
         case "moveToCuts": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; if !L.cols[i].cuts.contains(t) { L.cols[i].cuts.append(t) } }
         case "moveToInst": if let i = ci(op["colId"]), let t = op["trackId"] as? String { L.cols[i].tracks.removeAll { $0 == t }; L.cols[i].cuts.removeAll { $0 == t }; if !L.cols[i].inst.contains(t) { L.cols[i].inst.append(t) } }
         case "reorder": if let i = ci(op["colId"]), let o = op["order"] as? [String] { L.cols[i].tracks = o }
+        // discs, as the desktop applies them (webEditApply): songs keep one order in tracks, each belongs to a disc
+        case "addDisc", "moveTrackDisc", "renameDisc", "moveDisc", "removeDisc", "setDiscPlay":
+            if let i = ci(op["colId"]), let did = op["discId"] as? String { Self.discOp(kind, op, did, &L.cols[i]) }
         // covers change here at once (they waited for the next load from the server, owner: "saved in realtime")
         case "addCover", "setCover":
             if let i = ci(op["colId"]), let id = op["coverId"] as? String {

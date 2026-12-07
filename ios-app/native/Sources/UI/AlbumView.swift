@@ -20,6 +20,9 @@ struct AlbumView: View {
     @State private var rows: [Row] = []
     @State private var rowsReady = false
     @State private var listDragging = false
+    /// Rename disc: the disc being named, and the name typed.
+    @State private var renaming: Col.Disc?
+    @State private var discName = ""
     /// Your own projects and local albums can be put in a new order; digital albums, collabs and archived ones can't.
     private var canReorder: Bool { guard let c = col else { return false }; return c.co == nil && c.archived != true && !c.verified }
     @State private var playingId: String?
@@ -91,13 +94,13 @@ struct AlbumView: View {
 
                 // one centred row (preview 3): the keys keep together around play whichever of them show
                 HStack(spacing: 16) {
-                    Button { Player.shared.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
+                    Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
                         .buttonStyle(.roundOnArt(48)).accessibilityLabel("Shuffle")
                     // the CD key (desktop: the CD visualizer): starts the album and opens the Music Player on the CD
                     Button { openCD() } label: { LogoDisc().frame(width: 32, height: 32) }
                         .buttonStyle(.roundOnArt(48)).accessibilityLabel("CD")
                     // pause while this album plays, play again from where it is (owner: the key stayed "static")
-                    Button { if mine { Player.shared.toggle() } else { Player.shared.play(rows.map(\.item)) } } label: {
+                    Button { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } } label: {
                         Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 24)).offset(x: mine && playingNow ? 0 : 2)
                             .contentTransition(.symbolEffect(.replace))
                     }.buttonStyle(.key(62, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
@@ -127,23 +130,7 @@ struct AlbumView: View {
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
                 // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
-                TrackList(lines: rows.map { r in
-                              TrackLine(id: r.id, n: r.n, title: r.title,
-                                        artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
-                                        dur: r.track.map { tr in tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur } ?? 0,
-                                        explicit: r.explicit, downloaded: offline.has(r.key),
-                                        onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key)) },
-                          playingId: rows.first(where: { $0.item.id == playingId })?.id,
-                          canReorder: canReorder,
-                          onTap: { i in Player.shared.play(rows.map(\.item), at: i) },
-                          onMenu: { i in let r = rows[i]; if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } },
-                          onReorder: { ids in
-                              guard let c = col else { return }
-                              let full = ids + c.tracks.filter { !ids.contains($0) } // songs not in the cloud yet keep their places at the end
-                              Task { await lib.apply(["op": "reorder", "colId": c.id, "order": full]) }
-                          },
-                          dragging: $listDragging)
-                .padding(.top, 16)
+                songList.padding(.top, 16)
                 if let c = col, isProject(c) { drawers(c) }
                 if rowsReady, rows.isEmpty, let c = col {
                     let kind = isProject(c) ? "project" : "album"
@@ -167,6 +154,11 @@ struct AlbumView: View {
         .onChange(of: col == nil) { _, gone in if gone, case .col = ref { dismiss() } }
         .onDisappear { Wash.shared.open(nil) }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet().menuDetents() }
+        .alert("Rename disc", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Disc name", text: $discName)
+            Button("Save") { if let d = renaming, let c = col { Task { await lib.apply(["op": "renameDisc", "colId": c.id, "discId": d.id, "name": discName.trimmingCharacters(in: .whitespaces)]) } }; renaming = nil }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        } message: { Text("Leave it empty for \"Disc 1\", \"Disc 2\"…") }
         .sheet(item: $sharing) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
         .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
             Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
@@ -233,7 +225,7 @@ struct AlbumView: View {
     /// The CD key, as the desktop's: the album starts (unless it plays already) and the Music Player opens on the CD.
     private func openCD() {
         UserDefaults.standard.set("cd", forKey: "player.fmt")
-        if !mine { Player.shared.play(rows.map(\.item)) } else if !playingNow { Player.shared.toggle() }
+        if !mine { Player.shared.play(playRows.map(\.item)) } else if !playingNow { Player.shared.toggle() }
         NotificationCenter.default.post(name: .compassOpenPlayer, object: nil)
     }
 
@@ -241,6 +233,110 @@ struct AlbumView: View {
     private func isProject(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.archived != true && c.name != Library.convertedName }
 
     private func refreshRows() { rows = makeRows(); rowsReady = true }
+
+    // MARK: discs (the desktop's discGroups): a project with two or more discs shows each under its own heading; songs keep
+    // one order in the project and each belongs to a disc.
+
+    /// What plays when the project plays: every disc in order, except those set to play on their own (desktop playTracks).
+    private var playRows: [Row] {
+        guard let c = col, c.hasDiscs else { return rows }
+        return (c.discs ?? []).filter { $0.solo != true }.flatMap { d in rows.filter { c.discId(of: $0.id) == d.id } }
+    }
+    private var canEditDiscs: Bool { guard let c = col else { return false }; return canReorder && !lib.guest && (isProject(c) || c.isLocalAlbum) }
+
+    @ViewBuilder private var songList: some View {
+        if let c = col, c.hasDiscs {
+            VStack(spacing: 18) {
+                ForEach(c.discs ?? [], id: \.id) { d in
+                    let part = rows.filter { c.discId(of: $0.id) == d.id }
+                    VStack(spacing: 4) {
+                        discHeader(c, d, count: part.count)
+                        if part.isEmpty {
+                            Text("No songs on this disc. Move songs here from their ⋯ menu.").font(.compass(14)).foregroundStyle(t.ink3)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 8)
+                        } else {
+                            list(part, queue: d.solo == true ? part : playRows, renumber: true, c: c)
+                        }
+                    }
+                }
+                if canEditDiscs { addDiscKey(c) }
+            }
+        } else {
+            VStack(spacing: 12) {
+                list(rows, queue: rows, renumber: false, c: col)
+                if let c = col, canEditDiscs, !rows.isEmpty { addDiscKey(c) }
+            }
+        }
+    }
+
+    /// One run of songs. A tap plays `queue` from that song; a reorder inside a disc keeps the other discs' songs in place.
+    private func list(_ part: [Row], queue: [Row], renumber: Bool, c: Col?) -> some View {
+        TrackList(lines: part.enumerated().map { i, r in
+                      TrackLine(id: r.id, n: renumber ? i + 1 : r.n, title: r.title,
+                                artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
+                                dur: r.track.map { tr in tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur } ?? 0,
+                                explicit: r.explicit, downloaded: offline.has(r.key),
+                                onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key)) },
+                  playingId: part.first(where: { $0.item.id == playingId })?.id,
+                  canReorder: canReorder,
+                  onTap: { i in
+                      let id = part[i].id
+                      let q = queue.contains(where: { $0.id == id }) ? queue : part
+                      Player.shared.play(q.map(\.item), at: q.firstIndex { $0.id == id } ?? 0) },
+                  onMenu: { i in let r = part[i]; if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } },
+                  onReorder: { ids in
+                      guard let c else { return }
+                      let moved = Set(ids)
+                      var it = ids.makeIterator()
+                      // the songs of this run take their new order in the places they held; every other song stays put
+                      var full = c.tracks.map { moved.contains($0) ? (it.next() ?? $0) : $0 }
+                      full += ids.filter { !full.contains($0) }
+                      Task { await lib.apply(["op": "reorder", "colId": c.id, "order": full]) }
+                  },
+                  dragging: $listDragging)
+    }
+
+    private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {
+        let D = c.discs ?? [], k = D.firstIndex { $0.id == d.id } ?? 0
+        return HStack(spacing: 10) {
+            LogoDisc(color: t.ink2).frame(width: 22, height: 22)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(c.discLabel(d)).font(.compass(19, .heavy)).foregroundStyle(t.ink)
+                Text([count == 1 ? "1 song" : "\(count) songs", d.solo == true ? "plays on its own" : nil].compactMap { $0 }.joined(separator: " · "))
+                    .font(.compass(13, .bold)).foregroundStyle(t.ink3)
+            }
+            Spacer()
+            Button { let part = rows.filter { c.discId(of: $0.id) == d.id }; if !part.isEmpty { Player.shared.play(part.map(\.item)) } } label: {
+                Image(systemName: "play.fill").font(.system(size: 15, weight: .bold))
+            }.buttonStyle(.key(40)).accessibilityLabel("Play \(c.discLabel(d))").disabled(count == 0)
+            if canEditDiscs {
+                Menu {
+                    Button { discName = d.name ?? ""; renaming = d } label: { Label("Rename disc", systemImage: "pencil") }
+                    Button { Task { await lib.apply(["op": "setDiscPlay", "colId": c.id, "discId": d.id, "on": d.solo == true]) } } label: {
+                        Label(d.solo == true ? "Play with the album" : "Play on its own", systemImage: d.solo == true ? "rectangle.stack" : "rectangle")
+                    }
+                    if k > 0 { Button { Task { await lib.apply(["op": "moveDisc", "colId": c.id, "discId": d.id, "dir": -1]) } } label: { Label("Move disc up", systemImage: "arrow.up") } }
+                    if k < D.count - 1 { Button { Task { await lib.apply(["op": "moveDisc", "colId": c.id, "discId": d.id, "dir": 1]) } } label: { Label("Move disc down", systemImage: "arrow.down") } }
+                    Button(role: .destructive) { Task { await lib.apply(["op": "removeDisc", "colId": c.id, "discId": d.id]) } } label: {
+                        Label("Remove disc (its songs stay)", systemImage: "minus.circle")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 40, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("More for \(c.discLabel(d))")
+            }
+        }
+        .padding(.leading, 20).padding(.trailing, 8).padding(.top, 6)
+    }
+
+    /// Add disc: the first time, the songs so far become Disc 1 and an empty Disc 2 follows (desktop edAddDisc).
+    private func addDiscKey(_ c: Col) -> some View {
+        Button {
+            var op: [String: Any] = ["op": "addDisc", "colId": c.id, "discId": API.newId(), "name": ""]
+            if (c.discs ?? []).isEmpty { op["firstId"] = API.newId() }
+            Task { await lib.apply(op) }
+        } label: { Label("Add disc", systemImage: "plus") }
+        .buttonStyle(.key).frame(maxWidth: .infinity).padding(.top, 4)
+    }
 
     private var allSaved: Bool { !rows.isEmpty && rows.allSatisfy { offline.has($0.key) || LocalMigration.isOnThisPhone($0.key) } }
     /// The songs that come from the cloud (a song only on this iPhone is not a download: it is never removed here).

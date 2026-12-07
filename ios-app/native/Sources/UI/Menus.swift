@@ -214,6 +214,14 @@ struct TrackMenu: View {
         guard let c = col, !c.isLocalAlbum else { return [] }
         var r: [MenuRow] = []
         if !lib.guest { r.append(MenuRow(sym: "arrow.right.square", title: "Move to project…", chevron: true) { moveTo = true }) }
+        // Move to another disc (desktop songMove): one row per other disc of the project
+        if let cc = lib.col(c.id), cc.hasDiscs, cc.tracks.contains(tr.id), !lib.guest {
+            let here = cc.discId(of: tr.id)
+            for d in (cc.discs ?? []) where d.id != here && d.video != true {
+                r.append(MenuRow(sym: "opticaldisc", title: "Move to \(cc.discLabel(d))") {
+                    Task { await lib.apply(["op": "moveTrackDisc", "colId": cc.id, "trackId": tr.id, "discId": d.id]); dismiss() } })
+            }
+        }
         if c.tracks.contains(tr.id) {
             r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") { Task { await lib.apply(["op": "moveToCuts", "colId": c.id, "trackId": tr.id]); dismiss() } })
             r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { Task { await lib.apply(["op": "moveToInst", "colId": c.id, "trackId": tr.id]); dismiss() } })

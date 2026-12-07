@@ -54,7 +54,9 @@ struct Col: Decodable, Identifiable, Hashable {
     /// Only for the CD Player, or an example the app ships: never a Library card (as on the web app).
     var offShelf = false
 
-    struct Disc: Decodable, Hashable { var id: String; var name: String? }
+    /// A disc of the project (the desktop's c.discs): its name ("Disc N" when empty), `solo` when it plays on its own
+    /// (off "Play with the album"), `video` for a Video Disc (songs never fall onto it).
+    struct Disc: Decodable, Hashable { var id: String; var name: String?; var solo: Bool?; var video: Bool? }
     struct CoverItem: Decodable, Hashable {
         var id: String
         var added: Double?
@@ -68,6 +70,18 @@ struct Col: Decodable, Identifiable, Hashable {
     struct CoInfo: Decodable, Hashable { var id: String? }
 
     var isFolder: Bool { type == "folder" || kind == "folder" }
+    /// Discs show only when there are two or more (the desktop's hasDiscs).
+    var hasDiscs: Bool { (discs?.count ?? 0) > 1 }
+    /// The disc a song is on: its own, else the first disc that is not a Video Disc (the desktop's discOf).
+    func discId(of track: String) -> String? {
+        guard let d = discs, !d.isEmpty else { return nil }
+        if let x = discOf?[track], d.contains(where: { $0.id == x }) { return x }
+        return (d.first { $0.video != true } ?? d[0]).id
+    }
+    func discLabel(_ d: Disc) -> String {
+        if let n = d.name, !n.isEmpty { return n }
+        return "Disc \((discs?.firstIndex { $0.id == d.id } ?? 0) + 1)"
+    }
     var isCollab: Bool { co != nil }
     var isLocalAlbum: Bool { mine == true }
     /// A quick album (owner): dropped in with Import Album (or from iTunes), not published from a project. A flat cover
