@@ -223,7 +223,7 @@ struct MiniPlayer: View {
             .accessibilityLabel("Share")
         }
         .padding(.leading, 8).padding(.trailing, 10).padding(.vertical, 8)
-        .compassSurface(Capsule(), theme: t, fill: t.panel)
+        .background(IslandBlur())
         .sheet(isPresented: $sharing) { if let tr = shareTrack { ShareLinkSheet(kind: .track(tr, p.current?.colId.flatMap(lib.col))).compassSheet() } }
     }
     private var subline: String { [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ") }
@@ -510,4 +510,23 @@ struct PlayPauseIcon: View {
             .contentTransition(.symbolEffect(.replace.downUp.byLayer, options: .speed(1.6)))
             .animation(.snappy(duration: 0.18), value: playing)
     }
+}
+
+/// The player island's ground (owner: "readability is fucked there too, blur the background on the island better"):
+/// the page behind is blurred well and veiled with the theme's panel colour, so the song's name always reads over the
+/// list scrolling under it (clear glass let the rows show through). A bright rim and a soft shadow, as the desktop's
+/// islands.
+struct IslandBlur: View {
+    @Environment(\.theme) private var t
+    var body: some View {
+        Capsule().fill(.regularMaterial)
+            .overlay(Capsule().fill(veil))
+            .overlay(Capsule().stroke(LinearGradient(colors: [.white.opacity(t.dark ? 0.28 : 0.95), .white.opacity(t.dark ? 0.06 : 0.45)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1))
+            .overlay(Capsule().stroke(t.line, lineWidth: 0.5))
+            .shadow(color: .black.opacity(t.dark ? 0.5 : 0.18), radius: 16, y: 8)
+            .environment(\.colorScheme, t.dark ? .dark : .light)
+    }
+    /// Crystal: its glass colour, thick enough to read through; Movie and Classic: their panel, mostly solid.
+    private var veil: Color { t.clear ? (t.dark ? Color(hex: 0x12141c, alpha: 0.5) : Color.white.opacity(0.55)) : t.panel.opacity(0.78) }
 }
