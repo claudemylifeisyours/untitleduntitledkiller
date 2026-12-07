@@ -621,6 +621,7 @@ struct PlayPauseIcon: View {
 /// islands.
 struct IslandBlur: View {
     @Environment(\.theme) private var t
+    @ObservedObject private var w = Wash.shared
     var body: some View {
         Capsule().fill(.regularMaterial)
             .overlay(Capsule().fill(veil))
@@ -630,6 +631,10 @@ struct IslandBlur: View {
             .shadow(color: .black.opacity(t.dark ? 0.5 : 0.18), radius: 16, y: 8)
             .environment(\.colorScheme, t.dark ? .dark : .light)
     }
-    /// Crystal: its glass colour, thick enough to read through; Movie and Classic: their panel, mostly solid.
-    private var veil: Color { t.clear ? (t.dark ? Color(hex: 0x12141c, alpha: 0.5) : Color.white.opacity(0.55)) : t.panel.opacity(0.78) }
+    /// Crystal: the wash's own colour, pushed well darker (or lighter) than the ground so the island stays a different
+    /// shade and readable (owner: the island follows the theme but keeps its off colour); Movie and Classic: their panel.
+    private var veil: Color {
+        t.clear ? (t.dark ? w.c1.mix(0.28, with: Color(hex: 0x07080c)).opacity(0.82) : w.c1.mix(0.18, with: .white).opacity(0.8))
+                : t.panel.opacity(0.78)
+    }
 }
