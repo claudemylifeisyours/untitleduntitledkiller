@@ -221,9 +221,23 @@ struct CaseView: UIViewRepresentable {
             // the clear plastic was drawn at 45 %, a white veil over the print. It is as clear as the desktop's now (6 to
             // 20 %): plain plastic (no picture on it) at 10 %. A print or sticker with see-through parts keeps its full
             // colour. (Set, not multiplied: the materials are shared between stages.)
+            // (owner, Dec 7: "the plastic makes the colours washed, the art is harder to see") the plastic is now
+            // nearly clear (5 %) with no shine of its own: no specular, no reflection, matte, and it no longer hides
+            // what is behind it in the depth test. Prints get a little of their own colour as glow, so the art reads in
+            // full colour even where the light is weak or the plastic is over it.
             m.enumerateHierarchy { n, _ in
-                for mat in n.geometry?.materials ?? [] where mat.blendMode == .alpha {
-                    mat.transparency = Self.picture(mat.diffuse.contents) ? 1 : 0.1
+                for mat in n.geometry?.materials ?? [] {
+                    let pic = Self.picture(mat.diffuse.contents)
+                    if pic {
+                        mat.emission.contents = mat.diffuse.contents; mat.emission.intensity = 0.32
+                        mat.specular.intensity = 0.15
+                        if mat.blendMode == .alpha { mat.transparency = 1 }
+                    } else if mat.blendMode == .alpha || mat.transparency < 1 {
+                        mat.transparency = 0.05
+                        mat.specular.intensity = 0; mat.reflective.contents = nil; mat.fresnelExponent = 0
+                        mat.roughness.contents = 0.9; mat.metalness.contents = 0
+                        mat.writesToDepthBuffer = false
+                    }
                 }
             }
             turningNow = false; sway()
