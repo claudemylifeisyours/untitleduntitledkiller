@@ -9,8 +9,10 @@ struct RootView: View {
     // whether a song is loaded matters for the layout (hasSong); MiniPlayer and PlayerView observe Player themselves.
     @EnvironmentObject private var library: Library
     @ObservedObject private var migration = LocalMigration.shared
+    @ObservedObject private var hub = Hub.shared // Compass Connect: where a song plays while another device plays
     @Environment(\.theme) private var t
     @State private var messages = false
+    @State private var launcher = false
     @State private var notes = false
     @State private var settings = false
     @State private var playerOpen = false
@@ -94,7 +96,9 @@ struct RootView: View {
                 }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
                                    openNotes: { withAnimation(.spring(duration: 0.3)) { side = false }; notes = true },
-                                   openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true })
+                                   openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true },
+                                   openLauncher: { withAnimation(.spring(duration: 0.3)) { side = false }; launcher = true },
+                                   openMessages: { withAnimation(.spring(duration: 0.3)) { side = false }; messages = true })
                         .zIndex(6).transition(.move(edge: .leading)) }
             }
         }
@@ -110,13 +114,22 @@ struct RootView: View {
             }.compassSheet()
         }
         .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows behind while swiping Messages away
+        .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
+        // a song started here while another device plays: there, or here on its own (Spotify's way; owner, Dec 7)
+        .confirmationDialog(hub.ask.map { "\($0.device.name) is playing" } ?? "", isPresented: Binding(get: { hub.ask != nil }, set: { if !$0 { hub.ask = nil } }), titleVisibility: .visible, presenting: hub.ask) { a in
+            Button("Play on \(a.device.name)") { hub.playThere(a) }
+            Button("Play on this iPhone") { hub.playHere(a) }
+            Button("Cancel", role: .cancel) { hub.ask = nil }
+        } message: { _ in Text("Play on this iPhone turns Playback sync off until you close the app. Turn it back on in the player.") }
         // signed in from guest mode with music on this iPhone: "Move your music to your account?"
         .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
         // the song that plays (Crystal: its cover's colours fill the screen)
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openPlayer)) { _ in open() } // screenshots only
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openSettings)) { _ in settings = true } // screenshots only
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openSide)) { _ in side = true } // screenshots only
+        .onReceive(NotificationCenter.default.publisher(for: DemoMode.openLauncher)) { _ in launcher = true } // screenshots only
         .onReceive(NotificationCenter.default.publisher(for: .compassOpenAlbum)) { _ in close() } // its page shows under the player
         .onReceive(NotificationCenter.default.publisher(for: .compassOpenPlayer)) { _ in open() } // the album page's CD key
         .onReceive(Player.shared.$index) { i in
@@ -203,6 +216,7 @@ struct LogoDisc: View {
 struct MiniPlayer: View {
     var open: () -> Void
     @EnvironmentObject private var p: Player
+    @ObservedObject private var hub = Hub.shared // Compass Connect: "Playing on <device>"
     @Environment(\.theme) private var t
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
@@ -302,8 +316,8 @@ struct MiniPlayer: View {
                     if p.current?.art == nil { ZStack { t.panel2; LogoDisc(color: t.ink2).padding(11) } }
                     // the key sits on the art itself, no dark wash (owner): white with a shadow so it reads on any cover
                     Group {
-                        if p.waiting { ProgressView().tint(.white) }
-                        else { PlayPauseIcon(playing: p.playing, font: .system(size: 20, weight: .heavy)).foregroundStyle(.white) }
+                        if p.waiting && hub.remote == nil { ProgressView().tint(.white) }
+                        else { PlayPauseIcon(playing: hub.remote.map { !$0.state.paused } ?? p.playing, font: .system(size: 20, weight: .heavy)).foregroundStyle(.white) }
                     }
                     .shadow(color: .black.opacity(0.55), radius: 3, y: 1).shadow(color: .black.opacity(0.3), radius: 8)
                 }
@@ -312,7 +326,7 @@ struct MiniPlayer: View {
             .buttonStyle(.plain).accessibilityLabel(p.playing ? "Pause" : "Play")
             VStack(alignment: .leading, spacing: 2) {
                 // a song from a verified (digital) album carries the green seal after its name (owner)
-                (Text(p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : Text("")))
+                (Text(hub.remote?.state.title ?? p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : Text("")))
                     .font(.compass(16, .bold)).lineLimit(1)
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
@@ -348,7 +362,10 @@ struct MiniPlayer: View {
         .sheet(isPresented: $sharing) { if let tr = shareTrack { ShareLinkSheet(kind: .track(tr, p.current?.colId.flatMap(lib.col))).compassSheet() } }
     }
     private var fromVerified: Bool { p.current?.release != nil || p.current?.colId.flatMap(lib.col)?.verified == true }
-    private var subline: String { [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ") }
+    private var subline: String {
+        if let r = hub.remote { return "Playing on " + r.device.name }
+        return [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
+    }
     /// A song in the Library can be shared (a digital album's song has no link of its own).
     private var shareTrack: Track? { p.current?.trackId.flatMap(lib.track) }
 
@@ -584,49 +601,80 @@ struct Blades: View {
     }
 }
 
-/// The ☰ menu: Notifications (the bell, top right, with its badge), then Launcher, CD Player and Creator (not in the
-/// first builds; Launcher will start projects on your computer), and Settings at the bottom (owner: app settings live here).
+/// The ☰ menu, a direct port of the desktop's sidebar (owner, Dec 7): the same pages in the same order with the same
+/// icons. Library, Launcher, Messages, Feed, Music Store, Creator; Settings at the bottom; the bell at the top. CD Player
+/// is not on the phone. Feed and Music Store (with Marketplace) come after launch; Creator later, in simple view.
 struct SideMenu: View {
     var close: () -> Void
     var openNotes: () -> Void
     var openSettings: () -> Void
+    var openLauncher: () -> Void
+    var openMessages: () -> Void
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var auth: Auth
     @Environment(\.theme) private var t
     var body: some View {
         ZStack(alignment: .leading) {
             Backdrop().onTapGesture(perform: close)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     LogoDisc().frame(width: 34, height: 34); Text("Music Player").font(.compass(22, .heavy)) // owner: the logo, then "Music Player"
                     Spacer()
                     if !auth.guest { // notifications are from the Compass server: not without an account
-                        Button(action: openNotes) { Image(systemName: "bell").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
+                        Button(action: openNotes) { NavIcon(name: "bell", size: 20) }.buttonStyle(.key(42))
                             .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
                             .accessibilityLabel(lib.newNotes > 0 ? "Notifications, \(lib.newNotes) new" : "Notifications")
                     }
                 }.padding(.bottom, 18)
-                row("Launcher", "arrow.up.forward.app", "Start projects on your computer")
-                row("CD Player", "opticaldisc", "Every disc you own")
-                row("Creator", "paintbrush.pointed", "Design CDs, vinyl and covers")
+                row("Library", "lib", on: true, tap: close)
+                row("Launcher", "cube", sub: "Your projects on your computer", tap: openLauncher)
+                if !auth.guest { row("Messages", "mail", badge: lib.unread, tap: openMessages) }
+                row("Feed", "social", tag: "SOON")
+                row("Music Store", "music", sub: "And the Marketplace", tag: "SOON")
+                row("Creator", "disc", sub: "CDs and vinyl", tag: "LATER")
                 Spacer()
-                Button(action: openSettings) {
-                    HStack(spacing: 13) { IconKey(symbol: "gearshape"); Text("Settings").font(.compass(17, .bold)); Spacer() }
-                        .foregroundStyle(t.ink).padding(.vertical, 8).contentShape(Rectangle())
-                }.buttonStyle(.plain).padding(.bottom, 24)
+                row("Settings", "gear", tap: openSettings).padding(.bottom, 24)
             }
-            .padding(.horizontal, 18).padding(.top, 70).frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, 14).padding(.top, 70).frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
             .background(ZStack { t.ground; t.solid }.ignoresSafeArea().overlay(Rectangle().fill(t.line).frame(width: 1), alignment: .trailing)) // solid: the Library never shows through the menu (owner)
         }
     }
-    private func row(_ n: String, _ sym: String, _ sub: String) -> some View {
-        HStack(spacing: 13) {
-            IconKey(symbol: sym)
-            VStack(alignment: .leading, spacing: 2) { Text(n).font(.compass(17, .bold)); Text(sub).font(.compass(13)).foregroundStyle(t.ink3) }
-            Spacer()
-            Text("LATER").font(.compass(10.5, .heavy)).foregroundStyle(t.accent).padding(.horizontal, 6).padding(.vertical, 3).overlay(Capsule().stroke(t.accent.opacity(0.4)))
-        }.padding(.vertical, 8).opacity(0.7)
+    /// One page, as a desktop nav button: its icon, its name, a count. The page you are on is lit; one that is not on
+    /// the phone yet is dimmed with its tag (SOON: after launch; LATER: Creator).
+    private func row(_ n: String, _ icon: String, sub: String? = nil, on: Bool = false, badge: Int = 0, tag: String? = nil, tap: (() -> Void)? = nil) -> some View {
+        Button { tap?() } label: {
+            HStack(spacing: 14) {
+                // only the name and icon dim; the SOON/LATER tag stays at full strength so it reads in light mode too
+                HStack(spacing: 14) {
+                    NavIcon(name: icon, size: 22).frame(width: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(n).font(.compass(18, .bold))
+                        if let sub { Text(sub).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1) }
+                    }
+                }
+                .opacity(tag != nil ? (t.dark ? 0.6 : 0.72) : 1)
+                Spacer(minLength: 6)
+                if badge > 0 { Badge(n: badge) }
+                if let tag {
+                    Text(tag).font(.compass(11, .heavy)).foregroundStyle(t.accent).padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(Capsule().fill(t.accent.opacity(t.dark ? 0.14 : 0.12)))
+                        .overlay(Capsule().stroke(t.accent.opacity(0.7)))
+                }
+            }
+            .foregroundStyle(t.ink).padding(.horizontal, 12).frame(minHeight: 54)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? t.sel : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(tap == nil)
+        .accessibilityLabel(tag == "SOON" ? "\(n), coming soon" : tag == "LATER" ? "\(n), later" : n)
     }
+}
+
+/// The desktop's own nav icons (the same SVG paths, from index.html's IC table), drawn as templates in the text colour.
+struct NavIcon: View {
+    var name: String
+    var size: CGFloat = 22
+    var body: some View { Image("nav-" + name).renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size) }
 }
 
 /// The play and pause sign: one symbol that turns into the other in place (owner: the swap jumped and faded badly).

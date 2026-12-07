@@ -118,6 +118,7 @@ struct QueueItem: Identifiable, Equatable {
     // MARK: queue
 
     func play(_ items: [QueueItem], at i: Int = 0, shuffled: Bool = false) {
+        if Hub.shared.routePlay(items, at: i, shuffled: shuffled) { return } // another device is the one playing: it plays there (Compass Connect)
         queue = items; shuffle = shuffled; makeOrder(start: i)
         load(shuffled ? order.first ?? i : i)
     }
@@ -160,6 +161,7 @@ struct QueueItem: Identifiable, Equatable {
     }
 
     func toggle() {
+        if Hub.shared.drive(.toggle) { return }
         if current == nil { return }
         if av.timeControlStatus == .paused { try? AVAudioSession.sharedInstance().setActive(true); av.play() } else { av.pause() }
         playing = av.timeControlStatus != .paused; nowPlaying()
@@ -189,9 +191,14 @@ struct QueueItem: Identifiable, Equatable {
         nowPlaying()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
-    func seek(_ s: Double) { av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); time = s; nowPlaying() }
+    func seek(_ s: Double) {
+        if Hub.shared.drive(.seek(s)) { return }
+        av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); time = s; nowPlaying()
+        Hub.shared.push(claim: false)
+    }
 
     func next() {
+        if Hub.shared.drive(.next) { return }
         guard !queue.isEmpty else { return }
         let p = order.firstIndex(of: index) ?? 0
         if p + 1 < order.count { load(order[p + 1]) } else if repeatMode == .all { makeOrder(start: order.first ?? 0); load(order[0]) } else { pause(); seek(0) }
@@ -207,6 +214,7 @@ struct QueueItem: Identifiable, Equatable {
     }
     /// restart: past 3 seconds the first press starts the song again (the previous key); a swipe always goes back.
     func previous(restart: Bool = true) {
+        if Hub.shared.drive(.prev) { return }
         if restart && time > 3 { seek(0); return }
         let p = order.firstIndex(of: index) ?? 0
         if p > 0 { load(order[p - 1]) } else { seek(0) }

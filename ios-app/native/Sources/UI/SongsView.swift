@@ -4,12 +4,17 @@ import SwiftUI
 /// drawer songs and Library-only imports) or All songs. Tap a song to play the list from it; ⋯ is the song's menu, with
 /// Make it a project (songs are projects).
 struct SongsList: View {
+    /// What the folder's search field holds: only matching songs show (title, artist or project).
+    var query = ""
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @AppStorage("lib.songsTab") private var tab = "undes"
     @State private var menuFor: Track?
 
-    private var songs: [Track] { tab == "all" ? lib.cloud.tracks.sorted { $0.added > $1.added } : lib.undesignated }
+    private var songs: [Track] {
+        let L = tab == "all" ? lib.cloud.tracks.sorted { $0.added > $1.added } : lib.undesignated
+        return query.isEmpty ? L : L.filter { Search.hit(query, $0.title, $0.artist, home($0)?.name ?? "") }
+    }
     private func home(_ tr: Track) -> Col? { lib.cloud.cols.first { !$0.isFolder && ($0.tracks + $0.cuts + $0.inst).contains(tr.id) } }
 
     var body: some View {
@@ -18,8 +23,9 @@ struct SongsList: View {
                 Text("Undesignated · \(lib.undesignated.count)").tag("undes")
                 Text("All songs · \(lib.cloud.tracks.count)").tag("all")
             }.pickerStyle(.segmented)
-            Text(tab == "all" ? "Every song in your library, newest first." : "Songs that aren't on a project's tracklist. Make one a project, or add it to one, from its menu.")
-                .font(.compass(14)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+            // one short line, not a paragraph (owner, Dec 7: less convoluted screens); the ⋯ menu says the rest
+            Text(tab == "all" ? "Newest first." : "Not on any project's tracklist.")
+                .font(.compass(14)).foregroundStyle(t.ink3)
             let L = songs
             LazyVStack(spacing: 0) {
                 ForEach(Array(L.enumerated()), id: \.element.id) { i, tr in
@@ -51,7 +57,7 @@ struct SongsList: View {
                 }
             }
             if L.isEmpty {
-                Text(tab == "all" ? "No songs yet." : "Every song is on a project's tracklist.").foregroundStyle(t.ink3).padding(.top, 20)
+                Text(!query.isEmpty ? "No songs match “\(query)”." : tab == "all" ? "No songs yet." : "Every song is on a project's tracklist.").foregroundStyle(t.ink3).padding(.top, 20)
             }
         }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: home(tr), art: nil).compassSheet().menuDetents() }

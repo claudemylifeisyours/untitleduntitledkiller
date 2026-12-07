@@ -10,6 +10,7 @@ struct SettingsView: View {
     /// Move music on this iPhone: the sheet hangs on the Form, so it stays open while the Account section changes.
     @State private var moving = false
     @State private var confirmSignOut = false
+    @ObservedObject private var hub = Hub.shared
     var body: some View {
         NavigationStack {
             Form {
@@ -21,6 +22,14 @@ struct SettingsView: View {
                 .listRowBackground(t.panel2)
                 Section { ProjectsSetting() } header: { Text("Projects") }
                     .listRowBackground(t.panel2)
+                if auth.user != nil {
+                    Section {
+                        Toggle("Playback sync", isOn: Binding<Bool>(get: { hub.syncOn }, set: { hub.setSync($0) }))
+                    } header: { Text("Playback") } footer: {
+                        Text("Off by default: each device plays its own music. Turn it on to share playback with your computer and other devices: each shows what the other plays and can control it.")
+                    }
+                    .listRowBackground(t.panel2)
+                }
                 // owner: manage storage, cloud or local: what takes the most room, what can go from this iPhone, what is backed up
                 Section {
                     NavigationLink { StorageView() } label: { Label("Project storage", systemImage: "internaldrive") }

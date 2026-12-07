@@ -18,6 +18,9 @@ import UIKit
     static let openAlbum = Notification.Name("demo.openAlbum")
     /// RootView opens Settings when this is posted.
     static let openSettings = Notification.Name("demo.openSettings")
+    /// `-demoPanel YES`: the library shot shows the ☰ menu open, the covers shot shows the Launcher instead.
+    static let openSide = Notification.Name("demo.openSide")
+    static let openLauncher = Notification.Name("demo.openLauncher")
     /// The album page's cover opens its Cover window when this is posted.
     static let openCovers = Notification.Name("demo.openCovers")
 
@@ -37,12 +40,15 @@ import UIKit
         }
         Auth.shared.useWithoutAccount()
         seed()
-        if screen == "album" || screen == "project" || screen == "covers" {
+        if screen == "album" || screen == "project" || (screen == "covers" && !UserDefaults.standard.bool(forKey: "demoPanel")) {
             let id = screen == "project" ? "demoproj0" : "demo0album"
             Task {
                 try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: openAlbum, object: id)
                 if screen == "covers" { try? await Task.sleep(for: .seconds(1.2)); NotificationCenter.default.post(name: openCovers, object: id) }
             }
+        }
+        if UserDefaults.standard.bool(forKey: "demoPanel"), screen == "library" || screen == "covers" {
+            Task { try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: screen == "library" ? openSide : openLauncher, object: nil) }
         }
         if screen == "settings" { Task { try? await Task.sleep(for: .seconds(1.5)); NotificationCenter.default.post(name: openSettings, object: nil) } }
         if screen == "player" {

@@ -65,6 +65,8 @@ import SwiftUI
         return cloud.tracks.filter { !held.contains($0.id) }
     }
     var archived: [Col] { cloud.cols.filter { $0.archived == true && !$0.isFolder } }
+    /// Projects shared with others (the Library's Collaborations, under Projects), wherever they are filed.
+    var collabs: [Col] { cloud.cols.filter { $0.isCollab && !$0.isFolder && $0.archived != true } }
     var converted: Col? { cloud.cols.first { $0.name == Self.convertedName && !$0.isLocalAlbum } }
 
     /// Using the app without an account: the library is the one on this iPhone (LocalLibrary).
