@@ -20,9 +20,9 @@ on:
         type: boolean
         default: false
       styles:
-        description: 'Themes to shoot (Movie, Crystal, Classic; space between)'
+        description: 'Themes to shoot (Crystal, Classic; space between)'
         required: false
-        default: 'Movie'
+        default: 'Crystal Classic'
       runner:
         description: 'Mac runner for the build, upload and screenshots (macos-26, or macos-15-intel when 26 has no capacity)'
         required: false
@@ -199,7 +199,7 @@ jobs:
       - name: Take the screenshots
         env:
           DEVICE: ${{ inputs.device || 'iPhone 17 Pro Max' }}
-          STYLES: ${{ inputs.styles || 'Movie' }}
+          STYLES: ${{ inputs.styles || 'Crystal Classic' }}
           ARGS: ${{ inputs.args }}
           SCREENS: ${{ inputs.only }}
         run: |
@@ -214,9 +214,9 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
-          for st in ${STYLES:-Movie}; do
-          # Movie keeps the plain names; another theme's shots end in its name
-          [ "$st" = Movie ] && SUF= || SUF="-$(echo "$st" | tr '[:upper:]' '[:lower:]')"
+          for st in ${STYLES:-Crystal Classic}; do
+          # Crystal keeps the plain names; another theme's shots end in its name
+          [ "$st" = Crystal ] && SUF= || SUF="-$(echo "$st" | tr '[:upper:]' '[:lower:]')"
           for mode in dark light; do
             [ $mode = dark ] && D=YES || D=NO
             xcrun simctl ui "$UDID" appearance $mode || true

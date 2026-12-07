@@ -87,14 +87,14 @@ struct SettingsView: View {
     }
 }
 
-/// Settings › Look: the three themes as the desktop's switch (the system segmented control lost its chosen segment in
+/// Settings › Look: the themes (Crystal and Classic; Movie is cut) as the desktop's switch (the system segmented control lost its chosen segment in
 /// Classic and in light mode).
 struct ThemeSwitch: View {
     @EnvironmentObject private var themes: ThemeStore
     @Environment(\.theme) private var t
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(Theme.Style.allCases) { s in
+            ForEach(Theme.Style.choices) { s in
                 let on = themes.style == s
                 Button { withAnimation(.spring(duration: 0.3)) { themes.style = s } } label: {
                     Text(s.rawValue).font(.compass(16, .bold)).foregroundStyle(on ? t.segInk : t.ink2)

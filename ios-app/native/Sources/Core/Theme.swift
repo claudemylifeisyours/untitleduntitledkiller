@@ -3,7 +3,7 @@ import UIKit
 
 /// Compass's look on the phone: the desktop's themes as the desktop draws them (owner, Dec 7: "evaluate movie and crystal
 /// themes and understand how they worked on desktop, and apply them to ios"). Arial throughout.
-///  - Movie (the default; the desktop's skin "dk"): dark gunmetal (#06080c ground under two soft blue lights, #0f131a
+///  - Movie (cut, owner Dec 7: no longer chosen or shown; a stored Movie reads as Crystal; the desktop's skin "dk"): dark gunmetal (#06080c ground under two soft blue lights, #0f131a
 ///    panels, #eef3fa ink, #78bcff accent). Keys are chrome and tactile, after a Discman: a gunmetal gradient lit from
 ///    above with a dark edge, and the main key silver with a ledge under it. Fields and the segmented track are recessed;
 ///    the chosen segment is a silver key. Islands (menus, sheets, cards) are the desktop's chrome glass: a sheen over
@@ -14,7 +14,13 @@ import UIKit
 ///  - Classic: flat, pure black (or white), no glass.
 /// Menus and sheets sit on a solid base so nothing behind reads through; anything over artwork is solid.
 struct Theme: Equatable {
-    enum Style: String, CaseIterable, Identifiable { case movie = "Movie", crystal = "Crystal", classic = "Classic"; var id: String { rawValue } }
+    enum Style: String, CaseIterable, Identifiable {
+        case movie = "Movie", crystal = "Crystal", classic = "Classic"; var id: String { rawValue }
+        /// The Movie theme is cut (owner, Dec 7): only these can be chosen, and a stored or synced Movie ("Movie", "movie",
+        /// the desktop's "dk") reads as Crystal, the default.
+        static let choices: [Style] = [.crystal, .classic]
+        static func named(_ s: String?) -> Style { let x = Style(rawValue: s ?? "") ?? .crystal; return x == .movie ? .crystal : x }
+    }
     var style: Style
     var dark: Bool
 
@@ -249,7 +255,7 @@ extension Color {
     @Published var auto: Bool { didSet { UserDefaults.standard.set(auto, forKey: "theme.auto") } }
     var theme: Theme { Theme(style: style, dark: dark) }
     init() {
-        style = Theme.Style(rawValue: UserDefaults.standard.string(forKey: "theme.style") ?? "") ?? .movie /* the desktop look in Liquid Glass is the default (owner, Dec 6) */
+        style = Theme.Style.named(UserDefaults.standard.string(forKey: "theme.style")) // Crystal is the default (owner, Dec 7)
         dark = UserDefaults.standard.object(forKey: "theme.dark") as? Bool ?? true
         auto = UserDefaults.standard.bool(forKey: "theme.auto")
     }
@@ -268,7 +274,7 @@ struct SystemSchemeReader: View {
     private func sync() { if store.auto, store.dark != (scheme == .dark) { store.dark = scheme == .dark } }
 }
 
-private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme(style: .movie, dark: true) }
+private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme(style: .crystal, dark: true) }
 extension EnvironmentValues { var theme: Theme { get { self[ThemeKey.self] } set { self[ThemeKey.self] = newValue } } }
 
 // MARK: - Surfaces
