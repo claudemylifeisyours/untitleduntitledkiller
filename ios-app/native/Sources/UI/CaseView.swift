@@ -34,7 +34,7 @@ struct AlbumArt3D: View {
             else {
                 let flatCover = Cover(url: art).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
-                    .shadow(color: .black.opacity(0.6), radius: 22, y: 16)
+                    .artShadow(10)
                 // the album page: pushing the cover opens the Cover window (owner), with a little give under the finger
                 if showSwitch {
                     Button { coverSheet = true } label: { flatCover }.buttonStyle(CoverPress())
@@ -55,6 +55,26 @@ struct AlbumArt3D: View {
         }
     }
 }
+
+/// The desktop's cover shadow (--art-sh): tucked under the cover, so it shows only as a soft dark pool below it, never as
+/// a grey haze around it (owner: "drop shadow ugly"). Two layers, as there; bluish and lighter in light mode.
+struct ArtShadow: ViewModifier {
+    var radius: CGFloat = 10
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        let dark = scheme == .dark, c = dark ? Color.black : Color(red: 20 / 255, green: 30 / 255, blue: 50 / 255)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content.background {
+            ZStack {
+                // 0 30px 46px -20px (dark) / 0 28px 44px -22px (light)
+                shape.fill(c.opacity(dark ? 0.62 : 0.45)).padding(dark ? 20 : 22).offset(y: dark ? 30 : 28).blur(radius: dark ? 23 : 22)
+                // 0 10px 18px -10px / 0 8px 16px -10px
+                shape.fill(c.opacity(dark ? 0.45 : 0.3)).padding(10).offset(y: dark ? 10 : 8).blur(radius: dark ? 9 : 8)
+            }
+        }
+    }
+}
+extension View { func artShadow(_ radius: CGFloat = 10) -> some View { modifier(ArtShadow(radius: radius)) } }
 
 /// A cover that is a key: it gives a little under the finger and springs back.
 struct CoverPress: ButtonStyle {

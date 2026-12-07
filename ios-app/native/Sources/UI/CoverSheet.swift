@@ -81,13 +81,13 @@ struct CoverSheet: View {
                 TabView(selection: $sel) {
                     ForEach(Array(L.enumerated()), id: \.offset) { i, it in
                         // room under the cover for its whole shadow (the page would cut it off)
-                        page(it).frame(maxWidth: 340, maxHeight: 340).padding(.horizontal, 30).padding(.top, 10).padding(.bottom, 34).tag(i)
+                        page(it).frame(maxWidth: 340, maxHeight: 340).padding(.horizontal, 30).padding(.top, 10).padding(.bottom, 56).tag(i)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 384)
+                .frame(height: 406)
 
-                meta(cur).padding(.top, -14).padding(.horizontal, 20)
+                meta(cur).padding(.top, -34).padding(.horizontal, 20)
                 strip(L)
             } else {
                 Text("No cover. Upload one or take a photo.").font(.compass(17)).foregroundStyle(t.ink3)
@@ -124,11 +124,11 @@ struct CoverSheet: View {
             Cover(url: links["art:" + id], key: "art:" + id).aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(t.line))
-                .shadow(color: .black.opacity(0.6), radius: 22, y: 14)
+                .artShadow(10)
         case .store:
             if case .owned(let o) = ref {
                 Cover(url: lib.coverURL(o)).aspectRatio(1, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).shadow(color: .black.opacity(0.6), radius: 22, y: 14)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).artShadow(10)
             }
         case .cd: AlbumArt3D(ref: ref, fmt: .cd, art: nil, ignoreFlat: true)
         case .vinyl: AlbumArt3D(ref: ref, fmt: .vinyl, art: nil, ignoreFlat: true)
