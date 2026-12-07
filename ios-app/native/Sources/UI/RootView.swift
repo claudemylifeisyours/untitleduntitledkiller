@@ -15,6 +15,8 @@ struct RootView: View {
     @State private var settings = false
     @State private var playerOpen = false
     @State private var drag: CGFloat = 0
+    /// The page behind the player fades back in as the player is pulled down (typed out: an Intel compiler found `/` ambiguous).
+    private var backdropFade: Double { let d: CGFloat = max(0, drag); return Double(1 - min(1, d / 400)) }
     @State private var blades = false
     @State private var side = false
     @State private var sheet: AddSheet?
@@ -68,7 +70,7 @@ struct RootView: View {
                     // the page stays in sight behind the island, softened; a tap on it closes the player
                     ZStack { Rectangle().fill(.ultraThinMaterial); Color.black.opacity(0.25) }
                         .ignoresSafeArea().onTapGesture(perform: close)
-                        .opacity(1 - min(1, max(0, drag) / 400))
+                        .opacity(backdropFade)
                         .transition(.opacity).zIndex(5)
                     // the Music Player is an island in front of the page (owner): the page shows around its edges, never
                     // through it. Pull it down anywhere (or tap its handle) to close it; it follows the finger.
