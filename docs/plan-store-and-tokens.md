@@ -1,6 +1,6 @@
 # Store, tokens and releasing: decisions so far
 
-Status: **paused for research**. Resume in a few weeks. Nothing in this file is built yet beyond the local (Phase A) token ledger in the app.
+Status: partly built (2026-12-07): tokens, editions and serials, the events log, claims and codes, and Stripe Checkout (off until its keys are set) are in the worker. Transfers, loans, account deletion and sale payouts are not built.
 
 ## Decided
 
@@ -47,3 +47,13 @@ Status: **paused for research**. Resume in a few weeks. Nothing in this file is 
 - Gift when you already own it: same flow, all N copies become codes.
 - The app lists the buyer's unused gift codes (copy / share), and each code redeems one numbered copy, like card codes.
 - Limited editions: the codes count against the edition when they're made, so a gift can't sell the album out from under the buyer's friend.
+
+## Account deletion and albums (owner, 2026-12-07)
+- Only the user deletes their account; Compass never does (admins can disable, and a disabled account keeps its albums).
+- Before deleting, the app offers, per album (token):
+  - **Move** it to another account of their own.
+  - **Send** it to a friend: the friend is offered ownership and can accept it, or choose to **hold** it for the sender until the sender is back in good standing with a new account, then hand it back.
+  - **Lend** it to a friend (a loan, returned later).
+- Albums left unclaimed: kept for **60 days** after deletion. If the person doesn't come back, claim them and move them in that time, they **return to the Store and are resold**. The artist or distributor sets the resale price, which matters most for limited editions (rare serials). The serial number stays with the copy.
+- Every move, send, hold, lend and return is written to `events`.
+- Open: who gets the resale money (the artist or distributor, Compass's cut as usual?), and how a returning person proves the new account is theirs.
