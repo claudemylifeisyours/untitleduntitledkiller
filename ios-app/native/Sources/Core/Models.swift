@@ -48,6 +48,8 @@ struct Col: Decodable, Identifiable, Hashable {
     var fromProject: String?
     /// The desktop sent this project's vinyl 3D model (cd3dv:<id>): its version stamp. nil: no saved vinyl.
     var vinyl3d: String?
+    /// The saved CD's stamp (desktop fp3d): changes whenever the CD is sent again, so the phone fetches it again.
+    var cd3d: String? = nil
     /// "vinyl" or "cd": which one the Music Player shows first (Project details on the computer).
     var mainFmt: String?
     /// A local album the server verified as a store release (srvTok or verified): the owned digital copy stands for it
@@ -118,6 +120,7 @@ struct Col: Decodable, Identifiable, Hashable {
         fold = try? c.decode(String.self, forKey: .fold)
         created = try? c.decode(Double.self, forKey: .created)
         vinyl3d = (try? c.decode(String.self, forKey: .vinyl3d)) ?? (try? c.decode(Double.self, forKey: .vinyl3d)).map { String($0) }
+        cd3d = (try? c.decode(String.self, forKey: .cd3d)) ?? (try? c.decode(Double.self, forKey: .cd3d)).map { String($0) }
         mainFmt = try? c.decode(String.self, forKey: .mainFmt)
         targetDate = try? c.decode(String.self, forKey: .targetDate)
         desc = try? c.decode(String.self, forKey: .desc)
@@ -133,7 +136,7 @@ struct Col: Decodable, Identifiable, Hashable {
     }
     /// One entry of `covers`: a broken one is skipped, not the whole list.
     private struct FailableCover: Decodable { var item: CoverItem?; init(from d: Decoder) { item = try? CoverItem(from: d) } }
-    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, fold, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, mainFmt, srvTok, verified, cdOnly, example, cutsHidden, instHidden, actShow }
+    enum K: String, CodingKey { case id, name, type, kind, tracks, cuts, inst, discs, discOf, cover, covers, artists, mine, pinned, archived, parent, kids, fold, created, targetDate, desc, meta, co, publishedFrom, fromProject, vinyl3d, cd3d, mainFmt, srvTok, verified, cdOnly, example, cutsHidden, instHidden, actShow }
 }
 
 /// A song in the cloud library. Its file is <id>, or the active version's id (t.ver); the small streaming copy is s:<that>.

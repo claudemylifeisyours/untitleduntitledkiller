@@ -183,12 +183,13 @@ import GLTFKit2
 
     private func key(_ ref: AlbumRef, _ f: Fmt) -> String { ref.id + "|" + f.rawValue }
 
-    /// The .glb, kept on the phone (Caches) so it is fetched once. Stale after a week; a new vinyl3d stamp fetches it again.
+    /// The .glb, kept on the phone (Caches) so it is fetched once. Stale after a week; a new vinyl3d or cd3d stamp fetches it again.
     private static func download(_ ref: AlbumRef, _ f: Fmt) async -> URL? {
         let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("cases", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var stamp = ""
-        if case .col(let id) = ref, f == .vinyl { stamp = Library.shared.col(id)?.vinyl3d ?? "" }
+        // each saved case's stamp (vinyl3d, cd3d): a new one means the case was sent again, so it is fetched again
+        if case .col(let id) = ref, let c = Library.shared.col(id) { stamp = (f == .vinyl ? c.vinyl3d : c.cd3d) ?? "" }
         let name = (ref.id + "-" + f.rawValue + "-" + stamp).replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression) + ".glb"
         let file = dir.appendingPathComponent(name)
         if let a = try? FileManager.default.attributesOfItem(atPath: file.path), let d = a[.modificationDate] as? Date, d > Date().addingTimeInterval(-7 * 86400) { return file }
