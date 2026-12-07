@@ -82,6 +82,14 @@ import Foundation
         try FileManager.default.moveItem(at: tmp, to: dst)
         saved.insert(key)
     }
+    /// The room these songs' files take on this iPhone, in bytes.
+    func size(_ keys: [String]) -> Int64 {
+        let want = Set(keys.filter(saved.contains))
+        guard !want.isEmpty else { return 0 }
+        return ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+            .filter { want.contains($0.deletingPathExtension().lastPathComponent) }
+            .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
     func remove(_ key: String) { if let f = file(key) { try? FileManager.default.removeItem(at: f) }; saved.remove(key) }
     var bytes: Int64 {
         ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? [])

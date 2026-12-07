@@ -25,21 +25,46 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
             view.addGestureRecognizer(pan)
             fullSwipe = pan
         }
+        // once the page follows the finger sideways, it no longer moves up or down (owner)
+        pop.addTarget(self, action: #selector(compassHoldScroll(_:)))
+        fullSwipe?.addTarget(self, action: #selector(compassHoldScroll(_:)))
     }
+
+    @objc private func compassHoldScroll(_ g: UIGestureRecognizer) { if g.state == .began { AxisLock.holdScroll(under: g) } }
 
     public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard viewControllers.count > 1, transitionCoordinator == nil else { return g !== interactivePopGestureRecognizer && g !== fullSwipe }
         if g === fullSwipe, let pan = g as? UIPanGestureRecognizer {
             // only a rightward, mostly sideways swipe: up and down stays the scroll
             let v = pan.velocity(in: view)
-            return v.x > 0 && abs(v.x) > abs(v.y) * 1.2
+            return v.x > 0 && abs(v.x) > abs(v.y) * 1.2 && !AxisLock.scrolling(under: g)
         }
-        return true
+        return !AxisLock.scrolling(under: g) // a page already scrolling up or down does not start going back
     }
 
     /// The back swipe runs alongside the page's scroll (a scroll under the finger never blocks it).
     public func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         g === fullSwipe && other is UIPanGestureRecognizer && other.view is UIScrollView && !(other.view is UITextView)
+    }
+}
+
+/// One direction at a time (owner: "vertical movement should be disabled when sliding horizontal. vice versa"). A
+/// sideways gesture that starts stops the scroll under the finger where it is; a scroll already moving up or down keeps
+/// the finger, and no sideways gesture starts while it does.
+enum AxisLock {
+    /// The scroll views under the gesture's finger, innermost first (a text view's own scroll is left alone).
+    static func scrollViews(under g: UIGestureRecognizer) -> [UIScrollView] {
+        guard let w = g.view?.window else { return [] }
+        var v = w.hitTest(g.location(in: w), with: nil)
+        var out: [UIScrollView] = []
+        while let x = v { if let s = x as? UIScrollView, !(s is UITextView) { out.append(s) }; v = x.superview }
+        return out
+    }
+    /// A scroll under the finger is already being dragged.
+    static func scrolling(under g: UIGestureRecognizer) -> Bool { scrollViews(under: g).contains { $0.isDragging } }
+    /// The scroll under the finger lets go of it and stays where it is (turning its pan off and on cancels it).
+    static func holdScroll(under g: UIGestureRecognizer) {
+        for s in scrollViews(under: g) { let p = s.panGestureRecognizer; if p.isEnabled { p.isEnabled = false; p.isEnabled = true } }
     }
 }
 
@@ -115,6 +140,7 @@ struct SideSwipe: UIGestureRecognizerRepresentable {
         return g
     }
     func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
+        if g.state == .began { AxisLock.holdScroll(under: g) }
         action(g.state, g.translation(in: nil).x, g.velocity(in: nil).x)
     }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(both: both) }
@@ -124,7 +150,7 @@ struct SideSwipe: UIGestureRecognizerRepresentable {
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return false }
             let v = p.velocity(in: nil)
-            return (both || v.x > 0) && abs(v.x) > abs(v.y) * 1.3
+            return (both || v.x > 0) && abs(v.x) > abs(v.y) * 1.3 && !AxisLock.scrolling(under: g)
         }
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }

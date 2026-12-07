@@ -541,6 +541,9 @@ struct Segmented<T: Hashable>: View {
                 SegPill().frame(width: w, height: 36)
                     .scaleEffect(up ? 1.08 : 1)
                     .offset(x: px - 3 - w / 2 + (up ? liftX : 0))
+                    // the pill glides to the chosen option however the choice was made (a tap, a swipe on the page, or a
+                    // value stored elsewhere, which a withAnimation around it does not always carry)
+                    .animation(.spring(duration: 0.34, bounce: 0.18), value: sel)
             }
             .padding(3)
             .contentShape(Capsule())
@@ -640,6 +643,8 @@ struct SegTouch: UIGestureRecognizerRepresentable {
         return g
     }
     func handleUIGestureRecognizerAction(_ g: UIGestureRecognizer, context: Context) {
+        // sliding the pill or a held option: the page under it holds still (one direction at a time, owner)
+        if g.state == .began { AxisLock.holdScroll(under: g) }
         action(g.state, context.converter.location(in: .local))
     }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
@@ -647,7 +652,7 @@ struct SegTouch: UIGestureRecognizerRepresentable {
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return true }
             let v = p.velocity(in: p.view)
-            return abs(v.x) > abs(v.y)
+            return abs(v.x) > abs(v.y) && !AxisLock.scrolling(under: g)
         }
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }

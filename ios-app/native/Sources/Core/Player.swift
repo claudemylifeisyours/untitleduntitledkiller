@@ -168,6 +168,14 @@ struct QueueItem: Identifiable, Equatable {
         }
     }
     func pause() { av.pause(); playing = false; nowPlaying() }
+    /// Everything stops and the queue empties: the mini player goes away (owner: hold the island for ten seconds).
+    func stopAll() {
+        av.pause(); av.replaceCurrentItem(with: nil)
+        queue = []; order = []; index = -1
+        playing = false; waiting = false; fetching = false; time = 0; duration = 0; peaks = []; artwork = nil; error = nil
+        nowPlaying()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
     func seek(_ s: Double) { av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); time = s; nowPlaying() }
 
     func next() {
@@ -203,8 +211,9 @@ struct QueueItem: Identifiable, Equatable {
     private func load(_ i: Int) {
         guard queue.indices.contains(i) else { return }
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
-        index = i; time = 0; duration = 0; peaks = []; artwork = nil; playing = true; fetching = true
         let it = queue[i]
+        // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
+        index = i; time = 0; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); artwork = nil; playing = true; fetching = true
         Task {
             do {
                 let url = try await it.resolve()
@@ -219,15 +228,19 @@ struct QueueItem: Identifiable, Equatable {
                 nowPlaying(); loadArt(it); warmNext()
                 // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
-                if let p = Self.peakCache[it.id] { peaks = p }
-                else if url.isFileURL { Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) } }
+                if let p = Self.peakCache[it.id] ?? Self.storedPeaks(it.id) { peaks = p; Self.peakCache[it.id] = p }
+                else if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, for: it.id) } }
                 else {
-                    // a streamed song gets its waveform too (owner: the mini player showed a flat dotted line), once it
-                    // has played a few seconds, so the song itself has the bandwidth first
+                    // a streamed song gets its waveform too (owner: "fix wave form it's flat"), as soon as the song itself
+                    // has enough to keep playing, so it keeps the bandwidth first; the waveform is then kept on the phone
                     Task {
-                        try? await Task.sleep(for: .seconds(6))
+                        for _ in 0..<20 {
+                            try? await Task.sleep(for: .milliseconds(500))
+                            guard self.current?.id == it.id else { return }
+                            if self.av.currentItem?.isPlaybackLikelyToKeepUp == true { break }
+                        }
                         guard self.current?.id == it.id else { return }
-                        Task.detached(priority: .background) { await self.makePeaks(url, for: it.id) }
+                        Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) }
                     }
                 }
             } catch { fetching = false; self.error = error.localizedDescription; if queue.count > 1 { next() } else { playing = false; nowPlaying() } }
@@ -284,10 +297,41 @@ struct QueueItem: Identifiable, Equatable {
         }
         let p = Waveform.peaks(of: local, count: 160)
         if !url.isFileURL { try? FileManager.default.removeItem(at: local) }
+        if !p.isEmpty { Self.storePeaks(p, id) }
         await MainActor.run { if !p.isEmpty { Self.peakCache[id] = p }; if self.current?.id == id { self.peaks = p } }
+    }
+    /// A quiet waveform made from the song's id (the same every time), shown until the real one is ready.
+    static func standIn(_ id: String) -> [Float] {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in id.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        var out: [Float] = [], prev: Float = 0.4
+        for _ in 0..<160 {
+            h = h &* 6364136223846793005 &+ 1442695040888963407
+            let r = Float((h >> 33) % 1000) / 1000
+            prev = prev * 0.55 + (0.22 + r * 0.36) * 0.45
+            out.append(prev)
+        }
+        return out
     }
     /// Waveforms already made this session, so a song played again shows its waveform at once.
     private static var peakCache: [String: [Float]] = [:]
+    /// Waveforms are kept on the phone (Caches), so a song played before shows its waveform at once after a relaunch.
+    nonisolated private static var peakDir: URL {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("peaks", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    nonisolated private static func peakFile(_ id: String) -> URL {
+        peakDir.appendingPathComponent(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? String(id.hashValue)).appendingPathExtension("bin")
+    }
+    nonisolated private static func storePeaks(_ p: [Float], _ id: String) {
+        let d = p.withUnsafeBufferPointer { Data(buffer: $0) }
+        try? d.write(to: peakFile(id), options: .atomic)
+    }
+    nonisolated private static func storedPeaks(_ id: String) -> [Float]? {
+        guard let d = try? Data(contentsOf: peakFile(id)), d.count >= 4 * 16, d.count % 4 == 0 else { return nil }
+        return d.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    }
 
     // MARK: lock screen and remote
 

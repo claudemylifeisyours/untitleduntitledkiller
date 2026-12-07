@@ -30,7 +30,7 @@ struct RootView: View {
             ZStack(alignment: .bottom) {
                 t.ground.ignoresSafeArea()
                 LibraryView(openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }, openMessages: { messages = true })
-                .safeAreaInset(edge: .bottom) { Color.clear.frame(height: hasSong ? 152 : 84) } // nothing hides under the island or the + key
+                .safeAreaInset(edge: .bottom) { Color.clear.frame(height: hasSong ? 182 : 106) } // the page scrolls on until its last title stands clear above the + key and the island (owner: the last card's title was under the + key)
 
                 // the + key: the only thing the island moves (it sits right above it)
                 Button { withAnimation(.spring(duration: 0.4, bounce: 0.35)) { blades.toggle() } } label: {
@@ -49,6 +49,19 @@ struct RootView: View {
                         .padding(.bottom, hasSong ? 158 : 86).zIndex(2)
                 }
 
+                // the island's dock: the page never shows under or around the island (owner: the Undesignated drawer
+                // crept up under it). The same ground as the page's, over it, fading in just above the island.
+                if hasSong {
+                    t.ground.ignoresSafeArea()
+                        .mask {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                                Color.black.frame(height: geo.safeAreaInsets.bottom + 80)
+                            }.ignoresSafeArea()
+                        }
+                        .allowsHitTesting(false).transition(.opacity).zIndex(1)
+                }
                 if hasSong { MiniPlayer { open() }.padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
@@ -178,15 +191,27 @@ struct MiniPlayer: View {
     @AppStorage("mini.classic") private var classic = false
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
+    @State private var pressedAt: Date?
     private var progress: Double { p.duration > 0 ? p.time / p.duration : 0 }
 
     var body: some View {
         Group { if classic { bar } else { island } }
             .contentShape(Rectangle())
             .onTapGesture(perform: open)
-            .onLongPressGesture(minimumDuration: 0.5) {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                withAnimation(.spring(duration: 0.35)) { classic.toggle() }
+            // a hold: let go after half a second and the island and the classic bar swap; keep holding for ten seconds
+            // and the player closes and everything stops (owner)
+            .onLongPressGesture(minimumDuration: 10, maximumDistance: 40) {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                withAnimation(.spring(duration: 0.35)) { p.stopAll() }
+            } onPressingChanged: { down in
+                if down {
+                    pressedAt = Date()
+                    Task { try? await Task.sleep(for: .seconds(0.5)); if pressedAt != nil { UIImpactFeedbackGenerator(style: .medium).impactOccurred() } }
+                } else if let s = pressedAt {
+                    pressedAt = nil
+                    let held = Date().timeIntervalSince(s)
+                    if held >= 0.5 && held < 10 { withAnimation(.spring(duration: 0.35)) { classic.toggle() } }
+                }
             }
             .gesture(DragGesture().onEnded { v in if v.translation.height < -30 { open() } })
             .accessibilityHint("Hold to switch between the waveform island and the classic bar")

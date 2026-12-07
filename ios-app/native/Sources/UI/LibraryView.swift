@@ -33,8 +33,25 @@ struct LibraryView: View {
     @State private var quickRef: AlbumRef?
     @State private var ask: QuickAsk?
 
+    /// The side the new shelf slides in from: the side its option sits on in the switch (owner: "when switching, animation
+    /// should slide").
+    @State private var slideFrom: Edge = .trailing
+
     /// A listener (Projects off in setup or Settings) only has Albums.
-    private var shelf: Binding<Shelf> { Binding(get: { shelfRaw == 0 && mode.projects ? .projects : .albums }, set: { shelfRaw = $0 == .projects ? 0 : 1 }) }
+    private var shelf: Binding<Shelf> {
+        Binding(get: { shelfRaw == 0 && mode.projects ? .projects : .albums }, set: { new in
+            let old: Shelf = shelfRaw == 0 && mode.projects ? .projects : .albums
+            guard new != old else { return }
+            // the direction is set first, on its own, so the shelf going out leaves the other way; then the shelves swap
+            slideFrom = Self.place(new) > Self.place(old) ? .trailing : .leading
+            DispatchQueue.main.async { shelfRaw = new == .projects ? 0 : 1 }
+        })
+    }
+    /// An option's place in the switch, in the order the owner arranged it (Projects first unless moved).
+    private static func place(_ s: Shelf) -> Int {
+        let order = UserDefaults.standard.stringArray(forKey: "seg.order.library.shelf") ?? ["Projects", "Albums"]
+        return order.firstIndex(of: s == .projects ? "Projects" : "Albums") ?? (s == .projects ? 0 : 1)
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -66,7 +83,9 @@ struct LibraryView: View {
                         .buttonStyle(.key(44)).accessibilityLabel("Sort")
                     }
                     if let e = lib.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
-                    // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order
+                    // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order. Switching
+                    // Projects | Albums slides the shelves: the new one comes in from its option's side as the old one leaves.
+                    ZStack(alignment: .top) {
                     ReorderGrid(items: shelfItems, locked: Set(["archived"] + (lib.converted.map { ["c:" + $0.id] } ?? [])), dragging: $dragging,
                                 onTap: { path.append($0.ref) },
                                 onReorder: { ids in
@@ -93,6 +112,10 @@ struct LibraryView: View {
                                 .presentationCompactAdaptation(.popover)
                         }
                     }
+                    .id(shelfKey)
+                    .transition(.asymmetric(insertion: .move(edge: slideFrom), removal: .move(edge: slideFrom == .trailing ? .leading : .trailing)))
+                    }
+                    .animation(.spring(duration: 0.38, bounce: 0.1), value: shelfKey)
                     if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
                     // an empty shelf says what to do instead of showing nothing
                     if !lib.loading && shelfItems.isEmpty {

@@ -26,6 +26,9 @@ struct AlbumView: View {
     /// The song that plays is from this album (mine), and it plays now: the big key shows pause.
     @State private var mine = false
     @State private var playingNow = false
+    /// The hollow download key was tapped: the offer to remove the download, with the room it takes.
+    @State private var removeAsk = false
+    @State private var removeSize = ""
     private var playMatch: (QueueItem) -> Bool {
         switch ref {
         case .owned(let o): return { $0.release == o.release }
@@ -99,10 +102,21 @@ struct AlbumView: View {
                             .contentTransition(.symbolEffect(.replace))
                     }.buttonStyle(.key(62, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
                     .playingNow(playMatch, mine: $mine, playing: $playingNow)
-                    // Already downloaded: no download key (owner); none without an account (the songs are on this iPhone)
-                    if !allSaved && !lib.guest {
-                        Button { saveAll() } label: { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
-                            .buttonStyle(.roundOnArt(48)).accessibilityLabel("Download")
+                    // The download key stays once the songs are on this iPhone, hollow (owner): a tap offers to remove the
+                    // download and says how much room it takes. None without an account, nor when every song is only on
+                    // this iPhone (there is nothing to download or remove).
+                    if !lib.guest && !cloudKeys.isEmpty {
+                        if allSaved {
+                            Button { removeSize = ByteCountFormatter.string(fromByteCount: offline.size(cloudKeys), countStyle: .file); removeAsk = true } label: {
+                                Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold))
+                            }
+                            .buttonStyle(HollowKey(size: 48)).accessibilityLabel("Downloaded")
+                        } else {
+                            Button { saveAll() } label: {
+                                if downloading { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
+                            }
+                            .buttonStyle(.roundOnArt(48)).accessibilityLabel(downloading ? "Downloading" : "Download")
+                        }
                     }
                     if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
                         Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
@@ -154,6 +168,12 @@ struct AlbumView: View {
         .onDisappear { Wash.shared.open(nil) }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art).compassSheet().menuDetents() }
         .sheet(item: $sharing) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
+        .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
+            Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
+        }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
         .sheet(isPresented: Binding(get: { ownedMenu != nil }, set: { if !$0 { ownedMenu = nil } })) {
             Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet().menuDetents() }
@@ -223,9 +243,28 @@ struct AlbumView: View {
     private func refreshRows() { rows = makeRows(); rowsReady = true }
 
     private var allSaved: Bool { !rows.isEmpty && rows.allSatisfy { offline.has($0.key) || LocalMigration.isOnThisPhone($0.key) } }
+    /// The songs that come from the cloud (a song only on this iPhone is not a download: it is never removed here).
+    private var cloudKeys: [String] { rows.map(\.key).filter { !LocalMigration.isOnThisPhone($0) } }
+    private var downloading: Bool { rows.contains { offline.busy.contains($0.key) } }
     private func saveAll() {
         let list = rows
         Task { for r in list where !offline.has(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } } }
+    }
+}
+
+/// A round key drawn as a ring with nothing inside: the download key once the songs are on this iPhone (owner:
+/// "hollowed out to indicate project is downloaded").
+private struct HollowKey: ButtonStyle {
+    var size: CGFloat
+    @Environment(\.theme) private var t
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.foregroundStyle(t.ink)
+            .frame(width: size, height: size)
+            .overlay(Circle().strokeBorder(t.ink.opacity(0.85), lineWidth: 2))
+            .contentShape(Circle())
+            .scaleEffect(c.isPressed ? 0.9 : 1)
+            .opacity(c.isPressed ? 0.85 : 1)
+            .animation(c.isPressed ? .spring(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: c.isPressed)
     }
 }
 
