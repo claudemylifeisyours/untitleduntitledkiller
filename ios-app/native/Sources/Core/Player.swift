@@ -41,6 +41,13 @@ struct QueueItem: Identifiable, Equatable {
 
     private let av = AVPlayer()
     private var tick: Any?
+    /// Follows the real audio at once (owner's rule: pause shows while it plays, play while it does not).
+    private var statusObs: NSKeyValueObservation?
+    private var interruptObs: NSObjectProtocol?
+    /// It was playing when a call (or another app) took the sound: it starts again when that ends.
+    private var resumeAfterInterruption = false
+    /// A song is being fetched: it shows pause from the tap, whatever the previous song's audio does meanwhile.
+    private var fetching = false
     private var endObs: NSObjectProtocol?
     private var order: [Int] = []
     private var artwork: MPMediaItemArtwork?
@@ -57,14 +64,35 @@ struct QueueItem: Identifiable, Equatable {
                 var refresh = false
                 if let d = self.av.currentItem?.duration.seconds, d.isFinite, d > 0, abs(d - self.duration) > 0.5 { self.duration = d; refresh = true }
                 let p = self.av.timeControlStatus != .paused
-                if p != self.playing { refresh = true }
-                self.playing = p
+                if !self.fetching { if p != self.playing { refresh = true }; self.playing = p }
                 if refresh { self.nowPlaying() }
                 let w = self.av.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 if self.waiting != w { self.waiting = w }
                 if let it = self.av.currentItem, it.status == .failed {
                     self.av.pause(); self.playing = false; self.waiting = false
                     if self.error == nil { self.error = "This song could not be played." }
+                }
+            }
+        }
+        // the keys follow the audio itself, at once: a pause from the lock screen, headphones, a call or a stall shows
+        // play, and the sound starting shows pause (owner's rule)
+        statusObs = av.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in self?.syncPlaying() }
+        }
+        interruptObs = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+            MainActor.assumeIsolated {
+                guard let self, let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let kind = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+                if kind == .began {
+                    self.resumeAfterInterruption = self.playing
+                    self.playing = false; self.waiting = false; self.nowPlaying()
+                } else {
+                    let o = AVAudioSession.InterruptionOptions(rawValue: (n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0)
+                    if self.resumeAfterInterruption, o.contains(.shouldResume), self.current != nil {
+                        try? AVAudioSession.sharedInstance().setActive(true); self.av.play()
+                    }
+                    self.resumeAfterInterruption = false
+                    self.syncPlaying()
                 }
             }
         }
@@ -118,7 +146,27 @@ struct QueueItem: Identifiable, Equatable {
         if shuffle { order.removeAll { $0 == start }; order.shuffle(); order.insert(start, at: 0) }
     }
 
-    func toggle() { if current == nil { return }; if av.timeControlStatus == .paused { av.play() } else { av.pause() }; playing = av.timeControlStatus != .paused; nowPlaying() }
+    func toggle() {
+        if current == nil { return }
+        if av.timeControlStatus == .paused { try? AVAudioSession.sharedInstance().setActive(true); av.play() } else { av.pause() }
+        playing = av.timeControlStatus != .paused; nowPlaying()
+        settleCheck()
+    }
+    /// The keys from the audio's own state (not while a song is still being fetched: it shows pause from the tap).
+    private func syncPlaying() {
+        guard av.currentItem != nil, !fetching else { return }
+        let st = av.timeControlStatus, p = st != .paused, w = st == .waitingToPlayAtSpecifiedRate
+        if p != playing { playing = p; nowPlaying() }
+        if w != waiting { waiting = w }
+    }
+    /// Asked to play but no sound came (during a call iOS refuses it): the key goes back to play instead of showing
+    /// pause over silence.
+    private func settleCheck() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2))
+            if playing, av.timeControlStatus == .paused { playing = false; waiting = false; nowPlaying() }
+        }
+    }
     func pause() { av.pause(); playing = false; nowPlaying() }
     func seek(_ s: Double) { av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); time = s; nowPlaying() }
 
@@ -155,18 +203,19 @@ struct QueueItem: Identifiable, Equatable {
     private func load(_ i: Int) {
         guard queue.indices.contains(i) else { return }
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
-        index = i; time = 0; duration = 0; peaks = []; artwork = nil; playing = true
+        index = i; time = 0; duration = 0; peaks = []; artwork = nil; playing = true; fetching = true
         let it = queue[i]
         Task {
             do {
                 let url = try await it.resolve()
                 guard current?.id == it.id else { return }
+                fetching = false
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
                 try? AVAudioSession.sharedInstance().setActive(true)
                 let pi = AVPlayerItem(asset: Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
                 av.automaticallyWaitsToMinimizeStalling = true
-                av.replaceCurrentItem(with: pi); av.volume = volume; av.play(); playing = true; error = nil
+                av.replaceCurrentItem(with: pi); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
                 nowPlaying(); loadArt(it); warmNext()
                 // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
@@ -181,7 +230,7 @@ struct QueueItem: Identifiable, Equatable {
                         Task.detached(priority: .background) { await self.makePeaks(url, for: it.id) }
                     }
                 }
-            } catch { self.error = error.localizedDescription; if queue.count > 1 { next() } else { playing = false; nowPlaying() } }
+            } catch { fetching = false; self.error = error.localizedDescription; if queue.count > 1 { next() } else { playing = false; nowPlaying() } }
         }
     }
 
@@ -259,7 +308,7 @@ struct QueueItem: Identifiable, Equatable {
     }
     private func remote() {
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.av.play(); self?.playing = true; self?.nowPlaying() }; return .success }
+        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { try? AVAudioSession.sharedInstance().setActive(true); self?.av.play(); self?.playing = true; self?.nowPlaying(); self?.settleCheck() }; return .success }
         c.pauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.pause() }; return .success }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.toggle() }; return .success }
         c.nextTrackCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.next() }; return .success }
