@@ -117,7 +117,7 @@ struct PlayerView: View {
                 Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
                 Spacer()
                 Button { UISelectionFeedbackGenerator().selectionChanged(); p.cycleRepeat() } label: {
-                    Image(systemName: p.repeatMode == .one ? "repeat.1" : "repeat").font(.system(size: 17, weight: .bold)).foregroundStyle(p.repeatMode == .off ? t.ink3 : t.ink)
+                    Image(systemName: p.repeatMode == .one ? "repeat.1" : "infinity") // looping the project: the infinity sign (owner).font(.system(size: 17, weight: .bold)).foregroundStyle(p.repeatMode == .off ? t.ink3 : t.ink)
                 }.buttonStyle(.plain).frame(width: 44, height: 44)
                     .accessibilityLabel(p.repeatMode == .off ? "Repeat off" : p.repeatMode == .all ? "Repeat all" : "Repeat this song")
             }.padding(.horizontal, 4).padding(.top, 16)
