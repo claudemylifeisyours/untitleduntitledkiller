@@ -406,6 +406,15 @@ struct AlbumMenuButton: View {
     // the small menu (owner: "context should display like this"); More options in it opens the full menu
     var body: some View {
         Menu {
+            // how this item's cover shows: its art, the 3D CD or the vinyl (owner)
+            if case .folder = ref {} else {
+                Picker(selection: Binding(get: { CoverPrefs.shared.own(ref.id) }, set: { CoverPrefs.shared.setOwn(ref.id, $0) })) {
+                    Label("Art", systemImage: "photo").tag(CoverPrefs.Mode.art)
+                    Label("CD", systemImage: "opticaldisc").tag(CoverPrefs.Mode.cd)
+                    Label("Vinyl", systemImage: "record.circle").tag(CoverPrefs.Mode.vinyl)
+                } label: { Label("Cover", systemImage: "square.on.circle") }
+                .pickerStyle(.menu)
+            }
             QuickMenuItems(sections: QuickMenu.sections(ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: ref) })
         } label: {
             if big { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }

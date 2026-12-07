@@ -18,12 +18,13 @@ struct AlbumArt3D: View {
     @AppStorage private var threeD: Bool
     @AppStorage private var vinyl: Bool
     @AppStorage("cover.switch.hidden") private var switchHidden = false
+    @ObservedObject private var prefs = CoverPrefs.shared
     @State private var scene: SCNScene?
     /// Tapping the flat cover on the album page opens the cover sheet (every cover, the CD and the vinyl).
     @State private var coverSheet = false
-    private var flat: Bool { !threeD }
+    private var flat: Bool { prefs.global == .own ? !threeD : prefs.global == .art }
     /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
-    private var shownFmt: CaseModels.Fmt { ignoreFlat ? fmt : (vinyl ? .vinyl : .cd) }
+    private var shownFmt: CaseModels.Fmt { ignoreFlat ? fmt : prefs.global == .vinyl ? .vinyl : prefs.global == .cd ? .cd : (vinyl ? .vinyl : .cd) }
     init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false, still: Bool = false) {
         self.still = still
         self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
@@ -65,6 +66,29 @@ struct AlbumArt3D: View {
             scene = sc
         }
     }
+}
+
+/// How covers show: each item's own choice (its ⋯ menu or its page's cover key), or one choice for every item (the
+/// Library's ⋯ key). Cards observe it so a change shows at once.
+@MainActor final class CoverPrefs: ObservableObject {
+    static let shared = CoverPrefs()
+    enum Mode: String, CaseIterable { case own = "Each item's own", art = "Art", cd = "CD", vinyl = "Vinyl" }
+    @Published var global: Mode = Mode(rawValue: UserDefaults.standard.string(forKey: "lib.covers") ?? "") ?? .own {
+        didSet { UserDefaults.standard.set(global.rawValue, forKey: "lib.covers") }
+    }
+    @Published private(set) var tick = 0
+    /// This item's own choice: art, CD or vinyl.
+    func own(_ id: String) -> Mode {
+        let d = UserDefaults.standard
+        return !d.bool(forKey: "cover.3d." + id) ? .art : d.bool(forKey: "cover.vinyl." + id) ? .vinyl : .cd
+    }
+    func setOwn(_ id: String, _ m: Mode) {
+        let d = UserDefaults.standard
+        d.set(m == .cd || m == .vinyl, forKey: "cover.3d." + id); d.set(m == .vinyl, forKey: "cover.vinyl." + id)
+        tick += 1
+    }
+    /// What shows for this item now.
+    func shown(_ id: String) -> Mode { global == .own ? own(id) : global }
 }
 
 /// The desktop's cover shadow (--art-sh): tucked under the cover, so it shows only as a soft dark pool below it, never as

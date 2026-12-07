@@ -23,6 +23,7 @@ struct LibraryView: View {
     enum Shelf: Hashable { case projects, albums }
     enum Sort: String, CaseIterable { case custom = "Your order", recent = "Recently added", name = "Name", artist = "Artist" }
     @AppStorage("lib.shelf") private var shelfRaw = 1
+    @ObservedObject private var covers = CoverPrefs.shared
     @AppStorage("lib.sort") private var sortRaw = Sort.recent.rawValue
     @State private var path: [AlbumRef] = []
     @State private var showProfile = false
@@ -81,6 +82,16 @@ struct LibraryView: View {
                             Picker("Sort", selection: $sortRaw) { ForEach(Sort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
                         } label: { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .bold)) }
                         .buttonStyle(.key(44)).accessibilityLabel("Sort")
+                        // more: sorting and how covers show (art, CD or vinyl), for every item or each its own (owner)
+                        Menu {
+                            Section("Sort by") {
+                                Picker("Sort", selection: $sortRaw) { ForEach(Sort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
+                            }
+                            Section("Show covers as") {
+                                Picker("Covers", selection: $covers.global) { ForEach(CoverPrefs.Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                            }
+                        } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)) }
+                        .buttonStyle(.key(44)).accessibilityLabel("More")
                     }
                     if let e = lib.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
                     // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order. Switching
@@ -271,7 +282,6 @@ struct CardFrame<Art: View, Menu: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { art }.clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                 .overlay(alignment: .bottomTrailing) {
                     CardPlayKey(match: playMatch, play: play)
                 }
@@ -316,6 +326,7 @@ struct ComputerBadge: View {
 }
 
 struct ColCard: View {
+    @ObservedObject private var prefs = CoverPrefs.shared // a cover choice shows at once
     var c: Col
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
@@ -329,7 +340,7 @@ struct ColCard: View {
                   badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, playMatch: { $0.colId == c.id },
                   play: { Task { await PlayActions.play(col: c) } }) {
             // the 3D case when it is this project's main cover (its page's 3D key), hovering only (owner)
-            if UserDefaults.standard.bool(forKey: "cover.3d." + AlbumRef.col(c.id).id) {
+            if CoverPrefs.shared.shown(AlbumRef.col(c.id).id) != .art {
                 AlbumArt3D(ref: .col(c.id), art: art, still: true)
             } else {
                 Cover(url: art, key: c.cover.map { "art:" + $0 })
@@ -383,6 +394,7 @@ extension View {
 }
 
 struct OwnedCard: View {
+    @ObservedObject private var prefs = CoverPrefs.shared // a cover choice shows at once
     var o: Owned
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
@@ -392,7 +404,7 @@ struct OwnedCard: View {
                   playMatch: { $0.release == o.release },
                   play: { PlayActions.play(owned: o) }) {
                     // the 3D case when it is this album's main cover, hovering only (owner)
-                    if UserDefaults.standard.bool(forKey: "cover.3d." + AlbumRef.owned(o).id) { AlbumArt3D(ref: .owned(o), art: lib.coverURL(o), still: true) }
+                    if CoverPrefs.shared.shown(AlbumRef.owned(o).id) != .art { AlbumArt3D(ref: .owned(o), art: lib.coverURL(o), still: true) }
                     else { Cover(url: lib.coverURL(o)) }
                 } menu: { AlbumMenuButton(ref: .owned(o)) }
     }
