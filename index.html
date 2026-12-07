@@ -6630,7 +6630,7 @@ function famSet(list) { // list[0] becomes the parent, the rest its children in 
 function famDisband(rid) { const r = col(rid); if (!r) return; famMembers(r).forEach(m => { Reflect.deleteProperty(m, 'famP'); Reflect.deleteProperty(m, 'fam'); }); save(); refresh(); toast(r.name + '’s family is disbanded. Everyone in it is still here.'); }
 function folderDisband(fid, quiet) { const f = col(fid); if (!f || !isFolder(f)) return; const up = f.parent && col(f.parent), ks = kidsOf(f), toast = quiet ? () => {} : window.toast;
   ks.forEach(c => { if (up) { c.parent = up.id; up.kids = [...up.kids.filter(x => x !== c.id), c.id]; } else Reflect.deleteProperty(c, 'parent'); });
-  if (up) up.kids = up.kids.filter(x => x !== f.id); S.cols = S.cols.filter(x => x !== f); if (S.colId === f.id) { S.view = 'library'; S.colId = null; } save(); refresh(); toast(`${f.name} is disbanded. ${plural(ks.length, 'project')} moved ${up ? 'into ' + up.name : 'out'}.`); }
+  if (up) up.kids = up.kids.filter(x => x !== f.id); S.cols = S.cols.filter(x => x !== f); tombSong(f.id); /* a cloud pull before the next put must not bring it back (it isn't in the trash) */ if (S.colId === f.id) { S.view = 'library'; S.colId = null; } save(); refresh(); toast(`${f.name} is disbanded. ${plural(ks.length, 'project')} moved ${up ? 'into ' + up.name : 'out'}.`); }
 function famLeave(id, quiet) {
   const c = col(id), r = famRoot(c); if (!r) return; const rest = famMembers(r).filter(m => m !== c);
   Reflect.deleteProperty(c, 'famP'); Reflect.deleteProperty(c, 'fam'); famSet(rest);
@@ -6658,7 +6658,7 @@ function famMenu(c) {
 /* the family window: the parent hangs at the top, children hang from a bar below it; drag one onto another to swap places */
 const pendant = (c, s) => `<div class="pend" style="--s:${s}px"><div class="pend-o"><span class="pend-f">${albumArt(c)}</span><i class="pend-b"></i><i class="pend-e pend-l"></i><i class="pend-e pend-r"></i><i class="pend-e pend-t"></i><i class="pend-e pend-bt"></i></div></div>`;
 function famMigrate() { // 1.27.0 kept families as folders; the first project in each becomes the parent
-  for (const f of S.cols.filter(x => x.family && isFolder(x))) { const ks = kidsOf(f); ks.forEach(k => { Reflect.deleteProperty(k, 'parent'); }); if (ks.length) famSet(ks); S.cols = S.cols.filter(x => x !== f); }
+  for (const f of S.cols.filter(x => x.family && isFolder(x))) { const ks = kidsOf(f); ks.forEach(k => { Reflect.deleteProperty(k, 'parent'); }); if (ks.length) famSet(ks); S.cols = S.cols.filter(x => x !== f); tombSong(f.id); }
 }
 function outOfFolder(id, quiet) { const c = col(id); if (!c || !c.parent) return; const f = col(c.parent); if (f) f.kids = f.kids.filter(x => x !== id); delete c.parent; save(); refresh(); if (!quiet) toast(c.name + ' moved out of ' + (f ? f.name : 'the folder')); }
 function folderFrom(a, b, o = {}) { /* o: {id, name, created} for a folder made in the web app; quiet: no toasts */
@@ -20474,6 +20474,7 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
   if (!o.colId && o.trackId && !t) return 'later';
   if (o.op === 'archiveProject') { if (!c || isFolder(c) || !!c.archived === !!o.on) return false; /* Archive from the phone or web (any project or album): archiving takes it out of its folder */
     if (o.on) { if (c.parent) { const f = col(c.parent); if (f) f.kids = (f.kids || []).filter(x => x !== c.id); } Reflect.deleteProperty(c, 'parent'); c.archived = true; } else c.archived = false; return true; }
+  if (o.op === 'pinProject' && c && isFolder(c)) { if (!!c.pinned === !!o.on) return false; if (o.on) c.pinned = true; else Reflect.deleteProperty(c, 'pinned'); return true; } /* folders are pinned on the phone and web too */
   if (c && (isFrozen(c) || (isMine(c) && !c.webOk) || isFolder(c))) return false; /* bh-sharealbum: webOk = a copy of a shared local album, which keeps arriving as edits; digital albums, archived projects and folders aren't edited from the web */
   const ensureDiscs = first => { if (!Array.isArray(c.discs) || !c.discs.length) c.discs = [{ id: first || uid(), name: '' }]; c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = discOf(c, id); }); };
   switch (o.op) {
