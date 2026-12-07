@@ -86,14 +86,13 @@ struct AlbumView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
 
-                HStack(spacing: 0) {
+                // one centred row (preview 3): the keys keep together around play whichever of them show
+                HStack(spacing: 16) {
                     Button { Player.shared.play(rows.map(\.item), at: Int.random(in: 0..<max(1, rows.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
                         .buttonStyle(.roundOnArt(48)).accessibilityLabel("Shuffle")
-                    Spacer(minLength: 8)
                     // the CD key (desktop: the CD visualizer): starts the album and opens the Music Player on the CD
-                    Button { openCD() } label: { LogoDisc().frame(width: 26, height: 26) }
+                    Button { openCD() } label: { LogoDisc().frame(width: 32, height: 32) }
                         .buttonStyle(.roundOnArt(48)).accessibilityLabel("CD")
-                    Spacer(minLength: 8)
                     // pause while this album plays, play again from where it is (owner: the key stayed "static")
                     Button { if mine { Player.shared.toggle() } else { Player.shared.play(rows.map(\.item)) } } label: {
                         Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 24)).offset(x: mine && playingNow ? 0 : 2)
@@ -102,17 +101,15 @@ struct AlbumView: View {
                     .playingNow(playMatch, mine: $mine, playing: $playingNow)
                     // Already downloaded: no download key (owner); none without an account (the songs are on this iPhone)
                     if !allSaved && !lib.guest {
-                        Spacer(minLength: 8)
                         Button { saveAll() } label: { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
                             .buttonStyle(.roundOnArt(48)).accessibilityLabel("Download")
                     }
                     if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
-                        Spacer(minLength: 8)
                         Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
                             .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
                     }
                 }
-                .padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
+                .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
                 // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
