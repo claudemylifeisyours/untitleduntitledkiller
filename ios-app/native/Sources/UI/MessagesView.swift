@@ -48,6 +48,10 @@ struct MessagesView: View {
         .foregroundStyle(t.ink)
         .task { await store.start() }
         .onDisappear { store.stop(); Task { await Library.shared.refreshUnread() } }
+        // back online: open Messages again if that had failed, else fetch what came in meanwhile
+        .onReceive(NotificationCenter.default.publisher(for: Net.back)) { _ in
+            if case .failed = store.stage { Task { await store.start() } } else { Task { await store.refresh(full: true) } }
+        }
         .sheet(isPresented: $newMessage) { NewMessageSheet(store: store).compassSheet() }
         .sheet(isPresented: $pinSheet) { MessagesPinSheet(store: store).compassSheet() }
     }
@@ -900,7 +904,9 @@ private struct ChatListView: View {
     var newMessage: () -> Void
     var setPin: () -> Void
     @Environment(\.theme) private var t
+    @ObservedObject private var net = Net.shared
     @State private var savedError: String?
+    private let offlineText = "You are offline. New messages arrive when the connection is back."
 
     var body: some View {
         VStack(spacing: 0) {
@@ -960,7 +966,18 @@ private struct ChatListView: View {
             if let e = savedError { Text(e).font(.compass(15)).foregroundStyle(t.danger).padding(.horizontal, 16).padding(.bottom, 8) }
 
             let list = store.list()
-            if list.isEmpty && !store.listLoaded {
+            if !net.online && !list.isEmpty {
+                Label(offlineText, systemImage: "wifi.slash").font(.compass(15)).foregroundStyle(t.ink2)
+                    .padding(.horizontal, 16).padding(.bottom, 8).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if list.isEmpty && !net.online {
+                Spacer()
+                VStack(spacing: 10) {
+                    Image(systemName: "wifi.slash").font(.system(size: 40, weight: .regular)).foregroundStyle(t.ink3)
+                    Text(offlineText).font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center).padding(.horizontal, 36)
+                }
+                Spacer()
+            } else if list.isEmpty && !store.listLoaded {
                 Spacer()
                 ProgressView()
                 Spacer()
