@@ -24,10 +24,6 @@ struct AlbumView: View {
     @State private var shareSong: Track?
     @State private var exportURL: URL? // a song row held: Export (owner, Dec 8)
     @State private var openDrawer: String?
-    /// A song carried off the tracklist (owner, Dec 8): where the finger is, and the drop place under it.
-    @State private var carry: (id: String, at: CGPoint)?
-    @State private var dropFrames: [String: CGRect] = [:]
-    @State private var moveAway: Track?
     /// The song an instrumental's tag jumped to: lit until it plays or the page closes (owner, Dec 8).
     @State private var lit: String?
     @State private var scroller: ScrollViewProxy?
@@ -211,8 +207,6 @@ struct AlbumView: View {
 
     var body: some View {
         page
-        .overlay { if let k = carry { carryLayer(k.id, at: k.at) } }
-        .sheet(item: $moveAway) { tr in ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in carryAway(tr, to: o) }.compassSheet() }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art, demoMore: demoMore).compassSheet().menuDetents() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openMenu)) { n in // screenshots only
             demoMore = n.object as? Bool ?? false; menuFor = col?.tracks.first.flatMap { lib.track($0) } }
@@ -289,11 +283,6 @@ struct AlbumView: View {
         }
     }
 
-    private func carryAway(_ tr: Track, to o: Col) {
-        guard let c = col else { return }
-        Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load() }
-    }
-
     /// An instrumental's tag: the song in this tracklist is scrolled to and lit; a song not in it plays (Cosmo's rule for
     /// every platform, Dec 8).
     private func goToSong(_ song: Track, in c: Col) {
@@ -301,69 +290,6 @@ struct AlbumView: View {
         Haptic.tap()
         withAnimation(.easeInOut(duration: 0.45)) { s.scrollTo(song.id, anchor: .center) }
         withAnimation(.easeOut(duration: 0.25)) { lit = song.id }
-    }
-
-    // MARK: a song carried off the tracklist (owner, Dec 8: "drag a track as an object when pulling it off the tracklist")
-
-    /// Only the owner's own project, with no search open.
-    private var canCarry: Bool { guard let c = col else { return false }; return isProject(c) && c.co == nil && !lib.guest && find.isEmpty }
-    /// Where a carried song can go: the project's folders, or another project.
-    private var dropPlaces: [(id: String, label: String, sym: String)] {
-        [("demos", "Demos", "mic"), ("cuts", "Undesignated", "tray"), ("inst", "Instrumentals", "pianokeys"), ("alt", "Alternates", "square.stack"), ("away", "Another project", "arrow.right.square")]
-    }
-    private func dropHit(_ p: CGPoint) -> String? { dropFrames.first { $0.value.insetBy(dx: -6, dy: -10).contains(p) }?.key }
-    private func carryLayer(_ id: String, at p: CGPoint) -> some View {
-        let hit = dropHit(p), title = rows.first { $0.id == id }?.title ?? ""
-        return GeometryReader { g in
-            let o = g.frame(in: .global).origin
-            ZStack(alignment: .bottom) {
-                Color.black.opacity(0.18).allowsHitTesting(false)
-                // the drop places, above the mini player
-                VStack(spacing: 8) {
-                    Text("Drop on a folder, or on Another project").font(.compass(13, .bold)).foregroundStyle(t.ink2)
-                    FlowRow(places: dropPlaces, hit: hit)
-                }
-                .padding(14).frame(maxWidth: .infinity)
-                .background(t.solid.opacity(0.96), in: RoundedRectangle(cornerRadius: 22))
-                .padding(.horizontal, 12).padding(.bottom, 96)
-                // the song itself, under the finger
-                HStack(spacing: 10) {
-                    Image(systemName: "music.note").font(.system(size: 15, weight: .bold))
-                    Text(title).font(.compass(16, .bold)).lineLimit(1)
-                }
-                .foregroundStyle(t.ink).padding(.horizontal, 16).frame(height: 48)
-                .background(t.panel2, in: Capsule()).background(t.solid, in: Capsule())
-                .overlay(Capsule().stroke(hit == nil ? t.line : t.accent, lineWidth: hit == nil ? 1 : 2))
-                .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
-                .scaleEffect(hit == nil ? 1 : 0.9)
-                .position(x: p.x - o.x, y: p.y - o.y - 34)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .onPreferenceChange(DropFramesKey.self) { dropFrames = $0 }
-        .onChange(of: hit) { _, h in if h != nil { Haptic.tick() } }
-        .animation(.snappy(duration: 0.15), value: hit)
-    }
-    private func dropCarried(_ id: String, _ p: CGPoint) {
-        let hit = dropHit(p)
-        carry = nil; dropFrames = [:]
-        guard let h = hit, let c = col, let tr = lib.track(id) else { return }
-        Haptic.tap()
-        switch h {
-        case "demos": Task { await lib.apply(["op": "moveToCuts", "colId": c.id, "trackId": id]); await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]]) }
-        case "cuts":
-            Task {
-                await lib.apply(["op": "moveToCuts", "colId": c.id, "trackId": id])
-                if tr.status == "demo" { await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "unmixed"]]) } // Demos is the demo songs; Undesignated the rest
-            }
-        case "inst": Task { await lib.apply(["op": "moveToInst", "colId": c.id, "trackId": id]) }
-        case "alt": Task { await lib.apply(["op": "moveToAlt", "colId": c.id, "trackId": id]) }
-        case "away": moveAway = tr
-        default: return
-        }
-        if h != "away" { withAnimation(.spring(duration: 0.3)) { openDrawer = h } } // the folder opens on the song just put there
     }
 
     /// The CD key, as the desktop's: the album starts (unless it plays already) and the Music Player opens on the CD.
@@ -441,9 +367,7 @@ struct AlbumView: View {
                   dragging: $listDragging,
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
-                  lit: lit,
-                  onCarry: canCarry ? { id, at in carry = id.map { ($0, at) } } : nil,
-                  onCarryDrop: canCarry ? { id, at in dropCarried(id, at) } : nil)
+                  lit: lit)
     }
 
     private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {
@@ -693,33 +617,4 @@ private struct DiscDrag: ViewModifier {
                 } isTargeted: { t in if t { over = id } else if over == id { over = nil } }
         } else { content }
     }
-}
-
-/// The drop places of a carried song, wrapping onto a second line; each reports its place on screen.
-private struct FlowRow: View {
-    var places: [(id: String, label: String, sym: String)]
-    var hit: String?
-    @Environment(\.theme) private var t
-    var body: some View {
-        let rows = [Array(places.prefix(2)), Array(places.dropFirst(2).prefix(2)), Array(places.dropFirst(4))].filter { !$0.isEmpty }
-        VStack(spacing: 8) {
-            ForEach(rows.indices, id: \.self) { r in
-                HStack(spacing: 8) {
-                    ForEach(rows[r], id: \.id) { d in
-                        let on = hit == d.id
-                        Label(d.label, systemImage: d.sym).font(.compass(15, .bold))
-                            .foregroundStyle(on ? t.bg : t.ink)
-                            .frame(maxWidth: .infinity).frame(height: 50)
-                            .background(on ? t.accent : t.panel2, in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(t.line, lineWidth: 1))
-                            .background { GeometryReader { g in Color.clear.preference(key: DropFramesKey.self, value: [d.id: g.frame(in: .global)]) } }
-                    }
-                }
-            }
-        }
-    }
-}
-private struct DropFramesKey: PreferenceKey {
-    static var defaultValue: [String: CGRect] = [:]
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { $1 } }
 }

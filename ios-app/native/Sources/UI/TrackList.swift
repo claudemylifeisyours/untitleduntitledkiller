@@ -33,11 +33,6 @@ struct TrackList: View {
     var canShare: (Int) -> Bool = { _ in true }
     /// The song an instrumental's tag jumped to: lit (the desktop's hl-new) until it plays.
     var lit: String? = nil
-    /// A held song pulled off the list (sideways, or above or below it) is carried as an object (owner, Dec 8): the page
-    /// draws it and its drop places. Called with the song and the finger (global) while carried, nil when back on the list.
-    var onCarry: ((String?, CGPoint) -> Void)? = nil
-    /// Let go while carried: the song and where (global).
-    var onCarryDrop: ((String, CGPoint) -> Void)? = nil
     @Environment(\.theme) private var t
 
     @State private var live: [String]?
@@ -48,8 +43,6 @@ struct TrackList: View {
     @State private var grabDY: CGFloat?
     @State private var start: CGPoint?
     @State private var moved = false
-    @State private var carried = false
-    @State private var listFrame: CGRect = .zero
 
     private let space = "tracklist"
     private var order: [String] { live ?? lines.map(\.id) }
@@ -63,9 +56,9 @@ struct TrackList: View {
                     let on = held == id
                     row(l, n: live == nil ? l.n : i + 1)
                         .background { if lit == id { LitRow() } }
-                        .id(id) // the instrumental tag scrolls here                        .background { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } }
+                        .id(id) // the instrumental tag scrolls here
+                        .background { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } }
                         .background(on ? t.panel : Color.clear)
-                        .opacity(on && carried ? 0.25 : 1) // the page draws the carried song; its place stays faint
                         .scaleEffect(on ? 1.03 : 1)
                         .shadow(color: .black.opacity(on ? 0.25 : 0), radius: on ? 10 : 0, y: on ? 4 : 0)
                         .offset(y: on ? offset(id) : 0)
@@ -84,12 +77,7 @@ struct TrackList: View {
                                 if grabDY == nil, let f = slot(of: id) { grabDY = p.y - f.midY }
                                 if let s0 = start, hypot(p.x - s0.x, p.y - s0.y) > 10 { moved = true }
                                 finger = p
-                                if moved, let s0 = start, onCarryDrop != nil {
-                                    let off = abs(p.x - s0.x) > 70 || p.y < -30 || p.y > listFrame.height + 30
-                                    if off != carried { carried = off; Haptic.tick() }
-                                    onCarry?(off ? id : nil, CGPoint(x: listFrame.minX + p.x, y: listFrame.minY + p.y))
-                                }
-                                if moved && canReorder && !carried { hover(p.y) }
+                                if moved && canReorder { hover(p.y) }
                             default: drop()
                             }
                         }
@@ -97,7 +85,6 @@ struct TrackList: View {
             }
         }
         .coordinateSpace(name: space)
-        .background { GeometryReader { g in Color.clear.onAppear { listFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in listFrame = f } } }
         .onPreferenceChange(TrackFramesKey.self) { f in
             frames = f
             guard held != nil, slots.isEmpty, !f.isEmpty else { return }
@@ -168,11 +155,6 @@ struct TrackList: View {
         Haptic.tap()
         withAnimation(.spring(duration: 0.28, bounce: 0.15)) { held = nil; grabDY = nil }
         dragging = false; start = nil; moved = false; slots = [:]
-        if carried {
-            carried = false; live = nil
-            onCarryDrop?(h, CGPoint(x: listFrame.minX + finger.x, y: listFrame.minY + finger.y))
-            return
-        }
         if let o, o != lines.map(\.id) {
             onReorder(o) // the new order stays shown until the list comes back in it (or 3 s, if the change didn't take)
             Task { @MainActor in try? await Task.sleep(for: .seconds(3)); if held == nil { live = nil } }
