@@ -66,7 +66,7 @@ struct LinkedSongs: View {
     enum Kind {
         case inst, alt
         /// The songs linked to `tr` this way (for an instrumental: also the songs it is the instrumental of).
-        func songs(of tr: Track, _ lib: Library) -> [Track] {
+        @MainActor func songs(of tr: Track, _ lib: Library) -> [Track] {
             switch self {
             case .inst: return tr.instOf.compactMap(lib.track) + lib.cloud.tracks.filter { $0.instOf.contains(tr.id) }
             case .alt: return (tr.altOf.flatMap(lib.track).map { [$0] } ?? []) + lib.cloud.tracks.filter { $0.altOf == tr.id }
