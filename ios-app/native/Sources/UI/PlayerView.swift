@@ -478,10 +478,12 @@ struct CoverSwipe: View {
                     let goBack = before != nil && (dx > w / 3 || flick > w * 0.7)
                     if goNext || goBack {
                         Haptic.tap()
-                        withAnimation(.spring(duration: 0.28, bounce: 0.1)) { self.dx = goNext ? -(w + gap) : w + gap }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { goNext ? next() : previous() }
-                        // the song did not change (nothing loaded): back to the middle
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if self.dx != 0 { withAnimation(.spring(duration: 0.35)) { self.dx = 0 } } }
+                        // no bounce, and the song changes only once the slide is over: a spring still moving when the
+                        // cover was put back left the last cover showing at the edge (owner, Dec 8, circled)
+                        withAnimation(.easeOut(duration: 0.22), completionCriteria: .removed) { self.dx = goNext ? -(w + gap) : w + gap } completion: {
+                            var t = Transaction(); t.disablesAnimations = true
+                            withTransaction(t) { goNext ? next() : previous(); self.dx = 0 }
+                        }
                     } else {
                         withAnimation(.spring(duration: 0.35, bounce: 0.35)) { self.dx = 0 }
                     }
