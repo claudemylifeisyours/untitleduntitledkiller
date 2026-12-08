@@ -515,6 +515,14 @@ import SwiftUI
         await load(); return id
     }
 
+    /// Delete a song everywhere (owner, Dec 8): out of every project and Undesignated, to Recently deleted on the
+    /// computer. Sent as trashTrack; until the Compass server takes it, it says so and nothing changes.
+    func trash(_ t: Track) async throws {
+        do { try await Edits.send([["op": "trashTrack", "trackId": t.id]]) }
+        catch let e as API.Failure where e.status == 400 { throw API.Failure(message: "Deleting a song from the phone needs a Compass server update that is not out yet.", status: 400) }
+        await load()
+    }
+
     /// A new version of a song from the editor or Replace audio (never overwrites; it becomes the one that plays).
     func addVersion(of t: Track, file: URL, name: String, dur: Double) async throws {
         let vid = Edits.newId(), ext = file.pathExtension.lowercased()

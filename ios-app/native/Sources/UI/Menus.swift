@@ -109,6 +109,7 @@ struct TrackMenu: View {
     @FocusState private var titleFocus: Bool
     @State private var exportURL: URL?
     @State private var busy: String?
+    @State private var deleting = false
     @State private var moveTo = false
     @State private var moving = false
     @State private var trackScreen = false
@@ -143,7 +144,7 @@ struct TrackMenu: View {
             r.append(MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true })
         }
         // the desktop's Remove from project moves the song to the project's Undesignated (tr-remove); from Undesignated,
-        // or from a local album, it leaves. A whole-song Delete waits on the worker's trashTrack op.
+        // or from a local album, it leaves. Delete song under it (trashTrack) takes it out of everything.
         if let c0 = col {
             let id = tr.id, c = lib.col(c0.id) ?? c0
             let leaves = c.isLocalAlbum || c.cuts.contains(id)
@@ -151,6 +152,7 @@ struct TrackMenu: View {
             r.append(MenuRow(sym: "xmark", title: c.isLocalAlbum ? "Remove from album" : "Remove from project") {
                 Task { await lib.apply(op); dismiss() } })
         }
+        if !lib.guest { r.append(MenuRow(sym: "trash", title: "Delete song", danger: true) { deleting = true }) }
         // no More options: what was under it (Replace audio, Make it a project) is in Track Menu… now (owner, Dec 8)
         return r
     }
@@ -208,6 +210,7 @@ struct TrackMenu: View {
         .onChange(of: detent) { _, d in withAnimation(.easeOut(duration: 0.2)) { moreOpen = d == .large } }
         .onChange(of: moreOpen) { _, o in if o { detent = .large } }
         .onAppear { if demoMore { moreOpen = true } }
+        .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .sheet(isPresented: $trackScreen) { TrackMenuScreen(track: tr, col: col).compassSheet().menuDetents() }
         .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
@@ -825,5 +828,18 @@ struct AlbumDetails: View {
             if !n.isEmpty && n != c.name { await lib.apply(["op": "renameProject", "colId": id, "name": n]) }
             await lib.apply(["op": "setProjectMeta", "colId": id, "fields": f]); await lib.load(); dismiss()
         }
+    }
+}
+
+
+extension View {
+    /// Delete song, with its question (owner, Dec 8: in the song's menu under Remove from project, and in Track Menu).
+    func deleteSong(_ tr: Track, isPresented: Binding<Bool>, busy: Binding<String?>, done: @escaping () -> Void) -> some View {
+        confirmationDialog("Delete \(tr.title)?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Delete song", role: .destructive) {
+                busy.wrappedValue = "Deleting…"
+                Task { do { try await Library.shared.trash(tr); busy.wrappedValue = nil; done() } catch { busy.wrappedValue = FeedAPI.message(error, fallback: "The song could not be deleted. Please try again.") } }
+            }
+        } message: { Text("It leaves every project and Undesignated, with all its versions. On your computer it goes to Recently deleted.") }
     }
 }

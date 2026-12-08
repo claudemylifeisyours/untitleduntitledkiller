@@ -14,6 +14,7 @@ struct TrackMenuScreen: View {
     @State private var versions = false
     @State private var status = false
     @State private var busy: String?
+    @State private var deleting = false
     @Environment(\.dismiss) private var dismiss
     /// Picking a song to link: "inst" (an instrumental of this song), "instOf" (this is an instrumental of…), "alt".
     @State private var picking: String?
@@ -42,7 +43,7 @@ struct TrackMenuScreen: View {
             }.font(.compass(16, .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
             // Status sits under Details here, not in the song's menu (owner, Dec 8; iOS only)
             MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, lyrics", chevron: true) { details = true },
-                             MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true }] + makeProjectRows)
+                             MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true }] + makeProjectRows + (lib.guest ? [] : [MenuRow(sym: "trash", title: "Delete song", danger: true) { deleting = true }]))
             if let b = busy { Text(b).font(.compass(14)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 6) }
             fold("ver", "Versions / Replace Track", count: tr.versions.count + 1, word: "version") {
                 MenuGroup(rows: [MenuRow(sym: "waveform", title: "Replace, choose, rename or delete versions", chevron: true) { versions = true }], divider: false)
@@ -65,6 +66,7 @@ struct TrackMenuScreen: View {
         }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
+        .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
         .sheet(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } })) {
             SongPicker(title: picking == "alt" ? "Alternate take of \(tr.title)" : picking == "inst" ? "Instrumental of \(tr.title)" : "\(tr.title) is an instrumental of", exclude: tr.id) { s in
