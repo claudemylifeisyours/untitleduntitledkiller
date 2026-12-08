@@ -31,7 +31,13 @@ struct TrackList: View {
     var canShare: (Int) -> Bool = { _ in true }
     /// The song an instrumental's tag jumped to: lit (the desktop's hl-new) until it plays.
     var lit: String? = nil
+    /// A song let go outside this list (on another disc): the page moves it there and answers true (owner, Dec 8).
+    /// The song and where the finger was, in global points.
+    var onDropAway: ((String, CGPoint) -> Bool)? = nil
+    /// A song held (true) or let go: the page lifts this list over the others while it is dragged.
+    var onHold: ((Bool) -> Void)? = nil
     @Environment(\.theme) private var t
+    @State private var listFrame: CGRect = .zero
 
     @State private var live: [String]?
     @State private var held: String?
@@ -83,6 +89,7 @@ struct TrackList: View {
             }
         }
         .coordinateSpace(name: space)
+        .background { GeometryReader { g in Color.clear.onAppear { listFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in listFrame = f } } }
         .onPreferenceChange(TrackFramesKey.self) { f in
             frames = f
             guard held != nil, slots.isEmpty, !f.isEmpty else { return }
@@ -138,6 +145,7 @@ struct TrackList: View {
         live = lines.map(\.id); slots = [:]; grabDY = nil
         withAnimation(.spring(duration: 0.2)) { held = id }
         dragging = true
+        onHold?(true)
     }
     /// Over another song's place: the held song takes it and the rest move along, with a tick.
     private func hover(_ y: CGFloat) {
@@ -152,7 +160,11 @@ struct TrackList: View {
         let o = live, still = !moved
         Haptic.tap()
         withAnimation(.spring(duration: 0.28, bounce: 0.15)) { held = nil; grabDY = nil }
+        let away = moved && !slots.values.contains { $0.minY - 8 <= finger.y && finger.y < $0.maxY + 8 }
         dragging = false; start = nil; moved = false; slots = [:]
+        onHold?(false)
+        // let go over another disc: the song goes to that disc, and this list keeps its order
+        if away, let onDropAway, onDropAway(h, CGPoint(x: listFrame.minX + finger.x, y: listFrame.minY + finger.y)) { live = nil; return }
         if let o, o != lines.map(\.id) {
             onReorder(o) // the new order stays shown until the list comes back in it (or 3 s, if the change didn't take)
             Task { @MainActor in try? await Task.sleep(for: .seconds(3)); if held == nil { live = nil } }

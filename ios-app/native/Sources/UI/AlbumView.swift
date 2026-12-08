@@ -14,6 +14,9 @@ struct AlbumView: View {
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var art: URL?
+    /// Each disc's place on screen, and the disc a song is being dragged from (owner, Dec 8: drag songs between discs).
+    @State private var discFrames: [String: CGRect] = [:]
+    @State private var dragDisc: String?
     @State private var refreshed = 0
     @State private var menuFor: Track?
     @State private var demoMore = false
@@ -385,15 +388,19 @@ struct AlbumView: View {
                     VStack(spacing: 4) {
                         discHeader(c, d, count: part.count)
                         if part.isEmpty {
-                            Text("No songs on this disc. Move songs here from their ⋯ menu.").font(.compass(14)).foregroundStyle(t.ink3)
+                            Text("No songs on this disc. Drag songs here, or move them from their ⋯ menu.").font(.compass(14)).foregroundStyle(t.ink3)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 8)
                         } else {
-                            list(part, queue: d.solo == true ? part : playRows, renumber: true, c: c)
+                            list(part, queue: d.solo == true ? part : playRows, renumber: true, c: c, disc: d.id)
                         }
                     }
+                    // where each disc sits, so a song let go over it goes there; the disc being dragged from stays on top
+                    .background { GeometryReader { g in Color.clear.preference(key: DiscFramesKey.self, value: [d.id: g.frame(in: .global)]) } }
+                    .zIndex(dragDisc == d.id ? 1 : 0)
                 }
                 if canEditDiscs { addDiscKey(c) }
             }
+            .onPreferenceChange(DiscFramesKey.self) { discFrames = $0 }
         } else {
             VStack(spacing: 12) {
                 list(rows, queue: rows, renumber: false, c: col)
@@ -403,7 +410,7 @@ struct AlbumView: View {
     }
 
     /// One run of songs. A tap plays `queue` from that song; a reorder inside a disc keeps the other discs' songs in place.
-    private func list(_ part: [Row], queue: [Row], renumber: Bool, c: Col?) -> some View {
+    private func list(_ part: [Row], queue: [Row], renumber: Bool, c: Col?, disc: String? = nil) -> some View {
         TrackList(lines: part.enumerated().map { i, r in
                       TrackLine(id: r.id, n: renumber ? i + 1 : r.n, title: r.title,
                                 artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
@@ -430,7 +437,15 @@ struct AlbumView: View {
                   dragging: $listDragging,
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
-                  lit: lit)
+                  lit: lit,
+                  onDropAway: disc == nil || !canEditDiscs ? nil : { id, p in
+                      // a song let go over another disc goes to that disc (moveTrackDisc, as its ⋯ menu does)
+                      guard let c, let to = discFrames.first(where: { $0.key != disc && $0.value.insetBy(dx: -40, dy: 0).contains(p) })?.key else { return false }
+                      Haptic.tap()
+                      Task { await lib.apply(["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": to]) }
+                      return true
+                  },
+                  onHold: disc == nil ? nil : { on in dragDisc = on ? disc : nil })
     }
 
     private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {
@@ -741,4 +756,9 @@ struct PageShade: View {
             return Gradient.Stop(color: c.opacity(a), location: x)
         }
     }
+}
+
+private struct DiscFramesKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { $1 } }
 }
