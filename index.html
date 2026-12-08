@@ -856,6 +856,16 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .apm-t .vn { font-weight: 800; font-size: 24px; color: var(--ink); line-height: 1; text-align: center; } .apm-t .vn small { display: block; margin: 1px 0 0; font-size: 9px; letter-spacing: .14em; color: var(--ink3); text-transform: uppercase; font-weight: 700; }
 .apm-play { border: 0; cursor: pointer; background: var(--accent, #78bcff); } .apm-play .ic { width: 42%; height: 42%; fill: #fff; margin-left: 6%; } .apm-play:hover { filter: brightness(1.08); }
 .apm-empty { color: var(--ink3); padding: 18px 2px; } .apm-lock { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+/* level 2, List style: a tracklist of folder rows (library order), each with a quick-play button */
+.apm-head2 .grow { flex: 1 1 auto; }
+.apm-list { display: flex; flex-direction: column; gap: 8px; max-width: 640px; }
+.apm-lrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 13px; background: var(--panel2); border: 1px solid var(--line); cursor: pointer; }
+.apm-lrow:hover { border-color: var(--accent, #78bcff); }
+.apm-lic { width: 38px; height: 38px; flex: none; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink2); position: relative; } .apm-lic .ic { width: 20px; height: 20px; }
+.apm-lic .fl { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 6px; background: var(--fl, #f06a1e); color: #fff; font: 800 8px Arial; display: grid; place-items: center; border: 2px solid var(--panel2); }
+.apm-lt { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apm-lv { color: var(--ink3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.apm-lplay { width: 34px; height: 34px; flex: none; border: 0; border-radius: 50%; background: var(--accent, #78bcff); display: grid; place-items: center; cursor: pointer; } .apm-lplay .ic { width: 15px; height: 15px; fill: #fff; margin-left: 1px; } .apm-lplay:hover { filter: brightness(1.08); }
 /* Open In Advanced Project Manager button in the project toolbar */
 .pact .open-apm { margin-left: auto; }
 
@@ -19444,6 +19454,7 @@ const apmFl = t => Array.isArray(t && t.links) && t.links.some(l => l && l.daw =
 const apmProjects = () => S.cols.filter(c => c && !isFolder(c) && !c.archived && !c.remote && colTracks(c).some(apmFl));
 const apmSongs = c => colTracks(c).filter(apmFl);
 const apmVerCount = t => (t.versions || []).length; /* §5 default: export (audio) versions, like the concept tile */
+const apmView = () => S.apmView === 'list' ? 'list' : 'grid'; /* song-project screen: 2x2 folder tiles (grid) or a tracklist of folder rows (list) */
 const apmModeSeg = () => seg('lnmode', [['launcher', 'Launcher'], ['apm', 'APM']], UI.apmPage ? 'apm' : 'launcher', 'ln-mode');
 function renderApm(m) {
   const P = UI.apmPage; document.body.dataset.view = S.view;
@@ -19454,10 +19465,10 @@ function renderApm(m) {
   }
   if (P.lvl === 2) {
     const c = col(P.pid); if (!c) { UI.apmPage = { lvl: 1 }; return renderApm(m); }
-    const songs = apmSongs(c);
+    const songs = apmSongs(c), listMode = apmView() === 'list';
     m.innerHTML = `<header class="head"><div><h1>Launcher</h1><p class="faint">Advanced Project Manager</p></div><div class="hact">${apmModeSeg()}</div></header>
-      <div class="apm-head2"><button class="apm-back" data-act="apm-back">${ico('chevL', 15)} Projects</button><h2>${esc(c.name)}</h2><span class="apm-sub">${plural(songs.length, 'song')}</span></div>
-      <div class="apm-grid apm-fl">${songs.length ? songs.map(t => apmSongTile(t, c)).join('') : '<p class="apm-empty">No APM songs in this project yet. Link an FL Studio project to a song from its Track Menu.</p>'}</div>`;
+      <div class="apm-head2"><button class="apm-back" data-act="apm-back">${ico('chevL', 15)} Projects</button><h2>${esc(c.name)}</h2><span class="apm-sub">${plural(songs.length, 'song')}</span><span class="grow"></span>${seg('apmview', [['grid', 'Grid'], ['list', 'List']], apmView(), 'apm-view2')}</div>
+      <div class="${listMode ? 'apm-list apm-fl' : 'apm-grid apm-fl'}">${songs.length ? songs.map(t => listMode ? apmSongRow(t, c) : apmSongTile(t, c)).join('') : '<p class="apm-empty">No APM songs in this project yet. Link an FL Studio project to a song from its Track Menu.</p>'}</div>`;
     return;
   }
   const projs = apmProjects();
@@ -19475,6 +19486,16 @@ function apmSongTile(t, c) {
     <div class="apm-t"><span class="vn">${n}<small>${n === 1 ? 'version' : 'versions'}</small></span></div>
     <button class="apm-t apm-play" data-act="apm-play" data-id="${t.id}" aria-label="Play latest version of ${esc(dispTitle(t))}" title="Play the latest version">${ico('play', 20)}</button>
   </div><b>${esc(dispTitle(t))}</b></div>`;
+}
+/* List style: a folder row (library tracklist order) with a quick-play button. Row opens the Track Menu; play goes to the playback island. */
+function apmSongRow(t, c) {
+  const n = apmVerCount(t);
+  return `<div class="apm-lrow apm-fl" data-act="apm-song" data-id="${t.id}" role="button" tabindex="0" title="Open ${esc(dispTitle(t))}">
+    <span class="apm-lic">${ico('folder', 20)}<span class="fl">FL</span></span>
+    <span class="apm-lt">${esc(dispTitle(t))}</span>
+    <span class="apm-lv">${n} ${n === 1 ? 'version' : 'versions'}</span>
+    <button class="apm-lplay" data-act="apm-play" data-id="${t.id}" aria-label="Play ${esc(dispTitle(t))}" title="Play the latest version">${ico('play', 16)}</button>
+  </div>`;
 }
 function launcherLater() { clearTimeout(launcherLater.t); const wait = Math.max(0, (renderMain.enteredAt || 0) + 460 - Date.now()); launcherLater.t = setTimeout(() => { if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); }, wait + 30); }
 async function renderLauncher(m) {
@@ -25009,6 +25030,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'ln-mode': { const to = el.dataset.k; UI.apmPage = to === 'apm' ? (UI.apmPage || { lvl: 1 }) : null; if (to === 'apm') UI.flScreen = false; renderMain(); break; }
     case 'apm-open': { const c = col(el.dataset.id); if (c) { UI.apmPage = { lvl: 2, pid: c.id }; renderMain(); } break; }
     case 'apm-back': UI.apmPage = { lvl: 1 }; renderMain(); break;
+    case 'apm-view2': { const k = el.dataset.k; if (k === 'list' || k === 'grid') { S.apmView = k; save(); renderMain(); } break; }
     case 'apm-song': { const t = trk(el.dataset.id); if (t) openModal('trackmenu', t.id); break; } /* next slice: the new APM Track Menu (plan §2) replaces this */
     case 'apm-play': { const t = trk(el.dataset.id); if (t) { if (S.cur === t.id) toggle(); else playTrack(t.id, [t.id]); } break; }
     case 'apm-upsell': toast('Plans are coming soon.'); break; /* PLACEHOLDER before 1.0: open the real plans/upgrade screen */
