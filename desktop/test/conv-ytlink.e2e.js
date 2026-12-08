@@ -39,7 +39,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     const until = async (f, a, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f, a)) return true; await sleep(250); } return false; };
 
     console.log('The Convert window says what links it takes');
-    await open(); ok(await ev(() => $('#lk-url').placeholder) === 'YouTube, SoundCloud or Untitled link', 'the link box names YouTube, SoundCloud and Untitled');
+    await open(); ok(await ev(() => $('#lk-url').placeholder) === 'Compass Music Player, YouTube, SoundCloud or Untitled link', 'the link box names Compass Music Player, YouTube, SoundCloud and Untitled');
     await shot('ytlink-window');
 
     console.log('YouTube: one video');
@@ -73,7 +73,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     console.log('The admin switch');
     await ev(() => { FEATURES.links = false; }); n0 = await ev(() => S.cols.length); await go('https://www.youtube.com/watch?v=abc123'); await sleep(500);
     ok(/YouTube links work in the desktop app/.test(await line()) || /Only an Untitled/.test(await line()), 'switched off: YouTube is refused', await line());
-    await open(); ok(await ev(() => $('#lk-url').placeholder) === 'Untitled or SoundCloud link', 'and the box names only Untitled and SoundCloud');
+    await open(); ok(await ev(() => $('#lk-url').placeholder) === 'Compass Music Player, Untitled or SoundCloud link', 'and the box names only Compass Music Player, Untitled and SoundCloud');
     ok(await ev(() => S.cols.length) === n0, 'nothing added');
     ok(!errs.length, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL test crashed', String(e.stack || e).slice(0, 900)); }
