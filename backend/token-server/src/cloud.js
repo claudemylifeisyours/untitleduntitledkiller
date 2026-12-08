@@ -130,7 +130,7 @@ export async function appendEdits(env, uid, ops) {
     const now = Date.now(); add.forEach(o => { o.at = now; d.ops.push(o); }); return { added: add.length }; }, uid);
 }
 /* ===== folders (bh-folders) ==========================================================================================
-   newFolder {col: {id, name, created, h1, h2}, from?: [colId, colId]}  an empty folder, or (from) the one made by dropping a project on another
+   newFolder {col: {id, name, created, h1, h2, mine?}, from?: [colId, colId]}  an empty folder (mine: true, an album folder in Albums), or (from) the one made by dropping a project on another
    renameFolder {folderId, name}     setFolderIcon {folderId, icon: null | {kind: 'cover', id} | {kind: 'emoji', e, color} | {kind: 'glyph', g, color}}
    moveIntoFolder {colId, folderId}  moveOutOfFolder {colId}  disbandFolder {folderId} (its projects go back where the folder was)
    The desktop applies them with its own folder helpers, so its rules hold: no folder inside itself, projects and albums don't mix. */
@@ -140,7 +140,7 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 function cleanFolderOp(x, o, need, named) {
   switch (x.op) {
     case 'newFolder': { const c = x.col; if (!c || typeof c !== 'object' || !IDV.test(c.id || '')) return 'Bad folder';
-      o.col = { id: c.id, name: str(c.name, 200).trim() || 'New folder', h1: (+c.h1 || 0) % 360, h2: (+c.h2 || 0) % 360, created: +c.created || Date.now() };
+      o.col = { id: c.id, name: str(c.name, 200).trim() || 'New folder', h1: (+c.h1 || 0) % 360, h2: (+c.h2 || 0) % 360, created: +c.created || Date.now(), ...(c.mine === true ? { mine: true } : {}) }; /* bh-albfold: an album folder */
       if (x.from != null) { if (!Array.isArray(x.from) || x.from.length !== 2 || !x.from.every(i => IDV.test(i || '')) || x.from[0] === x.from[1] || x.from.includes(c.id)) return 'Bad from'; o.from = [x.from[0], x.from[1]]; }
       return o; }
     case 'renameFolder': return need('folderId') || named('name') || (o.name ? o : 'A folder needs a name');
