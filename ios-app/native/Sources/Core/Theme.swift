@@ -686,7 +686,7 @@ struct Segmented<T: Hashable>: View {
                 switch s {
                 case .began, .changed:
                     let nx = p.x < lo ? lo - (lo - p.x) * 0.25 : p.x > hi ? hi + (p.x - hi) * 0.25 : p.x
-                    if index(nx, w, n) != index(px, w, n) { UISelectionFeedbackGenerator().selectionChanged() }
+                    if index(nx, w, n) != index(px, w, n) { Haptic.tick() }
                     if slideX == nil { withAnimation(.spring(duration: 0.18)) { slideX = nx } } else { slideX = nx }
                 default:
                     let i = index(slideX ?? p.x, w, n)
@@ -700,7 +700,7 @@ struct Segmented<T: Hashable>: View {
                     guard let l = lifted else {
                         let i = index(p.x, w, list.count)
                         lifted = i; startIdx = i; startX = p.x; liftX = 0
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        Haptic.hold()
                         return
                     }
                     let target = index(p.x, w, list.count)
@@ -721,13 +721,13 @@ struct Segmented<T: Hashable>: View {
     private func index(_ x: CGFloat, _ w: CGFloat, _ n: Int) -> Int { min(n - 1, max(0, Int((x - 3) / max(1, w)))) }
     private func pick(_ it: T) {
         guard it != value else { return }
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptic.tick()
         withAnimation(.spring(duration: 0.25)) { value = it }
     }
     private func swap(_ a: Int, _ b: Int, _ list: [(T, String)]) {
         var names = list.map(\.1)
         names.swapAt(a, b)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptic.tap()
         withAnimation(.spring(duration: 0.25)) { order = names }
         if let k = orderKey { UserDefaults.standard.set(names, forKey: "seg.order." + k) }
     }
