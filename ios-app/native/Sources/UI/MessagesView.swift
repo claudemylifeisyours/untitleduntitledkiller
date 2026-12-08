@@ -959,6 +959,8 @@ private struct ChatListView: View {
                     }.padding(.horizontal, 10).padding(.bottom, 24)
                 }
                 .refreshable { await store.refresh(full: true) }
+                // the solid shade behind the chats, as on album pages, so the names read over any theme (owner, Dec 8)
+                .background(alignment: .top) { PageShade(start: 0, span: 140) }
             }
         }
     }
@@ -1137,6 +1139,8 @@ private struct ConversationView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
+            // the solid shade behind the messages, as on album pages, so bubbles read over any theme (owner, Dec 8)
+            .background(alignment: .top) { PageShade(start: 0, span: 140) }
             .onChange(of: rows.last?.id) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: sending.count) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: store.outgoing[chatId]?.count ?? 0) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("end", anchor: .bottom) } }
