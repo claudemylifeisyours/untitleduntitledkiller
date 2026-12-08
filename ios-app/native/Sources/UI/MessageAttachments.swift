@@ -1151,53 +1151,186 @@ struct MsgPollSheet: View {
     }
 }
 
+/// Send a song (owner, Dec 8): the Library's grid (Projects or Albums); a project opens to its songs, each with Send. Only
+/// for sending: no player. The number plays 10 seconds of the song to hear it; tapping it again stops. Typing searches
+/// every song.
 struct MsgSongSheet: View {
     var pick: (Track) -> Void
     @ObservedObject private var lib = Library.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
     @State private var query = ""
+    @State private var albums = false
+    @State private var open: Col?
+    @StateObject private var preview = SongPreview()
 
     var body: some View {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let songs = lib.cloud.tracks.filter { !$0.title.isEmpty && (q.isEmpty || $0.title.lowercased().contains(q) || $0.artist.lowercased().contains(q)) }.prefix(400)
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            HStack(spacing: 10) {
+                if open != nil {
+                    Button { preview.stop(); withAnimation(.snappy) { open = nil } } label: { Image(systemName: "chevron.left").font(.system(size: 18, weight: .bold)) }
+                        .buttonStyle(.plain).frame(width: 32, height: 44).accessibilityLabel("Back")
+                }
                 Text("Send a song").font(.compass(22, .bold))
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Cancel")
             }
+            if let c = open { project(c) } else { home }
+        }
+        .padding(20)
+        .onDisappear { preview.stop() }
+    }
+
+    // MARK: the grid, or the search
+
+    private var home: some View {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink3)
                 TextField("Search your songs", text: $query).font(.compass(17)).autocorrectionDisabled()
             }
             .padding(.horizontal, 14).padding(.vertical, 12).slot()
-            Text("The song is encrypted on this phone and sent as an audio file. Songs over 25 MB are shared from your cloud.")
-                .font(.compass(14)).foregroundStyle(t.ink3)
-            if songs.isEmpty {
-                Text(lib.cloud.tracks.isEmpty ? "There are no songs in your Library yet." : "No songs match your search.").font(.compass(16)).foregroundStyle(t.ink2).padding(.top, 10)
-                Spacer()
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(Array(songs)) { s in
-                            Button { pick(s); dismiss() } label: {
-                                HStack(spacing: 12) {
-                                    IconKey(symbol: "music.note", size: 36)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(s.title).font(.compass(17, .bold)).foregroundStyle(t.ink).lineLimit(1)
-                                        Text([s.artist.isEmpty ? nil : s.artist, s.dur > 0 ? clock(s.dur) : nil].compactMap { $0 }.joined(separator: " · ")).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)
-                                    }
-                                    Spacer()
-                                }.padding(.vertical, 6).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
+            if q.isEmpty {
+                Picker("Shelf", selection: $albums) { Text("Projects").tag(false); Text("Albums").tag(true) }
+                    .pickerStyle(.segmented).frame(maxWidth: 240)
+                let cols = shelf
+                if cols.isEmpty {
+                    Text(albums ? "No albums with songs yet." : "No projects with songs yet.").font(.compass(16)).foregroundStyle(t.ink2).padding(.top, 10)
+                    Spacer()
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 14) {
+                            ForEach(cols) { c in
+                                Button { withAnimation(.snappy) { open = c } } label: { PickCard(c: c) }.buttonStyle(.plain)
+                            }
                         }
                     }
                 }
+            } else {
+                let songs = lib.cloud.tracks.filter { !$0.title.isEmpty && ($0.title.lowercased().contains(q) || $0.artist.lowercased().contains(q)) }.prefix(400)
+                if songs.isEmpty {
+                    Text("No songs match your search.").font(.compass(16)).foregroundStyle(t.ink2).padding(.top, 10)
+                    Spacer()
+                } else {
+                    ScrollView { LazyVStack(spacing: 0) { ForEach(Array(songs)) { s in row(s, n: nil, col: nil) } } }
+                }
             }
         }
-        .padding(20)
-        .presentationDetents([.island, .large])
+    }
+
+    /// Projects (not folders, not archived) or local albums that have songs, newest first.
+    private var shelf: [Col] {
+        lib.cloud.cols.filter { !$0.isFolder && $0.archived != true && $0.isLocalAlbum == albums && !$0.tracks.isEmpty }
+            .sorted { ($0.created ?? 0) > ($1.created ?? 0) }
+    }
+
+    // MARK: one project, only for sending
+
+    private func project(_ c: Col) -> some View {
+        let songs = lib.tracks(of: c)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                PickArt(c: c).frame(width: 84, height: 84)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(c.name).font(.compass(20, .bold)).lineLimit(2)
+                    Text([c.kindLabel, c.artistLine, songs.count == 1 ? "1 song" : "\(songs.count) songs"].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.compass(14)).foregroundStyle(t.ink3).lineLimit(2)
+                }
+            }
+            Text("Tap a number to hear 10 seconds. Send shares the song.").font(.compass(13)).foregroundStyle(t.ink3)
+            ScrollView { LazyVStack(spacing: 0) { ForEach(Array(songs.enumerated()), id: \.element.id) { i, s in row(s, n: i + 1, col: c) } } }
+        }
+    }
+
+    private func row(_ s: Track, n: Int?, col: Col?) -> some View {
+        HStack(spacing: 12) {
+            // the number (or a play key in search): 10 seconds of the song; while it plays, a stop key with the time left
+            Button { preview.toggle(s, col: col ?? lib.cloud.cols.first { $0.tracks.contains(s.id) }) } label: {
+                ZStack {
+                    if preview.id == s.id {
+                        TimelineView(.animation) { tl in
+                            Circle().trim(from: 0, to: preview.left(at: tl.date)).stroke(t.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                        }
+                        Image(systemName: preview.loading ? "ellipsis" : "stop.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(t.ink)
+                    } else if let n {
+                        Text("\(n)").font(.compass(16, .bold).monospacedDigit()).foregroundStyle(t.ink3)
+                    } else {
+                        Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(t.ink3)
+                    }
+                }.frame(width: 34, height: 34).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(preview.id == s.id ? "Stop the preview of " + s.title : "Hear 10 seconds of " + s.title)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.title).font(.compass(16, .bold)).foregroundStyle(t.ink).lineLimit(1)
+                Text([s.artist.isEmpty ? nil : s.artist, s.dur > 0 ? clock(s.dur) : nil].compactMap { $0 }.joined(separator: " · ")).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            Button { preview.stop(); pick(s); dismiss() } label: {
+                Label("Send", systemImage: "paperplane.fill").font(.compass(14, .bold)).padding(.horizontal, 12).frame(minHeight: 36)
+            }
+            .buttonStyle(.key).accessibilityLabel("Send " + s.title)
+        }
+        .padding(.vertical, 8)
+        .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .bottom)
+    }
+}
+
+/// A project or album in the Send a song grid: its cover, name and "Kind · Artist". No play key and no menu.
+private struct PickCard: View {
+    var c: Col
+    @Environment(\.theme) private var t
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PickArt(c: c).aspectRatio(1, contentMode: .fit)
+            Text(c.name).font(.compass(15, .heavy)).foregroundStyle(t.ink).lineLimit(1)
+            Text([c.kindLabel, c.artistLine].filter { !$0.isEmpty }.joined(separator: " · ")).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
+        }
+        .contentShape(Rectangle())
+    }
+}
+private struct PickArt: View {
+    var c: Col
+    @State private var art: URL?
+    var body: some View {
+        Color.clear.overlay { Cover(url: art) }.clipShape(RoundedRectangle(cornerRadius: 10))
+            .task(id: c.cover) { art = await Library.shared.coverURL(c) }
+    }
+}
+
+/// Ten seconds of a song, to hear it before sending (owner, Dec 8). Its own player, never the Music Player's.
+@MainActor final class SongPreview: ObservableObject {
+    static let length = 10.0
+    @Published private(set) var id: String?
+    @Published private(set) var loading = false
+    private var started: Date?
+    private var player: AVPlayer?
+    private var timer: Task<Void, Never>?
+
+    func toggle(_ s: Track, col: Col?) { if id == s.id { stop() } else { play(s, col: col) } }
+    /// How much of the ten seconds is left (1 to 0), for the ring around the stop key.
+    func left(at d: Date) -> CGFloat { guard let s = started else { return 1 }; return CGFloat(max(0, 1 - d.timeIntervalSince(s) / Self.length)) }
+
+    private func play(_ s: Track, col: Col?) {
+        stop()
+        id = s.id; loading = true
+        let item = Offline.item(s, in: col, art: nil)
+        timer = Task {
+            guard let url = try? await item.resolve(), !Task.isCancelled, id == s.id else { if id == s.id { stop() }; return }
+            Player.shared.pause()
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try? AVAudioSession.sharedInstance().setActive(true)
+            let p = AVPlayer(playerItem: AVPlayerItem(asset: Player.asset(url)))
+            player = p; p.play(); loading = false; started = Date()
+            try? await Task.sleep(for: .seconds(Self.length))
+            if !Task.isCancelled, id == s.id { stop() }
+        }
+    }
+    func stop() {
+        timer?.cancel(); timer = nil
+        player?.pause(); player = nil
+        id = nil; loading = false; started = nil
     }
 }
 
