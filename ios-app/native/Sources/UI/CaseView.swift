@@ -97,7 +97,8 @@ struct AlbumArt3D: View {
             else {
                 let flatCover = Group {
                     // a project with no cover yet: a soft gradient of its own, as in the reference (owner, Dec 8)
-                    if art == nil, case .col = ref { Self.placeholder(ref.id) } else { Cover(url: art, key: coverKey) }
+                    // a cover with no link yet (offline) still shows from the phone under its key (owner, Dec 8)
+                    if art == nil, coverKey == nil, case .col = ref { Self.placeholder(ref.id) } else { Cover(url: art, key: coverKey) }
                 }.aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .artShadow(10)
