@@ -377,7 +377,8 @@ struct AlbumView: View {
     /// What plays when the project plays: every disc in order, except those set to play on their own (desktop playTracks).
     private var playRows: [Row] {
         guard let c = col, c.hasDiscs else { return rows }
-        return (c.discs ?? []).filter { $0.solo != true }.flatMap { d in rows.filter { c.discId(of: $0.id) == d.id } }
+        let r = (c.discs ?? []).filter { $0.solo != true }.flatMap { d in rows.filter { c.discId(of: $0.id) == d.id } }
+        return r.isEmpty ? rows : r // every disc plays on its own: Play still plays the album
     }
     private var canEditDiscs: Bool { guard let c = col else { return false }; return canReorder && !lib.guest && (isProject(c) || c.isLocalAlbum) }
 
