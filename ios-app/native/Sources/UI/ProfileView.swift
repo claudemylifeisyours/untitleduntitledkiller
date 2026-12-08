@@ -554,6 +554,7 @@ struct ProfileView: View {
     @State private var pickItem: PhotosPickerItem?
     @State private var editBusy = false
     @State private var editError: String?
+    @State private var people: PeopleOpen?
 
     // someone else's profile
     @State private var other: MyProfile?
@@ -602,9 +603,11 @@ struct ProfileView: View {
                         let libraryTab: Bool = !(isMe && lib.owned.isEmpty)
                         if libraryTab { ProfileTabs(tab: $tab) }
                         if tab == .social || !libraryTab {
-                            HStack(spacing: 22) {
-                                CardStat(value: p.counts.followers, label: p.counts.followers == 1 ? "follower" : "followers")
-                                CardStat(value: p.counts.following, label: "following")
+                            // the counts open the people (owner, Dec 8, as the desktop and web): Followers, Following, Friends
+                            HStack(spacing: 18) {
+                                peopleKey(p, .followers) { CardStat(value: p.counts.followers, label: p.counts.followers == 1 ? "follower" : "followers") }
+                                peopleKey(p, .following) { CardStat(value: p.counts.following, label: "following") }
+                                peopleKey(p, .friends) { CardStat(value: p.counts.friends, label: p.counts.friends == 1 ? "friend" : "friends") }
                                 CardStat(value: p.counts.releases, label: p.counts.releases == 1 ? "release" : "releases")
                             }
                             .frame(maxWidth: .infinity)
@@ -632,6 +635,7 @@ struct ProfileView: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Save") { saveHandle() }
             } message: { Text("2 to 20 letters, numbers, _ or .") }
+            .sheet(item: $people) { o in PeopleList(handle: o.handle, kind: o.kind).compassSheet() }
             .photosPicker(isPresented: $picking, selection: $pickItem, matching: .images)
             .onChange(of: pickItem) { _, item in
                 guard let item else { return }
@@ -793,6 +797,13 @@ struct ProfileView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A count that opens its list of people; without a username there is no list to open.
+    @ViewBuilder private func peopleKey<L: View>(_ p: MyProfile, _ k: PeopleList.Kind, @ViewBuilder label: () -> L) -> some View {
+        if let h = p.handle, !h.isEmpty {
+            Button { people = PeopleOpen(handle: h, kind: k) } label: { label() }.buttonStyle(.plain)
+        } else { label() }
     }
 
     /// Follow / Following / Requested, as on the web app (POST or DELETE /v1/follow/:handle).
@@ -985,4 +996,12 @@ struct StatTile: View {
         .slot(12)
         .accessibilityElement(children: .combine)
     }
+}
+
+
+/// Which list of people a profile count opens (ProfileView.peopleKey).
+struct PeopleOpen: Identifiable {
+    var handle: String
+    var kind: PeopleList.Kind
+    var id: String { handle + "/" + kind.rawValue }
 }
