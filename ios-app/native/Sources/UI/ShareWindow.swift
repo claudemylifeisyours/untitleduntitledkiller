@@ -41,6 +41,11 @@ struct ShareLinkSheet: View {
     private struct MsgShare: Identifiable { var id: String { text }; var text: String; var what: String; var song: Track? = nil }
     private var song: Track? { if case .track(let tr, _) = kind { return tr }; return nil }
     @State private var coverURL: URL?
+    /// Save WAV to Files (owner, Dec 8): the WAV files made, then the Files window to put them in.
+    @State private var wavBusy: String?
+    @State private var wavFiles: [URL] = []
+    @State private var wavSave = false
+    @State private var linkMore = false               // the link's access, permissions, plays, reset and turn off
 
     private static let maxLinks = 2
     private static let perms: [(String, String, (Int) -> String)] = [
@@ -97,6 +102,10 @@ struct ShareLinkSheet: View {
         CompassSheet {
             if let I = info {
                 head(I)
+                // one key at the top (owner, Dec 8): the songs as plain WAV files, saved anywhere in Files
+                Button { saveWAV(I) } label: {
+                    Label(wavBusy ?? (I.items.count == 1 ? "Save WAV to Files" : "Save \(I.items.count) WAVs to Files"), systemImage: "folder").frame(maxWidth: .infinity)
+                }.buttonStyle(.silver).disabled(wavBusy != nil || I.items.isEmpty).padding(.horizontal, 10).padding(.bottom, 4)
                 if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
                 if !loaded { line("Checking your cloud…", faint: true) }
                 else {
@@ -119,6 +128,9 @@ struct ShareLinkSheet: View {
         .menuDetents()
         .task { await load() }
         .sheet(item: $sending) { u in ShareSheet(items: [u]) }
+        .fileMover(isPresented: $wavSave, files: wavFiles) { r in
+            if case .success(let u) = r, !u.isEmpty { toast(u.count == 1 ? "Saved to Files." : "\(u.count) files saved to Files.") }
+        }
         .sheet(item: $msgSend) { m in SendInMessagesSheet(text: m.text, what: m.what, song: m.song).compassSheet() }
         .overlay(alignment: .bottom) {
             if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(t.ink)).foregroundStyle(t.panel).padding(.bottom, 24).transition(.opacity) }
@@ -127,12 +139,10 @@ struct ShareLinkSheet: View {
 
     private func head(_ I: Info) -> some View {
         HStack(spacing: 14) {
-            Cover(url: coverURL).frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 8))
+            Cover(url: coverURL).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 7))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Share " + (I.album ? "album" : I.kind == "project" ? "project" : "song")).font(.compass(23, .heavy))
-                Text(I.title).font(.compass(17, .bold)).lineLimit(2)
-                Text([I.kind == "project" ? "\(I.items.count) \(I.items.count == 1 ? "song" : "songs")" : "Song", I.artist].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.compass(14)).foregroundStyle(t.ink3)
+                Text("Share " + (I.album ? "album" : I.kind == "project" ? "project" : "song")).font(.compass(14, .bold)).foregroundStyle(t.ink3)
+                Text(I.title).font(.compass(18, .heavy)).lineLimit(1)
             }
             Spacer()
         }.padding(.horizontal, 12).padding(.bottom, 10)
@@ -243,14 +253,27 @@ struct ShareLinkSheet: View {
                 Text(url.replacingOccurrences(of: "https://", with: "")).font(.compass(15).monospaced()).foregroundStyle(off ? t.ink3 : t.ink).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
             }.padding(12).background(RoundedRectangle(cornerRadius: 12).stroke(t.line)).padding(.horizontal, 10)
-            HStack(spacing: 10) {
-                Button { copy(url) } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.silver).disabled(off)
+            // compact (owner, Dec 8): the three ways to send in one row; the link's settings folded under it
+            HStack(spacing: 8) {
+                Button { copy(url) } label: { Label("Copy", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.silver).disabled(off)
+                Button { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) } label: {
+                    Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+                }.buttonStyle(.key).disabled(off)
                 Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key).disabled(off)
-            }.padding(.horizontal, 10).padding(.top, 10)
-            Button { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) } label: {
-                Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
-            }.buttonStyle(.key).disabled(off).padding(.horizontal, 10).padding(.top, 8)
+            }.labelStyle(.titleOnly).padding(.horizontal, 10).padding(.top, 10)
             if off { noteBox("This link is off. Anyone who opens it sees “This link is off”.", warn: true, button: "Turn on") { put(id, ["disabled": false], "Link turned on.") } }
+            Button { withAnimation(.easeOut(duration: 0.2)) { linkMore.toggle() } } label: {
+                HStack { Text("Link settings").font(.compass(15, .heavy)); Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(14)).foregroundStyle(t.ink3); Spacer(); Image(systemName: "chevron.down").rotationEffect(.degrees(linkMore ? 180 : 0)) }
+                    .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityHint(linkMore ? "Hides who has access, permissions and the link's controls" : "Shows who has access, permissions and the link's controls")
+            if linkMore { linkSettings(s, I) }
+        }
+    }
+
+    private func linkSettings(_ s: [String: Any], _ I: Info) -> some View {
+        let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true, signed = s["requireAccount"] as? Bool == true
+        let id = s["id"] as? String ?? "", plays = s["plays"] as? Int ?? 0
+        return VStack(spacing: 0) {
             lab("Who has access")
             HStack(spacing: 6) {
                 ForEach([(false, "Anyone with the link"), (true, "Only people signed in")], id: \.0) { o in
@@ -420,6 +443,33 @@ struct ShareLinkSheet: View {
     private func toast(_ m: String) {
         withAnimation { note = m }
         Task { try? await Task.sleep(for: .seconds(2)); withAnimation { if note == m { note = nil } } }
+    }
+    /// Each song as a 16-bit, 44.1 kHz WAV (a WAV already is copied as it is), named after the song; then Files.
+    private func saveWAV(_ I: Info) {
+        Task {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wav-" + UUID().uuidString, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var out: [URL] = [], used: Set<String> = []
+            for (n, i) in I.items.enumerated() {
+                wavBusy = I.items.count == 1 ? "Making the WAV…" : "Making WAV \(n + 1) of \(I.items.count)…"
+                var src = LocalFiles.file(i.key)
+                if src == nil, let u = await lib.links([i.key])[i.key], let (tmp, _) = try? await URLSession.shared.download(from: u) {
+                    let f = dir.appendingPathComponent(UUID().uuidString + "." + (u.pathExtension.isEmpty ? "audio" : u.pathExtension))
+                    try? FileManager.default.moveItem(at: tmp, to: f); src = f
+                }
+                guard let f = src else { wavBusy = nil; err = "\(i.title) could not be downloaded. Please try again."; return }
+                var name = safeName(i.title).isEmpty ? "Untitled" : safeName(i.title), k = 2
+                while used.contains(name.lowercased()) { name = safeName(i.title) + " \(k)"; k += 1 }
+                used.insert(name.lowercased())
+                let dst = dir.appendingPathComponent(name + ".wav")
+                do {
+                    if f.pathExtension.lowercased() == "wav" { try FileManager.default.copyItem(at: f, to: dst) }
+                    else { _ = try await AudioConverter.convert(f, to: dst, fmt: "wav", q: "16-44", cancel: ConvertCancel(), progress: { _ in }) }
+                    out.append(dst)
+                } catch { wavBusy = nil; err = "\(i.title) could not be made into a WAV. Please try again."; return }
+            }
+            wavBusy = nil; wavFiles = out; wavSave = !out.isEmpty
+        }
     }
     private func copy(_ url: String, _ msg: String = "Link copied") { UIPasteboard.general.string = url; toast(msg) }
     private func make(_ I: Info, message: Bool = false) {
