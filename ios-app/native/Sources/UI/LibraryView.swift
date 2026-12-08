@@ -706,6 +706,8 @@ struct FolderView: View {
             Divider()
             if id == Self.archivedId {
                 Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": false]) } } label: { Label("Restore from Archived", systemImage: "tray.and.arrow.up") }
+                // Delete, asked once (owner, Dec 8: back on archived cards)
+                Button(role: .destructive) { ask = QuickAsk(kind: .delete, ref: .col(c.id)) } label: { Label("Delete", systemImage: "trash") }
             } else {
                 Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": c.id]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
                 Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": true]) } } label: { Label("Archive", systemImage: "archivebox") }

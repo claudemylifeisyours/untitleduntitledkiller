@@ -33,7 +33,7 @@ struct RootView: View {
     @State private var artFrame: CGRect = .zero
     @State private var dragFromArt: Bool?
     /// importSong is Add music (songs and albums in one); itunes is From your music library (owner, Dec 8: simpler).
-    enum AddSheet: String, Identifiable { case importSong, importAlbum, itunes, convert, newProject, newFolder, addTrack; var id: String { rawValue } }
+    enum AddSheet: String, Identifiable { case importSong, itunes, convert, newProject, newFolder, addTrack; var id: String { rawValue } }
 
     var body: some View {
         GeometryReader { geo in
@@ -127,7 +127,6 @@ struct RootView: View {
             Group {
                 switch s {
                 case .importSong: ImportSheet()
-                case .importAlbum: ImportAlbumSheet()
                 case .itunes: ITunesImportView()
                 case .convert: ConvertView(into: openPage.project)
                 case .addTrack, .newProject, .newFolder: EmptyView() // made at once in pick, no sheet
