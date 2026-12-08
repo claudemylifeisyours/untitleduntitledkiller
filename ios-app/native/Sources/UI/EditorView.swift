@@ -752,6 +752,8 @@ final class EditorUnits {
     private func fetch(_ t: Track) async throws -> URL {
         let key = t.fileKey
         if let f = Offline.shared.file(key) ?? LocalFiles.file(key) { return f } // saved, or kept on this iPhone (no account)
+        // offline there is no link, which read as "not in your cloud yet"
+        guard Net.shared.online else { throw API.Failure(message: "Download this song to edit it without a connection.", status: 0) }
         phase = .loading("Getting the file…")
         guard let u = await Library.shared.links([key])[key] else { throw API.Failure(message: "This song is not in your cloud yet.", status: 404) }
         let (tmp, resp) = try await URLSession.shared.download(from: u)
