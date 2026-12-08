@@ -77,7 +77,7 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey, solo: soloed)
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey, solo: soloed, onSolo: { on in withAnimation(.snappy) { soloed = on } })
                 // dark mode: a faint light rim so a dark sleeve still stands off the black page (owner: "can't see on dark
                 // mode for darker covers"); the record itself is 20 % off black
                 .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
@@ -220,8 +220,10 @@ struct CaseView: UIViewRepresentable {
     var recordIn = false
     /// The record turns (its album is playing).
     var recordSpin = false
-    /// Only the disc or record shows, until turned off again (the album page's cover key, held; owner, Dec 8).
+    /// Only the disc or record shows, until turned off again (the cover key held, or the case held; owner, Dec 8).
     var solo = false
+    /// A hold on the case or the record turned the record-alone view on or off.
+    var onSolo: ((Bool) -> Void)? = nil
 
     func makeUIView(context: Context) -> SCNView {
         let v = SizedSCNView(frame: .zero)
@@ -256,6 +258,7 @@ struct CaseView: UIViewRepresentable {
         context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
         context.coordinator.spinRecord(recordSpin && !recordIn)
+        context.coordinator.onSolo = onSolo
         context.coordinator.pin(solo)
     }
 
@@ -419,21 +422,22 @@ struct CaseView: UIViewRepresentable {
             if !recIn && !soloing { for sl in slides { sl.node.removeAction(forKey: "slide"); sl.node.position = sl.out }; m.removeAction(forKey: "slide"); m.position = centreOut }
         }
         private var recNode: SCNNode?
-        /// Hold a CD or vinyl: only its disc or record shows, centred where the case is; let go and the rest comes back
-        /// (owner, Dec 7). Not on Library cards: holding a card moves it or opens its menu.
+        /// Hold a CD or vinyl: only its disc or record shows, centred where the case is, and stays; hold it again and the case comes back
+        /// (owner, Dec 7 and 8). Not on Library cards: holding a card moves it or opens its menu.
         private var others: [SCNNode] = []
         private var recCentre = SCNVector3Zero
         private var soloing = false
-        /// Shown alone by the cover key: a hold on the case itself then leaves it as it is.
+        /// Shown alone (the cover key, or a hold on the case) until turned off again.
         private var pinned = false
         func pin(_ on: Bool) { guard on != pinned else { return }; pinned = on; solo(on) }
+        var onSolo: ((Bool) -> Void)?
+        /// Hold the case or sleeve: only the record or disc shows, and stays; hold the record or disc: the case comes back
+        /// (owner, Dec 8).
         @objc func hold(_ g: UILongPressGestureRecognizer) {
-            guard !pinned else { return }
-            switch g.state {
-            case .began: fast(g.view); if recNode != nil { Haptic.hold() }; solo(true)
-            case .ended, .cancelled, .failed: solo(false)
-            default: break
-            }
+            guard g.state == .began, recNode != nil else { return }
+            fast(g.view); Haptic.hold()
+            let on = !pinned
+            pinned = on; solo(on); onSolo?(on)
         }
         private func solo(_ on: Bool) {
             guard let m = model, let r = recNode, on != soloing else { return }
