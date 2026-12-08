@@ -19,6 +19,7 @@ struct PlayerView: View {
     @Environment(\.accessibilityReduceMotion) private var stillMotion
     @State private var devicesOpen = false
     @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
+    @ObservedObject private var prefs = CoverPrefs.shared // the Library's cover setting: the switch follows it (owner, Dec 8)
     @State private var fmt: Fmt = .cd
     @AppStorage("player.fmt") private var chosenFmt = "" // CD, art or vinyl as last picked: kept from song to song (owner)
     /// The format picked on the switch in this session: it holds from song to song until the app closes, over the album's
@@ -71,6 +72,8 @@ struct PlayerView: View {
         .sheet(isPresented: $devicesOpen) { DevicesSheet().compassSheet([.medium]) } // half height only: a full sheet shrank the player behind it (owner, Dec 8)
         .touchWatch { wake() } // any touch wakes the controls; a SwiftUI drag here held back scrolls and sliders
         .task(id: item?.id) { await findCases() }
+        // the Library's Covers setting changed: the switch drops this session's pick and shows the new setting
+        .onChange(of: prefs.global) { _, _ in Self.sessionFmt = nil; Task { await findCases() } }
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); if awake, Date().timeIntervalSince(touched) > 3.5 { withAnimation(.easeOut(duration: 0.6)) { awake = false } } } }
         .sheet(item: $sheet) { s in
             Group {
