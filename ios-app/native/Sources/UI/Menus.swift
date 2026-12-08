@@ -319,9 +319,17 @@ struct TrackMenu: View {
             if discs.isEmpty { r.append(MenuRow(sym: "list.number", title: "Move to the tracklist") { go(["op": outOp, "colId": c.id, "trackId": id, "to": "tracks"]) }) }
             for d in discs { r.append(MenuRow(sym: "opticaldisc", title: "Move to \(c.discLabel(d))") { go(["op": outOp, "colId": c.id, "trackId": id, "to": "tracks", "disc": d.id]) }) }
         }
-        if here != "cuts" {
+        // Demos is Undesignated's songs marked Demo (the desktop's own definition, see AlbumView); Move is the way to
+        // the folders and other projects now that dragging a song off the list is cut (owner, Dec 8)
+        let toCuts: [String: Any] = here == "tracks" || here.isEmpty ? ["op": "moveToCuts", "colId": c.id, "trackId": id] : ["op": outOp, "colId": c.id, "trackId": id, "to": "cuts"]
+        let demo = tr.status == "demo"
+        if !(here == "cuts" && demo) {
+            r.append(MenuRow(sym: "mic", title: "Move to Demos") {
+                Task { if here != "cuts" { await lib.apply(toCuts) }; await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]]); dismiss() } })
+        }
+        if !(here == "cuts" && !demo) {
             r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") {
-                go(here == "tracks" || here.isEmpty ? ["op": "moveToCuts", "colId": c.id, "trackId": id] : ["op": outOp, "colId": c.id, "trackId": id, "to": "cuts"]) })
+                Task { if here != "cuts" { await lib.apply(toCuts) }; if demo { await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "unmixed"]]) }; dismiss() } })
         }
         if here != "inst" { r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { go(["op": "moveToInst", "colId": c.id, "trackId": id]) }) }
         if here != "alt" { r.append(MenuRow(sym: "square.stack", title: "Move to Alternates") { go(["op": "moveToAlt", "colId": c.id, "trackId": id]) }) }
