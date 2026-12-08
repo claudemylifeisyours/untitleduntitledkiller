@@ -299,7 +299,7 @@ struct Avatar: View {
 /// onto more lines. Badges sit right after the name: the green seal (verified), the red Apple Music badge (from
 /// iTunes), the downloaded badge (every song is on this phone), the computer badge (songs only on your computer so far).
 /// A Library card, as the desktop's projCard (Cosmo's drift audit, Dec 8): the cover with its play key inside, the title on
-/// one line, "Kind · Artist", then "N songs · year". No ⋯: a hold opens the card's menu.
+/// one line, "Kind · Artist", then "N songs · year", and the ⋯ menu beside the title (owner, Dec 8: put back).
 struct CardFrame<Art: View>: View {
     var title: String
     var sub: String
@@ -311,6 +311,8 @@ struct CardFrame<Art: View>: View {
     var downloaded = false
     /// Whether a song in the queue is from this card (its key then shows pause while it plays).
     var playMatch: ((QueueItem) -> Bool)? = nil
+    /// The card's ⋯ menu (the project's or album's options).
+    var menu: AlbumRef? = nil
     var play: () -> Void
     @ViewBuilder var art: Art
     @Environment(\.theme) private var t
@@ -332,6 +334,7 @@ struct CardFrame<Art: View>: View {
                 .overlay(alignment: .bottomTrailing) {
                     CardPlayKey(match: playMatch, play: play)
                 }
+            HStack(alignment: .top, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
                 // where it is, right after the name (owner, Dec 8: back where it was); a long name is cut, never the mark
                 HStack(spacing: 4) {
@@ -343,6 +346,8 @@ struct CardFrame<Art: View>: View {
                 Text(sub).font(.compass(13.5)).foregroundStyle(t.ink3).lineLimit(1).truncationMode(.tail)
                 if let d = detail { Text(d).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1).fixedSize(horizontal: true, vertical: false) }
             }.frame(maxWidth: .infinity, alignment: .leading)
+            if let menu { AlbumMenuButton(ref: menu) }
+            }
         }
     }
 }
@@ -384,7 +389,7 @@ struct ColCard: View {
         let saved: Bool = !lib.guest && !tracks.isEmpty && tracks.allSatisfy { offline.has($0.fileKey) }
         CardFrame(title: c.name, sub: [c.kindLabel, c.artistLine].filter { !$0.isEmpty }.joined(separator: " · "), detail: c.countLine(tracks.count),
                   onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, onThisPhone: onPhone,
-                  badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, playMatch: { $0.colId == c.id },
+                  badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, playMatch: { $0.colId == c.id }, menu: .col(c.id),
                   play: { Task { await PlayActions.play(col: c) } }) {
             // the 3D case when it is this project's main cover (its page's 3D key), hovering only (owner)
             if prefs.tile(AlbumRef.col(c.id).id) != .art {
@@ -448,7 +453,7 @@ struct OwnedCard: View {
     var body: some View {
         CardFrame(title: o.title, sub: ["Album", o.artist].filter { !$0.isEmpty }.joined(separator: " · "), detail: o.songs.count == 1 ? "1 song" : "\(o.songs.count) songs", badge: .verified,
                   downloaded: !o.songs.isEmpty && o.songs.indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) },
-                  playMatch: { $0.release == o.release },
+                  playMatch: { $0.release == o.release }, menu: .owned(o),
                   play: { PlayActions.play(owned: o) }) {
                     // the 3D case when it is this album's main cover, hovering only (owner)
                     if prefs.tile(AlbumRef.owned(o).id) != .art { AlbumArt3D(ref: .owned(o), art: lib.coverURL(o), still: true).id(prefs.tile(AlbumRef.owned(o).id)) }
