@@ -132,7 +132,7 @@ struct TrackMenu: View {
             let leaves = c.isLocalAlbum || c.cuts.contains(id)
             let op: [String: Any] = leaves ? ["op": "removeTrack", "colId": c.id, "trackId": id] : ["op": "moveToCuts", "colId": c.id, "trackId": id]
             r.append(MenuRow(sym: "xmark", title: c.isLocalAlbum ? "Remove from album" : "Remove from project") {
-                Task { await lib.apply(op); dismiss() } })
+                finish(open: .col(c.id)) { await lib.apply(op) } })
         }
         if !lib.guest { r.append(MenuRow(sym: "trash", title: "Delete song", danger: true) { deleting = true }) }
         // no More options: what was under it (Replace audio, Make it a project) is in Track Menu… now (owner, Dec 8)
@@ -163,6 +163,18 @@ struct TrackMenu: View {
     }
     private var tr: Track { lib.track(track.id) ?? track }
     private var item: QueueItem { Offline.item(tr, in: col, art: art) }
+    /// A pick that finishes something (owner, Dec 8: "close the menu and take you to what you did"): the menu and any
+    /// window over it close at once, the change is made behind them, then the page where it shows opens.
+    private func finish(open: AlbumRef? = nil, _ work: @escaping () async -> Void) {
+        moving = false; moveTo = false; addTo = false
+        DispatchQueue.main.async { dismiss() }
+        Task {
+            await work()
+            guard let r = open else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            NotificationCenter.default.post(name: .compassOpenAlbum, object: r)
+        }
+    }
 
     var body: some View {
         CompassSheet {
@@ -213,7 +225,7 @@ struct TrackMenu: View {
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col), extras: [
             ("scissors", "Snippet…", { after { snippet = true } })]).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
-            Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
+            finish(open: .col(o.id)) { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]) } }.compassSheet() }
         .sheet(isPresented: $snippet) { SnippetSheet(track: tr, col: col).compassSheet() }
         .sheet(isPresented: $moving) {
             CompassSheet {
@@ -224,7 +236,7 @@ struct TrackMenu: View {
         }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
             // a song in no project (Songs › Undesignated) only goes onto the picked project's tracklist
-            Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); if let c = col { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]) }; await lib.load(); dismiss() } }.compassSheet() }
+            finish(open: .col(o.id)) { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); if let c = col { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]) } } }.compassSheet() }
     }
 
     /// Opens the song's DAW project on the account's computer (Compass Connect, as the phone web app).
@@ -276,7 +288,7 @@ struct TrackMenu: View {
     private var folderRows: [MenuRow] {
         guard isUndes, !lib.guest else { return [] }
         let id = tr.id, dirs = lib.cloud.cutDirs, mine = dirs.first { $0.ids.contains(id) }
-        func go(_ op: [String: Any]) { Task { await lib.apply(op); dismiss() } }
+        func go(_ op: [String: Any]) { finish(open: .folder(FolderView.songsId)) { await lib.apply(op) } }
         var r = dirs.filter { $0.id != mine?.id }.map { f in MenuRow(sym: "folder", title: "Move to " + f.name) { go(["op": "moveToCutFolder", "trackId": id, "folderId": f.id]) } }
         if let m = mine { r.append(MenuRow(sym: "folder.badge.minus", title: "Out of " + m.name) { go(["op": "moveToCutFolder", "trackId": id]) }) }
         // made at once as "New folder", with this song in it; no name to type first (owner, Dec 8: simpler)
@@ -289,7 +301,7 @@ struct TrackMenu: View {
         let id = tr.id
         let here = c.tracks.contains(id) ? "tracks" : c.cuts.contains(id) ? "cuts" : c.inst.contains(id) ? "inst" : c.alt.contains(id) ? "alt" : ""
         let outOp = here == "cuts" ? "moveFromCuts" : here == "inst" ? "moveFromInst" : "moveFromAlt"
-        func go(_ op: [String: Any]) { Task { await lib.apply(op); dismiss() } }
+        func go(_ op: [String: Any]) { finish(open: .col(c.id)) { await lib.apply(op) } }
         var r: [MenuRow] = []
         let discs = c.hasDiscs ? (c.discs ?? []).filter { $0.video != true } : []
         if here == "tracks" {
@@ -311,15 +323,14 @@ struct TrackMenu: View {
         let demo = (lib.track(id) ?? tr).status == "demo"
         if !(here == "cuts" && demo) {
             r.append(MenuRow(sym: "mic", title: "Move to Demos") {
-                Task { if here != "cuts" { await lib.apply(toCuts) }; await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]]); dismiss() } })
+                finish(open: .col(c.id)) { if here != "cuts" { await lib.apply(toCuts) }; await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]]) } })
         }
         if !(here == "cuts" && !demo) {
             r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") {
-                Task {
+                finish(open: .col(c.id)) {
                     if here != "cuts" { await lib.apply(toCuts) }
                     // a song with no status counts as a Demo on the desktop: it leaves Demos with a status of its own
                     if ((lib.track(id) ?? tr).status ?? "demo") == "demo" { await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "unmixed"]]) }
-                    dismiss()
                 } })
         }
         if here != "inst" { r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { go(["op": "moveToInst", "colId": c.id, "trackId": id]) }) }
@@ -332,10 +343,10 @@ struct TrackMenu: View {
     }
     private func download() { Task { busy = "Downloading…"; if let u = try? await item.resolve() { try? await offline.save(tr.fileKey, from: u) }; busy = nil } }
     private func duplicate(into o: Col) {
-        Task {
-            busy = "Duplicating \(tr.title)…"
-            do { try await lib.duplicate(tr, from: col, to: o); busy = o.id == col?.id ? "Duplicated \(tr.title)." : "Duplicated \(tr.title) into \(o.name)." }
-            catch { busy = error.localizedDescription }
+        let t = tr, from = col
+        finish(open: .col(o.id)) {
+            do { try await Library.shared.duplicate(t, from: from, to: o) }
+            catch { Uploads.shared.say(FeedAPI.message(error, fallback: "The song could not be duplicated. Please try again.")) }
         }
     }
 }
@@ -818,8 +829,12 @@ extension View {
     func deleteSong(_ tr: Track, isPresented: Binding<Bool>, busy: Binding<String?>, done: @escaping () -> Void) -> some View {
         confirmationDialog("Delete \(tr.title)?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Delete song", role: .destructive) {
-                busy.wrappedValue = "Deleting…"
-                Task { do { try await Library.shared.trash(tr); busy.wrappedValue = nil; done() } catch { busy.wrappedValue = FeedAPI.message(error, fallback: "The song could not be deleted. Please try again.") } }
+                // the menu closes at once; a failure shows on the island (owner, Dec 8: close on a finishing action)
+                done()
+                Task {
+                    do { try await Library.shared.trash(tr); Uploads.shared.say("Deleted " + tr.title) }
+                    catch { Uploads.shared.say(FeedAPI.message(error, fallback: "The song could not be deleted. Please try again.")) }
+                }
             }
         } message: { Text("It leaves every project and Undesignated, with all its versions. On your computer it goes to Recently deleted.") }
     }
