@@ -17,3 +17,5 @@ Last release: 2.0.12 (2.0.13 is on the testing branch) (plain version numbers ev
   - cleanOp move-ops fix is DEPLOYED (worker 628ee06e): moveToAlt etc. no longer reject the batch.
   - Drop target must be editable (owner or Contribute); read-only/collab-view rejected. Drop on own project / drawer already-in = no-op.
   - Open Qs for owner: cross-project move land in tracklist (current desktop) or Undesignated? Reverse instrumental tag show title ("Instrumental: glue 124") or stay generic "Instrumental"? Off-tracklist linked song tag: play fallback or jump to where it lives?
+
+- Track menu changes, all platforms (Dec 8, owner screenshots). (1) Remove "Add to queue"; keep "Play next". (2) Remove the separate "Replace audio" button (next to "Make it a project"); keep "Make it a project" and "Fewer options". (3) Rename "Versions" → "Versions / Replace Track"; inside it, an upload action makes the new file the current playing version and pushes the old one into the versions list with the earlier versions (2 → 3, newest active, nothing deleted). iOS: Gizmo building. Desktop/web: build to match.
