@@ -212,7 +212,7 @@ struct AlbumView: View {
     var body: some View {
         page
         .overlay { if let k = carry { carryLayer(k.id, at: k.at) } }
-        .sheet(item: $moveAway) { tr in ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in moveAway(tr, to: o) }.compassSheet() }
+        .sheet(item: $moveAway) { tr in ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in carryAway(tr, to: o) }.compassSheet() }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art, demoMore: demoMore).compassSheet().menuDetents() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openMenu)) { n in // screenshots only
             demoMore = n.object as? Bool ?? false; menuFor = col?.tracks.first.flatMap { lib.track($0) } }
@@ -289,7 +289,7 @@ struct AlbumView: View {
         }
     }
 
-    private func moveAway(_ tr: Track, to o: Col) {
+    private func carryAway(_ tr: Track, to o: Col) {
         guard let c = col else { return }
         Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load() }
     }
