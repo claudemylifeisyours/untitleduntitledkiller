@@ -129,59 +129,9 @@ struct AlbumView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
 
-                // one centred row (preview 3): the keys keep together around play whichever of them show
-                HStack(spacing: 16) {
-                    Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
-                        .buttonStyle(.roundOnArt(48)).accessibilityLabel("Shuffle")
-                    // the CD key (desktop: the CD visualizer): starts the album and opens the Music Player on the CD
-                    Button { openCD() } label: { LogoDisc().frame(width: 32, height: 32) }
-                        .buttonStyle(.roundOnArt(48)).accessibilityLabel("CD")
-                    // pause while this album plays, play again from where it is (owner: the key stayed "static")
-                    Button { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } } label: {
-                        Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 24)).offset(x: mine && playingNow ? 0 : 2)
-                            .contentTransition(.symbolEffect(.replace))
-                    }.buttonStyle(.key(62, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
-                    .playingNow(playMatch, mine: $mine, playing: $playingNow)
-                    // The download key stays once the songs are on this iPhone, hollow (owner): a tap offers to remove the
-                    // download and says how much room it takes. None without an account, nor when every song is only on
-                    // this iPhone (there is nothing to download or remove).
-                    if !lib.guest && !cloudKeys.isEmpty {
-                        if allSaved {
-                            Button { removeSize = ByteCountFormatter.string(fromByteCount: offline.size(cloudKeys), countStyle: .file); removeAsk = true } label: {
-                                Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold))
-                            }
-                            .buttonStyle(HollowKey(size: 48)).accessibilityLabel("Downloaded")
-                            // on the key itself, so it opens from the key (owner: "make it a child of the button")
-                            .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
-                                Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
-                            }
-                        } else {
-                            Button { saveAll() } label: {
-                                if downloading { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
-                            }
-                            .buttonStyle(.roundOnArt(48)).accessibilityLabel(downloading ? "Downloading" : "Download")
-                        }
-                    }
-                    // a digital album from the Store: Share, not Export (owner). Its public Store page by link; lending
-                    // waits for the server (Cosmo: no loan route yet)
-                    if let o = owned, let u = URL(string: Config.api.absoluteString + "/#/album/" + o.release) {
-                        Menu {
-                            ShareLink(item: u, subject: Text(o.title), message: Text(o.title + " · " + o.artist)) { Label("Share link", systemImage: "link") }
-                            Button { messaging = true } label: { Label("Send in Messages", systemImage: "message") }
-                            Button {} label: { Label("Lend… (coming soon)", systemImage: "person") }.disabled(true)
-                        } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
-                        .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
-                        .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
-                    }
-                    if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
-                        Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
-                            .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
-                    }
-                }
-                .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
+                // one centred row (preview 3): the keys keep together around play whichever of them show. Hidden while a
+                // project has no songs: greyed-out keys did nothing (owner, Dec 8: simpler)
+                if showKeys { keyRow }
 
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
@@ -223,6 +173,63 @@ struct AlbumView: View {
         .onChange(of: playingId) { _, _ in if lit != nil { withAnimation(.easeOut(duration: 0.3)) { lit = nil } } } // played: the jump ends
         // pull down: the latest from the cloud (songs, details, the cover and the saved CD and vinyl) made on other devices (owner, Dec 7)
         .refreshable { CaseModels.shared.forget(ref); await lib.load(); refreshed += 1 }
+    }
+
+    /// The round keys show unless the page is a project with no songs yet (owner, Dec 8: simpler).
+    private var showKeys: Bool { !(rows.isEmpty && col.map(isProject) == true) }
+    /// Shuffle, the CD key, play, download and share (split out of `page`: one expression was too slow for the type checker).
+    private var keyRow: some View {
+        HStack(spacing: 16) {
+            Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
+                .buttonStyle(.roundOnArt(48)).accessibilityLabel("Shuffle")
+            // the CD key (desktop: the CD visualizer): starts the album and opens the Music Player on the CD
+            Button { openCD() } label: { LogoDisc().frame(width: 32, height: 32) }
+                .buttonStyle(.roundOnArt(48)).accessibilityLabel("CD")
+            // pause while this album plays, play again from where it is (owner: the key stayed "static")
+            Button { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } } label: {
+                Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 24)).offset(x: mine && playingNow ? 0 : 2)
+                    .contentTransition(.symbolEffect(.replace))
+            }.buttonStyle(.key(62, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
+            .playingNow(playMatch, mine: $mine, playing: $playingNow)
+            // The download key stays once the songs are on this iPhone, hollow (owner): a tap offers to remove the
+            // download and says how much room it takes. None without an account, nor when every song is only on
+            // this iPhone (there is nothing to download or remove).
+            if !lib.guest && !cloudKeys.isEmpty {
+                if allSaved {
+                    Button { removeSize = ByteCountFormatter.string(fromByteCount: offline.size(cloudKeys), countStyle: .file); removeAsk = true } label: {
+                        Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold))
+                    }
+                    .buttonStyle(HollowKey(size: 48)).accessibilityLabel("Downloaded")
+                    // on the key itself, so it opens from the key (owner: "make it a child of the button")
+                    .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
+                        Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
+                    }
+                } else {
+                    Button { saveAll() } label: {
+                        if downloading { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
+                    }
+                    .buttonStyle(.roundOnArt(48)).accessibilityLabel(downloading ? "Downloading" : "Download")
+                }
+            }
+            // a digital album from the Store: Share, not Export (owner). Its public Store page by link. Lend is hidden
+            // until the server has a loan route (Cosmo; owner, Dec 8: simpler)
+            if let o = owned, let u = URL(string: Config.api.absoluteString + "/#/album/" + o.release) {
+                Menu {
+                    ShareLink(item: u, subject: Text(o.title), message: Text(o.title + " · " + o.artist)) { Label("Share link", systemImage: "link") }
+                    Button { messaging = true } label: { Label("Send in Messages", systemImage: "message") }
+                } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
+                .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
+                .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
+            }
+            if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
+                Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
+                    .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
     }
 
     var body: some View {
@@ -577,13 +584,12 @@ struct CoverSwitchSetting: View {
     }
 }
 
-/// Publish: what happens, then the key. Partners will also be able to put the album in the Music Store from here
-/// (owner: shown, disabled for now).
+/// Publish: what happens, then the key. Partners will also be able to put the album in the Music Store from here; the
+/// switch for it is hidden until it works (owner, Dec 8: simpler).
 struct PublishSheet: View {
     var project: Col
     var go: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var store = false
     var body: some View {
         NavigationStack {
             Form {
@@ -591,15 +597,8 @@ struct PublishSheet: View {
                     Text("\(project.name) becomes a local album in Albums › Local albums.")
                     Text("To change it later, choose Unpublish in its ⋯ menu. It goes to Archived, and a copy comes back to Projects for editing with every version of every song.").foregroundStyle(.secondary)
                 }
-                Section {
-                    // PLACEHOLDER before 1.0: Music Store publishing for Partners (owner: disabled for now)
-                    Toggle(isOn: $store) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Also put it in the Music Store")
-                            Text("Partners only · Coming soon").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }.disabled(true)
-                }
+                // PLACEHOLDER before 1.0: Music Store publishing for Partners ("Also put it in the Music Store",
+                // Partners only); hidden until it works (owner, Dec 8: simpler)
             }
             .navigationTitle("Publish").navigationBarTitleDisplayMode(.inline)
             .toolbar {

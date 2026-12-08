@@ -27,16 +27,15 @@ struct QuickAsk: Identifiable {
         switch ref {
         case .folder(let id):
             guard id != FolderView.archivedId, let f = lib.col(id) else { return [] }
-            let kids = lib.kids(of: f)
+            // no Share folder until it works; Empty folder and Disband folder are one Ungroup, with no question first:
+            // the projects go back to the Library and nothing is deleted (owner, Dec 8: simpler). A folder is never
+            // deleted with its content (owner, Dec 7).
             return [[
-                QuickItem(title: "Share folder", sym: "link", off: true) {},
                 QuickItem(title: f.pinned == true ? "Unpin folder" : "Pin folder", sym: f.pinned == true ? "pin.slash" : "pin") {
                     Task { await lib.apply(["op": "pinProject", "colId": id, "on": f.pinned != true]) } },
                 QuickItem(title: "Move folder", sym: "folder") { ask(.move) },
-                // the projects go back to the Library; the folder goes too unless Settings keeps empty folders (owner)
-                QuickItem(title: "Empty folder", sym: "folder", off: kids.isEmpty) {
-                    Task { await lib.apply(kids.map { ["op": "moveOutOfFolder", "colId": $0.id] as [String: Any] }) } },
-            ], [more], [QuickItem(title: "Disband folder", sym: "folder.badge.minus") { ask(.disband) }]] // owner, Dec 7: a folder is never deleted with its content
+            ], [more], [QuickItem(title: "Ungroup", sym: "folder.badge.minus") {
+                Task { await lib.apply(["op": "disbandFolder", "folderId": id]) } }]]
         case .owned(let o):
             return [[
                 QuickItem(title: "Play", sym: "play.fill") { PlayActions.play(owned: o) },
@@ -49,8 +48,8 @@ struct QuickAsk: Identifiable {
             let editable = c.co == nil && c.archived != true
             var share: [QuickItem] = []
             if !lib.guest {
-                share = [QuickItem(title: "Share \(noun)", sym: "link", off: c.isLocalAlbum && c.verified) { ask(.share) },
-                         QuickItem(title: "Post to feed", sym: "person.crop.circle") { ask(.post) }]
+                // no Post to feed: Feed is not out yet (owner, Dec 8: simpler)
+                share = [QuickItem(title: "Share \(noun)", sym: "link", off: c.isLocalAlbum && c.verified) { ask(.share) }]
             }
             var manage = [
                 QuickItem(title: "Add to queue", sym: "text.badge.plus") { Task { Player.shared.addToQueue(await PlayActions.items(col: c)) } },

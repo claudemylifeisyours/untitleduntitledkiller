@@ -3,10 +3,11 @@ import UIKit
 
 /// The share window, as on the desktop and the phone web app (owner: "give this the ACTUAL share menu"): the same
 /// choices, wording and order, against the same server routes (/v1/shares, /v1/cloud/have).
-///  - A project: How to share (as project: they get their own copy / as live album: they follow it), What to share
-///    (Whole project, Discs, Custom), then the link: Copy link, Send…, Who has access, Permissions, plays, Open page,
-///    Reset link, Turn off (with Undo). Links for parts of the project are listed under it. Two links at most.
-///  - A song: the link and its settings.
+///  - First the ways to send (one silver key: Send in Messages for a project, Send… for a song), then one folded
+///    Options row (owner, Dec 8): for a project How to share (as project: they get their own copy / as live album: they
+///    follow it) and What to share (Whole project, Discs, Custom); then the link's settings: Who has access,
+///    Permissions, Open page, Reset link, Turn off (with Undo). Links for parts of the project are listed under it. Two
+///    links at most. More: a project's Export and the caller's extras.
 ///  - A local album: shared as a copy only ("Share album").
 struct ShareLinkSheet: View {
     enum Kind { case track(Track, Col?), project(Col) }
@@ -29,7 +30,7 @@ struct ShareLinkSheet: View {
     @State private var what = "whole"                 // whole / discs / custom
     @State private var np: [String: Bool] = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
     @State private var armReset = false
-    @State private var optsOpen = false               // the link's permissions, folded away until asked for
+    @State private var optsOpen = false               // Options: how and what to share and the link's settings, folded away until asked for
     @State private var undo: (id: String, title: String)?
     @State private var permOpen: String?
     @State private var pickDiscs: Set<String> = []
@@ -103,27 +104,21 @@ struct ShareLinkSheet: View {
         CompassSheet {
             if let I = info {
                 head(I)
-                // one key at the top (owner, Dec 8): the audio files as they are, to Messages, AirDrop, Files or any app
-                // shortcut: a project exports its songs' files; the desktop's release zip (kits and all) comes when Cosmo's spec is in
-                Button { exportAll(I) } label: {
-                    Label(exportBusy ?? "Export", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                }.buttonStyle(.silver).disabled(exportBusy != nil || I.items.isEmpty).padding(.horizontal, 10).padding(.bottom, 4)
                 if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
                 if !loaded { line("Checking your cloud…", faint: true) }
                 else {
-                    if I.kind == "project" { modes(I); whatSeg(I) }
-                    if I.kind == "project" && what != "whole" { picker(I) }
-                    else if let s = share { linkPanel(s, I) }
-                    else { makePanel(I) }
-                    if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).padding(12) }
-                    if I.kind == "project" && !links.isEmpty { partLinks(I) }
-                    if !extras.isEmpty {
-                        lab("More")
-                        ForEach(extras.indices, id: \.self) { i in
-                            Button { extras[i].2() } label: { Label(extras[i].1, systemImage: extras[i].0).frame(maxWidth: .infinity) }
-                                .buttonStyle(.key).padding(.horizontal, 10).padding(.top, i == 0 ? 0 : 8)
-                        }
+                    // the ways to send first; How to share, What to share and the link's settings folded under one
+                    // Options row, with today's defaults (owner, Dec 8: one obvious main action)
+                    if !(I.kind == "project" && what != "whole") {
+                        if let s = share { linkPanel(s, I) } else { makePanel(I) }
                     }
+                    if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).padding(12) }
+                    if I.kind == "project" || share != nil || missingCount(I) == 0 {
+                        optionsRow
+                        if optsOpen { options(I) }
+                    }
+                    if I.kind == "project" && !links.isEmpty { partLinks(I) }
+                    more(I)
                 }
             } else { line("There is nothing to share.", faint: false) }
         }
@@ -135,6 +130,55 @@ struct ShareLinkSheet: View {
         .sheet(item: $msgSend) { m in SendInMessagesSheet(text: m.text, what: m.what, song: m.song).compassSheet() }
         .overlay(alignment: .bottom) {
             if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(t.ink)).foregroundStyle(t.panel).padding(.bottom, 24).transition(.opacity) }
+        }
+    }
+
+    /// The one folded row (owner, Dec 8). Folding it again puts What to share back on the whole project.
+    private var optionsRow: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.2)) {
+                optsOpen.toggle()
+                if !optsOpen && what != "whole" { what = "whole"; err = nil }
+            }
+        } label: {
+            HStack {
+                Text("Options").font(.compass(15, .heavy))
+                Spacer()
+                Image(systemName: "chevron.down").rotationEffect(.degrees(optsOpen ? 180 : 0))
+            }
+            .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityHint(optsOpen ? "Hides the options" : "Shows the options")
+    }
+
+    /// Under Options: for a project, How to share and What to share (Discs and Custom pick their songs here); then the
+    /// link's settings, or the permissions a new link will have.
+    @ViewBuilder private func options(_ I: Info) -> some View {
+        if I.kind == "project" { modes(I); whatSeg(I) }
+        if I.kind == "project" && what != "whole" { picker(I) }
+        else if let s = share { linkSettings(s, I) }
+        else if missingCount(I) == 0 {
+            lab("Permissions")
+            permRows(newPerms(I), n: I.items.count) { q in np[q] = !(np[q] ?? false) }
+        }
+    }
+
+    /// More ways to share, under the rest: a project's Export (a song's is in its menu), then the caller's extras.
+    @ViewBuilder private func more(_ I: Info) -> some View {
+        let canExport: Bool = I.kind == "project"
+        if canExport || !extras.isEmpty {
+            lab("More")
+            if canExport {
+                // the audio files as they are, to Messages, AirDrop, Files or any app; the desktop's release zip (kits
+                // and all) comes when Cosmo's spec is in
+                Button { exportAll(I) } label: {
+                    Label(exportBusy ?? "Export", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                }.buttonStyle(.key).disabled(exportBusy != nil || I.items.isEmpty).padding(.horizontal, 10)
+            }
+            ForEach(extras.indices, id: \.self) { i in
+                Button { extras[i].2() } label: { Label(extras[i].1, systemImage: extras[i].0).frame(maxWidth: .infinity) }
+                    .buttonStyle(.key).padding(.horizontal, 10).padding(.top, (i == 0 && !canExport) ? 0 : 8)
+            }
         }
     }
 
@@ -200,8 +244,8 @@ struct ShareLinkSheet: View {
         let md = p["mode"] as? String ?? ""
         let list = Self.perms.filter { !(md == "live" && $0.0 == "allowAdd") && !(md == "project" && ($0.0 == "allowAdd" || $0.0 == "allowDownload")) }
         return VStack(spacing: 0) {
-            permRow("Play", "Always on.", on: true, fixed: true) {}
-            if md == "project" { permRow("Their own copy", "Always on: signed-in listeners get a copy of the \(info?.album == true ? "album" : "project") with every song file, to change as they like. Changes you make later don’t reach their copy.", on: true, fixed: true) {} }
+            // no "Play: Always on" row: playing is what a link is for (owner, Dec 8: fewer controls)
+            if md == "project" { permRow("Their own copy", "Always on: signed-in listeners get a copy of the \(info?.album == true ? "album" : "project") with every song file, to change as they like. Changes you make later do not reach their copy.", on: true, fixed: true) {} }
             ForEach(list, id: \.0) { q in permRow(q.1, q.2(n), on: p[q.0] as? Bool == true, fixed: false) { toggle(q.0) } }
         }.padding(.horizontal, 10)
     }
@@ -222,31 +266,39 @@ struct ShareLinkSheet: View {
 
     private func makePanel(_ I: Info) -> some View {
         VStack(spacing: 0) {
+            if missingCount(I) > 0 { noteBox(missingText(I)) }
+            else {
+                // share via Messages or via a link, no "Create link" step first (owner, Dec 7): each makes the link with
+                // the options below. One silver key (owner, Dec 8): Send in Messages for a project, Send… for a song.
+                if full { noteBox("You can have two links for this. Turn one off first.", warn: true) }
+                if I.kind == "project" {
+                    Button { make(I, via: "messages") } label: { Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
+                        .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 6)
+                    Button { make(I) } label: { Label(busy ? "Creating link…" : "Copy link", systemImage: "link").frame(maxWidth: .infinity) }
+                        .buttonStyle(.key).disabled(busy || full).padding(.horizontal, 10).padding(.top, 8)
+                } else {
+                    Button { make(I, via: "send") } label: { Label(busy ? "Creating link…" : "Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                        .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 6)
+                    HStack(spacing: 8) {
+                        Button { make(I, via: "messages") } label: { Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                        Button { make(I) } label: { Label("Copy link", systemImage: "link").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                    }.disabled(busy || full).padding(.horizontal, 10).padding(.top, 8)
+                }
+                feedKey
+            }
             line(I.kind == "project"
                  ? (smode == "project" ? "Anyone with the link can listen in any browser. Signed-in listeners can get their own copy of the \(I.album ? "album" : "project") to work in."
                     : "Anyone with the link can listen in any browser. Signed-in listeners can follow it: it stays in their library and updates as you change it.")
-                 : "Anyone with the link can listen in any browser, on any phone or computer.", faint: false)
-            if missingCount(I) > 0 { noteBox(missingText(I)) }
-            else {
-                // share via Messages or via a link, no "Create link" step first (owner, Dec 7): both make the link with
-                // the options below; Messages then opens the friend picker, the link is copied
-                if full { noteBox("You can have two links for this. Turn one off first.", warn: true) }
-                Button { make(I, message: true) } label: { Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
-                    .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 6)
-                Button { make(I) } label: { Label(busy ? "Creating link…" : "Create and copy link", systemImage: "link").frame(maxWidth: .infinity) }
-                    .buttonStyle(.key).disabled(busy || full).padding(.horizontal, 10).padding(.top, 8)
-                feedKey
-                Button { withAnimation(.easeOut(duration: 0.2)) { optsOpen.toggle() } } label: {
-                    HStack { Text("Link options").font(.compass(15, .heavy)); Spacer(); Image(systemName: "chevron.down").rotationEffect(.degrees(optsOpen ? 180 : 0)) }
-                        .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityHint(optsOpen ? "Hides the permissions" : "Shows the permissions")
-                if optsOpen { permRows(newPerms(I), n: I.items.count) { q in np[q] = !(np[q] ?? false) } }
-            }
+                 : "Anyone with the link can listen in any browser, on any phone or computer.", faint: true)
         }
     }
 
     /// Post to feed (owner, Dec 8): a post with the cover, the name and the link when there is one.
-    private var feedKey: some View {
+    /// Hidden until Feed launches (owner, Dec 8: simpler).
+    @ViewBuilder private var feedKey: some View {
+        if FeedAPI.launched { postKey }
+    }
+    private var postKey: some View {
         Button { posting = true } label: { Label("Post to feed", systemImage: "person.crop.circle").frame(maxWidth: .infinity) }
             .buttonStyle(.key).disabled(busy).padding(.horizontal, 10).padding(.top, 8)
     }
@@ -257,35 +309,46 @@ struct ShareLinkSheet: View {
     }
 
     private func linkPanel(_ s: [String: Any], _ I: Info) -> some View {
-        let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true, signed = s["requireAccount"] as? Bool == true
+        let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true
         let id = s["id"] as? String ?? "", plays = s["plays"] as? Int ?? 0
+        let msgText: String = I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url
         return VStack(spacing: 0) {
-            lab("Link")
+            // the play count once, beside the link (owner, Dec 8)
+            HStack { Text("Link").font(.compass(14, .heavy)).foregroundStyle(t.ink2); Spacer(); Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(14)).foregroundStyle(t.ink3) }
+                .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 6)
             HStack(spacing: 8) {
                 Image(systemName: off ? "lock" : "link").foregroundStyle(t.ink3)
                 Text(url.replacingOccurrences(of: "https://", with: "")).font(.compass(15).monospaced()).foregroundStyle(off ? t.ink3 : t.ink).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
             }.padding(12).background(RoundedRectangle(cornerRadius: 12).stroke(t.line)).padding(.horizontal, 10)
-            // compact (owner, Dec 8): the three ways to send in one row; the link's settings folded under it
-            HStack(spacing: 8) {
-                Button { copy(url) } label: { Label("Copy", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.silver).disabled(off)
-                Button { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) } label: {
-                    Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
-                }.buttonStyle(.key).disabled(off)
-                Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key).disabled(off)
-            }.labelStyle(.titleOnly).padding(.horizontal, 10).padding(.top, 10)
+            // one silver key (owner, Dec 8): Send in Messages for a project, Send… for a song; the others under it
+            if I.kind == "project" {
+                Button { msgSend = MsgShare(text: msgText, what: I.title, song: song) } label: {
+                    Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+                }.buttonStyle(.silver).disabled(off).padding(.horizontal, 10).padding(.top, 10)
+                HStack(spacing: 8) {
+                    Button { copy(url) } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                    Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                }.labelStyle(.titleOnly).disabled(off).padding(.horizontal, 10).padding(.top, 8)
+            } else {
+                Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                    .buttonStyle(.silver).disabled(off).padding(.horizontal, 10).padding(.top, 10)
+                HStack(spacing: 8) {
+                    Button { msgSend = MsgShare(text: msgText, what: I.title, song: song) } label: {
+                        Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+                    }.buttonStyle(.key)
+                    Button { copy(url) } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                }.labelStyle(.titleOnly).disabled(off).padding(.horizontal, 10).padding(.top, 8)
+            }
             feedKey.disabled(off)
             if off { noteBox("This link is off. Anyone who opens it sees “This link is off”.", warn: true, button: "Turn on") { put(id, ["disabled": false], "Link turned on.") } }
-            // shown in full, not folded (owner, Dec 8: "it should display the link settings at the bottom")
-            HStack { Text("Link settings").font(.compass(15, .heavy)); Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(14)).foregroundStyle(t.ink3); Spacer() }
-                .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 18).padding(.bottom, 2)
-            linkSettings(s, I)
+            // the link's settings are under Options (owner, Dec 8: folded, was shown in full)
         }
     }
 
     private func linkSettings(_ s: [String: Any], _ I: Info) -> some View {
         let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true, signed = s["requireAccount"] as? Bool == true
-        let id = s["id"] as? String ?? "", plays = s["plays"] as? Int ?? 0
+        let id = s["id"] as? String ?? ""
         return VStack(spacing: 0) {
             lab("Who has access")
             HStack(spacing: 6) {
@@ -302,11 +365,10 @@ struct ShareLinkSheet: View {
                 let title = Self.perms.first { $0.0 == q }?.1 ?? "", v = !(s[q] as? Bool ?? false)
                 put(id, [q: v], title + (v ? ": on" : ": off"))
             }
-            HStack {
-                VStack(alignment: .leading, spacing: 2) { Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(16, .bold)); Text("Since the link was created.").font(.compass(13)).foregroundStyle(t.ink3) }
-                Spacer()
-                if !off, let u = URL(string: url) { Button("Open page") { openURL(u) }.buttonStyle(.key) }
-            }.padding(.horizontal, 12).padding(.top, 12)
+            // the play count shows once, beside the link (owner, Dec 8)
+            if !off, let u = URL(string: url) {
+                HStack { Spacer(); Button("Open page") { openURL(u) }.buttonStyle(.key) }.padding(.horizontal, 12).padding(.top, 12)
+            }
             HStack(spacing: 10) {
                 Button { reset(id) } label: { Label(armReset ? "Tap again to reset" : "Reset link", systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.buttonStyle(.key).disabled(busy)
                 if !off { Button { turnOff(s, part: false) } label: { Label("Turn off", systemImage: "xmark").frame(maxWidth: .infinity) }.buttonStyle(.key).foregroundStyle(t.danger).disabled(busy) }
@@ -408,7 +470,7 @@ struct ShareLinkSheet: View {
 
     private func load() async {
         guard let I = info else { return }
-        if I.col?.verified == true { err = "Digital albums can’t be shared"; loaded = true; return }
+        if I.col?.verified == true { err = "Digital albums cannot be shared."; loaded = true; return }
         pickTitle = I.title + " (selection)"
         if let c = I.col { coverURL = await lib.coverURL(c) }
         if let u = coverURL { coverImg = await CoverCache.shared.fetch(u, key: CoverCache.key(u)) }
@@ -470,14 +532,17 @@ struct ShareLinkSheet: View {
         }
     }
     private func copy(_ url: String, _ msg: String = "Link copied") { UIPasteboard.general.string = url; toast(msg) }
-    private func make(_ I: Info, message: Bool = false) {
+    /// Makes the link, then: "copy" copies it, "messages" opens Send in Messages, "send" opens iOS's share window.
+    private func make(_ I: Info, via: String = "copy") {
         run(nil) {
             var b = body(I, withCover: true); newPerms(I).forEach { b[$0.key] = $0.value }
             let j = try await API.json("/v1/shares", method: "POST", body: b)
-            guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Couldn't make a link. Try again.", status: 0) }
+            guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Could not make a link. Please try again.", status: 0) }
             putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
             let url = s["url"] as? String ?? ""
-            if message { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) } else { copy(url) }
+            if via == "messages" { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) }
+            else if via == "send" { sending = URL(string: url) }
+            else { copy(url) }
         }
     }
     private func makeSel(_ I: Info, order: [String]) {
@@ -486,7 +551,7 @@ struct ShareLinkSheet: View {
         run(nil) {
             var b = body(I, withCover: true); newPerms(I).forEach { b[$0.key] = $0.value }; b["title"] = title; b["sel"] = sel
             let j = try await API.json("/v1/shares", method: "POST", body: b)
-            guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Couldn't make a link. Try again.", status: 0) }
+            guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Could not make a link. Please try again.", status: 0) }
             putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
             copy(s["url"] as? String ?? "", (j["existing"] as? Bool) == true ? "This part already had a link. Copied it." : "Link copied")
         }

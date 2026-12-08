@@ -66,14 +66,14 @@ import UIKit
 
     /// The song's audio as an .m4a file in temp (pass-through when it's already AAC, so no quality is lost).
     static func copyOut(_ s: MPMediaItem) async throws -> URL {
-        guard let src = s.assetURL else { throw API.Failure(message: "“\(s.title ?? "This song")” isn't on this iPhone.", status: 0) }
+        guard let src = s.assetURL else { throw API.Failure(message: "“\(s.title ?? "This song")” is not on this iPhone.", status: 0) }
         let asset = AVURLAsset(url: src)
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         let preset = AVAssetExportSession.exportPresets(compatibleWith: asset).contains(AVAssetExportPresetPassthrough) ? AVAssetExportPresetPassthrough : AVAssetExportPresetAppleM4A
-        guard let x = AVAssetExportSession(asset: asset, presetName: preset) else { throw API.Failure(message: "Couldn't read “\(s.title ?? "this song")”.", status: 0) }
+        guard let x = AVAssetExportSession(asset: asset, presetName: preset) else { throw API.Failure(message: "Compass Music Player could not read “\(s.title ?? "this song")”.", status: 0) }
         x.outputURL = out; x.outputFileType = .m4a
         await x.export()
-        guard x.status == .completed else { throw x.error ?? API.Failure(message: "Couldn't copy “\(s.title ?? "this song")”.", status: 0) }
+        guard x.status == .completed else { throw x.error ?? API.Failure(message: "Compass Music Player could not copy “\(s.title ?? "this song")”.", status: 0) }
         return out
     }
 }

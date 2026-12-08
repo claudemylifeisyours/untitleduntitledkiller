@@ -16,6 +16,9 @@ struct TrackMenuScreen: View {
     @State private var status = false
     @State private var busy: String?
     @State private var deleting = false
+    /// Notes and Export, moved here from the song's menu (owner, Dec 8: simpler)
+    @State private var notes = false
+    @State private var exportURL: URL?
     /// the Instrumentals or Alternates page open
     @State private var page: String?
     @Environment(\.dismiss) private var dismiss
@@ -31,6 +34,27 @@ struct TrackMenuScreen: View {
             Task { do { try await lib.songToProject(tr, from: col.flatMap { lib.col($0.id) }); busy = nil; dismiss() } catch { busy = FeedAPI.message(error, fallback: "The song could not be made a project. Please try again.") } } }]
     }
     private func count(_ n: Int, _ w: String) -> String { n == 0 ? "None" : "\(n) \(w)\(n == 1 ? "" : "s")" }
+    /// Details first (the one way to the song's details, owner, Dec 8: simpler), Status under it, then Notes and Export
+    /// (moved here from the song's menu).
+    private var infoRows: [MenuRow] {
+        let written: String? = (tr.lyrics ?? "").isEmpty ? nil : "Written"
+        var r: [MenuRow] = [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, date", chevron: true) { details = true }]
+        r.append(MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true })
+        r.append(MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true })
+        // Export (owner, Dec 8): the audio file as it is, to any app; Share is the link
+        r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: tr.ext.uppercased()) { export() })
+        r += makeProjectRows
+        if !lib.guest { r.append(MenuRow(sym: "trash", title: "Delete song", danger: true) { deleting = true }) }
+        return r
+    }
+    private func export() {
+        Task {
+            busy = "Preparing the file…"
+            // the original file (not the streaming copy); a failure keeps its message on screen
+            guard let u = await FileExport.song(tr) else { busy = "The file could not be downloaded."; return }
+            exportURL = u; busy = nil
+        }
+    }
 
     var body: some View {
         let insts = LinkedSongs.Kind.inst.songs(of: tr, lib), alts = LinkedSongs.Kind.alt.songs(of: tr, lib)
@@ -41,8 +65,7 @@ struct TrackMenuScreen: View {
                 Text(tr.title).foregroundStyle(t.ink).lineLimit(1)
             }.font(.compass(16, .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
             // Status sits under Details here, not in the song's menu (owner, Dec 8; iOS only)
-            MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, date", chevron: true) { details = true },
-                             MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true }] + makeProjectRows + (lib.guest ? [] : [MenuRow(sym: "trash", title: "Delete song", danger: true) { deleting = true }]))
+            MenuGroup(rows: infoRows)
             if let b = busy { Text(b).font(.compass(14)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 6) }
             MenuGroup(rows: [MenuRow(sym: "waveform", title: "Versions / Replace Track", note: count(tr.versions.count + 1, "version"), chevron: true) { versions = true },
                              MenuRow(sym: "pianokeys", title: "Instrumentals", note: count(insts.count, "song"), chevron: true) { page = "inst" },
@@ -54,6 +77,8 @@ struct TrackMenuScreen: View {
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
+        .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
+        .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
         .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) {
             if page == "daw" { ProjectFiles(track: tr).compassSheet() } else { LinkedSongs(track: tr, col: col, kind: page == "alt" ? .alt : .inst).compassSheet() }
         }

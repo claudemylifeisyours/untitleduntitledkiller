@@ -3,8 +3,9 @@ import WebKit
 
 /// Compass Station: the games. Flappy Jesse is a web page bundled in Resources/Station; First Flight is native
 /// (UI/FirstFlight, SceneKit). A plain list of the
-/// games; each plays on the whole screen with no console drawn around it (owner, Dec 7). It plays in landscape, so the
-/// app turns landscape on while it is open and back to portrait when it closes; until the phone is turned, a prompt asks.
+/// games; each plays on the whole screen with no console drawn around it (owner, Dec 7). The list shows upright; a game
+/// plays in landscape, so the app turns landscape on when one starts and back to portrait when it ends, and only then,
+/// until the phone is turned, a prompt asks (owner, Dec 8: simpler).
 struct StationView: View {
     var close: () -> Void
     @State private var portrait = true
@@ -19,8 +20,8 @@ struct StationView: View {
                 Color(red: 0.024, green: 0.031, blue: 0.047).ignoresSafeArea()
                 if game == FirstFlight.id { FirstFlightView().ignoresSafeArea() }
                 else if let game { StationWeb(page: game).ignoresSafeArea().id(game) } else { picker }
-                if portrait { RotatePrompt() }
-                Button { if game != nil { game = nil } else { shut() } } label: {
+                if portrait && game != nil { RotatePrompt() }
+                Button { if game != nil { game = nil; turn(.portrait) } else { shut() } } label: {
                     Image(systemName: game != nil ? "chevron.left" : "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 40, height: 40).background(Circle().fill(Color.black.opacity(0.55)))
                         .overlay(Circle().stroke(Color.white.opacity(0.35)))
@@ -33,15 +34,16 @@ struct StationView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .onAppear { turn(.landscape) }
     }
 
     private var picker: some View {
         VStack(spacing: 18) {
             Text("Compass Station").font(.compass(26, .heavy)).foregroundStyle(Color(red: 0.933, green: 0.953, blue: 0.98))
-            HStack(spacing: 16) {
+            // upright: the games one under the other; turned: side by side
+            let layout: AnyLayout = portrait ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 ForEach(Self.games, id: \.page) { gm in
-                    Button { game = gm.page } label: {
+                    Button { game = gm.page; turn(.landscape) } label: {
                         VStack(spacing: 10) {
                             Image(systemName: gm.sym).font(.system(size: 40, weight: .semibold))
                             Text(gm.title).font(.compass(20, .bold))

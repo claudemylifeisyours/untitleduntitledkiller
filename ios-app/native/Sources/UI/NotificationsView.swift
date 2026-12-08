@@ -39,12 +39,17 @@ struct NotificationsView: View {
                         note("There is nothing here yet. Likes, comments, shouts and new followers appear here.", symbol: "bell")
                     }
                     ForEach(items) { n in row(n) }
-                    if next != nil {
-                        Button { Task { await load(more: true) } } label: {
-                            if loading { ProgressView() } else { Text("Show more") }
-                        }.buttonStyle(.key).frame(maxWidth: .infinity).padding(.top, 6).disabled(loading)
+                    // more load as you scroll to the end (owner, Dec 8: simpler)
+                    if next != nil && error == nil {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 6)
+                            .onAppear { Task { await load(more: true) } }
                     }
-                    if let e = error, !items.isEmpty { Text(e).font(.compass(14)).foregroundStyle(t.danger).frame(maxWidth: .infinity) }
+                    if let e = error, !items.isEmpty {
+                        Text(e).font(.compass(14)).foregroundStyle(t.danger).frame(maxWidth: .infinity)
+                        if next != nil {
+                            Button("Try again") { error = nil; Task { await load(more: true) } }.buttonStyle(.key).frame(maxWidth: .infinity).disabled(loading)
+                        }
+                    }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 30)
             }
@@ -128,7 +133,7 @@ struct NotificationsView: View {
     private func load(more: Bool) async {
         guard Auth.shared.user != nil else { loaded = true; error = "Sign in to your Compass account to see your notifications."; return }
         if c.uid != Auth.shared.user?.uid { c.items = []; c.next = nil; c.loaded = false; c.uid = Auth.shared.user?.uid }
-        if more && next == nil { return }
+        if more && (next == nil || loading) { return }
         loading = true
         var path = "/v1/notifications"
         if more, let c = next { path += "?cursor=" + (c.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? c) }

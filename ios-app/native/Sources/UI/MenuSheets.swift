@@ -20,8 +20,9 @@ struct ProjectPicker: View {
     @State private var query = ""
     /// the folder opened, as the Library does (owner, Dec 8: the picker looks like the Library, folders with their covers)
     @State private var folder: Col?
-    @State private var naming = false
-    @State private var name = ""
+    /// Create new project makes "Untitled project" at once and picks it (owner, Dec 8: simpler; renamed on its page)
+    @State private var creating = false
+    @State private var createError: String?
     private func canPick(_ c: Col) -> Bool { c.id != exclude && c.id != first?.id && !c.isFolder && !c.isLocalAlbum && c.archived != true && c.co == nil }
     private func byName(_ a: Col, _ b: Col) -> Bool { a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending }
     /// What a folder holds that can be picked, inside folders within it too.
@@ -53,7 +54,10 @@ struct ProjectPicker: View {
             if let f = first, folder == nil, query.isEmpty { PickRow(icon: "arrow.turn.down.right", title: "Here", sub: f.name) { pick(f); dismiss() } }
             if folder == nil, query.isEmpty {
                 ForEach(top.indices, id: \.self) { i in PickRow(icon: top[i].sym, title: top[i].title, sub: nil) { top[i].run(); dismiss() } }
-                if !lib.guest { PickRow(icon: "plus", title: "Create new project", sub: nil) { if let onNew { onNew(); dismiss() } else { name = ""; naming = true } } }
+                if !lib.guest { PickRow(icon: "plus", title: "Create new project", sub: creating ? "Creating…" : nil) { if let onNew { onNew(); dismiss() } else { createNew() } } }
+                if let e = createError {
+                    Text(e).font(.compass(15)).foregroundStyle(t.danger).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 6)
+                }
             }
             ForEach(rows) { c in
                 if c.isFolder {
@@ -67,15 +71,21 @@ struct ProjectPicker: View {
             }
         }
         .menuDetents()
-        .alert("New project", isPresented: $naming) {
-            TextField("Name", text: $name)
-            Button("Cancel", role: .cancel) {}
-            Button("Make project") {
-                let n = name.trimmingCharacters(in: .whitespaces)
-                Task {
-                    guard let id = try? await lib.newProject(name: n.isEmpty ? "New project" : n), let c = lib.col(id) else { return }
-                    pick(c); dismiss()
-                }
+    }
+    /// No name to type first (owner, Dec 8: simpler): "Untitled project" is made and picked; its name is changed on its
+    /// page. A failure says so instead of closing silently.
+    private func createNew() {
+        guard !creating else { return }
+        creating = true; createError = nil
+        Task {
+            do {
+                let id = try await lib.newProject(name: "Untitled project")
+                creating = false
+                guard let c = lib.col(id) else { createError = "The project could not be created. Please try again."; return }
+                pick(c); dismiss()
+            } catch {
+                creating = false
+                createError = FeedAPI.message(error, fallback: "The project could not be created. Please try again.")
             }
         }
     }
@@ -134,26 +144,22 @@ struct FolderPicker: View {
     var done: () -> Void
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
-    @State private var naming = false
-    @State private var name = ""
     var body: some View {
         CompassSheet {
             Text("Move \(col.name) to").font(.compass(23, .heavy)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 8)
-            MenuGroup(rows: [MenuRow(sym: "folder.badge.plus", title: "New folder…") { name = ""; naming = true }])
+            MenuGroup(rows: [MenuRow(sym: "folder.badge.plus", title: "New folder") { newFolder() }])
             MenuGroup(rows: lib.folders.filter { $0.id != col.parent && !Self.within($0.id, col.id, lib) }.map { f in
                 MenuRow(sym: "folder", title: f.name, key: f.id) { send([["op": "moveIntoFolder", "colId": col.id, "folderId": f.id]]) }
             }, divider: false)
         }
         .menuDetents()
-        .alert("New folder", isPresented: $naming) {
-            TextField("Name", text: $name)
-            Button("Cancel", role: .cancel) {}
-            Button("Make folder") {
-                let id = Edits.newId(), n = name.trimmingCharacters(in: .whitespaces)
-                let f: [String: Any] = ["id": id, "name": n.isEmpty ? "New folder" : n, "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]
-                send([["op": "newFolder", "col": f], ["op": "moveIntoFolder", "colId": col.id, "folderId": id]])
-            }
-        }
+    }
+    /// Made at once as "New folder" with this in it; no name to type first (owner, Dec 8: simpler). The folder is renamed
+    /// by tapping its name on its page.
+    private func newFolder() {
+        let id = Edits.newId()
+        let f: [String: Any] = ["id": id, "name": "New folder", "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]
+        send([["op": "newFolder", "col": f], ["op": "moveIntoFolder", "colId": col.id, "folderId": id]])
     }
     /// A folder can't go into itself or into a folder inside it.
     static func within(_ target: String, _ moving: String, _ lib: Library) -> Bool {

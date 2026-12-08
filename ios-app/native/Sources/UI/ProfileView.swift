@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 // MARK: - A profile as the Compass server sends it
 
@@ -91,6 +92,48 @@ struct MyProfile: Codable, Equatable {
         guard let uid = Auth.shared.user?.uid else { return }
         let r: Reply = try await API.call("/v1/me/profile", method: "PUT", body: ["show_collection": on])
         keep(r.profile, uid: uid)
+    }
+
+    /// Change profile fields in place, for example the name (PUT /v1/me/profile {name}).
+    func update(_ fields: [String: Any]) async throws {
+        guard let uid = Auth.shared.user?.uid else { return }
+        let r: Reply = try await API.call("/v1/me/profile", method: "PUT", body: fields)
+        keep(r.profile, uid: uid)
+    }
+
+    /// Claim a username (POST /v1/me/handle {handle}).
+    func setHandle(_ h: String) async throws {
+        _ = try await API.json("/v1/me/handle", body: ["handle": h])
+        await load(force: true)
+    }
+
+    /// A new profile or header picture (POST /v1/me/avatar or /v1/me/banner, the JPEG bytes as the body).
+    func setPicture(_ jpeg: Data, banner: Bool) async throws {
+        _ = try await API.raw(banner ? "/v1/me/banner" : "/v1/me/avatar", method: "POST", contentType: "image/jpeg", bytes: jpeg)
+        await load(force: true)
+    }
+
+    /// A picture cropped to the middle at the shape the server asks for (avatar 400 × 400, header 1500 × 500), as a JPEG
+    /// under its size limit.
+    static func pictureJPEG(_ img: UIImage, banner: Bool) -> Data? {
+        let w: CGFloat = banner ? 1500 : 400
+        let h: CGFloat = banner ? 500 : 400
+        let maxBytes: Int = banner ? 880_000 : 290_000
+        let src: CGSize = img.size
+        guard src.width > 0, src.height > 0 else { return nil }
+        let k: CGFloat = max(w / src.width, h / src.height)
+        let drawn = CGSize(width: src.width * k, height: src.height * k)
+        let origin = CGPoint(x: (w - drawn.width) / 2, y: (h - drawn.height) / 2)
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        let out: UIImage = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: f).image { _ in
+            img.draw(in: CGRect(origin: origin, size: drawn))
+        }
+        var q: CGFloat = 0.85
+        while q > 0.15 {
+            if let d = out.jpegData(compressionQuality: q), d.count <= maxBytes { return d }
+            q -= 0.15
+        }
+        return nil
     }
 
     private func keep(_ p: MyProfile, uid: String) {
@@ -480,9 +523,11 @@ struct DigitalTileView: View {
 
 /// A profile page: yours (`ProfileView()`), or someone else's by username (`ProfileView(handle:)`).
 /// Picture, name, @handle, roles, followers, following and releases, the Digital library (verified albums from the
-/// Compass Store, never projects or local albums), details, and on your own, Sign out.
+/// Compass Store, never projects or local albums) and details. Sign out is in Settings only (owner, Dec 8: simpler).
 /// PLACEHOLDER before 1.0: editing the profile (name, username, picture, bio, roles) is only on the computer and the
 /// phone web app for now; this page shows it and does not change it.
+/// (owner, Dec 8: simpler) Your own name, username (when you have none yet), picture and header picture are now changed in
+/// place here: tap them. The bio, roles and details are still changed on the computer or the phone web app.
 struct ProfileView: View {
     /// Someone else's account id. The Compass server opens other profiles by username only (GET /v1/u/:handle), so a
     /// uid alone is shown as unavailable unless it is your own.
@@ -498,8 +543,17 @@ struct ProfileView: View {
     @ObservedObject private var presence = PresenceStore.shared
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
-    @State private var askSignOut = false
     @State private var tab: ProfileTab = .social
+    // editing your own profile in place (owner, Dec 8: simpler)
+    @State private var renaming = false
+    @State private var nameDraft = ""
+    @State private var choosingHandle = false
+    @State private var handleDraft = ""
+    @State private var picking = false
+    @State private var pickBanner = false
+    @State private var pickItem: PhotosPickerItem?
+    @State private var editBusy = false
+    @State private var editError: String?
 
     // someone else's profile
     @State private var other: MyProfile?
@@ -543,9 +597,11 @@ struct ProfileView: View {
                         Button("Try again") { Task { await reload() } }.buttonStyle(.key)
                     }
                     if let p = profile {
-                        // Two sections (owner): the social profile and the digital library, switched by a pill.
-                        ProfileTabs(tab: $tab)
-                        if tab == .social {
+                        // Two sections (owner): the social profile and the digital library, switched by a pill. Your own
+                        // has no Digital library tab while you own no albums (owner, Dec 8: simpler).
+                        let libraryTab: Bool = !(isMe && lib.owned.isEmpty)
+                        if libraryTab { ProfileTabs(tab: $tab) }
+                        if tab == .social || !libraryTab {
                             HStack(spacing: 22) {
                                 CardStat(value: p.counts.followers, label: p.counts.followers == 1 ? "follower" : "followers")
                                 CardStat(value: p.counts.following, label: "following")
@@ -559,7 +615,6 @@ struct ProfileView: View {
                             digitalLibrary(p)
                         }
                     }
-                    if isMe { signOutKey }
                 }
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 30)
             }
@@ -567,11 +622,21 @@ struct ProfileView: View {
             .scrollContentBackground(.hidden)
             .navigationTitle(isMe ? "Profile" : (profile?.handle).map { "@" + $0 } ?? "Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
-            .confirmationDialog("Sign out of your Compass account?", isPresented: $askSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) { signOut() }
+            .alert("Your name", isPresented: $renaming) {
+                TextField("Name", text: $nameDraft)
                 Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Your library stays in your Compass account. Songs saved on this phone for offline listening stay on this phone.")
+                Button("Save") { saveName() }
+            }
+            .alert("Choose a username", isPresented: $choosingHandle) {
+                TextField("Username", text: $handleDraft).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Cancel", role: .cancel) {}
+                Button("Save") { saveHandle() }
+            } message: { Text("2 to 20 letters, numbers, _ or .") }
+            .photosPicker(isPresented: $picking, selection: $pickItem, matching: .images)
+            .onChange(of: pickItem) { _, item in
+                guard let item else { return }
+                pickItem = nil
+                Task { await savePicture(item, banner: pickBanner) }
             }
         }
         .task(id: (uid ?? "") + "|" + (handle ?? "") + "|" + (auth.user?.uid ?? "")) { await reload() }
@@ -586,20 +651,57 @@ struct ProfileView: View {
                 if let b = MyProfile.link(p?.banner) {
                     Cover(url: b).frame(height: 130).frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contentShape(Rectangle())
+                        .onTapGesture { if isMe { choosePicture(banner: true) } }
+                        .accessibilityAddTraits(isMe ? .isButton : [])
+                        .accessibilityLabel(isMe ? "Header picture. Tap to change it." : "Header picture")
                         .padding(.bottom, 48)
+                } else if isMe && p != nil {
+                    // no header picture yet: tap the empty space to add one
+                    Button { choosePicture(banner: true) } label: {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous).fill(t.panel2)
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(t.line))
+                            .overlay(alignment: .top) {
+                                Label("Add a header picture", systemImage: "photo").font(.compass(15, .bold)).foregroundStyle(t.ink3).padding(.top, 18)
+                            }
+                            .frame(height: 130).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.bottom, 48)
                 }
                 Group {
                     if isMe { ProfileAvatar(size: 96, status: false) }
                     else { Avatar(user: Auth.User(uid: p?.uid ?? "", email: "", name: p?.name.isEmpty == false ? p!.name : (p?.handle ?? "?"), photo: MyProfile.link(p?.avatar)?.absoluteString ?? ""), size: 96) }
                 }
                 .overlay(Circle().stroke(t.panel, lineWidth: 4))
+                .overlay { if editBusy { ProgressView() } }
                 .onlineStatus(isMe ? presence.meOnline : otherOnline, size: 96) // over the ring, as on the desktop
+                .contentShape(Circle())
+                .onTapGesture { if isMe && p != nil { choosePicture(banner: false) } }
+                .accessibilityAddTraits(isMe ? .isButton : [])
+                .accessibilityHint(isMe ? "Changes your profile picture" : "")
             }
             HStack(spacing: 6) {
                 Text(name).font(.compass(26, .bold)).foregroundStyle(t.ink).multilineTextAlignment(.center)
                 if p?.founder == true { FounderSeal(size: 20) } else if p?.verified == true { VerifiedSeal(size: 20) }
             }
-            Text(handleLine(p, loading: loading)).font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+            .contentShape(Rectangle())
+            .onTapGesture { if isMe && p != nil { nameDraft = p?.name ?? ""; renaming = true } }
+            .accessibilityAddTraits(isMe ? .isButton : [])
+            .accessibilityHint(isMe ? "Changes your name" : "")
+            if isMe, let mine = p, (mine.handle ?? "").isEmpty {
+                // no username yet: tap to choose one
+                Button { handleDraft = ""; choosingHandle = true } label: {
+                    Text("Choose a username" + (mine.roleLine.isEmpty ? "" : " · " + mine.roleLine))
+                        .font(.compass(16, .bold)).foregroundStyle(t.accent).multilineTextAlignment(.center)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(handleLine(p, loading: loading)).font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+            }
+            if let e = editError {
+                Text(e).font(.compass(14)).foregroundStyle(t.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
             if let a = p?.artist, !a.isEmpty, a != name {
                 Text("Artist name: " + a).font(.compass(15)).foregroundStyle(t.ink3)
             }
@@ -630,9 +732,9 @@ struct ProfileView: View {
         // PLACEHOLDER before 1.0: GET /v1/tokens sends no release year for an owned album; the tiles show it once it does.
         Group { // the tab names it
             VStack(alignment: .leading, spacing: 12) {
-                if isMe && !p.showCollection {
-                    Text("Only you can see this. Other people see how many albums you own. Change this in Settings.")
-                        .font(.compass(14)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+                if isMe {
+                    // the switch itself, here instead of in Settings (owner, Dec 8: simpler)
+                    PublicLibrarySetting().toggleStyle(.compass).padding(14).slot(14)
                 }
                 if !isMe && (otherHidden || otherLimited) {
                     Text(p.counts.collection == 1 ? "1 verified album. This digital library is not shown publicly."
@@ -644,12 +746,13 @@ struct ProfileView: View {
                 } else {
                     DigitalLibraryGrid(tiles: tiles)
                     if !isMe, otherNext != nil {
-                        Button { Task { await loadMore() } } label: {
-                            Group { if moreLoading { ProgressView() } else { Text("Show more").font(.compass(16, .bold)) } }.frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.key).disabled(moreLoading)
+                        // more albums load as you scroll to the end (owner, Dec 8: simpler)
                         if let e = moreError {
                             Text(e).font(.compass(14)).foregroundStyle(t.danger).fixedSize(horizontal: false, vertical: true)
+                            Button("Try again") { Task { await loadMore() } }.buttonStyle(.key).disabled(moreLoading)
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
+                                .onAppear { Task { await loadMore() } }
                         }
                     }
                 }
@@ -671,23 +774,6 @@ struct ProfileView: View {
             }
             .padding(.horizontal, 14).slot(14)
         }
-    }
-
-    private var signOutKey: some View {
-        VStack(spacing: 10) {
-            Button { askSignOut = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 16, weight: .semibold))
-                    Text("Sign out").font(.compass(17, .bold))
-                }
-                .foregroundStyle(t.danger).frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.key)
-            if let e = auth.user?.email, !e.isEmpty {
-                Text("Signed in as " + e).font(.compass(14)).foregroundStyle(t.ink3).frame(maxWidth: .infinity)
-            }
-        }
-        .padding(.top, 8)
     }
 
     private func details(_ p: MyProfile) -> [(String, String)] {
@@ -765,7 +851,7 @@ struct ProfileView: View {
     }
 
     private func loadMore() async {
-        guard let h = other?.handle ?? wantedHandle, let next = otherNext else { return }
+        guard !moreLoading, let h = other?.handle ?? wantedHandle, let next = otherNext else { return }
         moreLoading = true; moreError = nil; defer { moreLoading = false }
         let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
         let cur = next.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? next
@@ -794,11 +880,46 @@ struct ProfileView: View {
         var next: String?
     }
 
-    private func signOut() {
-        PresenceStore.shared.stop(signedOut: true)
-        ProfileStore.shared.clear()
-        auth.signOut()
-        dismiss()
+    // MARK: editing your own profile in place
+
+    private func saveName() {
+        let n = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, n != store.profile?.name else { return }
+        editBusy = true; editError = nil
+        Task {
+            do { try await store.update(["name": String(n.prefix(50))]) }
+            catch { editError = FeedAPI.message(error, fallback: "The name could not be saved. Please try again.") }
+            editBusy = false
+        }
+    }
+
+    private func saveHandle() {
+        var h = handleDraft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if h.hasPrefix("@") { h.removeFirst() }
+        guard !h.isEmpty else { return }
+        editBusy = true; editError = nil
+        Task {
+            do { try await store.setHandle(h) }
+            catch { editError = FeedAPI.message(error, fallback: "The username could not be saved. Please try again.") }
+            editBusy = false
+        }
+    }
+
+    private func choosePicture(banner: Bool) {
+        guard !editBusy else { return }
+        pickBanner = banner; editError = nil; picking = true
+    }
+
+    private func savePicture(_ item: PhotosPickerItem, banner: Bool) async {
+        editBusy = true; editError = nil
+        defer { editBusy = false }
+        guard let d = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: d),
+              let jpeg = ProfileStore.pictureJPEG(img, banner: banner) else {
+            editError = "That picture could not be read. Please choose another one."
+            return
+        }
+        do { try await store.setPicture(jpeg, banner: banner) }
+        catch { editError = FeedAPI.message(error, fallback: "The picture could not be saved. Please try again.") }
     }
 }
 

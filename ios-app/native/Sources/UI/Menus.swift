@@ -102,48 +102,29 @@ struct TrackMenu: View {
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var moreOpen = false
-    @State private var versions = false
-    @State private var renaming = false
     @State private var name = ""
     @State private var editingTitle = false
     @FocusState private var titleFocus: Bool
-    @State private var exportURL: URL?
     @State private var busy: String?
     @State private var deleting = false
     @State private var moveTo = false
     @State private var moving = false
     @State private var trackScreen = false
     @State private var editor = false
-    @State private var newFolder: String?
     @State private var addTo = false
-    @State private var dupTo = false
     @State private var snippet = false
     @State private var sharing = false
-    @State private var notes = false
     /// Swiping the menu up shows every option (owner, Dec 7); the compact menu opens part way.
     @State private var detent: PresentationDetent = .fraction(0.7)
     /// Screenshots only: open already swiped up.
     var demoMore = false
 
-    /// compacted (owner, Dec 7: "menus are too convoluted on mobile"): Share holds the link, Messages, Snippet
-    /// and Export; the rarer actions fold under More options; the editor, cut on Dec 7, is back under Edit… (owner, Dec 8).
-    /// Built step by step: one long `+` chain is too slow for the type checker.
-    /// The desktop's middle block (trackMenuBase, Cosmo's drift audit, Dec 8): Details, Notes, Share, Status, then Move;
-    /// Duplicate and Add to project stay in view (owner, Dec 7).
+    /// compacted (owner, Dec 7: "menus are too convoluted on mobile"; Dec 8: simpler): Details, Remove from project,
+    /// Delete song. Built step by step: one long `+` chain is too slow for the type checker.
     private var compactRows: [MenuRow] {
-        let written: String? = (tr.lyrics ?? "").isEmpty ? nil : "Written"
-        // Details lives in Track Menu… only (owner, Dec 8; iOS only)
-        var r: [MenuRow] = [MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true }]
-        // Export (owner, Dec 8): the audio file as it is, to any app; Share is the link
-        r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: tr.ext.uppercased()) { export() })
-        if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
-        // Status moved to Track Menu…, under Details (owner, Dec 8; iOS only)
-        // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
-        if (col.map { !$0.isLocalAlbum } ?? false) || isUndes { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
-        if !lib.guest {
-            r.append(MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true })
-            r.append(MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true })
-        }
+        // Details opens the song's own screen (the old Track Menu…): Details & credits, Status, Notes, Export,
+        // Versions / Replace Track, Instrumentals, Alternates and Project files are all there (owner, Dec 8: simpler)
+        var r: [MenuRow] = [MenuRow(sym: "list.bullet.rectangle", title: "Details", chevron: true) { trackScreen = true }]
         // the desktop's Remove from project moves the song to the project's Undesignated (tr-remove); from Undesignated,
         // or from a local album, it leaves. Delete song under it (trashTrack) takes it out of everything.
         if let c0 = col {
@@ -158,20 +139,26 @@ struct TrackMenu: View {
         return r
     }
 
-    /// The desktop's first block: Play, Rename, Play next, Track Menu, the DAW, the source, Versions / Replace Track;
-    /// then Download (iOS only). No Add to queue (owner, Dec 8).
+    /// Play next, Share, Edit, the DAW and the source, Move, Duplicate, Add to project, Download. No Play (tapping the row
+    /// plays) and no Rename (tap the title) (owner, Dec 8: simpler). No Add to queue (owner, Dec 8).
     private var firstRows: [MenuRow] {
-        var r: [MenuRow] = [MenuRow(sym: "play.fill", title: "Play") { Player.shared.play([item]); dismiss() }]
-        if !lib.guest { r.append(MenuRow(sym: "pencil", title: "Rename") { name = tr.title; editingTitle = true; titleFocus = true }) }
-        r.append(MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() })
-        // the desktop's Track Menu… (owner, Dec 7): the song's own screen of folders
-        r.append(MenuRow(sym: "folder", title: "Track Menu…", chevron: true) { trackScreen = true })
+        var r: [MenuRow] = [MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() }]
+        if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
         // the editor is back, simpler (owner, Dec 8)
         if !lib.guest { r.append(MenuRow(sym: "slider.horizontal.3", title: "Edit…") { editor = true }) }
         r += dawRows
         if let s = tr.src { r.append(MenuRow(sym: "link", title: "Open on \(s.name)") { if let u = URL(string: s.url) { UIApplication.shared.open(u) } }) }
-        let vCount: String? = tr.versions.isEmpty ? nil : String(tr.versions.count + 1)
-        r.append(MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions / Replace Track", note: vCount, chevron: true) { versions = true })
+        // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
+        let movable: Bool = (col.map { !$0.isLocalAlbum } ?? false) || isUndes
+        if movable { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
+        if !lib.guest {
+            // Duplicate copies the song in place, in the same project, with one tap; a copy elsewhere is Add to project
+            // (owner, Dec 8: simpler)
+            if let c0 = col {
+                r.append(MenuRow(sym: "plus.square.on.square", title: "Duplicate") { duplicate(into: lib.col(c0.id) ?? c0) })
+            }
+            r.append(MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true })
+        }
         return r + downloadRows
     }
     private var tr: Track { lib.track(track.id) ?? track }
@@ -199,7 +186,14 @@ struct TrackMenu: View {
                     if !(tr.artist.isEmpty && (col?.artistLine ?? "").isEmpty) {
                         Text(tr.artist.isEmpty ? (col?.artistLine ?? "") : tr.artist).font(.compass(14.5)).foregroundStyle(t.ink2).lineLimit(1)
                     }
-                    if !details_.isEmpty { Text(details_).font(.compass(12.5)).foregroundStyle(t.ink3).lineLimit(1) }
+                    // the status at the end of the line: a tap moves it on, Demo › Unmixed › Final (owner, Dec 8: simpler)
+                    HStack(spacing: 4) {
+                        if !details_.isEmpty { Text(details_ + " ·").font(.compass(12.5)).foregroundStyle(t.ink3).lineLimit(1) }
+                        Text(statusName).font(.compass(12.5, .bold)).foregroundStyle(t.accent).lineLimit(1)
+                            .contentShape(Rectangle())
+                            .onTapGesture { Haptic.tick(); cycleStatus() }
+                            .accessibilityAddTraits(.isButton).accessibilityLabel("Status: \(statusName)").accessibilityHint("Changes the status")
+                    }
                 }
                 Spacer(minLength: 0)
             }.padding(.horizontal, 12).padding(.bottom, 10)
@@ -216,8 +210,6 @@ struct TrackMenu: View {
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .fullScreenCover(isPresented: $editor) { EditorView(track: tr, col: col) }
         .sheet(isPresented: $trackScreen) { TrackMenuScreen(track: tr, col: col).compassSheet().menuDetents() }
-        .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
-        .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col), extras: [
             ("scissors", "Snippet…", { after { snippet = true } })]).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
@@ -229,26 +221,10 @@ struct TrackMenu: View {
                     moving = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { moveTo = true } }]), divider: !folderRows.isEmpty)
                 if !folderRows.isEmpty { MenuGroup(rows: folderRows, divider: false) }
             }.menuDetents()
-            .alert("New folder", isPresented: Binding(get: { newFolder != nil }, set: { if !$0 { newFolder = nil } })) {
-                TextField("Name", text: Binding(get: { newFolder ?? "" }, set: { newFolder = $0 }))
-                Button("Create") {
-                    let n = String((newFolder ?? "").trimmingCharacters(in: .whitespaces).prefix(120)), id = tr.id
-                    Task { await lib.apply(["op": "newCutFolder", "folderId": Edits.newId(), "name": n.isEmpty ? "New folder" : n, "trackIds": [id], "at": Int(Date().timeIntervalSince1970 * 1000)]); dismiss() }
-                    newFolder = nil
-                }
-                Button("Cancel", role: .cancel) { newFolder = nil }
-            }
         }
-        .sheet(isPresented: $dupTo) { ProjectPicker(title: "Duplicate \(tr.title) into", first: col) { o in duplicate(into: o) }.compassSheet() }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
             guard let c = col else { return }
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load(); dismiss() } }.compassSheet() }
-        .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
-        .alert("Rename", isPresented: $renaming) {
-            TextField("Title", text: $name)
-            Button("Save") { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { Task { await lib.apply(["op": "renameTrack", "trackId": tr.id, "title": n]) } } }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
     /// Opens the song's DAW project on the account's computer (Compass Connect, as the phone web app).
@@ -272,16 +248,18 @@ struct TrackMenu: View {
         if tr.dur > 0 { c.append(clock(tr.dur)) }
         if let k = tr.key, !k.isEmpty { c.append(k) }
         if let b = tr.bpm, b > 0 { c.append("\(Int(b.rounded())) BPM") }
-        if let s = tr.status { c.append(s.capitalized) }
+        // the status is shown on its own after this line, as a key (statusName)
         return c.joined(separator: " · ")
     }
+    /// The song's status as the header shows it; a song with none counts as a Demo (as cycleStatus does).
+    private var statusName: String { (tr.status ?? "demo").capitalized }
     /// Open in <DAW> on the computer (Compass Connect): not without an account.
     /// Closes the share window, then does `f` (a second window cannot open over one that is closing).
     private func after(_ f: @escaping () -> Void) { sharing = false; Task { try? await Task.sleep(for: .milliseconds(450)); f() } }
     private var dawRows: [MenuRow] {
         guard !lib.guest else { return [] }
-        // always there (owner, Dec 7): a song with no linked project says how to link one
-        guard let d = tr.daw else { return [MenuRow(sym: "desktopcomputer", title: "Open in FL Studio", img: "daw-fl", note: "Link a project on your computer") {}] }
+        // only for a song with a linked project (owner, Dec 8: simpler; the row that only said how to link one is gone)
+        guard let d = tr.daw else { return [] }
         return [MenuRow(sym: "desktopcomputer", title: "Open in \(d.name)", img: "daw-" + d.id, note: "On your computer") { openDAW(d) }]
     }
     /// Already downloaded: no Download row (owner); the badge on the title says it is on the phone. Without an account, or
@@ -290,8 +268,6 @@ struct TrackMenu: View {
         if lib.guest || offline.has(tr.fileKey) || LocalMigration.isOnThisPhone(tr.fileKey) { return [] }
         return [MenuRow(sym: "arrow.down.circle", title: offline.busy.contains(tr.fileKey) ? "Downloading…" : "Download") { download() }]
     }
-    /// Share (a cloud feature): not without an account.
-    private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }] }
     /// Where the song can go in its project, from where it is now (desktop trackMenuBase `place`): the tracklist (or one
     /// of its discs), Undesignated, Instrumentals, Alternates. Shown in the Move sheet with Another project….
     /// On no project's tracklist: Undesignated, where its song folders are.
@@ -303,7 +279,9 @@ struct TrackMenu: View {
         func go(_ op: [String: Any]) { Task { await lib.apply(op); dismiss() } }
         var r = dirs.filter { $0.id != mine?.id }.map { f in MenuRow(sym: "folder", title: "Move to " + f.name) { go(["op": "moveToCutFolder", "trackId": id, "folderId": f.id]) } }
         if let m = mine { r.append(MenuRow(sym: "folder.badge.minus", title: "Out of " + m.name) { go(["op": "moveToCutFolder", "trackId": id]) }) }
-        r.append(MenuRow(sym: "folder.badge.plus", title: "New folder…") { newFolder = "" })
+        // made at once as "New folder", with this song in it; no name to type first (owner, Dec 8: simpler)
+        r.append(MenuRow(sym: "folder.badge.plus", title: "New folder") {
+            go(["op": "newCutFolder", "folderId": Edits.newId(), "name": "New folder", "trackIds": [id], "at": Int(Date().timeIntervalSince1970 * 1000)]) })
         return r
     }
     private var placeRows: [MenuRow] {
@@ -350,14 +328,6 @@ struct TrackMenu: View {
         Task { await lib.apply(["op": "setTrackMeta", "trackId": tr.id, "fields": ["status": order[(cur + 1) % 3]]]) }
     }
     private func download() { Task { busy = "Downloading…"; if let u = try? await item.resolve() { try? await offline.save(tr.fileKey, from: u) }; busy = nil } }
-    private func export() {
-        Task {
-            busy = "Preparing the file…"
-            // the original file (not the streaming copy); a failure keeps its message on screen
-            guard let u = await FileExport.song(tr) else { busy = "The file could not be downloaded."; return }
-            exportURL = u; busy = nil
-        }
-    }
     private func duplicate(into o: Col) {
         Task {
             busy = "Duplicating \(tr.title)…"
@@ -524,8 +494,8 @@ struct OwnedSongMenu: View {
                 MenuRow(sym: "arrow.down.circle", title: "Download") { Task { if let u = try? await it.resolve() { try? await offline.save(key, from: u) } } }]) + [
                 MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([it]); dismiss() },
                 MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([it]); dismiss() },
-                MenuRow(sym: "bubble.left.and.bubble.right", title: "Send a preview in Messages") { sending = true }])
-            MenuGroup(rows: [MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Change version", soon: true), MenuRow(sym: "info.circle", title: "Details", soon: true)])
+                MenuRow(sym: "bubble.left.and.bubble.right", title: "Send a preview in Messages") { sending = true }], divider: false)
+            // Change version and Details are hidden until they work (owner, Dec 8: simpler)
         }.presentationDetents([.medium, .large])
         .sheet(isPresented: $sending) { SendInMessagesSheet(text: "", what: "a preview of " + o.songTitle(file), preview: (o, n, file)).compassSheet() }
     }
@@ -570,16 +540,12 @@ struct AlbumMenu: View {
     @EnvironmentObject private var offline: Offline
     @Environment(\.dismiss) private var dismiss
     @State private var details = false
-    @State private var confirmDelete = false
     @State private var renaming = false
     @State private var newName = ""
-    @State private var confirmDisband = false
     @State private var pRename = false
     @State private var pName = ""
     @State private var pFolder: Col?
     @State private var confirmUndes = false
-    @State private var pShare: Col?
-    @State private var pPost: Col?
     @State private var pSettings: Col?
     @State private var pPublish: Col?
     var body: some View {
@@ -587,30 +553,24 @@ struct AlbumMenu: View {
             switch ref {
             case .folder(let id):
                 if let f = lib.col(id) {
-                    // the desktop's folder menu (owner): rename, share, pin, move, empty, delete
+                    // the desktop's folder menu (owner): rename, pin, move, ungroup. Share folder is hidden until it works
+                    // (owner, Dec 8: simpler)
                     Text(f.name).font(.compass(23, .heavy))
                     MenuGroup(rows: [
                         MenuRow(sym: "pencil", title: "Rename folder") { newName = f.name; renaming = true },
-                        MenuRow(sym: "link", title: "Share folder", soon: true),
                         MenuRow(sym: f.pinned == true ? "pin.slash" : "pin", title: f.pinned == true ? "Unpin folder" : "Pin folder") {
                             Task { await lib.apply(["op": "pinProject", "colId": id, "on": f.pinned != true]); dismiss() } },
-                        MenuRow(sym: "folder", title: "Move folder…", chevron: true) { pFolder = f },
-                        MenuRow(sym: "folder", title: "Empty folder", off: lib.kids(of: f).isEmpty) {
-                            let ops = lib.kids(of: f).map { ["op": "moveOutOfFolder", "colId": $0.id] as [String: Any] }
-                            Task { await lib.apply(ops); dismiss() } }])
+                        MenuRow(sym: "folder", title: "Move folder…", chevron: true) { pFolder = f }])
                     // inside another folder: back out to it (desktop "Move out of <parent>")
                     if let p = lib.folders.first(where: { $0.kids.contains(id) }) {
                         MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Move out of " + p.name) {
                             Task { await lib.apply(["op": "moveOutOfFolder", "colId": id]); dismiss() } }])
                     }
-                    // Disband only (owner, Dec 7): a folder is never deleted with its content; its projects go back to the shelf
-                    MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Disband folder…") { confirmDisband = true }])
-                        .confirmationDialog("Disband \(f.name)?", isPresented: $confirmDisband, titleVisibility: .visible) {
-                            Button("Disband folder") {
-                                Task { await lib.apply(["op": "disbandFolder", "folderId": id]); dismiss() }
-                            }
-                            Button("Cancel", role: .cancel) {}
-                        } message: { Text("Its projects go back to your Library. Nothing in it is deleted.") }
+                    // Ungroup (owner, Dec 8: simpler; Empty folder and Disband folder in one): its projects go back to
+                    // the shelf and the folder goes. Nothing is deleted, so no question first. A folder is never deleted
+                    // with its content (owner, Dec 7).
+                    MenuGroup(rows: [MenuRow(sym: "folder.badge.minus", title: "Ungroup") {
+                        Task { await lib.apply(["op": "disbandFolder", "folderId": id]); dismiss() } }], divider: false)
                         .alert("Rename folder", isPresented: $renaming) {
                             TextField("Name", text: $newName)
                             Button("Cancel", role: .cancel) {}
@@ -627,48 +587,36 @@ struct AlbumMenu: View {
                     MenuRow(sym: "shuffle", title: "Shuffle") { PlayActions.play(owned: o, shuffle: true); dismiss() },
                     MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue(PlayActions.items(owned: o)); dismiss() }]
                     + (PlayActions.items(owned: o).indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) } ? [] : [MenuRow(sym: "arrow.down.circle", title: "Download") { let L = PlayActions.items(owned: o); Task { for (i, it) in L.enumerated() { let k = Offline.ownedKey(o, n: i); if !offline.has(k), let u = try? await it.resolve() { try? await offline.save(k, from: u) } } } }]))
-                MenuGroup(rows: [MenuRow(sym: "info.circle", title: "Album details") { details = true }, MenuRow(sym: "clock.arrow.circlepath", title: "Ownership & history", soon: true)])
+                // Ownership & history is hidden until it works (owner, Dec 8: simpler)
+                MenuGroup(rows: [MenuRow(sym: "info.circle", title: "Album details") { details = true }], divider: false)
             case .col(let id):
                 if let c = lib.col(id) {
                     Text(c.name).font(.compass(23, .heavy))
-                    // the web app's project menu (owner: everything the phone web app has): rename, duplicate, folders, Undesignated
-                    MenuGroup(rows: manageRows(c))
-                    // Without an account: no Insights, Comments, profile, sharing, collaboration or distribution (all cloud)
-                    MenuGroup(rows: lib.guest ? [MenuRow(sym: "note.text", title: "Notes", soon: true)] : [
-                        MenuRow(sym: "chart.bar", title: "Insights", soon: true),
-                        MenuRow(sym: "note.text", title: "Notes", soon: true),
-                        MenuRow(sym: "bubble.left", title: "Comments", soon: true)])
-                    if !lib.guest {
-                        MenuGroup(rows: [
-                            MenuRow(sym: "person.crop.circle", title: "Post to feed") { pPost = c },
-                            MenuRow(sym: "square.and.arrow.up", title: "Share…", off: c.isLocalAlbum && c.verified) { pShare = c },
-                        ] + (Self.canPublish(c) ? [
-                            // Publish (moved here from the album page's key, owner): it makes a local album
-                            MenuRow(sym: "arrow.up.circle", title: "Publish…", note: busy) { pPublish = c },
-                        ] : []) + [
-                            MenuRow(sym: "person.2", title: "Collaborate", chevron: true, soon: true)])
+                    // (owner, Dec 8: simpler) only what the small menu does not have: no rows that are not available yet
+                    // (Insights, Notes, Comments, Collaborate, Distribute, Sort, Edit 3D cover), no Post to feed, and none
+                    // the small menu already has (Share, Add to queue, Pin, Move, Duplicate, Delete)
+                    let manage: [MenuRow] = manageRows(c)
+                    if !manage.isEmpty { MenuGroup(rows: manage) }
+                    if !lib.guest && Self.canPublish(c) {
+                        // Publish (moved here from the album page's key, owner): it makes a local album
+                        MenuGroup(rows: [MenuRow(sym: "arrow.up.circle", title: "Publish…", note: busy) { pPublish = c }])
                     }
                     MenuGroup(rows: arrangeRows(c))
-                    MenuGroup(rows: (lib.guest || lib.tracks(of: c).allSatisfy { offline.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) } ? [] : [
-                        MenuRow(sym: "arrow.down.circle", title: "Download") { Task { let L = await PlayActions.items(col: c); for (tr, it) in zip(lib.tracks(of: c), L) where !offline.has(tr.fileKey) { if let u = try? await it.resolve() { try? await offline.save(tr.fileKey, from: u) } } } }]) + [
-                        MenuRow(sym: "text.badge.plus", title: "Add to queue") { Task { Player.shared.addToQueue(await PlayActions.items(col: c)); dismiss() } },
-                        MenuRow(sym: "info.circle", title: c.isLocalAlbum ? "Album details" : "Project details") { details = true }])
                     if c.isQuickAlbum && c.archived != true {
                         // a quick album: back to a project to change it any way you like (owner)
                         MenuGroup(rows: [MenuRow(sym: "square.stack", title: "Convert to project", note: busy) { toProject(c) }])
                     } else if c.isLocalAlbum && c.archived != true && !lib.guest {
                         MenuGroup(rows: [MenuRow(sym: "arrow.uturn.backward", title: "Unpublish", note: busy) { unpublish(c) }])
                     }
-                    MenuGroup(rows: [MenuRow(sym: "trash", title: c.isLocalAlbum ? "Delete album" : "Delete project", danger: true) { confirmDelete = true }])
+                    MenuGroup(rows: downloadRows(c) + [
+                        MenuRow(sym: "info.circle", title: c.isLocalAlbum ? "Album details" : "Project details") { details = true }], divider: false)
                 }
             }
         }
         .presentationDetents([.large])
         .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
         .sheet(item: $pFolder) { c in FolderPicker(col: c) { dismiss() }.compassSheet() }
-        .sheet(item: $pShare) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
         .sheet(item: $pSettings) { c in ProjectSettingsSheet(id: c.id).compassSheet() }
-        .sheet(item: $pPost) { c in FeedComposer(onPosted: { _ in }, draftCol: c).compassSheet() }
         .sheet(item: $pPublish) { c in PublishSheet(project: c) { publish(c) }.compassSheet() }
         .alert("Rename", isPresented: $pRename) {
             TextField("Name", text: $pName)
@@ -678,24 +626,19 @@ struct AlbumMenu: View {
         .confirmationDialog("Move to Undesignated?", isPresented: $confirmUndes, titleVisibility: .visible) {
             Button("Move to Undesignated") { if case .col(let id) = ref, let c = lib.col(id) { moveToUndes(c) } }
         } message: { Text("Its songs go into a Library › Undesignated folder, and the project is archived as it is.") }
-        .confirmationDialog(lib.guest ? "Delete this from this iPhone? It cannot be undone." : "Delete this from your library on every device?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if case .col(let id) = ref { Task { await lib.apply(["op": "deleteProject", "colId": id]); dismiss() } } }
-        }
     }
 }
 
 extension AlbumMenu {
-    /// Rename, Duplicate, Move to folder, Move to Undesignated (the web's phoneProjMenu / edProjMenu).
+    /// Project settings and Move to Undesignated (the web's phoneProjMenu / edProjMenu). A project is renamed by tapping
+    /// its name on its page, so Rename is here for a local album only; Duplicate and Move to folder are in the small menu
+    /// (owner, Dec 8: simpler).
     func manageRows(_ c: Col) -> [MenuRow] {
         guard c.co == nil, c.archived != true else { return [] }
-        var r = [MenuRow(sym: "pencil", title: "Rename") { pName = c.name; pRename = true }]
-        if !lib.guest {
-            r.append(MenuRow(sym: "plus.square.on.square", title: c.isLocalAlbum ? "Duplicate album" : "Duplicate project") {
-                Task { await lib.apply(["op": "duplicateProject", "colId": c.id, "newId": Edits.newId()]); await lib.load(); dismiss() } })
-        }
+        var r: [MenuRow] = []
+        if c.isLocalAlbum { r.append(MenuRow(sym: "pencil", title: "Rename") { pName = c.name; pRename = true }) }
         if !c.isLocalAlbum {
             r.append(MenuRow(sym: "gearshape", title: "Project settings", chevron: true) { pSettings = c })
-            r.append(MenuRow(sym: "folder", title: "Move to folder…", chevron: true) { pFolder = c })
             if !lib.guest && !(c.tracks.isEmpty && c.cuts.isEmpty) {
                 r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated…") { confirmUndes = true })
             }
@@ -709,10 +652,10 @@ extension AlbumMenu {
             await lib.load(); dismiss()
         }
     }
-    /// Distribute, pin, sort and the cover. Without an account no Distribute and no 3D cover (both are cloud features).
+    /// Out of its folder, Archive, and the cover. Distribute, Sort and Edit 3D cover are hidden until they work, and Pin is
+    /// in the small menu (owner, Dec 8: simpler).
     func arrangeRows(_ c: Col) -> [MenuRow] {
         var rows: [MenuRow] = []
-        if !lib.guest { rows.append(MenuRow(sym: "dot.radiowaves.left.and.right", title: "Distribute", chevron: true, soon: true)) }
         // in a folder: take it out (owner: "3 dots for projects so I can remove them from folders")
         if let f = lib.folders.first(where: { $0.kids.contains(c.id) }) ?? (c.parent.flatMap { lib.col($0) }) {
             rows.append(MenuRow(sym: "folder.badge.minus", title: "Remove from " + f.name) {
@@ -721,9 +664,6 @@ extension AlbumMenu {
         // Archive (owner): any project or album goes to Archived as it is, and comes back from there
         rows.append(MenuRow(sym: c.archived == true ? "tray.and.arrow.up" : "archivebox", title: c.archived == true ? "Restore from Archived" : "Archive") {
             Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": c.archived != true]) } })
-        rows.append(MenuRow(sym: c.pinned == true ? "pin.slash" : "pin", title: c.pinned == true ? "Unpin" : "Pin to the top") {
-            Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } })
-        rows.append(MenuRow(sym: "arrow.up.arrow.down", title: "Sort", chevron: true, soon: true))
         // the Library card follows the Library's cover setting unless this page turns that off; then it shows this page's
         // own choice (owner, Dec 7)
         let tid = ref.id, own = CoverPrefs.shared.tileOwn(tid)
@@ -736,13 +676,21 @@ extension AlbumMenu {
         rows.append(MenuRow(sym: "opticaldisc", title: "Cover", note: mine ? name(cur) : "Global (" + name(cp.global) + ")",
             choices: [("Use global", !mine, { UserDefaults.standard.set(false, forKey: "cover.own." + cid); cp.setTileOwn(cid, false); lib.objectWillChange.send() })]
                 + CoverPrefs.choices.map { m in (name(m), mine && cur == m, { cp.setOwn(cid, m); lib.objectWillChange.send() }) }))
-        if !lib.guest {
-            // 3D editing comes later (owner); a quick album has to become a project first
-            rows.append(c.isQuickAlbum
-                ? MenuRow(sym: "cube", title: "Edit 3D cover", note: "Convert to project first", off: true)
-                : MenuRow(sym: "cube", title: "Edit 3D cover", soon: true))
-        }
         return rows
+    }
+    /// Download, while a song of it is not on this iPhone yet (not without an account).
+    func downloadRows(_ c: Col) -> [MenuRow] {
+        let songs: [Track] = lib.tracks(of: c)
+        let here: Bool = songs.allSatisfy { offline.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) }
+        if lib.guest || here { return [] }
+        return [MenuRow(sym: "arrow.down.circle", title: "Download") {
+            Task {
+                let L = await PlayActions.items(col: c)
+                for (tr, it) in zip(lib.tracks(of: c), L) where !offline.has(tr.fileKey) {
+                    if let u = try? await it.resolve() { try? await offline.save(tr.fileKey, from: u) }
+                }
+            }
+        }]
     }
     /// A project of your own (not an album, a folder, a collab, an archived project or Converted by Compass).
     static func canPublish(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.co == nil && c.archived != true && c.name != Library.convertedName }

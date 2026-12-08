@@ -39,7 +39,11 @@ struct MessagesView: View {
             }
         }
         // swipe right from anywhere: a chat goes back to the list, the list closes Messages (owner)
-        .swipeOut { if store.open != nil { withAnimation(.spring(duration: 0.3)) { store.open = nil } } else { close() } }
+        .swipeOut {
+            if store.open != nil { withAnimation(.spring(duration: 0.3)) { store.open = nil } }
+            else if store.box == .requests { withAnimation(.spring(duration: 0.3)) { store.box = .inbox } }
+            else { close() }
+        }
         .font(.compass(17))
         .foregroundStyle(t.ink)
         .task { await store.start() }
@@ -292,7 +296,8 @@ struct MsgThread: Equatable {
             serverIdentity = r.identity
             skeys = MsgVault.senderKeys(uid: uid)
             if let k = UserDefaults.standard.array(forKey: "msg.e2e." + uid) as? [String] { e2eSeen = Set(k) }
-            guard let server = r.identity else { stage = .new; return }
+            // first run: turn messages on at once, no setup screen; the PIN stays optional (owner, Dec 8: simpler)
+            guard let server = r.identity else { await setup(); return }
             if let local = MsgVault.load(uid: uid), local.identity.pub.same(server) {
                 identity = local.identity; device = local.device
                 try await registerDevice()
@@ -858,8 +863,31 @@ private struct ChatListView: View {
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
 
-            Segmented(items: [(MessagesStore.Box.inbox, "Chats"), (MessagesStore.Box.requests, store.requestCount > 0 ? "Requests (\(store.requestCount))" : "Requests")], value: $store.box)
+            // no Chats/Requests switch: a row only when requests wait (owner, Dec 8: simpler)
+            if store.box == .requests {
+                Button { withAnimation(.spring(duration: 0.3)) { store.box = .inbox } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold))
+                        Text("Message requests").font(.compass(18, .bold))
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 8).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Back to Chats")
+                .padding(.bottom, 6)
+            } else if store.requestCount > 0 {
+                Button { withAnimation(.spring(duration: 0.3)) { store.box = .requests } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "tray").font(.system(size: 18, weight: .semibold)).foregroundStyle(t.ink2)
+                        Text("Message requests (\(store.requestCount))").font(.compass(17, .bold)).foregroundStyle(t.ink)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(t.ink3)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 12).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).island(14)
                 .padding(.horizontal, 16).padding(.bottom, 10)
+            }
 
             if let b = store.banned {
                 Text(b).font(.compass(15)).foregroundStyle(t.ink2).padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -880,6 +908,13 @@ private struct ChatListView: View {
                     Text(store.box == .inbox ? "Start one with New message. Messages are end-to-end encrypted: only you and the people you talk to can read them."
                          : "Messages from people you do not follow arrive here first.")
                         .font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center).padding(.horizontal, 36)
+                    if store.box == .inbox && !store.hasPin {
+                        Button(action: setPin) {
+                            Text("Optional: set a messages PIN to read your chats on your other devices.")
+                                .font(.compass(15, .bold)).foregroundStyle(t.accent).multilineTextAlignment(.center)
+                        }
+                        .buttonStyle(.plain).padding(.horizontal, 36).padding(.top, 4)
+                    }
                 }
                 Spacer()
             } else {
@@ -1117,7 +1152,9 @@ private struct ConversationView: View {
             if !Library.shared.cloud.tracks.isEmpty {
                 Button { songsOpen = true } label: { Label("A song from your Library", systemImage: "music.note") }
             }
-            Button { pollOpen = true } label: { Label("Poll", systemImage: "chart.bar.xaxis") }
+            if chat?.kind != "dm" && chat?.kind != "self" { // a poll needs a group (owner, Dec 8: simpler)
+                Button { pollOpen = true } label: { Label("Poll", systemImage: "chart.bar.xaxis") }
+            }
         } label: { Image(systemName: "plus").font(.system(size: 19, weight: .bold)) }
             .buttonStyle(.key(44))
             .disabled(store.banned != nil)
@@ -1228,13 +1265,17 @@ private struct Bubble: View {
                 .padding(.horizontal, 13).padding(.vertical, 9)
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(mine ? t.sel : t.panel2))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(t.line, lineWidth: 1))
+                // double-tap a message to heart it (owner, Dec 8: simpler)
+                .onTapGesture(count: 2) { heart(p) }
                 .contextMenu {
                     if !p.deleted && !p.bad && chat?.state != "request" {
-                        Menu {
+                        // the emoji in one row at the top of the hold menu: one tap
+                        ControlGroup {
                             ForEach(MessagesStore.reactionEmoji, id: \.self) { e in
-                                Button(e) { react(e) }
+                                Button { react(e) } label: { Text(e) }
                             }
-                        } label: { Label("React", systemImage: "face.smiling") }
+                        }
+                        .controlGroupStyle(.palette)
                     }
                     if !p.text.isEmpty { Button { UIPasteboard.general.string = p.text } label: { Label("Copy", systemImage: "doc.on.doc") } }
                     if let ref = p.img, let img = store.images[ref.id] {
@@ -1248,6 +1289,15 @@ private struct Bubble: View {
             if !mine { Spacer(minLength: 48) }
         }
         .fullScreenCover(isPresented: Binding(get: { viewing != nil }, set: { if !$0 { viewing = nil } })) { if let img = viewing { MsgImageViewer(image: img) } }
+    }
+
+    /// Double-tap: adds a heart (never takes one away).
+    private func heart(_ p: MsgPlain) {
+        guard !p.deleted && !p.bad && chat?.state != "request" else { return }
+        let had: Bool = reactions.contains { $0.e == "❤️" && $0.who.contains(store.me) }
+        if had { return }
+        Haptic.tick()
+        react("❤️")
     }
 
     private func react(_ e: String) {
@@ -1390,7 +1440,7 @@ private struct MessagesPinSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
     @State private var a = ""
-    @State private var b = ""
+    @State private var show = false
     @State private var busy = false
     @State private var error: String?
 
@@ -1403,10 +1453,16 @@ private struct MessagesPinSheet: View {
             }
             Text("Use 4 to 12 digits. You will need this PIN to read your messages on another phone or computer. Compass cannot recover it.")
                 .font(.compass(16)).foregroundStyle(t.ink2)
-            SecureField("PIN", text: $a).font(.compass(19)).keyboardType(.numberPad).textContentType(.newPassword)
-                .padding(.vertical, 12).padding(.horizontal, 16).slot()
-            SecureField("PIN again", text: $b).font(.compass(19)).keyboardType(.numberPad).textContentType(.newPassword)
-                .padding(.vertical, 12).padding(.horizontal, 16).slot()
+            // one field with a show/hide eye instead of typing it twice (owner, Dec 8: simpler)
+            HStack(spacing: 10) {
+                Group {
+                    if show { TextField("PIN", text: $a) } else { SecureField("PIN", text: $a) }
+                }
+                .font(.compass(19)).keyboardType(.numberPad).textContentType(.newPassword)
+                Button { show.toggle() } label: { Image(systemName: show ? "eye.slash" : "eye").font(.system(size: 17, weight: .semibold)).foregroundStyle(t.ink2) }
+                    .buttonStyle(.plain).accessibilityLabel(show ? "Hide the PIN" : "Show the PIN")
+            }
+            .padding(.vertical, 12).padding(.horizontal, 16).slot()
             if let e = error { Text(e).font(.compass(15)).foregroundStyle(t.danger) }
             Button(busy ? "Saving…" : "Save PIN", action: save).buttonStyle(.silver).frame(maxWidth: .infinity).disabled(busy)
             Spacer()
@@ -1417,7 +1473,6 @@ private struct MessagesPinSheet: View {
 
     private func save() {
         guard a.range(of: "^[0-9]{4,12}$", options: .regularExpression) != nil else { error = "Use 4 to 12 digits."; return }
-        guard a == b else { error = "The two PINs are not the same."; return }
         busy = true; error = nil
         Task {
             do { try await store.setPin(a); dismiss() }
@@ -1441,6 +1496,29 @@ private struct NewMessageSheet: View {
 
     struct Card: Decodable, Identifiable { var handle: String?; var name: String?; var avatar: String?; var me: Bool?; var friend: Bool?; var followsYou: Bool?; var id: String { handle ?? "" } }
     private struct Reply: Decodable { var users: [Card]? }
+    private struct FriendsReply: Decodable { var friends: [Card]? }
+    @State private var friends: [Card] = []
+
+    /// Before anything is typed (owner, Dec 8: simpler): the people of your recent one-to-one chats, then your friends,
+    /// so a chat starts in one tap.
+    private var suggested: [Card] {
+        var out: [Card] = []
+        var seen: Set<String> = []
+        for c in store.chats where c.kind == "dm" {
+            guard let h = store.other(c)?.handle, !h.isEmpty, !seen.contains(h.lowercased()) else { continue }
+            seen.insert(h.lowercased())
+            let p: MsgPerson? = store.people[h]
+            out.append(Card(handle: h, name: p?.name, avatar: p?.avatar, me: nil, friend: nil, followsYou: nil))
+        }
+        for f in friends {
+            guard let h = f.handle, !h.isEmpty, f.me != true, !seen.contains(h.lowercased()) else { continue }
+            seen.insert(h.lowercased())
+            var g = f
+            g.friend = true
+            out.append(g)
+        }
+        return Array(out.prefix(30))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1471,7 +1549,9 @@ private struct NewMessageSheet: View {
                             }.padding(.vertical, 8).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
-                    ForEach(results.filter { $0.me != true && ($0.handle ?? "").isEmpty == false }.prefix(8)) { c in
+                    let typed: Bool = !query.trimmingCharacters(in: .whitespaces).isEmpty
+                    let shown: [Card] = typed ? Array(results.filter { $0.me != true && ($0.handle ?? "").isEmpty == false }.prefix(8)) : suggested
+                    ForEach(shown) { c in
                         Button { pick(c.handle ?? "") } label: {
                             HStack(spacing: 12) {
                                 Avatar(user: Auth.User(uid: "", email: "", name: (c.name?.isEmpty == false ? c.name : c.handle) ?? "?", photo: c.avatar.map { API.url($0).absoluteString } ?? ""), size: 44)
@@ -1492,8 +1572,14 @@ private struct NewMessageSheet: View {
         }
         .padding(20)
         .presentationDetents([.large])
-        .onAppear { focused = true }
+        // the list shows at once; the keyboard waits for a tap in the search field
+        .task { await loadFriends() }
         .task(id: query) { await search() }
+    }
+
+    private func loadFriends() async {
+        guard let r = try? await API.call("/v1/me/friends", as: FriendsReply.self) else { return }
+        friends = r.friends ?? []
     }
 
     private func search() async {
@@ -1523,6 +1609,11 @@ private struct NewMessageSheet: View {
     }
 
     private func pick(_ handle: String) {
+        // a chat with this person already: open it at once
+        let h = handle.lowercased()
+        if let c = store.chats.first(where: { $0.kind == "dm" && (store.other($0)?.handle ?? "").lowercased() == h }) {
+            dismiss(); store.openChat(c.id); return
+        }
         busy = true; error = nil
         Task {
             do { let id = try await store.startChat(with: handle); dismiss(); store.openChat(id) }

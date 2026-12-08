@@ -3,7 +3,8 @@ import SwiftUI
 /// Shown while no one is signed in (CompassApp). The Compass logo and the app's name at the top, then the one way in that
 /// Compass accounts have on the phone: Google (Auth.signIn, the same sign-in as the phone web app and the desktop).
 /// There is no email and password sign-in and no Sign in with Apple on the Compass server, so neither is offered here.
-/// Under it, "Use without an account" (Auth.useWithoutAccount): the library stays on this iPhone (LocalLibrary).
+/// Under it, "Use without an account" (Auth.useWithoutAccount): the library stays on this iPhone (LocalLibrary). A build
+/// without sign-in set up (Config.signInReady) shows only that, and the copy is one short line (owner, Dec 8: simpler).
 struct SignInView: View {
     @EnvironmentObject private var auth: Auth
     @Environment(\.theme) private var t
@@ -21,30 +22,36 @@ struct SignInView: View {
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
                         .padding(.top, 22)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Sign in with your Compass account to see your library, your projects and your digital albums.")
+                    Text(Config.signInReady ? "Sign in to keep your music in your Compass account." : "Your music stays on this iPhone.")
                         .font(.compass(17)).foregroundStyle(t.ink2)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 10).padding(.horizontal, 12)
 
                     VStack(spacing: 14) {
-                        Button { auth.signIn() } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: "person.crop.circle.fill").font(.system(size: 20, weight: .semibold))
-                                Text("Sign in with Google").font(.compass(18, .bold))
+                        // only when this build can sign in (Auth.signIn checks the same)
+                        if Config.signInReady {
+                            Button { auth.signIn() } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "person.crop.circle.fill").font(.system(size: 20, weight: .semibold))
+                                    Text("Sign in with Google").font(.compass(18, .bold))
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 54)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 54)
-                        }
-                        .buttonStyle(.silver)
+                            .buttonStyle(.silver)
 
-                        // Use without an account (owner): basic management on this iPhone, no cloud features
-                        Button { auth.useWithoutAccount() } label: {
-                            Text("Use without an account").font(.compass(17, .bold))
-                                .frame(maxWidth: .infinity, minHeight: 50)
+                            // Use without an account (owner): basic management on this iPhone, no cloud features
+                            Button { auth.useWithoutAccount() } label: {
+                                Text("Use without an account").font(.compass(17, .bold))
+                                    .frame(maxWidth: .infinity, minHeight: 50)
+                            }
+                            .buttonStyle(.key)
+                        } else {
+                            Button { auth.useWithoutAccount() } label: {
+                                Text("Start").font(.compass(18, .bold))
+                                    .frame(maxWidth: .infinity, minHeight: 54)
+                            }
+                            .buttonStyle(.silver)
                         }
-                        .buttonStyle(.key)
-                        Text("Your music stays on this iPhone. Sign in later to use the cloud, the Store and your profile.")
-                            .font(.compass(14)).foregroundStyle(t.ink3)
-                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
 
                         if let e = auth.error {
                             Text(e).font(.compass(15)).foregroundStyle(t.danger)
@@ -56,11 +63,6 @@ struct SignInView: View {
                     .padding(20)
                     .island(22)
                     .padding(.top, 34)
-
-                    Text("Your projects and albums are kept in your Compass account and stay in step with Compass Music Player on your computer.")
-                        .font(.compass(14)).foregroundStyle(t.ink3)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 18).padding(.horizontal, 16)
                 }
                 .frame(maxWidth: 460)
                 .padding(.horizontal, 24).padding(.bottom, 40)

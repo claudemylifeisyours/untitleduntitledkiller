@@ -96,7 +96,9 @@ struct LibraryView: View {
                     // the switch, set in under Projects so it reads as part of the Projects shelf
                     HStack(spacing: 8) {
                         SearchKey(size: 36) { searching = true }
-                        if mode.projects && shelf.wrappedValue == .projects {
+                        // only once there is a collaboration to show (owner, Dec 8: simpler; its empty page pointed to a
+                        // Collaborate row that does not work yet)
+                        if mode.projects && shelf.wrappedValue == .projects && !lib.collabs.isEmpty {
                             CollabKey(count: lib.collabs.count) { path.append(.folder(FolderView.collabsId)) }
                                 .transition(.opacity.combined(with: .move(edge: .leading)))
                         }
@@ -615,16 +617,37 @@ struct FolderView: View {
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var menu: AlbumRef?
+    /// The folder's name while it is typed on the page (tap the name, as a project's page; owner, Dec 8: simpler).
+    @State private var titleEdit: String?
+    @FocusState private var titleFocus: Bool
+    /// What a pick in a held project card's small menu opens next (the Library shelf's QuickMenu).
+    @State private var ask: QuickAsk?
+    private var pageTitle: String {
+        if id == Self.archivedId { return "Archived" }
+        if id == Self.songsId { return "Songs" }
+        if id == Self.collabsId { return "Collaborations" }
+        return lib.col(id)?.name ?? "Folder"
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
-                    Text(id == Self.archivedId ? "Archived" : id == Self.songsId ? "Songs" : id == Self.collabsId ? "Collaborations" : lib.col(id)?.name ?? "Folder").font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
-                    Spacer()
-                    // search in this folder (owner, Dec 7: "a search button in the song folder")
-                    if !findOpen { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
-                    if !virtual { AlbumMenuButton(ref: .folder(id), big: true) } // Archived, Songs and Collaborations are not real folders: no menu
+                    if titleEdit != nil {
+                        // typed in place (owner, Dec 8: simpler): Done or Return keeps it
+                        TextField("Folder name", text: Binding(get: { titleEdit ?? "" }, set: { titleEdit = $0 }))
+                            .font(.compass(24, .bold)).focused($titleFocus).submitLabel(.done)
+                            .onSubmit { saveTitle() }
+                        Button("Done") { saveTitle() }.buttonStyle(.key)
+                    } else {
+                        Text(pageTitle).font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
+                            .onTapGesture { if !virtual, let f = lib.col(id) { titleEdit = f.name; titleFocus = true } }
+                            .accessibilityHint(virtual ? "" : "Tap to rename")
+                        Spacer()
+                        // search in this folder (owner, Dec 7: "a search button in the song folder")
+                        if !findOpen { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
+                        if !virtual { AlbumMenuButton(ref: .folder(id), big: true) } // Archived, Songs and Collaborations are not real folders: no menu
+                    }
                 }
                 if findOpen {
                     SearchField(text: $find, prompt: id == Self.songsId ? "Search songs" : "Search this folder", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
@@ -651,19 +674,7 @@ struct FolderView: View {
                     ForEach(items.filter { !$0.isFolder }) { c in
                         ColCard(c: c).contentShape(Rectangle()).onTapGesture { open(.col(c.id)) }
                             // hold a card: its menu (owner: menus like every other version); a scroll is never held back
-                            .contextMenu {
-                                Button { open(.col(c.id)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
-                                Button { Task { Player.shared.play(await PlayActions.items(col: c)) } } label: { Label("Play", systemImage: "play.fill") }
-                                Button { Task { Player.shared.addToQueue(await PlayActions.items(col: c)) } } label: { Label("Add to queue", systemImage: "text.badge.plus") }
-                                Divider()
-                                if id == Self.archivedId {
-                                    Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": false]) } } label: { Label("Restore from Archived", systemImage: "tray.and.arrow.up") }
-                                } else {
-                                    Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": c.id]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
-                                    Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": true]) } } label: { Label("Archive", systemImage: "archivebox") }
-                                }
-                                Button { menu = .col(c.id) } label: { Label("More…", systemImage: "ellipsis.circle") }
-                            }
+                            .contextMenu { colMenu(c) }
                     }
                 }
                 if id == Self.songsId {
@@ -676,8 +687,33 @@ struct FolderView: View {
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $menu) { r in AlbumMenu(ref: r).compassSheet().menuDetents() }
+        .quickMenuHost($ask)
         // the folder was deleted (emptied, or from its menu): back to the Library
         .onChange(of: !virtual && lib.col(id) == nil) { _, gone in if gone { dismiss() } }
+    }
+    private func saveTitle() {
+        let n = (titleEdit ?? "").trimmingCharacters(in: .whitespaces)
+        titleEdit = nil; titleFocus = false
+        if !n.isEmpty, let f = lib.col(id), n != f.name { Task { await lib.apply(["op": "renameFolder", "folderId": id, "name": n]) } }
+    }
+    /// A held project card's menu. In a folder of your own: the same small menu as on the Library shelf (owner, Dec 8:
+    /// simpler). In Archived and Collaborations (not folders of their own): Open, Play, Restore or Archive, More….
+    @ViewBuilder private func colMenu(_ c: Col) -> some View {
+        if virtual {
+            Button { open(.col(c.id)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+            Button { Task { Player.shared.play(await PlayActions.items(col: c)) } } label: { Label("Play", systemImage: "play.fill") }
+            Button { Task { Player.shared.addToQueue(await PlayActions.items(col: c)) } } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+            Divider()
+            if id == Self.archivedId {
+                Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": false]) } } label: { Label("Restore from Archived", systemImage: "tray.and.arrow.up") }
+            } else {
+                Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": c.id]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
+                Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": true]) } } label: { Label("Archive", systemImage: "archivebox") }
+            }
+            Button { menu = .col(c.id) } label: { Label("More…", systemImage: "ellipsis.circle") }
+        } else {
+            QuickMenuItems(sections: QuickMenu.sections(.col(c.id), lib: lib) { k in ask = QuickAsk(kind: k, ref: .col(c.id)) })
+        }
     }
     private var items: [Col] {
         let all = id == Self.archivedId ? lib.archived : id == Self.collabsId ? lib.collabs : lib.col(id).map { lib.kids(of: $0) } ?? []

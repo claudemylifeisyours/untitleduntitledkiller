@@ -7,8 +7,9 @@ import SwiftUI
 ///    plays), or its flat cover. A case the app would lay out by itself never shows.
 ///  - The song and artist (never cut short), ⋯ for the song menu.
 ///  - A progress bar with the times. Previous, play (the white key), next. No volume control (owner).
-///  - At the bottom: Queue, Notes and Comments in one glass pill; on the right the DAW key (only when the song has a
-///    project on the computer; it opens there through Compass Connect) and Edit.
+///  - At the bottom: Queue and Notes in one glass pill (Comments hidden until the server has them); on the right the
+///    devices key (only when another device can play), the DAW key (only when the song has a project and the computer
+///    is online; it opens there through Compass Connect) and Edit.
 struct PlayerView: View {
     var close: () -> Void
     @EnvironmentObject private var p: Player
@@ -20,6 +21,11 @@ struct PlayerView: View {
     @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
     @State private var fmt: Fmt = .cd
     @AppStorage("player.fmt") private var chosenFmt = "" // CD, art or vinyl as last picked: kept from song to song (owner)
+    /// The format picked on the switch in this session: it holds from song to song until the app closes, over the album's
+    /// own cover setting, which is left as it is (owner, Dec 8: the pick lasted one song).
+    private static var sessionFmt: Fmt?
+    /// The album's square on screen: a sideways swipe that starts on its lower half skips (the case turns on the upper half).
+    @State private var artFrame: CGRect = .zero
     @State private var touched = Date()
     @State private var awake = true
     @State private var sheet: Sheet?
@@ -92,6 +98,7 @@ struct PlayerView: View {
                 .overlay { stage }
                 // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
                 .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
+                .background(GeometryReader { g in Color.clear.onAppear { artFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in artFrame = f } })
                 // room for the turning case's near corners, which reach a little past its square
                 .padding(.top, hasCD || hasVinyl ? 22 : 0)
             // the song and artist under the album (owner)
@@ -143,7 +150,7 @@ struct PlayerView: View {
                 Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54))
                 Spacer()
                 Button { Haptic.tick(); p.cycleRepeat() } label: {
-                    Image(systemName: p.repeatMode == .one ? "repeat.1" : "infinity") // looping the project: the infinity sign (owner).font(.system(size: 17, weight: .bold)).foregroundStyle(p.repeatMode == .off ? t.ink3 : t.ink)
+                    Image(systemName: p.repeatMode == .one ? "repeat.1" : "infinity").font(.system(size: 17, weight: .bold)).foregroundStyle(p.repeatMode == .off ? t.ink3 : t.ink) // looping the project: the infinity sign (owner)
                 }.buttonStyle(.plain).frame(width: 44, height: 44)
                     .accessibilityLabel(p.repeatMode == .off ? "Repeat off" : p.repeatMode == .all ? "Repeat all" : "Repeat this song")
             }.padding(.horizontal, 4).padding(.top, 16)
@@ -163,6 +170,9 @@ struct PlayerView: View {
         if let ref, fmt != .cover, (fmt == .cd ? hasCD : hasVinyl) {
             // the player shows the chosen CD or vinyl even when the album page is set to Flat
             AlbumArt3D(ref: ref, fmt: fmt == .vinyl ? .vinyl : .cd, art: item?.art, turning: false, ignoreFlat: true).id(ref.id + (fmt == .vinyl ? "v" : "c")) // never turns on its own: a tap flips or spins it (owner)
+                // swipe sideways: the next or the previous song, as on the cover (owner, Dec 8). Only from the lower half,
+                // where the case never turns, so the 3D drag on the upper half stays as it is.
+                .simultaneousGesture(DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { v in caseSwipe(v) })
         } else {
             // swipe the cover: the next or the previous song (owner), its cover sliding in beside; tap: the cover sheet
             // (every cover, the CD and the vinyl), as on the album page
@@ -173,12 +183,27 @@ struct PlayerView: View {
         }
     }
 
+    /// A sideways swipe on the CD or vinyl that started on its lower half: the next or the previous song.
+    private func caseSwipe(_ v: DragGesture.Value) {
+        let dx: CGFloat = v.translation.width
+        let dy: CGFloat = v.translation.height
+        guard artFrame != .zero, v.startLocation.y > artFrame.midY else { return }
+        guard abs(dx) > 50, abs(dx) > abs(dy) * 1.5 else { return }
+        Haptic.tap()
+        if dx < 0 { p.next() } else { p.previous(restart: false) }
+    }
+
     private func findCases() async {
         guard let ref else { hasCD = false; hasVinyl = false; return }
         async let cd = CaseModels.shared.scene(ref, .cd)
         async let vin = CaseModels.shared.scene(ref, .vinyl)
         let (c, v) = await (cd, vin)
         hasCD = c != nil || item?.art != nil; hasVinyl = v != nil || item?.art != nil // never authored: made from the cover (owner, Dec 7)
+        // picked on the switch this session: it holds, where this album has it (owner, Dec 8)
+        if let pick = Self.sessionFmt {
+            let can: Bool = pick == .cover || (pick == .cd && hasCD) || (pick == .vinyl && hasVinyl)
+            if can { fmt = pick; return }
+        }
         // the album's cover setting, its own or the Library's, as on its page (owner, Dec 7: the player showed the CD
         // while the page showed the vinyl)
         switch CoverPrefs.shared.shown(ref.id) {
@@ -251,7 +276,7 @@ struct PlayerView: View {
         }
     }
     /// CD, art or vinyl as picked: kept from song to song (owner).
-    private func choose(_ f: Fmt) { chosenFmt = f == .cd ? "cd" : f == .vinyl ? "vinyl" : "cover" }
+    private func choose(_ f: Fmt) { chosenFmt = f == .cd ? "cd" : f == .vinyl ? "vinyl" : "cover"; Self.sessionFmt = f }
     @ViewBuilder private func fmtLabel(_ f: Fmt, on: Bool) -> some View {
         switch f {
         case .cd: LogoDisc(color: on ? t.ink : t.ink3).frame(width: 30, height: 30) // the Compass CD logo, not the word (owner)
@@ -269,11 +294,11 @@ struct PlayerView: View {
                 barIcon("text.badge.plus", "Queue") { sheet = .queue }
                 // Notes and Comments belong to a library song: none for a digital album's song (no track)
                 if track != nil { barIcon("doc.text", "Notes") { sheet = .notes } }
-                if !lib.guest && track != nil { barIcon("bubble.left", "Comments") { sheet = .comments } } // song comments are a cloud feature
+                // Comments hidden until the server has song comments (owner, Dec 8: hide what does not work yet)
             }
             .padding(5).compassSurface(Capsule(), theme: t, fill: t.panel)
             Spacer(minLength: 0)
-            if !lib.guest {
+            if !lib.guest && canPlayElsewhere { // only when another device can play (owner, Dec 8)
                 // Compass Connect: pick the device that plays (the web app's devices key)
                 Button { devicesOpen = true } label: {
                     Image(systemName: "hifispeaker.2").font(.system(size: 20, weight: .semibold)).foregroundStyle(hub.syncReady ? Color.green : hub.remote == nil ? t.ink3 : t.ink).frame(width: 50, height: 50)
@@ -293,7 +318,7 @@ struct PlayerView: View {
                 }
                 .accessibilityLabel(hub.syncReady ? "Devices, playback sync available" : "Devices")
             }
-            if !lib.guest, let d = track?.daw { // Compass Connect: not without an account
+            if !lib.guest, hub.computer != nil, let d = track?.daw { // Compass Connect: not without an account, and only with the computer online (owner, Dec 8)
                 Button { openDAW(d) } label: {
                     // the DAW's own icon when the app has it (the FL Studio logo, as on the desktop), else its initials
                     Group {
@@ -314,6 +339,11 @@ struct PlayerView: View {
                 .accessibilityLabel("Edit")
             }
         }
+    }
+    /// Another device is playing, or one is online that can (with Playback sync on or off: picking it turns sync on).
+    private var canPlayElsewhere: Bool {
+        if hub.remote != nil { return true }
+        return hub.devices.contains { d in d.online && d.canPlay && d.sync }
     }
     private func barIcon(_ sym: String, _ name: String, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { Image(systemName: sym).font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 44).contentShape(Rectangle()) }
@@ -387,7 +417,7 @@ struct QueueSheet: View {
             .navigationTitle("Queue").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Clear") { p.clearUpNext() }.disabled(p.queue.count <= max(0, p.index) + 1)
+                    Button("Clear Up Next") { p.clearUpNext() }.disabled(p.queue.count <= max(0, p.index) + 1)
                 }
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
             }
@@ -409,17 +439,17 @@ struct NotesSheet: View {
                 .overlay(alignment: .topLeading) { if text.isEmpty { Text("Notes and lyrics for this song").font(.compass(17)).foregroundStyle(t.ink3).padding(.horizontal, 19).padding(.top, 8).allowsHitTesting(false) } }
                 .disabled(track == nil)
                 .navigationTitle("Notes").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            if let tr = track { Task { await lib.apply(["op": "setTrackMeta", "trackId": tr.id, "fields": ["lyrics": text]]) } }
-                            dismiss()
-                        }.disabled(track == nil || text == (track?.lyrics ?? ""))
-                    }
-                }
         }
         .onAppear { text = track?.lyrics ?? "" }
+        // saved when the sheet closes, no Save key (owner, Dec 8: simpler)
+        .onDisappear { save() }
         .presentationDetents([.medium, .large])
+    }
+    private func save() {
+        guard let tr = track, text != (tr.lyrics ?? "") else { return }
+        let id: String = tr.id
+        let lyrics: String = text
+        Task { await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["lyrics": lyrics]]) }
     }
 }
 
@@ -528,29 +558,26 @@ struct DevicesSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Play on").font(.compass(22, .bold)).foregroundStyle(t.ink)
-            // Playback sync can be switched here at any time (owner, Dec 7)
-            Toggle(isOn: Binding<Bool>(get: { hub.syncOn }, set: { hub.setSync($0) })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Playback sync").font(.compass(17, .bold)).foregroundStyle(t.ink)
-                    Text(hub.sessionOff ? "Off until you close the app" : "See and control what your devices play").font(.compass(14)).foregroundStyle(t.ink3)
-                }
-            }.tint(t.accent)
-            if hub.syncOn {
-                row("iphone", "This iPhone", "Phone", hub.remote == nil) { Task { await hub.transfer(to: nil) }; dismiss() }
-                ForEach(others) { d in
-                    row(icon(d), d.name, d.label, hub.remote?.device.id == d.id) { Task { await hub.transfer(to: d) }; dismiss() }
-                }
-                if others.isEmpty {
-                    Text("No other device is online. Open Compass Music Player on another device signed in to this account.").font(.compass(16)).foregroundStyle(t.ink3)
-                }
-            } else {
-                Text("Playback sync is off: this iPhone plays on its own.").font(.compass(16)).foregroundStyle(t.ink3)
+            // just the devices: the Playback sync switch lives in Settings; picking a device turns sync on (owner, Dec 8: simpler)
+            row("iphone", "This iPhone", "Phone", hub.remote == nil) { Task { await hub.transfer(to: nil) }; dismiss() }
+            ForEach(others) { d in
+                row(icon(d), d.name, d.label, hub.remote?.device.id == d.id) { playOn(d) }
+            }
+            if others.isEmpty {
+                Text("No other device is online. Open Compass Music Player on another device signed in to this account.").font(.compass(16)).foregroundStyle(t.ink3)
             }
             Spacer(minLength: 0)
         }
         .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(t.ground.ignoresSafeArea())
         .task { await hub.refresh() }
+    }
+
+    /// Plays on that device, turning Playback sync on first when it is off (the same call as the Settings switch).
+    private func playOn(_ d: Hub.Device) {
+        if !hub.syncOn { hub.setSync(true) }
+        Task { await hub.transfer(to: d) }
+        dismiss()
     }
 
     private func icon(_ d: Hub.Device) -> String {

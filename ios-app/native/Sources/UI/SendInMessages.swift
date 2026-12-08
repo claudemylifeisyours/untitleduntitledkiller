@@ -32,7 +32,7 @@ struct SendInMessagesSheet: View {
             case .ready: picker
             case .busy(let s): note(s)
             case .failed(let s): note(s)
-            default: note("Messages aren't set up on this iPhone yet. Open Messages once, then send from here.")
+            default: note("Messages are not set up on this iPhone yet. Open Messages once, then send from here.")
             }
             if let b = busy { note(b) }
             if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).frame(maxWidth: .infinity, alignment: .leading).padding(12) }

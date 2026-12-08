@@ -50,32 +50,42 @@ struct GuestCard: View {
     }
 }
 
-/// Settings › Account. Without an account: Sign in (Google). Signed in with music still on this iPhone from before:
-/// "Move music on this iPhone to your account" (the same prompt as right after signing in).
+/// Settings › Account, one section (owner, Dec 8: simpler). Without an account: Sign in (Google), the only Sign in in
+/// Settings. Signed in: who is signed in, "Move music on this iPhone to your account" while music from before is still
+/// on this iPhone, and Sign out. Project storage is here for everyone (it was a section of its own).
 struct AccountSection: View {
     @EnvironmentObject private var auth: Auth
     @ObservedObject private var migration = LocalMigration.shared
     /// Set while Move music is open; the sheet itself hangs on the Settings Form (SettingsView), which stays put.
     @Binding var moving: Bool
+    /// Asks before signing out (the dialog hangs on the Settings Form).
+    var signOut: () -> Void = {}
     @Environment(\.theme) private var t
     var body: some View {
-        if auth.guest {
-            Section {
+        Section {
+            if let u = auth.user {
+                LabeledContent("Signed in as", value: u.name.isEmpty ? u.email : u.name)
+                // stays while the move runs (moving), and goes once nothing is left on this iPhone
+                if migration.hasLocalMusic || moving {
+                    Button { migration.reset(); moving = true } label: { Label("Move music on this iPhone to your account", systemImage: "arrow.up.circle") }
+                }
+            } else {
                 Button { auth.signIn() } label: { Label("Sign in", systemImage: "person.crop.circle") }
                 if let e = auth.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
-            } header: { Text("Account") } footer: {
-                Text("You are using Compass Music Player without an account. Your music is on this iPhone only. Sign in to use the cloud, the Store and your profile.")
             }
-            .listRowBackground(t.panel2)
-        } else if auth.user != nil, migration.hasLocalMusic || moving {
-            // stays while the move runs (moving), and goes once nothing is left on this iPhone
-            Section {
-                Button { migration.reset(); moving = true } label: { Label("Move music on this iPhone to your account", systemImage: "arrow.up.circle") }
-            } header: { Text("Account") } footer: {
+            // owner: manage storage, cloud or local: what takes the most room, what can go from this iPhone, what is backed up
+            NavigationLink { StorageView() } label: { Label("Project storage", systemImage: "internaldrive") }
+            if auth.user != nil {
+                Button(role: .destructive, action: signOut) { Text("Sign out").font(.compass(17, .bold)).frame(maxWidth: .infinity) }
+            }
+        } header: { Text("Account") } footer: {
+            if auth.user == nil {
+                Text("You are using Compass Music Player without an account. Your music is on this iPhone only. Sign in to use the cloud, the Store and your profile.")
+            } else if migration.hasLocalMusic || moving {
                 Text("Music you added without an account is still on this iPhone.")
             }
-            .listRowBackground(t.panel2)
         }
+        .listRowBackground(t.panel2)
     }
 }
 

@@ -5,9 +5,8 @@ import SwiftUI
 struct SetupView: View {
     @EnvironmentObject private var mode: AppMode
     @Environment(\.theme) private var t
-    @State private var pick: Bool?
     var body: some View {
-        // The choices scroll on a small screen; Continue stays at the bottom.
+        // The choices scroll on a small screen. A tap on one goes on at once (owner, Dec 8: simpler; no Continue).
         GeometryReader { g in
             ScrollView {
                 VStack(spacing: 22) {
@@ -30,18 +29,11 @@ struct SetupView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .safeAreaInset(edge: .bottom) {
-            Button { if let p = pick { mode.projects = p; mode.setupDone = true } } label: {
-                Text("Continue").font(.compass(18, .heavy)).frame(maxWidth: .infinity, minHeight: 52)
-            }
-            .buttonStyle(.silver).disabled(pick == nil).opacity(pick == nil ? 0.5 : 1)
-            .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 24)
-        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(t.ground.ignoresSafeArea())
     }
     private func choice(_ maker: Bool, _ title: String, _ sub: String, _ sym: String) -> some View {
-        Button { pick = maker; Haptic.tick() } label: {
+        Button { Haptic.tick(); mode.projects = maker; mode.setupDone = true } label: {
             HStack(spacing: 14) {
                 IconKey(symbol: sym, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
@@ -49,11 +41,10 @@ struct SetupView: View {
                     Text(sub).font(.compass(15)).foregroundStyle(t.ink3).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: pick == maker ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(pick == maker ? t.ink : t.ink3)
+                Image(systemName: "chevron.right").font(.system(size: 18, weight: .bold)).foregroundStyle(t.ink3)
             }
             .foregroundStyle(t.ink).padding(16)
             .island(18)
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(t.ink.opacity(pick == maker ? 0.6 : 0), lineWidth: 2))
         }.buttonStyle(.plain)
     }
 }

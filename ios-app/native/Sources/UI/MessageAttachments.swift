@@ -1115,13 +1115,12 @@ struct MsgPollSheet: View {
                     ForEach(opts.indices, id: \.self) { i in
                         HStack(spacing: 8) {
                             TextField("Option \(i + 1)", text: $opts[i]).font(.compass(17)).padding(.horizontal, 14).padding(.vertical, 11).slot()
-                            if opts.count > 2 {
+                            if opts.count > 2 && !(i == opts.count - 1 && opts[i].isEmpty) {
                                 Button { opts.remove(at: i) } label: { Image(systemName: "minus").font(.system(size: 14, weight: .bold)) }
                                     .buttonStyle(.key(36)).accessibilityLabel("Remove option \(i + 1)")
                             }
                         }
                     }
-                    if opts.count < 10 { Button("Add an option") { opts.append("") }.buttonStyle(.key) }
                     Toggle("People can choose more than one", isOn: $multi).font(.compass(16)).tint(t.ink2)
                 }
             }
@@ -1130,6 +1129,11 @@ struct MsgPollSheet: View {
         }
         .padding(20)
         .presentationDetents([.large])
+        // a new empty option appears once the last one is filled, up to 10 (owner, Dec 8: simpler)
+        .onChange(of: opts) { _, v in
+            guard v.count < 10, let last = v.last else { return }
+            if !last.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { opts.append("") }
+        }
     }
 
     private func go() {

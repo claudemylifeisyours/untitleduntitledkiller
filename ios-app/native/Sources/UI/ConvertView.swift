@@ -4,14 +4,13 @@ import CoreMedia
 import UniformTypeIdentifiers
 
 /// Convert (the + menu): any audio or video file to an audio format, as the web phone app's Convert (mobile.js, cvwOpen /
-/// cvwRun): choose files, a format and a quality, then Convert. Each file is converted on this iPhone (video keeps only
-/// its sound), one after another with its progress, and goes up to the cloud as a song in Converted by Compass (the
-/// folder is made the first time). A Conversion history remembers what was converted and where it went (on this phone,
-/// as the web app keeps it in its browser); Save keeps one at the top, Clear history removes the rest.
+/// cvwRun). Choosing files starts the conversion at once with the saved format and quality, which wait under Options
+/// (owner, Dec 8: simpler). Each file is converted on this iPhone (video keeps only its sound), one after another with
+/// its progress, and goes up to the cloud as a song in Converted by Compass (the folder is made the first time). The
+/// last 5 conversions show below (kept on this phone, as the web app keeps them in its browser).
 ///
-/// Formats: the web app converts with FFmpeg in the browser and offers MP3, WAV, FLAC, M4A, OGG Vorbis, Opus and AIFF.
-/// iOS can write M4A (AAC), WAV, FLAC and AIFF itself, so those are offered here; the note under the menus says where
-/// the other three are made. Quality choices are the web app's for each format.
+/// Formats: iOS can write M4A (AAC), WAV, FLAC and AIFF itself, so those are offered here. Quality choices are the web
+/// app's for each format.
 struct ConvertView: View {
     /// Opened from a project page's + key: every song goes into that project (owner, Dec 8), no other choice.
     var into: Col? = nil
@@ -22,9 +21,9 @@ struct ConvertView: View {
     @AppStorage("cvFmt") private var fmtStored = "m4a"
     @State private var quality = ""
     @State private var picking = false
-    @State private var setUpNew = false
+    /// Format and Quality, folded under Options (owner, Dec 8: simpler)
+    @State private var optionsOpen = false
     @State private var history: [ConvertHistory.Entry] = ConvertHistory.load()
-    @State private var historyNote: String?
     private var t: Theme { store.theme }
 
     static let formats: [(String, String)] = [("m4a", "M4A (AAC)"), ("wav", "WAV"), ("flac", "FLAC"), ("aiff", "AIFF")]
@@ -41,9 +40,10 @@ struct ConvertView: View {
                 header
                 Text("Change any audio or video file to an audio format. Each song goes to " + (into?.name ?? Library.convertedName) + (into == nil ? " in your Library." : "."))
                     .font(.compass(15)).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
-                pickRow
-                settings
+                // the choices first: choosing files starts the conversion
+                optionsRow
                 if into == nil { projectRow }
+                pickRow
                 if !job.items.isEmpty { fileList }
                 if let msg = job.message { Text(msg).font(.compass(15, .bold)).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true) }
                 actions
@@ -60,7 +60,7 @@ struct ConvertView: View {
         .interactiveDismissDisabled(job.busy)
         .onAppear { if let c = into { job.into = (c.id, c.name) } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie, .audiovisualContent], allowsMultipleSelection: true) { r in
-            if case .success(let urls) = r { job.add(urls) }
+            if case .success(let urls) = r { job.add(urls); start() } // converts at once (owner, Dec 8)
         }
         .onAppear { quality = UserDefaults.standard.string(forKey: "cvQ." + fmt) ?? "" }
     }
@@ -76,26 +76,42 @@ struct ConvertView: View {
         }
     }
 
-    /// Put the converted songs in a new project instead of Converted by Compass (owner), set up in the full New project
-    /// window (type, cover, artists and the rest).
+    /// Put the converted songs in a new project instead of Converted by Compass (owner). Made as "Untitled project" with
+    /// the first song, no form; name it on its page (owner, Dec 8: simpler).
     private var projectRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Make a new project from them", isOn: $job.toNew).font(.compass(16, .bold)).disabled(job.busy)
-            if job.toNew {
-                NewProjectSummary(spec: job.newSpec) { setUpNew = true }
-                    .padding(10).background(RoundedRectangle(cornerRadius: 12).fill(t.panel2)).disabled(job.busy)
-            }
-        }
-        .sheet(isPresented: $setUpNew) { NewProjectSheet(spec: job.newSpec, allowFolder: false) { job.newSpec = $0 } }
-        .onChange(of: job.toNew) { _, on in if on && job.newSpec.name.isEmpty { setUpNew = true } }
+        Toggle("Make a new project from them", isOn: $job.toNew).font(.compass(16, .bold)).disabled(job.busy)
     }
 
     private var pickRow: some View {
-        HStack(spacing: 12) {
-            Button("Choose files") { picking = true }.buttonStyle(.key).disabled(job.busy)
+        VStack(alignment: .leading, spacing: 8) {
+            Button { picking = true } label: { Text(job.busy ? "Converting…" : "Choose files").font(.compass(18, .heavy)).frame(maxWidth: .infinity, minHeight: 52) }
+                .buttonStyle(.silver).disabled(job.busy)
             Text(job.items.isEmpty ? "Audio or video. Video keeps only its sound." : job.items.count == 1 ? "1 file" : "\(job.items.count) files")
                 .font(.compass(14)).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Options: the format and quality in use on one line; tap to change them.
+    private var optionsRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { withAnimation(.easeInOut(duration: 0.2)) { optionsOpen.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Text("Options").font(.compass(16, .bold)).foregroundStyle(t.ink)
+                    Spacer(minLength: 6)
+                    Text(optionsLine).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)
+                    Image(systemName: optionsOpen ? "chevron.up" : "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(t.ink3)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(optionsLine)
+            if optionsOpen { settings }
+        }
+    }
+    private var optionsLine: String {
+        let f: String = Self.formats.first { $0.0 == fmt }?.1 ?? ""
+        let v: String = Self.qualities(fmt).first { $0.0 == q }?.1 ?? ""
+        return f + " · " + v
     }
 
     private var settings: some View {
@@ -114,8 +130,6 @@ struct ConvertView: View {
                 } label: { pickerLabel("Quality", Self.qualities(fmt).first { $0.0 == q }?.1 ?? "") }
                 .disabled(job.busy)
             }
-            Text("MP3, OGG Vorbis and Opus are made by Convert in the web app and in the desktop app. On iPhone, Compass Music Player converts to M4A, WAV, FLAC and AIFF.")
-                .font(.compass(13)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -162,26 +176,29 @@ struct ConvertView: View {
         }
     }
 
-    private var actions: some View {
-        HStack(spacing: 10) {
-            Spacer()
-            Button(job.busy ? "Cancel" : "Close") { if job.busy { job.cancel() } else { close() } }.buttonStyle(.key)
-            Button(job.busy ? "Converting…" : "Convert") { start() }
-                .buttonStyle(.silver).disabled(job.busy || !job.items.contains { $0.state == .waiting })
+    /// Cancel while converting; Convert again for files a cancel left waiting.
+    @ViewBuilder private var actions: some View {
+        if job.busy || job.items.contains(where: { $0.state == .waiting }) {
+            HStack(spacing: 10) {
+                Spacer()
+                if job.busy {
+                    Button("Cancel") { job.cancel() }.buttonStyle(.key)
+                } else {
+                    Button("Convert") { start() }.buttonStyle(.key)
+                }
+            }
         }
     }
 
+    /// The last 5 conversions, newest first (owner, Dec 8: simpler; no saving).
     private var historyBox: some View {
-        let L = ConvertHistory.sorted(history), unsaved = L.filter { !$0.pin }.count
+        let L: [ConvertHistory.Entry] = Array(history.sorted { $0.at > $1.at }.prefix(5))
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Text("Conversion history").font(.compass(17, .bold))
-                if !L.isEmpty { Text(L.count == 1 ? "1 item" : "\(L.count) items").font(.compass(13)).foregroundStyle(t.ink3) }
+                Text("Recent").font(.compass(17, .bold))
                 Spacer()
-                Button("Clear history") { clearHistory() }.buttonStyle(.key).disabled(unsaved == 0)
-                    .accessibilityHint("Removes everything that is not saved")
+                if !L.isEmpty { Button("Clear") { clearHistory() }.buttonStyle(.key) }
             }
-            if let n = historyNote { Text(n).font(.compass(13)).foregroundStyle(t.ink2) }
             if L.isEmpty {
                 Text("Files you convert show here.").font(.compass(14)).foregroundStyle(t.ink3)
             } else {
@@ -194,12 +211,6 @@ struct ConvertView: View {
                                 Text(historyLine(x)).font(.compass(12)).foregroundStyle(t.ink3).lineLimit(2)
                             }
                             Spacer(minLength: 6)
-                            Button { togglePin(x) } label: {
-                                HStack(spacing: 5) { Image(systemName: x.pin ? "star.fill" : "star").font(.system(size: 12, weight: .bold)); Text(x.pin ? "Saved" : "Save").font(.compass(13, .bold)) }
-                            }
-                            .buttonStyle(.key).accessibilityValue(x.pin ? "Saved: stays at the top" : "Not saved")
-                            Button { removeHistory(x) } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)) }
-                                .buttonStyle(.key(44)).accessibilityLabel("Remove " + (x.title.isEmpty ? x.file : x.title) + " from the history")
                         }
                         .padding(.horizontal, 12).padding(.vertical, 9)
                         if x.id != L.last?.id { Rectangle().fill(t.line).frame(height: 1).padding(.leading, 12) }
@@ -232,19 +243,8 @@ struct ConvertView: View {
         if job.busy { job.cancel() }
         dismiss()
     }
-    private func togglePin(_ x: ConvertHistory.Entry) {
-        var L = ConvertHistory.load()
-        if let i = L.firstIndex(where: { $0.id == x.id }) { L[i].pin.toggle() }
-        history = ConvertHistory.put(L)
-    }
-    private func removeHistory(_ x: ConvertHistory.Entry) {
-        history = ConvertHistory.put(ConvertHistory.load().filter { $0.id != x.id })
-    }
     private func clearHistory() {
-        let L = ConvertHistory.load(), n = L.filter { !$0.pin }.count
-        guard n > 0 else { return }
-        history = ConvertHistory.put(L.filter(\.pin))
-        historyNote = "Cleared \(n) " + (n == 1 ? "item" : "items") + ". Saved ones stay."
+        history = ConvertHistory.put([])
     }
 }
 
@@ -256,9 +256,8 @@ struct ConvertView: View {
         var isFailed: Bool { if case .failed = self { return true }; return false }
     }
     struct Item: Identifiable { let id = UUID(); var name: String; var file: URL?; var state: State }
-    /// A new project for this run's songs (owner), its name, and the project once made.
+    /// A new project for this run's songs (owner), "Untitled project", and the project once made.
     @Published var toNew = false
-    @Published var newSpec = Library.NewProjectSpec()
     private var madeId: String?
     /// The project page's own project, when Convert was opened there.
     var into: (id: String, name: String)?
@@ -326,14 +325,14 @@ struct ConvertView: View {
         if let i = items.firstIndex(where: { $0.id == id }), case .converting = items[i].state { items[i].state = s }
     }
 
-    /// Where this run's songs go: the new project (made once, with the first song), or Converted by Compass.
+    /// Where this run's songs go: the new project (made once, with the first song, as "Untitled project"; no form,
+    /// owner, Dec 8), or Converted by Compass.
     private func target() async throws -> String {
         if let i = into { return i.id }
         guard toNew else { return try await convertedFolder() }
         if let id = madeId { return id }
-        let n = newSpec.name.trimmingCharacters(in: .whitespaces)
-        let name = n.isEmpty ? "Untitled project" : n
-        let id = try await Library.shared.createProject(newSpec, fallbackName: name)
+        let name = "Untitled project"
+        let id = try await Library.shared.newProject(name: name)
         madeId = id; madeName = name
         return id
     }
@@ -431,7 +430,8 @@ enum AudioConverter {
 // MARK: - history
 
 /// The Conversion history, kept on this phone (the web app keeps it in its browser's localStorage 'cvHist', in the
-/// same shape): saved entries stay at the top and are never trimmed; at most 200 unsaved ones are kept.
+/// same shape). The phone shows the last 5 and no longer saves (pins) any (owner, Dec 8); entries pinned before still
+/// load. At most 200 unsaved ones are kept.
 enum ConvertHistory {
     struct Entry: Codable, Identifiable, Equatable {
         var id: String

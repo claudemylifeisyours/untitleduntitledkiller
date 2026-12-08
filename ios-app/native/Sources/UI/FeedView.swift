@@ -104,6 +104,8 @@ struct FeedPost: Decodable, Identifiable, Equatable {
 
 /// Calls on one post, and the wording of what goes wrong.
 enum FeedAPI {
+    /// Feed is not launched yet: its entry points stay hidden (owner, Dec 8: simpler).
+    static let launched = false
     static func path(_ id: String) -> String {
         "/v1/posts/" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? id)
     }
@@ -651,23 +653,21 @@ struct FeedComposer: View {
                             HStack(spacing: 7) { Image(systemName: "photo").font(.system(size: 15, weight: .semibold)); Text("Picture").font(.compass(15, .bold)) }
                         }
                         .buttonStyle(.key).disabled(pics.count >= Self.maxPics || preparing)
-                        Menu {
-                            // Only albums with a release can be attached (the post sends the release).
-                            let attachable = lib.owned.filter { !$0.release.isEmpty }
-                            if attachable.isEmpty {
-                                Text("You do not own any digital albums yet.")
-                            } else {
+                        // Only albums with a release can be attached (the post sends the release); no Album key without one,
+                        // and no permanent helper line (owner, Dec 8: simpler)
+                        let attachable = lib.owned.filter { !$0.release.isEmpty }
+                        if !attachable.isEmpty {
+                            Menu {
                                 ForEach(attachable) { o in
                                     Button { album = o } label: { Text(o.artist.isEmpty ? o.title : o.title + " · " + o.artist) }
                                 }
+                            } label: {
+                                HStack(spacing: 7) { Image(systemName: "opticaldisc").font(.system(size: 15, weight: .semibold)); Text("Album").font(.compass(15, .bold)) }
                             }
-                        } label: {
-                            HStack(spacing: 7) { Image(systemName: "opticaldisc").font(.system(size: 15, weight: .semibold)); Text("Album").font(.compass(15, .bold)) }
+                            .buttonStyle(.key)
                         }
-                        .buttonStyle(.key)
                         Spacer()
                     }
-                    Text("Up to four pictures. Attach one of your digital albums to share it.").font(.compass(13)).foregroundStyle(t.ink3)
                     if let e = error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
                 }.padding(.horizontal, 16).padding(.bottom, 24)
             }

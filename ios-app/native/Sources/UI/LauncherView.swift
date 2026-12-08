@@ -42,25 +42,30 @@ struct LauncherView: View {
                     }.buttonStyle(.key(42)).accessibilityLabel("Menu")
                     Text("Launcher").font(.compass(26, .bold))
                     Spacer()
-                    if !findOpen { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
+                    if !findOpen && hub.computer != nil { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
                 }
-                if findOpen {
-                    SearchField(text: $find, prompt: "Search projects", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
-                }
-                computerCard
-                if let note { Text(note).font(.compass(15, .bold)).foregroundStyle(t.ink2).transition(.opacity) }
-                if !daws.isEmpty {
-                    Text("Open a DAW").font(.compass(14, .heavy)).foregroundStyle(t.ink3).textCase(.uppercase)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) { ForEach(daws, id: \.id) { d in dawKey(d) } }
+                if hub.computer == nil {
+                    // no computer: one card with what to do, instead of a list of keys that cannot work (owner, Dec 8: simpler)
+                    connectCard
+                } else {
+                    if findOpen {
+                        SearchField(text: $find, prompt: "Search projects", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
                     }
+                    computerCard
+                    if let note { Text(note).font(.compass(15, .bold)).foregroundStyle(t.ink2).transition(.opacity) }
+                    if !daws.isEmpty {
+                        Text("Open a DAW").font(.compass(14, .heavy)).foregroundStyle(t.ink3).textCase(.uppercase)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) { ForEach(daws, id: \.id) { d in dawKey(d) } }
+                        }
+                    }
+                    Text("Projects").font(.compass(14, .heavy)).foregroundStyle(t.ink3).textCase(.uppercase).padding(.top, 4)
+                    if entries.isEmpty {
+                        Text(find.isEmpty ? "No projects with a DAW file yet. Link one from the Launcher on your computer." : "Nothing matches “\(find)”.")
+                            .font(.compass(16)).foregroundStyle(t.ink3).padding(.top, 10)
+                    }
+                    LazyVStack(spacing: 10) { ForEach(entries) { e in projectRow(e) } }
                 }
-                Text("Projects").font(.compass(14, .heavy)).foregroundStyle(t.ink3).textCase(.uppercase).padding(.top, 4)
-                if entries.isEmpty {
-                    Text(find.isEmpty ? "No projects with a DAW file yet. Link one from the Launcher on your computer." : "Nothing matches “\(find)”.")
-                        .font(.compass(16)).foregroundStyle(t.ink3).padding(.top, 10)
-                }
-                LazyVStack(spacing: 10) { ForEach(entries) { e in projectRow(e) } }
             }
             .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 130)
         }
@@ -84,6 +89,31 @@ struct LauncherView: View {
             Circle().fill(pc == nil ? t.ink3.opacity(0.5) : Color(hex: 0x2fcf4f)).frame(width: 10, height: 10)
         }
         .padding(16).island(18)
+    }
+
+    /// Without a computer: how to connect one, in one card.
+    private var connectCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                NavIcon(name: "cube", size: 26).foregroundStyle(t.ink3)
+                Text("Connect your computer").font(.compass(20, .bold)).foregroundStyle(t.ink)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                step(1, "Open Compass Music Player on your computer.")
+                step(2, "Sign in there with this same account.")
+                step(3, "Your projects with a DAW file appear here. Tap Open to open one in its DAW on the computer.")
+            }
+            Button { Task { await hub.refresh() } } label: { Text("Check again").font(.compass(16, .bold)).frame(maxWidth: .infinity) }
+                .buttonStyle(.silver)
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).island(18)
+    }
+
+    private func step(_ n: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(n)").font(.compass(15, .heavy)).foregroundStyle(t.ink2).frame(width: 22, alignment: .leading)
+            Text(text).font(.compass(16)).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func dawKey(_ d: Track.DAW) -> some View {

@@ -21,7 +21,6 @@ struct EditorView: View {
     enum FXTab: String, CaseIterable { case eq = "EQ", comp = "Compression", delay = "Delay", reverb = "Reverb" }
     @State private var tab = Tab.adjust
     @State private var fxTab = FXTab.eq
-    @State private var gainOpen = false
     /// Seconds across the big waveform (pinch to change).
     @State private var win = 12.0
     @State private var winBase: Double?
@@ -96,7 +95,7 @@ struct EditorView: View {
     // MARK: the song under a fixed playhead
 
     private var bigSnap: EditorModel.Snap {
-        EditorModel.Snap(t0: m.head - win / 2, span: win, dur: m.dur, inT: m.inT, outT: m.outT, head: m.head, splits: [])
+        EditorModel.Snap(t0: m.head - win / 2, span: win, dur: m.dur, inT: m.inT, outT: m.outT, head: m.head)
     }
 
     /// Drag sideways to move through the song (finger left: forward), as a dial; pinch to see more or less of it.
@@ -158,11 +157,12 @@ struct EditorView: View {
 
     private var panel: some View {
         VStack(spacing: 10) {
+            // the tabs above what they show (owner, Dec 8: simpler)
+            tabs(Tab.adjust, Tab.fx, on: tab) { tab = $0 }
             switch tab {
             case .adjust: adjust
             case .fx: fx
             }
-            tabs(Tab.adjust, Tab.fx, on: tab) { tab = $0 }
         }
         .padding(12).island(18).padding(.horizontal, 12)
     }
@@ -208,23 +208,21 @@ struct EditorView: View {
                 // Varispeed: speed and pitch move together, like a record; off, each moves on its own
                 toggleChip("Varispeed", on: m.linked) { m.setKT(linked: !m.linked) }
                 Spacer()
-                toggleChip("Gain", on: gainOpen || abs(m.fx.gain) > 0.05) { withAnimation(.easeOut(duration: 0.18)) { gainOpen.toggle() } }
             }
             TickSlider(label: "Speed", value: Binding(get: { m.tempo * 100 }, set: { m.setKT(tempo: $0 / 100) }), range: 50...200, step: 1, home: 100,
                        shown: edNum(m.tempo * 100, 0) + "%")
             TickSlider(label: "Pitch", value: Binding(get: { m.semi }, set: { m.setKT(semi: $0) }), range: -12...12, step: m.linked ? 0.1 : 1, home: 0,
                        shown: (m.semi > 0.05 ? "+" : "") + edNum(m.semi, m.linked ? 1 : 0) + " st")
-            if gainOpen {
-                TickSlider(label: "Gain", value: $m.fx.gain, range: -12...12, step: 0.5, home: 0,
-                           shown: (m.fx.gain > 0.05 ? "+" : "") + edNum(m.fx.gain, 1) + " dB")
-            }
+            // always shown, no Gain chip (owner, Dec 8: simpler)
+            TickSlider(label: "Gain", value: $m.fx.gain, range: -12...12, step: 0.5, home: 0,
+                       shown: (m.fx.gain > 0.05 ? "+" : "") + edNum(m.fx.gain, 1) + " dB")
             trimStrip
         }
     }
 
     /// The whole song: drag the end tabs to trim, anywhere else to move the playhead.
     private var trimStrip: some View {
-        let s = EditorModel.Snap(t0: 0, span: max(0.02, m.dur), dur: m.dur, inT: m.inT, outT: m.outT, head: m.head, splits: []), w = m.wave, th = t
+        let s = EditorModel.Snap(t0: 0, span: max(0.02, m.dur), dur: m.dur, inT: m.inT, outT: m.outT, head: m.head), w = m.wave, th = t
         return VStack(alignment: .leading, spacing: 4) {
             GeometryReader { g in
                 Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, s, w, th) } }
@@ -258,12 +256,7 @@ struct EditorView: View {
 
     private var fx: some View {
         VStack(spacing: 8) {
-            switch fxTab {
-            case .eq: eqPanel
-            case .comp: compPanel
-            case .delay: delayPanel
-            case .reverb: reverbPanel
-            }
+            // the effects' tabs above the panel (owner, Dec 8: simpler)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(FXTab.allCases, id: \.self) { f in
@@ -273,6 +266,12 @@ struct EditorView: View {
                         }.buttonStyle(.plain).accessibilityAddTraits(f == fxTab ? .isSelected : [])
                     }
                 }.frame(maxWidth: .infinity)
+            }
+            switch fxTab {
+            case .eq: eqPanel
+            case .comp: compPanel
+            case .delay: delayPanel
+            case .reverb: reverbPanel
             }
         }
     }
@@ -306,7 +305,7 @@ struct EditorView: View {
             TickSlider(label: "Threshold", value: $m.fx.threshold, range: -40...0, step: 1, home: 0, shown: edNum(m.fx.threshold, 0) + " dB")
             row("Mode") { choice(["Soft", "Medium", "Hard"], m.fx.mode) { m.fx.mode = $0 } }
             row("Makeup gain") { Toggle("", isOn: $m.fx.makeup).labelsHidden() }
-            HStack { toggleChip("Bypass", on: m.fx.compBypass) { m.fx.compBypass.toggle() }; Spacer() }
+            // no Bypass chip: Threshold at 0 is off (owner, Dec 8: simpler)
         }
     }
 
@@ -314,10 +313,8 @@ struct EditorView: View {
         VStack(spacing: 8) {
             TickSlider(label: "Feedback", value: $m.fx.feedback, range: 0...90, step: 1, home: 0, shown: edNum(m.fx.feedback, 0) + " %")
             row("Note") { choice(["1/2", "1/4", "1/8", "1/16"], m.fx.note) { m.fx.note = $0 } }
-            HStack(spacing: 8) {
-                toggleChip("Bypass", on: m.fx.delayBypass) { m.fx.delayBypass.toggle() }
-                TickSlider(label: "Mix", value: $m.fx.delayMix, range: 0...100, step: 1, home: 0, shown: edNum(m.fx.delayMix, 0) + " %")
-            }
+            // no Bypass chip: Mix at 0 is off (owner, Dec 8: simpler)
+            TickSlider(label: "Mix", value: $m.fx.delayMix, range: 0...100, step: 1, home: 0, shown: edNum(m.fx.delayMix, 0) + " %")
         }
     }
 
@@ -325,10 +322,7 @@ struct EditorView: View {
         VStack(spacing: 8) {
             row("Space") { choice(["Plate", "Room", "Hall"], m.fx.space) { m.fx.space = $0 } }
             TickSlider(label: "Damping", value: $m.fx.damping, range: 0...100, step: 1, home: 50, shown: edNum(m.fx.damping, 0) + " %")
-            HStack(spacing: 8) {
-                toggleChip("Bypass", on: m.fx.reverbBypass) { m.fx.reverbBypass.toggle() }
-                TickSlider(label: "Mix", value: $m.fx.reverbMix, range: 0...100, step: 1, home: 0, shown: edNum(m.fx.reverbMix, 0) + " %")
-            }
+            TickSlider(label: "Mix", value: $m.fx.reverbMix, range: 0...100, step: 1, home: 0, shown: edNum(m.fx.reverbMix, 0) + " %")
         }
     }
 
@@ -430,14 +424,20 @@ struct EQCurve: View {
             let W = g.size.width, H = g.size.height
             ZStack {
                 Canvas { ctx, size in
-                    for db in [-12.0, -6, 0, 6, 12] {
-                        ctx.fill(Path(CGRect(x: 0, y: Self.y(db, size.height), width: size.width, height: db == 0 ? 1 : 0.5)), with: .color(t.line))
+                    let grid: [Double] = [-12, -6, 0, 6, 12]
+                    for db in grid {
+                        let gy: CGFloat = Self.y(db, size.height)
+                        let gh: CGFloat = db == 0 ? 1 : 0.5
+                        ctx.fill(Path(CGRect(x: 0, y: gy, width: size.width, height: gh)), with: .color(t.line))
                     }
                     var p = Path()
                     for i in 0...120 {
-                        let f = 20 * pow(1000, Double(i) / 120)
-                        let db = off ? 0 : EditorFX.response(gains, at: f)
-                        let pt = CGPoint(x: Self.x(f, size.width), y: Self.y(max(-12, min(12, db)), size.height))
+                        let f: Double = 20.0 * Foundation.pow(1000.0, Double(i) / 120.0)
+                        let db: Double = off ? 0.0 : EditorFX.response(gains, at: f)
+                        let clamped: Double = Swift.max(-12.0, Swift.min(12.0, db))
+                        let px: CGFloat = Self.x(f, size.width)
+                        let py: CGFloat = Self.y(clamped, size.height)
+                        let pt = CGPoint(x: px, y: py)
                         if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
                     }
                     ctx.stroke(p, with: .color(off ? t.ink3 : t.ink), lineWidth: 2)
@@ -602,13 +602,12 @@ final class EditorUnits {
 
 @MainActor final class EditorModel: ObservableObject {
     enum Phase: Equatable { case loading(String), ready, failed(String) }
-    struct Snap { var t0, span, dur, inT, outT, head: Double; var splits: [Double] }
+    struct Snap { var t0, span, dur, inT, outT, head: Double }
 
     @Published var phase: Phase = .loading("Reading the song…")
     @Published var inT = 0.0
     @Published var outT = 0.0
     @Published var head = 0.0
-    @Published var splits: [Double] = []
     @Published var linked = false
     @Published var semi = 0.0
     @Published var tempo = 1.0
@@ -650,15 +649,11 @@ final class EditorUnits {
     private var noteGen = 0
     private var closed = false
 
-    var snap: Snap { Snap(t0: t0, span: span, dur: dur, inT: inT, outT: outT, head: head, splits: splits) }
+    var snap: Snap { Snap(t0: t0, span: span, dur: dur, inT: inT, outT: outT, head: head) }
     var trimmed: Bool { src != nil && (inT > 0.0005 || outT < dur - 0.0005) }
     var ident: Bool { linked ? abs(tempo - 1) < 1e-4 : (abs(semi) < 1e-4 && abs(tempo - 1) < 1e-4) }
     var changed: Bool { trimmed || !ident || fx.active }
-    var dirty: Bool { changed || !splits.isEmpty }
-    var statusText: String {
-        changed ? "Play to listen. Save renders the result and adds it as a new version."
-                : "Nothing to save yet. Trim, or change the speed or pitch."
-    }
+    var dirty: Bool { changed }
 
     // MARK: open and close
 
@@ -833,32 +828,10 @@ final class EditorUnits {
     /// Moves the playhead while a finger drags it (playback picks it up when the finger lifts).
     func scrub(_ s: Double) { head = min(dur, max(0, s)) }
 
-    // MARK: trim, split, key and tempo
+    // MARK: trim, key and tempo (split and auto trim removed: owner, Dec 8: simpler)
 
     func setIn(_ s: Double) { inT = min(max(0, s), outT - 0.01) }
     func setOut(_ s: Double) { outT = max(min(dur, s), inT + 0.01) }
-
-    func autoTrim() {
-        guard let b = src, let d = b.floatChannelData else { return }
-        let n = Int(b.frameLength), chs = Int(b.format.channelCount), thr = Float(pow(10, -50.0 / 20))
-        var first = -1, last = -1
-        outer: for i in 0..<n { for c in 0..<chs where abs(d[c][i]) > thr { first = i; break outer } }
-        guard first >= 0 else { say("This song is quieter than -50 dBFS all the way through, so there is nothing to trim to."); return }
-        outer2: for i in stride(from: n - 1, through: first, by: -1) { for c in 0..<chs where abs(d[c][i]) > thr { last = i; break outer2 } }
-        inT = Double(first) / sr; outT = min(dur, Double(last + 1) / sr)
-        say("Trimmed " + String(format: "%.2f", inT) + " s from the start and " + String(format: "%.2f", dur - outT) + " s from the end.")
-    }
-
-    func addSplit() {
-        let s = head
-        if s <= inT + 0.02 || s >= outT - 0.02 { say("Put the playhead inside the kept part to add a split point."); return }
-        if splits.contains(where: { abs($0 - s) < 0.02 }) { return }
-        splits.append(s); splits.sort()
-    }
-    func removeSplit(_ i: Int) { if splits.indices.contains(i) { splits.remove(at: i) } }
-    func clearSplits() { splits = [] }
-    func moveSplit(_ i: Int, to s: Double) { if splits.indices.contains(i) { splits[i] = min(max(s, inT + 0.02), outT - 0.02) } }
-    func sortSplits() { splits.sort() }
 
     /// The desktop's aeSetKT: linked, the two move together (tempo = 2^(semitones / 12)).
     func setKT(semi s: Double? = nil, tempo tp: Double? = nil, linked l: Bool? = nil) {
@@ -881,7 +854,7 @@ final class EditorUnits {
     func fit() { setView(0, dur) }
     func zoomSelection() { let s = max(0.02, outT - inT), mg = s * 0.04; setView(inT - mg, s + 2 * mg) }
 
-    // MARK: save and split
+    // MARK: save
 
     func cancelWork() { flag.on = true }
 
@@ -929,53 +902,6 @@ final class EditorUnits {
             } catch {
                 busy = nil; progress = nil; cancellable = false
                 if error is CancellationError { say("Cancelled.") } else { say(FeedAPI.message(error, fallback: "The new version was not saved. Please try again.")) }
-            }
-        }
-    }
-
-    /// Split: every part (from the start tab, through each split point, to the end tab) becomes a real song with its own
-    /// file, named "Title (Part n)", in the same place as this song (the tracklist, Undesignated, Instrumentals, or the
-    /// library only), right after it on the tracklist. This song stays as it is.
-    func split(_ done: @escaping () -> Void) {
-        guard busy == nil, !splits.isEmpty, let box = wave, let t = track else { return }
-        stopNode()
-        let cuts = [inT] + splits.sorted() + [outT], sr = self.sr, bits = self.bits
-        busy = "Splitting…"; progress = nil; cancellable = false
-        Task {
-            do {
-                let parts = try await Task.detached(priority: .userInitiated) { () throws -> [(URL, Double)] in
-                    var out: [(URL, Double)] = []
-                    for i in 0..<(cuts.count - 1) {
-                        let a = Int((cuts[i] * sr).rounded()), b = Int((cuts[i + 1] * sr).rounded())
-                        guard let buf = EditorDSP.slice(box.buf, a, b, fade: true) else { throw EditorDSP.failure("The audio could not be split.") }
-                        let url = FileManager.default.temporaryDirectory.appendingPathComponent("part-" + UUID().uuidString + ".wav")
-                        try EditorDSP.writeWAV(buf, bits: bits, to: url)
-                        out.append((url, Double(buf.frameLength) / sr))
-                    }
-                    return out
-                }.value
-                let lib = Library.shared
-                let c = col.flatMap { lib.col($0.id) } ?? col
-                let place: String = c.map { $0.cuts.contains(t.id) ? "cuts" : $0.inst.contains(t.id) ? "inst" : "tracks" } ?? "tracks"
-                var made: [String] = []
-                for (i, p) in parts.enumerated() {
-                    busy = (lib.guest ? "Saving part " : "Uploading part ") + "\(i + 1) of \(parts.count)…"
-                    let id = try await lib.addSong(file: p.0, title: t.title + " (Part \(i + 1))", artist: t.artist, dur: p.1, to: c?.id, place: place, reload: false)
-                    made.append(id)
-                    try? FileManager.default.removeItem(at: p.0)
-                }
-                if let c, place == "tracks", let i = c.tracks.firstIndex(of: t.id) {
-                    var order = c.tracks.filter { !made.contains($0) }
-                    order.insert(contentsOf: made, at: min(i + 1, order.count))
-                    try await Edits.send([["op": "reorder", "colId": c.id, "order": order]])
-                }
-                await lib.load()
-                busy = nil
-                shutdown(); done()
-            } catch {
-                busy = nil
-                await Library.shared.load()
-                say(FeedAPI.message(error, fallback: "The split did not finish. Please try again."))
             }
         }
     }
@@ -1144,8 +1070,8 @@ enum EditorDraw {
         ctx.stroke(small, with: .color(t.ink3.opacity(0.5)), lineWidth: 1)
     }
 
-    /// The mirrored waveform: the kept part bright, the trimmed parts dim and hatched; the trim tabs, the split points and
-    /// the playhead on top.
+    /// The mirrored waveform: the kept part bright, the trimmed parts dim and hatched; the trim tabs and the
+    /// playhead on top.
     static func wave(_ ctx: GraphicsContext, _ size: CGSize, _ s: EditorModel.Snap, _ w: EditorWave, _ t: Theme) {
         guard s.span > 0, size.width > 0 else { return }
         let W = size.width, H = size.height, mid = H / 2
@@ -1178,14 +1104,6 @@ enum EditorDraw {
         }
         hatch(0, xOf(s.inT))
         hatch(xOf(s.outT), W)
-        // split points
-        for sp in s.splits {
-            let x = xOf(sp)
-            guard x >= -2 && x <= W + 2 else { continue }
-            var p = Path(); p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: H))
-            ctx.stroke(p, with: .color(t.ink2), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
-            ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: H - 12, width: 10, height: 10)), with: .color(t.ink2))
-        }
         // trim tabs: the start's tab sits inside the kept part on the right, the end's on the left
         for (tm, right) in [(s.inT, true), (s.outT, false)] {
             let x = xOf(tm)

@@ -1,11 +1,5 @@
 import SwiftUI
 
-/// Keys that wrap onto a second line when they do not fit.
-private struct FlowKeys<C: View>: View {
-    @ViewBuilder var content: C
-    var body: some View { ViewThatFits(in: .horizontal) { HStack(spacing: 8) { content }; VStack(alignment: .leading, spacing: 8) { content } } }
-}
-
 /// Settings › Storage (owner: "manage their storage, cloud or local: what's taking the most space, what can be deleted
 /// from the device and what's backed up"). The cloud's use against the plan (GET /v1/cloud/files: every file with its
 /// size), this iPhone's (downloads, songs kept only here, cached covers), and every project and album by size with where
@@ -24,12 +18,11 @@ struct StorageView: View {
     @State private var covers: Int64 = 0
     @State private var loading = true
     @State private var err: String?
-    @State private var filter = Filter.all
+    /// Only the projects with songs that are not backed up (the banner's Show); otherwise everything, biggest first.
+    @State private var onlyUnsafe = false
     @State private var ask: Row?
     @State private var askDelete: Row?
     @State private var saving: Set<String> = []       // projects being saved to this iPhone
-
-    enum Filter: String, CaseIterable, Identifiable { case all = "All", phone = "On this iPhone", unsafe = "Not backed up"; var id: String { rawValue } }
 
     struct Row: Identifiable {
         var c: Col
@@ -45,7 +38,7 @@ struct StorageView: View {
         var id: String { c.id }
     }
 
-    private var rows: [Row] {
+    private var allRows: [Row] {
         // in steps: one long chain took the compiler too long to type-check (Intel Macs)
         // every kind of project (owner, Dec 8: "projects of all types"): albums, EPs, singles, local albums, shared and
         // archived ones, empty ones too; their tracklist, Undesignated, instrumentals and alternates
@@ -72,14 +65,7 @@ struct StorageView: View {
             let toSave: Int = songs.filter { inCloud($0.fileKey) && phone[$0.fileKey] == nil }.count
             return Row(c: c, keys: keys, cloudBytes: cb, phoneBytes: pb, up: up, here: here, notBacked: notBacked, removable: removable, songs: songs, toSave: toSave)
         }
-        let shown: [Row] = all.filter { (r: Row) -> Bool in
-            switch filter {
-            case .all: return true
-            case .phone: return r.phoneBytes > 0
-            default: return r.notBacked > 0
-            }
-        }
-        return shown.sorted { (a: Row, b: Row) -> Bool in
+        return all.sorted { (a: Row, b: Row) -> Bool in
             let sa = a.cloudBytes + a.phoneBytes, sb = b.cloudBytes + b.phoneBytes
             return sa != sb ? sa > sb : a.c.name < b.c.name
         }
@@ -87,7 +73,11 @@ struct StorageView: View {
     private var phoneTotal: Int64 { phone.values.reduce(0, +) + covers }
 
     var body: some View {
-        let list = rows, top = max(1, list.map { max($0.cloudBytes, $0.phoneBytes) }.max() ?? 1)
+        // biggest first, no filter; a banner only when songs are not backed up (owner, Dec 8: simpler)
+        let every: [Row] = allRows
+        let unsafeSongs: Int = every.reduce(0) { $0 + $1.notBacked }
+        let list: [Row] = onlyUnsafe ? every.filter { $0.notBacked > 0 } : every
+        let top: Int64 = max(1, list.map { max($0.cloudBytes, $0.phoneBytes) }.max() ?? 1)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if !lib.guest {
@@ -97,22 +87,25 @@ struct StorageView: View {
                 Meter(title: "This iPhone", icon: "iphone", value: phoneTotal, limit: 0,
                       note: "\(Self.b(phoneTotal)) · songs \(Self.b(phone.values.reduce(0, +))), covers \(Self.b(covers))")
                 if let err { Text(err).font(.compass(15)).foregroundStyle(t.danger) }
-                HStack(spacing: 4) {
-                    ForEach(Filter.allCases) { f in
-                        let on = filter == f
-                        Button { withAnimation(.spring(duration: 0.25)) { filter = f } } label: {
-                            Text(f.rawValue).font(.compass(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                                .foregroundStyle(on ? t.segInk : t.ink2).frame(maxWidth: .infinity, minHeight: 36)
-                                .background { if on { SegPill() } }.contentShape(Capsule())
-                        }.buttonStyle(.plain)
+                if !lib.guest && (unsafeSongs > 0 || onlyUnsafe) {
+                    Button { withAnimation(.spring(duration: 0.25)) { onlyUnsafe.toggle() } } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(t.danger)
+                            Text(unsafeSongs == 1 ? "1 song not backed up" : "\(unsafeSongs) songs not backed up").font(.compass(15, .bold)).foregroundStyle(t.ink)
+                            Spacer(minLength: 4)
+                            Text(onlyUnsafe ? "Show all" : "Show").font(.compass(15, .bold)).foregroundStyle(t.accent)
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(t.panel2))
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(4).background(Capsule().fill(t.field)).overlay(Capsule().strokeBorder(t.line, lineWidth: 1))
                 Text(lib.guest ? "Without an account your songs are kept only on this iPhone. Sign in to back them up."
                      : "Biggest first. Removing a download frees room on this iPhone; the song stays in your cloud and plays from there.")
                     .font(.compass(14)).foregroundStyle(t.ink3)
                 if list.isEmpty && !loading {
-                    Text(filter == .unsafe ? "Everything on this iPhone is backed up." : "Nothing here.")
+                    Text(onlyUnsafe ? "Everything on this iPhone is backed up." : "Nothing here.")
                         .font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity).padding(.top, 20)
                 }
                 LazyVStack(spacing: 10) {
@@ -120,7 +113,7 @@ struct StorageView: View {
                         RowView(r: r, top: top, guest: lib.guest, saving: saving.contains(r.id), remove: { ask = r }, save: { save(r) }, delete: { askDelete = r })
                     }
                 }
-                if filter != .unsafe { owned }
+                if !onlyUnsafe { owned }
                 cacheRow
             }
             .padding(16)
@@ -289,15 +282,20 @@ struct StorageView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(r.c.name).font(.compass(16, .bold)).foregroundStyle(t.ink).lineLimit(1)
                     status(songs)
+                    if saving { Text("Saving to this iPhone…").font(.compass(13)).foregroundStyle(t.ink3) }
                     if r.cloudBytes > 0 { bar("icloud", r.cloudBytes, t.accent) }
                     if r.phoneBytes > 0 { bar("iphone", r.phoneBytes, t.ink2) }
-                    // per project (owner, Dec 8): save it here, free this iPhone, or delete it. Taking it out of the
-                    // cloud while keeping it here waits on the Compass server (asked of Cosmo).
-                    FlowKeys {
-                        if !guest && r.toSave > 0 { Button(saving ? "Saving…" : "Save to this iPhone", action: save).buttonStyle(.key).disabled(saving) }
-                        if !r.removable.isEmpty { Button("Remove downloads", action: remove).buttonStyle(.key) }
-                        if r.c.co == nil { Button("Delete", action: delete).buttonStyle(.key).foregroundStyle(t.danger) }
-                    }.padding(.top, 2)
+                }
+                // per project (owner, Dec 8): save it here, free this iPhone, or delete it, in a ⋯ menu (owner, Dec 8:
+                // simpler). Taking it out of the cloud while keeping it here waits on the Compass server (asked of Cosmo).
+                let canSave: Bool = !guest && r.toSave > 0 && !saving
+                if canSave || !r.removable.isEmpty || r.c.co == nil {
+                    Menu {
+                        if canSave { Button(action: save) { Label("Save to this iPhone", systemImage: "arrow.down.circle") } }
+                        if !r.removable.isEmpty { Button(action: remove) { Label("Remove downloads", systemImage: "minus.circle") } }
+                        if r.c.co == nil { Button(role: .destructive, action: delete) { Label("Delete", systemImage: "trash") } }
+                    } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)) }
+                        .buttonStyle(.key(40)).accessibilityLabel("Actions for " + r.c.name)
                 }
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading)

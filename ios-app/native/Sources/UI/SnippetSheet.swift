@@ -3,7 +3,8 @@ import AVFoundation
 
 /// Snippet (owner, Dec 7): pick a part of a song (start and end, over its waveform), hear it, and share it. The part is cut
 /// on the phone to AAC (m4a), uploaded as snip:<id> and given a song link (POST /v1/shares {kind: track, ref: snip:<id>}).
-/// The link plays the part only, even with downloads off (share.js). Then: Copy link, Send… (any app) or Send in Messages.
+/// The link plays the part only, even with downloads off (share.js). One key, Share snippet: it cuts, copies the link and
+/// opens Send… (any app); then Send… again, Messages or Copy link.
 ///   SnippetSheet(track: t, col: c)
 struct SnippetSheet: View {
     var track: Track
@@ -69,27 +70,17 @@ struct SnippetSheet: View {
                 Spacer()
                 Text("End " + fmt(b)).font(.compass(15, .bold).monospacedDigit())
             }.padding(.horizontal, 14)
-            HStack(spacing: 8) {
-                nudge("−1s", start: true, by: -1); nudge("+1s", start: true, by: 1)
-                Spacer()
-                nudge("−1s", start: false, by: -1); nudge("+1s", start: false, by: 1)
-            }.padding(.horizontal, 10)
-            HStack(spacing: 10) {
-                Button { playing ? stop() : preview() } label: { Label(playing ? "Stop" : "Preview", systemImage: playing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity) }.buttonStyle(.key)
-                Button { create() } label: { Label("Create snippet", systemImage: "scissors").frame(maxWidth: .infinity) }.buttonStyle(.silver).disabled(busy != nil)
-            }.padding(.horizontal, 10)
+            // one main key (owner, Dec 8): cut, copy the link and open Send; no ±1 s keys
+            Button { create() } label: { Label("Share snippet", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                .buttonStyle(.silver).disabled(busy != nil).padding(.horizontal, 10)
+            Button { playing ? stop() : preview() } label: { Label(playing ? "Stop" : "Preview", systemImage: playing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity) }
+                .buttonStyle(.key).padding(.horizontal, 10)
             Text("The link plays only this part. Nobody can download the song from it.").font(.compass(13)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
         }
     }
 
     private var handle: some View {
         Capsule().fill(t.ink).frame(width: 22, height: 96).overlay(Capsule().fill(t.bg).frame(width: 4, height: 30)).shadow(radius: 2)
-    }
-
-    private func nudge(_ s: String, start: Bool, by d: Double) -> some View {
-        Button(s) {
-            if start { a = min(max(0, a + d), b - Self.minLen) } else { b = max(min(dur, b + d), a + Self.minLen) }
-        }.buttonStyle(.key).font(.compass(13, .bold))
     }
 
     // MARK: the link
@@ -101,11 +92,13 @@ struct SnippetSheet: View {
                 Text(l.replacingOccurrences(of: "https://", with: "")).font(.compass(15).monospaced()).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
             }.padding(12).background(RoundedRectangle(cornerRadius: 12).stroke(t.line)).padding(.horizontal, 10)
+            // Send… again is the main key; Messages and Copy link beside it (owner, Dec 8)
+            Button { sending = URL(string: l) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                .buttonStyle(.silver).padding(.horizontal, 10)
             HStack(spacing: 10) {
-                Button { UIPasteboard.general.string = l; busy = "Link copied." } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.silver)
-                Button { sending = URL(string: l) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                Button { msg = true } label: { Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }.buttonStyle(.key)
+                Button { UIPasteboard.general.string = l; busy = "Link copied." } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.key)
             }.padding(.horizontal, 10)
-            Button { msg = true } label: { Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }.buttonStyle(.key).padding(.horizontal, 10)
             Text("\(fmt(a))–\(fmt(b)) of \(track.title)").font(.compass(13)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
         }
     }
@@ -168,7 +161,7 @@ struct SnippetSheet: View {
         Task {
             do {
                 let out = FileManager.default.temporaryDirectory.appendingPathComponent("snip-" + Edits.newId() + ".m4a")
-                guard let ex = AVAssetExportSession(asset: AVURLAsset(url: f), presetName: AVAssetExportPresetAppleM4A) else { throw API.Failure(message: "This song can't be cut on this iPhone.", status: 400) }
+                guard let ex = AVAssetExportSession(asset: AVURLAsset(url: f), presetName: AVAssetExportPresetAppleM4A) else { throw API.Failure(message: "This song cannot be cut on this iPhone.", status: 400) }
                 ex.timeRange = CMTimeRange(start: CMTime(seconds: a, preferredTimescale: 600), end: CMTime(seconds: b, preferredTimescale: 600))
                 ex.outputURL = out; ex.outputFileType = .m4a
                 await ex.export()
@@ -183,9 +176,12 @@ struct SnippetSheet: View {
                 if let c = col?.cover { body["cover"] = "art:" + c }
                 let j: [String: Any]
                 do { j = try await API.json("/v1/shares", method: "POST", body: body) }
-                catch let e as API.Failure where e.status == 409 { body["cover"] = NSNull(); j = try await API.json("/v1/shares", method: "POST", body: body) } // the cover isn't in the cloud yet
+                catch let e as API.Failure where e.status == 409 { body["cover"] = NSNull(); j = try await API.json("/v1/shares", method: "POST", body: body) } // the cover is not in the cloud yet
                 guard let u = (j["share"] as? [String: Any])?["url"] as? String else { throw API.Failure(message: "The link could not be made.", status: 500) }
-                link = u; busy = nil
+                // Share snippet: the link is copied and Send opens at once (owner, Dec 8)
+                UIPasteboard.general.string = u
+                link = u; busy = "Link copied."
+                sending = URL(string: u)
             } catch { busy = nil; err = error.localizedDescription }
         }
     }

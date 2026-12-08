@@ -32,7 +32,8 @@ struct RootView: View {
     /// The Music Player's album art on screen, and whether the current drag started on it (it turns the 3D case then).
     @State private var artFrame: CGRect = .zero
     @State private var dragFromArt: Bool?
-    enum AddSheet: String, Identifiable { case importSong, importAlbum, convert, newProject, newFolder, addTrack; var id: String { rawValue } }
+    /// importSong is Add music (songs and albums in one); itunes is From your music library (owner, Dec 8: simpler).
+    enum AddSheet: String, Identifiable { case importSong, importAlbum, itunes, convert, newProject, newFolder, addTrack; var id: String { rawValue } }
 
     var body: some View {
         GeometryReader { geo in
@@ -62,6 +63,9 @@ struct RootView: View {
                         // (owner, Dec 8: "project creation needs to be this simple")
                         if s == .newProject {
                             Task { if let id = try? await library.newProject(name: "Untitled project") { NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.col(id)) } }
+                        } else if s == .newFolder {
+                            // Folder: made at once as "New folder" and opened; rename it and drop projects on it later (owner, Dec 8: simpler)
+                            Task { if let id = try? await NewFolder.make(lib: library) { NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.folder(id)) } }
                         } else if s == .addTrack { addingFiles = true } else { sheet = s }
                     })
                         .padding(.bottom, hasSong ? 158 : 86).zIndex(2)
@@ -124,10 +128,9 @@ struct RootView: View {
                 switch s {
                 case .importSong: ImportSheet()
                 case .importAlbum: ImportAlbumSheet()
+                case .itunes: ITunesImportView()
                 case .convert: ConvertView(into: openPage.project)
-                case .addTrack: EmptyView()
-                case .newProject: NewProjectSheet()
-                case .newFolder: NewFolderSheet()
+                case .addTrack, .newProject, .newFolder: EmptyView() // made at once in pick, no sheet
                 }
             }.compassSheet()
         }
@@ -256,9 +259,61 @@ struct MiniPlayer: View {
     @State private var onWave = false
     /// Seconds of song across the zoomed waveform.
     private let window: Double = 24
+    /// Snippet, from the Share key's window (owner, Dec 8).
+    @State private var snippet = false
+    /// Swipe the island down (owner, Dec 8): the song pauses and an Undo capsule takes the island's place for four
+    /// seconds; then everything stops and the island goes. The ten-second hold still stops at once.
+    @State private var dropping = false
+    @State private var dropY: CGFloat = 0
+    @State private var stopped = false
+    @State private var stopGen = 0
+    @State private var resumeOnUndo = false
 
     var body: some View {
+        Group {
+            if stopped { undoChip } else { live }
+        }
+        // a song started again meanwhile (the lock screen, another page): the island is back and nothing stops
+        .onChange(of: p.playing) { _, on in if on && stopped { stopGen += 1; stopped = false } }
+        .onChange(of: p.current?.id) { _, _ in if stopped { stopGen += 1; stopped = false } }
+    }
+
+    private var undoChip: some View {
+        Button { undoStop() } label: {
+            Label("Undo", systemImage: "arrow.uturn.backward").font(.compass(16, .bold)).foregroundStyle(t.ink)
+                .padding(.horizontal, 22).frame(height: 44).background(IslandBlur())
+        }
+        .buttonStyle(.plain).frame(maxWidth: .infinity)
+        .transition(.opacity)
+        .accessibilityLabel("Undo stop")
+    }
+
+    /// Pauses, shows Undo for four seconds, then stops everything (the queue empties and the island goes).
+    private func stopWithUndo() {
+        guard p.current != nil else { return }
+        resumeOnUndo = p.playing
+        Haptic.tap()
+        p.pause()
+        stopGen += 1
+        let gen: Int = stopGen
+        withAnimation(.spring(duration: 0.3)) { stopped = true; dropY = 0 }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard stopGen == gen, stopped else { return }
+            stopped = false
+            if !p.playing { withAnimation(.spring(duration: 0.35)) { p.stopAll() } }
+        }
+    }
+    private func undoStop() {
+        stopGen += 1
+        withAnimation(.spring(duration: 0.3)) { stopped = false }
+        if resumeOnUndo { p.toggle() }
+    }
+
+    private var live: some View {
         island
+            .offset(y: dropY)
+            .opacity(dropY > 0 ? max(0.35, 1 - Double(dropY) / 160) : 1)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { v in
@@ -305,11 +360,14 @@ struct MiniPlayer: View {
                         return
                     }
                     if abs(dx) > 8 || abs(dy) > 8 { moved = true }
+                    // down: the island follows the finger; let go far enough and it stops (owner, Dec 8). Not while
+                    // another device plays: there is nothing playing here to stop.
+                    if !lifting && hub.remote == nil && (dropping || (dy > 10 && abs(dy) > abs(dx))) { dropping = true; dropY = max(0, dy); return }
                     if lifting || (dy < -10 && abs(dy) > abs(dx)) { lifting = true; lift(max(0, -dy)) }
                 }
                 .onEnded { v in
-                    let wasHeld = touch == nil && !scrubbing && !lifting
-                    defer { touch = nil; moved = false; lifting = false }
+                    let wasHeld = touch == nil && !scrubbing && !lifting && !dropping
+                    defer { touch = nil; moved = false; lifting = false; dropping = false }
                     if wasHeld { return } // the hold already opened the song's page
                     if scrubbing {
                         if let a = scrubAt { p.seek(a) }
@@ -317,11 +375,17 @@ struct MiniPlayer: View {
                         scrubAt = nil
                         return
                     }
+                    if dropping {
+                        let far: Bool = v.translation.height > 50 || v.predictedEndTranslation.height > 140
+                        if far { stopWithUndo() } else { withAnimation(.spring(duration: 0.3)) { dropY = 0 } }
+                        return
+                    }
                     if lifting { lifted(max(0, -v.translation.height), v.predictedEndTranslation.height - v.translation.height); return }
                     if !moved { open() }
                 })
             .accessibilityAction(named: "Open the player") { open() }
-            .accessibilityHint("Slide the waveform to move through the song. Hold the name to open its page. Pull up to open the player.")
+            .accessibilityAction(named: "Stop") { stopWithUndo() }
+            .accessibilityHint("Slide the waveform to move through the song. Hold the name to open its page. Pull up to open the player. Swipe down to stop.")
     }
 
     /// The owner's reference (the phone web app): the round cover is the play and pause key, the song with
@@ -378,7 +442,17 @@ struct MiniPlayer: View {
         }
         .padding(.leading, 8).padding(.trailing, 10).padding(.vertical, 8)
         .background(IslandBlur())
-        .sheet(isPresented: $sharing) { if let tr = shareTrack { ShareLinkSheet(kind: .track(tr, p.current?.colId.flatMap(lib.col))).compassSheet() } }
+        .sheet(isPresented: $sharing) { if let tr = shareTrack { ShareLinkSheet(kind: .track(tr, p.current?.colId.flatMap(lib.col)), extras: shareExtras).compassSheet() } }
+        .sheet(isPresented: $snippet) { if let tr = shareTrack { SnippetSheet(track: tr, col: p.current?.colId.flatMap(lib.col)).compassSheet() } }
+    }
+    /// Snippet under Share, as in the song menu (owner, Dec 8); it needs an account (the part is uploaded).
+    private var shareExtras: [(String, String, () -> Void)] {
+        if lib.guest { return [] }
+        let go: () -> Void = {
+            sharing = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { snippet = true }
+        }
+        return [("scissors", "Snippet…", go)]
     }
     private var fromVerified: Bool { p.current?.release != nil || p.current?.colId.flatMap(lib.col)?.verified == true }
     private var subline: String {
@@ -612,7 +686,7 @@ final class CoverCache: @unchecked Sendable {
 }
 
 /// The + menu: blades rising straight up from the key (no tilt, no panels; owner), like a stack in the Mac's Dock.
-/// Import Audio, Import Album, Convert, then Project and Folder. Record lives in each project.
+/// Add music, From your music library, Convert, then Project and Folder. Record lives in each project.
 struct Blades: View {
     /// On a project page: only Add track and Convert, both into that project (owner, Dec 8).
     var project = false
@@ -629,8 +703,9 @@ struct Blades: View {
                     blade("Add track", "square.and.arrow.down", .addTrack, 1)
                     blade("Convert", "arrow.triangle.2.circlepath", .convert, 0)
                 } else {
-                blade("Import Audio", "square.and.arrow.down", .importSong, 4)
-                blade("Import Album", "square.stack.3d.down.right", .importAlbum, 3) // the quick way to an album, no project (owner)
+                // Import Audio and Import Album in one: files sharing an album tag become a quick album (owner, Dec 8: simpler)
+                blade("Add music", "square.and.arrow.down", .importSong, 4)
+                blade("From your music library", "music.note.list", .itunes, 3)
                 blade("Convert", "arrow.triangle.2.circlepath", .convert, 2)
                 }
                 if mode.projects && !project { // a listener has no projects (owner)
@@ -666,7 +741,8 @@ struct Blades: View {
 
 /// The ☰ menu, a direct port of the desktop's sidebar (owner, Dec 7): the same pages in the same order with the same
 /// icons. Library, Launcher, Messages, Feed, Music Store, Creator; Settings at the bottom; the bell at the top. CD Player
-/// is not on the phone. Feed and Music Store (with Marketplace) come after launch; Creator later, in simple view.
+/// is not on the phone. Feed and Music Store (with Marketplace) come after launch; Creator later, in simple view: until
+/// then their rows are hidden (owner, Dec 8), and Launcher shows only with an account and Projects on.
 struct SideMenu: View {
     var close: () -> Void
     var openNotes: () -> Void
@@ -676,6 +752,7 @@ struct SideMenu: View {
     var openStation: () -> Void
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var auth: Auth
+    @EnvironmentObject private var mode: AppMode
     @Environment(\.theme) private var t
     var body: some View {
         ZStack(alignment: .leading) {
@@ -691,11 +768,10 @@ struct SideMenu: View {
                     }
                 }.padding(.bottom, 18)
                 row("Library", "lib", on: true, tap: close)
-                row("Launcher", "cube", sub: "Your projects on your computer", tap: openLauncher)
+                // Launcher: projects on the computer, so not for a guest or a listener (owner, Dec 8)
+                if !auth.guest && mode.projects { row("Launcher", "cube", sub: "Your projects on your computer", tap: openLauncher) }
                 if !auth.guest { row("Messages", "mail", badge: lib.unread, tap: openMessages) }
-                row("Feed", "social", tag: "SOON")
-                row("Music Store", "music", sub: "And the Marketplace", tag: "SOON")
-                row("Creator", "disc", sub: "CDs and vinyl", tag: "LATER")
+                // Feed, Music Store and Creator hidden until they work on the phone (owner, Dec 8: hide what does not work yet)
                 row("Compass Station", symbol: "gamecontroller", sub: "Games", tap: openStation)
                 Spacer()
                 row("Settings", "gear", tap: openSettings).padding(.bottom, 24)
