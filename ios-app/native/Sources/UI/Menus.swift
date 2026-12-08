@@ -685,8 +685,13 @@ extension AlbumMenu {
                 Task { await lib.apply(["op": "moveOutOfFolder", "colId": c.id]); dismiss() } })
         }
         // Archive (owner): any project or album goes to Archived as it is, and comes back from there
-        rows.append(MenuRow(sym: c.archived == true ? "tray.and.arrow.up" : "archivebox", title: c.archived == true ? "Restore from Archived" : "Archive") {
-            Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": c.archived != true]) } })
+        let restoring = c.archived == true
+        rows.append(MenuRow(sym: restoring ? "tray.and.arrow.up" : "archivebox", title: restoring ? "Restore from Archived" : "Archive") {
+            Task { @MainActor in
+                await lib.apply(["op": "archiveProject", "colId": c.id, "on": !restoring])
+                Haptic.done(.success); dismiss()
+                Uploads.shared.say((restoring ? "Restored " : "Archived ") + c.name)
+            } })
         // the Library card follows the Library's cover setting unless this page turns that off; then it shows this page's
         // own choice (owner, Dec 7)
         let tid = ref.id, own = CoverPrefs.shared.tileOwn(tid)
