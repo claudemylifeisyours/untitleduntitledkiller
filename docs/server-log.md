@@ -17,3 +17,4 @@ Deploys before 2026-12-07 are not listed: see git history and the wrangler dashb
 
 | Date | Branch | Commit | What | Migrations | Version ID |
 |---|---|---|---|---|---|
+| waiting | fx-altops | worker accepts moveToAlt, moveFromAlt, linkAlt, unlinkAlt (phone and web sent them; the whole batch was refused) | no migration |
