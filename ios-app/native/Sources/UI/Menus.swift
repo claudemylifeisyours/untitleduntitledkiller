@@ -642,7 +642,8 @@ extension AlbumMenu {
         if c.isLocalAlbum { r.append(MenuRow(sym: "pencil", title: "Rename") { pName = c.name; pRename = true }) }
         if !c.isLocalAlbum {
             r.append(MenuRow(sym: "gearshape", title: "Project settings", chevron: true) { pSettings = c })
-            if !lib.guest && !(c.tracks.isEmpty && c.cuts.isEmpty) {
+            // only for a one-song project (owner, Dec 8: not for albums and projects)
+            if !lib.guest && (c.tracks.count + c.cuts.count + c.inst.count + c.alt.count) == 1 {
                 r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated…") { confirmUndes = true })
             }
         }
