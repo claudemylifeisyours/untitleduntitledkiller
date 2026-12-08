@@ -74,6 +74,13 @@ struct TrackList: View {
                         .zIndex(on ? 10 : 0)
                         .contentShape(Rectangle())
                         .onTapGesture { if held == nil, let k = lines.firstIndex(where: { $0.id == id }) { onTap(k) } }
+                        // VoiceOver cannot hold and slide: the same reorder, one place at a time
+                        .accessibilityActions {
+                            if canReorder {
+                                Button("Move up") { step(id, -1) }
+                                Button("Move down") { step(id, 1) }
+                            }
+                        }
                         .holdDrag(space: space) { phase, p in
                             switch phase {
                             case .began:
@@ -153,6 +160,15 @@ struct TrackList: View {
         withAnimation(.spring(duration: 0.2)) { held = id }
         dragging = true
         onHold?(true)
+    }
+    /// Move up / Move down: the song swaps places with its neighbour.
+    private func step(_ id: String, _ d: Int) {
+        var o = order
+        guard let i = o.firstIndex(of: id), o.indices.contains(i + d) else { return }
+        o.swapAt(i, i + d)
+        live = o
+        onReorder(o)
+        Task { @MainActor in try? await Task.sleep(for: .seconds(3)); if held == nil { live = nil } }
     }
     /// Over another song's place: the held song takes it and the rest move along, with a tick.
     private func hover(_ y: CGFloat) {
