@@ -105,10 +105,10 @@ struct ShareLinkSheet: View {
             if let I = info {
                 head(I)
                 if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
-                // what the phone remembers shows at once; the cloud is asked behind it (owner, Dec 8: "that whole
-                // screen needs a wifi connection to load every time")
-                if !loaded { line("Checking your cloud…", faint: true); more(I) }
-                else {
+                // the options show at once, online or not (owner, Dec 8: "display options even when internet connection
+                // isn't available"); the cloud's answer fills in the link behind them
+                if !loaded { line("Checking your cloud…", faint: true) }
+                Group {
                     // the ways to send first; How to share, What to share and the link's settings folded under one
                     // Options row, with today's defaults (owner, Dec 8: one obvious main action)
                     if !(I.kind == "project" && what != "whole") {
