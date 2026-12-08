@@ -30,9 +30,10 @@ let fails = 0; const ok = (name, v, info) => { console.log((v ? 'PASS ' : 'FAIL 
   for (const scheme of ['light', 'dark']) {
     console.log(scheme);
     const p = await open(scheme), ev = (fn, a) => p.evaluate(fn, a);
-    const hs = await ev(() => [...document.querySelectorAll('.drawers .cuts-h')].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right) }; }));
+    const hs = await ev(() => [...document.querySelectorAll('.drawers .cuts-h')].slice(0, 3).map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right) }; }));
     ok(scheme + ': three handles side by side: Undesignated, Instrumentals, Alternates', hs.length === 3 && hs[0].t === 'Undesignated · 1' && hs[1].t === 'Instrumentals · 1' && hs[2].t === 'Alternates · 1' && hs[0].top === hs[1].top && hs[1].left > hs[0].left && (hs[2].top > hs[1].top || hs[2].left > hs[1].left), hs); /* the third wraps under on a phone */
     ok(scheme + ': they fit the phone width', hs.every(h => h.right <= 390), hs);
+    ok(scheme + ': Demos and Videos follow them (the folder deck), then a +', JSON.stringify(await ev(() => [...document.querySelectorAll('.drawers .cuts-h')].slice(3).map(b => b.textContent.trim() || '+'))) === JSON.stringify(['Demos · 0', 'Videos · 0', '+']));
     await p.click('.drawers [data-drh="alt"]'); await sleep(300);
     const rows = await ev(() => [...document.querySelectorAll('.altd .cuts-list .dr-row')].map(r => r.querySelector('b').textContent));
     ok(scheme + ': it lists the alternate as "Name (alternate of Parent)"', rows.length === 1 && rows[0] === 'Intro Radio Edit (alternate of Intro)', rows);

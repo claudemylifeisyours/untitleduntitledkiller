@@ -119,7 +119,7 @@ The list in the brief ("Open in your DAW, … Duplicate, Song folder…") is old
    **Change:** use the pill row (it may wrap to 2 lines on a phone) with the ▶ key inside, and a hold menu offering the parts of `deckMenu` that need no new ops (Play, Hide in this project via `setProjectMeta` if supported). Custom Content Drawer folders can show as pills that open a file grid, or stay off until the Content Drawer comes to iOS in 0.5 (paid only, CLAUDE.md).
 4. Remembering which folders are open (`c.deck.open`): the desktop syncs it via the snapshot. iOS can keep it locally.
 
-## 4. PROPOSAL: a deck contract (pending owner confirmation, nothing built)
+## 4. Deck contract: BUILT (deck-ops, owner-approved 2026-12-08). The final contract is docs/ports.md › Deck; the proposal below is kept for history.
 
 Goal: iOS and web can edit the pill row and its own folders, and custom folders can hold songs. Follow cloud.js style: one `case` per op in `cleanOp`, validated with `need()` and `named()`. Apply each op in three places:
 - the desktop's `webEditApply` (around 20464)

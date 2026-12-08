@@ -43,7 +43,10 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     await showProject();
 
     console.log('The default pills');
-    ok(JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 1', 'Instrumentals · 2', 'Alternates · 0', '+']), 'three pills: Undesignated, Instrumentals and Alternates, each with its count, and a + to add another', await pills());
+    ok(JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 1', 'Instrumentals · 2', 'Alternates · 0', 'Demos · 0', 'Videos · 0', '+']), 'five pills: Undesignated, Instrumentals, Alternates, Demos and Videos, each with its count, and a + to add another', await pills());
+    for (const k of ['~m.tr.de', '~m.tr.vi']) { await rclick(pill(k)); const m = await ev(() => [...document.querySelectorAll('#ctx .ctx-i')].map(e => e.textContent.trim().replace(/\s+/g, ' ')));
+      ok(m.some(x => /^Built in/.test(x)) && !m.includes('Rename…') && !m.includes('Delete folder…'), (k === '~m.tr.de' ? 'Demos' : 'Videos') + ' is locked: no Rename or Delete, only Remove from the row', m); await menuItem(/^Remove$/).click(); await sleep(400); }
+    ok(JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 1', 'Instrumentals · 2', 'Alternates · 0', '+']), 'with Demos and Videos taken off, the three song folders and a +', await pills());
     ok(!/folder deck/i.test(await ev(() => document.body.innerText + [...document.querySelectorAll('[title],[aria-label]')].map(e => (e.title || '') + (e.getAttribute('aria-label') || '')).join(' '))), 'the words "folder deck" are nowhere in the UI');
     ok(!(await openList(UN)) && !(await openList(IN)), 'both start closed');
     await pill(UN).click(); await sleep(300);

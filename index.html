@@ -6639,7 +6639,7 @@ const discSolo = d => !!(d && d.solo);
 const playTracks = c => c ? (tlActive(c) && !cdLink(c) ? tlTracks(c) : hasDiscs(cdLink(c) || c) ? discGroups(c).filter(g => !discSolo(g.disc)).flatMap(g => g.tracks) : colTracks(c)) : [];
 const rowQueue = id => (S.view === 'collection' && listQueue(id, col(S.colId))) || (S.view === 'library' && S.libTab === 'undes' && undesQueue(id)) || (curListIds.length ? curListIds : null); /* a click on a row */
 function listQueue(id, c) { /* the list a click on song id plays, in project c: its drawer, its solo disc, or the project's playback order */
-  if (!c || isFolder(c)) return null; if (cutIds(c).includes(id) && !c.tracks.includes(id)) return cutIds(c); if (instIds(c).includes(id)) return instIds(c); if (altIds(c).includes(id)) return altIds(c);
+  if (!c || isFolder(c)) return null; if (deckIn(c, id) && !c.tracks.includes(id)) return deckIds(c, deckIn(c, id)); if (cutIds(c).includes(id) && !c.tracks.includes(id)) return cutIds(c); if (instIds(c).includes(id)) return instIds(c); if (altIds(c).includes(id)) return altIds(c);
   const g = discGroups(c).find(x => x.tracks.some(t => t.id === id)); if (g && discSolo(g.disc)) return g.tracks.map(t => t.id);
   const p = playTracks(c).map(t => t.id); return p.includes(id) ? p : null; }
 function addDisc(c, name, ids) {
@@ -7630,7 +7630,8 @@ function rowHTML(t, i, inCol) {
 const colhead = `<div class="colhead"><span></span><span>Title</span><span></span><span>Status</span><span>Date</span><span class="c-dur"></span><span></span></div>`;
 
 /* bh-addlib: the undesignated drawer: c.cuts holds songs that belong to the project but aren't on its tracklist */
-const cutIds = c => { const on = new Set(c.tracks || []); return [...new Set((c.cuts || []).filter(id => !on.has(id) && trk(id)))]; };
+const cutAll = c => { const on = new Set(c.tracks || []); return [...new Set((c.cuts || []).filter(id => !on.has(id) && trk(id)))]; }; /* every undesignated song (Library › Undesignated counts them all) */
+const cutIds = c => cutAll(c).filter(id => !deckIn(c, id)); /* the Undesignated drawer: a song filed in Demos, Videos or a folder of your own (c.deckOf) shows there instead */
 const cutsShown = c => !!c && !isFolder(c) && !isMine(c) && S.prefs.cutsDrawer !== false && !c.cutsHidden;
 /* folder deck song view: Grid (song tiles, default) or List (rows flowing into columns like discs, no disc heads); remembered per person in S.deckView */
 const deckView = () => S.deckView === 'list' ? 'list' : 'grid';
@@ -7643,7 +7644,7 @@ function cutsHTML(c) { if (!cutsShown(c)) return ''; const ids = cutIds(c), open
 /* Undesignated: no Grid / List switch, one flowing list in columns, the newest song first, no track numbers, quiet type */
 function cutsSongsHTML(ids, empty) { const T = ids.map(trk).filter(Boolean).sort((a, b) => (b.added || 0) - (a.added || 0));
   return `<div class="cuts-list dk-scols cuts-un">${T.map((t, i) => rowHTML(t, i, false).replace('data-row="lib"', 'data-row="cut"')).join('') || empty}</div>`; }
-function cutsMove(c, id, into, disc) { if (!c) return false; c.cuts = (c.cuts || []).filter(x => x !== id); if (c.inst) c.inst = c.inst.filter(x => x !== id); if (c.alt) c.alt = c.alt.filter(x => x !== id); /* bh-instrumentals: a song is in one place only */
+function cutsMove(c, id, into, disc) { if (!c) return false; if (c.deckOf) Reflect.deleteProperty(c.deckOf, id); /* the folder deck: out of Demos, Videos or a folder of your own */ c.cuts = (c.cuts || []).filter(x => x !== id); if (c.inst) c.inst = c.inst.filter(x => x !== id); if (c.alt) c.alt = c.alt.filter(x => x !== id); /* bh-instrumentals: a song is in one place only */
   if (into) { if (c.tracks.includes(id)) return false; c.tracks.push(id); if (disc && hasDiscs(c) && c.discs.some(d => d.id === disc)) { c.discOf = c.discOf || {}; c.discOf[id] = disc; } }
   else { c.tracks = c.tracks.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.cuts.push(id); }
   return true; }
@@ -7670,7 +7671,7 @@ function instUnlink(inst, songId) { if (!inst || !Array.isArray(inst.instOf) || 
 function instForget(id) { S.tracks.forEach(x => instUnlink(x, id)); S.cols.forEach(c => { if (c.inst) c.inst = c.inst.filter(x => x !== id); }); } /* a deleted song: no link points at it any more */
 function instMove(c, id, to, disc) { /* to: 'inst' (into the drawer), 'tracks' (the tracklist, disc: that disc) or 'cuts' (Undesignated) */
   if (!c || !trk(id)) return false;
-  if (to === 'inst') { if (instIn(c, id)) return false; c.tracks = c.tracks.filter(x => x !== id); c.cuts = (c.cuts || []).filter(x => x !== id); if (c.alt) c.alt = c.alt.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.inst = [...(c.inst || []).filter(x => x !== id), id]; return true; }
+  if (to === 'inst') { if (instIn(c, id)) return false; if (c.deckOf) Reflect.deleteProperty(c.deckOf, id); c.tracks = c.tracks.filter(x => x !== id); c.cuts = (c.cuts || []).filter(x => x !== id); if (c.alt) c.alt = c.alt.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.inst = [...(c.inst || []).filter(x => x !== id), id]; return true; }
   if (!(c.inst || []).includes(id)) return false;
   return to === 'cuts' ? cutsMove(c, id, false) : cutsMove(c, id, true, disc); }
 const instName = t => t ? dispTitle(t) : '';
@@ -7693,10 +7694,10 @@ function altUnlink(child) { if (!child || !child.altOf) return false; Reflect.de
 function altForget(id) { S.tracks.forEach(x => { if (x.altOf === id) Reflect.deleteProperty(x, 'altOf'); }); S.cols.forEach(c => { if (c.alt) c.alt = c.alt.filter(x => x !== id); }); altMap.m = null; } /* a deleted song: no link points at it, no drawer holds it */
 function altMove(c, id, to, disc) { /* to: 'alt' (into the drawer), 'tracks' (the tracklist, disc: that disc), 'cuts' (Undesignated) or 'inst' */
   if (!c || !trk(id)) return false;
-  if (to === 'alt') { if (altIn(c, id)) return false; c.tracks = c.tracks.filter(x => x !== id); c.cuts = (c.cuts || []).filter(x => x !== id); if (c.inst) c.inst = c.inst.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.alt = [...(c.alt || []).filter(x => x !== id), id]; return true; }
+  if (to === 'alt') { if (altIn(c, id)) return false; if (c.deckOf) Reflect.deleteProperty(c.deckOf, id); c.tracks = c.tracks.filter(x => x !== id); c.cuts = (c.cuts || []).filter(x => x !== id); if (c.inst) c.inst = c.inst.filter(x => x !== id); if (c.discOf) Reflect.deleteProperty(c.discOf, id); c.alt = [...(c.alt || []).filter(x => x !== id), id]; return true; }
   if (!(c.alt || []).includes(id)) return false;
   return to === 'inst' ? instMove(c, id, 'inst') : to === 'cuts' ? cutsMove(c, id, false) : cutsMove(c, id, true, disc); }
-const deckIds = (c, f) => f === DECK_UN ? cutIds(c) : f === DECK_AL ? altIds(c) : instIds(c);
+const deckIds = (c, f) => f === DECK_UN ? cutIds(c) : f === DECK_AL ? altIds(c) : f === DECK_IN ? instIds(c) : deckSongIds(c, f);
 /* Create alternate version: the audio copied as a new song (its own copy, never merged back), linked as a child of the song and put in the project's Alternates drawer */
 async function altCreate(id) { const t = trk(id); if (!t) return; const root = altParent(t) || t, here = S.view === 'collection' ? col(S.colId) : null, c = cowInC(here, t.id) ? here : cowHomes(t.id)[0] || null;
   const b = await DB.get(keyOf(t)), nt = { ...JSON.parse(JSON.stringify(t)), id: uid(), title: t.title + ' (alt)', versions: [], ver: null, added: Date.now(), cow: 1, links: [], altOf: root.id }; nt.ver = nt.id; ['dupOf', 'instOf', 'tmIn', 'plays', 'listened', 'lastPlayed'].forEach(k => Reflect.deleteProperty(nt, k));
@@ -7718,14 +7719,47 @@ function altHTML(c) { if (!altShown(c)) return ''; const ids = altIds(c), open =
    folder (Materials › Cover Art, Marketing, a folder of your own) opens as a thumbnail grid. Stored on the project (c.deck: { f: [folder ids], open: { id: true } },
    synced with it; no c.deck.f means the two defaults). Up to 6 pills; none: a hollow "Link folder"; fewer than 6: a "+" at the end. */
 const DECK_MAX = 6, DECK_UN = '~m.tr.un', DECK_IN = '~m.tr.in'; /* DECK_AL (Alternates) is defined with the alternates code above */
+/* Demos and Videos (owner, Dec 8): locked default folders that hold songs. A song filed there (or in a folder of your own) is in c.deckOf { songId: folderId } and stays
+   in c.cuts, so older apps still list it in Undesignated. Locked folders (these two, Undesignated, Instrumentals, Alternates) are never renamed or deleted, only taken off the row.
+   Every deck change is also sent as an edit (deckEmit: setDeck, newDeckFolder, renameDeckFolder, deleteDeckFolder, moveToDeckFolder; docs/ports.md, Deck) so the phone,
+   the web and iOS see it before the next library sync. */
+const DECK_DE = '~m.tr.de', DECK_VI = '~m.tr.vi', DECK_DEF = [DECK_UN, DECK_IN, DECK_AL, DECK_DE, DECK_VI], DECK_LOCKED = new Set(DECK_DEF), DECK_SONGS = new Set([DECK_DE, DECK_VI]);
+const deckOwn = (c, f) => !!f && f[0] !== '~' && !DRW_SYS[f] && drwOf(c).folders.some(x => x.id === f); /* a folder of your own (it holds songs and files) */
+const deckValid = (c, f) => DECK_SONGS.has(f) || deckOwn(c, f);
+const deckIn = (c, id) => { const f = c && c.deckOf && c.deckOf[id]; return f && deckValid(c, f) ? f : null; };
+const deckSongIds = (c, f) => c ? cutAll(c).filter(id => deckIn(c, id) === f) : [];
+/* apply a deck op here (the worker's deckApply, src/cloud.js): from the web, the phone or iOS (webEditApply), and for this computer's own changes */
+function deckApplyOp(c, o) { if (!c || isFolder(c) || isMine(c)) return false;
+  const row = () => { c.deck = { ...(c.deck || {}) }; if (!Array.isArray(c.deck.f)) c.deck.f = DECK_DEF.slice(); return c.deck; };
+  switch (o.op) {
+    case 'setDeck': { const f = (o.f || []).slice(0, DECK_MAX); if (c.deck && JSON.stringify(c.deck.f) === JSON.stringify(f)) return false; row().f = f; return true; }
+    case 'newDeckFolder': { const D = drwOf(c, true); if (D.folders.some(x => x.id === o.folderId)) return false; D.folders.push({ id: o.folderId, name: o.name, p: null }); D.at = Date.now(); const R = row(); if (R.f.length < DECK_MAX && !R.f.includes(o.folderId)) R.f.push(o.folderId); return true; }
+    case 'renameDeckFolder': { const f = drwOf(c, true).folders.find(x => x.id === o.folderId); if (!f || DRW_SYS[f.id] || f.name === o.name) return false; f.name = o.name; return true; }
+    case 'deleteDeckFolder': { const D = drwOf(c, true), f = D.folders.find(x => x.id === o.folderId); if (!f || DRW_SYS[f.id]) return false; /* the Content Drawer's own Delete folder: files and subfolders go where it was */
+      D.folders.forEach(x => { if (x.p === f.id) x.p = f.p; }); Object.values(D.items).forEach(it => { if (it.f === f.id) { if (f.p) it.f = f.p; else delete it.f; } }); D.folders = D.folders.filter(x => x !== f); if (D.icons) delete D.icons[f.id];
+      if (c.deck && Array.isArray(c.deck.f)) c.deck.f = c.deck.f.filter(x => x !== f.id); if (c.deck && c.deck.open) delete c.deck.open[f.id]; if (c.deckOf) Object.keys(c.deckOf).forEach(k => { if (c.deckOf[k] === f.id) delete c.deckOf[k]; }); return true; }
+    case 'moveToDeckFolder': { const id = o.trackId, to = o.folderId; if (!trk(id)) return false;
+      if (to === DECK_IN) { if (instIn(c, id)) return false; if (c.tracks.includes(id) || (c.cuts || []).includes(id) || (c.alt || []).includes(id)) return instMove(c, id, 'inst'); c.inst = [...(c.inst || []), id]; return true; }
+      if (to === DECK_AL) return altMove(c, id, 'alt');
+      if (to && to !== DECK_UN && !deckValid(c, to)) return false; if ((to || null) === (deckIn(c, id) || null) && cutAll(c).includes(id)) return false;
+      cutsMove(c, id, false); if (to && to !== DECK_UN) c.deckOf = { ...(c.deckOf || {}), [id]: to }; return true; } }
+  return false; }
+/* send a deck change to the cloud's edit log (only with the cloud library on; this computer marks it done so it never applies it twice) */
+function deckEmit(c, o) { if (!c || c.co || c.example || c.offList || !(S.cloud && S.cloud.on)) return; o.colId = c.id; o.id = 'd' + uid() + uid(); S.webDone = Array.isArray(S.webDone) ? S.webDone : []; S.webDone.push(o.id); S.deckQ = [...(Array.isArray(S.deckQ) ? S.deckQ : []), o].slice(-500); save(); deckFlush(); }
+async function deckFlush() { if (deckFlush.busy || !Array.isArray(S.deckQ) || !S.deckQ.length) return; const C = CLD(); if (!C || !(S.cloud && S.cloud.on)) return; deckFlush.busy = true;
+  try { const ops = S.deckQ.slice(0, 200); let r = null; try { r = await C.json('POST', '/v1/cloud/edits', { ops }); } catch (e) { r = null; }
+    if (r && (r.ok || r.status === 400)) { const sent = new Set(ops.map(o => o.id)); S.deckQ = S.deckQ.filter(o => !sent.has(o.id)); save(); if (S.deckQ.length) setTimeout(deckFlush, 0); } } /* a 400 would never pass: dropped (the library list still carries the change) */
+  finally { deckFlush.busy = false; } }
+/* this computer's own deck change: applied here, then sent */
+function deckDo(c, o) { if (!deckApplyOp(c, o)) return false; deckEmit(c, { ...o }); return true; }
 const deckOpen = (c, f) => { const U = f === DECK_UN ? UI.cutsOpen : f === DECK_IN ? UI.instOpen : f === DECK_AL ? UI.altOpen : null; if (U && c.id in U) return !!U[c.id]; return !!(c.deck && c.deck.open && c.deck.open[f]); };
 function deckSetOpen(c, f, on) { const u = f === DECK_UN ? 'cutsOpen' : f === DECK_IN ? 'instOpen' : f === DECK_AL ? 'altOpen' : null; if (u) UI[u] = { ...(UI[u] || {}), [c.id]: on };
   c.deck = c.deck || {}; c.deck.open = { ...(c.deck.open || {}) }; if (on) c.deck.open[f] = true; else delete c.deck.open[f]; save(); }
-function deckList(c) { if (!c || isFolder(c) || isMine(c)) return []; const L = c.deck && Array.isArray(c.deck.f) ? c.deck.f : [DECK_UN, DECK_IN, DECK_AL], seen = new Set();
-  return L.filter(f => { if (typeof f !== 'string' || seen.has(f)) return false; seen.add(f); return f === DECK_UN ? cutsShown(c) : f === DECK_IN ? instShown(c) : f === DECK_AL ? altShown(c) : !!drwFolder(c, f); }).slice(0, DECK_MAX); }
-const deckName = (c, f) => f === DECK_UN ? 'Undesignated' : f === DECK_IN ? 'Instrumentals' : f === DECK_AL ? 'Alternates' : (drwFolder(c, f) || {}).name || 'Folder';
+function deckList(c) { if (!c || isFolder(c) || isMine(c)) return []; const L = c.deck && Array.isArray(c.deck.f) ? c.deck.f : DECK_DEF, seen = new Set();
+  return L.filter(f => { if (typeof f !== 'string' || seen.has(f)) return false; seen.add(f); return f === DECK_UN ? cutsShown(c) : f === DECK_IN ? instShown(c) : f === DECK_AL || DECK_SONGS.has(f) ? altShown(c) : !!drwFolder(c, f); }).slice(0, DECK_MAX); }
+const deckName = (c, f) => f === DECK_UN ? 'Undesignated' : f === DECK_IN ? 'Instrumentals' : f === DECK_AL ? 'Alternates' : f === DECK_DE ? 'Demos' : f === DECK_VI ? 'Videos' : (drwFolder(c, f) || {}).name || 'Folder';
 const deckCount = (c, f) => drwCount(c, f);
-function deckPillHTML(c, f, name, n, open) { return `<button class="cuts-h deck-p" data-act="deck-tog" data-id="${c.id}" data-k="${esc(f)}" draggable="true" aria-expanded="${open}" title="Click to open or close. Right-click for options. Drag to reorder.">${f === DECK_UN || f === DECK_IN || f === DECK_AL ? `<span class="deck-play" role="button" tabindex="-1" data-act="deck-play" data-id="${c.id}" data-k="${f}" aria-label="Play ${esc(name)}" title="Play ${esc(name)} as a list">${ico('play', 13)}</span>` : drwIconHTML(c, f, 14)} ${esc(name)} · ${n}</button>`; }
+function deckPillHTML(c, f, name, n, open) { return `<button class="cuts-h deck-p" data-act="deck-tog" data-id="${c.id}" data-k="${esc(f)}" draggable="true" aria-expanded="${open}" title="Click to open or close. Right-click for options. Drag to reorder.">${f === DECK_UN || f === DECK_IN || f === DECK_AL || DECK_SONGS.has(f) ? `<span class="deck-play" role="button" tabindex="-1" data-act="deck-play" data-id="${c.id}" data-k="${f}" aria-label="Play ${esc(name)}" title="Play ${esc(name)} as a list">${ico('play', 13)}</span>` : drwIconHTML(c, f, 14)} ${esc(name)} · ${n}</button>`; }
 /* what a non-song folder holds, for its thumbnail grid: its folders, then its files */
 function deckItems(c, f) { const filed = drwAssets(c, true).filter(a => drwIn(c, a) === f), more = DRW_SYS[f] ? drwTypeAssets(c, f).filter(a => !filed.some(b => b.src === a.src)) : [], virt = drwVAssets(c, f).filter(a => ![...filed, ...more].some(b => b.src === a.src));
   return { kids: drwKids(c, f), assets: [...virt, ...filed, ...more] }; }
@@ -7737,30 +7771,38 @@ function deckGridHTML(c, f) { const { kids, assets } = deckItems(c, f);
     ...assets.map(a => `<button class="dk-t" data-act="deck-item" data-id="${c.id}" data-k="${esc(f)}" data-loc="${esc(drwLoc(c.id, f))}" data-src="${esc(a.src)}" title="${esc(a.name)}. Double-click to open in the Content Drawer."><span class="dk-th">${th(a)}</span><span class="dk-n">${esc(a.name)}</span></button>`)];
   return t.join('') || '<p class="faint small cuts-empty">Nothing in this folder yet. Drop files on its pill, or add them in the Content Drawer.</p>'; }
 function deckHTML(c, f) { if (f === DECK_UN) return cutsHTML(c); if (f === DECK_IN) return instHTML(c); if (f === DECK_AL) return altHTML(c);
-  const open = deckOpen(c, f), n = deckCount(c, f);
-  return `<div class="cuts dk ${open ? 'open' : ''}" data-id="${c.id}" data-k="${esc(f)}">${deckPillHTML(c, f, deckName(c, f), n, open)}${open ? `<div class="cuts-list dk-grid">${deckGridHTML(c, f)}</div>` : ''}</div>`; }
+  const open = deckOpen(c, f), n = deckCount(c, f), songs = deckSongIds(c, f);
+  if (DECK_SONGS.has(f)) return `<div class="cuts dk dks ${open ? 'open' : ''}" data-id="${c.id}" data-k="${f}">${deckPillHTML(c, f, deckName(c, f), n, open)}${open ? cutsSongsHTML(songs, `<p class="faint small cuts-empty">${f === DECK_DE ? 'Rough takes and works in progress. Drag songs here, or use “Move to folder” in a song’s menu.' : 'This project’s music videos and visualizers. Drag songs here, or use “Move to folder” in a song’s menu.'}</p>`) : ''}</div>`;
+  return `<div class="cuts dk ${open ? 'open' : ''}" data-id="${c.id}" data-k="${esc(f)}">${deckPillHTML(c, f, deckName(c, f), n, open)}${open ? `${songs.length ? cutsSongsHTML(songs, '') : ''}<div class="cuts-list dk-grid">${deckGridHTML(c, f)}</div>` : ''}</div>`; }
 function drawersHTML(c) { if (!c || isFolder(c) || isMine(c)) return ''; const L = deckList(c), own = !!(c.deck && Array.isArray(c.deck.f)); if (!L.length && !own) return '';
   return `<div class="drawers deck" data-id="${c.id}">${L.map(f => deckHTML(c, f)).join('')}${c.co ? '' : !L.length ? `<button class="deck-p deck-link" data-act="deck-pick" data-id="${c.id}" title="Choose a Content Drawer folder to keep here">Link folder</button>` : L.length < DECK_MAX ? `<button class="deck-p deck-plus" data-act="deck-pick" data-id="${c.id}" aria-label="Link another folder" title="Link another folder">+</button>` : ''}</div>`; }
 /* redraw the deck in place (the Content Drawer changed something) */
 function deckPaint(c) { if (!c || S.view !== 'collection' || S.colId !== c.id) return; const d = $('#list .drawers.deck'); if (!d) return; const h = drawersHTML(c); if (!h) return; const t = document.createElement('div'); t.innerHTML = h; const n = t.firstElementChild; if (n && n.outerHTML !== d.outerHTML) d.replaceWith(n); }
 /* every folder a project's deck can link: Undesignated, Instrumentals, Materials' folders, then the folders of your own */
-function deckChoices(c) { const out = [[DECK_UN, 'Undesignated', 'minus'], [DECK_IN, 'Instrumentals', 'wave'], [DECK_AL, 'Alternates', 'disc'], ...DRW_MATS.map(([k, n, ic]) => ['~m.mt.' + k, n, ic])], D = drwOf(c);
+function deckChoices(c) { const out = [[DECK_UN, 'Undesignated', 'minus'], [DECK_IN, 'Instrumentals', 'wave'], [DECK_AL, 'Alternates', 'disc'], [DECK_DE, 'Demos', 'mic'], [DECK_VI, 'Videos', 'tvset'], ...DRW_MATS.map(([k, n, ic]) => ['~m.mt.' + k, n, ic])], D = drwOf(c);
   const path = f => { const P = []; let x = f, n = 0; while (x && n++ < 20) { P.unshift(x.name); x = x.p ? D.folders.find(y => y.id === x.p) : null; } return P.join(' › '); };
   D.folders.filter(f => !DRW_SYS[f.id]).forEach(f => out.push([f.id, path(f), 'folder'])); return out; }
 function deckMenu(c, k) { const L = deckList(c), ch = deckChoices(c).filter(x => !L.includes(x[0])), ro = !dgEditable(c);
   return [{ head: 'Folders under the tracklist' }, ...(k && L.includes(k) ? [{ label: 'Remove', act: 'deck-rm', id: c.id, k, icon: 'x' }, { sep: 1 }] : []),
-    ...(k && L.includes(k) && !ro && drwOf(c).folders.some(f => f.id === k && !DRW_SYS[f.id]) ? [{ label: 'Rename…', act: 'deck-ren', id: c.id, k, icon: 'edit' }, { sep: 1 }] : []),
+    ...(k && L.includes(k) && !ro && drwOf(c).folders.some(f => f.id === k && !DRW_SYS[f.id]) ? [{ label: 'Rename…', act: 'deck-ren', id: c.id, k, icon: 'edit' }, { label: 'Delete folder…', act: 'deck-del', id: c.id, k, icon: 'trash', danger: 1 }, { sep: 1 }] : []),
+    ...(k && DECK_LOCKED.has(k) ? [{ label: 'Built in: can’t be renamed or deleted', icon: 'lock', disabled: true }, { sep: 1 }] : []),
     ...(L.length >= DECK_MAX ? [{ label: 'Up to ' + DECK_MAX + ' folders', disabled: true }] : [{ head: 'Add a folder' }, ...(ro ? [] : [{ label: 'New folder…', act: 'deck-new', id: c.id, icon: 'plus' }]), ...ch.map(([f, n, ic]) => ({ label: n, act: 'deck-add', id: c.id, k: f, icon: ic }))]),
     ...(k === DECK_IN && !ro ? [{ sep: 1 }, { label: 'Add instrumentals…', act: 'inst-addfiles', id: c.id, icon: 'upload' }] : []),
     ...(k === DECK_IN || k === DECK_UN ? [{ sep: 1 }, { label: 'Hide in this project', act: k === DECK_IN ? 'inst-hide1' : 'cuts-hide1', id: c.id, icon: 'x' }, { label: 'Hide in all projects', act: k === DECK_IN ? 'inst-hideall' : 'cuts-hideall', id: c.id, icon: 'x' }, { sep: 1 }, { label: 'Settings…', act: 'nav', view: 'settings', icon: 'gear' }] : [])]; }
-function deckEdit(c, fn) { if (!c) return; const L = deckList(c); c.deck = { ...(c.deck || {}), f: L }; fn(c.deck); c.deck.f = c.deck.f.slice(0, DECK_MAX); save(); refresh(); renderPsDrawer(); }
+function deckEdit(c, fn) { if (!c) return; const L = deckList(c), was = c.deck && Array.isArray(c.deck.f) ? JSON.stringify(c.deck.f) : ''; c.deck = { ...(c.deck || {}), f: L }; fn(c.deck); c.deck.f = c.deck.f.slice(0, DECK_MAX); if (JSON.stringify(c.deck.f) !== was) deckEmit(c, { op: 'setDeck', f: c.deck.f.slice() }); save(); refresh(); renderPsDrawer(); }
+/* Move to folder: songs into Demos, Videos, a folder of your own, or back to Undesignated, Instrumentals or Alternates */
+function deckMove(c, ids, f) { if (!dgEditable(c)) return 0; let n = 0; ids.forEach(id => { if (deckDo(c, { op: 'moveToDeckFolder', trackId: id, folderId: f === DECK_UN ? null : f })) n++; });
+  if (n) { if (!deckList(c).includes(f) && deckList(c).length < DECK_MAX) deckEdit(c, D => { if (!D.f.includes(f)) D.f.push(f); }); deckSetOpen(c, f, true); save(); refresh(); toast((n === 1 ? 'Moved ' + dispTitle(trk(ids[0])) : 'Moved ' + n + ' songs') + ' to ' + deckName(c, f)); } return n; }
+const deckMoveItems = (c, t) => { if (!c || !dgEditable(c) || !t) return []; const cur = deckIn(c, t.id) || (instIn(c, t.id) ? DECK_IN : altIn(c, t.id) ? DECK_AL : cutAll(c).includes(t.id) ? DECK_UN : null);
+  const all = [[DECK_UN, 'Undesignated', 'minus'], [DECK_IN, 'Instrumentals', 'wave'], [DECK_AL, 'Alternates', 'disc'], [DECK_DE, 'Demos', 'mic'], [DECK_VI, 'Videos', 'tvset'], ...drwOf(c).folders.filter(f => deckOwn(c, f.id)).map(f => [f.id, f.name, 'folder'])].filter(x => x[0] !== cur);
+  return [{ sep: 1 }, { head: 'Move to folder' }, ...all.map(([f, n, ic]) => ({ label: n, act: 'deck-mv', id: t.id, k: f, icon: ic })), { label: 'New folder…', act: 'deck-mvnew', id: t.id, icon: 'plus' }]; }; /* flat rows under Move (menus go one level deep) */
 function deckOpenItem(c, f, src, loc) { if (!c) return; if (!DW.open) dwOpen(true); drwGo(loc || drwLoc(c.id, f)); if (src) { DRW.sel = { kind: 'a', c: c.id, k: src }; drwMarkSel(); } }
 /* Link instrumental… / Link to song…: pick from this project first, then any song in the library; picking a linked one unlinks it */
 function instPickHTML(id, q) { const t = trk(id), x = (UI.modal && UI.modal.x) || {}, asSong = x.as === 'song', c = col(x.colId), Q = String(q || '').trim().toLowerCase();
   if (!t) return '<p class="faint small">That song is gone.</p>';
   const linked = cand => asSong ? instOf(cand).includes(t.id) : instOf(t).includes(cand.id);
   const ok = cand => cand.id !== t.id && (!Q || (dispTitle(cand) + ' ' + dispArtist(cand)).toLowerCase().includes(Q));
-  const mine = c && !isFolder(c) ? (asSong ? instIds(c) : [...c.tracks, ...cutIds(c)]).map(trk).filter(Boolean).filter(ok) : [], seen = new Set(mine.map(m => m.id));
+  const mine = c && !isFolder(c) ? (asSong ? instIds(c) : [...c.tracks, ...cutAll(c)]).map(trk).filter(Boolean).filter(ok) : [], seen = new Set(mine.map(m => m.id));
   const rest = oneEach(S.tracks).filter(m => !seen.has(m.id) && ok(m)).sort((a, b) => (linked(b) - linked(a)) || ((b.added || 0) - (a.added || 0))).slice(0, 60);
   const row = m => `<button class="il-r ${linked(m) ? 'on' : ''}" data-act="inst-pick" data-id="${m.id}" aria-pressed="${linked(m)}">${linked(m) ? ico('check', 16) : ico(asSong ? 'wave' : 'disc', 16)}<b>${esc(dispTitle(m))}</b><small>${esc(linked(m) ? 'Linked · click to unlink' : dispArtist(m))}</small></button>`;
   return (mine.length ? `<p class="il-h">${asSong ? 'This project’s instrumentals' : 'This project’s songs'}</p>${mine.map(row).join('')}` : '')
@@ -7774,10 +7816,10 @@ function cvShow(ids, c) {
 }
 document.addEventListener('pointerdown', e => { const r = e.target && e.target.closest && e.target.closest('.row.hl-new'); if (!r || !UI.hlNew) return; UI.hlNew.delete(r.dataset.id); r.classList.remove('hl-new'); }, true);
 function instGo(id) { /* jump to a song: the project it's in (this one first), its drawer opened, the row picked */
-  const t = trk(id); if (!t) return; const cur = S.view === 'collection' && col(S.colId), has = c => c && !isFolder(c) && (c.tracks.includes(id) || cutIds(c).includes(id) || instIds(c).includes(id) || altIds(c).includes(id));
+  const t = trk(id); if (!t) return; const cur = S.view === 'collection' && col(S.colId), has = c => c && !isFolder(c) && (c.tracks.includes(id) || cutAll(c).includes(id) || instIds(c).includes(id) || altIds(c).includes(id));
   const c = has(cur) ? cur : S.cols.find(x => !x.example && has(x));
   if (!c) { S.view = 'library'; S.libTab = 'tracks'; S.libQ = t.title; refresh(); toast(dispTitle(t) + ' is in Songs'); return; }
-  if (instIds(c).includes(id)) UI.instOpen = { ...(UI.instOpen || {}), [c.id]: true }; else if (altIds(c).includes(id)) UI.altOpen = { ...(UI.altOpen || {}), [c.id]: true }; else if (cutIds(c).includes(id)) UI.cutsOpen = { ...(UI.cutsOpen || {}), [c.id]: true };
+  if (instIds(c).includes(id)) UI.instOpen = { ...(UI.instOpen || {}), [c.id]: true }; else if (altIds(c).includes(id)) UI.altOpen = { ...(UI.altOpen || {}), [c.id]: true }; else if (deckIn(c, id)) deckSetOpen(c, deckIn(c, id), true); else if (cutAll(c).includes(id)) UI.cutsOpen = { ...(UI.cutsOpen || {}), [c.id]: true };
   S.view = 'collection'; S.colId = c.id; refresh();
   setTimeout(() => { const r = $(`#list .row[data-id="${CSS.escape(id)}"]`); if (!r) return; UI.sel.clear(); UI.sel.add(id); $$('#list .row').forEach(x => x.classList.toggle('picked', UI.sel.has(x.dataset.id))); r.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' }); }, 60); }
 /* the song menu's link items: Play song / Play instrumental, Go to…, Link…, Unlink… */
@@ -7794,7 +7836,7 @@ function altPickHTML(id, q) { const t = trk(id), x = (UI.modal && UI.modal.x) ||
   if (!t) return '<p class="faint small">That song is gone.</p>';
   const root = altParent(t) || t, linked = cand => asChild ? t.altOf === cand.id : cand.altOf === t.id;
   const ok = cand => cand.id !== t.id && (asChild ? !cand.altOf && cand.altOf !== t.id : cand.id !== root.id && altsFor(cand).length === 0) && (!Q || (dispTitle(cand) + ' ' + dispArtist(cand)).toLowerCase().includes(Q));
-  const mine = c && !isFolder(c) ? [...c.tracks, ...cutIds(c), ...instIds(c), ...altIds(c)].map(trk).filter(Boolean).filter(ok) : [], seen = new Set(mine.map(m => m.id));
+  const mine = c && !isFolder(c) ? [...c.tracks, ...cutAll(c), ...instIds(c), ...altIds(c)].map(trk).filter(Boolean).filter(ok) : [], seen = new Set(mine.map(m => m.id));
   const rest = oneEach(S.tracks).filter(m => !seen.has(m.id) && ok(m)).sort((a, b) => (linked(b) - linked(a)) || ((b.added || 0) - (a.added || 0))).slice(0, 60);
   const row = m => { const p = !asChild && altParent(m); return `<button class="il-r ${linked(m) ? 'on' : ''}" data-act="alt-pick" data-id="${m.id}" aria-pressed="${linked(m)}">${linked(m) ? ico('check', 16) : ico('disc', 16)}<b>${esc(dispTitle(m))}</b><small>${esc(linked(m) ? 'Linked · click to unlink' : p ? 'Alternate of ' + dispTitle(p) + ' · click to move it here' : dispArtist(m))}</small></button>`; };
   return (mine.length ? `<p class="il-h">This project’s songs</p>${mine.map(row).join('')}` : '') + (rest.length ? `<p class="il-h">${mine.length ? 'Other songs in your library' : 'Songs in your library'}</p>${rest.map(row).join('')}` : '')
@@ -7964,11 +8006,11 @@ const LIBTABS_EXTRA = [['artists', 'Artists']], LIBVIEWS = {}, LIB_TOP = new Set
 const cutDirs = () => (S.cutDirs = Array.isArray(S.cutDirs) ? S.cutDirs : []);
 const cutLoose = () => (S.cutLoose = Array.isArray(S.cutLoose) ? S.cutLoose : []);
 const udCols = () => S.cols.filter(c => !isFolder(c) && !isMine(c) && !c.example && !c.archived);
-function undesSet() { const s = new Set(); udCols().forEach(c => cutIds(c).forEach(id => s.add(id))); cutDirs().forEach(f => f.ids.forEach(id => { if (trk(id)) s.add(id); })); cutLoose().forEach(id => { if (trk(id)) s.add(id); }); return s; }
+function undesSet() { const s = new Set(); udCols().forEach(c => cutAll(c).forEach(id => s.add(id))); cutDirs().forEach(f => f.ids.forEach(id => { if (trk(id)) s.add(id); })); cutLoose().forEach(id => { if (trk(id)) s.add(id); }); return s; }
 const udDirOf = id => cutDirs().find(f => f.ids.includes(id)) || null;
-const udHome = id => udCols().find(c => cutIds(c).includes(id)) || null; /* the project whose Undesignated holds it */
+const udHome = id => udCols().find(c => cutAll(c).includes(id)) || null; /* the project whose Undesignated holds it */
 function udGroups() { const inDir = new Set(cutDirs().flatMap(f => f.ids)), G = [];
-  for (const c of udCols()) { const ids = cutIds(c).filter(id => !inDir.has(id)); if (ids.length) G.push({ c, ids }); }
+  for (const c of udCols()) { const ids = cutAll(c).filter(id => !inDir.has(id)); if (ids.length) G.push({ c, ids }); }
   const seen = new Set(G.flatMap(g => g.ids)), loose = [...new Set(cutLoose())].filter(id => trk(id) && !inDir.has(id) && !seen.has(id)); if (loose.length) G.push({ c: null, ids: loose });
   return G; }
 const udDirIds = f => f ? f.ids.filter(id => trk(id)) : [];
@@ -7987,7 +8029,7 @@ function udToProject(f, newId) { /* Convert to project: a new project named afte
   const homes = ids.map(udHome).filter(Boolean); if (homes[0] && (homes[0].artists || []).length) c.artists = [...homes[0].artists];
   ids.forEach(udClear); S.cutDirs = cutDirs().filter(x => x !== f); (S.cutDirsGone = Array.isArray(S.cutDirsGone) ? S.cutDirsGone : []).push(f.id); S.cols.push(c); return c; }
 function projToUndes(c, fid, name) { /* Move to Undesignated: every song (tracklist, every disc, its own drawer) into a folder "<name> (undesignated)", then the project is archived as it was */
-  const ids = [...new Set([...colTracks(c).map(t => t.id), ...cutIds(c)])]; const f = udNewDir(name && !cutDirs().some(x => x.name.toLowerCase() === name.toLowerCase()) ? name : udUniqName(c.name + ' (undesignated)'), ids, fid);
+  const ids = [...new Set([...colTracks(c).map(t => t.id), ...cutAll(c)])]; const f = udNewDir(name && !cutDirs().some(x => x.name.toLowerCase() === name.toLowerCase()) ? name : udUniqName(c.name + ' (undesignated)'), ids, fid);
   S.cutLoose = cutLoose().filter(x => !ids.includes(x)); c.archived = true; return f; }
 const DLIB = { undes: { k: 'undes', name: 'Undesignated', count: undesCount } }; /* DLIB.inst = { k: 'instlib', name: 'Instrumentals', count: () => … } would add an Instrumentals view */
 Object.values(DLIB).forEach(d => LIBTABS_EXTRA.push([d.k, () => d.name + ' · ' + d.count()]));
@@ -11195,7 +11237,8 @@ const drwDesThumb = a => { const x = drwDesOf(a); return (x && x.d.$ && x.d.$.co
 const drwNoPath = a => !!a && a.type === 'daw' && !!(a.L && a.L.file); /* a dropped DAW file: only a copy is kept, the DAW can't open it from here */
 function drwVAll(c, from) { const out = [], seen = new Set(), walk = id => { drwVAssets(c, id).forEach(a => { if (!seen.has(a.src)) { seen.add(a.src); out.push(a); } }); drwVKids(c, id).forEach(k => walk(k.id)); }; walk(from || null); return out; } /* a version shares its songs: each file once, under the Master first */
 const drwAt = a => a.vf !== undefined ? a.vf : drwIn(a.c, a); /* the folder an asset is shown in */
-function drwCount(c, fid) { if (fid === DECK_UN) return cutIds(c).length; if (fid === DECK_IN) return instIds(c).length; if (fid === DECK_AL) return altIds(c).length; /* the folder deck's pills count songs */ const sub = drwSub(c, fid), have = new Set(); let n = 0; drwAssets(c, true).forEach(a => { if (sub.has(drwIn(c, a))) { n++; have.add(a.src); } }); sub.forEach(id => { if (id && id[0] === '~') drwVAssets(c, id).forEach(a => { if (!have.has(a.src)) { have.add(a.src); n++; } }); }); return n; }
+function drwCount(c, fid) { if (fid === DECK_UN) return cutIds(c).length; if (fid === DECK_IN) return instIds(c).length; if (fid === DECK_AL) return altIds(c).length; if (fid === DECK_DE || fid === DECK_VI) return deckSongIds(c, fid).length; /* the folder deck's pills count songs (a folder of your own: its files and its songs) */ return drwCount0(c, fid) + (fid && fid[0] !== '~' ? deckSongIds(c, fid).length : 0); }
+function drwCount0(c, fid) { const sub = drwSub(c, fid), have = new Set(); let n = 0; drwAssets(c, true).forEach(a => { if (sub.has(drwIn(c, a))) { n++; have.add(a.src); } }); sub.forEach(id => { if (id && id[0] === '~') drwVAssets(c, id).forEach(a => { if (!have.has(a.src)) { have.add(a.src); n++; } }); }); return n; }
 /* the Project files filter: which kind of project file an asset is, from the folder it is in (null: not a project file) */
 function drwPfCat(a) {
   let fid = drwAt(a), n = 0; while (fid && fid[0] !== '~' && n++ < 70) { const f = drwFolder(a.c, fid); fid = f ? f.p : null; } fid = String(fid || '');
@@ -20284,7 +20327,7 @@ const libDoc = () => { const files = new Set(cloudCols().map(c => c.id)); // eve
 /* per-project sync state: a fingerprint of what syncs (details, songs, covers, CD design; not play counts) at the last sync */
 function cloudFp(c) {
   if (!c) return ''; const strip = t => { const { plays, listened, lastPlayed, firstPlayed, ...r } = t; return r; };
-  const str = JSON.stringify([c.name, c.type, c.artists, c.tracks, c.covers, c.cover, c.logo || null, c.discs, c.meta, c.desc, c.look, c.targetDate, c.released, colTracks(c).map(strip), c.cuts || null, c.inst || null, c.instHidden || null, c.deck || null, instIds(c).map(id => (trk(id) || {}).instOf || null), c.alt || null, altIds(c).map(id => (trk(id) || {}).altOf || null), (S.cd.designs || {})[c.id] || null, c.drawer || null, ...(c.mine ? ['album'] : [])]); /* a local album that goes back to projects (or the reverse) changes what syncs */
+  const str = JSON.stringify([c.name, c.type, c.artists, c.tracks, c.covers, c.cover, c.logo || null, c.discs, c.meta, c.desc, c.look, c.targetDate, c.released, colTracks(c).map(strip), c.cuts || null, c.inst || null, c.instHidden || null, c.deck || null, c.deckOf || null, instIds(c).map(id => (trk(id) || {}).instOf || null), c.alt || null, altIds(c).map(id => (trk(id) || {}).altOf || null), (S.cd.designs || {})[c.id] || null, c.drawer || null, ...(c.mine ? ['album'] : [])]); /* a local album that goes back to projects (or the reverse) changes what syncs */
   let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36);
 }
 const cloudSynced = c => !!(S.cloud && S.cloud.on && CLD() && cloudCols().includes(c) && (S.cloud.fp || {})[c.id] === cloudFp(c));
@@ -20811,7 +20854,7 @@ function cloud3DSoon() { clearTimeout(cloud3DSoon.t); cloud3DSoon.t = setTimeout
    Songs added on the web are files in the cloud only: in a web-made project the project is "remote" (download button, like another
    device's projects); in a project on this computer the song downloads in the background (S.webDl, retried on each pull). ---------- */
 async function webEditsPull(C) {
-  const E = { ids: [], applied: 0, later: [], skip: new Set() };
+  const E = { ids: [], applied: 0, later: [], skip: new Set() }; await deckFlush().catch(() => { }); /* the folder deck: this computer's own edits go up first */
   if (webEditsPull.busy) { await webEditsPull.busy.catch(() => {}); E.skip = new Set(webEditsPull.skip || []); return E; } /* another pull is applying them: wait, and keep its removals */
   let end; webEditsPull.busy = new Promise(r => { end = r; });
   try {
@@ -20878,7 +20921,8 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
         S.tracks.push(tr); if (!c && tr.from) songToProject([tr.id], { quiet: true }); }
       if (c) { if (o.cuts) { if (!c.tracks.includes(tr.id)) { c.cuts = (c.cuts || []).filter(id => id !== tr.id); c.cuts.push(tr.id); } } else if (!c.tracks.includes(tr.id)) { c.tracks.push(tr.id); c.cuts = (c.cuts || []).filter(id => id !== tr.id); if (o.disc && hasDiscs(c) && c.discs.some(d => d.id === o.disc)) { ensureDiscs(); c.discOf[tr.id] = o.disc; } } }
       if (!(c && c.remote) && !srcs[tr.id]) webDlWant(tr.id); return true; }
-    case 'moveToCuts': return t && !(c.cuts || []).includes(t.id) ? cutsMove(c, t.id, false) : false;
+    case 'setDeck': case 'newDeckFolder': case 'renameDeckFolder': case 'deleteDeckFolder': case 'moveToDeckFolder': { const r = deckApplyOp(c, o); if (r && /Folder$/.test(o.op)) drwOf(c, true).at = Date.now(); return r; } /* the folder deck from the web, the phone or iOS */
+    case 'moveToCuts': return t && (!(c.cuts || []).includes(t.id) || deckIn(c, t.id)) ? cutsMove(c, t.id, false) : false;
     case 'moveFromCuts': return t ? cutsMove(c, t.id, true, o.disc) : false;
     /* bh-instrumentals: the Instrumentals drawer, song links, discs that play on their own, Library › Undesignated folders */
     case 'moveToInst': return t ? instMove(c, t.id, 'inst') : false;
@@ -23693,7 +23737,7 @@ function coSnap(c, T) {
   D0.ups.forEach(u => put('d' + String(u.src).replace(/\W/g, '').slice(-24), (D0.items[u.src] || {}).f)); (c.covers || []).forEach(cv => put(cv.id, (D0.items['art:' + cv.id] || {}).f)); T.forEach(t => put(t.id, (D0.items['trk:' + t.id] || {}).f));
   const det = {}; T.forEach(t => { det[t.id] = { bpm: t.bpm || 0, key: t.key || '', tags: t.tags || '', features: t.features || [], featInTitle: !!t.featInTitle, ext: t.ext || 'mp3', size: t.size || 0, added: t.added || 0 }; });
   return { v: 1, h1: c.h1, h2: c.h2, cover: c.cover || null, desc: String(c.desc || '').slice(0, 2000), meta: c.meta || {}, order: T.map(t => t.id), discs: hasDiscs(c) ? c.discs.filter(d => !vidDisc(d)).map(d => ({ id: d.id, name: d.name || '', solo: !!d.solo })) : null, discOf: hasDiscs(c) ? Object.fromEntries(T.map(t => [t.id, discOf(c, t.id)])) : null,
-    cuts: (c.cuts || []).filter(id => trk(id)), inst: (c.inst || []).filter(id => trk(id)), alt: altIds(c), altOf: Object.fromEntries([...colTracks(c), ...(c.cuts || []).map(trk), ...(c.inst || []).map(trk), ...altIds(c).map(trk)].filter(t => t && t.altOf).map(t => [t.id, t.altOf])), deck: deckList(c), tdet: det, drw: { folders: D0.folders.filter(f => !f.co).map(f => ({ id: f.id, name: f.name, p: f.p || null })), place } };
+    cuts: (c.cuts || []).filter(id => trk(id)), inst: (c.inst || []).filter(id => trk(id)), alt: altIds(c), altOf: Object.fromEntries([...colTracks(c), ...(c.cuts || []).map(trk), ...(c.inst || []).map(trk), ...altIds(c).map(trk)].filter(t => t && t.altOf).map(t => [t.id, t.altOf])), deck: deckList(c), deckOf: Object.fromEntries(Object.entries(c.deckOf || {}).filter(([id]) => deckIn(c, id))), tdet: det, drw: { folders: D0.folders.filter(f => !f.co).map(f => ({ id: f.id, name: f.name, p: f.p || null })), place } };
 }
 function coAreas(c, pf) {
   let T = colTracks(c); const cuts = (c.cuts || []).map(trk).filter(Boolean), inst = (c.inst || []).map(trk).filter(Boolean), out = {}, put = (a, it) => (out[a] = out[a] || { items: [], info: {} }).items.push(it);
@@ -24347,7 +24391,7 @@ function coMat(D) {
   const place = (P.drw && P.drw.place) || {}, dr = { v: 1, at: 1, folders: ((P.drw && P.drw.folders) || []).map(f => ({ id: f.id, name: f.name, p: f.p || null })), items: {}, ups: [] };
   for (const a of ['audio', 'projectfiles', 'marketing', 'cds', 'videos']) for (const it of items(a)) for (const f of (it.versions && it.versions.length ? (it.versions.find(v => v.id === it.cur) || it.versions[it.versions.length - 1]).files : it.files) || []) { const src = coSrcId(pid, f.key); if (dr.ups.some(u => u.src === src)) continue;
     COSRC.set(src, { pid, key: f.key }); dr.ups.push({ src, name: f.name || it.title || 'File', ...(/\.(png|jpe?g|webp|gif)$/i.test(f.name || '') ? {} : { file: 1 }) }); if (place[it.id]) dr.items[src] = { f: place[it.id] }; }
-  c.drawer = drwClean(dr) || undefined; if (!c.drawer) delete c.drawer; if (Array.isArray(P.deck)) c.deck = { f: P.deck };
+  c.drawer = drwClean(dr) || undefined; if (!c.drawer) delete c.drawer; if (Array.isArray(P.deck)) c.deck = { f: P.deck }; if (P.deckOf && typeof P.deckOf === 'object') c.deckOf = Object.fromEntries(Object.entries(P.deckOf).filter(x => typeof x[1] === 'string').map(([id, f]) => [tid(id), f])); else delete c.deckOf;
   c.co = { pid, owner: D.owner, role: D.me.role, roleName: (K.roles.find(r => r.id === D.me.role) || { name: 'Custom' }).name, levels: lv, scope: D.me.scope || null, upd: (K.mine && (K.mine.shared.find(s => s.id === pid) || {}).upd) || 0, stub: !D.areas, D };
   all.forEach(id => { const t = SBT.get(tid(id)); if (t) COSRC.set(t.id, { pid, key: t.co.key }); }); for (const id of all) { const t = SBT.get(tid(id)); if (!t.co.key) COSRC.delete(t.id); }
   COV.set(pid, c); coPic(D.owner); return c;
@@ -24708,8 +24752,11 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'cdp-play': viewerFor(id, { list: cdList().map(c => c.id), play: true }); break;
     case 'deck-tog': { const c = col(id); if (!c || !k) break; deckSetOpen(c, k, !deckOpen(c, k)); renderList(); break; }
     case 'deck-pick': { const c = col(id); if (!c) break; const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, deckMenu(c, null)); break; }
-    case 'deck-new': { const c = col(id); if (!c) break; askText('New folder', 'New folder', 60).then(n => { n = String(n || '').trim().slice(0, 60); if (!n) return; const D = drwOf(c, true), f = { id: uid(), name: n, p: null }; D.folders.push(f); drwChanged(c); deckEdit(c, X => { if (X.f.length < DECK_MAX) X.f.push(f.id); }); toast(n + ' is under the tracklist'); }); break; } /* owner: a folder of your own, named by you (it lives in the Content Drawer) */
-    case 'deck-ren': { const c = col(id), D = c && drwOf(c, true), f = D && D.folders.find(x => x.id === k); if (!f) break; askText('Rename folder', f.name, 60).then(n => { n = String(n || '').trim().slice(0, 60); if (!n || n === f.name) return; f.name = n; drwChanged(c); save(); refresh(); renderPsDrawer(); }); break; }
+    case 'deck-new': { const c = col(id); if (!c) break; askText('New folder', 'New folder', 60).then(n => { n = String(n || '').trim().slice(0, 60); if (!n) return; c.deck = { ...(c.deck || {}), f: deckList(c) }; /* the row as shown, so the new folder lands at its end */ deckDo(c, { op: 'newDeckFolder', folderId: uid(), name: n }); drwChanged(c); save(); refresh(); renderPsDrawer(); toast(n + ' is under the tracklist'); }); break; } /* owner: a folder of your own, named by you (it lives in the Content Drawer) */
+    case 'deck-ren': { const c = col(id), D = c && drwOf(c, true), f = D && D.folders.find(x => x.id === k); if (!f) break; askText('Rename folder', f.name, 60).then(n => { n = String(n || '').trim().slice(0, 60); if (!n || n === f.name) return; deckDo(c, { op: 'renameDeckFolder', folderId: f.id, name: n }); drwChanged(c); save(); refresh(); renderPsDrawer(); }); break; }
+    case 'deck-del': { const c = col(id), f = c && drwOf(c).folders.find(x => x.id === k); if (!f || !deckOwn(c, k)) break; const n = deckSongIds(c, k).length; askSure('Delete the folder ' + f.name + '?', (n ? plural(n, 'song') + ' go back to Undesignated. ' : '') + 'Its files and folders move to the Content Drawer’s main folder. No files are deleted.', 'Delete folder').then(y => { if (!y) return; deckDo(c, { op: 'deleteDeckFolder', folderId: k }); drwChanged(c); save(); refresh(); renderPsDrawer(); toast('Deleted the folder ' + f.name); }); break; }
+    case 'deck-mv': { const c = col(S.colId); if (c && k) deckMove(c, [id], k); break; }
+    case 'deck-mvnew': { const c = col(S.colId); if (!c || !dgEditable(c)) break; askText('New folder', 'New folder', 60).then(n => { n = String(n || '').trim().slice(0, 60); if (!n) return; c.deck = { ...(c.deck || {}), f: deckList(c) }; const fid = uid(); deckDo(c, { op: 'newDeckFolder', folderId: fid, name: n }); drwChanged(c); deckMove(c, [id], fid); }); break; }
     case 'deck-add': { const c = col(id); if (!c || !k) break; deckEdit(c, D => { if (!D.f.includes(k) && D.f.length < DECK_MAX) D.f.push(k); }); toast(deckName(c, k) + ' is under the tracklist'); break; }
     case 'deck-rm': { const c = col(id); if (!c || !k) break; deckEdit(c, D => { D.f = D.f.filter(x => x !== k); }); break; }
     case 'deck-play': { const c = col(id); const ids = c ? deckIds(c, k) : []; if (ids.length) playTrack(ids[0], ids); else toast('Nothing in there to play yet'); break; }
@@ -24761,7 +24808,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'mv-to': { const M = UI.modal, mode = M && M.kind === 'projpick' && M.x.mode === 'ud' ? 'ud' : 'move'; closeModal(); if (mode === 'ud') act('ud-proj', { dataset: { id: k, k: id } }); else sendTracks(String(k).split(','), id, true); break; }
     case 'ud-proj': { const c = col(k); if (!dgEditable(c)) break; udClear(id); if (!c.tracks.includes(id)) { c.tracks.push(id); (c.addedAt = c.addedAt || {})[id] = Date.now(); } save(); refresh(); toast('Moved to ' + c.name); break; }
     case 'ud-rm': udClear(id); save(); refresh(); toast('Removed from Undesignated. The song stays in All songs.'); break;
-    case 'proj-undes': { const c = col(id); if (!dgEditable(c)) break; const n = new Set([...colTracks(c).map(t => t.id), ...cutIds(c)]).size, nm = udUniqName(c.name + ' (undesignated)');
+    case 'proj-undes': { const c = col(id); if (!dgEditable(c)) break; const n = new Set([...colTracks(c).map(t => t.id), ...cutAll(c)]).size, nm = udUniqName(c.name + ' (undesignated)');
       askSure('Move ' + c.name + ' to Undesignated?', `Its ${plural(n, 'song')} go into a Library › Undesignated folder named ${nm}, and the project is archived as it is. Archive alone only archives.`, 'Move to Undesignated').then(ok => { if (!ok) return; const f = projToUndes(c, null, nm); save(); S.view = 'library'; S.libTab = 'undes'; UI.udDir = f.id; refresh(); toast(`Archived ${c.name}. Its songs are in ${f.name}.`); }); break; }
     /* bh-alternates: the Alternates drawer and alternate-version links */
     case 'alt-in': { const c = col(S.colId); if (!dgEditable(c) || !altMove(c, id, 'alt')) break; save(); refresh(); toast('Moved to alternates'); break; }
@@ -26390,6 +26437,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
     ...(inI && edI ? [{ label: 'Move to tracklist', act: 'inst-out', id: t.id, icon: 'up' }, ...discSub('inst-out'), { label: 'Move to undesignated', act: 'inst-cuts', id: t.id, icon: 'down' }, { label: 'Move to alternates', act: 'alt-in', id: t.id, icon: 'disc' }, { label: 'Remove from project', act: 'inst-rm', id: t.id, icon: 'x' }] : []),
     ...(inA && edI ? [{ label: 'Move to tracklist', act: 'alt-out', id: t.id, icon: 'up' }, ...discSub('alt-out'), { label: 'Move to undesignated', act: 'alt-cuts', id: t.id, icon: 'down' }, { label: 'Move to instrumentals', act: 'inst-in', id: t.id, icon: 'wave' }, { label: 'Remove from project', act: 'alt-rm', id: t.id, icon: 'x' }] : []),
     ...(inCuts ? [{ label: 'Move to tracklist', act: 'cuts-out', id: t.id, icon: 'up' }, ...discSub('cuts-out'), ...(edI ? [{ label: 'Move to instrumentals', act: 'inst-in', id: t.id, icon: 'wave' }, { label: 'Move to alternates', act: 'alt-in', id: t.id, icon: 'disc' }] : []), { label: 'Remove from project', act: 'cuts-rm', id: t.id, icon: 'x' }] : [])];
+  const dkMv = (inCol || inI || inA || inCuts) && edI ? deckMoveItems(here, t) : []; place.push(...dkMv); /* the folder deck: Demos, Videos, folders of your own */
   const mv = inCol && !edRO(col(S.colId)) ? mvTop([t.id], 'move', col(S.colId)) : [];
   const addFlat = [{ head: 'Add to' }, { label: 'Queue', act: 'ds-queue', id: t.id, icon: 'next' }, { label: 'Copy here', act: 'bulk-dup', k: t.id, icon: 'copy' }, ...spMenu([t.id]).flatMap(x => x.sub ? x.sub.map(d => ({ ...d, label: 'Send to phone: ' + d.label })) : [x]), ...(addT.length ? [{ sep: 1 }, { head: 'Another project' }, ...addT] : []), ...(dupT.length ? [{ sep: 1 }, { head: 'Copy to another project' }, ...dupT] : [])]; /* Add to is a child of Move (owner, Dec 5): one level only, so its rows are flat */
   const gapRow = inCol && !isFrozen(col(S.colId)) ? [{ label: 'Remove gap', act: 'tr-nogap', id: t.id, icon: 'next', on: !!t.noGap, tip: 'This song flows into the next one with no silence between them' }] : []; /* kept inside Move so the main menu stays as the owner listed it */
@@ -27272,7 +27320,7 @@ function dgPlace(c, ids, T) {
   { const tgt = /^(alt|inst|cuts)$/.test(T.where || '') ? null : dz ? (T.disc || (T.ref && !ids.includes(T.ref) ? discOf(c, T.ref) : null)) : null, why = vidRule(c, ids, tgt); if (why) { toast(why); return 0; } } /* C8 */
   if (dz) { c.discOf = c.discOf || {}; c.tracks.forEach(id => { c.discOf[id] = discOf(c, id); }); }
   const anchor = T.ref && !ids.includes(T.ref) ? T.ref : null;
-  c.tracks = c.tracks.filter(x => !ids.includes(x)); c.cuts = (c.cuts || []).filter(x => !ids.includes(x)); if (c.inst) c.inst = c.inst.filter(x => !ids.includes(x)); if (c.alt) c.alt = c.alt.filter(x => !ids.includes(x));
+  c.tracks = c.tracks.filter(x => !ids.includes(x)); c.cuts = (c.cuts || []).filter(x => !ids.includes(x)); if (c.inst) c.inst = c.inst.filter(x => !ids.includes(x)); if (c.alt) c.alt = c.alt.filter(x => !ids.includes(x)); if (c.deckOf) ids.forEach(id => Reflect.deleteProperty(c.deckOf, id));
   if (T.where === 'alt') { c.alt = c.alt || []; let at = anchor ? c.alt.indexOf(anchor) : -1; at = at < 0 ? c.alt.length : at + (T.after ? 1 : 0); c.alt.splice(at, 0, ...ids); if (c.discOf) ids.forEach(id => Reflect.deleteProperty(c.discOf, id)); } /* bh-alternates */
   else if (T.where === 'inst') { c.inst = c.inst || []; let at = anchor ? c.inst.indexOf(anchor) : -1; at = at < 0 ? c.inst.length : at + (T.after ? 1 : 0); c.inst.splice(at, 0, ...ids); if (c.discOf) ids.forEach(id => Reflect.deleteProperty(c.discOf, id)); } /* bh-instrumentals */
   else if (T.where === 'cuts') { let at = anchor ? c.cuts.indexOf(anchor) : -1; at = at < 0 ? c.cuts.length : at + (T.after ? 1 : 0); c.cuts.splice(at, 0, ...ids); if (c.discOf) ids.forEach(id => Reflect.deleteProperty(c.discOf, id)); }
@@ -27290,6 +27338,7 @@ async function dgCover(from, cid, c, move) {
 }
 async function dgApply(P, T, x, y) {
   if (T.where === 'udir') return udToDir(P.ids, T.dir);
+  if (T.where === 'deck') { const ids = (P.ids || []).filter(trk), from = P.from && col(P.from); if (from && from !== T.c && dgEditable(from)) ids.forEach(id => { from.tracks = from.tracks.filter(x => x !== id); from.cuts = (from.cuts || []).filter(x => x !== id); if (from.inst) from.inst = from.inst.filter(x => x !== id); if (from.alt) from.alt = from.alt.filter(x => x !== id); }); UI.sel.clear(); deckMove(T.c, ids, T.fid); return; } /* the folder deck: songs into Demos, Videos or a folder of your own */
   const c = T.c, from = P.from && col(P.from), cross = !!(from && from !== c);
   let move = false; if (cross && dgEditable(from)) { const k = await dgAsk(x, y, P.kind === 'disc' ? P.name : P.kind === 'cover' ? 'the cover' : P.ids.filter(trk).length === 1 ? dispTitle(trk(P.ids.filter(trk)[0])) : P.ids.length + ' songs'); if (!k) return; move = k === 'move'; }
   if (P.kind === 'cover') { if (!cross) return; return dgCover(from, P.cover, c, move); }
@@ -27313,7 +27362,7 @@ async function dgFiles(fs, T) {
 }
 /* is this drop for the code here, or for the older in-tracklist handlers (which animate the reorder)? */
 function dgMine(P, T, files) {
-  if (!T) return false; if (T.where === 'udir') return !files && !!P && P.kind === 'songs'; if (T.where === 'deck') return !!files; if (files) return true; if (!P) return false;
+  if (!T) return false; if (T.where === 'udir') return !files && !!P && P.kind === 'songs'; if (T.where === 'deck') return !!files || (!!P && P.kind === 'songs' && deckValid(T.c, T.fid)); if (files) return true; if (!P) return false;
   if (P.kind === 'cover') return T.where === 'proj' && !!T.c && T.c.id !== P.from; /* owner: a project's cover only goes onto ANOTHER project (sidebar or Library card), never onto its own discs or songs */
   if (T.where === 'proj') return true;
   return P.from !== T.c.id || P.cut || T.where === 'cuts' || T.where === 'inst' || T.where === 'alt';

@@ -15,6 +15,7 @@ Each row: the feature, where it lives on desktop, its server contract, and its s
 | Movie theme cut; Crystal is the default theme | now | done (fx-nomovie) | profile/share `skin` no longer takes `dk`; a saved or sent `dk`/`movie` comes back as `crystal` | iOS session handles it | done (fx-nomovie) |
 | Storage meters (cloud used of the plan, everywhere it matters) | 0.2 | done (fx-meters) | existing `GET /v1/cloud`; no new routes. Contract below | waiting | done (fx-meters, waiting for deploy) |
 | Controls: keybinds in Settings, Notifications tab switch, Credits | 0.2 | done (fx-controls) | none: local settings only (contract below) | Credits text and the Notifications switch apply; keybinds only for a hardware keyboard on iPad | waiting (same page as desktop: works once the web build takes index.html) |
+| Folder deck: Demos and Videos (locked), songs in folders, deck edits as ops | 0.2 | done (deck-ops) | final, below (Deck): `setDeck`, `newDeckFolder`, `renameDeckFolder`, `deleteDeckFolder`, `moveToDeckFolder`, `c.deckOf` | waiting (docs/ios-drift.md sections 3 and 4) | done in src/mobile.js (deck-ops), not deployed |
 
 ## Contracts
 
@@ -38,6 +39,35 @@ Album folders are NOT a separate `albumFolders` field: they are the same folder 
 - `/s/:id/meta` groups: `{n, title, artist, cover, store?:'<api>/app#/album/<rel>'}`.
 - Receiver: `GET /v1/shares/:id/add` → `{kind:'folder', album:true, folder:{album, groups:[{title, artist, songs, store?, rel?}]}, ...}`. `POST /v1/shares/:id/add {mode:'folder'}` → every local album becomes the receiver's own copy (songs, cover, details) inside a NEW folder of the same name (album folder for an album folder link, project folder for a project folder link). Response `{ok, mode:'folder', folderId, album, cols:[new album ids], tracks, added, albums, store:[{title, artist, rel, url}], bytes, edits}`; Store albums come back in `store` for the client to show as Store links. Ops written: `newProject`(mine) ×N, `setCover`, `setProjectMeta`, `importTrack`, then `newFolder {col:{..., mine:true}}`, `setFolderIcon` (emoji/glyph icons), `moveIntoFolder` ×N. Same storage rules and idempotency as album copies. `400` if the link is not a folder link, `400` when only Store albums are in it.
 - Clients: desktop (Share… in an album folder's menu; receive by pasting the link in Convert), web (`/app?add=<id>`: Copy this album folder), share page (Get a copy of this album folder; Store albums show Open in the Store). iOS: waiting. Not copied yet: discs of the albums inside a folder link (each copy is a single tracklist).
+
+### Deck (the folders under a project's tracklist), Alexis 0.2 (final)
+The project's pill row and the folders in it. Everything is on the project col in the cloud library doc (`GET /v1/cloud/library`); changes go through the edit log (`POST /v1/cloud/edits {ops:[...]}`, each op also has `id` (4 to 40 of `A-Za-z0-9_-`) like every op). The desktop sends these too now, so a change on the computer reaches the phone, web and iOS through the log before its next library upload. The worker's `deckApply` (`backend/token-server/src/cloud.js`) is the reference; the desktop (`deckApplyOp` in index.html) and the web (`dkApply` in src/mobile.js) apply them the same way.
+
+Data on the project col:
+- `deck: {f: [folder ids, at most 6, in order], open: {id: true}}`. No `deck.f` means the default row `['~m.tr.un', '~m.tr.in', '~m.tr.al', '~m.tr.de', '~m.tr.vi']`. `open` is per-device UI state; iOS may keep it locally.
+- Locked ids (never renamed or deleted, only taken off the row with `setDeck`): `~m.tr.un` Undesignated (`c.cuts`), `~m.tr.in` Instrumentals (`c.inst`), `~m.tr.al` Alternates (`c.alt`), `~m.tr.de` **Demos**, `~m.tr.vi` **Videos**.
+- `~m.mt.<cv|cd|vy|kt|mk|pf>`: Content Drawer Materials folders (files only, desktop grid). Any other id is a folder of your own in `c.drawer.folders [{id, name, p}]` (id 1 to 24 of `A-Za-z0-9_-`). It holds songs (below) and, on the desktop, files.
+- **`deckOf: {songId: folderId}`** (new): a song filed in Demos, Videos or a folder of your own. The song **stays in `c.cuts`**, so older clients still list it under Undesignated. New clients show it in its folder and leave it out of the Undesignated pill. An entry only counts while the song is in `c.cuts` (not on the tracklist) and the folder exists; otherwise the song is plain Undesignated.
+- Pill order and what shows: `deck.f`, skipping Undesignated when `cutsHidden` (or the local Undesignated-off setting), Instrumentals when `instHidden` (or Instrumentals off), and folders of your own that no longer exist. Counts: Undesignated = `c.cuts` minus the tracklist minus songs in `deckOf`; Demos/Videos = songs whose `deckOf` is that id; a folder of your own = its songs (plus its files on the desktop).
+
+Ops (exact bodies; anything else is dropped, a bad op refuses the whole batch with 400):
+```json
+{"id":"w1a2b3c4","op":"setDeck","colId":"p1","f":["~m.tr.un","~m.tr.in","~m.tr.al","~m.tr.de","~m.tr.vi","f9x2k1"]}
+{"id":"w1a2b3c5","op":"newDeckFolder","colId":"p1","folderId":"f9x2k1","name":"Stems"}
+{"id":"w1a2b3c6","op":"renameDeckFolder","colId":"p1","folderId":"f9x2k1","name":"Stem mixes"}
+{"id":"w1a2b3c7","op":"deleteDeckFolder","colId":"p1","folderId":"f9x2k1"}
+{"id":"w1a2b3c8","op":"moveToDeckFolder","colId":"p1","trackId":"t7","folderId":"~m.tr.de"}
+{"id":"w1a2b3c9","op":"moveToDeckFolder","colId":"p1","trackId":"t7","folderId":null}
+```
+- `setDeck {colId, f}`: replaces `deck.f` (keeps `open`). `f`: an array of at most 6 ids, each a locked id, `~m.(tr|mt).xx` or a plain id (1 to 40 of `A-Za-z0-9_-`); repeats are dropped. Refused: not an array, more than 6, a bad id, no `colId`.
+- `newDeckFolder {colId, folderId, name}`: the client makes `folderId` (1 to 24 of `A-Za-z0-9_-`). Adds `{id: folderId, name, p: null}` to `c.drawer.folders` (creating `c.drawer = {v:1, at:0, folders:[], items:{}, ups:[]}` if missing) and appends it to `deck.f` (starting from the default row when there is none) if the row has fewer than 6. Name trimmed, at most 60 characters, not empty. Already there: nothing.
+- `renameDeckFolder {colId, folderId, name}`: same name rules. Refused (400 "Undesignated, Instrumentals, Alternates, Demos and Videos can’t be renamed or deleted") for a locked id; a `~` id is refused anyway.
+- `deleteDeckFolder {colId, folderId}`: removes the folder; its songs go back to Undesignated (their `deckOf` entries go; they are still in `c.cuts`); its files (`c.drawer.items[*].f`) and subfolders (`p`) move to where the folder was (the drawer's root for a deck folder); it leaves `deck.f` and `deck.open`. Locked ids refused as above.
+- `moveToDeckFolder {colId, trackId, folderId}`: `folderId` null or `~m.tr.un` = plain Undesignated (into `c.cuts`, `deckOf` entry removed); `~m.tr.in` / `~m.tr.al` = into `c.inst` / `c.alt` (like `moveToInst` / `moveToAlt`); `~m.tr.de`, `~m.tr.vi` or a folder of your own = into `c.cuts` with `deckOf[trackId] = folderId`. Every case first takes the song off the tracklist (`tracks`, `discOf`), `cuts`, `inst` and `alt`. A folder that does not exist (deleted meanwhile): nothing. The song must be in the library.
+- The older moves (`moveToCuts`, `moveFromCuts`, `moveToInst`, `moveFromInst`, `moveToAlt`, `moveFromAlt`, `removeTrack`, `undesToProject`) also clear that song's `deckOf` entry.
+- Group projects (collab): the project snapshot carries `deck` (the shown row) and `deckOf`.
+
+iOS to do: decode `deck`, `deckOf` and `drawer.folders`; show the row in `deck.f` order with Demos and Videos as locked pills (lock in the hold menu, no Rename/Delete); Undesignated leaves out songs in `deckOf`; song menu Move to folder… (the five locked folders plus your own, and New folder…); hold menu Remove from the row, Rename…, Delete folder… (own folders), Add a folder (+). Drop the iOS-only Demos split (status demo) in favour of `deckOf`. Open question for the owner: Videos (`~m.tr.vi`) is a song folder; it is separate from the Video Disc (`cf-vdisc`).
 
 ### Delete a song (to Recently deleted) from iOS and web
 Not built. Plan: a new edit-log op `{op:'trashTrack', trackId}`. The worker validates it (the song is in the account's library) and applies it to a web-kept library. The desktop applies it through its own trashTrack(), so the song goes to Recently deleted and can be restored. Cloud files are only removed when the trash is emptied, as today. Until then iOS offers Remove from project/album only.

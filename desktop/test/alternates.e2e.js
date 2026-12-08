@@ -40,7 +40,7 @@ function wav(hz, secs = 1, sr = 16000) { const n = Math.round(secs * sr), b = Bu
 
     console.log('The Alternates pill in the folder deck');
     const pills = () => ev(() => [...document.querySelectorAll('#list .drawers.deck .deck-p')].map(b => b.textContent.trim().replace(/\s+/g, ' ')));
-    ok(JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 2', 'Instrumentals · 1', 'Alternates · 1', '+']), 'Undesignated, Instrumentals and Alternates, then a +', await pills());
+    ok(JSON.stringify(await pills()) === JSON.stringify(['Undesignated · 2', 'Instrumentals · 1', 'Alternates · 1', 'Demos · 0', 'Videos · 0', '+']), 'Undesignated, Instrumentals and Alternates (then Demos and Videos), then a +', await pills());
     ok(await ev(() => { const a = [...document.querySelectorAll('#list .drawers.deck .deck-p')]; return a[0].getBoundingClientRect().top === a[2].getBoundingClientRect().top && a[2].getBoundingClientRect().left > a[1].getBoundingClientRect().left; }), 'the three pills sit side by side, Alternates to the right of Instrumentals');
     await ev(id => act('deck-tog', { dataset: { id, k: DECK_AL } }), P.c); await sleep(400);
     ok(await ev(() => !!document.querySelector('#list .cuts.altd.open .dk-sgrid .tcard[data-row="alt"]')), 'opens as a grid of song cards by default');
