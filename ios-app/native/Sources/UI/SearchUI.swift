@@ -79,7 +79,13 @@ struct LibrarySearch: View {
             if !S.isEmpty { head("Songs") }
             ForEach(S) { tr in
                 row(tr.title.isEmpty ? "Untitled" : tr.title, [tr.artist, home(tr)?.name ?? "Library only"].filter { !$0.isEmpty }.joined(separator: " · "), icon: "music.note") {
-                    Player.shared.play([Offline.item(tr, in: home(tr), art: nil)])
+                    // with its project's cover, so the player and the lock screen show it
+                    let c = home(tr)
+                    Task { @MainActor in
+                        var art: URL? = nil
+                        if let c { art = await lib.coverURL(c) }
+                        Player.shared.play([Offline.item(tr, in: c, art: art)])
+                    }
                 }
             }
             if P.isEmpty && A.isEmpty && O.isEmpty && S.isEmpty {

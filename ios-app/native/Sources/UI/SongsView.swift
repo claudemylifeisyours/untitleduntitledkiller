@@ -48,6 +48,20 @@ struct SongsList: View {
             .background { if on { SegPill() } else { Capsule().fill(t.field) } }
     }
     private func home(_ tr: Track) -> Col? { lib.cloud.cols.first { !$0.isFolder && ($0.tracks + $0.cuts + $0.inst).contains(tr.id) } }
+    /// The songs as queue items with their project's cover (the player and the lock screen show it), one lookup per project.
+    @MainActor private func items(_ L: [Track]) async -> [QueueItem] {
+        var arts: [String: URL] = [:]
+        var out: [QueueItem] = []
+        for tr in L {
+            let c = home(tr)
+            var art: URL? = nil
+            if let c {
+                if let u = arts[c.id] { art = u } else if let u = await lib.coverURL(c) { arts[c.id] = u; art = u }
+            }
+            out.append(Offline.item(tr, in: c, art: art))
+        }
+        return out
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -63,7 +77,7 @@ struct SongsList: View {
             LazyVStack(spacing: 0) {
                 ForEach(Array(L.enumerated()), id: \.element.id) { i, tr in
                     HStack(spacing: 12) {
-                        Button { Player.shared.play(L.map { Offline.item($0, in: home($0), art: nil) }, at: i) } label: {
+                        Button { Task { @MainActor in Player.shared.play(await items(L), at: i) } } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "play.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(t.ink3).frame(width: 28)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -79,8 +93,8 @@ struct SongsList: View {
                     }
                     .padding(.vertical, 6)
                     .contextMenu {
-                        Button { Player.shared.play([Offline.item(tr, in: home(tr), art: nil)]) } label: { Label("Play", systemImage: "play.fill") }
-                        Button { Player.shared.addToQueue([Offline.item(tr, in: home(tr), art: nil)]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+                        Button { Task { @MainActor in Player.shared.play(await items([tr])) } } label: { Label("Play", systemImage: "play.fill") }
+                        Button { Task { @MainActor in Player.shared.addToQueue(await items([tr])) } } label: { Label("Add to queue", systemImage: "text.badge.plus") }
                         Button { Task { exportURL = await FileExport.song(tr) } } label: { Label("Export", systemImage: "square.and.arrow.up.on.square") }
                         if !lib.guest {
                             Button { Task { try? await lib.songToProject(tr, from: home(tr)) } } label: { Label("Make it a project", systemImage: "square.stack.3d.up") }
