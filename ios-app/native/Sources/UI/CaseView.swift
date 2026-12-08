@@ -82,7 +82,7 @@ struct AlbumArt3D: View {
         let m = still ? CoverPrefs.shared.tile(ref.id) : CoverPrefs.shared.shown(ref.id)
         let f: CaseModels.Fmt = ignoreFlat ? fmt : (m == .cd ? .cd : .vinyl)
         let c = CaseModels.shared
-        _scene = State(initialValue: c.cached(ref, f).flatMap { Self.skipSaved($0, f, still: still, ignoreFlat: ignoreFlat) ? nil : $0 } ?? c.madeCached(ref, f) ?? (f == .vinyl && !still ? c.cached(ref, .cd) : nil))
+        _scene = State(initialValue: c.cached(ref, f).flatMap { Self.skipSaved($0, f, still: still, ignoreFlat: ignoreFlat) ? nil : $0 } ?? c.madeCached(ref, f, art: art) ?? (f == .vinyl && !still ? c.cached(ref, .cd) : nil))
     }
     /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
     /// project loaded its cover again)
@@ -115,7 +115,7 @@ struct AlbumArt3D: View {
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
         .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "")) {
             let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { Self.skipSaved($0, shownFmt, still: still, ignoreFlat: ignoreFlat) ? nil : $0 }
-            if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt) { if scene !== c { scene = c }; return }
+            if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt, art: art) { if scene !== c { scene = c }; return }
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
             // a Library card's vinyl: the saved one, or one made from the cover art (owner: no CD in its place; cards show

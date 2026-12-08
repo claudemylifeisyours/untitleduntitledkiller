@@ -29,6 +29,9 @@ import GLTFKit2
     /// Cases made from the cover are small (two pictures): many more are kept.
     nonisolated static let keepMade = 80
     private var madeOrder: [String] = []
+    /// The cover each made case was made from: a new cover (an edit) makes it again (a tester: the CD kept the old
+    /// name and no picture after the cover was changed)
+    private var madeArt: [String: String] = [:]
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { let c = CaseModels.shared; c.cache = [:]; c.order = []; c.madeOrder = [] }
@@ -88,9 +91,9 @@ import GLTFKit2
     /// record half out. Kept in memory like a real case.
     func made(_ ref: AlbumRef, _ f: Fmt, art: URL?) async -> SCNScene? {
         let k = key(ref, f) + "|made"
-        if let s = cache[k] { return s }
         guard let u = art else { return nil }
         let ck = CoverCache.key(u)
+        if let s = cache[k], madeArt[k] == ck { return s }
         var img = CoverCache.shared.memory(ck)
         if img == nil { img = await CoverCache.shared.disk(ck) }
         if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
@@ -100,10 +103,14 @@ import GLTFKit2
         if f == .vinyl, let cd = await scene(ref, .cd) { back = Self.backCover(cd) }
         let list = Self.songTitles(ref)
         let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img, list)) : Self.jewel(img, back: Self.gradient(img, list))
-        cache[k] = s; touch(k)
+        cache[k] = s; madeArt[k] = ck; touch(k)
         return s
     }
-    func madeCached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? { let k = key(ref, f) + "|made"; guard let s = cache[k] else { return nil }; touch(k); return s }
+    func madeCached(_ ref: AlbumRef, _ f: Fmt, art: URL?) -> SCNScene? {
+        let k = key(ref, f) + "|made"
+        guard let s = cache[k], let u = art, madeArt[k] == CoverCache.key(u) else { return nil }
+        touch(k); return s
+    }
     /// Drops this item's cases from memory and from the phone, so the next look fetches them again (pull to refresh).
     func forget(_ ref: AlbumRef) {
         for f in [Fmt.cd, .vinyl] { let k = key(ref, f); cache[k] = nil; cache[k + "|made"] = nil; none[k] = nil }
