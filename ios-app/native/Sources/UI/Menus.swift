@@ -151,7 +151,7 @@ struct TrackMenu: View {
             r.append(MenuRow(sym: "xmark", title: c.isLocalAlbum ? "Remove from album" : "Remove from project") {
                 Task { await lib.apply(op); dismiss() } })
         }
-        r.append(MenuRow(sym: "ellipsis.circle", title: moreOpen ? "Fewer options" : "More options") { withAnimation(.easeOut(duration: 0.2)) { moreOpen.toggle() } })
+        // no More options: what was under it (Replace audio, Make it a project) is in Track Menu… now (owner, Dec 8)
         return r
     }
 
@@ -202,11 +202,7 @@ struct TrackMenu: View {
             Rectangle().fill(t.line).frame(height: 1).padding(.horizontal, 8).padding(.bottom, 5)
 
             MenuGroup(rows: firstRows)
-            MenuGroup(rows: compactRows, divider: moreOpen)
-            if moreOpen {
-                // Replace audio lives in Versions / Replace Track now (owner, Dec 8)
-                if !lib.guest { MenuGroup(rows: makeProjectRows, divider: false) }
-            }
+            MenuGroup(rows: compactRows, divider: false)
         }
         .presentationDetents([.fraction(0.7), .large], selection: $detent)
         .onChange(of: detent) { _, d in withAnimation(.easeOut(duration: 0.2)) { moreOpen = d == .large } }
@@ -288,14 +284,6 @@ struct TrackMenu: View {
         return [MenuRow(sym: "arrow.down.circle", title: offline.busy.contains(tr.fileKey) ? "Downloading…" : "Download") { download() }]
     }
     /// Share (a cloud feature): not without an account.
-    /// Songs are projects (the desktop's Make it a project): a project of its own, type Single, named after the song. Not for
-    /// a local album's or group project's song, or a single that is already just this song.
-    private var makeProjectRows: [MenuRow] {
-        if let c = col, c.isLocalAlbum || c.co != nil || (c.type == "single" && c.tracks == [tr.id]) { return [] }
-        return [MenuRow(sym: "square.stack.3d.up", title: "Make it a project") {
-            busy = "Making the project…"
-            Task { do { try await lib.songToProject(tr, from: col.flatMap { lib.col($0.id) }); busy = nil; dismiss() } catch { busy = FeedAPI.message(error, fallback: "The song could not be made a project. Please try again.") } } }]
-    }
     private var shareRows: [MenuRow] { lib.guest ? [] : [MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }] }
     /// Where the song can go in its project, from where it is now (desktop trackMenuBase `place`): the tracklist (or one
     /// of its discs), Undesignated, Instrumentals, Alternates. Shown in the Move sheet with Another project….

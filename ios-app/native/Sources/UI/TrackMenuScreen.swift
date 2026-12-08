@@ -13,10 +13,21 @@ struct TrackMenuScreen: View {
     @State private var details = false
     @State private var versions = false
     @State private var status = false
+    @State private var busy: String?
+    @Environment(\.dismiss) private var dismiss
     /// Picking a song to link: "inst" (an instrumental of this song), "instOf" (this is an instrumental of…), "alt".
     @State private var picking: String?
 
     private var tr: Track { lib.track(track.id) ?? track }
+    /// Make it a project (moved here from the song's menu, owner, Dec 8; iOS only): a project of its own, type Single, named
+    /// after the song. Not for a guest, a local album's or group project's song, or a single that is already just this song.
+    private var makeProjectRows: [MenuRow] {
+        if lib.guest { return [] }
+        if let c = col, c.isLocalAlbum || c.co != nil || (c.type == "single" && c.tracks == [tr.id]) { return [] }
+        return [MenuRow(sym: "square.stack.3d.up", title: "Make it a project") {
+            busy = "Making the project…"
+            Task { do { try await lib.songToProject(tr, from: col.flatMap { lib.col($0.id) }); busy = nil; dismiss() } catch { busy = FeedAPI.message(error, fallback: "The song could not be made a project. Please try again.") } } }]
+    }
     private var instrumentals: [Track] { lib.cloud.tracks.filter { $0.instOf.contains(tr.id) } }
     private var instParents: [Track] { tr.instOf.compactMap(lib.track) }
     private var alternates: [Track] { lib.cloud.tracks.filter { $0.altOf == tr.id } }
@@ -31,7 +42,8 @@ struct TrackMenuScreen: View {
             }.font(.compass(16, .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
             // Status sits under Details here, not in the song's menu (owner, Dec 8; iOS only)
             MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, lyrics", chevron: true) { details = true },
-                             MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true }])
+                             MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true }] + makeProjectRows)
+            if let b = busy { Text(b).font(.compass(14)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 6) }
             fold("ver", "Versions / Replace Track", count: tr.versions.count + 1, word: "version") {
                 MenuGroup(rows: [MenuRow(sym: "waveform", title: "Replace, choose, rename or delete versions", chevron: true) { versions = true }], divider: false)
             }
