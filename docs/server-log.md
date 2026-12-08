@@ -7,6 +7,7 @@ Deploys before 2026-12-07 are not listed: see git history and the wrangler dashb
 
 | Branch | Commit | What | Migrations | Blocked on |
 |---|---|---|---|---|
+| deck-ops | (branch head) | Folder deck ops: `setDeck`, `newDeckFolder`, `renameDeckFolder`, `deleteDeckFolder`, `moveToDeckFolder` in the edit log (Demos and Videos locked); `c.deckOf`; web/phone show the deck in `c.deck.f` order with Demos and Videos (docs/ports.md › Deck) | none | full regression + owner OK; the desktop part ships with its Alexis build |
 | fx-pricing | 0c069d4 | New plans (Listener 100 GB, Artist 250 GB, Producer 500 GB, Collective 1 TB/5 seats, Label 3 TB/15 seats), cuts by tier, admin panel labels. Existing accounts keep what they have. | none | full regression + owner OK |
 | fx-dawlaunch | (branch head) | Launcher works with sync off (server part) | none | full regression + owner OK |
 | fx-msgsong | d82e5af | Web Messages: own songs go whole with their share card (no address shown); bought Store songs go as a 30 s preview with the Store link; Play the whole song for owners | none | full regression + owner OK (desktop part ships in Alexis 0.2) |
