@@ -23,7 +23,22 @@ import GLTFKit2
     private var loading: [String: Task<SCNScene?, Never>] = [:]
 
     /// Models kept in memory: more on phones with plenty of memory (an iPhone 17 Pro Max has 12 GB).
-    nonisolated static let keep = ProcessInfo.processInfo.physicalMemory > 7_000_000_000 ? 16 : ProcessInfo.processInfo.physicalMemory > 5_000_000_000 ? 8 : 4
+    /// Enough for a whole Library shelf, so switching pages or shelves never loads the cards again (owner, Dec 8); a memory
+    /// warning empties it.
+    nonisolated static let keep = ProcessInfo.processInfo.physicalMemory > 7_000_000_000 ? 28 : ProcessInfo.processInfo.physicalMemory > 5_000_000_000 ? 16 : 8
+    /// Cases made from the cover are small (two pictures): many more are kept.
+    nonisolated static let keepMade = 80
+    private var madeOrder: [String] = []
+    private init() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { let c = CaseModels.shared; c.cache = [:]; c.order = []; c.madeOrder = [] }
+        }
+    }
+    /// The last used stays longest.
+    private func touch(_ k: String) {
+        if k.hasSuffix("|made") { madeOrder.removeAll { $0 == k }; madeOrder.append(k); if madeOrder.count > Self.keepMade { cache[madeOrder.removeFirst()] = nil } }
+        else { order.removeAll { $0 == k }; order.append(k); if order.count > Self.keep { cache[order.removeFirst()] = nil } }
+    }
 
     /// Pictures on the model are shrunk to this many pixels on the long side.
     nonisolated static let maxTexture: CGFloat = ProcessInfo.processInfo.physicalMemory > 5_000_000_000 ? 1024 : 768
@@ -40,7 +55,10 @@ import GLTFKit2
     }
 
     /// The model if it is already in memory: the album page starts on the case, with no flat cover first (owner).
-    func cached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? { Auth.shared.guest ? nil : cache[key(ref, f)] }
+    func cached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? {
+        if Auth.shared.guest { return nil }
+        let k = key(ref, f); guard let s = cache[k] else { return nil }; touch(k); return s
+    }
 
     /// The model, ready to show, or nil when there is none (then the flat cover).
     func scene(_ ref: AlbumRef, _ f: Fmt) async -> SCNScene? {
@@ -60,8 +78,7 @@ import GLTFKit2
         loading[k] = nil
         if let s {
             if f == .vinyl { Self.fillBack(s, ref) }
-            cache[k] = s; order.removeAll { $0 == k }; order.append(k)
-            if order.count > Self.keep { cache[order.removeFirst()] = nil }
+            cache[k] = s; touch(k)
         } else { none[k] = Date() }
         return s
     }
@@ -83,11 +100,10 @@ import GLTFKit2
         if f == .vinyl, let cd = await scene(ref, .cd) { back = Self.backCover(cd) }
         let list = Self.songTitles(ref)
         let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img, list)) : Self.jewel(img, back: Self.gradient(img, list))
-        cache[k] = s; order.removeAll { $0 == k }; order.append(k)
-        if order.count > Self.keep { cache[order.removeFirst()] = nil }
+        cache[k] = s; touch(k)
         return s
     }
-    func madeCached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? { cache[key(ref, f) + "|made"] }
+    func madeCached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? { let k = key(ref, f) + "|made"; guard let s = cache[k] else { return nil }; touch(k); return s }
     /// Drops this item's cases from memory and from the phone, so the next look fetches them again (pull to refresh).
     func forget(_ ref: AlbumRef) {
         for f in [Fmt.cd, .vinyl] { let k = key(ref, f); cache[k] = nil; cache[k + "|made"] = nil; none[k] = nil }
