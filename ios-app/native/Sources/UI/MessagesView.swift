@@ -755,6 +755,15 @@ struct MsgThread: Equatable {
         Task { _ = try? await API.json("/v1/msg/chats/\(chatId)/typing", body: [String: Any]()) }
     }
 
+    /// Delete one of your messages: for everyone (the server allows it for 24 hours after sending) or only for you, on
+    /// all your devices. Either way the server only learns which message, never what it said.
+    func deleteMessage(_ m: MsgRow, forEveryone: Bool) async throws {
+        _ = try await API.json("/v1/msg/chats/\(enc(m.chatId))/messages/\(enc(m.id))/" + (forEveryone ? "delete" : "hide"), body: [String: Any]())
+        if !forEveryone { threads[m.chatId]?.list.removeAll { $0.id == m.id } }
+        await load(m.chatId)
+    }
+    func canDeleteForEveryone(_ m: MsgRow) -> Bool { Date().timeIntervalSince1970 * 1000 - m.at < 24 * 3600 * 1000 }
+
     /// Message requests.
     func accept(_ chatId: String) async {
         _ = try? await API.json("/v1/msg/chats/\(chatId)/accept", body: [String: Any]())
@@ -1313,6 +1322,7 @@ private struct Bubble: View {
     var failed: (String) -> Void = { _ in }
     @Environment(\.theme) private var t
     @State private var viewing: UIImage?
+    @State private var confirmDelete = false
 
     var body: some View {
         let mine = message.sender == store.me
@@ -1394,6 +1404,9 @@ private struct Bubble: View {
                     if let ref = p.img, let img = store.images[ref.id] {
                         Button { UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil) } label: { Label("Save to Photos", systemImage: "square.and.arrow.down") }
                     }
+                    if mine && !p.deleted {
+                        Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+                    }
                 }
                 if !reactions.isEmpty {
                     MsgReactions(store: store, chatId: message.chatId, messageId: message.id, chips: reactions, failed: failed)
@@ -1402,6 +1415,20 @@ private struct Bubble: View {
             if !mine { Spacer(minLength: 56) }
         }
         .fullScreenCover(isPresented: Binding(get: { viewing != nil }, set: { if !$0 { viewing = nil } })) { if let img = viewing { MsgImageViewer(image: img) } }
+        .confirmationDialog("Delete this message?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            if store.canDeleteForEveryone(message) {
+                Button("Delete for everyone", role: .destructive) { remove(everyone: true) }
+            }
+            Button("Delete for me", role: .destructive) { remove(everyone: false) }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func remove(everyone: Bool) {
+        Task {
+            do { try await store.deleteMessage(message, forEveryone: everyone) }
+            catch { failed(FeedAPI.message(error, fallback: "The message was not deleted. Please try again.")) }
+        }
     }
 
     private var time: some View {
