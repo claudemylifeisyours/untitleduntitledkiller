@@ -12,6 +12,7 @@ Each row: the feature, where it lives on desktop, its server contract, and its s
 | Editor: trim, split, key and tempo, even out loudness | 0.2 | not started | new version upload (existing) | on hold: owner cut the iOS editor (2026-12-07), until the owner reopens it | waiting |
 | Content Drawer (after its big overhaul), paid plans only | 0.5 | overhaul not started | to write (paid check on every route) | 0.5, locked for free accounts | waiting |
 | Songs in Messages: own songs whole + share card; bought songs as a 30 s preview with Store link; Play the whole song for owners | 0.2 | done (fx-msgsong) | text format `Preview · <title> · <artist>\n<api>/app#/album/<release>` | done (51a4e0a, 4694a30, b8c04b0) | done (fx-msgsong, waiting for deploy) |
+| Storage meters (cloud used of the plan, everywhere it matters) | 0.2 | done (fx-meters) | existing `GET /v1/cloud`; no new routes. Contract below | waiting | done (fx-meters, waiting for deploy) |
 
 ## Contracts
 
@@ -29,3 +30,14 @@ Mostly built already (bh-sharemode); no new routes needed.
 
 ### Delete a song (to Recently deleted) from iOS and web
 Not built. Plan: a new edit-log op `{op:'trashTrack', trackId}`. The worker validates it (the song is in the account's library) and applies it to a web-kept library. The desktop applies it through its own trashTrack(), so the song goes to Recently deleted and can be restored. Cloud files are only removed when the trash is emptied, as today. Until then iOS offers Remove from project/album only.
+
+### Storage meter (cloud used of the plan), Alexis 0.2
+No new routes: every client reads the worker's existing `GET /v1/cloud` (signed in).
+- Fields used: `bytes` (used), `limit` (the plan's bytes; binary GB, the free plan is 5 × 1024³), `tier` (`free|listener|artist|producer|collective|label`), `plan` (`trial` = the free plan; `supporter`/`custom` and the tier names otherwise), `trialEnds` (ms or null), `planUntil` (ms or null), `canUpload` (false = the plan ended). `POST /v1/cloud/remove`, `PUT /v1/cloud/library` and `GET /v1/cloud/files` answer with the same fields, so a client can update the meter from them without asking again.
+- Text: **"X GB of Y GB used"** (one decimal under 10 GB, whole numbers above, MB under 0.1 GB, TB from 1024 GB), the plan's name on the right ("Free plan", "Artist plan", "· until <date>" when `planUntil`, "· free week ends <date>" when `trialEnds`), a bar, then "N GB left" and the percentage (floored; "<1%" for a sliver).
+- Levels (`f = bytes / limit`): under 0.8 the accent colour; **0.8** amber (`#e6a23c`); **0.9** red-orange (`#f0703a`), note "Almost full: N GB left", and a Free up space button in the full view; **1.0** red (`#e5484d`), note **"Full. Free up space or choose a larger plan."** (no percentage). `canUpload: false` below full: "Your plan has ended, so uploads are paused."
+- Full: one notice ("Your cloud storage is full. Free up space or choose a larger plan."), once, and again only after the account has been below full in between (desktop keeps the flag in the saved state, web in localStorage per account). No daily reminders.
+- Free up space = the place where you remove your own files from the cloud (desktop: Manage cloud projects; web: Cloud library › Projects). Every plan has it; no compression or other storage-saving tools on the free plan.
+- Cache: keep the last answer; ask again at most once a minute (app focus, opening the account card or Settings), and at once after an upload or a removal.
+- Where it shows: the account card/pop-up (compact), Settings › Storage (full view; desktop also lists this computer's data folder and its size), the cloud manager, before uploads (the upload dialog shows the meter and "about X · N GB left"; a choice bigger than what is left is refused with "needs about X, but your cloud has N GB left (U of L used). Free up space or choose a larger plan." before anything starts), and the web Library's foot.
+- Desktop: `mtrHTML` / `mtrRefresh` / `mtrSet` / `mtrFits` in index.html. Web: `mtrW` / `mtrWRefresh` / `mtrWSet` in src/mobile.js. Tests: desktop/test/storage-meter.e2e.js, desktop/test/web-storage-meter.e2e.js.
