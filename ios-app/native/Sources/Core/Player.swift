@@ -41,6 +41,10 @@ struct QueueItem: Identifiable, Equatable {
     @Published var error: String?
     /// The song is loading (shown as a spinner instead of pause, so a song that cannot start does not look like it plays).
     @Published private(set) var waiting = false { didSet { if waiting != oldValue { nowPlaying() } } }
+    /// Sleep timer: when the music pauses (nil: off), or at the end of the song playing.
+    @Published private(set) var sleepAt: Date?
+    @Published private(set) var sleepAtEnd = false { didSet { if sleepAtEnd != oldValue { refreshPreload() } } }
+    private var sleepTask: Task<Void, Never>?
 
     var current: QueueItem? { queue.indices.contains(index) ? queue[index] : nil }
 
@@ -231,9 +235,22 @@ struct QueueItem: Identifiable, Equatable {
         }
     }
     func pause() { av.pause(); playing = false; nowPlaying() }
+    /// Pauses after this many minutes; nil turns the sleep timer off.
+    func sleep(after minutes: Double?) {
+        sleepTask?.cancel(); sleepTask = nil; sleepAt = nil; sleepAtEnd = false
+        guard let m = minutes, m > 0 else { return }
+        sleepAt = Date().addingTimeInterval(m * 60)
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(m * 60))
+            guard !Task.isCancelled, let self else { return }
+            self.sleepAt = nil; self.sleepTask = nil; self.pause()
+        }
+    }
+    /// Pauses when the song playing ends.
+    func sleepAtSongEnd() { sleep(after: nil); sleepAtEnd = true }
     /// Everything stops and the queue empties: the mini player goes away (owner: hold the island for ten seconds).
     func stopAll() {
-        dropPreload(); av.pause(); av.removeAllItems()
+        dropPreload(); av.pause(); av.removeAllItems(); sleep(after: nil)
         queue = []; order = []; index = -1
         playing = false; waiting = false; fetching = false; time = 0; seekingTo = nil; duration = 0; peaks = []; artwork = nil; artKey = nil; error = nil
         nowPlaying()
@@ -303,6 +320,7 @@ struct QueueItem: Identifiable, Equatable {
         if let a = nx.art { Task { _ = await CoverCache.shared.fetch(a, key: CoverCache.key(a)) } }
     }
     private func ended() {
+        if sleepAtEnd { pause(); seek(0); sleepAtEnd = false; return } // the sleep timer: nothing was loaded behind it
         if repeatMode == .one { seek(0); av.play() }
         else if pre == nil { next() } // with the next song loaded behind, the queue player has already gone on to it
     }
@@ -311,7 +329,8 @@ struct QueueItem: Identifiable, Equatable {
 
     /// The song that plays after this one, by the queue's order and repeat.
     private var upcoming: Int? {
-        guard repeatMode != .one, index >= 0, let p = order.firstIndex(of: index) else { return nil }
+        // the sleep timer stops at the end of this song: nothing waits behind it, so the queue player does not go on
+        guard repeatMode != .one, !sleepAtEnd, index >= 0, let p = order.firstIndex(of: index) else { return nil }
         if p + 1 < order.count { return order[p + 1] }
         return repeatMode == .all && !shuffle && !order.isEmpty ? order[0] : nil
     }

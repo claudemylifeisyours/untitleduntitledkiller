@@ -123,6 +123,13 @@ struct PlayerView: View {
                 } else {
                     DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration, seek: { p.seek($0) }, playing: p.playing, place: p.time).frame(height: 44)
                     LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
+                    if let at = p.sleepAt {
+                        TimelineView(.periodic(from: .now, by: 15)) { c in
+                            Text(sleepText(at, now: c.date)).font(.compass(13)).foregroundStyle(t.ink3)
+                        }
+                    } else if p.sleepAtEnd {
+                        Text("Sleep at end of song").font(.compass(13)).foregroundStyle(t.ink3)
+                    }
                 }
             }.padding(.top, 20)
 
@@ -344,6 +351,7 @@ struct PlayerView: View {
                 barIcon("text.badge.plus", "Queue") { sheet = .queue }
                 // Notes and Comments belong to a library song: none for a digital album's song (no track)
                 if track != nil { barIcon("doc.text", "Notes") { sheet = .notes } }
+                sleepMenu
                 // Comments hidden until the server has song comments (owner, Dec 8: hide what does not work yet)
                 // the editor sits with the queue and notes; the right side is the devices key (owner, Dec 8)
                 if !lib.guest, track != nil { barIcon("slider.horizontal.3", "Edit") { editor = true } }
@@ -383,6 +391,25 @@ struct PlayerView: View {
                 .accessibilityLabel("Open in \(d.name) on your computer")
             }
         }
+    }
+    /// The sleep timer: the music pauses after a while, or at the end of the song.
+    private var sleepMenu: some View {
+        let on: Bool = p.sleepAt != nil || p.sleepAtEnd
+        return Menu {
+            Section("Sleep timer") {
+                ForEach([15, 30, 45, 60], id: \.self) { m in Button("\(m) minutes") { p.sleep(after: Double(m)) } }
+                Button("End of song") { p.sleepAtSongEnd() }
+                Button("Off") { p.sleep(after: nil) }
+            }
+        } label: {
+            Image(systemName: on ? "moon.zzz.fill" : "moon.zzz").font(.system(size: 18, weight: .semibold)).foregroundStyle(t.ink)
+                .frame(width: 46, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(on ? "Sleep timer on" : "Sleep timer")
+    }
+    private func sleepText(_ at: Date, now: Date) -> String {
+        let m: Int = max(1, Int((at.timeIntervalSince(now) / 60).rounded(.up)))
+        return "Sleep in \(m) min"
     }
     private func barIcon(_ sym: String, _ name: String, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { Image(systemName: sym).font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 44).contentShape(Rectangle()) }
