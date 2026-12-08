@@ -624,12 +624,18 @@ struct MsgCamera: UIViewControllerRepresentable {
 
 // MARK: - What a bubble shows
 
+private struct BubbleInkKey: EnvironmentKey { static let defaultValue: Color? = nil }
+extension EnvironmentValues { var bubbleInk: Color? { get { self[BubbleInkKey.self] } set { self[BubbleInkKey.self] = newValue } } }
+
 /// Text with its web links tappable.
 struct MsgLinkedText: View {
     var text: String
     @Environment(\.theme) private var t
+    /// The words' colour on a bubble's own fill (silver, gunmetal…); the theme's ink elsewhere
+    @Environment(\.bubbleInk) private var bubbleInk
     var body: some View {
-        Text(Self.attributed(text)).font(.compass(17)).foregroundStyle(t.ink).tint(t.ink).textSelection(.enabled)
+        let ink = bubbleInk ?? t.ink
+        return Text(Self.attributed(text)).font(.compass(17)).foregroundStyle(ink).tint(ink).textSelection(.enabled)
     }
     static func attributed(_ s: String) -> AttributedString {
         var a = AttributedString(s)

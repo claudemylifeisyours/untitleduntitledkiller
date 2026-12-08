@@ -1275,6 +1275,7 @@ private struct Bubble: View {
         let mine = message.sender == store.me
         let p = store.plain(of: message) ?? MsgPlain()
         let sender = store.who(chat, message.sender)
+        let ink = inkOn(mine)
         // only words: they and the time share a line when they fit (owner, Dec 8: the bubbles were full-width slabs)
         let plainText: Bool = !p.deleted && !p.bad && !p.fwd && p.reply == nil && p.img == nil && p.voiceInfo == nil && p.fileInfo == nil
             && p.pollInfo == nil && p.collabInfo == nil && !p.text.isEmpty && MsgLinkedText.shareId(p.text) == nil && MsgOwnedFull.find(p.text) == nil
@@ -1292,19 +1293,19 @@ private struct Bubble: View {
                 VStack(alignment: .trailing, spacing: 4) {
                 VStack(alignment: .leading, spacing: 6) {
                     if p.fwd {
-                        Text("Forwarded" + (p.fwdName.map { " from " + $0 } ?? "")).font(.compass(13, .bold)).foregroundStyle(t.ink3)
+                        Text("Forwarded" + (p.fwdName.map { " from " + $0 } ?? "")).font(.compass(13, .bold)).foregroundStyle(ink.opacity(0.62))
                     }
                     if let r = p.reply {
                         VStack(alignment: .leading, spacing: 1) {
-                            if let s = p.replySender { Text(store.who(chat, s)).font(.compass(13, .bold)).foregroundStyle(t.ink2) }
-                            Text(r.isEmpty ? "Message" : r).font(.compass(14)).foregroundStyle(t.ink2).lineLimit(2)
+                            if let s = p.replySender { Text(store.who(chat, s)).font(.compass(13, .bold)).foregroundStyle(ink.opacity(0.78)) }
+                            Text(r.isEmpty ? "Message" : r).font(.compass(14)).foregroundStyle(ink.opacity(0.78)).lineLimit(2)
                         }
-                        .padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(t.ink3).frame(width: 2) }
+                        .padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(ink.opacity(0.62)).frame(width: 2) }
                     }
                     if p.deleted {
-                        Text("This message was deleted.").font(.compass(16)).italic().foregroundStyle(t.ink3)
+                        Text("This message was deleted.").font(.compass(16)).italic().foregroundStyle(ink.opacity(0.62))
                     } else if p.bad {
-                        Text("This message could not be decrypted on this phone.").font(.compass(16)).italic().foregroundStyle(t.ink3)
+                        Text("This message could not be decrypted on this phone.").font(.compass(16)).italic().foregroundStyle(ink.opacity(0.62))
                     } else {
                         if let ref = p.img { photo(ref, w: p.imgW, h: p.imgH) }
                         if let v = p.voiceInfo { MsgFileView(store: store, file: v, chatId: message.chatId, sender: sender) }
@@ -1320,7 +1321,7 @@ private struct Bubble: View {
                             if let own = MsgOwnedFull.find(p.text) { MsgOwnedFull(item: own) }
                         }
                         if p.text.isEmpty && p.img == nil && p.voiceInfo == nil && p.fileInfo == nil && p.pollInfo == nil && p.collabInfo == nil {
-                            Text(p.preview.isEmpty ? "This message cannot be shown on this phone." : p.preview).font(.compass(16)).foregroundStyle(t.ink2)
+                            Text(p.preview.isEmpty ? "This message cannot be shown on this phone." : p.preview).font(.compass(16)).foregroundStyle(ink.opacity(0.78))
                         }
                     }
                 }
@@ -1329,9 +1330,11 @@ private struct Bubble: View {
                 }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                // solid fills (owner, Dec 8): nothing behind shows through the words
+                .environment(\.bubbleInk, ink)
+                // solid fills in the theme's own gradients (owner, Dec 8): Movie's silver key for yours (blue gel in
+                // light) and its gunmetal key for theirs (white chrome in light); nothing behind shows through
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(fill(mine)))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(t.line, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(edge(mine), lineWidth: 1))
                 // double-tap a message to heart it (owner, Dec 8: simpler)
                 .onTapGesture(count: 2) { heart(p) }
                 .contextMenu {
@@ -1362,7 +1365,7 @@ private struct Bubble: View {
         HStack(spacing: 4) {
             if message.edited != nil { Text("Edited") }
             Text(msgDate(message.at).formatted(date: .omitted, time: .shortened))
-        }.font(.compass(12)).foregroundStyle(t.ink2).fixedSize()
+        }.font(.compass(12)).foregroundStyle(ink.opacity(0.78)).fixedSize()
     }
     /// The theme's own bubble colours; Crystal's are see-through, so solid ones in their place.
     private func fill(_ mine: Bool) -> Color {
@@ -1393,7 +1396,7 @@ private struct Bubble: View {
             }
             .buttonStyle(.plain).accessibilityLabel("Photo. Opens full screen.")
         } else if store.imageFailed.contains(ref.id) {
-            Text("This photo could not be opened. Photos sent in chats are kept for one week.").font(.compass(15)).italic().foregroundStyle(t.ink3)
+            Text("This photo could not be opened. Photos sent in chats are kept for one week.").font(.compass(15)).italic().foregroundStyle(ink.opacity(0.62))
         } else {
             let ratio = w > 0 && h > 0 ? max(0.5, min(2.4, CGFloat(w) / CGFloat(h))) : 4.0 / 3.0
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel).frame(width: 220, height: 220 / ratio)
