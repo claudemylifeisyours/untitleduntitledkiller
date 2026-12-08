@@ -63,10 +63,20 @@ struct RootView: View {
                         // Project: made at once as "Untitled project" and opened; name it, add songs and a cover on its page
                         // (owner, Dec 8: "project creation needs to be this simple")
                         if s == .newProject {
-                            Task { if let id = try? await library.newProject(name: "Untitled project") { NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.col(id)) } }
+                            Task { @MainActor in
+                                do {
+                                    let id = try await library.newProject(name: "Untitled project")
+                                    NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.col(id))
+                                } catch { Uploads.shared.say(FeedAPI.message(error, fallback: "The project could not be created. Please try again.")) }
+                            }
                         } else if s == .newFolder {
                             // Folder: made at once as "New folder" and opened; rename it and drop projects on it later (owner, Dec 8: simpler)
-                            Task { if let id = try? await NewFolder.make(lib: library) { NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.folder(id)) } }
+                            Task { @MainActor in
+                                do {
+                                    let id = try await NewFolder.make(lib: library)
+                                    NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.folder(id))
+                                } catch { Uploads.shared.say(FeedAPI.message(error, fallback: "The folder could not be created. Please try again.")) }
+                            }
                         } else if s == .addTrack { addingFiles = true } else { sheet = s }
                     })
                         .padding(.bottom, hasSong ? 158 : 86).zIndex(2)
