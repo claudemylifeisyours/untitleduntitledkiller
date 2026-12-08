@@ -104,6 +104,17 @@ struct RawLibrary {
         cols[c].removeValue(forKey: "parent")
     }
 
+    /// A song's disc (discOf), as the web sets it: only a disc the project has, when it has more than one.
+    private mutating func putDisc(_ c: Int, _ id: String, _ d: Any?) {
+        guard let d = d as? String, let D = cols[c]["discs"] as? [[String: Any]], D.count > 1, D.contains(where: { $0["id"] as? String == d }) else { return }
+        var m = (cols[c]["discOf"] as? [String: Any]) ?? [:]
+        m[id] = d; cols[c]["discOf"] = m
+    }
+    private mutating func dropDisc(_ c: Int, _ id: String) {
+        guard var m = cols[c]["discOf"] as? [String: Any] else { return }
+        m.removeValue(forKey: id); cols[c]["discOf"] = m
+    }
+
     /// A new song in the list (the server's defaults: Demo, no versions).
     private mutating func addTrackDict(_ t: [String: Any]) {
         guard let id = t["id"] as? String, ti(id) == nil else { return }
@@ -244,7 +255,7 @@ struct RawLibrary {
             }
         case "removeTrack":
             guard let c, let tid else { return [] }
-            drop(c, tid, from: ["tracks", "cuts", "inst"])
+            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); dropDisc(c, tid)
             return dropOrphans([tid])
         case "reorder":
             guard let c, let order = o["order"] as? [String] else { return [] }
@@ -252,26 +263,27 @@ struct RawLibrary {
             setList(c, "tracks", ord + list(c, "tracks").filter { !k.contains($0) })
         case "moveToCuts":
             guard let c, let tid, t != nil else { return [] }
-            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); setList(c, "cuts", list(c, "cuts") + [tid])
+            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); dropDisc(c, tid); setList(c, "cuts", list(c, "cuts") + [tid])
         case "moveFromCuts":
             guard let c, let tid, t != nil else { return [] }
             drop(c, tid, from: ["cuts"]); if !list(c, "tracks").contains(tid) { setList(c, "tracks", list(c, "tracks") + [tid]) }
+            putDisc(c, tid, o["disc"])
         case "moveToInst":
             guard let c, let tid, t != nil else { return [] }
-            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); setList(c, "inst", list(c, "inst") + [tid])
+            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); dropDisc(c, tid); setList(c, "inst", list(c, "inst") + [tid])
         case "moveToAlt":
             guard let c, let tid, t != nil else { return [] }
-            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); setList(c, "alt", list(c, "alt") + [tid])
+            drop(c, tid, from: ["tracks", "cuts", "inst", "alt"]); dropDisc(c, tid); setList(c, "alt", list(c, "alt") + [tid])
         case "moveFromAlt":
             guard let c, let tid, t != nil, list(c, "alt").contains(tid) else { return [] }
             drop(c, tid, from: ["alt"])
             if o["to"] as? String == "cuts" { drop(c, tid, from: ["tracks", "cuts"]); setList(c, "cuts", list(c, "cuts") + [tid]) }
-            else { drop(c, tid, from: ["cuts"]); if !list(c, "tracks").contains(tid) { setList(c, "tracks", list(c, "tracks") + [tid]) } }
+            else { drop(c, tid, from: ["cuts"]); if !list(c, "tracks").contains(tid) { setList(c, "tracks", list(c, "tracks") + [tid]) }; putDisc(c, tid, o["disc"]) }
         case "moveFromInst":
             guard let c, let tid, t != nil, list(c, "inst").contains(tid) else { return [] }
             drop(c, tid, from: ["inst"])
             if o["to"] as? String == "cuts" { drop(c, tid, from: ["tracks", "cuts"]); setList(c, "cuts", list(c, "cuts") + [tid]) }
-            else { drop(c, tid, from: ["cuts"]); if !list(c, "tracks").contains(tid) { setList(c, "tracks", list(c, "tracks") + [tid]) } }
+            else { drop(c, tid, from: ["cuts"]); if !list(c, "tracks").contains(tid) { setList(c, "tracks", list(c, "tracks") + [tid]) }; putDisc(c, tid, o["disc"]) }
         case "addVersion":
             guard let t, let v = o["version"] as? [String: Any], let vid = v["id"] as? String else { return [] }
             var vs = (tracks[t]["versions"] as? [[String: Any]]) ?? []
