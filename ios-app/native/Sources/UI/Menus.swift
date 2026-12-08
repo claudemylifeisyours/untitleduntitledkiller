@@ -608,7 +608,7 @@ struct AlbumMenu: View {
                     MenuRow(sym: "play.fill", title: "Play") { PlayActions.play(owned: o); dismiss() },
                     MenuRow(sym: "shuffle", title: "Shuffle") { PlayActions.play(owned: o, shuffle: true); dismiss() },
                     MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue(PlayActions.items(owned: o)); dismiss() }]
-                    + (PlayActions.items(owned: o).indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) } ? [] : [MenuRow(sym: "arrow.down.circle", title: "Download") { let L = PlayActions.items(owned: o); Task { for (i, it) in L.enumerated() { let k = Offline.ownedKey(o, n: i); if !offline.has(k), let u = try? await it.resolve() { try? await offline.save(k, from: u) } } } }]))
+                    + (PlayActions.items(owned: o).indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) } ? [] : [MenuRow(sym: "arrow.down.circle", title: "Download") { download(owned: o) }]))
                 // Ownership & history is hidden until it works (owner, Dec 8: simpler)
                 MenuGroup(rows: [MenuRow(sym: "info.circle", title: "Album details") { details = true }], divider: false)
             case .col(let id):
@@ -711,14 +711,45 @@ extension AlbumMenu {
         let songs: [Track] = lib.tracks(of: c)
         let here: Bool = songs.allSatisfy { offline.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) }
         if lib.guest || here { return [] }
-        return [MenuRow(sym: "arrow.down.circle", title: "Download") {
-            Task {
-                let L = await PlayActions.items(col: c)
-                for (tr, it) in zip(lib.tracks(of: c), L) where !offline.has(tr.fileKey) {
-                    if let u = try? await it.resolve() { try? await offline.save(tr.fileKey, from: u) }
-                }
+        return [MenuRow(sym: "arrow.down.circle", title: "Download") { download(col: c) }]
+    }
+    /// The menu closes at once and the download goes on behind it, with word on the island when it starts and ends
+    /// (shared objects inside the task: the menu is gone by then).
+    func download(col c: Col) {
+        let name = c.name
+        dismiss()
+        Uploads.shared.say("Downloading \(name)…")
+        Task { @MainActor in
+            let library = Library.shared, off = Offline.shared
+            let tracks = library.tracks(of: c)
+            let L = await PlayActions.items(col: c)
+            var failed = false
+            for (tr, it) in zip(tracks, L) where !off.has(tr.fileKey) {
+                do {
+                    let u = try await it.resolve()
+                    try await off.save(tr.fileKey, from: u)
+                } catch { failed = true }
             }
-        }]
+            Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
+        }
+    }
+    func download(owned o: Owned) {
+        let name = o.title, L = PlayActions.items(owned: o)
+        dismiss()
+        Uploads.shared.say("Downloading \(name)…")
+        Task { @MainActor in
+            let off = Offline.shared
+            var failed = false
+            for (i, it) in L.enumerated() {
+                let k = Offline.ownedKey(o, n: i)
+                if off.has(k) { continue }
+                do {
+                    let u = try await it.resolve()
+                    try await off.save(k, from: u)
+                } catch { failed = true }
+            }
+            Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
+        }
     }
     /// A project of your own (not an album, a folder, a collab, an archived project or Converted by Compass).
     static func canPublish(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.co == nil && c.archived != true && c.name != Library.convertedName }
