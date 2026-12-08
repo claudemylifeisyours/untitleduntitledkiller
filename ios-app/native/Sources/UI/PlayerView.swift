@@ -104,35 +104,7 @@ struct PlayerView: View {
                 .background(GeometryReader { g in Color.clear.onAppear { artFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in artFrame = f } })
                 // room for the turning case's near corners, which reach a little past its square
                 .padding(.top, hasCD || hasVinyl ? 22 : 0)
-            // the song and artist under the album (owner)
-            ZStack(alignment: .trailing) {
-                VStack(spacing: 3) {
-                    // a song from a verified (digital) album carries the green seal after its name (owner)
-                    (Text(shownTitle) + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 21)) : Text(""))
-                        + (item?.explicit == true ? Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) : Text("")))
-                        .font(.compass(21, .bold)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                    Text(shownArtist).font(.compass(16)).foregroundStyle(t.ink3).lineLimit(2)
-                    if let r = hub.remote {
-                        Label("Playing on " + r.device.name, systemImage: "hifispeaker.2").font(.compass(15, .bold)).foregroundStyle(t.ink).lineLimit(1).padding(.top, 2)
-                    }
-                }
-                .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40)
-                // swipe the song's name away like a dial: the next or the previous song, as the cover (owner, Dec 8)
-                .offset(x: titleDX + titlePull)
-                .opacity(1 - min(0.85, abs(titleDX + titlePull) / 240))
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 12)
-                    .updating($titlePull) { v, st, _ in
-                        if abs(v.translation.width) > abs(v.translation.height) { st = v.translation.width }
-                    }
-                    .onEnded { v in titleSwipe(v) })
-                if track != nil {
-                    Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(44))
-                        .accessibilityLabel("Song menu")
-                }
-            }.padding(.top, 16)
-            // from the song's name down, the island fades to solid black (dark) or white (light) (owner, Dec 8 red line)
-            .background(alignment: .top) { PageShade(start: 30, span: 180, side: 20) }
+            songBlock
 
             VStack(spacing: 6) {
                 if let r = hub.remote {
@@ -176,6 +148,45 @@ struct PlayerView: View {
         .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1))
         .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
         .padding(.horizontal, 12)
+    }
+
+    /// The song's name, its artist and the song's ⋯ key, with the shade behind them (split from island so it type-checks).
+    private var titleFade: Double { 1 - min(0.85, Double(abs(titleDX + titlePull)) / 240) }
+    private var titleText: Text {
+        var x = Text(shownTitle)
+        if fromVerified { x = x + Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 21)) }
+        if item?.explicit == true { x = x + Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) }
+        return x
+    }
+    private var songBlock: some View {
+        // the song and artist under the album (owner)
+        ZStack(alignment: .trailing) {
+            VStack(spacing: 3) {
+                // a song from a verified (digital) album carries the green seal after its name (owner)
+                titleText
+                    .font(.compass(21, .bold)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                Text(shownArtist).font(.compass(16)).foregroundStyle(t.ink3).lineLimit(2)
+                if let r = hub.remote {
+                    Label("Playing on " + r.device.name, systemImage: "hifispeaker.2").font(.compass(15, .bold)).foregroundStyle(t.ink).lineLimit(1).padding(.top, 2)
+                }
+            }
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40)
+            // swipe the song's name away like a dial: the next or the previous song, as the cover (owner, Dec 8)
+            .offset(x: titleDX + titlePull)
+            .opacity(titleFade)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 12)
+                .updating($titlePull) { v, st, _ in
+                    if abs(v.translation.width) > abs(v.translation.height) { st = v.translation.width }
+                }
+                .onEnded { v in titleSwipe(v) })
+            if track != nil {
+                Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(44))
+                    .accessibilityLabel("Song menu")
+            }
+        }.padding(.top, 16)
+        // from the song's name down, the island fades to solid black (dark) or white (light) (owner, Dec 8 red line)
+        .background(alignment: .top) { PageShade(start: 30, span: 180, side: 20) }
     }
 
     // MARK: the album
