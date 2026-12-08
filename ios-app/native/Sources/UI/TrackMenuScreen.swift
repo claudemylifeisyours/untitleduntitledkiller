@@ -107,6 +107,8 @@ struct LinkedSongs: View {
     @State private var busy: String?
     /// Picking a song to link: "down" (a song of this kind of this one), "up" (this is an instrumental of…)
     @State private var picking: String?
+    /// The unlink waiting for its confirmation (a tap on a linked song unlinked it at once)
+    @State private var unlinking: [String: Any]?
 
     private var tr: Track { lib.track(track.id) ?? track }
     private var name: String { kind == .inst ? "Instrumentals" : "Alternates" }
@@ -140,16 +142,20 @@ struct LinkedSongs: View {
                 Task { await send(kind == .alt ? ["op": "linkAlt", "trackId": s.id, "songId": id] : up ? ["op": "linkInst", "trackId": id, "songId": s.id] : ["op": "linkInst", "trackId": s.id, "songId": id]) }
             }.compassSheet()
         }
+        .confirmationDialog("Unlink this song?", isPresented: Binding(get: { unlinking != nil }, set: { if !$0 { unlinking = nil } }), titleVisibility: .visible) {
+            Button("Unlink", role: .destructive) { let op = unlinking; unlinking = nil; if let op { Task { await send(op) } } }
+            Button("Cancel", role: .cancel) { unlinking = nil }
+        } message: { Text("Both songs stay in your library.") }
     }
 
     private func rows(_ id: String) -> [MenuRow] {
         switch kind {
         case .inst:
-            return tr.instOf.compactMap(lib.track).map { p in MenuRow(sym: "music.note", title: "Instrumental of " + p.title, note: "Unlink") { Task { await send(["op": "unlinkInst", "trackId": id, "songId": p.id]) } } }
-                + lib.cloud.tracks.filter { $0.instOf.contains(id) }.map { i in MenuRow(sym: "pianokeys", title: i.title, note: "Unlink") { Task { await send(["op": "unlinkInst", "trackId": i.id, "songId": id]) } } }
+            return tr.instOf.compactMap(lib.track).map { p in MenuRow(sym: "music.note", title: "Instrumental of " + p.title, note: "Unlink") { unlinking = ["op": "unlinkInst", "trackId": id, "songId": p.id] } }
+                + lib.cloud.tracks.filter { $0.instOf.contains(id) }.map { i in MenuRow(sym: "pianokeys", title: i.title, note: "Unlink") { unlinking = ["op": "unlinkInst", "trackId": i.id, "songId": id] } }
         case .alt:
-            return (tr.altOf.flatMap(lib.track).map { p in [MenuRow(sym: "square.stack", title: "Alternate of " + p.title, note: "Unlink") { Task { await send(["op": "unlinkAlt", "trackId": id]) } }] } ?? [])
-                + lib.cloud.tracks.filter { $0.altOf == id }.map { a in MenuRow(sym: "square.stack", title: a.title, note: "Unlink") { Task { await send(["op": "unlinkAlt", "trackId": a.id]) } } }
+            return (tr.altOf.flatMap(lib.track).map { p in [MenuRow(sym: "square.stack", title: "Alternate of " + p.title, note: "Unlink") { unlinking = ["op": "unlinkAlt", "trackId": id] }] } ?? [])
+                + lib.cloud.tracks.filter { $0.altOf == id }.map { a in MenuRow(sym: "square.stack", title: a.title, note: "Unlink") { unlinking = ["op": "unlinkAlt", "trackId": a.id] } }
         }
     }
 
