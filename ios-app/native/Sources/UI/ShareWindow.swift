@@ -45,7 +45,8 @@ struct ShareLinkSheet: View {
     @State private var exportBusy: String?
     @State private var exportFiles: [URL] = []
     @State private var exportOpen = false
-    @State private var linkMore = false               // the link's access, permissions, plays, reset and turn off
+    @State private var coverImg: UIImage?             // the cover on the link's card in Messages
+    @State private var posting = false                // Post to feed (owner, Dec 8)
 
     private static let maxLinks = 2
     private static let perms: [(String, String, (Int) -> String)] = [
@@ -128,7 +129,8 @@ struct ShareLinkSheet: View {
         }
         .menuDetents()
         .task { await load() }
-        .sheet(item: $sending) { u in ShareSheet(items: [u]) }
+        .sheet(item: $sending) { u in ShareSheet(items: [LinkCard(url: u, title: info.map { $0.title + ($0.artist.isEmpty ? "" : " · " + $0.artist) } ?? "", image: coverImg)]) }
+        .sheet(isPresented: $posting) { FeedComposer(onPosted: { _ in toast("Posted to your feed.") }, draftCol: info?.col, draftText: feedDraft).compassSheet() }
         .sheet(isPresented: $exportOpen) { ShareSheet(items: exportFiles) }
         .sheet(item: $msgSend) { m in SendInMessagesSheet(text: m.text, what: m.what, song: m.song).compassSheet() }
         .overlay(alignment: .bottom) {
@@ -233,6 +235,7 @@ struct ShareLinkSheet: View {
                     .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 6)
                 Button { make(I) } label: { Label(busy ? "Creating link…" : "Create and copy link", systemImage: "link").frame(maxWidth: .infinity) }
                     .buttonStyle(.key).disabled(busy || full).padding(.horizontal, 10).padding(.top, 8)
+                feedKey
                 Button { withAnimation(.easeOut(duration: 0.2)) { optsOpen.toggle() } } label: {
                     HStack { Text("Link options").font(.compass(15, .heavy)); Spacer(); Image(systemName: "chevron.down").rotationEffect(.degrees(optsOpen ? 180 : 0)) }
                         .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
@@ -240,6 +243,17 @@ struct ShareLinkSheet: View {
                 if optsOpen { permRows(newPerms(I), n: I.items.count) { q in np[q] = !(np[q] ?? false) } }
             }
         }
+    }
+
+    /// Post to feed (owner, Dec 8): a post with the cover, the name and the link when there is one.
+    private var feedKey: some View {
+        Button { posting = true } label: { Label("Post to feed", systemImage: "person.crop.circle").frame(maxWidth: .infinity) }
+            .buttonStyle(.key).disabled(busy).padding(.horizontal, 10).padding(.top, 8)
+    }
+    private var feedDraft: String? {
+        guard let I = info else { return nil }
+        let url = share?["disabled"] as? Bool == true ? nil : share?["url"] as? String
+        return I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + (url.map { "\n" + $0 } ?? "")
     }
 
     private func linkPanel(_ s: [String: Any], _ I: Info) -> some View {
@@ -260,12 +274,12 @@ struct ShareLinkSheet: View {
                 }.buttonStyle(.key).disabled(off)
                 Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key).disabled(off)
             }.labelStyle(.titleOnly).padding(.horizontal, 10).padding(.top, 10)
+            feedKey.disabled(off)
             if off { noteBox("This link is off. Anyone who opens it sees “This link is off”.", warn: true, button: "Turn on") { put(id, ["disabled": false], "Link turned on.") } }
-            Button { withAnimation(.easeOut(duration: 0.2)) { linkMore.toggle() } } label: {
-                HStack { Text("Link settings").font(.compass(15, .heavy)); Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(14)).foregroundStyle(t.ink3); Spacer(); Image(systemName: "chevron.down").rotationEffect(.degrees(linkMore ? 180 : 0)) }
-                    .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityHint(linkMore ? "Hides who has access, permissions and the link's controls" : "Shows who has access, permissions and the link's controls")
-            if linkMore { linkSettings(s, I) }
+            // shown in full, not folded (owner, Dec 8: "it should display the link settings at the bottom")
+            HStack { Text("Link settings").font(.compass(15, .heavy)); Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(14)).foregroundStyle(t.ink3); Spacer() }
+                .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 18).padding(.bottom, 2)
+            linkSettings(s, I)
         }
     }
 
@@ -397,6 +411,7 @@ struct ShareLinkSheet: View {
         if I.col?.verified == true { err = "Digital albums can’t be shared"; loaded = true; return }
         pickTitle = I.title + " (selection)"
         if let c = I.col { coverURL = await lib.coverURL(c) }
+        if let u = coverURL { coverImg = await CoverCache.shared.fetch(u, key: CoverCache.key(u)) }
         if I.album { smode = "project" }
         let keys = Array(Set(I.items.map(\.key) + (I.cover.map { [$0] } ?? [])))
         do {

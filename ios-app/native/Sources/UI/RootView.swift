@@ -674,7 +674,7 @@ struct SideMenu: View {
                 row("Settings", "gear", tap: openSettings).padding(.bottom, 24)
             }
             .padding(.horizontal, 14).padding(.top, 70).frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
-            .background(ZStack { t.ground; t.solid }.ignoresSafeArea().overlay(Rectangle().fill(t.line).frame(width: 1), alignment: .trailing)) // solid: the Library never shows through the menu (owner)
+            .background(ZStack { ThemeGround(t: t, disc: false); t.solid }.ignoresSafeArea().overlay(Rectangle().fill(t.line).frame(width: 1), alignment: .trailing)) // solid: the Library never shows through the menu (owner)
         }
     }
     /// One page, as a desktop nav button: its icon, its name, a count. The page you are on is lit; one that is not on

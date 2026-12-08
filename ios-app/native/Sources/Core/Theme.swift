@@ -195,6 +195,9 @@ struct ThemeGround: View {
     /// Pages: drawn as one flat layer. Sheets: drawn live, since a flattened layer kept the size of the sheet's first
     /// height and left a white strip at the right and bottom once the sheet grew (owner, Dec 8: menu edges broken).
     var flat = true
+    /// The Compass disc behind the page (Crystal): off for sheets and the side menu, and in Settings, Look.
+    var disc = true
+    @AppStorage(CandyDisc.key) private var discOn = true
     @ObservedObject private var w = Wash.shared
     /// Drawn as one flat layer (owner: menus not fluid): the gradients and the brushed lines are not redrawn on each frame
     /// while a page or menu slides over them.
@@ -229,9 +232,59 @@ struct ThemeGround: View {
                                    startPoint: UnitPoint(x: 0.1, y: 0), endPoint: UnitPoint(x: 0.9, y: 1))
                     RadialGradient(colors: [w.c1.opacity(t.deep ? 0.22 : t.dark ? 0.8 : 0.55), .clear], center: UnitPoint(x: 0.12, y: -0.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
                     RadialGradient(colors: [w.c2.opacity(t.deep ? 0.18 : t.dark ? 0.75 : 0.45), .clear], center: UnitPoint(x: 1.05, y: 1.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
+                    if disc && discOn { CandyDisc(c1: w.c1, c2: w.c2).opacity(0.55) }
                 }
             }
         } else { t.bg }
+    }
+}
+
+/// The Compass disc as see-through candy (owner, Dec 8: "translucent like candy", "effected by gradients"): centred,
+/// tinted by the wash's two colours so it follows the playing album, with a deeper rim where its side shows, a soft
+/// gloss streak and a sharp glint. Shape as the logo (512 box): ring 172 x 105 at 45°, gaps at 50° and 231°, stroke 22.
+struct CandyDisc: View {
+    static let key = "look.disc"
+    var c1: Color, c2: Color
+    private static let ring: Path = {
+        var p = Path()
+        for (a, b) in [(56.0, 225.0), (237.0, 404.0)] {
+            for (i, x) in stride(from: a, through: b, by: 1).enumerated() {
+                let r = x * .pi / 180, q = CGPoint(x: 172 * cos(r), y: 105 * sin(r))
+                if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+            }
+        }
+        return p
+    }()
+    private static let dot = Path(ellipseIn: CGRect(x: -15, y: -10, width: 30, height: 20)).applying(CGAffineTransform(rotationAngle: 3 * .pi / 180))
+    private func lift(_ c: Color, _ k: Double) -> Color { c.mix(1 - k, with: .white) }
+    var body: some View {
+        Canvas { ctx, size in
+            let s = size.width * (820 / 390) / 512   // 820 points wide on a 390-point screen
+            let base = CGAffineTransform(rotationAngle: .pi / 4).concatenating(CGAffineTransform(scaleX: s, y: s)).concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2))
+            func disc(_ w: CGFloat, dy: CGFloat = 0) -> Path {
+                var p = Self.ring.strokedPath(StrokeStyle(lineWidth: w, lineCap: .butt)); p.addPath(Self.dot)
+                return p.applying(base.concatenating(CGAffineTransform(translationX: 0, y: dy)))
+            }
+            func diag(_ p: Path, _ stops: [Gradient.Stop]) -> GraphicsContext.Shading {
+                let b = p.boundingRect; return .linearGradient(Gradient(stops: stops), startPoint: b.origin, endPoint: CGPoint(x: b.maxX, y: b.maxY))
+            }
+            let face = disc(22)
+            var sh = ctx
+            sh.addFilter(.shadow(color: c2.opacity(0.35), radius: 18, x: 0, y: 16))
+            sh.drawLayer { l in
+                for i in stride(from: 10, through: 1, by: -1) { l.fill(disc(22, dy: CGFloat(i) * 1.1), with: .color(c2.opacity(0.1))) }
+                l.fill(face, with: diag(face, [.init(color: lift(c1, 0.55).opacity(0.55), location: 0), .init(color: c1.opacity(0.42), location: 0.45),
+                                               .init(color: c2.opacity(0.5), location: 0.75), .init(color: lift(c2, 0.4).opacity(0.55), location: 1)]))
+            }
+            var tint = ctx; tint.blendMode = .overlay
+            tint.fill(face, with: .color(lift(c1, 0.2).opacity(0.5)))
+            var gloss = ctx; gloss.addFilter(.blur(radius: 1.4 * s))
+            let g = disc(7, dy: -4.5)
+            gloss.fill(g, with: diag(g, [.init(color: .white.opacity(0.95), location: 0), .init(color: .white.opacity(0.15), location: 0.35), .init(color: .white.opacity(0), location: 0.6),
+                                         .init(color: .white.opacity(0.55), location: 0.85), .init(color: .white.opacity(0.1), location: 1)]))
+            ctx.fill(disc(1.6, dy: -8), with: .color(.white.opacity(0.9)))
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -746,7 +799,7 @@ struct SheetBackground: ViewModifier {
     // Crystal: the theme's own wash from the album under the sheet, as on the pages (owner, Dec 7: sheets stayed navy)
     func body(content: Content) -> some View {
         content.toggleStyle(.compass) // sheets don't always carry the app's switch style
-            .presentationBackground { if t.clear { ZStack { t.solid; ThemeGround(t: t, flat: false) }.ignoresSafeArea() } else { t.panel } }
+            .presentationBackground { if t.clear { ZStack { t.solid; ThemeGround(t: t, flat: false, disc: false) }.ignoresSafeArea() } else { t.panel } }
     }
 }
 extension View { func compassSheet() -> some View { modifier(SheetBackground()) } }

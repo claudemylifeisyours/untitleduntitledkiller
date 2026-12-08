@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @AppStorage("haptics") private var haptics = true
     @AppStorage(UISize.key) private var uiSize = -1
+    @AppStorage(CandyDisc.key) private var disc = true
     @State private var darkIcon = UIApplication.shared.alternateIconName == "AppIconDark"
     @ObservedObject private var hub = Hub.shared
     var body: some View {
@@ -22,6 +23,7 @@ struct SettingsView: View {
                     Toggle("Match the iPhone", isOn: $themes.auto)
                     Toggle("Dark mode", isOn: $themes.dark).disabled(themes.auto)
                     Toggle("Haptics", isOn: $haptics)
+                    if themes.style == .crystal { Toggle("Compass disc in the background", isOn: $disc) }
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text("Size")

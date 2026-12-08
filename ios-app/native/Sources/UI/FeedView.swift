@@ -576,6 +576,8 @@ struct FeedComposer: View {
     /// Post to feed from a project or album's menu (desktop ppCol "The cover and name"): the draft starts with
     /// "<name> · <artist>" and its cover as the first picture.
     var draftCol: Col? = nil
+    /// The share window's draft (owner, Dec 8): the name and the link, in place of the name alone.
+    var draftText: String? = nil
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var lib = Library.shared
@@ -675,8 +677,10 @@ struct FeedComposer: View {
         .interactiveDismissDisabled(busy)
         .onAppear { focus = true }
         .task {
-            guard let c = draftCol, text.isEmpty, pics.isEmpty else { return }
-            text = c.artistLine.isEmpty ? c.name : c.name + " · " + c.artistLine
+            guard text.isEmpty, pics.isEmpty else { return }
+            if let d = draftText { text = d }
+            guard let c = draftCol else { return }
+            if draftText == nil { text = c.artistLine.isEmpty ? c.name : c.name + " · " + c.artistLine }
             if let id = c.cover, let u = await lib.coverURL(c) {
                 preparing = true
                 if let img = await CoverCache.shared.fetch(u, key: "art:" + id), let p = Self.jpeg(img) { pics.append(p) }

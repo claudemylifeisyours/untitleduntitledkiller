@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import AVFoundation
+import LinkPresentation
 
 /// One row of a Compass menu, as in the desktop's menus: a plain icon, the label, a side note.
 struct MenuRow: Identifiable {
@@ -394,6 +395,21 @@ struct ShareSheet: UIViewControllerRepresentable {
     var items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+/// A link that Messages sends as a card (owner, Dec 8: "send as a card like this", as Spotify's links do): the cover,
+/// the title and the site, handed to the share window so the card does not wait on the page's own preview.
+final class LinkCard: NSObject, UIActivityItemSource {
+    let url: URL
+    private let meta = LPLinkMetadata()
+    init(url: URL, title: String, image: UIImage?) {
+        self.url = url
+        meta.originalURL = url; meta.url = url; meta.title = title
+        if let image { meta.imageProvider = NSItemProvider(object: image) }
+    }
+    func activityViewControllerPlaceholderItem(_ c: UIActivityViewController) -> Any { url }
+    func activityViewController(_ c: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { url }
+    func activityViewControllerLinkMetadata(_ c: UIActivityViewController) -> LPLinkMetadata? { meta }
 }
 
 /// Details & credits: what the desktop's Details window edits (setTrackMeta).
