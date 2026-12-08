@@ -302,10 +302,10 @@ import GLTFKit2
             let x = c.cgContext
             x.setFillColor(UIColor(red: 0.85, green: 0.87, blue: 0.9, alpha: 1).cgColor); x.fill(r)
             let hex = [0xdfe5ec, 0xa9b1bc, 0xf6f8fb, 0xbcc3cd, 0xe9edf2, 0xa2abb6, 0xf2f5f8, 0xb6bec8, 0xdfe5ec]
-            let cols = hex.map { UIColor(red: CGFloat($0 >> 16 & 255) / 255, green: CGFloat($0 >> 8 & 255) / 255, blue: CGFloat($0 & 255) / 255, alpha: 0.6).cgColor } as CFArray
-            if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: nil) {
-                x.drawConicGradient(g, center: CGPoint(x: 256, y: 256), angle: 0.44)
-            }
+            let g = CAGradientLayer(); g.type = .conic; g.frame = r
+            g.colors = hex.map { UIColor(red: CGFloat($0 >> 16 & 255) / 255, green: CGFloat($0 >> 8 & 255) / 255, blue: CGFloat($0 & 255) / 255, alpha: 0.6).cgColor }
+            g.startPoint = CGPoint(x: 0.5, y: 0.5); g.endPoint = CGPoint(x: 0.5 + cos(0.44), y: 0.5 + sin(0.44)) // turned 0.44 rad
+            g.render(in: x)
         }.cgImage
     }()
 
