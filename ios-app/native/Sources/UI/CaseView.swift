@@ -264,7 +264,9 @@ struct CaseView: UIViewRepresentable {
         v.onLayout = { [weak c] size in c?.fit(size) }
         v.backgroundColor = .clear
         v.antialiasingMode = .multisampling2X
-        v.preferredFramesPerSecond = 60
+        // ProMotion: the screen's full rate (up to 120) on pages and in the player; Library cards, many at once, stay at 60
+        // (owner, Dec 8: "bring back pro mo")
+        v.preferredFramesPerSecond = still ? 60 : 120
         v.autoenablesDefaultLighting = false
         v.isJitteringEnabled = false
         v.allowsCameraControl = false
@@ -471,7 +473,7 @@ struct CaseView: UIViewRepresentable {
         /// (owner, Dec 8).
         @objc func hold(_ g: UILongPressGestureRecognizer) {
             guard g.state == .began, recNode != nil else { return }
-            fast(g.view); Haptic.hold()
+            Haptic.hold()
             let on = !pinned
             pinned = on; solo(on); onSolo?(on)
         }
@@ -635,7 +637,6 @@ struct CaseView: UIViewRepresentable {
         /// One or two taps flip it over (owner: "clicking 3d cover should flip it to the back cover"); a third quick tap
         /// and more spin it, faster each time, as on the desktop. It always lands on a face, front or back.
         @objc func tap(_ g: UITapGestureRecognizer) {
-            fast(g.view)
             let now = Date()
             taps = taps.filter { now.timeIntervalSince($0) < 1.2 } + [now]
             let y = spin.presentation.eulerAngles.y, x = spin.presentation.eulerAngles.x
@@ -708,16 +709,7 @@ struct CaseView: UIViewRepresentable {
             if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { sway() }
         }
 
-        /// Full rate while touched; back to 60 once it has settled.
-        private var calm: DispatchWorkItem?
-        private func fast(_ v: UIView?) {
-            guard let v = v as? SCNView else { return }
-            calm?.cancel(); v.preferredFramesPerSecond = 120
-            let w = DispatchWorkItem { [weak v] in v?.preferredFramesPerSecond = 60 }
-            calm = w; DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: w)
-        }
         @objc func pan(_ g: UIPanGestureRecognizer) {
-            fast(g.view)
             switch g.state {
             case .began: spin.removeAction(forKey: "move")
             case .changed:
