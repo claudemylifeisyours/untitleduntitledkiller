@@ -118,6 +118,9 @@ struct AlbumArt3D: View {
             let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { Self.skipSaved($0, shownFmt, still: still, ignoreFlat: ignoreFlat) ? nil : $0 }
             if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt, art: art) { if scene !== c { scene = c }; return }
             scene = nil
+            // a card whose saved case isn't on the phone yet shows the one made from its cover meanwhile, so it follows the
+            // Library's setting at once instead of sitting flat on a weak signal (owner, Dec 8: "global settings broken")
+            if still, CaseModels.keptFile(ref, shownFmt) == nil, let m = await CaseModels.shared.made(ref, shownFmt, art: art) { scene = m }
             var sc = await CaseModels.shared.scene(ref, shownFmt)
             // a Library card's vinyl: the saved one, or one made from the cover art (owner: no CD in its place; cards show
             // only the front, so a made sleeve is all a card needs)

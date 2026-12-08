@@ -100,7 +100,8 @@ import GLTFKit2
         guard let img else { return nil }
         // a made case's back: the saved CD's back cover, else the track list on the cover in a gradient (owner, Dec 7)
         var back: Any? = nil
-        if f == .vinyl, let cd = await scene(ref, .cd) { back = Self.backCover(cd) }
+        // only a CD already here: a made vinyl never waits on the server for its back (owner, Dec 8: cards sat flat)
+        if f == .vinyl, let cd = cache[key(ref, .cd)] ?? (Self.keptFile(ref, .cd) != nil ? await scene(ref, .cd) : nil) { back = Self.backCover(cd) }
         let list = Self.songTitles(ref)
         let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img, list)) : Self.jewel(img, back: Self.gradient(img, list))
         cache[k] = s; madeArt[k] = ck; touch(k)
@@ -217,40 +218,55 @@ import GLTFKit2
 
     private func key(_ ref: AlbumRef, _ f: Fmt) -> String { ref.id + "|" + f.rawValue }
 
-    /// The .glb, kept on the phone (KeptDir) so it is fetched once. Stale after a week; a new vinyl3d or cd3d stamp fetches it again.
+    /// The .glb, kept on the phone (KeptDir) and shown from there first (owner, Dec 8: offline first; on a weak signal the
+    /// Library's cases sat flat while each waited on the server). The exact copy (this stamp) is used at once and, when a
+    /// week old, refreshed behind it for next time. With only an older stamp kept, the new one is asked for briefly, and
+    /// the older one shown when that fails. Nothing kept: fetched, with a short wait.
     private static func download(_ ref: AlbumRef, _ f: Fmt) async -> URL? {
         let dir = KeptDir.url("cases")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var stamp = ""
         // each saved case's stamp (vinyl3d, cd3d): a new one means the case was sent again, so it is fetched again
         if case .col(let id) = ref, let c = Library.shared.col(id) { stamp = (f == .vinyl ? c.vinyl3d : c.cd3d) ?? "" }
         let name = (ref.id + "-" + f.rawValue + "-" + stamp).replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression) + ".glb"
         let file = dir.appendingPathComponent(name)
-        if let a = try? FileManager.default.attributesOfItem(atPath: file.path), let d = a[.modificationDate] as? Date, d > Date().addingTimeInterval(-7 * 86400) { return file }
-        // a week-old case is fetched again, but kept and shown when that fails (offline: owner, Dec 8)
-        // (or, when the stamp is new and not fetched yet, the one kept before it)
+        if FileManager.default.fileExists(atPath: file.path) {
+            let at = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date ?? .distantPast
+            if at < Date().addingTimeInterval(-7 * 86400), Net.shared.online { Task { _ = await fetch(ref, f, to: file) } }
+            return file
+        }
+        let kept = keptFile(ref, f)
+        if !Net.shared.online { return kept }
+        return await fetch(ref, f, to: file, wait: kept == nil ? 20 : 8) ?? kept
+    }
+    /// Any copy of this case kept on the phone, whatever its stamp.
+    static func keptFile(_ ref: AlbumRef, _ f: Fmt) -> URL? {
+        let dir = KeptDir.url("cases")
         let pre = (ref.id + "-" + f.rawValue + "-").replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression)
-        let kept: URL? = FileManager.default.fileExists(atPath: file.path) ? file
-            : ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).first { $0.hasPrefix(pre) }.map { dir.appendingPathComponent($0) }
+        return ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).first { $0.hasPrefix(pre) }.map { dir.appendingPathComponent($0) }
+    }
+    /// Fetches the case into `file` (dropping older stamps of it); nil when it can't.
+    private static func fetch(_ ref: AlbumRef, _ f: Fmt, to file: URL, wait: TimeInterval = 30) async -> URL? {
         do {
             let data: Data
             switch ref {
             case .col(let id):
                 let k = (f == .vinyl ? "cd3dv:" : "cd3d:") + id
-                guard let u = await Library.shared.links([k])[k] else { return kept }
-                let (d, r) = try await URLSession.shared.data(from: u)
-                guard (r as? HTTPURLResponse)?.statusCode == 200 else { return kept }
+                guard let u = await Library.shared.links([k])[k] else { return nil }
+                var r = URLRequest(url: u); r.timeoutInterval = wait
+                let (d, resp) = try await URLSession.shared.data(for: r)
+                guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
                 data = d
             case .owned(let o):
-                guard f == .cd else { return kept }
+                guard f == .cd else { return nil }
                 data = try await API.raw("/v1/store/" + (o.release.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? o.release) + "/cd/model")
-            case .folder: return kept
+            case .folder: return nil
             }
             // a .glb starts with "glTF"; anything else (an error page) is not a model
-            guard data.count > 20, data.prefix(4) == Data([0x67, 0x6C, 0x54, 0x46]) else { return kept }
+            guard data.count > 20, data.prefix(4) == Data([0x67, 0x6C, 0x54, 0x46]) else { return nil }
+            if let old = keptFile(ref, f), old != file { try? FileManager.default.removeItem(at: old) }
             try data.write(to: file, options: .atomic)
             return file
-        } catch { return kept }
+        } catch { return nil }
     }
 
     /// Reads the .glb into a scene and shrinks its pictures to phone size.
