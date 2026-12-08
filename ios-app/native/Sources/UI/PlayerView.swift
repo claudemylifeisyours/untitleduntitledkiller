@@ -280,11 +280,15 @@ struct PlayerView: View {
                 }
                 .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
                 .overlay {
-                    // another device is online: the key flashes green (owner, Dec 8); steady green with Reduce Motion
+                    // another device is online: the key flashes green during playback, steady green when paused (owner, Dec 8); steady with Reduce Motion
                     if hub.syncReady {
-                        Circle().stroke(Color.green, lineWidth: 2.5)
-                            .phaseAnimator([false, true]) { c, on in c.opacity(stillMotion || on ? 1 : 0.15) } animation: { _ in .easeInOut(duration: 0.7) }
-                            .allowsHitTesting(false)
+                        if shownPlaying && !stillMotion {
+                            Circle().stroke(Color.green, lineWidth: 2.5)
+                                .phaseAnimator([false, true]) { c, on in c.opacity(on ? 1 : 0.15) } animation: { _ in .easeInOut(duration: 0.7) }
+                                .allowsHitTesting(false)
+                        } else {
+                            Circle().stroke(Color.green, lineWidth: 2.5).allowsHitTesting(false)
+                        }
                     }
                 }
                 .accessibilityLabel(hub.syncReady ? "Devices, playback sync available" : "Devices")
