@@ -82,7 +82,7 @@ struct StorageView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if !lib.guest {
                     Meter(title: "Compass cloud", icon: "icloud", value: used, limit: limit,
-                          note: loading ? "Checking your cloud…" : limit > 0 ? "\(Self.b(used)) of \(Self.b(limit)) used" : "\(Self.b(used)) used")
+                          note: loading ? "Checking your cloud…" : err != nil ? "Not checked" : limit > 0 ? "\(Self.b(used)) of \(Self.b(limit)) used" : "\(Self.b(used)) used")
                 }
                 Meter(title: "This iPhone", icon: "iphone", value: phoneTotal, limit: 0,
                       note: "\(Self.b(phoneTotal)) · songs \(Self.b(phone.values.reduce(0, +))), covers \(Self.b(covers))")
@@ -215,7 +215,7 @@ struct StorageView: View {
             used = (j["bytes"] as? NSNumber)?.int64Value ?? m.values.reduce(0, +)
             limit = (j["limit"] as? NSNumber)?.int64Value ?? 0
             err = nil
-        } catch { err = (error as? API.Failure)?.message ?? "Your cloud did not answer. Pull down to try again." }
+        } catch { err = FeedAPI.message(error, fallback: "Your Compass cloud could not be checked. Pull down to try again.") }
         loading = false
     }
 

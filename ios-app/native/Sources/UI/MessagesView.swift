@@ -443,7 +443,7 @@ struct MsgThread: Equatable {
                 if backup.locked || e.status == 423 { backup.locked = true; pinError = "Too many wrong PINs were entered. The backup is locked."; stage = .locked; return }
                 pinError = e.status == 429 ? "Too many tries for now. Please wait a moment and try again."
                     : e.status == 403 ? "That PIN is not correct. " + tries(backup.triesLeft) + " left."
-                    : "The PIN could not be checked: " + e.message + ". Please try again."
+                    : FeedAPI.message(e, fallback: "The PIN could not be checked. Please try again.")
                 stage = .pin; return
             }
             guard let blob = r["blob"] as? String, let secret = r["secret"] as? String else { throw E2E.Failure("The Compass server did not send the backup.") }

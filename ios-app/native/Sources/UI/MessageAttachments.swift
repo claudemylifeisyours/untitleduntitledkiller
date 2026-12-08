@@ -401,8 +401,7 @@ extension MessagesStore {
             try await send(body: body, atts: atts, to: chatId)
             outgoing[chatId]?.removeAll { $0.id == oid }
         } catch {
-            let m: String
-            if let f = error as? API.Failure { m = f.message } else if let f = error as? E2E.Failure { m = f.message } else { m = "Check your connection and try again." }
+            let m = FeedAPI.message(error, fallback: "Please try again.")
             outUpdate(chatId, oid) { $0.failed = "This was not sent. " + m }
         }
     }
