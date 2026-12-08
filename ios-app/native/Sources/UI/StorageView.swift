@@ -1,11 +1,17 @@
 import SwiftUI
 
+/// Keys that wrap onto a second line when they do not fit.
+private struct FlowKeys<C: View>: View {
+    @ViewBuilder var content: C
+    var body: some View { ViewThatFits(in: .horizontal) { HStack(spacing: 8) { content }; VStack(alignment: .leading, spacing: 8) { content } } }
+}
+
 /// Settings › Storage (owner: "manage their storage, cloud or local: what's taking the most space, what can be deleted
 /// from the device and what's backed up"). The cloud's use against the plan (GET /v1/cloud/files: every file with its
 /// size), this iPhone's (downloads, songs kept only here, cached covers), and every project and album by size with where
 /// its songs are. Downloads of songs that are in the cloud can be removed here; songs kept only on this iPhone are marked
-/// as not backed up and are never deleted from this page. Taking songs out of the cloud stays on the computer (it keeps
-/// a copy there; the phone may not).
+/// as not backed up. Each project can be saved to this iPhone, have its downloads removed, or be deleted (owner, Dec 8);
+/// taking a project out of the cloud while keeping it here, and the reverse, wait on the Compass server (asked of Cosmo).
 struct StorageView: View {
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
@@ -20,6 +26,8 @@ struct StorageView: View {
     @State private var err: String?
     @State private var filter = Filter.all
     @State private var ask: Row?
+    @State private var askDelete: Row?
+    @State private var saving: Set<String> = []       // projects being saved to this iPhone
 
     enum Filter: String, CaseIterable, Identifiable { case all = "All", phone = "On this iPhone", unsafe = "Not backed up"; var id: String { rawValue } }
 
@@ -32,13 +40,18 @@ struct StorageView: View {
         var here: Int               // songs with a file on this iPhone
         var notBacked: Int          // songs only on this iPhone
         var removable: [String]     // downloads whose song is safe in the cloud
+        var songs: [Track] = []
+        var toSave: Int = 0         // songs in the cloud and not yet on this iPhone
         var id: String { c.id }
     }
 
     private var rows: [Row] {
         // in steps: one long chain took the compiler too long to type-check (Intel Macs)
+        // every kind of project (owner, Dec 8: "projects of all types"): albums, EPs, singles, local albums, shared and
+        // archived ones, empty ones too; their tracklist, Undesignated, instrumentals and alternates
         let all: [Row] = lib.cloud.cols.filter { !$0.isFolder }.map { (c: Col) -> Row in
-            let ids = c.tracks + c.cuts + c.inst
+            var seen = Set<String>()
+            let ids = (c.tracks + c.cuts + c.inst + c.alt).filter { seen.insert($0).inserted }
             var keys: [String] = []
             for id in ids { keys.append(id); if let tr = lib.track(id) { keys += tr.versions.map(\.id) } }
             keys = Array(Set(keys))
@@ -56,11 +69,12 @@ struct StorageView: View {
                 return lib.guest || local.contains(t.fileKey)
             }.count
             let removable: [String] = keys.filter { offline.has($0) && inCloud($0) }
-            return Row(c: c, keys: keys, cloudBytes: cb, phoneBytes: pb, up: up, here: here, notBacked: notBacked, removable: removable)
+            let toSave: Int = songs.filter { inCloud($0.fileKey) && phone[$0.fileKey] == nil }.count
+            return Row(c: c, keys: keys, cloudBytes: cb, phoneBytes: pb, up: up, here: here, notBacked: notBacked, removable: removable, songs: songs, toSave: toSave)
         }
         let shown: [Row] = all.filter { (r: Row) -> Bool in
             switch filter {
-            case .all: return r.cloudBytes + r.phoneBytes > 0 || !r.keys.isEmpty
+            case .all: return true
             case .phone: return r.phoneBytes > 0
             default: return r.notBacked > 0
             }
@@ -101,7 +115,12 @@ struct StorageView: View {
                     Text(filter == .unsafe ? "Everything on this iPhone is backed up." : "Nothing here.")
                         .font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity).padding(.top, 20)
                 }
-                LazyVStack(spacing: 10) { ForEach(list) { r in RowView(r: r, top: top, guest: lib.guest) { ask = r } } }
+                LazyVStack(spacing: 10) {
+                    ForEach(list) { r in
+                        RowView(r: r, top: top, guest: lib.guest, saving: saving.contains(r.id), remove: { ask = r }, save: { save(r) }, delete: { askDelete = r })
+                    }
+                }
+                if filter != .unsafe { owned }
                 cacheRow
             }
             .padding(16)
@@ -119,6 +138,64 @@ struct StorageView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The songs stay in your Compass cloud and play from there.") }
+        .confirmationDialog(askDelete.map { "Delete \($0.c.name)?" } ?? "", isPresented: Binding(get: { askDelete != nil }, set: { if !$0 { askDelete = nil } }), titleVisibility: .visible) {
+            if let r = askDelete {
+                Button(r.c.isLocalAlbum ? "Delete album" : "Delete project", role: .destructive) {
+                    Task { await lib.apply(["op": "deleteProject", "colId": r.c.id]); for k in r.removable { offline.remove(k) }; await scanPhone() }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text(lib.guest ? "It is deleted from this iPhone. This cannot be undone." : "It is deleted from your library on every device, with its downloads on this iPhone.") }
+    }
+
+    /// Save to this iPhone (owner, Dec 8): every song of the project that is in the cloud, downloaded to play offline.
+    private func save(_ r: Row) {
+        saving.insert(r.id)
+        Task {
+            for tr in r.songs where cloud[tr.fileKey] != nil && !offline.has(tr.fileKey) {
+                if let u = try? await Offline.item(tr, in: r.c, art: nil).resolve() { try? await offline.save(tr.fileKey, from: u) }
+            }
+            saving.remove(r.id); await scanPhone()
+        }
+    }
+
+    /// Digital albums (bought or added from the Store): their downloads on this iPhone. They are not in your cloud space.
+    @ViewBuilder private var owned: some View {
+        let list = lib.owned.filter { $0.hold != "removed" }
+        if !list.isEmpty {
+            Text("Digital albums").font(.compass(17, .bold)).foregroundStyle(t.ink).padding(.top, 6)
+            LazyVStack(spacing: 10) { ForEach(list) { o in OwnedRow(o: o) { Task { await scanPhone() } } } }
+        }
+    }
+    private struct OwnedRow: View {
+        var o: Owned
+        var changed: () -> Void
+        @EnvironmentObject private var offline: Offline
+        @Environment(\.theme) private var t
+        @State private var busy = false
+        var body: some View {
+            let keys = o.songs.indices.map { Offline.ownedKey(o, n: $0) }, here = keys.filter(offline.has)
+            HStack(alignment: .top, spacing: 12) {
+                Cover(url: Library.shared.coverURL(o)).frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(o.title).font(.compass(16, .bold)).foregroundStyle(t.ink).lineLimit(1)
+                    Text(here.isEmpty ? "Plays from the Compass Store · \(keys.count) songs" : "\(here.count) of \(keys.count) on this iPhone · \(StorageView.b(offline.size(here)))")
+                        .font(.compass(13)).foregroundStyle(t.ink3)
+                    HStack(spacing: 8) {
+                        if here.count < keys.count {
+                            Button(busy ? "Saving…" : "Save to this iPhone") {
+                                busy = true
+                                Task { for (i, it) in PlayActions.items(owned: o).enumerated() where !offline.has(keys[i]) { if let u = try? await it.resolve() { try? await offline.save(keys[i], from: u) } }; busy = false; changed() }
+                            }.buttonStyle(.key).disabled(busy)
+                        }
+                        if !here.isEmpty { Button("Remove downloads") { for k in here { offline.remove(k) }; changed() }.buttonStyle(.key) }
+                    }.padding(.top, 2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(t.panel2))
+        }
     }
 
     private var cacheRow: some View {
@@ -165,7 +242,7 @@ struct StorageView: View {
         }.value
         // the kept-here files are named with ':' and '/' as '_' (LocalFiles.name): map them back to song keys
         var p = r.0, l = Set<String>()
-        for tr in lib.cloud.cols.flatMap({ $0.tracks + $0.cuts + $0.inst }).compactMap(lib.track) {
+        for tr in lib.cloud.cols.flatMap({ $0.tracks + $0.cuts + $0.inst + $0.alt }).compactMap(lib.track) {
             for k in [tr.id] + tr.versions.map(\.id) {
                 let n = LocalFiles.name(k)
                 if n != k, let v = r.0[n] { p[k] = v; p[n] = nil }
@@ -199,13 +276,13 @@ struct StorageView: View {
     }
 
     private struct RowView: View {
-        var r: Row, top: Int64, guest: Bool
-        var remove: () -> Void
+        var r: Row, top: Int64, guest: Bool, saving: Bool
+        var remove: () -> Void, save: () -> Void, delete: () -> Void
         @EnvironmentObject private var lib: Library
         @Environment(\.theme) private var t
         @State private var art: URL?
         var body: some View {
-            let songs = r.c.tracks.count + r.c.cuts.count + r.c.inst.count
+            let songs = r.songs.count
             HStack(alignment: .top, spacing: 12) {
                 Cover(url: art, key: r.c.cover.map { "art:" + $0 }).frame(width: 52, height: 52)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -214,9 +291,13 @@ struct StorageView: View {
                     status(songs)
                     if r.cloudBytes > 0 { bar("icloud", r.cloudBytes, t.accent) }
                     if r.phoneBytes > 0 { bar("iphone", r.phoneBytes, t.ink2) }
-                    if !r.removable.isEmpty {
-                        Button("Remove downloads", action: remove).buttonStyle(.key).padding(.top, 2)
-                    }
+                    // per project (owner, Dec 8): save it here, free this iPhone, or delete it. Taking it out of the
+                    // cloud while keeping it here waits on the Compass server (asked of Cosmo).
+                    FlowKeys {
+                        if !guest && r.toSave > 0 { Button(saving ? "Saving…" : "Save to this iPhone", action: save).buttonStyle(.key).disabled(saving) }
+                        if !r.removable.isEmpty { Button("Remove downloads", action: remove).buttonStyle(.key) }
+                        if r.c.co == nil { Button("Delete", action: delete).buttonStyle(.key).foregroundStyle(t.danger) }
+                    }.padding(.top, 2)
                 }
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
