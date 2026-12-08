@@ -355,7 +355,8 @@ struct CaseView: UIViewRepresentable {
                     let (lo, hi) = k.boundingBox
                     let w = hi.x - lo.x, h = hi.y - lo.y
                     let pts = k.geometry?.sources(for: .vertex).first?.vectorCount ?? 0
-                    if w > 0, abs(w - h) / w < 0.05, pts > 0, pts <= 64 { let tw = k.worldTransform; k.removeFromParentNode(); jacket.addChildNode(k); k.setWorldTransform(tw) }
+                    // no inner sleeve on the phone (owner, Dec 8): an unnamed one is dropped, never kept in the jacket
+                    if w > 0, abs(w - h) / w < 0.05, pts > 0, pts <= 64 { k.removeFromParentNode() }
                 }
             }
             for n in [rec, sleeve].compactMap({ $0 }) {
