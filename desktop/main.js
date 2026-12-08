@@ -462,7 +462,8 @@ app.whenReady().then(() => {
   }
   require('./stems-main').register(ipcMain); // Split stems…: onnxruntime-node, DirectML or the processor
   const FLP = require('./flproj-main'); // Launcher › FL Studio: versions, crash recovery (flcare-main.js); New Project and Rename (flproj-main.js)
-  const flCare = require('./flcare-main').register(ipcMain, { app, win: () => win, flUserDir, dataDir: () => path.join(app.getPath('documents'), 'Compass'), dawScan, exeOk, installMajor, flOpenFile, zipRead: FLP.zipRead, zipWrite: FLP.zipWrite });
+  const apm = require('./apm-main').register(ipcMain, { root: path.join(app.getPath('documents'), 'Compass', 'APM'), notify: (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); } }); // version store + capture of FL saves
+  const flCare = require('./flcare-main').register(ipcMain, { onSave: apm.onSave, app, win: () => win, flUserDir, dataDir: () => path.join(app.getPath('documents'), 'Compass'), dawScan, exeOk, installMajor, flOpenFile, zipRead: FLP.zipRead, zipWrite: FLP.zipWrite });
   FLP.register(ipcMain, { flUserDir, flTemplates, open: (f, exe, o) => flCare.launch(f, exe, o), isOpen: f => flCare.isOpen(f) });
   ipcMain.handle('tp-paths-exist', (e, list) => (Array.isArray(list) ? list : []).slice(0, 2000).map(f => { try { return G.localPathOk(f) && fs.existsSync(f); } catch (err) { return false; } }));
   ipcMain.handle('tp-fl-templates', (e, extra) => { try { return flTemplates(extra); } catch (err) { return []; } });

@@ -101,7 +101,10 @@ function register(ipcMain, h) { // h: { app, win(), flUserDir(), dataDir(), dawS
     if (ticking || !ST.sessions.length) return; ticking = true;
     try { const p = await flProcs(); if (!p.known) return; const now = Date.now(); let changed = false;
       for (const s of [...ST.sessions]) {
-        if (p.running) { if (!s.seen) { s.seen = true; changed = true; } const bk = newestBackup(s); if (bk && bk.time !== s.lastBak) { s.lastBak = bk.time; changed = true; } continue; }
+        if (p.running) { if (!s.seen) { s.seen = true; changed = true; } const bk = newestBackup(s), mt = mtime(s.file); let saved = false;
+          if (bk && bk.time !== s.lastBak) { s.lastBak = bk.time; changed = saved = true; }
+          if (s.lastMt && mt !== s.lastMt) saved = true; if (mt !== s.lastMt) { s.lastMt = mt; changed = true; }
+          if (saved && h.onSave) { try { h.onSave(s.file); } catch (e) { } } continue; } // an FL save: APM captures it (debounced, off-thread, only when enabled)
         if (!s.seen && now - s.started < 120000) continue; // FL Studio is still starting
         finish(s); changed = false; }
       if (changed) stSave();
