@@ -3,7 +3,7 @@
 //      shortcut uses asks first ("Use it here" takes it), Enter / Tab are refused for playback, reset one and reset all, the change
 //      survives a restart, and no shortcut fires while typing in a text box (Enter never plays).
 //  l62 Settings › Notifications › Notifications tab in the Library: on by default, off hides the tab (and leaves it if it was open).
-//  d1  Settings › About › Credits: the owner's credits (truly tamed, Kid Scarz, Robert Wade, Gizmo, The GM, Cosmo) in order, the shout-out, and no other lines; About still says Made by sxteen ways and trulytamed.
+//  d1  Settings › About › Credits: the owner's credits (each name with its role) in order, the shout-out, and no other lines; About still says Made by sxteen ways and trulytamed.
 // Run (Linux):  TMPDIR=/tmp/gbt xvfb-run -a node desktop/test/keybinds.e2e.js     Build first: cd desktop && node make-page.js
 // Env: SHOTS (folder: Keybinds and Credits in Crystal and Classic, light and dark, at scale 1), ELECTRON, PLAYWRIGHT.
 const path = require('path'), fs = require('fs'), os = require('os');
@@ -131,7 +131,7 @@ async function open() {
     await w.locator('[data-act="credits"]').click(); await sleep(4500);
     const cr = await ev(() => [...$$('#crinner p')].map(p => p.textContent));
     ok(cr.some(l => /Jesse and Milo/.test(l)), 'a shout-out to Jesse and Milo', cr);
-    const CR = ['Credits', 'truly tamed', 'Kid Scarz', 'Robert Wade (Sxteen Ways)', 'Gizmo (Claude)', 'The GM (Claude)', 'Cosmo (Claude)', 'Shout-out to Jesse and Milo'];
+    const CR = ['Credits', 'Idris Akon West: Creator, Founder, Lead Developer, Creative Director', 'truly tamed: Creator', 'Sean Brady (Kid Scarz): Founder, Creative Director', 'Robert Wade (Sxteen Ways)', 'Gizmo (Claude)', 'The GM (Claude)', 'Cosmo (Claude)', 'Shout-out to Jesse and Milo'];
     ok(JSON.stringify(cr) === JSON.stringify(CR), 'the owner\'s credits, word for word and in order, then the shout-out, and nothing else', cr);
     ok(await ev(() => /Made by sxteen ways and trulytamed\./.test(document.body.innerText)) || await ev(() => { act('nav', { dataset: { view: 'settings' } }); return true; }).then(() => ev(() => /Made by sxteen ways and trulytamed\./.test(document.body.innerText))), 'About says Made by sxteen ways and trulytamed');
     await K().press('Escape'); await sleep(800);

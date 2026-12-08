@@ -479,6 +479,7 @@ body:has(#utbar) .acct-chip { display: none; } /* the bar takes the top edge whi
 @keyframes crline { from { opacity: 0; letter-spacing: .9em; filter: blur(10px); transform: scale(.7); } to { opacity: 1; filter: blur(0); transform: none; } }
 .cr-k { font-size: 12px; letter-spacing: .32em; text-transform: uppercase; color: rgba(255,255,255,.8); }
 .cr-name { font-size: clamp(30px, 7vw, 64px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.cr-role { font-weight: 400; } /* the role after a name, same size, lighter weight */
 .cr-lead { max-width: min(880px, 90vw); font-size: clamp(24px, 3.6vw, 42px); font-weight: 700; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
 .cr-shout { font-size: clamp(20px, 2.8vw, 30px); line-height: 1.25; color: #fff; }
 .cr-name.sm { font-size: clamp(20px, 4vw, 32px); font-weight: 400; letter-spacing: .02em; }
@@ -22425,7 +22426,7 @@ let crRun = false;
 function openCredits() {
   const el = $('#credits');
   /* d1: the owner's credit, word for word, and the shout-out (no other names) */
-  $('#crinner').innerHTML = `<div class="cr-logo">${logo(132)}</div><p class="cr-line cr-k" style="--d:0">Credits</p><p class="cr-line cr-lead" style="--d:1.0">truly tamed</p><p class="cr-line cr-lead" style="--d:1.4">Kid Scarz</p><p class="cr-line cr-lead" style="--d:1.8">Robert Wade (Sxteen Ways)</p><p class="cr-line cr-lead" style="--d:2.2">Gizmo (Claude)</p><p class="cr-line cr-lead" style="--d:2.6">The GM (Claude)</p><p class="cr-line cr-lead" style="--d:3.0">Cosmo (Claude)</p><p class="cr-line cr-shout" style="--d:3.8">Shout-out to Jesse and Milo</p>`;
+  $('#crinner').innerHTML = `<div class="cr-logo">${logo(132)}</div><p class="cr-line cr-k" style="--d:0">Credits</p><p class="cr-line cr-lead" style="--d:1.0">Idris Akon West<span class="cr-role">: Creator, Founder, Lead Developer, Creative Director</span></p><p class="cr-line cr-lead" style="--d:1.4">truly tamed<span class="cr-role">: Creator</span></p><p class="cr-line cr-lead" style="--d:1.8">Sean Brady (Kid Scarz)<span class="cr-role">: Founder, Creative Director</span></p><p class="cr-line cr-lead" style="--d:2.2">Robert Wade (Sxteen Ways)</p><p class="cr-line cr-lead" style="--d:2.6">Gizmo (Claude)</p><p class="cr-line cr-lead" style="--d:3.0">The GM (Claude)</p><p class="cr-line cr-lead" style="--d:3.4">Cosmo (Claude)</p><p class="cr-line cr-shout" style="--d:4.2">Shout-out to Jesse and Milo</p>`;
   el.inert = false; el.classList.add('open'); crRun = true; crLoop();
 }
 function closeCredits() { const el = $('#credits'); el.classList.remove('open'); el.inert = true; crRun = false; }
