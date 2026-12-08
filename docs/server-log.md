@@ -7,7 +7,7 @@ Deploys before 2026-12-07 are not listed: see git history and the wrangler dashb
 
 | Branch | Commit | What | Migrations | Blocked on |
 |---|---|---|---|---|
-| _(none)_ | | | | |
+| alexis-0.2 | (this commit) | Offline outbox guard: `/v1/cloud/edits` now remembers acked op ids for 10 min (`d.acked` in edits.json) so a resend after a lost response is dropped even once the desktop has acked+removed the op (stops non-idempotent ops — importTrack, newProject/newFolder — doubling). For Gizmo's iOS Edits outbox (offline-first). cloud.js only; no routes, no schema. | none | full regression + owner's deploy go (worker deploys gated during Alexis) |
 
 ## Deployed
 

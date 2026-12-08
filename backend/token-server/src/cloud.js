@@ -133,9 +133,10 @@ function cleanImport(x, o) {
 /* the server adds edits too (bh-addlib: Add to library from a share link). Same checks as ones the web app sends. */
 export async function appendEdits(env, uid, ops) {
   const clean = []; for (const x of ops) { const c = cleanOp(x); if (typeof c === 'string') return { error: [400, c] }; clean.push(c); }
-  return editsRW(env, `users/${uid}/edits.json`, d => { const have = new Set(d.ops.map(o => o.id)), add = clean.filter(o => !have.has(o.id));
+  return editsRW(env, `users/${uid}/edits.json`, d => { const now = Date.now(), acked = liveAcked(d, now);
+    const have = new Set(d.ops.map(o => o.id)), add = clean.filter(o => !have.has(o.id) && !(acked && acked[o.id] > 0));
     if (d.ops.length + add.length > EDITS_MAX) return { error: [409, 'Too many changes are waiting for Compass Music Player on your computer. Open it to sync, then try again.'] };
-    const now = Date.now(); add.forEach(o => { o.at = now; d.ops.push(o); }); return { added: add.length }; }, uid);
+    add.forEach(o => { o.at = now; d.ops.push(o); }); return { added: add.length }; }, uid);
 }
 /* ===== folders (bh-folders) ==========================================================================================
    newFolder {col: {id, name, created, h1, h2, mine?}, from?: [colId, colId]}  an empty folder (mine: true, an album folder in Albums), or (from) the one made by dropping a project on another
@@ -166,6 +167,18 @@ function cleanFolderOp(x, o, need, named) {
   return 'Unknown change';
 }
 /* ===== end folders ===== */
+/* Offline outbox guard (owner "offline first", 2026-12-08): a client's outbox resends ops after a lost response. While an op is
+   still waiting, the id check below drops the duplicate. Once the desktop acks and removes it, its id is remembered in d.acked
+   (id -> ack time) for ACK_GUARD_MS, so a late resend of that same op id is still dropped and non-idempotent ops (importTrack,
+   newProject/newFolder) can't apply twice. liveAcked() prunes expired ids in place and caps the set. */
+const ACK_GUARD_MS = 10 * 60e3;
+function liveAcked(d, now) { // acked ids still inside the guard window; prunes expired (and oldest over the cap) in place
+  const a = d.acked; if (!a) return null; const cut = now - ACK_GUARD_MS; let keys = [];
+  for (const k in a) { if (a[k] > cut) keys.push(k); else delete a[k]; }
+  if (keys.length > EDITS_MAX) { keys.sort((x, y) => a[y] - a[x]); for (const k of keys.slice(EDITS_MAX)) delete a[k]; }
+  if (!Object.keys(a).length) { delete d.acked; return null; }
+  return a;
+}
 async function editsRW(env, key, fn, uid) { // read, change, write back only if nobody wrote in between (else try again)
   for (let i = 0; i < 6; i++) {
     const o = await env.FILES.get(key); let d = { ops: [] }; if (o) { try { d = JSON.parse(await o.text()); } catch (e) { } } if (!Array.isArray(d.ops)) d.ops = [];
@@ -273,14 +286,17 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
     let body; try { body = JSON.parse(text); } catch (e) { return fail(400, 'Invalid list of changes'); }
     const list = Array.isArray(body && body.ops) ? body.ops : null; if (!list || !list.length || list.length > 200) return fail(400, 'Send 1 to 200 changes');
     const clean = []; for (const x of list) { const c = cleanOp(x); if (typeof c === 'string') return fail(400, c); clean.push(c); }
-    const r = await editsRW(env, base + 'edits.json', d => { const have = new Set(d.ops.map(o => o.id)), add = clean.filter(o => !have.has(o.id)); // the same change sent twice counts once
+    const r = await editsRW(env, base + 'edits.json', d => { const now = Date.now(), acked = liveAcked(d, now); // skip ops still waiting AND ones the desktop acked within the guard window (offline outbox resends)
+      const have = new Set(d.ops.map(o => o.id)), add = clean.filter(o => !have.has(o.id) && !(acked && acked[o.id] > 0));
       if (d.ops.length + add.length > EDITS_MAX || JSON.stringify(d.ops).length + JSON.stringify(add).length > 2e6) return { error: [409, 'Too many changes are waiting for Compass Music Player on your computer. Open it to sync, then try again.'] };
-      const now = Date.now(); add.forEach(o => { o.at = now; d.ops.push(o); }); return { added: add.length, waiting: d.ops.length }; }, user.uid);
+      add.forEach(o => { o.at = now; d.ops.push(o); }); return { added: add.length, waiting: d.ops.length }; }, user.uid);
     return r.error ? fail(...r.error) : json({ ok: true, ...r });
   }
   if (p === '/v1/cloud/edits/ack' && m === 'POST') {
     const body = await readObj(req), ids = new Set((Array.isArray(body.ids) ? body.ids : []).filter(x => typeof x === 'string' && OPID.test(x)).slice(0, EDITS_MAX));
-    const r = await editsRW(env, base + 'edits.json', d => { const before = d.ops.length; d.ops = d.ops.filter(o => !ids.has(o.id)); return { removed: before - d.ops.length, waiting: d.ops.length }; }, user.uid);
+    const r = await editsRW(env, base + 'edits.json', d => { const before = d.ops.length; d.ops = d.ops.filter(o => !ids.has(o.id));
+      const now = Date.now(), a = d.acked || (d.acked = {}); ids.forEach(id => { a[id] = now; }); liveAcked(d, now); // remember acked ids so a late resend is still dropped
+      return { removed: before - d.ops.length, waiting: d.ops.length }; }, user.uid);
     return r.error ? fail(...r.error) : json({ ok: true, ...r });
   }
   if (p === '/v1/cloud/files' && m === 'GET') { // every file in your cloud with its size (for managing what's up there)
