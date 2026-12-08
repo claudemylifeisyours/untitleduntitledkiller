@@ -32,7 +32,7 @@ struct ProjectPicker: View {
     /// The rows shown: every match while searching, else what sits in the open folder (or at the top), folders first.
     private var rows: [Col] {
         let q = query.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty { return lib.cloud.cols.filter { canPick($0) && $0.name.localizedCaseInsensitiveContains(q) }.sorted(by: byName) }
+        if !q.isEmpty { return lib.cloud.cols.filter { canPick($0) && Search.hit(q, $0.name, $0.artistLine) }.sorted(by: byName) }
         let here = lib.cloud.cols.filter { $0.parent == folder?.id || (folder == nil && $0.parent.map { lib.col($0) == nil } == true) }
         return here.filter { $0.isFolder && $0.archived != true && !holds($0).isEmpty }.sorted(by: byName) + here.filter(canPick).sorted(by: byName)
     }
@@ -46,11 +46,7 @@ struct ProjectPicker: View {
                 Text(folder?.name ?? title).font(.compass(23, .heavy)).lineLimit(2)
                 Spacer()
             }.padding(.horizontal, 12).padding(.bottom, 10)
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink3)
-                TextField("Search your projects", text: $query).font(.compass(17)).autocorrectionDisabled()
-            }
-            .padding(.horizontal, 14).padding(.vertical, 12).slot().padding(.horizontal, 12).padding(.bottom, 10)
+            SearchField(text: $query, prompt: "Search your projects", autoFocus: false).padding(.horizontal, 12).padding(.bottom, 10)
             if let f = first, folder == nil, query.isEmpty { PickRow(icon: "arrow.turn.down.right", title: "Here", sub: f.name) { pick(f); dismiss() } }
             if folder == nil, query.isEmpty {
                 ForEach(top.indices, id: \.self) { i in PickRow(icon: top[i].sym, title: top[i].title, sub: nil) { top[i].run(); dismiss() } }
