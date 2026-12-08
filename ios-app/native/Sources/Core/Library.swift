@@ -432,8 +432,8 @@ import SwiftUI
         let id = Edits.newId()
         var col: [String: Any] = ["id": id, "name": name, "type": "album", "artists": artists, "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]
         if localAlbum { col["mine"] = true }
-        try await Edits.send([["op": "newProject", "col": col]])
-        await load(); return id
+        try await sendOrApply([["op": "newProject", "col": col]]) // offline it shows at once
+        return id
     }
 
     /// Everything the desktop's New project window asks (owner: the same window on the iPhone). Kept as a value so Import

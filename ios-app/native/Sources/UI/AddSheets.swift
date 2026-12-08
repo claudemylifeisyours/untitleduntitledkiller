@@ -55,8 +55,7 @@ enum NewFolder {
         let id = Edits.newId()
         let h = Int.random(in: 0..<360)
         let col: [String: Any] = ["id": id, "name": "New folder", "h1": h, "h2": (h + 70) % 360, "created": Int(Date().timeIntervalSince1970 * 1000), "fold": "project"]
-        try await Edits.send([["op": "newFolder", "col": col]])
-        await lib.load()
+        try await lib.sendOrApply([["op": "newFolder", "col": col]]) // offline it shows at once
         return id
     }
 }
