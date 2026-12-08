@@ -426,7 +426,6 @@ struct AlbumView: View {
             // a song let go over another disc goes to that disc (moveTrackDisc, as its ⋯ menu does)
             away = { id, p in
                 guard let to = discFrames.first(where: { $0.key != disc && $0.value.insetBy(dx: -40, dy: 0).contains(p) })?.key else { return false }
-                Haptic.tap()
                 Task { await lib.apply(["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": to]) }
                 return true
             }

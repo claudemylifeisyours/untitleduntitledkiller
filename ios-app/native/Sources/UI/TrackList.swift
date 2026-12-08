@@ -62,7 +62,7 @@ struct TrackList: View {
             ForEach(Array(order.enumerated()), id: \.element) { i, id in
                 if let l = map[id] {
                     let on = held == id
-                    row(l, n: live == nil ? l.n : i + 1)
+                    row(l, n: (live == nil || !canReorder) ? l.n : i + 1) // a held search hit keeps its own number
                         .background { if lit == id { LitRow() } }
                         .id(id) // the instrumental tag scrolls here
                         // each row's place, measured once when a song is lifted (as ReorderGrid), not on every scroll frame
