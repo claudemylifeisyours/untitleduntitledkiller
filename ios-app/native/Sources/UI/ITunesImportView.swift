@@ -37,7 +37,7 @@ struct ITunesImportView: View {
             }
             .navigationTitle("From your music library").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(KeyStyle(silver: true)).controlSize(.small) }
             }
             .task {
                 if await ITunesLibrary.allow() { albums = ITunesLibrary.albums() } else { denied = true }

@@ -629,7 +629,7 @@ struct ProfileView: View {
             .refreshable { await reload(); postsTick += 1 }
             .scrollContentBackground(.hidden)
             .navigationTitle(isMe ? "Profile" : (profile?.handle).map { "@" + $0 } ?? "Profile").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(KeyStyle(silver: true)).controlSize(.small) } }
             .alert("Your name", isPresented: $renaming) {
                 TextField("Name", text: $nameDraft)
                 Button("Cancel", role: .cancel) {}
