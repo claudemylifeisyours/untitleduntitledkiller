@@ -127,7 +127,12 @@ struct QuickMenuHost: ViewModifier {
     private var dialogTitle: String {
         guard let a = ask else { return "" }
         if a.kind == .disband, case .folder(let id) = a.ref { return "Disband \(lib.col(id)?.name ?? "this folder")?" }
-        return lib.guest ? "Delete this from this iPhone? It cannot be undone." : "Delete this from your library on every device?"
+        return lib.guest ? "Delete this from this iPhone? It cannot be undone." : "Delete \(name(a))?"
+    }
+    private func name(_ a: QuickAsk) -> String { if case .col(let id) = a.ref { return lib.col(id)?.name ?? "this" }; return "this" }
+    /// Songs of this project saved on this iPhone for offline play (owner, Dec 8: delete asks cloud or device).
+    private func downloads(_ id: String) -> [String] {
+        (lib.col(id)?.tracks ?? []).compactMap(lib.track).map(\.fileKey).filter(Offline.shared.has)
     }
     func body(content: Content) -> some View {
         content
@@ -145,10 +150,17 @@ struct QuickMenuHost: ViewModifier {
                 if a.kind == .disband, case .folder(let id) = a.ref {
                     Button("Disband folder") { Task { await lib.apply(["op": "disbandFolder", "folderId": id]) } }
                 } else if case .col(let id) = a.ref {
-                    Button("Delete", role: .destructive) { Task { await lib.apply(["op": "deleteProject", "colId": id]) } }
+                    let keys = lib.guest ? [] : downloads(id)
+                    if !keys.isEmpty {
+                        Button("Remove Download from This iPhone") { keys.forEach(Offline.shared.remove) }
+                    }
+                    Button(lib.guest ? "Delete" : "Delete from the Cloud", role: .destructive) {
+                        Task { await lib.apply(["op": "deleteProject", "colId": id]); keys.forEach(Offline.shared.remove) }
+                    }
                 }
             } message: { a in
                 if a.kind == .disband { Text("The projects in it go back to your Library. Nothing is deleted from them.") }
+                else if !lib.guest { Text("Delete from the cloud moves it to Recently deleted on your computer for 30 days. Remove download only frees the room on this iPhone; it stays in the cloud.") }
             }
     }
 }
