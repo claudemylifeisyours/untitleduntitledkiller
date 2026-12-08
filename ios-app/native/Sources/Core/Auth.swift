@@ -91,10 +91,10 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
                 if let e = err as? ASWebAuthenticationSessionError, e.code == .canceledLogin { return }
                 let items = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
                 guard items.first(where: { $0.name == "state" })?.value == state, let code = items.first(where: { $0.name == "code" })?.value else {
-                    self.error = err?.localizedDescription ?? "Google did not sign you in."; return
+                    self.error = err.map { Self.signInMessage($0) } ?? "Google did not sign you in."; return
                 }
                 do { try await self.finish(code: code, clientId: clientId, redirect: redirect, verifier: verifier) }
-                catch { self.error = (error as? AuthError)?.message ?? error.localizedDescription }
+                catch { self.error = Self.signInMessage(error) }
             }
         }
         s.presentationContextProvider = self
@@ -121,8 +121,7 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
         ])
         let (fd, _) = try await URLSession.shared.data(for: f)
         guard let fj = (try? JSONSerialization.jsonObject(with: fd)) as? [String: Any], let t = fj["idToken"] as? String, let r = fj["refreshToken"] as? String else {
-            let m = (((try? JSONSerialization.jsonObject(with: fd)) as? [String: Any])?["error"] as? [String: Any])?["message"] as? String
-            throw AuthError.failed(m.map { "Compass account: " + $0 } ?? "Could not sign in to your Compass account.")
+            throw AuthError.failed("Could not sign in to your Compass account. Please try again.")
         }
         idToken = t
         expires = Date().addingTimeInterval(Double(fj["expiresIn"] as? String ?? "3600") ?? 3600)
@@ -135,6 +134,13 @@ final class Auth: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
         // Signing in from guest mode: the music on this iPhone stays as it is, and the account's library shows. If there
         // is music on this iPhone, offer to move it into the account (LocalMigration).
         if wasGuest { LocalMigration.shared.offerIfNeeded() }
+    }
+
+    /// What a failed sign-in says: never the raw system or Firebase wording.
+    private static func signInMessage(_ e: Error) -> String {
+        if e is URLError { return "Your Compass account could not be reached. Check your connection and try again." }
+        if case .failed(let m)? = e as? AuthError { return m }
+        return "Could not sign in to your Compass account. Please try again."
     }
 
     func signOut() {
