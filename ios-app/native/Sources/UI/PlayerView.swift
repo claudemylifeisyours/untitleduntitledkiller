@@ -68,7 +68,7 @@ struct PlayerView: View {
         .foregroundStyle(t.ink)
         .overlay(alignment: .top) { if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).island(14).padding(.top, 60).transition(.opacity) } }
         .onChange(of: hub.toast) { _, m in if let m { show(m) } }
-        .sheet(isPresented: $devicesOpen) { DevicesSheet().compassSheet().presentationDetents([.medium]) } // half height only: a full sheet shrank the player behind it (owner, Dec 8)
+        .sheet(isPresented: $devicesOpen) { DevicesSheet().compassSheet([.medium]) } // half height only: a full sheet shrank the player behind it (owner, Dec 8)
         .touchWatch { wake() } // any touch wakes the controls; a SwiftUI drag here held back scrolls and sliders
         .task(id: item?.id) { await findCases() }
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); if awake, Date().timeIntervalSince(touched) > 3.5 { withAnimation(.easeOut(duration: 0.6)) { awake = false } } } }
@@ -457,7 +457,7 @@ struct QueueSheet: View {
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.island, .large])
     }
 }
 
@@ -478,7 +478,7 @@ struct NotesSheet: View {
         .onAppear { text = track?.lyrics ?? "" }
         // saved when the sheet closes, no Save key (owner, Dec 8: simpler)
         .onDisappear { save() }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.island, .large])
     }
     private func save() {
         guard let tr = track, text != (tr.lyrics ?? "") else { return }
@@ -502,7 +502,7 @@ struct CommentsSheet: View {
             }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Comments").navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.island, .large])
     }
 }
 

@@ -76,7 +76,7 @@ struct TrackMenuScreen: View {
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
-        .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
+        .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet([.medium]) }
         .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
         .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
         .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) {

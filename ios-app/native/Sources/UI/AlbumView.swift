@@ -619,7 +619,7 @@ struct PublishSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Publish") { dismiss(); go() }.bold() }
             }
-        }.presentationDetents([.medium])
+        }
     }
 }
 

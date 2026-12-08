@@ -192,7 +192,7 @@ struct StatusPicker: View {
                 MenuRow(sym: s == cur ? "checkmark.circle.fill" : "circle", title: s.capitalized) {
                     Task { await lib.apply(["op": "setTrackMeta", "trackId": track.id, "fields": ["status": s]]); dismiss() } }
             }, divider: false)
-        }.presentationDetents([.medium])
+        }
     }
 }
 

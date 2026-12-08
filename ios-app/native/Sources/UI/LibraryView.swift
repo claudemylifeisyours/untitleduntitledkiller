@@ -216,7 +216,7 @@ struct LibraryView: View {
         .quickMenuHost($ask)
         .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
-        .sheet(isPresented: $searching) { LibrarySearch(open: { path.append($0) }).compassSheet().presentationDetents([.large]) }
+        .sheet(isPresented: $searching) { LibrarySearch(open: { path.append($0) }).compassSheet().presentationDetents([.island, .large]) }
     }
 
     /// A project dropped on a project makes a folder of the two; a project dropped on a folder goes into it (owner).

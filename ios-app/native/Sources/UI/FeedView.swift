@@ -672,7 +672,7 @@ struct FeedComposer: View {
                 }.padding(.horizontal, 16).padding(.bottom, 24)
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.island, .large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(busy)
         .onAppear { focus = true }
@@ -775,7 +775,7 @@ struct PostEditSheet: View {
             Spacer()
         }
         .padding(16)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.island, .large])
         .onAppear { text = post.text }
     }
 

@@ -1505,7 +1505,7 @@ private struct MessagesPinSheet: View {
             Spacer()
         }
         .padding(20)
-        .presentationDetents([.large])
+        .presentationDetents([.island, .large])
     }
 
     private func save() {
@@ -1608,7 +1608,7 @@ private struct NewMessageSheet: View {
             }
         }
         .padding(20)
-        .presentationDetents([.large])
+        .presentationDetents([.island, .large])
         // the list shows at once; the keyboard waits for a tap in the search field
         .task { await loadFriends() }
         .task(id: query) { await search() }

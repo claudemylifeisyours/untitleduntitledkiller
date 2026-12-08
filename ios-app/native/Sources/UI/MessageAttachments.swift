@@ -1130,7 +1130,7 @@ struct MsgPollSheet: View {
             Button(busy ? "Sending…" : "Send poll", action: go).buttonStyle(.silver).frame(maxWidth: .infinity).disabled(busy)
         }
         .padding(20)
-        .presentationDetents([.large])
+        .presentationDetents([.island, .large])
         // a new empty option appears once the last one is filled, up to 10 (owner, Dec 8: simpler)
         .onChange(of: opts) { _, v in
             guard v.count < 10, let last = v.last else { return }
@@ -1197,7 +1197,7 @@ struct MsgSongSheet: View {
             }
         }
         .padding(20)
-        .presentationDetents([.large])
+        .presentationDetents([.island, .large])
     }
 }
 

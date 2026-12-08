@@ -115,7 +115,7 @@ struct TrackMenu: View {
     @State private var snippet = false
     @State private var sharing = false
     /// Swiping the menu up shows every option (owner, Dec 7); the compact menu opens part way.
-    @State private var detent: PresentationDetent = .fraction(0.7)
+    @State private var detent: PresentationDetent = .island
     /// Screenshots only: open already swiped up.
     var demoMore = false
 
@@ -203,7 +203,7 @@ struct TrackMenu: View {
             MenuGroup(rows: firstRows)
             MenuGroup(rows: compactRows, divider: false)
         }
-        .presentationDetents([.fraction(0.7), .large], selection: $detent)
+        .presentationDetents([.island, .large], selection: $detent)
         .onChange(of: detent) { _, d in withAnimation(.easeOut(duration: 0.2)) { moreOpen = d == .large } }
         .onChange(of: moreOpen) { _, o in if o { detent = .large } }
         .onAppear { if demoMore { moreOpen = true } }
@@ -456,7 +456,7 @@ struct VersionsView: View {
                     } message: { Text("The original and the other versions stay.") }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.island, .large])
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie]) { r in if case .success(let u) = r { replace(u) } }
     }
     private func replace(_ picked: URL) {
@@ -499,7 +499,7 @@ struct OwnedSongMenu: View {
                 MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([it]); dismiss() },
                 MenuRow(sym: "bubble.left.and.bubble.right", title: "Send a preview in Messages") { sending = true }], divider: false)
             // Change version and Details are hidden until they work (owner, Dec 8: simpler)
-        }.presentationDetents([.medium, .large])
+        }.presentationDetents([.island, .large])
         .sheet(isPresented: $sending) { SendInMessagesSheet(text: "", what: "a preview of " + o.songTitle(file), preview: (o, n, file)).compassSheet() }
     }
 }
@@ -616,11 +616,11 @@ struct AlbumMenu: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.island, .large])
         .sheet(isPresented: $details) { AlbumDetails(ref: ref).compassSheet() }
         .sheet(item: $pFolder) { c in FolderPicker(col: c) { dismiss() }.compassSheet() }
         .sheet(item: $pSettings) { c in ProjectSettingsSheet(id: c.id).compassSheet() }
-        .sheet(item: $pPublish) { c in PublishSheet(project: c) { publish(c) }.compassSheet() }
+        .sheet(item: $pPublish) { c in PublishSheet(project: c) { publish(c) }.compassSheet([.medium]) }
         .alert("Rename", isPresented: $pRename) {
             TextField("Name", text: $pName)
             Button("Cancel", role: .cancel) {}

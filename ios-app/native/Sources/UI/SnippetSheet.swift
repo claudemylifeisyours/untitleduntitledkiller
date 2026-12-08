@@ -36,7 +36,7 @@ struct SnippetSheet: View {
             if let s = busy { Text(s).font(.compass(15)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(12) }
             if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).frame(maxWidth: .infinity, alignment: .leading).padding(12) }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.island, .large])
         .task { await load() }
         .onDisappear { stop() }
         .sheet(item: $sending) { u in ShareSheet(items: [u]) }

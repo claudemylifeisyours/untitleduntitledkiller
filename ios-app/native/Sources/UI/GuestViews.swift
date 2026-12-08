@@ -124,7 +124,7 @@ struct MoveMusicSheet: View {
             .padding(.horizontal, 24).padding(.vertical, 20)
         }
         .background(t.panel.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.island, .large])
         .interactiveDismissDisabled(migration.busy != nil)
     }
     private func close() { migration.offer = false; dismiss() }

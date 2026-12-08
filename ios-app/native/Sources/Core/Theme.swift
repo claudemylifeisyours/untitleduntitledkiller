@@ -807,16 +807,21 @@ func clock(_ s: Double) -> String {
 
 /// A sheet's own background: the solid desktop panel, so iOS 26's frosted sheet glass never shows (owner: no frosting).
 struct SheetBackground: ViewModifier {
+    var detents: Set<PresentationDetent>
     @Environment(\.theme) private var t
     // Crystal: the theme's own wash from the album under the sheet, as on the pages (owner, Dec 7: sheets stayed navy)
     func body(content: Content) -> some View {
         content.toggleStyle(.compass) // sheets don't always carry the app's switch style
+            .presentationDetents(detents)
             .presentationBackground { if t.clear { ZStack { t.solid; ThemeGround(t: t, flat: false, disc: false) }.ignoresSafeArea() } else { t.panel } }
     }
 }
-extension View { func compassSheet() -> some View { modifier(SheetBackground()) } }
-/// Menus open at half the screen and snap there; pulled up, they go full height (owner).
-extension View { func menuDetents() -> some View { presentationDetents([.medium, .large]).presentationDragIndicator(.visible) } }
+/// Every pop-up opens at the island height (owner, Dec 8: "all pop up islands like such should start at this height",
+/// a quarter of the way down the screen); pulled up, it goes full height. Small ones pass [.medium].
+extension PresentationDetent { static let island = PresentationDetent.fraction(0.75) }
+extension View { func compassSheet(_ detents: Set<PresentationDetent> = [.island, .large]) -> some View { modifier(SheetBackground(detents: detents)) } }
+/// Menus: the island height too (owner, Dec 8), with the grabber showing.
+extension View { func menuDetents() -> some View { presentationDetents([.island, .large]).presentationDragIndicator(.visible) } }
 
 /// A switch that reads in every theme (owner: Settings unreadable; Classic's accent is the ink, so the system switch went
 /// white on white). On: the accent track with a knob in the ground colour. Off: a recessed field with an edge and a dim
