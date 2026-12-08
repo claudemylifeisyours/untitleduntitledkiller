@@ -17,7 +17,7 @@ function wav(hz, secs = 30, sr = 8000) { const n = Math.round(secs * sr), b = Bu
   const ev = (f, a) => w.evaluate(f, a);
   await app.evaluate(({ BrowserWindow }) => { const x = BrowserWindow.getAllWindows()[0]; x.setMinimumSize(300, 300); x.setContentSize(1500, 950); }); await sleep(1500);
   const rect = sel => ev(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom, vis: !!(e.offsetWidth || e.offsetHeight) }; }, sel);
-  const tone = async t => { await ev(t => { S.prefs.theme = t; S.prefs.skin = 'dk'; applyPrefs(); }, t); await sleep(500); };
+  const tone = async t => { await ev(t => { S.prefs.theme = t; S.prefs.skin = 'crystal'; applyPrefs(); }, t); await sleep(500); };
   const shot = async n => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); const cur = await ev(() => S.prefs.theme); for (const t of ['dark', 'light']) { await tone(t); await sleep(250); await w.screenshot({ path: path.join(SHOTS, n + '-' + t + '.png') }); } await tone(cur); };
   const go = v => ev(async v => { S.view = v; refresh(); await new Promise(r => setTimeout(r, 900)); }, v);
   const place = async (pl, open) => { await ev(([pl, open]) => { S.prefs.dwPlace = pl; save(); dwOpen(!!open); dwSync(); dwIslPlace(); }, [pl, open]); await sleep(900); };

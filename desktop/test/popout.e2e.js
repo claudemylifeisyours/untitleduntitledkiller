@@ -3,7 +3,7 @@
 // or its title bar's menu), resizes, comes to the front; it all survives a reload; the page in the panel is live (a Settings switch, the Library's
 // search and a project card, Messages typing while the app redraws); links to a popped-out page bring its panel forward; the main area falls back
 // to the Library; and pages come back by dragging the title bar onto the sidebar, Return to sidebar, and right-click › Reset popped-out pages.
-// Screenshots (SHOTS folder, optional) in Movie and Classic, dark and light.
+// Screenshots (SHOTS folder, optional) in Crystal and Classic, dark and light.
 // Run (Linux):  xvfb-run -a -s "-screen 0 1600x1000x24" node desktop/test/popout.e2e.js
 // Env: ELECTRON, PLAYWRIGHT, COMPASS_CFG (app data folder used as XDG_CONFIG_HOME), SHOTS. Build first: cd desktop && node make-page.js
 const path = require('path');
@@ -25,7 +25,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     for (let i = 1; i <= 12; i++) { await M.move(x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12); await sleep(16); } await sleep(120); await M.up(); await sleep(450); };
   const shot = async name => { if (!SHOTS) return; require('fs').mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, name + '.png') }); };
   try {
-    await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.popouts = {}; S.prefs.island = false; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.myTheme = null; save(); applyPrefs(); act('nav', { dataset: { view: 'library' } }); refresh(); }); await sleep(700);
+    await ev(() => { Reflect.deleteProperty(S, 'navOrder'); Reflect.deleteProperty(S, 'navVis'); S.popouts = {}; S.prefs.island = false; S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.prefs.myTheme = null; save(); applyPrefs(); act('nav', { dataset: { view: 'library' } }); refresh(); }); await sleep(700);
     const o0 = await side(); ok(!o0.includes('settings') && o0.includes('launcher') && o0.includes('store'), 'the sidebar lists its pages (Settings lives in the account card)', o0);
 
     console.log('Pop out: right-click › Pop out');
@@ -39,7 +39,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => S.view === 'library' && document.body.dataset.view === 'library' && /Library/.test($('#main .head h1').textContent)), 'the main area still shows the Library');
     ok(await ev(() => !!document.querySelector('#popdesk .popw[data-view="settings"] .popw-body .settings') && /Settings/.test(document.querySelector('#popdesk .popw[data-view="settings"] .popw-t').textContent)), 'the panel shows the Settings page, with its name in the title bar');
     ok(await ev(() => !!document.querySelector('#popdesk .popw[data-view="settings"] .popw-h .popw-ic svg')), '... and its icon');
-    await shot('popout-movie-settings');
+    await shot('popout-crystal-settings');
 
     console.log('Inside the panel');
     const sw0 = await ev(() => S.prefs.wheelNav !== false);
@@ -111,7 +111,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     console.log('Library in a panel');
     await ev(() => act('pop-out', { dataset: { k: 'library' } })); await sleep(700);
     ok(await ev(() => !!S.popouts.library && S.view !== 'library' && !!document.querySelector('#popdesk .popw[data-view="library"] .popw-body .acard')), 'the Library pops out; the main area shows the next page', await ev(() => S.view));
-    await shot('popout-movie-library0'); const lq = pane('library') + ' #libq'; await w.locator(lq).click(); await K.type('Fixt', { delay: 60 });
+    await shot('popout-crystal-library0'); const lq = pane('library') + ' #libq'; await w.locator(lq).click(); await K.type('Fixt', { delay: 60 });
     await ev(() => { renderMain(); refresh(); }); await sleep(200); await K.type('ure', { delay: 60 }); await sleep(400);
     const lib = await ev(sel => { const i = document.querySelector(sel), cards = [...document.querySelectorAll('#popdesk .popw[data-view="library"] .acard[data-id]')].map(c => c.textContent); return { v: i.value, focus: document.activeElement === i, cards, q: S.libQ, view: S.view }; }, lq);
     ok(lib.v === 'Fixture' && lib.focus, 'typing in the panel\'s search is not interrupted by redraws', lib);
@@ -119,7 +119,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await K.press('Control+A'); await K.press('Backspace'); await sleep(300);
     await w.locator(pane('library') + ' .acard[data-id]').first().click(); await sleep(900);
     ok(await ev(() => S.view === 'collection' && !!col(S.colId) && !!$('#main .chero, #main #list') && !!document.querySelector('#popdesk .popw[data-view="library"] .acard')), 'a project card in the Library panel opens the project in the main area; the panel stays');
-    await shot('popout-movie-library');
+    await shot('popout-crystal-library');
 
     console.log('Messages in a panel');
     await ev(() => act('pop-out', { dataset: { k: 'social' } })); await sleep(700);
@@ -141,10 +141,10 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok((await side()).includes('launcher'), '... and it is in the sidebar again', await side());
     await ev(() => popFront('store')); await sleep(200); const sb = await box(pane('store') + ' .popw-t'); await M.click(sb.x + 20, sb.y + 10, { button: 'right' }); await sleep(300); await ctxClick('Return to sidebar');
     ok(await ev(() => !(S.popouts || {}).store) && (await side()).includes('store'), 'Return to sidebar puts the Store back');
-    await shot('popout-movie-two');
-    for (const [skin, tone] of [['classic', 'dark'], ['classic', 'light'], ['dk', 'light']]) { await ev(([k, t]) => { S.prefs.skin = k; S.prefs.theme = t; save(); applyPrefs(); refresh(); }, [skin, tone]); await sleep(700); await shot(`popout-${skin}-${tone}`);
+    await shot('popout-crystal-two');
+    for (const [skin, tone] of [['classic', 'dark'], ['classic', 'light'], ['crystal', 'light']]) { await ev(([k, t]) => { S.prefs.skin = k; S.prefs.theme = t; save(); applyPrefs(); refresh(); }, [skin, tone]); await sleep(700); await shot(`popout-${skin}-${tone}`);
       ok(await ev(() => { const el = document.querySelector('#popdesk .popw'), cs = el && getComputedStyle(el), h = el && getComputedStyle(el.querySelector('.popw-h')); return !!el && cs.backgroundImage !== 'none' && cs.color !== h.backgroundColor; }), `the panels draw in ${skin} ${tone}`); }
-    await ev(() => { S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; save(); applyPrefs(); refresh(); }); await sleep(400);
+    await ev(() => { S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; save(); applyPrefs(); refresh(); }); await sleep(400);
     b = await box('#side .navbtn'); await M.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(300);
     ok(await ev(() => [...$$('#ctx .ctx-i')].some(x => /Reset popped-out pages/.test(x.textContent))), 'the sidebar menu has Reset popped-out pages');
     await ctxClick('Reset popped-out pages'); await sleep(500);

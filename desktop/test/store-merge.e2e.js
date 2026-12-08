@@ -19,7 +19,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const labels = await ev(() => [...$$('#side .snav .navbtn')].map(b => b.textContent.trim()));
     ok(labels.includes('Music Store') && !labels.some(l => /Marketplace/.test(l)), 'the sidebar has Music Store and no Marketplace', labels);
     console.log('Switch');
-    await ev(() => { S.prefs.skin = 'dk'; S.prefs.myTheme = null; S.prefs.theme = 'dark'; save(); applyPrefs(); }); /* Movie, dark */
+    await ev(() => { S.prefs.skin = 'crystal'; S.prefs.myTheme = null; S.prefs.theme = 'dark'; save(); applyPrefs(); }); /* Crystal, dark */
     await go('store'); await ev(() => { S.storeSide = 'music'; refresh(); }); await sleep(500);
     ok(await ev(() => !!$('#main .store-sw .seg') && $$('#main .store-sw button').map(b => b.textContent).join('|') === 'Music|Marketplace'), 'the top centre switch reads Music | Marketplace');
     ok(await ev(() => { const r = $('#main .store-sw .seg').getBoundingClientRect(), m = $('#main').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - (m.left + m.right) / 2) < 30; }), 'it is centred');
@@ -48,7 +48,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await w.keyboard.down('Control'); await w.mouse.wheel(0, 100); await sleep(60); await w.keyboard.up('Control'); await sleep(500);
     ok(await view() === order[i + 1], 'and goes on to the next page after it (no Marketplace stop)', await view());
     console.log('Artist badges');
-    await ev(() => { S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.storeSide = 'music'; UI.soc.people.vera = { handle: 'vera', verified: true }; UI.soc.people.nobody = { handle: 'nobody' };
+    await ev(() => { S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.storeSide = 'music'; UI.soc.people.vera = { handle: 'vera', verified: true }; UI.soc.people.nobody = { handle: 'nobody' };
       const mk = (id, artist, u) => ({ id, title: 'T ' + id, artist, artist_user: u, free: 1, price: 0, songs: ['a.mp3'], cover: null, created: 1 });
       UI.srv = [mk('r1', 'Vera', 'vera'), mk('r2', 'No Body', 'nobody'), mk('r3', 'sxteen ways', null)]; UI.srvAt = Date.now(); UI.srvFront = {}; UI.srvOpen = null; UI.srvArtist = null; act('nav', { dataset: { view: 'store' } }); refresh(); }); await sleep(900);
     const bd = await ev(() => $$('#main .scard').map(c => ({ t: c.querySelector('b').textContent, v: !!c.querySelector('.pb-verified'), f: !!c.querySelector('.pb-founder') })));
@@ -60,7 +60,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     ok(await ev(() => !!$('#main .srv-ah h1 .pb-verified')), 'the artist screen shows the badge next to the name');
     await ev(() => { UI.srvArtist = null; refresh(); });
     console.log('Switch contrast');
-    /* the active label against its pill, the other label against the switch's track: both sides, Movie / Crystal / the Red, Green and Unnamed themes, light and dark */
+    /* the active label against its pill, the other label against the switch's track: both sides, Classic / Crystal / the Red, Green and Unnamed themes, light and dark */
     const probe = () => ev(() => {
       const num = s => (s.match(/rgba?\([^)]*\)/g) || []).map(c => c.match(/[\d.]+/g).map(Number)).map(a => ({ r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 }));
       const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
@@ -76,12 +76,12 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
       const ink = b => { const c = num(getComputedStyle(b).color)[0]; return { r: c.r, g: c.g, b: c.b, a: c.a }; };
       return { on: cr(over(ink(on), onBg), onBg), off: cr(over(ink(off), segBg), segBg), onC: getComputedStyle(on).color, offC: getComputedStyle(off).color };
     });
-    for (const [sk, tn] of [['dk', 'dark'], ['dk', 'light'], ['crystal', 'dark'], ['crystal', 'light'], ['glassred', 'dark'], ['glassred', 'light'], ['nightshift', 'dark'], ['nightshift', 'light'], ['unnamed', 'dark'], ['unnamed', 'light']]) for (const sd of ['music', 'market']) {
+    for (const [sk, tn] of [['classic', 'dark'], ['classic', 'light'], ['crystal', 'dark'], ['crystal', 'light'], ['glassred', 'dark'], ['glassred', 'light'], ['nightshift', 'dark'], ['nightshift', 'light'], ['unnamed', 'dark'], ['unnamed', 'light']]) for (const sd of ['music', 'market']) {
       await ev(([sk, tn, sd]) => { S.prefs.skin = sk; S.prefs.myTheme = null; S.prefs.theme = tn; S.storeSide = sd; save(); applyPrefs(); act('nav', { dataset: { view: 'store' } }); refresh(); }, [sk, tn, sd]); await sleep(1200);
       const c = await probe(); ok(c.on >= 3.5 && c.off >= 3.5, `switch labels are readable: ${sk} ${tn}, ${sd} side (active ${c.on.toFixed(1)}:1, other ${c.off.toFixed(1)}:1)`, c);
-      if (shots && sk === 'dk' && tn === 'dark') await w.screenshot({ path: path.join(shots, 'switch-' + sd + '-dark.png'), clip: { x: 600, y: 0, width: 600, height: 100 } });
+      if (shots && sk === 'classic' && tn === 'dark') await w.screenshot({ path: path.join(shots, 'switch-' + sd + '-dark.png'), clip: { x: 600, y: 0, width: 600, height: 100 } });
     }
-    await ev(() => { S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.storeSide = 'music'; save(); applyPrefs(); refresh(); }); await sleep(600);
+    await ev(() => { S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.storeSide = 'music'; save(); applyPrefs(); refresh(); }); await sleep(600);
     console.log('Overlap');
     for (const W of [1100, 1500]) for (const sd of ['music', 'market']) {
       await w.setViewportSize({ width: W, height: 900 }).catch(() => { }); await ev(sd => { S.storeSide = sd; act('nav', { dataset: { view: 'store' } }); refresh(); }, sd); await sleep(900);

@@ -33,7 +33,7 @@ function pngRaw(w, h) { const crcT = Array.from({ length: 256 }, (_, n) => { let
   const toasts = () => ev(() => window.__t.slice());
   try {
     const PNG = pngRaw(120, 120).toString('base64'), B64 = [440, 550].map(h => wav(h).toString('base64'));
-    await ev(([png, b64]) => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs();
+    await ev(([png, b64]) => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs();
       S.drwAuto = true; S.drwOpt = {}; S.drwSaved = 0; delete S.plan; window.__t = []; const t0 = window.toast; window.toast = m => { window.__t.push(String(m)); return t0(m); }; window.__puts = []; window.__libs = []; window.__rm = []; window.__tier = 'free';
       const blob = (s, type) => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type }); window.__png = png; window.__blob = blob;
       UI.acct = { signedIn: true, uid: 'tester1' }; S.cloud = { on: false, scope: 'all' };

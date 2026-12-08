@@ -1,6 +1,6 @@
 // Music Store for Artists (/artists): the website where an artist makes and edits their Music Store releases, sees sales, adds a vinyl, and Partners publish.
 // Sign in with the Compass account (Google, like /admin). The page only draws controls; every call is checked on the server (src/partner.js: creator or admin only).
-// Compass Movie theme: dark gunmetal (#06080c ground, #0f131a panels, #eef3fa text, #78bcff accent), chrome buttons with a silver main button, Arial; light mode is Movie's silver.
+// Look: dark gunmetal (#06080c ground, #0f131a panels, #eef3fa text, #78bcff accent), chrome buttons with a silver main button, Arial; light mode is silver.
 import { gifStillJS } from './gifstill.js'; // a GIF cover shows as a still here
 import { E2E_PAGE } from './e2e-page.js'; // window.CompassE2E: the PIN check value is made here in the browser; the PIN itself never leaves the page
 

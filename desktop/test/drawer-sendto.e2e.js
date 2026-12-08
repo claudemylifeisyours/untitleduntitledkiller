@@ -36,7 +36,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const ups = cid => ev(c => drwOf(col(c)).ups.map(u => ({ ...u })), cid);
   const marks = (sel) => ev(s => document.querySelectorAll('#cdrgrid ' + s).length, sel);
   try {
-    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs();
+    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs();
       delete S.plan; window.__t = []; const t0 = window.toast; window.toast = m => { window.__t.push(String(m)); return t0(m); }; window.__puts = []; window.__up = {}; window.__tier = 'artist';
       UI.acct = { signedIn: true, uid: 'tester1' }; S.cloud = { on: false, scope: 'all' };
       const paid = () => !/^(free|listener)$/.test(window.__tier), info = () => ({ bytes: 0, limit: 5e9, tier: window.__tier, drawerSync: paid() });

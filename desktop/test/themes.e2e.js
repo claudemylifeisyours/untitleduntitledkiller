@@ -1,6 +1,6 @@
-// Themes end-to-end test in the real Electron app: only the kept themes are listed (Movie, Crystal, Red Bitch, Green Dickhead, Unnamed Bitch, Pudding Cap, Soundboard, Classic),
-// with the right names and circular icons (Movie's is the sxteen ways Movie cover); a saved deleted theme (Chrome, Visualizer,
-// Aluminum, Space Cadet, Aero) moves to Movie after a reload; the sidebar shows "Alexis <n>"; every kept theme applies, light and dark, without errors.
+// Themes end-to-end test in the real Electron app: only the kept themes are listed (Crystal, Red Bitch, Green Dickhead, Unnamed Bitch, Pudding Cap, Soundboard, Tamed, Classic),
+// with the right names and circular icons; the old 'dk' style is cut (owner, 2026-12-07): Crystal is the default, and a saved 'dk' or deleted theme (Chrome,
+// Visualizer, Aluminum, Space Cadet, Aero) moves to Crystal after a reload; the sidebar shows "Alexis <n>"; every kept theme applies, light and dark, without errors.
 // Run (Linux):  xvfb-run -a node desktop/test/themes.e2e.js   (use a short TMPDIR, e.g. TMPDIR=/tmp/mt-th)
 // Env: ELECTRON, PLAYWRIGHT, SHOTS (folder for screenshots, optional). Build first: cd desktop && node make-page.js
 const path = require('path'), fs = require('fs');
@@ -15,25 +15,25 @@ const errs = [];
   await w.setViewportSize({ width: 1500, height: 900 }).catch(() => { }); await sleep(6000);
   const ev = (f, a) => w.evaluate(f, a);
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await w.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
-  const KEPT = ['Movie', 'Crystal', 'Red Bitch', 'Green Dickhead', 'Unnamed Bitch', 'Pudding Cap', 'Soundboard', 'Tamed', 'Classic'], GONE = ['chrome', 'visualizer', 'aluminum', 'cadet', 'aero'];
+  const KEPT = ['Crystal', 'Red Bitch', 'Green Dickhead', 'Unnamed Bitch', 'Pudding Cap', 'Soundboard', 'Tamed', 'Classic'], GONE = ['dk', 'chrome', 'visualizer', 'aluminum', 'cadet', 'aero'], SEAS = ['Winter', 'Spring', 'Summer', 'Halloween'], SEAS_ID = SEAS.map(n => n.toLowerCase()); /* seasonal themes show only in their dates */
   const round = sel => ev(s => [...document.querySelectorAll(s)].map(e => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); return { id: e.dataset.ic, br: cs.borderRadius, w: Math.round(r.width), h: Math.round(r.height), bg: cs.backgroundImage.slice(0, 40) }; }), sel);
   const isRound = x => x.w > 0 && x.w === x.h && (x.br === '50%' || parseFloat(x.br) >= x.w / 2);
   try {
-    await ev(() => { S.prefs.myThemes = []; S.prefs.myTheme = null; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.dkOverride = true; save(); applyPrefs(); });
+    await ev(() => { S.prefs.myThemes = []; S.prefs.myTheme = null; S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.prefs.dkOverride = true; save(); applyPrefs(); });
 
     console.log('The list');
-    ok(await ev(() => THEMES.map(t => t.name).join('|')) === KEPT.join('|'), 'THEMES holds only the kept themes, named right', await ev(() => THEMES.map(t => t.name)));
+    ok(await ev(() => THEMES.filter(t => !t.season).map(t => t.name).join('|')) === KEPT.join('|') && await ev(() => THEMES.filter(t => t.season).map(t => t.name).join('|')) === SEAS.join('|'), 'THEMES holds only the kept themes (plus the seasonal ones), named right', await ev(() => THEMES.map(t => t.name)));
     ok(await ev(g => !THEMES.some(t => g.includes(t.id)) && !LOOKS.some(l => g.includes(l)) && !PROF_SKINS.some(l => g.includes(l)), GONE), 'no deleted theme id is left in THEMES, LOOKS or the profile skins');
-    ok(await ev(() => defSkin()) === 'dk', 'the default theme is Movie');
+    ok(await ev(() => defSkin()) === 'crystal', 'the default theme is Crystal');
+    ok(await ev(() => !THEMES.some(t => t.id === 'dk' || /movie/i.test(t.name + ' ' + (t.how || '') + ' ' + (t.desc || '') + ' ' + (t.rel || ''))) && !SKINS().some(([k]) => k === 'dk') && !PROF_SKINS.includes('dk')), 'no Movie theme anywhere: not in THEMES, the picker list or the profile skins');
     await ev(() => openModal('themes')); await sleep(500);
-    const names = await ev(() => [...document.querySelectorAll('#modal .th-grid:not(.th-mine) .th-card > b')].map(e => e.textContent.trim()));
+    const names = (await ev(() => [...document.querySelectorAll('#modal .th-grid:not(.th-mine) .th-card > b')].map(e => e.textContent.trim()))).filter(n => !SEAS.includes(n));
     ok(names.join('|') === KEPT.join('|'), 'the Themes window lists only the kept themes', names);
-    let ics = await round('#modal .th-card .th-sw');
-    ok(ics.length === 9 && ics.every(isRound), 'every icon in the Themes window is a circle', ics);
-    const mv = ics.find(x => x.id === 'dk');
-    ok(mv && mv.bg.includes('data:image/jpeg'), 'Movie\'s icon is its cover picture (the sxteen ways Movie cover)', mv);
-    const oth = await ev(() => [...document.querySelectorAll('#modal .th-card .th-sw')].filter(e => e.dataset.ic !== 'dk').map(e => ({ id: e.dataset.ic, svg: !!e.querySelector('svg path, svg circle'), img: getComputedStyle(e).backgroundImage.includes('data:image') })));
-    ok(oth.length === 8 && oth.every(x => !x.img && x.svg), 'the others carry their own marks (placeholder brand marks for now), not the Movie cover', oth);
+    let ics = (await round('#modal .th-card .th-sw')).filter(x => !SEAS_ID.includes(x.id));
+    ok(ics.length === 8 && ics.every(isRound), 'every icon in the Themes window is a circle', ics);
+    ok(!ics.some(x => x.id === 'dk') && !(await ev(() => /movie/i.test(document.querySelector('#modal').textContent))), 'the Themes window has no Movie theme', ics.map(x => x.id));
+    const oth = await ev(S2 => [...document.querySelectorAll('#modal .th-card .th-sw')].filter(e => !S2.includes(e.dataset.ic)).map(e => ({ id: e.dataset.ic, svg: !!e.querySelector('svg path, svg circle'), img: getComputedStyle(e).backgroundImage.includes('data:image') })), SEAS_ID);
+    ok(oth.length === 8 && oth.every(x => !x.img && x.svg), 'every theme carries its own mark (placeholder brand marks for now), no cover picture', oth);
     await shot('picker-window'); await ev(() => closeModal()); await sleep(300);
 
     console.log('Settings, theme editor, first-run picker');
@@ -41,7 +41,7 @@ const errs = [];
     ics = await round('#main .th-pick .th-sw');
     ok(ics.length >= 4 && ics.every(isRound), 'Settings shows circular icons for the themes', ics);
     const sNames = await ev(() => [...document.querySelectorAll('#main .th-pick .pf-t b')].map(e => e.textContent.trim()));
-    ok(sNames.every(n => KEPT.includes(n)) && !sNames.some(n => /chrome|visualizer|aluminum|space cadet|aero/i.test(n)), 'and only kept names', sNames);
+    ok(sNames.every(n => KEPT.includes(n) || SEAS.includes(n)) && !sNames.some(n => /chrome|visualizer|aluminum|space cadet|aero/i.test(n)), 'and only kept names', sNames);
     ok(await ev(() => [...document.querySelectorAll('#main .th-pick .pf-t b')].every(b => b.scrollWidth <= b.clientWidth + 1 && getComputedStyle(b).textOverflow !== 'ellipsis')), 'every theme name in Settings shows in full (no ellipsis)');
     await shot('settings-themes');
     await w.locator('#main [data-act="te-open"]').click(); await sleep(700);
@@ -49,8 +49,8 @@ const errs = [];
     ok(ics.length >= 4 && ics.every(isRound), 'the theme editor\'s Built on picker has circular icons', ics);
     await w.locator('#main [data-act="te-back"]').click(); await sleep(400);
     const ob = await ev(() => { const P = S.prefs; const keep = P.skin; P.skin = undefined; const h = OB_STEPS[0].body(); P.skin = keep; const d = document.createElement('div'); d.innerHTML = h; return { on: [...d.querySelectorAll('.pf-t.on')].map(b => b.dataset.k), all: [...d.querySelectorAll('.pf-t b')].map(b => b.textContent), round: d.querySelectorAll('.pf-t .th-sw').length }; });
-    ok(ob.all.every(n => KEPT.includes(n)) && ob.round === ob.all.length, 'the first-run picker lists only kept themes, each with an icon', ob);
-    ok(ob.on.length === 1 && ob.on[0] === 'dk' || (ob.on.length === 0 && await ev(() => !themeOwned('dk'))), 'the first-run picker defaults to Movie', ob);
+    ok(ob.all.every(n => KEPT.includes(n) || SEAS.includes(n)) && ob.round === ob.all.length, 'the first-run picker lists only kept themes, each with an icon', ob);
+    ok(ob.on.length === 1 && ob.on[0] === 'crystal' && !ob.all.some(n => /movie/i.test(n)), 'the first-run picker defaults to Crystal and has no Movie', ob);
 
     console.log('The version label');
     ok(await ev(() => verLabel('2.0.133')) === 'Alpha 0.2.133' && await ev(() => verLabel('v2.0.7')) === 'Alpha 0.2.7', 'verLabel maps 2.0.<n> to Alpha 0.2.<n>');
@@ -69,10 +69,10 @@ const errs = [];
     ok(await ev(() => changelogHTML(CHANGELOG.slice(0, 3), null).includes('Alpha 0.2.')), 'the changelog headings use the Alpha label');
 
     console.log('Every kept theme applies, light and dark');
-    for (const id of await ev(() => THEMES.map(t => t.id))) for (const tone of ['dark', 'light']) {
+    for (const id of await ev(() => THEMES.filter(t => themeOwned(t.id)).map(t => t.id))) for (const tone of ['dark', 'light']) {
       const r = await ev(([id, tone]) => { S.prefs.skin = id; S.prefs.myTheme = null; S.prefs.theme = tone; S.prefs.btn3d = null; S.prefs.artShadow = null; save(); applyPrefs(); refresh();
         const h = document.documentElement, cs = n => getComputedStyle(document.querySelector(n)); return { skin: curSkin(), tone: h.dataset.tone, look: h.getAttribute('data-look'), side: cs('#side').backgroundColor !== 'rgba(0, 0, 0, 0)' || cs('#side').backgroundImage !== 'none', bar: !!document.querySelector('#bar'), ink: getComputedStyle(h).getPropertyValue('--ink').trim() }; }, [id, tone]);
-      ok(r.skin === id && r.tone === tone && r.side && r.bar && !!r.ink && (id === 'dk' || id === 'classic' || id === 'crystal' ? !r.look : r.look === id), `${id} ${tone} applies`, r);
+      ok(r.skin === id && r.tone === tone && r.side && r.bar && !!r.ink && (id === 'classic' || id === 'crystal' ? !r.look : r.look === id), `${id} ${tone} applies`, r);
       if (id === 'unnamed' && tone === 'dark') { await ev(() => act('nav', { dataset: { view: 'library' } })); await sleep(700); await shot('unnamed-bitch-dark'); }
     }
 
@@ -94,7 +94,7 @@ const errs = [];
     const pc = await round('#modal .th-card .th-sw[data-ic="pudding"], #modal .th-card .th-sw[data-ic="soundboard"]');
     ok(pc.length === 2 && pc.every(isRound), 'Pudding Cap and Soundboard are listed with circular icons', pc);
     ok(await ev(() => { const e = document.querySelector('#modal .th-sw[data-ic="pudding"]'); return !!e.querySelector('.pd-cap') && !!e.querySelector('.pd-base') && !!e.querySelector('svg.logo'); }), 'the Pudding Cap icon is a keycap with the Compass logo on top');
-    ok(await ev(() => THEMES.find(t => t.id === 'pudding').sounds === 'pudding' && THEMES.find(t => t.id === 'soundboard').sounds === 'phone' && !THEMES.find(t => t.id === 'dk').sounds), 'themes carry a sounds field (Pudding Cap, Soundboard); the others have none');
+    ok(await ev(() => THEMES.find(t => t.id === 'pudding').sounds === 'pudding' && THEMES.find(t => t.id === 'soundboard').sounds === 'phone' && !THEMES.find(t => t.id === 'crystal').sounds), 'themes carry a sounds field (Pudding Cap, Soundboard); the others have none');
     await ev(() => closeModal()); await sleep(300);
     for (const tone of ['dark', 'light']) {
       const r = await ev(tone => { S.prefs.skin = 'pudding'; S.prefs.myTheme = null; S.prefs.theme = tone; S.prefs.btn3d = null; S.prefs.artShadow = null; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } });
@@ -134,25 +134,28 @@ const errs = [];
     ok(got.length === 0, 'Buttons switch off: no theme sounds', got);
     await ev(() => { S.prefs.sndOff = {}; S.playing = true; }); got = await press('#side .navbtn');
     ok(got.length === 0, 'quiet while music plays (as with every sound)', got);
-    await ev(() => { S.playing = false; S.prefs.skin = 'dk'; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } }); }); await sleep(600);
+    await ev(() => { S.playing = false; S.prefs.skin = 'crystal'; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } }); }); await sleep(600);
     got = await press('#side .navbtn');
-    ok(got.length === 0, 'in another theme (Movie) the theme sound hook is not used', got);
+    ok(got.length === 0, 'in another theme (Crystal) the theme sound hook is not used', got);
     await ev(() => { S.prefs.skin = 'soundboard'; save(); applyPrefs(); refresh(); act('nav', { dataset: { view: 'settings' } }); }); await sleep(600);
     got = await press('#side .navbtn');
     ok(got.length >= 1 && !got.includes('release'), 'Soundboard (telephone): a soft dial click, no release sound', got);
     ok(await ev(() => { const ac = new (window.AudioContext || window.webkitAudioContext)(); const out = ac.createGain(); const set = THEME_SOUNDS.pudding; let n = 0; const o = ac.createBufferSource.bind(ac); ac.createBufferSource = () => { n++; return o(); }; window.sndThemed = window.__tsOrig; S.prefs.skin = 'pudding'; const okk = ['click', 'tick', 'switch-on', 'switch-off', 'play', 'pause', 'skip', 'release'].every(id => { n = 0; set[id](ac, ac.currentTime, out); return n >= 1; }); return okk; }), 'the Pudding Cap press and release are synthesised from noise bursts and a thump (no audio files)');
-    await ev(() => { window.sndThemed = window.__tsOrig; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.btn3d = null; save(); applyPrefs(); });
+    await ev(() => { window.sndThemed = window.__tsOrig; S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.prefs.btn3d = null; save(); applyPrefs(); });
 
     console.log('Migration of a deleted theme');
-    for (const g of ['chrome', 'aero']) {
-      await ev(g => { S.prefs.myThemes = [{ id: 'mt1', name: 'Mine', base: g, dark: {}, light: {} }]; S.prefs.myTheme = null; S.prefs.skin = g; S.prefs.theme = 'dark'; const c = S.cols.find(x => !isFolder(x)); if (c) c.look = { ...(c.look || {}), skin: 'chrome' }; save(); }, g); await sleep(1800);
+    for (const g of ['dk', 'chrome', 'aero']) {
+      await ev(g => { S.prefs.myThemes = [{ id: 'mt1', name: 'Mine', base: g, dark: {}, light: {} }]; S.prefs.myTheme = null; S.prefs.skin = g; S.prefs.btn3d = true; S.prefs.artShadow = true; S.prefs.look = { skin: g }; S.prefs.theme = 'dark'; const c = S.cols.find(x => !isFolder(x)); if (c) c.look = { ...(c.look || {}), skin: g }; save(); }, g); await sleep(1800);
       await w.reload(); await sleep(6000);
-      const m = await ev(() => ({ skin: S.prefs.skin, cur: curSkin(), base: (S.prefs.myThemes || []).map(t => t.base)[0], dskin: document.documentElement.getAttribute('data-skin'), look: document.documentElement.getAttribute('data-look'), pskin: (S.cols.find(x => x.look && x.look.skin) || { look: {} }).look.skin }));
-      ok(m.skin === 'dk' && m.cur === 'dk' && m.base === 'dk' && m.dskin === 'dk' && !m.look && (!m.pskin || m.pskin === 'dk'), `a saved "${g}" theme moves to Movie after a reload`, m);
+      const m = await ev(() => ({ skin: S.prefs.skin, cur: curSkin(), base: (S.prefs.myThemes || []).map(t => t.base)[0], dskin: document.documentElement.getAttribute('data-skin'), crystal: document.documentElement.hasAttribute('data-crystal'), look: document.documentElement.getAttribute('data-look'), plook: (S.prefs.look || {}).skin, btn3d: S.prefs.btn3d, artShadow: S.prefs.artShadow, pskin: (S.cols.find(x => x.look && x.look.skin) || { look: {} }).look.skin }));
+      ok(m.skin === 'crystal' && m.cur === 'crystal' && m.base === 'crystal' && m.dskin === 'dk' && m.crystal && !m.look && m.plook === 'crystal' && (!m.pskin || m.pskin === 'crystal'), `a saved "${g}" theme moves to Crystal after a reload`, m);
+      ok(m.btn3d == null && m.artShadow == null, `and gets Crystal's own defaults for 3D buttons and the cover shadow`, m);
     }
     await ev(() => { S.prefs.skin = 'crystal'; S.prefs.myThemes = []; save(); }); await sleep(1800); await w.reload(); await sleep(6000);
     ok(await ev(() => S.prefs.skin === 'crystal' && curSkin() === 'crystal' && document.documentElement.hasAttribute('data-crystal')), 'Crystal is kept: a saved Crystal stays Crystal after a reload');
-    ok(await ev(() => { S.prefs.skin = 'aluminum'; const r = curSkin(); S.prefs.skin = 'dk'; return r; }) === 'dk', 'and a deleted id never gives a broken look even before it is migrated');
+    ok(await ev(() => { const out = []; for (const g of ['aluminum', 'dk']) { S.prefs.skin = g; out.push(curSkin()); } S.prefs.skin = 'crystal'; return out.join(); }) === 'crystal,crystal', 'and a deleted id (dk too) never gives a broken look even before it is migrated');
+    ok(await ev(() => { const c = S.cols.find(x => !isFolder(x)); if (!c) return true; const keep = c.look, kv = S.view, kc = S.colId, ko = S.prefs.dkOverride; c.look = { skin: 'dk' }; S.prefs.dkOverride = false; S.view = 'collection'; S.colId = c.id; const r = curSkin(); c.look = keep; S.view = kv; S.colId = kc; S.prefs.dkOverride = ko; return r === 'crystal'; }), 'a project that still carries the old dk look (say from a synced device) shows Crystal');
+    ok(await ev(() => { const out = []; for (const g of ['crystal', 'classic', 'tamed']) { S.prefs.skin = g; applyPrefs(); out.push(plugThemeSnap().skin, themeOut().skin); } S.prefs.skin = 'crystal'; applyPrefs(); return !out.some(k => k === 'movie' || k === 'dk'); }), 'the soundboard and the phone are never sent "movie" or "dk"');
     await ev(() => { S.prefs.myThemes = []; save(); });
   } catch (e) { fails++; console.log('  FAIL (error) ' + (e.stack || e)); }
   ok(errs.length === 0, 'no page errors', errs);

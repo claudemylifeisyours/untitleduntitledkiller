@@ -25,7 +25,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
     const P = await ev(async b64 => { const blob = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type: 'audio/wav' }), out = {};
       const mk = async (c, t, s) => { const f = new File([blob(s)], t + '.wav', { type: 'audio/wav' }), tr = newTrack(f, t); tr.dur = 20; await DB.put(tr.id, f); srcs[tr.id] = URL.createObjectURL(f); S.tracks.push(tr); c.tracks.push(tr.id); out[t] = tr.id; };
       const a = newProject('Night Drive'); a.artists = ['June']; await mk(a, 'Intro', b64[0]); await mk(a, 'Second Song', b64[1]); await mk(a, 'City Lights', b64[2]); const b = newProject('Bonus Disc'); b.artists = ['June']; await mk(b, 'Alt Take', b64[2]); await mk(b, 'B Side', b64[0]);
-      S.cols.unshift(a, b); out.a = a.id; out.b = b.id; S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = true; S.prefs.reduceMotion = false; delete S.prefs.npMode; delete S.prefs.dwCard; S.cd.lock = false; applyPrefs(); save(); S.view = 'library'; refresh(); return out; }, B64);
+      S.cols.unshift(a, b); out.a = a.id; out.b = b.id; S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.prefs.island = true; S.prefs.reduceMotion = false; delete S.prefs.npMode; delete S.prefs.dwCard; S.cd.lock = false; applyPrefs(); save(); S.view = 'library'; refresh(); return out; }, B64);
     await sleep(800);
     await ev(async P => { UI.playColId = P.a; S.queue = []; const c = col(P.a); playTrack(c.tracks[1], c.tracks.slice()); await new Promise(r => setTimeout(r, 900)); }, P);
     await ev(() => dwExp(true)); await sleep(700);

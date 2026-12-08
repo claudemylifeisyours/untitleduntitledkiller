@@ -18,7 +18,7 @@ const errs = [];
   const ctxLabels = () => ev(() => [...document.querySelectorAll('#ctx .ctx-i span:not(.ctx-ic)')].map(e => e.textContent));
   try {
     const P = await ev(async () => {
-      try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'bottom'; S.prefs.island = false; S.cd.lock = false;
+      try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'bottom'; S.prefs.island = false; S.cd.lock = false;
       const mk = async (title, i) => { const t = newTrack(null, title, 'Tom Ray', { ext: 'mp3', status: 'demo', dur: 120 + i, added: Date.now() - i * 6e4, file: false }); await DB.put(t.id, new Blob(['audio ' + title], { type: 'audio/mpeg' })); return t; };
       const a = await mk('Song A', 1), b = await mk('Song B', 2); await DB.put('vv9', new Blob(['v'], { type: 'audio/mpeg' })); b.versions = [{ id: 'vv9', name: 'Radio edit', dur: 100, added: 5 }];
       const c = newProject('Round Two'); c.tracks = [a.id, b.id]; S.tracks.push(a, b); S.cols.push(c); save(); S.view = 'library'; refresh();

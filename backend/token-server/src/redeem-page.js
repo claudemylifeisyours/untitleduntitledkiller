@@ -1,5 +1,5 @@
 // The page a code-pack QR opens: /redeem?code=ABCD-EFGH-JKLM. Sign in with the Compass account, press Redeem, and the copy goes into the library.
-// Compass Movie theme (dark gunmetal, #78bcff accent, chrome buttons, Arial); light mode is Movie's silver.
+// Look: dark gunmetal, #78bcff accent, chrome buttons, Arial; light mode is silver.
 const CSS = String.raw`
 :root { --bg: #06080c; --panel: #0f131a; --panel2: #151b25; --line: #2a3340; --ink: #eef3fa; --ink2: #b9c4d3; --ink3: #8d9aac; --acc: #78bcff; --bad: #ff8b8b; --ok: #6fe0a0; --btn1: #3a4352; --btn2: #1d232e; --btnl: #5a6577; --btnk: #eef3fa; --pb1: #f4f7fb; --pb2: #aab4c2; --pbk: #0b0f16; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #dfe3e9; --panel: #f3f5f8; --panel2: #e6e9ee; --line: #b5bdc9; --ink: #10151d; --ink2: #3a4452; --ink3: #5d6878; --acc: #0b5fc4; --bad: #b3261e; --ok: #11713f; --btn1: #fbfcfd; --btn2: #c4cad3; --btnl: #8f99a8; --btnk: #10151d; --pb1: #5f6b7c; --pb2: #2c3440; --pbk: #ffffff; } }

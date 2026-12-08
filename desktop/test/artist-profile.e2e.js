@@ -28,7 +28,7 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
   const ev = (f, a) => w.evaluate(f, a);
   await ev(() => featuresLoad()); await sleep(500);
   const size = async (wd, ht) => { await w.setViewportSize({ width: wd, height: ht }); await sleep(350); };
-  const tone = async t => { await ev(t => { S.prefs.skin = 'dk'; S.prefs.theme = t; applyPrefs(); refresh(); if (UI.modal && UI.modal.kind === 'profile') pfPaint(); }, t); await sleep(500); };
+  const tone = async t => { await ev(t => { S.prefs.skin = 'crystal'; S.prefs.theme = t; applyPrefs(); refresh(); if (UI.modal && UI.modal.kind === 'profile') pfPaint(); }, t); await sleep(500); };
   const shot = async (n, sizes = [[1500, 900]], tones = ['dark']) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); for (const t of tones) { await tone(t); for (const [a, b] of sizes) { await size(a, b); await sleep(250); await w.screenshot({ path: SHOTS + n + '-' + a + '-' + t + '.png' }); } } await size(1500, 900); await tone('dark'); };
   const ALL = [[1500, 900], [1100, 700]], BOTH = ['dark', 'light'];
   // pictures to upload, drawn in the page: a wide stage photo (hero), a CD Player background, a header and a face
@@ -43,7 +43,7 @@ let fails = 0, passes = 0; const ok = (c, what, info) => { if (c) { passes++; co
     const ART = NET && local('artist.json') ? JSON.parse(local('artist.json')) : await ev(async () => (await fetch(STORE_API + '/v1/artist/sxteenways')).json());
     // ---------- the stand-in Compass server ----------
     await ev(ART => { const now = Date.now(), YEAR = 365 * 864e5;
-      const me = { uid: 'u9', handle: 'idris', name: 'Idris', bio: 'Listening to everything.', location: 'Atlanta', website: 'https://idris.example.com', joined: Date.UTC(2026, 9, 2), roles: ['listener'], avatar: null, banner: null, verified: false, counts: { followers: 12, following: 3, releases: 0, collection: 2 }, artist: '', artist_on: false, artist_next: null, skin: 'dk', tone: null };
+      const me = { uid: 'u9', handle: 'idris', name: 'Idris', bio: 'Listening to everything.', location: 'Atlanta', website: 'https://idris.example.com', joined: Date.UTC(2026, 9, 2), roles: ['listener'], avatar: null, banner: null, verified: false, counts: { followers: 12, following: 3, releases: 0, collection: 2 }, artist: '', artist_on: false, artist_next: null, skin: 'crystal', tone: null };
       const sx = { uid: 'a1', handle: 'sxteenways', name: 'sxteen ways', bio: 'Rapper and producer from the east side.\nMovie out now.', location: 'Detroit, MI', website: 'https://sxteenways.com', joined: Date.UTC(2026, 7, 1), roles: ['artist', 'producer'], avatar: null, banner: null, verified: true, counts: { followers: 1288, following: 41, releases: 2, collection: 4 }, artist: 'sxteen ways', artist_on: true, artist_next: null };
       const art = { artist_on: true, artist: 'sxteen ways', artist_next: null, page: JSON.parse(JSON.stringify(ART.page)), hero: null, cdbg: null, bio: 'Artist bio: Movie out now.', location: 'Detroit, MI', website: 'https://sxteenways.com', instagram: 'sxteen.art', tiktok: '', avatar: null };
       const follows = new Set(), calls = [];
