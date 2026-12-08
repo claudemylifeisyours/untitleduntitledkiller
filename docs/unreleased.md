@@ -41,6 +41,6 @@ On release, move them into the page's `CHANGELOG` under the new version and empt
 - Alexis 0.2: keybinds. Settings › Keybinds lists every shortcut: click one and press the new keys. A key that another shortcut already uses asks first. Reset one, or Reset all. No shortcut fires while you type.
 - Alexis 0.2: the Enter key never plays or pauses anything, anywhere. In the Library, Enter on selected songs no longer starts them, and Enter on a focused play, pause, next, previous, repeat or shuffle button does nothing (Space or a click still works).
 - Alexis 0.2: Settings › Notifications can hide the Notifications tab in the Library.
-- Alexis 0.2: Credits, in Settings › About.
+- Alexis 0.2: Credits, in Settings › About: truly tamed, Kid Scarz, Robert Wade (Sxteen Ways), Gizmo, The GM and Cosmo, with a shout-out to Jesse and Milo.
 - Alexis 0.2: alternate versions you move or link on another device now sync. Before, the server refused a batch of changes that held one.
 - Alexis 0.2: the Movie theme is gone, in Compass Music Player on your computer, on the web and on your phone. If you used it, you're on Crystal now, which is the default for everyone. The album Movie by sxteen ways stays in your library.
