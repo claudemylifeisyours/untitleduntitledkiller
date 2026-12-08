@@ -15,10 +15,10 @@ struct SongsList: View {
     @State private var folder: String?
     @State private var naming: (id: String?, name: String)?
 
-    private var songs: [Track] {
+    private func songs(_ H: [String: Col]) -> [Track] {
         var L = tab == "all" ? lib.cloud.tracks.sorted { $0.added > $1.added } : lib.undesignated
         if tab != "all", let f = lib.cloud.cutDirs.first(where: { $0.id == folder }) { let k = Set(f.ids); L = L.filter { k.contains($0.id) } }
-        return query.isEmpty ? L : L.filter { Search.hit(query, $0.title, $0.artist, home($0)?.name ?? "") }
+        return query.isEmpty ? L : L.filter { Search.hit(query, $0.title, $0.artist, H[$0.id]?.name ?? "") }
     }
     /// The folder chips: All, each folder (hold: Rename, Delete), and New folder.
     @ViewBuilder private var folderChips: some View {
@@ -52,8 +52,9 @@ struct SongsList: View {
     @MainActor private func items(_ L: [Track]) async -> [QueueItem] {
         var arts: [String: URL] = [:]
         var out: [QueueItem] = []
+        let H = Search.homes(lib.cloud.cols)
         for tr in L {
-            let c = home(tr)
+            let c = H[tr.id]
             var art: URL? = nil
             if let c {
                 if let u = arts[c.id] { art = u } else if let u = await lib.coverURL(c) { arts[c.id] = u; art = u }
@@ -64,6 +65,7 @@ struct SongsList: View {
     }
 
     var body: some View {
+        let H = Search.homes(lib.cloud.cols)
         VStack(alignment: .leading, spacing: 12) {
             Picker("Songs", selection: $tab) {
                 Text("Undesignated · \(lib.undesignated.count)").tag("undes")
@@ -73,7 +75,7 @@ struct SongsList: View {
             Text(tab == "all" ? "Newest first." : "Not on any project's tracklist.")
                 .font(.compass(14)).foregroundStyle(t.ink3)
             if tab != "all" && (!lib.guest || !lib.cloud.cutDirs.isEmpty) { folderChips }
-            let L = songs
+            let L = songs(H)
             LazyVStack(spacing: 0) {
                 ForEach(Array(L.enumerated()), id: \.element.id) { i, tr in
                     HStack(spacing: 12) {
@@ -82,7 +84,7 @@ struct SongsList: View {
                                 Image(systemName: "play.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(t.ink3).frame(width: 28)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(tr.title.isEmpty ? "Untitled" : tr.title).font(.compass(17, .bold)).foregroundStyle(t.ink).lineLimit(1)
-                                    Text([tr.artist, home(tr)?.name ?? "Library only"].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    Text([tr.artist, H[tr.id]?.name ?? "Library only"].filter { !$0.isEmpty }.joined(separator: " · "))
                                         .font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
@@ -97,7 +99,7 @@ struct SongsList: View {
                         Button { Task { @MainActor in Player.shared.addToQueue(await items([tr])) } } label: { Label("Add to queue", systemImage: "text.badge.plus") }
                         Button { Task { exportURL = await FileExport.song(tr) } } label: { Label("Export", systemImage: "square.and.arrow.up.on.square") }
                         if !lib.guest {
-                            Button { Task { try? await lib.songToProject(tr, from: home(tr)) } } label: { Label("Make it a project", systemImage: "square.stack.3d.up") }
+                            Button { Task { try? await lib.songToProject(tr, from: H[tr.id]) } } label: { Label("Make it a project", systemImage: "square.stack.3d.up") }
                         }
                         Button { menuFor = tr } label: { Label("More…", systemImage: "ellipsis.circle") }
                     }

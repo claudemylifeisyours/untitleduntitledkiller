@@ -10,6 +10,14 @@ enum Search {
         let hay = fields.joined(separator: " ")
         return words.allSatisfy { hay.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
+    /// Each song's project (the first that lists it), built once per screen draw instead of searched for every song.
+    static func homes(_ cols: [Col]) -> [String: Col] {
+        var m: [String: Col] = [:]
+        for c in cols where !c.isFolder {
+            for id in c.tracks + c.cuts + c.inst where m[id] == nil { m[id] = c }
+        }
+        return m
+    }
 }
 
 /// The round search key (a magnifier), smaller than the page's main keys.
@@ -66,10 +74,9 @@ struct LibrarySearch: View {
     private var albums: [Col] { lib.localAlbums.filter { Search.hit(q, $0.name, $0.artistLine) } }
     private var owned: [Owned] { lib.owned.filter { Search.hit(q, $0.title, $0.artist) } }
     private var songs: [Track] { Array(lib.cloud.tracks.filter { Search.hit(q, $0.title, $0.artist) }.prefix(60)) }
-    private func home(_ tr: Track) -> Col? { lib.cloud.cols.first { !$0.isFolder && ($0.tracks + $0.cuts + $0.inst).contains(tr.id) } }
 
     var body: some View {
-        let P = projects, A = albums, O = owned, S = songs
+        let P = projects, A = albums, O = owned, S = songs, H = Search.homes(lib.cloud.cols)
         LazyVStack(alignment: .leading, spacing: 0) {
             if !P.isEmpty { head("Projects") }
             ForEach(P) { c in row(c.name, c.isCollab ? "Collaboration" + (c.artistLine.isEmpty ? "" : " · " + c.artistLine) : c.artistLine, icon: c.isCollab ? "person.2" : "square.stack.3d.up") { go(.col(c.id)) } }
@@ -78,9 +85,9 @@ struct LibrarySearch: View {
             ForEach(A) { c in row(c.name, c.artistLine, icon: "opticaldisc") { go(.col(c.id)) } }
             if !S.isEmpty { head("Songs") }
             ForEach(S) { tr in
-                row(tr.title.isEmpty ? "Untitled" : tr.title, [tr.artist, home(tr)?.name ?? "Library only"].filter { !$0.isEmpty }.joined(separator: " · "), icon: "music.note") {
+                row(tr.title.isEmpty ? "Untitled" : tr.title, [tr.artist, H[tr.id]?.name ?? "Library only"].filter { !$0.isEmpty }.joined(separator: " · "), icon: "music.note") {
                     // with its project's cover, so the player and the lock screen show it
-                    let c = home(tr)
+                    let c = H[tr.id]
                     Task { @MainActor in
                         var art: URL? = nil
                         if let c { art = await lib.coverURL(c) }
