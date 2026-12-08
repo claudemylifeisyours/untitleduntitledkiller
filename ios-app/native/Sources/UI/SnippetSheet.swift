@@ -57,10 +57,12 @@ struct SnippetSheet: View {
                         }
                     }.frame(maxHeight: .infinity)
                     RoundedRectangle(cornerRadius: 6).stroke(t.accent, lineWidth: 2).frame(width: max(4, x1 - x0)).offset(x: x0)
-                    handle.offset(x: x0 - 11).gesture(DragGesture().onChanged { v in a = min(max(0, v.location.x / w * dur), b - Self.minLen) })
-                    handle.offset(x: x1 - 11).gesture(DragGesture().onChanged { v in b = max(min(dur, v.location.x / w * dur), a + Self.minLen) })
+                    // measured in the waveform's space (in the handle's own, which moves with it, the drag jumped)
+                    grip.offset(x: x0 - 22).gesture(DragGesture(coordinateSpace: .named("snip")).onChanged { v in a = min(max(0, v.location.x / w * dur), b - Self.minLen) })
+                    grip.offset(x: x1 - 22).gesture(DragGesture(coordinateSpace: .named("snip")).onChanged { v in b = max(min(dur, v.location.x / w * dur), a + Self.minLen) })
                 }
                 .contentShape(Rectangle())
+                .coordinateSpace(name: "snip")
             }
             .frame(height: 90).padding(.horizontal, 22)
             HStack {
@@ -82,6 +84,8 @@ struct SnippetSheet: View {
     private var handle: some View {
         Capsule().fill(t.ink).frame(width: 22, height: 96).overlay(Capsule().fill(t.bg).frame(width: 4, height: 30)).shadow(radius: 2)
     }
+    /// The handle with a 44 pt wide touch area around it.
+    private var grip: some View { handle.frame(width: 44).contentShape(Rectangle()) }
 
     // MARK: the link
 
