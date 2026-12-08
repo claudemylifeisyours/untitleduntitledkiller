@@ -29,8 +29,8 @@ struct TrackMenuScreen: View {
                 Text(tr.title).foregroundStyle(t.ink).lineLimit(1)
             }.font(.compass(16, .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
             MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, lyrics", chevron: true) { details = true }])
-            fold("ver", "Versions", count: tr.versions.count + 1, word: "version") {
-                MenuGroup(rows: [MenuRow(sym: "waveform", title: "Choose, rename or delete versions", chevron: true) { versions = true }], divider: false)
+            fold("ver", "Versions / Replace Track", count: tr.versions.count + 1, word: "version") {
+                MenuGroup(rows: [MenuRow(sym: "waveform", title: "Replace, choose, rename or delete versions", chevron: true) { versions = true }], divider: false)
             }
             fold("prj", "Project files", count: tr.daw == nil ? 0 : 1, word: "file") {
                 if let d = tr.daw {

@@ -108,7 +108,6 @@ struct TrackMenu: View {
     @State private var name = ""
     @State private var editingTitle = false
     @FocusState private var titleFocus: Bool
-    @State private var replace = false
     @State private var exportURL: URL?
     @State private var busy: String?
     @State private var status = false
@@ -158,19 +157,18 @@ struct TrackMenu: View {
         return r
     }
 
-    /// The desktop's first block: Play, Rename, Add to queue (Play next beside it), Track Menu, the DAW, the source,
-    /// Versions; then Download (iOS only).
+    /// The desktop's first block: Play, Rename, Play next, Track Menu, the DAW, the source, Versions / Replace Track;
+    /// then Download (iOS only). No Add to queue (owner, Dec 8).
     private var firstRows: [MenuRow] {
         var r: [MenuRow] = [MenuRow(sym: "play.fill", title: "Play") { Player.shared.play([item]); dismiss() }]
         if !lib.guest { r.append(MenuRow(sym: "pencil", title: "Rename") { name = tr.title; editingTitle = true; titleFocus = true }) }
-        r.append(MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([item]); dismiss() })
         r.append(MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() })
         // the desktop's Track Menu… (owner, Dec 7): the song's own screen of folders
         r.append(MenuRow(sym: "folder", title: "Track Menu…", chevron: true) { trackScreen = true })
         r += dawRows
         if let s = tr.src { r.append(MenuRow(sym: "link", title: "Open on \(s.name)") { if let u = URL(string: s.url) { UIApplication.shared.open(u) } }) }
         let vCount: String? = tr.versions.isEmpty ? nil : String(tr.versions.count + 1)
-        r.append(MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: vCount, chevron: true) { versions = true })
+        r.append(MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions / Replace Track", note: vCount, chevron: true) { versions = true })
         return r + downloadRows
     }
     private var tr: Track { lib.track(track.id) ?? track }
@@ -208,10 +206,8 @@ struct TrackMenu: View {
             MenuGroup(rows: firstRows)
             MenuGroup(rows: compactRows, divider: moreOpen)
             if moreOpen {
-                MenuGroup(rows: [
-                    MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
-                    ] + (lib.guest ? [] : makeProjectRows)
-                    , divider: false)
+                // Replace audio lives in Versions / Replace Track now (owner, Dec 8)
+                if !lib.guest { MenuGroup(rows: makeProjectRows, divider: false) }
             }
         }
         .presentationDetents([.fraction(0.7), .large], selection: $detent)
@@ -249,7 +245,6 @@ struct TrackMenu: View {
             guard let c = col else { return }
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load(); dismiss() } }.compassSheet() }
         .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
-        .fileImporter(isPresented: $replace, allowedContentTypes: [.audio, .movie]) { r in if case .success(let u) = r { replaceAudio(u) } }
         .alert("Rename", isPresented: $renaming) {
             TextField("Title", text: $name)
             Button("Save") { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { Task { await lib.apply(["op": "renameTrack", "trackId": tr.id, "title": n]) } } }
@@ -365,17 +360,6 @@ struct TrackMenu: View {
             catch { busy = error.localizedDescription }
         }
     }
-    private func replaceAudio(_ picked: URL) {
-        Task {
-            busy = lib.guest ? "Saving the new version…" : "Uploading the new version…"
-            do {
-                let f = try ImportedFile.copy(picked)
-                let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
-                try await lib.addVersion(of: tr, file: f, name: "Replaced " + Date().formatted(date: .abbreviated, time: .omitted), dur: d)
-                busy = "It was added as a new version."
-            } catch { busy = error.localizedDescription }
-        }
-    }
 }
 
 func safeName(_ s: String) -> String { String(s.map { "/\\:*?\"<>|".contains($0) ? "_" : $0 }).trimmingCharacters(in: .whitespaces) }
@@ -445,9 +429,12 @@ struct TrackDetails: View {
     }
 }
 
-/// Every version of a song, newest first; the one that plays is ticked.
+/// Every version of a song, newest first; the one that plays is ticked. Replace Track (owner, Dec 8: the menu's old
+/// Replace audio): the picked file is added as the newest version and plays; the one before stays in the list.
 struct VersionsView: View {
     var track: Track
+    @State private var picking = false
+    @State private var busy: String?
     @State private var vRename = false
     @State private var vName = ""
     @State private var vDelete = false
@@ -456,7 +443,9 @@ struct VersionsView: View {
     private var tr: Track { lib.track(track.id) ?? track }
     var body: some View {
         CompassSheet {
-            Text("Versions").font(.compass(24, .heavy)).frame(maxWidth: .infinity, alignment: .leading)
+            Text("Versions / Replace Track").font(.compass(24, .heavy)).frame(maxWidth: .infinity, alignment: .leading)
+            MenuGroup(rows: [MenuRow(sym: "waveform.badge.plus", title: "Replace Track", note: "Upload a new version") { picking = true }])
+            if let b = busy { Text(b).font(.compass(14)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 6) }
             let active = tr.fileKey
             MenuGroup(rows: tr.versions.reversed().map { v in
                 MenuRow(sym: v.id == active ? "checkmark.circle.fill" : "circle", title: v.name ?? "Version", note: v.added.map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .omitted) }, key: v.id) {
@@ -477,7 +466,20 @@ struct VersionsView: View {
                         Button("Delete version", role: .destructive) { Task { await lib.apply(["op": "deleteVersion", "trackId": tr.id, "versionId": v.id]); await lib.load() } }
                     } message: { Text("The original and the other versions stay.") }
             }
-        }.presentationDetents([.medium, .large])
+        }
+        .presentationDetents([.medium, .large])
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie]) { r in if case .success(let u) = r { replace(u) } }
+    }
+    private func replace(_ picked: URL) {
+        Task {
+            busy = lib.guest ? "Saving the new version…" : "Uploading the new version…"
+            do {
+                let f = try ImportedFile.copy(picked)
+                let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
+                try await lib.addVersion(of: tr, file: f, name: "Version \(tr.versions.count + 2)", dur: d)
+                busy = "The new version plays now. The earlier ones are below."
+            } catch { busy = error.localizedDescription }
+        }
     }
 }
 
