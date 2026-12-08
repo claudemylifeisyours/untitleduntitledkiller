@@ -46,6 +46,14 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     c.mine = true; S.cols.push(c); save(); S.view = 'collection'; S.colId = c.id; refresh(); return c.id; }, [wav(440).toString('base64')]);
   const VID = await ev(() => { const v = newProject('Store Record'); v.mine = true; v.srvTok = 'tok-test'; v.tracks = [S.tracks[0].id]; S.cols.push(v); save(); return v.id; });
 
+  /* a reorder from the phone/web sticks on the owner's own local album (was: acked then reverted) — and is still refused on a verified Store album */
+  ok('web reorder sticks on a local album (dark knight revert bug)', await ev(async id => { const c = col(id); const orig = [...c.tracks], want = [...orig].reverse();
+    const r = await webEditApply(null, { op: 'reorder', colId: id, order: want }, { skip: new Set() }); const applied = r === true && col(id).tracks.join() === want.join();
+    const r2 = await webEditApply(null, { op: 'reorder', colId: id, order: orig }, { skip: new Set() }); /* restore order for the rest of the test */
+    return applied && r2 === true && col(id).tracks.join() === orig.join(); }, CID));
+  ok('web reorder is refused on a verified (Store) album', await ev(async id => { const c = col(id); const before = c.tracks.join();
+    const r = await webEditApply(null, { op: 'reorder', colId: id, order: [...c.tracks].reverse() }, { skip: new Set() }); return r === false && col(id).tracks.join() === before; }, VID));
+
   ok('a local album’s ⋯ menu has Share…', await ev(id => { const m = digitalMenu(col(id)); return m.some(x => x && x.act === 'shr-open' && x.k === 'project' && x.label === 'Share…'); }, CID));
   ok('a verified (Store) album’s menu does not', await ev(id => !digitalMenu(col(id)).some(x => x && x.act === 'shr-open'), VID));
   ok('a verified album can’t be opened for sharing', await ev(id => { window.__t = []; openShare('project', id); return !document.querySelector('#shr-body') && /Store albums can/.test(window.__t.join()); }, VID));

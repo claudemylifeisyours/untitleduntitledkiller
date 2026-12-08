@@ -20937,7 +20937,7 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
   const c = o.colId ? col(o.colId) : null, t = o.trackId ? trk(o.trackId) : null;
   if (o.op !== 'newProject' && o.colId && !c) return 'later';
   if (!o.colId && o.trackId && !t) return 'later';
-  if (c && (isFrozen(c) || (isMine(c) && !c.webOk) || isFolder(c))) return false; /* bh-sharealbum: webOk = a copy of a shared local album, which keeps arriving as edits; digital albums, archived projects and folders aren't edited from the web */
+  if (c && (isFrozen(c) || isFolder(c))) return false; /* isFrozen already locks what can't be edited: digital/verified albums (srvTok), archived projects and collab. The user's OWN local albums (mine, no srvTok) ARE editable from the web/phone — so a reorder of a local album sticks instead of being acked and reverted. (bh-sharealbum: shared-album copies set webOk; kept for other code.) */
   const ensureDiscs = first => { if (!Array.isArray(c.discs) || !c.discs.length) c.discs = [{ id: first || uid(), name: '' }]; c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = discOf(c, id); }); };
   switch (o.op) {
     case 'newProject': { const x = o.col || {}; if (!x.id || col(x.id) || (S.trash || []).some(z => z.c && z.c.id === x.id)) return false;
