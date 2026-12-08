@@ -646,8 +646,22 @@ final class CoverCache: @unchecked Sendable {
     init() { mem.countLimit = 400 }
     static func key(_ u: URL) -> String {
         if u.isFileURL { return u.path }
+        if let k = signedFile(u) { return k }
         var c = URLComponents(url: u, resolvingAgainstBaseURL: true); c?.query = nil; c?.fragment = nil
         return c?.string ?? u.absoluteString
+    }
+    /// A signed cloud link (/v1/s/<body>.<sig>) is new every few hours; its body names the file ("files/art:<id>"),
+    /// so the cover is kept under "art:<id>", the name the Library cards use (owner, Dec 8: covers stopped loading
+    /// from memory in the player and on album pages, and offline).
+    static func signedFile(_ u: URL) -> String? {
+        let parts = u.pathComponents
+        guard let i = parts.firstIndex(of: "s"), i > 0, parts[i - 1] == "v1", i + 1 < parts.count,
+              let body = parts[i + 1].split(separator: ".").first else { return nil }
+        var b = body.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        b += String(repeating: "=", count: (4 - b.count % 4) % 4)
+        guard let d = Data(base64Encoded: b), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let n = j["n"] as? String, n.hasPrefix("files/"), n.count > 6 else { return nil }
+        return String(n.dropFirst(6))
     }
     private func file(_ k: String) -> URL {
         let safe = k.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
