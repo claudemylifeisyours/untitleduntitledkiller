@@ -1,0 +1,301 @@
+import SwiftUI
+import SceneKit
+
+/// The CD Player (owner, Dec 8): the album playing as its real 3D CD case. Stopped, the disc rests in the case; playing,
+/// it slides out and spins, and the song's waveform runs round the side of the disc that pokes out, top to bottom: drag
+/// along it to scrub. Disc only (the ••• key, or hold the case) shows the disc alone with the same one-sided waveform.
+/// CD only for now: no vinyl on this page (owner, Dec 8: testing more versions is tedious).
+struct CDPlayerView: View {
+    var close: () -> Void
+    var openSide: () -> Void
+    @Environment(\.theme) private var t
+    @EnvironmentObject private var lib: Library
+    @ObservedObject private var p = Player.shared
+    @ObservedObject private var hub = Hub.shared
+    /// Playing here, or on the device Compass Connect plays on.
+    private var shownPlaying: Bool { hub.remote.map { !$0.state.paused } ?? p.playing }
+    @AppStorage("cdp.discOnly") private var discOnly = false
+    @State private var tab = 0
+    @State private var scene: SCNScene?
+    @State private var disc: (c: CGPoint, r: CGFloat)?
+    @State private var scrub: Double?
+    private var item: QueueItem? { p.current }
+    private var ref: AlbumRef? {
+        if let c = item?.colId { return .col(c) }
+        if let r = item?.release, let o = lib.owned.first(where: { $0.release == r }) { return .owned(o) }
+        return nil
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Button { close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { openSide() } } label: {
+                        Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .bold))
+                    }.buttonStyle(.key(42)).accessibilityLabel("Menu")
+                    Text("CD Player").font(.compass(26, .bold))
+                    Spacer()
+                }
+                HStack {
+                    Segmented(items: [(0, "Now playing"), (1, "All discs")], value: $tab).frame(width: 240)
+                    Spacer()
+                    Menu {
+                        Picker("Show", selection: $discOnly) {
+                            Text("Disc in its case").tag(false)
+                            Text("Disc only").tag(true)
+                        }
+                    } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }
+                        .buttonStyle(.key(44)).accessibilityLabel("More")
+                }
+                if tab == 0 { nowPlaying } else { allDiscs }
+            }
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 30)
+        }
+        .foregroundStyle(t.ink)
+        .background(t.ground.ignoresSafeArea())
+        .task(id: ref?.id) { await loadScene() }
+    }
+
+    // MARK: now playing
+
+    @ViewBuilder private var nowPlaying: some View {
+        if item == nil {
+            Text("Nothing is playing. Pick a disc below.").font(.compass(17, .bold)).foregroundStyle(t.ink2)
+                .frame(maxWidth: .infinity).padding(.vertical, 40)
+        } else {
+            stage
+            VStack(spacing: 4) {
+                LCD(text: clock(scrub ?? p.time) + " / " + clock(p.duration), size: 14)
+                Text(hub.remote?.state.title ?? item?.title ?? "").font(.compass(22, .bold)).lineLimit(2).multilineTextAlignment(.center)
+                Text([item?.album ?? "", item?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.compass(16)).foregroundStyle(t.ink3).lineLimit(1)
+                if let e = p.error { Text(e).font(.compass(14, .bold)).foregroundStyle(t.danger).multilineTextAlignment(.center) }
+                // no disc to draw on (a case with none): the plain waveform under the case
+                if disc == nil && (p.playing || discOnly) {
+                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration) { p.seek($0) }
+                        .frame(height: 44).padding(.top, 8)
+                }
+            }.frame(maxWidth: .infinity)
+            keys
+        }
+        HStack { Text("All discs").font(.compass(20, .bold)); Spacer(); Button("See all") { tab = 1 }.font(.compass(15, .bold)).foregroundStyle(t.ink3) }
+            .padding(.top, 10)
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 14) { ForEach(discs) { d in card(d).frame(width: 140) } }
+        }
+    }
+
+    /// The case and its disc, with the waveform on the disc's open side.
+    private var stage: some View {
+        GeometryReader { g in
+            ZStack {
+                if scene == nil {
+                    Group { if item?.art == nil { LogoDisc(color: t.ink2).padding(40) } else { Cover(url: item?.art) } }
+                        .aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 30)
+                }
+                if let scene {
+                    CaseView(scene: scene, recordIn: !shownPlaying, recordSpin: shownPlaying, solo: discOnly,
+                             onSolo: { on in discOnly = on }, onDisc: { d in disc = d.map { (c: $0.0, r: $0.1) } })
+                        // room on the right for the waveform round the disc
+                        .padding(.trailing, 44)
+                }
+                if let d = disc {
+                    TimelineView(.animation(minimumInterval: nil, paused: !p.playing && scrub == nil)) { _ in
+                        DiscWave(peaks: Self.bars(p.peaks.isEmpty ? Player.standIn(item?.id ?? "") : p.peaks),
+                                 played: p.duration > 0 ? (scrub ?? (p.playing ? p.liveTime : p.time)) / p.duration : 0,
+                                 centre: d.c, radius: d.r, ink: t.ink, accent: t.accent)
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    // only the band round the disc's open side scrubs; the rest of the case still turns under a finger
+                    Color.clear.contentShape(DiscWave.Band(centre: d.c, radius: d.r))
+                        // a drag, not a tap: a tap or a page scroll starting here never seeks
+                        .gesture(DragGesture(minimumDistance: 6).onChanged { v in drag(v.location, d) }.onEnded { _ in
+                            if let s = scrub { p.seek(s) }; scrub = nil
+                        })
+                        .accessibilityElement().accessibilityLabel("Song position")
+                        .accessibilityAdjustableAction { a in p.seek(min(p.duration, max(0, p.time + (a == .increment ? 10 : -10)))) }
+                }
+            }
+            .frame(width: g.size.width, height: g.size.height)
+            .animation(.easeOut(duration: 0.3), value: disc == nil)
+        }
+        .aspectRatio(1.05, contentMode: .fit)
+    }
+
+    private func drag(_ at: CGPoint, _ d: (c: CGPoint, r: CGFloat)) {
+        guard p.duration > 0 else { return }
+        let a = Double(atan2(at.y - d.c.y, at.x - d.c.x))
+        let f = min(1, max(0, (a - DiscWave.a0) / (DiscWave.a1 - DiscWave.a0)))
+        let s = f * p.duration
+        if scrub == nil { Haptic.hold() } else if let o = scrub, Int(o / 5) != Int(s / 5) { Haptic.tick() } // a tick every 5 s
+        scrub = s
+    }
+
+    private var keys: some View {
+        HStack(spacing: 0) {
+            Button { Haptic.tick(); p.toggleShuffle() } label: {
+                Image(systemName: "shuffle").font(.system(size: 17, weight: .bold)).foregroundStyle(p.shuffle ? t.ink : t.ink3)
+            }.buttonStyle(.plain).frame(width: 44, height: 44).accessibilityLabel(p.shuffle ? "Shuffle on" : "Shuffle off")
+            Spacer()
+            Button { p.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54)).accessibilityLabel("Previous")
+            Spacer()
+            Button { p.toggle() } label: { if p.waiting { ProgressView() } else { PlayPauseIcon(playing: shownPlaying, font: .system(size: 30)) } }
+                .buttonStyle(.key(76, silver: true)).accessibilityLabel(shownPlaying ? "Pause" : "Play")
+            Spacer()
+            Button { p.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }.buttonStyle(.key(54)).accessibilityLabel("Next")
+            Spacer()
+            Button { Haptic.tick(); p.cycleRepeat() } label: {
+                Image(systemName: p.repeatMode == .one ? "repeat.1" : "infinity").font(.system(size: 17, weight: .bold)).foregroundStyle(p.repeatMode == .off ? t.ink3 : t.ink)
+            }.buttonStyle(.plain).frame(width: 44, height: 44)
+                .accessibilityLabel(p.repeatMode == .off ? "Repeat off" : p.repeatMode == .all ? "Repeat all" : "Repeat this song")
+        }.padding(.horizontal, 4).padding(.top, 8)
+    }
+
+    // MARK: all discs
+
+    private struct Disc: Identifiable { var id: String; var name: String; var sub: String; var col: Col?; var owned: Owned? }
+    private var discs: [Disc] {
+        let cols = (lib.projects + lib.localOnShelf).filter { !lib.tracks(of: $0).isEmpty }
+        return cols.map { Disc(id: "c:" + $0.id, name: $0.name, sub: $0.artistLine, col: $0) }
+            + lib.ownedOnShelf.filter { !$0.songs.isEmpty }.map { Disc(id: "r:" + $0.release, name: $0.title, sub: $0.artist, owned: $0) }
+    }
+    private var allDiscs: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
+            ForEach(discs) { d in card(d) }
+        }
+    }
+    private func card(_ d: Disc) -> some View {
+        Button {
+            Haptic.tap(); tab = 0
+            if let c = d.col { Task { await PlayActions.play(col: c) } } else if let o = d.owned { PlayActions.play(owned: o) }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                DiscCover(col: d.col, owned: d.owned)
+                Text(d.name).font(.compass(15, .bold)).lineLimit(1)
+                if !d.sub.isEmpty { Text(d.sub).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1) }
+            }
+        }.buttonStyle(.plain).accessibilityLabel("Play " + d.name)
+    }
+
+    // MARK: the case
+
+    /// The album's saved CD; with none, one made from its cover, given a disc so it still slides out.
+    private func loadScene() async {
+        guard let ref else { scene = nil; disc = nil; return }
+        let m = CaseModels.shared
+        // a saved CD from an older export (no edge lines) glitches: the case made from the cover stands in, as in the Music Player
+        let saved: SCNScene? = m.cached(ref, .cd).flatMap { AlbumArt3D.hasLines($0.rootNode) ? $0 : nil }
+        if let s = saved ?? m.madeCached(ref, .cd, art: item?.art).map({ Self.withDisc($0, key: ref.id, art: item?.art) }) { if scene !== s { scene = s } }
+        if let s = await m.scene(ref, .cd), AlbumArt3D.hasLines(s.rootNode) { scene = s; return }
+        if let s = await m.made(ref, .cd, art: item?.art) { scene = Self.withDisc(s, key: ref.id, art: item?.art) }
+    }
+
+    private static var discCache: [String: SCNScene] = [:]
+    /// A copy of a made case with a disc in it, named "Record" so the case view slides and spins it like a saved CD's.
+    /// The cached case other screens show is left as it is.
+    static func withDisc(_ s: SCNScene, key: String, art: URL?) -> SCNScene {
+        let key = key + "|" + (art.map { CoverCache.key($0) } ?? "") // a new cover makes a new disc
+        if let c = discCache[key] { return c }
+        let img: UIImage? = art.flatMap { CoverCache.shared.memory(CoverCache.key($0)) }
+        guard let img else { return s } // no cover in memory yet: the case alone this time
+        let out = SCNScene(), root = s.rootNode.clone()
+        let g = SCNCylinder(radius: 0.58, height: 0.012)
+        let face = SCNMaterial(); face.diffuse.contents = img; face.lightingModel = .constant
+        let edge = SCNMaterial(); edge.diffuse.contents = UIColor(white: 0.85, alpha: 1)
+        g.materials = [edge, face, edge]
+        let d = SCNNode(geometry: g); d.name = "Record"
+        d.eulerAngles.x = .pi / 2 // its face toward the front
+        d.position = SCNVector3(0.09, 0, 0)
+        // the centre hole
+        let hole = SCNNode(geometry: SCNCylinder(radius: 0.07, height: 0.014))
+        hole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.06, alpha: 1)
+        d.addChildNode(hole)
+        root.addChildNode(d)
+        out.rootNode.addChildNode(root)
+        if discCache.count >= 6 { discCache.removeAll() }
+        discCache[key] = out
+        return out
+    }
+}
+
+/// A disc's cover in the All discs grid: the flat cover, as on a Library card.
+private struct DiscCover: View {
+    var col: Col?
+    var owned: Owned?
+    @EnvironmentObject private var lib: Library
+    @State private var art: URL?
+    var body: some View {
+        Cover(url: art, key: col?.cover.map { "art:" + $0 })
+            .aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 8))
+            .artShadow(8)
+            .task(id: col?.id ?? owned?.release) {
+                if let c = col { art = await lib.coverURL(c) } else if let o = owned { art = lib.coverURL(o) }
+            }
+    }
+}
+
+/// The one-sided radial waveform: from the top of the disc, round its right side, to the bottom. Played part in the
+/// theme's ink, the rest faint, the playhead and its knob in the accent.
+struct DiscWave: View {
+    static let a0 = -Double.pi / 2 + 0.12, a1 = Double.pi / 2 - 0.12
+    var peaks: [Float]
+    var played: Double
+    var centre: CGPoint
+    var radius: CGFloat
+    var ink: Color
+    var accent: Color
+    var body: some View {
+        Canvas { ctx, _ in
+            let n = peaks.count, gap: CGFloat = 4, maxLen: CGFloat = 30
+            guard n > 1 else { return }
+            var on = Path(), off = Path()
+            for (i, v) in peaks.enumerated() {
+                let f = Double(i) / Double(n - 1), a = Self.a0 + (Self.a1 - Self.a0) * f
+                let len = 3 + CGFloat(v) * maxLen
+                let u = CGPoint(x: cos(a), y: sin(a))
+                var b = Path()
+                b.move(to: CGPoint(x: centre.x + u.x * (radius + gap), y: centre.y + u.y * (radius + gap)))
+                b.addLine(to: CGPoint(x: centre.x + u.x * (radius + gap + len), y: centre.y + u.y * (radius + gap + len)))
+                if f <= played { on.addPath(b) } else { off.addPath(b) }
+            }
+            let style = StrokeStyle(lineWidth: 2.6, lineCap: .round)
+            ctx.stroke(off, with: .color(ink.opacity(0.28)), style: style)
+            ctx.stroke(on, with: .color(ink), style: style)
+            let a = Self.a0 + (Self.a1 - Self.a0) * min(1, max(0, played)), u = CGPoint(x: cos(a), y: sin(a))
+            var head = Path()
+            head.move(to: CGPoint(x: centre.x + u.x * (radius - 4), y: centre.y + u.y * (radius - 4)))
+            head.addLine(to: CGPoint(x: centre.x + u.x * (radius + gap + maxLen + 6), y: centre.y + u.y * (radius + gap + maxLen + 6)))
+            ctx.stroke(head, with: .color(accent), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            let k = CGPoint(x: centre.x + u.x * (radius + gap + maxLen + 11), y: centre.y + u.y * (radius + gap + maxLen + 11))
+            let knob = Path(ellipseIn: CGRect(x: k.x - 7, y: k.y - 7, width: 14, height: 14))
+            ctx.fill(knob, with: .color(accent)); ctx.stroke(knob, with: .color(.white), lineWidth: 2)
+        }
+    }
+    /// Where a finger scrubs: the ring round the disc's open side, a little wider than the bars.
+    struct Band: Shape {
+        var centre: CGPoint
+        var radius: CGFloat
+        func path(in _: CGRect) -> Path {
+            var p = Path()
+            let r0 = max(0, radius - 14), r1 = radius + 60
+            p.addArc(center: centre, radius: r1, startAngle: .radians(DiscWave.a0 - 0.1), endAngle: .radians(DiscWave.a1 + 0.1), clockwise: false)
+            p.addArc(center: centre, radius: r0, startAngle: .radians(DiscWave.a1 + 0.1), endAngle: .radians(DiscWave.a0 - 0.1), clockwise: true)
+            p.closeSubpath()
+            return p
+        }
+    }
+}
+
+extension CDPlayerView {
+    /// The song's peaks folded into the bars round the disc (the loudest in each stretch).
+    static func bars(_ peaks: [Float], count: Int = 84) -> [Float] {
+        guard !peaks.isEmpty else { return [] }
+        let step = max(1, peaks.count / count)
+        var out: [Float] = []
+        var i = 0
+        while i < peaks.count && out.count < count { out.append(peaks[i..<min(peaks.count, i + step)].max() ?? 0); i += step }
+        let top = max(out.max() ?? 1, 0.001)
+        return out.map { $0 / top }
+    }
+}

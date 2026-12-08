@@ -15,6 +15,7 @@ struct RootView: View {
     @State private var messages = false
     @State private var launcher = false
     @State private var station = false
+    @State private var cdPlayer = false
     @State private var settings = false
     @State private var playerOpen = false
     @State private var drag: CGFloat = 0
@@ -119,7 +120,8 @@ struct RootView: View {
                                    openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true },
                                    openLauncher: { withAnimation(.spring(duration: 0.3)) { side = false }; launcher = true },
                                    openMessages: { withAnimation(.spring(duration: 0.3)) { side = false }; messages = true },
-                                   openStation: { withAnimation(.spring(duration: 0.3)) { side = false }; station = true })
+                                   openStation: { withAnimation(.spring(duration: 0.3)) { side = false }; station = true },
+                                   openCDPlayer: { withAnimation(.spring(duration: 0.3)) { side = false }; cdPlayer = true })
                         .zIndex(6).transition(.move(edge: .leading)) }
             }
         }
@@ -140,6 +142,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $messages) { MessagesIsland(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows around the island and behind it while it is pulled away
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $station) { StationView(close: { station = false }) } // the games console, landscape
+        .fullScreenCover(isPresented: $cdPlayer) { CDPlayerView(close: { cdPlayer = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
         // songs uploaded behind the Library: where they go. The Library stays dimmed under it; a double tap there (or a
         // swipe down) leaves them in Undesignated (owner, Dec 8).
@@ -771,8 +774,8 @@ struct Blades: View {
 }
 
 /// The ☰ menu, a direct port of the desktop's sidebar (owner, Dec 7): the same pages in the same order with the same
-/// icons. Library, Launcher, Messages, Feed, Music Store, Creator; Settings at the bottom; the bell at the top. CD Player
-/// is not on the phone. Feed and Music Store (with Marketplace) come after launch; Creator later, in simple view: until
+/// icons. Library, CD Player, Launcher, Messages, Feed, Music Store, Creator; Settings at the bottom; the bell at the top.
+/// CD Player came to the phone on Dec 8 (owner). Feed and Music Store (with Marketplace) come after launch; Creator later, in simple view: until
 /// then their rows are hidden (owner, Dec 8), and Launcher shows only with an account and Projects on.
 struct SideMenu: View {
     var close: () -> Void
@@ -780,6 +783,7 @@ struct SideMenu: View {
     var openLauncher: () -> Void
     var openMessages: () -> Void
     var openStation: () -> Void
+    var openCDPlayer: () -> Void
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var auth: Auth
     @EnvironmentObject private var mode: AppMode
@@ -794,6 +798,7 @@ struct SideMenu: View {
                     // Notifications are a tab in Messages now (owner, Dec 8); their count is on Messages
                 }.padding(.bottom, 18)
                 row("Library", "lib", on: true, tap: close)
+                row("CD Player", "disc", tap: openCDPlayer) // the desktop's CD Player icon
                 // Launcher: projects on the computer, so not for a guest or a listener (owner, Dec 8)
                 if !auth.guest && mode.projects { row("Launcher", "cube", sub: "Your projects on your computer", tap: openLauncher) }
                 if !auth.guest { row("Messages", "mail", badge: lib.unread + lib.newNotes, tap: openMessages) }

@@ -261,6 +261,9 @@ struct CaseView: UIViewRepresentable {
     var solo = false
     /// A hold on the case or the record turned the record-alone view on or off.
     var onSolo: ((Bool) -> Void)? = nil
+    /// The CD Player: where the disc is on screen (its middle and its radius, in points), or nil while it is in its case,
+    /// so the waveform drawn over the view follows the disc as it slides out (owner, Dec 8).
+    var onDisc: (((CGPoint, CGFloat)?) -> Void)? = nil
 
     func makeUIView(context: Context) -> SCNView {
         let v = SizedSCNView(frame: .zero)
@@ -277,6 +280,7 @@ struct CaseView: UIViewRepresentable {
         v.scene = context.coordinator.stage(scene)
         v.pointOfView = context.coordinator.camera
         v.isPlaying = true
+        if let onDisc { c.onDisc = onDisc; v.delegate = c }
         if still { v.isUserInteractionEnabled = false; return v }
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
         pan.delegate = context.coordinator // inside a scrolling page, up and down stays the scroll (owner: "scrolling still broken")
@@ -298,6 +302,7 @@ struct CaseView: UIViewRepresentable {
         context.coordinator.record(in: recordIn, animated: true)
         context.coordinator.spinRecord(recordSpin && !recordIn)
         context.coordinator.onSolo = onSolo
+        if onDisc != nil { context.coordinator.onDisc = onDisc }
         context.coordinator.pin(solo)
     }
 
@@ -306,7 +311,37 @@ struct CaseView: UIViewRepresentable {
     // no clear plastic over the cover anywhere: cards, pages and the player (owner, Dec 7)
     func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = true; c.recIn = recordIn; c.tile = still; return c }
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate, SCNSceneRendererDelegate {
+        var onDisc: (((CGPoint, CGFloat)?) -> Void)?
+        private var lastDisc: (CGPoint, CGFloat)?
+        /// Each frame, after the slides and spins: the disc's middle and rim, projected onto the view.
+        func renderer(_ r: SCNSceneRenderer, didApplyAnimationsAtTime _: TimeInterval) {
+            guard let cb = onDisc else { return }
+            var now: (CGPoint, CGFloat)?
+            if let rec = recNode {
+                let p = rec.presentation
+                if !p.isHidden && p.opacity > 0.05 {
+                    let (lo, hi) = rec.boundingBox
+                    let c = SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
+                    // the rim along an axis in the disc's face (not its thin side)
+                    let a = model.map { rec.convertVector(SCNVector3(0, 0, 1), from: $0) } ?? recAxis // facing the camera, in the disc's own terms
+                    let rim = abs(a.x) >= abs(a.y) && abs(a.x) >= abs(a.z) ? SCNVector3(c.x, hi.y, c.z) : SCNVector3(hi.x, c.y, c.z)
+                    let pc = r.projectPoint(p.convertPosition(c, to: nil)), pr = r.projectPoint(p.convertPosition(rim, to: nil))
+                    let rad = CGFloat(hypot(pr.x - pc.x, pr.y - pc.y))
+                    // whole points: the hover's tiny moves do not redraw the page
+                    if rad > 4 { now = (CGPoint(x: CGFloat(pc.x).rounded(), y: CGFloat(pc.y).rounded()), rad.rounded()) }
+                }
+            }
+            let moved: Bool
+            switch (now, lastDisc) {
+            case (nil, nil): moved = false
+            case let (a?, b?): moved = abs(a.0.x - b.0.x) + abs(a.0.y - b.0.y) + abs(a.1 - b.1) >= 1
+            default: moved = true
+            }
+            guard moved else { return }
+            lastDisc = now
+            DispatchQueue.main.async { cb(now) }
+        }
         /// The case only turns on a sideways swipe on its upper half, everywhere.
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return true }
