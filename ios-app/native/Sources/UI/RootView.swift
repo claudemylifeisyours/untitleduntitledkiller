@@ -398,9 +398,7 @@ struct ZoomWave: View {
                     let top: CGFloat = (size.height - h) * 0.5
                     ctx.fill(Path(roundedRect: CGRect(x: x - 0.8, y: top, width: 1.6, height: h), cornerRadius: 0.8),
                              with: .color(at <= time ? t.ink : t.ink.opacity(0.3)))
-                } else if at > duration {
-                    ctx.fill(Path(CGRect(x: x - 0.8, y: size.height / 2 - 0.5, width: 1.6, height: 1)), with: .color(t.ink.opacity(0.25)))
-                }
+                } // nothing past the song's end (owner: no endless tail)
                 k += 1
             }
         }
