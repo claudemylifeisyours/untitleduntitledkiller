@@ -99,6 +99,17 @@ struct Col: Decodable, Identifiable, Hashable {
     }
     var isCollab: Bool { co != nil }
     var isLocalAlbum: Bool { mine == true }
+    /// The desktop's projKindLabel: Album, EP, Mixtape, Single; a local album says so.
+    var kindLabel: String {
+        if isLocalAlbum { return "Digital album" }
+        switch type { case "album": return "Album"; case "ep": return "EP"; case "mixtape": return "Mixtape"; case "single": return "Single"; default: return "Project" }
+    }
+    /// "N songs · year" under a Library card (the year it was made).
+    func countLine(_ n: Int) -> String {
+        var s = n == 1 ? "1 song" : "\(n) songs"
+        if let c = created, c > 0 { s += " · " + String(Calendar.current.component(.year, from: Date(timeIntervalSince1970: c > 1e11 ? c / 1000 : c))) }
+        return s
+    }
     /// A quick album (owner): dropped in with Import Album (or from iTunes), not published from a project. A flat cover
     /// only, never a 3D case; to change it any way you like, Convert to project first.
     var isQuickAlbum: Bool { isLocalAlbum && publishedFrom == nil && fromProject == nil }

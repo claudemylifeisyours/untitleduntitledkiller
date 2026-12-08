@@ -141,6 +141,11 @@ struct LibraryView: View {
                     .animation(.spring(duration: 0.38, bounce: 0.1), value: shelfKey)
                     if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
                     // Songs (the desktop's one button at the bottom of the Library): Undesignated and All songs
+                    if shelf.wrappedValue == .projects && !lib.archived.isEmpty {
+                        Button { path.append(.folder(FolderView.archivedId)) } label: {
+                            Label("Archived (\(lib.archived.count))", systemImage: "archivebox").font(.compass(17, .bold)).frame(maxWidth: .infinity)
+                        }.buttonStyle(.key).padding(.top, 8)
+                    }
                     if shelf.wrappedValue == .projects && !lib.cloud.tracks.isEmpty {
                         Button { path.append(.folder(FolderView.songsId)) } label: {
                             Label("Songs", systemImage: "music.note").font(.compass(17, .bold)).frame(maxWidth: .infinity)
@@ -260,8 +265,7 @@ struct LibraryView: View {
         if shelf.wrappedValue == .projects, let c = lib.converted { L.insert(.folder(c), at: 0) }
         // songs in no project: their own card, first after Converted (owner: they did not show anywhere)
         // songs: the Songs button under the grid (the desktop's), not a card
-        // Archived is always the last card on the shelf (owner)
-        if shelf.wrappedValue == .projects, !lib.archived.isEmpty { L.append(.archive(lib.archived.count)) }
+        // Archived: a button under the grid, as on the desktop (owner, Dec 8), not a card
         return L
     }
 
@@ -294,9 +298,12 @@ struct Avatar: View {
 /// A card: the cover with a round play key, then the title and the artist, never cut short (owner): a long name wraps
 /// onto more lines. Badges sit right after the name: the green seal (verified), the red Apple Music badge (from
 /// iTunes), the downloaded badge (every song is on this phone), the computer badge (songs only on your computer so far).
-struct CardFrame<Art: View, Menu: View>: View {
+/// A Library card, as the desktop's projCard (Cosmo's drift audit, Dec 8): the cover with its play key inside, the title on
+/// one line, "Kind · Artist", then "N songs · year". No ⋯: a hold opens the card's menu.
+struct CardFrame<Art: View>: View {
     var title: String
     var sub: String
+    var detail: String? = nil
     var onComputerOnly = false
     /// The songs are in the account, their audio only on this iPhone (moved on the free plan, LocalMigration).
     var onThisPhone = false
@@ -306,7 +313,6 @@ struct CardFrame<Art: View, Menu: View>: View {
     var playMatch: ((QueueItem) -> Bool)? = nil
     var play: () -> Void
     @ViewBuilder var art: Art
-    @ViewBuilder var menu: Menu
     @Environment(\.theme) private var t
     private var titleText: Text {
         var x = Text(title)
@@ -317,9 +323,6 @@ struct CardFrame<Art: View, Menu: View>: View {
         case .itunes: if let i = BadgeImages.itunes { x = x + Text(" ") + Text(Image(uiImage: i)).baselineOffset(-2) }
         case nil: break
         }
-        if downloaded { x = x + Text("\u{00A0}") + Text(Image(systemName: "arrow.down.circle.fill")).foregroundColor(t.ink).font(.system(size: 14)) }
-        if onComputerOnly { x = x + Text(" ") + Text(Image(systemName: "laptopcomputer")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
-        if onThisPhone { x = x + Text(" ") + Text(Image(systemName: "iphone")).foregroundColor(t.ink3).font(.system(size: 13, weight: .semibold)) }
         return x
     }
     var body: some View {
@@ -329,17 +332,24 @@ struct CardFrame<Art: View, Menu: View>: View {
                 .overlay(alignment: .bottomTrailing) {
                     CardPlayKey(match: playMatch, play: play)
                 }
-            HStack(alignment: .top, spacing: 6) {
-                VStack(alignment: .leading, spacing: 3) {
-                    // the badges flow right after the last word, as part of the name (owner's picture); the name
-                    // takes the whole width up to ⋯, so a long one still fits on one line when it can
-                    titleText.font(.compass(16, .bold)).lineLimit(4).minimumScaleFactor(0.85)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(sub).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                // where it is, in the cover's top-left corner (owner, Dec 8): downloaded to this phone, on your computer only,
+                // or kept on this phone
+                .overlay(alignment: .topLeading) {
+                    let marks: [String] = (downloaded ? ["arrow.down"] : []) + (onComputerOnly ? ["laptopcomputer"] : []) + (onThisPhone ? ["iphone"] : [])
+                    HStack(spacing: 4) {
+                        ForEach(marks, id: \.self) { m in
+                            Image(systemName: m).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                .frame(width: 22, height: 22).background(Circle().fill(Color.black.opacity(0.6)))
+                        }
+                    }.padding(8)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(downloaded ? "Downloaded" : onComputerOnly ? "On your computer only" : onThisPhone ? "On this iPhone" : "")
                 }
-                Spacer(minLength: 0)
-                menu
-            }
+            VStack(alignment: .leading, spacing: 2) {
+                titleText.font(.compass(15, .heavy)).lineLimit(1).truncationMode(.tail)
+                Text(sub).font(.compass(13.5)).foregroundStyle(t.ink3).lineLimit(1).truncationMode(.tail)
+                if let d = detail { Text(d).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1).fixedSize(horizontal: true, vertical: false) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -379,7 +389,7 @@ struct ColCard: View {
         let tracks = lib.tracks(of: c)
         let onPhone: Bool = !lib.guest && !tracks.isEmpty && tracks.allSatisfy { LocalMigration.isOnThisPhone($0.fileKey) }
         let saved: Bool = !lib.guest && !tracks.isEmpty && tracks.allSatisfy { offline.has($0.fileKey) }
-        CardFrame(title: c.name, sub: c.artistLine.isEmpty ? (c.isLocalAlbum ? "Local album" : "Project") : c.artistLine,
+        CardFrame(title: c.name, sub: [c.kindLabel, c.artistLine].filter { !$0.isEmpty }.joined(separator: " · "), detail: c.countLine(tracks.count),
                   onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, onThisPhone: onPhone,
                   badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, playMatch: { $0.colId == c.id },
                   play: { Task { await PlayActions.play(col: c) } }) {
@@ -389,7 +399,7 @@ struct ColCard: View {
             } else {
                 Cover(url: art, key: c.cover.map { "art:" + $0 })
             }
-        } menu: { AlbumMenuButton(ref: .col(c.id)) }
+        }
         .task(id: c.cover) { art = await lib.coverURL(c) }
     }
 }
@@ -409,7 +419,7 @@ struct CardPlayKey: View {
             Image(systemName: on ? "pause.fill" : "play.fill").font(.system(size: 18)).offset(x: on ? 0 : 1.5)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(.roundOnArt(48)).padding(8).accessibilityLabel(on ? "Pause" : "Play")
+        .buttonStyle(.roundOnArt(40)).padding(8).accessibilityLabel(on ? "Pause" : "Play")
         .playingNow(match, mine: $mine, playing: $playing)
     }
 }
@@ -443,14 +453,14 @@ struct OwnedCard: View {
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
     var body: some View {
-        CardFrame(title: o.title, sub: o.artist, badge: .verified,
+        CardFrame(title: o.title, sub: ["Album", o.artist].filter { !$0.isEmpty }.joined(separator: " · "), detail: o.songs.count == 1 ? "1 song" : "\(o.songs.count) songs", badge: .verified,
                   downloaded: !o.songs.isEmpty && o.songs.indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) },
                   playMatch: { $0.release == o.release },
                   play: { PlayActions.play(owned: o) }) {
                     // the 3D case when it is this album's main cover, hovering only (owner)
                     if prefs.tile(AlbumRef.owned(o).id) != .art { AlbumArt3D(ref: .owned(o), art: lib.coverURL(o), still: true).id(prefs.tile(AlbumRef.owned(o).id)) }
                     else { Cover(url: lib.coverURL(o)) }
-                } menu: { AlbumMenuButton(ref: .owned(o)) }
+                }
     }
 }
 
