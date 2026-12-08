@@ -313,9 +313,11 @@ struct QueueItem: Identifiable, Equatable {
         let it = queue[p.index]
         index = p.index; time = 0; duration = 0; error = nil
         peaks = Self.peakCache[it.id] ?? Self.standIn(it.id)
-        if Self.peakCache[it.id] == nil { loadStoredPeaks(it.id) }
         if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }
         nowPlaying(); loadArt(it); warmNext(); refreshPreload()
+        // the real waveform, as load() makes it (stored one read off the main thread, a streamed one once buffered)
+        if let u = (p.item.asset as? AVURLAsset)?.url { loadPeaks(it, url: u, item: p.item) }
+        else if Self.peakCache[it.id] == nil { loadStoredPeaks(it.id) }
     }
 
     private func load(_ i: Int) {
@@ -339,38 +341,41 @@ struct QueueItem: Identifiable, Equatable {
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; failRun = 0; settleCheck()
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
-                // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
-                // time for it took the bandwidth the song itself needed, and playback stalled (owner)
-                let cached: [Float]? = Self.peakCache[it.id]
-                let id = it.id
-                var stored: [Float]? = nil
-                if cached == nil { stored = await Self.readStoredPeaks(id) }
-                guard current?.id == it.id else { return }
-                if let p = cached ?? stored { peaks = p; Self.peakCache[it.id] = p }
-                else if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, for: it.id) } }
-                else {
-                    // a streamed song gets its waveform too (owner: "fix wave form it's flat"). The second download waits so
-                    // the song keeps the bandwidth first: until 25 s ahead of the playhead are buffered, or the whole song.
-                    // The waveform is then kept on the phone.
-                    Task {
-                        while true {
-                            try? await Task.sleep(for: .milliseconds(500))
-                            guard self.current?.id == it.id else { return }
-                            // near the end (a seek into the last 25 s) there is less than 25 s left to buffer
-                            let left: Double = pi.duration.seconds - pi.currentTime().seconds
-                            let need: Double = left.isFinite ? min(25, left - 0.5) : 25
-                            if Self.bufferedAhead(pi) >= need { break }
-                            if Self.fullyBuffered(pi) { break }
-                        }
-                        guard self.current?.id == it.id else { return }
-                        Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) }
-                    }
-                }
+                loadPeaks(it, url: url, item: pi)
             } catch {
                 guard current?.id == it.id else { return }
                 fetching = false; self.error = error.localizedDescription; failRun += 1
                 if queue.count > 1, failRun < queue.count { next() } else { failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
             }
+        }
+    }
+
+    /// The song's real waveform: kept on the phone (read off the main thread), else made from its file. Both the
+    /// loaded song and one that starts gaplessly come here.
+    private func loadPeaks(_ it: QueueItem, url: URL, item pi: AVPlayerItem) {
+        let id = it.id
+        if let p = Self.peakCache[id] { if current?.id == id { peaks = p }; return }
+        Task {
+            // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
+            // time for it took the bandwidth the song itself needed, and playback stalled (owner)
+            let stored: [Float]? = await Self.readStoredPeaks(id)
+            guard self.current?.id == id else { return }
+            if let p = stored { self.peaks = p; Self.peakCache[id] = p; return }
+            if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, for: id) }; return }
+            // a streamed song gets its waveform too (owner: "fix wave form it's flat"). The second download waits so
+            // the song keeps the bandwidth first: until 25 s ahead of the playhead are buffered, or the whole song.
+            // The waveform is then kept on the phone.
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard self.current?.id == id else { return }
+                // near the end (a seek into the last 25 s) there is less than 25 s left to buffer
+                let left: Double = pi.duration.seconds - pi.currentTime().seconds
+                let need: Double = left.isFinite ? min(25, left - 0.5) : 25
+                if Self.bufferedAhead(pi) >= need { break }
+                if Self.fullyBuffered(pi) { break }
+            }
+            guard self.current?.id == id else { return }
+            Task.detached(priority: .utility) { await self.makePeaks(url, for: id) }
         }
     }
 
