@@ -277,7 +277,14 @@ extension MessagesStore {
         guard var l = outgoing[chatId], let i = l.firstIndex(where: { $0.id == id }) else { return }
         f(&l[i]); outgoing[chatId] = l
     }
-    func dismissOutgoing(_ o: MsgOutgoing) { outgoing[o.chatId]?.removeAll { $0.id == o.id } }
+    func dismissOutgoing(_ o: MsgOutgoing) { outgoing[o.chatId]?.removeAll { $0.id == o.id }; outgoingPicks[o.id] = nil }
+    func canRetry(_ o: MsgOutgoing) -> Bool { outgoingPicks[o.id] != nil }
+    /// Send a failed attachment again, from the same pick and caption.
+    func retryOutgoing(_ o: MsgOutgoing) {
+        guard let p = outgoingPicks[o.id] else { return }
+        outUpdate(o.chatId, o.id) { $0.failed = nil; $0.progress = 0 }
+        Task { await deliver(p.0, text: p.1, oid: o.id, chatId: o.chatId) }
+    }
 
     private func describe(_ pick: MsgPick, chatId: String, text: String) -> MsgOutgoing {
         var o = MsgOutgoing(chatId: chatId, text: text, progress: 0)
@@ -359,6 +366,7 @@ extension MessagesStore {
 
     private func deliver(_ pick: MsgPick, text: String, oid: String, chatId: String) async {
         let prog: @MainActor (Double) -> Void = { [weak self] p in self?.outUpdate(chatId, oid) { $0.progress = min(p, 0.99) } }
+        outgoingPicks[oid] = (pick, text)
         do {
             var body: [String: Any] = ["text": text]
             var atts: [String]?
@@ -400,6 +408,7 @@ extension MessagesStore {
             outUpdate(chatId, oid) { $0.progress = 1 }
             try await send(body: body, atts: atts, to: chatId)
             outgoing[chatId]?.removeAll { $0.id == oid }
+            outgoingPicks[oid] = nil
         } catch {
             let m = FeedAPI.message(error, fallback: "Please try again.")
             outUpdate(chatId, oid) { $0.failed = "This was not sent. " + m }
@@ -1091,7 +1100,10 @@ struct MsgOutgoingBubble: View {
                 if !item.text.isEmpty { Text(item.text).font(.compass(16)).foregroundStyle(t.ink) }
                 if let f = item.failed {
                     Text(f).font(.compass(13)).foregroundStyle(t.danger).fixedSize(horizontal: false, vertical: true)
-                    Button("Dismiss") { store.dismissOutgoing(item) }.font(.compass(14, .bold)).buttonStyle(.key)
+                    HStack(spacing: 8) {
+                        if store.canRetry(item) { Button("Try again") { store.retryOutgoing(item) }.font(.compass(14, .bold)).buttonStyle(.silver) }
+                        Button("Dismiss") { store.dismissOutgoing(item) }.font(.compass(14, .bold)).buttonStyle(.key)
+                    }
                 }
             }
             .padding(.horizontal, 13).padding(.vertical, 9)

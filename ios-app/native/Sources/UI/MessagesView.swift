@@ -279,6 +279,8 @@ struct MsgThread: Equatable {
     @Published var open: String?
     /// Attachments on their way out, by chat (MessageAttachments.swift): what the outgoing bubble shows, with its progress.
     @Published var outgoing: [String: [MsgOutgoing]] = [:]
+    /// What each outgoing attachment was made from (outgoing id -> pick and caption), so a failed one can be sent again.
+    var outgoingPicks: [String: (MsgPick, String)] = [:]
     /// Decrypted files ready to play, watch or share (attachment id -> a file in this app's temporary folder, removed when
     /// Messages closes), the ones being fetched, and the ones that could not be opened (with a formal reason).
     @Published var fileURLs: [String: URL] = [:]
@@ -363,7 +365,7 @@ struct MsgThread: Equatable {
         stage = .busy("Opening your messages…")
         resetting = false; pinError = nil; backup = BackupInfo(); banned = nil; box = .inbox
         chats = []; requests = []; threads = [:]; decoded = [:]; people = [:]; names = [:]
-        images = [:]; imageFailed = []; listLoaded = false; changedKeys = []; open = nil; outgoing = [:]
+        images = [:]; imageFailed = []; listLoaded = false; changedKeys = []; open = nil; outgoing = [:]; outgoingPicks = [:]
         fileURLs = [:]; fileBusy = []; fileFailed = [:]; collabSeen = [:]; linkCards = [:]
         uid = ""; identity = nil; device = nil; serverIdentity = nil
         keyCache = [:]; skeys = [:]; namesAt = [:]; metaTried = []; imageBusy = []
@@ -1292,7 +1294,10 @@ private struct ConversationView: View {
         sending.append(text)
         Task {
             do { try await store.send(text, to: chatId) }
-            catch { self.error = FeedAPI.message(error, fallback: "The message was not sent. Please try again."); if draft.isEmpty { draft = text } }
+            catch {
+                self.error = FeedAPI.message(error, fallback: "The message was not sent. Please try again.")
+                draft = draft.isEmpty ? text : draft + "\n" + text // never lose it, even when something new was typed
+            }
             if let i = sending.firstIndex(of: text) { sending.remove(at: i) }
         }
     }
