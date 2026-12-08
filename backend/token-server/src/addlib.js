@@ -6,6 +6,7 @@
 //             'project' into the visitor's project colId: its tracklist (first disc), or with cuts: true its undesignated drawer
 //             'songs'   into Songs only (undesignated: no project)
 //             'album'   the whole link as a new project (project and selection links): every song, in order, and the cover
+//        as: 'album' | 'project' (mode 'album' only): where the copy lands, Albums or Projects; default: Albums when the link shares an album
 //        n: the song numbers on the link to add (default: all of them)
 // Files are copied in R2 from the sharer's cloud to the visitor's (original, its MP3 streaming copy s:<key>, the cover, and a DAW
 // project file the sharer uploaded as daw:<song id>-<i>) and counted against the visitor's storage first (take), so a full cloud
@@ -69,7 +70,7 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
   if (mode === 'album' && s.kind === 'track') return fail(400, 'This link is one song: add it as a single');
   let target = null; if (mode === 'project') { if (!IDV.test(body.colId || '')) return fail(400, 'Pick one of your projects'); target = V.cols.find(c => c.id === body.colId); if (!target) return fail(404, "That project isn't in your library"); if (!editable(target)) return fail(400, "Songs can't be added to that project"); }
   const cuts = mode === 'project' && !!body.cuts;
-  const k = await hex(['add', s.id, pick.map(i => items[i].id + ':' + items[i].key).join(','), user.uid, mode, target ? target.id : '', cuts ? 'cuts' : ''].join('|'));
+  const k = await hex(['add', s.id, pick.map(i => items[i].id + ':' + items[i].key).join(','), user.uid, mode, target ? target.id : '', cuts ? 'cuts' : '', mode === 'album' && (body.as === 'album' || body.as === 'project') ? body.as : ''].join('|'));
   const done = await env.DB.prepare('SELECT result FROM share_adds WHERE k = ?').bind(k).first(); if (done) return json({ ...JSON.parse(done.result), already: true });
   if (await hit(env, user.uid + ':addlib', 20, 3600e3)) return json({ error: 'You’ve added a lot in the last hour. Try again later.', retryAfter: 600 }, 429);
   const a = await account(env, user.uid); if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to add songs.' : 'Your cloud plan has ended. Choose a plan to add songs.');
@@ -103,7 +104,7 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
   const now = Date.now(), ops = [], opid = async w => 'imp' + (await hex(k + '|op|' + w)).slice(0, 20);
   let colId = target ? target.id : null;
   if (mode === 'single' || mode === 'album') { colId = await nid('col'); const one = tracks[0], artist = mode === 'single' ? (one.t.artist || s.artist || '') : (s.artist || '');
-    ops.push({ id: await opid('col'), op: 'newProject', col: { id: colId, name: mode === 'single' ? (one.t.title || one.it.title) : (s.title || (OC && OC.name) || 'Untitled project'), type: mode === 'single' ? 'single' : (OC && ['album', 'ep', 'mixtape'].includes(OC.type) ? OC.type : 'album'), artists: full && OC && Array.isArray(OC.artists) && OC.artists.length ? OC.artists.filter(a => typeof a === 'string').slice(0, 10) : artist ? [artist] : [], created: now, ...(full && s.album ? { mine: true } : {}), ...(full && OC && OC.h1 != null ? { h1: OC.h1, h2: OC.h2 } : {}) } });
+    ops.push({ id: await opid('col'), op: 'newProject', col: { id: colId, name: mode === 'single' ? (one.t.title || one.it.title) : (s.title || (OC && OC.name) || 'Untitled project'), type: mode === 'single' ? 'single' : (OC && ['album', 'ep', 'mixtape'].includes(OC.type) ? OC.type : 'album'), artists: full && OC && Array.isArray(OC.artists) && OC.artists.length ? OC.artists.filter(a => typeof a === 'string').slice(0, 10) : artist ? [artist] : [], created: now, ...(full && (body.as === 'album' || (body.as !== 'project' && s.album)) ? { mine: true } : {}), ...(full && OC && OC.h1 != null ? { h1: OC.h1, h2: OC.h2 } : {}) } });
     if (full) { const okArt = new Set(copies.filter((c, j) => heads[j] && /^art:/.test(c[1])).map(c => c[1].slice(4)));
       for (const c of covers) if (okArt.has(c.id)) ops.push({ id: await opid('cv:' + c.id), op: c.main ? 'setCover' : 'addCover', colId, coverId: c.id });
       if (logoId && copies.some((c, j) => heads[j] && c[1] === 'logo:' + logoId)) ops.push({ id: await opid('logo'), op: 'setLogo', colId, logoId });

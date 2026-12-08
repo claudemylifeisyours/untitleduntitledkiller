@@ -128,7 +128,10 @@ ok('an older app turning Add to library on makes it a project link', (await J('/
   const lg = (await J('/v1/cloud/library', { as: G })).j, ag = lg.cols && lg.cols.find(c => c.id === g.j.colId);
   ok('Get a copy of a local album link: it lands as a local album (mine) with every song', g.s === 200 && g.j.added === 3 && ag && ag.mine === true && ag.tracks.length === 3 && g.j.edits[0].col.mine === true, g.j);
   const pp = (await J('/v1/shares', { as: O, method: 'POST', body: { ...base, ref: 'PX', mode: 'project' } })).j.share, g2 = await J('/v1/shares/' + pp.id + '/add', { as: G, method: 'POST', body: { mode: 'album' } }); const lg2 = (await J('/v1/cloud/library', { as: G })).j;
-  ok('a project link still copies as a plain project', g2.s === 200 && !(lg2.cols.find(c => c.id === g2.j.colId) || {}).mine, g2); }
+  ok('a project link still copies as a plain project', g2.s === 200 && !(lg2.cols.find(c => c.id === g2.j.colId) || {}).mine, g2);
+  const g3 = await J('/v1/shares/' + fresh.id + '/add', { as: G, method: 'POST', body: { mode: 'album', as: 'project' } }), g4 = await J('/v1/shares/' + pp.id + '/add', { as: G, method: 'POST', body: { mode: 'album', as: 'album' } }); const lg3 = (await J('/v1/cloud/library', { as: G })).j;
+  ok('as: project puts an album link\'s copy in Projects', g3.s === 200 && g3.j.colId !== g.j.colId && !(lg3.cols.find(c => c.id === g3.j.colId) || {}).mine, g3.j);
+  ok('as: album puts a project link\'s copy in Albums', g4.s === 200 && (lg3.cols.find(c => c.id === g4.j.colId) || {}).mine === true, g4.j); }
 /* ---------- admin panel: Share links ---------- */
 { const A = 'adm:admin@example.com';
   ok('admin share links: only admins', (await J('/v1/admin/shares', { as: G })).s === 403 && (await J('/v1/admin/shares')).s === 401);
