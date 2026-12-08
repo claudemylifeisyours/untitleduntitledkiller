@@ -1329,9 +1329,8 @@ private struct Bubble: View {
                 }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                // glass kept, made easier to read (owner, Dec 8): a frosted blur under the theme's tint, so what is behind
-                // shows only softly and never runs through the words
-                .background(glass(mine))
+                // solid fills (owner, Dec 8): nothing behind shows through the words
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(fill(mine)))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(t.line, lineWidth: 1))
                 // double-tap a message to heart it (owner, Dec 8: simpler)
                 .onTapGesture(count: 2) { heart(p) }
@@ -1365,14 +1364,10 @@ private struct Bubble: View {
             Text(msgDate(message.at).formatted(date: .omitted, time: .shortened))
         }.font(.compass(12)).foregroundStyle(t.ink2).fixedSize()
     }
-    private func glass(_ mine: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        return ZStack {
-            shape.fill(.ultraThinMaterial)
-            // a little shade under the tint: the words stand out on any picture behind
-            shape.fill(t.dark ? Color.black.opacity(0.28) : Color.white.opacity(0.4))
-            shape.fill(mine ? t.sel : t.panel2)
-        }
+    /// The theme's own bubble colours; Crystal's are see-through, so solid ones in their place.
+    private func fill(_ mine: Bool) -> Color {
+        if t.clear { return mine ? Color(hex: t.dark ? 0x2c3646 : 0xd3dbe4) : Color(hex: t.dark ? 0x1a212c : 0xf0f2f5) }
+        return mine ? t.sel : t.panel2
     }
 
     /// Double-tap: adds a heart (never takes one away).
