@@ -152,9 +152,9 @@ struct QuickMenuHost: ViewModifier {
                 } else if case .col(let id) = a.ref {
                     let keys = lib.guest ? [] : downloads(id)
                     if !keys.isEmpty {
-                        Button("Remove Download from This iPhone") { keys.forEach(Offline.shared.remove) }
+                        Button("Remove download from this iPhone") { keys.forEach(Offline.shared.remove) }
                     }
-                    Button(lib.guest ? "Delete" : "Delete from the Cloud", role: .destructive) {
+                    Button(lib.guest ? "Delete" : "Delete from the cloud", role: .destructive) {
                         Task { await lib.apply(["op": "deleteProject", "colId": id]); keys.forEach(Offline.shared.remove) }
                     }
                 }
