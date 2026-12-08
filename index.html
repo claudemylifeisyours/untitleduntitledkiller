@@ -479,6 +479,8 @@ body:has(#utbar) .acct-chip { display: none; } /* the bar takes the top edge whi
 @keyframes crline { from { opacity: 0; letter-spacing: .9em; filter: blur(10px); transform: scale(.7); } to { opacity: 1; filter: blur(0); transform: none; } }
 .cr-k { font-size: 12px; letter-spacing: .32em; text-transform: uppercase; color: rgba(255,255,255,.8); }
 .cr-name { font-size: clamp(30px, 7vw, 64px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.cr-lead { max-width: min(880px, 90vw); font-size: clamp(24px, 3.6vw, 42px); font-weight: 700; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+.cr-shout { font-size: clamp(20px, 2.8vw, 30px); line-height: 1.25; color: #fff; }
 .cr-name.sm { font-size: clamp(20px, 4vw, 32px); font-weight: 400; letter-spacing: .02em; }
 .cr-hint { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; text-align: center; font-size: 12.5px; color: rgba(255,255,255,.72); opacity: 0; }
 .credits.open .cr-hint { animation: crline 1s ease both 3.6s; }
@@ -1454,6 +1456,22 @@ img { -webkit-user-drag: none; }
 .cap-list { list-style: none; margin: 0; padding: 0; } .cap-list button { display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 5px 0; background: none; border: 0; color: inherit; font-size: 13px; text-align: left; } .cap-list button:hover span { text-decoration: underline; } .cap-list small { color: var(--ink3); white-space: nowrap; }
 .keys { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 16px; margin: 4px 0 16px; font-size: 13px; }
 .keys dt { font-weight: 700; font-variant-numeric: tabular-nums; } .keys dd { margin: 0; color: var(--ink2); }
+/* Settings › Keybinds (w7) */
+.km-note { margin: 2px 0 8px; font-size: 13px; color: var(--ink2); }
+.km-g { border-top: 1px solid var(--line); } .km-g > summary { cursor: pointer; padding: 10px 2px; font-size: 14px; font-weight: 700; list-style-position: inside; }
+.km-g > summary .km-chg { font-style: normal; font-weight: 600; font-size: 11.5px; color: var(--accent, #4c8dff); margin-left: 6px; }
+.km-g > .keys { margin: 0 0 10px; }
+.km-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 0; }
+.km-pick { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 9px; border: 1px solid transparent; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.km-pick:hover { background: var(--panel2); } .km-pick:focus-visible { outline: 2px solid var(--accent, #4c8dff); outline-offset: 1px; }
+.km-row.on .km-pick { border-color: var(--accent, #4c8dff); background: color-mix(in srgb, var(--accent, #4c8dff) 12%, transparent); }
+.km-l { min-width: 0; } .km-k { flex: none; display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.km-k kbd { font: 700 12.5px var(--f, Arial); min-width: 22px; text-align: center; padding: 3px 7px; border-radius: 6px; background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 var(--line); }
+.km-row.mine .km-k kbd { box-shadow: inset 0 0 0 1.5px var(--accent, #4c8dff); }
+.km-or { font-style: normal; font-size: 11.5px; color: var(--ink3); } .km-none { font-size: 12.5px; color: var(--ink3); } .km-wait { font-size: 13px; font-weight: 600; color: var(--accent, #4c8dff); }
+.km-ask { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 6px; padding: 8px 10px; border-radius: 9px; background: color-mix(in srgb, #f5a623 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #f5a623 45%, transparent); font-size: 13px; }
+.km-ask p { margin: 0; } .km-ask.km-no { background: color-mix(in srgb, #e5484d 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #e5484d 40%, transparent); }
+.km-foot { padding: 10px 0 8px; border-top: 1px solid var(--line); }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-delay: 0s !important; }
 @media (max-width: 640px) { .set-row { flex-direction: column; align-items: flex-start; } .set-ctl .field { width: 100%; } .set-ctl { width: 100%; } .keys { grid-template-columns: 1fr; } }
 
@@ -6071,7 +6089,7 @@ const saveFlush = () => { if (saveSoon.t) { clearTimeout(saveSoon.t); saveSoon.t
 addEventListener('pagehide', saveFlush); addEventListener('beforeunload', saveFlush); document.addEventListener('visibilitychange', () => { if (document.hidden) saveFlush(); });
 function load() {
   try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.tracks) S = { ...S, ...r, playing: false, concept: { ...S.concept, ...r.concept } }; } catch (e) { }
-  normalize(); LOADED = true;
+  normalize(); LOADED = true; try { kmTitles(); } catch (e) { }
 }
 function normalize() {
   const now = Date.now();
@@ -6866,6 +6884,184 @@ document.addEventListener('change', e => { const t = e.target; if (t && t.id ===
   if (t && t.id === 'fic-type' && t.value.trim() && UI.modal) { ficonAct('fic-emoji', [...t.value.trim()].slice(0, 2).join('')); } });
 document.addEventListener('click', e => { const im = e.target instanceof Element && e.target.closest('.cdr-f[data-song] .cdr-peek img.d'); if (!im) return; const id = im.closest('.cdr-f').dataset.song; if (!id || !trk(id)) return; e.preventDefault(); e.stopImmediatePropagation(); if (S.cur === id) toggle(); else playTrack(id); }, true); /* owner (Dec 5): the round cover on a song folder tile is a play button */
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'fic-type') { e.preventDefault(); e.target.blur(); } }, true);
+/* ===== Keybinds (w7): every keyboard shortcut lives in one keymap with its defaults. Settings › Keybinds changes any of them
+   (click a row, press the new keys; a key another shortcut already uses asks first; reset one or all). Changed keys are kept in
+   S.prefs.keys ({ id: ['Ctrl+K', ...] }, only the ones that differ from the default). Every handler asks kmIs(e, id).
+   Keys are named by where they sit on the keyboard (e.code), so a layout or Shift does not change their name: 'Ctrl+Shift+Z',
+   'Space', 'Left', 'BracketLeft', 'Equal'. Ctrl means Ctrl, or Cmd on a Mac.
+   Rules: no shortcut works while you type in a text field (Save is the one exception); Enter never works a playback control, and
+   Tab and Esc stay for moving around and closing, so none of them can be picked for a shortcut that plays. Fixed keys that are not
+   shortcuts (Esc closes, Enter confirms a form, Tab and the arrows move between controls and rows) are listed but not changeable.
+   ctx: where the shortcut works ('all' everywhere; lib Library and projects, cdp CD Player, vw the CD viewer, cre the Creator and
+   its editor, drw the Content Drawer, ae the audio editor, qd the cover picker). Two shortcuts can share keys only where they never
+   work at the same time. sh: Shift is a variant of the same action (bigger steps), so it matches with or without Shift. pb: plays. */
+const KM_DEF = [
+  ['General', [
+    { id: 'play', l: 'Play or pause', k: ['Space'], ctx: ['all'], pb: 1 },
+    { id: 'save', l: 'Save now', k: ['Ctrl+S'], ctx: ['all'], type: 1 },
+    { id: 'side', l: 'Show or hide the sidebar', k: ['Ctrl+B'], ctx: ['all'] },
+    { id: 'drawer', l: 'Show or hide the Content Drawer', k: ['Ctrl+Space'], ctx: ['all'] }]],
+  ['Editing (Library, Creator, covers)', [
+    { id: 'undo', l: 'Undo', k: ['Ctrl+Z'], ctx: ['lib', 'cre', 'qd'] },
+    { id: 'redo', l: 'Redo', k: ['Ctrl+Shift+Z', 'Ctrl+Y'], ctx: ['lib', 'cre', 'qd'] },
+    { id: 'selall', l: 'Select all', k: ['Ctrl+A'], ctx: ['lib', 'cre', 'qd'] },
+    { id: 'del', l: 'Delete what is selected', k: ['Delete', 'Backspace'], ctx: ['lib', 'cre', 'qd'] }]],
+  ['Library', [
+    { id: 'tags', l: 'Show or hide song tags (lyrics, instrumentals, versions)', k: ['T'], ctx: ['lib'] },
+    { id: 'rename', l: 'Rename the selected song', k: ['F2'], ctx: ['lib'] }]],
+  ['CD Player', [
+    { id: 'cp-prev', l: 'Previous disc', k: ['Left'], ctx: ['cdp'], pb: 1 },
+    { id: 'cp-next', l: 'Next disc', k: ['Right'], ctx: ['cdp'], pb: 1 },
+    { id: 'cp-bare', l: 'Hide or show the controls', k: ['H'], ctx: ['cdp'] },
+    { id: 'cp-grid', l: 'All discs', k: ['G'], ctx: ['cdp'] },
+    { id: 'cp-model', l: 'Case or disc (CD Player home and the Store)', k: ['M'], ctx: ['cdp'] }]],
+  ['CD viewer', [
+    { id: 'vw-next', l: 'Next song', k: ['Right'], ctx: ['vw'], pb: 1 },
+    { id: 'vw-prev', l: 'Previous song', k: ['Left'], ctx: ['vw'], pb: 1 },
+    { id: 'vw-nextcd', l: 'Next CD', k: ['BracketRight'], ctx: ['vw'], pb: 1 },
+    { id: 'vw-prevcd', l: 'Previous CD', k: ['BracketLeft'], ctx: ['vw'], pb: 1 },
+    { id: 'vw-edit', l: 'Edit the design', k: ['E'], ctx: ['vw'] },
+    { id: 'vw-open', l: 'Open or close the case', k: ['O'], ctx: ['vw'] },
+    { id: 'vw-disc', l: 'Take out the disc', k: ['D'], ctx: ['vw'] },
+    { id: 'vw-auto', l: 'Spin on or off', k: ['A'], ctx: ['vw'] },
+    { id: 'vw-slower', l: 'Spin slower', k: ['Minus', 'NumSub'], ctx: ['vw'], sh: 1 },
+    { id: 'vw-faster', l: 'Spin faster', k: ['Equal', 'NumAdd'], ctx: ['vw'], sh: 1 },
+    { id: 'vw-reset', l: 'Reset the view', k: ['R'], ctx: ['vw'] },
+    { id: 'vw-list', l: 'Song list', k: ['L'], ctx: ['vw'] },
+    { id: 'vw-ui', l: 'Hide or show the controls', k: ['H'], ctx: ['vw'] },
+    { id: 'vw-full', l: 'Full screen', k: ['F'], ctx: ['vw'] },
+    { id: 'vw-video', l: 'Video', k: ['V'], ctx: ['vw'] },
+    { id: 'vw-help', l: 'Show these keys', k: ['Slash'], ctx: ['vw'], sh: 1 }]],
+  ['Creator', [
+    { id: 'cd-dup', l: 'Duplicate', k: ['Ctrl+J', 'Ctrl+D'], ctx: ['cre'] },
+    { id: 'cd-copy', l: 'Copy', k: ['Ctrl+C'], ctx: ['cre'] },
+    { id: 'cd-cut', l: 'Cut', k: ['Ctrl+X'], ctx: ['cre'] },
+    { id: 'cd-paste', l: 'Paste', k: ['Ctrl+V'], ctx: ['cre'] },
+    { id: 'cd-lock', l: 'Lock or unlock', k: ['Ctrl+Slash'], ctx: ['cre'] },
+    { id: 'cd-eye', l: 'Hide or show', k: ['Ctrl+Comma'], ctx: ['cre'] },
+    { id: 'cd-selnone', l: 'Select nothing', k: ['Ctrl+Shift+A'], ctx: ['cre'] },
+    { id: 'cd-group', l: 'Group', k: ['Ctrl+G'], ctx: ['cre'] },
+    { id: 'cd-ungroup', l: 'Ungroup', k: ['Ctrl+Shift+G'], ctx: ['cre'] },
+    { id: 'cd-up', l: 'Bring forward', k: ['Ctrl+BracketRight'], ctx: ['cre'] },
+    { id: 'cd-front', l: 'Bring to front', k: ['Ctrl+Shift+BracketRight'], ctx: ['cre'] },
+    { id: 'cd-down', l: 'Send backward', k: ['Ctrl+BracketLeft'], ctx: ['cre'] },
+    { id: 'cd-back', l: 'Send to back', k: ['Ctrl+Shift+BracketLeft'], ctx: ['cre'] },
+    { id: 'cd-fit', l: 'Zoom to fit', k: ['Ctrl+0'], ctx: ['cre'] },
+    { id: 'cd-zin', l: 'Zoom in', k: ['Ctrl+Equal', 'Ctrl+Shift+Equal', 'Ctrl+NumAdd'], ctx: ['cre'] },
+    { id: 'cd-zout', l: 'Zoom out', k: ['Ctrl+Minus', 'Ctrl+NumSub'], ctx: ['cre'] },
+    { id: 'cd-gridt', l: 'Grid on or off', k: ['Ctrl+Quote'], ctx: ['cre'] },
+    { id: 'cd-snap', l: 'Snapping on or off', k: ['Ctrl+Semicolon'], ctx: ['cre'] },
+    { id: 'cd-img', l: 'Place a picture', k: ['Ctrl+Shift+P'], ctx: ['cre'] },
+    { id: 'cd-xf', l: 'Free transform', k: ['Ctrl+T'], ctx: ['cre'] },
+    { id: 'sx-panel', l: 'Show or hide the side panel', k: ['P'], ctx: ['cre'] },
+    { id: 'sx-play', l: 'Show or hide playback', k: ['M'], ctx: ['cre'] },
+    { id: 't-move', l: 'Move tool', k: ['V'], ctx: ['cre'] },
+    { id: 't-orbit', l: 'Turn the case (3D)', k: ['R'], ctx: ['cre'] },
+    { id: 't-text', l: 'Text tool', k: ['T'], ctx: ['cre'] },
+    { id: 't-hand', l: 'Hand tool', k: ['H'], ctx: ['cre'] },
+    { id: 't-zoom', l: 'Zoom tool', k: ['Z'], ctx: ['cre'] },
+    { id: 't-picker', l: 'Color picker', k: ['I'], ctx: ['cre'] },
+    { id: 't-rect', l: 'Rectangle', k: ['U'], ctx: ['cre'] },
+    { id: 't-ellipse', l: 'Ellipse', k: ['Shift+U'], ctx: ['cre'] }]],
+  ['Content Drawer', [
+    { id: 'drw-ren', l: 'Rename', k: ['F2'], ctx: ['drw'] },
+    { id: 'drw-del', l: 'Delete', k: ['Delete'], ctx: ['drw'] },
+    { id: 'drw-all', l: 'Select all', k: ['Ctrl+A'], ctx: ['drw'] },
+    { id: 'drw-copy', l: 'Copy', k: ['Ctrl+C'], ctx: ['drw'] },
+    { id: 'drw-cut', l: 'Cut', k: ['Ctrl+X'], ctx: ['drw'] },
+    { id: 'drw-paste', l: 'Paste', k: ['Ctrl+V'], ctx: ['drw'] },
+    { id: 'drw-new', l: 'New folder', k: ['Ctrl+Shift+N'], ctx: ['drw'] },
+    { id: 'drw-up', l: 'Up one folder', k: ['Alt+Up', 'Backspace'], ctx: ['drw'] },
+    { id: 'drw-back', l: 'Back', k: ['Alt+Left'], ctx: ['drw'] },
+    { id: 'drw-fwd', l: 'Forward', k: ['Alt+Right'], ctx: ['drw'] },
+    { id: 'drw-refresh', l: 'Refresh', k: ['F5'], ctx: ['drw'] }]],
+  ['Audio editor', [
+    { id: 'ae-split', l: 'Split here', k: ['S'], ctx: ['ae'] },
+    { id: 'ae-in', l: 'Set the start', k: ['I'], ctx: ['ae'] },
+    { id: 'ae-out', l: 'Set the end', k: ['O'], ctx: ['ae'] },
+    { id: 'ae-zsel', l: 'Zoom to the selection', k: ['Z'], ctx: ['ae'] },
+    { id: 'ae-zin', l: 'Zoom in', k: ['Equal', 'NumAdd'], ctx: ['ae'], sh: 1 },
+    { id: 'ae-zout', l: 'Zoom out', k: ['Minus', 'NumSub'], ctx: ['ae'] },
+    { id: 'ae-fit', l: 'Show the whole song', k: ['0'], ctx: ['ae'] },
+    { id: 'ae-back', l: 'Back half a second (Shift: 5 seconds)', k: ['Left'], ctx: ['ae'], sh: 1, pb: 1 },
+    { id: 'ae-fwd', l: 'Forward half a second (Shift: 5 seconds)', k: ['Right'], ctx: ['ae'], sh: 1, pb: 1 },
+    { id: 'ae-start', l: 'Go to the trim start', k: ['Home'], ctx: ['ae'], pb: 1 },
+    { id: 'ae-end', l: 'Go to the trim end', k: ['End'], ctx: ['ae'], pb: 1 }]]];
+/* keys that are not shortcuts: shown in Settings, never changed */
+const KM_FIXED = [['Esc', 'Close a window, menu or panel; cancel a drag'], ['Enter', 'Confirm a form or open what has the focus (never plays or pauses)'], ['Tab / Shift+Tab', 'Move between controls'], ['Arrows', 'Move in lists and menus; nudge what is selected in the Creator (Shift: further)'], ['Right-drag or Ctrl+drag', 'Move the view in the Creator']];
+const KM = new Map(); KM_DEF.forEach(([g, L]) => L.forEach(a => KM.set(a.id, { ...a, g })));
+const KM_CODE = { Space: 'Space', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', NumpadAdd: 'NumAdd', NumpadSubtract: 'NumSub', NumpadMultiply: 'NumMul', NumpadDivide: 'NumDiv', NumpadEnter: 'Enter', NumpadDecimal: 'NumDot', Escape: 'Esc' };
+const KM_SHOW = { Space: 'Space', Left: '←', Right: '→', Up: '↑', Down: '↓', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: '\'', Comma: ',', Period: '.', Slash: '/', Backquote: '`', NumAdd: 'Num +', NumSub: 'Num -', NumMul: 'Num *', NumDiv: 'Num /', NumDot: 'Num .', Delete: 'Delete', Backspace: 'Backspace', Esc: 'Esc', PageUp: 'Page Up', PageDown: 'Page Down' };
+const KM_MODS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn', 'OS', 'Hyper', 'Super']);
+/* the key of a keydown, without modifiers: 'A', '0', 'F5', 'Left', 'Minus'... (null for a modifier on its own) */
+function kmKeyOf(e) { if (!e || KM_MODS.has(e.key)) return null; const c = e.code || '';
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3); if (/^Digit\d$/.test(c)) return c.slice(5); if (/^Numpad\d$/.test(c)) return c.slice(6);
+  if (KM_CODE[c]) return KM_CODE[c]; if (c && !/^(Unidentified|IntlBackslash|IntlRo|IntlYen)$/.test(c)) return c;
+  const k = e.key || ''; if (k === ' ') return 'Space'; if (k.length === 1) return /[a-z]/i.test(k) ? k.toUpperCase() : ({ '-': 'Minus', '=': 'Equal', '+': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', '/': 'Slash', '?': 'Slash', ',': 'Comma', '.': 'Period', ';': 'Semicolon', '\'': 'Quote' })[k] || k;
+  return KM_CODE[k] || k; }
+const kmCombo = e => { const k = kmKeyOf(e); return k ? [(e.ctrlKey || e.metaKey) && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+') : null; };
+const kmMOD = () => /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
+const kmShow = c => c ? c.split('+').map(p => p === 'Ctrl' ? kmMOD() : KM_SHOW[p] || p).join(kmMOD() === '⌘' ? '' : '+') : '';
+const kmMine = () => { const P = S.prefs || {}; return P.keys && typeof P.keys === 'object' && !Array.isArray(P.keys) ? P.keys : {}; };
+/* the keys an action has now: the person's own, or the default */
+function kmKeys(id) { const a = KM.get(id); if (!a) return []; const m = kmMine()[id]; return Array.isArray(m) ? m.filter(x => typeof x === 'string') : a.k; }
+const kmLabel = id => kmKeys(id).map(kmShow).join(' or ') || 'Not set'; /* for hints: 'Ctrl+S', 'T' */
+const kmFirst = id => kmShow(kmKeys(id)[0] || ''); /* for short hints ('' when not set) */
+/* typing in a text field: no shortcut works there (Save does) */
+function kmTyping(e) { const t = (e && e.target instanceof Element) ? e.target : document.activeElement; if (!t || !(t instanceof Element)) return false;
+  if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true;
+  return t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|reset|color|file|image)$/i.test(t.type || ''); }
+/* does this keydown press the shortcut id? */
+function kmIs(e, id) { const a = KM.get(id); if (!a || !e || e.isComposing) return false; const c = kmCombo(e); if (!c) return false;
+  if (!a.type && kmTyping(e)) return false; if (e.ctrlKey && e.altKey && !e.metaKey && /^(Alt|Ctrl)/.test(c) && e.getModifierState && e.getModifierState('AltGraph')) return false; /* AltGr types a character */
+  const ks = kmKeys(id); if (ks.includes(c)) return true;
+  return !!a.sh && e.shiftKey && ks.includes(c.replace('Shift+', '')); }
+/* two shortcuts that share a key and can work at the same time */
+const kmMeet = (a, b) => a.ctx.includes('all') || b.ctx.includes('all') || a.ctx.some(x => b.ctx.includes(x));
+function kmClash(id, combo) { const a = KM.get(id); return [...KM.values()].filter(b => b.id !== id && kmMeet(a, b) && kmKeys(b.id).includes(combo)); }
+function kmSet(id, keys) { const a = KM.get(id); if (!a) return; const P = S.prefs || (S.prefs = {}), m = { ...kmMine() };
+  if (JSON.stringify(keys) === JSON.stringify(a.k)) Reflect.deleteProperty(m, id); else m[id] = keys;
+  if (Object.keys(m).length) P.keys = m; else Reflect.deleteProperty(P, 'keys'); save(); kmTitles(); }
+/* the few hints written in the page itself */
+function kmTitles() { const b = document.querySelector('.side-show'); if (b) b.title = 'Show sidebar' + (kmKeys('side').length ? ' (' + kmFirst('side') + ')' : ''); }
+/* a key that may not be picked for this shortcut: the reason, or '' */
+function kmRefuse(id, combo) { const a = KM.get(id), k = combo.split('+').pop(), bare = combo === k || combo === 'Shift+' + k;
+  if (k === 'Tab' || k === 'Esc') return 'Tab and Esc stay for moving around and closing. Pick another key.';
+  if (k === 'Enter' && a.pb) return 'Enter never plays or pauses anything. Pick another key.';
+  if (k === 'Enter' && bare) return 'Enter on its own confirms forms. Add Ctrl or Alt, or pick another key.';
+  if (/^(Left|Right|Up|Down)$/.test(k) && bare && a.ctx.includes('all')) return 'The arrows move in lists everywhere. Add Ctrl or Alt, or pick another key.';
+  return ''; }
+const KMC = { id: null, combo: null, clash: null, msg: '' }; /* the row waiting for a key, and a key it asks about */
+function kmRowHTML(a) { const ks = kmKeys(a.id), mine = Array.isArray(kmMine()[a.id]), on = KMC.id === a.id;
+  const chips = on ? `<span class="km-wait">${KMC.combo ? `<kbd>${esc(kmShow(KMC.combo))}</kbd>` : 'Press the new keys…'}</span>` : ks.length ? ks.map(k => `<kbd>${esc(kmShow(k))}</kbd>`).join('<i class="km-or">or</i>') : '<span class="km-none">Not set</span>';
+  const ask = on && KMC.clash ? `<div class="km-ask" role="alert"><p><b>${esc(kmShow(KMC.combo))}</b> is already used for ${esc(KMC.clash.map(b => b.l + (b.g !== KM.get(a.id).g ? ' (' + b.g + ')' : '')).join(', '))}. Use it here instead?</p><div class="crow"><button class="btn sm primary" data-act="km-take">Use it here</button><button class="btn sm" data-act="km-cancel">Cancel</button></div></div>`
+    : on && KMC.msg ? `<div class="km-ask km-no" role="alert"><p>${esc(KMC.msg)}</p></div>` : '';
+  return `<div class="km-row${on ? ' on' : ''}${mine ? ' mine' : ''}" data-km="${a.id}"><button class="km-pick" data-act="km-pick" data-k="${a.id}" aria-label="${esc(a.l)}: ${esc(ks.map(kmShow).join(' or ') || 'not set')}. Click, then press the new keys" title="Click, then press the new keys (Esc cancels)"><span class="km-l">${esc(a.l)}</span><span class="km-k">${chips}</span></button>${mine && !on ? `<button class="btn sm km-rs" data-act="km-reset" data-k="${a.id}" title="Back to ${esc(a.k.map(kmShow).join(' or '))}">Reset</button>` : ''}${on ? `<button class="btn sm km-rs" data-act="km-cancel">Cancel</button>` : ''}${ask}</div>`; }
+function kmCardHTML() { const n = Object.keys(kmMine()).length;
+  return `<section class="set-card box" id="set-keys"><h2>Keybinds</h2><p class="km-note">Click a shortcut, then press the keys you want. Shortcuts never work while you type in a text box.</p>
+    ${KM_DEF.map(([g, L], i) => `<details class="km-g" ${UI.kmOpen ? (UI.kmOpen.has(g) ? 'open' : '') : i === 0 ? 'open' : ''} data-kmg="${esc(g)}"><summary>${esc(g)}${L.some(a => Array.isArray(kmMine()[a.id])) ? ' <em class="km-chg">changed</em>' : ''}</summary>${L.map(kmRowHTML).join('')}</details>`).join('')}
+    <details class="km-g" data-kmg="fixed" ${UI.kmOpen && UI.kmOpen.has('fixed') ? 'open' : ''}><summary>Keys that always work</summary><dl class="keys">${KM_FIXED.map(([k, d]) => `<dt>${esc(k)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></details>
+    <div class="crow km-foot"><button class="btn sm" data-act="km-resetall" ${n ? '' : 'disabled'}>${ico('undo', 13)} Reset all keybinds</button></div></section>`; }
+function kmPaint() { const c = $('#set-keys'); if (!c) return; UI.kmOpen = new Set($$('#set-keys details.km-g[open]').map(d => d.dataset.kmg)); const f = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-km]');
+  c.outerHTML = kmCardHTML(); const b = f && $(`#set-keys [data-km="${f.dataset.km}"] .km-pick`); if (b) b.focus({ preventScroll: true }); }
+function kmStop(paint = true) { KMC.id = null; KMC.combo = null; KMC.clash = null; KMC.msg = ''; if (paint) kmPaint(); }
+function kmAct(a, el) { const k = el && el.dataset ? el.dataset.k : null;
+  if (a === 'km-pick') { if (KMC.id === k) return kmStop(); KMC.id = k; KMC.combo = null; KMC.clash = null; KMC.msg = ''; return kmPaint(); }
+  if (a === 'km-cancel') return kmStop();
+  if (a === 'km-take') { const id = KMC.id, c = KMC.combo; if (!id || !c) return kmStop(); (KMC.clash || []).forEach(b => kmSet(b.id, kmKeys(b.id).filter(x => x !== c))); kmSet(id, [c]); toast(`${KM.get(id).l}: ${kmShow(c)}`); return kmStop(); }
+  if (a === 'km-reset') { kmSet(k, KM.get(k).k); const cl = KM.get(k).k.flatMap(c => kmClash(k, c)); if (cl.length) toast(`Back to ${kmLabel(k)}. ${cl.map(b => b.l).join(', ')} uses it too: change one of them.`); return kmPaint(); }
+  if (a === 'km-resetall') return askSure('Reset all keybinds?', 'Every shortcut goes back to its default keys.', 'Reset').then(ok => { if (!ok) return; Reflect.deleteProperty(S.prefs, 'keys'); save(); kmTitles(); kmStop(); toast('Keybinds reset'); });
+}
+/* while a row waits, the next keys pressed are its new shortcut: before every other key handler */
+addEventListener('keydown', e => { if (!KMC.id) return; if (!$('#set-keys') || !$(`#set-keys [data-km="${KMC.id}"]`)) { kmStop(false); return; }
+  if (KMC.clash && (e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.closest('.km-ask')) return; /* the question's own buttons */
+  if (KM_MODS.has(e.key)) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return kmStop();
+  const c = kmCombo(e); if (!c) return; const id = KMC.id, no = kmRefuse(id, c);
+  if (no) { KMC.combo = c; KMC.clash = null; KMC.msg = no; return kmPaint(); }
+  const cl = kmClash(id, c); if (cl.length) { KMC.combo = c; KMC.clash = cl; KMC.msg = ''; kmPaint(); const t = $('#set-keys [data-act="km-take"]'); if (t) t.focus({ preventScroll: true }); return; }
+  kmSet(id, [c]); toast(`${KM.get(id).l}: ${kmShow(c)}`); kmStop(); }, true);
+/* ===== Keybinds (end) ===== */
 /* owner rule (Dec 5): the Enter key never works a playback control (play, pause, previous, next, shuffle, mute...). Space and the media keys still do. */
 const PB_ACT = /(^|-)(pp|play|prev|next|shuffle|repeat|loop|mute|seek|playall|playalb|prevcd|nextcd)(-|$)|^(prev|next|play|eq)$/;
 document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (!(t instanceof Element)) return; const b = t.closest('button,[role="button"],[data-act]'); if (!b) return; if (PB_ACT.test(b.dataset.act || '') || b.closest('#bar, #vwbar, .cp-isl')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -7307,8 +7503,8 @@ function renderSide() {
   const nav0 = [['library', 'lib', 'Library', projCount()], ['cdplayer', 'play', 'CD Player'], ['launcher', 'cube', 'Launcher'], ['social', FEATURES.stream ? 'stream' : 'mail', socName(), socNavCount() || undefined], ['store', 'music', 'Music Store'], ['cd', 'disc', 'Creator'], ['drawer', 'folder', 'Content Drawer'], ...(plugOn('soundboard') ? [['plugin:soundboard', 'vol', 'Soundboard']] : [])].filter(x => navShown(x[0]) && !popOn(x[0]) && !pwOn(x[0])), ord = S.navOrder || [];
   const nav = [...nav0].sort((a, b) => { const x = ord.indexOf(a[0]), y = ord.indexOf(b[0]); return (x < 0 ? 99 + nav0.indexOf(a) : x) - (y < 0 ? 99 + nav0.indexOf(b) : y); }); // your order (drag to change)
   $('#side').innerHTML = `
-  <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
-  <nav class="snav" data-slide="nav"><i class="thumb"></i>${nav.map(([v, i, l, n]) => v === 'drawer' ? `<button class="navbtn ${dwIsOpen() ? 'on' : ''}" data-act="dw-toggle" draggable="true" data-navdrag="drawer" aria-pressed="${dwIsOpen()}" title="Content Drawer (Ctrl+Space)">${ico(i)}<span>${l}</span></button>` : `<button class="navbtn ${navLit(v) ? 'on' : ''}" data-act="nav" data-view="${v}" draggable="true" data-navdrag="${v}">${ico(i)}<span>${l}</span>${n !== undefined ? `<em${v === 'social' ? ' class="new"' : ''}${v === 'social' ? ` title="${esc(socNavTitle())}" aria-label="${n} new"` : ` aria-label="${n}"`}>${n}</em>` : ''}</button>`).join('')}</nav>
+  <div class="brand">${logo(26)}<span class="brand-t" aria-label="Compass Music Player">Music Player</span><button class="ico side-x" data-act="side-toggle" title="Hide sidebar${kmKeys('side').length ? ' (' + kmFirst('side') + ')' : ''}" aria-label="Hide sidebar">${ico('chevL', 15)}</button></div>
+  <nav class="snav" data-slide="nav"><i class="thumb"></i>${nav.map(([v, i, l, n]) => v === 'drawer' ? `<button class="navbtn ${dwIsOpen() ? 'on' : ''}" data-act="dw-toggle" draggable="true" data-navdrag="drawer" aria-pressed="${dwIsOpen()}" title="Content Drawer${kmKeys('drawer').length ? ' (' + kmFirst('drawer') + ')' : ''}">${ico(i)}<span>${l}</span></button>` : `<button class="navbtn ${navLit(v) ? 'on' : ''}" data-act="nav" data-view="${v}" draggable="true" data-navdrag="${v}">${ico(i)}<span>${l}</span>${n !== undefined ? `<em${v === 'social' ? ' class="new"' : ''}${v === 'social' ? ` title="${esc(socNavTitle())}" aria-label="${n} new"` : ` aria-label="${n}"`}>${n}</em>` : ''}</button>`).join('')}</nav>
   ${sideSections()}
   <div class="sfoot">${window.tpDesktop ? `<button class="credbtn upd${UI.updAvail ? ' hot' : ''}" data-act="desk-update" aria-label="Updates, downloads and uploads" title="Updates, downloads and uploads">${ico('update', 15)}</button><span class="sver" title="${esc(verLabel(PAGE_VERSION))} (${esc(PAGE_VERSION)}). App shell ${esc(tpDesktop.version)}">${esc(verLabel(PAGE_VERSION))}</span>` : ''}</div>`;
   $$('#side .ssec-body').forEach(cw => { const f = () => cw.classList.toggle('more', cw.scrollTop + cw.clientHeight < cw.scrollHeight - 4); cw.onscroll = f; requestAnimationFrame(f); }); /* measured just before the frame paints, with the rest of the page's layout: reading it here forced an extra layout of the half-built page */
@@ -7751,6 +7947,7 @@ function renderMainX() { if (S.view === 'market') { S.view = 'store'; S.storeSid
 }
 
 const meVerified = n => !!(S.concept && S.concept.verified) && !!n && (!S.concept.artist || S.concept.artist === 'Artist Name' || n.trim().toLowerCase() === S.concept.artist.trim().toLowerCase());
+const libNtOn = () => !S.prefs || S.prefs.libNotifs !== false; /* l62: Settings › Notifications › Notifications tab in the Library (on by default) */
 const LIBTABS_EXTRA = [['artists', 'Artists']], LIBVIEWS = {}, LIB_TOP = new Set(['notifs']); /* owner: Notifications sit under the header buttons; Collaborations is on the Projects tab; Songs is one button at the bottom */
 /* ---------- Library › Undesignated (bh-instrumentals): every project's undesignated songs in one place ----------
    Songs are undesignated in a project's drawer (c.cuts), in a library folder (S.cutDirs: [{ id, name, ids }], may span projects) or loose
@@ -8054,12 +8251,13 @@ function libSummary() {
 }
 function renderLibrary(m) {
   if (S.libTab === 'cds') S.libTab = 'projects'; // the CDs tab moved to its own CD Player screen
+  if (S.libTab === 'notifs' && !libNtOn()) S.libTab = 'projects'; /* l62: the Notifications tab is turned off in Settings */
   const us = S.libTab === 'tracks' ? songScope(S.tracks) : S.tracks, counts = { all: us.length }; Object.keys(ST).forEach(k => counts[k] = us.filter(t => t.status === k).length); /* each song once */
   const projects = S.libTab === 'projects';
   m.innerHTML = `<header class="head">
     <div><h1>Library</h1><p class="faint">${libSummary()}</p></div>
     <div class="hact"><button class="btn th-btn" data-act="themes-open" title="Your themes" aria-label="Your themes">${ico('eye', 16)}</button><button class="btn" data-act="go-cdcreator" title="Creator">${logo(17)} Creator</button><button class="btn" data-act="qr-scan" aria-label="Scan QR" title="Scan QR">${ico('qr', 16)}</button><button class="btn" data-act="conv-open" title="Convert & download: links, videos, audio">${ico('link', 16)} Convert</button><button class="btn primary" data-act="add">${ico('upload', 16)} Add music</button></div>
-    <div class="lib-sub hact-sub" role="group">${LIBTABS_EXTRA.filter(([k]) => LIB_TOP.has(k)).map(([k, l]) => `<button class="${S.libTab === k ? 'on' : ''}" data-act="libtab" data-k="${k}" aria-pressed="${S.libTab === k}">${typeof l === 'function' ? l() : l}</button>`).join('')}</div>
+    <div class="lib-sub hact-sub" role="group">${LIBTABS_EXTRA.filter(([k]) => LIB_TOP.has(k) && (k !== 'notifs' || libNtOn())).map(([k, l]) => `<button class="${S.libTab === k ? 'on' : ''}" data-act="libtab" data-k="${k}" aria-pressed="${S.libTab === k}">${typeof l === 'function' ? l() : l}</button>`).join('')}</div>
   </header>
   <div class="tools lib-top"><div class="lib-tabs">${seg('libtab', libTabOrder(), S.libTab === 'shared' ? 'projects' : S.libTab, 'libtab', 'seg-big lib-order')}${['projects', 'shared'].includes(S.libTab) ? libCollabBtn() : ''}</div>
   ${['projects', 'mine', 'archived'].includes(S.libTab) ? `<div class="lib-tools"><label class="search box">${ico('search', 16)}<input id="libq" type="search" placeholder="${S.libTab === 'mine' ? 'Search albums or artists' : 'Search projects or artists'}" value="${esc(S.libQ || '')}" autocomplete="off" aria-label="Search the library"></label>
@@ -10126,7 +10324,7 @@ function storePreview(id) {
   toast('Previewing ' + dispTitle(t) + ' (30 seconds)'); if (UI.vw) { renderViewerBar(); renderVwList(); }
 }
 function vwTrack(k) { if (UI.vw && UI.vw.store) { const c = cdCol(), ts = colTracks(c), i = ts.findIndex(t => t.id === S.cur), n = ts[i < 0 ? 0 : (i + k + ts.length) % ts.length]; if (n) storePreview(n.id); return; } const c = cdCol(); if (!c) return; const lq = S.cur && listQueue(S.cur, c), ts = lq ? lq.map(trk).filter(Boolean) : playTracks(c), i = ts.findIndex(t => t.id === S.cur), n = ts[i < 0 ? 0 : (i + k + ts.length) % ts.length]; if (n) { playTrack(n.id, ts.map(t => t.id)); if (UI.vw) UI.vw.playing = true; renderViewerBar(); renderVwList(); } }
-function vwHelp() { toast('Space play · ←/→ song · [ ] CD · O open · D disc · A spin · -/= speed · R reset · L songs · H hide · F full screen · V video · Esc close'); }
+function vwHelp() { const F = kmFirst; toast([[F('play'), 'play'], [F('vw-prev') + '/' + F('vw-next'), 'song'], [F('vw-prevcd') + ' ' + F('vw-nextcd'), 'CD'], [F('vw-open'), 'open'], [F('vw-disc'), 'disc'], [F('vw-auto'), 'spin'], [F('vw-slower') + '/' + F('vw-faster'), 'speed'], [F('vw-reset'), 'reset'], [F('vw-list'), 'songs'], [F('vw-ui'), 'hide'], [F('vw-full'), 'full screen'], [F('vw-video'), 'video'], ['Esc', 'close']].filter(x => x[0].replace(/[\/ ]/g, '')).map(x => x.join(' ')).join(' · ')); }
 function closeViewer() { if (UI.vwPend && !UI.vw) { UI.vwPend = 0; const v = $('#viewer'); v.classList.remove('open'); v.inert = true; $('#vwstage').classList.remove('c3-wait'); return; } /* closed before the 3D was made */
   if (UI.vw && UI.vw.idleOpen) UI.idleNo = UI.vwCol || (UI.vw && UI.vw.colId) || UI.idleNo; /* closed the CD that came up by itself */
   if (UI.vw && UI.vw.fromCp) { S.cpAdv = false; edModeSet('cdplayer', 'simple'); /* bh-simple */ UI.cpId = UI.vwCol || UI.cpId; save(); const b = $('#vwsimple'); if (b) b.hidden = true; setTimeout(() => { if (S.view === 'cdplayer') renderMain(); }, 0); } // back to the simple player
@@ -11344,7 +11542,7 @@ function drwShell() {
       <nav class="cdr-crumbs" id="cdrcrumbs" aria-label="Folder path"></nav>
       <button class="cdr-nav cdr-pinb" data-act="cdr-pin" id="cdrpin" aria-pressed="false" aria-label="Pin to Quick access" title="Pin this folder to Quick access">${ico('star', 14)}</button>
       <button class="pso-btn" data-act="cdr-add" aria-haspopup="menu" title="Create a folder or import images">${ico('plus', 13)}Add</button><button class="pso-btn" data-act="cdr-import" title="Import images into this folder">${ico('import', 13)}Import</button><button class="pso-btn" data-act="cdr-more" id="cdrmore" aria-haspopup="menu" title="More: folder style and storage tools" aria-label="More: folder style and storage tools">${ico('dots', 13)}</button>
-      <button class="cdr-nav cdr-here" data-act="cdr-here" id="cdrhere" hidden aria-label="Go to current" title="Go to current: what you are working on (the project's current version, the song, or the CD, vinyl or cover art you are editing)">${ico('target', 15)}</button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close (Ctrl+Space)">${ico('x', 14)}</button></header>
+      <button class="cdr-nav cdr-here" data-act="cdr-here" id="cdrhere" hidden aria-label="Go to current" title="Go to current: what you are working on (the project's current version, the song, or the CD, vinyl or cover art you are editing)">${ico('target', 15)}</button><button class="cdr-nav" data-act="cdr-toggle" aria-label="Close the Content Drawer" title="Close${kmKeys('drawer').length ? ' (' + kmFirst('drawer') + ')' : ''}">${ico('x', 14)}</button></header>
     <div class="cdr-body"><nav class="cdr-tree" id="cdrtree" role="tree" aria-label="Folders"></nav><div class="cdr-split" id="cdrsplit" role="separator" aria-orientation="vertical" aria-label="Folder tree width" tabindex="0" title="Drag to change the width of the folder tree (double-click to reset, or use the arrow keys)"></div>
       <div class="cdr-pane"><div class="cdr-bar">
         <button class="pso-btn cdr-upb" data-act="cdr-up" id="cdrup" aria-label="Back to the parent folder" title="Back to the parent folder (Backspace or Alt+Up)">${ico('chevL', 14)}<span>Back</span></button>
@@ -11716,10 +11914,10 @@ function qvDelSel() { const m = UI.modal, c = m && m.kind === 'qdraw' && col(m.i
 document.addEventListener('dblclick', e => { const b = e.target.closest && e.target.closest('#modal .qd-tb'); if (!b || !UI.modal || UI.modal.kind !== 'qdraw') return; e.preventDefault(); const k = b.dataset.k, c = col(UI.modal.id);
   if (QV.f === 'songs') act('play', { dataset: { id: k } }); else if (c) act('cov-export', { dataset: { id: c.id, k } }); });
 addEventListener('keydown', e => { if (!UI.modal || UI.modal.kind !== 'qdraw' || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return; const c = col(UI.modal.id); if (!c || !QV.f) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopImmediatePropagation(); qvKeys(c, QV.f).forEach(k => QV.sel.add(k)); qvMark(); }
+  if (kmIs(e, 'selall')) { e.preventDefault(); e.stopImmediatePropagation(); qvKeys(c, QV.f).forEach(k => QV.sel.add(k)); qvMark(); }
   else if (e.key === 'Escape' && QV.sel.size) { e.preventDefault(); e.stopImmediatePropagation(); QV.sel.clear(); qvMark(); }
-  else if (e.key === 'Delete' && QV.f === 'cov' && QV.sel.size && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); qvDelSel(); }
-  else if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key) && QV.f === 'cov') { e.preventDefault(); e.stopImmediatePropagation(); if (e.key.toLowerCase() === 'y' || e.shiftKey) luRedo(); else luUndo(); if (UI.modal && UI.modal.kind === 'qdraw' && col(UI.modal.id)) { const cc = col(UI.modal.id), ks = new Set(qvKeys(cc, 'cov')); [...QV.sel].forEach(k => { if (!ks.has(k)) QV.sel.delete(k); }); openModal('qdraw', cc.id, { f: 'cov' }); } } }, true);
+  else if (kmIs(e, 'del') && QV.f === 'cov' && QV.sel.size) { e.preventDefault(); e.stopImmediatePropagation(); qvDelSel(); }
+  else if ((kmIs(e, 'undo') || kmIs(e, 'redo')) && QV.f === 'cov') { e.preventDefault(); e.stopImmediatePropagation(); if (kmIs(e, 'redo')) luRedo(); else luUndo(); if (UI.modal && UI.modal.kind === 'qdraw' && col(UI.modal.id)) { const cc = col(UI.modal.id), ks = new Set(qvKeys(cc, 'cov')); [...QV.sel].forEach(k => { if (!ks.has(k)) QV.sel.delete(k); }); openModal('qdraw', cc.id, { f: 'cov' }); } } }, true);
 function qdrawHTML(id, f) { const c = col(id); if (!c) return ''; const T = colTracks(c), cov = [...(c.covers || [])].sort((a, b) => (b.id === c.cover) - (a.id === c.cover));
   const fold = (k, label, n, icon) => `<button class="qd-fold" data-act="qd-go" data-k="${k}"><span class="qd-ficon">${ico('folder', 44)}<i>${ico(icon, 18)}</i></span><b>${label}</b><small>${n} ${n === 1 ? 'item' : 'items'}</small></button>`;
   let body, foot = '';
@@ -11838,17 +12036,16 @@ function drwMultiMenu() {
 }
 /* the keys that act on the grid as a whole; true when handled */
 function drwKeys(e, tile, inGrid, anyOK) {
-  const k = e.key, ctl = e.ctrlKey || e.metaKey, lk = k.length === 1 ? k.toLowerCase() : k;
-  if (e.altKey && k === 'ArrowUp' && anyOK) { drwUp(); return true; }
-  if (k === 'Backspace' && !ctl && !e.altKey && anyOK) { drwUp(); return true; }
-  if (k === 'F5' && anyOK) { drwRefresh(); return true; }
-  if (ctl && e.shiftKey && lk === 'n' && anyOK) { drwNewFolder(DRW.loc); return true; }
-  if (ctl && !e.shiftKey && lk === 'v' && anyOK) { drwPaste(); return true; }
+  const k = e.key, K = id => kmIs(e, id);
+  if (K('drw-up') && anyOK) { drwUp(); return true; }
+  if (K('drw-refresh') && anyOK) { drwRefresh(); return true; }
+  if (K('drw-new') && anyOK) { drwNewFolder(DRW.loc); return true; }
+  if (K('drw-paste') && anyOK) { drwPaste(); return true; }
   if (!inGrid) return false;
-  if (ctl && !e.shiftKey && lk === 'a') { const els = drwEls(); drwPick(els, tile || els[0]); return true; }
-  if (ctl && !e.shiftKey && lk === 'c') { drwClip(false); return true; }
-  if (ctl && !e.shiftKey && lk === 'x') { drwClip(true); return true; }
-  if (k === 'Delete' && !ctl) { const L = drwSelList(); if (DRW.multi.size > 1 && L.length > 1) { drwDeleteMany(L); return true; } return false; }
+  if (K('drw-all')) { const els = drwEls(); drwPick(els, tile || els[0]); return true; }
+  if (K('drw-copy')) { drwClip(false); return true; }
+  if (K('drw-cut')) { drwClip(true); return true; }
+  if (K('drw-del')) { const L = drwSelList(); if (DRW.multi.size > 1 && L.length > 1) { drwDeleteMany(L); return true; } return false; }
   if (/^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End)$/.test(k) && !e.altKey) { drwArrow(e, tile); return true; }
   return false;
 }
@@ -12059,11 +12256,11 @@ addEventListener('keydown', e => {
   const tile = ae.closest && ae.closest('#cdrgrid .cdr-a'), tP = tn ? drwParse(tn.dataset.drop) : null, T = tile ? { kind: tile.dataset.kind, c: tile.dataset.c, k: tile.dataset.k } : tn ? (tP && tP.c ? { kind: tP.fid ? 'f' : 'p', c: tP.c.id, k: tn.dataset.drop } : null) : DRW.sel;
   const inGrid = !!tile || ae.id === 'psdrawer' || ae.id === 'cdrgrid', anyOK = inGrid || !!(tn && ae.classList.contains('cdr-tl'));
   if ((inGrid || anyOK) && drwKeys(e, tile, inGrid, anyOK)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-  if (e.key === 'F2' && T) drwRename(T);
-  else if (e.key === 'Delete' && T) drwDelete(T);
+  if (kmIs(e, 'drw-ren') && T) drwRename(T);
+  else if (kmIs(e, 'drw-del') && T) drwDelete(T);
   else if (e.key === 'Enter' && tile) drwOpenTile(tile);
-  else if (e.altKey && e.key === 'ArrowLeft') drwAct('cdr-back', {});
-  else if (e.altKey && e.key === 'ArrowRight') drwAct('cdr-fwd', {});
+  else if (kmIs(e, 'drw-back')) drwAct('cdr-back', {});
+  else if (kmIs(e, 'drw-fwd')) drwAct('cdr-fwd', {});
   else if (e.key === 'Escape') { if (DRW.iconT) { DRW.iconT = null; drwPaintPop(); } else if (DRW.tagT) { DRW.tagT = null; drwPaintPop(); } else if (DRW.sel || DRW.multi.size) drwClearSel(); else drwSetOpen(false); } /* Esc clears the selection first, and closes the drawer only when nothing is selected */
   else return;
   e.preventDefault(); e.stopImmediatePropagation();
@@ -12302,8 +12499,8 @@ setTimeout(() => { try { if (S.prefs.dwPin && dwOn() && !DW.open && cdCol() && !
 { const base = renderPsDrawer; renderPsDrawer = function () { const r = base.apply(this, arguments); if (dwMounted()) dwDecorate(); return r; }; }
 { const base = refresh; refresh = function () { const r = base.apply(this, arguments); try { dwSync(); if (DW.open && dwMounted()) renderPsDrawer(); } catch (e) { } return r; }; }
 { const base = renderBar; renderBar = function () { const r = base.apply(this, arguments); try { dwBarBtn(); dwIslPaint(); } catch (e) { } return r; }; }
-{ const base = renderSide; renderSide = function () { const r = base.apply(this, arguments); const f = $('#side .sfoot'); if (f && !navShown('drawer') && !f.querySelector('[data-act="dw-toggle"]')) f.insertAdjacentHTML('afterbegin', `<button class="credbtn credwide ${DW.open ? 'on' : ''}" data-act="dw-toggle" title="Content Drawer (Ctrl+Space)">${ico('folder', 15)}<span>Content Drawer</span></button>`); return r; }; }
-function dwBarBtn() { const v = $('#bar .volw'); if (v && !v.querySelector('[data-act="dw-toggle"]')) v.insertAdjacentHTML('afterbegin', `<button class="ico ${DW.open ? 'lit' : ''}" data-act="dw-toggle" aria-label="Content Drawer" title="Content Drawer (Ctrl+Space)" aria-pressed="${DW.open}">${ico('folder', 17)}</button>`); }
+{ const base = renderSide; renderSide = function () { const r = base.apply(this, arguments); const f = $('#side .sfoot'); if (f && !navShown('drawer') && !f.querySelector('[data-act="dw-toggle"]')) f.insertAdjacentHTML('afterbegin', `<button class="credbtn credwide ${DW.open ? 'on' : ''}" data-act="dw-toggle" title="Content Drawer${kmKeys('drawer').length ? ' (' + kmFirst('drawer') + ')' : ''}">${ico('folder', 15)}<span>Content Drawer</span></button>`); return r; }; }
+function dwBarBtn() { const v = $('#bar .volw'); if (v && !v.querySelector('[data-act="dw-toggle"]')) v.insertAdjacentHTML('afterbegin', `<button class="ico ${DW.open ? 'lit' : ''}" data-act="dw-toggle" aria-label="Content Drawer" title="Content Drawer${kmKeys('drawer').length ? ' (' + kmFirst('drawer') + ')' : ''}" aria-pressed="${DW.open}">${ico('folder', 17)}</button>`); }
 
 /* ===== the Quick Drawer (owner, 2026-11-29): the editors' small picture picker, in place of the Creator's early built-in drawer =====
    A small square window (280 × 280) over the Creator (CD, vinyl and cover art). It shows the current project's pictures as icons, cover art first,
@@ -12365,7 +12562,7 @@ function qdSync() {
 }
 function qdToggle(on) { idleDrop();
   UI.qd = on === undefined ? !UI.qd : !!on; if (UI.qd && !cdActive()) UI.qd = false; qdSync(); if (UI.qd) drwStyleAsk();
-  const b = $('#psstatus .pss-qd'); if (b) { b.classList.toggle('on', !!UI.qd); b.setAttribute('aria-expanded', String(!!UI.qd)); b.title = (UI.qd ? 'Close' : 'Open') + ' the Quick Drawer: find a picture and drop it into your design. Ctrl+Space opens the full Content Drawer.'; }
+  const b = $('#psstatus .pss-qd'); if (b) { b.classList.toggle('on', !!UI.qd); b.setAttribute('aria-expanded', String(!!UI.qd)); b.title = (UI.qd ? 'Close' : 'Open') + ' the Quick Drawer: find a picture and drop it into your design.' + (kmKeys('drawer').length ? ' ' + kmFirst('drawer') + ' opens the full Content Drawer.' : ''); }
   if (UI.qd) { const i = $('#qdq'); if (i) i.focus({ preventScroll: true }); }
 }
 function qdFull() { /* the full drawer, in the folder you are working in */
@@ -12688,7 +12885,7 @@ addEventListener('click', e => {
 }, true);
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && dwPress && dwPress.on) { e.preventDefault(); e.stopImmediatePropagation(); dwPress = null; dwSnapShow(false); document.body.classList.remove('dw-moving'); DW.movedAt = Date.now(); dwIslPlace(); return; } /* Esc during a drag only cancels the drag */
-  if ((e.ctrlKey || e.metaKey) && e.code === 'Space' && !e.altKey && !e.shiftKey && dwOn() && !UI.modal && !UI.vw) { e.preventDefault(); e.stopImmediatePropagation(); if (!DW.open) DW.pre = dwHere(); closeCtx(); dwToggle(); DW.pre = null; return; } /* a song's track menu closes first, its song is where the drawer goes */
+  if (kmIs(e, 'drawer') && dwOn() && !UI.modal && !UI.vw) { e.preventDefault(); e.stopImmediatePropagation(); if (!DW.open) DW.pre = dwHere(); closeCtx(); dwToggle(); DW.pre = null; return; } /* a song's track menu closes first, its song is where the drawer goes */
   if (e.key === 'Escape' && DW.exp && !dwPinned() && !$('#ctx') && !UI.modal) { e.preventDefault(); e.stopImmediatePropagation(); dwExp(false); }
 }, true);
 addEventListener('resize', () => { try { dwIslPlace(); dwSync(); } catch (e) { } });
@@ -12703,9 +12900,9 @@ function renderPsTools() {
   const tb = (k, icon, label, key) => `<button class="pst ${t === k ? 'on' : ''}" data-act="cd-tool" data-k="${k}" title="${label} (${key})" aria-label="${label}" aria-pressed="${t === k}">${ico(icon, 18)}</button>`;
   el.innerHTML = (S.cd.lock ? '' : tb('move', 'move', 'Move', 'V') + (three ? tb('orbit', 'orbit', 'Rotate case', 'R') : tb('hand', 'hand', 'Hand', 'H') + tb('zoom', 'search', 'Zoom (Alt-click zooms out)', 'Z')) + tb('text', 'type', 'Type', 'T')
     + (three ? '' : tb('rect', 'rect', 'Rectangle', 'U') + tb('ellipse', 'ellipse', 'Ellipse', 'Shift+U') + tb('picker', 'picker', 'Eyedropper', 'I'))
-    + `<button class="pst" data-act="cd-addimg" title="Place image (${MOD}Shift+P)" aria-label="Place image">${ico('image', 18)}</button>`
+    + `<button class="pst" data-act="cd-addimg" title="Place image (${kmFirst('cd-img')})" aria-label="Place image">${ico('image', 18)}</button>`
     + `<span class="pst-sep" role="separator"></span><button class="pst tog ${xfShown() ? 'on' : ''}" data-act="cd-xform" title="Show transform controls: the box and handles on the selected layer (print sheet and 3D)" aria-label="Show transform controls" aria-pressed="${xfShown()}">${ico('xform', 18)}</button>`
-    + `<button class="pst tog ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap: moving, resizing (edges, half millimetres) and turning (15° steps), print sheet and 3D (${MOD};). Hold Alt while dragging to flip it." aria-label="Snap" aria-pressed="${S.cd.snap !== false}">${ico('magnet', 18)}</button>`
+    + `<button class="pst tog ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap: moving, resizing (edges, half millimetres) and turning (15° steps), print sheet and 3D (${kmFirst('cd-snap')}). Hold Alt while dragging to flip it." aria-label="Snap" aria-pressed="${S.cd.snap !== false}">${ico('magnet', 18)}</button>`
     + `<button class="pst tog ${sgOn() ? 'on' : ''}" data-act="cd-sguides" title="Smart guides: pink lines while you move or resize a layer, when it lines up with another layer or the panel's edges, middle and safe lines, and when the gaps between layers are equal (print sheet and 3D)" aria-label="Smart guides" aria-pressed="${sgOn()}">${ico('sguides', 18)}</button><span class="pst-sep" role="separator"></span>`)
     + vwCtlHTML(cdV(), true);
 }
@@ -12725,7 +12922,7 @@ function renderPsOpts() {
   }
   mid = L ? '' : `<span class="pso-hint">${three ? (t === 'orbit' ? 'Drag to turn the case. Scroll to zoom.' : t === 'text' ? 'Click a panel to add text.' : 'Drag art to move it, or empty space to turn the case.') : t === 'text' ? 'Click to add text.' : ''}</span>`;
   try { cdHist(); } catch (e) { } /* the undo buttons follow the open tab */
-  const hist = `<button class="btn sm cdc-save" data-act="save-now" title="Save (${MOD}S)">${ico('check', 14)} Save</button><button class="pso-ib" data-act="cd-undo" title="Undo (${MOD}Z)" aria-label="Undo" ${H.stack.length ? '' : 'disabled'}>${ico('undo', 15)}</button><button class="pso-ib" data-act="cd-redo" title="Redo (${MOD}Shift+Z)" aria-label="Redo" ${H.redo.length ? '' : 'disabled'}>${ico('redo', 15)}</button>${sep}`;
+  const hist = `<button class="btn sm cdc-save" data-act="save-now" title="Save (${kmFirst('save')})">${ico('check', 14)} Save</button><button class="pso-ib" data-act="cd-undo" title="Undo (${kmFirst('undo')})" aria-label="Undo" ${H.stack.length ? '' : 'disabled'}>${ico('undo', 15)}</button><button class="pso-ib" data-act="cd-redo" title="Redo (${kmFirst('redo')})" aria-label="Redo" ${H.redo.length ? '' : 'disabled'}>${ico('redo', 15)}</button>${sep}`;
   el.innerHTML = artOn(c) ? `${hist}${mid}<span class="grow"></span><button class="pso-btn" data-act="cd-artuse" title="Make this the project's cover art (a 3000 × 3000 px picture)">${ico('check', 14)} Use as cover art</button>` : `${hist}${mid}<span class="grow"></span><button class="pso-btn" data-act="cd-import" title="Replace this case with a copy of another: a kit file, a 3D CD (.glb) or another project's CD. The one you have now stays under Designs.">${ico('import', 14)} Import</button><button class="pso-btn" data-act="cd-tracklist" title="Refill the tracklist from the current songs">${ico('list', 14)} Update tracklist</button>`; /* case, disc, view and Export are in the tool rail */
 }
 function renderPsProps() {
@@ -12783,8 +12980,8 @@ function renderPsLayers() {
   /* blend and opacity are always there (greyed out with nothing selected), so picking a layer never moves the rows under the pointer */
   const top = `<div class="psl-top"><select data-lsf="blend" aria-label="Blend mode" ${dis}>${blendOpts(SL && SL.blend)}</select><label title="Opacity">Opacity<input type="number" min="0" max="100" data-lsf="op" value="${SL ? Math.round((SL.op ?? 1) * 100) : 100}" aria-label="Opacity" ${dis}>%</label></div>`;
   const row = (l, ing) => `<div class="psl ${ons.has(l.id) ? 'on' : ''} ${l.hidden ? 'hid' : ''} ${ing ? 'ing' : ''}" draggable="true" data-psl="${l.id}">
-          <button class="eye" data-act="cd-eye" data-id="${l.id}" aria-label="${l.hidden ? 'Show' : 'Hide'} ${esc(layerName(l))}" title="${l.hidden ? 'Show Layer' : 'Hide Layer'} (${MOD},)">${l.hidden ? '' : ico('eye', 14)}</button>
-          <button class="psl-m" data-act="cd-sel" data-id="${l.id}"><span class="th ${l.type}" style="${l.type === 'img' && srcs[l.src] ? `background-image:url(${lod(srcs[l.src], 40)})` : ''}"${l.type === 'img' && srcs[l.src] ? lodAttr(srcs[l.src], 40) : ''}>${l.type === 'text' ? 'T' : ''}</span><span class="nm" data-rename="${l.id}" title="Double-click to rename">${esc(layerName(l))}</span></button><button class="lk ${l.locked ? 'on' : ''}" data-act="cd-lockl" data-id="${l.id}" aria-label="${l.locked ? 'Unlock' : 'Lock'} ${esc(layerName(l))}" title="${l.locked ? 'Unlock Layer' : 'Lock Layer'} (${MOD}/)">${ico(l.locked ? 'lock' : 'unlock', 12)}</button></div>`;
+          <button class="eye" data-act="cd-eye" data-id="${l.id}" aria-label="${l.hidden ? 'Show' : 'Hide'} ${esc(layerName(l))}" title="${l.hidden ? 'Show Layer' : 'Hide Layer'} (${kmFirst('cd-eye')})">${l.hidden ? '' : ico('eye', 14)}</button>
+          <button class="psl-m" data-act="cd-sel" data-id="${l.id}"><span class="th ${l.type}" style="${l.type === 'img' && srcs[l.src] ? `background-image:url(${lod(srcs[l.src], 40)})` : ''}"${l.type === 'img' && srcs[l.src] ? lodAttr(srcs[l.src], 40) : ''}>${l.type === 'text' ? 'T' : ''}</span><span class="nm" data-rename="${l.id}" title="Double-click to rename">${esc(layerName(l))}</span></button><button class="lk ${l.locked ? 'on' : ''}" data-act="cd-lockl" data-id="${l.id}" aria-label="${l.locked ? 'Unlock' : 'Lock'} ${esc(layerName(l))}" title="${l.locked ? 'Unlock Layer' : 'Lock Layer'} (${kmFirst('cd-lock')})">${ico(l.locked ? 'lock' : 'unlock', 12)}</button></div>`;
   const rows = ls => { let h = '', g = null; [...ls].reverse().forEach(l => { if (l.g && l.g !== g) { const ms = ls.filter(x => x.g === l.g), on = ms.every(x => ons.has(x.id)), hid = ms.every(x => x.hidden), lk = ms.every(x => x.locked), nm = esc(l.gn || 'Group');
       h += `<div class="psl psgrp ${on ? 'on' : ''} ${hid ? 'hid' : ''}" draggable="true" data-psg="${l.g}"><button class="eye" data-act="cd-geye" data-k="${l.g}" aria-label="${hid ? 'Show' : 'Hide'} ${nm}" title="${hid ? 'Show Group' : 'Hide Group'}">${hid ? '' : ico('eye', 14)}</button>
           <button class="psl-m" data-act="cd-gsel" data-k="${l.g}">${ico('folder', 14)}<span class="nm" data-grename="${l.g}" title="Double-click to rename">${nm}</span><small>${ms.length}</small></button><button class="lk ${lk ? 'on' : ''}" data-act="cd-glock" data-k="${l.g}" aria-label="${lk ? 'Unlock' : 'Lock'} ${nm}" title="${lk ? 'Unlock Group' : 'Lock Group'}">${ico(lk ? 'lock' : 'unlock', 12)}</button></div>`; }
@@ -12798,8 +12995,8 @@ function renderPsLayers() {
         <div class="psl psbg ${sel ? '' : 'on'}"><span class="eye">${ico('eye', 14)}</span><button class="psl-m" data-act="cd-bgsel" data-k="${k}"><span class="th" style="background:${bgCss(sd.bg)}"></span><span class="nm">Background</span>${ico('lock', 12)}</button></div></div>` : ''}</div>`;
   }).join('');
   const has = !!sel, grouped = SL && selLayers().some(l => l.g);
-  $('#pslfoot').innerHTML = `<button data-act="cd-addtext" title="New Text Layer" aria-label="New text layer">${ico('type', 15)}</button><button data-act="cd-addimg" title="Place Image (${MOD}Shift+P)" aria-label="Place image">${ico('image', 15)}</button>${c.cover && srcs['art:' + c.cover] ? `<button data-act="cd-addcover" title="Place Project Cover" aria-label="Place project cover">${ico('plus', 15)}</button>` : ''}
-    <span class="grow"></span><button data-act="${grouped ? 'cd-ungroup' : 'cd-group'}" title="${grouped ? `Ungroup Layers (${MOD}Shift+G)` : `Group Layers (${MOD}G)`}" aria-label="${grouped ? 'Ungroup' : 'Group layers'}" ${has ? '' : 'disabled'}>${ico('folder', 15)}</button><button data-act="cd-dup" title="Duplicate Layer (${MOD}J)" aria-label="Duplicate layer" ${has ? '' : 'disabled'}>${ico('copy', 15)}</button><button data-act="cd-up" data-id="${sel || ''}" title="Bring Forward (${MOD}])" aria-label="Bring forward" ${has ? '' : 'disabled'}>${ico('up', 15)}</button><button data-act="cd-down" title="Send Backward (${MOD}[)" aria-label="Send backward" ${has ? '' : 'disabled'}>${ico('down', 15)}</button><button data-act="cd-del" data-id="${sel || ''}" title="Delete Layer (Delete)" aria-label="Delete layer" ${has ? '' : 'disabled'}>${ico('trash', 15)}</button>`;
+  $('#pslfoot').innerHTML = `<button data-act="cd-addtext" title="New Text Layer" aria-label="New text layer">${ico('type', 15)}</button><button data-act="cd-addimg" title="Place Image (${kmFirst('cd-img')})" aria-label="Place image">${ico('image', 15)}</button>${c.cover && srcs['art:' + c.cover] ? `<button data-act="cd-addcover" title="Place Project Cover" aria-label="Place project cover">${ico('plus', 15)}</button>` : ''}
+    <span class="grow"></span><button data-act="${grouped ? 'cd-ungroup' : 'cd-group'}" title="${grouped ? `Ungroup Layers (${kmFirst('cd-ungroup')})` : `Group Layers (${kmFirst('cd-group')})`}" aria-label="${grouped ? 'Ungroup' : 'Group layers'}" ${has ? '' : 'disabled'}>${ico('folder', 15)}</button><button data-act="cd-dup" title="Duplicate Layer (${kmFirst('cd-dup')})" aria-label="Duplicate layer" ${has ? '' : 'disabled'}>${ico('copy', 15)}</button><button data-act="cd-up" data-id="${sel || ''}" title="Bring Forward (${kmFirst('cd-up')})" aria-label="Bring forward" ${has ? '' : 'disabled'}>${ico('up', 15)}</button><button data-act="cd-down" title="Send Backward (${kmFirst('cd-down')})" aria-label="Send backward" ${has ? '' : 'disabled'}>${ico('down', 15)}</button><button data-act="cd-del" data-id="${sel || ''}" title="Delete Layer (Delete)" aria-label="Delete layer" ${has ? '' : 'disabled'}>${ico('trash', 15)}</button>`;
 }
 /* quick buttons under the case: jump straight to a part of the case (the 3D view turns to it) */
 const PS_FACES = [['front', 'Panel'], ['inside', 'Panel back'], ['tray', 'Back tray'], ['trayIn', 'Under tray'], ['disc', 'Disc']];
@@ -12856,7 +13053,7 @@ function renderPsStatus() { renderPsFaces();
   const three = S.cd.view === '3d', sh = SHEETS[S.cd.sheet], ts = colTracks(c), sec = totalSec(ts) + Math.max(0, ts.length - 1) * 2;
   const z = three ? Math.round(44 / ((C3 && C3.tz) || 44) * 100) : Math.round((S.cd.zoom || 1) * 100);
   const qOpen = !!UI.qd; /* the Quick Drawer's button lives here, at the left of the status bar, not over the view tabs (the Creator's own drawer is gone: Ctrl+Space opens the app-wide Content Drawer) */
-  el.innerHTML = `<button class="pss-b txt pss-qd ${qOpen ? 'on' : ''}" data-act="dw-qd" aria-expanded="${qOpen}" aria-controls="qdrawer" title="${qOpen ? 'Close' : 'Open'} the Quick Drawer: find a picture and drop it into your design. Ctrl+Space opens the full Content Drawer.">${ico('image', 14)}<span>Quick Drawer</span></button><span class="pso-sep"></span>${three ? '' : `<button class="pss-b txt ${S.cd.grid ? 'on' : ''}" data-act="cd-grid" title="Grid (${MOD}')">Grid</button><button class="pss-b txt ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap (${MOD};). Hold Alt while dragging to flip it.">Snap</button><button class="pss-b txt ${sgOn() ? 'on' : ''}" data-act="cd-sguides" title="Smart guides: pink lines when a layer lines up with another layer or the panel, and equal gaps">Smart guides</button><span class="pso-sep"></span>`}<button class="pss-b" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${MOD}-)">${ico('minus', 12)}</button><span class="pss-z">${z}%</span><button class="pss-b" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${MOD}+)">${ico('plus', 12)}</button>${three ? '' : '<button class="pss-b txt" data-act="cd-zoom" data-k="fit" title="Fit on Screen (' + MOD + '0)">Fit</button>'}
+  el.innerHTML = `<button class="pss-b txt pss-qd ${qOpen ? 'on' : ''}" data-act="dw-qd" aria-expanded="${qOpen}" aria-controls="qdrawer" title="${qOpen ? 'Close' : 'Open'} the Quick Drawer: find a picture and drop it into your design.${kmKeys('drawer').length ? ' ' + kmFirst('drawer') + ' opens the full Content Drawer.' : ''}">${ico('image', 14)}<span>Quick Drawer</span></button><span class="pso-sep"></span>${three ? '' : `<button class="pss-b txt ${S.cd.grid ? 'on' : ''}" data-act="cd-grid" title="Grid (${kmFirst('cd-gridt')})">Grid</button><button class="pss-b txt ${S.cd.snap === false ? '' : 'on'}" data-act="cd-snapt" title="Snap (${kmFirst('cd-snap')}). Hold Alt while dragging to flip it.">Snap</button><button class="pss-b txt ${sgOn() ? 'on' : ''}" data-act="cd-sguides" title="Smart guides: pink lines when a layer lines up with another layer or the panel, and equal gaps">Smart guides</button><span class="pso-sep"></span>`}<button class="pss-b" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${kmFirst('cd-zout')})">${ico('minus', 12)}</button><span class="pss-z">${z}%</span><button class="pss-b" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${kmFirst('cd-zin')})">${ico('plus', 12)}</button>${three ? '' : '<button class="pss-b txt" data-act="cd-zoom" data-k="fit" title="Fit on Screen (' + MOD + '0)">Fit</button>'}
     <span class="pso-sep"></span><span class="pss-info" title="${three ? (vinOn(c) ? '12 in LP jacket, inner sleeve and record' : `${S.cd.caseType === 'slim' ? 'Slim jewel case' : 'Jewel case'}, ${S.cd.tray} tray`) : `${isArtD(design(c)) ? sh.size + ', no bleed' : `${sh.size} trim + ${bleedTxt(design(c))} bleed`} · 300 dpi`}">${three ? (vinOn(c) ? '12 in LP jacket, inner sleeve and record' : `${S.cd.caseType === 'slim' ? 'Slim jewel case' : 'Jewel case'}, ${S.cd.tray} tray`) : `${isArtD(design(c)) ? sh.size + ', no bleed' : `${sh.size} trim + ${bleedTxt(design(c))} bleed`} · 300 dpi`}</span><span class="grow"></span>`;
 }
 function renderFontDrop() {
@@ -13492,9 +13689,9 @@ psuMenuAdd('file', () => { const c = cdCol(), open = cdTabs(c), dl = UI.canDl !=
   { label: 'Export', icon: 'save', sub: dl ? artOn(c) ? artExpItems().filter(i => !i.head) : [{ label: 'CD Kit… (PNG or JPEG, editable file)', act: 'cd-kitdlg', icon: 'down' }, { label: 'Print Files (300 dpi PNGs)', act: 'cd-print', icon: 'save' }, { label: '3D Model (.glb) and Print Files', act: 'cd-export3d', icon: 'cube' }, ...(S.cd.view === '3d' ? [{ label: 'Picture of This View (PNG)', act: 'cd-snap', icon: 'image' }] : []), ...(c3Off() ? [] : [{ label: 'Showcase…', act: 'cd-showcase', icon: 'camera' }])] : [] },
   ...(c && !artOn(c) ? [cdFinMenu(c)] : []), { sep: 1 }, { label: 'Exit Creator', act: 'cdc-back', icon: 'x' }]; });
 psuMenuAdd('edit', () => { const L = selLayer(), lk = !L || L.locked; return [
-  { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: MOD + 'Z', disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: MOD + 'Shift+Z', disabled: !H.redo.length },
+  { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: kmFirst('undo'), disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: kmFirst('redo'), disabled: !H.redo.length },
   { label: 'Step Backward', act: 'cd-undo', kbd: 'Alt+' + MOD + 'Z', disabled: !H.stack.length }, { sep: 1 },
-  { label: 'Cut', act: 'cd-cut', icon: 'cut', kbd: MOD + 'X', disabled: lk }, { label: 'Copy', act: 'cd-copy', icon: 'copy', kbd: MOD + 'C', disabled: !L }, { label: 'Paste', act: 'cd-paste', icon: 'paste', kbd: MOD + 'V', disabled: !UI.cdClip }, { sep: 1 },
+  { label: 'Cut', act: 'cd-cut', icon: 'cut', kbd: kmFirst('cd-cut'), disabled: lk }, { label: 'Copy', act: 'cd-copy', icon: 'copy', kbd: kmFirst('cd-copy'), disabled: !L }, { label: 'Paste', act: 'cd-paste', icon: 'paste', kbd: kmFirst('cd-paste'), disabled: !UI.cdClip }, { sep: 1 },
   { label: 'Transform', icon: 'xform', sub: [{ label: 'Rotate 180°', act: 'cd-ps-rot', k: '180', disabled: lk }, { label: 'Rotate 90° Clockwise', act: 'cd-ps-rot', k: '90', disabled: lk }, { label: 'Rotate 90° Counter Clockwise', act: 'cd-ps-rot', k: '-90', disabled: lk }, { sep: 1 },
     { label: 'Flip Horizontal', act: 'cd-flipx', icon: 'flipx', disabled: lk }, { label: 'Flip Vertical', act: 'cd-flipy', icon: 'flipy', disabled: lk }] }]; });
 psuMenuAdd('image', () => { const c = cdCol(), vin = vinOn(c), art = artOn(c); return [{ sep: 1 },
@@ -13505,12 +13702,12 @@ psuMenuAdd('image', () => { const c = cdCol(), vin = vinOn(c), art = artOn(c); r
   { sep: 1 }, art ? { label: 'Use as Cover Art', act: 'cd-artuse', icon: 'check' } : { label: 'Update Tracklist', act: 'cd-tracklist', icon: 'list' }, { label: 'Reset to Project Art…', act: 'cd-ps-reset', icon: 'repeat' }]; });
 psuMenuAdd('layer', () => { const L = selLayer(), n = selLayers().length, lk = !L || L.locked, gr = selLayers().some(l => l.g); return [
   { label: 'New', icon: 'plus', sub: [{ label: 'Type Layer', act: 'cd-addtext', icon: 'type' }, { label: 'Place Embedded…', act: 'cd-addimg', icon: 'image' }] },
-  { label: n > 1 ? 'Duplicate Layers' : 'Duplicate Layer', act: 'cd-dup', icon: 'copy', kbd: MOD + 'J', disabled: !L }, { label: n > 1 ? 'Delete Layers' : 'Delete Layer', act: 'cd-del', id: L && L.id, icon: 'trash', disabled: !L || (lk && n < 2) }, { sep: 1 },
+  { label: n > 1 ? 'Duplicate Layers' : 'Duplicate Layer', act: 'cd-dup', icon: 'copy', kbd: kmFirst('cd-dup'), disabled: !L }, { label: n > 1 ? 'Delete Layers' : 'Delete Layer', act: 'cd-del', id: L && L.id, icon: 'trash', disabled: !L || (lk && n < 2) }, { sep: 1 },
   { label: 'Layer Style', icon: 'edit', sub: [{ label: 'Blending Options…', act: 'cd-lstyle', disabled: !L }] }, { sep: 1 },
   { label: 'Group Layers', act: 'cd-group', icon: 'folder', kbd: MOD + 'G', disabled: !L }, { label: 'Ungroup Layers', act: 'cd-ungroup', kbd: MOD + 'Shift+G', disabled: !gr },
-  { label: L && L.hidden ? 'Show Layers' : 'Hide Layers', act: 'cd-eye', id: L && L.id, icon: 'eye', kbd: MOD + ',', disabled: !L },
-  { label: 'Arrange', icon: 'front', sub: [{ label: 'Bring to Front', act: 'cd-front', kbd: MOD + 'Shift+]', disabled: !L }, { label: 'Bring Forward', act: 'cd-up', id: L && L.id, kbd: MOD + ']', disabled: !L }, { label: 'Send Backward', act: 'cd-down', kbd: MOD + '[', disabled: !L }, { label: 'Send to Back', act: 'cd-back', kbd: MOD + 'Shift+[', disabled: !L }] },
-  { label: lk && L ? 'Unlock Layers' : 'Lock Layers', act: 'cd-lockl', id: L && L.id, icon: 'lock', kbd: MOD + '/', disabled: !L }]; });
+  { label: L && L.hidden ? 'Show Layers' : 'Hide Layers', act: 'cd-eye', id: L && L.id, icon: 'eye', kbd: kmFirst('cd-eye'), disabled: !L },
+  { label: 'Arrange', icon: 'front', sub: [{ label: 'Bring to Front', act: 'cd-front', kbd: kmFirst('cd-front'), disabled: !L }, { label: 'Bring Forward', act: 'cd-up', id: L && L.id, kbd: kmFirst('cd-up'), disabled: !L }, { label: 'Send Backward', act: 'cd-down', kbd: kmFirst('cd-down'), disabled: !L }, { label: 'Send to Back', act: 'cd-back', kbd: kmFirst('cd-back'), disabled: !L }] },
+  { label: lk && L ? 'Unlock Layers' : 'Lock Layers', act: 'cd-lockl', id: L && L.id, icon: 'lock', kbd: kmFirst('cd-lock'), disabled: !L }]; });
 psuMenuAdd('select', () => [{ label: 'All Layers', act: 'cd-selall', kbd: 'Alt+' + MOD + 'A' }, { label: 'Deselect Layers', act: 'cd-selnone', disabled: !selLayer() }]);
 psuMenuAdd('view', () => { const three = S.cd.view === '3d'; return [
   { label: 'Zoom In', act: 'cd-zoom', k: 'in', icon: 'plus', kbd: MOD + '+' }, { label: 'Zoom Out', act: 'cd-zoom', k: 'out', icon: 'minus', kbd: MOD + '-' }, { label: 'Fit on Screen', act: 'cd-zoom', k: 'fit', icon: 'expand', kbd: MOD + '0' }, { sep: 1 },
@@ -13674,7 +13871,7 @@ Object.assign(PSU_P.para, { build(b) { b.innerHTML = '<div class="psu-sc"></div>
   render(b) { const L0 = selLayer(), L = L0 && L0.type === 'text' ? fixText(L0) : null, d = L && !L.locked ? '' : 'disabled';
     b.firstChild.innerHTML = `${L ? '' : '<p class="psu-note">Select a type layer to set its alignment.</p>'}<div class="psu-row" role="group" aria-label="Alignment">${[['left', 'Left Align Text'], ['center', 'Center Text'], ['right', 'Right Align Text']].map(([a, t]) => `<button class="psu-ib ${L && L.align === a ? 'on' : ''}" data-act="cd-align" data-k="${a}" title="${t}" aria-label="${t}" aria-pressed="${!!(L && L.align === a)}" ${d}>${ico('align' + a[0].toUpperCase(), 16)}</button>`).join('')}</div>
       <label class="pso-chk"><input type="checkbox" data-cdl="fit" ${L && L.fit !== false ? 'checked' : ''} ${d}>Squeeze long lines to fit the box</label>`; } });
-Object.assign(PSU_P.nav, { build(b) { b.innerHTML = `<div class="psu-sc" style="gap:8px"><div class="psu-nav"><canvas aria-label="Navigator preview"></canvas><i class="vr" hidden></i></div><div class="psu-zr"><button class="psu-ib" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${MOD}-)">${ico('minus', 13)}</button><input type="range" min="25" max="800" step="1" data-psnz aria-label="Zoom"><button class="psu-ib" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${MOD}+)">${ico('plus', 13)}</button><output></output></div></div>`; },
+Object.assign(PSU_P.nav, { build(b) { b.innerHTML = `<div class="psu-sc" style="gap:8px"><div class="psu-nav"><canvas aria-label="Navigator preview"></canvas><i class="vr" hidden></i></div><div class="psu-zr"><button class="psu-ib" data-act="cd-zoom" data-k="out" aria-label="Zoom out" title="Zoom Out (${kmFirst('cd-zout')})">${ico('minus', 13)}</button><input type="range" min="25" max="800" step="1" data-psnz aria-label="Zoom"><button class="psu-ib" data-act="cd-zoom" data-k="in" aria-label="Zoom in" title="Zoom In (${kmFirst('cd-zin')})">${ico('plus', 13)}</button><output></output></div></div>`; },
   render() { psuNavPaint(true); } });
 function psuNavPaint(full) { const b = PSU.bodies.nav; if (!psuVis('nav')) return; const c = cdCol(); if (!c) return; const box = b.querySelector('.psu-nav'), cv = box.querySelector('canvas'), key = S.cd.sheet, sh = SHEETS[key], D = design(c), TW = sh.w + 2 * BLEED, TH = sh.h + 2 * BLEED;
   const bw = Math.max(40, box.clientWidth - 12), bh = Math.max(40, box.clientHeight - 12), p = Math.min(bw / TW, bh / TH), dpr = Math.min(2, devicePixelRatio || 1);
@@ -17451,7 +17648,7 @@ function mfSync() {
   if (typeof CDW !== 'undefined' && CDW.child) return; const [f, p] = mfEls(); const onSoc = onPage('social') && !!socRoot(), blocked = !!UI.modal || !!UI.vw || (S.view === 'cd' && !S.cd.home) || document.documentElement.dataset.form === 'phone';
   const n = UI.socBadge || 0, can = !blocked && !(onSoc && S.socFull !== 'feed'), showFab = can && (n > 0 || (!onSoc && !!S.msgFloat)), open = showFab && !onSoc && !!S.msgFloat; /* only with unread messages (or while its panel is open); the corner is reserved either way */
   if (document.body.classList.contains('mf-zone') !== can) document.body.classList.toggle('mf-zone', can);
-  if (f.hidden !== !showFab) f.hidden = !showFab; if (p.hidden !== !open) p.hidden = !open; f.classList.toggle('on', open); f.setAttribute('aria-expanded', String(open));
+  if (f.hidden !== !showFab) f.hidden = !showFab; if (p.hidden !== !open) p.hidden = !open; f.classList.toggle('on', open); if (f.getAttribute('aria-expanded') !== String(open)) f.setAttribute('aria-expanded', String(open)); /* l59: runs every 300 ms, so it writes only a change (no style work while idle) */
   const key = n + ':' + open; if (f.dataset.k !== key) { f.dataset.k = key; f.innerHTML = `${ico(open ? 'x' : 'mail', 19)}<span>${open ? 'Close' : 'Message'}</span>${n && !open ? `<em class="soc-badge">${n > 99 ? '99+' : n}</em>` : ''}`; f.title = open ? 'Close messages (Esc)' : 'Messages'; }
   const bar = $('#bar'), br = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null, bot = br && br.height ? Math.max(14, Math.round(innerHeight - br.top + 12)) : 18; if (UI.mfBot !== bot) { UI.mfBot = bot; document.documentElement.style.setProperty('--mf-bot', bot + 'px'); }
   if (open && msgBoxEl().parentElement !== p) { p.appendChild(msgBoxEl()); socHeads(); msgPaint(); if (socIn()) msgInit(); socTickStart(); }
@@ -21638,6 +21835,7 @@ function renderSettings(m) {
     <section class="set-card box" id="ntcard"><h2>Notifications</h2>
       ${setRow('Message notifications', 'New messages pop up in the corner, with Reply, Open and Mute. Not for the chat you have open.', sw('msgToasts', P.msgToasts !== false, 'Message notifications'))}
       ${FEATURES.stream ? setRow('Likes, replies and follows', 'They pop up in the corner too.', sw('socToasts', P.socToasts !== false, 'The Stream notifications')) : ''}
+      ${/* l62 */ setRow('Notifications tab in the Library', 'Invitations, new members and contributions to your projects, under the Library header. Off: the tab is hidden; turn it back on here.', sw('libNotifs', libNtOn(), 'Notifications tab in the Library'))}
       ${setRow('Do not disturb', 'No pop-ups at all. The counts on ' + socName() + ' still show.', sw('dnd', !!P.dnd, 'Do not disturb'))}
       ${typeof callSetRows === 'function' ? callSetRows(P) : ''}
       ${setRow('Name me on forwards', 'When someone forwards your messages, the copy says Forwarded from you. Off: it says only Forwarded. Your app puts this choice inside each message.', `<button class="switch" role="switch" aria-checked="${!(msgM() && msgM().fwdNobody)}" aria-label="Name me on forwards" data-act="msg-tg-fwdset"></button>`)}
@@ -21660,16 +21858,11 @@ function renderSettings(m) {
       ${setRow('Restore from a backup', 'Replaces everything in Compass Music Player.', `<button class="btn sm" data-act="restore">${ico('upload', 14)} Restore…</button>`)}
       ${window.tpDesktop && tpDesktop.recover ? setRow('Find an older copy', 'Looks for an earlier version of your library list on this computer, if songs or projects went missing.', `<button class="btn sm" data-act="recover">Find…</button>`) : ''}
     </section>
-    <section class="set-card box"><h2>Keyboard shortcuts</h2>
-      <dl class="keys"><dt>Space</dt><dd>Play or pause</dd><dt>Esc</dt><dd>Close panels and menus</dd><dt>T</dt><dd>Show or hide song tags in lists: lyrics, instrumentals, versions</dd></dl>
-      <details class="mdet"><summary>Creator</summary><dl class="keys"><dt>V / R / T / I</dt><dd>Move, rotate case, type, place image</dd><dt>${MOD}Z / ${MOD}Shift+Z</dt><dd>Undo / redo</dd>
-      <dt>${MOD}J</dt><dd>Duplicate layer</dd><dt>${MOD}C / X / V</dt><dd>Copy, cut, paste layer</dd><dt>${MOD}] / ${MOD}[</dt><dd>Bring forward / send backward (add Shift for front / back)</dd>
-      <dt>${MOD}/</dt><dd>Lock or unlock layer</dd><dt>${MOD},</dt><dd>Hide or show layer</dd><dt>Arrows</dt><dd>Nudge layer (Shift for 5 mm)</dd><dt>${MOD}0 / = / -</dt><dd>Fit, zoom in, zoom out</dd></dl></details>
-    </section>
+    ${/* w7 */ kmCardHTML()}
     ${modsSettingsHTML()}
     ${pluginsSettingsHTML()}
     <section class="set-card box"><h2>About</h2>
-      ${setRow('Compass Music Player ' + esc(verLabel(PAGE_VERSION)), 'Made by sxteen ways and trulytamed.' + (window.tpDesktop ? ' App shell ' + tpDesktop.version + '.' : ''), `<div class="crow">${window.tpDesktop ? `<button class="btn sm" data-act="desk-update" title="Updates install over this version. Your projects are kept.">${ico('repeat', 14)} Check for updates</button>` : ''}<button class="btn sm" data-act="changelog">${ico('list', 14)} What's new</button></div>`)}
+      ${setRow('Compass Music Player ' + esc(verLabel(PAGE_VERSION)), 'Made by sxteen ways and trulytamed.' + (window.tpDesktop ? ' App shell ' + tpDesktop.version + '.' : ''), `<div class="crow">${window.tpDesktop ? `<button class="btn sm" data-act="desk-update" title="Updates install over this version. Your projects are kept.">${ico('repeat', 14)} Check for updates</button>` : ''}<button class="btn sm" data-act="changelog">${ico('list', 14)} What's new</button><button class="btn sm" data-act="credits">${ico('star', 14)} Credits</button></div>`)}
       ${window.tpDesktop ? setRow('Experimental build', 'Receive test versions early. They may contain bugs. Your projects are kept in either case.', sw('expBuild', S.prefs.expBuild, 'Experimental build')) : ''}
     </section>
     <section class="set-card box" id="set-removed"><h2>Removed albums</h2><p class="faint small" style="margin:0 0 8px">Albums you removed from your library. They are still yours: restore one and its songs download again.</p>
@@ -21681,7 +21874,6 @@ function renderSettings(m) {
     <section class="set-card box danger"><h2>Erase all data</h2>
       ${setRow('Erase everything on this device', 'Every project, song, cover and setting. Back up first.', `<button class="btn sm" data-act="wipe">${ico('trash', 14)} Erase</button>`)}
     </section>
-    <p class="set-credits"><button class="linkbtn" data-act="credits">Credits</button></p>
   </div></div>`;
   storageCheck();
 }
@@ -22222,7 +22414,8 @@ const updPreview = t => { const p = $('#d-prev'); if (p) p.innerHTML = `<b>${esc
 let crRun = false;
 function openCredits() {
   const el = $('#credits');
-  $('#crinner').innerHTML = `<div class="cr-logo">${logo(132)}</div><p class="cr-line cr-k" style="--d:0">Compass Music Player was made by</p><p class="cr-line cr-name" style="--d:1">sxteen ways</p><p class="cr-line cr-name" style="--d:2">trulytamed</p>`;
+  /* d1: the owner's credit, word for word, and the shout-out (no other names) */
+  $('#crinner').innerHTML = `<div class="cr-logo">${logo(132)}</div><p class="cr-line cr-k" style="--d:0">Credits</p><p class="cr-line cr-lead" style="--d:1">Idris West (Robert Wade) Aka Sxteen Ways Aka The Dark Knight — Lead Cuck Coder</p><p class="cr-line cr-shout" style="--d:2.6">Shout-out to Jesse and Milo</p>`;
   el.inert = false; el.classList.add('open'); crRun = true; crLoop();
 }
 function closeCredits() { const el = $('#credits'); el.classList.remove('open'); el.inert = true; crRun = false; }
@@ -24412,7 +24605,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
     case 'plug-tog': plugToggle(k, el); break;
     case 'sb-window': sbPopOut(); break;
     case 'sb-popin': sbPopIn(); break;
-    case 'pref-tog': if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto' || k === 'msgOn') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'ai') setTimeout(aiChanged, 0); if (k === 'apmPrune') setTimeout(apmConfig, 0); if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
+    case 'pref-tog': if (k === 'libNotifs') { S.prefs.libNotifs = S.prefs.libNotifs === false; if (!S.prefs.libNotifs && S.libTab === 'notifs') S.libTab = 'projects'; el.setAttribute('aria-checked', S.prefs.libNotifs); save(); break; } /* l62 */ if ((k === 'msgToasts' || k === 'socToasts' || k === 'sendAuto' || k === 'msgOn') && S.prefs[k] === undefined) S.prefs[k] = true; if (k === 'upShow') { S.prefs.upHide = S.prefs.upHide === false; save(); if (S.prefs.upHide) { const el = $('#upw'); if (el) el.remove(); document.body.classList.remove('has-upw'); } renderMain(); break; } if (k.startsWith('snd-')) { const g = k.slice(4); S.prefs.sndOff = { ...(S.prefs.sndOff || {}), [g]: !(S.prefs.sndOff || {})[g] }; save(); renderMain(); break; } if (k === 'sounds' && S.prefs.sounds === undefined) S.prefs.sounds = true; if (k === 'dkOverride' && S.prefs.dkOverride === undefined) S.prefs.dkOverride = true; if (k === 'slideHl' && S.prefs.slideHl === undefined) S.prefs.slideHl = true; if (k === 'cutsDrawer' && S.prefs.cutsDrawer === undefined) S.prefs.cutsDrawer = true; if (k === 'cutsDrawer') setTimeout(refresh, 0); if (k === 'instDrawer' && S.prefs.instDrawer === undefined) S.prefs.instDrawer = true; if (k === 'instDrawer') setTimeout(refresh, 0); if (k === 'btn3d' && S.prefs.btn3d == null) S.prefs.btn3d = btn3dOn(); if (k === 'artShadow' && S.prefs.artShadow == null) S.prefs.artShadow = artShOn(); if (k === 'hubSync' && S.prefs.hubSync === undefined) S.prefs.hubSync = false; if (k === 'embedArt' && S.prefs.embedArt === undefined) S.prefs.embedArt = true; S.prefs[k] = !S.prefs[k]; if (k === 'ai') setTimeout(aiChanged, 0); if (k === 'apmPrune') setTimeout(apmConfig, 0); if (k === 'hubSync') setTimeout(hubResync, 0); if (k === 'dkOverride') { applyLook(); refresh(); } if (k === 'btn3d' || k === 'artShadow') applySkin(); if (k === 'expBuild' && window.tpDesktop) { tpDesktop.expBuild && tpDesktop.expBuild(S.prefs.expBuild); toast(S.prefs.expBuild ? 'Experimental builds on. Check for updates to get the newest test version.' : 'Back on stable builds. You will receive the next stable version when it is released.'); } if (k === 'sounds') renderMain(); el.setAttribute('aria-checked', !!S.prefs[k]); applyPrefs(); projGradient(); save(); break;
     case 'backup': backupAll(); break;
     case 'restore': if (!confirmBtn(el, 'Click again, then choose the backup')) break; $('#restorefile').click(); break;
     case 'wipe': if (!confirmBtn(el, 'Click again to erase everything')) break; try { localStorage.removeItem(KEY); } catch (e) { } try { indexedDB.deleteDatabase('glassroom'); } catch (e) { } setTimeout(() => location.reload(), 300); break;
@@ -25013,6 +25206,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'eq-on': S.eq.on = !S.eq.on; if (AC) applyEq(); renderEq(); renderBar(); save(); break;
     case 'eq-preset': { if (k === 'custom') { S.eq.preset = 'custom'; renderEq(); break; } S.eq.preset = k; S.eq.g = [...EQP[k][1]]; S.eq.on = true; if (AC) applyEq(); renderEq(); renderBar(); save(); break; }
     case 'credits': openCredits(); break;
+    case 'km-pick': case 'km-cancel': case 'km-take': case 'km-reset': case 'km-resetall': kmAct(a, el); break;
     case 'credits-close': closeCredits(); break;
     case 'close-modal': if (UI.modal && UI.modal.kind === 'cloudask') { act('cloud-no', { dataset: {} }); break; } closeModal(); break;
     case 'prov': openModal('prov', id); break;
@@ -25090,7 +25284,7 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'noop': break;
   }
 }
-addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); act('side-toggle', { dataset: {} }); } });
+addEventListener('keydown', e => { if (kmIs(e, 'side') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); act('side-toggle', { dataset: {} }); } });
 addEventListener('keydown', e => { if (e.key === 'Shift') document.body.classList.add('shift-down'); }); addEventListener('keyup', e => { if (e.key === 'Shift') document.body.classList.remove('shift-down'); }); addEventListener('blur', () => document.body.classList.remove('shift-down'));
 document.addEventListener('pointerdown', e => { const d = $('#drawer'); if (d && d.classList.contains('open') && !e.target.closest('#drawer, #ctx, #ctxsub, #modal, #scrim, .toast, [data-act="edit"], [data-act="row-menu"]')) closeDrawer(); }, true);
 document.addEventListener('click', e => {
@@ -25218,37 +25412,34 @@ document.addEventListener('change', e => {
 function send3D() { const C = CLD(); if (C && S.cloud && S.cloud.on && typeof cloud3D === 'function') cloud3D(C); } /* changed CD designs go to the cloud after a save, quietly */
 function saveNow() { save(); send3D(); toast('Saved'); const b = $('[data-act="save-now"]'); if (b) { b.classList.add('saved'); setTimeout(() => b.classList.remove('saved'), 900); } }
 document.addEventListener('keydown', e => {
-  if (S.view === 'cdplayer' && !UI.modal && !UI.vw && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.key === 'h' || e.key === 'H') { const p = $('.cp'); if (p) { UI.cpBare = !UI.cpBare; p.classList.toggle('bare', UI.cpBare); } return; } if (e.key === 'ArrowLeft' && !UI.cpGrid) { e.preventDefault(); return cpStep(-1); } if (e.key === 'ArrowRight' && !UI.cpGrid) { e.preventDefault(); return cpStep(1); } if (e.key === 'g' || e.key === 'G') return act('cp-grid', { dataset: {} }); }
-  if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !UI.modal && !UI.vw && ($('.cdh .m3, .m3grid .m3') || $('#srv-stage'))) { if ($('#srv-stage')) { act('srv-disc', { dataset: { k: UI.srvDisc ? '0' : '1' } }); return; } S.cd.homeModel = (S.cd.homeModel || 'case') === 'case' ? 'disc' : 'case'; save(); renderMain(); return; }
+  if (S.view === 'cdplayer' && !UI.modal && !UI.vw && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (kmIs(e, 'cp-bare')) { const p = $('.cp'); if (p) { UI.cpBare = !UI.cpBare; p.classList.toggle('bare', UI.cpBare); } return; } if (kmIs(e, 'cp-prev') && !UI.cpGrid) { e.preventDefault(); return cpStep(-1); } if (kmIs(e, 'cp-next') && !UI.cpGrid) { e.preventDefault(); return cpStep(1); } if (kmIs(e, 'cp-grid')) return act('cp-grid', { dataset: {} }); }
+  if (kmIs(e, 'cp-model') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !UI.modal && !UI.vw && ($('.cdh .m3, .m3grid .m3') || $('#srv-stage'))) { if ($('#srv-stage')) { act('srv-disc', { dataset: { k: UI.srvDisc ? '0' : '1' } }); return; } S.cd.homeModel = (S.cd.homeModel || 'case') === 'case' ? 'disc' : 'case'; save(); renderMain(); return; }
   if (e.target.id === 'fx-in') { const Q = UI.fxq, items = Q ? fxItems() : [];
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) { e.preventDefault(); Q.i = (Q.i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; fxPaintSug(); return; }
     if (e.key === 'Escape' && (items.length || e.target.value)) { e.preventDefault(); e.stopImmediatePropagation(); e.target.value = ''; UI.fxq = null; fxSuggest(''); return; } /* Esc closes the list first, then the window */
     if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); if (e.key === 'Enter' && items.length && /@/.test(e.target.value)) fxPick(Q.i); else fxAdd(e.target.value); return; } }
   if (e.key === 'Enter' && e.target.id === 'ut-link') { e.preventDefault(); utLook(); return; } /* bh-zipimp */
   if (e.key === 'Enter' && e.target.id === 'm-ask') { e.preventDefault(); closeModal(e.target.value); return; }
-  if (UI.vw && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
+  if (UI.vw && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
     const V = UI.vw, k = e.key, go = a => { e.preventDefault(); act(a, { dataset: {} }, e); };
-    if (k === 'e' || k === 'E') return go('vw-edit');
-    if (k === ' ') return go('vw-pp'); if (k === 'ArrowRight') return go('vw-next'); if (k === 'ArrowLeft') return go('vw-prev');
-    if (k === '[') return go('vw-prevcd'); if (k === ']') return go('vw-nextcd');
-    if (k === 'o' || k === 'O') return go('vw-open'); if (k === 'd' || k === 'D') return go('vw-disc'); if (k === 'a' || k === 'A') return go('vw-auto');
-    if (k === 'r' || k === 'R') return go('vw-reset'); if (k === 'l' || k === 'L') return go('vw-list'); if (k === 'h' || k === 'H') return go('vw-ui'); if (k === 'f' || k === 'F') return go('vw-full'); if (k === 'v' || k === 'V') return go('vw-video');
-    if (!V.flat && (k === '-' || k === '_' || k === '=' || k === '+')) { e.preventDefault(); S.cd.spinCase = Math.max(0, Math.min(4, (S.cd.spinCase ?? 1) + (k === '-' || k === '_' ? -.25 : .25))); S.cd.spinDisc = Math.max(0, Math.min(4, (S.cd.spinDisc ?? 1) + (k === '-' || k === '_' ? -.25 : .25))); if (!V.auto && (k === '=' || k === '+')) V.auto = true; save(); renderViewerBar(); toast('Spin speed ' + S.cd.spinCase + '×'); return; }
-    if (k === '?' || k === '/') { e.preventDefault(); return vwHelp(); }
+    for (const [id, a] of [['vw-edit', 'vw-edit'], ['vw-next', 'vw-next'], ['vw-prev', 'vw-prev'], ['vw-prevcd', 'vw-prevcd'], ['vw-nextcd', 'vw-nextcd'], ['vw-open', 'vw-open'], ['vw-disc', 'vw-disc'], ['vw-auto', 'vw-auto'], ['vw-reset', 'vw-reset'], ['vw-list', 'vw-list'], ['vw-ui', 'vw-ui'], ['vw-full', 'vw-full'], ['vw-video', 'vw-video']]) if (kmIs(e, id)) return go(a);
+    if (kmIs(e, 'play')) return go('vw-pp');
+    const up = kmIs(e, 'vw-faster'); if (!V.flat && (up || kmIs(e, 'vw-slower'))) { e.preventDefault(); S.cd.spinCase = Math.max(0, Math.min(4, (S.cd.spinCase ?? 1) + (up ? .25 : -.25))); S.cd.spinDisc = Math.max(0, Math.min(4, (S.cd.spinDisc ?? 1) + (up ? .25 : -.25))); if (!V.auto && up) V.auto = true; save(); renderViewerBar(); toast('Spin speed ' + S.cd.spinCase + '×'); return; }
+    if (kmIs(e, 'vw-help')) { e.preventDefault(); return vwHelp(); }
     if (k === 'Escape' && $('#viewer').classList.contains('bare')) { e.preventDefault(); $('#viewer').classList.remove('bare'); return; }
   }
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); saveNow(); return; }
+  if (kmIs(e, 'save') && !(typeof AE !== 'undefined' && AE.el)) { e.preventDefault(); saveNow(); return; }
   if ((S.view === 'library' || S.view === 'collection') && !cdActive() && !UI.modal && !UI.vw && !$('#ctx') && !S.editId && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.isContentEditable) { /* the Library and project pages */
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), sel = UI.sel ? [...UI.sel].filter(id => trk(id)) : [];
-    if (!mod && !e.altKey && !e.shiftKey && k === 't') { e.preventDefault(); S.prefs.trackTags = !S.prefs.trackTags; save(); refresh(); return toast(S.prefs.trackTags ? 'Song tags on: lyrics, instrumentals, versions. Press T to hide.' : 'Song tags off'); } /* track view mode */
-    if (mod && !e.altKey && k === 'z') { e.preventDefault(); return e.shiftKey ? luRedo() : luUndo(); }
-    if (mod && !e.altKey && k === 'y') { e.preventDefault(); return luRedo(); }
-    if (mod && !e.altKey && !e.shiftKey && k === 'a') { const ids = [...new Set($$('#main .row[data-id]').map(r => r.dataset.id))].filter(id => trk(id)); if (ids.length) { e.preventDefault(); UI.sel = UI.sel || new Set(); ids.forEach(id => UI.sel.add(id)); refresh(); toast(`${plural(ids.length, 'song')} selected`); } return; }
+    if (kmIs(e, 'tags')) { e.preventDefault(); S.prefs.trackTags = !S.prefs.trackTags; save(); refresh(); return toast(S.prefs.trackTags ? 'Song tags on: lyrics, instrumentals, versions.' + (kmKeys('tags').length ? ' Press ' + kmLabel('tags') + ' to hide.' : '') : 'Song tags off'); } /* track view mode */
+    if (kmIs(e, 'undo')) { e.preventDefault(); return luUndo(); }
+    if (kmIs(e, 'redo')) { e.preventDefault(); return luRedo(); }
+    if (kmIs(e, 'selall')) { const ids = [...new Set($$('#main .row[data-id]').map(r => r.dataset.id))].filter(id => trk(id)); if (ids.length) { e.preventDefault(); UI.sel = UI.sel || new Set(); ids.forEach(id => UI.sel.add(id)); refresh(); toast(`${plural(ids.length, 'song')} selected`); } return; }
     if (e.key === 'Escape' && sel.length) { e.preventDefault(); UI.sel.clear(); refresh(); return; }
-    if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && sel.length) { e.preventDefault(); const c = S.view === 'collection' && col(S.colId);
+    if (kmIs(e, 'del') && sel.length) { e.preventDefault(); const c = S.view === 'collection' && col(S.colId);
       if (c && !edRO(c) && !isFrozen(c) && sel.some(id => c.tracks.includes(id))) return act('bulk-rm', { dataset: { k: sel.filter(id => c.tracks.includes(id)).join(',') } });
       if (!c) askSure(`Delete ${plural(sel.length, 'song')}?`, 'They go to Recently deleted (Settings) for 30 days. Ctrl+Z brings them back.', 'Delete').then(ok => { if (ok) act('bulk-del', { dataset: { k: sel.join(',') } }); }); return; }
-    if (!mod && e.key === 'F2' && sel.length === 1) { e.preventDefault(); return act('tr-rename', { dataset: { id: sel[0] } }); }
+    if (kmIs(e, 'rename') && sel.length === 1) { e.preventDefault(); return act('tr-rename', { dataset: { id: sel[0] } }); }
     if (!mod && e.key === 'Enter' && sel.length && !(e.target.closest && e.target.closest('button, a, [data-act]'))) { e.preventDefault(); return playTrack(sel[0], sel); }
   }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.dataset.act) { e.preventDefault(); e.target.click(); return; }
@@ -25269,32 +25460,31 @@ document.addEventListener('keydown', e => {
     if (S.editId) return closeDrawer();
     if (!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { const back = S.view === 'store' && UI.spId ? 'sp-back' : S.view === 'store' && UI.ag && !UI.srvOpen ? (UI.ag.cd ? 'ag-cdexit' : 'ag-back') : S.view === 'store' && (UI.srvOpen || UI.srvArtist) ? 'srv-back' : S.view === 'launcher' && UI.flScreen ? 'fl-back' : ''; if (back) { e.preventDefault(); return act(back, { dataset: {} }); } } /* Escape goes back from a Store album or artist and from the FL Studio screen */
   }
-  if (UI.vw) { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); toggle(); } return; }
-  if (cdActive() && !S.cd.lock && !UI.vw && (e.ctrlKey || e.metaKey) && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
-    const key = e.key.toLowerCase(), L = selLayer(), go = a => { e.preventDefault(); cdAct(a, { dataset: { id: L ? L.id : '' } }); };
-    if (key === 'z' && !e.shiftKey) { e.preventDefault(); return cdUndo(); }
-    if ((key === 'z' && e.shiftKey) || key === 'y') { e.preventDefault(); return cdRedo(); }
-    if (key === 'j' && L) return go('cd-dup');
-    if (key === 'c' && L) return go('cd-copy');
-    if (key === 'x' && L) return go('cd-cut');
-    if (key === 'v') { e.preventDefault(); return cdPaste(); }
-    if (key === '/' && L) { e.preventDefault(); return cdAct('cd-lockl', { dataset: { id: L.id, all: '1' } }); }
-    if (key === ',' && L) { e.preventDefault(); return cdAct('cd-eye', { dataset: { id: L.id, all: '1' } }); }
-    if (key === 'a') { e.preventDefault(); return cdAct(e.shiftKey ? 'cd-selnone' : 'cd-selall', { dataset: {} }); } /* select all layers on the panel; Shift: none */
-    if (key === 'g') { e.preventDefault(); return cdAct(e.shiftKey ? 'cd-ungroup' : 'cd-group', { dataset: {} }); }
-    if ((e.code === 'BracketRight') && L) { e.preventDefault(); return L.locked && false ? 0 : cdArrange(L, e.shiftKey ? 'front' : 'up'); }
-    if ((e.code === 'BracketLeft') && L) { e.preventDefault(); return cdArrange(L, e.shiftKey ? 'back' : 'down'); }
-    if (key === '0') { e.preventDefault(); return cdZoom('fit'); }
-    if (key === '=' || key === '+') { e.preventDefault(); return cdZoom('in'); }
-    if (key === '-') { e.preventDefault(); return cdZoom('out'); }
+  if (UI.vw) return; /* the viewer's keys are above (its Play or pause key plays) */
+  if (cdActive() && !S.cd.lock && !UI.vw && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { /* the Creator's shortcuts (Ctrl ones by default) */
+    const L = selLayer(), go = a => { e.preventDefault(); cdAct(a, { dataset: { id: L ? L.id : '' } }); };
+    if (kmIs(e, 'undo')) { e.preventDefault(); return cdUndo(); }
+    if (kmIs(e, 'redo')) { e.preventDefault(); return cdRedo(); }
+    if (kmIs(e, 'cd-dup') && L) return go('cd-dup');
+    if (kmIs(e, 'cd-copy') && L) return go('cd-copy');
+    if (kmIs(e, 'cd-cut') && L) return go('cd-cut');
+    if (kmIs(e, 'cd-paste')) { e.preventDefault(); return cdPaste(); }
+    if (kmIs(e, 'cd-lock') && L) { e.preventDefault(); return cdAct('cd-lockl', { dataset: { id: L.id, all: '1' } }); }
+    if (kmIs(e, 'cd-eye') && L) { e.preventDefault(); return cdAct('cd-eye', { dataset: { id: L.id, all: '1' } }); }
+    if (kmIs(e, 'selall') || kmIs(e, 'cd-selnone')) { e.preventDefault(); return cdAct(kmIs(e, 'cd-selnone') ? 'cd-selnone' : 'cd-selall', { dataset: {} }); } /* select all layers on the panel, or none */
+    if (kmIs(e, 'cd-group') || kmIs(e, 'cd-ungroup')) { e.preventDefault(); return cdAct(kmIs(e, 'cd-ungroup') ? 'cd-ungroup' : 'cd-group', { dataset: {} }); }
+    for (const [id, to] of [['cd-up', 'up'], ['cd-front', 'front'], ['cd-down', 'down'], ['cd-back', 'back']]) if (kmIs(e, id) && L) { e.preventDefault(); return cdArrange(L, to); }
+    if (kmIs(e, 'cd-fit')) { e.preventDefault(); return cdZoom('fit'); }
+    if (kmIs(e, 'cd-zin')) { e.preventDefault(); return cdZoom('in'); }
+    if (kmIs(e, 'cd-zout')) { e.preventDefault(); return cdZoom('out'); }
   }
   if (cdActive() && !S.cd.lock && e.key === 'Escape' && UI.cdSel && UI.cdSel.id && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !UI.modal && !UI.vw && !UI.fontOpen && !UI.psFull) { cdPick(UI.cdSel.sheet, []); renderCdPanel(); cdDirty(); return; }
-  if (cdActive() && S.cd.lock && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (e.code === 'Space') { e.preventDefault(); toggle(); } return; }
-  if (cdActive() && !UI.modal && !$('#ctx') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey && !e.altKey) { const kk = e.key.toLowerCase(), flat = S.cd.view !== '3d'; let tk = { v: 'move', r: 'orbit', t: 'text', h: 'hand', z: 'zoom', i: 'picker', u: e.shiftKey ? 'ellipse' : 'rect' }[kk]; if (tk && (tk === 'orbit' ? !flat : true) && (flat || ['move', 'orbit', 'text'].includes(tk))) { e.preventDefault(); return cdAct('cd-tool', { dataset: { k: tk } }); } }
-  if (cdActive() && (e.ctrlKey || e.metaKey) && !UI.modal && !$('#ctx') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (e.key === "'") { e.preventDefault(); return cdAct('cd-grid', { dataset: {} }); } if (e.key === ';') { e.preventDefault(); return cdAct('cd-snapt', { dataset: {} }); } if (e.shiftKey && (e.key === 'P' || e.key === 'p')) { e.preventDefault(); return $('#cdimg').click(); } if (!e.shiftKey && (e.key === 't' || e.key === 'T') && selLayer()) { e.preventDefault(); S.cd.tool = 'move'; renderCdPanel(); cdDirty(); return toast('Free transform: drag a corner, hold Shift to stretch, drag the round handle to rotate'); } }
-  if (cdActive() && !UI.modal && !$('#ctx') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey) { const L = selLayer(), G = selLayers().filter(l => !l.locked); if (L && !G.length && /^Arrow|Delete|Backspace/.test(e.key)) { e.preventDefault(); return lockedToast(); } /* arrows nudge and Delete removes every selected layer that isn't locked */
-    if (L) { const st = e.shiftKey ? 5 : .5, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]; if (mv) { e.preventDefault(); G.forEach(l => { l.x += mv[0]; l.y += mv[1]; }); syncProps(); cdDirty(); save(); return; } if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return cdAct('cd-del', { dataset: { id: L.id } }); } } }
-  if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); toggle(); }
+  if (cdActive() && S.cd.lock && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (kmIs(e, 'play') && !(e.target.tagName === 'BUTTON' && e.code === 'Space')) { e.preventDefault(); toggle(); } return; }
+  if (cdActive() && !UI.modal && !$('#ctx') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { const flat = S.cd.view !== '3d'; let tk = ['move', 'orbit', 'text', 'hand', 'zoom', 'picker', 'rect', 'ellipse'].find(t => kmIs(e, 't-' + t)); if (tk && (tk === 'orbit' ? !flat : true) && (flat || ['move', 'orbit', 'text'].includes(tk))) { e.preventDefault(); return cdAct('cd-tool', { dataset: { k: tk } }); } }
+  if (cdActive() && !UI.modal && !$('#ctx') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (kmIs(e, 'cd-gridt')) { e.preventDefault(); return cdAct('cd-grid', { dataset: {} }); } if (kmIs(e, 'cd-snap')) { e.preventDefault(); return cdAct('cd-snapt', { dataset: {} }); } if (kmIs(e, 'cd-img')) { e.preventDefault(); return $('#cdimg').click(); } if (kmIs(e, 'cd-xf') && selLayer()) { e.preventDefault(); S.cd.tool = 'move'; renderCdPanel(); cdDirty(); return toast('Free transform: drag a corner, hold Shift to stretch, drag the round handle to rotate'); } }
+  if (cdActive() && !UI.modal && !$('#ctx') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey) { const L = selLayer(), G = selLayers().filter(l => !l.locked); if (L && !G.length && (/^Arrow/.test(e.key) || kmIs(e, 'del'))) { e.preventDefault(); return lockedToast(); } /* arrows nudge and Delete removes every selected layer that isn't locked */
+    if (L) { const st = e.shiftKey ? 5 : .5, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]; if (mv) { e.preventDefault(); G.forEach(l => { l.x += mv[0]; l.y += mv[1]; }); syncProps(); cdDirty(); save(); return; } if (kmIs(e, 'del')) { e.preventDefault(); return cdAct('cd-del', { dataset: { id: L.id } }); } } }
+  if (kmIs(e, 'play') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !(e.target.tagName === 'BUTTON' && e.code === 'Space')) { e.preventDefault(); toggle(); }
 });
 /* bh-cdfix3: hold the right (or middle) mouse button and drag to move the view: the print sheet scrolls, the 3D camera slides sideways
    and up and down (it doesn't turn). A right click that didn't drag still opens the menu: where the menu comes on the press (Linux),
@@ -26102,17 +26292,17 @@ const MOD = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl+';
 function layerMenu(L) {
   const lk = !!L.locked, n = selLayers().length, gr = selLayers().some(l => l.g);
   return [{ head: n > 1 ? n + ' layers selected' : layerName(L) + (lk ? ' (locked)' : '') },
-    { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: MOD + 'Z', disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: MOD + 'Shift+Z', disabled: !H.redo.length }, { sep: 1 },
-    { label: n > 1 ? 'Duplicate layers' : 'Duplicate layer', act: 'cd-dup', icon: 'copy', kbd: MOD + 'J' },
-    { label: 'Copy', act: 'cd-copy', icon: 'copy', kbd: MOD + 'C' }, { label: 'Cut', act: 'cd-cut', icon: 'cut', kbd: MOD + 'X', disabled: lk },
-    { label: 'Paste', act: 'cd-paste', icon: 'paste', kbd: MOD + 'V', disabled: !UI.cdClip }, { sep: 1 }, /* owner (Dec 5): compact menus, related things in submenus */
-    { label: 'Layer', icon: 'vers', sub: [{ label: lk ? 'Unlock layer' : 'Lock layer', act: 'cd-lockl', id: L.id, icon: lk ? 'unlock' : 'lock', kbd: MOD + '/' },
-    { label: L.hidden ? 'Show layer' : 'Hide layer', act: 'cd-eye', id: L.id, icon: 'eye', kbd: MOD + ',' }, { label: 'Rename layer…', act: 'cd-rename', id: L.id, icon: 'edit' }, { label: 'Blending options…', act: 'cd-lstyle', icon: 'edit' }, { sep: 1 }, { label: 'Group layers', act: 'cd-group', icon: 'folder', kbd: MOD + 'G' }, ...(gr ? [{ label: 'Ungroup', act: 'cd-ungroup', icon: 'folder', kbd: MOD + 'Shift+G' }] : []), { label: L.clip ? 'Release Clipping Mask' : 'Create Clipping Mask', act: 'cd-ps-clip', icon: 'psClip', kbd: 'Alt+' + MOD + 'G', disabled: lk }, ...(L.type === 'text' ? [{ label: 'Edit text', act: 'cd-edittext', icon: 'type', disabled: lk }] : [{ label: 'Replace image…', act: 'cd-replimg', id: L.id, icon: 'image', disabled: lk }]), ...(L.so ? [{ label: 'Edit contents', act: 'cd-so-open', id: L.id, icon: 'edit', disabled: lk }] : [])] },
-    { label: 'Arrange', icon: 'front', sub: [{ label: 'Bring to front', act: 'cd-front', icon: 'front', kbd: MOD + 'Shift+]' }, { label: 'Bring forward', act: 'cd-up', id: L.id, icon: 'up', kbd: MOD + ']' },
-    { label: 'Send backward', act: 'cd-down', icon: 'down', kbd: MOD + '[' }, { label: 'Send to back', act: 'cd-back', icon: 'back', kbd: MOD + 'Shift+[' }] },
+    { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: kmFirst('undo'), disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: kmFirst('redo'), disabled: !H.redo.length }, { sep: 1 },
+    { label: n > 1 ? 'Duplicate layers' : 'Duplicate layer', act: 'cd-dup', icon: 'copy', kbd: kmFirst('cd-dup') },
+    { label: 'Copy', act: 'cd-copy', icon: 'copy', kbd: kmFirst('cd-copy') }, { label: 'Cut', act: 'cd-cut', icon: 'cut', kbd: kmFirst('cd-cut'), disabled: lk },
+    { label: 'Paste', act: 'cd-paste', icon: 'paste', kbd: kmFirst('cd-paste'), disabled: !UI.cdClip }, { sep: 1 }, /* owner (Dec 5): compact menus, related things in submenus */
+    { label: 'Layer', icon: 'vers', sub: [{ label: lk ? 'Unlock layer' : 'Lock layer', act: 'cd-lockl', id: L.id, icon: lk ? 'unlock' : 'lock', kbd: kmFirst('cd-lock') },
+    { label: L.hidden ? 'Show layer' : 'Hide layer', act: 'cd-eye', id: L.id, icon: 'eye', kbd: kmFirst('cd-eye') }, { label: 'Rename layer…', act: 'cd-rename', id: L.id, icon: 'edit' }, { label: 'Blending options…', act: 'cd-lstyle', icon: 'edit' }, { sep: 1 }, { label: 'Group layers', act: 'cd-group', icon: 'folder', kbd: MOD + 'G' }, ...(gr ? [{ label: 'Ungroup', act: 'cd-ungroup', icon: 'folder', kbd: MOD + 'Shift+G' }] : []), { label: L.clip ? 'Release Clipping Mask' : 'Create Clipping Mask', act: 'cd-ps-clip', icon: 'psClip', kbd: 'Alt+' + MOD + 'G', disabled: lk }, ...(L.type === 'text' ? [{ label: 'Edit text', act: 'cd-edittext', icon: 'type', disabled: lk }] : [{ label: 'Replace image…', act: 'cd-replimg', id: L.id, icon: 'image', disabled: lk }]), ...(L.so ? [{ label: 'Edit contents', act: 'cd-so-open', id: L.id, icon: 'edit', disabled: lk }] : [])] },
+    { label: 'Arrange', icon: 'front', sub: [{ label: 'Bring to front', act: 'cd-front', icon: 'front', kbd: kmFirst('cd-front') }, { label: 'Bring forward', act: 'cd-up', id: L.id, icon: 'up', kbd: kmFirst('cd-up') },
+    { label: 'Send backward', act: 'cd-down', icon: 'down', kbd: kmFirst('cd-down') }, { label: 'Send to back', act: 'cd-back', icon: 'back', kbd: kmFirst('cd-back') }] },
     { label: 'Transform', icon: 'move', sub: [{ label: 'Center on panel', act: 'cd-center', icon: 'move', disabled: lk }, { label: 'Fill panel', act: 'cd-fill', icon: 'expand', disabled: lk },
     { label: 'Rotate 90°', act: 'cd-rot90', icon: 'orbit', disabled: lk }, { label: 'Flip horizontal', act: 'cd-flipx', icon: 'flipx', disabled: lk }, { label: 'Flip vertical', act: 'cd-flipy', icon: 'flipy', disabled: lk }] }, { sep: 1 },
-    { label: n > 1 ? 'Delete layers' : 'Delete layer', act: 'cd-del', id: L.id, icon: 'trash', kbd: 'Del', danger: 1, disabled: lk && n < 2 }];
+    { label: n > 1 ? 'Delete layers' : 'Delete layer', act: 'cd-del', id: L.id, icon: 'trash', kbd: kmFirst('del'), danger: 1, disabled: lk && n < 2 }];
 }
 /* bh-fbswap: when a design's back panel holds a picture that fills it (an alternate cover), Swap front and back trades the two panels' contents.
    The pairs are the two panels of one size: the booklet's Front and Inside on a CD, the jacket's Front and Back on a vinyl (the tray card is another size). */
@@ -26128,8 +26318,8 @@ function panelMenu(sheet, at) {
   const three = S.cd.view === '3d';
   UI.ctxAt = at ? { sheet, x: at.x, y: at.y } : null;
   return menuGroup([{ head: SHEETS[sheet].name },
-    { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: MOD + 'Z', disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: MOD + 'Shift+Z', disabled: !H.redo.length }, { sep: 1 },
-    { label: at ? 'Paste here' : 'Paste', act: at ? 'cd-pastehere' : 'cd-paste', icon: 'paste', kbd: MOD + 'V', disabled: !UI.cdClip },
+    { label: 'Undo', act: 'cd-undo', icon: 'undo', kbd: kmFirst('undo'), disabled: !H.stack.length }, { label: 'Redo', act: 'cd-redo', icon: 'redo', kbd: kmFirst('redo'), disabled: !H.redo.length }, { sep: 1 },
+    { label: at ? 'Paste here' : 'Paste', act: at ? 'cd-pastehere' : 'cd-paste', icon: 'paste', kbd: kmFirst('cd-paste'), disabled: !UI.cdClip },
     { label: at ? 'New text here' : 'New text layer', act: at ? 'cd-texthere' : 'cd-addtext', icon: 'type' },
     { label: 'Place image…', act: 'cd-addimg', icon: 'image' },
     ...(cdCol().cover && srcs['art:' + cdCol().cover] ? [{ label: 'Place project cover', act: 'cd-addcover', icon: 'plus' }] : []), { sep: 1 },
@@ -27323,8 +27513,8 @@ function sxHTML(c) {
   return `<div class="sx ${sxDockCls()}" id="sx" data-fmt="${fmt}" role="application" aria-label="Creator, Simple">
     <header class="sx-top">
       ${cdExitHTML('btn sx-exit', 18)}
-      <button class="btn sx-b" data-act="cd-sx-undo" ${undoN[0] ? '' : 'disabled'} title="Undo (${MOD}Z)">${ico('undo', 18)}<span>Undo</span></button>
-      <button class="btn sx-b" data-act="cd-sx-redo" ${undoN[1] ? '' : 'disabled'} title="Redo (${MOD}Shift+Z)">${ico('redo', 18)}<span>Redo</span></button>
+      <button class="btn sx-b" data-act="cd-sx-undo" ${undoN[0] ? '' : 'disabled'} title="Undo (${kmFirst('undo')})">${ico('undo', 18)}<span>Undo</span></button>
+      <button class="btn sx-b" data-act="cd-sx-redo" ${undoN[1] ? '' : 'disabled'} title="Redo (${kmFirst('redo')})">${ico('redo', 18)}<span>Redo</span></button>
       <div class="sx-name"><b title="${esc(c.name)}">${esc(c.name)}</b>${cdList().length > 1 ? `<button class="btn sx-swi" data-act="cd-sx-switch" aria-haspopup="menu" title="Open another project's CD">Switch ${ico('down', 14)}</button>` : ''}<div class="sx-seg" role="group" aria-label="Template">${[['cd', 'CD'], ['vinyl', 'Vinyl']].map(([k, l]) => `<button class="${k === fmt ? 'on' : ''}" data-act="cd-sx-fmt" data-k="${k}" aria-pressed="${k === fmt}">${l}</button>`).join('')}</div>${fmt === 'art' ? `<span class="sx-doc">${ico('smCover', 16)} Cover art</span>` : ''}</div>
       ${art ? '' : `<button class="btn sx-partbtn" data-act="cd-sx-partmenu" aria-haspopup="menu"><span class="sx-pl">Part: </span><span class="sx-pn">${esc(sxPartName(S.cd.sheet))}</span> ${ico('down', 14)}</button>`}
       <span class="grow"></span>
@@ -27536,14 +27726,14 @@ addEventListener('keydown', e => { if (!sxOn() || UI.modal || $('#ctx') || UI.vw
   const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (e.key === 'Escape') { stop(); if (UI.sx.fdd) { UI.sx.fdd = null; sxPanel(); return; } if (typing) { t.blur(); return; } if (UI.sx.exp) return sxAct('cd-sx-expclose'); if (UI.sx.prev) return sxAct('cd-sx-lcancel'); if (UI.sx.tool && UI.sx.tool !== 'sel') return sxAct('cd-sx-done'); if (L) { cdPick(S.cd.sheet, []); UI.sx.tool = null; return sxPanel(); } return; }
   if (typing) return;
-  if ((e.key === 'Delete' || e.key === 'Backspace') && L) { stop(); return sxDel(L); }
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[jd]$/i.test(e.key) && L) { stop(); return sxDup(L); }
-  if ((e.ctrlKey || e.metaKey) && (e.code === 'BracketRight' || e.code === 'BracketLeft') && L) { stop(); return sxMove(L, e.code === 'BracketRight' ? (e.shiftKey ? 'front' : 'up') : (e.shiftKey ? 'back' : 'down')); }
-  if ((e.ctrlKey || e.metaKey) && (e.key === '0' || e.key === '=' || e.key === '+' || e.key === '-')) { stop(); return sxZoomBy(e.key === '0' ? 0 : e.key === '-' ? 1 / 1.25 : 1.25); }
+  if (kmIs(e, 'del') && L) { stop(); return sxDel(L); }
+  if (kmIs(e, 'cd-dup') && L) { stop(); return sxDup(L); }
+  for (const [id, to] of [['cd-up', 'up'], ['cd-front', 'front'], ['cd-down', 'down'], ['cd-back', 'back']]) if (kmIs(e, id) && L) { stop(); return sxMove(L, to); }
+  { const z = kmIs(e, 'cd-fit') ? 0 : kmIs(e, 'cd-zout') ? 1 / 1.25 : kmIs(e, 'cd-zin') ? 1.25 : null; if (z != null) { stop(); return sxZoomBy(z); } }
   if (e.key === 'Tab' && document.activeElement && document.activeElement.id === 'sxcv') { const sd = design(cdCol())[S.cd.sheet], ls = sd.layers.filter(l => !l.hidden && l.type !== 'adj' && !l.clip); if (!ls.length) return; stop(); const i = ls.indexOf(L), n = ls[((i < 0 ? (e.shiftKey ? 0 : -1) : i) + (e.shiftKey ? -1 : 1) + ls.length) % ls.length]; cdPick(S.cd.sheet, [n.id]); UI.sx.tool = 'sel'; return sxPanel(); }
   if (e.key === 'Enter' && L && L.type === 'text') { stop(); return sxOpenEdit(); }
-  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'p' || e.key === 'P')) { stop(); return sxAct('cd-sx-panel'); }
-  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) { stop(); return sxAct('cd-sx-playtog'); }
+  if (kmIs(e, 'sx-panel')) { stop(); return sxAct('cd-sx-panel'); }
+  if (kmIs(e, 'sx-play')) { stop(); return sxAct('cd-sx-playtog'); }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && /[a-z]/i.test(e.key)) e.stopImmediatePropagation(); /* the single-letter tool keys stay in Advanced; every Ctrl shortcut works in Simple too */
 }, true);
 
@@ -28430,7 +28620,7 @@ document.addEventListener('wheel', e => { if (!stkEd(e)) return; const c = cdCol
   e.preventDefault(); e.stopImmediatePropagation(); UI.stkSel = id; const d = e.deltaY < 0 ? 1 : -1; if (e.shiftKey && s.t !== 'seal') s.rot = (((s.rot || 0) + d * 5 + 540) % 360) - 180; else { const f = d > 0 ? 1.05 : 1 / 1.05; if (s.t === 'seal') s.w = Math.max(8, Math.min(60, s.w * f)); else { s.w = Math.max(6, s.w * f); if (s.h) s.h *= f; } }
   stkChanged(c, true); clearTimeout(UI.stkWt); UI.stkWt = setTimeout(stkUI, 250); }, { passive: false, capture: true });
 addEventListener('keydown', e => { if (!UI.stkSel || !cdActive() || UI.modal || $('#ctx')) return; const t = e.target; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return; const c = cdCol(); if (!c || !stkFind(c, UI.stkSel)) return;
-  if ((e.key === 'Delete' || e.key === 'Backspace') && (psuVis('stickers') || (sxOn() && UI.sx.tool === 'stickers'))) { e.preventDefault(); e.stopImmediatePropagation(); stkDel(c, UI.stkSel); }
+  if (kmIs(e, 'del') && (psuVis('stickers') || (sxOn() && UI.sx.tool === 'stickers'))) { e.preventDefault(); e.stopImmediatePropagation(); stkDel(c, UI.stkSel); }
   else if (e.key === 'Escape' && UI.stkSel) { UI.stkSel = null; stkSel(); stkUI(); } }, true);
 
 /* ---------- actions ---------- */
@@ -28648,10 +28838,11 @@ function kbKeys(ctx, simple) { const M = KB_MOD, D = SX.drag || {}, three = S.cd
     if (D.kind === 'rot') return [['Shift', 'Turn in 15° steps'], ['Alt', 'Snap off']];
     if (D.kind === 'size') return [['Shift', simple ? 'Free resize (any shape)' : 'Keep proportions on or off'], ['Alt', 'Snap off']];
     return [['Alt / ' + M, 'Snap off'], ...(simple ? [] : [['Alt+drag', 'Copy'], ['Shift', 'Keep proportions']])]; }
-  if (ctx === '3d') return [['Drag case', 'Turn it'], ['Drag art', 'Move it'], ...(simple ? [['M', S.prefs.sxPlayOff ? 'Show playback' : 'Hide playback']] : []), ['Right-drag', 'Pan'], ['Wheel', selLayer() ? 'Resize' : 'Zoom'], ['Alt+drag', 'Snap off'], [M + '+Z', 'Undo'], ['Esc', selLayer() ? 'Deselect' : 'Whole case']];
+  const F = kmFirst, X = L => L.filter(x => x[0]); /* the keys as set in Settings › Keybinds; a shortcut with no key is left out */
+  if (ctx === '3d') return X([['Drag case', 'Turn it'], ['Drag art', 'Move it'], ...(simple ? [[F('sx-play'), S.prefs.sxPlayOff ? 'Show playback' : 'Hide playback']] : []), ['Right-drag', 'Pan'], ['Wheel', selLayer() ? 'Resize' : 'Zoom'], ['Alt+drag', 'Snap off'], [F('undo'), 'Undo'], ['Esc', selLayer() ? 'Deselect' : 'Whole case']]);
   /* most needed first: when the bar is short, the last ones are left out */
-  if (ctx === 'sel') return [['Drag', 'Move'], ['Del', 'Delete'], [M + '+Z', 'Undo'], ['Alt+drag', 'Snap off'], ['Arrows', 'Nudge (Shift ×10)'], [M + '+J', 'Duplicate'], ...(simple ? [] : [[M + '+T', 'Free transform']]), [M + '+]  ' + M + '+[', 'Forward, back'], ['Esc', 'Deselect'], ...(simple ? [['Enter', 'Edit words'], ['Tab', 'Next item']] : []), [M + '+C / V', 'Copy, paste'], [M + '+/', 'Lock']];
-  return [['Click', 'Select'], [M + '+Z', 'Undo'], [M + '+Shift+Z', 'Redo'], ...(simple ? [['Drop a picture', 'Add it (snaps into place)']] : [['Right-drag', 'Pan']]), [M + '+0', 'Fit'], [M + '+= / −', 'Zoom'], [M + '+V', 'Paste'], ['Tab', 'First item'], ...(simple ? [['M', S.prefs.sxPlayOff ? 'Show playback' : 'Hide playback']] : [[M + '+\'', 'Grid'], [M + '+;', 'Snap']])]; }
+  if (ctx === 'sel') return X([['Drag', 'Move'], [F('del'), 'Delete'], [F('undo'), 'Undo'], ['Alt+drag', 'Snap off'], ['Arrows', 'Nudge (Shift ×10)'], [F('cd-dup'), 'Duplicate'], ...(simple ? [] : [[F('cd-xf'), 'Free transform']]), [F('cd-up') && F('cd-down') ? F('cd-up') + '  ' + F('cd-down') : '', 'Forward, back'], ['Esc', 'Deselect'], ...(simple ? [['Enter', 'Edit words'], ['Tab', 'Next item']] : []), [F('cd-copy') && F('cd-paste') ? F('cd-copy') + '  ' + F('cd-paste') : '', 'Copy, paste'], [F('cd-lock'), 'Lock']]);
+  return X([['Click', 'Select'], [F('undo'), 'Undo'], [F('redo'), 'Redo'], ...(simple ? [['Drop a picture', 'Add it (snaps into place)']] : [['Right-drag', 'Pan']]), [F('cd-fit'), 'Fit'], [F('cd-zin') && F('cd-zout') ? F('cd-zin') + '  ' + F('cd-zout') : '', 'Zoom'], [F('cd-paste'), 'Paste'], ['Tab', 'First item'], ...(simple ? [[F('sx-play'), S.prefs.sxPlayOff ? 'Show playback' : 'Hide playback']] : [[F('cd-gridt'), 'Grid'], [F('cd-snap'), 'Snap']])]); }
 function kbHTML(simple) { if (!kbOn()) return ''; const ctx = kbCtx(), ks = kbKeys(ctx, simple);
   return `<div class="kb-list" aria-label="Keys you can use now">${ks.map(([k, l]) => `<span class="kb-i">${k.split(/(?<=\S)\s{2}(?=\S)/).map(x => `<kbd>${esc(x)}</kbd>`).join('')}<span>${esc(l)}</span></span>`).join('')}</div><button class="kb-x" data-act="kb-toggle" title="Hide the keys bar (View › Key binds bar brings it back)">Hide keys</button>`; }
 function kbPaint() { const z = window.tpDesktop && tpDesktop.zoom; document.documentElement.style.setProperty('--appz', z ? String(z.get() || 1) : '1');
@@ -29058,16 +29249,16 @@ function aePanelHTML() { const t = trk(AE.id);
 function aeKeyDown(e) { if (!AE.el) return; const el = e.target, tag = el && el.tagName, typing = tag === 'TEXTAREA' || (tag === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox');
   if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (typing) el.blur(); aeAskClose(); return; }
   if (typing) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } e.stopPropagation(); return; }
-  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey; let used = true;
+  const K = id => kmIs(e, id); let used = true;
   const tape = el && el.closest && el.closest('[data-tape]');
-  if (tape && !mod) { const R = AE_RUL[tape.dataset.tape], v = R.get(), st = R.step();
+  if (tape && !(e.ctrlKey || e.metaKey)) { const R = AE_RUL[tape.dataset.tape], v = R.get(), st = R.step();
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') R.set(v - st); else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') R.set(v + st); else if (e.key === 'PageDown') R.set(v - R.major); else if (e.key === 'PageUp') R.set(v + R.major);
     else if (e.key === 'Home') R.set(R.min); else if (e.key === 'End') R.set(R.max); else if (e.key === 'Delete' || e.key === 'Backspace') R.set(R.def); else used = false;
-    if (used) { e.preventDefault(); e.stopImmediatePropagation(); return; } }
-  if (mod && k === 's') aeSave(); else if (mod) used = false; else if (AE.tab === 'stems') used = false;
-  else if (e.key === ' ' && tag !== 'BUTTON') aeToggle(); else if (k === 's') aeAddSplit(); else if (k === 'i') aeSetIn(AE.head); else if (k === 'o') aeSetOut(AE.head);
-  else if (k === '+' || k === '=') aeZoom(.5); else if (k === '-') aeZoom(2); else if (k === '0') aeFit(); else if (e.key === 'Home') aeSeek(AE.inT); else if (e.key === 'End') aeSeek(AE.outT);
-  else if (e.key === 'ArrowLeft') aeSeek(AE.head - (e.shiftKey ? 5 : .5)); else if (e.key === 'ArrowRight') aeSeek(AE.head + (e.shiftKey ? 5 : .5)); else used = false;
+    if (used) { e.preventDefault(); e.stopImmediatePropagation(); return; } used = true; }
+  if (K('save')) aeSave(); else if (AE.tab === 'stems') used = false;
+  else if (K('play') && !(tag === 'BUTTON' && e.code === 'Space')) aeToggle(); else if (K('ae-split')) aeAddSplit(); else if (K('ae-in')) aeSetIn(AE.head); else if (K('ae-out')) aeSetOut(AE.head); else if (K('ae-zsel')) aeZoomSel();
+  else if (K('ae-zin')) aeZoom(.5); else if (K('ae-zout')) aeZoom(2); else if (K('ae-fit')) aeFit(); else if (K('ae-start')) aeSeek(AE.inT); else if (K('ae-end')) aeSeek(AE.outT);
+  else if (K('ae-back') && tag !== 'INPUT') aeSeek(AE.head - (e.shiftKey ? 5 : .5)); else if (K('ae-fwd') && tag !== 'INPUT') aeSeek(AE.head + (e.shiftKey ? 5 : .5)); else used = false;
   if (used) { e.preventDefault(); e.stopImmediatePropagation(); } else e.stopPropagation(); }
 async function aeOpen(id, tab) { const t0 = trk(id); if (!t0) return; if (AE.el) return; closeCtx();
   if (dsRO(t0) || t0.co) return toast('This song can’t be edited here. It is read only.');
@@ -29110,6 +29301,7 @@ const aeT0 = () => AE.head - AE.span / 2;
 const aeX = t => (t - aeT0()) / AE.span * (aeQ('#ae-wave').clientWidth || 1);
 function aeZoom(f) { AE.span = aeClamp(AE.span * f, Math.min(AE.src.dur, .05), Math.max(AE.src.dur * 1.05, .05)); aeLayout(); aeDraw(); }
 const aeFit = () => { AE.span = AE.src.dur * 1.02; aeLayout(); aeDraw(); };
+function aeZoomSel() { const a = AE.inT, b = AE.outT, sp = Math.max(.05, b - a); AE.span = aeClamp(sp * 1.08, Math.min(AE.src.dur, .05), Math.max(AE.src.dur * 1.05, .05)); aeSeek((a + b) / 2); }
 function aeLayout() { if (!AE.el) return; const w = aeQ('#ae-wave'), W = w.clientWidth, d = AE.src.dur, hin = aeQ('.ae-h.in'), hout = aeQ('.ae-h.out'), hw = hin.offsetWidth || 18;
   const vis = x => x >= -hw && x <= W + hw; const xi = aeX(AE.inT), xo = aeX(AE.outT); hin.style.left = (xi - hw) + 'px'; hout.style.left = xo + 'px'; hin.style.visibility = vis(xi) ? '' : 'hidden'; hout.style.visibility = vis(xo) ? '' : 'hidden';
   aeQ('.ae-h.in .ae-tl').textContent = aeT(AE.inT); aeQ('.ae-h.out .ae-tl').textContent = aeT(AE.outT);
