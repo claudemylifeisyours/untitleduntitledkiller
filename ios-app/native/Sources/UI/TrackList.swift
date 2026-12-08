@@ -82,8 +82,6 @@ struct TrackList: View {
                 }
             }
         }
-        // a blur so the page's background disc does not run through the songs: it is there for readability (owner, Dec 8)
-        .background(.ultraThinMaterial)
         .coordinateSpace(name: space)
         .onPreferenceChange(TrackFramesKey.self) { f in
             frames = f
@@ -113,6 +111,13 @@ struct TrackList: View {
                     if l.onPhone { Image(systemName: "iphone").font(.system(size: 12, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone") }
                 }
                 if !l.artist.isEmpty { Text(l.artist).font(.compass(14)).foregroundStyle(t.ink2).lineLimit(1) }
+            }
+            // a soft blur behind the words only, so they read over the page's background disc (owner, Dec 8: "only for the
+            // text"); its edges fade out, so no box shows
+            .background {
+                Rectangle().fill(.ultraThinMaterial)
+                    .mask(RoundedRectangle(cornerRadius: 10).padding(-6).blur(radius: 6))
+                    .allowsHitTesting(false)
             }
             Spacer(minLength: 6)
             if l.dur > 0 { Text(clock(l.dur)).font(.compass(14).monospacedDigit()).foregroundStyle(t.ink3) }

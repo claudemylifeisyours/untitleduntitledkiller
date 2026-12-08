@@ -624,7 +624,11 @@ struct Blades: View {
                 Text(n).font(.compass(18, .heavy)).padding(.horizontal, 14).frame(height: 38)
                     .background(Capsule().fill(t.dark ? Color(hex: 0x0f131a) : .white)).overlay(Capsule().stroke(t.line))
                     .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
-                IconKey(symbol: sym, size: 44, tint: tint)
+                // the icon on the same solid chip (owner, Dec 8: the glass keys took on the covers behind and some vanished)
+                Image(systemName: sym).font(.system(size: 19, weight: .semibold)).foregroundStyle(tint ?? t.ink)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(t.dark ? Color(hex: 0x0f131a) : .white)).overlay(Circle().stroke(t.line))
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
             }
                 .foregroundStyle(t.ink).padding(.leading, 18).padding(.trailing, 10).frame(height: 58).contentShape(Rectangle())
         }
