@@ -327,6 +327,8 @@ struct QueueItem: Identifiable, Equatable {
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
         index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
         av.pause() // the last song stops now: it kept playing under the new title while the new one loaded (tester, Dec 8)
+        // and leaves the player: its time showed under the new title on the clock and the lock screen while the link loaded
+        dropPreload(); av.removeAllItems(); nowPlaying()
         Task {
             do {
                 let w = warmed.removeValue(forKey: it.id).flatMap { Date().timeIntervalSince($0.at) < 600 ? $0 : nil }
