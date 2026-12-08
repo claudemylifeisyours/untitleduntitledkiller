@@ -6,7 +6,12 @@
 //             'project' into the visitor's project colId: its tracklist (first disc), or with cuts: true its undesignated drawer
 //             'songs'   into Songs only (undesignated: no project)
 //             'album'   the whole link as a new project (project and selection links): every song, in order, and the cover
+//        as: 'album' | 'project' (mode 'album' only): where the copy lands, Albums or Projects; default: Albums when the link shares an album
 //        n: the song numbers on the link to add (default: all of them)
+//             'folder'  (folder links only, bh-albfold) every project of the folder link as its own copy, inside a new folder of the same
+//                       name in the visitor's library. An album folder link (album: 1) gives local albums in an album folder; a project
+//                       folder link gives projects in a project folder. Store albums in an album folder are never copied: the result
+//                       lists them as Store links (store: [{title, artist, rel, url}]).
 // Files are copied in R2 from the sharer's cloud to the visitor's (original, its MP3 streaming copy s:<key>, the cover, and a DAW
 // project file the sharer uploaded as daw:<song id>-<i>) and counted against the visitor's storage first (take), so a full cloud
 // is refused before anything is copied. The songs' details (title, artist, tempo, key, status, credits, lyrics, Launcher/DAW link
@@ -23,7 +28,7 @@ import { account, limitOf, canUpload, take, giveBack, appendEdits, countList } f
 import { hit } from './limits.js';
 
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
-const IDV = /^[A-Za-z0-9_-]{1,40}$/, MODES = ['single', 'project', 'songs', 'album'];
+const IDV = /^[A-Za-z0-9_-]{1,40}$/, MODES = ['single', 'project', 'songs', 'album', 'folder'];
 const mb = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : (Math.max(0.1, n / 1e6)).toFixed(1) + ' MB';
 const base = name => String(name || '').split(/[\\/]/).pop().slice(0, 120);
 async function readJson(env, key) { const o = await env.FILES.get(key); if (!o) return null; try { return JSON.parse(await o.text()); } catch (e) { return null; } }
@@ -48,6 +53,9 @@ function applyToLib(L, ops) {
     else if (o.op === 'addDisc' && c) { if (!Array.isArray(c.discs) || !c.discs.length) c.discs = [{ id: o.firstId, name: '' }]; if (!c.discs.some(d => d.id === o.discId)) c.discs.push({ id: o.discId, name: o.name || '' }); c.discOf = c.discOf || {}; }
     else if (o.op === 'renameDisc' && c) { const d = (c.discs || []).find(x => x.id === o.discId); if (d) d.name = o.name; }
     else if (o.op === 'moveTrackDisc' && c && (c.discs || []).some(d => d.id === o.discId)) { c.discOf = c.discOf || {}; c.discOf[o.trackId] = o.discId; }
+    else if (o.op === 'newFolder' && !L.cols.some(x => x.id === o.col.id)) L.cols.push({ ...o.col, type: 'folder', kids: [], tracks: [], covers: [], cover: null, artists: [], mine: !!o.col.mine, vis: 'private' }); /* bh-albfold */
+    else if (o.op === 'moveIntoFolder') { const k = L.cols.find(x => x.id === o.colId), f = L.cols.find(x => x.id === o.folderId); if (k && f && f.type === 'folder' && k !== f) { const p = k.parent && L.cols.find(x => x.id === k.parent); if (p) p.kids = (p.kids || []).filter(x => x !== k.id); f.kids = (f.kids || []).filter(x => x !== k.id).concat([k.id]); k.parent = f.id; } }
+    else if (o.op === 'setFolderIcon') { const f = L.cols.find(x => x.id === o.folderId); if (f && f.type === 'folder' && o.icon) f.icon = { ...o.icon }; }
     else if (o.op === 'importTrack') { if (!L.tracks.some(x => x.id === o.track.id)) L.tracks.push({ status: 'demo', versions: [], ...o.track }); if (c) { if (o.cuts) { c.cuts = c.cuts || []; if (!c.cuts.includes(o.track.id) && !(c.tracks || []).includes(o.track.id)) c.cuts.push(o.track.id); } else { c.tracks = c.tracks || []; if (!c.tracks.includes(o.track.id)) c.tracks.push(o.track.id); } } } }
   return L;
 }
@@ -60,19 +68,21 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
   if (s.uid === user.uid) return fail(400, 'This is your link. It is already in your library.');
   if (!items.length) return fail(400, 'Nothing to add');
   const V = await visitorLib(env, user.uid);
-  if (m === 'GET') return json({ kind: s.kind, title: s.title, artist: s.artist || '', count: items.length, projects: V.cols.filter(editable).map(c => ({ id: c.id, name: c.name || 'Untitled project', type: c.type || 'album', songs: (c.tracks || []).length, discs: (c.discs || []).length })) });
+  if (m === 'GET') return json({ kind: s.kind, title: s.title, artist: s.artist || '', count: items.length, ...(s.album ? { album: true } : {}), ...(s.kind === 'folder' ? { folder: folderInfo(s, items, new URL(req.url).origin) } : {}), projects: V.cols.filter(editable).map(c => ({ id: c.id, name: c.name || 'Untitled project', type: c.type || 'album', songs: (c.tracks || []).length, discs: (c.discs || []).length })) });
   if (m !== 'POST') return fail(405, 'Not allowed');
   const body = await req.json().catch(() => ({})) || {}, mode = body.mode;
   if (!MODES.includes(mode)) return fail(400, 'Specify how to add it: as a single, to a project or to Songs');
   let pick = items.map((x, i) => i); if (Array.isArray(body.n)) { pick = [...new Set(body.n.filter(i => Number.isInteger(i) && i >= 0 && i < items.length))]; if (!pick.length) return fail(400, 'Select songs from this link'); }
   if (mode === 'single' && pick.length !== 1) return fail(400, 'A single is one song: pick one');
+  if (mode === 'folder' && s.kind !== 'folder') return fail(400, 'Only a folder link can be added as a folder');
   if (mode === 'album' && s.kind === 'track') return fail(400, 'This link is one song: add it as a single');
   let target = null; if (mode === 'project') { if (!IDV.test(body.colId || '')) return fail(400, 'Pick one of your projects'); target = V.cols.find(c => c.id === body.colId); if (!target) return fail(404, "That project isn't in your library"); if (!editable(target)) return fail(400, "Songs can't be added to that project"); }
   const cuts = mode === 'project' && !!body.cuts;
-  const k = await hex(['add', s.id, pick.map(i => items[i].id + ':' + items[i].key).join(','), user.uid, mode, target ? target.id : '', cuts ? 'cuts' : ''].join('|'));
+  const k = await hex(['add', s.id, pick.map(i => items[i].id + ':' + items[i].key).join(','), user.uid, mode, target ? target.id : '', cuts ? 'cuts' : '', mode === 'album' && (body.as === 'album' || body.as === 'project') ? body.as : ''].join('|'));
   const done = await env.DB.prepare('SELECT result FROM share_adds WHERE k = ?').bind(k).first(); if (done) return json({ ...JSON.parse(done.result), already: true });
   if (await hit(env, user.uid + ':addlib', 20, 3600e3)) return json({ error: 'You’ve added a lot in the last hour. Try again later.', retryAfter: 600 }, 429);
   const a = await account(env, user.uid); if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to add songs.' : 'Your cloud plan has ended. Choose a plan to add songs.');
+  if (mode === 'folder') return addFolder(req, env, s, user, items, V, a, k, { json, fail });
   /* the sharer's details for each song: their cloud library list */
   const OL = await readJson(env, `users/${s.uid}/library.json`) || {}, OT = new Map((Array.isArray(OL.tracks) ? OL.tracks : []).filter(t => t && t.id).map(t => [t.id, t]));
   const OC = (Array.isArray(OL.cols) ? OL.cols : []).find(c => c && c.id === s.ref);
@@ -103,7 +113,7 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
   const now = Date.now(), ops = [], opid = async w => 'imp' + (await hex(k + '|op|' + w)).slice(0, 20);
   let colId = target ? target.id : null;
   if (mode === 'single' || mode === 'album') { colId = await nid('col'); const one = tracks[0], artist = mode === 'single' ? (one.t.artist || s.artist || '') : (s.artist || '');
-    ops.push({ id: await opid('col'), op: 'newProject', col: { id: colId, name: mode === 'single' ? (one.t.title || one.it.title) : (s.title || (OC && OC.name) || 'Untitled project'), type: mode === 'single' ? 'single' : (OC && ['album', 'ep', 'mixtape'].includes(OC.type) ? OC.type : 'album'), artists: full && OC && Array.isArray(OC.artists) && OC.artists.length ? OC.artists.filter(a => typeof a === 'string').slice(0, 10) : artist ? [artist] : [], created: now, ...(full && s.album ? { mine: true } : {}), ...(full && OC && OC.h1 != null ? { h1: OC.h1, h2: OC.h2 } : {}) } });
+    ops.push({ id: await opid('col'), op: 'newProject', col: { id: colId, name: mode === 'single' ? (one.t.title || one.it.title) : (s.title || (OC && OC.name) || 'Untitled project'), type: mode === 'single' ? 'single' : (OC && ['album', 'ep', 'mixtape'].includes(OC.type) ? OC.type : 'album'), artists: full && OC && Array.isArray(OC.artists) && OC.artists.length ? OC.artists.filter(a => typeof a === 'string').slice(0, 10) : artist ? [artist] : [], created: now, ...(full && (body.as === 'album' || (body.as !== 'project' && s.album)) ? { mine: true } : {}), ...(full && OC && OC.h1 != null ? { h1: OC.h1, h2: OC.h2 } : {}) } });
     if (full) { const okArt = new Set(copies.filter((c, j) => heads[j] && /^art:/.test(c[1])).map(c => c[1].slice(4)));
       for (const c of covers) if (okArt.has(c.id)) ops.push({ id: await opid('cv:' + c.id), op: c.main ? 'setCover' : 'addCover', colId, coverId: c.id });
       if (logoId && copies.some((c, j) => heads[j] && c[1] === 'logo:' + logoId)) ops.push({ id: await opid('logo'), op: 'setLogo', colId, logoId });
@@ -125,6 +135,59 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
     const text = JSON.stringify(L); await env.FILES.put(`users/${user.uid}/library.json`, text, { httpMetadata: { contentType: 'application/json' } }); await countList(env, user.uid, 'lib_bytes', new TextEncoder().encode(text).length); }
   else { const r = await appendEdits(env, user.uid, ops); if (r.error) return fail(...r.error); }
   const result = { ok: true, mode, colId, cuts, tracks: tracks.map(x => x.id), added: tracks.length, bytes: need, edits: ops };
+  await env.DB.prepare('INSERT OR IGNORE INTO share_adds (k, uid, share_id, at, result) VALUES (?, ?, ?, ?, ?)').bind(k, user.uid, s.id, now, JSON.stringify(result)).run();
+  return json(result);
+}
+
+/* ---------- bh-albfold: a folder link copied whole (mode 'folder') ---------- */
+const parseFolder = s => { try { const f = JSON.parse(s.folder || 'null'); return f && Array.isArray(f.groups) ? f : null; } catch (e) { return null; } };
+const RELV = /^[A-Za-z0-9_-]{1,64}$/;
+const storeUrl = (origin, rel) => origin + '/app#/album/' + encodeURIComponent(rel);
+function folderInfo(s, items, origin) { const F = parseFolder(s) || { groups: [] };
+  return { album: !!s.album, groups: F.groups.map((g, k) => ({ title: g.title, artist: g.artist || '', songs: items.filter(i => i.g === k).length, ...(g.rel && RELV.test(g.rel) ? { store: storeUrl(origin, g.rel), rel: g.rel } : {}) })) }; }
+async function addFolder(req, env, s, user, items, V, a, k, { json, fail }) {
+  const F = parseFolder(s); if (!F || !F.groups.length) return fail(400, 'This folder link has nothing in it');
+  const origin = new URL(req.url).origin, album = !!s.album, now = Date.now();
+  const OL = await readJson(env, `users/${s.uid}/library.json`) || {}, OT = new Map((Array.isArray(OL.tracks) ? OL.tracks : []).filter(t => t && t.id).map(t => [t.id, t]));
+  const OCS = new Map((Array.isArray(OL.cols) ? OL.cols : []).filter(c => c && c.id).map(c => [c.id, c]));
+  const nid = async what => 'a' + (await hex(k + '|' + what)).slice(0, 15), opid = async w => 'imp' + (await hex(k + '|op|' + w)).slice(0, 20);
+  const src = `users/${s.uid}/files/`, dst = `users/${user.uid}/files/`, copies = [], groups = [], store = [];
+  for (const [gi, g] of F.groups.entries()) { const ix = items.map((it, i) => [it, i]).filter(([it]) => it.g === gi);
+    if (g.rel && RELV.test(g.rel) && !ix.length) { store.push({ title: g.title, artist: g.artist || '', rel: g.rel, url: storeUrl(origin, g.rel) }); continue; } /* a Store album: a link, never a copy */
+    if (!ix.length) continue;
+    const G = { g, gi, oc: OCS.get(g.id) || null, colId: await nid('col' + gi), coverId: g.cover && /^art:/.test(g.cover) ? await nid('cover' + gi) : null, tracks: [] };
+    if (G.coverId) copies.push([g.cover, 'art:' + G.coverId]);
+    for (const [it, i] of ix) { const t = OT.get(it.id) || {}, id = await nid('t' + i); copies.push([it.key, id], ['s:' + it.key, 's:' + id]);
+      const links = Array.isArray(t.links) ? t.links : [], daw = links.map((L, j) => ({ name: base(L.path) || 'project', app: L.daw, role: L.role, file: 'daw:' + id + '-' + j, srcKey: 'daw:' + it.id + '-' + j }));
+      daw.forEach(d => copies.push([d.srcKey, d.file])); G.tracks.push({ i, it, t, id, daw }); }
+    groups.push(G); }
+  if (!groups.length) return fail(400, store.length ? 'Everything in this folder is in the Music Store: open the albums there.' : 'Nothing to add');
+  const heads = await Promise.all(copies.map(([f]) => env.FILES.head(src + f))), there = await Promise.all(copies.map(([, t]) => env.FILES.head(dst + t)));
+  if (!heads.some((h, j) => h && !/^(s:|art:|daw:)/.test(copies[j][1]))) return fail(404, 'These songs are no longer in the cloud');
+  const todo = copies.map((c, j) => ({ c, h: heads[j] })).filter((x, j) => x.h && !there[j]), need = todo.reduce((n, x) => n + x.h.size, 0);
+  const lim = limitOf(a); if (!(await take(env, user.uid, need, lim))) return fail(413, `Not enough room in your cloud: this needs ${mb(need)} and you have ${mb(Math.max(0, lim - a.bytes))} free.`);
+  let moved = 0; try { for (const x of todo) { const o = await env.FILES.get(src + x.c[0]); if (!o) continue; await env.FILES.put(dst + x.c[1], o.body, { httpMetadata: o.httpMetadata }); moved += x.h.size; } }
+  catch (e) { await giveBack(env, user.uid, need - moved); return fail(503, "Couldn't copy the files. Try again."); }
+  if (need > moved) await giveBack(env, user.uid, need - moved);
+  const ok = new Set(copies.filter((c, j) => heads[j]).map(c => c[1])), size = id => { const j = copies.findIndex(c => c[1] === id); return heads[j] ? heads[j].size : 0; };
+  const ops = [], fid = await nid('folder'), h = parseInt((await hex(k + '|h')).slice(0, 4), 16) % 360;
+  for (const G of groups) { const { g, oc } = G;
+    ops.push({ id: await opid('col' + G.gi), op: 'newProject', col: { id: G.colId, name: g.title || 'Untitled', type: oc && ['album', 'ep', 'mixtape'].includes(oc.type) ? oc.type : 'album', artists: oc && Array.isArray(oc.artists) && oc.artists.length ? oc.artists.filter(x => typeof x === 'string').slice(0, 10) : g.artist ? [g.artist] : [], created: now, ...(album ? { mine: true } : {}), ...(oc && oc.h1 != null ? { h1: oc.h1, h2: oc.h2 } : {}) } });
+    if (G.coverId && ok.has('art:' + G.coverId)) ops.push({ id: await opid('cover' + G.gi), op: 'setCover', colId: G.colId, coverId: G.coverId });
+    const f = {}; if (oc && typeof oc.desc === 'string' && oc.desc) f.desc = oc.desc; if (oc && oc.meta && typeof oc.meta === 'object') f.meta = oc.meta; if (Object.keys(f).length) ops.push({ id: await opid('meta' + G.gi), op: 'setProjectMeta', colId: G.colId, fields: f });
+    for (const x of G.tracks) { const t = x.t, it = x.it, ver = (t.versions || []).find(v => v.id === it.key);
+      ops.push({ id: await opid('t' + x.i), op: 'importTrack', colId: G.colId,
+        track: { id: x.id, title: it.title || t.title, artist: t.artist || g.artist || '', ext: (ver && ver.ext) || it.ext || t.ext || 'mp3', dur: it.dur || t.dur || 0, size: size(x.id), added: now,
+          bpm: t.bpm, key: t.key, status: t.status, lyrics: t.lyrics, features: t.features, credits: t.credits, meta: t.meta,
+          daw: x.daw.map(d => ({ name: d.name, app: d.app, role: d.role, ...(ok.has(d.file) ? { blob: d.file.slice(4) } : {}) })), dawDef: Number.isInteger(t.linkDef) ? t.linkDef : 0,
+          from: { share: s.id, title: it.title || t.title || '', artist: t.artist || g.artist || '', at: now } } }); } }
+  ops.push({ id: await opid('folder'), op: 'newFolder', col: { id: fid, name: (s.title || 'Shared folder').slice(0, 200), created: now, h1: h, h2: (h + 70) % 360, ...(album ? { mine: true } : {}) } });
+  if (F.icon && /^#[0-9a-f]{6}$/i.test(F.icon.color || '')) ops.push({ id: await opid('icon'), op: 'setFolderIcon', folderId: fid, icon: F.icon.e ? { kind: 'emoji', e: F.icon.e, color: F.icon.color } : { kind: 'glyph', g: F.icon.g, color: F.icon.color } });
+  for (const G of groups) ops.push({ id: await opid('in' + G.gi), op: 'moveIntoFolder', colId: G.colId, folderId: fid });
+  if (V.web) { const L = V.L.empty ? { cols: [], tracks: [] } : V.L; delete L.empty; applyToLib(L, ops); Object.assign(L, { app: 'Compass', v: 2, by: 'web', at: now });
+    const text = JSON.stringify(L); await env.FILES.put(`users/${user.uid}/library.json`, text, { httpMetadata: { contentType: 'application/json' } }); await countList(env, user.uid, 'lib_bytes', new TextEncoder().encode(text).length); }
+  else { const r = await appendEdits(env, user.uid, ops); if (r.error) return fail(...r.error); }
+  const result = { ok: true, mode: 'folder', folderId: fid, album, cols: groups.map(G => G.colId), tracks: groups.flatMap(G => G.tracks.map(x => x.id)), added: groups.reduce((n, G) => n + G.tracks.length, 0), albums: groups.length, store, bytes: need, edits: ops };
   await env.DB.prepare('INSERT OR IGNORE INTO share_adds (k, uid, share_id, at, result) VALUES (?, ?, ?, ?, ?)').bind(k, user.uid, s.id, now, JSON.stringify(result)).run();
   return json(result);
 }
