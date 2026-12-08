@@ -140,8 +140,26 @@ struct QueueItem: Identifiable, Equatable {
         queue = items; shuffle = shuffled; makeOrder(start: i)
         load(shuffled ? order.first ?? i : i)
     }
-    func addToQueue(_ items: [QueueItem]) { if queue.isEmpty { play(items) } else { queue.append(contentsOf: items); makeOrder(start: index) } }
-    func playNext(_ items: [QueueItem]) { if queue.isEmpty { play(items) } else { queue.insert(contentsOf: items, at: index + 1); makeOrder(start: index) } }
+    // with shuffle on, the order is changed in place: making it again reshuffled the whole queue
+    func addToQueue(_ items: [QueueItem]) {
+        if queue.isEmpty { play(items); return }
+        let start = queue.count
+        queue.append(contentsOf: items)
+        if shuffle { order += Array(start..<queue.count) } else { makeOrder(start: index) }
+    }
+    func playNext(_ items: [QueueItem]) {
+        if queue.isEmpty { play(items); return }
+        let at = index + 1, k = items.count
+        queue.insert(contentsOf: items, at: at)
+        if shuffle {
+            var o = order.map { $0 >= at ? $0 + k : $0 }
+            let after = o.firstIndex(of: index).map { $0 + 1 } ?? 0
+            o.insert(contentsOf: Array(at..<at + k), at: after)
+            order = o
+        } else { makeOrder(start: index) }
+    }
+    /// The queue's places in the order they play (the Queue sheet lists them so).
+    var playOrder: [Int] { order }
 
     /// Plays the song at `i` in the current queue, keeping the queue, its order and shuffle (the Queue sheet).
     func jump(to i: Int) {
@@ -157,10 +175,12 @@ struct QueueItem: Identifiable, Equatable {
     func remove(at i: Int) {
         guard queue.indices.contains(i), i != index else { return }
         queue.remove(at: i); if i < index { index -= 1 }
-        makeOrder(start: index)
+        if shuffle { order = order.filter { $0 != i }.map { $0 > i ? $0 - 1 : $0 } } else { makeOrder(start: index) }
     }
     /// Moves songs in the queue (the Queue sheet's drag handles); the song playing keeps playing.
+    /// The offsets are places in playOrder: with shuffle on, only the order they play in changes.
     func move(from: IndexSet, to: Int) {
+        if shuffle { objectWillChange.send(); var o = order; o.move(fromOffsets: from, toOffset: to); order = o; return } // order is not published
         let playingId = current.map { _ in index }
         var ids = Array(queue.indices); ids.move(fromOffsets: from, toOffset: to)
         queue = ids.map { queue[$0] }
@@ -170,6 +190,12 @@ struct QueueItem: Identifiable, Equatable {
     /// Clears everything after the song playing.
     func clearUpNext() {
         guard queue.indices.contains(index) else { return }
+        if shuffle, let pos = order.firstIndex(of: index) {
+            // shuffled: what comes after it in the order it plays, as the Queue sheet lists it
+            let keep = Array(order[...pos])
+            queue = keep.map { queue[$0] }; index = pos; order = Array(keep.indices)
+            return
+        }
         queue = Array(queue[...index]); makeOrder(start: index)
     }
 

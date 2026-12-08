@@ -427,35 +427,44 @@ struct QueueSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                // by place: the same song can be in the queue twice
-                ForEach(Array(p.queue.enumerated()), id: \.offset) { i, q in
-                    Button { p.jump(to: i) } label: {
+                // by place, in the order they play (shuffled too): the same song can be in the queue twice
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                    Button { p.jump(to: r.i) } label: {
                         HStack(spacing: 12) {
-                            Cover(url: q.art, px: CoverCache.small).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
+                            Cover(url: r.q.art, px: CoverCache.small).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(q.title).font(.compass(16, .bold)).foregroundStyle(i == p.index ? t.ink : t.ink2).lineLimit(2)
-                                Text(q.artist).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)
+                                Text(r.q.title).font(.compass(16, .bold)).foregroundStyle(r.i == p.index ? t.ink : t.ink2).lineLimit(2)
+                                Text(r.q.artist).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)
                             }
                             Spacer()
-                            if i == p.index { Image(systemName: "speaker.wave.2.fill").foregroundStyle(t.ink) }
+                            if r.i == p.index { Image(systemName: "speaker.wave.2.fill").foregroundStyle(t.ink) }
                         }
                     }.listRowBackground(Color.clear)
-                    .deleteDisabled(i == p.index)
+                    .deleteDisabled(r.i == p.index)
                 }
                 // swipe a song left to take it out; drag the handles to change the order (as on the web app)
-                .onDelete { set in for i in set.sorted(by: >) { p.remove(at: i) } }
+                .onDelete { set in
+                    let gone: [Int] = set.compactMap { rows.indices.contains($0) ? rows[$0].i : nil }
+                    for i in gone.sorted(by: >) { p.remove(at: i) }
+                }
                 .onMove { from, to in p.move(from: from, to: to) }
             }
             .scrollContentBackground(.hidden)
             .navigationTitle("Queue").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Clear Up Next") { p.clearUpNext() }.disabled(p.queue.count <= max(0, p.index) + 1)
+                    Button("Clear Up Next") { p.clearUpNext() }.disabled((p.playOrder.firstIndex(of: p.index) ?? p.playOrder.count) + 1 >= p.playOrder.count)
                 }
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
             }
         }
         .presentationDetents([.island, .large])
+    }
+    /// Each song's place in the queue, in the order they play.
+    private var rows: [(i: Int, q: QueueItem)] {
+        var out: [(i: Int, q: QueueItem)] = []
+        for i in p.playOrder where p.queue.indices.contains(i) { out.append((i, p.queue[i])) }
+        return out
     }
 }
 
