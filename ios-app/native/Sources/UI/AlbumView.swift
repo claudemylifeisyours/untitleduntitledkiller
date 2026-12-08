@@ -80,7 +80,8 @@ struct AlbumView: View {
         return p.joined(separator: " · ")
     }
 
-    var body: some View {
+    // split in two: as one expression the compiler could not type-check it in time
+    private var page: some View {
         ScrollViewReader { proxy in ScrollView {
             VStack(spacing: 0) {
                 HStack {
@@ -187,10 +188,6 @@ struct AlbumView: View {
             }.padding(.bottom, 150) // the last song stays clear of the + key and the mini player
         }.onAppear { scroller = proxy } }
         .scrollDisabled(listDragging)
-        .overlay { if let k = carry { carryLayer(k.id, at: k.at) } }
-        .sheet(item: $moveAway) { tr in ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
-            guard let c = col else { return }
-            Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load() } }.compassSheet() }
         .background(t.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task(id: ref.id + "|" + (col?.cover ?? "")) { if let c = col { art = await lib.coverURL(c) } else if let o = owned { art = lib.coverURL(o) } }
@@ -210,6 +207,12 @@ struct AlbumView: View {
         .onChange(of: playingId) { _, _ in if lit != nil { withAnimation(.easeOut(duration: 0.3)) { lit = nil } } } // played: the jump ends
         // pull down: the latest from the cloud (songs, details, the cover and the saved CD and vinyl) made on other devices (owner, Dec 7)
         .refreshable { CaseModels.shared.forget(ref); await lib.load(); refreshed += 1 }
+    }
+
+    var body: some View {
+        page
+        .overlay { if let k = carry { carryLayer(k.id, at: k.at) } }
+        .sheet(item: $moveAway) { tr in ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in moveAway(tr, to: o) }.compassSheet() }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art, demoMore: demoMore).compassSheet().menuDetents() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openMenu)) { n in // screenshots only
             demoMore = n.object as? Bool ?? false; menuFor = col?.tracks.first.flatMap { lib.track($0) } }
@@ -284,6 +287,11 @@ struct AlbumView: View {
                 }
             }.padding(.horizontal, 16).padding(.top, 22)
         }
+    }
+
+    private func moveAway(_ tr: Track, to o: Col) {
+        guard let c = col else { return }
+        Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load() }
     }
 
     /// An instrumental's tag: the song in this tracklist is scrolled to and lit; a song not in it plays (Cosmo's rule for
