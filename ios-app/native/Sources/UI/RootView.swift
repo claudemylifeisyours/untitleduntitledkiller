@@ -913,6 +913,11 @@ struct SideMenu: View {
             .padding(.horizontal, 14).padding(.top, 70).frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
             .background(ZStack { ThemeGround(t: t, disc: false); t.solid }.ignoresSafeArea().overlay(Rectangle().fill(t.line).frame(width: 1), alignment: .trailing)) // solid: the Library never shows through the menu (owner)
         }
+        // a swipe left closes it, the way it was swiped open
+        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
+            if v.translation.width < -60 && abs(v.translation.width) > abs(v.translation.height) * 1.5 { close() }
+        })
+        .accessibilityAction(.escape) { close() }
     }
     /// One page, as a desktop nav button: its icon, its name, a count. The page you are on is lit; one that is not on
     /// the phone yet is dimmed with its tag (SOON: after launch; LATER: Creator).
