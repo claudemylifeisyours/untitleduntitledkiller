@@ -104,7 +104,10 @@ import Combine
 
     /// Opens the live connection (when the app comes to the front). Safe to call again.
     func connect() async {
-        guard socket == nil, Auth.shared.user != nil else { return }
+        // a link already open is checked: one that died quietly (the phone asleep, the network changed) still looked open,
+        // and the server kept sending playback commands into it, so another device's controls did nothing (owner, Dec 8)
+        if let s = socket { s.sendPing { [weak self] e in if e != nil { Task { @MainActor in self?.drop(s) } } }; return }
+        guard Auth.shared.user != nil else { return }
         guard let r = try? await API.json("/v1/hub/ws-ticket", body: ["device": deviceId]), let path = r["url"] as? String,
               var comps = URLComponents(url: API.url(path), resolvingAgainstBaseURL: true), socket == nil else { return }
         comps.scheme = comps.scheme == "http" ? "ws" : "wss"
@@ -116,9 +119,17 @@ import Combine
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 25_000_000_000)
                 guard let self, let t = self.socket, t === task else { return }
-                t.sendPing { _ in }
+                // the server's own ping: it marks this phone as here; a send that fails means the link is gone
+                t.send(.string("{\"t\":\"ping\"}")) { [weak self] e in if e != nil { Task { @MainActor in self?.drop(t) } } }
             }
         }
+    }
+
+    /// A link found dead: closed and opened again, so commands from other devices reach this phone.
+    private func drop(_ task: URLSessionWebSocketTask) {
+        guard socket === task else { return }
+        task.cancel(with: .goingAway, reason: nil); socket = nil
+        Task { await connect() }
     }
 
     /// Closes it (app in the background, or signed out). The library is read again on the next connect if it moved meanwhile.
