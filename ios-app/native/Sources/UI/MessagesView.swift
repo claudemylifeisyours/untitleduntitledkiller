@@ -323,7 +323,7 @@ struct MsgThread: Equatable {
     func start() async {
         guard let u = Auth.shared.user else { stage = .failed("Sign in to your Compass account to use Messages."); return }
         if stage == .ready && uid == u.uid { startPolling(); Task { await refresh(full: false) }; return }
-        if uid != u.uid { listLoaded = false }
+        if uid != u.uid { reset() }
         uid = u.uid
         let g = gen
         collabSeen = (UserDefaults.standard.dictionary(forKey: "msg.collab." + uid) as? [String: String]) ?? [:]
@@ -351,6 +351,21 @@ struct MsgThread: Equatable {
     func stop() { gen += 1; poll?.cancel(); poll = nil; closeSocket(); clearFiles() }
     /// Polling is on (Messages, or a sheet that started the store, is using it).
     var running: Bool { poll != nil }
+
+    /// Forget everything of the account that was signed in (sign-out, or another account): chats, keys and decrypted text.
+    func reset() {
+        stop()
+        notesTab = false
+        stage = .busy("Opening your messages…")
+        resetting = false; pinError = nil; backup = BackupInfo(); banned = nil; box = .inbox
+        chats = []; requests = []; threads = [:]; decoded = [:]; people = [:]; names = [:]
+        images = [:]; imageFailed = []; listLoaded = false; changedKeys = []; open = nil; outgoing = [:]
+        fileURLs = [:]; fileBusy = []; fileFailed = [:]; collabSeen = [:]; linkCards = [:]
+        uid = ""; identity = nil; device = nil; serverIdentity = nil
+        keyCache = [:]; skeys = [:]; namesAt = [:]; metaTried = []; imageBusy = []
+        since = 0; tick = 0; listBusy = false; loading = []
+        fwdNobody = false; socketFails = 0; socketOff = false; typedAt = .distantPast; e2eSeen = []
+    }
 
     private func ready() {
         stage = .ready

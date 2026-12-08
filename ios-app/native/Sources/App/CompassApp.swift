@@ -58,7 +58,7 @@ struct CompassApp: App {
             // back online: what was changed offline goes up, then the fresh library (owner, Dec 8)
             .onReceive(NotificationCenter.default.publisher(for: Net.back)) { _ in Task { await library.load() } }
             .onChange(of: auth.user?.uid) { _, u in
-                if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear(); Hub.shared.disconnect() } else { PresenceStore.shared.start() } }
+                if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear(); MessagesStore.shared.reset(); Hub.shared.disconnect() } else { PresenceStore.shared.start() } }
         }
     }
 }
