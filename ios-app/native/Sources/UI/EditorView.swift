@@ -27,8 +27,13 @@ struct EditorView: View {
     @State private var scrubFrom: Double?
     @State private var wasPlaying = false
     @State private var stripDrag: StripDrag?
+    /// The big waveform's drag: a trim tab, the kept part (held a moment first) or the song under the playhead.
+    @State private var bigDrag: BigDrag?
+    @State private var holdTask: Task<Void, Never>?
+    @State private var selFrom: (inT: Double, outT: Double, x: CGFloat)?
     @State private var looping = false
     enum StripDrag { case inH, outH, head }
+    enum BigDrag { case inH, outH, move, head }
 
     var body: some View {
         ZStack {
@@ -52,7 +57,7 @@ struct EditorView: View {
                             panel
                         }.padding(.bottom, 16)
                     }
-                    .scrollDisabled(scrubFrom != nil || stripDrag != nil)
+                    .scrollDisabled(scrubFrom != nil || stripDrag != nil || bigDrag != nil || holdTask != nil)
                     footer
                 }
             }
@@ -107,15 +112,11 @@ struct EditorView: View {
                 Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, s, w, th) } }
                     .overlay { Capsule().fill(t.accent).frame(width: 2).allowsHitTesting(false) }
                     .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 2)
-                        .onChanged { v in
-                            if scrubFrom == nil { scrubFrom = m.head; wasPlaying = m.playing; if m.playing { m.toggle() } }
-                            m.scrub((scrubFrom ?? 0) - Double(v.translation.width) * win / Double(max(1, g.size.width)))
-                        }
-                        .onEnded { _ in
-                            scrubFrom = nil
-                            if wasPlaying { m.play(from: m.head) }
-                        })
+                    // the trim tabs move with the finger; the kept part moves too, once held a moment (owner, Dec 8);
+                    // anywhere else the drag moves through the song as before
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { v in bigChanged(v, s, width: g.size.width) }
+                        .onEnded { _ in bigEnded() })
                     .simultaneousGesture(MagnifyGesture()
                         .onChanged { v in
                             if winBase == nil { winBase = win }
@@ -125,10 +126,44 @@ struct EditorView: View {
             }
             .frame(height: 200)
             .accessibilityElement()
-            .accessibilityLabel("Song position")
+            .accessibilityLabel("Song position. Drag the tabs to trim; hold the kept part, then drag, to move it.")
             .accessibilityValue(edT(m.head) + " of " + edT(m.dur))
             .accessibilityAdjustableAction { d in m.seek(m.head + (d == .increment ? 5 : -5)) }
         }
+    }
+
+    private func bigChanged(_ v: DragGesture.Value, _ s: EditorModel.Snap, width: CGFloat) {
+        let W = max(1, width), xOf = { (tm: Double) in CGFloat((tm - s.t0) / s.span) * W }
+        let moved = abs(v.translation.width) > 6 || abs(v.translation.height) > 6
+        if bigDrag == nil {
+            let x0 = v.startLocation.x, xi = xOf(m.inT), xo = xOf(m.outT)
+            if min(abs(xi - x0), abs(xo - x0)) < 30 { bigDrag = abs(xi - x0) <= abs(xo - x0) ? .inH : .outH; Haptic.tick() }
+            else if m.trimmed && x0 > xi && x0 < xo && !moved {
+                // held still on the kept part: after a moment it follows the finger
+                if holdTask == nil {
+                    holdTask = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(300))
+                        guard !Task.isCancelled, bigDrag == nil else { return }
+                        bigDrag = .move; selFrom = (m.inT, m.outT, x0); Haptic.hold()
+                    }
+                }
+                return
+            } else if moved || !m.trimmed {
+                holdTask?.cancel(); holdTask = nil
+                bigDrag = .head; scrubFrom = m.head; wasPlaying = m.playing; if m.playing { m.toggle() }
+            } else { return }
+        }
+        switch bigDrag {
+        case .inH: m.setIn(m.head - win / 2 + Double(v.location.x / W) * win)
+        case .outH: m.setOut(m.head - win / 2 + Double(v.location.x / W) * win)
+        case .move: if let f = selFrom { m.moveSelection(f.inT, f.outT, by: Double((v.location.x - f.x) / W) * win) }
+        default: m.scrub((scrubFrom ?? 0) - Double(v.translation.width) * win / Double(W))
+        }
+    }
+    private func bigEnded() {
+        holdTask?.cancel(); holdTask = nil
+        if bigDrag == .head { scrubFrom = nil; if wasPlaying { m.play(from: m.head) } }
+        bigDrag = nil; selFrom = nil
     }
 
     // MARK: transport
@@ -832,6 +867,11 @@ final class EditorUnits {
 
     func setIn(_ s: Double) { inT = min(max(0, s), outT - 0.01) }
     func setOut(_ s: Double) { outT = max(min(dur, s), inT + 0.01) }
+    /// The kept part moved whole, its length the same, never past either end of the song.
+    func moveSelection(_ a: Double, _ b: Double, by d: Double) {
+        let len = b - a, s = min(max(0, a + d), max(0, dur - len))
+        inT = s; outT = s + len
+    }
 
     /// The desktop's aeSetKT: linked, the two move together (tempo = 2^(semitones / 12)).
     func setKT(semi s: Double? = nil, tempo tp: Double? = nil, linked l: Bool? = nil) {
@@ -1044,6 +1084,8 @@ enum EditorDSP {
 // MARK: - drawing
 
 enum EditorDraw {
+    /// The trim tabs' colour: amber, so they never read as the blue playhead or the red marker.
+    static let trim = Color(hex: 0xffc531)
     /// The time ruler: a labelled tick about every 70 points, and five small ones between.
     static func ruler(_ ctx: GraphicsContext, _ size: CGSize, _ s: EditorModel.Snap, _ t: Theme) {
         guard s.span > 0, size.width > 0 else { return }
@@ -1104,16 +1146,23 @@ enum EditorDraw {
         }
         hatch(0, xOf(s.inT))
         hatch(xOf(s.outT), W)
-        // trim tabs: the start's tab sits inside the kept part on the right, the end's on the left
+        // the kept part tinted, so the selection reads at a glance (owner, Dec 8: "more apparent")
+        let ka = max(0, xOf(s.inT)), kb = min(W, xOf(s.outT))
+        if kb > ka { ctx.fill(Path(CGRect(x: ka, y: 0, width: kb - ka, height: H)), with: .color(EditorDraw.trim.opacity(0.14))) }
+        // trim tabs in amber, apart from the blue playhead, top and bottom: the start's sit inside the kept part on the right, the end's on
+        // the left
         for (tm, right) in [(s.inT, true), (s.outT, false)] {
             let x = xOf(tm)
-            guard x >= -20 && x <= W + 20 else { continue }
-            ctx.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: H)), with: .color(t.ink))
-            let tab = CGRect(x: right ? x : x - 18, y: 0, width: 18, height: 30)
-            ctx.fill(Path(roundedRect: tab, cornerRadius: 5), with: .color(t.ink))
-            var grip = Path()
-            for k in 0..<3 { let y = tab.minY + 10 + CGFloat(k) * 5; grip.move(to: CGPoint(x: tab.minX + 5, y: y)); grip.addLine(to: CGPoint(x: tab.maxX - 5, y: y)) }
-            ctx.stroke(grip, with: .color(t.bg), lineWidth: 1.5)
+            guard x >= -30 && x <= W + 30 else { continue }
+            ctx.fill(Path(CGRect(x: x - 1.5, y: 0, width: 3, height: H)), with: .color(EditorDraw.trim))
+            let tw: CGFloat = 24, th = min(40, H * 0.3)
+            for top in [true, false] {
+                let tab = CGRect(x: right ? x - 1.5 : x - tw + 1.5, y: top ? 0 : H - th, width: tw, height: th)
+                ctx.fill(Path(roundedRect: tab, cornerRadius: 6), with: .color(EditorDraw.trim))
+                var grip = Path()
+                for k in -1...1 { let y = tab.midY + CGFloat(k) * 5; grip.move(to: CGPoint(x: tab.minX + 6, y: y)); grip.addLine(to: CGPoint(x: tab.maxX - 6, y: y)) }
+                ctx.stroke(grip, with: .color(.black.opacity(0.7)), lineWidth: 2)
+            }
         }
         // the playhead
         let hx = xOf(s.head)
