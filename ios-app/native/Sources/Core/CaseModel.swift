@@ -59,6 +59,7 @@ import GLTFKit2
         let s = await task.value
         loading[k] = nil
         if let s {
+            if f == .vinyl { Self.fillBack(s, ref) }
             cache[k] = s; order.removeAll { $0 == k }; order.append(k)
             if order.count > Self.keep { cache[order.removeFirst()] = nil }
         } else { none[k] = Date() }
@@ -251,7 +252,40 @@ import GLTFKit2
                 }
             }
         }
+        // no inner sleeve on the phone (owner, Dec 8: "don't even RENDER or send inner sleeve to ios... just sleeve with
+        // front and back that's it"): the desktop names it "Sleeve" (prints "Sleeve front" / "Sleeve back"); it is dropped
+        // (vinyls only: a CD has no "Record")
+        if scene.rootNode.childNode(withName: "Record", recursively: true) != nil {
+            let inner: (SCNNode) -> Bool = { n in let l = (n.name ?? "").lowercased(); return l == "sleeve" || l.hasPrefix("sleeve ") || l.contains("inner") }
+            scene.rootNode.childNodes(passingTest: { n, _ in inner(n) }).forEach { $0.removeFromParentNode() }
+        }
         return scene
+    }
+
+    /// A picture from a material's contents, if it is one.
+    private static func cgImage(_ c: Any?) -> CGImage? {
+        guard let c else { return nil }
+        if let u = c as? UIImage { return u.cgImage }
+        if CFGetTypeID(c as CFTypeRef) == CGImage.typeID { return (c as! CGImage) }
+        return nil
+    }
+    /// All white or all black: a print never authored.
+    private static func blank(_ cg: CGImage) -> Bool {
+        var px = [UInt8](repeating: 0, count: 4)
+        guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let avg = (Int(px[0]) + Int(px[1]) + Int(px[2])) / 3
+        return avg > 240 || avg < 8
+    }
+    /// A saved vinyl with no back cover (none, or blank) gets the front cover under a gradient with the track list on its
+    /// back (owner, Dec 8: "if there isn't a sleeve back image then put the tracklist and a gradient of the front cover").
+    private static func fillBack(_ s: SCNScene, _ ref: AlbumRef) {
+        let root = s.rootNode
+        guard let front = root.childNode(withName: "Front", recursively: true), let fc = cgImage(front.geometry?.firstMaterial?.diffuse.contents) else { return }
+        guard let back = root.childNode(withName: "Back", recursively: true), let m = back.geometry?.firstMaterial else { return }
+        if let bc = cgImage(m.diffuse.contents), !blank(bc) { return }
+        m.diffuse.contents = gradient(UIImage(cgImage: fc), songTitles(ref))
     }
 
     /// Prints a little richer (saturation +20 %, vibrance, a touch of contrast), so the art reads strongly through the
