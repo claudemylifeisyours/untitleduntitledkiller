@@ -9,6 +9,10 @@ struct ProjectPicker: View {
     var exclude: String?
     /// a project offered first as "Here" (Duplicate's same-project copy)
     var first: Col? = nil
+    /// rows above the projects (an import's Library only)
+    var top: [(sym: String, title: String, run: () -> Void)] = []
+    /// Create new project hands over here instead of asking a name (an import sets up the whole New project window)
+    var onNew: (() -> Void)? = nil
     var pick: (Col) -> Void
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
@@ -47,7 +51,10 @@ struct ProjectPicker: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12).slot().padding(.horizontal, 12).padding(.bottom, 10)
             if let f = first, folder == nil, query.isEmpty { PickRow(icon: "arrow.turn.down.right", title: "Here", sub: f.name) { pick(f); dismiss() } }
-            if folder == nil, query.isEmpty, !lib.guest { PickRow(icon: "plus", title: "Create new project", sub: nil) { name = ""; naming = true } }
+            if folder == nil, query.isEmpty {
+                ForEach(top.indices, id: \.self) { i in PickRow(icon: top[i].sym, title: top[i].title, sub: nil) { top[i].run(); dismiss() } }
+                if !lib.guest { PickRow(icon: "plus", title: "Create new project", sub: nil) { if let onNew { onNew(); dismiss() } else { name = ""; naming = true } } }
+            }
             ForEach(rows) { c in
                 if c.isFolder {
                     PickRow(c: c, sub: "\(holds(c).count) \(holds(c).count == 1 ? "project" : "projects")", mosaic: Array(holds(c).prefix(4))) { folder = c }

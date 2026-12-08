@@ -322,14 +322,20 @@ struct TrackMenu: View {
         // Demos is Undesignated's songs marked Demo (the desktop's own definition, see AlbumView); Move is the way to
         // the folders and other projects now that dragging a song off the list is cut (owner, Dec 8)
         let toCuts: [String: Any] = here == "tracks" || here.isEmpty ? ["op": "moveToCuts", "colId": c.id, "trackId": id] : ["op": outOp, "colId": c.id, "trackId": id, "to": "cuts"]
-        let demo = tr.status == "demo"
+        // the song as the library has it now: the menu's copy can be older (owner, Dec 8: Undesignated sent it to Demos)
+        let demo = (lib.track(id) ?? tr).status == "demo"
         if !(here == "cuts" && demo) {
             r.append(MenuRow(sym: "mic", title: "Move to Demos") {
                 Task { if here != "cuts" { await lib.apply(toCuts) }; await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "demo"]]); dismiss() } })
         }
         if !(here == "cuts" && !demo) {
             r.append(MenuRow(sym: "tray.and.arrow.down", title: "Move to Undesignated") {
-                Task { if here != "cuts" { await lib.apply(toCuts) }; if demo { await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "unmixed"]]) }; dismiss() } })
+                Task {
+                    if here != "cuts" { await lib.apply(toCuts) }
+                    // a song with no status counts as a Demo on the desktop: it leaves Demos with a status of its own
+                    if ((lib.track(id) ?? tr).status ?? "demo") == "demo" { await lib.apply(["op": "setTrackMeta", "trackId": id, "fields": ["status": "unmixed"]]) }
+                    dismiss()
+                } })
         }
         if here != "inst" { r.append(MenuRow(sym: "pianokeys", title: "Move to Instrumentals") { go(["op": "moveToInst", "colId": c.id, "trackId": id]) }) }
         if here != "alt" { r.append(MenuRow(sym: "square.stack", title: "Move to Alternates") { go(["op": "moveToAlt", "colId": c.id, "trackId": id]) }) }
@@ -397,13 +403,23 @@ struct TrackDetails: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
     @State private var artist = ""; @State private var bpm = ""; @State private var key = ""; @State private var genre = ""; @State private var year = ""
-    @State private var isrc = ""; @State private var label = ""; @State private var copyright = ""; @State private var explicit = false; @State private var lyrics = ""
+    @State private var isrc = ""; @State private var label = ""; @State private var copyright = ""; @State private var explicit = false
+    /// when the song was recorded, kept as "yyyy-MM-dd" in its meta (owner, Dec 8: in place of the lyrics)
+    @State private var recorded: Date?
+    private static let day: DateFormatter = { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
     var body: some View {
         NavigationStack {
             Form {
                 Section("Song") { TextField("Artist", text: $artist); TextField("Tempo (BPM)", text: $bpm).keyboardType(.decimalPad); TextField("Key", text: $key); Toggle("Explicit", isOn: $explicit) }
                 Section("Release") { TextField("Genre", text: $genre); TextField("Year", text: $year).keyboardType(.numberPad); TextField("ISRC", text: $isrc); TextField("Label", text: $label); TextField("Copyright", text: $copyright) }
-                Section("Lyrics") { TextEditor(text: $lyrics).frame(minHeight: 180) }
+                Section("Recording") {
+                    if let r = recorded {
+                        DatePicker("Recording date", selection: Binding(get: { r }, set: { recorded = $0 }), in: ...Date(), displayedComponents: .date)
+                        Button("Remove recording date", role: .destructive) { recorded = nil }
+                    } else {
+                        Button("Add recording date") { recorded = Date() }
+                    }
+                }
             }
             .navigationTitle("Details & credits").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -412,13 +428,14 @@ struct TrackDetails: View {
             }
         }
         .onAppear {
-            artist = track.artist; bpm = track.bpm.map { String(format: "%g", $0) } ?? ""; key = track.key ?? ""; lyrics = track.lyrics ?? ""
+            artist = track.artist; bpm = track.bpm.map { String(format: "%g", $0) } ?? ""; key = track.key ?? ""; recorded = track.meta?.recorded.flatMap(Self.day.date)
             genre = track.meta?.genre ?? ""; year = track.meta?.year ?? ""; isrc = track.meta?.isrc ?? ""; label = track.meta?.label ?? ""; copyright = track.meta?.copyright ?? ""; explicit = track.explicit
         }
     }
     private func save() {
-        var f: [String: Any] = ["artist": artist, "key": key, "lyrics": lyrics,
-                                "meta": ["genre": genre, "year": year, "isrc": isrc, "label": label, "copyright": copyright, "explicit": explicit]]
+        var f: [String: Any] = ["artist": artist, "key": key,
+                                "meta": ["genre": genre, "year": year, "isrc": isrc, "label": label, "copyright": copyright, "explicit": explicit,
+                                         "recorded": recorded.map(Self.day.string) ?? ""]]
         if let b = Double(bpm.replacingOccurrences(of: ",", with: ".")) { f["bpm"] = b }
         Task { await lib.apply(["op": "setTrackMeta", "trackId": track.id, "fields": f]); dismiss() }
     }

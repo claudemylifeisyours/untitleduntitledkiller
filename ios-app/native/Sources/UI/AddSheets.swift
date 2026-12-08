@@ -18,13 +18,27 @@ struct DestinationPicker: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @State private var setUp = false
+    @State private var choosing = false
+    private var none: String { lib.guest ? Library.importedName : "Library only" }
+    private var chosen: String {
+        switch dest.colId { case nil: none; case .some(Destination.newProject): "New project"; case let id?: lib.col(id)?.name ?? none }
+    }
     var body: some View {
         Section("Add it to") {
-            Picker("Project", selection: $dest.colId) {
+            // the projects as the Library shows them, as Move to does (owner, Dec 8: "do the same for imported tracks")
+            Button { choosing = true } label: {
+                HStack {
+                    Text("Project").foregroundStyle(t.ink)
+                    Spacer()
+                    Text(chosen).foregroundStyle(t.ink3).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(t.ink3)
+                }
+            }
+            .sheet(isPresented: $choosing) {
                 // without an account a song needs a place to show: Library only puts it in the Imported songs album
-                Text(lib.guest ? Library.importedName : "Library only").tag(String?.none)
-                ForEach(lib.projects) { c in Text(c.name).tag(Optional(c.id)) }
-                if !lib.guest { Text("New project…").tag(Optional(Destination.newProject)) } // made from this song (owner)
+                ProjectPicker(title: "Add it to", exclude: nil, top: [(sym: "music.note.list", title: none, run: { dest.colId = nil })],
+                              onNew: { dest.colId = Destination.newProject }) { dest.colId = $0.id } // New: made from this song (owner)
+                    .environmentObject(lib)
             }
             if dest.colId == Destination.newProject {
                 NewProjectSummary(spec: dest.newSpec) { setUp = true }

@@ -187,7 +187,7 @@ struct Track: Decodable, Identifiable, Hashable {
     private struct Link: Decodable { var daw: String?; var path: String?; var file: String? }
 
     struct Version: Decodable, Hashable, Identifiable { var id: String; var name: String?; var ext: String?; var dur: Double?; var added: Double? }
-    struct Meta: Decodable, Hashable { var genre: String?; var year: String?; var isrc: String?; var label: String?; var copyright: String?; var explicit: Bool? }
+    struct Meta: Decodable, Hashable { var genre: String?; var year: String?; var isrc: String?; var label: String?; var copyright: String?; var explicit: Bool?; var recorded: String? }
 
     /// The file that plays: the active version when it is one of the versions, else the original.
     var fileKey: String { if let v = ver, versions.contains(where: { $0.id == v }) { return v }; return id }
