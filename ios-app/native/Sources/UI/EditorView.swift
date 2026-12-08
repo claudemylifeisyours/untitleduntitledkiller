@@ -32,6 +32,9 @@ struct EditorView: View {
     @State private var holdTask: Task<Void, Never>?
     @State private var selFrom: (inT: Double, outT: Double, x: CGFloat)?
     @State private var looping = false
+    /// Down on Hold to loop. A gesture state goes back to false however the touch ends, also when the page's scroll takes
+    /// the touch over; onEnded never came then, so the loop never stopped and the next hold did nothing (owner, Dec 8).
+    @GestureState private var holding = false
     enum StripDrag { case inH, outH, head }
     enum BigDrag { case inH, outH, move, head }
 
@@ -57,7 +60,7 @@ struct EditorView: View {
                             panel
                         }.padding(.bottom, 16)
                     }
-                    .scrollDisabled(scrubFrom != nil || stripDrag != nil || bigDrag != nil || holdTask != nil)
+                    .scrollDisabled(scrubFrom != nil || stripDrag != nil || bigDrag != nil || holdTask != nil || looping)
                     footer
                 }
             }
@@ -177,9 +180,12 @@ struct EditorView: View {
                 .frame(maxWidth: .infinity).frame(height: 50)
                 .compassSurface(Capsule(), theme: t, fill: t.panel)
                 .contentShape(Capsule())
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !looping { looping = true; Haptic.hold(); m.holdLoop(true) } }
-                    .onEnded { _ in looping = false; m.holdLoop(false) })
+                .gesture(DragGesture(minimumDistance: 0).updating($holding) { _, st, _ in st = true })
+                .onChange(of: holding) { _, on in
+                    looping = on
+                    if on { Haptic.hold() }
+                    m.holdLoop(on)
+                }
                 .accessibilityLabel("Hold to loop")
                 .accessibilityAddTraits(.isButton)
             Button { m.toggle() } label: { PlayPauseIcon(playing: m.playing, font: .system(size: 22, weight: .semibold)) }
