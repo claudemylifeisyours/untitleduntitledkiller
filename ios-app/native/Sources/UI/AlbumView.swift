@@ -122,6 +122,7 @@ struct AlbumView: View {
                             TextField("Project name", text: Binding(get: { titleEdit ?? "" }, set: { titleEdit = $0 }))
                                 .font(.compass(25, .heavy)).focused($titleFocus).submitLabel(.done)
                                 .onSubmit { saveTitle(c) }
+                                .onChange(of: titleFocus) { _, on in if !on, titleEdit != nil { saveTitle(c) } } // tapping away keeps it too
                             Button("Done") { saveTitle(c) }.buttonStyle(.key)
                         }
                     } else {
