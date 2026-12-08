@@ -551,13 +551,13 @@ import SwiftUI
     /// The Compass server does not take trashTrack yet ("Unknown change"): then the song is taken out of every project
     /// and Undesignated with changes it does take; on the computer it stays in Songs until the server learns trashTrack.
     func trash(_ t: Track) async throws {
+        var ops: [[String: Any]] = cloud.cols.filter { $0.tracks.contains(t.id) || $0.cuts.contains(t.id) || $0.inst.contains(t.id) || $0.alt.contains(t.id) }
+            .map { ["op": "removeTrack", "colId": $0.id, "trackId": t.id] }
+        ops.append(["op": "undesRemove", "trackId": t.id])
+        // offline a queued trashTrack would be turned down later and the song would come back: the changes the server takes go instead
+        if !guest && !Net.shared.online { await apply(ops); return }
         do { try await Edits.send([["op": "trashTrack", "trackId": t.id]]) }
-        catch {
-            var ops: [[String: Any]] = cloud.cols.filter { $0.tracks.contains(t.id) || $0.cuts.contains(t.id) || $0.inst.contains(t.id) || $0.alt.contains(t.id) }
-                .map { ["op": "removeTrack", "colId": $0.id, "trackId": t.id] }
-            ops.append(["op": "undesRemove", "trackId": t.id])
-            try await Edits.send(ops)
-        }
+        catch { try await Edits.send(ops) }
         await load()
     }
 
