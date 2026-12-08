@@ -116,7 +116,7 @@ import Foundation
     static func item(_ t: Track, in c: Col?, art: URL?) -> QueueItem {
         let key = t.fileKey
         return QueueItem(id: "c:" + t.id, title: t.title, artist: t.artist.isEmpty ? (c?.artistLine ?? "") : t.artist, album: c?.name ?? "", art: art,
-                         trackId: t.id, colId: c?.id, explicit: t.explicit) {
+                         trackId: t.id, colId: c?.id, explicit: t.explicit, peakKey: "c:" + key) {
             if let f = await Offline.shared.file(key) { return f }
             let online = await MainActor.run { Net.shared.online }
             if !online { throw API.Failure(message: "This song is not on this iPhone. Connect to the internet to play it.", status: 0) }

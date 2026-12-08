@@ -16,7 +16,11 @@ struct QueueItem: Identifiable, Equatable {
     var release: String?       // a digital album
     var file: String?          // the file in that album
     var explicit = false
+    /// What its waveform is kept under: the file's version, so a new version of the song gets its own (nil: the id).
+    /// Before `resolve`, so a trailing closure still fills `resolve`.
+    var peakKey: String? = nil
     var resolve: () async throws -> URL
+    var waveKey: String { peakKey ?? id }
     static func == (a: QueueItem, b: QueueItem) -> Bool { a.id == b.id }
 }
 
@@ -338,12 +342,12 @@ struct QueueItem: Identifiable, Equatable {
         guard queue.indices.contains(p.index) else { return }
         let it = queue[p.index]
         index = p.index; time = 0; duration = 0; error = nil
-        peaks = Self.peakCache[it.id] ?? Self.standIn(it.id)
+        peaks = Self.peakCache[it.waveKey] ?? Self.standIn(it.id)
         if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }
         nowPlaying(); loadArt(it); warmNext(); refreshPreload()
         // the real waveform, as load() makes it (stored one read off the main thread, a streamed one once buffered)
         if let u = (p.item.asset as? AVURLAsset)?.url { loadPeaks(it, url: u, item: p.item) }
-        else if Self.peakCache[it.id] == nil { loadStoredPeaks(it.id) }
+        else if Self.peakCache[it.waveKey] == nil { loadStoredPeaks(it.waveKey, for: it.id) }
     }
 
     private func load(_ i: Int) {
@@ -351,7 +355,7 @@ struct QueueItem: Identifiable, Equatable {
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
         let it = queue[i]
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
-        index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
+        index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.waveKey] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
         av.pause() // the last song stops now: it kept playing under the new title while the new one loaded (tester, Dec 8)
         // and leaves the player: its time showed under the new title on the clock and the lock screen while the link loaded
         dropPreload(); av.removeAllItems(); nowPlaying()
@@ -381,15 +385,15 @@ struct QueueItem: Identifiable, Equatable {
     /// The song's real waveform: kept on the phone (read off the main thread), else made from its file. Both the
     /// loaded song and one that starts gaplessly come here.
     private func loadPeaks(_ it: QueueItem, url: URL, item pi: AVPlayerItem) {
-        let id = it.id
-        if let p = Self.peakCache[id] { if current?.id == id { peaks = p }; return }
+        let id = it.id, key = it.waveKey
+        if let p = Self.peakCache[key] { if current?.id == id { peaks = p }; return }
         Task {
             // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
             // time for it took the bandwidth the song itself needed, and playback stalled (owner)
-            let stored: [Float]? = await Self.readStoredPeaks(id)
+            let stored: [Float]? = await Self.readStoredPeaks(key)
             guard self.current?.id == id else { return }
-            if let p = stored { self.peaks = p; Self.peakCache[id] = p; return }
-            if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, for: id) }; return }
+            if let p = stored { self.peaks = p; Self.peakCache[key] = p; return }
+            if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, key: key, for: id) }; return }
             // a streamed song gets its waveform too (owner: "fix wave form it's flat"). The second download waits so
             // the song keeps the bandwidth first: until 25 s ahead of the playhead are buffered, or the whole song.
             // The waveform is then kept on the phone.
@@ -403,7 +407,7 @@ struct QueueItem: Identifiable, Equatable {
                 if Self.fullyBuffered(pi) { break }
             }
             guard self.current?.id == id else { return }
-            Task.detached(priority: .utility) { await self.makePeaks(url, for: id) }
+            Task.detached(priority: .utility) { await self.makePeaks(url, key: key, for: id) }
         }
     }
 
@@ -473,7 +477,7 @@ struct QueueItem: Identifiable, Equatable {
 
     // MARK: waveform (the mini player's and the Music Player's scrubber)
 
-    nonisolated private func makePeaks(_ url: URL, for id: String) async {
+    nonisolated private func makePeaks(_ url: URL, key: String, for id: String) async {
         var local = url
         if !url.isFileURL {
             guard let (tmp, _) = try? await URLSession.shared.download(from: url) else { return }
@@ -483,8 +487,8 @@ struct QueueItem: Identifiable, Equatable {
         }
         let p = Waveform.peaks(of: local, count: 1600) // fine enough for the island's zoomed waveform (owner: more detail)
         if !url.isFileURL { try? FileManager.default.removeItem(at: local) }
-        if !p.isEmpty { Self.storePeaks(p, id) }
-        await MainActor.run { if !p.isEmpty { Self.peakCache[id] = p }; if self.current?.id == id { self.peaks = p } }
+        if !p.isEmpty { Self.storePeaks(p, key) }
+        await MainActor.run { if !p.isEmpty { Self.peakCache[key] = p }; if self.current?.id == id { self.peaks = p } }
     }
     /// A quiet waveform made from the song's id (the same every time), shown until the real one is ready.
     static func standIn(_ id: String) -> [Float] {
@@ -510,10 +514,10 @@ struct QueueItem: Identifiable, Equatable {
         return await t.value
     }
     /// A song that came in behind: its stored waveform replaces the stand-in when read.
-    private func loadStoredPeaks(_ id: String) {
+    private func loadStoredPeaks(_ key: String, for id: String) {
         Task {
-            guard let p = await Self.readStoredPeaks(id) else { return }
-            Self.peakCache[id] = p
+            guard let p = await Self.readStoredPeaks(key) else { return }
+            Self.peakCache[key] = p
             if self.current?.id == id { self.peaks = p }
         }
     }
