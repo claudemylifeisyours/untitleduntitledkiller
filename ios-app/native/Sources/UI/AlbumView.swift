@@ -346,7 +346,7 @@ struct AlbumView: View {
                                 artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
                                 dur: r.track.map { tr in tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur } ?? 0,
                                 explicit: r.explicit, downloaded: offline.has(r.key),
-                                onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key), verified: isVerified) },
+                                onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key)) },
                   playingId: part.first(where: { $0.item.id == playingId })?.id,
                   canReorder: canReorder && find.isEmpty, // no reordering a search's hits
                   onTap: { i in
