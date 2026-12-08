@@ -131,6 +131,8 @@ struct PlayerView: View {
                         .accessibilityLabel("Song menu")
                 }
             }.padding(.top, 16)
+            // from the song's name down, the island fades to solid black (dark) or white (light) (owner, Dec 8 red line)
+            .background(alignment: .top) { PageShade(start: 30, span: 180, side: 20) }
 
             VStack(spacing: 6) {
                 if let r = hub.remote {

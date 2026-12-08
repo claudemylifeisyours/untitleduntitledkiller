@@ -143,6 +143,8 @@ struct LibraryView: View {
                     // eased, not a spring: the spring's long tail left a strip of the old shelf at the edge after the
                     // switch (owner, Dec 8 recording)
                     .animation(.easeOut(duration: 0.26), value: shelfKey)
+                    // the shelf fades onto solid black (dark) or white (light) from a little into the first row (owner, Dec 8)
+                    .background(alignment: .top) { PageShade(start: 50, span: 180, side: 40) }
                     if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
                     // Songs (the desktop's one button at the bottom of the Library): Undesignated and All songs
                     if shelf.wrappedValue == .projects && !lib.archived.isEmpty {

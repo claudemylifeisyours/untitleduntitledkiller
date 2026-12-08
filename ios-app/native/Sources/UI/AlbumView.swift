@@ -156,7 +156,7 @@ struct AlbumView: View {
                     Text(isProject(c) ? "No songs yet. Add them with the + key." : lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30)
                         .dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: c) } }
                 }
-                .background(alignment: .top) { PageShade() }
+                .background(alignment: .top) { PageShade(start: -90, span: 180, side: 30) }
             }.padding(.bottom, 150) // the last song stays clear of the + key and the mini player
         }.onAppear { scroller = proxy } }
         .scrollDisabled(listDragging)
@@ -726,21 +726,32 @@ private struct DiscDrag: ViewModifier {
 }
 
 
-/// The solid ground under a page's words (owner, Dec 8, as Spotify): clear at its top, so the background shows above it,
-/// then black in dark mode and white in light mode all the way down, past the end of the page.
+/// The solid ground under a page's words (owner, Dec 8, as Spotify): clear at first, so the background shows, then an
+/// eased fade (no edge, owner: "blend it better") to black in dark mode and white in light mode, all the way down past
+/// the end of the page. `start` is where the fade begins, from the top of the view it is behind (negative: above it).
 struct PageShade: View {
     @Environment(\.theme) private var t
-    /// How far above its view the fade starts.
-    var lead: CGFloat = 90
+    var start: CGFloat = -90
+    var span: CGFloat = 180
+    /// How far it reaches past its view's sides (to the edges of the page or the island).
+    var side: CGFloat = 0
     var body: some View {
         let c: Color = t.dark ? t.bg : Color.white
-        let stops: [Gradient.Stop] = [.init(color: c.opacity(0), location: 0), .init(color: c.opacity(0.7), location: 0.45), .init(color: c, location: 1)]
         VStack(spacing: 0) {
-            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).frame(height: lead + 60)
+            LinearGradient(stops: Self.eased(c), startPoint: .top, endPoint: .bottom).frame(height: span)
             c
         }
-        .padding(.top, -lead)
+        .padding(.top, start)
         .padding(.bottom, -1500)
+        .padding(.horizontal, -side)
         .allowsHitTesting(false)
+    }
+    /// smoothstep from clear to solid in ten steps: it starts and ends softly
+    private static func eased(_ c: Color) -> [Gradient.Stop] {
+        (0...10).map { k in
+            let x = Double(k) / 10
+            let a = x * x * (3 - 2 * x)
+            return Gradient.Stop(color: c.opacity(a), location: x)
+        }
     }
 }
