@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 ///    and opens the PIN backup, exactly as the phone web app does (mobile.js wmRestore).
 ///  - Live: the chat list is asked again every 3 seconds while Messages shows (GET /v1/msg/chats?since=), and the open chat
 ///    has a WebSocket (POST .../ws-ticket) for new messages at once, as in mobile.js. Polling carries on if the socket fails.
-/// Shown as a full-screen cover from RootView.
+/// Shown inside MessagesIsland, a full-screen cover from RootView.
 struct MessagesView: View {
     var close: () -> Void
     @ObservedObject private var store = MessagesStore.shared
@@ -50,6 +50,39 @@ struct MessagesView: View {
         .onDisappear { store.stop(); Task { await Library.shared.refreshUnread() } }
         .sheet(isPresented: $newMessage) { NewMessageSheet(store: store).compassSheet() }
         .sheet(isPresented: $pinSheet) { MessagesPinSheet(store: store).compassSheet() }
+    }
+}
+
+/// Messages as an island, as the Music Player (owner, Dec 8): a card in front of the page, the page dimmed around it.
+/// Pull its handle down (or tap it, or the dimmed page) to close; swiping right still goes back, then closes.
+struct MessagesIsland: View {
+    var close: () -> Void
+    @Environment(\.theme) private var t
+    @State private var drag: CGFloat = 0
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(0.35 * (1 - min(1, Double(drag) / 400))).ignoresSafeArea().onTapGesture(perform: close)
+            VStack(spacing: 0) {
+                // the handle, as on the Music Player; only here does a pull close it, so the chats still scroll
+                Capsule().fill(t.ink.opacity(0.55)).frame(width: 46, height: 5)
+                    .padding(.top, 8).padding(.bottom, 8).frame(maxWidth: .infinity).contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                        .onChanged { v in drag = max(0, v.translation.height) }
+                        .onEnded { v in
+                            if drag > 120 || (drag > 20 && v.predictedEndTranslation.height > 380) { close() }
+                            else { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
+                        })
+                    .onTapGesture(perform: close)
+                    .accessibilityAddTraits(.isButton).accessibilityLabel("Close Messages")
+                MessagesView(close: close)
+            }
+            .background(t.ground)
+            .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1))
+            .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
+            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+            .offset(y: max(0, drag))
+        }
     }
 }
 

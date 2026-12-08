@@ -137,7 +137,7 @@ struct RootView: View {
             if case .success(let urls) = r, let c = openPage.project { openPage.add(urls, to: c) }
         }
         .onChange(of: openPage.ref) { _, _ in blades = false }
-        .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows behind while swiping Messages away
+        .fullScreenCover(isPresented: $messages) { MessagesIsland(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows around the island and behind it while it is pulled away
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $station) { StationView(close: { station = false }) } // the games console, landscape
         .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
