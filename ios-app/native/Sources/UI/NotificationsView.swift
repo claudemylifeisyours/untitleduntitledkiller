@@ -39,6 +39,7 @@ struct NotificationsView: View {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if let e = error, items.isEmpty {
                         note(e, symbol: "exclamationmark.triangle")
+                        Button("Try again") { Task { await load(more: false) } }.buttonStyle(.key).frame(maxWidth: .infinity).disabled(loading)
                     } else if !loaded {
                         ProgressView().frame(maxWidth: .infinity).padding(40)
                     } else if items.isEmpty {

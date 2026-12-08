@@ -49,6 +49,8 @@ struct PeopleList: View {
     @State private var busy: Set<String> = []
     @State private var open: Open?
     @State private var unfollowing: Person?
+    /// A follow or unfollow that did not go through, by handle: shown in its row, not in place of the list.
+    @State private var followErrors: [String: String] = [:]
 
     var body: some View {
         CompassSheet {
@@ -94,6 +96,9 @@ struct PeopleList: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.name).font(.compass(17, .bold)).foregroundStyle(t.ink).lineLimit(1)
                 Text("@" + p.handle).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)
+                if let e = followErrors[p.id] {
+                    Text(e).font(.compass(13)).foregroundStyle(t.danger).fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 6)
             if !p.me && !auth.guest { followKey(p) }
@@ -114,13 +119,13 @@ struct PeopleList: View {
 
     private func toggle(_ p: Person) async {
         let on = p.following != nil
-        busy.insert(p.id); defer { busy.remove(p.id) }
+        busy.insert(p.id); followErrors[p.id] = nil; defer { busy.remove(p.id) }
         let enc = p.handle.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? p.handle
         do {
             let j = try await API.json("/v1/follow/" + enc, method: on ? "DELETE" : "POST", body: on ? nil : [String: Any]())
             if let i = people.firstIndex(where: { $0.id == p.id }) { people[i].following = j["following"] as? String }
             Haptic.tick()
-        } catch { self.error = FeedAPI.message(error, fallback: "That did not go through. Please try again.") }
+        } catch { followErrors[p.id] = FeedAPI.message(error, fallback: "That did not go through. Please try again.") }
     }
 
     private func load(more: Bool) async {
