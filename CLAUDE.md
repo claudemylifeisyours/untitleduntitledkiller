@@ -52,6 +52,11 @@
 - Work toward the stable tester build: go through everything present, find what is not working, and fix it. Must work for stable: **collaboration**, **basic feed and profiles with posting**, **sending (Send to phone)**, and **Messages unlocked by default** (no PIN).
 - **No macOS work for now.** Don't develop, build or test the Mac version alongside Windows; the Build Mac app workflow is not run. Mac-only code stays as it is.
 
+## Offline first (owner, 2026-12-08)
+- **Anything that can be done with files already on the device works without a connection.** Playing, browsing, editing the library, sharing a downloaded song as a file (Export): none of it waits on the cloud. Changes made offline are kept and sent when the connection is back.
+- **Covers, CDs and vinyls of downloaded projects and albums are kept on the device,** so they never have to load from the server again. A cover, CD or vinyl seen in the Library shows from the same kept copy everywhere else (album page, player, lock screen, menus).
+- **Screens open from what the device remembers** and refresh from the server behind it; they never sit on "Checking…" waiting for Wi-Fi.
+
 ## DAWs (owner, 2026-11-30)
 - The advanced project tools (drum kit scanning and linking, kits sent with projects, plug-in tools) are **FL Studio only** for now: we can't test other DAWs. Other DAWs keep project management and Launcher features. Saving your sound library (kits, MIDI, plug-ins) works for everyone from the Launcher, with a default "Sounds" folder in the Content Drawer. FL Studio's data folders (presets, templates, settings and the user data folder) are saved to the cloud too, so a new computer gets them back (owner, 2026-11-30).
 
