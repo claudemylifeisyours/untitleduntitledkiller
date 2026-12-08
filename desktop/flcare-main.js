@@ -96,10 +96,27 @@ function register(ipcMain, h) { // h: { app, win(), flUserDir(), dataDir(), dawS
     }
     stSave(); return null;
   }
+  /* A project opened straight in FL Studio (Explorer, FL's recent list, a double-click) was never watched, so APM only ever
+     captured projects launched from Compass's Launcher — the reason version capture "never worked" for normal FL use. While FL
+     runs, its window title names the open project; adopt any such project as a watched session so its next save is captured.
+     Candidate paths come from the Launcher's recent/known list (h.openPaths); lastMt/lastBak start at "now", so only genuine
+     future changes make a version — no baseline churn. */
+  function adoptOpen(titles) {
+    if (!Array.isArray(titles) || !titles.length) return;
+    let paths = []; try { paths = TEST ? (Array.isArray(testState().projects) ? testState().projects : []) : (h.openPaths ? h.openPaths() : []); } catch (e) { paths = []; }
+    for (const f of paths) {
+      if (!projOk(f)) continue; const n = base(f); if (!n) continue;
+      const re = new RegExp('(^|[\\s\\-–—\\[(|])' + esc(n) + '(\\.flp|\\.zip)?($|\\s*[\\-–—|\\])*])', 'i'); // the title names this project (same match as isOpen)
+      if (!titles.some(t => re.test(t))) continue;
+      const key = path.resolve(f).toLowerCase(); if (ST.sessions.some(s => path.resolve(s.file).toLowerCase() === key)) continue; // already watched
+      const s = { file: f, name: n, started: Date.now(), seen: true, adopted: true }; const bk = newestBackup(s); s.lastBak = bk ? bk.time : 0; s.lastMt = mtime(f);
+      ST.sessions = [...ST.sessions, s].slice(-20); stSave();
+    }
+  }
   let ticking = false;
   async function tick() {
-    if (ticking || !ST.sessions.length) return; ticking = true;
-    try { const p = await flProcs(); if (!p.known) return; const now = Date.now(); let changed = false;
+    if (ticking) return; ticking = true;
+    try { const p = await flProcs(); if (!p.known) return; if (p.running) adoptOpen(p.titles); if (!ST.sessions.length) return; const now = Date.now(); let changed = false;
       for (const s of [...ST.sessions]) {
         if (p.running) { if (!s.seen) { s.seen = true; changed = true; } const bk = newestBackup(s), mt = mtime(s.file); let saved = false;
           if (bk && bk.time !== s.lastBak) { s.lastBak = bk.time; changed = saved = true; }

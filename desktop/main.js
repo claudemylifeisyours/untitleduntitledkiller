@@ -291,6 +291,7 @@ function flBackups(dir) {
   return found.slice(0, 5000).map(x => { let size = 0; try { size = fs.statSync(x.path).size; } catch (e) {} const rel = path.relative(root, path.dirname(x.path));
     return withVer({ path: x.path, name: path.basename(x.path, path.extname(x.path)), folder: [path.basename(root), ...(rel ? rel.split(/[\\/]+/) : [])].join(' › '), time: x.time, size }); });
 }
+let flRecentArgs = { dirs: [], opened: [] }; // last roots the Launcher asked about; reused to resolve a project opened straight in FL (for APM capture)
 function flRecent(extraDirs, opened, n) {
   const seen = new Map(), add = x => { const k = x.path.toLowerCase(); const o = seen.get(k); if (!o || x.time > o.time) seen.set(k, o && o.how === 'opened' && x.how !== 'opened' ? { ...x, how: 'opened', time: Math.max(x.time, o.time) } : x); };
   if (process.platform === 'win32') { const rec = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Recent');
@@ -447,7 +448,7 @@ app.whenReady().then(() => {
     if (!fs.readdirSync(dir).length) { const ex = path.join(dir, 'example-now-playing'); fs.mkdirSync(ex, { recursive: true }); for (const [f, c] of Object.entries(EXAMPLE_MOD)) fs.writeFileSync(path.join(ex, f), c); }
     await shell.openPath(dir); return dir; });
   ipcMain.handle('tp-daw-scan', () => dawScan());
-  ipcMain.handle('tp-fl-recent', (e, dirs, opened, n) => flRecent(dirs, opened, n));
+  ipcMain.handle('tp-fl-recent', (e, dirs, opened, n) => { flRecentArgs = { dirs: Array.isArray(dirs) ? dirs : [], opened: Array.isArray(opened) ? opened : [] }; return flRecent(dirs, opened, n); }); // cache the roots so APM can resolve a project opened straight in FL
   ipcMain.handle('tp-fl-all', (e, dirs, kind, bdir) => flAll(dirs, kind, bdir));
   ipcMain.handle('tp-fl-reveal', (e, file) => { if (G.localPathOk(file) && /\.(flp|zip)$/i.test(file) && fs.existsSync(file)) { shell.showItemInFolder(file); return true; } return false; });
   // open a project in FL Studio: with the FL program Compass found when there is one, otherwise whatever opens .flp files
@@ -463,7 +464,7 @@ app.whenReady().then(() => {
   require('./stems-main').register(ipcMain); // Split stems…: onnxruntime-node, DirectML or the processor
   const FLP = require('./flproj-main'); // Launcher › FL Studio: versions, crash recovery (flcare-main.js); New Project and Rename (flproj-main.js)
   const apm = require('./apm-main').register(ipcMain, { root: path.join(app.getPath('documents'), 'Compass', 'APM'), notify: (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); } }); // version store + capture of FL saves
-  const flCare = require('./flcare-main').register(ipcMain, { onSave: apm.onSave, app, win: () => win, flUserDir, dataDir: () => path.join(app.getPath('documents'), 'Compass'), dawScan, exeOk, installMajor, flOpenFile, zipRead: FLP.zipRead, zipWrite: FLP.zipWrite });
+  const flCare = require('./flcare-main').register(ipcMain, { onSave: apm.onSave, app, win: () => win, flUserDir, dataDir: () => path.join(app.getPath('documents'), 'Compass'), dawScan, exeOk, installMajor, flOpenFile, zipRead: FLP.zipRead, zipWrite: FLP.zipWrite, openPaths: () => { try { return flRecent(flRecentArgs.dirs, flRecentArgs.opened, 16).map(x => x.path); } catch (e) { return []; } } }); // openPaths: recent/known FL projects, so a project opened straight in FL is watched too
   FLP.register(ipcMain, { flUserDir, flTemplates, open: (f, exe, o) => flCare.launch(f, exe, o), isOpen: f => flCare.isOpen(f) });
   ipcMain.handle('tp-paths-exist', (e, list) => (Array.isArray(list) ? list : []).slice(0, 2000).map(f => { try { return G.localPathOk(f) && fs.existsSync(f); } catch (err) { return false; } }));
   ipcMain.handle('tp-fl-templates', (e, extra) => { try { return flTemplates(extra); } catch (err) { return []; } });
