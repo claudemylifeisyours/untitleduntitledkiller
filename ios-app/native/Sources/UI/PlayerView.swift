@@ -446,42 +446,44 @@ struct CoverSwipe: View {
     var next: () -> Void
     var previous: () -> Void
     var tap: () -> Void
+    /// Where the cover was let go, for the snap on or back.
     @State private var dx: CGFloat = 0
-    @State private var sideways: Bool?
+    /// The finger's pull while it is down. It goes back to nothing by itself when a swipe is cut short (the sheet's own
+    /// drag or a call took it), which left the cover stuck halfway (owner, Dec 8: "the other cover will remain").
+    @GestureState private var pull: (x: CGFloat, sideways: Bool?) = (0, nil)
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, gap: CGFloat = 28
+            let w = g.size.width, gap: CGFloat = 28, off = dx + pull.x
             ZStack {
-                if dx > 0, before != nil { card(before).offset(x: dx - w - gap) }
-                card(current).offset(x: dx).scaleEffect(1 - min(1, abs(dx) / w) * 0.06)
-                if dx < 0, after != nil { card(after).offset(x: dx + w + gap) }
+                if off > 0, before != nil { card(before).offset(x: off - w - gap) }
+                card(current).offset(x: off).scaleEffect(1 - min(1, abs(off) / w) * 0.06)
+                if off < 0, after != nil { card(after).offset(x: off + w + gap) }
             }
             .frame(width: w, height: g.size.height)
             .contentShape(Rectangle())
             .onTapGesture(perform: tap)
             .gesture(DragGesture(minimumDistance: 10)
-                .onChanged { v in
-                    if sideways == nil { sideways = abs(v.translation.width) > abs(v.translation.height) }
-                    guard sideways == true else { return }
-                    let x = v.translation.width
-                    // nothing that way: it only gives a little
-                    dx = (x < 0 && after == nil) || (x > 0 && before == nil) ? x * 0.25 : x
+                .updating($pull) { v, st, _ in
+                    if st.sideways == nil { st.sideways = abs(v.translation.width) > abs(v.translation.height) }
+                    guard st.sideways == true else { return }
+                    st.x = damped(v.translation.width)
                 }
                 .onEnded { v in
-                    defer { sideways = nil }
-                    guard sideways == true else { return }
-                    let flick = v.predictedEndTranslation.width
+                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { self.dx = damped(v.translation.width) } // the pull ends here; the cover stays where it was let go
+                    let dx = self.dx, flick = v.predictedEndTranslation.width
                     let goNext = after != nil && (dx < -w / 3 || flick < -w * 0.7)
                     let goBack = before != nil && (dx > w / 3 || flick > w * 0.7)
                     if goNext || goBack {
                         Haptic.tap()
-                        withAnimation(.spring(duration: 0.28, bounce: 0.1)) { dx = goNext ? -(w + gap) : w + gap }
+                        withAnimation(.spring(duration: 0.28, bounce: 0.1)) { self.dx = goNext ? -(w + gap) : w + gap }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { goNext ? next() : previous() }
                         // the song did not change (nothing loaded): back to the middle
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if dx != 0 { withAnimation(.spring(duration: 0.35)) { dx = 0 } } }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if self.dx != 0 { withAnimation(.spring(duration: 0.35)) { self.dx = 0 } } }
                     } else {
-                        withAnimation(.spring(duration: 0.35, bounce: 0.35)) { dx = 0 }
+                        withAnimation(.spring(duration: 0.35, bounce: 0.35)) { self.dx = 0 }
                     }
                 })
         }
@@ -495,6 +497,9 @@ struct CoverSwipe: View {
         .accessibilityAction(named: "Previous song") { previous() }
         .accessibilityAction { tap() }
     }
+
+    /// Nothing that way: it only gives a little.
+    private func damped(_ x: CGFloat) -> CGFloat { (x < 0 && after == nil) || (x > 0 && before == nil) ? x * 0.25 : x }
 
     private func card(_ u: URL?) -> some View {
         Cover(url: u).aspectRatio(1, contentMode: .fit)
