@@ -112,11 +112,13 @@ struct TrackList: View {
                 }
                 if !l.artist.isEmpty { Text(l.artist).font(.compass(14)).foregroundStyle(t.ink2).lineLimit(1) }
             }
-            // a soft blur behind the words only, so they read over the page's background disc (owner, Dec 8: "only for the
-            // text"); its edges fade out, so no box shows
+            // a real blur behind the words only, so they read over the page's background disc (owner, Dec 8: "only for the
+            // text"). No soft mask: a blurred mask renders the material off screen, where it cannot see the disc and turns
+            // into a flat grey box (owner: "dat ain't no damn blur"); a plain rounded clip keeps the live blur.
             .background {
-                Rectangle().fill(.ultraThinMaterial)
-                    .mask(RoundedRectangle(cornerRadius: 10).padding(-6).blur(radius: 6))
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.thinMaterial)
+                    .padding(.horizontal, -8).padding(.vertical, -4)
+                    .environment(\.colorScheme, t.dark ? .dark : .light)
                     .allowsHitTesting(false)
             }
             Spacer(minLength: 6)
