@@ -1275,10 +1275,21 @@ private struct Bubble: View {
         let mine = message.sender == store.me
         let p = store.plain(of: message) ?? MsgPlain()
         let sender = store.who(chat, message.sender)
+        // only words: they and the time share a line when they fit (owner, Dec 8: the bubbles were full-width slabs)
+        let plainText: Bool = !p.deleted && !p.bad && !p.fwd && p.reply == nil && p.img == nil && p.voiceInfo == nil && p.fileInfo == nil
+            && p.pollInfo == nil && p.collabInfo == nil && !p.text.isEmpty && MsgLinkedText.shareId(p.text) == nil && MsgOwnedFull.find(p.text) == nil
         HStack {
-            if mine { Spacer(minLength: 48) }
+            if mine { Spacer(minLength: 56) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 3) {
                 if showName { Text(sender).font(.compass(13, .bold)).foregroundStyle(t.ink2).padding(.horizontal, 6) }
+                Group {
+                if plainText {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .lastTextBaseline, spacing: 8) { MsgLinkedText(text: p.text).fixedSize(); time }
+                        VStack(alignment: .trailing, spacing: 2) { MsgLinkedText(text: p.text).frame(maxWidth: .infinity, alignment: .leading); time }
+                    }
+                } else {
+                VStack(alignment: .trailing, spacing: 4) {
                 VStack(alignment: .leading, spacing: 6) {
                     if p.fwd {
                         Text("Forwarded" + (p.fwdName.map { " from " + $0 } ?? "")).font(.compass(13, .bold)).foregroundStyle(t.ink3)
@@ -1312,13 +1323,15 @@ private struct Bubble: View {
                             Text(p.preview.isEmpty ? "This message cannot be shown on this phone." : p.preview).font(.compass(16)).foregroundStyle(t.ink2)
                         }
                     }
-                    HStack(spacing: 4) {
-                        if message.edited != nil { Text("Edited").font(.compass(12)).foregroundStyle(t.ink3) }
-                        Text(msgDate(message.at).formatted(date: .omitted, time: .shortened)).font(.compass(12)).foregroundStyle(t.ink3)
-                    }.frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .padding(.horizontal, 13).padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(mine ? t.sel : t.panel2))
+                time
+                }
+                }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                // glass kept, made easier to read (owner, Dec 8): a frosted blur under the theme's tint, so what is behind
+                // shows only softly and never runs through the words
+                .background(glass(mine))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(t.line, lineWidth: 1))
                 // double-tap a message to heart it (owner, Dec 8: simpler)
                 .onTapGesture(count: 2) { heart(p) }
@@ -1341,9 +1354,25 @@ private struct Bubble: View {
                     MsgReactions(store: store, chatId: message.chatId, messageId: message.id, chips: reactions, failed: failed)
                 }
             }
-            if !mine { Spacer(minLength: 48) }
+            if !mine { Spacer(minLength: 56) }
         }
         .fullScreenCover(isPresented: Binding(get: { viewing != nil }, set: { if !$0 { viewing = nil } })) { if let img = viewing { MsgImageViewer(image: img) } }
+    }
+
+    private var time: some View {
+        HStack(spacing: 4) {
+            if message.edited != nil { Text("Edited") }
+            Text(msgDate(message.at).formatted(date: .omitted, time: .shortened))
+        }.font(.compass(12)).foregroundStyle(t.ink2).fixedSize()
+    }
+    private func glass(_ mine: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return ZStack {
+            shape.fill(.ultraThinMaterial)
+            // a little shade under the tint: the words stand out on any picture behind
+            shape.fill(t.dark ? Color.black.opacity(0.28) : Color.white.opacity(0.4))
+            shape.fill(mine ? t.sel : t.panel2)
+        }
     }
 
     /// Double-tap: adds a heart (never takes one away).
