@@ -42,7 +42,7 @@ struct NotificationsView: View {
                     // more load as you scroll to the end (owner, Dec 8: simpler)
                     if next != nil && error == nil {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 6)
-                            .onAppear { Task { await load(more: true) } }
+                            .task(id: next) { await load(more: true) } // again for every page, not only once
                     }
                     if let e = error, !items.isEmpty {
                         Text(e).font(.compass(14)).foregroundStyle(t.danger).frame(maxWidth: .infinity)

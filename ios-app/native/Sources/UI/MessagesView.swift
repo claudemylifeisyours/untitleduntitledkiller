@@ -1440,7 +1440,7 @@ private struct MessagesPinSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
     @State private var a = ""
-    @State private var show = false
+    @State private var show = true // the PIN shows while it is set: there is no second field to catch a typo
     @State private var busy = false
     @State private var error: String?
 

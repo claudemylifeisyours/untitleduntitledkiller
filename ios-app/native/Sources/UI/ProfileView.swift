@@ -756,7 +756,7 @@ struct ProfileView: View {
                             Button("Try again") { Task { await loadMore() } }.buttonStyle(.key).disabled(moreLoading)
                         } else {
                             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
-                                .onAppear { Task { await loadMore() } }
+                                .task(id: otherNext) { await loadMore() } // again for every page, not only once
                         }
                     }
                 }
