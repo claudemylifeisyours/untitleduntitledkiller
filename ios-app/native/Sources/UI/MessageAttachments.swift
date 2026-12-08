@@ -1307,6 +1307,8 @@ private struct PickArt: View {
     private var started: Date?
     private var player: AVPlayer?
     private var timer: Task<Void, Never>?
+    /// The Music Player was playing when the preview started: it plays on again after (Cosmo's review)
+    private var resume = false
 
     func toggle(_ s: Track, col: Col?) { if id == s.id { stop() } else { play(s, col: col) } }
     /// How much of the ten seconds is left (1 to 0), for the ring around the stop key.
@@ -1318,7 +1320,7 @@ private struct PickArt: View {
         let item = Offline.item(s, in: col, art: nil)
         timer = Task {
             guard let url = try? await item.resolve(), !Task.isCancelled, id == s.id else { if id == s.id { stop() }; return }
-            Player.shared.pause()
+            if Player.shared.playing { resume = true; Player.shared.pause() }
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
             try? AVAudioSession.sharedInstance().setActive(true)
             let p = AVPlayer(playerItem: AVPlayerItem(asset: Player.asset(url)))
@@ -1331,6 +1333,7 @@ private struct PickArt: View {
         timer?.cancel(); timer = nil
         player?.pause(); player = nil
         id = nil; loading = false; started = nil
+        if resume { resume = false; if !Player.shared.playing { Player.shared.toggle() } }
     }
 }
 
