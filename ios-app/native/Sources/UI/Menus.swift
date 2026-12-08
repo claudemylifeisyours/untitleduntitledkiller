@@ -674,12 +674,12 @@ extension AlbumMenu {
         rows.append(MenuRow(sym: "square.grid.2x2", title: "Library icon", note: own ? "This page's cover" : "Library setting") {
             if !own && !CoverPrefs.shared.hasOwn(tid) { CoverPrefs.shared.setOwn(tid, CoverPrefs.shared.shown(tid)) }
             CoverPrefs.shared.setTileOwn(tid, !own); lib.objectWillChange.send() })
-        // the page's cover: the Library's setting ("Use global") or its own, saved for this page only (owner, Dec 7)
+        // the page's cover: the Library's setting, or (Disable global, a check at the bottom) its own, saved for this page
+        // only; a choice while global is on lasts until the app closes (owner, Dec 8)
         let cp = CoverPrefs.shared, cid = ref.id, mine = cp.hasOwn(cid), cur = cp.shown(cid)
-        let name: (CoverPrefs.Mode) -> String = { $0 == .art ? "Flat cover" : $0.rawValue }
-        rows.append(MenuRow(sym: "opticaldisc", title: "Cover", note: mine ? name(cur) : "Global (" + name(cp.global) + ")",
-            choices: [("Use global", !mine, { UserDefaults.standard.set(false, forKey: "cover.own." + cid); cp.setTileOwn(cid, false); lib.objectWillChange.send() })]
-                + CoverPrefs.choices.map { m in (name(m), mine && cur == m, { cp.setOwn(cid, m); lib.objectWillChange.send() }) }))
+        rows.append(MenuRow(sym: "opticaldisc", title: "Cover", note: mine ? CoverPrefs.name(cur) : "Global (" + CoverPrefs.name(cp.global) + ")",
+            choices: CoverPrefs.choices.map { m in (CoverPrefs.name(m), cur == m, { cp.pick(cid, m); lib.objectWillChange.send() }) }
+                + [("Disable global", mine, { cp.setGlobalOff(cid, !mine); lib.objectWillChange.send() })]))
         return rows
     }
     /// Download, while a song of it is not on this iPhone yet (not without an account).

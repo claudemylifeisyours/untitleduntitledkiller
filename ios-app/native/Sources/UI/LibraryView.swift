@@ -327,7 +327,7 @@ struct CardFrame<Art: View>: View {
         switch badge {
         // The seal's middle sits on the middle of the capitals (0.36 em above the baseline), as on the desktop (Cosmo, 48f9f1a);
         // a no-break space keeps it on the title's last line.
-        case .verified: x = x + Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) // white check on the green seal (owner)
+        case .verified: break // its own view after the name, so a long name never cuts it off (owner, Dec 8: "where are check marks")
         case .itunes: if let i = BadgeImages.itunes { x = x + Text(" ") + Text(Image(uiImage: i)).baselineOffset(-2) }
         case nil: break
         }
@@ -345,6 +345,7 @@ struct CardFrame<Art: View>: View {
                 // where it is, right after the name (owner, Dec 8: back where it was); a long name is cut, never the mark
                 HStack(spacing: 4) {
                     titleText.font(.compass(15, .heavy)).lineLimit(1).truncationMode(.tail)
+                    if badge == .verified { Image(uiImage: VerifiedSealPic.image).accessibilityLabel("Verified") } // white check on the green seal (owner)
                     if downloaded { Image(systemName: "arrow.down.circle.fill").font(.system(size: 14)).foregroundStyle(t.ink).accessibilityLabel("Downloaded") }
                     if onComputerOnly { Image(systemName: "laptopcomputer").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On your computer only") }
                     if onThisPhone { Image(systemName: "iphone").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone") }

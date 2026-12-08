@@ -529,71 +529,58 @@ struct ExplicitMark: View {
 ///  - Hold 10 seconds: the key hides everywhere; Settings brings it back.
 struct CoverModeSwitch: View {
     var id: String
-    var onHold: () -> Void = {}
     @Binding var soloed: Bool
     @AppStorage private var threeD: Bool
     @AppStorage private var vinyl: Bool
-    @AppStorage("cover.switch.hidden") private var hidden = false
     @ObservedObject private var prefs = CoverPrefs.shared
     /// What this page shows now (its own choice, or the Library-wide one until it has its own).
     private var mode: CoverPrefs.Mode { _ = threeD; _ = vinyl; _ = prefs.tick; return prefs.shown(id) }
-    @State private var down: Date?
-    @State private var held = false
-    @State private var timer: Task<Void, Never>?
-    init(id: String, soloed: Binding<Bool> = .constant(false), onHold: @escaping () -> Void = {}) {
-        self.id = id; self.onHold = onHold; _soloed = soloed
+    init(id: String, soloed: Binding<Bool> = .constant(false)) {
+        self.id = id; _soloed = soloed
         _threeD = AppStorage(wrappedValue: false, "cover.3d." + id)
         _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + id)
     }
     var body: some View {
         // a clear glass key with no label: a white sheen over the frosted glass, a bright rim and a soft drop shadow
         // the CD: the Compass logo's disc (owner, Dec 7)
-        Group {
-            if mode == .cd { Image("nav-disc").resizable().scaledToFit().frame(width: 16, height: 16) }
-            else { Image(systemName: mode == .art ? "photo" : "record.circle").font(.system(size: 13, weight: .bold)).contentTransition(.symbolEffect(.replace)) }
+        // tap: the next cover; hold: the choices, then "Disable global" as a check at the bottom (owner, Dec 8)
+        Menu {
+            ForEach(CoverPrefs.choices, id: \.self) { m in
+                Button { Haptic.tick(); withAnimation(.snappy) { prefs.pick(id, m) } } label: {
+                    if mode == m { Label(CoverPrefs.name(m), systemImage: "checkmark") } else { Text(CoverPrefs.name(m)) }
+                }
+            }
+            if mode != .art {
+                Button { withAnimation(.snappy) { soloed.toggle() } } label: { Label(soloed ? "Show the case" : "Show the disc alone", systemImage: "circle.dashed") }
+            }
+            Divider()
+            Toggle("Disable global", isOn: Binding(get: { prefs.hasOwn(id) }, set: { prefs.setGlobalOff(id, $0) }))
+        } label: {
+            Group {
+                if mode == .cd { Image("nav-disc").resizable().scaledToFit().frame(width: 16, height: 16) }
+                else { Image(systemName: mode == .art ? "photo" : "record.circle").font(.system(size: 13, weight: .bold)).contentTransition(.symbolEffect(.replace)) }
+            }
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+                .frame(width: 30, height: 30)
+                .background { ZStack { Circle().fill(.ultraThinMaterial); Circle().fill(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.22)], startPoint: .top, endPoint: .bottom)) } }
+                .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1))
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
+                .frame(width: 44, height: 44).contentShape(Rectangle()) // a full-size target around the small key
+        } primaryAction: {
+            if soloed { withAnimation(.snappy) { soloed = false } } else { toggle() }
         }
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
-            .frame(width: 30, height: 30)
-            .background { ZStack { Circle().fill(.ultraThinMaterial); Circle().fill(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.22)], startPoint: .top, endPoint: .bottom)) } }
-            .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1))
-            .compositingGroup()
-            .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
-            .scaleEffect(down != nil ? 0.88 : 1)
-            .animation(down != nil ? .spring(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: down != nil)
-            .frame(width: 44, height: 44).contentShape(Rectangle()) // a full-size target around the small key
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in if down == nil { press() } }
-                .onEnded { _ in release() })
-            .accessibilityLabel(mode == .art ? "Cover art" : mode == .cd ? "CD" : "Vinyl")
-            .accessibilityHint(mode == .art ? "Tap for the next one: cover art, CD, vinyl. Hold for the Cover window." : "Tap for the next one: cover art, CD, vinyl. Hold to show the disc or record alone.")
-            .accessibilityAction { toggle() }
-            .accessibilityAction(named: soloed ? "Show the case" : "Show the disc alone") { if mode != .art { soloed.toggle() } }
-            .accessibilityAction(named: "Cover window") { onHold() }
+        .menuOrder(.fixed)
+        .accessibilityLabel(mode == .art ? "Cover art" : mode == .cd ? "CD" : "Vinyl")
+        .accessibilityHint("Tap for the next one: cover art, CD, vinyl. Hold for the choices and Disable global.")
     }
-    private func press() {
-        down = Date(); held = false
-        timer?.cancel()
-        // (owner, Dec 7) hold: the Cover window (every cover, the CD and the vinyl)
-        timer = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
-            guard !Task.isCancelled, down != nil else { return }
-            held = true
-            if Haptic.on { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
-            if mode == .art { onHold() } else { withAnimation(.snappy) { soloed.toggle() } }
-        }
-    }
-    private func release() {
-        timer?.cancel(); timer = nil
-        let was = held
-        down = nil; held = false
-        if !was { if soloed { withAnimation(.snappy) { soloed = false } } else { toggle() } }
-    }
-    /// A tap: cover art, then CD, then vinyl, then the cover art again (owner, Dec 7).
+    /// A tap: cover art, then CD, then vinyl, then the cover art again (owner, Dec 7). Saved for this page only once its
+    /// global is disabled; until then it lasts until the app closes (owner, Dec 8).
     private func toggle() {
         Haptic.tick()
         let next: CoverPrefs.Mode = mode == .art ? .cd : mode == .cd ? .vinyl : .art
-        withAnimation(.snappy) { prefs.setOwn(id, next) } // this page's own choice, over the Library-wide one
+        withAnimation(.snappy) { prefs.pick(id, next) }
     }
     static func isFlat(_ id: String) -> Bool { !UserDefaults.standard.bool(forKey: "cover.3d." + id) }
 }

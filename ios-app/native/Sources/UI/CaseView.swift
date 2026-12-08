@@ -109,7 +109,7 @@ struct AlbumArt3D: View {
             }
         }
         // the cover key sits in the cover's own bottom-right corner, 10 points in (owner)
-        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id, soloed: $soloed, onHold: { coverSheet = true }).padding(3) } }
+        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id, soloed: $soloed).padding(3) } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
@@ -161,7 +161,24 @@ struct AlbumArt3D: View {
             // the Library's switch is global (owner, Dec 7): every project and album, its card, its page and the player,
             // drops its own choice and follows it; a page can still pick its own again afterwards
             for k in d.dictionaryRepresentation().keys where k.hasPrefix("cover.own.") || k.hasPrefix("cover.tile.") { d.removeObject(forKey: k) }
+            session = [:]
             tick += 1
+        }
+    }
+    /// A page's cover key while the page follows global: shown until the app closes, never saved (owner, Dec 8: "individual
+    /// changes within projects should not save unless u hold down the changer button and push disable global").
+    @Published private(set) var session: [String: Mode] = [:]
+    static func name(_ m: Mode) -> String { m == .art ? "Flat cover" : m.rawValue }
+    /// A choice made on a page (its cover key or its ⋯ Cover row): saved only once the page's global is disabled.
+    func pick(_ id: String, _ m: Mode) {
+        if hasOwn(id) { setOwn(id, m) } else { session[id] = m; tick += 1 }
+    }
+    /// "Disable global": the page keeps what it shows now as its own; turned back on, it follows the Library again.
+    func setGlobalOff(_ id: String, _ off: Bool) {
+        if off { setOwn(id, shown(id)) } else {
+            let d = UserDefaults.standard
+            d.set(false, forKey: "cover.own." + id); d.set(false, forKey: "cover.tile." + id)
+            session[id] = nil; tick += 1
         }
     }
     @Published private(set) var tick = 0
@@ -180,7 +197,7 @@ struct AlbumArt3D: View {
     /// Whether the item's page has its own choice (made with its cover key); until then it follows the Library.
     func hasOwn(_ id: String) -> Bool { UserDefaults.standard.bool(forKey: "cover.own." + id) }
     /// What the item's page shows: its own choice, saved only for that page, or the Library's setting.
-    func shown(_ id: String) -> Mode { hasOwn(id) ? own(id) : global }
+    func shown(_ id: String) -> Mode { hasOwn(id) ? own(id) : session[id] ?? global }
     /// Whether the item's Library card shows its page's choice: only when its page turns off "Library icon follows the
     /// Library" (owner, Dec 7). Off by default.
     func tileOwn(_ id: String) -> Bool { UserDefaults.standard.bool(forKey: "cover.tile." + id) && hasOwn(id) }
