@@ -63,193 +63,41 @@ enum NewFolder {
 
 // MARK: - Import
 
-/// Add music (the + menu: Import Audio and Import Album in one; owner, Dec 8: simpler). Files opens at once and every
-/// picked file comes in straight away (a video as its sound). Files that share an album tag become a quick album, as
-/// Import Album makes them (QuickAlbum); the rest are songs named after their files, in the Library (without an
-/// account, in Imported songs). Then a short result, with Move to… for the songs, or Done.
+/// Add music (the + menu: Import Audio and Import Album in one; owner, Dec 8: simpler). Files opens at once; once
+/// files are picked the window closes and they come in behind the Library (Uploads: the island shows the work, then
+/// "Move the song to" rises over the Library; owner, Dec 8: no window that traps you while it uploads).
 struct ImportSheet: View {
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var mode: AppMode
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
-    private struct Got { var name: String; var file: URL; var tags: QuickAlbum.Tags; var order: Int }
     @State private var picking = true
     /// Files handed something back; a pick cancelled with nothing added closes the sheet
     @State private var picked = false
-    @State private var busy: String?
-    @State private var error: String?
-    /// What came in: the songs (track ids), the album they went in without an account, the albums made, what failed
-    @State private var added: [String] = []
-    @State private var firstTitle = ""
-    @State private var from: String?
-    @State private var albums: [String] = []
-    @State private var failed: [String] = []
-    @State private var finished = false
-    @State private var moving = false
-    @State private var movedTo: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                if finished {
-                    Section {
-                        ForEach(summary.indices, id: \.self) { i in Text(summary[i]).font(.compass(17, .bold)).foregroundStyle(t.ink) }
-                        ForEach(failed.indices, id: \.self) { i in Text(failed[i]).font(.compass(15)).foregroundStyle(t.danger) }
-                    }.listRowBackground(t.panel2)
-                    if !added.isEmpty && movedTo == nil && mode.projects {
-                        Section {
-                            Button { moving = true } label: { Label("Move to…", systemImage: "arrow.right.square") }.disabled(busy != nil)
-                        } footer: { Text(added.count == 1 ? "Put the song in a project." : "Put the songs in a project.") }
-                        .listRowBackground(t.panel2)
-                    }
-                } else if busy == nil {
-                    Button("Choose files") { picked = true; picking = true }.listRowBackground(t.panel2)
-                }
-                if let b = busy { HStack { ProgressView(); Text(b).lineLimit(2) }.listRowBackground(t.panel2) }
-                if let e = error { Text(e).foregroundStyle(t.danger).listRowBackground(t.panel2) }
+                Button("Choose files") { picking = true }.listRowBackground(t.panel2)
             }
             .scrollContentBackground(.hidden)
             .navigationTitle("Add music").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { if !finished { Button("Cancel") { dismiss() }.disabled(busy != nil) } }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if finished {
-                    Button { dismiss() } label: { Text("Done").font(.compass(18, .heavy)).frame(maxWidth: .infinity, minHeight: 52) }
-                        .buttonStyle(.silver).padding(.horizontal, 20).padding(.bottom, 8)
-                        .disabled(busy != nil)
-                }
-            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie], allowsMultipleSelection: true) { r in
-                if case .success(let us) = r, !us.isEmpty { picked = true; addAll(us) }
+                if case .success(let us) = r, !us.isEmpty {
+                    picked = true
+                    Uploads.shared.addFiles(us, lib: lib, askMove: mode.projects)
+                    dismiss()
+                }
             }
             .onChange(of: picking) { _, open in
                 // Files closed with nothing chosen: close the sheet too (owner, Dec 8: simpler)
                 guard !open else { return }
                 Task {
                     try? await Task.sleep(for: .milliseconds(400))
-                    if !picked && !finished && busy == nil { dismiss() }
+                    if !picked { dismiss() }
                 }
             }
-            .sheet(isPresented: $moving) {
-                ProjectPicker(title: added.count == 1 ? "Move the song to" : "Move the songs to", exclude: nil, onNew: { moveToNew() }) { c in move(to: c.id, name: c.name) }
-                    .compassSheet()
-            }
-        }
-        .interactiveDismissDisabled(busy != nil)
-    }
-
-    private var summary: [String] {
-        var L: [String] = albums.map { "Added the album " + $0 + "." }
-        if let m = movedTo {
-            L.append((added.count == 1 ? "The song is in " : "The songs are in ") + m + ".")
-        } else if !added.isEmpty {
-            let place: String = lib.guest ? Library.importedName : "your Library"
-            L.append((added.count == 1 ? "Added 1 song to " : "Added \(added.count) songs to ") + place + ".")
-        }
-        if L.isEmpty && failed.isEmpty { L.append("Nothing was added.") }
-        return L
-    }
-
-    /// Reads every file, makes the albums (files sharing an album tag), then adds the rest as songs.
-    private func addAll(_ urls: [URL]) {
-        Task {
-            self.error = nil
-            var got: [Got] = []
-            for (i, u) in urls.enumerated() {
-                busy = urls.count > 1 ? "Reading \(i + 1) of \(urls.count)…" : "Reading the file…"
-                let name = u.deletingPathExtension().lastPathComponent
-                do {
-                    var f = try ImportedFile.copy(u)
-                    let tags = await QuickAlbum.tags(f)
-                    if UTType(filenameExtension: f.pathExtension)?.conforms(to: .movie) == true {
-                        busy = "Taking the audio out of the video…"
-                        f = try await AudioOnly.extract(f)
-                    }
-                    got.append(Got(name: name, file: f, tags: tags, order: QuickAlbum.order(u)))
-                } catch let e as API.Failure where e.status == 0 {
-                    failed.append(name + ": " + e.message) // AudioOnly's own messages are written for this place
-                } catch {
-                    failed.append(name + ": " + FeedAPI.message(error, fallback: "The file could not be read."))
-                }
-            }
-
-            // albums: two or more files with the same album tag
-            var keys: [String] = []
-            var groups: [String: [Int]] = [:]
-            for (i, g) in got.enumerated() {
-                guard let al = g.tags.album else { continue }
-                let k = al.lowercased()
-                if groups[k] == nil { keys.append(k) }
-                groups[k, default: []].append(i)
-            }
-            var inAlbum = Set<Int>()
-            for k in keys {
-                guard let idx = groups[k], idx.count > 1 else { continue }
-                let members: [Got] = idx.map { got[$0] }.sorted { $0.order < $1.order }
-                let title: String = members.first?.tags.album ?? "Untitled album"
-                let by: String = members.compactMap { $0.tags.artist }.first ?? ""
-                let art: UIImage? = members.compactMap { $0.tags.art }.first
-                let songs: [QuickAlbum.Song] = members.map { QuickAlbum.Song(file: $0.file, title: $0.tags.title ?? $0.name, dur: $0.tags.dur) }
-                for i in idx { inAlbum.insert(i) }
-                do {
-                    _ = try await QuickAlbum.make(name: title, artist: by, cover: art, songs: songs, made: QuickAlbum.Made(), lib: lib) { s in busy = s }
-                    albums.append(title)
-                } catch { failed.append(title + ": " + FeedAPI.message(error, fallback: "The album could not be finished. Please try again.")) }
-            }
-
-            // the rest: songs named after their files, artist empty
-            let loose: [Got] = got.indices.filter { !inAlbum.contains($0) }.map { got[$0] }
-            if !loose.isEmpty {
-                var to: String? = nil
-                var ok = true
-                if lib.guest {
-                    do { to = try await lib.importedAlbum(); from = to }
-                    catch { ok = false; failed.append(FeedAPI.message(error, fallback: "The songs could not be added. Please try again.")) }
-                }
-                if ok {
-                    for (n, g) in loose.enumerated() {
-                        busy = (lib.guest ? "Saving " : "Uploading ") + (loose.count > 1 ? "\(n + 1) of \(loose.count): " : "") + g.name
-                        do {
-                            let id = try await lib.addSong(file: g.file, title: g.name, artist: "", dur: g.tags.dur, to: to, place: "tracks", reload: false)
-                            if added.isEmpty { firstTitle = g.name }
-                            added.append(id)
-                        } catch { failed.append(g.name + ": " + FeedAPI.message(error, fallback: "The song could not be added. Please try again.")) }
-                    }
-                }
-                await lib.load()
-            }
-            busy = nil; finished = true
-        }
-    }
-
-    /// Move to…: the added songs into a project (out of Imported songs without an account).
-    private func move(to colId: String, name: String) {
-        let ids: [String] = added
-        let old: String? = from
-        Task {
-            busy = "Moving…"
-            var ops: [[String: Any]] = []
-            for id in ids {
-                guard let tr = lib.track(id) else { continue }
-                ops.append(["op": "addTrack", "colId": colId, "track": trackPayload(tr)])
-                if let o = old { ops.append(["op": "removeTrack", "colId": o, "trackId": id]) }
-            }
-            if !ops.isEmpty { await lib.apply(ops) }
-            await lib.load()
-            busy = nil; movedTo = name
-        }
-    }
-    /// Create new project: made at once, named after the first song (else "Untitled project"), no form (owner, Dec 8).
-    private func moveToNew() {
-        let name: String = firstTitle.isEmpty ? "Untitled project" : firstTitle
-        Task {
-            busy = "Making the project…"
-            do {
-                let id = try await lib.newProject(name: name)
-                busy = nil
-                move(to: id, name: name)
-            } catch { busy = nil; self.error = FeedAPI.message(error, fallback: "The project could not be made. Please try again.") }
         }
     }
 }

@@ -22,6 +22,8 @@ struct RootView: View {
     private var backdropFade: Double { let d: CGFloat = max(0, drag); return Double(1 - min(1, d / 400)) }
     @State private var blades = false
     @ObservedObject private var openPage = OpenPage.shared
+    /// Uploads behind the Library: "Move the song to" rises when they are in (owner, Dec 8)
+    @ObservedObject private var uploads = Uploads.shared
     /// Add track on a project page: the Files picker.
     @State private var addingFiles = false
     @State private var side = false
@@ -139,6 +141,20 @@ struct RootView: View {
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $station) { StationView(close: { station = false }) } // the games console, landscape
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
+        // songs uploaded behind the Library: where they go. The Library stays dimmed under it; a double tap there (or a
+        // swipe down) leaves them in Undesignated (owner, Dec 8).
+        .overlay {
+            if !uploads.moving.isEmpty {
+                Backdrop().contentShape(Rectangle()).onTapGesture(count: 2) { uploads.leave(lib: library) }.transition(.opacity)
+            }
+        }
+        .sheet(isPresented: Binding(get: { !uploads.moving.isEmpty }, set: { if !$0 { uploads.leave(lib: library) } })) {
+            ProjectPicker(title: uploads.moving.count == 1 ? "Move the song to" : "Move the songs to", exclude: nil,
+                          onNew: { uploads.moveToNew(lib: library) }) { c in uploads.move(to: c.id, name: c.name, lib: library) }
+                .compassSheet()
+                .presentationBackgroundInteraction(.enabled(upThrough: .island))
+        }
+        .overlay { UploadIsland() }
         // signed in from guest mode with music on this iPhone: "Move your music to your account?"
         .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
         // the song that plays (Crystal: its cover's colours fill the screen)
