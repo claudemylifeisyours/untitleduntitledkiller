@@ -649,10 +649,17 @@ struct FolderItemCard: View {
         return lib.tracks(of: c).map { Offline.item($0, in: c, art: art) }
     }
     static func play(col c: Col, at i: Int = 0, shuffle: Bool = false) async {
-        let q = await items(col: c); if !q.isEmpty { Player.shared.play(q, at: i, shuffled: shuffle) }
+        let q = await items(col: c); if q.isEmpty { return }
+        // Shuffle from the top starts on a random song, not always the first
+        let start = shuffle && i == 0 ? Int.random(in: q.indices) : i
+        Player.shared.play(q, at: start, shuffled: shuffle)
     }
     static func items(owned o: Owned) -> [QueueItem] { o.songs.enumerated().map { Offline.item(o, file: $0.element, n: $0.offset) } }
-    static func play(owned o: Owned, at i: Int = 0, shuffle: Bool = false) { let q = items(owned: o); if !q.isEmpty { Player.shared.play(q, at: i, shuffled: shuffle) } }
+    static func play(owned o: Owned, at i: Int = 0, shuffle: Bool = false) {
+        let q = items(owned: o); if q.isEmpty { return }
+        let start = shuffle && i == 0 ? Int.random(in: q.indices) : i
+        Player.shared.play(q, at: start, shuffled: shuffle)
+    }
 }
 
 /// A Library folder: its projects, in a grid like the Library's. Also Archived (archivedId): archived projects and
