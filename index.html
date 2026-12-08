@@ -858,8 +858,9 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .apm-empty { color: var(--ink3); padding: 18px 2px; } .apm-lock { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
 /* level 2, List style: a tracklist of folder rows (library order), each with a quick-play button */
 .apm-head2 .grow { flex: 1 1 auto; }
-.apm-list { display: flex; flex-direction: column; gap: 8px; max-width: 640px; }
-.apm-sec { display: flex; align-items: baseline; gap: 10px; padding: 12px 4px 2px; margin-top: 6px; border-bottom: 1px solid var(--line); } .apm-sec:first-child { margin-top: 0; } .apm-sec b { font-size: 14px; } .apm-sec small { color: var(--ink3); font-size: 12px; }
+.apm-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 12px 24px; align-items: start; } /* discs side by side, like the library tracklist; one wide column when there's one disc */
+.apm-discol { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 660px; }
+.apm-sec { display: flex; align-items: baseline; gap: 10px; padding: 2px 4px 2px; border-bottom: 1px solid var(--line); } .apm-sec b { font-size: 14px; } .apm-sec small { color: var(--ink3); font-size: 12px; }
 .apm-lnum { width: 20px; flex: none; text-align: center; color: var(--ink3); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
 .apm-lrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 13px; background: var(--panel2); border: 1px solid var(--line); cursor: pointer; }
 .apm-lrow:hover { border-color: var(--accent, #78bcff); }
@@ -19495,7 +19496,7 @@ function apmListHTML(c) {
   const groups = discGroups(c), per = c.discNum !== 'all'; let n = 0;
   const body = groups.map(g => { if (per) n = 0;
     const head = g.disc ? `<div class="apm-sec"><b>${esc(discLabel(c, g.disc))}</b><small>${plural(g.tracks.length, 'song')}${g.tracks.length ? ' · ' + total(g.tracks) : ''}</small></div>` : '';
-    return head + g.tracks.map(t => apmSongRow(t, c, ++n)).join('');
+    return `<section class="apm-discol">${head}${g.tracks.map(t => apmSongRow(t, c, ++n)).join('')}</section>`;
   }).join('');
   return body || '<p class="apm-empty">No songs in this project yet.</p>';
 }
