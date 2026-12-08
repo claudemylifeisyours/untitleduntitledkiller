@@ -83,6 +83,39 @@ enum Edits {
         }
         // ?device=: the account's other devices are told about the change at once, this phone isn't told about its own
         let dev = await MainActor.run { Hub.shared.deviceId }
-        _ = try await API.json("/v1/cloud/edits?device=" + dev, body: ["ops": withIds])
+        // offline (owner, Dec 8: the app needed the cloud for everything): the change stays on the phone, as made, and
+        // goes up when the connection is back; only the server saying no is an error
+        if await !MainActor.run(body: { Net.shared.online }) { Outbox.add(withIds); return }
+        do { _ = try await API.json("/v1/cloud/edits?device=" + dev, body: ["ops": withIds]) }
+        catch let f as API.Failure where (400..<500).contains(f.status) { throw f }
+        catch where Library.isCancel(error) { throw error }
+        catch { Outbox.add(withIds) }
     }
+    /// Sends what was changed offline, oldest first. A batch the server refuses is dropped, so one bad change can't
+    /// hold the rest back; on no connection everything waits for the next try.
+    static func flush() async {
+        let dev = await MainActor.run { Hub.shared.deviceId }
+        while let batch = Outbox.first() {
+            do { _ = try await API.json("/v1/cloud/edits?device=" + dev, body: ["ops": batch]); Outbox.dropFirst() }
+            catch let f as API.Failure where (400..<500).contains(f.status) && f.status != 401 { Outbox.dropFirst() }
+            catch { return }
+        }
+    }
+}
+
+/// Changes made with no connection, kept on the phone in the order made (KeptDir "outbox"), until Edits.flush sends
+/// them. Until then each load lays them over the server's library, so they never vanish.
+enum Outbox {
+    private static let lock = NSLock()
+    private static var file: URL { KeptDir.url("outbox").appendingPathComponent("edits.json") }
+    private static func read() -> [[[String: Any]]] { (try? Data(contentsOf: file)).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[[String: Any]]] } ?? [] }
+    private static func write(_ b: [[[String: Any]]]) {
+        if b.isEmpty { try? FileManager.default.removeItem(at: file); return }
+        if let d = try? JSONSerialization.data(withJSONObject: b) { try? d.write(to: file, options: .atomic) }
+    }
+    static func add(_ ops: [[String: Any]]) { lock.lock(); defer { lock.unlock() }; write(read() + [ops]) }
+    static func first() -> [[String: Any]]? { lock.lock(); defer { lock.unlock() }; return read().first }
+    static func dropFirst() { lock.lock(); defer { lock.unlock() }; write(Array(read().dropFirst())) }
+    /// Every waiting change, in order.
+    static var ops: [[String: Any]] { lock.lock(); defer { lock.unlock() }; return read().flatMap { $0 } }
 }

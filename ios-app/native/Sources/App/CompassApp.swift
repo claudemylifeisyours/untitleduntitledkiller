@@ -56,6 +56,8 @@ struct CompassApp: App {
             // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in
                 if p == .active { PresenceStore.shared.start(); Task { await Hub.shared.connect() } } else if p == .background { PresenceStore.shared.stop(); if !Player.shared.playing { Hub.shared.disconnect() } } } // music playing keeps the link, so other devices can still control it
+            // back online: what was changed offline goes up, then the fresh library (owner, Dec 8)
+            .onReceive(NotificationCenter.default.publisher(for: Net.back)) { _ in Task { await library.load() } }
             .onChange(of: auth.user?.uid) { _, u in
                 if u == nil { PresenceStore.shared.stop(signedOut: true); ProfileStore.shared.clear(); Hub.shared.disconnect() } else { PresenceStore.shared.start() } }
         }

@@ -144,6 +144,11 @@ import SwiftUI
         // the library as it was last time shows at once, while the fresh copy loads (owner: nothing loaded at first)
         if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = await LibraryDiskCache.read(uid) { cloud = l; owned = t.tokens.filter { $0.hold != "removed" } }
         loading = true; defer { loading = false }
+        // offline: the library kept on the phone, as it was left (with the changes made offline), and no error
+        // (the kept copy already has those changes: each is written to it as it is made)
+        if !Net.shared.online { if rawLib == nil { rawLib = await LibraryDiskCache.raw(uid) }; return }
+        await Edits.flush()
+        let waiting = Outbox.ops // changes still not sent: laid over the fresh library so they stay
         do {
             async let libData = API.raw("/v1/cloud/library")
             async let tokData = API.raw("/v1/tokens")
@@ -154,7 +159,7 @@ import SwiftUI
             let decoded: (CloudLibrary, TokensReply, Data)? = await Task.detached(priority: .userInitiated) {
                 // Changes made on a phone wait on the server until the computer applies them; they are applied here
                 // too, as the web app does (owner: a deleted folder came back on the next load).
-                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps())
+                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + waiting)
                 guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else { return nil }
                 return (l, t, ld)
             }.value
@@ -601,6 +606,8 @@ enum LibraryDiskCache {
             return (l, t)
         }.value
     }
+    /// The kept library as the server sent it (with the changes made since), for changes made offline.
+    static func raw(_ uid: String) async -> Data? { let a = url(uid, "library"); return await Task.detached(priority: .userInitiated) { try? Data(contentsOf: a) }.value }
     static func write(_ uid: String, library: Data, tokens: Data) {
         let a = url(uid, "library"), b = url(uid, "tokens")
         Task.detached(priority: .utility) { try? library.write(to: a, options: .atomic); try? tokens.write(to: b, options: .atomic) }
