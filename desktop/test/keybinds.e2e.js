@@ -131,7 +131,7 @@ async function open() {
     await w.locator('[data-act="credits"]').click(); await sleep(4500);
     const cr = await ev(() => [...$$('#crinner p')].map(p => p.textContent));
     ok(cr.some(l => /Jesse and Milo/.test(l)), 'a shout-out to Jesse and Milo', cr);
-    const CR = ['Credits', 'Created by', 'Idris Akon West and truly tamed', 'Lead Developer', 'Idris Akon West', 'Lead Cuck Coder', 'Idris Akon West', 'Founders', 'Idris Akon West and Sean Brady (Kid Scarz)', 'Creative Directors', 'Idris Akon West and Sean Brady (Kid Scarz)', 'Robert Wade (Sxteen Ways)', 'Gizmo (Claude)', 'The GM (Claude)', 'Cosmo (Claude)', 'Shout-out to Jesse and Milo'];
+    const CR = ['Credits', 'Created by', 'Idris A. West and Aiden Smith', 'Lead Developer', 'Idris A. West', 'Lead Cuck Coder', 'Idris A. West', 'Founders', 'Idris A. West and Sean Brady (Kid Scarz)', 'Creative Directors', 'Idris A. West and Sean Brady (Kid Scarz)', 'Robert Wade (Sxteen Ways)', 'Gizmo (Claude)', 'The GM (Claude)', 'Cosmo (Claude)', 'Shout-out to Jesse and Milo'];
     ok(JSON.stringify(cr) === JSON.stringify(CR), 'the owner\'s credits, word for word and in order, then the shout-out, and nothing else', cr);
     ok(await ev(() => /Made by sxteen ways and trulytamed\./.test(document.body.innerText)) || await ev(() => { act('nav', { dataset: { view: 'settings' } }); return true; }).then(() => ev(() => /Made by sxteen ways and trulytamed\./.test(document.body.innerText))), 'About says Made by sxteen ways and trulytamed');
     await K().press('Escape'); await sleep(800);
