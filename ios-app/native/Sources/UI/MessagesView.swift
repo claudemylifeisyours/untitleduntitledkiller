@@ -765,13 +765,14 @@ struct MsgThread: Equatable {
     func canDeleteForEveryone(_ m: MsgRow) -> Bool { Date().timeIntervalSince1970 * 1000 - m.at < 24 * 3600 * 1000 }
 
     /// Message requests.
-    func accept(_ chatId: String) async {
-        _ = try? await API.json("/v1/msg/chats/\(chatId)/accept", body: [String: Any]())
+    func accept(_ chatId: String) async throws {
+        _ = try await API.json("/v1/msg/chats/\(chatId)/accept", body: [String: Any]())
         box = .inbox
         await refresh(full: true)
     }
-    func decline(_ chatId: String) async {
-        _ = try? await API.json("/v1/msg/chats/\(chatId)/decline", body: [String: Any]())
+    /// Decline a request; with block, the sender (in a group, whoever added you) can no longer message you either.
+    func decline(_ chatId: String, block: Bool = false) async throws {
+        _ = try await API.json("/v1/msg/chats/\(chatId)/" + (block ? "block" : "decline"), body: [String: Any]())
         closeChat()
         await refresh(full: true)
     }
@@ -1085,6 +1086,7 @@ private struct ConversationView: View {
     @State private var draft = ""
     @State private var sending: [String] = []
     @State private var error: String?
+    @State private var confirmBlock = false
     @FocusState private var focused: Bool
     // attaching (MessageAttachments.swift)
     @State private var photosOpen = false
@@ -1280,15 +1282,32 @@ private struct ConversationView: View {
     }
 
     private func requestBar(_ c: MsgChat) -> some View {
-        VStack(spacing: 10) {
+        let handle: String? = store.other(c)?.handle
+        let who: String = c.isGroup ? "the person who added you" : (handle.map { "@" + $0 } ?? "this person")
+        return VStack(spacing: 10) {
             Text("This is a message request. The sender will not know that you have read it until you accept.")
                 .font(.compass(15)).foregroundStyle(t.ink2).multilineTextAlignment(.center)
             HStack(spacing: 12) {
-                Button("Decline") { Task { await store.decline(c.id) } }.buttonStyle(.key)
-                Button("Accept") { Task { await store.accept(c.id) } }.buttonStyle(.silver)
+                Button("Block") { confirmBlock = true }.buttonStyle(.key)
+                Button("Decline") { answerRequest { try await store.decline(c.id) } }.buttonStyle(.key)
+                Button("Accept") { answerRequest { try await store.accept(c.id) } }.buttonStyle(.silver)
             }
         }
         .padding(16).frame(maxWidth: .infinity).island(18).padding(.horizontal, 12).padding(.bottom, 10)
+        .confirmationDialog("Block " + who + "?", isPresented: $confirmBlock, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { answerRequest { try await store.decline(c.id, block: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("They can no longer message you, and this request is removed.")
+        }
+    }
+
+    private func answerRequest(_ act: @escaping () async throws -> Void) {
+        error = nil
+        Task {
+            do { try await act() }
+            catch { self.error = FeedAPI.message(error, fallback: "The request could not be answered. Please try again.") }
+        }
     }
 
     private func notice(_ s: String) -> some View {
