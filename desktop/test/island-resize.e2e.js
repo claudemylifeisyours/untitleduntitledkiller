@@ -12,7 +12,7 @@ function wav(hz, secs = 30, sr = 8000) { const n = Math.round(secs * sr), b = Bu
   const errs = []; const w = await app.firstWindow(); w.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 400))); await sleep(6000);
   const ev = (f, a) => w.evaluate(f, a);
   await app.evaluate(({ BrowserWindow }) => { const x = BrowserWindow.getAllWindows()[0]; x.setMinimumSize(300, 300); x.setContentSize(1500, 950); }); await sleep(1500);
-  const tone = async t => { await ev(t => { S.prefs.theme = t; S.prefs.skin = 'dk'; applyPrefs(); }, t); await sleep(500); };
+  const tone = async t => { await ev(t => { S.prefs.theme = t; S.prefs.skin = 'crystal'; applyPrefs(); }, t); await sleep(500); };
   const box = () => ev(() => { const e = document.querySelector('#dwisl'); if (!e) return null; const r = e.getBoundingClientRect(), m = document.querySelector('#main').getBoundingClientRect(), c = e.querySelector('.dwi-cov'), cr = c && c.getBoundingClientRect(), pr = e.querySelector('.dwi-pr'); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom, ow: e.offsetWidth, oh: e.offsetHeight, mainL: m.left, cw: cr ? cr.width : 0, prw: pr ? pr.getBoundingClientRect().width : 0, k: +getComputedStyle(e.querySelector('.dwi-top')).zoom, pref: S.prefs.dwIslK, IW: innerWidth, IH: innerHeight }; });
   const drag = async (dy) => { const r = await box(), x = r.x + r.w / 2, y = r.y + 3; await w.mouse.move(x, y); await w.mouse.down(); await w.mouse.move(x, y + dy / 2, { steps: 4 }); await w.mouse.move(x, y + dy, { steps: 4 }); await w.mouse.up(); await sleep(500); };
   try {

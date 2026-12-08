@@ -34,7 +34,7 @@ ok('still nothing lost', (await snap()) === FULLSNAP);
 
 /* merge: only the sent fields change */
 { const r = await put(A, { bio: 'new bio' }); const p = await get(A); ok('a partial save changes only that field', r.s === 200 && p.bio === 'new bio' && p.name === 'Alice' && p.location === 'Oslo' && p.website === 'https://alice.example.com' && p.instagram === 'alice_ig' && p.roles.join() === 'artist,producer', p); }
-ok('theme-only saves (the desktop sends these in the background) keep everything', (await put(A, { skin: 'dk', tone: null })).s === 200 && (await get(A)).bio === 'new bio' && (await get(A)).location === 'Oslo');
+ok('theme-only saves (the desktop sends these in the background) keep everything', (await put(A, { skin: 'crystal', tone: null })).s === 200 && (await get(A)).bio === 'new bio' && (await get(A)).location === 'Oslo');
 ok('unchanged values sent again are fine', (await put(A, { ...FULL, bio: 'new bio' })).s === 200);
 
 /* explicit clear */

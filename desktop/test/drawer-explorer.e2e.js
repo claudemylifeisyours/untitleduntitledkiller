@@ -35,7 +35,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const foc = () => ev(() => document.querySelector('#psdrawer').focus({ preventScroll: true }));
   const confirm = async () => { await sleep(300); await w.locator('#modal [data-act="confirm-ok"]').click(); await sleep(500); };
   try {
-    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; delete S.cd.drawerView; delete S.plan; applyPrefs();
+    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; delete S.cd.drawerView; delete S.plan; applyPrefs();
       window.__t = []; const t0 = window.toast; window.toast = m => { window.__t.push(String(m)); return t0(m); }; });
     const P = await ev(async () => { const A = newProject('Night Drive'); S.cols.push(A);
       A.drawer = { v: 1, at: 1, folders: [{ id: 'st', name: 'Stems', p: null }, { id: 'mx', name: 'Mixes', p: null }, { id: 'sb', name: 'Sub', p: 'st' }], items: {}, ups: [] };

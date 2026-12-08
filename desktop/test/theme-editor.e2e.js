@@ -1,7 +1,7 @@
 // App theme editor end-to-end test in the real Electron app (bh-themeed): opening it from Settings and from the Themes window, fonts from
 // the computer's installed fonts (search, previews, a missing font falls back to Arial), text colour, accent, light and dark versions,
 // the contrast warning, corner roundness, save, rename, use, a restart, a project's look as an app theme, delete, and the
-// theme-specific 3D buttons and cover shadow (Classic turns them off, switching back on holds, Movie turns them on). Also: a project's
+// theme-specific 3D buttons and cover shadow (Classic turns them off, switching back on holds, Tamed turns them on). Also: a project's
 // Text & fonts choices apply live, even while the style overrides project themes.
 // Run (Linux):  xvfb-run -a node desktop/test/theme-editor.e2e.js
 // Env: ELECTRON (electron binary), PLAYWRIGHT (module path), COMPASS_CFG (a copy of an app data folder holding at least one project with
@@ -26,7 +26,7 @@ const errs = [];
   const pickColour = async (k, v) => { await w.locator(`#main input[data-tec="${k}"]`).fill(v); await sleep(250); };
   const confirm = async () => { await w.locator('#modal [data-act="confirm-ok"]').click(); await sleep(500); };
   try {
-    await ev(() => { S.prefs.myThemes = []; S.prefs.myTheme = null; S.prefs.skin = 'dk'; S.prefs.btn3d = null; S.prefs.artShadow = null; S.prefs.dkOverride = true; S.prefs.theme = 'dark'; save(); applyPrefs(); });
+    await ev(() => { S.prefs.myThemes = []; S.prefs.myTheme = null; S.prefs.skin = 'tamed'; /* a style with 3D buttons on by default */ S.prefs.btn3d = null; S.prefs.artShadow = null; S.prefs.dkOverride = true; S.prefs.theme = 'dark'; save(); applyPrefs(); });
 
     console.log('Opening the editor');
     await nav('settings');
@@ -38,7 +38,7 @@ const errs = [];
     await ev(() => openModal('themes')); await sleep(400);
     await w.locator('#modal [data-act="te-open"]').first().click(); await sleep(600);
     ok(await w.locator('#main .te h1').count() === 1 && !(await ev(() => UI.modal)), 'the Themes window links to the editor (and closes)');
-    ok(await ev(() => UI.te.d.base) === 'dk' && !(await ev(() => UI.te.id)), 'a new theme starts from the theme in use (Movie)');
+    ok(await ev(() => UI.te.d.base) === 'tamed' && !(await ev(() => UI.te.id)), 'a new theme starts from the theme in use (Tamed)');
 
     console.log('Fonts');
     await w.locator('#main [data-act="te-fopen"][data-k="font"]').click(); await sleep(1500);
@@ -88,7 +88,7 @@ const errs = [];
     await w.locator('#te-name').fill('Ember Test'); await w.locator('#te-name').press('Tab'); await sleep(400);
     ok(await ev(id => myTheme(id).name, tid) === 'Ember Test', 'renaming a saved theme saves the new name');
     await w.locator('#main [data-act="te-apply"]').click(); await sleep(500);
-    ok(await ev(() => S.prefs.myTheme) === tid && await ev(() => S.prefs.skin) === 'dk', 'Use as app theme makes it the app theme (on its Movie base)');
+    ok(await ev(() => S.prefs.myTheme) === tid && await ev(() => S.prefs.skin) === 'tamed', 'Use as app theme makes it the app theme (on its Tamed base)');
     await w.locator('#main [data-act="te-back"]').click(); await sleep(500);
     ok(await w.locator(`#main [data-act="pref-skin"][data-k="my:${tid}"].on`).count() === 1, 'Settings › Style lists it, in use');
     await nav('library');
@@ -117,12 +117,11 @@ const errs = [];
     A = await attrs(); ok(A.b3 && !A.noSh, 'you can turn them back on', A);
     await nav('library'); await nav('settings');
     A = await attrs(); ok(A.b3 && !A.noSh && await w.locator('#main .switch[data-k="btn3d"][aria-checked="true"]').count() === 1, 'and that holds', A);
-    await ev(() => { S.themeGifts = [...new Set([...(S.themeGifts || []), 'dk'])]; }); /* Movie comes with owning the Movie release: the fixture has none, so it is gifted */
-    await ev(() => act('pref-skin', { dataset: { k: 'dk' } })); await sleep(500);
-    A = await attrs(); ok(A.b3 && !A.noSh, 'picking Movie turns them on', A);
+    await ev(() => act('pref-skin', { dataset: { k: 'tamed' } })); await sleep(500);
+    A = await attrs(); ok(A.b3 && !A.noSh, 'picking Tamed turns them on', A);
     await ev(() => act('pref-skin', { dataset: { k: 'crystal' } })); await sleep(500);
     A = await attrs(); ok(A.flat && !A.noSh, 'Crystal starts with flat buttons (owner) and keeps the cover shadow', A);
-    await ev(() => act('pref-skin', { dataset: { k: 'dk' } })); await sleep(500);
+    await ev(() => act('pref-skin', { dataset: { k: 'tamed' } })); await sleep(500);
     await w.locator('#main [data-act="pref-skin"][data-k="nightshift"]').click(); await sleep(500);
     A = await attrs(); ok(A.flat && A.noSh, 'Night Shift turns them off', A);
     await w.locator('#main .switch[data-k="btn3d"]').click(); await sleep(200);
@@ -132,11 +131,11 @@ const errs = [];
     console.log('Project Text & fonts');
     const pid = await ev(() => { const c = S.cols.find(x => !isFolder(x) && canTheme(x) && x.tracks.length && !x.archived); if (c) { c.look = { ...(c.look || {}), text: {} }; save(); } return c && c.id; });
     ok(!!pid, 'there is a project with songs'); if (!pid) throw new Error('no project');
-    await ev(() => { S.prefs.myTheme = null; S.prefs.skin = 'dk'; S.prefs.dkOverride = true; save(); applyPrefs(); });
+    await ev(() => { S.prefs.myTheme = null; S.prefs.skin = 'crystal'; S.prefs.dkOverride = true; save(); applyPrefs(); });
     await ev(id => act('col', { dataset: { id } }), pid); await sleep(1200);
     await ev(id => openModal('looktext', id), pid); await sleep(500);
     await w.locator('#modal input[type="color"][data-lkpart="title"]').fill('#ff2266'); await sleep(400);
-    ok(await ev(() => getComputedStyle($('#main .title-in')).color) === 'rgb(255, 34, 102)' && await ev(() => skinOver()), 'a Text & fonts colour shows on the page as you pick it, while Movie overrides project themes');
+    ok(await ev(() => getComputedStyle($('#main .title-in')).color) === 'rgb(255, 34, 102)' && await ev(() => skinOver()), 'a Text & fonts colour shows on the page as you pick it, while your style overrides project themes');
     await w.locator('#modal select[data-lkpart="title"]').selectOption('Courier New'); await sleep(300);
     ok((await ev(() => getComputedStyle($('#main .title-in')).fontFamily)).includes('Courier New'), 'and so does a font');
     const steady = async what => { const s = []; await sleep(700); /* let the colour transitions of the step before finish: the check is for flicker, not for a fade that is still running */ await ev(() => { window.__inkN = 0; window.__inkMo = window.__inkMo || new MutationObserver(m => { window.__inkN += m.length; }); __inkMo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-ink', 'data-ink-k', 'data-ink-s'] }); });
@@ -147,7 +146,7 @@ const errs = [];
     await steady('after a whole-page colour');
     await w.locator('#modal select[data-lkpart="all"]').selectOption('Georgia'); await sleep(300);
     await steady('after a whole-page font');
-    ok(await ev(() => getComputedStyle($('#main .pmeta')).fontFamily.includes('Georgia') && skinOver()), 'the whole-page font applies while Movie overrides project themes');
+    ok(await ev(() => getComputedStyle($('#main .pmeta')).fontFamily.includes('Georgia') && skinOver()), 'the whole-page font applies while your style overrides project themes');
     await ev(() => closeModal()); await sleep(300);
     await steady('with the window closed');
     await nav('library');
@@ -176,7 +175,7 @@ const errs = [];
     await w.locator('#main [data-act="te-del"]').click(); await sleep(400); await confirm();
     ok(await ev(() => !S.prefs.myTheme && UI.te && !UI.te.id), 'deleting the theme in use stops using it; the editor starts a new one');
     await w.locator('#main [data-act="te-back"]').click(); await sleep(400);
-    ok(await ev(() => !document.documentElement.hasAttribute('data-myth') && !document.documentElement.style.getPropertyValue('--accent') && curSkin() === 'dk'), 'and the app is back on its style', await ev(() => document.documentElement.getAttribute('style')));
+    ok(await ev(() => !document.documentElement.hasAttribute('data-myth') && !document.documentElement.style.getPropertyValue('--accent') && curSkin() === 'crystal'), 'and the app is back on its style', await ev(() => document.documentElement.getAttribute('style')));
   } catch (e) { fails++; console.log('  FAIL (error) ' + (e.stack || e)); }
   ok(errs.length === 0, 'no page errors', errs);
   console.log(`\n${passes} passed, ${fails} failed`); if (app) await app.close().catch(() => { }); process.exit(fails ? 1 : 0);

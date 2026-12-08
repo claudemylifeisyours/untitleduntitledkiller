@@ -1,6 +1,6 @@
 /* Compass Soundboard inside Compass Music Player: Compass's own look.
-   Compass sends its current style (Crystal, Movie, Green Dickhead, Red Bitch, Unnamed Bitch or Classic), light or dark, and its color and button tokens (bridge.js puts
-   them on :root), so the board follows every change live. The values below are only the start-up fallback (Movie, dark).
+   Compass sends its current style (Crystal, Green Dickhead, Red Bitch, Unnamed Bitch, Classic or another), light or dark, and its color and button tokens (bridge.js puts
+   them on :root), so the board follows every change live. The values below are only the start-up fallback (dark gunmetal).
    Arial, large text, rounded panels, Compass's 3D buttons with the silver (or the style's own) main button.
    The Dial Board keeps its own desk-phone look. */
 :root {

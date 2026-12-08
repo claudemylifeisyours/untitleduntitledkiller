@@ -1,6 +1,6 @@
 /* The download site (GET /download): Compass Music Player for Windows and Mac. The buttons use the /download/<kind> redirects,
    which always point at the newest installer, so this page never needs a new link. The Mac build is not notarized yet, so the page
-   says how to open it the first time. Movie look: dark gunmetal, chrome buttons, a silver main button, Arial, large text. */
+   says how to open it the first time. Look: dark gunmetal, chrome buttons, a silver main button, Arial, large text. */
 export function downloadPage(info) {
   const v = info || {}, esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const win = v.win ? esc(alphaLabel(v.win)) : '', mac = v.mac ? esc(alphaLabel(v.mac)) : ''; /* owner: versions read Alexis 0.<n> (0.1.0 = Alexis 0.1; the old 2.0.<n> line reads Alpha 0.2.<n>), the newest update, not the installer's own number */

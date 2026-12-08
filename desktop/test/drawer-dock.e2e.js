@@ -19,7 +19,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   await sleep(6000);
   const ev = (f, a) => w.evaluate(f, a), M = w.mouse, K = w.keyboard;
   const resize = async (wd, h) => { await ev(() => { S.prefs.scale = 'auto'; applyScale(); }); await app.evaluate(({ BrowserWindow }, [a, b]) => { const x = BrowserWindow.getAllWindows()[0]; x.setMinimumSize(300, 300); x.setContentSize(a, b); }, [wd, h]); await sleep(1600); return ev(() => [innerWidth, innerHeight]); };
-  const tone = async t => { await ev(t => { S.prefs.theme = t; S.prefs.skin = 'dk'; applyPrefs(); }, t); await sleep(500); };
+  const tone = async t => { await ev(t => { S.prefs.theme = t; S.prefs.skin = 'crystal'; applyPrefs(); }, t); await sleep(500); };
   const shot = async n => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); for (const t of ['dark', 'light']) { await tone(t); await sleep(250); await w.screenshot({ path: path.join(SHOTS, n + '-' + t + '.png') }); } await tone('dark'); };
   const rect = sel => ev(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom, vis: !!(e.offsetWidth || e.offsetHeight) && getComputedStyle(e).visibility !== 'hidden' }; }, sel);
   const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
@@ -35,7 +35,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
   const drop = async () => { await M.up(); await sleep(500); await settle(); };
   let [IW, IH] = await resize(1500, 950);
   try {
-    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; delete S.prefs.dwW; delete S.prefs.dwF; delete S.prefs.dwH; delete S.prefs.dwPin; S.prefs.island = false; delete S.prefs.dwIsl; delete S.prefs.dwCard; S.cd.lock = false; applyPrefs(); save(); });
+    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; delete S.prefs.dwW; delete S.prefs.dwF; delete S.prefs.dwH; delete S.prefs.dwPin; S.prefs.island = false; delete S.prefs.dwIsl; delete S.prefs.dwCard; S.cd.lock = false; applyPrefs(); save(); });
     await goLibrary();
     ok(await ev(() => !!cdCol()), 'there is a project for the drawer to file things by');
 

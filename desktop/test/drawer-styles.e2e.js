@@ -29,7 +29,7 @@ function wav(hz, secs = 2, sr = 8000) { const n = Math.round(secs * sr), b = Buf
   const noEmptyBtn = what => ev(() => [...document.querySelectorAll('#modal button, #psdrawerp button, #qdrawer button, #ctx button')].filter(b => !b.closest('[aria-hidden="true"]') && b.getAttribute('aria-hidden') !== 'true' && b.offsetWidth > 0 && b.offsetHeight > 0 && !b.closest('[hidden]') && !b.textContent.trim() && !b.querySelector('svg, img') && !b.getAttribute('aria-label')).length === 0);
   const PROD = ['Drum Kits', 'Samples & One-shots', 'Loops', 'MIDI', 'Presets', 'Plugins & VSTs', 'Templates', 'Beats', 'Stems', 'Sessions', 'Collabs', 'Placements'];
   try {
-    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
+    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
     const B64 = [440, 550, 660, 770].map(h => wav(h).toString('base64'));
     const P = await ev(async b64 => { const blob = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type: 'audio/wav' }), out = { ids: {} };
       const mk = async (c, t, s, into) => { const f = new File([blob(s)], t + '.wav', { type: 'audio/wav' }), tr = newTrack(f, t); tr.dur = 2; await DB.put(tr.id, f); srcs[tr.id] = URL.createObjectURL(f); S.tracks.push(tr); (into || c.tracks).push(tr.id); out.ids[t] = tr.id; return tr; };

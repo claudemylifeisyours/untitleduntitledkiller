@@ -36,7 +36,7 @@ const NAMES = ['01 Opening.wav', '02 Tides.wav', '03 Lanterns.wav'], SZ = s => 4
   await w.setViewportSize({ width: 1440, height: 900 }); await sleep(5000);
   await w.exposeFunction('__srv', async (m, p, b) => { const r = await call(ME, m, p, b); return r.s < 300 ? { ok: true, data: r.j } : { ok: false, error: (r.j && r.j.error) || 'HTTP ' + r.s }; });
   await w.exposeFunction('__file', async (rel, name) => { const r = await fetch(base + '/v1/files/' + encodeURIComponent(rel) + '/' + encodeURIComponent(name), { headers: { authorization: 'Bearer dev:' + ME } }); return r.ok ? { ok: true, type: r.headers.get('content-type'), b64: Buffer.from(await r.arrayBuffer()).toString('base64') } : { ok: false, error: 'HTTP ' + r.status }; });
-  await ev(base => { try { obClose('skip'); } catch (e) { } UI.acct = { signedIn: true, available: true, uid: 'tm1234567' }; UI.srvBase = base; S.prefs.skin = 'dk'; S.prefs.reduceMotion = true; S.prefs.island = false; save();
+  await ev(base => { try { obClose('skip'); } catch (e) { } UI.acct = { signedIn: true, available: true, uid: 'tm1234567' }; UI.srvBase = base; S.prefs.skin = 'crystal'; S.prefs.reduceMotion = true; S.prefs.island = false; save();
     UI.tokTest = { json: (m, p, b) => window.__srv(m, p, b),
       list: async () => { const r = await window.__srv('GET', '/v1/tokens'); return r.ok ? { ok: true, tokens: r.data.tokens.map(t => ({ ...t, verified: true })) } : r; },
       claim: async id => { const r = await window.__srv('POST', '/v1/claim', { release: id }); return r.ok ? { ok: true, ...r.data, verified: true } : r; },

@@ -35,7 +35,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
     a.dispatchEvent(new DragEvent('dragstart', { ...o, clientX: 0 })); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', { bubbles: true })); await new Promise(r => setTimeout(r, 400)); return 'ok'; }, [from, to, !!right]);
   const showProject = async () => { await ev(() => { try { obClose('skip'); } catch (e) { } const c = S.cols.find(x => !x.example && !isFolder(x)); S.view = 'collection'; S.colId = c.id; refresh(); }); await sleep(600); };
   try {
-    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
+    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; applyPrefs(); save(); });
     /* the fixture's project gets one song in Undesignated and two instrumentals */
     const P = await ev(async b64 => { const blob = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type: 'audio/wav' }), c = S.cols.find(x => !x.example && !isFolder(x)), out = { c: c.id };
       const mk = async t => { const f = new File([blob(b64)], t + '.wav', { type: 'audio/wav' }), tr = newTrack(f, t); tr.dur = 1; await DB.put(tr.id, f); srcs[tr.id] = URL.createObjectURL(f); S.tracks.push(tr); return tr.id; };
@@ -144,7 +144,7 @@ function wav(hz, secs = 1, sr = 8000) { const n = Math.round(secs * sr), b = Buf
 
     console.log('Four pills, one open (screenshot)');
     await rclick(w.locator('#list .deck-plus')); await menuItem(/^Marketing/).click(); await sleep(400);
-    await ev(() => { S.themeGifts = ['dk']; S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; delete S.prefs.myTheme; applyPrefs(); refresh(); }); await sleep(3500); /* Movie, dark; the toast is gone */
+    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; delete S.prefs.myTheme; applyPrefs(); refresh(); }); await sleep(3500); /* Crystal, dark; the toast is gone */
     ok((await keys()).length === 4, 'four pills', await pills()); await shot('folder-deck-4-pills');
     const bad = errs.filter(e => !/play\(\)|NotSupported|interrupted|AbortError/.test(e)); ok(!bad.length, 'no page errors', bad);
   } catch (e) { fails++; console.log('  FAIL crashed: ' + (e.stack || e)); }

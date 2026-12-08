@@ -34,7 +34,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     const logo = await ev(async id => { const cv = document.createElement('canvas'); cv.width = 320; cv.height = 120; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 320, 120); x.fillStyle = '#1060d0'; x.font = 'bold 64px Arial'; x.fillText('LOGO', 70, 85);
       return drwAddFile(col(id), null, await new Promise(r => cv.toBlob(r, 'image/png')), 'Band Logo'); }, F.id);
     ok(/^cdimg:/.test(logo), 'a second picture is imported (Band Logo)', logo);
-    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; applyPrefs(); save(); });
+    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; applyPrefs(); save(); });
     const sheetLayers = (src, sheet) => ev(([src, sheet]) => design(cdCol())[sheet || S.cd.sheet].layers.filter(l => l.src === src).length, [src, sheet]);
 
     console.log('The Creator has no built-in drawer');
@@ -200,14 +200,14 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     console.log('Solid in every look');
     await tab(F.id, 'cd'); await w.locator('#psstatus .pss-qd').click().catch(() => { }); await sleep(300);
     if (!(await ev(() => !!document.querySelector('#qdrawer')))) { await w.locator('#psstatus .pss-qd').click(); await sleep(300); }
-    for (const [skin, th] of [['dk', 'dark'], ['dk', 'light'], ['crystal', 'dark'], ['crystal', 'light'], ['aero', 'dark'], ['aero', 'light']]) {
+    for (const [skin, th] of [['classic', 'dark'], ['classic', 'light'], ['crystal', 'dark'], ['crystal', 'light'], ['aero', 'dark'], ['aero', 'light']]) {
       await ev(([s, t]) => { S.prefs.skin = s; S.prefs.theme = t; applyPrefs(); }, [skin, th]); await sleep(500);
       const r = await ev(() => { const e = document.querySelector('#qdrawer'); if (!e) return null; const cs = getComputedStyle(e), m = cs.backgroundColor.match(/[\d.]+/g) || [], root = document.documentElement.dataset;
         const ink = getComputedStyle(e.querySelector('.qd-n') || e).color, bg = cs.backgroundColor; return { skin: root.skin, look: root.look || '', tone: root.tone, a: m.length < 4 ? 1 : +m[3], grad: /gradient/.test(cs.backgroundImage), ink, bg, font: cs.fontFamily }; });
       ok(r && r.a === 1 && r.grad && /Arial|Helvetica|sans/i.test(r.font), `${skin} ${th}: the Quick Drawer is solid (opaque ground, panel colour on top)`, r);
-      if (skin === 'dk' && th === 'dark') await shot('quick-drawer-movie-dark');
+      if (skin === 'classic' && th === 'dark') await shot('quick-drawer-classic-dark');
     }
-    await ev(() => { S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; applyPrefs(); });
+    await ev(() => { S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; applyPrefs(); });
     ok(!errs.length, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL ' + (e.stack || e)); await shot('quick-drawer-failed').catch(() => { }); console.log('  page errors', JSON.stringify(errs)); }
   console.log(`\n${passes} passed, ${fails} failed`); await app.close(); process.exit(fails ? 1 : 0);

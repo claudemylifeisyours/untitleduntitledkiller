@@ -90,7 +90,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
 
     console.log('The Content Drawer');
     await ev(c => { S.prefs.uiMode = 'advanced'; S.prefs.uiModeBy = {}; if (UI.vw) closeViewer(); S.view = 'library'; S.libTab = 'albums'; refresh(); }, P.c); await sleep(600);
-    await ev(() => { S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.prefs.drwStyle = 'artist'; applyPrefs(); save(); }); await sleep(500);
+    await ev(() => { S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.cd.drwTree = true; S.prefs.island = false; delete S.prefs.dwIsl; S.prefs.drwStyle = 'artist'; applyPrefs(); save(); }); await sleep(500);
     await w.keyboard.press('Control+Space'); await sleep(1200);
     const go = async l => { await ev(l => drwGo(l), l); await sleep(300); };
     const dclick = async sel => { await sleep(500); await ev(sel => { const e = document.querySelector(sel); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: Math.max(20, r.left + 10), clientY: Math.max(20, Math.min(innerHeight - 20, r.top + 10)) })); }, sel); await sleep(350); }; /* the small drawer window of this test window scrolls: send the right-click straight to the tile */

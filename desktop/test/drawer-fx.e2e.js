@@ -26,7 +26,7 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     return { name: n.textContent.trim(), ty: a.dataset.ty, type: a.dataset.type || '', w: Math.round(r.width), h: Math.round(r.height), pics: vis.length, nameW: Math.round(n.getBoundingClientRect().width), fs: parseFloat(getComputedStyle(n).fontSize) }; }));
   const tint = ty => ev(ty => { const a = document.querySelector('#cdrgrid .cdr-a[data-ty="' + ty + '"]'); return a ? getComputedStyle(a).getPropertyValue('--tint').trim() : null; }, ty);
   try {
-    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'bottom'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; delete S.cd.drwTree; delete S.cd.drwPins; delete S.cd.drwRecent; delete S.cd.drawerView; delete S.plan; applyPrefs(); save(); });
+    await ev(() => { try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'bottom'; S.prefs.island = false; delete S.prefs.dwIsl; S.cd.lock = false; delete S.cd.drwTree; delete S.cd.drwPins; delete S.cd.drwRecent; delete S.cd.drawerView; delete S.plan; applyPrefs(); save(); });
     const P = await ev(async () => {
       const c = S.cols.find(x => x.name === 'Fixture Album'), t = trk(c.tracks[0]); t.lyrics = 'Line one\nLine two';
       t.links = [{ daw: 'fl', path: 'C:/Music/Intro.flp', role: 'Song', part: 's', at: 1 }, { daw: 'fl', path: 'C:/Music/Intro loops.zip', role: 'Song', part: 's', at: 2 }, { daw: 'ableton', path: 'C:/x/Intro.als', role: 'Instrumental', part: 'i', at: 3 }];

@@ -2,7 +2,7 @@
 // (or, only when the Worker runs with DEV_AUTH=1 for local tests, a dev:<uid>:<email> token). Pages use hash routes (#/releases/<id>).
 // Pages: Overview, Releases (album folders, the release editor: details, songs, cover, CD kit, chart codes, checkout), Artists,
 // Store front, Codes, Accounts, Profiles (verified, and the founders read-only), Posts (take down or put back; song files and storage), Reports, Messages, Sales & charts, Logs, Audit, Settings. Its own routes are in src/panel-api.js.
-// Movie look: gunmetal panels, chrome buttons, silver main button; light mode is Movie's silver version.
+// Look: gunmetal panels, chrome buttons, silver main button; light mode is a silver version.
 import { gifStillJS } from './gifstill.js'; // a GIF cover shows as a still here
 import { checkUpc, checkIsrc, gtinOk, isrcDash, chartStatus, songsOf, jparse, AUDIO, PRICE_FLOOR, checkReleased } from './charts.js';
 const SHARED = [gtinOk, checkUpc, checkIsrc, chartStatus, checkReleased].map(f => f.toString()).join('\n') + `\nconst isrcDash = ${isrcDash}, songsOf = ${songsOf}, jparse = ${jparse}, AUDIO = ${AUDIO}, PRICE_FLOOR = ${PRICE_FLOOR};`; // the same checks as the server
@@ -223,7 +223,7 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
       + '<div class="row5 mt"><label>Artist<input id="f-artist"></label><label class="side"><span>Release date ' + tip('The day the album came out (or comes out), e.g. 2001-09-11. The Store and the apps show it under the title: Released Sep 11, 2001, or Releases… for a date still to come. Empty: no date shown.') + '</span><input id="f-released" type="date" min="1900-01-01" max="2099-12-31" aria-describedby="f-relmsg"><span class="field-msg" id="f-relmsg" role="status"></span></label><label class="side">Price (USD)<input id="f-price" type="number" min="0" step="0.01" value="0"></label><label class="side"><span>Copies ' + tip('How many copies can exist. Empty: no limit.') + '</span><input id="f-size" type="number" min="1" step="1" placeholder="No limit"></label></div>'
       + '<p class="warn" id="f-pricewarn" role="status" hidden></p><label class="mt">Description<textarea id="f-desc" rows="2"></textarea></label>'
       + '<div class="inline mt" style="gap:18px"><label class="check"><input type="checkbox" id="f-free"> Free to claim</label><label class="check"><input type="checkbox" id="f-listed"> Show in the Store</label></div>', { open: true })}
-    ${sec('r-artist', 'Folder &amp; artist', '<div class="row3"><label>Artist profile (Compass username)<input id="f-auser" placeholder="sxteenways" autocomplete="off"><span class="field-msg" id="f-alink"></span></label><label class="side">Theme it comes with<select id="f-theme"><option value="">None</option><option value="dk">Movie</option><option value="crystal">Crystal</option><option value="classic">Classic</option></select></label><label class="side">Folder<select id="f-folder"></select></label></div>')}
+    ${sec('r-artist', 'Folder &amp; artist', '<div class="row3"><label>Artist profile (Compass username)<input id="f-auser" placeholder="sxteenways" autocomplete="off"><span class="field-msg" id="f-alink"></span></label><label class="side">Theme it comes with<select id="f-theme"><option value="">None</option><option value="crystal">Crystal</option><option value="classic">Classic</option></select></label><label class="side">Folder<select id="f-folder"></select></label></div>')}
     ${sec('r-checkout', 'Checkout', '<label class="check"><input type="checkbox" id="f-checkout"> Sell with checkout (card payment through Stripe)</label><p class="hint" id="f-paynote"></p>')}
     ${sec('r-chart', 'Chart tracking', '<div class="row"><label class="side"><span>UPC ' + tip('UPC-A (12 digits) or EAN-13. Billboard counts sales through Luminate.') + '</span><input id="f-upc" inputmode="numeric" autocomplete="off" placeholder="036000291452"><span class="field-msg" id="f-upcmsg" role="status"></span></label><div class="ready" id="f-ready" role="status"></div></div>'
       + '<div id="isrcbox" class="mt"><h3 style="margin:0">ISRC for each song ' + tip('Format CC-XXX-YY-NNNNN, with or without dashes. Every song needs its own ISRC, registered with Luminate.') + '</h3><div id="isrcs"></div></div>', { sum: '' })}
@@ -447,7 +447,7 @@ function route() {
 addEventListener('hashchange', route);
 function drawer(open) { $('#app').classList.toggle('open', open); $('#menu').setAttribute('aria-expanded', open ? 'true' : 'false'); }
 $('#menu').onclick = () => drawer(!$('#app').classList.contains('open')); $('#scrim').onclick = () => drawer(false); addEventListener('keydown', e => { if (e.key === 'Escape') drawer(false); });
-/* theme: automatic (follows the computer), dark, or light (Movie's silver) */
+/* theme: automatic (follows the computer), dark, or light (silver) */
 const THEMES = ['auto', 'dark', 'light'], TNAME = { auto: 'automatic', dark: 'dark', light: 'light (silver)' };
 function theme(t) { if (t) { try { localStorage.setItem('cpTheme', t); } catch (e) { } } else { try { t = localStorage.getItem('cpTheme') || 'auto'; } catch (e) { t = 'auto'; } }
   if (!THEMES.includes(t)) t = 'auto'; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;

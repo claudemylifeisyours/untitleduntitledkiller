@@ -2,7 +2,7 @@
 // the Library and a project page, the placements (Left, the sidebar column; Bottom: replaces the player bar; Right and Floating are in drawer-dock.e2e.js), the sidebar coming back
 // on close, the placement kept across a reload, the player island (shows when docked at the bottom, opens into the Now Playing card, folds back on
 // Esc and on a click outside, plays and pauses, is dragged and keeps its spot, and can be turned on with the drawer closed), a song dragged out of the
-// drawer onto another project's tracklist (Move here / Duplicate here), and nothing cut off at 1100 and 1500 px in Movie and Crystal, dark and light.
+// drawer onto another project's tracklist (Move here / Duplicate here), and nothing cut off at 1100 and 1500 px in Classic and Crystal, dark and light.
 // Run (Linux):  xvfb-run -a node desktop/test/drawer-everywhere.e2e.js
 // Env: ELECTRON (electron binary), PLAYWRIGHT (module path), COMPASS_CFG (a copy of an app data folder, used as XDG_CONFIG_HOME, so it must contain
 // "Tamed Player"; the test adds two projects to it), SHOTS (folder for screenshots, optional). Build first: cd desktop && node make-page.js
@@ -33,7 +33,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
   const noOverflow = async () => ev(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.body.scrollWidth <= innerWidth + 1);
   let [IW, IH] = await resize(1500, 950);
   try {
-    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; delete S.prefs.dwCard; S.cd.lock = false; applyPrefs(); save(); });
+    await ev(() => { S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'side'; S.prefs.island = false; delete S.prefs.dwIsl; delete S.prefs.dwCard; S.cd.lock = false; applyPrefs(); save(); });
     /* two projects with real songs: Night Drive (Intro, Second Song) and Bonus Disc (Alt Take) */
     const B64 = [440, 550, 660].map(h => wav(h).toString('base64'));
     const P = await ev(async b64 => { const blob = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], { type: 'audio/wav' }), out = {};
@@ -243,7 +243,7 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
       await ev(() => { delete S.navVis; refresh(); }); await sleep(300); }
 
     console.log('Both widths and themes');
-    for (const [skin, th] of [['dk', 'dark'], ['dk', 'light'], ['crystal', 'dark'], ['crystal', 'light']]) {
+    for (const [skin, th] of [['classic', 'dark'], ['classic', 'light'], ['crystal', 'dark'], ['crystal', 'light']]) {
       await ev(([s, t]) => { S.prefs.skin = s; S.prefs.theme = t; applyPrefs(); S.prefs.dwPlace = 'side'; S.prefs.island = true; save(); }, [skin, th]); await goLibrary(); await sleep(300);
       for (const wd of [1100, 1500]) {
         const [cw, chh] = await resize(wd, 900, wd === 1100);
@@ -252,13 +252,13 @@ function wav(hz, secs = 20, sr = 8000) { const n = Math.round(secs * sr), b = Bu
           const r = await ev(() => { const h = document.querySelector('#dwhost'), b = document.querySelector('#psdrawer'), i = document.querySelector('#dwisl'); const cs = b && getComputedStyle(b), hr = h && h.getBoundingClientRect(), ir = i && i.getBoundingClientRect(); const px = el => { const c = document.createElement('canvas'); c.width = c.height = 1; return null; };
             return { open: !!b, w: hr && hr.width, right: hr && hr.right, bottom: hr && hr.bottom, solid: !!cs && /gradient/.test(cs.backgroundImage) && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\)/.test(cs.backgroundColor + cs.backgroundImage.slice(0, 5)), ir: ir && [ir.left, ir.right, ir.top, ir.bottom], cut: [...document.querySelectorAll('#dwhost .cdr-head, #dwhost .cdr-bar')].some(e => e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible' && false), over: document.documentElement.scrollWidth > innerWidth + 1, font: b && getComputedStyle(b).fontFamily }; });
           ok(r.open && !r.over && r.right <= cw + 1 && r.bottom <= chh + 1 && (!r.ir || (r.ir[0] >= 0 && r.ir[1] <= cw && r.ir[3] <= chh)) && /Arial/i.test(r.font || ''), `${skin} ${th}, ${wd} px window (${cw} px page), ${pl}: fits the window, Arial`, r);
-          if (wd === 1100 && skin === 'dk' && th === 'light' && pl === 'side') await shot('drawer-left-light');
-          if (wd === 1500 && skin === 'dk' && th === 'light' && pl === 'bottom') { await w.locator('#dwisl .dwi-info').click(); await sleep(500); await shot('island-expanded-light'); await K.press('Escape'); await sleep(300); }
+          if (wd === 1100 && skin === 'classic' && th === 'light' && pl === 'side') await shot('drawer-left-light');
+          if (wd === 1500 && skin === 'classic' && th === 'light' && pl === 'bottom') { await w.locator('#dwisl .dwi-info').click(); await sleep(500); await shot('island-expanded-light'); await K.press('Escape'); await sleep(300); }
           await press('Control+Space');
         }
       }
     }
-    await ev(() => { S.prefs.island = false; S.prefs.skin = 'dk'; S.prefs.theme = 'dark'; S.prefs.dwPlace = 'side'; applyPrefs(); save(); dwSync(); });
+    await ev(() => { S.prefs.island = false; S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.prefs.dwPlace = 'side'; applyPrefs(); save(); dwSync(); });
     await resize(1500, 950);
     ok(errs.length === 0, 'no page errors', errs);
   } catch (e) { fails++; console.log('  FAIL test crashed: ' + (e && e.stack || e)); }

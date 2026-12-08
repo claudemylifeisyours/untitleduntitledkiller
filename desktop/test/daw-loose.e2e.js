@@ -18,7 +18,7 @@ const errs = [];
   const ctxLabels = () => ev(() => [...document.querySelectorAll('#ctx .ctx-i span:not(.ctx-ic)')].map(e => e.textContent));
   try {
     const P = await ev(async () => {
-      try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'dk'; S.prefs.dwPlace = 'bottom'; S.prefs.island = false; S.cd.lock = false;
+      try { obClose('skip'); } catch (e) { } S.prefs.theme = 'dark'; S.prefs.skin = 'crystal'; S.prefs.dwPlace = 'bottom'; S.prefs.island = false; S.cd.lock = false;
       const mk = async (title, i) => { const t = newTrack(null, title, 'Tom Ray', { ext: 'mp3', status: 'demo', dur: 120 + i, added: Date.now() - i * 6e4, file: false }); await DB.put(t.id, new Blob(['audio ' + title], { type: 'audio/mpeg' })); return t; };
       const a = await mk('Song A', 1), b = await mk('Song B', 2), loose = await mk('Loose Song', 3), v = await mk('Fixture Version Host', 4);
       await DB.put('vv1', new Blob(['12 am audio'], { type: 'audio/mpeg' })); v.versions = [{ id: 'vv1', name: '12 AM', dur: 100, added: 5 }];

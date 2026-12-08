@@ -12,6 +12,7 @@ Each row: the feature, where it lives on desktop, its server contract, and its s
 | Editor: trim, split, key and tempo, even out loudness | 0.2 | not started | new version upload (existing) | on hold: owner cut the iOS editor (2026-12-07), until the owner reopens it | waiting |
 | Content Drawer (after its big overhaul), paid plans only | 0.5 | overhaul not started | to write (paid check on every route) | 0.5, locked for free accounts | waiting |
 | Songs in Messages: own songs whole + share card; bought songs as a 30 s preview with Store link; Play the whole song for owners | 0.2 | done (fx-msgsong) | text format `Preview · <title> · <artist>\n<api>/app#/album/<release>` | done (51a4e0a, 4694a30, b8c04b0) | done (fx-msgsong, waiting for deploy) |
+| Movie theme cut; Crystal is the default theme | now | done (fx-nomovie) | profile/share `skin` no longer takes `dk`; a saved or sent `dk`/`movie` comes back as `crystal` | iOS session handles it | done (fx-nomovie) |
 
 ## Contracts
 
@@ -29,3 +30,8 @@ Mostly built already (bh-sharemode); no new routes needed.
 
 ### Delete a song (to Recently deleted) from iOS and web
 Not built. Plan: a new edit-log op `{op:'trashTrack', trackId}`. The worker validates it (the song is in the account's library) and applies it to a web-kept library. The desktop applies it through its own trashTrack(), so the song goes to Recently deleted and can be restored. Cloud files are only removed when the trash is emptied, as today. Until then iOS offers Remove from project/album only.
+
+### Movie theme cut (owner, 2026-12-07)
+- `PUT /v1/me/profile {skin}` and share `skin`: allowed styles are `crystal, nightshift, glassred, unnamed, pudding, soundboard, classic`. `dk` and `movie` are accepted but stored and returned as `crystal`; old profiles saved on `dk` read back as `crystal`.
+- `GET /v1/store` never returns `theme: 'dk'` on a release; the admin panel offers None, Crystal or Classic.
+- Clients: default theme is Crystal; an unknown or cut skin falls back to Crystal.
