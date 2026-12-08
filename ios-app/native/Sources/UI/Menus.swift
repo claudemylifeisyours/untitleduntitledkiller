@@ -128,32 +128,49 @@ struct TrackMenu: View {
     /// compacted (owner, Dec 7: "menus are too convoluted on mobile"): Share holds the link, Messages, Snippet
     /// and Export; the rarer actions fold under More options; the editor is cut for now (owner: revisit later).
     /// Built step by step: one long `+` chain is too slow for the type checker.
+    /// The desktop's middle block (trackMenuBase, Cosmo's drift audit, Dec 8): Details, Notes, Share, Status, then Move;
+    /// Duplicate and Add to project stay in view (owner, Dec 7).
     private var compactRows: [MenuRow] {
-        var r: [MenuRow] = [lib.guest ? MenuRow(sym: "square.and.arrow.up", title: "Export", note: tr.ext.uppercased()) { export() }
-                                      : MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true }]
-        if !lib.guest { r.append(MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true }) }
-        // in the compact menu too (owner, Dec 7): Move and Duplicate
+        let written: String? = (tr.lyrics ?? "").isEmpty ? nil : "Written"
+        var r: [MenuRow] = [MenuRow(sym: "info.circle", title: "Details…") { details = true },
+                            MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true }]
+        r.append(lib.guest ? MenuRow(sym: "square.and.arrow.up", title: "Export", note: tr.ext.uppercased()) { export() }
+                           : MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true })
+        r.append(MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true })
         // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
         if (col.map { !$0.isLocalAlbum } ?? false) || isUndes { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
-        if !lib.guest { r.append(MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true }) }
-        // kept out of More options (owner, Dec 7): Versions and Notes
-        let vCount: String? = tr.versions.isEmpty ? nil : String(tr.versions.count + 1)
-        let written: String? = (tr.lyrics ?? "").isEmpty ? nil : "Written"
-        r.append(MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: vCount, chevron: true) { versions = true })
-        r.append(MenuRow(sym: "note.text", title: "Notes", note: written) { notes = true })
-        r.append(MenuRow(sym: "info.circle", title: "Details…") { details = true })
-        // the desktop's Track Menu… (owner, Dec 7): the song's own screen of folders
-        r.append(MenuRow(sym: "folder", title: "Track Menu…", chevron: true) { trackScreen = true })
-        // Delete in the compact menu too (owner, Dec 7); a whole-song delete waits on the worker's trashTrack op
-        if let c = col {
-            let id = tr.id
-            r.append(MenuRow(sym: "trash", title: c.isLocalAlbum ? "Remove from album" : "Remove from project", danger: true) {
-                Task { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": id]); dismiss() } })
+        if !lib.guest {
+            r.append(MenuRow(sym: "plus.square.on.square", title: "Duplicate", chevron: true) { dupTo = true })
+            r.append(MenuRow(sym: "plus.rectangle.on.folder", title: "Add to project…", chevron: true) { addTo = true })
+        }
+        // the desktop's Remove from project moves the song to the project's Undesignated (tr-remove); from Undesignated,
+        // or from a local album, it leaves. A whole-song Delete waits on the worker's trashTrack op.
+        if let c0 = col {
+            let id = tr.id, c = lib.col(c0.id) ?? c0
+            let leaves = c.isLocalAlbum || c.cuts.contains(id)
+            let op: [String: Any] = leaves ? ["op": "removeTrack", "colId": c.id, "trackId": id] : ["op": "moveToCuts", "colId": c.id, "trackId": id]
+            r.append(MenuRow(sym: "xmark", title: c.isLocalAlbum ? "Remove from album" : "Remove from project") {
+                Task { await lib.apply(op); dismiss() } })
         }
         r.append(MenuRow(sym: "ellipsis.circle", title: moreOpen ? "Fewer options" : "More options") { withAnimation(.easeOut(duration: 0.2)) { moreOpen.toggle() } })
         return r
     }
 
+    /// The desktop's first block: Play, Rename, Add to queue (Play next beside it), Track Menu, the DAW, the source,
+    /// Versions; then Download (iOS only).
+    private var firstRows: [MenuRow] {
+        var r: [MenuRow] = [MenuRow(sym: "play.fill", title: "Play") { Player.shared.play([item]); dismiss() }]
+        if !lib.guest { r.append(MenuRow(sym: "pencil", title: "Rename") { name = tr.title; editingTitle = true; titleFocus = true }) }
+        r.append(MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([item]); dismiss() })
+        r.append(MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() })
+        // the desktop's Track Menu… (owner, Dec 7): the song's own screen of folders
+        r.append(MenuRow(sym: "folder", title: "Track Menu…", chevron: true) { trackScreen = true })
+        r += dawRows
+        if let s = tr.src { r.append(MenuRow(sym: "link", title: "Open on \(s.name)") { if let u = URL(string: s.url) { UIApplication.shared.open(u) } }) }
+        let vCount: String? = tr.versions.isEmpty ? nil : String(tr.versions.count + 1)
+        r.append(MenuRow(sym: "point.3.connected.trianglepath.dotted", title: "Versions", note: vCount, chevron: true) { versions = true })
+        return r + downloadRows
+    }
     private var tr: Track { lib.track(track.id) ?? track }
     private var item: QueueItem { Offline.item(tr, in: col, art: art) }
 
@@ -186,17 +203,10 @@ struct TrackMenu: View {
             if let b = busy { Text(b).font(.compass(14)).foregroundStyle(t.ink2).padding(.bottom, 6) }
             Rectangle().fill(t.line).frame(height: 1).padding(.horizontal, 8).padding(.bottom, 5)
 
-            MenuGroup(rows: [
-                MenuRow(sym: "play.fill", title: "Play") { Player.shared.play([item]); dismiss() }]
-                + dawRows
-                + (tr.src.map { s in [MenuRow(sym: "link", title: "Open on \(s.name)") { if let u = URL(string: s.url) { UIApplication.shared.open(u) } }] } ?? [])
-                + [MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() },
-                   MenuRow(sym: "text.badge.plus", title: "Add to queue") { Player.shared.addToQueue([item]); dismiss() }]
-                + downloadRows)
+            MenuGroup(rows: firstRows)
             MenuGroup(rows: compactRows, divider: moreOpen)
             if moreOpen {
                 MenuGroup(rows: [
-                    MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true },
                     MenuRow(sym: "waveform.badge.plus", title: "Replace audio") { replace = true },
                     ] + (lib.guest ? [] : makeProjectRows)
                     , divider: false)

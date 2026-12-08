@@ -340,7 +340,7 @@ import SwiftUI
                 if let v = f["status"] as? String { L.tracks[i].status = v }
                 if let v = f["lyrics"] as? String { L.tracks[i].lyrics = v }
             }
-        case "removeTrack": if let i = ci(op["colId"]) { L.cols[i].tracks.removeAll { $0 == op["trackId"] as? String }; L.cols[i].cuts.removeAll { $0 == op["trackId"] as? String }; L.cols[i].inst.removeAll { $0 == op["trackId"] as? String } }
+        case "removeTrack": if let i = ci(op["colId"]) { L.cols[i].tracks.removeAll { $0 == op["trackId"] as? String }; L.cols[i].cuts.removeAll { $0 == op["trackId"] as? String }; L.cols[i].inst.removeAll { $0 == op["trackId"] as? String }; L.cols[i].alt.removeAll { $0 == op["trackId"] as? String } }
         case "pinProject": if let i = ci(op["colId"]) { L.cols[i].pinned = op["on"] as? Bool }
         case "archiveProject": if let i = ci(op["colId"]) { L.cols[i].archived = (op["on"] as? Bool) == true ? true : nil }
         case "deleteProject": L.cols.removeAll { $0.id == op["colId"] as? String }
