@@ -120,7 +120,7 @@ import Foundation
             if let f = await Offline.shared.file(key) { return f }
             let online = await MainActor.run { Net.shared.online }
             if !online { throw API.Failure(message: "This song is not on this iPhone. Connect to the internet to play it.", status: 0) }
-            guard let u = await Library.shared.links([key], play: true)[key] else { throw API.Failure(message: "This song isn't in your cloud yet", status: 404) }
+            guard let u = await Library.shared.links([key], play: true)[key] else { throw API.Failure(message: "This song is not in your cloud yet.", status: 404) }
             return u
         }
     }

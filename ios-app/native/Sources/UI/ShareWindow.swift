@@ -630,7 +630,7 @@ struct ShareLinkSheet: View {
         if let m = ShareMemo.read(memoKey) { apply(m, I, keys: keys); loaded = true }
         if !Net.shared.online {
             if !loaded { need = []; loaded = true }
-            err = share == nil && wholes.isEmpty ? "You're offline. Making a link needs a connection; Export works from the songs on this iPhone." : nil
+            err = share == nil && wholes.isEmpty ? "You are offline. Making a link needs a connection; Export works from the songs on this iPhone." : nil
             return
         }
         do {
