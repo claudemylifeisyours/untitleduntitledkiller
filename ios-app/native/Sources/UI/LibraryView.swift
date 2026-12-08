@@ -70,12 +70,14 @@ struct LibraryView: View {
                     HStack(spacing: 10) {
                         // ☰ carries the notifications badge (the bell lives inside the ☰ menu, owner)
                         Button(action: openSide) { Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .bold)) }.buttonStyle(.key(42))
+                            .accessibilityLabel("Menu").accessibilityValue(lib.newNotes > 0 ? "\(lib.newNotes) new" : "")
                             .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
                         Text("Library").font(.compass(26, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer()
                         // Messages takes the bell's old place, just left of the profile picture (not without an account)
                         if !auth.guest {
                             Button(action: openMessages) { Image(systemName: "message").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
+                                .accessibilityLabel("Messages").accessibilityValue(lib.unread + lib.newNotes > 0 ? "\(lib.unread + lib.newNotes) new" : "")
                                 .overlay(alignment: .topTrailing) { if lib.unread + lib.newNotes > 0 { Badge(n: lib.unread + lib.newNotes).offset(x: 6, y: -4) } } // messages and notifications (owner, Dec 8)
                         }
                         Button { withAnimation(.spring(duration: 0.3)) { showCard.toggle() } } label: {
@@ -685,7 +687,7 @@ struct FolderView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
-                    Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
+                    Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42)).accessibilityLabel("Back")
                     if titleEdit != nil {
                         // typed in place (owner, Dec 8: simpler): Done or Return keeps it
                         TextField("Folder name", text: Binding(get: { titleEdit ?? "" }, set: { titleEdit = $0 }))

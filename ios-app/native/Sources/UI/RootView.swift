@@ -49,6 +49,7 @@ struct RootView: View {
                     Image(systemName: "plus").font(.system(size: 26, weight: .medium)).rotationEffect(.degrees(blades ? 45 : 0))
                 }
                 .buttonStyle(.key(58, silver: true))
+                .accessibilityLabel(blades ? "Close" : "Add")
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18)
                 .padding(.bottom, hasSong ? 88 : 16)
                 .zIndex(3)
@@ -483,7 +484,7 @@ struct MiniPlayer: View {
                 }
                 .frame(width: 52, height: 52).clipShape(Circle()).overlay(Circle().stroke(t.line))
             }
-            .buttonStyle(.plain).accessibilityLabel(p.playing ? "Pause" : "Play")
+            .buttonStyle(.plain).accessibilityLabel(shownPlaying ? "Pause" : "Play")
             VStack(alignment: .leading, spacing: 2) {
                 // a song from a verified (digital) album carries the green seal after its name (owner)
                 (Text(hub.remote?.state.title ?? p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : Text("")))
@@ -532,6 +533,8 @@ struct MiniPlayer: View {
         }
         return [("scissors", "Snippet…", go)]
     }
+    /// Playing here, or on the other device while Compass Connect plays there (the key's icon follows the same).
+    private var shownPlaying: Bool { hub.remote.map { !$0.state.paused } ?? p.playing }
     private var fromVerified: Bool { p.current?.release != nil || p.current?.colId.flatMap(lib.col)?.verified == true }
     private var subline: String {
         if let r = hub.remote { return "Playing on " + r.device.name }
