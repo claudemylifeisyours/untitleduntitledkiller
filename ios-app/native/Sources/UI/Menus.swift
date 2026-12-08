@@ -134,8 +134,9 @@ struct TrackMenu: View {
         let written: String? = (tr.lyrics ?? "").isEmpty ? nil : "Written"
         var r: [MenuRow] = [MenuRow(sym: "info.circle", title: "Details…") { details = true },
                             MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true }]
-        r.append(lib.guest ? MenuRow(sym: "square.and.arrow.up", title: "Export", note: tr.ext.uppercased()) { export() }
-                           : MenuRow(sym: "square.and.arrow.up", title: "Share…") { sharing = true })
+        // Export (owner, Dec 8): the audio file as it is, to any app; Share is the link
+        r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: tr.ext.uppercased()) { export() })
+        if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
         r.append(MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true })
         // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
         if (col.map { !$0.isLocalAlbum } ?? false) || isUndes { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
@@ -222,7 +223,6 @@ struct TrackMenu: View {
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col), extras: [
-            ("square.and.arrow.down", "Export file (" + tr.ext.uppercased() + ")", { after { export() } }),
             ("scissors", "Snippet…", { after { snippet = true } })]).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in
             Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.load(); busy = "Added to \(o.name)." } }.compassSheet() }
@@ -351,19 +351,10 @@ struct TrackMenu: View {
     private func download() { Task { busy = "Downloading…"; if let u = try? await item.resolve() { try? await offline.save(tr.fileKey, from: u) }; busy = nil } }
     private func export() {
         Task {
-            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(safeName(tr.title) + "." + tr.ext)
-            try? FileManager.default.removeItem(at: dst)
-            // a file on this iPhone (without an account, or kept here): a copy of it, nothing to download
-            if let f = LocalFiles.file(tr.fileKey) {
-                let out = dst.deletingPathExtension().appendingPathExtension(f.pathExtension.isEmpty ? tr.ext : f.pathExtension)
-                try? FileManager.default.removeItem(at: out)
-                do { try FileManager.default.copyItem(at: f, to: out); exportURL = out } catch { busy = "The file could not be exported." }
-                return
-            }
-            busy = "Downloading the file…"
-            // downloads always get the original file (not the streaming copy); a failure keeps its message on screen
-            guard let u = await lib.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { busy = "The file could not be downloaded."; return }
-            try? FileManager.default.moveItem(at: tmp, to: dst); exportURL = dst; busy = nil
+            busy = "Preparing the file…"
+            // the original file (not the streaming copy); a failure keeps its message on screen
+            guard let u = await FileExport.song(tr) else { busy = "The file could not be downloaded."; return }
+            exportURL = u; busy = nil
         }
     }
     private func duplicate(into o: Col) {

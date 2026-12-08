@@ -22,6 +22,7 @@ struct AlbumView: View {
     @State private var find = ""
     @State private var sharing: Col?
     @State private var shareSong: Track?
+    @State private var exportURL: URL? // a song row held: Export (owner, Dec 8)
     @State private var openDrawer: String?
     /// The rows, made once and refreshed when the album, its songs or its cover change (not on every render).
     @State private var rows: [Row] = []
@@ -207,6 +208,7 @@ struct AlbumView: View {
         } message: { Text("Leave it empty for \"Disc 1\", \"Disc 2\"…") }
         .sheet(item: $sharing) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
         .sheet(item: $shareSong) { tr in ShareLinkSheet(kind: .track(tr, col)).compassSheet() }
+        .sheet(item: $exportURL) { u in ShareSheet(items: [u]) }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
         .sheet(isPresented: Binding(get: { ownedMenu != nil }, set: { if !$0 { ownedMenu = nil } })) {
             Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet().menuDetents() }
@@ -253,6 +255,7 @@ struct AlbumView: View {
                                     Button { Player.shared.play(items, at: i) } label: { Label("Play", systemImage: "play.fill") }
                                     Button { Player.shared.playNext([items[i]]) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
                                     Button { Player.shared.addToQueue([items[i]]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+                                    Button { Task { exportURL = await FileExport.song(tr) } } label: { Label("Export", systemImage: "square.and.arrow.up.on.square") }
                                     Divider()
                                     Button { menuFor = tr } label: { Label("More…", systemImage: "ellipsis.circle") }
                                 }

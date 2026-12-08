@@ -41,10 +41,10 @@ struct ShareLinkSheet: View {
     private struct MsgShare: Identifiable { var id: String { text }; var text: String; var what: String; var song: Track? = nil }
     private var song: Track? { if case .track(let tr, _) = kind { return tr }; return nil }
     @State private var coverURL: URL?
-    /// Save WAV to Files (owner, Dec 8): the WAV files made, then the Files window to put them in.
-    @State private var wavBusy: String?
-    @State private var wavFiles: [URL] = []
-    @State private var wavSave = false
+    /// Export (owner, Dec 8): the songs' own files, as they are, handed to iOS's share window.
+    @State private var exportBusy: String?
+    @State private var exportFiles: [URL] = []
+    @State private var exportOpen = false
     @State private var linkMore = false               // the link's access, permissions, plays, reset and turn off
 
     private static let maxLinks = 2
@@ -102,10 +102,11 @@ struct ShareLinkSheet: View {
         CompassSheet {
             if let I = info {
                 head(I)
-                // one key at the top (owner, Dec 8): the songs as plain WAV files, saved anywhere in Files
-                Button { saveWAV(I) } label: {
-                    Label(wavBusy ?? (I.items.count == 1 ? "Save WAV to Files" : "Save \(I.items.count) WAVs to Files"), systemImage: "folder").frame(maxWidth: .infinity)
-                }.buttonStyle(.silver).disabled(wavBusy != nil || I.items.isEmpty).padding(.horizontal, 10).padding(.bottom, 4)
+                // one key at the top (owner, Dec 8): the audio files as they are, to Messages, AirDrop, Files or any app
+                // shortcut: a project exports its songs' files; the desktop's release zip (kits and all) comes when Cosmo's spec is in
+                Button { exportAll(I) } label: {
+                    Label(exportBusy ?? "Export", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                }.buttonStyle(.silver).disabled(exportBusy != nil || I.items.isEmpty).padding(.horizontal, 10).padding(.bottom, 4)
                 if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
                 if !loaded { line("Checking your cloud…", faint: true) }
                 else {
@@ -128,9 +129,7 @@ struct ShareLinkSheet: View {
         .menuDetents()
         .task { await load() }
         .sheet(item: $sending) { u in ShareSheet(items: [u]) }
-        .fileMover(isPresented: $wavSave, files: wavFiles) { r in
-            if case .success(let u) = r, !u.isEmpty { toast(u.count == 1 ? "Saved to Files." : "\(u.count) files saved to Files.") }
-        }
+        .sheet(isPresented: $exportOpen) { ShareSheet(items: exportFiles) }
         .sheet(item: $msgSend) { m in SendInMessagesSheet(text: m.text, what: m.what, song: m.song).compassSheet() }
         .overlay(alignment: .bottom) {
             if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(t.ink)).foregroundStyle(t.panel).padding(.bottom, 24).transition(.opacity) }
@@ -444,31 +443,15 @@ struct ShareLinkSheet: View {
         withAnimation { note = m }
         Task { try? await Task.sleep(for: .seconds(2)); withAnimation { if note == m { note = nil } } }
     }
-    /// Each song as a 16-bit, 44.1 kHz WAV (a WAV already is copied as it is), named after the song; then Files.
-    private func saveWAV(_ I: Info) {
+    private func exportAll(_ I: Info) {
         Task {
-            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wav-" + UUID().uuidString, isDirectory: true)
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            var out: [URL] = [], used: Set<String> = []
+            var out: [URL] = []
             for (n, i) in I.items.enumerated() {
-                wavBusy = I.items.count == 1 ? "Making the WAV…" : "Making WAV \(n + 1) of \(I.items.count)…"
-                var src = LocalFiles.file(i.key)
-                if src == nil, let u = await lib.links([i.key])[i.key], let (tmp, _) = try? await URLSession.shared.download(from: u) {
-                    let f = dir.appendingPathComponent(UUID().uuidString + "." + (u.pathExtension.isEmpty ? "audio" : u.pathExtension))
-                    try? FileManager.default.moveItem(at: tmp, to: f); src = f
-                }
-                guard let f = src else { wavBusy = nil; err = "\(i.title) could not be downloaded. Please try again."; return }
-                var name = safeName(i.title).isEmpty ? "Untitled" : safeName(i.title), k = 2
-                while used.contains(name.lowercased()) { name = safeName(i.title) + " \(k)"; k += 1 }
-                used.insert(name.lowercased())
-                let dst = dir.appendingPathComponent(name + ".wav")
-                do {
-                    if f.pathExtension.lowercased() == "wav" { try FileManager.default.copyItem(at: f, to: dst) }
-                    else { _ = try await AudioConverter.convert(f, to: dst, fmt: "wav", q: "16-44", cancel: ConvertCancel(), progress: { _ in }) }
-                    out.append(dst)
-                } catch { wavBusy = nil; err = "\(i.title) could not be made into a WAV. Please try again."; return }
+                exportBusy = I.items.count == 1 ? "Preparing the file…" : "Preparing \(n + 1) of \(I.items.count)…"
+                guard let tr = lib.track(i.id), let u = await FileExport.song(tr) else { exportBusy = nil; err = "\(i.title) could not be downloaded. Please try again."; return }
+                out.append(u)
             }
-            wavBusy = nil; wavFiles = out; wavSave = !out.isEmpty
+            exportBusy = nil; exportFiles = out; exportOpen = !out.isEmpty
         }
     }
     private func copy(_ url: String, _ msg: String = "Link copied") { UIPasteboard.general.string = url; toast(msg) }
@@ -519,3 +502,21 @@ struct ShareLinkSheet: View {
     }
 }
 
+
+/// Export (owner, Dec 8): a song's own audio file, as it is (no conversion), named after the song, for iOS's share window.
+enum FileExport {
+    @MainActor static func song(_ tr: Track) async -> URL? {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("export-" + UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = safeName(tr.title).isEmpty ? "Untitled" : safeName(tr.title)
+        // a file on this iPhone (without an account, or kept here): a copy of it
+        if let f = LocalFiles.file(tr.fileKey) {
+            let out = dir.appendingPathComponent(name + "." + (f.pathExtension.isEmpty ? tr.ext : f.pathExtension))
+            return (try? FileManager.default.copyItem(at: f, to: out)) != nil ? out : nil
+        }
+        // the original file, never the streaming copy
+        guard let u = await Library.shared.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { return nil }
+        let out = dir.appendingPathComponent(name + "." + tr.ext)
+        return (try? FileManager.default.moveItem(at: tmp, to: out)) != nil ? out : nil
+    }
+}

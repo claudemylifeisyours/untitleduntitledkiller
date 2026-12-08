@@ -10,6 +10,7 @@ struct SongsList: View {
     @Environment(\.theme) private var t
     @AppStorage("lib.songsTab") private var tab = "undes"
     @State private var menuFor: Track?
+    @State private var exportURL: URL? // a song held: Export (owner, Dec 8)
     /// Undesignated's song folders (desktop ud-dirs, owner, Dec 7): nil shows every Undesignated song.
     @State private var folder: String?
     @State private var naming: (id: String?, name: String)?
@@ -80,6 +81,7 @@ struct SongsList: View {
                     .contextMenu {
                         Button { Player.shared.play([Offline.item(tr, in: home(tr), art: nil)]) } label: { Label("Play", systemImage: "play.fill") }
                         Button { Player.shared.addToQueue([Offline.item(tr, in: home(tr), art: nil)]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+                        Button { Task { exportURL = await FileExport.song(tr) } } label: { Label("Export", systemImage: "square.and.arrow.up.on.square") }
                         if !lib.guest {
                             Button { Task { try? await lib.songToProject(tr, from: home(tr)) } } label: { Label("Make it a project", systemImage: "square.stack.3d.up") }
                         }
@@ -93,6 +95,7 @@ struct SongsList: View {
             }
         }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: home(tr), art: nil).compassSheet().menuDetents() }
+        .sheet(item: $exportURL) { u in ShareSheet(items: [u]) }
         .alert(naming?.id == nil ? "New folder" : "Rename folder", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
             TextField("Name", text: Binding(get: { naming?.name ?? "" }, set: { naming?.name = $0 }))
             Button(naming?.id == nil ? "Create" : "Save") {
