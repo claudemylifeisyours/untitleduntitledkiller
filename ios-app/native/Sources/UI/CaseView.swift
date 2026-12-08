@@ -12,10 +12,9 @@ struct AlbumArt3D: View {
         return LinearGradient(colors: [Color(hue: h, saturation: 0.45, brightness: 1), Color(hue: (h + 0.06).truncatingRemainder(dividingBy: 1), saturation: 0.75, brightness: 0.95)],
                               startPoint: .topLeading, endPoint: .bottomTrailing)
     }
-    /// A saved case that a card (or the player) does not use: a CD from an older export with no edge lines, and on a
-    /// Library card any saved vinyl (the sleeve made from the cover stands in).
+    /// A saved case that a card (or the player) does not use: a CD from an older export with no edge lines (the case
+    /// made from the cover stands in).
     static func skipSaved(_ s: SCNScene, _ f: CaseModels.Fmt, still: Bool, ignoreFlat: Bool) -> Bool {
-        if still && f == .vinyl { return true }
         return (still || ignoreFlat) && f == .cd && !hasLines(s.rootNode)
     }
     static func hasLines(_ n: SCNNode) -> Bool {
@@ -122,9 +121,7 @@ struct AlbumArt3D: View {
             // a Library card's vinyl: the saved one, or one made from the cover art (owner: no CD in its place; cards show
             // only the front, so a made sleeve is all a card needs)
             if still && shownFmt == .vinyl {
-                // always the made sleeve on a card (owner, Dec 8: saved vinyls showed half a cover pushed to the right,
-                // "whatever the hell this is"): a card shows only the front, and the made one has a known shape
-                sc = await CaseModels.shared.made(ref, .vinyl, art: art) ?? sc
+                if sc == nil { sc = await CaseModels.shared.made(ref, .vinyl, art: art) }
                 scene = sc; return
             }
             // a Library card's CD from an older export (no edge lines): its clear lid takes the frame with it and leaves a grey
@@ -329,7 +326,10 @@ struct CaseView: UIViewRepresentable {
                 return c
             }
             let width: (SCNNode) -> Float = { n in let (lo, hi) = n.boundingBox; return (hi.x - lo.x) * (hi.y - lo.y) }
-            let guessRec = parts.count >= 2 ? parts.max { points($0) < points($1) } : nil
+            // a round disc has many points; a case made from the cover has only boxes and planes (24 and 4 points) and
+            // no disc, and its tray was taken for the record: hidden and slid, it left half a cover on the card
+            // (owner, Dec 8: "it's CD that's doing the glitch")
+            let guessRec = parts.count >= 2 ? parts.max { points($0) < points($1) }.flatMap { points($0) > 64 ? $0 : nil } : nil
             guard let rec = named("Record") ?? named("Side A")?.parent ?? guessRec else { return }
             // the jacket is guessed from the parts other than the record found (a named record that was not the part with
             // the most points left the jacket guess on the record itself, so no pose was set and the record stayed in front)
