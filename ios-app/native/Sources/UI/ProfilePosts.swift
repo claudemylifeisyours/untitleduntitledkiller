@@ -8,6 +8,8 @@ import SwiftUI
 struct ProfilePosts: View {
     var handle: String
     var isMe: Bool
+    /// Goes up on the profile's pull-to-refresh, so the posts load again too.
+    var refresh = 0
     @Environment(\.theme) private var t
     @State private var posts: [FeedPost] = []
     @State private var next: String?
@@ -43,7 +45,7 @@ struct ProfilePosts: View {
             }
             if loading && !posts.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(12) }
         }
-        .task(id: handle) { await reload() }
+        .task(id: handle + "|" + String(refresh)) { await reload() }
         .sheet(isPresented: $composing) { FeedComposer(onPosted: { p in posts.insert(p, at: posts.firstIndex { !$0.pinned } ?? posts.count) }).compassSheet() }
         .sheet(item: $thread) { r in PostThreadView(id: r.id, changed: update).compassSheet() }
     }

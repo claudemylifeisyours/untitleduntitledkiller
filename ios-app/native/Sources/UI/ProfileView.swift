@@ -563,6 +563,7 @@ struct ProfileView: View {
     @State private var followsYou = false
     @State private var followBusy = false
     @State private var followError: String?
+    @State private var postsTick = 0
     @State private var otherTiles: [DigitalTile] = []
     @State private var otherNext: String?
     @State private var otherHidden = false
@@ -617,7 +618,7 @@ struct ProfileView: View {
                                 Text(e).font(.compass(14)).foregroundStyle(t.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             }
                             if !details(p).isEmpty { detailsList(p) }
-                            ProfilePosts(handle: p.handle ?? "", isMe: isMe).padding(.top, 6)
+                            ProfilePosts(handle: p.handle ?? "", isMe: isMe, refresh: postsTick).padding(.top, 6)
                         } else {
                             digitalLibrary(p)
                         }
@@ -625,7 +626,7 @@ struct ProfileView: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 30)
             }
-            .refreshable { await reload() }
+            .refreshable { await reload(); postsTick += 1 }
             .scrollContentBackground(.hidden)
             .navigationTitle(isMe ? "Profile" : (profile?.handle).map { "@" + $0 } ?? "Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
