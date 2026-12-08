@@ -564,6 +564,7 @@ struct ProfileView: View {
     @State private var followBusy = false
     @State private var followError: String?
     @State private var postsTick = 0
+    @State private var confirmUnfollow = false
     @State private var otherTiles: [DigitalTile] = []
     @State private var otherNext: String?
     @State private var otherHidden = false
@@ -815,27 +816,36 @@ struct ProfileView: View {
     private func followKey(_ h: String) -> some View {
         let on = followState != nil
         return Button {
-            followBusy = true; followError = nil
-            Task {
-                defer { followBusy = false }
-                let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
-                do {
-                    let j = try await API.json("/v1/follow/" + enc, method: on ? "DELETE" : "POST", body: on ? nil : [String: Any]())
-                    let was = followState
-                    followState = j["following"] as? String
-                    Haptic.tick()
-                    if var o = other {
-                        if was != "ok" && followState == "ok" { o.counts.followers += 1 } else if was == "ok" && followState != "ok" { o.counts.followers = max(0, o.counts.followers - 1) }
-                        other = o
-                    }
-                } catch { followError = FeedAPI.message(error, fallback: "That did not go through. Please try again.") }
-            }
+            if followState == "ok" { confirmUnfollow = true } else { follow(h) }
         } label: {
             Text(followState == "ok" ? "Following" : followState == "pending" ? "Requested" : followsYou ? "Follow back" : "Follow")
                 .font(.compass(17, .heavy)).frame(maxWidth: .infinity, minHeight: 46)
         }
         .buttonStyle(.silver).disabled(followBusy).opacity(followBusy ? 0.6 : 1)
         .accessibilityHint(on ? "Tap to unfollow" : "")
+        .confirmationDialog("Unfollow @" + h + "?", isPresented: $confirmUnfollow, titleVisibility: .visible) {
+            Button("Unfollow", role: .destructive) { follow(h) }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func follow(_ h: String) {
+        let on = followState != nil
+        followBusy = true; followError = nil
+        Task {
+            defer { followBusy = false }
+            let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
+            do {
+                let j = try await API.json("/v1/follow/" + enc, method: on ? "DELETE" : "POST", body: on ? nil : [String: Any]())
+                let was = followState
+                followState = j["following"] as? String
+                Haptic.tick()
+                if var o = other {
+                    if was != "ok" && followState == "ok" { o.counts.followers += 1 } else if was == "ok" && followState != "ok" { o.counts.followers = max(0, o.counts.followers - 1) }
+                    other = o
+                }
+            } catch { followError = FeedAPI.message(error, fallback: "That did not go through. Please try again.") }
+        }
     }
 
     // MARK: loading

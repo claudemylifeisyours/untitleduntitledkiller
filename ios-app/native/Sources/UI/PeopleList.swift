@@ -48,6 +48,7 @@ struct PeopleList: View {
     @State private var error: String?
     @State private var busy: Set<String> = []
     @State private var open: Open?
+    @State private var unfollowing: Person?
 
     var body: some View {
         CompassSheet {
@@ -74,6 +75,12 @@ struct PeopleList: View {
         }
         .task(id: kind) { await load(more: false) }
         .sheet(item: $open) { o in ProfileView(handle: o.handle).compassSheet() }
+        .confirmationDialog("Unfollow @" + (unfollowing?.handle ?? "") + "?",
+                            isPresented: Binding(get: { unfollowing != nil }, set: { if !$0 { unfollowing = nil } }),
+                            titleVisibility: .visible, presenting: unfollowing) { p in
+            Button("Unfollow", role: .destructive) { Task { await toggle(p) } }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     private func row(_ p: Person) -> some View {
@@ -99,7 +106,7 @@ struct PeopleList: View {
 
     private func followKey(_ p: Person) -> some View {
         let label: String = p.following == "ok" ? "Following" : p.following == "pending" ? "Requested" : p.followsYou ? "Follow back" : "Follow"
-        return Button { Task { await toggle(p) } } label: {
+        return Button { if p.following == "ok" { unfollowing = p } else { Task { await toggle(p) } } } label: {
             Text(label).font(.compass(15, .bold)).padding(.horizontal, 12).frame(minHeight: 36)
         }
         .buttonStyle(.key).disabled(busy.contains(p.id)).opacity(busy.contains(p.id) ? 0.6 : 1)
