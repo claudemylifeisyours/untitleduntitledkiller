@@ -20870,6 +20870,7 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
       if (!srcs[k] && !(await DB.get(k))) { const f = await C.get(k).catch(() => null); if (f && f.ok) { const b = new Blob([f.data], { type: f.type }); await DB.put(k, b); srcs[k] = URL.createObjectURL(b); } else webDlWant(k); }
       if (c.logo && c.logo !== k) { DB.del(c.logo); Reflect.deleteProperty(srcs, c.logo); } c.logo = k; return true; }
     case 'deleteProject': trashProject(c); return true; /* Recently deleted, like the app's own Delete */
+    case 'trashTrack': { if (!t) return false; trashTrack(t); return true; } /* Delete song from the phone/web: out of every project + Undesignated, to Recently deleted (same as the app's Delete song) */
     case 'addTrack': { const x = o.track || {}; if (!x.id) return false; let tr = trk(x.id);
       if (!tr) { const h = hash((x.title || '') + x.id); tr = { id: x.id, title: x.title || 'Untitled', artist: x.artist || '', features: [], featInTitle: false, status: 'demo', bpm: 0, key: '', dur: x.dur || 180, h1: h % 360, h2: (h >> 3) % 360, tags: '', lyrics: '', added: x.added || Date.now(), file: true, versions: [], ver: x.id, ext: x.ext || 'mp3', size: x.size || 0 }; S.tracks.push(tr); }
       if (o.inst) { if (!c.tracks.includes(tr.id)) instMove(c, tr.id, 'inst'); } else if (!c.tracks.includes(tr.id)) c.tracks.push(tr.id); /* bh-instrumentals: Add instrumentals… on the web */

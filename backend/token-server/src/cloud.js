@@ -109,6 +109,7 @@ function cleanOp(x) {
     case 'projectToCutFolder': { const e = need('colId', 'folderId'); if (e) return e; if (x.name != null) { if (typeof x.name !== 'string') return 'Bad name'; o.name = x.name.trim().slice(0, 120); } return o; } // its songs into a folder, then the project is archived
     case 'undesToProject': return need('trackId', 'colId') || o; // an undesignated song onto a project's tracklist
     case 'undesRemove': return need('trackId') || o;
+    case 'trashTrack': return need('trackId') || o; /* Delete song everywhere: out of every project + Undesignated, to Recently deleted on the computer */
     case 'deleteVersion': return need('trackId', 'versionId') || (o.versionId === o.trackId ? 'The original can’t be deleted' : o);
     default: return 'Unknown change: ' + String(x.op).slice(0, 30);
   }
