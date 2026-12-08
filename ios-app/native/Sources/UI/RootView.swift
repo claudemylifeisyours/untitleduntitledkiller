@@ -1,5 +1,6 @@
 import SwiftUI
 import ImageIO
+import UniformTypeIdentifiers
 
 /// The app: the Library (no tab bar: owner removed the Library and Messages deck; Messages opens from the top bar),
 /// the player island at the bottom, the Music Player (the only playback screen) that swipes down into the island,
@@ -21,6 +22,9 @@ struct RootView: View {
     /// The page behind the player fades back in as the player is pulled down (typed out: an Intel compiler found `/` ambiguous).
     private var backdropFade: Double { let d: CGFloat = max(0, drag); return Double(1 - min(1, d / 400)) }
     @State private var blades = false
+    @ObservedObject private var openPage = OpenPage.shared
+    /// Add track on a project page: the Files picker.
+    @State private var addingFiles = false
     @State private var side = false
     @State private var sheet: AddSheet?
     @State private var hasSong = false
@@ -28,7 +32,7 @@ struct RootView: View {
     /// The Music Player's album art on screen, and whether the current drag started on it (it turns the 3D case then).
     @State private var artFrame: CGRect = .zero
     @State private var dragFromArt: Bool?
-    enum AddSheet: String, Identifiable { case importSong, importAlbum, convert, newProject, newFolder; var id: String { rawValue } }
+    enum AddSheet: String, Identifiable { case importSong, importAlbum, convert, newProject, newFolder, addTrack; var id: String { rawValue } }
 
     var body: some View {
         GeometryReader { geo in
@@ -37,7 +41,8 @@ struct RootView: View {
                 LibraryView(openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }, openMessages: { messages = true })
                 .safeAreaInset(edge: .bottom) { Color.clear.frame(height: hasSong ? 182 : 106) } // the page scrolls on until its last title stands clear above the + key and the island (owner: the last card's title was under the + key)
 
-                // the + key: the only thing the island moves (it sits right above it)
+                // the + key: the only thing the island moves (it sits right above it). None on an album page (owner, Dec 8).
+                if !openPage.album {
                 Button { withAnimation(.spring(duration: 0.4, bounce: 0.35)) { blades.toggle() } } label: {
                     Image(systemName: "plus").font(.system(size: 26, weight: .medium)).rotationEffect(.degrees(blades ? 45 : 0))
                 }
@@ -45,18 +50,19 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18)
                 .padding(.bottom, hasSong ? 88 : 16)
                 .zIndex(3)
+                }
 
                 if blades {
                     // the dim covers the whole screen, edge to edge (owner: the bottom strip stayed undimmed); only the
                     // keys sit above the + key
                     Backdrop().onTapGesture { withAnimation(.spring(duration: 0.3)) { blades = false } }.transition(.opacity).zIndex(2)
-                    Blades(close: { withAnimation(.spring(duration: 0.3)) { blades = false } }, pick: { s in
+                    Blades(project: openPage.project != nil, close: { withAnimation(.spring(duration: 0.3)) { blades = false } }, pick: { s in
                         blades = false
                         // Project: made at once as "Untitled project" and opened; name it, add songs and a cover on its page
                         // (owner, Dec 8: "project creation needs to be this simple")
                         if s == .newProject {
                             Task { if let id = try? await library.newProject(name: "Untitled project") { NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.col(id)) } }
-                        } else { sheet = s }
+                        } else if s == .addTrack { addingFiles = true } else { sheet = s }
                     })
                         .padding(.bottom, hasSong ? 158 : 86).zIndex(2)
                 }
@@ -118,12 +124,17 @@ struct RootView: View {
                 switch s {
                 case .importSong: ImportSheet()
                 case .importAlbum: ImportAlbumSheet()
-                case .convert: ConvertView()
+                case .convert: ConvertView(into: openPage.project)
+                case .addTrack: EmptyView()
                 case .newProject: NewProjectSheet()
                 case .newFolder: NewFolderSheet()
                 }
             }.compassSheet()
         }
+        .fileImporter(isPresented: $addingFiles, allowedContentTypes: [.audio, .movie], allowsMultipleSelection: true) { r in
+            if case .success(let urls) = r, let c = openPage.project { openPage.add(urls, to: c) }
+        }
+        .onChange(of: openPage.ref) { _, _ in blades = false }
         .fullScreenCover(isPresented: $messages) { MessagesView(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows behind while swiping Messages away
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $station) { StationView(close: { station = false }) } // the games console, landscape
@@ -603,6 +614,8 @@ final class CoverCache: @unchecked Sendable {
 /// The + menu: blades rising straight up from the key (no tilt, no panels; owner), like a stack in the Mac's Dock.
 /// Import Audio, Import Album, Convert, then Project and Folder. Record lives in each project.
 struct Blades: View {
+    /// On a project page: only Add track and Convert, both into that project (owner, Dec 8).
+    var project = false
     var close: () -> Void
     var pick: (RootView.AddSheet) -> Void
     @EnvironmentObject private var mode: AppMode
@@ -612,10 +625,15 @@ struct Blades: View {
         ZStack(alignment: .bottomTrailing) {
             Color.clear
             VStack(alignment: .trailing, spacing: 14) {
+                if project {
+                    blade("Add track", "square.and.arrow.down", .addTrack, 1)
+                    blade("Convert", "arrow.triangle.2.circlepath", .convert, 0)
+                } else {
                 blade("Import Audio", "square.and.arrow.down", .importSong, 4)
                 blade("Import Album", "square.stack.3d.down.right", .importAlbum, 3) // the quick way to an album, no project (owner)
-                blade("Convert", "link", .convert, 2)
-                if mode.projects { // a listener has no projects (owner)
+                blade("Convert", "arrow.triangle.2.circlepath", .convert, 2)
+                }
+                if mode.projects && !project { // a listener has no projects (owner)
                     Spacer().frame(height: 6)
                     blade("Project", "plus.square.on.square", .newProject, 1)
                     blade("Folder", "folder.badge.plus", .newFolder, 0)

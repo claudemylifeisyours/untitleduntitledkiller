@@ -13,6 +13,9 @@ import UniformTypeIdentifiers
 /// iOS can write M4A (AAC), WAV, FLAC and AIFF itself, so those are offered here; the note under the menus says where
 /// the other three are made. Quality choices are the web app's for each format.
 struct ConvertView: View {
+    /// Opened from a project page's + key: every song goes into that project (owner, Dec 8), no other choice.
+    var into: Col? = nil
+    init(into: Col? = nil) { self.into = into }
     @ObservedObject private var store = ThemeStore.shared
     @StateObject private var job = ConvertJob()
     @Environment(\.dismiss) private var dismiss
@@ -36,11 +39,11 @@ struct ConvertView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                Text("Change any audio or video file to an audio format. Each song goes to " + Library.convertedName + " in your Library.")
+                Text("Change any audio or video file to an audio format. Each song goes to " + (into?.name ?? Library.convertedName) + (into == nil ? " in your Library." : "."))
                     .font(.compass(15)).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
                 pickRow
                 settings
-                projectRow
+                if into == nil { projectRow }
                 if !job.items.isEmpty { fileList }
                 if let msg = job.message { Text(msg).font(.compass(15, .bold)).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true) }
                 actions
@@ -55,6 +58,7 @@ struct ConvertView: View {
         .tint(t.accent)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(job.busy)
+        .onAppear { if let c = into { job.into = (c.id, c.name) } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie, .audiovisualContent], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { job.add(urls) }
         }
@@ -256,6 +260,10 @@ struct ConvertView: View {
     @Published var toNew = false
     @Published var newSpec = Library.NewProjectSpec()
     private var madeId: String?
+    /// The project page's own project, when Convert was opened there.
+    var into: (id: String, name: String)?
+    /// Where this run's songs went, for the messages.
+    private var destName: String { into?.name ?? (toNew ? (madeName ?? Library.convertedName) : Library.convertedName) }
     private var madeName: String?
 
     @Published var items: [Item] = []
@@ -299,7 +307,7 @@ struct ConvertView: View {
                     let folder = try await target()
                     _ = try await Library.shared.addSong(file: dst, title: base.isEmpty ? name : base, artist: "", dur: dur, to: folder, place: "tracks", reload: false)
                     items[i].state = .done; n += 1
-                    remember(ConvertHistory.Entry(file: name, title: (base.isEmpty ? name : base) + "." + fmt, where_: toNew ? (madeName ?? Library.convertedName) : Library.convertedName, fmt: fmt))
+                    remember(ConvertHistory.Entry(file: name, title: (base.isEmpty ? name : base) + "." + fmt, where_: destName, fmt: fmt))
                     try? FileManager.default.removeItem(at: src)
                 } catch {
                     if f.on || error is CancellationError { items[i].state = .waiting; stopped = true; try? FileManager.default.removeItem(at: dst); break }
@@ -310,7 +318,7 @@ struct ConvertView: View {
             if n > 0 { await Library.shared.load() }
             busy = false
             message = stopped ? "Conversion cancelled." : n == 0 ? "Nothing was converted."
-                : n == 1 ? "Converted 1 file. It is in " + Library.convertedName + "." : "Converted \(n) files. They are in " + Library.convertedName + "."
+                : n == 1 ? "Converted 1 file. It is in " + destName + "." : "Converted \(n) files. They are in " + destName + "."
         }
     }
 
@@ -320,6 +328,7 @@ struct ConvertView: View {
 
     /// Where this run's songs go: the new project (made once, with the first song), or Converted by Compass.
     private func target() async throws -> String {
+        if let i = into { return i.id }
         guard toNew else { return try await convertedFolder() }
         if let id = madeId { return id }
         let n = newSpec.name.trimmingCharacters(in: .whitespaces)

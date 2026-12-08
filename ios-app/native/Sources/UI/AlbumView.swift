@@ -9,6 +9,7 @@ struct AlbumView: View {
     var ref: AlbumRef
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
+    @ObservedObject private var openPage = OpenPage.shared
     // Player is not observed here (its time ticks four times a second): the playing song's id is kept in playingId.
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
@@ -22,9 +23,6 @@ struct AlbumView: View {
     /// The project's name while it is typed on the page (tap the name; owner, Dec 8).
     @State private var titleEdit: String?
     @FocusState private var titleFocus: Bool
-    /// Add tracks: the Files picker, then each file uploaded into this project.
-    @State private var adding = false
-    @State private var addBusy: String?
     /// Search in this page's songs (owner, Dec 7: next to the record key).
     @State private var findOpen = false
     @State private var find = ""
@@ -126,7 +124,8 @@ struct AlbumView: View {
                             .onTapGesture { if let c = col, isProject(c) { titleEdit = c.name; titleFocus = true } }
                             .accessibilityHint(col.map(isProject) == true ? "Tap to rename" : "")
                     }
-                    Text(([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ")).font(.compass(15, .bold)).foregroundStyle(t.ink3)
+                    // while the + key's Add track uploads into this project: its progress in place of the line
+                    Text((openPage.project?.id == col?.id ? openPage.adding : nil) ?? ([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ")).font(.compass(15, .bold)).foregroundStyle(t.ink3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
 
@@ -184,22 +183,6 @@ struct AlbumView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
 
-                // Add tracks (owner, Dec 8, after the reference): pick audio in Files; each goes into this project
-                if let c = col, isProject(c) {
-                    Button { adding = true } label: {
-                        HStack(spacing: 8) {
-                            if addBusy != nil { ProgressView().controlSize(.small) } else { Image(systemName: "plus").font(.system(size: 16, weight: .bold)) }
-                            Text(addBusy ?? "Add tracks").font(.compass(17, .bold))
-                        }
-                        .frame(maxWidth: .infinity).frame(height: 50)
-                    }
-                    .buttonStyle(.plain).compassSurface(Capsule(), theme: t, fill: t.panel)
-                    .disabled(addBusy != nil)
-                    .padding(.horizontal, 20).padding(.top, 18)
-                    .fileImporter(isPresented: $adding, allowedContentTypes: [.audio, .movie], allowsMultipleSelection: true) { r in
-                        if case .success(let urls) = r { addTracks(urls, to: c) }
-                    }
-                }
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
                 // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
@@ -217,7 +200,7 @@ struct AlbumView: View {
                 if let c = col, isProject(c) { drawers(c) }
                 if rowsReady, rows.isEmpty, let c = col {
                     let kind = isProject(c) ? "project" : "album"
-                    Text(lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
+                    Text(isProject(c) ? "No songs yet. Add them with the + key." : lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
             }.padding(.bottom, 150) // the last song stays clear of the + key and the mini player
         }.onAppear { scroller = proxy } }
         .scrollDisabled(listDragging)
@@ -244,6 +227,9 @@ struct AlbumView: View {
 
     var body: some View {
         page
+        // the + key follows the page (owner, Dec 8): Add track and Convert on a project, none on an album
+        .onAppear { OpenPage.shared.ref = ref }
+        .onDisappear { if OpenPage.shared.ref == ref { OpenPage.shared.ref = nil } }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art, demoMore: demoMore).compassSheet().menuDetents() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openMenu)) { n in // screenshots only
             demoMore = n.object as? Bool ?? false; menuFor = col?.tracks.first.flatMap { lib.track($0) } }
@@ -345,25 +331,6 @@ struct AlbumView: View {
         let n = (titleEdit ?? "").trimmingCharacters(in: .whitespaces)
         titleEdit = nil; titleFocus = false
         if !n.isEmpty, n != c.name { Task { await lib.apply(["op": "renameProject", "colId": c.id, "name": n]) } }
-    }
-
-    /// Each picked file becomes a song at the end of this project's tracklist (a video gives its audio), named after the file.
-    private func addTracks(_ urls: [URL], to c: Col) {
-        Task {
-            var failed = 0
-            for (i, u) in urls.enumerated() {
-                addBusy = urls.count == 1 ? (lib.guest ? "Saving…" : "Uploading…") : "Adding \(i + 1) of \(urls.count)…"
-                do {
-                    var f = try ImportedFile.copy(u)
-                    if UTType(filenameExtension: f.pathExtension)?.conforms(to: .movie) == true { f = try await AudioOnly.extract(f) }
-                    let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
-                    _ = try await lib.addSong(file: f, title: u.deletingPathExtension().lastPathComponent, artist: c.artistLine, dur: d, to: c.id, reload: false)
-                } catch { failed += 1 }
-            }
-            await lib.load()
-            addBusy = nil
-            if failed > 0 { addBusy = failed == 1 ? "One file could not be added." : "\(failed) files could not be added."; try? await Task.sleep(for: .seconds(3)); addBusy = nil }
-        }
     }
 
     // MARK: discs (the desktop's discGroups): a project with two or more discs shows each under its own heading; songs keep
@@ -678,5 +645,44 @@ private struct DiscDrag: ViewModifier {
                     drop(String(s.dropFirst(5))); over = nil; return true
                 } isTargeted: { t in if t { over = id } else if over == id { over = nil } }
         } else { content }
+    }
+}
+
+/// The project or album page on screen, for the + key (RootView).
+@MainActor final class OpenPage: ObservableObject {
+    static let shared = OpenPage()
+    @Published var ref: AlbumRef?
+    /// The project on screen, if the page is a project's (not a digital or local album, nor Converted by Compass).
+    var project: Col? {
+        guard case .col(let id)? = ref, let c = Library.shared.col(id), !c.isLocalAlbum, !c.isFolder, c.archived != true, c.name != Library.convertedName else { return nil }
+        return c
+    }
+    /// An album page (digital or local): no + key at all.
+    var album: Bool {
+        switch ref {
+        case .owned?: return true
+        case .col(let id)?: return Library.shared.col(id)?.isLocalAlbum == true
+        default: return false
+        }
+    }
+    /// Each file becomes a song at the end of the project's tracklist (a video gives its audio), named after the file.
+    @Published var adding: String?
+    func add(_ urls: [URL], to c: Col) {
+        let lib = Library.shared
+        Task {
+            var failed = 0
+            for (i, u) in urls.enumerated() {
+                adding = urls.count == 1 ? (lib.guest ? "Saving…" : "Uploading…") : "Adding \(i + 1) of \(urls.count)…"
+                do {
+                    var f = try ImportedFile.copy(u)
+                    if UTType(filenameExtension: f.pathExtension)?.conforms(to: .movie) == true { f = try await AudioOnly.extract(f) }
+                    let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
+                    _ = try await lib.addSong(file: f, title: u.deletingPathExtension().lastPathComponent, artist: c.artistLine, dur: d, to: c.id, reload: false)
+                } catch { failed += 1 }
+            }
+            await lib.load()
+            adding = failed == 0 ? nil : failed == 1 ? "One file could not be added." : "\(failed) files could not be added."
+            if failed > 0 { try? await Task.sleep(for: .seconds(4)); adding = nil }
+        }
     }
 }
