@@ -712,18 +712,18 @@ struct FolderView: View {
                     // folders inside this one (desktop nested folders): open like any folder
                     ForEach(items.filter(\.isFolder)) { f in
                         FolderItemCard(kind: .projects(f)).contentShape(Rectangle()).onTapGesture { open(.folder(f.id)) }
-                            .contextMenu { Button { menu = .folder(f.id) } label: { Label("More…", systemImage: "ellipsis.circle") } }
+                            // the same small menu as on the Library shelf
+                            .contextMenu { QuickMenuItems(sections: QuickMenu.sections(.folder(f.id), lib: lib) { k in ask = QuickAsk(kind: k, ref: .folder(f.id)) }) }
                     }
                     // album folders: the digital albums in it (owned copies, kept as o:<release>)
                     ForEach(ownedItems) { o in
                         OwnedCard(o: o).contentShape(Rectangle()).onTapGesture { open(.owned(o)) }
+                            // the shelf's small menu, and Remove from folder
                             .contextMenu {
-                                Button { open(.owned(o)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
-                                Button { PlayActions.play(owned: o) } label: { Label("Play", systemImage: "play.fill") }
-                                Button { Player.shared.addToQueue(PlayActions.items(owned: o)) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
-                                Divider()
-                                Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": "o:" + o.release]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
-                                Button { menu = .owned(o) } label: { Label("More…", systemImage: "ellipsis.circle") }
+                                QuickMenuItems(sections: QuickMenu.sections(.owned(o), lib: lib) { k in ask = QuickAsk(kind: k, ref: .owned(o)) })
+                                Section {
+                                    Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": "o:" + o.release]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
+                                }
                             }
                     }
                     ForEach(items.filter { !$0.isFolder }) { c in
@@ -752,7 +752,7 @@ struct FolderView: View {
         if !n.isEmpty, let f = lib.col(id), n != f.name { Task { await lib.apply(["op": "renameFolder", "folderId": id, "name": n]) } }
     }
     /// A held project card's menu. In a folder of your own: the same small menu as on the Library shelf (owner, Dec 8:
-    /// simpler). In Archived and Collaborations (not folders of their own): Open, Play, Restore or Archive, More….
+    /// simpler). In Archived and Collaborations (not folders of their own): Open, Play, Restore or Archive, More options.
     @ViewBuilder private func colMenu(_ c: Col) -> some View {
         if virtual {
             Button { open(.col(c.id)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
@@ -767,7 +767,7 @@ struct FolderView: View {
                 Button { Task { await lib.apply(["op": "moveOutOfFolder", "colId": c.id]) } } label: { Label("Remove from folder", systemImage: "folder.badge.minus") }
                 Button { Task { await lib.apply(["op": "archiveProject", "colId": c.id, "on": true]) } } label: { Label("Archive", systemImage: "archivebox") }
             }
-            Button { menu = .col(c.id) } label: { Label("More…", systemImage: "ellipsis.circle") }
+            Button { menu = .col(c.id) } label: { Label("More options", systemImage: "ellipsis.circle") }
         } else {
             QuickMenuItems(sections: QuickMenu.sections(.col(c.id), lib: lib) { k in ask = QuickAsk(kind: k, ref: .col(c.id)) })
         }
