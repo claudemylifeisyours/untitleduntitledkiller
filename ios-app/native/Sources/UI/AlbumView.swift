@@ -121,7 +121,7 @@ struct AlbumView: View {
                     } else {
                         (Text(title) + (isVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 25)) : Text("")))
                             .font(.compass(25, .heavy)).multilineTextAlignment(.leading)
-                            .onTapGesture { if let c = col, isProject(c) { titleEdit = c.name; titleFocus = true } }
+                            .onTapGesture { if let c = col, isProject(c) { titleEdit = c.name; DispatchQueue.main.async { titleFocus = true } } }
                             .accessibilityHint(col.map(isProject) == true ? "Tap to rename" : "")
                     }
                     // while the + key's Add track uploads into this project: its progress in place of the line
@@ -141,7 +141,7 @@ struct AlbumView: View {
                         .padding(.horizontal, 20).padding(.top, 16)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                if find.isEmpty { songList.padding(.top, 16) } else {
+                if find.isEmpty { songList.padding(.top, 16).dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: col) } } else {
                     // while searching: one list of the matching songs (discs set aside); a tap plays from that song
                     let hits = rows.filter { Search.hit(find, $0.title, $0.track?.artist ?? "") }
                     if hits.isEmpty { Text("No songs match “\(find)”.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
@@ -150,7 +150,8 @@ struct AlbumView: View {
                 if let c = col, isProject(c) { drawers(c) }
                 if rowsReady, rows.isEmpty, let c = col {
                     let kind = isProject(c) ? "project" : "album"
-                    Text(isProject(c) ? "No songs yet. Add them with the + key." : lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
+                    Text(isProject(c) ? "No songs yet. Add them with the + key." : lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30)
+                        .dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: c) } }
             }.padding(.bottom, 150) // the last song stays clear of the + key and the mini player
         }.onAppear { scroller = proxy } }
         .scrollDisabled(listDragging)
@@ -425,7 +426,6 @@ struct AlbumView: View {
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
                   lit: lit)
-        .dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: c) }
     }
 
     private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {

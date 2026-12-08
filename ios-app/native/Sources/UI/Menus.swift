@@ -180,7 +180,7 @@ struct TrackMenu: View {
                     } else {
                         Text(tr.title).font(.compass(18, .bold)).lineLimit(3)
                             .contentShape(Rectangle())
-                            .onTapGesture { name = tr.title; editingTitle = true; titleFocus = true }
+                            .onTapGesture { name = tr.title; editingTitle = true; DispatchQueue.main.async { titleFocus = true } }
                             .accessibilityAddTraits(.isButton).accessibilityHint("Rename")
                     }
                     if !(tr.artist.isEmpty && (col?.artistLine ?? "").isEmpty) {

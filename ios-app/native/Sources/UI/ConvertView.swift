@@ -244,7 +244,7 @@ struct ConvertView: View {
         dismiss()
     }
     private func clearHistory() {
-        history = ConvertHistory.put([])
+        history = ConvertHistory.put(ConvertHistory.load().filter(\.pin)) // entries pinned before stay
     }
 }
 

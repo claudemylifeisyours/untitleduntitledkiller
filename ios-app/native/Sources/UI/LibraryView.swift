@@ -641,7 +641,7 @@ struct FolderView: View {
                         Button("Done") { saveTitle() }.buttonStyle(.key)
                     } else {
                         Text(pageTitle).font(.compass(24, .bold)).lineLimit(2).minimumScaleFactor(0.8)
-                            .onTapGesture { if !virtual, let f = lib.col(id) { titleEdit = f.name; titleFocus = true } }
+                            .onTapGesture { if !virtual, let f = lib.col(id) { titleEdit = f.name; DispatchQueue.main.async { titleFocus = true } } }
                             .accessibilityHint(virtual ? "" : "Tap to rename")
                         Spacer()
                         // search in this folder (owner, Dec 7: "a search button in the song folder")
