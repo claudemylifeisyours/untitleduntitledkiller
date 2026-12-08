@@ -444,7 +444,7 @@ struct EQCurve: View {
                 }
                 ForEach(0..<5, id: \.self) { i in
                     Circle().fill(off ? t.ink3 : t.ink).frame(width: 18, height: 18)
-                        .overlay(Circle().stroke(t.ground, lineWidth: 2))
+                        .overlay(Circle().stroke(t.bg, lineWidth: 2))
                         .position(x: Self.x(EditorFX.freqs[i], W), y: Self.y(off ? 0 : gains[i], H))
                     Text(EditorFX.labels[i]).font(.compass(11, .bold)).foregroundStyle(t.ink3)
                         .position(x: Self.x(EditorFX.freqs[i], W), y: H - 6)

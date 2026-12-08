@@ -217,14 +217,14 @@ struct TrackMenu: View {
         .sheet(isPresented: $snippet) { SnippetSheet(track: tr, col: col).compassSheet() }
         .sheet(isPresented: $moving) {
             CompassSheet {
-                MenuGroup(rows: placeRows + (lib.guest || col == nil ? [] : [MenuRow(sym: "arrow.right.square", title: "Another project…", chevron: true) {
+                MenuGroup(rows: placeRows + (lib.guest ? [] : [MenuRow(sym: "arrow.right.square", title: col == nil ? "To a project…" : "Another project…", chevron: true) {
                     moving = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { moveTo = true } }]), divider: !folderRows.isEmpty)
                 if !folderRows.isEmpty { MenuGroup(rows: folderRows, divider: false) }
             }.menuDetents()
         }
         .sheet(isPresented: $moveTo) { ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
-            guard let c = col else { return }
-            Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]); await lib.load(); dismiss() } }.compassSheet() }
+            // a song in no project (Songs › Undesignated) only goes onto the picked project's tracklist
+            Task { await lib.apply(["op": "addTrack", "colId": o.id, "track": trackPayload(tr)]); if let c = col { await lib.apply(["op": "removeTrack", "colId": c.id, "trackId": tr.id]) }; await lib.load(); dismiss() } }.compassSheet() }
     }
 
     /// Opens the song's DAW project on the account's computer (Compass Connect, as the phone web app).
@@ -297,7 +297,10 @@ struct TrackMenu: View {
             for d in discs where d.id != now {
                 r.append(MenuRow(sym: "opticaldisc", title: "Move to \(c.discLabel(d))") { go(["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": d.id]) })
             }
-        } else if !here.isEmpty {
+        } else if here.isEmpty {
+            // in none of this project's lists (Songs › Undesignated): onto its tracklist (owner, Dec 8)
+            r.append(MenuRow(sym: "list.number", title: "Move to the tracklist of \(c.name)") { go(["op": "addTrack", "colId": c.id, "track": trackPayload(tr)]) })
+        } else {
             if discs.isEmpty { r.append(MenuRow(sym: "list.number", title: "Move to the tracklist") { go(["op": outOp, "colId": c.id, "trackId": id, "to": "tracks"]) }) }
             for d in discs { r.append(MenuRow(sym: "opticaldisc", title: "Move to \(c.discLabel(d))") { go(["op": outOp, "colId": c.id, "trackId": id, "to": "tracks", "disc": d.id]) }) }
         }

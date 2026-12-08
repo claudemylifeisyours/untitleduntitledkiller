@@ -301,16 +301,37 @@ struct AlbumView: View {
                                     Button { Player.shared.playNext([items[i]]) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
                                     Button { Player.shared.addToQueue([items[i]]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
                                     Button { Task { exportURL = await FileExport.song(tr) } } label: { Label("Export", systemImage: "square.and.arrow.up.on.square") }
+                                    if !lib.guest {
+                                        Button { toTracklist(tr.id, from: f.0, in: c) } label: { Label("Move to the tracklist", systemImage: "list.number") }
+                                    }
                                     Divider()
                                     Button { menuFor = tr } label: { Label("More…", systemImage: "ellipsis.circle") }
                                 }
                                 .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .top)
+                                // drag a song up onto the tracklist to move it there (owner, Dec 8)
+                                .modifier(SongLift(on: !lib.guest, tag: "song:" + f.0 + ":" + tr.id, title: tr.title))
                             }
                         }
                     }.island(18)
                 }
             }.padding(.horizontal, 16).padding(.top, 22)
         }
+    }
+
+    /// A song from one of the project's folders goes up to the tracklist, at its end (owner, Dec 8: "move undesignated
+    /// tracks up to the playlist via dragging or sub menus").
+    private func toTracklist(_ id: String, from folder: String, in c: Col) {
+        let op: String = folder == "inst" ? "moveFromInst" : folder == "alt" ? "moveFromAlt" : "moveFromCuts"
+        Haptic.tick()
+        Task { await lib.apply(["op": op, "colId": c.id, "trackId": id, "to": "tracks"]) }
+    }
+    /// The tracklist takes a song dropped from the folders below it ("song:<folder>:<id>").
+    private func dropOnTracklist(_ items: [String], c: Col?) -> Bool {
+        guard let c, isProject(c), let s = items.first, s.hasPrefix("song:") else { return false }
+        let parts = s.split(separator: ":", maxSplits: 2).map(String.init)
+        guard parts.count == 3, !c.tracks.contains(parts[2]) else { return false }
+        toTracklist(parts[2], from: parts[1], in: c)
+        return true
     }
 
     /// An instrumental's tag: the song in this tracklist is scrolled to and lit; a song not in it plays (Cosmo's rule for
@@ -404,6 +425,7 @@ struct AlbumView: View {
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
                   lit: lit)
+        .dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: c) }
     }
 
     private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {
@@ -626,6 +648,18 @@ extension Notification.Name {
     guard let ref else { return }
     Haptic.tick()
     NotificationCenter.default.post(name: .compassOpenAlbum, object: ref)
+}
+
+/// A song in one of a project's folders that can be lifted and dropped on the tracklist (AlbumView.dropOnTracklist).
+private struct SongLift: ViewModifier {
+    var on: Bool
+    var tag: String
+    var title: String
+    func body(content: Content) -> some View {
+        if on {
+            content.draggable(tag) { Label(title, systemImage: "music.note").padding(10).background(.regularMaterial, in: Capsule()) }
+        } else { content }
+    }
 }
 
 /// A disc header that can be lifted and dropped on another disc header (AlbumView's disc order).
