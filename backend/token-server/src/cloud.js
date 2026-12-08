@@ -110,9 +110,48 @@ function cleanOp(x) {
     case 'undesToProject': return need('trackId', 'colId') || o; // an undesignated song onto a project's tracklist
     case 'undesRemove': return need('trackId') || o;
     case 'deleteVersion': return need('trackId', 'versionId') || (o.versionId === o.trackId ? 'The original can’t be deleted' : o);
+    /* the folder deck under a project's tracklist (c.deck.f, at most 6 pills), its own folders (c.drawer.folders) and songs filed in them (c.deckOf). See deckApply below. */
+    case 'setDeck': { const e = need('colId'); if (e) return e; if (!Array.isArray(x.f) || x.f.length > DECK_MAX || !x.f.every(i => typeof i === 'string' && DECKID.test(i))) return 'Bad folders'; o.f = [...new Set(x.f)]; return o; }
+    case 'newDeckFolder': case 'renameDeckFolder': { if (DECK_LOCKED.includes(x.folderId)) return DECK_LOCKED_MSG; const e = need('colId') || (DECKFID.test(x.folderId || '') ? (o.folderId = x.folderId, null) : 'Bad folderId') || named('name', 60); if (e) return e; return o.name ? o : 'A folder needs a name'; }
+    case 'deleteDeckFolder': { if (DECK_LOCKED.includes(x.folderId)) return DECK_LOCKED_MSG; return need('colId', 'folderId') || o; }
+    case 'moveToDeckFolder': { const e = need('colId', 'trackId'); if (e) return e; if (x.folderId == null) { o.folderId = null; return o; } if (typeof x.folderId !== 'string' || !DECKID.test(x.folderId)) return 'Bad folderId'; o.folderId = x.folderId; return o; }
     default: return 'Unknown change: ' + String(x.op).slice(0, 30);
   }
 }
+/* ===== the folder deck (docs/ports.md, Deck) ==========================================================================
+   c.deck = { f: [folder ids, at most 6], open: { id: true } }; no c.deck.f means DECK_DEFAULT. Locked folders (never renamed or deleted, only left off the row):
+   Undesignated (c.cuts), Instrumentals (c.inst), Alternates (c.alt), Demos and Videos. Any other id is a Content Drawer folder (c.drawer.folders [{id, name, p}]).
+   c.deckOf = { songId: folderId }: a song filed in Demos, Videos or a folder of your own. It also stays in c.cuts, so older clients still list it in Undesignated. */
+export const DECK_UN = '~m.tr.un', DECK_IN = '~m.tr.in', DECK_AL = '~m.tr.al', DECK_DE = '~m.tr.de', DECK_VI = '~m.tr.vi', DECK_MAX = 6;
+export const DECK_LOCKED = [DECK_UN, DECK_IN, DECK_AL, DECK_DE, DECK_VI], DECK_DEFAULT = [DECK_UN, DECK_IN, DECK_AL, DECK_DE, DECK_VI];
+const DECKID = /^(~m\.(tr|mt)\.[a-z]{2}|[A-Za-z0-9_-]{1,40})$/, DECKFID = /^[A-Za-z0-9_-]{1,24}$/; /* a drawer folder's own id is at most 24 characters (the desktop's drwClean) */
+const DECK_LOCKED_MSG = 'Undesignated, Instrumentals, Alternates, Demos and Videos can’t be renamed or deleted';
+/* apply a deck op to a project (c) of a library list; hasSong: the song is in the library. The same rules as the desktop's webEditApply and the web's edApply.
+   true: something changed. */
+export function deckApply(c, o, hasSong = true) {
+  if (!c || c.type === 'folder' || c.mine) return false;
+  const deck = () => { c.deck = c.deck && typeof c.deck === 'object' ? c.deck : {}; if (!Array.isArray(c.deck.f)) c.deck.f = DECK_DEFAULT.slice(); return c.deck; };
+  const drawer = () => { if (!c.drawer || typeof c.drawer !== 'object') c.drawer = { v: 1, at: 0, folders: [], items: {}, ups: [] }; if (!Array.isArray(c.drawer.folders)) c.drawer.folders = []; return c.drawer; };
+  const own = id => c.drawer && Array.isArray(c.drawer.folders) ? c.drawer.folders.find(f => f && f.id === id) : null;
+  const out = id => { ['tracks', 'cuts', 'inst', 'alt'].forEach(k => { if (Array.isArray(c[k])) c[k] = c[k].filter(x => x !== id); }); if (c.discOf) delete c.discOf[id]; if (c.deckOf) delete c.deckOf[id]; };
+  switch (o.op) {
+    case 'setDeck': { const D = deck(), f = o.f.slice(0, DECK_MAX); if (JSON.stringify(D.f) === JSON.stringify(f)) return false; D.f = f; return true; }
+    case 'newDeckFolder': { if (own(o.folderId)) return false; drawer().folders.push({ id: o.folderId, name: o.name, p: null }); const D = deck(); if (D.f.length < DECK_MAX && !D.f.includes(o.folderId)) D.f.push(o.folderId); return true; }
+    case 'renameDeckFolder': { const f = own(o.folderId); if (!f || f.name === o.name) return false; f.name = o.name; return true; }
+    case 'deleteDeckFolder': { const f = own(o.folderId), D = c.drawer; if (!f) return false; /* its songs go back to Undesignated, its files and subfolders to where it was (the drawer's root for a deck folder) */
+      D.folders.forEach(x => { if (x && x.p === f.id) x.p = f.p || null; }); Object.values(D.items && typeof D.items === 'object' ? D.items : {}).forEach(it => { if (it && it.f === f.id) { if (f.p) it.f = f.p; else delete it.f; } });
+      D.folders = D.folders.filter(x => x !== f); if (D.icons) delete D.icons[f.id];
+      if (c.deck && Array.isArray(c.deck.f)) c.deck.f = c.deck.f.filter(x => x !== f.id); if (c.deck && c.deck.open) delete c.deck.open[f.id];
+      if (c.deckOf) Object.keys(c.deckOf).forEach(k => { if (c.deckOf[k] === f.id) delete c.deckOf[k]; }); return true; }
+    case 'moveToDeckFolder': { const id = o.trackId, to = o.folderId; if (!hasSong) return false;
+      if (to === DECK_IN || to === DECK_AL) { const k = to === DECK_IN ? 'inst' : 'alt'; out(id); c[k] = [...(c[k] || []), id]; return true; }
+      if (to && to !== DECK_UN && to !== DECK_DE && to !== DECK_VI && !own(to)) return false; /* a folder that isn't here (deleted meanwhile): nothing to do */
+      out(id); c.cuts = [...(c.cuts || []), id]; if (to && to !== DECK_UN) c.deckOf = { ...(c.deckOf || {}), [id]: to }; return true; }
+  }
+  return false;
+}
+export const DECK_OPS = ['setDeck', 'newDeckFolder', 'renameDeckFolder', 'deleteDeckFolder', 'moveToDeckFolder'];
+/* ===== end folder deck ===== */
 const FILEKEY = /^[A-Za-z0-9_-]{1,60}$/, DAWS = ['fl', 'ableton', 'logic', 'studioone', 'reaper', 'cubase', 'bitwig', 'protools', 'reason', 'garageband'];
 function cleanImport(x, o) {
   if (x.colId != null) { if (!IDV.test(x.colId)) return 'Bad colId'; o.colId = x.colId; if (x.disc != null) { if (!IDV.test(x.disc)) return 'Bad disc'; o.disc = x.disc; } if (x.cuts) o.cuts = true; }

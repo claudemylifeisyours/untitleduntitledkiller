@@ -1,7 +1,7 @@
 // Local test of the token server with Miniflare (D1 and R2 simulated in memory). Run: npm test
 import { Miniflare } from 'miniflare';
 import { readFileSync } from 'node:fs';
-import { cloudRoute } from '../src/cloud.js';
+import { cloudRoute, deckApply, DECK_DEFAULT } from '../src/cloud.js';
 
 const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
 const TOKEN_KEY = JSON.stringify(await crypto.subtle.exportKey('jwk', privateKey));
@@ -490,6 +490,41 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   await refuse({ id: 'opins113', op: 'cutFolderToProject', folderId: 'uf1' }, 'Convert to project without the new id'); await refuse({ id: 'opins114', op: 'projectToCutFolder', colId: 'pw1' }, 'Move to Undesignated without the folder id');
   await refuse({ id: 'opins115', op: 'projectToCutFolder', colId: 'pw1', folderId: 'uf4', name: 5 }, 'a folder name that is not text'); await refuse({ id: 'opins116', op: 'undesToProject', trackId: 'tw1' }, 'moving to no project');
   await go('/v1/cloud/edits/ack', { ids: (await J(await go('/v1/cloud/edits'))).j.ops.map(o => o.id) }); }
+{ // the folder deck (docs/ports.md, Deck): setDeck, newDeckFolder, renameDeckFolder, deleteDeckFolder, moveToDeckFolder; Demos and Videos are locked
+  const go = (path, body, who = 'e1:e@example.com') => mf.dispatchFetch('http://x' + path, { method: body === undefined ? 'GET' : 'POST', headers: who ? { authorization: 'Bearer dev:' + who, 'content-type': 'application/json' } : { 'content-type': 'application/json' }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+  const J = async r => ({ s: r.status, j: await r.json().catch(() => ({})) });
+  const send = async ops => J(await go('/v1/cloud/edits', { ops })), refuse = async (o, why, re) => { const r = await J(await go('/v1/cloud/edits', { ops: [o] })); ok('deck refused: ' + why, r.s === 400 && (!re || re.test(r.j.error || ''))); };
+  const ops = [{ id: 'opdeck001', op: 'setDeck', colId: 'pw1', f: ['~m.tr.de', '~m.tr.un', 'fmix', '~m.mt.cv', '~m.tr.un'], open: { x: 1 } }, { id: 'opdeck002', op: 'newDeckFolder', colId: 'pw1', folderId: 'fmix', name: '  Mix notes  ', p: 'x' },
+    { id: 'opdeck003', op: 'renameDeckFolder', colId: 'pw1', folderId: 'fmix', name: 'Mixes' }, { id: 'opdeck004', op: 'moveToDeckFolder', colId: 'pw1', trackId: 'tw1', folderId: 'fmix' },
+    { id: 'opdeck005', op: 'moveToDeckFolder', colId: 'pw1', trackId: 'tw1', folderId: '~m.tr.vi' }, { id: 'opdeck006', op: 'moveToDeckFolder', colId: 'pw1', trackId: 'tw1', folderId: null }, { id: 'opdeck007', op: 'deleteDeckFolder', colId: 'pw1', folderId: 'fmix' }];
+  const r = await send(ops), got = (await J(await go('/v1/cloud/edits'))).j.ops.filter(o => /^opdeck/.test(o.id)), by = id => got.find(o => o.id === id) || {};
+  ok('deck: the five ops are taken', r.s === 200 && got.length === 7, r);
+  ok('deck: setDeck keeps only the list, without repeats', JSON.stringify(by('opdeck001').f) === '["~m.tr.de","~m.tr.un","fmix","~m.mt.cv"]' && !('open' in by('opdeck001')));
+  ok('deck: a new folder keeps its id and trimmed name, nothing else', by('opdeck002').folderId === 'fmix' && by('opdeck002').name === 'Mix notes' && !('p' in by('opdeck002')) && by('opdeck003').name === 'Mixes');
+  ok('deck: songs move into a folder of your own, Videos, or back to Undesignated (null)', by('opdeck004').folderId === 'fmix' && by('opdeck005').folderId === '~m.tr.vi' && by('opdeck006').folderId === null && by('opdeck007').folderId === 'fmix');
+  for (const L of ['~m.tr.de', '~m.tr.vi', '~m.tr.un', '~m.tr.in', '~m.tr.al']) { await refuse({ id: 'opdeck1' + L.slice(-2) + 'r', op: 'renameDeckFolder', colId: 'pw1', folderId: L, name: 'Mine' }, 'renaming the locked ' + L, /can’t be renamed or deleted/); await refuse({ id: 'opdeck1' + L.slice(-2) + 'd', op: 'deleteDeckFolder', colId: 'pw1', folderId: L }, 'deleting the locked ' + L, /can’t be renamed or deleted/); }
+  await refuse({ id: 'opdeck120', op: 'newDeckFolder', colId: 'pw1', folderId: '~m.tr.de', name: 'Demos' }, 'a new folder with a locked id', /can’t be renamed/);
+  await refuse({ id: 'opdeck121', op: 'setDeck', colId: 'pw1', f: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, 'seven pills'); await refuse({ id: 'opdeck122', op: 'setDeck', colId: 'pw1', f: '~m.tr.un' }, 'a list that is not a list');
+  await refuse({ id: 'opdeck123', op: 'setDeck', colId: 'pw1', f: ['../x'] }, 'a bad folder id in the list'); await refuse({ id: 'opdeck124', op: 'setDeck', f: [] }, 'setDeck without a project');
+  await refuse({ id: 'opdeck125', op: 'newDeckFolder', colId: 'pw1', folderId: 'fnew', name: '   ' }, 'a new folder without a name'); await refuse({ id: 'opdeck126', op: 'newDeckFolder', colId: 'pw1', folderId: 'x'.repeat(25), name: 'Long' }, 'a folder id over 24 characters');
+  await refuse({ id: 'opdeck127', op: 'renameDeckFolder', colId: 'pw1', folderId: 'fmix', name: '' }, 'renaming to nothing'); await refuse({ id: 'opdeck128', op: 'deleteDeckFolder', colId: 'pw1' }, 'deleting without a folder');
+  await refuse({ id: 'opdeck129', op: 'moveToDeckFolder', colId: 'pw1', trackId: 'tw1', folderId: 'a/b' }, 'moving into a bad folder id'); await refuse({ id: 'opdeck130', op: 'moveToDeckFolder', colId: 'pw1', folderId: 'fmix' }, 'moving without a song');
+  await refuse({ id: 'opdeck131', op: 'moveToDeckFolder', colId: 'pw1', trackId: 'tw1', folderId: 7 }, 'a folder id that is not text');
+  await go('/v1/cloud/edits/ack', { ids: (await J(await go('/v1/cloud/edits'))).j.ops.map(o => o.id) });
+  { /* deckApply: the same rules the desktop and the web apply, run where the server writes a web-kept library */
+    const c = { id: 'p', tracks: ['a', 'b'], cuts: ['c'], inst: ['d'], discOf: { a: 'd1' } }, A = o => deckApply(c, o);
+    ok('deckApply: a new folder lands in the drawer and at the end of the default row', A({ op: 'newDeckFolder', folderId: 'f1', name: 'Stems' }) && c.drawer.folders[0].name === 'Stems' && c.drawer.folders[0].p === null && JSON.stringify(c.deck.f) === JSON.stringify([...DECK_DEFAULT, 'f1']));
+    ok('deckApply: a seventh pill is not added, the folder still is', A({ op: 'newDeckFolder', folderId: 'f2', name: 'More' }) && c.deck.f.length === 6 && !c.deck.f.includes('f2') && c.drawer.folders.length === 2 && !A({ op: 'newDeckFolder', folderId: 'f2', name: 'Again' }));
+    ok('deckApply: rename', A({ op: 'renameDeckFolder', folderId: 'f1', name: 'Stem files' }) && c.drawer.folders[0].name === 'Stem files' && !A({ op: 'renameDeckFolder', folderId: 'nope', name: 'x' }));
+    ok('deckApply: a song from the tracklist goes into a folder and stays in cuts', A({ op: 'moveToDeckFolder', trackId: 'a', folderId: 'f1' }) && c.deckOf.a === 'f1' && c.cuts.includes('a') && !c.tracks.includes('a') && !('a' in c.discOf));
+    ok('deckApply: into Demos, then Videos', A({ op: 'moveToDeckFolder', trackId: 'b', folderId: '~m.tr.de' }) && c.deckOf.b === '~m.tr.de' && A({ op: 'moveToDeckFolder', trackId: 'b', folderId: '~m.tr.vi' }) && c.deckOf.b === '~m.tr.vi' && c.cuts.filter(x => x === 'b').length === 1);
+    ok('deckApply: Instrumentals and Alternates use c.inst and c.alt', A({ op: 'moveToDeckFolder', trackId: 'c', folderId: '~m.tr.in' }) && c.inst.includes('c') && !c.cuts.includes('c') && A({ op: 'moveToDeckFolder', trackId: 'd', folderId: '~m.tr.al' }) && c.alt.includes('d') && !c.inst.includes('d'));
+    ok('deckApply: null is plain Undesignated', A({ op: 'moveToDeckFolder', trackId: 'b', folderId: null }) && !('b' in c.deckOf) && c.cuts.includes('b'));
+    ok('deckApply: a folder that is gone is not moved into', !A({ op: 'moveToDeckFolder', trackId: 'b', folderId: 'gone' }) && !('b' in c.deckOf) && !deckApply(c, { op: 'moveToDeckFolder', trackId: 'zz', folderId: null }, false));
+    c.drawer.items = { 'dr:x': { f: 'f1' }, 'dr:y': {} }; c.drawer.folders.push({ id: 'f3', name: 'Inner', p: 'f1' }); c.deck.open = { f1: true };
+    ok('deckApply: delete sends songs to Undesignated, files and subfolders to the root, and takes the pill off', A({ op: 'deleteDeckFolder', folderId: 'f1' }) && !c.drawer.folders.some(f => f.id === 'f1') && !('a' in c.deckOf) && c.cuts.includes('a') && !('f' in c.drawer.items['dr:x']) && c.drawer.folders.find(f => f.id === 'f3').p === null && !c.deck.f.includes('f1') && !c.deck.open.f1);
+    ok('deckApply: setDeck replaces the row and keeps open', A({ op: 'setDeck', f: ['~m.tr.vi', '~m.tr.un'] }) && JSON.stringify(c.deck.f) === '["~m.tr.vi","~m.tr.un"]' && !!c.deck.open && !A({ op: 'setDeck', f: ['~m.tr.vi', '~m.tr.un'] }));
+    ok('deckApply: folders and local albums have no deck', !deckApply({ id: 'f', type: 'folder' }, { op: 'setDeck', f: [] }) && !deckApply({ id: 'm', mine: true, tracks: [] }, { op: 'setDeck', f: [] })); } }
 ok('an app can report an error', (await call('/v1/log', { as: 'u1:fan@example.com', body: { app: 'web', what: 'profile', detail: 'test' } })).s === 200);
 ok('phone app page loads', (await (await mf.dispatchFetch('http://x/app')).text()).includes('Your albums and projects, anywhere'));
 ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text()).includes('<title>Compass Admin</title>'));

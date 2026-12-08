@@ -24,7 +24,7 @@
 // sharer later changes or deletes reaches the copy, and nothing the visitor does reaches the sharer. A live album (mode 'live') is
 // never copied: it is followed (src/follow.js).
 // The same add (share, songs, visitor, target) twice gives the first result back (share_adds); 20 adds an hour per account.
-import { account, limitOf, canUpload, take, giveBack, appendEdits, countList } from './cloud.js';
+import { account, limitOf, canUpload, take, giveBack, appendEdits, countList, DECK_OPS, deckApply } from './cloud.js';
 import { hit } from './limits.js';
 
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -56,6 +56,7 @@ function applyToLib(L, ops) {
     else if (o.op === 'newFolder' && !L.cols.some(x => x.id === o.col.id)) L.cols.push({ ...o.col, type: 'folder', kids: [], tracks: [], covers: [], cover: null, artists: [], mine: !!o.col.mine, vis: 'private' }); /* bh-albfold */
     else if (o.op === 'moveIntoFolder') { const k = L.cols.find(x => x.id === o.colId), f = L.cols.find(x => x.id === o.folderId); if (k && f && f.type === 'folder' && k !== f) { const p = k.parent && L.cols.find(x => x.id === k.parent); if (p) p.kids = (p.kids || []).filter(x => x !== k.id); f.kids = (f.kids || []).filter(x => x !== k.id).concat([k.id]); k.parent = f.id; } }
     else if (o.op === 'setFolderIcon') { const f = L.cols.find(x => x.id === o.folderId); if (f && f.type === 'folder' && o.icon) f.icon = { ...o.icon }; }
+    else if (DECK_OPS.includes(o.op)) deckApply(c, o, !o.trackId || L.tracks.some(x => x.id === o.trackId)); /* the folder deck */
     else if (o.op === 'importTrack') { if (!L.tracks.some(x => x.id === o.track.id)) L.tracks.push({ status: 'demo', versions: [], ...o.track }); if (c) { if (o.cuts) { c.cuts = c.cuts || []; if (!c.cuts.includes(o.track.id) && !(c.tracks || []).includes(o.track.id)) c.cuts.push(o.track.id); } else { c.tracks = c.tracks || []; if (!c.tracks.includes(o.track.id)) c.tracks.push(o.track.id); } } } }
   return L;
 }
