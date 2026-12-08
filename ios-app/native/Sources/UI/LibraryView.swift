@@ -19,6 +19,7 @@ struct LibraryView: View {
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var auth: Auth
     @EnvironmentObject private var mode: AppMode
+    @ObservedObject private var net = Net.shared
     @Environment(\.theme) private var t
     enum Shelf: Hashable { case projects, albums }
     enum Sort: String, CaseIterable { case custom = "Your order", recent = "Recently added", name = "Name", artist = "Artist" }
@@ -167,7 +168,12 @@ struct LibraryView: View {
                         }.buttonStyle(.key).padding(.top, 8)
                     }
                     // an empty shelf says what to do instead of showing nothing
-                    if !lib.loading && shelfItems.isEmpty {
+                    // offline with nothing kept on the phone: the account is not empty, it just cannot be reached
+                    if !lib.loading && shelfItems.isEmpty && !net.online && !lib.guest && lib.cloud.cols.isEmpty {
+                        Text("No connection. Your library shows here once this iPhone is online.")
+                            .font(.compass(17)).foregroundStyle(t.ink3).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.top, 40)
+                    } else if !lib.loading && shelfItems.isEmpty && (lib.guest || lib.setupChecked) { // setupChecked: a load has finished, so it does not flash at launch
                         Text(shelf.wrappedValue == .projects ? "No projects yet. Tap + to start one." : "No albums yet. Tap + to import one.")
                             .font(.compass(17)).foregroundStyle(t.ink3).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.top, 40)
