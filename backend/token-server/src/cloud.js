@@ -89,6 +89,11 @@ function cleanOp(x) {
     /* bh-instrumentals: the Instrumentals drawer (c.inst: songs the project keeps, on neither its tracklist nor in Undesignated) */
     case 'moveToInst': return need('colId', 'trackId') || o;
     case 'moveFromInst': { const e = need('colId', 'trackId'); if (e) return e; if (x.to != null && !['tracks', 'cuts'].includes(x.to)) return 'Bad place'; o.to = x.to === 'cuts' ? 'cuts' : 'tracks'; if (x.disc != null) { if (!IDV.test(x.disc)) return 'Bad disc'; o.disc = x.disc; } return o; }
+    /* the Alternates drawer (c.alt) and alternate links (track.altOf), as desktop and web apply them */
+    case 'moveToAlt': return need('colId', 'trackId') || o;
+    case 'moveFromAlt': { const e = need('colId', 'trackId'); if (e) return e; if (x.to != null && !['tracks', 'cuts'].includes(x.to)) return 'Bad place'; o.to = x.to === 'cuts' ? 'cuts' : 'tracks'; if (x.disc != null) { if (!IDV.test(x.disc)) return 'Bad disc'; o.disc = x.disc; } return o; }
+    case 'linkAlt': { const e = need('trackId', 'songId'); if (e) return e; return o.trackId === o.songId ? 'A song can’t be its own alternate' : o; }
+    case 'unlinkAlt': return need('trackId') || o;
     /* links: the instrumental (trackId) is the instrumental of the song (songId); kept in the instrumental's instOf */
     case 'linkInst': case 'unlinkInst': { const e = need('trackId', 'songId'); if (e) return e; return o.trackId === o.songId ? 'A song can’t be its own instrumental' : o; }
     /* a disc that plays on its own: off (on: false) means playing the project skips it */
