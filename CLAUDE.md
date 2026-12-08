@@ -72,6 +72,8 @@
 ## Storage on the free plan (owner, 2026-12-01)
 - **No storage optimization on free accounts.** No automatic compression and no "Free up this computer" or similar space-saving tools. Those are paid-plan features; the Content Drawer's automatic compression is already paid-only (`drwPaid`).
 - **Compression is only ever for streaming copies,** so playback is fast. Originals are kept full size, on every plan.
+- **Digital albums are compressed for everyone (owner, 2026-12-08).** A digital album (store release / owned copy) is housed on Compass's storage and does NOT count against the user's cloud quota, so its streaming copies are compressed for all plans, free included: a 573.6 MB album downloads/stores at about 100 MB on any account.
+- **Free accounts get NO compression on their OWN uploads (owner, 2026-12-08).** The free/no-compression lever applies only to a user's own library tracks and project uploads that count against their quota: paid plans get compressed streaming copies (server-side, ≤30 MB each), free accounts keep the full-size originals, so their quota fills fast against the 5 GB trial and pushes them to subscribe. Deliberate upsell. Digital albums (previous bullet) are exempt from this — compressed for all.
 - Deleting your own files, or taking a project out of the cloud, stays available to everyone.
 
 ## Badges

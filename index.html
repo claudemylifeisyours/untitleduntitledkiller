@@ -22155,8 +22155,10 @@ function pbDraw(el) { if (!el || !el.isConnected) return; const P = DS.pk[el.dat
   const r = el.getBoundingClientRect(), dpr = devicePixelRatio || 1, w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (!w || !h) return;
   for (const cv of cs) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'), st = getComputedStyle(cv); x.clearRect(0, 0, w, h); x.fillStyle = st.color;
     if (!P) { const lh = Math.max(2, Math.round(2 * dpr)); x.fillRect(0, Math.round((h - lh) / 2), w, lh); continue; } /* no peaks (yet, or none to read): a flat line */
-    const step = Math.max(3, Math.round(3 * dpr)), bw = Math.max(1, Math.round(step * .62)), n = Math.floor(w / step), mid = h / 2;
-    for (let i = 0; i < n; i++) { const v = P[Math.min(P.length - 1, Math.floor((i + .5) / n * P.length))] || 0, bh = Math.max(Math.round(2 * dpr), Math.round(Math.pow(v, .8) * h * .9)); x.fillRect(i * step, Math.round(mid - bh / 2), bw, bh); } } }
+    /* iOS waveform: symmetric rounded bars, played/unplayed split handled by the base+hi canvas clip */
+    const bw = Math.max(2, Math.round(2 * dpr)), gap = Math.max(1, Math.round(2 * dpr)), step = bw + gap, n = Math.floor(w / step), mid = h / 2, rr = bw / 2;
+    for (let i = 0; i < n; i++) { const v = P[Math.min(P.length - 1, Math.floor((i + .5) / n * P.length))] || 0, bh = Math.max(bw, Math.round(Math.pow(v, .72) * h * .92)), xx = i * step, y = Math.round(mid - bh / 2);
+      if (x.roundRect) { x.beginPath(); x.roundRect(xx, y, bw, bh, rr); x.fill(); } else x.fillRect(xx, y, bw, bh); } } }
 /* the moving part: a clip on the bright layer and a transform on the playhead; the clock text only when it changes */
 function pbPaint(p, d) { const el = document.querySelector('#bar .pbw'); if (!el) return; const f = d ? Math.min(1, Math.max(0, p / d)) : 0, pct = (f * 100).toFixed(2);
   if (el.dataset.p !== pct) { el.dataset.p = pct; const on = el.querySelector('.pbw-on'), hd = el.querySelector('.pbw-head'); if (on) on.style.clipPath = `inset(0 ${(100 - f * 100).toFixed(2)}% 0 0)`; if (hd) hd.style.transform = `translateX(${pct}%)`; }
