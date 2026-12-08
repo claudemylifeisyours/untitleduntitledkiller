@@ -447,12 +447,19 @@ struct LevelBars: View {
             var L = Array(levels.suffix(n))
             if progress != nil, levels.count > n { // the whole take, each bar the loudest of its stretch
                 let k = Double(levels.count) / Double(n)
-                L = (0..<n).map { i in levels[Int(Double(i) * k)..<min(levels.count, max(Int(Double(i) * k) + 1, Int(Double(i + 1) * k)))].max() ?? 0 }
+                L = (0..<n).map { (i: Int) -> Float in
+                    let lo: Int = Int(Double(i) * k)
+                    let hi: Int = min(levels.count, max(lo + 1, Int(Double(i + 1) * k)))
+                    return levels[lo..<hi].max() ?? 0
+                }
             }
             for (i, v) in L.enumerated() {
-                let h = max(3, CGFloat(v) * size.height), x = size.width - CGFloat(L.count - i) * 5
-                let played = progress.map { Double(i) / Double(max(1, L.count)) < $0 } ?? true
-                ctx.fill(Path(roundedRect: CGRect(x: x, y: (size.height - h) / 2, width: 3, height: h), cornerRadius: 1.5), with: .color(played ? t.accent : t.ink3.opacity(0.45)))
+                let h: CGFloat = max(3, CGFloat(v) * size.height)
+                let x: CGFloat = size.width - CGFloat(L.count - i) * 5
+                let at: Double = Double(i) / Double(max(1, L.count))
+                let played: Bool = progress.map { at < $0 } ?? true
+                let bar = Path(roundedRect: CGRect(x: x, y: (size.height - h) / 2, width: 3, height: h), cornerRadius: 1.5)
+                ctx.fill(bar, with: .color(played ? t.accent : t.ink3.opacity(0.45)))
             }
         }
     }
