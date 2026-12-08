@@ -19,6 +19,8 @@ import UniformTypeIdentifiers
     /// One job at a time, in the order they were started
     private var last: Task<Void, Never>?
     private var noticeTask: Task<Void, Never>?
+    private var bg = UIBackgroundTaskIdentifier.invalid
+    private func endBackground() { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid } }
 
     func say(_ s: String) {
         notice = s
@@ -31,10 +33,14 @@ import UniformTypeIdentifiers
         let before = last
         last = Task {
             await before?.value
-            let bg = UIApplication.shared.beginBackgroundTask(withName: "upload")
+            // iOS ends the app if the time it gives runs out with the task still open: end it then (Cosmo's review);
+            // the upload goes on when the app is opened again
+            bg = UIApplication.shared.beginBackgroundTask(withName: "upload") { [weak self] in
+                MainActor.assumeIsolated { self?.endBackground() }
+            }
             await work()
             status = nil
-            if bg != .invalid { UIApplication.shared.endBackgroundTask(bg) }
+            endBackground()
         }
     }
 
