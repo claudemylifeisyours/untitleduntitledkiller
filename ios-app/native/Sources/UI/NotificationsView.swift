@@ -5,6 +5,8 @@ import SwiftUI
 /// Tapping one about a post opens that post with its comments; a follow request can be approved or declined here
 /// (POST /v1/me/requests/:uid {action: approve | deny}, profiles.js). Shown as a sheet from the ☰ menu's bell.
 struct NotificationsView: View {
+    /// Inside Messages, under its Messages | Notifications switch: no title or close key of its own.
+    var embedded = false
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     /// Kept in memory between openings (NotesCache), so the list shows at once and refreshes quietly behind it.
@@ -23,12 +25,14 @@ struct NotificationsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if !embedded {
             HStack {
                 Text("Notifications").font(.compass(22, .bold))
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)) }.buttonStyle(.key(44)).accessibilityLabel("Close")
             }
             .padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 12)
+            }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if let e = error, items.isEmpty {

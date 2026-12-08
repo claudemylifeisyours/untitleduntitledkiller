@@ -249,6 +249,8 @@ struct MsgThread: Equatable {
     static let shared = MessagesStore()
     enum Stage: Equatable { case busy(String), failed(String), new, pin, locked, ready }
     enum Box: String { case inbox, requests }
+    /// Messages' Notifications tab is showing (owner, Dec 8: notifications moved into Messages).
+    @Published var notesTab = false
     struct BackupInfo: Equatable { var exists = false; var vsalt = ""; var iter = E2E.pinIterations; var triesLeft: Int?; var locked = false }
 
     @Published var stage: Stage = .busy("Opening your messages…")
@@ -884,17 +886,25 @@ private struct ChatListView: View {
             HStack(spacing: 10) {
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 16, weight: .bold)) }
                     .buttonStyle(.key(42)).accessibilityLabel("Close Messages")
-                Text("Messages").font(.compass(26, .bold)).lineLimit(1)
+                // Messages and Notifications, a switch like the Library's Projects and Albums (owner, Dec 8)
+                Segmented(items: [(false, "Messages"), (true, "Notifications")], value: $store.notesTab).frame(width: 250)
                 Spacer()
+                if !store.notesTab {
                 Menu {
                     Button { open(saved: true) } label: { Label("Saved Messages", systemImage: "bookmark") }
                     Button(action: setPin) { Label(store.hasPin ? "Change the messages PIN" : "Set a messages PIN", systemImage: "lock") }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 18, weight: .bold)) }
                     .buttonStyle(.key(42)).accessibilityLabel("More")
-                Button(action: newMessage) { Image(systemName: "square.and.pencil").font(.system(size: 18, weight: .semibold)) }
-                    .buttonStyle(.key(42, silver: true)).accessibilityLabel("New message")
+                }
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+            if store.notesTab { NotificationsView(embedded: true).onAppear { Library.shared.notesSeen() } }
+            else { chats }
+        }
+    }
+
+    @ViewBuilder private var chats: some View {
+        VStack(spacing: 0) {
 
             // no Chats/Requests switch: a row only when requests wait (owner, Dec 8: simpler)
             if store.box == .requests {
@@ -961,6 +971,14 @@ private struct ChatListView: View {
                 .refreshable { await store.refresh(full: true) }
                 // the solid shade behind the chats, as on album pages, so the names read over any theme (owner, Dec 8)
                 .background(alignment: .top) { PageShade(start: 0, span: 140) }
+            }
+        }
+        // New message: a round key at the bottom right (owner, Dec 8), over the chats
+        .overlay(alignment: .bottomTrailing) {
+            if store.box == .inbox {
+                Button(action: newMessage) { Image(systemName: "square.and.pencil").font(.system(size: 22, weight: .semibold)) }
+                    .buttonStyle(.key(58, silver: true)).accessibilityLabel("New message")
+                    .padding(.trailing, 18).padding(.bottom, 18)
             }
         }
     }

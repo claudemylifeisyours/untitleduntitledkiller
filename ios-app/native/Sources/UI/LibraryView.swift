@@ -69,7 +69,7 @@ struct LibraryView: View {
                         // Messages takes the bell's old place, just left of the profile picture (not without an account)
                         if !auth.guest {
                             Button(action: openMessages) { Image(systemName: "message").font(.system(size: 18, weight: .semibold)) }.buttonStyle(.key(42))
-                                .overlay(alignment: .topTrailing) { if lib.unread > 0 { Badge(n: lib.unread).offset(x: 6, y: -4) } }
+                                .overlay(alignment: .topTrailing) { if lib.unread + lib.newNotes > 0 { Badge(n: lib.unread + lib.newNotes).offset(x: 6, y: -4) } } // messages and notifications (owner, Dec 8)
                         }
                         Button { withAnimation(.spring(duration: 0.3)) { showCard.toggle() } } label: {
                             if auth.guest { GuestAvatar(size: 42) } else { ProfileAvatar(size: 42) }

@@ -15,7 +15,6 @@ struct RootView: View {
     @State private var messages = false
     @State private var launcher = false
     @State private var station = false
-    @State private var notes = false
     @State private var settings = false
     @State private var playerOpen = false
     @State private var drag: CGFloat = 0
@@ -115,7 +114,6 @@ struct RootView: View {
                         .transition(.move(edge: .bottom)).zIndex(6)
                 }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
-                                   openNotes: { withAnimation(.spring(duration: 0.3)) { side = false }; notes = true },
                                    openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true },
                                    openLauncher: { withAnimation(.spring(duration: 0.3)) { side = false }; launcher = true },
                                    openMessages: { withAnimation(.spring(duration: 0.3)) { side = false }; messages = true },
@@ -140,7 +138,6 @@ struct RootView: View {
         .fullScreenCover(isPresented: $messages) { MessagesIsland(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows around the island and behind it while it is pulled away
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $station) { StationView(close: { station = false }) } // the games console, landscape
-        .sheet(isPresented: $notes) { NotificationsView().onAppear { library.notesSeen() }.compassSheet() }
         .sheet(isPresented: $settings) { SettingsView().compassSheet() }
         // signed in from guest mode with music on this iPhone: "Move your music to your account?"
         .sheet(isPresented: $migration.offer) { MoveMusicSheet().compassSheet() }
@@ -744,7 +741,6 @@ struct Blades: View {
 /// then their rows are hidden (owner, Dec 8), and Launcher shows only with an account and Projects on.
 struct SideMenu: View {
     var close: () -> Void
-    var openNotes: () -> Void
     var openSettings: () -> Void
     var openLauncher: () -> Void
     var openMessages: () -> Void
@@ -760,16 +756,12 @@ struct SideMenu: View {
                 HStack {
                     LogoDisc().frame(width: 34, height: 34); Text("Music Player").font(.compass(22, .heavy)) // owner: the logo, then "Music Player"
                     Spacer()
-                    if !auth.guest { // notifications are from the Compass server: not without an account
-                        Button(action: openNotes) { NavIcon(name: "bell", size: 20) }.buttonStyle(.key(42))
-                            .overlay(alignment: .topTrailing) { if lib.newNotes > 0 { Badge(n: lib.newNotes).offset(x: 6, y: -4) } }
-                            .accessibilityLabel(lib.newNotes > 0 ? "Notifications, \(lib.newNotes) new" : "Notifications")
-                    }
+                    // Notifications are a tab in Messages now (owner, Dec 8); their count is on Messages
                 }.padding(.bottom, 18)
                 row("Library", "lib", on: true, tap: close)
                 // Launcher: projects on the computer, so not for a guest or a listener (owner, Dec 8)
                 if !auth.guest && mode.projects { row("Launcher", "cube", sub: "Your projects on your computer", tap: openLauncher) }
-                if !auth.guest { row("Messages", "mail", badge: lib.unread, tap: openMessages) }
+                if !auth.guest { row("Messages", "mail", badge: lib.unread + lib.newNotes, tap: openMessages) }
                 // Feed, Music Store and Creator hidden until they work on the phone (owner, Dec 8: hide what does not work yet)
                 row("Compass Station", symbol: "gamecontroller", sub: "Games", tap: openStation)
                 Spacer()
