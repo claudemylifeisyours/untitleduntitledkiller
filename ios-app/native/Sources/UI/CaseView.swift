@@ -443,10 +443,10 @@ struct CaseView: UIViewRepresentable {
             guard let m = model, let r = recNode, on != soloing else { return }
             soloing = on
             let t = UIAccessibility.isReduceMotionEnabled ? 0 : 0.3
-            for n in others { n.removeAction(forKey: "solo"); n.runAction(on ? .fadeOut(duration: t) : .fadeIn(duration: t), forKey: "solo") }
+            for n in others { n.removeAction(forKey: "solo"); n.runAction(on ? .sequence([.fadeOut(duration: t), .hide()]) : .sequence([.unhide(), .fadeIn(duration: t)]), forKey: "solo") }
             guard on else { place(animated: true); return }
             let a = SCNAction.move(to: recCentre, duration: t); a.timingMode = .easeInEaseOut
-            r.removeAction(forKey: "slide"); r.runAction(.group([.fadeIn(duration: t * 0.5), a]), forKey: "slide")
+            r.removeAction(forKey: "slide"); r.runAction(.sequence([.unhide(), .group([.fadeIn(duration: t * 0.5), a])]), forKey: "slide")
             let c = SCNAction.move(to: centreIn, duration: t); c.timingMode = .easeInEaseOut
             m.removeAction(forKey: "slide"); m.runAction(c, forKey: "slide")
             spin.removeAction(forKey: "size"); spin.runAction(.scale(to: 1, duration: t), forKey: "size")
@@ -478,9 +478,10 @@ struct CaseView: UIViewRepresentable {
                 let a = SCNAction.move(to: inside ? s.inside : s.out, duration: t); a.timingMode = .easeInEaseOut
                 // once in, the record is hidden: in a saved vinyl the record lies in front of the jacket, so sliding it
                 // alone left it showing over the cover (owner: "glitched"); it shows again as it slides out
+                // hidden once faded: a clear record still hides what is behind it, which cut the sleeve in half (owner, Dec 8: "glitch")
                 let move: SCNAction = inside
-                    ? .sequence([a, .fadeOut(duration: t * 0.25)])
-                    : .group([.fadeIn(duration: t * 0.25), a])
+                    ? .sequence([a, .fadeOut(duration: t * 0.25), .hide()])
+                    : .sequence([.unhide(), .group([.fadeIn(duration: t * 0.25), a])])
                 s.node.removeAction(forKey: "slide"); s.node.runAction(move, forKey: "slide")
             }
             let a = SCNAction.move(to: inside ? centreIn : centreOut, duration: t); a.timingMode = .easeInEaseOut
