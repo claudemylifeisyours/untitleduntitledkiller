@@ -58,6 +58,17 @@ async function open() {
     ok(await tg() === 1, 'Space (not typing) plays or pauses');
     await K().press('Enter'); await sleep(150);
     ok(await tg() === 1, 'Enter does not play or pause');
+    /* owner rule: Enter never works a playback control, everywhere. Library: Enter on selected songs, and Enter on a focused play button */
+    await ev(async () => { window.__pt = 0; const ids = []; for (const n of ['Enter Test A', 'Enter Test B']) { const t = newTrack(null, n); t.dur = 1; S.tracks.push(t); ids.push(t.id); }
+      window.__ids = ids; const real = playTrack; playTrack = function () { window.__pt++; }; window.__realPlay = real; window.__lt = S.libTab; S.libTab = 'tracks'; UI.sel = new Set(ids); refresh(); }); await sleep(400);
+    await body(); await K().press('Enter'); await sleep(200);
+    ok(await ev(() => window.__pt) === 0 && await tg() === 1 && await ev(() => UI.sel && UI.sel.size === 2), 'Enter on selected songs in the Library does not play them, and they stay selected', { pt: await ev(() => window.__pt), tg: await tg() });
+    const rp = await ev(() => { const b = $(`#main [data-act="play"][data-id="${window.__ids[0]}"]`); if (b) b.focus(); return !!b && document.activeElement === b; });
+    await K().press('Enter'); await sleep(200); await K().press('NumpadEnter'); await sleep(200);
+    ok(rp && await ev(() => window.__pt) === 0 && await tg() === 1, 'Enter (and keypad Enter) on a focused song play button does not play', { rp, pt: await ev(() => window.__pt), tg: await tg() });
+    const bp = await ev(() => { const b = $('#bar [data-act="toggle"], #bar .pbtn'); if (b) b.focus(); return !!b; });
+    if (bp) { await K().press('Enter'); await sleep(200); ok(await tg() === 1 && await ev(() => window.__pt) === 0, 'Enter on the focused player-bar Play does not play or pause'); }
+    await ev(() => { playTrack = window.__realPlay; S.libTab = window.__lt; UI.sel = new Set(); S.tracks = S.tracks.filter(t => !window.__ids.includes(t.id)); refresh(); }); await sleep(200);
 
     console.log('Refused keys');
     await go('settings'); await pick('play'); await K().press('Enter'); await sleep(200);

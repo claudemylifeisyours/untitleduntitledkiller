@@ -29,9 +29,21 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Convert: any audio or video file (WAV, AIFF, MP3, FLAC, M4A/AAC/ALAC, OGG, Opus, WMA, MP4, MOV, MKV, WebM, AVI and more) to MP3, WAV, FLAC, M4A, OGG Vorbis, Opus or AIFF, with a quality choice (bitrate, or 16/24-bit at 44.1/48 kHz). Video keeps only its sound; tags and cover art are kept where the format allows. On the web app it's in Settings › Convert audio or video.
 - Split stems… (Settings › AI tools, on by default): takes a song apart into drums, bass, other and vocals on your own device (the installer carries the model; the web version downloads it once). Saved stems become versions of the song tagged Stems, in a Track Menu folder called Stems.
 - Local albums can be shared by link: Share… is in the album's ⋯ menu and on its page (never on Store albums). The link gives people their own copy of the album (every song, the cover and details); it lands in their Albums as a local album they can edit. Worker migration 047 (migrations-047-share-album.sql) is needed.
-- Themes: the Movie theme is gone, in Compass Music Player on your computer, on the web and on your phone. If you used it, you're on Crystal now, which is the default for everyone. The album Movie by sxteen ways stays in your library.
+- Alexis 0.2: FL Studio versions (APM). Every save of an FL Studio project can become a version, kept on your own computer. Versions keep only what changed, and a sample used by many versions or projects is stored once. Give a version a name, mark it as a milestone, tag it, restore it, or Save a version now. The Milestones filter shows only the big steps.
+- Alexis 0.2: export any version as a zip (Export zip on its row). Big zips are made in the background, piece by piece.
+- Alexis 0.2: Settings › Storage › FL Studio versions shows how much space versions use, per project, with a bar and a limit you choose (5, 10, 20 or 50 GB, or no limit; 20 GB to start). You get a notice at 80% and 90%. A version is never saved if it would pass the limit or leave less than 2 GB free on the disk, and you are told when that happens. Free up space shows exactly what would be removed and how much it frees before anything goes, on every plan. "When full: remove oldest automatic versions" is for the Artist plan and higher; milestones, tagged and renamed versions and the newest 5 of each project are never removed.
+- Alexis 0.2: the track editor is rebuilt: a big waveform with the playhead in the middle, an overview strip, Speed and Pitch rulers, and Adjust, Stems and FX tabs. Trim, split, key and tempo (linked or separate) and even out loudness; every edit saves as a new version and the original stays as it was. Even out loudness also works for a whole project or album (Ctrl+Z undoes it). The web and phone app gets Edit audio too.
+- Alexis 0.2: storage meters. "X GB of Y GB used" with your plan and a bar shows in your account card, Settings › Storage, the cloud manager, before an upload and at the foot of the web Library. It turns amber at 80% and red-orange at 90%, and when your cloud is full it tells you once. An upload that would not fit is stopped before it starts.
+- Alexis 0.2: album folders. In Library › Albums, make a folder, drag albums in and out, or use Move to in an album's menu. Deleting a folder keeps its albums. Share… on a folder sends a link: your own albums are copied for the person who opens it, and Store albums show as Store links.
+- Alexis 0.2: when you add a shared album or project from a link, you choose whether it lands in Albums or in Projects. Paste a Compass Music Player link in Convert › Add to Library by link to add it.
+- Alexis 0.2: keybinds. Settings › Keybinds lists every shortcut: click one and press the new keys. A key that another shortcut already uses asks first. Reset one, or Reset all. No shortcut fires while you type.
+- Alexis 0.2: the Enter key never plays or pauses anything, anywhere. In the Library, Enter on selected songs no longer starts them, and Enter on a focused play, pause, next, previous, repeat or shuffle button does nothing (Space or a click still works).
+- Alexis 0.2: Settings › Notifications can hide the Notifications tab in the Library.
+- Alexis 0.2: Credits, in Settings › About.
+- Alexis 0.2: alternate versions you move or link on another device now sync. Before, the server refused a batch of changes that held one.
+- Alexis 0.2: the Movie theme is gone, in Compass Music Player on your computer, on the web and on your phone. If you used it, you're on Crystal now, which is the default for everyone. The album Movie by sxteen ways stays in your library.
 
-## 0.1.0 · 2026-12-05
+## 0.1.0 · 2026-12-06
 
 - Alexis 0.1, the first Alexis build. Versions now read Alexis 0.1; updates from Alpha 0.2 arrive by themselves.
 - Friends are people who follow each other. Only friends can comment on your posts, and only you see the comments.
@@ -47,6 +59,11 @@ Every Compass release, newest first. The app shows the same list under Settings 
 - Settings opens from your account card. The card shows Projects, Albums and Verified.
 - Export song info is per song. A release export carries all the song info in one Song info.txt.
 - Play on tells you why your other devices can't be reached, with Try again.
+- Playback sync knows each device: Computer, Phone, Web browser or TV. Your phone or the web controls a Fire TV; a TV is controlled but controls nothing, and it can show the cover art or the 3D disc.
+- Animated GIF covers on desktop, web and phone: they move while their song plays and freeze when it stops. CDs and vinyl stay still.
+- The full-width player bar is the default again; the player island is optional (right-click the bar), stays centred, never covers the sidebar, and grows or shrinks from its top edge.
+- CD Player: a big Creator button in the bottom-right corner, no Designs button, and a cleaner song list.
+- The update menu no longer lists recent downloads and uploads.
 - Notices are smaller, plus many small fixes across the Creator, the Library and the phone version.
 
 ## 2.0.187 · 2026-12-05

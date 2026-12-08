@@ -121,6 +121,17 @@ const errs = [];
     u = await usage(); ok(u.cap === 5 * 1024 ** 3 && await ev(() => S.prefs.apmCap) === 5, 'cap 5 GB reaches the app', u.cap);
     await click('#apmstore [data-act="pref-tog"][data-k="apmPrune"]'); await sleep(600); ok((await usage()).prune === true, 'auto-remove setting reaches the app');
     await click('#apmstore [data-act="pref-tog"][data-k="apmPrune"]'); await sleep(600); ok((await usage()).prune === false, 'and off again');
+    // free plan: auto-remove is a paid tool (same check as the Content Drawer's, drwPaid); Free up space stays
+    await click('#apmstore [data-act="pref-tog"][data-k="apmPrune"]'); await sleep(600); ok((await usage()).prune === true, 'auto-remove on (paid / plans not enforced)');
+    await ev(() => { window.__plan0 = S.plan; S.plan = { uid: (UI.acct && UI.acct.uid) || 'u-test', tier: 'free', sync: false, at: Date.now() }; apmConfig(); storagePaint(); }); await sleep(700);
+    const fr = await ev(() => ({ sw: !!document.querySelector('#apmstore [data-act="pref-tog"][data-k="apmPrune"]'), lock: !!document.querySelector('#apmstore [data-apm-lock]'), free: !!document.querySelector('#apmstore [data-act="apm-sfree"]') }));
+    ok(!fr.sw && fr.lock && fr.free, 'free plan: auto-remove is locked (Artist plan and higher), Free up space still there', fr);
+    ok((await usage()).prune === false, 'free plan: the app does not auto-remove even though the switch was on');
+    await ev(() => act('pref-tog', { dataset: { k: 'apmPrune' }, setAttribute() { } })); await sleep(400);
+    ok((await usage()).prune === false && await ev(() => S.prefs.apmPrune) === true, 'free plan: the toggle is refused and the saved choice is kept');
+    await ev(() => { S.plan = window.__plan0; apmConfig(); storagePaint(); }); await sleep(600);
+    ok((await usage()).prune === true, 'back on a paid plan, the saved choice applies again');
+    await click('#apmstore [data-act="pref-tog"][data-k="apmPrune"]'); await sleep(600);
     await click('#apmstore [data-act="apm-cap"][data-k="20"]'); await sleep(400);
     await click('#apmstore [data-act="apm-rescan"]'); await sleep(1500); u = await usage(); ok(u.total === objBytes(), 'Recount matches the disk');
     await shots4('settings', async () => { await ev(() => { renderMain(); }); await sleep(300); await ev(() => { const d = document.querySelector('#apmstore .apm-plist'); if (d) d.open = true; document.querySelector('#apmstore').scrollIntoView({ block: 'center' }); }); });
