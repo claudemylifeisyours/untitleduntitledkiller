@@ -605,13 +605,15 @@ struct Cover: View {
     /// Nothing behind while it loads (a profile picture over its initial), instead of the grey square.
     var clearWhileLoading = false
     @Environment(\.theme) private var t
-    @State private var img: UIImage?
+    /// The picture shown and the key it belongs to: a new song's cover never borrows the last one's picture
+    /// (owner, Dec 8: the player showed Movie (Deluxe)'s cover while Power Of The Dollar played).
+    @State private var img: (key: String, pic: UIImage)?
     private var cacheKey: String? { key ?? url.map(CoverCache.key) }
     /// The art never sets its own size: it fills whatever frame it's given and is cropped to it,
     /// so a wide or tall picture can't push a card past the screen edge.
     var body: some View {
         Color.clear.overlay {
-            if let i = img ?? cacheKey.flatMap(CoverCache.shared.memory) { Image(uiImage: i).resizable().scaledToFill() }
+            if let i = shown { Image(uiImage: i).resizable().scaledToFill() }
             else if clearWhileLoading { Color.clear }
             else { t.panel2 }
         }.clipped()
@@ -619,11 +621,16 @@ struct Cover: View {
             // no key for a moment (the library reloading, a link being refreshed): keep the picture already shown
             // (owner, Dec 7: an album page's cover turned into a grey square)
             guard let k = cacheKey else { return }
-            if let i = CoverCache.shared.memory(k) { img = i; return }
-            if let i = await CoverCache.shared.disk(k) { img = i; return }
+            if let i = CoverCache.shared.memory(k) { img = (k, i); return }
+            if let i = await CoverCache.shared.disk(k) { img = (k, i); return }
             guard let u = url, let i = await CoverCache.shared.fetch(u, key: k) else { return }
-            withAnimation(.easeOut(duration: 0.2)) { img = i }
+            withAnimation(.easeOut(duration: 0.2)) { img = (k, i) }
         }
+    }
+    /// No key for a moment (a link being refreshed): the last picture stays; otherwise only this key's picture.
+    private var shown: UIImage? {
+        guard let k = cacheKey else { return img?.pic }
+        return CoverCache.shared.memory(k) ?? (img?.key == k ? img?.pic : nil)
     }
 }
 
