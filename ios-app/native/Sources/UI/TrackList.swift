@@ -115,10 +115,11 @@ struct TrackList: View {
             // a real blur behind the words only, so they read over the page's background disc (owner, Dec 8: "only for the
             // text"). No soft mask: a blurred mask renders the material off screen, where it cannot see the disc and turns
             // into a flat grey box (owner: "dat ain't no damn blur"); a plain rounded clip keeps the live blur.
+            // edgeless (owner, Dec 8: "blend the edges ... to the point that they appear edge less"): a UIKit blur whose
+            // own mask fades it out from the middle, so the live blur is kept and no edge shows
             .background {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.thinMaterial)
-                    .padding(.horizontal, -8).padding(.vertical, -4)
-                    .environment(\.colorScheme, t.dark ? .dark : .light)
+                SoftBlur(dark: t.dark)
+                    .padding(.horizontal, -26).padding(.vertical, -14)
                     .allowsHitTesting(false)
             }
             Spacer(minLength: 6)
@@ -212,5 +213,56 @@ struct EqBars: View {
             .frame(height: 13, alignment: .bottom)
         }
         .onReceive(Player.shared.$playing) { playing = $0 }
+    }
+}
+
+
+/// A live blur that fades to nothing at its edges (TrackList's words). The fade is the blur view's own `mask` view,
+/// the one way UIKit keeps a masked blur live; a SwiftUI mask renders it off screen as a flat grey box.
+struct SoftBlur: UIViewRepresentable {
+    var dark: Bool
+    func makeUIView(context: Context) -> SoftBlurView { SoftBlurView(dark: dark) }
+    func updateUIView(_ v: SoftBlurView, context: Context) { v.set(dark: dark) }
+}
+
+final class SoftBlurView: UIVisualEffectView {
+    private let fade = SoftFade()
+    private var dark: Bool
+    init(dark: Bool) {
+        self.dark = dark
+        super.init(effect: UIBlurEffect(style: dark ? .systemThinMaterialDark : .systemThinMaterialLight))
+        isUserInteractionEnabled = false
+        mask = fade
+    }
+    required init?(coder: NSCoder) { nil }
+    func set(dark d: Bool) {
+        guard d != dark else { return }
+        dark = d
+        effect = UIBlurEffect(style: d ? .systemThinMaterialDark : .systemThinMaterialLight)
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if fade.frame != bounds { fade.frame = bounds; fade.setNeedsDisplay() }
+    }
+}
+
+/// An oval that is solid in the middle and fades out to its edges (CSS radial-gradient closest-side, 45% solid).
+final class SoftFade: UIView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        contentMode = .redraw
+    }
+    required init?(coder: NSCoder) { nil }
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext(), rect.width > 0, rect.height > 0 else { return }
+        let colors: [CGColor] = [UIColor.black.cgColor, UIColor.black.cgColor,
+                                 UIColor.black.withAlphaComponent(0.6).cgColor, UIColor.black.withAlphaComponent(0).cgColor]
+        let stops: [CGFloat] = [0, 0.45, 0.7, 1]
+        guard let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: stops) else { return }
+        ctx.translateBy(x: rect.midX, y: rect.midY)
+        ctx.scaleBy(x: rect.width / 2, y: rect.height / 2)
+        ctx.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: [])
     }
 }
