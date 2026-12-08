@@ -729,8 +729,14 @@ private struct MsgPlayKey: View {
         let on = player.current?.id == "msg:" + file.id
         Button {
             if on { player.toggle(); return }
-            let f = file, c = chatId, s = store
-            player.play([QueueItem(id: "msg:" + f.id, title: title, artist: artist, album: "Messages", art: nil) { try await s.fileURL(f, chatId: c) }])
+            let f = file, c = chatId, s = store, t = title, a = artist
+            // the file first: one that cannot be opened says so in its bubble, and the song playing keeps playing (tester, Dec 8)
+            Task {
+                do {
+                    let u = try await s.fileURL(f, chatId: c)
+                    player.play([QueueItem(id: "msg:" + f.id, title: t, artist: a, album: "Messages", art: nil) { u }])
+                } catch { failed(s.fileFailed[f.id] ?? error.localizedDescription) }
+            }
         } label: {
             if store.fileBusy.contains(file.id) { ProgressView().frame(width: 18, height: 18) }
             else { Image(systemName: on && player.playing ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .bold)) }

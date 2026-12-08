@@ -303,6 +303,7 @@ struct QueueItem: Identifiable, Equatable {
         let it = queue[i]
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
         index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
+        av.pause() // the last song stops now: it kept playing under the new title while the new one loaded (tester, Dec 8)
         Task {
             do {
                 let w = warmed.removeValue(forKey: it.id).flatMap { Date().timeIntervalSince($0.at) < 600 ? $0 : nil }
@@ -334,7 +335,11 @@ struct QueueItem: Identifiable, Equatable {
                         Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) }
                     }
                 }
-            } catch { fetching = false; self.error = error.localizedDescription; if queue.count > 1 { next() } else { playing = false; nowPlaying() } }
+            } catch {
+                guard current?.id == it.id else { return }
+                fetching = false; self.error = error.localizedDescription
+                if queue.count > 1 { next() } else { dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
+            }
         }
     }
 

@@ -23,7 +23,7 @@ struct Theme: Equatable {
     }
     var style: Style
     var dark: Bool
-    /// Crystal's dark mode: the wash and glass much darker. Crystal's light mode is what was its dark mode (owner, Dec 8:
+    /// Crystal's dark mode: the wash and glass much darker ("darker still", owner's pick Dec 8: 12% colour, faint glow). Crystal's light mode is what was its dark mode (owner, Dec 8:
     /// "make the current dark mode the light mode, it is pretty light"), so a Crystal theme is always `dark` (light ink).
     var deep = false
 
@@ -36,7 +36,7 @@ struct Theme: Equatable {
 
     var bg: Color { pick(dk: (0x06080c, 0xd9dee4), classic: (0x000000, 0xffffff), crystal: (deep ? 0x040508 : 0x0a0c12, 0xf4f6fa)) }
     /// panels and the player bar (desktop Movie #0f131a / #eef1f4; Crystal: rgba(18,20,28,.34) / white .42)
-    var panel: Color { clear ? (dark ? (deep ? Color(hex: 0x08090d, alpha: 0.5) : Color(hex: 0x12141c, alpha: 0.34)) : Color.white.opacity(0.42)) : pick(dk: (0x0f131a, 0xeef1f4), classic: (0x0e0e0f, 0xf7f7f7), crystal: (0, 0)) }
+    var panel: Color { clear ? (dark ? (deep ? Color(hex: 0x040508, alpha: 0.62) : Color(hex: 0x12141c, alpha: 0.34)) : Color.white.opacity(0.42)) : pick(dk: (0x0f131a, 0xeef1f4), classic: (0x0e0e0f, 0xf7f7f7), crystal: (0, 0)) }
     /// keys, fields, tiles (desktop Movie #161b24 / #e2e6eb; Crystal: white .08 / .5)
     var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x161b24, 0xe2e6eb), classic: (0x161617, 0xececed), crystal: (0, 0)) }
     /// the chosen row (desktop Movie #222a36 / #d6dce3; Crystal: white .16, and in light a dark veil: white on Crystal's
@@ -224,11 +224,11 @@ struct ThemeGround: View {
         } else if t.clear {
             GeometryReader { g in
                 ZStack {
-                    LinearGradient(colors: [w.c1.mix(t.deep ? 0.22 : t.dark ? 0.48 : 0.3, with: t.dark ? Color(hex: 0x05060a) : Color(hex: 0xf4f6fa)),
-                                            w.c2.mix(t.deep ? 0.18 : t.dark ? 0.42 : 0.26, with: t.dark ? Color(hex: 0x030407) : Color(hex: 0xe9edf3))],
+                    LinearGradient(colors: [w.c1.mix(t.deep ? 0.12 : t.dark ? 0.48 : 0.3, with: t.dark ? Color(hex: 0x05060a) : Color(hex: 0xf4f6fa)),
+                                            w.c2.mix(t.deep ? 0.1 : t.dark ? 0.42 : 0.26, with: t.dark ? Color(hex: 0x030407) : Color(hex: 0xe9edf3))],
                                    startPoint: UnitPoint(x: 0.1, y: 0), endPoint: UnitPoint(x: 0.9, y: 1))
-                    RadialGradient(colors: [w.c1.opacity(t.deep ? 0.4 : t.dark ? 0.8 : 0.55), .clear], center: UnitPoint(x: 0.12, y: -0.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
-                    RadialGradient(colors: [w.c2.opacity(t.deep ? 0.34 : t.dark ? 0.75 : 0.45), .clear], center: UnitPoint(x: 1.05, y: 1.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
+                    RadialGradient(colors: [w.c1.opacity(t.deep ? 0.22 : t.dark ? 0.8 : 0.55), .clear], center: UnitPoint(x: 0.12, y: -0.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
+                    RadialGradient(colors: [w.c2.opacity(t.deep ? 0.18 : t.dark ? 0.75 : 0.45), .clear], center: UnitPoint(x: 1.05, y: 1.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
                 }
             }
         } else { t.bg }
