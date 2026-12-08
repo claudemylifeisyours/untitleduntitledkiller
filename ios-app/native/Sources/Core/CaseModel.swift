@@ -101,7 +101,11 @@ import GLTFKit2
         // a made case's back: the saved CD's back cover, else the track list on the cover in a gradient (owner, Dec 7)
         var back: Any? = nil
         // only a CD already here: a made vinyl never waits on the server for its back (owner, Dec 8: cards sat flat)
-        if f == .vinyl, let cd = cache[key(ref, .cd)] ?? (Self.keptFile(ref, .cd) != nil ? await scene(ref, .cd) : nil) { back = Self.backCover(cd) }
+        if f == .vinyl {
+            var cd = cache[key(ref, .cd)]
+            if cd == nil, Self.keptFile(ref, .cd) != nil { cd = await scene(ref, .cd) }
+            if let cd { back = Self.backCover(cd) }
+        }
         let list = Self.songTitles(ref)
         let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img, list)) : Self.jewel(img, back: Self.gradient(img, list))
         cache[k] = s; madeArt[k] = ck; touch(k)
