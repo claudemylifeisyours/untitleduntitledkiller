@@ -28,7 +28,7 @@ const withStreams = keys => [...new Set([...keys, ...keys.filter(k => !/^s:/.tes
 export const EDITS_MAX = 2000;
 const OPID = /^[A-Za-z0-9_-]{4,40}$/, IDV = /^[A-Za-z0-9_-]{1,40}$/, KINDS = ['album', 'ep', 'mixtape', 'single'], TSTAT = ['demo', 'unmixed', 'final'];
 const str = (v, n = 200) => typeof v === 'string' ? v.slice(0, n) : '';
-const PMETA = ['label', 'genre', 'copyright', 'phono', 'upc', 'cat'], TMETA = ['genre', 'year', 'isrc', 'label', 'copyright'];
+const PMETA = ['label', 'genre', 'copyright', 'phono', 'upc', 'cat'], TMETA = ['genre', 'year', 'isrc', 'label', 'copyright', 'recorded']; /* bh-recdate: recorded = a song's recording date, yyyy-MM-dd ('' means none) */
 function cleanOp(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return 'A change must be an object';
   if (!OPID.test(x.id || '')) return 'Each change needs an id';
@@ -67,7 +67,7 @@ function cleanOp(x) {
       if ('key' in f) out.key = str(f.key, 12);
       if ('status' in f) { if (!TSTAT.includes(f.status)) return 'Bad status'; out.status = f.status; }
       if ('lyrics' in f) out.lyrics = str(f.lyrics, 20000);
-      if ('meta' in f) { if (!f.meta || typeof f.meta !== 'object') return 'Bad meta'; out.meta = Object.fromEntries(TMETA.filter(k => typeof f.meta[k] === 'string').map(k => [k, f.meta[k].trim().slice(0, 120)])); if ('explicit' in f.meta) out.meta.explicit = !!f.meta.explicit; }
+      if ('meta' in f) { if (!f.meta || typeof f.meta !== 'object') return 'Bad meta'; out.meta = Object.fromEntries(TMETA.filter(k => typeof f.meta[k] === 'string').map(k => [k, f.meta[k].trim().slice(0, 120)])); if (out.meta.recorded && !/^\d{4}-\d{2}-\d{2}$/.test(out.meta.recorded)) delete out.meta.recorded; /* bh-recdate: keep only a valid yyyy-MM-dd ('' = none, allowed through) */ if ('explicit' in f.meta) out.meta.explicit = !!f.meta.explicit; }
       if (!Object.keys(out).length) return 'Nothing to change'; o.fields = out; return o; }
     case 'removeTrack': return need('colId', 'trackId') || o;
     case 'reorder': { const e = need('colId'); if (e) return e; if (!Array.isArray(x.order) || x.order.length > 1000 || !x.order.every(i => IDV.test(i || ''))) return 'Bad order'; o.order = [...new Set(x.order)]; return o; }
