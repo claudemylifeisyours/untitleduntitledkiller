@@ -46,6 +46,9 @@ struct PlayerView: View {
     private var shownArtist: String { hub.remote?.state.artist ?? item?.artist ?? "" }
     private var shownPlaying: Bool { hub.remote.map { !$0.state.paused } ?? p.playing }
     private var track: Track? { item?.trackId.flatMap(lib.track) }
+    /// The song's name pulled sideways (a dial: swipe it away for the next or the previous song).
+    @State private var titleDX: CGFloat = 0
+    @GestureState private var titlePull: CGFloat = 0
     private var fromVerified: Bool { item?.release != nil || item?.colId.flatMap(lib.col)?.verified == true }
     private var col: Col? { item?.colId.flatMap(lib.col) }
     private var ref: AlbumRef? {
@@ -114,6 +117,15 @@ struct PlayerView: View {
                     }
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40)
+                // swipe the song's name away like a dial: the next or the previous song, as the cover (owner, Dec 8)
+                .offset(x: titleDX + titlePull)
+                .opacity(1 - min(0.85, abs(titleDX + titlePull) / 240))
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 12)
+                    .updating($titlePull) { v, st, _ in
+                        if abs(v.translation.width) > abs(v.translation.height) { st = v.translation.width }
+                    }
+                    .onEnded { v in titleSwipe(v) })
                 if track != nil {
                     Button { menu = true } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(44))
                         .accessibilityLabel("Song menu")
@@ -180,6 +192,27 @@ struct PlayerView: View {
                        next: { p.next() }, previous: { p.previous(restart: false) },
                        tap: { if ref != nil { coverSheet = true } })
                 .sheet(isPresented: $coverSheet) { if let ref { CoverSheet(ref: ref).compassSheet() } }
+        }
+    }
+
+    /// The song's name let go: far or fast enough, it slides off, the song changes and the new name slides in from the
+    /// other side; else it springs back.
+    private func titleSwipe(_ v: DragGesture.Value) {
+        let w: CGFloat = v.translation.width
+        let flick: CGFloat = v.predictedEndTranslation.width
+        guard abs(w) > abs(v.translation.height) else { return }
+        var still = Transaction(); still.disablesAnimations = true
+        withTransaction(still) { titleDX = w }
+        let goNext: Bool = w < -70 || flick < -220
+        let goBack: Bool = w > 70 || flick > 220
+        guard goNext || goBack else { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { titleDX = 0 }; return }
+        Haptic.tap()
+        let away: CGFloat = goNext ? -360 : 360
+        withAnimation(.easeOut(duration: 0.16), completionCriteria: .removed) { titleDX = away } completion: {
+            if goNext { p.next() } else { p.previous(restart: false) }
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { titleDX = -away }
+            withAnimation(.spring(duration: 0.35, bounce: 0.2)) { titleDX = 0 }
         }
     }
 
