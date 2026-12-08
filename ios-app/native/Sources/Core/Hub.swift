@@ -77,6 +77,8 @@ import Combine
 
     /// The account's computer that can open DAW projects, if one is known.
     var computer: Device? { devices.first { $0.kind == "desktop" && $0.canOpenDaw && $0.online } }
+    /// Another online device can take playback (Playback sync on): the devices key flashes green.
+    var syncReady: Bool { syncOn && devices.contains { $0.online && $0.canPlay && $0.sync } }
 
     private init() { observePlayer() }
 

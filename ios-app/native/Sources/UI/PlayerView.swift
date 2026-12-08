@@ -15,6 +15,7 @@ struct PlayerView: View {
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @ObservedObject private var hub = Hub.shared // Compass Connect: another device may be the one playing
+    @Environment(\.accessibilityReduceMotion) private var stillMotion
     @State private var devicesOpen = false
     @ObservedObject private var wash = Wash.shared // Crystal's glow follows the playing cover
     @State private var fmt: Fmt = .cd
@@ -275,10 +276,18 @@ struct PlayerView: View {
             if !lib.guest {
                 // Compass Connect: pick the device that plays (the web app's devices key)
                 Button { devicesOpen = true } label: {
-                    Image(systemName: "hifispeaker.2").font(.system(size: 20, weight: .semibold)).foregroundStyle(hub.remote == nil ? t.ink3 : t.ink).frame(width: 50, height: 50)
+                    Image(systemName: "hifispeaker.2").font(.system(size: 20, weight: .semibold)).foregroundStyle(hub.syncReady ? Color.green : hub.remote == nil ? t.ink3 : t.ink).frame(width: 50, height: 50)
                 }
                 .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
-                .accessibilityLabel("Devices")
+                .overlay {
+                    // another device is online: the key flashes green (owner, Dec 8); steady green with Reduce Motion
+                    if hub.syncReady {
+                        Circle().stroke(Color.green, lineWidth: 2.5)
+                            .phaseAnimator([false, true]) { c, on in c.opacity(stillMotion || on ? 1 : 0.15) } animation: { _ in .easeInOut(duration: 0.7) }
+                            .allowsHitTesting(false)
+                    }
+                }
+                .accessibilityLabel(hub.syncReady ? "Devices, playback sync available" : "Devices")
             }
             if !lib.guest, let d = track?.daw { // Compass Connect: not without an account
                 Button { openDAW(d) } label: {
