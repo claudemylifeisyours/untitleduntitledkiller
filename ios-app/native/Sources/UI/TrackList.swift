@@ -82,8 +82,8 @@ struct TrackList: View {
                 }
             }
         }
-        // a soft blur so the page's background disc does not run through the songs (owner, Dec 8)
-        .background(Rectangle().fill(.ultraThinMaterial).opacity(0.7))
+        // a blur so the page's background disc does not run through the songs: it is there for readability (owner, Dec 8)
+        .background(.ultraThinMaterial)
         .coordinateSpace(name: space)
         .onPreferenceChange(TrackFramesKey.self) { f in
             frames = f
