@@ -1,6 +1,9 @@
 # APM track menu + Launcher APM grid
 
-Owner, Dec 8. Target build **2.5** (APM is functionally broken in 0.2). Concept preview: https://claude.ai/artifact/Y6rKJamRVUjoyGtqWUckup (Crystal, light+dark). All platforms: desktop first, then web, then iOS (Gizmo) off this same contract. Keep the UI light on text and visual.
+Owner, Dec 8. Target build **0.3** (owner Dec 8: "start .3 and ship the new APM UI within it"). 0.2 lands the functional APM base; this redesigned UI ships in 0.3. Concept preview: https://claude.ai/artifact/Y6rKJamRVUjoyGtqWUckup (Crystal, light+dark). All platforms: desktop first, then web, then iOS (Gizmo) off this same contract. Keep the UI light on text and visual.
+
+## 0. Open In Advanced Project Manager button (owner, Dec 8)
+Every project that has **at least one linked FL Studio project** (any track with `t.links` entry where `l.daw === 'fl'`) shows an **"Open In Advanced Project Manager"** button in the project-page toolbar (`.pact`, index.html ~8339; the owner circled the empty space to the right of the toolbar). It opens the APM view focused on this project (level 2: the project's songs). Hidden when no FL project is linked. All clients: desktop (this build), web (mobile.js), iOS (Gizmo).
 
 ## The problem it fixes
 There is no way to actually view a song's DAW versions inside a track. The current Track Menu > Versions submenu only lists rendered audio versions. APM needs a real home per song that holds the project files, their save history, and the stems.

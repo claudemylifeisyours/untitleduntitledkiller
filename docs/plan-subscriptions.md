@@ -18,6 +18,23 @@ Tips/sales cut after Stripe fee: Standard 15%, Artist Pro 13%, Producer/Collecti
 One-time $9.99 app (Windows/Mac): APM + 2 months Artist Pro free + 300 GB (web/Windows) or 50 GB (Mac App Store).
 Track storage rule: tracks unlimited up to the cap, but each cloud copy is compressed to ≤30 MB (FLAC first, lossy only if still over). Pro plans may upload full-quality originals into project storage. Store album files are exempt (full quality).
 
+## 1b. Storage model v2 (owner, Dec 8) — the two pools, concretely
+Supersedes the sizes above where they differ; raise the conflicts (below) with The GM. Two separate pools per account:
+
+1. **Unlimited track folder (track storage).** All uploaded tracks AND track versions that are **not managed within an APM project** — i.e. only available **undesignated or within a tracklist** — are compressed to **~25 MB (40 MB hard max)** and moved here. Cap **~10,000 tracks** (× 40 MB ≈ 400 GB ceiling). This pool is **not shown as GB**; it shows as **"XX Unlimited Tracks"** above the cloud-storage indicator.
+2. **Project cloud storage (limited, GB).** All **Projects' DAW projects — Projects, NOT tracklist projects** — are moved here. This is the GB-metered pool (the account card's "Storage / 300 GB" meter). APM-managed project files and their versions live here, not in the track folder.
+
+**Account pop-up (all platforms).** The account/storage card gets the "XX Unlimited Tracks" line above the GB meter, plus the project-storage meter. The redesigned card must carry over to **every client (desktop, web, iOS)** once done (owner, Dec 8).
+
+**Compression number change:** target **25 MB**, max **40 MB** (was 30 MB). Update everywhere the 30 MB figure appears once confirmed.
+
+**Scheduling (owner, Dec 8):** subscriptions + plan rework happen **in/around 0.8**. NOTE the overlap — the ladder had payments in 0.4; confirm whether payments land in 0.4 and the full plan/storage rework in 0.8, or both move to 0.8. For The GM.
+
+**Open conflicts to resolve with The GM / owner:**
+- Does v2 **supersede "free = no compression on own uploads"**? v2 says *all* tracks compress to ~25 MB into the unlimited folder. If that's universal, the free-fills-storage upsell lever changes — is the unlimited track folder itself a paid feature, or does free get it with a smaller cap?
+- Define **"Projects" vs "tracklist projects"** precisely (a standalone DAW project vs an album with a tracklist), so the mover knows which DAW files go to project storage vs stay with the track.
+- Does the **10k-track / 40 MB** cap replace the per-plan track caps (10k/15k/30k), or sit alongside them?
+
 ## 2. What exists today (worker: backend/token-server/src)
 
 - **Account + plan store** — `cloud_users` D1 table: `uid, bytes, trial_start, plan, plan_until, limit_bytes, lib_bytes, edits_bytes, library_at, pro`. One storage pool per account (`bytes` vs `limitOf(a)`).
