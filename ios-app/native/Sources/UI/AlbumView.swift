@@ -304,13 +304,13 @@ struct AlbumView: View {
                                     }
                                     Spacer(minLength: 0)
                                     Button { menuFor = tr } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44) }.buttonStyle(.plain)
+                                        .accessibilityLabel("More for \(tr.title)")
                                 }
                                 .padding(.leading, 54).padding(.trailing, 6).frame(minHeight: 54).padding(.vertical, 6).contentShape(Rectangle())
                                 .onTapGesture { Player.shared.play(items, at: i) }
                                 .contextMenu {
                                     Button { Player.shared.play(items, at: i) } label: { Label("Play", systemImage: "play.fill") }
                                     Button { Player.shared.playNext([items[i]]) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                                    Button { Player.shared.addToQueue([items[i]]) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
                                     Button { Task { exportURL = await FileExport.song(tr) } } label: { Label("Export", systemImage: "square.and.arrow.up.on.square") }
                                     if !lib.guest {
                                         Button { toTracklist(tr.id, from: f.0, in: c) } label: { Label("Move to the tracklist", systemImage: "list.number") }
