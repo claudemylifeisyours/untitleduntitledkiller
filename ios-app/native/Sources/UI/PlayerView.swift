@@ -341,10 +341,12 @@ struct PlayerView: View {
                 // Notes and Comments belong to a library song: none for a digital album's song (no track)
                 if track != nil { barIcon("doc.text", "Notes") { sheet = .notes } }
                 // Comments hidden until the server has song comments (owner, Dec 8: hide what does not work yet)
+                // the editor sits with the queue and notes; the right side is the devices key (owner, Dec 8)
+                if !lib.guest, track != nil { barIcon("slider.horizontal.3", "Edit") { editor = true } }
             }
             .padding(5).compassSurface(Capsule(), theme: t, fill: t.panel)
             Spacer(minLength: 0)
-            if !lib.guest && canPlayElsewhere { // only when another device can play (owner, Dec 8)
+            if !lib.guest { // always there, so playback sync can be found (owner, Dec 8: "put playback sync button back")
                 // Compass Connect: pick the device that plays (the web app's devices key)
                 Button { devicesOpen = true } label: {
                     Image(systemName: "hifispeaker.2").font(.system(size: 20, weight: .semibold)).foregroundStyle(hub.syncReady ? Color.green : hub.remote == nil ? t.ink3 : t.ink).frame(width: 50, height: 50)
@@ -376,20 +378,7 @@ struct PlayerView: View {
                 .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
                 .accessibilityLabel("Open in \(d.name) on your computer")
             }
-            // the Edit key: the editor is back, simpler (owner, Dec 8)
-            if !lib.guest, track != nil {
-                Button { editor = true } label: {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 19, weight: .semibold)).foregroundStyle(t.ink).frame(width: 50, height: 50)
-                }
-                .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
-                .accessibilityLabel("Edit")
-            }
         }
-    }
-    /// Another device is playing, or one is online that can (with Playback sync on or off: picking it turns sync on).
-    private var canPlayElsewhere: Bool {
-        if hub.remote != nil { return true }
-        return hub.devices.contains { d in d.online && d.canPlay && d.sync }
     }
     private func barIcon(_ sym: String, _ name: String, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { Image(systemName: sym).font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 44).contentShape(Rectangle()) }
