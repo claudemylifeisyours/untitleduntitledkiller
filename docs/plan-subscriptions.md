@@ -30,10 +30,24 @@ Supersedes the sizes above where they differ; raise the conflicts (below) with T
 
 **Scheduling (owner, Dec 8):** subscriptions + plan rework happen **in/around 0.8**. NOTE the overlap — the ladder had payments in 0.4; confirm whether payments land in 0.4 and the full plan/storage rework in 0.8, or both move to 0.8. For The GM.
 
-**Open conflicts to resolve with The GM / owner:**
-- Does v2 **supersede "free = no compression on own uploads"**? v2 says *all* tracks compress to ~25 MB into the unlimited folder. If that's universal, the free-fills-storage upsell lever changes — is the unlimited track folder itself a paid feature, or does free get it with a smaller cap?
-- Define **"Projects" vs "tracklist projects"** precisely (a standalone DAW project vs an album with a tracklist), so the mover knows which DAW files go to project storage vs stay with the track.
-- Does the **10k-track / 40 MB** cap replace the per-plan track caps (10k/15k/30k), or sit alongside them?
+**GM read (Dec 8), pending owner confirmation:**
+- Margins: at 40 MB max × 10k tracks (250→400 GB, ~$1.75–2.80/mo B2), worst-case margins drop below the 45% rule on solo plans — Standard 35%, Artist Pro 36%, Producer Pro 41%, Collective 47%, Label 51%. 45% holds on solo plans only at ~8,000 tracks, OR at 10k if worst case is defined by the 25 MB average (then ~56% Standard).
+- (1) v2 supersedes "free no compression": the unlimited track folder is a **paid feature (Standard+)**. Free = no permanent cloud, just the 7-day/5 GB trial; free users' own uploads stay full-size on-device.
+- (2) The line: **audio → track folder; DAW files → project storage.** A "Project" = anything with APM-managed DAW files (sessions, stems, presets, kits); its versions live in project storage. A tracklist = audio only → track folder. DAW files attached to a track in a tracklist still count against project storage; the audio version stays in the track folder. Standard has no project storage = no cloud DAW projects.
+- (3) Keep per-plan caps (don't flat-10k them); flat number is marketing only. Solo plans 8,000 (holds 45% at max) or 10,000 (if worst case = 25 MB avg); Collective 15k pooled, Label 30k pooled.
+- (4) Don't delay minimal payments to 0.8 — launch minimal web subs + $9.99 app in 0.4 for cash flow; build the resolver blob with BOTH pools from day one (track cap + used, project GB + used, compress 25/max 40) so 0.8 changes enforcement only, not billing.
+- (5) GB numbers unchanged: project GB is the only metered number (Standard none, Artist 250/300, Producer 600, Collective 1.5 TB, Label 4 TB).
+- Store album keeps a full-quality original exempt from the cap (GM recommends yes).
+
+**CONFIRMED by owner (via The GM, Dec 8):**
+1. **Free gets NO unlimited track folder.** It's a paid feature, Standard and up. Free = the 7-day/5 GB trial only (no permanent cloud), compressed like everything else; free users' own uploads stay full-size on-device.
+2. **The line:** audio → track folder, DAW files → project storage. **Exception:** if the user uploads a song and chooses **full quality**, that's exclusive to accounts with APM project storage and the full-quality file goes into **project storage** (counts against the GB meter).
+3. **"Solo plans" = single-seat: Standard, Artist Pro, Producer Pro.** Collective Pro + Label are the team plans (pooled caps). Keep per-plan caps (not a flat 10k). Solo-plan cap is **8,000 vs 10,000 — owner still deciding; keep it a config value** until GM relays.
+5. **Store albums keep a full-quality original**, exempt from the compression cap and **not counted against the buyer's quota**. On download the app asks **"full quality or compressed?"**; a global Settings option picks one for all Store releases and skips the prompt. (Compressed streaming copy still exists for all.)
+
+**STILL OPEN (owner deciding, GM to relay):**
+- Solo-plan track cap: **8,000** (≥45% margin at the 40 MB max) vs **10,000** (worst case defined by the 25 MB average). Config value meanwhile.
+- Payments timing: minimal payments in **0.4** (GM's rec, for cash flow) vs all in **0.8**. Meanwhile build the **resolver blob with BOTH pools** (track cap + used, project GB + used, compress target 25 MB / hard max 40 MB) so 0.8 changes enforcement only, not billing.
 
 ## 2. What exists today (worker: backend/token-server/src)
 
