@@ -332,21 +332,14 @@ struct CardFrame<Art: View>: View {
                 .overlay(alignment: .bottomTrailing) {
                     CardPlayKey(match: playMatch, play: play)
                 }
-                // where it is, in the cover's top-left corner (owner, Dec 8): downloaded to this phone, on your computer only,
-                // or kept on this phone
-                .overlay(alignment: .topLeading) {
-                    let marks: [String] = (downloaded ? ["arrow.down"] : []) + (onComputerOnly ? ["laptopcomputer"] : []) + (onThisPhone ? ["iphone"] : [])
-                    HStack(spacing: 4) {
-                        ForEach(marks, id: \.self) { m in
-                            Image(systemName: m).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                                .frame(width: 22, height: 22).background(Circle().fill(Color.black.opacity(0.6)))
-                        }
-                    }.padding(8)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(downloaded ? "Downloaded" : onComputerOnly ? "On your computer only" : onThisPhone ? "On this iPhone" : "")
-                }
             VStack(alignment: .leading, spacing: 2) {
-                titleText.font(.compass(15, .heavy)).lineLimit(1).truncationMode(.tail)
+                // where it is, right after the name (owner, Dec 8: back where it was); a long name is cut, never the mark
+                HStack(spacing: 4) {
+                    titleText.font(.compass(15, .heavy)).lineLimit(1).truncationMode(.tail)
+                    if downloaded { Image(systemName: "arrow.down.circle.fill").font(.system(size: 14)).foregroundStyle(t.ink).accessibilityLabel("Downloaded") }
+                    if onComputerOnly { Image(systemName: "laptopcomputer").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On your computer only") }
+                    if onThisPhone { Image(systemName: "iphone").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone") }
+                }
                 Text(sub).font(.compass(13.5)).foregroundStyle(t.ink3).lineLimit(1).truncationMode(.tail)
                 if let d = detail { Text(d).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1).fixedSize(horizontal: true, vertical: false) }
             }.frame(maxWidth: .infinity, alignment: .leading)
