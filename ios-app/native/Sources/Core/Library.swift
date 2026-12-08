@@ -517,9 +517,16 @@ import SwiftUI
 
     /// Delete a song everywhere (owner, Dec 8): out of every project and Undesignated, to Recently deleted on the
     /// computer. Sent as trashTrack; until the Compass server takes it, it says so and nothing changes.
+    /// The Compass server does not take trashTrack yet ("Unknown change"): then the song is taken out of every project
+    /// and Undesignated with changes it does take; on the computer it stays in Songs until the server learns trashTrack.
     func trash(_ t: Track) async throws {
         do { try await Edits.send([["op": "trashTrack", "trackId": t.id]]) }
-        catch let e as API.Failure where e.status == 400 { throw API.Failure(message: "Deleting a song from the phone needs a Compass server update that is not out yet.", status: 400) }
+        catch {
+            var ops: [[String: Any]] = cloud.cols.filter { $0.tracks.contains(t.id) || $0.cuts.contains(t.id) || $0.inst.contains(t.id) || $0.alt.contains(t.id) }
+                .map { ["op": "removeTrack", "colId": $0.id, "trackId": t.id] }
+            ops.append(["op": "undesRemove", "trackId": t.id])
+            try await Edits.send(ops)
+        }
         await load()
     }
 
