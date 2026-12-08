@@ -430,14 +430,20 @@ struct EQCurve: View {
             let W = g.size.width, H = g.size.height
             ZStack {
                 Canvas { ctx, size in
-                    for db in [-12.0, -6, 0, 6, 12] {
-                        ctx.fill(Path(CGRect(x: 0, y: Self.y(db, size.height), width: size.width, height: db == 0 ? 1 : 0.5)), with: .color(t.line))
+                    let grid: [Double] = [-12, -6, 0, 6, 12]
+                    for db in grid {
+                        let gy: CGFloat = Self.y(db, size.height)
+                        let gh: CGFloat = db == 0 ? 1 : 0.5
+                        ctx.fill(Path(CGRect(x: 0, y: gy, width: size.width, height: gh)), with: .color(t.line))
                     }
                     var p = Path()
                     for i in 0...120 {
-                        let f = 20 * pow(1000, Double(i) / 120)
-                        let db = off ? 0 : EditorFX.response(gains, at: f)
-                        let pt = CGPoint(x: Self.x(f, size.width), y: Self.y(max(-12, min(12, db)), size.height))
+                        let f: Double = 20.0 * Foundation.pow(1000.0, Double(i) / 120.0)
+                        let db: Double = off ? 0.0 : EditorFX.response(gains, at: f)
+                        let clamped: Double = Swift.max(-12.0, Swift.min(12.0, db))
+                        let px: CGFloat = Self.x(f, size.width)
+                        let py: CGFloat = Self.y(clamped, size.height)
+                        let pt = CGPoint(x: px, y: py)
                         if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
                     }
                     ctx.stroke(p, with: .color(off ? t.ink3 : t.ink), lineWidth: 2)
