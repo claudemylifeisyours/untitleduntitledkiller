@@ -23,8 +23,8 @@ struct Theme: Equatable {
     }
     var style: Style
     var dark: Bool
-    /// Crystal's dark mode: the wash and glass much darker ("darker still", owner's pick Dec 8: 12% colour, faint glow). Crystal's light mode is what was its dark mode (owner, Dec 8:
-    /// "make the current dark mode the light mode, it is pretty light"), so a Crystal theme is always `dark` (light ink).
+    /// Crystal's dark mode: the wash and glass much darker ("darker still", owner's pick Dec 8: 12% colour, faint glow).
+    /// Crystal's light mode is its original light (owner, Dec 8: "yup this is the way").
     var deep = false
 
     /// Crystal is made of Liquid Glass; Movie is the desktop's chrome; Classic is flat.
@@ -259,7 +259,7 @@ extension Color {
     @Published var dark: Bool { didSet { UserDefaults.standard.set(dark, forKey: "theme.dark") } }
     /// Light or dark as the iPhone is set (Settings, Look), as the web app's Auto.
     @Published var auto: Bool { didSet { UserDefaults.standard.set(auto, forKey: "theme.auto") } }
-    var theme: Theme { style == .crystal ? Theme(style: .crystal, dark: true, deep: dark) : Theme(style: style, dark: dark) }
+    var theme: Theme { Theme(style: style, dark: dark, deep: style == .crystal && dark) }
     init() {
         style = Theme.Style.named(UserDefaults.standard.string(forKey: "theme.style")) // Crystal is the default (owner, Dec 7)
         dark = UserDefaults.standard.object(forKey: "theme.dark") as? Bool ?? true

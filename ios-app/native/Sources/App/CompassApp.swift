@@ -48,7 +48,7 @@ struct CompassApp: App {
             .modifier(UISizeModifier())
             .environmentObject(auth).environmentObject(themes).environmentObject(library).environmentObject(player).environmentObject(offline).environmentObject(mode)
             .background(SystemSchemeReader())
-            .preferredColorScheme(themes.style == .crystal ? .dark : themes.auto ? nil : (themes.dark ? .dark : .light)) // Crystal has light ink in both modes
+            .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
             .toggleStyle(.compass)
             .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
