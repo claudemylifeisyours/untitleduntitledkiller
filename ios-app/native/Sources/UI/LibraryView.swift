@@ -103,7 +103,7 @@ struct LibraryView: View {
                         Spacer()
                     }
                     .padding(.leading, 4).padding(.top, -6)
-                    .animation(.spring(duration: 0.3), value: shelfKey)
+                    .animation(.easeOut(duration: 0.26), value: shelfKey)
                     if let e = lib.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
                     // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order. Switching
                     // Projects | Albums slides the shelves: the new one comes in from its option's side as the old one leaves.
@@ -138,7 +138,9 @@ struct LibraryView: View {
                     .id(shelfKey)
                     .transition(.asymmetric(insertion: .move(edge: slideFrom), removal: .move(edge: slideFrom == .trailing ? .leading : .trailing)))
                     }
-                    .animation(.spring(duration: 0.38, bounce: 0.1), value: shelfKey)
+                    // eased, not a spring: the spring's long tail left a strip of the old shelf at the edge after the
+                    // switch (owner, Dec 8 recording)
+                    .animation(.easeOut(duration: 0.26), value: shelfKey)
                     if lib.loading && lib.cloud.cols.isEmpty && lib.owned.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
                     // Songs (the desktop's one button at the bottom of the Library): Undesignated and All songs
                     if shelf.wrappedValue == .projects && !lib.archived.isEmpty {
