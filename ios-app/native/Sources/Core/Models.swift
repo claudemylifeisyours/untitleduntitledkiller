@@ -177,6 +177,10 @@ struct Track: Decodable, Identifiable, Hashable {
     var instOf: [String]       // this is the instrumental of these songs (linkInst)
     var altOf: String?         // this is an alternate take of that song (linkAlt)
     var daw: DAW?              // the DAW project it's linked to on the computer (t.links[t.linkDef])
+    /// Every project file on the song (t.links), in order; `key` is the cloud file for one uploaded (addDawFile, "daw:…").
+    var dawFiles: [DawFile] = []
+    var dawDefault = 0
+    struct DawFile: Hashable { var app: String; var name: String; var key: String? }
     var src: Source?           // the Untitled / SoundCloud link it was added from
 
     struct DAW: Hashable { var id: String; var file: String
@@ -215,6 +219,11 @@ struct Track: Decodable, Identifiable, Hashable {
         altOf = (try? c.decode(String.self, forKey: .altOf)).flatMap { $0 == myId ? nil : $0 }
         let links = ((try? c.decode([Lossy<Link>].self, forKey: .links)) ?? []).map(\.value)
         let def = (try? c.decode(Int.self, forKey: .linkDef)) ?? 0
+        dawDefault = def
+        dawFiles = links.compactMap { $0 }.map { l in
+            DawFile(app: l.daw ?? "", name: String((l.path ?? l.file ?? "").split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""),
+                    key: l.file.flatMap { $0.hasPrefix("daw:") ? $0 : nil })
+        }
         let picked: Link? = links.indices.contains(def) ? links[def] : (links.first ?? nil)
         if let l = picked, let d = l.daw, !d.isEmpty {
             daw = DAW(id: d, file: String((l.path ?? l.file ?? "").split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""))

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import AVFoundation
 
 /// The desktop's Track Menu… (owner, Dec 7): the song's own screen. Plain rows (owner, Dec 8: the folders that opened in
@@ -46,8 +47,7 @@ struct TrackMenuScreen: View {
             MenuGroup(rows: [MenuRow(sym: "waveform", title: "Versions / Replace Track", note: count(tr.versions.count + 1, "version"), chevron: true) { versions = true },
                              MenuRow(sym: "pianokeys", title: "Instrumentals", note: count(insts.count, "song"), chevron: true) { page = "inst" },
                              MenuRow(sym: "square.stack", title: "Alternates", note: count(alts.count, "song"), chevron: true) { page = "alt" }]
-                      // the project file is linked on the computer; the phone shows which one
-                      + (tr.daw.map { d in [MenuRow(sym: "desktopcomputer", title: "Project file", img: "daw-fl", note: d.file.isEmpty ? d.name : d.file) {}] } ?? []),
+                             + (lib.guest ? [] : [MenuRow(sym: "desktopcomputer", title: "Project files", note: count(tr.dawFiles.count, "file"), chevron: true) { page = "daw" }]),
                       divider: false)
         }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
@@ -55,7 +55,7 @@ struct TrackMenuScreen: View {
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
         .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) {
-            LinkedSongs(track: tr, col: col, kind: page == "alt" ? .alt : .inst).compassSheet()
+            if page == "daw" { ProjectFiles(track: tr).compassSheet() } else { LinkedSongs(track: tr, col: col, kind: page == "alt" ? .alt : .inst).compassSheet() }
         }
     }
 }
@@ -149,6 +149,59 @@ struct LinkedSongs: View {
                 let ok = await send(kind == .inst ? ["op": "linkInst", "trackId": new, "songId": me.id] : ["op": "linkAlt", "trackId": new, "songId": me.id])
                 if ok { busy = "\(title) is uploaded and linked." }
                 else if kind == .alt { busy = "\(title) is uploaded to \(c == nil ? "your library" : "Undesignated"). Linking it as an alternate take needs a Compass server update that is not out yet." }
+            } catch { busy = error.localizedDescription }
+        }
+    }
+}
+
+/// A song's project files (t.links): the ones linked on the computer and the ones uploaded; Upload puts a file from
+/// Files in the cloud and on the song (addDawFile), so the computer can open it (owner, Dec 8).
+struct ProjectFiles: View {
+    var track: Track
+    @EnvironmentObject private var lib: Library
+    @Environment(\.theme) private var t
+    @State private var uploading = false
+    @State private var busy: String?
+    private var tr: Track { lib.track(track.id) ?? track }
+    static let apps = ["flp": "fl", "als": "ableton", "logicx": "logic", "song": "studioone", "rpp": "reaper", "cpr": "cubase", "bwproject": "bitwig",
+                       "ptx": "protools", "reason": "reason", "band": "garageband"]
+
+    var body: some View {
+        CompassSheet {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Project files").font(.compass(23, .heavy)).foregroundStyle(t.ink)
+                Text(tr.title).font(.compass(16)).foregroundStyle(t.ink3).lineLimit(1)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
+            MenuGroup(rows: [MenuRow(sym: "square.and.arrow.up", title: "Upload a project file", note: "From Files") { uploading = true }])
+            if let b = busy { Text(b).font(.compass(15)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 8) }
+            if tr.dawFiles.isEmpty {
+                Text("No project files yet.").font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            } else {
+                MenuGroup(rows: tr.dawFiles.enumerated().map { i, f in
+                    let app = Track.DAW.names[f.app] ?? (f.app.isEmpty ? "Project file" : f.app)
+                    return MenuRow(sym: f.key == nil ? "desktopcomputer" : "icloud", title: f.name.isEmpty ? app : f.name,
+                                   note: [app, i == tr.dawDefault ? "Opens first" : "", f.key == nil ? "On your computer" : "In your cloud"].filter { !$0.isEmpty }.joined(separator: " · ")) {}
+                }, divider: false)
+            }
+        }
+        .fileImporter(isPresented: $uploading, allowedContentTypes: [.item]) { r in if case .success(let u) = r { upload(u) } }
+    }
+
+    private func upload(_ picked: URL) {
+        let me = tr
+        Task {
+            busy = "Uploading the project file…"
+            do {
+                let f = try ImportedFile.copy(picked)
+                // the next free number on the song: past every uploaded one, and never below the count
+                let used = me.dawFiles.compactMap { $0.key.flatMap { Int($0.split(separator: "-").last ?? "") } }
+                let blob = "\(me.id)-\(max(me.dawFiles.count, (used.max() ?? -1) + 1))"
+                try await API.upload(key: "daw:" + blob, file: f, type: "application/octet-stream")
+                let size = (try? FileManager.default.attributesOfItem(atPath: f.path)[.size] as? Int) ?? 0
+                var file: [String: Any] = ["name": f.lastPathComponent, "blob": blob, "size": size]
+                if let a = Self.apps[f.pathExtension.lowercased()] { file["app"] = a }
+                do { try await Edits.send([["op": "addDawFile", "trackId": me.id, "file": file]]); await lib.load(); busy = "\(f.lastPathComponent) is uploaded." }
+                catch let e as API.Failure where e.status == 400 { busy = "\(f.lastPathComponent) is uploaded, but adding it to the song needs a Compass server update that is not out yet." }
             } catch { busy = error.localizedDescription }
         }
     }
