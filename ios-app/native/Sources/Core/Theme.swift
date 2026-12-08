@@ -807,13 +807,14 @@ func clock(_ s: Double) -> String {
 
 /// A sheet's own background: the solid desktop panel, so iOS 26's frosted sheet glass never shows (owner: no frosting).
 struct SheetBackground: ViewModifier {
-    var detents: Set<PresentationDetent>
+    /// nil: the heights are set by whoever opens the sheet (CompassSheet's menus use menuDetents or compassSheet)
+    var detents: Set<PresentationDetent>? = nil
     @Environment(\.theme) private var t
     // Crystal: the theme's own wash from the album under the sheet, as on the pages (owner, Dec 7: sheets stayed navy)
     func body(content: Content) -> some View {
-        content.toggleStyle(.compass) // sheets don't always carry the app's switch style
-            .presentationDetents(detents)
+        let c = content.toggleStyle(.compass) // sheets don't always carry the app's switch style
             .presentationBackground { if t.clear { ZStack { t.solid; ThemeGround(t: t, flat: false, disc: false) }.ignoresSafeArea() } else { t.panel } }
+        if let detents { c.presentationDetents(detents) } else { c }
     }
 }
 /// Every pop-up opens at the island height (owner, Dec 8: "all pop up islands like such should start at this height",
