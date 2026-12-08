@@ -230,17 +230,19 @@ struct QueueItem: Identifiable, Equatable {
         if p > 0 { load(order[p - 1]) } else { seek(0) }
     }
     /// Gets the next song's link (and cover) ready while this one plays, so it starts at once.
-    /// Songs made ready while their page is open (as Spotify does): the link is fetched and the file's opening read, so
-    /// a tap starts at once. Kept ten minutes; a song is taken out when it plays.
-    private var warmed: [String: (url: URL, asset: AVURLAsset, at: Date)] = [:]
+    /// Songs made ready while their page is open (as Spotify does): the link is fetched and the first seconds of the
+    /// sound are downloaded, so a tap starts at once (owner, Dec 8: "make loading songs from the servers instantaneous").
+    /// Each waits in a silent player that never plays (a player item only downloads while a player holds it). Kept ten
+    /// minutes; a song is taken out when it plays.
+    private var warmed: [String: (url: URL, item: AVPlayerItem, holder: AVPlayer, at: Date)] = [:]
     func warm(_ items: [QueueItem], first: Int = 8) {
-        warmed = warmed.filter { Date().timeIntervalSince($0.value.at) < 600 }
-        for it in items.prefix(first) where warmed[it.id] == nil {
+        for (k, w) in warmed where Date().timeIntervalSince(w.at) >= 600 { w.holder.replaceCurrentItem(with: nil); warmed[k] = nil }
+        for it in items.prefix(first) where warmed[it.id] == nil && it.id != current?.id {
             Task {
-                guard let url = try? await it.resolve() else { return }
-                let a = Self.asset(url)
-                _ = try? await a.load(.isPlayable, .duration)
-                self.warmed[it.id] = (url, a, Date())
+                guard let url = try? await it.resolve(), self.warmed[it.id] == nil, self.current?.id != it.id else { return }
+                let item = AVPlayerItem(asset: Self.asset(url)); item.preferredForwardBufferDuration = 8
+                let holder = AVPlayer(playerItem: item); holder.volume = 0
+                self.warmed[it.id] = (url, item, holder, Date())
             }
         }
     }
@@ -306,7 +308,8 @@ struct QueueItem: Identifiable, Equatable {
         av.pause() // the last song stops now: it kept playing under the new title while the new one loaded (tester, Dec 8)
         Task {
             do {
-                let w = warmed.removeValue(forKey: it.id).flatMap { Date().timeIntervalSince($0.at) < 600 ? $0 : nil }
+                let w = warmed.removeValue(forKey: it.id).flatMap { Date().timeIntervalSince($0.at) < 600 && $0.item.status != .failed ? $0 : nil }
+                w?.holder.replaceCurrentItem(with: nil) // the item can be in one player only: let go of it before the queue player takes it
                 let url: URL
                 if let w { url = w.url } else { url = try await it.resolve() }
                 guard current?.id == it.id else { return }
@@ -314,7 +317,7 @@ struct QueueItem: Identifiable, Equatable {
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
                 try? AVAudioSession.sharedInstance().setActive(true)
-                let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
+                let pi = w?.item ?? AVPlayerItem(asset: Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
