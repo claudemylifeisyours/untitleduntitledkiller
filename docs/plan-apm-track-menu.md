@@ -51,6 +51,11 @@ iOS is **view + play + remote-launch**, not edit — it can't run FL Studio or o
 - **Download**: pull any version/file to the phone.
 - Placement: Launcher page with the Launcher | APM toggle (matches desktop) if iOS has that page; else a new APM page. OWNER TO PICK.
 
+## Build status (desktop)
+- **Slice 1 DONE (desktop, index.html):** Launcher | APM toggle in the Launcher header; Level 1 projects grid (cover + files badge); Level 2 songs grid (2x2 folder tiles: FL badge / cover / version count / play); the **Open In Advanced Project Manager** button in the project toolbar (gated on a linked FL project). Play buttons play the latest version in place. Verified in Crystal light + dark (screenshots). A song folder opens the existing Track Menu for now — the new APM Track Menu (§2) is slice 2.
+- **My §5 defaults, pending owner (easy to flip):** Level 1/2 show only projects/songs that HAVE a linked FL project (not every library item); tile count = **export (audio) versions** (matches the concept tile). Gated behind `drwPaid()` (Artist Pro+; shows for everyone until plans are enforced).
+- Next: slice 2 = the APM Track Menu (§2), then web (mobile.js) + iOS (Gizmo) off the same contract.
+
 ## 5. Open decisions for the owner
 - ~~APM placement~~ DECIDED: a **Launcher | APM** toggle in the Launcher page header (owner sketch, Dec 8).
 - ~~Single grid~~ DECIDED: a drill-down - **projects first** (cover + files badge), click -> **songs** (2x2 folder tiles), click -> APM Track Menu (owner, Dec 8).

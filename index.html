@@ -835,6 +835,30 @@ body[data-view="cd"] .acct-chip { display: none; } body[data-view="cd"] .toast {
 .daw small { color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .mk-row { grid-template-columns: 34px 44px minmax(0, 1fr) 84px; } .mk-row .mk-n, .mk-row .mono { display: none; } }
 
+/* APM UI (0.3): Launcher | APM drill-down — projects › songs › track menu. Crystal-neutral tiles. FL orange #f06a1e. */
+.apm-fl { --fl: #f06a1e; }
+.apm-head2 { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; }
+.apm-head2 .apm-back { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); font-weight: 700; cursor: pointer; }
+.apm-head2 .apm-back:hover { border-color: var(--accent, #78bcff); }
+.apm-head2 h2 { font-size: 18px; margin: 0; } .apm-head2 .apm-sub { color: var(--ink3); font-size: 13px; }
+.apm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.apm-fold { cursor: pointer; } .apm-fold b { display: block; margin: 9px 2px 0; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apm-fold small { display: block; margin: 1px 2px 0; color: var(--ink3); font-size: 12px; }
+/* level 1: project tile = album cover + files badge bottom-right */
+.apm-pcov { aspect-ratio: 1; border-radius: 16px; position: relative; background-size: cover; background-position: center; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 10px 24px -14px var(--shadow); }
+.apm-fold:hover .apm-pcov { outline: 2px solid var(--accent, #78bcff); outline-offset: 2px; }
+.apm-fb { position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--ink); } .apm-fb .ic { width: 17px; height: 17px; }
+/* level 2: song folder = 2x2 tiles (DAW / cover / versions / play) */
+.apm-tiles { aspect-ratio: 1; background: var(--panel2); border: 1px solid var(--line); border-radius: 16px; padding: 7px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 7px; box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.apm-fold:hover .apm-tiles { border-color: var(--accent, #78bcff); }
+.apm-t { border-radius: 10px; display: grid; place-items: center; overflow: hidden; position: relative; background: color-mix(in srgb, var(--ink) 9%, transparent); background-size: cover; background-position: center; }
+.apm-t .fl { font-weight: 800; font-size: 12px; color: #fff; background: var(--fl, #f06a1e); width: 72%; aspect-ratio: 1; border-radius: 9px; display: grid; place-items: center; box-shadow: 0 4px 10px -4px rgba(0,0,0,.6); }
+.apm-t .vn { font-weight: 800; font-size: 24px; color: var(--ink); line-height: 1; text-align: center; } .apm-t .vn small { display: block; margin: 1px 0 0; font-size: 9px; letter-spacing: .14em; color: var(--ink3); text-transform: uppercase; font-weight: 700; }
+.apm-play { border: 0; cursor: pointer; background: var(--accent, #78bcff); } .apm-play .ic { width: 42%; height: 42%; fill: #fff; margin-left: 6%; } .apm-play:hover { filter: brightness(1.08); }
+.apm-empty { color: var(--ink3); padding: 18px 2px; } .apm-lock { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+/* Open In Advanced Project Manager button in the project toolbar */
+.pact .open-apm { margin-left: auto; }
+
 /* discs, credits footer, logo, stats */
 .sealbtn { display: inline-flex; cursor: pointer; border-radius: 50%; vertical-align: middle; } .sealbtn:hover { filter: brightness(1.15); } .sealbtn:focus-visible { outline: 2px solid var(--accent, #78bcff); outline-offset: 2px; }
 .sealpop { position: fixed; z-index: 10050; min-width: 230px; max-width: 320px; padding: 12px 14px; border-radius: 12px; background: var(--panel2, #0f131a); color: var(--ink, #eef3fa); border: 1px solid var(--line2, var(--line)); box-shadow: 0 12px 34px rgba(0,0,0,.45); font-size: 15px; }
@@ -7934,7 +7958,7 @@ function renderMainX() { if (S.view === 'market') { S.view = 'store'; S.storeSid
   const kept = enter && keepable(vkey) && PAGES.get(vkey); PAGES.delete(vkey);
   if (enter && S.view === 'collection' && window.tpDesktop && tpDesktop.pdir) { const c = col(S.colId); if (c && !c.co && !c.remote && !c.savedAt && !isFolder(c) && !(UI.autoSaved = UI.autoSaved || new Set()).has(c.id)) { UI.autoSaved.add(c.id); setTimeout(() => saveToDataFolder(c, { quiet: true }).then(() => { if (S.view === 'collection' && S.colId === c.id) renderMain(); }).catch(() => { }), 800); } }
   if (!onPage('settings') && UI.te) { UI.te = null; applyPrefs(); } /* leaving Settings closes the App theme editor (unsaved changes go) */
-  if (!onPage('launcher')) { UI.flScreen = false; if (UI.lRecent && UI.lRecent !== 'busy') UI.lRecentStale = true; else UI.lRecent = null; }
+  if (!onPage('launcher')) { UI.flScreen = false; UI.apmPage = null; if (UI.lRecent && UI.lRecent !== 'busy') UI.lRecentStale = true; else UI.lRecent = null; }
   if (!onPage('store') && (UI.spId || UI.spArtist || UI.srvOpen || UI.ag)) { UI.spId = null; UI.spArtist = null; UI.ag = null; spLeave(); }
   if (S.view !== 'cdplayer') UI.cpBare = false; /* hidden controls (H) come back once you leave the CD Player */
   if (S.view !== 'cdplayer' && UI.cpOn) { UI.cpOn = false; spLeave(); } // leaving the Launcher closes the FL Studio screen; recent list reloads on return
@@ -8348,6 +8372,7 @@ function renderProject(m) {
           ${isFolder(c) || isMine(c) || c.example || c.co ? '' : `<button class="btn sm" data-act="co-open" data-id="${c.id}">${ico('userPlus', 14)} Collaborators…</button>`}
           ${isMine(c) && isVerified(c) && S.ledger && Ledger.access(c).state === 'owned' && Ledger.access(c).r.lend !== false ? `<button class="btn sm" data-act="tok-lend" data-id="${c.id}">${ico('user', 14)} Lend to someone…</button>` : ''}</div></span>
         <button class="ico pa" data-act="proj-more" data-id="${c.id}" title="More" aria-label="More options">${ico('dots', 22)}</button>
+        ${!isFolder(c) && ts.some(apmFl) ? `<button class="btn open-apm" data-act="open-apm" data-id="${c.id}" title="Open this project in the Advanced Project Manager">${ico('cube', 15)} Open In Advanced Project Manager</button>` : ''}
       </div>
     </div></section>
     ${fol ? `<section class="fkids"><h3>Projects</h3>${kidsOf(c).length ? `${folderSortBar(c)}<div class="pgrid">${folderKids(c).map(projCard).join('')}</div>` : '<p class="faint small">Empty. Drag projects onto this folder in the Library.</p>'}</section>` : ''}
@@ -19411,17 +19436,58 @@ async function flCrashGo(k) { const c = UI.flCrash; if (!c || flCrashGo.busy) re
 if (window.tpDesktop && tpDesktop.flCare && !(tpDesktop.cdwin && tpDesktop.cdwin.child)) { tpDesktop.flCare.onCrash(c => flCrashQ(c)); setTimeout(() => tpDesktop.flCare.crashes().then(L => (L || []).forEach(flCrashQ)).catch(() => { }), 5000); }
 /* Launcher data arrives after the page opens (scan, icons, recent projects). Updates wait until the opening animation is done
    and are merged into one, so the page never jumps while it slides in. */
+/* ===== APM UI (0.3): Launcher | APM drill-down. UI.apmPage = null | {lvl:1} | {lvl:2, pid}.
+   Level 1 = library projects that have APM data (>=1 FL-linked track). Level 2 = that project's FL-linked songs.
+   Level 3 (the new APM Track Menu, plan §2) is the next slice; for now a song folder opens the existing Track Menu.
+   Defaults pending owner §5: level shows only projects/songs WITH a linked FL project; tile count = export versions. ===== */
+const apmFl = t => Array.isArray(t && t.links) && t.links.some(l => l && l.daw === 'fl'); /* a track with a linked FL Studio project */
+const apmProjects = () => S.cols.filter(c => c && !isFolder(c) && !c.archived && !c.remote && colTracks(c).some(apmFl));
+const apmSongs = c => colTracks(c).filter(apmFl);
+const apmVerCount = t => (t.versions || []).length; /* §5 default: export (audio) versions, like the concept tile */
+const apmModeSeg = () => seg('lnmode', [['launcher', 'Launcher'], ['apm', 'APM']], UI.apmPage ? 'apm' : 'launcher', 'ln-mode');
+function renderApm(m) {
+  const P = UI.apmPage; document.body.dataset.view = S.view;
+  if (!drwPaid()) { /* gated to APM plans (Artist Pro+); drwPaid is yes for everyone until plans are enforced */
+    m.innerHTML = `<header class="head"><div><h1>Launcher</h1><p class="faint">Advanced Project Manager</p></div><div class="hact">${apmModeSeg()}</div></header>
+      <div class="apm-lock"><b>Advanced Project Manager is a paid feature.</b><p class="faint" style="margin:0">It comes with Artist Pro and the $9.99 app. Your project versions, stems and project files live here.</p><button class="btn primary" data-act="apm-upsell">See plans</button></div>`;
+    return;
+  }
+  if (P.lvl === 2) {
+    const c = col(P.pid); if (!c) { UI.apmPage = { lvl: 1 }; return renderApm(m); }
+    const songs = apmSongs(c);
+    m.innerHTML = `<header class="head"><div><h1>Launcher</h1><p class="faint">Advanced Project Manager</p></div><div class="hact">${apmModeSeg()}</div></header>
+      <div class="apm-head2"><button class="apm-back" data-act="apm-back">${ico('chevL', 15)} Projects</button><h2>${esc(c.name)}</h2><span class="apm-sub">${plural(songs.length, 'song')}</span></div>
+      <div class="apm-grid apm-fl">${songs.length ? songs.map(t => apmSongTile(t, c)).join('') : '<p class="apm-empty">No APM songs in this project yet. Link an FL Studio project to a song from its Track Menu.</p>'}</div>`;
+    return;
+  }
+  const projs = apmProjects();
+  m.innerHTML = `<header class="head"><div><h1>Launcher</h1><p class="faint">Advanced Project Manager · your project files, versions and stems</p></div><div class="hact">${apmModeSeg()}</div></header>
+    <div class="apm-grid apm-fl">${projs.length ? projs.map(apmProjTile).join('') : '<p class="apm-empty">No projects with linked DAW projects yet. Link an FL Studio project to a song from its Track Menu, then it shows here.</p>'}</div>`;
+}
+function apmProjTile(c) {
+  return `<div class="apm-fold" data-act="apm-open" data-id="${c.id}" role="button" tabindex="0" title="Open ${esc(c.name)}"><div class="apm-pcov" style="${pcovFit(c, 300)}"${covAt(c, 300)}><span class="apm-fb">${ico('folder', 17)}</span></div><b>${esc(c.name)}</b></div>`;
+}
+function apmSongTile(t, c) {
+  const n = apmVerCount(t), cov = artOf(c);
+  return `<div class="apm-fold" data-act="apm-song" data-id="${t.id}" role="button" tabindex="0" title="Open ${esc(dispTitle(t))}"><div class="apm-tiles">
+    <div class="apm-t"><span class="fl">FL</span></div>
+    <div class="apm-t" style="${cov ? `background-image:url(${lod(cov, 120)})` : ''}">${cov ? '' : ico('disc', 20)}</div>
+    <div class="apm-t"><span class="vn">${n}<small>${n === 1 ? 'version' : 'versions'}</small></span></div>
+    <button class="apm-t apm-play" data-act="apm-play" data-id="${t.id}" aria-label="Play latest version of ${esc(dispTitle(t))}" title="Play the latest version">${ico('play', 20)}</button>
+  </div><b>${esc(dispTitle(t))}</b></div>`;
+}
 function launcherLater() { clearTimeout(launcherLater.t); const wait = Math.max(0, (renderMain.enteredAt || 0) + 460 - Date.now()); launcherLater.t = setTimeout(() => { if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); }, wait + 30); }
 async function renderLauncher(m) {
   const desk = window.tpDesktop && tpDesktop.daw; S.daws = S.daws || {};
   if (UI.flScreen) return renderFlScreen(m);
+  if (UI.apmPage) return renderApm(m);
   if (desk && !UI.dawScan) { UI.dawScan = 'busy'; tpDesktop.daw.scan().then(r => { UI.dawScan = r || {}; launcherLater(); }).catch(() => { UI.dawScan = {}; }); }
   const found = id => S.daws[id] || (UI.dawScan && UI.dawScan !== 'busy' && UI.dawScan[id]);
   const macOnly = ['logic', 'garageband'], onMac = /Mac/i.test(navigator.platform || navigator.userAgent);
   const all = DAWS.filter(([id]) => onMac || !macOnly.includes(id)).map(([id, n]) => ({ id, n, path: found(id) })), list0 = desk ? all.filter(d => d.path) : all, list = (so => so === 'name' ? [...list0].sort((a, b) => a.n.localeCompare(b.n)) : so === 'custom' ? srtOrdered('daws', list0, d => d.id) : list0)(srtKey('daws', 'found')), missing = all.filter(d => !d.path);
   if (desk && tpDesktop.daw.icon) list.filter(d => d.path && !(d.path in UI.dawIcons)).forEach(d => { UI.dawIcons[d.path] = null; tpDesktop.daw.icon(d.path).then(u => { if (u) { UI.dawIcons[d.path] = u; launcherLater(); } }); });
   m.innerHTML = `<header class="head"><div><h1>Launcher</h1><p class="faint">${desk ? (UI.dawScan === 'busy' ? 'Scanning for DAWs…' : (list.length ? `${list.length} found on this computer` : 'No DAWs found. Use Add DAW to find yours.')) : 'Opening DAWs requires Compass Music Player for Windows.'}</p></div>
-    ${desk ? `<div class="hact">${list0.length > 1 ? srtSel('daws', [['found', 'Found order'], ['name', 'Name'], ['custom', 'Custom (drag)']], 'found', 'Sort DAWs') : ''}<button class="btn" data-act="daw-rescan">${ico('repeat', 15)} Scan again</button></div>` : ''}</header>
+    <div class="hact">${apmModeSeg()}${desk ? `${list0.length > 1 ? srtSel('daws', [['found', 'Found order'], ['name', 'Name'], ['custom', 'Custom (drag)']], 'found', 'Sort DAWs') : ''}<button class="btn" data-act="daw-rescan">${ico('repeat', 15)} Scan again</button>` : ''}</div></header>
     <div class="dawgrid">${list.map(d => `<div ${list.length > 1 && d.path ? srtDrag('daws', d.id) : ''} class="daw ${d.path ? 'ok' : ''} ${d.id === 'fl' && d.path && desk && tpDesktop.flp ? 'daw-fl' : ''}" data-daw="${d.id}" ${d.id === 'fl' && d.path && desk && tpDesktop.flp ? 'data-act="fl-screen" role="button" tabindex="0" title="Recent FL Studio projects"' : ''}>${dawTile(d.id, d.path)}<b>${esc(d.n)}</b><small title="${esc((S.dawPick || {})[d.id] || d.path || '')}">${d.path ? esc((((UI.dawScan || {}).versions || {})[d.id] || []).length > 1 ? (((S.dawPick || {})[d.id] || d.path).split(/[\\/]/).slice(-2, -1)[0] + ' · right-click for others') : d.path.split(/[\\/]/).pop()) : 'Not found'}</small>
       <div class="crow">${d.path ? `<button class="btn sm primary" data-act="daw-open" data-k="${d.id}" ${desk ? '' : 'disabled'}>${ico('play', 13)} Open</button>` : ''}${d.id === 'fl' && d.path && desk && tpDesktop.flp ? `<button class="btn sm daw-proj" data-act="fl-screen" title="FL Studio projects" aria-label="FL Studio projects">${ico('folder', 14)}</button>` : ''}${desk ? `<button class="btn sm" data-act="daw-forget" data-k="${d.id}" title="Remove from Launcher" aria-label="Remove from Launcher">${ico('x', 13)}</button>` : ''}</div></div>`).join('')}
       ${desk && missing.length ? `<button class="daw daw-add" data-act="daw-add">${ico('plus', 26)}<b>Add DAW</b><small>Not listed? Find it</small></button>` : ''}</div>
@@ -24939,6 +25005,14 @@ case 'cp-flip': if (C3) { C3.ty += Math.PI; UI.spHeld = true; } break;
     case 'store-cd': viewerFor(id, { store: true, list: S.cols.filter(c => c.release && c.release.cd != null && !c.archived).map(c => c.id) }); break;
     case 'daw-rescan': UI.dawScan = null; S.dawHidden = []; save(); renderMain(); break;
     case 'fl-screen': UI.flScreen = true; UI.flRecent = null; UI.flAll = null; UI.flZip = null; UI.flBak = null; UI.flPage = 1; UI.flQ = ''; renderMain(); break;
+    /* APM UI (0.3) */
+    case 'ln-mode': { const to = el.dataset.k; UI.apmPage = to === 'apm' ? (UI.apmPage || { lvl: 1 }) : null; if (to === 'apm') UI.flScreen = false; renderMain(); break; }
+    case 'apm-open': { const c = col(el.dataset.id); if (c) { UI.apmPage = { lvl: 2, pid: c.id }; renderMain(); } break; }
+    case 'apm-back': UI.apmPage = { lvl: 1 }; renderMain(); break;
+    case 'apm-song': { const t = trk(el.dataset.id); if (t) openModal('trackmenu', t.id); break; } /* next slice: the new APM Track Menu (plan §2) replaces this */
+    case 'apm-play': { const t = trk(el.dataset.id); if (t) { if (S.cur === t.id) toggle(); else playTrack(t.id, [t.id]); } break; }
+    case 'apm-upsell': toast('Plans are coming soon.'); break; /* PLACEHOLDER before 1.0: open the real plans/upgrade screen */
+    case 'open-apm': { const c = col(el.dataset.id); if (c) { S.view = 'launcher'; UI.flScreen = false; UI.apmPage = { lvl: 2, pid: c.id }; refresh(); } break; }
     case 'fl-star': { const on = !flMark(k).fav; flSetMark(k, 'fav', on); toast(on ? 'Added to favorites' : 'Removed from favorites'); flAllPaint(); if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); break; }
     case 'fl-more': { const r = el.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, flMenu(k, el.dataset.tab || flTab())); break; }
     case 'fl-hide': case 'fl-unhide': flSetMark(k, 'hide', a === 'fl-hide'); toast(a === 'fl-hide' ? 'Hidden. Find it under Hidden at the bottom of the list.' : 'Back in the list'); flAllPaint(); if (onPage('launcher') && !UI.flScreen) pageRedraw('launcher'); break;
