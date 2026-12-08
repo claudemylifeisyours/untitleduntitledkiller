@@ -253,6 +253,11 @@ import GLTFKit2
                 // no colour boost: option U (owner: "U is perfect") is the print exactly as the file has it, unlit
             }
         }
+        // the CD's underside: the desktop prints a pastel rainbow there; the phone shows a soft chrome shine instead (owner,
+        // Dec 8: "not a fan... give it a more chrome subtle shine")
+        scene.rootNode.childNode(withName: "Disc", recursively: true)?.enumerateHierarchy { n, _ in
+            for m in n.geometry?.materials ?? [] where cgImage(m.diffuse.contents).map(isRainbow) == true { m.diffuse.contents = chromeDisc }
+        }
         // the record of a saved vinyl is solid: no see-through faces (owner: a faint grey ghost record on some cards)
         if let rec = scene.rootNode.childNode(withName: "Record", recursively: true) {
             rec.enumerateHierarchy { n, _ in
@@ -278,8 +283,34 @@ import GLTFKit2
         return scene
     }
 
+    /// The desktop's rainbow underside: grey #d8d8de under a pastel conic that starts pink at 3 o'clock and goes round
+    /// twice, so the two ends of a line through the middle show the same colour (pink across, green-yellow up and down).
+    nonisolated private static func isRainbow(_ cg: CGImage) -> Bool {
+        var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
+        guard let ctx = CGContext(data: &px, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+        func at(_ x: Int, _ y: Int) -> (Int, Int, Int) { let i = (y * 16 + x) * 4; return (Int(px[i]), Int(px[i + 1]), Int(px[i + 2])) }
+        func near(_ a: (Int, Int, Int), _ b: (Int, Int, Int)) -> Bool { abs(a.0 - b.0) < 18 && abs(a.1 - b.1) < 18 && abs(a.2 - b.2) < 18 }
+        let pink = (237, 196, 198) // .55 of #ffb3b3 over #d8d8de
+        return near(at(14, 8), pink) && near(at(1, 8), pink) && near(at(8, 1), at(8, 14)) && !near(at(8, 1), pink)
+    }
+    /// A soft chrome shine for the CD's underside: pale silvers turning round the middle, low contrast.
+    nonisolated private static let chromeDisc: CGImage? = {
+        let r = CGRect(x: 0, y: 0, width: 512, height: 512)
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        return UIGraphicsImageRenderer(size: r.size, format: f).image { c in
+            let x = c.cgContext
+            x.setFillColor(UIColor(red: 0.85, green: 0.87, blue: 0.9, alpha: 1).cgColor); x.fill(r)
+            let hex = [0xdfe5ec, 0xa9b1bc, 0xf6f8fb, 0xbcc3cd, 0xe9edf2, 0xa2abb6, 0xf2f5f8, 0xb6bec8, 0xdfe5ec]
+            let cols = hex.map { UIColor(red: CGFloat($0 >> 16 & 255) / 255, green: CGFloat($0 >> 8 & 255) / 255, blue: CGFloat($0 & 255) / 255, alpha: 0.6).cgColor } as CFArray
+            if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: nil) {
+                x.drawConicGradient(g, center: CGPoint(x: 256, y: 256), angle: 0.44)
+            }
+        }.cgImage
+    }()
+
     /// A picture from a material's contents, if it is one.
-    private static func cgImage(_ c: Any?) -> CGImage? {
+    nonisolated private static func cgImage(_ c: Any?) -> CGImage? {
         guard let c else { return nil }
         if let u = c as? UIImage { return u.cgImage }
         if CFGetTypeID(c as CFTypeRef) == CGImage.typeID { return (c as! CGImage) }
