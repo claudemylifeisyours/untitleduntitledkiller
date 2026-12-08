@@ -21,6 +21,8 @@ Track storage rule: tracks unlimited up to the cap, but each cloud copy is compr
 ## 1b. Storage model v2 (owner, Dec 8, via The GM) — RESOLVED. Two pools, storage rework ships FIRST.
 There are **exactly two storage options** per account. The cloud-storage rework ships **before payments** (owner order, Dec 8).
 
+**Scheduling DECIDED (owner, Dec 8): storage-first means the WHOLE thing, not just the model.** Before any payment goes live: six-plan model + resolver blob (both pools) + the compression pipeline (25 MB hard max) + migrating every existing track into the unlimited-track folder + the redesigned account card on desktop + web + iOS — all live first. Payments ($9.99 app, first web sub) slip ~1 week+ from the old Dec 16-24 window; firm date pending the migration approach. OPEN (with GM): migrate **lazily** (compress-on-next-open/upload, keeps the slip to a few days) vs a **hard batch** pass (bigger slip). Parallel now regardless: Stripe Billing catalog + webhooks, iOS StoreKit — built so payments flip on the day storage lands. The APM UI (.3 redesign) builds **concurrently** with the storage rework (owner, Dec 8), not after.
+
 1. **Unlimited track storage.** Audio ONLY. Every cloud track copy is compressed to a **25 MB HARD MAX** (not a target — 25 is the ceiling; FLAC first, lossy only if still over). A **paid feature from Standard up.** Shown as **"XX Unlimited Tracks"** above the cloud meter, **not** as GB. Per-plan track caps (config values):
    - Solo (Standard, Artist Pro, Producer Pro): **10,000**. Standard **yearly** ($29.99): **7,000**.
    - Collective Pro: **15,000 pooled**. Label: **30,000 pooled**.
