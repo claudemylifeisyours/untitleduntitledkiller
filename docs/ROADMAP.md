@@ -202,3 +202,9 @@ The CD creator already has the parts this needs: print sheets with bleed, a 3D m
 
 ## Songwriting (owner, 2026-11-29) — after group projects and open verses
 - See docs/plan-songwriting.md: a clean lyric editor with a beat underneath (Rhymers Block feel, none of its extras), lyrics and memos kept in the Content Drawer, assigned to songs (song folder + Track Menu), sent along with full song projects and open verses.
+
+## iPhone: Siri (owner, 2026-12-08) — in an update after release
+- "Siri, play Bill Printer by sxteen ways on Compass Music Player": SiriKit media intents (INPlayMediaIntent, handled in the app, plays in the background), matching the library's songs, artists, projects and digital albums.
+- The library's song, artist and project names given to Siri as user vocabulary, so made-up names are heard right.
+- "Compass" as a second spoken name for the app (INAlternativeAppNames); "play" and "shuffle my library" without a song.
+- Needs the Siri capability on the app's identifier (automatic signing should add it; otherwise tick SiriKit on developer.apple.com).
