@@ -108,10 +108,17 @@ struct SnippetSheet: View {
     private func load() async {
         guard file == nil else { return }
         do {
-            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("snipsrc-" + track.fileKey.replacingOccurrences(of: ":", with: "_") + "." + track.ext)
+            let key = track.fileKey
+            // the downloaded copy first, so a song kept on the phone needs no connection; the file type is the playing version's
+            let kept: URL? = await MainActor.run { Offline.shared.file(key) ?? LocalFiles.file(key) }
+            let online = await MainActor.run { Net.shared.online }
+            let keptExt = kept.map { $0.pathExtension } ?? ""
+            let ext = keptExt.isEmpty ? (track.versions.first(where: { $0.id == key })?.ext ?? track.ext) : keptExt
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("snipsrc-" + key.replacingOccurrences(of: ":", with: "_") + "." + ext)
             if !FileManager.default.fileExists(atPath: dst.path) {
-                if let f = LocalFiles.file(track.fileKey) { try FileManager.default.copyItem(at: f, to: dst) }
+                if let f = kept { try FileManager.default.copyItem(at: f, to: dst) }
                 else {
+                    guard online else { throw API.Failure(message: "Making a snippet needs a connection.", status: 0) }
                     guard let u = await lib.links([track.fileKey])[track.fileKey] else { throw API.Failure(message: "This song is not in the cloud yet.", status: 404) }
                     let (tmp, _) = try await URLSession.shared.download(from: u)
                     try FileManager.default.moveItem(at: tmp, to: dst)

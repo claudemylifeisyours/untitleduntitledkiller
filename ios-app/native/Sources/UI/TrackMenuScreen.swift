@@ -42,7 +42,7 @@ struct TrackMenuScreen: View {
         r.append(MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true })
         r.append(MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true })
         // Export (owner, Dec 8): the audio file as it is, to any app; Share is the link
-        r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: tr.ext.uppercased()) { export() })
+        r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: (tr.versions.first(where: { $0.id == tr.fileKey })?.ext ?? tr.ext).uppercased()) { export() })
         r += makeProjectRows
         if !lib.guest { r.append(MenuRow(sym: "trash", title: "Delete song", danger: true) { deleting = true }) }
         return r
