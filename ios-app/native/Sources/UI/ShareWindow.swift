@@ -475,7 +475,7 @@ struct ShareLinkSheet: View {
         if I.col?.verified == true { err = "Digital albums cannot be shared."; loaded = true; return }
         pickTitle = I.title + " (selection)"
         if let c = I.col { coverURL = await lib.coverURL(c) }
-        if let u = coverURL { let k = CoverCache.key(u); coverImg = CoverCache.shared.memory(k) ?? (await CoverCache.shared.disk(k)) }
+        if let u = coverURL { let k = CoverCache.key(u); if let i = CoverCache.shared.memory(k) { coverImg = i } else { coverImg = await CoverCache.shared.disk(k) } }
         if coverImg == nil, Net.shared.online, let u = coverURL { coverImg = await CoverCache.shared.fetch(u, key: CoverCache.key(u)) }
         if I.album { smode = "project" }
         let keys = Array(Set(I.items.map(\.key) + (I.cover.map { [$0] } ?? [])))

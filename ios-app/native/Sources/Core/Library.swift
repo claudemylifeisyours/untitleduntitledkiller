@@ -148,7 +148,6 @@ import SwiftUI
         // (the kept copy already has those changes: each is written to it as it is made)
         if !Net.shared.online { if rawLib == nil { rawLib = await LibraryDiskCache.raw(uid) }; return }
         await Edits.flush()
-        let waiting = Outbox.ops // changes still not sent: laid over the fresh library so they stay
         do {
             async let libData = API.raw("/v1/cloud/library")
             async let tokData = API.raw("/v1/tokens")
@@ -159,7 +158,8 @@ import SwiftUI
             let decoded: (CloudLibrary, TokensReply, Data)? = await Task.detached(priority: .userInitiated) {
                 // Changes made on a phone wait on the server until the computer applies them; they are applied here
                 // too, as the web app does (owner: a deleted folder came back on the next load).
-                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + waiting)
+                // changes still not sent (Outbox) are laid over the fresh library so they stay
+                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + Outbox.ops)
                 guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else { return nil }
                 return (l, t, ld)
             }.value

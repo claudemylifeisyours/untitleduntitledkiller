@@ -85,7 +85,8 @@ enum Edits {
         let dev = await MainActor.run { Hub.shared.deviceId }
         // offline (owner, Dec 8: the app needed the cloud for everything): the change stays on the phone, as made, and
         // goes up when the connection is back; only the server saying no is an error
-        if await !MainActor.run(body: { Net.shared.online }) { Outbox.add(withIds); return }
+        let online = await MainActor.run { Net.shared.online }
+        if !online { Outbox.add(withIds); return }
         do { _ = try await API.json("/v1/cloud/edits?device=" + dev, body: ["ops": withIds]) }
         catch let f as API.Failure where (400..<500).contains(f.status) { throw f }
         catch where Library.isCancel(error) { throw error }

@@ -411,7 +411,19 @@ struct AlbumView: View {
 
     /// One run of songs. A tap plays `queue` from that song; a reorder inside a disc keeps the other discs' songs in place.
     private func list(_ part: [Row], queue: [Row], renumber: Bool, c: Col?, disc: String? = nil) -> some View {
-        TrackList(lines: part.enumerated().map { i, r in
+        var away: ((String, CGPoint) -> Bool)? = nil
+        var hold: ((Bool) -> Void)? = nil
+        if let disc, let c, canEditDiscs {
+            // a song let go over another disc goes to that disc (moveTrackDisc, as its ⋯ menu does)
+            away = { id, p in
+                guard let to = discFrames.first(where: { $0.key != disc && $0.value.insetBy(dx: -40, dy: 0).contains(p) })?.key else { return false }
+                Haptic.tap()
+                Task { await lib.apply(["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": to]) }
+                return true
+            }
+            hold = { on in dragDisc = on ? disc : nil }
+        }
+        return TrackList(lines: part.enumerated().map { i, r in
                       TrackLine(id: r.id, n: renumber ? i + 1 : r.n, title: r.title,
                                 artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
                                 dur: r.track.map { tr in tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur } ?? 0,
@@ -438,14 +450,8 @@ struct AlbumView: View {
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
                   lit: lit,
-                  onDropAway: disc == nil || !canEditDiscs ? nil : { id, p in
-                      // a song let go over another disc goes to that disc (moveTrackDisc, as its ⋯ menu does)
-                      guard let c, let to = discFrames.first(where: { $0.key != disc && $0.value.insetBy(dx: -40, dy: 0).contains(p) })?.key else { return false }
-                      Haptic.tap()
-                      Task { await lib.apply(["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": to]) }
-                      return true
-                  },
-                  onHold: disc == nil ? nil : { on in dragDisc = on ? disc : nil })
+                  onDropAway: away,
+                  onHold: hold)
     }
 
     private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {
