@@ -105,7 +105,9 @@ struct ShareLinkSheet: View {
             if let I = info {
                 head(I)
                 if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
-                if !loaded { line("Checking your cloud…", faint: true) }
+                // what the phone remembers shows at once; the cloud is asked behind it (owner, Dec 8: "that whole
+                // screen needs a wifi connection to load every time")
+                if !loaded { line("Checking your cloud…", faint: true); more(I) }
                 else {
                     // the ways to send first; How to share, What to share and the link's settings folded under one
                     // Options row, with today's defaults (owner, Dec 8: one obvious main action)
@@ -165,7 +167,7 @@ struct ShareLinkSheet: View {
 
     /// More ways to share, under the rest: a project's Export (a song's is in its menu), then the caller's extras.
     @ViewBuilder private func more(_ I: Info) -> some View {
-        let canExport: Bool = I.kind == "project"
+        let canExport = !I.items.isEmpty // a song or a project: its files, from the phone when downloaded (owner, Dec 8)
         if canExport || !extras.isEmpty {
             lab("More")
             if canExport {
@@ -473,22 +475,24 @@ struct ShareLinkSheet: View {
         if I.col?.verified == true { err = "Digital albums cannot be shared."; loaded = true; return }
         pickTitle = I.title + " (selection)"
         if let c = I.col { coverURL = await lib.coverURL(c) }
-        if let u = coverURL { coverImg = await CoverCache.shared.fetch(u, key: CoverCache.key(u)) }
+        if let u = coverURL { let k = CoverCache.key(u); coverImg = CoverCache.shared.memory(k) ?? (await CoverCache.shared.disk(k)) }
+        if coverImg == nil, Net.shared.online, let u = coverURL { coverImg = await CoverCache.shared.fetch(u, key: CoverCache.key(u)) }
         if I.album { smode = "project" }
         let keys = Array(Set(I.items.map(\.key) + (I.cover.map { [$0] } ?? [])))
+        let memoKey = I.kind + ":" + I.id
+        if let m = ShareMemo.read(memoKey) { apply(m, I, keys: keys); loaded = true }
+        if !Net.shared.online {
+            if !loaded { need = []; loaded = true }
+            err = share == nil && wholes.isEmpty ? "You're offline. Making a link needs a connection; Export works from the songs on this iPhone." : nil
+            return
+        }
         do {
             async let r = API.json("/v1/shares?ref=" + (I.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? I.id) + "&kind=" + I.kind)
             async let h = API.json("/v1/cloud/have", method: "POST", body: ["keys": keys])
             let (rj, hj) = try await (r, h)
-            let have = Set(hj["have"] as? [String] ?? [])
-            need = keys.filter { !have.contains($0) }
-            let all = rj["shares"] as? [[String: Any]] ?? []
-            links = all.filter { $0["sel"] != nil && !($0["sel"] is NSNull) }
-            if I.kind == "project" {
-                wholes = all.filter { $0["sel"] == nil || $0["sel"] is NSNull }
-                if !I.album { smode = wholes.contains { ($0["mode"] as? String) == "live" } || wholes.isEmpty ? "live" : "project" }
-                share = wholes.first { ($0["mode"] as? String) == smode }
-            } else { share = rj["share"] as? [String: Any] }
+            let m: [String: Any] = ["r": rj, "have": hj["have"] as? [String] ?? []]
+            ShareMemo.write(memoKey, m)
+            apply(m, I, keys: keys)
             // a whole link follows the project: when its songs changed, the link is sent again (as the desktop does)
             if !I.items.contains(where: { need.contains($0.key) }) {
                 let b = body(I, withCover: true)
@@ -497,8 +501,21 @@ struct ShareLinkSheet: View {
                     if let s = try? await API.json("/v1/shares", method: "POST", body: bb)["share"] as? [String: Any] { putLocal(s) }
                 }
             }
-        } catch { err = error.localizedDescription }
+        } catch { if !loaded { err = error.localizedDescription } } // a remembered window stays as it was
         loaded = true
+    }
+    /// The links and the songs the cloud has, from the server's answer or the copy the phone remembers.
+    private func apply(_ m: [String: Any], _ I: Info, keys: [String]) {
+        let rj = m["r"] as? [String: Any] ?? [:]
+        let have = Set(m["have"] as? [String] ?? [])
+        need = keys.filter { !have.contains($0) }
+        let all = rj["shares"] as? [[String: Any]] ?? []
+        links = all.filter { $0["sel"] != nil && !($0["sel"] is NSNull) }
+        if I.kind == "project" {
+            wholes = all.filter { $0["sel"] == nil || $0["sel"] is NSNull }
+            if !I.album { smode = wholes.contains { ($0["mode"] as? String) == "live" } || wholes.isEmpty ? "live" : "project" }
+            share = wholes.first { ($0["mode"] as? String) == smode }
+        } else { share = rj["share"] as? [String: Any] }
     }
     private func sig(_ x: [String: Any]) -> String {
         let items = (x["items"] as? [[String: Any]] ?? []).map { "\($0["id"] ?? "")|\($0["title"] ?? "")|\($0["key"] ?? "")" }
@@ -525,7 +542,7 @@ struct ShareLinkSheet: View {
             var out: [URL] = []
             for (n, i) in I.items.enumerated() {
                 exportBusy = I.items.count == 1 ? "Preparing the file…" : "Preparing \(n + 1) of \(I.items.count)…"
-                guard let tr = lib.track(i.id), let u = await FileExport.song(tr) else { exportBusy = nil; err = "\(i.title) could not be downloaded. Please try again."; return }
+                guard let tr = lib.track(i.id), let u = await FileExport.song(tr) else { exportBusy = nil; err = "\(i.title) could not be exported. Download it to this iPhone to export it offline."; return }
                 out.append(u)
             }
             exportBusy = nil; exportFiles = out; exportOpen = !out.isEmpty
@@ -594,9 +611,25 @@ enum FileExport {
             let out = dir.appendingPathComponent(name + "." + (f.pathExtension.isEmpty ? tr.ext : f.pathExtension))
             return (try? FileManager.default.copyItem(at: f, to: out)) != nil ? out : nil
         }
-        // the original file, never the streaming copy
-        guard let u = await Library.shared.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { return nil }
+        // the downloaded copy when offline (owner, Dec 8: export works offline if the song is downloaded); online the
+        // original file, never the streaming copy, and the download if that fails
+        func kept() -> URL? {
+            guard let f = Offline.shared.file(tr.fileKey) else { return nil }
+            let out = dir.appendingPathComponent(name + "." + (f.pathExtension.isEmpty ? tr.ext : f.pathExtension))
+            return (try? FileManager.default.copyItem(at: f, to: out)) != nil ? out : nil
+        }
+        if !Net.shared.online { return kept() }
+        guard let u = await Library.shared.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { return kept() }
         let out = dir.appendingPathComponent(name + "." + tr.ext)
         return (try? FileManager.default.moveItem(at: tmp, to: out)) != nil ? out : nil
     }
+}
+
+/// The share window's last answer from the server per song or project (its links and which files the cloud has), kept
+/// on the phone so the window opens at once and offline (owner, Dec 8).
+enum ShareMemo {
+    private static var dir: URL { KeptDir.url("shares") }
+    private static func file(_ k: String) -> URL { dir.appendingPathComponent(k.replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression) + ".json") }
+    static func read(_ k: String) -> [String: Any]? { (try? Data(contentsOf: file(k))).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } }
+    static func write(_ k: String, _ m: [String: Any]) { if let d = try? JSONSerialization.data(withJSONObject: m) { try? d.write(to: file(k), options: .atomic) } }
 }
