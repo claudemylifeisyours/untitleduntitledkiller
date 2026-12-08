@@ -36,7 +36,7 @@ struct QueueItem: Identifiable, Equatable {
     @Published var volume: Float = 1 { didSet { av.volume = volume } }
     @Published var error: String?
     /// The song is loading (shown as a spinner instead of pause, so a song that cannot start does not look like it plays).
-    @Published private(set) var waiting = false
+    @Published private(set) var waiting = false { didSet { if waiting != oldValue { nowPlaying() } } }
 
     var current: QueueItem? { queue.indices.contains(index) ? queue[index] : nil }
 
@@ -522,7 +522,8 @@ struct QueueItem: Identifiable, Equatable {
     private func nowPlaying() {
         guard let it = current else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
         var d: [String: Any] = [MPMediaItemPropertyTitle: it.title, MPMediaItemPropertyArtist: it.artist, MPMediaItemPropertyAlbumTitle: it.album,
-                                MPNowPlayingInfoPropertyElapsedPlaybackTime: time, MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0]
+                                // rate 0 while loading or buffering: the lock screen's clock would run on over silence
+                                MPNowPlayingInfoPropertyElapsedPlaybackTime: liveTime, MPNowPlayingInfoPropertyPlaybackRate: playing && !waiting && !fetching ? 1.0 : 0.0]
         if duration > 0 { d[MPMediaItemPropertyPlaybackDuration] = duration }
         if let artwork { d[MPMediaItemPropertyArtwork] = artwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = d
