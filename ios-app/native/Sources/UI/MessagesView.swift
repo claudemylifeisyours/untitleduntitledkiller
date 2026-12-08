@@ -1365,13 +1365,24 @@ private struct Bubble: View {
         HStack(spacing: 4) {
             if message.edited != nil { Text("Edited") }
             Text(msgDate(message.at).formatted(date: .omitted, time: .shortened))
-        }.font(.compass(12)).foregroundStyle(ink.opacity(0.78)).fixedSize()
+        }.font(.compass(12)).foregroundStyle(inkOn(message.sender == store.me).opacity(0.7)).fixedSize()
     }
-    /// The theme's own bubble colours; Crystal's are see-through, so solid ones in their place.
-    private func fill(_ mine: Bool) -> Color {
-        if t.clear { return mine ? Color(hex: t.dark ? 0x2c3646 : 0xd3dbe4) : Color(hex: t.dark ? 0x1a212c : 0xf0f2f5) }
-        return mine ? t.sel : t.panel2
+    /// The theme's own key faces, solid. Crystal: its white key for yours in dark (its dark key in light), the dark
+    /// panel for theirs (white in light). Movie: silver and gunmetal. Classic: its blocks.
+    private func fill(_ mine: Bool) -> AnyShapeStyle {
+        if t.chrome { return mine ? t.silverStyle : AnyShapeStyle(t.chromeKey) }
+        if t.clear {
+            let c: [UInt32] = mine ? (t.dark ? [0xffffff, 0xe6ebf2] : [0x232a36, 0x141923]) : (t.dark ? [0x252d3a, 0x1a212c] : [0xffffff, 0xeef1f5])
+            return AnyShapeStyle(LinearGradient(colors: c.map { Color(hex: $0) }, startPoint: .top, endPoint: .bottom))
+        }
+        return AnyShapeStyle(mine ? t.sel : t.panel2)
     }
+    private func inkOn(_ mine: Bool) -> Color {
+        if t.chrome { return mine ? t.silverInk : t.chromeInk }
+        if t.clear && mine { return t.dark ? Color(hex: 0x0b0e13) : .white }
+        return t.ink
+    }
+    private func edge(_ mine: Bool) -> Color { t.chrome ? (mine ? t.silverEdge : t.chromeEdge) : t.line }
 
     /// Double-tap: adds a heart (never takes one away).
     private func heart(_ p: MsgPlain) {
@@ -1396,7 +1407,7 @@ private struct Bubble: View {
             }
             .buttonStyle(.plain).accessibilityLabel("Photo. Opens full screen.")
         } else if store.imageFailed.contains(ref.id) {
-            Text("This photo could not be opened. Photos sent in chats are kept for one week.").font(.compass(15)).italic().foregroundStyle(ink.opacity(0.62))
+            Text("This photo could not be opened. Photos sent in chats are kept for one week.").font(.compass(15)).italic().foregroundStyle(inkOn(message.sender == store.me).opacity(0.62))
         } else {
             let ratio = w > 0 && h > 0 ? max(0.5, min(2.4, CGFloat(w) / CGFloat(h))) : 4.0 / 3.0
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel).frame(width: 220, height: 220 / ratio)
