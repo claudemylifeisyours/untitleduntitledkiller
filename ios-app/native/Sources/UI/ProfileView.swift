@@ -562,6 +562,7 @@ struct ProfileView: View {
     @State private var followState: String?
     @State private var followsYou = false
     @State private var followBusy = false
+    @State private var followError: String?
     @State private var otherTiles: [DigitalTile] = []
     @State private var otherNext: String?
     @State private var otherHidden = false
@@ -612,6 +613,9 @@ struct ProfileView: View {
                             }
                             .frame(maxWidth: .infinity)
                             if !isMe, let h = p.handle, !h.isEmpty { followKey(h) }
+                            if !isMe, let e = followError {
+                                Text(e).font(.compass(14)).foregroundStyle(t.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            }
                             if !details(p).isEmpty { detailsList(p) }
                             ProfilePosts(handle: p.handle ?? "", isMe: isMe).padding(.top, 6)
                         } else {
@@ -810,7 +814,7 @@ struct ProfileView: View {
     private func followKey(_ h: String) -> some View {
         let on = followState != nil
         return Button {
-            followBusy = true
+            followBusy = true; followError = nil
             Task {
                 defer { followBusy = false }
                 let enc = h.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? h
@@ -823,7 +827,7 @@ struct ProfileView: View {
                         if was != "ok" && followState == "ok" { o.counts.followers += 1 } else if was == "ok" && followState != "ok" { o.counts.followers = max(0, o.counts.followers - 1) }
                         other = o
                     }
-                } catch { otherError = FeedAPI.message(error, fallback: "That did not go through. Please try again.") }
+                } catch { followError = FeedAPI.message(error, fallback: "That did not go through. Please try again.") }
             }
         } label: {
             Text(followState == "ok" ? "Following" : followState == "pending" ? "Requested" : followsYou ? "Follow back" : "Follow")
