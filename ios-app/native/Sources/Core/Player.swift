@@ -64,6 +64,8 @@ struct QueueItem: Identifiable, Equatable {
     private var resumeAfterInterruption = false
     /// A song is being fetched: it shows pause from the tap, whatever the previous song's audio does meanwhile.
     private var fetching = false
+    /// Songs in a row that could not start: with Repeat all and nothing playable (offline) it stops instead of looping.
+    private var failRun = 0
     private var endObs: NSObjectProtocol?
     private var order: [Int] = [] { didSet { refreshPreload() } }
     private var artwork: MPMediaItemArtwork?
@@ -335,7 +337,7 @@ struct QueueItem: Identifiable, Equatable {
                 activateSession()
                 let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
-                dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
+                dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; failRun = 0; settleCheck()
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
                 // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
@@ -366,8 +368,8 @@ struct QueueItem: Identifiable, Equatable {
                 }
             } catch {
                 guard current?.id == it.id else { return }
-                fetching = false; self.error = error.localizedDescription
-                if queue.count > 1 { next() } else { dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
+                fetching = false; self.error = error.localizedDescription; failRun += 1
+                if queue.count > 1, failRun < queue.count { next() } else { failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
             }
         }
     }
