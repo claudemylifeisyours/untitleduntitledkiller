@@ -70,7 +70,7 @@ struct AlbumArt3D: View {
         let m = still ? CoverPrefs.shared.tile(ref.id) : CoverPrefs.shared.shown(ref.id)
         let f: CaseModels.Fmt = ignoreFlat ? fmt : (m == .cd ? .cd : .vinyl)
         let c = CaseModels.shared
-        _scene = State(initialValue: c.cached(ref, f) ?? c.madeCached(ref, f) ?? (f == .vinyl && !still ? c.cached(ref, .cd) : nil))
+        _scene = State(initialValue: c.cached(ref, f).flatMap { (still || ignoreFlat) && f == .cd && !Self.hasLines($0.rootNode) ? nil : $0 } ?? c.madeCached(ref, f) ?? (f == .vinyl && !still ? c.cached(ref, .cd) : nil))
     }
     /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
     /// project loaded its cover again)
@@ -99,7 +99,7 @@ struct AlbumArt3D: View {
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
         .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "")) {
-            let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { still && shownFmt == .cd && !Self.hasLines($0.rootNode) ? nil : $0 }
+            let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { (still || ignoreFlat) && shownFmt == .cd && !Self.hasLines($0.rootNode) ? nil : $0 }
             if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt) { if scene !== c { scene = c }; return }
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
@@ -110,8 +110,9 @@ struct AlbumArt3D: View {
                 scene = sc; return
             }
             // a Library card's CD from an older export (no edge lines): its clear lid takes the frame with it and leaves a grey
-            // strip (owner, Dec 7: KGB DIVA); the card shows only the front, so the case made from the cover stands in
-            if still && shownFmt == .cd, let c = sc, !Self.hasLines(c.rootNode) { sc = nil }
+            // strip (owner, Dec 7: KGB DIVA); the card shows only the front, so the case made from the cover stands in.
+            // The Music Player too (owner, Dec 8: BBY LEO's cover glitched in the island).
+            if still || ignoreFlat, shownFmt == .cd, let c = sc, !Self.hasLines(c.rootNode) { sc = nil }
             // CD or Vinyl chosen for every item: an item with no saved case of that kind gets one made from its cover
             let forced = !ignoreFlat && (still ? !prefs.tileOwn(ref.id) : !prefs.hasOwn(ref.id))
             // no saved vinyl: one made from the cover, its back the CD's back cover (owner, Dec 7: pushed digital albums
