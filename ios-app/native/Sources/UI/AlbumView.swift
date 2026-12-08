@@ -40,6 +40,9 @@ struct AlbumView: View {
     @State private var rows: [Row] = []
     @State private var rowsReady = false
     @State private var listDragging = false
+    /// The order before the last reorder, while its Undo key shows (6 seconds)
+    @State private var undoOrder: [String]?
+    @State private var undoTask: Task<Void, Never>?
     /// Rename disc: the disc being named, and the name typed.
     @State private var discOver: String?
     @State private var renaming: Col.Disc?
@@ -148,7 +151,9 @@ struct AlbumView: View {
                         .padding(.horizontal, 20).padding(.top, 16)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                if find.isEmpty { songList.padding(.top, 16).dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: col) } } else {
+                if find.isEmpty {
+                    undoKey
+                    songList.padding(.top, 16).dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: col) } } else {
                     // while searching: one list of the matching songs (discs set aside); a tap plays from that song
                     let hits = rows.filter { Search.hit(find, $0.title, $0.track?.artist ?? "") }
                     if hits.isEmpty { Text("No songs match “\(find)”.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
@@ -443,12 +448,14 @@ struct AlbumView: View {
                   onMenu: { i in let r = part[i]; if let tr = r.track { menuFor = tr } else { ownedMenu = (r.n - 1, r.id) } },
                   onReorder: { ids in
                       guard let c else { return }
+                      let before = c.tracks
                       let moved = Set(ids)
                       var it = ids.makeIterator()
                       // the songs of this run take their new order in the places they held; every other song stays put
                       var full = c.tracks.map { moved.contains($0) ? (it.next() ?? $0) : $0 }
                       full += ids.filter { !full.contains($0) }
                       Task { await lib.apply(["op": "reorder", "colId": c.id, "order": full]) }
+                      if full != before { offerUndo(before) }
                   },
                   dragging: $listDragging,
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
@@ -457,6 +464,28 @@ struct AlbumView: View {
                   lit: lit,
                   onDropAway: away,
                   onHold: hold)
+    }
+
+    @ViewBuilder private var undoKey: some View {
+        if undoOrder != nil, let c = col {
+            Button { undoReorder(c) } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                .buttonStyle(.key).frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 20).padding(.top, 12)
+                .transition(.opacity)
+        }
+    }
+    private func offerUndo(_ order: [String]) {
+        withAnimation(.spring(duration: 0.3)) { undoOrder = order }
+        undoTask?.cancel()
+        undoTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { withAnimation(.spring(duration: 0.3)) { undoOrder = nil } }
+        }
+    }
+    private func undoReorder(_ c: Col) {
+        guard let o = undoOrder else { return }
+        undoTask?.cancel()
+        withAnimation(.spring(duration: 0.3)) { undoOrder = nil }
+        Task { await lib.apply(["op": "reorder", "colId": c.id, "order": o]) }
     }
 
     private func discHeader(_ c: Col, _ d: Col.Disc, count: Int) -> some View {
