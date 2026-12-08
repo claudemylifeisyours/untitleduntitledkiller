@@ -22,6 +22,8 @@ struct NotificationsView: View {
     /// Requests answered here: uid → "approve" or "deny".
     @State private var answered: [String: String] = [:]
     @State private var answering: String?
+    /// A request that could not be answered: uid → why, shown in its row (not the list's own error).
+    @State private var answerErrors: [String: String] = [:]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -118,18 +120,21 @@ struct NotificationsView: View {
             }
             .disabled(answering == uid)
             .padding(.top, 4)
+            if let e = answerErrors[uid] {
+                Text(e).font(.compass(14)).foregroundStyle(t.danger).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
     private func answer(_ uid: String, _ action: String) async {
-        answering = uid
+        answering = uid; answerErrors[uid] = nil
         do {
             _ = try await API.json("/v1/me/requests/" + (uid.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? uid), body: ["action": action])
             answered[uid] = action
         } catch let e as API.Failure where e.status == 404 {
             answered[uid] = action // already answered elsewhere, or withdrawn
         } catch {
-            self.error = FeedAPI.message(error, fallback: "The request could not be answered. Please try again.")
+            answerErrors[uid] = FeedAPI.message(error, fallback: "The request could not be answered. Please try again.")
         }
         answering = nil
     }
