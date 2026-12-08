@@ -811,7 +811,7 @@ struct SheetBackground: ViewModifier {
     var detents: Set<PresentationDetent>? = nil
     @Environment(\.theme) private var t
     // Crystal: the theme's own wash from the album under the sheet, as on the pages (owner, Dec 7: sheets stayed navy)
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
         let c = content.toggleStyle(.compass) // sheets don't always carry the app's switch style
             .presentationBackground { if t.clear { ZStack { t.solid; ThemeGround(t: t, flat: false, disc: false) }.ignoresSafeArea() } else { t.panel } }
         if let detents { c.presentationDetents(detents) } else { c }
