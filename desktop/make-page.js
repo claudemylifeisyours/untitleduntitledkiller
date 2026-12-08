@@ -38,6 +38,13 @@ body = swap(body, '<script src="lib/jszip.min.js"></script>', bridge + '\n<scrip
   const plain = e2e.replace(/^export\s+((?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|(?:const|let|class)\s+([A-Za-z_$][\w$]*))/gm, (m, decl, fn, v) => { names.push(fn || v); return decl; });
   if (!names.includes('encryptMessage') || /^export\b/m.test(plain)) throw new Error('shared/e2e.js: could not read its exports');
   body = swap(body, '<script src="lib/jszip.min.js"></script>', `<script>/* shared/e2e.js */\nwindow.CompassE2E = Object.freeze((() => {\n${plain.replace(/<\/script/gi, '<\\/script')}\nreturn { ${names.join(', ')} };\n})());</script>\n<script src="lib/jszip.min.js"></script>`); }
+// The editor's audio math (shared/audio-dsp.js, an ES module the phone app and the unit tests use too) goes in as a factory:
+// window.CompassDSPFactory makes the functions, window.CompassDSP holds one set, and the editor builds its Worker from the factory's source.
+{ const dsp = fs.readFileSync(path.join(__dirname, '..', 'shared', 'audio-dsp.js'), 'utf8'), names = [];
+  if (/^\s*(import|export\s+(default|\{|\*))/m.test(dsp)) throw new Error('shared/audio-dsp.js: only "export const/function" can be turned into a page script');
+  const plain = dsp.replace(/^export\s+((?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|(?:const|let|class)\s+([A-Za-z_$][\w$]*))/gm, (m, decl, fn, v) => { names.push(fn || v); return decl; });
+  if (!names.includes('render') || /^export\b/m.test(plain)) throw new Error('shared/audio-dsp.js: could not read its exports');
+  body = swap(body, '<script src="lib/jszip.min.js"></script>', `<script>/* shared/audio-dsp.js */\nwindow.CompassDSPFactory = function () {\n${plain.replace(/<\/script/gi, '<\\/script')}\nreturn { ${names.join(', ')} };\n};\nwindow.CompassDSP = Object.freeze(window.CompassDSPFactory());</script>\n<script src="lib/jszip.min.js"></script>`); }
 // Stem splitting (page/stems-engine.js): inlined like calls.js. The desktop uses the native part (stems-main.js); the same file would be the web Worker's code.
 { const f = fs.readFileSync(path.join(__dirname, '..', 'page', 'stems-engine.js'), 'utf8'); body = swap(body, '<script src="page/stems-engine.js"></script>', '<script>/* page/stems-engine.js */\n' + f.replace(/<\/script/gi, '<\\/script') + '\n</script>'); }
 // Calls (bh-calls, page/calls.js): a plain script after the app's own, put into the page here so hotfixes carry it like the rest.
