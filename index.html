@@ -471,7 +471,7 @@ body:has(#utbar) .acct-chip { display: none; } /* the bar takes the top edge whi
 .credits { position: fixed; inset: 0; z-index: 100; background: #000; color: #fff; display: grid; place-items: center; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; cursor: pointer; overflow: hidden; }
 .credits.open { opacity: 1; visibility: visible; transition: opacity .6s, visibility 0s; }
 .credits canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cr-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 20px; }
+.cr-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 20px; max-height: 100vh; overflow-y: auto; scrollbar-width: none; }
 .credits.open .cr-logo { animation: crlogo 2.2s var(--ease2) both; }
 @keyframes crlogo { 0% { transform: scale(.05) rotate(-200deg); opacity: 0; filter: blur(8px); } 60% { opacity: 1; filter: blur(0); } 100% { transform: none; } }
 .cr-line { opacity: 0; margin: 0; }
@@ -479,7 +479,8 @@ body:has(#utbar) .acct-chip { display: none; } /* the bar takes the top edge whi
 @keyframes crline { from { opacity: 0; letter-spacing: .9em; filter: blur(10px); transform: scale(.7); } to { opacity: 1; filter: blur(0); transform: none; } }
 .cr-k { font-size: 12px; letter-spacing: .32em; text-transform: uppercase; color: rgba(255,255,255,.8); }
 .cr-name { font-size: clamp(30px, 7vw, 64px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
-.cr-role { font-weight: 400; } /* the role after a name, same size, lighter weight */
+.cr-sec { margin-top: 10px !important; font-size: 13px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: rgba(255,255,255,.78); } /* a credits heading (Created by, Founders...) */
+.cr-nm { margin-top: -8px !important; max-width: min(880px, 90vw); font-size: clamp(20px, 2.6vw, 30px); font-weight: 700; line-height: 1.2; text-wrap: balance; } .cr-nm.cr-gap { margin-top: 16px !important; } .cr-nm + .cr-nm { margin-top: -6px !important; }
 .cr-lead { max-width: min(880px, 90vw); font-size: clamp(24px, 3.6vw, 42px); font-weight: 700; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
 .cr-shout { font-size: clamp(20px, 2.8vw, 30px); line-height: 1.25; color: #fff; }
 .cr-name.sm { font-size: clamp(20px, 4vw, 32px); font-weight: 400; letter-spacing: .02em; }
@@ -22425,8 +22426,8 @@ const updPreview = t => { const p = $('#d-prev'); if (p) p.innerHTML = `<b>${esc
 let crRun = false;
 function openCredits() {
   const el = $('#credits');
-  /* d1: the owner's credit, word for word, and the shout-out (no other names) */
-  $('#crinner').innerHTML = `<div class="cr-logo">${logo(132)}</div><p class="cr-line cr-k" style="--d:0">Credits</p><p class="cr-line cr-lead" style="--d:1.0">Idris Akon West<span class="cr-role">: Creator, Founder, Lead Developer, Creative Director</span></p><p class="cr-line cr-lead" style="--d:1.4">truly tamed<span class="cr-role">: Creator</span></p><p class="cr-line cr-lead" style="--d:1.8">Sean Brady (Kid Scarz)<span class="cr-role">: Founder, Creative Director</span></p><p class="cr-line cr-lead" style="--d:2.2">Robert Wade (Sxteen Ways)</p><p class="cr-line cr-lead" style="--d:2.6">Gizmo (Claude)</p><p class="cr-line cr-lead" style="--d:3.0">The GM (Claude)</p><p class="cr-line cr-lead" style="--d:3.4">Cosmo (Claude)</p><p class="cr-line cr-shout" style="--d:4.2">Shout-out to Jesse and Milo</p>`;
+  /* d1: the owner's credits, word for word and in order: titled sections, then the names with no heading, then the shout-out last */
+  $('#crinner').innerHTML = `<div class="cr-logo">${logo(132)}</div><p class="cr-line cr-k" style="--d:0">Credits</p><p class="cr-line cr-sec" style="--d:0.60">Created by</p><p class="cr-line cr-nm" style="--d:0.85">Idris Akon West and truly tamed</p><p class="cr-line cr-sec" style="--d:1.10">Lead Developer</p><p class="cr-line cr-nm" style="--d:1.35">Idris Akon West</p><p class="cr-line cr-sec" style="--d:1.60">Lead Cuck Coder</p><p class="cr-line cr-nm" style="--d:1.85">Idris Akon West</p><p class="cr-line cr-sec" style="--d:2.10">Founders</p><p class="cr-line cr-nm" style="--d:2.35">Idris Akon West and Sean Brady (Kid Scarz)</p><p class="cr-line cr-sec" style="--d:2.60">Creative Directors</p><p class="cr-line cr-nm" style="--d:2.85">Idris Akon West and Sean Brady (Kid Scarz)</p><p class="cr-line cr-nm cr-gap" style="--d:3.10">Robert Wade (Sxteen Ways)</p><p class="cr-line cr-nm" style="--d:3.35">Gizmo (Claude)</p><p class="cr-line cr-nm" style="--d:3.60">The GM (Claude)</p><p class="cr-line cr-nm" style="--d:3.85">Cosmo (Claude)</p><p class="cr-line cr-shout" style="--d:4.50">Shout-out to Jesse and Milo</p>`;
   el.inert = false; el.classList.add('open'); crRun = true; crLoop();
 }
 function closeCredits() { const el = $('#credits'); el.classList.remove('open'); el.inert = true; crRun = false; }
