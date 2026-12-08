@@ -10,3 +10,10 @@ Last release: 2.0.12 (2.0.13 is on the testing branch) (plain version numbers ev
   - Reverse tag on the song's row already exists as an accent "Instrumental" pill (plays the instrumental). Owner may want the instrumental's title on it ("Instrumental: glue 124") — confirm.
   - Off-tracklist linked song (another project / Undesignated / Alternates): proposed rule — tag always shows; scroll+highlight if in this tracklist, else fall back to play. Confirm with owner.
   - No server change (linkInst/unlinkInst + instOf sync already exist). iOS building the new behavior now (Gizmo).
+
+- Drag a song out of the tracklist as an object, all platforms (Dec 8, owner via Gizmo). Inside the tracklist it reorders as now; pulled off the tracklist it becomes a floating object that can be dropped on a project drawer (Demos/Undesignated/Instrumentals/Alternates) to designate it there, or carried out of the page onto another project (Library grid or sidebar) to move it.
+  - Desktop/web TODAY: song→sidebar-project drop exists (copy-on-write add, data-drop ~7986); file→drawer-pill filing exists. MISSING: row pulled off the tracklist as a free-floating object, and row→drawer-pill designate. Build these (iOS's popdesk 'move'/float is the model; desktop uses native drag).
+  - Ops: drawer drops = moveToCuts / moveToInst / moveToAlt (+ Demos = moveToCuts + status demo). Cross-project MOVE = addTrack(target) + removeTrack(source), land in target's tracklist end; links/comments carry on the track (verify comments scope). No single move op.
+  - cleanOp move-ops fix is DEPLOYED (worker 628ee06e): moveToAlt etc. no longer reject the batch.
+  - Drop target must be editable (owner or Contribute); read-only/collab-view rejected. Drop on own project / drawer already-in = no-op.
+  - Open Qs for owner: cross-project move land in tracklist (current desktop) or Undesignated? Reverse instrumental tag show title ("Instrumental: glue 124") or stay generic "Instrumental"? Off-tracklist linked song tag: play fallback or jump to where it lives?
