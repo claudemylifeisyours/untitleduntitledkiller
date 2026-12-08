@@ -19,7 +19,7 @@ const errs = [];
   const round = sel => ev(s => [...document.querySelectorAll(s)].map(e => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); return { id: e.dataset.ic, br: cs.borderRadius, w: Math.round(r.width), h: Math.round(r.height), bg: cs.backgroundImage.slice(0, 40) }; }), sel);
   const isRound = x => x.w > 0 && x.w === x.h && (x.br === '50%' || parseFloat(x.br) >= x.w / 2);
   try {
-    await ev(() => { S.prefs.myThemes = []; S.prefs.myTheme = null; S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.prefs.dkOverride = true; save(); applyPrefs(); });
+    await ev(() => { try { if (OB.on) obClose('skip'); } catch (e) { } S.ob = S.ob || 1; S.prefs.myThemes = []; S.prefs.myTheme = null; S.prefs.skin = 'crystal'; S.prefs.theme = 'dark'; S.prefs.dkOverride = true; save(); applyPrefs(); });
 
     console.log('The list');
     ok(await ev(() => THEMES.filter(t => !t.season).map(t => t.name).join('|')) === KEPT.join('|') && await ev(() => THEMES.filter(t => t.season).map(t => t.name).join('|')) === SEAS.join('|'), 'THEMES holds only the kept themes (plus the seasonal ones), named right', await ev(() => THEMES.map(t => t.name)));

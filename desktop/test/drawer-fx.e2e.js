@@ -63,7 +63,8 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     await go(cid);
     ok((await names()).join() === 'Songs,Tracklist,Artwork,Project files,Drum kits,Soundboard,Other,Moodboard', 'the project folder is Songs, Artwork, Project files, Drum kits, Other (and your own folders)', await names());
     const tints = await ev(() => [...document.querySelectorAll('#cdrgrid .cdr-f')].map(a => getComputedStyle(a).getPropertyValue('--tint').trim()));
-    ok(tints.every(t => /accent|#78bcff/.test(t)), 'each of the five follows the theme accent (owner: the drawer matches the theme)', tints);
+    const acc = await ev(() => { const cs = getComputedStyle(document.querySelector('#cdrgrid')); return [cs.getPropertyValue('--accent').trim(), cs.getPropertyValue('--acc').trim()].filter(Boolean).map(x => x.toLowerCase()); });
+    ok(tints.length && tints.every(t => /accent/.test(t) || acc.includes(t.toLowerCase())), 'each of the five follows the theme accent (owner: the drawer matches the theme)', { tints, acc });
     const T = await tiles(); ok(T.every(t => t.pics >= 1 && t.w >= 60 && t.h >= 60 && t.name), 'every folder tile has a name and a picture', T);
     ok(await ev(() => ['Songs', 'Artwork'].every(n => { const a = [...document.querySelectorAll('#cdrgrid .cdr-f')].find(x => x.querySelector('.cdr-n').textContent === n); const k = a && a.querySelectorAll('.cdr-peek img').length; return k >= 1 && k <= 3; })), 'Songs and Artwork show up to three small pictures of what is in them');
     ok(await ev(() => { const a = [...document.querySelectorAll('#cdrgrid .cdr-f')].find(x => x.querySelector('.cdr-n').textContent === 'Moodboard'); return a.querySelectorAll('.cdr-peek img').length === 2; }), 'your own folder peeks at its pictures');
@@ -157,9 +158,12 @@ let fails = 0, passes = 0; const ok = (cond, what, info) => { if (cond) { passes
     for (const th of ['dark', 'light']) {
       await theme(th); await go(L('~m.tr.' + P.e)); const A = await tiles();
       ok(A.every(t => t.fs >= 14 && t.pics >= 1 && t.name), th + ': names are at least 14 px and every tile has a name and a picture', A);
-      const cr = await ev(() => { const px = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; }, lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
-        const a = document.querySelector('#cdrgrid .cdr-a'), n = a.querySelector('.cdr-n'), ty = a.querySelector('.cdr-ty'), bgc = getComputedStyle(a).backgroundColor, ratio = (fg, bg) => { const L1 = lum(px(fg)), L2 = lum(px(bg)); return (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05); };
-        return { name: ratio(getComputedStyle(n).color, bgc), ty: ratio(getComputedStyle(ty).color, bgc) }; });
+      /* contrast against what is really on screen: the tile is glass over the drawer's gradient, so read the rendered pixels in the tile's padding */
+      const T = await ev(() => { const a = document.querySelector('#cdrgrid .cdr-a'), n = a.querySelector('.cdr-n'), ty = a.querySelector('.cdr-ty'), r = a.getBoundingClientRect(), px = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+        return { n: px(getComputedStyle(n).color), ty: px(getComputedStyle(ty).color), x: Math.round(r.left + 2), y: Math.round(r.bottom - 4) }; });
+      const bgp = await app.evaluate(async ({ BrowserWindow }, T) => { const im = await BrowserWindow.getAllWindows()[0].webContents.capturePage({ x: T.x, y: T.y, width: 2, height: 2 }); const b = im.toBitmap(); return [b[2], b[1], b[0]]; }, T);
+      const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); }, ratio = (a, b) => { const L1 = lum(a), L2 = lum(b); return (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05); };
+      const cr = { name: ratio(T.n, bgp), ty: ratio(T.ty, bgp), fg: T.n, bg: bgp };
       ok(cr.name >= 7 && cr.ty >= 4.5, th + ': the name has strong contrast and the second line is readable (at least 4.5:1)', cr);
       await go(cid); await shot('fx-project-' + th); await go(L('~m.tr.' + P.e)); await shot('fx-song-' + th);
     }

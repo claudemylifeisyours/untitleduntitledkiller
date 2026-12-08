@@ -80,6 +80,7 @@ const NAMES = ['01 Opening.wav', '02 Tides.wav', '03 Lanterns.wav'], NAMES2 = ['
     ok(!(await colOf('harbor-lights')).hidden && (await hold('harbor-lights')) === null && !(await ev(() => !!document.querySelector('#alb-hidden'))), 'Unhide: back in Albums, the Hidden section is gone, the server agrees');
 
     console.log('Remove with a reason');
+    await ev(() => { try { tokSync.won = []; awardClose(); } catch (e) { } }); await sleep(400); /* a late "Verified album added" card from the background sync is not part of this check */
     await ev(id => act('rm-remove', { dataset: { id } }), H.id); await sleep(500);
     ok(await w.locator('#modal').getByText('Why are you removing it?').isVisible().catch(() => false), 'the reason sheet opens');
     ok(await w.locator('#modal [data-act="rm-skip"]').isVisible() && (await w.locator('#modal [data-act="rm-why"]').count()) === 5, 'five reasons and a Skip');
