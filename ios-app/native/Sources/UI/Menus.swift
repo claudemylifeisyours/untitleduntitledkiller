@@ -542,8 +542,14 @@ struct AlbumMenuButton: View {
             else { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44).contentShape(Rectangle()) }
         }
         .modifier(MenuKeyLook(big: big))
-        .accessibilityLabel("More")
+        .accessibilityLabel(name.isEmpty ? "More" : "More for " + name)
         .quickMenuHost($ask)
+    }
+    private var name: String {
+        switch ref {
+        case .col(let id), .folder(let id): return lib.col(id)?.name ?? ""
+        case .owned(let o): return o.title
+        }
     }
 }
 
