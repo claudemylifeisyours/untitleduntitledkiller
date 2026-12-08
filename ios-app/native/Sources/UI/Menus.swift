@@ -102,7 +102,6 @@ struct TrackMenu: View {
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var moreOpen = false
-    @State private var details = false
     @State private var versions = false
     @State private var renaming = false
     @State private var name = ""
@@ -131,8 +130,8 @@ struct TrackMenu: View {
     /// Duplicate and Add to project stay in view (owner, Dec 7).
     private var compactRows: [MenuRow] {
         let written: String? = (tr.lyrics ?? "").isEmpty ? nil : "Written"
-        var r: [MenuRow] = [MenuRow(sym: "info.circle", title: "Details…") { details = true },
-                            MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true }]
+        // Details lives in Track Menu… only (owner, Dec 8; iOS only)
+        var r: [MenuRow] = [MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true }]
         // Export (owner, Dec 8): the audio file as it is, to any app; Share is the link
         r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: tr.ext.uppercased()) { export() })
         if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
@@ -215,7 +214,6 @@ struct TrackMenu: View {
         .onAppear { if demoMore { moreOpen = true } }
         .sheet(isPresented: $trackScreen) { TrackMenuScreen(track: tr, col: col).compassSheet().menuDetents() }
         .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
-        .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col), extras: [
             ("scissors", "Snippet…", { after { snippet = true } })]).compassSheet() }
