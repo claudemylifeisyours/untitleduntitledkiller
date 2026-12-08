@@ -516,6 +516,7 @@ struct AlbumView: View {
     private var cloudKeys: [String] { rows.map(\.key).filter { !LocalMigration.isOnThisPhone($0) } }
     private var downloading: Bool { rows.contains { offline.busy.contains($0.key) } }
     private func saveAll() {
+        guard Net.shared.online else { Uploads.shared.say("Downloading needs a connection."); return }
         let list = rows
         // the cover goes with the songs, so the album shows it offline too (owner)
         if let a = art { Task { let k = CoverCache.key(a); if await CoverCache.shared.disk(k) == nil { _ = await CoverCache.shared.fetch(a, key: k) }
@@ -523,7 +524,7 @@ struct AlbumView: View {
         // and its CD and vinyl, kept on the phone with it (owner, Dec 8: never loaded from the server again)
         let rf = ref
         Task { _ = await CaseModels.shared.scene(rf, .cd); _ = await CaseModels.shared.scene(rf, .vinyl) }
-        Task { for r in list where !offline.has(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } } }
+        Task { for r in list where !offline.has(r.key) && !LocalMigration.isOnThisPhone(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } } }
     }
 }
 
