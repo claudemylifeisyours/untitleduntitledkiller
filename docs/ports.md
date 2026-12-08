@@ -9,7 +9,7 @@ Each row: the feature, where it lives on desktop, its server contract, and its s
 | Album folders (make, rename, drag in and out) | 0.2 | not started | to write | waiting | waiting |
 | Share an album folder by link | 0.2 | not started | to write | waiting | waiting |
 | APM versions (list, milestones, tags, restore) | 0.2 | in progress (fx-apm) | local only for now; cloud backup later | read-only view later | later |
-| Editor: trim, split, key and tempo, even out loudness | 0.2 | not started | new version upload (existing) | on hold: owner cut the iOS editor (2026-12-07), until the owner reopens it | waiting |
+| Editor: trim, split, key and tempo, even out loudness | 0.2 | done (fx-editor) | new version upload (existing); see Contracts › Track editor | on hold: owner cut the iOS editor (2026-12-07), until the owner reopens it; contract written | done in src/mobile.js (fx-editor): trim, split, key and tempo, one-song loudness; not deployed |
 | Content Drawer (after its big overhaul), paid plans only | 0.5 | overhaul not started | to write (paid check on every route) | 0.5, locked for free accounts | waiting |
 | Songs in Messages: own songs whole + share card; bought songs as a 30 s preview with Store link; Play the whole song for owners | 0.2 | done (fx-msgsong) | text format `Preview · <title> · <artist>\n<api>/app#/album/<release>` | done (51a4e0a, 4694a30, b8c04b0) | done (fx-msgsong, waiting for deploy) |
 
@@ -29,3 +29,18 @@ Mostly built already (bh-sharemode); no new routes needed.
 
 ### Delete a song (to Recently deleted) from iOS and web
 Not built. Plan: a new edit-log op `{op:'trashTrack', trackId}`. The worker validates it (the song is in the account's library) and applies it to a web-kept library. The desktop applies it through its own trashTrack(), so the song goes to Recently deleted and can be restored. Cloud files are only removed when the trash is emptied, as today. Until then iOS offers Remove from project/album only.
+
+### Track editor (trim, split, key and tempo, even out loudness), Alexis 0.2
+No new routes. Every edit is a NEW VERSION of the song; the original is never overwritten.
+- Audio math is one file, `shared/audio-dsp.js` (plain functions, unit-tested in `shared/audio-dsp.test.js`). iOS ports it 1:1 or uses AVAudioEngine with the same results:
+  - Trim: start rounds down, end rounds up to a sample; 3 ms fades at every cut. Split: contiguous parts, same rule.
+  - Key and tempo. **Linked**: one speed changes both, like a record (semitones = 12·log2(speed)). **Separate**: speed 50 to 200 %, pitch -12 to +12 semitones, independent (time-stretch then resample).
+  - Loudness: ITU-R BS.1770-4 integrated (K-weighting, 400 ms blocks, -70 LUFS absolute and -10 LU relative gates). Even out targets **-14 LUFS** (or -16, or the average of the chosen songs). Then gain, quarter-sine fades in and out, and a look-ahead limiter so peaks stay at or under **-1 dBFS**.
+  - Order: trim → key and tempo → loudness → gain → fades → limiter → WAV (16-bit on phone, 16 or 24-bit on desktop).
+- Save as a new version: upload the WAV to `PUT /v1/cloud/file/<new version id>` (or the multipart upload for big files, as for any song), then send edit ops
+  `{op:'addVersion', trackId, version:{id, name, ext:'wav', dur, size, added, origin:'Compass Editor'}}` and `{op:'setActiveVersion', trackId, versionId}`.
+  The version name says what changed, e.g. "Trimmed, 150% speed, -14 LUFS". `origin` is now kept by the worker when it is one of Export, FL Studio Export, Compass Editor, Converted, Stems, Collaboration (others are dropped); this needs the next worker deploy.
+- Split: each part is uploaded as its own file and becomes a new song: `{op:'addTrack', track:{id, title:'<title> (Part n)', ext:'wav', dur, ...}}` per part, then `{op:'reorder', colId, tracks}` so the parts sit right after the song.
+- Even out loudness of a project or album: one new version per checked song (`addVersion` + `setActiveVersion` each), name "Even loudness (-14 LUFS)"; undo on desktop is one Ctrl+Z (local); on other clients, undo is choosing the previous version.
+- Desktop only for now: Stems (the stem splitter is native), even out loudness across a whole project, and songs over 20 minutes. The web and phone editor says so where it applies.
+

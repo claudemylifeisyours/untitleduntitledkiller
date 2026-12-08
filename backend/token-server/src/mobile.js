@@ -4,6 +4,7 @@
 // Playing (bh-stream): songs play from their MP3 streaming copy (s:<key>) when the desktop has made one (plinks); downloads and
 // zips always get the original, and an MP3 original is saved as a WAV made in the browser (src/wav.js).
 import { wavBytes, mp3Rate, toWav } from './wav.js';
+import { DSP_PAGE } from './dsp-page.js'; // the track editor's audio math: shared/audio-dsp.js as a page script (window.CompassDSP), made by scripts/dsp-page.mjs
 import { E2E_PAGE } from './e2e-page.js'; // bh-web-messages: shared/e2e.js as a page script (window.CompassE2E), made by scripts/e2e-page.mjs
 import { inkGuardJS } from './inkguard.js'; // bh-contrast: text checks the background it sits on
 import { callsWebJS } from './calls-web.js'; // voice and video calls in the browser and on the phone (src/calls-web.js)
@@ -1288,6 +1289,26 @@ nav.pop-drop { box-shadow: inset 0 0 0 2px var(--pa); background: color-mix(in s
 #pmenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 8px; text-align: left; color: var(--ink); } #pmenu button:hover:not([disabled]) { background: color-mix(in srgb, var(--pa) 18%, transparent); }
 #pmenu button[disabled] { opacity: .5; cursor: default; } #pmenu button svg { width: 18px; height: 18px; flex: none; color: var(--ink2); } #pmenu button.on::after { content: '✓'; margin-left: auto; color: var(--pa); }
 #pmenu h4 { margin: 6px 12px 4px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); } #pmenu .sep { height: 1px; margin: 5px 8px; background: var(--line); }
+/* Edit audio (web and phone): the playhead in the middle, overview strip, Adjust | Stems | FX */
+#medit { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: var(--bg); background-image: var(--bgimg); color: var(--ink); font: 16px/1.4 Arial, Helvetica, sans-serif; }
+.me-box { width: min(1000px, 100%); display: flex; flex-direction: column; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(10px + var(--safe-b)); overflow: auto; } .me-box > * { flex: none; }
+.me-top { display: flex; align-items: center; gap: 10px; } .me-ttl { flex: 1; min-width: 0; display: flex; flex-direction: column; } .me-ttl small { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); } .me-ttl b { font-size: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#medit .btn { flex: none; width: auto; height: 46px; padding: 0 16px; font-size: 16px; } #medit .btn:disabled { opacity: .45; }
+.me-wave { position: relative; flex: none; height: clamp(150px, 26vh, 240px); border-radius: 16px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; touch-action: none; cursor: grab; } .me-wave canvas, .me-ov canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.me-ph { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: var(--ink); pointer-events: none; } .me-ph span { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); padding: 2px 7px; border-radius: 6px; background: var(--ink); color: var(--bg); font: 700 13px Consolas, "Courier New", monospace; white-space: nowrap; }
+.me-ov { position: relative; flex: none; height: 46px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; touch-action: none; } .me-ovwin { position: absolute; top: 2px; bottom: 2px; border: 2px solid var(--acc); border-radius: 9px; pointer-events: none; } .me-ovh { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.me-tr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .me-clock { flex: 1; font: 700 18px Consolas, "Courier New", monospace; } .me-clock span { color: var(--ink2); font-size: 15px; } .me-tc, .me-zoom { display: flex; align-items: center; gap: 8px; }
+.me-play { width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--acc); color: var(--onacc); cursor: pointer; } .me-play svg { width: 26px; height: 26px; } .me-play:disabled { opacity: .5; }
+.me-tabs { display: flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); } .me-tabs button { flex: 1; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--ink2); font: 700 16px Arial, sans-serif; cursor: pointer; } .me-tabs button.on { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.me-panel { display: flex; flex-direction: column; gap: 10px; } .me-grp, .me-rng, .me-sw { padding: 12px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.me-h { display: block; font-size: 17px; margin-bottom: 8px; } .me-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .me-row label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink2); }
+.me-row input { width: 100px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 700 16px Consolas, "Courier New", monospace; padding: 0 8px; }
+.me-note { margin: 6px 0 0; color: var(--ink2); font-size: 15px; } .me-meter { margin: 0; font-size: 16px; font-weight: 700; }
+.me-chip { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid #ff9a1f; background: none; color: var(--ink); font: 700 15px Consolas, monospace; cursor: pointer; } .me-chip svg { width: 14px; height: 14px; }
+.me-rng { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; } .me-rng span { display: flex; justify-content: space-between; gap: 10px; } .me-rng output { font: 700 17px Consolas, "Courier New", monospace; color: var(--acc); } .me-rng input { grid-column: 1; width: 100%; height: 36px; accent-color: var(--acc); } .me-rng .btn { grid-column: 2; grid-row: 1 / 3; }
+.me-sw { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--ink); font: inherit; cursor: pointer; } .me-sw i { flex: none; position: relative; width: 50px; height: 30px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); } .me-sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink2); transition: transform .25s; }
+.me-sw[aria-checked="true"] i { background: var(--acc); } .me-sw[aria-checked="true"] i::after { transform: translateX(20px); background: var(--onacc); } .me-sw b { display: block; font-size: 17px; } .me-sw small { display: block; color: var(--ink2); font-size: 14px; }
+.me-foot { display: flex; align-items: center; gap: 12px; min-height: 30px; } .me-status { flex: 1; margin: 0; color: var(--ink2); font-size: 15px; } .me-prog { display: block; width: 160px; height: 10px; border-radius: 5px; background: var(--panel2); overflow: hidden; } .me-prog > i { display: block; height: 100%; width: 0; background: var(--acc); }
 </style></head><body>
 <script>if (/[?&]pane=[a-z]/.test(location.search)) document.documentElement.classList.add('pane');</script>
 <main id="view"></main>
@@ -1297,6 +1318,7 @@ nav.pop-drop { box-shadow: inset 0 0 0 2px var(--pa); background: color-mix(in s
 <audio id="audio" preload="metadata"></audio>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>${E2E_PAGE}</script>
+<script>${DSP_PAGE}</script>
 <script>var __name = __name || (f => f); /* the worker bundler wraps copied functions in __name(...) */
 /* bh-stream: WAV downloads (src/wav.js) */
 ${wavBytes.toString()}
@@ -2228,7 +2250,7 @@ document.addEventListener('click', e => { const t = e.target; if (!st.cset || !t
    that the desktop applies. Phones keep it view-only. Rows with nothing behind them on the web are left out. */
 const DSW = { pk: {}, peaks: {}, info: {}, raf: 0, c: null, t: null, screen: 'main', qadd: null, ren: null, edit: null, up: null };
 const dswSvg = (d, sz) => '<svg width="' + (sz || 20) + '" height="' + (sz || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-const DSWI = { share: dswSvg('M12 3v12M7 8l5-5 5 5M5 14v6h14v-6'), link: dswSvg('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', 15), chart: dswSvg('M4 20V11M10 20V5M16 20v-8M21 20H3'),
+const DSWI = { wave: dswSvg('M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4'), share: dswSvg('M12 3v12M7 8l5-5 5 5M5 14v6h14v-6'), link: dswSvg('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', 15), chart: dswSvg('M4 20V11M10 20V5M16 20v-8M21 20H3'),
   note: dswSvg('M6 3h9l4 4v14H6zM15 3v4h4'), queue: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5l9 7-9 7zM17 5h2v14h-2z"/></svg>', dl: dswSvg('M12 4v11M7 10l5 5 5-5M5 20h14'), chev: dswSvg('M9 6l6 6-6 6', 15),
   tools: dswSvg('M4 6h16M4 12h16M4 18h16'), x: dswSvg('M6 6l12 12M18 6 6 18'), pen: dswSvg('M4 20h4L19 9l-4-4L4 16z', 13), plus: dswSvg('M12 5v14M5 12h14', 17), trash: dswSvg('M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'),
   up: dswSvg('M12 16V5M7.5 9.5 12 5l4.5 4.5M5 20h14'), move: dswSvg('M5 12h14M13 6l6 6-6 6'), copy: dswSvg('M8 8h12v12H8zM4 16V4h12'), vers: dswSvg('M12 3 3 8l9 5 9-5zM3 13l9 5 9-5'), st: dswSvg('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'), sheet: dswSvg('M5 4h14v16H5zM8 9h8M8 13h8M8 17h5') };
@@ -2252,7 +2274,7 @@ function dswMain(c, t) {
     + '<div class="dsw-strip"><canvas class="dsw-wave" aria-label="Waveform"></canvas><p class="dsw-file">' + esc(ready ? (cur.orig ? 'Original' : cur.name) + ' · ' + String(cur.ext || t.ext || 'mp3').toUpperCase() : 'Still on your computer') + '</p></div>'
     + '<button class="btn ghost dsw-more" data-dsw="info">More info</button></section><section class="dsw-r"><h3 class="dsw-h">Details</h3><div class="dsw-menu">'
     + (ready && typeof openShareW === 'function' ? '<div class="dsw-grp"><div class="dsw-row dsw-share"><button data-dsw="share"><span class="dsw-ik">' + DSWI.share + '</span><span>Share</span></button><button class="btn ghost" data-dsw="copylink">' + DSWI.link + ' Copy link</button></div></div>' : '')
-    + card([row('insights', DSWI.chart, 'Insights', (t.plays || 0) + ((t.plays || 0) === 1 ? ' play' : ' plays'), 1), cur.note ? row('notes', DSWI.note, 'Notes', '1 note', 1) : '', dswVer() ? row('replace', DSWI.up, 'Replace audio') : '', ready ? row('queue', DSWI.queue, 'Add to queue') : '']) /* bh-trackmenu: Untitled's cards; Comments, Split stems and Post to profile have nothing behind them here, so they are left out */
+    + card([row('insights', DSWI.chart, 'Insights', (t.plays || 0) + ((t.plays || 0) === 1 ? ' play' : ' plays'), 1), cur.note ? row('notes', DSWI.note, 'Notes', '1 note', 1) : '', dswVer() ? row('replace', DSWI.up, 'Replace audio') : '', meCan(c, t) ? row('aedit', DSWI.wave, 'Edit audio', 'Trim, split, speed, pitch') : '', ready ? row('queue', DSWI.queue, 'Add to queue') : '']) /* bh-trackmenu: Untitled's cards; Comments, Split stems and Post to profile have nothing behind them here, so they are left out */
     + card([ready ? row('export', DSWI.dl, 'Export') : '', can && songMoveRows(c, t).length ? row('move', DSWI.move, 'Move', '', 1) : '', can ? row('dup', DSWI.copy, 'Duplicate', '', 1) : ''])
     + card([dawOf(t) ? row('daw', dawOf(t).icon, 'Open in ' + dawOf(t).name, dawOf(t).file) : '', srcLinkW(t) ? row('lksrc', SRCW_SVG[srcLinkW(t).site], 'Source link', SRCW_N[srcLinkW(t).site], 1) : '', can ? row('tools', DSWI.tools, 'More tools', '', 1) : '']) + card([can ? row('remove', DSWI.x, 'Remove from project') : '']) + '</div></section></div>';
 }
@@ -2309,6 +2331,160 @@ async function dswAddVersion(f) { const c = DSW.c, t = DSW.t, repl = DSW.repl, w
     edOp({ op: 'addVersion', trackId: t.id, version: { id: u.id, name: u.name, ext: u.ext, dur, size: u.size, added: Date.now() } }); edOp({ op: 'setActiveVersion', trackId: t.id, versionId: u.id });
     toast(repl ? 'Replaced the audio for ' + t.title + '. ' + (was.orig ? 'Original' : was.name) + ' is kept under Versions.' : 'Version added: ' + u.name); api('/v1/cloud').then(x => { st.cinfo = x; }).catch(() => {}); dswRe(); if (st.proj) renderProject(st.proj); }
   catch (e) { DSW.up = null; report('web-version', e); toast(edErrText(e)); dswRe(); } }
+/* ===== Edit audio on the web and phone (Alexis 0.2, x65): the desktop's track editor, kept simple. A bar waveform scrolls under a playhead in the
+   middle, an overview strip shows the whole song, and tabs Adjust | Stems | FX hold trim, split, speed and pitch (linked or separate), even out
+   loudness, volume and fades. Save uploads a WAV as a NEW VERSION of the song (origin Compass Editor) and makes it the active one; Split uploads
+   each part as a new song right after this one. The original is never touched. The audio math is shared/audio-dsp.js (window.CompassDSP, the same
+   file as the desktop), run in a Worker. Desktop only: stem splitting, and evening out a whole project at once (both say so here). */
+const ME = { el: null, c: null, t: null, src: null, head: 0, span: 12, inT: 0, outT: 0, splits: [], linked: false, semi: 0, tempo: 1, fx: { norm: false, gain: 0, fin: 0, fout: 0 }, lufs: null, tab: 'adjust', pl: null, ctx: null, proc: null, prep: null, busy: false, raf: 0, jobs: new Set() };
+const ME_TARGET = -14, meD = () => window.CompassDSP;
+function meJob(op, chs, sr, o, onProg) {
+  return new Promise((res, rej) => { let w = null, fin = false; const job = {};
+    const done = f => { if (fin) return; fin = true; ME.jobs.delete(job); try { if (w) w.terminate(); } catch (e) { } f(); };
+    job.cancel = () => done(() => rej(Object.assign(new Error('Cancelled'), { cancelled: true }))); ME.jobs.add(job);
+    const local = () => { let out = null; try { meD().handle({ op, chs, sr, o }, m => { if (m.prog != null) { if (onProg) onProg(m.prog); } else out = m; }); } catch (e) { out = { err: String(e) }; } done(() => out.err ? rej(new Error(out.err)) : res(out.ok)); };
+    try { const u = URL.createObjectURL(new Blob(['const DSP=(' + window.CompassDSPFactory.toString() + ')();onmessage=e=>DSP.handle(e.data,(m,t)=>postMessage(m,t||[]));'], { type: 'text/javascript' })); w = new Worker(u); setTimeout(() => URL.revokeObjectURL(u), 5000); } catch (e) { w = null; return local(); }
+    w.onmessage = ev => { const d = ev.data; if (d.prog != null) { if (onProg) onProg(d.prog); } else if (d.err) done(() => rej(new Error(d.err))); else done(() => res(d.ok)); };
+    w.onerror = ev => { if (ev.preventDefault) ev.preventDefault(); done(() => rej(new Error('The audio worker stopped'))); };
+    try { w.postMessage({ op, chs, sr, o }, chs.map(a => a.buffer)); } catch (e) { try { w.terminate(); } catch (x) { } w = null; local(); } }); }
+const meCancel = () => [...ME.jobs].forEach(j => j.cancel());
+const meCl = (v, a, b) => Math.min(b, Math.max(a, v));
+const meT = (s, d) => { d = d == null ? 2 : d; s = Math.max(0, s || 0); let m = Math.floor(s / 60), r = +(s - m * 60).toFixed(d); if (r >= 60) { r -= 60; m++; } return m + ':' + (r < 10 ? '0' : '') + r.toFixed(d); };
+const meIdent = () => ME.linked ? Math.abs(ME.tempo - 1) < 1e-4 : Math.abs(ME.semi) < 1e-4 && Math.abs(ME.tempo - 1) < 1e-4;
+const meRate = () => meIdent() ? 1 : ME.tempo;
+const meMode = () => meIdent() ? 'plain' : ME.linked ? 'rate' : 'render';
+const meTrimmed = () => ME.src && (ME.inT > .0005 || ME.outT < ME.src.dur - .0005);
+const meFxOn = () => ME.fx.norm || Math.abs(ME.fx.gain) > 1e-3 || ME.fx.fin > 0 || ME.fx.fout > 0;
+const meChanged = () => meTrimmed() || !meIdent() || meFxOn();
+const meSig = () => [ME.inT.toFixed(4), ME.outT.toFixed(4), ME.semi.toFixed(3), ME.tempo.toFixed(4)].join();
+const meFresh = () => !!ME.proc && ME.proc.sig === meSig();
+const meNormDb = () => ME.fx.norm && ME.lufs && isFinite(ME.lufs.lufs) ? meCl(ME_TARGET - ME.lufs.lufs, -40, 24) : 0;
+const meQ = s => ME.el && ME.el.querySelector(s);
+const meCan = (c, t) => !!(c && t && verCan(c) && dswReady(t) && window.CompassDSP);
+async function meOpen(c, t) { if (ME.el || !meCan(c, t)) return; if (!A.paused) A.pause();
+  const key = tkey(t); let buf; toast('Getting ' + t.title + ' ready to edit…');
+  try { await links([key]); const url = st.clinks[key]; if (!url) throw new Error('This song has not been uploaded to the cloud');
+    const r = await fetch(url); if (!r.ok) throw new Error('The song could not be downloaded (' + r.status + ')'); const ab = await r.arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)(); try { buf = await ac.decodeAudioData(ab); } finally { try { ac.close(); } catch (e) { } } }
+  catch (e) { report('web-edit-open', e); return toast(e.message || 'This song could not be opened.'); }
+  if (buf.duration > 20 * 60) return toast('Songs longer than 20 minutes are edited in the desktop app.');
+  const chs = []; for (let i = 0; i < Math.min(2, buf.numberOfChannels); i++) chs.push(buf.getChannelData(i)); /* read in place, no copy */
+  const sr = buf.sampleRate, dur = buf.length / sr, P = meD().wavePeaks(chs, dur > 600 ? 512 : 256);
+  Object.assign(ME, { c, t, src: { chs, sr, dur, ab: buf, P }, head: 0, span: Math.min(dur, 12), inT: 0, outT: dur, splits: [], linked: false, semi: 0, tempo: 1, fx: { norm: false, gain: 0, fin: 0, fout: 0 }, lufs: null, tab: 'adjust', pl: null, proc: null, prep: null, busy: false, armed: 0, ovKey: '' });
+  const el = document.createElement('div'); el.id = 'medit'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Edit audio');
+  el.innerHTML = '<div class="me-box"><header class="me-top"><button class="ib" data-me="close" aria-label="Close" title="Close">' + I.x + '</button><div class="me-ttl"><small>Edit audio</small><b>' + esc(t.title) + '</b></div><button class="btn me-save" data-me="save" id="me-save" disabled>Save version</button></header>'
+    + '<div class="me-wave" id="me-wave" role="img" aria-label="Waveform. Drag the song sideways to move through it; tap to go to a spot."><canvas></canvas><i class="me-ph"><span id="me-phl">0:00.00</span></i></div>'
+    + '<div class="me-ov" id="me-ov" role="img" aria-label="The whole song. Tap or drag to move the playhead."><canvas></canvas><i class="me-ovwin" id="me-ovwin"></i><i class="me-ovh" id="me-ovh"></i></div>'
+    + '<div class="me-tr"><span class="me-clock"><b id="me-now">0:00.00</b> / <span>' + meT(dur) + '</span></span><span class="me-tc"><button class="btn ghost" data-me="back" aria-label="Back 5 seconds">−5 s</button><button class="me-play" data-me="play" id="me-play" aria-label="Play">' + I.play + '</button><button class="btn ghost" data-me="fwd" aria-label="Forward 5 seconds">+5 s</button></span>'
+    + '<span class="me-zoom"><button class="btn ghost" data-me="zout" aria-label="Zoom out">−</button><button class="btn ghost" data-me="zin" aria-label="Zoom in">+</button></span></div>'
+    + '<div class="me-tabs" role="tablist">' + [['adjust', 'Adjust'], ['stems', 'Stems'], ['fx', 'FX']].map(x => '<button role="tab" data-me="tab" data-k="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>'
+    + '<div class="me-panel" id="me-panel" role="tabpanel"></div><div class="me-foot"><p class="me-status" id="me-status" role="status"></p><i class="me-prog" id="me-prog" hidden><i></i></i></div></div>';
+  document.body.appendChild(el); ME.el = el;
+  el.addEventListener('click', e => { const b = e.target.closest('[data-me]'); if (b && !b.disabled) meAct(b.dataset.me, b); });
+  el.addEventListener('input', e => { const k = e.target.dataset.mr; if (k) meRange(k, +e.target.value); });
+  el.addEventListener('change', e => { const i = e.target; if (i.id === 'me-in' || i.id === 'me-out') { const p = String(i.value).split(':'), v = p.length === 2 ? +p[0] * 60 + +p[1] : +i.value; if (isFinite(v)) { if (i.id === 'me-in') meSetIn(v); else meSetOut(v); } meUpd(); } });
+  const wv = meQ('#me-wave'); wv.addEventListener('pointerdown', meDown); wv.addEventListener('pointermove', meMove); wv.addEventListener('pointerup', meUp); wv.addEventListener('pointercancel', meUp);
+  const ov = meQ('#me-ov'); ov.addEventListener('pointerdown', e => { ov.setPointerCapture(e.pointerId); const mv = ev => { const r = ov.getBoundingClientRect(); meSeek(meCl((ev.clientX - r.left) / r.width, 0, 1) * ME.src.dur); }; mv(e); ov.onpointermove = mv; ov.onpointerup = () => { ov.onpointermove = null; }; });
+  ME.keys = e => { if (!ME.el) return; if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); meAskClose(); } else if (e.key === ' ' && !/^(INPUT|BUTTON|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); meToggle(); } }; addEventListener('keydown', ME.keys, true);
+  ME.ro = new ResizeObserver(() => { ME.ovKey = ''; meDraw(); }); ME.ro.observe(wv); meTab('adjust'); ME.raf = requestAnimationFrame(meTick); }
+function meTab(k) { ME.tab = k; if (k === 'stems') meStop(); ME.el.querySelectorAll('[data-me="tab"]').forEach(b => { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-selected', b.dataset.k === k); });
+  const rng = (k2, l, min, max, step, v) => '<label class="me-rng"><span><b>' + l + '</b><output id="me-' + k2 + 'v"></output></span><input type="range" data-mr="' + k2 + '" id="me-' + k2 + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" aria-label="' + l + '"><button class="btn ghost" data-me="rreset" data-k="' + k2 + '">Reset</button></label>';
+  const sw = (id, on, b, s) => '<button class="me-sw" data-me="' + id + '" id="me-' + id + '" role="switch" aria-checked="' + on + '"><i></i><span><b>' + b + '</b><small>' + s + '</small></span></button>';
+  meQ('#me-panel').innerHTML = k === 'stems' ? '<p class="me-note">Splitting a song into vocals, drums, bass and other runs in the Compass Music Player desktop app, on your computer. The stems it saves show up here as versions of the song.</p>'
+    : k === 'fx' ? sw('norm', ME.fx.norm, 'Even out loudness', 'Brings the song to ' + ME_TARGET + ' LUFS, the level streaming services play at. Peaks stay under −1 dB.') + '<p class="me-meter" id="me-meter"></p>' + rng('gain', 'Volume', -12, 12, .5, ME.fx.gain) + rng('fin', 'Fade in', 0, 10, .1, ME.fx.fin) + rng('fout', 'Fade out', 0, 10, .1, ME.fx.fout) + '<p class="me-note">To even out a whole project or album at once, use Even out loudness in the desktop app.</p>'
+    : '<div class="me-grp"><b class="me-h">Trim</b><div class="me-row"><label>Start <input id="me-in" inputmode="decimal" autocomplete="off"></label><button class="btn ghost" data-me="setin">Start here</button><label>End <input id="me-out" inputmode="decimal" autocomplete="off"></label><button class="btn ghost" data-me="setout">End here</button><button class="btn ghost" data-me="auto">Auto-trim silence</button></div><p class="me-note" id="me-kept"></p></div>'
+      + '<div class="me-grp"><b class="me-h">Split</b><div class="me-row"><button class="btn ghost" data-me="addsplit">Add split point</button><span id="me-marks"></span><button class="btn ghost" data-me="dosplit" id="me-dosplit">Split</button></div><p class="me-note">Each part becomes its own song, right after this one.</p></div>'
+      + rng('speed', 'Speed', 50, 200, .5, ME.tempo * 100) + rng('pitch', 'Pitch', -12, 12, ME.linked ? .1 : 1, ME.semi) + sw('link', ME.linked, 'Link speed and pitch', 'Like a record: faster is higher, and you hear it straight away. Off: change one without the other (Play renders it first).');
+  if (k === 'fx') meMeasure(); meUpd(); }
+const ME_R = { speed: [() => ME.tempo * 100, v => meSetKT({ tempo: v / 100 }), v => +v.toFixed(1) + '%', 100], pitch: [() => ME.semi, v => meSetKT({ semi: v }), v => (v > 0 ? '+' : '') + +v.toFixed(2) + ' st', 0],
+  gain: [() => ME.fx.gain, v => meSetFx({ gain: v }), v => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB', 0], fin: [() => ME.fx.fin, v => meSetFx({ fin: v }), v => v ? v.toFixed(1) + ' s' : 'Off', 0], fout: [() => ME.fx.fout, v => meSetFx({ fout: v }), v => v ? v.toFixed(1) + ' s' : 'Off', 0] };
+const meRange = (k, v) => ME_R[k][1](v);
+function meAct(a, b) { switch (a) {
+  case 'close': return meAskClose(); case 'tab': return meTab(b.dataset.k); case 'play': return meToggle(); case 'back': return meSeek(ME.head - 5); case 'fwd': return meSeek(ME.head + 5);
+  case 'zin': ME.span = meCl(ME.span / 2, Math.min(ME.src.dur, .1), ME.src.dur * 1.05); return meDraw(); case 'zout': ME.span = meCl(ME.span * 2, .1, ME.src.dur * 1.05); return meDraw();
+  case 'setin': return meSetIn(ME.head); case 'setout': return meSetOut(ME.head);
+  case 'auto': { const s = meD().silence(ME.src.chs, Math.pow(10, -50 / 20)); if (!s) return toast('This song is silent.'); ME.inT = s.first / ME.src.sr; ME.outT = Math.min(ME.src.dur, (s.last + 1) / ME.src.sr); ME.ovKey = ''; meDraw(); return meUpd(); }
+  case 'addsplit': { const t = ME.head; if (t <= ME.inT + .02 || t >= ME.outT - .02) return toast('Put the playhead inside the kept part first'); if (!ME.splits.some(x => Math.abs(x - t) < .02)) ME.splits.push(t); ME.splits.sort((x, y) => x - y); meDraw(); return meUpd(); }
+  case 'delsplit': ME.splits.splice(+b.dataset.i, 1); meDraw(); return meUpd();
+  case 'dosplit': return meSplit(); case 'save': return meSave();
+  case 'link': return meSetKT({ linked: !ME.linked }); case 'norm': return meSetFx({ norm: !ME.fx.norm });
+  case 'rreset': { const R = ME_R[b.dataset.k]; return R[1](R[3]); } } }
+function meSetKT(o) { const was = meMode(); if ('linked' in o) ME.linked = !!o.linked; if ('semi' in o && isFinite(o.semi)) ME.semi = meCl(+o.semi, -12, 12); if ('tempo' in o && isFinite(o.tempo)) ME.tempo = meCl(+o.tempo, .5, 2);
+  if (ME.linked) { if ('tempo' in o && !('semi' in o)) ME.semi = 12 * Math.log2(ME.tempo); else if ('semi' in o || 'linked' in o) ME.tempo = meCl(Math.pow(2, ME.semi / 12), .5, 2); } else if ('linked' in o) ME.semi = Math.round(ME.semi);
+  if (ME.prep && !meFresh()) meCancel();
+  const p = ME.pl; if (p) { if (meMode() === 'render' || was === 'render') meStop(); else { p.from = meHeadNow(); p.t0 = ME.ctx.currentTime; p.rate = meRate(); try { p.node.playbackRate.value = meRate(); } catch (e) { } } }
+  if ('linked' in o && ME.tab === 'adjust') { const pi = meQ('#me-pitch'); if (pi) pi.step = ME.linked ? '.1' : '1'; } meUpd(); }
+function meSetFx(o) { Object.assign(ME.fx, o); if (o.norm) meMeasure(); mePlayGain(); meUpd(); }
+function meSetIn(t) { ME.inT = meCl(t, 0, ME.outT - .01); ME.ovKey = ''; meDraw(); meUpd(); } function meSetOut(t) { ME.outT = meCl(t, ME.inT + .01, ME.src.dur); ME.ovKey = ''; meDraw(); meUpd(); }
+function meSeek(t) { ME.head = meCl(t, 0, ME.src.dur); if (ME.pl) mePlay(ME.head); meDraw(); }
+async function meMeasure() { if (ME.lufs) return; ME.lufs = 'busy'; meUpd(); const S0 = ME.src; try { const r = await meJob('measure', S0.chs.map(x => x.slice()), S0.sr, {}); if (ME.src === S0) { ME.lufs = r; meUpd(); mePlayGain(); } } catch (e) { if (ME.src === S0) { ME.lufs = null; meUpd(); } } }
+function meUpd() { if (!ME.el) return; const q = meQ, busy = ME.busy || !!ME.prep;
+  Object.keys(ME_R).forEach(k => { const i = q('#me-' + k), o = q('#me-' + k + 'v'); if (!i) return; const v = ME_R[k][0](); if (document.activeElement !== i) i.value = v; o.textContent = ME_R[k][2](v); });
+  ['link', 'norm'].forEach(k => { const s = q('#me-' + k); if (s) s.setAttribute('aria-checked', k === 'link' ? ME.linked : ME.fx.norm); });
+  const ii = q('#me-in'), oo = q('#me-out'); if (ii && document.activeElement !== ii) ii.value = meT(ME.inT); if (oo && document.activeElement !== oo) oo.value = meT(ME.outT);
+  if (q('#me-kept')) q('#me-kept').textContent = 'Keeps ' + meT(ME.outT - ME.inT) + ' of ' + meT(ME.src.dur) + '.';
+  if (q('#me-marks')) { q('#me-marks').innerHTML = ME.splits.length ? ME.splits.map((x, i) => '<button class="me-chip" data-me="delsplit" data-i="' + i + '" aria-label="Remove split point ' + meT(x) + '">' + meT(x) + ' ' + I.x + '</button>').join('') : '<span class="me-note">No split points yet</span>'; const d = q('#me-dosplit'); d.disabled = busy || !ME.splits.length; d.textContent = ME.splits.length ? 'Split into ' + (ME.splits.length + 1) + ' songs' : 'Split'; }
+  const m = q('#me-meter'); if (m) { const L = ME.lufs; m.textContent = L === 'busy' ? 'Measuring…' : !L ? '' : !isFinite(L.lufs) ? 'This song is silent.' : 'This song: ' + L.lufs.toFixed(1) + ' LUFS' + (ME.fx.norm ? ', ' + (meNormDb() >= 0 ? 'up ' : 'down ') + Math.abs(meNormDb()).toFixed(1) + ' dB' : ''); }
+  q('#me-save').disabled = busy || !meChanged(); const pb = q('#me-play'); pb.innerHTML = ME.pl ? I.pause : I.play; pb.setAttribute('aria-label', ME.pl ? 'Pause' : 'Play'); pb.disabled = !!ME.prep;
+  const st = q('#me-status'); if (!busy) st.textContent = !meChanged() ? 'Trim, change speed or pitch, or add effects. Saving adds a new version; the original stays.' : meMode() === 'render' && !meFresh() ? 'Speed and pitch are separate: Play renders a preview first.' : 'Play to listen, then save the new version.'; }
+/* drawing: bars on a fixed time grid, the playhead in the middle */
+function meStat(P, sr, s0, s1) { const b0 = Math.max(0, Math.floor(s0 / P.B)), b1 = Math.min(P.pk.length, Math.max(b0 + 1, Math.ceil(s1 / P.B))); let m = 0, e = 0; for (let b = b0; b < b1; b++) { if (P.pk[b] > m) m = P.pk[b]; e += P.sq[b]; } return [m, Math.sqrt(e / Math.max(1, b1 - b0))]; }
+function meBars(cv, t0, span, before, pitch) { const dpr = window.devicePixelRatio || 1, w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr); if (!w) return; if (cv.width !== w) cv.width = w; if (cv.height !== h) cv.height = h;
+  const g = cv.getContext('2d'), cs = getComputedStyle(ME.el), acc = cs.getPropertyValue('--acc').trim() || '#78bcff', ink = cs.color, S0 = ME.src, P = S0.P, pt = pitch * dpr, bw = Math.max(1, pt * .6), dt = span / (w / pt), gain = .94 / Math.max(.15, P.peak), mid = h / 2;
+  g.clearRect(0, 0, w, h); for (let k = Math.floor(t0 / dt); k <= Math.ceil((t0 + span) / dt); k++) { const ta = k * dt, tb = ta + dt; if (tb <= 0 || ta >= S0.dur) continue; const x = (ta - t0) / span * w, s = meStat(P, S0.sr, ta * S0.sr, tb * S0.sr), v = Math.min(1, (s[0] * .55 + s[1] * 1.25) * gain), bh = Math.max(2 * dpr, v * (h - 12 * dpr)), tm = (ta + tb) / 2, on = tm >= ME.inT && tm <= ME.outT;
+    g.globalAlpha = on ? (before != null && tm < before ? 1 : .6) : .18; g.fillStyle = on && before != null && tm < before ? acc : ink; g.fillRect(x, mid - bh / 2, bw, bh); }
+  g.globalAlpha = 1; g.fillStyle = '#ff9a1f'; ME.splits.forEach(s => { const x = (s - t0) / span * w; if (x >= 0 && x <= w) g.fillRect(x - dpr, 0, 2 * dpr, h); });
+  g.fillStyle = acc; [ME.inT, ME.outT].forEach(s => { const x = (s - t0) / span * w; if (x >= -2 && x <= w + 2) g.fillRect(x - 1.5 * dpr, 0, 3 * dpr, h); }); }
+function meDraw() { if (!ME.el) return; const d = ME.src.dur; meBars(meQ('#me-wave canvas'), ME.head - ME.span / 2, ME.span, ME.head, 5);
+  const key = [meQ('#me-ov').clientWidth, ME.inT, ME.outT, ME.splits.join(), document.documentElement.dataset.tone].join(); if (ME.ovKey !== key) { ME.ovKey = key; meBars(meQ('#me-ov canvas'), 0, d, null, 3); }
+  const a = Math.max(0, ME.head - ME.span / 2), b = Math.min(d, ME.head + ME.span / 2), wn = meQ('#me-ovwin'); wn.style.left = a / d * 100 + '%'; wn.style.width = Math.max(1, (b - a) / d * 100) + '%'; meQ('#me-ovh').style.left = ME.head / d * 100 + '%';
+  meQ('#me-phl').textContent = meT(ME.head); meQ('#me-now').textContent = meT(ME.head); }
+function meDown(e) { const w = e.currentTarget; try { w.setPointerCapture(e.pointerId); } catch (x) { } ME.drag = { x0: e.clientX, h0: ME.head, moved: false, was: !!ME.pl, r: w.getBoundingClientRect() }; if (ME.pl) meStop(); e.preventDefault(); }
+function meMove(e) { const D = ME.drag; if (!D) return; const dx = e.clientX - D.x0; if (Math.abs(dx) > 5) D.moved = true; if (D.moved) { ME.head = meCl(D.h0 - dx / D.r.width * ME.span, 0, ME.src.dur); meDraw(); } }
+function meUp(e) { const D = ME.drag; ME.drag = null; if (!D) return; if (!D.moved) ME.head = meCl(ME.head - ME.span / 2 + (e.clientX - D.r.left) / D.r.width * ME.span, 0, ME.src.dur); if (D.was) mePlay(ME.head); meDraw(); meUpd(); }
+/* playback: as it is, faster like a record (linked), or a rendered preview (separate) */
+function meHeadNow() { const p = ME.pl; return p && ME.ctx ? Math.min(p.end, p.from + (ME.ctx.currentTime - p.t0) * p.rate) : ME.head; }
+function meStop() { const p = ME.pl; if (p) ME.head = meHeadNow(); ME.pl = null; if (p) { p.node.onended = null; try { p.node.stop(); } catch (e) { } } if (ME.el) meUpd(); }
+function meFxGain(u) { const F = ME.fx, L = (ME.outT - ME.inT) / meRate(); let g = Math.pow(10, (F.gain + meNormDb()) / 20); if (F.fin > 0 && u < F.fin) g *= Math.sin(Math.max(0, u) / F.fin * Math.PI / 2); if (F.fout > 0 && u > L - F.fout) g *= Math.sin(Math.max(0, L - u) / F.fout * Math.PI / 2); return g; }
+function mePlayGain() { const p = ME.pl; if (p) try { p.g.gain.setTargetAtTime(meFxGain((meHeadNow() - ME.inT) / p.rate), ME.ctx.currentTime, .012); } catch (e) { } }
+function meBusy(on, txt) { const pg = meQ('#me-prog'); pg.hidden = !on; if (on) { pg.firstChild.style.width = '0%'; meQ('#me-status').textContent = txt; } meUpd(); }
+const meProg = f => { const pg = meQ('#me-prog'); if (pg) pg.firstChild.style.width = Math.round(f * 100) + '%'; };
+async function mePlay(from) { const end = ME.outT, mode = meMode(), old = ME.pl; ME.pl = null; if (old) { old.node.onended = null; try { old.node.stop(); } catch (e) { } }
+  if (from == null || from >= end - .02 || from < ME.inT) from = ME.inT; ME.head = from;
+  const ctx = ME.ctx || (ME.ctx = new (window.AudioContext || window.webkitAudioContext)()); ctx.resume(); /* made on the tap, so phones allow sound */
+  if (mode === 'render' && !meFresh()) { const S0 = ME.src, sig = meSig(), r0 = meD().trimRange(S0.sr, S0.chs[0].length, ME.inT, ME.outT); meBusy(true, 'Getting the preview ready…');
+    ME.prep = meJob('render', meD().slice(S0.chs, r0[0], r0[1], S0.sr, true), S0.sr, { semi: ME.semi, tempo: ME.tempo, linked: false, measure: false }, meProg);
+    try { const r = await ME.prep; if (ME.src !== S0) return; const ab = ctx.createBuffer(r.chs.length, r.n, S0.sr); r.chs.forEach((x, i) => ab.copyToChannel(x, i)); ME.proc = { sig, ab }; }
+    catch (e) { if (!e.cancelled) toast('The preview couldn’t be made.'); return; } finally { ME.prep = null; if (ME.el) meBusy(false); }
+    if (!ME.el || !meFresh()) return; }
+  const rate = meRate(), n = ctx.createBufferSource(), g = ctx.createGain(); n.connect(g); g.connect(ctx.destination);
+  if (mode === 'render') { n.buffer = ME.proc.ab; n.start(0, Math.max(0, (from - ME.inT) / rate)); } else { n.buffer = ME.src.ab; n.playbackRate.value = rate; n.start(0, from, Math.max(.01, end - from)); }
+  const p = { node: n, g, t0: ctx.currentTime, from, end, rate }; ME.pl = p; g.gain.value = meFxGain((from - ME.inT) / rate);
+  n.onended = () => { if (ME.pl !== p) return; ME.pl = null; ME.head = end; if (ME.el) { meDraw(); meUpd(); } }; meUpd(); }
+function meToggle() { if (ME.prep) return; if (ME.pl) return meStop(); mePlay(ME.head); }
+function meTick() { if (!ME.el) return; ME.raf = requestAnimationFrame(meTick); if (!ME.pl || !ME.ctx) return; ME.head = meHeadNow(); mePlayGain(); meDraw(); }
+/* save and split: render in the Worker, then upload like Add new version / adding songs */
+async function meUpload(f, onp) { const ci = st.cinfo; if (ci && ci.canUpload === false) throw new Error('Your cloud plan has ended. Choose a plan to continue uploading.');
+  if (ci && ci.limit && ci.bytes + f.size > ci.limit) throw Object.assign(new Error('This needs ' + edBytes(f.size) + ', but your cloud has ' + edBytes(Math.max(0, ci.limit - ci.bytes)) + ' available.'), { status: 413 });
+  const u = { id: edId(), file: f, size: f.size, pct: 0 }; if (u.size > 40e6) await edBig(u); else await edXhr(u, 'PUT', '/v1/cloud/file/' + encodeURIComponent(u.id), f, 'audio/wav', onp); (st.have = st.have || {})[u.id] = true; return u.id; }
+function meVerName() { const p = []; if (meTrimmed()) p.push('Trimmed'); if (!meIdent()) { if (ME.linked) p.push(+(ME.tempo * 100).toFixed(1) + '% speed'); else { if (Math.abs(ME.semi) > 1e-4) p.push((ME.semi > 0 ? '+' : '') + +ME.semi.toFixed(1) + ' st'); if (Math.abs(ME.tempo - 1) > 1e-4) p.push(+(ME.tempo * 100).toFixed(1) + '% tempo'); } }
+  if (ME.fx.norm) p.push(ME_TARGET + ' LUFS'); if (Math.abs(ME.fx.gain) > 1e-3) p.push((ME.fx.gain > 0 ? '+' : '') + ME.fx.gain.toFixed(1) + ' dB'); if (ME.fx.fin > 0 || ME.fx.fout > 0) p.push('Fades'); return p.join(', ') || 'Edited'; }
+async function meSave() { if (ME.busy || !meChanged()) return; meStop(); ME.busy = true; const S0 = ME.src, c = ME.c, t = ME.t, name = meVerName(), r0 = meD().trimRange(S0.sr, S0.chs[0].length, ME.inT, ME.outT); meBusy(true, 'Rendering…');
+  try { const r = await meJob('render', meD().slice(S0.chs, r0[0], r0[1], S0.sr, true), S0.sr, { semi: ME.semi, tempo: ME.tempo, linked: ME.linked, gainDb: ME.fx.gain, fadeIn: ME.fx.fin, fadeOut: ME.fx.fout, target: ME.fx.norm ? ME_TARGET : null, wav: true, bits: 16, measure: false }, f => meProg(f * .5));
+    const f = new File([r.wav], name + '.wav', { type: 'audio/wav' }), dur = Math.round(r.n / r.sr * 10) / 10; meQ('#me-status').textContent = 'Uploading…';
+    const id = await meUpload(f, p => meProg(.5 + p * .5));
+    edOp({ op: 'addVersion', trackId: t.id, version: { id, name, ext: 'wav', dur, size: f.size, added: Date.now(), origin: 'Compass Editor' } }); edOp({ op: 'setActiveVersion', trackId: t.id, versionId: id });
+    api('/v1/cloud').then(x => { st.cinfo = x; }).catch(() => {}); ME.saved = id; ME.busy = false; meClose(); toast('Saved a new version of ' + t.title + ': ' + name + '. The original is kept.'); if (st.proj) renderProject(st.proj); return id; }
+  catch (e) { ME.busy = false; if (ME.el) meBusy(false); if (!e.cancelled) { report('web-edit-save', e); toast(e.status ? edErrText(e) : (e.message || 'The new version could not be saved.')); } } }
+async function meSplit() { if (ME.busy || !ME.splits.length) return; meStop(); ME.busy = true; const S0 = ME.src, c = ME.c, t = ME.t, parts = meD().splitRanges(S0.sr, S0.chs[0].length, ME.inT, ME.outT, ME.splits), made = []; meBusy(true, 'Splitting…');
+  try { for (let i = 0; i < parts.length; i++) { const a = parts[i][0], b = parts[i][1], r = await meJob('render', meD().slice(S0.chs, a, b, S0.sr, true), S0.sr, { wav: true, bits: 16, measure: false });
+      const f = new File([r.wav], t.title + ' (Part ' + (i + 1) + ').wav', { type: 'audio/wav' }); meQ('#me-status').textContent = 'Uploading part ' + (i + 1) + ' of ' + parts.length + '…';
+      const id = await meUpload(f, p => meProg((i + p) / parts.length)); made.push({ id, title: t.title + ' (Part ' + (i + 1) + ')', artist: t.artist || '', ext: 'wav', dur: Math.round((b - a) / S0.sr * 10) / 10, size: f.size, added: Date.now() }); }
+    made.forEach(x => edOp({ op: 'addTrack', colId: c.id, track: x })); const L = (c.tracks || []).filter(id => !made.some(m => m.id === id)), at = L.indexOf(t.id); L.splice(at + 1, 0, ...made.map(m => m.id)); edOp({ op: 'reorder', colId: c.id, order: L });
+    api('/v1/cloud').then(x => { st.cinfo = x; }).catch(() => {}); ME.busy = false; ME.splitMade = made.map(m => m.id); meClose(); toast('Split into ' + made.length + ' songs, right after ' + t.title + '.'); if (st.proj) renderProject(st.proj); return made; }
+  catch (e) { ME.busy = false; if (ME.el) meBusy(false); if (!e.cancelled) { report('web-edit-split', e); toast(e.status ? edErrText(e) : (e.message || 'The song could not be split.')); } } }
+function meAskClose() { if (ME.busy || ME.prep) { meCancel(); return; } if (meChanged() && !ME.armed) { ME.armed = 1; toast('Your changes aren’t saved. Close again to discard them.'); setTimeout(() => { ME.armed = 0; }, 4000); return; } meClose(); }
+function meClose() { if (!ME.el) return; meCancel(); meStop(); cancelAnimationFrame(ME.raf); if (ME.ro) ME.ro.disconnect(); removeEventListener('keydown', ME.keys, true); ME.el.remove(); ME.el = null; ME.src = ME.proc = null; if (ME.ctx) { try { ME.ctx.close(); } catch (e) { } ME.ctx = null; } }
 async function dswLoad(t) { const k = tkey(t); if (DSW.pk[k] || DSW.peaks[k] || !dswReady(t)) return;
   DSW.peaks[k] = (async () => { await links([k]); const r = await fetch(st.clinks[k]); if (!r.ok) throw new Error('Error ' + r.status); const ab = await r.arrayBuffer(), u = new Uint8Array(ab), dv = new DataView(ab), s4 = o => String.fromCharCode(u[o], u[o + 1], u[o + 2], u[o + 3]), v = dswVers(t).find(x => x.id === k) || {}, f = { size: ab.byteLength, fmt: String(v.ext || t.ext || '').toUpperCase() };
     try { if (s4(0) === 'RIFF' && s4(8) === 'WAVE') { f.fmt = 'WAV'; let p = 12; while (p + 8 <= u.length) { const sz = dv.getUint32(p + 4, true); if (s4(p) === 'fmt ') { f.sr = dv.getUint32(p + 12, true); f.bits = dv.getUint16(p + 22, true); break; } p += 8 + sz + (sz & 1); } } else if (s4(0) === 'fLaC') { f.fmt = 'FLAC'; f.sr = (u[18] << 12) | (u[19] << 4) | (u[20] >> 4); f.bits = (((u[20] & 1) << 4) | (u[21] >> 4)) + 1; } } catch (e) { }
@@ -2333,6 +2509,7 @@ async function dswAct(a, b) { const c = DSW.c, t = DSW.t; if (!c || !t) return;
   if (a === 'close') return dswClose(); if (a === 'back') { DSW.edit = DSW.ren = null; return dswOpen(c, t, 'main'); } if (a === 'info' || a === 'insights' || a === 'notes') return dswOpen(c, t, a);
   if (a === 'share') return openShareW('track', t.id, c.id); if (a === 'copylink') return dswCopyLink(t, c);
   if (a === 'export') return downloadCol(c, [t]);
+  if (a === 'aedit') { dswClose(); return meOpen(c, t); }
   if (a === 'play') { if (dswOn()) return A.paused ? A.play() : A.pause(); return playCol(c, colTracks(c).indexOf(t)); }
   if (a === 'queue') { await songQueue(c, t); return dswOpen(c, t, DSW.screen); }
   if (dswVer()) { /* versions (bh-trackmenu): on phones too */

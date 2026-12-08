@@ -12,6 +12,7 @@
 // Free trial: 5 GB for one week. After that, uploads stop until a plan is chosen.
 // Other plans are set from the release site: a size (limit_bytes) and an end date (plan_until, NULL = always), e.g. the 500 GB supporter plan.
 import { readObj } from './limits.js';
+const VER_ORIGINS = ['Export', 'FL Studio Export', 'Compass Editor', 'Converted', 'Stems', 'Collaboration']; /* the same list as the desktop app's VER_ORIGINS */
 export const TRIAL_BYTES = 5 * 1024 ** 3, TRIAL_MS = 7 * 864e5;
 const keysOf = v => Array.isArray(v) ? v.filter(keyOk) : []; // a list of file names from a request body; anything else is no names
 const GIF_COVER_MAX = 15 * 1048576; // a GIF cover is kept as the file it is, up to this size
@@ -76,8 +77,9 @@ function cleanOp(x) {
     case 'removeDisc': return need('colId', 'discId') || o; // Remove disc (its songs stay)
     case 'renameDisc': return need('colId', 'discId') || (typeof x.name === 'string' ? (o.name = x.name.trim().slice(0, 100), o) : 'Bad name');
     // versions of a song (bh-details): the file is uploaded first under the version's id; the desktop keeps them in t.versions, t.ver is the active one
+    /* origin: the version's tag, only the ones the apps know (a version the web editor saves is tagged Compass Editor) */
     case 'addVersion': { const e = need('trackId'); if (e) return e; const v = x.version; if (!v || typeof v !== 'object' || !IDV.test(v.id || '')) return 'Bad version';
-      o.version = { id: v.id, name: str(v.name, 120).trim() || 'New version', ext: /^[a-z0-9]{1,5}$/.test(v.ext || '') ? v.ext : 'mp3', dur: Math.max(0, Math.min(864e2, +v.dur || 0)), size: Math.max(0, +v.size || 0), added: +v.added || Date.now() }; return o; }
+      o.version = { id: v.id, name: str(v.name, 120).trim() || 'New version', ext: /^[a-z0-9]{1,5}$/.test(v.ext || '') ? v.ext : 'mp3', dur: Math.max(0, Math.min(864e2, +v.dur || 0)), size: Math.max(0, +v.size || 0), added: +v.added || Date.now(), ...(VER_ORIGINS.includes(v.origin) ? { origin: v.origin } : {}) }; return o; }
     case 'setActiveVersion': return need('trackId', 'versionId') || o; // versionId === trackId means the original
     case 'renameVersion': return need('trackId', 'versionId') || named('name', 120) || (o.name ? o : 'A version needs a name');
     /* add to library (bh-addlib): a song copied from someone's share link. Its files are already copied into this cloud (under
