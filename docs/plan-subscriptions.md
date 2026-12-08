@@ -7,7 +7,7 @@ Author: Cosmo (COMPASS session), 2026-12-08. For the pre-release subscriptions r
 | Plan | $/mo | $/yr | Track cap (fair use) | Project storage (APM) | Seats | APM |
 |---|---|---|---|---|---|---|
 | Free | $0 | — | trial only | 5 GB, 7-day trial, one per person | 1 | no |
-| Standard | 4.99 | 29.99 | 10,000 (6,000 yearly) | none | 1 | no |
+| Standard | 4.99 | 29.99 | 10,000 (7,000 yearly) | none | 1 | no |
 | Artist Pro | 7.99 | 79 | 10,000 | 250 GB (300 GB via Stripe/web, 8,000 cap) | 1 | yes |
 | Producer Pro | 12.99 | 129 | 10,000 | 600 GB | 1 | yes |
 | Collective Pro | 29.99 | 299 | 15,000 pooled | 1.5 TB | 4 | yes |
@@ -16,38 +16,31 @@ Author: Cosmo (COMPASS session), 2026-12-08. For the pre-release subscriptions r
 Add-ons (project storage): +250 GB $2.49/mo, +500 GB $4.99/mo, +1 TB $9.99/mo.
 Tips/sales cut after Stripe fee: Standard 15%, Artist Pro 13%, Producer/Collective Pro 10%, Label 8%, lapsed → 15%, Free can't sell.
 One-time $9.99 app (Windows/Mac): APM + 2 months Artist Pro free + 300 GB (web/Windows) or 50 GB (Mac App Store).
-Track storage rule: tracks unlimited up to the cap, but each cloud copy is compressed to ≤30 MB (FLAC first, lossy only if still over). Pro plans may upload full-quality originals into project storage. Store album files are exempt (full quality).
+Track storage rule: tracks unlimited up to the cap, but each cloud copy is compressed to a **25 MB hard max** (FLAC first, lossy only if still over). Full-quality originals live in **APM storage** (GB-metered), not the track folder. Store album files are exempt (full quality, housed on Compass storage).
 
-## 1b. Storage model v2 (owner, Dec 8) — the two pools, concretely
-Supersedes the sizes above where they differ; raise the conflicts (below) with The GM. Two separate pools per account:
+## 1b. Storage model v2 (owner, Dec 8, via The GM) — RESOLVED. Two pools, storage rework ships FIRST.
+There are **exactly two storage options** per account. The cloud-storage rework ships **before payments** (owner order, Dec 8).
 
-1. **Unlimited track folder (track storage).** All uploaded tracks AND track versions that are **not managed within an APM project** — i.e. only available **undesignated or within a tracklist** — are compressed to **~25 MB (40 MB hard max)** and moved here. Cap **~10,000 tracks** (× 40 MB ≈ 400 GB ceiling). This pool is **not shown as GB**; it shows as **"XX Unlimited Tracks"** above the cloud-storage indicator.
-2. **Project cloud storage (limited, GB).** All **Projects' DAW projects — Projects, NOT tracklist projects** — are moved here. This is the GB-metered pool (the account card's "Storage / 300 GB" meter). APM-managed project files and their versions live here, not in the track folder.
+1. **Unlimited track storage.** Audio ONLY. Every cloud track copy is compressed to a **25 MB HARD MAX** (not a target — 25 is the ceiling; FLAC first, lossy only if still over). A **paid feature from Standard up.** Shown as **"XX Unlimited Tracks"** above the cloud meter, **not** as GB. Per-plan track caps (config values):
+   - Solo (Standard, Artist Pro, Producer Pro): **10,000**. Standard **yearly** ($29.99): **7,000**.
+   - Collective Pro: **15,000 pooled**. Label: **30,000 pooled**.
+2. **APM storage (metered GB).** Full **uncompressed originals**, project (DAW) files, media, images and video — everything managed in the **content drawers**. This is the GB meter on the account card. Full-quality uploads land here (count against GB). GB per plan: Standard **none**, Artist Pro **250 (300 via Stripe/web)**, Producer **600**, Collective **1.5 TB**, Label **4 TB**.
 
-**Account pop-up (all platforms).** The account/storage card gets the "XX Unlimited Tracks" line above the GB meter, plus the project-storage meter. The redesigned card must carry over to **every client (desktop, web, iOS)** once done (owner, Dec 8).
+**Content drawers = exclusive to APM-enabled plans (Artist Pro and above).** Standard and Free do NOT get content drawers.
 
-**Compression number change:** target **25 MB**, max **40 MB** (was 30 MB). Update everywhere the 30 MB figure appears once confirmed.
+**Margins — all meet the 45% worst-case rule (GM, at 25 MB max, B2 $7/TB, Stripe 2.9%+$0.30, APM storage full too):** Standard 56%, Artist Pro 49% (45% with the 300 GB Stripe version), Producer Pro 49%, Collective ~52%, Label ~55%, Standard-yearly 47%.
 
-**Scheduling (owner, Dec 8):** subscriptions + plan rework happen **in/around 0.8**. NOTE the overlap — the ladder had payments in 0.4; confirm whether payments land in 0.4 and the full plan/storage rework in 0.8, or both move to 0.8. For The GM.
+**Account pop-up (all platforms).** The card shows the "XX Unlimited Tracks" line above the APM-storage GB meter. Redesign carries to **every client (desktop, web, iOS)** once done.
 
-**GM read (Dec 8), pending owner confirmation:**
-- Margins: at 40 MB max × 10k tracks (250→400 GB, ~$1.75–2.80/mo B2), worst-case margins drop below the 45% rule on solo plans — Standard 35%, Artist Pro 36%, Producer Pro 41%, Collective 47%, Label 51%. 45% holds on solo plans only at ~8,000 tracks, OR at 10k if worst case is defined by the 25 MB average (then ~56% Standard).
-- (1) v2 supersedes "free no compression": the unlimited track folder is a **paid feature (Standard+)**. Free = no permanent cloud, just the 7-day/5 GB trial; free users' own uploads stay full-size on-device.
-- (2) The line: **audio → track folder; DAW files → project storage.** A "Project" = anything with APM-managed DAW files (sessions, stems, presets, kits); its versions live in project storage. A tracklist = audio only → track folder. DAW files attached to a track in a tracklist still count against project storage; the audio version stays in the track folder. Standard has no project storage = no cloud DAW projects.
-- (3) Keep per-plan caps (don't flat-10k them); flat number is marketing only. Solo plans 8,000 (holds 45% at max) or 10,000 (if worst case = 25 MB avg); Collective 15k pooled, Label 30k pooled.
-- (4) Don't delay minimal payments to 0.8 — launch minimal web subs + $9.99 app in 0.4 for cash flow; build the resolver blob with BOTH pools from day one (track cap + used, project GB + used, compress 25/max 40) so 0.8 changes enforcement only, not billing.
-- (5) GB numbers unchanged: project GB is the only metered number (Standard none, Artist 250/300, Producer 600, Collective 1.5 TB, Label 4 TB).
-- Store album keeps a full-quality original exempt from the cap (GM recommends yes).
+**Store albums (confirmed).** Keep a full-quality original, exempt from the track cap, **not** counted against the buyer's quota (housed on Compass storage). Download asks **"full quality or compressed?"**; one global Settings toggle picks a default and skips the prompt. Compressed streaming copy still exists for all. Digital-album streaming copies are compressed for everyone (free included).
 
-**CONFIRMED by owner (via The GM, Dec 8):**
-1. **Free gets NO unlimited track folder.** It's a paid feature, Standard and up. Free = the 7-day/5 GB trial only (no permanent cloud), compressed like everything else; free users' own uploads stay full-size on-device.
-2. **The line:** audio → track folder, DAW files → project storage. **Exception:** if the user uploads a song and chooses **full quality**, that's exclusive to accounts with APM project storage and the full-quality file goes into **project storage** (counts against the GB meter).
-3. **"Solo plans" = single-seat: Standard, Artist Pro, Producer Pro.** Collective Pro + Label are the team plans (pooled caps). Keep per-plan caps (not a flat 10k). Solo-plan cap is **8,000 vs 10,000 — owner still deciding; keep it a config value** until GM relays.
-5. **Store albums keep a full-quality original**, exempt from the compression cap and **not counted against the buyer's quota**. On download the app asks **"full quality or compressed?"**; a global Settings option picks one for all Store releases and skips the prompt. (Compressed streaming copy still exists for all.)
+**$9.99 app + content-drawer sync (confirmed, Dec 8).**
+- The **local** content drawer comes free with the full $9.99 purchase and **stays with the buyer permanently.**
+- **Cloud sync** of content drawers needs **APM storage** = an APM-enabled plan (Artist Pro+). The $9.99 app's **2 free months of Artist Pro include APM storage**, so cloud sync works during those 2 months; after that it needs a paid plan, and the buyer keeps the local drawer.
+- **`pro` flag change:** today `pro` only lifts the drawer-sync lock. Under this rule `pro` must **no longer** grant permanent cloud sync — sync is tied to an **active APM entitlement**, not the one-time `pro` boolean.
+- Cloud copies left after the 2 months follow the **lapse rules** (holding budget, min 60 days).
 
-**STILL OPEN (owner deciding, GM to relay):**
-- Solo-plan track cap: **8,000** (≥45% margin at the 40 MB max) vs **10,000** (worst case defined by the 25 MB average). Config value meanwhile.
-- Payments timing: minimal payments in **0.4** (GM's rec, for cash flow) vs all in **0.8**. Meanwhile build the **resolver blob with BOTH pools** (track cap + used, project GB + used, compress target 25 MB / hard max 40 MB) so 0.8 changes enforcement only, not billing.
+**Resolver blob carries both pools from day one** (built in the storage rework, before billing): track storage (cap + used, compress 25 MB max) and APM storage (GB + used). Plus `drawerSync` tied to active APM plan (not permanent `pro`), and the content-drawer entitlement (Artist Pro+).
 
 ## 2. What exists today (worker: backend/token-server/src)
 
@@ -61,13 +54,13 @@ Supersedes the sizes above where they differ; raise the conflicts (below) with T
 
 ## 3. Gap list — what has to be built for the six plans to work
 
-1. **New plan model.** Rename/replace the tier table with the six plans; split storage into **two quotas**: track storage (unlimited tracks, each ≤30 MB, counts toward a soft figure) governed by a **track cap** (10k/15k/30k), and **project storage** (APM) governed by GB. Today there is a single pool — this is the biggest change.
-2. **Track cap enforcement + 30 MB compression.** New: count tracks against the cap; compress each cloud copy to ≤30 MB (FLAC, then lossy); exempt store album files; let Pro upload full-quality originals into project storage.
+1. **New plan model.** Rename/replace the tier table with the six plans; split storage into **two quotas**: track storage (unlimited tracks, each a 25 MB hard max) governed by a **track cap** (10k/15k/30k), and **APM storage** (GB-metered: uncompressed originals, DAW files, media, images, video) governed by GB. Today there is a single pool — this is the biggest change.
+2. **Track cap enforcement + 25 MB-max compression.** New: count tracks against the cap; compress each cloud copy to a 25 MB hard max (FLAC, then lossy); exempt store album files; full-quality originals go into APM storage (GB-metered), Artist Pro+ only.
    - **Digital albums: compressed for everyone (owner, Dec 8).** A digital album (store release / owned copy) is housed on Compass storage and does NOT count against the user's quota, so its streaming copies compress for all plans, free included (573.6 MB album ≈ 100 MB on any account). This is the "store album files are exempt" case — exempt from the user's quota, and compressed for all.
-   - **Own uploads: compression is a PAID entitlement (owner, Dec 8).** The no-compression lever applies only to a user's **own** library tracks and project uploads that count against their quota. Paid: compressed streaming copies (≤30 MB each). **Free: NO compression** — full-size originals, so their quota fills fast against the 5 GB trial and forces the upgrade. Deliberate upsell. Resolver (§5) carries a `compress` flag (off for Free, on for paid); it governs own-uploads only, never digital albums.
+   - **Own uploads: compression is a PAID entitlement (owner, Dec 8).** The no-compression lever applies only to a user's **own** library tracks and project uploads that count against their quota. Paid: compressed streaming copies (25 MB max each). **Free: NO compression** — full-size originals, so their quota fills fast against the 5 GB trial and forces the upgrade. Deliberate upsell. Resolver (§5) carries a `compress` flag (off for Free, on for paid); it governs own-uploads only, never digital albums.
 3. **Add-ons.** +250/+500/+1 TB applied to the project-storage quota; purchasable and billed.
-4. **$9.99 app entitlement.** Make `pro` grant APM + 2 months Artist Pro + 300/50 GB (by store), not just lift the sync lock.
-5. **Entitlement resolver (one place).** Per-account: tier, APM on/off, project GB (incl. add-ons), track cap, seats, lossless, drawer sync, tips/sales cut. Everything (worker + web + desktop + iOS) reads from one `/v1/cloud` info blob so clients never compute plan rules themselves. Include a `compress` flag (off for Free, on for paid — §3.2; own uploads only, digital albums always compressed). Include a `founder`/early-account flag (set on every pre-release account) that the resolver reads for the 3-month Artist Pro grant and, if the owner turns it on later, lifetime unlimited storage — no migration needed.
+4. **$9.99 app entitlement.** `pro` grants APM + the **local** content drawer (permanent, stays with the buyer) + 2 months of Artist Pro (incl. APM storage, so cloud drawer-sync works those 2 months) + 300/50 GB (by store). After 2 months: cloud sync needs a paid APM plan, buyer keeps the local drawer, leftover cloud copies follow lapse rules (min 60 days). `pro` by itself must **not** grant permanent cloud sync — sync follows the **active APM entitlement**.
+5. **Entitlement resolver (one place), built in the storage rework BEFORE billing.** Per-account, BOTH pools: track storage (cap + used, `compress` 25 MB max) and APM storage (GB + used, incl. add-ons). Plus: tier, APM on/off, track cap, seats, `drawerSync` (tied to the active APM plan, NOT the permanent `pro` boolean), content-drawer entitlement (Artist Pro+), lossless, tips/sales cut. Everything (worker + web + desktop + iOS) reads from one `/v1/cloud` info blob so clients never compute plan rules themselves. Include a `compress` flag (off for Free, on for paid — §3.2; own uploads only, digital albums always compressed). Include a `founder`/early-account flag (set on every pre-release account) that the resolver reads for the 3-month Artist Pro grant and, if the owner turns it on later, lifetime unlimited storage — no migration needed.
 6. **Recurring billing.**
    - Web/desktop: **Stripe Billing** (subscription products/prices, Checkout, Billing Portal, `customer.subscription.*` + `invoice.*` webhooks).
    - iOS: **App Store Server Notifications V2** + receipt/transaction validation (Gizmo).
@@ -82,7 +75,7 @@ Supersedes the sizes above where they differ; raise the conflicts (below) with T
 
 - **Grandfathering — DECIDED (owner, Dec 8, via Gizmo).** Every account that exists before release gets **3 months of Artist Pro**, starting at release. **Lifetime unlimited storage** for these accounts is under consideration, not decided. Build: tag every pre-release account with a `founder`/early-account flag (see resolver, §3.5) and grant a 3-month Artist Pro entitlement dated from release; a later lifetime-unlimited grant flips on from that same flag with no migration. Still open: how an over-quota old account is handled after the 3 months end (read-only vs forced add-on) if lifetime is NOT granted.
 - **Store copy vs project storage accounting.** Store album files are "full quality, exempt." Confirm they sit entirely outside both quotas (they cost us money either way — the simulator leaves tips/sales/album hosting out).
-- **Standard with no project storage.** Standard still uploads tracks (10k cap × ≤30 MB ≈ up to ~290 GB of track storage). Confirm that's intended and acceptable (the simulator's worst case assumes it).
+- **Standard with no project storage.** Standard still uploads tracks (10k cap × 25 MB max ≈ up to ~250 GB of track storage). Confirm that's intended and acceptable (the simulator's worst case assumes it).
 - **Yearly track cap.** Yearly Standard caps at 6,000 vs 10,000 monthly. Confirm this lower yearly cap and whether other plans differ monthly vs yearly.
 - **300 GB web-Stripe Artist Pro.** Artist Pro is 250 GB normally but 300 GB (and an 8,000 track cap) when bought via Stripe/web. Confirm this web-vs-app difference is deliberate and how it's shown.
 - **Proration / plan changes.** Upgrade/downgrade mid-cycle behavior (Stripe proration, Apple's own rules) — match or keep simple?
