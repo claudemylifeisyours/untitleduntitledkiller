@@ -110,7 +110,6 @@ struct TrackMenu: View {
     @FocusState private var titleFocus: Bool
     @State private var exportURL: URL?
     @State private var busy: String?
-    @State private var status = false
     @State private var moveTo = false
     @State private var moving = false
     @State private var trackScreen = false
@@ -137,7 +136,7 @@ struct TrackMenu: View {
         // Export (owner, Dec 8): the audio file as it is, to any app; Share is the link
         r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: tr.ext.uppercased()) { export() })
         if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
-        r.append(MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true })
+        // Status moved to Track Menu…, under Details (owner, Dec 8; iOS only)
         // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
         if (col.map { !$0.isLocalAlbum } ?? false) || isUndes { r.append(MenuRow(sym: "arrow.right.square", title: "Move…", chevron: true) { moving = true }) }
         if !lib.guest {
@@ -218,7 +217,6 @@ struct TrackMenu: View {
         .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
-        .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col), extras: [
             ("scissors", "Snippet…", { after { snippet = true } })]).compassSheet() }
         .sheet(isPresented: $addTo) { ProjectPicker(title: "Add \(tr.title) to", exclude: col?.id) { o in

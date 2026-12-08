@@ -12,6 +12,7 @@ struct TrackMenuScreen: View {
     @State private var open: Set<String> = ["ver", "inst", "alt"]
     @State private var details = false
     @State private var versions = false
+    @State private var status = false
     /// Picking a song to link: "inst" (an instrumental of this song), "instOf" (this is an instrumental of…), "alt".
     @State private var picking: String?
 
@@ -28,7 +29,9 @@ struct TrackMenuScreen: View {
                 if let c = col { Text(c.name).foregroundStyle(t.ink3); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(t.ink3) }
                 Text(tr.title).foregroundStyle(t.ink).lineLimit(1)
             }.font(.compass(16, .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
-            MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, lyrics", chevron: true) { details = true }])
+            // Status sits under Details here, not in the song's menu (owner, Dec 8; iOS only)
+            MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, lyrics", chevron: true) { details = true },
+                             MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true }])
             fold("ver", "Versions / Replace Track", count: tr.versions.count + 1, word: "version") {
                 MenuGroup(rows: [MenuRow(sym: "waveform", title: "Replace, choose, rename or delete versions", chevron: true) { versions = true }], divider: false)
             }
@@ -50,6 +53,7 @@ struct TrackMenuScreen: View {
         }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
+        .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
         .sheet(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } })) {
             SongPicker(title: picking == "alt" ? "Alternate take of \(tr.title)" : picking == "inst" ? "Instrumental of \(tr.title)" : "\(tr.title) is an instrumental of", exclude: tr.id) { s in
                 switch picking {
