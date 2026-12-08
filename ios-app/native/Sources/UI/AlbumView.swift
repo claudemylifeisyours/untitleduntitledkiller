@@ -106,6 +106,9 @@ struct AlbumView: View {
                     .aspectRatio(1, contentMode: .fit).padding(.horizontal, 40) // one square: the cover, the CD and the vinyl all the same size, and big (owner)
                     .padding(.top, 8)
 
+                // from the title down, the page sits on a solid shade, as Spotify (owner, Dec 8): the background shows
+                // around the cover and fades out above the title, so the words always read
+                VStack(spacing: 0) {
                 // preview 3 (owner): the title and one line under it, at the left; then one row of round keys:
                 // shuffle, the CD key, play, download and share
                 VStack(alignment: .leading, spacing: 4) {
@@ -152,6 +155,8 @@ struct AlbumView: View {
                     let kind = isProject(c) ? "project" : "album"
                     Text(isProject(c) ? "No songs yet. Add them with the + key." : lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30)
                         .dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: c) } }
+                }
+                .background(alignment: .top) { PageShade() }
             }.padding(.bottom, 150) // the last song stays clear of the + key and the mini player
         }.onAppear { scroller = proxy } }
         .scrollDisabled(listDragging)
@@ -717,5 +722,25 @@ private struct DiscDrag: ViewModifier {
             adding = failed == 0 ? nil : failed == 1 ? "One file could not be added." : "\(failed) files could not be added."
             if failed > 0 { try? await Task.sleep(for: .seconds(4)); adding = nil }
         }
+    }
+}
+
+
+/// The solid ground under a page's words (owner, Dec 8, as Spotify): clear at its top, so the background shows above it,
+/// then black in dark mode and white in light mode all the way down, past the end of the page.
+struct PageShade: View {
+    @Environment(\.theme) private var t
+    /// How far above its view the fade starts.
+    var lead: CGFloat = 90
+    var body: some View {
+        let c: Color = t.dark ? t.bg : Color.white
+        let stops: [Gradient.Stop] = [.init(color: c.opacity(0), location: 0), .init(color: c.opacity(0.7), location: 0.45), .init(color: c, location: 1)]
+        VStack(spacing: 0) {
+            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).frame(height: lead + 60)
+            c
+        }
+        .padding(.top, -lead)
+        .padding(.bottom, -1500)
+        .allowsHitTesting(false)
     }
 }
