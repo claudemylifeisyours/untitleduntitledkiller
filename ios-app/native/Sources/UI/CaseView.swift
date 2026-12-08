@@ -28,6 +28,8 @@ struct AlbumArt3D: View {
     @State private var scene: SCNScene?
     /// Tapping the flat cover on the album page opens the cover sheet (every cover, the CD and the vinyl).
     @State private var coverSheet = false
+    /// The album page's cover key, held: only the disc or record shows (owner, Dec 8).
+    @State private var soloed = false
     /// A Library card follows the Library's setting (or, when its page says so, the page's choice); a page its own choice.
     private var mode: CoverPrefs.Mode { _ = threeD; _ = vinyl; _ = prefs.tick; return still ? prefs.tile(ref.id) : prefs.shown(ref.id) }
     private var flat: Bool { mode == .art }
@@ -75,7 +77,7 @@ struct AlbumArt3D: View {
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey)
+            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey, solo: soloed)
                 // dark mode: a faint light rim so a dark sleeve still stands off the black page (owner: "can't see on dark
                 // mode for darker covers"); the record itself is 20 % off black
                 .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
@@ -92,7 +94,7 @@ struct AlbumArt3D: View {
             }
         }
         // the cover key sits in the cover's own bottom-right corner, 10 points in (owner)
-        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id, onHold: { coverSheet = true }).padding(3) } }
+        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id, soloed: $soloed, onHold: { coverSheet = true }).padding(3) } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
@@ -218,6 +220,8 @@ struct CaseView: UIViewRepresentable {
     var recordIn = false
     /// The record turns (its album is playing).
     var recordSpin = false
+    /// Only the disc or record shows, until turned off again (the album page's cover key, held; owner, Dec 8).
+    var solo = false
 
     func makeUIView(context: Context) -> SCNView {
         let v = SizedSCNView(frame: .zero)
@@ -252,6 +256,7 @@ struct CaseView: UIViewRepresentable {
         context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
         context.coordinator.spinRecord(recordSpin && !recordIn)
+        context.coordinator.pin(solo)
     }
 
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
@@ -286,7 +291,7 @@ struct CaseView: UIViewRepresentable {
 
         /// Finds the record (and the inner sleeve) of a vinyl and works out where they sit inside the jacket.
         private func findRecord(_ m: SCNNode) {
-            slides = []; fullOut = []; geo = nil; fitted = .zero; recNode = nil; others = []; soloing = false; centreOut = m.position; centreIn = m.position; outScale = 1; spin.scale = SCNVector3(1, 1, 1)
+            slides = []; fullOut = []; geo = nil; fitted = .zero; recNode = nil; others = []; soloing = false; pinned = false; centreOut = m.position; centreIn = m.position; outScale = 1; spin.scale = SCNVector3(1, 1, 1)
             // by name ("Record", "Jacket"), or in an older export by its prints: the label's part and the front's part
             // (owner: a saved vinyl kept its record out and over the cover)
             let named: (String) -> SCNNode? = { n in
@@ -419,7 +424,11 @@ struct CaseView: UIViewRepresentable {
         private var others: [SCNNode] = []
         private var recCentre = SCNVector3Zero
         private var soloing = false
+        /// Shown alone by the cover key: a hold on the case itself then leaves it as it is.
+        private var pinned = false
+        func pin(_ on: Bool) { guard on != pinned else { return }; pinned = on; solo(on) }
         @objc func hold(_ g: UILongPressGestureRecognizer) {
+            guard !pinned else { return }
             switch g.state {
             case .began: fast(g.view); if recNode != nil { Haptic.hold() }; solo(true)
             case .ended, .cancelled, .failed: solo(false)

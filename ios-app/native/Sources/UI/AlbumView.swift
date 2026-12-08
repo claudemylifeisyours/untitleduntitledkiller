@@ -431,12 +431,14 @@ struct ExplicitMark: View {
 }
 
 /// The cover key in the cover's corner (owner): one small key, the art icon on the art and the 3D icon on the case.
-///  - Tap: art or 3D, kept per project (art until turned on).
-///  - Hold in 3D: vinyl; hold again: the CD.
+///  - Tap: cover art, CD, vinyl, kept per project.
+///  - Hold on the CD or vinyl: only its disc or record shows; hold again, or tap, and the case comes back (owner, Dec 8).
+///  - Hold on the art: the Cover window.
 ///  - Hold 10 seconds: the key hides everywhere; Settings brings it back.
 struct CoverModeSwitch: View {
     var id: String
     var onHold: () -> Void = {}
+    @Binding var soloed: Bool
     @AppStorage private var threeD: Bool
     @AppStorage private var vinyl: Bool
     @AppStorage("cover.switch.hidden") private var hidden = false
@@ -446,8 +448,8 @@ struct CoverModeSwitch: View {
     @State private var down: Date?
     @State private var held = false
     @State private var timer: Task<Void, Never>?
-    init(id: String, onHold: @escaping () -> Void = {}) {
-        self.id = id; self.onHold = onHold
+    init(id: String, soloed: Binding<Bool> = .constant(false), onHold: @escaping () -> Void = {}) {
+        self.id = id; self.onHold = onHold; _soloed = soloed
         _threeD = AppStorage(wrappedValue: false, "cover.3d." + id)
         _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + id)
     }
@@ -472,8 +474,9 @@ struct CoverModeSwitch: View {
                 .onChanged { _ in if down == nil { press() } }
                 .onEnded { _ in release() })
             .accessibilityLabel(mode == .art ? "Cover art" : mode == .cd ? "CD" : "Vinyl")
-            .accessibilityHint("Tap for the next one: cover art, CD, vinyl. Hold for the Cover window.")
+            .accessibilityHint(mode == .art ? "Tap for the next one: cover art, CD, vinyl. Hold for the Cover window." : "Tap for the next one: cover art, CD, vinyl. Hold to show the disc or record alone.")
             .accessibilityAction { toggle() }
+            .accessibilityAction(named: soloed ? "Show the case" : "Show the disc alone") { if mode != .art { soloed.toggle() } }
             .accessibilityAction(named: "Cover window") { onHold() }
     }
     private func press() {
@@ -485,14 +488,14 @@ struct CoverModeSwitch: View {
             guard !Task.isCancelled, down != nil else { return }
             held = true
             if Haptic.on { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
-            onHold()
+            if mode == .art { onHold() } else { withAnimation(.snappy) { soloed.toggle() } }
         }
     }
     private func release() {
         timer?.cancel(); timer = nil
         let was = held
         down = nil; held = false
-        if !was { toggle() }
+        if !was { if soloed { withAnimation(.snappy) { soloed = false } } else { toggle() } }
     }
     /// A tap: cover art, then CD, then vinyl, then the cover art again (owner, Dec 7).
     private func toggle() {
