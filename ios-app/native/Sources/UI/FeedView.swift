@@ -479,6 +479,8 @@ struct FeedPictureView: View {
 struct PostThreadView: View {
     var id: String
     var changed: (FeedPost) -> Void = { _ in }
+    /// Your own post was deleted from its ⋯ menu here.
+    var removed: (String) -> Void = { _ in }
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
     @State private var post: FeedPost?
@@ -498,13 +500,17 @@ struct PostThreadView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     if let p = post {
-                        PostCard(post: p, changed: { q in post = q; changed(q) })
+                        PostCard(post: p, changed: { q in post = q; changed(q) }, own: isMine(p),
+                                 removed: { pid in removed(pid); dismiss() })
                         Text(replies.isEmpty ? "Comments" : "Comments (\(replies.count))").font(.compass(18, .bold)).padding(.top, 6)
                         if replies.isEmpty { Text("There are no comments yet.").font(.compass(15)).foregroundStyle(t.ink3) }
                         ForEach(replies) { r in
                             PostCard(post: r, changed: { q in if let i = replies.firstIndex(where: { $0.id == q.id }) { replies[i] = q } },
                                      own: isMine(r),
-                                     removed: { rid in replies.removeAll { $0.id == rid } })
+                                     removed: { rid in
+                                         replies.removeAll { $0.id == rid }
+                                         if var q = post { q.replies = max(0, q.replies - 1); post = q; changed(q) }
+                                     })
                         }
                     } else if let e = error {
                         Text(e).font(.compass(16)).foregroundStyle(t.ink2).frame(maxWidth: .infinity).padding(.vertical, 40)

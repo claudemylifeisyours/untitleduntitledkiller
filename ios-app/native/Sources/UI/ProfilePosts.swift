@@ -47,7 +47,7 @@ struct ProfilePosts: View {
         }
         .task(id: handle + "|" + String(refresh)) { await reload() }
         .sheet(isPresented: $composing) { FeedComposer(onPosted: { p in posts.insert(p, at: posts.firstIndex { !$0.pinned } ?? posts.count) }).compassSheet() }
-        .sheet(item: $thread) { r in PostThreadView(id: r.id, changed: update).compassSheet() }
+        .sheet(item: $thread) { r in PostThreadView(id: r.id, changed: update, removed: { id in posts.removeAll { $0.id == id } }).compassSheet() }
     }
 
     private func update(_ p: FeedPost) {
