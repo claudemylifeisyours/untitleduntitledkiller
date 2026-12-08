@@ -67,10 +67,8 @@ struct SongsList: View {
     var body: some View {
         let H = Search.homes(lib.cloud.cols)
         VStack(alignment: .leading, spacing: 12) {
-            Picker("Songs", selection: $tab) {
-                Text("Undesignated · \(lib.undesignated.count)").tag("undes")
-                Text("All songs · \(lib.cloud.tracks.count)").tag("all")
-            }.pickerStyle(.segmented)
+            // the app's own switch, as on the Library
+            Segmented(items: [("undes", "Undesignated · \(lib.undesignated.count)"), ("all", "All songs · \(lib.cloud.tracks.count)")], value: $tab)
             // one short line, not a paragraph (owner, Dec 7: less convoluted screens); the ⋯ menu says the rest
             Text(tab == "all" ? "Newest first." : "Not on any project's tracklist.")
                 .font(.compass(14)).foregroundStyle(t.ink3)
