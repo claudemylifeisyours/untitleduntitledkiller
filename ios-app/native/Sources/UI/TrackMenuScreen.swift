@@ -155,7 +155,7 @@ struct LinkedSongs: View {
 
     /// Sends the change and says so when the server turns it down (the Alternates links wait on a server update).
     @discardableResult private func send(_ op: [String: Any]) async -> Bool {
-        do { try await Edits.send([op]); await lib.load(); return true }
+        do { try await lib.sendOrApply([op]); return true }
         catch let e as API.Failure where e.status == 400 { busy = "This needs a Compass server update that is not out yet."; return false }
         catch { busy = error.localizedDescription; return false }
     }

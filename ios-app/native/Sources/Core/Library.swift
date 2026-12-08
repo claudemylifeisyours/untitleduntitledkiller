@@ -501,8 +501,15 @@ import SwiftUI
         if let cv = base?.cover { ops.append(["op": "setCover", "colId": id, "coverId": cv]) } // the same picture (art:<id>), as the project shows it
         if let src { ops.append(["op": "removeTrack", "colId": src.id, "trackId": t.id]) }
         if let folder { ops.append(["op": "moveIntoFolder", "colId": id, "folderId": folder.id]) }
+        try await sendOrApply(ops); return id
+    }
+
+    /// Offline the change shows here at once and waits in the Outbox (apply); online it is sent first, so a change the
+    /// server turns down throws.
+    func sendOrApply(_ ops: [[String: Any]]) async throws {
+        if !guest && !Net.shared.online { await apply(ops); return }
         try await Edits.send(ops)
-        await load(); return id
+        await load()
     }
 
     /// Songs on no project's tracklist (the desktop's Undesignated): drawer songs and Library-only imports.

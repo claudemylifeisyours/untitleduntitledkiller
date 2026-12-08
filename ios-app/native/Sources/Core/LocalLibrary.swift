@@ -296,6 +296,30 @@ struct RawLibrary {
             guard let t, let vid = o["versionId"] as? String, let n = o["name"] as? String else { return [] }
             var vs = (tracks[t]["versions"] as? [[String: Any]]) ?? []
             if let i = vs.firstIndex(where: { $0["id"] as? String == vid }) { vs[i]["name"] = n; tracks[t]["versions"] = vs }
+        // linked songs and deleted versions, as the web applies them (mobile.js linkInst … deleteVersion)
+        case "linkInst":
+            guard let t, let tid, let s = o["songId"] as? String, s != tid, ti(s) != nil else { return [] }
+            var a = (tracks[t]["instOf"] as? [String]) ?? []
+            if !a.contains(s) { a.append(s); tracks[t]["instOf"] = a }
+        case "unlinkInst":
+            guard let t, let s = o["songId"] as? String, var a = tracks[t]["instOf"] as? [String] else { return [] }
+            a.removeAll { $0 == s }
+            if a.isEmpty { tracks[t].removeValue(forKey: "instOf") } else { tracks[t]["instOf"] = a }
+        case "linkAlt":
+            guard let t, let tid, let s = o["songId"] as? String, s != tid, let p = ti(s) else { return [] }
+            // linked to the root take, so alternates never chain
+            let r = ti(tracks[p]["altOf"]) ?? p
+            guard let rid = tracks[r]["id"] as? String, rid != tid else { return [] }
+            for i in tracks.indices where tracks[i]["altOf"] as? String == tid { tracks[i]["altOf"] = rid }
+            tracks[t]["altOf"] = rid
+        case "unlinkAlt": if let t { tracks[t].removeValue(forKey: "altOf") }
+        case "deleteVersion":
+            guard let t, let tid, let vid = o["versionId"] as? String, vid != tid else { return [] }
+            let vs = (tracks[t]["versions"] as? [[String: Any]]) ?? []
+            guard vs.contains(where: { $0["id"] as? String == vid }) else { return [] }
+            tracks[t]["versions"] = vs.filter { $0["id"] as? String != vid }
+            if tracks[t]["ver"] as? String == vid { tracks[t]["ver"] = tid }
+            return [vid]
         default: break // a cloud-only operation (publishing, sharing): nothing to do here
         }
         return []
