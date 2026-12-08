@@ -7,6 +7,8 @@ import UIKit
 /// Compass folder) stay where they are.
 struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String {
     var items: [Item]
+    /// 2 for the grid, 1 for the Library's list view
+    var columns = 2
     var locked: Set<String> = []
     var dragging: Binding<Bool>
     var onTap: (Item) -> Void
@@ -42,7 +44,7 @@ struct ReorderGrid<Item: Identifiable, Cell: View>: View where Item.ID == String
 
     var body: some View {
         let map = byId
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)], spacing: 14) { // the desktop's phone grid
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns), spacing: columns == 1 ? 10 : 14) { // the desktop's phone grid
             ForEach(order, id: \.self) { id in
                 if let it = map[id] {
                     let on = held == id

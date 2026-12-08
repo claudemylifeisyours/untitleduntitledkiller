@@ -27,6 +27,8 @@ struct SearchField: View {
     @Binding var text: String
     var prompt = "Search"
     var cancel: (() -> Void)? = nil
+    /// The keyboard comes up when it appears (not for the Library's bar, which is always there)
+    var autoFocus = true
     @FocusState private var focused: Bool
     @Environment(\.theme) private var t
     var body: some View {
@@ -45,7 +47,7 @@ struct SearchField: View {
                 Button("Cancel") { text = ""; cancel() }.font(.compass(16, .bold)).foregroundStyle(t.ink2).buttonStyle(.plain)
             }
         }
-        .onAppear { focused = true }
+        .onAppear { if autoFocus { focused = true } }
     }
 }
 
@@ -55,9 +57,8 @@ struct LibrarySearch: View {
     var open: (AlbumRef) -> Void
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
-    @Environment(\.dismiss) private var dismiss
-    /// Screenshots only: `-demoSearch <text>` opens the Library's search with it typed.
-    @State private var q = UserDefaults.standard.string(forKey: "demoSearch") ?? ""
+    /// What is typed in the Library's search bar (owner, Dec 8: a full search bar on the Library, results in place of the shelf)
+    var q: String
 
     private var projects: [Col] {
         lib.cloud.cols.filter { !$0.isFolder && !$0.isLocalAlbum && $0.archived != true && Search.hit(q, $0.name, $0.artistLine) }
@@ -68,38 +69,26 @@ struct LibrarySearch: View {
     private func home(_ tr: Track) -> Col? { lib.cloud.cols.first { !$0.isFolder && ($0.tracks + $0.cuts + $0.inst).contains(tr.id) } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SearchField(text: $q, prompt: "Projects, albums and songs", cancel: { dismiss() })
-            ScrollView {
-                if q.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text("Type a name, an artist or a song.").font(.compass(16)).foregroundStyle(t.ink3)
-                        .frame(maxWidth: .infinity).padding(.top, 40)
-                } else {
-                    let P = projects, A = albums, O = owned, S = songs
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        if !P.isEmpty { head("Projects") }
-                        ForEach(P) { c in row(c.name, c.isCollab ? "Collaboration" + (c.artistLine.isEmpty ? "" : " · " + c.artistLine) : c.artistLine, icon: c.isCollab ? "person.2" : "square.stack.3d.up") { go(.col(c.id)) } }
-                        if !A.isEmpty || !O.isEmpty { head("Albums") }
-                        ForEach(O) { o in row(o.title, o.artist, icon: "opticaldisc") { go(.owned(o)) } }
-                        ForEach(A) { c in row(c.name, c.artistLine, icon: "opticaldisc") { go(.col(c.id)) } }
-                        if !S.isEmpty { head("Songs") }
-                        ForEach(S) { tr in
-                            row(tr.title.isEmpty ? "Untitled" : tr.title, [tr.artist, home(tr)?.name ?? "Library only"].filter { !$0.isEmpty }.joined(separator: " · "), icon: "music.note") {
-                                Player.shared.play([Offline.item(tr, in: home(tr), art: nil)])
-                            }
-                        }
-                        if P.isEmpty && A.isEmpty && O.isEmpty && S.isEmpty {
-                            Text("Nothing matches “\(q)”.").font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity).padding(.top, 40)
-                        }
-                    }
+        let P = projects, A = albums, O = owned, S = songs
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if !P.isEmpty { head("Projects") }
+            ForEach(P) { c in row(c.name, c.isCollab ? "Collaboration" + (c.artistLine.isEmpty ? "" : " · " + c.artistLine) : c.artistLine, icon: c.isCollab ? "person.2" : "square.stack.3d.up") { go(.col(c.id)) } }
+            if !A.isEmpty || !O.isEmpty { head("Albums") }
+            ForEach(O) { o in row(o.title, o.artist, icon: "opticaldisc") { go(.owned(o)) } }
+            ForEach(A) { c in row(c.name, c.artistLine, icon: "opticaldisc") { go(.col(c.id)) } }
+            if !S.isEmpty { head("Songs") }
+            ForEach(S) { tr in
+                row(tr.title.isEmpty ? "Untitled" : tr.title, [tr.artist, home(tr)?.name ?? "Library only"].filter { !$0.isEmpty }.joined(separator: " · "), icon: "music.note") {
+                    Player.shared.play([Offline.item(tr, in: home(tr), art: nil)])
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
+            if P.isEmpty && A.isEmpty && O.isEmpty && S.isEmpty {
+                Text("Nothing matches “\(q)”.").font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity).padding(.top, 40)
+            }
         }
-        .padding(.horizontal, 20).padding(.top, 20)
     }
 
-    private func go(_ r: AlbumRef) { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { open(r) } }
+    private func go(_ r: AlbumRef) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); open(r) }
     private func head(_ s: String) -> some View {
         Text(s).font(.compass(14, .heavy)).foregroundStyle(t.ink3).textCase(.uppercase).padding(.top, 16).padding(.bottom, 4)
     }

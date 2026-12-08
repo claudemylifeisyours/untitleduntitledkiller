@@ -33,8 +33,14 @@ struct LibraryView: View {
     /// The card held and let go: its small menu shows next to it. `ask` is what a pick in it opens next.
     @State private var quickRef: AlbumRef?
     @State private var ask: QuickAsk?
-    /// The Library's search (owner, Dec 7: the round key under Projects | Albums).
-    @State private var searching = false
+    /// The Library's search bar under Projects | Albums (owner, Dec 8: a full search bar instead of the round key);
+    /// while something is typed, the results stand in place of the shelf.
+    @State private var query = UserDefaults.standard.string(forKey: "demoSearch") ?? "" // demoSearch: screenshots only
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    /// Grid or list, each shelf its own (owner, Dec 8: "allow list view for projects and albums")
+    @AppStorage("lib.list.projects") private var listProjects = false
+    @AppStorage("lib.list.albums") private var listAlbums = false
+    private var listView: Binding<Bool> { shelf.wrappedValue == .projects ? $listProjects : $listAlbums }
 
     /// The side the new shelf slides in from: the side its option sits on in the switch (owner: "when switching, animation
     /// should slide").
@@ -80,6 +86,11 @@ struct LibraryView: View {
                         if mode.projects { Segmented(items: [(.projects, "Projects"), (.albums, "Albums")], value: shelf, orderKey: "library.shelf").frame(width: 220) }
                         else { Text("Albums").font(.compass(20, .bold)) }
                         Spacer()
+                        // grid or list for this shelf
+                        Button { withAnimation(.easeOut(duration: 0.2)) { listView.wrappedValue.toggle() } } label: {
+                            Image(systemName: listView.wrappedValue ? "square.grid.2x2" : "list.bullet").font(.system(size: 16, weight: .bold))
+                        }
+                        .buttonStyle(.key(44)).accessibilityLabel(listView.wrappedValue ? "Show as grid" : "Show as list")
                         // one ⋯ key holds Sort and Show covers as (a separate Sort key repeated the same picker)
                         // more: sorting and how covers show (art, CD or vinyl), for every item or each its own (owner)
                         Menu {
@@ -92,25 +103,22 @@ struct LibraryView: View {
                         } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)) }
                         .buttonStyle(.key(44)).accessibilityLabel("More")
                     }
-                    // under the switch (owner, Dec 7): the round search key, and Collaborations beside it, smaller than
-                    // the switch, set in under Projects so it reads as part of the Projects shelf
-                    HStack(spacing: 8) {
-                        SearchKey(size: 36) { searching = true }
-                        // only once there is a collaboration to show (owner, Dec 8: simpler; its empty page pointed to a
-                        // Collaborate row that does not work yet)
-                        if mode.projects && shelf.wrappedValue == .projects && !lib.collabs.isEmpty {
-                            CollabKey(count: lib.collabs.count) { path.append(.folder(FolderView.collabsId)) }
-                                .transition(.opacity.combined(with: .move(edge: .leading)))
-                        }
-                        Spacer()
+                    // under the switch, the full width (owner, Dec 8): projects, albums and songs as you type
+                    SearchField(text: $query, prompt: "Search projects, albums and songs", cancel: searching ? { query = "" } as () -> Void : nil, autoFocus: false)
+                    // Collaborations, set in under Projects so it reads as part of the Projects shelf
+                    // only once there is a collaboration to show (owner, Dec 8: simpler; its empty page pointed to a
+                    // Collaborate row that does not work yet)
+                    if mode.projects && shelf.wrappedValue == .projects && !lib.collabs.isEmpty && !searching {
+                        CollabKey(count: lib.collabs.count) { path.append(.folder(FolderView.collabsId)) }
+                            .padding(.leading, 4).padding(.top, -4)
+                            .transition(.opacity.combined(with: .move(edge: .leading)))
                     }
-                    .padding(.leading, 4).padding(.top, -6)
-                    .animation(.easeOut(duration: 0.26), value: shelfKey)
+                    if searching { LibrarySearch(open: { path.append($0) }, q: query) } else {
                     if let e = lib.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
                     // hold a card (haptic) and slide it to rearrange; that switches the sort to Your order. Switching
                     // Projects | Albums slides the shelves: the new one comes in from its option's side as the old one leaves.
                     ZStack(alignment: .top) {
-                    ReorderGrid(items: shelfItems, locked: Set(["archived", "loose"] + (lib.converted.map { ["c:" + $0.id] } ?? [])), dragging: $dragging,
+                    ReorderGrid(items: shelfItems, columns: listView.wrappedValue ? 1 : 2, locked: Set(["archived", "loose"] + (lib.converted.map { ["c:" + $0.id] } ?? [])), dragging: $dragging,
                                 onTap: { path.append($0.ref) },
                                 onReorder: { ids in
                                     LibraryOrder.set(shelfKey, ids.filter { $0 != "archived" && $0 != lib.converted.map { "c:" + $0.id } })
@@ -137,7 +145,8 @@ struct LibraryView: View {
                                 .presentationCompactAdaptation(.popover)
                         }
                     }
-                    .id(shelfKey)
+                    .environment(\.cardList, listView.wrappedValue)
+                    .id(shelfKey + (listView.wrappedValue ? "|list" : ""))
                     .transition(.asymmetric(insertion: .move(edge: slideFrom), removal: .move(edge: slideFrom == .trailing ? .leading : .trailing)))
                     }
                     // eased, not a spring: the spring's long tail left a strip of the old shelf at the edge after the
@@ -163,6 +172,7 @@ struct LibraryView: View {
                             .font(.compass(17)).foregroundStyle(t.ink3).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.top, 40)
                     }
+                    } // not searching
                 }
                 .padding(.horizontal, 20).padding(.top, 6)
                 .padding(.bottom, 130) // room under the player island, so the last row (Songs) can be tapped (owner)
@@ -191,7 +201,6 @@ struct LibraryView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .onReceive(NotificationCenter.default.publisher(for: DemoMode.openAlbum)) { n in if let id = n.object as? String { path.append(.col(id)) } } // screenshots only
-            .task { if DemoMode.on, UserDefaults.standard.string(forKey: "demoSearch") != nil { try? await Task.sleep(for: .seconds(1)); searching = true } } // screenshots only
         }
         .overlay(alignment: .topTrailing) {
             if showCard {
@@ -216,7 +225,6 @@ struct LibraryView: View {
         .quickMenuHost($ask)
         .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
-        .sheet(isPresented: $searching) { LibrarySearch(open: { path.append($0) }).compassSheet().presentationDetents([.island, .large]) }
     }
 
     /// A project dropped on a project makes a folder of the two; a project dropped on a folder goes into it (owner).
@@ -322,6 +330,7 @@ struct CardFrame<Art: View>: View {
     var play: () -> Void
     @ViewBuilder var art: Art
     @Environment(\.theme) private var t
+    @Environment(\.cardList) private var list
     private var titleText: Text {
         var x = Text(title)
         switch badge {
@@ -334,6 +343,16 @@ struct CardFrame<Art: View>: View {
         return x
     }
     var body: some View {
+        if list {
+            // a row (owner, Dec 8: list view): the cover, the lines, play, ⋯
+            HStack(spacing: 12) {
+                Color.clear.frame(width: 64, height: 64).overlay { art }.clipShape(RoundedRectangle(cornerRadius: 8))
+                lines
+                CardPlayKey(match: playMatch, play: play).scaleEffect(0.8)
+                if let menu { AlbumMenuButton(ref: menu) }
+            }
+            .contentShape(Rectangle())
+        } else {
         VStack(alignment: .leading, spacing: 8) {
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { art }.clipShape(RoundedRectangle(cornerRadius: 10))
@@ -341,6 +360,13 @@ struct CardFrame<Art: View>: View {
                     CardPlayKey(match: playMatch, play: play)
                 }
             HStack(alignment: .top, spacing: 4) {
+                lines
+                if let menu { AlbumMenuButton(ref: menu) }
+            }
+        }
+        }
+    }
+    private var lines: some View {
             VStack(alignment: .leading, spacing: 2) {
                 // where it is, right after the name (owner, Dec 8: back where it was); a long name is cut, never the mark
                 HStack(spacing: 4) {
@@ -353,11 +379,12 @@ struct CardFrame<Art: View>: View {
                 Text(sub).font(.compass(13.5)).foregroundStyle(t.ink3).lineLimit(1).truncationMode(.tail)
                 if let d = detail { Text(d).font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1).fixedSize(horizontal: true, vertical: false) }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if let menu { AlbumMenuButton(ref: menu) }
-            }
-        }
     }
 }
+
+/// The Library shows its cards as rows (list view).
+private struct CardListKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues { var cardList: Bool { get { self[CardListKey.self] } set { self[CardListKey.self] = newValue } } }
 
 /// Badges that sit inside a line of text (Text(Image)): drawn once as pictures.
 @MainActor enum BadgeImages {
@@ -510,18 +537,22 @@ struct FolderCard: View {
     /// The folder's ⋯ menu (owner: every card has its options), for the folders you make.
     var menu: AlbumRef? = nil
     @Environment(\.theme) private var t
+    @Environment(\.cardList) private var list
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
-                .overlay {
-                    let cells = Array(tiles.prefix(4))
-                    Grid(horizontalSpacing: 4, verticalSpacing: 4) {
-                        ForEach(0..<2, id: \.self) { r in
-                            GridRow { ForEach(0..<2, id: \.self) { c in tile(r * 2 + c < cells.count ? cells[r * 2 + c] : nil) } }
-                        }
-                    }.padding(6)
+        if list {
+            HStack(spacing: 12) {
+                mosaic.frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(.compass(16, .bold)).lineLimit(2)
+                    Text(count == 1 ? "1 " + unit : "\(count) \(unit)s").font(.compass(14)).foregroundStyle(t.ink3)
                 }
-                .compassSurface(RoundedRectangle(cornerRadius: 10, style: .continuous), theme: t, fill: t.panel)
+                Spacer(minLength: 0)
+                if let menu { AlbumMenuButton(ref: menu) }
+            }
+            .contentShape(Rectangle())
+        } else {
+        VStack(alignment: .leading, spacing: 8) {
+            mosaic
             HStack(alignment: .top, spacing: 4) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(name).font(.compass(16, .bold)).lineLimit(4).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
@@ -531,6 +562,19 @@ struct FolderCard: View {
                 if let menu { AlbumMenuButton(ref: menu) }
             }
         }
+        }
+    }
+    private var mosaic: some View {
+            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+                .overlay {
+                    let cells = Array(tiles.prefix(4))
+                    Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                        ForEach(0..<2, id: \.self) { r in
+                            GridRow { ForEach(0..<2, id: \.self) { c in tile(r * 2 + c < cells.count ? cells[r * 2 + c] : nil) } }
+                        }
+                    }.padding(list ? 3 : 6)
+                }
+                .compassSurface(RoundedRectangle(cornerRadius: list ? 8 : 10, style: .continuous), theme: t, fill: t.panel)
     }
     @ViewBuilder private func tile(_ f: FolderTile?) -> some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
