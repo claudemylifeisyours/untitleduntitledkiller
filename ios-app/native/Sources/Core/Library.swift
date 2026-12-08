@@ -180,6 +180,9 @@ import SwiftUI
         } catch where Self.isCancel(error) {
             // a load stopped part way (the page closed, or a newer load started): not a problem, so nothing is shown
             // (owner: "cancelled" showed under the Albums / Projects switch)
+        } catch where Self.isOffline(error) {
+            // no connection, a timeout, a dropped signal: the library kept on the phone stands, with no message (owner,
+            // Dec 8: remove "The request timed out")
         } catch { self.error = error.localizedDescription }
         setupChecked = true
         // every cover link in one request, rather than one request per card
@@ -276,6 +279,11 @@ import SwiftUI
             if let uid = Auth.shared.user?.uid, let r = rawLib { LibraryDiskCache.writeLibrary(uid, library: r) }
         } catch where Self.isCancel(error) { await load() }
         catch { self.error = error.localizedDescription; await load() }
+    }
+    /// No connection, a timeout or a dropped signal (also the sign-in's own network error, 17020): not shown.
+    nonisolated static func isOffline(_ e: Error) -> Bool {
+        let n = e as NSError
+        return e is URLError || n.domain == NSURLErrorDomain || (n.domain == "FIRAuthErrorDomain" && n.code == 17020)
     }
     /// A request stopped on purpose, not a failure: never shown.
     nonisolated static func isCancel(_ e: Error) -> Bool {
