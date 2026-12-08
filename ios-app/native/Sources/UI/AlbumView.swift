@@ -28,6 +28,9 @@ struct AlbumView: View {
     @State private var carry: (id: String, at: CGPoint)?
     @State private var dropFrames: [String: CGRect] = [:]
     @State private var moveAway: Track?
+    /// The song an instrumental's tag jumped to: lit until it plays or the page closes (owner, Dec 8).
+    @State private var lit: String?
+    @State private var scroller: ScrollViewProxy?
     /// The rows, made once and refreshed when the album, its songs or its cover change (not on every render).
     @State private var rows: [Row] = []
     @State private var rowsReady = false
@@ -78,7 +81,7 @@ struct AlbumView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { proxy in ScrollView {
             VStack(spacing: 0) {
                 HStack {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
@@ -182,7 +185,7 @@ struct AlbumView: View {
                     let kind = isProject(c) ? "project" : "album"
                     Text(lib.guest ? "No songs in this \(kind) yet." : "No songs in the cloud for this \(kind) yet.").font(.compass(15)).foregroundStyle(t.ink3).padding(30) }
             }.padding(.bottom, 150) // the last song stays clear of the + key and the mini player
-        }
+        }.onAppear { scroller = proxy } }
         .scrollDisabled(listDragging)
         .overlay { if let k = carry { carryLayer(k.id, at: k.at) } }
         .sheet(item: $moveAway) { tr in ProjectPicker(title: "Move \(tr.title) to", exclude: col?.id) { o in
@@ -203,7 +206,8 @@ struct AlbumView: View {
         }
         // the album was deleted (here or on another device): leave its page instead of showing it blank
         .onChange(of: col == nil) { _, gone in if gone, case .col = ref { dismiss() } }
-        .onDisappear { Wash.shared.open(nil) }
+        .onDisappear { Wash.shared.open(nil); lit = nil }
+        .onChange(of: playingId) { _, _ in if lit != nil { withAnimation(.easeOut(duration: 0.3)) { lit = nil } } } // played: the jump ends
         // pull down: the latest from the cloud (songs, details, the cover and the saved CD and vinyl) made on other devices (owner, Dec 7)
         .refreshable { CaseModels.shared.forget(ref); await lib.load(); refreshed += 1 }
         .sheet(item: $menuFor) { tr in TrackMenu(track: tr, col: col, art: art, demoMore: demoMore).compassSheet().menuDetents() }
@@ -254,6 +258,12 @@ struct AlbumView: View {
                             ForEach(Array(f.2.enumerated()), id: \.element.id) { i, tr in
                                 HStack(spacing: 12) {
                                     Text(tr.title).font(.compass(18, .bold)).foregroundStyle(playingId == items[i].id ? t.play : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                                    // the song it is the instrumental of, as the desktop's "Title (Song)"; a tap goes to it (owner, Dec 8)
+                                    if f.0 == "inst", let sid = tr.instOf.first, let song = lib.track(sid) {
+                                        Button { goToSong(song, in: c) } label: {
+                                            Text("(" + song.title + ")").font(.compass(16, .bold)).foregroundStyle(t.accent).lineLimit(1)
+                                        }.buttonStyle(.plain).accessibilityLabel("Go to \(song.title)")
+                                    }
                                     Spacer(minLength: 0)
                                     Button { menuFor = tr } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44) }.buttonStyle(.plain)
                                 }
@@ -274,6 +284,15 @@ struct AlbumView: View {
                 }
             }.padding(.horizontal, 16).padding(.top, 22)
         }
+    }
+
+    /// An instrumental's tag: the song in this tracklist is scrolled to and lit; a song not in it plays (Cosmo's rule for
+    /// every platform, Dec 8).
+    private func goToSong(_ song: Track, in c: Col) {
+        guard rows.contains(where: { $0.id == song.id }), let s = scroller else { Player.shared.play([Offline.item(song, in: c, art: art)]); return }
+        Haptic.tap()
+        withAnimation(.easeInOut(duration: 0.45)) { s.scrollTo(song.id, anchor: .center) }
+        withAnimation(.easeOut(duration: 0.25)) { lit = song.id }
     }
 
     // MARK: a song carried off the tracklist (owner, Dec 8: "drag a track as an object when pulling it off the tracklist")
@@ -397,6 +416,7 @@ struct AlbumView: View {
                   playingId: part.first(where: { $0.item.id == playingId })?.id,
                   canReorder: canReorder && find.isEmpty, // no reordering a search's hits
                   onTap: { i in
+                      lit = nil // a tap on the lit song ends the jump, even if it plays already
                       let id = part[i].id
                       let q = queue.contains(where: { $0.id == id }) ? queue : part
                       Player.shared.play(q.map(\.item), at: q.firstIndex { $0.id == id } ?? 0) },
@@ -413,6 +433,7 @@ struct AlbumView: View {
                   dragging: $listDragging,
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
+                  lit: lit,
                   onCarry: canCarry ? { id, at in carry = id.map { ($0, at) } } : nil,
                   onCarryDrop: canCarry ? { id, at in dropCarried(id, at) } : nil)
     }

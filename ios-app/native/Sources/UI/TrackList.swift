@@ -31,6 +31,8 @@ struct TrackList: View {
     /// A share key beside each song's ⋯ key (owner, Dec 7); nil for a song that cannot be shared.
     var onShare: ((Int) -> Void)? = nil
     var canShare: (Int) -> Bool = { _ in true }
+    /// The song an instrumental's tag jumped to: lit (the desktop's hl-new) until it plays.
+    var lit: String? = nil
     /// A held song pulled off the list (sideways, or above or below it) is carried as an object (owner, Dec 8): the page
     /// draws it and its drop places. Called with the song and the finger (global) while carried, nil when back on the list.
     var onCarry: ((String?, CGPoint) -> Void)? = nil
@@ -60,7 +62,8 @@ struct TrackList: View {
                 if let l = map[id] {
                     let on = held == id
                     row(l, n: live == nil ? l.n : i + 1)
-                        .background { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } }
+                        .background { if lit == id { LitRow() } }
+                        .id(id) // the instrumental tag scrolls here                        .background { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } }
                         .background(on ? t.panel : Color.clear)
                         .opacity(on && carried ? 0.25 : 1) // the page draws the carried song; its place stays faint
                         .scaleEffect(on ? 1.03 : 1)
@@ -177,6 +180,20 @@ struct TrackList: View {
         }
         live = nil
         if still, let k = lines.firstIndex(where: { $0.id == h }) { onMenu(k) }
+    }
+}
+
+/// The desktop's hl-new: an accent edge and a soft pulse (no pulse with Reduce Motion).
+private struct LitRow: View {
+    @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        let box = RoundedRectangle(cornerRadius: 12)
+        ZStack {
+            if still { box.fill(t.accent.opacity(0.16)) }
+            else { box.fill(t.accent).phaseAnimator([0.1, 0.24]) { b, o in b.opacity(o) } animation: { _ in .easeInOut(duration: 0.9) } }
+            box.strokeBorder(t.accent, lineWidth: 2)
+        }.padding(.horizontal, 6)
     }
 }
 
