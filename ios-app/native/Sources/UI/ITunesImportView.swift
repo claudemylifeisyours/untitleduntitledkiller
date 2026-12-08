@@ -10,11 +10,6 @@ struct ITunesImportView: View {
     var done: () -> Void = {}
     @State private var albums: [ITunesLibrary.Album]?
     @State private var denied = false
-    /// The album coming in now
-    @State private var working: UInt64?
-    @State private var busy: String?
-    @State private var note: String?
-    @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -40,24 +35,14 @@ struct ITunesImportView: View {
                     }
                 } else { ProgressView() }
             }
-            .safeAreaInset(edge: .bottom) {
-                if busy != nil || error != nil || note != nil {
-                    VStack(spacing: 4) {
-                        if let b = busy { HStack { ProgressView(); Text(b).lineLimit(1) } }
-                        else if let n = note { Text(n).foregroundStyle(t.ink) }
-                        if let e = error { Text(e).foregroundStyle(t.danger) }
-                    }.font(.compass(15)).padding(12).frame(maxWidth: .infinity).island(16).padding(10)
-                }
-            }
             .navigationTitle("From your music library").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold().disabled(busy != nil) }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() }
             }
             .task {
                 if await ITunesLibrary.allow() { albums = ITunesLibrary.albums() } else { denied = true }
             }
         }
-        .interactiveDismissDisabled(busy != nil)
     }
 
     private func row(_ a: ITunesLibrary.Album) -> some View {
@@ -73,25 +58,17 @@ struct ITunesImportView: View {
                         .font(.compass(13)).foregroundStyle(t.ink3)
                 }
                 Spacer()
-                if working == a.id { ProgressView() }
-                else { Image(systemName: already ? "checkmark" : "plus.circle").font(.system(size: 22)).foregroundStyle(already ? t.ink3 : t.ink) }
+                Image(systemName: already ? "checkmark" : "plus.circle").font(.system(size: 22)).foregroundStyle(already ? t.ink3 : t.ink)
             }.foregroundStyle(t.ink)
-        }.disabled(already || busy != nil)
+        }.disabled(already)
     }
 
-    /// Brings one album in now; the list stays open for the next one.
+    /// Brings one album in behind the Library and closes (owner, Dec 8): the island shows it coming in, then
+    /// "<Album> ready for listening" (a notification if the app was left).
     private func go(_ a: ITunesLibrary.Album) {
-        guard busy == nil else { return }
-        Task {
-            error = nil; note = nil; working = a.id
-            do {
-                _ = try await ITunesLibrary.importAlbum(a, lib: lib) { s in busy = s }
-                busy = nil; working = nil
-                await lib.load()
-                note = a.title + " is in your Library."
-                done()
-            } catch { self.error = a.title + ": " + FeedAPI.message(error, fallback: "This album could not be imported. Please try again."); busy = nil; working = nil; await lib.load() }
-        }
+        Uploads.shared.importAlbum(a, lib: lib)
+        done()
+        dismiss()
     }
 }
 
