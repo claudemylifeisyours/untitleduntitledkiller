@@ -1,16 +1,12 @@
 import SwiftUI
 import AVFoundation
+import AudioToolbox
 
-/// Edit audio: the desktop's editor for one song (index.html, "the editor (one song)", aeOpen ... aeSplit), on the phone.
-/// The web phone app (mobile.js) has no audio editor of its own, so this follows the desktop's, feature for feature:
-///  - Trim: drag the tabs on the waveform, type a time, or set either end at the playhead; Auto-trim silence puts the
-///    ends at the first and last sound above -50 dBFS.
-///  - Split: split points at the playhead; each part becomes its own song ("Title (Part n)") next to this one.
-///  - Key and tempo: pitch in semitones (-12 to +12) and tempo (50 to 200 %), on their own (time stretch) or linked
-///    (pitch and speed together, like a record); a target BPM when the song has one.
-/// Save renders the result (a WAV, 24-bit when the source is lossless) and adds it as a new version that becomes the one
-/// that plays (addVersion + setActiveVersion); the original stays as it is. Nothing is overwritten.
-/// The phone listens live through AVAudioEngine (time pitch / varispeed), so there is no separate Apply step.
+/// Edit: one song, after the owner's reference (Dec 8): the song slides under a fixed playhead, then the transport
+/// (to the start, hold to loop, play), then Adjust (varispeed, speed, pitch, gain and the trim strip) and FX (the
+/// desktop's 5-band EQ with its presets, compression, delay and reverb). What you hear is what Save renders: a WAV
+/// (24-bit when the source is lossless), added as a new version that becomes the one that plays; the original stays.
+/// Stems (vocals, drums, bass, other) come later: the phone cannot split a song yet.
 struct EditorView: View {
     var track: Track
     var col: Col?
@@ -19,11 +15,21 @@ struct EditorView: View {
     @ObservedObject private var store = ThemeStore.shared
     @StateObject private var m = EditorModel()
     @Environment(\.dismiss) private var dismiss
-    @State private var drag: DragKind?
-    @State private var pinchBase: (span: Double, center: Double)?
     private var t: Theme { store.theme }
 
-    enum DragKind: Equatable { case inH, outH, split(Int), head }
+    enum Tab: String { case adjust = "Adjust", fx = "FX" }
+    enum FXTab: String, CaseIterable { case eq = "EQ", comp = "Compression", delay = "Delay", reverb = "Reverb" }
+    @State private var tab = Tab.adjust
+    @State private var fxTab = FXTab.eq
+    @State private var gainOpen = false
+    /// Seconds across the big waveform (pinch to change).
+    @State private var win = 12.0
+    @State private var winBase: Double?
+    @State private var scrubFrom: Double?
+    @State private var wasPlaying = false
+    @State private var stripDrag: StripDrag?
+    @State private var looping = false
+    enum StripDrag { case inH, outH, head }
 
     var body: some View {
         ZStack {
@@ -41,16 +47,13 @@ struct EditorView: View {
                     }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .ready:
                     ScrollView {
-                        VStack(spacing: 14) {
-                            // the editor is trimming and speed and pitch only (owner, Dec 7); the stem splitter comes later
+                        VStack(spacing: 12) {
+                            bigWave
                             transport
-                            lane
-                            trimCard
-                            keyTempoCard
-                        }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 20)
+                            panel
+                        }.padding(.bottom, 16)
                     }
-                    .scrollDisabled(drag != nil)
-                    .scrollDismissesKeyboard(.interactively)
+                    .scrollDisabled(scrubFrom != nil || stripDrag != nil)
                     footer
                 }
             }
@@ -64,159 +67,272 @@ struct EditorView: View {
         .onDisappear { m.shutdown() }
     }
 
-    // MARK: parts
+    // MARK: header: the song, its key and tempo
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Edit audio").font(.compass(24, .bold))
-                Text(m.title.isEmpty ? track.title : m.title).font(.compass(17, .bold)).foregroundStyle(t.ink2).lineLimit(1)
-                if m.phase == .ready {
-                    Text("Editing: " + m.versionName + ". Save adds a new version; the original stays as it is.")
-                        .font(.compass(13)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
+            Color.clear.frame(width: 44, height: 1)
+            VStack(spacing: 6) {
+                Text(m.title.isEmpty ? track.title : m.title).font(.compass(19, .bold)).lineLimit(1)
+                if !track.artist.isEmpty { Text(track.artist).font(.compass(15)).foregroundStyle(t.ink2).lineLimit(1) }
+                HStack(spacing: 6) {
+                    if let k = track.key, !k.isEmpty { chip(k) }
+                    if let b = m.bpm, b > 0 { chip(edNum(b, 0) + " BPM") }
                 }
+            }.frame(maxWidth: .infinity)
+            // with unsaved changes the first press asks (the desktop's "Discard changes?"), the second closes
+            Button { askClose() } label: {
+                Image(systemName: m.armed ? "trash" : "xmark").font(.system(size: 17, weight: .bold))
             }
-            Spacer(minLength: 8)
-            Button { askClose() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)) }
-                .buttonStyle(.key(44)).accessibilityLabel("Close")
+            .buttonStyle(.key(44)).accessibilityLabel(m.armed ? "Discard changes" : "Close")
         }
-        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 10)
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8)
     }
+    private func chip(_ s: String) -> some View {
+        Text(s).font(.compass(13, .bold).monospacedDigit()).foregroundStyle(t.ink2)
+            .padding(.horizontal, 10).frame(height: 26).background(RoundedRectangle(cornerRadius: 7).fill(t.panel2))
+    }
+
+    // MARK: the song under a fixed playhead
+
+    private var bigSnap: EditorModel.Snap {
+        EditorModel.Snap(t0: m.head - win / 2, span: win, dur: m.dur, inT: m.inT, outT: m.outT, head: m.head, splits: [])
+    }
+
+    /// Drag sideways to move through the song (finger left: forward), as a dial; pinch to see more or less of it.
+    private var bigWave: some View {
+        let s = bigSnap, w = m.wave, th = t
+        return VStack(spacing: 4) {
+            Canvas { ctx, size in EditorDraw.ruler(ctx, size, s, th) }.frame(height: 20)
+            GeometryReader { g in
+                Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, s, w, th) } }
+                    .overlay { Capsule().fill(t.accent).frame(width: 2).allowsHitTesting(false) }
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 2)
+                        .onChanged { v in
+                            if scrubFrom == nil { scrubFrom = m.head; wasPlaying = m.playing; if m.playing { m.toggle() } }
+                            m.scrub((scrubFrom ?? 0) - Double(v.translation.width) * win / Double(max(1, g.size.width)))
+                        }
+                        .onEnded { _ in
+                            scrubFrom = nil
+                            if wasPlaying { m.play(from: m.head) }
+                        })
+                    .simultaneousGesture(MagnifyGesture()
+                        .onChanged { v in
+                            if winBase == nil { winBase = win }
+                            win = min(max(2, (winBase ?? 12) / Double(max(0.05, v.magnification))), max(2, m.dur))
+                        }
+                        .onEnded { _ in winBase = nil })
+            }
+            .frame(height: 200)
+            .accessibilityElement()
+            .accessibilityLabel("Song position")
+            .accessibilityValue(edT(m.head) + " of " + edT(m.dur))
+            .accessibilityAdjustableAction { d in m.seek(m.head + (d == .increment ? 5 : -5)) }
+        }
+    }
+
+    // MARK: transport
 
     private var transport: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                Button { m.toggle() } label: { PlayPauseIcon(playing: m.playing, font: .system(size: 22, weight: .semibold)) }
-                    .buttonStyle(.key(58, silver: true)).accessibilityLabel(m.playing ? "Pause" : "Play")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(edT(m.head)).font(.compass(24, .bold).monospacedDigit()).foregroundStyle(t.ink)
-                    LCD(text: "of " + edT(m.dur), size: 13)
-                }
-                Spacer(minLength: 0)
-            }
+        HStack(spacing: 12) {
+            Button { m.seek(m.inT) } label: { Image(systemName: "backward.end.fill").font(.system(size: 18, weight: .semibold)) }
+                .buttonStyle(.key(50)).accessibilityLabel("To the start")
+            // hold to loop: the beat or two under the playhead repeats while the finger stays down
+            Text("Hold to loop").font(.compass(16, .bold)).foregroundStyle(looping ? t.accent : t.ink)
+                .frame(maxWidth: .infinity).frame(height: 50)
+                .compassSurface(Capsule(), theme: t, fill: t.panel)
+                .contentShape(Capsule())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { _ in if !looping { looping = true; Haptic.hold(); m.holdLoop(true) } }
+                    .onEnded { _ in looping = false; m.holdLoop(false) })
+                .accessibilityLabel("Hold to loop")
+                .accessibilityAddTraits(.isButton)
+            Button { m.toggle() } label: { PlayPauseIcon(playing: m.playing, font: .system(size: 22, weight: .semibold)) }
+                .buttonStyle(.key(58, silver: true)).accessibilityLabel(m.playing ? "Pause" : "Play")
         }
-        .padding(14).island(18)
+        .padding(.horizontal, 16)
     }
 
-    private var lane: some View {
-        let s = m.snap, w = m.wave, th = t
-        return VStack(spacing: 6) {
-            Canvas { ctx, size in EditorDraw.ruler(ctx, size, s, th) }.frame(height: 20)
+    // MARK: Adjust | FX
+
+    private var panel: some View {
+        VStack(spacing: 10) {
+            switch tab {
+            case .adjust: adjust
+            case .fx: fx
+            }
+            tabs(Tab.adjust, Tab.fx, on: tab) { tab = $0 }
+        }
+        .padding(12).island(18).padding(.horizontal, 12)
+    }
+
+    private func tabs<T: Hashable & RawRepresentable>(_ items: T..., on: T, pick: @escaping (T) -> Void) -> some View where T.RawValue == String {
+        HStack(spacing: 4) {
+            ForEach(items, id: \.self) { i in
+                Button { withAnimation(.easeOut(duration: 0.18)) { pick(i) } } label: {
+                    Text(i.rawValue).font(.compass(16, .bold)).foregroundStyle(i == on ? t.ink : t.ink3)
+                        .frame(maxWidth: .infinity).frame(height: 40)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(i == on ? t.panel2 : .clear))
+                }.buttonStyle(.plain).accessibilityAddTraits(i == on ? .isSelected : [])
+            }
+        }
+    }
+
+    private func toggleChip(_ s: String, on: Bool, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            Text(s.uppercased()).font(.compass(13, .bold)).foregroundStyle(on ? t.ink : t.ink3)
+                .padding(.horizontal, 10).frame(height: 30)
+                .background(RoundedRectangle(cornerRadius: 7).fill(on ? t.accent.opacity(0.3) : t.panel2))
+        }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func choice(_ items: [String], _ on: Int, _ pick: @escaping (Int) -> Void) -> some View {
+        HStack(spacing: 4) {
+            ForEach(items.indices, id: \.self) { i in
+                Button { pick(i) } label: {
+                    Text(items[i]).font(.compass(14, .bold)).foregroundStyle(i == on ? t.ink : t.ink3)
+                        .padding(.horizontal, 10).frame(height: 32)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(i == on ? t.panel2 : .clear))
+                }.buttonStyle(.plain).accessibilityAddTraits(i == on ? .isSelected : [])
+            }
+        }
+    }
+    private func row<C: View>(_ label: String, @ViewBuilder _ c: () -> C) -> some View {
+        HStack(spacing: 10) { Text(label).font(.compass(15, .bold)).foregroundStyle(t.ink2); Spacer(minLength: 6); c() }
+            .padding(.horizontal, 12).frame(minHeight: 48).background(RoundedRectangle(cornerRadius: 12).fill(t.panel2.opacity(0.6)))
+    }
+
+    private var adjust: some View {
+        VStack(spacing: 8) {
+            HStack {
+                // Varispeed: speed and pitch move together, like a record; off, each moves on its own
+                toggleChip("Varispeed", on: m.linked) { m.setKT(linked: !m.linked) }
+                Spacer()
+                toggleChip("Gain", on: gainOpen || abs(m.fx.gain) > 0.05) { withAnimation(.easeOut(duration: 0.18)) { gainOpen.toggle() } }
+            }
+            TickSlider(label: "Speed", value: Binding(get: { m.tempo * 100 }, set: { m.setKT(tempo: $0 / 100) }), range: 50...200, step: 1, home: 100,
+                       shown: edNum(m.tempo * 100, 0) + "%")
+            TickSlider(label: "Pitch", value: Binding(get: { m.semi }, set: { m.setKT(semi: $0) }), range: -12...12, step: m.linked ? 0.1 : 1, home: 0,
+                       shown: (m.semi > 0.05 ? "+" : "") + edNum(m.semi, m.linked ? 1 : 0) + " st")
+            if gainOpen {
+                TickSlider(label: "Gain", value: $m.fx.gain, range: -12...12, step: 0.5, home: 0,
+                           shown: (m.fx.gain > 0.05 ? "+" : "") + edNum(m.fx.gain, 1) + " dB")
+            }
+            trimStrip
+        }
+    }
+
+    /// The whole song: drag the end tabs to trim, anywhere else to move the playhead.
+    private var trimStrip: some View {
+        let s = EditorModel.Snap(t0: 0, span: max(0.02, m.dur), dur: m.dur, inT: m.inT, outT: m.outT, head: m.head, splits: []), w = m.wave, th = t
+        return VStack(alignment: .leading, spacing: 4) {
             GeometryReader { g in
                 Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, s, w, th) } }
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { v in waveDrag(v, g.size.width) }
-                        .onEnded { _ in endDrag() })
-                    .simultaneousGesture(MagnifyGesture()
-                        .onChanged { v in pinch(v.magnification, at: v.startAnchor.x) }
-                        .onEnded { _ in pinchBase = nil })
-            }
-            .frame(height: 160)
-            .accessibilityElement()
-            .accessibilityLabel("Waveform of the song. The kept part is bright; the trimmed parts are dim and hatched. Tap to move the playhead.")
-            if s.span < s.dur - 0.0005 { scrollBar(s) }
-        }
-        .padding(10).island(18)
-    }
-
-    private func scrollBar(_ s: EditorModel.Snap) -> some View {
-        GeometryReader { g in
-            let W = g.size.width
-            let tw = max(30, W * CGFloat(s.span / max(0.0001, s.dur)))
-            let x = (W - tw) * CGFloat(s.t0 / max(0.0001, s.dur - s.span))
-            ZStack(alignment: .leading) {
-                Capsule().fill(t.panel2).frame(height: 8)
-                Capsule().fill(t.ink3).frame(width: tw, height: 8).offset(x: x)
-            }
-            .frame(maxHeight: .infinity).contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                let k = Double((v.location.x - tw / 2) / max(1, W - tw))
-                m.setView(k * (s.dur - s.span), s.span)
-            })
-        }
-        .frame(height: 22)
-        .accessibilityHidden(true)
-    }
-
-    private var trimCard: some View {
-        card("Trim", hint: "Drag the large tabs on the waveform, type a time, or use the playhead.") {
-            HStack(alignment: .bottom, spacing: 10) {
-                EditorTimeField(label: "Start", value: m.inT) { m.setIn($0) }
-                Button("Set to playhead") { m.setIn(m.head) }.buttonStyle(.key)
-            }
-            HStack(alignment: .bottom, spacing: 10) {
-                EditorTimeField(label: "End", value: m.outT) { m.setOut($0) }
-                Button("Set to playhead") { m.setOut(m.head) }.buttonStyle(.key)
-            }
-            Text(keptText).font(.compass(14)).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-    private var keptText: String {
-        var s = "Kept " + edT(m.outT - m.inT) + " of " + edT(m.dur)
-        if m.trimmed { s += " · cut " + edT(m.inT) + " from the start and " + edT(m.dur - m.outT) + " from the end" }
-        return s
-    }
-
-    private var splitCard: some View {
-        card("Split", hint: "Move the playhead, add a split point, then split. Each part becomes its own song next to this one.") {
-            if m.splits.isEmpty {
-                Text("No split points yet.").font(.compass(14)).foregroundStyle(t.ink3)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(Array(m.splits.enumerated()), id: \.offset) { i, x in
-                            HStack(spacing: 6) {
-                                Text(edT(x)).font(.compass(14, .bold).monospacedDigit())
-                                Button { m.removeSplit(i) } label: {
-                                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
-                                        .frame(width: 44, height: 34).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain).accessibilityLabel("Remove split point " + edT(x))
+                        .onChanged { v in
+                            let W = max(1, g.size.width), at = { (x: CGFloat) in Double(x / W) * s.span }
+                            if stripDrag == nil {
+                                let x0 = v.startLocation.x, xi = CGFloat(s.inT / s.span) * W, xo = CGFloat(s.outT / s.span) * W
+                                stripDrag = min(abs(xi - x0), abs(xo - x0)) < 28 ? (abs(xi - x0) <= abs(xo - x0) ? .inH : .outH) : .head
                             }
-                            .padding(.leading, 12).frame(height: 34).slot()
+                            switch stripDrag {
+                            case .inH: m.setIn(at(v.location.x))
+                            case .outH: m.setOut(at(v.location.x))
+                            default: m.scrub(at(v.location.x))
+                            }
                         }
+                        .onEnded { _ in if stripDrag == .head { m.seek(m.head) }; stripDrag = nil })
+            }
+            .frame(height: 64)
+            .accessibilityElement()
+            .accessibilityLabel("Trim. Drag the tabs at either end.")
+            HStack {
+                Text("Start " + edT(m.inT, 1)); Spacer(); if m.trimmed { Text("Keeps " + edT(m.outT - m.inT, 1)) }; Spacer(); Text("End " + edT(m.outT, 1))
+            }.font(.compass(13, .bold).monospacedDigit()).foregroundStyle(t.ink3)
+        }
+        .padding(.top, 4)
+    }
+
+    // MARK: FX
+
+    private var fx: some View {
+        VStack(spacing: 8) {
+            switch fxTab {
+            case .eq: eqPanel
+            case .comp: compPanel
+            case .delay: delayPanel
+            case .reverb: reverbPanel
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(FXTab.allCases, id: \.self) { f in
+                        Button { withAnimation(.easeOut(duration: 0.18)) { fxTab = f } } label: {
+                            Text(f.rawValue).font(.compass(15, .bold)).foregroundStyle(f == fxTab ? t.ink : t.ink3)
+                                .padding(.horizontal, 12).frame(height: 36)
+                        }.buttonStyle(.plain).accessibilityAddTraits(f == fxTab ? .isSelected : [])
+                    }
+                }.frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// The desktop's equalizer: five bands (60, 230, 910, 3.6k, 14k), its presets, ±12 dB. Drag a dot up or down.
+    private var eqPanel: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text(EditorFX.presetName(m.fx.preset)).font(.compass(15, .bold)).foregroundStyle(t.ink2)
+                Spacer()
+                toggleChip("Bypass", on: m.fx.eqBypass) { m.fx.eqBypass.toggle() }
+            }
+            EQCurve(gains: m.fx.eq, off: m.fx.eqBypass) { i, g in m.fx.eq[i] = g; m.fx.preset = "custom" }
+                .frame(height: 150)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(EditorFX.presets, id: \.key) { p in
+                        Button { m.fx.eq = p.g; m.fx.preset = p.key; m.fx.eqBypass = false } label: {
+                            Text(p.name).font(.compass(14, .bold)).foregroundStyle(m.fx.preset == p.key ? t.ink : t.ink3)
+                                .padding(.horizontal, 12).frame(height: 32)
+                                .background(Capsule().fill(m.fx.preset == p.key ? t.panel2 : .clear))
+                        }.buttonStyle(.plain)
                     }
                 }
             }
-            HStack(spacing: 10) {
-                Button("Add split point") { m.addSplit() }.buttonStyle(.key)
-                Button("Clear") { m.clearSplits() }.buttonStyle(.key).disabled(m.splits.isEmpty)
-                Spacer(minLength: 0)
-            }
-            Button(m.splits.isEmpty ? "Split here" : "Split into \(m.splits.count + 1) songs") { m.split { dismiss() } }
-                .buttonStyle(.silver).disabled(m.splits.isEmpty || m.busy != nil)
         }
     }
 
-    private var keyTempoCard: some View {
-        card("Speed and pitch", hint: m.linked ? "Linked: pitch and speed change together, like a record." : "Unlinked: speed and pitch each change on their own.") {
-            Button { m.setKT(linked: !m.linked) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "link").font(.system(size: 15, weight: .bold))
-                    Text("Link pitch and speed")
-                    Spacer(minLength: 6)
-                    Text(m.linked ? "On" : "Off").foregroundStyle(t.ink2)
-                }
-            }.buttonStyle(.key).accessibilityValue(m.linked ? "On" : "Off")
-            sliderRow("Pitch (semitones)", value: Binding(get: { m.semi }, set: { m.setKT(semi: $0) }), range: -12...12, step: m.linked ? 0.1 : 1,
-                      shown: (m.semi > 0.00005 ? "+" : "") + edNum(m.semi, 2)) { m.setKT(semi: 0) }
-            sliderRow("Speed (%)", value: Binding(get: { m.tempo * 100 }, set: { m.setKT(tempo: $0 / 100) }), range: 50...200, step: 0.5,
-                      shown: edNum(m.tempo * 100, 2) + " %") { m.setKT(tempo: 1) }
+    private var compPanel: some View {
+        VStack(spacing: 8) {
+            TickSlider(label: "Threshold", value: $m.fx.threshold, range: -40...0, step: 1, home: 0, shown: edNum(m.fx.threshold, 0) + " dB")
+            row("Mode") { choice(["Soft", "Medium", "Hard"], m.fx.mode) { m.fx.mode = $0 } }
+            row("Makeup gain") { Toggle("", isOn: $m.fx.makeup).labelsHidden() }
+            HStack { toggleChip("Bypass", on: m.fx.compBypass) { m.fx.compBypass.toggle() }; Spacer() }
         }
     }
 
-    private func sliderRow(_ label: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, shown: String, reset: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Text(label).font(.compass(15, .bold))
-                Spacer(minLength: 6)
-                Text(shown).font(.compass(15, .bold).monospacedDigit()).foregroundStyle(t.ink2)
-                Button("Reset", action: reset).buttonStyle(.key)
+    private var delayPanel: some View {
+        VStack(spacing: 8) {
+            TickSlider(label: "Feedback", value: $m.fx.feedback, range: 0...90, step: 1, home: 0, shown: edNum(m.fx.feedback, 0) + " %")
+            row("Note") { choice(["1/2", "1/4", "1/8", "1/16"], m.fx.note) { m.fx.note = $0 } }
+            HStack(spacing: 8) {
+                toggleChip("Bypass", on: m.fx.delayBypass) { m.fx.delayBypass.toggle() }
+                TickSlider(label: "Mix", value: $m.fx.delayMix, range: 0...100, step: 1, home: 0, shown: edNum(m.fx.delayMix, 0) + " %")
             }
-            Slider(value: value, in: range, step: step).accessibilityLabel(label)
         }
     }
+
+    private var reverbPanel: some View {
+        VStack(spacing: 8) {
+            row("Space") { choice(["Plate", "Room", "Hall"], m.fx.space) { m.fx.space = $0 } }
+            TickSlider(label: "Damping", value: $m.fx.damping, range: 0...100, step: 1, home: 50, shown: edNum(m.fx.damping, 0) + " %")
+            HStack(spacing: 8) {
+                toggleChip("Bypass", on: m.fx.reverbBypass) { m.fx.reverbBypass.toggle() }
+                TickSlider(label: "Mix", value: $m.fx.reverbMix, range: 0...100, step: 1, home: 0, shown: edNum(m.fx.reverbMix, 0) + " %")
+            }
+        }
+    }
+
+    // MARK: footer
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -224,36 +340,20 @@ struct EditorView: View {
                 if let b = m.busy {
                     if let p = m.progress { ProgressView(value: p).frame(width: 90) } else { ProgressView() }
                     Text(b).font(.compass(14, .bold)).foregroundStyle(t.ink2)
+                    Spacer(minLength: 0)
+                    if m.cancellable { Button("Cancel") { m.cancelWork() }.buttonStyle(.key) }
                 } else {
-                    Text(m.note ?? m.statusText).font(.compass(14)).foregroundStyle(m.note != nil ? t.ink : t.ink3)
+                    Text(m.note ?? "Saves as a new version. The original stays as it is.").font(.compass(14)).foregroundStyle(m.note != nil ? t.ink : t.ink3)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
             }
-            HStack(spacing: 10) {
-                Spacer(minLength: 0)
-                if m.busy != nil && m.cancellable {
-                    Button("Cancel") { m.cancelWork() }.buttonStyle(.key)
-                } else {
-                    Button(m.armed ? "Discard changes?" : "Cancel") { askClose() }.buttonStyle(.key).disabled(m.busy != nil)
-                }
-                Button("Save as new version") { m.save { dismiss() } }
-                    .buttonStyle(.silver).disabled(m.busy != nil || !m.changed)
-            }
+            Button { m.save { dismiss() } } label: { Text("Save").frame(maxWidth: .infinity) }
+                .buttonStyle(.silver).disabled(m.busy != nil || !m.changed)
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 12)
         .background(t.panel.opacity(t.clear ? 0.6 : 1).ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(t.line).frame(height: 1) }
-    }
-
-    private func card<C: View>(_ title: String, hint: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.compass(19, .bold))
-            Text(hint).font(.compass(14)).foregroundStyle(t.ink3).fixedSize(horizontal: false, vertical: true)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).island(18)
     }
 
     // MARK: actions
@@ -265,102 +365,236 @@ struct EditorView: View {
         close()
     }
     private func close() { m.shutdown(); dismiss() }
-
-    private func waveDrag(_ v: DragGesture.Value, _ width: CGFloat) {
-        guard m.busy == nil else { return }
-        let s = m.snap, w = max(1, width)
-        func xOf(_ tm: Double) -> CGFloat { CGFloat((tm - s.t0) / max(0.0001, s.span)) * w }
-        if drag == nil {
-            let x0 = v.startLocation.x
-            let dIn = abs(xOf(s.inT) - x0), dOut = abs(xOf(s.outT) - x0)
-            let near = s.splits.indices.min { abs(xOf(s.splits[$0]) - x0) < abs(xOf(s.splits[$1]) - x0) }
-            if min(dIn, dOut) < 26 { drag = dIn <= dOut ? .inH : .outH }
-            else if let i = near, abs(xOf(s.splits[i]) - x0) < 20 { drag = .split(i) }
-            else { drag = .head }
-        }
-        let tm = s.t0 + Double(v.location.x / w) * s.span
-        switch drag {
-        case .inH: m.setIn(tm)
-        case .outH: m.setOut(tm)
-        case .split(let i): m.moveSplit(i, to: tm)
-        case .head, .none: m.scrub(tm)
-        }
-    }
-    private func endDrag() {
-        if drag == .head { m.seek(m.head) }
-        if case .split = drag { m.sortSplits() }
-        drag = nil
-    }
-    private func pinch(_ mag: CGFloat, at k: CGFloat) {
-        if pinchBase == nil { pinchBase = (m.span, m.t0 + Double(k) * m.span) }
-        guard let b = pinchBase else { return }
-        let span = b.span / Double(max(0.05, mag))
-        m.setView(b.center - Double(k) * span, span)
-    }
 }
 
-// MARK: - fields
-
-/// A time in m:ss.mmm; Return or leaving the field applies it.
-private struct EditorTimeField: View {
+/// A row slider with tick marks, as in the reference: the name on the left, the value on the right, a line for the
+/// thumb. Drag anywhere on it; a double tap puts it back.
+struct TickSlider: View {
     var label: String
-    var value: Double
-    var commit: (Double) -> Void
-    @State private var text = ""
-    @FocusState private var focus: Bool
+    @Binding var value: Double
+    var range: ClosedRange<Double>
+    var step: Double
+    var home: Double
+    var shown: String
     @Environment(\.theme) private var t
+    @State private var from: Double?
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased()).font(.compass(12, .bold)).foregroundStyle(t.ink3)
-            TextField(label, text: $text)
-                .font(.compass(17, .bold).monospacedDigit())
-                .keyboardType(.numbersAndPunctuation).autocorrectionDisabled().textInputAutocapitalization(.never)
-                .focused($focus).submitLabel(.done)
-                .padding(.horizontal, 12).frame(height: 44).slot()
-                .onSubmit(apply)
-                .onChange(of: focus) { _, on in if !on { apply() } }
-                .accessibilityLabel(label + " time, minutes and seconds")
-        }
-        .onAppear { text = edT(value) }
-        .onChange(of: value) { _, v in if !focus { text = edT(v) } }
-    }
-    private func apply() {
-        if let v = edParse(text) { commit(v) } else { text = edT(value) }
-    }
-}
-
-/// A number (the target BPM); Return or leaving the field applies it.
-private struct EditorNumberField: View {
-    var label: String
-    var value: Double
-    var commit: (Double) -> Void
-    @State private var text = ""
-    @FocusState private var focus: Bool
-    @Environment(\.theme) private var t
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased()).font(.compass(12, .bold)).foregroundStyle(t.ink3)
-            TextField(label, text: $text)
-                .font(.compass(17, .bold).monospacedDigit())
-                .keyboardType(.decimalPad)
-                .focused($focus)
-                .padding(.horizontal, 12).frame(height: 44).slot()
-                // the decimal pad has no Return key: Done closes it (leaving the field applies the number)
-                .toolbar {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button("Done") { focus = false }.font(.compass(17, .bold))
+        HStack(spacing: 10) {
+            Text(label).font(.compass(15, .bold)).foregroundStyle(t.ink2).frame(width: 82, alignment: .leading)
+            GeometryReader { g in
+                let W = g.size.width, k = CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound))
+                ZStack(alignment: .leading) {
+                    HStack(spacing: 0) {
+                        ForEach(0..<13, id: \.self) { i in
+                            Capsule().fill(t.ink3.opacity(0.6)).frame(width: 1.5, height: i % 6 == 0 ? 18 : 12)
+                            if i < 12 { Spacer(minLength: 0) }
+                        }
                     }
+                    Capsule().fill(t.ink).frame(width: 3, height: 30).offset(x: k * W - 1.5)
                 }
-                .onSubmit(apply)
-                .onChange(of: focus) { _, on in if !on { apply() } }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        if from == nil { from = value }
+                        let span = range.upperBound - range.lowerBound
+                        let raw = (from ?? value) + Double(v.translation.width / max(1, W)) * span
+                        let snapped = (raw / step).rounded() * step
+                        let nv = min(range.upperBound, max(range.lowerBound, snapped))
+                        if nv != value { value = nv; if nv == home { Haptic.tick() } }
+                    }
+                    .onEnded { _ in from = nil })
+                .onTapGesture(count: 2) { value = home }
+            }
+            Text(shown).font(.compass(14, .bold).monospacedDigit()).foregroundStyle(t.ink2).frame(width: 66, alignment: .trailing)
         }
-        .onAppear { text = edNum(value, 2) }
-        .onChange(of: value) { _, v in if !focus { text = edNum(v, 2) } }
+        .padding(.horizontal, 12).frame(height: 48)
+        .background(RoundedRectangle(cornerRadius: 12).fill(t.panel2.opacity(0.6)))
+        .accessibilityElement()
+        .accessibilityLabel(label).accessibilityValue(shown)
+        .accessibilityAdjustableAction { d in value = min(range.upperBound, max(range.lowerBound, value + (d == .increment ? step : -step))) }
     }
-    private func apply() {
-        if let v = Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")), v.isFinite { commit(v) }
-        text = edNum(value, 2)
+}
+
+/// The equalizer's curve: what the five bands do together, with a dot on each band to drag up or down.
+struct EQCurve: View {
+    var gains: [Double]
+    var off: Bool
+    var set: (Int, Double) -> Void
+    @Environment(\.theme) private var t
+    @State private var band: Int?
+    private static func x(_ f: Double, _ W: CGFloat) -> CGFloat { CGFloat(log10(f / 20) / log10(1000)) * W }
+    private static func y(_ db: Double, _ H: CGFloat) -> CGFloat { H / 2 - CGFloat(db / 12) * (H / 2 - 12) }
+    var body: some View {
+        GeometryReader { g in
+            let W = g.size.width, H = g.size.height
+            ZStack {
+                Canvas { ctx, size in
+                    for db in [-12.0, -6, 0, 6, 12] {
+                        ctx.fill(Path(CGRect(x: 0, y: Self.y(db, size.height), width: size.width, height: db == 0 ? 1 : 0.5)), with: .color(t.line))
+                    }
+                    var p = Path()
+                    for i in 0...120 {
+                        let f = 20 * pow(1000, Double(i) / 120)
+                        let db = off ? 0 : EditorFX.response(gains, at: f)
+                        let pt = CGPoint(x: Self.x(f, size.width), y: Self.y(max(-12, min(12, db)), size.height))
+                        if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                    }
+                    ctx.stroke(p, with: .color(off ? t.ink3 : t.ink), lineWidth: 2)
+                }
+                ForEach(0..<5, id: \.self) { i in
+                    Circle().fill(off ? t.ink3 : t.ink).frame(width: 18, height: 18)
+                        .overlay(Circle().stroke(t.ground, lineWidth: 2))
+                        .position(x: Self.x(EditorFX.freqs[i], W), y: Self.y(off ? 0 : gains[i], H))
+                    Text(EditorFX.labels[i]).font(.compass(11, .bold)).foregroundStyle(t.ink3)
+                        .position(x: Self.x(EditorFX.freqs[i], W), y: H - 6)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    guard !off else { return }
+                    if band == nil { band = (0..<5).min { abs(Self.x(EditorFX.freqs[$0], W) - v.startLocation.x) < abs(Self.x(EditorFX.freqs[$1], W) - v.startLocation.x) } }
+                    guard let b = band else { return }
+                    let db = (Double((H / 2 - v.location.y) / (H / 2 - 12)) * 12).rounded()
+                    let nv = min(12, max(-12, db))
+                    if nv != gains[b] { set(b, nv); if nv == 0 { Haptic.tick() } }
+                }
+                .onEnded { _ in band = nil })
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Equalizer")
+    }
+}
+
+/// The editor's effects, all heard live and rendered on Save. The EQ is the desktop's (index.html EQF / EQP).
+struct EditorFX: Equatable {
+    static let freqs: [Double] = [60, 230, 910, 3600, 14000]
+    static let labels = ["60", "230", "910", "3.6k", "14k"]
+    struct Preset { var key: String; var name: String; var g: [Double] }
+    static let presets: [Preset] = [
+        Preset(key: "flat", name: "Flat", g: [0, 0, 0, 0, 0]), Preset(key: "bass", name: "Bass boost", g: [6, 3, 0, 0, 1]),
+        Preset(key: "vocal", name: "Vocal", g: [-2, -1, 3, 4, 1]), Preset(key: "bright", name: "Bright", g: [-1, 0, 1, 3, 5]),
+        Preset(key: "night", name: "Late night", g: [3, 1, -1, -3, -4]), Preset(key: "car", name: "Car", g: [5, 2, -1, 2, 3])]
+    static func presetName(_ k: String) -> String { presets.first { $0.key == k }?.name ?? "Custom" }
+
+    var eq: [Double] = [0, 0, 0, 0, 0]
+    var preset = "flat"
+    var eqBypass = false
+    var gain = 0.0
+    var threshold = 0.0
+    var mode = 1
+    var makeup = true
+    var compBypass = false
+    var feedback = 30.0
+    var note = 1
+    var delayMix = 0.0
+    var delayBypass = false
+    var space = 0
+    var damping = 50.0
+    var reverbMix = 0.0
+    var reverbBypass = false
+
+    var eqOn: Bool { !eqBypass && eq.contains { abs($0) > 0.01 } }
+    var compOn: Bool { !compBypass && threshold < -0.5 }
+    var delayOn: Bool { !delayBypass && delayMix > 0.5 }
+    var reverbOn: Bool { !reverbBypass && reverbMix > 0.5 }
+    var active: Bool { eqOn || abs(gain) > 0.05 || compOn || delayOn || reverbOn }
+    /// For the version's name ("EQ Vocal, Reverb").
+    var label: [String] {
+        var p: [String] = []
+        if eqOn { p.append("EQ " + Self.presetName(preset)) }
+        if abs(gain) > 0.05 { p.append((gain > 0 ? "+" : "") + edNum(gain, 1) + " dB") }
+        if compOn { p.append("Compressed") }
+        if delayOn { p.append("Delay") }
+        if reverbOn { p.append("Reverb") }
+        return p
+    }
+
+    /// The five bands' effect at one frequency, in dB (RBJ biquads at 48 kHz: shelves at the ends, peaks with Q 1.1 between,
+    /// as the desktop's BiquadFilters).
+    static func response(_ g: [Double], at f: Double) -> Double {
+        var sum = 0.0
+        for i in 0..<5 where abs(g[i]) > 0.01 { sum += band(i, g[i], f) }
+        return sum
+    }
+    private static func band(_ i: Int, _ gain: Double, _ f: Double) -> Double {
+        let fs = 48000.0, A = pow(10, gain / 40), w0 = 2 * Double.pi * freqs[i] / fs
+        let cw = cos(w0), sw = sin(w0)
+        var b0 = 0.0, b1 = 0.0, b2 = 0.0, a0 = 0.0, a1 = 0.0, a2 = 0.0
+        if i == 0 || i == 4 {
+            let sq: Double = 2 * sqrt(A) * (sw / 2 * sqrt(2.0))
+            let ap: Double = A + 1, am: Double = A - 1
+            if i == 0 {
+                b0 = A * (ap - am * cw + sq); b1 = 2 * A * (am - ap * cw); b2 = A * (ap - am * cw - sq)
+                a0 = ap + am * cw + sq; a1 = -2 * (am + ap * cw); a2 = ap + am * cw - sq
+            } else {
+                b0 = A * (ap + am * cw + sq); b1 = -2 * A * (am + ap * cw); b2 = A * (ap + am * cw - sq)
+                a0 = ap - am * cw + sq; a1 = 2 * (am - ap * cw); a2 = ap - am * cw - sq
+            }
+        } else {
+            let al: Double = sw / (2 * 1.1)
+            b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A
+            a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A
+        }
+        let w = 2 * Double.pi * f / fs, c1 = cos(w), s1 = sin(w), c2 = cos(2 * w), s2 = sin(2 * w)
+        let nr: Double = b0 + b1 * c1 + b2 * c2, ni: Double = b1 * s1 + b2 * s2
+        let dr: Double = a0 + a1 * c1 + a2 * c2, di: Double = a1 * s1 + a2 * s2
+        return 10 * log10((nr * nr + ni * ni) / max(1e-12, dr * dr + di * di))
+    }
+}
+
+/// The chain the editor plays and renders through: time pitch, varispeed, EQ (with the gain), compressor, delay, reverb.
+final class EditorUnits {
+    let pitch = AVAudioUnitTimePitch(), speed = AVAudioUnitVarispeed(), eq = AVAudioUnitEQ(numberOfBands: 5), delay = AVAudioUnitDelay()
+    let comp = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_DynamicsProcessor,
+                                                                                      componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
+    let reverb = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_Reverb2,
+                                                                                        componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
+    private var all: [AVAudioNode] { [pitch, speed, eq, comp, delay, reverb] }
+
+    func wire(_ e: AVAudioEngine, from n: AVAudioNode, format f: AVAudioFormat) {
+        for u in all { e.attach(u) }
+        var last: AVAudioNode = n
+        for u in all { e.connect(last, to: u, format: f); last = u }
+        e.connect(last, to: e.mainMixerNode, format: f)
+        for (i, b) in eq.bands.enumerated() {
+            b.filterType = i == 0 ? .lowShelf : i == 4 ? .highShelf : .parametric
+            b.frequency = Float(EditorFX.freqs[i]); b.bandwidth = 1.27; b.bypass = false
+        }
+    }
+
+    /// Latency the units add (skipped at the start of an offline render).
+    var latency: Double { all.reduce(0) { $0 + $1.latency } }
+
+    func set(semi: Double, tempo: Double, linked: Bool, fx: EditorFX, bpm: Double?) {
+        if linked { pitch.rate = 1; pitch.pitch = 0; speed.rate = Float(tempo) } else { pitch.rate = Float(tempo); pitch.pitch = Float(semi * 100); speed.rate = 1 }
+        for (i, b) in eq.bands.enumerated() { b.gain = Float(fx.eqBypass ? 0 : fx.eq[i]) }
+        eq.globalGain = Float(fx.gain)
+        // compression: Soft, Medium, Hard as less and less headroom; makeup gives back about what it takes
+        comp.bypass = !fx.compOn
+        let room: [Float] = [12, 6, 2], back: [Double] = [0.25, 0.4, 0.5]
+        p(comp, kDynamicsProcessorParam_Threshold, Float(fx.threshold))
+        p(comp, kDynamicsProcessorParam_HeadRoom, room[fx.mode])
+        p(comp, kDynamicsProcessorParam_AttackTime, 0.01)
+        p(comp, kDynamicsProcessorParam_ReleaseTime, 0.15)
+        p(comp, kDynamicsProcessorParam_OverallGain, fx.makeup ? Float(-fx.threshold * back[fx.mode]) : 0)
+        // delay: a note at the song's tempo (120 BPM when it has none)
+        delay.bypass = !fx.delayOn
+        let beat = 60 / max(40, bpm ?? 120), notes: [Double] = [2, 1, 0.5, 0.25]
+        delay.delayTime = min(2, beat * notes[fx.note])
+        delay.feedback = Float(fx.feedback)
+        delay.wetDryMix = Float(fx.delayMix)
+        // reverb: Plate, Room or Hall as decay and size; damping shortens the highs' decay
+        reverb.bypass = !fx.reverbOn
+        let decay: [Float] = [1.6, 0.7, 3.2], size: [Float] = [0.03, 0.02, 0.08]
+        p(reverb, kReverb2Param_DryWetMix, Float(fx.reverbMix))
+        p(reverb, kReverb2Param_DecayTimeAt0Hz, decay[fx.space])
+        p(reverb, kReverb2Param_DecayTimeAtNyquist, max(0.01, decay[fx.space] * Float(1 - 0.9 * fx.damping / 100)))
+        p(reverb, kReverb2Param_MaxDelayTime, size[fx.space])
+    }
+    private func p<I: BinaryInteger>(_ u: AVAudioUnitEffect, _ id: I, _ v: Float) {
+        AudioUnitSetParameter(u.audioUnit, AudioUnitParameterID(id), kAudioUnitScope_Global, 0, v, 0)
     }
 }
 
@@ -386,6 +620,8 @@ private struct EditorNumberField: View {
     @Published var cancellable = false
     @Published var note: String?
     @Published var armed = false
+    /// The effects (Adjust's gain and everything under FX), heard at once.
+    @Published var fx = EditorFX() { didSet { applyParams() } }
 
     private(set) var wave: EditorWave?
     private(set) var dur = 0.0
@@ -403,8 +639,9 @@ private struct EditorNumberField: View {
     private var ext = "wav"
     private var engine: AVAudioEngine?
     private var node: AVAudioPlayerNode?
-    private var pitchUnit: AVAudioUnitTimePitch?
-    private var speedUnit: AVAudioUnitVarispeed?
+    private var units: EditorUnits?
+    /// Hold to loop: where the loop starts and how long it is, while it plays.
+    private var loopLen: Double?
     private var playFile: AVAudioFile?
     private var playFrom = 0.0
     private var gen = 0
@@ -416,7 +653,7 @@ private struct EditorNumberField: View {
     var snap: Snap { Snap(t0: t0, span: span, dur: dur, inT: inT, outT: outT, head: head, splits: splits) }
     var trimmed: Bool { src != nil && (inT > 0.0005 || outT < dur - 0.0005) }
     var ident: Bool { linked ? abs(tempo - 1) < 1e-4 : (abs(semi) < 1e-4 && abs(tempo - 1) < 1e-4) }
-    var changed: Bool { trimmed || !ident }
+    var changed: Bool { trimmed || !ident || fx.active }
     var dirty: Bool { changed || !splits.isEmpty }
     var statusText: String {
         changed ? "Play to listen. Save renders the result and adds it as a new version."
@@ -475,7 +712,7 @@ private struct EditorNumberField: View {
         closed = true
         flag.on = true
         stopNode()
-        engine?.stop(); engine = nil; node = nil; pitchUnit = nil; speedUnit = nil; playFile = nil
+        engine?.stop(); engine = nil; node = nil; units = nil; playFile = nil
         if ownsFile, let u = srcURL { try? FileManager.default.removeItem(at: u) }
         wave = nil
     }
@@ -496,20 +733,16 @@ private struct EditorNumberField: View {
 
     private func makeEngine() {
         guard let url = srcURL, let f = try? AVAudioFile(forReading: url) else { return }
-        let e = AVAudioEngine(), n = AVAudioPlayerNode(), p = AVAudioUnitTimePitch(), v = AVAudioUnitVarispeed()
-        e.attach(n); e.attach(p); e.attach(v)
-        e.connect(n, to: p, format: f.processingFormat)
-        e.connect(p, to: v, format: f.processingFormat)
-        e.connect(v, to: e.mainMixerNode, format: f.processingFormat)
+        let e = AVAudioEngine(), n = AVAudioPlayerNode(), u = EditorUnits()
+        e.attach(n)
+        u.wire(e, from: n, format: f.processingFormat)
         e.prepare()
-        engine = e; node = n; pitchUnit = p; speedUnit = v; playFile = f
+        engine = e; node = n; units = u; playFile = f
         applyParams()
     }
 
     private func applyParams() {
-        guard let p = pitchUnit, let v = speedUnit else { return }
-        if linked { p.rate = 1; p.pitch = 0; v.rate = Float(tempo) }
-        else { p.rate = Float(tempo); p.pitch = Float(semi * 100); v.rate = 1 }
+        units?.set(semi: semi, tempo: tempo, linked: linked, fx: fx, bpm: bpm)
     }
 
     func toggle() { if playing { stopNode() } else { play(from: head) } }
@@ -544,6 +777,7 @@ private struct EditorNumberField: View {
     private func stopNode() {
         gen += 1
         node?.stop()
+        loopLen = nil
         playing = false
         stopTimer()
     }
@@ -558,8 +792,37 @@ private struct EditorNumberField: View {
 
     private func tick() {
         guard playing, let n = node, let nt = n.lastRenderTime, let pt = n.playerTime(forNodeTime: nt), pt.sampleRate > 0 else { return }
-        head = min(outT, playFrom + Double(pt.sampleTime) / pt.sampleRate)
+        let at = Double(pt.sampleTime) / pt.sampleRate
+        if let L = loopLen, L > 0 { head = playFrom + at.truncatingRemainder(dividingBy: L); return }
+        head = min(outT, playFrom + at)
         if head > t0 + span || head < t0 { setView(head - span * 0.1, span) }
+    }
+
+    /// Hold to loop: while held, the beat or two under the playhead (one bar at the song's tempo, two seconds without
+    /// one) repeats; let go and the song plays on from where the loop was.
+    func holdLoop(_ on: Bool) {
+        guard let e = engine, let n = node, let f = playFile, let w = wave, busy == nil else { return }
+        if !on {
+            guard loopLen != nil else { return }
+            loopLen = nil
+            play(from: head)
+            return
+        }
+        let len = min(4, bpm.map { 4 * 60 / max(40, $0) } ?? 2)
+        let a = min(max(inT, head), max(inT, outT - 0.05)), b = min(outT, a + len)
+        guard b - a > 0.05, w.buf.format.channelCount == f.processingFormat.channelCount,
+              let seg = EditorDSP.slice(w.buf, Int(a * sr), Int(b * sr), fade: false) else { return }
+        stopNode()
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            if !e.isRunning { try e.start() }
+        } catch { say("Playback could not start. Please try again."); return }
+        Player.shared.pause()
+        applyParams()
+        n.scheduleBuffer(seg, at: nil, options: [.loops], completionHandler: nil)
+        n.play()
+        playFrom = a; head = a; loopLen = b - a; playing = true
+        startTimer()
     }
 
     /// Moves the playhead; playing goes on from there.
@@ -633,6 +896,7 @@ private struct EditorNumberField: View {
                 if abs(tempo - 1) > 1e-4 { parts.append(edNum(tempo * 100, 1) + "% tempo") }
             }
         }
+        parts += fx.label
         return parts.isEmpty ? "Edited" : parts.joined(separator: ", ")
     }
     private var bits: Int { ["wav", "flac", "aif", "aiff"].contains(ext) ? 24 : 16 }
@@ -643,7 +907,7 @@ private struct EditorNumberField: View {
         if !changed { say("Nothing to save yet. Trim, or change key or tempo first."); return }
         stopNode()
         let a = Int((inT * sr).rounded(.down)), b = min(Int(src.frameLength), Int((outT * sr).rounded(.up)))
-        let semi = self.semi, tempo = self.tempo, linked = self.linked, plain = ident, bits = self.bits, name = versionLabel()
+        let semi = self.semi, tempo = self.tempo, linked = self.linked, fx = self.fx, bpm = self.bpm, plain = ident && !fx.active, bits = self.bits, name = versionLabel()
         let f = EditorCancel(); flag = f
         let me = self
         let report: @Sendable (Double) -> Void = { p in Task { @MainActor in me.progress = p } }
@@ -652,7 +916,7 @@ private struct EditorNumberField: View {
             do {
                 let (url, d) = try await Task.detached(priority: .userInitiated) { () throws -> (URL, Double) in
                     guard var buf = EditorDSP.slice(box.buf, a, b, fade: true) else { throw EditorDSP.failure("The audio could not be rendered.") }
-                    if !plain { buf = try EditorDSP.render(buf, semi: semi, tempo: tempo, linked: linked, cancel: f, progress: report) }
+                    if !plain { buf = try EditorDSP.render(buf, semi: semi, tempo: tempo, linked: linked, fx: fx, bpm: bpm, cancel: f, progress: report) }
                     let url = FileManager.default.temporaryDirectory.appendingPathComponent("edit-" + UUID().uuidString + ".wav")
                     try EditorDSP.writeWAV(buf, bits: bits, to: url)
                     return (url, Double(buf.frameLength) / buf.format.sampleRate)
@@ -803,22 +1067,20 @@ enum EditorDSP {
         return o
     }
 
-    /// Key and tempo, rendered offline through the same units the preview plays through.
-    static func render(_ seg: AVAudioPCMBuffer, semi: Double, tempo: Double, linked: Bool, cancel: EditorCancel, progress: @escaping @Sendable (Double) -> Void) throws -> AVAudioPCMBuffer {
+    /// Key, tempo and the effects, rendered offline through the same units the preview plays through.
+    static func render(_ seg: AVAudioPCMBuffer, semi: Double, tempo: Double, linked: Bool, fx: EditorFX, bpm: Double?, cancel: EditorCancel, progress: @escaping @Sendable (Double) -> Void) throws -> AVAudioPCMBuffer {
         let fmt = seg.format, sr = fmt.sampleRate, ch = Int(fmt.channelCount)
-        let e = AVAudioEngine(), n = AVAudioPlayerNode(), p = AVAudioUnitTimePitch(), v = AVAudioUnitVarispeed()
-        e.attach(n); e.attach(p); e.attach(v)
-        e.connect(n, to: p, format: fmt)
-        e.connect(p, to: v, format: fmt)
-        e.connect(v, to: e.mainMixerNode, format: fmt)
-        if linked { p.rate = 1; p.pitch = 0; v.rate = Float(tempo) } else { p.rate = Float(tempo); p.pitch = Float(semi * 100); v.rate = 1 }
+        let e = AVAudioEngine(), n = AVAudioPlayerNode(), u = EditorUnits()
+        e.attach(n)
+        u.wire(e, from: n, format: fmt)
+        u.set(semi: semi, tempo: tempo, linked: linked, fx: fx, bpm: bpm)
         try e.enableManualRenderingMode(.offline, format: fmt, maximumFrameCount: 4096)
         try e.start()
         defer { n.stop(); e.stop() }
         n.scheduleBuffer(seg, at: nil, options: [], completionHandler: nil)
         n.play()
         let want = max(1, Int((Double(seg.frameLength) / tempo).rounded()))
-        var skip = max(0, Int(((p.latency + v.latency) * sr).rounded()))
+        var skip = max(0, Int((u.latency * sr).rounded()))
         guard let out = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(want)),
               let chunk = AVAudioPCMBuffer(pcmFormat: e.manualRenderingFormat, frameCapacity: e.manualRenderingMaximumFrameCount) else { throw failure("The audio could not be rendered.") }
         var made = 0, shown = -1

@@ -1,5 +1,7 @@
 import SwiftUI
 import Combine
+import AVFoundation
+import UniformTypeIdentifiers
 
 /// An album or project page: the cover (with this project's 3D / Flat choice), the round keys, then the songs.
 /// Songs are 20% bigger than before; each row ends in ⋯ (no length).
@@ -17,6 +19,12 @@ struct AlbumView: View {
     @State private var ownedMenu: (Int, String)?
     @State private var showMenu = false
     @State private var recording = false
+    /// The project's name while it is typed on the page (tap the name; owner, Dec 8).
+    @State private var titleEdit: String?
+    @FocusState private var titleFocus: Bool
+    /// Add tracks: the Files picker, then each file uploaded into this project.
+    @State private var adding = false
+    @State private var addBusy: String?
     /// Search in this page's songs (owner, Dec 7: next to the record key).
     @State private var findOpen = false
     @State private var find = ""
@@ -104,8 +112,20 @@ struct AlbumView: View {
                 // shuffle, the CD key, play, download and share
                 VStack(alignment: .leading, spacing: 4) {
                     // a verified (digital) album carries the green seal after its name (owner)
-                    (Text(title) + (isVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 25)) : Text("")))
-                        .font(.compass(25, .heavy)).multilineTextAlignment(.leading)
+                    if titleEdit != nil, let c = col {
+                        // typed in place, as the reference (owner, Dec 8): Done or Return keeps it
+                        HStack(spacing: 10) {
+                            TextField("Project name", text: Binding(get: { titleEdit ?? "" }, set: { titleEdit = $0 }))
+                                .font(.compass(25, .heavy)).focused($titleFocus).submitLabel(.done)
+                                .onSubmit { saveTitle(c) }
+                            Button("Done") { saveTitle(c) }.buttonStyle(.key)
+                        }
+                    } else {
+                        (Text(title) + (isVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 25)) : Text("")))
+                            .font(.compass(25, .heavy)).multilineTextAlignment(.leading)
+                            .onTapGesture { if let c = col, isProject(c) { titleEdit = c.name; titleFocus = true } }
+                            .accessibilityHint(col.map(isProject) == true ? "Tap to rename" : "")
+                    }
                     Text(([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ")).font(.compass(15, .bold)).foregroundStyle(t.ink3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
@@ -163,6 +183,23 @@ struct AlbumView: View {
                     }
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
+
+                // Add tracks (owner, Dec 8, after the reference): pick audio in Files; each goes into this project
+                if let c = col, isProject(c) {
+                    Button { adding = true } label: {
+                        HStack(spacing: 8) {
+                            if addBusy != nil { ProgressView().controlSize(.small) } else { Image(systemName: "plus").font(.system(size: 16, weight: .bold)) }
+                            Text(addBusy ?? "Add tracks").font(.compass(17, .bold))
+                        }
+                        .frame(maxWidth: .infinity).frame(height: 50)
+                    }
+                    .buttonStyle(.plain).compassSurface(Capsule(), theme: t, fill: t.panel)
+                    .disabled(addBusy != nil)
+                    .padding(.horizontal, 20).padding(.top, 18)
+                    .fileImporter(isPresented: $adding, allowedContentTypes: [.audio, .movie], allowsMultipleSelection: true) { r in
+                        if case .success(let urls) = r { addTracks(urls, to: c) }
+                    }
+                }
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
                 // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
@@ -303,6 +340,31 @@ struct AlbumView: View {
     private func isProject(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.archived != true && c.name != Library.convertedName }
 
     private func refreshRows() { rows = makeRows(); rowsReady = true }
+
+    private func saveTitle(_ c: Col) {
+        let n = (titleEdit ?? "").trimmingCharacters(in: .whitespaces)
+        titleEdit = nil; titleFocus = false
+        if !n.isEmpty, n != c.name { Task { await lib.apply(["op": "renameProject", "colId": c.id, "name": n]) } }
+    }
+
+    /// Each picked file becomes a song at the end of this project's tracklist (a video gives its audio), named after the file.
+    private func addTracks(_ urls: [URL], to c: Col) {
+        Task {
+            var failed = 0
+            for (i, u) in urls.enumerated() {
+                addBusy = urls.count == 1 ? (lib.guest ? "Saving…" : "Uploading…") : "Adding \(i + 1) of \(urls.count)…"
+                do {
+                    var f = try ImportedFile.copy(u)
+                    if UTType(filenameExtension: f.pathExtension)?.conforms(to: .movie) == true { f = try await AudioOnly.extract(f) }
+                    let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
+                    _ = try await lib.addSong(file: f, title: u.deletingPathExtension().lastPathComponent, artist: c.artistLine, dur: d, to: c.id, reload: false)
+                } catch { failed += 1 }
+            }
+            await lib.load()
+            addBusy = nil
+            if failed > 0 { addBusy = failed == 1 ? "One file could not be added." : "\(failed) files could not be added."; try? await Task.sleep(for: .seconds(3)); addBusy = nil }
+        }
+    }
 
     // MARK: discs (the desktop's discGroups): a project with two or more discs shows each under its own heading; songs keep
     // one order in the project and each belongs to a disc.

@@ -5,6 +5,13 @@ import Combine
 /// An album's cover as its real case when it has one (CaseModels), else the flat cover. The flat cover shows while the
 /// model loads, so nothing is ever blank.
 struct AlbumArt3D: View {
+    /// Two close hues picked from the id (the same every time), top-left to bottom-right.
+    static func placeholder(_ id: String) -> some View {
+        let n = id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+        let h = Double(n % 360) / 360
+        return LinearGradient(colors: [Color(hue: h, saturation: 0.45, brightness: 1), Color(hue: (h + 0.06).truncatingRemainder(dividingBy: 1), saturation: 0.75, brightness: 0.95)],
+                              startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
     static func hasLines(_ n: SCNNode) -> Bool {
         var found = false
         n.enumerateHierarchy { x, stop in if x.geometry?.elements.contains(where: { $0.primitiveType == .line }) == true { found = true; stop.pointee = true } }
@@ -83,7 +90,10 @@ struct AlbumArt3D: View {
                 .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
                 .transition(.opacity) }
             else {
-                let flatCover = Cover(url: art, key: coverKey).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
+                let flatCover = Group {
+                    // a project with no cover yet: a soft gradient of its own, as in the reference (owner, Dec 8)
+                    if art == nil, case .col = ref { Self.placeholder(ref.id) } else { Cover(url: art, key: coverKey) }
+                }.aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line))
                     .artShadow(10)
                 // the album page: pushing the cover opens the Cover window (owner), with a little give under the finger

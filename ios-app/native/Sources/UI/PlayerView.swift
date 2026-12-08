@@ -305,7 +305,14 @@ struct PlayerView: View {
                 .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
                 .accessibilityLabel("Open in \(d.name) on your computer")
             }
-            // the Edit key (the editor) is cut for now (owner, Dec 7: revisit later)
+            // the Edit key: the editor is back, simpler (owner, Dec 8)
+            if !lib.guest, track != nil {
+                Button { editor = true } label: {
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 19, weight: .semibold)).foregroundStyle(t.ink).frame(width: 50, height: 50)
+                }
+                .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
+                .accessibilityLabel("Edit")
+            }
         }
     }
     private func barIcon(_ sym: String, _ name: String, _ go: @escaping () -> Void) -> some View {

@@ -50,7 +50,14 @@ struct RootView: View {
                     // the dim covers the whole screen, edge to edge (owner: the bottom strip stayed undimmed); only the
                     // keys sit above the + key
                     Backdrop().onTapGesture { withAnimation(.spring(duration: 0.3)) { blades = false } }.transition(.opacity).zIndex(2)
-                    Blades(close: { withAnimation(.spring(duration: 0.3)) { blades = false } }, pick: { s in blades = false; sheet = s })
+                    Blades(close: { withAnimation(.spring(duration: 0.3)) { blades = false } }, pick: { s in
+                        blades = false
+                        // Project: made at once as "Untitled project" and opened; name it, add songs and a cover on its page
+                        // (owner, Dec 8: "project creation needs to be this simple")
+                        if s == .newProject {
+                            Task { if let id = try? await library.newProject(name: "Untitled project") { NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.col(id)) } }
+                        } else { sheet = s }
+                    })
                         .padding(.bottom, hasSong ? 158 : 86).zIndex(2)
                 }
 

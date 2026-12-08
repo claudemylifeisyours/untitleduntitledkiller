@@ -113,6 +113,7 @@ struct TrackMenu: View {
     @State private var moveTo = false
     @State private var moving = false
     @State private var trackScreen = false
+    @State private var editor = false
     @State private var newFolder: String?
     @State private var addTo = false
     @State private var dupTo = false
@@ -125,7 +126,7 @@ struct TrackMenu: View {
     var demoMore = false
 
     /// compacted (owner, Dec 7: "menus are too convoluted on mobile"): Share holds the link, Messages, Snippet
-    /// and Export; the rarer actions fold under More options; the editor is cut for now (owner: revisit later).
+    /// and Export; the rarer actions fold under More options; the editor, cut on Dec 7, is back under Edit… (owner, Dec 8).
     /// Built step by step: one long `+` chain is too slow for the type checker.
     /// The desktop's middle block (trackMenuBase, Cosmo's drift audit, Dec 8): Details, Notes, Share, Status, then Move;
     /// Duplicate and Add to project stay in view (owner, Dec 7).
@@ -165,6 +166,8 @@ struct TrackMenu: View {
         r.append(MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() })
         // the desktop's Track Menu… (owner, Dec 7): the song's own screen of folders
         r.append(MenuRow(sym: "folder", title: "Track Menu…", chevron: true) { trackScreen = true })
+        // the editor is back, simpler (owner, Dec 8)
+        if !lib.guest { r.append(MenuRow(sym: "slider.horizontal.3", title: "Edit…") { editor = true }) }
         r += dawRows
         if let s = tr.src { r.append(MenuRow(sym: "link", title: "Open on \(s.name)") { if let u = URL(string: s.url) { UIApplication.shared.open(u) } }) }
         let vCount: String? = tr.versions.isEmpty ? nil : String(tr.versions.count + 1)
@@ -211,6 +214,7 @@ struct TrackMenu: View {
         .onChange(of: moreOpen) { _, o in if o { detent = .large } }
         .onAppear { if demoMore { moreOpen = true } }
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
+        .fullScreenCover(isPresented: $editor) { EditorView(track: tr, col: col) }
         .sheet(isPresented: $trackScreen) { TrackMenuScreen(track: tr, col: col).compassSheet().menuDetents() }
         .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
