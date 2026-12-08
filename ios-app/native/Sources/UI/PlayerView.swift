@@ -59,7 +59,7 @@ struct PlayerView: View {
         .foregroundStyle(t.ink)
         .overlay(alignment: .top) { if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).island(14).padding(.top, 60).transition(.opacity) } }
         .onChange(of: hub.toast) { _, m in if let m { show(m) } }
-        .sheet(isPresented: $devicesOpen) { DevicesSheet().compassSheet() }
+        .sheet(isPresented: $devicesOpen) { DevicesSheet().compassSheet().presentationDetents([.medium]) } // half height only: a full sheet shrank the player behind it (owner, Dec 8)
         .touchWatch { wake() } // any touch wakes the controls; a SwiftUI drag here held back scrolls and sliders
         .task(id: item?.id) { await findCases() }
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); if awake, Date().timeIntervalSince(touched) > 3.5 { withAnimation(.easeOut(duration: 0.6)) { awake = false } } } }
