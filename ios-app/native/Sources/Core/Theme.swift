@@ -152,17 +152,19 @@ struct Theme: Equatable {
             var img = CoverCache.shared.memory(k)
             if img == nil { img = await CoverCache.shared.disk(k) }
             if img == nil { img = await CoverCache.shared.fetch(u, key: k) }
-            guard let img, let c = Self.two(img) else { return }
+            // worked out off the main thread, so the page does not stall while it opens
+            guard let img, let c = await Task.detached(priority: .userInitiated, operation: { Self.two(img) }).value else { return }
             cache[k] = c
             if let now = open ?? playing, CoverCache.key(now) == k { set(c) }
         }
     }
-    private func set(_ c: (Color, Color)) { withAnimation(.easeInOut(duration: 0.9)) { c1 = c.0; c2 = c.1 } }
+    /// Quicker and smoother than before (owner, Dec 8: the change between projects was "very slow").
+    private func set(_ c: (Color, Color)) { withAnimation(.smooth(duration: 0.35)) { c1 = c.0; c2 = c.1 } }
     /// Two colours from the cover: it is drawn into a 16 × 16 RGBA grid (an explicit byte order: the renderer's own
     /// images are BGRA, which turned a blue cover brown, owner: "the gradient does not match the project at all"),
     /// then each half (top, bottom) gives the average of its most colourful cells, so white or black areas do not
     /// wash the colour out.
-    static func two(_ img: UIImage) -> (Color, Color)? {
+    nonisolated static func two(_ img: UIImage) -> (Color, Color)? {
         guard let src = img.cgImage ?? UIGraphicsImageRenderer(size: img.size).image(actions: { _ in img.draw(at: .zero) }).cgImage else { return nil }
         let n = 16
         var px = [UInt8](repeating: 0, count: n * n * 4)
@@ -201,7 +203,14 @@ struct ThemeGround: View {
     @ObservedObject private var w = Wash.shared
     /// Drawn as one flat layer (owner: menus not fluid): the gradients and the brushed lines are not redrawn on each frame
     /// while a page or menu slides over them.
-    @ViewBuilder var body: some View { if flat { layers.drawingGroup() } else { layers } }
+    /// The disc sits over the flat layer, not in it: inside, its blur and shadow were drawn again on every frame of a colour
+    /// change (owner, Dec 8: "app is a bit laggy").
+    var body: some View {
+        ZStack {
+            if flat { layers.drawingGroup() } else { layers }
+            if t.clear && disc && discOn { CandyDisc(c1: w.c1, c2: w.c2).opacity(0.55) }
+        }
+    }
     @ViewBuilder private var layers: some View {
         if t.chrome {
             GeometryReader { g in
@@ -232,7 +241,6 @@ struct ThemeGround: View {
                                    startPoint: UnitPoint(x: 0.1, y: 0), endPoint: UnitPoint(x: 0.9, y: 1))
                     RadialGradient(colors: [w.c1.opacity(t.deep ? 0.22 : t.dark ? 0.8 : 0.55), .clear], center: UnitPoint(x: 0.12, y: -0.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
                     RadialGradient(colors: [w.c2.opacity(t.deep ? 0.18 : t.dark ? 0.75 : 0.45), .clear], center: UnitPoint(x: 1.05, y: 1.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
-                    if disc && discOn { CandyDisc(c1: w.c1, c2: w.c2).opacity(0.55) }
                 }
             }
         } else { t.bg }
@@ -257,32 +265,36 @@ struct CandyDisc: View {
     }()
     private static let dot = Path(ellipseIn: CGRect(x: -15, y: -10, width: 30, height: 20)).applying(CGAffineTransform(rotationAngle: 3 * .pi / 180))
     private func lift(_ c: Color, _ k: Double) -> Color { c.mix(1 - k, with: .white) }
+    /// The disc's outline at this size: stroke `w` (logo units), moved down `dy` points.
+    static func path(_ size: CGSize, _ w: CGFloat, dy: CGFloat = 0) -> Path {
+        let s = size.width * (820 / 390) / 512   // 820 points wide on a 390-point screen
+        let base = CGAffineTransform(rotationAngle: .pi / 4).concatenating(CGAffineTransform(scaleX: s, y: s)).concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2 + dy))
+        var p = ring.strokedPath(StrokeStyle(lineWidth: w, lineCap: .butt)); p.addPath(dot)
+        return p.applying(base)
+    }
+    /// Three layers: the side and shadow, the face (the album's colours in a gradient that fades smoothly when the
+    /// album changes, through a fixed mask) and the gloss and glint. Only the gradient moves while the colours change.
     var body: some View {
-        Canvas { ctx, size in
-            let s = size.width * (820 / 390) / 512   // 820 points wide on a 390-point screen
-            let base = CGAffineTransform(rotationAngle: .pi / 4).concatenating(CGAffineTransform(scaleX: s, y: s)).concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2))
-            func disc(_ w: CGFloat, dy: CGFloat = 0) -> Path {
-                var p = Self.ring.strokedPath(StrokeStyle(lineWidth: w, lineCap: .butt)); p.addPath(Self.dot)
-                return p.applying(base.concatenating(CGAffineTransform(translationX: 0, y: dy)))
+        ZStack {
+            Canvas { ctx, size in
+                var sh = ctx
+                sh.addFilter(.shadow(color: c2.opacity(0.35), radius: 18, x: 0, y: 16))
+                sh.drawLayer { l in for i in stride(from: 10, through: 1, by: -1) { l.fill(Self.path(size, 22, dy: CGFloat(i) * 1.1), with: .color(c2.opacity(0.1))) } }
             }
-            func diag(_ p: Path, _ stops: [Gradient.Stop]) -> GraphicsContext.Shading {
-                let b = p.boundingRect; return .linearGradient(Gradient(stops: stops), startPoint: b.origin, endPoint: CGPoint(x: b.maxX, y: b.maxY))
+            LinearGradient(stops: [.init(color: lift(c1, 0.55).opacity(0.55), location: 0), .init(color: c1.opacity(0.42), location: 0.45),
+                                   .init(color: c2.opacity(0.5), location: 0.75), .init(color: lift(c2, 0.4).opacity(0.55), location: 1)],
+                           startPoint: UnitPoint(x: 0.05, y: 0.3), endPoint: UnitPoint(x: 0.95, y: 0.7))
+                .overlay(lift(c1, 0.2).opacity(0.25))
+                .mask(Canvas { ctx, size in ctx.fill(Self.path(size, 22), with: .color(.white)) })
+            Canvas { ctx, size in
+                let s = size.width * (820 / 390) / 512
+                var gloss = ctx; gloss.addFilter(.blur(radius: 1.4 * s))
+                let g = Self.path(size, 7, dy: -4.5), b = g.boundingRect
+                gloss.fill(g, with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0.95), location: 0), .init(color: .white.opacity(0.15), location: 0.35), .init(color: .white.opacity(0), location: 0.6),
+                                                                     .init(color: .white.opacity(0.55), location: 0.85), .init(color: .white.opacity(0.1), location: 1)]),
+                                                    startPoint: b.origin, endPoint: CGPoint(x: b.maxX, y: b.maxY)))
+                ctx.fill(Self.path(size, 1.6, dy: -8), with: .color(.white.opacity(0.9)))
             }
-            let face = disc(22)
-            var sh = ctx
-            sh.addFilter(.shadow(color: c2.opacity(0.35), radius: 18, x: 0, y: 16))
-            sh.drawLayer { l in
-                for i in stride(from: 10, through: 1, by: -1) { l.fill(disc(22, dy: CGFloat(i) * 1.1), with: .color(c2.opacity(0.1))) }
-                l.fill(face, with: diag(face, [.init(color: lift(c1, 0.55).opacity(0.55), location: 0), .init(color: c1.opacity(0.42), location: 0.45),
-                                               .init(color: c2.opacity(0.5), location: 0.75), .init(color: lift(c2, 0.4).opacity(0.55), location: 1)]))
-            }
-            var tint = ctx; tint.blendMode = .overlay
-            tint.fill(face, with: .color(lift(c1, 0.2).opacity(0.5)))
-            var gloss = ctx; gloss.addFilter(.blur(radius: 1.4 * s))
-            let g = disc(7, dy: -4.5)
-            gloss.fill(g, with: diag(g, [.init(color: .white.opacity(0.95), location: 0), .init(color: .white.opacity(0.15), location: 0.35), .init(color: .white.opacity(0), location: 0.6),
-                                         .init(color: .white.opacity(0.55), location: 0.85), .init(color: .white.opacity(0.1), location: 1)]))
-            ctx.fill(disc(1.6, dy: -8), with: .color(.white.opacity(0.9)))
         }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
