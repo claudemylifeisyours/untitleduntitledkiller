@@ -1,23 +1,23 @@
 import SwiftUI
+import AVFoundation
 
-/// The desktop's Track Menu… (owner, Dec 7): the song's own screen. Details, Versions, Project files, Instrumentals and
-/// Alternates, each a folder that opens and closes. Only what the server keeps in step is here (details, versions,
-/// linkInst/unlinkInst, linkAlt/unlinkAlt).
-/// Not here yet: song folders, the Track Menu's own folders and a default project file need worker ops (asked of Cosmo).
+/// The desktop's Track Menu… (owner, Dec 7): the song's own screen. Plain rows (owner, Dec 8: the folders that opened in
+/// place were "hard to read on phone" and "convoluted"): Versions, Instrumentals and Alternates each open a page of their
+/// own, where a file can be uploaded straight in (owner, Dec 8: "allow us to UPLOAD files directly to those folders").
+/// Not here yet: uploading a project file, song folders and the Track Menu's own folders need worker ops (asked of Cosmo).
 struct TrackMenuScreen: View {
     var track: Track
     var col: Col?
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
-    @State private var open: Set<String> = ["ver", "inst", "alt"]
     @State private var details = false
     @State private var versions = false
     @State private var status = false
     @State private var busy: String?
     @State private var deleting = false
+    /// the Instrumentals or Alternates page open
+    @State private var page: String?
     @Environment(\.dismiss) private var dismiss
-    /// Picking a song to link: "inst" (an instrumental of this song), "instOf" (this is an instrumental of…), "alt".
-    @State private var picking: String?
 
     private var tr: Track { lib.track(track.id) ?? track }
     /// Make it a project (moved here from the song's menu, owner, Dec 8; iOS only): a project of its own, type Single, named
@@ -29,12 +29,10 @@ struct TrackMenuScreen: View {
             busy = "Making the project…"
             Task { do { try await lib.songToProject(tr, from: col.flatMap { lib.col($0.id) }); busy = nil; dismiss() } catch { busy = FeedAPI.message(error, fallback: "The song could not be made a project. Please try again.") } } }]
     }
-    private var instrumentals: [Track] { lib.cloud.tracks.filter { $0.instOf.contains(tr.id) } }
-    private var instParents: [Track] { tr.instOf.compactMap(lib.track) }
-    private var alternates: [Track] { lib.cloud.tracks.filter { $0.altOf == tr.id } }
-    private var altParent: Track? { tr.altOf.flatMap(lib.track) }
+    private func count(_ n: Int, _ w: String) -> String { n == 0 ? "None" : "\(n) \(w)\(n == 1 ? "" : "s")" }
 
     var body: some View {
+        let insts = LinkedSongs.Kind.inst.songs(of: tr, lib), alts = LinkedSongs.Kind.alt.songs(of: tr, lib)
         CompassSheet {
             // the path, as the desktop's: the project, then the song
             HStack(spacing: 6) {
@@ -42,78 +40,117 @@ struct TrackMenuScreen: View {
                 Text(tr.title).foregroundStyle(t.ink).lineLimit(1)
             }.font(.compass(16, .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
             // Status sits under Details here, not in the song's menu (owner, Dec 8; iOS only)
-            MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, lyrics", chevron: true) { details = true },
+            MenuGroup(rows: [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, date", chevron: true) { details = true },
                              MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true }] + makeProjectRows + (lib.guest ? [] : [MenuRow(sym: "trash", title: "Delete song", danger: true) { deleting = true }]))
             if let b = busy { Text(b).font(.compass(14)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 6) }
-            fold("ver", "Versions / Replace Track", count: tr.versions.count + 1, word: "version") {
-                MenuGroup(rows: [MenuRow(sym: "waveform", title: "Replace, choose, rename or delete versions", chevron: true) { versions = true }], divider: false)
-            }
-            fold("prj", "Project files", count: tr.daw == nil ? 0 : 1, word: "file") {
-                if let d = tr.daw {
-                    MenuGroup(rows: [MenuRow(sym: "desktopcomputer", title: d.name, img: "daw-fl", note: d.file.isEmpty ? "On your computer" : d.file) {}], divider: false)
-                } else { empty("No project files yet. Link one in Compass Music Player on your computer.") }
-            }
-            fold("inst", "Instrumentals", count: instrumentals.count + instParents.count, word: "song") {
-                MenuGroup(rows: instRows, divider: false)
-            }
-            fold("alt", "Alternates", count: altParent == nil ? alternates.count : 1, word: "song") {
-                if let p = altParent {
-                    MenuGroup(rows: [MenuRow(sym: "square.stack", title: "Alternate of " + p.title, note: "Unlink") { link(["op": "unlinkAlt", "trackId": tr.id]) }], divider: false)
-                } else {
-                    MenuGroup(rows: altRows, divider: false)
-                }
-            }
+            MenuGroup(rows: [MenuRow(sym: "waveform", title: "Versions / Replace Track", note: count(tr.versions.count + 1, "version"), chevron: true) { versions = true },
+                             MenuRow(sym: "pianokeys", title: "Instrumentals", note: count(insts.count, "song"), chevron: true) { page = "inst" },
+                             MenuRow(sym: "square.stack", title: "Alternates", note: count(alts.count, "song"), chevron: true) { page = "alt" }]
+                      // the project file is linked on the computer; the phone shows which one
+                      + (tr.daw.map { d in [MenuRow(sym: "desktopcomputer", title: "Project file", img: "daw-fl", note: d.file.isEmpty ? d.name : d.file) {}] } ?? []),
+                      divider: false)
         }
         .sheet(isPresented: $details) { TrackDetails(track: tr).compassSheet() }
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet() }
+        .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) {
+            LinkedSongs(track: tr, col: col, kind: page == "alt" ? .alt : .inst).compassSheet()
+        }
+    }
+}
+
+/// A song's Instrumentals or Alternates: the songs linked to it, each with Unlink; Upload puts a new file straight in,
+/// linked; a song already in the library can be linked too.
+struct LinkedSongs: View {
+    enum Kind {
+        case inst, alt
+        /// The songs linked to `tr` this way (for an instrumental: also the songs it is the instrumental of).
+        func songs(of tr: Track, _ lib: Library) -> [Track] {
+            switch self {
+            case .inst: return tr.instOf.compactMap(lib.track) + lib.cloud.tracks.filter { $0.instOf.contains(tr.id) }
+            case .alt: return (tr.altOf.flatMap(lib.track).map { [$0] } ?? []) + lib.cloud.tracks.filter { $0.altOf == tr.id }
+            }
+        }
+    }
+    var track: Track
+    var col: Col?
+    var kind: Kind
+    @EnvironmentObject private var lib: Library
+    @Environment(\.theme) private var t
+    @State private var uploading = false
+    @State private var busy: String?
+    /// Picking a song to link: "down" (a song of this kind of this one), "up" (this is an instrumental of…)
+    @State private var picking: String?
+
+    private var tr: Track { lib.track(track.id) ?? track }
+    private var name: String { kind == .inst ? "Instrumentals" : "Alternates" }
+    private var noun: String { kind == .inst ? "instrumental" : "alternate take" }
+
+    var body: some View {
+        let id = tr.id
+        CompassSheet {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.compass(23, .heavy)).foregroundStyle(t.ink)
+                Text(tr.title).font(.compass(16)).foregroundStyle(t.ink3).lineLimit(1)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 12)
+            if !lib.guest {
+                MenuGroup(rows: [MenuRow(sym: "square.and.arrow.up", title: "Upload an \(noun)", note: "From Files") { uploading = true },
+                                 MenuRow(sym: "link", title: "Link a song you already have", chevron: true) { picking = "down" }]
+                          + (kind == .inst ? [MenuRow(sym: "arrow.uturn.up", title: "This is an instrumental of…", chevron: true) { picking = "up" }] : []))
+            }
+            if let b = busy { Text(b).font(.compass(15)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 8) }
+            let linked = rows(id)
+            if linked.isEmpty {
+                Text("No \(noun)s yet.").font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            } else {
+                MenuGroup(rows: linked, divider: false)
+            }
+        }
+        .fileImporter(isPresented: $uploading, allowedContentTypes: [.audio]) { r in if case .success(let u) = r { upload(u) } }
         .sheet(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } })) {
-            SongPicker(title: picking == "alt" ? "Alternate take of \(tr.title)" : picking == "inst" ? "Instrumental of \(tr.title)" : "\(tr.title) is an instrumental of", exclude: tr.id) { s in
-                switch picking {
-                case "inst": link(["op": "linkInst", "trackId": s.id, "songId": tr.id])
-                case "instOf": link(["op": "linkInst", "trackId": tr.id, "songId": s.id])
-                default: link(["op": "linkAlt", "trackId": s.id, "songId": tr.id])
-                }
+            SongPicker(title: picking == "up" ? "\(tr.title) is an instrumental of" : "\(name) of \(tr.title)", exclude: id) { s in
+                let up = picking == "up"
                 picking = nil
+                Task { await send(kind == .alt ? ["op": "linkAlt", "trackId": s.id, "songId": id] : up ? ["op": "linkInst", "trackId": id, "songId": s.id] : ["op": "linkInst", "trackId": s.id, "songId": id]) }
             }.compassSheet()
         }
     }
 
-    private var instRows: [MenuRow] {
-        let id = tr.id
-        var r: [MenuRow] = []
-        for p in instParents { r.append(MenuRow(sym: "music.note", title: "Instrumental of " + p.title, note: "Unlink") { link(["op": "unlinkInst", "trackId": id, "songId": p.id]) }) }
-        for i in instrumentals { r.append(MenuRow(sym: "pianokeys", title: i.title, note: "Unlink") { link(["op": "unlinkInst", "trackId": i.id, "songId": id]) }) }
-        if !lib.guest {
-            r.append(MenuRow(sym: "plus", title: "Link an instrumental of this song…", chevron: true) { picking = "inst" })
-            r.append(MenuRow(sym: "plus", title: "This is an instrumental of…", chevron: true) { picking = "instOf" })
+    private func rows(_ id: String) -> [MenuRow] {
+        switch kind {
+        case .inst:
+            return tr.instOf.compactMap(lib.track).map { p in MenuRow(sym: "music.note", title: "Instrumental of " + p.title, note: "Unlink") { Task { await send(["op": "unlinkInst", "trackId": id, "songId": p.id]) } } }
+                + lib.cloud.tracks.filter { $0.instOf.contains(id) }.map { i in MenuRow(sym: "pianokeys", title: i.title, note: "Unlink") { Task { await send(["op": "unlinkInst", "trackId": i.id, "songId": id]) } } }
+        case .alt:
+            return (tr.altOf.flatMap(lib.track).map { p in [MenuRow(sym: "square.stack", title: "Alternate of " + p.title, note: "Unlink") { Task { await send(["op": "unlinkAlt", "trackId": id]) } }] } ?? [])
+                + lib.cloud.tracks.filter { $0.altOf == id }.map { a in MenuRow(sym: "square.stack", title: a.title, note: "Unlink") { Task { await send(["op": "unlinkAlt", "trackId": a.id]) } } }
         }
-        return r
     }
-    private var altRows: [MenuRow] {
-        var r: [MenuRow] = []
-        for a in alternates { r.append(MenuRow(sym: "square.stack", title: a.title, note: "Unlink") { link(["op": "unlinkAlt", "trackId": a.id]) }) }
-        if !lib.guest { r.append(MenuRow(sym: "plus", title: "Link an alternate take…", chevron: true) { picking = "alt" }) }
-        return r
+
+    /// Sends the change and says so when the server turns it down (the Alternates links wait on a server update).
+    @discardableResult private func send(_ op: [String: Any]) async -> Bool {
+        do { try await Edits.send([op]); await lib.load(); return true }
+        catch let e as API.Failure where e.status == 400 { busy = "This needs a Compass server update that is not out yet."; return false }
+        catch { busy = error.localizedDescription; return false }
     }
-    private func link(_ op: [String: Any]) { Task { await lib.apply(op); await lib.load() } }
-    private func empty(_ s: String) -> some View {
-        Text(s).font(.compass(14)).foregroundStyle(t.ink3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8)
-    }
-    /// One folder: its name and count; tap to open or close it.
-    @ViewBuilder private func fold<C: View>(_ key: String, _ name: String, count: Int, word: String, @ViewBuilder _ body: () -> C) -> some View {
-        let on = open.contains(key)
-        Button { withAnimation(.spring(duration: 0.3)) { if on { open.remove(key) } else { open.insert(key) } } } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).rotationEffect(.degrees(on ? 90 : 0)).foregroundStyle(t.ink3).frame(width: 18)
-                Image(systemName: "folder").font(.system(size: 18, weight: .semibold)).foregroundStyle(t.ink2)
-                Text(name).font(.compass(17, .bold)).foregroundStyle(t.ink)
-                Text("\(count) \(word)\(count == 1 ? "" : "s")").font(.compass(14)).foregroundStyle(t.ink3)
-                Spacer()
-            }.padding(.horizontal, 12).frame(minHeight: 48).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-        if on { body().padding(.leading, 18) }
+
+    /// The file goes up as a new song in this song's project (its Instrumentals, or its Undesignated for an alternate
+    /// take), then is linked to this song.
+    private func upload(_ picked: URL) {
+        let me = tr, c = col.flatMap { lib.col($0.id) }
+        Task {
+            busy = "Uploading the \(noun)…"
+            do {
+                let f = try ImportedFile.copy(picked)
+                let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
+                let title = f.deletingPathExtension().lastPathComponent
+                let new = try await lib.addSong(file: f, title: title, artist: me.artist, dur: d, to: c?.id, place: kind == .inst ? "inst" : "cuts", reload: false)
+                let ok = await send(kind == .inst ? ["op": "linkInst", "trackId": new, "songId": me.id] : ["op": "linkAlt", "trackId": new, "songId": me.id])
+                if ok { busy = "\(title) is uploaded and linked." }
+                else if kind == .alt { busy = "\(title) is uploaded to \(c == nil ? "your library" : "Undesignated"). Linking it as an alternate take needs a Compass server update that is not out yet." }
+            } catch { busy = error.localizedDescription }
+        }
     }
 }
 
