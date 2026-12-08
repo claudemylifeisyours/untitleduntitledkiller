@@ -810,13 +810,15 @@ struct MsgFileView: View {
             if file.playsHere { MsgPlayKey(store: store, file: file, chatId: chatId, title: (file.name as NSString).deletingPathExtension, artist: sender, failed: { note = $0 }) }
             else { IconKey(symbol: "music.note", size: 42, tint: t.ink3) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(file.name).font(.compass(16, .bold)).foregroundStyle(t.ink).lineLimit(2)
+                // the song's name without ".mp3" (owner, Dec 8: "it look weird")
+                Text((file.name as NSString).deletingPathExtension).font(.compass(16, .bold)).foregroundStyle(t.ink).lineLimit(2)
                 Text([file.dur.map(clock), sizeLine].compactMap { $0 }.joined(separator: " · ")).font(.compass(13)).foregroundStyle(t.ink3)
             }
             Spacer(minLength: 0)
             shareKey
         }
-        .frame(maxWidth: 280)
+        // the bubble is as wide as its time line: the share key sits at its right edge, not floating in the middle
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var videoCard: some View {
