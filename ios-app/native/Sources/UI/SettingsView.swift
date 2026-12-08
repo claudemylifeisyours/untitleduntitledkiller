@@ -11,7 +11,6 @@ struct SettingsView: View {
     @State private var moving = false
     @State private var confirmSignOut = false
     @AppStorage("haptics") private var haptics = true
-    @AppStorage(UISize.key) private var uiSize = -1
     @State private var darkIcon = UIApplication.shared.alternateIconName == "AppIconDark"
     @ObservedObject private var hub = Hub.shared
     var body: some View {
@@ -22,19 +21,6 @@ struct SettingsView: View {
                     Toggle("Match the iPhone", isOn: $themes.auto)
                     Toggle("Dark mode", isOn: $themes.dark).disabled(themes.auto)
                     Toggle("Haptics", isOn: $haptics)
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("Size")
-                            Spacer()
-                            if uiSize >= 0 { Button("Match the iPhone") { uiSize = -1 }.font(.compass(14, .bold)).buttonStyle(.borderless) }
-                        }
-                        HStack(spacing: 10) {
-                            Text("A").font(.system(size: 13))
-                            Slider(value: Binding<Double>(get: { Double(uiSize >= 0 ? uiSize : 3) }, set: { uiSize = Int($0.rounded()) }), in: 0...Double(UISize.steps.count - 1), step: 1)
-                                .accessibilityLabel("Size")
-                            Text("A").font(.system(size: 22))
-                        }
-                    }
                     // the Home Screen icon (owner): iOS shows the built-in dark icon only when the Home Screen's icons are set to Dark
                     Toggle("Dark app icon", isOn: Binding<Bool>(get: { darkIcon }, set: { on in
                         UIApplication.shared.setAlternateIconName(on ? "AppIconDark" : nil) { e in if e == nil { darkIcon = on } }

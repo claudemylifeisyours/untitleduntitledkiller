@@ -45,7 +45,6 @@ struct CompassApp: App {
             }
             .environment(\.theme, themes.theme)
             .font(.compass(17))
-            .modifier(UISizeModifier())
             .environmentObject(auth).environmentObject(themes).environmentObject(library).environmentObject(player).environmentObject(offline).environmentObject(mode)
             .background(SystemSchemeReader())
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))

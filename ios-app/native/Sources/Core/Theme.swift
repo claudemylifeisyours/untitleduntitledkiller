@@ -421,19 +421,6 @@ private struct SilverKeySurface<S: Shape>: ViewModifier {
     }
 }
 
-/// Text size (tester request, Dec 8: "a size slider"): -1 follows the iPhone's Text Size, 0...6 picks one for this app.
-/// shortcut: text and symbols scale, fixed key frames do not; upgrade to a whole-layout scale if testers ask for bigger keys.
-enum UISize {
-    static let key = "ui.size"
-    static let steps: [DynamicTypeSize] = [.xSmall, .small, .medium, .large, .xLarge, .xxLarge, .xxxLarge]
-}
-struct UISizeModifier: ViewModifier {
-    @AppStorage(UISize.key) private var size = -1
-    func body(content: Content) -> some View {
-        if UISize.steps.indices.contains(size) { content.dynamicTypeSize(UISize.steps[size]) } else { content }
-    }
-}
-
 extension Font {
     /// Arial, as on the desktop (titles are Arial Bold there too; no Arial Black, no system font).
     static func compass(_ size: CGFloat, _ w: Font.Weight = .regular) -> Font {
