@@ -189,10 +189,13 @@ struct Theme: Equatable {
 /// bottom left; in light, brushed metal). Classic: flat.
 struct ThemeGround: View {
     var t: Theme
+    /// Pages: drawn as one flat layer. Sheets: drawn live, since a flattened layer kept the size of the sheet's first
+    /// height and left a white strip at the right and bottom once the sheet grew (owner, Dec 8: menu edges broken).
+    var flat = true
     @ObservedObject private var w = Wash.shared
     /// Drawn as one flat layer (owner: menus not fluid): the gradients and the brushed lines are not redrawn on each frame
     /// while a page or menu slides over them.
-    var body: some View { layers.drawingGroup() }
+    @ViewBuilder var body: some View { if flat { layers.drawingGroup() } else { layers } }
     @ViewBuilder private var layers: some View {
         if t.chrome {
             GeometryReader { g in
@@ -725,7 +728,7 @@ struct SheetBackground: ViewModifier {
     // Crystal: the theme's own wash from the album under the sheet, as on the pages (owner, Dec 7: sheets stayed navy)
     func body(content: Content) -> some View {
         content.toggleStyle(.compass) // sheets don't always carry the app's switch style
-            .presentationBackground { if t.clear { ZStack { t.solid; t.ground } } else { t.panel } }
+            .presentationBackground { if t.clear { ZStack { t.solid; ThemeGround(t: t, flat: false) }.ignoresSafeArea() } else { t.panel } }
     }
 }
 extension View { func compassSheet() -> some View { modifier(SheetBackground()) } }
