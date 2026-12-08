@@ -43,7 +43,11 @@ struct QueueItem: Identifiable, Equatable {
     /// A queue player: the next song waits behind the one playing, so it starts with no gap (owner: gapless playback).
     private let av = AVQueuePlayer()
     /// Where the song is this instant (the published time ticks four times a second; the island's waveform moves every frame).
-    var liveTime: Double { let s = CMTimeGetSeconds(av.currentTime()); return s.isFinite ? s : time }
+    var liveTime: Double { if let t = seekingTo { return t }; let s = CMTimeGetSeconds(av.currentTime()); return s.isFinite ? s : time }
+    /// Where a seek is going, until it has landed: the waveform and clock stay there instead of jumping back to the old
+    /// place for a moment and then forward again (owner, Dec 8: scrubbing bounced).
+    private var seekingTo: Double?
+    private var seekGen = 0
     /// The next song, already loaded behind this one: its place in the queue and its id.
     private var pre: (index: Int, id: String, item: AVPlayerItem)?
     private var preTask: Task<Void, Never>?
@@ -67,7 +71,7 @@ struct QueueItem: Identifiable, Equatable {
         tick = av.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] t in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.time = t.seconds.isFinite ? t.seconds : 0
+                if self.seekingTo == nil { self.time = t.seconds.isFinite ? t.seconds : 0 }
                 // the lock screen and Control Center learn the length only from nowPlaying(): it wasn't known yet when
                 // the song started, so the panel showed "--:--" and an empty bar (owner)
                 var refresh = false
@@ -187,13 +191,19 @@ struct QueueItem: Identifiable, Equatable {
     func stopAll() {
         dropPreload(); av.pause(); av.removeAllItems()
         queue = []; order = []; index = -1
-        playing = false; waiting = false; fetching = false; time = 0; duration = 0; peaks = []; artwork = nil; artKey = nil; error = nil
+        playing = false; waiting = false; fetching = false; time = 0; seekingTo = nil; duration = 0; peaks = []; artwork = nil; artKey = nil; error = nil
         nowPlaying()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
     func seek(_ s: Double) {
         if Hub.shared.drive(.seek(s)) { return }
-        av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); time = s; nowPlaying()
+        seekGen += 1; let gen = seekGen; seekingTo = s
+        // a few hundredths either way: an exact seek in a streamed file waits for a full decode and stutters
+        let tol = CMTime(value: 1, timescale: 20)
+        av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: tol, toleranceAfter: tol) { [weak self] _ in
+            Task { @MainActor [weak self] in guard let self, self.seekGen == gen else { return }; self.seekingTo = nil }
+        }
+        time = s; nowPlaying()
         Hub.shared.push(claim: false)
     }
 
@@ -292,7 +302,7 @@ struct QueueItem: Identifiable, Equatable {
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
         let it = queue[i]
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
-        index = i; time = 0; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
+        index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.id] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
         Task {
             do {
                 let w = warmed.removeValue(forKey: it.id).flatMap { Date().timeIntervalSince($0.at) < 600 ? $0 : nil }
