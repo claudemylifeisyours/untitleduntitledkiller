@@ -226,7 +226,18 @@ import SwiftUI
         for k in keys { if let l = links[(play ? "p:" : "") + k] { out[k] = l.url } }
         return out
     }
-    func coverURL(_ c: Col) async -> URL? { guard let id = c.cover else { return nil }; return await links(["art:" + id])["art:" + id] }
+    /// With no link (offline, bad signal, the app opened without a connection) the cover still has a link: one shaped like
+    /// a signed link that names its file, so CoverCache keeps it under "art:<id>" and shows the picture kept on the phone
+    /// (owner, Dec 8: covers were blank on the train, on the album page, in the player and on the lock screen). Its
+    /// fetch is refused by the server, so it only ever shows what is kept.
+    func coverURL(_ c: Col) async -> URL? {
+        guard let id = c.cover else { return nil }
+        if let u = await links(["art:" + id])["art:" + id] { return u }
+        if guest { return nil } // a guest's covers are files on the phone (links gives them); nothing goes to the server
+        let body = (try? JSONSerialization.data(withJSONObject: ["n": "files/art:" + id])) ?? Data()
+        let b = body.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        return API.url("/v1/s/" + b + ".kept")
+    }
     func coverURL(_ o: Owned) -> URL { API.url("/v1/store/\(o.release.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? o.release)/cover") }
 
     // MARK: edits (each applied here, then sent)
@@ -578,8 +589,7 @@ import SwiftUI
 /// The last library and owned albums the server sent, kept on this iPhone per account so the Library opens at once.
 enum LibraryDiskCache {
     private static func url(_ uid: String, _ part: String) -> URL {
-        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("library", isDirectory: true)
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        let d = KeptDir.url("library")
         let safe = uid.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
         return d.appendingPathComponent(safe + "-" + part + ".json")
     }
@@ -598,5 +608,23 @@ enum LibraryDiskCache {
     static func writeLibrary(_ uid: String, library: Data) {
         let a = url(uid, "library")
         Task.detached(priority: .utility) { try? library.write(to: a, options: .atomic) }
+    }
+}
+
+/// Folders kept on this iPhone that iOS never clears (Application Support, not Caches): the covers, the CDs and vinyls,
+/// and the last library, so a project that plays offline also shows offline (owner, Dec 8: "save covers, CDs and vinyls
+/// to the phone storage so they don't have to load from the server"). Not backed up to iCloud: the cloud has them.
+/// What an older build kept in Caches moves over once.
+enum KeptDir {
+    static func url(_ name: String) -> URL {
+        let fm = FileManager.default
+        var d = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(name, isDirectory: true)
+        if !fm.fileExists(atPath: d.path) {
+            try? fm.createDirectory(at: d.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let old = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name, isDirectory: true)
+            if (try? fm.moveItem(at: old, to: d)) == nil { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
+            var v = URLResourceValues(); v.isExcludedFromBackup = true; try? d.setResourceValues(v)
+        }
+        return d
     }
 }

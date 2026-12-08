@@ -639,9 +639,7 @@ final class CoverCache: @unchecked Sendable {
     static let shared = CoverCache()
     private let mem = NSCache<NSString, UIImage>()
     private let dir: URL = {
-        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("covers", isDirectory: true)
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d
+        return KeptDir.url("covers")
     }()
     init() { mem.countLimit = 400 }
     static func key(_ u: URL) -> String {

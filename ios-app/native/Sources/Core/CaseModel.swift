@@ -114,7 +114,7 @@ import GLTFKit2
     /// Drops this item's cases from memory and from the phone, so the next look fetches them again (pull to refresh).
     func forget(_ ref: AlbumRef) {
         for f in [Fmt.cd, .vinyl] { let k = key(ref, f); cache[k] = nil; cache[k + "|made"] = nil; none[k] = nil }
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("cases", isDirectory: true)
+        let dir = KeptDir.url("cases")
         let pre = ref.id.replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression) + "-"
         for n in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where n.hasPrefix(pre) {
             try? FileManager.default.removeItem(at: dir.appendingPathComponent(n))
@@ -217,9 +217,9 @@ import GLTFKit2
 
     private func key(_ ref: AlbumRef, _ f: Fmt) -> String { ref.id + "|" + f.rawValue }
 
-    /// The .glb, kept on the phone (Caches) so it is fetched once. Stale after a week; a new vinyl3d or cd3d stamp fetches it again.
+    /// The .glb, kept on the phone (KeptDir) so it is fetched once. Stale after a week; a new vinyl3d or cd3d stamp fetches it again.
     private static func download(_ ref: AlbumRef, _ f: Fmt) async -> URL? {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("cases", isDirectory: true)
+        let dir = KeptDir.url("cases")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var stamp = ""
         // each saved case's stamp (vinyl3d, cd3d): a new one means the case was sent again, so it is fetched again
@@ -227,25 +227,30 @@ import GLTFKit2
         let name = (ref.id + "-" + f.rawValue + "-" + stamp).replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression) + ".glb"
         let file = dir.appendingPathComponent(name)
         if let a = try? FileManager.default.attributesOfItem(atPath: file.path), let d = a[.modificationDate] as? Date, d > Date().addingTimeInterval(-7 * 86400) { return file }
+        // a week-old case is fetched again, but kept and shown when that fails (offline: owner, Dec 8)
+        // (or, when the stamp is new and not fetched yet, the one kept before it)
+        let pre = (ref.id + "-" + f.rawValue + "-").replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression)
+        let kept: URL? = FileManager.default.fileExists(atPath: file.path) ? file
+            : ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).first { $0.hasPrefix(pre) }.map { dir.appendingPathComponent($0) }
         do {
             let data: Data
             switch ref {
             case .col(let id):
                 let k = (f == .vinyl ? "cd3dv:" : "cd3d:") + id
-                guard let u = await Library.shared.links([k])[k] else { return nil }
+                guard let u = await Library.shared.links([k])[k] else { return kept }
                 let (d, r) = try await URLSession.shared.data(from: u)
-                guard (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+                guard (r as? HTTPURLResponse)?.statusCode == 200 else { return kept }
                 data = d
             case .owned(let o):
-                guard f == .cd else { return nil }
+                guard f == .cd else { return kept }
                 data = try await API.raw("/v1/store/" + (o.release.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? o.release) + "/cd/model")
-            case .folder: return nil
+            case .folder: return kept
             }
             // a .glb starts with "glTF"; anything else (an error page) is not a model
-            guard data.count > 20, data.prefix(4) == Data([0x67, 0x6C, 0x54, 0x46]) else { return nil }
+            guard data.count > 20, data.prefix(4) == Data([0x67, 0x6C, 0x54, 0x46]) else { return kept }
             try data.write(to: file, options: .atomic)
             return file
-        } catch { return nil }
+        } catch { return kept }
     }
 
     /// Reads the .glb into a scene and shrinks its pictures to phone size.

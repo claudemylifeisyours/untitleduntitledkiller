@@ -230,7 +230,7 @@ struct StorageView: View {
             for (k, n) in files(sup.appendingPathComponent("Offline", isDirectory: true)) { m[k, default: 0] += n }
             let kept = files(LocalFiles.dir)
             for (k, n) in kept { m[k, default: 0] += n }
-            let cov = files(fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("covers", isDirectory: true)).reduce(Int64(0)) { $0 + $1.1 }
+            let cov = files(KeptDir.url("covers")).reduce(Int64(0)) { $0 + $1.1 }
             return (m, Set(kept.map(\.0)), cov)
         }.value
         // the kept-here files are named with ':' and '/' as '_' (LocalFiles.name): map them back to song keys
