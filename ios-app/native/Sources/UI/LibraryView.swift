@@ -455,7 +455,7 @@ struct OwnedCard: View {
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
     var body: some View {
-        CardFrame(title: o.title, sub: ["Album", o.artist].filter { !$0.isEmpty }.joined(separator: " · "), detail: o.songs.count == 1 ? "1 song" : "\(o.songs.count) songs", badge: .verified,
+        CardFrame(title: o.title, sub: ["Digital album", o.artist].filter { !$0.isEmpty }.joined(separator: " · "), detail: o.songs.count == 1 ? "1 song" : "\(o.songs.count) songs", badge: .verified,
                   downloaded: !o.songs.isEmpty && o.songs.indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) },
                   playMatch: { $0.release == o.release }, menu: .owned(o),
                   play: { PlayActions.play(owned: o) }) {

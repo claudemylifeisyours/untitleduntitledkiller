@@ -12,6 +12,12 @@ struct AlbumArt3D: View {
         return LinearGradient(colors: [Color(hue: h, saturation: 0.45, brightness: 1), Color(hue: (h + 0.06).truncatingRemainder(dividingBy: 1), saturation: 0.75, brightness: 0.95)],
                               startPoint: .topLeading, endPoint: .bottomTrailing)
     }
+    /// A saved case that a card (or the player) does not use: a CD from an older export with no edge lines, and on a
+    /// Library card any saved vinyl (the sleeve made from the cover stands in).
+    static func skipSaved(_ s: SCNScene, _ f: CaseModels.Fmt, still: Bool, ignoreFlat: Bool) -> Bool {
+        if still && f == .vinyl { return true }
+        return (still || ignoreFlat) && f == .cd && !hasLines(s.rootNode)
+    }
     static func hasLines(_ n: SCNNode) -> Bool {
         var found = false
         n.enumerateHierarchy { x, stop in if x.geometry?.elements.contains(where: { $0.primitiveType == .line }) == true { found = true; stop.pointee = true } }
@@ -77,7 +83,7 @@ struct AlbumArt3D: View {
         let m = still ? CoverPrefs.shared.tile(ref.id) : CoverPrefs.shared.shown(ref.id)
         let f: CaseModels.Fmt = ignoreFlat ? fmt : (m == .cd ? .cd : .vinyl)
         let c = CaseModels.shared
-        _scene = State(initialValue: c.cached(ref, f).flatMap { (still || ignoreFlat) && f == .cd && !Self.hasLines($0.rootNode) ? nil : $0 } ?? c.madeCached(ref, f) ?? (f == .vinyl && !still ? c.cached(ref, .cd) : nil))
+        _scene = State(initialValue: c.cached(ref, f).flatMap { Self.skipSaved($0, f, still: still, ignoreFlat: ignoreFlat) ? nil : $0 } ?? c.madeCached(ref, f) ?? (f == .vinyl && !still ? c.cached(ref, .cd) : nil))
     }
     /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
     /// project loaded its cover again)
@@ -109,14 +115,16 @@ struct AlbumArt3D: View {
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
         .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "")) {
-            let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { (still || ignoreFlat) && shownFmt == .cd && !Self.hasLines($0.rootNode) ? nil : $0 }
+            let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { Self.skipSaved($0, shownFmt, still: still, ignoreFlat: ignoreFlat) ? nil : $0 }
             if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt) { if scene !== c { scene = c }; return }
             scene = nil
             var sc = await CaseModels.shared.scene(ref, shownFmt)
             // a Library card's vinyl: the saved one, or one made from the cover art (owner: no CD in its place; cards show
             // only the front, so a made sleeve is all a card needs)
             if still && shownFmt == .vinyl {
-                if sc == nil { sc = await CaseModels.shared.made(ref, .vinyl, art: art) }
+                // always the made sleeve on a card (owner, Dec 8: saved vinyls showed half a cover pushed to the right,
+                // "whatever the hell this is"): a card shows only the front, and the made one has a known shape
+                sc = await CaseModels.shared.made(ref, .vinyl, art: art) ?? sc
                 scene = sc; return
             }
             // a Library card's CD from an older export (no edge lines): its clear lid takes the frame with it and leaves a grey

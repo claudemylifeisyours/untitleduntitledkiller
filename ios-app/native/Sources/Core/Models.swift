@@ -101,7 +101,7 @@ struct Col: Decodable, Identifiable, Hashable {
     var isLocalAlbum: Bool { mine == true }
     /// The desktop's projKindLabel: Album, EP, Mixtape, Single; a local album says so.
     var kindLabel: String {
-        if isLocalAlbum { return "Digital album" }
+        if isLocalAlbum { return "Local album" }
         switch type { case "album": return "Album"; case "ep": return "EP"; case "mixtape": return "Mixtape"; case "single": return "Single"; default: return "Project" }
     }
     /// "N songs · year" under a Library card (the year it was made).
