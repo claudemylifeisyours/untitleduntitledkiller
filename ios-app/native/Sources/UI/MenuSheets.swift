@@ -144,11 +144,13 @@ struct FolderPicker: View {
     var done: () -> Void
     @EnvironmentObject private var lib: Library
     @Environment(\.dismiss) private var dismiss
+    /// Only like with like, as when dragging cards: project folders for projects, album folders of the same kind for albums.
+    private var kind: String { col.isFolder ? lib.foldKind(col) : (col.isLocalAlbum ? "local" : "project") }
     var body: some View {
         CompassSheet {
             Text("Move \(col.name) to").font(.compass(23, .heavy)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 8)
             MenuGroup(rows: [MenuRow(sym: "folder.badge.plus", title: "New folder") { newFolder() }])
-            MenuGroup(rows: lib.folders.filter { $0.id != col.parent && !Self.within($0.id, col.id, lib) }.map { f in
+            MenuGroup(rows: lib.folders.filter { $0.id != col.parent && lib.foldKind($0) == kind && !Self.within($0.id, col.id, lib) }.map { f in
                 MenuRow(sym: "folder", title: f.name, key: f.id) { send([["op": "moveIntoFolder", "colId": col.id, "folderId": f.id]]) }
             }, divider: false)
         }
@@ -158,7 +160,7 @@ struct FolderPicker: View {
     /// by tapping its name on its page.
     private func newFolder() {
         let id = Edits.newId()
-        let f: [String: Any] = ["id": id, "name": "New folder", "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]
+        let f: [String: Any] = ["id": id, "name": "New folder", "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000), "fold": kind]
         send([["op": "newFolder", "col": f], ["op": "moveIntoFolder", "colId": col.id, "folderId": id]])
     }
     /// A folder can't go into itself or into a folder inside it.
