@@ -115,7 +115,10 @@ struct TrackList: View {
                                 guard held == id else { return }
                                 follow(p)
                             case .cancelled, .failed:
-                                outside = false // cut off (a call, a system gesture): the song never goes to another disc
+                                // cut off (a call, a system gesture): the song never goes to another disc, the other
+                                // disc's gap closes, and no menu opens
+                                if outside { _ = onCarry?(CGPoint(x: -1e6, y: -1e6), 0) }
+                                outside = false; moved = true
                                 drop()
                             default: drop()
                             }

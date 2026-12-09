@@ -75,15 +75,6 @@ import Foundation
     }
     func has(_ key: String) -> Bool { saved.contains(key) }
 
-    /// A song's file already on this iPhone (one just added), kept here so it plays at once without the cloud.
-    func keep(_ key: String, file: URL) {
-        let ext = file.pathExtension.isEmpty ? "m4a" : file.pathExtension.lowercased()
-        let dst = dir.appendingPathComponent(key + "." + ext)
-        try? FileManager.default.removeItem(at: dst)
-        guard (try? FileManager.default.copyItem(at: file, to: dst)) != nil else { return }
-        files[key] = dst
-        saved.insert(key)
-    }
     func save(_ key: String, from url: URL) async throws {
         busy.insert(key); defer { busy.remove(key) }
         let (tmp, resp) = try await URLSession.shared.download(from: url)

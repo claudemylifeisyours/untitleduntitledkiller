@@ -154,6 +154,7 @@ import SwiftUI
             return
         }
         await Edits.flush()
+        let up: [[String: Any]] = Uploading.ops // read now: a song whose change is sent during the load is in one or the other
         do {
             async let libData = API.raw("/v1/cloud/library")
             async let tokData = API.raw("/v1/tokens")
@@ -161,18 +162,20 @@ import SwiftUI
             let (ld0, td) = try await (libData, tokData)
             let ed = await editData
             // decoded away from the main thread: a big library froze scrolling while it was read (owner)
-            let decoded: (CloudLibrary, TokensReply, Data)? = await Task.detached(priority: .userInitiated) {
+            let decoded: (CloudLibrary, TokensReply, Data, Data)? = await Task.detached(priority: .userInitiated) {
                 // Changes made on a phone wait on the server until the computer applies them; they are applied here
                 // too, as the web app does (owner: a deleted folder came back on the next load).
                 // changes still not sent (Outbox) are laid over the fresh library so they stay
-                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + Outbox.ops + Uploading.ops)
+                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + Outbox.ops + up)
                 guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else { return nil }
-                return (l, t, ld)
+                // the copy kept on the phone leaves out songs still uploading, so one that never finished does not linger
+                let kept: Data = up.isEmpty ? ld : Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + Outbox.ops)
+                return (l, t, ld, kept)
             }.value
-            guard let (l, t, ld) = decoded else {
+            guard let (l, t, ld, kept) = decoded else {
                 throw API.Failure(message: "The Compass server sent something this app cannot read.", status: 0)
             }
-            LibraryDiskCache.write(uid, library: ld, tokens: td)
+            LibraryDiskCache.write(uid, library: kept, tokens: td)
             rawLib = ld
             withAnimation(Self.motion) { cloud = l; owned = t.tokens.filter { $0.hold != "removed" } }
             error = nil
@@ -426,23 +429,29 @@ import SwiftUI
     /// A song into a project at once (owner, Dec 9: "it should be instant"): it shows on the tracklist and plays from
     /// this iPhone straight away; its audio goes up behind it, then the change is sent and the project syncs. Returns the
     /// upload, which throws if the audio or the change could not go up (the song then comes off again).
-    func addSongNow(file: URL, title: String, artist: String, dur: Double, to colId: String) async -> Task<Void, Error> {
+    /// `after`: the upload before it; one at a time, so a batch of big files is never all in memory at once.
+    func addSongNow(file: URL, title: String, artist: String, dur: Double, to colId: String, after: Task<Void, Error>? = nil) async -> Task<Void, Error> {
         let id = Edits.newId(), ext = file.pathExtension.lowercased().isEmpty ? "m4a" : file.pathExtension.lowercased()
         let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
         let track: [String: Any] = ["id": id, "title": title, "artist": artist, "ext": ext, "dur": dur, "size": size, "added": Int(Date().timeIntervalSince1970 * 1000)]
         let op: [String: Any] = ["op": "addTrack", "track": track, "colId": colId]
-        Offline.shared.keep(id, file: file)
+        // played from this copy until the cloud has it (not a download: the album never shows as downloaded for it)
+        try? LocalFiles.put(key: id, file: file)
         Uploading.add(op)
         await showHere([op])
         let mime = Self.mime(ext)
         return Task { @MainActor in
+            _ = try? await after?.value
             do {
                 try await API.upload(key: id, file: file, type: mime)
                 try await Edits.send([op])
                 Uploading.remove(id)
+                LocalFiles.remove(id)
             } catch {
+                // the song comes off again: it never reached the cloud
                 Uploading.remove(id)
-                Offline.shared.remove(id)
+                LocalFiles.remove(id)
+                await self.showHere([["op": "removeTrack", "colId": colId, "trackId": id]])
                 throw error
             }
         }

@@ -773,7 +773,7 @@ private struct DiscDrag: ViewModifier {
                         _ = try await lib.addSong(file: f, title: title, artist: c.artistLine, dur: d, to: c.id, reload: false)
                     } else {
                         // on the tracklist at once, playing from this iPhone; the audio goes up behind it (owner, Dec 9)
-                        ups.append(await lib.addSongNow(file: f, title: title, artist: c.artistLine, dur: d, to: c.id))
+                        ups.append(await lib.addSongNow(file: f, title: title, artist: c.artistLine, dur: d, to: c.id, after: ups.last))
                     }
                 } catch { failed += 1 }
             }
