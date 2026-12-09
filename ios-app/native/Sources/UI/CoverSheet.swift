@@ -32,6 +32,8 @@ struct CoverSheet: View {
     @AppStorage(PageLayout.key) private var layout = PageLayout.compass
     private var compact: Bool { layout == PageLayout.compact }
     @State private var lockedAsk = false
+    /// The locked CD or vinyl that was tapped: shown once Switch to Compass has put it back in the window.
+    @State private var lockedItem: Item?
 
     enum Item: Hashable { case cover(String, Double?), store, cd, vinyl }
 
@@ -94,14 +96,17 @@ struct CoverSheet: View {
                 meta(cur).padding(.top, -34).padding(.horizontal, 20)
                 strip(L)
             } else {
-                Text("No cover. Upload one or take a photo.").font(.compass(17)).foregroundStyle(t.ink3)
+                Text(editable ? "No cover. Upload one or take a photo." : "No cover.").font(.compass(17)).foregroundStyle(t.ink3)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 300).padding(.horizontal, 24)
+                if compact { strip(L) } // the locked CD and vinyl still show, so the window is never a dead end
             }
             if let e = error { Text(e).font(.compass(15)).foregroundStyle(t.danger).padding(.top, 8).padding(.horizontal, 24).multilineTextAlignment(.center) }
             Spacer(minLength: 0)
             foot(cur)
         }
         .animation(.spring(duration: 0.3), value: sel)
+        // the layout changed elsewhere while open: the CD and the vinyl left the window, so keep the choice on a cover
+        .onChange(of: compact) { _, c in if c { sel = min(sel, max(items.count - 1, 0)) } }
         .onChange(of: sel) { _, _ in Haptic.tick(); Task { await loadShare() } }
         .task {
             let keys = L.compactMap { (it: Item) -> String? in if case .cover(let id, _) = it { return "art:" + id }; return nil }
@@ -120,7 +125,10 @@ struct CoverSheet: View {
             CoverCamera { img in camera = false; if let img { Task { await upload(img) } } }.ignoresSafeArea()
         }
         .alert("Only available in the Compass layout", isPresented: $lockedAsk) {
-            Button("Switch to Compass") { withAnimation(.spring(duration: 0.35)) { layout = PageLayout.compass } }
+            Button("Switch to Compass") {
+                withAnimation(.spring(duration: 0.35)) { layout = PageLayout.compass }
+                DispatchQueue.main.async { if let it = lockedItem, let k = items.firstIndex(of: it) { sel = k } }
+            }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The CD and the vinyl show on album pages in the Compass layout. Switch to use them.") }
         .confirmationDialog("Delete this cover?", isPresented: $askDelete, titleVisibility: .visible) {
@@ -238,7 +246,7 @@ struct CoverSheet: View {
                     }
                     if compact {
                         ForEach([Item.cd, Item.vinyl], id: \.self) { it in
-                            Button { lockedAsk = true } label: {
+                            Button { lockedItem = it; lockedAsk = true } label: {
                                 thumb(it).frame(width: 64, height: 64)
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     .opacity(0.4)
