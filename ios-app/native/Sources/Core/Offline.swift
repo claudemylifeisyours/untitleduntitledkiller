@@ -14,9 +14,17 @@ import Foundation
         return d
     }()
 
+    /// Each saved song's file by its key, read from the folder once and kept up to date by save and remove, so a song
+    /// starting no longer lists the folder.
+    private var files: [String: URL] = [:]
+
     init() {
         Self.repair(dir)
         saved = Set(((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).map { ($0 as NSString).deletingPathExtension })
+        for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] {
+            let k = f.deletingPathExtension().lastPathComponent
+            if files[k] == nil { files[k] = f }
+        }
     }
 
     /// The audio extensions iOS plays from a file on the phone.
@@ -57,7 +65,11 @@ import Foundation
 
     func file(_ key: String) -> URL? {
         guard saved.contains(key) else { return nil }
-        return ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).first { $0.deletingPathExtension().lastPathComponent == key }
+        if let f = files[key], FileManager.default.fileExists(atPath: f.path) { return f }
+        // not in the index (or gone from the folder): the folder itself, as before
+        let f = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).first { $0.deletingPathExtension().lastPathComponent == key }
+        files[key] = f
+        return f
     }
     func has(_ key: String) -> Bool { saved.contains(key) }
 
@@ -79,7 +91,9 @@ import Foundation
         for old in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where old.deletingPathExtension().lastPathComponent == key {
             try? FileManager.default.removeItem(at: old)
         }
+        files[key] = nil
         try FileManager.default.moveItem(at: tmp, to: dst)
+        files[key] = dst
         saved.insert(key)
     }
     /// The room these songs' files take on this iPhone, in bytes.
@@ -90,7 +104,7 @@ import Foundation
             .filter { want.contains($0.deletingPathExtension().lastPathComponent) }
             .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
     }
-    func remove(_ key: String) { if let f = file(key) { try? FileManager.default.removeItem(at: f) }; saved.remove(key) }
+    func remove(_ key: String) { if let f = file(key) { try? FileManager.default.removeItem(at: f) }; files[key] = nil; saved.remove(key) }
     var bytes: Int64 {
         ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
             .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
