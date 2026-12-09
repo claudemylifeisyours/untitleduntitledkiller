@@ -436,7 +436,8 @@ struct ColCard: View {
                   badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, downloading: ring(tracks), playMatch: { $0.colId == c.id }, menu: .col(c.id),
                   play: { Task { await PlayActions.play(col: c) } }) {
             // the 3D case when it is this project's main cover (its page's 3D key), hovering only (owner)
-            if prefs.tile(AlbumRef.col(c.id).id) != .art {
+            // a project with no cover: AlbumArt3D draws its own gradient (owner, Dec 9)
+            if prefs.tile(AlbumRef.col(c.id).id) != .art || CoverPrefs.noCover(.col(c.id)) {
                 AlbumArt3D(ref: .col(c.id), art: art, still: true).id(prefs.tile(AlbumRef.col(c.id).id)) // a new choice redraws at once
             } else {
                 Cover(url: art, key: c.cover.map { "art:" + $0 })

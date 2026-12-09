@@ -40,7 +40,13 @@ struct AlbumArt3D: View {
     /// Only the disc or record shows (held on the case).
     @State private var soloed = false
     /// A Library card follows the Library's setting (or, when its page says so, the page's choice); a page its own choice.
-    private var mode: CoverPrefs.Mode { _ = prefs.tick; return still ? prefs.tile(ref.id) : prefs.shown(ref.id) }
+    private var mode: CoverPrefs.Mode {
+        _ = prefs.tick
+        // a project with no cover yet shows its art (its own soft gradient) until a cover is set; then it follows the
+        // Library's setting. A pick on its page still shows there (owner, Dec 9)
+        if !ignoreFlat, CoverPrefs.noCover(ref), still || prefs.session[ref.id] == nil { return .art }
+        return still ? prefs.tile(ref.id) : prefs.shown(ref.id)
+    }
     private var flat: Bool { mode == .art }
     /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
     private var shownFmt: CaseModels.Fmt {
@@ -162,6 +168,11 @@ struct AlbumArt3D: View {
     /// The choices made on pages this session.
     @Published private(set) var session: [String: Mode] = [:]
     static func name(_ m: Mode) -> String { m == .art ? "Flat cover" : m.rawValue }
+    /// A project with no cover set yet.
+    static func noCover(_ ref: AlbumRef) -> Bool {
+        guard case .col(let id) = ref, let c = Library.shared.col(id) else { return false }
+        return c.cover == nil && c.covers.isEmpty
+    }
     /// A choice made on a page (the Cover window or its ⋯ Cover row): shown until the app closes, never saved, so every
     /// item follows the Library's setting and none is left different from the rest (owner, Dec 9).
     func pick(_ id: String, _ m: Mode) { session[id] = m; tick += 1 }
