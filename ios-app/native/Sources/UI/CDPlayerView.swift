@@ -59,7 +59,7 @@ struct CDPlayerView: View {
         }
         .foregroundStyle(t.ink)
         .background(t.ground.ignoresSafeArea())
-        .task(id: ref?.id) { await loadScene() }
+        .task(id: (item?.id ?? "") + "|" + (item?.art?.absoluteString ?? "")) { await loadScene() } // per song and cover: every song gets its case
         .modifier(CDPlayerChanges(rev: $rev))
         .onChange(of: p.peaks, initial: true) { _, _ in makeBars() }
         .onChange(of: item?.id) { _, _ in makeBars() }
@@ -103,8 +103,8 @@ struct CDPlayerView: View {
         GeometryReader { g in
             ZStack {
                 if scene == nil {
-                    Group { if item?.art == nil { LogoDisc(color: t.ink2).padding(40) } else { Cover(url: item?.art) } }
-                        .aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 30)
+                    // the case is being made (a moment): never the flat art here, the CD Player shows only a case (owner, Dec 9)
+                    Color.clear.aspectRatio(1, contentMode: .fit).padding(.horizontal, 30)
                 }
                 if let scene {
                     CaseView(scene: scene, recordIn: !shownPlaying, recordSpin: shownPlaying, solo: discOnly,
@@ -190,14 +190,26 @@ struct CDPlayerView: View {
     // MARK: the case
 
     /// The album's saved CD; with none, one made from its cover, given a disc so it still slides out.
+    /// The CD Player's own rule (owner, Dec 9): always a CD case, never the flat art, and no Library or album-page cover
+    /// setting is read or changed. The project's saved CD when there is one; else a case made from the cover; else, for a
+    /// song in no project or with no cover, a case of its own.
     private func loadScene() async {
-        guard let ref else { scene = nil; disc = nil; return }
+        guard let it = item else { scene = nil; disc = nil; return }
         let m = CaseModels.shared
-        // a saved CD from an older export (no edge lines) glitches: the case made from the cover stands in, as in the Music Player
-        let saved: SCNScene? = m.cached(ref, .cd).flatMap { AlbumArt3D.hasLines($0.rootNode) ? $0 : nil }
-        if let s = saved ?? m.madeCached(ref, .cd, art: item?.art).map({ Self.withDisc($0, key: ref.id, art: item?.art) }) { if scene !== s { scene = s } }
-        if let s = await m.scene(ref, .cd), AlbumArt3D.hasLines(s.rootNode) { scene = s; return }
-        if let s = await m.made(ref, .cd, art: item?.art) { scene = Self.withDisc(s, key: ref.id, art: item?.art) }
+        let art: URL? = it.art
+        let key: String = ref?.id ?? ("song:" + it.id)
+        if let ref {
+            // a saved CD from an older export (no edge lines) glitches: the case made from the cover stands in, as in the Music Player
+            let saved: SCNScene? = m.cached(ref, .cd).flatMap { AlbumArt3D.hasLines($0.rootNode) ? $0 : nil }
+            if let s = saved ?? m.madeCached(ref, .cd, art: art).map({ Self.withDisc($0, key: key, art: art) }) { if scene !== s { scene = s } }
+            if let s = await m.scene(ref, .cd), AlbumArt3D.hasLines(s.rootNode) { scene = s; return }
+            if let s = await m.made(ref, .cd, art: art) { scene = Self.withDisc(s, key: key, art: art); return }
+        }
+        guard item?.id == it.id else { return } // the song changed while this loaded
+        let titles: [String] = [it.title]
+        let s = await m.playerCase(key: key, art: art, titles: titles)
+        guard item?.id == it.id else { return }
+        scene = Self.withDisc(s, key: key, art: art)
     }
 
     private static var discCache: [String: SCNScene] = [:]
@@ -207,10 +219,10 @@ struct CDPlayerView: View {
         let key = key + "|" + (art.map { CoverCache.key($0) } ?? "") // a new cover makes a new disc
         if let c = discCache[key] { return c }
         let img: UIImage? = art.flatMap { CoverCache.shared.memory(CoverCache.key($0)) }
-        guard let img else { return s } // no cover in memory yet: the case alone this time
         let out = SCNScene(), root = s.rootNode.clone()
         let g = SCNCylinder(radius: 0.58, height: 0.012)
-        let face = SCNMaterial(); face.diffuse.contents = img; face.lightingModel = .constant
+        // no cover yet (or none at all): a plain silver disc, so the disc still slides out and spins
+        let face = SCNMaterial(); face.diffuse.contents = img ?? UIColor(white: 0.78, alpha: 1); face.lightingModel = .constant
         let edge = SCNMaterial(); edge.diffuse.contents = UIColor(white: 0.85, alpha: 1)
         g.materials = [edge, face, edge]
         let d = SCNNode(geometry: g); d.name = "Record"
@@ -223,7 +235,7 @@ struct CDPlayerView: View {
         root.addChildNode(d)
         out.rootNode.addChildNode(root)
         if discCache.count >= 6 { discCache.removeAll() }
-        discCache[key] = out
+        if img != nil || art == nil { discCache[key] = out } // a silver stand-in is not kept: the cover's disc replaces it
         return out
     }
 }

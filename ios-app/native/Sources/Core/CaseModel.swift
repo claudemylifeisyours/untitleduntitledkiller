@@ -114,6 +114,40 @@ import GLTFKit2
         cache[k] = s; madeArt[k] = ck; touch(k)
         return s
     }
+    /// The CD Player's own case (owner, Dec 9: the CD Player always shows a CD case, whatever the Library's settings):
+    /// for any song, in a project or not, with or without a cover. The cover when it can be had, else a soft gradient of
+    /// the song's own. Never nil, and touches no setting.
+    func playerCase(key: String, art: URL?, titles: [String]) async -> SCNScene {
+        let ck: String = art.map { CoverCache.key($0) } ?? ""
+        let k: String = key + "|player"
+        if let s = cache[k], madeArt[k] == ck { return s }
+        var img: UIImage? = nil
+        if let u = art {
+            img = CoverCache.shared.memory(ck)
+            if img == nil { img = await CoverCache.shared.disk(ck) }
+            if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
+        }
+        let face: UIImage = img ?? Self.plainFace(key)
+        let back: UIImage = await Self.gradientOffMain(face, titles)
+        let s = Self.jewel(face, back: back)
+        // a stand-in face is not kept, so the cover shows once it arrives
+        if img != nil || art == nil { cache[k] = s; madeArt[k] = ck; touch(k) }
+        return s
+    }
+    /// A cover for a song with none: a soft two-colour gradient from its own name, as a project with no cover shows.
+    private static func plainFace(_ key: String) -> UIImage {
+        let n: Int = key.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+        let h: CGFloat = CGFloat(n % 360) / 360
+        let h2: CGFloat = (h + 0.06).truncatingRemainder(dividingBy: 1)
+        let a = UIColor(hue: h, saturation: 0.45, brightness: 1, alpha: 1)
+        let b = UIColor(hue: h2, saturation: 0.75, brightness: 0.95, alpha: 1)
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: f).image { ctx in
+            let colors: [CGColor] = [a.cgColor, b.cgColor]
+            guard let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) else { return }
+            ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 512, y: 512), options: [])
+        }
+    }
     func madeCached(_ ref: AlbumRef, _ f: Fmt, art: URL?) -> SCNScene? {
         let k = key(ref, f) + "|made"
         guard let s = cache[k], let u = art, madeArt[k] == CoverCache.key(u) else { return nil }
