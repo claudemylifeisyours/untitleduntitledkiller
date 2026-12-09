@@ -861,8 +861,9 @@ enum ShareMemo {
 }
 
 /// Hold to export (owner, Dec 9): a long press on a Share key, outside the share window. A song: its audio file, made
-/// as Export makes it, straight to iOS's share window. A project: the release zip (hook below). A tap still opens the
-/// share window: the key's action goes through `ShareHold.tap`, which lets the tap that ends a hold go.
+/// as Export makes it, straight to iOS's share window. A project: its release zip (ReleaseZip), deleted again when the
+/// share window closes. A tap still opens the share window: the key's action goes through `ShareHold.tap`, which lets
+/// the tap that ends a hold go.
 enum ShareHold {
     /// A hold just fired: the tap that ends it does not open the share window too.
     @MainActor static var swallow = false
@@ -871,9 +872,9 @@ enum ShareHold {
         if swallow { swallow = false; return }
         open()
     }
-    /// A project's hold. The release zip waits on its contents being confirmed (owner, Dec 9).
-    @MainActor static func project(_ c: Col) {
-        Uploads.shared.say("The release zip is coming soon.")
+    /// A project's hold: the release zip, as the desktop's export for release makes it.
+    @MainActor static func project(_ c: Col, progress: @escaping (Double, String) -> Void) async throws -> URL {
+        try await ReleaseZip.make(c, progress: progress)
     }
 }
 
@@ -891,6 +892,8 @@ private struct ShareHoldKey: ViewModifier {
     @GestureState private var down = false
     @State private var making = false
     @State private var file: URL?
+    @State private var part: Double?      // the release zip's progress, 0...1 (nil: a song, the ring only turns)
+    @State private var zip: URL?          // the release zip, deleted when the share window closes
     @Environment(\.theme) private var t
 
     func body(content: Content) -> some View {
@@ -901,7 +904,7 @@ private struct ShareHoldKey: ViewModifier {
                 if d { ShareHold.swallow = false }
                 pressing?(d)
             }
-            .sheet(item: $file) { u in ShareSheet(items: [u]) }
+            .sheet(item: $file, onDismiss: cleanUp) { u in ShareSheet(items: [u]) }
     }
 
     private var hold: some Gesture {
@@ -910,16 +913,24 @@ private struct ShareHoldKey: ViewModifier {
             .onEnded { _ in fire() }
     }
 
-    /// A ring turning round the key while the file is made.
+    /// A ring round the key while the file is made: turning for a song, filling for a release zip.
     private var ring: some View {
         TimelineView(.animation) { ctx in arc(ctx.date) }
             .padding(-3).allowsHitTesting(false).accessibilityHidden(true)
     }
     private func arc(_ d: Date) -> some View {
         let turn: Double = d.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360
-        return Circle().trim(from: 0, to: 0.3)
+        let to: CGFloat = part.map { CGFloat(max(0.04, min(1, $0))) } ?? 0.3
+        let angle: Double = part == nil ? turn : -90
+        return Circle().trim(from: 0, to: to)
             .stroke(t.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-            .rotationEffect(.degrees(turn))
+            .rotationEffect(.degrees(angle))
+    }
+    private func cleanUp() {
+        guard let z = zip else { return }
+        zip = nil
+        let dir = z.deletingLastPathComponent()
+        try? FileManager.default.removeItem(at: dir.lastPathComponent.hasPrefix("release-") ? dir : z)
     }
 
     private func fire() {
@@ -934,9 +945,24 @@ private struct ShareHoldKey: ViewModifier {
                 if let u { file = u } else { Uploads.shared.say("\(tr.title.isEmpty ? "Untitled" : tr.title) could not be exported. Download it to this iPhone to export it offline.") }
             }
         } else if let c = col {
+            guard !making else { return }
             ShareHold.swallow = true
             Haptic.hold()
-            ShareHold.project(c)
+            making = true; part = 0
+            Task { @MainActor in
+                var said = ""
+                do {
+                    let u = try await ShareHold.project(c) { p, line in
+                        part = p
+                        if line != said { said = line; Uploads.shared.say(line) }
+                    }
+                    making = false; part = nil
+                    zip = u; file = u
+                } catch {
+                    making = false; part = nil
+                    Uploads.shared.say(FeedAPI.message(error, fallback: "The release zip could not be made. Please try again."))
+                }
+            }
         }
     }
 }
