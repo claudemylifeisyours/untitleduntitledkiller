@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// A project, a local album or a digital album, as the Library and the album page see it.
 enum AlbumRef: Hashable, Identifiable {
@@ -498,10 +499,22 @@ struct PlayingNow: ViewModifier {
                 let m = q.indices.contains(i) && (match?(q[i]) ?? false)
                 if m != mine { withAnimation(.spring(duration: 0.25)) { mine = m } }
             }
-            .onReceive(Player.shared.$playing) { p in
+            .onReceive(PlayKeyState.shown) { p in
                 if p != playing { withAnimation(.spring(duration: 0.25)) { playing = p } }
             }
     }
+}
+/// What the play keys show. Playing shows at once; stopped only after 0.35 s, because the player reads as stopped for a
+/// moment while it moves to the next song, and the key flashed Play between songs (owner, Dec 9).
+@MainActor enum PlayKeyState {
+    static let shown: AnyPublisher<Bool, Never> = Player.shared.$playing
+        .map { (p: Bool) -> AnyPublisher<Bool, Never> in
+            if p { return Just(true).eraseToAnyPublisher() }
+            return Just(false).delay(for: .milliseconds(350), scheduler: RunLoop.main).eraseToAnyPublisher()
+        }
+        .switchToLatest()
+        .removeDuplicates()
+        .eraseToAnyPublisher()
 }
 extension View {
     func playingNow(_ match: ((QueueItem) -> Bool)?, mine: Binding<Bool>, playing: Binding<Bool>) -> some View {

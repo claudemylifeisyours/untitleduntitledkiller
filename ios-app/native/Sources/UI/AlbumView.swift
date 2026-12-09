@@ -316,7 +316,8 @@ struct AlbumView: View {
     private func iconSize(_ s: CGFloat) -> CGFloat { s >= 48 ? 18 : 15 }
     /// Compass's 48-point keys sit solid as over artwork (as before); Compact's sit on the page.
     private func keyStyle(_ s: CGFloat) -> KeyStyle { s >= 48 ? .roundOnArt(s) : .round(s) }
-    private func playOrPause() { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } }
+    // the key changes at once on a tap; the player's own word reaches it a moment later (PlayKeyState)
+    private func playOrPause() { if mine { playingNow.toggle(); Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } }
     private func shuffleKey(_ s: CGFloat) -> some View {
         Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: iconSize(s), weight: .bold)) }
             .buttonStyle(keyStyle(s)).accessibilityLabel("Shuffle")
