@@ -65,6 +65,8 @@ async function checkout(req, env, user, x) {
     f.set('metadata[kind]', 'app'); if (!a.stripe_customer) f.set('customer_creation', 'always');
     if (taxOn(env)) f.set('automatic_tax[enabled]', 'true');
   } else {
+    /* one active Stripe subscription per account (GM, Dec 9): a second subscription Checkout would double-bill. Switching plans goes through the Billing Portal. Admin comps (no Stripe sub) can still convert to paid. */
+    if (a.sub_source === 'stripe' && a.sub_id && a.sub_status && a.sub_status !== 'canceled') return fail(409, 'You already have an active plan. Use Manage plan to switch or cancel it.');
     const plan = String(b.plan || ''); const def = PLANS[plan];
     if (!def || !def.lk || !def.lk.monthly) return fail(400, 'That plan can’t be bought here yet.');
     const lk = interval === 'year' ? def.lk.yearly : def.lk.monthly;

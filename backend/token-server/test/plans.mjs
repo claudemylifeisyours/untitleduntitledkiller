@@ -92,6 +92,11 @@ const caller = mf => async (path, { as, body, method, headers } = {}) => { const
     ok('checkout: returns a Stripe URL, looks the price up by lookup_key, subscription mode, uid in metadata, billing address required', r.s === 200 && /checkout\.stripe\.com/.test(r.j.url) && priceReq.query.includes('artist_pro_monthly') && f.get('mode') === 'subscription' && f.get('metadata[uid]') === buyer && f.get('metadata[plan]') === 'artist_pro' && f.get('billing_address_collection') === 'required'); }
   ok('checkout: no automatic_tax while STRIPE_TAX is off', !new URLSearchParams(sent.find(s => s.path === 'checkout/sessions').body).has('automatic_tax[enabled]'));
   ok('checkout: a plan with no Stripe price is refused', (await call('/v1/billing/checkout', { as: buyer + ':b@example.com', body: { plan: 'label', interval: 'month' } })).s === 400);
+  // --- one active subscription per account: a second subscription Checkout is refused (no double-billing) ---
+  await db.prepare('UPDATE cloud_users SET sub_source = ?, sub_id = ?, sub_status = ? WHERE uid = ?').bind('stripe', 'sub_live', 'active', buyer).run();
+  ok('checkout: a second subscription is refused while one is active (points to Manage plan)', (await call('/v1/billing/checkout', { as: buyer + ':b@example.com', body: { plan: 'artist_pro', interval: 'month' } })).s === 409);
+  ok('checkout: the one-time app purchase is still allowed while subscribed', (await call('/v1/billing/checkout', { as: buyer + ':b@example.com', body: { interval: 'app' } })).s === 200);
+  await db.prepare('UPDATE cloud_users SET sub_source = NULL, sub_id = NULL, sub_status = NULL WHERE uid = ?').bind(buyer).run();
 
   // --- the webhook applies the plan immediately ---
   const end = Math.floor((Date.now() + 30 * 864e5) / 1000);
