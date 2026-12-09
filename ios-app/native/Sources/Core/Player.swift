@@ -306,7 +306,8 @@ struct QueueItem: Identifiable, Equatable {
         guard queue.indices.contains(p.index) else { return }
         let it = queue[p.index]
         index = p.index; time = 0; duration = 0; error = nil
-        peaks = Self.peakCache[it.id] ?? Self.storedPeaks(it.id) ?? Self.standIn(it.id)
+        peaks = Self.peakCache[it.id] ?? Self.standIn(it.id)
+        if Self.peakCache[it.id] == nil { loadStoredPeaks(it.id) }
         if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }
         nowPlaying(); loadArt(it); warmNext(); refreshPreload()
     }
@@ -334,7 +335,12 @@ struct QueueItem: Identifiable, Equatable {
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
                 // the waveform reads the file, so only a song already on the phone: downloading a streamed song a second
                 // time for it took the bandwidth the song itself needed, and playback stalled (owner)
-                if let p = Self.peakCache[it.id] ?? Self.storedPeaks(it.id) { peaks = p; Self.peakCache[it.id] = p }
+                let cached: [Float]? = Self.peakCache[it.id]
+                let id = it.id
+                var stored: [Float]? = nil
+                if cached == nil { stored = await Self.readStoredPeaks(id) }
+                guard current?.id == it.id else { return }
+                if let p = cached ?? stored { peaks = p; Self.peakCache[it.id] = p }
                 else if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, for: it.id) } }
                 else {
                     // a streamed song gets its waveform too (owner: "fix wave form it's flat"). The second download waits so
@@ -443,10 +449,20 @@ struct QueueItem: Identifiable, Equatable {
     /// Waveforms already made this session, so a song played again shows its waveform at once.
     private static var peakCache: [String: [Float]] = [:]
     /// Waveforms are kept on the phone (Caches), so a song played before shows its waveform at once after a relaunch.
-    nonisolated private static var peakDir: URL {
-        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("peaks", isDirectory: true)
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d
+    /// The folder is made once (playerPeakDir below).
+    nonisolated private static var peakDir: URL { playerPeakDir }
+    /// The stored waveform, read off the main thread.
+    private static func readStoredPeaks(_ id: String) async -> [Float]? {
+        let t = Task.detached(priority: .userInitiated) { () -> [Float]? in Player.storedPeaks(id) }
+        return await t.value
+    }
+    /// A song that came in behind: its stored waveform replaces the stand-in when read.
+    private func loadStoredPeaks(_ id: String) {
+        Task {
+            guard let p = await Self.readStoredPeaks(id) else { return }
+            Self.peakCache[id] = p
+            if self.current?.id == id { self.peaks = p }
+        }
     }
     nonisolated private static func peakFile(_ id: String) -> URL {
         peakDir.appendingPathComponent((id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? String(id.hashValue)) + "-1600").appendingPathExtension("bin")
@@ -495,6 +511,13 @@ struct QueueItem: Identifiable, Equatable {
             if let e = e as? MPChangePlaybackPositionCommandEvent { MainActor.assumeIsolated { self?.seek(e.positionTime) } }; return .success }
     }
 }
+
+/// The folder the waveforms are kept in, made once.
+private let playerPeakDir: URL = {
+    let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("peaks", isDirectory: true)
+    try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+    return d
+}()
 
 /// Peak levels of an audio file (for the waveform strips).
 enum Waveform {
