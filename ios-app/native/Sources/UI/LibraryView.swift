@@ -143,7 +143,7 @@ struct LibraryView: View {
                         }
                         // hold and let go: the small menu next to the card (owner: "context should display like this")
                         .popover(isPresented: Binding(get: { quickRef == item.ref }, set: { if !$0 { quickRef = nil } })) {
-                            QuickMenuList(sections: QuickMenu.sections(item.ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: item.ref) },
+                            QuickMenuList(sections: QuickMenu.sections(item.ref, lib: lib, download: true) { k in ask = QuickAsk(kind: k, ref: item.ref) },
                                           close: { quickRef = nil })
                                 .presentationCompactAdaptation(.popover)
                         }
@@ -331,6 +331,8 @@ struct CardFrame<Art: View>: View {
     var onThisPhone = false
     var badge: CardBadge? = nil
     var downloaded = false
+    /// While the whole album downloads: how much is on this iPhone, 0 to 1 (a ring around the play key; owner, Dec 9).
+    var downloading: Double? = nil
     /// Whether a song in the queue is from this card (its key then shows pause while it plays).
     var playMatch: ((QueueItem) -> Bool)? = nil
     /// The card's ⋯ menu (the project's or album's options).
@@ -356,7 +358,7 @@ struct CardFrame<Art: View>: View {
             HStack(spacing: 12) {
                 Color.clear.frame(width: 64, height: 64).overlay { art }.clipShape(RoundedRectangle(cornerRadius: 8))
                 lines
-                CardPlayKey(match: playMatch, play: play).scaleEffect(0.8)
+                CardPlayKey(match: playMatch, play: play, ring: downloading).scaleEffect(0.8)
                 if let menu { AlbumMenuButton(ref: menu) }
             }
             .contentShape(Rectangle())
@@ -365,7 +367,7 @@ struct CardFrame<Art: View>: View {
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { art }.clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(alignment: .bottomTrailing) {
-                    CardPlayKey(match: playMatch, play: play)
+                    CardPlayKey(match: playMatch, play: play, ring: downloading)
                 }
             HStack(alignment: .top, spacing: 4) {
                 lines
@@ -431,7 +433,7 @@ struct ColCard: View {
         let saved: Bool = !lib.guest && !tracks.isEmpty && tracks.allSatisfy { offline.has($0.fileKey) }
         CardFrame(title: c.name, sub: [c.kindLabel, c.artistLine].filter { !$0.isEmpty }.joined(separator: " · "), detail: c.countLine(tracks.count),
                   onComputerOnly: !c.tracks.isEmpty && tracks.isEmpty, onThisPhone: onPhone,
-                  badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, playMatch: { $0.colId == c.id }, menu: .col(c.id),
+                  badge: ITunesMarks.isITunes(c.id) ? .itunes : nil, downloaded: saved, downloading: ring(tracks), playMatch: { $0.colId == c.id }, menu: .col(c.id),
                   play: { Task { await PlayActions.play(col: c) } }) {
             // the 3D case when it is this project's main cover (its page's 3D key), hovering only (owner)
             if prefs.tile(AlbumRef.col(c.id).id) != .art {
@@ -442,6 +444,12 @@ struct ColCard: View {
         }
         .task(id: c.cover) { art = await lib.coverURL(c) }
     }
+    /// While the project downloads whole: the share of its songs on this iPhone.
+    private func ring(_ tracks: [Track]) -> Double? {
+        guard offline.albums.contains(AlbumRef.col(c.id).id), !tracks.isEmpty else { return nil }
+        let done: Int = tracks.filter { offline.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) }.count
+        return Double(done) / Double(tracks.count)
+    }
 }
 
 enum CardBadge { case verified, itunes }
@@ -451,6 +459,8 @@ enum CardBadge { case verified, itunes }
 struct CardPlayKey: View {
     var match: ((QueueItem) -> Bool)?
     var play: () -> Void
+    /// The album downloading: how much is done, drawn as a ring around the key.
+    var ring: Double? = nil
     @State private var mine = false
     @State private var playing = false
     private var on: Bool { mine && playing }
@@ -459,7 +469,18 @@ struct CardPlayKey: View {
             Image(systemName: on ? "pause.fill" : "play.fill").font(.system(size: 18)).offset(x: on ? 0 : 1.5)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(.roundOnArt(40)).padding(8).accessibilityLabel(on ? "Pause" : "Play")
+        .buttonStyle(.roundOnArt(40))
+        .overlay {
+            if let f = ring {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.25), lineWidth: 3)
+                    Circle().trim(from: 0, to: max(0.04, f)).stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                }
+                .frame(width: 48, height: 48).allowsHitTesting(false)
+                .animation(.easeOut(duration: 0.4), value: f)
+            }
+        }
+        .padding(8).accessibilityLabel(on ? "Pause" : "Play").accessibilityValue(ring.map { "Downloading, \(Int($0 * 100)) percent" } ?? "")
         .playingNow(match, mine: $mine, playing: $playing)
     }
 }
@@ -492,9 +513,16 @@ struct OwnedCard: View {
     var o: Owned
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
+    /// While the album downloads whole: the share of its songs on this iPhone.
+    private var ring: Double? {
+        guard offline.albums.contains(AlbumRef.owned(o).id), !o.songs.isEmpty else { return nil }
+        let done: Int = o.songs.indices.filter { offline.has(Offline.ownedKey(o, n: $0)) }.count
+        return Double(done) / Double(o.songs.count)
+    }
     var body: some View {
         CardFrame(title: o.title, sub: ["Digital album", o.artist].filter { !$0.isEmpty }.joined(separator: " · "), detail: o.songs.count == 1 ? "1 song" : "\(o.songs.count) songs", badge: .verified,
                   downloaded: !o.songs.isEmpty && o.songs.indices.allSatisfy { offline.has(Offline.ownedKey(o, n: $0)) },
+                  downloading: ring,
                   playMatch: { $0.release == o.release }, menu: .owned(o),
                   play: { PlayActions.play(owned: o) }) {
                     // the 3D case when it is this album's main cover, hovering only (owner)

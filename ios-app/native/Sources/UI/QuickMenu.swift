@@ -22,7 +22,8 @@ struct QuickAsk: Identifiable {
 
 @MainActor enum QuickMenu {
     /// The menu in sections (a line between each), as on the phone web app.
-    static func sections(_ ref: AlbumRef, lib: Library, ask: @escaping (QuickAsk.Kind) -> Void) -> [[QuickItem]] {
+    /// `download`: the Library page's held cards also offer Download (owner, Dec 9: on that page only).
+    static func sections(_ ref: AlbumRef, lib: Library, download: Bool = false, ask: @escaping (QuickAsk.Kind) -> Void) -> [[QuickItem]] {
         let more = QuickItem(title: "More options", sym: "ellipsis.circle") { ask(.full) }
         switch ref {
         case .folder(let id):
@@ -37,11 +38,12 @@ struct QuickAsk: Identifiable {
             ], [more], [QuickItem(title: "Ungroup", sym: "folder.badge.minus") {
                 Task { await lib.apply(["op": "disbandFolder", "folderId": id]) } }]]
         case .owned(let o):
-            return [[
+            let dl: [QuickItem] = download && AlbumDownload.needed(o) ? [QuickItem(title: "Download", sym: "arrow.down.circle") { AlbumDownload.owned(o) }] : []
+            return [dl, [
                 QuickItem(title: "Play", sym: "play.fill") { PlayActions.play(owned: o) },
                 QuickItem(title: "Shuffle", sym: "shuffle") { PlayActions.play(owned: o, shuffle: true) },
                 QuickItem(title: "Add to queue", sym: "text.badge.plus") { Player.shared.addToQueue(PlayActions.items(owned: o)) },
-            ], [more]]
+            ], [more]].filter { !$0.isEmpty }
         case .col(let id):
             guard let c = lib.col(id) else { return [] }
             let noun = c.isLocalAlbum ? "album" : "project"
@@ -51,6 +53,8 @@ struct QuickAsk: Identifiable {
                 // no Post to feed: Feed is not out yet (owner, Dec 8: simpler)
                 share = [QuickItem(title: "Share \(noun)", sym: "link", off: c.isLocalAlbum && c.verified) { ask(.share) }]
             }
+            // under Share (owner, Dec 9)
+            if download && AlbumDownload.needed(c) { share.append(QuickItem(title: "Download", sym: "arrow.down.circle") { AlbumDownload.col(c) }) }
             var manage = [
                 QuickItem(title: "Add to queue", sym: "text.badge.plus") { Task { Player.shared.addToQueue(await PlayActions.items(col: c)) } },
                 QuickItem(title: c.pinned == true ? "Unpin \(noun)" : "Pin \(noun)", sym: c.pinned == true ? "pin.slash" : "pin") {

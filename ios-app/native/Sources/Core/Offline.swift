@@ -6,6 +6,8 @@ import Foundation
     static let shared = Offline()
     @Published private(set) var saved: Set<String> = []
     @Published private(set) var busy: Set<String> = []
+    /// Albums and projects being downloaded whole (AlbumRef ids): their card's play key shows a ring (owner, Dec 9).
+    @Published var albums: Set<String> = []
 
     private let dir: URL = {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Offline", isDirectory: true)

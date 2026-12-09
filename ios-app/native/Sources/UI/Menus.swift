@@ -711,45 +711,9 @@ extension AlbumMenu {
         if lib.guest || here { return [] }
         return [MenuRow(sym: "arrow.down.circle", title: "Download") { download(col: c) }]
     }
-    /// The menu closes at once and the download goes on behind it, with word on the island when it starts and ends
-    /// (shared objects inside the task: the menu is gone by then).
-    func download(col c: Col) {
-        let name = c.name
-        dismiss()
-        Uploads.shared.say("Downloading \(name)…")
-        Task { @MainActor in
-            let library = Library.shared, off = Offline.shared
-            let tracks = library.tracks(of: c)
-            let L = await PlayActions.items(col: c)
-            var failed = false
-            // a song already on this iPhone (kept, not only saved for offline) is not downloaded again, as on the album page
-            for (tr, it) in zip(tracks, L) where !off.has(tr.fileKey) && !LocalMigration.isOnThisPhone(tr.fileKey) {
-                do {
-                    let u = try await it.resolve()
-                    try await off.save(tr.fileKey, from: u)
-                } catch { failed = true }
-            }
-            Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
-        }
-    }
-    func download(owned o: Owned) {
-        let name = o.title, L = PlayActions.items(owned: o)
-        dismiss()
-        Uploads.shared.say("Downloading \(name)…")
-        Task { @MainActor in
-            let off = Offline.shared
-            var failed = false
-            for (i, it) in L.enumerated() {
-                let k = Offline.ownedKey(o, n: i)
-                if off.has(k) { continue }
-                do {
-                    let u = try await it.resolve()
-                    try await off.save(k, from: u)
-                } catch { failed = true }
-            }
-            Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
-        }
-    }
+    /// The menu closes at once and the download goes on behind it (AlbumDownload).
+    func download(col c: Col) { dismiss(); AlbumDownload.col(c) }
+    func download(owned o: Owned) { dismiss(); AlbumDownload.owned(o) }
     /// A project of your own (not an album, a folder, a collab, an archived project or Converted by Compass).
     static func canPublish(_ c: Col) -> Bool { !c.isLocalAlbum && !c.isFolder && c.co == nil && c.archived != true && c.name != Library.convertedName }
     func publish(_ c: Col) {
@@ -880,5 +844,61 @@ extension View {
                 }
             }
         } message: { Text("It leaves every project and Undesignated, with all its versions. On your computer it goes to Recently deleted.") }
+    }
+}
+
+/// A whole album or project to this iPhone, from its ⋯ menu or its held card's menu, with word on the island when it
+/// starts and ends. The card's play key shows a ring while it runs (Offline.albums).
+@MainActor enum AlbumDownload {
+    /// Whether a song of it is not on this iPhone yet (never without an account).
+    static func needed(_ c: Col) -> Bool {
+        let lib = Library.shared, off = Offline.shared
+        if lib.guest { return false }
+        let songs: [Track] = lib.tracks(of: c)
+        return !songs.allSatisfy { off.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) }
+    }
+    static func needed(_ o: Owned) -> Bool {
+        let off = Offline.shared
+        return !Library.shared.guest && !o.songs.indices.allSatisfy { off.has(Offline.ownedKey(o, n: $0)) }
+    }
+    static func col(_ c: Col) {
+        let name = c.name, rid = AlbumRef.col(c.id).id, off = Offline.shared
+        if off.albums.contains(rid) { return }
+        off.albums.insert(rid)
+        Uploads.shared.say("Downloading \(name)…")
+        Task { @MainActor in
+            let library = Library.shared
+            let tracks = library.tracks(of: c)
+            let L = await PlayActions.items(col: c)
+            var failed = false
+            // a song already on this iPhone (kept, not only saved for offline) is not downloaded again, as on the album page
+            for (tr, it) in zip(tracks, L) where !off.has(tr.fileKey) && !LocalMigration.isOnThisPhone(tr.fileKey) {
+                do {
+                    let u = try await it.resolve()
+                    try await off.save(tr.fileKey, from: u)
+                } catch { failed = true }
+            }
+            off.albums.remove(rid)
+            Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
+        }
+    }
+    static func owned(_ o: Owned) {
+        let name = o.title, L = PlayActions.items(owned: o), rid = AlbumRef.owned(o).id, off = Offline.shared
+        if off.albums.contains(rid) { return }
+        off.albums.insert(rid)
+        Uploads.shared.say("Downloading \(name)…")
+        Task { @MainActor in
+            var failed = false
+            for (i, it) in L.enumerated() {
+                let k = Offline.ownedKey(o, n: i)
+                if off.has(k) { continue }
+                do {
+                    let u = try await it.resolve()
+                    try await off.save(k, from: u)
+                } catch { failed = true }
+            }
+            off.albums.remove(rid)
+            Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
+        }
     }
 }
