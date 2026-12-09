@@ -3,6 +3,18 @@ name = "compass-tokens"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 
+# Custom domains (owner, 2026-12-09): the app on compassmusicplayer.com, the converter on compassconverter.com.
+# index.js serves the converter for any *.compassconverter.com host and the app for everything else.
+# custom_domain = true makes wrangler create the Custom Domain + DNS on deploy; the zones are in the same account.
+# (Deploys are gated during Alexis — the owner can instead add these as Custom Domains on the compass-tokens worker
+#  in the Cloudflare dashboard to go live without a deploy.)
+routes = [
+  { pattern = "compassmusicplayer.com", custom_domain = true },
+  { pattern = "www.compassmusicplayer.com", custom_domain = true },
+  { pattern = "compassconverter.com", custom_domain = true },
+  { pattern = "www.compassconverter.com", custom_domain = true }
+]
+
 [vars]
 FIREBASE_PROJECT = "compass-b7b11"
 ADMIN_EMAILS = "sxteenways@gmail.com"
