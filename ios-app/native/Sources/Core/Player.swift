@@ -78,6 +78,12 @@ struct QueueItem: Identifiable, Equatable {
     /// Songs in a row that could not start: with Repeat all and nothing playable (offline) it stops instead of looping.
     private var failRun = 0
     private var endObs: NSObjectProtocol?
+    private var resignObs: NSObjectProtocol?
+    /// After a relaunch: the restored song and where it picks up once play is pressed (owner: the queue and the place
+    /// are kept). Nothing loads, and the audio session is left alone, until then, so other apps' sound is not stopped.
+    private var resumeAt: Double?
+    private var resumeId: String?
+    private static let resumeKey = "player.resume"
     private var order: [Int] = [] { didSet { refreshPreload() } }
     private var artwork: MPMediaItemArtwork?
     private var artKey: String?
@@ -140,7 +146,69 @@ struct QueueItem: Identifiable, Equatable {
         itemSub = av.publisher(for: \.currentItem).receive(on: DispatchQueue.main).sink { [weak self] item in
             MainActor.assumeIsolated { guard let self, let p = self.pre, let item, item === p.item else { return }; self.adopt(p) }
         }
+        // the place is written as the app leaves the screen (each new song writes the queue too)
+        resignObs = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveResume() }
+        }
         remote()
+    }
+
+    // MARK: resume after a relaunch
+
+    /// The queue (songs that can be found again: cloud songs and Store albums), the song and the place.
+    func saveResume() {
+        var rows: [[String: String]] = []
+        var at = -1
+        for (i, q) in queue.enumerated() {
+            var d: [String: String] = [:]
+            if let t = q.trackId { d["t"] = t; if let c = q.colId { d["c"] = c } }
+            else if let r = q.release, let f = q.file { d["r"] = r; d["f"] = f }
+            else { continue }
+            if i == index { at = rows.count }
+            rows.append(d)
+        }
+        guard at >= 0 else { UserDefaults.standard.removeObject(forKey: Self.resumeKey); return }
+        let t: Double = resumeAt ?? liveTime
+        let d: [String: Any] = ["q": rows, "i": at, "t": t, "s": shuffle]
+        UserDefaults.standard.set(d, forKey: Self.resumeKey)
+    }
+    /// Once the library has loaded: last time's queue and song, paused. Play picks up at the same place.
+    func restore(_ lib: Library) async {
+        guard queue.isEmpty, let d = UserDefaults.standard.dictionary(forKey: Self.resumeKey),
+              let rows = d["q"] as? [[String: String]], let at = d["i"] as? Int else { return }
+        var items: [QueueItem] = []
+        var idx = -1
+        var arts: [String: URL] = [:]
+        for (i, r) in rows.enumerated() {
+            var it: QueueItem? = nil
+            if let tid = r["t"], let t = lib.track(tid) {
+                let c: Col? = r["c"].flatMap { lib.col($0) }
+                var a: URL? = nil
+                if let c {
+                    if let known = arts[c.id] { a = known } else {
+                        a = await lib.coverURL(c)
+                        if let got = a { arts[c.id] = got }
+                    }
+                }
+                it = Offline.item(t, in: c, art: a)
+            } else if let rel = r["r"], let f = r["f"], let o = lib.owned.first(where: { $0.release == rel }), let n = o.songs.firstIndex(of: f) {
+                it = Offline.item(o, file: f, n: n)
+            }
+            guard let q = it else { continue }
+            if i == at { idx = items.count }
+            items.append(q)
+        }
+        // something was played meanwhile, or last time's song is gone: nothing to bring back
+        guard queue.isEmpty, idx >= 0 else { return }
+        queue = items
+        shuffle = d["s"] as? Bool ?? false
+        makeOrder(start: idx)
+        index = idx
+        playing = false
+        peaks = Self.peakCache[items[idx].waveKey] ?? Self.standIn(items[idx].id)
+        let t: Double = d["t"] as? Double ?? 0
+        resumeId = items[idx].id
+        resumeAt = t > 1 ? t : nil
     }
 
     // MARK: queue
@@ -219,6 +287,8 @@ struct QueueItem: Identifiable, Equatable {
     func toggle() {
         if Hub.shared.drive(.toggle) { return }
         if current == nil { return }
+        // the song restored after a relaunch (or one that failed to load): play loads it now
+        if av.currentItem == nil, !fetching { load(index); return }
         // still being fetched: the key only says whether it starts when ready (there is no audio to play or pause yet)
         if fetching { holdPlay = playing; if holdPlay { av.pause() }; playing = !holdPlay; nowPlaying(); return } // follows what the key shows; the player is held too (the lock screen may have started it)
         if av.timeControlStatus == .paused { activateSession(); av.play() } else { av.pause() }
@@ -241,6 +311,11 @@ struct QueueItem: Identifiable, Equatable {
         }
     }
     func pause() { if fetching { holdPlay = true }; av.pause(); playing = false; nowPlaying() }
+    /// Play from the lock screen, Control Center or headphones.
+    private func remotePlay() {
+        if current != nil, av.currentItem == nil, !fetching { load(index); return }
+        holdPlay = false; activateSession(); av.play(); playing = true; nowPlaying(); settleCheck()
+    }
     /// Pauses after this many minutes; nil turns the sleep timer off.
     func sleep(after minutes: Double?) {
         sleepTask?.cancel(); sleepTask = nil; sleepAt = nil; sleepAtEnd = false
@@ -386,11 +461,13 @@ struct QueueItem: Identifiable, Equatable {
         guard queue.indices.contains(i) else { return }
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
         let it = queue[i]
+        let from: Double? = resumeId == it.id ? resumeAt : nil
+        resumeAt = nil; resumeId = nil
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
         index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.waveKey] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true; holdPlay = false
         av.pause() // the last song stops now: it kept playing under the new title while the new one loaded (tester, Dec 8)
         // and leaves the player: its time showed under the new title on the clock and the lock screen while the link loaded
-        dropPreload(); av.removeAllItems(); nowPlaying()
+        dropPreload(); av.removeAllItems(); nowPlaying(); saveResume()
         Task {
             do {
                 let w = warmed.removeValue(forKey: it.id).flatMap { Date().timeIntervalSince($0.at) < 600 ? $0 : nil }
@@ -404,6 +481,7 @@ struct QueueItem: Identifiable, Equatable {
                 let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; error = nil; failRun = 0
+                if let from { seek(from) } // the song restored after a relaunch: where it was
                 if holdPlay { holdPlay = false; av.pause(); playing = false } else { av.play(); playing = true; settleCheck() } // paused while it loaded: it waits, ready
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
                 loadPeaks(it, url: url, item: pi)
@@ -594,7 +672,7 @@ struct QueueItem: Identifiable, Equatable {
     }
     private func remote() {
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.holdPlay = false; self?.activateSession(); self?.av.play(); self?.playing = true; self?.nowPlaying(); self?.settleCheck() }; return .success }
+        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.remotePlay() }; return .success }
         c.pauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.pause() }; return .success }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.toggle() }; return .success }
         c.nextTrackCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.next() }; return .success }
