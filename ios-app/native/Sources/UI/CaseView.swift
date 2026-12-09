@@ -335,7 +335,10 @@ struct CaseView: UIViewRepresentable {
             let moved: Bool
             switch (now, lastDisc) {
             case (nil, nil): moved = false
-            case let (a?, b?): moved = abs(a.0.x - b.0.x) + abs(a.0.y - b.0.y) + abs(a.1 - b.1) >= 1
+            case let (a?, b?):
+                // typed step by step: one long sum timed out the compiler
+                let dx: CGFloat = abs(a.0.x - b.0.x), dy: CGFloat = abs(a.0.y - b.0.y), dr: CGFloat = abs(a.1 - b.1)
+                moved = dx + dy + dr >= 1
             default: moved = true
             }
             guard moved else { return }
