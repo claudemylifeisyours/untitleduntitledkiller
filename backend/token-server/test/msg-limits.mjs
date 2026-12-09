@@ -57,7 +57,7 @@ if (chat) {
   ok('link: Range works (the video can seek)', f2.s === 206 && f2.t.length === 100 && f2.h.get('content-range') === `bytes 100-199/${30 * MB}` && f2.t[0] === 100 % 251);
   const f3 = await api(null, lk.j.url + '?dl=1');
   ok('link: ?dl=1 is a download with the file name', f3.s === 200 && /attachment; filename\*=UTF-8''clip\.mp4/.test(f3.h.get('content-disposition') || ''));
-  ok('link: a changed signature gets nothing', (await api(null, lk.j.url.replace(/.$/, c => c === 'A' ? 'B' : 'A'))).s === 403);
+  ok('link: a changed signature gets nothing', (await api(null, lk.j.url.replace(/\.(.)/, (_, c) => '.' + (c === 'A' ? 'B' : 'A')))).s === 403);
   ok('link: a changed body gets nothing', (await api(null, lk.j.url.replace('/rl/', '/rl/x'))).s === 403);
   { const body = btoa(JSON.stringify({ r: ra.j.ref, e: 1 })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); ok('link: one with no valid signature is refused', (await api(null, `/v1/msg/rl/${body}.${'A'.repeat(43)}`)).s === 403); }
   await R2.delete('users/alice/files/clip.mp4');

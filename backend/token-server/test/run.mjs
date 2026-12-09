@@ -506,7 +506,7 @@ ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text())
   ok('signed out cannot make links', (await J('/v1/shares', { method: 'POST', body: { kind: 'track', ref: 't1', items: [item] } })).s === 401);
   { const r = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 't1', title: 'First <Song>', items: [{ ...item, key: 'nope' }] } }); ok('a song that is not in the cloud is refused, with what is missing', r.s === 409 && r.j.missing.join() === 'nope'); }
   ok("someone else's cloud file can't be shared", (await J('/v1/shares', { as: X, method: 'POST', body: { kind: 'track', ref: 't1', items: [item] } })).s === 409);
-  const c1 = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 't1', title: 'First <Song>', artist: 'Owner', cover: 'art:c1', items: [item], skin: 'crystal' } });
+  const c1 = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 't1', title: 'First <Song>', artist: 'Owner', cover: 'art:c1', allowDownload: false, items: [item], skin: 'crystal' } });
   const sh = c1.j.share; ok('owner makes a song link', c1.s === 200 && /^[A-Za-z0-9_-]{10,12}$/.test(sh.id) && sh.url === 'http://x/s/' + sh.id && !sh.allowDownload && !sh.requireAccount && !sh.disabled);
   { const again = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 't1', title: 'First Song v2', items: [{ ...item, w: undefined, title: 'First Song v2' }] } }); ok('asking again returns the same link (and keeps its waveform)', again.j.share.id === sh.id && again.j.existing && again.j.share.items[0].title === 'First Song v2' && again.j.share.items[0].w === item.w); }
   ok('owner looks the link up by song', (await J('/v1/shares?ref=t1&kind=track', { as: O })).j.share.id === sh.id);
@@ -534,7 +534,7 @@ ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text())
     await J('/v1/shares/' + sh.id, { as: O, method: 'PATCH', body: { logo: 'logo:bad' } }); ok('a logo that is not an image never runs as a page', (await req('/s/' + sh.id + '/logo')).headers.get('content-type') === 'application/octet-stream');
     const again = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 't1', title: 'First Song v2', items: [{ ...item, w: undefined, title: 'First Song v2' }] } }); ok('sending the link again without logo keeps it', again.j.share.logoKey === 'logo:bad');
     const off = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 't1', title: 'First Song v2', logo: null, items: [{ ...item, w: undefined, title: 'First Song v2' }] } }); ok('logo: null removes it', off.j.share.logoKey === null && (await req('/s/' + sh.id + '/logo')).status === 404); }
-  ok('downloads are off by default', (await req('/s/' + sh.id + '/d/0')).status === 403);
+  ok('downloads start off on this link', (await req('/s/' + sh.id + '/d/0')).status === 403);
   ok('owner allows downloads (PUT works like PATCH)', (await J('/v1/shares/' + sh.id, { as: O, method: 'PUT', body: { allowDownload: true } })).j.share.allowDownload === true);
   { const d = await req('/s/' + sh.id + '/d/0'); ok('download comes as a file named after the song', d.status === 200 && /attachment/.test(d.headers.get('content-disposition')) && /First Song v2\.mp3/.test(d.headers.get('content-disposition')) && (await d.text()) === '0123456789');
     ok('meta offers the download', (await J('/s/' + sh.id + '/meta')).j.items[0].dl === '/s/' + sh.id + '/d/0'); }
@@ -628,7 +628,7 @@ ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text())
       ok('links2: the page no longer offers them', !mt2.j.allowDownload && !mt2.j.allowCollab && !mt2.j.allowAdd && !mt2.j.items[0].dl);
       ok('links2: the routes refuse what is off (download, ask, add)', (await req('/s/' + pid + '/d/0')).status === 403 && (await J('/s/' + pid + '/ask', { as: 'zz9:zz@example.com', method: 'POST', body: {} })).s === 403 && (await J('/v1/shares/' + pid + '/add', { as: X, method: 'POST', body: { mode: 'songs' } })).s === 403);
       const dflt = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'project', ref: 'pq', title: 'Defaults', items } });
-      ok('links2: by default a link only plays', !dflt.j.share.allowDownload && !dflt.j.share.allowAdd && !dflt.j.share.allowCollab && !dflt.j.share.requireAccount); }
+      ok('links2: by default a link allows play and download; a bare project is a live album (no copy, so add is off)', dflt.j.share.allowDownload && !dflt.j.share.allowAdd && !dflt.j.share.allowCollab && !dflt.j.share.requireAccount); }
     ok("sel: someone else sees none of them", (await J('/v1/shares?ref=ps&kind=project', { as: X })).j.shares.length === 0); }
   { // add to library (bh-addlib): a visitor copies a shared song or project into their own library, when the link allows it
     const V = 'av1:visitor@example.com', W = 'av2:webonly@example.com', F = 'av3:full@example.com', R2 = await mf.getR2Bucket('FILES');
@@ -636,8 +636,8 @@ ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text())
       { id: 'ta', title: 'Alpha', artist: 'Owner', bpm: 128, key: 'Am', status: 'final', credits: [{ role: 'Producer', name: 'Pat' }], links: [{ path: 'C:\\Music\\alpha.flp' }], linkDef: 0, meta: { genre: 'House' } },
       { id: 'tb', title: 'Beta', artist: 'Owner', status: 'demo' }] };
     await R2.put('users/sh1/library.json', JSON.stringify(lib)); await up('addA', 'AUDIOAAAAA', 'audio/wav'); await up('s:addA', 'MP3', 'audio/mpeg'); await up('addB', 'AUDIOBB', 'audio/mpeg'); await up('daw:ta-0', 'FLPDATA', 'application/octet-stream');
-    const one = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 'ta', title: 'Alpha', artist: 'Owner', cover: 'art:c1', items: [{ id: 'ta', title: 'Alpha', key: 'addA', dur: 100, ext: 'wav' }] } }), sid = one.j.share.id;
-    ok('addlib: off by default', one.j.share.allowAdd === false && (await J('/s/' + sid + '/meta')).j.allowAdd === false);
+    const one = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'track', ref: 'ta', title: 'Alpha', artist: 'Owner', cover: 'art:c1', allowAdd: false, items: [{ id: 'ta', title: 'Alpha', key: 'addA', dur: 100, ext: 'wav' }] } }), sid = one.j.share.id;
+    ok('addlib: starts off on this link', one.j.share.allowAdd === false && (await J('/s/' + sid + '/meta')).j.allowAdd === false);
     ok('addlib: not allowed gives 403', (await J('/v1/shares/' + sid + '/add', { as: V, method: 'POST', body: { mode: 'songs' } })).s === 403);
     ok('addlib: owner turns it on', (await J('/v1/shares/' + sid, { as: O, method: 'PATCH', body: { allowAdd: true } })).j.share.allowAdd === true && (await J('/s/' + sid + '/meta')).j.allowAdd === true);
     ok('addlib: signed out gives 401', (await J('/v1/shares/' + sid + '/add', { method: 'POST', body: { mode: 'songs' } })).s === 401);
@@ -687,7 +687,7 @@ ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text())
     ok('a bad project index is refused', (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'f1', items: [{ id: 'a', title: 'One', key: 'trkA', g: -1 }], folder } })).s === 400);
     { const r = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'f1', title: 'Folder', items, folder: { ...folder, groups: [folder.groups[0], { ...folder.groups[1], cover: 'art:nope' }] } } }); ok('a project cover that is not in the cloud is refused, with what is missing', r.s === 409 && r.j.missing.join() === 'art:nope'); }
     ok("someone else can't share files from your cloud in a folder", (await J('/v1/shares', { as: X, method: 'POST', body: { kind: 'folder', ref: 'f1', items, folder } })).s === 409);
-    const f = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'f1', title: 'My Folder', artist: 'Owner', items, folder } }), fs = f.j.share;
+    const f = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'f1', title: 'My Folder', artist: 'Owner', allowDownload: false, items, folder } }), fs = f.j.share;
     ok('owner shares a folder', f.s === 200 && fs.kind === 'folder' && fs.items.length === 3 && fs.folder.groups.length === 2 && fs.folder.icon.color === '#78bcff' && fs.folder.icon.e === '🔥');
     ok('a folder link is found by folder', (await J('/v1/shares?ref=f1&kind=folder', { as: O })).j.share.id === fs.id && (await J('/v1/shares?ref=f1&kind=project', { as: O })).j.share === null);
     ok('asking again returns the same folder link', (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'f1', title: 'My Folder', items, folder } })).j.share.id === fs.id);

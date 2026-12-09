@@ -20,7 +20,7 @@ const mode = on => call('/v1/admin/tester-mode', { ...A, body: { on } });
 const approve = (uid, okv) => call('/v1/admin/tester', { ...A, body: { uid, ok: okv } });
 
 // default off: a new account is the plain trial, not a tester
-{ const c = await cl('plainuser1'); ok('tester_mode off by default: a new account is the plain trial, not a tester', c.plan === 'trial' && !c.tester && c.apm === undefined); }
+{ const c = await cl('plainuser1'); ok('tester_mode off by default: a new account is the plain trial, not a tester', c.plan === 'trial' && !c.tester && c.apm.enabled === false && c.apm.quotaGb === 0); }
 
 // the app cannot toggle tester_mode or approve; the flags need a boolean
 ok('only an admin can switch tester_mode', (await call('/v1/admin/tester-mode', { as: 'u1:fan@example.com', body: { on: true } })).s === 403);
