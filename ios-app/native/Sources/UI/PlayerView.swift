@@ -66,6 +66,7 @@ struct PlayerView: View {
             Spacer(minLength: 12)
             // Queue, Notes, Comments and Edit float outside the island, over the page (owner's reference)
             bottomBar.padding(.horizontal, 18).padding(.bottom, 6)
+                .contentShape(Rectangle()) // a tap between the keys stays on the player (the backdrop behind closes it)
         }
         .foregroundStyle(t.ink)
         .overlay(alignment: .top) { if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).island(14).padding(.top, 60).transition(.opacity) } }
@@ -362,6 +363,7 @@ struct PlayerView: View {
                 // Compass Connect: pick the device that plays (the web app's devices key)
                 Button { devicesOpen = true } label: {
                     Image(systemName: "hifispeaker.2").font(.system(size: 20, weight: .semibold)).foregroundStyle(hub.syncReady ? Color.green : hub.remote == nil ? t.ink3 : t.ink).frame(width: 50, height: 50)
+                        .contentShape(Circle()) // the whole key: a tap beside the glyph fell through to the backdrop and closed the player
                 }
                 .buttonStyle(.plain).compassSurface(Circle(), theme: t, fill: t.panel)
                 .overlay {
