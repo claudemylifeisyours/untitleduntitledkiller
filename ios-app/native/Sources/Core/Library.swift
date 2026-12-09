@@ -146,7 +146,13 @@ import SwiftUI
         loading = true; defer { loading = false }
         // offline: the library kept on the phone, as it was left (with the changes made offline), and no error
         // (the kept copy already has those changes: each is written to it as it is made)
-        if !Net.shared.online { if rawLib == nil { rawLib = await LibraryDiskCache.raw(uid) }; return }
+        // setupChecked only once setup is done: offline nothing says whether the account is new, so the setup question
+        // keeps waiting for a real load; the Library's empty shelf can still say so
+        if !Net.shared.online {
+            if rawLib == nil { rawLib = await LibraryDiskCache.raw(uid) }
+            if AppMode.shared.setupDone { setupChecked = true }
+            return
+        }
         await Edits.flush()
         do {
             async let libData = API.raw("/v1/cloud/library")
